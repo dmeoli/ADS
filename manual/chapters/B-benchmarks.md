@@ -92,7 +92,7 @@ program), and the chapter where its comparison belongs.
 | `multi` | search of many patterns at once | `std::string_view::find()`, (Vectorscan) | [§15.9](15-string.md#sec-15-9) |
 | `numeric` | gcd, modular powers, primality, factorization, generators, deviates, shuffles, alias tables, sampling | `std`, Boost, (GMP, hurchalla, PCG, Random123) | [§17.11](17-numeric.md#sec-17-11) |
 | `ordered` | ordered dictionaries and sorted sets (the packed memory arrays): insertions, lookups, lower bounds, removals, scans | `std::map`, `std::set`, `boost::container::flat_map`, Boost.Intrusive trees, (Abseil and tlx B-trees, CPMA of its authors) | [8](08-tree.md#ch-8), [§6.11](06-search.md#sec-6-11) |
-| `parallel` | parallel sorts, patterns, merges, sparse and dense products, graphs, blocks and cut nodes, shortest paths, succinct builds, LCP, concurrent tables and queues, branch and bound, on $t$ threads | GNU parallel mode, OpenMP, (oneTBB, `std::execution` on oneTBB, IPS4o, ParlayLib, FastFlow, tlx, GAP benchmark suite, Eigen, OpenBLAS, sdsl-lite, libcuckoo, growt, MultiQueue, k-LSM, SprayList) | [§25.16](25-parallel.md#sec-25-16) |
+| `parallel` | parallel sorts, patterns, primitives on sequences, merges, sparse and dense products, graphs, blocks and cut nodes, shortest paths, succinct builds, suffix and LCP arrays, concurrent tables and queues, branch and bound, on $t$ threads | GNU parallel mode, OpenMP, (oneTBB, `std::execution` on oneTBB, IPS4o, ParlayLib, libsais on OpenMP, FastFlow, tlx, GAP benchmark suite, Eigen, OpenBLAS, sdsl-lite, libcuckoo, growt, MultiQueue, k-LSM, SprayList) | [§25.16](25-parallel.md#sec-25-16) |
 | `positions` | indices from the addresses of objects to their positions | `std::unordered_map`, `FlatHashTable`, `boost::unordered_flat_map` | [7](07-dictionary.md#ch-7) |
 | `priority` | heaps, sequence heap, bucket queues and radix heap in the hold model, double-ended queues, Dijkstra, best-first searches | `std::priority_queue`, `std::multiset`, Boost.Heap, (tlx, radix-heap) | [§9.13](09-priority.md#sec-9-13) |
 | `queues` | queues, deques and stacks | `std::deque`, `std::vector`, `boost::circular_buffer`, `boost::container::devector` | [3](03-stack.md#sec-3-9), [4](04-queue.md#ch-4) |
@@ -126,9 +126,10 @@ programs take options of their own, all of which default to running
 everything. The programs of several threads take `-t`, the number of the
 threads (1 by default in `parallel`, `joins`, `greedy` and `mpi`, 4 in
 `runtime`); `parallel` also takes `-b`, one of its parts (`sort`, `patterns`,
-`merge`, `spmv`, `gemm`, `graphs`, `sssp`, `succinct`, `lcp`, `hash`,
-`closed`, `pq`, `rank` and `bnb`), and `-w`, one family of executors (`pool`,
-`fastflow`, `ff`, `openmp`, `tbb`, `parlay`, `ips` or `seq`). Variables of the
+`merge`, `spmv`, `gemm`, `graphs`, `sssp`, `succinct`, `lcp`, `sa`,
+`primitives`, `hash`, `closed`, `pq`, `rank`, `bnb` and `bcc`), and `-w`, one
+family of executors (`pool`, `fastflow`, `ff`, `openmp`, `tbb`, `parlay`, `ips`
+or `seq`). Variables of the
 environment select the rest: `ONLY=a|b|...` the structures whose label
 contains one of the words (in `arrays`, `ordered`, `sets` and `tries`); `PART`
 one part of `arrays` (`array search`, `select` or `rmq`) or of `sets`
