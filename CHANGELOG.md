@@ -64,6 +64,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no `MinCostAssignment`), there is no warm start, whose rules are written
   on the lines of abLEMON, and an arc whose insertion an observer refused
   is left in the graph
+- `PackedMemoryArray< K >` and `CompressedPackedMemoryArray< K >`
+  (`search/PackedMemoryArray.h`), the sorted set of the packed memory array
+  of Itai, Konheim and Rodeh with the thresholds of the density of Bender,
+  Demaine and Farach-Colton, the keys of a leaf packed to its left and its
+  head in an array of the heads in the order of Eytzinger, searched with no
+  branch (the SPMA of Wheatman, Burns, Buluç and Xu), and its compressed
+  form, the CPMA of the same authors, whose leaves keep the differences of
+  the keys in the variable-byte code, with `insertBatch()` and
+  `eraseBatch()` on any executor by the merge of the batch into the leaves,
+  the counting of the regions by levels and their redistribution in
+  parallel; the overloads of `encodeVByte()` and `decodeVByte()` on a
+  pointer, for the codes in an array of a fixed size; the tests
+  `ordered.packed-memory-array` and
+  `engineered_parallel.parallel-packed-memory-array`, the cells of the sets
+  in `bench/ordered.cpp` (`std::set`, `absl::btree_set`), with the bytes per
+  key of the packed memory arrays and of `BTreeMap` in the group space, and
+  of the batches in `bench/joins.cpp`, against the CPMA of its authors with
+  `CPMA=<dir>` (the unit `bench/pma_authors.cpp`, compiled with the flags of
+  their makefile, sequential for the point operations of `bench/ordered.cpp`
+  and on ParlayLib for the batches of `bench/joins.cpp`), and section 6.11
+  of the manual (Algorithms 6.21 to 6.23, Lemmas 6.26 to 6.30)
+- `BTreeMap::bytes()`, the bytes of the map and of the blocks of the pools
+  of its nodes
+- `PackedGraph` (`graph/PackedGraph.h`), the F-Graph of Wheatman, Burns,
+  Buluç and Xu, a `DynamicGraph` whose arcs are the keys of one
+  `CompressedPackedMemoryArray` of 64 bits, the adjacent nodes of a node
+  found by one search and read in order, with `insertEdges()` and
+  `deleteEdges()` by batches on any executor; the test
+  `engineered_graph.packed-graph`, its visit in breadth in `bench/graphs.cpp`
+  and section 14.4.4 of the manual
 - `TinyRankSelect` (`BasicTinyRankSelect< L0 >`, with blocks of `L0` =
   512, 1024 or 2048 bits), the rank and select of 3* of Kurpicz,
   Rigi-Luperti and Sanders: an entry of 512 bits per superblock of 32

@@ -36,6 +36,7 @@
 #                           [GAPBS=<dir>] [EIGEN=<dir>] [OPENBLAS=<prefix>]   #
 #                           [LEMON=1] (flows and assignment; reopt takes the  #
 #                           abLEMON that the tests find)                      #
+#                           [CPMA=<dir>] (ordered and joins)                  #
 ###############################################################################
 
 set -e
