@@ -54,11 +54,13 @@
  *   the Count-Min of DataSketches, and n queries; the similarity of
  *   Jaccard of two sets of 2 n / 3 keys sharing n / 3, by the minwise
  *   hashing of 256 bins against the theta sketch of DataSketches of 2^8
- *   entries; an estimate that takes no item is timed over 1000 calls; the
- *   errors of the distinct items, as the mean and the root mean square of
- *   the relative errors over 32 streams, at p = 11, 12 and 13 with the
- *   bytes of each sketch, to the standard error, beside those of Ertl for
- *   the UltraLogLog of hash4j, which is in Java;
+ *   entries, printed beside the exact 1 / 3; an estimate that takes no
+ *   item is timed over 1000 calls, through a volatile pointer, so that the
+ *   compiler cannot hoist it out of the loop; the errors of the distinct
+ *   items, as the mean and the root mean square of the relative errors
+ *   over 32 streams, at p = 11, 12 and 13 with the bytes of each sketch, to
+ *   the standard error, beside those of Ertl for the UltraLogLog of hash4j,
+ *   which is in Java;
  * - "perfect hashing": the build of a minimal perfect hash function of n
  *   random keys of 64 bits and n queries, one by one and in a batch, by
  *   those of ADS (by pilots, also of 8 bits as PtrHash, whose batch is its
@@ -1399,11 +1401,12 @@ void sketches( const std::vector< Key > & K , int r , std::uint64_t seed )
    print( "sketches" , "similarity query" , n , who ,
 	  median( []() { return( 0 ); } ,
 		  [ & ]( int ) {
-		   const auto * volatile v = &a;
+		   const auto * volatile pa = &a;
+		   const auto * volatile pb = &b;
 		   double z = 0;
 		   for( std::size_t i = 0 ; i < estimates ; ++i )
-		    z += jac( *v , b );
-		   sink = sink + std::uint64_t( z );
+		    z += jac( *pa , *pb );
+		   sink = sink + std::uint64_t( 1000 * z );
 		   } ,
 		  r , estimates ) );
    if( ! listing() )
