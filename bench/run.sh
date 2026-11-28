@@ -34,9 +34,11 @@
 #                           [MULTIQUEUE=<dir>] [KLSM=<dir>] [GROWT=<dir>]     #
 #                           [SPRAYLIST=<lib> GSL=<prefix>] (with KLSM=<dir>)  #
 #                           [GAPBS=<dir>] [EIGEN=<dir>] [OPENBLAS=<prefix>]   #
-#                           [LEMON=1] (flows and assignment; reopt takes the  #
-#                           abLEMON that the tests find)                      #
+#                           [LEMON=<prefix>] (flows, assignment, graphs:      #
+#                           found by default, as for the tests; reopt takes   #
+#                           the abLEMON that the tests find)                  #
 #                           [CPMA=<dir>] (ordered and joins)                  #
+#                           [BLOSSOM5=<dir>] (graphs)                         #
 ###############################################################################
 
 set -e

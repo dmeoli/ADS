@@ -210,6 +210,7 @@ graph/MinimumSpanningTree.h           base
 graph/Observable.h                    advanced
 graph/PackedGraph.h                   advanced
 graph/Paths.h                         base
+graph/PerfectMatching.h               advanced
 graph/PointerGraph.h                  advanced
 graph/Properties.h                    base
 graph/PushRelabel.h                   advanced the PUSH_RELABEL of

@@ -383,7 +383,9 @@ HWLOCON   = $(if $(filter 1,$(ADSHWLOCON)),-DADS_WITH_HWLOC $(libHwlocINC) \
 # succinct) the path-decomposed tries of Grossi and Ottaviano; ODS=<dir>
 # (the C++ sources of Open Data Structures) adds the sets of Morin to ssets;
 # CPMA=<dir> (the sources of the CPMA of its authors, with its submodules)
-# adds it to ordered and joins
+# adds it to ordered and joins;
+# BLOSSOM5=<dir> (the sources of the Blossom V of Kolmogorov, under its
+# licence for research) adds it to the perfect matchings of graphs
 BENCHES   = sort dictionaries priority sequences memory bignum hashing \
             search suffix edit numeric queues concurrent geometry matrix \
             sparse succinct compression external graphs combinatorial \
@@ -740,13 +742,13 @@ $(BUILD)/bench-greedy: bench/greedy.cpp bench/Bench.h $(HEADERS) | $(BUILD)
 	       $(if $(PARLAY),-isystem $(PARLAY)/include -isystem $(PARLAY)) \
 	       -pthread
 
-# the maximum flows, the assignment and the matchings: LEMON=1 (or
-# LEMON=<prefix>) the Preflow, the MinCostAssignment (abLEMON), the minimum
-# cost flows and the matchings of abLEMON, the first competitors; the
-# push-relabel and the weighted matching of Boost when their headers are
-# found
-LEMONFLAGS = $(if $(LEMON),-DADS_HAS_LEMON $(if $(filter-out 1,$(LEMON)),\
-             -I$(LEMON)/include -L$(LEMON)/lib) -llemon)
+# the maximum flows, the assignment and the matchings: the Preflow, the
+# MinCostAssignment, the minimum cost flows and the matchings of abLEMON,
+# the first competitors, wherever the abLEMON of the tests is found
+# (ADS_WITH_LEMON, LEMON=<prefix>), by its headers alone, as the tests use
+# it; the push-relabel and the weighted matching of Boost when their
+# headers are found
+LEMONFLAGS = $(if $(filter 1,$(ADSLEMONON)),-DADS_HAS_LEMON $(ADSLEMONINC))
 $(BUILD)/bench-flows: bench/flows.cpp bench/Bench.h $(HEADERS) | $(BUILD)
 	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) $(LEMONFLAGS)
 
@@ -754,8 +756,20 @@ $(BUILD)/bench-assignment: bench/assignment.cpp bench/Bench.h $(HEADERS) \
                           | $(BUILD)
 	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) $(LEMONFLAGS)
 
-$(BUILD)/bench-graphs: bench/graphs.cpp bench/Bench.h $(HEADERS) | $(BUILD)
-	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) $(LEMONFLAGS)
+# the Blossom V of Kolmogorov from BLOSSOM5=<dir>, its sources compiled
+# apart with their own flags and no warning, for the comparison only
+BLOSSOM5SRC = misc PMduals PMexpand PMinit PMinterface PMmain PMrepair \
+              PMshrink MinCost/MinCost
+BLOSSOM5OBJ = $(if $(BLOSSOM5),$(BLOSSOM5SRC:%=$(BUILD)/blossom5/%.o))
+$(BUILD)/blossom5/%.o: $(BLOSSOM5)/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) -O3 -DNDEBUG -w -c -o $@ $<
+
+$(BUILD)/bench-graphs: bench/graphs.cpp bench/Bench.h $(HEADERS) \
+                       $(BLOSSOM5OBJ) | $(BUILD)
+	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) $(LEMONFLAGS) \
+	       $(if $(BLOSSOM5),-DADS_HAS_BLOSSOM5 -I$(BLOSSOM5) $(BLOSSOM5OBJ)) \
+	       -pthread
 
 # the reoptimization: the Preflow, the MinCostAssignment and the
 # NetworkSimplex of abLEMON, and the warm starts of its headers rewritten

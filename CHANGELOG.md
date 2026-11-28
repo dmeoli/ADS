@@ -204,6 +204,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   binary packing, all writing into storage made before the timed runs,
   and section 21.12 of the manual (Lemmas 21.21 to 21.23, Algorithms 21.30
   to 21.32)
+- `minCostPerfectMatching()` of `PerfectMatching.h`, the perfect matching of
+  least cost of a general graph with integer costs of any sign, on a list of
+  edges or on an unoriented `StaticGraph`, by the primal-dual algorithm of
+  Edmonds in the form of Blossom V of Kolmogorov (the alternating trees kept
+  across the augmentations, each with its own change of the duals, the
+  slacks in pairing heaps per tree and per pair of trees, kept in a list per
+  tree, the changes of the duals by the components of the trees, each found
+  by one visit of its pairs of trees after a visit of the trees with no
+  augmentation, a shrink that gives to the blossom the list of the edges of
+  its outer child with the most of them, and a greedy start), which gives
+  the laminar family of the blossoms and the doubled duals that certify the
+  optimum, or says that the graph has no perfect matching, and the overload
+  `maxWeightMatching( n , E , BlossomVOptions )`, the matching of largest
+  weight by the same algorithm on the graph doubled; `IntrusivePairingHeap`
+  of `PairingHeap.h`, the two-pass pairing heap on the nodes of the caller,
+  with the trees of `PairingHeap` shared by the two classes; the tests
+  `engineered_graph.perfect-matching`,
+  `engineered_lemon.lemon-perfect-matching` and
+  `engineered_search.intrusive-pairing-heap`, the cells `pmatching` of
+  `bench/graphs.cpp` against abLEMON, Boost (ended after the seconds of
+  `ADS_BENCH_TIMEOUT`, as in the cells `wmatching`) and, with
+  `BLOSSOM5=<dir>` (or `BLOSSOM5_DIR`), the code of Kolmogorov built for the
+  comparison, and section 14.11.4 of the manual (Algorithm 14.21, Lemmas
+  14.53 to 14.56)
 - the row `h=2` of the benchmark of the directly addressable codes, at most
   2 levels, which on its integers takes 10.3 to 10.4 bits each, against 9.4
   of the default of 3 levels and 10.1 of the levels of 8 bits
@@ -294,6 +318,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   measure, the bibliography holds it next to the paper of LEMON, which is
   still cited where the original library is meant, and no option, target,
   macro or name of a benchmark changes
+- the makefile builds the benchmarks of the flows, of the assignment and
+  of the graphs on the abLEMON of the tests wherever it finds it (by its
+  headers alone, `LEMON=<prefix>` to point to it), as CMake does, where
+  `LEMON=1` linked a `liblemon` that abLEMON does not install
 - the makefiles link the shared libraries of Highway and of libomp with
   the run-time path of their directory, as those of GMP, BLAS, hwloc and
   oneTBB already were, so that no library path is needed to run the
