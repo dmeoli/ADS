@@ -56,6 +56,9 @@
 # CMake on Boost and on abLEMON with its warm starts (modifications and reopt #
 # also by the makefile) and run once on small sizes, where a cell that prints #
 # -1, an answer that differs from the solve from scratch, fails the job.      #
+# The parallel benchmark is built on OpenMP and oneTBB, by CMake and by the   #
+# makefile, with FAST-BCC of its authors, and its case bcc runs once, where   #
+# a cell that prints -1 fails the job.                                        #
 ###############################################################################
 
 name: CI
@@ -701,6 +704,55 @@ jobs:
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' make.tsv
           grep -qP '^resolve mcf\t' make.tsv
+
+  # the parallel benchmark, on OpenMP and oneTBB, by CMake and by the
+  # makefile, with FAST-BCC of its authors (its sources at a fixed commit,
+  # with their ParlayLib) in its unit: the case bcc runs once at its sizes,
+  # a cell whose blocks or cut nodes differ from those of the sequential
+  # visit prints -1 and fails the job, FAST-BCC and the row of the visit
+  # of Hopcroft and Tarjan must be there whole, and FAST-BCC must run alone
+  # as bench/run.sh runs it
+  bench-parallel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: oneTBB and FAST-BCC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libtbb-dev libboost-dev ninja-build
+          git clone --quiet https://github.com/ucrparlay/FAST-BCC.git \
+              "$RUNNER_TEMP/fastbcc"
+          git -C "$RUNNER_TEMP/fastbcc" checkout --quiet \
+              921a6530ebd67dca04ac5d84958488608beb4674
+          git -C "$RUNNER_TEMP/fastbcc" submodule update --quiet --init
+      - name: bench-parallel by CMake, the case bcc
+        run: |
+          set -o pipefail
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DADS_BENCHMARKS=ON -DADS_FASTBCC="$RUNNER_TEMP/fastbcc"
+          cmake --build build --target bench-parallel
+          build/bench-parallel -r 1 -b bcc | tee cells.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' cells.tsv
+          for w in 'FAST-BCC' \
+                   'ADS::biconnectedComponents (Hopcroft-Tarjan)'; do
+            test "$(awk -F'\t' -v w="$w" 'NF == 5 && $4 == w &&
+                    $3 ~ /^[0-9]+$/' cells.tsv | wc -l)" -eq 8
+          done
+          ADS_BENCH_LIST=1 build/bench-parallel -b bcc > labels.txt
+          grep -qx 'FAST-BCC' labels.txt
+          ADS_BENCH_WHO='FAST-BCC' build/bench-parallel -r 1 -b bcc > one.tsv
+          test "$(cut -f4 one.tsv | grep -cv '^FAST-BCC$')" -eq 0
+          test "$(wc -l < one.tsv)" -eq 8
+      - name: bench-parallel by the makefile, the case bcc
+        run: |
+          make -j2 BUILD=build-make TBB=1 FASTBCC="$RUNNER_TEMP/fastbcc" \
+               build-make/bench-parallel
+          build-make/bench-parallel -r 1 -b bcc > make.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' make.tsv
+          test "$(grep -cP '\tFAST-BCC\t' make.tsv)" -eq 8
 
   # the interoperation with LEMON 1.3.1, whose headers do not compile in
   # C++20 as they are: its tarball from the site of LEMON, checked by its

@@ -7,16 +7,18 @@
  * tlx::btree_map, boost::container::flat_map and the intrusive trees of
  * Boost (the Red-Black tree of boost::intrusive::set, avl_set, sg_set,
  * splay_set and treap_set, whose nodes are allocated beforehand and only
- * linked in the clock), on n distinct random keys of 64 bits with values
- * of 64 bits. The cases are the n insertions in random order into an empty
- * structure, the n insertions in increasing order, n lookups of present
- * keys in random order, n lookups of absent keys, n searches of the first
- * key not smaller than an absent one (lower bound), the removal of all the
- * keys in random order, a visit of all the pairs by the iterators, and n /
- * 100 scans of 100 pairs from the lower bound of a random key. The sorted
- * vectors (the flat map and SortedArrayDictionary) are built from the
- * sorted keys and enter only the searches and the visits; a structure
- * without a case is left out of it.
+ * linked in the clock), on n distinct keys of 64 bits drawn uniformly
+ * among those of 40 bits, the keys with which the authors of the CPMA
+ * measure it (the deltas of a compressed set are then those of their
+ * experiments), with values of 64 bits. The cases are the n insertions
+ * in random order into an empty structure, the n insertions in increasing
+ * order, n lookups of present keys in random order, n lookups of absent
+ * keys, n searches of the first key not smaller than an absent one (lower
+ * bound), the removal of all the keys in random order, a visit of all the
+ * pairs by the iterators, and n / 100 scans of 100 pairs from the lower
+ * bound of a random key. The sorted vectors (the flat map and
+ * SortedArrayDictionary) are built from the sorted keys and enter only the
+ * searches and the visits; a structure without a case is left out of it.
  *
  * Each cell is the median of r runs, in nanoseconds per operation (per
  * pair for the visit and the scans); the searches run on one structure
@@ -429,7 +431,7 @@ int main( int argc , char ** argv )
 {
  const Options o( argc , argv , { 100000 , 1000000 } );
  for( std::size_t n : o.sizes ) {
-  const auto all = keys( 2 * n , o.seed );
+  const auto all = keys( 2 * n , o.seed , 40 );
   Data X;
   X.K.assign( all.begin() , all.begin() + long( n ) );
   X.Q.assign( all.begin() + long( n ) , all.end() );

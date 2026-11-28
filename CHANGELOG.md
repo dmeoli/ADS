@@ -358,9 +358,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   graphs written for the Tarjan-Vishkin of GBBS under `ADS_BCC_DUMP`), and
   section 14.5.6 of the manual (Algorithm 14.12, Lemmas 14.16 to 14.18) and
   part of section 25.9 (Algorithm 25.24, Lemmas 25.18 and 25.19)
+- FAST-BCC of its authors (ucrparlay/FAST-BCC) in the case `bcc` of
+  `bench-parallel`, on the same graphs and threads as
+  `biconnectedComponents()`, with `FASTBCC=<dir>` of the makefile and
+  `bench/run.sh` (`ADS_FASTBCC` of CMake): the unit
+  `bench/fastbcc_authors.cpp`, compiled with the flags of its makefile and
+  its own ParlayLib renamed (`bench/FastBccCompetitor.h`), times the call
+  that its authors time, on the workers of that ParlayLib, and its result
+  is checked out of the time by its counts of the blocks and of the cut
+  nodes against those of ADS; the cell is left out when the variable is
+  not given, and appendix B of the manual describes it
 
 ### Changed
 
+- `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
+  the integers of 40 bits, the keys of the experiments of the CPMA of
+  Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS
+  and of its authors, which get the same keys, are compared on the gaps
+  of the paper; `ADS::bench::keys()` takes the width of the keys (63 bits
+  by default, as before) and never draws 0; appendix B of the manual
+  states the width
 - the README, the manual, the theory pages, the comments of the headers,
   of the tests and of the benchmarks and those of CMake and of the
   makefiles name abLEMON, the maintained C++20 fork of LEMON, as the
@@ -576,6 +593,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `bench/run.sh` filters the lines of the benchmarks with a `grep
+  --line-buffered` and an `awk` that flushes each line, so that a campaign
+  stopped halfway leaves in its file every line printed before the stop,
+  and no line cut at the boundary of a buffer of the filter, as the row of
+  the visit of Hopcroft and Tarjan of the case `bcc` of `bench-parallel`
+  was
 - the `initWarm()` that the shim writes into the `Preflow` of LEMON marks
   its flag used by a cast to `void` instead of
   `ignore_unused_variable_warning()`, which `lemon/preflow.h` does not

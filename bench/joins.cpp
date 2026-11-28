@@ -3,33 +3,33 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * The benchmark of the bulk operations of the trees based on join, on t
- * threads (-t, 1 by default): the union, the intersection and the
- * difference of a tree of n distinct random keys of 64 bits with one of m
- * keys (m = n and m = n / 100, half of the small one in the large one),
- * the insertion of a sorted batch of m pairs into a tree of n, and the
- * construction of a tree of n pairs from a sorted batch, on the AVL tree,
- * the Red-Black tree and the treap of ADS and on the four schemes of
- * JoinTree, sequential (no executor) and on the pool of ADS of t threads
- * ("pool"), against std::map, whose operations go one key at a time
- * (merge() for the union, the hinted insertions of the batch, the lookups
- * of the keys of the smaller map in the larger one for the intersection
- * and the difference). The maps of JoinTree augmented by the sum of the
- * values ("aug") run two cells more: the union of the two trees, which
- * keeps the sums, and m sums of the values in ranges of keys by augRange()
- * (by parallelFor() on the pool). If PAM is compiled in (-DADS_HAS_PAM
- * with the headers of PAM and of ParlayLib), pam_map and aug_map on its
- * four schemes (AVL, RB, WB, treap) run the same cells on t threads of
- * ParlayLib (PARLAY_NUM_THREADS, set to t if not given), their operations
- * taking their arguments by move, as those of ADS do, and the sorted
- * batches inserted by the sorted insertion of PAM, as multi_insert() would
- * sort them first. The packed memory arrays of ADS, PackedMemoryArray and
- * CompressedPackedMemoryArray, run the union, the difference, the
+ * threads (-t, 1 by default): the union, the intersection and the difference
+ * of a tree of n distinct keys of 64 bits, drawn uniformly among those of 40
+ * bits as in the experiments of the CPMA of its authors, with one of m keys (m
+ * = n and m = n / 100, half of the small one in the large one), the insertion
+ * of a sorted batch of m pairs into a tree of n, and the construction of a
+ * tree of n pairs from a sorted batch, on the AVL tree, the Red-Black tree and
+ * the treap of ADS and on the four schemes of JoinTree, sequential (no
+ * executor) and on the pool of ADS of t threads ("pool"), against std::map,
+ * whose operations go one key at a time (merge() for the union, the hinted
+ * insertions of the batch, the lookups of the keys of the smaller map in the
+ * larger one for the intersection and the difference). The maps of JoinTree
+ * augmented by the sum of the values ("aug") run two cells more: the union of
+ * the two trees, which keeps the sums, and m sums of the values in ranges of
+ * keys by augRange() (by parallelFor() on the pool). If PAM is compiled in
+ * (-DADS_HAS_PAM with the headers of PAM and of ParlayLib), pam_map and
+ * aug_map on its four schemes (AVL, RB, WB, treap) run the same cells on t
+ * threads of ParlayLib (PARLAY_NUM_THREADS, set to t if not given), their
+ * operations taking their arguments by move, as those of ADS do, and the
+ * sorted batches inserted by the sorted insertion of PAM, as multi_insert()
+ * would sort them first. The packed memory arrays of ADS, PackedMemoryArray
+ * and CompressedPackedMemoryArray, run the union, the difference, the
  * insertion and the construction as batches of the keys (insertBatch() and
  * eraseBatch(), the batch copied in the clock since they take it by value),
  * sequential and on the pool; if the CPMA of its authors is compiled in
- * (-DADS_HAS_CPMA and the unit pma_authors.cpp [see PmaCompetitors.h]),
- * its two forms with the heads in the order of Eytzinger run the same
- * cells on t threads of ParlayLib.
+ * (-DADS_HAS_CPMA and the unit pma_authors.cpp [see PmaCompetitors.h]), its
+ * two forms with the heads in the order of Eytzinger run the same cells on t
+ * threads of ParlayLib.
  *
  * Each cell is the median of r runs, in nanoseconds per key of the two
  * trees (per pair of the batch for the insertion and the construction),
@@ -104,7 +104,7 @@ struct Input
 /// a = n keys, b = m keys of which half in a, both sorted
 Input input( std::size_t n , std::size_t m , unsigned seed )
 {
- const auto K = keys( n + m , seed );
+ const auto K = keys( n + m , seed , 40 );
  Input in;
  for( std::size_t i = 0 ; i < n ; ++i )
   in.a.emplace_back( K[ i ] , i );

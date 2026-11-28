@@ -38,7 +38,10 @@
  *   arc;
  * - the blocks and the cut nodes of the same graphs, of a sparse graph at
  *   random of 2 edges per node and of a grid of 2^16 and 2^20 nodes with
- *   30% of its edges removed (biconnectedComponents, FAST-BCC, and when
+ *   30% of its edges removed (biconnectedComponents against FAST-BCC of
+ *   Dong, Wang, Gu and Sun, the code of its authors on the workers of
+ *   their ParlayLib when FASTBCC is given [see FastBccCompetitor.h],
+ *   checked by its counts of the blocks and of the cut nodes, and when
  *   t = 1 the visit of Hopcroft and Tarjan of Biconnectivity.h; ParlayLib
  *   has no biconnectivity, and the Tarjan-Vishkin of GBBS runs as a
  *   program of its own on the graphs that ADS_BCC_DUMP writes), per arc;
@@ -180,6 +183,10 @@
 
 #if defined( ADS_WITH_FASTFLOW )
  #include <ff/dc.hpp>
+#endif
+
+#if defined( ADS_HAS_FASTBCC )
+ #include "FastBccCompetitor.h"
 #endif
 
 #if defined( ADS_HAS_TBB )
@@ -1455,10 +1462,42 @@ void bcc( const std::vector< int > & scales , int r , unsigned seed ,
    if( threads == 1 )
     addW( S , "seq" , "ADS::biconnectedComponents (Hopcroft-Tarjan)" ,
 	  [ & ] { out = ADS::biconnectedComponents( g ); } );
+#if defined( ADS_HAS_FASTBCC )
+   // FAST-BCC of its authors on its own copy of the graph, made once, its
+   // answer checked by its counts of the blocks and of the cut nodes
+   void * fb = nullptr;
+   bool fast = false;
+   if( runs( "parlay" ) && ! ADS::bench::skip( "FAST-BCC" ) )
+    fb = fastbcc_authors::make( n , g.offsets() , g.arcData() );
+   const std::size_t cuts = ref.cutNodes().size();
+   addW( S , "parlay" , "FAST-BCC" , [ & ] {
+    fastbcc_authors::run( fb );
+    fast = true;
+    } );
+#endif
    runWorks(
      bench( "bcc" ) , c , arcs , S , r ,
-     [ & ] { out = ADS::BiconnectedComponents(); } ,
-     [ & ] { return( out.sameBlocks( ref ) ); } );
+     [ & ] {
+      out = ADS::BiconnectedComponents();
+#if defined( ADS_HAS_FASTBCC )
+      fast = false;
+      if( fb )
+       fastbcc_authors::clear( fb );
+#endif
+      } ,
+     [ & ] {
+#if defined( ADS_HAS_FASTBCC )
+      if( fast )
+       return(
+	 ( fastbcc_authors::blocks( fb ) == std::size_t( ref.blocks() ) ) &&
+	 ( fastbcc_authors::cutNodes( fb ) == cuts ) );
+#endif
+      return( out.sameBlocks( ref ) );
+      } );
+#if defined( ADS_HAS_FASTBCC )
+   if( fb )
+    fastbcc_authors::destroy( fb );
+#endif
    }
  }
 

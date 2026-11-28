@@ -1778,8 +1778,10 @@ On one thread we therefore expect FAST-BCC to be slower than the sequential
 visit by a small factor. On a few threads it should be faster, the more so on
 the graphs of large diameter, where the visits in breadth of the other parallel
 algorithms take many rounds. Since neither ParlayLib nor the GAP benchmark
-suite has a biconnectivity, the competitor of the benchmark is the algorithm of
-Tarjan and Vishkin of GBBS ([Dhulipala, Blelloch and Shun
+suite has a biconnectivity, the competitors of the benchmark are the code of
+FAST-BCC of its authors, on the same graphs and threads when its sources are
+given ([§B.1](B-benchmarks.md#sec-B-1)), and the algorithm of Tarjan and
+Vishkin of GBBS ([Dhulipala, Blelloch and Shun
 2021](Z-bibliography.md#ref-dhulipala2021)), run as a program of its own on the
 graphs that the benchmark writes. The two functions are declared as
 

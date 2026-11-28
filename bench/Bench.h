@@ -62,15 +62,18 @@ double median( P && prepare , W && work , int r , std::size_t ops )
  return( t[ t.size() / 2 ] );
  }
 
-/// n distinct random keys of 64 bits, from the seed
-inline std::vector< std::uint64_t > keys( std::size_t n , unsigned seed )
+/// n distinct random keys, other than 0, drawn uniformly from the seed
+/// among the integers of b bits (63 by default, so that a key fits a
+/// signed integer of 64 bits too)
+inline std::vector< std::uint64_t > keys( std::size_t n , unsigned seed ,
+					  int b = 63 )
 {
  std::mt19937_64 g( seed );
  std::unordered_set< std::uint64_t > seen;
  std::vector< std::uint64_t > K;
  while( K.size() < n ) {
-  const std::uint64_t k = g() >> 1;  // fits a signed key too
-  if( seen.insert( k ).second )
+  const std::uint64_t k = g() >> ( 64 - b );
+  if( ( k != 0 ) && seen.insert( k ).second )
    K.push_back( k );
   }
  return( K );

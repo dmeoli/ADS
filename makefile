@@ -690,7 +690,10 @@ $(BUILD)/bench-stringdicts: bench/stringdicts.cpp bench/Bench.h $(HEADERS) \
 # BTREEOLC=<dir> the B+-tree of Leis et al. (BTreeOLC.h of index-microbench),
 # SDSL=<dir> (its sources) the builds of sdsl-lite, SPRAYLIST=<lib> the
 # SprayList built with the wrapper of the k-LSM (with KLSM=<dir>, and
-# GSL=<prefix> of its GSL), LIBSAIS_OMP=<prefix> libsais built with OpenMP
+# GSL=<prefix> of its GSL), LIBSAIS_OMP=<prefix> libsais built with OpenMP,
+# FASTBCC=<dir> (the sources of FAST-BCC, with its submodule) FAST-BCC of
+# its authors, in a unit of its own with its own ParlayLib [see
+# bench/FastBccCompetitor.h] and the flags of its makefile
 TBBFLAGS  = $(if $(TBB),-DADS_HAS_TBB -DADS_WITH_TBB \
             $(if $(filter-out 1,$(TBB)),-I$(TBB)/include -L$(TBB)/lib \
             -Wl$(comma)-rpath$(comma)$(TBB)/lib) -ltbb)
@@ -720,9 +723,18 @@ PARFLAGS  = -fopenmp -pthread $(TBBFLAGS) \
             $(if $(LIBSAIS_OMP),-DADS_HAS_LIBSAIS_OMP \
             -I$(LIBSAIS_OMP)/include $(LIBSAIS_OMP)/lib/libsais.a)
 
-$(BUILD)/bench-parallel: bench/parallel.cpp bench/Bench.h $(HEADERS) \
+FASTBCCO  = $(if $(FASTBCC),$(BUILD)/fastbcc_authors.o)
+$(BUILD)/fastbcc_authors.o: bench/fastbcc_authors.cpp \
+                            bench/FastBccCompetitor.h | $(BUILD)
+	$(CXX) -std=c++17 -O3 -mcx16 -march=native -pthread -w -Ibench \
+	       -isystem $(FASTBCC)/src -isystem $(FASTBCC)/parlaylib/include \
+	       -c -o $@ $<
+
+$(BUILD)/bench-parallel: bench/parallel.cpp bench/Bench.h \
+                        bench/FastBccCompetitor.h $(HEADERS) $(FASTBCCO) \
                         | $(BUILD)
-	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) $(BLASON) $(PARFLAGS)
+	$(CXX) $(BENCHFLAGS) -o $@ $< $(FASTBCCO) $(BENCHLIBS) $(BLASON) \
+	       $(PARFLAGS) $(if $(FASTBCC),-DADS_HAS_FASTBCC)
 
 # the bulk operations of the trees based on join: PAM=<dir> (its sources)
 # with PARLAY=<dir> (those of ParlayLib) adds pam_map

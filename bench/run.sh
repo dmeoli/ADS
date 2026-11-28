@@ -41,6 +41,7 @@
 #                           the abLEMON that the tests find)                  #
 #                           [CPMA=<dir>] (ordered and joins)                  #
 #                           [BLOSSOM5=<dir>] (graphs)                         #
+#                           [FASTBCC=<dir>] (parallel)                        #
 ###############################################################################
 
 set -e
@@ -80,14 +81,16 @@ cells() {
  done <<< "$whos"
 }
 # the cells alone, five fields of which the third an integer: the lines a
-# library prints by itself (BBHash the sizes of its levels) left out
-only() { awk -F'\t' 'NF == 5 && $3 ~ /^[0-9]+$/' ; }
+# library prints by itself (BBHash the sizes of its levels) left out; the
+# filters write each line as they read it, so that a run stopped halfway
+# leaves in $out whole lines only, all those printed before the stop
+only() { awk -F'\t' 'NF == 5 && $3 ~ /^[0-9]+$/ { print; fflush() }' ; }
 run() { cells "$CORE" "$@" | only >> "$out"; }
 # the sorts print a header and a table per type: "sort <type>" is the
 # benchmark of each type, the pattern its case
 cells "$CORE" sort 100000 1000000 |
  awk -F'\t' -v OFS='\t' '$1 != "type" || $2 != "pattern" {
-  print "sort " $1 , $2 , $3 , $4 , $5 }' >> "$out"
+  print "sort " $1 , $2 , $3 , $4 , $5; fflush() }' >> "$out"
 run dictionaries 100000 1000000
 run priority 100000 1000000
 run sequences 100000 10000000
@@ -148,8 +151,8 @@ PCORES=${PCORES:-$CORE}
 np=$(taskset -c "$PCORES" nproc)
 for t in 1 2 4 8 16 32 64 128; do
  [ "$t" -le "$np" ] || break
- cells "$PCORES" parallel -t "$t" 1000000 10000000 | grep '^parallel' \
-  >> "$out" || true
+ cells "$PCORES" parallel -t "$t" 1000000 10000000 |
+  grep --line-buffered '^parallel' >> "$out" || true
  cells "$PCORES" joins -t "$t" 1000000 | only >> "$out"
  cells "$PCORES" greedy -t "$t" 1000000 10000000 | only >> "$out"
  cells "$PCORES" runtime -t "$t" 1000000 | only >> "$out"

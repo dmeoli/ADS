@@ -689,6 +689,24 @@ if (ADS_BENCHMARKS)
         target_link_libraries(bench-parallel
                               PRIVATE ${ADS_LIBSAIS_OMP}/lib/libsais.a)
     endif ()
+    # FAST-BCC of its authors from the directory of its sources ADS_FASTBCC
+    # (with its submodule), in a unit of its own with its own ParlayLib
+    # [see bench/FastBccCompetitor.h] and the flags of its makefile
+    set(ADS_FASTBCC "" CACHE PATH "the sources of FAST-BCC of its authors")
+    if (ADS_FASTBCC)
+        add_library(ads-fastbcc-authors OBJECT bench/fastbcc_authors.cpp)
+        target_include_directories(ads-fastbcc-authors SYSTEM PRIVATE
+                ${ADS_FASTBCC}/src ${ADS_FASTBCC}/parlaylib/include)
+        target_include_directories(ads-fastbcc-authors PRIVATE
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/bench)
+        target_compile_options(ads-fastbcc-authors PRIVATE -O3 -mcx16
+                                                   -march=native -w)
+        set_target_properties(ads-fastbcc-authors PROPERTIES
+                              CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+        target_sources(bench-parallel PRIVATE
+                       $<TARGET_OBJECTS:ads-fastbcc-authors>)
+        target_compile_definitions(bench-parallel PRIVATE ADS_HAS_FASTBCC)
+    endif ()
     target_link_libraries(bench-parallel PRIVATE Threads::Threads)
     target_link_libraries(bench-runtime PRIVATE Threads::Threads)
     if (OpenMP_CXX_FOUND)
