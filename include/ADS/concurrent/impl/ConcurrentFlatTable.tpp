@@ -224,6 +224,21 @@ std::uint64_t ConcurrentFlatTable< K , V , H , Eq ,
  }
 
 template< class K , class V , class H , class Eq , class C >
+bool ConcurrentFlatTable< K , V , H , Eq , C >::mayHold( std::uint64_t w ,
+						     std::uint64_t kb ,
+						     std::uint64_t h )
+{
+ if constexpr( kExact ) {
+  ( void )h;
+  return( ( w & kKeyBits ) == kb );
+  }
+ else {
+  ( void )kb;
+  return( bool( ( w != 0 ) & ( ( w >> kFp ) == print( h ) ) ) );
+  }
+ }
+
+template< class K , class V , class H , class Eq , class C >
 auto ConcurrentFlatTable< K , V , H , Eq , C >::node( std::uint64_t i ) const
   -> Node *
 {
@@ -273,8 +288,11 @@ ConcurrentFlatTable< K , V , H , Eq , C >::Table::Table( int l , Stamp e )
  // on huge pages when large, so that a lookup misses the TLB once per 2 MB
  std::uninitialized_value_construct_n( W , kWords * places() );
  try {
-  G = HugePageAllocator< std::atomic< std::uint64_t > >().allocate( groups() );
-  std::uninitialized_value_construct_n( G , groups() );
+  if constexpr( kTagged ) {
+   G =
+     HugePageAllocator< std::atomic< std::uint64_t > >().allocate( groups() );
+   std::uninitialized_value_construct_n( G , groups() );
+   }
   if constexpr( epochs ) {  // every group in use
    E = new std::atomic< Stamp >[ groups() ];
    for( std::size_t g = 0 ; g < groups() ; ++g )
@@ -302,9 +320,11 @@ ConcurrentFlatTable< K , V , H , Eq , C >::Table::~Table()
 {
  if constexpr( epochs )
   delete[] E;
- std::destroy_n( G , groups() );
- HugePageAllocator< std::atomic< std::uint64_t > >().deallocate( G ,
-								 groups() );
+ if constexpr( kTagged ) {
+  std::destroy_n( G , groups() );
+  HugePageAllocator< std::atomic< std::uint64_t > >().deallocate( G ,
+								  groups() );
+  }
  std::destroy_n( W , kWords * places() );
  HugePageAllocator< std::atomic< std::uint64_t > >().deallocate(
    W , kWords * places() );
@@ -580,18 +600,43 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::locate( const K & k ,
   const std::uint64_t w = f_zero[ 0 ].load( std::memory_order_acquire );
   return( w ? f_zero : nullptr );
   }
+ // the bits of the key in its word, if they say all of it
+ [[maybe_unused]] std::uint64_t kb = 0;
+ if constexpr( kExact )
+  kb = bits( k , 0 );
  for( ; ; ) {
   const Table * T = f_table.load( std::memory_order_acquire );
   if constexpr( ! kTagged ) {
-   // the words from the place on, up to the key or a free place
-   const std::size_t m = T->places() - 1;
-   for( std::size_t i = home( h , *T ) , r = 0 ; r <= m ;
-	i = ( i + 1 ) & m , ++r ) {
-    const std::uint64_t w = wordAt( *T , i );
-    if( w == 0 )
+   // the places of a line of 64 bytes read at once, from that of the key
+   // on: those free and those whose word may hold the key marked, and only
+   // the marked ones before the first free one compared, so that a key
+   // there or a free place costs one miss and one branch
+   const std::size_t m = T->places() - 1 , i0 = home( h , *T );
+   std::uint32_t below = ~std::uint32_t( 0 ) << ( i0 & ( kLine - 1 ) );
+   for( std::size_t b = i0 & ~( kLine - 1 ) , r = 0 ; r <= m ;
+	b = ( b + kLine ) & m , r += kLine ) {
+    std::uint64_t w[ kLine ] = {};
+    std::uint32_t free = ( std::uint32_t( 1 ) << kLine ) - 1 , may = 0;
+    if( live( *T , b >> 3 ) ) {  // a group out of use is free
+     free = 0;
+     for( std::size_t j = 0 ; j < kLine ; ++j ) {
+      w[ j ] = T->W[ kWords * ( b + j ) ].load( std::memory_order_acquire );
+      free |= std::uint32_t( w[ j ] == 0 ) << j;
+      may |= std::uint32_t( mayHold( w[ j ] , kb , h ) ) << j;
+      }
+     }
+    free &= below;
+    may &= below;
+    if( free )  // the places before the free one
+     may &= free ^ ( free - 1 );
+    for( ; may ; may &= may - 1 ) {
+     const std::size_t j = std::size_t( std::countr_zero( may ) );
+     if( kExact || holds( w[ j ] , k , h ) )
+      return( T->W + kWords * ( b + j ) );
+     }
+    if( free )
      break;
-    if( holds( w , k , h ) )
-     return( T->W + i );
+    below = ~std::uint32_t( 0 );
     }
    if( f_table.load( std::memory_order_acquire ) == T )
     return( nullptr );
@@ -744,11 +789,7 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::findOrInsert( const K & k ,
   return( placeInline( k , h , v ) );
  else {
   const auto [ w , in ] = placeWord( k , h , v );
-  if constexpr( packed )
-   return( std::pair< Ref , bool >( valueOf( w ) , in ) );
-  else
-   return( std::pair< Ref , bool >(
-     node( ( w & ( ( std::uint64_t( 1 ) << kFp ) - 1 ) ) - 1 )->e , in ) );
+  return( std::pair< Ref , bool >( refOf( w ) , in ) );
   }
  }
 
@@ -762,6 +803,103 @@ ConcurrentFlatTable< K , V , H , Eq , C >::findOrInsertKey( const K & k ,
  if( zeroKey( k ) )  // its word has the mark
   return( std::pair< K , bool >( k , in ) );
  return( std::pair< K , bool >( keyOf( w ) , in ) );
+ }
+
+template< class K , class V , class H , class Eq , class C >
+auto ConcurrentFlatTable< K , V , H , Eq , C >::refOf( std::uint64_t w ) const
+  -> Ref
+ requires( ! inlined )
+{
+ if constexpr( packed )
+  return( valueOf( w ) );
+ else
+  return( node( ( w & ( ( std::uint64_t( 1 ) << kFp ) - 1 ) ) - 1 )->e );
+ }
+
+template< class K , class V , class H , class Eq , class C >
+auto ConcurrentFlatTable< K , V , H , Eq , C >::probeWord(
+  Table & T , const K & k , std::uint64_t h , const V & v , std::uint64_t & w ,
+  Node *& nd , std::uint64_t & idx ) -> Probe
+{
+ const std::size_t m = T.places() - 1;
+ for( std::size_t i = home( h , T ) , r = 0 ; ; i = ( i + 1 ) & m ) {
+  renew( T , i >> 3 );
+  std::uint64_t x = T.W[ i ].load( std::memory_order_acquire );
+  if( x == 0 ) {
+   std::uint64_t y = 0;
+   if constexpr( packed )
+    y = pack( k , v );
+   else {
+    if( ! nd ) {
+     idx = claim();
+     nd = ::new( static_cast< void * >( node( idx ) ) ) Node{ h , { k , v } };
+     }
+    y = ( print( h ) << kFp ) | ( idx + 1 );
+    }
+   if( T.W[ i ].compare_exchange_strong( x , y , std::memory_order_acq_rel ,
+					 std::memory_order_acquire ) ) {
+    if constexpr( ! packed )
+     consume( idx );
+    tagWith( T , i , h );  // the insertion takes effect, if tagged
+    ADS_INVARIANT( reached( T , i ) );
+    w = y;
+    return( Probe::inserted );
+    }
+   }
+  // the tags of the places passed, as their insertions might not have
+  // written them yet (a lookup that reads a tag 0 stops there), and a
+  // key of another tag not compared
+  if( ( ! kTagged || ( tagged( T , i , x ) == tag( h ) ) ) &&
+      holds( x , k , h ) ) {  // there, or just inserted
+   w = x;
+   return( Probe::found );
+   }
+  if( ( ++r == T.places() ) ||  // full
+      ( ( r == kProbe ) && ( 8 * counted() >= T.places() ) ) )
+   return( Probe::crowded );
+  }
+ }
+
+template< class K , class V , class H , class Eq , class C >
+auto ConcurrentFlatTable< K , V , H , Eq , C >::probeInline(
+  Table & T , const K & k , std::uint64_t h , const V & v , V & x ) -> Probe
+{
+ const std::uint64_t kb = bits( k , 0 ) , vb = bits( v , 0 );
+ const std::size_t m = T.places() - 1;
+ for( std::size_t i = home( h , T ) , r = 0 ; ; i = ( i + 1 ) & m ) {
+  std::atomic< std::uint64_t > * p = T.W + 2 * i;
+  renew( T , i >> 3 );
+  std::uint64_t y0 = p[ 0 ].load( std::memory_order_acquire );
+  if( y0 == 0 ) {
+   std::uint64_t y1 = 0;
+   if( cas16( p , y0 , y1 , kb , vb ) ) {
+    tagWith( T , i , h );  // the insertion takes effect, if tagged
+    ADS_INVARIANT( reached( T , i ) );
+    return( Probe::inserted );
+    }
+   }
+  if( ( ! kTagged || ( tagged( T , i , y0 ) == tag( h ) ) ) &&
+      holds( y0 , k , h ) ) {  // as in probeWord()
+   x = inValue( p[ 1 ].load( std::memory_order_acquire ) );
+   return( Probe::found );
+   }
+  if( ( ++r == T.places() ) ||
+      ( ( r == kProbe ) && ( 8 * counted() >= T.places() ) ) )
+   return( Probe::crowded );
+  }
+ }
+
+template< class K , class V , class H , class Eq , class C >
+void ConcurrentFlatTable< K , V , H , Eq , C >::leave( Stripe & s , Table * T ,
+						   std::uint64_t n )
+{
+ // the pairs counted in the read-modify-write that leaves, and summed
+ // when the count of the counter passes a multiple of the period
+ const std::uint64_t c =
+   s.w.fetch_add( ( n << 16 ) - 1 , std::memory_order_release ) >> 16;
+ const std::uint64_t q = ~( period( T->lg ) - 1 );
+ if( ( ( ( c + n ) & q ) != ( c & q ) ) && ( 2 * counted() > T->places() ) )
+  grow( T , T->lg + 1 );
  }
 
 template< class K , class V , class H , class Eq , class C >
@@ -787,60 +925,20 @@ ConcurrentFlatTable< K , V , H , Eq , C >::placeWord( const K & k ,
  std::uint64_t idx = 0;
  for( ; ; ) {
   Table * T = enter( s );
-  const std::size_t m = T->places() - 1;
-  bool crowded = false;
-  for( std::size_t i = home( h , *T ) , r = 0 ; ; i = ( i + 1 ) & m ) {
-   renew( *T , i >> 3 );
-   std::uint64_t x = T->W[ i ].load( std::memory_order_acquire );
-   if( x == 0 ) {
-    std::uint64_t w = 0;
-    if constexpr( packed )
-     w = pack( k , v );
-    else {
-     if( ! nd ) {
-      idx = claim();
-      nd = ::new( static_cast< void * >( node( idx ) ) ) Node{ h , { k , v } };
-      }
-     w = ( print( h ) << kFp ) | ( idx + 1 );
-     }
-    if( T->W[ i ].compare_exchange_strong( x , w , std::memory_order_acq_rel ,
-					   std::memory_order_acquire ) ) {
-     if constexpr( ! packed )
-      consume( idx );
-     tagWith( *T , i , h );  // the insertion takes effect
-     ADS_INVARIANT( reached( *T , i ) );
-     const std::uint64_t c = s.w.fetch_add( ( std::uint64_t( 1 ) << 16 ) - 1 ,
-					    std::memory_order_release );
-     if( ( ( ( c >> 16 ) + 1 ) & ( period( T->lg ) - 1 ) ) == 0 &&
-	 ( 2 * counted() > T->places() ) )
-      grow( T , T->lg + 1 );
-     return( std::pair< std::uint64_t , bool >( w , true ) );
-     }
-    }
-   // the tags of the places passed, as their insertions might not have
-   // written them yet (a lookup that reads a tag 0 stops there), and a
-   // key of another tag not compared, so that a place passed costs no read
-   // of the pair that it holds when the pair is in a node
-   if( ( ! kTagged || ( tagged( *T , i , x ) == tag( h ) ) ) &&
-       holds( x , k , h ) ) {  // there, or just inserted
-    s.w.fetch_sub( 1 , std::memory_order_release );
-    if constexpr( ! packed )
-     if( nd )
-      nd->~Node();
-    return( std::pair< std::uint64_t , bool >( x , false ) );
-    }
-   if( ++r == T->places() ) {  // full
-    crowded = true;
-    break;
-    }
-   if( ( r == kProbe ) && ( 8 * counted() >= T->places() ) ) {
-    crowded = true;
-    break;
-    }
+  std::uint64_t w = 0;
+  const Probe p = probeWord( *T , k , h , v , w , nd , idx );
+  if( p == Probe::inserted ) {
+   leave( s , T , 1 );
+   return( std::pair< std::uint64_t , bool >( w , true ) );
    }
   s.w.fetch_sub( 1 , std::memory_order_release );
-  if( crowded )
-   grow( T , T->lg + 1 );
+  if( p == Probe::found ) {
+   if constexpr( ! packed )
+    if( nd )
+     nd->~Node();
+   return( std::pair< std::uint64_t , bool >( w , false ) );
+   }
+  grow( T , T->lg + 1 );  // crowded
   }
  }
 
@@ -850,11 +948,11 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::placeInline( const K & k ,
 							 const V & v )
   -> std::pair< Ref , bool >
 {
+ ADS_AUDIT( hash( k ) == h );
  Stripe & s = stripe();
- const std::uint64_t kb = bits( k , 0 ) , vb = bits( v , 0 );
  if( zeroKey( k ) ) {  // kept apart, 1 in its first word
   std::uint64_t z0 = 0 , z1 = 0;
-  if( cas16( f_zero , z0 , z1 , 1 , vb ) ) {
+  if( cas16( f_zero , z0 , z1 , 1 , bits( v , 0 ) ) ) {
    s.w.fetch_add( std::uint64_t( 1 ) << 16 , std::memory_order_relaxed );
    return( std::pair< Ref , bool >( v , true ) );
    }
@@ -862,40 +960,16 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::placeInline( const K & k ,
   }
  for( ; ; ) {
   Table * T = enter( s );
-  const std::size_t m = T->places() - 1;
-  bool crowded = false;
-  for( std::size_t i = home( h , *T ) , r = 0 ; ; i = ( i + 1 ) & m ) {
-   std::atomic< std::uint64_t > * p = T->W + 2 * i;
-   renew( *T , i >> 3 );
-   std::uint64_t x = p[ 0 ].load( std::memory_order_acquire );
-   if( x == 0 ) {
-    std::uint64_t y = 0;
-    if( cas16( p , x , y , kb , vb ) ) {
-     tagWith( *T , i , h );  // the insertion takes effect
-     ADS_INVARIANT( reached( *T , i ) );
-     const std::uint64_t c = s.w.fetch_add( ( std::uint64_t( 1 ) << 16 ) - 1 ,
-					    std::memory_order_release );
-     if( ( ( ( c >> 16 ) + 1 ) & ( period( T->lg ) - 1 ) ) == 0 &&
-	 ( 2 * counted() > T->places() ) )
-      grow( T , T->lg + 1 );
-     return( std::pair< Ref , bool >( v , true ) );
-     }
-    }
-   if( ( tagged( *T , i , x ) == tag( h ) ) &&  // as in findOrInsert()
-       holds( x , k , h ) ) {                   // there, or just inserted
-    const V w = inValue( p[ 1 ].load( std::memory_order_acquire ) );
-    s.w.fetch_sub( 1 , std::memory_order_release );
-    return( std::pair< Ref , bool >( w , false ) );
-    }
-   if( ( ++r == T->places() ) ||
-       ( ( r == kProbe ) && ( 8 * counted() >= T->places() ) ) ) {
-    crowded = true;
-    break;
-    }
+  V x = v;
+  const Probe p = probeInline( *T , k , h , v , x );
+  if( p == Probe::inserted ) {
+   leave( s , T , 1 );
+   return( std::pair< Ref , bool >( v , true ) );
    }
   s.w.fetch_sub( 1 , std::memory_order_release );
-  if( crowded )
-   grow( T , T->lg + 1 );
+  if( p == Probe::found )
+   return( std::pair< Ref , bool >( x , false ) );
+  grow( T , T->lg + 1 );  // crowded
   }
  }
 
@@ -968,6 +1042,89 @@ bool ConcurrentFlatTable< K , V , H , Eq , C >::update( const K & k , F && f )
  return( found );
  }
 
+template< class K , class V , class H , class Eq , class C >
+ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::Inserter(
+  ConcurrentFlatTable & t )
+    : f_t( t ) , f_s( t.stripe() ) , f_T( t.enter( f_s ) )
+{ }
+
+template< class K , class V , class H , class Eq , class C >
+ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::~Inserter()
+{
+ // a growth refused for want of memory leaves the table as it is, to the
+ // next insertion that counts its pair
+ try {
+  f_t.leave( f_s , f_T , f_n );
+  }
+ catch( ... ) {
+  }
+ }
+
+template< class K , class V , class H , class Eq , class C >
+void ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::regrow( int lg )
+{
+ Table * T = f_T;
+ f_s.w.fetch_add( ( f_n << 16 ) - 1 , std::memory_order_release );
+ f_n = 0;
+ try {
+  f_t.grow( T , lg );
+  }
+ catch( ... ) {  // in the section again, for the destructor
+  f_T = f_t.enter( f_s );
+  throw;
+  }
+ f_T = f_t.enter( f_s );
+ }
+
+template< class K , class V , class H , class Eq , class C >
+auto ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::findOrInsert(
+  const K & k , std::uint64_t h , const V & v ) -> std::pair< Ref , bool >
+{
+ ADS_AUDIT( f_t.hash( k ) == h );
+ if( zeroKey( k ) )  // kept apart, out of the critical section
+  return( f_t.findOrInsert( k , h , v ) );
+ // the pairs counted once per period, and the table grown if they pass
+ // half of it
+ auto count = [ this ]() {
+  if( ++f_n < period( f_T->lg ) )
+   return;
+  f_s.w.fetch_add( f_n << 16 , std::memory_order_release );
+  f_n = 0;
+  if( 2 * f_t.counted() > f_T->places() )
+   regrow( f_T->lg + 1 );
+  };
+ [[maybe_unused]] Node * nd = nullptr;  // the node made, if any
+ [[maybe_unused]] std::uint64_t idx = 0;
+ for( ; ; ) {
+  if constexpr( inlined ) {
+   V x = v;
+   const Probe p = f_t.probeInline( *f_T , k , h , v , x );
+   if( p == Probe::inserted ) {
+    count();
+    return( std::pair< Ref , bool >( v , true ) );
+    }
+   if( p == Probe::found )
+    return( std::pair< Ref , bool >( x , false ) );
+   }
+  else {
+   std::uint64_t w = 0;
+   const Probe p = f_t.probeWord( *f_T , k , h , v , w , nd , idx );
+   if( p == Probe::inserted ) {
+    std::pair< Ref , bool > r( f_t.refOf( w ) , true );
+    count();
+    return( r );
+    }
+   if( p == Probe::found ) {
+    if constexpr( ! packed )
+     if( nd )
+      nd->~Node();
+    return( std::pair< Ref , bool >( f_t.refOf( w ) , false ) );
+    }
+   }
+  regrow( f_T->lg + 1 );  // crowded
+  }
+ }
+
 /*------------------------------ THE WHOLE -------------------------------- */
 
 template< class K , class V , class H , class Eq , class C >
@@ -1028,7 +1185,8 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::clear( void )
    for( std::size_t i = 0 ; i < kWords * T.places() ; ++i )
     T.W[ i ].store( 0 , std::memory_order_relaxed );
    for( std::size_t g = 0 ; g < T.groups() ; ++g ) {
-    T.G[ g ].store( 0 , std::memory_order_relaxed );
+    if constexpr( kTagged )
+     T.G[ g ].store( 0 , std::memory_order_relaxed );
     T.E[ g ].store( f_epoch , std::memory_order_relaxed );
     }
    }
@@ -1042,8 +1200,9 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::clear( void )
     for( std::size_t j = 0 ; j < kWords ; ++j )
      T.W[ kWords * i + j ].store( 0 , std::memory_order_relaxed );
     }
-  for( std::size_t g = 0 ; g < T.groups() ; ++g )
-   T.G[ g ].store( 0 , std::memory_order_relaxed );
+  if constexpr( kTagged )
+   for( std::size_t g = 0 ; g < T.groups() ; ++g )
+    T.G[ g ].store( 0 , std::memory_order_relaxed );
   }
  f_zero[ 0 ].store( 0 , std::memory_order_relaxed );
  f_zero[ 1 ].store( 0 , std::memory_order_relaxed );
@@ -1103,8 +1262,8 @@ ConcurrentFlatTable< K , V , H , Eq , C >::renew( Table & T ,
 					      std::size_t g ) const
 {
  // the group taken by a compare-and-swap of its stamp to the mark, its
- // words and tags written 0, then the epoch stored with release, which a
- // lookup reads with acquire before the tags or the words of the group
+ // words (and tags) written 0, then the epoch stored with release, which a
+ // lookup reads with acquire before the words (or the tags) of the group
  if constexpr( epochs ) {
   for( int n = 0 ; ; ) {
    Stamp e = T.E[ g ].load( std::memory_order_acquire );
@@ -1114,7 +1273,8 @@ ConcurrentFlatTable< K , V , H , Eq , C >::renew( Table & T ,
 			   e , kBusy , std::memory_order_acquire ) ) {
     for( std::size_t i = 8 * kWords * g ; i < 8 * kWords * ( g + 1 ) ; ++i )
      T.W[ i ].store( 0 , std::memory_order_relaxed );
-    T.G[ g ].store( 0 , std::memory_order_relaxed );
+    if constexpr( kTagged )
+     T.G[ g ].store( 0 , std::memory_order_relaxed );
     T.E[ g ].store( f_epoch , std::memory_order_release );
     return;
     }
@@ -1174,10 +1334,11 @@ bool ConcurrentFlatTable< K , V , H , Eq , C >::consistent( void ) const
  std::size_t n = f_zero[ 0 ].load( std::memory_order_acquire ) ? 1 : 0;
  for( std::size_t i = 0 ; i < T.places() ; ++i ) {
   const std::uint64_t w = wordAt( T , i );
-  const std::uint8_t g = live( T , i >> 3 ) ? T.tagAt( i ) : 0;
-  if constexpr( kTagged )
+  if constexpr( kTagged ) {
+   const std::uint8_t g = live( T , i >> 3 ) ? T.tagAt( i ) : 0;
    if( w == 0 ? ( g != 0 ) : ( g != tag( hashOf( w ) ) ) )
     return( false );  // the tag of every place
+   }
   if( w ) {
    ++n;
    if( ! reached( T , i ) )

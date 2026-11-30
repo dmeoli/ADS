@@ -520,6 +520,7 @@ engineered  concurrent-flat-table-threads cammino lineare, su più thread
 engineered  concurrent-flat-table-words parole di 64 bit, CAS di 16 byte
 engineered  concurrent-flat-table-epochs clear() in O(1) per epoche, più thread
 engineered  concurrent-flat-table-find-key findKey(), la chiave tenuta, più thread
+engineered  concurrent-flat-table-inserter sessioni di inserimento, più thread
 engineered  single-writer-flat-table tabella di un solo scrittore, un thread
 engineered  single-writer-flat-table-threads un solo scrittore e più lettori
 engineered  concurrent-btree-map  B+-albero concorrente, su un thread

@@ -368,8 +368,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is checked out of the time by its counts of the blocks and of the cut
   nodes against those of ADS; the cell is left out when the variable is
   not given, and appendix B of the manual describes it
+- `ConcurrentFlatTable::Inserter`, a session of insertions of one thread
+  that enters the critical section of the table once, when it is made,
+  and leaves it once, when it is destroyed, adding its pairs to the
+  counter of the thread in the same read-modify-write and once per period
+  of the table in between, so that each of its insertions costs its probe
+  and one compare-and-swap, as in the phase-concurrent table of Shun and
+  Blelloch, while lookups, insertions and other sessions run at once; it
+  leaves, grows the table and enters again when its pairs pass half the
+  places or a probe is crowded, and a thread that holds one holds no other
+  session of the table, waits for no other thread and calls no other
+  insertion of the table; the test
+  `engineered.concurrent-flat-table-inserter`, and section 24.8 and the
+  theory page of the concurrent structures
+- the case `hash` of `bench/parallel.cpp` runs
+  `boost::concurrent_flat_map` (when the headers of Boost have it) and the
+  map and the set of `ConcurrentFlatTable` inserting through an
+  `Inserter` per block of the pool (`ADS::ConcurrentFlatTable (Inserter)`
+  and `(keys only, Inserter)`), each paired in `bench/summary.py` with the
+  tables of ParlayLib, Boost and growt, and the job `bench-parallel` of
+  the CI runs the case on 2 threads at a small size, checking the counts
+  of every table and that the new rows are there whole
 
 ### Changed
+
+- a lookup of `ConcurrentFlatTable` reads the places of a line of 64 bytes
+  at once, 8 words or 4 places of two words, marks those free and those
+  that may hold its key, and compares only the marked ones before the
+  first free place, so that a key there or a free place costs one miss
+  and one branch; when the pairs lie in the words and the bytes of a key
+  say all of it, with `Eq` the equality of `std::equal_to`, the words are
+  their own metadata and the places have no tags, which spares a lookup
+  the line of the tags and an insertion the write of a tag, and the tags
+  remain only for the keys that a word cannot tell by its bits (an `Eq`
+  of the objects pointed to, keys of floating point); section 24.8, the
+  discussion of section 24.16 (with DRAMHiT and IcebergHT added to the
+  bibliography) and the theory page of the concurrent structures
 
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of

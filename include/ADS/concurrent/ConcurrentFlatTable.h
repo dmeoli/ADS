@@ -47,29 +47,43 @@
  *   which the table is made, or reserved, are faulted in at once.
  *
  * The place of a key with the hash \f$ h \f$ in a vector of \f$ 2^l \f$
- * words is the top \f$ l \f$ bits of \f$ h \f$. When the pairs lie in
- * the words (`packed` or `inlined`), each place has also a tag of a byte,
- * 0 or 7 bits of the hash of its key with the high bit set, kept apart
- * from the words, 8 to an atomic word (the metadata of the tables of Swiss
- * and F14 kind, a byte per place). A lookup reads the tags from the place
- * on, 8 at a time, compares them all with its own in one step, reads only
- * the words of the places whose tag matches, and stops at the first tag
- * 0: an absent key costs a line of the tags (\f$ 1/8 \f$ of the words, or
- * less, which the cache keeps) and one branch, so that the misses of
- * consecutive lookups overlap, while the line of the words of the place,
- * fetched ahead as the tags are read, makes a key that is there cost
- * about one miss. The pairs in nodes have no tags: their lookups read the
- * words from the place on, up to the key or a word 0, since a tag would
- * add a miss to the two of a key found. Its reads are atomic loads with
- * acquire: no lock, no
+ * words is the top \f$ l \f$ bits of \f$ h \f$, and the key is looked for
+ * from there on, cyclically, up to its word or to a word 0. A lookup reads
+ * the places of a line of cache at once (8 words, or 4 places of two words
+ * when `inlined`), from that of the key on: it loads their words, marks
+ * those that are 0 and those that may hold the key, and compares only the
+ * marked ones before the first 0. A word of a pair in the words may hold
+ * the key when its bits are those of the key, which then says all, as the
+ * bytes of the key say all of it and `Eq` is `std::equal_to` (otherwise
+ * the places have tags, below); a word of a node when the 24 bits of the
+ * hash in it match. The words are thus their own metadata, compared a line
+ * at a time as the groups of tags of the tables of Swiss and F14 kind: a
+ * key there or a free place, which ends most lookups within the first
+ * line at the loads below, costs one miss and one branch, the same line
+ * that the phase-concurrent table of Shun and Blelloch reads, and no
+ * second line of tags.
+ *
+ * When the pairs lie in the words but a word cannot tell its key by its
+ * bits (an `Eq` of the objects that the keys point to, or keys of
+ * floating point), each place has also a tag of a byte, 0 or 7 bits of the
+ * hash of its key with the high bit set, kept apart from the words, 8 to
+ * an atomic word (the metadata of the tables of Swiss and F14 kind, a byte
+ * per place), so that `Eq` reads only the keys of the tag of the key, once
+ * in 128 times for another key. A lookup then reads the tags from the
+ * place on, 8 at a time, compares them all with its own in one step,
+ * compares only the keys of the places whose tag matches, and stops at the
+ * first tag 0, while the line of the words of the place is fetched ahead.
+ * A tag is written after the word it tags, by the insertion or by any
+ * thread that passes the place while inserting, with the same value: a
+ * lookup that stops at a tag 0 stops before every key whose insertion has
+ * taken effect.
+ *
+ * The reads of a lookup are atomic loads with acquire: no lock, no
  * read-modify-write, no store, and no check of versions, since a word or a
- * tag, once written, stays. A tag is written after the word it tags, by
- * the insertion or by any thread that passes the place while inserting,
- * with the same value: a lookup that stops at a tag 0 stops before every
- * key whose insertion has taken effect, and a lookup that ends there reads
- * the vector in use again, and starts over on the new one if the table
- * grew meanwhile (see \ref theory_concurrent_flat). A lookup is thus
- * wait-free when the table does not grow.
+ * tag, once written, stays. A lookup that ends at a free place reads the
+ * vector in use again, and starts over on the new one if the table grew
+ * meanwhile (see \ref theory_concurrent_flat). A lookup is thus wait-free
+ * when the table does not grow.
  *
  * The insertions (and `update()`) exclude a growth, and the growth
  * excludes them, by a protocol of Dekker over 64 counters on lines of
@@ -103,6 +117,21 @@
  * read on to its first free place instead (see
  * \ref theory_concurrent_flat).
  *
+ * An `Inserter` is a session of insertions of one thread, which enters
+ * the critical section above once, when it is made, and leaves it once,
+ * when it is destroyed, counting its pairs in the same read-modify-write:
+ * its insertions cost the probe and one compare-and-swap, as those of the
+ * phase-concurrent table of Shun and Blelloch, while lookups, insertions
+ * and other sessions run at once. It adds its pairs to its counter once
+ * per period above, and when they pass half the places, or when a probe
+ * is crowded, it leaves, grows the table and enters again. A growth waits
+ * for the sessions in course to end, or to leave: a thread that holds a
+ * session therefore holds no other session of the table, neither waits
+ * for another thread nor calls `insert()`, `findOrInsert()`, `update()`
+ * or `reserve()` of the table, and it holds the session for a bounded
+ * batch of insertions (e.g., a block of a parallel loop), which a growth
+ * started elsewhere then waits for at most.
+ *
  * `clear()` writes 0 to every place, in \f$ O( 2^l ) \f$ time, unless the
  * policy `C` of the table is `EpochClear< S >`, which makes it
  * \f$ O( 1 ) \f$ for a table cleared often and filled little in between
@@ -110,16 +139,16 @@
  * stamp of the type \f$ S \f$ (32 bits by default, half a byte per place),
  * and the group is in use only if its stamp is the epoch of the table,
  * which `clear()` raises, so that all the groups fall out of use at once.
- * A lookup reads a group of the tags, or a word of a table without tags,
- * only if its stamp is the epoch (a group out of use is free: the lookup
- * stops there), and an insertion that reaches a group out of use first
- * renews it: it takes the group by a compare-and-swap of its stamp to a
- * mark, writes 0 to its words and to its tags, and stores the epoch with
- * release; the other insertions that reach the group meanwhile wait for
- * the store, a few words long, and the lookups see the group free until
- * then, which is right, since no insertion of the new epoch has taken
- * effect in it. A growth copies only the groups in use, into a vector whose
- * groups all have the epoch. When the epoch would reach the mark, the
+ * A lookup reads the words (or the tags) of a group only if its stamp is
+ * the epoch (a group out of use is free: the lookup stops there), and an
+ * insertion that reaches a group out of use first renews it: it takes the
+ * group by a compare-and-swap of its stamp to a mark, writes 0 to its
+ * words (and to its tags), and stores the epoch with release; the other
+ * insertions that reach the group meanwhile wait for the store, a few
+ * words long, and the lookups see the group free until then, which is
+ * right, since no insertion of the new epoch has taken effect in it. A
+ * growth copies only the groups in use, into a vector whose groups all
+ * have the epoch. When the epoch would reach the mark, the
  * largest value of \f$ S \f$, `clear()` writes 0 to the whole vector and
  * starts again from the epoch 1, once per \f$ 2^{|S|} - 2 \f$ clears, so
  * that no stamp left from an old epoch can equal a new one. The epochs need
@@ -130,9 +159,10 @@
  *
  * Each operation of a key is linearizable: a lookup at the read of the
  * word that holds the key or of the free place (of its tag, when the
- * places have tags), an insertion that adds its key at the write of the
- * tag of its word (at its compare-and-swap when the places have no tags),
- * and one that finds its key at the read of the word that holds it.
+ * places have tags), an insertion that adds its key at its
+ * compare-and-swap (at the write of the tag of its word, when the places
+ * have tags), and one that finds its key at the read of the word that
+ * holds it.
  * `clear()`, `forEach()` and `consistent()` may not run with other
  * operations. The hash of a key is \f$ h( k ) \f$, taken as it is if `H`
  * declares `is_avalanching` [see `FastHash.h`] and mixed by `hashWord()`
@@ -421,6 +451,10 @@ class ConcurrentFlatTable
  /// was, as `findOrInsert()`
  bool insert( const K & k , const V & v );
 
+ /// a session of insertions of one thread, in the critical section from
+ /// its construction to its destruction [see below]
+ class Inserter;
+
  /// a copy of the value of the key \f$ k \f$ of hash \f$ h \f$, or nothing
  ///
  /// In pseudocode (beyond the book), with the notation of
@@ -473,8 +507,8 @@ class ConcurrentFlatTable
  /// `contains()` above, with the hash computed
  [[nodiscard]] bool contains( const K & k ) const;
 
- /// the lines that a lookup of the hash \f$ h \f$ reads first (its tags
- /// and its word) fetched into the cache, with no wait: a thread about to
+ /// the line of the words that a lookup of the hash \f$ h \f$ reads first
+ /// fetched into the cache, with no wait: a thread about to
  /// look up or insert several keys prefetches them all first, so that
  /// their misses overlap
  void prefetch( std::uint64_t h ) const;
@@ -588,10 +622,11 @@ class ConcurrentFlatTable
   int lg;
   /// the words
   std::atomic< std::uint64_t > * W;
-  /// the tags of the places, a byte each, 8 to a word: 0 for a place
-  /// free or whose pair is not yet inserted, 7 bits of its hash with the
-  /// high bit set otherwise; the byte j of the word g is the place 8 g + j
-  std::atomic< std::uint64_t > * G;
+  /// the tags of the places, if they have tags, a byte each, 8 to a word:
+  /// 0 for a place free or whose pair is not yet inserted, 7 bits of its
+  /// hash with the high bit set otherwise; the byte j of the word g is the
+  /// place 8 g + j; nil if the places have no tags
+  std::atomic< std::uint64_t > * G = nullptr;
   /// the stamps of the groups of 8 places, with EpochClear; nothing
   /// otherwise
   ADS_NO_UNIQUE_ADDRESS Stamps E{};
@@ -611,9 +646,9 @@ class ConcurrentFlatTable
   [[nodiscard]] std::size_t places( void ) const {
    return( std::size_t( 1 ) << lg );
    }
-  /// the number of the words of the tags
+  /// the number of the groups of 8 places, and of the words of the tags
   [[nodiscard]] std::size_t groups( void ) const { return( places() >> 3 ); }
-  /// the tag of the place i
+  /// the tag of the place i, if the places have tags
   [[nodiscard]] std::uint8_t tagAt( std::size_t i ) const {
    return( std::uint8_t( G[ i >> 3 ].load( std::memory_order_acquire ) >>
 			  ( 8 * ( i & 7 ) ) ) );
@@ -637,13 +672,40 @@ class ConcurrentFlatTable
  template< class X >
  [[nodiscard]] static std::uint64_t bits( const X & x , std::size_t at );
 
- /// whether the places have tags: if the pairs lie in the words; the
- /// pairs in nodes cost a second miss anyway, and a third for the tags
- /// would slow down the lookups that find their key
- static constexpr bool kTagged = packed || inlined;
-
  /// the words of a place: 2 if inlined, 1 otherwise
  static constexpr std::size_t kWords = inlined ? 2 : 1;
+
+ /// the places of a line of 64 bytes, which a lookup reads at once
+ static constexpr std::size_t kLine = 8 / kWords;
+
+ /// whether a word holds the key when its bits of the key are those of
+ /// the key: the pairs in the words, all the bytes of the key significant
+ /// (not a floating point) and `Eq` the equality of `std::equal_to`
+ static constexpr bool kExact =
+   ( packed || inlined ) && std::has_unique_object_representations_v< K > &&
+   ( std::is_same_v< Eq , std::equal_to< K > > ||
+     std::is_same_v< Eq , std::equal_to<> > );
+
+ /// whether the places have tags: if the pairs lie in the words and a
+ /// word cannot tell its key by its bits alone (`Eq` of the objects
+ /// pointed to, keys of floating point), so that a lookup compares by `Eq`
+ /// only the keys of its tag; the pairs in nodes cost a second miss
+ /// anyway, and a third for the tags would slow down the lookups that find
+ /// their key
+ static constexpr bool kTagged = ( packed || inlined ) && ! kExact;
+
+ /// the bits of the key in the word of a pair in the words
+ static constexpr std::uint64_t kKeyBits =
+   sizeof( K ) >= 8
+     ? ~std::uint64_t( 0 )
+     : ( std::uint64_t( 1 ) << ( 8 * ( sizeof( K ) % 8 ) ) ) - 1;
+
+ /// how the probe of an insertion in a vector ended
+ enum class Probe {
+  inserted ,  ///< the pair written into a free place
+  found ,     ///< the key there
+  crowded    ///< more than 128 words read at a load of 1/8 at least
+  };
 
  /// the value in the word w of a place of an inlined table
  [[nodiscard]] static V inValue( std::uint64_t w );
@@ -654,14 +716,34 @@ class ConcurrentFlatTable
  static bool cas16( std::atomic< std::uint64_t > * p , std::uint64_t & k0 ,
 		    std::uint64_t & v0 , std::uint64_t k1 , std::uint64_t v1 );
 
- /// findOrInsert() of an inlined table
- // the insertion of findOrInsert() into a table not `inlined`: the word
- // that holds the key, and true if it was inserted
+ /// the insertion of findOrInsert() into a table not `inlined`: the word
+ /// that holds the key, and true if it was inserted
  std::pair< std::uint64_t , bool > placeWord( const K & k , std::uint64_t h ,
 					     const V & v );
 
+ /// findOrInsert() of an inlined table
  std::pair< Ref , bool > placeInline( const K & k , std::uint64_t h ,
 				     const V & v );
+
+ /// the probe of the insertion of ( k , v ), of hash h, into T, within
+ /// the critical section, for a table not `inlined`: the word that holds
+ /// the key in w; the node made, if any, in nd and idx, kept for the probe
+ /// again after a growth
+ Probe probeWord( Table & T , const K & k , std::uint64_t h , const V & v ,
+		  std::uint64_t & w , Node *& nd , std::uint64_t & idx );
+
+ /// the probe of the insertion of ( k , v ), of hash h, into T, within
+ /// the critical section, for an inlined table: the value held in x
+ Probe probeInline( Table & T , const K & k , std::uint64_t h , const V & v ,
+		    V & x );
+
+ /// the pair of the word w of a table not `inlined`, as returned
+ [[nodiscard]] Ref refOf( std::uint64_t w ) const
+  requires( ! inlined );
+
+ /// the critical section of the counter s left, the n pairs inserted
+ /// counted, and the vector T grown if they pass half its places
+ void leave( Stripe & s , Table * T , std::uint64_t n );
 
  /// the place of the key k of hash h in the vector in use, its first word,
  /// or nil
@@ -696,6 +778,12 @@ class ConcurrentFlatTable
  /// the tag of the place i of T, holding a word of hash h, set if not
  /// yet; 0 if the places have no tags
  std::uint8_t tagWith( Table & T , std::size_t i , std::uint64_t h ) const;
+
+ /// whether the word w of a table without tags may hold the key: its
+ /// bits of the key are kb, if they say all of the key, or it is not 0
+ /// and its 24 bits of the hash are those of h, if the pairs are in nodes
+ [[nodiscard]] static bool mayHold( std::uint64_t w , std::uint64_t kb ,
+				    std::uint64_t h );
 
  /// the 24 bits of the hash h in a word that is not packed
  [[nodiscard]] static std::uint64_t print( std::uint64_t h );
@@ -772,7 +860,7 @@ class ConcurrentFlatTable
  /// 4 & \qquad \textbf{if}\ e = \epsilon\ \textbf{then return} \cr
  /// 5 & \qquad \textbf{if}\ e \ne \beta\ \textbf{and}\ \mathrm{CAS}( E_g ,
  ///     e , \beta )\ \textbf{then} \cr
- /// 6 & \qquad\quad \text{write 0 to the words and to the tags of } g
+ /// 6 & \qquad\quad \text{write 0 to the words (and to the tags) of } g
  ///     \cr
  /// 7 & \qquad\quad E_g \gets \epsilon\quad \triangleright\ \text{release};
  ///     \ \textbf{return} \cr
@@ -809,6 +897,77 @@ class ConcurrentFlatTable
  Eq f_eq;
 
  };  // end( class ConcurrentFlatTable )
+
+/*--------------------------------------------------------------------------*/
+/*------------------- CLASS ConcurrentFlatTable::Inserter ------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a session of insertions of one thread into a `ConcurrentFlatTable`:
+/// the critical section entered once, when it is made, and left once, when
+/// it is destroyed, so that each insertion costs its probe and one
+/// compare-and-swap; lookups, insertions and other sessions run at once
+///
+/// Its pairs are added to the counter of the thread once per period of the
+/// table, and the session leaves, grows the table and enters again when
+/// they pass half the places, or when a probe is crowded; the destruction
+/// counts the pairs left and grows the table if they pass half of it (a
+/// growth that fails for want of memory there leaves the table as it is,
+/// to the next insertion that counts). A growth waits for the sessions in
+/// course to end, or to leave.
+/// \pre the thread that holds a session holds no other session of the
+///      table, waits for no other thread, and calls neither `insert()`,
+///      `findOrInsert()`, `update()` nor `reserve()` of the table, until
+///      it destroys the session
+template< class K , class V , class H , class Eq , class C >
+class ConcurrentFlatTable< K , V , H , Eq , C >::Inserter
+{
+ public:
+ /// the session of this thread on the table \f$ t \f$, its critical
+ /// section entered (after a growth in course, which it helps)
+ explicit Inserter( ConcurrentFlatTable & t );
+
+ /// no copy, since it holds the critical section of its thread
+ Inserter( const Inserter & ) = delete;
+ /// no copy, since it holds the critical section of its thread
+ Inserter & operator=( const Inserter & ) = delete;
+
+ /// the critical section left, the pairs inserted counted, and the table
+ /// grown if they pass half its places
+ ~Inserter();
+
+ /// the pair of the key \f$ k \f$, of hash \f$ h \f$, inserted with the
+ /// value \f$ v \f$ if absent, as `ConcurrentFlatTable::findOrInsert()`;
+ /// true if it was inserted
+ /// \pre `hash( k )` is \f$ h \f$ (audit)
+ std::pair< Ref , bool > findOrInsert( const K & k , std::uint64_t h ,
+				      const V & v );
+
+ /// `findOrInsert()` above, with the hash computed
+ std::pair< Ref , bool > findOrInsert( const K & k , const V & v ) {
+  return( findOrInsert( k , f_t.hash( k ) , v ) );
+  }
+
+ /// inserts the pair \f$ ( k , v ) \f$ if \f$ k \f$ is absent; true if it
+ /// was
+ bool insert( const K & k , const V & v ) {
+  return( findOrInsert( k , f_t.hash( k ) , v ).second );
+  }
+
+ /// the number of the pairs inserted by the session and not yet counted
+ [[nodiscard]] std::uint64_t pending( void ) const { return( f_n ); }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ /// the pairs counted and the section left, the table grown to 2^lg
+ /// places at least (if lg is greater than its own), the section entered
+ /// again
+ void regrow( int lg );
+
+ ConcurrentFlatTable & f_t;  ///< the table
+ Stripe & f_s;               ///< the counter of the thread
+ Table * f_T;                ///< the vector in use while in the section
+ std::uint64_t f_n = 0;      ///< the pairs inserted and not counted
+ };  // end( class ConcurrentFlatTable::Inserter )
 
 /*--------------------------------------------------------------------------*/
 

@@ -76,10 +76,11 @@
  *   parlay::filter, histogram_by_index, stable_integer_sort, group_by_key,
  *   random_permutation and tokens), per item;
  * - the concurrent hash tables, all driven by the same threads of the pool
- *   (ConcurrentFlatTable, as a map and as a set, and ConcurrentCuckooTable
- *   against tbb::concurrent_hash_map, tbb::concurrent_unordered_map, the
- *   cuckoohash_map of libcuckoo, the hashtable of ParlayLib and the
- *   uaGrow and usGrow tables of growt), per
+ *   (ConcurrentFlatTable, as a map and as a set, each also inserting
+ *   through an Inserter per block, and ConcurrentCuckooTable against
+ *   tbb::concurrent_hash_map, tbb::concurrent_unordered_map, the
+ *   cuckoohash_map of libcuckoo, boost::concurrent_flat_map, the hashtable
+ *   of ParlayLib and the uaGrow and usGrow tables of growt), per
  *   operation, for 10^6 and 4 10^6 keys (the nodes of 10^7 keys of the
  *   tables of oneTBB take more than a GB): the insertion of distinct keys
  *   into a table made for them and into an empty one that grows, the
@@ -248,6 +249,11 @@
  #define ADS_HAS_LIBCUCKOO 1
 #endif
 
+#if __has_include( <boost/unordered/concurrent_flat_map.hpp> )
+ #include <boost/unordered/concurrent_flat_map.hpp>
+ #define ADS_HAS_BOOST_CONCURRENT 1
+#endif
+
 #if __has_include( <multiqueue/multiqueue.hpp> )
  #include <multiqueue/modes/random.hpp>
  #include <multiqueue/modes/stick_random.hpp>
@@ -361,6 +367,7 @@ namespace gapbsSssp
 #include <memory>
 #include <mutex>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <span>
 #include <string>
@@ -2199,6 +2206,48 @@ struct AdsFlat
   }
  };
 
+/// the table A inserting through sessions of its own (A::Session, made
+/// from A by each block of the pool, which opens it at its first
+/// insertion and closes it when the block ends), or A itself
+template< class A >
+struct SessionOf
+{
+ using type = A;
+ };
+
+template< class A >
+ requires requires { typename A::Session; }
+struct SessionOf< A >
+{
+ using type = typename A::Session;
+ };
+
+/// what a block of the pool inserts through: a copy of the session of the
+/// table, or of the table, so that each block opens a session of its own
+template< class A >
+typename SessionOf< A >::type session( const A & a )
+{
+ return( typename SessionOf< A >::type( a ) );
+ }
+
+/// the insertions of a ConcurrentFlatTable T through its Inserter, one per
+/// block of the pool, the critical section entered once per block
+template< class T , class Base >
+struct FlatSession
+{
+ const Base * a;
+ mutable std::optional< typename T::Inserter > in;
+ explicit FlatSession( const Base & b ) : a( &b ) { }
+ // a block opens its own
+ FlatSession( const FlatSession & s ) : a( s.a ) { }
+ typename T::Inserter & open( void ) const {
+  if( ! in )
+   in.emplace( *a->t );
+  return( *in );
+  }
+ bool has( HK k ) const { return( a->has( k ) ); }
+ };
+
 /// the set of keys of 64 bits, the pairs in the words
 struct AdsFlatSet
 {
@@ -2216,6 +2265,34 @@ struct AdsFlatSet
  HK foi( HK k , HK v ) const {
   return( t->findOrInsert( k , {} ).second ? v : k );
   }
+ };
+
+/// AdsFlat inserting through an Inserter per block
+struct AdsFlatInserter : AdsFlat
+{
+ using T = ADS::ConcurrentFlatTable< HK , HK >;
+ struct Session : FlatSession< T , AdsFlat >
+ {
+  using FlatSession< T , AdsFlat >::FlatSession;
+  bool ins( HK k , HK v ) const { return( open().insert( k , v ) ); }
+  HK foi( HK k , HK v ) const {
+   return( AdsFlat::held( open().findOrInsert( k , v ).first ) );
+   }
+  };
+ };
+
+/// AdsFlatSet inserting through an Inserter per block
+struct AdsFlatSetInserter : AdsFlatSet
+{
+ using T = ADS::ConcurrentFlatTable< HK , std::monostate >;
+ struct Session : FlatSession< T , AdsFlatSet >
+ {
+  using FlatSession< T , AdsFlatSet >::FlatSession;
+  bool ins( HK k , HK ) const { return( open().insert( k , {} ) ); }
+  HK foi( HK k , HK v ) const {
+   return( open().findOrInsert( k , {} ).second ? v : k );
+   }
+  };
  };
 
 #if defined( ADS_HAS_TBB )
@@ -2274,6 +2351,35 @@ struct LibCuckoo
  HK foi( HK k , HK v ) const {
   HK r = v;
   t->upsert( k , [ &r ]( HK & x ) { r = x; } , v );
+  return( r );
+  }
+ };
+#endif
+
+#if defined( ADS_HAS_BOOST_CONCURRENT )
+/// the table of Boost of 2023, groups of 15 places with their metadata of
+/// SIMD and a lock of their own
+struct BoostConcurrent
+{
+ static constexpr bool grows = true;
+ using M = boost::concurrent_flat_map< HK , HK >;
+ M * t = nullptr;
+ void make( std::size_t c ) {
+  t = new M();
+  t->reserve( c );
+  }
+ void drop( void ) {
+  delete t;
+  t = nullptr;
+  }
+ bool ins( HK k , HK v ) const { return( t->emplace( k , v ) ); }
+ bool has( HK k ) const {
+  return( t->cvisit( k , []( const auto & ) { } ) != 0 );
+  }
+ HK foi( HK k , HK v ) const {
+  HK r = v;
+  t->try_emplace_or_cvisit( k , v ,
+			    [ &r ]( const auto & x ) { r = x.second; } );
   return( r );
   }
  };
@@ -2400,9 +2506,9 @@ void hashTable( const std::string & who , std::size_t n , int r ,
  auto fill = [ & ]( std::size_t c , std::size_t m ) {
   a.drop();
   a.make( c );
-  blocks( pool , m , t ,
-	  [ a ,
-	    K ]( std::size_t i ) { return( a.ins( K[ i ] , HK( i ) ) ); } );
+  blocks( pool , m , t , [ s = session( a ) , K ]( std::size_t i ) {
+   return( s.ins( K[ i ] , HK( i ) ) );
+   } );
   };
  cell(
    "hash insert" , n ,
@@ -2411,8 +2517,8 @@ void hashTable( const std::string & who , std::size_t n , int r ,
     a.make( n );
     } ,
    [ & ] {
-    blocks( pool , n , t , [ a , K ]( std::size_t i ) {
-     return( a.ins( K[ i ] , HK( i ) ) );
+    blocks( pool , n , t , [ s = session( a ) , K ]( std::size_t i ) {
+     return( s.ins( K[ i ] , HK( i ) ) );
      } );
     } ,
    [ & ] { return( t.n.load() == n ); } );
@@ -2438,8 +2544,8 @@ void hashTable( const std::string & who , std::size_t n , int r ,
      a.make( 0 );
      } ,
     [ & ] {
-     blocks( pool , n , t , [ a , K ]( std::size_t i ) {
-      return( a.ins( K[ i ] , HK( i ) ) );
+     blocks( pool , n , t , [ s = session( a ) , K ]( std::size_t i ) {
+      return( s.ins( K[ i ] , HK( i ) ) );
       } );
      } ,
     [ & ] { return( t.n.load() == n ); } );
@@ -2452,8 +2558,8 @@ void hashTable( const std::string & who , std::size_t n , int r ,
     a.make( n );
     } ,
    [ & ] {
-    blocks( pool , 2 * n , t , [ a , D ]( std::size_t i ) {
-     return( std::size_t( a.foi( D[ i ] , D[ i ] ) == D[ i ] ) );
+    blocks( pool , 2 * n , t , [ s = session( a ) , D ]( std::size_t i ) {
+     return( std::size_t( s.foi( D[ i ] , D[ i ] ) == D[ i ] ) );
      } );
     } ,
    [ & ] { return( t.n.load() == 2 * n ); } );
@@ -2461,10 +2567,10 @@ void hashTable( const std::string & who , std::size_t n , int r ,
  cell(
    "hash mixed 90/10" , n , [ & ] { fill( n , n / 2 ); } ,
    [ & ] {
-    blocks( pool , n , t , [ a , M ]( std::size_t i ) {
+    blocks( pool , n , t , [ s = session( a ) , M ]( std::size_t i ) {
      const HK k = M[ i ];
-     return( std::size_t( k >> 63 ? a.ins( k & ~( HK( 1 ) << 63 ) , k )
-				   : a.has( k ) ) );
+     return( std::size_t( k >> 63 ? s.ins( k & ~( HK( 1 ) << 63 ) , k )
+				   : s.has( k ) ) );
      } );
     } ,
    [] { return( true ); } );
@@ -2473,10 +2579,11 @@ void hashTable( const std::string & who , std::size_t n , int r ,
 
 /// the concurrent hash tables, all driven by the threads of the pool of
 /// ADS (a parallelForBlocks on blocks of 1024), so that only the tables
-/// differ: ConcurrentFlatTable (a map with its pairs in nodes, and a set
-/// with its keys in the words) and ConcurrentCuckooTable against the
-/// tables of oneTBB and libcuckoo, and the set of ParlayLib, which does
-/// not grow
+/// differ: ConcurrentFlatTable (a map, and a set with its keys in the
+/// words, each also with an Inserter per block for its insertions) and
+/// ConcurrentCuckooTable against the tables of oneTBB, libcuckoo and
+/// Boost, the set of ParlayLib, which does not grow, and the tables of
+/// growt
 void hashing( const std::vector< std::size_t > & sizes , int r ,
 	      unsigned seed ,
 	      Executors & X )
@@ -2506,6 +2613,12 @@ void hashing( const std::vector< std::size_t > & sizes , int r ,
   hashTable< AdsFlatSet >( "ADS::ConcurrentFlatTable (keys only)" , n , r ,
 			   pool ,
 			   keys , absent , twice , mixed );
+  hashTable< AdsFlatInserter >( "ADS::ConcurrentFlatTable (Inserter)" , n , r ,
+				pool , keys , absent , twice , mixed );
+  hashTable< AdsFlatSetInserter >(
+    "ADS::ConcurrentFlatTable (keys only, Inserter)" , n , r , pool , keys ,
+    absent ,
+    twice , mixed );
   hashTable< AdsCuckoo >( "ADS::ConcurrentCuckooTable" , n , r , pool , keys ,
 			  absent , twice , mixed );
 #if defined( ADS_HAS_TBB )
@@ -2519,6 +2632,11 @@ void hashing( const std::vector< std::size_t > & sizes , int r ,
 #if defined( ADS_HAS_LIBCUCKOO )
   hashTable< LibCuckoo >( "libcuckoo::cuckoohash_map" , n , r , pool , keys ,
 			  absent , twice , mixed );
+#endif
+#if defined( ADS_HAS_BOOST_CONCURRENT )
+  hashTable< BoostConcurrent >( "boost::concurrent_flat_map" , n , r , pool ,
+				keys ,
+				absent , twice , mixed );
 #endif
 #if defined( ADS_HAS_PARLAY )
   hashTable< ParlaySet >( "parlay::hashtable (keys only)" , n , r , pool ,
