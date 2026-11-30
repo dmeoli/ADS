@@ -32,6 +32,20 @@
  * \f$ e / 4 \f$ bytes of scratch, which stays with the index for the next
  * call.
  *
+ * The index is also an observer [see `Modification.h`], opt-in: attached to
+ * a structure that tells its changes by the positions of its items as
+ * handles, e.g., an `ObservableArray` of pointers [see `ObservableArray.h`],
+ * it follows the vector with no code in between, `BulkErased` of the
+ * positions \f$ E \f$ being `renumber( E )` (on a copy of \f$ E \f$ sorted,
+ * if it is not), `Inserted` and `Assigned` of a pointer at the position
+ * \f$ h \f$ the insertion of the pointer at \f$ h \f$, `Erased` and the
+ * value before an `Assigned` the removal of the pointer if it is still at
+ * \f$ h \f$ (so that the net events of a batch, whose handles come in the
+ * order of their first event, give the same index), and `Cleared` `clear()`.
+ * `Rebuilt` carries no position, so that after the `assign()` of the vector
+ * the index is built again by its own `assign()`. A `PositionIndex` that is
+ * not attached runs no code of the observer.
+ *
  * The contracts [see `Contract.h`]: no key is nil, the positions are below
  * \f$ 2^{32} - 1 \f$, and the positions given to `renumber()` are strictly
  * increasing. The operations are defined in `PositionIndex.tpp`.
@@ -59,11 +73,13 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Modification.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/dictionary/FlatHashTable.h"
 
 #include <algorithm>
 #include <bit>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -183,10 +199,56 @@ class PositionIndex
   f_table.swap( o.f_table );
   f_words.swap( o.f_words );
   f_drop.swap( o.f_drop );
+  f_sorted.swap( o.f_sorted );
   }
+
+/*----------------------------- AS AN OBSERVER -----------------------------*/
+
+ /// the positions `e.hs` erased from the vector: `renumber()` of them,
+ /// sorted in a copy if they are not strictly increasing already; an
+ /// erasure must not throw, so that a failure of the memory of the scratch
+ /// ends the program
+ /// \pre the positions are below `NONE`
+ template< std::integral P >
+ void on( const mod::BulkErased< P > & e ) noexcept;
+
+ /// the pointer `e.value` inserted at the position `e.h`
+ template< std::integral P , class K , class V >
+  requires std::convertible_to< V , const T * >
+ void on( const mod::Inserted< P , K , V > & e ) {
+  insert( e.value , Position( e.h ) );
+  }
+
+ /// the pointer `e.value` erased from the position `e.h`: removed if it
+ /// is still there
+ template< std::integral P , class K , class V >
+  requires std::convertible_to< V , const T * >
+ void on( const mod::Erased< P , K , V > & e ) noexcept {
+  dropAt( e.value , e.h );
+  }
+
+ /// the pointer at the position `e.h` replaced: `e.from` removed if it is
+ /// still there, `e.to` inserted there
+ template< std::integral P , class V >
+  requires std::convertible_to< V , const T * >
+ void on( const mod::Assigned< P , V > & e ) {
+  dropAt( e.from , e.h );
+  insert( e.to , Position( e.h ) );
+  }
+
+ /// the vector emptied
+ void on( const mod::Cleared & ) noexcept { clear(); }
 
 /*--------------------------------------------------------------------------*/
  private:
+ /// \f$ p \f$ removed if its position is \f$ h \f$
+ template< class P >
+ void dropAt( const T * p , P h ) noexcept {
+  const Position * const i = f_table.find( p );
+  if( i && ( std::uint64_t( *i ) == std::uint64_t( h ) ) )
+   f_table.remove( p );
+  }
+
  /// a word of the positions erased and the count of those before it
  struct Word
  {
@@ -196,7 +258,9 @@ class PositionIndex
 
  FlatHashTable< const T * , Position , H > f_table;  ///< the positions
  std::vector< Word > f_words;                      ///< the positions erased
- std::vector< const T * > f_drop;  ///< the keys of the positions erased
+ std::vector< const T * > f_drop;   ///< the keys of the positions erased
+ std::vector< Position > f_sorted;  ///< the positions of `BulkErased`,
+				    ///< sorted when they are not
 
  };  // end( class PositionIndex )
 

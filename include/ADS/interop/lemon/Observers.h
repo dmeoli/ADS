@@ -43,13 +43,14 @@
  *   `Observable.h`] that keeps a `lemon::ListDigraph` and its map of the
  *   weights in step with the graph \f$ g \f$ of ADS, in \f$ O( 1 ) \f$
  *   expected time per event (a vector from the names of ADS to the nodes of
- *   abLEMON, a hash table from the pairs ( u , v ) to the arcs; an unoriented
- *   edge is mirrored by its two arcs), and that records the kinds of the
- *   events since the last `clearKinds()` (nodes, arcs, weights, and whether
- *   a weight fell or an arc left), so that the caller knows whether an
- *   algorithm of abLEMON that keeps a state must be built again. The events
- *   of ADS name an edge by its ends, and the graphs of ADS have no parallel
- *   edges, so that the mirror has none either.
+ *   abLEMON, a `FlatHashTable` from the pairs ( u , v ) to the arcs, with no
+ *   node allocated per arc; an unoriented edge is mirrored by its two arcs),
+ *   and that records the kinds of the events since the last `clearKinds()`
+ *   (nodes, arcs, weights, and whether a weight fell or an arc left), so
+ *   that the caller knows whether an algorithm of abLEMON that keeps a state
+ *   must be built again. The events of ADS name an edge by its ends, and the
+ *   graphs of ADS have no parallel edges, so that the mirror has none
+ *   either.
  *
  * The contracts [see `Contract.h`]: the graph observed outlives the tap and
  * the mirror; the mirror sees the graph as it is at its construction and
@@ -87,6 +88,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Modification.h"
+#include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/graph/Graph.h"
 #include "ADS/graph/Observable.h"
 
@@ -97,8 +99,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <type_traits>
-#include <unordered_map>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -381,8 +383,8 @@ class LemonMirror
  /// the arc of abLEMON of the arc \f$ ( u , v ) \f$ of ADS, `INVALID` if
  /// none
  [[nodiscard]] LG::Arc arc( int u , int v ) const {
-  const auto it = f_arc.find( key( u , v ) );
-  return( it == f_arc.end() ? LG::Arc( ::lemon::INVALID ) : it->second );
+  const LG::Arc * const a = f_arc.find( key( u , v ) );
+  return( a ? *a : LG::Arc( ::lemon::INVALID ) );
   }
 
  /// the kinds of the events since the last `clearKinds()`
@@ -398,8 +400,15 @@ class LemonMirror
  private:
  /// the key of \f$ ( u , v ) \f$
  static std::uint64_t key( int u , int v ) {
-  return( ( std::uint64_t( std::uint32_t( u ) ) << 32 ) |
-	   std::uint32_t( v ) );
+  return( ADS::detail::edgeKey( u , v ) );
+  }
+
+ /// the arc of abLEMON of \f$ ( u , v ) \f$, `std::out_of_range` if none
+ [[nodiscard]] LG::Arc at( int u , int v ) const {
+  const LG::Arc * const a = f_arc.find( key( u , v ) );
+  if( a == nullptr )
+   throw( std::out_of_range( "LemonMirror::at: no arc" ) );
+  return( *a );
   }
 
  /// the arc \f$ ( u , v ) \f$ of weight \f$ w \f$ put in the digraph
@@ -408,12 +417,13 @@ class LemonMirror
  /// the arc \f$ ( u , v ) \f$ taken out of the digraph, if there
  void drop( int u , int v ) noexcept;
 
- bool f_directed;                                     ///< as the graph
- LG f_lg;                                             ///< the digraph
- WeightMap f_w;                                       ///< its weights
- std::vector< LG::Node > f_node;                      ///< name to node
- std::unordered_map< std::uint64_t , LG::Arc > f_arc;  ///< pair to arc
- Kinds f_kinds;                                       ///< the changes
+ bool f_directed;                 ///< as the graph
+ LG f_lg;                         ///< the digraph
+ WeightMap f_w;                   ///< its weights
+ std::vector< LG::Node > f_node;  ///< name to node
+ /// pair to arc, with no node allocated per arc
+ FlatHashTable< std::uint64_t , LG::Arc > f_arc;
+ Kinds f_kinds;  ///< the changes
 
  };  // end( class LemonMirror )
 
@@ -470,9 +480,9 @@ void LemonMirror< G >::on( const EdgeDeleted< Weight > & e ) noexcept
 template< Graph G >
 void LemonMirror< G >::on( const WeightChanged< Weight > & e )
 {
- f_w.set( f_arc.at( key( e.u , e.v ) ) , e.to );
+ f_w.set( at( e.u , e.v ) , e.to );
  if( ! f_directed )
-  f_w.set( f_arc.at( key( e.v , e.u ) ) , e.to );
+  f_w.set( at( e.v , e.u ) , e.to );
  f_kinds.weights = true;
  if( e.to < e.from )
   f_kinds.down = true;
@@ -484,22 +494,22 @@ void LemonMirror< G >::put( int u , int v , const Weight & w )
  const LG::Arc a =
    f_lg.addArc( f_node[ std::size_t( u ) ] , f_node[ std::size_t( v ) ] );
  f_w.set( a , w );
- f_arc[ key( u , v ) ] = a;
+ f_arc.insert( key( u , v ) , a );
  if( ! f_directed ) {
   const LG::Arc b =
     f_lg.addArc( f_node[ std::size_t( v ) ] , f_node[ std::size_t( u ) ] );
   f_w.set( b , w );
-  f_arc[ key( v , u ) ] = b;
+  f_arc.insert( key( v , u ) , b );
   }
  }
 
 template< Graph G >
 void LemonMirror< G >::drop( int u , int v ) noexcept
 {
- const auto it = f_arc.find( key( u , v ) );
- if( it != f_arc.end() ) {
-  f_lg.erase( it->second );
-  f_arc.erase( it );
+ const std::uint64_t k = key( u , v );
+ if( const LG::Arc * const a = f_arc.find( k ) ) {
+  f_lg.erase( *a );
+  f_arc.remove( k );
   }
  }
 

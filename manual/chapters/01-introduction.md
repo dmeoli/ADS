@@ -2322,6 +2322,21 @@ insertions after its last erasure, which bounds the scan of an erasure.
 Finally, a hash table on the handles finds the list of each event in
 $O( 1 )$ expected time. $\square$
 
+The hash table of the proof is a `FlatHashTable`
+([§7.6](07-dictionary.md#sec-7-6)) from the hash of 64 bits of a handle (by
+`DefaultHash`, i.e., `FastHash` for the integers and the pointers) to the last
+list of the handles of that hash, the lists of one hash chained through an
+index stored in each of them, so that two handles whose hashes collide, of the
+same type or of two types, keep two lists; an event then costs one probe of a
+group of control bytes, and a run allocates the table and its lists once, with
+no node per handle. Since the proof bounds the list of a handle that names one
+item by a constant, a list keeps up to two events inside itself (a
+`SmallVector`), which covers the common cases of one net event per handle and
+of a change of the key with one of the value; the order of the lists, that of
+their first events, and the rules of (1.15) are those above. The cells of
+[§B.1](B-benchmarks.md#sec-B-1) in batches of 16 and of 256, on random handles
+and on 64 hot ones, measure this path.
+
 The global events stay in place, instead of going last, since an item
 inserted with an absolute key after a shift would otherwise be shifted
 twice; for the same reason, a relocation and a permutation, which change the
@@ -2655,18 +2670,23 @@ and `pop()` is the same byte for byte, the padding after the last instruction
 excluded.
 
 The simplest structure that emits is `ObservableArray< T , Policy >`, a vector
-whose writes go through the subject policy, with the index as the handle and
-as the key. `set(i, v)` and `add( i , d )` send `Assigned` with the value
-before and the value after, `push_back()` sends `Inserted`, and `pop_back()`
-sends `Erased` before the removal; `clear()` and `assign()` send `Cleared` and
-`Rebuilt` ([Algorithm 1.9](01-introduction.md#alg-1-9)). Its reads are those
-of the vector, and `apply( e )` makes the change of an event, by which an
-`UndoLog` of the array brings it back to a checkpoint. The array inserts and
-erases at its end only; hence, an index never changes meaning between two
-events of a batch, and the coalescing of (1.15) applies as it does to a
-structure with stable handles (cf. [Lemma 1.15](01-introduction.md#lem-1-15)).
-For instance, two writes of one index become one `Assigned`, while an append
-and a removal cancel.
+whose writes go through the subject policy, with the index as the handle and as
+the key. `set(i, v)` and `add( i , d )` send `Assigned` with the value before
+and the value after, `push_back()` sends `Inserted`, `pop_back()` sends
+`Erased` before the removal, and `erase_bulk( I )`, which removes the values of
+the strictly increasing indices $I$ and moves the others back in one pass,
+sends `BulkErased` of $I$ after the removal; `clear()` and `assign()` send
+`Cleared` and `Rebuilt` ([Algorithm 1.9](01-introduction.md#alg-1-9)). Its
+reads are those of the vector, and `apply( e )` makes the change of an event,
+by which an `UndoLog` of the array brings it back to a checkpoint. The array
+inserts and erases one value at its end only, and `BulkErased` bounds the runs
+of the coalescing as the other global events do; hence, an index never changes
+meaning within a run of a batch, and the coalescing of (1.15) applies as it
+does to a structure with stable handles (cf. [Lemma
+1.15](01-introduction.md#lem-1-15)). For instance, two writes of one index
+become one `Assigned`, while an append and a removal cancel. An array of
+pointers is followed by the `PositionIndex` of [§7.6](07-dictionary.md#sec-7-6)
+attached to it, for which `BulkErased` is `renumber()`.
 
 ```cpp
 // declarations of <ADS/sequence/ObservableArray.h>
@@ -2677,6 +2697,7 @@ class ObservableArray
  using Assign = mod::Assigned< std::size_t , T >;
  using Insert = mod::Inserted< std::size_t , std::size_t , T >;
  using Erase = mod::Erased< std::size_t , std::size_t , T >;
+ using BulkErase = mod::BulkErased< std::size_t >;
  template< class... O >
  explicit ObservableArray( std::size_t n = 0 , const T & v = T() , O &... o );
  std::size_t size( void ) const;
@@ -2686,6 +2707,7 @@ class ObservableArray
  void add( std::size_t i , const T & d );
  void push_back( const T & v );
  void pop_back( void );
+ void erase_bulk( std::span< const std::size_t > I );
  void clear( void );
  template< std::input_iterator I >
  void assign( I first , I last );

@@ -5,7 +5,8 @@
  * Tests of the engineered structures of the rows of a model, beyond the
  * book: the index of the positions of objects against std::unordered_map,
  * with its renumbering after the erasure of positions, under good and
- * adversarial hashes; the assembly of the compressed forms from triplets
+ * adversarial hashes, and as an observer of an ObservableArray of pointers;
+ * the assembly of the compressed forms from triplets
  * against an assembly by std::map; the compressed rows that grow and
  * shrink against a vector of rows; and the fingerprints of the rows with
  * their zeros and NaNs, at the level 3 of the contracts.
@@ -26,6 +27,7 @@
 #include "ADS/dictionary/RowFingerprint.h"
 #include "ADS/numeric/DynamicCsr.h"
 #include "ADS/numeric/SparseAssembly.h"
+#include "ADS/sequence/ObservableArray.h"
 
 #include <algorithm>
 #include <cmath>
@@ -69,9 +71,8 @@ struct Coarse
  };
 
 /// the index of v rebuilt by hand
-template< class H >
-bool indexes( const PositionIndex< Row , H > & X ,
-	      const std::vector< Row * > & v )
+template< class H , class V >
+bool indexes( const PositionIndex< Row , H > & X , const V & v )
 {
  if( X.size() != v.size() )
   return( false );
@@ -262,6 +263,98 @@ ADS_TEST( "position-index-renumber" )
  PositionIndex< Row > E;  // nothing to renumber
  E.renumber( std::vector< std::uint32_t >{ 0 , 7 } );
  CHECK( E.empty() );
+ }
+
+// PositionIndex as an observer of an ObservableArray of pointers: static,
+// with the changes one at a time (push_back(), pop_back(), set(),
+// erase_bulk() of the first, of the last, of none, of all), and attached at
+// run time, with random changes in batches of up to 32, whose net events
+// come by handle in the order of their first one; the positions of a
+// BulkErased not sorted, with repetitions, of 32 and of 64 bits, sorted in
+// a copy; clear(); the contracts of erase_bulk()
+ADS_TEST( "position-index-observer" )
+{
+ std::vector< Row > rows( 4096 );
+ std::size_t next = 0;
+ PositionIndex< Row > X;
+ ObservableArray< const Row * , Static< PositionIndex< Row > > > a( 0 ,
+								    nullptr ,
+								   X );
+ for( int i = 0 ; i < 10 ; ++i )
+  a.push_back( &rows[ next++ ] );
+ CHECK( indexes( X , a.values() ) && ( X.size() == 10 ) );
+ a.set( 3 , &rows[ next++ ] );
+ a.pop_back();
+ CHECK( indexes( X , a.values() ) && ( X.find( &rows[ 9 ] ) == X.NONE ) );
+ const Row * gone = a[ 0 ];
+ a.erase_bulk( std::vector< std::size_t >{ 0 , 4 , 8 } );
+ CHECK( indexes( X , a.values() ) && ( a.size() == 6 ) &&
+	( X.find( gone ) == X.NONE ) );
+ a.erase_bulk( std::vector< std::size_t >{} );
+ a.erase_bulk( std::vector< std::size_t >{ a.size() - 1 } );
+ CHECK( indexes( X , a.values() ) && ( a.size() == 5 ) );
+ CHECK_THROWS( a.erase_bulk( std::vector< std::size_t >{ 2 , 1 } ) ,
+	       contract_violation );
+ CHECK_THROWS( a.erase_bulk( std::vector< std::size_t >{ 5 } ) ,
+	       contract_violation );
+ a.erase_bulk( std::vector< std::size_t >{ 0 , 1 , 2 , 3 , 4 } );
+ CHECK( a.empty() && X.empty() );
+ a.push_back( &rows[ next++ ] );
+ a.clear();
+ CHECK( X.empty() );
+
+ // attached at run time, the changes in batches
+ std::mt19937_64 g( 7 );
+ ObservableArray< const Row * , Dynamic<> > b;
+ PositionIndex< Row > Y;
+ b.attach( Y );
+ for( int round = 0 ; ( round < 200 ) && ( next + 64 < rows.size() ) ;
+      ++round ) {
+  {
+   auto B = batch( b );
+   const int k = int( g() % 32 );
+   for( int t = 0 ; t < k ; ++t )
+    switch( g() % 5 ) {
+     case 0:
+     case 1:
+      b.push_back( &rows[ next++ ] );
+      break;
+     case 2:
+      if( ! b.empty() )
+       b.pop_back();
+      break;
+     case 3:
+      if( ! b.empty() )
+       b.set( g() % b.size() , &rows[ next++ ] );
+      break;
+     default: {
+      std::vector< std::size_t > E;
+      for( std::size_t i = 0 ; i < b.size() ; ++i )
+       if( g() % 4 == 0 )
+	E.push_back( i );
+      b.erase_bulk( E );
+      }
+     }
+   }
+  CHECK( indexes( Y , b.values() ) );
+  }
+
+ // the positions of BulkErased not sorted, with repetitions
+ std::vector< const Row * > v;
+ for( int i = 0 ; i < 8 ; ++i )
+  v.push_back( &rows[ i ] );
+ PositionIndex< Row > Z;
+ Z.assign( v );
+ const std::vector< std::size_t > E64{ 6 , 1 , 6 , 3 };
+ Z.on(
+   mod::BulkErased< std::size_t >{ std::span< const std::size_t >( E64 ) } );
+ v = { &rows[ 0 ] , &rows[ 2 ] , &rows[ 4 ] , &rows[ 5 ] , &rows[ 7 ] };
+ CHECK( indexes( Z , v ) );
+ const std::vector< std::uint32_t > E32{ 4 , 0 };
+ Z.on( mod::BulkErased< std::uint32_t >{
+   std::span< const std::uint32_t >( E32 ) } );
+ v = { &rows[ 2 ] , &rows[ 4 ] , &rows[ 5 ] };
+ CHECK( indexes( Z , v ) );
  }
 
 // the assembly of the triplets against std::map: random matrices with

@@ -99,6 +99,28 @@ void PositionIndex< T , H >::renumber( std::span< const Position > E )
   f_table.remove( k );
  }
 
+template< class T , class H >
+template< std::integral P >
+void PositionIndex< T , H >::on( const mod::BulkErased< P > & e ) noexcept
+{
+ const auto & E = e.hs;
+ bool increasing = true;
+ for( std::size_t k = 1 ; increasing && ( k < E.size() ) ; ++k )
+  increasing = E[ k - 1 ] < E[ k ];
+ if constexpr( std::is_same_v< P , Position > )
+  if( increasing ) {
+   renumber( E );
+   return;
+   }
+ f_sorted.assign( E.begin() , E.end() );
+ if( ! increasing ) {
+  std::sort( f_sorted.begin() , f_sorted.end() );
+  f_sorted.erase( std::unique( f_sorted.begin() , f_sorted.end() ) ,
+		  f_sorted.end() );
+  }
+ renumber( f_sorted );
+ }
+
 /*--------------------------------------------------------------------------*/
 
 }  // end( namespace ADS )

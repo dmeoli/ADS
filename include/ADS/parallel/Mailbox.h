@@ -146,6 +146,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Portable.h"
+#include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/parallel/Channels.h"
 
 #include <atomic>
@@ -156,7 +157,6 @@
 #include <memory>
 #include <span>
 #include <type_traits>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -192,7 +192,7 @@ struct NoCoalescing
 /// to the place of its last message in an outbox (`try_emplace()`,
 /// `clear()` and `empty()` as those of `std::unordered_map`, or of
 /// `DenseHashMap` and `FlatHashTable`, which allocate no node per key), by
-/// default (`void`) a `std::unordered_map` of the keys to `std::size_t`
+/// default (`void`) a `FlatHashTable` of the keys to `std::size_t`
 template< class K , class M = void >
 struct CoalesceBy
 {
@@ -237,7 +237,7 @@ struct Coalescing< CoalesceBy< K , M > , Msg >
  using Key =
    std::remove_cvref_t< std::invoke_result_t< const K & , const Msg & > >;
  using Map = std::conditional_t< std::is_void_v< M > ,
-				 std::unordered_map< Key , std::size_t > , M >;
+				 FlatHashTable< Key , std::size_t > , M >;
  using Slots = std::vector< Map >;
  };
 

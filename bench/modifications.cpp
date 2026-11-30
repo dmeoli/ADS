@@ -25,6 +25,12 @@
  *   the array j mod 3, in groups of 256: under a batch on each array ("3
  *   batches 256", three groups per observer) and under one channel over
  *   the three ("channel 256", one group);
+ * - modifications mirror, with abLEMON (ADS_WITH_LEMON), setWeight() of n
+ *   random edges of the graph of "modifications graph" that a LemonMirror
+ *   keeps in step with a lemon::ListDigraph, each change a search of the
+ *   arc in its table: the mirror as the static observer ("Static mirror")
+ *   and attached at run time, one change at a time ("Dynamic mirror") and
+ *   in batches of 256 ("Dynamic mirror batch 256");
  *
  * the first four each on the variants "NoObservers" (the default policy,
  * which must take the time of the plain structure, a check of the claim
@@ -66,6 +72,11 @@
 #include "ADS/graph/Observable.h"
 #include "ADS/priority/IndexedDaryHeap.h"
 #include "ADS/sequence/ObservableArray.h"
+
+#if defined( ADS_WITH_LEMON ) && __has_include( <lemon/list_graph.h> )
+ #include "ADS/interop/lemon/Observers.h"
+ #define ADS_BENCH_MIRROR 1
+#endif
 
 #include <algorithm>
 #include <array>
@@ -597,6 +608,81 @@ void channels( std::size_t n , int r , unsigned seed )
   }
  }
 
+#if defined( ADS_BENCH_MIRROR )
+/// a graph, its mirror in abLEMON and the wrapper that tells the mirror,
+/// static or attached at run time by the policy P
+template< class P >
+struct Mirrored
+{
+ using S = ObservedGraph< LG , P >;
+ LG base;                             ///< the graph
+ lemon_interop::LemonMirror< LG > m;  ///< its mirror
+ S s;                                 ///< the wrapper
+
+ explicit Mirrored( const LG & g0 )
+     : base( g0 ) , m( base ) , s( make( base , m ) ) {
+  if constexpr( S::Subject::dynamic )
+   s.attach( m );
+  }
+
+ /// the wrapper of b, m its static observer if P is static
+ static S make( LG & b , lemon_interop::LemonMirror< LG > & o ) {
+  if constexpr( isStatic< P > )
+   return( S( b , o ) );
+  else {
+   ( void )o;
+   return( S( b ) );
+   }
+  }
+
+ /// what the mirror holds
+ [[nodiscard]] std::uint64_t sum( void ) const {
+  return( std::uint64_t( ::lemon::countArcs( m.digraph() ) ) +
+	   ( m.stale() ? 1 : 0 ) );
+  }
+ };
+
+/// the cells of the mirror of abLEMON: setWeight() of n random edges
+void mirror( std::size_t n , int r , unsigned seed )
+{
+ const auto E = gnm( int( n ) , seed );
+ LG g0( int( n ) , true );
+ for( const auto & [ u , v , w ] : E )
+  g0.insertEdge( u , v , w );
+ std::mt19937_64 g( seed + 1 );
+ std::vector< long long > X( n );
+ for( auto & x : X )
+  x = 1 + static_cast< long long >( g() % 1000 );
+ using MS = lemon_interop::LemonMirror< LG >;
+ for( const bool hot : { false , true } ) {
+  const auto H = handles( n , E.size() , hot , seed + 2 );
+  auto mutate = [ & ]( auto & s , std::size_t j ) {
+   const auto & [ u , v , w0 ] = E[ H[ j ] ];
+   ( void )w0;
+   ( void )s.setWeight( u , v , X[ j ] );
+   };
+  const char * c = hot ? "hot" : "random";
+  auto run = [ & ]< class P >( std::type_identity< P > , Var v ) {
+   return( pass(
+     [ & ]( void ) { return( std::make_unique< Mirrored< P > >( g0 ) ); } ,
+     mutate , v , r , n ) );
+   };
+  for( const char * who : { "Static mirror" , "Static mirror A/A" } )
+   if( ! ADS::bench::skip( who ) )
+    ADS::bench::print(
+      "modifications mirror" , c , n , who ,
+      run( std::type_identity< Static< MS > >() , Var::STATIC ) );
+  if( ! ADS::bench::skip( "Dynamic mirror" ) )
+   ADS::bench::print( "modifications mirror" , c , n , "Dynamic mirror" ,
+		      run( std::type_identity< Dynamic<> >() , Var::DYN1 ) );
+  if( ! ADS::bench::skip( "Dynamic mirror batch 256" ) )
+   ADS::bench::print(
+     "modifications mirror" , c , n , "Dynamic mirror batch 256" ,
+     run( std::type_identity< Dynamic<> >() , Var::BATCH256 ) );
+  }
+ }
+#endif
+
 }  // end( namespace )
 
 /*--------------------------------------------------------------------------*/
@@ -610,6 +696,9 @@ int main( int argc , char ** argv )
   heap( n , o.runs , o.seed );
   dictionary( n , o.runs , o.seed );
   channels( n , o.runs , o.seed );
+#if defined( ADS_BENCH_MIRROR )
+  mirror( n , o.runs , o.seed );
+#endif
   }
  return( 0 );
  }

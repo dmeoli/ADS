@@ -607,9 +607,11 @@ if (ADS_BENCHMARKS)
         endforeach ()
     endif ()
     # the warm starts of abLEMON measured by reopt, on the headers that
-    # ADS::LEMON rewrites, when it has them
+    # ADS::LEMON rewrites, when it has them, and the mirror of abLEMON in
+    # modifications
     if (ADS_USE_LEMON)
         target_link_libraries(bench-reopt PRIVATE ADS::LEMON)
+        target_link_libraries(bench-modifications PRIVATE ADS::LEMON)
     endif ()
     # the Blossom V of Kolmogorov in the perfect matchings of graphs, from
     # the directory of its sources BLOSSOM5_DIR, under its licence for

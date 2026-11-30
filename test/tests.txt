@@ -1879,6 +1879,7 @@ engineered_allocators alloc-swap-unequal    swap di allocatori diversi
 # the engineered structures of the rows of a model, beyond the book
 engineered_sparse  position-index             indice delle posizioni, Robin Hood
 engineered_sparse  position-index-renumber    rinumerazione dopo le cancellazioni
+engineered_sparse  position-index-observer    osservatore di un ObservableArray
 engineered_sparse  sparse-assembly            CSC e CSR da triplette, somme
 engineered_sparse  dynamic-csr                righe aggiunte e tolte a blocchi
 engineered_sparse  dynamic-csr-types          indici di 8, 16 e 64 bit

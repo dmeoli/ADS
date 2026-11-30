@@ -368,9 +368,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is checked out of the time by its counts of the blocks and of the cut
   nodes against those of ADS; the cell is left out when the variable is
   not given, and appendix B of the manual describes it
+- `PositionIndex` is also an observer, opt-in, of the structures whose
+  handles are the positions of their items: `BulkErased` of the positions
+  is its `renumber()` (on a copy sorted when they are not strictly
+  increasing), `Inserted` and `Assigned` of a pointer insert it at its
+  position, `Erased` and the pointer before an `Assigned` remove it only if
+  it is still there, so that the net events of a batch give the same
+  index, and `Cleared` empties it; `erase_bulk( I )` of `ObservableArray`
+  removes the values of the strictly increasing indices I in one pass and
+  sends `BulkErased` of I after the removal, so that an index attached to
+  an array of pointers follows it with no code in between; the test
+  `engineered_sparse.position-index-observer`, the cases `renumber-array`
+  and `renumber-array-one` of `bench-positions` (the observer against the
+  same compaction and `renumber()` by hand), and sections 1.15.1 and 7.6 of
+  the manual
+- the cell `modifications mirror` of `bench-modifications`, with abLEMON,
+  the changes of the weights of a graph that `LemonMirror` follows, static,
+  attached and in batches of 256, and the case `coalesce` of
+  `bench-runtime`, the messages of 256 keys merged in the outboxes of a
+  `Mailbox` on the default map of `CoalesceBy` and on a
+  `std::unordered_map`; the job `bench` of the CI builds and runs
+  `bench-positions` and `bench-runtime` on small sizes and checks that the
+  new cells are there, and appendix B of the manual describes them
 
 ### Changed
 
+- the coalescing of a batch finds the list of the net events of a handle
+  in a `FlatHashTable` from the hash of 64 bits of the handle (by
+  `DefaultHash`, `FastHash` for the integers and the pointers) to the last
+  list of that hash, the lists of one hash chained through an index, and
+  each list keeps up to two events inside itself (a `SmallVector`), so that
+  a run allocates its table and its lists once and no node per handle; the
+  order of the lists and the rules of the coalescing are unchanged, and the
+  test `engineered_modification.mod-coalesce` checks handles of two types
+  with equal hashes and forty handles of one hash; the coalescing of the
+  events of `ObservedGraph` keys the edges and the nodes born and gone on
+  `FlatHashTable` too; section 1.13 of the manual describes it
+- `LemonMirror` keeps its arcs, `SpanningForestObserver` its copy of the
+  edges and `MaxFlowObserver` the numbers of its arcs in a `FlatHashTable`
+  from the key of an edge, the one of the coalescing of the graphs, which
+  they share; `ShortestPathsObserver` repairs on a 4-ary `DaryHeap` that it
+  keeps from one repair to the next, in the same order of the extractions as
+  the binary heap it replaces; the group hooks of a `Channel` sit in a
+  `SmallVector` of 8, so that a channel over a few observers allocates
+  nothing at its close; the default map of `CoalesceBy` of `Mailbox` is a
+  `FlatHashTable`; sections 14.14.2 and 25.15 of the manual say so
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS

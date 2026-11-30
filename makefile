@@ -795,6 +795,12 @@ $(BUILD)/bench-graphs: bench/graphs.cpp bench/Bench.h $(HEADERS) \
 $(BUILD)/bench-reopt: bench/reopt.cpp bench/Bench.h $(HEADERS) | $(BUILD)
 	$(CXX) $(BENCHFLAGS) $(ADSLEMONINC) -o $@ $< $(BENCHLIBS)
 
+# the typed modifications, with the mirror of abLEMON wherever the tests
+# find it (ADS_WITH_LEMON, as $(ADSLEMONINC) says)
+$(BUILD)/bench-modifications: bench/modifications.cpp bench/Bench.h \
+                             $(HEADERS) | $(BUILD)
+	$(CXX) $(BENCHFLAGS) $(ADSLEMONINC) -o $@ $< $(BENCHLIBS)
+
 # the sort and the mailbox over the processes of MPI, by mpicxx (not among
 # BENCHES): make $(BUILD)/bench-mpi, then mpirun -np P $(BUILD)/bench-mpi
 # [-m]
