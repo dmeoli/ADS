@@ -1442,36 +1442,39 @@ the tree beyond the noise of the machine.
 ## 25.8 Products of matrices {#sec-25-8}
 
 `ParallelNumeric.h` computes the products by a vector of the sparse matrices
-`CsrMatrix` and `SellMatrix`, and the product of dense matrices of `gemm()`,
-with the results of the sequential products bit for bit: each entry of the
-output is computed by the same sequential code, with the same order of the
-sums, by one thread. Consider a `CsrMatrix` (or a `BasicCsrMatrix` of any
-types of values and indices) of $m$ rows and $\mathit{nnz}$
-nonzeros, with $\mathit{start}( i )$ the first nonzero of the row $i$. A row
-costs its nonzeros plus the store of its sum, and therefore the rows before
-$i$ cost $i + \mathit{start}( i )$, which grows with $i$. Hence, the rows
-are cut into $B = \min\{ 4 p , m \}$ parts of equal $m + \mathit{nnz}$, each
-bound found by a binary search on that quantity, and each part is multiplied
-on one thread ([Algorithm 25.20](25-parallel.md#alg-25-20)). These bounds
-are the diagonals of the merge path of [Merrill and Garland
+`CsrMatrix` and `SellMatrix`, and the product of dense matrices of `gemm()`, by
+default with the results of the sequential products bit for bit: each entry of
+the output is computed by the same sequential code, with the same order of the
+sums, by one thread. Consider a `CsrMatrix` (or a `BasicCsrMatrix` of any types
+of values and indices) of $m$ rows and $\mathit{nnz}$ nonzeros, with
+$\mathit{start}( i )$ the first nonzero of the row $i$. A row costs its
+nonzeros plus the store of its sum, and therefore the rows before $i$ cost $i +
+\mathit{start}( i )$, which grows with $i$. Hence, the rows are cut into $B =
+\min\{ 4 p , m \}$ parts of equal $m + \mathit{nnz}$, each bound found by a
+binary search on that quantity, and each part is multiplied on one thread
+([Algorithm 25.20](25-parallel.md#alg-25-20)). These bounds are the diagonals
+of the merge path of [Merrill and Garland
 2016b](Z-bibliography.md#ref-merrill2016b), applied to whole rows.
 
 The products are declared as
 
 ```cpp
 // declarations of <ADS/parallel/ParallelNumeric.h>
+enum class SpmvSplit { rows , merge };
 template< Executor E , class T , std::integral I , std::integral P >
 void multiply( E & ex , const BasicCsrMatrix< T , I , P > & A , const T * x ,
-               T * y );
+               T * y , SpmvSplit how = SpmvSplit::rows );
 template< Executor E , class T , std::integral I , std::integral P >
 std::vector< T > multiply( E & ex , const BasicCsrMatrix< T , I , P > & A ,
-                           const std::vector< T > & x );
+                           const std::vector< T > & x ,
+                           SpmvSplit how = SpmvSplit::rows );
 template< Executor E , std::size_t C >
 void multiply( E & ex , const SellMatrix< C > & A , const double * x ,
-               double * y );
+               double * y , SpmvSplit how = SpmvSplit::rows );
 template< Executor E , std::size_t C >
 std::vector< double > multiply( E & ex , const SellMatrix< C > & A ,
-                                const std::vector< double > & x );
+                                const std::vector< double > & x ,
+                                SpmvSplit how = SpmvSplit::rows );
 template< Executor E , class T >
 void gemm( E & ex , std::size_t m , std::size_t n , std::size_t k , T alpha ,
            const T * A , std::size_t lda , const T * B , std::size_t ldb ,
@@ -1483,10 +1486,13 @@ DenseMatrix< T > multiply( E & ex , const DenseMatrix< T > & A ,
 ```
 
 <span id="alg-25-20"></span>**Algorithm 25.20.** The product of a sparse
-matrix by rows by a vector, in place and as a new vector, and the same for a
-matrix by chunks of $C$ rows.
+matrix by rows by a vector, by whole rows and on the merge path of [Merrill
+and Garland 2016b](Z-bibliography.md#ref-merrill2016b), in place and as a new
+vector, and the same for a matrix by chunks of $C$ rows.
 
 --8<-- "generated/ParallelNumeric-multiply.pseudo.md"
+
+--8<-- "generated/ParallelNumeric-multiplyMerge.pseudo.md"
 
 --8<-- "generated/ParallelNumeric-multiply-2.pseudo.md"
 
@@ -1494,12 +1500,16 @@ matrix by chunks of $C$ rows.
 
 --8<-- "generated/ParallelNumeric-multiply-4.pseudo.md"
 
-<span id="lem-25-15"></span>**Lemma 25.15.** *Each part of the product of a
-`CsrMatrix` costs less than $( m + \mathit{nnz} ) / B + 1 + \ell$, where
-$\ell$ is the largest number of nonzeros of a row.*
+<span id="lem-25-15"></span>**Lemma 25.15.** *(i) Each part of the product of
+a `CsrMatrix` by whole rows costs less than $( m + \mathit{nnz} ) / B + 1 +
+\ell$, where $\ell$ is the largest number of nonzeros of a row. (ii) On the
+merge path, each part costs at most $\lceil ( m + \mathit{nnz} ) / B \rceil$
+steps, and after the fix-up of the carries each $y[ i ]$ is the sum of the
+products of the row $i$, each taken once.*
 
-*Proof.* Let $\phi( i ) = i + \mathit{start}( i )$, $T = m + \mathit{nnz}$ and
-$t_q = \lfloor q T / B \rfloor$, and let the part $q$ be the rows $[ r_0 , r_1
+*Proof.* (i) Let $\phi( i ) = i + \mathit{start}( i )$, $T = m +
+\mathit{nnz}$ and $t_q = \lfloor q T / B \rfloor$, and let the part $q$ be the
+rows $[ r_0 , r_1
 )$, nonempty (an empty part costs nothing). Here the binary searches give the
 first rows with $\phi \ge t_q$ and $\phi \ge t_{q + 1}$, whence $\phi( r_0 )
 \ge t_q$ and $\phi( r_1 - 1 ) \le t_{q + 1} - 1$, the values being integers.
@@ -1507,13 +1517,47 @@ Hence the cost of the part is $\phi( r_1 ) - \phi( r_0 )$, where $\phi( r_1 ) =
 \phi( r_1 - 1 ) + 1 + \ell_{r_1 - 1}$, $\ell_i$ the nonzeros of the row $i$;
 hence it is at most $t_{q + 1} - t_q + \ell \le \lceil T / B \rceil + \ell < T
 / B +
-1 + \ell$. $\square$
+1 + \ell$.
 
-A row is never split among threads, which would change the order of its sums; a
-row longer than a part thus forms a part with no other row, and usually only a
-matrix with a few rows holding most of the nonzeros is unbalanced. A
-`SellMatrix` is cut in the same way, its chunks of $C$ rows taking the place of
-the rows and their places, padding included, that of the nonzeros. Note that
+(ii) The point of the diagonal $t$ is $( i , t - i )$ for the number $i$ of
+the ends of rows among the first $t$ steps of the path; since
+$\mathit{start}( i' + 1 ) + i' + 1$ grows with $i'$, the end of the row
+$i'$ is among them if and only if $\mathit{start}( i' + 1 ) \le t - i' -
+1$, which the binary search tests. The part $q$ takes the steps from $t_q$
+to $t_{q + 1}$, i.e., $t_{q + 1} - t_q \le \lceil T / B \rceil$ of them,
+and the parts take each step once. A nonzero of the row $i$ is added
+either to the sum that the part ending the row $i$ stores in $y[ i ]$, or
+to the carry of a part that stops inside the row $i$ and is added to
+$y[ i ]$ by the fix-up, which runs after all the parts; hence each nonzero
+is counted once. $\square$
+
+By default a row is never split among threads, which would change the order of
+its sums; a row longer than a part thus forms a part with no other row, and a
+matrix with a few rows holding most of the nonzeros (e.g., one whose lengths of
+the rows follow a power law, as the degrees of many graphs do) is unbalanced by
+the term $\ell$ of the lemma. With `SpmvSplit::merge` the product is instead
+the merge-based one of [Merrill and Garland
+2016b](Z-bibliography.md#ref-merrill2016b). The path merges the $m$ ends of the
+rows with the $\mathit{nnz}$ nonzeros, a step being a nonzero or the store of
+the sum of a row, and the part $q$ is the stretch between its diagonals $t_q$
+and $t_{q + 1}$, whose points $( i , t - i )$ are found by a binary search on
+$i$ (the largest $i$ with $\mathit{start}( i ) \le t - i$, so that the end of a
+row comes before the nonzeros of the next one). A thread stores the sums of
+the rows that end in its stretch, the first possibly begun by the threads
+before it, and keeps the partial sum of the row where its stretch stops, its
+*carry*; after all the threads, the carries are added to their rows in the
+order of the parts. Each part then costs at most $\lceil T / B \rceil$ steps
+whatever the lengths of the rows, at the price of $2 B$ binary searches of
+$O( \log m )$ steps and $B$ additions; the sums of the rows split are formed
+in another order, and they equal those of the sequential product up to the
+rounding (exactly, e.g., on integers). A `SellMatrix` is cut in the same ways,
+its chunks of $C$ rows taking the place of the rows and their columns of $C$
+places, padding included, that of the nonzeros; on the merge path a carry is
+the $C$ sums of the chunk where a part stops, added to the rows of its lanes.
+Of course, the merge path pays off only on skewed matrices, since on rows of
+nearly equal lengths the two partitions differ by at most a row per part; we
+keep the bitwise result as the default, and we leave the choice to the
+benchmarks of the appendix on the benchmarks. Note that
 the product moves $12 \mathit{nnz} + 8 ( m + n )$ bytes (a value of 8 bytes and
 a column of 4 per nonzero, and the vectors $x$ and $y$) for $2 \mathit{nnz}$
 operations. It is thus bound by the bandwidth of the memory, and $p$ threads
@@ -2457,7 +2501,7 @@ whether a push may refuse messages, and the memory for $p$ workers.
 | Family | Push | Drain | Bounded | Memory |
 |---|---|---|---|---|
 | `LockedChannels` | a lock, $k$ copies, a store of the size | a load of the size; if not 0, a lock and a swap of two vectors, then $k$ calls | no | the messages |
-| `InboxChannels` | a vector of $k$ copies, a cell, one compare-and-swap | one exchange, the list of the batches reversed, $k$ calls | no | the messages, a cell and a vector per batch |
+| `InboxChannels` | a vector of $k$ copies, one place of the lane of the thread, one store of its count | the lanes of the senders in turn, a load of the count each, $k$ calls | no | the messages, a vector per batch, a lane per sending thread |
 | `LaneChannels` | $k$ stores with release, no read-modify-write | the $p$ lanes in turn, a read of the count per block, $k$ calls | no | $p^2$ lanes of blocks |
 | `MeshChannels` | $k$ copies, one store of a tail | the $p$ queues of the worker, a load of a tail and a store of a head each, $k$ calls | yes, $c$ per pair | $p^2 c$ places |
 
@@ -2501,8 +2545,8 @@ family to the worker $i$, with `tryPush( to , m )`, `drain( f )` and
 executor specializes it.
 
 <span id="alg-25-34"></span>**Algorithm 25.34.** The push and the drain of
-the four families: under a lock, on a stack of Treiber, on lanes, and on the
-mesh.
+the four families: under a lock, on an inbox of lanes per thread, on lanes
+per sender, and on the mesh.
 
 --8<-- "generated/Channels-LockedChannels-tryPush.pseudo.md"
 
@@ -2530,20 +2574,21 @@ a drain returns the number of its calls of $f$; (iii) the messages of one
 sender to one receiver reach $f$ in the order in which they were pushed.*
 
 *Proof.* In `LockedChannels` a push appends the batch to the vector of the
-inbox under its lock, and a drain swaps that vector with an empty one under
-the same lock; the lock orders the two, and hence each message is either in
-the vector swapped out, once, or left for a later drain, and the appends of
-one sender are in the order of its pushes. In `InboxChannels` a batch is one
-cell of a stack of Treiber, taken whole by an exchange
-([Lemma 24.3](24-concurrent.md#lem-24-3)), and a drain calls $f$ on the
-batches of each sender in the order of their pushes and on the messages of a
-batch in their order. In `LaneChannels` the sender pushes into its own lane of
-the `MPSCQueue` of the receiver, a queue of one producer and one consumer
+inbox under its lock, and a drain swaps that vector with an empty one under the
+same lock; the lock orders the two, and hence each message is either in the
+vector swapped out, once, or left for a later drain, and the appends of one
+sender are in the order of its pushes. In `InboxChannels` a batch is one
+message of the lane of the sending thread in the `MPSCInbox` of the receiver,
+which the take returns once and in the order of sending ([Lemma
+24.3](24-concurrent.md#lem-24-3)), and a drain calls $f$ on the batches of each
+sender in that order and on the messages of a batch in their order. In
+`LaneChannels` the sender pushes into its own lane of the `MPSCQueue` of the
+receiver, a queue of one producer and one consumer
 ([§24.3](24-concurrent.md#sec-24-3)), and in `MeshChannels` into the
-`SPSCQueue` of the pair, by `pushMany()`, which writes the first
-$\min\{ | m | , \text{room} \}$ messages and publishes them by one store of
-the tail; in both, [Lemma 24.1](24-concurrent.md#lem-24-1) gives each message
-to the consumer once, whole and in the order of the pushes. The drain of
+`SPSCQueue` of the pair, by `pushMany()`, which writes the first $\min\{ | m |
+, \text{room} \}$ messages and publishes them by one store of the tail; in
+both, [Lemma 24.1](24-concurrent.md#lem-24-1) gives each message to the
+consumer once, whole and in the order of the pushes. The drain of
 `LaneChannels` pops until the queue is empty, and that of `MeshChannels`
 consumes what each of the $p$ queues of its worker holds when it reads its
 tail. $\square$
@@ -2556,12 +2601,12 @@ build with its `lock_type`, and the only family whose memory does not depend on
 the pairs of workers; a sender meets the owner on the lock, and the senders
 meet each other there. Its drain takes the lock only when the size published
 with release is not 0, and swaps the vector with an empty one, and therefore
-the messages are handled outside the lock. Instead, the stack of [Treiber
-1986](Z-bibliography.md#ref-treiber1986) of `InboxChannels` (an `MPSCInbox`,
-[§24.4](24-concurrent.md#sec-24-4)) makes the push of a batch lock-free, one
-compare-and-swap whatever $k$, and the drain one exchange whatever the number
-of senders, at the price of an allocation per batch. Finally, the lanes of
-`LaneChannels` (an `MPSCQueue` with a lane per sender,
+the messages are handled outside the lock. Instead, `InboxChannels` (an
+`MPSCInbox`, [§24.4](24-concurrent.md#sec-24-4)) makes the push of a batch
+wait-free in the common case, one store of a count whatever $k$ in the lane
+that the inbox keeps for the sending thread, at the price of a vector per
+batch, and its drain reads the count of each lane that ever sent to it.
+Finally, the lanes of `LaneChannels` (an `MPSCQueue` with a lane per sender,
 [§24.3](24-concurrent.md#sec-24-3)) and the mesh of `MeshChannels` give each
 ordered pair of workers a separate queue, as in the farms and in the all-to-all
 of FastFlow ([Aldinucci et al. 2012](Z-bibliography.md#ref-aldinucci2012)). Two
@@ -2584,7 +2629,7 @@ work per message dominates, was a tie. We do not report the figures of that
 comparison here; they belong to the campaign on an idle machine of the
 appendix on the benchmarks. The inboxes under the lock of the executor
 remain the portable choice, whose memory does not grow with $p^2$, and the
-lanes and the stacks of batches remain for the senders that cannot bound
+lanes and the inboxes of batches remain for the senders that cannot bound
 what they push.
 
 ## 25.14 The farm with feedback {#sec-25-14}

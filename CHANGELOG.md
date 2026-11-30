@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `SpmvSplit` of `ParallelNumeric.h`, a last argument of the parallel
+  products by a vector of `BasicCsrMatrix` and `SellMatrix`:
+  `SpmvSplit::rows`, the default, keeps the parts of whole rows (or chunks)
+  and the result of the sequential product bit for bit, and
+  `SpmvSplit::merge` is the merge-based product of Merrill and Garland, the
+  merge path of the ends of the rows and of the nonzeros cut into exact
+  shares, a long row split among the threads with a carry added to it after
+  them, so that each part costs at most its share whatever the lengths of
+  the rows, and the rows split are summed in another order; `addLanes()`
+  and `slotRow()` of `SellMatrix`, which split a chunk by its columns; the
+  test `engineered_parallel.parallel-spmv-merge`, the cells
+  `ADS::CsrMatrix merge` and `ADS::SellMatrix merge` of the case spmv of
+  bench-parallel on rows of equal lengths and from a power law, run by the
+  job bench-parallel of the CI, section 25.8 (Algorithm 25.20, Lemma 25.15)
+  and section 17.7 of the manual
 - `Channel` and `channel( s1 , ... , sk )` of `Modification.h`, a batch of
   RAII over several structures: at its close the outermost batch of each
   structure sends its net effect, in the order of the structures, and each
@@ -371,6 +386,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `MPSCInbox< T , B = 64 >` gives each thread that pushes into it a lane of
+  its own, found in a directory of the inbox by a small index that the
+  thread takes at its first push into any inbox and gives back when it
+  ends, instead of a stack of Treiber of linked cells: a lane is a list of
+  blocks of B places recycled as in `MPSCQueue`, a push writes its message
+  and publishes the count of the lane by one sequentially consistent store,
+  with no read-modify-write on a line shared by the producers, and a take
+  moves the messages out once, in the order of sending and of the memory,
+  giving each block back as soon as it has passed it, while a sleeping
+  consumer is woken by the first push into a lane that it found empty, by
+  a flag of the lane; when the producers outran the consumer, the stack
+  taken whole was walked twice, newest first, through cells that could not
+  be reused before the walk ended, so that the cost of a message grew once
+  the backlog left the caches. `empty()` is now called by the consumer
+  only. `InboxChannels`, the comments, section 24.4 (Figure 24.4, Algorithm
+  24.3 and Lemma 24.3), section 25.13 and the bibliography follow
+  (Desrochers, Morrison and Afek, Yang and Mellor-Crummey, Romanov and
+  Koval); the job bench-parallel of the CI runs the case mpsc of
+  bench-concurrent against moodycamel::ConcurrentQueue on small sizes
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS

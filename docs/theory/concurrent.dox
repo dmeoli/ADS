@@ -125,9 +125,11 @@
      <td>\f$ O( 1 ) \f$ amortized, no read-modify-write but per block</td>
      </tr>
  <tr><td><tt>MPSCInbox</tt></td><td>many producers, one consumer</td>
-     <td>lock-free push, wait-free take</td>
-     <td>one compare-and-swap per push, one exchange per take of
-         \f$ k \f$ messages, plus \f$ O( k ) \f$</td></tr>
+     <td>wait-free push but for the allocation of a block and the first
+         push of a thread and of a lane, lock-free take</td>
+     <td>a sequentially consistent store per push, no read-modify-write
+         but per block; \f$ O( k + \ell ) \f$ per take of \f$ k \f$
+         messages from \f$ \ell \f$ lanes</td></tr>
  <tr><td><tt>MPMCQueue</tt></td><td>many producers, many consumers</td>
      <td>lock-free but for a thread stopped between its claim and its
          publication</td>
@@ -180,8 +182,8 @@
  i.e., once per lap rather than once per item. The many producers of
  `MPSCQueue` are given one lane each, a queue of one producer and one
  consumer, so that they never contend, at the price of a consumer that
- visits the lanes in turn; `MPSCInbox` is the simplest of the three, one
- stack, and it suits the messages taken in bursts.
+ visits the lanes in turn; `MPSCInbox` gives the lanes to the threads by
+ itself, with no handle, and its consumer takes all of them at once.
 
  \section theory_concurrent_queues Queues of producers and consumers
 
@@ -247,19 +249,29 @@
  its publication holds up the threads that come round to its place, and the
  queue is lock-free only when no thread stops there.
 
- `MPSCInbox` pushes cells on a stack of Treiber, by a loop of
- \f$ \mathrm{CAS}( \mathit{top} , \mathit{next} , \mathit{cell} ) \f$, and the
- consumer takes the whole stack by
- \f$ \mathrm{exchange}( \mathit{top} , \textbf{nil} ) \f$ and reverses it.
- The ABA problem needs a compare-and-swap whose expected value was read
- before the cell it names was popped and pushed again; here the only
- compare-and-swap is that of a push, whose expected value is the top read by
- the pusher and whose new cell is its own, and a cell is never popped alone,
- so that a success always links the new cell above the true top (a cell
- used again, once its block came back to its producer, is pushed as a new
- one, and the push reads nothing of the cell it expects). The same
- argument holds for the stacks of the lanes of `MPSCQueue` and of the
- returns of `ConcurrentPoolResource`.
+ `MPSCInbox` gives each thread that pushes into it a lane of `MPSCQueue`
+ (the implicit producers of the queue of Desrochers), found in a directory
+ by a small index that the thread takes, under a lock, at its first push
+ into any inbox and gives back when it ends; the lock orders the pushes of a
+ thread before those of the next thread of the same index, so that each lane
+ stays a queue of one producer and one consumer. The producer publishes the
+ count \f$ s \f$ of the messages of its lane, and the consumer moves out
+ those it has not taken yet, in the order of sending and of the memory,
+ giving each block back once passed. A push wakes a sleeping consumer only
+ when the consumer found the lane empty: the consumer raises a flag of the
+ lane and reads \f$ s \f$ again, and the producer publishes \f$ s \f$
+ and then reads the flag, lowering it and notifying when raised; both being
+ sequentially consistent, either the consumer sees the message or the
+ producer sees the flag. A stack of Treiber of the messages would make each
+ push a compare-and-swap on a line shared by all the producers, and a take
+ of a long backlog a walk of linked cells, newest first, through memory that
+ cannot be reused before the walk ends. The lists of the lanes and of the
+ blocks given back are stacks pushed by compare-and-swap and emptied only
+ whole, whose only compare-and-swap is that of a push, with the top read by
+ the pusher as expected value and a cell of its own as new value; hence a
+ success always links the new cell above the true top, and the ABA problem
+ cannot occur. The same argument holds for the returns of
+ `ConcurrentPoolResource`.
 
  \section theory_concurrent_steal Work stealing
 
@@ -1216,6 +1228,15 @@
       algorithms of https://www.1024cores.net
  \see R. K. Treiber, Systems programming: coping with parallelism,
       Technical Report RJ 5118, IBM Almaden Research Center, 1986
+ \see C. Desrochers, moodycamel::ConcurrentQueue, a lock-free queue of
+      many producers and many consumers for C++, 2014,
+      https://github.com/cameron314/concurrentqueue
+ \see A. Morrison, Y. Afek, Fast concurrent queues for x86 processors, ACM
+      SIGPLAN Symposium on Principles and Practice of Parallel Programming
+      (PPoPP), 103-112, 2013, doi:10.1145/2442516.2442527
+ \see C. Yang, J. Mellor-Crummey, A wait-free queue as fast as
+      fetch-and-add, ACM SIGPLAN Symposium on Principles and Practice of
+      Parallel Programming (PPoPP), 1-13, 2016, doi:10.1145/2851141.2851168
  \see D. Chase, Y. Lev, Dynamic circular work-stealing deque, ACM Symposium
       on Parallelism in Algorithms and Architectures (SPAA), 21-28, 2005,
       doi:10.1145/1073970.1073974

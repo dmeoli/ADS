@@ -326,7 +326,14 @@
  binary search, balances the parts (the diagonals of the merge path of
  Merrill and Garland, applied to whole rows), and each row is summed on one
  thread in the order of the sequential product, so that the result is the same
- bit for bit; only a row longer than a part makes the parts unequal. The
+ bit for bit; only a row longer than a part makes the parts unequal. With
+ `SpmvSplit::merge` the parts are instead the exact shares of the merge path
+ of the ends of the rows with the nonzeros, each point found by a binary
+ search on its diagonal, and a row longer than a share is split among the
+ threads, each keeping the partial sum of the row where it stops, which is
+ added to that row after all the threads; every part then costs at most
+ \f$ \lceil ( m + \mathit{nnz} ) / B \rceil \f$ steps, and the rows split
+ are summed in another order. The
  product moves \f$ 12 \mathit{nnz} + 8 ( m + n ) \f$ bytes for
  \f$ 2 \mathit{nnz} \f$ operations, i.e., it is bound by the bandwidth of the
  memory, and its speedup is at most the ratio of the bandwidth of the socket
@@ -710,10 +717,12 @@
      of the size</td><td>a load of the size; if not 0, a lock and a swap of
      two vectors, then \f$ k \f$ calls</td><td>no</td>
      <td>the messages</td></tr>
- <tr><td><tt>InboxChannels</tt></td><td>a vector of \f$ k \f$ copies, a
-     cell, one compare-and-swap</td><td>one exchange, the list of the
-     \f$ b \f$ batches reversed, \f$ k \f$ calls</td><td>no</td>
-     <td>the messages, a cell and a vector per batch</td></tr>
+ <tr><td><tt>InboxChannels</tt></td><td>a vector of \f$ k \f$ copies,
+     one place of the lane of the thread, one store of its count</td>
+     <td>the lanes of the senders in turn, a load of the count each,
+     \f$ k \f$ calls</td><td>no</td>
+     <td>the messages, a vector per batch, a lane per sending
+     thread</td></tr>
  <tr><td><tt>LaneChannels</tt></td><td>\f$ k \f$ stores with a release,
      no read-modify-write</td><td>the \f$ p \f$ lanes in turn, a read of
      the count per block, \f$ k \f$ calls</td><td>no</td>
@@ -724,40 +733,38 @@
      pair</td><td>\f$ p^2 c \f$ places</td></tr>
  </table>
 
- The inboxes under a lock are the baseline that every executor can build
- with its own lock, and the only family whose memory does not depend on the
- pairs of workers; a sender and the owner meet on the lock, and senders meet
- among themselves. The stack of Treiber of `InboxChannels` makes the push of
- a batch lock-free, one compare-and-swap whatever \f$ k \f$, and the drain
- one exchange whatever the number of senders, at the price of an allocation
- per batch. The lanes of `LaneChannels` and the mesh of `MeshChannels` give
- each ordered pair of workers a queue of its own, so that two senders never
- touch the same line and a push needs no read-modify-write, the queues of
- the farms and of the all-to-all of FastFlow; a drain then scans the
- \f$ p \f$ queues of its worker, \f$ O( p ) \f$ loads even when they are
- empty, and the memory grows as \f$ p^2 \f$, which on the threads of one
- machine (tens of workers) is cheap. The mesh is bounded: a push that finds
- its queue full pushes what fits and returns the number, and the mailbox
- keeps the rest in its outbox (see \ref theory_parallel_quiescence), so
- that a worker is never blocked by a receiver that does not drain.
- On the benchmark (`bench/runtime.cpp`, 4 and 8 workers on the pool, on
- OpenMP and on FastFlow, one per core, messages of 8 bytes) the mesh is the
- fastest family whenever the workers exchange batches: with batches of 64
- messages it takes 1.4 to 2.5 times less per message than the inboxes under
- a lock (whichever lock), 3 to 4.5 times less than the stacks of batches and
- the lanes, and 1.9 to 2.7 times less than the mesh of the queues of FastFlow,
- which pass a pointer per message with a store of a flag each; with batches
- of 1 message it takes 2 to 5 times less than the inboxes under a lock,
- while the mesh of FastFlow is then within 0.7 to 1.8 times of it. A round
- trip of one message between two workers costs the mesh 1.1 to 1.7 times
- less than the inboxes under a lock, and the lanes pay there the wait of
- their consumer for a batch; the exploration of a tree spread over the
- workers, whose work per message dominates, is a tie among the families
- within the noise of the machine, the lanes and the stacks last. Hence
- `DefaultChannels` is the mesh on every executor, the inboxes under the lock
- of the executor stay the portable choice whose memory does not grow with
- \f$ p^2 \f$, and the lanes and the stacks of batches remain for the
- senders that cannot bound what they push.
+ The inboxes under a lock are the baseline that every executor can build with
+ its own lock, and the only family whose memory does not depend on the pairs of
+ workers; a sender and the owner meet on the lock, and senders meet among
+ themselves. The inbox of `InboxChannels` makes the push of a batch wait-free
+ in the common case, one store of a count whatever \f$ k \f$ in the lane that
+ the inbox keeps for the sending thread, at the price of a vector per batch.
+ The lanes of `LaneChannels` and the mesh of `MeshChannels` give each ordered
+ pair of workers a queue of its own, so that two senders never touch the same
+ line and a push needs no read-modify-write, the queues of the farms and of the
+ all-to-all of FastFlow; a drain then scans the \f$ p \f$ queues of its worker,
+ \f$ O( p ) \f$ loads even when they are empty, and the memory grows as \f$ p^2
+ \f$, which on the threads of one machine (tens of workers) is cheap. The mesh
+ is bounded: a push that finds its queue full pushes what fits and returns the
+ number, and the mailbox keeps the rest in its outbox (see \ref
+ theory_parallel_quiescence), so that a worker is never blocked by a receiver
+ that does not drain. On the benchmark (`bench/runtime.cpp`, 4 and 8 workers on
+ the pool, on OpenMP and on FastFlow, one per core, messages of 8 bytes) the
+ mesh is the fastest family whenever the workers exchange batches: with batches
+ of 64 messages it takes 1.4 to 2.5 times less per message than the inboxes
+ under a lock (whichever lock), 3 to 4.5 times less than the stacks of batches
+ and the lanes, and 1.9 to 2.7 times less than the mesh of the queues of
+ FastFlow, which pass a pointer per message with a store of a flag each; with
+ batches of 1 message it takes 2 to 5 times less than the inboxes under a lock,
+ while the mesh of FastFlow is then within 0.7 to 1.8 times of it. A round trip
+ of one message between two workers costs the mesh 1.1 to 1.7 times less than
+ the inboxes under a lock, and the lanes pay there the wait of their consumer
+ for a batch; the exploration of a tree spread over the workers, whose work per
+ message dominates, is a tie among the families within the noise of the
+ machine, the lanes and the stacks last. Hence `DefaultChannels` is the mesh on
+ every executor, the inboxes under the lock of the executor stay the portable
+ choice whose memory does not grow with \f$ p^2 \f$, and the lanes and the
+ stacks of batches remain for the senders that cannot bound what they push.
 
  \section theory_parallel_farm The farm with feedback
 

@@ -1512,7 +1512,12 @@ slots of the last chunk beyond the $m$ rows carry no row (line 6), and
 that the bounds `first` and
 `last` let the parallel product of `ADS/parallel` split the chunks among
 the threads, which find their number in `chunks()` and the first place of
-a chunk in `chunkStart()`. The class also has `rows()`, `cols()`,
+a chunk in `chunkStart()`. To split a single chunk by its columns of $C$
+places, as the merge-based product of [§25.8](25-parallel.md#sec-25-8)
+does, `addLanes( x , first , last , s )` adds to $s_0 , \ldots , s_{C-1}$
+the sums of the lanes over the places $[ \mathit{first} , \mathit{last} )$
+of one chunk, and `slotRow( t )` gives the row of the slot $t$ (or $m$ or
+more for a slot of padding). The class also has `rows()`, `cols()`,
 `nonzeros()` and `places()`, the last being $\mathit{nnz} +
 \mathit{pad}$; its parameter $C$, 4 by default, must be a power of 2, and
 the default $\sigma$ of the constructor is 256:
@@ -1531,6 +1536,9 @@ class SellMatrix
  void multiply( const double * x , double * y ) const;
  void multiply( const double * x , double * y , std::size_t first ,
                 std::size_t last ) const;
+ void addLanes( const double * x , std::size_t first , std::size_t last ,
+                double * s ) const;
+ [[nodiscard]] std::size_t slotRow( std::size_t t ) const;
  [[nodiscard]] std::size_t chunks( void ) const;
  [[nodiscard]] std::size_t chunkStart( std::size_t c ) const;
  [[nodiscard]] std::vector< double >

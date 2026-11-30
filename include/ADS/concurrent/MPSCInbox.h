@@ -4,48 +4,89 @@
 /** @file
  * An inbox that many producer threads fill and one consumer thread empties,
  * lock-free, beyond the book: the messages to a worker of a parallel
- * search, e.g., the nodes that the other workers send to their owner. A
- * producer pushes a cell on a stack with a compare-and-swap on its top (the
- * stack of Treiber); the consumer takes the whole stack at once by
- * exchanging its top with nil, and reverses it, so that the messages of
- * each producer come out in the order in which it sent them, and the
- * consumer never competes with the producers on single items; since the
- * consumer only takes the whole stack, and never pops a single cell, the ABA
- * problem of the stack of Treiber cannot occur (a cell used again is pushed
- * as a new one, above the top that its pusher read).
+ * search, e.g., the nodes that the other workers send to their owner. Any
+ * thread may push, with no handle: the inbox gives each thread that pushes
+ * into it a lane of its own (the implicit producers of the queue of
+ * Desrochers), linked at its first push to the list of the lanes by a
+ * compare-and-swap (the push of Treiber) and found in a directory by a
+ * small index that the thread takes when it first pushes into any inbox
+ * and gives back when it ends, so that a thread that comes later takes
+ * over the lanes of that index. A lane is a
+ * list of blocks of \f$ B \f$ places, as in `MPSCQueue` [see
+ * `MPSCQueue.h`]: the producer writes the places of its last block in
+ * order and publishes the number of the messages it has sent so far, the
+ * consumer reads that number once per lane and per take, moves out the
+ * messages in the order of sending, block after block, and gives each
+ * block back to its lane as soon as it has passed it, on a stack that the
+ * producer empties at once (an exchange) when it needs a block, before it
+ * allocates one. Thus a producer writes no line that another producer
+ * writes, a message takes \f$ \mathrm{sizeof}( T ) \f$ bytes and no link,
+ * the consumer reads the messages once and in the order of the memory, and
+ * a lane whose consumer keeps up cycles over the same few blocks, which
+ * stay in the caches; one shared top for all the producers (the stack of
+ * Treiber) would instead make each push a compare-and-swap on one line,
+ * and a take of a long stack a walk of linked cells, newest first, through
+ * memory that grows with the backlog.
  *
- * The cells come from blocks of 64 that each producing thread owns, one set
- * for each type of message, shared by all the inboxes it sends to: the
- * producer takes the cells of its current block in order, with no atomic
- * operation, and a consumer that has taken some messages of a block adds
- * their number to a count of the block, once per run of them; the consumer
- * that brings it to 64 gives the block back to its owner, on a stack that
- * the owner empties at once (an exchange) when it needs a block, before it
- * allocates one. Thus a producer in a steady state cycles over the same
- * blocks, with no allocation, and the consumer frees nothing. Hence
- * `take()` costs one exchange however many messages there are, one
- * fetch-and-add per run of messages of one block, a loop of compare-and-swap
- * per block given back, and \f$ O( k ) \f$ time for the \f$ k \f$
- * messages taken: it is lock-free, and wait-free but for the blocks given
- * back. A block is given back only after its consumers have moved out the
- * messages of all its cells, so that a cell is never written again while a
- * consumer reads it, nor pushed while it is in a stack. A producer
- * keeps for reuse all the blocks it ever held at once, at least
- * \f$ \lceil m / 64 \rceil \f$ for \f$ m \f$ of its messages in the
- * inboxes. A thread that ends frees the blocks it holds and closes its
- * stack, and the consumer that empties one of its blocks still in some
- * inbox frees it.
+ * A push wakes the consumer only when the consumer found the lane empty at
+ * its last look: the consumer, when it finds a lane empty, raises a flag of
+ * the lane and looks again, and the producer, after it publishes a message,
+ * reads the flag and, only when raised, lowers it and calls `notify()` of
+ * the event count, so that a burst of messages costs one fence of the event
+ * count instead of one per message; the number published and the flag are
+ * sequentially consistent, so that either the consumer sees the message
+ * or the producer sees the flag. A take that follows a take that found
+ * messages and finds fewer than \f$ \min( B , 64 ) \f$ waits once 64
+ * pauses of the processor for a batch (the backtracking of B-Queue), since
+ * a consumer that looks again at once, right behind its producer, takes
+ * from it the lines it is writing at each message.
  *
- * A push wakes the consumer only when it finds the stack empty: a push onto
- * a stack that is not empty is taken by the same `take()` as the push that
- * found it empty, which woke the consumer, so that a burst of messages
- * costs one fence of the event count instead of one per message.
+ * Hence a push costs \f$ O( 1 ) \f$ time, a sequentially consistent store
+ * and a read of a line that stays shared, and no read-modify-write but one
+ * exchange per block; `take()` costs \f$ O( k + \ell ) \f$ time for the
+ * \f$ k \f$ messages taken and the \f$ \ell \f$ lanes, and one
+ * compare-and-swap per block given back. A lane keeps for reuse all the
+ * blocks it ever held at once, \f$ \lceil m / B \rceil + 1 \f$ for the
+ * most messages \f$ m \f$ it held, and the lanes live as long as the
+ * inbox; the indices are at most \f$ 2^{16} \f$ threads alive at once.
+ * The queues on a shared fetch-and-add of Morrison and Afek and of Yang and
+ * Mellor-Crummey are the alternative for many producers and many
+ * consumers, where a lane per producer does not serve the consumers; with
+ * one consumer the lanes need no read-modify-write on a shared line.
  *
- * The contracts [see `Contract.h`]: only one thread calls `take()`. The
- * operations are defined in `MPSCInbox.tpp`.
+ * The contracts [see `Contract.h`]: \f$ B \ge 2 \f$ is a power of 2; only
+ * one thread calls `take()`, `takeInto()`, `waitTake()` and `empty()`; a
+ * thread does not push from the destructor of an object of its own storage
+ * of threads after that of the index (it would then take an index that is
+ * never given back). The operations are defined in `MPSCInbox.tpp`.
  *
+ * \see C. Desrochers, moodycamel::ConcurrentQueue, a lock-free queue of
+ *      many producers and many consumers for C++, 2014,
+ *      https://github.com/cameron314/concurrentqueue (the implicit
+ *      producers, a sub-queue of blocks for each thread)
+ * \see M. Aldinucci, M. Danelutto, P. Kilpatrick, M. Meneghin, M.
+ *      Torquati, An efficient unbounded lock-free queue for multi-core
+ *      systems, Euro-Par 2012, LNCS 7484, 662-673, 2012,
+ *      doi:10.1007/978-3-642-32820-6_65 (the list of bounded buffers and
+ *      the pool that recycles them)
+ * \see J. Wang, K. Zhang, X. Tang, B. Hua, B-Queue: efficient and
+ *      practical queuing for fast core-to-core communication,
+ *      International Journal of Parallel Programming 41(1), 137-159, 2013,
+ *      doi:10.1007/s10766-012-0213-x (the wait for a batch)
  * \see R. K. Treiber, Systems programming: coping with parallelism,
- *      Technical Report RJ 5118, IBM Almaden Research Center, 1986
+ *      Technical Report RJ 5118, IBM Almaden Research Center, 1986 (the
+ *      list of the lanes)
+ * \see A. Morrison, Y. Afek, Fast concurrent queues for x86 processors,
+ *      ACM SIGPLAN Symposium on Principles and Practice of Parallel
+ *      Programming (PPoPP), 103-112, 2013, doi:10.1145/2442516.2442527
+ * \see C. Yang, J. Mellor-Crummey, A wait-free queue as fast as
+ *      fetch-and-add, ACM SIGPLAN Symposium on Principles and Practice of
+ *      Parallel Programming (PPoPP), 1-13, 2016,
+ *      doi:10.1145/2851141.2851168
+ * \see R. Romanov, N. Koval, The state-of-the-art LCRQ concurrent queue
+ *      algorithm does NOT require CAS2, ACM SIGPLAN Symposium on
+ *      Principles and Practice of Parallel Programming (PPoPP), 14-26,
+ *      2023, doi:10.1145/3572848.3577485
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -68,9 +109,11 @@
 #include "ADS/Contract.h"
 #include "ADS/concurrent/EventCount.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 #include <new>
 #include <utility>
 #include <vector>
@@ -86,10 +129,12 @@ namespace ADS
 /*---------------------------- CLASS MPSCInbox -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// an inbox filled by many threads and emptied by one, lock-free
-template< class T >
+/// an inbox filled by many threads and emptied by one, a lane per thread
+template< class T , std::size_t B = 64 >
 class MPSCInbox
 {
+ static_assert( ( B >= 2 ) && ( ( B & ( B - 1 ) ) == 0 ) ,
+		"a block has 2^k places" );
 
 /*--------------------------------------------------------------------------*/
  public:
@@ -102,25 +147,33 @@ class MPSCInbox
  /// no copy, since the threads share it by its address
  MPSCInbox & operator=( const MPSCInbox & ) = delete;
 
- /// frees the messages not taken
+ /// frees the messages not taken, the blocks and the lanes
  ~MPSCInbox();
 
- /// sends \f$ v \f$, and wakes the consumer if it sleeps in `waitTake()` and
- /// the stack was empty (a fence and the read of a line when it does not);
- /// any thread may call it
+ /// sends \f$ v \f$, and wakes the consumer if it sleeps in `waitTake()`
+ /// and found the lane empty; any thread may call it
  ///
- /// In pseudocode (the push of Treiber, beyond the book), with
- /// \f$ \mathit{top} \f$ the top of the stack:
+ /// In pseudocode (the list of bounded buffers of Aldinucci et al. on the
+ /// lane of the thread, beyond the book), \f$ \ell \f$ the lane of the
+ /// thread, \f$ b \f$ its last block, \f$ p \f$ its next place,
+ /// \f$ \ell.s \f$ the messages sent and \f$ \ell.\mathit{idle} \f$
+ /// the flag of the consumer:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{push}( v ) \cr
- /// 2 & \quad c \gets \text{the next cell of the block of the thread,}
- ///     \text{ holding } v \cr
- /// 3 & \quad \textbf{repeat}\ c.\mathit{next} \gets \mathit{top}
- ///     \ \textbf{until}\ \mathrm{CAS}( \mathit{top} , c.\mathit{next} , c
- ///     )\quad \triangleright\ \text{release} \cr
- /// 4 & \quad \textbf{if}\ c.\mathit{next} = \textbf{nil}\ \textbf{then}
- ///     \ \mathrm{notify}()
+ /// 2 & \quad \ell \gets \text{the lane of the index of the thread, a}
+ ///     \text{ new one linked to the lanes if none} \cr
+ /// 3 & \quad \textbf{if}\ p = B\ \textbf{then} \cr
+ /// 4 & \qquad n \gets \text{a spare block, else one of the blocks}
+ ///     \text{ given back (all taken by an exchange), else a new one}
+ ///     \cr
+ /// 5 & \qquad b.\mathit{next} \gets n\quad \triangleright\ \text{release};
+ ///     \ b \gets n;\ p \gets 0 \cr
+ /// 6 & \quad b[ p ] \gets v;\ p \gets p + 1 \cr
+ /// 7 & \quad \ell.s \gets \ell.s + 1\quad \triangleright\ \text{sequentially}
+ ///     \text{ consistent} \cr
+ /// 8 & \quad \textbf{if}\ \ell.\mathit{idle}\ \textbf{then}
+ ///     \ \ell.\mathit{idle} \gets \textbf{false};\ \mathrm{notify}()
  /// \end{array}}
  /// \f]
  void push( T v );
@@ -128,19 +181,25 @@ class MPSCInbox
  /// all the messages sent so far and not yet taken, those of each sender
  /// in the order of sending; only the consumer calls it
  ///
- /// In pseudocode (beyond the book), the whole stack taken at once:
+ /// In pseudocode (beyond the book), \f$ \ell.g \f$ the messages of the
+ /// lane \f$ \ell \f$ taken so far:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{take}() \cr
- /// 2 & \quad c \gets \mathrm{exchange}( \mathit{top} , \textbf{nil} )\quad
- ///     \triangleright\ \text{acquire} \cr
- /// 3 & \quad L \gets \text{the values of the cells from } c \text{, newest}
- ///     \text{ first} \cr
- /// 4 & \quad \text{add to the count of each block the cells taken from}
- ///     \text{ it}; \cr
- ///   & \qquad \text{give back to its owner a block whose count is } 64
- ///     \cr
- /// 5 & \quad \textbf{return}\ L \text{ reversed}
+ /// 2 & \quad L \gets \text{the empty list} \cr
+ /// 3 & \quad \textbf{foreach}\ \text{lane } \ell\ \textbf{do} \cr
+ /// 4 & \qquad s \gets \ell.s\quad \triangleright\ \text{sequentially}
+ ///     \text{ consistent; once per take, after 64 pauses if the last}
+ ///     \text{ take found some and } s - \ell.g < \min( B , 64 ) \cr
+ /// 5 & \qquad \text{append to } L \text{ the messages } \ell.g ,
+ ///     \ldots , s - 1 \text{ of } \ell \text{, giving back each block}
+ ///     \text{ passed};\ \ell.g \gets s \cr
+ /// 6 & \qquad \textbf{if}\ \textbf{not}\ \ell.\mathit{idle}
+ ///     \ \textbf{then} \cr
+ /// 7 & \qquad\quad \ell.\mathit{idle} \gets \textbf{true};\ s \gets
+ ///     \ell.s;\ \text{append the messages } \ell.g , \ldots , s - 1
+ ///     ;\ \ell.g \gets s \cr
+ /// 8 & \quad \textbf{return}\ L
  /// \end{array}}
  /// \f]
  [[nodiscard]] std::vector< T > take( void );
@@ -160,86 +219,83 @@ class MPSCInbox
   return( v );
   }
 
- /// true if no message was waiting at some moment of the call
+ /// true if no message was waiting at some moment of the call; only the
+ /// consumer calls it
  [[nodiscard]] bool empty( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
- static constexpr std::size_t kCells = 64;  ///< the cells of a block
+ static constexpr std::size_t line = 64;  ///< a line of cache
+ /// the batch below which a take after one that found some waits, and the
+ /// pauses of the processor of the wait
+ static constexpr std::size_t want = B < 64 ? B : 64;
+ static constexpr int pauses = 64;
+ /// the lanes of a chunk of the directory, and the chunks
+ static constexpr std::size_t kChunk = 256;
 
- struct Block;
- struct Owner;
-
- /// a cell of the stack
- struct Cell
- {
-  /// the room of the message
-  alignas( T ) unsigned char raw[ sizeof( T ) ];
-  /// the cell below on the stack
-  Cell * next;
-  /// the block of the cell
-  Block * home;
-  /// the message
-  [[nodiscard]] T * value( void ) {
-   return( std::launder( reinterpret_cast< T * >( raw ) ) );
-   }
-  };
-
- /// a block of cells of a producer, with the count of the cells taken
+ /// a block of B places and the link to the next block of the lane
  struct Block
  {
-  /// the cells taken by the consumers, or never to be used
-  alignas( 64 ) std::atomic< std::size_t > taken{ 0 };
-  Owner * owner;            ///< the thread that fills it
-  Block * spare = nullptr;  ///< in the stacks of the owner
-  Cell cells[ kCells ];     ///< the cells
-
-  /// a block of o
-  explicit Block( Owner * o ) : owner( o ) {
-   for( Cell & c : cells )
-    c.home = this;
+  /// the next block of the lane, published with a release
+  std::atomic< Block * > next{ nullptr };
+  Block * spare = nullptr;  ///< in the stacks of the lane
+  /// the room of the messages
+  alignas( T ) unsigned char raw[ B * sizeof( T ) ];
+  /// the message \f$ i \f$
+  [[nodiscard]] T * at( std::size_t i ) {
+   return( std::launder( reinterpret_cast< T * >( raw ) ) + i );
+   }
+  /// the room of the message \f$ i \f$
+  [[nodiscard]] void * slot( std::size_t i ) {
+   return( raw + i * sizeof( T ) );
    }
   };
 
- /// the blocks of a producing thread
- struct Owner
+ /// the lane of an index of threads: the producer's block, place and
+ /// count, the consumer's block, place and count, and the flag and the
+ /// blocks given back, each on lines of their own
+ struct Lane
  {
-  Block * cur = nullptr;    ///< the block it fills
-  std::size_t used = 0;     ///< the cells of cur given out
-  Block * spare = nullptr;  ///< its blocks to reuse
-  /// the blocks given back, closed once the thread has ended
-  alignas( 64 ) std::atomic< Block * > given{ nullptr };
-  /// the thread, and each block not freed
-  std::atomic< std::size_t > refs{ 1 };
+  alignas( 2 * line ) Block * in;  ///< the producer's block
+  std::size_t pos = 0;             ///< its next place
+  Block * spare = nullptr;         ///< its blocks to reuse
+  /// the messages sent, published sequentially consistent
+  std::atomic< std::size_t > sent{ 0 };
+  alignas( 2 * line ) Block * out;  ///< the consumer's block
+  std::size_t at = 0;               ///< its next place
+  std::size_t got = 0;              ///< the messages taken
+  bool streaming = false;           ///< the last take found some
+  Lane * nextLane = nullptr;        ///< in the list of the lanes
+  /// raised by the consumer that found the lane empty
+  alignas( 2 * line ) std::atomic< bool > idle{ true };
+  /// the blocks that the consumer gave back
+  std::atomic< Block * > given{ nullptr };
+  /// the lane of one empty block
+  Lane( void ) : in( new Block ) , out( in ) { }
   };
 
- /// the owner of the running thread, freed with it
- class Home;
+ /// the lane of the index t, a new one if none
+ Lane * lane( std::size_t t );
 
- /// the owner of the running thread
- static Owner & owner( void );
+ /// a block for the lane l to fill: one of its own, one given back, or a
+ /// new one
+ static Block * fresh( Lane & l );
 
- /// a block for o to fill: one of its own, one given back, or a new one
- static Block * fresh( Owner & o );
+ /// gives the block b, all taken, back to the lane l
+ static void giveBack( Lane & l , Block * b );
 
- /// k cells of b taken; b given back to its owner if all are
- static void release( Block * b , std::size_t k );
+ /// the messages of l up to the s-th to f, each block passed given back
+ template< class F >
+ static void drain( Lane & l , std::size_t s , F && f );
 
- /// frees b, and its owner after its thread and its last block
- static void destroy( Block * b );
+ /// the messages of all the lanes to f, as `take()`
+ template< class F >
+ void takeAll( F && f );
 
- /// the stack given back of a thread that has ended
- static Block * closed( void ) {
-  return( reinterpret_cast< Block * >( std::uintptr_t( 1 ) ) );
-  }
-
- /// the cells from c, oldest first: their number to `count`, then each
- /// message to f before its block may be given back
- template< class G , class F >
- static void drain( Cell * c , G && count , F && f );
-
- std::atomic< Cell * > f_top{ nullptr };  ///< the top of the stack
- EventCount f_wait;                       ///< the sleep of the consumer
+ /// the directory of the lanes by the index of their thread
+ std::atomic< std::atomic< Lane * > * > f_dir[ kChunk ] = {};
+ std::atomic< Lane * > f_lanes{ nullptr };  ///< the list of the lanes
+ EventCount f_wait;                         ///< the sleep of the consumer
 
  };  // end( class MPSCInbox )
 
