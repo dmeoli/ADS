@@ -94,9 +94,11 @@
  *   uniformly: the load of the keys into an empty map, and the mixes of
  *   YCSB on the loaded map, read-heavy (95% lookups and 5% overwrites),
  *   update-heavy (50% and 50%), churn (50% insertions of absent keys and
- *   50% erasures, only for the maps that erase) and scans (95% scans of
- *   up to 100 pairs and 5% insertions, on a tenth of the operations); the
- *   scan of BTreeOLC stops at the end of its leaf (-b omap);
+ *   50% erasures, only for the maps that erase) and scans (95% scans, each
+ *   of at most l pairs with l drawn uniformly from 1 to 100 as in YCSB,
+ *   and 5% insertions, on a tenth of the operations); the scan of
+ *   BTreeOLC stops at the end of its leaf, and the handles of ADS hold a
+ *   pin over 64 operations at a time (-b omap);
  * - the concurrent priority queues (the MultiQueue of ADS, relaxed and exact,
  *   against tbb::concurrent_priority_queue, the reference MultiQueue of
  *   Williams, Sanders and Dementiev, the k-LSM of Wimmer et al. and the
@@ -361,6 +363,7 @@ namespace gapbsSssp
 #include <memory>
 #include <mutex>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <span>
 #include <string>
@@ -2753,14 +2756,38 @@ struct AdsOMap
  std::unique_ptr< M > t;
  void make( void ) { t = std::make_unique< M >(); }
  void drop( void ) { t.reset(); }
+ /// a session: its handle, and a pin of it renewed every 64 operations,
+ /// so that the epoch is announced once per 64 operations while the
+ /// nodes retired are still freed as the session goes on
  struct Session
  {
   M::Handle h;
-  bool ins( HK k , HK v ) { return( h.insert( k , v ) ); }
-  void put( HK k , HK v ) { h.assign( k , v ); }
-  bool del( HK k ) { return( h.erase( k ) ); }
-  bool get( HK k ) { return( h.find( k ).has_value() ); }
+  std::optional< M::Handle::Pin > pin;
+  unsigned ops = 0;
+  void tick( void ) {
+   if( ( ops++ & 63 ) == 0 ) {
+    pin.reset();
+    pin.emplace( h );
+    }
+   }
+  bool ins( HK k , HK v ) {
+   tick();
+   return( h.insert( k , v ) );
+   }
+  void put( HK k , HK v ) {
+   tick();
+   h.assign( k , v );
+   }
+  bool del( HK k ) {
+   tick();
+   return( h.erase( k ) );
+   }
+  bool get( HK k ) {
+   tick();
+   return( h.find( k ).has_value() );
+   }
   std::size_t scan( HK k , std::size_t m ) {
+   tick();
    std::size_t s = 0;
    h.scan( k , [ &s , m ]( HK , HK ) { return( ++s < m ); } );
    return( s );
@@ -2855,7 +2882,7 @@ struct OlcOMap
 #endif
 
 /// an operation of a mix of the ordered maps: a lookup, an overwrite, an
-/// insertion of a new key, an erasure, or a scan of up to 100 pairs
+/// insertion of a new key, an erasure, or a scan of at most 1 to 100 pairs
 enum class OOp : std::uint8_t { get , put , ins , del , scan };
 
 /// the works of the ordered maps on the map A, for n keys K loaded (and
@@ -2864,7 +2891,8 @@ enum class OOp : std::uint8_t { get , put , ins , del , scan };
 /// keys into an empty map, and the mixes of YCSB on the loaded map,
 /// read-heavy (95% lookups, 5% overwrites, YCSB-B), update-heavy (50%
 /// and 50%, YCSB-A), churn (50% insertions of absent keys, 50% erasures
-/// of present ones, if A erases) and scans (95% scans of up to 100 pairs,
+/// of present ones, if A erases) and scans (95% scans of at most \f$ \ell
+/// \f$ pairs, \f$ \ell \f$ drawn uniformly from 1 to 100 as in YCSB,
 /// 5% insertions, YCSB-E, n / 10 operations), each operation of a key
 /// drawn uniformly
 template< class A >
@@ -2915,6 +2943,7 @@ void orderedMap( const std::string & who , std::size_t n , int r ,
   std::mt19937_64 g( seed + 7 );
   std::vector< OOp > op( m );
   std::vector< HK > key( m );
+  std::vector< std::uint8_t > len( m , 0 );
   std::size_t fresh = 0 , gone = 0;
   for( std::size_t j = 0 ; j < m ; ++j ) {
    int d = int( g() % 100 );
@@ -2932,30 +2961,32 @@ void orderedMap( const std::string & who , std::size_t n , int r ,
    key[ j ] = ( o == OOp::ins )   ? X[ fresh++ % n ]
 	      : ( o == OOp::del ) ? K[ gone++ % n ]
 				  : K[ g() % n ];
+   if( o == OOp::scan )  // the length of YCSB-E, uniform in [ 1 , 100 ]
+    len[ j ] = std::uint8_t( 1 + g() % 100 );
    }
-  ADS::bench::print( bench( what ).c_str() , "uint64" , n , who ,
-		     timeRuns(
-		       m , load ,
-		       [ & ] {
-			onThreads(
-			  m , [ &op , &key ]( auto & s , std::size_t j ) {
-			   const HK k = key[ j ];
-			   switch( op[ j ] ) {
-			    case OOp::get:
-			     return( std::size_t( s.get( k ) ) );
-			    case OOp::put:
-			     s.put( k , j );
-			     return( std::size_t( 1 ) );
-			    case OOp::ins:
-			     return( std::size_t( s.ins( k , j ) ) );
-			    case OOp::del:
-			     return( std::size_t( s.del( k ) ) );
-			    default:
-			     return( std::size_t( s.scan( k , 100 ) > 0 ) );
-			    }
-			   } );
-		        } ,
-		       r , [] { return( true ); } ) );
+  ADS::bench::print(
+    bench( what ).c_str() , "uint64" , n , who ,
+    timeRuns(
+      m , load ,
+      [ & ] {
+       onThreads( m , [ &op , &key , &len ]( auto & s , std::size_t j ) {
+	const HK k = key[ j ];
+	switch( op[ j ] ) {
+	 case OOp::get:
+	  return( std::size_t( s.get( k ) ) );
+	 case OOp::put:
+	  s.put( k , j );
+	  return( std::size_t( 1 ) );
+	 case OOp::ins:
+	  return( std::size_t( s.ins( k , j ) ) );
+	 case OOp::del:
+	  return( std::size_t( s.del( k ) ) );
+	 default:
+	  return( std::size_t( s.scan( k , len[ j ] ) > 0 ) );
+	 }
+        } );
+       } ,
+      r , [] { return( true ); } ) );
   };
  mix( "omap read-heavy 95/5" , n , { { OOp::get , 95 } , { OOp::put , 5 } } );
  mix( "omap update-heavy 50/50" , n ,

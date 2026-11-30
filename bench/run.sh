@@ -33,7 +33,7 @@
 #                           [PAM=<dir>] (with PARLAY=<dir>)                   #
 #                           [LIBSAIS_OMP=<prefix>] (libsais on OpenMP)        #
 #                           [MULTIQUEUE=<dir>] [KLSM=<dir>] [GROWT=<dir>]     #
-#                           [BTREEOLC=<dir>]                                  #
+#                           [BTREEOLC=<dir>] (parallel)                       #
 #                           [SPRAYLIST=<lib> GSL=<prefix>] (with KLSM=<dir>)  #
 #                           [GAPBS=<dir>] [EIGEN=<dir>] [OPENBLAS=<prefix>]   #
 #                           [LEMON=<prefix>] (flows, assignment, graphs:      #

@@ -711,13 +711,16 @@ jobs:
   # a cell whose blocks or cut nodes differ from those of the sequential
   # visit prints -1 and fails the job, FAST-BCC and the row of the visit
   # of Hopcroft and Tarjan must be there whole, and FAST-BCC must run alone
-  # as bench/run.sh runs it
+  # as bench/run.sh runs it; and with the BTreeOLC of Leis et al. (the
+  # BTreeOLC.h of index-microbench, at a fixed commit), the case omap at
+  # 20000 keys on 2 threads, whose cells of ConcurrentBTreeMap and of
+  # BTreeOLC must be there whole, BTreeOLC alone as bench/run.sh runs it
   bench-parallel:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: oneTBB and FAST-BCC
+      - name: oneTBB, FAST-BCC and BTreeOLC
         run: |
           sudo apt-get update
           sudo apt-get install -y libtbb-dev libboost-dev ninja-build
@@ -726,11 +729,17 @@ jobs:
           git -C "$RUNNER_TEMP/fastbcc" checkout --quiet \
               921a6530ebd67dca04ac5d84958488608beb4674
           git -C "$RUNNER_TEMP/fastbcc" submodule update --quiet --init
+          git clone --quiet \
+              https://github.com/wangziqi2016/index-microbench.git \
+              "$RUNNER_TEMP/index-microbench"
+          git -C "$RUNNER_TEMP/index-microbench" checkout --quiet \
+              74cafa57d74798f209d8fcbce8c4f317ce066eae
       - name: bench-parallel by CMake, the case bcc
         run: |
           set -o pipefail
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-                -DADS_BENCHMARKS=ON -DADS_FASTBCC="$RUNNER_TEMP/fastbcc"
+                -DADS_BENCHMARKS=ON -DADS_FASTBCC="$RUNNER_TEMP/fastbcc" \
+                -DADS_BTREEOLC="$RUNNER_TEMP/index-microbench/BTreeOLC"
           cmake --build build --target bench-parallel
           build/bench-parallel -r 1 -b bcc | tee cells.tsv
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
@@ -745,14 +754,32 @@ jobs:
           ADS_BENCH_WHO='FAST-BCC' build/bench-parallel -r 1 -b bcc > one.tsv
           test "$(cut -f4 one.tsv | grep -cv '^FAST-BCC$')" -eq 0
           test "$(wc -l < one.tsv)" -eq 8
+      - name: bench-parallel by CMake, the case omap
+        run: |
+          set -o pipefail
+          build/bench-parallel -r 1 -t 2 -b omap 20000 | tee omap.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' omap.tsv
+          test "$(grep -cP '\tADS::ConcurrentBTreeMap\t' omap.tsv)" -eq 5
+          test "$(grep -cP '\tBTreeOLC \(Leis et al\.\)\t' omap.tsv)" -eq 4
+          ADS_BENCH_WHO='BTreeOLC (Leis et al.)' \
+            build/bench-parallel -r 1 -t 2 -b omap 20000 > one.tsv
+          test "$(cut -f4 one.tsv | grep -cv '^BTreeOLC (Leis et al.)$')" \
+               -eq 0
+          test "$(wc -l < one.tsv)" -eq 4
       - name: bench-parallel by the makefile, the case bcc
         run: |
           make -j2 BUILD=build-make TBB=1 FASTBCC="$RUNNER_TEMP/fastbcc" \
+               BTREEOLC="$RUNNER_TEMP/index-microbench/BTreeOLC" \
                build-make/bench-parallel
           build-make/bench-parallel -r 1 -b bcc > make.tsv
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' make.tsv
           test "$(grep -cP '\tFAST-BCC\t' make.tsv)" -eq 8
+          build-make/bench-parallel -r 1 -t 2 -b omap 20000 > omap.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' omap.tsv
+          test "$(grep -cP '\tBTreeOLC \(Leis et al\.\)\t' omap.tsv)" -eq 4
 
   # the interoperation with LEMON 1.3.1, whose headers do not compile in
   # C++20 as they are: its tarball from the site of LEMON, checked by its

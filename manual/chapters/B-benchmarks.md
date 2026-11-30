@@ -154,17 +154,25 @@ templates do not meet those of the ParlayLib of the other cells: the CPMA of
 `bench/pma_authors.cpp`) in `ordered` and `joins`, and FAST-BCC of [Dong et al.
 2023](Z-bibliography.md#ref-dong2023) (`FASTBCC=<dir>`, or `ADS_FASTBCC` of
 CMake, in `bench/fastbcc_authors.cpp`, where its ParlayLib is also renamed) in
-the case `bcc` of `parallel`, where it runs on the $t$ workers of its
-ParlayLib and is checked by its counts of the blocks and of the cut nodes,
-since its labels of the nodes are not those of `BiconnectedComponents`. We
-remark that `ordered` and `joins` draw their keys uniformly among the integers
-of 40 bits, as the experiments of [Wheatman et al.
-2024](Z-bibliography.md#ref-wheatman2024) do, and give the same keys to the
-packed memory arrays of ADS and to those of the authors. The width sets the
-gaps between consecutive keys, and hence the length of the codes of a
-compressed set; with keys of 63 bits, both compressed sets would be measured
-on gaps about $2^{23}$ times larger than those of the paper (its skewed keys,
-of 34 bits from a Zipf law, are not drawn here).
+the case `bcc` of `parallel`, where it runs on the $t$ workers of its ParlayLib
+and is checked by its counts of the blocks and of the cut nodes, since its
+labels of the nodes are not those of `BiconnectedComponents`. The B+-tree of
+[Leis et al. 2016](Z-bibliography.md#ref-leis2016) (`BTREEOLC=<dir>`, the
+folder of `BTreeOLC.h` of index-microbench, or `ADS_BTREEOLC` of CMake) runs in
+the case `omap` of `parallel` as its authors wrote it, with pages of 4 KB, no
+erasure and a scan that stops at the end of the leaf of its first key, so that
+its scans may report fewer pairs than those of the other maps; the scans of the
+mix E take their length uniformly from 1 to 100, as in [Cooper et al.
+2010](Z-bibliography.md#ref-cooper2010), and the handles of
+`ConcurrentBTreeMap` renew a pin every 64 operations (cf.
+[§24.15](24-concurrent.md#sec-24-15)). We remark that `ordered` and `joins`
+draw their keys uniformly among the integers of 40 bits, as the experiments of
+[Wheatman et al. 2024](Z-bibliography.md#ref-wheatman2024) do, and give the
+same keys to the packed memory arrays of ADS and to those of the authors. The
+width sets the gaps between consecutive keys, and hence the length of the codes
+of a compressed set; with keys of 63 bits, both compressed sets would be
+measured on gaps about $2^{23}$ times larger than those of the paper (its
+skewed keys, of 34 bits from a Zipf law, are not drawn here).
 
 ## B.2 The measure of a cell {#sec-B-2}
 
