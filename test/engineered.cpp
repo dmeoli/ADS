@@ -3346,14 +3346,135 @@ void btreeMapThreads( int p )
  CHECK( bad == 0 && keys == want && T.consistent() );
  }
 
-// on nodes of 4 places also under the epochs of DEBRA
+// on nodes of 4 places, of 1024 bytes and of the default ones
 ADS_TEST( "concurrent-btree-map-threads" )
 {
  for( int p : { 2 , 4 , 8 } ) {
   btreeMapThreads< 64 >( p );
   btreeMapThreads< 1024 >( p );
-  btreeMapThreads< 64 , DebraEpochs >( p );
+  btreeMapThreads< 4096 >( p );
   }
+ }
+
+// the scans on the links of the leaves: from each key, up to a limit, on
+// nodes of 4 places (one leaf after the other) and of the default ones,
+// against std::map; a scan whose function erases each key it gets, which
+// sees every key once and in order, and leaves the map empty; and pins
+// that nest, with the operations of the handle under them
+ADS_TEST( "concurrent-btree-map-scan" )
+{
+ using M4 =
+   ConcurrentBTreeMap< std::uint64_t , std::uint64_t , std::less<> , 64 >;
+ using MD = ConcurrentBTreeMap< std::uint64_t , std::uint64_t >;
+ static_assert( MD::kLeaf == 253 && MD::kInner == 253 );
+ auto limits = [ & ]( auto & T , auto & h ,
+		      const std::map< std::uint64_t , std::uint64_t > & R ) {
+  int bad = 0;
+  for( std::uint64_t k = 0 ; k < 1200 ; k += 7 )
+   for( std::size_t lim :
+	{ std::size_t( 1 ) , std::size_t( 3 ) , std::size_t( 4 ) ,
+	  std::size_t( 5 ) , std::size_t( 100 ) , std::size_t( 2000 ) } ) {
+    std::vector< std::uint64_t > got , want;
+    const std::size_t calls =
+      h.scan( k , [ & ]( std::uint64_t a , std::uint64_t v ) {
+       got.push_back( a );
+       bad += v != 3 * a;
+       return( got.size() < lim );
+       } );
+    for( auto i = R.lower_bound( k ) ;
+	 ( i != R.end() ) && ( want.size() < lim ) ; ++i )
+     want.push_back( i->first );
+    bad += ( got != want ) || ( calls != got.size() );
+    }
+  return( bad + int( ! T.consistent() ) );
+  };
+ M4 S;
+ MD D;
+ auto hs = S.handle();
+ auto hd = D.handle();
+ std::map< std::uint64_t , std::uint64_t > R;
+ for( std::uint64_t k = 0 ; k < 1024 ; k += 1 + ( k % 3 ) ) {
+  CHECK( hs.insert( k , 3 * k ) && hd.insert( k , 3 * k ) );
+  R.emplace( k , 3 * k );
+  }
+ CHECK( limits( S , hs , R ) == 0 && limits( D , hd , R ) == 0 );
+ // the function erases each key it gets, the leaves merging under the
+ // scan
+ {
+  std::vector< std::uint64_t > got , want;
+  int lost = 0;
+  hs.scan( 0 , [ & ]( std::uint64_t a , std::uint64_t ) {
+   got.push_back( a );
+   lost += ! hs.erase( a );
+   return( true );
+   } );
+  for( const auto & [ k , v ] : R )
+   want.push_back( k );
+  CHECK( got == want && lost == 0 && S.empty() && S.consistent() );
+  }
+ // pins: nested, with the operations of the handle under them
+ {
+  typename M4::Handle::Pin a( hs );
+  {
+   typename M4::Handle::Pin b( hs );
+   for( std::uint64_t k = 0 ; k < 512 ; ++k )
+    CHECK( hs.insert( k , k ) );
+   }
+  for( std::uint64_t k = 0 ; k < 512 ; ++k )
+   CHECK( hs.erase( k ) );
+  CHECK( S.empty() && S.consistent() );
+  }
+ CHECK( hs.insert( 3 , 9 ) && hs.find( 3 ) == 9u && S.consistent() );
+ }
+
+// the observers of a handle: an insertion, an assignment of a key there
+// (old and new value), an erasure with its value, nothing for the
+// operations that change nothing, and a batch of the handle, which sends
+// the net effect per key at its end; with NoObservers the handle holds no
+// subject
+ADS_TEST( "concurrent-btree-map-observers" )
+{
+ struct Log
+ {
+  std::vector< std::string > e;
+  void on( const mod::Inserted< int , int , int > & x ) {
+   e.push_back( "+" + std::to_string( x.key ) + "=" +
+		std::to_string( x.value ) );
+   }
+  void on( const mod::Erased< int , int , int > & x ) noexcept {
+   e.push_back( "-" + std::to_string( x.key ) + "=" +
+		std::to_string( x.value ) );
+   }
+  void on( const mod::Assigned< int , int > & x ) {
+   e.push_back( "~" + std::to_string( x.h ) + ":" + std::to_string( x.from ) +
+		">" + std::to_string( x.to ) );
+   }
+  };
+ Log o;
+ using M = ConcurrentBTreeMap< int , int , std::less< int > , 64 ,
+			       FraserEpochs< 64 > , Static< Log > >;
+ M T;
+ {
+  auto h = T.handle( o );
+  CHECK( h.insert( 1 , 10 ) && ! h.insert( 1 , 11 ) );
+  CHECK( ! h.assign( 1 , 12 ) && h.assign( 2 , 20 ) );
+  CHECK( h.erase( 1 ) && ! h.erase( 9 ) );
+  CHECK( ( o.e == std::vector< std::string >{ "+1=10" , "~1:10>12" , "+2=20" ,
+					      "-1=12" } ) );
+  o.e.clear();
+  {
+   auto b = batch( h );
+   h.insert( 5 , 50 );
+   h.erase( 5 );
+   h.assign( 2 , 21 );
+   h.assign( 2 , 22 );
+   CHECK( o.e.empty() );
+   }
+  CHECK( ( o.e == std::vector< std::string >{ "~2:20>22" } ) );
+  }
+ using N = ConcurrentBTreeMap< int , int >;
+ static_assert( N::Handle::Subject::none &&
+		std::is_move_constructible_v< N::Handle > );
  }
 
 /// an operation of a history of the map: an insertion, an erasure, a

@@ -3327,16 +3327,40 @@ weak order, and we do not make concurrent the radix tree of
 strings of bytes compared in their binary order, and whose four kinds of node
 would each need a version and a protocol of their own. The elimination of
 Srivastava and Brown could be added on top of the leaves of the tree, if the
-benchmarks on skewed keys called for it.
+benchmarks on skewed keys called for it, and so could the splits driven by
+contention of [Alhomssi and Leis 2021](Z-bibliography.md#ref-alhomssi2021),
+which split a node where the upgrades fail often, and whose merges keep the
+nodes full; both pay off when the updates concentrate on a few keys, and not
+on the uniform keys of the mixes of YCSB ([Cooper et al.
+2010](Z-bibliography.md#ref-cooper2010)).
 
 `ConcurrentBTreeMap` has the layout of `BTreeMap` (cf.
 [§8.11](08-tree.md#sec-8-11)): the pairs are in the leaves, sorted, up to $L$
 in a leaf, the keys in one array and the values in another; an internal node
 holds up to $I$ keys and one child more, the child $c[ i ]$ having the keys in
-$( k[ i - 1 ] , k[ i ] ]$, and all the leaves are at one depth. $L$ and $I$
-come from the bytes $B$ of a node (1024 by default, which gives $L = 62$ and $I
-= 61$ for keys and values of 64 bits). Each node has a *version*, a word of 64
-bits whose bit 1 is the lock of the node, whose bit 0 marks the node
+$( k[ i - 1 ] , k[ i ] ]$, and all the leaves are at one depth. Each leaf
+moreover points to the leaf of the next range (the link of the B-link trees of
+[Lehman and Yao 1981](Z-bibliography.md#ref-lehman1981), kept here among the
+leaves only, as among the border nodes of Masstree, [Mao et al.
+2012](Z-bibliography.md#ref-mao2012)), so that a scan passes from a leaf to the
+next one without descending from the root again, which the code of Leis et al.
+cannot do (its scan stops at the end of the leaf of its first key). $L$ and $I$
+come from the bytes $B$ of a node (4096 by default, a page, as in the code of
+Leis et al. and in LeanStore, [Leis et al.
+2018](Z-bibliography.md#ref-leis2018), which gives $L = I = 253$ for keys and
+values of 64 bits): a tree of $4 \cdot 10^6$ pairs then has 3 levels instead of
+the 4 of nodes of 1024 bytes, and a lookup misses the cache on one node less. A
+node of a page, however, holds its keys on 32 lines, and its binary search
+would wait for the memory at each of its first 5 or 6 steps; the search of
+`place()` is therefore the one without branches of [Khuong and Morin
+2017](Z-bibliography.md#ref-khuong2017), which prefetches the two places that
+its next step may probe before it reads the place of the current one, so that
+two consecutive steps share the wait of a line (the prefetch of the nodes of
+[Chen et al. 2001](Z-bibliography.md#ref-chen2001), made only on the lines the
+search may read), and in a leaf it also prefetches the values of the two ends
+of the places left once these fit in a line of keys, so that the read of the
+value found overlaps the last steps of the search. Each node has a *version*, a
+word of 64 bits whose bit 1 is the lock of the node, whose bit 0 marks the node
 *obsolete*, i.e., unlinked from the tree, and whose upper bits count the times
 the node was unlocked. Every field of a node is an atomic word, and the keys
 and the values are therefore trivially copyable, with atomic words free of
@@ -3399,8 +3423,8 @@ are unlocked as obsolete and *retired*, i.e., handed to the reclamation
 below. No thread waits for a lock while it holds one: a thread waits only in
 the first read of a version, before it takes any lock, and every lock is
 taken by an upgrade, which fails at once if the node changed. [Algorithm
-24.20](24-concurrent.md#alg-24-20) gives the insertion, the erasure and the
-least key not smaller than a given one.
+24.20](24-concurrent.md#alg-24-20) gives the insertion, the erasure, the
+least key not smaller than a given one and the scan.
 
 We write the *range* of a node for the keys that the path from the root
 gives it: the root has all the keys, and the child $c[ i ]$ of a node of
@@ -3410,11 +3434,13 @@ and $k[ |n| ] = + \infty$, where $|n|$ is the number of the keys of $n$.
 <span id="lem-24-43"></span>**Lemma 24.43.** *In every state in which no
 node is locked, (i) the keys of each node of the tree increase, an
 internal node of $j$ keys has $j + 1$ children, and all the leaves are at
-one depth; (ii) each key of a node lies in its range, and the ranges of the
-leaves partition the keys; (iii) the range of a node changes only by a
-split, a merge, a share or a replacement of the root, each of which locks
-the node, or its parent and the node, while it changes the fields that
-define the range.*
+one depth; (ii) each key of a node lies in its range, the ranges of the
+leaves partition the keys, and the link of each leaf is the leaf of the next
+range, nil for the last; (iii) the range of a node changes only by a split, a
+merge, a share or a replacement of the root, each of which locks the node, or
+its parent and the node, while it changes the fields that define the range,
+and the link of a leaf changes only by a split or a merge of that leaf, under
+its lock.*
 
 *Proof.* The fields of the nodes in the tree change only under their locks,
 and an operation that changes several nodes locks them all first. (i) and
@@ -3426,12 +3452,15 @@ keys keeps the first $\lceil j / 2 \rceil$ in a leaf (the first $\lfloor j /
 2 \rfloor$ in an internal node, whose next key goes up), moves the rest to
 the new node, and puts in the parent, right after the node, the greatest key
 left in a leaf (the key that goes up, for an internal node) and the new
-node; the two ranges are then the two parts of the old one. A merge moves
-the pairs of the right node to the end of the left one (with the separator
-in between, for internal nodes) and drops the separator and the right child
-from the parent, so that the left node takes the union of the two ranges,
-and a share redistributes the keys of the two and sets the separator
-between them. A root of one child gives way to it, which has the range of
+node; the two ranges are then the two parts of the old one, and a leaf that
+splits gives its link to the new leaf and links to it. A merge moves the pairs
+of the right node to the end of the left one (with the separator in between,
+for internal nodes) and drops the separator and the right child from the
+parent, so that the left node takes the union of the two ranges; the two
+nodes are consecutive children of one parent, so that the right leaf is the
+next of the left one, which takes its link. A share redistributes the keys of
+the two and sets the separator between them, and leaves the links as they
+were. A root of one child gives way to it, which has the range of
 all the keys already. None of these changes the depth of a leaf but the new
 root and its replacement, which change all of them by one. As to (iii),
 the range of a node is defined by the keys of its ancestors around its
@@ -3443,11 +3472,12 @@ and leaves its range as it was. $\square$
 
 <span id="lem-24-44"></span>**Lemma 24.44.** *Let a descent for the key $x$
 reach the leaf $l$, whose version it read as $w$, and let a later check of
-$l$ give $w$. Then at that check $l$ is in the tree, its range holds $x$
-(the least key above $x$, in a strict descent), and the bound $f$ that the
-descent kept, the key $k[ i ]$ of the last node that it passed with $i <
-|n|$, is the upper end of that range, or the range is unbounded if the
-descent kept none.*
+$l$ give $w$. Then at that check $l$ is in the tree, and its range holds $x$
+(the least key above $x$, in a strict descent). Let a thread read the link
+$l'$ of a leaf $l$ of version $w$, then the version $w'$ of $l'$, and then
+$w$ again, and let a later check of $l'$ give $w'$; then at the check of $l$
+the leaf $l'$ is the leaf of the range next to that of $l$, and it keeps that
+range up to the check of $l'$.*
 
 *Proof.* At the root, the descent reads the root, its version $v$, and the
 root again, which gives the same node, so that the node was the root while
@@ -3464,9 +3494,13 @@ range when its version was $u$, and by [Lemma
 24.43](24-concurrent.md#lem-24-43) (iii) it keeps the range while its version
 is $u$, since a change of the range, or the unlink of $c$ by a merge, locks
 $c$. At the leaf, the check that gives $w$ extends this to the moment of the
-check. The bound $f$ is the right end of the range by the same induction,
-the last node with $i < |n|$ being the deepest one whose key bounds the
-path on the right. $\square$
+check. The second part is the same argument on the link: by [Lemma
+24.42](24-concurrent.md#lem-24-42) the link read is that of the state $w$ of
+$l$, which still held after the read of $w'$, and by [Lemma
+24.43](24-concurrent.md#lem-24-43) (ii) it is the leaf of the next range;
+that range, and the presence of $l'$ in the tree, change only under the lock
+of $l'$ (a merge of $l'$ into its predecessor locks it, and marks it
+obsolete), hence not while its version is $w'$. $\square$
 
 <span id="lem-24-45"></span>**Lemma 24.45.** *The operations of a handle
 are linearizable as those of a map: `insert()`, `assign()` and `erase()` at
@@ -3474,9 +3508,9 @@ the upgrade of their leaf after which they return (or, when `insert()`
 finds the key and `erase()` does not, at the check of their leaf),
 `find()` and `contains()` at the check of their leaf, and `lowerBound()`
 and `upperBound()` at the first of the checks of the leaves they read,
-which they repeat at their end (line 10 of the third procedure of
-[Algorithm 24.20](24-concurrent.md#alg-24-20)). A scan reads each leaf in
-one state, and is therefore linearizable leaf by leaf.*
+which they repeat at their end when they read more than one (line 9 of the
+third procedure of [Algorithm 24.20](24-concurrent.md#alg-24-20)). A scan
+reads each run of pairs in one state of its leaf.*
 
 *Proof.* Each point lies between the invocation and the response of its
 operation. Let the abstract map be the union of the pairs of the leaves of
@@ -3491,40 +3525,58 @@ upgrade; no other thread sees the state in between, by [Lemma
 24.42](24-concurrent.md#lem-24-42), and a split, a merge or a share moves
 pairs between leaves without changing the abstract map. A lookup returns
 what the leaf held in the state that its check confirms. A bound reads the
-leaves $l_1 , \ldots , l_s$ of consecutive ranges, by [Lemma
-24.44](24-concurrent.md#lem-24-44) and since the bound $f$ of one is the
-start of the next, until it finds a pair above $x$ or the range of the last
-leaf is unbounded; each leaf $l_j$ was in the state read, of version $w_j$,
-from its first read on, and the checks at the end give $w_j$ again. At the
+leaves $l_1 , \ldots , l_s$ of consecutive ranges, $l_1$ by its descent and
+each next one by the link of the one before, by [Lemma
+24.44](24-concurrent.md#lem-24-44), until it finds a pair above $x$ or a leaf
+has no link; each leaf $l_j$ was in the state read, of version $w_j$, from
+its first read on, and the checks at the end give $w_j$ again (with $s = 1$,
+the check of $l_1$ is the last read). At the
 first of them every leaf read is therefore still in its state, its range
 included, and the answer is that of the abstract map at that moment: no
 leaf before $l_s$ holds a key of the range from $k$ on, and the pair
 returned is the least of $l_s$ in it. $\square$
 
-A scan does not check the leaves it read again, since it calls the
-function of the caller after each leaf (out of any operation, so that the
-function may use the handle); it therefore reports each pair in the order
-of the keys, a pair reported was in the map during the scan, and a pair in
-the map during the whole scan, within the keys it visits, is reported (the
-weak consistency of the iterators of `tbb::concurrent_map` and of
-`folly::ConcurrentSkipList`, which are not linearizable either).
+A scan (the fourth procedure of [Algorithm
+24.20](24-concurrent.md#alg-24-20)) copies the pairs of a leaf in runs of at
+most 16, checks the leaf after each run, and only then calls the function of
+the caller on the run, so that the function may use the handle; at the end of
+a leaf it reads the link by the coupling of [Lemma
+24.44](24-concurrent.md#lem-24-44), and the next leaf is prefetched while the
+last run is copied. A check that fails, or a next leaf already obsolete,
+restarts the scan by a descent from the last key handed to the function,
+which it then excludes, so that a restart neither repeats nor skips a pair.
+The scan does not check the runs it read again; it therefore reports each pair
+in the order of the keys, a pair reported was in the map during the scan, and
+a pair in the map during the whole scan, within the keys it visits, is
+reported (the weak consistency of the iterators of `tbb::concurrent_map` and
+of `folly::ConcurrentSkipList`, which are not linearizable either). The
+whole scan runs under one pin of the handle (see below), since the leaf that
+it holds while the function runs must not be freed; a slow function thus
+delays the reclamation of the nodes retired meanwhile, as an operation that
+takes long does.
 
 The memory of the nodes retired is reclaimed by a policy $R$ of
 [§24.14](24-concurrent.md#sec-24-14) whose guards protect all that an
 operation reaches (`R::kRegions`): the epochs of [Fraser
 2004](Z-bibliography.md#ref-fraser2004) with an attempt to raise the epoch
-per 64 retirements of a record (`FraserEpochs< 64 >`, the default), or those
-of DEBRA (`DebraEpochs`); the hazard pointers do not fit, since a descent
-reads nodes that it has not protected one by one. Each handle holds a record
-of the domain of the map, whose guard announces the epoch in which its thread
-runs an operation, by a sequentially consistent exchange made before any read
-of the tree; a node retired waits in the limbo of that record, with its
-label, and it is freed once the epoch is 2 (Fraser) or 3 (DEBRA) past the
-label. The epochs of Fraser are the default because a tree retires a node
-only at a merge or at the replacement of its root, so that their cost, paid
-once per 64 retirements, almost never falls on a lookup, whereas DEBRA reads
-the epoch again and checks one more record at every operation, lookups
-included.
+per 64 retirements of a record (`FraserEpochs< 64 >`, the default, the domain
+of `EpochReclaim.h` that the lock-free stack, queue and priority queue also
+use); the hazard pointers do not fit, since a descent reads nodes that it has
+not protected one by one. Each handle holds a record of the domain of the
+map, whose guard announces the epoch in which its thread runs an operation,
+by a sequentially consistent exchange made before any read of the tree; a
+node retired waits in the limbo of that record, with its label, and it is
+freed once the epoch is 2 past the label. A tree retires a node only at a
+merge or at the replacement of its root, so that the attempts to raise the
+epoch, one per 64 retirements, almost never fall on a lookup; the exchange of
+the announce, a full fence of the processor, is instead paid by every
+operation, and the code of Leis et al., which frees no node, does without
+it. A `Handle::Pin` keeps one announce over all the operations of the handle
+made while it lives: the first pin of a handle opens the guard, the
+operations under it open none, and the last pin to end closes it, so that a
+thread that runs its operations in groups of $g$ under a pin pays one fence
+per $g$ operations, and delays the reclamation by the time of a group (the
+case `omap` of `bench-parallel` renews the pin every 64 operations).
 
 <span id="lem-24-46"></span>**Lemma 24.46.** *(i) No node is freed while a
 thread inside an operation may still read it. (ii) The operations do not
@@ -3532,28 +3584,30 @@ deadlock, and a lookup writes no shared word; if no modification runs, a
 lookup completes after one read of each node of its path and two checks of
 each internal one.*
 
-*Proof.* (i) A thread reaches a node only from the root, or as a child read
-in its parent and confirmed by a check of the parent, a sequentially
-consistent load that gives the version $v$ of the descent. The node is
-retired, by the thread that unlinks it and inside its guard, only after the
-upgrade $u$, a sequentially consistent compare-and-swap, of the node that
-linked it (its parent, or the root, for the root replaced), which in the
-order of the modifications of that version follows $v$; the check is
-therefore coherence-ordered before $u$, and precedes it in the total order
-$S$ of the sequentially consistent operations. Hence $u$ unlinks the node in
-the sense of [§24.14](24-concurrent.md#sec-24-14), the reads that reach it
-being the checks, and [Lemma 24.37](24-concurrent.md#lem-24-37) (under
-`FraserEpochs< 64 >`) or [Lemma 24.38](24-concurrent.md#lem-24-38) (ii)
-(under `DebraEpochs`) shows that the node is not freed before the guard of
-the thread ends. A thread that reads the root or a child it does not
-then confirm only reads its version, which the epoch protects in the same
-way, since the read precedes the check that would fail. (ii) A thread waits
-only in $\mathrm{stable}$, holding no lock (an insertion and an erasure read
-the versions of all the nodes they will lock before they take the first lock,
-and an upgrade does not wait), and a thread that holds locks lets them go
-after a bounded number of its own steps, with no wait in between; hence no
-cycle of waits can form. The lookups only read, and with no modification
-running every check succeeds and no version is locked. $\square$
+*Proof.* (i) A thread reaches a node only from the root, or as a child read in
+its parent and confirmed by a check of the parent, a sequentially consistent
+load that gives the version $v$ of the descent. The node is retired, by the
+thread that unlinks it and inside its guard, only after the upgrade $u$, a
+sequentially consistent compare-and-swap, of the node that linked it (its
+parent, or the root, for the root replaced), which in the order of the
+modifications of that version follows $v$; the check is therefore
+coherence-ordered before $u$, and precedes it in the total order $S$ of the
+sequentially consistent operations. Hence $u$ unlinks the node in the sense of
+[§24.14](24-concurrent.md#sec-24-14), the reads that reach it being the checks,
+and [Lemma 24.37](24-concurrent.md#lem-24-37) (under `FraserEpochs< 64 >`, with
+the guard of the pin, which spans every operation made under it) shows that the
+node is not freed before the guard of the thread ends; a leaf reached by a link
+is reached through a check of the leaf before it, which precedes in the same
+way the upgrade of that leaf in the merge that unlinks the leaf reached. A
+thread that reads the root or a child it does not then confirm only reads its
+version, which the epoch protects in the same way, since the read precedes the
+check that would fail. (ii) A thread waits only in $\mathrm{stable}$, holding
+no lock (an insertion and an erasure read the versions of all the nodes they
+will lock before they take the first lock, and an upgrade does not wait), and a
+thread that holds locks lets them go after a bounded number of its own steps,
+with no wait in between; hence no cycle of waits can form. The lookups only
+read, and with no modification running every check succeeds and no version is
+locked. $\square$
 
 We remark that the operations are not lock-free: a thread stopped while it
 holds the lock of a node holds up the modifications of that node and the
@@ -3563,7 +3617,10 @@ operation, which completed or holds a lock). The reclamation is blocking, as
 in [§24.14](24-concurrent.md#sec-24-14): a thread stopped inside an operation
 keeps the nodes retired afterwards from being freed. As to the cost, a
 descent reads one node per level and searches its keys by a binary search
-without branches, $O( \log C )$ reads per node; a modification also shifts
+without branches, $O( \log C )$ reads per node, of which, on a node out of
+the cache, about half wait for the memory, the other half finding their line
+already asked for by the prefetch of the step before; a modification also
+shifts
 up to $C$ pairs of its leaf, and a split or a merge up to $2 C$ more, plus
 the separators of the parent. The height grows only by a split of the root,
 and with insertions alone every node but the root keeps, after each split,
@@ -3574,14 +3631,40 @@ parent towards it, so that after many erasures the nodes that no erasure
 visits again may stay below a quarter of their capacity (the map then
 holds more nodes than it needs, never fewer pairs than it should).
 
+Each handle is also a subject of the policy `P` of `Modification.h` (the sixth
+parameter of the map, `NoObservers` by default, with which the operations
+compile to the code of a map without observers): an insertion tells
+`Inserted`, an assignment of a key that is there tells `Assigned` with the old
+and the new value, read under the lock of the leaf, and an erasure tells
+`Erased` with the value erased, each told by the thread of the handle once the
+lock is let go, in the order of the operations of the handle. The observers
+of a handle are those of one thread, which need no synchronization of their
+own, and `ADS::batch()` of a handle collects its events and sends at its end
+their net effect per key (an insertion and an erasure of one key cancel out),
+so that a thread can hand one span of changes per batch to a consumer, e.g.,
+through the mailboxes of [§25.15](25-parallel.md#sec-25-15). We remark that an
+observer hears of a change once it is made, and therefore `prepare()` is not
+asked and an observer that throws leaves the change made, and that the events
+of two handles are not ordered among them: a global order of the changes
+would need a counter shared by all the writers, i.e., the contention that the
+optimistic locks avoid, while the events of one key from one handle are in
+the order of their linearization points.
+
 The tests `engineered.concurrent-btree-map` check the operations on one thread
 against `std::map`, on nodes of 4 places (the least) and of the default size,
 with the extreme keys of 32 and 64 bits and sizes around the powers of 2;
-`engineered.concurrent-btree-map-threads` checks on 2, 4 and 8 threads that the
-successful insertions and erasures of each key alternate, and that the final
-map is that of their replay; and `engineered.concurrent-btree-map-linearizable`
-finds a linearization of short histories by the search of Wing and Gong, as for
-the queue of [§24.12](24-concurrent.md#sec-24-12). Each handle counts in
+`engineered.concurrent-btree-map-threads` checks on 2, 4 and 8 threads, on
+nodes of 4 places, of 1024 bytes and of the default size, that the successful
+insertions and erasures of each key alternate, and that the final map is that
+of their replay; `engineered.concurrent-btree-map-linearizable` finds a
+linearization of short histories by the search of Wing and Gong, as for the
+queue of [§24.12](24-concurrent.md#sec-24-12);
+`engineered.concurrent-btree-map-scan` checks the scans on the links from each
+key and up to several limits against `std::map`, a scan whose function erases
+each key it gets, and nested pins; and
+`engineered.concurrent-btree-map-observers` checks the events of a handle, and
+their net effect at the end of a batch. `consistent()` also checks that the
+links of the leaves follow the order of their ranges. Each handle counts in
 `counts()` its restarts, splits, merges and shares, by which two runs can be
 compared on a busy machine without timing them. The public members of the map
 are
@@ -3589,12 +3672,17 @@ are
 ```cpp
 // declarations of <ADS/concurrent/ConcurrentBTreeMap.h>
 template< class K , class V , class Less = std::less< K > ,
-          std::size_t B = 1024 , reclamation_policy R = FraserEpochs< 64 > >
+          std::size_t B = 4096 , reclamation_policy R = FraserEpochs< 64 > ,
+          class P = NoObservers >
 class ConcurrentBTreeMap
 {
  public:
  using Key = K;
  using Value = V;
+ using Inserted = mod::Inserted< K , K , V >;
+ using Erased = mod::Erased< K , K , V >;
+ using Assigned = mod::Assigned< K , V >;
+ using modifications = mod::list< Inserted , Erased , Assigned >;
  struct Counts
  {
   std::uint64_t restarts = 0;
@@ -3605,6 +3693,13 @@ class ConcurrentBTreeMap
  class Handle
  {
   public:
+  using Subject = typename P::template bind< modifications , Handle >;
+  class Pin
+  {
+   public:
+   explicit Pin( Handle & h );
+   ~Pin();
+   };
   bool insert( K k , V x );
   bool assign( K k , V x );
   bool erase( K k );
@@ -3615,9 +3710,16 @@ class ConcurrentBTreeMap
   template< class F >
   std::size_t scan( K from , F && f );
   const Counts & counts( void ) const;
+  Subject & subject( void );
+  template< class O >
+  int attach( O & o )
+   requires( Subject::dynamic );
+  void detach( int id )
+   requires( Subject::dynamic );
   };
  explicit ConcurrentBTreeMap( Less less = Less() );
- Handle handle( void );
+ template< class... O >
+ Handle handle( O &... o );
  std::size_t size( void ) const;
  bool empty( void ) const;
  int height( void ) const;
@@ -3652,11 +3754,12 @@ h.scan( 100 , [ &n ]( std::uint64_t , std::uint64_t ) {
  } );  // the keys 100, ..., 109
 ```
 
-<span id="alg-24-20"></span>**Algorithm 24.20.** The insertion, the erasure
-and the least key not smaller than a given one of
+<span id="alg-24-20"></span>**Algorithm 24.20.** The insertion, the erasure,
+the least key not smaller than a given one and the scan of
 `ConcurrentBTreeMap::Handle` ([Leis et al.
-2016](Z-bibliography.md#ref-leis2016), with our merges on the way down and our
-bound over several leaves); $\mathrm{stable}( n )$ reads the version of $n$
+2016](Z-bibliography.md#ref-leis2016), with our merges on the way down, and our
+bound and scan over the links of the leaves); $\mathrm{stable}( n )$ reads the
+version of $n$
 once its lock is clear, $\mathrm{check}( n , v )$ starts over if the version
 of $n$ is no longer $v$, and $\mathrm{lock}( n , v )$ upgrades $n$ from $v$,
 or starts over after letting the locks held go.
@@ -3666,6 +3769,8 @@ or starts over after letting the locks held go.
 --8<-- "generated/ConcurrentBTreeMap-erase.pseudo.md"
 
 --8<-- "generated/ConcurrentBTreeMap-lowerBound.pseudo.md"
+
+--8<-- "generated/ConcurrentBTreeMap-scan.pseudo.md"
 
 ## 24.16 Discussion and references {#sec-24-16}
 

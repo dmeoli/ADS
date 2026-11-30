@@ -269,17 +269,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shared word and whose modifications lock only the nodes they change, with
   `insert()`, `assign()`, `erase()`, `find()`, the linearizable
   `lowerBound()` and `upperBound()` and the ordered `scan()` of a handle per
-  thread, the erasures merging or evening the nodes left short on their
-  way down, and the nodes unlinked reclaimed by a policy of `Reclaim.h`
-  whose guards protect all that an operation reaches, the epochs of
-  Fraser with an attempt per 64 retirements (`FraserEpochs< 64 >`, the
-  default) or those of DEBRA (`DebraEpochs`); the tests
-  `engineered.concurrent-btree-map`, `-threads` and `-linearizable`, the
-  case omap of `bench-parallel` (the load and the mixes of YCSB against
+  thread, on nodes of a page (4096 bytes by default, 253 pairs of 8 and 8
+  bytes in a leaf) searched by the binary search without branches of
+  Khuong and Morin with the prefetch of the two places of its next probe,
+  the leaves linked in the order of their keys, along which the bounds and
+  the scans pass from a leaf to the next one by the coupling of the
+  versions instead of descending again, the scans copying their pairs in
+  runs of 16 checked before the function of the caller gets them, the
+  erasures merging or evening the nodes left short on their way down, the
+  nodes unlinked reclaimed by a policy of `Reclaim.h` whose guards protect
+  all that an operation reaches (`FraserEpochs< 64 >`, the default, the
+  domain of `EpochReclaim.h`), `Handle::Pin`, which keeps one announce of
+  the epoch over the operations of a handle, and the observers of each
+  handle through the subject policy `P` of `Modification.h` (`Inserted`,
+  `Assigned`, `Erased`, sent once the change is made, and their net effect
+  per key at the end of `ADS::batch()` of the handle, nothing and no code
+  with `NoObservers`, the default); the tests
+  `engineered.concurrent-btree-map`, `-threads`, `-linearizable`, `-scan`
+  and `-observers`, the case omap of `bench-parallel` (the load and the
+  mixes of YCSB, the scans of 1 to 100 pairs, against
   `tbb::concurrent_map` and the BTreeOLC of Leis et al., `BTREEOLC=<dir>`
-  of the makefile), and section 24.15 of the manual (Lemmas 24.42 to
-  24.46, Algorithm 24.20)
-
+  of the makefile and `ADS_BTREEOLC` of CMake, run by the job
+  bench-parallel of the CI on 20000 keys), and section 24.15 of the manual
+  (Lemmas 24.42 to 24.46, Algorithm 24.20)
 - the row `h=2` of the benchmark of the directly addressable codes, at most
   2 levels, which on its integers takes 10.3 to 10.4 bits each, against 9.4
   of the default of 3 levels and 10.1 of the levels of 8 bits
