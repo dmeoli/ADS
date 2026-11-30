@@ -213,8 +213,8 @@ ADS_TEST( "rank-select-top" )
   for( std::size_t i = 0 ; i < n ; ++i )
    R[ i ] = g() % 3 == 0;
   checkAll< CompactRankSelect >( R );
-  checkAll< TinyRankSelect >( R );  // the scalar kernel
-  checkAll< BasicTinyRankSelect< 1024 > >( R );
+  checkAll< detail::BasicTinyRankSelect<> >( R );  // the scalar kernel
+  checkAll< detail::BasicTinyRankSelect< 1024 > >( R );
   }
  std::vector< bool > C;
  for( int run = 0 ; run < 6 ; ++run ) {
@@ -306,7 +306,7 @@ ADS_TEST( "parallel-rank-select-top" )
     for( std::size_t k = 1 ; ok && k <= X.zeros() ; ++k )
      ok = Y.select0( k ) == X.select0( k ) && Z.select0( k ) == X.select0( k );
     CHECK( ok );
-    const BasicTinyRankSelect< 512 > U( b ) , V( pool , b ) ,
+    const detail::BasicTinyRankSelect< 512 > U( b ) , V( pool , b ) ,
       Y5( pool , W , n );
     ok = V.bits() == U.bits() && Y5.bits() == U.bits() &&
 	 V.directoryBits() == U.directoryBits() &&

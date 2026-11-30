@@ -122,7 +122,7 @@ ADS_TEST( "compact-rank-select" )
 template< unsigned L0 >
 void checkTiny( void )
 {
- using T = BasicTinyRankSelect< L0 >;
+ using T = detail::BasicTinyRankSelect< L0 >;
  constexpr std::size_t L = 32 * std::size_t( L0 );  // a superblock
  std::mt19937_64 g( L0 );
  auto check = [ & ]( const std::vector< bool > & R ) {
@@ -233,7 +233,7 @@ ADS_TEST( "tiny-rank-select-large" )
 	   std::size_t( std::popcount(
 	     i % 64 ? w[ i / 64 ] & detail::lowMask( int( i % 64 ) ) : 0 ) ) );
   };
- const TinyRankSelect S( std::span< const Word >( w ) , n );
+ const detail::BasicTinyRankSelect<> S( std::span< const Word >( w ) , n );
  CHECK( S.size() == n && S.ones() == P[ nw ] );
  std::vector< std::size_t > I = { 0 , n , n - 1 , n - 70 };
  constexpr std::size_t L = 65536;

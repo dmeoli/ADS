@@ -28,6 +28,10 @@ namespace ADS
 namespace detail
 {
 
+/*--------------------------------------------------------------------------*/
+/*--------------------------- THE ENGINE OF ADS ----------------------------*/
+/*--------------------------------------------------------------------------*/
+
 /// the bits of op( a[ k ] , b[ k ] ) for k < n, written to c unless it is
 /// nullptr, and their count: with Highway by the kernel of the vectors of
 /// the processor [see Simd.h]
@@ -151,13 +155,11 @@ union16( const std::uint16_t * a , std::size_t na , const std::uint16_t * b ,
  return( k );
  }
 
-}  // end( namespace detail )
-
 /*--------------------------------------------------------------------------*/
 /*---------------------------- THE CONTAINERS ------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-inline auto RoaringBitmap::copy( const Block & b ) -> Block
+inline auto RoaringContainers::copy( const Block & b ) -> Block
 {
  Block c;
  c.key = b.key;
@@ -171,7 +173,7 @@ inline auto RoaringBitmap::copy( const Block & b ) -> Block
  return( c );
  }
 
-inline void RoaringBitmap::toBitmap( Block & b )
+inline void RoaringContainers::toBitmap( Block & b )
 {
  std::unique_ptr< std::uint64_t[] > w( new std::uint64_t[ WORDS ]() );
  for( const std::uint16_t x : b.a )
@@ -180,7 +182,7 @@ inline void RoaringBitmap::toBitmap( Block & b )
  decltype( b.a )().swap( b.a );
  }
 
-inline void RoaringBitmap::toArray( Block & b )
+inline void RoaringContainers::toArray( Block & b )
 {
  b.a.resize( b.card );
  std::size_t k = 0;
@@ -190,9 +192,9 @@ inline void RoaringBitmap::toArray( Block & b )
  b.w.reset();
  }
 
-inline auto RoaringBitmap::fromWords( std::uint16_t key ,
-				      std::unique_ptr< std::uint64_t[] > w ,
-				      std::uint32_t card ) -> Block
+inline auto RoaringContainers::fromWords( std::uint16_t key ,
+					  std::unique_ptr< std::uint64_t[] > w ,
+					  std::uint32_t card ) -> Block
 {
  Block b;
  b.key = key;
@@ -203,8 +205,8 @@ inline auto RoaringBitmap::fromWords( std::uint16_t key ,
  return( b );
  }
 
-template< RoaringBitmap::Op O >
-inline auto RoaringBitmap::combine( const Block & x , const Block & y )
+template< RoaringContainers::Op O >
+inline auto RoaringContainers::combine( const Block & x , const Block & y )
   -> Block
 {
  Block r;
@@ -358,11 +360,12 @@ inline auto RoaringBitmap::combine( const Block & x , const Block & y )
  return( r );
  }
 
-template< RoaringBitmap::Op O >
-inline RoaringBitmap RoaringBitmap::combine( const RoaringBitmap & A ,
-					     const RoaringBitmap & B )
+template< RoaringContainers::Op O >
+inline RoaringContainers
+RoaringContainers::combine( const RoaringContainers & A ,
+			    const RoaringContainers & B )
 {
- RoaringBitmap C;
+ RoaringContainers C;
  std::size_t i = 0 , j = 0;
  const std::size_t na = A.f_B.size() , nb = B.f_B.size();
  C.f_B.reserve( O == Op::AND      ? std::min( na , nb )
@@ -401,35 +404,17 @@ inline RoaringBitmap RoaringBitmap::combine( const RoaringBitmap & A ,
  return( C );
  }
 
-inline RoaringBitmap setUnion( const RoaringBitmap & A ,
-			       const RoaringBitmap & B )
+template< RoaringContainers::Op O >
+inline void RoaringContainers::combineWith( const RoaringContainers & o )
 {
- return( RoaringBitmap::combine< RoaringBitmap::Op::OR >( A , B ) );
- }
-
-inline RoaringBitmap setIntersection( const RoaringBitmap & A ,
-				      const RoaringBitmap & B )
-{
- return( RoaringBitmap::combine< RoaringBitmap::Op::AND >( A , B ) );
- }
-
-inline RoaringBitmap setDifference( const RoaringBitmap & A ,
-				    const RoaringBitmap & B )
-{
- return( RoaringBitmap::combine< RoaringBitmap::Op::ANDNOT >( A , B ) );
- }
-
-inline RoaringBitmap setSymmetricDifference( const RoaringBitmap & A ,
-					     const RoaringBitmap & B )
-{
- return( RoaringBitmap::combine< RoaringBitmap::Op::XOR >( A , B ) );
+ *this = combine< O >( *this , o );
  }
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ THE ITEMS ---------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-inline RoaringBitmap::RoaringBitmap( const RoaringBitmap & o )
+inline RoaringContainers::RoaringContainers( const RoaringContainers & o )
     : f_K( o.f_K ) , f_size( o.f_size )
 {
  f_B.reserve( o.f_B.size() );
@@ -437,13 +422,15 @@ inline RoaringBitmap::RoaringBitmap( const RoaringBitmap & o )
   f_B.push_back( copy( b ) );
  }
 
-inline RoaringBitmap & RoaringBitmap::operator=( RoaringBitmap o ) noexcept
+inline RoaringContainers &
+RoaringContainers::operator=( RoaringContainers o ) noexcept
 {
  swap( o );
  return( *this );
  }
 
-inline RoaringBitmap::RoaringBitmap( const std::uint32_t * a , std::size_t n )
+inline RoaringContainers::RoaringContainers( const std::uint32_t * a ,
+					     std::size_t n )
 {
  ADS_AUDIT( std::adjacent_find( a , a + n ,
 				std::greater_equal<>() ) == a + n );
@@ -473,14 +460,14 @@ inline RoaringBitmap::RoaringBitmap( const std::uint32_t * a , std::size_t n )
  ADS_INVARIANT( ( f_size > 4096 ) || valid() );
  }
 
-inline void RoaringBitmap::rekey( void )
+inline void RoaringContainers::rekey( void )
 {
  f_K.resize( f_B.size() );
  for( std::size_t i = 0 ; i < f_B.size() ; ++i )
   f_K[ i ] = f_B[ i ].key;
  }
 
-inline std::size_t RoaringBitmap::find( std::uint16_t key ) const
+inline std::size_t RoaringContainers::find( std::uint16_t key ) const
 {
  std::size_t n = f_K.size();  // the first chunk not smaller,
  if( n == 0 )                 // with no branch
@@ -494,7 +481,7 @@ inline std::size_t RoaringBitmap::find( std::uint16_t key ) const
  return( std::size_t( base - f_K.data() ) + ( *base < key ? 1 : 0 ) );
  }
 
-inline bool RoaringBitmap::contains( std::uint32_t x ) const
+inline bool RoaringContainers::contains( std::uint32_t x ) const
 {
  const std::uint16_t key = std::uint16_t( x >> 16 ) , v = std::uint16_t( x );
  const std::size_t i = find( key );
@@ -512,7 +499,7 @@ inline bool RoaringBitmap::contains( std::uint32_t x ) const
  return( *base == v );
  }
 
-inline bool RoaringBitmap::insert( std::uint32_t x )
+inline bool RoaringContainers::insert( std::uint32_t x )
 {
  const std::uint16_t key = std::uint16_t( x >> 16 ) , v = std::uint16_t( x );
  const std::size_t i = find( key );
@@ -551,7 +538,7 @@ inline bool RoaringBitmap::insert( std::uint32_t x )
  return( added );
  }
 
-inline bool RoaringBitmap::remove( std::uint32_t x )
+inline bool RoaringContainers::remove( std::uint32_t x )
 {
  const std::uint16_t key = std::uint16_t( x >> 16 ) , v = std::uint16_t( x );
  const std::size_t i = find( key );
@@ -585,36 +572,36 @@ inline bool RoaringBitmap::remove( std::uint32_t x )
  return( gone );
  }
 
-inline std::size_t RoaringBitmap::size( void ) const
+inline std::size_t RoaringContainers::size( void ) const
 {
  return( f_size );
  }
 
-inline bool RoaringBitmap::empty( void ) const
+inline bool RoaringContainers::empty( void ) const
 {
  return( f_size == 0 );
  }
 
-inline void RoaringBitmap::clear( void )
+inline void RoaringContainers::clear( void )
 {
  f_B.clear();
  f_K.clear();
  f_size = 0;
  }
 
-inline void RoaringBitmap::swap( RoaringBitmap & o ) noexcept
+inline void RoaringContainers::swap( RoaringContainers & o ) noexcept
 {
  f_B.swap( o.f_B );
  f_K.swap( o.f_K );
  std::swap( f_size , o.f_size );
  }
 
-inline std::size_t RoaringBitmap::containers( void ) const
+inline std::size_t RoaringContainers::containers( void ) const
 {
  return( f_B.size() );
  }
 
-inline std::size_t RoaringBitmap::bitmaps( void ) const
+inline std::size_t RoaringContainers::bitmaps( void ) const
 {
  return(
    std::size_t( std::count_if( f_B.begin() , f_B.end() ,
@@ -623,7 +610,7 @@ inline std::size_t RoaringBitmap::bitmaps( void ) const
     } ) ) );
  }
 
-inline std::size_t RoaringBitmap::bytes( void ) const
+inline std::size_t RoaringContainers::bytes( void ) const
 {
  std::size_t s = f_B.size() * sizeof( Block );
  for( const Block & b : f_B )
@@ -633,7 +620,7 @@ inline std::size_t RoaringBitmap::bytes( void ) const
  }
 
 template< class F >
-void RoaringBitmap::forEach( F && f ) const
+void RoaringContainers::forEach( F && f ) const
 {
  for( const Block & b : f_B ) {
   const std::uint32_t hi = std::uint32_t( b.key ) << 16;
@@ -648,7 +635,7 @@ void RoaringBitmap::forEach( F && f ) const
   }
  }
 
-inline std::vector< std::uint32_t > RoaringBitmap::items( void ) const
+inline std::vector< std::uint32_t > RoaringContainers::items( void ) const
 {
  std::vector< std::uint32_t > V;
  V.reserve( f_size );
@@ -656,7 +643,7 @@ inline std::vector< std::uint32_t > RoaringBitmap::items( void ) const
  return( V );
  }
 
-inline bool RoaringBitmap::valid( void ) const
+inline bool RoaringContainers::valid( void ) const
 {
  std::size_t n = 0;
  for( std::size_t i = 0 ; i < f_B.size() ; ++i ) {
@@ -683,9 +670,6 @@ inline bool RoaringBitmap::valid( void ) const
 /*--------------------------------------------------------------------------*/
 /*--------------------------- THE PORTABLE FORMAT --------------------------*/
 /*--------------------------------------------------------------------------*/
-
-namespace detail
-{
 
 /// the cookie of the portable format of Roaring with no container of runs
 inline constexpr std::uint32_t kRoarNoRuns = 12346;
@@ -730,9 +714,8 @@ inline void roarSetRange( std::uint64_t * w , unsigned a , unsigned b )
  w[ j ] |= hi;
  }
 
-}  // end( namespace detail )
 
-inline std::size_t RoaringBitmap::portableSizeInBytes( void ) const
+inline std::size_t RoaringContainers::portableSizeInBytes( void ) const
 {
  std::size_t n = 8 + 8 * f_B.size();
  for( const Block & b : f_B )
@@ -741,7 +724,7 @@ inline std::size_t RoaringBitmap::portableSizeInBytes( void ) const
  }
 
 inline std::size_t
-RoaringBitmap::writePortable( std::span< std::byte > out ) const
+RoaringContainers::writePortable( std::span< std::byte > out ) const
 {
  const std::size_t total = portableSizeInBytes();
  ADS_PRE( out.size() >= total );
@@ -779,16 +762,17 @@ RoaringBitmap::writePortable( std::span< std::byte > out ) const
  return( total );
  }
 
-inline std::vector< std::byte > RoaringBitmap::writePortable( void ) const
+inline std::vector< std::byte >
+RoaringContainers::writePortable( void ) const
 {
  std::vector< std::byte > v( portableSizeInBytes() );
  writePortable( std::span< std::byte >( v ) );
  return( v );
  }
 
-inline RoaringBitmap
-RoaringBitmap::readPortable( std::span< const std::byte > in ,
-			     std::size_t * used )
+inline RoaringContainers
+RoaringContainers::readPortable( std::span< const std::byte > in ,
+				 std::size_t * used )
 {
  std::size_t at = 0;
  auto need = [ & ]( std::size_t k , const char * what ) {
@@ -830,7 +814,7 @@ RoaringBitmap::readPortable( std::span< const std::byte > in ,
   need( 4 * c , "the offsets" );
   at += 4 * c;
   }
- RoaringBitmap s;
+ RoaringContainers s;
  s.f_B.reserve( c );
  for( std::size_t i = 0 ; i < c ; ++i ) {
   Block b;
@@ -902,7 +886,7 @@ RoaringBitmap::readPortable( std::span< const std::byte > in ,
 /*------------------------------ THE ITERATORS -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-inline std::size_t RoaringBitmap::rank( std::uint32_t x ) const
+inline std::size_t RoaringContainers::rank( std::uint32_t x ) const
 {
  const std::uint16_t key = std::uint16_t( x >> 16 ) , v = std::uint16_t( x );
  const std::size_t i = find( key );
@@ -926,7 +910,7 @@ inline std::size_t RoaringBitmap::rank( std::uint32_t x ) const
  return( r );
  }
 
-inline auto RoaringBitmap::lowerBound( std::uint32_t x ) const
+inline auto RoaringContainers::lowerBound( std::uint32_t x ) const
   -> const_iterator
 {
  const std::uint16_t key = std::uint16_t( x >> 16 ) , v = std::uint16_t( x );
@@ -956,7 +940,8 @@ inline auto RoaringBitmap::lowerBound( std::uint32_t x ) const
  return( it );
  }
 
-inline auto RoaringBitmap::select( std::size_t i ) const -> const_iterator
+inline auto RoaringContainers::select( std::size_t i ) const
+  -> const_iterator
 {
  if( i >= f_size )
   return( end() );
@@ -977,14 +962,14 @@ inline auto RoaringBitmap::select( std::size_t i ) const -> const_iterator
    hi | std::uint32_t( k * 64 + std::size_t( std::countr_zero( w ) ) ) ) );
  }
 
-inline RoaringBitmap::const_iterator::const_iterator( const RoaringBitmap * s ,
-						      std::size_t b )
+inline RoaringContainers::const_iterator::const_iterator(
+  const RoaringContainers * s , std::size_t b )
     : f_s( s ) , f_b( b )
 {
  settle();
  }
 
-inline void RoaringBitmap::const_iterator::settle( void )
+inline void RoaringContainers::const_iterator::settle( void )
 {
  // f_i is the place in an array, or the word of a bitmap, to look at
  for( ; f_b < f_s->f_B.size() ; ++f_b , f_i = 0 ) {
@@ -1012,6 +997,199 @@ inline void RoaringBitmap::const_iterator::settle( void )
  }
 
 #undef ADS_ROAR_KERNEL
+
+}  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------ THE INTERFACE -----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+template< class E , class P >
+inline BasicRoaringBitmap< E , P >::BasicRoaringBitmap(
+  BasicRoaringBitmap && o ) noexcept
+    : f_e( std::move( o.f_e ) )
+{
+ if constexpr( ! Subject::none )
+  if( ! f_e.empty() )
+   o.tellCleared();
+ }
+
+template< class E , class P >
+inline BasicRoaringBitmap< E , P > &
+BasicRoaringBitmap< E , P >::operator=( BasicRoaringBitmap o ) noexcept
+{
+ swap( o );
+ return( *this );
+ }
+
+template< class E , class P >
+inline bool BasicRoaringBitmap< E , P >::insert( std::uint32_t x )
+{
+ if constexpr( Subject::template listened< Inserted > )
+  if( f_sub.template live< Inserted >() ) [[unlikely]] {
+   if( f_e.contains( x ) )
+    return( false );
+   const Inserted e{ x , x };
+   f_sub.prepare( e );  // a refusal leaves the set as it was
+   f_e.insert( x );
+   f_sub.emit( e );
+   f_sub.audit( *this );
+   return( true );
+   }
+ return( f_e.insert( x ) );
+ }
+
+template< class E , class P >
+inline bool BasicRoaringBitmap< E , P >::remove( std::uint32_t x )
+{
+ if constexpr( Subject::template listened< Erased > )
+  if( f_sub.template live< Erased >() ) [[unlikely]] {
+   if( ! f_e.contains( x ) )
+    return( false );
+   const Erased e{ x , x };
+   f_sub.prepare( e );
+   f_sub.emit( e );  // before the removal
+   f_e.remove( x );
+   f_sub.audit( *this );
+   return( true );
+   }
+ return( f_e.remove( x ) );
+ }
+
+template< class E , class P >
+inline void BasicRoaringBitmap< E , P >::clear( void )
+{
+ f_e.clear();
+ tellCleared();
+ }
+
+template< class E , class P >
+inline void
+BasicRoaringBitmap< E , P >::swap( BasicRoaringBitmap & o ) noexcept
+{
+ f_e.swap( o.f_e );
+ if constexpr( ! Subject::none ) {
+  tellRebuilt();
+  o.tellRebuilt();
+  }
+ }
+
+template< class E , class P >
+template< detail::RoaringOp O >
+inline void BasicRoaringBitmap< E , P >::apply( const E & o )
+{
+ using Op = detail::RoaringOp;
+ if( &o == &f_e ) {  // the set with itself
+  if constexpr( ( O == Op::ANDNOT ) || ( O == Op::XOR ) )
+   if( ! f_e.empty() ) {
+    std::vector< std::uint32_t > out;
+    if constexpr( Subject::template listened< BulkErased > )
+     if( f_sub.template live< BulkErased >() ) [[unlikely]] {
+      out = f_e.items();
+      const BulkErased e{ std::span< const std::uint32_t >( out ) };
+      f_sub.prepare( e );
+      f_sub.emit( e );  // before the removal
+      }
+    f_e.clear();
+    f_sub.audit( *this );
+    }
+  return;
+  }
+ constexpr bool erases = O != Op::OR;  // some items may leave
+ constexpr bool inserts = ( O == Op::OR ) || ( O == Op::XOR );
+ bool tellOut = false , tellIn = false;
+ if constexpr( erases && Subject::template listened< BulkErased > )
+  tellOut = f_sub.template live< BulkErased >();
+ if constexpr( inserts && Subject::template listened< BulkInserted > )
+  tellIn = f_sub.template live< BulkInserted >();
+ if( ! tellOut && ! tellIn ) [[likely]] {
+  f_e.template combineWith< O >( o );
+  return;
+  }
+ // the items that leave and those that come, before the operation
+ std::vector< std::uint32_t > out , in;
+ if constexpr( erases )
+  if( tellOut )
+   out = E::template combine< O == Op::AND ? Op::ANDNOT : Op::AND >( f_e , o )
+	   .items();
+ if constexpr( inserts )
+  if( tellIn )
+   in = E::template combine< Op::ANDNOT >( o , f_e ).items();
+ const BulkErased be{ std::span< const std::uint32_t >( out ) };
+ const BulkInserted bi{ std::span< const std::uint32_t >( in ) };
+ // a refusal leaves the set as it was
+ if constexpr( Subject::template listened< BulkErased > )
+  if( ! out.empty() )
+   f_sub.prepare( be );
+ if constexpr( Subject::template listened< BulkInserted > )
+  if( ! in.empty() )
+   f_sub.prepare( bi );
+ if constexpr( Subject::template listened< BulkErased > )
+  if( ! out.empty() )
+   f_sub.emit( be );  // before the removal
+ f_e.template combineWith< O >( o );
+ if constexpr( Subject::template listened< BulkInserted > )
+  if( ! in.empty() )
+   f_sub.emit( bi );
+ f_sub.audit( *this );
+ }
+
+template< class E , class P >
+inline void BasicRoaringBitmap< E , P >::tellCleared( void ) noexcept
+{
+ if constexpr( Subject::template listened< mod::Cleared > )
+  if( f_sub.template live< mod::Cleared >() ) {
+   f_sub.emit( mod::Cleared{} );
+   f_sub.audit( *this );
+   }
+ }
+
+template< class E , class P >
+inline void BasicRoaringBitmap< E , P >::tellRebuilt( void ) noexcept
+{
+ if constexpr( Subject::template listened< mod::Rebuilt > )
+  if( f_sub.template live< mod::Rebuilt >() )
+   f_sub.emit( mod::Rebuilt{} );
+ }
+
+template< class E , class P >
+inline BasicRoaringBitmap< E , P >
+setUnion( const BasicRoaringBitmap< E , P > & A ,
+	  const BasicRoaringBitmap< E , P > & B )
+{
+ return( BasicRoaringBitmap< E , P >(
+   E::template combine< detail::RoaringOp::OR >( A.engine() , B.engine() ) ) );
+ }
+
+template< class E , class P >
+inline BasicRoaringBitmap< E , P >
+setIntersection( const BasicRoaringBitmap< E , P > & A ,
+		 const BasicRoaringBitmap< E , P > & B )
+{
+ return( BasicRoaringBitmap< E , P >(
+   E::template combine< detail::RoaringOp::AND >( A.engine() ,
+						  B.engine() ) ) );
+ }
+
+template< class E , class P >
+inline BasicRoaringBitmap< E , P >
+setDifference( const BasicRoaringBitmap< E , P > & A ,
+	       const BasicRoaringBitmap< E , P > & B )
+{
+ return( BasicRoaringBitmap< E , P >(
+   E::template combine< detail::RoaringOp::ANDNOT >( A.engine() ,
+						     B.engine() ) ) );
+ }
+
+template< class E , class P >
+inline BasicRoaringBitmap< E , P >
+setSymmetricDifference( const BasicRoaringBitmap< E , P > & A ,
+			const BasicRoaringBitmap< E , P > & B )
+{
+ return( BasicRoaringBitmap< E , P >(
+   E::template combine< detail::RoaringOp::XOR >( A.engine() ,
+						  B.engine() ) ) );
+ }
 
 /*--------------------------------------------------------------------------*/
 

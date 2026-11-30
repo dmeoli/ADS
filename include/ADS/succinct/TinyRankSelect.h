@@ -72,6 +72,18 @@
  * and at the ranks multiple of \f$ b' \f$ above.
  * The functions are defined in `TinyRankSelect.tpp`.
  *
+ * `BasicTinyRankSelect` and `TinyRankSelect` are deprecated, and they will
+ * be removed in the next minor release. `CompactRankSelect` [see
+ * `CompactRankSelect.h`] takes their place: it spends 3.125% of
+ * \f$ m \f$ bits for the rank, about 4 times as many, and its select is
+ * \f$ O( 1 ) \f$ only where the bits are spread evenly, but on the
+ * benchmark of the vectors of bits it answers every query faster than the
+ * flat directory of pasta, which this structure does not, and no other
+ * structure of ADS needs the select in constant time of the worst case.
+ * Until then the class lives in `ADS::detail`, and the two names of
+ * `ADS` are aliases of it marked `[[deprecated]]`, so that a program that
+ * uses them compiles with a warning that points to `CompactRankSelect`.
+ *
  * \see F. Kurpicz, N. Rigi-Luperti, P. Sanders, Theory meets practice for
  *      bit vectors supporting rank and select, arXiv:2509.17819, 2025,
  *      doi:10.48550/arXiv.2509.17819
@@ -129,6 +141,9 @@
 /*--------------------------------------------------------------------------*/
 
 namespace ADS
+{
+
+namespace detail
 {
 
 /*--------------------------------------------------------------------------*/
@@ -415,9 +430,25 @@ class BasicTinyRankSelect
 
  };  // end( class BasicTinyRankSelect )
 
+}  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
+
+/// the rank and select of 3\f$ \star \f$ of the file, deprecated: it will be
+/// removed in the next minor release, and `CompactRankSelect` takes its place
+/// \deprecated use `CompactRankSelect` [see `CompactRankSelect.h`]
+template< unsigned L0 = 2048 >
+using BasicTinyRankSelect [[deprecated(
+  "BasicTinyRankSelect will be removed in the next minor release: use "
+  "CompactRankSelect" )]] = detail::BasicTinyRankSelect< L0 >;
+
 /// the rank and select of 3\f$ \star \f$ with blocks of 2048 bits, 0.78% of
-/// the bits for the rank
-using TinyRankSelect = BasicTinyRankSelect<>;
+/// the bits for the rank, deprecated as `BasicTinyRankSelect`
+/// \deprecated use `CompactRankSelect` [see `CompactRankSelect.h`]
+using TinyRankSelect [[deprecated( "TinyRankSelect will be removed in the "
+				   "next minor release: use "
+				   "CompactRankSelect" )]] =
+  detail::BasicTinyRankSelect<>;
 
 /*--------------------------------------------------------------------------*/
 

@@ -108,8 +108,9 @@ U64 run( const std::string & c , std::size_t n )
   for( std::size_t i = 0 ; i < n ; ++i )
    s += U64( ADS::select( W.w[ i % M ] , W.r[ i % M ] ) );
  else if( c == "prefix" ) {
-  static ADS::PrefixFilter< U64 > F = [] {
-   ADS::PrefixFilter< U64 > f( 1 << 16 );
+  // the class itself, not its deprecated alias [see PrefixFilter.h]
+  static ADS::detail::PrefixFilter< U64 > F = [] {
+   ADS::detail::PrefixFilter< U64 > f( 1 << 16 );
    for( U64 k = 0 ; k < ( 1 << 15 ) ; ++k )
     f.insert( 2 * k );
    return( f );
@@ -273,7 +274,7 @@ int main( int argc , char ** argv )
 	"montgomery" , "bigmul" , "bigdiv" , "merge" , "cas16" , "notify" ,
 	"wait" ,
 	"suffix" , "rank1" , "linerank" , "tans" , "philox" , "sell" } )
-  for( const std::string who :
+  for( const std::string & who :
        { std::string( PORTABLE_TAG ) , std::string( PORTABLE_TAG ) + " A/A" } )
    if( ! ADS::bench::skip( who ) ) {
     const double t = ADS::bench::median(

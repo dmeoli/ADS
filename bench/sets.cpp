@@ -31,7 +31,14 @@
  *   32 n ("medium", arrays of about 2048 items) and 1000 n ("sparse",
  *   short arrays): the building from the sorted items, the four
  *   operations of two sets, n random membership tests and the visit by
- *   the iterators; the time is per item of a set.
+ *   the iterators; the time is per item of a set. With CRoaring, also
+ *   RoaringBitmap on the engine of CRoaring ("ADS::RoaringBitmap on
+ *   CRoaring"), i.e., the bitmaps of CRoaring behind the interface of ADS,
+ *   whose cells against those of "Roaring" give the cost of that
+ *   interface.
+ *
+ * CRoaring is a competitor when ADS_WITH_CROARING is defined, by the
+ * target ADS::CRoaring of CMake or by ROARING=<prefix> of the makefile.
  *
  * Each cell is the median of r runs, in nanoseconds; the contracts are off
  * (ADS_CONTRACTS=0). ONLY=a|b|... runs only the structures whose name has
@@ -75,7 +82,7 @@
  #define ADS_HAS_LEMIRE 1
 #endif
 
-#if __has_include( <roaring/roaring.h> )
+#if defined( ADS_WITH_CROARING )
  #include <roaring/roaring.h>
  #define ADS_HAS_ROARING 1
 #endif
@@ -558,6 +565,32 @@ void bitmap( std::size_t n , int r , unsigned seed )
       s += x;
      return( s );
      } );
+#ifdef ADS_HAS_ROARING
+  // the same interface on the containers of CRoaring
+  using OnCRoaring =
+    ADS::BasicRoaringBitmap< ADS::detail::CRoaringContainers >;
+  run(
+    "ADS::RoaringBitmap on CRoaring" ,
+    []( const std::vector< std::uint32_t > & V ) {
+     return( OnCRoaring( V.data() , V.size() ) );
+     } ,
+    []( const OnCRoaring & p , const OnCRoaring & q , int k ) {
+     return( ( k == 0   ? setUnion( p , q )
+		: k == 1 ? setIntersection( p , q )
+		: k == 2 ? setDifference( p , q )
+			 : setSymmetricDifference( p , q ) )
+		.size() );
+     } ,
+    []( const OnCRoaring & p , std::uint32_t x ) {
+     return( std::size_t( p.contains( x ) ) );
+     } ,
+    []( const OnCRoaring & p ) {
+     std::uint64_t s = 0;
+     for( const std::uint32_t x : p )
+      s += x;
+     return( s );
+     } );
+#endif
   }
  }
 

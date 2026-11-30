@@ -587,8 +587,9 @@ ADS_TEST( "persistence-succinct" )
 				  sameRanks< CompactRankSelect > );
   roundTrip< InterleavedRankSelect >( InterleavedRankSelect( b ) ,
 				      sameRanks< InterleavedRankSelect > );
-  roundTrip< TinyRankSelect >( TinyRankSelect( b ) ,
-			       sameRanks< TinyRankSelect > );
+  roundTrip< detail::BasicTinyRankSelect<> >(
+    detail::BasicTinyRankSelect<>( b ) ,
+    sameRanks< detail::BasicTinyRankSelect<> > );
   roundTrip< RRRBitVector >( RRRBitVector( b ) , sameRanks< RRRBitVector > );
   }
  for( const std::size_t n :
@@ -786,8 +787,9 @@ ADS_TEST( "persistence-filters" )
  for( const auto k : keys )
   ( void )C.insert( k );
  roundTrip< CuckooFilter< std::uint64_t > >( C , same );
- roundTrip< PrefixFilter< std::uint64_t > >(
-   fill( PrefixFilter< std::uint64_t >( keys.size() ) ) , same );
+ // the class itself, not the alias ADS::PrefixFilter, deprecated
+ roundTrip< detail::PrefixFilter< std::uint64_t > >(
+   fill( detail::PrefixFilter< std::uint64_t >( keys.size() ) ) , same );
  roundTrip< RibbonFilter< std::uint64_t > >(
    RibbonFilter< std::uint64_t >( keys ) , same );
  roundTrip< BinaryFuseFilter< std::uint64_t > >(

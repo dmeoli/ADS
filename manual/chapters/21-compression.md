@@ -325,6 +325,17 @@ decoder (a lookup gives the length of a codeword, which gives the place of the
 next lookup) overlap in the pipeline of the processor; this is the interleaving
 of Zstandard ([Collet and Kucherawy 2021](Z-bibliography.md#ref-collet2021)).
 
+We remark that this codec is frozen: we keep it as it is, and we do not
+plan further work on its speed. For production use the reference
+implementation of the same design is huff0, the coder of Huffman of the
+library FiniteStateEntropy of Collet (BSD-2-Clause), which Zstandard uses
+and which a program can call on its bytes directly, since a codec has no state
+to observe. We keep our own for two reasons: it is the engineered counterpart
+of the canonical code of [§21.2](21-compression.md#sec-21-2), and this section
+follows it step by step, and `limitedHuffmanLengths()` is used by other
+structures of the library, e.g., by the dictionary of strings in rear coding
+with codes of Huffman of `RearCoding.h` ([§15.6.3](15-string.md#sec-15-6-3)).
+
 <span id="alg-21-4"></span>**Algorithm 21.4.** The optimal lengths of at
 most $L$ bits by package-merge
 ([Larmore and Hirschberg 1990](Z-bibliography.md#ref-larmore1990)), and the
@@ -1037,6 +1048,17 @@ bit more per integer ([Algorithm 21.16](21-compression.md#alg-21-16)). The four
 lanes are those of the vectors of Highway, with `ADS_WITH_HIGHWAY` on a machine
 of little-endian order; without it the same layout is packed and unpacked a
 lane at a time, into the same bytes.
+
+These codes, the binary packing and its patched form below, are frozen: we
+keep them as they are, and we do not plan further work on their speed. For
+production use the reference implementation is the library FastPFor of Lemire
+and Boytsov (Apache-2.0), whose SIMD-BP128 and FastPFor `BinaryPacking.h`
+follows, and which a program can call on its arrays directly, since a code has
+no state to observe. We keep our own as the implementation that this section
+describes line by line, from the layout of
+[Figure 21.4](21-compression.md#fig-21-4) to the width of (21.14), and as the
+layout of four lanes that `FastLanes.h` widens to 1024 bits
+([§21.12](21-compression.md#sec-21-12)).
 
 ![Figure 21.4. The vertical layout of SIMD-BP128 for $b = 5$: the integer $4 q + l$ is in the lane $l$ at the bit $5 q$, the words 0 of the four lanes form the register $r_0$ and the words 1 the register $r_1$, and the field of $x_{24}, \ldots , x_{27}$ (violet) crosses from one word of its lane to the next, which (21.13) reads from both.](../figures/compression-binarypacking.svg){#fig-21-4}
 

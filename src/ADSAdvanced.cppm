@@ -808,6 +808,7 @@ using ADS::PrefixFilter;
 using ADS::RibbonFilter;
 
 // set/RoaringBitmap.h
+using ADS::BasicRoaringBitmap;
 using ADS::RoaringBitmap;
 using ADS::setDifference;
 using ADS::setIntersection;

@@ -949,7 +949,9 @@ void allFilters( const std::vector< Key > & K , const std::vector< Key > & H ,
    []( const auto & f ) { return( f.bits() ); } );
  dynamic(
    "ADS::PrefixFilter" , K , H , Q , r ,
-   []( std::size_t m ) { return( ADS::PrefixFilter< Key >( m ) ); } ,
+   []( std::size_t m ) {  // the class, not its deprecated alias
+    return( ADS::detail::PrefixFilter< Key >( m ) );
+    } ,
    []( auto & f , Key k ) { f.insert( k ); } ,
    []( const auto & f , Key k ) { return( f.maybe( k ) ); } ,
    []( const auto & f ) { return( f.bits() ); } );

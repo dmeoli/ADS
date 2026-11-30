@@ -23,6 +23,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADSTest.h"
+#include "RoaringChecks.h"
 
 #include "ADS/interop/arrow/Arrow.h"
 #include "ADS/set/RoaringBitmap.h"
@@ -530,6 +531,32 @@ ADS_TEST( "roaring-croaring" )
   roaring_bitmap_free( c );
   const roaring::Roaring R = toRoaring( setOf( y ) );
   CHECK( R.cardinality() == y.size() && fromCRoaring( R ).items() == y );
+  }
+#else
+ notCompiled( "CRoaring" );
+#endif
+ }
+
+// the sets and the events of BasicRoaringBitmap on the engine of CRoaring,
+// the checks that ordered.cpp runs on the engine of ADS [see
+// RoaringChecks.h]
+ADS_TEST( "roaring-engine-croaring" )
+{
+#if defined( ADS_WITH_CROARING )
+ using OnCRoaring = BasicRoaringBitmap< detail::CRoaringContainers >;
+ roaringchecks::checkRoaringBitmap< OnCRoaring >();
+ roaringchecks::checkRoaringEvents< detail::CRoaringContainers >();
+ // the portable format of both engines, byte for byte
+ for( const auto & y : randomSets() ) {
+  const OnCRoaring c( y.data() , y.size() );
+  CHECK( c.writePortable() == setOf( y ).writePortable() );
+  std::size_t used = 0;
+  const auto b = setOf( y ).writePortable();
+  CHECK( OnCRoaring::readPortable( b , &used ).items() == y &&
+	 ( used == b.size() ) );
+  CHECK_THROWS( OnCRoaring::readPortable(
+		  std::span< const std::byte >( b.data() , b.size() / 2 ) ) ,
+		PersistError );
   }
 #else
  notCompiled( "CRoaring" );

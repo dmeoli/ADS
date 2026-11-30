@@ -525,6 +525,8 @@ PAIRS = [
     ('boolset', 'ADS::BoolSet', 'Boost', ['boost::dynamic_bitset']),
     ('boolset', 'ADS::BoolSet', 'Roaring', ['Roaring']),
     ('bitmap', 'ADS::RoaringBitmap', 'Roaring', ['Roaring']),
+    # the interface of ADS on the containers of CRoaring, against CRoaring
+    ('bitmap', 'ADS::RoaringBitmap on CRoaring', 'Roaring', ['Roaring']),
     ('tries', 'ADS::AdaptiveRadixTree', 'std',
      ['std::map', 'std::unordered_map']),
     ('tries', 'ADS::AdaptiveRadixTree', 'Abseil', ['absl::btree_map']),

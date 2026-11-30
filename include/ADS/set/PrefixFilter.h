@@ -138,6 +138,18 @@
  * inserted is maybe there, a postcondition; the count of a bin, an
  * invariant. The operations are defined in `PrefixFilter.tpp`.
  *
+ * `PrefixFilter` is deprecated, and it will be removed in the next minor
+ * release. The cuckoo filter [see `CuckooFilter.h`] takes its place: with
+ * fingerprints of 8 bits, `CuckooFilter< T >`, it is faster on the
+ * benchmark of the filters both to build and to query (in fewer bits per
+ * key, at a higher rate of false positives), with fingerprints of 16 bits,
+ * `CuckooFilter< T , std::uint16_t >`, its rate is below that of this
+ * filter, and it also takes removals; no other structure of ADS uses this
+ * filter. Until then the class lives in `ADS::detail`, and the name
+ * `ADS::PrefixFilter` is an alias of it marked `[[deprecated]]`, so that a
+ * program that uses it compiles with a warning that points to the cuckoo
+ * filter.
+ *
  * \see T. Even, G. Even, A. Morrison, Prefix filter: practically and
  *      theoretically better than Bloom, Proceedings of the VLDB Endowment
  *      15(7), 1311-1323, 2022, doi:10.14778/3523210.3523211
@@ -202,6 +214,9 @@
 /*--------------------------------------------------------------------------*/
 
 namespace ADS
+{
+
+namespace detail
 {
 
 /*--------------------------------------------------------------------------*/
@@ -429,6 +444,18 @@ class PrefixFilter
  H f_h;                                        ///< the hash of the keys
 
  };  // end( class PrefixFilter )
+
+}  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
+
+/// the prefix filter of the file, deprecated: it will be removed in the next
+/// minor release, and `CuckooFilter< T >` takes its place
+/// \deprecated use `CuckooFilter< T >` [see `CuckooFilter.h`]
+template< class T , class H = DefaultHash< T > >
+using PrefixFilter [[deprecated( "PrefixFilter will be removed in the next "
+				 "minor release: use CuckooFilter" )]] =
+  detail::PrefixFilter< T , H >;
 
 /*--------------------------------------------------------------------------*/
 

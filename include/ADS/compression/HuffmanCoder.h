@@ -52,6 +52,18 @@
  * of `huffmanCompress()` is that the output decompresses to the input. The
  * functions are defined in `HuffmanCoder.tpp`.
  *
+ * The codec `huffmanCompress()` and `huffmanDecompress()` is frozen: it is
+ * kept as it is, with no further work on its speed. For production use, the
+ * reference implementation of this design is huff0 of Collet, in the
+ * library FiniteStateEntropy (https://github.com/Cyan4973/FiniteStateEntropy,
+ * BSD-2-Clause), the Huffman coder of Zstandard, which a program can call
+ * on its bytes directly, since the codec has no state to observe. ADS keeps
+ * its own for two reasons: it is the engineered counterpart of the
+ * canonical code of the book [see `CanonicalHuffman.h`], which the manual
+ * describes step by step, and `limitedHuffmanLengths()` is used by other
+ * structures of ADS (the dictionary of strings in rear coding with codes
+ * of Huffman [see `RearCoding.h`]).
+ *
  * \see Y. Collet, M. Kucherawy, Zstandard Compression and the
  *      'application/zstd' Media Type, RFC 8878, 2021,
  *      doi:10.17487/RFC8878
@@ -123,6 +135,9 @@ namespace ADS
 ///     \text{bytes of } 0
 /// \end{array}}
 /// \f]
+///
+/// Frozen: for production use, huff0 of FiniteStateEntropy is the
+/// reference implementation [see the file].
 /// \post the output decompresses to the input (audit)
 [[nodiscard]] inline std::vector< std::uint8_t >
 huffmanCompress( std::span< const std::uint8_t > in );
