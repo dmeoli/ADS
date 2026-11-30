@@ -366,11 +366,11 @@ the array, with one count of a vector and 15 carry-save adders per block of
 *Proof.* Before the first block all the terms are 0. In a block, each adder
 replaces three vectors of the same weight $2^i$ with a vector of weight $2^i$
 (the sum) and one of weight $2^{i+1}$ (the carry), which by (18.3) keeps the
-weighted number of 1 bits. In particular, the adders of lines 5 to 7 take the
+weighted number of 1 bits. In particular, the adders of lines 6 to 8 take the
 16 new vectors and the old $o$, $t$, $f$, $e$, and leave one vector for each
 weight 1, 2, 4, 8 (the new accumulators) and one, $s$, of weight 16, whose
-count enters $T$. Line 9 then adds the accumulators with their weights and the
-vectors left after the last block with weight 1, and line 10 adds the words
+count enters $T$. Line 10 then adds the accumulators with their weights and
+the vectors left after the last block with weight 1, and line 11 adds the words
 left after the last vector, also with weight 1, so that each bit of the array
 is counted once with its weight. $\square$
 
@@ -391,6 +391,14 @@ scalar loop. Whether this is faster may depend on the processor, although
 it usually is on long arrays according to [Muła et al.
 2018](Z-bibliography.md#ref-mula2018). We leave the comparison of the
 running times to the campaign of [Appendix B](B-benchmarks.md#app-B).
+Where the count of the lanes of 64 bits is one instruction, i.e., on the
+targets of Highway with AVX-512 VPOPCNTDQ (from AVX3_DL on), the trade is
+reversed: a count costs about as much as one of the five operations of an
+adder, the tree of 15 adders spares 15 counts at the price of 75 operations,
+and hence line 3 of [Algorithm 18.4](18-combinatorial.md#alg-18-4) adds the
+counts of the vectors in four independent sums instead, as libpopcnt does on
+these processors; the adders are kept where a count costs a shuffle and the
+sums of the bytes.
 Finally, `popcountAnd( a , b , n )` counts the 1 bits of $a \,\&\, b$ in the
 same way, the and being formed when the vectors are loaded, which gives the
 size of the intersection of two sets of bits with no array in between.

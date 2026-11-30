@@ -144,12 +144,14 @@
  \f$ 8 \nu( e ) + 4 \nu( f ) + 2 \nu( t ) + \nu( o ) \f$, at the cost of one
  count and of 15 carry-save adders, i.e., a few dozen logical operations, per
  block of 16 vectors. A vector is counted by the count of the lanes of
- Highway, one instruction where the processor has it, and otherwise the
- counts of its 16 nibbles looked up in a shuffle of bytes and the bytes of
- each word added. The rank of a bit, the population count of a prefix, is
- the base of `select()`, which finds the byte of the 1 of rank \f$ r \f$ by comparing
- \f$ r \f$ with the 8 prefix sums of the bytes in parallel, as in the
- zero-byte test, and then the bit inside the byte.
+ Highway, the counts of its 16 nibbles looked up in a shuffle of bytes and
+ the bytes of each word added. Where the count of the lanes of 64 bits is
+ one instruction (AVX-512 VPOPCNTDQ), a count costs about as much as one
+ operation of an adder, and the counts of the vectors are added in four
+ independent sums instead. The rank of a bit, the population count of a
+ prefix, is the base of `select()`, which finds the byte of the 1 of rank
+ \f$ r \f$ by comparing \f$ r \f$ with the 8 prefix sums of the bytes in
+ parallel, as in the zero-byte test, and then the bit inside the byte.
 
  \section theory_combinatorial_generation Generation of combinatorial objects
 

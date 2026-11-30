@@ -166,6 +166,13 @@ compressed set; with keys of 63 bits, both compressed sets would be measured
 on gaps about $2^{23}$ times larger than those of the paper (its skewed keys,
 of 34 bits from a Zipf law, are not drawn here).
 
+The bit vectors of pasta ([Kurpicz 2022](Z-bibliography.md#ref-kurpicz2022))
+enter `succinct` from their sources with `PASTA=<dir>`, where its
+`bit_vector`, its `utils` and tlx are cloned, before any copy that `OPT`
+installs. The job `bench-succinct` of the continuous integration builds
+`succinct` so, on sdsl-lite, sux and pasta at fixed commits, runs it once on a
+small size, and checks that the rows that `bench/summary.py` pairs are there.
+
 ## B.2 The measure of a cell {#sec-B-2}
 
 A *cell* is one structure on one case at one size. It is measured by the
@@ -436,7 +443,15 @@ number of threads, the pool of ADS against the parallel libraries, against the
 same algorithm of ADS on the executors of FastFlow, OpenMP and oneTBB, and
 against the sequential algorithm. A cell enters the summary only if both runs
 measured it with a positive time; hence a result marked $-1$ as wrong
-([§B.2](B-benchmarks.md#sec-B-2)) is left out of the summary. Its rows go in
+([§B.2](B-benchmarks.md#sec-B-2)) is left out of the summary. Within `PAIRS` a
+structure meets the structures of a library that take about its space: the
+compact directories of rank and select (about 3% of the bits) and
+`TinyRankSelect` (about 1%) meet the flat directory of pasta and
+`rank_support_v5` of sdsl-lite, not the inventories of sux and of sdsl-lite,
+which take 50% to 75% more bits; each fixed width of `DirectAccessCodes` meets
+the `dac_vector` of sdsl-lite of the same width, and its default, whose widths
+come from a dynamic program, meets the widths of 4 and 8 bits, the nearest in
+space, since sdsl-lite 3 has no `dac_vector_dp`. Its rows go in
 this appendix, and those of the structures of a chapter also go in the section
 of that chapter that Table B.1 names. The other is the table of a single
 benchmark, which `bench/tables.py` writes from one file, with one row per

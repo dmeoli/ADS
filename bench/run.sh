@@ -42,6 +42,8 @@
 #                           [CPMA=<dir>] (ordered and joins)                  #
 #                           [BLOSSOM5=<dir>] (graphs)                         #
 #                           [FASTBCC=<dir>] (parallel)                        #
+#                           [PASTA=<dir>] (succinct: pasta's bit_vector,      #
+#                           utils and tlx)                                    #
 ###############################################################################
 
 set -e

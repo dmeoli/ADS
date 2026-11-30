@@ -368,9 +368,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is checked out of the time by its counts of the blocks and of the cut
   nodes against those of ADS; the cell is left out when the variable is
   not given, and appendix B of the manual describes it
+- `PASTA=<dir>` of the makefile (listed by `bench/run.sh`), which takes the bit
+  vectors of pasta for `bench-succinct` from their sources (its
+  `bit_vector`, its `utils` and tlx cloned in `<dir>`) before any copy
+  installed in `OPT`, the variable of the bit vectors of pasta inside the
+  sources of ConsensusRecSplit, for `bench-hashing`, renamed `CONSPASTA`;
+  the cell `ADS::DirectAccessCodes b=4` of `bench-succinct`, the fixed width
+  of `sdsl::dac_vector<4>`; and the job `bench-succinct` of the CI, which
+  builds the benchmark by the makefile on sdsl-lite, sux and pasta at fixed
+  commits, runs it once on a small size and checks that the rows that
+  `bench/summary.py` pairs are there; appendix B of the manual describes
+  them
 
 ### Changed
 
+- the constructor of `RankSelect` fills the inventories of select in the
+  pass that writes the directory, once a count of the 1s has fixed their
+  shapes, each sample placed from the relative ranks of its block and a
+  select in its word while the words are in the registers, instead of a
+  pass over the directory for each value; `LazyRankSelect` builds an
+  inventory at its first select by the same steps on the blocks of the
+  directory, the parallel constructors as before; the entries, the
+  inventories and the files are the same, and section 22.3 and Algorithm
+  22.4 of the manual describe the pass
+- the kernel of `popcount()` and `popcountAnd()` of `FastBitwise.h`, shared
+  with `BoolSet`, adds the counts of the vectors in four sums on the
+  targets of Highway whose count of the lanes of 64 bits is one instruction
+  (AVX-512 VPOPCNTDQ, from AVX3_DL on), where a count costs about as much
+  as one operation of a carry-save adder, and keeps the adders of Harley
+  and Seal on the other targets; Algorithm 18.4 and Lemma 18.7 of the
+  manual gain the line of that case
+- `bench/summary.py` pairs `TinyRankSelect` with the directories of its
+  space alone (the flat directory of pasta and `rank_support_v5` of
+  sdsl-lite), no longer with the inventories of sux and of sdsl-lite, and
+  each fixed width of `DirectAccessCodes` with the `dac_vector` of
+  sdsl-lite of the same width (sdsl-lite 3 has no `dac_vector_dp`, so the
+  default meets the widths of 4 and 8 bits, the nearest in space)
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS

@@ -58,7 +58,10 @@
 # -1, an answer that differs from the solve from scratch, fails the job.      #
 # The parallel benchmark is built on OpenMP and oneTBB, by CMake and by the   #
 # makefile, with FAST-BCC of its authors, and its case bcc runs once, where   #
-# a cell that prints -1 fails the job.                                        #
+# a cell that prints -1 fails the job. The succinct benchmark is built by     #
+# the makefile on sdsl-lite, sux and pasta at fixed commits, and run once on  #
+# a small size, where the rows of the competitors that the summary pairs      #
+# must be there.                                                              #
 ###############################################################################
 
 name: CI
@@ -753,6 +756,54 @@ jobs:
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' make.tsv
           test "$(grep -cP '\tFAST-BCC\t' make.tsv)" -eq 8
+
+  # the succinct benchmark by the makefile, on sdsl-lite, sux and pasta at
+  # fixed commits (sdsl-lite and sux by OPT, the bit_vector of pasta with
+  # its utils and tlx by PASTA), run once on a small size: no timing is
+  # read, but the rows that bench/summary.py pairs must be there, the
+  # flat directory of pasta for the compact ones, its fixed widths of
+  # dac_vector for the directly addressable codes, and sux for Elias-Fano
+  bench-succinct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: sdsl-lite, sux and pasta
+        run: |
+          fetch() {
+            git init --quiet "$2"
+            git -C "$2" fetch --quiet --depth 1 "$1" "$3"
+            git -C "$2" checkout --quiet FETCH_HEAD
+          }
+          fetch https://github.com/xxsds/sdsl-lite "$RUNNER_TEMP/sdsl" \
+                5a7e423b200f2f81ba27ceb47986fe9fa30a091b
+          fetch https://github.com/vigna/sux "$RUNNER_TEMP/sux" \
+                568903f1b7957ef03620ebad65d6ef68e031fef9
+          fetch https://github.com/pasta-toolbox/bit_vector \
+                "$RUNNER_TEMP/pasta/bit_vector" \
+                3ffb6e5a2e58c76425de8197bfe554eb1bf9fd94
+          fetch https://github.com/pasta-toolbox/utils \
+                "$RUNNER_TEMP/pasta/utils" \
+                32ee848255ee05448220155ab545cc5ef240f78a
+          fetch https://github.com/tlx/tlx "$RUNNER_TEMP/pasta/tlx" \
+                2dd63ab839909f0b43cd02108a1869c4670b2c8e
+          mkdir -p "$RUNNER_TEMP/opt/include"
+          ln -s "$RUNNER_TEMP/sdsl/include/sdsl" "$RUNNER_TEMP/opt/include/"
+          ln -s "$RUNNER_TEMP/sux/sux" "$RUNNER_TEMP/opt/include/"
+      - name: bench-succinct by the makefile, run once on a small size
+        run: |
+          make -j2 BUILD=build-make OPT="$RUNNER_TEMP/opt" \
+               PASTA="$RUNNER_TEMP/pasta" build-make/bench-succinct
+          build-make/bench-succinct -r 1 20000 > cells.tsv
+          for w in 'ADS::RankSelect' 'ADS::CompactRankSelect' \
+                   'ADS::TinyRankSelect' 'pasta::FlatRankSelect' \
+                   'sdsl::rank_support_v5' 'ADS::EliasFano' \
+                   'sux::EliasFano' 'ADS::DirectAccessCodes' \
+                   'ADS::DirectAccessCodes b=4' 'sdsl::dac_vector<4>' \
+                   'ADS::DirectAccessCodes b=8' 'sdsl::dac_vector<8>'; do
+            awk -F'\t' -v w="$w" '$4 == w { n++ } END { exit n == 0 }' \
+                cells.tsv || { echo "missing: $w"; exit 1; }
+          done
 
   # the interoperation with LEMON 1.3.1, whose headers do not compile in
   # C++20 as they are: its tarball from the site of LEMON, checked by its
