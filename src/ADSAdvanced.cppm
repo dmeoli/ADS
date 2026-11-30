@@ -609,6 +609,7 @@ using ADS::OpenMPLock;
 
 // parallel/ParallelGraph.h
 using ADS::bfsDistances;
+using ADS::bfsInsertArcs;
 using ADS::connectedComponents;
 
 // parallel/ParallelGreedy.h

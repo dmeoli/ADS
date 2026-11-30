@@ -195,13 +195,18 @@ In general, the clock excludes what is not the operation measured: the building
 of the input and its copy (a sort runs on a fresh copy of the same input at
 each run, made in `prepare()`), the conversion to the types of the other
 libraries (in `geometry`), the building of the graphs (in `graphs`, `flows` and
-`dynamic`) and the first solution of the dynamic algorithms. Each exception is
-deliberate, and stated in the comment of its program. Thus, `search` includes
-the preparation of the pattern, which a searcher pays at each pattern, and
-`backtrack` includes the building of the exact cover from its options (and, for
-the programs of Knuth, run as processes, the reading of the file and the start
-of the process). Also, `graphs` includes the building of the structures of the
-run, e.g., of the priority queue.
+`dynamic`), the first solution of the dynamic algorithms, and the counts by
+which the check reads the results of the other libraries (the nodes reached by
+the visit and the labels of the components of the GAP benchmark suite, in
+`parallel`). In the case `bfs-insert` of `parallel`, the clock of
+`bfsInsertArcs()` likewise excludes the copy of the distances before the
+insertions, made in `prepare()`. Each exception is deliberate, and stated in
+the comment of its program. Thus, `search` includes the preparation of the
+pattern, which a searcher pays at each pattern, and `backtrack` includes the
+building of the exact cover from its options (and, for the programs of Knuth,
+run as processes, the reading of the file and the start of the process). Also,
+`graphs` includes the building of the structures of the run, e.g., of the
+priority queue.
 
 The programs `modifications` and `reopt` measure the machinery of
 [§1.13](01-introduction.md#sec-1-13) rather than a structure. In

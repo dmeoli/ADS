@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `bfsInsertArcs( ex , g , added , d )` of `ParallelGraph.h`, the
+  distances of a visit in breadth brought up to date after the insertion of
+  arcs, as a warm start that a program opts into and that costs nothing to
+  the visit from scratch: the heads lowered by the arcs added, sorted by
+  their new levels, seed a visit from the top down that lowers, level after
+  level and by compare-and-swaps, the neighbors whose distances fall (the
+  decreases of Ramalingam and Reps with unit weights, in the batch form of
+  Bauer and Wagner), with the work of the arcs out of the nodes lowered,
+  the deletions left to a visit from scratch; the constructor of
+  `ConcurrentUnionFind` whose parents are written by the blocks of a loop
+  that the caller gives, e.g., a parallel one; the test
+  `engineered_parallel.parallel-bfs-insert`, the case `bfs-insert` of
+  `bench-parallel` against the visits from scratch of GAPBS and of ADS, the
+  export in the module `ads.advanced`, section 25.9 and Lemma 25.16 of the
+  manual, and Ligra of Shun and Blelloch and the reachability of Wang,
+  Dong, Gu and Sun in the bibliography
 - `Channel` and `channel( s1 , ... , sk )` of `Modification.h`, a batch of
   RAII over several structures: at its close the outermost batch of each
   structure sends its net effect, in the order of the structures, and each
@@ -371,6 +387,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the parallel visit in breadth (`bfsDistances()`) keeps its frontiers in
+  one queue of the nodes, which each node enters once at most, and each
+  block of a frontier stages the nodes it claims in a buffer of its own,
+  moved to the queue by one fetch-and-add when it fills (the queue buffers
+  of the GAP benchmark suite), where the blocks kept their nodes in vectors
+  of their own that each level gathered and copied; a node not reached
+  holds -1 minus its degree, so that the thread that claims it reads its
+  degree from the word it replaces; each block from the bottom up builds
+  its words of the next bitmap in a register and writes them once; the
+  queue and the bitmaps come from the room kept between the calls
+  (`Scratch.h`), so that a level allocates nothing; and the loops cut the
+  frontiers into blocks of 64 nodes and the bitmaps into blocks of 1024
+  nodes, up to 4096 blocks, where they had 64 blocks at most, a few for
+  each thread on many threads
+- the parallel connected components and blocks (`connectedComponents()`,
+  `biconnectedComponents()`, `twoEdgeConnectedComponents()`) build their
+  union-finds and the arrays that do not leave them (the forest, the tour
+  of Euler, the tags and the ranges) with no initialization by the caller,
+  filled by parallel loops, so that the threads fault their pages in
+  instead of the caller alone, and Afforest gathers its spanning forest
+  from the lists of its blocks with one copy in parallel and cuts its loops
+  into up to 4096 blocks
+- the cells `bfs` and `cc` of `bench-parallel` keep the results of GAPBS
+  and count them in the check, out of the time, where the time of the
+  visit included a count of the nodes reached and that of Afforest and of
+  Shiloach-Vishkin a copy and a sort of the labels on one thread
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS
