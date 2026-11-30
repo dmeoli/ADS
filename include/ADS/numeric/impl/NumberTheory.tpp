@@ -306,6 +306,13 @@ constexpr U64 mulMod( U64 a , U64 b , U64 m )
 inline U64 powMod( U64 x , U64 v , U64 m )
 {
  ADS_PRE( m >= 1 );
+#if ADS_NT_HURCHALLA
+ if( ( m & 1 ) && ( m > 1 ) &&
+     ( m <= hurchalla::MontgomeryForm< U64 >::max_modulus() ) ) {
+  const hurchalla::MontgomeryForm< U64 > M( m );
+  return( M.convertOut( M.pow( M.convertIn( x % m ) , v ) ) );
+  }
+#endif
  if( ( m & 1 ) && ( m > 1 ) ) {
   if( m < ( U64( 1 ) << 32 ) ) {  // the powers of 2 of v by
    if( v == 0 )                   // squares, then the odd part
@@ -513,6 +520,9 @@ bool strongProbablePrimes( const M_ & M , const U64 * a , U64 d , int s )
 
 inline bool isPrime( U64 n )
 {
+#if ADS_NT_HURCHALLA
+ return( hurchalla::is_prime( n ) );
+#else
  static constexpr U64 small[ 4 ] = {
   // the primes below 256
   0x28208A20A08A28ACULL , 0x800228A202088288ULL , 0x8028208820A00A08ULL ,
@@ -701,6 +711,7 @@ inline bool isPrime( U64 n )
  if( n < ( U64( 1 ) << 62 ) )
   return( test( detail::MontgomeryLazy( n ) ) );
  return( test( Montgomery64( n ) ) );
+#endif
  }
 
 namespace detail
@@ -1145,6 +1156,14 @@ inline constexpr TrialPrimes kTrialPrimes = trialPrimes();
 inline std::vector< U64 > factorize( U64 n )
 {
  ADS_PRE( n >= 1 );
+#if ADS_NT_HURCHALLA
+ if( n >= 2 ) {
+  std::vector< U64 > F;
+  hurchalla::factorize( n , F );
+  std::sort( F.begin() , F.end() );
+  return( F );
+  }
+#endif
  [[maybe_unused]] const U64 n0 = n;
  std::vector< U64 > F;
  for( ; ( n & 1 ) == 0 ; n >>= 1 )

@@ -203,6 +203,33 @@ if (ADS_USE_BLAS)
 endif ()
 message(STATUS "ADS: GMP ${ADS_USE_GMP}, CBLAS ${ADS_USE_BLAS}")
 
+# powMod() of an odd modulus, isPrime() and factorize() on the libraries of
+# Hurchalla [see NumberTheory.h]: OFF, the default, leaves the code of ADS,
+# AUTO turns them on when their headers are found (HURCHALLA_ROOT, the
+# prefix of their install or the directory of their three source trees),
+# ON requires them.
+set(ADS_WITH_HURCHALLA OFF CACHE STRING
+    "powMod(), isPrime() and factorize() on Hurchalla: OFF, AUTO or ON")
+set_property(CACHE ADS_WITH_HURCHALLA PROPERTY STRINGS OFF AUTO ON)
+string(TOUPPER "${ADS_WITH_HURCHALLA}" ADS_HURCHALLA_MODE)
+set(ADS_USE_HURCHALLA OFF)
+if (ADS_HURCHALLA_MODE STREQUAL "AUTO" OR ADS_WITH_HURCHALLA)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ADSHurchalla.cmake)
+    if (ADS_HURCHALLA_FOUND)
+        set(ADS_USE_HURCHALLA ON)
+    elseif (NOT ADS_HURCHALLA_MODE STREQUAL "AUTO")
+        message(FATAL_ERROR "ADS_WITH_HURCHALLA is ON, but the headers of "
+                "hurchalla/util, hurchalla/modular_arithmetic and "
+                "hurchalla/factoring were not found: set HURCHALLA_ROOT")
+    endif ()
+endif ()
+if (ADS_USE_HURCHALLA)
+    target_compile_definitions(ADS INTERFACE ADS_WITH_HURCHALLA)
+    target_link_libraries(ADS INTERFACE ADS::Hurchalla)
+    set(ADS_HURCHALLA_HINTS "${ADS_HURCHALLA_INCLUDE_DIRS}")
+endif ()
+message(STATUS "ADS: Hurchalla ${ADS_USE_HURCHALLA}")
+
 # PointerTable and FlatHashTable on the tables of Boost, SmallVector on
 # boost::container::small_vector and Xoshiro256 on Boost.Random [see
 # PointerTable.h, FlatHashTable.h, SmallVector.h and RandomGenerators.h]:
@@ -1010,7 +1037,7 @@ write_basic_package_version_file(
         ARCH_INDEPENDENT)
 
 # Install the package version and configuration files, with the modules of
-# GMP, of the CBLAS, of Boost, of hwloc, of Highway, of abLEMON and of the
+# GMP, of the CBLAS, of Boost, of Hurchalla, of hwloc, of Highway, of abLEMON and of the
 # runtimes of a program that the configuration file includes.
 install(FILES
         ${CMAKE_CURRENT_BINARY_DIR}/ADSConfig.cmake
@@ -1018,6 +1045,7 @@ install(FILES
         cmake/ADSGMP.cmake
         cmake/ADSBLAS.cmake
         cmake/ADSBoost.cmake
+        cmake/ADSHurchalla.cmake
         cmake/ADSHwloc.cmake
         cmake/ADSHighway.cmake
         cmake/ADSLemon.cmake
@@ -1063,6 +1091,10 @@ if (ADS_ATOMIC_LIBATOMIC)
 endif ()
 if (ADS_USE_BOOST)
     string(APPEND ADS_PC_CFLAGS " -DADS_WITH_BOOST${ADS_BOOST_PC_CFLAGS}")
+endif ()
+if (ADS_USE_HURCHALLA)
+    string(APPEND ADS_PC_CFLAGS
+           " -DADS_WITH_HURCHALLA${ADS_HURCHALLA_PC_CFLAGS}")
 endif ()
 if (ADS_USE_HWLOC)
     string(APPEND ADS_PC_REQUIRES " hwloc")

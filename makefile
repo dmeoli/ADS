@@ -56,8 +56,9 @@
 #                     ADS_WITH_NANOARROW, ADS_WITH_EIGEN, ADS_WITH_METIS,     #
 #                     ADS_WITH_KAHIP, ADS_WITH_GRAPHBLAS and                  #
 #                     ADS_WITH_NETWORKIT                                      #
-#                     (auto by default, 0 or 1), ADS_WITH_MPI (0 by default,  #
-#                     auto or 1), ADS_WITH_OPENMP=1, ADS_WITH_TBB=1,          #
+#                     (auto by default, 0 or 1), ADS_WITH_MPI and             #
+#                     ADS_WITH_HURCHALLA (0 by default, auto or 1),           #
+#                     ADS_WITH_OPENMP=1, ADS_WITH_TBB=1,                      #
 #                     ADS_WITH_FASTFLOW=1, and their *_ROOT [see              #
 #                     lib/makefile-c]; ADSMOD=1 [see lib/makefile-mod]        #
 #                                                                             #
@@ -311,6 +312,7 @@ backends:
 	@echo "ADS: GMP $(if $(filter 1,$(ADSGMPON)),ON,OFF)," \
 	      "CBLAS $(if $(filter 1,$(ADSBLASON)),ON,OFF)"
 	@echo "ADS: Boost $(if $(filter 1,$(ADSBOOSTON)),ON,OFF)"
+	@echo "ADS: Hurchalla $(if $(filter 1,$(ADSHURCHALLAON)),ON,OFF)"
 	@echo "ADS: hwloc $(if $(filter 1,$(ADSHWLOCON)),ON,OFF)"
 	@echo "ADS: Highway $(if $(filter 1,$(ADSHWYON)),ON,OFF)"
 	@echo "ADS: LEMON $(if $(filter 1,$(ADSLEMONON)),ON,OFF)"

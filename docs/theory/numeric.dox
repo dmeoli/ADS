@@ -479,7 +479,11 @@
  leave it undefined otherwise. Likewise, with `ADS_WITH_BOOST` defined and
  Boost 1.86 or later, `Xoshiro256` and `Xoshiro256StarStar` are the
  generators of Boost.Random, seeded as those of ADS and hence giving the same
- numbers. The dispatch is therefore the presence of the
+ numbers, and with `ADS_WITH_HURCHALLA` defined (off by default, since the
+ code of ADS follows the same methods) `powMod()` of an odd modulus,
+ `isPrime()` and `factorize()` run on the libraries of Hurchalla, with the
+ same results, since a power, a primality and a sorted factorization into
+ primes are unique. The dispatch is therefore the presence of the
  backend alone, with no threshold of length: the library chooses its own
  algorithms for the processor it was built for. Without the backend, as on
  a compiler for which none is installed, the headers run the algorithms of

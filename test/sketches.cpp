@@ -3,7 +3,7 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * Tests of the sketches of streams, beyond the book: UltraLogLog with its
- * two estimators, the Count-Min sketch with the plain and the conservative
+ * three estimators, the Count-Min sketch with the plain and the conservative
  * update, the Count sketch, the minwise
  * hashing by one permutation with the optimal densification and their
  * parallel construction. The estimators are checked against their
@@ -108,79 +108,89 @@ zipf( std::size_t N , std::size_t u , std::uint64_t seed ,
 /*------------------------------ ULTRALOGLOG -------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// the relative errors of the two estimators over R streams of n random
-/// words, at the precision p
+/// the relative errors of the three estimators over R streams of n random
+/// words, at the precision p: martingale, FGRA and maximum likelihood
 void ullErrors( unsigned p , std::size_t n , int R ,
-		std::vector< double > & F ,
-		std::vector< double > & M )
+		std::vector< double > & G ,
+		std::vector< double > & F , std::vector< double > & M )
 {
+ G.clear();
  F.clear();
  M.clear();
  for( int r = 0 ; r < R ; ++r ) {
   UltraLogLog< std::uint64_t > U( p );
   for( const auto k : words( n , 1000003 * std::uint64_t( r ) + n + p ) )
    U.insert( k );
-  F.push_back( U.estimate() / double( n ) - 1 );
+  G.push_back( U.estimate() / double( n ) - 1 );
+  F.push_back( U.estimateFGRA() / double( n ) - 1 );
   M.push_back( U.estimateML() / double( n ) - 1 );
   }
  }
 
-// the two estimators over 200 streams of each size from 1 to 10^5 at the
+// the three estimators over 200 streams of each size from 1 to 10^5 at the
 // precisions 6 and 10 (100 streams at 12): the mean of the relative errors
 // within 4 standard errors of the mean of the asymptotic law,
 // sigma / 200^{1/2} with sigma = relativeStandardError(), plus 1 / m for
-// the bias of order 1 / m, and from 30 items on, where a collision of two
-// items in a register is no longer an error of 1 / n alone, their root
-// mean square within 1.25 sigma, whose own relative error over 200 streams
-// is about 5 per cent; the asymptotic errors of the two estimators,
-// sqrt( 0.6119 / m ) and sqrt( 0.5789 / m )
+// the bias of order 1 / m of the FGRA and the ML estimators (the
+// martingale is unbiased, and its band is 4 sigma / 200^{1/2} alone), and
+// from 30 items on, where a collision of two items in a register is no
+// longer an error of 1 / n alone, their root mean square within
+// 1.25 sigma, whose own relative error over 200 streams is about 5 per
+// cent; the asymptotic errors of the three estimators,
+// sqrt( 0.4332 / m ), sqrt( 0.6119 / m ) and sqrt( 0.5789 / m )
 ADS_TEST( "ultraloglog-estimates" )
 {
- std::vector< double > F , M;
+ std::vector< double > G , F , M;
  for( const unsigned p : { 6U , 10U , 12U } ) {
   const int R = p == 12 ? 100 : 200;
   const double m = double( 1U << p );
   const UltraLogLog< std::uint64_t > E( p );
-  const double sF = E.relativeStandardError() ,
-	       sM = E.relativeStandardError( true );
-  CHECK( std::abs( sF * sF * m - 0.6119 ) < 1e-3 &&
+  const double sG = E.relativeStandardError() ,
+	       sF = E.relativeStandardError( UltraLogLogEstimator::fgra ) ,
+	       sM = E.relativeStandardError( UltraLogLogEstimator::ml );
+  CHECK( std::abs( sG * sG * m - 0.4332 ) < 1e-3 &&
+	 std::abs( sF * sF * m - 0.6119 ) < 1e-3 &&
 	 std::abs( sM * sM * m - 0.5789 ) < 1e-3 );
   for( const std::size_t n :
        { 1 , 2 , 5 , 10 , 30 , 100 , 300 , 1000 , 3000 , 10000 , 100000 } ) {
-   ullErrors( p , n , R , F , M );
-   const Moments f = moments( F ) , g = moments( M );
-   const double tF = 4 * sF / std::sqrt( double( R ) ) + 1 / m ,
+   ullErrors( p , n , R , G , F , M );
+   const Moments e = moments( G ) , f = moments( F ) , g = moments( M );
+   const double tG = 4 * sG / std::sqrt( double( R ) ) ,
+		tF = 4 * sF / std::sqrt( double( R ) ) + 1 / m ,
 		tM = 4 * sM / std::sqrt( double( R ) ) + 1 / m;
-   CHECK( std::abs( f.mean ) < tF && std::abs( g.mean ) < tM );
-   CHECK( n < 30 || ( f.rms < 1.25 * sF && g.rms < 1.25 * sM ) );
+   CHECK( std::abs( e.mean ) < tG && std::abs( f.mean ) < tF &&
+	  std::abs( g.mean ) < tM );
+   CHECK( n < 30 ||
+	  ( e.rms < 1.25 * sG && f.rms < 1.25 * sF && g.rms < 1.25 * sM ) );
    }
   }
  }
 
-// the empty sketch, of estimate 0, and one item, estimated within 1 per
-// cent at the precisions 12 and 20 and within 15 per cent at 3, whose 8
-// registers give the estimators a bias of order 1 / 8; the same item many
-// times, the same
-// registers as once; a stream of items of 32 bits and one of strings,
-// within 4 sigma; the sketch of the highest precision, 26; the
+// the empty sketch, of estimate 0, and one item, estimated exactly by the
+// martingale (whose first change has probability 1), and within 1 per cent at
+// the precisions 12 and 20 and within 15 per cent at 3, whose 8 registers give
+// the other estimators a bias of order 1 / 8; the same item many times, the
+// same registers and estimate as once; a stream of items of 32 bits and one of
+// strings, within 4 sigma; the sketch of the highest precision, 26; the
 // precisions out of 3 to 26
 ADS_TEST( "ultraloglog-edges" )
 {
  for( const unsigned p : { 3U , 12U , 20U } ) {
   UltraLogLog< std::uint64_t > U( p );
-  CHECK( U.empty() && U.estimate() == 0 && U.estimateML() == 0 );
+  CHECK( U.empty() && U.estimate() == 0 && U.estimateFGRA() == 0 &&
+	 U.estimateML() == 0 );
   CHECK( U.precision() == p && U.state().size() == ( std::size_t( 1 ) << p ) );
   U.insert( 42 );
   CHECK( ! U.empty() );
   const double t = p == 3 ? 0.15 : 0.01;
-  CHECK( std::abs( U.estimate() - 1 ) < t &&
+  CHECK( U.estimate() == 1 && std::abs( U.estimateFGRA() - 1 ) < t &&
 	 std::abs( U.estimateML() - 1 ) < t );
   const auto once = U;
   for( int i = 0 ; i < 1000 ; ++i )
    U.insert( 42 );
-  CHECK( U == once );
+  CHECK( U == once && U.estimate() == 1 );
   U.clear();
-  CHECK( U.empty() );
+  CHECK( U.empty() && U.estimate() == 0 );
   }
  {  // 32 bits and strings
   UltraLogLog< std::uint32_t > A( 12 );
@@ -193,13 +203,16 @@ ADS_TEST( "ultraloglog-edges" )
   const double s = A.relativeStandardError();
   CHECK( std::abs( A.estimate() / 50000 - 1 ) < 4 * s );
   CHECK( std::abs( S.estimate() / 50000 - 1 ) < 4 * s );
-  CHECK( std::abs( S.estimateML() / 50000 - 1 ) < 4 * s );
+  const double f = A.relativeStandardError( UltraLogLogEstimator::fgra );
+  CHECK( std::abs( A.estimateFGRA() / 50000 - 1 ) < 4 * f );
+  CHECK( std::abs( S.estimateML() / 50000 - 1 ) < 4 * f );
   }
  {  // the highest precision
   UltraLogLog< std::uint64_t > U( 26 );
   for( const auto k : words( 1000 , 5 ) )
    U.insert( k );
-  CHECK( std::abs( U.estimate() / 1000 - 1 ) < 0.01 );
+  CHECK( std::abs( U.estimate() / 1000 - 1 ) < 0.01 &&
+	 std::abs( U.estimateFGRA() / 1000 - 1 ) < 0.01 );
   }
  CHECK_THROWS( UltraLogLog< int >( 2 ) , contract_violation );
  CHECK_THROWS( UltraLogLog< int >( 27 ) , contract_violation );
@@ -211,7 +224,11 @@ ADS_TEST( "ultraloglog-edges" )
 // from 14 to each lower precision, equal to the sketch of the same stream
 // at that precision, register by register; a merge into the empty sketch,
 // and of an empty one; the merge of a lower precision and a downsizing
-// beyond the precision, rejected
+// beyond the precision, rejected. The martingale estimate after a merge:
+// the FGRA estimate of the union when registers change, that of the other
+// sketch when this one was empty, and the same when no register changes
+// (an empty sketch, the sketch itself, one of a subset of the items, the
+// downsizing to the same precision)
 ADS_TEST( "ultraloglog-merge" )
 {
  const auto K = words( 30000 , 11 );
@@ -223,12 +240,18 @@ ADS_TEST( "ultraloglog-merge" )
    }
   auto C = A;
   C.merge( B );
-  CHECK( C == U );
+  CHECK( C == U &&
+	 C.estimate() == ( C == A ? A.estimate() : C.estimateFGRA() ) );
   UltraLogLog< std::uint64_t > E( p );
   E.merge( U );
-  CHECK( E == U );
+  CHECK( E == U && E.estimate() == U.estimate() );
+  const double u = U.estimate();
   U.merge( UltraLogLog< std::uint64_t >( p ) );
-  CHECK( E == U );
+  CHECK( E == U && U.estimate() == u );
+  U.merge( U );
+  U.merge( B );
+  CHECK( E == U && U.estimate() == u );
+  CHECK( U.downsize( p ).estimate() == u );
   }
  UltraLogLog< std::uint64_t > H( 14 );
  for( const auto k : K )
@@ -244,6 +267,19 @@ ADS_TEST( "ultraloglog-merge" )
   M.merge( H );
   L.merge( H.downsize( q ) );
   CHECK( M == L && M == D );
+  }
+ {  // the martingale restarted by a merge, then fed 10^5 more items
+  const auto W = words( 100000 , 13 );
+  UltraLogLog< std::uint64_t > P( 12 ) , Q( 12 );
+  for( const auto k : K )
+   ( k & 1 ? P : Q ).insert( k );
+  P.merge( Q );
+  for( const auto k : W )
+   P.insert( k );
+  const double n = double( K.size() + W.size() ) ,
+	       s = P.relativeStandardError( UltraLogLogEstimator::fgra );
+  CHECK( P.estimate() != P.estimateFGRA() &&
+	 std::abs( P.estimate() / n - 1 ) < 4 * s );
   }
  UltraLogLog< std::uint64_t > X( 10 );
  CHECK_THROWS( H.downsize( 15 ) , contract_violation );
