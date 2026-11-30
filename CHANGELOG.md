@@ -409,10 +409,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the key of an edge, the one of the coalescing of the graphs, which
   they share; `ShortestPathsObserver` repairs on a 4-ary `DaryHeap` that it
   keeps from one repair to the next, in the same order of the extractions as
-  the binary heap it replaces; the group hooks of a `Channel` sit in a
-  `SmallVector` of 8, so that a channel over a few observers allocates
-  nothing at its close; the default map of `CoalesceBy` of `Mailbox` is a
-  `FlatHashTable`; sections 14.14.2 and 25.15 of the manual say so
+  the binary heap it replaces, and `SpanningForestObserver` keeps the queues
+  of the two sides of `replacement()` from one call to the next; the group
+  hooks of a `Channel` sit in a `SmallVector` of 8, so that a channel over a
+  few observers allocates nothing at its close; the default map of
+  `CoalesceBy` of `Mailbox` is a `FlatHashTable`; sections 14.14.2 and 25.15
+  of the manual say so
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS

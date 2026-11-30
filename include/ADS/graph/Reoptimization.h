@@ -711,6 +711,7 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
 					    ///< free for the edges
  std::vector< int > f_mark;                 ///< the visits of
 					    ///< `replacement()`
+ std::vector< int > f_side[ 2 ];            ///< the queues of its two sides
  /// the edges out of \f$ F \f$ by increasing weight
  std::set< std::pair< Weight , std::uint64_t > > f_off;
  /// whether the weights subtract, so that the total is kept as they change

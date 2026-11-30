@@ -591,8 +591,11 @@ bool SpanningForestObserver< G , P >::replacement( int u , int v ,
   f_stamp = 1;
   }
  const int su = 2 * f_stamp , sv = su + 1;
- // the visits of the two sides, one node of each in turn
- std::vector< int > Q[ 2 ] = { { u } , { v } };
+ // the visits of the two sides, one node of each in turn, in the vectors
+ // that the observer keeps with their room from one call to the next
+ auto & Q = f_side;
+ Q[ 0 ].assign( 1 , u );
+ Q[ 1 ].assign( 1 , v );
  f_mark[ u ] = su;
  f_mark[ v ] = sv;
  std::size_t head[ 2 ] = { 0 , 0 };
