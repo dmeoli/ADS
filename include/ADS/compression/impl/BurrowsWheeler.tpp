@@ -128,23 +128,53 @@ inline BWT bwt( std::string_view s , std::size_t wideFrom )
  BWT b{ std::string() , 0 };
  if( n == 0 )
   return( b );
+#if ADS_BWT_LIBSAIS
+ // the column and the row of the $ as libsais writes them: the row 0 is
+ // $s, and the result is the row of the $, from 1 (the error is that of an
+ // allocation, the arguments being valid)
+ b.last.resize( n );
+ const auto * const t = reinterpret_cast< const std::uint8_t * >( s.data() );
+ auto * const U = reinterpret_cast< std::uint8_t * >( b.last.data() );
+ if( n < wideFrom ) {
+  const auto A = std::make_unique_for_overwrite< std::int32_t[] >( n );
+  const std::int32_t r =
+    libsais_bwt( t , U , A.get() , std::int32_t( n ) , 0 , nullptr );
+  if( r < 0 )
+   throw( std::bad_alloc() );
+  b.primary = std::size_t( r );
+  }
+ else {
+  const auto A = std::make_unique_for_overwrite< std::int64_t[] >( n );
+  const std::int64_t r =
+    libsais64_bwt( t , U , A.get() , std::int64_t( n ) , 0 , nullptr );
+  if( r < 0 )
+   throw( std::bad_alloc() );
+  b.primary = std::size_t( r );
+  }
+#else
  // the row 0 is $s, which ends with s[ n - 1 ]; the row i + 1 is the
- // suffix SA[ i ] of s
+ // suffix SA[ i ] of s, whose symbol before it is read D rows ahead
  const auto fill = [ & ]( const auto & SA ) {
+  constexpr std::size_t D = 32;
   b.last.resize( n );
   char * const L = b.last.data();
   L[ 0 ] = s[ n - 1 ];
   std::size_t k = 1;
-  for( std::size_t i = 0 ; i < n ; ++i )
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   if( i + D < n )
+    detail::prefetchLine( s.data() +
+			  ( std::max< std::size_t >( SA[ i + D ] , 1 ) - 1 ) );
    if( const std::size_t j = SA[ i ]; j == 0 )
     b.primary = i + 1;
    else
     L[ k++ ] = s[ j - 1 ];
+   }
   };
  if( n < wideFrom )
   fill( suffixArray< std::uint32_t >( s ) );
  else
   fill( suffixArray< std::uint64_t >( s ) );
+#endif
  ADS_AUDIT( inverseBwt( b ) == s );
  return( b );
  }

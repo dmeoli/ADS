@@ -47,6 +47,16 @@
  * distributed constructions of Kurpicz et al. and of Haag et al.), and every
  * sort is the stable `integerSort()` [see `ParallelPrimitives.h`], the
  * small segments each on one thread and the large ones on all the threads.
+ * The arrays of \f$ n \f$ items (the words of the first round, the ranks,
+ * the keys and the buffer of the radix sort) are left uninitialized, so that
+ * their pages are first touched by the threads that write them: zeroed on
+ * the calling thread, as a vector is, they would add a sequential sweep
+ * over some 70 bytes per symbol, of the order of the whole first round on
+ * many threads, which bounds the speedup by the law of Amdahl; for the same
+ * reason the segments are found by a pack of the starts of the runs of two
+ * places or more, with no array of all the runs. Below
+ * `suffixDoublingThreads` threads (16) the function is the sequential SA-IS,
+ * for the reason given there.
  * The work is \f$ O( n \log n ) \f$ in the worst case (a text of one
  * repeated symbol) and close to linear when the suffixes drop out early, as
  * on most texts, the depth that of \f$ O( \log n ) \f$ rounds of sorts and
@@ -200,10 +210,21 @@ template< Executor E , class I >
 [[nodiscard]] std::vector< I > lcpArrayPhi( E & ex , std::string_view T ,
 					    const std::vector< I > & SA );
 
+/// the threads from which `suffixArray( ex , T )` sorts by the prefix
+/// doubling, 16: below them the sequential SA-IS of `SuffixSorting.h` runs
+/// instead, since the first round of the doubling alone moves each suffix,
+/// an item of 16 bytes, once for each byte of its key in which the keys
+/// differ (up to 8 times on a small alphabet), and each later round reads
+/// at random the rank of each suffix still tied, where the induction of
+/// SA-IS reads and writes each entry of the suffix array in two scans; the
+/// doubling therefore needs about as many threads as it makes passes to
+/// catch up with SA-IS on one thread (cf. section 25.9 of the manual)
+inline constexpr std::size_t suffixDoublingThreads = 16;
+
 /// the suffix array of the bytes of \f$ T \f$ on the threads of `ex`, on
 /// integers `I` (32 or 64 bits, unsigned): the result of
 /// `suffixArray< I >( T )` [see `SuffixSorting.h`], which it is when
-/// \f$ p = 1 \f$ or \f$ n < 2^{15} \f$
+/// \f$ p < \f$ `suffixDoublingThreads` or \f$ n < 2^{15} \f$
 ///
 /// In pseudocode (the prefix doubling of Manber and Myers with the discarding
 /// of the sorted suffixes, as engineered in ParlayLib, beyond the book),
@@ -407,7 +428,9 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
   std::uint64_t key;  // the first w codes
   I i;                // the suffix
   };
- std::vector< Item > P( n );
+ // the arrays of n items are left uninitialized, so that their pages are
+ // first touched by the threads that fill them, not all zeroed by this one
+ auto P = std::make_unique_for_overwrite< Item[] >( n );
  parallelForBlocks(
    ex , 0 , n ,
    [ & ]( std::size_t lo , std::size_t hi ) {
@@ -420,10 +443,13 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
      }
     } ,
    4096 );
- integerSort( ex , P , []( const Item & x ) { return( x.key ); } , bits );
+ integerSort(
+   ex , std::span< Item >( P.get() , n ) ,
+   []( const Item & x ) { return( x.key ); } , bits );
  parallelFor( ex , 0 , n , [ & ]( std::size_t j ) { SA[ j ] = P[ j ].i; } );
- // R[ k ], the rank of the suffix k: the first place of its segment
- std::vector< I > R( n );
+ // R[ k ], the rank of the suffix k: the first place of its segment, set
+ // for every suffix by the first refinement
+ const auto R = std::make_unique_for_overwrite< I[] >( n );
  struct Seg
  {
   I l , r;  // the places [ l , r ) of the segment in SA
@@ -445,27 +471,32 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
    out.push_back( Seg{ I( s ) , I( r ) } );
   };
  // the same on all the threads: the first place of the run of each place by
- // a scan by max, then the starts of the runs by a pack
+ // a scan by max, then the starts of the runs of two places or more by a
+ // pack, each run walked to its end (the runs are disjoint, so that the
+ // walks take O( m ) in all), with no array of all the runs
  auto refinePar = [ & ]( std::size_t l , std::size_t r , auto && kappa ) {
   const std::size_t m = r - l;
-  std::vector< I > st( m );
+  const auto st = std::make_unique_for_overwrite< I[] >( m );
   parallelFor( ex , 0 , m , [ & ]( std::size_t q ) {
    const std::size_t j = l + q;
    st[ q ] = ( q == 0 ) || ( kappa( j ) != kappa( j - 1 ) ) ? I( j ) : I( 0 );
    } );
-  parallelInclusiveScan( ex , st.begin() , m , st.begin() , I( 0 ) ,
+  parallelInclusiveScan( ex , st.get() , m , st.get() , I( 0 ) ,
 			 []( I a , I c ) { return( std::max( a , c ) ); } );
   parallelFor( ex , 0 , m ,
 	       [ & ]( std::size_t q ) { R[ SA[ l + q ] ] = st[ q ]; } );
-  const auto S = packIndex( ex , m , [ & ]( std::size_t q ) {
+  auto starts = [ & ]( std::size_t q ) {
    return( std::size_t( st[ q ] ) == l + q );
+   };
+  const auto S = packIndex( ex , m , [ & ]( std::size_t q ) {
+   return( starts( q ) && ( q + 1 < m ) && ! starts( q + 1 ) );
    } );
-  auto all = tabulate( ex , S.size() , [ & ]( std::size_t k ) {
-   return(
-     Seg{ I( l + S[ k ] ) , I( k + 1 < S.size() ? l + S[ k + 1 ] : r ) } );
-   } );
-  return(
-    filter( ex , all , []( const Seg & g ) { return( g.r - g.l >= 2 ); } ) );
+  return( tabulate( ex , S.size() , [ & ]( std::size_t k ) {
+   std::size_t q = S[ k ] + 2;
+   while( ( q < m ) && ! starts( q ) )
+    ++q;
+   return( Seg{ I( l + S[ k ] ) , I( l + q ) } );
+   } ) );
   };
  std::vector< Seg > segs;
  {
@@ -475,7 +506,7 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
   else
    segs = refinePar( 0 , n , kappa );
   }
- std::vector< Item >().swap( P );
+ P.reset();
  const std::size_t p = std::max< std::size_t >( ex.concurrency() , 1 );
  const std::size_t big = std::max( kPrimitiveSmall , n / ( 4 * p ) );
  const int kbits = int( std::bit_width( n ) );
@@ -484,7 +515,7 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
   I key;  // the rank h places on, plus 1, or 0
   I i;    // the suffix
   };
- std::vector< Key > K( n );
+ const auto K = std::make_unique_for_overwrite< Key[] >( n );
  auto key = [ & ]( const Key & x ) { return( std::uint64_t( x.key ) ); };
  for( std::size_t h = w ; ! segs.empty() ; h *= 2 ) {
   auto keyOf = [ & ]( std::size_t j ) {
@@ -515,7 +546,7 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
         }
       else
        std::sort(
-	 K.begin() + std::ptrdiff_t( l ) , K.begin() + std::ptrdiff_t( r ) ,
+	 K.get() + l , K.get() + r ,
 	 []( const Key & a , const Key & c ) { return( a.key < c.key ); } );
       for( std::size_t j = l ; j < r ; ++j )
        SA[ j ] = K[ j ].i;
@@ -527,7 +558,7 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
     const std::size_t l = g.l , r = g.r;
     parallelFor( ex , l , r ,
 		 [ & ]( std::size_t j ) { K[ j ] = keyOf( j ); } );
-    integerSort( ex , std::span< Key >( K.data() + l , r - l ) , key , kbits );
+    integerSort( ex , std::span< Key >( K.get() + l , r - l ) , key , kbits );
     parallelFor( ex , l , r , [ & ]( std::size_t j ) { SA[ j ] = K[ j ].i; } );
     }
   // the ranks and the segments still tied, once all the sorts have read R
@@ -558,7 +589,8 @@ template< class I , Executor E >
 std::vector< I > suffixArray( E & ex , std::string_view T )
 {
  const std::size_t n = T.size();
- if( ( ( ex.concurrency() == 1 ) || ( n < ( std::size_t( 1 ) << 15 ) ) ) &&
+ if( ( ( ex.concurrency() < suffixDoublingThreads ) ||
+       ( n < ( std::size_t( 1 ) << 15 ) ) ) &&
      ( n <
        std::size_t( std::numeric_limits< std::make_signed_t< I > >::max() ) ) )
   return( suffixArray< I >( T ) );

@@ -1202,7 +1202,28 @@ integers of 64 bits, one per bit, in a JSON one. The test
 saves, and in ADS the `bit_vector` that sdsl saves, in the binary, portable
 binary and JSON archives of cereal.
 
-## C.21 Python {#sec-C-21}
+## C.21 libsais {#sec-C-21}
+
+The transform of Burrows and Wheeler of [§21.10](21-compression.md#sec-21-10)
+is the one function of ADS that a program may hand over to libsais of Grebnov,
+a library of C under the Apache license that builds the suffix array, the LCP
+array and the transform by an engineered SA-IS. Since `bwt()` keeps no state
+and sends no modification, the delegation changes no line of the program: with
+the option `ADS_WITH_LIBSAIS`, off by default in CMake (with
+`LIBSAIS_INCLUDE_DIR` and `LIBSAIS_LIBRARY` where libsais is not found by
+itself) and `ADS_WITH_LIBSAIS=1` with `LIBSAIS=<prefix>` in the makefile, the
+same call `ADS::bwt( s )` runs `libsais_bwt()`, or `libsais64_bwt()` from
+`wideFrom` bytes on, and returns the same column and the same row of the
+$\$$, which the audit of the contracts checks by the inverse transform. The
+macro `ADS_BWT_LIBSAIS` defined to 0 keeps the code of ADS under the option,
+as the benchmarks do in order to compare the two. libsais writes the column
+during the last scan of its induction, which saves the pass of ADS that reads
+the text at the places of the suffix array; the suffix array and the LCP array
+of ADS are not delegated, since they need no such pass, and the indexes of
+[§21.11](21-compression.md#sec-21-11), which have their own representations,
+are not delegated either.
+
+## C.22 Python {#sec-C-22}
 
 We now turn to Python, where the package `ads-python`, in the directory
 `python/`, gives the structures of ADS that NumPy, SciPy and NetworkX lack
@@ -1325,7 +1346,7 @@ ctests `python.example.*`. Finally, we have not measured the times against
 NetworkX and SciPy, which `bench/python/compare.py` takes on an idle
 machine.
 
-## C.22 Where the examples run {#sec-C-22}
+## C.23 Where the examples run {#sec-C-23}
 
 [Table C.1](C-libraries.md#tab-C-1) gives the option that compiles the
 examples of each library, and the names of their tests. These run on any
@@ -1337,7 +1358,7 @@ of them by CMake and by the makefile. The jobs `test` install those of the
 latter that the package managers of Linux, macOS and MSYS2 have, or that
 are quick to build from their sources, the job of MPI runs the examples of
 MPI and of Boost.MPI, and the job `python` builds the wheel of the package
-of [§C.21](C-libraries.md#sec-C-21) and runs its tests on Linux, macOS and
+of [§C.22](C-libraries.md#sec-C-22) and runs its tests on Linux, macOS and
 Windows. Also, `make check` compiles the examples of a library only where
 it finds the library, and it names those that it skips. The directories of
 a library that is not where the compiler looks are given to it as flags in

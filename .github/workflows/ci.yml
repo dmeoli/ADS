@@ -305,6 +305,26 @@ jobs:
                    concurrent-flat-table-words; do
             ./cas16 $t
           done
+      - name: the transform of libsais, with ADS_WITH_LIBSAIS
+        run: |
+          git clone --quiet --depth 1 --branch v2.12.3 \
+              https://github.com/IlyaGrebnov/libsais.git "$RUNNER_TEMP/libsais"
+          cmake -S "$RUNNER_TEMP/libsais" -B "$RUNNER_TEMP/libsais-build" \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/libsais-inst"
+          cmake --build "$RUNNER_TEMP/libsais-build"
+          cmake --install "$RUNNER_TEMP/libsais-build"
+          sais="$RUNNER_TEMP/libsais-inst"
+          g++ -std=c++20 -O2 -Wall -Wextra -Werror -Iinclude -Itest \
+              -DADS_CONTRACTS=3 -DADS_WITH_LIBSAIS -I"$sais/include" \
+              -o sais test/pearls_compression.cpp -L"$sais/lib" -lsais \
+              -pthread
+          for t in bwt-notes bwt bwt-wide fm-index-notes fm-index; do
+            ./sais $t
+          done
+          make -j4 BUILD=build-sais ADS_WITH_LIBSAIS=1 LIBSAIS="$sais" \
+               build-sais/pearls_compression
+          build-sais/pearls_compression bwt
       - name: FastHash on the stripes of AVX2, the same hashes as without
         run: |
           g++ -std=c++20 -O2 -march=x86-64-v3 -Iinclude -Itest \
@@ -726,15 +746,38 @@ jobs:
           git -C "$RUNNER_TEMP/fastbcc" checkout --quiet \
               921a6530ebd67dca04ac5d84958488608beb4674
           git -C "$RUNNER_TEMP/fastbcc" submodule update --quiet --init
-      - name: bench-parallel by CMake, the case bcc
+      - name: ParlayLib with its examples, and libsais on OpenMP
+        run: |
+          git clone --quiet --depth 1 \
+              https://github.com/cmuparlay/parlaylib.git "$RUNNER_TEMP/parlay"
+          git clone --quiet --depth 1 --branch v2.12.3 \
+              https://github.com/IlyaGrebnov/libsais.git "$RUNNER_TEMP/libsais"
+          cmake -S "$RUNNER_TEMP/libsais" -B "$RUNNER_TEMP/libsais-build" \
+                -DCMAKE_BUILD_TYPE=Release -DLIBSAIS_USE_OPENMP=ON \
+                -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/libsais-omp"
+          cmake --build "$RUNNER_TEMP/libsais-build"
+          cmake --install "$RUNNER_TEMP/libsais-build"
+      - name: bench-parallel by CMake, the cases bcc, sa and primitives
         run: |
           set -o pipefail
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-                -DADS_BENCHMARKS=ON -DADS_FASTBCC="$RUNNER_TEMP/fastbcc"
+                -DADS_BENCHMARKS=ON -DADS_FASTBCC="$RUNNER_TEMP/fastbcc" \
+                -DADS_PARLAY="$RUNNER_TEMP/parlay" \
+                -DADS_LIBSAIS_OMP="$RUNNER_TEMP/libsais-omp"
           cmake --build build --target bench-parallel
           build/bench-parallel -r 1 -b bcc | tee cells.tsv
+          for t in 1 2 16; do
+            build/bench-parallel -r 1 -t $t -b sa | tee -a cells.tsv
+          done
+          build/bench-parallel -r 1 -t 2 -b primitives | tee -a cells.tsv
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' cells.tsv
+          for w in 'ADS::suffixArray OpenMP' \
+                   'ADS::suffixArray doubling OpenMP' \
+                   'parlay suffix_array' 'libsais_omp'; do
+            test "$(awk -F'\t' -v w="$w" 'NF == 5 && $4 == w' \
+                    cells.tsv | wc -l)" -eq 12
+          done
           for w in 'FAST-BCC' \
                    'ADS::biconnectedComponents (Hopcroft-Tarjan)'; do
             test "$(awk -F'\t' -v w="$w" 'NF == 5 && $4 == w &&

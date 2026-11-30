@@ -30,8 +30,10 @@
  *   bits, a radix sort from the most significant digit of 8 bits: each level
  *   is a counting sort into a buffer, the buckets are sorted recursively
  *   between the buffer and the vector, the large ones on all the threads and
- *   the small ones by `radixSortBy()` [see `RadixSort.h`] on one thread
- *   each;
+ *   the small ones on one thread each, by the passes of the LSD sort of
+ *   `RadixSort.h` back and forth between the two, so that no bucket takes a
+ *   buffer of its own; the buffer is left uninitialized, and its pages are
+ *   first touched by the threads of the distribution;
  * - `semisort( ex , A , key )`, which makes the items of equal keys
  *   adjacent in some order of the keys (the semisort of Gu, Shun, Sun and
  *   Blelloch, here by the sort of the hashes of the keys, cf. below), and on
@@ -302,8 +304,9 @@ std::vector< std::size_t > countingSort( E & ex , std::vector< T > & A ,
 /// 2 & \quad \textbf{if}\ b = 0\ \textbf{or}\ |X| < 2^{14}\ \textbf{or}
 ///     \ p = 1\ \textbf{then} \cr
 /// 3 & \qquad \text{sort } X \text{ by the low } b \text{ bits of the keys}
-///     \text{ (by } \mathrm{radixSortBy} \text{)};\ \textbf{if}\ \textbf{not}
-///     \ \mathit{here}\ \textbf{then}\ Y \gets X \cr
+///     \text{ into } X \text{ if } \mathit{here} \text{, into } Y
+///     \text{ otherwise}\quad \triangleright\ \text{LSD passes between }
+///     X \text{ and } Y \cr
 /// 4 & \qquad \textbf{return} \cr
 /// 5 & \quad r \gets \min\{ b , 8 \} \cr
 /// 6 & \quad \text{distribute } X \text{ into } Y \text{ stably by the bits }

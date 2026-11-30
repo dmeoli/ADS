@@ -368,9 +368,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is checked out of the time by its counts of the blocks and of the cut
   nodes against those of ADS; the cell is left out when the variable is
   not given, and appendix B of the manual describes it
+- `ADS_WITH_LIBSAIS`, an option of CMake (off by default, with
+  `cmake/ADSLibsais.cmake` and the target `ADS::Libsais` found again by
+  `find_package(ADS)`) and of the makefile (`ADS_WITH_LIBSAIS=1` with
+  `LIBSAIS=<prefix>`), under which `bwt()` of `BurrowsWheeler.h` is
+  `libsais_bwt()` of libsais, or `libsais64_bwt()` from `wideFrom` bytes on,
+  which writes the column during the last induction instead of reading the
+  text after it, with the same result and the same interface, and
+  `ADS_BWT_LIBSAIS` defined to 0 keeps the code of ADS, as the benchmarks
+  do; the job vectors of the CI builds libsais and runs the tests of the
+  transform and of the FM-index on it, and section 21.10 and appendix C.21
+  of the manual describe it (the sections on Python and on where the
+  examples run renumbered C.22 and C.23)
+- `suffixDoublingThreads` of `ParallelText.h`, the threads (16) from which
+  `suffixArray( ex , T )` sorts by the prefix doubling, below which it is
+  the sequential SA-IS; the row `ADS::suffixArray doubling OpenMP` of the
+  battery `sa` of `bench/parallel.cpp`, the doubling alone at every number
+  of threads, so that the threshold can be checked; the case of a pool of
+  16 threads in `engineered_parallel.parallel-suffix-array`
 
 ### Changed
 
+- The prefix doubling of `suffixArray( ex , T )` leaves its arrays of $n$
+  items uninitialized (the words of the first round, the ranks, the keys,
+  the first places of the runs), so that the threads that write them first
+  touch their pages, and finds the segments still tied by a pack of the
+  starts of the runs of at least two places, with no array of all the
+  runs; `integerSort()` of `ParallelPrimitives.h` leaves its buffer
+  uninitialized and sorts its buckets on one thread by the passes of the
+  LSD sort of `RadixSort.h` between the vector and that buffer, with no
+  buffer per bucket and no pass that moves the bucket back; both had a
+  sequential part (the zeroing and the faults of the pages on the calling
+  thread) that did not shrink with the threads; sections 25.6 and 25.9 of
+  the manual give the account of the work of the doubling and the choice
+  by the threads, with the parallel constructions by induced sorting
+  (libsais on OpenMP, Lao et al., Labeit et al.) and the bibliography
+- `bwt()` of `BurrowsWheeler.h` fetches the text at the place of the
+  suffix 32 rows ahead while it fills the column, so that the misses of
+  the cache overlap
+- Section 21.11 of the manual states with which indexes of other libraries
+  each index of ADS is to be compared, `HuffmanFMIndex` with the `csa_wt`
+  of sdsl-lite and `RIndex` with the r-index of Gagie, Navarro and Prezza,
+  `FMIndex` being the index of the book and `MoveRIndex` the index that
+  gives up space for steps of $O( 1 )$
+- The job bench-parallel of the CI builds ParlayLib with its examples and
+  libsais on OpenMP and runs the batteries `sa` (on 1, 2 and 16 threads) and
+  `primitives` too, every cell of `sa` required; `ADS_PARLAY` of CMake adds
+  the directory of the examples of ParlayLib to bench-parallel, as the
+  makefile does
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS

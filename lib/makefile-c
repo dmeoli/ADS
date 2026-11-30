@@ -30,6 +30,10 @@
 #                                  SmallVector.h and RandomGenerators.h]      #
 #           $(ADS_WITH_HWLOC)    = the same for the placement of the threads  #
 #                                  on hwloc [see Affinity.h] (HWLOC=<prefix>) #
+#           $(ADS_WITH_LIBSAIS)  = 1 for the transform of Burrows and Wheeler #
+#                                  of libsais [see BurrowsWheeler.h], with    #
+#                                  LIBSAIS=<prefix> (its include/ and lib/),  #
+#                                  0 (the default) for the code of ADS        #
 #           $(ADS_WITH_HIGHWAY)  = the same for the vector kernels and the    #
 #                                  prefetch on Google Highway [see Simd.h     #
 #                                  and Prefetch.h], HWY=<prefix> the same as  #
@@ -230,6 +234,14 @@ ifneq ($(ADS_WITH_BOOST),0)
 endif
 ifeq ($(ADSBOOSTON),1)
     ADSINC += -DADS_WITH_BOOST $(libBoostINC)
+endif
+
+# libsais, for the transform of Burrows and Wheeler [see BurrowsWheeler.h]:
+# off unless ADS_WITH_LIBSAIS=1, from the prefix LIBSAIS if given
+ADS_WITH_LIBSAIS ?= 0
+ifeq ($(ADS_WITH_LIBSAIS),1)
+    ADSINC += -DADS_WITH_LIBSAIS $(if $(LIBSAIS),-I$(LIBSAIS)/include)
+    ADSLIB += $(if $(LIBSAIS),-L$(LIBSAIS)/lib) -lsais
 endif
 
 # Google Highway, for the vector kernels and the prefetch: the same
