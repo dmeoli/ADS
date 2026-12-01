@@ -387,8 +387,8 @@ jobs:
                 "$h/${r%%:*}"
             git -C "$h/${r%%:*}" checkout -q "${r#*:}"
           done
-          make backends ADS_WITH_HURCHALLA=1 HURCHALLA_ROOT="$h" \
-               | grep -q 'ADS: Hurchalla ON'
+          make backends ADS_WITH_HURCHALLA=1 HURCHALLA_ROOT="$h" > make.log
+          grep -q 'ADS: Hurchalla ON' make.log
           make -j4 test-ch17 test-engineered_numeric test-contract_numeric \
                ADS_WITH_HURCHALLA=1 HURCHALLA_ROOT="$h" BUILD=build-hurchalla
           cat build-hurchalla/*.failed
