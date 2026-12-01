@@ -776,12 +776,12 @@ jobs:
               "$RUNNER_TEMP/moodycamel"
           git -C "$RUNNER_TEMP/moodycamel" checkout --quiet \
               f8ea55c7e889fe9ba009eee166283ea24a531001
-          git clone --quiet https://github.com/cameron314/readerwriterqueue.git \
-              "$RUNNER_TEMP/moodycamel-rwq"
-          git -C "$RUNNER_TEMP/moodycamel-rwq" checkout --quiet \
+          rwq=https://github.com/cameron314/readerwriterqueue.git
+          git clone --quiet "$rwq" "$RUNNER_TEMP/rwq"
+          git -C "$RUNNER_TEMP/rwq" checkout --quiet \
               07abad57d6dfb95926f29498318d566161603278
           make -j2 BUILD=build-make \
-               MOODYCAMEL="$RUNNER_TEMP/moodycamel $RUNNER_TEMP/moodycamel-rwq" \
+               MOODYCAMEL="$RUNNER_TEMP/moodycamel $RUNNER_TEMP/rwq" \
                build-make/bench-concurrent
           build-make/bench-concurrent -r 1 10000 100000 | tee queues.tsv
           for w in 'ADS::MPSCInbox' 'moodycamel::ConcurrentQueue' \
