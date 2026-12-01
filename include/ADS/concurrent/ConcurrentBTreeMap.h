@@ -30,7 +30,8 @@
  * branches that prefetches the two places that its next step may probe
  * (Khuong and Morin), and, in a leaf, the line of the value once the
  * search is down to a line of keys, so that the misses of a node that is
- * not in the cache overlap instead of following one another. Each node
+ * not in the cache overlap instead of following one another (the prefetch
+ * of `Prefetch.h`, nothing without Highway). Each node
  * has a <em>version</em>, a word of 64 bits whose bit 1 is the lock of
  * the node, whose bit 0 marks it <em>obsolete</em>, i.e., unlinked from
  * the tree, and whose other bits count the times the node was unlocked;

@@ -3339,43 +3339,45 @@ on the uniform keys of the mixes of YCSB ([Cooper et al.
 in a leaf, the keys in one array and the values in another; an internal node
 holds up to $I$ keys and one child more, the child $c[ i ]$ having the keys in
 $( k[ i - 1 ] , k[ i ] ]$, and all the leaves are at one depth. Each leaf
-moreover points to the leaf of the next range (the link of the B-link trees of
-[Lehman and Yao 1981](Z-bibliography.md#ref-lehman1981), kept here among the
-leaves only, as among the border nodes of Masstree, [Mao et al.
-2012](Z-bibliography.md#ref-mao2012)), so that a scan passes from a leaf to the
-next one without descending from the root again, which the code of Leis et al.
-cannot do (its scan stops at the end of the leaf of its first key). $L$ and $I$
-come from the bytes $B$ of a node (4096 by default, a page, as in the code of
-Leis et al. and in LeanStore, [Leis et al.
-2018](Z-bibliography.md#ref-leis2018), which gives $L = I = 253$ for keys and
-values of 64 bits): a tree of $4 \cdot 10^6$ pairs then has 3 levels instead of
-the 4 of nodes of 1024 bytes, and a lookup misses the cache on one node less. A
-node of a page, however, holds its keys on 32 lines, and its binary search
-would wait for the memory at each of its first 5 or 6 steps; the search of
-`place()` is therefore the one without branches of [Khuong and Morin
+moreover points to the leaf of the next range, the link of the B-link trees of
+[Lehman and Yao 1981](Z-bibliography.md#ref-lehman1981) kept here among the
+leaves only, as among the border nodes of Masstree ([Mao et al.
+2012](Z-bibliography.md#ref-mao2012)); a scan thus passes from a leaf to the
+next one without descending from the root again, whereas the scan of the code
+of Leis et al. stops at the end of the leaf of its first key. $L$ and $I$ come
+from the bytes $B$ of a node, 4096 by default (a page, as in the code of Leis
+et al. and in LeanStore, [Leis et al. 2018](Z-bibliography.md#ref-leis2018)),
+which gives $L = I = 253$ for keys and values of 64 bits, and a tree of $4
+\cdot 10^6$ pairs of 3 levels, one or two fewer than with nodes of 1024 bytes,
+each of them a node that a lookup may find out of the cache. A node of a page,
+however, holds its keys on 32 lines, and a plain binary search would wait for
+the memory at each of its first 5 steps. The search of `place()` is therefore
+the one without branches of [Khuong and Morin
 2017](Z-bibliography.md#ref-khuong2017), which prefetches the two places that
 its next step may probe before it reads the place of the current one, so that
-two consecutive steps share the wait of a line (the prefetch of the nodes of
-[Chen et al. 2001](Z-bibliography.md#ref-chen2001), made only on the lines the
-search may read), and in a leaf it also prefetches the values of the two ends
-of the places left once these fit in a line of keys, so that the read of the
-value found overlaps the last steps of the search. Each node has a *version*, a
-word of 64 bits whose bit 1 is the lock of the node, whose bit 0 marks the node
-*obsolete*, i.e., unlinked from the tree, and whose upper bits count the times
-the node was unlocked. Every field of a node is an atomic word, and the keys
-and the values are therefore trivially copyable, with atomic words free of
-locks (8 bytes at most on the usual processors), since a reader copies them out
-of a node that a writer may be changing. A thread reads a node
-*optimistically*: it reads the version, waiting while the lock is held and
-starting the operation over if the node is obsolete, then the fields it needs,
-by loads with acquire, and then the version again (a *check*), by a
-sequentially consistent load; a writer takes the lock by a compare-and-swap of
-the version from the value it read (an *upgrade*), writes the fields by stores
-with release, and lets the lock go by adding 2 to the version (by 3, when the
-node is now obsolete), which clears the lock and raises the count in one
-addition. This is the seqlock of [Boehm 2012](Z-bibliography.md#ref-boehm2012),
-in which the stores with release and the loads with acquire take the place of
-the fences, which the sanitizer of threads does not model.
+two consecutive steps share the wait of a line (cf. the prefetch of whole nodes
+of [Chen et al. 2001](Z-bibliography.md#ref-chen2001), restricted here to the
+lines that the search may read). In a leaf it also prefetches, once the places
+left fit in a line of keys, the values of the two ends of those places, and the
+read of the value found then overlaps the last steps of the search. Both
+prefetches are those of `Prefetch.h`, and do nothing when ADS is built without
+Highway. Each node has a *version*, a word of 64 bits whose bit 1 is the lock
+of the node, whose bit 0 marks the node *obsolete*, i.e., unlinked from the
+tree, and whose upper bits count the times the node was unlocked. Every field
+of a node is an atomic word, and the keys and the values are therefore
+trivially copyable, with atomic words free of locks (8 bytes at most on the
+usual processors), since a reader copies them out of a node that a writer may
+be changing. A thread reads a node *optimistically*: it reads the version,
+waiting while the lock is held and starting the operation over if the node is
+obsolete, then the fields it needs, by loads with acquire, and then the version
+again (a *check*), by a sequentially consistent load; a writer takes the lock
+by a compare-and-swap of the version from the value it read (an *upgrade*),
+writes the fields by stores with release, and lets the lock go by adding 2 to
+the version (by 3, when the node is now obsolete), which clears the lock and
+raises the count in one addition. This is the seqlock of [Boehm
+2012](Z-bibliography.md#ref-boehm2012), in which the stores with release and
+the loads with acquire take the place of the fences, which the sanitizer of
+threads does not model.
 
 <span id="lem-24-42"></span>**Lemma 24.42.** *Let a thread read the
 version $v$ of a node $n$ with the lock clear, then some fields of $n$, and
