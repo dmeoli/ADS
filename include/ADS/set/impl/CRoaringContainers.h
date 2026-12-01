@@ -13,6 +13,14 @@
  * `containers()` counts them too, `bitmaps()` does not, and `bytes()` is
  * the sum of the bytes that CRoaring gives for the three kinds.
  *
+ * The functions that the header of CRoaring defines inline (e.g.,
+ * `roaring_bitmap_contains()`, `roaring_bitmap_init_cleared()`) are not
+ * called: their inline definitions of C99 become in C++ definitions of
+ * their own, which some linkers (that of MinGW) find twice, here and in the
+ * library; their equivalents that the library alone defines are called
+ * instead (`roaring_bitmap_contains_range()` on one item,
+ * `roaring_bitmap_init_with_capacity()` with no capacity).
+ *
  * `rank( x )` is the count of CRoaring of the items not larger than
  * \f$ x - 1 \f$, and `select( i )` the item of rank \f$ i \f$ of CRoaring,
  * where the iterator then starts. A reading in the portable format first
@@ -84,7 +92,7 @@ class CRoaringContainers
 
  /// the empty set, with no allocation
  CRoaringContainers( void ) noexcept {
-  ::roaring::api::roaring_bitmap_init_cleared( &f_r );
+  ::roaring::api::roaring_bitmap_init_with_capacity( &f_r , 0 );
   }
 
  /// a copy, with containers of its own
@@ -96,7 +104,7 @@ class CRoaringContainers
 
  /// the containers of `o`, which is left empty
  CRoaringContainers( CRoaringContainers && o ) noexcept : f_r( o.f_r ) {
-  ::roaring::api::roaring_bitmap_init_cleared( &o.f_r );
+  ::roaring::api::roaring_bitmap_init_with_capacity( &o.f_r , 0 );
   }
 
  /// the containers of `o`, a copy or a move (the copy and swap idiom)
@@ -120,7 +128,8 @@ class CRoaringContainers
 
  /// whether \f$ x \f$ is in the set
  [[nodiscard]] bool contains( std::uint32_t x ) const {
-  return( ::roaring::api::roaring_bitmap_contains( &f_r , x ) );
+  return( ::roaring::api::roaring_bitmap_contains_range(
+    &f_r , x , std::uint64_t( x ) + 1 ) );
   }
 
  /// \f$ x \f$ into the set; true if it was not there
