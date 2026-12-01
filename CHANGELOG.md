@@ -387,7 +387,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Inserter` per block of the pool (`ADS::ConcurrentFlatTable (Inserter)`
   and `(keys only, Inserter)`), each paired in `bench/summary.py` with the
   tables of ParlayLib, Boost and growt, and the job `bench-parallel` of
-  the CI runs the case on 2 threads at a small size, checking the counts
+  the CI runs the case on 2 threads at its sizes, checking the counts
   of every table and that the new rows are there whole
 
 ### Changed
