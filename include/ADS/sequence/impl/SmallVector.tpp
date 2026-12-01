@@ -168,7 +168,10 @@ inline T & SmallVector< T , N , A >::emplace_back( Args &&... args )
 {
  if( f_n == f_cap ) {                      // the item first, since the
   T x( std::forward< Args >( args )... );  // arguments may live here
-  grow( 2 * f_cap );
+  // twice the room, which the invariant f_cap >= N keeps above f_n; the
+  // bound 2 N states it where the invariant is not checked, so that no
+  // path of the code allocates less room than the item needs
+  grow( f_cap < N ? 2 * N : 2 * f_cap );
   ::new( static_cast< void * >( f_A + f_n ) ) T( std::move( x ) );
   }
  else
