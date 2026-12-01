@@ -420,10 +420,11 @@ bool ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::put( const K & k ,
     unlock( l );
     break;
     }
-   for( int j = c ; j > i ; --j ) {
+   // the keys, then the values, each array in a loop of its own
+   for( int j = c ; j > i ; --j )
     st( l->key[ j ] , ld( l->key[ j - 1 ] ) );
+   for( int j = c ; j > i ; --j )
     st( l->value[ j ] , ld( l->value[ j - 1 ] ) );
-    }
    st( l->key[ i ] , k );
    st( l->value[ i ] , x );
    st( l->count , c + 1 );
@@ -618,10 +619,10 @@ bool ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::erase( K k )
    // the linearization point: c and i are those of the state locked
    if constexpr( Subject::template listened< Erased > )
     old = ld( l->value[ i ] );
-   for( int j = i + 1 ; j < c ; ++j ) {
+   for( int j = i + 1 ; j < c ; ++j )
     st( l->key[ j - 1 ] , ld( l->key[ j ] ) );
+   for( int j = i + 1 ; j < c ; ++j )
     st( l->value[ j - 1 ] , ld( l->value[ j ] ) );
-    }
    st( l->count , c - 1 );
    unlock( l );
    break;
@@ -905,15 +906,21 @@ std::size_t ConcurrentBTreeMap< K , V , Less , B , R ,
    continue;
   int i = strict ? m.template place< true >( l->key , count( l ) , x )
 		 : m.template place< false >( l->key , count( l ) , x );
+  bool fresh = true;  // no run of l read yet
   for( ; ; ) {
    const int c = count( l );
    const int got = std::max( 0 , std::min( W , c - i ) );
    const bool last = i + got >= c;
-   if( last )  // the next leaf asked for while this run is copied
+   if( fresh ) {
+    // the next leaf asked for at the first run of a leaf, so that its
+    // lines are on their way if the scan gets there
+    fresh = false;
     if( const Leaf * p = ld( l->next ) ) {
      detail::prefetchLine( p );
      detail::prefetchLine( p->key );
+     detail::prefetchLine( p->value );
      }
+    }
    for( int q = 0 ; q < got ; ++q )
     run[ q ] = { ld( l->key[ i + q ] ) , ld( l->value[ i + q ] ) };
    Leaf * nx = nullptr;
@@ -941,6 +948,7 @@ std::size_t ConcurrentBTreeMap< K , V , Less , B , R ,
     l = nx;
     w = u;
     i = 0;
+    fresh = true;
     }
    }
   }

@@ -3366,7 +3366,9 @@ ADS_TEST( "concurrent-btree-map-scan" )
  using M4 =
    ConcurrentBTreeMap< std::uint64_t , std::uint64_t , std::less<> , 64 >;
  using MD = ConcurrentBTreeMap< std::uint64_t , std::uint64_t >;
- static_assert( MD::kLeaf == 253 && MD::kInner == 253 );
+ static_assert( MD::kLeaf == 253 &&
+		MD::kInner == int( std::min< std::size_t >(
+				255 , 4056 / ( 8 + sizeof( void * ) ) ) ) );
  auto limits = [ & ]( auto & T , auto & h ,
 		      const std::map< std::uint64_t , std::uint64_t > & R ) {
   int bad = 0;

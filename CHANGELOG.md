@@ -290,7 +290,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mixes of YCSB, the scans of 1 to 100 pairs, against
   `tbb::concurrent_map` and the BTreeOLC of Leis et al., `BTREEOLC=<dir>`
   of the makefile and `ADS_BTREEOLC` of CMake, run by the job
-  bench-parallel of the CI on 20000 keys), and section 24.15 of the manual
+  bench-parallel of the CI), and section 24.15 of the manual
   (Lemmas 24.42 to 24.46, Algorithm 24.20)
 - the row `h=2` of the benchmark of the directly addressable codes, at most
   2 levels, which on its integers takes 10.3 to 10.4 bits each, against 9.4
