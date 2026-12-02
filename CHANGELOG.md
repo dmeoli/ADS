@@ -45,7 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the forward cursor of `BasicEliasFano`, `cursor( i )`, whose `next()`
   finds the next 1 of $H$ in the words after the current one with no
   select, on which `decode()` is now written; its constructors from a
-  `std::span`, from a pair of forward iterators read twice, and on an
+  braced list (so that a list such as `{ 0 , 0 }` names one constructor),
+  from a `std::span`, from a pair of forward iterators read twice, and on an
   executor, which writes the low bits and the words of $H$ by chunks of
   $2^{14}$ items with the two words at the ends of a chunk merged after the
   loop; its second parameter, the type of the items, `std::uint64_t` by
