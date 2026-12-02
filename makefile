@@ -361,7 +361,9 @@ HWLOCON   = $(if $(filter 1,$(ADSHWLOCON)),-DADS_WITH_HWLOC $(libHwlocINC) \
 # FiniteStateEntropy in fse/ with libfse, and streamvbyte, lz4, libsais,
 # fsst (in fsst/), zstd, the ALP of its authors (in alp-cwida/, with the
 # Chimp128 of competitors/) and the kernels of FastLanes (in
-# fastlanes-cwida/);
+# fastlanes-cwida/); PASTA=<dir> adds to succinct the bit vectors of pasta
+# from their sources (bit_vector, utils and tlx cloned in <dir>), in place
+# of those that OPT may have installed;
 # SORTING=<dir> adds to sort the sorts whose sources are in <dir> (ips4o,
 # ips2ra, x86-simd-sort, ska_sort, fluxsort, crumsort), HWY=<prefix> vqsort
 # of Highway; TLX=<dir> adds tlx::multiway_merge to external from the
@@ -445,13 +447,13 @@ HASHINC   = unordered_dense/include robin-map/include libcuckoo \
             $(CONSENSUS)/include $(CONSENSUS)/extlib/util/include \
             $(CONSENSUS)/extlib/ips2ra/include $(CONSENSUS)/extlib/tlx \
             $(CONSENSUS)/extlib/fips/include \
-            $(PASTA)/pasta-bit-vector/include \
+            $(CONSPASTA)/pasta-bit-vector/include \
             $(CONSENSUS)/extlib/pasta-utils/include
 # ConsensusRecSplit, with the bit vectors of pasta in a submodule of a
 # submodule and the utilities of pasta, which its build fetches, cloned
 # next to its submodules
 CONSENSUS = ConsensusRecSplit
-PASTA     = $(CONSENSUS)/extlib/fips/extlib/util/extern
+CONSPASTA = $(CONSENSUS)/extlib/fips/extlib/util/extern
 # 1 if a unit that includes the header $(1) compiles at the flags of the
 # benchmarks with the options $(2): the competitors of AVX2 (fastfilter_cpp,
 # x86-simd-sort) are taken where it does [see bench/hashing.cpp and sort.cpp];
@@ -498,6 +500,10 @@ MEMFLAGS  = $(if $(MIMALLOC),-DADS_HAS_MIMALLOC \
             $(if $(JEMALLOC),-DADS_HAS_JEMALLOC -I$(JEMALLOC)/include \
             $(JEMALLOC)/lib/libjemalloc.a -ldl) -pthread
 OPTFLAGS  = $(if $(OPT),-I$(OPT)/include -L$(OPT)/lib)
+# the bit vectors of pasta from the sources of bit_vector, utils and tlx
+# cloned in $(PASTA), before those that OPT may have installed
+PASTAFLAGS = $(if $(PASTA),-I$(PASTA)/bit_vector/include \
+             -I$(PASTA)/utils/include -I$(PASTA)/tlx)
 OPTLIBS   = $(foreach l,$(1),$(if $(wildcard $(OPT)/lib/lib$(l).a),-l$(l)))
 
 SORTINC   = ips4o/include ips2ra/include x86-simd-sort/src ska_sort \
@@ -598,7 +604,7 @@ $(BUILD)/bench-assembly: bench/assembly.cpp bench/Bench.h $(HEADERS) \
                          | $(BUILD)
 	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) $(EIGENFLAGS)
 $(BUILD)/bench-succinct: bench/succinct.cpp bench/Bench.h $(HEADERS) | $(BUILD)
-	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) \
+	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) $(PASTAFLAGS) \
 	       $(OPTFLAGS) $(call OPTLIBS,succinct)
 
 $(BUILD)/bench-compression: bench/compression.cpp bench/Bench.h $(HEADERS) \

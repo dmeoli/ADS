@@ -34,9 +34,11 @@ import sys
 
 # ( benchmark , structure of ADS , library , its structures ): the time of
 # the library in a cell is that of its fastest structure there; the compact
-# directories (about 3% of the bits) are compared with those of the same
-# space, and each minimal perfect hash function with those of its method
-# (pilots, recursive splitting, levels of fingerprints)
+# directories (about 3% of the bits, and TinyRankSelect, about 1%) are
+# compared with those of the same space, each fixed width of the directly
+# addressable codes with the same width, and each minimal perfect hash
+# function with those of its method (pilots, recursive splitting, levels of
+# fingerprints)
 PAIRS = [
     ('sort', 'ADS::sort', 'std', ['std::sort']),
     ('sort', 'ADS::sort', 'Boost', ['boost::pdqsort', 'boost::spreadsort']),
@@ -297,9 +299,7 @@ PAIRS = [
     ('bitvector', 'ADS::InterleavedRankSelect', 'pasta',
      ['pasta::FlatRankSelect', 'pasta::FlatRankSelect intrinsics']),
     ('bitvector', 'ADS::TinyRankSelect', 'sdsl',
-     ['sdsl::rank_support_v5+mcl', 'sdsl::rank_support_v5']),
-    ('bitvector', 'ADS::TinyRankSelect', 'sux',
-     ['sux::Rank9Sel+SimpleSelect', 'sux::Rank9Sel']),
+     ['sdsl::rank_support_v5']),
     ('bitvector', 'ADS::TinyRankSelect', 'pasta',
      ['pasta::FlatRankSelect', 'pasta::FlatRankSelect intrinsics']),
     ('rrr', 'ADS::RRRBitVector', 'sdsl', ['sdsl::rrr_vector<63>']),
@@ -322,6 +322,7 @@ PAIRS = [
      ['sdsl::wt_huff_int']),
     ('dac', 'ADS::DirectAccessCodes', 'sdsl',
      ['sdsl::dac_vector<4>', 'sdsl::dac_vector<8>']),
+    ('dac', 'ADS::DirectAccessCodes b=4', 'sdsl', ['sdsl::dac_vector<4>']),
     ('dac', 'ADS::DirectAccessCodes b=8', 'sdsl', ['sdsl::dac_vector<8>']),
     ('entropy', 'ADS::huffmanCompress', 'huff0', ['huff0']),
     ('entropy', 'ADS::ransCompress', 'ryg_rans', ['ryg_rans']),
@@ -361,9 +362,7 @@ PAIRS = [
      ['sdsl::rank_support_v5']),
     ('space', 'ADS::InterleavedRankSelect', 'pasta',
      ['pasta::FlatRankSelect', 'pasta::FlatRankSelect intrinsics']),
-    ('space', 'ADS::TinyRankSelect', 'sdsl',
-     ['sdsl::rank_support_v5+mcl', 'sdsl::rank_support_v5']),
-    ('space', 'ADS::TinyRankSelect', 'sux', ['sux::Rank9Sel+SimpleSelect']),
+    ('space', 'ADS::TinyRankSelect', 'sdsl', ['sdsl::rank_support_v5']),
     ('space', 'ADS::TinyRankSelect', 'pasta',
      ['pasta::FlatRankSelect', 'pasta::FlatRankSelect intrinsics']),
     ('space', 'ADS::RRRBitVector', 'sdsl', ['sdsl::rrr_vector<63>']),
@@ -382,6 +381,10 @@ PAIRS = [
      ['sdsl::wt_huff_int']),
     ('space', 'ADS::DirectAccessCodes', 'sdsl',
      ['sdsl::dac_vector<4>', 'sdsl::dac_vector<8>']),
+    ('space', 'ADS::DirectAccessCodes b=4', 'sdsl',
+     ['sdsl::dac_vector<4>']),
+    ('space', 'ADS::DirectAccessCodes b=8', 'sdsl',
+     ['sdsl::dac_vector<8>']),
     ('space', 'ADS::huffmanCompress', 'huff0', ['huff0']),
     ('space', 'ADS::ransCompress', 'ryg_rans', ['ryg_rans']),
     ('space', 'ADS::tansCompress', 'FSE', ['FSE']),

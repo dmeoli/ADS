@@ -382,17 +382,29 @@ designs: we find them in the rank9 and the inventories of [Vigna
 Sadakane 2007](Z-bibliography.md#ref-okanohara2007), and in the structures of
 [Gog and Petri 2014](Z-bibliography.md#ref-gog2014a).
 
-We build the inventories of select in the constructor (`RankSelect`, the
-default), or at the first select of each value (`LazyRankSelect`), in a pass on
-the directory. A structure that only ranks then never pays for them; also, a
-`RankSelectOptions::Selects` asks for the selects of the 1s, of the 0s, of both
-or of neither. Note that the first call builds an inventory once, whichever
-thread calls it, with `std::call_once` and a flag read with acquire semantics
-before it, and a copy keeps the inventories already built. We remark that the
-lazy form may cost the select 10 to 15%, since the load of the flag with
-acquire semantics makes the compiler read the fields of the inventory again at
-each query, whereas the eager form (the template parameter `Lazy` false) keeps
-them in plain fields.
+We fill the inventories of select in the same pass as the directory, in the
+constructor (`RankSelect`, the default), once a count of the 1s has fixed their
+shapes (lines 2, 7 and 8 of [Algorithm 22.4](22-succinct.md#alg-22-4)): the
+block that holds the next sample of a value gives its place by its relative
+ranks and a select in its word, while the words of the block are still in the
+registers, so that the words are read twice (by the count and by the pass)
+instead of once for the directory and once for each inventory. Otherwise, we
+build them at the first select of each value (`LazyRankSelect`), by the same
+steps on the blocks of the directory. A structure that only ranks then never
+pays for them; also, a `RankSelectOptions::Selects` asks for the selects of the
+1s, of the 0s, of both or of neither. We remark that the samples, one every
+$2^g$ bits $b$ and hence one every 96 to 192 bits of the vector for each value
+on average, cost a select in a word each, which no pass can spare: this is the
+price of the select in $O( 1 )$ by three accesses to memory, whereas the flat
+directory of [Kurpicz 2022](Z-bibliography.md#ref-kurpicz2022) samples one 1
+in 8192, i.e., the block of its rank directory that holds it, and searches its
+entries at each select. Note that the first call of the lazy form builds an
+inventory once, whichever thread calls it, with `std::call_once` and a flag
+read with acquire semantics before it, and a copy keeps the inventories already
+built. Also, the lazy form may cost the select 10 to 15%, since the load of
+the flag with acquire semantics makes the compiler read the fields of the
+inventory again at each query, whereas the eager form (the template parameter
+`Lazy` false) keeps them in plain fields.
 
 ## 22.4 Compact, interleaved and tiny directories {#sec-22-4}
 
@@ -1774,8 +1786,9 @@ blocks below the size of a top block, which then holds whole chunks, or a
 multiple of it above; a top block that does not start a chunk lies in one,
 which writes its count. We write the size of the chunks and the copy and the
 count of their words once for both directories, and the entry of a block (or of
-a superblock) once for the sequential and the parallel construction of each. We
-build the inventories of select in two passes over the chunks: the first finds
+a superblock) once for the sequential and the parallel construction of each.
+The inventories of select, which the sequential scan fills in its pass, are
+built in two passes over the chunks: the first finds
 the places of the first bit of each group, and the second the offsets of the
 sampled bits from the place of their group, each sample found from the entry of
 its block by a select in a word. In all, the work is $O( m / 64 )$ words, as in

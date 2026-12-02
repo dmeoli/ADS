@@ -11,13 +11,17 @@
  *   adders, each a full adder of three vectors of bits in five logical
  *   operations, and only the vector of the sixteens is counted, so that a
  *   block of 16 vectors costs one count instead of 16; a vector is counted
- *   by the count of the lanes of Google Highway, one instruction where the
- *   processor has it (AVX-512 VPOPCNTDQ, NEON) and otherwise the table of
- *   the 16 nibbles in a shuffle of bytes (Mula, Kurz and Lemire). The
- *   kernel is that of `ADS_WITH_HIGHWAY` [see `Simd.h`], which runs the
- *   vectors of the processor found when the program runs; the arrays of
- *   fewer than 16 words, and every array without Highway, are counted by
- *   the population count of `<bit>` in four independent sums;
+ *   by the count of the lanes of Google Highway, the table of the 16
+ *   nibbles in a shuffle of bytes (Mula, Kurz and Lemire) where the
+ *   processor has no count of the lanes of 64 bits. Where it has one
+ *   (AVX-512 VPOPCNTDQ, the targets of Highway from AVX3_DL on), a count
+ *   costs as much as one of the logical operations of an adder, which then
+ *   spares nothing, and the counts of the vectors are added in four
+ *   independent sums instead, as libpopcnt does there. The kernel is that
+ *   of `ADS_WITH_HIGHWAY` [see `Simd.h`], which runs the vectors of the
+ *   processor found when the program runs; the arrays of fewer than 16
+ *   words, and every array without Highway, are counted by the population
+ *   count of `<bit>` in four independent sums;
  * -  `popcountAnd( a , b , n )` the 1 bits of the intersection of two arrays
  *   in the same way, the size of the intersection of two sets of bits;
  * -  `pdep()` and `pext()` scatter the low bits of \f$ x \f$ to the 1 bits of
@@ -87,22 +91,26 @@ namespace ADS
 /// 1 & \textbf{function}\ \mathrm{popcount}( w , n ) \cr
 /// 2 & \quad \textbf{if}\ \text{there is no Highway, or } n < 16
 ///     \ \textbf{then return}\ \sum_i \nu( w_i ) \text{ in four sums} \cr
-/// 3 & \quad o , t , f , e , T \gets 0\quad \triangleright\ \text{the ones,}
+/// 3 & \quad \textbf{if}\ \nu \text{ of a vector is one instruction}
+///     \ \textbf{then return}\ \sum \nu( v ) \text{ on the vectors, in}
+///     \text{ four sums, } + \sum_i \nu( w_i ) \text{ on the words left}
+///     \cr
+/// 4 & \quad o , t , f , e , T \gets 0\quad \triangleright\ \text{the ones,}
 ///     \text{ twos, fours, eights and the total, by vectors} \cr
-/// 4 & \quad \textbf{foreach}\ \text{block of 16 vectors } v_0 , \ldots ,
+/// 5 & \quad \textbf{foreach}\ \text{block of 16 vectors } v_0 , \ldots ,
 ///     v_{15}\ \textbf{do} \cr
-/// 5 & \qquad ( t_A , o ) \gets \mathrm{csa}( o , v_0 , v_1 );\ ( t_B , o )
+/// 6 & \qquad ( t_A , o ) \gets \mathrm{csa}( o , v_0 , v_1 );\ ( t_B , o )
 ///     \gets \mathrm{csa}( o , v_2 , v_3 );\ ( f_A , t ) \gets \mathrm{csa}( t
 ///     , t_A , t_B ) \cr
-/// 6 & \qquad ( f_B , t ) \gets \text{the same on } v_4 , \ldots , v_7;\ ( e_A
+/// 7 & \qquad ( f_B , t ) \gets \text{the same on } v_4 , \ldots , v_7;\ ( e_A
 ///     , f ) \gets \mathrm{csa}( f , f_A , f_B ) \cr
-/// 7 & \qquad ( e_B , f ) \gets \text{the same on } v_8 , \ldots , v_{15};
+/// 8 & \qquad ( e_B , f ) \gets \text{the same on } v_8 , \ldots , v_{15};
 ///     \ ( s , e ) \gets \mathrm{csa}( e , e_A , e_B ) \cr
-/// 8 & \qquad T \gets T + \nu( s )\quad \triangleright\ \text{the sixteens,}
+/// 9 & \qquad T \gets T + \nu( s )\quad \triangleright\ \text{the sixteens,}
 ///     \text{ the only count of the block} \cr
-/// 9 & \quad T \gets 16 T + 8 \nu( e ) + 4 \nu( f ) + 2 \nu( t ) + \nu( o ) +
-///     \sum \nu( v ) \text{ on the vectors left} \cr
-/// 10 & \quad \textbf{return}\ \text{the sum of the lanes of } T + \sum_i
+/// 10 & \quad T \gets 16 T + 8 \nu( e ) + 4 \nu( f ) + 2 \nu( t ) + \nu( o ) +
+///      \sum \nu( v ) \text{ on the vectors left} \cr
+/// 11 & \quad \textbf{return}\ \text{the sum of the lanes of } T + \sum_i
 ///      \nu( w_i ) \text{ on the words left}
 /// \end{array}}
 /// \f]
