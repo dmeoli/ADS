@@ -359,6 +359,34 @@ class IndexedDaryHeap
  /// \pre the heap is not empty
  [[nodiscard]] int min( void ) const { return( top().id ); }
 
+ /// the calls `f( e )` on the items \f$ e \f$ of the \f$ k \f$ least keys
+ /// (all of them if fewer), in nondecreasing order of the keys, the heap
+ /// unchanged; a call that returns false stops the visit after it; the
+ /// number of the calls, in \f$ O( k D \log k ) \f$ time: a binary heap
+ /// of places, in which each place enters after its parent (exercise
+ /// 10.10 of Morin's book, as `DaryHeap::smallest()`), so that a caller
+ /// looks at the first items of `pop()` without popping them and pushing
+ /// them back, and then `erase()`s the one it chooses; equal keys come in
+ /// an order of the heap, not always that of `pop()`
+ ///
+ /// In pseudocode (exercise 10.10 of Morin's book), \f$ Q \f$ a heap of
+ /// places by their keys:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{forEachUpTo}( k , f ) \cr
+ /// 2 & \quad Q \gets \{ 0 \} \text{ if } s > 0;\ m \gets 0 \cr
+ /// 3 & \quad \textbf{while}\ m < k\ \textbf{and}\ Q \ne \emptyset
+ ///     \ \textbf{do} \cr
+ /// 4 & \qquad i \gets \mathrm{deleteMin}( Q );\ m \gets m + 1 \cr
+ /// 5 & \qquad \textbf{if}\ f( A[ i ] ) = \textbf{false}\ \textbf{then}
+ ///     \ \textbf{break} \cr
+ /// 6 & \qquad \text{put the children of } i \text{ in } Q \cr
+ /// 7 & \quad \textbf{return}\ m
+ /// \end{array}}
+ /// \f]
+ template< class F >
+ std::size_t forEachUpTo( std::size_t k , F && f ) const;
+
  /// `pop()`, the id of least key, as the `deleteMin()` of PRIORITYQUEUE
  /// \pre the heap is not empty
  int deleteMin( void ) { return( pop().id ); }

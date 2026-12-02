@@ -220,6 +220,40 @@ auto StealablePriorityQueue< K , T , Less , Bd , BdLess >::top( void )
  }
 
 template< class K , class T , class Less , class Bd , class BdLess >
+template< class S >
+auto StealablePriorityQueue< K , T , Less , Bd ,
+			     BdLess >::popBest( std::size_t k ,
+								S && score )
+  -> std::optional< Entry >
+{
+ ADS_PRE( k >= 1 );
+ std::optional< Entry > first = pop();
+ if( ! first || ( k == 1 ) )
+  return( first );
+ std::vector< Entry > c;
+ c.reserve( k );
+ c.push_back( std::move( *first ) );
+ auto best = score( std::as_const( c.front() ) );
+ std::size_t b = 0;
+ while( c.size() < k ) {
+  std::optional< Entry > e = pop();
+  if( ! e )
+   break;
+  auto s = score( std::as_const( *e ) );
+  c.push_back( std::move( *e ) );
+  if( s < best ) {
+   best = std::move( s );
+   b = c.size() - 1;
+   }
+  }
+ std::optional< Entry > r( std::move( c[ b ] ) );
+ for( std::size_t j = 0 ; j < c.size() ; ++j )
+  if( j != b )
+   place( std::move( c[ j ] ) );
+ return( r );
+ }
+
+template< class K , class T , class Less , class Bd , class BdLess >
 std::size_t StealablePriorityQueue< K , T , Less , Bd , BdLess >::steal(
   StealablePriorityQueue & v )
 {
@@ -398,12 +432,48 @@ StealingFrontier< K , T , Less , Bd , BdLess >::pop( std::size_t i )
  std::optional< Entry > e = f_w[ i ].q.pop();
  if( e ) [[likely]]
   return( e );
- return( idle( i ) );
+ return( idle( i , [ this , i ]( Worker & w ) {
+  std::size_t v = std::size_t( next( w ) % ( workers() - 1 ) );
+  return( v + ( v >= i ) );  // any worker but i
+  } ) );
  }
 
 template< class K , class T , class Less , class Bd , class BdLess >
+template< class C >
+auto StealingFrontier< K , T , Less , Bd , BdLess >::pop( std::size_t i ,
+						      C && choose )
+  -> std::optional< Entry >
+{
+ ADS_PRE( i < workers() );
+ if( stopped() )
+  return( std::nullopt );
+ std::optional< Entry > e = f_w[ i ].q.pop();
+ if( ! e )
+  e = idle( i , [ this , i , &choose ]( Worker & w ) {
+   std::size_t v = std::size_t( choose( i ) );
+   if( ( v >= workers() ) || ( v == i ) ) {  // one at random
+    v = std::size_t( next( w ) % ( workers() - 1 ) );
+    v += ( v >= i );
+    }
+   return( v );
+   } );
+ if constexpr( std::is_trivially_copyable_v< Peek > )
+  if( e ) {
+   Worker & w = f_w[ i ];
+   if constexpr( Queue::bounded )
+    w.hint.v.store( e->bound , std::memory_order_relaxed );
+   else
+    w.hint.v.store( e->key , std::memory_order_relaxed );
+   w.hint.set.store( true , std::memory_order_relaxed );
+   }
+ return( e );
+ }
+
+template< class K , class T , class Less , class Bd , class BdLess >
+template< class Pick >
 ADS_SPQ_NOINLINE auto
-StealingFrontier< K , T , Less , Bd , BdLess >::idle( std::size_t i )
+StealingFrontier< K , T , Less , Bd , BdLess >::idle( std::size_t i ,
+						      Pick && pick )
   -> std::optional< Entry >
 {
  Worker & w = f_w[ i ];
@@ -414,8 +484,7 @@ StealingFrontier< K , T , Less , Bd , BdLess >::idle( std::size_t i )
   if( stopped() || ( f_active.load( std::memory_order_acquire ) == 0 ) )
    return( std::nullopt );
   if( p > 1 ) {
-   std::size_t v = std::size_t( next( w ) % ( p - 1 ) );
-   v += ( v >= i );  // any worker but i
+   const std::size_t v = pick( w );
    Queue & q = f_w[ v ].q;
    if( q.stealable() ) {
     f_active.fetch_add( 1 , std::memory_order_acq_rel );

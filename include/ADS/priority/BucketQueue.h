@@ -115,6 +115,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Modification.h"
+#include "ADS/memory/Prefetch.h"
 
 #include <algorithm>
 #include <concepts>
@@ -331,6 +332,33 @@ class BucketQueue
  /// every item of first key at most \f$ \theta \f$ appended to `out`, in
  /// the order of `pop()`, each extracted as by it
  void extract( K theta , std::vector< T > & out );
+
+ /// the prefetch of the first \f$ d \f$ items of the list of `top()`,
+ /// i.e., of the next items of `pop()` while that list lasts: of the
+ /// objects that they point to when `T` is a pointer, of their cells
+ /// otherwise; it moves the lazy bounds as `top()` does, and changes
+ /// nothing else (cf. \ref theory_priority_monotone)
+ void prefetch( std::size_t d = 1 );
+
+ /// the calls `f( x )` on the first \f$ d \f$ items \f$ x \f$ of the
+ /// list of `top()`, in the order of `pop()`, for the caller to prefetch
+ /// what they refer to (e.g., the node of an arena whose index is the
+ /// item); the queue as by `prefetch( d )`
+ template< class F >
+ void prefetch( std::size_t d , F && f );
+
+ /// the memory of the queue, in bytes: the vectors of the cells, of the
+ /// layers, of their dense heads and of the runs, at their capacity, in
+ /// \f$ O( F + L ) \f$ time for \f$ F \f$ layers and \f$ L \f$ vectors
+ /// of runs
+ [[nodiscard]] std::size_t bytes( void ) const;
+
+ /// the bytes of a cell, i.e., of an item in the queue: 8 for an item of
+ /// 4 bytes (an index into an arena of the nodes, cf. `Arena::at()`),
+ /// since the next cell is an index of 32 bits
+ [[nodiscard]] static constexpr std::size_t cellBytes( void ) {
+  return( sizeof( Cell ) );
+  }
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 

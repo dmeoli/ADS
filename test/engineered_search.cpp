@@ -49,6 +49,7 @@
 #include <map>
 #include <random>
 #include <set>
+#include <stdexcept>
 #include <span>
 #include <thread>
 #include <tuple>
@@ -854,6 +855,75 @@ ADS_TEST( "affinity" )
 int main( int argc , char ** argv )
 {
  return( ADS::test::main( argc , argv ) );
+ }
+
+// the ternary array of the bytes of another one, five values a byte, for
+// sizes around the multiples of 5 and of 32, empty included; the bytes
+// refused: too few or too many, one of 243 or more, digits past the last
+// value
+ADS_TEST( "trit-array-bytes" )
+{
+ for( std::size_t n : { 0 , 1 , 4 , 5 , 6 , 31 , 32 , 33 , 1000 } ) {
+  TritArray a( n );
+  for( std::size_t i = 0 ; i < n ; ++i )
+   a.set( i , unsigned( ( i * 7 + i / 3 ) % 3 ) );
+  const TritArray b( std::span< const std::uint8_t >( a.data() ) , n );
+  CHECK( ( b == a ) && ( b.size() == n ) );
+  }
+ const auto make = []( std::vector< std::uint8_t > y , std::size_t n ) {
+  return( TritArray( std::span< const std::uint8_t >( y ) , n ) );
+  };
+ const TritArray c = make( { 242 , 2 } , 6 );
+ CHECK( ( c.get( 0 ) == 2 ) && ( c.get( 4 ) == 2 ) && ( c.get( 5 ) == 2 ) );
+ CHECK_THROWS( ( make( { 1 , 2 } , 4 ) ) , std::invalid_argument );
+ CHECK_THROWS( ( make( {} , 1 ) ) , std::invalid_argument );
+ CHECK_THROWS( ( make( { 243 } , 5 ) ) , std::invalid_argument );
+ CHECK_THROWS( ( make( { 242 , 3 } , 6 ) ) , std::invalid_argument );
+ }
+
+// the visit of the first ids of the indexed heap pair in place: the ids of
+// the k least keys in order for k from 1 past the size, a visit stopped by
+// its function, the queue unchanged, an id chosen by the visit and erased,
+// the keys in nondecreasing order under ties, and the empty queue
+ADS_TEST( "indexed-heap-pair-visit" )
+{
+ IndexedHeapPair< int , int > q( 64 );
+ CHECK( q.forEachUpTo( 5 , []( int ) { } ) == 0 );
+ std::vector< int > byKey( 64 );
+ for( int id = 0 ; id < 64 ; ++id ) {
+  const int k = ( id * 37 ) % 64;  // distinct keys
+  q.push( id , k , -id );
+  byKey[ std::size_t( k ) ] = id;
+  }
+ for( std::size_t k : { 1 , 2 , 5 , 63 , 64 , 100 } ) {
+  std::vector< int > seen;
+  const std::size_t m =
+    q.forEachUpTo( k , [ & ]( int id ) { seen.push_back( id ); } );
+  CHECK( ( m == std::min< std::size_t >( k , 64 ) ) && ( seen.size() == m ) );
+  for( std::size_t i = 0 ; i < m ; ++i )
+   CHECK( seen[ i ] == byKey[ i ] );
+  }
+ std::vector< int > seen;
+ const std::size_t m = q.forEachUpTo( 10 , [ & ]( int id ) {
+  seen.push_back( id );
+  return( seen.size() < 3 );
+  } );
+ CHECK( ( m == 3 ) && ( q.size() == 64 ) );
+ q.erase( seen[ 2 ] );
+ std::vector< int > order;
+ while( ! q.empty() )
+  order.push_back( q.pop() );
+ std::vector< int > want( byKey );
+ want.erase( want.begin() + 2 );
+ CHECK( order == want );
+ IndexedHeapPair< int , int > t( 16 );
+ for( int id = 0 ; id < 16 ; ++id )
+  t.push( id , id / 4 , 0 );
+ int last = -1;
+ CHECK( t.forEachUpTo( 16 , [ & ]( int id ) {
+  CHECK( t.key( id ) >= last );
+  last = t.key( id );
+  } ) == 16 );
  }
 
 /*--------------------------------------------------------------------------*/

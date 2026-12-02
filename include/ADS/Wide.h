@@ -17,7 +17,10 @@
  * (Hacker's Delight, figure 9-3); the signed integer of 128 bits is a
  * pair of words in two's complement. They are details of the
  * implementation, out of the API reference, and their arithmetic is on the
- * theory page of the area.
+ * theory page of the area. `Word128`, the unsigned integer of 128 bits
+ * with its order, shifts, masks, sums and differences, is public: it is
+ * the item of the sequences whose universe exceeds \f$ 2^{64} \f$ [see
+ * `EliasFano.h`].
  *
  * \see H. S. Warren, Hacker's Delight, 2nd ed., Addison-Wesley, 2012,
  *      section 9-4 (the division of two digits by one)
@@ -197,6 +200,92 @@ struct Int128
 
 }  // end( namespace detail )
 /// \endcond
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------ CLASS Word128 -----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// an unsigned integer of 128 bits, two words, with the order, the shifts,
+/// the masks, the sum and the difference modulo \f$ 2^{128} \f$: the
+/// items of a sequence whose universe exceeds \f$ 2^{64} \f$, e.g., the
+/// ranks of the permutations of more than 20 items [see `WideEliasFano`]
+struct Word128
+{
+ std::uint64_t hi = 0;  ///< the high word
+ std::uint64_t lo = 0;  ///< the low word
+
+ /// zero
+ constexpr Word128( void ) = default;
+
+ /// \f$ h 2^{64} + l \f$
+ constexpr Word128( std::uint64_t h , std::uint64_t l ) : hi( h ) , lo( l ) { }
+
+ /// the word \f$ l \f$
+ constexpr Word128( std::uint64_t l ) : lo( l ) { }
+
+ /// the low word
+ explicit constexpr operator std::uint64_t( void ) const { return( lo ); }
+
+ /// whether the two are equal
+ friend constexpr bool operator==( const Word128 & ,
+				   const Word128 & ) = default;
+
+ /// the order of the integers
+ friend constexpr std::strong_ordering operator<=>( const Word128 & a ,
+						    const Word128 & b ) {
+  if( a.hi != b.hi )
+   return( a.hi <=> b.hi );
+  return( a.lo <=> b.lo );
+  }
+
+ /// the sum modulo \f$ 2^{128} \f$
+ friend constexpr Word128 operator+( Word128 a , Word128 b ) {
+  const std::uint64_t l = a.lo + b.lo;
+  return( Word128( a.hi + b.hi + ( l < a.lo ? 1 : 0 ) , l ) );
+  }
+
+ /// the difference modulo \f$ 2^{128} \f$
+ friend constexpr Word128 operator-( Word128 a , Word128 b ) {
+  return( Word128( a.hi - b.hi - ( a.lo < b.lo ? 1 : 0 ) , a.lo - b.lo ) );
+  }
+
+ /// \f$ a \f$ shifted left by \f$ s \f$ bits, modulo \f$ 2^{128} \f$
+ /// \pre \f$ 0 \le s < 128 \f$
+ friend constexpr Word128 operator<<( Word128 a , int s ) {
+  if( s == 0 )
+   return( a );
+  if( s >= 64 )
+   return( Word128( a.lo << ( s - 64 ) , 0 ) );
+  return( Word128( ( a.hi << s ) | ( a.lo >> ( 64 - s ) ) , a.lo << s ) );
+  }
+
+ /// \f$ \lfloor a / 2^s \rfloor \f$
+ /// \pre \f$ 0 \le s < 128 \f$
+ friend constexpr Word128 operator>>( Word128 a , int s ) {
+  if( s == 0 )
+   return( a );
+  if( s >= 64 )
+   return( Word128( 0 , a.hi >> ( s - 64 ) ) );
+  return( Word128( a.hi >> s , ( a.lo >> s ) | ( a.hi << ( 64 - s ) ) ) );
+  }
+
+ /// the bits of both
+ friend constexpr Word128 operator&( Word128 a , Word128 b ) {
+  return( Word128( a.hi & b.hi , a.lo & b.lo ) );
+  }
+
+ /// the bits of either
+ friend constexpr Word128 operator|( Word128 a , Word128 b ) {
+  return( Word128( a.hi | b.hi , a.lo | b.lo ) );
+  }
+
+ /// the number of bits of \f$ a \f$, \f$ \lfloor \log_2 a \rfloor + 1
+ /// \f$, 0 for 0
+ [[nodiscard]] friend constexpr int bitWidth( Word128 a ) {
+  return( a.hi != 0 ? 64 + int( std::bit_width( a.hi ) )
+		     : int( std::bit_width( a.lo ) ) );
+  }
+ };
 
 /*--------------------------------------------------------------------------*/
 

@@ -137,6 +137,7 @@
 #include <exception>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <tuple>
@@ -1221,6 +1222,73 @@ struct coalesce_traits
  static std::vector< variant_t< L > >
  coalesce( std::span< const variant_t< L > > B );
  };
+
+/// \cond
+namespace detail
+{
+
+/// the type `X`, or `T` if `X` is `std::optional< T >`
+template< class X >
+struct unoptional
+{
+ using type = X;
+ };
+
+template< class T >
+struct unoptional< std::optional< T > >
+{
+ using type = T;
+ };
+
+/// the key that `key` gives to an event of the list `L`, without the
+/// optional that may wrap it
+template< class L , class KeyOf >
+using key_of_t = typename unoptional< std::remove_cvref_t<
+  std::invoke_result_t< KeyOf & , const variant_t< L > & > > >::type;
+
+}  // end( namespace detail )
+/// \endcond
+
+/// the net effect of the events \f$ B \f$ of the list `L` per key, in the
+/// order of the first event of each key: `key( x )` gives the key of the
+/// event \f$ x \f$ (or an empty optional for an event that is kept as it
+/// is, in its place), the first event of a key is its net event, and each
+/// later one \f$ x \f$ replaces the net event \f$ y \f$ of its key by
+/// `compose( y , x )`, which may give an event of another kind of `L` (a
+/// rise and a fall into the net direction) or nothing (the two cancel), in
+/// which case the next event of the key, if any, is its net event again,
+/// in the place of its first one; \f$ O( |B| ) \f$ expected time, the keys
+/// found by the hash of 64 bits of `hash` and compared by `==`
+///
+/// In pseudocode (beyond the book), \f$ N \f$ the net events in the order
+/// of the first events of their keys, each one an event or nothing, and
+/// \f$ P \f$ a hash table from a key to its place in \f$ N \f$:
+/// \f[
+/// \class{pseudocode}{\begin{array}{r@{\quad}l}
+/// 1 & \textbf{function}\ \mathrm{coalesceByKey}( B , \kappa , \circ )
+///     \cr
+/// 2 & \quad N \gets ();\ P \gets \emptyset \cr
+/// 3 & \quad \textbf{foreach}\ x \in B\ \textbf{do} \cr
+/// 4 & \qquad \textbf{if}\ \kappa( x ) = \bot\ \textbf{then}
+///     \ \text{append } x \text{ to } N \cr
+/// 5 & \qquad \textbf{else if}\ \kappa( x ) \notin P\ \textbf{then}
+///     \ P[ \kappa( x ) ] \gets |N|;\ \text{append } x \text{ to } N
+///     \cr
+/// 6 & \qquad \textbf{else}\ i \gets P[ \kappa( x ) ];\ N[ i ] \gets
+///     x\ \textbf{if}\ N[ i ] = \bot\ \textbf{else}\ N[ i ] \circ x
+///     \cr
+/// 7 & \quad \textbf{return}\ \text{the events of } N \text{ that are }
+///     \text{not}\ \bot\text{, in order}
+/// \end{array}}
+/// \f]
+/// \pre `compose` gives nothing only when the two events together leave
+///      the state of their key as it was, so that the event after them
+///      starts from the state before the first (Lemma 1.16 of the manual)
+template< class L , class KeyOf , class Compose ,
+	  class Hash = DefaultHash< detail::key_of_t< L , KeyOf > > >
+[[nodiscard]] std::vector< variant_t< L > >
+coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
+	       Compose && compose , const Hash & hash = Hash() );
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- THE LINKS -------------------------------*/
@@ -2762,6 +2830,132 @@ struct Relay
  using bind = typename mod::detail::relay_bind< L , Obs , Out , Tag ,
 						P >::type;
  };
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- CLASS SubjectMember --------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace mod
+{
+
+/// \cond
+namespace detail
+{
+
+/// whether the subject of the policy `P` is made with no observer, and so
+/// can be made again for a copy: `NoObservers`, `Dynamic`, `Static<>`
+template< class P >
+inline constexpr bool unbound = false;
+
+template<>
+inline constexpr bool unbound< NoObservers > = true;
+
+template<>
+inline constexpr bool unbound< Static<> > = true;
+
+template< class L >
+inline constexpr bool unbound< Dynamic< L > > = true;
+
+}  // end( namespace detail )
+/// \endcond
+
+/// the subject of the policy `Policy` for the events `L` (and the observed
+/// object `Obs`), as a member of a structure that is copied: a copy of the
+/// holder, made or assigned, has no observers, so that a structure with a
+/// subject is copied, returned and assigned as one without
+/// (\ref theory_ADS_modifications); with `NoObservers` it is empty, and
+/// `tell()` and `wants()` compile to nothing
+template< class Policy , class L , class Obs = void >
+class SubjectMember
+{
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// the subject of the policy
+ using Subject = typename Policy::template bind< L , Obs >;
+ /// the events
+ using modifications = L;
+
+ /// whether someone may want `E`, at compile time
+ template< class E >
+ static constexpr bool listened = Subject::template listened< E >;
+
+ /// the subject with no observer
+ SubjectMember( void )
+  requires detail::unbound< Policy >
+ = default;
+
+ /// the subject of the static observers `o...`
+ template< class... O >
+  requires( ( sizeof...( O ) > 0 ) &&
+	    ( ! std::is_base_of_v< SubjectMember , std::remove_cv_t< O > > &&
+	      ... ) )
+ explicit SubjectMember( O &... o ) : f_s( o... ) { }
+
+ /// the subject with no observer: the observers of the other are not
+ /// copied (a policy whose subject needs its observers to be built, i.e.,
+ /// `Static< O... >` and `Both`, gives no copy)
+ SubjectMember( const SubjectMember & ) noexcept(
+   std::is_nothrow_default_constructible_v< Subject > )
+  requires detail::unbound< Policy >
+     : f_s() { }
+
+ /// the observers left as they are
+ SubjectMember & operator=( const SubjectMember & ) noexcept {
+  return( *this );
+  }
+
+ /// the subject, to attach the observers and for `ADS::batch()`
+ [[nodiscard]] Subject & subject( void ) noexcept { return( f_s ); }
+ /// the subject
+ [[nodiscard]] const Subject & subject( void ) const noexcept {
+  return( f_s );
+  }
+
+ /// whether an event \f$ E \f$ told now goes anywhere: someone may want
+ /// it at compile time, and wants it now or a batch is open, with no mute;
+ /// false at compile time if nobody may want it
+ template< class E >
+ [[nodiscard]] bool wants( void ) const {
+  if constexpr( listened< E > )
+   return( ! f_s.muted() &&
+	    ( ( f_s.depth() > 0 ) || f_s.template live< E >() ) );
+  else
+   return( false );
+  }
+
+ /// \f$ e \f$ sent to the observers that want it, or collected in the
+ /// open batch; nothing at compile time if nobody may want it
+ template< class E >
+ void tell( const E & e ) {
+  if constexpr( listened< E > )
+   f_s.emit( e );
+  }
+
+ /// attaches the observer \f$ o \f$ and gives its number
+ /// \pre no batch is open
+ template< class O >
+ int attach( O & o )
+  requires( Subject::dynamic )
+ {
+  return( f_s.attach( o ) );
+  }
+
+ /// detaches the observer number \f$ \mathit{id} \f$
+ /// \pre it is attached, no batch is open
+ void detach( int id )
+  requires( Subject::dynamic )
+ {
+  f_s.detach( id );
+  }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ ADS_NO_UNIQUE_ADDRESS Subject f_s;  ///< the subject
+
+ };  // end( class SubjectMember )
+
+}  // end( namespace mod )
 
 /*--------------------------------------------------------------------------*/
 /*----------------------------- BATCHES AND MUTES --------------------------*/

@@ -97,13 +97,18 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Wide.h"
 #include "ADS/combinatorial/Bitwise.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/RankSelect.h"
 
 #include <algorithm>
+#include <bit>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -118,13 +123,28 @@ namespace ADS
 /*-------------------------- CLASS BasicEliasFano --------------------------*/
 /*--------------------------------------------------------------------------*/
 
+/// \cond
+namespace detail
+{
+
+/// the arithmetic of the items `U` of an Elias-Fano sequence: the words of
+/// 64 bits and those of 128 [see `Word128`]
+template< class U >
+struct EfItem;
+
+}  // end( namespace detail )
+/// \endcond
+
 /// a non-decreasing sequence of integers in the Elias-Fano representation,
 /// the inventories of select of \f$ H \f$ built in the constructor if not
 /// `Lazy` and at the first select of each value if `Lazy` [see
-/// `RankSelect.h`]
-template< bool Lazy >
+/// `RankSelect.h`], the items of the type `U`: `std::uint64_t`, or
+/// `Word128` for a universe above \f$ 2^{64} \f$
+template< bool Lazy , class U = std::uint64_t >
 class BasicEliasFano
 {
+
+ using Item = detail::EfItem< U >;
 
 /*--------------------------------------------------------------------------*/
  public:
@@ -132,9 +152,18 @@ class BasicEliasFano
  BasicEliasFano( void ) = default;
 
  /// the sequence \f$ x \f$ in the universe \f$ [ 0 , x_{n-1} + 1 ) \f$
- /// \pre \f$ x \f$ is non-decreasing (an audit) and
- ///      \f$ x_{n-1} < 2^{64} - 1 \f$, so that the universe fits in 64 bits
- explicit BasicEliasFano( const std::vector< std::uint64_t > & x );
+ /// \pre \f$ x \f$ is non-decreasing (an audit) and its last item is not
+ ///      the largest of `U`, so that the universe fits in `U`
+ explicit BasicEliasFano( const std::vector< U > & x );
+
+ /// the sequence \f$ x \f$ in the universe \f$ [ 0 , u ) \f$
+ /// \pre \f$ x \f$ is non-decreasing (an audit) and its items are below
+ ///      \f$ u \f$
+ BasicEliasFano( const std::vector< U > & x , U u );
+
+ /// the sequence \f$ x \f$ in the universe \f$ [ 0 , x_{n-1} + 1 ) \f$
+ /// \pre as for a vector
+ explicit BasicEliasFano( std::span< const U > x );
 
  /// the sequence \f$ x \f$ in the universe \f$ [ 0 , u ) \f$
  ///
@@ -155,7 +184,56 @@ class BasicEliasFano
  /// \f]
  /// \pre \f$ x \f$ is non-decreasing (an audit) and its items are below
  ///      \f$ u \f$
- BasicEliasFano( const std::vector< std::uint64_t > & x , std::uint64_t u );
+ BasicEliasFano( std::span< const U > x , U u );
+
+ /// the sequence of the items of \f$ [ \mathit{first} , \mathit{last} )
+ /// \f$ in the universe \f$ [ 0 , u ) \f$, read twice (to count them, then
+ /// to code them), with no copy
+ /// \pre as for a vector
+ template< std::forward_iterator I , std::sentinel_for< I > S >
+  requires std::convertible_to< std::iter_reference_t< I > , U >
+ BasicEliasFano( I first , S last , U u );
+
+ /// the sequence \f$ x \f$ in the universe \f$ [ 0 , u ) \f$, built on the
+ /// threads of `ex`: the items cut into chunks of a multiple of 64 items,
+ /// so that the low bits of a chunk fill whole words of \f$ L \f$, and the
+ /// bits of \f$ H \f$ of a chunk written by its thread but for its first
+ /// and its last word, which it may share with the chunks next to it and
+ /// which are merged after the loop; then the directory of \f$ H \f$ by
+ /// the parallel constructor of `BasicRankSelect` (Lemma 22.4 of the
+ /// manual); the same sequence as the constructor above
+ ///
+ /// In pseudocode (beyond the book), \f$ q_i = \lfloor x_i / 2^\ell
+ /// \rfloor + i \f$ the place of the 1 of \f$ x_i \f$ in \f$ H \f$:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{procedure}\ \mathrm{build}( \mathit{ex} , x , u ) \cr
+ /// 2 & \quad \ell , H , L \text{ as in } \mathrm{build}( x , u ) \cr
+ /// 3 & \quad \textbf{for}\ c \gets 0\ \textbf{to}\ \lceil n / C \rceil
+ ///     - 1\ \textbf{do in parallel}\quad \triangleright\ C = 2^{14} \cr
+ /// 4 & \qquad \textbf{for}\ i \in [ c C , \min\{ n , ( c + 1 ) C \} )
+ ///     \ \textbf{do} \cr
+ /// 5 & \qquad\quad L[ i \ell .. ( i + 1 ) \ell - 1 ] \gets x_i \bmod
+ ///     2^\ell \cr
+ /// 6 & \qquad\quad \textbf{if}\ \text{the word of } q_i \text{ is the }
+ ///     \text{first or the last of the chunk}\ \textbf{then}\ \text{set }
+ ///     \text{the bit in the mask of that word} \cr
+ /// 7 & \qquad\quad \textbf{else}\ H[ q_i ] \gets 1 \cr
+ /// 8 & \quad \textbf{foreach}\ \text{chunk}\ \textbf{do}\ \text{OR its two}
+ ///     \text{ masks into their words of } H \cr
+ /// 9 & \quad \text{build the directory of } H \text{ on the threads of }
+ ///     \mathit{ex}
+ /// \end{array}}
+ /// \f]
+ /// \pre as for a vector
+ template< Executor E >
+ BasicEliasFano( E & ex , std::span< const U > x , U u );
+
+ /// the sequence \f$ x \f$ in the universe \f$ [ 0 , x_{n-1} + 1 ) \f$,
+ /// built on the threads of `ex`
+ /// \pre as for a vector
+ template< Executor E >
+ BasicEliasFano( E & ex , std::span< const U > x );
 
  /// the number of items, \f$ n \f$
  [[nodiscard]] std::size_t size( void ) const;
@@ -164,7 +242,7 @@ class BasicEliasFano
  [[nodiscard]] bool empty( void ) const;
 
  /// the bound \f$ u \f$ of the items
- [[nodiscard]] std::uint64_t universe( void ) const;
+ [[nodiscard]] U universe( void ) const;
 
  /// the item \f$ i \f$
  ///
@@ -180,11 +258,11 @@ class BasicEliasFano
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] std::uint64_t access( std::size_t i ) const;
+ [[nodiscard]] U access( std::size_t i ) const;
 
  /// the item \f$ i \f$, as `access()`
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] std::uint64_t operator[]( std::size_t i ) const;
+ [[nodiscard]] U operator[]( std::size_t i ) const;
 
  /// the place of the first item \f$ \ge x \f$, `size()` if there is none,
  /// i.e., the number of items \f$ < x \f$
@@ -209,10 +287,10 @@ class BasicEliasFano
  /// \f]
  /// \post the items before it are \f$ < x \f$, the one at it is
  ///       \f$ \ge x \f$
- [[nodiscard]] std::size_t nextGEQ( std::uint64_t x ) const;
+ [[nodiscard]] std::size_t nextGEQ( U x ) const;
 
  /// whether \f$ x \f$ is an item, by `nextGEQ()`
- [[nodiscard]] bool contains( std::uint64_t x ) const;
+ [[nodiscard]] bool contains( U x ) const;
 
  /// the number of low bits of each item, \f$ \ell \f$
  [[nodiscard]] int lowWidth( void ) const;
@@ -230,7 +308,82 @@ class BasicEliasFano
  [[nodiscard]] std::size_t sizeInBits( void ) const;
 
  /// the items, decoded in \f$ O( n ) \f$ time
- [[nodiscard]] std::vector< std::uint64_t > decode( void ) const;
+ [[nodiscard]] std::vector< U > decode( void ) const;
+
+/*------------------------------- THE CURSOR -------------------------------*/
+
+ /// a cursor that reads the items forward from a place, one at a time: the
+ /// next 1 of \f$ H \f$ found in the word that holds the current one, or in
+ /// the words after it, so that \f$ n - i \f$ steps from the place
+ /// \f$ i \f$ cost \f$ O( n - i + ( |H| - q_i ) / 64 ) \f$ time, with no
+ /// select (Lemma 22.4 of the manual)
+ class Cursor
+ {
+  public:
+  /// a cursor of no sequence
+  Cursor( void ) = default;
+
+  /// whether it is on an item, i.e., not past the last one
+  [[nodiscard]] bool valid( void ) const { return( f_i < f_e->f_n ); }
+
+  /// the place of the item, `size()` past the last one
+  [[nodiscard]] std::size_t index( void ) const { return( f_i ); }
+
+  /// the item
+  /// \pre `valid()`
+  [[nodiscard]] U value( void ) const {
+   ADS_PRE( valid() );
+   return( f_x );
+   }
+
+  /// on the next item
+  ///
+  /// In pseudocode (beyond the book), \f$ w \f$ the word of the 1 of the
+  /// item \f$ i \f$ and \f$ b \f$ its bits after that 1:
+  /// \f[
+  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+  /// 1 & \textbf{procedure}\ \mathrm{next}() \cr
+  /// 2 & \quad i \gets i + 1;\ \textbf{if}\ i = n\ \textbf{then return}
+  ///     \cr
+  /// 3 & \quad \textbf{while}\ b = 0\ \textbf{do}\ w \gets w + 1;\ b \gets
+  ///     H_w \cr
+  /// 4 & \quad t \gets \text{the place of the lowest 1 of } b;\ b \gets b
+  ///     \wedge ( b - 1 ) \cr
+  /// 5 & \quad x \gets ( 64 w + t - i ) \cdot 2^\ell + L[ i \ell .. ( i + 1
+  ///     ) \ell - 1 ]
+  /// \end{array}}
+  /// \f]
+  /// \pre `valid()`
+  void next( void );
+
+  /// the item, as `value()`
+  /// \pre `valid()`
+  [[nodiscard]] U operator*( void ) const { return( value() ); }
+
+  /// on the next item, as `next()`
+  /// \pre `valid()`
+  Cursor & operator++( void ) {
+   next();
+   return( *this );
+   }
+
+  private:
+  /// on the item \f$ i \f$ of \f$ e \f$, or past the last one
+  Cursor( const BasicEliasFano * e , std::size_t i );
+
+  const BasicEliasFano * f_e = nullptr;  ///< the sequence
+  std::size_t f_i = 0;                   ///< the place
+  std::size_t f_w = 0;                   ///< the word of its 1 in H
+  Word f_b = 0;                          ///< the bits of it after the 1
+  U f_x{};                               ///< the item
+
+  friend class BasicEliasFano;
+  };
+
+ /// the cursor on the item \f$ i \f$ (past the last one if \f$ i = n \f$),
+ /// placed by one select
+ /// \pre \f$ i \le \f$ `size()`
+ [[nodiscard]] Cursor cursor( std::size_t i = 0 ) const;
 
 /*----------------------------- THE PERSISTENCE ----------------------------*/
 
@@ -239,24 +392,25 @@ class BasicEliasFano
    Lazy ? "LazyEliasFano" : "EliasFano";
 
  /// the members written to, or read from, the archive \f$ a \f$ [see
- /// `Persistence.h`]
+ /// `Persistence.h`], for the items of 64 bits
  template< class A >
+  requires std::same_as< U , std::uint64_t >
  void persist( A & a );
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
  /// the type of an item
- using value_type = std::uint64_t;
+ using value_type = U;
  /// the type of a size
  using size_type = std::size_t;
  /// the type of the distance of two places
  using difference_type = std::ptrdiff_t;
  /// an item, returned by value
- using reference = std::uint64_t;
+ using reference = U;
  /// an item, returned by value
- using const_reference = std::uint64_t;
+ using const_reference = U;
  /// the constant iterator, random access
- using const_iterator = SubscriptIterator< BasicEliasFano , std::uint64_t >;
+ using const_iterator = SubscriptIterator< BasicEliasFano , U >;
  /// the same as `const_iterator`
  using iterator = const_iterator;
 
@@ -276,10 +430,16 @@ class BasicEliasFano
 /*--------------------------------------------------------------------------*/
  private:
  /// the bucket of x, x >> ell
- [[nodiscard]] std::uint64_t bucket( std::uint64_t x ) const;
+ [[nodiscard]] std::uint64_t bucket( U x ) const;
+
+ /// the low bits of the item i
+ [[nodiscard]] U lowOf( std::size_t i ) const;
+
+ /// n, u and ell set, and H of the right size, for n items below u
+ [[nodiscard]] BitVector shape( std::size_t n , U u );
 
  std::size_t f_n = 0;
- std::uint64_t f_u = 0;
+ U f_u{};
  int f_l = 0;                     ///< the low bits of an item
  BitVector f_low;                 ///< L
  BasicRankSelect< Lazy > f_high;  ///< H
@@ -293,6 +453,12 @@ using EliasFano = BasicEliasFano< false >;
 /// Elias-Fano with the inventories of \f$ H \f$ built at the first query
 /// that needs them, the fastest construction
 using LazyEliasFano = BasicEliasFano< true >;
+
+/// Elias-Fano of the items of 128 bits [see `Word128`], for a universe
+/// above \f$ 2^{64} \f$: \f$ H \f$ as for 64 bits, since its buckets are
+/// fewer than \f$ n \f$, and the low bits of an item, \f$ \ell \le 128
+/// \f$ of them, in one or two fields of \f$ L \f$
+using WideEliasFano = BasicEliasFano< false , Word128 >;
 
 /*--------------------------------------------------------------------------*/
 

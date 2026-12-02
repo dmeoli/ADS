@@ -101,6 +101,9 @@ using ADS::RankIterator;
 using ADS::SlotIterator;
 using ADS::WalkIterator;
 
+// Wide.h
+using ADS::Word128;
+
 // compression/PackedBits.h
 using ADS::PackedBitReader;
 using ADS::PackedBitWriter;
@@ -152,6 +155,7 @@ using ADS::kGrain;
 using ADS::parallelExclusiveScan;
 using ADS::parallelFor;
 using ADS::parallelForBlocks;
+using ADS::parallelForMin;
 using ADS::parallelInclusiveScan;
 using ADS::parallelInvoke;
 using ADS::parallelReduce;

@@ -919,6 +919,51 @@ int main( int argc , char ** argv )
  return( ADS::test::main( argc , argv ) );
  }
 
+// prefetch() of the bucket queue changes no order, its visitor sees the
+// first items of the list of top(), and cellBytes() and bytes(): cells of
+// 8 bytes for an index of 32 bits, bytes() 0 on an empty queue, growing
+// with the items and back to 0 after clear(); bytes() of DaryHeap
+ADS_TEST( "bucket-queue-prefetch" )
+{
+ static_assert( BucketQueue< std::uint32_t >::cellBytes() == 8 );
+ static_assert( BucketQueue< int * >::cellBytes() == 2 * sizeof( int * ) );
+ BucketQueue< std::uint32_t > q;
+ CHECK( q.bytes() == 0 );
+ q.prefetch( 3 );  // empty: nothing
+ for( std::uint32_t x = 0 ; x < 10 ; ++x )
+  q.push( x , 2 , 5 );
+ q.push( 100 , 1 , 0 );
+ std::vector< std::uint32_t > seen;
+ const auto see = [ & ]( std::uint32_t x ) { seen.push_back( x ); };
+ q.prefetch( 4 , see );
+ CHECK( seen == std::vector< std::uint32_t >{ 100 } );  // a list of one
+ CHECK( q.pop() == 100 );
+ seen.clear();
+ q.prefetch( 4 , see );
+ CHECK( seen == ( std::vector< std::uint32_t >{ 9 , 8 , 7 , 6 } ) );
+ seen.clear();
+ q.prefetch( 20 , see );
+ CHECK( seen.size() == 10 );
+ q.prefetch( 2 );
+ CHECK( q.bytes() >= q.size() * BucketQueue< std::uint32_t >::cellBytes() );
+ for( std::uint32_t x = 10 ; x-- > 0 ; )
+  CHECK( q.pop() == x );
+ int a[ 3 ] = { 0 , 0 , 0 };
+ BucketQueue< int * > r;
+ for( int & x : a )
+  r.push( &x , 0 , 0 );
+ r.prefetch( 3 );
+ CHECK( r.pop() == &a[ 2 ] );
+ q.push( 1 , 300 , 400 );
+ CHECK( q.bytes() > 0 );
+ q.clear();
+ CHECK( q.bytes() == 0 );
+ DaryHeap< int > h;
+ CHECK( h.bytes() == 0 );
+ h.reserve( 100 );
+ CHECK( h.bytes() >= 100 * sizeof( int ) );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*-------------------------- End File heaps.cpp ----------------------------*/
 /*--------------------------------------------------------------------------*/

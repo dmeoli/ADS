@@ -49,6 +49,7 @@
 #include <cstddef>
 #include <functional>
 #include <numeric>
+#include <span>
 #include <random>
 #include <utility>
 #include <vector>
@@ -2184,6 +2185,50 @@ ADS_TEST( "learned-sort" )
 int main( int argc , char ** argv )
 {
  return( ADS::test::main( argc , argv ) );
+ }
+
+// the LSD sort of a structure of arrays: keys of 0 to 64 bits, sizes
+// around 256, the indices and strings that went with each key; keys of 8
+// bits with no array; arrays of another size refused
+ADS_TEST( "radix-sort-soa" )
+{
+ std::mt19937_64 g( 23 );
+ for( std::size_t n : { 0 , 1 , 2 , 255 , 256 , 257 , 5000 } )
+  for( int b : { 0 , 8 , 13 , 64 } ) {
+   const std::uint64_t mask =
+     b == 64 ? ~std::uint64_t( 0 ) : ( std::uint64_t( 1 ) << b ) - 1;
+   std::vector< std::uint64_t > k( n );
+   std::vector< std::size_t > at( n );
+   std::vector< std::string > str( n );
+   for( std::size_t i = 0 ; i < n ; ++i ) {
+    k[ i ] = g() & mask;
+    at[ i ] = i;
+    str[ i ] = std::to_string( i );
+    }
+   std::vector< std::size_t > ref( n );
+   for( std::size_t i = 0 ; i < n ; ++i )
+    ref[ i ] = i;
+   std::stable_sort(
+     ref.begin() , ref.end() ,
+     [ & ]( std::size_t a , std::size_t c ) { return( k[ a ] < k[ c ] ); } );
+   const auto k0 = k;
+   radixSortSoA( std::span< std::uint64_t >( k ) ,
+		 std::span< std::size_t >( at ) ,
+		 std::span< std::string >( str ) );
+   for( std::size_t i = 0 ; i < n ; ++i )
+    CHECK( ( at[ i ] == ref[ i ] ) && ( k[ i ] == k0[ ref[ i ] ] ) &&
+	   ( str[ i ] == std::to_string( ref[ i ] ) ) );
+   }
+ std::vector< std::uint8_t > k8( 1000 );
+ for( auto & x : k8 )
+  x = std::uint8_t( g() );
+ radixSortSoA( std::span< std::uint8_t >( k8 ) );
+ CHECK( std::is_sorted( k8.begin() , k8.end() ) );
+ std::vector< std::uint64_t > k( 3 );
+ std::vector< int > v( 2 );
+ CHECK_THROWS(
+   radixSortSoA( std::span< std::uint64_t >( k ) , std::span< int >( v ) ) ,
+   contract_violation );
  }
 
 /*--------------------------------------------------------------------------*/

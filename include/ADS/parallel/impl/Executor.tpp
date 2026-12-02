@@ -282,6 +282,28 @@ T parallelReduce( E & ex , std::size_t first , std::size_t last , T id ,
  return( r );
  }
 
+template< Executor E , class T , class F , class Less >
+std::pair< T , std::size_t >
+parallelForMin( E & ex , std::size_t first , std::size_t last , T id , F && f ,
+		Less less , std::size_t grain , std::size_t blocks )
+{
+ using R = std::pair< T , std::size_t >;
+ return( parallelReduce(
+   ex , first , last , R( std::move( id ) , last ) ,
+   [ & ]( std::size_t lo , std::size_t hi ) {
+    std::optional< R > r;
+    for( std::size_t i = lo ; i < hi ; ++i ) {
+     T v = f( i );
+     if( ! r || less( v , r->first ) )
+      r.emplace( std::move( v ) , i );
+     }
+    return( std::move( *r ) );
+    } ,
+   [ & ]( R a , R b ) { return( less( b.first , a.first ) ? b : a ); } ,
+   grain ,
+   blocks ) );
+ }
+
 /*--------------------------------------------------------------------------*/
 
 template< Executor E , std::random_access_iterator I ,

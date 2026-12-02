@@ -843,6 +843,7 @@ using ADS::msdRadixSort;
 using ADS::radixKey;
 using ADS::radixSort;
 using ADS::radixSortBy;
+using ADS::radixSortSoA;
 
 // sort/RunSorts.h
 using ADS::powerSort;
@@ -1007,12 +1008,14 @@ using ADS::mod::Relocated;
 using ADS::mod::Replaced;
 using ADS::mod::Role;
 using ADS::mod::Shifted;
+using ADS::mod::SubjectMember;
 using ADS::mod::Supply;
 using ADS::mod::Unwrap;
 using ADS::mod::Upper;
 using ADS::mod::Value;
 using ADS::mod::Via;
 using ADS::mod::auditable;
+using ADS::mod::coalesceByKey;
 using ADS::mod::coalesce_traits;
 using ADS::mod::concat_t;
 using ADS::mod::concern_of;
