@@ -633,7 +633,11 @@ random words indexed by the key would give, at a prohibitive space. The
 characters of $r$ bits and keeps a table of $2^r$ random words for each, the
 hash being the XOR of the words of the characters. `TabulationHash` takes
 $w = 64$ and $r = 8$, i.e., 8 tables of 256 words drawn from a seed (16 KB,
-which typically stay in the cache of level 2). Its `place( x , m )` takes the
+which typically stay in the cache of level 2). For a key below $2^{32}$ the
+words of its four high characters, all zero, are read as their XOR, which the
+constructor keeps; hence such a key costs four lookups, as the tabulation of
+four bytes of [Morin 2013, §5.2.3](Z-bibliography.md#ref-morin-cpp) does, and
+gets the same hash as with eight. Its `place( x , m )` takes the
 top $d$ bits of the hash on $m = 2^d$ places, as the `LinearHashTable` of
 [Morin 2013, §5.2.3](Z-bibliography.md#ref-morin-cpp) does, which makes it a
 `PlaceHash` too.

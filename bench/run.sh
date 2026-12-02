@@ -42,6 +42,8 @@
 #                           [CPMA=<dir>] (ordered and joins)                  #
 #                           [BLOSSOM5=<dir>] (graphs)                         #
 #                           [FASTBCC=<dir>] (parallel)                        #
+#                           [ODS=<dir>] (ssets and ods: cpp/ of Open Data     #
+#                           Structures, patched by bench/ods.patch)           #
 ###############################################################################
 
 set -e
@@ -144,6 +146,15 @@ export ADS_REOPT=mcf
 run reopt 1000 10000
 unset ADS_REOPT
 run bestfirst 100000 1000000 10000000
+# the structures of Open Data Structures, against the code of Morin when
+# make bench was given it (ODS=<dir>): the sorted sets, then the lists, the
+# hash tables, the heaps, the sorts and the graphs
+run ssets 100000 1000000
+run ods lists 10000 100000
+run ods hash 100000 1000000
+run ods heaps 100000 1000000
+run ods sort 100000 1000000
+run ods graphs 1000 10000
 # the parallel algorithms and the runtime of the workers on the cores
 # PCORES (default the core CORE alone), on 1, 2, 4, ... threads up to their
 # number; the GAP benchmark suite prints lines of its own, left out

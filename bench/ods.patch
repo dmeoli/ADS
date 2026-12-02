@@ -1,0 +1,205 @@
+The defects of the C++ sources of Open Data Structures (patmorin/ods, cpp/,
+commit 9d22c44906dda2017b2ef0c762025bee644b58aa) that bench/ssets.cpp and
+bench/ods.cpp patch before they run, applied in the directory cpp/ by
+patch -p1; each one is described in the @file comment of bench/ods.cpp.
+
+--- a/Algorithms.h
++++ b/Algorithms.h
+@@ -8,6 +8,8 @@
+ #ifndef ALGORITHMS_H_
+ #define ALGORITHMS_H_
+ 
++#include "ArrayStack.h"
++#include "BinaryHeap.h"
+ #include "SLList.h"
+ 
+ #include "utils.h"
+@@ -18,7 +20,7 @@
+ 
+ template<class Graph>
+ void bfs(Graph &g, int r) {
+-	bool *seen = new bool[g.nVertices()];
++	bool *seen = new bool[g.nVertices()]();
+ 	SLList<int> q;
+ 	q.add(r);
+ 	seen[r] = true;
+@@ -56,14 +58,14 @@
+ 
+ template<class Graph>
+ void dfs(Graph &g, int r) {
+-	char *c = new char[g.nVertices()];
++	char *c = new char[g.nVertices()]();
+ 	dfs(g, r, c);
+ 	delete[] c;
+ }
+ 
+ template<class Graph>
+ void dfs2(Graph &g, int r) {
+-	char *c = new char[g.nVertices()];
++	char *c = new char[g.nVertices()]();
+ 	SLList<int> s;
+ 	s.push(r);
+ 	while (s.size() > 0) {
+--- a/array.h
++++ b/array.h
+@@ -87,7 +87,7 @@
+ template<class T>
+ void array<T>::copyOfRange(array<T> &a0, array<T> &a, int i, int j) {
+ 	array<T> b(j-i);
+-	std::copy(a.a, a.a+j-i, b.a);
++	std::copy(a.a+i, a.a+j, b.a);
+ 	a0 = b;
+ }
+ 
+--- a/BinaryTrie.h
++++ b/BinaryTrie.h
+@@ -60,7 +60,7 @@
+ 
+ template<class Node, class T>
+ BinaryTrie<Node,T>::BinaryTrie() {
+-	// FIXME: we have to initialize to something reasonable, i.e., null = (T)NULL;
++	null = T();
+ 	dummy.next = &dummy;
+ 	dummy.prev = &dummy;
+ 	r.jump = &dummy;
+@@ -164,8 +164,9 @@
+ 		u = u->child[c];
+ 	}
+ 	// 2 - remove u from linked list
+-	u->prev->next = u->next;
+-	u->next->prev = u->prev;
++	Node *pred = u->prev, *succ = u->next;
++	pred->next = succ;
++	succ->prev = pred;
+ 	Node *v = u;
+ 	// 3 - delete nodes on path to u
+ 	for (i = w-1; i >= 0; i--) {
+@@ -176,16 +177,10 @@
+ 		if (v->child[1-c] != NULL) break;
+ 	}
+ 	// 4 - update jump pointers
+-	c = (ix >> (w-i-1)) & 1;
+-	v->jump = u->child[1-c];
+-	v = v->parent;
+-	i--;
+-	for (; i >= 0; i--) {
+-		c = (ix >> (w-i-1)) & 1;
++	v->jump = (v->left == NULL) ? succ : pred;
++	for (v = v->parent; v != NULL; v = v->parent)
+ 		if (v->jump == u)
+-			v->jump = u->child[1-c];
+-		v = v->parent;
+-	}
++			v->jump = (v->left == NULL) ? succ : pred;
+ 	n--;
+ 	return true;
+ }
+--- a/BlockStore.h
++++ b/BlockStore.h
+@@ -33,7 +33,8 @@
+ 	virtual int placeBlock(T block) {
+ 		int i;
+ 		if (free.size() > 0) {
+-			i = free.remove(free.size());
++			i = free.remove(free.size()-1);
++			blocks.set(i, block);
+ 		} else {
+ 			i = blocks.size();
+ 			blocks.add(i, block);
+--- a/BTree.h
++++ b/BTree.h
+@@ -182,7 +182,7 @@
+ 		Node *w = bs.readBlock(u->children[i]);
+ 		if (w->size() < B-1) {  // underflow at w
+ 			Node *v = bs.readBlock(u->children[i+1]);
+-			if (v->size() > B) { // w can borrow from v
++			if (v->size() >= B) { // w can borrow from v
+ 				shiftRL(u, i, v, w);
+ 			} else { // w will absorb w
+ 				merge(u, i, w, v);
+@@ -195,7 +195,7 @@
+ 		Node *w = bs.readBlock(u->children[i]);
+ 		if (w->size() < B-1) {  // underflow at w
+ 			Node *v = bs.readBlock(u->children[i-1]);
+-			if (v->size() > B) {  // w can borrow from v
++			if (v->size() >= B) {  // w can borrow from v
+ 				shiftLR(u, i-1, v, w);
+ 			} else { // v will absorb w
+ 				merge(u, i-1, v, w);
+--- a/LinearHashTable.h
++++ b/LinearHashTable.h
+@@ -9,7 +9,6 @@
+ #define LINEARHASHTABLE_H_
+ #include <climits>
+ #include <iostream>
+-using namespace std;
+ #include "array.h"
+ namespace ods {
+ 
+--- a/ScapegoatTree.h
++++ b/ScapegoatTree.h
+@@ -136,7 +136,7 @@
+ 
+ template<class Node, class T> inline
+ ScapegoatTree<Node,T>::ScapegoatTree() {
+-	// nothing to do
++	q = 0;
+ }
+ 
+ 
+--- a/SkiplistSSet.h
++++ b/SkiplistSSet.h
+@@ -115,7 +115,7 @@
+ 		r--;
+ 	}
+ 	if (removed) {
+-		delete del;
++		deleteNode(del);
+ 		n--;
+ 	}
+ 	return removed;
+--- a/XFastTrie.h
++++ b/XFastTrie.h
+@@ -65,7 +65,7 @@
+ 
+ template<class Node, class T>
+ XFastTrie<Node,T>::XFastTrie() : BinaryTrie<Node,T>(), null(UINT_MAX-1, NULL) {
+-	// FIXME: make this work --- nullt = (T)NULL;
++	nullt = T();
+ 	XPair<Node> del(UINT_MAX-2);
+ 	for (int i = 0; i < w+1; i++) {
+ 		t[i].setNull(null);
+@@ -179,26 +179,24 @@
+ 		u = u->child[c];
+ 	}
+ 	// 2 - remove u from linked list
+-	u->prev->next = u->next;
+-	u->next->prev = u->prev;
++	Node *pred = u->prev, *succ = u->next;
++	pred->next = succ;
++	succ->prev = pred;
+ 	Node *v = u;
+ 	// 3 - delete nodes on path to u
+ 	for (i = w-1; i >= 0; i--) {
+ 		c = (ix >> (w-i-1)) & 1;
+ 		v = v->parent;
+ 		delete v->child[c];
+-		t[i].remove(XPair<Node>(w-i));
++		t[i+1].remove(XPair<Node>(ix >> (w-i-1)));
+ 		v->child[c] = NULL;
+ 		if (v->child[1-c] != NULL) break;
+ 	}
+ 	// 4 - update jump pointers
+-	v->jump = u;
+-	for (; i >= 0; i--) {
+-		c = (ix >> (w-i-1)) & 1;
++	v->jump = (v->left == NULL) ? succ : pred;
++	for (v = v->parent; v != NULL; v = v->parent)
+ 		if (v->jump == u)
+-			v->jump = u->child[1-c];
+-		v = v->parent;
+-	}
++			v->jump = (v->left == NULL) ? succ : pred;
+ 	n--;
+ 	return true;
+ }

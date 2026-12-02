@@ -584,8 +584,8 @@ if (ADS_BENCHMARKS)
                sparse external graphs combinatorial backtrack ordered arrays
                sets tries allocators positions assembly fingerprints multi lce
                parallel joins dynamic greedy learned stringdicts flows
-               assignment runtime bestfirst hashattack ssets modifications
-               reopt)
+               assignment runtime bestfirst hashattack ssets ods
+               modifications reopt)
         add_executable(bench-${b} bench/${b}.cpp)
         target_link_libraries(bench-${b} PRIVATE ADS::ADS)
         # the code of ADS, which the benchmarks compare with Boost and with
@@ -628,12 +628,16 @@ if (ADS_BENCHMARKS)
         target_include_directories(bench-graphs SYSTEM PRIVATE ${BLOSSOM5_DIR})
         target_link_libraries(bench-graphs PRIVATE ads_blossom5)
     endif ()
-    # the sets of Morin in ssets, from the C++ sources of Open Data
-    # Structures in ODS_DIR
+    # the structures of Morin in ssets and ods, from the C++ sources of
+    # Open Data Structures in ODS_DIR (the directory cpp/, patched by
+    # bench/ods.patch), as headers of a system, so that their warnings are
+    # not those of ADS
     set(ODS_DIR "" CACHE PATH "the C++ sources of Open Data Structures")
     if (ODS_DIR)
-        target_compile_definitions(bench-ssets PRIVATE ADS_HAS_ODS)
-        target_include_directories(bench-ssets PRIVATE ${ODS_DIR})
+        foreach (b ssets ods)
+            target_compile_definitions(bench-${b} PRIVATE ADS_HAS_ODS)
+            target_include_directories(bench-${b} SYSTEM PRIVATE ${ODS_DIR})
+        endforeach ()
     endif ()
     # bignum and matrix on the code of ADS alone, when ADS::ADS runs on the
     # backends

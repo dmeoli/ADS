@@ -58,7 +58,11 @@
 # -1, an answer that differs from the solve from scratch, fails the job.      #
 # The parallel benchmark is built on OpenMP and oneTBB, by CMake and by the   #
 # makefile, with FAST-BCC of its authors, and its case bcc runs once, where   #
-# a cell that prints -1 fails the job.                                        #
+# a cell that prints -1 fails the job. The benchmarks against the code of     #
+# Open Data Structures (ssets and ods) are built by CMake and by the          #
+# makefile on the sources of Morin at a fixed commit, patched by              #
+# bench/ods.patch, and run once on small sizes, where a cell that prints -1,  #
+# an answer that differs from that of the standard library, fails the job.    #
 ###############################################################################
 
 name: CI
@@ -753,6 +757,108 @@ jobs:
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' make.tsv
           test "$(grep -cP '\tFAST-BCC\t' make.tsv)" -eq 8
+
+  # the benchmarks against the code of Morin's book: the sources of Open
+  # Data Structures at a fixed commit, patched by bench/ods.patch; ssets and
+  # every part of ods run once on small sizes by CMake, where a cell whose
+  # contents differ from those of the standard library prints -1 and fails
+  # the job, each class of Morin must have all its cases, and one must run
+  # alone as bench/run.sh runs it; ods also builds and runs with no code of
+  # Morin, and by the makefile
+  bench-ods:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ODS_COMMIT: 9d22c44906dda2017b2ef0c762025bee644b58aa
+    steps:
+      - uses: actions/checkout@v4
+      - name: the sources of Open Data Structures, patched
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          mkdir "$RUNNER_TEMP/ods"
+          cd "$RUNNER_TEMP/ods"
+          git init --quiet
+          git remote add origin https://github.com/patmorin/ods.git
+          git fetch --quiet --depth 1 origin "$ODS_COMMIT"
+          git checkout --quiet FETCH_HEAD
+          patch -d cpp -p1 < "$GITHUB_WORKSPACE/bench/ods.patch"
+      - name: ssets and ods by CMake, run once on small sizes
+        run: |
+          set -o pipefail
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DADS_BENCHMARKS=ON -DODS_DIR="$RUNNER_TEMP/ods/cpp"
+          cmake --build build --target bench-ssets bench-ods
+          build/bench-ssets -r 1 2000 | tee cells.tsv
+          for p in 'lists 1000' 'hash 2000' 'heaps 2000' 'sort 2000' \
+                   'graphs 200'; do
+            build/bench-ods -r 1 $p | tee -a cells.tsv
+          done
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' cells.tsv
+          while read -r w c; do
+            test "$(awk -F'\t' -v w="$w" 'NF == 5 && $4 == w &&
+                    $3 ~ /^[0-9]+$/' cells.tsv | wc -l)" -eq "$c" ||
+              { echo "$w: not $c cells"; exit 1; }
+          done <<'EOF'
+          ods::SkiplistSSet 7
+          ods::ScapegoatTree1 7
+          ods::Treap1 7
+          ods::RedBlackTree1 7
+          ods::BinarySearchTree1 4
+          ods::BinaryTrie1 7
+          ods::XFastTrie1 7
+          ods::YFastTrie 7
+          ods::BTree 7
+          ods::ArrayStack 6
+          ods::FastArrayStack 6
+          ods::ArrayQueue 2
+          ods::ArrayDeque 8
+          ods::DualArrayDeque 8
+          ods::RootishArrayStack 6
+          ods::SEList 8
+          ods::SkiplistList 8
+          ods::SLList 3
+          ods::DLList 8
+          ods::ChainedHashTable 4
+          ods::LinearHashTable 4
+          ods::BinaryHeap 3
+          ods::MeldableHeap 3
+          ods::mergeSort 2
+          ods::quickSort 2
+          ods::heapSort 2
+          ods::countingSort 1
+          ods::radixSort 2
+          ods::AdjacencyLists 4
+          ods::AdjacencyMatrix 4
+          ADS::BinaryTrie 7
+          ADS::BlockBTree 7
+          ADS::SEList 8
+          ADS::MeldableHeap 3
+          ADS::MatrixGraph 4
+          EOF
+          ADS_BENCH_LIST=1 build/bench-ods lists 1000 > labels.txt
+          grep -qx 'ods::DLList' labels.txt
+          ADS_BENCH_WHO='ods::DLList' build/bench-ods -r 1 lists 1000 \
+              > one.tsv
+          test "$(cut -f4 one.tsv | grep -cv '^ods::DLList$')" -eq 0
+          test "$(wc -l < one.tsv)" -eq 8
+      - name: ods with no code of Morin, and ssets and ods by the makefile
+        run: |
+          cmake -S . -B build-own -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DADS_BENCHMARKS=ON
+          cmake --build build-own --target bench-ods
+          build-own/bench-ods -r 1 sort 2000 > own.tsv
+          test "$(grep -c 'ods::' own.tsv)" -eq 0
+          test "$(grep -cP '\tADS::radixSort\t' own.tsv)" -eq 2
+          make -j2 BUILD=build-make ODS="$RUNNER_TEMP/ods/cpp" \
+               build-make/bench-ssets build-make/bench-ods
+          build-make/bench-ssets -r 1 2000 > make.tsv
+          build-make/bench-ods -r 1 heaps 2000 >> make.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' make.tsv
+          test "$(grep -cP '\tods::YFastTrie\t' make.tsv)" -eq 7
+          test "$(grep -cP '\tods::BinaryHeap\t' make.tsv)" -eq 3
 
   # the interoperation with LEMON 1.3.1, whose headers do not compile in
   # C++20 as they are: its tarball from the site of LEMON, checked by its

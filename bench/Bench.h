@@ -3,8 +3,9 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * What the benchmarks share: the median of r runs of a timed piece of work
- * after an untimed preparation, in nanoseconds per operation, a generator
- * of distinct random keys, and the output, one tab-separated line per
+ * after an untimed preparation, in nanoseconds per operation, or -1 when
+ * an untimed check of what a run left fails, a generator of distinct
+ * random keys, and the output, one tab-separated line per
  * ( benchmark , case , n , structure , ns/op ), so that a script can
  * tabulate it. Each benchmark also runs its first structure twice, the
  * second time under the name "A/A", which measures the noise of the
@@ -39,17 +40,21 @@
 #include <random>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace ADS::bench
 {
 
 /// the median of r runs of work( prepare() ), in nanoseconds per one of the
-/// ops operations of a run; prepare() is not timed
-template< class P , class W >
-double median( P && prepare , W && work , int r , std::size_t ops )
+/// ops operations of a run, or -1 if check( s ) is false on what a run
+/// left in s = prepare(); neither prepare() nor check() is timed
+template< class P , class W , class C >
+double checked( P && prepare , W && work , C && check , int r ,
+		std::size_t ops )
 {
  std::vector< double > t;
+ bool ok = true;
  for( int i = 0 ; i < r ; ++i ) {
   auto s = prepare();
   const auto a = std::chrono::steady_clock::now();
@@ -57,9 +62,22 @@ double median( P && prepare , W && work , int r , std::size_t ops )
   const auto b = std::chrono::steady_clock::now();
   t.push_back( std::chrono::duration< double , std::nano >( b - a ).count() /
 	       double( std::max< std::size_t >( ops , 1 ) ) );
+  ok = ok && check( s );
   }
+ if( ! ok )
+  return( -1 );
  std::nth_element( t.begin() , t.begin() + t.size() / 2 , t.end() );
  return( t[ t.size() / 2 ] );
+ }
+
+/// the median of r runs of work( prepare() ), in nanoseconds per one of the
+/// ops operations of a run; prepare() is not timed
+template< class P , class W >
+double median( P && prepare , W && work , int r , std::size_t ops )
+{
+ return( checked(
+   std::forward< P >( prepare ) , std::forward< W >( work ) ,
+   []( const auto & ) { return( true ); } , r , ops ) );
  }
 
 /// n distinct random keys, other than 0, drawn uniformly from the seed

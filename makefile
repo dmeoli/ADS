@@ -381,7 +381,8 @@ HWLOCON   = $(if $(filter 1,$(ADSHWLOCON)),-DADS_WITH_HWLOC $(libHwlocINC) \
 # tsl::htrie_map to stringdicts, MARISA=<prefix> marisa-trie, TX=<prefix>
 # the tx-trie (tx/tx.hpp and libtx.a) and PDT=<dir> (its source, with its
 # succinct) the path-decomposed tries of Grossi and Ottaviano; ODS=<dir>
-# (the C++ sources of Open Data Structures) adds the sets of Morin to ssets;
+# (the directory cpp/ of the C++ sources of Open Data Structures, patched
+# by bench/ods.patch) adds the structures of Morin to ssets and ods;
 # CPMA=<dir> (the sources of the CPMA of its authors, with its submodules)
 # adds it to ordered and joins;
 # BLOSSOM5=<dir> (the sources of the Blossom V of Kolmogorov, under its
@@ -392,7 +393,7 @@ BENCHES   = sort dictionaries priority sequences memory bignum hashing \
             backtrack ordered arrays sets tries allocators positions \
             assembly fingerprints multi lce parallel joins dynamic greedy \
             learned stringdicts flows assignment runtime bestfirst \
-            hashattack ssets modifications reopt \
+            hashattack ssets ods modifications reopt \
             $(if $(GMPON),bignum-own) $(if $(BLASON),matrix-own)
 # on x86 the branches are kept off the 32-byte boundaries, where the
 # erratum JCC of Skylake slows a loop by the alignment alone (about 10%):
@@ -803,7 +804,11 @@ $(BUILD)/bench-mpi: bench/mpi.cpp bench/Bench.h $(HEADERS) | $(BUILD)
 
 $(BUILD)/bench-ssets: bench/ssets.cpp bench/Bench.h $(HEADERS) | $(BUILD)
 	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) \
-	       $(if $(ODS),-DADS_HAS_ODS -I$(ODS))
+	       $(if $(ODS),-DADS_HAS_ODS -isystem $(ODS))
+
+$(BUILD)/bench-ods: bench/ods.cpp bench/Bench.h $(HEADERS) | $(BUILD)
+	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) \
+	       $(if $(ODS),-DADS_HAS_ODS -isystem $(ODS))
 
 $(BUILD)/bench-%: bench/%.cpp bench/Bench.h $(HEADERS) | $(BUILD)
 	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS)
