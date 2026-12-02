@@ -2273,37 +2273,39 @@ parameter of its own, for the changes of the costs of its cells
 the graphs ([§14.13.1](14-graph.md#sec-14-13-1)); `JoinTree`, instead, tells
 its changes from inside its mutators ([§8.12.7](08-tree.md#sec-8-12-7)).
 
-A subject belongs to its structure, since the observers attached to it
-follow that structure, and the subject of a policy that holds references can be
+A subject belongs to its structure, since the observers attached to it follow
+that structure, and the subject of a policy that holds references can be
 neither copied nor assigned. However, a structure that is copied as a value
 (e.g., the model of a problem, which a search may copy before it changes it)
-needs a subject that survives the copy. Such a structure holds
-`SubjectMember< Policy , L >`, a member whose copy, made or assigned, has no
-observer. Hence, a copy of a structure with observers is a structure without
-them, and an assignment leaves the observers of the target where they were.
-The member gives `wants< E >()`, which is true if someone may want $E$ at
-compile time and, at run time, if someone wants it or a batch is open (and
-no mute is), and `tell( e )`, which emits $e$; `subject()` gives the subject,
-for `attach()`, `batch()` and `quiet()` on the structure. A policy whose
-subject needs its observers to be built (`Static< O... >` with some $O$, and
-`Both`) gives no copy at all, since the compiler had better refuse it than
+needs a subject that survives the copy. Such a structure holds `SubjectMember<
+Policy , L >` (with `ADS_NO_UNIQUE_ADDRESS`), a member whose copy, made or
+assigned, has no observer. Hence, a copy of a structure with observers is a
+structure without them, and an assignment leaves the observers of the target
+where they were. The member gives `wants< E >()`, which is true if someone may
+want $E$ at compile time and, at run time, if someone wants it or a batch is
+open (and no mute is), and `tell( e )`, which emits $e$; `subject()` gives the
+subject, for `attach()`, `batch()` and `quiet()` on the structure. A policy
+whose subject needs its observers to be built (`Static< O... >` with some $O$,
+and `Both`) gives no copy at all, since the compiler had better refuse it than
 drop the static observers in silence.
 
-<span id="prop-1-1"></span>**Proposition 1.1.** *Let $m$ hold a
-`SubjectMember< Policy , L >`. (i) A copy of $m$, made by the copy or by the
-move constructor, has no observer, and an assignment to $m$ changes neither
-its observers nor those of the source. (ii) With `NoObservers`, $m$ takes
-no storage, and `wants< E >()` and `tell( e )` compile to no code for any
-event $E$ of $L$; the same holds with `Static< O... >` for an $E$ that no $O$
-observes.*
+<span id="prop-1-1"></span>**Proposition 1.1.** *Let $m$ hold a `SubjectMember<
+Policy , L >`. (i) A copy of $m$, made by the copy or by the move constructor,
+has no observer, and an assignment to $m$ changes neither its observers nor
+those of the source. (ii) With `NoObservers`, the member is an empty class,
+which adds no storage to the structure that holds it with
+`ADS_NO_UNIQUE_ADDRESS`, and `wants< E >()` and `tell( e )` compile to no code
+for any event $E$ of $L$; the same holds with `Static< O... >` for an $E$ that
+no $O$ observes.*
 
-*Proof.* As for (i), the copy constructor builds the subject of the copy
-with no argument, i.e., with no observer, and the move constructor is that
-copy constructor, since no other one is declared; the assignment returns
-the target and touches no member. As for (ii), with `NoObservers` the
-subject is the empty `NoSubject`, held as a member that takes no storage,
-and `listened< E >` is false for each $E$. The branches of `wants()`
-and `tell()` that test the subject or emit are therefore discarded at
+*Proof.* As for (i), the copy constructor builds the subject of the copy with
+no argument, i.e., with no observer, and the move constructor is that copy
+constructor, since no other one is declared; the assignment returns the target
+and touches no member. As for (ii), with `NoObservers` the subject is the empty
+`NoSubject`, held with `ADS_NO_UNIQUE_ADDRESS`, so that the member has no other
+data and is empty, and the structure lays it out at no address of its own;
+furthermore, `listened< E >` is false for each $E$, and the branches of
+`wants()` and `tell()` that test the subject or emit are therefore discarded at
 compile time. With `Static< O... >`, `listened< E >` is the disjunction over
 the $O$ of whether $O$ has an `on()` for $E$. $\square$
 

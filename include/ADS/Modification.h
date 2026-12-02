@@ -2181,8 +2181,10 @@ inline constexpr bool unbound< Dynamic< L > > = true;
 /// object `Obs`), as a member of a structure that is copied: a copy of the
 /// holder, made or assigned, has no observers, so that a structure with a
 /// subject is copied, returned and assigned as one without
-/// (\ref theory_ADS_modifications); with `NoObservers` it is empty, and
-/// `tell()` and `wants()` compile to nothing
+/// (\ref theory_ADS_modifications); with `NoObservers` it is an empty
+/// class, which takes no storage when the structure holds it as a member
+/// with `ADS_NO_UNIQUE_ADDRESS`, and `tell()` and `wants()` compile to
+/// nothing
 template< class Policy , class L , class Obs = void >
 class SubjectMember
 {

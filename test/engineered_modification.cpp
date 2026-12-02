@@ -1532,7 +1532,7 @@ struct Member
  using modifications = mod::list< As , mod::Cleared >;
  explicit Member( std::size_t n ) : v( n , 0 ) { }
  std::vector< int > v;
- mod::SubjectMember< Policy , modifications > s;
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications > s;
  auto & subject( void ) { return( s.subject() ); }
  void set( std::size_t i , int x ) {
   if( s.template wants< As >() )
