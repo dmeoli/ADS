@@ -525,7 +525,8 @@ void radixSortSoA( std::span< K > k , std::span< V >... v )
  if( d == 0 )
   return;
  // the counts of all the passes, in one sweep
- std::vector< std::array< std::size_t , 256 > > C( std::size_t( d ) );
+ const std::size_t passes = static_cast< std::size_t >( d );
+ std::vector< std::array< std::size_t , 256 > > C( passes );
  for( auto & c : C )
   c.fill( 0 );
  for( std::size_t i = 0 ; i < n ; ++i )
