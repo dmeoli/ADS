@@ -67,6 +67,7 @@
 #include "ADS/priority/IndexedDaryHeap.h"
 
 #include <cstddef>
+#include <type_traits>
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/
@@ -215,6 +216,27 @@ class IndexedHeapPair
  /// \f]
  /// \pre the queue is not empty
  int popMinBound( void );
+
+ /// the calls `f( id )` on the ids of the \f$ k \f$ least keys (all of them
+ /// if fewer), in nondecreasing order of the keys, read only: their keys
+ /// and bounds by `key( id )` and `bound( id )`; a call that returns false
+ /// stops the visit after it; the number of the calls, in
+ /// \f$ O( k D \log k ) \f$ time [see `IndexedDaryHeap::forEachUpTo()`],
+ /// so that a selection among the first ids of `pop()` (e.g., by the
+ /// locality of their nodes) looks at them in place and `erase()`s the one
+ /// it takes
+ template< class F >
+ std::size_t forEachUpTo( std::size_t k , F && f ) const {
+  using Entry = typename IndexedDaryHeap< K , D >::Entry;
+  return( f_key.forEachUpTo( k , [ & ]( const Entry & e ) {
+   if constexpr( std::is_void_v< std::invoke_result_t< F & , int > > ) {
+    f( e.id );
+    return( true );
+    }
+   else
+    return( bool( f( e.id ) ) );
+   } ) );
+  }
 
  /// removes all the ids, in \f$ O( s ) \f$ time
  void clear( void ) {

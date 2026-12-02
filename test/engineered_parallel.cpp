@@ -51,6 +51,7 @@
 #include "ADS/search/PackedMemoryArray.h"
 #include "ADS/string/SuffixArray.h"
 #include "ADS/succinct/CompactRankSelect.h"
+#include "ADS/succinct/EliasFano.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
 #include "ADS/succinct/RankSelect.h"
 #include "ADS/succinct/TinyRankSelect.h"
@@ -2201,6 +2202,150 @@ ADS_TEST( "parallel-semisort-shuffle" )
 int main( int argc , char ** argv )
 {
  return( ADS::test::main( argc , argv ) );
+ }
+
+// the parallel construction of Elias-Fano on every executor, against the
+// sequential one: sizes around 64 and around the chunks of 2^14 items,
+// dense universes with many repeats and sparse ones, both kinds of
+// inventory and the items of 128 bits; the same items, codes and queries
+ADS_TEST( "parallel-elias-fano" )
+{
+ std::mt19937_64 g( 17 );
+ std::vector< std::pair< std::vector< std::uint64_t > ,
+			 std::uint64_t > > cases;
+ for( std::size_t n : { 0 , 1 , 63 , 64 , 65 , 16383 , 16384 , 16385 ,
+			50000 } )
+  for( std::uint64_t u : { std::uint64_t( 7 ) , std::uint64_t( 1 ) << 40 } ) {
+   std::vector< std::uint64_t > x( n );
+   for( auto & y : x )
+    y = g() % u;
+   std::sort( x.begin() , x.end() );
+   cases.emplace_back( std::move( x ) , u );
+   }
+ onEach( [ & ]( auto & ex ) {
+  for( const auto & c : cases ) {
+   const std::vector< std::uint64_t > & x = c.first;
+   const std::span< const std::uint64_t > sx( x );
+   const EliasFano s( x , c.second );
+   const EliasFano p( ex , sx , c.second );
+   CHECK( ( p.decode() == x ) && ( p.codeBits() == s.codeBits() ) &&
+	  ( p.lowWidth() == s.lowWidth() ) );
+   for( std::size_t i = 0 ; i < x.size() ; i += 1 + x.size() / 13 ) {
+    CHECK( p.access( i ) == x[ i ] );
+    CHECK( p.nextGEQ( x[ i ] ) == s.nextGEQ( x[ i ] ) );
+    }
+   const LazyEliasFano q( ex , sx , c.second );
+   CHECK( q.decode() == x );
+   const std::vector< Word128 > w( x.begin() , x.end() );
+   const WideEliasFano pw( ex , std::span< const Word128 >( w ) ,
+			   Word128( c.second ) );
+   CHECK( pw.decode() == w );
+   if( ! x.empty() )
+    CHECK( EliasFano( ex , sx ).universe() == x.back() + 1 );
+   }
+  } );
+ }
+
+// the parallel radixSortBy() on every executor against a stable sort, on
+// keys of 0 to 64 bits, of 32 and of 8, and a pair of words sorted by two
+// calls; radixSortSoA() on the keys and two arrays, one of strings; and
+// parallelForMin() with many ties, an identity below every value, the
+// largest by the opposite order, and the calls on every index
+ADS_TEST( "parallel-radix-soa-min" )
+{
+ std::mt19937_64 g( 19 );
+ onEach( [ & ]( auto & ex ) {
+  for( std::size_t n : { 0 , 1 , 2 , 1000 , 70000 } ) {
+   for( int b : { 0 , 1 , 8 , 32 , 64 } ) {
+    const std::uint64_t mask =
+      b == 64 ? ~std::uint64_t( 0 ) : ( std::uint64_t( 1 ) << b ) - 1;
+    std::vector< std::pair< std::uint64_t , std::size_t > > A( n );
+    for( std::size_t i = 0 ; i < n ; ++i )
+     A[ i ] = { g() & mask , i };
+    auto B = A;
+    std::stable_sort(
+      B.begin() , B.end() ,
+      []( const auto & x , const auto & y ) { return( x.first < y.first ); } );
+    radixSortBy( ex , A , []( const auto & x ) { return( x.first ); } );
+    CHECK( A == B );
+    }
+   std::vector< std::uint32_t > v( n );
+   std::vector< std::uint8_t > w( n );
+   for( std::size_t i = 0 ; i < n ; ++i ) {
+    v[ i ] = std::uint32_t( g() );
+    w[ i ] = std::uint8_t( g() );
+    }
+   auto sv = v;
+   auto sw = w;
+   std::sort( sv.begin() , sv.end() );
+   std::sort( sw.begin() , sw.end() );
+   radixSortBy( ex , v , []( std::uint32_t x ) { return( x ); } );
+   radixSortBy( ex , w , []( std::uint8_t x ) { return( x ); } );
+   CHECK( ( v == sv ) && ( w == sw ) );
+   // a pair of words: the low word first, then the high one
+   std::vector< std::pair< std::uint64_t , std::uint64_t > > P( n );
+   for( auto & x : P )
+    x = { g() % 4 , g() };
+   auto SP = P;
+   std::sort( SP.begin() , SP.end() );
+   radixSortBy( ex , P , []( const auto & x ) { return( x.second ); } );
+   radixSortBy( ex , P , []( const auto & x ) { return( x.first ); } );
+   CHECK( P == SP );
+   // the structure of arrays
+   std::vector< std::uint64_t > k( n );
+   std::vector< std::size_t > at( n );
+   std::vector< std::string > str( n );
+   for( std::size_t i = 0 ; i < n ; ++i ) {
+    k[ i ] = g() % 97;
+    at[ i ] = i;
+    str[ i ] = std::to_string( i );
+    }
+   std::vector< std::size_t > ref( n );
+   for( std::size_t i = 0 ; i < n ; ++i )
+    ref[ i ] = i;
+   std::stable_sort(
+     ref.begin() , ref.end() ,
+     [ & ]( std::size_t a , std::size_t c ) { return( k[ a ] < k[ c ] ); } );
+   const auto k0 = k;
+   radixSortSoA( ex , std::span< std::uint64_t >( k ) ,
+		 std::span< std::size_t >( at ) ,
+		 std::span< std::string >( str ) );
+   for( std::size_t i = 0 ; i < n ; ++i )
+    CHECK( ( at[ i ] == ref[ i ] ) && ( k[ i ] == k0[ ref[ i ] ] ) &&
+	   ( str[ i ] == std::to_string( ref[ i ] ) ) );
+   // the least value and its first index
+   std::vector< std::uint64_t > val( n );
+   for( auto & x : val )
+    x = 10 + g() % 50;
+   std::vector< char > hit( n , 0 );
+   const auto r =
+     parallelForMin( ex , 0 , n , std::uint64_t( 1000 ) ,
+		     [ & ]( std::size_t i ) {
+      hit[ i ] = 1;
+      return( val[ i ] );
+      } );
+   if( n == 0 )
+    CHECK( ( r.first == 1000 ) && ( r.second == 0 ) );
+   else {
+    const auto it = std::min_element( val.begin() , val.end() );
+    CHECK( ( r.first == *it ) &&
+	   ( r.second == std::size_t( it - val.begin() ) ) );
+    }
+   CHECK( std::count( hit.begin() , hit.end() , 1 ) == std::ptrdiff_t( n ) );
+   const auto z =
+     parallelForMin( ex , 0 , n , std::uint64_t( 0 ) ,
+		     [ & ]( std::size_t i ) { return( val[ i ] ); } );
+   CHECK( ( z.first == 0 ) && ( z.second == n ) );
+   const auto mx = parallelForMin(
+     ex , 0 , n , std::uint64_t( 0 ) ,
+     [ & ]( std::size_t i ) { return( val[ i ] ); } , std::greater<>() );
+   if( n > 0 ) {
+    const auto it = std::max_element( val.begin() , val.end() );
+    CHECK( ( mx.first == *it ) &&
+	   ( mx.second == std::size_t( it - val.begin() ) ) );
+    }
+   }
+  } );
  }
 
 /*--------------------------------------------------------------------------*/

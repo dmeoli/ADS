@@ -34,6 +34,10 @@
  *   `RadixSort.h` back and forth between the two, so that no bucket takes a
  *   buffer of its own; the buffer is left uninitialized, and its pages are
  *   first touched by the threads of the distribution;
+ * - `radixSortBy( ex , A , key )`, `integerSort()` on the bits that the
+ *   keys use, and `radixSortSoA( ex , k , v... )`, the same sort of the keys
+ *   \f$ k \f$ with the arrays \f$ v \f$ permuted alike (a structure of
+ *   arrays);
  * - `semisort( ex , A , key )`, which makes the items of equal keys
  *   adjacent in some order of the keys (the semisort of Gu, Shun, Sun and
  *   Blelloch, here by the sort of the hashes of the keys, cf. below), and on
@@ -134,6 +138,8 @@
 #include "ADS/parallel/Executor.h"
 #include "ADS/sort/RadixSort.h"
 
+#include <bit>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -334,6 +340,27 @@ void integerSort( E & ex , std::span< T > A , K && key , int b );
 /// `integerSort()` above on a vector
 template< Executor E , class T , class K >
 void integerSort( E & ex , std::vector< T > & A , K && key , int b );
+
+/// the stable sort of \f$ A \f$ by the unsigned keys `key( x )`, on the
+/// threads of `ex`, i.e., the parallel `radixSortBy()` [see
+/// `RadixSort.h`]: `integerSort()` above on the bits up to the highest one
+/// that a key sets, found by a parallel reduction by OR, so that small
+/// keys in a wide type cost only the passes of the bits they use; a pair
+/// of words is sorted by two calls, the low word first, as the sort is
+/// stable
+/// \post \f$ A \f$ is sorted by the keys, equal keys in their former order
+template< Executor E , class T , class K >
+void radixSortBy( E & ex , std::vector< T > & A , K key );
+
+/// `radixSortSoA()` of `RadixSort.h` on the threads of `ex`: the pairs
+/// \f$ ( k_i , i ) \f$ sorted by `integerSort()` on the bits that the keys
+/// use, then each array of \f$ v \f$ permuted by them in parallel, through
+/// a buffer of its own, and the keys written back
+/// \pre each array of \f$ v \f$ has as many items as \f$ k \f$, of a type
+///      that is made by default and moved
+/// \post as `radixSortSoA()`
+template< Executor E , std::unsigned_integral K , class... V >
+void radixSortSoA( E & ex , std::span< K > k , std::span< V >... v );
 
 /// the items of \f$ A \f$ reordered so that those of equal keys are
 /// adjacent, the keys hashed by \f$ h \f$

@@ -649,6 +649,34 @@ class StealablePriorityQueue
  /// \pre the queue is not empty
  const Entry & top( void );
 
+ /// the pair of least `score( e )` among the first \f$ k \f$ pairs that
+ /// `pop()` would give (all of them if fewer), the first of them among
+ /// equal scores, removed, nothing if the queue is empty: they are popped
+ /// in their order, and the others pushed back, so that the queue holds
+ /// the same pairs but that one, in \f$ O( k \log m ) \f$ time (e.g., the
+ /// node of a branch-and-bound nearest to the last one among those of the
+ /// least bounds); `score` is called once per pair; a pair pushed back may
+ /// take memory, and if that throws the pairs not yet pushed back are lost
+ ///
+ /// In pseudocode (beyond the book):
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{popBest}( k , \sigma ) \cr
+ /// 2 & \quad S \gets ();\ \textbf{while}\ |S| < k\ \textbf{and}
+ ///     \ ( e \gets \mathrm{pop}() ) \ne \textbf{nil}\ \textbf{do}\ S
+ ///     \gets S \cdot ( e ) \cr
+ /// 3 & \quad \textbf{if}\ S = ()\ \textbf{then return nil} \cr
+ /// 4 & \quad b \gets \text{the first } e \in S \text{ of least }
+ ///     \sigma( e ) \cr
+ /// 5 & \quad \textbf{foreach}\ e \in S \setminus \{ b \}\ \textbf{do}
+ ///     \ \mathrm{push}( e ) \cr
+ /// 6 & \quad \textbf{return}\ b
+ /// \end{array}}
+ /// \f]
+ /// \pre \f$ k \ge 1 \f$
+ template< class S >
+ std::optional< Entry > popBest( std::size_t k , S && score );
+
  /// answers a thief that asked, offering about half of the pairs if there
  /// are at least two and no offer waits; \f$ O( 1 ) \f$, or \f$ O( m ) \f$
  /// when the pairs are dealt again, and a load without order when no thief
@@ -833,6 +861,9 @@ class StealingFrontier
  using Entry = typename Queue::Entry;
  /// the type of the bounds, `detail::SpqNoBound` if none
  using Bound = typename Queue::Bound;
+ /// what `peekBound()` gives: the bound of a pair, or its key if the pairs
+ /// have no bound
+ using Peek = std::conditional_t< Queue::bounded , Bound , K >;
 
  /// the frontier of \f$ p \f$ empty queues, the victims drawn from the
  /// seed `seed`
@@ -936,6 +967,34 @@ class StealingFrontier
  /// \pre \f$ i < p \f$
  std::optional< Entry > pop( std::size_t i );
 
+ /// `pop( i )` with the victims of the steals chosen by `choose( i )`, a
+ /// worker other than \f$ i \f$, or \f$ p \f$ (or \f$ i \f$) for one at
+ /// random, called before each attempt (e.g., the worker of the least
+ /// `peekBound()`); the bound (the key, with no bounds) of the pair
+ /// returned is published for the `peekBound()` of the others; the
+ /// termination as that of `pop( i )`, whatever the choices (Lemma 24.17
+ /// of the manual)
+ /// \pre \f$ i < p \f$; `choose` does not throw
+ template< class C >
+ std::optional< Entry > pop( std::size_t i , C && choose );
+
+ /// the bound (the key, with no bounds) of the last pair that the worker
+ /// \f$ v \f$ took by `pop( v , choose )`, nothing if it took none or if
+ /// its queue looks empty to the hint of the thieves: a hint read with no
+ /// order, which may be stale by the time it is used, so that a choice by
+ /// it changes which victim is tried and never what a steal takes; any
+ /// thread may call it
+ /// \pre \f$ v < p \f$
+ [[nodiscard]] std::optional< Peek > peekBound( std::size_t v ) const
+  requires std::is_trivially_copyable_v< Peek >
+ {
+  ADS_PRE( v < workers() );
+  const Worker & w = f_w[ v ];
+  if( ! ( w.hint.set.load( std::memory_order_relaxed ) && w.q.stealable() ) )
+   return( std::nullopt );
+  return( w.hint.v.load( std::memory_order_relaxed ) );
+  }
+
  /// ends the computation: from now on `pop()` returns nothing to every
  /// worker; any thread may call it
  void stop( void ) { f_stop.store( true , std::memory_order_release ); }
@@ -972,11 +1031,25 @@ class StealingFrontier
  private:
  /// a worker: its queue, its generator and its steals, on lines of their
  /// own
+ /// the hint of `peekBound()`, on a line of its own, nothing if the
+ /// bounds cannot be atomic
+ struct alignas( 64 ) PeekHint
+ {
+  std::atomic< Peek > v{};           ///< the bound of the last pair taken
+  std::atomic< bool > set{ false };  ///< whether there is one
+  };
+ struct NoHint
+ { };
+
  struct alignas( 128 ) Worker
  {
   Queue q;          ///< the queue
   std::uint64_t x;  ///< the state of the generator of victims
   std::atomic< std::size_t > steals{ 0 };  ///< the steals that succeeded
+  /// the hint of `peekBound()`
+  std::conditional_t< std::is_trivially_copyable_v< Peek > , PeekHint ,
+		      NoHint >
+    hint;
   /// the worker of the orders less and bl, its draws from the seed
   Worker( const Less & less , const BdLess & bl , std::uint64_t seed )
       : q( less , bl ) , x( seed ) { }
@@ -987,8 +1060,10 @@ class StealingFrontier
  static std::uint64_t next( Worker & w );
 
  /// the rest of `pop( i )` when the queue of \f$ i \f$ is empty, its offer
- /// taken back or claimed: the steals until the end
- std::optional< Entry > idle( std::size_t i );
+ /// taken back or claimed: the steals until the end, from the victims of
+ /// `pick( w )`, \f$ w \f$ the worker \f$ i \f$
+ template< class Pick >
+ std::optional< Entry > idle( std::size_t i , Pick && pick );
 
  std::size_t f_p;  ///< the number of the workers
  Worker * f_w;     ///< the workers, in a row

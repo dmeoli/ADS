@@ -336,6 +336,50 @@ void BucketQueue< T , K , Tie , P >::clear( void )
  }
 
 template< class T , std::integral K , BucketTie Tie , class P >
+template< class F >
+void BucketQueue< T , K , Tie , P >::prefetch( std::size_t d , F && f )
+{
+ if( f_size == 0 )
+  return;
+ Index c = top( front() );
+ for( std::size_t k = 0 ; ( k < d ) && ( c != NIL ) ; ++k ) {
+  const Cell & x = f_cells[ c ];
+  f( std::as_const( x.item ) );
+  c = x.next;
+  }
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P >
+void BucketQueue< T , K , Tie , P >::prefetch( std::size_t d )
+{
+ if( f_size == 0 )
+  return;
+ Index c = top( front() );
+ for( std::size_t k = 0 ; ( k < d ) && ( c != NIL ) ; ++k ) {
+  const Cell & x = f_cells[ c ];
+  if constexpr( std::is_pointer_v< T > )
+   detail::prefetchLine( x.item );
+  else
+   detail::prefetchLine( &x );
+  c = x.next;
+  }
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P >
+std::size_t BucketQueue< T , K , Tie , P >::bytes( void ) const
+{
+ std::size_t b = f_layers.capacity() * sizeof( Layer ) +
+		 f_cells.capacity() * sizeof( Cell ) +
+		 f_runs.capacity() * sizeof( Runs ) +
+		 f_spare.capacity() * sizeof( Index );
+ for( const Layer & l : f_layers )
+  b += l.big.capacity() * sizeof( Index );
+ for( const Runs & r : f_runs )
+  b += r.capacity() * sizeof( Run );
+ return( b );
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P >
 void BucketQueue< T , K , Tie , P >::extract( K theta ,
 					      std::vector< T > & out )
 {

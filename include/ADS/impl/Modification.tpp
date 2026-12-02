@@ -888,6 +888,63 @@ coalesce_traits< L >::coalesce( std::span< const variant_t< L > > B )
  return( C );
  }
 
+template< class L , class KeyOf , class Compose , class Hash >
+std::vector< variant_t< L > >
+coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
+	       Compose && compose , const Hash & hash )
+{
+ using Var = variant_t< L >;
+ using K = detail::key_of_t< L , KeyOf >;
+ using R = std::invoke_result_t< Compose & , const Var & , const Var & >;
+ static_assert( std::is_convertible_v< R , std::optional< Var > > ,
+		"the composition of two events gives an event or nothing" );
+ constexpr std::size_t NIL = std::size_t( -1 );
+ // the net event of each key, or of each event with no key, in the order
+ // of their first events; the slots of one hash linked through next
+ struct Slot
+ {
+  std::optional< K > key;    ///< the key, none for an event kept as it is
+  std::size_t next;          ///< the slot before it of the same hash
+  std::optional< Var > net;  ///< the net event, none if cancelled
+  };
+ std::vector< Slot > slots;
+ slots.reserve( B.size() );
+ FlatHashTable< std::uint64_t , std::size_t > at( B.size() );
+ for( const Var & x : B ) {
+  std::optional< K > k( key( x ) );
+  if( ! k ) {
+   slots.push_back( Slot{ std::nullopt , NIL , x } );
+   continue;
+   }
+  std::size_t * const head =
+    at.try_emplace( ADS::detail::hash64( hash , *k ) , NIL ).first;
+  std::size_t c = NIL;
+  for( std::size_t b = *head ; b != NIL ; b = slots[ b ].next )
+   if( *slots[ b ].key == *k ) {
+    c = b;
+    break;
+    }
+  if( c == NIL ) {
+   slots.push_back( Slot{ std::move( k ) , *head , x } );
+   *head = slots.size() - 1;
+   continue;
+   }
+  std::optional< Var > & net = slots[ c ].net;
+  if( net ) {
+   std::optional< Var > y( compose( std::as_const( *net ) , x ) );
+   net = std::move( y );
+   }
+  else
+   net = x;
+  }
+ std::vector< Var > C;
+ C.reserve( slots.size() );
+ for( Slot & s : slots )
+  if( s.net )
+   C.push_back( std::move( *s.net ) );
+ return( C );
+ }
+
 }  // end( namespace ADS::mod )
 
 namespace ADS

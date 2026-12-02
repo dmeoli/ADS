@@ -189,6 +189,20 @@ TritArray::TritArray( E & ex , std::size_t n , F && f )
  ADS_INVARIANT( clean() );
  }
 
+inline TritArray::TritArray( std::span< const std::uint8_t > y ,
+			     std::size_t n )
+    : f_y( y.begin() , y.end() ) , f_n( n )
+{
+ if( f_y.size() != ( n + 4 ) / 5 )
+  throw( std::invalid_argument( "TritArray::TritArray: not n / 5 bytes" ) );
+ for( const std::uint8_t x : f_y )
+  if( x >= 243 )
+   throw( std::invalid_argument( "TritArray::TritArray: a byte >= 243" ) );
+ if( ( n % 5 ) && ( f_y.back() / POW3[ n % 5 ] != 0 ) )
+  throw( std::invalid_argument( "TritArray::TritArray: digits past n" ) );
+ ADS_INVARIANT( clean() );
+ }
+
 inline unsigned TritArray::get( std::size_t i ) const
 {
  ADS_PRE( i < f_n );

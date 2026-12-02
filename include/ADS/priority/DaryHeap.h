@@ -259,6 +259,11 @@ class DaryHeap
  /// reallocate
  void reserve( std::size_t n );
 
+ /// the memory of the items, in bytes: the vector at its capacity
+ [[nodiscard]] std::size_t bytes( void ) const {
+  return( f_A.capacity() * sizeof( T ) );
+  }
+
  /// removes all the items
  void clear( void );
 

@@ -15,7 +15,9 @@
  * events, the handles with no hash); the strong guarantee by the inverse
  * events, the refusals, the batches that exit by an exception, UndoLog;
  * the mutes; the revisions; the audits and the counts; Shadow; and the
- * graph wrapper with the observers of the new form. At the level 3 of the
+ * graph wrapper with the observers of the new form; the subject held as a
+ * member of a structure that is copied, and the coalescing per key on
+ * which a structure writes its own rule. At the level 3 of the
  * contracts.
  *
  * \author Donato Meoli \n
@@ -35,11 +37,15 @@
 #include "ADS/graph/Observable.h"
 #include "ADS/sequence/ObservableArray.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <random>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -1509,6 +1515,363 @@ ADS_TEST( "mod-channel" )
 int main( int argc , char ** argv )
 {
  return( ADS::test::main( argc , argv ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*----------------------- THE SUBJECT AS A MEMBER --------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// a model of n values that tells their changes through a SubjectMember
+/// of the policy `Policy`, copied and assigned as a value
+template< class Policy >
+struct Member
+{
+ using modifications = mod::list< As , mod::Cleared >;
+ explicit Member( std::size_t n ) : v( n , 0 ) { }
+ std::vector< int > v;
+ mod::SubjectMember< Policy , modifications > s;
+ auto & subject( void ) { return( s.subject() ); }
+ void set( std::size_t i , int x ) {
+  if( s.template wants< As >() )
+   s.tell( As{ int( i ) , v[ i ] , x } );
+  v[ i ] = x;
+  }
+ };
+
+/// an observer that keeps the changes it is told
+struct Seen
+{
+ std::vector< As > got;
+ void on( const As & e ) { got.push_back( e ); }
+ };
+
+/// the events of a domain whose edges change cost and whose states are
+/// blocked and freed, with a note that has no key
+struct Raise
+{
+ int u , v , from , to;
+ };
+struct Fall
+{
+ int u , v , from , to;
+ };
+struct Block
+{
+ int s;
+ };
+struct Free
+{
+ int s;
+ };
+struct Note
+{
+ int x;
+ };
+using Net = mod::list< Raise , Fall , Block , Free , Note >;
+using NetEv = mod::variant_t< Net >;
+
+/// the key of an event: its edge or its state, none for a note
+std::optional< std::uint64_t > netKey( const NetEv & x )
+{
+ return( std::visit(
+   []( const auto & e ) -> std::optional< std::uint64_t > {
+    using E = std::decay_t< decltype( e ) >;
+    if constexpr( std::is_same_v< E , Raise > || std::is_same_v< E , Fall > )
+     return( ( ( std::uint64_t( e.u ) << 32 ) | std::uint32_t( e.v ) ) << 1 );
+    else if constexpr( std::is_same_v< E , Block > ||
+		       std::is_same_v< E , Free > )
+     return( ( std::uint64_t( e.s ) << 1 ) | 1 );
+    else
+     return( std::nullopt );
+    } ,
+   x ) );
+ }
+
+/// the edge ( u , v ) from a to b, typed by its direction, none if a = b
+std::optional< NetEv > netEdge( int u , int v , int a , int b )
+{
+ if( b > a )
+  return( NetEv( Raise{ u , v , a , b } ) );
+ if( b < a )
+  return( NetEv( Fall{ u , v , a , b } ) );
+ return( std::nullopt );
+ }
+
+/// the net event of y followed by x of the same key: the edge from the
+/// cost before y to the cost after x, a block and a free cancel
+std::optional< NetEv > netCompose( const NetEv & y , const NetEv & x )
+{
+ if( const auto * r = std::get_if< Raise >( &y ) )
+  return( netEdge( r->u , r->v , r->from ,
+		    std::visit(
+		      []( const auto & e ) -> int {
+		       if constexpr( requires { e.to; } )
+			return( e.to );
+		       else
+			return( 0 );
+		       } ,
+		      x ) ) );
+ if( const auto * f = std::get_if< Fall >( &y ) )
+  return( netEdge( f->u , f->v , f->from ,
+		    std::visit(
+		      []( const auto & e ) -> int {
+		       if constexpr( requires { e.to; } )
+			return( e.to );
+		       else
+			return( 0 );
+		       } ,
+		      x ) ) );
+ if( y.index() == x.index() )
+  return( y );            // blocked or freed twice
+ return( std::nullopt );  // blocked and freed
+ }
+
+/// a hash of the keys that sends them all to one chain
+struct Collide
+{
+ std::size_t operator()( std::uint64_t ) const { return( 0 ); }
+ };
+
+/// an observer of the domain that keeps the events it is told
+struct NetSeen
+{
+ std::vector< NetEv > got;
+ void on( const Raise & e ) { got.emplace_back( e ); }
+ void on( const Fall & e ) { got.emplace_back( e ); }
+ void on( const Block & e ) { got.emplace_back( e ); }
+ void on( const Free & e ) { got.emplace_back( e ); }
+ void on( const Note & e ) { got.emplace_back( e ); }
+ };
+
+}  // end( namespace )
+
+namespace ADS::mod
+{
+
+/// the net effect of a batch of the domain below, by coalesceByKey()
+template<>
+struct coalesce_traits< Net >
+{
+ static std::vector< NetEv > coalesce( std::span< const NetEv > B ) {
+  return( coalesceByKey< Net >( B , netKey , netCompose ) );
+  }
+ };
+
+}  // end( namespace ADS::mod )
+
+namespace
+{
+
+/// a domain whose batches coalesce by its coalesce_traits above
+struct Domain
+{
+ using modifications = Net;
+ mod::SubjectMember< Dynamic<> , Net > s;
+ auto & subject( void ) { return( s.subject() ); }
+ };
+
+}  // end( namespace )
+
+// the subject as a member: with NoObservers no storage and no event; with
+// Dynamic<> an observer attached, a copy, a move and an assignment that
+// leave the observers where they were, wants() true in a batch, false in
+// a mute and after the detach, the two writes of a batch coalesced; with
+// Static< O > the observer called and no copy
+ADS_TEST( "mod-subject-member" )
+{
+ using L = mod::list< As , mod::Cleared >;
+ static_assert( sizeof( Member< NoObservers > ) ==
+		sizeof( std::vector< int > ) );
+ static_assert( ! mod::SubjectMember< NoObservers , L >::listened< As > );
+ static_assert(
+   std::is_copy_constructible_v< mod::SubjectMember< Dynamic<> , L > > );
+ static_assert(
+   ! std::is_copy_constructible_v< mod::SubjectMember< Static< Seen > ,
+						       L > > );
+ Member< NoObservers > none( 2 );
+ CHECK( ! none.s.wants< As >() );
+ none.set( 1 , 3 );
+ CHECK( none.v[ 1 ] == 3 );
+
+ Member< Dynamic<> > m( 3 );
+ Seen o;
+ const int id = m.s.attach( o );
+ CHECK( m.s.wants< As >() && ! m.s.wants< mod::Cleared >() );
+ m.set( 1 , 7 );
+ CHECK( ( o.got.size() == 1 ) && ( o.got[ 0 ].h == 1 ) &&
+	( o.got[ 0 ].from == 0 ) && ( o.got[ 0 ].to == 7 ) );
+ Member< Dynamic<> > c = m;  // a copy: no observer
+ c.set( 2 , 5 );
+ CHECK( ( o.got.size() == 1 ) && ! c.s.wants< As >() && ( c.v[ 1 ] == 7 ) );
+ Member< Dynamic<> > d( 1 );
+ d = m;  // an assignment: the values, not the observers
+ d.set( 0 , 4 );
+ CHECK( ( o.got.size() == 1 ) && ( d.v.size() == 3 ) );
+ m = d;  // m keeps its observer
+ m.set( 0 , 6 );
+ CHECK( ( o.got.size() == 2 ) && ( o.got[ 1 ].from == 4 ) );
+ Member< Dynamic<> > e = std::move( c );  // a move is a copy
+ e.set( 0 , 1 );
+ CHECK( o.got.size() == 2 );
+ {
+  auto b = batch( m );
+  CHECK( m.s.wants< mod::Cleared >() );  // a batch is open
+  m.set( 2 , 1 );
+  m.set( 2 , 2 );
+  CHECK( o.got.size() == 2 );
+  }
+ CHECK( ( o.got.size() == 3 ) && ( o.got[ 2 ].from == 0 ) &&
+	( o.got[ 2 ].to == 2 ) );
+ {
+  auto q = quiet( m , no_rebuild );
+  CHECK( ! m.s.wants< As >() );
+  m.set( 2 , 9 );
+  }
+ CHECK( ( o.got.size() == 3 ) && ( m.v[ 2 ] == 9 ) );
+ m.s.detach( id );
+ CHECK( ! m.s.wants< As >() );
+
+ Seen so;
+ mod::SubjectMember< Static< Seen > , L > st( so );
+ CHECK( st.wants< As >() && ! st.wants< mod::Cleared >() );
+ st.tell( As{ 4 , 0 , 1 } );
+ st.tell( mod::Cleared{} );
+ CHECK( ( so.got.size() == 1 ) && ( so.got[ 0 ].h == 4 ) );
+ }
+
+// coalesceByKey() against the net effect computed by hand: the changes of
+// one edge into one, typed by its direction, cancelled when they bring the
+// cost back and started again after; a block and a free cancel; the notes
+// kept in place; the empty batch and the batch of one event; random
+// batches on few edges and states, with the keys all in one chain of the
+// hash, whose net effect leads to the same costs and states, each key at
+// most once, in the order of its first event; a domain whose
+// coalesce_traits is written on it, attached by a SubjectMember
+ADS_TEST( "mod-coalesce-by-key" )
+{
+ const auto run = []( const std::vector< NetEv > & B ) {
+  return( mod::coalesceByKey< Net >( B , netKey , netCompose ) );
+  };
+ CHECK( run( {} ).empty() );
+ const std::vector< NetEv > one{ NetEv( Raise{ 0 , 1 , 1 , 2 } ) };
+ CHECK( ( run( one ).size() == 1 ) &&
+	( std::get< Raise >( run( one )[ 0 ] ).to == 2 ) );
+ const std::vector< NetEv > B{ Raise{ 0 , 1 , 1 , 5 } , Block{ 3 } ,
+			       Note{ 7 } ,           Fall{ 0 , 1 , 5 , 2 } ,
+			       Free{ 3 } ,           Raise{ 2 , 3 , 0 , 4 } ,
+			       Fall{ 0 , 1 , 2 , 1 } ,
+			       Raise{ 0 , 1 , 1 , 9 } };
+ const std::vector< NetEv > C = run( B );
+ CHECK( C.size() == 3 );
+ CHECK( std::holds_alternative< Raise >( C[ 0 ] ) &&
+	( std::get< Raise >( C[ 0 ] ).from == 1 ) &&
+	( std::get< Raise >( C[ 0 ] ).to == 9 ) );
+ CHECK( std::holds_alternative< Note >( C[ 1 ] ) &&
+	( std::get< Note >( C[ 1 ] ).x == 7 ) );
+ CHECK( std::holds_alternative< Raise >( C[ 2 ] ) &&
+	( std::get< Raise >( C[ 2 ] ).u == 2 ) );
+
+ std::mt19937_64 g( 29 );
+ for( std::size_t n : { 1 , 2 , 7 , 64 , 1000 } )
+  for( int round = 0 ; round < 4 ; ++round ) {
+   // the history: 4 edges of costs 0 to 5 and 3 states, from all 0 and
+   // free; each event starts from the state that the ones before leave
+   int cost[ 4 ] = { 0 , 0 , 0 , 0 };
+   bool blocked[ 3 ] = { false , false , false };
+   const int cost0[ 4 ] = { 0 , 0 , 0 , 0 };
+   std::vector< NetEv > H;
+   while( H.size() < n ) {
+    const int k = int( g() % 8 );
+    if( k < 4 ) {
+     const int to = int( g() % 6 );
+     if( const auto e = netEdge( k , k + 1 , cost[ k ] , to ) ) {
+      H.push_back( *e );
+      cost[ k ] = to;
+      }
+     }
+    else if( k < 7 ) {
+     const int st = k - 4;
+     H.push_back( blocked[ st ] ? NetEv( Free{ st } ) : NetEv( Block{ st } ) );
+     blocked[ st ] = ! blocked[ st ];
+     }
+    else
+     H.push_back( Note{ int( H.size() ) } );
+    }
+   for( int collide = 0 ; collide < 2 ; ++collide ) {
+    const std::vector< NetEv > N =
+      collide ? mod::coalesceByKey< Net >( H , netKey , netCompose ,
+					   Collide{} )
+	      : run( H );
+    CHECK( N.size() <= H.size() );
+    int c[ 4 ] = { cost0[ 0 ] , cost0[ 1 ] , cost0[ 2 ] , cost0[ 3 ] };
+    bool b[ 3 ] = { false , false , false };
+    std::vector< std::uint64_t > keys;
+    std::size_t notes = 0;
+    for( const NetEv & x : N ) {
+     if( const auto k = netKey( x ) ) {
+      CHECK( std::find( keys.begin() , keys.end() , *k ) == keys.end() );
+      keys.push_back( *k );
+      }
+     else
+      ++notes;
+     std::visit(
+       [ & ]( const auto & e ) {
+	using E = std::decay_t< decltype( e ) >;
+	if constexpr( std::is_same_v< E , Raise > ||
+		      std::is_same_v< E , Fall > ) {
+	 CHECK( c[ e.u ] == e.from );
+	 c[ e.u ] = e.to;
+	 }
+	else if constexpr( std::is_same_v< E , Block > ) {
+	 CHECK( ! b[ e.s ] );
+	 b[ e.s ] = true;
+	 }
+	else if constexpr( std::is_same_v< E , Free > ) {
+	 CHECK( b[ e.s ] );
+	 b[ e.s ] = false;
+	 }
+        } ,
+       x );
+     }
+    for( int k = 0 ; k < 4 ; ++k )
+     CHECK( c[ k ] == cost[ k ] );
+    for( int k = 0 ; k < 3 ; ++k )
+     CHECK( b[ k ] == blocked[ k ] );
+    // the order of the first events of the keys
+    std::vector< std::uint64_t > first;
+    for( const NetEv & x : H )
+     if( const auto k = netKey( x ) )
+      if( std::find( first.begin() , first.end() , *k ) == first.end() )
+       first.push_back( *k );
+    std::size_t at = 0;
+    for( std::uint64_t k : keys ) {
+     while( ( at < first.size() ) && ( first[ at ] != k ) )
+      ++at;
+     CHECK( at < first.size() );
+     }
+    std::size_t h = 0;
+    for( const NetEv & x : H )
+     h += netKey( x ) ? 0 : 1;
+    CHECK( notes == h );
+    }
+   }
+
+ Domain dm;
+ NetSeen ns;
+ dm.s.attach( ns );
+ {
+  auto bt = batch( dm );
+  for( const NetEv & x : B )
+   std::visit( [ & ]( const auto & e ) { dm.s.tell( e ); } , x );
+  CHECK( ns.got.empty() );
+  }
+ CHECK( ns.got.size() == 3 );
+ CHECK( std::holds_alternative< Raise >( ns.got[ 0 ] ) &&
+	std::holds_alternative< Note >( ns.got[ 1 ] ) &&
+	std::holds_alternative< Raise >( ns.got[ 2 ] ) );
  }
 
 /*--------------------------------------------------------------------------*/

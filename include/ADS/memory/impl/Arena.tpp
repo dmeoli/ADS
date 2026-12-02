@@ -20,7 +20,8 @@ namespace ADS
 
 template< class T , class A >
 Arena< T , A >::Arena( std::size_t n , const A & alloc )
-    : f_n( n ) , f_alloc( alloc )
+    : f_n( n ) , f_alloc( alloc ) ,
+      f_shift( std::has_single_bit( n ) ? std::countr_zero( n ) : -1 )
 {
  ADS_PRE( n >= 1 );
  }
@@ -105,6 +106,24 @@ bool Arena< T , A >::fresh( const T * p ) const
    return( ( b < f_cur ) || lt( p , f_place ) );
   }
  return( false );
+ }
+
+template< class T , class A >
+std::size_t Arena< T , A >::index( const T * p ) const
+{
+ const std::less< const T * > lt;
+ if( ! f_blocks.empty() ) {  // the block in use first
+  const T * x = f_blocks[ f_cur ];
+  if( ! lt( p , x ) && lt( p , f_place ) )
+   return( f_cur * f_n + std::size_t( p - x ) );
+  }
+ for( std::size_t b = 0 ; b < f_cur ; ++b ) {
+  const T * x = f_blocks[ b ];
+  if( ! lt( p , x ) && lt( p , x + f_n ) )
+   return( b * f_n + std::size_t( p - x ) );
+  }
+ ADS_PRE( false );  // not an object of the epoch
+ return( f_size );
  }
 
 template< class T , class A >

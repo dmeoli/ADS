@@ -2825,6 +2825,57 @@ int main( int argc , char ** argv )
  return( ADS::test::main( argc , argv ) );
  }
 
+// popBest() of the stealable queue: the pair of least score among the
+// first k of the order of the keys, the first of them on a tie, k = 1 as
+// pop(), k past the size, the others kept in their order; with bounds, the
+// least bound of the pairs left and the consistency of the two heaps; the
+// empty queue, and k = 0
+ADS_TEST( "stealable-pq-pop-best" )
+{
+ using Q = StealablePriorityQueue< int , int >;
+ const auto item = []( const Q::Entry & e ) { return( e.item ); };
+ Q q;
+ CHECK( ! q.popBest( 3 , item ) );
+ for( int k = 0 ; k < 10 ; ++k )
+  q.push( k , 100 - k );  // the scores fall as the keys rise
+ auto e = q.popBest( 4 , item );
+ CHECK( e && ( e->key == 3 ) && ( q.size() == 9 ) && q.consistent() );
+ e = q.popBest( 1 , item );
+ CHECK( e && ( e->key == 0 ) );
+ e = q.popBest( 3 , []( const Q::Entry & ) { return( 0 ); } );
+ CHECK( e && ( e->key == 1 ) );
+ e = q.popBest( 100 , item );
+ CHECK( e && ( e->key == 9 ) && q.consistent() );
+ std::vector< int > keys;
+ while( auto x = q.pop() )
+  keys.push_back( x->key );
+ CHECK( keys == ( std::vector< int >{ 2 , 4 , 5 , 6 , 7 , 8 } ) );
+ CHECK_THROWS( q.popBest( 0 , item ) , contract_violation );
+
+ using B = StealablePriorityQueue< int , int , std::less< int > , int >;
+ B b;
+ std::mt19937_64 g( 31 );
+ std::multiset< int > bounds;
+ for( int k = 0 ; k < 200 ; ++k ) {
+  const int bd = int( g() % 1000 );
+  b.push( k , bd , k );
+  bounds.insert( bd );
+  }
+ for( int round = 0 ; round < 50 ; ++round ) {
+  auto x = b.popBest( 1 + std::size_t( g() % 8 ) ,
+		      []( const B::Entry & y ) { return( y.bound ); } );
+  CHECK( x && b.consistent() );
+  bounds.erase( bounds.find( x->bound ) );
+  CHECK( b.minBound() && ( *b.minBound() == *bounds.begin() ) );
+  }
+ CHECK( b.size() == 150 );
+ int last = -1;
+ while( auto x = b.pop() ) {
+  CHECK( x->key > last );
+  last = x->key;
+  }
+ }
+
 /*--------------------------------------------------------------------------*/
 /*---------------------- End File engineered_queues.cpp --------------------*/
 /*--------------------------------------------------------------------------*/

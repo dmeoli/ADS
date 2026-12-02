@@ -171,6 +171,29 @@ class Arena
  /// has
  [[nodiscard]] bool fresh( const T * p ) const;
 
+ /// the object made \f$ i \f$-th in the epoch, from 0, at the place
+ /// \f$ i \bmod n \f$ of the block \f$ \lfloor i / n \rfloor \f$: a shift
+ /// and a mask when \f$ n \f$ is a power of 2, a division otherwise
+ /// \pre \f$ i < \f$ `size()`
+ [[nodiscard]] T * at( std::size_t i ) {
+  ADS_PRE( i < f_size );
+  return( place( i ) );
+  }
+
+ /// the object made \f$ i \f$-th in the epoch, constant
+ /// \pre \f$ i < \f$ `size()`
+ [[nodiscard]] const T * at( std::size_t i ) const {
+  ADS_PRE( i < f_size );
+  return( place( i ) );
+  }
+
+ /// the index of the object \f$ p \f$ in the order of `make()` in the
+ /// epoch, the inverse of `at()`: \f$ O( 1 ) \f$ for an object of the
+ /// block in use (e.g., the one just made), \f$ O( \beta ) \f$ for the
+ /// \f$ \beta \f$ blocks otherwise
+ /// \pre \f$ p \f$ is the address of an object made in the epoch
+ [[nodiscard]] std::size_t index( const T * p ) const;
+
  /// the number of objects made in the epoch
  [[nodiscard]] std::size_t size( void ) const;
 
@@ -326,6 +349,13 @@ class Arena
  /// the block after the one in use, kept from an old epoch or new
  void next( void );
 
+ /// the place of the object \f$ i \f$ of the epoch
+ [[nodiscard]] T * place( std::size_t i ) const {
+  if( f_shift >= 0 )
+   return( f_blocks[ i >> f_shift ] + ( i & ( f_n - 1 ) ) );
+  return( f_blocks[ i / f_n ] + ( i % f_n ) );
+  }
+
  /// the objects of the block in use
  [[nodiscard]] std::size_t used( void ) const {
   return( f_blocks.empty() ? 0 : std::size_t( f_place - f_blocks[ f_cur ] ) );
@@ -338,6 +368,7 @@ class Arena
  std::size_t f_size = 0;       ///< the objects made in the epoch
  std::vector< T * > f_blocks;  ///< the blocks
  A f_alloc;                    ///< the allocator of the blocks
+ int f_shift;                  ///< \f$ \log_2 n \f$, or -1 if not a power
 
  };  // end( class Arena )
 

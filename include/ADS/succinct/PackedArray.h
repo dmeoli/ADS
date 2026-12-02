@@ -75,6 +75,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
@@ -267,6 +268,15 @@ class TritArray
  /// \pre `f( i )` is at most 2, and it may be called on any thread
  template< Executor E , class F >
  TritArray( E & ex , std::size_t n , F && f );
+
+ /// the \f$ n \f$ values of the bytes \f$ y \f$, five to a byte as in
+ /// `data()`, e.g., read back from a file: the bytes copied and checked,
+ /// in \f$ O( n ) \f$ time
+ /// \throws std::invalid_argument if \f$ y \f$ does not hold
+ ///         \f$ \lceil n / 5 \rceil \f$ bytes, a byte is not below 243, or
+ ///         the digits past the last value of the last byte are not 0; the
+ ///         array is then not made
+ TritArray( std::span< const std::uint8_t > y , std::size_t n );
 
  /// the number of values, \f$ n \f$
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }

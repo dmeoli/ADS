@@ -899,6 +899,35 @@ int main( int argc , char ** argv )
  return( ADS::test::main( argc , argv ) );
  }
 
+// at() and index() of the arena on blocks of a power of 2 and not, of one
+// object and of more: the objects in the order of make(), the index of
+// each, the last one in the block in use first; the contracts on a place
+// past the end and on an address of no object; a new epoch
+ADS_TEST( "arena-at-index" )
+{
+ for( std::size_t n : { 1 , 3 , 4 , 64 , 100 } ) {
+  Arena< std::uint64_t > a( n );
+  std::vector< std::uint64_t * > p;
+  for( std::uint64_t i = 0 ; i < 3 * n + 1 ; ++i ) {
+   p.push_back( a.make( i ) );
+   CHECK( a.index( p.back() ) == i );
+   }
+  for( std::size_t i = 0 ; i < p.size() ; ++i ) {
+   CHECK( ( a.at( i ) == p[ i ] ) && ( *a.at( i ) == i ) );
+   CHECK( a.index( p[ i ] ) == i );
+   }
+  const Arena< std::uint64_t > & c = a;
+  CHECK( c.at( p.size() - 1 ) == p.back() );
+  CHECK_THROWS( ( void )a.at( p.size() ) , contract_violation );
+  std::uint64_t x = 0;
+  CHECK_THROWS( ( void )a.index( &x ) , contract_violation );
+  a.clear();
+  CHECK_THROWS( ( void )a.at( 0 ) , contract_violation );
+  std::uint64_t * q = a.make( 7 );
+  CHECK( ( q == p[ 0 ] ) && ( a.index( q ) == 0 ) && ( a.at( 0 ) == q ) );
+  }
+ }
+
 /*--------------------------------------------------------------------------*/
 /*---------------------- End File engineered_memory.cpp --------------------*/
 /*--------------------------------------------------------------------------*/

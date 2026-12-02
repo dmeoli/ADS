@@ -484,6 +484,51 @@ void integerSort( E & ex , std::vector< T > & A , K && key , int b )
 
 /*--------------------------------------------------------------------------*/
 
+template< Executor E , class T , class K >
+void radixSortBy( E & ex , std::vector< T > & A , K key )
+{
+ using U = std::decay_t< std::invoke_result_t< K & , const T & > >;
+ static_assert( std::is_unsigned_v< U > , "the key must be unsigned" );
+ const U any = parallelReduce(
+   ex , 0 , A.size() , U( 0 ) ,
+   [ & ]( std::size_t lo , std::size_t hi ) {
+    U x = 0;
+    for( std::size_t i = lo ; i < hi ; ++i )
+     x |= key( std::as_const( A[ i ] ) );
+    return( x );
+    } ,
+   []( U a , U b ) { return( U( a | b ) ); } );
+ integerSort(
+   ex , A , [ & ]( const T & x ) { return( std::uint64_t( key( x ) ) ); } ,
+   int( std::bit_width( std::uint64_t( any ) ) ) );
+ }
+
+template< Executor E , std::unsigned_integral K , class... V >
+void radixSortSoA( E & ex , std::span< K > k , std::span< V >... v )
+{
+ const std::size_t n = k.size();
+ ADS_PRE( ( ( v.size() == n ) && ... ) );
+ if( n < 2 )
+  return;
+ std::vector< std::pair< K , std::size_t > > P = tabulate(
+   ex , n ,
+   [ & ]( std::size_t i ) { return( std::make_pair( k[ i ] , i ) ); } );
+ radixSortBy( ex , P , []( const std::pair< K , std::size_t > & x ) {
+  return( x.first );
+  } );
+ // each array permuted through a buffer, then the keys
+ const auto permute = [ & ]< class X >( std::span< X > a ) {
+  std::vector< X > b( n );
+  parallelFor( ex , 0 , n , [ & ]( std::size_t i ) {
+   b[ i ] = std::move( a[ P[ i ].second ] );
+   } );
+  parallelFor( ex , 0 , n ,
+	       [ & ]( std::size_t i ) { a[ i ] = std::move( b[ i ] ); } );
+  };
+ ( permute( v ) , ... );
+ parallelFor( ex , 0 , n , [ & ]( std::size_t i ) { k[ i ] = P[ i ].first; } );
+ }
+
 template< Executor E , class T , class K , class H >
 void semisort( E & ex , std::vector< T > & A , K && key , H hash )
 {

@@ -1426,6 +1426,7 @@ using ADS::selectInWord;
 using ADS::BasicEliasFano;
 using ADS::EliasFano;
 using ADS::LazyEliasFano;
+using ADS::WideEliasFano;
 
 // succinct/EliasFanoGraph.h
 using ADS::EliasFanoGraph;

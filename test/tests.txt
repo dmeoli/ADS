@@ -455,6 +455,7 @@ sorting  vector-dispatch     sort() dei numeri: ordinati, rovesciati, -0
 sorting  vector-merge        fusione nei registri vettoriali, corse
 sorting  prefix-key-sort     stringhe per chiavi intere dei prefissi
 sorting  learned-sort        modello della CDF, ripiego, -0, NaN, code
+sorting  radix-sort-soa      radix sort di una struttura di array
 
 # the structures and the algorithms of Knuth's TAOCP, beyond the book
 taocp  knuth-searches        ricerca di Fibonacci e binaria uniforme
@@ -635,6 +636,7 @@ engineered_queues  lockfree-queue-threads  coda di Michael e Scott su più threa
 engineered_queues  reclaim-races           corse costruite per i sanitizer
 engineered_queues  min-board              lavagna dei minimi, un thread
 engineered_queues  min-board-threads      lavagna dei minimi, più scrittori e lettori
+engineered_queues  stealable-pq-pop-best  popBest fra le prime k coppie
 
 # the engineered memory beyond the arena and the pool
 memory  huge-page-cache       blocchi grandi tenuti per la stessa misura
@@ -665,6 +667,7 @@ heaps  radix-heap-floor      push dopo extractBelow: non sotto le chiavi estratt
 heaps  heap-priority-queue-pool  heap del libro con gli elementi in un pool
 heaps  linked-heap-pool      heap con puntatori, nodi in un pool
 heaps  pairing-heap          pairing heap a due passate e ausiliario
+heaps  bucket-queue-prefetch prefetch, bytes e cellBytes della coda a bucket
 hashing  dense-hash-map        mappa hash a vettore denso e indice
 hashing  flat-try-emplace      try_emplace delle mappe piatte
 
@@ -1803,6 +1806,8 @@ engineered_succinct  la-vector        LA-vector, rank e select con le rette appr
 engineered_succinct  fastlanes        FastLanes, FOR, DELTA e RLE sul layout trasposto
 engineered_succinct  alp              ALP e ALP-RD, double e float bit per bit
 engineered_succinct  fsst             FSST, tabella di 255 simboli e accesso alle stringhe
+engineered_succinct  elias-fano-cursor  cursore in avanti, span e iteratori
+engineered_succinct  elias-fano-wide  Elias-Fano su 128 bit
 # the engineered structures of the notes of Ferragina, beyond the book
 engineered_pearls  flat-loser-tree      albero dei perdenti con le chiavi
 engineered_pearls  multiway-merge       fusione a k vie, stabile
@@ -1866,6 +1871,7 @@ engineered_memory  pool-epochs-value-init     make() dopo clear(), oggetti a zer
 engineered_memory  prefetch-any-address       prefetch di ogni indirizzo, nessun effetto
 engineered_memory  memory-over-aligned        oltre la riga di cache
 engineered_memory  memory-upstream-bad-alloc  bad_alloc, stato invariato
+engineered_memory  arena-at-index             at e index dell'arena
 
 # the allocators of the containers, beyond the book: std::pmr, a counting
 # allocator, ArenaResource
@@ -1915,6 +1921,8 @@ engineered_parallel  parallel-suffix-array  array dei suffissi per raddoppio dei
 engineered_parallel  parallel-pack-flatten  pack, filter, flatten, tokens e split
 engineered_parallel  parallel-integer-sort  istogrammi, counting sort e radix sort parallelo
 engineered_parallel  parallel-semisort-shuffle  semisort, group by, permutazioni, monoidi
+engineered_parallel  parallel-elias-fano        costruzione parallela di Elias-Fano
+engineered_parallel  parallel-radix-soa-min     radixSortBy, radixSortSoA e parallelForMin
 
 # the executors on the runtimes of a program, beyond the book
 interop_parallel  tbb-arena               arena di oneTBB del programma e corrente
@@ -1994,6 +2002,8 @@ engineered_runtime  stealing-frontier    ricerca best-first con i furti
 engineered_runtime  stealing-frontier-stop arresto, eccezioni e coppie rimaste
 engineered_runtime  stealing-frontier-bound potatura per bound minimo e drain
 engineered_runtime  owner-of             proprietario di una chiave
+engineered_runtime  mailbox-retained     pending, retained e flushAt della mailbox
+engineered_runtime  stealing-frontier-choose  pop con la scelta della vittima e peekBound
 
 # the balanced trees based on join and the augmented maps, beyond the book
 join_trees  split-join-edges      split e join ai bordi, lati vuoti, altezze
@@ -2048,6 +2058,8 @@ engineered_modification  mod-audit           audit e conteggi per osservatore
 engineered_modification  mod-shadow          Shadow contro il ricalcolo
 engineered_modification  mod-observed-graph  grafo osservato, osservatori nuovi
 engineered_modification  mod-channel         lotto su più strutture, gruppi unici
+engineered_modification  mod-subject-member  il soggetto come membro di una struttura copiata
+engineered_modification  mod-coalesce-by-key coalescenza per chiave, ricomposta o annullata
 
 # the structures that tell their changes and the aggregates they feed,
 # beyond the book
@@ -2102,6 +2114,8 @@ engineered_search  trit-array             cinque valori ternari per byte
 engineered_search  zobrist-ranges         Zobrist su array e span
 engineered_search  backoff-threads        attesa con backoff esponenziale
 engineered_search  affinity               thread fissati ai processori
+engineered_search  trit-array-bytes       TritArray dai byte di un altro
+engineered_search  indexed-heap-pair-visit  visita dei primi id senza estrarli
 
 # the structures that delegate to Boost with ADS_WITH_BOOST, beyond the
 # book, on the code of ADS and on that of Boost alike

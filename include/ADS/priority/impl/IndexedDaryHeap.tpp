@@ -39,6 +39,37 @@ IndexedDaryHeap< K , D , P , A >::IndexedDaryHeap( std::allocator_arg_t ,
  }
 
 template< class K , unsigned D , class P , class A >
+template< class F >
+std::size_t IndexedDaryHeap< K , D , P , A >::forEachUpTo( std::size_t k ,
+							F && f ) const
+{
+ const std::size_t n = f_A.size();
+ if( ( n == 0 ) || ( k == 0 ) )
+  return( 0 );
+ // a binary heap of places, the worst on top for the std:: heaps
+ const auto worse = [ this ]( std::size_t a , std::size_t b ) {
+  return( f_A[ b ].key < f_A[ a ].key );
+  };
+ std::vector< std::size_t > Q{ 0 };
+ std::size_t m = 0;
+ while( ( m < k ) && ! Q.empty() ) {
+  std::pop_heap( Q.begin() , Q.end() , worse );
+  const std::size_t i = Q.back();
+  Q.pop_back();
+  ++m;
+  if constexpr( std::is_void_v< std::invoke_result_t< F & , const Entry & > > )
+   f( std::as_const( f_A[ i ] ) );
+  else if( ! f( std::as_const( f_A[ i ] ) ) )
+   break;
+  for( std::size_t c = D * i + 1 ; ( c <= D * i + D ) && ( c < n ) ; ++c ) {
+   Q.push_back( c );
+   std::push_heap( Q.begin() , Q.end() , worse );
+   }
+  }
+ return( m );
+ }
+
+template< class K , unsigned D , class P , class A >
 void IndexedDaryHeap< K , D , P , A >::reset( int n )
 {
  ADS_PRE( n >= 0 );

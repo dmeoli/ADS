@@ -108,8 +108,11 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <concepts>
 #include <memory>
+#include <span>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -185,6 +188,44 @@ void radixSortBy( Store && A , K key );
 /// `radixSortBy()` above on a vector
 template< class T , class K >
 void radixSortBy( std::vector< T > & A , K key );
+
+/// the LSD radix sort of the unsigned keys \f$ k \f$, stable, the same
+/// permutation applied to each array of \f$ v \f$ (the structure of
+/// arrays, e.g., the hashes and the operators of the records of a search):
+/// the bytes in which some keys differ are found and counted in one sweep,
+/// as in `radixSort()`, and each pass scatters the keys and every array by
+/// the byte of the key into buffers of their own, so that a pass moves
+/// \f$ n \f$ keys and \f$ n \f$ items of each array and never a record
+/// of all of them; \f$ O( w n ) \f$ time for keys of \f$ w \f$ bytes and
+/// \f$ n \f$ items of buffer per array
+///
+/// In pseudocode (the LSD radix sort of Cormen, Leiserson, Rivest and
+/// Stein, section 8.3, on bytes, beyond the book), \f$ b_j( x ) \f$ the
+/// byte \f$ j \f$ of \f$ x \f$:
+/// \f[
+/// \class{pseudocode}{\begin{array}{r@{\quad}l}
+/// 1 & \textbf{procedure}\ \mathrm{radixSortSoA}( k , v_1 , \ldots ,
+///     v_m ) \cr
+/// 2 & \quad D \gets \text{the bytes } j \text{ in which some two keys }
+///     \text{differ};\ \text{count the bytes } b_j( k_i ) \text{ for all }
+///     j \in D \cr
+/// 3 & \quad \textbf{foreach}\ j \in D \text{ in increasing order}
+///     \ \textbf{do} \cr
+/// 4 & \qquad \textbf{for}\ i \gets 0\ \textbf{to}\ n - 1\ \textbf{do}
+///     \ p \gets \mathit{next}[ b_j( k_i ) ]{+}{+};\ k'_p \gets k_i;
+///     \ v'_{1,p} \gets v_{1,i};\ \ldots;\ v'_{m,p} \gets v_{m,i} \cr
+/// 5 & \qquad ( k , v ) \leftrightarrow ( k' , v' ) \cr
+/// 6 & \quad \textbf{if}\ |D| \text{ is odd}\ \textbf{then}\ \text{move }
+///     k' , v' \text{ back}
+/// \end{array}}
+/// \f]
+/// \pre each array of \f$ v \f$ has as many items as \f$ k \f$, of a type
+///      that is made by default and moved
+/// \post \f$ k \f$ is sorted, equal keys in their former order, and the
+///       item \f$ i \f$ of each array is the one that went with the key
+///       \f$ i \f$
+template< std::unsigned_integral K , class... V >
+void radixSortSoA( std::span< K > k , std::span< V >... v );
 
 /// the groups that americanFlagSort() leaves to a sort by comparisons are
 /// those of fewer items than this: many with the vector registers, whose

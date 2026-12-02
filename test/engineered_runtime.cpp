@@ -58,6 +58,7 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <queue>
 #include <random>
 #include <set>
@@ -1842,6 +1843,107 @@ ADS_TEST( "stealing-frontier-bound" )
 int main( int argc , char ** argv )
 {
  return( ADS::test::main( argc , argv ) );
+ }
+
+// pending() and retained() on the mesh of capacity 2, as the pushes, the
+// flushes and the polls change them: the messages in the outboxes, and an
+// outbox that a refused push left; flushAt() with a batch larger and then
+// smaller than that of the mailbox, each message received once, and the
+// end detected
+ADS_TEST( "mailbox-retained" )
+{
+ Mailbox< std::uint64_t > mb( 2 , 4 , std::size_t( 2 ) );
+ std::uint64_t got = 0;
+ auto take = [ & ]( std::uint64_t && ) { ++got; };
+ CHECK( ( mb.pending( 0 ) == 0 ) && ! mb.retained( 0 ) );
+ for( std::uint64_t k = 0 ; k < 3 ; ++k )
+  mb.send( 0 , 1 , k );
+ CHECK( ( mb.pending( 0 ) == 3 ) && ! mb.retained( 0 ) );
+ mb.send( 0 , 1 , 3 );  // a push of 4, of which the channel takes 2
+ CHECK( ( mb.sent( 0 ) == 2 ) && ( mb.pending( 0 ) == 2 ) );
+ CHECK( mb.retained( 0 ) && ! mb.retained( 1 ) );
+ CHECK( ! mb.flush( 0 ) && mb.retained( 0 ) );  // the channel is full
+ CHECK( mb.poll( 1 , take ) == 2 );
+ CHECK( mb.flush( 0 ) && ( mb.pending( 0 ) == 0 ) && ! mb.retained( 0 ) );
+ CHECK( mb.poll( 1 , take ) == 2 );
+ mb.flushAt( 0 , 1 , 8 );  // a batch of 8 from now on
+ for( std::uint64_t k = 10 ; k < 17 ; ++k )
+  mb.send( 0 , 1 , k );
+ CHECK( ( mb.pending( 0 ) == 7 ) && ( mb.sent( 0 ) == 4 ) );
+ CHECK( ! mb.retained( 0 ) );
+ mb.send( 0 , 1 , 17 );  // the eighth: a push of which 2 are taken
+ CHECK( ( mb.sent( 0 ) == 6 ) && ( mb.pending( 0 ) == 6 ) &&
+	mb.retained( 0 ) );
+ mb.flushAt( 0 , 1 , 1 );  // the next push one message later
+ CHECK( mb.pending( 0 ) == 6 );
+ mb.send( 0 , 1 , 18 );  // a push refused whole
+ CHECK( ( mb.sent( 0 ) == 6 ) && ( mb.pending( 0 ) == 7 ) &&
+	mb.retained( 0 ) );
+ int rounds = 0;
+ while( ! mb.flush( 0 ) ) {
+  CHECK( mb.poll( 1 , take ) == 2 );
+  ++rounds;
+  }
+ CHECK( ( rounds == 4 ) && ( mb.sent( 0 ) == 13 ) );
+ CHECK( ( mb.pending( 0 ) == 0 ) && ! mb.retained( 0 ) );
+ CHECK( mb.poll( 1 , take ) == 1 );
+ CHECK( ! mb.quiescent( 0 ) );  // passive, the worker 1 still active
+ CHECK( mb.quiescent( 1 ) && mb.quiescent( 0 ) && mb.terminated() );
+ CHECK( ( got == 13 ) && ( mb.received( 1 ) == 13 ) );
+ CHECK_THROWS( ( void )mb.pending( 2 ) , contract_violation );
+ CHECK_THROWS( ( void )mb.retained( 2 ) , contract_violation );
+ CHECK_THROWS( mb.flushAt( 0 , 1 , 0 ) , contract_violation );
+ CHECK_THROWS( mb.flushAt( 0 , 2 , 1 ) , contract_violation );
+ }
+
+// pop( i , choose ) on every executor, the victim the worker of least
+// peekBound() or one at random when no worker publishes a bound: every
+// node of the random tree once, and the end; peekBound() of a worker that
+// has taken no pair, and of one whose queue is empty
+ADS_TEST( "stealing-frontier-choose" )
+{
+ onEach( []( auto & ex ) {
+  const std::size_t p = workersOf( ex );
+  for( std::uint64_t seed : { 3 , 4 } ) {
+   const std::uint32_t d = 12;
+   Frontier F( p , seed );
+   CHECK( ! F.peekBound( 0 ) );
+   F.push( 0 , 0 , Node{ seed , 0 } );
+   std::atomic< std::uint64_t > popped{ 0 } , sum{ 0 };
+   F.run( ex , [ & ]( std::size_t i ) {
+    const auto choose = [ & ]( std::size_t me ) {
+     std::size_t best = F.workers();  // one at random if none
+     std::optional< std::uint64_t > b;
+     for( std::size_t v = 0 ; v < F.workers() ; ++v )
+      if( v != me )
+       if( const auto x = F.peekBound( v ); x && ( ! b || ( *x < *b ) ) ) {
+	b = x;
+	best = v;
+        }
+     return( best );
+     };
+    std::uint64_t n = 0 , s = 0;
+    while( auto e = F.pop( i , choose ) ) {
+     ++n;
+     s += mix( e->item.key );
+     children( e->item , d , seed , [ & ]( Node v ) {
+      F.push( i , e->key + 1 + ( v.key & 63 ) , v );
+      } );
+     }
+    popped.fetch_add( n );
+    sum.fetch_add( s );
+    } );
+   CHECK( F.terminated() && ! F.stopped() );
+   CHECK( popped.load() == treeSize( d , seed ) );
+   CHECK( sum.load() == treeSum( d , seed ) );
+   for( std::size_t v = 0 ; v < p ; ++v )
+    CHECK( ! F.peekBound( v ) );  // every queue empty
+   }
+  } );
+ Frontier F( 2 );
+ CHECK_THROWS( ( void )F.peekBound( 2 ) , contract_violation );
+ CHECK_THROWS( F.pop( 2 , []( std::size_t ) { return( 0 ); } ) ,
+	       contract_violation );
  }
 
 /*--------------------------------------------------------------------------*/

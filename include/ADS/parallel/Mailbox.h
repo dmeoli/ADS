@@ -325,7 +325,9 @@ class Mailbox
    w = std::make_unique< Worker >();
    w->out.resize( p );
    w->next.assign( p , batch );
+   w->batch.assign( p , batch );
    w->listed.assign( p , 0 );
+   w->refused.assign( p , 0 );
    if constexpr( coalescing )
     w->slots.resize( p );
    }
@@ -679,9 +681,11 @@ class Mailbox
    if constexpr( coalescing )
     w.slots[ to ].clear();
    w.listed[ to ] = 0;
-   w.next[ to ] = f_batch;
+   w.refused[ to ] = 0;
+   w.next[ to ] = w.batch[ to ];
    }
   w.dirty.clear();
+  w.held = 0;
   return( n + f_ch.drain( me , [ & ]( Msg && x ) { f( std::move( x ) ); } ) );
   }
 
@@ -722,6 +726,63 @@ class Mailbox
   return( f_worker[ me ]->received );
   }
 
+ /// the messages in the outboxes of `me`, sent and not yet pushed, in
+ /// \f$ O( d ) \f$ time for the \f$ d \f$ outboxes that `me` has written
+ /// since they were last empty
+ /// \pre `me` is a worker; only `me` calls it, or no worker calls the
+ ///      mailbox
+ [[nodiscard]] std::size_t pending( std::size_t me ) const {
+  ADS_PRE( me < size() );
+  const Worker & w = *f_worker[ me ];
+  std::size_t n = 0;
+  for( const std::size_t to : w.dirty )
+   n += w.out[ to ].size();
+  return( n );
+  }
+
+ /// whether some outbox of `me` holds messages that its last push left
+ /// there, a channel having refused them; \f$ O( 1 ) \f$, a count that
+ /// only the pushes change, so that a worker asks it at each turn of its
+ /// loop and expands nothing while it holds (e.g., while its receivers do
+ /// not run, more workers than cores), polling and flushing instead
+ /// \pre `me` is a worker; only `me` calls it, or no worker calls the
+ ///      mailbox
+ [[nodiscard]] bool retained( std::size_t me ) const {
+  ADS_PRE( me < size() );
+  return( f_worker[ me ]->held > 0 );
+  }
+
+ /// the batch of the outbox of `me` for `to` set to \f$ n \f$: from now on
+ /// it is pushed when it holds \f$ n \f$ messages more than a push left in
+ /// it, and at once if it holds as many already, so that a policy that
+ /// merges keeps a message open to the merges for longer (or shorter)
+ /// than `batch`; the batch stays across `rearm()` and `leftovers()`
+ ///
+ /// In pseudocode (beyond the book), \f$ b_{\mathit{to}} \f$ the batch
+ /// of the outbox, at first \f$ \mathit{batch} \f$:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{procedure}\ \mathrm{flushAt}( \mathit{me} , \mathit{to} ,
+ ///     n ) \cr
+ /// 2 & \quad N_{\mathit{to}} \gets N_{\mathit{to}} - b_{\mathit{to}} + n;
+ ///     \ b_{\mathit{to}} \gets n \cr
+ /// 3 & \quad \textbf{if}\ |O_{\mathit{to}}| \ge N_{\mathit{to}}
+ ///     \ \textbf{and not stopped then}\ \mathrm{push}( \mathit{me} ,
+ ///     \mathit{to} )
+ /// \end{array}}
+ /// \f]
+ /// and line 7 of \f$ \mathrm{push} \f$ sets \f$ N_{\mathit{to}} \gets
+ /// |O_{\mathit{to}}| + b_{\mathit{to}} \f$.
+ /// \pre `me` and `to` are workers, \f$ n \ge 1 \f$; only `me` calls it
+ void flushAt( std::size_t me , std::size_t to , std::size_t n ) {
+  ADS_PRE( ( me < size() ) && ( to < size() ) && ( n >= 1 ) );
+  Worker & w = *f_worker[ me ];
+  w.next[ to ] = w.next[ to ] - w.batch[ to ] + n;
+  w.batch[ to ] = n;
+  if( ( w.out[ to ].size() >= w.next[ to ] ) && ! stopped() )
+   push( me , to );
+  }
+
  /// the channels underneath
  [[nodiscard]] Ch & channels( void ) { return( f_ch ); }
 
@@ -735,7 +796,11 @@ class Mailbox
  {
   std::vector< std::vector< Msg > > out;  ///< the outboxes
   std::vector< std::size_t > next;        ///< the size of the next push
+  std::vector< std::size_t > batch;       ///< the batch of each outbox
   std::vector< char > listed;             ///< whether in dirty
+  std::vector< char > refused;            ///< whether its last push left
+					  ///< messages in it
+  std::size_t held = 0;                   ///< the outboxes refused
   std::vector< std::size_t > dirty;       ///< those that may not be empty
   bool active = true;                     ///< holds an activity of C
   std::uint64_t sent = 0;                 ///< the messages pushed
@@ -813,7 +878,15 @@ class Mailbox
     if( ! w.slots[ to ].empty() )
      w.slots[ to ].clear();
    }
-  w.next[ to ] = o.size() + f_batch;
+  const char r = j < k ? 1 : 0;  // a part refused, left in the outbox
+  if( r != w.refused[ to ] ) {
+   w.refused[ to ] = r;
+   if( r )
+    ++w.held;
+   else
+    --w.held;
+   }
+  w.next[ to ] = o.size() + w.batch[ to ];
   }
 
  Ch f_ch;                                            ///< the channels

@@ -53,7 +53,9 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <list>
 #include <random>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -1838,6 +1840,112 @@ ADS_TEST( "fsst" )
 int main( int argc , char ** argv )
 {
  return( ADS::test::main( argc , argv ) );
+ }
+
+// the cursor of Elias-Fano from the first item and from every place, for
+// sizes around 64 and universes from 1 to that of 64 bits, against the
+// items; the constructors from a span and from the iterators of a list,
+// the same codes as from a vector, for both kinds of inventory; a cursor
+// past the end
+ADS_TEST( "elias-fano-cursor" )
+{
+ std::mt19937_64 g( 11 );
+ for( std::size_t n : { 0 , 1 , 2 , 63 , 64 , 65 , 1000 } )
+  for( std::uint64_t u : { std::uint64_t( 1 ) , std::uint64_t( 100 ) ,
+			   std::uint64_t( 1 ) << 20 , ~std::uint64_t( 0 ) } ) {
+   std::vector< std::uint64_t > x( n );
+   for( auto & y : x )
+    y = g() % u;
+   std::sort( x.begin() , x.end() );
+   const EliasFano e( x , u );
+   std::vector< std::uint64_t > y;
+   for( auto c = e.cursor() ; c.valid() ; ++c )
+    y.push_back( *c );
+   CHECK( y == x );
+   for( std::size_t i = 0 ; i <= n ; i += 1 + n / 7 ) {
+    auto c = e.cursor( i );
+    CHECK( c.index() == i );
+    if( i < n ) {
+     CHECK( c.value() == x[ i ] );
+     c.next();
+     CHECK( ( c.index() == i + 1 ) &&
+	    ( ( i + 1 == n ) ? ! c.valid() : ( c.value() == x[ i + 1 ] ) ) );
+     }
+    else
+     CHECK( ! c.valid() );
+    }
+   const EliasFano s( std::span< const std::uint64_t >( x ) , u );
+   CHECK( ( s.decode() == x ) && ( s.codeBits() == e.codeBits() ) );
+   const std::list< std::uint64_t > L( x.begin() , x.end() );
+   const EliasFano t( L.begin() , L.end() , u );
+   CHECK( ( t.decode() == x ) && ( t.lowWidth() == e.lowWidth() ) );
+   const LazyEliasFano z( std::span< const std::uint64_t >( x ) , u );
+   CHECK( z.decode() == x );
+   if( n > 0 )
+    CHECK( EliasFano( std::span< const std::uint64_t >( x ) ).universe() ==
+	   x.back() + 1 );
+   }
+ const EliasFano e( std::vector< std::uint64_t >{ 1 , 2 } );
+ CHECK_THROWS( ( void )e.cursor( 3 ) , contract_violation );
+ }
+
+// Elias-Fano of the items of 128 bits: universes of 2^1 to 2^127 and the
+// largest of 128 bits, sizes around 64, so that the low bits of an item
+// are fewer than 64, 64 or more, up to 128 in two fields; access(),
+// nextGEQ() and contains() against the items and against probes at
+// random, the cursor, the default universe; the codes of items of 64 bits
+// equal to those of EliasFano
+ADS_TEST( "elias-fano-wide" )
+{
+ std::mt19937_64 g( 13 );
+ const Word128 top( ~std::uint64_t( 0 ) , ~std::uint64_t( 0 ) );
+ for( int ub : { 1 , 63 , 64 , 65 , 80 , 127 , 128 } )
+  for( std::size_t n : { 1 , 2 , 64 , 65 , 500 } ) {
+   const Word128 u = ub == 128 ? top : Word128( 1 ) << ub;
+   std::vector< Word128 > x( n );
+   for( auto & y : x ) {
+    const Word128 r( g() , g() );
+    y = ub == 128 ? r : ( r & ( u - Word128( 1 ) ) );
+    if( y == top )
+     y = top - Word128( 1 );
+    }
+   std::sort( x.begin() , x.end() );
+   const WideEliasFano e( x , u );
+   CHECK( ( e.size() == n ) && ( e.universe() == u ) && ( e.decode() == x ) );
+   CHECK( e.lowWidth() <= 128 );
+   std::size_t i = 0;
+   for( auto c = e.cursor() ; c.valid() ; ++c , ++i )
+    CHECK( ( *c == x[ i ] ) && ( e.access( i ) == x[ i ] ) );
+   for( std::size_t j = 0 ; j < n ; j += 1 + n / 9 ) {
+    const std::size_t lb = std::size_t(
+      std::lower_bound( x.begin() , x.end() , x[ j ] ) - x.begin() );
+    CHECK( ( e.nextGEQ( x[ j ] ) == lb ) && e.contains( x[ j ] ) );
+    }
+   for( int k = 0 ; k < 20 ; ++k ) {
+    Word128 z( g() , g() );
+    if( ub < 128 )
+     z = z & ( u - Word128( 1 ) );
+    const std::size_t lb =
+      std::size_t( std::lower_bound( x.begin() , x.end() , z ) - x.begin() );
+    CHECK( e.nextGEQ( z ) == lb );
+    }
+   CHECK( e.nextGEQ( u ) == n );
+   }
+ const std::vector< Word128 > w{ Word128( 5 , 7 ) , Word128( ~0ull , 3 ) };
+ const WideEliasFano big( w , top );
+ CHECK( ( big.lowWidth() > 64 ) && ( big.decode() == w ) );
+ CHECK( WideEliasFano( w ).universe() == Word128( ~0ull , 4 ) );
+ std::vector< std::uint64_t > a( 300 );
+ for( auto & y : a )
+  y = g() % 100000;
+ std::sort( a.begin() , a.end() );
+ const std::vector< Word128 > b( a.begin() , a.end() );
+ const EliasFano ea( a , 100000 );
+ const WideEliasFano eb( b , Word128( 100000 ) );
+ CHECK( ( ea.codeBits() == eb.codeBits() ) &&
+	( ea.lowWidth() == eb.lowWidth() ) );
+ for( std::size_t k = 0 ; k < a.size() ; ++k )
+  CHECK( eb.access( k ) == Word128( ea.access( k ) ) );
  }
 
 /*--------------------------------------------------------------------------*/

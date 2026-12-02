@@ -48,7 +48,9 @@
  *   which lets the compiler vectorize its loop;
  * - `parallelReduce( ex , first , last , id , f , op )`, the reduction of
  *   the blocks by `f( lo , hi )` into partial results, combined by
- *   \f$ \oplus \f$ (`op`) in the order of the blocks;
+ *   \f$ \oplus \f$ (`op`) in the order of the blocks, and
+ *   `parallelForMin( ex , first , last , id , f )`, the loop of the calls
+ *   `f( i )` with the least of their values and its first index;
  * - `parallelInclusiveScan()` and `parallelExclusiveScan()`, the prefix
  *   sums by an associative \f$ \oplus \f$, in one pass over the memory.
  *
@@ -138,6 +140,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <mutex>
@@ -416,6 +419,36 @@ template< Executor E , class T , class F , class Op >
 				T id , F && f , Op op ,
 				std::size_t grain = kGrain ,
 				std::size_t blocks = kBlocks );
+
+/// the calls `f( i )` for each \f$ i \in [ \mathit{first} , \mathit{last} )
+/// \f$, in parallel, each giving a value \f$ v_i \f$, and the least of the
+/// values by `less` with the least index that gives it: \f$ ( v_j , j )
+/// \f$ for the least \f$ j \f$ such that no \f$ v_i \f$ is less than
+/// \f$ v_j \f$ and \f$ v_j \f$ is less than `id`, or \f$ ( \mathit{id} ,
+/// \mathit{last} ) \f$ if there is none; the same result on every executor,
+/// as `parallelReduce()`, whose blocks it takes (e.g., the leaves of a
+/// tree of a search repaired in parallel, each call repairing one and
+/// giving its value, the least of which is the new incumbent)
+///
+/// In pseudocode (beyond the book), \f$ \prec \f$ the order `less`:
+/// \f[
+/// \class{pseudocode}{\begin{array}{r@{\quad}l}
+/// 1 & \textbf{function}\ \mathrm{parallelForMin}( \mathit{ex} ,
+///     \mathit{first} , \mathit{last} , \mathit{id} , f , \prec ) \cr
+/// 2 & \quad \textbf{return}\ \mathrm{parallelReduce}( \mathit{ex} ,
+///     \mathit{first} , \mathit{last} , ( \mathit{id} , \mathit{last} ) ,
+///     ( \mathit{lo} , \mathit{hi} ) \mapsto \text{the first least } ( f( i
+///     ) , i ) \text{ of } [ \mathit{lo} , \mathit{hi} ) , \cr
+/// & \qquad ( a , b ) \mapsto b\ \textbf{if}\ b.v \prec a.v
+///     \ \textbf{else}\ a )
+/// \end{array}}
+/// \f]
+/// \pre `less` is a strict weak order
+template< Executor E , class T , class F , class Less = std::less<> >
+[[nodiscard]] std::pair< T , std::size_t >
+parallelForMin( E & ex , std::size_t first , std::size_t last , T id , F && f ,
+		Less less = Less() , std::size_t grain = kGrain ,
+		std::size_t blocks = kBlocks );
 
 /// the inclusive prefixes
 /// \f$ y[ i ] = \mathit{init} \oplus x[ 0 ] \oplus \cdots \oplus x[ i ] \f$

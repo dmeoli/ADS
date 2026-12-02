@@ -54,73 +54,99 @@ inline std::uint64_t edgeKey( int u , int v )
  return( ( std::uint64_t( std::uint32_t( u ) ) << 32 ) | std::uint32_t( v ) );
  }
 
+/// the weight of the edge of \f$ e \f$ before it, none if it was absent
+template< class W >
+std::optional< W > edgeBefore( const GraphEvent< W > & e )
+{
+ if( const auto * x = std::get_if< EdgeDeleted< W > >( &e ) )
+  return( x->w );
+ if( const auto * x = std::get_if< WeightChanged< W > >( &e ) )
+  return( x->from );
+ return( std::nullopt );
+ }
+
+/// the weight of the edge of \f$ e \f$ after it, none if it is absent
+template< class W >
+std::optional< W > edgeAfter( const GraphEvent< W > & e )
+{
+ if( const auto * x = std::get_if< EdgeInserted< W > >( &e ) )
+  return( x->w );
+ if( const auto * x = std::get_if< WeightChanged< W > >( &e ) )
+  return( x->to );
+ return( std::nullopt );
+ }
+
+/// the event of the edge \f$ ( u , v ) \f$ from the weight \f$ b \f$
+/// to the weight \f$ a \f$ (none for an absent edge), by (8) of
+/// \ref theory_graph_dynamic, nothing if the two are the same
+template< class W >
+std::optional< GraphEvent< W > > edgeEvent( int u , int v ,
+					    const std::optional< W > & b ,
+					    const std::optional< W > & a )
+{
+ if( ! b && a )
+  return( GraphEvent< W >( EdgeInserted< W >{ u , v , *a } ) );
+ if( b && ! a )
+  return( GraphEvent< W >( EdgeDeleted< W >{ u , v , *b } ) );
+ if( b && a && ! sameWeight( *b , *a ) )
+  return( GraphEvent< W >( WeightChanged< W >{ u , v , *b , *a } ) );
+ return( std::nullopt );
+ }
+
 }  // end( namespace detail )
 
 template< class W >
 std::vector< GraphEvent< W > >
 coalesce( std::span< const GraphEvent< W > > E )
 {
- // the state of an edge before its first event and after its last one
- struct Net
- {
-  int u , v;
-  std::optional< W > before , after;
+ using Event = GraphEvent< W >;
+ // the events of an edge composed by its state before the first and
+ // after the last, by coalesceByKey(); those on the nodes kept in place
+ const auto key = []( const Event & e ) -> std::optional< std::uint64_t > {
+  const auto [ u , v ] = endsOf( e );
+  if( u < 0 )
+   return( std::nullopt );
+  return( detail::edgeKey( u , v ) );
   };
- std::vector< Net > nets;
- nets.reserve( E.size() );
- // the net state of each edge, by the key of the edge; the nodes born and
- // gone, by their names (no node allocated per key)
- FlatHashTable< std::uint64_t , std::size_t > at( E.size() );
+ const auto compose = []( const Event & y ,
+			  const Event & x ) -> std::optional< Event > {
+  const auto [ u , v ] = endsOf( y );
+  return( detail::edgeEvent< W >( u , v , detail::edgeBefore( y ) ,
+				   detail::edgeAfter( x ) ) );
+  };
+ const std::vector< Event > N =
+   mod::coalesceByKey< GraphModifications< W > >( E , key , compose );
+
+ // the nodes born and gone, by their names (no node allocated per key)
  std::vector< int > ins , del;
  FlatHashTable< int , bool > born;
  FlatHashTable< int , bool > gone;
- for( const auto & e : E ) {
+ for( const auto & e : N ) {
   if( const auto * x = std::get_if< NodeInserted >( &e ) ) {
    ins.push_back( x->u );
    born.insert( x->u , true );
-   continue;
    }
-  if( const auto * x = std::get_if< NodeDeleted >( &e ) ) {
+  else if( const auto * x = std::get_if< NodeDeleted >( &e ) ) {
    if( born.contains( x->u ) )
     gone.insert( x->u , true );  // inserted and deleted: no trace
    else
     del.push_back( x->u );
-   continue;
    }
-  const auto [ u , v ] = endsOf( e );
-  std::optional< W > before , after;
-  if( const auto * x = std::get_if< EdgeInserted< W > >( &e ) )
-   after = x->w;
-  else if( const auto * x = std::get_if< EdgeDeleted< W > >( &e ) )
-   before = x->w;
-  else {
-   const auto & c = std::get< WeightChanged< W > >( e );
-   before = c.from;
-   after = c.to;
-   }
-  const auto [ slot , fresh ] =
-    at.try_emplace( detail::edgeKey( u , v ) , nets.size() );
-  if( fresh )
-   nets.push_back( { u , v , before , after } );
-  else
-   nets[ *slot ].after = after;
   }
 
- std::vector< GraphEvent< W > > out;
- out.reserve( ins.size() + nets.size() + del.size() );
+ std::vector< Event > out;
+ out.reserve( N.size() );
  for( int u : ins )
   if( ! gone.contains( u ) )
    out.emplace_back( NodeInserted{ u } );
- for( const auto & x : nets ) {
-  if( gone.contains( x.u ) || gone.contains( x.v ) )
+ for( const auto & e : N ) {
+  const auto [ u , v ] = endsOf( e );
+  if( ( u < 0 ) || gone.contains( u ) || gone.contains( v ) )
    continue;
-  if( ! x.before && x.after )
-   out.emplace_back( EdgeInserted< W >{ x.u , x.v , *x.after } );
-  else if( x.before && ! x.after )
-   out.emplace_back( EdgeDeleted< W >{ x.u , x.v , *x.before } );
-  else if( x.before && x.after && ! detail::sameWeight( *x.before ,
-							*x.after ) )
-   out.emplace_back( WeightChanged< W >{ x.u , x.v , *x.before , *x.after } );
+  if( const auto * c = std::get_if< WeightChanged< W > >( &e ) )
+   if( detail::sameWeight( c->from , c->to ) )
+    continue;  // a touch
+  out.push_back( e );
   }
  for( int u : del )
   out.emplace_back( NodeDeleted{ u } );

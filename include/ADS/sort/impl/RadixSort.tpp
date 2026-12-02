@@ -507,6 +507,73 @@ void radixSortBy( Store && A , K key )
   } ) );
  }
 
+template< std::unsigned_integral K , class... V >
+void radixSortSoA( std::span< K > k , std::span< V >... v )
+{
+ const std::size_t n = k.size();
+ ADS_PRE( ( ( v.size() == n ) && ... ) );
+ if( n < 2 )
+  return;
+ K diff = 0;  // the bits in which some key differs from the first one
+ for( std::size_t i = 1 ; i < n ; ++i )
+  diff |= K( k[ i ] ^ k[ 0 ] );
+ int D[ sizeof( K ) ];
+ int d = 0;
+ for( int j = 0 ; j < int( sizeof( K ) ) ; ++j )
+  if( ( diff >> ( 8 * j ) ) & 0xFF )
+   D[ d++ ] = j;
+ if( d == 0 )
+  return;
+ // the counts of all the passes, in one sweep
+ std::vector< std::array< std::size_t , 256 > > C( std::size_t( d ) );
+ for( auto & c : C )
+  c.fill( 0 );
+ for( std::size_t i = 0 ; i < n ; ++i )
+  for( int t = 0 ; t < d ; ++t )
+   ++C[ std::size_t( t ) ][ ( k[ i ] >> ( 8 * D[ t ] ) ) & 0xFF ];
+ std::vector< K > kb( n );
+ std::tuple< std::vector< V >... > vb( std::vector< V >( n )... );
+ K * ks = k.data();
+ K * kd = kb.data();
+ auto vs = std::make_tuple( v.data()... );
+ auto vd = std::apply(
+   []( auto &... b ) { return( std::make_tuple( b.data()... ) ); } , vb );
+ for( int t = 0 ; t < d ; ++t ) {
+  std::array< std::size_t , 256 > & next = C[ std::size_t( t ) ];
+  std::size_t sum = 0;
+  for( std::size_t & c : next ) {
+   const std::size_t x = c;
+   c = sum;
+   sum += x;
+   }
+  const int sh = 8 * D[ t ];
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   const std::size_t p = next[ ( ks[ i ] >> sh ) & 0xFF ]++;
+   kd[ p ] = ks[ i ];
+   std::apply(
+     [ & ]( auto *... s ) {
+      std::apply(
+	[ & ]( auto *... e ) { ( ( e[ p ] = std::move( s[ i ] ) ) , ... ); } ,
+	vd );
+      } ,
+     vs );
+   }
+  std::swap( ks , kd );
+  std::swap( vs , vd );
+  }
+ if( d % 2 ) {  // the result in the buffers: back to the arrays
+  std::copy( ks , ks + n , k.data() );
+  std::apply(
+    [ & ]( auto *... s ) {
+     std::apply( [ & ]( auto *... e ) { ( std::move( s , s + n , e ) ,
+					  ... ); } ,
+		 std::make_tuple( v.data()... ) );
+     } ,
+    vs );
+  }
+ ADS_AUDIT( std::is_sorted( k.begin() , k.end() ) );
+ }
+
 template< SortStore Store , RadixKey T >
 void americanFlagSort( Store && A )
 {
