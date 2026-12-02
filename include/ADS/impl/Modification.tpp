@@ -996,17 +996,18 @@ coalesceBlocks( std::span< const variant_t< L > > B )
  static_assert( Tags::size < SELF , "ADS: too many tags of inner blocks" );
  // the tag (its position in Tags, SELF if none) and the index of an event
  auto where = []( const Var & x ) -> std::pair< std::size_t , std::size_t > {
+  using Where = std::pair< std::size_t , std::size_t >;
   return( std::visit(
-    []( const auto & e ) -> std::pair< std::size_t , std::size_t > {
+    []( const auto & e ) -> Where {
      using E = std::decay_t< decltype( e ) >;
      if constexpr( inner_v< E > ) {
       std::size_t at = 0;
       if constexpr( indexed_v< typename E::tag > )
        at = e.at;
-      return( { index_v< typename E::tag , Tags > , at } );
+      return( Where( index_v< typename E::tag , Tags > , at ) );
       }
      else
-      return( { SELF , 0 } );
+      return( Where( SELF , 0 ) );
      } ,
     x ) );
   };
