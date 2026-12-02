@@ -2073,6 +2073,8 @@ engineered_blocks  mod-tree-throw      osservatore che lancia
 engineered_blocks  mod-tree-translate  traduzione accanto al rilancio
 engineered_blocks  mod-tree-reopt      cammini minimi su un blocco interno
 engineered_blocks  mod-tree-frontier   TableHeap su un blocco interno
+engineered_blocks  mod-tree-steps      un evento a ogni passo, nessun costo
+engineered_blocks  mod-tree-dynamic    gerarchia di classi tradotta per regole
 
 # the structures that tell their changes and the aggregates they feed,
 # beyond the book

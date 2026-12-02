@@ -2,35 +2,36 @@
 /*----------------------------- File zerocost.h ----------------------------*/
 /*--------------------------------------------------------------------------*/
 /** @file
- * The variants of the check of zero cost [see zerocost.py], shared by its
- * two translation units, zerocost.cpp (counted by callgrind) and
- * zerocost_asm.cpp (disassembled): the same change of a structure written
- * on the plain structure and on the structure that tells its changes, with
- * nobody listening, with a static observer that does not want the kind of
- * the change, with a static observer that counts the decreases, and with a
- * dynamic subject to which nobody is attached. The structures are
- * ArrayGraph (`setWeight()`), ListGraph (`insertEdge()` of an edge that is
- * there, i.e., a change of weight, and `insertEdge()` followed by
- * `deleteEdge()`), an array of keys written on the subject policies of
- * Modification.h with the pattern of the mutators of the library, GridGraph
- * (`setCost()`), whose plain variant is the grid with `NoObservers`, since
- * the grid had no change before its subject, ObservableArray (`set()`)
- * against a plain vector, IndexedDaryHeap (`update()`, `pop()` and
- * `push()`), whose plain variant is the heap with `NoObservers`, and
- * JoinTree (`insert()` of a new key and its `remove()`, `insert()` of a key
- * that is there, `assign()`), whose variant none is the tree of the default
- * policy, and the ObservableArray as the inner block of an outer structure
- * (`set()` through `Relay`), against the plain vector, with an outer
- * structure that has no observers, one whose static observer wants none
- * of the events of the array, one whose dynamic subject declares none of
- * them, one whose static observer counts the decreases, and one whose
- * dynamic subject has nobody attached. The variants on the subject
- * policies exist only when Modification.h does, and those of the heap, of
- * the array and of the tree only when their headers have them: with
- * `ZC_BEFORE` (the build on the headers of an older revision, see the
- * option --before of zerocost.py) only the heap and the tree with no
- * observer, and only the operations of that revision. The allocation paths of Arena and ObjectPool, with and
- * without their epochs, are counted by zerocost.cpp alone.
+ * The variants of the check of zero cost [see zerocost.py], shared by its two
+ * translation units, zerocost.cpp (counted by callgrind) and zerocost_asm.cpp
+ * (disassembled): the same change of a structure written on the plain
+ * structure and on the structure that tells its changes, with nobody
+ * listening, with a static observer that does not want the kind of the change,
+ * with a static observer that counts the decreases, and with a dynamic subject
+ * to which nobody is attached. The structures are ArrayGraph (`setWeight()`),
+ * ListGraph (`insertEdge()` of an edge that is there, i.e., a change of
+ * weight, and `insertEdge()` followed by `deleteEdge()`), an array of keys
+ * written on the subject policies of Modification.h with the pattern of the
+ * mutators of the library, GridGraph (`setCost()`), whose plain variant is the
+ * grid with `NoObservers`, since the grid had no change before its subject,
+ * ObservableArray (`set()`) against a plain vector, IndexedDaryHeap
+ * (`update()`, `pop()` and `push()`), whose plain variant is the heap with
+ * `NoObservers`, and JoinTree (`insert()` of a new key and its `remove()`,
+ * `insert()` of a key that is there, `assign()`), whose variant none is the
+ * tree of the default policy, and the ObservableArray as the inner block of an
+ * outer structure (`set()` through `Relay`), against the plain vector, with an
+ * outer structure that has no observers, one whose static observer wants none
+ * of the events of the array, one whose dynamic subject declares none of them,
+ * one whose static observer counts the decreases, and one whose dynamic
+ * subject has nobody attached, and a step of an algorithm that tells it (an
+ * event at each call, as the expansions of a search) with no observer and with
+ * `Static<>`, against the step with no event. The variants on the subject
+ * policies exist only when Modification.h does, and those of the heap, of the
+ * array and of the tree only when their headers have them: with `ZC_BEFORE`
+ * (the build on the headers of an older revision, see the option --before of
+ * zerocost.py) only the heap and the tree with no observer, and only the
+ * operations of that revision. The allocation paths of Arena and ObjectPool,
+ * with and without their epochs, are counted by zerocost.cpp alone.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -342,6 +343,41 @@ static_assert(
   std::is_empty_v<
     RArray< Outer< ADS::Static< OuterExcluding > > >::Subject > &&
   std::is_empty_v< RArray< OuterAlone< ADS::Dynamic<> > >::Subject > );
+/// an event of an algorithm at each of its steps, as a search tells each
+/// of its expansions to a monitor
+struct ZStep
+{
+ int u;        ///< the node
+ long long g;  ///< its cost
+ };
+
+/// an algorithm that tells each of its steps through the subject of the
+/// policy P
+template< class P >
+struct Stepper
+{
+ long long s = 0;  ///< what the steps add up
+ ADS_NO_UNIQUE_ADDRESS ADS::mod::SubjectMember< P , ADS::mod::list< ZStep > >
+   sub;  ///< the subject
+ void step( int u , long long g ) {
+  s += g;
+  if( sub.template wants< ZStep >() )
+   sub.tell( ZStep{ u , g } );
+  }
+ };
+
+/// the algorithm with no event
+struct PlainStepper
+{
+ long long s = 0;  ///< what the steps add up
+ void step( int , long long g ) { s += g; }
+ };
+
+static_assert(
+  std::is_empty_v<
+    ADS::mod::SubjectMember< ADS::NoObservers , ADS::mod::list< ZStep > > > &&
+  std::is_empty_v<
+    ADS::mod::SubjectMember< ADS::Static<> , ADS::mod::list< ZStep > > > );
 static_assert( sizeof( RArray< Outer< ADS::NoObservers > > ) ==
 	       sizeof( std::vector< int > ) );
 static_assert( sizeof( Heap ) == 2 * sizeof( std::vector< int > ) );

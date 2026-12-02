@@ -53,7 +53,9 @@
  * is empty when nobody may want them, while the batches of a tree are those
  * of its root, which coalesces the events of each block apart, in the order
  * of the first events of the blocks; `Unwrap` attaches an observer of an
- * inner structure to the outer one. `UndoLog` makes
+ * inner structure to the outer one. `DynamicTranslator` turns the objects
+ * of a hierarchy of classes with a virtual base into events by a table of
+ * rules, `Rebuilt` for the objects that no rule classifies. `UndoLog` makes
  * any structure with `apply()` undoable, and `Shadow` checks an incremental
  * observer against one that computes from scratch, and answers the queries
  * of `Capabilities.h` by the meet of those of the two observers.
@@ -147,6 +149,7 @@
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -2810,11 +2813,14 @@ struct NoObservers
 template< class... O >
 struct Static
 {
- /// the subject of a structure of the events `L`
+ /// the subject of a structure of the events `L`: that of `NoObservers`
+ /// when there is no observer, so that `Static<>` holds no member (no
+ /// buffer, no counter) and every test is false at compile time
  template< class L , class Obs = void >
- using bind =
+ using bind = std::conditional_t<
+   sizeof...( O ) == 0 , mod::detail::NoSubject< L > ,
    mod::detail::Subject< L , Obs , mod::detail::StaticSet< L , Obs , O... > ,
-			 mod::detail::NoSlots< L > >;
+			 mod::detail::NoSlots< L > > >;
  };
 
 /// observers attached at run time, the events those of the structure (or
@@ -3607,6 +3613,179 @@ class Shadow
  Counts f_counts;  ///< the counts
 
  };  // end( class Shadow )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- CLASS DynamicTranslator ------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace mod
+{
+
+/// \cond
+namespace detail
+{
+
+/// the test of a rule by `dynamic_cast`
+struct ByCast
+{ };
+
+}  // end( namespace detail )
+/// \endcond
+
+/// a rule of `DynamicTranslator`: an object of the dynamic class `D` is
+/// translated into the event `f( d )`; whether an object is a `D` is found
+/// by `dynamic_cast`, or by the test `is` of the object as its base (e.g., a
+/// type id of the client), after which it is reached by `static_cast`
+template< class D , class F , class Is = detail::ByCast >
+struct Rule
+{
+ ADS_NO_UNIQUE_ADDRESS Is is;  ///< the test, none for `dynamic_cast`
+ F f;                          ///< the translation
+
+ /// the object \f$ m \f$ as a `D`, null if it is not one
+ template< class Base >
+ [[nodiscard]] const D * match( const Base & m ) const {
+  if constexpr( std::is_same_v< Is , detail::ByCast > )
+   return( dynamic_cast< const D * >( &m ) );
+  else
+   return( bool( is( m ) ) ? static_cast< const D * >( &m ) : nullptr );
+  }
+ };
+
+/// the rule of the class `D`, found by `dynamic_cast`, translated by `f`
+template< class D , class F >
+[[nodiscard]] constexpr Rule< D , std::decay_t< F > > rule( F && f )
+{
+ return(
+   Rule< D , std::decay_t< F > >{ detail::ByCast() ,
+				  std::forward< F >( f ) } );
+ }
+
+/// the rule of the class `D`, found by the test `is` of the base,
+/// translated by `f`
+template< class D , class Is , class F >
+[[nodiscard]] constexpr Rule< D , std::decay_t< F > , std::decay_t< Is > >
+rule( Is && is , F && f )
+{
+ return( Rule< D , std::decay_t< F > , std::decay_t< Is > >{
+   std::forward< Is >( is ) , std::forward< F >( f ) } );
+ }
+
+}  // end( namespace mod )
+
+/// the translator of the objects of a hierarchy of classes with the base
+/// `Base` (e.g., the changes of another library, told as objects of a base
+/// with virtual members) into the events of the subject `S`, by the rules
+/// `R...` [see `mod::rule()`]: the first rule whose class the object has
+/// gives the event, of any kind of `S` (an event of an inner block too, with
+/// its concern, its role and its effects), and an object that no rule
+/// classifies gives `Fallback`, `Rebuilt` by default, after which an
+/// observer forgets what it knew; `ADS::batch( t )` opens a batch of `S`,
+/// so that the groups of the objects of the client are batches of `S`, and
+/// `translate( first , last )` translates a sequence in one batch. When
+/// nobody may listen to `S`, no event is built
+template< class Base , class S , class Fallback = mod::Rebuilt , class... R >
+class DynamicTranslator
+{
+
+ static_assert(
+   mod::contains_v< Fallback , typename S::modifications > ,
+   "ADS: the event of the objects that no rule classifies must be "
+   "an event of the subject" );
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// the translator into the subject \f$ s \f$, by the rules \f$ r \f$
+ explicit DynamicTranslator( S & s , R... r )
+     : f_s( &s ) , f_r( std::move( r )... ) { }
+
+ /// tells the event of \f$ m \f$: that of the first rule that classifies
+ /// it, `Fallback` if none
+ ///
+ /// In pseudocode (beyond the book), with \f$ ( D_j , f_j ) \f$ the rules
+ /// in their order and \f$ \mathit{s} \f$ the subject:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{procedure}\ \mathrm{translate}( m ) \cr
+ /// 2 & \quad \textbf{for}\ j \gets 1\ \textbf{to}\ k\ \textbf{do} \cr
+ /// 3 & \qquad \textbf{if}\ m \text{ is a } D_j\ \textbf{then}
+ ///     \ s.\mathrm{emit}( f_j( m ) );\ \textbf{return} \cr
+ /// 4 & \quad u \gets u + 1;\ s.\mathrm{emit}( \mathrm{Fallback} )
+ /// \end{array}}
+ /// \f]
+ void translate( const Base & m ) {
+  const bool done = std::apply(
+    [ & ]( const auto &... r ) { return( ( tryRule( r , m ) || ... ) ); } ,
+    f_r );
+  if( ! done ) {
+   ++f_unclassified;
+   tell( Fallback() );
+   }
+  }
+
+ /// translates the objects of \f$ [ \mathit{first} , \mathit{last} ) \f$
+ /// (or those they point to) in one batch of the subject
+ template< std::input_iterator I >
+ void translate( I first , I last ) {
+  auto b = ADS::batch( *this );
+  for( ; first != last ; ++first ) {
+   if constexpr( std::is_convertible_v< decltype( *first ) , const Base & > )
+    translate( static_cast< const Base & >( *first ) );
+   else
+    translate( static_cast< const Base & >( **first ) );
+   }
+  b.close();
+  }
+
+ /// the objects that no rule classified so far
+ [[nodiscard]] std::size_t unclassified( void ) const {
+  return( f_unclassified );
+  }
+
+ /// the subject, for `ADS::batch()`
+ [[nodiscard]] S & subject( void ) { return( *f_s ); }
+ /// the subject
+ [[nodiscard]] const S & subject( void ) const { return( *f_s ); }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ /// tells the event of \f$ m \f$ by the rule \f$ r \f$, if it classifies
+ /// it
+ template< class Rr >
+ bool tryRule( const Rr & r , const Base & m ) {
+  if( const auto * d = r.template match< Base >( m ) ) {
+   tell( r.f( *d ) );
+   return( true );
+   }
+  return( false );
+  }
+
+ /// tells \f$ e \f$, if someone may want it
+ template< class E >
+ void tell( const E & e ) {
+  static_assert( mod::contains_v< E , typename S::modifications > ,
+		 "ADS: a rule gives an event that the subject does not "
+		 "declare" );
+  if constexpr( S::template listened< E > )
+   f_s->emit( e );
+  }
+
+ S * f_s;                         ///< the subject
+ std::tuple< R... > f_r;          ///< the rules
+ std::size_t f_unclassified = 0;  ///< the objects of no rule
+
+ };  // end( class DynamicTranslator )
+
+/// the translator into the subject \f$ s \f$ of the objects of the base
+/// `Base`, by the rules \f$ r \f$, `Rebuilt` for the others
+template< class Base , class S , class... R >
+[[nodiscard]] DynamicTranslator< Base , S , mod::Rebuilt , R... >
+translator( S & s , R... r )
+{
+ return(
+   DynamicTranslator< Base , S , mod::Rebuilt , R... >( s ,
+							std::move( r )... ) );
+ }
 
 /*--------------------------------------------------------------------------*/
 

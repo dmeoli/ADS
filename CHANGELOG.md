@@ -37,6 +37,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to 1.19 of the manual (the later lemmas, algorithms and formulae of
   chapter 1 renumbered), and the tree of blocks in the theory of the
   modifications
+- `DynamicTranslator< Base , S , Fallback , R... >` and `translator()` of
+  `Modification.h`, the translator of the objects of a hierarchy of classes
+  with a virtual base (e.g., the changes of another library) into the
+  events of the subject `S` by a table of rules, `mod::Rule` and
+  `mod::rule< D >( f )` (the class found by `dynamic_cast`) or
+  `mod::rule< D >( is , f )` (by a test of the client on the base, e.g., a
+  type id), the first rule that classifies an object giving its event and
+  `Fallback`, `Rebuilt` by default, the others, with `unclassified()`, and
+  the groups of the client told as batches of `S` (`ADS::batch()` on the
+  translator, `translate( first , last )`); the events at each step of an
+  algorithm (e.g., the expansions of a search told to a monitor) through
+  `SubjectMember`, at no cost with `NoObservers` and `Static<>`; the tests
+  `engineered_blocks.mod-tree-steps` and `engineered_blocks.mod-tree-dynamic`,
+  the cells `modifications steps` of `bench-modifications`, the workload
+  `hook` of `bench/zerocost.py` checked by the CI, the exports in the
+  module `ads.advanced`, sections 1.13.2 and 1.13.3, Algorithm 1.9 and
+  Lemma 1.20 of the manual (the later lemmas and algorithms renumbered)
 - `bfsInsertArcs( ex , g , added , d )` of `ParallelGraph.h`, the
   distances of a visit in breadth brought up to date after the insertion of
   arcs, as a warm start that a program opts into and that costs nothing to
@@ -573,6 +590,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `Static<>`, the static policy with no observer, binds the subject of
+  `NoObservers`, which holds no member (no buffer, no counter of the
+  revisions), since nobody may listen to it
 - `checkpoint()`, `revertible()` and `rollback()` of `ObservedGraph` exist
   when its subject collects the events of its batches itself
   (`Subject::collects`, true for the subjects of the policies and false for

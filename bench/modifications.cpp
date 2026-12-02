@@ -35,6 +35,11 @@
  *   ("Relay depth 2 Static 1"), and with one observer attached at run time
  *   to the array alone ("Dynamic 1") and to the outer structure ("Relay
  *   Dynamic 1"), the last two also in batches of 256;
+ * - modifications steps, n calls of a step of an algorithm that tells each
+ *   (an event per call, as the expansions of a search told to a monitor),
+ *   with no observer ("NoObservers", "Static<>"), whose code must be that
+ *   of the step with no event ("plain"), and with one static observer
+ *   ("Static 1");
  * - modifications mirror, with abLEMON (ADS_WITH_LEMON), setWeight() of n
  *   random edges of the graph of "modifications graph" that a LemonMirror
  *   keeps in step with a lemon::ListDigraph, each change a search of the
@@ -792,6 +797,94 @@ void relays( std::size_t n , int r , unsigned seed )
   }
  }
 
+/*--------------------------------------------------------------------------*/
+/*------------------------------ THE STEPS ---------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the step of an algorithm, an event at each call, as the expansions of a
+/// search told to a monitor
+struct Step
+{
+ int u;        ///< the node
+ long long g;  ///< its cost
+ };
+
+/// an observer of the steps, which adds up their costs
+struct StepSum
+{
+ std::uint64_t h = 0;
+ void on( const Step & e ) { h += std::uint64_t( e.g ); }
+ };
+
+/// an algorithm of n steps, each told through the subject of the policy P
+/// (with the observer O when P is static with observers)
+template< class P , class O >
+struct Stepper
+{
+ O o{};                                           ///< the observer
+ mod::SubjectMember< P , mod::list< Step > > sub;  ///< the subject
+ std::uint64_t s = 0;                             ///< the checksum
+
+ explicit Stepper( std::size_t )
+  requires( ! isStatic< P > || std::is_same_v< P , Static<> > )
+ { }
+
+ explicit Stepper( std::size_t )
+  requires( isStatic< P > && ! std::is_same_v< P , Static<> > )
+     : sub( o ) { }
+
+ void step( int u , long long g ) {
+  s += std::uint64_t( g );
+  if( sub.template wants< Step >() )
+   sub.tell( Step{ u , g } );
+  }
+
+ /// what was computed and told
+ [[nodiscard]] std::uint64_t sum( void ) const { return( s + o.h ); }
+ };
+
+/// the algorithm of n steps with no event
+struct PlainStepper
+{
+ std::uint64_t s = 0;  ///< the checksum
+ explicit PlainStepper( std::size_t ) { }
+ void step( int , long long g ) { s += std::uint64_t( g ); }
+ /// what was computed
+ [[nodiscard]] std::uint64_t sum( void ) const { return( s ); }
+ };
+
+/// the cells of the steps: n calls of a step of an algorithm that tells
+/// each, with no observer (NoObservers, Static<>) and with one static
+/// observer, against the step with no event
+void steps( std::size_t n , int r , unsigned seed )
+{
+ std::mt19937_64 g( seed + 13 );
+ std::vector< long long > X( n );
+ for( auto & x : X )
+  x = static_cast< long long >( g() % 1000000 );
+ auto time = [ & ]< class T >( std::type_identity< T > ) {
+  return( ADS::bench::median(
+    [ & ]( void ) { return( std::make_unique< T >( n ) ); } ,
+    [ & ]( auto & h ) {
+     for( std::size_t j = 0 ; j < n ; ++j )
+      h->step( int( j ) , X[ j ] );
+     ADS::bench::sink = h->sum();
+     } ,
+    r , n ) );
+  };
+ auto cell = [ & ]( const std::string & who , auto t ) {
+  if( ! ADS::bench::skip( who ) )
+   ADS::bench::print( "modifications steps" , "calls" , n , who , time( t ) );
+  };
+ cell( "plain" , std::type_identity< PlainStepper >() );
+ cell( "plain A/A" , std::type_identity< PlainStepper >() );
+ cell( "NoObservers" ,
+       std::type_identity< Stepper< NoObservers , StepSum > >() );
+ cell( "Static<>" , std::type_identity< Stepper< Static<> , StepSum > >() );
+ cell( "Static 1" ,
+       std::type_identity< Stepper< Static< StepSum > , StepSum > >() );
+ }
+
 #if defined( ADS_BENCH_MIRROR )
 /// a graph, its mirror in abLEMON and the wrapper that tells the mirror,
 /// static or attached at run time by the policy P
@@ -881,6 +974,7 @@ int main( int argc , char ** argv )
   dictionary( n , o.runs , o.seed );
   channels( n , o.runs , o.seed );
   relays( n , o.runs , o.seed );
+  steps( n , o.runs , o.seed );
 #if defined( ADS_BENCH_MIRROR )
   mirror( n , o.runs , o.seed );
 #endif

@@ -538,6 +538,17 @@
  outer one through `mod::Unwrap`, and `emit( e , undo )` gives the strong
  guarantee across the levels.
 
+ The events of the progress of an algorithm (one per step, e.g., the nodes
+ that a search expands) are global events of a subject held in a
+ `SubjectMember`, empty with `NoObservers` and with `Static<>`, so that the
+ step compiles to its code with no event. A hierarchy of classes with a
+ virtual base (the changes of a client) is translated into events by
+ `DynamicTranslator`, whose table of rules gives each object the event of
+ the first rule that classifies it, and \f$ \mathrm{Rebuilt} \f$ when none
+ does; an observer correct under the events of the rules, and that
+ recomputes at \f$ \mathrm{Rebuilt} \f$, is thus correct after each object,
+ and the groups of the client are batches of the subject.
+
  \section theory_ADS_capabilities Capabilities
 
  An algorithm that takes a structure as a type may ask what the structure

@@ -15,7 +15,9 @@
  * functions by reference are compared with zc_plain_key_ref, those of
  * ObservableArray with it too, also when the array is the inner block of
  * an outer structure that does not listen to it (zc_relay_<variant>_oarray
- * _ref). The functions zc_heap_<op> take the heap
+ * _ref), and the step of an algorithm that tells it with no observer
+ * (zc_hook_none, zc_hook_static0) with the step with no event
+ * (zc_hook_plain). The functions zc_heap_<op> take the heap
  * with `NoObservers`, and zc_<variant>_heap_<op> are compared with them.
  * The functions zc_<variant>_tree_<operation> call one operation of
  * JoinTree, and zerocost.py compares each, and every function of the tree
@@ -366,6 +368,22 @@ void zc_relay_excl_oarray_ref(
 void zc_relay_alone_oarray_ref( RArray< OuterAlone< ADS::Dynamic<> > > & a ,
 				std::size_t h , int k ) {
  a.set( h , k );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- AN EVENT AT EACH STEP -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+void zc_hook_plain( PlainStepper & a , int u , long long g ) {
+ a.step( u , g );
+ }
+
+void zc_hook_none( Stepper< ADS::NoObservers > & a , int u , long long g ) {
+ a.step( u , g );
+ }
+
+void zc_hook_static0( Stepper< ADS::Static<> > & a , int u , long long g ) {
+ a.step( u , g );
  }
 
 #endif

@@ -739,6 +739,7 @@ jobs:
           for b in 'modifications graph' 'modifications array' \
                    'modifications heap' 'modifications dictionary' \
                    'modifications channel' 'modifications relay' \
+                   'modifications steps' \
                    'modifications mirror' \
                    'resolve sssp' 'resolve mst' 'resolve flow' \
                    'resolve assign' 'resolve mcf'; do
@@ -757,11 +758,13 @@ jobs:
           test "$(cut -f4 one.tsv | grep -v '^ADS repair' | wc -l)" -eq 0
       # the code of a change of an inner block whose outer structure does
       # not listen to it, compared byte for byte with that of the plain
-      # vector, by g++ and by clang++ at -O2 [see bench/zerocost.py]
-      - name: the relay of an inner block, by its code
+      # vector, and that of a step of an algorithm that tells it with no
+      # observer, compared with the step with no event, by g++ and by
+      # clang++ at -O2 [see bench/zerocost.py]
+      - name: the relay of an inner block and an event per step, by code
         run: |
-          python3 bench/zerocost.py --cxx g++ clang++ --only relay --asm \
-                  --strict --out build-zerocost
+          python3 bench/zerocost.py --cxx g++ clang++ --only relay hook \
+                  --asm --strict --out build-zerocost
       - name: CRoaring, from its sources
         env:
           CMAKE_GENERATOR: Ninja

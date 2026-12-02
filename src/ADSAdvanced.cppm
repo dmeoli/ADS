@@ -120,6 +120,7 @@ using ADS::WalkIterator;
 using ADS::Batch;
 using ADS::Channel;
 using ADS::Dynamic;
+using ADS::DynamicTranslator;
 using ADS::Keep;
 using ADS::NeumaierSum;
 using ADS::NoObservers;
@@ -138,6 +139,7 @@ using ADS::channel;
 using ADS::no_rebuild;
 using ADS::no_rebuild_t;
 using ADS::quiet;
+using ADS::translator;
 
 // backtrack/FastExactCover.h
 using ADS::FastExactCover;
@@ -1007,6 +1009,7 @@ using ADS::mod::Rebuilt;
 using ADS::mod::Relocated;
 using ADS::mod::Replaced;
 using ADS::mod::Role;
+using ADS::mod::Rule;
 using ADS::mod::Shifted;
 using ADS::mod::SubjectMember;
 using ADS::mod::Supply;
@@ -1043,6 +1046,7 @@ using ADS::mod::origin_t;
 using ADS::mod::reduction_of;
 using ADS::mod::refuses;
 using ADS::mod::role_of;
+using ADS::mod::rule;
 using ADS::mod::variant_t;
 using ADS::mod::with_policy;
 }
