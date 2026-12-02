@@ -25,6 +25,16 @@
  *   the array j mod 3, in groups of 256: under a batch on each array ("3
  *   batches 256", three groups per observer) and under one channel over
  *   the three ("channel 256", one group);
+ * - modifications relay, set() of n random indices of an ObservableArray
+ *   that is the inner block of an outer structure [see `Relay`], one
+ *   change at a time: the array alone with no observer ("NoObservers") and
+ *   with one static observer ("Static 1"), the outer structure whose static
+ *   observer wants none of the events of the array ("Relay off", the code
+ *   of the plain array), whose static observer adds up the values ("Relay
+ *   Static 1"), the same at the depth two through a bare middle block
+ *   ("Relay depth 2 Static 1"), and with one observer attached at run time
+ *   to the array alone ("Dynamic 1") and to the outer structure ("Relay
+ *   Dynamic 1"), the last two also in batches of 256;
  * - modifications mirror, with abLEMON (ADS_WITH_LEMON), setWeight() of n
  *   random edges of the graph of "modifications graph" that a LemonMirror
  *   keeps in step with a lemon::ListDigraph, each change a search of the
@@ -608,6 +618,180 @@ void channels( std::size_t n , int r , unsigned seed )
   }
  }
 
+/*--------------------------------------------------------------------------*/
+/*------------------------------ THE RELAYS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+struct Cells
+{ };  ///< the tag of the array as an inner block
+
+struct Zone
+{ };  ///< the tag of the middle block of the depth two
+
+/// the events of the array
+using ArrayEvents = ObservableArray< long long >::modifications;
+
+/// the value of the array written, as an outer structure tells it
+using InnerSet = mod::Inner< Cells ,
+			     mod::Assigned< std::size_t , long long > >;
+
+/// the events of an outer structure that owns the array: one of its own and
+/// those of the array
+using OuterEvents = mod::concat_t< mod::list< mod::Cleared > ,
+				   mod::inner_t< Cells , ArrayEvents > >;
+
+/// the events of the root of the depth two
+using RootEvents = mod::concat_t< mod::list< mod::Cleared > ,
+				  mod::inner_t< Zone , OuterEvents > >;
+
+/// an observer of the outer structure that adds up the values of the array
+struct OuterSum
+{
+ std::uint64_t h = 0;
+ void on( const InnerSet & x ) { h += std::uint64_t( x.e.to ); }
+ };
+
+/// an observer of the outer structure that wants none of the events of the
+/// array
+struct OuterOwn
+{
+ std::uint64_t h = 0;
+ void on( const mod::Cleared & ) noexcept { ++h; }
+ };
+
+/// an observer of the root of the depth two that adds up the values of the
+/// array
+struct RootSum
+{
+ std::uint64_t h = 0;
+ void on( const mod::Inner< Zone , InnerSet > & x ) {
+  h += std::uint64_t( x.e.e.to );
+  }
+ };
+
+/// an outer subject of the policy P, its observer O (static, or attached
+/// at run time) and the array of n values, its inner block
+template< class P , class O >
+struct Owner
+{
+ using S = typename P::template bind< OuterEvents >;  ///< the subject
+ O o{};                                               ///< the observer
+ S s;                                                 ///< the subject
+ ObservableArray< long long , Relay< S , Cells > > a;   ///< the array
+
+ explicit Owner( std::size_t n )
+  requires( isStatic< P > )
+     : s( o ) , a( n , 0 , s ) { }
+
+ explicit Owner( std::size_t n )
+  requires( ! isStatic< P > )
+     : a( n , 0 , s ) {
+  if constexpr( S::dynamic )
+   s.attach( o );
+  }
+
+ /// what the observer was told
+ [[nodiscard]] std::uint64_t sum( void ) const { return( o.h ); }
+ };
+
+/// the root of the policy Static< RootSum >, a middle block that is a bare
+/// relay, and the array of n values, inner block of the middle one
+struct Deep
+{
+ using R = Static< RootSum >::bind< RootEvents >;    ///< the root
+ using M = Relay< R , Zone >::bind< OuterEvents >;    ///< the middle block
+ RootSum o;                                          ///< the observer
+ R r;                                                ///< the root
+ M m;                                                ///< the middle block
+ ObservableArray< long long , Relay< M , Cells > > a;  ///< the array
+
+ explicit Deep( std::size_t n ) : r( o ) , m( r ) , a( n , 0 , m ) { }
+
+ /// what the observer was told
+ [[nodiscard]] std::uint64_t sum( void ) const { return( o.h ); }
+ };
+
+/// an array of n values of the policy P alone, its observer O (static, or
+/// attached at run time)
+template< class P , class O >
+struct Alone
+{
+ O o{};                              ///< the observer
+ ObservableArray< long long , P > a;  ///< the array
+
+ explicit Alone( std::size_t n )
+  requires( isStatic< P > )
+     : a( n , 0 , o ) { }
+
+ explicit Alone( std::size_t n )
+  requires( ! isStatic< P > )
+     : a( n , 0 ) {
+  if constexpr( ObservableArray< long long , P >::Subject::dynamic )
+   a.attach( o );
+  }
+
+ /// what the observer was told
+ [[nodiscard]] std::uint64_t sum( void ) const { return( o.h ); }
+ };
+
+/// the cells of the relays: set() of n random indices of an array that is
+/// the inner block of an outer structure, against the array alone, one
+/// change at a time or in batches of 256 (b)
+void relays( std::size_t n , int r , unsigned seed )
+{
+ std::mt19937_64 g( seed + 11 );
+ std::vector< long long > X( n );
+ for( auto & x : X )
+  x = static_cast< long long >( g() % 1000000 );
+ for( const bool hot : { false , true } ) {
+  const auto H = handles( n , n , hot , seed + 12 );
+  const char * c = hot ? "hot" : "random";
+  auto time = [ & ]< class T >( std::type_identity< T > , std::size_t b ) {
+   return( ADS::bench::median(
+     [ & ]( void ) { return( std::make_unique< T >( n ) ); } ,
+     [ & ]( auto & h ) {
+      for( std::size_t i = 0 ; i < n ; i += b ) {
+       const std::size_t e = std::min( n , i + b );
+       if( b > 1 ) {
+	auto B = ADS::batch( h->a );
+	for( std::size_t j = i ; j < e ; ++j )
+	 h->a.set( H[ j ] , X[ j ] );
+        }
+       else
+	for( std::size_t j = i ; j < e ; ++j )
+	 h->a.set( H[ j ] , X[ j ] );
+       }
+      ADS::bench::sink = h->sum();
+      } ,
+     r , n ) );
+   };
+  auto cell = [ & ]( const std::string & who , auto t , std::size_t b ) {
+   if( ! ADS::bench::skip( who ) )
+    ADS::bench::print( "modifications relay" , c , n , who , time( t , b ) );
+   };
+  cell( "NoObservers" ,
+	std::type_identity< Alone< NoObservers , ArraySum > >() ,
+	1 );
+  cell( "NoObservers A/A" ,
+	std::type_identity< Alone< NoObservers , ArraySum > >() , 1 );
+  cell( "Static 1" ,
+	std::type_identity< Alone< Static< ArraySum > , ArraySum > >() , 1 );
+  cell( "Relay off" ,
+	std::type_identity< Owner< Static< OuterOwn > , OuterOwn > >() , 1 );
+  cell( "Relay Static 1" ,
+	std::type_identity< Owner< Static< OuterSum > , OuterSum > >() , 1 );
+  cell( "Relay depth 2 Static 1" , std::type_identity< Deep >() , 1 );
+  cell( "Dynamic 1" , std::type_identity< Alone< Dynamic<> , ArraySum > >() ,
+	1 );
+  cell( "Relay Dynamic 1" ,
+	std::type_identity< Owner< Dynamic<> , OuterSum > >() , 1 );
+  cell( "Dynamic 1 batch 256" ,
+	std::type_identity< Alone< Dynamic<> , ArraySum > >() , 256 );
+  cell( "Relay Dynamic 1 batch 256" ,
+	std::type_identity< Owner< Dynamic<> , OuterSum > >() , 256 );
+  }
+ }
+
 #if defined( ADS_BENCH_MIRROR )
 /// a graph, its mirror in abLEMON and the wrapper that tells the mirror,
 /// static or attached at run time by the policy P
@@ -696,6 +880,7 @@ int main( int argc , char ** argv )
   heap( n , o.runs , o.seed );
   dictionary( n , o.runs , o.seed );
   channels( n , o.runs , o.seed );
+  relays( n , o.runs , o.seed );
 #if defined( ADS_BENCH_MIRROR )
   mirror( n , o.runs , o.seed );
 #endif

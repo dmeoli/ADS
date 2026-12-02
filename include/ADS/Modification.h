@@ -771,6 +771,186 @@ concept invertible = requires( const E & e )
 { inverse( e ); };
 
 /*--------------------------------------------------------------------------*/
+/*------------------------------- THE BLOCKS -------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// whether the tag `T` of an inner block names an array of inner blocks,
+/// told apart by an index at run time: `T::indexed` is true
+template< class T >
+inline constexpr bool indexed_v = [] {
+ if constexpr( requires { T::indexed; } )
+  return( bool( T::indexed ) );
+ else
+  return( false );
+ }();
+
+/// \cond
+namespace detail
+{
+
+/// the index of an inner block whose tag names no array: none
+struct NoIndex
+{
+ bool operator==( const NoIndex & ) const = default;
+ };
+
+/// the index of an inner block of the tag T
+template< class T >
+using index_of = std::conditional_t< indexed_v< T > , std::size_t , NoIndex >;
+
+}  // end( namespace detail )
+/// \endcond
+
+/// the event `E` of the inner block of tag `Tag` (and of index `at` among
+/// the blocks of that tag, when `Tag` names an array), as the outer
+/// structure tells it: its role, its effects and its direction are those
+/// of `E`, and an inner block of an inner block gives
+/// `Inner< T1 , Inner< T2 , E > >`
+template< class Tag , class E >
+struct Inner
+{
+ static constexpr unsigned effects = effects_of< E >;  ///< those of `E`
+ static constexpr Role role = role_of< E >;            ///< that of `E`
+ using tag = Tag;                                      ///< the block
+ using event = E;                                      ///< the event
+ E e;                                                  ///< the event
+ /// the index of the block, an empty member unless `Tag` names an array
+ ADS_NO_UNIQUE_ADDRESS detail::index_of< Tag > at{};
+ /// the direction of `E`
+ [[nodiscard]] constexpr unsigned direction( void ) const
+  requires requires( const E & x ) { x.direction(); }
+ {
+  return( e.direction() );
+  }
+ /// whether the two events are the same
+ bool operator==( const Inner & ) const = default;
+ };
+
+/// \cond
+namespace detail
+{
+
+template< class E >
+struct isInner : std::false_type
+{ };
+
+template< class T , class E >
+struct isInner< Inner< T , E > > : std::true_type
+{ };
+
+template< class T , class L >
+struct prepend;
+
+template< class T , class... P >
+struct prepend< T , list< P... > >
+{
+ using type = list< T , P... >;
+ };
+
+template< class E >
+struct concern
+{
+ using type = list<>;
+ };
+
+template< class T , class E >
+struct concern< Inner< T , E > >
+{
+ using type = typename prepend< T , typename concern< E >::type >::type;
+ };
+
+template< class E >
+struct origin
+{
+ using type = E;
+ };
+
+template< class T , class E >
+struct origin< Inner< T , E > > : origin< E >
+{ };
+
+}  // end( namespace detail )
+/// \endcond
+
+/// whether `E` is the event of an inner block
+template< class E >
+inline constexpr bool inner_v = detail::isInner< E >::value;
+
+/// the concern of the event `E`: the list of the tags of the blocks from
+/// the structure that tells it to the block where it happened, empty for an
+/// event of the structure itself
+template< class E >
+using concern_of = typename detail::concern< E >::type;
+
+/// the event where `E` happened, `E` itself for an event of the structure
+template< class E >
+using origin_t = typename detail::origin< E >::type;
+
+/// the event of \f$ e \f$ where it happened
+template< class E >
+[[nodiscard]] constexpr const origin_t< E > & origin( const E & e )
+{
+ if constexpr( inner_v< E > )
+  return( origin( e.e ) );
+ else
+  return( e );
+ }
+
+/// the inverse of the event of an inner block, in the same block
+template< class T , class E >
+ requires invertible< E >
+[[nodiscard]] constexpr auto inverse( const Inner< T , E > & x )
+{
+ using I = decltype( inverse( x.e ) );
+ return( Inner< T , I >{ inverse( x.e ) , x.at } );
+ }
+
+/// \cond
+namespace detail
+{
+
+template< class... L >
+struct concat;
+
+template<>
+struct concat<>
+{
+ using type = list<>;
+ };
+
+template< class... A >
+struct concat< list< A... > >
+{
+ using type = list< A... >;
+ };
+
+template< class... A , class... B , class... R >
+struct concat< list< A... > , list< B... > , R... >
+    : concat< list< A... , B... > , R... >
+{ };
+
+template< class T , class L >
+struct inner_list;
+
+template< class T , class... E >
+struct inner_list< T , list< E... > >
+{
+ using type = list< Inner< T , E >... >;
+ };
+
+}  // end( namespace detail )
+/// \endcond
+
+/// the lists `L...` one after the other
+template< class... L >
+using concat_t = typename detail::concat< L... >::type;
+
+/// the events of the list `L` of an inner block of tag `T`, as the outer
+/// structure declares them: `Inner< T , E >` for each `E` of `L`
+template< class T , class L >
+using inner_t = typename detail::inner_list< T , L >::type;
+
+/*--------------------------------------------------------------------------*/
 /*------------------------------- THE GROUPS -------------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -958,6 +1138,68 @@ template< class O , class A = Direct >
 struct Via
 { };
 
+/// the adapter by which an observer of the events of an inner block of tag
+/// `Tag` (through the adapter `A`) observes an outer structure: the event
+/// `Inner< Tag , E >` is given to it as `E`, the index of the block left
+/// out, and its group hooks and its policy are those of `A`; for an inner
+/// block of an inner block, `Unwrap< T1 , Unwrap< T2 > >`
+template< class Tag , class A = Direct >
+struct Unwrap
+{
+ /// `A::one( o , x.e )`
+ template< class O , class E >
+  requires requires( O & o , const E & e ) { A::one( o , e ); }
+ static decltype( auto )
+ one( O & o ,
+      const Inner< Tag , E > & x ) noexcept( noexcept( A::one( o , x.e ) ) ) {
+  return( A::one( o , x.e ) );
+  }
+ /// `A::prepare( o , x.e )`
+ template< class O , class E >
+  requires requires( const O & o , const E & e ) {
+   { A::prepare( o , e ) } -> std::same_as< bool >;
+   }
+ static bool prepare( const O & o , const Inner< Tag , E > & x ) {
+  return( A::prepare( o , x.e ) );
+  }
+ /// `A::begin( o , g )`
+ template< class O >
+  requires requires( O & o , const Group & g ) {
+   A::begin( o , g );
+   A::end( o );
+   }
+ static void begin( O & o , const Group & g ) {
+  A::begin( o , g );
+  }
+ /// `A::end( o )`
+ template< class O >
+  requires requires( O & o , const Group & g ) {
+   A::begin( o , g );
+   A::end( o );
+   }
+ static void end( O & o ) {
+  A::end( o );
+  }
+ /// `A::early( o , k )`
+ template< class O >
+  requires requires( O & o , std::size_t k ) {
+   { A::early( o , k ) } -> std::same_as< bool >;
+   A::rebuilt( o );
+   }
+ static bool early( O & o , std::size_t k ) {
+  return( A::early( o , k ) );
+  }
+ /// `A::rebuilt( o )`
+ template< class O >
+  requires requires( O & o , std::size_t k ) {
+   { A::early( o , k ) } -> std::same_as< bool >;
+   A::rebuilt( o );
+   }
+ static void rebuilt( O & o ) noexcept {
+  A::rebuilt( o );
+  }
+ };
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------ THE COALESCING ----------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -967,7 +1209,10 @@ struct Via
 /// (an insertion and an erasure of one handle cancel, an erasure and an
 /// insertion become changes, consecutive changes of one attribute compose,
 /// everything before the last `Cleared` or `Rebuilt` is dropped, the
-/// shifts add up); a structure with a rule of its own specializes it
+/// shifts add up); on a list with events of inner blocks, the events of
+/// each block (by its tag and its index) are coalesced apart, by the
+/// traits of the list of that block, and the blocks follow the order of
+/// their first events; a structure with a rule of its own specializes it
 template< class L >
 struct coalesce_traits
 {
@@ -976,6 +1221,28 @@ struct coalesce_traits
  static std::vector< variant_t< L > >
  coalesce( std::span< const variant_t< L > > B );
  };
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------------- THE LINKS -------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the link of an inner block to the subject `Out` of the outer structure,
+/// with its index among the blocks of its tag, which the constructor of the
+/// inner structure takes in place of the outer subject [see `Relay`]
+template< class Out >
+struct Link
+{
+ Out * out = nullptr;  ///< the outer subject
+ std::size_t at = 0;   ///< the index of the block
+ };
+
+/// the link to the outer subject \f$ o \f$ of the inner block of index
+/// \f$ \mathit{at} \f$
+template< class Out >
+[[nodiscard]] constexpr Link< Out > link( Out & o , std::size_t at = 0 )
+{
+ return( Link< Out >{ &o , at } );
+ }
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- THE SUBJECT PARTS ---------------------------*/
@@ -1704,9 +1971,10 @@ class Slots
 template< class L >
 struct NoSubject
 {
- static constexpr bool none = true;      ///< nobody may listen
- static constexpr bool dynamic = false;  ///< no attachment
- using modifications = L;                ///< the events
+ static constexpr bool none = true;       ///< nobody may listen
+ static constexpr bool dynamic = false;   ///< no attachment
+ static constexpr bool collects = false;  ///< no buffer of a batch
+ using modifications = L;                 ///< the events
  template< class E >
  static constexpr bool listened = false;
  constexpr NoSubject( void ) = default;
@@ -1727,6 +1995,8 @@ struct NoSubject
  constexpr void close( const S & ) { }
  [[nodiscard]] constexpr std::size_t buffered( void ) const { return( 0 ); }
  constexpr void discard( std::size_t ) { }
+ template< class P >
+ constexpr void discard( std::size_t , P && ) { }
  constexpr void spoil( void ) { }
  constexpr void mute( bool ) { }
  template< class S >
@@ -1742,6 +2012,17 @@ struct NoSubject
  [[nodiscard]] constexpr std::uint64_t version( void ) const { return( 0 ); }
  };
 
+/// the subject of a relay to which the outer structure does not listen and
+/// that has no observers of its own: that of `NoObservers`, which takes the
+/// outer subject (or a `Link` to it) and forgets it [see `Relay`]
+template< class L >
+struct RelayOff : NoSubject< L >
+{
+ /// the subject of nobody, whatever the outer subject
+ template< class... A >
+ constexpr explicit RelayOff( A &... ) { }
+ };
+
 /// a subject of the events `L` and of the observed object `Obs`, with the
 /// static part `St` and the dynamic part `Dy` [see `Static`, `Dynamic`,
 /// `Both`]
@@ -1755,6 +2036,7 @@ class Subject
  public:
  static constexpr bool none = false;         ///< someone may listen
  static constexpr bool dynamic = Dy::slots;  ///< attachment allowed
+ static constexpr bool collects = true;      ///< the buffer of a batch
  using modifications = L;                    ///< the events
  using Event = variant_t< L >;               ///< one of them
 
@@ -1855,6 +2137,12 @@ class Subject
  /// closes a batch, dropping the events collected after the first
  /// \f$ m \f$
  void discard( std::size_t m );
+
+ /// closes a batch, dropping the events \f$ e \f$ collected after the first
+ /// \f$ m \f$ for which \f$ \mathit{drop}( e ) \f$ holds (called on each
+ /// event as its own type), those of one inner block [see `Relay`]
+ template< class P >
+ void discard( std::size_t m , P && drop );
 
  /// drops the events collected, and collects `Rebuilt` in their place
  void spoil( void ) {
@@ -1987,6 +2275,378 @@ class Subject
 
  };  // end( class Subject )
 
+/// the static part of the subject S of a policy
+template< class S >
+struct static_part;
+
+template< class L >
+struct static_part< NoSubject< L > >
+{
+ using type = NoStatic< L >;
+ };
+
+template< class L , class Obs , class St , class Dy >
+struct static_part< Subject< L , Obs , St , Dy > >
+{
+ using type = St;
+ };
+
+/// whether the outer subject Out may want the event E of the inner block
+/// Tag: it declares `Inner< Tag , E >`, and someone may listen to it
+template< class Out , class Tag , class E >
+inline constexpr bool relayed =
+  contains_v< Inner< Tag , E > , typename Out::modifications > &&
+  Out::template listened< Inner< Tag , E > >;
+
+/// whether Out may want some event of the list L of the inner block Tag
+template< class Out , class Tag , class L >
+struct relays;
+
+template< class Out , class Tag , class... E >
+struct relays< Out , Tag , list< E... > >
+{
+ static constexpr bool value = ( relayed< Out , Tag , E > || ... );
+ };
+
+/// the subject of an inner block of tag `Tag`, of the events `L` and of
+/// the observed object `Obs`, whose outer structure has the subject `Out`:
+/// the static observers `St` of the block are told at once, and each event
+/// that the outer structure may want goes to `Out` as `Inner< Tag , E >`,
+/// so that the batches, the mutes of the outer structure and the coalescing
+/// of a batch are those of the root of the tree [see `Relay`]
+template< class L , class Obs , class Out , class Tag , class St >
+class RelaySubject
+{
+
+ /// whether the outer structure may want E
+ template< class E >
+ static constexpr bool up = relayed< Out , Tag , E >;
+
+ using Index = index_of< Tag >;  ///< the index of the block
+
+ /// the events of the block among those of the outer structure, after the
+ /// first \f$ m \f$ collected, for which `p` holds (each, if no `p`)
+ template< class P >
+ struct Mine
+ {
+  Index at;  ///< the index of the block
+  P * p;     ///< the test of an event of the block, null for all
+  template< class X >
+  bool operator()( const X & x ) const {
+   if constexpr( inner_v< X > ) {
+    if constexpr( std::is_same_v< typename X::tag , Tag > &&
+		  contains_v< typename X::event , L > ) {
+     if( ! ( x.at == at ) )
+      return( false );
+     if constexpr( std::is_same_v< P , void > )
+      return( true );
+     else
+      return( bool( ( *p )( x.e ) ) );
+     }
+    else
+     return( false );
+    }
+   else
+    return( false );
+   }
+  };
+
+/*--------------------------------------------------------------------------*/
+ public:
+ static constexpr bool none = false;      ///< someone may listen
+ static constexpr bool dynamic = false;   ///< no attachment
+ static constexpr bool collects = false;  ///< the root collects
+ using modifications = L;                 ///< the events
+ using outer_subject = Out;               ///< the subject of the outer one
+
+ /// whether someone may want `E`, at compile time: a static observer of
+ /// the block, or someone at the outer structure
+ template< class E >
+ static constexpr bool listened = St::template listened< E > || up< E >;
+
+ /// the subject of the inner block of index 0 of the outer subject
+ /// \f$ o \f$, with the static observers `a...` of the block
+ template< class... A >
+ explicit RelaySubject( Out & o , A &... a ) : f_st( a... ) , f_out( &o ) { }
+
+ /// the subject of the inner block of the link \f$ l \f$, with the static
+ /// observers `a...` of the block
+ /// \pre \f$ l \f$ links an outer subject
+ template< class... A >
+ explicit RelaySubject( const Link< Out > & l , A &... a )
+     : f_st( a... ) , f_out( l.out ) {
+  ADS_PRE( l.out != nullptr );
+  setAt( l.at );
+  }
+
+ /// the block linked to the outer subject \f$ o \f$, at the index
+ /// \f$ \mathit{at} \f$, e.g., after the outer structure has moved
+ void relink( Out & o , std::size_t at = 0 ) {
+  f_out = &o;
+  setAt( at );
+  }
+
+ /// the outer subject
+ [[nodiscard]] Out & outer( void ) const { return( *f_out ); }
+
+ /// the index of the block among those of its tag, 0 if they are no array
+ [[nodiscard]] std::size_t at( void ) const {
+  if constexpr( indexed_v< Tag > )
+   return( f_at );
+  else
+   return( 0 );
+  }
+
+ /// whether someone wants `E` now: a static observer of the block, or
+ /// someone that wants `Inner< Tag , E >` at the outer structure
+ template< class E >
+ [[nodiscard]] bool live( void ) const {
+  if constexpr( up< E > )
+   return( f_st.template live< E >() ||
+	    f_out->template live< Inner< Tag , E > >() );
+  else
+   return( f_st.template live< E >() );
+  }
+
+ /// tells \f$ e \f$ to the static observers of the block, at once, and to
+ /// the outer subject as `Inner< Tag , E >`, which collects it in its
+ /// batch, if one is open; nothing when the block is muted
+ ///
+ /// In pseudocode (beyond the book), with \f$ q \f$ the mutes of the block
+ /// open, \f$ S \f$ its static observers and \f$ \mathit{out} \f$ the
+ /// subject of the outer structure, whose test \f$ \ell_E \f$ (whether
+ /// someone may want `Inner< Tag , E >`) is a constant of the type:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{procedure}\ \mathrm{relay}( e ) \cr
+ /// 2 & \quad \textbf{if}\ q > 0\ \textbf{then}\ \textbf{return} \cr
+ /// 3 & \quad \textbf{foreach}\ o \in S \text{ that wants } E
+ ///     \ \textbf{do}\ o.\mathrm{on}( e ) \cr
+ /// 4 & \quad \textbf{if}\ \ell_E\ \textbf{then}
+ ///     \ \mathit{out}.\mathrm{emit}( \mathrm{Inner}( \mathit{Tag} ,
+ ///     e , \mathit{at} ) )
+ /// \end{array}}
+ /// \f]
+ template< class E >
+ void emit( const E & e ) {
+  static_assert( contains_v< E , L > ,
+		 "ADS: an event that the structure does not declare" );
+  ++f_built;
+  if( f_quiet != 0 ) [[unlikely]]
+   return;
+  Trail t;
+  f_st.template deliver< E , false >( e , t );
+  if constexpr( up< E > )
+   f_out->emit( wrap( e ) );
+  }
+
+ /// tells \f$ e \f$ with the strong guarantee: if a static observer of the
+ /// block or an observer of the outer structure throws, the inverse of
+ /// \f$ e \f$ goes to those of the block already told, `undo()` undoes the
+ /// change, and the exception goes on
+ template< class E , class U >
+ void emit( const E & e , U && undo ) {
+  static_assert( contains_v< E , L > ,
+		 "ADS: an event that the structure does not declare" );
+  ++f_built;
+  if( f_quiet != 0 )
+   return;
+  Trail t;
+  try {
+   f_st.template deliver< E , true >( e , t );
+   }
+  catch( ... ) {
+   back< E >( e , t );
+   undo();
+   throw;
+   }
+  if constexpr( up< E > )
+   f_out->emit( wrap( e ) , [ & ]( void ) noexcept {
+    back< E >( e , t );
+    undo();
+    } );
+  }
+
+ /// the `prepare( e )` of the static observers of the block and of the
+ /// observers of the outer structure: `Refused` if one refuses
+ template< class E >
+ void prepare( const E & e ) const {
+  if constexpr( St::template listened< E > )
+   if( ! f_st.prepare( e ) )
+    throw( Refused( "ADS: a change refused by an observer" ) );
+  if constexpr( up< E > )
+   f_out->prepare( wrap( e ) );
+  }
+
+ /// `audit( s )` of the static observers of the block, at the level of the
+ /// audits, outside batches and mutes
+ template< class S >
+ void audit( [[maybe_unused]] const S & s ) const {
+  if constexpr( ADS_CONTRACTS >= 3 ) {
+   if( ( f_out->depth() != 0 ) || ( f_quiet != 0 ) )
+    return;
+   const bool ok = f_st.audit( s );
+   ADS_AUDIT( ok );
+   }
+  }
+
+/*-------------------------------- BATCHES ---------------------------------*/
+
+ /// opens a batch: one on the outer subject, up to the root
+ void open( void ) { f_out->open(); }
+
+ /// closes a batch: one of the outer subject, whose outermost batch sends
+ /// the events of the whole tree
+ template< class S >
+ void close( const S & s ) {
+  f_out->close( s );
+  }
+
+ /// the events collected so far by the root
+ [[nodiscard]] std::size_t buffered( void ) const {
+  return( f_out->buffered() );
+  }
+
+ /// closes a batch, dropping the events of the block collected after the
+ /// first \f$ m \f$
+ void discard( std::size_t m ) {
+  f_out->discard( m , Mine< void >{ f_at , nullptr } );
+  }
+
+ /// closes a batch, dropping the events \f$ e \f$ of the block collected
+ /// after the first \f$ m \f$ for which \f$ \mathit{drop}( e ) \f$ holds
+ template< class P >
+ void discard( std::size_t m , P && drop ) {
+  using D = std::remove_reference_t< P >;
+  f_out->discard( m , Mine< D >{ f_at , &drop } );
+  }
+
+ /// `Rebuilt` of the block in place of its events collected: to its
+ /// static observers, and to the outer subject, which collects it
+ void spoil( void ) {
+  if constexpr( contains_v< Rebuilt , L > ) {
+   Trail t;
+   f_st.template deliver< Rebuilt , false >( Rebuilt() , t );
+   if constexpr( up< Rebuilt > )
+    f_out->emit( wrap( Rebuilt() ) );
+   }
+  }
+
+ /// the depth of the batches open at the root, \f$ 0 \f$ if none
+ [[nodiscard]] int depth( void ) const { return( f_out->depth() ); }
+
+/*--------------------------------- MUTES ----------------------------------*/
+
+ /// suspends the events of the block; with `rebuild`, `Rebuilt` at the end
+ void mute( bool rebuild ) {
+  if( f_quiet++ == 0 )
+   f_rebuild = false;
+  f_rebuild = f_rebuild || rebuild;
+  }
+
+ /// ends a mute: `Rebuilt` of the block if asked by one of the mutes
+ /// nested (collected by the root, if a batch is open there), then the
+ /// audit against \f$ s \f$
+ template< class S >
+ void unmute( const S & s ) {
+  ADS_PRE( f_quiet > 0 );
+  if( --f_quiet > 0 )
+   return;
+  if constexpr( contains_v< Rebuilt , L > )
+   if( std::exchange( f_rebuild , false ) )
+    emit( Rebuilt() );
+  audit( s );
+  }
+
+ /// whether the events of the block are suspended
+ [[nodiscard]] bool muted( void ) const { return( f_quiet > 0 ); }
+
+/*------------------------------- THE COUNTS -------------------------------*/
+
+ /// the events built so far, sent, relayed or muted
+ [[nodiscard]] std::size_t built( void ) const { return( f_built ); }
+
+ /// the kinds wanted now by someone, as bits
+ [[nodiscard]] std::uint64_t mask( void ) const {
+  return( [ & ]< class... E >( list< E... > * ) {
+   std::uint64_t m = 0;
+   std::size_t i = 0;
+   ( ( m |= ( live< E >() ? std::uint64_t( 1 ) << i : 0 ) , ++i ) , ... );
+   return( m );
+   }( static_cast< L * >( nullptr ) ) );
+  }
+
+ /// the revision of the kind `E`: that of `Inner< Tag , E >` at the outer
+ /// structure, over all the blocks of the tag
+ template< class E >
+ [[nodiscard]] std::uint64_t revision( void ) const {
+  if constexpr( up< E > )
+   return( f_out->template revision< Inner< Tag , E > >() );
+  else
+   return( 0 );
+  }
+
+ /// the version: the sum of the revisions
+ [[nodiscard]] std::uint64_t version( void ) const {
+  return( [ & ]< class... E >( list< E... > * ) {
+   return( ( revision< E >() + ... + std::uint64_t( 0 ) ) );
+   }( static_cast< L * >( nullptr ) ) );
+  }
+
+ /// the counts of the static observer \f$ i \f$ of the block
+ [[nodiscard]] Counts staticCounts( std::size_t i ) const
+  requires( ! std::is_same_v< St , NoStatic< L > > )
+ {
+  return( f_st.counts( i ) );
+  }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ /// the event \f$ e \f$ of the block, as the outer structure tells it
+ template< class E >
+ [[nodiscard]] Inner< Tag , E > wrap( const E & e ) const {
+  return( Inner< Tag , E >{ e , f_at } );
+  }
+
+ /// the inverse of \f$ e \f$ to the static observers already told
+ template< class E >
+ void back( const E & e , const Trail & t ) noexcept {
+  if constexpr( invertible< E > )
+   f_st.template undo< E >( inverse( e ) , t );
+  }
+
+ /// the index set to \f$ \mathit{at} \f$, if the tag names an array
+ void setAt( [[maybe_unused]] std::size_t at ) {
+  if constexpr( indexed_v< Tag > )
+   f_at = at;
+  }
+
+ ADS_NO_UNIQUE_ADDRESS St f_st;       ///< the static observers of the block
+ Out * f_out;                         ///< the outer subject
+ ADS_NO_UNIQUE_ADDRESS Index f_at{};  ///< the index of the block
+ int f_quiet = 0;                     ///< the mutes open
+ bool f_rebuild = false;              ///< whether a mute asked Rebuilt
+ std::size_t f_built = 0;             ///< the events built
+
+ };  // end( class RelaySubject )
+
+/// the subject of the policy `Relay< Out , Tag , P >` for the events `L`:
+/// `RelayOff` when the outer subject wants none of them and `P` has no
+/// observers, `RelaySubject` otherwise
+template< class L , class Obs , class Out , class Tag , class P >
+struct relay_bind
+{
+ using Own = typename P::template bind< L , Obs >;  ///< that of `P`
+ static_assert(
+   ! Own::dynamic ,
+   "ADS: the observers of an inner block are static (Static< O... "
+   ">), the dynamic ones are attached at the root" );
+ /// the subject
+ using type = std::conditional_t<
+   ! relays< Out , Tag , L >::value && Own::none , RelayOff< L > ,
+   RelaySubject< L , Obs , Out , Tag , typename static_part< Own >::type > >;
+ };
+
 /// the events `M` of a structure, checked against the list `L` given to
 /// `Dynamic`, if any
 template< class L , class M >
@@ -2079,6 +2739,28 @@ struct Both< Static< O... > , Dynamic< L > >
    mod::detail::Subject< typename mod::detail::events_of< L , M >::type , Obs ,
 			 mod::detail::StaticSet< M , Obs , O... > ,
 			 mod::detail::Slots< M , Obs > >;
+ };
+
+/// the policy of an inner block of tag `Tag` of an outer structure whose
+/// subject is `Out`: each event `E` of the block that the outer structure
+/// may want, i.e., `Inner< Tag , E >` is one of its events and someone may
+/// listen to it, goes to the outer subject as `Inner< Tag , E >` (by
+/// default as it is, a relay), and the observers of the policy `P`
+/// (`NoObservers` or `Static< O... >`) are told at once, which is how an
+/// outer structure translates the events of a block into its own; the
+/// constructor of the inner structure takes the outer subject, or a
+/// `mod::Link` to it with the index of the block when `Tag` names an array
+/// (`Tag::indexed`), then the observers of `P`. When the outer structure
+/// wants none of the events of the block and `P` has no observers, the
+/// subject is that of `NoObservers`, empty, and the block compiles to its
+/// plain code
+template< class Out , class Tag , class P = NoObservers >
+struct Relay
+{
+ /// the subject of an inner block of the events `L`
+ template< class L , class Obs = void >
+ using bind = typename mod::detail::relay_bind< L , Obs , Out , Tag ,
+						P >::type;
  };
 
 /*--------------------------------------------------------------------------*/

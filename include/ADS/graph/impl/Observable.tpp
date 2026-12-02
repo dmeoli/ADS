@@ -215,7 +215,7 @@ bool ObservedGraph< G , Policy >::setWeightTold( int u , int v ,
 
 template< Graph G , class Policy >
 bool ObservedGraph< G , Policy >::revertible( std::size_t t ) const
- requires( ! Subject::none )
+ requires( Subject::collects )
 {
  const auto B = f_sub.collected();
  if( ( t > B.size() ) || ( f_sub.mask() != GraphEvents::ALL ) )
@@ -228,7 +228,7 @@ bool ObservedGraph< G , Policy >::revertible( std::size_t t ) const
 
 template< Graph G , class Policy >
 void ObservedGraph< G , Policy >::rollback( std::size_t t )
- requires( ! Subject::none )
+ requires( Subject::collects )
 {
  ADS_PRE( revertible( t ) );
  const auto B = f_sub.collected();

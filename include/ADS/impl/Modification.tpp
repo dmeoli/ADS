@@ -334,29 +334,42 @@ void Subject< L , Obs , St , Dy >::emit( const E & e , U && undo )
   }
  }
 
+/// the event \f$ e \f$ whose spans (of a bulk event or of a permutation,
+/// also inside the event of an inner block) point to copies kept in
+/// \f$ \mathit{keep} \f$, so that the caller may reuse its arrays
+template< class E >
+E owned( const E & e , std::vector< std::shared_ptr< const void > > & keep )
+{
+ if constexpr( inner_v< E > )
+  return( E{ owned( e.e , keep ) , e.at } );
+ else if constexpr( ( role_of< E > == Role::BulkInsert ) ||
+		    ( role_of< E > == Role::BulkErase ) ) {
+  using H = typename decltype( e.hs )::value_type;
+  auto c =
+    std::make_shared< const std::vector< H > >( e.hs.begin() , e.hs.end() );
+  E x{ std::span< const H >( *c ) };
+  keep.push_back( std::move( c ) );
+  return( x );
+  }
+ else if constexpr( role_of< E > == Role::Permute ) {
+  using H = typename decltype( e.old_of_new )::value_type;
+  auto c = std::make_shared< const std::vector< H > >( e.old_of_new.begin() ,
+						       e.old_of_new.end() );
+  E x{ std::span< const H >( *c ) };
+  keep.push_back( std::move( c ) );
+  return( x );
+  }
+ else
+  return( e );
+ }
+
 template< class L , class Obs , class St , class Dy >
 template< class E >
 void Subject< L , Obs , St , Dy >::defer( const E & e )
 {
  if( f_quiet > 0 )
   return;
- if constexpr( ( role_of< E > == Role::BulkInsert ) ||
-	       ( role_of< E > == Role::BulkErase ) ) {
-  using H = typename decltype( e.hs )::value_type;
-  auto c =
-    std::make_shared< const std::vector< H > >( e.hs.begin() , e.hs.end() );
-  f_buf.emplace_back( E{ std::span< const H >( *c ) } );
-  f_keep.push_back( std::move( c ) );
-  }
- else if constexpr( role_of< E > == Role::Permute ) {
-  using H = typename decltype( e.old_of_new )::value_type;
-  auto c = std::make_shared< const std::vector< H > >( e.old_of_new.begin() ,
-						       e.old_of_new.end() );
-  f_buf.emplace_back( E{ std::span< const H >( *c ) } );
-  f_keep.push_back( std::move( c ) );
-  }
- else
-  f_buf.emplace_back( e );
+ f_buf.emplace_back( owned( e , f_keep ) );
  }
 
 template< class L , class Obs , class St , class Dy >
@@ -380,6 +393,25 @@ void Subject< L , Obs , St , Dy >::discard( std::size_t m )
   f_buf.clear();
   f_keep.clear();
   }
+ }
+
+template< class L , class Obs , class St , class Dy >
+template< class P >
+void Subject< L , Obs , St , Dy >::discard( std::size_t m , P && drop )
+{
+ ADS_PRE( f_depth > 0 );
+ std::size_t w = m;
+ for( std::size_t i = m ; i < f_buf.size() ; ++i )
+  if( ! std::visit( [ & ]( const auto & x ) -> bool { return( drop( x ) ); } ,
+		    f_buf[ i ] ) ) {
+   if( w != i )
+    f_buf[ w ] = std::move( f_buf[ i ] );
+   ++w;
+   }
+ if( w < f_buf.size() )
+  f_buf.erase( f_buf.begin() + std::ptrdiff_t( w ) , f_buf.end() );
+ if( --f_depth == 0 )
+  flush();  // the events of the other blocks
  }
 
 template< class L , class Obs , class St , class Dy >
@@ -836,12 +868,11 @@ void coalesceRun( std::span< const variant_t< L > > R ,
    C.push_back( std::move( y ) );
  }
 
-}  // end( namespace detail )
-/// \endcond
-
+/// the net effect of the events \f$ B \f$ of a list with no events of inner
+/// blocks, by the rule of \ref theory_ADS_modifications
 template< class L >
 std::vector< variant_t< L > >
-coalesce_traits< L >::coalesce( std::span< const variant_t< L > > B )
+coalescePlain( std::span< const variant_t< L > > B )
 {
  using Var = variant_t< L >;
  auto roleAt = []( const Var & x ) {
@@ -886,6 +917,184 @@ coalesce_traits< L >::coalesce( std::span< const variant_t< L > > B )
   i = j;
   }
  return( C );
+ }
+
+/// whether the list L has events of inner blocks
+template< class L >
+struct nested;
+
+template< class... E >
+struct nested< list< E... > >
+{
+ static constexpr bool value = ( inner_v< E > || ... );
+ };
+
+/// the tags of the events of inner blocks of L, each once, in their order
+template< class L , class T = list<> >
+struct tags;
+
+template< class... T >
+struct tags< list<> , list< T... > >
+{
+ using type = list< T... >;
+ };
+
+template< class E , class... R , class... T >
+struct tags< list< E , R... > , list< T... > >
+{
+ using type = typename tags< list< R... > , list< T... > >::type;
+ };
+
+template< class G , class E , class... R , class... T >
+struct tags< list< Inner< G , E > , R... > , list< T... > >
+{
+ using type =
+   typename tags< list< R... > ,
+		  std::conditional_t< contains_v< G , list< T... > > ,
+				      list< T... > ,
+				      list< T... , G > > >::type;
+ };
+
+/// the events E of the events Inner< G , E > of L, in their order: the
+/// list of the block G as the outer structure declares it
+template< class G , class L , class B = list<> >
+struct block;
+
+template< class G , class... B >
+struct block< G , list<> , list< B... > >
+{
+ using type = list< B... >;
+ };
+
+template< class G , class E , class... R , class... B >
+struct block< G , list< E , R... > , list< B... > >
+{
+ using type = typename block< G , list< R... > , list< B... > >::type;
+ };
+
+template< class G , class E , class... R , class... B >
+struct block< G , list< Inner< G , E > , R... > , list< B... > >
+{
+ using type = typename block< G , list< R... > , list< B... , E > >::type;
+ };
+
+/// the position of the tag of the events of the structure itself
+inline constexpr std::size_t SELF = 255;
+
+/// the net effect of the events \f$ B \f$ of a list with events of inner
+/// blocks: everything before the last `Cleared` or `Rebuilt` of the
+/// structure itself dropped, then the events of the structure and those of
+/// each block (by its tag and its index) coalesced apart, the first by
+/// coalescePlain(), the others by the traits of the list of the block,
+/// and the blocks appended in the order of their first events
+template< class L >
+std::vector< variant_t< L > >
+coalesceBlocks( std::span< const variant_t< L > > B )
+{
+ using Var = variant_t< L >;
+ using Tags = typename tags< L >::type;
+ static_assert( Tags::size < SELF , "ADS: too many tags of inner blocks" );
+ // the tag (its position in Tags, SELF if none) and the index of an event
+ auto where = []( const Var & x ) -> std::pair< std::size_t , std::size_t > {
+  return( std::visit(
+    []( const auto & e ) -> std::pair< std::size_t , std::size_t > {
+     using E = std::decay_t< decltype( e ) >;
+     if constexpr( inner_v< E > ) {
+      std::size_t at = 0;
+      if constexpr( indexed_v< typename E::tag > )
+       at = e.at;
+      return( { index_v< typename E::tag , Tags > , at } );
+      }
+     else
+      return( { SELF , 0 } );
+     } ,
+    x ) );
+  };
+ // everything before the last Cleared or Rebuilt of the structure dropped
+ std::size_t i = 0;
+ for( std::size_t k = 0 ; k < B.size() ; ++k ) {
+  const bool nuclear = std::visit(
+    []( const auto & e ) {
+     using E = std::decay_t< decltype( e ) >;
+     return( ! inner_v< E > && ( ( role_of< E > == Role::Clear ) ||
+				  ( role_of< E > == Role::Rebuild ) ) );
+     } ,
+    B[ k ] );
+  if( nuclear )
+   i = k;
+  }
+ // the blocks, in the order of their first events, found by a table from
+ // the index (below 2^56) and the tag to the position of the block
+ struct Block
+ {
+  std::size_t tag;                  ///< the position of the tag
+  std::size_t at;                   ///< the index
+  std::vector< std::size_t > item;  ///< the positions of its events
+  };
+ std::vector< Block > blocks;
+ FlatHashTable< std::uint64_t , std::size_t > pos( B.size() - i );
+ for( std::size_t k = i ; k < B.size() ; ++k ) {
+  const auto [ t , at ] = where( B[ k ] );
+  ADS_PRE( std::uint64_t( at ) < ( std::uint64_t( 1 ) << 56 ) );
+  const std::uint64_t key = ( std::uint64_t( at ) << 8 ) | std::uint64_t( t );
+  const auto [ b , fresh ] = pos.try_emplace( key , blocks.size() );
+  if( fresh )
+   blocks.push_back( Block{ t , at , {} } );
+  blocks[ *b ].item.push_back( k );
+  }
+ std::vector< Var > C;
+ C.reserve( B.size() - i );
+ for( const Block & b : blocks ) {
+  if( b.tag == SELF ) {
+   std::vector< Var > X;
+   X.reserve( b.item.size() );
+   for( const std::size_t k : b.item )
+    X.push_back( B[ k ] );
+   for( auto & y : coalescePlain< L >( std::span< const Var >( X ) ) )
+    C.push_back( std::move( y ) );
+   continue;
+   }
+  visitKind< Tags >( b.tag , [ & ]< class G >() {
+   using BL = typename block< G , L >::type;
+   using BV = variant_t< BL >;
+   std::vector< BV > X;
+   X.reserve( b.item.size() );
+   for( const std::size_t k : b.item )
+    std::visit(
+      [ & ]( const auto & e ) {
+       using E = std::decay_t< decltype( e ) >;
+       if constexpr( inner_v< E > )
+	if constexpr( std::is_same_v< typename E::tag , G > )
+	 X.emplace_back( e.e );
+       } ,
+      B[ k ] );
+   for( auto & y :
+	coalesce_traits< BL >::coalesce( std::span< const BV >( X ) ) )
+    std::visit(
+      [ & ]( auto & e ) {
+       using E = std::decay_t< decltype( e ) >;
+       Inner< G , E > z{ std::move( e ) };
+       if constexpr( indexed_v< G > )
+	z.at = b.at;
+       C.emplace_back( std::move( z ) );
+       } ,
+      y );
+   } );
+  }
+ return( C );
+ }
+
+}  // end( namespace detail )
+/// \endcond
+
+template< class L >
+std::vector< variant_t< L > >
+coalesce_traits< L >::coalesce( std::span< const variant_t< L > > B )
+{
+ if constexpr( detail::nested< L >::value )
+  return( detail::coalesceBlocks< L >( B ) );
+ else
+  return( detail::coalescePlain< L >( B ) );
  }
 
 }  // end( namespace ADS::mod )

@@ -18,10 +18,15 @@
 # ZC_BEFORE (so that the two translation units hold the same code), and       #
 # compares the counts of every workload with no observer and the code of      #
 # every function, the names of the subject policies left out. REV must have   #
-# the subject policies of the grid (feature/manual from a3da60a on).          #
+# the subject policies of the grid (feature/manual from a3da60a on). With     #
+# --only the workloads named alone (tree for the functions of JoinTree), with #
+# --asm the code alone, with no callgrind, and with --strict the exit status  #
+# is 1 when a function differs from its reference, as the job of CI checks    #
+# the relay of an inner block.                                                #
 #                                                                             #
 #   python3 bench/zerocost.py [ --cxx g++ clang++ ] [ -n 100000 ]             #
 #                             [ --out build-zerocost ] [ --before REV ]       #
+#                             [ --only WORK ... ] [ --asm ] [ --strict ]      #
 ###############################################################################
 
 import argparse
@@ -34,7 +39,7 @@ import sys
 
 ROOT = os.path.dirname( os.path.dirname( os.path.abspath( __file__ ) ) )
 WORKLOADS = [ "array-weight" , "list-weight" , "list-edge" , "key" ,
-              "grid-cost" , "oarray" , "heap" , "tree-insert" ,
+              "grid-cost" , "oarray" , "relay" , "heap" , "tree-insert" ,
               "tree-overwrite" , "tree-assign" , "arena-make" , "pool-make" ]
 LEGACY = [ "plain" , "observable" , "observable-excl" ]
 POLICIES = [ "none" , "static-excl" , "static-count" , "dynamic" ]
@@ -46,6 +51,13 @@ GRID = [ "plain" , "none" , "static-count" , "dynamic" ]
 # the variants of the allocation paths: no clear(), and a clear() per 4096
 # objects
 ALLOCATION = [ "plain" , "epochs" ]
+# the variants of the array as an inner block: the plain vector, an outer
+# structure with no observers, one whose static observer wants none of the
+# events of the array, one whose dynamic subject declares none of them, one
+# whose static observer counts the decreases, one whose dynamic subject has
+# nobody attached, and the counting observer on the array alone
+RELAY = [ "plain" , "none" , "relay-excl" , "relay-alone" , "relay-count" ,
+          "relay-dynamic" , "static-count" ]
 # the variants of the heap, whose plain variant has NoObservers
 HEAP = [ "plain" , "static-excl" , "static-count" , "dynamic" ]
 # the variants of JoinTree, whose variant none is the default policy
@@ -88,6 +100,10 @@ ASM = {
         ( "zc_static_excl_oarray_ref" , "zc_plain_key_ref" ) ,
         ( "zc_static_count_oarray_ref" , "zc_plain_key_ref" ) ,
         ( "zc_dynamic_oarray_ref" , "zc_plain_key_ref" ) ] ,
+    "relay": [
+        ( "zc_relay_none_oarray_ref" , "zc_plain_key_ref" ) ,
+        ( "zc_relay_excl_oarray_ref" , "zc_plain_key_ref" ) ,
+        ( "zc_relay_alone_oarray_ref" , "zc_plain_key_ref" ) ] ,
     "heap": [
         ( "zc_static_excl_heap_decrease" , "zc_heap_decrease" ) ,
         ( "zc_static_excl_heap_pop" , "zc_heap_pop" ) ] }
@@ -234,6 +250,9 @@ def main():
     ap.add_argument( "--out" , default = os.path.join( ROOT ,
                                                        "build-zerocost" ) )
     ap.add_argument( "--before" , default = None )
+    ap.add_argument( "--only" , nargs = "+" , default = None )
+    ap.add_argument( "--asm" , action = "store_true" )
+    ap.add_argument( "--strict" , action = "store_true" )
     a = ap.parse_args()
     os.makedirs( a.out , exist_ok = True )
     policies = os.path.exists( os.path.join( ROOT , "include" , "ADS" ,
@@ -252,21 +271,35 @@ def main():
         print( "- %s: %s" % ( os.path.basename( c ) ,
                               run( [ c , "--version" ] ).stdout.splitlines()[
                                   0 ] ) )
-    print( "- %s" % run( [ "valgrind" , "--version" ] ).stdout.strip() )
-    print( "- instructions of one change, (I(2n) - I(n)) / n, n = %d" % a.n )
+    if not a.asm:
+        print( "- %s" % run( [ "valgrind" , "--version" ] ).stdout.strip() )
+        print( "- instructions of one change, (I(2n) - I(n)) / n, n = %d" %
+               a.n )
     print()
+    if not a.asm:
+        counts( a , built , tags , policies )
+    differ = code( a , built , tags , policies )
+    if a.before:
+        against( a , tags )
+    if a.strict and differ:
+        sys.exit( "differing code: " + ", ".join( differ ) )
 
-    # the instructions of one change
+
+def counts( a , built , tags , policies ):
+    """The table of the instructions of one change of each variant."""
     print( "| workload | variant | " +
            " | ".join( "Ir/change " + t for t in tags ) + " |" )
     print( "|---|---|" + "---|" * len( tags ) )
     for work in WORKLOADS:
-        if work in ( "key" , "grid-cost" , "oarray" ) or \
+        if a.only and work not in a.only:
+            continue
+        if work in ( "key" , "grid-cost" , "oarray" , "relay" ) or \
            work.startswith( "tree-" ):
             if not policies:
                 continue
             variants = GRID if work == "grid-cost" else \
-                       TREE if work.startswith( "tree-" ) else KEY
+                       TREE if work.startswith( "tree-" ) else \
+                       RELAY if work == "relay" else KEY
         elif work in ( "arena-make" , "pool-make" ):
             variants = ALLOCATION
         elif work == "heap":
@@ -290,20 +323,29 @@ def main():
                                                   " | ".join( cells ) ) )
     print()
 
-    # the code of the functions against their references
+
+def code( a , built , tags , policies ):
+    """The table of the code of each function against its reference; the
+    functions whose code differs, for --strict."""
+    differ = []
     print( "| workload | function | reference | " +
            " | ".join( "code " + t for t in tags ) + " |" )
     print( "|---|---|---|" + "---|" * len( tags ) )
     codes = { c: functions( built[ c ][ 1 ] ) for c in a.cxx }
     for work , pairs in ASM.items():
+        if a.only and work not in a.only:
+            continue
         for f , ref in pairs:
             if not policies and f != "zc_observable_array_weight_ref" \
                and f != "zc_observable_list_edge_ref":
                 continue
             cells = [ compare( codes[ c ] , f , ref ) for c in a.cxx ]
+            differ += [ "%s (%s)" % ( f , os.path.basename( c ) )
+                        for c , x in zip( a.cxx , cells )
+                        if not x.startswith( "identical" ) ]
             print( "| %s | %s | %s | %s |" % ( work , f , ref ,
                                                " | ".join( cells ) ) )
-    if policies:
+    if policies and not ( a.only and "tree" not in a.only ):
         # JoinTree by policy, the names of the policies left out
         trees = { c: functions( built[ c ][ 1 ] , True ) for c in a.cxx }
         for t in TREE_TAGS:
@@ -313,9 +355,7 @@ def main():
                 cells = [ compare( trees[ c ] , f , ref ) for c in a.cxx ]
                 print( "| tree | %s | %s | %s |" % ( f , ref ,
                                                      " | ".join( cells ) ) )
-
-    if a.before:
-        against( a , tags )
+    return( differ )
 
 
 def against( a , tags ):

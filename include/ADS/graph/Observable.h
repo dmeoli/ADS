@@ -587,9 +587,10 @@ class ObservedGraph
  /// a checkpoint of the batches open, the number of their events so far:
  /// with `rollback()` it makes the wrapper undoable, so that a batch that
  /// exits by an exception leaves the graph and the observers as they were
- /// [see `Batch`]
+ /// [see `Batch`]; only when the subject collects the events of its
+ /// batches itself, i.e., not for an inner block [see `Relay`]
  [[nodiscard]] std::size_t checkpoint( void ) const
-  requires( ! Subject::none )
+  requires( Subject::collects )
  {
   return( f_sub.buffered() );
   }
@@ -597,7 +598,7 @@ class ObservedGraph
  /// whether the changes since the checkpoint \f$ t \f$ can be undone: all
  /// on edges, and every kind listened to, so that each is collected
  [[nodiscard]] bool revertible( std::size_t t ) const
-  requires( ! Subject::none );
+  requires( Subject::collects );
 
  /// back to the checkpoint \f$ t \f$ of the batches open: the changes
  /// collected since undone by their inverses, the last first (under the
@@ -605,7 +606,7 @@ class ObservedGraph
  /// \f$ t \f$, up to the order of the edges in its lists
  /// \pre `revertible( t )`
  void rollback( std::size_t t )
-  requires( ! Subject::none );
+  requires( Subject::collects );
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
@@ -695,6 +696,16 @@ using Observable = ObservedGraph<
   Both< Static< mod::Via< O ,
 			  detail::GraphNotify< typename G::Weight > >... > ,
 	Dynamic<> > >;
+
+/// the adapter by which an observer of the first form [see GraphObserver]
+/// of the graph of weights `W`, inner block of tag `Tag` of an outer
+/// structure [see `Relay`], observes the outer structure: each event
+/// `Inner< Tag , E >` of the graph reaches its `notify()` as the event
+/// \f$ E \f$, and its recompute policy is asked at the close of a batch of
+/// the outer structure, as at one of the graph (its mask is not read, and
+/// it gets every kind of the graph that the outer structure declares)
+template< class Tag , class W >
+using NotifyFrom = mod::Unwrap< Tag , detail::GraphNotify< W > >;
 
 /*--------------------------------------------------------------------------*/
 

@@ -56,7 +56,8 @@
 # headers, are built by CMake on Boost and on abLEMON with its warm starts    #
 # (modifications and reopt also by the makefile) and run once on small sizes, #
 # where a cell that prints -1, an answer that differs from the solve from     #
-# scratch, fails the job.                                                     #
+# scratch, fails the job; the code of a change of an inner block whose outer  #
+# structure does not listen is compared there with that of the plain vector.  #
 # The parallel benchmark is built on OpenMP and oneTBB, by CMake and by the   #
 # makefile, with FAST-BCC of its authors, and its case bcc runs once, where   #
 # a cell that prints -1 fails the job. The succinct benchmark is built by     #
@@ -737,7 +738,8 @@ jobs:
                       END { exit bad }' cells.tsv
           for b in 'modifications graph' 'modifications array' \
                    'modifications heap' 'modifications dictionary' \
-                   'modifications channel' 'modifications mirror' \
+                   'modifications channel' 'modifications relay' \
+                   'modifications mirror' \
                    'resolve sssp' 'resolve mst' 'resolve flow' \
                    'resolve assign' 'resolve mcf'; do
             grep -qP "^$b\t" cells.tsv
@@ -753,6 +755,13 @@ jobs:
           ADS_BENCH_WHO='ADS repair' build/bench-reopt -r 1 1000 > one.tsv
           test -s one.tsv
           test "$(cut -f4 one.tsv | grep -v '^ADS repair' | wc -l)" -eq 0
+      # the code of a change of an inner block whose outer structure does
+      # not listen to it, compared byte for byte with that of the plain
+      # vector, by g++ and by clang++ at -O2 [see bench/zerocost.py]
+      - name: the relay of an inner block, by its code
+        run: |
+          python3 bench/zerocost.py --cxx g++ clang++ --only relay --asm \
+                  --strict --out build-zerocost
       - name: CRoaring, from its sources
         env:
           CMAKE_GENERATOR: Ninja

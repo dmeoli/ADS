@@ -14,7 +14,10 @@
  * (`insertEdge()` of a new edge of ListGraph and its `deleteEdge()`), key
  * (the array of keys of zerocost.h), grid-cost (`setCost()` of GridGraph),
  * oarray (`set()` of ObservableArray), heap (`update()`, `pop()` and
- * `push()` of IndexedDaryHeap, one change being the three), tree-insert
+ * `push()` of IndexedDaryHeap, one change being the three), relay (`set()`
+ * of ObservableArray, inner block of an outer structure, with the variants
+ * plain, none, relay-excl, relay-alone, relay-count, relay-dynamic and
+ * static-count, the last on the array alone [see zerocost.h]), tree-insert
  * (`insert()` of a new key of JoinTree and its `remove()`), tree-overwrite
  * (`insert()` of a key that is there), tree-assign (`assign()`), arena-make
  * (`make()` of Arena) and pool-make (`make()` of ObjectPool, each second
@@ -523,6 +526,55 @@ long long oarray( const std::string & var , long long n )
  std::exit( 2 );
  }
 
+/// the workload relay, the array as the inner block of an outer structure,
+/// on the variant var
+long long relay( const std::string & var , long long n )
+{
+ if( var == "plain" )
+  return( oarray( "plain" , n ) );
+ const auto P = weightOps();
+ auto run = [ & ]( auto & a ) {
+  loop( [ & ]( const Op & o ) { a.set( std::size_t( o.u ) , int( o.w ) ); } ,
+	P ,
+	n );
+  long long s = 0;
+  for( int u = 0 ; u < N ; ++u )
+   s += a[ std::size_t( u ) ];
+  return( s );
+  };
+ if( var == "none" ) {
+  Outer< ADS::NoObservers > o;
+  RArray< Outer< ADS::NoObservers > > a( N , 0 , o );
+  return( run( a ) );
+  }
+ if( var == "relay-excl" ) {
+  OuterExcluding x;
+  Outer< ADS::Static< OuterExcluding > > o( x );
+  RArray< Outer< ADS::Static< OuterExcluding > > > a( N , 0 , o );
+  return( run( a ) + x.n );
+  }
+ if( var == "relay-alone" ) {
+  OuterAlone< ADS::Dynamic<> > o;
+  RArray< OuterAlone< ADS::Dynamic<> > > a( N , 0 , o );
+  return( run( a ) );
+  }
+ if( var == "relay-count" ) {
+  OuterCountDecreases x;
+  Outer< ADS::Static< OuterCountDecreases > > o( x );
+  RArray< Outer< ADS::Static< OuterCountDecreases > > > a( N , 0 , o );
+  return( run( a ) + x.n );
+  }
+ if( var == "relay-dynamic" ) {
+  Outer< ADS::Dynamic<> > o;
+  RArray< Outer< ADS::Dynamic<> > > a( N , 0 , o );
+  return( run( a ) );
+  }
+ if( var == "static-count" )
+  return( oarray( "static-count" , n ) );
+ std::fprintf( stderr , "no variant %s\n" , var.c_str() );
+ std::exit( 2 );
+ }
+
 #endif
 
 }  // end( namespace )
@@ -555,6 +607,8 @@ int main( int argc , char ** argv )
 #ifdef ZC_EMITTERS
  else if( work == "oarray" )
   s = oarray( var , n );
+ else if( work == "relay" )
+  s = relay( var , n );
 #endif
  else {
   std::fprintf( stderr , "no workload %s\n" , work.c_str() );

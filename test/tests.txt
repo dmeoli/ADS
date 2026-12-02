@@ -2049,6 +2049,19 @@ engineered_modification  mod-shadow          Shadow contro il ricalcolo
 engineered_modification  mod-observed-graph  grafo osservato, osservatori nuovi
 engineered_modification  mod-channel         lotto su più strutture, gruppi unici
 
+# the tree of blocks of the typed modifications, beyond the book
+engineered_blocks  mod-tree-events     eventi dei blocchi, cammini, inversi
+engineered_blocks  mod-tree-relay      Relay a profondità uno, soggetti vuoti
+engineered_blocks  mod-tree-depth2     profondità due, lotti della foglia
+engineered_blocks  mod-tree-array      blocchi interni con l'indice
+engineered_blocks  mod-tree-coalesce   coalescenza per blocco
+engineered_blocks  mod-tree-batches    lotti a più livelli, canali, eccezioni
+engineered_blocks  mod-tree-levels     osservatori a più livelli, silenzi
+engineered_blocks  mod-tree-throw      osservatore che lancia
+engineered_blocks  mod-tree-translate  traduzione accanto al rilancio
+engineered_blocks  mod-tree-reopt      cammini minimi su un blocco interno
+engineered_blocks  mod-tree-frontier   TableHeap su un blocco interno
+
 # the structures that tell their changes and the aggregates they feed,
 # beyond the book
 engineered_emitters  emit-heap            eventi dello heap indicizzato

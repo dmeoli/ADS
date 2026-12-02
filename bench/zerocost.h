@@ -19,12 +19,17 @@
  * `push()`), whose plain variant is the heap with `NoObservers`, and
  * JoinTree (`insert()` of a new key and its `remove()`, `insert()` of a key
  * that is there, `assign()`), whose variant none is the tree of the default
- * policy. The variants on the subject policies exist only when
- * Modification.h does, and those of the heap, of the array and of the tree
- * only when their headers have them: with `ZC_BEFORE` (the build on the
- * headers of an older revision, see the option --before of zerocost.py)
- * only the heap and the tree with no observer, and only the operations of
- * that revision. The allocation paths of Arena and ObjectPool, with and
+ * policy, and the ObservableArray as the inner block of an outer structure
+ * (`set()` through `Relay`), against the plain vector, with an outer
+ * structure that has no observers, one whose static observer wants none
+ * of the events of the array, one whose dynamic subject declares none of
+ * them, one whose static observer counts the decreases, and one whose
+ * dynamic subject has nobody attached. The variants on the subject
+ * policies exist only when Modification.h does, and those of the heap, of
+ * the array and of the tree only when their headers have them: with
+ * `ZC_BEFORE` (the build on the headers of an older revision, see the
+ * option --before of zerocost.py) only the heap and the tree with no
+ * observer, and only the operations of that revision. The allocation paths of Arena and ObjectPool, with and
  * without their epochs, are counted by zerocost.cpp alone.
  *
  * \author Donato Meoli \n
@@ -78,6 +83,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -280,7 +286,63 @@ struct ArrayCountDecreases
   }
  };
 
+/// the tag of the array of the check as the inner block of an outer
+/// structure [see `ADS::Relay`]
+struct ZCells
+{ };
+
+/// the event of the outer structure itself
+using OuterOwn = ADS::mod::Changed< ADS::mod::Cost , int , long long >;
+
+/// the events of an outer structure that owns the array: its own event and
+/// those of the array
+using OuterEvents = ADS::mod::concat_t<
+  ADS::mod::list< OuterOwn > ,
+  ADS::mod::inner_t< ZCells , OArray< ADS::NoObservers >::modifications > >;
+
+/// the subject of the outer structure of the policy P
+template< class P >
+using Outer = typename P::template bind< OuterEvents >;
+
+/// the subject of an outer structure of the policy P that declares no
+/// event of the array
+template< class P >
+using OuterAlone = typename P::template bind< ADS::mod::list< OuterOwn > >;
+
+/// an observer of the outer structure that wants its own event alone
+struct OuterExcluding
+{
+ long long n = 0;
+ void on( const OuterOwn & ) { ++n; }
+ };
+
+/// an observer of the outer structure that counts the values of the array
+/// that decrease
+struct OuterCountDecreases
+{
+ long long n = 0;
+ void on(
+   const ADS::mod::Inner< ZCells , ADS::mod::Assigned< std::size_t , int > > &
+     x ) {
+  n += ( x.e.to < x.e.from ) ? 1 : 0;
+  }
+ };
+
+/// the array of the check as the inner block of an outer structure whose
+/// subject is S
+template< class S >
+using RArray = OArray< ADS::Relay< S , ZCells > >;
+
 static_assert( sizeof( OArray< ADS::NoObservers > ) ==
+	       sizeof( std::vector< int > ) );
+// a relay to which the outer structure does not listen is empty, and the
+// array has the layout of the plain one
+static_assert(
+  std::is_empty_v< RArray< Outer< ADS::NoObservers > >::Subject > &&
+  std::is_empty_v<
+    RArray< Outer< ADS::Static< OuterExcluding > > >::Subject > &&
+  std::is_empty_v< RArray< OuterAlone< ADS::Dynamic<> > >::Subject > );
+static_assert( sizeof( RArray< Outer< ADS::NoObservers > > ) ==
 	       sizeof( std::vector< int > ) );
 static_assert( sizeof( Heap ) == 2 * sizeof( std::vector< int > ) );
 

@@ -13,7 +13,9 @@
  * listens to, since the wrapper holds a reference to the graph that the
  * plain graph does not; the array of keys holds its vector, so that its
  * functions by reference are compared with zc_plain_key_ref, those of
- * ObservableArray with it too. The functions zc_heap_<op> take the heap
+ * ObservableArray with it too, also when the array is the inner block of
+ * an outer structure that does not listen to it (zc_relay_<variant>_oarray
+ * _ref). The functions zc_heap_<op> take the heap
  * with `NoObservers`, and zc_<variant>_heap_<op> are compared with them.
  * The functions zc_<variant>_tree_<operation> call one operation of
  * JoinTree, and zerocost.py compares each, and every function of the tree
@@ -343,6 +345,26 @@ void zc_static_count_oarray_ref(
 
 void zc_dynamic_oarray_ref( OArray< ADS::Dynamic<> > & a , std::size_t h ,
 			    int k ) {
+ a.set( h , k );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*---------------------- ObservableArray, inner block ----------------------*/
+/*--------------------------------------------------------------------------*/
+
+void zc_relay_none_oarray_ref( RArray< Outer< ADS::NoObservers > > & a ,
+			       std::size_t h , int k ) {
+ a.set( h , k );
+ }
+
+void zc_relay_excl_oarray_ref(
+  RArray< Outer< ADS::Static< OuterExcluding > > > & a , std::size_t h ,
+  int k ) {
+ a.set( h , k );
+ }
+
+void zc_relay_alone_oarray_ref( RArray< OuterAlone< ADS::Dynamic<> > > & a ,
+				std::size_t h , int k ) {
  a.set( h , k );
  }
 
