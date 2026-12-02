@@ -533,7 +533,7 @@ void radixSortSoA( std::span< K > k , std::span< V >... v )
   for( int t = 0 ; t < d ; ++t )
    ++C[ std::size_t( t ) ][ ( k[ i ] >> ( 8 * D[ t ] ) ) & 0xFF ];
  std::vector< K > kb( n );
- std::tuple< std::vector< V >... > vb( std::vector< V >( n )... );
+ std::tuple< std::vector< V >... > vb{ std::vector< V >( n )... };
  K * ks = k.data();
  K * kd = kb.data();
  auto vs = std::make_tuple( v.data()... );
