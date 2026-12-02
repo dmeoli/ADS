@@ -789,19 +789,35 @@ concept invertible = requires( const E & e )
 /*------------------------------- THE BLOCKS -------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// whether the tag `T` of an inner block names an array of inner blocks,
-/// told apart by an index at run time: `T::indexed` is true
+/// \cond
+namespace detail
+{
+
 template< class T >
-inline constexpr bool indexed_v = [] {
+constexpr bool declared_indexed( void )
+{
  if constexpr( requires { T::indexed; } )
   return( bool( T::indexed ) );
  else
   return( false );
- }();
+ }
+
+}  // end( namespace detail )
+/// \endcond
+
+/// whether the tag `T` of an inner block names an array of inner blocks,
+/// told apart by an index at run time: `T::indexed` is true
+template< class T >
+inline constexpr bool indexed_v = detail::declared_indexed< T >();
 
 /// \cond
 namespace detail
 {
+
+/// an event with a direction
+template< class E >
+concept directed = requires( const E & x )
+{ x.direction(); };
 
 /// the index of an inner block whose tag names no array: none
 struct NoIndex
@@ -833,7 +849,7 @@ struct Inner
  ADS_NO_UNIQUE_ADDRESS detail::index_of< Tag > at{};
  /// the direction of `E`
  [[nodiscard]] constexpr unsigned direction( void ) const
-  requires requires( const E & x ) { x.direction(); }
+  requires detail::directed< E >
  {
   return( e.direction() );
   }
@@ -1153,6 +1169,41 @@ template< class O , class A = Direct >
 struct Via
 { };
 
+/// \cond
+namespace detail
+{
+
+/// whether the adapter A calls on() of O for E
+template< class A , class O , class E >
+concept adapts_one = requires( O & o , const E & e )
+{ A::one( o , e ); };
+
+/// whether O may refuse E through A
+template< class A , class O , class E >
+concept adapts_prepare = requires( const O & o , const E & e )
+{
+ { A::prepare( o , e ) } -> std::same_as< bool >;
+ };
+
+/// whether O has the group hooks through A
+template< class A , class O >
+concept adapts_group = requires( O & o , const Group & g )
+{
+ A::begin( o , g );
+ A::end( o );
+ };
+
+/// whether A asks the policy of O at the close of a batch
+template< class A , class O >
+concept adapts_policy = requires( O & o , std::size_t k )
+{
+ { A::early( o , k ) } -> std::same_as< bool >;
+ A::rebuilt( o );
+ };
+
+}  // end( namespace detail )
+/// \endcond
+
 /// the adapter by which an observer of the events of an inner block of tag
 /// `Tag` (through the adapter `A`) observes an outer structure: the event
 /// `Inner< Tag , E >` is given to it as `E`, the index of the block left
@@ -1163,7 +1214,7 @@ struct Unwrap
 {
  /// `A::one( o , x.e )`
  template< class O , class E >
-  requires requires( O & o , const E & e ) { A::one( o , e ); }
+  requires detail::adapts_one< A , O , E >
  static decltype( auto )
  one( O & o ,
       const Inner< Tag , E > & x ) noexcept( noexcept( A::one( o , x.e ) ) ) {
@@ -1171,45 +1222,31 @@ struct Unwrap
   }
  /// `A::prepare( o , x.e )`
  template< class O , class E >
-  requires requires( const O & o , const E & e ) {
-   { A::prepare( o , e ) } -> std::same_as< bool >;
-   }
+  requires detail::adapts_prepare< A , O , E >
  static bool prepare( const O & o , const Inner< Tag , E > & x ) {
   return( A::prepare( o , x.e ) );
   }
  /// `A::begin( o , g )`
  template< class O >
-  requires requires( O & o , const Group & g ) {
-   A::begin( o , g );
-   A::end( o );
-   }
+  requires detail::adapts_group< A , O >
  static void begin( O & o , const Group & g ) {
   A::begin( o , g );
   }
  /// `A::end( o )`
  template< class O >
-  requires requires( O & o , const Group & g ) {
-   A::begin( o , g );
-   A::end( o );
-   }
+  requires detail::adapts_group< A , O >
  static void end( O & o ) {
   A::end( o );
   }
  /// `A::early( o , k )`
  template< class O >
-  requires requires( O & o , std::size_t k ) {
-   { A::early( o , k ) } -> std::same_as< bool >;
-   A::rebuilt( o );
-   }
+  requires detail::adapts_policy< A , O >
  static bool early( O & o , std::size_t k ) {
   return( A::early( o , k ) );
   }
  /// `A::rebuilt( o )`
  template< class O >
-  requires requires( O & o , std::size_t k ) {
-   { A::early( o , k ) } -> std::same_as< bool >;
-   A::rebuilt( o );
-   }
+  requires detail::adapts_policy< A , O >
  static void rebuilt( O & o ) noexcept {
   A::rebuilt( o );
   }
@@ -2738,6 +2775,20 @@ class RelaySubject
 
  };  // end( class RelaySubject )
 
+/// the subject of the policy `Static< O... >` for the events `L`: that of
+/// `NoObservers` with no observer
+template< class L , class Obs , class... O >
+struct static_bind
+{
+ using type = Subject< L , Obs , StaticSet< L , Obs , O... > , NoSlots< L > >;
+ };
+
+template< class L , class Obs >
+struct static_bind< L , Obs >
+{
+ using type = NoSubject< L >;
+ };
+
 /// the subject of the policy `Relay< Out , Tag , P >` for the events `L`:
 /// `RelayOff` when the outer subject wants none of them and `P` has no
 /// observers, `RelaySubject` otherwise
@@ -2817,10 +2868,7 @@ struct Static
  /// when there is no observer, so that `Static<>` holds no member (no
  /// buffer, no counter) and every test is false at compile time
  template< class L , class Obs = void >
- using bind = std::conditional_t<
-   sizeof...( O ) == 0 , mod::detail::NoSubject< L > ,
-   mod::detail::Subject< L , Obs , mod::detail::StaticSet< L , Obs , O... > ,
-			 mod::detail::NoSlots< L > > >;
+ using bind = typename mod::detail::static_bind< L , Obs , O... >::type;
  };
 
 /// observers attached at run time, the events those of the structure (or
