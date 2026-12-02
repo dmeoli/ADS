@@ -1846,7 +1846,7 @@ int main( int argc , char ** argv )
 // sizes around 64 and universes from 1 to that of 64 bits, against the
 // items; the constructors from a span and from the iterators of a list,
 // the same codes as from a vector, for both kinds of inventory; a cursor
-// past the end
+// past the end; the braced lists of none, one and two items
 ADS_TEST( "elias-fano-cursor" )
 {
  std::mt19937_64 g( 11 );
@@ -1887,6 +1887,19 @@ ADS_TEST( "elias-fano-cursor" )
    }
  const EliasFano e( std::vector< std::uint64_t >{ 1 , 2 } );
  CHECK_THROWS( ( void )e.cursor( 3 ) , contract_violation );
+ // the braced lists, which pick one constructor: none, one and two items,
+ // with and without the universe, and of the items of 128 bits
+ const EliasFano b0( {} , 10 ) , b1( { 7 } ) , b2( { 3 , 9 } , 16 );
+ const EliasFano c0( {} ) , c1( { 7 } , 8 ) , c2( { 3 , 9 } );
+ CHECK( b0.empty() && ( b0.universe() == 10 ) && c0.empty() );
+ CHECK( ( b1.decode() == std::vector< std::uint64_t >{ 7 } ) &&
+	( b1.universe() == 8 ) && ( c1.decode() == b1.decode() ) );
+ CHECK( ( b2.decode() == std::vector< std::uint64_t >( { 3 , 9 } ) ) &&
+	( b2.universe() == 16 ) && ( c2.universe() == 10 ) );
+ const LazyEliasFano l2( { 3 , 9 } );
+ CHECK( l2.decode() == b2.decode() );
+ const WideEliasFano w2( { Word128( 1 , 0 ) , Word128( 2 , 5 ) } );
+ CHECK( ( w2.size() == 2 ) && ( w2.access( 1 ) == Word128( 2 , 5 ) ) );
  }
 
 // Elias-Fano of the items of 128 bits: universes of 2^1 to 2^127 and the

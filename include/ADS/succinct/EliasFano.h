@@ -107,6 +107,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <iterator>
 #include <span>
 #include <string_view>
@@ -160,6 +161,20 @@ class BasicEliasFano
  /// \pre \f$ x \f$ is non-decreasing (an audit) and its items are below
  ///      \f$ u \f$
  BasicEliasFano( const std::vector< U > & x , U u );
+
+ /// the sequence of the braced list \f$ x \f$ in the universe
+ /// \f$ [ 0 , x_{n-1} + 1 ) \f$, which a braced list picks before the
+ /// vector and the span, so that `EliasFano( { 0 , 0 } , 1 )` names one
+ /// constructor
+ /// \pre as for a vector
+ BasicEliasFano( std::initializer_list< U > x )
+     : BasicEliasFano( std::span< const U >( x.begin() , x.size() ) ) { }
+
+ /// the sequence of the braced list \f$ x \f$ in the universe
+ /// \f$ [ 0 , u ) \f$
+ /// \pre as for a vector
+ BasicEliasFano( std::initializer_list< U > x , U u )
+     : BasicEliasFano( std::span< const U >( x.begin() , x.size() ) , u ) { }
 
  /// the sequence \f$ x \f$ in the universe \f$ [ 0 , x_{n-1} + 1 ) \f$
  /// \pre as for a vector

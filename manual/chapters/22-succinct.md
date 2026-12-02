@@ -867,7 +867,9 @@ item, `value()` (or `*`) gives the item, and `index()` its place; `decode()` is
 written on it. Besides the vectors of the items, the constructors take a
 `std::span`, or a pair of forward iterators with a sentinel, which they read
 twice (once to count the items and once to code them) with no copy of the
-sequence.
+sequence; a braced list goes to a constructor of its own, so that, e.g.,
+`EliasFano( { 0 , 0 } , 1 )` names one constructor and not both the vector
+and the span.
 
 --8<-- "generated/EliasFano-BasicEliasFano-next.pseudo.md"
 
@@ -2225,6 +2227,8 @@ class BasicEliasFano
  BasicEliasFano( void ) = default;
  explicit BasicEliasFano( const std::vector< U > & x );
  BasicEliasFano( const std::vector< U > & x , U u );
+ BasicEliasFano( std::initializer_list< U > x );
+ BasicEliasFano( std::initializer_list< U > x , U u );
  explicit BasicEliasFano( std::span< const U > x );
  BasicEliasFano( std::span< const U > x , U u );
  template< std::forward_iterator I , std::sentinel_for< I > S >
