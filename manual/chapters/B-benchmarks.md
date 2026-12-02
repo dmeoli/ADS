@@ -400,42 +400,41 @@ also taking the variables of the other competitors):
     patch -d <ods>/cpp -p1 < bench/ods.patch
     make bench ODS=<ods>/cpp
 
-The file `bench/ods.patch` mends the defects that the runs meet, i.e.,
-those that make a cell crash, answer wrongly or fail to compile, and
-nothing else; hence the times remain those of the code of the book. Two
-defects concern the sorted sets that `ssets` already ran: (i) the
-constructor of `ScapegoatTree` leaves the bound $q$ uninitialized, and a
-tree may then rebuild at random or climb past its root, while (ii)
-`SkiplistSSet` frees with `delete` the nodes that it allocates with
-`malloc`, and once a removal has emptied it, its `clear()` (as that of
-`SkiplistList`) zeroes $h = -1$ links of the sentinel, a `memset()` of a
-negative size, where $h + 1$ links are in use. Three concern the tries. In fact, (iii) `BinaryTrie::remove()`
-reads the links of the leaf after it frees it, and it resets each jump
-pointer above the cut that pointed to the leaf to the neighbor on the
-wrong side (the next leaf for a node whose only subtree lost its largest
-leaf), so that a later successor search may return a wrong key. Also, (iv)
-`XFastTrie::remove()` does the same, and it removes from the tables of the
-prefixes the key $w - i$ in place of the prefix of the node it deletes;
-a later search may then follow a pointer to a freed node. Finally, (v) both
-tries return an uninitialized value for a key with no successor. Two more
-concern the external memory: (vi) `BlockStore::placeBlock()` takes a free
-index one past the top of its stack and does not store the block there,
-and (vii) the B-tree merges a node with a sibling of $B$ keys where the
-text of the book borrows from it. The latter is not a fault of the answers,
-but we patch it to borrow, as `BlockBTree` does, so that both trees run
-the algorithm of the text. The last three concern `Algorithms.h` and the
-headers: (viii) `bfs()` and `dfs()` leave their marks uninitialized;
-(ix) `array::copyOfRange()` copies the first $j - i$ items in place of
-those from $i$, and therefore `mergeSort()` sorts two copies of the first
-half of its array; and (x) `Algorithms.h` uses `ArrayStack` and
-`BinaryHeap` without including them, while `LinearHashTable.h` puts
-`using namespace std` at the global scope of the unit that includes it,
-and the `BDeque` of `SEList.h` calls `size()` of its base without
-`this->`, which a compiler of C++20 does not accept. The `@file` comment of `bench/ods.cpp` describes each patch. We remark
-that the leaks of the code (the blocks of `RootishArrayStack`, the nodes
-of the B-tree and of the meldable heap, the treaps of the y-fast trie) are
-left as they are, since they change neither an answer nor the work timed
-in a cell.
+The file `bench/ods.patch` mends the defects that the runs meet, i.e., those
+that make a cell crash, answer wrongly or fail to compile, and nothing else;
+hence the times remain those of the code of the book. Two defects concern the
+sorted sets that `ssets` already ran: (i) the constructor of `ScapegoatTree`
+leaves the bound $q$ uninitialized, and a tree may then rebuild at random or
+climb past its root, while (ii) `SkiplistSSet` frees with `delete` the nodes
+that it allocates with `malloc`, and once a removal has emptied it, its
+`clear()` (as that of `SkiplistList`) zeroes $h = -1$ links of the sentinel, a
+`memset()` of a negative size, where $h + 1$ links are in use. Three concern
+the tries. In fact, (iii) `BinaryTrie::remove()` reads the links of the leaf
+after it frees it, and it resets each jump pointer above the cut that pointed
+to the leaf to the neighbor on the wrong side (the next leaf for a node whose
+only subtree lost its largest leaf), so that a later successor search may
+return a wrong key. Also, (iv) `XFastTrie::remove()` does the same, and it
+removes from the tables of the prefixes the key $w - i$ in place of the prefix
+of the node it deletes; a later search may then follow a pointer to a freed
+node. Finally, (v) both tries return an uninitialized value for a key with no
+successor. Two more concern the external memory: (vi)
+`BlockStore::placeBlock()` takes a free index one past the top of its stack and
+does not store the block there, and (vii) the B-tree merges a node with a
+sibling of $B$ keys where the text of the book borrows from it. The latter is
+not a fault of the answers, but we patch it to borrow, as `BlockBTree` does, so
+that both trees run the algorithm of the text. The last three concern
+`Algorithms.h` and the headers: (viii) `bfs()` and `dfs()` leave their marks
+uninitialized; (ix) `array::copyOfRange()` copies the first $j - i$ items in
+place of those from $i$, and therefore `mergeSort()` sorts two copies of the
+first half of its array; and (x) `Algorithms.h` uses `ArrayStack` and
+`BinaryHeap` without including them, while `LinearHashTable.h` puts `using
+namespace std` at the global scope of the unit that includes it, and the
+`BDeque` of `SEList.h` calls `size()` of its base without `this->`, which a
+compiler of C++20 does not accept. The `@file` comment of `bench/ods.cpp`
+describes each patch. We remark that the leaks of the code (the blocks of
+`RootishArrayStack`, the nodes of the B-tree and of the meldable heap, the
+treaps of the y-fast trie) are left as they are, since they change neither an
+answer nor the work timed in a cell.
 
 ### B.6.2 The cells {#sec-B-6-2}
 
