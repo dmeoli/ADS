@@ -57,6 +57,8 @@
 # (modifications and reopt also by the makefile) and run once on small sizes, #
 # where a cell that prints -1, an answer that differs from the solve from     #
 # scratch, fails the job.                                                     #
+# The rank error of the MultiQueue is counted at the sizes of the paper of    #
+# Rihani, Sanders and Dementiev, and its table uploaded as an artifact.       #
 # The parallel benchmark is built on OpenMP and oneTBB, by CMake and by the   #
 # makefile, with FAST-BCC of its authors, and its case bcc runs once, where   #
 # a cell that prints -1 fails the job. The succinct benchmark is built by     #
@@ -687,6 +689,26 @@ jobs:
               test/interop_parallel.cpp -pthread -ltbb
           ./tsan-interop sender-executor
           ./tsan-interop taskflow-executor
+
+  # the rank error of the MultiQueue in the sequential simulation of Rihani,
+  # Sanders and Dementiev (Table 1 of the full version of their paper), a
+  # count and not a time, at the sizes of the paper: 10^7 operations after
+  # 10^6 pushes, c = 2 and 4, p = 56 and 256; the table is an artifact
+  rank-error:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: bench/rankerror.cpp at the sizes of the paper
+        run: |
+          set -o pipefail
+          g++ -std=c++20 -O2 -DNDEBUG -DADS_CONTRACTS=0 -Iinclude \
+              bench/rankerror.cpp -o rankerror -pthread
+          ./rankerror | tee rank-error.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rank-error
+          path: rank-error.md
 
   # the benchmarks of the typed modifications and of the reoptimization,
   # with those that share their headers (dynamic, flows and assignment) and

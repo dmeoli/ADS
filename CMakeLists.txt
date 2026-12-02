@@ -633,7 +633,7 @@ if (ADS_BENCHMARKS)
                sets tries allocators positions assembly fingerprints multi lce
                parallel joins dynamic greedy learned stringdicts flows
                assignment runtime bestfirst hashattack ssets modifications
-               reopt)
+               reopt rankerror)
         add_executable(bench-${b} bench/${b}.cpp)
         target_link_libraries(bench-${b} PRIVATE ADS::ADS)
         # the code of ADS, which the benchmarks compare with Boost and with
