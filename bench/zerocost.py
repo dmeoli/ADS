@@ -79,7 +79,9 @@ ASM = {
         ( "zc_none_key_ref" , "zc_plain_key_ref" ) ,
         ( "zc_static_excl_key_ref" , "zc_plain_key_ref" ) ,
         ( "zc_static_count_key_ref" , "zc_plain_key_ref" ) ,
-        ( "zc_dynamic_key_ref" , "zc_plain_key_ref" ) ] ,
+        ( "zc_dynamic_key_ref" , "zc_plain_key_ref" ) ,
+        ( "zc_none_member_ref" , "zc_plain_key_ref" ) ,
+        ( "zc_static_excl_member_ref" , "zc_plain_key_ref" ) ] ,
     "grid-cost": [
         ( "zc_static_count_grid_cost_ref" , "zc_none_grid_cost_ref" ) ,
         ( "zc_dynamic_grid_cost_ref" , "zc_none_grid_cost_ref" ) ] ,

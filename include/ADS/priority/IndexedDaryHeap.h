@@ -362,7 +362,7 @@ class IndexedDaryHeap
  /// the calls `f( e )` on the items \f$ e \f$ of the \f$ k \f$ least keys
  /// (all of them if fewer), in nondecreasing order of the keys, the heap
  /// unchanged; a call that returns false stops the visit after it; the
- /// number of the calls, in \f$ O( k D \log k ) \f$ time: a binary heap
+ /// number of the calls, in \f$ O( k D \log( k D ) ) \f$ time: a binary heap
  /// of places, in which each place enters after its parent (exercise
  /// 10.10 of Morin's book, as `DaryHeap::smallest()`), so that a caller
  /// looks at the first items of `pop()` without popping them and pushing

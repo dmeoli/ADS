@@ -13,8 +13,10 @@
  * listens to, since the wrapper holds a reference to the graph that the
  * plain graph does not; the array of keys holds its vector, so that its
  * functions by reference are compared with zc_plain_key_ref, those of
- * ObservableArray with it too. The functions zc_heap_<op> take the heap
- * with `NoObservers`, and zc_<variant>_heap_<op> are compared with them.
+ * ObservableArray and of the array whose subject is a SubjectMember
+ * (zc_<variant>_member_ref) with it too. The functions zc_heap_<op> take
+ * the heap with `NoObservers`, and zc_<variant>_heap_<op> are compared
+ * with them.
  * The functions zc_<variant>_tree_<operation> call one operation of
  * JoinTree, and zerocost.py compares each, and every function of the tree
  * that the object file holds, with that of the tree with no observer, the
@@ -155,6 +157,16 @@ void zc_static_count_key_ref( KeyArray< ADS::Static< KeyCountDecreases > > & a ,
 
 void zc_dynamic_key_ref( KeyArray< ADS::Dynamic<> > & a , std::size_t h ,
 			 int k ) {
+ a.set( h , k );
+ }
+
+void zc_none_member_ref( MemberArray< ADS::NoObservers > & a , std::size_t h ,
+			 int k ) {
+ a.set( h , k );
+ }
+
+void zc_static_excl_member_ref( MemberArray< ADS::Static< KeyExcluding > > & a ,
+				std::size_t h , int k ) {
  a.set( h , k );
  }
 

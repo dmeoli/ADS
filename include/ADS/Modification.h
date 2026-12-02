@@ -1038,7 +1038,7 @@ using key_of_t = typename unoptional< std::remove_cvref_t<
 /// \f]
 /// \pre `compose` gives nothing only when the two events together leave
 ///      the state of their key as it was, so that the event after them
-///      starts from the state before the first (Lemma 1.16 of the manual)
+///      starts from the state before the first (Proposition 1.2 of the manual)
 template< class L , class KeyOf , class Compose ,
 	  class Hash = DefaultHash< detail::key_of_t< L , KeyOf > > >
 [[nodiscard]] std::vector< variant_t< L > >

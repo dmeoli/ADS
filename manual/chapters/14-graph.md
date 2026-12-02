@@ -4609,18 +4609,25 @@ s_0 , s_1 )$ of each edge in one scan of $B$. $\square$
 
 --8<-- "generated/Observable-coalesce.pseudo.md"
 
-A change sent at once costs $O( 1 )$ per observer that wants it, and a
-change that no one listens to costs what it costs on the graph plus one
-test. A batch of $k$ events costs $O( k )$ expected time to coalesce, plus
-$O( k )$ for each observer that does not want all its kinds (which gets a
-filtered copy). The coalescing of the batches is that of the parallel
-batch-dynamic algorithms of [Acar et al. 2019](Z-bibliography.md#ref-acar2019)
-and of [Tseng, Dhulipala and Shun 2022](Z-bibliography.md#ref-tseng2022),
-and the masks are the sets of interest of an event service. The
-graph uses the coalescing (14.12) of its own, specialized in
-`coalesce_traits`, in place of the general rule of
+A change sent at once costs $O( 1 )$ per observer that wants it, and a change
+that no one listens to costs what it costs on the graph plus one test. A batch
+of $k$ events costs $O( k )$ expected time to coalesce, plus $O( k )$ for each
+observer that does not want all its kinds (which gets a filtered copy). The
+coalescing of the batches is that of the parallel batch-dynamic algorithms of
+[Acar et al. 2019](Z-bibliography.md#ref-acar2019) and of [Tseng, Dhulipala and
+Shun 2022](Z-bibliography.md#ref-tseng2022), and the masks are the sets of
+interest of an event service. The graph uses the coalescing (14.12) of its own,
+specialized in `coalesce_traits`, in place of the general rule of
 [§1.13](01-introduction.md#sec-1-13), since the events of the edges of a node
-deleted must vanish with it.
+deleted must vanish with it. We write it on `coalesceByKey()` of
+`Modification.h` ([Proposition 1.2](01-introduction.md#prop-1-2)). The key of
+an event of an edge is its edge, and the composition of two such events is the
+event (14.12) from the weight before the first to the weight after the second
+(no event if the two are the same, which satisfies the hypothesis of the
+proposition); the events of the nodes have no key. A pass over the result then
+puts the nodes inserted first and those deleted last, and it drops the edges of
+the nodes both inserted and deleted, as well as a change of weight whose two
+weights are the same (which the first event of an edge may be).
 
 ### 14.13.2 Solutions with a certificate {#sec-14-13-2}
 

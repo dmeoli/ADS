@@ -218,6 +218,37 @@ class KeyArray
 static_assert( sizeof( KeyArray< ADS::NoObservers > ) ==
 	       sizeof( std::vector< int > ) );
 
+/// the array of keys above with its subject held by a SubjectMember, as a
+/// structure that is copied holds it: the tests of wants() and tell()
+/// instead of those of listened, live() and emit()
+template< class Policy >
+class MemberArray
+{
+ public:
+ using modifications = ADS::mod::list< KeySet , ADS::mod::Cleared >;
+
+ explicit MemberArray( std::size_t n ) : f_k( n ) { }
+
+ /// the key of h set to k
+ void set( std::size_t h , int k ) {
+  if( f_s.template wants< KeySet >() ) [[unlikely]]
+   f_s.tell( KeySet{ h , f_k[ h ] , k } );
+  f_k[ h ] = k;
+  }
+
+ /// the holder of the subject
+ ADS::mod::SubjectMember< Policy , modifications > & member( void ) {
+  return( f_s );
+  }
+
+ private:
+ std::vector< int > f_k;
+ ADS::mod::SubjectMember< Policy , modifications > f_s;
+ };
+
+static_assert( sizeof( MemberArray< ADS::NoObservers > ) ==
+	       sizeof( std::vector< int > ) );
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- THE GRID ---------------------------------*/
 /*--------------------------------------------------------------------------*/

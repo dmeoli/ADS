@@ -854,6 +854,67 @@ swaps $\mathrm{select}_0$ and $\mathrm{select}_1$. `LazyEliasFano` builds the
 inventories of $H$ at the first query that needs them, as `LazyRankSelect`
 does.
 
+A sequence is often read in order rather than at random (typically, in the
+merge of two sorted runs of the hashes of the states of a search, or in the
+scan of a list of an inverted index), and `access( i )` for each $i$ pays one
+$\mathrm{select}_1$ per item. `cursor( i )` gives instead a forward cursor on
+the item $i$, placed by one select. Its `next()` finds the next 1 of $H$ in the
+word that holds the current one, or in the words after it, with no select: the
+1 of the item $i + 1$ follows that of the item $i$, and the 0s between them are
+the empty buckets ([Algorithm 22.10](22-succinct.md#alg-22-10)). The cursor is
+also an input iterator with no end, whose `valid()` is true while it is on an
+item, `value()` (or `*`) gives the item, and `index()` its place; `decode()` is
+written on it. Besides the vectors of the items, the constructors take a
+`std::span`, or a pair of forward iterators with a sentinel, which they read
+twice (once to count the items and once to code them) with no copy of the
+sequence.
+
+--8<-- "generated/EliasFano-BasicEliasFano-next.pseudo.md"
+
+<span id="prop-22-1"></span>**Proposition 22.1.** *A cursor placed on the
+item $i < n$ gives the items $x_i , x_{i+1} , \ldots , x_{n-1}$ in order by
+`next()`. These $n - i - 1$ steps cost $O( n - i + ( q_{n-1} - q_i ) / 64 )$
+time in all, $q_j = \lfloor x_j / 2^\ell \rfloor + j$ being the place of
+the 1 of $x_j$ in $H$; hence $O( n - i )$, since $q_{n-1} - q_i \le 2 n$.*
+
+*Proof.* By the construction of $H$, the $j$-th 1 of $H$ (from 0) is at the
+place $q_j$, and the $q_j$ increase with $j$. The cursor keeps the word $w$
+of $q_i$ and its bits after $q_i$. A step takes the lowest 1 of those bits,
+or of the first word after $w$ that is not zero, which is therefore the next
+1 of $H$, i.e., $q_{i+1}$; the item is then $( q_{i+1} - ( i + 1 ) )
+2^\ell$ plus its low bits, as in `access()` (cf. line 3 of
+[Algorithm 22.10](22-succinct.md#alg-22-10)). A step reads its field of $L$
+in $O( 1 )$ time and the words of $H$ between two consecutive 1s once, i.e.,
+in $O( 1 + ( q_{j+1} - q_j ) / 64 )$ time; the sum telescopes, and $q_{n-1} <
+\lvert H \rvert \le 2 n + 1$ by the proof of
+[Theorem 22.2](22-succinct.md#thm-22-2). $\square$
+
+The universe of a sequence may exceed $2^{64}$ (e.g., the ranks of the
+permutations of 21 tiles or more, since $21! > 2^{64}$), while $n$ still fits
+in a word. We therefore give `BasicEliasFano< Lazy , U >` the type of the
+items as its second parameter: `std::uint64_t` by default, and `Word128`,
+the unsigned integer of two words of `Wide.h`, for the universes up to
+$2^{128}$ (`WideEliasFano`). Only the arithmetic of the items depends on
+`U`. In fact, $\ell$ is computed from $\lceil u / n \rceil$ by two divisions
+of two words by one (`wideDivide()`, [§1.6](01-introduction.md#sec-1-6)),
+the bucket of an item is its shift by $\ell$, which fits in a word, and the
+low bits of an item (at most 128 of them) take one field of $L$, or two
+fields, the low word first, when $\ell > 64$.
+
+<span id="prop-22-2"></span>**Proposition 22.2.** *Let $n \ge 1$ items of
+`Word128` lie in $[ 0 , u )$, with $u \le 2^{128} - 1$. Then $\ell = \lceil
+\log_2 ( u / n ) \rceil \le 128$, each bucket $\lfloor x_i / 2^\ell \rfloor$
+is below $n$ (and therefore fits in a word), $\lvert H \rvert \le 2 n$, and
+the sequence takes $2 n + n \ell$ bits besides the directory of $H$, as with
+the items of 64 bits.*
+
+*Proof.* The code computes $c = \lceil u / n \rceil$ exactly, and $\ell$ as
+the number of bits of $c - 1$ (0 if $c \le 1$), i.e., as the least $\ell$
+with $2^\ell \ge c$, which is at most 128 since $c \le u < 2^{128}$. Then
+$n 2^\ell \ge n c \ge u > x_i$, whence $\lfloor x_i / 2^\ell \rfloor < n$.
+Hence $H$ has $n$ 1s and $\lfloor ( u - 1 ) / 2^\ell \rfloor + 1 \le n$ 0s,
+and $L$ has $n$ fields of $\ell$ bits. $\square$
+
 Elias-Fano depends only on $n$ and $u$, and it ignores the "clusters" of a
 sequence. In the partitioned form of [Ottaviano and Venturini
 2014](Z-bibliography.md#ref-ottaviano2014) (`PartitionedEliasFano`) we cut a
@@ -1157,7 +1218,14 @@ $f$ of the place by blocks of whole words (of whole bytes for the trits) on
 the threads of an executor ([Algorithm 22.13](22-succinct.md#alg-22-13)). A
 word is written by the one thread that owns its block, and therefore no
 write needs an atomic and the array is the same as the sequential one; the
-work is $O( n )$ calls of $f$, with the depth of one block.
+work is $O( n )$ calls of $f$, with the depth of one block. A table of residues
+computed once and stored (e.g., the pattern database of the corners of a
+cube, in a file of five residues a byte) is read back by `TritArray( y , n
+)`. The constructor copies the bytes $y$ of `data()` as they are, and it
+refuses them by `std::invalid_argument` (no array being made) unless they
+are $\lceil n / 5 \rceil$, each below 243 by (22.15), with the digits of the
+last byte past the value $n - 1$ equal to 0, which is the invariant of the
+array (test `engineered_search.trit-array-bytes`).
 
 <span id="alg-22-13"></span>**Algorithm 22.13.** The parallel construction
 and the write of `PackedArray` and of `TritArray`.
@@ -1918,6 +1986,35 @@ is that of a slice. The other parallel constructions of the literature ([Shun
 Tarnowski 2023](Z-bibliography.md#ref-dinklage2023)) trade the passes against
 the memory in other ways, and we leave the comparison to Appendix B.
 
+Elias-Fano is built in parallel by the constructors that take an executor
+first. We cut the items into chunks of $C = 2^{14}$ items, a multiple of 64,
+so that the low bits of a chunk fill whole words of $L$, which only its
+thread writes. The 1s of a chunk lie in $H$ between the places of its first
+and of its last item; its thread writes each word of that range but the
+first and the last, which it may share with the chunks next to it, and it
+keeps the bits of those two words in two masks, which one thread merges into
+$H$ after the loop. The directory of $H$ is then built by the parallel
+constructor of `BasicRankSelect` above.
+
+--8<-- "generated/EliasFano-BasicEliasFano-build-2.pseudo.md"
+
+<span id="prop-22-3"></span>**Proposition 22.3.** *The parallel
+constructor of Elias-Fano gives the bits of $L$ and $H$ and the directory of
+the sequential one, with no two threads writing one word. Its work is $O( n
+)$ plus that of the directory, and its depth is $O( C + n / C )$ plus that
+of the directory.*
+
+*Proof.* The field of the item $i$ starts at the bit $i \ell$ of $L$, and a
+chunk $[ a , b )$ writes the bits $[ a \ell , b \ell )$, whose ends are
+multiples of $64 \ell$ (but for the end $n \ell$ of the last chunk); hence
+the words of two chunks are disjoint. The places $q_i$ of the 1s of $H$
+increase with $i$, and therefore the words strictly between the word of
+$q_a$ and that of $q_{b-1}$ hold the 1s of the chunk $[ a , b )$ only; no
+other chunk writes them, and the bits of the two words at the ends reach $H$
+through the masks, in a loop of one thread. Each bit of $H$ and of $L$ is
+thus as in the sequential construction, and [Lemma
+22.24](22-succinct.md#lem-22-24) gives the directory. $\square$
+
 ## 22.12 The interface {#sec-22-12}
 
 We collect here, header by header, the declarations of the namespace `ADS`
@@ -2121,32 +2218,54 @@ class EliasFanoGraph
 
 ```cpp
 // declarations of <ADS/succinct/EliasFano.h>
-template< bool Lazy >
+template< bool Lazy , class U = std::uint64_t >
 class BasicEliasFano
 {
  public:
  BasicEliasFano( void ) = default;
- explicit BasicEliasFano( const std::vector< std::uint64_t > & x );
- BasicEliasFano( const std::vector< std::uint64_t > & x , std::uint64_t u );
+ explicit BasicEliasFano( const std::vector< U > & x );
+ BasicEliasFano( const std::vector< U > & x , U u );
+ explicit BasicEliasFano( std::span< const U > x );
+ BasicEliasFano( std::span< const U > x , U u );
+ template< std::forward_iterator I , std::sentinel_for< I > S >
+  requires std::convertible_to< std::iter_reference_t< I > , U >
+ BasicEliasFano( I first , S last , U u );
+ template< Executor E >
+ BasicEliasFano( E & ex , std::span< const U > x , U u );
+ template< Executor E >
+ BasicEliasFano( E & ex , std::span< const U > x );
  std::size_t size( void ) const;
  bool empty( void ) const;
- std::uint64_t universe( void ) const;
- std::uint64_t access( std::size_t i ) const;
- std::uint64_t operator[]( std::size_t i ) const;
- std::size_t nextGEQ( std::uint64_t x ) const;
- bool contains( std::uint64_t x ) const;
+ U universe( void ) const;
+ U access( std::size_t i ) const;
+ U operator[]( std::size_t i ) const;
+ std::size_t nextGEQ( U x ) const;
+ bool contains( U x ) const;
  int lowWidth( void ) const;
  const BitVector & low( void ) const;
  const BasicRankSelect< Lazy > & high( void ) const;
  std::size_t codeBits( void ) const;
  std::size_t sizeInBits( void ) const;
- std::vector< std::uint64_t > decode( void ) const;
- using const_iterator = SubscriptIterator< BasicEliasFano , std::uint64_t >;
+ std::vector< U > decode( void ) const;
+ class Cursor
+ {
+  public:
+  Cursor( void ) = default;
+  bool valid( void ) const;
+  std::size_t index( void ) const;
+  U value( void ) const;
+  void next( void );
+  U operator*( void ) const;
+  Cursor & operator++( void );
+  };
+ Cursor cursor( std::size_t i = 0 ) const;
+ using const_iterator = SubscriptIterator< BasicEliasFano , U >;
  const_iterator begin( void ) const;
  const_iterator end( void ) const;
  };
 using EliasFano = BasicEliasFano< false >;
 using LazyEliasFano = BasicEliasFano< true >;
+using WideEliasFano = BasicEliasFano< false , Word128 >;
 ```
 
 `HuffmanWaveletTree.h` ([§22.6](22-succinct.md#sec-22-6)).
@@ -2350,6 +2469,7 @@ class TritArray
  explicit TritArray( std::size_t n , unsigned v = 0 );
  template< Executor E , class F >
  TritArray( E & ex , std::size_t n , F && f );
+ TritArray( std::span< const std::uint8_t > y , std::size_t n );
  std::size_t size( void ) const;
  bool empty( void ) const;
  unsigned get( std::size_t i ) const;

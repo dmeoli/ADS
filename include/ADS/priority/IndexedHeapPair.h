@@ -221,7 +221,7 @@ class IndexedHeapPair
  /// if fewer), in nondecreasing order of the keys, read only: their keys
  /// and bounds by `key( id )` and `bound( id )`; a call that returns false
  /// stops the visit after it; the number of the calls, in
- /// \f$ O( k D \log k ) \f$ time [see `IndexedDaryHeap::forEachUpTo()`],
+ /// \f$ O( k D \log( k D ) ) \f$ time [see `IndexedDaryHeap::forEachUpTo()`],
  /// so that a selection among the first ids of `pop()` (e.g., by the
  /// locality of their nodes) looks at them in place and `erase()`s the one
  /// it takes

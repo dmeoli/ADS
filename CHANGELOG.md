@@ -9,6 +9,78 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `SubjectMember< Policy , L >` of `Modification.h`, the subject of a
+  structure that is copied as a value (e.g., the model of a problem that a
+  search copies): a copy, made or assigned, has no observer, `wants< E >()`
+  tells whether an event built now goes anywhere and `tell( e )` emits it,
+  both compiled to no code with `NoObservers`, which `bench/zerocost.py`
+  checks on `zc_none_member_ref` and `zc_static_excl_member_ref`; and
+  `coalesceByKey< L >( B , key , compose )`, the net effect per key of the
+  events of a batch in the order of the first event of each key, the
+  composition of two events of a key giving an event of any kind of `L` or
+  none when they cancel, on which a structure writes its `coalesce_traits`;
+  the tests `engineered_modification.mod-subject-member` and
+  `mod-coalesce-by-key`, the exports in `ads.advanced`, and Propositions
+  1.1 and 1.2 of the manual
+- `prefetch( d )`, `prefetch( d , f )`, `bytes()` and `cellBytes()` of
+  `BucketQueue`, the prefetch of the first items of the list of `top()`
+  (the objects they point to, or what `f` asks for an item that is an
+  index) and the memory of the queue, with cells of 8 bytes for an item of
+  4; `bytes()` of `DaryHeap`; `forEachUpTo( k , f )` of `IndexedDaryHeap`
+  and of `IndexedHeapPair`, the visit in place of the entries of the $k$
+  least keys in nondecreasing order, stopped by a call that returns false,
+  in $O( k D \log( k D ) )$ time; the tests `heaps.bucket-queue-prefetch`
+  and `engineered_search.indexed-heap-pair-visit`, section 9.5 and
+  Proposition 9.1 of the manual
+- `at( i )` and `index( p )` of `Arena`, the object made $i$-th in the
+  epoch by a shift and a mask on blocks of a power of 2 objects, and the
+  index of an object, at once for one of the block in use; the test
+  `engineered_memory.arena-at-index` and Proposition 5.1 of the manual
+- `pending( me )`, `retained( me )` and `flushAt( me , to , n )` of
+  `Mailbox`: the messages in the outboxes of a worker, whether a channel has
+  refused part of the last push of one of them (by a count that only the
+  pushes change), and the batch of one outbox, kept across `rearm()`; the
+  test `engineered_runtime.mailbox-retained` and Proposition 25.1 of the
+  manual
+- the forward cursor of `BasicEliasFano`, `cursor( i )`, whose `next()`
+  finds the next 1 of $H$ in the words after the current one with no
+  select, on which `decode()` is now written; its constructors from a
+  `std::span`, from a pair of forward iterators read twice, and on an
+  executor, which writes the low bits and the words of $H$ by chunks of
+  $2^{14}$ items with the two words at the ends of a chunk merged after the
+  loop; its second parameter, the type of the items, `std::uint64_t` by
+  default, and `WideEliasFano` on `Word128`, the public unsigned integer of
+  two words of `Wide.h`, for the universes up to $2^{128}$, with $\ell$ up
+  to 128 bits in two fields of $L$; the constructor of `TritArray` from the
+  bytes of another one, checked; the tests
+  `engineered_succinct.elias-fano-cursor`, `elias-fano-wide`,
+  `engineered_parallel.parallel-elias-fano` and
+  `engineered_search.trit-array-bytes`, the cells `scan` of
+  `bench-succinct` and `eliasFano build` of `bench-parallel`, the exports
+  of `Word128` and `WideEliasFano`, sections 22.6, 22.7 and 22.11 and
+  Propositions 22.1 to 22.3 of the manual
+- `radixSortSoA( k , v... )` of `RadixSort.h`, the stable LSD sort of the
+  unsigned keys $k$ with the same permutation applied to each array of $v$
+  (a structure of arrays), each pass scattering the keys and the arrays
+  into buffers of their own; `radixSortBy( ex , A , key )` and
+  `radixSortSoA( ex , k , v... )` of `ParallelPrimitives.h`, on
+  `integerSort()` over the bits that the keys use; `parallelForMin( ex ,
+  first , last , id , f , less )` of `Executor.h`, the loop of the calls
+  `f( i )` with the least of their values and its least index, the same on
+  every executor; the tests `sorting.radix-sort-soa` and
+  `engineered_parallel.parallel-radix-soa-min`, the cells `radixSortBy` and
+  `radixSortSoA` of `bench-parallel`, Propositions 12.1 and 25.2 of the
+  manual
+- `popBest( k , score )` of `StealablePriorityQueue`, the pair of least
+  score among the first $k$ of the order of the keys, the others pushed
+  back; `pop( i , choose )` of `StealingFrontier`, the victims of the steals
+  chosen by a function of the caller, and `peekBound( v )`, the bound (the
+  key, with no bounds) of the last pair that a worker took by it, published
+  by a relaxed store on a line of its own, so that `pop( i )` keeps its
+  code; the tests `engineered_queues.stealable-pq-pop-best` and
+  `engineered_runtime.stealing-frontier-choose` (under ThreadSanitizer in
+  the job threads) and Proposition 24.1 of the manual
+
 - `bfsInsertArcs( ex , g , added , d )` of `ParallelGraph.h`, the
   distances of a visit in breadth brought up to date after the insertion of
   arcs, as a warm start that a program opts into and that costs nothing to
@@ -544,6 +616,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   new cells are there, and appendix B of the manual describes them
 
 ### Changed
+
+- the coalescing of the batches of the graphs, `coalesce()` of
+  `Observable.h`, is written on `coalesceByKey()`: the events of an edge
+  composed by the weight before the first and after the last, those of the
+  nodes kept in place and then put first (the insertions) and last (the
+  deletions), with the same net effect as before
 
 - The prefix doubling of `suffixArray( ex , T )` leaves its arrays of $n$
   items uninitialized (the words of the first round, the ranks, the keys,

@@ -915,7 +915,12 @@ is the division of two digits of 32 bits by one, twice ([Warren 2012, section
 9-4](Z-bibliography.md#ref-warren2012)). The swap is the builtin of GCC and
 Clang, else the `std::byteswap()` of C++23, else the intrinsic of MSVC, and
 else three exchanges by masks (of
-the bytes, of the pairs of bytes and of the halves of the word). With $a =
+the bytes, of the pairs of bytes and of the halves of the word). One type of
+`Wide.h` is public, `Word128`, the unsigned integer of two words with the
+order, the shifts by fewer than 128 bits, the masks, and the sums and the
+differences modulo $2^{128}$ (and `bitWidth()`, the number of bits of its
+value), since it is the item of the sequences of Elias-Fano whose universe
+exceeds $2^{64}$ ([§22.6](22-succinct.md#sec-22-6)). With $a =
 a_1 2^{32} + a_0$ and $b = b_1 2^{32} + b_0$, where $0 \le a_0 , a_1 , b_0 ,
 b_1 < 2^{32}$, one has
 
@@ -1824,7 +1829,8 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation` | [1](01-introduction.md#ch-1) |
-| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `coalesce_traits`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Batch`, `Quiet`, `Channel`, `UndoLog`, `Shadow`, `Assigned`, `KeyChanged`, `Reopt`, `ReoptStats`, `RatioPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
+| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `coalesce_traits`, `NoObservers`, `Static`, `Dynamic`, `Both`, `SubjectMember`, `Batch`, `Quiet`, `Channel`, `UndoLog`, `Shadow`, `Assigned`, `KeyChanged`, `Reopt`, `ReoptStats`, `RatioPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
+| `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
 | `interop/boost/Dijkstra.h` | interop | `UpdatableQueue` | [1](01-introduction.md#ch-1) |
 | `interop/boost/FromBGL.h` | interop | `FromBGL` | [1](01-introduction.md#ch-1) |
@@ -2074,7 +2080,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `succinct/BitStream.h` | base | `BitWriter`, `BitReader` | [22](22-succinct.md#ch-22) |
 | `succinct/BitVector.h` | base | `SubscriptIterator`, `BitVector` | [22](22-succinct.md#ch-22) |
 | `succinct/CompactRankSelect.h` | advanced | `CompactRankSelect` | [22](22-succinct.md#ch-22) |
-| `succinct/EliasFano.h` | base | `BasicEliasFano`, `EliasFano`, `LazyEliasFano` | [22](22-succinct.md#ch-22) |
+| `succinct/EliasFano.h` | base | `BasicEliasFano`, `EliasFano`, `LazyEliasFano`, `WideEliasFano` | [22](22-succinct.md#ch-22) |
 | `succinct/EliasFanoGraph.h` | base | `EliasFanoGraph` | [22](22-succinct.md#ch-22) |
 | `succinct/HuffmanWaveletTree.h` | base | `HuffmanWaveletTree` | [22](22-succinct.md#ch-22) |
 | `succinct/InterleavedRankSelect.h` | advanced | `InterleavedRankSelect` | [22](22-succinct.md#ch-22) |
@@ -2137,7 +2143,7 @@ only, by chapter.
 
 | Chapter | Headers of functions |
 |-----|-----------------------------------------------|
-| [1](01-introduction.md#ch-1) | `ADT.h`, `Abi.h`, `Portable.h`, `Simd.h`, `SimdInline.h`, `Wide.h`, `interop/boost/Heap.h`, `interop/boost/Iterator.h` |
+| [1](01-introduction.md#ch-1) | `ADT.h`, `Abi.h`, `Portable.h`, `Simd.h`, `SimdInline.h`, `interop/boost/Heap.h`, `interop/boost/Iterator.h` |
 | [2](02-sequence.md#ch-2) | `sequence/IndexedList.h`, `sequence/ListSort.h`, `sequence/Rearrangements.h`, `sequence/SequenceAlgorithms.h` |
 | [3](03-stack.md#ch-3) | `stack/Expressions.h`, `stack/StackAlgorithms.h` |
 | [4](04-queue.md#ch-4) | `queue/QueueAlgorithms.h` |
@@ -2267,6 +2273,46 @@ parameter of its own, for the changes of the costs of its cells
 the graphs ([§14.13.1](14-graph.md#sec-14-13-1)); `JoinTree`, instead, tells
 its changes from inside its mutators ([§8.12.7](08-tree.md#sec-8-12-7)).
 
+A subject belongs to its structure, since the observers attached to it
+follow that structure, and the subject of a policy that holds references can be
+neither copied nor assigned. However, a structure that is copied as a value
+(e.g., the model of a problem, which a search may copy before it changes it)
+needs a subject that survives the copy. Such a structure holds
+`SubjectMember< Policy , L >`, a member whose copy, made or assigned, has no
+observer. Hence, a copy of a structure with observers is a structure without
+them, and an assignment leaves the observers of the target where they were.
+The member gives `wants< E >()`, which is true if someone may want $E$ at
+compile time and, at run time, if someone wants it or a batch is open (and
+no mute is), and `tell( e )`, which emits $e$; `subject()` gives the subject,
+for `attach()`, `batch()` and `quiet()` on the structure. A policy whose
+subject needs its observers to be built (`Static< O... >` with some $O$, and
+`Both`) gives no copy at all, since the compiler had better refuse it than
+drop the static observers in silence.
+
+<span id="prop-1-1"></span>**Proposition 1.1.** *Let $m$ hold a
+`SubjectMember< Policy , L >`. (i) A copy of $m$, made by the copy or by the
+move constructor, has no observer, and an assignment to $m$ changes neither
+its observers nor those of the source. (ii) With `NoObservers`, $m$ takes
+no storage, and `wants< E >()` and `tell( e )` compile to no code for any
+event $E$ of $L$; the same holds with `Static< O... >` for an $E$ that no $O$
+observes.*
+
+*Proof.* As for (i), the copy constructor builds the subject of the copy
+with no argument, i.e., with no observer, and the move constructor is that
+copy constructor, since no other one is declared; the assignment returns
+the target and touches no member. As for (ii), with `NoObservers` the
+subject is the empty `NoSubject`, held as a member that takes no storage,
+and `listened< E >` is false for each $E$. The branches of `wants()`
+and `tell()` that test the subject or emit are therefore discarded at
+compile time. With `Static< O... >`, `listened< E >` is the disjunction over
+the $O$ of whether $O$ has an `on()` for $E$. $\square$
+
+We check (ii) on the code as for the other structures (cf.
+[§1.15.1](01-introduction.md#sec-1-15-1)), by the functions
+`zc_none_member_ref` and `zc_static_excl_member_ref` of
+`bench/zerocost_asm.cpp`, which `bench/zerocost.py` compares byte for byte
+with the write of a plain vector.
+
 `batch( s )` opens a group of RAII on the structure $s$. Its events are
 collected until the outermost group closes (the nested ones only count the
 depth), and then they are sent coalesced into their *net effect*, as one span
@@ -2362,6 +2408,62 @@ inserted with an absolute key after a shift would otherwise be shifted
 twice; for the same reason, a relocation and a permutation, which change the
 meaning of the handles, bound the runs. The bulk events carry spans, which a
 batch copies; hence, the caller may reuse its arrays.
+
+A structure whose events are not of the items of (1.15), but have other keys
+(e.g., the edges of a domain whose costs rise and fall, and its
+states blocked and freed), writes its rule on `coalesceByKey< L >( B , key ,
+compose )`. This is the net effect per key of the events $B$ of the list
+$L$. The first event of a key is its net event, and each later event $x$ of
+that key replaces the net event $y$ by `compose( y , x )`. The composition
+may give an event of another kind (e.g., a rise followed by a fall becomes a
+change in the net direction), or no event when the two cancel (a state
+blocked and then freed). In the latter case the next event of the key, if
+any, takes the place of the first one. An event whose key is an empty
+`std::optional` is kept as it is, in its place. We find the keys by a
+`FlatHashTable` from their hash of 64 bits, as above, and compare them by
+`==`. The coalescing of the graphs ([§14.13.1](14-graph.md#sec-14-13-1)) is
+written on it, the events of an edge being composed by the weight before
+the first and the weight after the last, while those of the nodes have no
+key (cf. [Proposition 1.2](01-introduction.md#prop-1-2) below).
+
+--8<-- "generated/Modification-coalesceByKey.pseudo.md"
+
+<span id="prop-1-2"></span>**Proposition 1.2.** *Let $B$ be a history, and
+let `compose` satisfy the following: for two events $y$ and $x$ of one key,
+such that $x$ starts from the state that $y$ leaves, `compose( y , x )` is
+an event from the state before $y$ to the state after $x$, or no event, and
+in the latter case the two states are equal. Let the events of different
+keys commute, and let those with no key commute with all the others. Then
+the result $C$ of `coalesceByKey()` is a history from the state before $B$
+to the state after it, in which each key has at most one event, in the
+order of the first events of the keys. Furthermore, $\lvert C \rvert \le
+\lvert B \rvert$, and $C$ is built in $O( \lvert B \rvert )$ expected
+time when `key` and `compose` take constant time.*
+
+*Proof.* Consider one key $k$ and its events $x_1 , \ldots , x_r$ in their
+order in $B$. We show by induction on $j$ that after $x_j$ the place of $k$
+holds an event from the state $\sigma_0$ of $k$ before $x_1$ to the state
+$\sigma_j$ after $x_j$, or no event and $\sigma_j = \sigma_0$. This is
+true for $j = 1$. If the place holds no event, $x_{j+1}$ starts from
+$\sigma_j = \sigma_0$ and becomes the event of the place. Otherwise the
+place holds $y$ from $\sigma_0$ to $\sigma_j$, and $x_{j+1}$ starts from
+$\sigma_j$; hence the hypothesis on `compose` gives an event from
+$\sigma_0$ to $\sigma_{j+1}$, or no event with $\sigma_{j+1} = \sigma_0$.
+Since the events of different keys commute, as do those with no key, moving
+each event of a key to the place of its first one changes no state, and the
+claim on $C$ follows. Each event of $B$ adds at most one place, which
+bounds $\lvert C \rvert$, and it costs one expected probe of the table, a
+scan of the places of its hash (of expected constant length) and one call
+of `compose`. $\square$
+
+In the domain of the example, `compose` of two changes of the cost of an
+edge is the change from the cost before the first to the cost after the
+second, typed by its direction, and it is empty when the two costs are
+equal; `compose` of a block and a free of one state is empty. The hypothesis
+of [Proposition 1.2](01-introduction.md#prop-1-2) then holds by
+construction. The test `engineered_modification.mod-coalesce-by-key` checks
+the net effect of random histories against their final state, also with a
+hash that sends all the keys to one chain.
 
 The events have three further uses, i.e., (i) the safety under exceptions,
 (ii) the suppression of the events, and (iii) the versions and the audits. As

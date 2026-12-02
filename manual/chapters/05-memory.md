@@ -409,6 +409,39 @@ a barrier between the phases of a parallel search), since the arena takes no
 lock and has no atomic. The iterators and `size()` cover the objects of the
 current epoch, while `bytes()` counts all the blocks, those kept included.
 
+A structure may refer to the objects of an arena by their indices rather than
+by their addresses, e.g., a closed list whose places hold an index of 32 bits
+and part of a hash in 8 bytes (where a pointer and a full hash take 16). It
+then needs the two directions of the map between the index and the address. We
+give the arena both. `at( i )` gives the object made $i$-th in the epoch, i.e.,
+the place $i \bmod n$ of the block $\lfloor i / n \rfloor$. This is a shift and
+a mask when $n$ is a power of 2, since the arena keeps $\log_2 n$ (or $-1$ when
+$n$ is not a power of 2, the only case that pays a division). Conversely,
+`index( p )` gives the index of the object at the address $p$. Since the place
+of an object depends only on its index, `index()` looks first at the block in
+use, which holds the object made last (typically, the object that a table
+indexes right after `make()` has built it), and only then at the other blocks
+of the epoch.
+
+<span id="prop-5-1"></span>**Proposition 5.1.** *Let an epoch of an arena
+of blocks of $n$ objects hold $z$ objects. For $0 \le i < z$, `at( i )` is
+the address of the object made by the $i$-th call of `make()` of the epoch
+that returned (from $i = 0$), in $O( 1 )$ time. For the address $p$ of an
+object of the epoch, `index( p )` is the $i$ such that `at( i )` is $p$, in
+$O( 1 )$ time if the object is in the block in use and in $O( \beta )$ time
+otherwise, $\beta$ being the number of the blocks.*
+
+*Proof.* By [Lemma 5.4](05-memory.md#lem-5-4), the object made by the
+$i$-th call is at the place $i \bmod n$ of the block $\lfloor i / n
+\rfloor$, which `at()` reads through the vector of the blocks; when $n =
+2^s$, one has $\lfloor i / n \rfloor = i \gg s$ and $i \bmod n = i \wedge
+( n - 1 )$. Conversely, the blocks of the epoch are disjoint ranges of
+addresses, and the object at the place $q$ of the block $b$ was made by the
+call $b n + q$. Hence `index()` finds $b$ by comparing $p$ (through
+`std::less`, which orders any two pointers) with the ends of the block in
+use, whose places before $\mathit{next}$ hold objects, and then with those
+of the blocks before it, which are at most $\beta - 1$. $\square$
+
 In `ADS/memory/Arena.h`, the declarations of `Arena` that a user calls are
 
 ```cpp
@@ -423,6 +456,9 @@ class Arena
  T * make( Args &&... args );
  void clear( void ) noexcept;
  bool fresh( const T * p ) const;
+ T * at( std::size_t i );
+ const T * at( std::size_t i ) const;
+ std::size_t index( const T * p ) const;
  std::size_t size( void ) const;
  std::size_t bytes( void ) const;
  };
