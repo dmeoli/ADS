@@ -761,7 +761,10 @@ jobs:
   # a cell whose blocks or cut nodes differ from those of the sequential
   # visit prints -1 and fails the job, FAST-BCC and the row of the visit
   # of Hopcroft and Tarjan must be there whole, and FAST-BCC must run alone
-  # as bench/run.sh runs it
+  # as bench/run.sh runs it; the case hash runs once on 2 threads at its
+  # sizes, a table whose counts differ prints -1, and the rows of the
+  # Inserter of ConcurrentFlatTable and of boost::concurrent_flat_map must
+  # be there whole
   bench-parallel:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -818,14 +821,30 @@ jobs:
           ADS_BENCH_WHO='FAST-BCC' build/bench-parallel -r 1 -b bcc > one.tsv
           test "$(cut -f4 one.tsv | grep -cv '^FAST-BCC$')" -eq 0
           test "$(wc -l < one.tsv)" -eq 8
-      - name: bench-parallel by the makefile, the case bcc
+      - name: bench-parallel by CMake, the case hash
+        run: |
+          set -o pipefail
+          build/bench-parallel -r 1 -t 2 -b hash | tee hash.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' hash.tsv
+          for w in 'ADS::ConcurrentFlatTable (Inserter)' \
+                   'ADS::ConcurrentFlatTable (keys only, Inserter)' \
+                   'boost::concurrent_flat_map'; do
+            test "$(awk -F'\t' -v w="$w" 'NF == 5 && $4 == w' hash.tsv |
+                    wc -l)" -eq 12
+          done
+      - name: bench-parallel by the makefile, the cases bcc and hash
         run: |
           make -j2 BUILD=build-make TBB=1 FASTBCC="$RUNNER_TEMP/fastbcc" \
                build-make/bench-parallel
           build-make/bench-parallel -r 1 -b bcc > make.tsv
+          build-make/bench-parallel -r 1 -t 2 -b hash >> make.tsv
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' make.tsv
           test "$(grep -cP '\tFAST-BCC\t' make.tsv)" -eq 8
+          w='ADS::ConcurrentFlatTable (keys only, Inserter)'
+          test "$(awk -F'\t' -v w="$w" 'NF == 5 && $4 == w' make.tsv |
+                  wc -l)" -eq 12
 
   # the succinct benchmark by the makefile, on sdsl-lite, sux and pasta at
   # fixed commits (sdsl-lite and sux by OPT, the bit_vector of pasta with

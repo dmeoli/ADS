@@ -660,11 +660,23 @@ PARALLEL = [
         ('oneTBB', ['tbb::concurrent_hash_map',
                     'tbb::concurrent_unordered_map']),
         ('libcuckoo', ['libcuckoo::cuckoohash_map']),
+        ('Boost', ['boost::concurrent_flat_map']),
         ('ParlayLib', ['parlay::hashtable (keys only)'])]),
     ('hash find', 'ADS::ConcurrentCuckooTable', [
         ('oneTBB', ['tbb::concurrent_hash_map',
                     'tbb::concurrent_unordered_map']),
         ('libcuckoo', ['libcuckoo::cuckoohash_map']),
+        ('Boost', ['boost::concurrent_flat_map']),
+        ('ParlayLib', ['parlay::hashtable (keys only)'])]),
+    ('hash insert', 'ADS::ConcurrentFlatTable (Inserter)', [
+        ('Boost', ['boost::concurrent_flat_map']),
+        ('growt', ['growt uaGrow', 'growt usGrow'])]),
+    ('hash find', 'ADS::ConcurrentFlatTable', [
+        ('Boost', ['boost::concurrent_flat_map']),
+        ('growt', ['growt uaGrow', 'growt usGrow'])]),
+    ('hash insert', 'ADS::ConcurrentFlatTable (keys only, Inserter)', [
+        ('ParlayLib', ['parlay::hashtable (keys only)'])]),
+    ('hash find', 'ADS::ConcurrentFlatTable (keys only)', [
         ('ParlayLib', ['parlay::hashtable (keys only)'])]),
     ('omap', 'ADS::ConcurrentBTreeMap', [
         ('oneTBB', ['tbb::concurrent_map']),

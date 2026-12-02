@@ -401,18 +401,28 @@
  table that Maier, Sanders and Dementiev found the fastest of the tables
  shared by threads, with the growth and the nodes added.
 
- When the pairs lie in the words, each place has besides a tag, 0 or 7
- bits of the hash of its key with the high bit set, in a vector of bytes
- apart (the pairs in nodes have none, as a tag would add a miss to the two
- of a key found in a node), so that a lookup reads the
- tags of 8 places in one word and compares them with its own at once,
- reading the word of a place only when its tag matches; a key that is
- absent costs one line of the tags, \f$ 1/8 \f$ of the words or less, as
- in the tables with metadata of Swiss and F14 kind. A tag is written, with
- release, after the word it tags, and always with the same value, by the
- insertion that wrote the word or by any insertion that passes the place
- while it looks for its own; an insertion takes effect when the tag of its
- word is written.
+ A lookup reads the places of a line of 64 bytes at once, from that of
+ the key on: it loads their words, marks those that are 0 and those that
+ may hold the key, and compares only the marked ones before the first 0.
+ When the pairs lie in the words and the bytes of a key say all of it,
+ with `Eq` the equality of `std::equal_to`, a word holds the key exactly
+ when its bits of the key are those of the key, and the words are their
+ own metadata, as the groups of tags of the tables of Swiss and F14 kind;
+ the word of a node is marked when its 24 bits of the hash match. A key
+ there or a free place, which ends most lookups within the first line,
+ costs one miss and one branch, the line that the phase-concurrent table
+ of Shun and Blelloch reads, with no second line of tags. When the pairs
+ lie in the words but a word cannot tell its key by its bits (an `Eq` of
+ the objects that the keys point to, or keys of floating point), each
+ place has besides a tag, 0 or 7 bits of the hash of its key with the high
+ bit set, in a vector of bytes apart, so that `Eq` reads only the keys of
+ the tag of the key; a lookup then reads the tags of 8 places in one word,
+ compares them with its own at once, and reads the word of a place only
+ when its tag matches. A tag is written, with release, after the word it
+ tags, and always with the same value, by the insertion that wrote the
+ word or by any insertion that passes the place while it looks for its
+ own; an insertion takes effect when the tag of its word is written, or
+ at its compare-and-swap when the places have no tags.
 
  <em>Lemma 5 (the lookups without locks).</em> Let the words and the tags of
  a vector be written only from 0, once each, and only while it is in use,
@@ -436,9 +446,12 @@
  only read scale as \f$ p \f$ independent sequential tables. An insertion
  that finds \f$ k \f$ in a word whose tag is still 0 writes the tag before
  it answers, so that its answer, the key there, comes after the insertion
- has taken effect. For the pairs in nodes, which have no tags, the lemma
- holds with the words in place of the tags, an insertion taking effect at
- its compare-and-swap.
+ has taken effect. For the places without tags the lemma holds with the
+ words in place of the tags, an insertion taking effect at its
+ compare-and-swap: a key inserted before the read of the free place
+ \f$ j \f$ lies at a place from that of \f$ k \f$ to \f$ j \f$, all
+ read as other keys or free, whatever the order in which the loads of a
+ line are performed.
 
  <em>Lemma 6 (no insertion into a vector being copied).</em> Let a writer
  raise its counter and then read the flag \f$ g \f$, and the thread that
@@ -465,6 +478,20 @@
  amortized per insertion, since the sizes double. An insertion is
  blocking only during a growth, and the lookups never are.
 
+ An `Inserter` is a session of one thread that raises its counter once,
+ when it is made, and lowers it once, when it is destroyed, adding its
+ pairs in the same read-modify-write, so that each of its insertions costs
+ the probe and one compare-and-swap, as in the phase-concurrent table of
+ Shun and Blelloch, while lookups and other insertions run at once; Lemma
+ 6 holds for it with the raise and the lowering of the session in place
+ of those of an insertion. The session adds its pairs to its counter once
+ per period, and leaves, grows the table and raises its counter again when
+ they pass half the places or when a probe is crowded. A growth waits for
+ the sessions in course: a thread that holds one holds no other session
+ of the table, waits for no other thread, and calls no other insertion of
+ the table, so that a growth waits at most for a bounded batch of the
+ insertions of each session.
+
  A key and a value of 8 bytes each do not fit one word, and the pair of a
  node costs a second miss of the cache on each lookup that finds its key.
  Where the processor writes 16 bytes by one compare-and-swap without
@@ -483,8 +510,8 @@
  group is in use only if its stamp is the epoch of the table, which
  `clear()` raises in \f$ O( 1 ) \f$: a lookup takes a group out of use as
  free, and an insertion that reaches one renews it, taking it by a
- compare-and-swap of its stamp to a mark, writing 0 to its words and tags,
- and storing the epoch with release. The other insertions there wait for
+ compare-and-swap of its stamp to a mark, writing 0 to its words (and
+ tags), and storing the epoch with release. The other insertions there wait for
  the store, while the lookups see the group free, which is right since no
  insertion of the new epoch has taken effect in it; once stamped, the group
  is that of a new vector, and Lemma 5 holds for it unchanged. The renewal

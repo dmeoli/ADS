@@ -1343,21 +1343,37 @@ lock, and calls the allocator once per 64 nodes at most.
 
 Here the place of a key of hash $h$ is $\lfloor h / 2^{64 - l} \rfloor$, and
 the key is looked for from there on, cyclically, up to its word or to a word 0.
-When the pairs lie in the words, each place has besides a *tag* of a byte, 0 or
-7 bits of the hash of its key with the high bit set, as the metadata of the
-tables of Swiss and F14 kind. Tags are kept apart from the words, 8 to an
-atomic word. A lookup reads the tags from the place on, 8 at a time, compares
-them all with the tag of the key in one step, reads only the words of the
-places whose tag matches, and stops at the first tag 0. An absent key thus
-costs one line of the tags, ($1/8$ of the words or less), which the cache
-usually keeps. A tag is written, with release, after the word it tags, and
-always with the same value, by the insertion that wrote the word or by any
-insertion that passes the place while it looks for a place; the insertion takes
-effect when the tag of its word is written ([Figure
-24.9](24-concurrent.md#fig-24-9)). We give the pairs in nodes no tags, since a
-tag would add a third miss to the two of a key found in its node.
+A lookup reads the places of a line of 64 bytes at once (8 words, or 4 places
+of two words in the form (ii)), from that of the key on: it loads their words,
+marks those that are 0 and those that may hold the key, and compares only the
+marked ones before the first 0. In the forms (i) and (ii), when the bytes of a
+key say all of it and `Eq` is the equality of `std::equal_to`, a word holds the
+key exactly when its bits of the key are those of the key; in the form (iii) a
+word is marked when its 24 bits of the hash match. The words are thus their
+own metadata, compared a line at a time as the groups of tags of the tables of
+Swiss and F14 kind, and a key there or a free place, which ends most lookups
+within the first line, costs one miss and one branch. This is the line that the
+phase-concurrent table of [Shun and Blelloch
+2014](Z-bibliography.md#ref-shun2014) reads, with no second line of metadata
+and no division by the size of the vector.
 
-![Figure 24.9. The tags (upper row, 0 for a place free or not yet tagged) and the words (lower row) of a `ConcurrentFlatTable` of 12 places, before and after the insertion of a key $k$ whose place is 5: the insertion passes the places 5 to 7, which hold other keys, writes $k$ into the free place 8 by a compare-and-swap, and then its tag.](../figures/concurrent-flat.svg){#fig-24-9}
+When the pairs lie in the words but a word cannot tell its key by its bits
+(an `Eq` that compares the objects pointed to by the keys, or keys of floating
+point, whose bytes differ for $0$ and $-0$), each place has besides a *tag* of
+a byte, 0 or 7 bits of the hash of its key with the high bit set, as the
+metadata of the tables of Swiss and F14 kind, so that `Eq` reads only the keys
+of the tag of the key, once in 128 times for another key. Tags are kept apart
+from the words, 8 to an atomic word. A lookup then reads the tags from the
+place on, 8 at a time, compares them all with the tag of the key in one step,
+reads only the words of the places whose tag matches, and stops at the first
+tag 0, while the line of the words of the place is fetched ahead. A tag is
+written, with release, after the word it tags, and always with the same value,
+by the insertion that wrote the word or by any insertion that passes the place
+while it looks for a place; the insertion takes effect when the tag of its word
+is written ([Figure 24.9](24-concurrent.md#fig-24-9)), and at its
+compare-and-swap when the places have no tags.
+
+![Figure 24.9. The tags (upper row, 0 for a place free or not yet tagged) and the words (lower row) of a `ConcurrentFlatTable` of 12 places whose places have tags, before and after the insertion of a key $k$ whose place is 5: the insertion passes the places 5 to 7, which hold other keys, writes $k$ into the free place 8 by a compare-and-swap, and then its tag.](../figures/concurrent-flat.svg){#fig-24-9}
 
 Its public members, but for the variants that take the hash already
 computed (each operation on a key $k$ has one, with the hash $h$ as a
@@ -1387,6 +1403,7 @@ class ConcurrentFlatTable
  std::uint64_t hash( const K & k ) const;
  std::pair< Ref , bool > findOrInsert( const K & k , const V & v );
  bool insert( const K & k , const V & v );
+ class Inserter;
  std::optional< V > find( const K & k ) const;
  std::optional< K > findKey( const K & k ) const;
  bool contains( const K & k ) const;
@@ -1455,9 +1472,12 @@ release that published its index; $p$ threads that only read therefore scale as
 $p$ independent sequential tables (cf. [Table
 24.1](24-concurrent.md#tab-24-1)). Note that an insertion that finds $k$ in a
 word whose tag is still 0 writes the tag before it answers, and its answer thus
-comes after the insertion of $k$ has taken effect. For the pairs in nodes,
-which have no tags, the lemma holds with the words in place of the tags, an
-insertion taking effect at its compare-and-swap.
+comes after the insertion of $k$ has taken effect. For the places without
+tags, those of the pairs in nodes among them, the lemma holds with the words
+in place of the tags, an insertion taking effect at its compare-and-swap: a
+key inserted before the read of the free place $j$ lies at a place from that
+of $k$ to $j$, all read as other keys or as free, in whatever order the loads
+of a line are performed.
 
 We let the table grow when its pairs pass half of its places. Insertions (and
 `update()`) exclude a growth, and the growth excludes them, by a protocol
@@ -1532,10 +1552,10 @@ of [Lemma 24.17](24-concurrent.md#lem-24-17), and where the two averages of
 (24.5) are below 1.65 and 3.12. A growth for a crowded insertion (more than 128
 words read at a load of at least $1/8$) is outside the lemma: with random
 hashes it is rare, and with keys of equal hash it may follow the previous
-growth with few insertions. Most of the places of (24.5) lie on one line of 8
-words, which the lookup fetches while it reads the tags, and a key that is
-there typically costs about one miss. The progress of the operations is that of
-[Lemma 24.18](24-concurrent.md#lem-24-18) below. Where the pairs are `inlined`,
+growth with few insertions. Most of the places of (24.5) lie on the line of 8
+words of the place, which a lookup reads at once, and a key that is there, or
+a free place, typically costs one miss. The progress of the operations is that
+of [Lemma 24.18](24-concurrent.md#lem-24-18) below. Where the pairs are `inlined`,
 the copy of a growth moves the two words of a place at once, and a lookup reads
 the key with acquire and then the value from the same line. [Lemma
 24.15](24-concurrent.md#lem-24-15) then holds unchanged for the key, since
@@ -1571,6 +1591,49 @@ probe of a lookup and one compare-and-swap per free place it tries, which fails
 only when another insertion wrote that place, and it then reads on. With the
 policy `EpochClear` described next, it may also wait for the store of the epoch
 of a group that another insertion renews. $\square$
+
+Each insertion above enters the critical section of
+[Lemma 24.16](24-concurrent.md#lem-24-16) and leaves it, i.e., it pays two
+read-modify-writes of its counter besides its compare-and-swap; these
+instructions wait for the stores of the thread to drain, so that the misses
+of consecutive insertions overlap less. An `Inserter` is instead a session of
+insertions of one thread, which enters the critical section once, when it is
+made, and leaves it once, when it is destroyed, counting its pairs in the same
+read-modify-write:
+
+```cpp
+// declarations of <ADS/concurrent/ConcurrentFlatTable.h>
+template< class K , class V , class H , class Eq , class C >
+class ConcurrentFlatTable< K , V , H , Eq , C >::Inserter
+{
+ public:
+ explicit Inserter( ConcurrentFlatTable & t );
+ ~Inserter();
+ std::pair< Ref , bool > findOrInsert( const K & k , const V & v );
+ bool insert( const K & k , const V & v );
+ std::uint64_t pending( void ) const;
+ };
+```
+
+Its insertions thus cost the probe and one compare-and-swap, as those of the
+phase-concurrent table of [Shun and Blelloch
+2014](Z-bibliography.md#ref-shun2014), while lookups, insertions and other
+sessions run at once; [Lemma 24.16](24-concurrent.md#lem-24-16) holds for it,
+with the raise and the lowering of its counter in place of those of an
+insertion. The session adds its pairs to its counter once per period of the
+table (`pending()` gives those not yet added), and when they pass half the
+places, or when a probe is crowded, it leaves, grows the table and enters
+again; its destructor grows the table if the pairs it adds pass half of it,
+and a growth refused there for want of memory leaves the table as it is, to
+the next insertion that counts. Since a growth waits for the sessions in
+course to leave, a thread that holds a session holds no other session of the
+table, waits for no other thread, and calls no other insertion of the table
+(nor `update()` and `reserve()`) until it destroys it, and a session is meant
+for a bounded batch of insertions, e.g., a block of a parallel loop, which a
+growth started elsewhere then waits for at most. With these provisos, the
+progress of [Lemma 24.18](24-concurrent.md#lem-24-18) holds, an insertion of
+a session waiting only for a growth that it starts or helps (test
+`engineered.concurrent-flat-table-inserter`).
 
 `clear()` writes 0 to every place, in time linear in the capacity, which a
 table cleared often and filled little in between (the restarts of an
@@ -3704,9 +3767,20 @@ addressing without locks of [Purcell and Harris
 2005](Z-bibliography.md#ref-purcell2005) also remove keys, at the price of
 a protocol of states per place. The phase-concurrent tables of [Shun and
 Blelloch 2014](Z-bibliography.md#ref-shun2014) give deterministic contents
-by separating the phases of insertion and of lookup; the table of
-[§24.8](24-concurrent.md#sec-24-8) does not need them, since its insertions
-of one key agree on the pair kept.
+by separating the phases of insertion and of lookup, and in exchange their
+lookups read one line of keys with no metadata, and their insertions take
+one compare-and-swap with no counter; the table of
+[§24.8](24-concurrent.md#sec-24-8) does not need the phases, since its
+insertions of one key agree on the pair kept, and it reaches the same
+costs by reading the words as their own metadata and by the sessions of
+its `Inserter`, which keep the lookups and the growth of the table running
+with them. DRAMHiT ([Narayanan et al.
+2023](Z-bibliography.md#ref-narayanan2023)) also probes a line of keys at
+a time, and it issues the lookups and the insertions of a thread in
+batches, whose lines it fetches ahead before it reads them, while IcebergHT
+([Pandey et al. 2023](Z-bibliography.md#ref-pandey2023)) keeps the keys of
+most buckets in their first block of few places, so that a lookup reads
+few lines and the keys never move.
 
 The MultiQueue is that of [Rihani et al.
 2015](Z-bibliography.md#ref-rihani2015), with the engineering of [Williams et

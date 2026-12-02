@@ -55,6 +55,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <optional>
 #include <queue>
 #include <random>
 #include <set>
@@ -2824,6 +2825,168 @@ ADS_TEST( "concurrent-flat-table-words" )
   }
  }
 
+
+/// p threads that insert the same n keys of the type of T at once, from
+/// the least vector, in orders of their own, the odd ones by sessions of
+/// 1000 insertions (an Inserter per batch) and the even ones key by key,
+/// each key inserted by one thread only and all given the same value (by
+/// value(), of the pair returned), while a reader checks that a key found
+/// stays found; then every key there and n absent ones not
+template< class T , class Mk , class Val >
+void flatInserter( int p , std::uint64_t n , Mk mk , Val value )
+{
+ using K = typename T::Key;
+ // distinct, never 0, and exact in a float
+ auto key = []( std::uint64_t i ) {
+  if constexpr( std::is_floating_point_v< K > )
+   return( K( i + 1 ) );
+  else
+   return( K( std::uint32_t( ( i + 1 ) * 2654435761u ) ) );
+  };
+ T t;
+ std::vector< std::atomic< int > > won( n );
+ std::vector< std::atomic< std::uint64_t > > val( n );
+ for( std::uint64_t i = 0 ; i < n ; ++i ) {
+  won[ i ] = 0;
+  val[ i ] = ~std::uint64_t( 0 );
+  }
+ std::atomic< bool > done{ false };
+ std::atomic< int > bad{ 0 };
+ std::vector< std::thread > W;
+ for( int q = 0 ; q < p ; ++q )
+  W.emplace_back( [ & , q ] {
+   for( std::uint64_t b = 0 ; b < n ; b += 1000 ) {
+    std::optional< typename T::Inserter > in;
+    if( q % 2 )
+     in.emplace( t );
+    for( std::uint64_t j = b ; j < std::min( n , b + 1000 ) ; ++j ) {
+     const std::uint64_t i = ( j * std::uint64_t( 2 * q + 1 ) ) % n;
+     const auto r = in ? in->findOrInsert( key( i ) , mk( i , q ) )
+		       : t.findOrInsert( key( i ) , mk( i , q ) );
+     won[ i ] += r.second;
+     std::uint64_t x = ~std::uint64_t( 0 );
+     if( ! val[ i ].compare_exchange_strong( x , value( r.first ) ) &&
+	 ( x != value( r.first ) ) )
+      ++bad;
+     bad += ! t.contains( key( i ) );
+     }
+    }
+   } );
+ std::thread reader( [ & ] {
+  std::mt19937_64 g( 76 );
+  std::vector< char > seen( n , 0 );
+  while( ! done.load() ) {
+   const std::uint64_t i = g() % n;
+   const bool o = t.contains( key( i ) );
+   bad += ! o && ( seen[ i ] != 0 );
+   seen[ i ] = o;
+   }
+  } );
+ for( auto & w : W )
+  w.join();
+ done = true;
+ reader.join();
+ CHECK( bad == 0 && t.size() == n && t.consistent() && t.rehashes() >= 9 );
+ CHECK(
+   std::all_of( won.begin() , won.end() , []( const std::atomic< int > & x ) {
+    return( x.load() == 1 );
+    } ) );
+ std::size_t found = 0 , absent = 0;
+ for( std::uint64_t i = 0 ; i < n ; ++i ) {
+  found += t.contains( key( i ) );
+  absent += t.contains( key( n + i ) );
+  }
+ CHECK( found == n && absent == 0 );
+ }
+
+// the Inserter of the concurrent flat table: on one thread, a session
+// that inserts nothing, the key of zero bytes, a session from the least
+// vector that grows the table many times, its pairs pending until it
+// ends, and keys of equal hash, which make its probes crowded; then 2, 4
+// and 8 threads that insert the same keys at once, half by sessions and
+// half key by key, while a reader looks them up, for the pairs in the
+// words (without tags, and with them for keys of floating point), in
+// places of two words (with tags for keys of double) or in nodes, and
+// with the epochs of EpochClear
+ADS_TEST( "concurrent-flat-table-inserter" )
+{
+ // the value of a pair returned, 0 for a set
+ auto same = []( const auto & r ) -> std::uint64_t {
+  if constexpr( std::is_same_v< std::decay_t< decltype( r ) > ,
+				std::monostate > )
+   return( 0 );
+  else
+   return( flatValue( r ) );
+  };
+ {
+  ConcurrentFlatTable< std::uint64_t , std::uint32_t > T;
+  {
+   decltype( T )::Inserter in( T );
+   CHECK( in.pending() == 0 );
+   }
+  CHECK( T.empty() && T.consistent() );
+  {
+   decltype( T )::Inserter in( T );
+   CHECK( in.insert( 0 , 5 ) && ! in.insert( 0 , 6 ) );
+   const auto z = in.findOrInsert( 0 , 7 );
+   CHECK( same( z.first ) == 5 && ! z.second );
+   for( std::uint64_t i = 1 ; i <= 100000 ; ++i )
+    CHECK( in.insert( i * 0x9E3779B97F4A7C15ULL , std::uint32_t( i ) ) );
+   CHECK( in.pending() < 1024 && T.find( 7 * 0x9E3779B97F4A7C15ULL ) == 7u &&
+	  ! T.contains( 1 ) );
+   const auto r = in.findOrInsert( 3 * 0x9E3779B97F4A7C15ULL , 9 );
+   CHECK( same( r.first ) == 3 && ! r.second );
+   }
+  CHECK( T.size() == 100001 && T.rehashes() >= 11 && T.consistent() &&
+	 2 * T.size() <= T.capacity() + 64 * 1024 );
+  T.clear();
+  CHECK( T.empty() && T.consistent() );
+  }
+ {
+  ConcurrentFlatTable< std::uint64_t , std::uint64_t , SameHash > T;
+  {
+   decltype( T )::Inserter in( T );
+   for( std::uint64_t i = 1 ; i <= 3000 ; ++i )
+    CHECK( in.insert( i , i ) );
+   }
+  for( std::uint64_t i = 1 ; i <= 3000 ; ++i )
+   CHECK( T.find( i ) == i );
+  CHECK( ! T.contains( 3001 ) && T.consistent() && T.capacity() <= 48000 );
+  }
+ using P = std::pair< std::uint64_t , std::uint64_t >;
+ auto num = []( std::uint64_t i , int ) { return( std::uint32_t( i ) ); };
+ auto wide = []( std::uint64_t i , int ) { return( i ); };
+ auto set = []( std::uint64_t , int ) { return( std::monostate{} ); };
+ auto pair = []( std::uint64_t i , int q ) {
+  return( P( i , std::uint64_t( q ) ) );
+  };
+ using Hu64 = DefaultHash< std::uint64_t >;
+ using E64 = std::equal_to< std::uint64_t >;
+ for( int p : { 2 , 4 , 8 } ) {
+  flatInserter< ConcurrentFlatTable< std::uint32_t , std::uint32_t > >(
+    p , 30000 , num , same );
+  flatInserter< ConcurrentFlatTable< std::uint64_t , std::monostate > >(
+    p , 30000 , set , same );
+  flatInserter< ConcurrentFlatTable< std::uint64_t , std::uint64_t > >(
+    p , 30000 , wide , same );
+  flatInserter< ConcurrentFlatTable< std::uint64_t , P > >( p , 30000 , pair ,
+							   same );
+  flatInserter< ConcurrentFlatTable< float , std::uint32_t > >( p , 30000 ,
+								num ,
+							       same );
+  flatInserter< ConcurrentFlatTable< double , std::uint32_t > >( p , 30000 ,
+								 num ,
+								same );
+  flatInserter< ConcurrentFlatTable< std::uint64_t , std::uint64_t , Hu64 ,
+				     E64 ,
+				     EpochClear<> > >( p , 30000 , wide ,
+						       same );
+  }
+ static_assert( ConcurrentFlatTable< float , std::uint32_t >::packed &&
+		! ConcurrentFlatTable< double , std::uint32_t >::packed &&
+		ConcurrentFlatTable< std::uint64_t ,
+				     std::monostate >::packed );
+ }
 
 // findKey() of the concurrent flat table: a set of pointers compared by
 // the objects, which one thread fills while 3 others look up pointers to
