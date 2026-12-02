@@ -19,7 +19,6 @@
 
 #include <algorithm>
 #include <functional>
-#include <queue>
 
 namespace ADS
 {
@@ -214,8 +213,8 @@ int ShortestPathsObserver< G , P >::repair( std::vector< int > & seeds ,
  using D = Weight;
  const D INF = infinity< D >();
  const int n = f_g.bound();
- using Item = std::pair< D , int >;
- std::priority_queue< Item , std::vector< Item > , std::greater< Item > > H;
+ auto & H = f_heap;  // the least pair on top
+ H.clear();
  for( int u : seeds )
   if( f_R.d[ u ] != INF )
    H.push( { f_R.d[ u ] , u } );
@@ -223,8 +222,7 @@ int ShortestPathsObserver< G , P >::repair( std::vector< int > & seeds ,
  popped.clear();
  int r = REPAIRED;
  while( ! H.empty() ) {
-  const auto [ du , u ] = H.top();
-  H.pop();
+  const auto [ du , u ] = H.pop();
   if( du != f_R.d[ u ] )
    continue;                               // a stale entry
   if( f_pops[ u ]++ != 0 ) [[unlikely]] {  // extracted again
@@ -430,7 +428,7 @@ void SpanningForestObserver< G , P >::refreshTotal( std::size_t changes )
    if( this->f_policy.refresh( f_changes , f_F.size() ) ) {
     NeumaierSum< Weight > t( compensated() );
     for( const std::uint64_t k : f_F )
-     t.add( f_E.at( k ).w );
+     t.add( rec( k ).w );
     f_total = t;
     f_changes = 0;
     }
@@ -445,7 +443,7 @@ bool SpanningForestObserver< G , P >::totalHolds( void ) const
  else {
   Weight t = Weight() , a = Weight();
   for( const std::uint64_t k : f_F ) {
-   const Weight & w = f_E.at( k ).w;
+   const Weight & w = rec( k ).w;
    t = t + w;
    a = a + ( w < Weight() ? Weight() - w : w );
    }
@@ -486,7 +484,7 @@ void SpanningForestObserver< G , P >::grow( int n )
 template< Graph G , ReoptPolicy P >
 void SpanningForestObserver< G , P >::addTree( std::uint64_t k )
 {
- Rec & r = f_E.at( k );
+ Rec & r = rec( k );
  const auto [ u , v ] = ends( k );
  int x;
  if( f_free.empty() ) {
@@ -514,7 +512,7 @@ void SpanningForestObserver< G , P >::addTree( std::uint64_t k )
 template< Graph G , ReoptPolicy P >
 void SpanningForestObserver< G , P >::removeTree( std::uint64_t k )
 {
- Rec & r = f_E.at( k );
+ Rec & r = rec( k );
  const auto [ u , v ] = ends( k );
  f_lct.cut( r.node , f_vid[ u ] );
  f_lct.cut( r.node , f_vid[ v ] );
@@ -524,7 +522,7 @@ void SpanningForestObserver< G , P >::removeTree( std::uint64_t k )
  if constexpr( SUBTRACT )
   f_total.sub( r.w );
  r.node = NIL;
- f_E.at( f_F.back() ).at = r.at;  // the last one into its place
+ rec( f_F.back() ).at = r.at;  // the last one into its place
  f_F[ r.at ] = f_F.back();
  f_F.pop_back();
  r.at = -1;
@@ -551,19 +549,19 @@ void SpanningForestObserver< G , P >::scratch( bool fromGraph )
   for( int u : f_g.V() )
    f_g.forEachEdge( u , [ & ]( int v , const Weight & w ) {
     if( u < v ) {
-     f_E[ key( u , v ) ] = Rec{ w , NIL , -1 };
+     f_E.insert( key( u , v ) , Rec{ w , NIL , -1 } );
      f_inc[ u ].push_back( Inc{ v , false , w } );
      f_inc[ v ].push_back( Inc{ u , false , w } );
      }
     } );
   }
  A.reserve( f_E.size() );
- for( auto & [ k , r ] : f_E ) {
+ f_E.forEach( [ & ]( std::uint64_t k , Rec & r ) {
   const auto [ u , v ] = ends( k );
   A.push_back( { u , v , r.w } );
   r.node = NIL;
   r.at = -1;
-  }
+  } );
  // the link-cut tree afresh: the nodes of the graph first, as in f_vid
  f_lct = LinkCutTree< Heavy , Heavier >( f_n , Heavy() );
  for( int v = 0 ; v < f_n ; ++v )
@@ -575,8 +573,8 @@ void SpanningForestObserver< G , P >::scratch( bool fromGraph )
  f_total.reset();
  f_total.compensate( compensated() );
  f_changes = 0;
- for( const auto & [ k , r ] : f_E )
-  f_off.emplace( r.w , k );
+ f_E.forEach(
+   [ & ]( std::uint64_t k , const Rec & r ) { f_off.emplace( r.w , k ); } );
  for( auto & L : f_adjF )
   L.clear();
  for( const auto & e : kruskal( f_n , std::move( A ) ) )
@@ -593,8 +591,11 @@ bool SpanningForestObserver< G , P >::replacement( int u , int v ,
   f_stamp = 1;
   }
  const int su = 2 * f_stamp , sv = su + 1;
- // the visits of the two sides, one node of each in turn
- std::vector< int > Q[ 2 ] = { { u } , { v } };
+ // the visits of the two sides, one node of each in turn, in the vectors
+ // that the observer keeps with their room from one call to the next
+ auto & Q = f_side;
+ Q[ 0 ].assign( 1 , u );
+ Q[ 1 ].assign( 1 , v );
  f_mark[ u ] = su;
  f_mark[ v ] = sv;
  std::size_t head[ 2 ] = { 0 , 0 };
@@ -743,9 +744,8 @@ void SpanningForestObserver< G , P >::solve( void )
    std::optional< Weight > w0 , w1;
    if( ! detail::edgeChange( e , u , v , w0 , w1 ) )
     continue;
-   const auto it = f_E.find( key( u , v ) );
-   if( ( it != f_E.end() ) && ( it->second.node != NIL ) &&
-       ( ! w1 || ( *w0 < *w1 ) ) )
+   const Rec * const r = f_E.find( key( u , v ) );
+   if( r && ( r->node != NIL ) && ( ! w1 || ( *w0 < *w1 ) ) )
     ++cuts;
    }
  // the work of the replacements one at a time against that of join()
@@ -764,14 +764,14 @@ void SpanningForestObserver< G , P >::solve( void )
   if( ! detail::edgeChange( e , u , v , w0 , w1 ) )
    continue;  // a node: grow() did it
   const std::uint64_t k = key( u , v );
-  auto it = f_E.find( k );
-  const bool tree = ( it != f_E.end() ) && ( it->second.node != NIL );
+  Rec * it = f_E.find( k );  // valid until the next insertion
+  const bool tree = it && ( it->node != NIL );
   if( ! w1 ) {  // deleted
-   if( it == f_E.end() )
+   if( ! it )
     continue;
    if( tree && ! many )
     removeTree( k );  // into f_off, and out again
-   f_off.erase( std::pair< Weight , std::uint64_t >( it->second.w , k ) );
+   f_off.erase( std::pair< Weight , std::uint64_t >( it->w , k ) );
    for( auto [ a , b ] :
 	{ std::pair< int , int >( u , v ) ,
 	  std::pair< int , int >( v , u ) } ) {
@@ -779,7 +779,7 @@ void SpanningForestObserver< G , P >::solve( void )
     inc( a , b ) = L.back();
     L.pop_back();
     }
-   f_E.erase( it );
+   f_E.remove( k );
    if( tree && ! many && ! batch ) {
     std::uint64_t f = 0;
     if( replacement( u , v , f ) ) {
@@ -789,8 +789,8 @@ void SpanningForestObserver< G , P >::solve( void )
     }
    continue;
    }
-  if( it == f_E.end() ) {  // inserted
-   it = f_E.emplace( k , Rec{ *w1 , NIL , -1 } ).first;
+  if( ! it ) {  // inserted
+   it = f_E.try_emplace( k , Rec{ *w1 , NIL , -1 } ).first;
    f_inc[ u ].push_back( Inc{ v , false , *w1 } );
    f_inc[ v ].push_back( Inc{ u , false , *w1 } );
    if( ! many )
@@ -799,28 +799,28 @@ void SpanningForestObserver< G , P >::solve( void )
   else {
    if constexpr( SUBTRACT )
     if( tree ) {  // the total follows the weight
-     f_total.sub( it->second.w );
+     f_total.sub( it->w );
      f_total.add( *w1 );
      }
    if( ! tree && ! many ) {
-    f_off.erase( std::pair< Weight , std::uint64_t >( it->second.w , k ) );
+    f_off.erase( std::pair< Weight , std::uint64_t >( it->w , k ) );
     f_off.emplace( *w1 , k );
     }
-   it->second.w = *w1;
+   it->w = *w1;
    inc( u , v ).w = inc( v , u ).w = *w1;
    }
   if( many )
    continue;
   if( tree ) {
    if( ! ( *w0 < *w1 ) ) {  // lowered: harmless
-    f_lct.setValue( it->second.node , Heavy{ true , *w1 , it->second.node } );
+    f_lct.setValue( it->node , Heavy{ true , *w1 , it->node } );
     continue;
     }
    removeTree( k );  // raised: its cut decides,
    if( batch )
     continue;
    std::uint64_t f = k;  // k kept on a tie
-   if( replacement( u , v , f ) && ! ( f_E.at( f ).w < *w1 ) )
+   if( replacement( u , v , f ) && ! ( rec( f ).w < *w1 ) )
     f = k;
    addTree( f );
    changed = changed || ( f != k );
@@ -830,7 +830,7 @@ void SpanningForestObserver< G , P >::solve( void )
    continue;     // raised off F: harmless
   if( batch ) {  // out of f_off until joined,
    f_off.erase( std::pair< Weight , std::uint64_t >( *w1 , k ) );
-   it->second.held = true;
+   it->held = true;
    inc( u , v ).held = inc( v , u ).held = true;
    lowered.push_back( k );  // then one at a time
    continue;
@@ -850,7 +850,7 @@ void SpanningForestObserver< G , P >::solve( void )
  if( batch ) {
   join();                                   // the cuts joined again
   for( const std::uint64_t k : lowered ) {  // then the cycles of these
-   Rec & r = f_E.at( k );
+   Rec & r = rec( k );
    r.held = false;
    f_off.emplace( r.w , k );
    const auto [ u , v ] = ends( k );
@@ -878,12 +878,12 @@ void SpanningForestObserver< G , P >::solve( void )
   }
  ADS_AUDIT( ( [ & ]( void ) {
   std::vector< WeightedEdge< Weight > > A , F;
-  for( const auto & [ k , r ] : f_E ) {
+  f_E.forEach( [ & ]( std::uint64_t k , const Rec & r ) {
    const auto [ u , v ] = ends( k );
    A.push_back( { u , v , r.w } );
    if( r.node != NIL )
     F.push_back( { u , v , r.w } );
-   }
+   } );
   return( ( A.size() > 2000 ) || isMinimumSpanningForest( f_n , A , F ) );
   }() ) );
  ADS_AUDIT( totalHolds() );
@@ -898,7 +898,7 @@ SpanningForestObserver< G , P >::forest( void )
  F.reserve( f_F.size() );
  for( const std::uint64_t k : f_F ) {
   const auto [ u , v ] = ends( k );
-  F.push_back( { u , v , f_E.at( k ).w } );
+  F.push_back( { u , v , rec( k ).w } );
   }
  return( F );
  }
@@ -920,8 +920,8 @@ template< Graph G , ReoptPolicy P >
 bool SpanningForestObserver< G , P >::inForest( int u , int v )
 {
  solve();
- const auto it = f_E.find( key( u , v ) );
- return( ( it != f_E.end() ) && ( it->second.node != NIL ) );
+ const Rec * const r = f_E.find( key( u , v ) );
+ return( r && ( r->node != NIL ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -947,9 +947,9 @@ void MaxFlowObserver< G , P , E >::scratch( void )
   f_g.forEachEdge( u , [ & ]( int v , const Weight & w ) {
    ADS_PRE( w >= 0 );
    if( f_g.directed() || ( u < v ) ) {
-    f_arc[ key( u , v ) ] = f_net.addEdge( u , v , w );
+    f_arc.insert( key( u , v ) , f_net.addEdge( u , v , w ) );
     if( ! f_g.directed() )
-     f_arc[ key( v , u ) ] = f_net.addEdge( v , u , w );
+     f_arc.insert( key( v , u ) , f_net.addEdge( v , u , w ) );
     }
    } );
  f_value = f_engine.scratch( f_net , f_s , f_t , f_how );
@@ -1012,8 +1012,8 @@ void MaxFlowObserver< G , P , E >::solve( void )
  bool warm = false;
  auto test = [ & ]( int a , int b , long long c0 , long long c1 ) {
   ADS_PRE( c1 >= 0 );
-  const auto it = f_arc.find( key( a , b ) );
-  const long long f = it == f_arc.end() ? 0 : f_net.flow( it->second );
+  const int * const it = f_arc.find( key( a , b ) );
+  const long long f = it ? f_net.flow( *it ) : 0;
   if( c1 < f )
    warm = true;  // f no longer feasible
   else if( f_S[ a ] && ! f_S[ b ] && ( c1 > c0 ) )
@@ -1031,11 +1031,10 @@ void MaxFlowObserver< G , P , E >::solve( void )
    test( v , u , c0 , c1 );
   }
  for( const auto & a : A ) {
-  const auto it = f_arc.find( key( a.u , a.v ) );
-  if( it == f_arc.end() )
-   f_arc[ key( a.u , a.v ) ] = f_net.addEdge( a.u , a.v , a.c );
+  if( const int * const it = f_arc.find( key( a.u , a.v ) ) )
+   f_net.setCapacity( *it , a.c );
   else
-   f_net.setCapacity( it->second , a.c );
+   f_arc.insert( key( a.u , a.v ) , f_net.addEdge( a.u , a.v , a.c ) );
   }
  if( warm ) {  // from the flow there is
   f_value = f_engine.warm( f_net , f_s , f_t , f_how , f_value );

@@ -52,10 +52,11 @@
 # on its headers rewritten for C++20, by CMake and by the makefile, in the    #
 # job lemon13.                                                                #
 # The benchmarks of the typed modifications and of the reoptimization, and    #
-# dynamic, flows and assignment, which share their headers, are built by      #
-# CMake on Boost and on abLEMON with its warm starts (modifications and reopt #
-# also by the makefile) and run once on small sizes, where a cell that prints #
-# -1, an answer that differs from the solve from scratch, fails the job.      #
+# dynamic, flows, assignment, positions and runtime, which share their        #
+# headers, are built by CMake on Boost and on abLEMON with its warm starts    #
+# (modifications and reopt also by the makefile) and run once on small sizes, #
+# where a cell that prints -1, an answer that differs from the solve from     #
+# scratch, fails the job.                                                     #
 # The parallel benchmark is built on OpenMP and oneTBB, by CMake and by the   #
 # makefile, with FAST-BCC of its authors, and its case bcc runs once, where   #
 # a cell that prints -1 fails the job. The succinct benchmark is built by     #
@@ -688,16 +689,17 @@ jobs:
           ./tsan-interop taskflow-executor
 
   # the benchmarks of the typed modifications and of the reoptimization,
-  # with those that share their headers (dynamic, flows and assignment), by
-  # CMake on Boost and on abLEMON with the warm starts of its rewritten
-  # headers, and the two new ones by the makefile, run once on small sizes,
-  # and the bitmaps of bench-sets on the engines of ADS and of CRoaring
-  # against CRoaring, by both builds:
-  # no timing is read, but a cell whose answers differ from those of the
-  # solve from scratch prints -1 and fails the job, each problem and the
-  # warm start of abLEMON must be there, a structure must run alone as
-  # bench/run.sh runs it, and bench/summary.py --crossover must tabulate
-  # the cells
+  # with those that share their headers (dynamic, flows and assignment) and
+  # those of the index that follows its vector and of the coalescing of a
+  # mailbox (positions and runtime on 2 threads), by CMake on Boost and on
+  # abLEMON with the warm starts of its rewritten headers, and the two new
+  # ones by the makefile, run once on small sizes, and the bitmaps of
+  # bench-sets on the engines of ADS and of CRoaring against CRoaring, by
+  # both builds: no timing is read, but a cell whose answers differ from
+  # those of the solve from scratch prints -1 and fails the job, each
+  # problem, the warm start of abLEMON and the cells of the index and of the
+  # coalescing must be there, a structure must run alone as bench/run.sh
+  # runs it, and bench/summary.py --crossover must tabulate the cells
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -722,22 +724,27 @@ jobs:
                 -DLEMON_ROOT="$RUNNER_TEMP/ablemon-inst" | tee cmake.log
           grep -q 'its warm start ON' cmake.log
           cmake --build build --target bench-modifications bench-reopt \
-                bench-dynamic bench-flows bench-assignment
+                bench-dynamic bench-flows bench-assignment bench-positions \
+                bench-runtime
           build/bench-modifications -r 1 1000 | tee cells.tsv
           build/bench-reopt -r 1 1000 | tee -a cells.tsv
           build/bench-dynamic -r 1 1000 | tee -a cells.tsv
           build/bench-flows -r 1 1000 | tee -a cells.tsv
           build/bench-assignment -r 1 50 | tee -a cells.tsv
+          build/bench-positions -r 1 1000 | tee -a cells.tsv
+          build/bench-runtime -r 1 -t 2 1000 | tee -a cells.tsv
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' cells.tsv
           for b in 'modifications graph' 'modifications array' \
                    'modifications heap' 'modifications dictionary' \
-                   'modifications channel' \
+                   'modifications channel' 'modifications mirror' \
                    'resolve sssp' 'resolve mst' 'resolve flow' \
                    'resolve assign' 'resolve mcf'; do
             grep -qP "^$b\t" cells.tsv
           done
           grep -q 'ADS reopt Preflow' cells.tsv
+          grep -qP '^positions\trenumber-array\t.*observer' cells.tsv
+          grep -qP '^runtime t2\tcoalesce\t.*coalesce-std' cells.tsv
           grep -qP '^resolve sssp:count\t' cells.tsv
           python3 bench/summary.py --crossover cells.tsv > crossover.html
           grep -q 'crossover' crossover.html

@@ -29,6 +29,12 @@
  *   and the others every 64, so that the queues to the worker 0 fill and
  *   the sends to it are refused and tried again, per message ("mesh-c64",
  *   the mesh of 64 places per pair, fills at once);
+ * - case "coalesce": n messages per worker of keys among 256 through a
+ *   Mailbox on the mesh with batches of 64, each to the others in turn by
+ *   send() with a merge that keeps the least message of a key, polling
+ *   every 64 sends, per message: the map of the outboxes of the policy
+ *   CoalesceBy by default, a FlatHashTable ("mesh coalesce"), and a
+ *   std::unordered_map ("mesh coalesce-std");
  * - case "stop": the tree of the case "tree" stopped by the worker that
  *   explores its node n / 4, the time from stop() to the return of the
  *   run, in ns.
@@ -65,6 +71,7 @@
  #include <ff/buffer.hpp>
 #endif
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -72,6 +79,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -363,6 +371,55 @@ void mailboxFull( E & ex , const std::string & who , std::size_t n , int r ,
 	  r , n * p ) );
  }
 
+/// the key of a message of the case "coalesce", its low byte
+struct LowByte
+{
+ std::uint64_t operator()( const std::uint64_t & x ) const {
+  return( x & 255 );
+  }
+ };
+
+/// the messages of one key merged in the outboxes: n messages per worker of
+/// keys among 256, the message k of a worker to the (k mod (p - 1))-th of
+/// the others, by send() with a merge that keeps the least, through a
+/// mailbox of batches of 64 on the mesh whose map is M (void for the
+/// default); the workers poll every 64 sends; per message
+template< class M , class E >
+void mailboxCoalesce( E & ex , const std::string & who , std::size_t n ,
+		      int r )
+{
+ if( skip( who ) )
+  return;
+ const std::size_t p = std::size_t( threads );
+ using MB = Mailbox< std::uint64_t , MeshChannels< std::uint64_t > ,
+		     CoalesceBy< LowByte , M > >;
+ print(
+   bname.c_str() , "coalesce" , n , who ,
+   median( [ & ] { return( std::make_unique< MB >( p , 64 ) ); } ,
+	   [ & ]( auto & mb ) {
+	    ex.run( p , [ & ]( std::size_t me ) {
+	     std::uint64_t sum = 0;
+	     auto take = [ & ]( std::uint64_t && x ) { sum += x; };
+	     auto least = []( std::uint64_t & a , const std::uint64_t & b ) {
+	      a = std::min( a , b );  // the same low byte
+	      return( true );
+	      };
+	     for( std::size_t k = 0 ; k < n ; ++k ) {
+	      const std::size_t to =
+		( p == 1 ) ? me : ( me + 1 + k % ( p - 1 ) ) % p;
+	      mb->send( me , to , std::uint64_t( k ) * 0x9E3779B97F4A7C15ull ,
+			least );
+	      if( k % 64 == 63 )
+	       mb->poll( me , take );
+	      }
+	     while( ! mb->quiescent( me ) )
+	      mb->poll( me , take );
+	     sink = sink + sum;
+	     } );
+	    } ,
+	   r , n * p ) );
+ }
+
 /// the latency of a stop: the random tree of about n nodes explored by the
 /// workers of ex over a mailbox of batches of 64 on the channels C, stopped
 /// by the worker that explores the node n / 4; the time from stop() to the
@@ -486,6 +543,9 @@ void families( E & ex , const std::string & name , std::size_t n , int r ,
  mailboxFull< MeshChannels< std::uint64_t > >( ex , name + " mesh-c64" , n ,
 					       r ,
 					       std::size_t( 64 ) );
+ mailboxCoalesce< void >( ex , name + " mesh coalesce" , n , r );
+ mailboxCoalesce< std::unordered_map< std::uint64_t , std::size_t > >(
+   ex , name + " mesh coalesce-std" , n , r );
 #if defined( ADS_WITH_FASTFLOW )
  for( std::size_t b : { 1 , 64 } )
   allToAll< FFMesh >( ex , name + " ff-mesh" , n , b , r );

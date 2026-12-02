@@ -9,8 +9,12 @@
  * is its index, which is also the key of its insertion and erasure: `set(
  * i , v )` and `add( i , d )` send `Assigned` with the value before and the
  * value after (after the write), `push_back()` sends `Inserted` (after it),
- * `pop_back()` sends `Erased` with the last value (before it), `clear()`
- * sends `Cleared` and `assign()` sends `Rebuilt` (after them). The reads,
+ * `pop_back()` sends `Erased` with the last value (before it), `erase_bulk(
+ * I )` sends `BulkErased` with the indices \f$ I \f$ it erases, those before
+ * the erasure (after it), `clear()` sends `Cleared` and `assign()` sends
+ * `Rebuilt` (after them). An index of the positions of the values [see
+ * `PositionIndex.h`] attached to an array of pointers follows it with no
+ * code in between, `erase_bulk()` becoming its `renumber()`. The reads,
  * `operator[]`, `data()` and the iterators, are those of the vector and
  * never change it; a change of a value may only go through the array.
  *
@@ -23,9 +27,10 @@
  * checkpoint.
  *
  * The contracts [see `Contract.h`]: the indices of `set()`, `add()` and
- * `operator[]` are in \f$ [ 0 , n ) \f$, `pop_back()` needs an array that
- * is not empty, `apply()` an event that starts from the present state. The
- * operations are defined in `ObservableArray.tpp`.
+ * `operator[]` are in \f$ [ 0 , n ) \f$, those of `erase_bulk()` are
+ * strictly increasing and in \f$ [ 0 , n ) \f$, `pop_back()` needs an array
+ * that is not empty, `apply()` an event that starts from the present state.
+ * The operations are defined in `ObservableArray.tpp`.
  *
  * \see E. Gamma, R. Helm, R. Johnson, J. Vlissides, Design Patterns:
  *      Elements of Reusable Object-Oriented Software, Addison-Wesley,
@@ -53,9 +58,11 @@
 #include "ADS/Modification.h"
 #include "ADS/Portable.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <initializer_list>
 #include <iterator>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -88,9 +95,12 @@ class ObservableArray
  using Insert = mod::Inserted< std::size_t , std::size_t , T >;
  /// the last value removed: its index and the value
  using Erase = mod::Erased< std::size_t , std::size_t , T >;
+ /// the values of some indices removed: those indices, before the removal
+ using BulkErase = mod::BulkErased< std::size_t >;
  /// the events
  using modifications =
-   mod::list< Assign , Insert , Erase , mod::Cleared , mod::Rebuilt >;
+   mod::list< Assign , Insert , Erase , BulkErase , mod::Cleared ,
+	      mod::Rebuilt >;
  /// the subject
  using Subject =
    typename Policy::template bind< modifications , ObservableArray >;
@@ -209,6 +219,12 @@ class ObservableArray
     }
   f_a.pop_back();
   }
+
+ /// the values of the indices \f$ I \f$ removed, those after them moved
+ /// back in their order, and `BulkErased` of \f$ I \f$ after the removal,
+ /// in \f$ O( n - \min I ) \f$ time
+ /// \pre \f$ I \f$ is strictly increasing, its indices below \f$ n \f$
+ void erase_bulk( std::span< const std::size_t > I );
 
  /// all the values removed, and `Cleared`
  void clear( void );

@@ -87,17 +87,17 @@ program), and the chapter where its comparison belongs.
 | `learned` | LA-vector, PGM-index, dynamic PGM-index | Elias-Fano, `std::map`, `BTreeMap`, (sdsl-lite, la_vector, PGM-index) | [§6.10](06-search.md#sec-6-10), [§22.13](22-succinct.md#sec-22-13) |
 | `matrix` | dense products and transposition | the products of the book, (Eigen, OpenBLAS) | [§17.11](17-numeric.md#sec-17-11) |
 | `memory` | arenas, object pools, allocators of blocks of any size | `new`/`delete`, `std::pmr`, Boost.Pool, (mimalloc, jemalloc) | [§5.11](05-memory.md#sec-5-11) |
-| `modifications` | the time of one change of a graph, an array, a heap and a dictionary that tell their changes, by subject policy, by observers attached, in batches and under a mute; a channel over three arrays against a batch on each | the plain structure, its own code with `NoObservers` | [§1.13](01-introduction.md#sec-1-13) |
+| `modifications` | the time of one change of a graph, an array, a heap and a dictionary that tell their changes, by subject policy, by observers attached, in batches and under a mute; a channel over three arrays against a batch on each; a graph followed by its mirror in abLEMON | the plain structure, its own code with `NoObservers` | [§1.13](01-introduction.md#sec-1-13) |
 | `mpi` | the sort and the mailbox over the processes of MPI | none (the scaling over $P$) | [§26.6](26-distributed.md#sec-26-6) |
 | `multi` | search of many patterns at once | `std::string_view::find()`, (Vectorscan) | [§15.9](15-string.md#sec-15-9) |
 | `numeric` | gcd, modular powers, primality, factorization, generators, deviates, shuffles, alias tables, sampling | `std`, Boost, (GMP, hurchalla, PCG, Random123) | [§17.11](17-numeric.md#sec-17-11) |
 | `ordered` | ordered dictionaries and sorted sets (the packed memory arrays): insertions, lookups, lower bounds, removals, scans | `std::map`, `std::set`, `boost::container::flat_map`, Boost.Intrusive trees, (Abseil and tlx B-trees, CPMA of its authors) | [8](08-tree.md#ch-8), [§6.11](06-search.md#sec-6-11) |
 | `parallel` | parallel sorts, patterns, primitives on sequences, merges, sparse products (rows of equal lengths and from a power law, by whole rows and on the merge path) and dense products, graphs, blocks and cut nodes, shortest paths, succinct builds, suffix and LCP arrays, concurrent tables, ordered maps and queues, branch and bound, on $t$ threads | GNU parallel mode, OpenMP, Boost, (oneTBB, `std::execution` on oneTBB, IPS4o, ParlayLib, libsais on OpenMP, FastFlow, tlx, GAP benchmark suite, FAST-BCC, Eigen, OpenBLAS, sdsl-lite, libcuckoo, growt, BTreeOLC, MultiQueue, k-LSM, SprayList) | [§25.16](25-parallel.md#sec-25-16) |
-| `positions` | indices from the addresses of objects to their positions | `std::unordered_map`, `FlatHashTable`, `boost::unordered_flat_map` | [7](07-dictionary.md#ch-7) |
+| `positions` | indices from the addresses of objects to their positions, and the index that follows an `ObservableArray` of the objects as its observer | `std::unordered_map`, `FlatHashTable`, `boost::unordered_flat_map`, the renumbering by hand | [7](07-dictionary.md#ch-7) |
 | `priority` | heaps, sequence heap, bucket queues and radix heap in the hold model, double-ended queues, Dijkstra, best-first searches | `std::priority_queue`, `std::multiset`, Boost.Heap, (tlx, radix-heap) | [§9.13](09-priority.md#sec-9-13) |
 | `queues` | queues, deques and stacks | `std::deque`, `std::vector`, `boost::circular_buffer`, `boost::container::devector` | [3](03-stack.md#sec-3-9), [4](04-queue.md#ch-4) |
 | `reopt` | the solve after each batch of $k$ changes of the observers of the shortest paths, of the spanning forest, of the maximum flow, of `Assignment` and of the warm minimum cost flow, by kind of change and by $k$ | the algorithms of ADS from scratch, Boost `dijkstra_shortest_paths`, `kruskal_minimum_spanning_tree`, `push_relabel_max_flow`, (abLEMON `Preflow`, `MinCostAssignment`, `NetworkSimplex`) | [§14.13.4](14-graph.md#sec-14-13-4) |
-| `runtime` | the channels, the mailbox and the termination of the long-lived workers | the workers of OpenMP, (oneTBB, FastFlow) | [§25.13](25-parallel.md#sec-25-13) |
+| `runtime` | the channels, the mailbox, its coalescing of the messages of one key and the termination of the long-lived workers | the workers of OpenMP, (oneTBB, FastFlow), the coalescing on `std::unordered_map` | [§25.13](25-parallel.md#sec-25-13) |
 | `search` | exact search of a pattern | `std::string_view::find()`, the searchers of `std`, `memmem()`, Boost.Algorithm | [§15.9](15-string.md#sec-15-9) |
 | `sequences` | sequences, tiered and small vectors, stacks, rearrangements and sorts of lists | `std::vector`, `std::list`, `std::forward_list`, `std::deque`, `std::stack`, Boost.Container | [2](02-sequence.md#ch-2), [3](03-stack.md#sec-3-9), [§12.15](12-sort.md#sec-12-15) |
 | `sets` | intersections of sorted lists, union-find, boolean vectors, compressed bitmaps (`RoaringBitmap` also on the engine of CRoaring) | `std::set_intersection`, `boost::disjoint_sets`, `boost::dynamic_bitset`, (SIMD intersections of Lemire et al., CRoaring) | [§10.6](10-set.md#sec-10-6), [§10.13](10-set.md#sec-10-13), [§11.6](11-mfset.md#sec-11-6) |
@@ -222,39 +222,49 @@ priority queue.
 
 The programs `modifications` and `reopt` measure the machinery of
 [§1.13](01-introduction.md#sec-1-13) rather than a structure. In
-`modifications` a cell is the time of one change of a graph (`setWeight()`),
-of an `ObservableArray` (`set()`), of an `IndexedDaryHeap` (`decrease()`) or
-of a `DenseHashMap` (a removal alternated with an insertion), on random
-handles and on handles among the first 64 (whose changes a batch coalesces),
-under each subject policy: `NoObservers`, which should take the time of the
-plain structure (the A/A of the claim that a change nobody listens to costs
-nothing), one static observer, zero, one and four dynamic ones, one dynamic
-observer with the changes in batches of 16 and of 256, and one under a mute;
-its case `modifications channel` makes the changes of three `ObservableArray`s
-with one observer attached to all of them, in groups of 256 under a batch on
-each array (`3 batches 256`) and under one `Channel` over the three (`channel
-256`).
-In `reopt` a cell is one *round*, i.e., $k$ changes followed by a solve, and
-its case is `<kind> k=<k>`: the kinds are a cost (or a capacity) raised,
-lowered or set at random, an arc inserted or erased, and, for the minimum
-cost flow, an upper bound changed or a supply moved, while $k$ runs over
-$1 , 4 , 16 , \ldots$ up to the arcs $m$ (up to $m / 16$ for the erasures,
-which must leave half of the arcs). The algorithm that keeps its solution
-runs as `ADS reopt`, with the default recompute policy, and as `ADS repair`,
-with a policy that never computes from scratch, so that the cost of a repair
-is also seen past the threshold of the policy; both are compared with `ADS
-scratch` and with the other libraries, which run from scratch on the first 8
-rounds of the same stream of changes (the warm rounds are
-$\max( 8 , 1024 / k )$). For the maximum flow `ADS scratch` keeps its
-`FlowNetwork` from round to round, sets the capacities changed and the flow
-back to zero (by `assignFlow()`) and solves by Dinic, as the networks of
-abLEMON and of Boost are kept, while `ADS scratch rebuilt` builds the network
-again from the graph at each round, as the observer does when it computes
-from scratch; the minimum cost flow takes its changes of a round through one
-channel over its three maps. The variable `ADS_REOPT` keeps some of the
-problems (`sssp`, `mst`, `flow`, `assign`, `mcf`), by which `bench/run.sh`
-runs the minimum cost flow on $10^3$ and $10^4$ nodes and the others on
-$10^4$ and $10^5$. The answer of each round is compared with that of
+`modifications` a cell is the time of one change of a graph (`setWeight()`), of
+an `ObservableArray` (`set()`), of an `IndexedDaryHeap` (`decrease()`) or of a
+`DenseHashMap` (a removal alternated with an insertion), on random handles and
+on handles among the first 64 (whose changes a batch coalesces), under each
+subject policy: `NoObservers`, which should take the time of the plain
+structure (the A/A of the claim that a change nobody listens to costs nothing),
+one static observer, zero, one and four dynamic ones, one dynamic observer with
+the changes in batches of 16 and of 256, and one under a mute; its case
+`modifications channel` makes the changes of three `ObservableArray`s with one
+observer attached to all of them, in groups of 256 under a batch on each array
+(`3 batches 256`) and under one `Channel` over the three (`channel 256`); with
+abLEMON, its case `modifications mirror` changes the weights of the graph that
+a `LemonMirror` ([§14.14.2](14-graph.md#sec-14-14-2)) keeps in step with a
+`lemon::ListDigraph`, the mirror static (`Static mirror`) and attached at run
+time, with the changes one at a time (`Dynamic mirror`) and in batches of 256
+(`Dynamic mirror batch 256`). In `positions`, the cases `renumber-array` and
+`renumber-array-one` erase the positions from the vector itself, by
+`erase_bulk()` of an `ObservableArray` whose static observer is the
+`PositionIndex` (`ADS::PositionIndex observer`), against the same compaction of
+a `std::vector` followed by `renumber()` (`ADS::PositionIndex by hand`), the
+difference being the cost of the event. In `runtime`, the case `coalesce` sends
+messages of 256 keys through a `Mailbox` that merges those of one key, on the
+map of its default policy (`mesh coalesce`) and on a `std::unordered_map`
+(`mesh coalesce-std`). In `reopt` a cell is one *round*, i.e., $k$ changes
+followed by a solve, and its case is `<kind> k=<k>`: the kinds are a cost (or a
+capacity) raised, lowered or set at random, an arc inserted or erased, and, for
+the minimum cost flow, an upper bound changed or a supply moved, while $k$ runs
+over $1 , 4 , 16 , \ldots$ up to the arcs $m$ (up to $m / 16$ for the erasures,
+which must leave half of the arcs). The algorithm that keeps its solution runs
+as `ADS reopt`, with the default recompute policy, and as `ADS repair`, with a
+policy that never computes from scratch, so that the cost of a repair is also
+seen past the threshold of the policy; both are compared with `ADS scratch` and
+with the other libraries, which run from scratch on the first 8 rounds of the
+same stream of changes (the warm rounds are $\max( 8 , 1024 / k )$). For the
+maximum flow `ADS scratch` keeps its `FlowNetwork` from round to round, sets
+the capacities changed and the flow back to zero (by `assignFlow()`) and solves
+by Dinic, as the networks of abLEMON and of Boost are kept, while `ADS scratch
+rebuilt` builds the network again from the graph at each round, as the observer
+does when it computes from scratch; the minimum cost flow takes its changes of
+a round through one channel over its three maps. The variable `ADS_REOPT` keeps
+some of the problems (`sssp`, `mst`, `flow`, `assign`, `mcf`), by which
+`bench/run.sh` runs the minimum cost flow on $10^3$ and $10^4$ nodes and the
+others on $10^4$ and $10^5$. The answer of each round is compared with that of
 the solve from scratch of ADS, a cell whose answers differ printing $-1$, and
 the outcomes of the queries of `ADS reopt` by cause
 ([§14.13.4](14-graph.md#sec-14-13-4)) are printed as rows of the benchmark

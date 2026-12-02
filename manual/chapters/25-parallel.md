@@ -3106,32 +3106,31 @@ depend on how many workers are active at the start, provided each worker
 that has work from the start is among them. $\square$
 
 **Coalescing.** Between two pushes a worker of a search often sends several
-messages for the same key (e.g., the relaxations of one state by its
-neighbors, each with a distance), of which the receiver usually keeps only
-the least. A mailbox of the policy `CoalesceBy< K , M >`, the third parameter
-of the template, merges them in the outbox, before they take a place in the
-channel and a call at the receiver; the default policy, `NoCoalescing`, adds
-no member and no code. `send( me , to , x , merge )` looks up the key
-`K()( x )` in a map `M` of the outbox (by default a `std::unordered_map`,
-which allocates a node per new key, or a `DenseHashMap` or a `FlatHashTable`,
-which do not, by their `try_emplace()` of [§7.6](07-dictionary.md#sec-7-6)),
-which gives the place of the last message of that key sent with a merge since
-the last push. If there is one, `merge( pending , x )` either merges $x$ into
-it and returns true, or returns false; in the second case, as when the key is
-not found, $x$ is appended and becomes the last of its key ([Algorithm
+messages for the same key (e.g., the relaxations of one state by its neighbors,
+each with a distance), of which the receiver usually keeps only the least. A
+mailbox of the policy `CoalesceBy< K , M >`, the third parameter of the
+template, merges them in the outbox, before they take a place in the channel
+and a call at the receiver; the default policy, `NoCoalescing`, adds no member
+and no code. `send( me , to , x , merge )` looks up the key `K()( x )` in a map
+`M` of the outbox (by default a `FlatHashTable`, which allocates no node per
+new key, as a `DenseHashMap` does not, by their `try_emplace()` of
+[§7.6](07-dictionary.md#sec-7-6), or a map of the standard), which gives the
+place of the last message of that key sent with a merge since the last push. If
+there is one, `merge( pending , x )` either merges $x$ into it and returns
+true, or returns false; in the second case, as when the key is not found, $x$
+is appended and becomes the last of its key ([Algorithm
 25.38](25-parallel.md#alg-25-38)). A merge with no result always merges, and
 one probe of the map serves both the search and the update. Note that a push
-that the channel takes $j > 0$ messages of shifts the rest of the outbox by
-$j$ places, and therefore empties the map, while a push of which the channel
-takes no message (the full queue of a mesh) keeps it. Last, `merged( me )`
-counts the messages merged; with `sent( me )` and the messages still in the
-outboxes, it accounts for the calls of `send()`. A plain `send( me , to ,
-x )` of a mailbox that merges closes the run of the key of $x$: by one probe
-of the same map it marks the key closed ($\bot$), and the next message of
-that key sent with a merge is then appended after $x$ (and recorded), so
-that no merge moves a message of the key ahead of $x$; with `NoCoalescing`
-the plain `send()` makes no probe, and its instructions are those it had
-before the policies existed.
+that the channel takes $j > 0$ messages of shifts the rest of the outbox by $j$
+places, and therefore empties the map, while a push of which the channel takes
+no message (the full queue of a mesh) keeps it. Last, `merged( me )` counts the
+messages merged; with `sent( me )` and the messages still in the outboxes, it
+accounts for the calls of `send()`. A plain `send( me , to , x )` of a mailbox
+that merges closes the run of the key of $x$: by one probe of the same map it
+marks the key closed ($\bot$), and the next message of that key sent with a
+merge is then appended after $x$ (and recorded), so that no merge moves a
+message of the key ahead of $x$; with `NoCoalescing` the plain `send()` makes
+no probe, and its instructions are those it had before the policies existed.
 
 <span id="alg-25-38"></span>**Algorithm 25.38.** `send()` with a merge, with
 $S_{\mathit{to}}$ the map of the outbox for `to` and $\kappa$ the key, and

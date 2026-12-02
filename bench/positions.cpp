@@ -15,7 +15,14 @@
  *   the others move to their new positions; ADS by renumber(), the others
  *   by erasing those keys and rewriting each position by a table from the
  *   old positions to the new ones (built in the clock);
- * - renumber-one: the same for the erasure of one position in the middle.
+ * - renumber-one: the same for the erasure of one position in the middle;
+ * - renumber-array and renumber-array-one: the same erasures from the
+ *   vector itself, the pointers after them moved back, with the index
+ *   following it: "ADS::PositionIndex observer" by erase_bulk() of an
+ *   ObservableArray of the pointers whose static observer is the index (the
+ *   event BulkErased its renumber()), against "ADS::PositionIndex by hand",
+ *   the same compaction of a std::vector and renumber() called after it,
+ *   the code that the observer saves.
  *
  * Each cell is the median of r runs, in nanoseconds per object (per lookup
  * for lookup); the contracts are off (ADS_CONTRACTS=0).
@@ -40,12 +47,14 @@
 
 #include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/dictionary/PositionIndex.h"
+#include "ADS/sequence/ObservableArray.h"
 
 #if __has_include( <boost/unordered/unordered_flat_map.hpp> )
  #include <boost/unordered/unordered_flat_map.hpp>
  #define ADS_HAS_BOOST 1
 #endif
 
+#include <memory>
 #include <unordered_map>
 
 using namespace ADS::bench;
@@ -61,10 +70,27 @@ struct Row
 
 using Pos = std::uint32_t;
 
-std::vector< Row > rows;             ///< the objects
-std::vector< const Row * > v;        ///< their vector
-std::vector< std::uint32_t > probe;  ///< the positions looked up
-std::vector< Pos > erased , one;      ///< the positions erased
+std::vector< Row > rows;                   ///< the objects
+std::vector< const Row * > v;              ///< their vector
+std::vector< std::uint32_t > probe;        ///< the positions looked up
+std::vector< Pos > erased , one;            ///< the positions erased
+std::vector< std::size_t > erasedZ , oneZ;  ///< the same, of std::size_t
+
+/// the pointers of v after the erasure of the sorted positions E, the
+/// others moved back in their order
+template< class V , class E >
+void compact( V & a , const E & e )
+{
+ if( e.empty() )
+  return;
+ std::size_t w = e.front();
+ for( std::size_t k = 0 ; k < e.size() ; ++k ) {
+  const std::size_t end = k + 1 < e.size() ? e[ k + 1 ] : a.size();
+  for( std::size_t i = std::size_t( e[ k ] ) + 1 ; i < end ; ++i )
+   a[ w++ ] = a[ i ];
+  }
+ a.resize( w );
+ }
 
 /// the cases of a map of the standard interface, made by make()
 template< class M , class Make >
@@ -135,6 +161,8 @@ int main( int argc , char ** argv )
    if( g() % 10 == 0 )
     erased.push_back( Pos( i ) );
   one = { Pos( n / 2 ) };
+  erasedZ.assign( erased.begin() , erased.end() );
+  oneZ.assign( one.begin() , one.end() );
 
   using U = std::unordered_map< const Row * , Pos >;
   for( const char * who : { "std::unordered_map" , "std::unordered_map A/A" } )
@@ -202,6 +230,44 @@ int main( int argc , char ** argv )
 		   [ & ]( P & m ) {
 		    m.renumber( *E );
 		    sink = sink + m.size();
+		    } ,
+		   r , n ) );
+   }
+
+  // the index that follows its vector: by its event, and by hand
+  using A = ADS::ObservableArray< const Row * , ADS::Static< P > >;
+  struct Observed
+  {
+   P X;
+   A a;
+   Observed( void ) : a( 0 , nullptr , X ) {
+    X.assign( v );
+    a.assign( v.begin() , v.end() );  // Rebuilt, which the index ignores
+    }
+   };
+  struct ByHand
+  {
+   P X;
+   std::vector< const Row * > a = v;
+   ByHand( void ) { X.assign( v ); }
+   };
+  for( const auto * E : { &erasedZ , &oneZ } ) {
+   const char * c = E == &erasedZ ? "renumber-array" : "renumber-array-one";
+   if( ! skip( "ADS::PositionIndex observer" ) )
+    print( "positions" , c , n , "ADS::PositionIndex observer" ,
+	   median( []() { return( std::make_unique< Observed >() ); } ,
+		   [ & ]( auto & o ) {
+		    o->a.erase_bulk( *E );
+		    sink = sink + o->X.size();
+		    } ,
+		   r , n ) );
+   if( ! skip( "ADS::PositionIndex by hand" ) )
+    print( "positions" , c , n , "ADS::PositionIndex by hand" ,
+	   median( []() { return( std::make_unique< ByHand >() ); } ,
+		   [ & ]( auto & o ) {
+		    compact( o->a , *E );
+		    o->X.renumber( E == &erasedZ ? erased : one );
+		    sink = sink + o->X.size();
 		    } ,
 		   r , n ) );
    }

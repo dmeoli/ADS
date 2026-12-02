@@ -16,7 +16,6 @@
 /*--------------------------------------------------------------------------*/
 
 #include <optional>
-#include <unordered_map>
 
 namespace ADS::mod
 {
@@ -571,10 +570,21 @@ void restoreValue( E & e , const X & v )
  e.value = v;
  }
 
+/// the item \f$ k \f$ of the vector \f$ v \f$ removed, the items after it
+/// moved back by one
+template< class Net >
+void eraseAt( Net & v , std::size_t k )
+{
+ for( std::size_t i = k + 1 ; i < v.size() ; ++i )
+  v[ i - 1 ] = std::move( v[ i ] );
+ v.pop_back();
+ }
+
 /// the event \f$ e \f$ of one handle pushed on the net events \f$ N \f$ of
-/// that handle, by the rule of \ref theory_ADS_modifications
-template< class L , class E >
-void pushNet( std::vector< variant_t< L > > & N , E e )
+/// that handle (a vector of the variants of `L`), by the rule of
+/// \ref theory_ADS_modifications
+template< class L , class Net , class E >
+void pushNet( Net & N , E e )
 {
  if constexpr( isChanged< E >::value ) {
   using A = typename E::attribute;
@@ -614,7 +624,7 @@ void pushNet( std::vector< variant_t< L > > & N , E e )
    if( r == 1 )
     return;
    if( r == 2 ) {
-    N.erase( N.begin() + std::ptrdiff_t( k ) );
+    eraseAt( N , k );
     return;
     }
    if( r == 3 )
@@ -662,7 +672,7 @@ void pushNet( std::vector< variant_t< L > > & N , E e )
     if constexpr( ! std::is_void_v< V > )
      sv = alike( y->value , e.value );
     if( alike( y->key , e.key ) && sv ) {
-     N.erase( N.begin() + std::ptrdiff_t( k ) );
+     eraseAt( N , k );
      return;
      }
     }
@@ -748,34 +758,45 @@ void pushGlobal( std::vector< variant_t< L > > & C ,
  }
 
 /// the net events of a run of events of items appended to \f$ C \f$: one
-/// list of net events per handle, in the order of their first event
+/// list of net events per handle, in the order of their first event. The
+/// chains of the handles are found by a `FlatHashTable` from the hash of
+/// 64 bits of a handle (by `DefaultHash`, `FastHash` for the integers and
+/// the pointers) to the last chain of that hash, the chains of one hash
+/// linked through `next`, so that an event costs one probe and the run
+/// allocates the table and the chains once; a chain keeps up to two net
+/// events inside itself, which covers the common case
 template< class L >
 void coalesceRun( std::span< const variant_t< L > > R ,
 		  std::vector< variant_t< L > > & C )
 {
  using Var = variant_t< L >;
+ constexpr std::size_t NIL = std::size_t( -1 );
  struct Chain
  {
-  Var first;               ///< the first event of the handle
-  std::vector< Var > net;  ///< its net events
+  std::size_t first;          ///< the index in R of its first event
+  std::size_t next;           ///< the chain before it of the same hash
+  SmallVector< Var , 2 > net;  ///< its net events
   };
  std::vector< Chain > chains;
- std::unordered_multimap< std::size_t , std::size_t > at;
- at.reserve( R.size() );
- for( const auto & x : R ) {
-  const std::optional< std::size_t > key = std::visit(
-    []( const auto & e ) -> std::optional< std::size_t > {
+ chains.reserve( R.size() );
+ FlatHashTable< std::uint64_t , std::size_t > at( R.size() );
+ for( std::size_t i = 0 ; i < R.size() ; ++i ) {
+  const Var & x = R[ i ];
+  const std::optional< std::uint64_t > key = std::visit(
+    []( const auto & e ) -> std::optional< std::uint64_t > {
      using E = std::decay_t< decltype( e ) >;
-     if constexpr( hashed< E > )
-      return( std::hash< typename E::handle_type >{}( e.h ) );
+     if constexpr( hashed< E > ) {
+      using H = typename E::handle_type;
+      return( ADS::detail::hash64( DefaultHash< H >() , e.h ) );
+      }
      else
       return( std::nullopt );
      } ,
     x );
-  std::size_t c = chains.size();
+  std::size_t c = NIL;
   if( key ) {
-   auto [ b , end ] = at.equal_range( *key );
-   for( ; b != end ; ++b ) {
+   std::size_t * const head = at.try_emplace( *key , NIL ).first;
+   for( std::size_t b = *head ; b != NIL ; b = chains[ b ].next ) {
     const bool sameHandle = std::visit(
       [ & ]( const auto & p , const auto & q ) -> bool {
        using P = std::decay_t< decltype( p ) >;
@@ -790,17 +811,21 @@ void coalesceRun( std::span< const variant_t< L > > R ,
        else
 	return( false );
        } ,
-      chains[ b->second ].first , x );
+      R[ chains[ b ].first ] , x );
     if( sameHandle ) {
-     c = b->second;
+     c = b;
      break;
      }
     }
+   if( c == NIL ) {
+    c = chains.size();
+    chains.push_back( Chain{ i , *head , {} } );
+    *head = c;
+    }
    }
-  if( c == chains.size() ) {
-   chains.push_back( Chain{ x , {} } );
-   if( key )
-    at.emplace( *key , c );
+  else {
+   c = chains.size();
+   chains.push_back( Chain{ i , NIL , {} } );
    }
   std::visit( [ & ]( const auto & e ) { pushNet< L >( chains[ c ].net ,
 						      e ); } ,

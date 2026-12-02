@@ -5548,12 +5548,16 @@ that the tap does not see what the notifier does not notify, i.e.,
 `contract()` and `split()`, the writes that bypass the observed maps, and
 the changes through an adaptor of abLEMON.
 
-`LemonMirror< G >` goes the other way. It is an observer of the
-`ObservedGraph` of [§14.13.1](14-graph.md#sec-14-13-1), and keeps a
-`ListDigraph` and its weights in step with the graph of ADS, in $O( 1 )$
-expected time per event. It also records the kinds of the events since the
-last `clearKinds()`, from which an algorithm of abLEMON that keeps a state
-learns whether it must be built again.
+`LemonMirror< G >` goes the other way. It is an observer of the `ObservedGraph`
+of [§14.13.1](14-graph.md#sec-14-13-1), and keeps a `ListDigraph` and its
+weights in step with the graph of ADS, in $O( 1 )$ expected time per event: a
+vector maps the names of the nodes of ADS to those of abLEMON, and a
+`FlatHashTable` ([§7.6](07-dictionary.md#sec-7-6)) maps the key of an edge, the
+one by which the coalescing of [§14.13.1](14-graph.md#sec-14-13-1) finds the
+net state of an edge, to its arc, so that a change of a weight costs one probe,
+and an arc no allocation of its own. It also records the kinds of the events
+since the last `clearKinds()`, from which an algorithm of abLEMON that keeps a
+state learns whether it must be built again.
 
 ### 14.14.3 The solves delegated to abLEMON {#sec-14-14-3}
 

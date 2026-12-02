@@ -19,6 +19,29 @@ namespace ADS
 {
 
 template< class T , class P >
+void ObservableArray< T , P >::erase_bulk( std::span< const std::size_t > I )
+{
+ ADS_PRE( std::is_sorted( I.begin() , I.end() ) &&
+	  ( std::adjacent_find( I.begin() , I.end() ) == I.end() ) &&
+	  ( I.empty() || ( I.back() < f_a.size() ) ) );
+ if( I.empty() )
+  return;
+ // the values between two erased indices moved back, in one pass
+ std::size_t w = I.front();
+ for( std::size_t k = 0 ; k < I.size() ; ++k ) {
+  const std::size_t e = k + 1 < I.size() ? I[ k + 1 ] : f_a.size();
+  for( std::size_t r = I[ k ] + 1 ; r < e ; ++r )
+   f_a[ w++ ] = std::move( f_a[ r ] );
+  }
+ f_a.erase( f_a.begin() + std::ptrdiff_t( w ) , f_a.end() );
+ if constexpr( Subject::template listened< BulkErase > )
+  if( f_sub.template live< BulkErase >() ) {
+   f_sub.emit( BulkErase{ I } );
+   f_sub.audit( *this );
+   }
+ }
+
+template< class T , class P >
 void ObservableArray< T , P >::clear( void )
 {
  f_a.clear();

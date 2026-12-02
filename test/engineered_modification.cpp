@@ -723,7 +723,21 @@ struct Total
  using reduction = mod::reduce::sum;
  };
 
+/// a handle whose hashes are all the same
+struct Clash
+{
+ int x;
+ bool operator==( const Clash & ) const = default;
+ };
+
 }  // end( namespace )
+
+/// the hash of a Clash, 0 for all
+template<>
+struct std::hash< Clash >
+{
+ std::size_t operator()( const Clash & ) const { return( 0 ); }
+ };
 
 ADS_TEST( "mod-coalesce" )
 {
@@ -842,6 +856,35 @@ ADS_TEST( "mod-coalesce" )
 				AN{ 0 , { 2 } , { 1 } } };
   CHECK( mod::coalesce_traits< L6 >::coalesce( std::span< const V6 >( B ) )
 	   .size() == 1 );
+  }
+ // handles whose hashes collide stay apart, in the order of their first
+ // event: two types of handle of equal hashes, and a hash that gives all
+ // the handles one value
+ {
+  using KI = mod::KeyChanged< int , int >;
+  using KL = mod::KeyChanged< long , int >;
+  using L7 = mod::list< KI , KL >;
+  using V7 = mod::variant_t< L7 >;
+  const std::vector< V7 > B = { KI{ 5 , 1 , 2 } , KL{ 5 , 7 , 8 } ,
+				KI{ 5 , 2 , 3 } ,
+				KL{ 5 , 8 , 9 } };
+  CHECK( ( mod::coalesce_traits< L7 >::coalesce( std::span< const V7 >(
+	     B ) ) == std::vector< V7 >{ KI{ 5 , 1 , 3 } ,
+					 KL{ 5 , 7 , 9 } } ) );
+  }
+ {
+  using KX = mod::KeyChanged< Clash , int >;
+  using L8 = mod::list< KX >;
+  using V8 = mod::variant_t< L8 >;
+  std::vector< V8 > B , want;
+  for( int h = 0 ; h < 40 ; ++h )
+   B.push_back( KX{ { h } , 0 , 1 } );
+  for( int h = 40 ; h-- > 0 ; )
+   B.push_back( KX{ { h } , 1 , 2 } );
+  for( int h = 0 ; h < 40 ; ++h )
+   want.push_back( KX{ { h } , 0 , 2 } );
+  CHECK( mod::coalesce_traits< L8 >::coalesce( std::span< const V8 >( B ) ) ==
+	 want );
   }
  CHECK( net( {} ).empty() );
  // a long random sequence: replaying the net effect gives the same state

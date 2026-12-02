@@ -115,12 +115,14 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/graph/Assignment.h"
 #include "ADS/graph/Graph.h"
 #include "ADS/graph/MaxFlow.h"
 #include "ADS/graph/MinimumSpanningTree.h"
 #include "ADS/graph/Observable.h"
 #include "ADS/graph/ShortestPaths.h"
+#include "ADS/priority/DaryHeap.h"
 #include "ADS/tree/LinkCutTree.h"
 
 #include <concepts>
@@ -130,7 +132,6 @@
 #include <set>
 #include <span>
 #include <type_traits>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -456,8 +457,11 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  std::vector< int > f_next;       ///< the next sibling in \f$ T \f$
  std::vector< int > f_prev;       ///< the previous sibling in \f$ T \f$
  std::vector< int > f_pops;       ///< the extractions of a repair
- std::vector< char > f_inA;       ///< the nodes whose distance is lost
- bool f_inOk = false;             ///< whether `f_in` is up to date
+ /// the 4-ary heap of the pairs \f$ ( d , u ) \f$ of a repair, with its
+ /// stale pairs, kept from one repair to the next with its room
+ DaryHeap< std::pair< Weight , int > > f_heap;
+ std::vector< char > f_inA;  ///< the nodes whose distance is lost
+ bool f_inOk = false;        ///< whether `f_in` is up to date
  /// the arcs \f$ ( u , x ) \f$ that enter each node \f$ x \f$ with their
  /// weights, kept for an oriented graph from the first increase on
  std::vector< std::vector< std::pair< int , Weight > > > f_in;
@@ -592,8 +596,7 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
  static std::uint64_t key( int u , int v ) {
   if( v < u )
    std::swap( u , v );
-  return( ( std::uint64_t( std::uint32_t( u ) ) << 32 ) |
-	   std::uint32_t( v ) );
+  return( detail::edgeKey( u , v ) );
   }
 
  /// the ends of the key \f$ k \f$
@@ -657,11 +660,30 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
  /// \f]
  void join( void );
 
- const G & f_g;                                 ///< the graph
- bool f_ready = false;                          ///< whether there is
-						///< \f$ F \f$
- int f_n = 0;                                   ///< the bound of the nodes
- std::unordered_map< std::uint64_t , Rec > f_E;  ///< the copy of the edges
+ const G & f_g;         ///< the graph
+ bool f_ready = false;  ///< whether there is
+			///< \f$ F \f$
+ int f_n = 0;           ///< the bound of the nodes
+ /// the copy of the edges, by their keys
+ FlatHashTable< std::uint64_t , Rec > f_E;
+
+ /// the record of the edge of key \f$ k \f$, valid until the next
+ /// insertion of an edge
+ /// \pre the edge is in the copy
+ Rec & rec( std::uint64_t k ) {
+  Rec * const r = f_E.find( k );
+  ADS_PRE( r != nullptr );
+  return( *r );
+  }
+
+ /// the record of the edge of key \f$ k \f$, constant
+ /// \pre the edge is in the copy
+ const Rec & rec( std::uint64_t k ) const {
+  const Rec * const r = f_E.find( k );
+  ADS_PRE( r != nullptr );
+  return( *r );
+  }
+
  /// an edge of the copy at a node: its other end, its weight and whether
  /// it is set aside by a batch, so that the scans of `replacement()` and
  /// of `join()` read no table
@@ -689,6 +711,7 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
 					    ///< free for the edges
  std::vector< int > f_mark;                 ///< the visits of
 					    ///< `replacement()`
+ std::vector< int > f_side[ 2 ];            ///< the queues of its two sides
  /// the edges out of \f$ F \f$ by increasing weight
  std::set< std::pair< Weight , std::uint64_t > > f_off;
  /// whether the weights subtract, so that the total is kept as they change
@@ -827,8 +850,7 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
 
  /// the key of \f$ ( u , v ) \f$
  static std::uint64_t key( int u , int v ) {
-  return( ( std::uint64_t( std::uint32_t( u ) ) << 32 ) |
-	   std::uint32_t( v ) );
+  return( detail::edgeKey( u , v ) );
   }
 
  /// the flow from scratch
@@ -845,7 +867,7 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  FlowNetwork f_net{ 0 };  ///< the network
  E f_engine;              ///< the engine of the solves
  /// the number of the arc \f$ ( u , v ) \f$ in the network
- std::unordered_map< std::uint64_t , int > f_arc;
+ FlatHashTable< std::uint64_t , int > f_arc;
  long long f_value = 0;    ///< \f$ | f | \f$
  std::vector< bool > f_S;  ///< the side of \f$ s \f$
 

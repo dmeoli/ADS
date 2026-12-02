@@ -37,8 +37,9 @@
 #                           [SPRAYLIST=<lib> GSL=<prefix>] (with KLSM=<dir>)  #
 #                           [GAPBS=<dir>] [EIGEN=<dir>] [OPENBLAS=<prefix>]   #
 #                           [LEMON=<prefix>] (flows, assignment, graphs:      #
-#                           found by default, as for the tests; reopt takes   #
-#                           the abLEMON that the tests find)                  #
+#                           found by default, as for the tests; reopt and     #
+#                           modifications take the abLEMON that the tests     #
+#                           find)                                             #
 #                           [CPMA=<dir>] (ordered and joins)                  #
 #                           [BLOSSOM5=<dir>] (graphs)                         #
 #                           [FASTBCC=<dir>] (parallel)                        #
