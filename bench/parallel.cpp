@@ -78,7 +78,8 @@
  *   ParlayLib, libsais_omp() when LIBSAIS_OMP is given and, when t = 1, the
  *   sequential SA-IS of ADS), per symbol;
  * - the primitives on sequences (-b primitives: filter, histogram,
- *   integerSort, groupByKey, randomPermutation and tokens against
+ *   integerSort, radixSortBy, radixSortSoA, the construction of
+ *   EliasFano, groupByKey, randomPermutation and tokens against
  *   parlay::filter, histogram_by_index, stable_integer_sort, group_by_key,
  *   random_permutation and tokens), per item;
  * - the concurrent hash tables, all driven by the same threads of the pool
@@ -183,6 +184,7 @@
 #include "ADS/string/SuffixArray.h"
 #include "ADS/string/SuffixSorting.h"
 #include "ADS/succinct/CompactRankSelect.h"
+#include "ADS/succinct/EliasFano.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
 #include "ADS/succinct/RankSelect.h"
 #include "ADS/succinct/WaveletMatrix.h"
@@ -2137,6 +2139,76 @@ void primitives( const std::vector< std::size_t > & sizes , int r ,
    runWorks(
      bench( "integerSort" ) , "pair" , n , S , r , [ & ] { out = B; } ,
      [ & ] { return( out == ref ); } );
+   }
+  {  // the radix sort by a key, and that of a structure of arrays
+   using P = std::pair< std::uint64_t , std::uint64_t >;
+   std::vector< P > B( n ) , ref , out;
+   for( std::size_t i = 0 ; i < n ; ++i )
+    B[ i ] = P( A[ i ] >> 32 , i );
+   ref = B;
+   std::stable_sort( ref.begin() , ref.end() ,
+		     []( const P & a , const P & b ) {
+    return( a.first < b.first );
+    } );
+   auto key = []( const P & x ) { return( x.first ); };
+   Works S;
+   onExecutorsW( S , X , "ADS::radixSortBy" ,
+		 [ & ]( auto & ex ) { ADS::radixSortBy( ex , out , key ); } );
+   addW( S , "seq" , "ADS::radixSortBy (sequential)" ,
+	 [ & ] { ADS::radixSortBy( out , key ); } );
+#if defined( ADS_HAS_PARLAY )
+   addW( S , "parlay" , "parlay::stable_integer_sort" , [ & ] {
+    const auto Q = parlay::stable_integer_sort( out , key );
+    out.assign( Q.begin() , Q.end() );
+    } );
+#endif
+   runWorks(
+     bench( "radixSortBy" ) , "pair" , n , S , r , [ & ] { out = B; } ,
+     [ & ] { return( out == ref ); } );
+   // the same pairs as two arrays, the keys and the indices
+   std::vector< std::uint64_t > k( n ) , v( n );
+   Works T;
+   onExecutorsW( T , X , "ADS::radixSortSoA" , [ & ]( auto & ex ) {
+    ADS::radixSortSoA( ex , std::span< std::uint64_t >( k ) ,
+		       std::span< std::uint64_t >( v ) );
+    } );
+   addW( T , "seq" , "ADS::radixSortSoA (sequential)" , [ & ] {
+    ADS::radixSortSoA( std::span< std::uint64_t >( k ) ,
+		       std::span< std::uint64_t >( v ) );
+    } );
+   runWorks(
+     bench( "radixSortSoA" ) , "pair" , n , T , r ,
+     [ & ] {
+      for( std::size_t i = 0 ; i < n ; ++i ) {
+       k[ i ] = B[ i ].first;
+       v[ i ] = B[ i ].second;
+       }
+      } ,
+     [ & ] {
+      for( std::size_t i = 0 ; i < n ; ++i )
+       if( ( k[ i ] != ref[ i ].first ) || ( v[ i ] != ref[ i ].second ) )
+	return( false );
+      return( true );
+      } );
+   }
+  {  // the parallel construction of Elias-Fano
+   std::vector< std::uint64_t > E( A.begin() , A.end() );
+   for( auto & x : E )
+    x >>= 8;
+   std::sort( E.begin() , E.end() );
+   const std::uint64_t u = E.empty() ? 1 : E.back() + 1;
+   const ADS::EliasFano ref( E , u );
+   ADS::EliasFano got;
+   Works S;
+   onExecutorsW( S , X , "ADS::EliasFano" , [ & ]( auto & ex ) {
+    got = ADS::EliasFano( ex , std::span< const std::uint64_t >( E ) , u );
+    } );
+   addW( S , "seq" , "ADS::EliasFano (sequential)" ,
+	 [ & ] { got = ADS::EliasFano( E , u ); } );
+   runWorks(
+     bench( "eliasFano" ) , "build" , n , S , r ,
+     [ & ] { got = ADS::EliasFano(); } ,
+     [ & ] { return( got.decode() == E ); } );
    }
   {  // the groups of the keys of a Zipf law
    using P = std::pair< std::uint64_t , std::uint64_t >;

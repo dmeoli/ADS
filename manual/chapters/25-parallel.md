@@ -800,6 +800,11 @@ T parallelReduce( E & ex , std::size_t first , std::size_t last , T id ,
                   F && f ,
                   Op op , std::size_t grain = kGrain ,
                   std::size_t blocks = kBlocks );
+template< Executor E , class T , class F , class Less = std::less<> >
+std::pair< T , std::size_t >
+parallelForMin( E & ex , std::size_t first , std::size_t last , T id , F && f ,
+                Less less = Less() , std::size_t grain = kGrain ,
+                std::size_t blocks = kBlocks );
 template< Executor E , std::random_access_iterator I ,
           std::random_access_iterator O , class T , class Op = std::plus<> >
 T parallelInclusiveScan( E & ex , I in , std::size_t n , O out , T init ,
@@ -869,6 +874,36 @@ It is fair to remark that the result of [Lemma
 25.7](25-parallel.md#lem-25-7) is the sum by blocks, which on floating point
 numbers may differ in the last bits from the sum of `std::accumulate()`;
 what the lemma ensures is that it does not depend on the executor.
+
+Some loops do some work in each call and keep only the least of the values
+of the calls, with its index (e.g., the repair of the leaves of the tree of
+a branch-and-bound, in which each call repairs one leaf and gives its
+feasible value, the least of which is the new incumbent).
+`parallelForMin( ex , first , last , id , f , less )` makes the calls `f( i
+)` on the blocks of `parallelReduce()`; each block keeps the first of its
+least values, and the partial results are combined in the order of the
+blocks, keeping the left one unless the right one is less. It returns the
+least value $v_j$ with its least index $j$, or $( \mathit{id} , \mathit{last}
+)$ when no value is less than `id`.
+
+--8<-- "generated/Executor-parallelForMin.pseudo.md"
+
+<span id="prop-25-2"></span>**Proposition 25.2.** *Let `less` be a strict
+weak order, and $v_i$ the value of `f( i )`. Then `parallelForMin()` calls
+`f` once on each index, and on every executor, for any number of threads, it
+returns the pair $( v_j , j )$ of the least $j$ such that no $v_i$ is less
+than $v_j$, if $v_j$ is less than `id`, and $( \mathit{id} , \mathit{last} )$
+otherwise; its work and its depth are those of
+[Lemma 25.7](25-parallel.md#lem-25-7).*
+
+*Proof.* A block keeps the pair of its first least value, since it replaces
+its pair only by one of a smaller value. The combination $( a , b ) \mapsto
+b$ if $b$ is less than $a$, and $a$ otherwise, is associative on pairs taken
+in the order of their indices, and it keeps the leftmost of the least
+values. Hence, by [Lemma 25.7](25-parallel.md#lem-25-7), the result is that
+of the combination from left to right of $( \mathit{id} , \mathit{last} )$
+and of the pairs of the blocks, whatever the executor, which is the claim.
+$\square$
 
 **Prefix sums.** The prefix sums $y_i = x_0 \oplus \cdots \oplus x_i$ (or up to
 $x_{i - 1}$, the exclusive ones) are the pattern of the counting sorts, of the
@@ -987,6 +1022,10 @@ std::vector< std::size_t > countingSort( E & ex , std::vector< T > & A ,
                                          K && key , std::size_t m );
 template< Executor E , class T , class K >
 void integerSort( E & ex , std::vector< T > & A , K && key , int b );
+template< Executor E , class T , class K >
+void radixSortBy( E & ex , std::vector< T > & A , K key );
+template< Executor E , std::unsigned_integral K , class... V >
+void radixSortSoA( E & ex , std::span< K > k , std::span< V >... v );
 template< Executor E , class T , class K ,
           class H = DefaultHash< std::decay_t<
             std::invoke_result_t< K & , const T & > > > >
@@ -1067,6 +1106,17 @@ from the most significant digit.
 
 --8<-- "generated/ParallelPrimitives-integerSort.pseudo.md"
 
+`radixSortBy( ex , A , key )` is the parallel form of the `radixSortBy()`
+of [chapter 12](12-sort.md#ch-12), i.e., `integerSort()` on the bits up to the
+highest one that some key sets, which a reduction by OR finds; small keys in
+a wide type thus cost the levels of the bits they use. A key of two words is
+sorted by two calls, the low word first, since the sort is stable.
+`radixSortSoA( ex , k , v... )` sorts the keys $k$ and permutes the arrays
+$v$ alike (a structure of arrays, e.g., the hashes of the states of a search
+and their operators). It sorts the pairs $( k_i , i )$ by `radixSortBy()`,
+moves each array through a buffer by the places of the pairs, in parallel,
+and then writes the keys back.
+
 We now state what the primitives give, independently of the executor.
 
 <span id="lem-25-9"></span>**Lemma 25.9.** *`tabulate()`, the packs,
@@ -1074,7 +1124,9 @@ We now state what the primitives give, independently of the executor.
 `split()` give the results of their sequential definitions on every
 executor and for any number of threads. In particular, `integerSort()`
 sorts by the keys of $b$ bits stably, in at most $\lceil b / 8 \rceil$
-levels of distribution, each moving every item once.*
+levels of distribution, each moving every item once; `radixSortBy()` and
+`radixSortSoA()` give the stable orders of their sequential forms of
+[chapter 12](12-sort.md#ch-12).*
 
 *Proof.* The blocks depend only on $n$ and on the grain ([Algorithm
 25.8](25-parallel.md#alg-25-8)), and the offsets are sums of the counts of the
@@ -1090,8 +1142,12 @@ bits below gives the order by the $b$ bits, with ties in the former order.
 Since a stable sort is unique, it does not matter which buckets are sorted on
 one thread. Each level lowers $b$ by $\min\{ b , 8 \}$, whence at most $\lceil
 b / 8 \rceil$ levels, and the line 3 moves the items once more only when the
-result must end in the other array. Finally, the tokens and the fields are
-the packs of the places where a token (or a field) begins and ends. $\square$
+result must end in the other array. `radixSortBy()` calls `integerSort()`
+with the $b$ bits of the OR of the keys, which every key fits in, and
+`radixSortSoA()` the same sort on the pairs $( k_i , i )$, whose stable
+order gives each array the permutation of the stable order of the keys.
+Finally, the tokens and the fields are the packs of the places where a token
+(or a field) begins and ends. $\square$
 
 **The semisort.** A semisort needs no order of the keys, and therefore one can
 semisort by a sort of their hashes. `semisort()` sorts the pairs $( h( k ) , i
@@ -2904,6 +2960,9 @@ class Mailbox
  std::uint64_t batches( std::size_t me ) const;
  std::uint64_t merged( std::size_t me ) const;
  std::uint64_t received( std::size_t me ) const;
+ std::size_t pending( std::size_t me ) const;
+ bool retained( std::size_t me ) const;
+ void flushAt( std::size_t me , std::size_t to , std::size_t n );
  Ch & channels( void );
  };
 ```
@@ -2954,6 +3013,8 @@ shared counter.
 --8<-- "generated/Mailbox-quiescent.pseudo.md"
 
 --8<-- "generated/Mailbox-leftovers.pseudo.md"
+
+--8<-- "generated/Mailbox-flushAt.pseudo.md"
 
 In the shared memory the counters of the workers can be one. Therefore the
 mailbox keeps a counter $C$ of the activities and of the messages, on separate
@@ -3037,6 +3098,45 @@ a full queue is emptied in finite time, after which the next `flush()` of the
 sender pushes into it. A cycle of workers, each waiting to push into the queue
 of the next, cannot block either, since none of them waits: each polls, which
 empties the queue that its predecessor waits for. $\square$
+
+A worker that goes on with its work while its outboxes retain messages (e.g.,
+with more workers than cores, when its receiver does not run) piles up behind
+the refused messages all those that it sends to that receiver, and the messages
+of least priority may wait behind the others. We therefore let a worker know
+what its outboxes hold, and one can usually keep them short by a test at each
+turn of the loop of the worker. `pending( me )` is the number of the messages
+in the outboxes of `me`, sent and not yet pushed, in $O( d )$ time for the $d$
+outboxes written since they were last empty. `retained( me )` is true if some
+outbox holds messages that its last push left there, a channel having refused
+part of the push; it takes $O( 1 )$ time, since a count of such outboxes
+changes only at the pushes (and at `leftovers()`, which empties them). A worker
+that checks it at each turn of its loop, and expands no node while it is true
+(polling and flushing instead), keeps its outboxes within about a batch per
+receiver. Furthermore, `flushAt( me , to , n )` sets the batch of one outbox to
+$n$, from then on and across `rearm()`: a policy that merges keeps a message
+open to the merges for longer with a larger $n$, while $n = 1$ sends a message
+of high priority at once.
+
+<span id="prop-25-1"></span>**Proposition 25.1.** *At any time between two
+operations of `me`, `retained( me )` is true if and only if some outbox of `me`
+holds a message and its last push, since it was last empty, took fewer messages
+than the outbox held; `pending( me )` is the number of the messages in the
+outboxes of `me`. Furthermore, the batches set by `flushAt()` leave [Lemma
+25.28](25-parallel.md#lem-25-28), [Lemma 25.29](25-parallel.md#lem-25-29) and
+[Lemma 25.30](25-parallel.md#lem-25-30) as they are.*
+
+*Proof.* A push of $k > 0$ messages of the outbox $O_{\mathit{to}}$, of
+which the channel takes $j$, marks the outbox if $j < k$ and unmarks it
+otherwise, and it moves the count of the marked outboxes accordingly. The
+marked outbox then holds $k - j > 0$ messages, and only a push or
+`leftovers()` (which unmarks each outbox it empties) removes messages from
+it, since a merge removes only the message being sent. Hence the count is
+positive exactly when the claim holds. The outboxes with messages are among
+those listed as written, which `pending()` sums. Finally, a batch $n$
+changes only the threshold $N_{\mathit{to}}$ at which `send()` pushes, and
+the proofs of the three lemmas use no property of the threshold: the
+messages in an outbox are not counted in $C$, and their sender is active,
+whatever the moment at which it pushes them. $\square$
 
 A computation may also end before its termination, when one of its workers, or
 another thread, knows that the rest of the work is useless (a limit on the work

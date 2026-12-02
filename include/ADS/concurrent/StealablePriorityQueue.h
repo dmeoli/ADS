@@ -972,8 +972,8 @@ class StealingFrontier
  /// random, called before each attempt (e.g., the worker of the least
  /// `peekBound()`); the bound (the key, with no bounds) of the pair
  /// returned is published for the `peekBound()` of the others; the
- /// termination as that of `pop( i )`, whatever the choices (Lemma 24.17
- /// of the manual)
+ /// termination as that of `pop( i )`, whatever the choices (Proposition
+ /// 24.1 of the manual)
  /// \pre \f$ i < p \f$; `choose` does not throw
  template< class C >
  std::optional< Entry > pop( std::size_t i , C && choose );

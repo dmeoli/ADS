@@ -22,8 +22,9 @@
  * - eliasfano: access and nextGEQ (the rank of the competitors) on n
  *   random distinct integers in [ 0 , 128 n ) and on n integers in
  *   clusters (as the lists of an inverted index), by Elias-Fano (also with
- *   lazy inventories) and by its partitioned form, and the building, for
- *   n up to 10^7;
+ *   lazy inventories) and by its partitioned form, the building, and the
+ *   scan of all the items by the cursor of Elias-Fano and by its access(),
+ *   for n up to 10^7;
  * - parentheses: findClose, findOpen and enclose on the parentheses of a
  *   random tree of n nodes (a uniform Dyck word of 2n bits), for n up to
  *   10^7;
@@ -770,6 +771,31 @@ void eliasFanos( std::size_t n , int r , unsigned seed )
      []( const EF & s , std::uint64_t i ) { return( s.access( i ) ); } ,
      []( const EF & s , std::uint64_t x ) { return( s.nextGEQ( x ) ); } ,
      [ nn ]( const EF & s ) { return( double( s.sizeInBits() ) / nn ); } , r );
+  {  // the scan of all the items: by the cursor, and by access( i )
+   const EF e( X , u );
+   for( const char * who :
+	{ "ADS::EliasFano cursor" , "ADS::EliasFano cursor A/A" } )
+    if( ! skip( who ) )
+     print( "eliasfano" , "scan" + tag , n , who ,
+	    median( []() { return( 0 ); } ,
+		    [ & ]( int ) {
+		     std::uint64_t t = 0;
+		     for( auto c = e.cursor() ; c.valid() ; ++c )
+		      t += *c;
+		     sink = sink + t;
+		     } ,
+		    r , n ) );
+   if( ! skip( "ADS::EliasFano access" ) )
+    print( "eliasfano" , "scan" + tag , n , "ADS::EliasFano access" ,
+	   median( []() { return( 0 ); } ,
+		   [ & ]( int ) {
+		    std::uint64_t t = 0;
+		    for( std::size_t i = 0 ; i < n ; ++i )
+		     t += e.access( i );
+		    sink = sink + t;
+		    } ,
+		   r , n ) );
+   }
   using LEF = ADS::LazyEliasFano;
   eliasFano(
     tag , X , u , I , Q , "ADS::EliasFano lazy" ,

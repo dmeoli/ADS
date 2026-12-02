@@ -200,7 +200,7 @@ class BasicEliasFano
  /// bits of \f$ H \f$ of a chunk written by its thread but for its first
  /// and its last word, which it may share with the chunks next to it and
  /// which are merged after the loop; then the directory of \f$ H \f$ by
- /// the parallel constructor of `BasicRankSelect` (Lemma 22.4 of the
+ /// the parallel constructor of `BasicRankSelect` (Proposition 22.3 of the
  /// manual); the same sequence as the constructor above
  ///
  /// In pseudocode (beyond the book), \f$ q_i = \lfloor x_i / 2^\ell
@@ -316,7 +316,7 @@ class BasicEliasFano
  /// next 1 of \f$ H \f$ found in the word that holds the current one, or in
  /// the words after it, so that \f$ n - i \f$ steps from the place
  /// \f$ i \f$ cost \f$ O( n - i + ( |H| - q_i ) / 64 ) \f$ time, with no
- /// select (Lemma 22.4 of the manual)
+ /// select (Proposition 22.1 of the manual)
  class Cursor
  {
   public:

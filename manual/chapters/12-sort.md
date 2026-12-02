@@ -2135,6 +2135,8 @@ template< RadixKey T >
 void radixSort( std::vector< T > & A );
 template< class T , class K >
 void radixSortBy( std::vector< T > & A , K key );
+template< std::unsigned_integral K , class... V >
+void radixSortSoA( std::span< K > k , std::span< V >... v );
 template< RadixKey T >
 void americanFlagSort( std::vector< T > & A );
 void msdRadixSort( std::vector< std::string > & A );
@@ -2181,6 +2183,36 @@ LSD ones), which is still correct (cf. [Lemma 12.34](12-sort.md#lem-12-34)),
 since the parts are the items with the same top byte, in the order of that
 byte. On any items, the same sort, by an unsigned key that a function gives, is
 `radixSortBy()`, which is stable too (e.g., for records sorted by one field).
+
+When the records are kept as a structure of arrays (e.g., the perfect
+hashes of the states of a search in one array, and the operators that made
+them in another), a sort of the records as a vector would first gather them
+and then scatter them back. Instead, `radixSortSoA( k , v... )` sorts the
+unsigned keys $k$ and applies the same permutation to each array of $v$. The
+bytes in which some keys differ are found and counted in one sweep, as
+above, and each pass scatters the keys and each array into separate
+buffers by the byte of the key; a pass thus moves the $n$ keys and $n$ items of
+each array, and never a record of all of them. Its parallel form, on an
+executor, is that of [§25.6](25-parallel.md#sec-25-6).
+
+--8<-- "generated/RadixSort-radixSortSoA.pseudo.md"
+
+<span id="prop-12-1"></span>**Proposition 12.1.** *After `radixSortSoA( k
+, v_1 , ... , v_m )`, the keys $k$ are sorted, equal keys in their former
+order, and the item $i$ of each $v_j$ is the item that was at the former
+place of the key now at the place $i$. The sort makes at most $w$ passes for
+keys of $w$ bytes, each of $O( ( m + 1 ) n + 256 )$ time, with a buffer of
+$n$ items per array.*
+
+*Proof.* Each pass distributes the keys stably by one byte, and the items of
+each array go to the place of their key; hence the arrays undergo the same
+permutation as the keys. By [Lemma 12.34](12-sort.md#lem-12-34), the passes on
+the bytes in which the keys differ, in increasing order, give the order of
+the keys with ties in their former order, since a byte in which no keys
+differ does not change that order. The composition of the permutations of
+the passes is thus that of the stable order. An odd number of passes leaves
+the result in the buffers, which one more move per array copies back.
+$\square$
 
 The radix sorts from the most significant digit (MSD) distribute by the first
 digit and recur on each bucket, reading only the digits that distinguish the

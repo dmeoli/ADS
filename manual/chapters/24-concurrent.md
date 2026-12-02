@@ -2233,6 +2233,8 @@ class StealablePriorityQueue
   requires bounded;
  std::optional< Entry > pop( void );               // the owner
  const Entry & top( void );                        // the owner
+ template< class S >
+ std::optional< Entry > popBest( std::size_t k , S && score );  // the owner
  void serve( void );                               // the owner
  std::size_t steal( StealablePriorityQueue & v );  // a thief, into v
  template< class F >
@@ -2258,6 +2260,8 @@ $\mathit{offered}$ the knowledge of the owner that it made it.
 
 --8<-- "generated/StealablePriorityQueue-steal.pseudo.md"
 
+--8<-- "generated/StealablePriorityQueue-popBest.pseudo.md"
+
 Until a thief claims the offer, its pairs still belong to the owner. A pop
 whose least local key is greater than $k_O$ (or whose heaps are empty)
 takes the offer back by the same exchange, and whoever of the two threads
@@ -2282,6 +2286,23 @@ when it popped. $\square$
 Each pop is thus exact at the moment of its exchange, or of its last change
 of the heaps. Otherwise, the only pairs that leave the owner are those of an
 offer, a choice of the owner that keeps its least pair.
+
+A worker of a branch-and-bound that selects by locality takes, among the
+first pairs of its queue, the one whose node is nearest to the node that it
+has just expanded, so that the data that the two share are (hopefully)
+still in its cache. `popBest( k , score )` pops the first $k$ pairs (all of
+them, if fewer) by the pops above, keeps the first of least `score( e )`,
+and pushes the others back ([Algorithm 24.11](24-concurrent.md#alg-24-11)),
+in $O( k \log m )$ time. The pairs pushed back may go to the other heap,
+which changes neither the order of the pops nor the least bound. By
+[Lemma 24.23](24-concurrent.md#lem-24-23), each of the $k$ pops gives, at its
+moment, a least pair of what the owner holds. Hence the pair returned is,
+among the $k$ pairs that the next $k$ pops would have returned with no
+thief, the first one of least score, and after the call the queue holds the
+same pairs but that one. Note that a push may take memory: a pair pushed
+back that throws loses those that follow it, which a caller avoids by a $k$
+small w.r.t. the capacity of its heaps (test
+`engineered_queues.stealable-pq-pop-best`).
 
 <span id="lem-24-24"></span>**Lemma 24.24.** *For an owner that holds $m$
 pairs, a push and a pop cost $O( \log m )$ time and a load of the flag
@@ -2340,6 +2361,11 @@ class StealingFrontier
  std::size_t drain( std::size_t i , F && f );
  void serve( std::size_t i );
  std::optional< Entry > pop( std::size_t i );
+ using Peek = std::conditional_t< Queue::bounded , Bound , K >;
+ template< class C >
+ std::optional< Entry > pop( std::size_t i , C && choose );
+ std::optional< Peek > peekBound( std::size_t v ) const
+  requires std::is_trivially_copyable_v< Peek >;
  void stop( void );
  bool stopped( void ) const;
  bool terminated( void ) const;
@@ -2395,6 +2421,42 @@ whose modifications are totally ordered, cannot reach 0 in between; hence, a
 pair in transit is always counted. When $C = 0$ no pair exists, and no pair can
 be created, since only a worker that holds one pushes. Thieves that still try
 enter and leave $C$ with no pair to find, and see $C = 0$ again. $\square$
+
+The victims drawn at random suit a search whose queues hold pairs of similar
+keys, whereas a branch-and-bound whose workers drift apart would rather steal
+from the worker whose pairs have the least bounds. `pop( i , choose )` is `pop(
+i )` with the victim of each attempt chosen by `choose( i )`, which returns a
+worker other than $i$, or $p$ (or $i$) for one at random. `peekBound( v )`
+gives the bound of the last pair that the worker $v$ took by `pop( v , choose
+)` (its key, if the pairs have no bound), or no value if it took none or if its
+queue looks empty to the hint of the thieves. The owner publishes the bound by
+a relaxed store, on a separate line of the cache, only in `pop( i , choose )`,
+and therefore `pop( i )` keeps its code. The bound is read with no order, and
+it may be stale when the thief uses it; moreover, it is available only for the
+bounds that an atomic can hold (the trivially copyable ones).
+
+<span id="prop-24-1"></span>**Proposition 24.1.** *Let the workers of a
+`StealingFrontier` take their pairs by `pop( i , choose )`, for any
+functions `choose` that do not throw. Then the claims of
+[Lemma 24.25](24-concurrent.md#lem-24-25) hold, each pair pushed is returned
+by one pop (or handed to `leftovers()` after a stop) exactly once, and each
+pop of a worker whose queue holds pairs is that of
+[Lemma 24.23](24-concurrent.md#lem-24-23).*
+
+*Proof.* The choice of the victim changes only the queue that a thief tries
+in a round of its loop. The counter $C$, the exchange that claims an offer
+and the entry of the thief into $C$ before it are those of `pop( i )`,
+whatever queue they apply to, and the proof of
+[Lemma 24.25](24-concurrent.md#lem-24-25) uses no property of the choice. A
+choice outside the other workers is replaced by one at random; hence each
+attempt names a queue other than that of the thief, as the precondition of
+`steal()` requires. Finally, the store of the hint and its loads are atomic
+and touch no pair. $\square$
+
+A choice by `peekBound()` may thus be wrong (e.g., a victim whose least bound
+has risen since it published it), at the price of one more attempt, but
+never of a pair lost or popped twice (test
+`engineered_runtime.stealing-frontier-choose`).
 
 When we give a type of bounds, each pair carries a bound besides its key, e.g.,
 the key of selection of a branch-and-bound by depth first or by best estimate,

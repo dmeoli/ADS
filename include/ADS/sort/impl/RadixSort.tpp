@@ -525,14 +525,15 @@ void radixSortSoA( std::span< K > k , std::span< V >... v )
  if( d == 0 )
   return;
  // the counts of all the passes, in one sweep
- std::vector< std::array< std::size_t , 256 > > C( std::size_t( d ) );
+ const std::size_t passes = static_cast< std::size_t >( d );
+ std::vector< std::array< std::size_t , 256 > > C( passes );
  for( auto & c : C )
   c.fill( 0 );
  for( std::size_t i = 0 ; i < n ; ++i )
   for( int t = 0 ; t < d ; ++t )
    ++C[ std::size_t( t ) ][ ( k[ i ] >> ( 8 * D[ t ] ) ) & 0xFF ];
  std::vector< K > kb( n );
- std::tuple< std::vector< V >... > vb( std::vector< V >( n )... );
+ std::tuple< std::vector< V >... > vb{ std::vector< V >( n )... };
  K * ks = k.data();
  K * kd = kb.data();
  auto vs = std::make_tuple( v.data()... );

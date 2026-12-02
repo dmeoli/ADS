@@ -252,9 +252,40 @@ void GridGraph< W , C , P >::scan( int u , G && g ) const
  const int r = u / k , c = u - r * k;
  const bool up = r > 0 , down = r + 1 < f_rows;
  const bool left = c > 0 , right = c + 1 < k;
- // the four sides, free or not
- const bool n = up && open( u - k ) , s = down && open( u + k );
- const bool w = left && open( u - 1 ) , e = right && open( u + 1 );
+ if( f_cost.empty() ) {  // every cell free: the sides are the bounds, and
+  if( f_moves == GridMoves::EIGHT ) {  // every rule lets a corner pass
+   if( up && left )
+    g( u - k - 1 , true );
+   if( up )
+    g( u - k , false );
+   if( up && right )
+    g( u - k + 1 , true );
+   }
+  else if( up )
+   g( u - k , false );
+  if( left )
+   g( u - 1 , false );
+  if( right )
+   g( u + 1 , false );
+  if( f_moves == GridMoves::EIGHT ) {
+   if( down && left )
+    g( u + k - 1 , true );
+   if( down )
+    g( u + k , false );
+   if( down && right )
+    g( u + k + 1 , true );
+   }
+  else if( down )
+   g( u + k , false );
+  return;
+  }
+ // the four sides, free or not, each read once and shared by the two
+ // corners next to it
+ const C * q = f_cost.data();
+ const bool n = up && ( q[ u - k ] > C( 0 ) );
+ const bool s = down && ( q[ u + k ] > C( 0 ) );
+ const bool w = left && ( q[ u - 1 ] > C( 0 ) );
+ const bool e = right && ( q[ u + 1 ] > C( 0 ) );
  if( f_moves == GridMoves::FOUR ) {
   if( n )
    g( u - k , false );
@@ -266,21 +297,43 @@ void GridGraph< W , C , P >::scan( int u , G && g ) const
    g( u + k , false );
   return;
   }
- if( up && left && corner( n , w ) && open( u - k - 1 ) )
+ // the corners that the rule lets pass, by one choice of the rule per
+ // call instead of one per corner
+ bool nw , ne , sw , se;
+ switch( f_corners ) {
+  case( Corners::CUT ):
+   nw = up && left;
+   ne = up && right;
+   sw = down && left;
+   se = down && right;
+   break;
+  case( Corners::NO_SQUEEZE ):
+   nw = up && left && ( n || w );
+   ne = up && right && ( n || e );
+   sw = down && left && ( s || w );
+   se = down && right && ( s || e );
+   break;
+  default:  // NO_CUT: the two sides free, hence in the grid
+   nw = n && w;
+   ne = n && e;
+   sw = s && w;
+   se = s && e;
+  }
+ if( nw && ( q[ u - k - 1 ] > C( 0 ) ) )
   g( u - k - 1 , true );
  if( n )
   g( u - k , false );
- if( up && right && corner( n , e ) && open( u - k + 1 ) )
+ if( ne && ( q[ u - k + 1 ] > C( 0 ) ) )
   g( u - k + 1 , true );
  if( w )
   g( u - 1 , false );
  if( e )
   g( u + 1 , false );
- if( down && left && corner( s , w ) && open( u + k - 1 ) )
+ if( sw && ( q[ u + k - 1 ] > C( 0 ) ) )
   g( u + k - 1 , true );
  if( s )
   g( u + k , false );
- if( down && right && corner( s , e ) && open( u + k + 1 ) )
+ if( se && ( q[ u + k + 1 ] > C( 0 ) ) )
   g( u + k + 1 , true );
  }
 

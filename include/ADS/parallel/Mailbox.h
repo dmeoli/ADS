@@ -26,6 +26,12 @@
  * messages pushed and `batches()` the pushes that the channels took. A
  * worker whose `quiescent()` returns false must keep polling its inbox,
  * which empties the queues that the others are waiting to push into.
+ * `pending( me )` counts the messages in the outboxes of `me`, and
+ * `retained( me )` tells whether some outbox holds messages that a channel
+ * refused at its last push, so that a worker expands nothing while its
+ * receivers do not drain (more workers than cores); `flushAt( me , to , n )`
+ * sets the batch of one outbox to \f$ n \f$, e.g., a larger one for a
+ * policy that merges.
  *
  * `stop()`, from any thread, ends the computation at once, whatever the
  * messages on their way (a limit on the work, or a bound that closes the

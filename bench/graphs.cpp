@@ -88,7 +88,11 @@
  *   GridGraph against the StaticGraph of the same grid and, for four moves,
  *   the grid_graph of the Boost Graph Library, whose cells have no cost
  *   and no obstacle of their own, the blocked cells skipped as a
- *   filtered_graph would.
+ *   filtered_graph would;
+ * - grid-scan, the moves out of every free cell of the same map of unit
+ *   costs by forEachEdge(), with four and eight moves: GridGraph against
+ *   a plain scan of the vector of the costs and, for four moves, the
+ *   grid_graph of Boost.
  *
  * The road networks are those of the 9th DIMACS Implementation Challenge
  * (USA-road-d.NY.gr for n up to 300000, USA-road-d.FLA.gr above) when the
@@ -1625,6 +1629,76 @@ void gridSearch( const char * bench , int n0 , bool eight , int r ,
 #endif
  }
 
+/// the moves of a square map of side s as a plain code would scan them:
+/// the bounds, the four sides read once, a corner when its two sides are
+/// free (no cut corners), 5 for a side and 7 for a corner
+struct PlainGrid
+{
+ int s;
+ bool eight;
+ const std::vector< unsigned char > & c;
+ template< class F >
+ void forEachEdge( int u , F && f ) const {
+  const int r = u / s , q = u - r * s;
+  const bool up = r > 0 , dn = r + 1 < s , lf = q > 0 , rt = q + 1 < s;
+  const bool n = up && c[ u - s ] , so = dn && c[ u + s ];
+  const bool w = lf && c[ u - 1 ] , e = rt && c[ u + 1 ];
+  if( eight && n && w && c[ u - s - 1 ] )
+   f( u - s - 1 , 7 );
+  if( n )
+   f( u - s , 5 );
+  if( eight && n && e && c[ u - s + 1 ] )
+   f( u - s + 1 , 7 );
+  if( w )
+   f( u - 1 , 5 );
+  if( e )
+   f( u + 1 , 5 );
+  if( eight && so && w && c[ u + s - 1 ] )
+   f( u + s - 1 , 7 );
+  if( so )
+   f( u + s , 5 );
+  if( eight && so && e && c[ u + s + 1 ] )
+   f( u + s + 1 , 7 );
+  }
+ };
+
+/// grid-scan: the moves out of every free cell of a map of unit costs, a
+/// fifth of the cells blocked, by forEachEdge(), with four and eight moves
+/// (no cut corners): GridGraph against the plain scan above and, for four
+/// moves, the grid_graph of Boost; the sum of the heads and of the weights
+/// is the result, the same for all
+void gridScan( int n0 , bool eight , int r , unsigned seed )
+{
+ const int s = std::max( 2 , int( std::sqrt( double( n0 ) ) ) );
+ const auto cost = gridMap( s , true , seed );
+ using Grid = ADS::GridGraph< int , unsigned char >;
+ const Grid G( s , s , cost ,
+	       eight ? ADS::GridMoves::EIGHT : ADS::GridMoves::FOUR ,
+	       ADS::Corners::NO_CUT , 5 , 7 );
+ const std::vector< int > V = G.V();
+ std::size_t arcs = 0;
+ for( int u : V )
+  G.forEachAdj( u , [ & ]( int ) { ++arcs; } );
+ const std::string c = eight ? "8 moves" : "4 moves";
+ Cell C( "grid-scan" , c , std::size_t( s ) * std::size_t( s ) , arcs , r );
+ auto run = [ & ]( const auto & g , Counts & ) -> long long {
+  long long t = 0;
+  for( int u : V )
+   g.forEachEdge( u , [ & ]( int v , int w ) { t += v + w; } );
+  return( t );
+  };
+ for( const char * who : { "ADS GridGraph" , "ADS GridGraph A/A" } )
+  C( who , [ & ]( Counts & k ) { return( run( G , k ) ); } );
+ const PlainGrid P{ s , eight , cost };
+ C( "plain" , [ & ]( Counts & k ) { return( run( P , k ) ); } );
+#ifdef ADS_HAS_BOOST
+ if( ! eight && measured( { "Boost grid_graph" } ) ) {
+  const BoostGrid B( s , cost );
+  C( "Boost grid_graph" , [ & ]( Counts & k ) { return( run( B , k ) ); } );
+  }
+#endif
+ }
+
 }  // end( namespace )
 
 /*--------------------------------------------------------------------------*/
@@ -1681,6 +1755,9 @@ int main( int argc , char ** argv )
    if( want( b ) )
     for( bool eight : { false , true } )
      gridSearch( b , n , eight , r , o.seed );
+  if( want( "grid-scan" ) )
+   for( bool eight : { false , true } )
+    gridScan( n , eight , r , o.seed );
   }
  return( 0 );
  }

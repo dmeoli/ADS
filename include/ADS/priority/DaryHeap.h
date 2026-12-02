@@ -333,6 +333,12 @@ class DaryHeap
 
  void up( std::size_t i , T x );
 
+ // the best of the children from the place c of a heap of n items: when
+ // the D children are there, D - 1 comparisons in a row with no loop and
+ // no bound, each a select of the index, which the compiler does not
+ // unroll by itself at -O2
+ [[nodiscard]] std::size_t best( std::size_t c , std::size_t n ) const;
+
  void down( std::size_t i , T x );
 
  /// the hole at the root moved down to a leaf by the best children, and x
