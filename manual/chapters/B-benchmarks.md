@@ -421,14 +421,15 @@ index one past the top of its stack and does not store the block there,
 and (vii) the B-tree merges a node with a sibling of $B$ keys where the
 text of the book borrows from it. The latter is not a fault of the answers,
 but we patch it to borrow, as `BlockBTree` does, so that both trees run
-the algorithm of the text. The last three are in `Algorithms.h` and
-around it: (viii) `bfs()` and `dfs()` leave their marks uninitialized;
+the algorithm of the text. The last three concern `Algorithms.h` and the
+headers: (viii) `bfs()` and `dfs()` leave their marks uninitialized;
 (ix) `array::copyOfRange()` copies the first $j - i$ items in place of
 those from $i$, and therefore `mergeSort()` sorts two copies of the first
 half of its array; and (x) `Algorithms.h` uses `ArrayStack` and
 `BinaryHeap` without including them, while `LinearHashTable.h` puts
-`using namespace std` at the global scope of the unit that includes it.
-The `@file` comment of `bench/ods.cpp` describes each patch. We remark
+`using namespace std` at the global scope of the unit that includes it,
+and the `BDeque` of `SEList.h` calls `size()` of its base without
+`this->`, which a compiler of C++20 does not accept. The `@file` comment of `bench/ods.cpp` describes each patch. We remark
 that the leaks of the code (the blocks of `RootishArrayStack`, the nodes
 of the B-tree and of the meldable heap, the treaps of the y-fast trie) are
 left as they are, since they change neither an answer nor the work timed

@@ -147,6 +147,17 @@ patch -p1; each one is described in the @file comment of bench/ods.cpp.
  }
  
  
+--- a/SEList.h
++++ b/SEList.h
+@@ -35,7 +35,7 @@
+ 			ArrayDeque<T>::add(i, x);
+ 		}
+ 		virtual bool add(T x) {
+-			ArrayDeque<T>::add(size(), x);
++			ArrayDeque<T>::add(this->size(), x);
+ 			return true;
+ 		}
+ 		void resize() {}
 --- a/SkiplistSSet.h
 +++ b/SkiplistSSet.h
 @@ -115,7 +115,7 @@

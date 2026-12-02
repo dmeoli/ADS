@@ -70,8 +70,10 @@
  * does; the marks of bfs() and dfs(), uninitialized; array::copyOfRange(),
  * which copies the first j - i items in place of those from i, so that
  * mergeSort() sorts two copies of the first half; Algorithms.h, which
- * uses ArrayStack and BinaryHeap without including them; and the
- * directive using namespace std at the global scope of LinearHashTable.h.
+ * uses ArrayStack and BinaryHeap without including them; the directive
+ * using namespace std at the global scope of LinearHashTable.h; and the
+ * call of size() in SEList::BDeque, a member of its base that a compiler
+ * of C++20 does not find without this->.
  * The leaks of the code (the blocks of RootishArrayStack, the nodes of
  * the B-tree and of the meldable heap, the treaps of the y-fast trie) are
  * left as they are, since they change no answer and no time of a cell.
@@ -337,8 +339,8 @@ void lists( const std::string & who , const ListData & X , int r ,
    add( d , i , X.K[ i ] );
   return( d );
   };
- auto holds = [ & ]( const Keys & E ) {
-  return( [ &look , P = &E ]( auto & d ) { return( look( d ) == *P ); } );
+ auto holds = [ & ]( const Keys & want ) {
+  return( [ &look , P = &want ]( auto & d ) { return( look( d ) == *P ); } );
   };
  if( caps & ADD_BACK )
   print( b , "add back" , n , who ,
@@ -1064,7 +1066,7 @@ void runGraphs( const Options & o )
   for( const char * who : { "ADS::ListGraph" , "ADS::ListGraph A/A" } )
    graphs(
      who , X , r , []( int k ) { return( ADS::ListGraph<>( k ) ); } , edge ,
-     []( const auto & g , int u , int v ) { return( g.find( u , v ) ); } ,
+     []( const auto & g , int u , int v ) { return( g.hasEdge( u , v ) ); } ,
      bfs ,
      dfs );
   graphs(
