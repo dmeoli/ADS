@@ -9,6 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the tree of blocks of `Modification.h`: `mod::Inner< Tag , E >`, the
+  event `E` of the inner block of tag `Tag` (with its index `at` when
+  `Tag::indexed` names an array of blocks), whose role, effects, direction
+  and inverse are those of `E`, with `concern_of`, the list of the tags from
+  the outer structure to the block where the change happened, `origin()`
+  and `origin_t`, `inner_v`, `indexed_v`, `inner_t< Tag , L >` and
+  `concat_t` for the lists of an outer structure; the policy
+  `Relay< Out , Tag , P >` of an inner structure, which sends each event
+  that the outer structure declares and may want to its subject `Out` as
+  `Inner< Tag , E >`, tells the observers of `P` at once (the translation
+  of the events of a block into those of the outer structure), and is the
+  empty subject of `NoObservers` when the outer structure wants none of
+  them, so that the block compiles to its plain code; `mod::Link` and
+  `mod::link()`, the outer subject with the index of a block; the batches,
+  the channels and the mutes of a tree held by its root, which coalesces
+  the events of each block apart, by the traits of the list of the block,
+  in the order of the first events of the blocks; `Subject::discard( m ,
+  drop )`, the events of one block dropped from a batch; `mod::Unwrap` and
+  `NotifyFrom`, the adapters by which an observer of an inner structure
+  (e.g., `ShortestPathsObserver` or `TableHeap`) is attached to the outer
+  one; the tests of `engineered_blocks`, the cells `modifications relay` of
+  `bench-modifications`, the workload `relay` of `bench/zerocost.py`, whose
+  code the job bench of the CI compares with that of a plain vector by its
+  new options `--only`, `--asm` and `--strict`, the exports in the module
+  `ads.advanced`, section 1.13.1, Figure 1.9, Algorithm 1.8 and Lemmas 1.17
+  to 1.19 of the manual (the later lemmas, algorithms and formulae of
+  chapter 1 renumbered), and the tree of blocks in the theory of the
+  modifications
 - `bfsInsertArcs( ex , g , added , d )` of `ParallelGraph.h`, the
   distances of a visit in breadth brought up to date after the insertion of
   arcs, as a warm start that a program opts into and that costs nothing to
@@ -545,6 +573,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `checkpoint()`, `revertible()` and `rollback()` of `ObservedGraph` exist
+  when its subject collects the events of its batches itself
+  (`Subject::collects`, true for the subjects of the policies and false for
+  `NoObservers` and for an inner block, whose root holds the buffer), in
+  place of the test `! Subject::none`, which is the same on every policy
+  but `Relay`
 - The prefix doubling of `suffixArray( ex , T )` leaves its arrays of $n$
   items uninitialized (the words of the first round, the ranks, the keys,
   the first places of the runs), so that the threads that write them first

@@ -1,0 +1,64 @@
+% Source for the figure of the tree of blocks (sec. 1.13.1): a region owns a
+% model and a graph, the model owns an array and three rows; set(1, 5) of
+% the array goes up through the relays to the root, wrapped once per level,
+% while the observers of the array and of the model are told at once and
+% that of the region at the close of its batch.
+% Build: make figures (in ../build).
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usepackage{lamalunga}
+\input{tikz-ads}
+\begin{document}
+\begin{tikzpicture}[ads]
+  % the tree of the structures, each owning the ones below it
+  \node[node-touched,minimum width=18mm] (root) at (0,0) {region};
+  \node[node-touched,minimum width=18mm] (mid) at (-30mm,-18mm) {model};
+  \node[node,minimum width=18mm] (graph) at (30mm,-18mm) {graph};
+  \node[node-added,minimum width=18mm] (leaf) at (-48mm,-36mm) {array};
+  \node[node,minimum width=12mm] (r0) at (-24mm,-36mm) {row 0};
+  \node[node,minimum width=12mm] (r1) at (-10mm,-36mm) {row 1};
+  \node[node,minimum width=12mm] (r2) at (4mm,-36mm) {row 2};
+  \draw[edge] (root.south) -- (mid.north);
+  \draw[edge] (root.south) -- (graph.north);
+  \draw[edge] (mid.south) -- (leaf.north);
+  \draw[edge] (mid.south) -- (r0.north);
+  \draw[edge] (mid.south) -- (r1.north);
+  \draw[edge] (mid.south) -- (r2.north);
+  % the tags of the inner blocks, on their edges
+  \node[index,anchor=east] at ($(root.south)!0.5!(mid.north)+(-2mm,0)$)
+    {Zone};
+  \node[index,anchor=west] at ($(root.south)!0.5!(graph.north)+(2mm,0)$)
+    {Arcs};
+  \node[index,anchor=east] at ($(mid.south)!0.5!(leaf.north)+(-2mm,0)$)
+    {Cells};
+  \node[index,anchor=west] at ($(mid.south)!0.5!(r2.north)+(8mm,0)$)
+    {Rows, at $= 0, 1, 2$};
+  % the path of the relayed event
+  \draw[ptr,draw=adsAdded] (leaf.west) .. controls +(-14mm,4mm) and
+    +(-10mm,-2mm) .. (mid.west);
+  \draw[ptr,draw=adsPrimary] (mid.west) .. controls +(-14mm,6mm) and
+    +(-14mm,-2mm) .. (root.west);
+  % the events at each level
+  \node[var,anchor=north] at ($(leaf.south)+(0,-2mm)$)
+    {$\mathtt{set(1,5)}$: $e = \mathrm{Assigned}( 1 , 0 , 5 )$};
+  \node[var,anchor=east] at (-56mm,-23mm)
+    {$\mathrm{Inner}\langle \mathit{Cells} , e \rangle$};
+  \node[var,anchor=east] at (-36mm,-4mm)
+    {$\mathrm{Inner}\langle \mathit{Zone} , \mathrm{Inner}\langle
+      \mathit{Cells} , e \rangle \rangle$};
+  % the observers of each level, and when they are told
+  \node[vertex-added] (o1) at (-66mm,-36mm) {$o_1$};
+  \draw[edge] (o1) -- (leaf);
+  \node[vertex-touched] (o2) at (-12mm,-18mm) {$o_2$};
+  \draw[edge] (o2) -- (mid);
+  \node[vertex-touched] (o3) at (20mm,0) {$o_3$};
+  \draw[edge] (o3) -- (root);
+  \node[index,anchor=north] at ($(o1.south)+(0,-1.5mm)$) {at once};
+  \node[index,anchor=north] at ($(o2.south)+(0,-1.5mm)$) {at once};
+  \node[index,anchor=west] at ($(o3.east)+(1.5mm,0)$)
+    {at the close of a batch};
+\end{tikzpicture}
+\end{document}

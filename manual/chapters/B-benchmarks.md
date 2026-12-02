@@ -240,7 +240,15 @@ one static observer, zero, one and four dynamic ones, one dynamic observer with
 the changes in batches of 16 and of 256, and one under a mute; its case
 `modifications channel` makes the changes of three `ObservableArray`s with one
 observer attached to all of them, in groups of 256 under a batch on each array
-(`3 batches 256`) and under one `Channel` over the three (`channel 256`); with
+(`3 batches 256`) and under one `Channel` over the three (`channel 256`); its
+case `modifications relay` writes an `ObservableArray` that is the inner block
+of an outer structure ([§1.13.1](01-introduction.md#sec-1-13-1)), against the
+array alone with no observer (`NoObservers`) and with one static (`Static 1`)
+or dynamic (`Dynamic 1`) observer, the outer structure with a static observer
+that wants none of the events of the array (`Relay off`), one that adds them
+up at the depths one and two (`Relay Static 1`, `Relay depth 2 Static 1`), and
+one dynamic observer of the outer structure (`Relay Dynamic 1`), the last two
+of the array alone and of the outer structure also in batches of 256; with
 abLEMON, its case `modifications mirror` changes the weights of the graph that
 a `LemonMirror` ([§14.14.2](14-graph.md#sec-14-14-2)) keeps in step with a
 `lemon::ListDigraph`, the mirror static (`Static mirror`) and attached at run

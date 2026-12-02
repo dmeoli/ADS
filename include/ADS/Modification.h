@@ -42,7 +42,18 @@
  * several structures, each observer getting its group hooks once;
  * `emit( e , undo )` gives the strong
  * guarantee against an observer that throws, by the inverse events and the
- * undo of the structure; each kind has a revision counter. `UndoLog` makes
+ * undo of the structure; each kind has a revision counter. A structure that
+ * owns other structures (inner blocks, each named by a tag, a type, and by
+ * an index when the tag names an array of blocks) tells their events as
+ * `Inner< Tag , E >`, with the role and the effects of `E` and the tags of
+ * the path in `concern_of`: the subject policy of an inner structure is
+ * `Relay< Out , Tag , P >`, which sends to the outer subject `Out` each event
+ * that the outer structure declares and may want, tells the observers of
+ * `P` at once (a translation into the events of the outer structure), and
+ * is empty when nobody may want them, while the batches of a tree are those
+ * of its root, which coalesces the events of each block apart, in the order
+ * of the first events of the blocks; `Unwrap` attaches an observer of an
+ * inner structure to the outer one. `UndoLog` makes
  * any structure with `apply()` undoable, and `Shadow` checks an incremental
  * observer against one that computes from scratch, and answers the queries
  * of `Capabilities.h` by the meet of those of the two observers.
@@ -1219,6 +1230,32 @@ struct coalesce_traits
 {
  /// the net effect of the events \f$ B \f$, in \f$ O( |B| ) \f$ expected
  /// time
+ ///
+ /// In pseudocode (beyond the book), on a list with events of inner
+ /// blocks, with \f$ \beta( x ) \f$ the block of the event \f$ x \f$ (its
+ /// tag and its index, \f$ \sigma \f$ for an event of the structure
+ /// itself) and \f$ \mathrm{plain} \f$ the rule of the events of one
+ /// block:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{coalesceBlocks}( B ) \cr
+ /// 2 & \quad i \gets \text{the position of the last } \mathrm{Cleared}
+ ///     \text{ or } \mathrm{Rebuilt} \text{ of } \sigma \text{ in } B
+ ///     \text{, } 0 \text{ if none} \cr
+ /// 3 & \quad \textbf{for}\ k \gets i\ \textbf{to}\ |B| - 1
+ ///     \ \textbf{do}\ \text{append } B_k \text{ to the list }
+ ///     B_{\beta( B_k )} \text{, made at its first event} \cr
+ /// 4 & \quad C \gets \emptyset \cr
+ /// 5 & \quad \textbf{foreach}\ \text{block } b \text{, by its first event}
+ ///     \ \textbf{do} \cr
+ /// 6 & \qquad \textbf{if}\ b = \sigma\ \textbf{then}
+ ///     \ C \gets C \cdot \mathrm{plain}( B_b ) \cr
+ /// 7 & \qquad \textbf{else}\ C \gets C \cdot \mathrm{Inner}( b ,
+ ///     \mathrm{coalesce}_{L_b}( \text{the events of } B_b
+ ///     \text{ unwrapped} ) ) \cr
+ /// 8 & \quad \textbf{return}\ C
+ /// \end{array}}
+ /// \f]
  static std::vector< variant_t< L > >
  coalesce( std::span< const variant_t< L > > B );
  };

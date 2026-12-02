@@ -509,6 +509,35 @@
  group hooks begun are ended, and the exception goes on. A channel over
  structures with `NoObservers` only holds nothing and does nothing.
 
+ A structure that owns other structures (its <em>inner blocks</em>, each
+ named by a tag, a type fixed at compile time, and by an index at run time
+ when the tag names an array of blocks) forms with them a tree, and its
+ observers receive the event \f$ e \f$ of type \f$ E \f$ of the block of tag
+ \f$ T \f$ as \f$ \mathrm{Inner}\langle T , E \rangle \f$, whose role and
+ effects are those of \f$ E \f$ and whose concern is the list of the tags
+ from the outer structure to the block where \f$ e \f$ happened. The subject
+ policy of the block, `Relay`, sends \f$ e \f$ to the outer subject exactly
+ when the outer structure declares
+ \f$ \mathrm{Inner}\langle T , E \rangle \f$ and someone may listen to it
+ there, a constant of the type; when this holds for no event of the block
+ and the block has no observers of its own, its subject is that of
+ `NoObservers`, and the block compiles to its plain code. A block keeps no
+ buffer: its batches are those of the root of the tree, which collects every
+ event of the tree while a batch is open at any level and, at the close of
+ the outermost one, drops everything before its own last
+ \f$ \mathrm{Cleared} \f$ or \f$ \mathrm{Rebuilt} \f$ and coalesces its own
+ events and those of each block apart (by its tag and its index, with the
+ traits of the list of the block), the blocks in the order of their first
+ events. If each event changes the state of its block alone, the events of
+ two blocks commute, and by Lemma 1 on each block the result is a history of
+ the tree from the state before the batch to the state after it, of at most
+ as many events; outside a batch, every event goes up at once, wrapped once
+ per level, after the observers of each level. The observers of a block are
+ told at once (an outer structure translates the events of a block into its
+ own in this way), an observer of the inner structure is attached to the
+ outer one through `mod::Unwrap`, and `emit( e , undo )` gives the strong
+ guarantee across the levels.
+
  \section theory_ADS_capabilities Capabilities
 
  An algorithm that takes a structure as a type may ask what the structure
