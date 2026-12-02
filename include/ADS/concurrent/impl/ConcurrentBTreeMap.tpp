@@ -26,63 +26,98 @@ namespace ADS
 
 /*-------------------------------- THE NODES -------------------------------*/
 
-template< class K , class V , class Less , std::size_t B >
-ConcurrentBTreeMap< K , V , Less , B >::Node::Node( bool l ) : leaf( l )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+ConcurrentBTreeMap< K , V , Less , B , R ,
+		    P >::Node::Node( bool l ) : leaf( l )
 {
  this->reclaim = &ConcurrentBTreeMap::destroy;
  }
 
-template< class K , class V , class Less , std::size_t B >
-void ConcurrentBTreeMap< K , V , Less , B >::destroy(
-  detail::EpochLink * p ) noexcept
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+void * ConcurrentBTreeMap< K , V , Less , B , R , P >::destroy(
+  Retirable * p , Retirable::Op op ) noexcept
 {
  Node * n = static_cast< Node * >( p );
+ if( op == Retirable::Op::address )
+  return( n );
  if( n->leaf )
   delete static_cast< Leaf * >( n );
  else
   delete static_cast< Inner * >( n );
+ return( nullptr );
  }
 
-template< class K , class V , class Less , std::size_t B >
-void ConcurrentBTreeMap< K , V , Less , B >::destroyTree( Node * n ) noexcept
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+void ConcurrentBTreeMap< K , V , Less , B , R , P >::destroyTree(
+  Node * n ) noexcept
 {
  if( ! n->leaf ) {
   Inner * in = static_cast< Inner * >( n );
   for( int i = 0 , c = count( in ) ; i <= c ; ++i )
    destroyTree( in->child[ i ].load( std::memory_order_relaxed ) );
   }
- destroy( n );
+ destroy( n , Retirable::Op::free );
  }
 
-template< class K , class V , class Less , std::size_t B >
-int ConcurrentBTreeMap< K , V , Less , B >::count( const Node * n )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+int ConcurrentBTreeMap< K , V , Less , B , R , P >::count( const Node * n )
 {
  // a count read in a state being changed is still one of the node, and
  // within its capacity; the clamp keeps the reads in the arrays anyway
  return( std::clamp( ld( n->count ) , 0 , n->leaf ? kLeaf : kInner ) );
  }
 
-template< class K , class V , class Less , std::size_t B >
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
 template< bool Strict >
-int ConcurrentBTreeMap< K , V , Less , B >::place( const std::atomic< K > * a ,
-						int n , const K & k ) const
+int ConcurrentBTreeMap< K , V , Less , B , R , P >::place(
+  const std::atomic< K > * a , int n , const K & k ,
+  const std::atomic< V > * v ) const
 {
- int first = 0;
- while( n > 0 ) {
-  const int half = n >> 1;
-  const K x = ld( a[ first + half ] );
+ // the search of Khuong and Morin: the answer is in [ b , b + n ], and
+ // a[ b - 1 ] precedes k when b > 0; the next probe is at b + h' or at
+ // b + h + h', with h' = ( n - h ) / 2, both prefetched before the probe
+ // of this step, so that two steps share the wait of a line
+ if( n <= 0 )
+  return( 0 );
+ constexpr int kLine = int( 64 / sizeof( K ) > 0 ? 64 / sizeof( K ) : 1 );
+ int b = 0;
+ bool told = ( v == nullptr );
+ while( n > 1 ) {
+  const int h = n >> 1 , g = ( n - h ) >> 1;
+  detail::prefetchLine( a + b + g );
+  detail::prefetchLine( a + b + h + g );
+  if( ( ! told ) && ( n <= kLine ) ) {
+   // down to a line of keys: the values of its places asked too
+   detail::prefetchLine( v + b );
+   detail::prefetchLine( v + b + n - 1 );
+   told = true;
+   }
+  const K x = ld( a[ b + h ] );
   const bool right = Strict ? ! f_less( k , x ) : f_less( x , k );
-  first = right ? first + half + 1 : first;
-  n = right ? n - half - 1 : half;
+  b = right ? b + h : b;
+  n -= h;
   }
- return( first );
+ const K x = ld( a[ b ] );
+ return( b + int( Strict ? ! f_less( k , x ) : f_less( x , k ) ) );
  }
 
 /*------------------------------ THE VERSIONS ------------------------------*/
 
-template< class K , class V , class Less , std::size_t B >
-bool ConcurrentBTreeMap< K , V , Less , B >::stable( const Node * n ,
-						  std::uint64_t & v )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::stable( const Node * n ,
+							std::uint64_t & v )
 {
  Backoff b;
  for( ; ; b.pause() ) {
@@ -92,60 +127,79 @@ bool ConcurrentBTreeMap< K , V , Less , B >::stable( const Node * n ,
   }
  }
 
-template< class K , class V , class Less , std::size_t B >
-bool ConcurrentBTreeMap< K , V , Less , B >::check( const Node * n ,
-						 std::uint64_t v )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::check( const Node * n ,
+						       std::uint64_t v )
 {
  // sequentially consistent, so that a check that passes precedes, in the
  // total order of the sequentially consistent operations, the lock of a
- // writer that unlinks a child read before it [see OwnedEpochs::enter()];
+ // writer that unlinks a child read before it [see `EpochReclaim.h`];
  // the fields were read with acquire before it, so that a field written
  // under a lock taken after v makes the check fail
  return( n->version.load( std::memory_order_seq_cst ) == v );
  }
 
-template< class K , class V , class Less , std::size_t B >
-bool ConcurrentBTreeMap< K , V , Less , B >::lock( Node * n , std::uint64_t v )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::lock( Node * n ,
+						      std::uint64_t v )
 {
  return( n->version.compare_exchange_strong(
    v , v + kLocked , std::memory_order_seq_cst , std::memory_order_relaxed ) );
  }
 
-template< class K , class V , class Less , std::size_t B >
-void ConcurrentBTreeMap< K , V , Less , B >::unlock( Node * n )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+void ConcurrentBTreeMap< K , V , Less , B , R , P >::unlock( Node * n )
 {
  // the lock cleared and the count raised by one, in one addition
  n->version.fetch_add( kLocked , std::memory_order_release );
  }
 
-template< class K , class V , class Less , std::size_t B >
-void ConcurrentBTreeMap< K , V , Less , B >::unlockObsolete( Node * n )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+void ConcurrentBTreeMap< K , V , Less , B , R , P >::unlockObsolete( Node * n )
 {
  n->version.fetch_add( kLocked + kObsolete , std::memory_order_release );
  }
 
 /*--------------------------------- THE MAP --------------------------------*/
 
-template< class K , class V , class Less , std::size_t B >
-ConcurrentBTreeMap< K , V , Less , B >::ConcurrentBTreeMap( Less less )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+ConcurrentBTreeMap< K , V , Less , B , R , P >::ConcurrentBTreeMap( Less less )
     : f_less( std::move( less ) ) , f_root( new Leaf )
 { }
 
-template< class K , class V , class Less , std::size_t B >
-ConcurrentBTreeMap< K , V , Less , B >::~ConcurrentBTreeMap()
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+ConcurrentBTreeMap< K , V , Less , B , R , P >::~ConcurrentBTreeMap()
 {
  destroyTree( f_root.load( std::memory_order_acquire ) );
  }
 
-template< class K , class V , class Less , std::size_t B >
-auto ConcurrentBTreeMap< K , V , Less , B >::handle( void ) -> Handle
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+template< class... O >
+auto ConcurrentBTreeMap< K , V , Less , B , R ,
+			 P >::handle( O &... o ) -> Handle
 {
- return( Handle( *this , f_epochs.acquire() ) );
+ return( Handle( *this , o... ) );
  }
 
-template< class K , class V , class Less , std::size_t B >
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
 template< class F >
-void ConcurrentBTreeMap< K , V , Less , B >::forEach( F && f ) const
+void ConcurrentBTreeMap< K , V , Less , B , R , P >::forEach( F && f ) const
 {
  // a walk in depth by a stack, the children pushed from the last one, so
  // that the leaves come out from the left
@@ -165,22 +219,28 @@ void ConcurrentBTreeMap< K , V , Less , B >::forEach( F && f ) const
   }
  }
 
-template< class K , class V , class Less , std::size_t B >
-std::size_t ConcurrentBTreeMap< K , V , Less , B >::size( void ) const
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+std::size_t ConcurrentBTreeMap< K , V , Less , B , R , P >::size( void ) const
 {
  std::size_t n = 0;
  forEach( [ &n ]( const K & , const V & ) { ++n; } );
  return( n );
  }
 
-template< class K , class V , class Less , std::size_t B >
-bool ConcurrentBTreeMap< K , V , Less , B >::empty( void ) const
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::empty( void ) const
 {
  return( size() == 0 );
  }
 
-template< class K , class V , class Less , std::size_t B >
-int ConcurrentBTreeMap< K , V , Less , B >::height( void ) const
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+int ConcurrentBTreeMap< K , V , Less , B , R , P >::height( void ) const
 {
  int h = 1;
  for( const Node * n = f_root.load( std::memory_order_acquire ) ; ! n->leaf ;
@@ -189,19 +249,24 @@ int ConcurrentBTreeMap< K , V , Less , B >::height( void ) const
  return( h );
  }
 
-template< class K , class V , class Less , std::size_t B >
-bool ConcurrentBTreeMap< K , V , Less , B >::consistent( void ) const
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::consistent( void ) const
 {
  int depth = -1;
+ const Leaf * last = nullptr;
  return( consistent( f_root.load( std::memory_order_acquire ) , nullptr ,
-		      nullptr , 1 , depth ) );
+		      nullptr , 1 , depth , last ) &&
+	  ( ld( last->next ) == nullptr ) );
  }
 
-template< class K , class V , class Less , std::size_t B >
-bool ConcurrentBTreeMap< K , V , Less , B >::consistent( const Node * n ,
-						      const K * lo ,
-						      const K * hi , int d ,
-						      int & depth ) const
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::consistent(
+  const Node * n , const K * lo , const K * hi , int d , int & depth ,
+  const Leaf *& last ) const
 {
  if( n->version.load( std::memory_order_acquire ) & ( kLocked | kObsolete ) )
   return( false );
@@ -219,6 +284,11 @@ bool ConcurrentBTreeMap< K , V , Less , B >::consistent( const Node * n ,
    return( false );  // not increasing
   }
  if( n->leaf ) {
+  // the leaves met from the left, each the next of the one before
+  const Leaf * l = static_cast< const Leaf * >( n );
+  if( last && ( ld( last->next ) != l ) )
+   return( false );
+  last = l;
   if( depth < 0 )
    depth = d;
   return( depth == d );
@@ -231,7 +301,7 @@ bool ConcurrentBTreeMap< K , V , Less , B >::consistent( const Node * n ,
   const K * a = ( i == 0 ) ? lo : &ks[ std::size_t( i - 1 ) ];
   const K * b = ( i == c ) ? hi : &ks[ std::size_t( i ) ];
   const Node * ch = ld( in->child[ i ] );
-  if( ( ! ch ) || ! consistent( ch , a , b , d + 1 , depth ) )
+  if( ( ! ch ) || ! consistent( ch , a , b , d + 1 , depth , last ) )
    return( false );
   }
  return( true );
@@ -239,117 +309,144 @@ bool ConcurrentBTreeMap< K , V , Less , B >::consistent( const Node * n ,
 
 /*-------------------------------- THE HANDLE ------------------------------*/
 
-template< class K , class V , class Less , std::size_t B >
-ConcurrentBTreeMap< K , V , Less , B >::Handle::Handle( Handle && o ) noexcept
-    : f_m( o.f_m ) , f_r( o.f_r ) , f_leaf( o.f_leaf ) , f_inner( o.f_inner ) ,
-      f_read( std::move( o.f_read ) ) , f_c( o.f_c )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::~Handle()
 {
- o.f_r = nullptr;
- o.f_leaf = nullptr;
- o.f_inner = nullptr;
- }
-
-template< class K , class V , class Less , std::size_t B >
-ConcurrentBTreeMap< K , V , Less , B >::Handle::~Handle()
-{
+ ADS_PRE( f_pins == 0 );
  delete f_leaf;
  delete f_inner;
- if( f_r )
-  detail::OwnedEpochs::release( f_r );
  }
 
-template< class K , class V , class Less , std::size_t B >
-bool ConcurrentBTreeMap< K , V , Less , B >::Handle::insert( K k , V x )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+template< class E >
+void ConcurrentBTreeMap< K , V , Less , B , R ,
+			 P >::Handle::tell( const E & e )
+{
+ if constexpr( Subject::template listened< E > )
+  if( f_sub.template live< E >() ) [[unlikely]]
+   f_sub.emit( e );
+ }
+
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::insert( K k ,
+								     V x )
 {
  return( put< false >( k , x ) );
  }
 
-template< class K , class V , class Less , std::size_t B >
-bool ConcurrentBTreeMap< K , V , Less , B >::Handle::assign( K k , V x )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::assign( K k ,
+								     V x )
 {
  return( put< true >( k , x ) );
  }
 
-template< class K , class V , class Less , std::size_t B >
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
 template< bool Assign >
-bool ConcurrentBTreeMap< K , V , Less , B >::Handle::put( const K & k ,
-						       const V & x )
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::put( const K & k ,
+							     const V & x )
 {
  ConcurrentBTreeMap & m = *f_m;
- Guard g( *this );
- for( ; ; ++f_c.restarts ) {
-  Node * n = m.f_root.load( std::memory_order_seq_cst );
-  std::uint64_t v = 0;
-  if( ( ! stable( n , v ) ) ||
-      ( n != m.f_root.load( std::memory_order_seq_cst ) ) )
-   continue;
-  Inner * p = nullptr;
-  std::uint64_t vp = 0;
-  int ip = 0;
-  bool again = false;
-  while( ! n->leaf ) {
-   Inner * in = static_cast< Inner * >( n );
-   const int c = count( in );
-   if( c == kInner ) {  // full: split on the way down
-    split( p , vp , ip , in , v );
-    again = true;
-    break;
+ V old{};
+ bool fresh = false;
+ {
+  Pin g( *this );
+  for( ; ; ++f_c.restarts ) {
+   Node * n = m.f_root.load( std::memory_order_seq_cst );
+   std::uint64_t v = 0;
+   if( ( ! stable( n , v ) ) ||
+       ( n != m.f_root.load( std::memory_order_seq_cst ) ) )
+    continue;
+   Inner * p = nullptr;
+   std::uint64_t vp = 0;
+   int ip = 0;
+   bool again = false;
+   while( ! n->leaf ) {
+    Inner * in = static_cast< Inner * >( n );
+    const int c = count( in );
+    if( c == kInner ) {  // full: split on the way down
+     split( p , vp , ip , in , v );
+     again = true;
+     break;
+     }
+    const int i = m.template place< false >( in->key , c , k );
+    Node * ch = ld( in->child[ i ] );
+    std::uint64_t w = 0;
+    if( ( ! check( in , v ) ) || ( ! stable( ch , w ) ) ||
+	( ! check( in , v ) ) ) {
+     again = true;
+     break;
+     }
+    p = in;
+    vp = v;
+    ip = i;
+    n = ch;
+    v = w;
     }
-   const int i = m.template place< false >( in->key , c , k );
-   Node * ch = ld( in->child[ i ] );
-   std::uint64_t w = 0;
-   if( ( ! check( in , v ) ) || ( ! stable( ch , w ) ) ||
-       ( ! check( in , v ) ) ) {
-    again = true;
-    break;
-    }
-   p = in;
-   vp = v;
-   ip = i;
-   n = ch;
-   v = w;
-   }
-  if( again )
-   continue;
-  Leaf * l = static_cast< Leaf * >( n );
-  const int c = count( l );
-  const int i = m.template place< false >( l->key , c , k );
-  const bool there = ( i < c ) && ( ! m.f_less( k , ld( l->key[ i ] ) ) );
-  if constexpr( ! Assign )
-   if( there ) {
-    if( check( l , v ) )
-     return( false );
+   if( again )
+    continue;
+   Leaf * l = static_cast< Leaf * >( n );
+   const int c = count( l );
+   const int i = m.template place< false >( l->key , c , k , l->value );
+   const bool there = ( i < c ) && ( ! m.f_less( k , ld( l->key[ i ] ) ) );
+   if constexpr( ! Assign )
+    if( there ) {
+     if( check( l , v ) )
+      return( false );
+     continue;
+     }
+   if( ( c == kLeaf ) && ( ! there ) ) {
+    split( p , vp , ip , l , v );
     continue;
     }
-  if( ( c == kLeaf ) && ( ! there ) ) {
-   split( p , vp , ip , l , v );
-   continue;
-   }
-  if( ! lock( l , v ) )
-   continue;
-  // the linearization point: c, i and there are those of the state locked
-  if( there ) {
+   if( ! lock( l , v ) )
+    continue;
+   // the linearization point: c, i and there are those of the state
+   // locked
+   if( there ) {
+    if constexpr( Subject::template listened< Assigned > )
+     old = ld( l->value[ i ] );
+    st( l->value[ i ] , x );
+    unlock( l );
+    break;
+    }
+   // the keys, then the values, each array in a loop of its own
+   for( int j = c ; j > i ; --j )
+    st( l->key[ j ] , ld( l->key[ j - 1 ] ) );
+   for( int j = c ; j > i ; --j )
+    st( l->value[ j ] , ld( l->value[ j - 1 ] ) );
+   st( l->key[ i ] , k );
    st( l->value[ i ] , x );
+   st( l->count , c + 1 );
    unlock( l );
-   return( false );
+   fresh = true;
+   break;
    }
-  for( int j = c ; j > i ; --j ) {
-   st( l->key[ j ] , ld( l->key[ j - 1 ] ) );
-   st( l->value[ j ] , ld( l->value[ j - 1 ] ) );
-   }
-  st( l->key[ i ] , k );
-  st( l->value[ i ] , x );
-  st( l->count , c + 1 );
-  unlock( l );
-  return( true );
   }
+ // told out of the locks and of the pin, in the order of the operations
+ // of the handle
+ if( fresh )
+  tell( Inserted{ k , k , x } );
+ else
+  tell( Assigned{ k , old , x } );
+ return( fresh );
  }
 
-template< class K , class V , class Less , std::size_t B >
-bool ConcurrentBTreeMap< K , V , Less , B >::Handle::split( Inner * p ,
-							 std::uint64_t vp ,
-							 int i , Node * n ,
-							 std::uint64_t v )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::split(
+  Inner * p , std::uint64_t vp , int i , Node * n , std::uint64_t v )
 {
  ConcurrentBTreeMap & m = *f_m;
  // the new nodes allocated before any lock is taken, so that an
@@ -379,7 +476,8 @@ bool ConcurrentBTreeMap< K , V , Less , B >::Handle::split( Inner * p ,
  K s{};
  Node * r = nullptr;
  if( n->leaf ) {
-  // the left half keeps the first ceil( c / 2 ) pairs
+  // the left half keeps the first ceil( c / 2 ) pairs, the right half
+  // takes the link of the leaf, and the leaf links to it
   Leaf * a = static_cast< Leaf * >( n );
   Leaf * b = f_leaf;
   f_leaf = nullptr;
@@ -389,6 +487,8 @@ bool ConcurrentBTreeMap< K , V , Less , B >::Handle::split( Inner * p ,
    st( b->value[ j - h ] , ld( a->value[ j ] ) );
    }
   st( b->count , c - h );
+  st( b->next , ld( a->next ) );
+  st( a->next , b );
   st( a->count , h );
   s = ld( a->key[ h - 1 ] );
   r = b;
@@ -434,116 +534,131 @@ bool ConcurrentBTreeMap< K , V , Less , B >::Handle::split( Inner * p ,
  return( true );
  }
 
-template< class K , class V , class Less , std::size_t B >
-bool ConcurrentBTreeMap< K , V , Less , B >::Handle::erase( K k )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::erase( K k )
 {
  ConcurrentBTreeMap & m = *f_m;
- Guard g( *this );
- for( ; ; ++f_c.restarts ) {
-  Node * n = m.f_root.load( std::memory_order_seq_cst );
-  std::uint64_t v = 0;
-  if( ( ! stable( n , v ) ) ||
-      ( n != m.f_root.load( std::memory_order_seq_cst ) ) )
-   continue;
-  if( ( ! n->leaf ) && ( count( n ) == 0 ) ) {
-   // a root with one child gives way to it
-   Inner * in = static_cast< Inner * >( n );
-   if( lock( in , v ) ) {
-    if( n == m.f_root.load( std::memory_order_seq_cst ) ) {
-     m.f_root.store( ld( in->child[ 0 ] ) , std::memory_order_seq_cst );
-     unlockObsolete( in );
-     m.f_epochs.retire( *f_r , in );
+ V old{};
+ {
+  Pin g( *this );
+  for( ; ; ++f_c.restarts ) {
+   Node * n = m.f_root.load( std::memory_order_seq_cst );
+   std::uint64_t v = 0;
+   if( ( ! stable( n , v ) ) ||
+       ( n != m.f_root.load( std::memory_order_seq_cst ) ) )
+    continue;
+   if( ( ! n->leaf ) && ( count( n ) == 0 ) ) {
+    // a root with one child gives way to it
+    Inner * in = static_cast< Inner * >( n );
+    if( lock( in , v ) ) {
+     if( n == m.f_root.load( std::memory_order_seq_cst ) ) {
+      m.f_root.store( ld( in->child[ 0 ] ) , std::memory_order_seq_cst );
+      unlockObsolete( in );
+      f_l.retire( in );
+      }
+     else
+      unlock( in );
      }
-    else
-     unlock( in );
+    continue;
     }
-   continue;
-   }
-  bool again = false;
-  while( ! n->leaf ) {
-   Inner * in = static_cast< Inner * >( n );
-   const int c = count( in );
-   const int i = m.template place< false >( in->key , c , k );
-   Node * ch = ld( in->child[ i ] );
-   std::uint64_t w = 0;
-   if( ( ! check( in , v ) ) || ( ! stable( ch , w ) ) ||
-       ( ! check( in , v ) ) ) {
-    again = true;
-    break;
-    }
-   if( ( c > 0 ) && ( count( ch ) < ( ch->leaf ? kLeaf : kInner ) / 4 ) ) {
-    // the child is short: merged with, or evened with, a sibling, the
-    // version of the sibling read before any lock is taken
-    const int j = ( i < c ) ? i : i - 1;
-    Node * a = ld( in->child[ j ] );
-    Node * b = ld( in->child[ j + 1 ] );
-    std::uint64_t va = w , vb = w , vs = 0;
-    again = true;
-    if( ( ! check( in , v ) ) || ( ! stable( a == ch ? b : a , vs ) ) ||
-	( ! check( in , v ) ) )
-     break;
-    ( a == ch ? vb : va ) = vs;
-    if( ! lock( in , v ) )
-     break;
-    if( ! lock( a , va ) ) {
-     unlock( in );
+   bool again = false;
+   while( ! n->leaf ) {
+    Inner * in = static_cast< Inner * >( n );
+    const int c = count( in );
+    const int i = m.template place< false >( in->key , c , k );
+    Node * ch = ld( in->child[ i ] );
+    std::uint64_t w = 0;
+    if( ( ! check( in , v ) ) || ( ! stable( ch , w ) ) ||
+	( ! check( in , v ) ) ) {
+     again = true;
      break;
      }
-    if( ! lock( b , vb ) ) {
-     unlock( a );
-     unlock( in );
+    if( ( c > 0 ) && ( count( ch ) < ( ch->leaf ? kLeaf : kInner ) / 4 ) ) {
+     // the child is short: merged with, or evened with, a sibling, the
+     // version of the sibling read before any lock is taken
+     const int j = ( i < c ) ? i : i - 1;
+     Node * a = ld( in->child[ j ] );
+     Node * b = ld( in->child[ j + 1 ] );
+     std::uint64_t va = w , vb = w , vs = 0;
+     again = true;
+     if( ( ! check( in , v ) ) || ( ! stable( a == ch ? b : a , vs ) ) ||
+	 ( ! check( in , v ) ) )
+      break;
+     ( a == ch ? vb : va ) = vs;
+     if( ! lock( in , v ) )
+      break;
+     if( ! lock( a , va ) ) {
+      unlock( in );
+      break;
+      }
+     if( ! lock( b , vb ) ) {
+      unlock( a );
+      unlock( in );
+      break;
+      }
+     rebalance( in , j , a , b );
      break;
      }
-    rebalance( in , j , a , b );
-    break;
+    n = ch;
+    v = w;
     }
-   n = ch;
-   v = w;
+   if( again )
+    continue;
+   Leaf * l = static_cast< Leaf * >( n );
+   const int c = count( l );
+   const int i = m.template place< false >( l->key , c , k , l->value );
+   if( ( i >= c ) || m.f_less( k , ld( l->key[ i ] ) ) ) {
+    if( check( l , v ) )
+     return( false );
+    continue;
+    }
+   if( ! lock( l , v ) )
+    continue;
+   // the linearization point: c and i are those of the state locked
+   if constexpr( Subject::template listened< Erased > )
+    old = ld( l->value[ i ] );
+   for( int j = i + 1 ; j < c ; ++j )
+    st( l->key[ j - 1 ] , ld( l->key[ j ] ) );
+   for( int j = i + 1 ; j < c ; ++j )
+    st( l->value[ j - 1 ] , ld( l->value[ j ] ) );
+   st( l->count , c - 1 );
+   unlock( l );
+   break;
    }
-  if( again )
-   continue;
-  Leaf * l = static_cast< Leaf * >( n );
-  const int c = count( l );
-  const int i = m.template place< false >( l->key , c , k );
-  if( ( i >= c ) || m.f_less( k , ld( l->key[ i ] ) ) ) {
-   if( check( l , v ) )
-    return( false );
-   continue;
-   }
-  if( ! lock( l , v ) )
-   continue;
-  // the linearization point: c and i are those of the state locked
-  for( int j = i + 1 ; j < c ; ++j ) {
-   st( l->key[ j - 1 ] , ld( l->key[ j ] ) );
-   st( l->value[ j - 1 ] , ld( l->value[ j ] ) );
-   }
-  st( l->count , c - 1 );
-  unlock( l );
-  return( true );
   }
+ tell( Erased{ k , k , old } );
+ return( true );
  }
 
-template< class K , class V , class Less , std::size_t B >
-void ConcurrentBTreeMap< K , V , Less , B >::Handle::rebalance( Inner * n ,
-								int j ,
-							     Node * a ,
-							     Node * b )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+void ConcurrentBTreeMap< K , V , Less , B , R ,
+			 P >::Handle::rebalance( Inner * n ,
+								   int j ,
+								   Node * a ,
+								   Node * b )
 {
- ConcurrentBTreeMap & m = *f_m;
  const int cn = count( n ) , ca = count( a ) , cb = count( b );
  const bool leaf = a->leaf;
  const int cap = leaf ? kLeaf : kInner;
  // the keys of the two, with the separator between them if internal
  const int t = ca + cb + ( leaf ? 0 : 1 );
  if( 4 * t <= 3 * cap ) {
-  // b moved into a, and dropped from n with its separator
+  // b moved into a, and dropped from n with its separator; a leaf a
+  // takes the link of b, which is the next of a, both being children of
+  // n one after the other
   if( leaf ) {
    Leaf * x = static_cast< Leaf * >( a );
    Leaf * y = static_cast< Leaf * >( b );
+   ADS_INVARIANT( ld( x->next ) == y );
    for( int q = 0 ; q < cb ; ++q ) {
     st( x->key[ ca + q ] , ld( y->key[ q ] ) );
     st( x->value[ ca + q ] , ld( y->value[ q ] ) );
     }
+   st( x->next , ld( y->next ) );
    }
   else {
    Inner * x = static_cast< Inner * >( a );
@@ -563,7 +678,7 @@ void ConcurrentBTreeMap< K , V , Less , B >::Handle::rebalance( Inner * n ,
   unlock( a );
   unlockObsolete( b );
   unlock( n );
-  m.f_epochs.retire( *f_r , b );
+  f_l.retire( b );
   ++f_c.merges;
   return;
   }
@@ -627,10 +742,12 @@ void ConcurrentBTreeMap< K , V , Less , B >::Handle::rebalance( Inner * n ,
  ++f_c.shares;
  }
 
-template< class K , class V , class Less , std::size_t B >
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
 template< bool Strict >
-bool ConcurrentBTreeMap< K , V , Less , B >::Handle::leafOf(
-  const K & x , Leaf *& l , std::uint64_t & w , K & f , bool & bounded )
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::leafOf(
+  const K & x , Leaf *& l , std::uint64_t & w )
 {
  ConcurrentBTreeMap & m = *f_m;
  Node * n = m.f_root.load( std::memory_order_seq_cst );
@@ -638,21 +755,15 @@ bool ConcurrentBTreeMap< K , V , Less , B >::Handle::leafOf(
  if( ( ! stable( n , v ) ) ||
      ( n != m.f_root.load( std::memory_order_seq_cst ) ) )
   return( false );
- bounded = false;
  while( ! n->leaf ) {
   Inner * in = static_cast< Inner * >( n );
   const int c = count( in );
   const int i = m.template place< Strict >( in->key , c , x );
-  const K k = ( i < c ) ? ld( in->key[ i ] ) : K{};
   Node * ch = ld( in->child[ i ] );
   std::uint64_t u = 0;
   if( ( ! check( in , v ) ) || ( ! stable( ch , u ) ) || ( ! check( in ,
 								    v ) ) )
    return( false );
-  if( i < c ) {  // the range of the child ends at k
-   f = k;
-   bounded = true;
-   }
   n = ch;
   v = u;
   }
@@ -661,21 +772,38 @@ bool ConcurrentBTreeMap< K , V , Less , B >::Handle::leafOf(
  return( true );
  }
 
-template< class K , class V , class Less , std::size_t B >
-auto ConcurrentBTreeMap< K , V , Less , B >::Handle::find( K k )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+bool ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::nextOf(
+  const Leaf * l , std::uint64_t w , Leaf *& nx , std::uint64_t & u )
+{
+ nx = ld( l->next );
+ u = 0;
+ if( nx ) {
+  if( ! stable( nx , u ) )
+   return( false );
+  }
+ // the coupling: nx was the next of l in the state w, and its version u
+ // was read while it was
+ return( check( l , w ) );
+ }
+
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+auto ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::find( K k )
   -> std::optional< V >
 {
  ConcurrentBTreeMap & m = *f_m;
- Guard g( *this );
+ Pin g( *this );
  for( ; ; ++f_c.restarts ) {
   Leaf * l = nullptr;
   std::uint64_t w = 0;
-  K f{};
-  bool bounded = false;
-  if( ! leafOf< false >( k , l , w , f , bounded ) )
+  if( ! leafOf< false >( k , l , w ) )
    continue;
   const int c = count( l );
-  const int i = m.template place< false >( l->key , c , k );
+  const int i = m.template place< false >( l->key , c , k , l->value );
   const bool there = ( i < c ) && ( ! m.f_less( k , ld( l->key[ i ] ) ) );
   const V x = there ? ld( l->value[ i ] ) : V{};
   if( ! check( l , w ) )
@@ -686,117 +814,143 @@ auto ConcurrentBTreeMap< K , V , Less , B >::Handle::find( K k )
   }
  }
 
-template< class K , class V , class Less , std::size_t B >
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
 template< bool Strict >
-auto ConcurrentBTreeMap< K , V , Less , B >::Handle::bound( const K & k )
+auto ConcurrentBTreeMap< K , V , Less , B , R ,
+			 P >::Handle::bound( const K & k )
   -> std::optional< std::pair< K , V > >
 {
  ConcurrentBTreeMap & m = *f_m;
- Guard g( *this );
+ Pin g( *this );
  for( ; ; ++f_c.restarts ) {
   f_read.clear();
-  K x = k;
-  bool strict = Strict , again = false;
+  Leaf * l = nullptr;
+  std::uint64_t w = 0;
+  if( ! leafOf< Strict >( k , l , w ) )
+   continue;
+  int i = m.template place< Strict >( l->key , count( l ) , k );
+  bool again = false;
   std::optional< std::pair< K , V > > e;
   for( ; ; ) {
-   Leaf * l = nullptr;
-   std::uint64_t w = 0;
-   K f{};
-   bool bounded = false;
-   if( ! ( strict ? leafOf< true >( x , l , w , f , bounded )
-		  : leafOf< false >( x , l , w , f , bounded ) ) ) {
-    again = true;
-    break;
-    }
    const int c = count( l );
-   const int i = strict ? m.template place< true >( l->key , c , x )
-			: m.template place< false >( l->key , c , x );
+   Leaf * nx = nullptr;
+   std::uint64_t u = 0;
    if( i < c )
     e.emplace( ld( l->key[ i ] ) , ld( l->value[ i ] ) );
-   if( ! check( l , w ) ) {
+   if( e ? ( ! check( l , w ) ) : ( ! nextOf( l , w , nx , u ) ) ) {
     again = true;
     break;
     }
    f_read.emplace_back( l , w );
-   if( e || ( ! bounded ) )
+   if( e || ( ! nx ) )
     break;
-   x = f;  // the next leaf holds the keys greater than f
-   strict = true;
+   // every key of the next leaf is greater than those of the range of l
+   l = nx;
+   w = u;
+   i = 0;
    }
   if( again )
    continue;
   // the linearization point: the first of these checks, at which all the
-  // leaves read still hold the states read
-  if( std::all_of( f_read.begin() , f_read.end() , []( const auto & r ) {
+  // leaves read still hold the states read; with one leaf, its check
+  if( ( f_read.size() == 1 ) ||
+      std::all_of( f_read.begin() , f_read.end() , []( const auto & r ) {
        return( check( r.first , r.second ) );
        } ) )
    return( e );
   }
  }
 
-template< class K , class V , class Less , std::size_t B >
-auto ConcurrentBTreeMap< K , V , Less , B >::Handle::lowerBound( K k )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+auto ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::lowerBound( K k )
   -> std::optional< std::pair< K , V > >
 {
  return( bound< false >( k ) );
  }
 
-template< class K , class V , class Less , std::size_t B >
-auto ConcurrentBTreeMap< K , V , Less , B >::Handle::upperBound( K k )
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+auto ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::upperBound( K k )
   -> std::optional< std::pair< K , V > >
 {
  return( bound< true >( k ) );
  }
 
-template< class K , class V , class Less , std::size_t B >
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
 template< class F >
-std::size_t ConcurrentBTreeMap< K , V , Less , B >::Handle::scan( K from ,
-							       F && f )
+std::size_t ConcurrentBTreeMap< K , V , Less , B , R ,
+				P >::Handle::scan( K from ,
+								     F && f )
 {
+ constexpr int W = 16;  // the pairs of a run
  ConcurrentBTreeMap & m = *f_m;
- std::pair< K , V > buf[ kLeaf ];
+ std::pair< K , V > run[ W ];
  std::size_t calls = 0;
- K x = from;
+ K x = from;  // the last key handed to f, where a restart starts
  bool strict = false;
- for( ; ; ) {
-  K fence{};
-  bool bounded = false;
-  int got = 0;
-  {
-   // one leaf read as one state, inside an operation; f is called out
-   // of it, so that it may use the handle
-   Guard g( *this );
-   for( ; ; ++f_c.restarts ) {
-    Leaf * l = nullptr;
-    std::uint64_t w = 0;
-    if( ! ( strict ? leafOf< true >( x , l , w , fence , bounded )
-		   : leafOf< false >( x , l , w , fence , bounded ) ) )
-     continue;
-    const int c = count( l );
-    const int i = strict ? m.template place< true >( l->key , c , x )
-			 : m.template place< false >( l->key , c , x );
-    got = 0;
-    for( int j = i ; j < c ; ++j )
-     buf[ got++ ] = { ld( l->key[ j ] ) , ld( l->value[ j ] ) };
-    if( check( l , w ) )
-     break;
+ // one pin over the whole scan, so that a leaf reached stays allocated
+ // while f, which may call the handle, runs
+ Pin g( *this );
+ for( ; ; ++f_c.restarts ) {
+  Leaf * l = nullptr;
+  std::uint64_t w = 0;
+  if( ! ( strict ? leafOf< true >( x , l , w ) : leafOf< false >( x , l ,
+								  w ) ) )
+   continue;
+  int i = strict ? m.template place< true >( l->key , count( l ) , x )
+		 : m.template place< false >( l->key , count( l ) , x );
+  bool fresh = true;  // no run of l read yet
+  for( ; ; ) {
+   const int c = count( l );
+   const int got = std::max( 0 , std::min( W , c - i ) );
+   const bool last = i + got >= c;
+   if( fresh ) {
+    // the next leaf asked for at the first run of a leaf, so that its
+    // lines are on their way if the scan gets there
+    fresh = false;
+    if( const Leaf * p = ld( l->next ) ) {
+     detail::prefetchLine( p );
+     detail::prefetchLine( p->key );
+     detail::prefetchLine( p->value );
+     }
+    }
+   for( int q = 0 ; q < got ; ++q )
+    run[ q ] = { ld( l->key[ i + q ] ) , ld( l->value[ i + q ] ) };
+   Leaf * nx = nullptr;
+   std::uint64_t u = 0;
+   if( last ? ( ! nextOf( l , w , nx , u ) ) : ( ! check( l , w ) ) )
+    break;  // a restart from x
+   for( int q = 0 ; q < got ; ++q ) {
+    ++calls;
+    x = run[ q ].first;
+    strict = true;
+    if constexpr( std::is_same_v<
+		    std::invoke_result_t< F & , const K & , const V & > ,
+		    bool > ) {
+     if( ! f( run[ q ].first , run[ q ].second ) )
+      return( calls );
+     }
+    else
+     f( run[ q ].first , run[ q ].second );
+    }
+   if( ! last )
+    i += got;
+   else if( ! nx )
+    return( calls );
+   else {
+    l = nx;
+    w = u;
+    i = 0;
+    fresh = true;
     }
    }
-  for( int q = 0 ; q < got ; ++q ) {
-   ++calls;
-   if constexpr( std::is_same_v<
-		   std::invoke_result_t< F & , const K & , const V & > ,
-		   bool > ) {
-    if( ! f( buf[ q ].first , buf[ q ].second ) )
-     return( calls );
-    }
-   else
-    f( buf[ q ].first , buf[ q ].second );
-   }
-  if( ! bounded )
-   return( calls );
-  x = fence;
-  strict = true;
   }
  }
 

@@ -5,28 +5,38 @@
  * An ordered map shared by threads, beyond the book: the B+-tree with
  * optimistic lock coupling of Leis, Haubenschild and Neumann, in which a
  * lookup writes no shared word and a modification locks only the nodes it
- * changes, with the erasures that merge the nodes left short and the
- * memory of the nodes merged away reclaimed by epochs. It holds pairs
- * \f$ ( k , v ) \f$ of distinct keys in the order of `less`, and gives,
- * besides the operations of one key, the least key not smaller than a
- * given one (`lowerBound()`), the least key greater than it
- * (`upperBound()`) and the visit of the pairs in order from a key on
- * (`scan()`), the range queries of an ordered index (e.g., the YCSB mix
- * of scans) that the concurrent hash tables of the area [see
- * `ConcurrentFlatTable.h`, `ConcurrentCuckooTable.h`] cannot give.
+ * changes, with the leaves linked in the order of their keys, the
+ * erasures that merge the nodes left short and the memory of the nodes
+ * merged away reclaimed by epochs. It holds pairs \f$ ( k , v ) \f$ of
+ * distinct keys in the order of `less`, and gives, besides the operations
+ * of one key, the least key not smaller than a given one (`lowerBound()`),
+ * the least key greater than it (`upperBound()`) and the visit of the
+ * pairs in order from a key on (`scan()`), the range queries of an ordered
+ * index (e.g., the YCSB mix of scans) that the concurrent hash tables of
+ * the area [see `ConcurrentFlatTable.h`, `ConcurrentCuckooTable.h`] cannot
+ * give.
  *
  * The tree is that of `BTreeMap` [see `BTreeMap.h`]: the pairs are in the
  * leaves, sorted, up to \f$ L \f$ in a leaf, the keys in one array and
- * the values in another; an internal node holds up to \f$ I \f$ keys and
- * one child more, the child \f$ c[ i ] \f$ having the keys in
- * \f$ ( k[ i - 1 ] , k[ i ] ] \f$; \f$ L \f$ and \f$ I \f$ come from the
- * bytes \f$ B \f$ of a node (1024 by default, 16 lines of cache), each
- * between 4 and 255. All
- * the leaves are at the same depth. Each node has a <em>version</em>, a
- * word of 64 bits whose bit 1 is the lock of the node, whose bit 0 marks
- * it <em>obsolete</em>, i.e., unlinked from the tree, and whose other bits
- * count the times the node was unlocked; every field of a node is an
- * atomic word, so that the reads that race with a writer are defined.
+ * the values in another, and each leaf points to the next one in the
+ * order of the keys (the link of the B-link trees of Lehman and Yao,
+ * here among the leaves only, as in Masstree); an internal node holds up
+ * to \f$ I \f$ keys and one child more, the child \f$ c[ i ] \f$ having
+ * the keys in \f$ ( k[ i - 1 ] , k[ i ] ] \f$; \f$ L \f$ and \f$ I \f$
+ * come from the bytes \f$ B \f$ of a node (4096 by default, a page, as in
+ * the code of Leis et al., which gives \f$ L = I = 253 \f$ for keys and
+ * values of 8 bytes), each between 4 and 255. All the leaves are at the
+ * same depth. A key is placed in a node by a binary search without
+ * branches that prefetches the two places that its next step may probe
+ * (Khuong and Morin), and, in a leaf, the line of the value once the
+ * search is down to a line of keys, so that the misses of a node that is
+ * not in the cache overlap instead of following one another (the prefetch
+ * of `Prefetch.h`, nothing without Highway). Each node
+ * has a <em>version</em>, a word of 64 bits whose bit 1 is the lock of
+ * the node, whose bit 0 marks it <em>obsolete</em>, i.e., unlinked from
+ * the tree, and whose other bits count the times the node was unlocked;
+ * every field of a node is an atomic word, so that the reads that race
+ * with a writer are defined.
  *
  * A thread reads a node <em>optimistically</em>: it reads its version,
  * waiting while the lock is held and starting the operation over if the
@@ -36,14 +46,15 @@
  * the version when it lets it go. A descent reads the child of a node and
  * checks the node before reading the version of the child, then checks
  * the node again (the <em>coupling</em>), so that the child it reaches is
- * the one of its key while the version of the child holds. A modification
- * takes the lock of a node by a compare-and-swap of the version read
- * (an <em>upgrade</em>), which fails if the node changed since, and then
- * the whole operation starts over: no thread waits for a lock while it
- * holds one, and no deadlock can occur. An insertion splits on its way
- * down every full node it meets, locking it with its parent, as in the
- * paper, so that the parent of a node that splits always has room; an
- * erasure that meets on its way down a child with fewer than
+ * the one of its key while the version of the child holds; a scan passes
+ * from a leaf to the next one by the same coupling on the link. A
+ * modification takes the lock of a node by a compare-and-swap of the
+ * version read (an <em>upgrade</em>), which fails if the node changed
+ * since, and then the whole operation starts over: no thread waits for a
+ * lock while it holds one, and no deadlock can occur. An insertion splits
+ * on its way down every full node it meets, locking it with its parent,
+ * as in the paper, so that the parent of a node that splits always has
+ * room; an erasure that meets on its way down a child with fewer than
  * \f$ \lfloor C / 4 \rfloor \f$ keys (\f$ C \f$ its capacity) locks the
  * node, the child and a sibling of it, and either merges the two children,
  * if their pairs fit in \f$ 3 C / 4 \f$, or shares them evenly, and a root
@@ -56,23 +67,43 @@
  *   `contains()` at the check of their leaf; `lowerBound()` and
  *   `upperBound()` at the first of the checks with which they read again,
  *   at their end, the versions of all the leaves they read. `scan()` reads
- *   each leaf as one state of it, and is therefore linearizable leaf by
- *   leaf: a pair that it reports was in the map while it ran, and a pair
- *   in the map during the whole scan, in the range it visits, is
- *   reported.
+ *   the pairs that it hands to the function in runs, each of them out of
+ *   one state of its leaf, and passes from a leaf to the next one, in the
+ *   state read, by their link: a pair that it reports was in the map while
+ *   it ran, and a pair in the map during the whole scan, in the range it
+ *   visits, is reported.
  * - The modifications are blocking (a thread stopped holding the lock of
  *   a node holds up those that need the node, and the lookups that read
  *   it), but deadlock-free; a lookup writes no shared word. An operation
  *   starts over only because another one changed a node it read; the
  *   restarts may in principle repeat, as in the paper.
- * - The memory of a node unlinked is reclaimed by the epochs of Fraser
- *   [see `impl/OwnedEpochs.tpp`], owned by the map: each thread uses the map
- *   through a `Handle`, whose record announces the epoch in which it runs
- *   an operation, and a node retired is freed once the epoch has grown by
- *   2, i.e., once every thread that might still read it has left its
- *   operation. The reclamation is blocking: a thread stopped inside an
- *   operation keeps the nodes retired afterwards from being freed. No node
- *   is leaked: the destructor frees the tree and the nodes still retired.
+ * - The memory of a node unlinked is reclaimed by the policy \f$ R \f$
+ *   [see `Reclaim.h`], which must protect every node that an operation
+ *   reaches (`R::kRegions`, the epochs of `EpochReclaim.h`), since a
+ *   descent reads nodes that a writer may unlink meanwhile: by default the
+ *   epochs of Fraser with an attempt to raise the epoch per 64 retirements
+ *   of a record, `FraserEpochs< 64 >`. Each thread uses the map through a
+ *   `Handle`, whose record of the domain of the map announces the epoch in
+ *   which it runs an operation, by a sequentially consistent exchange, and
+ *   a node retired is freed once every thread that might still read it has
+ *   left its operation. A `Handle::Pin` keeps one announce over the
+ *   operations of the handle made while it lives, which then announce
+ *   nothing of their own; a scan runs under one. The reclamation is
+ *   blocking: a thread stopped inside an operation or a pin keeps the nodes
+ *   retired afterwards from being freed. No node is leaked: the destructor
+ *   frees the tree, and that of the domain the nodes still retired.
+ * - Each handle is a subject of the policy `P` [see `Modification.h`],
+ *   `NoObservers` by default, with which every operation compiles to the
+ *   code of the map without observers: `Inserted` by an insertion,
+ *   `Assigned` by `assign()` of a key that is there (with the old and the
+ *   new value) and `Erased` by an erasure (with the value erased), told by
+ *   the thread of the handle once the change is made and its lock let go,
+ *   in the order of its operations; the observers of a handle are those of
+ *   its thread, and `ADS::batch()` of a handle sends them the net effect of
+ *   its changes per key at its end. Since the change is made when the
+ *   observers hear of it, `prepare()` is not asked, and an observer that
+ *   throws leaves the change made; the events of different handles are
+ *   not ordered among them.
  *
  * The keys and the values are trivially copyable and default
  * constructible, and their atomic words are free of locks (8 bytes at
@@ -83,11 +114,11 @@
  * map is destroyed; `size()`, `empty()`, `height()`, `forEach()` and
  * `consistent()` of the map are called with no operation running, while
  * the operations of the handles may run at once on any threads, each
- * handle used by one thread at a time; `consistent()` checks the
- * invariants of the tree (the keys sorted, each key of a node within the
- * range that its parent gives it, the leaves at one depth, the nodes
- * neither locked nor obsolete). The operations are defined in
- * `ConcurrentBTreeMap.tpp`.
+ * handle used by one thread at a time; a handle is not moved while a pin
+ * of it lives; `consistent()` checks the invariants of the tree (the keys
+ * sorted, each key of a node within the range that its parent gives it,
+ * the leaves at one depth and linked in order, the nodes neither locked
+ * nor obsolete). The operations are defined in `ConcurrentBTreeMap.tpp`.
  *
  * \see V. Leis, M. Haubenschild, T. Neumann, Optimistic lock coupling: a
  *      scalable and efficient general-purpose synchronization method, IEEE
@@ -99,6 +130,21 @@
  *      Andersen, Building a Bw-tree takes more than just buzz words,
  *      International Conference on Management of Data (SIGMOD), 473-488,
  *      2018, doi:10.1145/3183713.3196895
+ * \see Y. Mao, E. Kohler, R. T. Morris, Cache craftiness for fast
+ *      multicore key-value storage, European Conference on Computer
+ *      Systems (EuroSys), 183-196, 2012, doi:10.1145/2168836.2168855
+ * \see V. Leis, M. Haubenschild, A. Kemper, T. Neumann, LeanStore:
+ *      in-memory data management beyond main memory, International
+ *      Conference on Data Engineering (ICDE), 185-196, 2018,
+ *      doi:10.1109/ICDE.2018.00026
+ * \see A. Alhomssi, V. Leis, Contention and space management in B-trees,
+ *      Conference on Innovative Data Systems Research (CIDR), 2021
+ * \see P.-V. Khuong, P. Morin, Array layouts for comparison-based
+ *      searching, ACM Journal of Experimental Algorithmics 22, 1.3:1-1.3:39,
+ *      2017, doi:10.1145/3053370
+ * \see S. Chen, P. B. Gibbons, T. C. Mowry, Improving index performance
+ *      through prefetching, International Conference on Management of Data
+ *      (SIGMOD), 235-246, 2001, doi:10.1145/375663.375688
  * \see A. Srivastava, T. Brown, Elimination (a,b)-trees with fast, durable
  *      updates, Symposium on Principles and Practice of Parallel
  *      Programming (PPoPP), 416-430, 2022, doi:10.1145/3503221.3508441
@@ -138,7 +184,10 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
-#include "ADS/concurrent/impl/OwnedEpochs.tpp"
+#include "ADS/Modification.h"
+#include "ADS/concurrent/EpochReclaim.h"
+#include "ADS/concurrent/Reclaim.h"
+#include "ADS/memory/Prefetch.h"
 
 #include <algorithm>
 #include <atomic>
@@ -162,12 +211,18 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 /// an ordered MAP shared by threads: the B+-tree with optimistic lock
-/// coupling of Leis et al., its nodes merged on erasure and reclaimed by
-/// epochs
+/// coupling of Leis et al., its leaves linked, its nodes merged on erasure
+/// and reclaimed by the epochs of the policy R, each handle a subject of
+/// the policy P
 template< class K , class V , class Less = std::less< K > ,
-	  std::size_t B = 1024 >
+	  std::size_t B = 4096 ,
+	  reclamation_policy R = FraserEpochs< 64 > , class P = NoObservers >
 class ConcurrentBTreeMap
 {
+
+ static_assert(
+   R::kRegions ,
+   "a policy whose guards protect all that an operation reaches" );
 
  static_assert( std::is_trivially_copyable_v< K > &&
 		  std::is_default_constructible_v< K > ,
@@ -186,10 +241,11 @@ class ConcurrentBTreeMap
  using Key = K;    ///< the type of the keys
  using Value = V;  ///< the type of the values
 
- /// the bytes of a node taken by its header
- static constexpr std::size_t kHeader = 32;
+ /// the bytes of a node taken by its header, with the link of a leaf (or
+ /// the last child of an internal node)
+ static constexpr std::size_t kHeader = 40;
 
- /// the pairs of a leaf, \f$ L = ( B - 32 ) / ( |K| + |V| ) \f$, between 4
+ /// the pairs of a leaf, \f$ L = ( B - 40 ) / ( |K| + |V| ) \f$, between 4
  /// and 255
  static constexpr int kLeaf = int( std::max< std::size_t >(
    4 , std::min< std::size_t >( 255 , ( B > kHeader ? B - kHeader : 0 ) /
@@ -199,9 +255,18 @@ class ConcurrentBTreeMap
  /// \f$ I = ( B - 40 ) / ( |K| + |\mathit{void}\,*| ) \f$, between 4 and
  /// 255
  static constexpr int kInner = int( std::max< std::size_t >(
-   4 ,
-   std::min< std::size_t >( 255 , ( B > kHeader + 8 ? B - kHeader - 8 : 0 ) /
+   4 , std::min< std::size_t >( 255 , ( B > kHeader ? B - kHeader : 0 ) /
 				      ( sizeof( K ) + sizeof( void * ) ) ) ) );
+
+ /// an insertion of a key, the key its handle
+ using Inserted = mod::Inserted< K , K , V >;
+ /// an erasure of a key, with its value
+ using Erased = mod::Erased< K , K , V >;
+ /// a change of the value of a key
+ using Assigned = mod::Assigned< K , V >;
+ /// the events of a handle: a key inserted or erased with its value, its
+ /// value changed
+ using modifications = mod::list< Inserted , Erased , Assigned >;
 
  /// what a handle counted of its operations, for comparisons that do not
  /// time: the restarts, the splits, the merges and the shares of nodes
@@ -227,8 +292,10 @@ class ConcurrentBTreeMap
  /// \pre no handle is alive
  ~ConcurrentBTreeMap();
 
- /// a handle for one thread, on a record of the epochs of its own
- [[nodiscard]] Handle handle( void );
+ /// a handle for one thread, on a record of the domain of its own, with
+ /// the static observers `o...` of its subject
+ template< class... O >
+ [[nodiscard]] Handle handle( O &... o );
 
  /// the number of the pairs; with no operation running
  [[nodiscard]] std::size_t size( void ) const;
@@ -241,7 +308,7 @@ class ConcurrentBTreeMap
 
  /// the nodes retired and not yet freed; with no operation running
  [[nodiscard]] std::size_t retired( void ) const {
-  return( f_epochs.pending() );
+  return( f_domain.pending() );
   }
 
  /// f( k , v ) called on each pair in the order of the keys; with no
@@ -260,9 +327,12 @@ class ConcurrentBTreeMap
  static constexpr std::uint64_t kObsolete = 1;  ///< unlinked
  static constexpr std::uint64_t kLocked = 2;    ///< the lock
 
- /// the header of a node: its link of the epochs, its version, the number
- /// of its keys and its kind
- struct Node : detail::EpochLink
+ /// the record of a thread on the domain, and its guards
+ using Local = typename R::template Local< 0 >;
+
+ /// the header of a node: its link of the reclamation, its version, the
+ /// number of its keys and its kind
+ struct Node : Retirable
  {
   std::atomic< std::uint64_t > version{ 0 };  ///< lock, obsolete, count
   std::atomic< int > count{ 0 };              ///< the keys held
@@ -271,11 +341,13 @@ class ConcurrentBTreeMap
   explicit Node( bool l );
   };
 
- /// a leaf: its keys and its values, in the order of the keys
+ /// a leaf: the next leaf in the order of the keys (nil for the last),
+ /// its keys and its values, in the order of the keys
  struct alignas( 64 ) Leaf : Node
  {
-  std::atomic< K > key[ kLeaf ];    ///< the keys
-  std::atomic< V > value[ kLeaf ];  ///< their values
+  std::atomic< Leaf * > next{ nullptr };  ///< the next leaf
+  std::atomic< K > key[ kLeaf ];          ///< the keys
+  std::atomic< V > value[ kLeaf ];        ///< their values
 
   Leaf( void ) : Node( true ) { }
   };
@@ -290,8 +362,8 @@ class ConcurrentBTreeMap
   Inner( void ) : Node( false ) { }
   };
 
- /// the free of the node p, by its kind
- static void destroy( detail::EpochLink * p ) noexcept;
+ /// the address of the node p, or its free by its kind and nil
+ static void * destroy( Retirable * p , Retirable::Op op ) noexcept;
 
  /// the free of the subtree of n
  static void destroyTree( Node * n ) noexcept;
@@ -312,10 +384,12 @@ class ConcurrentBTreeMap
  [[nodiscard]] static int count( const Node * n );
 
  /// the number of the keys of a[ 0 .. n - 1 ] smaller than k, or not
- /// greater than k if Strict, by a binary search without branches
+ /// greater than k if Strict, by a binary search without branches that
+ /// prefetches the two places of its next probe, and, once down to a line
+ /// of keys, the values of those places in v (if not nil)
  template< bool Strict >
- [[nodiscard]] int place( const std::atomic< K > * a , int n ,
-			  const K & k ) const;
+ [[nodiscard]] int place( const std::atomic< K > * a , int n , const K & k ,
+			  const std::atomic< V > * v = nullptr ) const;
 
  /// the version of n, read once its lock is free, and true; false if n
  /// is obsolete
@@ -334,14 +408,16 @@ class ConcurrentBTreeMap
  static void unlockObsolete( Node * n );
 
  /// the subtree of n checked: its keys within ( lo , hi ], the leaves at
- /// the depth d; the depth of its leaves in depth, -1 if broken
+ /// the depth d, each linked to the next one met; the depth of its leaves
+ /// in depth, -1 if broken, and the last leaf met in last
  [[nodiscard]] bool consistent( const Node * n , const K * lo , const K * hi ,
-				int d , int & depth ) const;
+				int d , int & depth ,
+				const Leaf *& last ) const;
 
  Less f_less;  ///< the order of the keys
  alignas( 64 ) std::atomic< Node * > f_root;
  ///< the root
- mutable detail::OwnedEpochs f_epochs;  ///< the epochs and their records
+ mutable typename R::Domain f_domain;  ///< the epochs and their records
 
  };  // end( class ConcurrentBTreeMap )
 
@@ -350,15 +426,33 @@ class ConcurrentBTreeMap
 /*--------------------------------------------------------------------------*/
 
 /// the access of one thread to a `ConcurrentBTreeMap`: its record of the
-/// epochs, a spare node of each kind for its splits, and its counts
-template< class K , class V , class Less , std::size_t B >
-class ConcurrentBTreeMap< K , V , Less , B >::Handle
+/// domain, a spare node of each kind for its splits, its counts, and the
+/// subject of its observers
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+class ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle
 {
 
 /*--------------------------------------------------------------------------*/
  public:
- /// the record moved, the other handle left without one
- Handle( Handle && o ) noexcept;
+ /// the subject of the observers of the handle
+ using Subject = typename P::template bind< modifications , Handle >;
+
+ class Pin;
+
+ /// the record moved, the other handle left without one; with a subject
+ /// that can be moved (that of `NoObservers`)
+ /// \pre no pin of o lives
+ Handle( Handle && o ) noexcept
+  requires( std::is_move_constructible_v< Subject > )
+     : f_m( o.f_m ) , f_l( std::move( o.f_l ) ) ,
+       f_leaf( std::exchange( o.f_leaf , nullptr ) ) ,
+       f_inner( std::exchange( o.f_inner , nullptr ) ) ,
+       f_read( std::move( o.f_read ) ) , f_c( o.f_c ) ,
+       f_sub( std::move( o.f_sub ) ) {
+  ADS_PRE( o.f_pins == 0 );
+  }
 
  /// no copy, since a record has one owner
  Handle( const Handle & ) = delete;
@@ -367,7 +461,7 @@ class ConcurrentBTreeMap< K , V , Less , B >::Handle
  /// no assignment, since a record has one owner
  Handle & operator=( Handle && ) = delete;
 
- /// the record given back to the map, the spare nodes freed
+ /// the record given back to the domain, the spare nodes freed
  ~Handle();
 
  /// inserts the pair \f$ ( k , x ) \f$ if \f$ k \f$ is not in the map, and
@@ -484,69 +578,120 @@ class ConcurrentBTreeMap< K , V , Less , B >::Handle
  [[nodiscard]] bool contains( K k ) { return( find( k ).has_value() ); }
 
  /// the pair of the least key not smaller than \f$ k \f$, nothing if
- /// there is none; linearizable at the first of the checks of its line 10
+ /// there is none; linearizable at the first of the checks of its line 9
  ///
  /// In pseudocode (beyond the book), with the notation of `insert()`
- /// above:
+ /// above and \f$ l.\mathit{next} \f$ the leaf that follows \f$ l \f$:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{lowerBound}( k ) \cr
  /// 2 & \quad \textbf{loop}\quad \triangleright\ \text{a restart comes
  ///     back here} \cr
- /// 3 & \qquad x \gets k;\ \mathit{strict} \gets \mathit{false};\ P
- ///     \gets \emptyset \cr
+ /// 3 & \qquad \text{descend to the leaf } l \text{ of } k \text{ as in }
+ ///     \mathrm{insert} \text{, with its version } w;\ P \gets \emptyset \cr
  /// 4 & \qquad \textbf{loop} \cr
- /// 5 & \qquad\quad \text{descend to the leaf } l \text{ of } x \text{ as
- ///     in } \mathrm{insert} \text{ (by } | \{ j : n.k[ j ] \le x \} |
- ///     \text{ if } \mathit{strict} \text{), with its version } w \cr
- /// 6 & \qquad\quad f \gets \text{the key } n.k[ i ] \text{ of the last
- ///     node passed with } i < |n| \text{, or } \infty \cr
- /// 7 & \qquad\quad e \gets \text{the first pair of } l \text{ of key }
- ///     \ge x \text{ (} > x \text{ if } \mathit{strict} \text{)};
- ///     \ \mathrm{check}( l , w );\ P \gets P \cup \{ ( l , w ) \} \cr
- /// 8 & \qquad\quad \textbf{if}\ e \ne \mathrm{nil}\ \textbf{or}\ f =
- ///     \infty\ \textbf{then break} \cr
- /// 9 & \qquad\quad x \gets f;\ \mathit{strict} \gets \mathit{true} \cr
- /// 10 & \qquad \mathrm{check}( m , w_m ) \text{ for each } ( m , w_m )
+ /// 5 & \qquad\quad e \gets \text{the first pair of } l \text{ of key }
+ ///     \ge k;\ \textbf{if}\ e = \mathrm{nil}\ \textbf{then}\ l' \gets
+ ///     l.\mathit{next};\ w' \gets \mathrm{stable}( l' ) \cr
+ /// 6 & \qquad\quad \mathrm{check}( l , w );\ P \gets P \cup \{ ( l , w )
+ ///     \} \cr
+ /// 7 & \qquad\quad \textbf{if}\ e \ne \mathrm{nil}\ \textbf{or}\ l' =
+ ///     \mathrm{nil}\ \textbf{then break} \cr
+ /// 8 & \qquad\quad ( l , w ) \gets ( l' , w' ) \cr
+ /// 9 & \qquad \mathrm{check}( m , w_m ) \text{ for each } ( m , w_m )
  ///     \in P\quad \triangleright\ \text{the linearization point at the
  ///     first} \cr
- /// 11 & \qquad \textbf{return}\ e
+ /// 10 & \qquad \textbf{return}\ e
  /// \end{array}}
  /// \f]
+ /// where the checks of the line 9 are made only when \f$ |P| > 1 \f$,
+ /// since with one leaf the check of the line 6 is the last one.
  [[nodiscard]] std::optional< std::pair< K , V > > lowerBound( K k );
 
  /// the pair of the least key greater than \f$ k \f$, nothing if there is
- /// none; as `lowerBound()`, starting strict
+ /// none; as `lowerBound()`, by the keys \f$ > k \f$
  [[nodiscard]] std::optional< std::pair< K , V > > upperBound( K k );
 
  /// f( k , v ) called on the pairs of key not smaller than `from`, in the
  /// order of the keys, until f returns false (when it returns a bool) or
- /// the pairs end; the number of the calls. Each leaf is read as one state
- /// of it, before f is called on its pairs, so that f may call the handle
+ /// the pairs end; the number of the calls. The pairs are copied out of a
+ /// leaf in runs of at most \f$ W = 16 \f$, each checked before f is
+ /// called on it, under one pin of the handle, so that f may call the
+ /// handle
+ ///
+ /// In pseudocode (beyond the book, the link of the leaves after Lehman
+ /// and Yao), with the notation of `lowerBound()` above:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{scan}( x , f ) \cr
+ /// 2 & \quad \mathit{strict} \gets \mathit{false} \cr
+ /// 3 & \quad \textbf{loop}\quad \triangleright\ \text{a restart comes
+ ///     back here} \cr
+ /// 4 & \qquad \text{descend to the leaf } l \text{ of } x \text{ (by the
+ ///     keys } > x \text{ if } \mathit{strict} \text{), with its version }
+ ///     w \cr
+ /// 5 & \qquad i \gets \text{the place in } l \text{ of the first key }
+ ///     \ge x \text{ (} > x \text{ if } \mathit{strict} \text{)} \cr
+ /// 6 & \qquad \textbf{loop} \cr
+ /// 7 & \qquad\quad Q \gets \text{the pairs } i , \ldots , \min( i + W ,
+ ///     |l| ) - 1 \text{ of } l \cr
+ /// 8 & \qquad\quad \textbf{if}\ i + |Q| = |l|\ \textbf{then}\ l' \gets
+ ///     l.\mathit{next};\ w' \gets \mathrm{stable}( l' ) \cr
+ /// 9 & \qquad\quad \mathrm{check}( l , w ) \cr
+ /// 10 & \qquad\quad \textbf{for}\ ( k , v ) \in Q\ \textbf{do}
+ ///     \ f( k , v );\ ( x , \mathit{strict} ) \gets ( k , \mathit{true}
+ ///     )\quad \triangleright\ \text{stop if } f \text{ says so} \cr
+ /// 11 & \qquad\quad \textbf{if}\ i + |Q| < |l|\ \textbf{then}\ i \gets
+ ///     i + |Q| \cr
+ /// 12 & \qquad\quad \textbf{else if}\ l' = \mathrm{nil}\ \textbf{then}
+ ///     \ \textbf{return} \cr
+ /// 13 & \qquad\quad \textbf{else}\ ( l , w , i ) \gets ( l' , w' , 0 )
+ /// \end{array}}
+ /// \f]
+ /// where a failed check, or \f$ l' \f$ obsolete, restarts from the last
+ /// key handed to f; the next leaf is prefetched with the run that ends
+ /// a leaf.
  template< class F >
  std::size_t scan( K from , F && f );
 
  /// what the handle counted so far
  [[nodiscard]] const Counts & counts( void ) const { return( f_c ); }
 
+ /// the subject, for `ADS::batch()`
+ [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
+ /// the subject
+ [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
+
+ /// attaches the observer \f$ o \f$ and gives its number
+ /// \pre no batch is open
+ template< class O >
+ int attach( O & o )
+  requires( Subject::dynamic )
+ {
+  return( f_sub.attach( o ) );
+  }
+
+ /// detaches the observer number \f$ \mathit{id} \f$
+ /// \pre it is attached, no batch is open
+ void detach( int id )
+  requires( Subject::dynamic )
+ {
+  f_sub.detach( id );
+  }
+
 /*--------------------------------------------------------------------------*/
  private:
  friend class ConcurrentBTreeMap;
 
- /// the handle of m on the record r
- Handle( ConcurrentBTreeMap & m , detail::OwnedEpochs::Record * r )
-     : f_m( &m ) , f_r( r ) { }
+ /// the handle of m on a record of its domain, with the static observers
+ /// o...
+ template< class... O >
+ explicit Handle( ConcurrentBTreeMap & m , O &... o )
+     : f_m( &m ) , f_l( m.f_domain ) , f_sub( o... ) { }
 
- /// the span of an operation: the epoch announced, then left
- struct Guard
- {
-  Handle & h;  ///< the handle
-
-  explicit Guard( Handle & x ) : h( x ) { h.f_m->f_epochs.enter( *h.f_r ); }
-  ~Guard() { detail::OwnedEpochs::leave( *h.f_r ); }
-  Guard( const Guard & ) = delete;
-  Guard & operator=( const Guard & ) = delete;
-  };
+ /// e told to the observers, if someone wants it
+ template< class E >
+ void tell( const E & e );
 
  /// the insertion or, if Assign, the assignment of ( k , x )
  template< bool Assign >
@@ -562,27 +707,73 @@ class ConcurrentBTreeMap< K , V , Less , B >::Handle
  /// the three, then let go
  void rebalance( Inner * n , int j , Node * a , Node * b );
 
- /// the leaf whose range holds x (keys >= x, or > x if Strict), its
- /// version, and the upper bound of its range in f if any (bounded);
- /// false for a restart
+ /// the leaf whose range holds x (keys >= x, or > x if Strict), and its
+ /// version; false for a restart
  template< bool Strict >
- bool leafOf( const K & x , Leaf *& l , std::uint64_t & w , K & f ,
-	      bool & bounded );
+ bool leafOf( const K & x , Leaf *& l , std::uint64_t & w );
+
+ /// the next leaf of l, of version w, in nx, nil if none, with its
+ /// version in u, prefetched, read by the coupling on the link; false for
+ /// a restart (l changed, or the next leaf obsolete)
+ static bool nextOf( const Leaf * l , std::uint64_t w , Leaf *& nx ,
+		     std::uint64_t & u );
 
  /// the first pair of key >= k (> k if Strict), all the leaves read
  /// checked again at the end
  template< bool Strict >
  std::optional< std::pair< K , V > > bound( const K & k );
 
- ConcurrentBTreeMap * f_m;           ///< the map
- detail::OwnedEpochs::Record * f_r;  ///< the record, nil once moved
- Leaf * f_leaf = nullptr;            ///< a spare leaf
- Inner * f_inner = nullptr;          ///< a spare internal node
+ ConcurrentBTreeMap * f_m;   ///< the map
+ Local f_l;                  ///< the record
+ Leaf * f_leaf = nullptr;    ///< a spare leaf
+ Inner * f_inner = nullptr;  ///< a spare internal node
  std::vector< std::pair< const Node * , std::uint64_t > > f_read;
  ///< the leaves read by a bound, with their versions
- Counts f_c;  ///< the counts
+ Counts f_c;                                      ///< the counts
+ int f_pins = 0;                                  ///< the pins open
+ std::optional< typename Local::Guard > f_guard;  ///< the announce
+ ADS_NO_UNIQUE_ADDRESS Subject f_sub;             ///< the observers
 
  };  // end( class ConcurrentBTreeMap::Handle )
+
+/*--------------------------------------------------------------------------*/
+/*------------------ CLASS ConcurrentBTreeMap::Handle::Pin -----------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a span of the operations of a handle under one announce of the epoch:
+/// the first pin of the handle announces it, the operations made while a
+/// pin lives announce nothing of their own, and the last pin to end
+/// leaves the epoch; pins nest, and every operation opens one
+template< class K , class V , class Less , std::size_t B ,
+	  reclamation_policy R ,
+	  class P >
+class ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle::Pin
+{
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// the epoch announced on the record of h, if no pin of h is open
+ explicit Pin( Handle & h ) : f_h( h ) {
+  if( f_h.f_pins++ == 0 )
+   f_h.f_guard.emplace( f_h.f_l );
+  }
+
+ /// no copy, since a pin is one span of the handle
+ Pin( const Pin & ) = delete;
+ /// no assignment, since a pin is one span of the handle
+ Pin & operator=( const Pin & ) = delete;
+
+ /// the epoch left, if this is the last pin of the handle
+ ~Pin() {
+  if( --f_h.f_pins == 0 )
+   f_h.f_guard.reset();
+  }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ Handle & f_h;  ///< the handle
+
+ };  // end( class ConcurrentBTreeMap::Handle::Pin )
 
 /*--------------------------------------------------------------------------*/
 

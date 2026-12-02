@@ -763,6 +763,16 @@ if (ADS_BENCHMARKS)
                        $<TARGET_OBJECTS:ads-fastbcc-authors>)
         target_compile_definitions(bench-parallel PRIVATE ADS_HAS_FASTBCC)
     endif ()
+    # the BTreeOLC of Leis et al. in the case omap, from the directory of
+    # BTreeOLC.h of index-microbench ADS_BTREEOLC, as BTREEOLC of the
+    # makefile
+    set(ADS_BTREEOLC "" CACHE PATH
+        "the directory of BTreeOLC.h of index-microbench")
+    if (ADS_BTREEOLC)
+        target_compile_definitions(bench-parallel PRIVATE ADS_HAS_BTREEOLC)
+        target_include_directories(bench-parallel SYSTEM
+                                   PRIVATE ${ADS_BTREEOLC})
+    endif ()
     target_link_libraries(bench-parallel PRIVATE Threads::Threads)
     target_link_libraries(bench-runtime PRIVATE Threads::Threads)
     if (OpenMP_CXX_FOUND)
