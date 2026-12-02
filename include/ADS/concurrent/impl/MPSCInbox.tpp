@@ -17,182 +17,268 @@
 namespace ADS
 {
 
-/// the owner of the running thread, which at the end of the thread frees
-/// the blocks it holds and closes its stack given back
-template< class T >
-class MPSCInbox< T >::Home
+namespace detail
 {
- public:
- Home( void ) : f_owner( new Owner ) { }
 
- ~Home() {
-  Owner * o = f_owner;
-  // the cells never used count as taken; a block all given out is left
-  // to its consumers
-  if( o->cur && ( o->used < kCells ) ) {
-   const std::size_t u = kCells - o->used;
-   if( o->cur->taken.fetch_add( u , std::memory_order_acq_rel ) + u == kCells )
-    destroy( o->cur );
-   }
-  for( Block * b :
-       { o->spare ,
-	 o->given.exchange( closed() , std::memory_order_acquire ) } )
-   while( b ) {
-    Block * n = b->spare;
-    destroy( b );
-    b = n;
-    }
-  if( o->refs.fetch_sub( 1 , std::memory_order_acq_rel ) == 1 )
-   delete o;
-  }
-
- Home( const Home & ) = delete;
- Home & operator=( const Home & ) = delete;
-
- [[nodiscard]] Owner & owner( void ) { return( *f_owner ); }
-
- private:
- Owner * f_owner;
+/// the indices of the threads that push into the inboxes: the next one
+/// never given out and those given back, under a lock taken once per thread
+struct InboxIndices
+{
+ std::mutex m;                     ///< the lock
+ std::size_t next = 0;             ///< the first index never given out
+ std::vector< std::size_t > free;  ///< the indices given back
  };
 
-template< class T >
-typename MPSCInbox< T >::Owner & MPSCInbox< T >::owner( void )
+/// the indices, never destroyed, since a thread may end after the statics
+inline InboxIndices & inboxIndices( void )
 {
- static thread_local Home h;
- return( h.owner() );
+ static InboxIndices * r = new InboxIndices;
+ return( *r );
  }
 
-template< class T >
-typename MPSCInbox< T >::Block * MPSCInbox< T >::fresh( Owner & o )
+/// a new index, the smallest given back if any; the lock orders the pushes
+/// of the thread that gave it back before those of the thread that takes it
+inline std::size_t inboxTakeIndex( void )
 {
- Block * b = o.spare;
- if( ! b )
-  b = o.given.exchange( nullptr , std::memory_order_acquire );
- if( b ) {
-  o.spare = b->spare;
-  b->taken.store( 0 , std::memory_order_relaxed );
-  return( b );
+ InboxIndices & r = inboxIndices();
+ std::lock_guard< std::mutex > g( r.m );
+ if( r.free.empty() ) {
+  ADS_PRE( r.next < ( std::size_t( 1 ) << 16 ) );
+  return( r.next++ );
   }
- o.refs.fetch_add( 1 , std::memory_order_relaxed );
- return( new Block( &o ) );
+ const auto i = std::min_element( r.free.begin() , r.free.end() );
+ const std::size_t t = *i;
+ *i = r.free.back();
+ r.free.pop_back();
+ return( t );
  }
 
-template< class T >
-void MPSCInbox< T >::destroy( Block * b )
-{
- Owner * o = b->owner;
- delete b;
- if( o->refs.fetch_sub( 1 , std::memory_order_acq_rel ) == 1 )
-  delete o;
- }
+/// the index of the running thread, none until its first push
+inline thread_local std::size_t t_inboxIndex = std::size_t( -1 );
+/// whether the index of the running thread has been given back
+inline thread_local bool t_inboxGone = false;
 
-template< class T >
-void MPSCInbox< T >::release( Block * b , std::size_t k )
+/// the index of the running thread, given back when the thread ends
+class InboxTicket
 {
- if( b->taken.fetch_add( k , std::memory_order_acq_rel ) + k != kCells )
-  return;
- Owner * o = b->owner;  // all taken: back to the owner, if it runs
- Block * top = o->given.load( std::memory_order_relaxed );
- do {
-  if( top == closed() ) {
-   destroy( b );
-   return;
+ public:
+ InboxTicket( void ) : f_index( inboxTakeIndex() ) { }
+
+ ~InboxTicket() {
+  t_inboxIndex = std::size_t( -1 );
+  t_inboxGone = true;
+  InboxIndices & r = inboxIndices();
+  std::lock_guard< std::mutex > g( r.m );
+  r.free.push_back( f_index );
+  }
+
+ InboxTicket( const InboxTicket & ) = delete;
+ InboxTicket & operator=( const InboxTicket & ) = delete;
+
+ [[nodiscard]] std::size_t index( void ) const { return( f_index ); }
+
+ private:
+ std::size_t f_index;
+ };
+
+/// the index of the running thread, taken at its first call; a thread whose
+/// index was given back takes one that it keeps
+inline std::size_t inboxIndex( void )
+{
+ if( t_inboxIndex == std::size_t( -1 ) ) [[unlikely]] {
+  if( t_inboxGone )
+   t_inboxIndex = inboxTakeIndex();
+  else {
+   static thread_local InboxTicket k;
+   t_inboxIndex = k.index();
    }
-  b->spare = top;
-  } while( ! o->given.compare_exchange_weak( top , b ,
-					     std::memory_order_release ,
-					    std::memory_order_relaxed ) );
+  }
+ return( t_inboxIndex );
  }
 
-template< class T >
-template< class G , class F >
-void MPSCInbox< T >::drain( Cell * c , G && count , F && f )
+}  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
+
+template< class T , std::size_t B >
+typename MPSCInbox< T , B >::Lane * MPSCInbox< T , B >::lane( std::size_t t )
 {
- Cell * r = nullptr;  // the stack reversed, the order of sending
- std::size_t m = 0;
- while( c ) {
-  Cell * n = c->next;
-  c->next = r;
-  r = c;
-  c = n;
-  ++m;
+ auto & d = f_dir[ t / kChunk ];
+ std::atomic< Lane * > * c = d.load( std::memory_order_acquire );
+ if( ! c ) [[unlikely]] {  // a new chunk, unless another thread put one
+  auto * n = new std::atomic< Lane * >[ kChunk ] { };
+  if( d.compare_exchange_strong( c , n , std::memory_order_acq_rel ,
+				 std::memory_order_acquire ) )
+   c = n;
+  else
+   delete[] n;
   }
- count( m );
- Block * run = nullptr;  // the block of the last cells, and their number
- std::size_t k = 0;
- while( r ) {
-  Cell * n = r->next;
-  if( r->home != run ) {
-   if( run )
-    release( run , k );
-   run = r->home;
-   k = 0;
+ // only the threads of the index t write the place, one after the other
+ Lane * l = c[ t % kChunk ].load( std::memory_order_relaxed );
+ if( ! l ) [[unlikely]] {
+  l = new Lane;
+  c[ t % kChunk ].store( l , std::memory_order_relaxed );
+  l->nextLane = f_lanes.load( std::memory_order_relaxed );
+  while( ! f_lanes.compare_exchange_weak(
+    l->nextLane , l , std::memory_order_release ,
+    std::memory_order_relaxed ) ) {
    }
-  T * v = r->value();
-  f( *v );
-  v->~T();
-  ++k;
-  r = n;
   }
- if( run )
-  release( run , k );
+ return( l );
+ }
+
+template< class T , std::size_t B >
+typename MPSCInbox< T , B >::Block * MPSCInbox< T , B >::fresh( Lane & l )
+{
+ Block * n = l.spare;
+ if( ! n )
+  n = l.given.exchange( nullptr , std::memory_order_acquire );
+ if( n ) {
+  l.spare = n->spare;
+  n->next.store( nullptr , std::memory_order_relaxed );
+  return( n );
+  }
+ return( new Block );
+ }
+
+template< class T , std::size_t B >
+void MPSCInbox< T , B >::giveBack( Lane & l , Block * b )
+{
+ b->spare = l.given.load( std::memory_order_relaxed );
+ while( ! l.given.compare_exchange_weak(
+   b->spare , b , std::memory_order_release , std::memory_order_relaxed ) ) {
+  }
+ }
+
+template< class T , std::size_t B >
+template< class F >
+void MPSCInbox< T , B >::drain( Lane & l , std::size_t s , F && f )
+{
+ Block * b = l.out;
+ std::size_t h = l.at , g = l.got;
+ while( g < s ) {
+  if( h == B ) {  // all taken: the next block, linked before its messages
+   Block * n = b->next.load( std::memory_order_acquire );
+   giveBack( l , b );
+   b = n;
+   h = 0;
+   }
+  const std::size_t e = std::min( B , h + ( s - g ) );
+  g += e - h;
+  for( ; h < e ; ++h ) {
+   T * v = b->at( h );
+   f( *v );
+   v->~T();
+   }
+  }
+ l.out = b;
+ l.at = h;
+ l.got = g;
+ }
+
+template< class T , std::size_t B >
+template< class F >
+void MPSCInbox< T , B >::takeAll( F && f )
+{
+ bool waited = false;  // at most one wait for a batch per take
+ for( Lane * l = f_lanes.load( std::memory_order_acquire ) ; l ;
+      l = l->nextLane ) {
+  std::size_t s = l->sent.load( std::memory_order_seq_cst );
+  if( l->streaming && ( s - l->got < want ) && ! waited ) {
+   // a few messages, and the last take found some: the producer writes
+   // on, and the consumer waits a moment for a batch rather than take
+   // from it the lines it is writing at each message
+   waited = true;
+   for( int i = 0 ; i < pauses ; ++i )
+    detail::spinPause();
+   s = l->sent.load( std::memory_order_seq_cst );
+   }
+  const std::size_t before = l->got;
+  drain( *l , s , f );
+  if( ! l->idle.load( std::memory_order_seq_cst ) ) {
+   // found empty: the flag first, then a last look, so that a message
+   // sent meanwhile is either seen here or makes its producer notify
+   l->idle.store( true , std::memory_order_seq_cst );
+   drain( *l , l->sent.load( std::memory_order_seq_cst ) , f );
+   }
+  l->streaming = l->got > before;
+  }
  }
 
 /*--------------------------------------------------------------------------*/
 
-template< class T >
-MPSCInbox< T >::~MPSCInbox()
+template< class T , std::size_t B >
+MPSCInbox< T , B >::~MPSCInbox()
 {
- drain(
-   f_top.load( std::memory_order_acquire ) , []( std::size_t ) { } ,
-   []( T & ) { } );
- }
-
-template< class T >
-void MPSCInbox< T >::push( T v )
-{
- Owner & o = owner();
- if( ( ! o.cur ) || ( o.used == kCells ) ) {
-  o.cur = fresh( o );
-  o.used = 0;
+ for( auto & c : f_dir )
+  delete[] c.load( std::memory_order_acquire );
+ for( Lane * l = f_lanes.load( std::memory_order_acquire ) ; l ; ) {
+  drain( *l , l->sent.load( std::memory_order_acquire ) , []( T & ) { } );
+  for( Block * b = l->out ; b ; ) {
+   Block * n = b->next.load( std::memory_order_acquire );
+   delete b;
+   b = n;
+   }
+  for( Block * s : { l->spare , l->given.load( std::memory_order_acquire ) } )
+   while( s ) {
+    Block * n = s->spare;
+    delete s;
+    s = n;
+    }
+  Lane * n = l->nextLane;
+  delete l;
+  l = n;
   }
- Cell * c = &o.cur->cells[ o.used ];
- ::new( c->raw ) T( std::move( v ) );
- ++o.used;
- // the top read into a variable of its own: once pushed, the cell is the
- // consumer's, which may take it and write its link at once
- Cell * top = f_top.load( std::memory_order_relaxed );
- do
-  c->next = top;
- while( ! f_top.compare_exchange_weak( top , c , std::memory_order_release ,
-				       std::memory_order_relaxed ) );
- if( ! top )  // the first of a batch: the consumer may sleep
-  f_wait.notify();
  }
 
-template< class T >
-std::size_t MPSCInbox< T >::takeInto( std::vector< T > & out )
+template< class T , std::size_t B >
+void MPSCInbox< T , B >::push( T v )
 {
- Cell * c = f_top.exchange( nullptr , std::memory_order_acquire );
+ Lane & l = *lane( detail::inboxIndex() );
+ Block * b = l.in;
+ std::size_t p = l.pos;
+ if( p == B ) [[unlikely]] {  // full: a block given back, or a new one,
+  Block * n = fresh( l );     // linked after it
+  b->next.store( n , std::memory_order_release );
+  l.in = b = n;
+  p = 0;
+  }
+ ::new( b->slot( p ) ) T( std::move( v ) );
+ l.pos = p + 1;
+ // the count and the flag both sequentially consistent: a consumer that
+ // raised the flag and then missed this message is seen here
+ l.sent.store( l.sent.load( std::memory_order_relaxed ) + 1 ,
+	       std::memory_order_seq_cst );
+ if( l.idle.load( std::memory_order_seq_cst ) ) {
+  l.idle.store( false , std::memory_order_seq_cst );
+  f_wait.notify();
+  }
+ }
+
+template< class T , std::size_t B >
+std::size_t MPSCInbox< T , B >::takeInto( std::vector< T > & out )
+{
  const std::size_t before = out.size();
- drain(
-   c , [ & ]( std::size_t m ) { out.reserve( before + m ); } ,
-   [ & ]( T & v ) { out.push_back( std::move( v ) ); } );
+ takeAll( [ & ]( T & v ) { out.push_back( std::move( v ) ); } );
  return( out.size() - before );
  }
 
-template< class T >
-std::vector< T > MPSCInbox< T >::take( void )
+template< class T , std::size_t B >
+std::vector< T > MPSCInbox< T , B >::take( void )
 {
  std::vector< T > out;
  takeInto( out );
  return( out );
  }
 
-template< class T >
-bool MPSCInbox< T >::empty( void ) const
+template< class T , std::size_t B >
+bool MPSCInbox< T , B >::empty( void ) const
 {
- return( f_top.load( std::memory_order_acquire ) == nullptr );
+ for( Lane * l = f_lanes.load( std::memory_order_acquire ) ; l ;
+      l = l->nextLane )
+  if( l->sent.load( std::memory_order_acquire ) != l->got )
+   return( false );
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

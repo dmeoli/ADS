@@ -823,6 +823,56 @@ ADS_TEST( "parallel-numeric-index" )
   } );
  }
 
+// the merge-based products of SpmvSplit::merge against the sequential
+// ones, on integers in doubles, whose sums are exact in any order: a matrix
+// of rows of lengths from a power law, one whose single row holds all the
+// nonzeros, one of many empty rows around a long one, a single column, and
+// matrices just above the threshold of the parallel product; each also as
+// a SellMatrix, and the rows of int indices
+ADS_TEST( "parallel-spmv-merge" )
+{
+ std::mt19937_64 g( 13 );
+ auto value = [ & ] { return( double( std::int64_t( g() % 201 ) - 100 ) ); };
+ std::vector< CsrMatrix > M;
+ std::vector< BasicCsrMatrix< double , int > > MI;
+ auto add = [ & ]( std::size_t m , std::size_t n , auto length ) {
+  std::vector< CsrMatrix::Triplet > T;
+  for( std::size_t i = 0 ; i < m ; ++i )
+   for( std::size_t e = length( i ) ; e > 0 ; --e )
+    T.emplace_back( i , g() % n , value() );
+  M.emplace_back( m , n , T );
+  MI.emplace_back( m , n , T );
+  };
+ std::uniform_real_distribution< double > u( 0 , 1 );
+ add( 20000 , 20000 , [ & ]( std::size_t ) {  // a power law
+  return( std::min< std::size_t >(
+    5000 , std::size_t( 4 * std::pow( 1 - u( g ) , -2.0 / 3 ) ) ) );
+  } );
+ add( 1 , 70000 , []( std::size_t ) { return( 70000 ); } );  // one row
+ add( 40000 , 300 , []( std::size_t i ) {  // empty rows around a long one
+  return( i == 20000 ? 60000 : i % 7 == 0 ? 1 : 0 );
+  } );
+ add( 40000 , 1 , []( std::size_t ) { return( 1 ); } );  // one column
+ for( std::size_t m : { 16383 , 16384 , 16385 } )         // m + nnz near 2^15
+  add( m , 1000 , []( std::size_t i ) { return( i % 2 ); } );
+ onEach( [ & ]( auto & ex ) {
+  for( std::size_t t = 0 ; t < M.size() ; ++t ) {
+   const CsrMatrix & A = M[ t ];
+   std::vector< double > x( A.cols() );
+   for( auto & v : x )
+    v = value();
+   const auto y = A.multiply( x );
+   CHECK( multiply( ex , A , x , SpmvSplit::merge ) == y );
+   CHECK( multiply( ex , A , x , SpmvSplit::rows ) == y );
+   CHECK( multiply( ex , MI[ t ] , x , SpmvSplit::merge ) == y );
+   const SellMatrix<> S( A );
+   const SellMatrix< 8 > S8( A , 1 );
+   CHECK( multiply( ex , S , x , SpmvSplit::merge ) == y );
+   CHECK( multiply( ex , S8 , x , SpmvSplit::merge ) == y );
+   }
+  } );
+ }
+
 // the visit in breadth and the components against a sequential visit by a
 // queue: a graph with no arc, a path (one level per node: the visit stays
 // from the top down), a star (one level with all the nodes: from the

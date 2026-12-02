@@ -144,13 +144,14 @@ its operations, which the following sections prove one by one.
 `ADS/concurrent`, the threads they admit, their progress and the cost of
 their operations; $m$ is the number of the pairs of a queue or of a heap,
 $n$ that of the elements of the union-find or of the queues of the
-MultiQueue, and $k$ that of the messages taken at once.
+MultiQueue, $k$ that of the messages taken at once and $\ell$ that of the
+lanes of an inbox.
 
 | Structure | Threads | Progress | Cost of an operation |
 |---|---|---|---|
 | `SPSCQueue` | one producer, one consumer | wait-free | $O( 1 )$, no read-modify-write |
 | `MPSCQueue` | many producers, one consumer | wait-free push but for the allocation of a block | $O( 1 )$ amortized, no read-modify-write but per block |
-| `MPSCInbox` | many producers, one consumer | lock-free push but for the allocation of a block, lock-free take | one CAS per push; per take, one exchange, a fetch-and-add per run of messages of one block, a CAS per block given back, and $O( k )$ |
+| `MPSCInbox` | many producers, one consumer | wait-free push but for the allocation of a block, the first push of a thread (a lock) and that of a lane, lock-free take | a sequentially consistent store per push, no read-modify-write but per block; per take, $O( k + \ell )$ and a CAS per block given back |
 | `MPMCQueue` | many producers, many consumers | lock-free but for a thread stopped between claim and publication | one CAS per operation without contention |
 | `WorkStealingDeque` | one owner, many thieves | wait-free calls, a steal may fail (abort); retried steals lock-free | $O( 1 )$ amortized for the owner, a CAS only on the last item; one per steal |
 | `ConcurrentUnionFind` | any | lock-free | $O( \log_{2 + m / n} n )$ amortized on one thread |
@@ -462,37 +463,70 @@ their pushes.
 
 ## 24.4 Queues of many producers or of many consumers {#sec-24-4}
 
-`MPSCInbox` is the "simplest" of the queues of many producers, e.g., the
-inbox of a worker of a parallel search, into which the other workers send
-their messages. A producer pushes a cell on a stack by a loop of
-$\mathrm{CAS}( \mathit{top} , \mathit{next} , \mathit{cell} )$ (the stack of
-[Treiber 1986](Z-bibliography.md#ref-treiber1986)). Its consumer takes all
-the stack at once, by $\mathrm{exchange}( \mathit{top} , \mathbf{nil} )$,
-and reverses it; the messages of each producer thus come out in the order
-in which it sent them ([Figure 24.4](24-concurrent.md#fig-24-4)), and the
-consumer never competes with the producers on single items. The cells come
-from blocks of 64 that each producing thread owns, and a producer takes the
-cells of its block in order, with no atomic operation. A consumer adds to a
-count of the block the messages it has taken from it, by one fetch-and-add
-per run of messages of the block, and the one that brings the count to 64
-gives the block back to its owner, by a compare-and-swap on a stack that the
-owner empties by an exchange when it needs a block; a producer in a steady
-state thus makes no allocation. Hence `take()` costs one exchange however
-many messages there are, a fetch-and-add per run and a loop of
-compare-and-swap per block given back, and $O( k )$ time for the $k$
-messages taken (cf. [Lemma 24.3](24-concurrent.md#lem-24-3)). Also, a push
-wakes
-a sleeping consumer only when it finds the stack empty, since the pushes
-onto a stack that is not empty are taken with the one that found it empty.
-This inbox suits the messages that usually come in bursts.
+`MPSCInbox` is the queue of many producers that asks least of them, e.g.,
+the inbox of a worker of a parallel search, into which the other workers send
+their messages: any thread may push, with no handle, and its consumer takes
+all the messages waiting at once. It is built on the lanes of `MPSCQueue`,
+which it gives to the threads by itself (as the "implicit producers" of the
+queue of [Desrochers 2014](Z-bibliography.md#ref-desrochers2014)). A thread,
+at its first push into any inbox, takes a small *index* from a list shared by
+all the inboxes, under a lock, and gives it back when it ends; an inbox keeps
+a directory of its lanes by index, two levels of 256 pointers each, and a
+thread that finds no lane at its index makes one, links it to the list of
+the lanes by a compare-and-swap (the push of [Treiber
+1986](Z-bibliography.md#ref-treiber1986)), and keeps it for all its pushes.
+A thread that later takes the same index takes over the lanes of that index
+in every inbox, which the lock of the indices makes safe, since it orders
+the pushes of the thread that gave the index back before those of the thread
+that takes it. A lane is a list of blocks of $B$ places ($B = 64$ by default)
+written in order by its producer, which publishes the number $s$ of the
+messages it has sent so far; the consumer, which keeps the number $g$ of
+those it has taken, moves out the messages $g , \ldots , s - 1$ in the order
+of sending, block after block, and gives each block back to the lane as soon
+as it has passed it, as in `MPSCQueue` ([Figure
+24.4](24-concurrent.md#fig-24-4)). Hence a producer writes no line that
+another producer writes, a message takes $\mathrm{sizeof}( T )$ bytes with no
+link, and the consumer reads the messages once, in the order of the memory.
 
-![Figure 24.4. The stack of an `MPSCInbox` before and after `push(d)`, whose compare-and-swap links the new cell above the top it read, and after `take()`, which exchanges the top with nil and returns the messages reversed, in the order of sending.](../figures/concurrent-inbox.svg){#fig-24-4}
+We remark that a stack of Treiber of the messages, pushed by a
+compare-and-swap on its top and taken whole by an exchange, would be simpler,
+and it gives the same order per producer once the stack taken is reversed;
+its costs, however, grow with the backlog. Each push is then a
+read-modify-write on the one line of the top, shared by all the producers,
+and each message carries its link. Furthermore, when the producers outrun the
+consumer, a take gets the whole backlog, newest first, and walks it twice (to
+reverse it and to move the messages out) through memory that grows with it,
+while no block can be reused before the walk ends. Thus, once the backlog no
+longer fits the caches, every message costs a few misses. The lanes instead
+read each message once, sequentially, and a block given back as soon as it is
+passed is the next that its producer fills, while it is still in the caches.
+Fetch-and-add on a shared index is the other known road, the one of the
+queues of [Morrison and Afek 2013](Z-bibliography.md#ref-morrison2013), of
+[Yang and Mellor-Crummey 2016](Z-bibliography.md#ref-yang2016) and of
+[Romanov and Koval 2023](Z-bibliography.md#ref-romanov2023), which serve
+many consumers too; with one consumer, however, the lanes need no
+read-modify-write on a shared line at all.
+
+![Figure 24.4. The lanes of an `MPSCInbox` of blocks of 4 places, found in its directory by the indices 0 and 3 of their threads: the first has sent 7 messages and the consumer has taken 5 of them, having passed and given back the first block; the second has been found empty by the consumer, which has raised its flag.](../figures/concurrent-inbox.svg){#fig-24-4}
+
+A push wakes a sleeping consumer only when the consumer found its lane empty
+at its last look. The consumer, when it finds a lane empty and its flag
+$\mathit{idle}$ down, raises the flag and then reads $s$ once more; a
+producer, after publishing $s$, reads the flag and, only when it is raised,
+lowers it and calls `notify()` of the event count of
+[§24.10](24-concurrent.md#sec-24-10). Both $s$ and the flag are sequentially
+consistent, and therefore a burst of messages costs one notification (a
+fence) instead of one per message. Finally, a take that follows one that
+found messages in a lane and finds fewer than $\min( B , 64 )$ there waits
+once for a batch, as `MPSCQueue` does, since a consumer that looks again at
+once, right behind its producer, would take from it the lines it is writing.
+This inbox suits the messages that come in bursts as well as a stream.
 
 Its public members are
 
 ```cpp
 // declarations of <ADS/concurrent/MPSCInbox.h>
-template< class T >
+template< class T , std::size_t B = 64 >
 class MPSCInbox
 {
  public:
@@ -507,83 +541,103 @@ class MPSCInbox
 where `takeInto()` appends the messages of `take()` to a vector that keeps
 its room from call to call, and `waitTake()` is the `take()` that sleeps
 until a message comes, on the event count of
-[§24.10](24-concurrent.md#sec-24-10).
+[§24.10](24-concurrent.md#sec-24-10); only the consumer calls `empty()`,
+which reads the counts of the lanes.
 
 <span id="alg-24-3"></span>**Algorithm 24.3.** The push and the take of
-`MPSCInbox` ([Treiber 1986](Z-bibliography.md#ref-treiber1986)).
+`MPSCInbox` (the lanes of [Desrochers
+2014](Z-bibliography.md#ref-desrochers2014) on the list of bounded buffers
+of [Aldinucci et al. 2012](Z-bibliography.md#ref-aldinucci2012), linked by
+the push of [Treiber 1986](Z-bibliography.md#ref-treiber1986)).
 
 --8<-- "generated/MPSCInbox-push.pseudo.md"
 
 --8<-- "generated/MPSCInbox-take.pseudo.md"
 
-<span id="lem-24-3"></span>**Lemma 24.3.** *Let the cells of a stack of
-Treiber be pushed one at a time, by a compare-and-swap whose new value is a
-cell of the pushing thread, and be taken only all at once, by an exchange;
-and let the cells come from blocks given back to their owner as in
-`MPSCInbox`. Then (i) the ABA problem does not occur: each successful push
-links its cell above the true top, and each take returns all the cells
-pushed before it that are not yet taken; (ii) the owner writes a cell again
-only after the consumer that took it has moved its message out and read its
-link, and a cell is never in two stacks at once; (iii) the push and the take
-are lock-free (the push but for the allocation of a block), and a take of
-$k$ cells costs one exchange, at most one fetch-and-add per run of cells of
-one block in the order of sending (hence at most $k$), one loop of
-compare-and-swap per block that it gives back, and $O( k )$ time besides.*
+<span id="lem-24-3"></span>**Lemma 24.3.** *Let a stack be pushed only by a
+compare-and-swap whose new value is a cell of the pushing thread, and be
+emptied only all at once, by an exchange (the list of the lanes of
+`MPSCInbox` and of `MPSCQueue`, never emptied, and their stacks of the
+blocks given back). Then (i) the ABA problem does not occur: each successful
+push links its cell above the true top, and each exchange returns all the
+cells pushed before it and not yet taken. Furthermore, in `MPSCInbox`, (ii)
+the takes return each message sent once, those of each sender in the order
+of sending, and a block is written again only after the consumer has moved
+out its messages and read its link; (iii) no wake-up is lost: if the
+consumer sleeps in `waitTake()` while a message is waiting, the push of that
+message calls `notify()` after the consumer announced itself; (iv) a push
+costs $O( 1 )$ time, a sequentially consistent store and the read of the
+flag, and no read-modify-write but an exchange when its block is full (none
+when its lane has a spare block), the lock of the indices at the first push
+of a thread, and, at the first push of a lane, the allocation and the loop
+of compare-and-swap that links it; a take costs
+$O( k + \ell )$ time for the $k$ messages taken and the $\ell$ lanes, and
+one loop of compare-and-swap per block given back.*
 
 *Proof.* (i) We recall that the ABA problem needs a compare-and-swap whose
 expected value was read before the cell it names was removed and put back.
-Here the only compare-and-swap on $\mathit{top}$ is that of a push, whose
-expected value is the top read by the pusher. If it succeeds, the top is
-that value at that instant, whatever happened in between (e.g., a take,
-then pushes that brought the top back to the same address after a reuse of
-the cell); the cell becomes the new top above the cell that is really
-there, since a push never reads the successor of the top. No cell is ever
-popped singly. An exchange is one atomic step, and the cells it returns are
-those of the pushes that precede it in the order of the modifications of
-$\mathit{top}$. Finally, a push publishes its cell with release and the take
-reads the top with acquire, and therefore the contents of the cells are
-seen.
+Here the only compare-and-swap on the top is that of a push, whose expected
+value is the top read by the pusher. If it succeeds, the top is that value
+at that instant, whatever happened in between (e.g., an exchange, then
+pushes that brought the top back to the same address after a reuse of the
+cell); the cell becomes the new top above the cell that is really there,
+since a push never reads the successor of the top. No cell is ever popped
+singly. An exchange is one atomic step, and the cells it returns are those
+of the pushes that precede it in the order of the modifications of the top.
+Finally, a push publishes its cell with release and the exchange reads the
+top with acquire, and therefore the contents of the cells are seen.
 
-(ii) The owner gives out each cell of a block once per use of the block,
-in order, and each cell given out is pushed onto one inbox and taken by
-one take (or by the destructor of the inbox); a thread that ends adds to
-the count the cells it never gave out. The consumer reverses the cells it
-took before it moves any message, reads the link of each cell before it
-moves the message of that cell, and adds a run to the count only after the
-last message of the run is moved out and destroyed. Hence the count of a
-block reaches 64 once per use, at the fetch-and-add that adds its last
-cells. These fetch-and-adds are read-modify-writes, with acquire and
-release, of one atomic object, and each of them therefore reads the value
-of the one before it in the order of the modifications; hence all the
-accesses of the consumers to the cells of the block happen before the last
-fetch-and-add. Its thread pushes the block on the stack `given` of the
-owner by a compare-and-swap with release, and the owner takes the stack by
-an exchange with acquire before it writes a cell of the block again; the
-accesses of the consumers thus happen before the next writes of the owner.
-A block that the owner fills is a new one or one that it took back from
-`given`, and a cell taken by an exchange is no
-longer reachable from $\mathit{top}$; hence a cell is in one stack at most,
-and a reused cell is pushed as a new one, as in (i). The stack `given` is a
-stack of Treiber too, pushed by compare-and-swap and emptied whole by an
-exchange, and (i) holds for it; once its owner has ended, its top is a value
-that no block has, and the consumer that brings a count to 64 then frees
-the block instead of pushing it.
+(ii) The lane of an index is written by one thread at a time: by the thread
+that holds the index, and by the next one only after the first has given the
+index back, under the lock that the next one takes, so that the writes of
+the first happen before those of the next. Each lane is thus a queue of one
+producer and one consumer, as a lane of `MPSCQueue`, whose count is $s$: a
+push writes its message (and, at a full block, the link to the next block,
+with release) before it publishes $s$, and a take reads $s$ before the
+messages, with an order at least as strong as acquire, so that by [Lemma
+24.1](24-concurrent.md#lem-24-1) the consumer sees the messages
+$g , \ldots , s - 1$ whole and the links of the blocks they lie in. It moves
+them out in the order of the places, which is the order of sending, sets
+$g \gets s$, and gives a block back by a compare-and-swap with release only
+after it has moved out all its messages and read its link; the producer
+takes the blocks given back by an exchange with acquire before it writes
+them, and by (i) a block is in one stack at most. Hence no message is
+taken twice or lost, and no place is written while the consumer reads it.
 
-(iii) The compare-and-swap of a push fails only if the top changed after
-the pusher read it, i.e., only if another push or a take succeeded in
-between, and that of a block given back fails only if another block was
-given back to the same owner or the owner took its stack in between; hence
-some thread completes an operation at each failure. The exchange and the
-fetch-and-adds never fail, and the reversal and the moves touch only the
-$k$ cells taken, which no other thread can reach any more. The cells are
-gone through in the order of sending, with one fetch-and-add each time the
-block changes and once at the end, and a block can be given back only at
-one of these fetch-and-adds, which gives the cost. $\square$
+(iii) Let the consumer sleep in `waitTake()` while the message $x$ of the
+lane $\ell$ waits. Before sleeping it announced itself to the event count
+and then ran a take that missed $x$; since all the reads and writes of $s$
+and of $\mathit{idle}$ are sequentially consistent, they lie in a single
+total order $S$ consistent with the order of each thread, and the read of
+$s$ that missed $x$ precedes in $S$ the publication of $x$, and hence the
+read of the flag by the producer of $x$. In that take the consumer either
+raised the flag and then read $s$, or read the flag after $s$ and found it
+raised. In the first case the raising follows the announcement and precedes
+the read of the producer; in the second the last write of the flag before
+the read of the consumer is a raising (only the consumer raises it, in an
+earlier take), and a lowering that follows it in $S$ follows that read, and
+hence the announcement. In both cases the producer of $x$ reads the flag
+either raised, and then calls `notify()`, or lowered by a push of $\ell$
+that follows the announcement and called `notify()` after lowering it.
+Hence a `notify()` follows the announcement of the consumer, and by the
+argument of [§24.10](24-concurrent.md#sec-24-10) it wakes the consumer,
+whose next take sees $x$ or repeats the argument.
+
+(iv) A push finds its lane by two loads, writes its message and publishes
+$s$; its only read-modify-writes are the exchange that takes the blocks given
+back, when its block is full and its spare stack empty, and the loop that
+links a new lane, which fails only when another lane was linked in between,
+and is therefore lock-free. A take reads $s$ and the flag of each of the
+$\ell$ lanes, moves out its $k$ messages, and gives each block passed back by
+a loop of compare-and-swap that fails only when the producer took the stack
+in between. $\square$
 
 The same argument holds for the list of the lanes of `MPSCQueue` and for
-its stacks of blocks given back. A push is not wait-free, however, since a
-pusher may lose every round to other pushers, and for the same reason
-neither is a take that gives a block back.
+its stacks of blocks given back. A push of `MPSCInbox` is wait-free but for
+the allocation of a block, the first push of its thread, which takes the
+lock of the indices, and its first push into the inbox, whose link may lose
+every round to the other new lanes; a take is lock-free, since giving a
+block back may lose to the producer that takes the stack.
 
 `MPMCQueue` is the bounded queue of many producers and many consumers of
 [Vyukov 2010](Z-bibliography.md#ref-vyukov2010), on a circular vector of $c$
@@ -3001,7 +3055,7 @@ skiplist of [§24.12](24-concurrent.md#sec-24-12). In them a thread that
 has unlinked a node cannot free it at once, since another thread may have
 reached it just before and may still read it. The queues of the earlier
 sections avoid the problem by construction (the blocks of `MPSCQueue` and
-`MPSCInbox` go back to their producer, and the places of `MPMCQueue` are
+`MPSCInbox` go back to their lane, and the places of `MPMCQueue` are
 never freed), while `WorkStealingDeque` and `ConcurrentFlatTable` keep the
 vectors they replace until they are destroyed, which costs less than the
 vector in use. A list of nodes, however, may hold any number of them over
@@ -3742,8 +3796,11 @@ We take the queue of one producer and one consumer from [Lamport
 caches from [Lee et al. 2010](Z-bibliography.md#ref-lee2010) and from B-Queue
 ([Wang et al. 2013](Z-bibliography.md#ref-wang2013)). Our lanes of blocks
 recycled are those of the unbounded queues of FastFlow ([Aldinucci et al.
-2012](Z-bibliography.md#ref-aldinucci2012)), and the stack of the inbox is
-that of [Treiber 1986](Z-bibliography.md#ref-treiber1986). The bounded
+2012](Z-bibliography.md#ref-aldinucci2012)), the lanes that the inbox gives
+to each thread by itself are the implicit producers of [Desrochers
+2014](Z-bibliography.md#ref-desrochers2014), and the lists of the lanes and of
+the blocks given back are stacks of [Treiber
+1986](Z-bibliography.md#ref-treiber1986). The bounded
 queue of many producers and consumers is that of [Vyukov
 2010](Z-bibliography.md#ref-vyukov2010), which [Nikolaev
 2019](Z-bibliography.md#ref-nikolaev2019) made lock-free in the strict
@@ -3845,9 +3902,10 @@ Each exercise names the test of the library that solves it (run it with
 2. Realize an unbounded queue of many producers and one consumer in which
    the producers never write a common word, and bound the blocks that a
    lane keeps. Test: `engineered_queues.mpsc-queue`.
-3. Realize an inbox of many producers whose consumer takes all the messages
-   by one atomic operation, in the order of sending of each producer, and
-   explain why the ABA problem cannot occur. Test:
+3. Realize an inbox of many producers, with no handle, whose consumer takes
+   all the messages waiting at once, in the order of sending of each
+   producer, and that wakes a sleeping consumer with one notification per
+   burst; explain why no wake-up is lost. Test:
    `engineered.mpsc-inbox`.
 4. Realize a bounded queue of many producers and many consumers with one
    compare-and-swap per operation, and find the step at which a stopped

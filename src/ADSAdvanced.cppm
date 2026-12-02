@@ -624,6 +624,9 @@ using ADS::spanningForest;
 using ADS::multisequenceSplit;
 using ADS::multiwayMerge;
 
+// parallel/ParallelNumeric.h
+using ADS::SpmvSplit;
+
 // parallel/ParallelPrimitives.h
 using ADS::countingSort;
 using ADS::filter;

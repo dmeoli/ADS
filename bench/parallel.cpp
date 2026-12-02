@@ -26,8 +26,9 @@
  *   __gnu_parallel::stable_multiway_merge and the parallel merge of tlx);
  * - the products of sparse matrices of 10^5 and 10^6 rows by a vector,
  *   8 nonzeros per row or rows of lengths from a power law (CsrMatrix
- *   and SellMatrix against loops on the rows of oneTBB, OpenMP and
- *   ParlayLib and the product of Eigen on OpenMP), per nonzero;
+ *   and SellMatrix, by whole rows and on the merge path, against loops on
+ *   the rows of oneTBB, OpenMP and ParlayLib and the product of Eigen on
+ *   OpenMP), per nonzero;
  * - the products of dense matrices of 1024 and 2048 (gemm against
  *   OpenBLAS and Eigen on OpenMP), per multiplication;
  * - the visit in breadth from the node of largest degree and the connected
@@ -1132,6 +1133,12 @@ void sparse( const std::vector< std::size_t > & sizes , int r , unsigned seed ,
     } );
    onExecutorsW( S , X , "ADS::SellMatrix" , [ & ]( auto & ex ) {
     ADS::multiply( ex , L , x.data() , y.data() );
+    } );
+   onExecutorsW( S , X , "ADS::CsrMatrix merge" , [ & ]( auto & ex ) {
+    ADS::multiply( ex , A , x.data() , y.data() , ADS::SpmvSplit::merge );
+    } );
+   onExecutorsW( S , X , "ADS::SellMatrix merge" , [ & ]( auto & ex ) {
+    ADS::multiply( ex , L , x.data() , y.data() , ADS::SpmvSplit::merge );
     } );
    if( threads == 1 ) {
     addW( S , "seq" , "ADS::CsrMatrix (sequential)" ,

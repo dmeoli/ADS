@@ -764,7 +764,10 @@ jobs:
   # as bench/run.sh runs it; the case hash runs once on 2 threads at its
   # sizes, a table whose counts differ prints -1, and the rows of the
   # Inserter of ConcurrentFlatTable and of boost::concurrent_flat_map must
-  # be there whole
+  # be there whole; the case spmv runs once, on rows of equal lengths and
+  # from a power law, with the products by whole rows and on the merge
+  # path; and the queues between threads of bench/concurrent.cpp run once
+  # on small sizes by the makefile, against moodycamel at a fixed commit
   bench-parallel:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -845,6 +848,38 @@ jobs:
           w='ADS::ConcurrentFlatTable (keys only, Inserter)'
           test "$(awk -F'\t' -v w="$w" 'NF == 5 && $4 == w' make.tsv |
                   wc -l)" -eq 12
+      - name: bench-parallel by CMake, the case spmv
+        run: |
+          set -o pipefail
+          build/bench-parallel -r 1 -t 4 -b spmv | tee spmv.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' spmv.tsv
+          for s in uniform powerlaw; do
+            for w in 'ADS::CsrMatrix merge' 'ADS::SellMatrix merge'; do
+              awk -F'\t' -v s="$s" -v w="$w" '$2 == s && index($4, w) == 1
+                      { n++ } END { exit n == 0 }' spmv.tsv
+            done
+          done
+      - name: bench-concurrent by the makefile, against moodycamel
+        run: |
+          set -o pipefail
+          git clone --quiet https://github.com/cameron314/concurrentqueue.git \
+              "$RUNNER_TEMP/moodycamel"
+          git -C "$RUNNER_TEMP/moodycamel" checkout --quiet \
+              f8ea55c7e889fe9ba009eee166283ea24a531001
+          rwq=https://github.com/cameron314/readerwriterqueue.git
+          git clone --quiet "$rwq" "$RUNNER_TEMP/rwq"
+          git -C "$RUNNER_TEMP/rwq" checkout --quiet \
+              07abad57d6dfb95926f29498318d566161603278
+          make -j2 BUILD=build-make \
+               MOODYCAMEL="$RUNNER_TEMP/moodycamel $RUNNER_TEMP/rwq" \
+               build-make/bench-concurrent
+          build-make/bench-concurrent -r 1 10000 100000 | tee queues.tsv
+          for w in 'ADS::MPSCInbox' 'moodycamel::ConcurrentQueue' \
+                   'ADS::MPSCQueue'; do
+            test "$(awk -F'\t' -v w="$w" '$1 == "mpsc" && $4 == w' \
+                    queues.tsv | wc -l)" -eq 2
+          done
 
   # the succinct benchmark by the makefile, on sdsl-lite, sux and pasta at
   # fixed commits (sdsl-lite and sux by OPT, the bit_vector of pasta with

@@ -487,7 +487,8 @@ NUMERICFLAGS = $(if $(HURCHALLA),-DADS_HAS_HURCHALLA \
                $(addprefix -I,$(HURCHALLA))) \
                $(if $(PCG),-DADS_HAS_PCG -I$(PCG))
 CONCURRENTFLAGS = $(if $(RIGTORP),-DADS_HAS_RIGTORP -I$(RIGTORP)) \
-                  $(if $(MOODYCAMEL),-DADS_HAS_MOODYCAMEL -I$(MOODYCAMEL)) \
+                  $(if $(MOODYCAMEL),-DADS_HAS_MOODYCAMEL \
+                  $(addprefix -I,$(MOODYCAMEL))) \
                   $(if $(FOLLY),-DADS_HAS_FOLLY -I$(FOLLY)) \
                   $(if $(XENIUM),-DADS_HAS_XENIUM -I$(XENIUM))
 CGALFLAGS = $(if $(CGAL),-DADS_HAS_CGAL -I$(CGAL) $(if $(GMP),\
