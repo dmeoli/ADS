@@ -779,13 +779,13 @@ removes a container left empty, and turns into an array a bitmap that falls to
 and the search, the insertion and the removal of a Roaring bitmap
 ([Chambi et al. 2016](Z-bibliography.md#ref-chambi2016)).
 
---8<-- "generated/RoaringBitmap-find.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-find.pseudo.md"
 
---8<-- "generated/RoaringBitmap-contains.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-contains.pseudo.md"
 
---8<-- "generated/RoaringBitmap-insert.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-insert.pseudo.md"
 
---8<-- "generated/RoaringBitmap-remove.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-remove.pseudo.md"
 
 The operations of two sets merge the two vectors of the containers by
 their chunks, as in [Algorithm 10.1](10-set.md#alg-10-1), and combine the
@@ -821,11 +821,11 @@ counts of at most 1024 words; `select( i )` gives the item of rank $i$, by
 the same counts, and `lowerBound( x )` an iterator on the first item not
 smaller than $x$.
 
---8<-- "generated/RoaringBitmap-rank.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-rank.pseudo.md"
 
---8<-- "generated/RoaringBitmap-select.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-select.pseudo.md"
 
---8<-- "generated/RoaringBitmap-lowerBound.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-lowerBound.pseudo.md"
 
 We declare it as follows. Besides the members above, `containers()` and
 `bitmaps()` count the containers and those of them that are bitmaps,
@@ -835,21 +835,35 @@ a bitmap container of 5000 even integers.
 
 ```cpp
 // declarations of <ADS/set/RoaringBitmap.h>
-class RoaringBitmap
+template< class E = detail::RoaringEngine , class Policy = NoObservers >
+class BasicRoaringBitmap
 {
  public:
  using Item = std::uint32_t;
+ using Engine = E;
  static constexpr std::uint32_t ARRAY = 4096;
- RoaringBitmap( void ) = default;
- RoaringBitmap( const RoaringBitmap & o );
- RoaringBitmap( const std::uint32_t * a , std::size_t n );
+ using Inserted = mod::Inserted< std::uint32_t , std::uint32_t >;
+ using Erased = mod::Erased< std::uint32_t , std::uint32_t >;
+ using BulkInserted = mod::BulkInserted< std::uint32_t >;
+ using BulkErased = mod::BulkErased< std::uint32_t >;
+ BasicRoaringBitmap( void ) = default;
+ BasicRoaringBitmap( const BasicRoaringBitmap & o );
+ BasicRoaringBitmap( const std::uint32_t * a , std::size_t n );
  bool contains( std::uint32_t x ) const;
  bool insert( std::uint32_t x );
  bool remove( std::uint32_t x );
  std::size_t size( void ) const;
  bool empty( void ) const;
  void clear( void );
- void swap( RoaringBitmap & o ) noexcept;
+ void swap( BasicRoaringBitmap & o ) noexcept;
+ template< class Q >
+ void unionWith( const BasicRoaringBitmap< E , Q > & o );
+ template< class Q >
+ void intersectWith( const BasicRoaringBitmap< E , Q > & o );
+ template< class Q >
+ void differenceWith( const BasicRoaringBitmap< E , Q > & o );
+ template< class Q >
+ void symmetricDifferenceWith( const BasicRoaringBitmap< E , Q > & o );
  std::size_t containers( void ) const;
  std::size_t bitmaps( void ) const;
  std::size_t bytes( void ) const;
@@ -857,11 +871,15 @@ class RoaringBitmap
  void forEach( F && f ) const;
  std::vector< std::uint32_t > items( void ) const;
  std::size_t rank( std::uint32_t x ) const;
- class const_iterator;
+ const E & engine( void ) const;
+ using const_iterator = typename E::const_iterator;
  const_iterator lowerBound( std::uint32_t x ) const;
  const_iterator select( std::size_t i ) const;
  };
-RoaringBitmap setUnion( const RoaringBitmap & A , const RoaringBitmap & B );
+using RoaringBitmap = BasicRoaringBitmap<>;
+template< class E , class P >
+BasicRoaringBitmap< E , P > setUnion( const BasicRoaringBitmap< E , P > & A ,
+				      const BasicRoaringBitmap< E , P > & B );
 // and setIntersection(), setDifference(), setSymmetricDifference() alike
 ```
 
@@ -877,10 +895,46 @@ const std::size_t b = R.bitmaps();        // 1: 5000 > 4096
 It is fair to remark that the library of Roaring has a third form of
 container, for the runs of consecutive integers, and the lazy unions of
 many bitmaps whose counts are computed at the end ([Lemire et al.
-2018](Z-bibliography.md#ref-lemire2018)); we have neither. The
+2018](Z-bibliography.md#ref-lemire2018)); our containers have neither. The
 bitmaps of the other families (WAH, Concise, EWAH) compress runs of words,
 and are reported by [Chambi et al. 2016](Z-bibliography.md#ref-chambi2016)
 to be slower to combine.
+
+**The engines and the changes.** The containers above are the *engine* of
+ADS, `detail::RoaringContainers`, and `RoaringBitmap` is
+`BasicRoaringBitmap< E , Policy >` on the default engine, with no observer.
+With `ADS_ROARING_CROARING` defined to 1 in a program that links CRoaring
+(`ADS_WITH_CROARING`, which the target `ADS::CRoaring` of CMake defines), the
+default engine is instead `detail::CRoaringContainers`, a `roaring_bitmap_t`
+kept by value on which each operation calls the function of CRoaring that does
+it. Since CRoaring has the containers of runs and the kernels of [Lemire et al.
+2018](Z-bibliography.md#ref-lemire2018), it may well be the faster engine for
+the operations of two sets; ours, the one this section describes, stays the
+default, and the library thus needs no other library for its bitmaps. The
+interface, the contracts and the events are the same on both engines, but for
+three counts: on CRoaring `containers()` includes the containers of runs,
+`bitmaps()` does not, and `bytes()` is the sum that CRoaring reports. We
+remark that the engine is part of the type, hence two translation units built
+with different values of the macro cannot share a `RoaringBitmap` by mistake,
+and a program that wants both engines names the one it wants as the first
+parameter.
+
+The changes are told through the policy `Policy` of
+[§1.13](01-introduction.md#sec-1-13), the last parameter, `NoObservers` by
+default, with which each operation compiles to the call of the engine (e.g.,
+`BasicRoaringBitmap< RoaringBitmap::Engine , Dynamic<> >` takes observers at
+run time on the default engine). `Inserted` follows an insertion and `Erased`
+precedes a removal, both only when the set changes; the test of `contains()`
+comes first, hence an observer that refuses the change by `prepare()` finds
+the set as it was. The operations in place with another set (`unionWith()`,
+`intersectWith()`, `differenceWith()` and `symmetricDifferenceWith()`) send
+`BulkErased` with the items that leave, before the operation, and
+`BulkInserted` with those that come, after it. These items are computed by the
+operations of two sets above only when some observer listens; without one, an
+operation in place costs that of the engine. Finally, `clear()` sends
+`Cleared`, a swap (hence an assignment) sends `Rebuilt` to the observers of
+both sets, and a set moved from sends `Cleared` to its observers, whereas a
+copy or a move has no observer.
 
 ## 10.6 Intersections of sorted sequences {#sec-10-6}
 
@@ -1683,24 +1737,31 @@ class CuckooFilter
  };
 ```
 
-**The prefix filter.** `PrefixFilter` is the incremental filter of [Even
-et al. 2022](Z-bibliography.md#ref-even2022), for at most $n$ keys, $n$
-fixed when it is built. Its first level is a table of $m$ *bins*, each a
-pocket dictionary of [Bercea and Even 2020](Z-bibliography.md#ref-bercea2020)
-of 32 bytes (half a line of cache) holding at most $k = 25$ fingerprints;
-its second level, the *spare*, is a blocked filter of Bloom
-([§10.8](10-set.md#sec-10-8)) that takes the fingerprints for which the
-bins have no room. A key with the hash $h$ goes to the bin
-$b = \lfloor h_1 m / 2^{32} \rfloor$, and has the mini-fingerprint
-$x = \lfloor h_0 s / 2^{32} \rfloor$ in $[ 0 , s )$, $s = 25 \cdot 2^8$,
-cut into a quotient $q = \lfloor x / 2^8 \rfloor < 25$ and a remainder
-$r = x \bmod 2^8$. A bin has a header of 50 bits, 6 more bits and a body
-of 25 bytes. Its header writes in unary the number $c_q$ of the remainders
-of each quotient, $1^{c_0} 0 \, 1^{c_1} 0 \cdots 1^{c_{24}} 0$ from the low
-bit. Also, the 6 bits hold the quotient of the largest fingerprint of the bin
-once it has overflowed, and the body holds the remainders in the order of their
-quotients, those of one quotient (its *run*) in increasing order
-([Figure 10.9](10-set.md#fig-10-9)).
+**The prefix filter.** `PrefixFilter` is the incremental filter of [Even et al.
+2022](Z-bibliography.md#ref-even2022), for at most $n$ keys, $n$ fixed when it
+is built. We remark at once that it is deprecated, and that it will be removed
+in the next minor release. The cuckoo filter above takes its place, and it also
+takes removals. With fingerprints of 8 bits it is faster on the benchmark of
+the filters, both to build and to query, in fewer bits per key but at a higher
+rate of false positives than the one below; with fingerprints of 16 bits,
+`CuckooFilter< T , std::uint16_t >`, its rate is the lower one. Until the
+removal, the class is `ADS::detail::PrefixFilter` and `ADS::PrefixFilter` an
+alias of it marked `[[deprecated]]`, hence a program that names it compiles
+with a warning that points to `CuckooFilter`; we describe the filter as it is.
+Its first level is a table of $m$ *bins*, each a pocket dictionary of [Bercea
+and Even 2020](Z-bibliography.md#ref-bercea2020) of 32 bytes (half a line of
+cache) holding at most $k = 25$ fingerprints; its second level, the *spare*, is
+a blocked filter of Bloom ([§10.8](10-set.md#sec-10-8)) that takes the
+fingerprints for which the bins have no room. A key with the hash $h$ goes to
+the bin $b = \lfloor h_1 m / 2^{32} \rfloor$, and has the mini-fingerprint $x =
+\lfloor h_0 s / 2^{32} \rfloor$ in $[ 0 , s )$, $s = 25 \cdot 2^8$, cut into a
+quotient $q = \lfloor x / 2^8 \rfloor < 25$ and a remainder $r = x \bmod 2^8$.
+A bin has a header of 50 bits, 6 more bits and a body of 25 bytes. Its header
+writes in unary the number $c_q$ of the remainders of each quotient, $1^{c_0} 0
+\, 1^{c_1} 0 \cdots 1^{c_{24}} 0$ from the low bit. Also, the 6 bits hold the
+quotient of the largest fingerprint of the bin once it has overflowed, and the
+body holds the remainders in the order of their quotients, those of one
+quotient (its *run*) in increasing order ([Figure 10.9](10-set.md#fig-10-9)).
 
 ![Figure 10.9. A bin of a `PrefixFilter`, with 4 quotients instead of 25 for brevity: the header writes the counts 2, 0, 3, 1 of the runs in unary from the low bit, and the body holds the remainders; the run of the quotient 2 (in color) is the slots $\lbrack z_1 + 1 - 2 , z_2 - 2 )$, $z_q$ the place of the zero of rank $q$ of the header.](../figures/set-prefix.svg){#fig-10-9}
 
@@ -1834,6 +1895,8 @@ class PrefixFilter
  double expectedSpareSize( void ) const;
  double falsePositiveRate( void ) const;
  };
+template< class T , class H = DefaultHash< T > >
+using PrefixFilter = detail::PrefixFilter< T , H >;
 ```
 
 ## 10.10 Static filters {#sec-10-10}
@@ -2065,7 +2128,7 @@ at about 8 bits of fingerprint.
 | `BlockedBloomFilter` | insertions, union | above, by (10.6) | 1 |
 | `SpectralBloomFilter` | insertions, removals, multiplicities | a counter per bit | $r$ |
 | `CuckooFilter` | insertions, removals | $f / \alpha$, $\varepsilon$ by (10.8) | 2 |
-| `PrefixFilter` | insertions, up to $n$ keys | about 11.55, $\varepsilon \approx 0.39$ % | 1, rarely 2 |
+| `PrefixFilter` (deprecated) | insertions, up to $n$ keys | about 11.55, $\varepsilon \approx 0.39$ % | 1, rarely 2 |
 | `BinaryFuseFilter` | static | $1.125 b$, $\varepsilon = 2^{-b}$ | 3 |
 | `RibbonFilter` | static | $r ( 1 + \delta )$, $\varepsilon = 2^{-r}$ | 2 for a key out of $S$ |
 

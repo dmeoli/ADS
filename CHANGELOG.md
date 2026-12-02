@@ -56,6 +56,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bench-parallel on rows of equal lengths and from a power law, run by the
   job bench-parallel of the CI, section 25.8 (Algorithm 25.20, Lemma 25.15)
   and section 17.7 of the manual
+- `BasicRoaringBitmap< E , Policy >` of `set/RoaringBitmap.h`, the Roaring
+  bitmap on the engine `E` with its changes told through the subject policy
+  `Policy` (`RoaringBitmap` is the one with no observer on the default
+  engine, so that its spelling keeps its meaning): `Inserted` by `insert()`
+  and `Erased` by `remove()` only when the set changes, `BulkErased` and
+  `BulkInserted` with the items that leave and come by the new operations
+  in place `unionWith()`, `intersectWith()`, `differenceWith()` and
+  `symmetricDifferenceWith()`, computed only when someone listens,
+  `Cleared` by `clear()` and by a move from the set, and `Rebuilt` by
+  `swap()`; the engines are the containers of ADS, the default, and, with
+  `ADS_ROARING_CROARING` defined to 1 where CRoaring is linked
+  (`ADS_WITH_CROARING`), a bitmap of CRoaring kept by value
+  (`set/impl/CRoaringContainers.h`), behind the same interface; the checks
+  of `test/RoaringChecks.h`, run on the engine of ADS by
+  `ordered.roaring-bitmap` and the new `ordered.roaring-bitmap-events`,
+  and on that of CRoaring by the new
+  `interop_columnar.roaring-engine-croaring`; the cells "ADS::RoaringBitmap
+  on CRoaring" of the part `bitmap` of `bench/sets.cpp`, which the job
+  `bench` of the CI runs on small sizes by CMake and by the makefile; the
+  export in the module `ads.advanced`, section 10.5, appendix C.19 and
+  Table 1.9 of the manual
+- Table 1.7 of the manual, the names whose status differs from the rest of
+  the library: deprecated (`PrefixFilter`, `TinyRankSelect`), on an engine
+  (`RoaringBitmap` on CRoaring, `BigInteger` and `Rational` on GMP,
+  `gemm()` on a CBLAS), frozen with the reference implementation elsewhere
+  (`huffmanCompress()`, `binaryPack()`), and the hazard pointers that will
+  move onto `std::hazard_pointer` (the later tables of chapter 1
+  renumbered); `manual/build/structmap.py` lists in Table 1.5 the aliases
+  of a class of `ADS::detail` of the same header, marked "(deprecated)"
+  when the alias is
 - `Channel` and `channel( s1 , ... , sk )` of `Modification.h`, a batch of
   RAII over several structures: at its close the outermost batch of each
   structure sends its net effect, in the order of the structures, and each
@@ -353,7 +383,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_emitters.emit-queues*`, `engineered_emitters_forest` and
   `engineered_emitters_dict`, the functions of these structures in the check
   of zero cost of `bench/zerocost_asm.cpp`, and section 1.15.5 of the manual
-  (Table 1.8, Lemmas 1.24 to 1.26)
+  (Table 1.9, Lemmas 1.24 to 1.26)
 - the capabilities of the incremental searches on structures of the
   library: `extract( theta , out )` of `IndexedDaryHeap`, `RadixHeap`,
   `DialQueue` and `BucketQueue` (`batch_extract`), `rebase( k )` of
@@ -594,6 +624,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (Desrochers, Morrison and Afek, Yang and Mellor-Crummey, Romanov and
   Koval); the job bench-parallel of the CI runs the case mpsc of
   bench-concurrent against moodycamel::ConcurrentQueue on small sizes
+- the containers of `RoaringBitmap` are the class
+  `detail::RoaringContainers`, the engine of ADS of `BasicRoaringBitmap`,
+  with the same code; the operations of two sets are templates on the
+  engine and the policy, and the pseudocode of the members is extracted as
+  `RoaringBitmap-RoaringContainers-<name>`
+- `huffmanCompress()` and `huffmanDecompress()` of
+  `compression/HuffmanCoder.h`, and the codes of
+  `compression/BinaryPacking.h`, are frozen: their comments and sections
+  21.3 and 21.8 of the manual state that huff0 of FiniteStateEntropy and
+  FastPFor are the reference implementations for production use, and why
+  ADS keeps its own (the book, the internal users such as
+  `limitedHuffmanLengths()` of `RearCoding.h`, the layout that
+  `FastLanes.h` widens); no code changes
+- the comment of `concurrent/HazardPointer.h` and section 24.14 of the
+  manual state that the interface of the domain of the program mirrors
+  `std::hazard_pointer` of C++26 (P2530), and that ADS will move onto the
+  standard one once the compilers that it supports ship it; no code
+  changes
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS
@@ -814,8 +862,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   split or given wider columns, the pseudocode of
   `ConcurrentCuckooTable` included
 
+### Deprecated
+
+- `PrefixFilter`, which will be removed in the next minor release:
+  `CuckooFilter` is faster to build and to query on the benchmark of the
+  filters, its fingerprints of 16 bits reach a lower rate of false
+  positives, and it also takes removals; the class is
+  `detail::PrefixFilter` until then, `ADS::PrefixFilter` an alias of it
+  marked `[[deprecated]]`, and the tests, the benchmarks and the binding of
+  Python (whose docstring says so) use the class itself, so that they
+  compile with no warning; section 10.9 and Table 10.3 of the manual, the
+  theory page and the README say so
+- `TinyRankSelect` and `BasicTinyRankSelect`, which will be removed in the
+  next minor release: `CompactRankSelect` answers every query faster than
+  the flat directory of pasta on the benchmark of the vectors of bits,
+  which they do not, at about 4 times their bits for the rank; the class is
+  `detail::BasicTinyRankSelect` until then, the two names of `ADS` aliases
+  of it marked `[[deprecated]]`, and the tests (the parallel constructors
+  of `engineered_parallel` included) use the class itself; section 22.4
+  and Table 22.2 of the manual, the theory page and the README say so
+
 ### Fixed
 
+- a `RoaringBitmap` moved from is empty, as its comment states, where the
+  defaulted move left it with the count of the items of the set moved
+- the docstring of `rank()` of the `RoaringBitmap` of Python gives the
+  items smaller than $x$, which is what it returns, instead of those not
+  larger
+- `bench-sets` of CMake links `ADS::CRoaring` where it is found, and
+  `bench/sets.cpp` takes CRoaring as a competitor only with
+  `ADS_WITH_CROARING` (which the makefile now defines with
+  `ROARING=<prefix>`), where it took it whenever the header was found and
+  then failed to link under CMake
+- the loop of the labels of `bench/portable.cpp` takes them by reference,
+  which `-Wrange-loop-construct` asked for
 - `bench/run.sh` filters the lines of the benchmarks with a `grep
   --line-buffered` and an `awk` that flushes each line, so that a campaign
   stopped halfway leaves in its file every line printed before the stop,

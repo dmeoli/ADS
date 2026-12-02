@@ -187,11 +187,13 @@ void bindFilters( nb::module_ & m )
  bindInsertions< Cuckoo >( cf );
  bindQueries< Cuckoo >( cf );
 
- using Prefix = ADS::PrefixFilter< Key >;
+ // the class itself, since the alias ADS::PrefixFilter is deprecated
+ using Prefix = ADS::detail::PrefixFilter< Key >;
  nb::class_< Prefix > pf(
    m , "PrefixFilter" ,
    "The prefix filter of Even, Even and Morrison: one line of the cache "
-   "for almost every query." );
+   "for almost every query. Deprecated, to be removed in the next minor "
+   "release: use CuckooFilter." );
  pf.def( nb::init< std::size_t >() , "n"_a , "The filter for n keys." )
    .def_prop_ro( "capacity" , &Prefix::capacity )
    .def_prop_ro( "load" , &Prefix::load )

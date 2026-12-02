@@ -1763,26 +1763,29 @@ library, close the chapter.
 
 ## 1.12 The map of the structures {#sec-1-12}
 
-In [Table 1.4](01-introduction.md#tab-1-4) we give the costs of the
-operations of the realizations of the LIST, of the USet and of the SSet
-that correspond to those of [Morin 2013,
-§1.7](Z-bibliography.md#ref-morin-cpp), as their headers state them and
-their chapters prove them. [Table 1.5](01-introduction.md#tab-1-5) then
-maps each class of the library to the chapter that describes it, one row
-per header, and [Table 1.6](01-introduction.md#tab-1-6) lists by chapter
-the headers that declare functions only. A script,
-`manual/build/structmap.py`, writes the two tables from the headers. It
-lists a class when the class is defined at the scope of the namespace `ADS`, or
-of a namespace nested in it other than `ADS::detail`,
-outside the sections hidden from the API reference, and lists an alias of
-such a class with it (e.g., `UnionFind`, the `DisjointSets` of the default
-parameters). It also checks that each header and class of the tables
-appears in this chapter. The tables leave out the concepts, the
-enumerations and the aliases of plain types, which are described with their
-areas, and the helper structures `AVLTreeNodes`, `JoinTreeNodes`,
-`SearchTreeNodes` and `TreapNodes`, which the trees of chapter
-[8](08-tree.md#ch-8) define in their files `impl/` to hold the operations
-on their nodes.
+In [Table 1.4](01-introduction.md#tab-1-4) we give the costs of the operations
+of the realizations of the LIST, of the USet and of the SSet that correspond to
+those of [Morin 2013, §1.7](Z-bibliography.md#ref-morin-cpp), as their headers
+state them and their chapters prove them. [Table
+1.5](01-introduction.md#tab-1-5) then maps each class of the library to the
+chapter that describes it, one row per header, and [Table
+1.6](01-introduction.md#tab-1-6) lists by chapter the headers that declare
+functions only. Finally, [Table 1.7](01-introduction.md#tab-1-7) gives the few
+names whose status differs from that of the rest of the library: those that are
+deprecated, those that run on the engine of another library behind the
+interface of ADS, and those that are kept as they are, with the reference
+implementation for production use elsewhere. A script,
+`manual/build/structmap.py`, writes the two tables from the headers. It lists a
+class when the class is defined at the scope of the namespace `ADS`, or of a
+namespace nested in it other than `ADS::detail`, outside the sections hidden
+from the API reference, and lists an alias of such a class with it (e.g.,
+`UnionFind`, the `DisjointSets` of the default parameters). It also checks that
+each header and class of the tables appears in this chapter. The tables leave
+out the concepts, the enumerations and the aliases of plain types, which are
+described with their areas, and the helper structures `AVLTreeNodes`,
+`JoinTreeNodes`, `SearchTreeNodes` and `TreapNodes`, which the trees of chapter
+[8](08-tree.md#ch-8) define in their files `impl/` to hold the operations on
+their nodes.
 
 <span id="tab-1-4"></span>**Table 1.4.** The costs of the realizations of the
 LIST, of the USet and of the SSet that correspond to those of [Morin 2013,
@@ -1968,9 +1971,9 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `set/HashMultiset.h` | base | `HashMultiset` | [10](10-set.md#ch-10) |
 | `set/LinkedHashSet.h` | base | `LinkedHashSet` | [10](10-set.md#ch-10) |
 | `set/ListSet.h` | base | `ListSet` | [10](10-set.md#ch-10) |
-| `set/PrefixFilter.h` | advanced | `PrefixFilter` | [10](10-set.md#ch-10) |
+| `set/PrefixFilter.h` | advanced | `PrefixFilter` (deprecated) | [10](10-set.md#ch-10) |
 | `set/RibbonFilter.h` | advanced | `RibbonFilter` | [10](10-set.md#ch-10) |
-| `set/RoaringBitmap.h` | advanced | `RoaringBitmap` | [10](10-set.md#ch-10) |
+| `set/RoaringBitmap.h` | advanced | `BasicRoaringBitmap`, `RoaringBitmap` | [10](10-set.md#ch-10) |
 | `set/SortedIntersection.h` | base | `PermutedBuckets` | [10](10-set.md#ch-10) |
 | `set/SortedListSet.h` | base | `SortedListSet` | [10](10-set.md#ch-10) |
 | `set/SpaceEfficientSortedSet.h` | base | `SpaceEfficientSortedSet` | [10](10-set.md#ch-10) |
@@ -2084,7 +2087,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `succinct/PartitionedEliasFano.h` | advanced | `PartitionedEliasFano` | [22](22-succinct.md#ch-22) |
 | `succinct/RRRBitVector.h` | advanced | `RRRBitVector` | [22](22-succinct.md#ch-22) |
 | `succinct/RankSelect.h` | base | `RankSelectOptions`, `BasicRankSelect`, `RankSelect`, `LazyRankSelect` | [22](22-succinct.md#ch-22) |
-| `succinct/TinyRankSelect.h` | advanced | `BasicTinyRankSelect`, `TinyRankSelect` | [22](22-succinct.md#ch-22) |
+| `succinct/TinyRankSelect.h` | advanced | `BasicTinyRankSelect` (deprecated), `TinyRankSelect` (deprecated) | [22](22-succinct.md#ch-22) |
 | `succinct/WaveletMatrix.h` | advanced | `WaveletMatrix` | [22](22-succinct.md#ch-22) |
 | `external/BlockBTree.h` | base | `BlockBTree` | [23](23-external.md#ch-23) |
 | `external/BlockStore.h` | base | `BlockStore` | [23](23-external.md#ch-23) |
@@ -2158,6 +2161,23 @@ only, by chapter.
 | [23](23-external.md#ch-23) | `external/ExternalSorting.h`, `external/ListRanking.h`, `interop/cereal/Cereal.h` |
 | [25](25-parallel.md#ch-25) | `parallel/Affinity.h`, `parallel/Farm.h`, `parallel/ParallelBiconnectivity.h`, `parallel/ParallelGraph.h`, `parallel/ParallelGreedy.h`, `parallel/ParallelMerge.h`, `parallel/ParallelNumeric.h`, `parallel/ParallelPrimitives.h`, `parallel/ParallelShortestPaths.h`, `parallel/ParallelSort.h`, `parallel/ParallelText.h`, `parallel/Scratch.h` |
 | [26](26-distributed.md#ch-26) | `distributed/DistributedSort.h` |
+
+<span id="tab-1-7"></span>**Table 1.7.** The names whose status differs from
+that of the rest of the library: deprecated (to be removed in the next minor
+release, with the name to use instead), on an engine (the engine of another
+library behind the same interface, with the macro that chooses it), or frozen
+(kept as they are, with the reference implementation for production use).
+
+| Names | Header | Status | Instead, or the engine |
+|-------------------|-------------------|------------------------|-------------------|
+| `PrefixFilter` | `set/PrefixFilter.h` | deprecated | `CuckooFilter` ([§10.9](10-set.md#sec-10-9)) |
+| `TinyRankSelect`, `BasicTinyRankSelect` | `succinct/TinyRankSelect.h` | deprecated | `CompactRankSelect` ([§22.4](22-succinct.md#sec-22-4)) |
+| `RoaringBitmap` | `set/RoaringBitmap.h` | on an engine, with `ADS_ROARING_CROARING` = 1 (that of ADS by default) | CRoaring ([§10.5](10-set.md#sec-10-5)) |
+| `BigInteger`, `Rational` | `numeric/BigInteger.h`, `numeric/Rational.h` | on an engine, with `ADS_WITH_GMP` (by default where GMP is found) | GMP ([§C.5](C-libraries.md#sec-C-5)) |
+| `gemm()` | `numeric/DenseMatrix.h` | on an engine, with `ADS_WITH_BLAS` (by default where a CBLAS is found) | a CBLAS ([§C.6](C-libraries.md#sec-C-6)) |
+| `huffmanCompress()`, `huffmanDecompress()` | `compression/HuffmanCoder.h` | frozen | huff0 of FiniteStateEntropy ([§21.3](21-compression.md#sec-21-3)) |
+| `binaryPack()`, `patchedPack()` and their decoders | `compression/BinaryPacking.h` | frozen | FastPFor ([§21.8](21-compression.md#sec-21-8)) |
+| `hazard_pointer`, `make_hazard_pointer()`, `hazard_pointer_obj_base` | `concurrent/HazardPointer.h` | to move onto the standard library once the compilers ship it | `std::hazard_pointer` of C++26 ([§24.14](24-concurrent.md#sec-24-14)) |
 
 ## 1.13 Typed modifications {#sec-1-13}
 
@@ -2552,12 +2572,12 @@ copies before it are skipped and not counted; the additions and the
 decreases are the calls of the prototype, which are the same in both.
 $\square$
 
-[Table 1.7](01-introduction.md#tab-1-7) lists all the names of
+[Table 1.8](01-introduction.md#tab-1-8) lists all the names of
 `Capabilities.h`, with what each one requires or answers; the
 customization points `reserve`, `prefetch` and `insert_bulk`, and the
 object `query`, are in the namespace `ADS`, as the concepts are.
 
-<span id="tab-1-7"></span>**Table 1.7.** The names of `Capabilities.h`:
+<span id="tab-1-8"></span>**Table 1.8.** The names of `Capabilities.h`:
 S marks a syntactic capability (a concept on members), O an opt-in, Q a
 query or its tools, T a type or a customization point; $S$ is a
 structure, $Q$ a queue, $T$ a table of nodes and $G$ a graph.
@@ -3103,18 +3123,20 @@ static_assert( ADS::SlidingAggregate< ADS::SumOf< int > >::kind ==
 ### 1.15.5 The other structures that tell their changes {#sec-1-15-5}
 
 We now list the structures that emit beyond the heap and the array ([Table
-1.8](01-introduction.md#tab-1-8)). Each follows the pattern of
+1.9](01-introduction.md#tab-1-9)). Each follows the pattern of
 [§1.13](01-introduction.md#sec-1-13), i.e., it takes a subject policy as the
 last parameter of its type, `NoObservers` by default (hence, a spelling of the
 type written before keeps its meaning), and it builds an event only after the
 tests `listened` and `live`. An erasure is sent before the removal, the other
 changes after them, and `Rebuilt` at the end of a mute. The handles are the
-keys in the B-tree and in the dense map, the pointers in the table of pointers,
-the elements in the union-find and the nodes (and the codes of the edges) in
-the link-cut trees; the queues of Dial, the radix heap and the bucket queue
-have no handles, and the item serves as one.
+keys in the B-tree and in the dense map, the items in the Roaring bitmap (and
+the sets $X$ of the items that an operation with another set inserts or
+erases), the pointers in the table of pointers, the elements in the union-find
+and the nodes (and the codes of the edges) in the link-cut trees; the queues of
+Dial, the radix heap and the bucket queue have no handles, and the item serves
+as one.
 
-<span id="tab-1-8"></span>**Table 1.8.** The structures that emit, besides
+<span id="tab-1-9"></span>**Table 1.9.** The structures that emit, besides
 `IndexedDaryHeap`, `ObservableArray`, `JoinTree`, `GridGraph` and the graph
 wrapper: the events and the operations that send them ($k$ a key, $v$ a
 value, $x$ an item, $h$ a hash, $f$ and $g$ the two keys of the bucket
@@ -3128,6 +3150,7 @@ queue).
 | `LinkCutTree` | `Inserted( v , v , x )`, `Assigned( v , a , b )`, `Inserted( e , ( u , w ) )`, `Erased( e , ( u , w ) )` | `addNode()`; `setValue()`; `link()`; `cut()`, `cutParent()` |
 | `BTree`, `DenseHashMap` | `Inserted( k , k , v )`, `Assigned( k , a , b )`, `Erased( k , k , v )`, `Cleared`, `Rebuilt` | `insert()` of a new key (and `try_emplace()` of the map); `insert()` of a key that is there; `remove()`; `clear()`; `swap()` of the map |
 | `PointerTable` | `Inserted( p , h )`, `Cleared`, `Rebuilt` | `find_or_insert()` that inserts; `clear()`; the table moved into |
+| `BasicRoaringBitmap` (`RoaringBitmap`) | `Inserted( x , x )`, `Erased( x , x )`, `BulkInserted( X )`, `BulkErased( X )`, `Cleared`, `Rebuilt` | `insert()` of a new item; `remove()` of an item there; `unionWith()`, `symmetricDifferenceWith()`; `intersectWith()`, `differenceWith()`, `symmetricDifferenceWith()`; `clear()`, the set moved from; `swap()` |
 | `bbTsp()`, `maxWeightClique()`, `knapsackBB()` | `Assigned( 0 , c , c' )` (`IncumbentChanged`) | each improvement of the best solution, in the overloads that take an observer |
 
 A queue with no handles sends the changes of the multiset of its pairs,

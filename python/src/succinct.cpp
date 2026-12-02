@@ -446,7 +446,7 @@ void bindSuccinct( nb::module_ & m )
       } ,
      "values"_a , "Whether each value is in the set." )
    .def( "__len__" , &R::size )
-   .def( "rank" , &R::rank , "x"_a , "The items <= x." )
+   .def( "rank" , &R::rank , "x"_a , "The items < x." )
    .def(
      "to_numpy" , []( const R & b ) { return( owned( b.items() ) ); } ,
      "The items, increasing." )

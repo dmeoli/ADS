@@ -1123,6 +1123,20 @@ bytes of the file `bitmapwithoutruns.bin` of CRoaring. Also, the test
 writes it with runs (the file `bitmapwithruns.bin`), and it passes random
 sets in both directions.
 
+CRoaring can also be the engine of `RoaringBitmap` itself, instead of a library
+to convert to. With `ADS_ROARING_CROARING` defined to 1 in a program that links
+`ADS::CRoaring`, the containers of a `RoaringBitmap` are a `roaring_bitmap_t`
+of CRoaring, and each operation calls the function of CRoaring that does it,
+behind the same interface and with the same typed modifications
+([§10.5](10-set.md#sec-10-5)). The line of the program that changes is the
+definition of the macro (or, for one type only, `ADS::BasicRoaringBitmap<
+ADS::detail::CRoaringContainers >` in place of `ADS::RoaringBitmap`), and the
+engine of ADS stays the default. The test
+`interop_columnar.roaring-engine-croaring` runs on this engine the checks that
+`ordered.roaring-bitmap` and `ordered.roaring-bitmap-events` run on that of
+ADS, and the benchmark of the bitmaps measures both engines against CRoaring
+alone ([Appendix B](B-benchmarks.md#app-B)).
+
 <span id="lem-C-5"></span>**Lemma C.5 (the bitmaps of CRoaring).** *Let
 $s$ be a `RoaringBitmap` of $b$ bytes in the portable format, and $r$ a
 bitmap of CRoaring of $b'$ bytes in it. Then `toCRoaring( s )` is a bitmap

@@ -1443,11 +1443,11 @@ ADS_TEST( "parallel-rank-select" )
    const CompactRankSelect cref( b );
    CHECK( same( CompactRankSelect( ex , b ) , cref ) );
    CHECK( same( CompactRankSelect( ex , w , R.size() ) , cref ) );
-   const TinyRankSelect tref( b );
-   CHECK( same( TinyRankSelect( ex , b ) , tref ) );
-   CHECK( same( TinyRankSelect( ex , w , R.size() ) , tref ) );
-   CHECK( same( BasicTinyRankSelect< 512 >( ex , b ) ,
-		BasicTinyRankSelect< 512 >( b ) ) );
+   const detail::BasicTinyRankSelect<> tref( b );
+   CHECK( same( detail::BasicTinyRankSelect<>( ex , b ) , tref ) );
+   CHECK( same( detail::BasicTinyRankSelect<>( ex , w , R.size() ) , tref ) );
+   CHECK( same( detail::BasicTinyRankSelect< 512 >( ex , b ) ,
+		detail::BasicTinyRankSelect< 512 >( b ) ) );
    }
   } );
  }
@@ -1605,7 +1605,7 @@ ADS_TEST( "parallel-huffman-wavelet-tree" )
 {
  checkParallelHuffman< RankSelect >();
  checkParallelHuffman< CompactRankSelect >();
- checkParallelHuffman< TinyRankSelect >();
+ checkParallelHuffman< detail::BasicTinyRankSelect<> >();
  }
 
 namespace

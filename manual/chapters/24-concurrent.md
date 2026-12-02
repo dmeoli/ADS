@@ -3178,6 +3178,17 @@ of the program (`HazardDomain::global()`), serves the interface of
 bin of its thread, which the thread keeps in its thread-local storage and
 gives back, after a scan, when it ends.
 
+That interface mirrors the one that C++26 adopted from the proposal P2530 of
+WG21 ([Michael et al. 2023](Z-bibliography.md#ref-michael2023))
+(`hazard_pointer_obj_base`, `make_hazard_pointer()`, `protect()`,
+`try_protect()`, `reset_protection()` and `retire()`, with the same semantics),
+so that a program written on it changes the namespace and nothing else. We
+remark that ADS will move onto `std::hazard_pointer` once the compilers that it
+supports ship it in their libraries, which none of them does yet. It will then
+keep its own domain only for what the standard does not have, i.e., the domain
+owned by a structure through the policy `HazardPointers`, with the records of
+its handles.
+
 <span id="alg-24-17"></span>**Algorithm 24.17.** The protection of a
 node and the retirement with the scan under the hazard pointers
 (`hazard_pointer::protect()`, which is also the `protect()` of a guard,

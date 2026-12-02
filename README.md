@@ -201,24 +201,24 @@ intersections of Lemire and than libsais in the median (with cells down to
 faster than PTHash, and the convex hull is 4.6 times faster than that of
 CGAL.
 
-On the graphs, the union-find, the sequences, the priority queues, the
-LCP arrays, the products of sparse matrices and the hash maps, ADS is
-usually within 10% of the other libraries. For instance, `FlatHashTable`
-ties `boost::unordered_flat_map` in the median of the hash maps (1.03),
-with cells from 1.7 times slower to 2 times faster, and `FastHash` ties
-the hash of Abseil (0.97). It is fair to remark, however, that ADS loses
-where the other libraries have kernels engineered for one task. LZ4 parses
-and decodes 12 to 14 times faster than the LZSS of ADS, and the queue of
-moodycamel is 2.9 times faster than `MPSCInbox`; also, sdsl accesses its
-direct access codes 1.9 times faster than `DirectAccessCodes` (which ties
-it when given $b = 8$). The prefix filter of fastfilter
-answers 1.5 times faster than `PrefixFilter`, libsais builds the BWT 1.2
-times faster than `bwt()`, and the modular arithmetic of hurchalla is 1.09
-to 1.15 times faster on `powMod()` and `isPrime()`. Finally,
-`ConcurrentCuckooTable` is 1.1 times slower than the concurrent map of
-Boost in the median, and, somewhat unexpectedly, `ADS::popcount()` is 1.2
-times slower than `std::popcount` on arrays. The tables of all the
-structures, those of the book included, are in
+On the graphs, the union-find, the sequences, the priority queues, the LCP
+arrays, the products of sparse matrices and the hash maps, ADS is usually
+within 10% of the other libraries. For instance, `FlatHashTable` ties
+`boost::unordered_flat_map` in the median of the hash maps (1.03), with cells
+from 1.7 times slower to 2 times faster, and `FastHash` ties the hash of Abseil
+(0.97). It is fair to remark, however, that ADS loses where the other libraries
+have kernels engineered for one task. LZ4 parses and decodes 12 to 14 times
+faster than the LZSS of ADS, and the queue of moodycamel is 2.9 times faster
+than `MPSCInbox`; also, sdsl accesses its direct access codes 1.9 times faster
+than `DirectAccessCodes` (which ties it when given $b = 8$). The prefix filter
+of fastfilter answers 1.5 times faster than `PrefixFilter` (which is
+deprecated, the `CuckooFilter` of ADS being faster than it on the same cells),
+libsais builds the BWT 1.2 times faster than `bwt()`, and the modular
+arithmetic of hurchalla is 1.09 to 1.15 times faster on `powMod()` and
+`isPrime()`. Finally, `ConcurrentCuckooTable` is 1.1 times slower than the
+concurrent map of Boost in the median, and, somewhat unexpectedly,
+`ADS::popcount()` is 1.2 times slower than `std::popcount` on arrays. The
+tables of all the structures, those of the book included, are in
 [`results/`](results/README.md) together with the raw file of the run.
 
 ## Layout
@@ -676,7 +676,7 @@ library, Boost and Eigen.
 | filter of Bloom in blocks of 256 bits, one bit in each of 8 words (Putze et al.; Parquet) | [`set/BlockedBloomFilter.h`](include/ADS/set/BlockedBloomFilter.h) | `hashing.blocked-bloom` |
 | binary fuse filter, fingerprints of 8 or 16 bits (Graf and Lemire) | [`set/BinaryFuseFilter.h`](include/ADS/set/BinaryFuseFilter.h) | `hashing.binary-fuse` |
 | cuckoo filter with removals, fingerprints of 8 or 16 bits, buckets of 4 places in one word (Fan et al.) | [`set/CuckooFilter.h`](include/ADS/set/CuckooFilter.h) | `hashing.cuckoo-filter` |
-| prefix filter, bins of 25 fingerprints as pocket dictionaries of 32 bytes, the overflow in a blocked filter of Bloom (Even, Even and Morrison) | [`set/PrefixFilter.h`](include/ADS/set/PrefixFilter.h) | `hashing.prefix-filter` |
+| prefix filter, bins of 25 fingerprints as pocket dictionaries of 32 bytes, the overflow in a blocked filter of Bloom (Even, Even and Morrison); deprecated, to be removed in the next minor release, `CuckooFilter` in its place | [`set/PrefixFilter.h`](include/ADS/set/PrefixFilter.h) | `hashing.prefix-filter` |
 | standard Ribbon filter, Gauss elimination on the fly, solution by columns (Dillinger and Walzer) | [`set/RibbonFilter.h`](include/ADS/set/RibbonFilter.h) | `hashing.ribbon-filter` |
 | range filter Grafite, false positives at most $\ell / 2^{B-2}$ for a range of $\ell$ keys with B bits per key whatever the queries, by a locality-preserving hash and Elias-Fano; the bucketing filter of the same paper (Costa, Ferragina and Vinciguerra) | [`set/GrafiteFilter.h`](include/ADS/set/GrafiteFilter.h) | `hashing.grafite-filter`, `hashing.bucketing-filter` |
 | distinct items in registers of a byte with the two bits below the top level, the martingale estimator kept by the insertions, the FGRA and the maximum likelihood estimators, merge and downsizing (UltraLogLog of Ertl) | [`set/UltraLogLog.h`](include/ADS/set/UltraLogLog.h) | `sketches.ultraloglog-estimates`, `sketches.ultraloglog-merge` |
@@ -701,7 +701,7 @@ library, Boost and Eigen.
 | Stream VByte, the lengths apart, one shuffle per 4 integers (Lemire, Kurz and Rupp) | [`compression/StreamVByte.h`](include/ADS/compression/StreamVByte.h) | `engineered_succinct.stream-vbyte` |
 | rank and select in about 3.9% of the bits, one 128-bit entry per 4096 bits (Kurpicz; Zhou, Andersen and Kaminsky) | [`succinct/CompactRankSelect.h`](include/ADS/succinct/CompactRankSelect.h) | `engineered_succinct.compact-rank-select` |
 | rank and select with the counts inside the lines of the bits, rank in one access (SPIDER, Laws et al.) | [`succinct/InterleavedRankSelect.h`](include/ADS/succinct/InterleavedRankSelect.h) | `engineered_succinct.interleaved-rank-select` |
-| rank and select in about 0.8% of the bits, a select in constant time in the worst case by a tree of samples of three levels (3*, Kurpicz, Rigi-Luperti and Sanders) | [`succinct/TinyRankSelect.h`](include/ADS/succinct/TinyRankSelect.h) | `engineered_succinct.tiny-rank-select` |
+| rank and select in about 0.8% of the bits, a select in constant time in the worst case by a tree of samples of three levels (3*, Kurpicz, Rigi-Luperti and Sanders); deprecated, to be removed in the next minor release, `CompactRankSelect` in its place | [`succinct/TinyRankSelect.h`](include/ADS/succinct/TinyRankSelect.h) | `engineered_succinct.tiny-rank-select` |
 | compressed vector of bits in m H0 + 0.175 m bits with rank and select (Raman, Raman and Rao; Claude and Navarro) | [`succinct/RRRBitVector.h`](include/ADS/succinct/RRRBitVector.h) | `engineered_succinct.rrr-bit-vector` |
 | arrays of fields of 1 to 32 bits packed in words, saturated if asked, and of trits five to a byte (Breyer and Korf), built on an executor | [`succinct/PackedArray.h`](include/ADS/succinct/PackedArray.h) | `engineered_search.packed-array`, `engineered_search.trit-array` |
 | tANS of order 0 with 2^11 states, two halves of four states each (Duda) | [`compression/Tans.h`](include/ADS/compression/Tans.h) | `engineered_succinct.tans-coder` |
@@ -1075,32 +1075,33 @@ ADS::TBBExecutor ex( arena );                      // was ADS::ThreadPool
 ADS::sort( ex , A );
 ```
 
-Each of the other libraries has an option, `AUTO` by default (cf. section
-Build and test). `ADS_WITH_CEREAL` (hint `cereal_INCLUDE_DIR`) gives
-`ADS::cereal`, the headers of cereal under `ADS/interop/cereal/Cereal.h`, by
-which the persistent structures of `ADS/external/Persistence.h` (saved and
-read back by `store()` and `restore()`, or opened in place by
-`restoreMapped()`) also go into the archives of cereal. Likewise,
-`ADS_WITH_EIGEN`, `ADS_WITH_METIS`, `ADS_WITH_KAHIP`, `ADS_WITH_GRAPHBLAS`
-and `ADS_WITH_NETWORKIT` give `ADS::Eigen`, `ADS::METIS`, `ADS::KaHIP`,
-`ADS::GraphBLAS` and `ADS::NetworKit`, under the headers of
-`ADS/interop/eigen/`, `metis/`, `kahip/`, `graphblas/` and `networkit/`, by
-which the algorithms of these libraries run on the structures of ADS. The
-matrices of ADS become maps of Eigen and read-only matrices of GraphBLAS,
-and METIS and KaHIP partition the rows of a `StaticGraph`, with no copy
-where the layouts agree (and a copy where they do not). Also, a graph of
-NetworKit is kept in step with one of ADS, whose changes reach the dynamic
-algorithms of NetworKit. Their hints are `EIGEN3_INCLUDE_DIR`,
-`<Lib>_INCLUDE_DIR` and `<Lib>_LIBRARY`, and `tlx_INCLUDE_DIR` for
-NetworKit. In the same way, `ADS_WITH_CROARING` (hint `roaring_DIR`, or
-`CRoaring_INCLUDE_DIR` and `CRoaring_LIBRARY`) gives `ADS::CRoaring`, under
-which `ADS/interop/croaring/CRoaring.h` converts a `RoaringBitmap` to and
-from the bitmaps of CRoaring. Similarly, `ADS_WITH_SDSL` (hint
-`sdsl_INCLUDE_DIR`) gives `ADS::sdsl`, under which `ADS/interop/sdsl/Sdsl.h`
-converts a `BitVector` and a `PackedArray` to and from the `bit_vector` and
-the `int_vector` of sdsl-lite 3. Finally, `ADS/interop/arrow/Arrow.h`, which
-hands the sequences of ADS to Arrow by its C Data Interface, needs no
-library.
+Each of the other libraries has an option, `AUTO` by default (cf. section Build
+and test). `ADS_WITH_CEREAL` (hint `cereal_INCLUDE_DIR`) gives `ADS::cereal`,
+the headers of cereal under `ADS/interop/cereal/Cereal.h`, by which the
+persistent structures of `ADS/external/Persistence.h` (saved and read back by
+`store()` and `restore()`, or opened in place by `restoreMapped()`) also go
+into the archives of cereal. Likewise, `ADS_WITH_EIGEN`, `ADS_WITH_METIS`,
+`ADS_WITH_KAHIP`, `ADS_WITH_GRAPHBLAS` and `ADS_WITH_NETWORKIT` give
+`ADS::Eigen`, `ADS::METIS`, `ADS::KaHIP`, `ADS::GraphBLAS` and
+`ADS::NetworKit`, under the headers of `ADS/interop/eigen/`, `metis/`,
+`kahip/`, `graphblas/` and `networkit/`, by which the algorithms of these
+libraries run on the structures of ADS. The matrices of ADS become maps of
+Eigen and read-only matrices of GraphBLAS, and METIS and KaHIP partition the
+rows of a `StaticGraph`, with no copy where the layouts agree (and a copy where
+they do not). Also, a graph of NetworKit is kept in step with one of ADS, whose
+changes reach the dynamic algorithms of NetworKit. Their hints are
+`EIGEN3_INCLUDE_DIR`, `<Lib>_INCLUDE_DIR` and `<Lib>_LIBRARY`, and
+`tlx_INCLUDE_DIR` for NetworKit. In the same way, `ADS_WITH_CROARING` (hint
+`roaring_DIR`, or `CRoaring_INCLUDE_DIR` and `CRoaring_LIBRARY`) gives
+`ADS::CRoaring`, under which `ADS/interop/croaring/CRoaring.h` converts a
+`RoaringBitmap` to and from the bitmaps of CRoaring, and under which
+`ADS_ROARING_CROARING=1` makes CRoaring the engine of `RoaringBitmap` itself,
+with the same interface and the same typed modifications (the code of ADS stays
+the default). Similarly, `ADS_WITH_SDSL` (hint `sdsl_INCLUDE_DIR`) gives
+`ADS::sdsl`, under which `ADS/interop/sdsl/Sdsl.h` converts a `BitVector` and a
+`PackedArray` to and from the `bit_vector` and the `int_vector` of sdsl-lite 3.
+Finally, `ADS/interop/arrow/Arrow.h`, which hands the sequences of ADS to Arrow
+by its C Data Interface, needs no library.
 
 From Python, the package `ads-python` of [`python/`](python/) binds on
 nanobind the structures and the algorithms of ADS that NumPy, SciPy and

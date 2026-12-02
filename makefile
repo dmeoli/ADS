@@ -96,7 +96,7 @@ ADS_TEST_CONTRACTS ?= 3
 INC      = $(ADSINC) $(ADSLEMONINC) -Itest \
            -DADS_CONTRACTS=$(ADS_TEST_CONTRACTS)
 LIBS     = $(ADSLIB) $(STACK)
-HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h
+HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h test/RoaringChecks.h
 PROGRAMS = $(shell awk '/^[a-z]/{print $$1}' test/tests.txt | sort -u)
 BINS     = $(addprefix $(BUILD)/,$(addsuffix $(ADSEXE),$(PROGRAMS)))
 
@@ -533,8 +533,9 @@ ARRSFLAGS = $(if $(MINISELECT),-I$(MINISELECT)/include) \
 SETSFLAGS = $(if $(LEMIRE),-I$(LEMIRE)/include -L$(LEMIRE)/lib \
             -Wl$(comma)-rpath$(comma)$(LEMIRE)/lib \
             -lSIMDCompressionAndIntersection) \
-            $(if $(ROARING),-I$(ROARING)/include -L$(ROARING)/lib \
-            -Wl$(comma)-rpath$(comma)$(ROARING)/lib -lroaring)
+            $(if $(ROARING),-DADS_WITH_CROARING -I$(ROARING)/include \
+            -L$(ROARING)/lib -Wl$(comma)-rpath$(comma)$(ROARING)/lib \
+            -lroaring)
 TRIEFLAGS = $(ABSLFLAGS) $(if $(HTRIE),-I$(HTRIE)/include) \
             $(if $(LIBART),-I$(LIBART)/include -L$(LIBART)/lib \
             -Wl$(comma)-rpath$(comma)$(LIBART)/lib -lart)

@@ -684,6 +684,7 @@ ordered  rem-union-find       algoritmo di Rem con lo splicing
 ordered  rem-union-find-contracts  contratti di merge() senza compressione
 ordered  bool-set-words       vettore booleano a parole di 64 bit
 ordered  roaring-bitmap       bitmap compresse Roaring
+ordered  roaring-bitmap-events eventi della bitmap Roaring agli osservatori
 ordered  adaptive-radix-tree  albero radice adattivo su stringhe
 
 # the standard interface of the containers, beyond the book
@@ -1965,6 +1966,7 @@ interop_columnar  arrow-sequences         sequenze di numeri, ArrowColumn
 interop_columnar  arrow-nanoarrow         colonne lette e scritte da nanoarrow
 interop_columnar  roaring-portable        il formato portabile di Roaring
 interop_columnar  roaring-croaring        RoaringBitmap da e verso CRoaring
+interop_columnar  roaring-engine-croaring RoaringBitmap sul motore di CRoaring
 interop_columnar  sdsl-vectors            bit_vector e int_vector di sdsl-lite
 interop_columnar  sdsl-cereal             archivi di cereal fra ADS e sdsl
 

@@ -654,6 +654,11 @@ if (ADS_BENCHMARKS)
             target_link_libraries(bench-${b} PRIVATE ADS::LEMON)
         endforeach ()
     endif ()
+    # CRoaring, the competitor of the bitmaps of bench-sets and the engine of
+    # its cells of RoaringBitmap on CRoaring, with ADS::CRoaring
+    if (TARGET ADS::CRoaring)
+        target_link_libraries(bench-sets PRIVATE ADS::CRoaring)
+    endif ()
     # the warm starts of abLEMON measured by reopt, on the headers that
     # ADS::LEMON rewrites, when it has them
     if (ADS_USE_LEMON)

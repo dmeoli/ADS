@@ -222,8 +222,9 @@ std::map< std::string , std::function< void( void ) > > kernels( void )
     draws( 1 << 12 , ~0u , 14 ) );
   auto F = std::make_shared< ADS::BlockedBloomFilter< std::uint32_t > >(
     keys.size() );
-  auto P =
-    std::make_shared< ADS::PrefixFilter< std::uint32_t > >( keys.size() );
+  // the class itself, not its deprecated alias [see PrefixFilter.h]
+  auto P = std::make_shared< ADS::detail::PrefixFilter< std::uint32_t > >(
+    keys.size() );
   for( auto k : keys ) {
    F->insert( k );
    P->insert( k );

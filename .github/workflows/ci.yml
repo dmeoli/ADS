@@ -690,7 +690,9 @@ jobs:
   # the benchmarks of the typed modifications and of the reoptimization,
   # with those that share their headers (dynamic, flows and assignment), by
   # CMake on Boost and on abLEMON with the warm starts of its rewritten
-  # headers, and the two new ones by the makefile, run once on small sizes:
+  # headers, and the two new ones by the makefile, run once on small sizes,
+  # and the bitmaps of bench-sets on the engines of ADS and of CRoaring
+  # against CRoaring, by both builds:
   # no timing is read, but a cell whose answers differ from those of the
   # solve from scratch prints -1 and fails the job, each problem and the
   # warm start of abLEMON must be there, a structure must run alone as
@@ -744,6 +746,28 @@ jobs:
           ADS_BENCH_WHO='ADS repair' build/bench-reopt -r 1 1000 > one.tsv
           test -s one.tsv
           test "$(cut -f4 one.tsv | grep -v '^ADS repair' | wc -l)" -eq 0
+      - name: CRoaring, from its sources
+        env:
+          CMAKE_GENERATOR: Ninja
+        run: .github/interop-libs.sh "$RUNNER_TEMP/croaring" croaring
+      - name: the bitmaps on both engines, by CMake and by the makefile
+        run: |
+          set -o pipefail
+          cmake -S . -B build-sets -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DADS_BENCHMARKS=ON -DADS_WITH_CROARING=ON \
+                -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/croaring"
+          cmake --build build-sets --target bench-sets
+          PART=bitmap build-sets/bench-sets -r 1 1000 | tee bitmap.tsv
+          make -j4 BUILD=build-make ROARING="$RUNNER_TEMP/croaring" \
+               build-make/bench-sets
+          PART=bitmap build-make/bench-sets -r 1 1000 >> bitmap.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' bitmap.tsv
+          for w in 'ADS::RoaringBitmap' 'ADS::RoaringBitmap on CRoaring' \
+                   'Roaring'; do
+            test "$(grep -cP "^bitmap\t[^\t]*\t1000\t$w\t" bitmap.tsv)" \
+                 -eq 42
+          done
       - name: the two new benchmarks by the makefile
         run: |
           make -j4 BUILD=build-make LEMON_ROOT="$RUNNER_TEMP/ablemon-inst" \
