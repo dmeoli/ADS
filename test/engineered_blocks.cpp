@@ -193,11 +193,13 @@ template< class T , class E >
 /*---------------------------- THE OBSERVERS -------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// records the text of every event
+/// records the text of every event, one by one (an event that has a text,
+/// so that a span is never taken for one)
 struct Log
 {
  std::vector< std::string > seen;
  template< class E >
+  requires requires( const E & x ) { show( x ); }
  void on( const E & e ) noexcept {
   seen.push_back( show( e ) );
   }
@@ -209,6 +211,7 @@ struct GLog
  std::vector< std::string > seen;
  int begins = 0;
  template< class E >
+  requires requires( const E & x ) { show( x ); }
  void on( const E & e ) noexcept {
   seen.push_back( show( e ) );
   }
