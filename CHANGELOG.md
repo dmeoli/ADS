@@ -593,6 +593,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the constructor of `ThreadPool` that cannot start all its threads (e.g.,
+  under a limit of the address space that their stacks exceed) stops and
+  joins those it started before throwing, where the vector of the threads
+  destroyed them joinable and the process ended in std::terminate; the test
+  `engineered_limits.pool-thread-failure`, on Linux, lowers RLIMIT_AS under
+  a pool of 64 threads
+
 - `bench/run.sh` filters the lines of the benchmarks with a `grep
   --line-buffered` and an `awk` that flushes each line, so that a campaign
   stopped halfway leaves in its file every line printed before the stop,
