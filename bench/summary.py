@@ -546,6 +546,13 @@ PAIRS = [
     ('resolve assign', 'ADS reopt', 'LEMON', ['LEMON MinCostAssignment']),
     ('resolve mcf', 'ADS reopt', 'LEMON', ['LEMON NetworkSimplex']),
 ]
+# the classes of Morin's book against those of ADS of the same interface
+# [see bench/ods_report.py], the fastest of his classes in a cell where two
+# face the same class of ADS
+from ods_report import ODS_PAIRS
+for b, ads in dict.fromkeys((b, ads) for b, ads, _ in ODS_PAIRS):
+    PAIRS.append((b, ads, 'Morin',
+                  [m for bb, aa, m in ODS_PAIRS if (bb, aa) == (b, ads)]))
 
 # the parallel algorithms [see bench/parallel.cpp], on the pool of ADS
 # against the parallel libraries and against the same algorithm on the

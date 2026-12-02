@@ -4994,6 +4994,34 @@ codes and the levels, and the template parameters (e.g., the size of the
 leaves of `RecSplit`) are checked on the reading. The dynamic hash tables
 are not persistent yet.
 
+The tables of [§7.4](07-dictionary.md#sec-7-4), of
+[§7.5](07-dictionary.md#sec-7-5) and of [§7.6](07-dictionary.md#sec-7-6) are
+compared with the `ChainedHashTable` and the `LinearHashTable` of [Morin 2013,
+§5.1 and §5.2](Z-bibliography.md#ref-morin-cpp) by the part `hash` of
+`bench/ods.cpp`, the skip list of [§7.9](07-dictionary.md#sec-7-9) with his
+`SkiplistSSet` and the tries of [§7.11](07-dictionary.md#sec-7-11) with his
+`BinaryTrie`, `XFastTrie` and `YFastTrie` by `bench/ssets.cpp`
+([§B.6](B-benchmarks.md#sec-B-6)); the ratios of the first go in [Table
+7.4](07-dictionary.md#tab-7-4), those of the skip list and of the tries in the
+rows of [Table 8.11](08-tree.md#tab-8-11), and both are empty until the
+campaign. We remark that the table of open addressing is expected to be slower
+than that of Morin on the searches, since it chooses its inspection at run time
+and keeps a key, a value and a state in each place ([Table
+B.2](B-benchmarks.md#tab-B-2)); the table of ADS for speed is `FlatHashTable`.
+
+<span id="tab-7-4"></span>**Table 7.4.** The hash tables of ADS against
+those of [Morin 2013](Z-bibliography.md#ref-morin-cpp) (the part `hash`
+of `bench/ods.cpp`, keys of 31 bits): each cell is the time of the class
+of Morin divided by that of the class of ADS (above 1 when ADS is faster),
+as the range over the sizes $10^5$ and $10^6$ of the campaign, written by
+`bench/ods_report.py`.
+
+| ADS | Morin | insert | find hit | find miss | remove |
+|---|---|---|---|---|---|
+| `ChainedHashTable` | `ChainedHashTable` |  |  |  |  |
+| `OpenHashTable` | `LinearHashTable` |  |  |  |  |
+| `FlatHashTable` | `LinearHashTable` |  |  |  |  |
+
 ## 7.13 Exercises {#sec-7-13}
 
 Each exercise names the test of the library that solves it (run it with

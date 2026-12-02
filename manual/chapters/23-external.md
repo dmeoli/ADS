@@ -1555,6 +1555,14 @@ comparison of the sorts and of the rankings, in I/Os and in time on a real
 disk, belongs here; it waits for a campaign of measures on an idle
 machine.
 
+The B-tree on blocks of [§23.3](23-external.md#sec-23-3) is compared with
+the `BTree` of [Morin 2013, chapter 14](Z-bibliography.md#ref-morin-cpp) by
+`bench/ssets.cpp` ([§B.6](B-benchmarks.md#sec-B-6)), whose ratios go in the
+row of `BlockBTree` of [Table 8.11](08-tree.md#tab-8-11). We expect it to
+be slower than his in the main memory, since it copies a block at each read
+and at each write, which is how it counts the I/Os of the model, where his
+store keeps pointers to the nodes ([Table B.2](B-benchmarks.md#tab-B-2)).
+
 ## 23.10 Exercises {#sec-23-10}
 
 Each exercise names the test of the library that solves it (run it with

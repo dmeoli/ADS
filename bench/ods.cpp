@@ -42,8 +42,9 @@
  * - the sorts (part sort), on n integers, random of 31 bits and random
  *   below n: the mergeSort, quickSort, heapSort, countingSort (on the keys
  *   below n alone) and radixSort of Algorithms.h against mergeSort,
- *   quickSort, heapsort, countingSort and radixSort of ADS, with std::sort
- *   (and A/A);
+ *   quickSort, heapsort, countingSort and radixSort of ADS, with
+ *   quickSortTuned, the engineered quicksort of ADS, and std::sort (and
+ *   A/A);
  * - the graphs (part graphs), directed, on n nodes and 8 n distinct random
  *   edges: AdjacencyMatrix against MatrixGraph and AdjacencyLists against
  *   ListGraph (with A/A), with the bfs() and the recursive dfs() of
@@ -887,6 +888,9 @@ void runSorts( const Options & o )
    sorts(
      what , "ADS::quickSort" , A , want , r , copy ,
      []( Keys & V ) { ADS::quickSort( V ); } , self );
+   sorts(
+     what , "ADS::quickSortTuned" , A , want , r , copy ,
+     []( Keys & V ) { ADS::quickSortTuned( V ); } , self );
    sorts(
      what , "ADS::heapsort" , A , want , r , copy ,
      []( Keys & V ) { ADS::heapsort( V ); } , self );
