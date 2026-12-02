@@ -407,7 +407,9 @@ defects concern the sorted sets that `ssets` already ran: (i) the
 constructor of `ScapegoatTree` leaves the bound $q$ uninitialized, and a
 tree may then rebuild at random or climb past its root, while (ii)
 `SkiplistSSet` frees with `delete` the nodes that it allocates with
-`malloc`. Three concern the tries. In fact, (iii) `BinaryTrie::remove()`
+`malloc`, and once a removal has emptied it, its `clear()` (as that of
+`SkiplistList`) zeroes $h = -1$ links of the sentinel, a `memset()` of a
+negative size, where $h + 1$ links are in use. Three concern the tries. In fact, (iii) `BinaryTrie::remove()`
 reads the links of the leaf after it frees it, and it resets each jump
 pointer above the cut that pointed to the leaf to the neighbor on the
 wrong side (the next leaf for a node whose only subtree lost its largest

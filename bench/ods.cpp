@@ -73,7 +73,10 @@
  * uses ArrayStack and BinaryHeap without including them; the directive
  * using namespace std at the global scope of LinearHashTable.h; and the
  * call of size() in SEList::BDeque, a member of its base that a compiler
- * of C++20 does not find without this->.
+ * of C++20 does not find without this->. SkiplistSSet and SkiplistList
+ * share one more defect: once a removal has emptied the list, its height h
+ * is -1, and the clear() of the destructor zeroes h links of the sentinel,
+ * a memset() of a negative size, where h + 1 links are in use.
  * The leaks of the code (the blocks of RootishArrayStack, the nodes of
  * the B-tree and of the meldable heap, the treaps of the y-fast trie) are
  * left as they are, since they change no answer and no time of a cell.
