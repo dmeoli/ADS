@@ -25,6 +25,11 @@
  *   key and read as the least bound after each operation:
  *   `ADS::IndexedHeapPair` against two mutable `boost::heap::d_ary_heap`
  *   and two `std::set`;
+ * - open: the OPEN list with lazy deletion of an A* on unit costs, entries
+ *   ( f , g , node ) by the least f, then the largest g: \f$ n \f$ pushes
+ *   and then \f$ 4 n \f$ rounds of a pop and one or two pushes of f at
+ *   most 2 above the f popped: `ADS::DaryHeap` (d = 4) against
+ *   `boost::heap::d_ary_heap` (d = 4) and `std::priority_queue`;
  * - ordered: an ordered frontier of \f$ n \f$ keys ( f , -g , id ), then
  *   \f$ n \f$ rounds each reading the 64 least keys in order, erasing one
  *   of them by its iterator and inserting a new key: `ADS::BTreeMap`
@@ -37,7 +42,7 @@
  *
  * Each cell is the median of r runs, in nanoseconds per operation, and the
  * contracts are off (ADS_CONTRACTS=0); ADS_BESTFIRST_CASE set to closed,
- * frontier, ordered or packed runs only that family.
+ * frontier, open, ordered or packed runs only that family.
  *
  *   bestfirst [ -r runs ] [ -s seed ] n1 n2 ...
  *
@@ -58,6 +63,7 @@
 #include "ADS/memory/Arena.h"
 #include "ADS/memory/HugePageAllocator.h"
 #include "ADS/parallel/Executor.h"
+#include "ADS/priority/DaryHeap.h"
 #include "ADS/priority/IndexedDaryHeap.h"
 #include "ADS/priority/IndexedHeapPair.h"
 #include "ADS/priority/PairingHeap.h"
@@ -80,6 +86,8 @@
 #include <tuple>
 #include <cstdint>
 #include <memory>
+#include <queue>
+#include <random>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -817,6 +825,102 @@ void packedCases( std::size_t n , const Options & o )
     } );
  }
 
+/*--------------------------------------------------------------------------*/
+/*------------------------------- THE OPEN LIST ----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// an entry of the OPEN list of A*: its f, its g and its node
+struct OpenItem
+{
+ std::int32_t f , g;
+ std::uint64_t id;
+ };
+
+/// the order of A*: the least f, then the largest g, then the least node
+struct OpenBetter
+{
+ bool operator()( const OpenItem & a , const OpenItem & b ) const noexcept {
+  return( ( a.f < b.f ) ||
+	   ( ( a.f == b.f ) &&
+	     ( ( a.g > b.g ) || ( ( a.g == b.g ) && ( a.id < b.id ) ) ) ) );
+  }
+ };
+
+/// the reverse order, for the heaps whose top is the largest
+struct OpenWorse
+{
+ bool operator()( const OpenItem & a , const OpenItem & b ) const noexcept {
+  return( OpenBetter()( b , a ) );
+  }
+ };
+
+/// the OPEN list with lazy deletion of an A* on unit costs: n entries of f
+/// in [ 0 , 64 ), then 4 n rounds of a pop and one or two pushes of f at
+/// most 2 more than the f popped and g one more, the same random sequence
+/// for all, whose pops are the same since the order is total
+template< class M , class Push , class Pop >
+void openList( std::size_t n , const std::string & who , int r ,
+	       unsigned seed ,
+	       M && make , Push && push , Pop && pop )
+{
+ if( skip( who ) )
+  return;
+ print(
+   "bestfirst" , "open" , n , who ,
+   median(
+     make ,
+     [ & ]( auto & q ) {
+      std::mt19937_64 g( seed );
+      for( std::size_t i = 0 ; i < n ; ++i )
+       push( q , OpenItem{ std::int32_t( g() % 64 ) , 0 , i } );
+      std::uint64_t next = n , s = 0;
+      for( std::size_t k = 0 ; k < 4 * n ; ++k ) {
+       const OpenItem x = pop( q );
+       s += x.id;
+       push( q ,
+	     OpenItem{ x.f + std::int32_t( g() % 3 ) , x.g + 1 , next++ } );
+       if( g() % 2 )
+	push( q ,
+	      OpenItem{ x.f + std::int32_t( g() % 3 ) , x.g + 1 , next++ } );
+       }
+      sink = sink + s;
+      } ,
+     r , 4 * n ) );
+ }
+
+void openCases( std::size_t n , const Options & o )
+{
+ using AD = ADS::DaryHeap< OpenItem , OpenBetter , 4 >;
+ for( const char * who : { "ADS::DaryHeap d=4" , "ADS::DaryHeap d=4 A/A" } )
+  openList(
+    n , who , o.runs , o.seed , []() { return( AD() ); } ,
+    []( AD & q , const OpenItem & x ) { q.push( x ); } ,
+    []( AD & q ) { return( q.pop() ); } );
+#ifdef ADS_HAS_BOOST
+ using BD = boost::heap::d_ary_heap< OpenItem , boost::heap::arity< 4 > ,
+				     boost::heap::compare< OpenWorse > >;
+ openList(
+   n , "boost::heap::d_ary_heap d=4" , o.runs , o.seed ,
+   []() { return( BD() ); } ,
+   []( BD & q , const OpenItem & x ) { q.push( x ); } ,
+   []( BD & q ) {
+    const OpenItem x = q.top();
+    q.pop();
+    return( x );
+    } );
+#endif
+ using SQ =
+   std::priority_queue< OpenItem , std::vector< OpenItem > , OpenWorse >;
+ openList(
+   n , "std::priority_queue" , o.runs , o.seed , []() { return( SQ() ); } ,
+   []( SQ & q , const OpenItem & x ) { q.push( x ); } ,
+   []( SQ & q ) {
+    const OpenItem x = q.top();
+    q.pop();
+    return( x );
+    } );
+ }
+
 }  // end( namespace )
 
 int main( int argc , char ** argv )
@@ -834,6 +938,8 @@ int main( int argc , char ** argv )
     }
   if( on( "frontier" ) )
    frontierCases( n , o );
+  if( on( "open" ) )
+   openCases( n , o );
   if( on( "ordered" ) )
    orderedCases( n , o );
   if( on( "packed" ) )

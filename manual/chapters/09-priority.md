@@ -578,7 +578,16 @@ book, so that a heap keeps the memory of its largest size and never copies
 its items to shrink. The walk down (the core of `pop()` and of the
 construction) compares the children with each other and the best of them
 with the item, $D$ comparisons per level (lines 4 to 7 of the pseudocode
-of `pop()` above).
+of `pop()` above). When a node has its $D$ children, which holds at every
+level but the last parent, the $D - 1$ comparisons among them are written
+as a fixed sequence of selects of the index of the best one, with no loop
+and no test of the end of the vector, which the compiler does not unroll by
+itself at `-O2`; only the last parent, with fewer children, takes the loop.
+We expect it to take somewhat fewer instructions per level than the walk
+of `boost::heap::d_ary_heap`, which in addition swaps the item at each
+level; the cell `open` of `bench/bestfirst.cpp` (the OPEN list of an A*
+with lazy deletion) compares the two, and `std::priority_queue`, and the
+counts are left to a campaign.
 
 The choice of $D$ trades the comparisons of `pop()` against the levels
 that both operations walk, which is the analysis that [Morin 2013,

@@ -522,17 +522,19 @@ ADS_TEST( "arena-epochs" )
 {
  Arena< long > E( 4 );
  E.clear();  // no block: nothing to do
- CHECK( E.size() == 0 && E.bytes() == 0 );
+ CHECK( E.size() == 0 && E.bytes() == 0 && E.reservedBytes() == 0 );
  std::vector< long * > P;
  for( long i = 0 ; i < 10 ; ++i )
   P.push_back( E.make( i ) );
- const std::size_t b = E.bytes();
+ const std::size_t b = E.reservedBytes();
  CHECK( b == 3 * 4 * sizeof( long ) );
+ CHECK( E.bytes() == 10 * sizeof( long ) );  // the objects, not the blocks
  for( long * p : P )
   CHECK( E.fresh( p ) );
  for( int e = 1 ; e <= 5 ; ++e ) {
   E.clear();
-  CHECK( E.size() == 0 && E.begin() == E.end() && E.bytes() == b );
+  CHECK( E.size() == 0 && E.begin() == E.end() && E.bytes() == 0 &&
+	 E.reservedBytes() == b );
   for( long * p : P )
    CHECK( ! E.fresh( p ) );
 #if defined( ADS_SANITIZE_ADDRESS )
@@ -544,7 +546,8 @@ ADS_TEST( "arena-epochs" )
    CHECK( E.fresh( P[ i ] ) );
    CHECK( ( i == 9 ) || ! E.fresh( P[ i + 1 ] ) );
    }
-  CHECK( E.bytes() == b && E.size() == 10 );
+  CHECK( E.reservedBytes() == b && E.size() == 10 &&
+	 E.bytes() == 10 * sizeof( long ) );
   long s = 0;
   for( long x : E )
    s += x;
@@ -552,7 +555,8 @@ ADS_TEST( "arena-epochs" )
   }
  for( long i = 0 ; i < 3 ; ++i )  // past the blocks kept
   E.make( i );
- CHECK( E.bytes() == b + 4 * sizeof( long ) && E.size() == 13 );
+ CHECK( E.reservedBytes() == b + 4 * sizeof( long ) && E.size() == 13 &&
+	E.bytes() == 13 * sizeof( long ) );
  CHECK( ! E.fresh( nullptr ) );
  // the objects with a destructor: destroyed by clear()
  {

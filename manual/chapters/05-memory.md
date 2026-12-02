@@ -378,12 +378,18 @@ in the sense of the standard library, the arena has the types `value_type`,
 `size_type`, `difference_type`, `reference`, `const_reference`, `iterator` and
 `const_iterator` (the second a random access iterator over constant objects,
 built also from the first), and the functions `begin()`, `end()`, `cbegin()`
-and `cend()`. Besides, `size()` is the number of the objects made, and
-`bytes()` the memory of the blocks, $\#\mathit{blocks} \cdot n \cdot
-\mathrm{sizeof}( T )$. An arena can be neither copied nor moved, since its
-objects are reached by their addresses. All this has a price: an object cannot
-be freed apart from the others: the destructor of the arena destroys all the
-objects and frees the blocks.
+and `cend()`. Besides, `size()` is the number of the objects made, `bytes()`
+the memory that they take, $\mathit{size} \cdot \mathrm{sizeof}( T )$, and
+`reservedBytes()` the memory of the blocks, $\#\mathit{blocks} \cdot n \cdot
+\mathrm{sizeof}( T )$. The two differ by less than a block in an arena that
+only grows; however, with blocks of $2^{16}$ nodes, as a search usually takes
+them, the second would overstate the memory of a search of fewer than about
+$10^5$ nodes several times, since a block is reserved whole while its pages are
+touched only as its objects are made (cf. `HugePageAllocator`,
+[§5.9](05-memory.md#sec-5-9)). An arena can be neither copied nor moved, since
+its objects are reached by their addresses. All this has a price: an object
+cannot be freed apart from the others: the destructor of the arena destroys all
+the objects and frees the blocks.
 
 The objects may also die all together before the arena, by `clear()`
 ([Algorithm 5.3](05-memory.md#alg-5-3)), which destroys the objects of the
@@ -407,7 +413,8 @@ there. An arena belongs to one thread. Other threads may read its objects, but
 each of their accesses must happen before the `clear()` of the owner (e.g., by
 a barrier between the phases of a parallel search), since the arena takes no
 lock and has no atomic. The iterators and `size()` cover the objects of the
-current epoch, while `bytes()` counts all the blocks, those kept included.
+current epoch, as does `bytes()`, while `reservedBytes()` counts all the
+blocks, those kept included.
 
 A structure may refer to the objects of an arena by their indices rather than
 by their addresses, e.g., a closed list whose places hold an index of 32 bits
@@ -461,6 +468,7 @@ class Arena
  std::size_t index( const T * p ) const;
  std::size_t size( void ) const;
  std::size_t bytes( void ) const;
+ std::size_t reservedBytes( void ) const;
  };
 ```
 

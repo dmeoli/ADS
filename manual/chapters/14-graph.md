@@ -2029,7 +2029,14 @@ allocate no memory. Also, `adj()` and `V()` build the vectors of the concept,
 and `nodes()` is a view of the names that skips the blocked cells. Since a
 node is an `int`, the grid has at most $2^{31} - 1$ cells. Also, the
 neighbors of $u$ are computed from its row and its column before any offset
-is added, and hence no sum leaves $[ 0 , R C )$. `gridDistances( g , S )` is
+is added, and hence no sum leaves $[ 0 , R C )$. The scan reads each of the
+four sides once and shares it between the two corners next to it, chooses
+the rule on the corners once per call (one test of the sides per corner,
+instead of one choice of the rule per corner), and, on a map with no
+vector of costs, takes the sides from the bounds alone, every rule then
+letting a corner pass; the cell `grid-scan` of `bench/graphs.cpp` compares
+it with a plain scan of the vector of the costs and, for four moves, with
+the `grid_graph` of the Boost Graph Library. `gridDistances( g , S )` is
 the visit in breadth from the set $S$ on such a grid, with its distances in a
 vector indexed by the names. Finally, `readGridMap( in )` reads a map in the
 format of the benchmarks (the lines `type octile`, `height`, `width` and

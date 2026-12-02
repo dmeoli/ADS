@@ -617,6 +617,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the walk down of `DaryHeap` (by `pop()`, `erase()`, `assign()` and the
+  walk from the bottom up) takes the best of the $D$ children of a node
+  that has them all by a fixed sequence of $D - 1$ selects, with no loop
+  and no test of the end, the loop being left to the last parent; the
+  scan of the neighbors of `GridGraph` reads each side once for its two
+  corners, chooses the rule on the corners once per call, and takes the
+  sides from the bounds alone on a map with no vector of costs; the cells
+  `open` of `bench-bestfirst` (the OPEN list of an A* against
+  `boost::heap::d_ary_heap` and `std::priority_queue`) and `grid-scan` of
+  `bench-graphs` (against a plain scan and the `grid_graph` of Boost), and
+  sections 9.4 and 14.6 of the manual
+- `bytes()` of `Arena` is the memory of the objects made in the epoch,
+  `size()` times the size of an object, and `reservedBytes()`, new, that
+  of its blocks, which `bytes()` gave before and which overstates the
+  memory of a search of few nodes on blocks of $2^{16}$; the tests
+  `engineered.arena` and `engineered_memory.arena-epochs` check both, and
+  section 5.4 of the manual says so
+
 - the coalescing of the batches of the graphs, `coalesce()` of
   `Observable.h`, is written on `coalesceByKey()`: the events of an edge
   composed by the weight before the first and after the last, those of the

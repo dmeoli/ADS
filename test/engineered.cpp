@@ -1357,7 +1357,8 @@ ADS_TEST( "arena" )
   for( int i = 0 ; i < 100 ; ++i )
    CHECK( P[ i ]->v == i );
   CHECK( A.size() == 100 && Counted::alive == 100 );
-  CHECK( A.bytes() == 15 * 7 * sizeof( Counted ) );
+  CHECK( A.reservedBytes() == 15 * 7 * sizeof( Counted ) );
+  CHECK( A.bytes() == 100 * sizeof( Counted ) );
   for( int i = 1 ; i < 7 ; ++i )
    CHECK( P[ i ] == P[ i - 1 ] + 1 );
   }
