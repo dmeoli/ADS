@@ -25,6 +25,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   export in the module `ads.advanced`, section 25.9 and Lemma 25.16 of the
   manual, and Ligra of Shun and Blelloch and the reachability of Wang,
   Dong, Gu and Sun in the bibliography
+- the backend of the libraries of Hurchalla (util, modular_arithmetic and
+  factoring, header-only, under the MPL 2.0) for `powMod()` of an odd
+  modulus, `isPrime()` and `factorize()` of `NumberTheory.h`, which go to
+  its `MontgomeryForm`, `is_prime()` and `factorize()` (the factors
+  sorted) with `ADS_WITH_HURCHALLA`, off by default (the option of CMake
+  of the same name, `OFF`, `AUTO` or `ON`, with `HURCHALLA_ROOT` the
+  prefix of the three or the directory of their source trees, the target
+  `ADS::Hurchalla`, the component `Hurchalla` of `find_package(ADS)` and
+  the flags of `ads.pc`; `ADS_WITH_HURCHALLA=1` and `HURCHALLA_ROOT=<dir>`
+  of the makefile, `extlib/makefile-libHurchalla`), the code of ADS
+  remaining the route of the even moduli, of $n = 1$ and of every build
+  without it (and with `ADS_NT_HURCHALLA` defined to 0); the tests of
+  `ch17`, `engineered_numeric` and `contract_numeric` on it in the job
+  `backends` of the CI, by the makefile and by CMake, at the commits of
+  the three that the benchmark `numeric` measures, the README, the theory
+  page of the numeric area and section 17.8 of the manual
 - `Channel` and `channel( s1 , ... , sk )` of `Modification.h`, a batch of
   RAII over several structures: at its close the outermost batch of each
   structure sends its net effect, in the order of the structures, and each
@@ -154,10 +170,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the sketches of streams, mergeable, persistent (by `store()` and the
   bridge of cereal) and hashed by `FastHash::hash64()` finished by
   `splitmix64()`, which consecutive integers need: `UltraLogLog` of Ertl in
-  registers of a byte, with the FGRA estimator, kept in $O( 1 )$ time by a
-  tally of the registers that the insertions update with no branch, the
-  estimator of maximum likelihood by the steps of Newton from a lower bound
-  of its root, the merge and the downsizing to a lower precision;
+  registers of a byte, whose `estimate()` is the martingale estimator of
+  Ting and Cohen (the historic inverse probability), kept by the insertions
+  that change a register from the exact sum, on a word, of the
+  probabilities that a new item changes each register, unbiased on a sketch
+  built by insertions alone and restarted from the FGRA estimate by a merge
+  that changes the registers (taken from the other sketch by a merge into
+  an empty one, unchanged by a merge that changes no register), and
+  written to the files after the registers (the version 2 of its layout,
+  whose files of the version 1 restart it from the FGRA estimate), with the
+  FGRA estimator of `estimateFGRA()`, kept in $O( 1 )$ time by a tally of
+  the registers, the estimator of maximum likelihood of `estimateML()` by
+  the steps of Newton from a lower bound of its root,
+  `relativeStandardError()` of each of the three (`UltraLogLogEstimator`),
+  the merge and the downsizing to a lower precision;
   `CountMinSketch`, with the plain and the conservative update, and
   `CountSketch`, with its estimate of the second moment; `MinHashSketch`,
   the minwise hashing of one permutation with the optimal densification of
@@ -171,9 +197,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the directory `datasketches-cpp` of `HASHING`) and a plain
   HyperLogLog, with UltraLogLog against the HyperLogLogs both at the same
   number of registers and at about the same error (half their registers),
-  the errors of the distinct items as the mean and the root mean square over
-  32 streams and the estimates that take no item timed over 1000 calls, and
-  section 10.12 of the manual (Lemmas 10.24 to 10.29)
+  its three estimators timed in rows of their own, the errors of the
+  distinct items as the mean and the root mean square over 32 streams and
+  the estimates that take no item timed over 1000 calls, and section 10.12
+  of the manual (Lemmas 10.24 to 10.30)
 - the reclamation of the memory of the lock-free structures as policies of
   their templates [see `concurrent/Reclaim.h`]: the epochs of Fraser
   (`FraserEpochs< R >`, an attempt to raise the epoch per `R`
@@ -402,7 +429,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   battery `sa` of `bench/parallel.cpp`, the doubling alone at every number
   of threads, so that the threshold can be checked; the case of a pool of
   16 threads in `engineered_parallel.parallel-suffix-array`
-
 - `PASTA=<dir>` of the makefile (listed by `bench/run.sh`), which takes the bit
   vectors of pasta for `bench-succinct` from their sources (its
   `bit_vector`, its `utils` and tlx cloned in `<dir>`) before any copy
@@ -492,6 +518,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each fixed width of `DirectAccessCodes` with the `dac_vector` of
   sdsl-lite of the same width (sdsl-lite 3 has no `dac_vector_dp`, so the
   default meets the widths of 4 and 8 bits, the nearest in space)
+- `bench/summary.py` no longer pairs the engines of ADS that are the
+  fallback of a backend or the code of the book with the library they fall
+  back from (`ADS::BigInteger own` and `ADS::Rational own` with GMP,
+  `ADS::gemm own` with OpenBLAS, `lzssParseHashed()` and `lzssDecode()`
+  with LZ4), whose rows stay in the files of the campaigns, so that GMP
+  and OpenBLAS are paired with `BigInteger`, `Rational` and `gemm()` built
+  on them; a pair may name a case, and it is then a row of its own, which
+  the build, the estimate and the merge of `UltraLogLog` against the
+  HyperLogLog of DataSketches are; appendix B of the manual states both
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS

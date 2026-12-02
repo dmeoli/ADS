@@ -53,9 +53,12 @@ struct UllConstants
  /// for each precision p from 3 to 26, the class of each register r for
  /// the tally (0 if empty, 1 of level 1, 2 and 3 of level 2 without and
  /// with the bit of the level 1, 4 else) and its term g[ r ] in the class
- /// 4, 0 in the others
+ /// 4, 0 in the others; and 2^64 chi( r ), the probability that a new item
+ /// changes the register r, 0 for r = 0 (whose 2^{ -p } the tally counts
+ /// by the empty registers) and for the bytes that are not registers
  std::uint8_t cls[ 27 ][ 256 ];
  double gp[ 27 ][ 256 ];
+ std::uint64_t hp[ 27 ][ 256 ];
 
  UllConstants( void ) {
   // E[ g ] lambda^tau = Gamma( tau ) / ln 2 sum_c a_c ( ( 1 + c )^-tau -
@@ -85,6 +88,13 @@ struct UllConstants
 				  : r == two + 2 ? 3
 						 : 4 );
     gp[ p ][ r ] = cls[ p ][ r ] == 4 ? g[ r ] : 0;
+    // the register of top bit k is of the level u = k - p + 2, and
+    // 2^{ 64 - p - u } = 2^{ 62 - k }: the levels above u (none at
+    // k = 63), and those of the two bits below it that exist and are 0
+    const int k = r >> 2 , u = k - p + 2;
+    std::uint64_t x = ( k < 63 ? 1 : 0 ) + ( u >= 2 && ! ( r & 2 ) ? 2 : 0 ) +
+		      ( u >= 3 && ! ( r & 1 ) ? 4 : 0 );
+    hp[ p ][ r ] = r == 0 || u < 1 ? 0 : k < 63 ? x << ( 62 - k ) : x >> 1;
     }
   }
 
@@ -146,10 +156,21 @@ void UltraLogLog< T , H >::retally( void )
  f_t = Tally();
  f_t.cls = c.cls[ f_p ];
  f_t.g = c.gp[ f_p ];
+ f_t.hp = c.hp[ f_p ];
+ f_t.inv = 1 / double( f_R.size() );
  for( const std::uint8_t r : f_R ) {
   ++f_t.c[ f_t.cls[ r ] ];
   f_t.s += f_t.g[ r ];
+  f_t.h += f_t.hp[ r ];
   }
+ }
+
+template< class T , class H >
+double UltraLogLog< T , H >::changeProbability( void ) const
+{
+ // the empty registers, of 2^{ -p } each, and the sum of the others,
+ // exact on 64 bits
+ return( double( f_t.c[ 0 ] ) * f_t.inv + double( f_t.h ) * 0x1p-64 );
  }
 
 template< class T , class H >
@@ -168,12 +189,16 @@ void UltraLogLog< T , H >::insertHash( std::uint64_t h )
 		    s = detail::ullPack(
 		      detail::ullUnpack( r ) |
 		      ( std::uint64_t( 1 ) << ( z + f_p - 1 ) ) );
- // the tally changed with no branch, by nothing when s = r, since a test
- // of s != r would be mispredicted on the first items of each register
+ if( s == r )  // the common case once the registers have filled
+  return;
+ // the martingale estimate grows by the inverse of the probability of a
+ // change before it, which is positive since this change happened
+ f_est += 1 / changeProbability();
  f_R[ i ] = s;
  --f_t.c[ f_t.cls[ r ] ];
  ++f_t.c[ f_t.cls[ s ] ];
  f_t.s += f_t.g[ s ] - f_t.g[ r ];
+ f_t.h += f_t.hp[ s ] - f_t.hp[ r ];  // exact modulo 2^64
  }
 
 template< class T , class H >
@@ -204,22 +229,31 @@ template< class T , class H >
 void UltraLogLog< T , H >::merge( const UltraLogLog & o )
 {
  ADS_PRE( o.f_p >= f_p );
+ if( &o == this )
+  return;
  const unsigned d = o.f_p - f_p;
+ const bool adopt = empty() && ( d == 0 );
+ bool changed = false;
+ const auto set = [ & ]( std::size_t i , std::uint64_t x ) {
+  if( x != 0 ) {
+   const std::uint8_t r = detail::ullPack( x );
+   changed |= r != f_R[ i ];
+   f_R[ i ] = r;
+   }
+  };
  if( d == 0 )  // register by register
-  for( std::size_t i = 0 ; i < f_R.size() ; ++i ) {
-   const std::uint64_t x =
-     detail::ullUnpack( f_R[ i ] ) | detail::ullUnpack( o.f_R[ i ] );
-   if( x != 0 )
-    f_R[ i ] = detail::ullPack( x );
-   }
+  for( std::size_t i = 0 ; i < f_R.size() ; ++i )
+   set( i , detail::ullUnpack( f_R[ i ] ) | detail::ullUnpack( o.f_R[ i ] ) );
  else
-  for( std::size_t i = 0 ; i < f_R.size() ; ++i ) {
-   const std::uint64_t x = detail::ullUnpack( f_R[ i ] ) |
-			   block( o.f_R.data() + ( i << d ) , d , f_p );
-   if( x != 0 )
-    f_R[ i ] = detail::ullPack( x );
-   }
+  for( std::size_t i = 0 ; i < f_R.size() ; ++i )
+   set( i , detail::ullUnpack( f_R[ i ] ) |
+	     block( o.f_R.data() + ( i << d ) , d , f_p ) );
+ if( ! changed )  // the registers, and so the estimate, are the same
+  return;
  retally();
+ // the registers of o: its estimate; else the martingale restarts from
+ // the FGRA estimate of the union
+ f_est = adopt ? o.f_est : estimateFGRA();
  }
 
 template< class T , class H >
@@ -233,6 +267,12 @@ UltraLogLog< T , H > UltraLogLog< T , H >::downsize( unsigned q ) const
 
 template< class T , class H >
 double UltraLogLog< T , H >::estimate( void ) const
+{
+ return( f_est );
+ }
+
+template< class T , class H >
+double UltraLogLog< T , H >::estimateFGRA( void ) const
 {
  const auto & c = detail::UllConstants::get();
  const double m = double( f_R.size() );
@@ -315,10 +355,17 @@ double UltraLogLog< T , H >::estimateML( void ) const
  }
 
 template< class T , class H >
-double UltraLogLog< T , H >::relativeStandardError( bool ml ) const
+double
+UltraLogLog< T , H >::relativeStandardError( UltraLogLogEstimator e ) const
 {
  const auto & c = detail::UllConstants::get();
- const double V = ml ? 4.631 / 8 : c.v / ( c.tau * c.tau );
+ // the products of memory and variance over the 8 bits of a register:
+ // ( 5 / 8 ) ln 2 for the martingale (Ertl, Lemma 18), v / tau^2 for the
+ // FGRA estimator, the inverse of the information of Fisher for the ML
+ const double V = e == UltraLogLogEstimator::martingale
+		    ? 0.625 * std::log( 2.0 )
+		  : e == UltraLogLogEstimator::ml ? 4.631 / 8
+						  : c.v / ( c.tau * c.tau );
  return( std::sqrt( V / double( f_R.size() ) ) );
  }
 
@@ -327,6 +374,7 @@ void UltraLogLog< T , H >::clear( void )
 {
  std::fill( f_R.begin() , f_R.end() , std::uint8_t( 0 ) );
  retally();
+ f_est = 0;
  }
 
 template< class T , class H >
@@ -359,7 +407,15 @@ template< class T , class H >
 template< class A >
 inline void UltraLogLog< T , H >::persist( A & a )
 {
- a( f_R , f_p );
+ // the precision with kMartingaleBit, which the files of the version 1
+ // lack, and then the martingale estimate
+ unsigned p = f_p | kMartingaleBit;
+ a( f_R , p );
+ const bool kept = ( p & kMartingaleBit ) != 0;
+ if( kept )
+  a( f_est );
+ if constexpr( A::loading )
+  f_p = p & ~kMartingaleBit;
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
  const std::size_t m = std::size_t( 1 ) << ( f_p & 31 );
@@ -375,8 +431,13 @@ inline void UltraLogLog< T , H >::persist( A & a )
 	( k != f_p || ( r & 1 ) == 0 );
    }
  a.require( ok , "the registers of an UltraLogLog" );
- if constexpr( A::loading )
+ if constexpr( A::loading ) {
   retally();
+  if( ! kept )
+   f_est = estimateFGRA();
+  a.require( f_est >= 0 && ( f_est > 0 || empty() ) ,
+	     "the estimate of an UltraLogLog" );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

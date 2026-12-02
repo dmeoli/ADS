@@ -553,9 +553,9 @@ hashing  bucketing-filter      filtro di intervalli a bucket
 hashing  range-filters-32      filtri di intervalli su chiavi di 32 bit
 
 # the sketches of streams, beyond the book
-sketches  ultraloglog-estimates  UltraLogLog, FGRA e massima verosimiglianza
+sketches  ultraloglog-estimates  UltraLogLog, martingala, FGRA e massima verosimiglianza
 sketches  ultraloglog-edges      UltraLogLog, nessun elemento, uno, duplicati
-sketches  ultraloglog-merge      UltraLogLog, unioni e riduzione di precisione
+sketches  ultraloglog-merge      UltraLogLog, unioni, riduzione di precisione, martingala
 sketches  count-min              Count-Min, semplice e conservativo
 sketches  count-sketch           Count sketch e secondo momento
 sketches  minhash-jaccard        minhash a una permutazione, densificazione

@@ -829,7 +829,11 @@ ADS_TEST( "persistence-sketches" )
  CountSketch< std::uint64_t > S( 500 , 5 );
  MinHashSketch< std::uint64_t > M( 128 , 9 );
  const auto eq = std::equal_to<>();
- roundTrip< UltraLogLog< std::uint64_t > >( U , eq );
+ // the registers and the martingale estimate
+ const auto ull = []( const auto & a , const auto & b ) {
+  return( a == b && a.estimate() == b.estimate() );
+  };
+ roundTrip< UltraLogLog< std::uint64_t > >( U , ull );
  roundTrip< MinHashSketch< std::uint64_t > >( M , eq );
  for( const auto k : keys ) {
   U.insert( k );
@@ -838,7 +842,7 @@ ADS_TEST( "persistence-sketches" )
   S.insert( k , std::int64_t( k % 7 ) - 3 );
   M.insert( k );
   }
- roundTrip< UltraLogLog< std::uint64_t > >( U , eq );
+ roundTrip< UltraLogLog< std::uint64_t > >( U , ull );
  roundTrip< CountMinSketch< std::uint64_t > >( C , eq );
  roundTrip< CountMinSketch< std::uint64_t > >( Cc , eq );
  roundTrip< CountSketch< std::uint64_t > >( S , eq );
@@ -1146,7 +1150,7 @@ ADS_TEST( "persistence-cereal" )
   UltraLogLog< std::uint64_t > u2;
   CountMinSketch< std::uint64_t > c2;
   a( u2 , c2 );
-  CHECK( u2 == u && c2 == c );
+  CHECK( u2 == u && u2.estimate() == u.estimate() && c2 == c );
   }
  // a JSON archive, by the names of the members
  {

@@ -32,13 +32,19 @@ import html
 import statistics
 import sys
 
-# ( benchmark , structure of ADS , library , its structures ): the time of
-# the library in a cell is that of its fastest structure there; the compact
-# directories (about 3% of the bits, and TinyRankSelect, about 1%) are
-# compared with those of the same space, each fixed width of the directly
-# addressable codes with the same width, and each minimal perfect hash
-# function with those of its method (pilots, recursive splitting, levels of
-# fingerprints)
+# ( benchmark , structure of ADS , library , its structures [ , case ] ):
+# the time of the library in a cell is that of its fastest structure there;
+# with a case, only the cells of the cases that begin with it, in a row of
+# their own ("<benchmark>: <case>"), for the operations whose ratios move in
+# opposite directions; the compact directories (about 3% of the bits, and
+# TinyRankSelect, about 1%) are compared with those of the same space, each
+# fixed width of the directly addressable codes with the same width, and
+# each minimal perfect hash function with those of its method (pilots,
+# recursive splitting, levels of fingerprints). The engines of ADS that are
+# the book or the fallback of a backend ("ADS::BigInteger own", "ADS::Rational
+# own", "ADS::gemm own", lzssParseHashed and lzssDecode) are not paired with
+# the libraries they fall back from: the structures of ADS paired with GMP
+# and OpenBLAS are the ones built on them
 PAIRS = [
     ('sort', 'ADS::sort', 'std', ['std::sort']),
     ('sort', 'ADS::sort', 'Boost', ['boost::pdqsort', 'boost::spreadsort']),
@@ -134,8 +140,6 @@ PAIRS = [
     ('bignum', 'ADS::BigInteger', 'GMP', ['GMP mpz_class']),
     ('bignum', 'ADS::Rational', 'Boost', ['boost::rational<cpp_int>']),
     ('bignum', 'ADS::Rational', 'GMP', ['GMP mpq_class']),
-    ('bignum', 'ADS::BigInteger own', 'GMP', ['GMP mpz_class']),
-    ('bignum', 'ADS::Rational own', 'GMP', ['GMP mpq_class']),
     ('hash functions', 'ADS::FastHash', 'std', ['std::hash']),
     ('hash functions', 'ADS::FastHash', 'Boost', ['boost::hash']),
     ('hash functions', 'ADS::FastHash', 'Abseil', ['absl::Hash']),
@@ -189,19 +193,7 @@ PAIRS = [
      'ConsensusRecSplit', ['ConsensusRecSplit k=4096 e=0.01']),
     # UltraLogLog against the HyperLogLog of DataSketches at the same number
     # of registers and at about the same error, i.e., at twice the registers
-    # of the HyperLogLog
-    ('sketches', 'ADS::UltraLogLog p=12', 'DataSketches same m',
-     ['datasketches::hll_sketch HLL_8 p=12',
-      'datasketches::hll_sketch HLL_6 p=12',
-      'datasketches::hll_sketch HLL_4 p=12']),
-    ('sketches', 'ADS::UltraLogLog p=11', 'DataSketches same error',
-     ['datasketches::hll_sketch HLL_8 p=12',
-      'datasketches::hll_sketch HLL_6 p=12',
-      'datasketches::hll_sketch HLL_4 p=12']),
-    ('sketches', 'ADS::UltraLogLog p=12', 'DataSketches same error',
-     ['datasketches::hll_sketch HLL_8 p=13',
-      'datasketches::hll_sketch HLL_6 p=13',
-      'datasketches::hll_sketch HLL_4 p=13']),
+    # of the HyperLogLog [see ULL below]
     ('search', 'ADS::StringSearcher', 'std',
      ['std::string_view::find', 'std::search', 'std::boyer_moore_searcher',
       'std::boyer_moore_horspool_searcher']),
@@ -272,7 +264,6 @@ PAIRS = [
      ['CGAL::convex_hull_2', 'CGAL::ch_graham_andrew']),
     ('gemm', 'ADS::gemm', 'Eigen', ['Eigen']),
     ('gemm', 'ADS::gemm', 'OpenBLAS', ['OpenBLAS']),
-    ('gemm', 'ADS::gemm own', 'OpenBLAS', ['OpenBLAS']),
     ('transpose', 'ADS::transpose', 'Eigen', ['Eigen']),
     ('spmv', 'ADS::CsrMatrix', 'Eigen', ['Eigen']),
     ('sptranspose', 'ADS::CsrMatrix', 'Eigen', ['Eigen']),
@@ -342,8 +333,6 @@ PAIRS = [
     ('fmindex', 'ADS::HuffmanFMIndex', 'sdsl', ['sdsl::csa_wt<wt_huff>']),
     ('fmindex', 'ADS::HuffmanFMIndex compact', 'sdsl',
      ['sdsl::csa_wt<wt_huff>']),
-    ('lz', 'ADS::lzssParseHashed', 'LZ4', ['LZ4_compress_default']),
-    ('lz', 'ADS::lzssDecode', 'LZ4', ['LZ4_decompress_safe']),
     # the bits, against the structures of the same queries
     ('space', 'ADS::binaryPack', 'FastPFor',
      ['FastPFor::simdbinarypacking']),
@@ -549,6 +538,21 @@ PAIRS = [
     ('resolve assign', 'ADS reopt', 'LEMON', ['LEMON MinCostAssignment']),
     ('resolve mcf', 'ADS reopt', 'LEMON', ['LEMON NetworkSimplex']),
 ]
+
+# UltraLogLog against the HyperLogLog of DataSketches, the build, the
+# estimate (of its martingale, against the HIP estimate of DataSketches)
+# and the merge in rows of their own, since they move in opposite
+# directions: at the same m (p = 12) and at about the same error (p = 11
+# and 12 against 12 and 13); the merge is timed at p = 12 alone
+HLL = 'datasketches::hll_sketch HLL_%d p=%d'
+for case in ['distinct build', 'distinct query', 'distinct merge']:
+    for p, q, lib in [(12, 12, 'DataSketches same m'),
+                      (11, 12, 'DataSketches same error'),
+                      (12, 13, 'DataSketches same error')]:
+        if case.endswith('merge') and (p, q) != (12, 12):
+            continue
+        PAIRS.append(('sketches', 'ADS::UltraLogLog p=%d' % p, lib,
+                      [HLL % (b, q) for b in (8, 6, 4)], case))
 
 # the parallel algorithms [see bench/parallel.cpp], on the pool of ADS
 # against the parallel libraries and against the same algorithm on the
@@ -870,20 +874,22 @@ def main(p1, p2=None, short=False, cross=False):
     print()
     cell = {k: (c1[k] + c2[k]) / 2 for k in both}
     rows = {}                   # benchmark -> structure -> its rows
-    for bench, ads, lib, whos in PAIRS:
+    for bench, ads, lib, whos, *only in PAIRS:
         groups = sorted({k[0] for k in cell
                          if k[0] == bench or k[0].startswith(bench + ' ')})
         for b in groups:
             R = []
             for (bb, case, n, who), v in cell.items():
-                if bb != b or who != ads:
+                if bb != b or who != ads or (only and
+                                             not case.startswith(only[0])):
                     continue
                 t = [cell[(b, case, n, w)] for w in whos
                      if (b, case, n, w) in cell]
                 if t:
                     R.append(min(t) / v)
             if R:
-                rows.setdefault(b, {}).setdefault(ads, []).append(
+                row = b + ': ' + only[0] if only else b
+                rows.setdefault(row, {}).setdefault(ads, []).append(
                     (lib, len(R), statistics.median(R), min(R), max(R)))
     if short:
         brief(rows)

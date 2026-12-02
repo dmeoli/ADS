@@ -357,8 +357,9 @@ jobs:
           done
 
   # the backends required (GMP, OpenBLAS and the headers of Boost), by the
-  # makefile and by CMake, the installed package found again, and the
-  # parallel gemm() on OpenBLAS under ThreadSanitizer
+  # makefile and by CMake, the installed package found again, the parallel
+  # gemm() on OpenBLAS under ThreadSanitizer, and the tests of the number
+  # theory on the libraries of Hurchalla, at the commits of the benchmarks
   backends:
     runs-on: ubuntu-latest
     steps:
@@ -397,6 +398,32 @@ jobs:
               -DADS_CONTRACTS=3 -DADS_WITH_BLAS -o tsan-blas \
               test/engineered_parallel.cpp -pthread -lopenblas
           ./tsan-blas parallel-numeric
+      - name: powMod(), isPrime() and factorize() on Hurchalla
+        run: |
+          set -o pipefail
+          h="$RUNNER_TEMP/hurchalla"
+          m=08d26db66553153e1da9933934eb7c09cce847cf
+          for r in util:9163344ee69f21a21cb8928dd30fc2ff15e94f0c \
+                   modular_arithmetic:$m \
+                   factoring:a1dfea9e38daab9e25ba7c0f1b38af1959fbdd6a; do
+            git clone -q "https://github.com/hurchalla/${r%%:*}.git" \
+                "$h/${r%%:*}"
+            git -C "$h/${r%%:*}" checkout -q "${r#*:}"
+          done
+          make backends ADS_WITH_HURCHALLA=1 HURCHALLA_ROOT="$h" > make.log
+          grep -q 'ADS: Hurchalla ON' make.log
+          make -j4 test-ch17 test-engineered_numeric test-contract_numeric \
+               ADS_WITH_HURCHALLA=1 HURCHALLA_ROOT="$h" BUILD=build-hurchalla
+          cat build-hurchalla/*.failed
+          ! grep -qv '^0$' build-hurchalla/*.failed
+          cmake -S . -B build-hurchalla-cmake -DCMAKE_BUILD_TYPE=Release \
+                -DADS_WITH_HURCHALLA=ON -DHURCHALLA_ROOT="$h" | tee cmake.log
+          grep -q 'ADS: Hurchalla ON' cmake.log
+          cmake --build build-hurchalla-cmake --parallel 4 \
+                --target ch17 engineered_numeric contract_numeric
+          ctest --test-dir build-hurchalla-cmake --parallel 4 \
+                --output-on-failure \
+                -R '^(ch17|engineered_numeric|contract_numeric)[.]'
       - name: CMake with the three off
         run: |
           set -o pipefail

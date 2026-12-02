@@ -2093,6 +2093,29 @@ $c$ then succeeds is the usual heuristic assumption on the map $x \mapsto
 x^2 + c$ (a random map), which we do not prove; the audit of
 `factorize()` checks its result against `isPrime()`.
 
+**Backend of Hurchalla.** With `ADS_WITH_HURCHALLA` defined (by the option of
+CMake of the same name, which is off by default, by the makefile with
+`ADS_WITH_HURCHALLA=1`, or by hand), `powMod()` of an odd modulus $m > 1$ goes
+to the `MontgomeryForm` of the libraries of
+[Hurchalla](Z-bibliography.md#ref-hurchalla), `isPrime()` to their
+`is_prime()`, and `factorize( n )` of $n \ge 2$ to their `factorize()`, whose
+factors are then sorted; `HURCHALLA_ROOT` is the prefix where the libraries
+util, modular_arithmetic and factoring are installed, or the directory of their
+three source trees. The even moduli, $n = 1$ and the other functions of this
+section stay on the code above, which is also the code of all of them with
+`ADS_NT_HURCHALLA` defined to 0. The two routes follow the same methods (the
+arithmetic of Montgomery, the test of Miller and Rabin on hashed bases, the
+rho of Pollard and Brent for the small cofactors and the elliptic curves for
+the large ones), and they return the same results, since a power modulo $m$
+and the primality of $n$ are functions of their arguments and the
+factorization of $n$ into primes, sorted, is unique. Thus [Lemma
+17.20](17-numeric.md#lem-17-20) holds on both routes, for $n = 1$ by the code
+above. Unlike GMP for `BigInteger`, the backend is off by default: the
+libraries of Hurchalla, under the Mozilla Public License 2.0, are seldom
+installed, and the code of ADS is the one that the book describes; the
+backend is meant for a program that already has them, and the benchmark
+`numeric` of [§B.1](B-benchmarks.md#sec-B-1) compares the two.
+
 **Sieve of Eratosthenes.** `sieve()` is the sieve of Eratosthenes on a SET of
 the integers from 2 to $n$ (`BoolSet` of `ADS/set`): the least item $p$ left in
 the set is a prime, and its multiples are removed from $p^2$ on, since the

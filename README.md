@@ -679,7 +679,7 @@ library, Boost and Eigen.
 | prefix filter, bins of 25 fingerprints as pocket dictionaries of 32 bytes, the overflow in a blocked filter of Bloom (Even, Even and Morrison) | [`set/PrefixFilter.h`](include/ADS/set/PrefixFilter.h) | `hashing.prefix-filter` |
 | standard Ribbon filter, Gauss elimination on the fly, solution by columns (Dillinger and Walzer) | [`set/RibbonFilter.h`](include/ADS/set/RibbonFilter.h) | `hashing.ribbon-filter` |
 | range filter Grafite, false positives at most $\ell / 2^{B-2}$ for a range of $\ell$ keys with B bits per key whatever the queries, by a locality-preserving hash and Elias-Fano; the bucketing filter of the same paper (Costa, Ferragina and Vinciguerra) | [`set/GrafiteFilter.h`](include/ADS/set/GrafiteFilter.h) | `hashing.grafite-filter`, `hashing.bucketing-filter` |
-| distinct items in registers of a byte with the two bits below the top level, FGRA and maximum likelihood estimators, merge and downsizing (UltraLogLog of Ertl) | [`set/UltraLogLog.h`](include/ADS/set/UltraLogLog.h) | `sketches.ultraloglog-estimates`, `sketches.ultraloglog-merge` |
+| distinct items in registers of a byte with the two bits below the top level, the martingale estimator kept by the insertions, the FGRA and the maximum likelihood estimators, merge and downsizing (UltraLogLog of Ertl) | [`set/UltraLogLog.h`](include/ADS/set/UltraLogLog.h) | `sketches.ultraloglog-estimates`, `sketches.ultraloglog-merge` |
 | frequencies by the Count-Min sketch, plain and conservative update, and by the Count sketch with its second moment (Cormode and Muthukrishnan; Estan and Varghese; Charikar et al.) | [`set/CountMinSketch.h`](include/ADS/set/CountMinSketch.h) | `sketches.count-min`, `sketches.count-sketch` |
 | similarity of Jaccard by minwise hashing of one permutation with the optimal densification (Li et al.; Shrivastava) | [`set/MinHashSketch.h`](include/ADS/set/MinHashSketch.h) | `sketches.minhash-jaccard` |
 | parallel construction of the mergeable sketches by the merges of the sketches of blocks | [`parallel/ParallelSketch.h`](include/ADS/parallel/ParallelSketch.h) | `sketches.parallel-sketch` |
@@ -1213,7 +1213,8 @@ GMP, a CBLAS, the headers of Boost and Highway are used wherever a program
 that calls them compiles and links (`ADS_WITH_GMP`, `ADS_WITH_BLAS`,
 `ADS_WITH_BOOST` and `ADS_WITH_HIGHWAY` are `auto`), and `make backends`
 reports what was found. Instead, the other optional backends are turned on
-by `ADS_WITH_OPENMP=1`, `ADS_WITH_TBB=1`, `ADS_WITH_FASTFLOW=1` and
+by `ADS_WITH_OPENMP=1`, `ADS_WITH_TBB=1`, `ADS_WITH_FASTFLOW=1`,
+`ADS_WITH_HURCHALLA=1` (with `HURCHALLA_ROOT=<dir>`) and
 `ADS_WITH_MPI=auto` or `1` (whose flags come from `mpicxx`, or from
 `MPICXX`), as the CMake options of the same names are. As for the runtimes
 of a program (`ADS_WITH_STDPAR`, `ADS_WITH_STDEXEC`, `ADS_WITH_TASKFLOW`,
@@ -1319,6 +1320,14 @@ runs its threads in `gemm()`, and the parallel `gemm()` hands it the whole
 product in one call, leaving the threads to it. GMP is under the LGPL v3 (or
 the GPL v2), whose terms apply to a program that enables it; without the
 macros, no part of either library is included.
+
+With `ADS_WITH_HURCHALLA` (`OFF` by default with CMake and `0` with the
+makefile, and `HURCHALLA_ROOT` the prefix of the libraries util,
+modular_arithmetic and factoring of [Hurchalla](https://github.com/hurchalla),
+or the directory of their three source trees), `powMod()` of an odd modulus,
+`isPrime()` and `factorize()` run on those header-only libraries (under the
+Mozilla Public License 2.0), with the same results as the code of ADS, which
+remains the default.
 
 With the headers of [Boost](https://www.boost.org) 1.83 or later,
 `PointerTable` runs on `boost::unordered_flat_set` and `SmallVector` on

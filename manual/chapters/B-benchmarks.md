@@ -114,7 +114,12 @@ and `matrix` measure `BigInteger`, `Rational`, `gemm()` and
 `multiplyStrassen()` as they are built, i.e., on GMP and on a CBLAS where
 those are found. On the other, `bench-bignum-own` and `bench-matrix-own`,
 built with `ADS_BENCH_OWN` when the backends are on, measure the code of
-ADS without them, under the labels `... own`. Also, `external` takes as
+ADS without them, under the labels `... own`. These rows, like those of the
+parses `lzssParseHashed()` and `lzssDecode()` of the textbook, are not paired
+with GMP, OpenBLAS or LZ4 in the summary ([§B.7](B-benchmarks.md#sec-B-7)),
+since they are the fallback of a backend or the code of the book, and the
+structures of ADS that the summary pairs with GMP and with OpenBLAS are the
+ones built on them. Also, `external` takes as
 its first argument the part to run (`merge`, `book` or `sampling`).
 Finally, `mpi` is not among the programs of `make bench`: one builds it
 with `mpicxx` (the variable `MPICXX`) by `make build-make/bench-mpi` and
@@ -446,7 +451,13 @@ structure of ADS and a library in the list `PAIRS` of the script, as an HTML
 table. To `PAIRS` the script adds, for each algorithm of `parallel` and each
 number of threads, the pool of ADS against the parallel libraries, against the
 same algorithm of ADS on the executors of FastFlow, OpenMP and oneTBB, and
-against the sequential algorithm. A cell enters the summary only if both runs
+against the sequential algorithm. A pair may also name a case, and it is
+then a row of its own, `<benchmark>: <case>`, over the cells of the cases that
+begin with it: UltraLogLog against the HyperLogLog of DataSketches has three,
+the build, the estimate (its martingale estimate against the HIP estimate of
+DataSketches, both kept by the insertions) and the merge, since the ratios of
+the three may move in opposite directions. A cell enters the summary only if
+both runs
 measured it with a positive time; hence a result marked $-1$ as wrong
 ([§B.2](B-benchmarks.md#sec-B-2)) is left out of the summary. Within `PAIRS` a
 structure meets the structures of a library that take about its space: the

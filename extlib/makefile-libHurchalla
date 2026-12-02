@@ -1,0 +1,57 @@
+###############################################################################
+############################ makefile-libHurchalla ############################
+###############################################################################
+#                                                                             #
+#   makefile of the headers of the libraries of Hurchalla (util,              #
+#   modular_arithmetic and factoring), for powMod(), isPrime() and            #
+#   factorize() [see NumberTheory.h]                                          #
+#                                                                             #
+#   Input:  $(Hurchalla_ROOT) = the prefix where the three are installed, or  #
+#                               the directory of their three source trees     #
+#                               side by side (util, modular_arithmetic and    #
+#                               factoring); empty if they are where the       #
+#                               compiler looks                                #
+#                                                                             #
+#   Output: accordingly, there is no *H and *OBJ in output, since there is    #
+#           no need to check for changes in the .h and rebuild the .o / .a    #
+#                                                                             #
+#           $(libHurchallaINC)   = the -I$(include directories) of the three  #
+#           $(libHurchallaLIB)   = nothing, the headers alone are used        #
+#           $(libHurchallaFOUND) = 1 if a program that calls their            #
+#                                  MontgomeryForm, is_prime() and             #
+#                                  factorize() compiles with them, empty      #
+#                                  otherwise (evaluated once, when first      #
+#                                  used)                                      #
+#                                                                             #
+###############################################################################
+
+# internal macros - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+# basic directory without quotes, if any
+libHurchallaBSCDIR = $(subst $\",,$(Hurchalla_ROOT))
+
+# the directories of the headers under it, installed or in the source trees
+libHurchallaSUB = include util/include factoring/include \
+	modular_arithmetic/modular_arithmetic/include \
+	modular_arithmetic/montgomery_arithmetic/include
+
+# macros to be exported - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+libHurchallaINC = $(if $(libHurchallaBSCDIR),$(foreach d,$(libHurchallaSUB),\
+	-I"$(libHurchallaBSCDIR)/$(d)"))
+libHurchallaLIB =
+
+# a program with the three functions, compiled once
+libHurchallaFOUND = $(eval libHurchallaFOUND := $$(shell printf \
+	'$$(ADShash)include <cstdint>\n$$(ADShash)include <vector>\n$$(ADShash)\
+	include <hurchalla/factoring/factorize.h>\n$$(ADShash)include \
+	<hurchalla/factoring/is_prime.h>\n$$(ADShash)include \
+	<hurchalla/montgomery_arithmetic/MontgomeryForm.h>\nint main(){\
+	const hurchalla::MontgomeryForm<std::uint64_t> M(101);\
+	std::vector<std::uint64_t> F;hurchalla::factorize(std::uint64_t(6),F);\
+	return int(M.convertOut(M.pow(M.convertIn(3),100))+F.size())-3+\
+	(hurchalla::is_prime(std::uint64_t(7))?0:1);}\n' | \
+	$$(CXX) -std=c++20 -x c++ -fsyntax-only - $$(libHurchallaINC) \
+	2>/dev/null && echo 1))$(libHurchallaFOUND)
+
+######################## End of makefile-libHurchalla #########################

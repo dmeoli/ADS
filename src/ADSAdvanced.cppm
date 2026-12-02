@@ -818,6 +818,7 @@ using ADS::setUnion;
 
 // set/UltraLogLog.h
 using ADS::UltraLogLog;
+using ADS::UltraLogLogEstimator;
 
 // set/VectorIntersection.h
 using ADS::intersect;
