@@ -663,6 +663,7 @@ using ADS::stableSort;
 using ADS::lcpArray;
 using ADS::lcpArrayPhi;
 using ADS::suffixArray;
+using ADS::suffixDoublingThreads;
 
 // parallel/SpeculativeFor.h
 using ADS::Reservation;

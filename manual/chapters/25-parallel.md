@@ -1048,12 +1048,18 @@ counting sort by blocks.
 significant digit ([Algorithm 25.13](25-parallel.md#alg-25-13)). Each level
 distributes the items into a buffer by the counting sort on the top 8 of the
 $b$ bits left, and then sorts each bucket on the bits below: the buckets of
-fewer than $\max\{ 2^{14} , n / p \}$ items each on one thread (by the LSD
-radix sort of `radixSortBy()`, [chapter 12](12-sort.md#ch-12), or by insertion
-below 33 items), the others on all the threads. Since the levels swap the
-roles of the vector and of the buffer, an item moves once per level and at most
-once more at the end, against the two moves per level of a distribution
-followed by a copy back. ParlayLib sorts the integers by a radix sort of the
+fewer than $\max\{ 2^{14} , n / p \}$ items each on one thread (by the passes
+of the LSD radix sort of [chapter 12](12-sort.md#ch-12), or by insertion below
+33 items), the others on all the threads. Since the levels swap the roles of
+the vector and of the buffer, an item moves once per level and at most once
+more at the end, against the two moves per level of a distribution followed by
+a copy back; the passes of a bucket on one thread go back and forth between
+its part of the vector and its part of the buffer, only on the bytes in which
+its keys differ, so that a bucket takes no buffer of its own. The buffer is
+left uninitialized, and its pages are first touched by the threads of the
+first distribution: zeroed on the calling thread, a buffer of $n$ items would
+make a sequential sweep of the order of a whole pass, which no number of
+threads shortens. ParlayLib sorts the integers by a radix sort of the
 same kind, top-down, whose "small" buckets are sorted on one thread each.
 
 <span id="alg-25-13"></span>**Algorithm 25.13.** The parallel radix sort
@@ -1922,10 +1928,11 @@ template< class I = std::uint32_t , Executor E >
 std::vector< I > suffixArray( E & ex , std::string_view T );
 ```
 
-On one thread, or below $2^{15}$ symbols, the function is the sequential
-`suffixArray< I >( T )` of [§15.5.2](15-string.md#sec-15-5-2). Also, it takes
-indices of 32 bits up to $2^{32} - 2$ symbols, where SA-IS on signed integers
-stops at $2^{31} - 2$.
+Below `suffixDoublingThreads` threads (16), or below $2^{15}$ symbols, the
+function is the sequential `suffixArray< I >( T )` of
+[§15.5.2](15-string.md#sec-15-5-2), for the reasons given at the end of this
+section. Also, it takes indices of 32 bits up to $2^{32} - 2$ symbols, where
+SA-IS on signed integers stops at $2^{31} - 2$.
 
 <span id="alg-25-26"></span>**Algorithm 25.26.** The parallel suffix array by
 the prefix doubling with discarding.
@@ -1964,17 +1971,65 @@ unique and therefore the same on all the executors. $\square$
 Each round costs $O( n )$ work on the live segments plus their sorts, i.e., $O(
 n \log n )$ in the worst case, and usually much less, since on most texts the
 suffixes drop out early; the depth is that of $O( \log n )$ rounds of sorts and
-scans. We expect (and the benchmark `parallel`, with `-b sa`, is there to check
-it) the doubling to beat the suffix array of ParlayLib by the packing of the
-alphabet and by the radix sorts. On texts with few repeats and on a few
-threads, libsais on OpenMP, linear and engineered for that case, may well stay
-ahead; the prefix doubling should then gain on it as the threads grow, since
-its sorts have no sequential scan. Its price is, rather, the memory, which
-peaks during the sort of the first round, with the pairs of the keys and of the
-suffixes and the buffer of their sort: $36 n$ bytes with indices of 32 bits and
-$40 n$ with 64. In the later rounds $\mathit{SA}$, $R$, $K$ and the buffer take
-$24 n$ and $48 n$ bytes, against the $4 n$ or $8 n$ bytes of SA-IS besides the
-text.
+scans. The memory peaks during the sort of the first round, with the pairs of
+the keys and of the suffixes and the buffer of their sort: $36 n$ bytes with
+indices of 32 bits and $40 n$ with 64. In the later rounds $\mathit{SA}$, $R$,
+$K$ and the buffer take $24 n$ and $48 n$ bytes, against the $4 n$ or $8 n$
+bytes of SA-IS besides the text.
+
+**Where the time goes.** The bound on the work hides two costs that decide
+whether the doubling gains from its threads. The first is a matter of memory
+traffic: the first round sorts items of 16 bytes by keys of $w b$ bits, and
+the radix sort moves each item once per byte in which the keys differ (up to
+8 times on a text of 4 letters, whose codes of 3 bits fill 63 bits), after
+which each round reads at random the rank of each suffix still tied; SA-IS,
+instead, reads and writes each entry of $\mathit{SA}$ in the two scans of its
+induction and in a reduced problem of at most half the size. The doubling
+therefore does several times the work of SA-IS, and needs about as many
+threads as it makes passes to catch up with SA-IS on one thread. The second
+cost is a sequential part that does not shrink with $p$: the arrays of $n$
+items that a round allocates (the words of the first round, the ranks, the
+keys, the buffer of the radix sort, the starts of the runs), if zeroed on the
+calling thread as a `std::vector` is, make a sweep over some 70 bytes per
+symbol and take the faults of all their pages on one thread, which is of the
+order of the whole first round on many threads and bounds the speedup by the
+law of Amdahl. In `ParallelText.h` these arrays are left uninitialized, so that
+the threads that first write them also fault their pages in (on a machine of
+two sockets, the pages are then spread over the memory of both), the buckets
+of the radix sort are sorted between the vector and the buffer it already has
+([§25.6](25-parallel.md#sec-25-6)), with no buffer of their own, and the
+segments are found by a pack of the starts of the runs of at least two places,
+with no array of all the runs. The rounds are few on most texts, since a
+round doubles the prefixes compared and the suffixes still tied after $h$
+symbols are those that repeat for $h$ symbols: on a text with no long
+repeats one or two rounds suffice, and the rounds past these sort only the
+segments of the repeats.
+
+**The choice by the threads.** On few threads the first cost decides, and the
+sequential SA-IS is the faster of the two; the doubling is the choice only
+from `suffixDoublingThreads` threads, a threshold that the benchmark
+`parallel` with `-b sa` checks, since it runs the doubling alone in a row of
+its own at every number of threads. The constructions in parallel by induced
+sorting keep the order of the scans and share each of their steps: libsais of
+Grebnov, on OpenMP, cuts a scan into blocks of filled entries (the slots of a
+block are written before the scan reaches them, so that no step of the block
+induces into it), each thread reads the symbols of its part of a block and
+counts its buckets, the counts are summed in the order of the threads, and the
+threads then write their entries in parallel; the steps are thus shared at
+the price of two barriers per block and of a part of the work that stays
+sequential, and the parallel SA-IS of [Lao, Nong, Chan and Xie
+2018](Z-bibliography.md#ref-lao2018) and the parallel DivSufSort of [Labeit,
+Shun and Blelloch 2017](Z-bibliography.md#ref-labeit2017) share the work in the
+same way, the latter by sorting the sample of the B$^*$-suffixes in parallel
+and inducing the rest. Their speedup is bounded by the induction, which
+remains a scan in a fixed order, while the doubling has no sequential scan and
+keeps its speedup as the threads grow, which is why the two are chosen by the
+number of threads. [Kärkkäinen, Kempa and Puglisi
+2015](Z-bibliography.md#ref-karkkainen2015) split the text into blocks
+sorted independently and merged, which suits the external memory more than a
+machine whose memory holds the text; the comparison of [Bahne et al.
+2019](Z-bibliography.md#ref-bahne2019) runs the sequential and parallel
+constructions on the same texts.
 
 ## 25.10 Deterministic reservations {#sec-25-10}
 

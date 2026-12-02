@@ -1117,7 +1117,7 @@ release, to be installed by `pip install <file>`. From a checkout, it is
 built by `pip install python/` or by CMake under `ADS_WITH_PYTHON` (`AUTO`,
 i.e., on where a Python with its headers and nanobind are found), whose
 ctest `python.pytest` runs its tests. An example of its use is in
-[§C.21](https://dmeoli.github.io/ADS/manual/chapters/C-libraries.html#sec-C-21)
+[§C.22](https://dmeoli.github.io/ADS/manual/chapters/C-libraries.html#sec-C-22)
 of the manual.
 
 ```python

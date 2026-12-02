@@ -412,7 +412,8 @@ BENCHFLAGS = -std=c++20 -O3 -march=native -DNDEBUG -DADS_CONTRACTS=0 \
              $(if $(filter 1,$(ADSHWLOCON)),-DADS_WITH_HWLOC $(libHwlocINC)) \
              -DADS_POINTERTABLE_BOOST=0 -DADS_FLATHASH_BOOST=0 \
              -DADS_SMALLVECTOR_BOOST=0 -DADS_RANDOM_BOOST=0 \
-             -DADS_MATCHING_LEMON=0 -DADS_ASSIGNMENT_LEMON=0
+             -DADS_MATCHING_LEMON=0 -DADS_ASSIGNMENT_LEMON=0 \
+             -DADS_BWT_LIBSAIS=0
 # the libraries of Highway and hwloc, after the source of a benchmark
 BENCHLIBS = $(if $(filter 1,$(ADSHWYON)),$(libHighwayLIB)) \
             $(if $(filter 1,$(ADSHWLOCON)),$(libHwlocLIB))

@@ -1457,9 +1457,21 @@ engineered SA-IS of `ADS/string/SuffixSorting.h`, with entries of 32 bits for
 the texts of fewer than $2^{31} - 1$ symbols and of 64 bits beyond, and with
 the row of the $\$$ given by the arithmetic of the places instead of a shift of
 the array; `FMIndex` takes instead the SA-IS of `ADS/string/SuffixArray.h`,
-with entries of the width of `std::size_t`. Also, the rows that start with a
-string $w$ are contiguous, and the symbols that precede the occurrences of $w$
-are thus a substring of $L$. On a text whose symbols depend on their context,
+with entries of the width of `std::size_t`. The column is then filled from the
+suffix array in its order, each $s[ \mathit{SA}[ i ] - 1 ]$ a read at random,
+with the text of the row 32 places ahead fetched before its use, so that the
+misses of the cache overlap rather than follow one another. libsais of Grebnov
+does without this pass, since it writes $L$ during the last scan of its
+induction, where the symbol before each suffix is read anyway ([Okanohara and
+Sadakane 2009](Z-bibliography.md#ref-okanohara2009)); with `ADS_WITH_LIBSAIS`
+(an option of CMake and of the makefile, off by default) `bwt()` is
+`libsais_bwt()`, or `libsais64_bwt()` from `wideFrom` bytes on, with the same
+result, and `ADS_BWT_LIBSAIS` defined to 0 keeps the code of ADS. The
+transform needs no modification nor observer, and we delegate it where libsais
+is at hand, as the structures of Boost are delegated
+([Appendix C](C-libraries.md)). Also, the rows that start with a string $w$
+are contiguous, and the symbols that precede the occurrences of $w$ are thus a
+substring of $L$. On a text whose symbols depend on their context,
 as those of a language usually do, $L$ is made of long runs of few distinct
 symbols ([Figure 21.8](21-compression.md#fig-21-8)).
 
@@ -1892,7 +1904,16 @@ structures are balanced, and each move takes at most 3 steps by
 
 We compare the four indexes in [Table 21.8](21-compression.md#tab-21-8). Their
 space and speed, measured on a common set of texts, belong to the campaign
-of benchmarks of Appendix B, and are not given here.
+of benchmarks of Appendix B, and are not given here. We remark that the four
+play different roles in that comparison: `FMIndex` is the index of the book,
+with its counts of $32$ bits every $b$ places, and its space is to be compared
+with that of `HuffmanFMIndex`, the engineered one, which the benchmark
+`compression` sets against the `csa_wt` on a wavelet tree of Huffman of
+sdsl-lite; likewise, `MoveRIndex` gives up some space for steps of $O( 1 )$,
+and its space is to be compared with that of the move-r of Bertram, Fischer
+and Nalbach, while the index to set against the r-index of Gagie, Navarro and
+Prezza for the space is `RIndex`. For this reason we delegate neither index to
+sdsl-lite nor to the r-index of its authors.
 
 <span id="tab-21-8"></span>**Table 21.8.** The indexes of the area on a text
 of $n$ bytes, for a pattern of $p$ symbols with $\mathit{occ}$

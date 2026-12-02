@@ -257,6 +257,27 @@ if (ADS_USE_HWLOC)
 endif ()
 message(STATUS "ADS: hwloc ${ADS_USE_HWLOC}")
 
+# The transform of Burrows and Wheeler of libsais [see BurrowsWheeler.h]:
+# OFF, the default, leaves the code of ADS, ON requires libsais (its
+# headers and its library, e.g., from a prefix given by LIBSAIS_INCLUDE_DIR
+# and LIBSAIS_LIBRARY) and links it to ADS::ADS.
+option(ADS_WITH_LIBSAIS "the transform of Burrows and Wheeler of libsais" OFF)
+set(ADS_USE_LIBSAIS OFF)
+if (ADS_WITH_LIBSAIS)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ADSLibsais.cmake)
+    if (NOT ADS_LIBSAIS_FOUND)
+        message(FATAL_ERROR "ADS_WITH_LIBSAIS is ON, but libsais was not "
+                "found: build and install it (github.com/IlyaGrebnov/"
+                "libsais) or set LIBSAIS_INCLUDE_DIR and LIBSAIS_LIBRARY")
+    endif ()
+    set(ADS_USE_LIBSAIS ON)
+    target_compile_definitions(ADS INTERFACE ADS_WITH_LIBSAIS)
+    target_link_libraries(ADS INTERFACE ADS::Libsais)
+    get_filename_component(ADS_LIBSAIS_LIBDIR "${LIBSAIS_LIBRARY}" DIRECTORY)
+    set(ADS_LIBSAIS_HINTS "${LIBSAIS_INCLUDE_DIR};${ADS_LIBSAIS_LIBDIR}")
+endif ()
+message(STATUS "ADS: libsais ${ADS_USE_LIBSAIS}")
+
 # The vector kernels on Google Highway [see Simd.h] and the prefetch [see
 # Prefetch.h]: AUTO, the default, turns them on when a program that
 # dispatches a kernel at run time and calls the sort of Highway compiles
@@ -591,7 +612,7 @@ if (ADS_BENCHMARKS)
         # the code of ADS, which the benchmarks compare with Boost and with
         # abLEMON, also where ADS::ADS and ADS::LEMON delegate to them
         target_compile_definitions(bench-${b} PRIVATE ADS_CONTRACTS=0
-                ADS_POINTERTABLE_BOOST=0 ADS_FLATHASH_BOOST=0
+                ADS_POINTERTABLE_BOOST=0 ADS_FLATHASH_BOOST=0 ADS_BWT_LIBSAIS=0
                 ADS_SMALLVECTOR_BOOST=0 ADS_RANDOM_BOOST=0
                 ADS_MATCHING_LEMON=0 ADS_ASSIGNMENT_LEMON=0)
         if (Boost_FOUND)
@@ -675,7 +696,8 @@ if (ADS_BENCHMARKS)
     set(ADS_PARLAY "" CACHE PATH "the sources of ParlayLib")
     if (ADS_PARLAY)
         target_include_directories(bench-parallel SYSTEM
-                                   PRIVATE ${ADS_PARLAY}/include)
+                                   PRIVATE ${ADS_PARLAY}/include
+                                           ${ADS_PARLAY})
         target_include_directories(bench-greedy SYSTEM
                                    PRIVATE ${ADS_PARLAY}/include
                                            ${ADS_PARLAY})
@@ -1010,8 +1032,8 @@ write_basic_package_version_file(
         ARCH_INDEPENDENT)
 
 # Install the package version and configuration files, with the modules of
-# GMP, of the CBLAS, of Boost, of hwloc, of Highway, of abLEMON and of the
-# runtimes of a program that the configuration file includes.
+# GMP, of the CBLAS, of Boost, of hwloc, of libsais, of Highway, of abLEMON
+# and of the runtimes of a program that the configuration file includes.
 install(FILES
         ${CMAKE_CURRENT_BINARY_DIR}/ADSConfig.cmake
         ${CMAKE_CURRENT_BINARY_DIR}/ADSConfigVersion.cmake
@@ -1019,6 +1041,7 @@ install(FILES
         cmake/ADSBLAS.cmake
         cmake/ADSBoost.cmake
         cmake/ADSHwloc.cmake
+        cmake/ADSLibsais.cmake
         cmake/ADSHighway.cmake
         cmake/ADSLemon.cmake
         cmake/ADSLemonShim.cmake
@@ -1067,6 +1090,10 @@ endif ()
 if (ADS_USE_HWLOC)
     string(APPEND ADS_PC_REQUIRES " hwloc")
     string(APPEND ADS_PC_CFLAGS " -DADS_WITH_HWLOC")
+endif ()
+if (ADS_USE_LIBSAIS)
+    string(APPEND ADS_PC_CFLAGS " -DADS_WITH_LIBSAIS -I${LIBSAIS_INCLUDE_DIR}")
+    string(APPEND ADS_PC_LIBS " ${LIBSAIS_LIBRARY}")
 endif ()
 if (ADS_USE_HIGHWAY)
     string(APPEND ADS_PC_REQUIRES " libhwy-contrib libhwy")

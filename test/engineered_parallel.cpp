@@ -1786,6 +1786,13 @@ ADS_TEST( "parallel-suffix-array" )
    CHECK( lcpArrayPhi( ex , t , SA ) == lcpArrayPhi( t , ref32[ k ] ) );
    }
   } );
+ // from suffixDoublingThreads threads on, suffixArray( ex , T ) is the
+ // doubling on the texts of 2^15 symbols or more
+ ThreadPool many( suffixDoublingThreads );
+ for( std::size_t k = 0 ; k < texts.size() ; ++k ) {
+  CHECK( suffixArray( many , texts[ k ] ) == ref32[ k ] );
+  CHECK( suffixArray< std::uint64_t >( many , texts[ k ] ) == ref64[ k ] );
+  }
  }
 
 // the packs, the filter and the flattening against copy_if and the

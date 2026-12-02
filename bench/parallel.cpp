@@ -67,9 +67,11 @@
  * - the LCP array of texts of 10^6 and 4 10^6 symbols, of 4 letters or of
  *   words of a Zipf law, from a suffix array of 32 bits (lcpArrayPhi
  *   against the one of the examples of ParlayLib), per symbol;
- * - the suffix array of 32 bits of the same texts (-b sa: the prefix
- *   doubling of ADS against the suffix_array of the examples of ParlayLib,
- *   libsais_omp() when LIBSAIS_OMP is given and, when t = 1, the
+ * - the suffix array of 32 bits of the same texts (-b sa: suffixArray( ex ,
+ *   T ) of ADS, which is the sequential SA-IS below suffixDoublingThreads
+ *   threads and the prefix doubling from them, and the prefix doubling
+ *   alone on OpenMP at every t, against the suffix_array of the examples of
+ *   ParlayLib, libsais_omp() when LIBSAIS_OMP is given and, when t = 1, the
  *   sequential SA-IS of ADS), per symbol;
  * - the primitives on sequences (-b primitives: filter, histogram,
  *   integerSort, groupByKey, randomPermutation and tokens against
@@ -1910,9 +1912,9 @@ void texts( const std::vector< std::size_t > & sizes , int r , unsigned seed ,
  }
 
 /// the suffix array of the same texts, of 32 bits, in nanoseconds per
-/// symbol: the prefix doubling of ADS against the suffix_array of the
-/// examples of ParlayLib and libsais_omp(), and the sequential SA-IS of ADS
-/// and libsais() when t = 1
+/// symbol: suffixArray( ex , T ) of ADS on each executor and its prefix
+/// doubling alone on OpenMP, against the suffix_array of the examples of
+/// ParlayLib and libsais_omp(), and the sequential SA-IS of ADS when t = 1
 void suffixes( const std::vector< std::size_t > & sizes , int r ,
 	       unsigned seed ,
 	       Executors & X )
@@ -1925,6 +1927,11 @@ void suffixes( const std::vector< std::size_t > & sizes , int r ,
    Works S;
    onExecutorsW( S , X , "ADS::suffixArray" ,
 		 [ & ]( auto & ex ) { A = ADS::suffixArray( ex , T ); } );
+#if defined( _OPENMP )
+   addW( S , "openmp" , "ADS::suffixArray doubling OpenMP" , [ & ] {
+    A = ADS::detail::suffixDoubling< std::uint32_t >( X.omp() , T );
+    } );
+#endif
    if( threads == 1 )
     addW( S , "seq" , "ADS::suffixArray (sequential)" ,
 	  [ & ] { A = ADS::suffixArray< std::uint32_t >( T ); } );
