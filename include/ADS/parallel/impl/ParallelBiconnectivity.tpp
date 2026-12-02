@@ -27,9 +27,9 @@ namespace detail
 /// subtree and its parent, \f$ -1 \f$ at a root
 struct RootedForest
 {
- std::vector< int > pre;     ///< the number in the preorder
- std::vector< int > last;    ///< the largest number in the subtree
- std::vector< int > parent;  ///< the parent, -1 at a root
+ std::vector< int > pre;   ///< the number in the preorder
+ RawVector< int > last;    ///< the largest number in the subtree
+ RawVector< int > parent;  ///< the parent, -1 at a root
  };
 
 /// a relaxed atomic view of an integer shared by the threads
@@ -44,13 +44,14 @@ std::atomic_ref< T > relaxed( T & x )
 /// the tour of Euler of its arcs ranked by a sparse ruling set
 template< class E >
 RootedForest rootForest( E & ex , int n ,
-			 const std::vector< std::pair< int , int > > & F ,
-			 const std::vector< int > & root )
+			 const RawVector< std::pair< int , int > > & F ,
+			 const RawVector< int > & root )
 {
  constexpr auto mo = std::memory_order_relaxed;
  const std::size_t k = F.size() , a = 2 * k , N = std::size_t( n );
  // the rows of the arcs of the forest: head[ x ] and the reverse twin[ x ]
- std::vector< int > off( N + 1 , 0 ) , cur( N , 0 );
+ RawVector< int > off = rawVector< int >( N + 1 ) ,
+		  cur = filledVector( ex , N , 0 );
  parallelFor( ex , 0 , k , [ & ]( std::size_t i ) {
   relaxed( cur[ F[ i ].first ] ).fetch_add( 1 , mo );
   relaxed( cur[ F[ i ].second ] ).fetch_add( 1 , mo );
@@ -58,7 +59,7 @@ RootedForest rootForest( E & ex , int n ,
  off[ N ] = parallelExclusiveScan( ex , cur.begin() , N , off.begin() , 0 );
  parallelFor(
    ex , 0 , N , [ & ]( std::size_t v ) { cur[ v ] = off[ v ]; } , 4096 );
- std::vector< int > head( a ) , twin( a );
+ RawVector< int > head = rawVector< int >( a ) , twin = rawVector< int >( a );
  parallelFor( ex , 0 , k , [ & ]( std::size_t i ) {
   const auto [ u , v ] = F[ i ];
   const int x = relaxed( cur[ u ] ).fetch_add( 1 , mo );
@@ -71,7 +72,7 @@ RootedForest rootForest( E & ex , int n ,
  // the tour: the arc after ( u , v ) is the one after ( v , u ) in the row
  // of v, cyclically, but at the end of the list of each tree, the arc into
  // its root r before the first arc out of r
- std::vector< int > next( a );
+ RawVector< int > next = rawVector< int >( a );
  parallelFor(
    ex , 0 , a ,
    [ & ]( std::size_t x ) {
@@ -104,8 +105,9 @@ RootedForest rootForest( E & ex , int n ,
  // the walks from each ruler to the next one: the ruler of each arc and its
  // place from it, then the places of the rulers along each list
  const std::size_t nr = R.size();
- std::vector< int > own( a , -1 ) , rank( a ) , rnext( nr ) , rlen( nr ) ,
-   rbase( nr );
+ RawVector< int > own = filledVector( ex , a , -1 ) ,
+		  rank = rawVector< int >( a );
+ std::vector< int > rnext( nr ) , rlen( nr ) , rbase( nr );
  parallelFor(
    ex , 0 , nr , [ & ]( std::size_t j ) { own[ R[ j ] ] = int( j ); } , 4096 );
  parallelFor(
@@ -128,7 +130,7 @@ RootedForest rootForest( E & ex , int n ,
     } ,
    64 , 4 * kBlocks );
  // the nodes of each tree, 1 for an isolated root
- std::vector< int > size( N , 0 );
+ RawVector< int > size = filledVector( ex , N , 0 );
  parallelFor(
    ex , 0 , N ,
    [ & ]( std::size_t v ) {
@@ -157,10 +159,9 @@ RootedForest rootForest( E & ex , int n ,
  // x of its tree 1 if x goes down, so that the prefix sums up to the slot
  // of an arc going down to v count the nodes up to v in the preorder
  RootedForest T;
- std::vector< int > & base = T.pre;
- base.assign( N , 0 );
+ RawVector< int > base = rawVector< int >( N );
  parallelExclusiveScan( ex , size.begin() , N , base.begin() , 0 );
- std::vector< int > S( 2 * N , 0 );
+ RawVector< int > S = filledVector( ex , 2 * N , 0 );
  parallelFor(
    ex , 0 , N ,
    [ & ]( std::size_t v ) {
@@ -177,8 +178,8 @@ RootedForest rootForest( E & ex , int n ,
    [ & ]( std::size_t x ) { S[ slot( x ) ] = rank[ x ] < rank[ twin[ x ] ]; } ,
    4096 );
  parallelInclusiveScan( ex , S.begin() , 2 * N , S.begin() , 0 );
- T.last.assign( N , 0 );
- T.parent.assign( N , -1 );
+ T.last = rawVector< int >( N );
+ T.parent = filledVector( ex , N , -1 );
  parallelFor(
    ex , 0 , N ,
    [ & ]( std::size_t v ) {
@@ -221,10 +222,10 @@ class BlockRanges
  /// the ranges of \f$ \ell \f$ for the minima and of \f$ h \f$ for the
  /// maxima, of the same size
  template< class E >
- BlockRanges( E & ex , std::vector< int > l , std::vector< int > h )
+ BlockRanges( E & ex , RawVector< int > l , RawVector< int > h )
      : f_l( std::move( l ) ) , f_h( std::move( h ) ) {
   const std::size_t n = f_l.size() , nb = ( n + B - 1 ) / B;
-  f_pl.resize( n );
+  f_pl.resize( n );  // not initialized: each block writes its items
   f_sl.resize( n );
   f_ph.resize( n );
   f_sh.resize( n );
@@ -280,10 +281,10 @@ class BlockRanges
   }
 
  private:
- std::vector< int > f_l , f_h;    ///< the items
- std::vector< int > f_pl , f_sl;  ///< the minima of prefixes and suffixes
- std::vector< int > f_ph , f_sh;  ///< the maxima of prefixes and suffixes
- SparseTable< int > f_tl;        ///< the minima of the blocks
+ RawVector< int > f_l , f_h;    ///< the items
+ RawVector< int > f_pl , f_sl;  ///< the minima of prefixes and suffixes
+ RawVector< int > f_ph , f_sh;  ///< the maxima of prefixes and suffixes
+ SparseTable< int > f_tl;      ///< the minima of the blocks
  SparseTable< int , std::greater< int > > f_th;  ///< their maxima
  };
 
@@ -310,10 +311,10 @@ BiconnectedComponents biconnectedComponents( E & ex , const G & g )
  const detail::Rows< G > A( g );
  auto keepAll = []( int , std::size_t ) { return( true ); };
  // the spanning forest, rooted at the least node of each tree
- std::vector< std::pair< int , int > > F;
- std::vector< int > root( N );
+ detail::RawVector< std::pair< int , int > > F;
+ detail::RawVector< int > root = detail::rawVector< int >( N );
  {
-  ConcurrentUnionFind uf{ N };
+  ConcurrentUnionFind uf = detail::singletons( ex , N );
   detail::afforest( ex , n , A , true , uf , keepAll , &F );
   parallelFor(
     ex , 0 , N ,
@@ -324,9 +325,11 @@ BiconnectedComponents biconnectedComponents( E & ex , const G & g )
  F = {};
  // the tags: the least and the largest number of a neighbor of each node,
  // by the preorder, and their ranges over the subtrees
- std::vector< detail::BccTag > T( N );
+ detail::RawVector< detail::BccTag > T =
+   detail::rawVector< detail::BccTag >( N );
  {
-  std::vector< int > lo( N ) , hi( N );
+  detail::RawVector< int > lo = detail::rawVector< int >( N ) ,
+			   hi = detail::rawVector< int >( N );
   parallelFor(
     ex , 0 , N ,
     [ & ]( std::size_t v ) {
@@ -366,9 +369,9 @@ BiconnectedComponents biconnectedComponents( E & ex , const G & g )
    return( ( y.pre > x.last ) || ( ( y.parent == v ) && y.plain ) );
   return( ( x.pre > y.last ) || ( ( x.parent == w ) && x.plain ) );
   };
- std::vector< int > C( N );
+ detail::RawVector< int > C = detail::rawVector< int >( N );
  {
-  ConcurrentUnionFind uf{ N };
+  ConcurrentUnionFind uf = detail::singletons( ex , N );
   detail::afforest( ex , n , A , true , uf , skeleton , nullptr );
   parallelFor(
     ex , 0 , N ,
@@ -376,7 +379,8 @@ BiconnectedComponents biconnectedComponents( E & ex , const G & g )
   }
  // the blocks: each component of the skeleton but a root alone, numbered
  // by its least node
- std::vector< int > id( N ) , flag( N );
+ detail::RawVector< int > id = detail::rawVector< int >( N ) ,
+			  flag = detail::rawVector< int >( N );
  parallelFor(
    ex , 0 , N ,
    [ & ]( std::size_t v ) {
@@ -386,7 +390,8 @@ BiconnectedComponents biconnectedComponents( E & ex , const G & g )
  const int nb = parallelExclusiveScan( ex , flag.begin() , N , id.begin() ,
 				       0 );
  std::vector< int > B( N , -1 ) , head( std::size_t( nb ) , -1 ) ,
-   least( std::size_t( nb ) , -1 ) , ref( N , -1 );
+   least( std::size_t( nb ) , -1 );
+ detail::RawVector< int > ref = detail::filledVector( ex , N , -1 );
  std::vector< std::uint8_t > bridge( std::size_t( nb ) , 0 ) , cut( N , 0 );
  parallelFor(
    ex , 0 , N ,
@@ -442,7 +447,7 @@ std::vector< int > twoEdgeConnectedComponents( E & ex , const G & g )
  const std::size_t N = std::size_t( n );
  const BiconnectedComponents b = biconnectedComponents( ex , g );
  const detail::Rows< G > A( g );
- ConcurrentUnionFind uf{ N };
+ ConcurrentUnionFind uf = detail::singletons( ex , N );
  detail::afforest(
    ex , n , A , true , uf ,
    [ & ]( int v , std::size_t k ) {

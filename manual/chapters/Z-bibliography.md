@@ -3685,180 +3685,186 @@ its DOI when it has one.
      ACM Symposium on Parallelism in Algorithms and Architectures (SPAA), 2012,
      68–70, <https://doi.org/10.1145/2312005.2312018>.
 
-782. <span id="ref-shrivastava2017"></span>A. Shrivastava. *Optimal
+782. <span id="ref-shun2013"></span>J. Shun, G. E. Blelloch. *Ligra: a
+     lightweight graph processing framework for shared memory.* Proceedings
+     of the 18th ACM SIGPLAN Symposium on Principles and Practice of Parallel
+     Programming (PPoPP), 2013, 135–146,
+     <https://doi.org/10.1145/2442516.2442530>.
+
+783. <span id="ref-shrivastava2017"></span>A. Shrivastava. *Optimal
      densification for fast and accurate minwise hashing.* Proceedings of the
      34th International Conference on Machine Learning (ICML 2017), PMLR
      **70**, 2017, 3154–3163.
 
-783. <span id="ref-shun2014"></span>J. Shun, G. E. Blelloch.
+784. <span id="ref-shun2014"></span>J. Shun, G. E. Blelloch.
      *Phase-concurrent hash tables for determinism.* Proceedings of the
      26th ACM Symposium on Parallelism in Algorithms and Architectures
      (SPAA), 2014, 96–107, <https://doi.org/10.1145/2612669.2612687>.
 
-784. <span id="ref-shun2015"></span>J. Shun, Y. Gu, G. E. Blelloch, J. T.
+785. <span id="ref-shun2015"></span>J. Shun, Y. Gu, G. E. Blelloch, J. T.
      Fineman, P. B. Gibbons. *Sequential random permutation, list
      contraction and tree contraction are highly parallel.* ACM-SIAM
      Symposium on Discrete Algorithms (SODA) (2015), 431–448,
      <https://doi.org/10.1137/1.9781611973730.30>.
 
-785. <span id="ref-shun2015wt"></span>J. Shun. *Parallel wavelet tree
+786. <span id="ref-shun2015wt"></span>J. Shun. *Parallel wavelet tree
      construction.* Proceedings of the 25th Data Compression Conference
      (DCC 2015), 63–72, 2015, <https://doi.org/10.1109/DCC.2015.7>.
 
-786. <span id="ref-siek2002"></span>J. G. Siek, L.-Q. Lee, A. Lumsdaine.
+787. <span id="ref-siek2002"></span>J. G. Siek, L.-Q. Lee, A. Lumsdaine.
      *The Boost Graph Library: User Guide and Reference Manual.*
      Addison-Wesley, 2002.
 
-787. <span id="ref-sinclair"></span>J. Sinclair and others. *Deterministic
+788. <span id="ref-sinclair"></span>J. Sinclair and others. *Deterministic
      variants of the Miller-Rabin primality test.* Web page,
      <https://miller-rabin.appspot.com>.
 
-788. <span id="ref-sinclair-millerrabin"></span>J. Sinclair, et al.
+789. <span id="ref-sinclair-millerrabin"></span>J. Sinclair, et al.
      *Deterministic variants of the Miller-Rabin primality test.*
      <https://miller-rabin.appspot.com>.
 
-789. <span id="ref-singler2007"></span>J. Singler, P. Sanders, F. Putze.
+790. <span id="ref-singler2007"></span>J. Singler, P. Sanders, F. Putze.
      *MCSTL: the multi-core standard template library.* Euro-Par 2007, LNCS
      4641 (2007), 682–694, <https://doi.org/10.1007/978-3-540-74466-5_72>.
 
-790. <span id="ref-sinha2004"></span>P. Sinha. *A memory-efficient doubly
+791. <span id="ref-sinha2004"></span>P. Sinha. *A memory-efficient doubly
      linked list.* Linux Journal **129** (2004).
 
-791. <span id="ref-skarupke2016"></span>M. Skarupke. *I wrote a faster
+792. <span id="ref-skarupke2016"></span>M. Skarupke. *I wrote a faster
      sorting algorithm.* 2016,
      <https://probablydance.com/2016/12/27/i-wrote-a-faster-sorting-algorithm/>.
 
-792. <span id="ref-skiena2003"></span>S. S. Skiena, M. A. Revilla.
+793. <span id="ref-skiena2003"></span>S. S. Skiena, M. A. Revilla.
      *Programming Challenges.* Springer, 2003,
      <https://doi.org/10.1007/b97559>.
 
-793. <span id="ref-skiena2020"></span>S. S. Skiena. *The Algorithm Design
+794. <span id="ref-skiena2020"></span>S. S. Skiena. *The Algorithm Design
      Manual.* 3rd edition, Springer, 2020,
      <https://doi.org/10.1007/978-3-030-54256-6>.
 
-794. <span id="ref-sleator1983"></span>D. D. Sleator, R. E. Tarjan. *A data
+795. <span id="ref-sleator1983"></span>D. D. Sleator, R. E. Tarjan. *A data
      structure for dynamic trees.* Journal of Computer and System Sciences
      **26**(3) (1983), 362–391,
      <https://doi.org/10.1016/0022-0000(83)90006-5>.
 
-795. <span id="ref-sleator1985"></span>D. D. Sleator, R. E. Tarjan.
+796. <span id="ref-sleator1985"></span>D. D. Sleator, R. E. Tarjan.
      *Self-adjusting binary search trees.* Journal of the ACM **32**(3)
      (1985), 652–686, <https://doi.org/10.1145/3828.3835>.
 
-796. <span id="ref-sleator1986"></span>D. D. Sleator, R. E. Tarjan.
+797. <span id="ref-sleator1986"></span>D. D. Sleator, R. E. Tarjan.
      *Self-adjusting heaps.* SIAM Journal on Computing **15**(1) (1986),
      52–69, <https://doi.org/10.1137/0215004>.
 
-797. <span id="ref-slotin2022"></span>S. Slotin. *Algorithms for Modern
+798. <span id="ref-slotin2022"></span>S. Slotin. *Algorithms for Modern
      Hardware.* 2022, chapter 13.8 (Static B-trees),
      <https://en.algorithmica.org/hpc/data-structures/s-tree/>.
 
-798. <span id="ref-smith1956"></span>W. E. Smith. *Various optimizers for
+799. <span id="ref-smith1956"></span>W. E. Smith. *Various optimizers for
      single-stage production.* Naval Research Logistics Quarterly
      **3**(1–2) (1956), 59–66, <https://doi.org/10.1002/nav.3800030106>.
 
-799. <span id="ref-smith1979"></span>A. R. Smith. *Tint fill.* Proceedings
+800. <span id="ref-smith1979"></span>A. R. Smith. *Tint fill.* Proceedings
      of the 6th Annual Conference on Computer Graphics and Interactive
      Techniques (SIGGRAPH 1979), 1979, 276–283,
      <https://doi.org/10.1145/800249.807456>.
 
-800. <span id="ref-smith1981"></span>T. F. Smith, M. S. Waterman.
+801. <span id="ref-smith1981"></span>T. F. Smith, M. S. Waterman.
      *Identification of common molecular subsequences.* Journal of
      Molecular Biology **147**(1) (1981), 195–197,
      <https://doi.org/10.1016/0022-2836(81)90087-5>.
 
-801. <span id="ref-smith2014"></span>T. M. Smith, R. A. van de Geijn, M.
+802. <span id="ref-smith2014"></span>T. M. Smith, R. A. van de Geijn, M.
      Smelyanskiy, J. R. Hammond, F. G. Van Zee. *Anatomy of
      high-performance many-threaded matrix multiplication.* IEEE
      International Parallel and Distributed Processing Symposium (IPDPS)
      (2014), 1049–1059, <https://doi.org/10.1109/IPDPS.2014.110>.
 
-802. <span id="ref-solodkyy2012"></span>Y. Solodkyy, G. Dos Reis, B.
+803. <span id="ref-solodkyy2012"></span>Y. Solodkyy, G. Dos Reis, B.
      Stroustrup. *Open and efficient type switch for C++.* Proceedings of the
      ACM International Conference on Object Oriented Programming Systems
      Languages and Applications (OOPSLA 2012), 963–982, 2012,
      <https://doi.org/10.1145/2384616.2384686>.
 
-803. <span id="ref-sosic2017"></span>M. Šošić, M. Šikić. *Edlib: a C/C++
+804. <span id="ref-sosic2017"></span>M. Šošić, M. Šikić. *Edlib: a C/C++
      library for fast, exact sequence alignment using edit distance.*
      Bioinformatics **33**(9) (2017), 1394–1395,
      <https://doi.org/10.1093/bioinformatics/btw753>.
 
-804. <span id="ref-spira1975"></span>P. M. Spira, A. Pan. *On finding and
+805. <span id="ref-spira1975"></span>P. M. Spira, A. Pan. *On finding and
      updating spanning trees and shortest paths.* SIAM Journal on Computing
      **4**(3) (1975), 375–380, <https://doi.org/10.1137/0204032>.
 
-805. <span id="ref-srivastava2022"></span>A. Srivastava, T. Brown. *Elimination
+806. <span id="ref-srivastava2022"></span>A. Srivastava, T. Brown. *Elimination
      (a,b)-trees with fast, durable updates.* Proceedings of the 27th ACM
      SIGPLAN Symposium on Principles and Practice of Parallel Programming
      (PPoPP 2022), 2022, 416–430, <https://doi.org/10.1145/3503221.3508441>.
 
-806. <span id="ref-stanley2015"></span>R. P. Stanley. *Catalan Numbers.*
+807. <span id="ref-stanley2015"></span>R. P. Stanley. *Catalan Numbers.*
      Cambridge University Press, 2015,
      <https://doi.org/10.1017/CBO9781139871495>.
 
-807. <span id="ref-stasko1987"></span>J. T. Stasko, J. S. Vitter. *Pairing
+808. <span id="ref-stasko1987"></span>J. T. Stasko, J. S. Vitter. *Pairing
      heaps: experiments and analysis.* Communications of the ACM **30**(3)
      (1987), 234–249, <https://doi.org/10.1145/214748.214759>.
 
-808. <span id="ref-staudt2016"></span>C. L. Staudt, A. Sazonovs, H. Meyerhenke.
+809. <span id="ref-staudt2016"></span>C. L. Staudt, A. Sazonovs, H. Meyerhenke.
      *NetworKit: a tool suite for large-scale complex network analysis.*
      Network Science **4**(4) (2016), 508–530,
      <https://doi.org/10.1017/nws.2016.20>.
 
-809. <span id="ref-steele2014"></span>G. L. Steele, D. Lea, C. H. Flood.
+810. <span id="ref-steele2014"></span>G. L. Steele, D. Lea, C. H. Flood.
      *Fast splittable pseudorandom number generators.* Proceedings of the
      2014 ACM International Conference on Object Oriented Programming
      Systems Languages and Applications (OOPSLA), 2014, 453–472,
      <https://doi.org/10.1145/2660193.2660195>.
 
-810. <span id="ref-stein1967"></span>J. Stein. *Computational problems
+811. <span id="ref-stein1967"></span>J. Stein. *Computational problems
      associated with Racah algebra.* Journal of Computational Physics
      **1**(3) (1967), 397–405,
      <https://doi.org/10.1016/0021-9991(67)90047-2>.
 
-811. <span id="ref-stepanov2009"></span>A. Stepanov, P. McJones. *Elements
+812. <span id="ref-stepanov2009"></span>A. Stepanov, P. McJones. *Elements
      of Programming.* Addison-Wesley, 2009.
 
-812. <span id="ref-storer1982"></span>J. A. Storer, T. G. Szymanski. *Data
+813. <span id="ref-storer1982"></span>J. A. Storer, T. G. Szymanski. *Data
      compression via textual substitution.* Journal of the ACM **29**(4)
      (1982), 928–951, <https://doi.org/10.1145/322344.322346>.
 
-813. <span id="ref-stout1986"></span>Q. F. Stout, B. L. Warren. *Tree
+814. <span id="ref-stout1986"></span>Q. F. Stout, B. L. Warren. *Tree
      rebalancing in optimal time and space.* Communications of the ACM
      **29**(9) (1986), 902–908, <https://doi.org/10.1145/6592.6599>.
 
-814. <span id="ref-strassen1969"></span>V. Strassen. *Gaussian elimination
+815. <span id="ref-strassen1969"></span>V. Strassen. *Gaussian elimination
      is not optimal.* Numerische Mathematik **13**(4) (1969), 354–356,
      <https://doi.org/10.1007/BF02165411>.
 
-815. <span id="ref-stroustrup2013"></span>B. Stroustrup. *The C++
+816. <span id="ref-stroustrup2013"></span>B. Stroustrup. *The C++
      Programming Language.* 4th edition, Addison-Wesley, 2013.
 
-816. <span id="ref-sturtevant-hog2"></span>N. R. Sturtevant. *HOG2.*
+817. <span id="ref-sturtevant-hog2"></span>N. R. Sturtevant. *HOG2.*
      Software, <https://github.com/MovingAILab/hog2>.
 
-817. <span id="ref-sturtevant2012"></span>N. R. Sturtevant. *Benchmarks for
+818. <span id="ref-sturtevant2012"></span>N. R. Sturtevant. *Benchmarks for
      grid-based pathfinding.* IEEE Transactions on Computational
      Intelligence and AI in Games **4**(2) (2012), 144–148,
      <https://doi.org/10.1109/TCIAIG.2012.2197681>.
 
-818. <span id="ref-sugiyama1981"></span>K. Sugiyama, S. Tagawa, M. Toda.
+819. <span id="ref-sugiyama1981"></span>K. Sugiyama, S. Tagawa, M. Toda.
      *Methods for visual understanding of hierarchical system structures.*
      IEEE Transactions on Systems, Man, and Cybernetics **11**(2) (1981),
      109–125, <https://doi.org/10.1109/TSMC.1981.4308636>.
 
-819. <span id="ref-sun2018"></span>Y. Sun, D. Ferizovic, G. E. Blelloch.
+820. <span id="ref-sun2018"></span>Y. Sun, D. Ferizovic, G. E. Blelloch.
      *PAM: parallel augmented maps.* Proceedings of the 23rd ACM SIGPLAN
      Symposium on Principles and Practice of Parallel Programming (PPoPP),
      2018, 290–304, <https://doi.org/10.1145/3178487.3178509>.
 
-820. <span id="ref-sun2019"></span>Y. Sun, G. E. Blelloch. *Parallel range,
+821. <span id="ref-sun2019"></span>Y. Sun, G. E. Blelloch. *Parallel range,
      segment and rectangle queries with augmented maps.* Proceedings of the
      21st Workshop on Algorithm Engineering and Experiments (ALENEX), 2019,
      159–173, <https://doi.org/10.1137/1.9781611975499.13>.
 
-821. <span id="ref-sundell2005"></span>H. Sundell, P. Tsigas. *Fast and
+822. <span id="ref-sundell2005"></span>H. Sundell, P. Tsigas. *Fast and
      lock-free concurrent priority queues for multi-thread systems.* Journal of
      Parallel and Distributed Computing **65**(5) (2005), 609–627,
      <https://doi.org/10.1016/j.jpdc.2004.12.005>; first in the
@@ -3866,87 +3872,87 @@ its DOI when it has one.
      Processing Symposium (IPDPS 2003), 11,
      <https://doi.org/10.1109/IPDPS.2003.1213189>.
 
-822. <span id="ref-sutton2012"></span>A. Sutton, B. Stroustrup. *Design of
+823. <span id="ref-sutton2012"></span>A. Sutton, B. Stroustrup. *Design of
      concept libraries for C++.* In: Software Language Engineering (SLE
      2011), Lecture Notes in Computer Science **6940**, Springer, 2012,
      97–118, <https://doi.org/10.1007/978-3-642-28830-2_6>.
 
-823. <span id="ref-sutton2018"></span>M. Sutton, T. Ben-Nun, A. Barak.
+824. <span id="ref-sutton2018"></span>M. Sutton, T. Ben-Nun, A. Barak.
      *Optimizing parallel graph connectivity computation via subgraph
      sampling.* IEEE International Parallel and Distributed Processing
      Symposium (IPDPS) (2018), 12–21,
      <https://doi.org/10.1109/IPDPS.2018.00012>.
 
-824. <span id="ref-tangwongsan2021"></span>K. Tangwongsan, M. Hirzel, S.
+825. <span id="ref-tangwongsan2021"></span>K. Tangwongsan, M. Hirzel, S.
      Schneider. *In-order sliding-window aggregation in worst-case constant
      time.* The VLDB Journal **30**(6) (2021), 933–957,
      <https://doi.org/10.1007/s00778-021-00668-3>.
 
-825. <span id="ref-tapia2018"></span>F. J. Tapia. *Boost.Sort: spinsort,
+826. <span id="ref-tapia2018"></span>F. J. Tapia. *Boost.Sort: spinsort,
      flat_stable_sort.* Boost C++ Libraries 1.67, 2018,
      <https://www.boost.org/doc/libs/1_67_0/libs/sort/doc/html/index.html>.
 
-826. <span id="ref-tarjan1972"></span>R. Tarjan. *Depth-first search and
+827. <span id="ref-tarjan1972"></span>R. Tarjan. *Depth-first search and
      linear graph algorithms.* SIAM Journal on Computing **1**(2) (1972),
      146–160, <https://doi.org/10.1137/0201010>.
 
-827. <span id="ref-tarjan1973"></span>R. Tarjan. *Enumeration of the
+828. <span id="ref-tarjan1973"></span>R. Tarjan. *Enumeration of the
      elementary circuits of a directed graph.* SIAM Journal on Computing
      **2**(3) (1973), 211–216, <https://doi.org/10.1137/0202017>.
 
-828. <span id="ref-tarjan1975"></span>R. E. Tarjan. *Efficiency of a good
+829. <span id="ref-tarjan1975"></span>R. E. Tarjan. *Efficiency of a good
      but not linear set union algorithm.* Journal of the ACM **22**(2)
      (1975), 215–225, <https://doi.org/10.1145/321879.321884>.
 
-829. <span id="ref-tarjan1982"></span>R. E. Tarjan. *Sensitivity analysis
+830. <span id="ref-tarjan1982"></span>R. E. Tarjan. *Sensitivity analysis
      of minimum spanning trees and shortest path trees.* Information
      Processing Letters **14**(1) (1982), 30–33,
      <https://doi.org/10.1016/0020-0190(82)90137-5>.
 
-830. <span id="ref-tarjan1983"></span>R. E. Tarjan. *Data Structures and
+831. <span id="ref-tarjan1983"></span>R. E. Tarjan. *Data Structures and
      Network Algorithms.* SIAM, 1983, chapter 4 (the join of the Red-Black
      trees), <https://doi.org/10.1137/1.9781611970265>.
 
-831. <span id="ref-tarjan1984"></span>R. E. Tarjan, J. van Leeuwen.
+832. <span id="ref-tarjan1984"></span>R. E. Tarjan, J. van Leeuwen.
      *Worst-case analysis of set union algorithms.* Journal of the ACM
      **31**(2) (1984), 245–281, <https://doi.org/10.1145/62.2160>.
 
-832. <span id="ref-tarjan1985"></span>R. E. Tarjan. *Amortized
+833. <span id="ref-tarjan1985"></span>R. E. Tarjan. *Amortized
      computational complexity.* SIAM Journal on Algebraic and Discrete
      Methods **6**(2) (1985), 306–318, <https://doi.org/10.1137/0606031>.
 
-833. <span id="ref-tarjan1985vishkin"></span>R. E. Tarjan, U. Vishkin. *An
+834. <span id="ref-tarjan1985vishkin"></span>R. E. Tarjan, U. Vishkin. *An
      efficient parallel biconnectivity algorithm.* SIAM Journal on Computing
      **14**(4) (1985), 862–874, <https://doi.org/10.1137/0214061>.
 
-834. <span id="ref-tarjan1986"></span>R. E. Tarjan. *Sensitivity analysis
+835. <span id="ref-tarjan1986"></span>R. E. Tarjan. *Sensitivity analysis
      of minimum spanning trees and shortest path trees (corrigendum).*
      Information Processing Letters **23**(4) (1986), 219,
      <https://doi.org/10.1016/0020-0190(86)90139-0>.
 
-835. <span id="ref-tarjan2009"></span>R. E. Tarjan, R. F. Werneck. *Dynamic
+836. <span id="ref-tarjan2009"></span>R. E. Tarjan, R. F. Werneck. *Dynamic
      trees in practice.* ACM Journal of Experimental Algorithmics **14**
      (2009), article 4.5, <https://doi.org/10.1145/1498698.1594231>.
 
-836. <span id="ref-thayer2011"></span>J. T. Thayer, W. Ruml. *Bounded
+837. <span id="ref-thayer2011"></span>J. T. Thayer, W. Ruml. *Bounded
      suboptimal search: a direct approach using inadmissible estimates.*
      Proceedings of the 22nd International Joint Conference on Artificial
      Intelligence (IJCAI 2011), 2011, 674–679,
      <https://doi.org/10.5591/978-1-57735-516-8/IJCAI11-119>.
 
-837. <span id="ref-thorup2015"></span>M. Thorup. *High speed hashing for
+838. <span id="ref-thorup2015"></span>M. Thorup. *High speed hashing for
      integers and strings.* arXiv:1504.06804, 2015,
      <https://doi.org/10.48550/arXiv.1504.06804>.
 
-838. <span id="ref-toroslu2007"></span>I. H. Toroslu, G. Üçoluk.
+839. <span id="ref-toroslu2007"></span>I. H. Toroslu, G. Üçoluk.
      *Incremental assignment problem.* Information Sciences **177**(6)
      (2007), 1523–1529, <https://doi.org/10.1016/j.ins.2006.05.004>.
 
-839. <span id="ref-treiber1986"></span>R. K. Treiber. *Systems programming:
+840. <span id="ref-treiber1986"></span>R. K. Treiber. *Systems programming:
      coping with parallelism.* Technical Report RJ 5118, IBM Almaden
      Research Center, 1986.
 
-840. <span id="ref-trott2022"></span>C. R. Trott, D. Lebrun-Grandié, D.
+841. <span id="ref-trott2022"></span>C. R. Trott, D. Lebrun-Grandié, D.
      Arndt, J. Ciesko, V. Dang, N. Ellingwood, R. Gayatri, E. Harvey, D. S.
      Hollman, D. Ibanez, N. Liber, J. Madsen, J. Miles, D. Poliakoff, A.
      Powell, S. Rajamanickam, M. Simberg, D. Sunderland, B. Turcksin, J.
@@ -3954,386 +3960,391 @@ its DOI when it has one.
      IEEE Transactions on Parallel and Distributed Systems **33**(4) (2022),
      805–817, <https://doi.org/10.1109/TPDS.2021.3097283>.
 
-841. <span id="ref-trotter1962"></span>H. F. Trotter. *Algorithm 115:
+842. <span id="ref-trotter1962"></span>H. F. Trotter. *Algorithm 115:
      Perm.* Communications of the ACM **5**(8) (1962), 434–435,
      <https://doi.org/10.1145/368637.368660>.
 
-842. <span id="ref-tschoke1995"></span>S. Tschöke, R. Lüling, B. Monien.
+843. <span id="ref-tschoke1995"></span>S. Tschöke, R. Lüling, B. Monien.
      *Solving the traveling salesman problem with a distributed
      branch-and-bound algorithm on a 1024 processor network.* Proceedings
      of the 9th International Parallel Processing Symposium (IPPS), 1995,
      182–189, <https://doi.org/10.1109/IPPS.1995.395930>.
 
-843. <span id="ref-tseng2022"></span>T. Tseng, L. Dhulipala, J. Shun.
+844. <span id="ref-tseng2022"></span>T. Tseng, L. Dhulipala, J. Shun.
      *Parallel batch-dynamic minimum spanning forest and the efficiency of
      dynamic agglomerative graph clustering.* Proceedings of the 34th ACM
      Symposium on Parallelism in Algorithms and Architectures (SPAA 2022),
      2022, 233–245, <https://doi.org/10.1145/3490148.3538584>.
 
-844. <span id="ref-tukey1978"></span>J. W. Tukey. *The ninther, a technique
+845. <span id="ref-tukey1978"></span>J. W. Tukey. *The ninther, a technique
      for low-effort robust (resistant) location in large samples.* In: H.
      A. David (ed.), Contributions to Survey Sampling and Applied
      Statistics, Academic Press, 1978, 251–257,
      <https://doi.org/10.1016/B978-0-12-204750-3.50024-1>.
 
-845. <span id="ref-tutte1947"></span>W. T. Tutte. *The factorization of linear
+846. <span id="ref-tutte1947"></span>W. T. Tutte. *The factorization of linear
      graphs.* Journal of the London Mathematical Society **22**(2) (1947),
      107–111, <https://doi.org/10.1112/jlms/s1-22.2.107>.
 
-846. <span id="ref-ukkonen1985a"></span>E. Ukkonen. *Algorithms for
+847. <span id="ref-ukkonen1985a"></span>E. Ukkonen. *Algorithms for
      approximate string matching.* Information and Control **64**(1–3)
      (1985), 100–118, <https://doi.org/10.1016/S0019-9958(85)80046-2>.
 
-847. <span id="ref-ukkonen1985b"></span>E. Ukkonen. *Finding approximate
+848. <span id="ref-ukkonen1985b"></span>E. Ukkonen. *Finding approximate
      patterns in strings.* Journal of Algorithms **6**(1) (1985), 132–137,
      <https://doi.org/10.1016/0196-6774(85)90023-9>.
 
-848. <span id="ref-ukkonen1995"></span>E. Ukkonen. *On-line construction of
+849. <span id="ref-ukkonen1995"></span>E. Ukkonen. *On-line construction of
      suffix trees.* Algorithmica **14**(3) (1995), 249–260,
      <https://doi.org/10.1007/BF01206331>.
 
-849. <span id="ref-vaidya2022"></span>K. Vaidya, S. Chatterjee, E. Knorr,
+850. <span id="ref-vaidya2022"></span>K. Vaidya, S. Chatterjee, E. Knorr,
      M. Mitzenmacher, S. Idreos, T. Kraska. *SNARF: a learning-enhanced
      range filter.* Proceedings of the VLDB Endowment **15**(8) (2022),
      1632–1644, <https://doi.org/10.14778/3529337.3529347>.
 
-850. <span id="ref-vanemdeboas1977"></span>P. van Emde Boas. *Preserving
+851. <span id="ref-vanemdeboas1977"></span>P. van Emde Boas. *Preserving
      order in a forest in less than logarithmic time and linear space.*
      Information Processing Letters **6**(3) (1977), 80–82,
      <https://doi.org/10.1016/0020-0190(77)90031-X>.
 
-851. <span id="ref-vanleeuwen1993"></span>J. van Leeuwen, D. Wood.
+852. <span id="ref-vanleeuwen1993"></span>J. van Leeuwen, D. Wood.
      *Interval heaps.* The Computer Journal **36**(3) (1993), 209–216,
      <https://doi.org/10.1093/comjnl/36.3.209>.
 
-852. <span id="ref-varman1991"></span>P. J. Varman, S. D. Scheufler, B. R.
+853. <span id="ref-varman1991"></span>P. J. Varman, S. D. Scheufler, B. R.
      Iyer, G. R. Ricard. *Merging multiple lists on hierarchical-memory
      multiprocessors.* Journal of Parallel and Distributed Computing
      **12**(2) (1991), 171–177,
      <https://doi.org/10.1016/0743-7315(91)90022-2>.
 
-853. <span id="ref-vigna2008"></span>S. Vigna. *Broadword implementation of
+854. <span id="ref-vigna2008"></span>S. Vigna. *Broadword implementation of
      rank/select queries.* In: Experimental Algorithms (WEA 2008), Lecture
      Notes in Computer Science **5038**, Springer, 2008, 154–168,
      <https://doi.org/10.1007/978-3-540-68552-4_12>.
 
-854. <span id="ref-vigna2013"></span>S. Vigna. *Quasi-succinct indices.*
+855. <span id="ref-vigna2013"></span>S. Vigna. *Quasi-succinct indices.*
      Proceedings of the 6th ACM Conference on Web Search and Data Mining
      (WSDM 2013), 83–92, 2013, <https://doi.org/10.1145/2433396.2433409>.
 
-855. <span id="ref-vigna2025"></span>S. Vigna. *$\varepsilon$-cost sharding: scaling
+856. <span id="ref-vigna2025"></span>S. Vigna. *$\varepsilon$-cost sharding: scaling
      hypergraph-based data structures to trillions of keys.* arXiv
      preprint, 2025, <https://doi.org/10.48550/arXiv.2503.18397>.
 
-856. <span id="ref-vitter1982"></span>J. S. Vitter. *Implementations for
+857. <span id="ref-vitter1982"></span>J. S. Vitter. *Implementations for
      coalesced hashing.* Communications of the ACM **25**(12) (1982),
      911–926, <https://doi.org/10.1145/358728.358745>.
 
-857. <span id="ref-vitter1984"></span>J. S. Vitter. *Faster methods for
+858. <span id="ref-vitter1984"></span>J. S. Vitter. *Faster methods for
      random sampling.* Communications of the ACM **27**(7) (1984), 703–718,
      <https://doi.org/10.1145/358105.893>.
 
-858. <span id="ref-vitter1985"></span>J. S. Vitter. *Random sampling with a
+859. <span id="ref-vitter1985"></span>J. S. Vitter. *Random sampling with a
      reservoir.* ACM Transactions on Mathematical Software **11**(1)
      (1985), 37–57, <https://doi.org/10.1145/3147.3165>.
 
-859. <span id="ref-vitter1987"></span>J. S. Vitter. *An efficient algorithm
+860. <span id="ref-vitter1987"></span>J. S. Vitter. *An efficient algorithm
      for sequential random sampling.* ACM Transactions on Mathematical
      Software **13**(1) (1987), 58–67,
      <https://doi.org/10.1145/23002.23003>.
 
-860. <span id="ref-vitter2001"></span>J. S. Vitter. *External memory
+861. <span id="ref-vitter2001"></span>J. S. Vitter. *External memory
      algorithms and data structures: dealing with massive data.* ACM
      Computing Surveys **33**(2) (2001), 209–271,
      <https://doi.org/10.1145/384192.384193>.
 
-861. <span id="ref-vocking2003"></span>B. Vöcking. *How asymmetry helps
+862. <span id="ref-vocking2003"></span>B. Vöcking. *How asymmetry helps
      load balancing.* Journal of the ACM **50**(4) (2003), 568–589,
      <https://doi.org/10.1145/792538.792546>.
 
-862. <span id="ref-volgenant2008"></span>A. Volgenant. *An addendum on the
+863. <span id="ref-volgenant2008"></span>A. Volgenant. *An addendum on the
      incremental assignment problem.* Information Sciences **178**(23)
      (2008), 4583, <https://doi.org/10.1016/j.ins.2008.07.020>.
 
-863. <span id="ref-vose1991"></span>M. D. Vose. *A linear algorithm for
+864. <span id="ref-vose1991"></span>M. D. Vose. *A linear algorithm for
      generating random numbers with a given distribution.* IEEE
      Transactions on Software Engineering **17**(9) (1991), 972–975,
      <https://doi.org/10.1109/32.92917>.
 
-864. <span id="ref-voss2019"></span>M. Voss, R. Asenjo, J. Reinders. *Pro
+865. <span id="ref-voss2019"></span>M. Voss, R. Asenjo, J. Reinders. *Pro
      TBB: C++ Parallel Programming with Threading Building Blocks.* Apress,
      2019, <https://doi.org/10.1007/978-1-4842-4398-5>.
 
-865. <span id="ref-vuillemin1978"></span>J. Vuillemin. *A data structure
+866. <span id="ref-vuillemin1978"></span>J. Vuillemin. *A data structure
      for manipulating priority queues.* Communications of the ACM **21**(4)
      (1978), 309–315, <https://doi.org/10.1145/359460.359478>.
 
-866. <span id="ref-vuillemin1980"></span>J. Vuillemin. *A unifying look at
+867. <span id="ref-vuillemin1980"></span>J. Vuillemin. *A unifying look at
      data structures.* Communications of the ACM **23**(4) (1980), 229–239,
      <https://doi.org/10.1145/358841.358852>.
 
-867. <span id="ref-vyukov2010"></span>D. Vyukov. *Bounded MPMC queue.*
+868. <span id="ref-vyukov2010"></span>D. Vyukov. *Bounded MPMC queue.*
      2010,
      <https://www.1024cores.net/home/lock-free-algorithms/queues/bounded-mpmc-queue>.
 
-868. <span id="ref-wagner1993"></span>D. B. Wagner, B. G. Calder.
+869. <span id="ref-wagner1993"></span>D. B. Wagner, B. G. Calder.
      *Leapfrogging: a portable technique for implementing efficient
      futures.* ACM SIGPLAN Symposium on Principles and Practice of Parallel
      Programming (PPoPP) (1993), 208–217,
      <https://doi.org/10.1145/155332.155354>.
 
-869. <span id="ref-walker1977"></span>A. J. Walker. *An efficient method
+870. <span id="ref-walker1977"></span>A. J. Walker. *An efficient method
      for generating discrete random variables with general distributions.*
      ACM Transactions on Mathematical Software **3**(3) (1977), 253–256,
      <https://doi.org/10.1145/355744.355749>.
 
-870. <span id="ref-walzer2025"></span>S. Walzer, M. Williams. *A simple yet
+871. <span id="ref-walzer2025"></span>S. Walzer, M. Williams. *A simple yet
      exact analysis of the MultiQueue.* 33rd European Symposium on
      Algorithms (ESA), LIPIcs **351** (2025), 85:1–85:14,
      <https://doi.org/10.4230/LIPIcs.ESA.2025.85>.
 
-871. <span id="ref-wang1961"></span>H. Wang. *Proving theorems by pattern
+872. <span id="ref-wang1961"></span>H. Wang. *Proving theorems by pattern
      recognition II.* Bell System Technical Journal **40**(1) (1961), 1–41,
      <https://doi.org/10.1002/j.1538-7305.1961.tb03975.x>.
 
-872. <span id="ref-wang2013"></span>J. Wang, K. Zhang, X. Tang, B. Hua.
+873. <span id="ref-wang2013"></span>J. Wang, K. Zhang, X. Tang, B. Hua.
      *B-Queue: efficient and practical queuing for fast core-to-core
      communication.* International Journal of Parallel Programming
      **41**(1) (2013), 137–159,
      <https://doi.org/10.1007/s10766-012-0213-x>.
 
-873. <span id="ref-wang2018"></span>Z. Wang, A. Pavlo, H. Lim, V. Leis, H.
+874. <span id="ref-wang2018"></span>Z. Wang, A. Pavlo, H. Lim, V. Leis, H.
      Zhang, M. Kaminsky, D. G. Andersen. *Building a Bw-tree takes more than
      just buzz words.* Proceedings of the 2018 International Conference on
      Management of Data (SIGMOD 2018), 2018, 473–488,
      <https://doi.org/10.1145/3183713.3196895>.
 
-874. <span id="ref-wang2019"></span>X. Wang, Y. Hong, H. Chang, K. Park, G.
+875. <span id="ref-wang2019"></span>X. Wang, Y. Hong, H. Chang, K. Park, G.
      Langdale, J. Hu, H. Zhu. *Hyperscan: a fast multi-pattern regex
      matcher for modern CPUs.* Proceedings of the 16th USENIX Symposium on
      Networked Systems Design and Implementation (NSDI), 2019, 631–648,
      <https://www.usenix.org/conference/nsdi19/presentation/wang-xiang>.
 
-875. <span id="ref-wangyi"></span>Wang Yi. *wyhash and wyrand.* Software,
+876. <span id="ref-wang2023"></span>L. Wang, X. Dong, Y. Gu, Y. Sun.
+     *Parallel strong connectivity based on faster reachability.*
+     Proceedings of the ACM on Management of Data **1**(2) (2023),
+     114:1–114:29, <https://doi.org/10.1145/3589259>.
+
+877. <span id="ref-wangyi"></span>Wang Yi. *wyhash and wyrand.* Software,
      <https://github.com/wangyi-fudan/wyhash>.
 
-876. <span id="ref-warmuth1984"></span>M. K. Warmuth, D. Haussler. *On the
+878. <span id="ref-warmuth1984"></span>M. K. Warmuth, D. Haussler. *On the
      complexity of iterated shuffle.* Journal of Computer and System
      Sciences **28**(3) (1984), 345–358,
      <https://doi.org/10.1016/0022-0000(84)90018-7>.
 
-877. <span id="ref-warnsdorf1823"></span>H. C. von Warnsdorf. *Des
+879. <span id="ref-warnsdorf1823"></span>H. C. von Warnsdorf. *Des
      Rösselsprunges einfachste und allgemeinste Lösung.* Schmalkalden,
      1823.
 
-878. <span id="ref-warren2012"></span>H. S. Warren. *Hacker's Delight.* 2nd
+880. <span id="ref-warren2012"></span>H. S. Warren. *Hacker's Delight.* 2nd
      edition, Addison-Wesley, 2012.
 
-879. <span id="ref-warshall1962"></span>S. Warshall. *A theorem on Boolean
+881. <span id="ref-warshall1962"></span>S. Warshall. *A theorem on Boolean
      matrices.* Journal of the ACM **9**(1) (1962), 11–12,
      <https://doi.org/10.1145/321105.321107>.
 
-880. <span id="ref-wassenberg2022"></span>J. Wassenberg, M. Blacher, J.
+882. <span id="ref-wassenberg2022"></span>J. Wassenberg, M. Blacher, J.
      Giesen, P. Sanders. *Vectorized and performance-portable quicksort.*
      Software: Practice and Experience **52**(12) (2022), 2684–2699,
      <https://doi.org/10.1002/spe.3142>.
 
-881. <span id="ref-wegener1993"></span>I. Wegener. *BOTTOM-UP-HEAPSORT, a
+883. <span id="ref-wegener1993"></span>I. Wegener. *BOTTOM-UP-HEAPSORT, a
      new variant of HEAPSORT beating, on an average, QUICKSORT (if n is not
      very small).* Theoretical Computer Science **118**(1) (1993), 81–98,
      <https://doi.org/10.1016/0304-3975(93)90364-Y>.
 
-882. <span id="ref-wegman1981"></span>M. N. Wegman, J. L. Carter. *New hash
+884. <span id="ref-wegman1981"></span>M. N. Wegman, J. L. Carter. *New hash
      functions and their use in authentication and set equality.* Journal
      of Computer and System Sciences **22**(3) (1981), 265–279,
      <https://doi.org/10.1016/0022-0000(81)90033-7>.
 
-883. <span id="ref-weiner1973"></span>P. Weiner. *Linear pattern matching
+885. <span id="ref-weiner1973"></span>P. Weiner. *Linear pattern matching
      algorithms.* Proceedings of the 14th Annual Symposium on Switching and
      Automata Theory (SWAT), 1973, 1–11,
      <https://doi.org/10.1109/SWAT.1973.13>.
 
-884. <span id="ref-weiss2014"></span>M. A. Weiss. *Data Structures and
+886. <span id="ref-weiss2014"></span>M. A. Weiss. *Data Structures and
      Algorithm Analysis in C++.* 4th edition, Pearson, 2014.
 
-885. <span id="ref-welch1984"></span>T. A. Welch. *A technique for
+887. <span id="ref-welch1984"></span>T. A. Welch. *A technique for
      high-performance data compression.* IEEE Computer **17**(6) (1984),
      8–19, <https://doi.org/10.1109/MC.1984.1659158>.
 
-886. <span id="ref-westbrook1989"></span>J. Westbrook, R. E. Tarjan.
+888. <span id="ref-westbrook1989"></span>J. Westbrook, R. E. Tarjan.
      *Amortized analysis of algorithms for set union with backtracking.*
      SIAM Journal on Computing **18**(1) (1989), 1–11,
      <https://doi.org/10.1137/0218001>.
 
-887. <span id="ref-wheatman2018"></span>B. Wheatman, H. Xu. *Packed compressed
+889. <span id="ref-wheatman2018"></span>B. Wheatman, H. Xu. *Packed compressed
      sparse row: a dynamic graph representation.* IEEE High Performance Extreme
      Computing Conference (HPEC 2018), 1–7, 2018,
      <https://doi.org/10.1109/HPEC.2018.8547566>.
 
-888. <span id="ref-wheatman2021"></span>B. Wheatman, H. Xu. *A parallel packed
+890. <span id="ref-wheatman2021"></span>B. Wheatman, H. Xu. *A parallel packed
      memory array to store dynamic graphs.* Proceedings of the Symposium on
      Algorithm Engineering and Experiments (ALENEX 2021), 31–45, 2021,
      <https://doi.org/10.1137/1.9781611976472.3>.
 
-889. <span id="ref-wheatman2023"></span>B. Wheatman, R. Burns, A. Buluç, H. Xu.
+891. <span id="ref-wheatman2023"></span>B. Wheatman, R. Burns, A. Buluç, H. Xu.
      *Optimizing search layouts in packed memory arrays.* Proceedings of the
      Symposium on Algorithm Engineering and Experiments (ALENEX 2023), 148–161,
      2023, <https://doi.org/10.1137/1.9781611977561.ch13>.
 
-890. <span id="ref-wheatman2024"></span>B. Wheatman, R. Burns, A. Buluç, H. Xu.
+892. <span id="ref-wheatman2024"></span>B. Wheatman, R. Burns, A. Buluç, H. Xu.
      *CPMA: an efficient batch-parallel compressed set without pointers.*
      Proceedings of the 29th ACM SIGPLAN Annual Symposium on Principles and
      Practice of Parallel Programming (PPoPP 2024), 348–363, 2024,
      <https://doi.org/10.1145/3627535.3638492>.
 
-891. <span id="ref-wild2012"></span>S. Wild, M. E. Nebel. *Average case
+893. <span id="ref-wild2012"></span>S. Wild, M. E. Nebel. *Average case
      analysis of Java 7's dual pivot quicksort.* Proceedings of the 20th
      European Symposium on Algorithms (ESA 2012), LNCS **7501** (2012),
      825–836, <https://doi.org/10.1007/978-3-642-33090-2_71>.
 
-892. <span id="ref-willard1983"></span>D. E. Willard. *Log-logarithmic
+894. <span id="ref-willard1983"></span>D. E. Willard. *Log-logarithmic
      worst-case range queries are possible in space $\Theta( N )$.*
      Information Processing Letters **17**(2) (1983), 81–84,
      <https://doi.org/10.1016/0020-0190(83)90075-3>.
 
-893. <span id="ref-willard1985"></span>D. E. Willard. *New data structures
+895. <span id="ref-willard1985"></span>D. E. Willard. *New data structures
      for orthogonal range queries.* SIAM Journal on Computing **14**(1)
      (1985), 232–253, <https://doi.org/10.1137/0214019>.
 
-894. <span id="ref-williams1964"></span>J. W. J. Williams. *Algorithm 232:
+896. <span id="ref-williams1964"></span>J. W. J. Williams. *Algorithm 232:
      Heapsort.* Communications of the ACM **7**(6) (1964), 347–348,
      <https://doi.org/10.1145/512274.3734138>.
 
-895. <span id="ref-williams2009"></span>S. Williams, L. Oliker, R. Vuduc,
+897. <span id="ref-williams2009"></span>S. Williams, L. Oliker, R. Vuduc,
      J. Shalf, K. Yelick, J. Demmel. *Optimization of sparse matrix-vector
      multiplication on emerging multicore platforms.* Parallel Computing
      **35**(3) (2009), 178–194,
      <https://doi.org/10.1016/j.parco.2008.12.006>.
 
-896. <span id="ref-williams2019"></span>A. Williams. *C++ Concurrency in
+898. <span id="ref-williams2019"></span>A. Williams. *C++ Concurrency in
      Action.* 2nd edition, Manning, 2019.
 
-897. <span id="ref-williams2021"></span>M. Williams, P. Sanders, R.
+899. <span id="ref-williams2021"></span>M. Williams, P. Sanders, R.
      Dementiev. *Engineering MultiQueues: fast relaxed concurrent priority
      queues.* 29th European Symposium on Algorithms (ESA), LIPIcs **204**
      (2021), 81:1–81:17, <https://doi.org/10.4230/LIPIcs.ESA.2021.81>.
 
-898. <span id="ref-williams2025"></span>M. Williams, P. Sanders. *The
+900. <span id="ref-williams2025"></span>M. Williams, P. Sanders. *The
      MultiQueue: a simple and fast relaxed concurrent priority queue.* ACM
      Transactions on Parallel Computing **12**(4) (2025), 1–39,
      <https://doi.org/10.1145/3771738>.
 
-899. <span id="ref-wilson1995"></span>P. R. Wilson, M. S. Johnstone, M.
+901. <span id="ref-wilson1995"></span>P. R. Wilson, M. S. Johnstone, M.
      Neely, D. Boles. *Dynamic storage allocation: a survey and critical
      review.* Memory Management (IWMM 1995), Lecture Notes in Computer
      Science **986**, Springer, 1995, 1–116,
      <https://doi.org/10.1007/3-540-60368-9_19>.
 
-900. <span id="ref-wimmer2014"></span>M. Wimmer, F. Versaci, J. L. Träff,
+902. <span id="ref-wimmer2014"></span>M. Wimmer, F. Versaci, J. L. Träff,
      D. Cederman, P. Tsigas. *Data structures for task-based priority
      scheduling.* Proceedings of the 19th ACM SIGPLAN Symposium on
      Principles and Practice of Parallel Programming (PPoPP), 2014,
      379–380, <https://doi.org/10.1145/2555243.2555278>.
 
-901. <span id="ref-winkler2004"></span>P. Winkler. *Mathematical Puzzles: A
+903. <span id="ref-winkler2004"></span>P. Winkler. *Mathematical Puzzles: A
      Connoisseur's Collection.* A K Peters, 2004.
 
-902. <span id="ref-winograd1971"></span>S. Winograd. *On multiplication of
+904. <span id="ref-winograd1971"></span>S. Winograd. *On multiplication of
      2 x 2 matrices.* Linear Algebra and its Applications **4**(4) (1971),
      381–388, <https://doi.org/10.1016/0024-3795(71)90009-7>.
 
-903. <span id="ref-witten1987"></span>I. H. Witten, R. M. Neal, J. G.
+905. <span id="ref-witten1987"></span>I. H. Witten, R. M. Neal, J. G.
      Cleary. *Arithmetic coding for data compression.* Communications of
      the ACM **30**(6) (1987), 520–540,
      <https://doi.org/10.1145/214762.214771>.
 
-904. <span id="ref-witten1991"></span>I. H. Witten, T. C. Bell. *The
+906. <span id="ref-witten1991"></span>I. H. Witten, T. C. Bell. *The
      zero-frequency problem: estimating the probabilities of novel events
      in adaptive text compression.* IEEE Transactions on Information Theory
      **37**(4) (1991), 1085–1094, <https://doi.org/10.1109/18.87000>.
 
-905. <span id="ref-witten1999"></span>I. H. Witten, A. Moffat, T. C. Bell.
+907. <span id="ref-witten1999"></span>I. H. Witten, A. Moffat, T. C. Bell.
      *Managing Gigabytes.* 2nd edition, Morgan Kaufmann, 1999.
 
-906. <span id="ref-wu1994"></span>S. Wu, U. Manber. *A fast algorithm for
+908. <span id="ref-wu1994"></span>S. Wu, U. Manber. *A fast algorithm for
      multi-pattern searching.* Technical Report TR-94-17, Department of
      Computer Science, University of Arizona, 1994.
 
-907. <span id="ref-wyllie1979"></span>J. C. Wyllie. *The complexity of
+909. <span id="ref-wyllie1979"></span>J. C. Wyllie. *The complexity of
      parallel computations.* PhD thesis, Cornell University, 1979.
 
-908. <span id="ref-xie2014"></span>Q. Xie, C. Pang, X. Zhou, X. Zhang, K.
+910. <span id="ref-xie2014"></span>Q. Xie, C. Pang, X. Zhou, X. Zhang, K.
      Deng. *Maximum error-bounded piecewise linear representation for
      online stream approximation.* The VLDB Journal **23**(6) (2014),
      915–937, <https://doi.org/10.1007/s00778-014-0355-0>.
 
-909. <span id="ref-yan2009"></span>H. Yan, S. Ding, T. Suel. *Inverted
+911. <span id="ref-yan2009"></span>H. Yan, S. Ding, T. Suel. *Inverted
      index compression and query processing with optimized document
      ordering.* Proceedings of the 18th International World Wide Web
      Conference (WWW 2009), 401–410, 2009,
      <https://doi.org/10.1145/1526709.1526764>.
 
-910. <span id="ref-yao1980"></span>F. F. Yao. *Efficient dynamic
+912. <span id="ref-yao1980"></span>F. F. Yao. *Efficient dynamic
      programming using quadrangle inequalities.* Proceedings of the 12th
      ACM Symposium on Theory of Computing (1980), 429–435,
      <https://doi.org/10.1145/800141.804691>.
 
-911. <span id="ref-yao1981"></span>A. C.-C. Yao. *A lower bound to finding
+913. <span id="ref-yao1981"></span>A. C.-C. Yao. *A lower bound to finding
      convex hulls.* Journal of the ACM **28**(4) (1981), 780–787,
      <https://doi.org/10.1145/322276.322289>.
 
-912. <span id="ref-yap2002"></span>P. Yap. *Grid-based path-finding.*
+914. <span id="ref-yap2002"></span>P. Yap. *Grid-based path-finding.*
      Advances in Artificial Intelligence, LNCS **2338** (2002), 44–55,
      <https://doi.org/10.1007/3-540-47922-8_4>.
 
-913. <span id="ref-yaroslavskiy2009"></span>V. Yaroslavskiy. *Dual-pivot
+915. <span id="ref-yaroslavskiy2009"></span>V. Yaroslavskiy. *Dual-pivot
      quicksort.* 2009.
 
-914. <span id="ref-zhang2018"></span>H. Zhang, H. Lim, V. Leis, D. G.
+916. <span id="ref-zhang2018"></span>H. Zhang, H. Lim, V. Leis, D. G.
      Andersen, M. Kaminsky, K. Keeton, A. Pavlo. *SuRF: practical range
      query filtering with fast succinct tries.* In: Proceedings of the 2018
      ACM SIGMOD International Conference on Management of Data, 2018,
      323–336, <https://doi.org/10.1145/3183713.3196931>.
 
-915. <span id="ref-zhang2020"></span>Y. Zhang, A. Brahmakshatriya, X. Chen,
+917. <span id="ref-zhang2020"></span>Y. Zhang, A. Brahmakshatriya, X. Chen,
      L. Dhulipala, S. Kamil, S. Amarasinghe, J. Shun. *Optimizing ordered
      graph algorithms with GraphIt.* ACM/IEEE International Symposium on
      Code Generation and Optimization (CGO) (2020), 158–170,
      <https://doi.org/10.1145/3368826.3377909>.
 
-916. <span id="ref-zhang2024"></span>G. Zhang, G. Posluns, M. C. Jeffrey.
+918. <span id="ref-zhang2024"></span>G. Zhang, G. Posluns, M. C. Jeffrey.
      *Multi bucket queues: efficient concurrent priority scheduling.*
      Proceedings of the 36th ACM Symposium on Parallelism in Algorithms and
      Architectures (SPAA), 2024,
      <https://doi.org/10.1145/3626183.3659962>.
 
-917. <span id="ref-zhou2013"></span>D. Zhou, D. G. Andersen, M. Kaminsky.
+919. <span id="ref-zhou2013"></span>D. Zhou, D. G. Andersen, M. Kaminsky.
      *Space-efficient, high-performance rank and select structures on
      uncompressed bit sequences.* Proceedings of the 12th Symposium on
      Experimental Algorithms (SEA 2013), LNCS **7933**, 151–163, 2013,
      <https://doi.org/10.1007/978-3-642-38527-8_15>.
 
-918. <span id="ref-zippel1979"></span>R. Zippel. *Probabilistic algorithms
+920. <span id="ref-zippel1979"></span>R. Zippel. *Probabilistic algorithms
      for sparse polynomials.* Proceedings of EUROSAM 1979, LNCS 72 (1979),
      216–226, <https://doi.org/10.1007/3-540-09519-5_73>.
 
-919. <span id="ref-ziv1977"></span>J. Ziv, A. Lempel. *A universal
+921. <span id="ref-ziv1977"></span>J. Ziv, A. Lempel. *A universal
      algorithm for sequential data compression.* IEEE Transactions on
      Information Theory **23**(3) (1977), 337–343,
      <https://doi.org/10.1109/TIT.1977.1055714>.
 
-920. <span id="ref-ziv1978"></span>J. Ziv, A. Lempel. *Compression of
+922. <span id="ref-ziv1978"></span>J. Ziv, A. Lempel. *Compression of
      individual sequences via variable-rate coding.* IEEE Transactions on
      Information Theory **24**(5) (1978), 530–536,
      <https://doi.org/10.1109/TIT.1978.1055934>.
 
-921. <span id="ref-zobrist1970"></span>A. L. Zobrist. *A new hashing method
+923. <span id="ref-zobrist1970"></span>A. L. Zobrist. *A new hashing method
      with application for game playing.* Technical Report 88, Computer
      Sciences Department, University of Wisconsin, 1970; reprinted in ICGA
      Journal **13**(2) (1990), 69–73,
      <https://doi.org/10.3233/ICG-1990-13203>.
 
-922. <span id="ref-zukowski2006"></span>M. Zukowski, S. Heman, N. Nes, P.
+924. <span id="ref-zukowski2006"></span>M. Zukowski, S. Heman, N. Nes, P.
      Boncz. *Super-scalar RAM-CPU cache compression.* Proceedings of the
      22nd International Conference on Data Engineering (ICDE 2006), 59,
      2006, <https://doi.org/10.1109/ICDE.2006.150>.

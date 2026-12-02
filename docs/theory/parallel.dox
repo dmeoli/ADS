@@ -360,9 +360,16 @@
  up to their first hit, at most \f$ m_u \f$. The visit goes from the bottom up
  when \f$ m_f > m_u / \alpha \f$, which happens on the few large levels of the
  graphs of small diameter, and back when the frontier is small again (Beamer,
- Asanovic and Patterson). The work is \f$ O( n + m ) \f$, each level costs a
- depth of \f$ O( \log n ) \f$ to gather its frontier, and the depth is
- therefore \f$ O( D \log n ) \f$ for diameter \f$ D \f$.
+ Asanovic and Patterson). The work is \f$ O( n + m ) \f$, and each level is
+ one parallel loop, whose blocks append the nodes they claim to one queue of
+ the frontiers by a fetch-and-add per buffer of nodes, so that the visit runs
+ \f$ O( D ) \f$ loops for diameter \f$ D \f$. After the insertion of arcs
+ (`bfsInsertArcs()`) the distances only fall: the heads that the arcs added
+ lower are the seeds of a visit from the top down that lowers, level after
+ level, the neighbors whose distances fall (the decreases of Ramalingam and
+ Reps with unit weights), and a shortest path of the new graph that is
+ shorter than the old distance is lowered from its first arc added on, since
+ its part before that arc is a path of the old graph.
 
  The connected components (`connectedComponents()`) are those of a concurrent
  MFSET in which a merge hooks the larger of two roots under the smaller by a

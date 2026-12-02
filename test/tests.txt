@@ -1893,6 +1893,7 @@ engineered_parallel  parallel-numeric    prodotti sparsi e densi, bit per bit
 engineered_parallel  parallel-numeric-index prodotto CSR con indici int e int64
 engineered_parallel  parallel-graph      visita in ampiezza, componenti
 engineered_parallel  parallel-layouts    le due disposizioni degli archi in parallelo
+engineered_parallel  parallel-bfs-insert  distanze aggiornate dopo inserimenti di archi
 engineered_parallel  parallel-lcp        array LCP permutato
 engineered_parallel  parallel-thresholds  soglie sequenziali, grafi minimi
 engineered_parallel  thread-pool-scratch  ThreadPool(0), Scratch annidati

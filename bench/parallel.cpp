@@ -35,7 +35,10 @@
  *   random or of Kronecker (bfsDistances and connectedComponents against
  *   the direction-optimizing visit, Afforest and Shiloach-Vishkin of the
  *   GAP benchmark suite, and the visit of the examples of ParlayLib), per
- *   arc;
+ *   arc, the results of GAPBS counted by the check, out of the time; and
+ *   the same visit brought up to date after the insertion of n / 1024 arcs
+ *   at random (bfsInsertArcs, case "bfs-insert", against the visits from
+ *   scratch of GAPBS and of ADS on the graph with them), per arc;
  * - the blocks and the cut nodes of the same graphs, of a sparse graph at
  *   random of 2 edges per node and of a grid of 2^16 and 2^20 nodes with
  *   30% of its edges removed (biconnectedComponents against FAST-BCC of
@@ -1309,6 +1312,7 @@ void graphs( const std::vector< int > & scales , int r , unsigned seed ,
    std::vector< int > dist , comp;
    std::size_t count = 0;
 #if defined( ADS_HAS_GAPBS )
+   pvector< NodeID > parents;  // the result of a program of GAPBS
    std::unique_ptr< Graph > gg;
    const bool gap = ! ADS::bench::skip( "gapbs DOBFS" ) |
 		    ! ADS::bench::skip( "gapbs DOBFS A/A" ) |
@@ -1336,11 +1340,9 @@ void graphs( const std::vector< int > & scales , int r , unsigned seed ,
    {
     Works S;
 #if defined( ADS_HAS_GAPBS )
-    addW( S , "openmp" , "gapbs DOBFS" , [ & ] {
-     const auto p = gapbsBfs::DOBFS( *gg , src );
-     count = std::size_t( std::count_if(
-       p.begin() , p.end() , []( auto x ) { return( x >= 0 ); } ) );
-     } );
+    // the parents kept, and counted by the check, out of the time
+    addW( S , "openmp" , "gapbs DOBFS" ,
+	  [ & ] { parents = gapbsBfs::DOBFS( *gg , src ); } );
 #endif
     onExecutorsW( S , X , "ADS::bfsDistances" , [ & ]( auto & ex ) {
      dist = ADS::bfsDistances( ex , g , src );
@@ -1361,19 +1363,91 @@ void graphs( const std::vector< int > & scales , int r , unsigned seed ,
       [ & ] {
        dist.clear();
        count = 0;
+#if defined( ADS_HAS_GAPBS )
+       parents = pvector< NodeID >();
+#endif
        } ,
-      [ & ] { return( dist.empty() ? count == reached : dist == ref ); } );
+      [ & ] {
+#if defined( ADS_HAS_GAPBS )
+       if( parents.size() > 0 )
+	count =
+	  std::size_t( std::count_if( parents.begin() , parents.end() ,
+				      []( auto x ) { return( x >= 0 ); } ) );
+#endif
+       return( dist.empty() ? count == reached : dist == ref );
+       } );
+    }
+   // the visit brought up to date after the insertion of n / 1024 arcs
+   // at random, against the visits from scratch of the graph with them
+   {
+    std::mt19937_64 rg( seed + 1 );
+    std::vector< std::pair< int , int > > A , E2 = E;
+    for( int k = 0 ; k < std::max( n / 1024 , 1 ) ; ++k ) {
+     const int u = int( rg() % unsigned( n ) ) ,
+	       v = int( rg() % unsigned( n ) );
+     if( u != v )
+      A.emplace_back( u , v );
+     }
+    E2.insert( E2.end() , A.begin() , A.end() );
+    const G h( n , E2 , false );
+    const std::size_t harcs = std::size_t( h.arcs() );
+    const auto href = ADS::bfsDistances( seq , h , src );
+    Works S;
+#if defined( ADS_HAS_GAPBS )
+    std::unique_ptr< Graph > hg;
+    if( runs( "openmp" ) && ! ADS::bench::skip( "gapbs DOBFS" ) ) {
+     NodeID * neighs = new NodeID[ harcs ];
+     pvector< SGOffset > off( std::size_t( n ) + 1 );
+     for( int v = 0 ; v <= n ; ++v )
+      off[ std::size_t( v ) ] = h.offsets()[ v ];
+     std::copy( h.arcData() , h.arcData() + harcs , neighs );
+     hg =
+       std::make_unique< Graph >( n , Graph::GenIndex( off , neighs ) ,
+				  neighs );
+     }
+    addW( S , "openmp" , "gapbs DOBFS" ,
+	  [ & ] { parents = gapbsBfs::DOBFS( *hg , src ); } );
+#endif
+    onExecutorsW( S , X , "ADS::bfsInsertArcs" , [ & ]( auto & ex ) {
+     ( void )ADS::bfsInsertArcs(
+       ex , h , std::span< const std::pair< int , int > >( A ) , dist );
+     } );
+    onExecutorsW( S , X , "ADS::bfsDistances" , [ & ]( auto & ex ) {
+     dist = ADS::bfsDistances( ex , h , src );
+     } );
+    runWorks(
+      bench( "bfs-insert" ) , c , harcs , S , r ,
+      [ & ] {
+       dist = ref;  // the distances before the insertions
+#if defined( ADS_HAS_GAPBS )
+       parents = pvector< NodeID >();
+#endif
+       } ,
+      [ & ] {
+#if defined( ADS_HAS_GAPBS )
+       if( parents.size() > 0 )
+	return(
+	  std::size_t(
+	    std::count_if( parents.begin() , parents.end() ,
+			   []( auto x ) { return( x >= 0 ); } ) ) ==
+	  std::size_t( std::count_if( href.begin() , href.end() ,
+				      []( int x ) { return( x >= 0 ); } ) ) );
+#endif
+       return( dist == href );
+       } );
     }
    {
     Works S;
 #if defined( ADS_HAS_GAPBS )
+    // the labels kept, and their distinct values counted by the check,
+    // out of the time
     auto distinct = [ & ]( const auto & p ) {
      std::vector< int > q( p.begin() , p.end() );
      std::sort( q.begin() , q.end() );
      return( std::size_t( std::unique( q.begin() , q.end() ) - q.begin() ) );
      };
     addW( S , "openmp" , "gapbs Afforest" ,
-	  [ & ] { count = distinct( gapbsCc::Afforest( *gg ) ); } );
+	  [ & ] { parents = gapbsCc::Afforest( *gg ); } );
 #endif
     onExecutorsW( S , X , "ADS::connectedComponents" , [ & ]( auto & ex ) {
      comp = ADS::connectedComponents( ex , g );
@@ -1383,15 +1457,24 @@ void graphs( const std::vector< int > & scales , int r , unsigned seed ,
 	   [ & ] { comp = ADS::connectedComponents( seq , g ); } );
 #if defined( ADS_HAS_GAPBS )
     addW( S , "openmp" , "gapbs ShiloachVishkin" ,
-	  [ & ] { count = distinct( gapbsSv::ShiloachVishkin( *gg ) ); } );
+	  [ & ] { parents = gapbsSv::ShiloachVishkin( *gg ); } );
 #endif
     runWorks(
       bench( "cc" ) , c , arcs , S , r ,
       [ & ] {
        comp.clear();
        count = 0;
+#if defined( ADS_HAS_GAPBS )
+       parents = pvector< NodeID >();
+#endif
        } ,
-      [ & ] { return( comp.empty() ? count == comps : comp == lab ); } );
+      [ & ] {
+#if defined( ADS_HAS_GAPBS )
+       if( parents.size() > 0 )
+	count = distinct( parents );
+#endif
+       return( comp.empty() ? count == comps : comp == lab );
+       } );
     }
    }
  }

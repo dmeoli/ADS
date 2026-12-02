@@ -25,7 +25,34 @@
  *   it is unoriented, of its transpose (given as `gt`) if it is oriented;
  *   with no transpose an oriented graph is visited from the top down only.
  *   The distance of a node is its level, the same whoever claims it: \f$ -1
- *   \f$ for the nodes not reached.
+ *   \f$ for the nodes not reached. The frontiers from the top down are
+ *   windows of one queue of \f$ n \f$ nodes, which each node enters once at
+ *   most; a block of the loop on a frontier stages the nodes it claims in a
+ *   buffer of its own and moves them to the end of the queue by one
+ *   fetch-and-add when the buffer fills (the queue buffers of Beamer,
+ *   Asanovic and Patterson), and a node not reached holds \f$ -1 \f$ minus
+ *   its degree, so that the thread that claims it sums the arcs out of the
+ *   next frontier from the word of its compare-and-swap, with no read of
+ *   the offsets. The queue and the two bitmaps of the frontiers are the
+ *   room that the parallel algorithms keep between their calls [see
+ *   `Scratch.h`], so that a level allocates nothing; the loops cut the
+ *   frontiers into blocks of 64 nodes and the bitmaps into blocks of 1024
+ *   nodes, up to 4096 blocks, so that the dynamic schedule balances the
+ *   degrees of the nodes on many threads.
+ * - `bfsInsertArcs( ex , g , added , d )` brings the distances \f$ d \f$
+ *   from a source up to date after the arcs `added` have been inserted into
+ *   the graph, i.e., \f$ d \f$ holds the distances in \f$ g \f$ without
+ *   them: an insertion only lowers the distances, so that the heads lowered
+ *   by the arcs added (the seeds, in the order of their new distances)
+ *   start a visit from the top down that claims, by a compare-and-swap that
+ *   lowers it, each neighbor whose distance falls, level after level (the
+ *   decreases of Ramalingam and Reps, with unit weights, in the batch form
+ *   of Bauer and Wagner). Its work is that of the arcs out of the nodes
+ *   whose distances fall, not \f$ O( n + m ) \f$, and it costs nothing to a
+ *   program that does not call it: the visit from scratch keeps no state
+ *   for it. The deletions, which raise the distances of the subtrees they
+ *   cut, are left to a visit from scratch (the sequential
+ *   `ShortestPathsObserver` repairs them [see `Reoptimization.h`]).
  * - `connectedComponents( ex , g )` labels each node with the least node of
  *   its component, by the sampling of Afforest (Sutton, Ben-Nun and Barak)
  *   on the concurrent union-find of ADS [see `ConcurrentUnionFind.h`], whose
@@ -42,19 +69,28 @@
  *   oriented graph is taken as unoriented, its arcs read from their tails
  *   only, and no node is skipped.
  *
- * Both take \f$ O( n + m ) \f$ work; the visit has depth
- * \f$ O( D \log n ) \f$ for diameter \f$ D \f$ (the gathering of the
- * frontiers), the components \f$ O( \log n ) \f$ expected rounds of hooks
- * on random graphs.
+ * Both take \f$ O( n + m ) \f$ work; the visit runs \f$ O( D ) \f$
+ * parallel loops for diameter \f$ D \f$, each as deep as its largest
+ * block, the components \f$ O( \log n ) \f$ expected rounds of hooks on
+ * random graphs.
  *
  * The contracts [see `Contract.h`]: \f$ s \f$ is a node; `gt`, if given, is
- * the transpose of \f$ g \f$. The functions are defined in
- * `ParallelGraph.tpp`.
+ * the transpose of \f$ g \f$; the arcs added join nodes of \f$ g \f$, they
+ * are arcs of \f$ g \f$ (both ways if it is unoriented), and \f$ d \f$ has
+ * a distance for each node of \f$ g \f$, the distances from one source in
+ * \f$ g \f$ without them (checked at the level of the audits). The
+ * functions are defined in `ParallelGraph.tpp`.
  *
  * \see S. Beamer, K. Asanovic, D. Patterson, Direction-optimizing
  *      breadth-first search, International Conference for High
  *      Performance Computing, Networking, Storage and Analysis (SC), 1-10,
  *      2012, doi:10.1109/SC.2012.50
+ * \see G. Ramalingam, T. Reps, An incremental algorithm for a
+ *      generalization of the shortest-path problem, Journal of
+ *      Algorithms 21(2), 267-305, 1996, doi:10.1006/jagm.1996.0046
+ * \see R. Bauer, D. Wagner, Batch dynamic single-source shortest-path
+ *      algorithms: an experimental study, Proceedings of SEA, LNCS 5526,
+ *      51-62, 2009, doi:10.1007/978-3-642-02011-7_7
  * \see M. Sutton, T. Ben-Nun, A. Barak, Optimizing parallel graph
  *      connectivity computation via subgraph sampling, IEEE International
  *      Parallel and Distributed Processing Symposium (IPDPS), 12-21, 2018,
@@ -87,11 +123,15 @@
 #include "ADS/numeric/RandomNumbers.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/parallel/ParallelPrimitives.h"
+#include "ADS/parallel/Scratch.h"
+#include "ADS/set/BoolSet.h"
 
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <utility>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -147,6 +187,46 @@ template< Executor E , class W , ArcLayout AL >
 [[nodiscard]] std::vector< int >
 bfsDistances( E & ex , const StaticGraph< W , AL > & g , int s ,
 	      const StaticGraph< W , AL > * gt = nullptr );
+
+/// the distances \f$ d \f$ from a source, those of \f$ g \f$ without the
+/// arcs `added`, brought up to date for \f$ g \f$; the number of the
+/// distances lowered (a node lowered twice counted twice)
+///
+/// In pseudocode (the decreases of Ramalingam and Reps with unit weights,
+/// in the batch form of Bauer and Wagner, beyond the book; each arc added
+/// both ways if \f$ g \f$ is unoriented), \f$ \mathrm{lower}( v , \ell )
+/// \f$ the compare-and-swap that sets \f$ d[ v ] \gets \ell \f$ if
+/// \f$ d[ v ] = -1 \f$ or \f$ d[ v ] > \ell \f$, true if it did:
+/// \f[
+/// \class{pseudocode}{\begin{array}{r@{\quad}l}
+/// 1 & \textbf{function}\ \mathrm{bfsInsertArcs}( \mathit{ex} , G , A , d )
+///     \cr
+/// 2 & \quad S \gets \emptyset \cr
+/// 3 & \quad \textbf{foreach}\ ( u , v ) \in A\ \textbf{with}\ d[ u ]
+///     \ge 0\ \textbf{do in parallel} \cr
+/// 4 & \qquad \textbf{if}\ \mathrm{lower}( v , d[ u ] + 1 )\ \textbf{then}
+///     \ S \gets S \cup \{ ( d[ u ] + 1 , v ) \} \cr
+/// 5 & \quad \text{sort } S \text{ by level};\ F \gets \emptyset \cr
+/// 6 & \quad \textbf{while}\ S \ne \emptyset\ \textbf{or}\ F \ne
+///     \emptyset\ \textbf{do} \cr
+/// 7 & \qquad \textbf{if}\ F = \emptyset\ \textbf{then}\ \ell \gets
+///     \text{the least level in } S \cr
+/// 8 & \qquad F \gets F \cup \{ v : ( \ell , v ) \in S , d[ v ] = \ell
+///     \};\ \text{remove the pairs of level } \ell \text{ from } S \cr
+/// 9 & \qquad F' \gets \emptyset \cr
+/// 10 & \qquad \textbf{foreach}\ u \in F , v \in G.\mathrm{adj}( u )
+///     \ \textbf{do in parallel} \cr
+/// 11 & \qquad\quad \textbf{if}\ \mathrm{lower}( v , \ell + 1 )
+///     \ \textbf{then}\ F' \gets F' \cup \{ v \} \cr
+/// 12 & \qquad F \gets F';\ \ell \gets \ell + 1
+/// \end{array}}
+/// \f]
+/// \pre the arcs of `added` are arcs of \f$ g \f$ between its nodes, and
+/// \f$ d \f$ holds the distances from one node in \f$ g \f$ without them
+template< Executor E , class W , ArcLayout AL >
+std::size_t bfsInsertArcs( E & ex , const StaticGraph< W , AL > & g ,
+			   std::span< const std::pair< int , int > > added ,
+			   std::vector< int > & d );
 
 /// the least node of the component of each node, an oriented graph taken
 /// as unoriented

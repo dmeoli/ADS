@@ -1562,10 +1562,18 @@ and a node of $L_\ell$ is at distance $\ell$ from $s$.
 `StaticGraph` by (25.7) in either of two directions ([Beamer, Asanović and
 Patterson 2012](Z-bibliography.md#ref-beamer2012)). From the top down, the
 nodes of the frontier $L_\ell$ claim their neighbors not yet reached, by a
-compare-and-swap of the distance from $-1$ to $\ell + 1$. Then the nodes
-claimed by the blocks of the frontier are gathered into the next frontier,
-each block keeping in a vector of its own the nodes that it claimed and the
-sum of their degrees, which gives $m_f$ for the next level.
+compare-and-swap of the distance to $\ell + 1$. A node not yet reached holds
+$-1$ minus its degree, as the parents of the visit of Beamer, Asanović and
+Patterson, so that the thread whose compare-and-swap succeeds reads the degree
+of the node from the word it replaced and adds it to $m_f$, the arcs out of
+the next frontier, with no read of the offsets of the node (a second miss of
+the cache for each node claimed); a last loop sets these words back to $-1$.
+The frontiers are windows of one queue of $n$ nodes, since each node enters it
+once at most, and a block of the loop on a frontier stages the nodes it claims
+in a buffer of its own of 512 nodes, which it moves to the end of the queue by
+one fetch-and-add on its length when the buffer fills and when the block ends
+(the queue buffers of the GAP benchmark suite). The order of the next frontier
+thus depends on the threads, but its set does not, nor do the distances.
 
 From the bottom up, each node not yet reached looks among the arcs into it
 for one whose tail is in the frontier, kept as a bitmap, and stops at the
@@ -1577,7 +1585,17 @@ the frontier shrinks below $n / \beta$, $\beta = 18$ ([Algorithm
 25.22](25-parallel.md#alg-25-22)). From the bottom up, a step reads the arcs
 into each node, i.e., those of $g$ if it is unoriented and those of its
 transpose `gt` if it is oriented; with no transpose an oriented graph is
-visited from the top down only.
+visited from the top down only. Each block of the loop from the bottom up owns
+16 words of the bitmap of the next frontier (1024 nodes), which it builds in a
+register and writes once, so that the bitmap is never cleared and no two
+blocks share a word. The queue and the two bitmaps are taken from the room
+that the parallel algorithms keep between their calls (`Scratch.h`), so that
+a level allocates nothing and a visit that follows another one finds their
+pages already in memory. Finally, the loops cut a frontier into blocks of 64
+nodes and the bitmap into blocks of 1024 nodes, up to 4096 blocks (rather than
+the 64 of the loops on uniform work, cf. [§25.6](25-parallel.md#sec-25-6)), so
+that the dynamic schedule balances the degrees, and the first hits of the
+steps from the bottom up, on many threads.
 
 The two algorithms on graphs are declared as
 
@@ -1588,22 +1606,33 @@ std::vector< int >
 bfsDistances( E & ex , const StaticGraph< W , AL > & g , int s ,
               const StaticGraph< W , AL > * gt = nullptr );
 template< Executor E , class W , ArcLayout AL >
+std::size_t bfsInsertArcs( E & ex , const StaticGraph< W , AL > & g ,
+                           std::span< const std::pair< int , int > > added ,
+                           std::vector< int > & d );
+template< Executor E , class W , ArcLayout AL >
 std::vector< int >
 connectedComponents( E & ex , const StaticGraph< W , AL > & g );
 ```
 
 <span id="alg-25-22"></span>**Algorithm 25.22.** The visit in breadth that
 optimizes its direction ([Beamer, Asanović and Patterson
-2012](Z-bibliography.md#ref-beamer2012)).
+2012](Z-bibliography.md#ref-beamer2012)), and the distances brought up to date
+after the insertion of arcs.
 
 --8<-- "generated/ParallelGraph-bfsDistances.pseudo.md"
+
+--8<-- "generated/ParallelGraph-bfsInsertArcs.pseudo.md"
 
 <span id="lem-25-16"></span>**Lemma 25.16.** *Both directions build the
 level $L_{\ell + 1}$ of (25.7), whatever the order of the threads; hence
 `bfsDistances()` gives the distances of the sequential visit. With $k$
-steps from the bottom up its work is $O( ( n + m ) ( 1 + k ) )$, and its
-depth is $O( D \log n )$ on a graph of eccentricity $D$ from $s$, but for
-the depth of the claims of a node of large degree.*
+steps from the bottom up its work is $O( ( n + m ) ( 1 + k ) )$, and it runs
+$O( D )$ parallel loops on a graph of eccentricity $D$ from $s$, each as deep
+as its largest block. Moreover, if $d$ holds the distances from $s$ in $g$
+without the arcs of $A$, `bfsInsertArcs( ex , g , A , d )` leaves in $d$ the
+distances from $s$ in $g$, with work $O( |A| \log n + \sum_v
+\deg( v ) )$ over the nodes $v$ whose distance falls, each counted once per
+fall.*
 
 *Proof.* From the top down, a node $v$ not yet reached with a neighbor in
 $L_\ell$ is claimed by some arc, since the claims fail only on the nodes
@@ -1616,16 +1645,45 @@ frontier, and the arcs out of it are read once, at that step; the steps from
 the top down thus read $O( n + m )$ in all. A step from the bottom up scans all
 the $n$ nodes and reads at most all the $m$ arcs into them, hence $O( n + m )$
 each and $O( ( n + m ) k )$ for $k$ of them. There are at most $D + 1$ levels,
-and each step is a parallel loop over the frontier or over the nodes, followed
-by the gathering of the blocks, a prefix sum of depth $O( \log n )$; the loop
-over the arcs of one node runs on one thread, whence the proviso on the
-degrees. $\square$
+and each step is one parallel loop over the frontier or over the words of the
+bitmap, whose blocks append to the queue in any order. As to the insertions,
+the distances only fall, and the falls the algorithm makes are bounds that
+some path of $g$ attains, since a seed takes $d[ u ] + 1$ over an arc $( u , v
+)$ of $g$ and a claim $\ell + 1$ over an arc out of a node at distance $\ell$.
+Conversely, let $P$ be a shortest path from $s$ to $v$ in $g$ shorter than
+$d[ v ]$, and let $( u , w )$ be its first arc of $A$. The part of $P$ up to
+$u$ lies in $g$ without $A$, hence $d[ u ]$ is its length, and the seed of
+$( u , w )$ lowers $w$ to its distance in $g$ unless $w$ already has it. Every
+later node $x$ of $P$, with predecessor $y$, then gets its distance in $g$: if
+the distance of $y$ fell, $y$ enters the frontier of its level and claims its
+arcs, those of $A$ included; otherwise either $( y , x )$ is in $A$ and its
+seed lowers $x$, or it is an arc of $g$ without $A$ and $d[ x ] \le d[ y ] + 1$
+already. A node lowered to a level larger than its final one is skipped at
+that level, since its distance is no longer that level, and a compare-and-swap
+that lowers a node to $\ell + 1$ succeeds once at most, so that a node enters
+a frontier once per fall; the radix sort of the seeds by their levels costs
+$O( |A| \log n )$ at most. The loop over the arcs of one node runs on one
+thread, whence the depth of a block. $\square$
 
 The two directions thus differ in the arcs they read: from the top down the
 arcs out of the frontier, and from the bottom up those into the nodes not
 yet reached, up to their first hit; the thresholds $\alpha$ and $\beta$
 keep $k$ to the few large levels where these steps read fewer arcs than the
 top down would.
+
+The insertions are the decreases of [Ramalingam and Reps
+1996](Z-bibliography.md#ref-ramalingam1996) with unit weights, in the batch
+form of [Bauer and Wagner 2009](Z-bibliography.md#ref-bauer2009): the
+priority queue of the sequential repair becomes the levels, since a unit
+weight lowers a node to the next level only. The function is a warm start
+that a program opts into, which keeps $d$ between two calls: the visit from
+scratch keeps no state for it, and costs the same whether or not it is ever
+called. A deletion instead raises the distances of the subtree of the visit
+that it cuts, which the visits from the top down cannot repair with
+compare-and-swaps that only lower; we leave it to a visit from scratch, and
+the sequential `ShortestPathsObserver` of `Reoptimization.h`
+([§14.13.2](14-graph.md#sec-14-13-2)) repairs both kinds on the graphs that
+change in place.
 
 **The connected components.** `connectedComponents( ex , g )` labels each node
 with the least node of its component, on the concurrent union-find of the
@@ -1774,7 +1832,14 @@ Afforest, rooted by the tour of Euler, and the 2-edge-connected components.
 --8<-- "generated/ParallelBiconnectivity-twoEdgeConnectedComponents.pseudo.md"
 
 The work is $O( n + m )$ expected, with the sparse table of the $n / 64$ blocks
-built on one thread in $O( ( n / 64 ) \log n )$. The depth is that of the hooks
+built on one thread in $O( ( n / 64 ) \log n )$. The arrays that do not leave
+the function (those of the forest, of the tour and of the tags, about twenty of
+$n$ or $2 n$ words) are allocated with no initialization and filled by
+parallel loops, and so are the parents of the union-finds, so that the
+threads, not the caller alone, write their pages first (and the kernel
+clears them as they fault in); an array cleared by the caller, at about one
+page fault for every 4 KB, would add $\Theta( n )$ time on one thread to every
+run, whatever the threads. The depth is that of the hooks
 of Afforest and of the walks of the ruling set (whose longest walk has $O( \log
 n )$ arcs with high probability), but for the loops over the arcs of a node of
 large degree, which run on one thread. Each arc of $G$ is read up to four times
@@ -3161,10 +3226,22 @@ a vector cuts the merge path of [Merrill and Garland
 2016b](Z-bibliography.md#ref-merrill2016b) at whole rows, which keeps the
 results bit for bit at the price of the balance on matrices with very long
 rows. The direction-optimizing visit is that of [Beamer, Asanović and Patterson
-2012](Z-bibliography.md#ref-beamer2012), the components follow Afforest
-([Sutton, Ben-Nun and Barak 2018](Z-bibliography.md#ref-sutton2018)) on the
-hooks of [Shiloach and Vishkin 1982](Z-bibliography.md#ref-shiloach1982), and
-the LCP array combines the permuted array of [Kärkkäinen, Manzini and Puglisi
+2012](Z-bibliography.md#ref-beamer2012), with the queue buffers, the degrees
+kept in the words of the nodes not reached and the bitmaps of the GAP benchmark
+suite ([Beamer, Asanović and Patterson
+2015](Z-bibliography.md#ref-beamer2015)); Ligra ([Shun and Blelloch
+2013](Z-bibliography.md#ref-shun2013)) and GBBS ([Dhulipala, Blelloch and Shun
+2021](Z-bibliography.md#ref-dhulipala2021)) generalize the two directions to
+the sparse and dense maps of the edges of any frontier. On the graphs of large
+diameter (e.g., the road networks), where the levels are many and small and the
+barrier of each level dominates, the vertical granularity control of [Wang,
+Dong, Gu and Sun 2023](Z-bibliography.md#ref-wang2023) lets each node of a
+frontier visit a few levels on its own thread, at the price of distances that
+are lowered more than once; we have not adopted it, since our visit is
+level-synchronous. The components follow Afforest ([Sutton, Ben-Nun and Barak
+2018](Z-bibliography.md#ref-sutton2018)) on the hooks of [Shiloach and Vishkin
+1982](Z-bibliography.md#ref-shiloach1982), and the LCP array combines the
+permuted array of [Kärkkäinen, Manzini and Puglisi
 2009](Z-bibliography.md#ref-karkkainen2009) with the scan of [Kasai et al.
 2001](Z-bibliography.md#ref-kasai2001). The primitives on sequences are those
 of ParlayLib ([Blelloch, Anderson and Dhulipala

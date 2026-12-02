@@ -626,6 +626,9 @@ PARALLEL = [
     ('bfs', 'ADS::bfsDistances', [
         ('GAPBS', ['gapbs DOBFS']),
         ('ParlayLib', ['parlay BFS_ligra'])]),
+    ('bfs-insert', 'ADS::bfsInsertArcs', [
+        ('GAPBS', ['gapbs DOBFS']),
+        ('ADS from scratch', ['ADS::bfsDistances pool'])]),
     ('cc', 'ADS::connectedComponents', [
         ('GAPBS', ['gapbs Afforest', 'gapbs ShiloachVishkin'])]),
     ('lcp', 'ADS::lcpArrayPhi', [('ParlayLib', ['parlay lcp'])]),

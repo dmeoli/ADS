@@ -933,6 +933,74 @@ ADS_TEST( "parallel-layouts" )
   }
  }
 
+// the distances of a visit in breadth brought up to date after the
+// insertion of arcs, against the visit from scratch of the graph with them:
+// no arc, arcs that lower nothing (none lowered), an arc that joins a
+// component not reached, an arc repeated, a chain of shortcuts that lowers
+// a node twice, arcs at random on a graph of small diameter, oriented and
+// not, a single node; and the contracts on the distances and on the ends
+ADS_TEST( "parallel-bfs-insert" )
+{
+ std::mt19937_64 g( 29 );
+ using Graph = StaticGraph<>;
+ using Arcs = std::vector< std::pair< int , int > >;
+ auto check = [ & ]( auto & ex , int n , const Arcs & E , const Arcs & A ,
+		     bool directed , int s ) {
+  Arcs E2 = E;
+  E2.insert( E2.end() , A.begin() , A.end() );
+  const Graph G( n , E , directed ) , H( n , E2 , directed );
+  std::vector< int > d = bfsDistances( ex , G , s );
+  const std::vector< int > h = bfsDistances( ex , H , s );
+  std::size_t fell = 0;
+  for( std::size_t v = 0 ; v < d.size() ; ++v )
+   fell += ( d[ v ] < 0 ? h[ v ] >= 0 : h[ v ] < d[ v ] );
+  const std::size_t lowered =
+    bfsInsertArcs( ex , H , std::span< const std::pair< int , int > >( A ) ,
+		   d );
+  CHECK( d == h );
+  CHECK( lowered >= fell );
+  CHECK( ( fell > 0 ) || ( lowered == 0 ) );
+  };
+ onEach( [ & ]( auto & ex ) {
+  for( bool directed : { false , true } ) {
+   // a path 0 - 1 - ... - 999 and a component 1000 ... 1099 not reached
+   Arcs P;
+   for( int i = 0 ; i + 1 < 1000 ; ++i )
+    P.emplace_back( i , i + 1 );
+   for( int i = 1000 ; i + 1 < 1100 ; ++i )
+    P.emplace_back( i , i + 1 );
+   check( ex , 1100 , P , {} , directed , 0 );
+   check( ex , 1100 , P , { { 0 , 1 } , { 5 , 3 } } , directed , 0 );
+   check( ex , 1100 , P , { { 500 , 1000 } } , directed , 0 );
+   check( ex , 1100 , P , { { 0 , 700 } , { 0 , 700 } } , directed , 0 );
+   // 0 -> 900 lowers 900 and its successors, 0 -> 400 lowers them again
+   check( ex , 1100 , P , { { 0 , 900 } , { 0 , 400 } , { 401 , 800 } } ,
+	  directed , 0 );
+   Arcs E , A;
+   const int n = 20000;
+   for( int k = 0 ; k < 3 * n ; ++k ) {
+    const int u = int( g() % n ) , v = int( g() % n );
+    if( u != v )
+     ( k % 64 == 0 ? A : E ).emplace_back( u , v );
+    }
+   for( int s : { 0 , n - 1 } )
+    check( ex , n , E , A , directed , s );
+   check( ex , 1 , {} , {} , directed , 0 );
+   }
+  } );
+ Sequential seq;
+ const Graph G( 3 , Arcs{ { 0 , 1 } } , false );
+ std::vector< int > d = { 0 , 1 , -1 } , e = { 0 , 1 };
+ CHECK_THROWS( ( void )bfsInsertArcs(
+		 seq , G , std::span< const std::pair< int , int > >() , e ) ,
+	       contract_violation );
+ const Arcs out = { { 0 , 3 } };
+ CHECK_THROWS( ( void )bfsInsertArcs(
+		 seq , G , std::span< const std::pair< int , int > >( out ) ,
+		 d ) ,
+	       contract_violation );
+ }
+
 // the parallel LCP arrays against the sequential ones: texts shorter than
 // the threshold, random texts on 2 and 26 letters, a periodic text and a
 // text of one letter (the longest lcp), on bytes and on symbols, and by
@@ -1219,6 +1287,17 @@ ADS_TEST( "concurrent-union-find-edges" )
  CHECK_THROWS( ConcurrentUnionFind( std::size_t( 1 ) << 31 ) ,
 	       contract_violation );
  CHECK_THROWS( ConcurrentUnionFind( std::size_t( -1 ) ) , contract_violation );
+ // the parents written by the blocks of a parallel loop
+ {
+  ThreadPool pool( 4 );
+  ConcurrentUnionFind uf( 100000 , [ & ]( std::size_t m , auto && body ) {
+   parallelForBlocks( pool , 0 , m , body , 4096 );
+   } );
+  bool alone = true;
+  for( std::int32_t x = 0 ; x < 100000 ; ++x )
+   alone = alone && ( uf.parent( x ) == x );
+  CHECK( alone && uf.unite( 7 , 99999 ) && ( uf.find( 99999 ) == 7 ) );
+  }
  const int n = 40000;
  ConcurrentUnionFind uf{ std::size_t( n ) };
  std::atomic< bool > done{ false } , right{ true };
