@@ -4098,9 +4098,9 @@ its DOI when it has one.
      Proceedings of the 6th ACM Conference on Web Search and Data Mining
      (WSDM 2013), 83–92, 2013, <https://doi.org/10.1145/2433396.2433409>.
 
-870. <span id="ref-vigna2025"></span>S. Vigna. *$\varepsilon$-cost sharding: scaling
-     hypergraph-based data structures to trillions of keys.* arXiv
-     preprint, 2025, <https://doi.org/10.48550/arXiv.2503.18397>.
+870. <span id="ref-vigna2025"></span>S. Vigna. *$\varepsilon$-cost
+     sharding: scaling hypergraph-based data structures to trillions of keys.*
+     arXiv preprint, 2025, <https://doi.org/10.48550/arXiv.2503.18397>.
 
 871. <span id="ref-vitter1982"></span>J. S. Vitter. *Implementations for
      coalesced hashing.* Communications of the ACM **25**(12) (1982),
