@@ -70,7 +70,8 @@
  * leaves the keys of a new node uninitialized, where its size() takes the
  * first null key as the end of the node, and which merges a node with a
  * sibling of B keys where the text of the book borrows from it, and is
- * patched to borrow, as the BlockBTree of ADS does; the marks of bfs() and dfs(), uninitialized; array::copyOfRange(),
+ * patched to borrow, as the BlockBTree of ADS does; the marks of bfs()
+ * and dfs(), uninitialized; array::copyOfRange(),
  * which copies the first j - i items in place of those from i, so that
  * mergeSort() sorts two copies of the first half; Algorithms.h, which
  * uses ArrayStack and BinaryHeap without including them; the directive
