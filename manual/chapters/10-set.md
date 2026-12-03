@@ -2546,8 +2546,19 @@ register when its level is one that the register records and has not seen: a
 level above $u$, of total probability $2^{-u}$ (none when $u = L$), or one of
 the levels $u - 1$ and $u - 2$ that exist and whose bits are 0, of
 probabilities $2^{1 - u}$ and $2^{2 - u}$; the levels below $u - 2$ leave it as
-it is. Hence $\mu = \sum_i \chi( R[ i ] )$, with $\chi$ as in the comment of
-`insertHash()` and $\chi( 0 ) = 2^{-p}$. The tally of the registers keeps $\mu$
+it is. Hence, for a register of top level $u$ and bits $b_1$ and $b_0$ of the
+levels $u - 1$ and $u - 2$,
+
+$$
+\chi( R ) = 2^{-p} \bigl( [ u < L ] \, 2^{-u} + [ u \ge 2 ] ( 1 - b_1 ) \,
+2^{1 - u} + [ u \ge 3 ] ( 1 - b_0 ) \, 2^{2 - u} \bigr) , \qquad \mu =
+\sum_{i = 0}^{m - 1} \chi( R[ i ] ) , \tag{10.15}
+$$
+
+with $\chi( 0 ) = 2^{-p}$ for an empty register, and an insertion that
+changes the register $i$ from $R$ to $R'$ adds $1 / \mu$ to $\hat{n}$ and
+then sets $\mu \gets \mu - \chi( R ) + \chi( R' )$ ([Figure
+10.13](10-set.md#fig-10-13)). The tally of the registers keeps $\mu$
 as the number of the empty registers and the sum of $2^{64} \chi$ over the
 others. The terms of the sum are integers, since $2^{64} \chi = 2^{62 - k} ( [
 k < 63 ] + 2 ( 1 - b_1 ) + 4 ( 1 - b_0 ) )$ for a register of top bit $k = u +
@@ -2559,6 +2570,8 @@ double. Note that the change of the tally costs two lookups and an integer
 addition more than the FGRA tally alone, and the division by $\mu$ is paid only
 on the changes of the registers, whose number is of the order of $m \log( n / m
 )$ for $n \gg m$ distinct items.
+
+![Figure 10.13. The registers of an `UltraLogLog` of precision $p = 2$, each a byte of its top level $u$ (stored as $u + p - 2$, here $u$) and of the bits $b_1$ and $b_0$ of the levels $u - 1$ and $u - 2$. A hash whose top 2 bits are 10 falls into $R[ 2 ]$, and its level, one plus the 2 zeros that lead its other bits, is $3 = u - 1$, which $R[ 2 ]$ had not seen: the insertion adds $1 / \mu$ to the estimate, sets $b_1$, and lowers $\mu$ by the probability $2^{-p} 2^{1 - u}$ of that level, by (10.15).](../figures/sets-ultraloglog.svg){#fig-10-13}
 
 <span id="lem-10-27"></span>**Lemma 10.27.** *Let the hashes of the distinct
 items be independent and uniform words of 64 bits. (i) The $\mu$ of
@@ -2616,6 +2629,22 @@ files with the registers ([§23.7](23-external.md#sec-23-7)), while a sketch
 read from a file of the first version, which lacks it, restarts from the FGRA
 estimate as after a merge. In the test `sketches.ultraloglog-estimates`, the
 martingale estimate is checked with the other two over the same streams.
+The benchmark `hashing` sets the sketch against the HyperLogLog of
+DataSketches on the build, the estimate and the merge, at the same number of
+registers and at about the same error ([§B.7](B-benchmarks.md#sec-B-7)); its
+ratios go in [Table 10.4](10-set.md#tab-10-4), empty until the campaign.
+
+<span id="tab-10-4"></span>**Table 10.4.** The time of the HyperLogLog of
+DataSketches (its fastest form of registers) divided by that of
+`UltraLogLog` (above 1 when the sketch of ADS is faster) in the cases of the
+sketches of distinct items of `hashing`, at the largest size of the
+campaign, as `bench/plots.py` writes it.
+
+| Case | `datasketches::hll_sketch` |
+|---|---|
+| build | |
+| estimate | |
+| merge | |
 
 ```cpp
 // declarations of <ADS/set/UltraLogLog.h>

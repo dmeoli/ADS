@@ -1,0 +1,39 @@
+% Source for the figure of bfsDistances (sec. 25.9): a step from the top down
+% at the level 1 on 10 nodes. The words d of the nodes not yet reached hold
+% -1 minus the degree; the frontier L_1 = {1, 2} is a window of the queue,
+% the two blocks of the loop claim 3, 8 and 4 by compare-and-swaps, stage
+% them in their buffers and move each buffer to the end of the queue by one
+% fetch-and-add on its length. Build: make figures (in ../build).
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usepackage{lamalunga}
+\input{tikz-ads}
+\usetikzlibrary{decorations.pathreplacing}
+\begin{document}
+\begin{tikzpicture}[ads]
+  \node[var,anchor=east] at (-4mm,0) {$d$};
+  \cells{D}{0,0}{0/cell,1/touched,1/touched,2/added,2/added,-3/cell,-2/cell,-4/cell,2/added,-2/cell}
+  \indices{D}{10}
+  \node[var,anchor=east] at (-4mm,-30mm) {queue};
+  \cells{Q}{0,-30mm}{0/cell,1/touched,2/touched,3/added,8/added,4/added,/free,/free,/free,/free}
+  \indicesbelow{Q}{10}
+  \draw[decorate,decoration={brace,amplitude=4pt},line width=0.8pt,
+        draw=adsInk!55] ($(Q-1.north west)+(0,1.5mm)$) --
+        node[index,above=2mm] {$L_1$} ($(Q-2.north east)+(0,1.5mm)$);
+  \node[var] (len) at ($(Q-6)+(0,-14mm)$) {length};
+  \draw[ptr,shorten <=1.5pt] (len) -- ($(Q-6.south)+(0,-6mm)$);
+  % the buffers of the two blocks, above the places they are moved to
+  \node[added] (P0) at ($(Q-3)+(0,20mm)$) {3};
+  \node[added] (P1) at ($(Q-4)+(0,20mm)$) {8};
+  \node[added] (R0) at ($(Q-5)+(0,12mm)$) {4};
+  \node[index,anchor=east] at ($(P0.west)+(-2mm,0)$) {buffer of block 0};
+  \node[index,anchor=west] at ($(R0.east)+(2mm,0)$) {buffer of block 1};
+  \draw[arc-added,shorten >=1pt] (P0.south) -- ++(0,-2.5mm) -| (Q-3.north);
+  \draw[arc-added,shorten >=1pt] (P1.south) -- (Q-4.north);
+  \draw[arc-added,shorten >=1pt] (R0.south) -- (Q-5.north);
+  \node[index,anchor=west] at ($(Q-9.east)+(4mm,0)$) {$m_f = 2 + 3 + 1$};
+\end{tikzpicture}
+\end{document}

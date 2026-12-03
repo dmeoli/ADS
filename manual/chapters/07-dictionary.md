@@ -2151,13 +2151,46 @@ empties the index. The last rule keeps the index exact under the net events of
 a batch, whose handles come in the order of their first events rather than in
 that of the changes: if a pointer leaves the position $h$ for $h'$ within a
 run, the insertion at $h'$ may come before or after the removal at $h$, and in
-both orders the pointer ends at $h'$, since the removal finds it at $h' 
-eq
+both orders the pointer ends at $h'$, since the removal finds it at $h' \ne
 h$ or is followed by the insertion. `Rebuilt` carries no position, so that
 after `assign()` of the array the index is built again by its own `assign()`.
 An erasure must not throw, and the scratch of `renumber()` comes from the
 allocator; hence, a failure of the memory there ends the program. An index that
-is not attached runs none of this code.
+is not attached runs none of this code. The rules give the following result,
+on which an index attached to an array may rely.
+
+<span id="lem-7-20"></span>**Lemma 7.20.** *Let a `PositionIndex` be
+attached to an `ObservableArray` of pointers, let it index the array exactly
+(each pointer of the array at its position, and no other key), and let the
+array hold distinct pointers, none of them nil, in each state that the index
+sees. Then the index indexes the array exactly after each event that it
+receives other than `Rebuilt`, whether the events come one by one or as the
+net events of a run of a batch.*
+
+*Proof.* One by one, each event mirrors its change: `Inserted` and
+`Assigned` give the pointer written the position $h$ (an `insert()` replaces
+the position of a key already there), `Erased` and `Assigned` remove the
+pointer taken away, which is at $h$ by the hypothesis, `Cleared` empties the
+index, and `BulkErased` is `renumber()`, exact by [Lemma
+7.19](07-dictionary.md#lem-7-19). A run of a batch holds no global event,
+since those bound the runs, and by [Lemma 1.15](01-introduction.md#lem-1-15)
+its net events take the array from the state at the start of the run to the
+state at its end, one event per position $h$ changed, with the pointer $a_h$
+there at the start (if any) and the pointer $b_h$ there at the end (if any).
+Let $q$ be a pointer of either state. If $q$ is at no position at the end, it
+was at some $h$ at the start, and only the event of $h$ concerns it, which
+finds it at $h$ and removes it. If $q$ is at $h'$ at the end, the event of
+$h'$ gives it the position $h'$; if $q$ was at $h \ne h'$ at the start, the
+event of $h$ removes it only if it is still at $h$, i.e., only if it comes
+before the event of $h'$, which then sets it again. In every order of the
+events $q$ ends at $h'$, and no other key is left. $\square$
+
+The hypothesis on distinct pointers is sufficient, not necessary. A swap
+made by two `set()` outside a batch passes through a state with a pointer
+twice, and yet the index ends exact, since the removal of the second
+`Assigned` finds the pointer moved and leaves it; an array that keeps a
+pointer at two positions, instead, cannot be indexed at all, since the index
+gives one position to each key.
 
 We declare `PositionIndex` as follows.
 
@@ -2265,7 +2298,7 @@ place of the key it evicts; in the cuckoo graph it follows the edges of the
 keys it moves. Whether it ends depends on the shape of the component of
 the new key.
 
-<span id="lem-7-20"></span>**Lemma 7.20.** *The keys can be placed if and
+<span id="lem-7-21"></span>**Lemma 7.21.** *The keys can be placed if and
 only if each connected component of the cuckoo graph has at most one
 cycle (i.e., no more edges than vertices). Moreover, if the component of the
 new key has $e$ edges (its key included) and at most one cycle, the walk of
@@ -2291,7 +2324,7 @@ The probabilistic part rests on the random graph. As in the analysis of
 each key are taken independent and uniform on the $m$ places, and the
 bounds that follow do not depend on the two tables of their scheme.
 
-<span id="lem-7-21"></span>**Lemma 7.21.** *Let the $n$ keys have their two
+<span id="lem-7-22"></span>**Lemma 7.22.** *Let the $n$ keys have their two
 places independent and uniform on the $m$ places, with $m \ge 2 c n$ for
 some $c > 1$, and let $x = 1 / c$. We have the following. (i) For two
 places $i$ and $j$
@@ -2316,7 +2349,7 @@ other keys, which satisfies the same hypothesis, is made of the components
 of its two places, which are independent of that graph; hence it has fewer
 than $2 c / ( c - 1 )$ places in expectation. When it has at most one
 cycle it has no more edges than places, and [Lemma
-7.20](07-dictionary.md#lem-7-20) bounds the evictions by twice that.
+7.21](07-dictionary.md#lem-7-21) bounds the evictions by twice that.
 (iii) Summing (i) with $i = j$ over the $m$ places and the lengths gives
 $\sum_{L \ge 1} x^L = 1 / ( c - 1 )$ for the cycles. A component with two
 cycles contains a connected subgraph with one edge more than its $v$
@@ -2443,7 +2476,7 @@ in its two buckets makes one more test, of the count of the stash, which
 is 0 with any but a degenerate hash; with equal hashes, a search degrades
 to a scan of the stash, and the memory stays linear.
 
-<span id="lem-7-22"></span>**Lemma 7.22.** *Let $P_0$ be the places of an
+<span id="lem-7-23"></span>**Lemma 7.23.** *Let $P_0$ be the places of an
 empty `BucketCuckooTable` and $n^*$ the most keys that it has held. Then it
 has at most $\max( P_0 , 4 n^* )$ places, and an insertion makes at most 2
 doublings.*
@@ -2572,7 +2605,7 @@ const ADS::MinimalPerfectHash< std::uint64_t > M( keys );
 const std::size_t i = M( 37 );  // a place in [ 0 , 6 )
 ```
 
-<span id="lem-7-23"></span>**Lemma 7.23.** *(Fredman, Komlós and
+<span id="lem-7-24"></span>**Lemma 7.24.** *(Fredman, Komlós and
 Szemerédi.) With $h$ drawn from a universal class into $n$ lists,
 $E[ \sum_j n_j^2 ] < 2 n$, and the first level is drawn fewer than
 $3 / 2$ times on average. A function drawn from a universal class into
@@ -2607,7 +2640,7 @@ all; it gives nothing for a key out of $S$ but a negative answer. In the test
 few bits per key instead of words, and they rest on a lower bound that the next
 lemma states.
 
-<span id="lem-7-24"></span>**Lemma 7.24.** *A family of functions from a
+<span id="lem-7-25"></span>**Lemma 7.25.** *A family of functions from a
 universe of $u$ keys into $\{ 0 , \ldots , n - 1 \}$ that has a minimal
 perfect member for each set of $n$ keys has at least
 $\binom{u}{n} ( n / u )^n$ members. Hence, for $u$ large with respect to
@@ -2708,7 +2741,7 @@ class OrderedMinimalPerfectHash
  };
 ```
 
-<span id="lem-7-25"></span>**Lemma 7.25.** *If the graph is a forest, the
+<span id="lem-7-26"></span>**Lemma 7.26.** *If the graph is a forest, the
 labeling by visits satisfies each edge; if the hypergraph is peelable,
 the labeling in the reverse order of the peeling satisfies each edge. In
 both cases $h( t_i ) = i$ for each key.*
@@ -2766,7 +2799,7 @@ expectation, 1.65 for $\gamma = 2$; hence, a smaller $\gamma$ saves bits and
 costs levels, in the build and in the queries. The approximations of
 (7.10) become bounds, with constants somewhat worse, as follows.
 
-<span id="lem-7-26"></span>**Lemma 7.26.** *Let the places of the keys at
+<span id="lem-7-27"></span>**Lemma 7.27.** *Let the places of the keys at
 each level be independent and uniform, and let $q = 1 - c^{1/\gamma}$ with
 $c = ( 1 - 2^{-9} )^{512} > 0.3675$. Then $E[ n_{i+1} \mid n_i ] \le q
 n_i$, and hence $E[ n_i ] \le q^i n$; the build needs more than $\ell$
@@ -2827,7 +2860,7 @@ of the level $i$.
 
 Whatever the hash, a build that returns gives a minimal perfect hash.
 
-<span id="lem-7-27"></span>**Lemma 7.27.** *If the build of
+<span id="lem-7-28"></span>**Lemma 7.28.** *If the build of
 `FingerprintPerfectHash` on $n \ge 1$ distinct keys returns, then the
 evaluation maps the keys one to one onto $\{ 0 , \ldots , n - 1 \}$, and
 any key, of the set or not, into $\{ 0 , \ldots , n - 1 \}$, after one
@@ -2938,7 +2971,7 @@ class MinimalPerfectHash
 
 `RecSplit` is the method of [Esposito et al.
 2020](Z-bibliography.md#ref-esposito2020), which comes closest to the bound
-of [Lemma 7.24](07-dictionary.md#lem-7-24). A key goes to the bucket
+of [Lemma 7.25](07-dictionary.md#lem-7-25). A key goes to the bucket
 $\lfloor h_1 \lceil n / b \rceil / 2^{64} \rfloor$ of $\lceil n / b \rceil$
 buckets, $b$ keys each on average (100 by default), by its first hash
 $h_1$. The $m$ keys of a bucket are then split recursively by their
@@ -2969,7 +3002,7 @@ $m$ parts of one key, $p = m! / m^m$).
 
 ![Figure 7.19. The splitting tree of a bucket of $m = 10$ keys in a `RecSplit` with leaves of $\ell = 4$ keys: the root (seed $x_0$) splits by the upper aggregation into parts of 8 and 2 keys, the node of 8 (seed $x_1$) by the lower aggregation into two leaves of 4; the leaves (seeds $x_2$, $x_3$, $x_4$) map their keys bijectively onto the values 0 to 3, 4 to 7 and 8 to 9 of the bucket; the seeds are written in preorder, and the descent of a key of the second leaf (in violet) reads $x_0$, $x_1$ and $x_3$, skipping the code of $x_2$.](../figures/dictionary-recsplit.svg){#fig-7-19}
 
-<span id="lem-7-28"></span>**Lemma 7.28.** *(The invariance of RecSplit.)
+<span id="lem-7-29"></span>**Lemma 7.29.** *(The invariance of RecSplit.)
 The product of the probabilities (7.11) of all the nodes of a splitting
 tree of $m$ keys is $m! / m^m$, whatever the shape of the tree.*
 
@@ -2989,7 +3022,7 @@ geometric source of parameter $p$ is the optimal one of [Kiely
 golden ratio, a function of $m$ alone. Here a seed $X$ is written as its
 $r$ low bits followed by $\lfloor X / 2^r \rfloor$ zeros and a one.
 
-<span id="lem-7-29"></span>**Lemma 7.29.** *Let $X$ be geometric of
+<span id="lem-7-30"></span>**Lemma 7.30.** *Let $X$ be geometric of
 parameter $p$, $\Pr[ X = x ] = ( 1 - p )^x p$ for $x \ge 0$, $0 < p < 1$.
 Its code of Golomb and Rice with the parameter $r( p )$ has at most
 $\log_2 ( 1 / p ) + 1 + \varphi + \log_2 \ln \varphi <
@@ -3016,9 +3049,9 @@ $\max\{ 1 , \varphi^2 - 2 \log_2 \varphi \} < 1.24$. $\square$
 
 The bound is tight within 0.06 bits for small $p$. Also, the code is never
 longer than the entropy of $X$ by more than 1.563 bits. By [Lemma
-7.28](07-dictionary.md#lem-7-28), a tree of $m$ keys with $t$ nodes with a seed
+7.29](07-dictionary.md#lem-7-29), a tree of $m$ keys with $t$ nodes with a seed
 thus takes at most $1.563 t + \log_2 ( m^m / m! ) \le 1.563 t + m \log_2 e$
-bits in expectation, the bound of [Lemma 7.24](07-dictionary.md#lem-7-24) plus
+bits in expectation, the bound of [Lemma 7.25](07-dictionary.md#lem-7-25) plus
 the price of the nodes. (The rotations below make the seed of a leaf only
 approximately geometric of parameter $m! / m^m$, and for the leaves the bound
 is therefore a model.) The $r( p )$ low bits of all the seeds of a bucket come
@@ -3162,7 +3195,7 @@ the buckets placed last and $F$ the remap.
 
 Whatever the hash, a build that returns gives a minimal perfect hash.
 
-<span id="lem-7-30"></span>**Lemma 7.30.** *If the build of `PtrHash` on
+<span id="lem-7-31"></span>**Lemma 7.31.** *If the build of `PtrHash` on
 $n \ge 1$ distinct keys returns, then the evaluation maps the keys one to
 one onto $\{ 0 , \ldots , n - 1 \}$, and any key, of the set or not, into
 $\{ 0 , \ldots , n - 1 \}$, after one read of a pilot and, only for a slot
@@ -3231,7 +3264,7 @@ class PtrHash
 together; in `RecSplit`, instead, each seed is the first successful one of its
 node, written by a code of Golomb and Rice. A seed of success probability $p$,
 stored alone, needs about $\log_2 ( 1 / p ) + 1.5$ bits ([Lemma
-7.29](07-dictionary.md#lem-7-29)). Consensus gives the task $i$ of a sequence a
+7.30](07-dictionary.md#lem-7-30)). Consensus gives the task $i$ of a sequence a
 fragment of $\ell_i \approx \log_2 ( 1 / p_i ) + \varepsilon_i$ bits at a fixed
 place of a string $M$. It takes as the seed of the task the word of 64 bits of
 $M$ that ends with the fragment (i.e., the fragment after those of the tasks
@@ -3288,7 +3321,7 @@ level $l$.
 The function is minimal perfect whenever the hashes are distinct, which the
 build checks first.
 
-<span id="lem-7-31"></span>**Lemma 7.31.** *If the $n \ge 1$ keys have
+<span id="lem-7-32"></span>**Lemma 7.32.** *If the $n \ge 1$ keys have
 distinct hashes and the build of `ConsensusRecSplit` returns, then the
 evaluation maps them one to one onto $\{ 0 , \ldots , n - 1 \}$, and any
 key into $\{ 0 , \ldots , n - 1 \}$, after the thresholds of at most two
@@ -3299,7 +3332,7 @@ not depend on the executor of the build.*
 *Proof.* A bucket $b$ keeps at most $K$ keys of its layers, and it has $K$
 minus as many entries $b$ in the sequence of the free places, which is followed
 by the $n \bmod K$ last values. The fallback maps the keys bumped twice one to
-one onto the entries of the sequence ([Lemma 7.27](07-dictionary.md#lem-7-27)),
+one onto the entries of the sequence ([Lemma 7.28](07-dictionary.md#lem-7-28)),
 whose number is that of the keys bumped twice, since the $n$ keys fill $K
 \lfloor n / K \rfloor + n \bmod K$ places. Hence each bucket gets exactly $K$
 keys, and each last value one. At the level $l$ the $s = K / 2^l$ keys of the
@@ -3313,9 +3346,9 @@ leaf of it, or a last value. A chunk reads and writes only its keys and its
 bits, on words of its own when there are two chunks or more. $\square$
 
 The space of the seeds is close to the bound of [Lemma
-7.24](07-dictionary.md#lem-7-24), which is the point of the method.
+7.25](07-dictionary.md#lem-7-25), which is the point of the method.
 
-<span id="lem-7-32"></span>**Lemma 7.32.** *The seeds of the $n' = K
+<span id="lem-7-33"></span>**Lemma 7.33.** *The seeds of the $n' = K
 \lfloor n / K \rfloor$ keys of the buckets take at most $n' ( \log_2 e +
 1.555 \, \varepsilon + 2^{-20} ) + 128 \, d \, C$ bits, where $C$ is the
 number of chunks.*
@@ -3326,7 +3359,7 @@ Since $\mu_l = \lceil 2^{20} ( \log_2 ( 1 / p( s ) ) + \varepsilon_s )
 \rceil$, these are at most $N ( \log_2 ( 1 / p( s ) ) + \varepsilon_s + 2^{-20}
 ) + 127$ bits. The node of $s$ keys split in two halves has the probability
 (7.11) with $k_0 = k_1 = s / 2$, which is $p( s )$. Therefore, by [Lemma
-7.28](07-dictionary.md#lem-7-28), the terms $\log_2 ( 1 / p( s ) )$ of the
+7.29](07-dictionary.md#lem-7-29), the terms $\log_2 ( 1 / p( s ) )$ of the
 $K - 1$ nodes of a bucket add up to $\log_2 ( K^K / K! ) < K \log_2 e$, since
 $K! > ( K / e )^K$. The slack of a bucket is $( \varepsilon / 3.4 ) \sum_{l
 < d} 2^l ( K / 2^l )^{3/4} = ( \varepsilon / 3.4 ) K^{3/4} \sum_{l < d}
@@ -3407,7 +3440,7 @@ $r$ (the head where there is none), which an insertion and a removal use.
 Our next result, proved in [§7.9.3](07-dictionary.md#sec-7-9-3), shows that
 the path is short.
 
-<span id="lem-7-33"></span>**Lemma 7.33.** *([Morin 2013, Lemma
+<span id="lem-7-34"></span>**Lemma 7.34.** *([Morin 2013, Lemma
 4.1](Z-bibliography.md#ref-morin-cpp).) The expected length of the search
 path of any key in a skip list of $n$ keys is at most
 $2 \log_2 n + O( 1 ) = O( \log n )$.*
@@ -3513,7 +3546,7 @@ of the level below, in $O( n \log n )$ time at the contract level 3.
 increasing order, and `size()`, `empty()` and `levels()` have the obvious
 meaning. The list cannot be copied, since its nodes are linked by pointers, but
 one can move it. Each step of a search, an insertion or a removal takes
-constant time, and [Lemma 7.33](07-dictionary.md#lem-7-33) gives the theorem of
+constant time, and [Lemma 7.34](07-dictionary.md#lem-7-34) gives the theorem of
 the book.
 
 <span id="thm-7-6"></span>**Theorem 7.6.** *([Morin 2013, Theorem
@@ -3524,7 +3557,7 @@ the DICTIONARY), with `insert()`, `remove()`, `lookup()` and
 An insertion or a removal also changes few links ([Morin 2013, exercise
 4.6](Z-bibliography.md#ref-morin-cpp)).
 
-<span id="lem-7-34"></span>**Lemma 7.34.** *An insertion of a key changes
+<span id="lem-7-35"></span>**Lemma 7.35.** *An insertion of a key changes
 4 links in expectation, and a removal 2.*
 
 *Proof.* An insertion of a node of $\ell$ levels writes its $\ell$ links
@@ -3535,12 +3568,12 @@ $\square$
 
 ### 7.9.3 The analysis {#sec-7-9-3}
 
-We now prove [Lemma 7.33](07-dictionary.md#lem-7-33), and bound the size
+We now prove [Lemma 7.34](07-dictionary.md#lem-7-34), and bound the size
 and the height of a skip list, following [Morin 2013,
 §4.4](Z-bibliography.md#ref-morin-cpp); the proofs rest on a simple fact
 about the tosses of a coin.
 
-<span id="lem-7-35"></span>**Lemma 7.35.** *Let $T$ be the number of tosses
+<span id="lem-7-36"></span>**Lemma 7.36.** *Let $T$ be the number of tosses
 of a fair coin up to and including the first heads. Then $E[ T ] = 2$.*
 
 *Proof.* Let $I_i$ be 1 if the coin is tossed at least $i$ times and 0
@@ -3549,7 +3582,7 @@ that $E[ I_i ] = 2^{-( i - 1 )}$, and $T = \sum_{i \ge 1} I_i$ gives
 $E[ T ] = \sum_{i \ge 1} 2^{-( i - 1 )} = 2$ by the linearity of the
 expectation. $\square$
 
-<span id="lem-7-36"></span>**Lemma 7.36.** *A skip list of $n$ keys has
+<span id="lem-7-37"></span>**Lemma 7.37.** *A skip list of $n$ keys has
 $2 n$ nodes in its lists in expectation, the head excluded, and
 $2 n + O( \log n )$ with the head; its expected height is at most
 $\log_2 n + 2$.*
@@ -3562,20 +3595,20 @@ that $E[ h ] \le \lfloor \log_2 n \rfloor + \sum_{r > \lfloor \log_2 n \rfloor}
 n / 2^r \le \log_2 n + 2$. Finally, the head occurs once per level, $h + 1$
 times. $\square$
 
-*Proof of [Lemma 7.33](07-dictionary.md#lem-7-33).* Consider the search path
+*Proof of [Lemma 7.34](07-dictionary.md#lem-7-34).* Consider the search path
 backwards, from the last node before $x$ on the level 0: at each node it goes
 up if the node has a further level, and left otherwise, and this *reverse
 search path* is the search path reversed. On a level $r$, the steps to the left
 before going up are those of a coin tossed until it comes up heads (the node
 has a further level), at most $E[ T ] - 1 = 1$ in expectation by [Lemma
-7.35](07-dictionary.md#lem-7-35). This bound also holds when the head stops the
+7.36](07-dictionary.md#lem-7-36). This bound also holds when the head stops the
 path earlier. Let $S_r$ be the number of the steps to the right of the search
 on the level $r$, with $E[ S_r ] \le \min\{ 1 , E[ | L_r | ] \} = \min\{ 1 , n
 / 2^r \}$, since the path cannot take more steps than $L_r$ has keys. The
 length of the path is $h + \sum_{r \ge 0} S_r$, whose expectation is at most
 $E[ h ] + \lfloor \log_2 n \rfloor + 1 + \sum_{r > \lfloor \log_2 n \rfloor} n
 / 2^r \le E[ h ] + \log_2 n + 3 \le 2 \log_2 n + 5$ by [Lemma
-7.36](07-dictionary.md#lem-7-36). $\square$
+7.37](07-dictionary.md#lem-7-37). $\square$
 
 <span id="thm-7-7"></span>**Theorem 7.7.** *([Morin 2013, Theorem
 4.3](Z-bibliography.md#ref-morin-cpp).) A skip list of $n$ keys takes
@@ -3586,7 +3619,7 @@ This analysis carries over to a promotion with any probability $p$,
 $0 < p < 1$, instead of $1 / 2$ ([Morin 2013, exercise
 4.7](Z-bibliography.md#ref-morin-cpp)).
 
-<span id="lem-7-37"></span>**Lemma 7.37.** *If each key is promoted from
+<span id="lem-7-38"></span>**Lemma 7.38.** *If each key is promoted from
 a level to the next with probability $p$, the expected height is
 $\log_{1/p} n + O( 1 )$, the expected number of nodes is $n / ( 1 - p )$,
 and the expected length of a search path is at most
@@ -3596,7 +3629,7 @@ $\frac{1}{p} \log_{1/p} n + O( 1 )$, least for $p = 1 / e$.*
 $j$ holds $n p^j$ keys in expectation, below 1 above $\log_{1/p} n$, and the
 nodes are $\sum_j n p^j = n / ( 1 - p )$. Read backwards, a search path goes up
 at each node with probability $p$ and left otherwise. It thus makes $1 / p$
-steps per level in expectation (Lemma 7.26 with a biased coin) over $\log_{1/p}
+steps per level in expectation (Lemma 7.27 with a biased coin) over $\log_{1/p}
 n$ levels, and the levels above add $O( 1 )$, as in the proofs above. The
 factor $\frac{1}{p \ln( 1 / p )}$ of $\ln n$ in $\frac{1}{p} \log_{1/p} n$ has
 derivative zero where $\ln( 1 / p ) = 1$ (i.e., at $p = 1 / e$), where the path
@@ -3610,7 +3643,7 @@ count the saving of the comparisons of [Algorithm
 7.22](07-dictionary.md#alg-7-22) ([Morin 2013, exercise
 4.8](Z-bibliography.md#ref-morin-cpp)).
 
-<span id="lem-7-38"></span>**Lemma 7.38.** *With the promotion probability
+<span id="lem-7-39"></span>**Lemma 7.39.** *With the promotion probability
 $p$, the search of [Algorithm 7.22](07-dictionary.md#alg-7-22) compares the
 key $( \frac{1}{p} - p ) \log_{1/p} n + O( 1 )$ times in expectation, i.e.,
 $1.5 \log_2 n + O( 1 )$ for $p = 1 / 2$, against
@@ -3618,7 +3651,7 @@ $\frac{1}{p} \log_{1/p} n + O( 1 )$ for the search of Morin.*
 
 *Proof.* Morin's search compares the key once per step to the right and once
 per level to stop, about $\frac{1}{p}$ times per level by the proof of [Lemma
-7.37](07-dictionary.md#lem-7-37). Ours skips the comparison that stops the
+7.38](07-dictionary.md#lem-7-38). Ours skips the comparison that stops the
 level $l$ when the successor on the level $l$ of the node where the search
 stands is the node $s$ that stopped the level $l + 1$, i.e., when that
 successor has a further level. This happens with probability $p$, independently
@@ -3652,7 +3685,7 @@ exercise 4.10](Z-bibliography.md#ref-morin-cpp)).
 
 --8<-- "generated/SkipList-fingerLookup.pseudo.md"
 
-<span id="lem-7-39"></span>**Lemma 7.39.** *A finger search of a key with
+<span id="lem-7-40"></span>**Lemma 7.40.** *A finger search of a key with
 $r$ keys between it and the key of the previous finger search takes
 $O( 1 + \log r )$ expected time.*
 
@@ -3665,7 +3698,7 @@ at most $( r + 1 ) 2^{-j}$, and the level $l$ where it stops is $\log_2 ( r + 1
 ) + O( 1 )$ in expectation. Then the descent from $F[ l ]$ goes right only over
 keys before $k$ on each level $j \le l$. Read backwards from its end, it goes
 up at each node with probability $1 / 2$ and left otherwise, at most 2 steps
-per level in expectation by [Lemma 7.35](07-dictionary.md#lem-7-35), i.e., $O(
+per level in expectation by [Lemma 7.36](07-dictionary.md#lem-7-36), i.e., $O(
 l + 1 )$ steps in all. Both parts take $O( 1 + \log r )$ expected steps.
 $\square$
 
@@ -3758,7 +3791,7 @@ const std::size_t r = S.rank( 20 );     // 1
 const int * y = S.lowerBoundKey( 15 );  // *y == 20
 ```
 
-<span id="lem-7-40"></span>**Lemma 7.40.** *The insertion and the removal of
+<span id="lem-7-41"></span>**Lemma 7.41.** *The insertion and the removal of
 `IndexedSkipList` keep the width of each link equal to the difference of the
 ranks of its ends; hence the widths of each level sum to $n + 1$. With these
 widths, `select( i )` and `rank( k )` take $O( \log n )$ expected time.*
@@ -3778,7 +3811,7 @@ the widths of the links it follows, and `select( i )` goes right on a level
 exactly over the nodes of rank at most $i$, i.e., of key at most the key $x_i$
 of rank $i$; it thus follows the search path of a value between $x_i$ and the
 key after it. Both paths have $O( \log n )$ expected length by [Lemma
-7.33](07-dictionary.md#lem-7-33), which holds for any value searched, and each
+7.34](07-dictionary.md#lem-7-34), which holds for any value searched, and each
 step costs $O( 1 )$. $\square$
 
 [Figure 7.25](07-dictionary.md#fig-7-25) applies the two operations to the
@@ -3824,7 +3857,7 @@ search tree ([Morin 2013, exercise 4.15](Z-bibliography.md#ref-morin-cpp),
 8](08-tree.md#ch-8)). It uses its links better, however: a binary search
 tree of $n$ nodes has $2 n$ links of which $n + 1$ are nil, while a skip
 list has $2 n$ links in expectation ([Lemma
-7.36](07-dictionary.md#lem-7-36)) of which only those at the end of each
+7.37](07-dictionary.md#lem-7-37)) of which only those at the end of each
 level, $O( \log n )$, are nil.
 
 ![Figure 7.26. A skip list of the keys 1 to 4 with 1, 3, 1, 2 levels, the links that enter a node below its top level drawn faint, and the binary tree of the pairs (node, level) that the other links make ([Morin 2013, exercise 4.15](Z-bibliography.md#ref-morin-cpp)): the down link is the left child, the kept right link the right child.](../figures/dictionary-skiplist-tree.svg){#fig-7-26}
@@ -3925,7 +3958,7 @@ label of the child.
 
 ![Figure 7.27. The `Trie` of the keys `tea`, `ted`, `ten`, `to`, `inn` (left), each edge with its character, and the `RadixTree` of the same keys before and after `insert(in)` (right), each edge with its label; the nodes that end a key are in violet, and the insertion splits the edge `inn` at the new node `in` (in orange).](../figures/dictionary-trie.svg){#fig-7-27}
 
-<span id="lem-7-41"></span>**Lemma 7.41.** *A compact trie of $n$ keys has
+<span id="lem-7-42"></span>**Lemma 7.42.** *A compact trie of $n$ keys has
 at most $2 n$ nodes besides the root, however long the keys are.*
 
 *Proof.* Marked nodes are $n$. An unmarked node other than the root has
@@ -3996,7 +4029,7 @@ class PatriciaTrie
  };
 ```
 
-<span id="lem-7-42"></span>**Lemma 7.42.** *The blind search returns the
+<span id="lem-7-43"></span>**Lemma 7.43.** *The blind search returns the
 number of the strings of $D$ smaller than $P$.*
 
 *Proof.* Let $\ell'$ be the longest prefix of $P$ shared by some string of
@@ -4066,14 +4099,14 @@ buckets of the coding on disk.
 
 --8<-- "generated/TwoLevelDictionary-prefixRange.pseudo.md"
 
-<span id="lem-7-43"></span>**Lemma 7.43.** *Let $S_0 < \cdots < S_{n-1}$ be
+<span id="lem-7-44"></span>**Lemma 7.44.** *Let $S_0 < \cdots < S_{n-1}$ be
 the strings of the coding. Then `lexicographicPosition( Q )` returns the
 number of the strings smaller than $Q$, and `prefixRange( P )` the range
 $[ l , r )$ of the positions of the strings prefixed by $P$; each of them
 reads one anchor in the blind search, and decodes at most the strings of
 one bucket.*
 
-*Proof.* By [Lemma 7.42](07-dictionary.md#lem-7-42) on the trie of the
+*Proof.* By [Lemma 7.43](07-dictionary.md#lem-7-43) on the trie of the
 anchors, line 2 of [Algorithm 7.28](07-dictionary.md#alg-7-28) gives the
 number $j$ of the anchors smaller than $Q$, reading one anchor. If $j = 0$,
 then $Q$ is not larger than $S_0$, which is always an anchor, and the
@@ -4190,7 +4223,7 @@ class AdaptiveRadixTree
  };
 ```
 
-<span id="lem-7-44"></span>**Lemma 7.44.** *An adaptive radix tree of $n$
+<span id="lem-7-45"></span>**Lemma 7.45.** *An adaptive radix tree of $n$
 keys has at most $n - 1$ internal nodes and $n$ leaves, and a search, an
 insertion and a removal of a key of $k$ bytes take $O( k )$ time,
 whatever $n$.*
@@ -4239,7 +4272,7 @@ dictionary of $n$ strings by the degrees of its nodes in depth (DFUDS) of
 character of each edge in a byte and the rest of its label in a string
 apart. It maps a string to its rank in the lexicographic order. The $N$
 nodes of the compact trie, at most $2 n$ by [Lemma
-7.41](07-dictionary.md#lem-7-41), are visited in depth, the children of a
+7.42](07-dictionary.md#lem-7-42), are visited in depth, the children of a
 node by their first characters. The node of $d$ children is written as $d$
 open parentheses and a closed one, after an open parenthesis that balances
 the whole. This takes $2 N$ bits, in which the node of rank $v$ in the
@@ -4256,7 +4289,7 @@ $\sigma$ bytes.
 
 ![Figure 7.31. The compact trie of `ab`, `abc`, `b`, `bc`, each node with its rank in the visit in depth, and its succinct code: the parentheses of DFUDS, the first characters $\Lambda$ and the marks $T$ of the ends; the open parenthesis at the place 2 matches the closed one at 3 (in violet), after which the child `a` of the root, the node `ab`, begins at the place 4.](../figures/dictionary-dfuds.svg){#fig-7-31}
 
-<span id="lem-7-45"></span>**Lemma 7.45.** *The parentheses of the subtree
+<span id="lem-7-46"></span>**Lemma 7.46.** *The parentheses of the subtree
 of the node at the place $p$ are those from $p$ to the first place $e$ whose
 excess (the open parentheses less the closed ones up to it) is one less
 than at $p - 1$, and the nodes of the subtree are the consecutive ranks
@@ -4530,7 +4563,7 @@ lookup of a prefix). The node $u$ is at depth $i$ or below exactly when the
 prefix of $i$ bits of $x$ is in $t[ i ]$ ([Figure
 7.37](07-dictionary.md#fig-7-37)).
 
-<span id="lem-7-46"></span>**Lemma 7.46.** *If the prefix of $i$ bits of
+<span id="lem-7-47"></span>**Lemma 7.47.** *If the prefix of $i$ bits of
 $x$ is the prefix of some key, so is its prefix of $j$ bits for each
 $j < i$. Hence the depth $\ell$ of the deepest node of the path of $x$ is
 found by a binary search on $[ 0 , w ]$, with
@@ -4571,7 +4604,7 @@ each one is what counts.
 13.2](Z-bibliography.md#ref-morin-cpp), with no trie at all. The keys are a
 doubly linked list in increasing order, and the table $t[ i ]$ maps each
 prefix of $i$ bits to the smallest and the largest key with that prefix (an
-`Entry`), which are all that [Lemma 7.46](07-dictionary.md#lem-7-46) needs.
+`Entry`), which are all that [Lemma 7.47](07-dictionary.md#lem-7-47) needs.
 The binary search finds $\ell$ as above, and the entry gives the successor
 directly. An insertion links the new key before its successor and widens the
 entries of its $w$ prefixes. A removal replaces the smallest key of a prefix
@@ -4598,7 +4631,7 @@ Both tries also have `findNear( x )`, the search of [Morin 2013, exercise
 $d( x )$ between $x$ and its successor ($2^w$ if there is none) rather than on
 $w$ ([Algorithm 7.34](07-dictionary.md#alg-7-34)).
 
-<span id="lem-7-47"></span>**Lemma 7.47.** *Let
+<span id="lem-7-48"></span>**Lemma 7.48.** *Let
 $k = \lceil \log_2 ( d( x ) + 1 ) \rceil$. Then `findNear( x )` takes
 $O( 1 + \log \log d( x ) )$ expected time in `ListXFastTrie` and
 $O( 1 + \log d( x ) )$ in `XFastTrie`.*
@@ -4772,7 +4805,7 @@ const std::uint32_t * s = Y.lowerBound( 10 );  // *s == 12
 The size of the groups rests on two coin experiments
 ([Figure 7.39](07-dictionary.md#fig-7-39)).
 
-<span id="lem-7-48"></span>**Lemma 7.48.** *([Morin 2013, Lemma
+<span id="lem-7-49"></span>**Lemma 7.49.** *([Morin 2013, Lemma
 13.1](Z-bibliography.md#ref-morin-cpp).) The group of a key $x$ of a
 y-fast trie has $n_x$ keys with $E[ n_x ] \le 2 w - 1$.*
 
@@ -4838,7 +4871,7 @@ after $c$ is the next bit set, which a hash table could not give. Methods
 A search that stops at the node $u$ of depth $i$, whose child of $s_i$ is
 missing, returns the smallest string below the next child of $u$, if there
 is one. Otherwise it returns the string after the largest one below $u$, by
-the argument of [Lemma 7.46](07-dictionary.md#lem-7-46) on the bytes, in
+the argument of [Lemma 7.47](07-dictionary.md#lem-7-47) on the bytes, in
 $O( 1 )$ time after the walk of $O( | s | )$ nodes ([Algorithm
 7.36](07-dictionary.md#alg-7-36)). An insertion adds the missing nodes of
 the path of $s$, and links the new string before its successor. Going back
@@ -4866,7 +4899,7 @@ $\ell$ the item of $s$ in the list.
 
 --8<-- "generated/BitmapTrie-remove.pseudo.md"
 
-<span id="lem-7-49"></span>**Lemma 7.49.** *Let a `BitmapTrie` hold the set
+<span id="lem-7-50"></span>**Lemma 7.50.** *Let a `BitmapTrie` hold the set
 $S$ of strings. Then `lowerBound( s )` returns the smallest string of $S$
 not smaller than $s$ (nil if there is none), and `insert( s )` and
 `remove( s )` take $O( | s | )$ time and keep the invariant: the list of $S$
@@ -4969,7 +5002,7 @@ al. 1984](Z-bibliography.md#ref-fredman1984), and its dynamic version to
 cuckoo hashing to [Pagh and Rodler 2004](Z-bibliography.md#ref-pagh2004),
 with the stash of [Kirsch et al. 2009](Z-bibliography.md#ref-kirsch2009).
 Minimal perfect hash functions have been engineered in the last decade
-toward the bound of [Lemma 7.24](07-dictionary.md#lem-7-24). [Ferragina
+toward the bound of [Lemma 7.25](07-dictionary.md#lem-7-25). [Ferragina
 2023, chapter 8](Z-bibliography.md#ref-ferragina2023) is a good entry point
 to the schemes of [§7.8](07-dictionary.md#sec-7-8), and [Hermann et al.
 2024](Z-bibliography.md#ref-hermann2024) and [Lehmann et al.
@@ -4985,7 +5018,7 @@ path of the $i$-th key has been analyzed precisely, with its variance
 [Kirschenhofer and Prodinger
 1994](Z-bibliography.md#ref-kirschenhofer1994); [Kirschenhofer et al.
 1995](Z-bibliography.md#ref-kirschenhofer1995), the last one for the search
-that saves the comparisons of [Lemma 7.38](07-dictionary.md#lem-7-38)).
+that saves the comparisons of [Lemma 7.39](07-dictionary.md#lem-7-39)).
 Also, there are deterministic ([Munro et al.
 1992](Z-bibliography.md#ref-munro1992)), biased ([Ergun et al.
 2001](Z-bibliography.md#ref-ergun2001); [Bagchi et al.
@@ -5174,7 +5207,7 @@ chapter, and the others by the lemmas and the code cited.
     `engineered_sparse.position-index-renumber`.
 33. Realize the cuckoo hashing with a stash, and check that a table of $m \ge 6
     n ( 1 + \epsilon )$ places needs no rehash in at least half of the builds
-    ([Lemma 7.20](07-dictionary.md#lem-7-20)). Tests: `pearls_hashing.cuckoo`
+    ([Lemma 7.21](07-dictionary.md#lem-7-21)). Tests: `pearls_hashing.cuckoo`
     and `pearls_hashing.cuckoo-analysis`.
 34. Realize the cuckoo hashing with buckets of 4 places and a search in
     breadth, and reach a load above 0.9 with no growth. Test:
@@ -5182,12 +5215,12 @@ chapter, and the others by the lemmas and the code cited.
 35. Build the two-level perfect hashing of the example of [Ferragina 2023,
     Figure 8.6](Z-bibliography.md#ref-ferragina2023) and of random sets, with
     fewer than $4 n$ places in the second level ([Lemma
-    7.23](07-dictionary.md#lem-7-23)). Tests: `pearls_hashing.fks-example` and
+    7.24](07-dictionary.md#lem-7-24)). Tests: `pearls_hashing.fks-example` and
     `pearls_hashing.fks-table`.
 36. Label the graph of [Ferragina 2023, Table
     8.1](Z-bibliography.md#ref-ferragina2023) and build the order preserving
     minimal perfect hash with $r = 2$ and $r = 3$ ([Lemma
-    7.25](07-dictionary.md#lem-7-25)). Tests: `pearls_hashing.opmphf-example`
+    7.26](07-dictionary.md#lem-7-26)). Tests: `pearls_hashing.opmphf-example`
     and `pearls_hashing.opmphf`.
 37. Build the minimal perfect hash functions by pilots, by fingerprints and
     by recursive splitting, and check that they are bijections onto
@@ -5203,7 +5236,7 @@ chapter, and the others by the lemmas and the code cited.
     4.6](Z-bibliography.md#ref-morin-cpp)). Solved by [Figure
     7.21](07-dictionary.md#fig-7-21), [Figure 7.22](07-dictionary.md#fig-7-22),
     [Figure 7.23](07-dictionary.md#fig-7-23) and [Lemma
-    7.34](07-dictionary.md#lem-7-34); test: `ods_trees.ods4.2.skiplist-sset`.
+    7.35](07-dictionary.md#lem-7-35); test: `ods_trees.ods4.2.skiplist-sset`.
 39. Illustrate `remove( 2 )` and `add( 3 , x )` with a height of 4 on the skip
     list with the lengths of [Morin 2013, Figure
     4.5](Z-bibliography.md#ref-morin-cpp) ([Morin 2013, exercises 4.4 and
@@ -5211,20 +5244,20 @@ chapter, and the others by the lemmas and the code cited.
     access by rank ([Morin 2013, exercise
     4.9](Z-bibliography.md#ref-morin-cpp)). Solved by [Figure
     7.25](07-dictionary.md#fig-7-25) and [Lemma
-    7.40](07-dictionary.md#lem-7-40); tests:
+    7.41](07-dictionary.md#lem-7-41); tests:
     `ods_trees.ods-ex4.9.rank-skiplist` and `ods_trees.ods4.3.skiplist-list`.
 40. Promote the keys with a probability $p$ instead of $1 / 2$: bound the
     search path, the height and the nodes, and find the best $p$ ([Morin 2013,
     exercise 4.7](Z-bibliography.md#ref-morin-cpp)). Solved by [Lemma
-    7.37](07-dictionary.md#lem-7-37); test: `ods_trees.ods4.2.skiplist-sset`.
+    7.38](07-dictionary.md#lem-7-38); test: `ods_trees.ods4.2.skiplist-sset`.
 41. Remove the redundant comparisons of the search of a skip list, and count
     the comparisons of the new search ([Morin 2013, exercise
     4.8](Z-bibliography.md#ref-morin-cpp)). Solved by [Lemma
-    7.38](07-dictionary.md#lem-7-38); test:
+    7.39](07-dictionary.md#lem-7-39); test:
     `ods_trees.ods-ex4.8.no-redundant-comparisons`.
 42. Realize the finger search of a skip list, in $O( 1 + \log r )$ expected
     time ([Morin 2013, exercise 4.10](Z-bibliography.md#ref-morin-cpp)). Solved
-    by [Lemma 7.39](07-dictionary.md#lem-7-39); test:
+    by [Lemma 7.40](07-dictionary.md#lem-7-40); test:
     `ods_trees.ods-ex4.10.finger-search`.
 43. Truncate a `SkiplistList` at a position and absorb another one, in $O( \log
     n )$ time ([Morin 2013, exercises 4.11 and
@@ -5247,13 +5280,13 @@ chapter, and the others by the lemmas and the code cited.
     `taocp.tries`.
 48. Run the blind search on the Patricia trie of [Ferragina 2023, Figures 9.7
     and 9.8](Z-bibliography.md#ref-ferragina2023), and put it over the front
-    coding of a dictionary ([Lemma 7.42](07-dictionary.md#lem-7-42)). Tests:
+    coding of a dictionary ([Lemma 7.43](07-dictionary.md#lem-7-43)). Tests:
     `pearls_hashing.patricia` and `pearls_hashing.two-level`.
 49. Realize the adaptive radix tree on strings, with values that own
     memory. Test: `ordered.adaptive-radix-tree`.
 50. Code a static dictionary of strings as a Patricia trie in DFUDS, with
     `access()` and `lookup()` inverse of each other ([Lemma
-    7.45](07-dictionary.md#lem-7-45)). Test:
+    7.46](07-dictionary.md#lem-7-46)). Test:
     `engineered_strings.string-dictionaries`.
 51. Realize the binary trie of the integers of $w$ bits ([Theorem
     7.8](07-dictionary.md#thm-7-8)). Test: `ods_ints.ods13.1.binary-trie`.
@@ -5274,7 +5307,7 @@ chapter, and the others by the lemmas and the code cited.
     )$ and in $O( 1 + \log \log d( x ) )$ expected time, $d( x )$ the distance
     of $x$ from its successor ([Morin 2013, exercise
     13.4](Z-bibliography.md#ref-morin-cpp)). Solved by [Lemma
-    7.47](07-dictionary.md#lem-7-47); test: `ods_ints.ods.ex13.4.find-near`.
+    7.48](07-dictionary.md#lem-7-48); test: `ods_ints.ods.ex13.4.find-near`.
 56. Realize the y-fast trie ([Theorem 7.10](07-dictionary.md#thm-7-10) and
-    [Lemma 7.48](07-dictionary.md#lem-7-48)). Test:
+    [Lemma 7.49](07-dictionary.md#lem-7-49)). Test:
     `ods_ints.ods13.3.y-fast-trie`.

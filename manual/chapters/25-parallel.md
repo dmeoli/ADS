@@ -1458,13 +1458,25 @@ the output is computed by the same sequential code, with the same order of the
 sums, by one thread. Consider a `CsrMatrix` (or a `BasicCsrMatrix` of any types
 of values and indices) of $m$ rows and $\mathit{nnz}$ nonzeros, with
 $\mathit{start}( i )$ the first nonzero of the row $i$. A row costs its
-nonzeros plus the store of its sum, and therefore the rows before $i$ cost $i +
-\mathit{start}( i )$, which grows with $i$. Hence, the rows are cut into $B =
-\min\{ 4 p , m \}$ parts of equal $m + \mathit{nnz}$, each bound found by a
-binary search on that quantity, and each part is multiplied on one thread
-([Algorithm 25.20](25-parallel.md#alg-25-20)). These bounds are the diagonals
-of the merge path of [Merrill and Garland
-2016b](Z-bibliography.md#ref-merrill2016b), applied to whole rows.
+nonzeros plus the store of its sum, and therefore the rows before $i$ cost
+
+$$
+\phi( i ) = i + \mathit{start}( i ) , \qquad \text{and the part } q \text{
+aims at } [ t_q , t_{q + 1} ) , \quad t_q = \Bigl\lfloor \frac{ q ( m +
+\mathit{nnz} ) }{ B } \Bigr\rfloor , \tag{25.7}
+$$
+
+where $\phi$ grows with $i$. Hence, the rows are cut into $B = \min\{ 4 p , m
+\}$ parts of equal $m + \mathit{nnz}$, each bound found by a binary search on
+$\phi$, and each part is multiplied on one thread ([Algorithm
+25.20](25-parallel.md#alg-25-20)). These bounds are the diagonals of the merge
+path of [Merrill and Garland 2016b](Z-bibliography.md#ref-merrill2016b),
+applied to whole rows: the path goes from $( 0 , 0 )$ to $( m , \mathit{nnz}
+)$, a step to the right for each nonzero and a step down for the end of each
+row, and the diagonal $t$ is the set of the points $( i , j )$ with $i + j =
+t$ ([Figure 25.5](25-parallel.md#fig-25-5)).
+
+![Figure 25.5. The merge path of a `CsrMatrix` of 4 rows of 1, 5, 0 and 2 nonzeros: the path (in violet) merges the 8 nonzeros, each labeled by its row, with the ends of the 4 rows, and the diagonals $t_1 = 4$ and $t_2 = 8$ of (25.7) cut it into $B = 3$ parts of 4 steps. On the merge path the first part stops inside the row 1, whose partial sum it leaves as a carry, and the second part stores the sum of the row 1 at its first step down; by whole rows the first part would take the row 1 whole, of $\ell = 5$ nonzeros.](../figures/parallel-mergepath.svg){#fig-25-5}
 
 The products are declared as
 
@@ -1517,17 +1529,14 @@ merge path, each part costs at most $\lceil ( m + \mathit{nnz} ) / B \rceil$
 steps, and after the fix-up of the carries each $y[ i ]$ is the sum of the
 products of the row $i$, each taken once.*
 
-*Proof.* (i) Let $\phi( i ) = i + \mathit{start}( i )$, $T = m +
-\mathit{nnz}$ and $t_q = \lfloor q T / B \rfloor$, and let the part $q$ be the
-rows $[ r_0 , r_1
-)$, nonempty (an empty part costs nothing). Here the binary searches give the
-first rows with $\phi \ge t_q$ and $\phi \ge t_{q + 1}$, whence $\phi( r_0 )
-\ge t_q$ and $\phi( r_1 - 1 ) \le t_{q + 1} - 1$, the values being integers.
-Hence the cost of the part is $\phi( r_1 ) - \phi( r_0 )$, where $\phi( r_1 ) =
-\phi( r_1 - 1 ) + 1 + \ell_{r_1 - 1}$, $\ell_i$ the nonzeros of the row $i$;
-hence it is at most $t_{q + 1} - t_q + \ell \le \lceil T / B \rceil + \ell < T
-/ B +
-1 + \ell$.
+*Proof.* (i) Let $\phi$ and $t_q$ be as in (25.7), $T = m + \mathit{nnz}$, and
+let the part $q$ be the rows $[ r_0 , r_1 )$, nonempty (an empty part costs
+nothing). Here the binary searches give the first rows with $\phi \ge t_q$ and
+$\phi \ge t_{q + 1}$, whence $\phi( r_0 ) \ge t_q$ and $\phi( r_1 - 1 ) \le
+t_{q + 1} - 1$, the values being integers. Hence the cost of the part is
+$\phi( r_1 ) - \phi( r_0 )$, where $\phi( r_1 ) = \phi( r_1 - 1 ) + 1 +
+\ell_{r_1 - 1}$, $\ell_i$ the nonzeros of the row $i$; hence it is at most
+$t_{q + 1} - t_q + \ell \le \lceil T / B \rceil + \ell < T / B + 1 + \ell$.
 
 (ii) The point of the diagonal $t$ is $( i , t - i )$ for the number $i$ of
 the ends of rows among the first $t$ steps of the path; since
@@ -1566,8 +1575,14 @@ places, padding included, that of the nonzeros; on the merge path a carry is
 the $C$ sums of the chunk where a part stops, added to the rows of its lanes.
 Of course, the merge path pays off only on skewed matrices, since on rows of
 nearly equal lengths the two partitions differ by at most a row per part; we
-keep the bitwise result as the default, and we leave the choice to the
-benchmarks of the appendix on the benchmarks. Note that
+keep the bitwise result as the default, and we leave the choice to the case
+`spmv` of the benchmark `parallel`, which multiplies matrices whose rows
+have uniform lengths and lengths from a power law, by whole rows and on the
+merge path, against Eigen and the loops by rows of ParlayLib and oneTBB; its
+ratios go in [Table 25.4](25-parallel.md#tab-25-4), empty until the campaign
+([§B.7](B-benchmarks.md#sec-B-7)). By Lemma 25.15, we expect the two
+partitions to be within the noise of each other on the uniform rows and the
+merge path to gain on the rows of the power law as the threads grow. Note that
 the product moves $12 \mathit{nnz} + 8 ( m + n )$ bytes (a value of 8 bytes and
 a column of 4 per nonzero, and the vectors $x$ and $y$) for $2 \mathit{nnz}$
 operations. It is thus bound by the bandwidth of the memory, and $p$ threads
@@ -1589,6 +1604,17 @@ $B$, as the many-threaded products of [Smith et al.
 2014](Z-bibliography.md#ref-smith2014) do: each thread reads the whole $B$,
 which costs bandwidth that a CBLAS saves.
 
+<span id="tab-25-4"></span>**Table 25.4.** The time of each competitor
+divided by that of the product of a `CsrMatrix` on the pool of ADS, by whole
+rows (above 1 when ADS is faster), in the case `spmv` of `parallel`, at the
+largest number of threads and the largest size of the campaign, as
+`bench/plots.py` writes it.
+
+| Rows | Eigen | ParlayLib | oneTBB |
+|---|---|---|---|
+| uniform | | | |
+| power law | | | |
+
 <span id="alg-25-21"></span>**Algorithm 25.21.** The product of dense
 matrices.
 
@@ -1602,12 +1628,12 @@ matrices.
 
 $$
 L_0 = \{ s \} , \qquad L_{\ell + 1} = \{ v \notin L_0 \cup \cdots \cup
-L_\ell : ( u , v ) \in E \text{ for some } u \in L_\ell \} , \tag{25.7}
+L_\ell : ( u , v ) \in E \text{ for some } u \in L_\ell \} , \tag{25.8}
 $$
 
 and a node of $L_\ell$ is at distance $\ell$ from $s$.
 `bfsDistances( ex , g , s , gt )` of `ParallelGraph.h` builds each level of a
-`StaticGraph` by (25.7) in either of two directions ([Beamer, Asanović and
+`StaticGraph` by (25.8) in either of two directions ([Beamer, Asanović and
 Patterson 2012](Z-bibliography.md#ref-beamer2012)). From the top down, the
 nodes of the frontier $L_\ell$ claim their neighbors not yet reached, by a
 compare-and-swap of the distance to $\ell + 1$. A node not yet reached holds
@@ -1621,16 +1647,27 @@ once at most, and a block of the loop on a frontier stages the nodes it claims
 in a buffer of its own of 512 nodes, which it moves to the end of the queue by
 one fetch-and-add on its length when the buffer fills and when the block ends
 (the queue buffers of the GAP benchmark suite). The order of the next frontier
-thus depends on the threads, but its set does not, nor do the distances.
+thus depends on the threads, but its set does not, nor do the distances
+([Figure 25.6](25-parallel.md#fig-25-6)).
+
+![Figure 25.6. A step from the top down of `bfsDistances()` at the level 1, on 10 nodes. The word $d[ v ]$ of a node not yet reached holds $-1$ minus its degree; the frontier $L_1 = \{ 1 , 2 \}$ (in violet) is a window of the queue. The two blocks of the loop on $L_1$ claim the nodes 3, 8 and 4 by compare-and-swaps of their words from $-1 - \deg$ to 2, add the degrees read in the words replaced (2, 3 and 1) to $m_f$, stage the nodes in their buffers, and move each buffer to the end of the queue by one fetch-and-add on its length (in orange).](../figures/parallel-bfs.svg){#fig-25-6}
 
 From the bottom up, each node not yet reached looks among the arcs into it
 for one whose tail is in the frontier, kept as a bitmap, and stops at the
-first it finds. We let the visit go from the bottom up when the arcs out of the
-frontier $m_f$ exceed the arcs still to check $m_u$ divided by $\alpha =
-15$, which typically happens on the few large levels of the graphs of small
-diameter (e.g., the social networks). It goes back from the top down when
-the frontier shrinks below $n / \beta$, $\beta = 18$ ([Algorithm
-25.22](25-parallel.md#alg-25-22)). From the bottom up, a step reads the arcs
+first it finds. With $m_f$ the arcs out of the frontier and $m_u$ the arcs
+still to check, the visit changes its direction by the rule
+
+$$
+\text{down} \to \text{up if } m_f > \frac{ m_u }{ \alpha } , \qquad
+\text{up} \to \text{down if } | L_{\ell + 1} | < | L_\ell | \text{ and }
+| L_{\ell + 1} | \le \frac{ n }{ \beta } , \tag{25.9}
+$$
+
+with $\alpha = 15$ and $\beta = 18$ (lines 5 and 11 of the first procedure
+of [Algorithm 25.22](25-parallel.md#alg-25-22)). The first condition typically
+holds on the few large levels of the graphs of small diameter (e.g., the
+social networks), where most of the arcs out of the frontier would lead to
+nodes already reached. From the bottom up, a step reads the arcs
 into each node, i.e., those of $g$ if it is unoriented and those of its
 transpose `gt` if it is oriented; with no transpose an oriented graph is
 visited from the top down only. Each block of the loop from the bottom up owns
@@ -1672,7 +1709,7 @@ after the insertion of arcs.
 --8<-- "generated/ParallelGraph-bfsInsertArcs.pseudo.md"
 
 <span id="lem-25-16"></span>**Lemma 25.16.** *Both directions build the
-level $L_{\ell + 1}$ of (25.7), whatever the order of the threads; hence
+level $L_{\ell + 1}$ of (25.8), whatever the order of the threads; hence
 `bfsDistances()` gives the distances of the sequential visit. With $k$
 steps from the bottom up its work is $O( ( n + m ) ( 1 + k ) )$, and it runs
 $O( D )$ parallel loops on a graph of eccentricity $D$ from $s$, each as deep
@@ -1924,7 +1961,7 @@ We base the algorithm on the following property.
 suffix $i - 1$ is not the least,*
 
 $$
-\mathit{PLCP}[ i ] \ge \mathit{PLCP}[ i - 1 ] - 1 . \tag{25.8}
+\mathit{PLCP}[ i ] \ge \mathit{PLCP}[ i - 1 ] - 1 . \tag{25.10}
 $$
 
 *Hence a scan of a range of $L$ consecutive suffixes of the text, which
@@ -1944,7 +1981,7 @@ $h$ starts at 0, ends at most at $\max_i \mathit{PLCP}[ i ]$, and falls by
 at most 1 per suffix, so that the matches are at most
 $L + \max_i \mathit{PLCP}[ i ]$. $\square$
 
-By (25.8) a scan of $i$ in the order of the text can resume each comparison
+By (25.10) a scan of $i$ in the order of the text can resume each comparison
 at $h - 1$. Since $h$ grows by at most $n$ in all and decreases by at most 1
 per suffix, the scan makes $O( n )$ comparisons ([Kasai et al.
 2001](Z-bibliography.md#ref-kasai2001)). Our parallel version computes
@@ -1953,7 +1990,7 @@ r ] ]$, by parallel loops of scattered moves. In between, it cuts the scan
 into $4 p$ parts of the text, each scanned from $h = 0$ ([Algorithm
 25.25](25-parallel.md#alg-25-25)).
 
-Inequality (25.8) is then not used across the borders of the parts, which
+Inequality (25.10) is then not used across the borders of the parts, which
 leaves the result the same; by [Lemma 25.20](25-parallel.md#lem-25-20),
 summed over the $4 p$ parts, the work is $O( n + p \max_i \mathit{PLCP}[ i
 ] )$, and on a text of one repeated symbol, whose lcp are as long as the text,
@@ -2085,10 +2122,18 @@ Each round costs $O( n )$ work on the live segments plus their sorts, i.e., $O(
 n \log n )$ in the worst case, and usually much less, since on most texts the
 suffixes drop out early; the depth is that of $O( \log n )$ rounds of sorts and
 scans. The memory peaks during the sort of the first round, with the pairs of
-the keys and of the suffixes and the buffer of their sort: $36 n$ bytes with
-indices of 32 bits and $40 n$ with 64. In the later rounds $\mathit{SA}$, $R$,
-$K$ and the buffer take $24 n$ and $48 n$ bytes, against the $4 n$ or $8 n$
-bytes of SA-IS besides the text.
+the keys and of the suffixes and the buffer of their sort; in the later rounds
+it is that of $\mathit{SA}$, $R$, $K$ and the buffer. With indices of 32 and of
+64 bits, besides the text, the bytes are
+
+$$
+M_1 = \begin{cases} 36 n \\ 40 n \end{cases} , \qquad M_{h > 1} =
+\begin{cases} 24 n \\ 48 n \end{cases} , \qquad \text{against}
+\qquad M_{\text{SA-IS}} = \begin{cases} 4 n \\ 8 n \end{cases} , \tag{25.11}
+$$
+
+so that the doubling holds about 9 and 5 times the memory of SA-IS at its
+peak, a price that limits the texts it can take on a machine.
 
 **Where the time goes.** The bound on the work hides two costs that decide
 whether the doubling gains from its threads. The first is a matter of memory
@@ -2099,24 +2144,35 @@ which each round reads at random the rank of each suffix still tied; SA-IS,
 instead, reads and writes each entry of $\mathit{SA}$ in the two scans of its
 induction and in a reduced problem of at most half the size. The doubling
 therefore does several times the work of SA-IS, and needs about as many
-threads as it makes passes to catch up with SA-IS on one thread. The second
-cost is a sequential part that does not shrink with $p$: the arrays of $n$
-items that a round allocates (the words of the first round, the ranks, the
-keys, the buffer of the radix sort, the starts of the runs), if zeroed on the
-calling thread as a `std::vector` is, make a sweep over some 70 bytes per
-symbol and take the faults of all their pages on one thread, which is of the
-order of the whole first round on many threads and bounds the speedup by the
-law of Amdahl. In `ParallelText.h` these arrays are left uninitialized, so that
-the threads that first write them also fault their pages in (on a machine of
-two sockets, the pages are then spread over the memory of both), the buckets
-of the radix sort are sorted between the vector and the buffer it already has
-([§25.6](25-parallel.md#sec-25-6)), with no buffer of their own, and the
-segments are found by a pack of the starts of the runs of at least two places,
-with no array of all the runs. The rounds are few on most texts, since a
-round doubles the prefixes compared and the suffixes still tied after $h$
-symbols are those that repeat for $h$ symbols: on a text with no long
-repeats one or two rounds suffice, and the rounds past these sort only the
-segments of the repeats.
+threads as it makes passes to catch up with SA-IS on one thread: with
+$W_{\text{SA-IS}}$ the work of SA-IS, $c \, W_{\text{SA-IS}}$ that of the
+doubling and $Z$ the part of its time that does not shrink with $p$, the
+speedup of the doubling on $p$ threads over SA-IS on one is about
+
+$$
+S( p ) \approx \frac{ W_{\text{SA-IS}} }{ Z + c \, W_{\text{SA-IS}} / p }
+\le \min\Bigl\{ \frac{ p }{ c } , \frac{ W_{\text{SA-IS}} }{ Z } \Bigr\} ,
+\tag{25.12}
+$$
+
+which exceeds 1 only from $p > c$, and only if $Z$ is well below
+$W_{\text{SA-IS}}$. The second cost is a sequential part that does not shrink
+with $p$: the arrays of $n$ items that a round allocates (the words of the
+first round, the ranks, the keys, the buffer of the radix sort, the starts of
+the runs), if zeroed on the calling thread as a `std::vector` is, make a sweep
+over some 70 bytes per symbol and take the faults of all their pages on one
+thread, which is of the order of the whole first round on many threads and
+bounds the speedup by the law of Amdahl. In `ParallelText.h` these arrays are
+left uninitialized, so that the threads that first write them also fault their
+pages in (on a machine of two sockets, the pages are then spread over the
+memory of both), the buckets of the radix sort are sorted between the vector
+and the buffer it already has ([§25.6](25-parallel.md#sec-25-6)), with no
+buffer of their own, and the segments are found by a pack of the starts of the
+runs of at least two places, with no array of all the runs. The rounds are few
+on most texts, since a round doubles the prefixes compared and the suffixes
+still tied after $h$ symbols are those that repeat for $h$ symbols: on a text
+with no long repeats one or two rounds suffice, and the rounds past these sort
+only the segments of the repeats.
 
 **The choice by the threads.** On few threads the first cost decides, and the
 sequential SA-IS is the faster of the two; the doubling is the choice only
@@ -2143,6 +2199,30 @@ sorted independently and merged, which suits the external memory more than a
 machine whose memory holds the text; the comparison of [Bahne et al.
 2019](Z-bibliography.md#ref-bahne2019) runs the sequential and parallel
 constructions on the same texts.
+
+**The benchmarks.** The cases `bfs` and `suffix array` of the benchmark
+`parallel` run the visit on graphs at random and of Kronecker, against the
+visit of Ligra in ParlayLib, and the suffix array on a text of DNA and on one
+of words, against the suffix array of ParlayLib and libsais on OpenMP, from
+1 to all the threads of the machine, each also on one thread by the
+sequential function ([§B.7](B-benchmarks.md#sec-B-7)); their ratios go in
+[Table 25.5](25-parallel.md#tab-25-5), empty until the campaign. By (25.12)
+we expect the suffix array of ADS to follow SA-IS up to
+`suffixDoublingThreads` threads and to gain on it beyond, and libsais to stay
+ahead of both on few threads.
+
+<span id="tab-25-5"></span>**Table 25.5.** The time of each competitor
+divided by that of ADS on its pool (above 1 when ADS is faster) in the cases
+`bfs` and `suffix array` of `parallel`, at the largest number of threads and
+the largest size of the campaign, as `bench/plots.py` writes it; a dash marks
+a competitor that the case does not run.
+
+| Case | ParlayLib | libsais |
+|---|---|---|
+| `bfs` uniform | | — |
+| `bfs` Kronecker | | — |
+| `suffix array` DNA | | |
+| `suffix array` words | | |
 
 ## 25.10 Deterministic reservations {#sec-25-10}
 
@@ -2264,10 +2344,10 @@ A violated precondition (a round in which the least iteration fails) would
 make the loop run forever; the loop checks it by `ADS_PRE`, which throws
 `ADS::contract_violation` when the contracts are checked (from the level 1),
 and otherwise returns with the iterations of that round left undone. [Table
-25.4](25-parallel.md#tab-25-4) follows the rounds of the maximal matching of
+25.6](25-parallel.md#tab-25-6) follows the rounds of the maximal matching of
 [§25.11](25-parallel.md#sec-25-11) on a small path.
 
-<span id="tab-25-4"></span>**Table 25.4.** The greedy maximal matching of a
+<span id="tab-25-6"></span>**Table 25.6.** The greedy maximal matching of a
 path on the nodes $0 , \ldots , 6$, whose edges $e_j = [ j , j + 1 ]$ are
 taken in the order $\pi = ( e_3 , e_0 , e_5 , e_1 , e_4 , e_2 )$, with a
 round of all six iterations ($r = 6$); $R[ v ]$ is the reservation of the
@@ -2295,14 +2375,14 @@ reason the algorithms of the next section are run on a random order.
 ## 25.11 Greedy algorithms on graphs {#sec-25-11}
 
 `ParallelGreedy.h` builds on the reservations the greedy algorithms of
-[Table 25.5](25-parallel.md#tab-25-5), each with the result of its
+[Table 25.7](25-parallel.md#tab-25-7), each with the result of its
 sequential version on the same order of the edges or of the nodes. On one
 thread, or on fewer than 4096 items, the sequential algorithm runs instead.
 `randomOrder( n , seed )` gives a random permutation, the same on all
 machines (the shuffle of Fisher and Yates on a SplitMix64 generator), on
 which the chains of [§25.10](25-parallel.md#sec-25-10) are short.
 
-<span id="tab-25-5"></span>**Table 25.5.** The greedy algorithms of
+<span id="tab-25-7"></span>**Table 25.7.** The greedy algorithms of
 `ParallelGreedy.h`, on $n$ nodes and $m$ edges.
 
 | Function | Order | Work |
@@ -2434,7 +2514,7 @@ solution of
 
 $$
 d( s ) = 0 , \qquad d( u ) = \min\bigl\{ d( u ) , \min_{( v , u ) \in E}
-d( v ) \oplus w( v , u ) \bigr\} , \tag{25.9}
+d( v ) \oplus w( v , u ) \bigr\} , \tag{25.13}
 $$
 
 where $\oplus$ is the sum of the computer, i.e., the sum for the integers and
@@ -2452,13 +2532,13 @@ $d( v ) = \infty$ elsewhere, with $s$ active, and repeat, in any order and
 with any number of threads, steps that take some active nodes, make them not
 active, and relax their arcs, each relaxation atomic and making its head
 active if it lowers its distance. When no node is active, $d$ is the least
-solution of (25.9), i.e., the distances of the algorithm of Dijkstra.*
+solution of (25.13), i.e., the distances of the algorithm of Dijkstra.*
 
 *Proof.* At any moment $d( u )$ is the value of a path from $s$, summed by
 $\oplus$ from $s$, and therefore at least the least solution, which is the
 least such value. When no node is active, each arc was relaxed after the last
 decrease of its tail, which by the monotonicity left $d( u ) \le d( v ) \oplus
-w( v , u )$ on it. Thus, $d$ solves (25.9), and it is the least solution.
+w( v , u )$ on it. Thus, $d$ solves (25.13), and it is the least solution.
 Finally, the algorithm of Dijkstra computes the same solution, since by the two
 properties of $\oplus$ its order of extraction never lowers the distance of a
 node already extracted. $\square$
@@ -2616,9 +2696,9 @@ them, but in a bounded family); `drain( me , f )` calls $f$ on the messages of
 the inbox of `me`, moved, and returns how many; and `port( i )` binds both to
 the worker $i$, as a `ChannelPort` whose `tryPush( to , m )` and `drain( f )`
 pass $i$ by themselves and whose `index()` gives it back. [Table
-25.6](25-parallel.md#tab-25-6) compares the four families.
+25.8](25-parallel.md#tab-25-8) compares the four families.
 
-<span id="tab-25-6"></span>**Table 25.6.** The families of channels: the
+<span id="tab-25-8"></span>**Table 25.8.** The families of channels: the
 cost of a push of a batch of $k$ messages and of a drain of $k$ messages,
 whether a push may refuse messages, and the memory for $p$ workers.
 
@@ -2738,7 +2818,7 @@ senders then never touch the same line, and a push needs no read-modify-write.
 A drain, however, scans the $p$ queues of its worker, i.e., $O( p )$ loads even
 when they are empty, starting from a sender that turns at each drain. Also, the
 memory grows as $p^2$, which on the threads of one machine (tens of workers) is
-cheap ([Figure 25.5](25-parallel.md#fig-25-5)). Unlike the others, the mesh is
+cheap ([Figure 25.7](25-parallel.md#fig-25-7)). Unlike the others, the mesh is
 bounded: a push that finds its queue (an `SPSCQueue` of capacity $c$, 1024 by
 default) full pushes what fits and returns the number, and the mailbox of
 [§25.15](25-parallel.md#sec-25-15) keeps the rest.
@@ -2806,13 +2886,13 @@ $w$, which `work( t , i )` and `start( emit , w )` receive when they take
 them. Each may thus keep a private state (an evaluator, a buffer, the
 processor to which it is pinned) in a vector of $w + 1$ places without a
 lock. An index stays on one thread for the whole farm, and distinct indices
-on distinct threads ([Table 25.7](25-parallel.md#tab-25-7)). On FastFlow
+on distinct threads ([Table 25.9](25-parallel.md#tab-25-9)). On FastFlow
 each node of the farm is a thread of FastFlow; on the other executors [Lemma
 25.5](25-parallel.md#lem-25-5) and its analogues of
 [§25.5](25-parallel.md#sec-25-5) keep the calls of the run on distinct
 threads.
 
-<span id="tab-25-7"></span>**Table 25.7.** The thread of each index of the
+<span id="tab-25-9"></span>**Table 25.9.** The thread of each index of the
 farm.
 
 | Executor | Master, index $w$ | Worker $i$ |
@@ -2963,7 +3043,7 @@ In the shared memory the counters of the workers can be one. Therefore the
 mailbox keeps a counter $C$ of the activities and of the messages, on separate
 lines of the cache, which starts at $p$ (all the workers active). A worker adds
 $k$ to $C$ before it pushes a batch of $k$ messages, and subtracts those that a
-bounded channel refused ([Figure 25.5](25-parallel.md#fig-25-5)). A passive
+bounded channel refused ([Figure 25.7](25-parallel.md#fig-25-7)). A passive
 worker that drains messages adds 1 before it handles the first of them, and
 becomes active; it subtracts the $k$ messages it drained once it has handled
 them. A worker that has no work and has pushed all its outboxes becomes
@@ -2971,18 +3051,18 @@ passive, and subtracts 1. Note that the messages still in an outbox are not
 counted; their sender, however, is active, and it becomes passive only after it
 has pushed them.
 
-![Figure 25.5. `MeshChannels` for $p = 3$
+![Figure 25.7. `MeshChannels` for $p = 3$
 workers, the queue $Q_{f t}$ of the sender $f$ to the receiver $t$ in the
 row $t$, and a `Mailbox` on it: the outbox of the worker 0 for the worker 1
 and the queue $Q_{01}$ (violet on the left) before and after the push of a
 batch of three messages, which adds 3 to the counter $C$ (3 at the start,
 all the workers active) before the messages enter the
-queue.](../figures/parallel-mailbox.svg){#fig-25-5}
+queue.](../figures/parallel-mailbox.svg){#fig-25-7}
 
 <span id="lem-25-28"></span>**Lemma 25.28.** *At any time*
 
 $$
-C \ge A + M , \tag{25.10}
+C \ge A + M , \tag{25.14}
 $$
 
 *with $A$ the number of the active workers and $M$ that of the messages
@@ -2993,7 +3073,7 @@ terminated and each worker has seen it, i.e., has subtracted its activity.*
 batch is added before it is pushed, an activity is added before the messages
 that bring it are handled, and the messages and the activities are subtracted
 only after they have ended. Being atomic, the operations on $C$ follow each
-other in one order, after each of which (25.10) holds. If $C = 0$, (25.10)
+other in one order, after each of which (25.14) holds. If $C = 0$, (25.14)
 gives $A = 0$ and $M = 0$, and no outbox holds a message, since its owner would
 be active. Thus the computation has terminated, and $C$ stays at 0, since an
 increase of $C$ is made by an active worker or for a message. Conversely, once
@@ -3032,7 +3112,7 @@ again. Then each message retained in an outbox is pushed in finite time, and
 [Lemma 25.28](25-parallel.md#lem-25-28) holds as it is.*
 
 *Proof.* A worker with a message in an outbox fails its `flush()`, stays active
-and holds its activity in $C$. Hence, (25.10) and the argument of [Lemma
+and holds its activity in $C$. Hence, (25.14) and the argument of [Lemma
 25.28](25-parallel.md#lem-25-28) do not change: the retained messages are not
 in $M$, but their sender is in $A$. A queue is full only of messages pushed but
 not yet drained, and its receiver drains all its queues at each poll. By
@@ -3100,9 +3180,9 @@ and [Lemma 25.30](25-parallel.md#lem-25-30) hold for the computation that
 follows it, with $A$ the workers made active.*
 
 *Proof.* Under the precondition no message exists: the outboxes are empty,
-and the channels are empty too, since $C = 0$ gives $M = 0$ by (25.10),
+and the channels are empty too, since $C = 0$ gives $M = 0$ by (25.14),
 while after a stop `leftovers()` has drained them. Hence, after `rearm()`,
-$M = 0$ and $C = A$, and (25.10) holds with equality, as at the
+$M = 0$ and $C = A$, and (25.14) holds with equality, as at the
 construction. Then the barrier orders the writes of `rearm()` before every
 operation of the next computation, which thus starts from the state of a
 new mailbox with $A$ active workers; the arguments of the two lemmas do not
@@ -3169,7 +3249,7 @@ before a shifted place can be read, one that takes none moves no message, and
 `leftovers()` empties the outbox and the map together; hence, (i) is kept. For
 (ii), recall that the counter $C$ counts a message only from the addition
 before its push, so that the messages of an outbox are not in $C$ (cf.
-(25.10)). A merge removes $x$ before it is counted, and leaves $y$ uncounted
+(25.14)). A merge removes $x$ before it is counted, and leaves $y$ uncounted
 where it was; $C$, $A$ and $M$ do not change, and the argument of [Lemma
 25.28](25-parallel.md#lem-25-28) stays as it is. Also, a `flush()` faces an
 outbox no longer than without the merge, and succeeds no later. After a stop
@@ -3216,7 +3296,7 @@ with no message in a channel or in an outbox, and no worker writes while it
 runs.*
 
 *Proof.* With the outboxes empty, a channel holds no message when $C = 0$, by
-(25.10), and none after a stop once `leftovers()` has drained them, which the
+(25.14), and none after a stop once `leftovers()` has drained them, which the
 drain of the precondition checks. Also, the barrier orders the operations of
 the workers before the call, and the call before those of the next computation.
 Hence, the thread of the audit reads the writes of all the workers, and none of

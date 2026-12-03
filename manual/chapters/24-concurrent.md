@@ -520,7 +520,23 @@ fence) instead of one per message. Finally, a take that follows one that
 found messages in a lane and finds fewer than $\min( B , 64 )$ there waits
 once for a batch, as `MPSCQueue` does, since a consumer that looks again at
 once, right behind its producer, would take from it the lines it is writing.
-This inbox suits the messages that come in bursts as well as a stream.
+This inbox suits the messages that come in bursts as well as a stream. The
+case `mpsc` of the benchmark `concurrent` sends $10^6$ and $10^7$ messages
+through it from one producer, where a backlog no longer fits the caches,
+against `MPSCQueue`, `boost::lockfree::queue` and the queue of [Desrochers
+2014](Z-bibliography.md#ref-desrochers2014) (`moodycamel::ConcurrentQueue`),
+and the ratios of the last two go in [Table 24.2](24-concurrent.md#tab-24-2),
+empty until the campaign.
+
+<span id="tab-24-2"></span>**Table 24.2.** The time of each competitor
+divided by that of `MPSCInbox` (above 1 when the inbox is faster) in the case
+`mpsc` of `concurrent`, at each size of the campaign, as `bench/plots.py`
+writes it.
+
+| Messages | `boost::lockfree::queue` | `moodycamel::ConcurrentQueue` |
+|---|---|---|
+| $10^6$ | | |
+| $10^7$ | | |
 
 Its public members are
 
@@ -1416,15 +1432,24 @@ When the pairs lie in the words but a word cannot tell its key by its bits
 point, whose bytes differ for $0$ and $-0$), each place has besides a *tag* of
 a byte, 0 or 7 bits of the hash of its key with the high bit set, as the
 metadata of the tables of Swiss and F14 kind, so that `Eq` reads only the keys
-of the tag of the key, once in 128 times for another key. Tags are kept apart
-from the words, 8 to an atomic word. A lookup then reads the tags from the
-place on, 8 at a time, compares them all with the tag of the key in one step,
-reads only the words of the places whose tag matches, and stops at the first
-tag 0, while the line of the words of the place is fetched ahead. A tag is
-written, with release, after the word it tags, and always with the same value,
-by the insertion that wrote the word or by any insertion that passes the place
-while it looks for a place; the insertion takes effect when the tag of its word
-is written ([Figure 24.9](24-concurrent.md#fig-24-9)), and at its
+of the tag of the key. Since two distinct keys whose hashes are independent
+and uniform have the same 7 bits with probability $2^{-7}$, a lookup of $k$
+that reads the tags of $j$ places calls `Eq`, in expectation,
+
+$$
+\mathrm{E}[ \text{calls of } \mathtt{Eq} ] \le [ k \text{ is there} ] +
+\frac{ j }{ 128 } \tag{24.5}
+$$
+
+times, where $j$ is the length of the probe of (24.6) below. Tags are kept
+apart from the words, 8 to an atomic word. A lookup then reads the tags from
+the place on, 8 at a time, compares them all with the tag of the key in one
+step, reads only the words of the places whose tag matches, and stops at the
+first tag 0, while the line of the words of the place is fetched ahead. A tag
+is written, with release, after the word it tags, and always with the same
+value, by the insertion that wrote the word or by any insertion that passes the
+place while it looks for a place; the insertion takes effect when the tag of
+its word is written ([Figure 24.9](24-concurrent.md#fig-24-9)), and at its
 compare-and-swap when the places have no tags.
 
 ![Figure 24.9. The tags (upper row, 0 for a place free or not yet tagged) and the words (lower row) of a `ConcurrentFlatTable` of 12 places whose places have tags, before and after the insertion of a key $k$ whose place is 5: the insertion passes the places 5 to 7, which hold other keys, writes $k$ into the free place 8 by a compare-and-swap, and then its tag.](../figures/concurrent-flat.svg){#fig-24-9}
@@ -1581,7 +1606,7 @@ $$
 \frac{1}{2} \left( 1 + \frac{1}{1 - \alpha} \right) \le 1.5
 \quad \text{and} \quad
 \frac{1}{2} \left( 1 + \frac{1}{( 1 - \alpha )^2} \right) \le 2.5
-\tag{24.5}
+\tag{24.6}
 $$
 
 *places when it succeeds and when it fails, respectively. The growths that
@@ -1603,10 +1628,10 @@ counters triggers the sum only once per period of $2^{\min( \max( l - 10 , 0 )
 , 10 )}$ of its insertions: between two sums the pairs grow by less than $64
 \cdot 2^{l - 10} = 2^l / 16$, and hence $\alpha < 9/16$, which is the proviso
 of [Lemma 24.17](24-concurrent.md#lem-24-17), and where the two averages of
-(24.5) are below 1.65 and 3.12. A growth for a crowded insertion (more than 128
+(24.6) are below 1.65 and 3.12. A growth for a crowded insertion (more than 128
 words read at a load of at least $1/8$) is outside the lemma: with random
 hashes it is rare, and with keys of equal hash it may follow the previous
-growth with few insertions. Most of the places of (24.5) lie on the line of 8
+growth with few insertions. Most of the places of (24.6) lie on the line of 8
 words of the place, which a lookup reads at once, and a key that is there, or
 a free place, typically costs one miss. The progress of the operations is that
 of [Lemma 24.18](24-concurrent.md#lem-24-18) below. Where the pairs are `inlined`,
@@ -1672,22 +1697,55 @@ class ConcurrentFlatTable< K , V , H , Eq , C >::Inserter
 Its insertions thus cost the probe and one compare-and-swap, as those of the
 phase-concurrent table of [Shun and Blelloch
 2014](Z-bibliography.md#ref-shun2014), while lookups, insertions and other
-sessions run at once; [Lemma 24.16](24-concurrent.md#lem-24-16) holds for it,
-with the raise and the lowering of its counter in place of those of an
-insertion. The session adds its pairs to its counter once per period of the
-table (`pending()` gives those not yet added), and when they pass half the
-places, or when a probe is crowded, it leaves, grows the table and enters
-again; its destructor grows the table if the pairs it adds pass half of it,
-and a growth refused there for want of memory leaves the table as it is, to
-the next insertion that counts. Since a growth waits for the sessions in
-course to leave, a thread that holds a session holds no other session of the
-table, waits for no other thread, and calls no other insertion of the table
-(nor `update()` and `reserve()`) until it destroys it, and a session is meant
-for a bounded batch of insertions, e.g., a block of a parallel loop, which a
-growth started elsewhere then waits for at most. With these provisos, the
-progress of [Lemma 24.18](24-concurrent.md#lem-24-18) holds, an insertion of
-a session waiting only for a growth that it starts or helps (test
+sessions run at once: if no growth is needed, $s$ insertions that place their
+pairs pay
+
+$$
+3 s \quad \text{read-modify-writes one by one,} \qquad s + 2 + \Bigl\lfloor
+\frac{ s }{ P } \Bigr\rfloor \quad \text{in a session,} \tag{24.7}
+$$
+
+where $P \le 1024$ is the period of the counters of the table, after which a
+session adds its pairs to its counter; [Lemma
+24.16](24-concurrent.md#lem-24-16) holds for it, with the raise and the
+lowering of its counter in place of those of an insertion. The pairs not yet
+added are given by `pending()`, and when they pass half the places, or when a
+probe is crowded, it leaves, grows the table and enters again; its destructor
+grows the table if the pairs it adds pass half of it, and a growth refused
+there for want of memory leaves the table as it is, to the next insertion that
+counts. Since a growth waits for the sessions in course to leave, a thread that
+holds a session holds no other session of the table, waits for no other thread,
+and calls no other insertion of the table (nor `update()` and `reserve()`)
+until it destroys it, and a session is meant for a bounded batch of insertions,
+e.g., a block of a parallel loop, which a growth started elsewhere then waits
+for at most. With these provisos, the progress of [Lemma
+24.18](24-concurrent.md#lem-24-18) holds, an insertion of a session waiting
+only for a growth that it starts or helps (test
 `engineered.concurrent-flat-table-inserter`).
+
+The case `hash` of the benchmark `parallel` measures the table, with and
+without an `Inserter`, against `boost::concurrent_flat_map`, the tables of
+oneTBB and the phase-concurrent table of ParlayLib (whose insertions and
+lookups run in separate phases), on the operations of [Table
+24.3](24-concurrent.md#tab-24-3) ([§B.7](B-benchmarks.md#sec-B-7)). By
+(24.7) the sessions should gain on the insertions as the threads grow, since
+the read-modify-writes of the counters wait for the stores of their thread,
+and lose nothing on the lookups, which they do not touch.
+
+<span id="tab-24-3"></span>**Table 24.3.** The time of each competitor
+divided by that of `ConcurrentFlatTable` (with an `Inserter` on the
+insertions; above 1 when the table of ADS is faster) in the case `hash` of
+`parallel`, at the largest number of threads and the largest size of the
+campaign, as `bench/plots.py` writes it; empty until the campaign.
+
+| Operation | `boost::concurrent_flat_map` | `tbb::concurrent_hash_map` | `tbb::concurrent_unordered_map` | `parlay::hashtable` |
+|---|---|---|---|---|
+| insert | | | | |
+| insert grow | | | | |
+| find | | | | |
+| find absent | | | | |
+| find-or-insert | | | | |
+| mixed 90/10 | | | | |
 
 `clear()` writes 0 to every place, in time linear in the capacity, which a
 table cleared often and filled little in between (the restarts of an
@@ -1847,7 +1905,7 @@ on, and the mean of its limit is*
 
 $$
 E[ R ] = \sum_{i = 1}^{n - 1} \frac{\sigma_{\le i} ( 1 - \sigma_{\le i} )}
-{\sigma_{\le i} - i / n} ; \tag{24.6}
+{\sigma_{\le i} - i / n} ; \tag{24.8}
 $$
 
 *for the better of two queues drawn with replacement,
@@ -1856,7 +1914,7 @@ $\sigma_{\le i} = 1 - ( 1 - i / n )^2$ and*
 $$
 E[ R ] = \sum_{i = 1}^{n - 1} \left( 2 - \frac{i}{n} \right)
 \left( 1 - \frac{i}{n} \right) = \frac{5}{6} n - 1 + \frac{1}{6 n} ,
-\tag{24.7}
+\tag{24.9}
 $$
 
 *and the maximum over $\mathrm{poly}( n )$ pops is $O( n \log n )$ with high
@@ -1871,26 +1929,26 @@ the number of pairs that separate the $i$-th least key from the $( i + 1
 )$-th is a geometric variable whose mean depends only on $\sigma_{\le i}$
 and $i / n$. Walzer and Williams prove that the ranks of
 the least keys of the queues converge to sums of such independent
-variables, whence (24.6). With one draw, $\sigma_{\le i} = i / n$, the best
+variables, whence (24.8). With one draw, $\sigma_{\le i} = i / n$, the best
 queues are emptied only as fast as they are filled, and the rank error
 grows without bound. Two draws that fall on the same queue are such a draw.
 Hence `MultiQueue` draws two distinct queues, for which
 $\sigma_{\le i} = 1 - ( n - i ) ( n - i - 1 ) / ( n ( n - 1 ) )$ and
-$\sigma_{\le i} - i / n = i ( n - i ) / ( n ( n - 1 ) )$, so that (24.6)
+$\sigma_{\le i} - i / n = i ( n - i ) / ( n ( n - 1 ) )$, so that (24.8)
 becomes
 
 $$
 E[ R ] = \sum_{i = 1}^{n - 1} \sigma_{\le i} \, \frac{n - i - 1}{i} ,
-\tag{24.8}
+\tag{24.10}
 $$
 
-somewhat less than (24.7) ([Table 24.2](24-concurrent.md#tab-24-2)).
+somewhat less than (24.9) ([Table 24.4](24-concurrent.md#tab-24-4)).
 
-<span id="tab-24-2"></span>**Table 24.2.** The expected rank error of the
+<span id="tab-24-4"></span>**Table 24.4.** The expected rank error of the
 limit of the sequential model, for two queues drawn with replacement, by
-(24.7), and for two distinct queues, by (24.8).
+(24.9), and for two distinct queues, by (24.10).
 
-| $n$ | with replacement (24.7) | distinct (24.8) |
+| $n$ | with replacement (24.9) | distinct (24.10) |
 |---|---|---|
 | 8 | 5.69 | 4.63 |
 | 32 | 25.67 | 24.53 |
@@ -1902,7 +1960,7 @@ comparison and a pop done atomically. As [Williams et al.
 2021](Z-bibliography.md#ref-williams2021) do, `MultiQueue` reads the least keys
 of the two queues without their locks, possibly stale. In a run of many threads
 its rank errors are therefore measured rather than bounded, and the test
-`engineered_queues.multi-queue-rank` compares the measured mean with (24.8) on
+`engineered_queues.multi-queue-rank` compares the measured mean with (24.10) on
 one thread.
 
 We adopt two devices of [Williams et al.
@@ -2413,13 +2471,13 @@ bound $\mu( i )$ of the pairs of the subtree of each node $i$:
 
 $$
 \mu( i ) = \min\{ b( i ) , \mu( 4 i + 1 ) , \ldots , \mu( 4 i + 4 ) \} ,
-\tag{24.9}
+\tag{24.11}
 $$
 
 where $b( i )$ is the bound of the pair of $i$, and the children that do
 not exist are left out; the least bound of the heap is then $\mu( 0 )$. A
 push moves the hole of a new leaf up to the place $i$ of the new pair. The
-nodes passed by the hole took the pair of their parent, and get (24.9)
+nodes passed by the hole took the pair of their parent, and get (24.11)
 again from their children, from the leaf up. The subtree of $i$, and of
 each node above it, gained the new bound $b$ only, and $\mu$ is lowered to
 $b$ from $i$ up as long as $b$ is less, since $\mu$ does not increase
@@ -2427,29 +2485,29 @@ toward the root. A pop moves the last pair $z$ down from the root along a
 path $P$. A node off $P$ on the path of the old last leaf lost $z$ only; it
 keeps its $\mu$ if $\mu$ is less than the bound of $z$, and so do all those
 above it off $P$. The rest of that path, and then $P$ from its end up, get
-(24.9) again.
+(24.11) again.
 
 <span id="lem-24-26"></span>**Lemma 24.26.** *A heap of $m$ pairs that keeps
 its least bound by scans spends $O( c )$ expected time on the scans per pop
 when the pair popped carries the least bound with probability at most
-$c / m$. A heap that keeps $\mu$ satisfies (24.9) at every node after each
+$c / m$. A heap that keeps $\mu$ satisfies (24.11) at every node after each
 push and each pop, which cost $O( \log m )$ time, and $\mu( 0 )$ is its least
 bound.*
 
 *Proof.* A scan reads the $m$ pairs, and it runs only when the pop takes a
 pair of the least bound, whence $O( m \cdot c / m )$ expected per pop. By
-induction on the depth, (24.9) at every node makes $\mu( i )$ the least
+induction on the depth, (24.11) at every node makes $\mu( i )$ the least
 bound of the subtree of $i$, and $\mu( 0 )$ that of the heap. A push
 changes the pairs only on the path from the new leaf to the place $i$ of
 the new pair: the nodes below $i$ on that path hold the pairs of their
-parents, and recomputing (24.9) from the leaf up restores it there, since
+parents, and recomputing (24.11) from the leaf up restores it there, since
 their children are already right; above $i$, each subtree gained the bound
 $b$ only, and $\mu$ becomes $\min\{ \mu , b \}$, which stops changing at
 the first node where $\mu \le b$, since $\mu$ does not increase toward the
 root. A pop removes the last leaf, whose pair $z$ moves down from the root
 along a path $P$; off $P$, only the nodes on the path of the old last leaf
 lost a pair, $z$, and their $\mu$ changes only if it was the bound of $z$,
-in which case recomputing (24.9) from below restores it; the nodes of $P$
+in which case recomputing (24.11) from below restores it; the nodes of $P$
 are recomputed from the end of $P$ up. Each recomputation reads at most 5
 values, along $O( 1 )$ paths of length $O( \log_4 m )$. $\square$
 
@@ -2475,7 +2533,7 @@ bound of the pairs that the owner holds at the moment of that load.*
 *Proof.* The heaps of the owner change only by its operations, and the least
 bound of each is exact. In fact, the one known stays the least while no pop
 takes a pair of that bound, a push lowers it when its bound is less, a scan
-computes it, and $\mu( 0 )$ is it by (24.9). The pairs of an offer are fixed
+computes it, and $\mu( 0 )$ is it by (24.11). The pairs of an offer are fixed
 from its publication until an exchange takes it, and $b_O$ is their least
 bound. At the load, the offer is either still there, and then its pairs are of
 the owner (cf. [Lemma 24.23](24-concurrent.md#lem-24-23): a thief that claims
@@ -2483,7 +2541,7 @@ it later takes pairs that the owner held at the load), or claimed, and then its
 pairs belong to the thief from its exchange on. $\square$
 
 The pairs stolen keep their keys and their bounds: the thief adopts the
-heap as it is, deals its pairs to two heaps, and rebuilds (24.9) on them.
+heap as it is, deals its pairs to two heaps, and rebuilds (24.11) on them.
 Note that `drain()` takes the offer back first, if no thief has claimed it,
 and empties both heaps; a queue pruned by its $\beta$ holds no pair
 afterwards. `StealingFrontier::run()` calls the $p$ workers by
@@ -3475,9 +3533,21 @@ next one without descending from the root again, whereas the scan of the code
 of Leis et al. stops at the end of the leaf of its first key. $L$ and $I$ come
 from the bytes $B$ of a node, 4096 by default (a page, as in the code of Leis
 et al. and in LeanStore, [Leis et al. 2018](Z-bibliography.md#ref-leis2018)),
-which gives $L = I = 253$ for keys and values of 64 bits, and a tree of $4
-\cdot 10^6$ pairs of 3 levels, one or two fewer than with nodes of 1024 bytes,
-each of them a node that a lookup may find out of the cache. A node of a page,
+of which 40 are a header with the link of a leaf (or the last child of an
+internal node); with $|K|$, $|V|$ and $|P|$ the bytes of a key, of a value
+and of a pointer, one has
+
+$$
+L = \min\Bigl\{ 255 , \max\Bigl\{ 4 , \Bigl\lfloor \frac{ B - 40 }{ |K| + |V| }
+\Bigr\rfloor \Bigr\} \Bigr\} , \qquad I = \min\Bigl\{ 255 , \max\Bigl\{ 4 ,
+\Bigl\lfloor \frac{ B - 40 }{ |K| + |P| } \Bigr\rfloor \Bigr\} \Bigr\} ,
+\tag{24.12}
+$$
+
+which gives $L = I = 253$ for keys and values of 64 bits, and, by (24.13)
+below, a tree of $4 \cdot 10^6$ pairs of 3 levels, one or two fewer than with
+nodes of 1024 bytes, each of them a node that a lookup may find out of the
+cache. A node of a page,
 however, holds its keys on 32 lines, and a plain binary search would wait for
 the memory at each of its first 5 steps. The search of `place()` is therefore
 the one without branches of [Khuong and Morin
@@ -3505,7 +3575,10 @@ the version (by 3, when the node is now obsolete), which clears the lock and
 raises the count in one addition. This is the seqlock of [Boehm
 2012](Z-bibliography.md#ref-boehm2012), in which the stores with release and
 the loads with acquire take the place of the fences, which the sanitizer of
-threads does not model.
+threads does not model. [Figure 24.13](24-concurrent.md#fig-24-13) shows the
+versions of the nodes and the links of the leaves of a small tree.
+
+![Figure 24.13. A `ConcurrentBTreeMap` with $L = I = 4$: the version of a node (above, left), whose bit 1 is the lock and whose bit 0 marks the node obsolete; an internal node of two keys and its three leaves, each node with its version, the leaves linked in the order of their ranges. A scan from 25 copies the run of the second leaf, checks the version 8 of the leaf, follows its link to the third leaf (in violet) and copies its first run there.](../figures/concurrent-btree.svg){#fig-24-13}
 
 <span id="lem-24-42"></span>**Lemma 24.42.** *Let a thread read the
 version $v$ of a node $n$ with the lock clear, then some fields of $n$, and
@@ -3674,16 +3747,54 @@ a leaf it reads the link by the coupling of [Lemma
 24.44](24-concurrent.md#lem-24-44), and the next leaf is prefetched while the
 last run is copied. A check that fails, or a next leaf already obsolete,
 restarts the scan by a descent from the last key handed to the function,
-which it then excludes, so that a restart neither repeats nor skips a pair.
-The scan does not check the runs it read again; it therefore reports each pair
-in the order of the keys, a pair reported was in the map during the scan, and
-a pair in the map during the whole scan, within the keys it visits, is
-reported (the weak consistency of the iterators of `tbb::concurrent_map` and
-of `folly::ConcurrentSkipList`, which are not linearizable either). The
-whole scan runs under one pin of the handle (see below), since the leaf that
-it holds while the function runs must not be freed; a slow function thus
-delays the reclamation of the nodes retired meanwhile, as an operation that
-takes long does.
+which it then excludes. The scan does not check again the runs it has read,
+and its guarantee is therefore the weak consistency of the iterators of
+`tbb::concurrent_map` and of `folly::ConcurrentSkipList` (which are not
+linearizable either), as follows. The whole scan runs under one pin of the
+handle (see below), since the leaf that it holds while the function runs must
+not be freed; a slow function thus delays the reclamation of the nodes
+retired meanwhile, as an operation that takes long does.
+
+<span id="lem-24-46"></span>**Lemma 24.46.** *Let a scan from $x$ report the
+pairs $( k_1 , v_1 ) , \ldots , ( k_r , v_r )$, in this order. Then (i) $x
+\le k_1 < k_2 < \cdots < k_r$; (ii) each pair $( k_j , v_j )$ was in the map
+at some moment between the invocation of the scan and the call of the
+function on it; (iii) each pair that is in the map from the invocation of the
+scan to its response, and whose key lies in $[ x , k_r ]$ (in $[ x , + \infty
+)$, if the scan returns because the pairs end), is among those reported.*
+
+*Proof.* All the runs of a leaf are read in one state, of the version $w$
+read by the descent or by the coupling (line 8 of the fourth procedure of
+[Algorithm 24.20](24-concurrent.md#alg-24-20)), since every run is checked
+against $w$ (line 9) and a check that fails restarts the scan; by [Lemma
+24.42](24-concurrent.md#lem-24-42) the pairs copied are those of that state,
+and by [Lemma 24.44](24-concurrent.md#lem-24-44) the leaf is in the tree at
+each check, with a range that holds the key sought. (i) Within a leaf the runs
+follow the places, whose keys increase by [Lemma
+24.43](24-concurrent.md#lem-24-43) (i), from the first key not smaller than
+$x$ (line 5); the next leaf, by the second part of [Lemma
+24.44](24-concurrent.md#lem-24-44), has the range next to that of the leaf
+before, hence greater keys; after a restart the descent and line 5 take the
+keys greater than the last one reported (line 10). (ii) By [Lemma
+24.43](24-concurrent.md#lem-24-43) (ii) the pairs of a leaf in the tree are
+pairs of the abstract map of the proof of [Lemma
+24.45](24-concurrent.md#lem-24-45), and the run of $( k_j , v_j )$ is checked
+before the function is called on it (line 10). (iii) Between two restarts the
+scan reads leaves $l_1 , l_2 , \ldots$ whose ranges are consecutive, $l_{i +
+1}$ having at the check of $l_i$ the range next to that of $l_i$, which it
+keeps up to its own check (Lemma 24.44); these ranges cover, therefore, the
+keys from the key sought by the descent up to the last key reported, or up to
+$+ \infty$ when the last leaf has no link. A pair in the map during the whole
+scan whose key lies in the range of $l_i$ at its check is in the state of
+$l_i$ read, by Lemma 24.43 (ii), and it is copied if its key is not smaller
+than the key sought; a restart seeks the keys above the last one reported, so
+that no key between the two descents is left out. $\square$
+
+The lemma says nothing of a pair inserted or erased during the scan, which
+may be reported or not, and two pairs reported may come from different
+states of the map: a scan that reports $k_1$ and then $k_2$ may miss the
+erasure of $k_1$ and see the insertion of $k_2$ that followed it, a history in
+which no instant had both keys.
 
 The memory of the nodes retired is reclaimed by a policy $R$ of
 [§24.14](24-concurrent.md#sec-24-14) whose guards protect all that an
@@ -3708,7 +3819,7 @@ thread that runs its operations in groups of $g$ under a pin pays one fence
 per $g$ operations, and delays the reclamation by the time of a group (the
 case `omap` of `bench-parallel` renews the pin every 64 operations).
 
-<span id="lem-24-46"></span>**Lemma 24.46.** *(i) No node is freed while a
+<span id="lem-24-47"></span>**Lemma 24.47.** *(i) No node is freed while a
 thread inside an operation may still read it. (ii) The operations do not
 deadlock, and a lookup writes no shared word; if no modification runs, a
 lookup completes after one read of each node of its path and two checks of
@@ -3745,21 +3856,69 @@ lookups that read it, and the restarts may in principle repeat without end,
 as in the paper (each restart follows the change of a node by another
 operation, which completed or holds a lock). The reclamation is blocking, as
 in [§24.14](24-concurrent.md#sec-24-14): a thread stopped inside an operation
-keeps the nodes retired afterwards from being freed. As to the cost, a
-descent reads one node per level and searches its keys by a binary search
-without branches, $O( \log C )$ reads per node, of which, on a node out of
-the cache, about half wait for the memory, the other half finding their line
-already asked for by the prefetch of the step before; a modification also
-shifts
-up to $C$ pairs of its leaf, and a split or a merge up to $2 C$ more, plus
-the separators of the parent. The height grows only by a split of the root,
-and with insertions alone every node but the root keeps, after each split,
-at least $\lfloor C / 2 \rfloor$ keys, so that a tree of $m$ pairs has at
-most $1 + \log_{\lfloor I / 2 \rfloor + 1} ( m / \lfloor L / 2 \rfloor )$
-levels; the erasures merge a short node only when an erasure passes by its
-parent towards it, so that after many erasures the nodes that no erasure
-visits again may stay below a quarter of their capacity (the map then
-holds more nodes than it needs, never fewer pairs than it should).
+keeps the nodes retired afterwards from being freed.
+
+As to the cost, a descent reads one node per level, and the number of the
+levels is bounded as in a B-tree, at least while the map only grows. We
+therefore need the following result, whose bound is the one that gives the 3
+levels above.
+
+<span id="lem-24-48"></span>**Lemma 24.48.** *If no erasure has run on the
+map, then in every state in which no node is locked each leaf other than the
+root holds at least $\lfloor L / 2 \rfloor$ pairs, each internal node other
+than the root has at least $\lceil I / 2 \rceil$ children, and an internal
+root has at least 2. Hence a map of $m > L$ pairs has $h$ levels, with*
+
+$$
+h \le 2 + \log_{\lceil I / 2 \rceil} \frac{ m }{ 2 \lfloor L / 2 \rfloor } .
+\tag{24.13}
+$$
+
+*Proof.* Without erasures a node changes only by the insertion of a pair in a
+leaf, which adds a key, and by a split, the only way a node is made. A leaf
+splits only when it is full (line 9 of the first procedure of [Algorithm
+24.20](24-concurrent.md#alg-24-20)), into $\lceil L / 2 \rceil$ and $\lfloor L
+/ 2 \rfloor$ pairs; an internal node splits only when it holds $I$ keys (line
+5), keeping $\lfloor I / 2 \rfloor$ of them, giving one to its parent and the
+other $\lceil I / 2 \rceil - 1$ to the new node, so that both have at least
+$\lceil I / 2 \rceil$ children; a new root has two children (line 16), and
+the keys of a node, hence its children, never decrease afterwards. By [Lemma
+24.43](24-concurrent.md#lem-24-43) (i) all the leaves are at depth $h - 1$,
+and with $m > L$ the root is internal, hence the tree has at least $2 \lceil
+I / 2 \rceil^{h - 2}$ leaves, and $m \ge 2 \lceil I / 2 \rceil^{h - 2} \lfloor
+L / 2 \rfloor$, which is (24.13). $\square$
+
+With $L = I = 253$ the base of (24.13) is 127, and $m = 4 \cdot 10^6$ gives $h
+\le 3.997$, i.e., $h \le 3$. The erasures, instead, merge a short node only
+when an erasure passes by its parent towards it, and only if that parent has a
+key (line 7 of the second procedure of [Algorithm
+24.20](24-concurrent.md#alg-24-20)); hence, after many erasures, the nodes that
+no erasure visits again may stay below a quarter of their capacity, and a leaf
+whose parent is left with no key may even empty, so that no bound of the form
+(24.13) holds in $m$ (the map then holds more nodes than it needs, never fewer
+pairs than it should).
+
+Within a node, the search without branches makes $\lceil \log_2 ( C + 1 )
+\rceil$ steps on the $\lceil C |K| / 64 \rceil$ lines of 64 bytes of its keys,
+and only its first $\lceil \log_2 \lceil C |K| / 64 \rceil \rceil$ steps may
+fall on lines that are not yet in the cache; since the prefetch makes two
+consecutive steps share the wait of a line, a lookup that finds no node in
+the cache waits for the memory about
+
+$$
+M ( m ) \approx h \Bigl( 1 + \frac{1}{2} \Bigl\lceil \log_2 \Bigl\lceil
+\frac{ C |K| }{ 64 } \Bigr\rceil \Bigr\rceil \Bigr)
+\tag{24.14}
+$$
+
+times (the 1 for the line of the version), i.e., about $3 \cdot 3.5$ times
+for the pages above with $m = 4 \cdot 10^6$, against the $\log_2 m \approx 22$
+misses, one after the other, of a search in a skiplist. Of course, (24.14) is
+a model, which neglects the upper levels that the cache usually keeps (and
+which make a lookup cheaper) and the misses of the translation of the
+addresses (which make it dearer). A modification also shifts up to $C$ pairs
+of its leaf, and a split or a merge up to $2 C$ more, plus the separators of
+the parent.
 
 Each handle is also a subject of the policy `P` of `Modification.h` (the sixth
 parameter of the map, `NoObservers` by default, with which the operations
@@ -3796,8 +3955,32 @@ each key it gets, and nested pins; and
 their net effect at the end of a batch. `consistent()` also checks that the
 links of the leaves follow the order of their ranges. Each handle counts in
 `counts()` its restarts, splits, merges and shares, by which two runs can be
-compared on a busy machine without timing them. The public members of the map
-are
+compared on a busy machine without timing them. The case `omap` of the
+benchmark `parallel` sets the map against `tbb::concurrent_map` and the
+B+-tree of [Leis et al. 2016](Z-bibliography.md#ref-leis2016) on the mixes of
+[Table 24.5](24-concurrent.md#tab-24-5), from 1 to all the threads of the
+machine ([§B.7](B-benchmarks.md#sec-B-7)). By (24.14), and since a lookup of
+the map pays the fence of its announce, we expect the map to be within the
+noise of the code of Leis et al. on the lookups of uniform keys and ahead of
+the skiplist of oneTBB by a factor that grows with the size, and its scans to
+report more pairs than those of the code of Leis et al., which stop at the end
+of a leaf.
+
+<span id="tab-24-5"></span>**Table 24.5.** The time of each competitor
+divided by that of `ConcurrentBTreeMap` (above 1 when the map of ADS is
+faster) in the case `omap` of `parallel`, at the largest number of threads
+and the largest size of the campaign, as `bench/plots.py` writes it; empty
+until the campaign.
+
+| Mix | `tbb::concurrent_map` | B+-tree of Leis et al. |
+|---|---|---|
+| load | | |
+| read-heavy 95/5 | | |
+| update-heavy 50/50 | | |
+| churn 50/50 | | — |
+| scan 95/5 | | |
+
+The public members of the map are
 
 ```cpp
 // declarations of <ADS/concurrent/ConcurrentBTreeMap.h>
@@ -4054,7 +4237,7 @@ Each exercise names the test of the library that solves it (run it with
    `engineered.concurrent-flat-table-threads`,
    `engineered.concurrent-flat-table-words`.
 9. Realize the MultiQueue with buffers, check that it is exact with one
-   queue, and compare its mean rank error with (24.8). Tests:
+   queue, and compare its mean rank error with (24.10). Tests:
    `engineered_queues.multi-queue`, `engineered_queues.multi-queue-rank`,
    `engineered_queues.multi-queue-threads`.
 10. Realize an event count with which no wake-up is lost, also with

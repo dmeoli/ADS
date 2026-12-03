@@ -368,16 +368,26 @@ words; this, and not (ii), is the case for which the inventories are
 designed.
 
 A select is thus (typically) three accesses to the memory and a few words, $O(
-1 )$ time where the 1s are spread evenly, with about $576 / 6144$ to $576 /
-3072$, i.e., 9.4% to 18.8%, of $m$ bits more for each value. A group that spans
-$2^{16}$ bits or more (quite a "sparse" one) has offsets that do not fit in 16
-bits; it is *sparse*, and its 1s are found by a binary search on the directory
-of rank between its ends, $O( \log( m / 256 ) )$ time in the worst case. A
-group that spans less is scanned over fewer than $2^{16} / 64 = 1024$ words,
-and usually over a few, as long as the bits are not "clustered". Also, a group
-of at most 32 bits $b$ (below about 1% of them) keeps the place of each one,
-and its select reads no bit at all. These are the trade-offs of the practical
-designs: we find them in the rank9 and the inventories of [Vigna
+1 )$ time where the 1s are spread evenly. By Lemma 22.5 (iii), a group takes
+at most $64 + 32 \cdot 16 = 576$ bits and spans 3072 to 6144 bits on average,
+and therefore a `RankSelect` of $m$ bits with the selects of $s \in \{ 0 , 1 ,
+2 \}$ values takes about
+
+$$
+m \Bigl( \frac{ 64 }{ 256 } + s \, \frac{ 576 }{ 6144 } \Bigr) \quad
+\text{to} \quad m \Bigl( \frac{ 64 }{ 256 } + s \, \frac{ 576 }{ 3072 }
+\Bigr) \tag{22.5}
+$$
+
+bits besides the vector, i.e., 9.4% to 18.8% of $m$ more for each value. A
+group that spans $2^{16}$ bits or more (quite a "sparse" one) has offsets that
+do not fit in 16 bits; it is *sparse*, and its 1s are found by a binary search
+on the directory of rank between its ends, $O( \log( m / 256 ) )$ time in the
+worst case. A group that spans less is scanned over fewer than $2^{16} / 64 =
+1024$ words, and usually over a few, as long as the bits are not "clustered".
+Also, a group of at most 32 bits $b$ (below about 1% of them) keeps the place
+of each one, and its select reads no bit at all. These are the trade-offs of
+the practical designs: we find them in the rank9 and the inventories of [Vigna
 2008](Z-bibliography.md#ref-vigna2008), in the darray of [Okanohara and
 Sadakane 2007](Z-bibliography.md#ref-okanohara2007), and in the structures of
 [Gog and Petri 2014](Z-bibliography.md#ref-gog2014a).
@@ -425,7 +435,7 @@ $$
 \mathrm{rank}_1( i ) = T[ \lfloor i / 2^{32} \rfloor ] +
 S[ \lfloor i / 4096 \rfloor ] + c_{\lfloor i / 512 \rfloor \bmod 8} +
 \sum_{j < 8} \big\lvert w_j \wedge ( 2^{\min( 64 , \max( 0 , o - 64 j )
-)} - 1 ) \big\rvert , \tag{22.5}
+)} - 1 ) \big\rvert , \tag{22.6}
 $$
 
 with $o = i \bmod 512$ and $w_j$ the words of the block: one access to the
@@ -473,7 +483,7 @@ Hence
 $$
 \mathrm{rank}_1( i ) = S[ \lfloor \ell / 128 \rfloor ] + h_\ell +
 \lvert B_\ell[ 0 , i \bmod 496 ) \rvert , \qquad
-\ell = \lfloor i / 496 \rfloor , \tag{22.6}
+\ell = \lfloor i / 496 \rfloor , \tag{22.7}
 $$
 
 with one access to the memory of the vector, the line, against the two of the
@@ -486,7 +496,7 @@ two samples $( \ell_j , c_j )$ by interpolation,
 
 $$
 \hat\ell = \ell_j + \frac{( k - 1 - c_j ) ( \ell_{j+1} - \ell_j )}
-{c_{j+1} - c_j} , \tag{22.7}
+{c_{j+1} - c_j} , \tag{22.8}
 $$
 
 and then corrects the guess a line at a time by the counts of the lines
@@ -502,18 +512,18 @@ $\ell_{j+1} - \ell_j$ in the worst case). It ends in the line by the sums of its
 
 --8<-- "generated/InterleavedRankSelect-select.pseudo.md"
 
-<span id="lem-22-6"></span>**Lemma 22.6.** *(22.5) and (22.6) give
+<span id="lem-22-6"></span>**Lemma 22.6.** *(22.6) and (22.7) give
 $\mathrm{rank}_1( i )$, and their counts fit in the fields that hold them;
 the entries of `CompactRankSelect` take $128 / 4096$ of the bits and the
 counts of `InterleavedRankSelect` $16 / 512$ of each line.*
 
-*Proof.* In (22.5), the places before $i$ are split into four parts. They are
+*Proof.* In (22.6), the places before $i$ are split into four parts. They are
 those before its top region of $2^{32}$ bits, those of the region before its
 superblock, those of the superblock before its block, and those of the block
 before $i$; the last term counts the 1s of the words $j$ of the block whose
 bits $64 j , \ldots$ precede $o$, all of them when $o \ge 64 ( j + 1 )$ and
 none when $o \le 64 j$. The count of a superblock is below $2^{32}$, and $c_j
-\le 7 \cdot 512 = 3584 < 2^{12}$. In (22.6) the places before $i$ are those
+\le 7 \cdot 512 = 3584 < 2^{12}$. In (22.7) the places before $i$ are those
 before its superblock of 128 lines, those of the lines of the superblock before
 the line $\ell$, and those of the line before $i$; the count $h_\ell$ is at
 most $127 \cdot 496 = 62992 < 2^{16}$. A superblock of 4096 bits has one entry
@@ -551,12 +561,12 @@ field.) Hence
 $$
 \mathrm{rank}_1( i ) = S[ \lfloor i / L \rfloor ] + c_{4 g} + d_{g , t} +
 \lvert B[ L_0 \lfloor i / L_0 \rfloor , i ) \rvert , \qquad
-\lfloor i / L_0 \rfloor \bmod 32 = 4 g + t , \tag{22.8}
+\lfloor i / L_0 \rfloor \bmod 32 = 4 g + t , \tag{22.9}
 $$
 
 with $d_{g , 0} = 0$, and the entries take $512 / L$ of the bits, i.e.,
 0.78125% with $L_0 = 2048$, about 4 times fewer than those of
-`CompactRankSelect`. Its price is the last term of (22.8), which counts up to
+`CompactRankSelect`. Its price is the last term of (22.9), which counts up to
 $L_0 / 512 = 4$ lines instead of one. We compute it by `detail::lineRank()` on
 $L_0 / 512$ lines: it cuts the line of $i$ at $i$, and it counts the lines
 before it by `detail::lineCount()`. A line past that of $i$ is replaced by the
@@ -615,16 +625,16 @@ and the select of `TinyRankSelect` ([Kurpicz, Rigi-Luperti and Sanders
 
 --8<-- "generated/TinyRankSelect-BasicTinyRankSelect-select.pseudo.md"
 
-Two lemmas give the correctness of (22.8) and of the select, and the bits of
+Two lemmas give the correctness of (22.9) and of the select, and the bits of
 the entries and of the tree.
 
-<span id="lem-22-7"></span>**Lemma 22.7.** *(22.8) gives $\mathrm{rank}_1( i
+<span id="lem-22-7"></span>**Lemma 22.7.** *(22.9) gives $\mathrm{rank}_1( i
 )$, its counts fit in the fields that hold them, and the entries of
 `TinyRankSelect` take $512 ( \lfloor m / L \rfloor + 2 )$ bits.*
 
 *Proof.* Indeed, the places before $i$ are those before its superblock, those
 of the superblock before the group of its block, those of the group before its
-block, and those of the block before $i$; these are the four terms of (22.8).
+block, and those of the block before $i$; these are the four terms of (22.9).
 One has $c_{4 g} \le 4 \cdot 7 L_0 = 28 L_0 \le 57344 < 2^{16}$ and $d_{g , t}
 \le 3 L_0 \le 6144 < 2^{13}$; hence a field takes $16 + 3 \cdot 13 = 55 \le 56$
 bits, and the 8 fields fill the $8 \cdot 56 = 448$ bits of the 7 words past the
@@ -641,7 +651,7 @@ tree of the bits $b$ takes at most*
 
 $$
 ( \lceil c / a \rceil + 1 ) ( w_o + w_g ) + G \big( 192 + ( a / b' + 1 ) (
-w_o + \kappa ) \big) + D \, b' w_o \tag{22.9}
+w_o + \kappa ) \big) + D \, b' w_o \tag{22.10}
 $$
 
 *bits, with $w_o = \lceil \log_2( N + 1 ) \rceil$ (at least 1), $w_g = \lceil
@@ -661,7 +671,7 @@ $\sigma( x )$. In any case the range left has fewer than $\alpha$ superblocks
 (or one). Note that the bits $b$ before a superblock do not decrease with it.
 The last superblock of the range with at most $x$ of them before it is then
 $\sigma( x )$, and a binary search finds it in at most $\lceil \log_2 \alpha
-\rceil$ steps. Finally, (22.9) counts the fields of the top level, of $w_o$
+\rceil$ steps. Finally, (22.10) counts the fields of the top level, of $w_o$
 bits for a superblock and $w_g$ for the number of a group of the middle level,
 and the three words and the $a / b' + 1$ fields of such a group. Its fields
 have at most $w_o$ bits for an offset (at most the length of the range, and
@@ -672,7 +682,7 @@ have at most $w_o$ bits. $\square$
 Where the bits $b$ are spread evenly one can usually expect no long range. The
 tree is then the top level, one field of $w_o + w_g$ bits every 1 or 2
 superblocks, i.e., a few hundredths of a percent of $m$ bits for each value
-with $L_0 = 2048$. However, the lower levels of (22.9) grow with $N / \alpha$.
+with $L_0 = 2048$. However, the lower levels of (22.10) grow with $N / \alpha$.
 A vector made, e.g., of runs of one bit of about $\alpha$ superblocks between
 "dense" stretches may come close to the bound (possibly at a few tenths of a
 percent of $m$ bits), since its groups hold about $a / b'$ and $b'$ fields of
@@ -701,7 +711,7 @@ and select, for $m$ bits.
 | `RankSelect`, `LazyRankSelect` | 25% for the rank, 9.4% to 18.8% for the select of each value | $O( 1 )$, one entry and one word | $O( 1 )$ when the bits are spread evenly, $O( \log( m / 256 ) )$ in a sparse group |
 | `CompactRankSelect` | 3.125%, and less than 0.8% for the select of each value | $O( 1 )$, one entry and the 8 words of a line | $O( 1 )$ when the bits are spread evenly, $O( \log( m / 4096 ) )$ in the worst case |
 | `InterleavedRankSelect` | 3.125% inside the lines, and less than 1.2% for the select of each value | $O( 1 )$, one line | $O( 1 )$ when the bits are spread evenly, the lines between two samples in the worst case |
-| `TinyRankSelect` (deprecated) | 0.78125% for the rank, and a few hundredths of a percent for the select of each value when the bits are spread evenly (at most (22.9) in the worst case) | $O( 1 )$, one entry and up to the 4 lines of a block | $O( 1 )$ in the worst case, at most 5 fields of the tree and 4 steps of a binary search on the entries |
+| `TinyRankSelect` (deprecated) | 0.78125% for the rank, and a few hundredths of a percent for the select of each value when the bits are spread evenly (at most (22.10) in the worst case) | $O( 1 )$, one entry and up to the 4 lines of a block | $O( 1 )$ in the worst case, at most 5 fields of the tree and 4 steps of a binary search on the entries |
 | `RRRBitVector` | the whole vector in $m H_0( B ) + 0.175 m$ bits | $O( 32 + b )$, blocks of $b = 63$ bits | $O( \log( m / 2016 ) + 32 + b )$ |
 
 ## 22.5 Compressed vectors of bits {#sec-22-5}
@@ -719,7 +729,7 @@ system).** *The vectors of $b$ bits with $c$ 1s at the places
 $p_1 < \cdots < p_c$ are numbered from 0 to $\binom{b}{c} - 1$ by*
 
 $$
-o = \sum_{t=1}^{c} \binom{p_t}{t} , \tag{22.10}
+o = \sum_{t=1}^{c} \binom{p_t}{t} , \tag{22.11}
 $$
 
 *their rank in the colexicographic order. The place $p$, scanned from
@@ -728,12 +738,12 @@ if $\binom{p}{t} \le o$, where $o$ is the remainder after the 1s above.*
 
 *Proof.* Note that the vectors that precede a given one in the colexicographic
 order are, for each $t$, those that agree with it above $p_t$ and have their
-$t$ lowest 1s below $p_t$, i.e., $\binom{p_t}{t}$ of them, which gives (22.10).
+$t$ lowest 1s below $p_t$, i.e., $\binom{p_t}{t}$ of them, which gives (22.11).
 Since $\sum_{t' < t} \binom{p_{t'}}{t'} < \binom{p_t}{t}$, the highest term of
-(22.10) is the largest $\binom{p}{c} \le o$, which gives the decoding.
+(22.11) is the largest $\binom{p}{c} \le o$, which gives the decoding.
 $\square$
 
-![Figure 22.4. A block of $b = 8$ bits (63 in the library) with its 1s at the places 1, 4 and 6: its class 3 and its offset 27 by (22.10), in 6 bits. Below, the classes of four blocks and their offsets of variable width; the blocks of class 0 and 8 take no bit of offset.](../figures/succinct-rrr.svg){#fig-22-4}
+![Figure 22.4. A block of $b = 8$ bits (63 in the library) with its 1s at the places 1, 4 and 6: its class 3 and its offset 27 by (22.11), in 6 bits. Below, the classes of four blocks and their offsets of variable width; the blocks of class 0 and 8 take no bit of offset.](../figures/succinct-rrr.svg){#fig-22-4}
 
 <span id="thm-22-1"></span>**Theorem 22.1.** *`RRRBitVector` takes at most
 $m H_0( B ) + 0.175 m$ bits, with the rank in $O( 32 + b )$ time and the
@@ -784,13 +794,13 @@ written in $L$, and its bucket $\lfloor x_i / 2^\ell \rfloor$, written by
 setting the bit*
 
 $$
-H[ \lfloor x_i / 2^\ell \rfloor + i ] = 1 . \tag{22.11}
+H[ \lfloor x_i / 2^\ell \rfloor + i ] = 1 . \tag{22.12}
 $$
 
 *Then the sequence takes at most $2 n + n \lceil \log_2( u / n ) \rceil$
 bits, and $x_i = 2^\ell ( \mathrm{select}_1( H , i + 1 ) - i ) + L[ i ]$.*
 
-*Proof.* Note that the places (22.11) are strictly increasing, since the
+*Proof.* Note that the places (22.12) are strictly increasing, since the
 buckets do not decrease and $i$ grows, and therefore the $( i + 1 )$-th 1 of
 $H$ is the one of $x_i$, from which its bucket is read back by subtracting $i$.
 Also, the 0s of $H$ before that 1 are as many as the bucket, and hence $H$ has
@@ -879,7 +889,7 @@ $u = m 2^\ell$); hence the codes of all the blocks take at most*
 
 $$
 \sum_j m_j \Bigl( 2 + \Bigl\lceil \log_2 \frac{u_j}{m_j} \Bigr\rceil \Bigr)
-\le n \Bigl( 3 + \log_2 \frac{u}{n} \Bigr) \tag{22.12}
+\le n \Bigl( 3 + \log_2 \frac{u}{n} \Bigr) \tag{22.13}
 $$
 
 *bits, at most one bit per item above the bound of Theorem 22.2 with the
@@ -901,7 +911,7 @@ concavity of the logarithm (the inequality of Jensen on the weights
 $m_j / n$), $\sum_j m_j \log_2( u_j / m_j ) \le n \log_2( \sum_j u_j / n )
 \le n \log_2( u / n )$. $\square$
 
-We remark that the extra bit per item of (22.12) comes from the rounding
+We remark that the extra bit per item of (22.13) comes from the rounding
 of the logarithm in each block, and it is approached: on two blocks of $m$
 items with $u_1 / m = 1.5$ and $u_2 / m = 2.5$ the ceilings give 1 and 2,
 i.e., 1.5 bits per item, while the whole sequence, with $u / n = 2$, has
@@ -1036,7 +1046,7 @@ take at most $2 \epsilon + 2$ values, and with $\beta_j = x_{p_j} +
 
 $$
 x_i = \beta_j + \lfloor \alpha ( i - p_j ) \rfloor + C[ i ] , \qquad
-0 \le C[ i ] < 2^c \text{ for } \epsilon = 2^{c-1} - 1 . \tag{22.13}
+0 \le C[ i ] < 2^c \text{ for } \epsilon = 2^{c-1} - 1 . \tag{22.14}
 $$
 
 *Proof.* $x_i - x_{p_j} - \alpha ( i - p_j )$ lies in
@@ -1049,7 +1059,7 @@ $C[ i ] = d_i - \min_i d_i$ takes $c$ bits. $\square$
 In the code the slope $\alpha$ is kept in a `double`, whose rounding may spread
 the $d_i$ by a few units on items of 64 bits. `LAVector` therefore computes the
 corrections with the rounded slope and gives each segment the width $w_j$ of
-the range of the corrections of the segment, so that (22.13) holds with $w_j$
+the range of the corrections of the segment, so that (22.14) holds with $w_j$
 in place of $c$ ($c$, or one bit more). One can count the space as follows. A
 segment takes 24 bytes (the base, the slope, and the place of its corrections
 with their width; its first item is its base plus its first correction). Its
@@ -1059,7 +1069,7 @@ that find a segment by a place and by a value about two fields of $\lceil
 
 $$
 \sum_j w_j ( p_{j+1} - p_j ) + m \big( 192 + \lceil \log_2 n \rceil +
-2 \lceil \log_2 m \rceil \big) \tag{22.14}
+2 \lceil \log_2 m \rceil \big) \tag{22.15}
 $$
 
 bits for $m$ segments ([Algorithm 22.12](22-succinct.md#alg-22-12)).
@@ -1077,13 +1087,13 @@ and the choice of the width of the corrections.
 
 --8<-- "generated/LAVector-tuned.pseudo.md"
 
-Accessing $x_i$ is (22.13) once the segment of $i$ is known, which a
+Accessing $x_i$ is (22.14) once the segment of $i$ is known, which a
 table of the segment of each $2^t$-th place gives after a scan of the
 segments that start among the $2^t$ places before $i$, one on average for
 $2^t \approx n / m$. In turn, the rank of $x$ first finds the last segment
 whose first item is below $x$, through a table of the first segment of each
 bucket of the high bits of the items, as the buckets of Elias-Fano. Then,
-since by (22.13) $\beta_j + \lfloor \alpha ( i - p_j ) \rfloor \le x_i <
+since by (22.14) $\beta_j + \lfloor \alpha ( i - p_j ) \rfloor \le x_i <
 \beta_j + \lfloor \alpha ( i - p_j ) \rfloor + 2^{w_j}$, the answer is
 among the places where the line goes from $x - 2^{w_j}$ to $x + 1$, about
 $2^{w_j} / \alpha$ of them. A binary search on the corrections settles it
@@ -1137,7 +1147,7 @@ but takes 2 bits in a field of `PackedArray< 2 >`. We may put five such values
 (*trits*) $t_0 , \ldots , t_4$ in one byte as the number
 
 $$
-y = \sum_{j = 0}^{4} t_j 3^j \le 3^5 - 1 = 242 , \tag{22.15}
+y = \sum_{j = 0}^{4} t_j 3^j \le 3^5 - 1 = 242 , \tag{22.16}
 $$
 
 i.e., in 1.6 bits per value, 0.015 above the entropy and one fifth less than
@@ -1146,7 +1156,7 @@ whose tables keep the distances modulo 3, from which the distance of a state is
 recovered along a path to the goal). `TritArray` reads the digit $j = i \bmod
 5$ of the byte $\lfloor i / 5 \rfloor$ from a table of the five digits of each
 of the 243 bytes, 1215 bytes that stay in the cache of the first level. It
-writes the digit by adding $( v - t_j ) 3^j$ to the byte, which by (22.15)
+writes the digit by adding $( v - t_j ) 3^j$ to the byte, which by (22.16)
 changes only that digit.
 
 Six values would need $3^6 = 729 > 256$ codes, and $3^{40} < 2^{64} <
@@ -1237,7 +1247,7 @@ are the 0s after the $( k + 1 )$-th 1. Hence, with the nodes numbered from
 
 $$
 \mathrm{parent}( v ) = \mathrm{select}_0( v + 1 ) - v - 1 , \qquad
-\mathrm{leftmostChild}( v ) = \mathrm{select}_1( v + 1 ) - v , \tag{22.16}
+\mathrm{leftmostChild}( v ) = \mathrm{select}_1( v + 1 ) - v , \tag{22.17}
 $$
 
 *the latter when a 0 follows the $( v + 1 )$-th 1, and
@@ -1280,7 +1290,7 @@ ones in $B[ 0 , i ]$ (and $E( -1 ) = 0$), one has
 
 $$
 \mathrm{findClose}( i ) = \min \{ j > i : E( j ) = E( i ) - 1 \} ,
-\tag{22.17}
+\tag{22.18}
 $$
 
 (cf. [Figure 22.10](22-succinct.md#fig-22-10)), and similarly for
@@ -1288,7 +1298,7 @@ $$
 encloses the one at $i$.
 
 <span id="lem-22-16"></span>**Lemma 22.16.** *In a balanced sequence of
-parentheses, (i) (22.17) gives the closed parenthesis that matches the open
+parentheses, (i) (22.18) gives the closed parenthesis that matches the open
 one at $i$; (ii) `findOpen( j )` is $k + 1$ for the last $k < j$ with $E( k
 ) = E( j )$, and `enclose( i )` is $k + 1$ for the last $k < i$ with $E( k
 ) = E( i ) - 2$; (iii) the first place after (or before) a start whose
@@ -1444,22 +1454,22 @@ first. Then the item at the place $i$ of a level is at the place*
 
 $$
 \mathrm{rank}_0( B_\ell , i ) \text{ if its bit is 0}, \qquad
-Z_\ell + \mathrm{rank}_1( B_\ell , i ) \text{ if it is 1} , \tag{22.18}
+Z_\ell + \mathrm{rank}_1( B_\ell , i ) \text{ if it is 1} , \tag{22.19}
 $$
 
 *of the next one, and the items equal to $c$ end consecutive, in the order
 of $S$, at the last level.*
 
 *Proof.* A stable partition by a bit sends an item to the place given by the
-items with its bit before it, which is (22.18), and keeps the order among the
+items with its bit before it, which is (22.19), and keeps the order among the
 items with the same bit. By induction on the levels, the items that share the
 first $\ell$ bits stay consecutive, in the order of $S$. Also, the place of the
 range of $c$ at the last level depends on the bits of $c$ alone. $\square$
 
-![Figure 22.11. The wavelet matrix of the sequence 4 7 6 5 3 2 1 0 2 1 4 1 of 3 bits: each level holds a bit of each item (the items above the bits, in the order of the level), the 0s first at the next level; the access to the item 2, the 6 = 110 (violet), moves to the places 9 and 11 by (22.18).](../figures/succinct-waveletmatrix.svg){#fig-22-11}
+![Figure 22.11. The wavelet matrix of the sequence 4 7 6 5 3 2 1 0 2 1 4 1 of 3 bits: each level holds a bit of each item (the items above the bits, in the order of the level), the 0s first at the next level; the access to the item 2, the 6 = 110 (violet), moves to the places 9 and 11 by (22.19).](../figures/succinct-waveletmatrix.svg){#fig-22-11}
 
 Hence `access()`, `rank()` and `select()` follow a place, or the two ends of
-a range, down the $w$ levels by (22.18), or up by the select, in $O( w )$
+a range, down the $w$ levels by (22.19), or up by the select, in $O( w )$
 time ([Figure 22.11](22-succinct.md#fig-22-11)); `rank( c , i )` follows
 the places 0 and $i$ down along the bits of $c$, and the difference at the
 last level is the answer.
@@ -1502,7 +1512,7 @@ its items smaller than $c$, each with $2 w$ ranks.*
 *Proof.* By [Lemma 22.18](22-succinct.md#lem-22-18), before the level $\ell$
 the range $[ i , j )$ holds exactly the items of the original range whose first
 $\ell$ bits are those chosen so far, the prefix $c$ of the result. Line 4
-computes the number $z$ of those whose next bit is 0, which by (22.18) go to
+computes the number $z$ of those whose next bit is 0, which by (22.19) go to
 the range $[ i - i_1 , j - j_1 )$ of the next level, the others to $[ Z_\ell +
 i_1 , Z_\ell + j_1 )$. For the quantile, we keep the invariant that the answer
 is the $k$-th smallest item of the current range: all the items with the next
@@ -1533,7 +1543,7 @@ the node $v$ from the place $o_v$, with $R_v = \mathrm{rank}_1( B , o_v )$
 kept. An item of place $i$ in the node $v$ moves to the place
 
 $$
-i' = \mathrm{rank}_b( B , o_v + i ) - \mathrm{rank}_b( B , o_v ) \tag{22.19}
+i' = \mathrm{rank}_b( B , o_v + i ) - \mathrm{rank}_b( B , o_v ) \tag{22.20}
 $$
 
 of its child by the bit $b = B[ o_v + i ]$. A descent along the code of $c$
@@ -1585,7 +1595,7 @@ on its runs, or the function $\phi$ of the r-index (cf.
 $q_i$ and the interval $d_i$ that holds $q_i$, so that
 
 $$
-\pi( x ) = q_i + ( x - p_i ) , \qquad x \in [ p_i , p_{i+1} ) , \tag{22.20}
+\pi( x ) = q_i + ( x - p_i ) , \qquad x \in [ p_i , p_{i+1} ) , \tag{22.21}
 $$
 
 and the interval of $\pi( x )$ is found from $d_i$ forward, past the
@@ -1621,7 +1631,7 @@ of [Nishimoto and Tabei 2021](Z-bibliography.md#ref-nishimoto2021).
 balanced, `move( x , i )` with $x \in [ p_i , p_{i+1} )$ returns $\pi( x
 )$ and the interval that holds it after at most 3 iterations of line 3.*
 
-*Proof.* By (22.20), $y = \pi( x )$ lies in the image $[ q_i , q_i + p_{i+1} -
+*Proof.* By (22.21), $y = \pi( x )$ lies in the image $[ q_i , q_i + p_{i+1} -
 p_i )$, which starts in the interval $d_i$. The loop moves $j$ forward while
 the next start is at most $y$, and stops at the interval that holds $y$. Each
 start that it passes lies in $( q_i , y ]$, inside the image, which holds at
@@ -1640,7 +1650,7 @@ follows.
 |---|---|---|---|
 | `EliasFano` | $n ( 2 + \lceil \log_2( u / n ) \rceil )$, plus the directory of $H$ | $O( 1 )$ | `nextGEQ()` in a $\mathrm{select}_0$ and $O( 1 + \log c )$ for a bucket of $c$ items |
 | `PartitionedEliasFano` | at most that of Elias-Fano on each block of 128 items, plus a record per block | a scan of the code of a block | `nextGEQ()` by a search of the records and the scan of a block |
-| `LAVector` | (22.14) | a lookup and a scan of the segments of $2^t$ places | `nextGEQ()` in $O( w_j - \log_2 \alpha )$ once the segment is found |
+| `LAVector` | (22.15) | a lookup and a scan of the segments of $2^t$ places | `nextGEQ()` in $O( w_j - \log_2 \alpha )$ once the segment is found |
 | `WaveletMatrix` | $n w$, plus a directory per level | $O( w )$ | rank, select, quantile and range counts in $O( w )$ |
 | `HuffmanWaveletTree` | less than $n ( H_0 + 1 )$, plus the directory and $O( \sigma )$ words | $O( \ell_c )$, $H_0 + 1$ on average | rank and select of $c$ in $O( \ell_c )$ |
 | `MoveStructure` | $O( r )$ words for a permutation of $r$ intervals | the image of a place and its interval in $O( 1 )$ | the interval of a place by a binary search |
@@ -1672,7 +1682,7 @@ graph in Elias-Fano.
 universe of the list, takes*
 
 $$
-\sum_u d_u \log_2 \frac{n}{d_u} \le m \log_2 \frac{n^2}{m} \tag{22.21}
+\sum_u d_u \log_2 \frac{n}{d_u} \le m \log_2 \frac{n^2}{m} \tag{22.22}
 $$
 
 *bits beyond the $2 m$ of the unary parts, $d_u$ being the outdegree of
@@ -1841,7 +1851,7 @@ let $b_j( c )$ be the bit at the level $\ell + j$ of the item $c$, and*
 
 $$
 \kappa_j( c ) = \sum_{i < j} 2^i \, b_i( c ) , \qquad 0 \le j \le k ,
-\tag{22.22}
+\tag{22.23}
 $$
 
 *the bits of the levels $\ell , \ldots , \ell + j - 1$ read from the last
@@ -1860,14 +1870,14 @@ Hence the place of an item $c$ at the level $\ell + j$ is
 
 $$
 P_j[ \kappa_j( c ) ] + | \{ c' \text{ before } c \text{ at the level }
-\ell : \kappa_j( c' ) = \kappa_j( c ) \} | , \tag{22.23}
+\ell : \kappa_j( c' ) = \kappa_j( c ) \} | , \tag{22.24}
 $$
 
 with $P_j[ a ]$ the items whose key is below $a$, and $Z_{\ell + j}$ is the
 number of the items with $b_j = 0$; both are sums of the counts of the $2^k$
 values of $\kappa_k$, from which each $\kappa_j = \kappa_k \bmod 2^j$ follows.
 One scan of the items in the order of the level $\ell$ therefore writes the
-bits of the $k$ levels $\ell , \ldots , \ell + k - 1$ at the places (22.23),
+bits of the $k$ levels $\ell , \ldots , \ell + k - 1$ at the places (22.24),
 and moves the items to their order at the level $\ell + k$. By contrast, the
 construction by the partitions of [Lemma 22.18](22-succinct.md#lem-22-18) moves
 them $k$ times, once per level. With $k \le 8$ this is $\lceil w / 8 \rceil$
@@ -1880,14 +1890,14 @@ time ([Algorithm 22.25](22-succinct.md#alg-22-25)).
 On several threads the items are cut into slices of at most $2^{18}$ items,
 about four per thread, whose $k$ levels, of 256 KB at most, stay in the second
 level of the cache while the slice writes them. Each slice writes the levels of
-its items at the places that the counts of its keys give by (22.23) within the
+its items at the places that the counts of its keys give by (22.24) within the
 slice. The levels are then gathered from the slices: each block of words of a
 level copies the runs of bits of the slices that fall in it, in the order
-(22.23) of the runs, and therefore no two threads write a word. This is the
+(22.24) of the runs, and therefore no two threads write a word. This is the
 domain decomposition of [Fuentes-Sepúlveda et al.
 2017](Z-bibliography.md#ref-fuentes2017) and of [Labeit, Shun and Blelloch
 2017](Z-bibliography.md#ref-labeit2017), with the merge of Dinklage et al.; the
-items move to the places (22.23) of the level $\ell + k$ directly, since those
+items move to the places (22.24) of the level $\ell + k$ directly, since those
 of two slices never meet.
 
 <span id="alg-22-25"></span>**Algorithm 22.25.** The construction of the
