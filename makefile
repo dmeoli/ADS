@@ -476,14 +476,15 @@ HASHFLAGS = $(if $(HASHING),$(addprefix -isystem $(HASHING)/,$(HASHINC)) \
              --libs absl_flat_hash_map absl_hash 2>/dev/null)) -pthread
 # the quotient filters of their authors from the sources in $(HASHING)
 # (cqf, vqf and Memento_Filter), each in a unit of its own [see
-# bench/QuotientCompetitors.h], taken where the unit compiles (once, at the
-# first use)
+# bench/QuotientCompetitors.h], taken where the unit compiles to an object
+# (once, at the first use): a check of the syntax alone would take vqf on a
+# processor without AVX-512, whose intrinsics then fail to inline
 QFCQF     = -I$(HASHING)/cqf/include -I$(HASHING)/cqf/src -D__SSE4_2_
 QFVQF     = -I$(HASHING)/vqf/include -I$(HASHING)/vqf/src
 QFMEM     = -I$(HASHING)/Memento_Filter/include \
             -I$(HASHING)/Memento_Filter/src
 QFCC      = -O3 -march=native -DNDEBUG -Ibench -w
-UNITOK    = $(shell $(1) $(QFCC) $(2) -fsyntax-only $(3) >/dev/null 2>&1 && \
+UNITOK    = $(shell $(1) $(QFCC) $(2) -c -o /dev/null $(3) >/dev/null 2>&1 && \
             echo 1)
 QFOBJS    = $(eval QFOBJS := $$(if $$(HASHING),\
             $$(if $$(call UNITOK,$$(CC),$$(QFCQF),bench/qf_cqf.c),\
