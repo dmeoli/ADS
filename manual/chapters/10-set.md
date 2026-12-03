@@ -2317,7 +2317,7 @@ were also seen. These are the top bit and the two bits below it of the set of
 the levels of the register, written as a word in which the level $\ell$ is the
 bit $\ell + p - 2$. One byte holds them, as $4 ( u + p - 2 )$ plus the two
 bits, or 0 for an empty register. Thus, `UltraLogLog` inserts a hash by an or
-and a repacking of its register; when the register changes, lines 5 to 7 also
+and a repacking of its register. When the register changes, lines 5 to 7 also
 update the martingale estimate, which we describe after the other two:
 
 --8<-- "generated/UltraLogLog-insertHash.pseudo.md"
@@ -2532,7 +2532,7 @@ it. At $m = 8$ the bias is already a few per cent, as the test
 Newton costs $O( L )$ time after one pass over the registers, and the estimate
 thus costs $O( m )$ time, against the $O( 1 )$ of `estimateFGRA()`.
 
-The two estimators above read the registers alone, which do not depend on the
+The two estimators above read only the registers, which do not depend on the
 order of the insertions (Lemma 10.24 (i)). A third one uses that order, and it
 is the estimate that `estimate()` returns. The martingale estimator of [Ting
 2014](Z-bibliography.md#ref-ting2014), also called the historic inverse
@@ -2541,13 +2541,13 @@ probability (HIP) estimator after [Cohen
 hash of an item not yet inserted changes the registers, and adds $1 / \mu$ to
 the estimate $\hat{n}$ at each insertion that changes them; [Ertl
 2024](Z-bibliography.md#ref-ertl2024) gives it for UltraLogLog. A new hash
-falls into a given register with probability $2^{-p}$, and it changes the
-register when its level is one that the register records and has not seen: a
-level above $u$, of total probability $2^{-u}$ (none when $u = L$), or one of
-the levels $u - 1$ and $u - 2$ that exist and whose bits are 0, of
-probabilities $2^{1 - u}$ and $2^{2 - u}$; the levels below $u - 2$ leave it as
-it is. Hence, for a register of top level $u$ and bits $b_1$ and $b_0$ of the
-levels $u - 1$ and $u - 2$,
+falls into a given register with probability $2^{-p}$. It changes the register
+when its level is one that the register records and has not seen: a level
+above $u$, of total probability $2^{-u}$ (none when $u = L$), or one of the
+levels $u - 1$ and $u - 2$ that exist and whose bits are 0, of probabilities
+$2^{1 - u}$ and $2^{2 - u}$. The levels below $u - 2$ leave it as it is.
+Hence, for a register of top level $u$ and bits $b_1$ and $b_0$ of the levels
+$u - 1$ and $u - 2$,
 
 $$
 \chi( R ) = 2^{-p} \bigl( [ u < L ] \, 2^{-u} + [ u \ge 2 ] ( 1 - b_1 ) \,
@@ -2598,8 +2598,8 @@ the events of the different registers are disjoint. (ii) Let $D_k$ be what the
 $k$-th distinct item adds to $\hat{n}$; the repetitions of an item change no
 register (Lemma 10.24 (i)) and add 0. Its hash is independent of the registers
 before it, which determine $\mu$; by (i) it adds $1 / \mu$ with probability
-$\mu$ and 0 otherwise, so that $\mathrm{E}[ D_k \mid \text{the registers} ] =
-1$ when $\mu > 0$, while $\mu = 0$ forbids any change, and hence any division.
+$\mu$ and 0 otherwise. Hence $\mathrm{E}[ D_k \mid \text{the registers} ] = 1$
+when $\mu > 0$, while $\mu = 0$ forbids any change, and hence any division.
 Thus $\mathrm{E}[ \hat{n} ] = \sum_k \mathrm{E}[ D_k ] = n$. (iii) The merge
 sets $\hat{n}$ to `estimateFGRA()` of the registers of the union. An item of
 either merged stream is already in them and changes nothing, while an item
@@ -2613,26 +2613,26 @@ left. (iv) Lines 5 to 7 of `insertHash()` and the lookups of the tally are a
 constant number of operations, and `estimate()` returns a member. $\square$
 
 The relative variance of $\hat{n}$ tends to $( 5 / 8 ) \ln 2 / m \approx 0.4332
-/ m$ for a sketch built by insertions alone, i.e., a product of $8 \cdot ( 5 /
-8 ) \ln 2 \approx 3.466$, which [Ertl 2024](Z-bibliography.md#ref-ertl2024)
+/ m$ for a sketch built by insertions only, i.e., a product of $8 \cdot ( 5 / 8
+) \ln 2 \approx 3.466$, which [Ertl 2024](Z-bibliography.md#ref-ertl2024)
 derives (Lemma 18 of his paper) and which we do not prove here. This is 25 per
 cent less than the $4.631$ of maximum likelihood. Ertl also remarks that the
 martingale estimator is optimal for a sketch that is never merged, after
 [Pettie et al. 2021](Z-bibliography.md#ref-pettie2021b); however, it cannot be
 computed from the registers, which is why a merge falls back to the FGRA
 estimate. After a merge, by (iii), the variance of $\hat{n}$ is that of the
-FGRA estimate at the merge plus that of the martingale over the later items; in
+FGRA estimate at the merge plus that of the martingale over the later items. In
 the model of Poisson the latter grows as $0.4332 ( n^2 - n_0^2 ) / m$ from
 $n_0$ to $n$ distinct items, and the sum is therefore at most the $0.6119 n^2 /
 m$ of the FGRA estimate at the end. Furthermore, the estimate is written to the
 files with the registers ([§23.7](23-external.md#sec-23-7)), while a sketch
 read from a file of the first version, which lacks it, restarts from the FGRA
 estimate as after a merge. In the test `sketches.ultraloglog-estimates`, the
-martingale estimate is checked with the other two over the same streams.
-The benchmark `hashing` sets the sketch against the HyperLogLog of
-DataSketches on the build, the estimate and the merge, at the same number of
-registers and at about the same error ([§B.7](B-benchmarks.md#sec-B-7)); its
-ratios go in [Table 10.4](10-set.md#tab-10-4), empty until the campaign.
+martingale estimate is checked with the other two over the same streams. The
+benchmark `hashing` sets the sketch against the HyperLogLog of DataSketches on
+the build, the estimate and the merge, at the same number of registers and at
+about the same error ([§B.7](B-benchmarks.md#sec-B-7)); its ratios go in [Table
+10.4](10-set.md#tab-10-4), empty until the campaign.
 
 <span id="tab-10-4"></span>**Table 10.4.** The time of the HyperLogLog of
 DataSketches (its fastest form of registers) divided by that of

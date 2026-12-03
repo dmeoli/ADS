@@ -362,10 +362,10 @@ the loop reads fewer than $2^{16} / 64 + 1$ words. (iii) A group of $2^\ell$ 1s
 keeps its first place in 64 bits and the offsets of its 1s of rank multiple of
 $2^g$, at most $2^{\ell - g} \le 32$ of them, in 16 bits each. $\square$
 
-On bits spread evenly, a group spans between 3072 and 6144 bits on
-average by the choice of $\ell$, and the scan of line 8 then covers a few
-words; this, and not (ii), is the case for which the inventories are
-designed.
+On bits spread evenly, a group spans between 3072 and 6144 bits on average by
+the choice of $\ell$, and the scan of line 8 then covers a few words; this
+case, rather than the worst one of (ii), is the one for which the inventories
+are designed.
 
 A select is thus (typically) three accesses to the memory and a few words, $O(
 1 )$ time where the 1s are spread evenly. By Lemma 22.5 (iii), a group takes
@@ -387,8 +387,8 @@ worst case. A group that spans less is scanned over fewer than $2^{16} / 64 =
 1024$ words, and usually over a few, as long as the bits are not "clustered".
 Also, a group of at most 32 bits $b$ (below about 1% of them) keeps the place
 of each one, and its select reads no bit at all. These are the trade-offs of
-the practical designs: we find them in the rank9 and the inventories of [Vigna
-2008](Z-bibliography.md#ref-vigna2008), in the darray of [Okanohara and
+the practical designs, which one finds in the rank9 and the inventories of
+[Vigna 2008](Z-bibliography.md#ref-vigna2008), in the darray of [Okanohara and
 Sadakane 2007](Z-bibliography.md#ref-okanohara2007), and in the structures of
 [Gog and Petri 2014](Z-bibliography.md#ref-gog2014a).
 
@@ -397,24 +397,24 @@ constructor (`RankSelect`, the default), once a count of the 1s has fixed their
 shapes (lines 2, 7 and 8 of [Algorithm 22.4](22-succinct.md#alg-22-4)): the
 block that holds the next sample of a value gives its place by its relative
 ranks and a select in its word, while the words of the block are still in the
-registers, so that the words are read twice (by the count and by the pass)
+registers. Hence the words are read twice (by the count and by the pass)
 instead of once for the directory and once for each inventory. Otherwise, we
 build them at the first select of each value (`LazyRankSelect`), by the same
 steps on the blocks of the directory. A structure that only ranks then never
-pays for them; also, a `RankSelectOptions::Selects` asks for the selects of the
+pays for them; also, a `RankSelectOptions::Selects` chooses the selects of the
 1s, of the 0s, of both or of neither. We remark that the samples, one every
 $2^g$ bits $b$ and hence one every 96 to 192 bits of the vector for each value
-on average, cost a select in a word each, which no pass can spare: this is the
+on average, cost a select in a word each, which no pass can spare. This is the
 price of the select in $O( 1 )$ by three accesses to memory, whereas the flat
-directory of [Kurpicz 2022](Z-bibliography.md#ref-kurpicz2022) samples one 1
-in 8192, i.e., the block of its rank directory that holds it, and searches its
+directory of [Kurpicz 2022](Z-bibliography.md#ref-kurpicz2022) samples one 1 in
+8192, i.e., the block of its rank directory that holds it, and searches its
 entries at each select. Note that the first call of the lazy form builds an
 inventory once, whichever thread calls it, with `std::call_once` and a flag
-read with acquire semantics before it, and a copy keeps the inventories already
-built. Also, the lazy form may cost the select 10 to 15%, since the load of
-the flag with acquire semantics makes the compiler read the fields of the
-inventory again at each query, whereas the eager form (the template parameter
-`Lazy` false) keeps them in plain fields.
+read with acquire semantics before it; a copy keeps the inventories already
+built. Also, the lazy form may cost the select 10 to 15%, since the load of the
+flag with acquire semantics makes the compiler read the fields of the inventory
+again at each query, whereas the eager form (the template parameter `Lazy`
+false) keeps them in plain fields.
 
 ## 22.4 Compact, interleaved and tiny directories {#sec-22-4}
 
@@ -501,8 +501,8 @@ $$
 
 and then corrects the guess a line at a time by the counts of the lines
 (hopefully a step or two where the bits $b$ are spread evenly, but
-$\ell_{j+1} - \ell_j$ in the worst case). It ends in the line by the sums of its words and
-`selectInWord()` ([Algorithm 22.7](22-succinct.md#alg-22-7)).
+$\ell_{j+1} - \ell_j$ in the worst case). It ends in the line by the sums of
+its words and `selectInWord()` ([Algorithm 22.7](22-succinct.md#alg-22-7)).
 
 <span id="alg-22-7"></span>**Algorithm 22.7.** The rank and the select of
 `InterleavedRankSelect`

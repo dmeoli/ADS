@@ -2092,22 +2092,22 @@ Boost offers no prefetch of the group of a hash.
 `PositionIndex` maps the address of an object to its position, of 32 bits (the
 type `Position`), in a vector that holds it (e.g., the constraints or the
 variables of a model), whose positions change when some of them are erased. It
-is a `FlatHashTable` from the address to the position, with the hash of ADS,
-so that `find()`, `insert()` and `erase()` cost what they cost there. Its
-`NONE` is the position of an absent key, `contains()` checks whether an
-address is indexed, and `assign( v )` indexes an entire vector of pointers,
-$v[ i ]$ at the position $i$. Besides the operations of a dictionary,
-`renumber( E )` takes the sorted positions $E$ just erased from the vector. In
-one pass over the table, it drops the objects that were there and moves each
-other position $p$ to $p - \mathrm{rank}( p )$, where
-$\mathrm{rank}( p ) = | \{ e \in E : e < p \} |$ ([Algorithm
-7.12](07-dictionary.md#alg-7-12), [Figure 7.12](07-dictionary.md#fig-7-12)).
-In a bit vector of $E$, the count $\mathrm{rank}( p )$ is that of the erased
-positions before the word of 64 bits of $p$ plus the population count of the
-bits of that word below $p$, in $O( 1 )$ time and with no branch ([Jacobson
+is a `FlatHashTable` from the address to the position, with the hash of ADS, so
+that `find()`, `insert()` and `erase()` cost what they cost there. Its `NONE`
+is the position of an absent key, `contains()` checks whether an address is
+indexed, and `assign( v )` indexes an entire vector of pointers, $v[ i ]$ at
+the position $i$. Besides the operations of a dictionary, `renumber( E )` takes
+the sorted positions $E$ just erased from the vector. In one pass over the
+table, it drops the objects that were there. It also moves each other position
+$p$ to $p - \mathrm{rank}( p )$, where $\mathrm{rank}( p ) = | \{ e \in E : e <
+p \} |$ ([Algorithm 7.12](07-dictionary.md#alg-7-12), [Figure
+7.12](07-dictionary.md#fig-7-12)). In a bit vector of $E$, the count
+$\mathrm{rank}( p )$ is that of the erased positions before the word of 64 bits
+of $p$ plus the population count of the bits of that word below $p$, in $O( 1
+)$ time and with no branch ([Jacobson
 1989](Z-bibliography.md#ref-jacobson1989); cf. [Chapter
-22](22-succinct.md#ch-22)), and a position past the largest erased one moves
-by $| E |$. Since each word and its count sit side by side, a rank costs one
+22](22-succinct.md#ch-22)), and a position past the largest erased one moves by
+$| E |$. Since each word and its count sit side by side, a rank costs one
 access to the memory; the keys of the erased positions are gathered on the way
 and removed afterwards.
 
@@ -2144,20 +2144,20 @@ handles are the positions of its items, e.g., an `ObservableArray` of pointers
 ([§1.15.1](01-introduction.md#sec-1-15-1)), it follows the vector with no code
 between the two. `BulkErased` of the positions $E$, which `erase_bulk( E )` of
 the array sends, is `renumber( E )`, on a copy of $E$ sorted and with no
-repetition when $E$ is not strictly increasing; `Inserted` and `Assigned` of a
+repetition when $E$ is not strictly increasing. `Inserted` and `Assigned` of a
 pointer at the position $h$ insert it at $h$; `Erased`, and the pointer before
 an `Assigned`, remove the pointer only if it is still at $h$; and `Cleared`
 empties the index. The last rule keeps the index exact under the net events of
 a batch, whose handles come in the order of their first events rather than in
-that of the changes: if a pointer leaves the position $h$ for $h'$ within a
+that of the changes. If a pointer leaves the position $h$ for $h'$ within a
 run, the insertion at $h'$ may come before or after the removal at $h$, and in
-both orders the pointer ends at $h'$, since the removal finds it at $h' \ne
-h$ or is followed by the insertion. `Rebuilt` carries no position, so that
-after `assign()` of the array the index is built again by its own `assign()`.
-An erasure must not throw, and the scratch of `renumber()` comes from the
+both orders the pointer ends at $h'$, since the removal finds it at $h' \ne h$
+or is followed by the insertion. `Rebuilt` carries no position, so that after
+`assign()` of the array the index is built again by its own `assign()`. An
+erasure must not throw, and the scratch of `renumber()` comes from the
 allocator; hence, a failure of the memory there ends the program. An index that
-is not attached runs none of this code. The rules give the following result,
-on which an index attached to an array may rely.
+is not attached runs none of this code. The rules give the following result, on
+which an index attached to an array may rely.
 
 <span id="lem-7-20"></span>**Lemma 7.20.** *Let a `PositionIndex` be
 attached to an `ObservableArray` of pointers, let it index the array exactly
@@ -2167,30 +2167,29 @@ sees. Then the index indexes the array exactly after each event that it
 receives other than `Rebuilt`, whether the events come one by one or as the
 net events of a run of a batch.*
 
-*Proof.* One by one, each event mirrors its change: `Inserted` and
-`Assigned` give the pointer written the position $h$ (an `insert()` replaces
-the position of a key already there), `Erased` and `Assigned` remove the
-pointer taken away, which is at $h$ by the hypothesis, `Cleared` empties the
-index, and `BulkErased` is `renumber()`, exact by [Lemma
-7.19](07-dictionary.md#lem-7-19). A run of a batch holds no global event,
-since those bound the runs, and by [Lemma 1.15](01-introduction.md#lem-1-15)
-its net events take the array from the state at the start of the run to the
-state at its end, one event per position $h$ changed, with the pointer $a_h$
-there at the start (if any) and the pointer $b_h$ there at the end (if any).
-Let $q$ be a pointer of either state. If $q$ is at no position at the end, it
-was at some $h$ at the start, and only the event of $h$ concerns it, which
-finds it at $h$ and removes it. If $q$ is at $h'$ at the end, the event of
-$h'$ gives it the position $h'$; if $q$ was at $h \ne h'$ at the start, the
-event of $h$ removes it only if it is still at $h$, i.e., only if it comes
-before the event of $h'$, which then sets it again. In every order of the
-events $q$ ends at $h'$, and no other key is left. $\square$
+*Proof.* One by one, each event mirrors its change: `Inserted` and `Assigned`
+give the pointer written the position $h$ (an `insert()` replaces the position
+of a key already there), `Erased` and `Assigned` remove the pointer taken away,
+which is at $h$ by the hypothesis, `Cleared` empties the index, and
+`BulkErased` is `renumber()`, exact by [Lemma 7.19](07-dictionary.md#lem-7-19).
+A run of a batch holds no global event, since those bound the runs. By [Lemma
+1.15](01-introduction.md#lem-1-15) its net events take the array from the state
+at the start of the run to the state at its end, one event per position $h$
+changed, with the pointer $a_h$ there at the start (if any) and the pointer
+$b_h$ there at the end (if any). Let $q$ be a pointer of either state. If $q$
+is at no position at the end, it was at some $h$ at the start, and only the
+event of $h$ concerns it, which finds it at $h$ and removes it. If $q$ is at
+$h'$ at the end, the event of $h'$ gives it the position $h'$; if $q$ was at $h
+\ne h'$ at the start, the event of $h$ removes it only if it is still at $h$,
+i.e., only if it comes before the event of $h'$, which then sets it again. In
+every order of the events $q$ ends at $h'$, and no other key is left. $\square$
 
-The hypothesis on distinct pointers is sufficient, not necessary. A swap
-made by two `set()` outside a batch passes through a state with a pointer
-twice, and yet the index ends exact, since the removal of the second
-`Assigned` finds the pointer moved and leaves it; an array that keeps a
-pointer at two positions, instead, cannot be indexed at all, since the index
-gives one position to each key.
+The hypothesis on distinct pointers is sufficient, not necessary. A swap made
+by two `set()` outside a batch passes through a state with a pointer twice, and
+yet the index ends exact, since the removal of the second `Assigned` finds the
+pointer moved and leaves it. An array that keeps a pointer at two positions,
+instead, cannot be indexed at all, since the index gives one position to each
+key.
 
 We declare `PositionIndex` as follows.
 
