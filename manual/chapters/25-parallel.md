@@ -322,7 +322,11 @@ class ThreadPool
 where $p = 0$ stands for the hardware threads of the machine, and `spin`
 and `maxSpin` are the least and the most time, in nanoseconds, during
 which an idle thread looks for work before it sleeps (`ThreadPool( p , 0 ,
-0 )` has workers that sleep at once).
+0 )` has workers that sleep at once). A constructor that cannot start one of
+its threads (e.g., when their stacks exceed a limit of the address space)
+stops and joins those it has started, and then throws the exception of
+`std::thread`, so that the caller sees the failure and no thread outlives
+the pool.
 
 <span id="alg-25-2"></span>**Algorithm 25.2.** The `bulk()` of `ThreadPool`:
 a job of tokens on the deques of Chase and Lev.

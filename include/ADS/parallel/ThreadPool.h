@@ -158,6 +158,8 @@ class ThreadPool
  /// for between `spin` and `maxSpin` ns, after the gaps they saw, before
  /// they sleep (`maxSpin` raised to `spin` if below it)
  /// \pre \f$ p \ge 1 \f$ once the hardware threads are counted
+ /// \throw the exception of std::thread if a thread cannot start, after
+ /// the threads started have been stopped and joined
  explicit ThreadPool( std::size_t p = 0 , std::int64_t spin = 2000000 ,
 		      std::int64_t maxSpin = 200000000 );
  /// no copy, since the workers hold the address of the pool
@@ -303,6 +305,10 @@ class ThreadPool
  /// the loop of the worker s
  void loop( std::size_t s );
 
+ /// stops the workers started, which first finish their tasks, and joins
+ /// them: the destructor, and a constructor that could not start them all
+ void stop( void ) noexcept;
+
  /// looks for a task by `ready()` from `t0` on for `budget` ns, pausing
  /// ever longer between the looks; false if none was found
  template< class P >
@@ -327,7 +333,7 @@ class ThreadPool
  std::vector< std::unique_ptr< Slot > > f_slot;  ///< one per thread
  std::vector< std::thread > f_thread;            ///< the workers
  EventCount f_event;                             ///< where the idle ones sleep
- std::atomic< bool > f_stop{ false };            ///< set by the destructor
+ std::atomic< bool > f_stop{ false };            ///< set by stop()
  std::mutex f_master;                            ///< the slot of the caller
  std::int64_t f_spin;                            ///< least ns of looking
  std::int64_t f_maxSpin;                         ///< most ns of looking
