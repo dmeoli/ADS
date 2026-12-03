@@ -93,6 +93,9 @@ struct Emptied
  bool operator==( const Emptied & ) const = default;
  };
 
+// the effects of an event of the structure itself, read by the subjects
+static_assert( mod::effects_of< Emptied > == mod::effect::shrinks );
+
 /// the value of a counter changed
 using Tick = mod::Assigned< int , long long >;
 
