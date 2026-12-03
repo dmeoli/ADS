@@ -1014,6 +1014,7 @@ using ADS::mod::Shifted;
 using ADS::mod::SubjectMember;
 using ADS::mod::Supply;
 using ADS::mod::Unwrap;
+using ADS::mod::UnwrapAt;
 using ADS::mod::Upper;
 using ADS::mod::Value;
 using ADS::mod::Via;

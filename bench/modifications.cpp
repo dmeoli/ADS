@@ -34,7 +34,12 @@
  *   Static 1"), the same at the depth two through a bare middle block
  *   ("Relay depth 2 Static 1"), and with one observer attached at run time
  *   to the array alone ("Dynamic 1") and to the outer structure ("Relay
- *   Dynamic 1"), the last two also in batches of 256;
+ *   Dynamic 1"), the last two also in batches of 256; on the case "rows",
+ *   set() of n random values of a grid of 64 rows, each an inner block with
+ *   an observer of its own, attached to its row ("Relay per block 64",
+ *   each change told to the observer of its row alone) or to the grid
+ *   through UnwrapAt, each change told to the 64 of them ("Relay UnwrapAt
+ *   64");
  * - modifications steps, n calls of a step of an algorithm that tells each
  *   (an event per call, as the expansions of a search told to a monitor),
  *   with no observer ("NoObservers", "Static<>"), whose code must be that
@@ -739,6 +744,104 @@ struct Alone
  [[nodiscard]] std::uint64_t sum( void ) const { return( o.h ); }
  };
 
+/// the tag of the rows of a grid, an array of inner blocks
+struct Rows
+{
+ static constexpr bool indexed = true;
+ };
+
+/// the events of a grid of 64 rows, its inner blocks
+using GridEvents = mod::inner_t< Rows , ArrayEvents >;
+
+/// an observer of one row, which adds up its values
+struct RowSum
+{
+ std::uint64_t h = 0;
+ void on( const mod::Assigned< std::size_t , long long > & e ) {
+  h += std::uint64_t( e.to );
+  }
+ };
+
+/// an observer of all the rows, which adds up the values of its own row
+/// (it is told those of every row, with their index, and keeps one)
+struct RowFilter
+{
+ std::size_t mine = 0;
+ std::uint64_t h = 0;
+ void on( const mod::Assigned< std::size_t , long long > & e ,
+	  std::size_t at ) {
+  if( at == mine )
+   h += std::uint64_t( e.to );
+  }
+ };
+
+/// a grid of 64 rows of n / 64 values, a dynamic subject, and 64 observers,
+/// one per row: attached to their rows (by attachAt()) when `per`, else to
+/// the grid, each told every row with its index (by UnwrapAt)
+template< bool per >
+struct Rowed
+{
+ using S = Dynamic<>::bind< GridEvents >;  ///< the subject
+ using O = std::conditional_t< per , RowSum , RowFilter >;
+ std::array< O , 64 > o{};  ///< the observers
+ S s;                      ///< the subject
+ std::vector< ObservableArray< long long , Relay< S , Rows > > > a;  ///< rows
+
+ explicit Rowed( std::size_t n ) {
+  a.reserve( 64 );
+  for( std::size_t i = 0 ; i < 64 ; ++i ) {
+   auto l = mod::link( s , i );
+   a.emplace_back( std::max< std::size_t >( n / 64 , 1 ) , 0 , l );
+   if constexpr( per )
+    s.attachAt< Rows >( i , o[ i ] );
+   else {
+    o[ i ].mine = i;
+    s.attachVia< mod::UnwrapAt< Rows > >( o[ i ] );
+    }
+   }
+  }
+
+ /// what the observers were told
+ [[nodiscard]] std::uint64_t sum( void ) const {
+  std::uint64_t x = 0;
+  for( const auto & y : o )
+   x += y.h;
+  return( x );
+  }
+ };
+
+/// the cells of the rows: set() of n random values of a grid of 64 rows,
+/// each with an observer of its own, attached to its row or to the grid
+void rows( std::size_t n , int r , unsigned seed )
+{
+ std::mt19937_64 g( seed + 14 );
+ std::vector< long long > X( n );
+ std::vector< std::size_t > R( n ) , C( n );
+ const std::size_t w = std::max< std::size_t >( n / 64 , 1 );
+ for( std::size_t j = 0 ; j < n ; ++j ) {
+  X[ j ] = static_cast< long long >( g() % 1000000 );
+  R[ j ] = std::size_t( g() % 64 );
+  C[ j ] = std::size_t( g() % w );
+  }
+ auto time = [ & ]< class T >( std::type_identity< T > ) {
+  return( ADS::bench::median(
+    [ & ]( void ) { return( std::make_unique< T >( n ) ); } ,
+    [ & ]( auto & h ) {
+     for( std::size_t j = 0 ; j < n ; ++j )
+      h->a[ R[ j ] ].set( C[ j ] , X[ j ] );
+     ADS::bench::sink = h->sum();
+     } ,
+    r , n ) );
+  };
+ for( const char * who : { "Relay per block 64" , "Relay per block 64 A/A" } )
+  if( ! ADS::bench::skip( who ) )
+   ADS::bench::print( "modifications relay" , "rows" , n , who ,
+		      time( std::type_identity< Rowed< true > >() ) );
+ if( ! ADS::bench::skip( "Relay UnwrapAt 64" ) )
+  ADS::bench::print( "modifications relay" , "rows" , n , "Relay UnwrapAt 64" ,
+		     time( std::type_identity< Rowed< false > >() ) );
+ }
+
 /// the cells of the relays: set() of n random indices of an array that is
 /// the inner block of an outer structure, against the array alone, one
 /// change at a time or in batches of 256 (b)
@@ -974,6 +1077,7 @@ int main( int argc , char ** argv )
   dictionary( n , o.runs , o.seed );
   channels( n , o.runs , o.seed );
   relays( n , o.runs , o.seed );
+  rows( n , o.runs , o.seed );
   steps( n , o.runs , o.seed );
 #if defined( ADS_BENCH_MIRROR )
   mirror( n , o.runs , o.seed );
