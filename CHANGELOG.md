@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `bench-modifications`, the workload `relay` of `bench/zerocost.py`, whose
   code the job bench of the CI compares with that of a plain vector by its
   new options `--only`, `--asm` and `--strict`, the exports in the module
-  `ads.advanced`, section 1.13.1, Figure 1.9, Algorithm 1.8 and Lemmas 1.17
+  `ads.advanced`, section 1.13.1, Figure 1.11, Algorithm 1.8 and Lemmas 1.17
   to 1.19 of the manual (the later lemmas, algorithms and formulae of
   chapter 1 renumbered), and the tree of blocks in the theory of the
   modifications

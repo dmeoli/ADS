@@ -2629,10 +2629,10 @@ of the outer subject. Hence, an emission that nobody wants costs that test
 more than on the outer structure. The cells `modifications relay` of
 [§B.1](B-benchmarks.md#sec-B-1) time an emission through a relay at the depths
 one and two against a direct one and against `NoObservers`. [Figure
-1.9](01-introduction.md#fig-1-9) shows a tree of depth two, and [Algorithm
+1.11](01-introduction.md#fig-1-11) shows a tree of depth two, and [Algorithm
 1.8](01-introduction.md#alg-1-8) gives the emission and the coalescing.
 
-![Figure 1.9. A tree of blocks: a region owns a model (tag `Zone`) and a graph (tag `Arcs`), and the model owns an array (tag `Cells`) and three rows (the array of blocks of tag `Rows`, told apart by `at`); `set(1, 5)` of the array emits $e$, which goes up as `Inner< Cells , e >` to the model (in orange) and as `Inner< Zone , Inner< Cells , e > >` to the region (in violet). The observers $o_1$ of the array and $o_2$ of the model are told at once, while $o_3$, an observer of the root, gets the net effect at the close of a batch, if one is open.](../figures/intro-blocks.svg){#fig-1-9}
+![Figure 1.11. A tree of blocks: a region owns a model (tag `Zone`) and a graph (tag `Arcs`), and the model owns an array (tag `Cells`) and three rows (the array of blocks of tag `Rows`, told apart by `at`); `set(1, 5)` of the array emits $e$, which goes up as `Inner< Cells , e >` to the model (in orange) and as `Inner< Zone , Inner< Cells , e > >` to the region (in violet). The observers $o_1$ of the array and $o_2$ of the model are told at once, while $o_3$, an observer of the root, gets the net effect at the close of a batch, if one is open.](../figures/intro-blocks.svg){#fig-1-11}
 
 Relays compose, since the subject of a block of depth $k$ is the outer subject
 of its inner blocks; an event emitted at the depth $d$ is thus wrapped once per
