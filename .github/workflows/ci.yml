@@ -792,7 +792,7 @@ jobs:
                 -Iinclude -isystem "$RUNNER_TEMP/ods/cpp" -o asan-$b \
                 bench/$b.cpp
           done
-          export ASAN_OPTIONS=detect_leaks=0
+          export ASAN_OPTIONS=detect_leaks=0:handle_abort=1
           ./asan-ssets -r 1 500 > /dev/null
           ./asan-ods -r 1 lists 300 > /dev/null
           ./asan-ods -r 1 hash 500 > /dev/null

@@ -108,6 +108,15 @@ patch -p1; each one is described in the @file comment of bench/ods.cpp.
  			blocks.add(i, block);
 --- a/BTree.h
 +++ b/BTree.h
+@@ -46,7 +46,7 @@
+ 		array<T> keys;
+ 		array<int> children;
+ 	public:
+-		Node(BTree *t) : keys(t->b), children(t->b+1) {
++		Node(BTree *t) : keys(t->b, t->null), children(t->b+1) {
+ 			this->t = t;
+ 			std::fill_n(children+0, t->b+1, -1);
+ 			id = t->bs.placeBlock(this);
 @@ -182,7 +182,7 @@
  		Node *w = bs.readBlock(u->children[i]);
  		if (w->size() < B-1) {  // underflow at w
