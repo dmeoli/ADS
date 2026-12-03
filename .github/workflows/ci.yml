@@ -704,7 +704,9 @@ jobs:
   # those of the solve from scratch prints -1 and fails the job, each
   # problem, the warm start of abLEMON and the cells of the index and of the
   # coalescing must be there, a structure must run alone as bench/run.sh
-  # runs it, and bench/summary.py --crossover must tabulate the cells
+  # runs it, and bench/summary.py --crossover must tabulate the cells; and
+  # the shortest paths of bench-graphs on the heaps with the counts of the
+  # working-set bound, whose rows must be there and whose heaps must agree
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -790,6 +792,15 @@ jobs:
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' make.tsv
           grep -qP '^resolve mcf\t' make.tsv
+      - name: Dijkstra on the heaps and the working-set bound of bench-graphs
+        run: |
+          cmake --build build --target bench-graphs
+          ADS_GRAPHS=dijkstra,wsbound build/bench-graphs -r 1 2000 \
+            > graphs.tsv 2> graphs.err
+          awk -F'\t' '$4 == "ADS StaticGraph WorkingSetHeap" { n++ }
+                      END { exit n == 0 }' graphs.tsv
+          grep -qP '^wsbound:count\t' graphs.tsv
+          ! grep 'differs' graphs.err
 
   # the parallel benchmark, on OpenMP and oneTBB, by CMake and by the
   # makefile, with FAST-BCC of its authors (its sources at a fixed commit,
