@@ -113,7 +113,13 @@
  *      doi:10.1145/2384616.2384686
  * \see A. Neumaier, Rundungsfehleranalyse einiger Verfahren zur Summation
  *      endlicher Summen, Zeitschrift für Angewandte Mathematik und Mechanik
- *      54(1), 39-51, 1974, doi:10.1002/zamm.19740540106
+ *      54(1), 39-51, 1974, doi:10.1002/zamm.19740540106 * \see M. Budiu, T. Chajed, F. McSherry, L. Ryzhyk, V. Tannen, DBSP:
+ *      automatic incremental view maintenance for rich query languages,
+ *      Proceedings of the VLDB Endowment 16(7), 1601-1614, 2023,
+ *      doi:10.14778/3587136.3587137
+ * \see G. H. Cooper, S. Krishnamurthi, Embedding dynamic dataflow in a
+ *      call-by-value language, Proceedings of ESOP, LNCS 3924, 294-308,
+ *      2006, doi:10.1007/11693024_20
  * \see M. A. Hammer, K. Y. Phang, M. Hicks, J. S. Foster, Adapton:
  *      composable, demand-driven incremental computation, Proceedings of
  *      PLDI, 156-166, 2014, doi:10.1145/2594291.2594324
@@ -1376,24 +1382,23 @@ struct coalesce_traits
 
  /// the net effect of the events \f$ B \f$, in \f$ O( |B| ) \f$ expected
  /// time
- ///
- /// In pseudocode (beyond the book), on a list with events of inner
+ /// /// In pseudocode (beyond the book), on a list with events of inner
  /// blocks, with \f$ \beta( x ) \f$ the block of the event \f$ x \f$ (its
  /// tag and its index, \f$ \sigma \f$ for an event of the structure
- /// itself) and \f$ \mathrm{plain} \f$ the rule of the events of one
- /// block:
+ /// itself), \f$ \mathrm{plain} \f$ the rule of the events of one block
+ /// and \f$ h \f$ whether a block has translators:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{coalesceBlocks}( B ) \cr
  /// 2 & \quad i \gets \text{the position of the last } \mathrm{Cleared}
  ///     \text{ or } \mathrm{Rebuilt} \text{ of } \sigma \text{ in } B
- ///     \text{, } 0 \text{ if none} \cr
- /// 3 & \quad \textbf{for}\ k \gets i\ \textbf{to}\ |B| - 1
- ///     \ \textbf{do}\ \text{append } B_k \text{ to the list }
- ///     B_{\beta( B_k )} \text{, made at its first event} \cr
- /// 4 & \quad C \gets \emptyset \cr
- /// 5 & \quad \textbf{foreach}\ \text{block } b \text{, by its first event}
- ///     \ \textbf{do} \cr
+ ///     \text{, } 0 \text{ if none} \cr /// 3 & \quad \textbf{foreach}\ k \text{ with } \beta( B_k ) \ne \sigma
+ ///     \text{ or } k \ge i\ \textbf{do}\ \text{append } k \text{ to }
+ ///     B_{\beta( B_k )} \text{, numbered at its first event} \cr
+ /// 4 & \quad C \gets \emptyset;\ \text{order the positions by block, by one
+ ///     counting sort} \cr
+ /// 5 & \quad \textbf{foreach}\ \text{block } b \text{, by its first event
+ ///     (the inner ones first if } h \text{)}\ \textbf{do} \cr
  /// 6 & \qquad \textbf{if}\ b = \sigma\ \textbf{then}
  ///     \ C \gets C \cdot \mathrm{plain}( B_b ) \cr
  /// 7 & \qquad \textbf{else}\ C \gets C \cdot \mathrm{Inner}( b ,

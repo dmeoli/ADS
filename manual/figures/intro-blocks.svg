@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="510.3pt" height="153.1pt" viewBox="0 0 510.3 153.1">
+<svg xmlns="http://www.w3.org/2000/svg" width="510.3pt" height="170.1pt" viewBox="0 0 510.3 170.1">
 <defs>
 <marker id="hp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7030A0"/></marker>
 <marker id="ha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#A0502F"/></marker>
@@ -45,4 +45,8 @@
 <text x="96.39" y="146.17" text-anchor="middle" font-family="Latin Modern Mono, monospace" font-size="8" fill="#929292">at once</text>
 <text x="249.48" y="95.14" text-anchor="middle" font-family="Latin Modern Mono, monospace" font-size="8" fill="#929292">at once</text>
 <text x="355.79" y="25.68" text-anchor="start" font-family="Latin Modern Mono, monospace" font-size="8" fill="#929292">at the close of a batch</text>
+<line x1="255.15" y1="161.59" x2="255.15" y2="133.25" stroke="#A5A5A5" stroke-width="0.8" stroke-dasharray="3,2"/>
+<circle cx="255.15" cy="161.59" r="10.63" fill="#7030A0"/>
+<text x="255.15" y="165.09" text-anchor="middle" font-family="Latin Modern Roman, serif" font-style="italic" font-size="10" fill="#ffffff">o₄</text>
+<text x="270.74" y="164.59" text-anchor="start" font-family="Latin Modern Mono, monospace" font-size="8" fill="#929292">attachAt&lt;Rows&gt;(1): row 1 alone</text>
 </svg>

@@ -37,6 +37,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to 1.19 of the manual (the later lemmas, algorithms and formulae of
   chapter 1 renumbered), and the tree of blocks in the theory of the
   modifications
+- the observers of one inner block, attached through the root by its tag
+  and its index (`attachAt< Tag >( i , o )`, `attachAtVia()`,
+  `detachAt()`, `attachedAt()`), kept by the root in a table of slots by
+  index (`BlockSlots`), so that an event of a block reaches the observers
+  of that block alone by one probe, at once and as the net effect of the
+  block at the close of a batch; `mod::UnwrapAt< Tag >`, the adapter that
+  gives each event of a block with its index, `o.on( e , at )`; the
+  liveness of a block at any depth by one load of the word of the root
+  (`rootWord()`, the masks of the dynamic observers and of those of the
+  blocks) with the static observers on the path decided at compile time;
+  the order by height at the close of a batch, the inner blocks before the
+  structure itself, when a block has translators (the glitch-free order of
+  FrTime of Cooper and Krishnamurthi); the tests
+  `engineered_blocks.mod-tree-per-block` and `engineered_blocks.mod-tree-live`,
+  the cells `rows` of `modifications relay`, and DBSP of Budiu et al. and
+  FrTime in the bibliography
 - `DynamicTranslator< Base , S , Fallback , R... >` and `translator()` of
   `Modification.h`, the translator of the objects of a hierarchy of classes
   with a virtual base (e.g., the changes of another library) into the
@@ -683,6 +699,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- a batch collects only the events that someone wants when they are
+  emitted (`Subject::emit()` tests `live()` inside a batch too), so that
+  an event that nobody wants is never built, wrapped or stored, and
+  `SubjectMember::wants()` is true inside a batch only for the kinds that
+  someone wants; a `Cleared` or a `Rebuilt` of a structure with inner
+  blocks drops only its own events before it in a batch, and keeps those
+  of its blocks, which an observer of a block alone would otherwise lose;
+  the coalescing per block puts the events in the order of their blocks by
+  one counting sort, reuses one vector per tag and copies a block of one
+  event as it is
 - `Static<>`, the static policy with no observer, binds the subject of
   `NoObservers`, which holds no member (no buffer, no counter of the
   revisions), since nobody may listen to it

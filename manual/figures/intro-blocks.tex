@@ -2,7 +2,8 @@
 % model and a graph, the model owns an array and three rows; set(1, 5) of
 % the array goes up through the relays to the root, wrapped once per level,
 % while the observers of the array and of the model are told at once and
-% that of the region at the close of its batch.
+% that of the region at the close of its batch; o4, attached through the
+% root to the row 1, gets the events of that row alone.
 % Build: make figures (in ../build).
 \documentclass[border=4pt]{standalone}
 \usepackage[T1]{fontenc}
@@ -60,5 +61,10 @@
   \node[index,anchor=north] at ($(o2.south)+(0,-1.5mm)$) {at once};
   \node[index,anchor=west] at ($(o3.east)+(1.5mm,0)$)
     {at the close of a batch};
+  % an observer of one block, attached through the root
+  \node[vertex-touched] (o4) at (-10mm,-49mm) {$o_4$};
+  \draw[guide] (o4) -- (r1);
+  \node[index,anchor=west] at ($(o4.east)+(1.5mm,0)$)
+    {attachAt$\langle$Rows$\rangle$(1): row 1 alone};
 \end{tikzpicture}
 \end{document}

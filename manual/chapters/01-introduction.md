@@ -2624,16 +2624,19 @@ one whose static observer wants none of the events of the array, and one whose
 dynamic subject declares none of them. Otherwise the subject of the block holds
 a pointer to the outer subject, the index (if any), the static observers of `P`
 and the count of the mutes of the block. A mutator then tests `live< E >()` of
-the relay, i.e., that of the observers of `P` and `live< Inner< Tag , E > >()`
-of the outer subject. Hence, an emission that nobody wants costs that test
-(since the outer test is a constant or a mask), i.e., one load of a pointer
-more than on the outer structure. The cells `modifications relay` of
-[§B.1](B-benchmarks.md#sec-B-1) time an emission through a relay at the depths
-one and two against a direct one and against `NoObservers`. [Figure
-1.11](01-introduction.md#fig-1-11) shows a tree of depth two, and [Algorithm
-1.8](01-introduction.md#alg-1-8) gives the emission and the coalescing.
+the relay. The static observers on the path from the block to the root are
+decided at compile time (an observer with no mask that never leaves wants $E$
+always, one with no `on()` for it never), while those attached at run time to
+the root, or to a block through the root (see below), are the bits of one word
+of the root, whose address each relay keeps; hence, at any depth, an emission
+that nobody wants costs one load of that word and a test of a bit. The cells
+`modifications relay` of [§B.1](B-benchmarks.md#sec-B-1) time an emission
+through a relay at the depths one and two against a direct one and against
+`NoObservers`. [Figure 1.11](01-introduction.md#fig-1-11) shows a tree of depth
+two, and [Algorithm 1.8](01-introduction.md#alg-1-8) gives the emission and the
+coalescing.
 
-![Figure 1.11. A tree of blocks: a region owns a model (tag `Zone`) and a graph (tag `Arcs`), and the model owns an array (tag `Cells`) and three rows (the array of blocks of tag `Rows`, told apart by `at`); `set(1, 5)` of the array emits $e$, which goes up as `Inner< Cells , e >` to the model (in orange) and as `Inner< Zone , Inner< Cells , e > >` to the region (in violet). The observers $o_1$ of the array and $o_2$ of the model are told at once, while $o_3$, an observer of the root, gets the net effect at the close of a batch, if one is open.](../figures/intro-blocks.svg){#fig-1-11}
+![Figure 1.11. A tree of blocks: a region owns a model (tag `Zone`) and a graph (tag `Arcs`), and the model owns an array (tag `Cells`) and three rows (the array of blocks of tag `Rows`, told apart by `at`); `set(1, 5)` of the array emits $e$, which goes up as `Inner< Cells , e >` to the model (in orange) and as `Inner< Zone , Inner< Cells , e > >` to the region (in violet). The observers $o_1$ of the array and $o_2$ of the model are told at once, while $o_3$, an observer of the root, gets the net effect at the close of a batch, if one is open; $o_4$, attached through the root to the row 1 by `attachAt< Rows >( 1 , o4 )`, gets the events of that row alone.](../figures/intro-blocks.svg){#fig-1-11}
 
 Relays compose, since the subject of a block of depth $k$ is the outer subject
 of its inner blocks; an event emitted at the depth $d$ is thus wrapped once per
@@ -2644,17 +2647,31 @@ subject, and therefore those of the root, whose depth counts the batches open
 at any level of the tree. A batch opened on an inner block, on the root or on a
 level in between is hence a batch of the root, and the batches nest at whatever
 levels they are opened; a channel over several structures of one tree counts as
-several batches of its root. At the close of the outermost batch the root
-coalesces what it collected *per block*. First, it drops the events before its
-last `Cleared` or `Rebuilt` (anything may have changed, the blocks too). Then
-it coalesces its events by (1.15), and the events of each block, by its tag and
-its index, by `coalesce_traits` of the list of that block, i.e., of the list of
-the `E` such that the root declares `Inner< Tag , E >` (the block of a block
-recursively). This list is that of the inner structure when the root declares
+several batches of its root. A batch collects only the events that someone
+wants when they are emitted, which is safe since nobody attaches inside a batch
+and an observer that leaves only shrinks the masks; hence, an event of a block
+that nobody wants is never built, wrapped or stored. At the close of the
+outermost batch the root coalesces what it collected *per block*. First, it
+drops its own events before its last `Cleared` or `Rebuilt`, while it keeps
+those of the blocks: such an event of the root says nothing of the state of its
+blocks (a structure that empties its blocks tells it through them, as their
+`Cleared`), and an observer of a block that sees none of the events of the root
+would otherwise lose the changes of the block. Then it coalesces its events by
+(1.15), and the events of each block, by its tag and its index, by
+`coalesce_traits` of the list of that block, i.e., of the list of the `E` such
+that the root declares `Inner< Tag , E >` (the block of a block recursively).
+This list is that of the inner structure when the root declares
 `inner_t< Tag , L >` of the whole list $L$, as one can (and typically does);
-the graphs, in particular, then keep their rule. With $B_b$ the events of the
-block $b$ in their order and $\beta$ the order of the blocks by their first
-events in $B$, the net effect is
+the graphs, in particular, then keep their rule. The blocks are put in order by
+one counting sort of the positions of the events (stable, so that each block
+keeps the order of its events), each block is unwrapped into a vector of its
+tag that the next blocks of the tag reuse, and a block of one event is copied
+as it is (dropped if it is a touch), with no coalescing; this is the
+consolidation of a batch by its keys of the incremental view maintenance of
+DBSP ([Budiu et al. 2023](Z-bibliography.md#ref-budiu2023)). With $B_b$ the
+events of the block $b$ in their order and $\beta$ the order of the blocks by
+their first events in $B$ (the inner blocks before those of the root when a
+block has observers of `P`, see below), the net effect is
 
 $$
 C \;=\; \prod_{b \,\in\, \beta} \mathrm{Inner}_b\bigl( \mathrm{coalesce}_{L_b}(
@@ -2680,19 +2697,30 @@ from the root, emitted by `emit( e )` while no block on the path is muted. Then
 event, wrapped in the tags below them, receive it at once and in this order.
 (ii) If no batch is open, each observer of the root that wants
 $\mathrm{Inner}\langle T_1 , \ldots \mathrm{Inner}\langle T_d , e \rangle
-\rangle$ receives it after them; otherwise the root collects it. (iii) If no
-level may want it, no event is built and the change is the code of the plain
-structure.*
+\rangle$ receives it after them, and then each observer attached to the block
+$( T_1 , i_1 )$ that wants $\mathrm{Inner}\langle T_2 , \ldots e \rangle$ (and
+no other observer of a block); otherwise the root collects it, if someone wants
+it. (iii) If no level may want it, no event is built and the change is the code
+of the plain structure; deciding it costs one load of the word of the root and
+the tests of the static observers on the path whose wants are known only at run
+time (none, when they have no mask and never leave).*
 
 *Proof.* `emit( e )` of a relay calls `deliver()` of its static observers,
 which calls those that want $E$, and then, when $\ell_E$ holds, `emit()` of the
 outer subject with `Inner< Tag , E >` (cf. `RelaySubject::emit()` in
 `Modification.h`). By induction on $d$ the event reaches the root wrapped in
 $T_1 , \ldots , T_d$, after the observers of each level, and `Subject::emit()`
-of the root sends it to its observers that want it, or collects it when its
-depth is positive. As for (iii), the mutator tests `listened< E >`, which is
-false at compile time when no observer of `P` wants $E$ and $\ell_E$ is false,
-and `RelayOff` has no member. $\square$
+of the root sends it to its observers that want it, and to the slots of its
+block, found by one probe of the table of the tag $T_1$ at the index $i_1$
+(`BlockSlots::deliver()`), or collects it when its depth is positive and
+`live()` holds. As for (iii), the mutator tests `listened< E >`, which is false
+at compile time when no observer of `P` wants $E$ and $\ell_E$ is false, and
+`RelayOff` has no member; otherwise `RelaySubject::live()` returns true at
+compile time when a static observer on the path wants $E$ always, and else
+reads the bit of $\mathrm{Inner}\langle T_1 , \ldots e \rangle$ in the word of
+the root, which `Subject::reword()` sets to the union of the masks of the
+dynamic observers and of those of the blocks after each attachment, detachment
+and delivery. $\square$
 
 <span id="lem-1-18"></span>**Lemma 1.18.** *Let batches be opened and closed,
 with no exception, at any levels of a tree whose root has the subject of a
@@ -2700,7 +2728,8 @@ policy of `Modification.h`. Then no observer of the root receives an event of
 the batches before the close of the outermost of them. At that close, each
 observer that wants some event of the net effect $C$ of (1.17) receives the
 events of $C$ that it wants, in their order, as one span (or one run per kind),
-between one call of each of its group hooks.*
+between one call of each of its group hooks, and each observer attached to a
+block receives in the same way the events of $C$ of that block, unwrapped.*
 
 *Proof.* `open()` and `close()` of a relay call those of its outer subject;
 hence, by induction on the depth, each batch changes the depth of the root (and
@@ -2710,7 +2739,9 @@ of the root and those relayed, with the spans of the bulk events copied (also
 inside `Inner`). At zero, `flush()` coalesces them by `coalesce_traits` of the
 list of the root, which is (1.17) when the list has events of blocks, and sends
 each observer its events between its group hooks, as for a batch of one
-structure. $\square$
+structure; the events of each block are contiguous in $C$, and
+`BlockSlots::deliverGroup()` gives each run to the slots of its block.
+$\square$
 
 <span id="lem-1-19"></span>**Lemma 1.19.** *Let the state of a structure be
 that of its items together with those of its blocks, let each event change only
@@ -2718,45 +2749,67 @@ the state of its block, and let $B$ be a history of the tree collected by the
 root, whose blocks have traits that satisfy Lemma 1.15. Then $C$ of (1.17) is a
 history that leads from the state of the tree before $B$ to the state after it,
 $\lvert C \rvert \le \lvert B \rvert$, and its blocks follow the order of their
-first events in $B$. Also, $C$ is built in $O( \lvert B \rvert )$ expected time
-plus the time of the traits.*
+first events in $B$ (the inner ones first, when the root orders them by
+height). Also, $C$ is built in $O( \lvert B \rvert )$ expected time plus the
+time of the traits, with a number of allocations that does not depend on the
+number of blocks (but for those of the traits).*
 
-*Proof.* The events after the last `Cleared` or `Rebuilt` of the root start
-from any state, as in Lemma 1.15. The events of two distinct blocks commute,
+*Proof.* The events of the root after its last `Cleared` or `Rebuilt` start
+from any state of the root, as in Lemma 1.15, and by the hypothesis the state
+of the blocks is not part of it. The events of two distinct blocks commute,
 since each reads and writes only the state of its block; hence, $B$ and the
 concatenation of the $B_b$ in any order lead to the same state. By Lemma 1.15,
 each $\mathrm{coalesce}_{L_b}( B_b )$ is a history of the block $b$ from its
 state before $B$ to its state after it, of at most $\lvert B_b \rvert$ events
-(by (1.15) for the root). The blocks are made at their first events, in a
-`FlatHashTable` from the tag and the index to the list of the block, i.e., at
-one probe per event, and the lists are concatenated in the order in which they
-were made. $\square$
+(by (1.15) for the root). The blocks are numbered at their first events, in a
+`FlatHashTable` from the tag and the index to the number, i.e., at one probe
+per event; one counting sort puts the positions in the order of the blocks, and
+the vectors of the tags are reused, so that the allocations are those of the
+table, of the order and of one vector per tag. $\square$
 
 We remark that the order of the blocks is irrelevant only under the hypothesis
 of Lemma 1.19. An observer whose state couples two blocks (e.g., a value of the
 root that the root derives from a value of a block) may thus see the net events
-of the two blocks one after the other. Their order may then differ somewhat
-from the one in which they happened; with no batch open, instead, each event is
-told at once and in its order (Lemma 1.17). Furthermore, the coalescing of a
-block is that of the inner structure only when the root declares all its
+of the two blocks one after the other, not interleaved as they happened. When a
+block has observers of `P` (translators, see below) its relay tells the root so
+at its construction, and the root then puts the inner blocks before its own
+events, i.e., the sources before what is derived from them, which is the order
+by height of the glitch-free propagation of FrTime ([Cooper and Krishnamurthi
+2006](Z-bibliography.md#ref-cooper2006)); with no batch open, each event is
+told at once, the translator first (Lemma 1.17). Furthermore, the coalescing of
+a block is that of the inner structure only when the root declares all its
 events. With a part of them, the default rule of (1.15) applies to that part,
 and it may keep an erasure and an insertion that the rule of the inner
 structure would have merged.
 
-The other mechanisms of the layer follow the root. Outside a batch,
-`emit( e , undo )` of a relay gives the strong guarantee across the levels. If
-an observer of the root throws, the root sends the inverse of the wrapped event
-to its observers already told; then the relay sends the inverse of $e$ to the
-observers of `P` already told and calls the undo of the block, and the
-exception goes on. An exception at the close of a batch goes on after the root
-is closed and its buffer emptied, the changes made (a batch sends its events
-after the changes). A batch of a block abandoned by an exception sends the
-`Rebuilt` of the block, which drops the events of the block collected before
-it; for a block that can go back to its checkpoint, `discard()` drops them from
-the buffer of the root instead, and those of the other blocks stay. Similarly,
-`quiet()` of a block suspends the events of that block, and its end sends the
-`Rebuilt` of the block, which inside a batch drops the events of the block
-collected before the mute. The revision of a kind of a block is that of
+An observer may also be attached to one block, through the root, by
+`attachAt< Tag >( i , o )` (and left by `detachAt()`): the root keeps the slots
+of the blocks of each tag in a table by index, and an event of a block reaches
+the observers of that block alone, by one probe, as the event of its list
+(Lemma 1.17 (ii) and Lemma 1.18). Hence, $N$ observers of $N$ blocks cost one
+probe per emission, while $N$ observers of the root, each receiving the events
+of all the blocks through `mod::UnwrapAt< Tag >` (which gives `o.on( e , at )`
+with the index), cost $N$ calls; the cells `rows` of `modifications relay`
+compare the two on 64 blocks. An observer of a block makes the kinds it wants
+live for every block of the tag, whose events are then built and dropped at the
+probe (or at the close of a batch). A tree is changed by one thread at a time,
+as any structure of the layer: its subjects, the word of the root and the
+buffer of a batch are not synchronized, and a program that changes the blocks
+of one tree from several threads serializes the changes (e.g., by a lock around
+each batch). The other mechanisms of the layer follow the root. Outside a
+batch, `emit( e , undo )` of a relay gives the strong guarantee across the
+levels. If an observer of the root throws, the root sends the inverse of the
+wrapped event to its observers already told; then the relay sends the inverse
+of $e$ to the observers of `P` already told and calls the undo of the block,
+and the exception goes on. An exception at the close of a batch goes on after
+the root is closed and its buffer emptied, the changes made (a batch sends its
+events after the changes). A batch of a block abandoned by an exception sends
+the `Rebuilt` of the block, which drops the events of the block collected
+before it; for a block that can go back to its checkpoint, `discard()` drops
+them from the buffer of the root instead, and those of the other blocks stay.
+Similarly, `quiet()` of a block suspends the events of that block, and its end
+sends the `Rebuilt` of the block, which inside a batch drops the events of the
+block collected before the mute. The revision of a kind of a block is that of
 `Inner< Tag , E >` at the root, over the blocks of the tag. Since the root
 holds the buffer, a block whose checkpoints read it cannot go back to them
 (`collects` is false for a relay, and `ObservedGraph` as an inner block has no
