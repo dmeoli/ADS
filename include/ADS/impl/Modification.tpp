@@ -1079,7 +1079,7 @@ bool touch( const X & x )
 		typename O::attribute;
 		typename O::handle_type;
 	        } )
-  return( same( origin( x ).from , origin( x ).to ) );
+  return( same( mod::origin( x ).from , mod::origin( x ).to ) );
  else
   return( false );
  }
