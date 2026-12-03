@@ -1828,7 +1828,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation` | [1](01-introduction.md#ch-1) |
-| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `coalesce_traits`, `Inner`, `Link`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Reopt`, `ReoptStats`, `RatioPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
+| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
 | `interop/boost/Dijkstra.h` | interop | `UpdatableQueue` | [1](01-introduction.md#ch-1) |
@@ -2628,7 +2628,7 @@ the relay. The static observers on the path from the block to the root are
 decided at compile time (an observer with no mask that never leaves wants $E$
 always, one with no `on()` for it never), while those attached at run time to
 the root, or to a block through the root (see below), are the bits of one word
-of the root, whose address each relay keeps; hence, at any depth, an emission
+of the root, whose address each relay keeps. Hence, at any depth, an emission
 that nobody wants costs one load of that word and a test of a bit. The cells
 `modifications relay` of [§B.1](B-benchmarks.md#sec-B-1) time an emission
 through a relay at the depths one and two against a direct one and against
@@ -2646,10 +2646,10 @@ keeps no buffer: `open()` and `close()` of a relay are those of its outer
 subject, and therefore those of the root, whose depth counts the batches open
 at any level of the tree. A batch opened on an inner block, on the root or on a
 level in between is hence a batch of the root, and the batches nest at whatever
-levels they are opened; a channel over several structures of one tree counts as
+levels they are opened. A channel over several structures of one tree counts as
 several batches of its root. A batch collects only the events that someone
 wants when they are emitted, which is safe since nobody attaches inside a batch
-and an observer that leaves only shrinks the masks; hence, an event of a block
+and an observer that leaves only shrinks the masks. Hence, an event of a block
 that nobody wants is never built, wrapped or stored. At the close of the
 outermost batch the root coalesces what it collected *per block*. First, it
 drops its own events before its last `Cleared` or `Rebuilt`, while it keeps
@@ -2666,7 +2666,7 @@ the graphs, in particular, then keep their rule. The blocks are put in order by
 one counting sort of the positions of the events (stable, so that each block
 keeps the order of its events), each block is unwrapped into a vector of its
 tag that the next blocks of the tag reuse, and a block of one event is copied
-as it is (dropped if it is a touch), with no coalescing; this is the
+as it is (dropped if it is a touch), with no coalescing. This is the
 consolidation of a batch by its keys of the incremental view maintenance of
 DBSP ([Budiu et al. 2023](Z-bibliography.md#ref-budiu2023)). With $B_b$ the
 events of the block $b$ in their order and $\beta$ the order of the blocks by
@@ -2699,9 +2699,9 @@ event, wrapped in the tags below them, receive it at once and in this order.
 $\mathrm{Inner}\langle T_1 , \ldots \mathrm{Inner}\langle T_d , e \rangle
 \rangle$ receives it after them, and then each observer attached to the block
 $( T_1 , i_1 )$ that wants $\mathrm{Inner}\langle T_2 , \ldots e \rangle$ (and
-no other observer of a block); otherwise the root collects it, if someone wants
+no other observer of a block). Otherwise the root collects it, if someone wants
 it. (iii) If no level may want it, no event is built and the change is the code
-of the plain structure; deciding it costs one load of the word of the root and
+of the plain structure. Deciding it costs one load of the word of the root and
 the tests of the static observers on the path whose wants are known only at run
 time (none, when they have no mask and never leave).*
 
@@ -2715,7 +2715,7 @@ block, found by one probe of the table of the tag $T_1$ at the index $i_1$
 (`BlockSlots::deliver()`), or collects it when its depth is positive and
 `live()` holds. As for (iii), the mutator tests `listened< E >`, which is false
 at compile time when no observer of `P` wants $E$ and $\ell_E$ is false, and
-`RelayOff` has no member; otherwise `RelaySubject::live()` returns true at
+`RelayOff` has no member. Otherwise `RelaySubject::live()` returns true at
 compile time when a static observer on the path wants $E$ always, and else
 reads the bit of $\mathrm{Inner}\langle T_1 , \ldots e \rangle$ in the word of
 the root, which `Subject::reword()` sets to the union of the masks of the
@@ -2731,15 +2731,15 @@ events of $C$ that it wants, in their order, as one span (or one run per kind),
 between one call of each of its group hooks, and each observer attached to a
 block receives in the same way the events of $C$ of that block, unwrapped.*
 
-*Proof.* `open()` and `close()` of a relay call those of its outer subject;
-hence, by induction on the depth, each batch changes the depth of the root (and
+*Proof.* `open()` and `close()` of a relay call those of its outer subject.
+Hence, by induction on the depth, each batch changes the depth of the root (and
 no other), and the outermost close is the first one that brings it to zero.
 While the depth is positive, `Subject::emit()` of the root collects the events
 of the root and those relayed, with the spans of the bulk events copied (also
 inside `Inner`). At zero, `flush()` coalesces them by `coalesce_traits` of the
 list of the root, which is (1.17) when the list has events of blocks, and sends
 each observer its events between its group hooks, as for a batch of one
-structure; the events of each block are contiguous in $C$, and
+structure. The events of each block are contiguous in $C$, and
 `BlockSlots::deliverGroup()` gives each run to the slots of its block.
 $\square$
 
@@ -2763,7 +2763,7 @@ each $\mathrm{coalesce}_{L_b}( B_b )$ is a history of the block $b$ from its
 state before $B$ to its state after it, of at most $\lvert B_b \rvert$ events
 (by (1.15) for the root). The blocks are numbered at their first events, in a
 `FlatHashTable` from the tag and the index to the number, i.e., at one probe
-per event; one counting sort puts the positions in the order of the blocks, and
+per event. One counting sort puts the positions in the order of the blocks, and
 the vectors of the tags are reused, so that the allocations are those of the
 table, of the order and of one vector per tag. $\square$
 
@@ -2775,7 +2775,7 @@ block has observers of `P` (translators, see below) its relay tells the root so
 at its construction, and the root then puts the inner blocks before its own
 events, i.e., the sources before what is derived from them, which is the order
 by height of the glitch-free propagation of FrTime ([Cooper and Krishnamurthi
-2006](Z-bibliography.md#ref-cooper2006)); with no batch open, each event is
+2006](Z-bibliography.md#ref-cooper2006)). With no batch open, each event is
 told at once, the translator first (Lemma 1.17). Furthermore, the coalescing of
 a block is that of the inner structure only when the root declares all its
 events. With a part of them, the default rule of (1.15) applies to that part,
@@ -2789,7 +2789,7 @@ the observers of that block alone, by one probe, as the event of its list
 (Lemma 1.17 (ii) and Lemma 1.18). Hence, $N$ observers of $N$ blocks cost one
 probe per emission, while $N$ observers of the root, each receiving the events
 of all the blocks through `mod::UnwrapAt< Tag >` (which gives `o.on( e , at )`
-with the index), cost $N$ calls; the cells `rows` of `modifications relay`
+with the index), cost $N$ calls. The cells `rows` of `modifications relay`
 compare the two on 64 blocks. An observer of a block makes the kinds it wants
 live for every block of the tag, whose events are then built and dropped at the
 probe (or at the close of a batch). A tree is changed by one thread at a time,
@@ -2799,13 +2799,13 @@ of one tree from several threads serializes the changes (e.g., by a lock around
 each batch). The other mechanisms of the layer follow the root. Outside a
 batch, `emit( e , undo )` of a relay gives the strong guarantee across the
 levels. If an observer of the root throws, the root sends the inverse of the
-wrapped event to its observers already told; then the relay sends the inverse
+wrapped event to its observers already told. Then the relay sends the inverse
 of $e$ to the observers of `P` already told and calls the undo of the block,
 and the exception goes on. An exception at the close of a batch goes on after
 the root is closed and its buffer emptied, the changes made (a batch sends its
 events after the changes). A batch of a block abandoned by an exception sends
 the `Rebuilt` of the block, which drops the events of the block collected
-before it; for a block that can go back to its checkpoint, `discard()` drops
+before it. For a block that can go back to its checkpoint, `discard()` drops
 them from the buffer of the root instead, and those of the other blocks stay.
 Similarly, `quiet()` of a block suspends the events of that block, and its end
 sends the `Rebuilt` of the block, which inside a batch drops the events of the
@@ -2821,11 +2821,18 @@ value of an array set to 0 told as the emptying of a cell). The translator is
 an observer of `P`, told at once with the events of the block, which emits the
 events of the outer structure on its subject; relay and translation then
 coexist, the translator first, as the test
-`engineered_blocks.mod-tree-translate` checks. An observer written for the
+`engineered_blocks.mod-tree-translate` checks. A translator may also emit its
+event with its provenance, `mod::Derived< E , S >` (made by
+`mod::derive< Tag >( x , e , at )`), which carries the source $x$ as the outer
+structure tells it, `Inner< Tag , X >` with the index of the block, and whose
+role and effects are those of $E$. An observer that receives both the source
+and the derived event can then drop the one it has already applied
+(`provenance_t< D >` is the concern of the source), as the test
+`engineered_blocks.mod-tree-provenance` checks. An observer written for the
 events of the inner structure is attached to the outer one through the adapter
 `mod::Unwrap< Tag , A >`. The adapter gives it `Inner< Tag , E >` as `E` (the
 index left out) through the adapter `A` (`Direct` by default), with its group
-hooks and its recompute policy; `NotifyFrom< Tag , W >` does the same for an
+hooks and its recompute policy. `NotifyFrom< Tag , W >` does the same for an
 observer of the first form of a graph (cf. `Observable.h`). Thus
 `ShortestPathsObserver` ([§14.13.4](14-graph.md#sec-14-13-4)) keeps the
 shortest paths of a graph that is the inner block of a network, with the same
@@ -2844,21 +2851,23 @@ This layer also carries the events that an algorithm emits about its own
 progress, e.g., a search that sends to a monitor each node it expands and each
 node it generates, which may come at the rate of one per step. Such an event is
 an aggregate with no role, i.e., a global event (`Role::Other`, all the
-effects), and the algorithm holds its subject in a `SubjectMember`, whose
-`wants< E >()` and `tell( e )` follow the pattern of the mutators. With
-`NoObservers`, and with `Static<>` (whose subject is that of `NoObservers`,
-since no observer may listen), the member is empty, `wants< E >()` is false at
-compile time and no event is built; hence, the step compiles to its code with
-no event, which `bench/zerocost.py` checks byte for byte (workload `hook`, run
-also by the CI). With `Static< M >` the monitor $M$ is called directly at each
-step, by a test of its mask (if it has one) and a call that the compiler may
-inline, and the kinds that $M$ does not observe are false at compile time, as
-the test `engineered_blocks.mod-tree-steps` checks. A batch keeps these events
-in their order, since the coalescing leaves the global events in place; a
-monitor that should see them at once is therefore not used under a batch. The
-cells `modifications steps` of [§B.1](B-benchmarks.md#sec-B-1) time an emission
-per call with `NoObservers`, `Static<>` and one static observer against the
-step with no event.
+effects), and the algorithm holds its subject in a `SubjectMember` and emits it
+by `now( e )`, the immediate path: the event goes at once to the observers that
+want it, also inside a batch or a mute, with no revision and no buffer, since
+batches and mutes are for the changes of a model and the progress of an
+algorithm is not one. With `NoObservers`, and with `Static<>` (whose subject is
+that of `NoObservers`, since no observer may listen), the member is empty and
+`now()` is empty at compile time; hence, the step compiles to its code with no
+event. With `Static< M >`, where the monitor $M$ has no mask and never leaves,
+`now()` is a direct call of `on()` of $M$, with no test at run time (the test
+of liveness is a constant), and the kinds that $M$ does not observe vanish at
+compile time. The script `bench/zerocost.py` checks both claims byte for byte
+(workload `hook`, run also by the CI), the first against the step with no event
+and the second against the step that calls the monitor by hand, and the test
+`engineered_blocks.mod-tree-steps` checks that a batch does not hold these
+events. The cells `modifications steps` of [§B.1](B-benchmarks.md#sec-B-1) time
+an emission per call with `NoObservers`, `Static<>` and one static observer
+against the step with no event.
 
 ### 1.13.3 Translating a hierarchy of classes {#sec-1-13-3}
 
@@ -2874,7 +2883,7 @@ role are those of its type). Whether an object is a `D` is found by
 `mod::rule< D >( is , f )` (e.g., a type id that the base stores), after which
 the object is reached by `static_cast`. Since the rules are tried in their
 order, an object that two rules classify takes the event of the first, and one
-that no rule classifies gives the event `Fallback` (`Rebuilt` by default);
+that no rule classifies gives the event `Fallback` (`Rebuilt` by default).
 `translator< Base >( s , r... )` makes the translator with this default. ADS
 knows nothing of the client but the base, and the translator is generic over
 it.
@@ -2907,12 +2916,91 @@ translates a sequence (of objects or of pointers to them) in one batch, so that
 the observers get the net effect of the group, coalesced by the traits of `S`.
 Note that a `Rebuilt` inside a group drops the events of the structure
 collected before it, by (1.15), since the change it stands for may have undone
-them; the count `unclassified()` tells how often this happened, which one may
+them. The count `unclassified()` tells how often this happened, which one may
 read as the measure of the rules that the client still lacks. Finally, the test
 `engineered_blocks.mod-tree-dynamic` checks the two forms of the rules, the
 fallback, the groups, a subject with no observers (to which no event is built)
 and a subject that is the relay of an inner block.
 
+### 1.13.4 Consolidation and summaries of a batch {#sec-1-13-4}
+
+We now consider what an observer does with the events between its queries. An
+observer that works at its next query (cf. `lazy`) usually keeps the events in
+a queue and consolidates them there; `Pending< L , KeyOf , Compose >` is that
+queue, consolidated online. Each event $x$ is pushed as it arrives (by
+`push( x )`, or by `on()`, since the holder is an observer itself): its key
+$\kappa( x )$ is found by one probe of a `FlatHashTable`, the first event of a
+key becomes its net event, and each later one replaces the net event $y$ of the
+key by $y \circ x$, where $\circ$ may give an event of another kind or nothing.
+When it gives nothing, the key vanishes until its next event (the *early
+cutoff*), and an event with no key is kept as it is, in its place. `take()`
+gives the net events and empties the holder, in the order of the first events
+of the keys (`Order::First`) or in that of the keys (`Order::Keys`, for the
+locality of the observer that applies them). A holder thus replaces the queues
+that the observers would otherwise keep and coalesce each on its own.
+[Algorithm 1.10](01-introduction.md#alg-1-10) gives the push.
+
+<span id="alg-1-10"></span>**Algorithm 1.10.** The online consolidation of an
+event by `Pending` (beyond the book).
+
+--8<-- "generated/Modification-push.pseudo.md"
+
+<span id="lem-1-21"></span>**Lemma 1.21.** *Let $B$ be the events pushed into a
+`Pending` since its last `take()`, in their order. Then `take( Order::First )`
+gives the net events of $\mathrm{coalesceByKey}( B , \kappa , \circ )$, in the
+same order, and `take( Order::Keys )` gives the same events in the increasing
+order of their keys (those with no key last, in their order). The holder keeps
+at most one net event per key, and a key whose events compose into nothing is
+absent until its next event, which then takes the place of its first one.*
+
+*Proof.* `Pending::push()` keeps, for each key, the slot made at its first
+event, and composes each later event of the key into the net event of that
+slot, or makes it the net event when the slot was cancelled. This is the fold
+of `coalesceByKey()` (cf. its pseudocode) applied one event at a time, with the
+slots in the order in which they were made. `take()` reads the slots with a net
+event in that order, or in that of a stable sort of their keys, and then
+empties the slots and the table. $\square$
+
+The same early cutoff holds for a batch: a block, or a whole batch, whose
+events net to nothing sends nothing, i.e., no observer gets `group_begin()`,
+`group_end()` or `on( s )` for it (cf. `engineered_blocks.mod-tree-pending`).
+Furthermore, the `Group` that `group_begin()` receives summarizes the net
+events of the batch: `effects` is the union of their effects (of each event,
+its direction when it has one, its static mask otherwise) and `byEffect[ b ]`
+the number of events with the effect $b$ (`grows`, `shrinks`, `up` and `down`,
+in this order). An observer can thus choose between a repair and a computation
+from scratch in $O( 1 )$, before it reads any event. The policies see the same
+summary at the close of a batch, in their `ReoptStats`, and
+`EffectsPolicy< P >` computes from scratch (the subject then sends `Rebuilt` in
+place of the events) when the batch has an effect that the observer does not
+repair, given by `repairs`, and decides as `P` otherwise. Finally, an observer
+that declares `static constexpr bool erasures_first = true` receives, within
+each run of events of items, the erasures first, then the changes and then the
+insertions, which is the order in which the batch-dynamic algorithms take their
+updates (e.g., the deletions of a dynamic connectivity before its insertions,
+as in [Acar et al. 2019](Z-bibliography.md#ref-acar2019)).
+
+<span id="lem-1-22"></span>**Lemma 1.22.** *(i) The `effects` of the `Group` of
+a batch contains the effects of every event that an observer of the batch
+receives, and `byEffect` counts the events of the batch with each effect.
+Hence, a decision of `EffectsPolicy` that the batch needs no computation from
+scratch holds for the events of any observer. (ii) The events that an observer
+with `erasures_first` receives form a history from the state before the batch
+to the state after it, under the hypothesis of Lemma 1.15.*
+
+*Proof.* (i) `summarize()` computes the union and the counts on the net events
+$C$ of the batch, of which each observer receives a part (the kinds that it
+wants); the union over a part is contained in that over $C$. (ii) `byRole()`
+reorders only within a run of events of items, between two global events, which
+it leaves in place. In such a run the events of distinct handles commute, and
+the net events of one handle are, by (1.15), at most an erasure followed by an
+insertion, a change per attribute, or an insertion, whose order the partition
+(erasures, changes, insertions) keeps, since it is stable within each part.
+$\square$
+
+We remark that the summary is an over-approximation for an observer that wants
+only some kinds: its decisions are then conservative, i.e., it may compute from
+scratch where a repair would have sufficed, never the other way round.
 ## 1.14 Capabilities {#sec-1-14}
 
 An algorithm that takes a structure as a parameter of its type may choose its
@@ -3010,9 +3098,9 @@ of an item toward the top of its heap, i.e., what ADS calls a decrease
 queue the item is inserted again with the lower key, and its stale copies are
 skipped when they come out. An opt-in `Q::decrease_key` wins over the
 inference, and `MultiQueue`, a relaxed queue with no exact `min()`, declares
-by it that it is lazy ([Algorithm 1.10](01-introduction.md#alg-1-10)).
+by it that it is lazy ([Algorithm 1.11](01-introduction.md#alg-1-11)).
 
-<span id="alg-1-10"></span>**Algorithm 1.10.** The capability of a queue to
+<span id="alg-1-11"></span>**Algorithm 1.11.** The capability of a queue to
 lower a priority, computed at compile time.
 
 --8<-- "generated/Capabilities-decrease_key_of.pseudo.md"
@@ -3025,7 +3113,7 @@ shortest paths ([§14.8](14-graph.md#sec-14-8)) and Prim's algorithm take
 either form; in the lazy one they keep, for each node, whether it is in
 the frontier, and they skip a copy of a node that is not.
 
-<span id="lem-1-21"></span>**Lemma 1.21.** *Let the priorities of the
+<span id="lem-1-23"></span>**Lemma 1.23.** *Let the priorities of the
 copies be the pairs $( d , v )$ of a distance and a node, where a copy of
 $v$ is inserted at each fall of its distance. Then the lazy frontier extracts
 the same nodes, in the same order and with the same counts, as a native
@@ -3073,7 +3161,7 @@ structure, $Q$ a queue, $T$ a table of nodes and $G$ a graph.
 | `rankable<S>`, `selectable<S, G>` | S | `rank(k)`, `select(i)` (and `augSelect(p)` with an augmentation $G$) |
 | `prefetchable<S>`, `reservable<S>` | S | `prefetch(k)`, `reserve(n)` |
 | `augmented_by<S, G>`, `range_actionable<S, A>` | S | `augRange(lo, hi)` with `S::Augmented` equal to $G$, `applyRange(lo, hi, a)` |
-| `decrease_key_kind`, `decrease_key_of<Q>()` | T | `none`, `lazy`, `native` ([Algorithm 1.10](01-introduction.md#alg-1-10)) |
+| `decrease_key_kind`, `decrease_key_of<Q>()` | T | `none`, `lazy`, `native` ([Algorithm 1.11](01-introduction.md#alg-1-11)) |
 | `addressable<Q>` | S | an `AddressablePriorityQueue` with `increase(h, p)` and `erase(h)` |
 | `observes_values<Q>` | S | `update(id)`, the key of an item read again from the table |
 | `batch_extract<Q>`, `shiftable_keys<Q>` | S | `extract(theta, out)`, `shift_all(delta)` |
@@ -3113,7 +3201,7 @@ $q$, an empty place included. Also, the event of the item comes before those
 of its walk: the new item is at the place $s$ after the last one, the key
 changes where the item is, and an erased item leaves its place empty.
 
-<span id="lem-1-22"></span>**Lemma 1.22.** *Let an observer keep a copy $M$ of
+<span id="lem-1-24"></span>**Lemma 1.24.** *Let an observer keep a copy $M$ of
 the vector of the ids of the heap, place an inserted id at the place $s$,
 empty the place of an erased id and exchange $M[p]$ and $M[q]$ at each
 `Relocated( p , q )`, dropping the empty places at the end. Then, after each
@@ -3152,7 +3240,7 @@ and the value after, `push_back()` sends `Inserted`, `pop_back()` sends
 `Erased` before the removal, and `erase_bulk( I )`, which removes the values of
 the strictly increasing indices $I$ and moves the others back in one pass,
 sends `BulkErased` of $I$ after the removal; `clear()` and `assign()` send
-`Cleared` and `Rebuilt` ([Algorithm 1.11](01-introduction.md#alg-1-11)). Its
+`Cleared` and `Rebuilt` ([Algorithm 1.12](01-introduction.md#alg-1-12)). Its
 reads are those of the vector, and `apply( e )` makes the change of an event,
 by which an `UndoLog` of the array brings it back to a checkpoint. The array
 inserts and erases one value at its end only, and `BulkErased` bounds the runs
@@ -3195,7 +3283,7 @@ class ObservableArray
  };
 ```
 
-<span id="alg-1-11"></span>**Algorithm 1.11.** A write of the observable
+<span id="alg-1-12"></span>**Algorithm 1.12.** A write of the observable
 array, in the pattern of the mutators of [§1.13](01-introduction.md#sec-1-13).
 
 --8<-- "generated/ObservableArray-set.pseudo.md"
@@ -3275,7 +3363,7 @@ struct MaxOf
  };
 ```
 
-<span id="lem-1-23"></span>**Lemma 1.23.** *Let $c = x \oplus a \oplus y$
+<span id="lem-1-25"></span>**Lemma 1.25.** *Let $c = x \oplus a \oplus y$
 be an aggregate whose operand $a$ becomes $b$, and
 $c' = x \oplus b \oplus y$. Then (i) in an abelian group,
 $c' = c \oplus a^{-1} \oplus b$; (ii) in a commutative monoid, if
@@ -3292,7 +3380,7 @@ $c \oplus a^{-1} \oplus b = x \oplus y \oplus b = x \oplus b \oplus y$.
 symmetrically with $y = e$. (iv) By induction on the number of operands,
 since each combination is one of its two operands. $\square$
 
-Lemma 1.23 is the dispatch of the structures that follow. Its first part is
+Lemma 1.25 is the dispatch of the structures that follow. Its first part is
 the update of a prefix sum by its difference, and the second the `add()` of a
 commutative monoid (e.g., a maximum that is raised). The third is the removal
 of the first value of a window and the insertion of the last one
@@ -3318,7 +3406,7 @@ where $\lambda( j )$ is the lowest bit of $j$, i.e., the largest power of 2
 that divides it ([Fenwick 1994](Z-bibliography.md#ref-fenwick1994)). For any
 monoid the tree answers `prefix( r )`, the aggregate
 $\pi_r = a_0 \oplus \cdots \oplus a_{r-1}$ ([Algorithm
-1.12](01-introduction.md#alg-1-12)). For a group it also answers
+1.13](01-introduction.md#alg-1-13)). For a group it also answers
 `range( l , r )` $= \pi_l^{-1} \oplus \pi_r$, which needs no commutativity
 since $\pi_r = \pi_l \oplus ( a_l \oplus \cdots \oplus a_{r-1} )$. A value
 changes by `set()`, by `add()` in a commutative monoid, and at the end by
@@ -3351,12 +3439,12 @@ class Fenwick
  };
 ```
 
-<span id="alg-1-12"></span>**Algorithm 1.12.** The prefix of length $r$, by
+<span id="alg-1-13"></span>**Algorithm 1.13.** The prefix of length $r$, by
 the nodes of the binary digits of $r$.
 
 --8<-- "generated/Fenwick-prefix.pseudo.md"
 
-<span id="lem-1-24"></span>**Lemma 1.24.** *(i) For $0 \le r \le n$, the
+<span id="lem-1-26"></span>**Lemma 1.26.** *(i) For $0 \le r \le n$, the
 sequence $j_1 = r$, $j_{k+1} = j_k - \lambda( j_k )$ reaches 0 after at most
 $\lfloor \log_2 r \rfloor + 1$ steps, and
 $\pi_r = t_{j_m} \oplus \cdots \oplus t_{j_1}$. (ii) For $j \ge 1$, $t_j$ is
@@ -3390,23 +3478,23 @@ by (ii) in increasing order in $\sum_{j \le n} \log_2 \lambda( j ) = O( n )$
 combinations. A value appended gets its node in $O( \log n )$, with no other
 node changed, and the removal of the last value drops its node only.
 
-<span id="alg-1-13"></span>**Algorithm 1.13.** The update of a value, by
+<span id="alg-1-14"></span>**Algorithm 1.14.** The update of a value, by
 the difference in an abelian group and by the parts of the nodes in any
 other monoid.
 
 --8<-- "generated/Fenwick-set.pseudo.md"
 
-<span id="lem-1-25"></span>**Lemma 1.25.** *Let $a_i$ become $v$. (i) In an
-abelian group, combining each node of [Lemma 1.24](01-introduction.md#lem-1-24)
+<span id="lem-1-27"></span>**Lemma 1.27.** *Let $a_i$ become $v$. (i) In an
+abelian group, combining each node of [Lemma 1.26](01-introduction.md#lem-1-26)
 (iii) with $\delta = a_i^{-1} \oplus v$ gives the nodes of the new values,
 in $O( \log n )$ combinations. (ii) In a commutative monoid, if
 $v = a_i \oplus d$, the same holds with $\delta = d$. (iii) In any monoid,
-recomputing those nodes by [Lemma 1.24](01-introduction.md#lem-1-24) (ii) in
+recomputing those nodes by [Lemma 1.26](01-introduction.md#lem-1-26) (ii) in
 increasing order gives the new nodes, in $O( \log^2 n )$ combinations.*
 
 *Proof.* A node that does not contain $a_i$ does not change, and one that
 does is of the form $x \oplus a_i \oplus y$, which (i) and (ii) update by
-[Lemma 1.23](01-introduction.md#lem-1-23) (i) and (ii). For (iii), the nodes
+[Lemma 1.25](01-introduction.md#lem-1-25) (i) and (ii). For (iii), the nodes
 that $t_j$ combines have indices less than $j$; hence those among them that
 contain $a_i$ are recomputed before $t_j$ when the nodes are taken in
 increasing order, while the others are unchanged. Each recomputation takes
@@ -3414,7 +3502,7 @@ $O( \log n )$ combinations, for at most $\lfloor \log_2 n \rfloor + 1$
 nodes. $\square$
 
 `FenwickObserver< G >` is the tree of [Algorithm
-1.13](01-introduction.md#alg-1-13) kept by the events of an `ObservableArray`
+1.14](01-introduction.md#alg-1-14) kept by the events of an `ObservableArray`
 of the values of $G$. It applies `Assigned` by `set()`, `Inserted` and
 `Erased` by `push_back()` and `pop_back()`, and `Cleared` by emptying the
 tree. `Rebuilt` carries no values; on it the observer marks its tree stale and
@@ -3422,12 +3510,12 @@ ignores the events until its next query, at which it builds the tree again
 from the vector of the array, in $O( n )$. For a static policy one builds the
 observer before its array, and gives it the array by `rebuild( a )`.
 
-<span id="lem-1-26"></span>**Lemma 1.26.** *After each event sent outside a
+<span id="lem-1-28"></span>**Lemma 1.28.** *After each event sent outside a
 batch, and after each batch, the tree of `FenwickObserver` is, at its next
 query, the tree of the values of the array.*
 
 *Proof.* By induction on the events received. Outside a batch each event
-starts from the state of the array that the observer knows, and Lemmas 1.24
+starts from the state of the array that the observer knows, and Lemmas 1.26
 and 1.21 keep the tree equal to that of the array. A batch delivers its net
 effect, which by [Lemma 1.15](01-introduction.md#lem-1-15) leads from the
 state before the batch to the state after it, with `Cleared` or `Rebuilt`
@@ -3436,7 +3524,7 @@ the next query the tree is built from the array as it is then. This is the
 state after the events delivered so far, i.e., the state that the ignored
 events would have reached. $\square$
 
-We check Lemma 1.26 by the test `engineered_emitters.fenwick-observer`, i.e.,
+We check Lemma 1.28 by the test `engineered_emitters.fenwick-observer`, i.e.,
 by the audit of [§1.13](01-introduction.md#sec-1-13). A `Shadow` sends each
 event of an array to the observer and to one that recomputes each prefix by a
 scan of its own copy of the values, and compares their answers at each query,
@@ -3462,10 +3550,10 @@ queues with the minimum of [§4.8](04-queue.md#sec-4-8) and
 [§4.9](04-queue.md#sec-4-9) compute for $\oplus = \min$. With the policy
 `Amortized`, the default, the algebra chooses the algorithm, i.e.,
 subtract-on-evict for a group, the monotone deque for a selective monoid whose
-values compare by `==` ([Algorithm 1.14](01-introduction.md#alg-1-14)), and
+values compare by `==` ([Algorithm 1.15](01-introduction.md#alg-1-15)), and
 Two-Stacks Lite ([Tangwongsan et
 al. 2021](Z-bibliography.md#ref-tangwongsan2021)) for any other monoid
-([Algorithm 1.15](01-introduction.md#alg-1-15)). With `WorstCase`, any monoid
+([Algorithm 1.16](01-introduction.md#alg-1-16)). With `WorstCase`, any monoid
 takes the real-time queue of Hood and Melville of `RealTimeMinQueue`, on
 stacks whose cells hold aggregates instead of places. Its constant `kind`
 names the algorithm chosen.
@@ -3500,17 +3588,17 @@ class SlidingAggregate
  };
 ```
 
-<span id="alg-1-14"></span>**Algorithm 1.14.** The insertion into the
+<span id="alg-1-15"></span>**Algorithm 1.15.** The insertion into the
 monotone deque $C$ of the candidates of a selective monoid.
 
 --8<-- "generated/SlidingAggregate-enqueue.pseudo.md"
 
-<span id="alg-1-15"></span>**Algorithm 1.15.** The removal of Two-Stacks
+<span id="alg-1-16"></span>**Algorithm 1.16.** The removal of Two-Stacks
 Lite, whose first part carries the aggregates of its suffixes.
 
 --8<-- "generated/SlidingAggregate-dequeue.pseudo.md"
 
-<span id="lem-1-27"></span>**Lemma 1.27.** *(i) In a group, the aggregate
+<span id="lem-1-29"></span>**Lemma 1.29.** *(i) In a group, the aggregate
 kept as $s \gets s \oplus x$ at each insertion and $s \gets x_1^{-1} \oplus
 s$ at each removal of $x_1$ is $\alpha$. (ii) In a selective monoid, let the
 deque $C$ of the candidates lose from its back each $c$ with $c \oplus x =
@@ -3526,7 +3614,7 @@ $\alpha = S_1 \oplus b$. Each operation of (i) costs $O( 1 )$, and those of
 *Proof.* (i) By induction on the operations from $s = e$: an insertion of
 $x$ makes $s = x_1 \oplus \cdots \oplus x_n \oplus x$, and a removal makes
 $x_1^{-1} \oplus x_1 \oplus ( x_2 \oplus \cdots \oplus x_n )$, i.e., [Lemma
-1.23](01-introduction.md#lem-1-23) (iii). (ii) Let $\Gamma_l$ be the
+1.25](01-introduction.md#lem-1-25) (iii). (ii) Let $\Gamma_l$ be the
 combination of the candidates from the $l$-th item on. At an insertion of
 $x$ each candidate $c$ removed is the last one, so that
 $\Gamma_l = \Gamma' \oplus c$ with $\Gamma'$ the candidates before it, and
@@ -3543,7 +3631,7 @@ and $S_2$ is the aggregate of the first part that remains, while an
 insertion extends $b$ on the right. Each item enters the first part once, at
 the cost of one combination, which the potential $n - m$ pays. $\square$
 
-<span id="lem-1-28"></span>**Lemma 1.28.** *Let the queue be kept as
+<span id="lem-1-30"></span>**Lemma 1.30.** *Let the queue be kept as
 `RealTimeMinQueue` keeps it ([§4.9](04-queue.md#sec-4-9)), with the fronts
 $F$ and $N$ and the backs $R$ and $R'$, where each cell of a front holds
 $x \oplus \sigma$ and each cell of a back holds $\sigma \oplus x$, $x$ its
@@ -3569,7 +3657,7 @@ $N$ above $r_0$ hold items of $F$, already counted in $\hat F$, and the new
 back $R$ follows. When the rotation ends, $N$ becomes the front, and its top
 cell covers all its items. $\square$
 
-The minimum of `RealTimeMinQueue` is Lemma 1.28 for the minima, where the
+The minimum of `RealTimeMinQueue` is Lemma 1.30 for the minima, where the
 parts may overlap since $\min$ is idempotent; this is why it may read the
 least place of $F$ in $N$. `MinQueue` and `RealTimeMinQueue` stay as they
 are, since they also take an order that is an object, not a type, and give
@@ -3640,15 +3728,15 @@ without taking it for extracted (`peekKey()`), and `extract( theta , out )`
 reads it before each removal; hence, a key above $\theta$ does not raise
 the bound below which no key may be pushed. In turn, `rebase( k )` places
 the items again for the base $k$ ([Algorithm
-1.16](01-introduction.md#alg-1-16)). As the next lemma shows, an
+1.17](01-introduction.md#alg-1-17)). As the next lemma shows, an
 observer may thus keep the pairs of the queue without reading it.
 
-<span id="alg-1-16"></span>**Algorithm 1.16.** The base of the queue of
+<span id="alg-1-17"></span>**Algorithm 1.17.** The base of the queue of
 Dial moved to $k$, between two episodes of a search.
 
 --8<-- "generated/DialQueue-rebase.pseudo.md"
 
-<span id="lem-1-29"></span>**Lemma 1.29.** *Let an observer of `RadixHeap`,
+<span id="lem-1-31"></span>**Lemma 1.31.** *Let an observer of `RadixHeap`,
 `DialQueue` or `BucketQueue` keep a multiset $M$ of pairs, adding the pair
 of each `Inserted`, removing one copy of the pair of each `Erased` and
 emptying $M$ at `Cleared`. Then, after each operation outside a batch and
@@ -3684,7 +3772,7 @@ cancel in a batch. In both structures an observer that throws from the `on()`
 of an insertion, a link or a change of value gets the change undone (the strong
 guarantee of [§1.13](01-introduction.md#sec-1-13)).
 
-<span id="lem-1-30"></span>**Lemma 1.30.** *(i) Let an observer of
+<span id="lem-1-32"></span>**Lemma 1.32.** *(i) Let an observer of
 `DisjointSets` keep a vector $q$ of parents, $q( x ) = -1$ for each element
 at the start and after `Rebuilt`, and $q( r ) = r'$ at each
 `Changed< Parent >( r , -1 , r' )`. Then two elements are in the same
@@ -3729,7 +3817,7 @@ has leave). It differs from the tournament tree of the paper, whose update
 only marks the leaf of the id for the next extraction, since each update
 moves the id at once, in $O( D \log_D s )$ time.
 
-<span id="lem-1-31"></span>**Lemma 1.31.** *Let a `TableHeap` $q$ be attached
+<span id="lem-1-33"></span>**Lemma 1.33.** *Let a `TableHeap` $q$ be attached
 to an `ObservableArray` $t$, with no event of $t$ in a batch. Then, after each
 event of $t$, an id is in $q$ if and only if its value was written (by
 `set()`, `add()` or `push_back()`) since it last left $q$ (by `deleteMin()`,
@@ -3893,7 +3981,7 @@ Each exercise names the test of the library that solves it (run it with
     handles, which lowers a key by a new insertion, and check that they
     give the distances, the trees, the order of extraction and the counts
     of a queue with handles, also with negative weights ([Lemma
-    1.21](01-introduction.md#lem-1-21)); then check the capability concepts,
+    1.23](01-introduction.md#lem-1-23)); then check the capability concepts,
     the opt-ins and the queries on the structures of the library, and the
     forwarding of the queries by `ObservedGraph` and by `Shadow`. Tests:
     `engineered_capabilities.cap-lazy-frontier`,
@@ -3901,13 +3989,13 @@ Each exercise names the test of the library that solves it (run it with
     `engineered_capabilities.cap-queue-points`.
 13. Attach to an `IndexedDaryHeap` an observer that keeps a copy of its
     vector from the exchanges alone, and check it after every operation
-    ([Lemma 1.22](01-introduction.md#lem-1-22)); then keep the prefix sums
+    ([Lemma 1.24](01-introduction.md#lem-1-24)); then keep the prefix sums
     of an `ObservableArray` by `FenwickObserver` under a `Shadow` that
-    recomputes them from scratch ([Lemma 1.26](01-introduction.md#lem-1-26)),
+    recomputes them from scratch ([Lemma 1.28](01-introduction.md#lem-1-28)),
     and the aggregate of a sliding window of a monoid that does not commute
     by each algorithm of `SlidingAggregate` against a scan of the window
-    (Lemmas [1.27](01-introduction.md#lem-1-27) and
-    [1.28](01-introduction.md#lem-1-28)). Tests:
+    (Lemmas [1.29](01-introduction.md#lem-1-29) and
+    [1.30](01-introduction.md#lem-1-30)). Tests:
     `engineered_emitters.emit-heap-relocated`,
     `engineered_emitters.fenwick-observer` and
     `engineered_emitters.sliding-aggregate`.

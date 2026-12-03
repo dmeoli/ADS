@@ -37,6 +37,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to 1.19 of the manual (the later lemmas, algorithms and formulae of
   chapter 1 renumbered), and the tree of blocks in the theory of the
   modifications
+- `mod::Pending< L , KeyOf , Compose >` and `mod::pending()`, the queue of
+  an observer consolidated online into the net event of each key, as
+  `coalesceByKey()` does at once, with the early cutoff of a key whose
+  events compose into nothing and `take()` in the order of the first
+  events (`mod::Order::First`) or of the keys (`mod::Order::Keys`);
+  `effects` and `byEffect` of `mod::Group` and of `ReoptStats`, the union
+  of the effects of the net events of a batch and their counts per
+  effect, which a policy sees at the close (`early( o , k , g )` of the
+  adapters takes the group), and `EffectsPolicy< P >`, from scratch at
+  the close of a batch with an effect outside `repairs`; the concept
+  `mod::erasing_first`, an observer with `erasures_first` that receives
+  the erasures of each run of a batch first and its insertions last;
+  `mod::Derived< E , S >`, `mod::derive()` and `mod::provenance_t`, an
+  event of a translator with its source; `now( e )` of `Subject`,
+  `SubjectMember` and the empty subject, the immediate path of the events
+  of the progress of an algorithm, outside batches and mutes, a direct
+  call of a static monitor with no mask, whose code `bench/zerocost.py`
+  compares with that of the call by hand; the tests
+  `engineered_blocks.mod-tree-provenance`, `mod-tree-pending`,
+  `mod-tree-effects` and `mod-tree-roles`, section 1.13.4, Algorithm 1.10
+  and Lemmas 1.21 and 1.22 of the manual (the later lemmas and algorithms
+  renumbered)
 - the observers of one inner block, attached through the root by its tag
   and its index (`attachAt< Tag >( i , o )`, `attachAtVia()`,
   `detachAt()`, `attachedAt()`), kept by the root in a table of slots by
