@@ -65,7 +65,9 @@
 # must be there. The filters of the hashing benchmark are built by the        #
 # makefile with cqf, vqf and Memento_Filter of their authors at fixed         #
 # commits, and run once on a small size, where the rows of all of them must   #
-# be there.                                                                   #
+# be there; the parses of LZ77 of the compression benchmark run once on a     #
+# small size with LZ4 and Zstandard, where the decoder of the bicriteria      #
+# parse must have its rows.                                                   #
 ###############################################################################
 
 name: CI
@@ -1033,6 +1035,39 @@ jobs:
           for x in "${w[@]}"; do
             awk -F'\t' -v w="$x" '$4 == w { n++ } END { exit n == 0 }' \
                 cells.tsv || { echo "missing: $x"; exit 1; }
+          done
+
+  # the parses of LZ77 of bench-compression by the makefile, with LZ4 and
+  # Zstandard of the runner linked from OPT, run once on a small size: no
+  # timing is read, but the decoder of the bicriteria parse must have its
+  # rows beside those of LZ4_decompress_safe and ZSTD_decompressDCtx
+  bench-compression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: LZ4 and Zstandard in OPT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y liblz4-dev libzstd-dev
+          mkdir -p "$RUNNER_TEMP/opt/include" "$RUNNER_TEMP/opt/lib"
+          for h in lz4.h zstd.h zstd_errors.h; do
+            ln -s "/usr/include/$h" "$RUNNER_TEMP/opt/include/"
+          done
+          for l in liblz4.a libzstd.a; do
+            ln -s "$(find /usr/lib -name "$l" | head -1)" \
+                  "$RUNNER_TEMP/opt/lib/"
+          done
+      - name: bench-compression by the makefile, run once on a small size
+        run: |
+          make -j2 BUILD=build-make OPT="$RUNNER_TEMP/opt" \
+               build-make/bench-compression
+          build-make/bench-compression -r 1 20000 > cells.tsv
+          for w in 'ADS::lzBicriteriaDecode' 'LZ4_decompress_safe' \
+                   'ZSTD_decompressDCtx'; do
+            awk -F'\t' -v w="$w" '$1 == "lz" && $4 == w { n++ }
+                END { exit n == 0 }' cells.tsv ||
+              { echo "missing: $w"; exit 1; }
           done
 
   # the interoperation with LEMON 1.3.1, whose headers do not compile in
