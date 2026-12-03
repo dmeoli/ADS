@@ -796,12 +796,18 @@ using ADS::CountMinSketch;
 using ADS::CountMinUpdate;
 using ADS::CountSketch;
 
+// set/CountingQuotientFilter.h
+using ADS::CountingQuotientFilter;
+
 // set/CuckooFilter.h
 using ADS::CuckooFilter;
 
 // set/GrafiteFilter.h
 using ADS::BucketingFilter;
 using ADS::GrafiteFilter;
+
+// set/MementoFilter.h
+using ADS::MementoFilter;
 
 // set/MinHashSketch.h
 using ADS::MinHashSketch;
@@ -826,6 +832,9 @@ using ADS::UltraLogLogEstimator;
 
 // set/VectorIntersection.h
 using ADS::intersect;
+
+// set/VectorQuotientFilter.h
+using ADS::VectorQuotientFilter;
 
 // sort/PdqSort.h
 using ADS::pdqSort;
