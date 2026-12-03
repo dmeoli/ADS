@@ -536,9 +536,23 @@ void radixSortSoA( std::span< K > k , std::span< V >... v )
  std::tuple< std::vector< V >... > vb{ std::vector< V >( n )... };
  K * ks = k.data();
  K * kd = kb.data();
+ // the arrays and their buffers as tuples of pointers, read by the index
+ // of each array, with no lambda nested in another over the pack
+ using Seq = std::index_sequence_for< V... >;
  auto vs = std::make_tuple( v.data()... );
- auto vd = std::apply(
-   []( auto &... b ) { return( std::make_tuple( b.data()... ) ); } , vb );
+ auto vd = [ & ]< std::size_t... J >( std::index_sequence< J... > ) {
+  return( std::make_tuple( std::get< J >( vb ).data()... ) );
+  }( Seq() );
+ const auto moveAt = []< std::size_t... J >( std::index_sequence< J... > ,
+					     auto & to , auto & from ,
+					     std::size_t a , std::size_t b ) {
+  ( ( std::get< J >( to )[ a ] = std::move( std::get< J >( from )[ b ] ) ) ,
+    ... );
+  ( void )to;
+  ( void )from;
+  ( void )a;
+  ( void )b;
+  };
  for( int t = 0 ; t < d ; ++t ) {
   std::array< std::size_t , 256 > & next = C[ std::size_t( t ) ];
   std::size_t sum = 0;
@@ -551,26 +565,16 @@ void radixSortSoA( std::span< K > k , std::span< V >... v )
   for( std::size_t i = 0 ; i < n ; ++i ) {
    const std::size_t p = next[ ( ks[ i ] >> sh ) & 0xFF ]++;
    kd[ p ] = ks[ i ];
-   std::apply(
-     [ & ]( auto *... s ) {
-      std::apply(
-	[ & ]( auto *... e ) { ( ( e[ p ] = std::move( s[ i ] ) ) , ... ); } ,
-	vd );
-      } ,
-     vs );
+   moveAt( Seq() , vd , vs , p , i );
    }
   std::swap( ks , kd );
   std::swap( vs , vd );
   }
  if( d % 2 ) {  // the result in the buffers: back to the arrays
   std::copy( ks , ks + n , k.data() );
-  std::apply(
-    [ & ]( auto *... s ) {
-     std::apply( [ & ]( auto *... e ) { ( std::move( s , s + n , e ) ,
-					  ... ); } ,
-		 std::make_tuple( v.data()... ) );
-     } ,
-    vs );
+  auto vo = std::make_tuple( v.data()... );
+  for( std::size_t i = 0 ; i < n ; ++i )
+   moveAt( Seq() , vo , vs , i , i );
   }
  ADS_AUDIT( std::is_sorted( k.begin() , k.end() ) );
  }

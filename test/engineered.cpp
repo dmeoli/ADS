@@ -1380,7 +1380,8 @@ ADS_TEST( "arena" )
   CHECK_THROWS( T.make( -1 ) , std::invalid_argument );
   CHECK( T.size() == 2 && Counted::alive == 13 );
   CHECK( T.make( 2 )->v == 2 && T.size() == 3 &&
-	 T.bytes() == 4 * sizeof( Counted ) );  // the new block is used
+	 T.reservedBytes() == 4 * sizeof( Counted ) &&
+	 T.bytes() == 3 * sizeof( Counted ) );  // the new block is used
   CHECK( T.begin()[ 2 ].v == 2 );
   }
  CHECK( Counted::alive == 0 );

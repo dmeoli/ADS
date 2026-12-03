@@ -250,7 +250,7 @@ class MemberArray
 
  private:
  std::vector< int > f_k;
- ADS::mod::SubjectMember< Policy , modifications > f_s;
+ ADS_NO_UNIQUE_ADDRESS ADS::mod::SubjectMember< Policy , modifications > f_s;
  };
 
 static_assert( sizeof( MemberArray< ADS::NoObservers > ) ==
