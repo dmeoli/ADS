@@ -135,6 +135,12 @@ std::size_t Arena< T , A >::size( void ) const
 template< class T , class A >
 std::size_t Arena< T , A >::bytes( void ) const
 {
+ return( reservedBytes() );
+ }
+
+template< class T , class A >
+std::size_t Arena< T , A >::usedBytes( void ) const
+{
  return( f_size * sizeof( T ) );
  }
 

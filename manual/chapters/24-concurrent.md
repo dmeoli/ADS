@@ -1907,9 +1907,9 @@ one thread.
 
 We reproduce the measure of the rank errors of [Rihani, Sanders and Dementiev
 2015](Z-bibliography.md#ref-rihani2015), whose quartiles are in Table 1 of the
-full version of their paper (arXiv:1411.1209). After the pops $x_1 , x_2 ,
-\ldots$, the rank error of the pop $x_t$, which returns the key $k_t$ while the
-set of the keys present just before it is $S_t$, is
+full version of their paper (arXiv:1411.1209). Let the pop $x_t$ return the key
+$k_t$, and let $S_t$ be the set of the keys present just before it. Its rank
+error is
 
 $$
 R_t = \lvert \{ y \in S_t : y < k_t \} \rvert , \tag{24.9}
@@ -2338,21 +2338,20 @@ Each pop is thus exact at the moment of its exchange, or of its last change
 of the heaps. Otherwise, the only pairs that leave the owner are those of an
 offer, a choice of the owner that keeps its least pair.
 
-A worker of a branch-and-bound that selects by locality takes, among the
-first pairs of its queue, the one whose node is nearest to the node that it
-has just expanded, so that the data that the two share are (hopefully)
-still in its cache. `popBest( k , score )` pops the first $k$ pairs (all of
-them, if fewer) by the pops above, keeps the first of least `score( e )`,
-and pushes the others back ([Algorithm 24.11](24-concurrent.md#alg-24-11)),
-in $O( k \log m )$ time. The pairs pushed back may go to the other heap,
-which changes neither the order of the pops nor the least bound. By
-[Lemma 24.23](24-concurrent.md#lem-24-23), each of the $k$ pops gives, at its
-moment, a least pair of what the owner holds. Hence the pair returned is,
-among the $k$ pairs that the next $k$ pops would have returned with no
-thief, the first one of least score, and after the call the queue holds the
-same pairs but that one. Note that a push may take memory: a pair pushed
-back that throws loses those that follow it, which a caller avoids by a $k$
-small w.r.t. the capacity of its heaps (test
+A worker of a branch-and-bound that selects by locality takes, among the first
+pairs of its queue, the one whose node is nearest to the node that it has just
+expanded, so that the data that the two share are (hopefully) still in its
+cache. `popBest( k , score )` pops the first $k$ pairs (all of them, if fewer)
+by the pops above, keeps the first of least `score( e )`, and pushes the others
+back ([Algorithm 24.11](24-concurrent.md#alg-24-11)), in $O( k \log m )$ time.
+The pairs pushed back may go to the other heap, which changes neither the order
+of the pops nor the least bound. By [Lemma 24.23](24-concurrent.md#lem-24-23),
+each of the $k$ pops gives, at its moment, a least pair of what the owner
+holds. Hence the pair returned is, among the $k$ pairs that the next $k$ pops
+would have returned with no thief, the first one of least score, and after the
+call the queue holds the same pairs but that one. Note that a push may take
+memory. A pair pushed back that throws loses those that follow it, which a
+caller avoids by a $k$ small w.r.t. the capacity of its heaps (test
 `engineered_queues.stealable-pq-pop-best`).
 
 <span id="lem-24-24"></span>**Lemma 24.24.** *For an owner that holds $m$
@@ -2415,8 +2414,12 @@ class StealingFrontier
  using Peek = std::conditional_t< Queue::bounded , Bound , K >;
  template< class C >
  std::optional< Entry > pop( std::size_t i , C && choose );
- std::optional< Peek > peekBound( std::size_t v ) const
+ std::optional< Peek > lastBound( std::size_t v ) const
   requires std::is_trivially_copyable_v< Peek >;
+ static constexpr bool peekable =
+   Queue::bounded && std::is_trivially_copyable_v< Bound >;
+ std::optional< Bound > peekBound( std::size_t v ) const
+  requires peekable;
  void stop( void );
  bool stopped( void ) const;
  bool terminated( void ) const;
@@ -2477,22 +2480,44 @@ The victims drawn at random suit a search whose queues hold pairs of similar
 keys, whereas a branch-and-bound whose workers drift apart would rather steal
 from the worker whose pairs have the least bounds. `pop( i , choose )` is `pop(
 i )` with the victim of each attempt chosen by `choose( i )`, which returns a
-worker other than $i$, or $p$ (or $i$) for one at random. `peekBound( v )`
-gives the bound of the last pair that the worker $v$ took by `pop( v , choose
-)` (its key, if the pairs have no bound), or no value if it took none or if its
-queue looks empty to the hint of the thieves. The owner publishes the bound by
-a relaxed store, on a separate line of the cache, only in `pop( i , choose )`,
-and therefore `pop( i )` keeps its code. The bound is read with no order, and
-it may be stale when the thief uses it; moreover, it is available only for the
-bounds that an atomic can hold (the trivially copyable ones).
+worker other than $i$, or $p$ (or $i$) for one at random. Two reads with no
+lock help the choice. `peekBound( v )` gives the least bound of the pairs that
+the worker $v$ holds, which $v$ publishes by `minBound()` at the end of each of
+its pushes, pops and drains (no value when it holds no pair). The owner stores
+it with release, on a separate line of the cache, and a thief reads it with
+acquire. With it, a thief picks the victim of the least bound, and a worker
+reads the bound of another, where it would otherwise take its lock. It is
+available for the bounds that an atomic can hold (the trivially copyable ones).
+Instead, `lastBound( v )` gives the bound of the last pair that $v$ took by
+`pop( v , choose )` (its key, if the pairs have no bound), published by a
+relaxed store in that call alone, so that `pop( i )` keeps its code.
+
+<span id="prop-24-2"></span>**Proposition 24.2.** *Let $\hat\beta_v$ be the
+value of `peekBound( v )`, and $\beta_v$ the least bound of the pairs that the
+worker $v$ holds (its offer not yet claimed included), both read while $v$ is
+in no operation of the frontier. Then $\hat\beta_v$ is empty only if $v$ held
+no pair at the end of its last operation. When $v$ holds a pair, $\hat\beta_v
+\le \beta_v$, and $\hat\beta_v = \beta_v$ unless a thief has claimed the offer
+of $v$ since that operation.*
+
+*Proof.* At the end of each push, pop and drain, $v$ stores the value of its
+`minBound()`, which by [Lemma 24.27](24-concurrent.md#lem-24-27) is the least
+bound of its pairs at that moment (or stores that it holds none), with
+release, and a reader that loads it with acquire sees that store or a later
+one. Between two operations of $v$ its pairs change only by a thief that
+claims its offer, which removes pairs and therefore does not lower the least
+bound of those left; the pairs that $v$ steals enter by its own pop, which
+publishes at its end. Hence the value stored is the least bound after the
+last operation, which is not above the least bound now, and equal to it when
+no offer has been claimed since. $\square$
 
 <span id="prop-24-1"></span>**Proposition 24.1.** *Let the workers of a
-`StealingFrontier` take their pairs by `pop( i , choose )`, for any
-functions `choose` that do not throw. Then the claims of
-[Lemma 24.25](24-concurrent.md#lem-24-25) hold, each pair pushed is returned
-by one pop (or handed to `leftovers()` after a stop) exactly once, and each
-pop of a worker whose queue holds pairs is that of
-[Lemma 24.23](24-concurrent.md#lem-24-23).*
+`StealingFrontier` take their pairs by `pop( i , choose )`, for any functions
+`choose` that do not throw. Then the claims of [Lemma
+24.25](24-concurrent.md#lem-24-25) hold, and each pair pushed is returned by
+one pop (or handed to `leftovers()` after a stop) exactly once. Furthermore,
+each pop of a worker whose queue holds pairs is that of [Lemma
+24.23](24-concurrent.md#lem-24-23).*
 
 *Proof.* The choice of the victim changes only the queue that a thief tries
 in a round of its loop. The counter $C$, the exchange that claims an offer
@@ -2504,10 +2529,10 @@ attempt names a queue other than that of the thief, as the precondition of
 `steal()` requires. Finally, the store of the hint and its loads are atomic
 and touch no pair. $\square$
 
-A choice by `peekBound()` may thus be wrong (e.g., a victim whose least bound
-has risen since it published it), at the price of one more attempt, but
-never of a pair lost or popped twice (test
-`engineered_runtime.stealing-frontier-choose`).
+A choice by `peekBound()` or by `lastBound()` may thus be wrong (e.g., a victim
+whose least bound has risen since it published it). It costs one more attempt,
+but never a pair lost or popped twice (tests
+`engineered_runtime.stealing-frontier-choose` and `stealing-frontier-peek`).
 
 When we give a type of bounds, each pair carries a bound besides its key, e.g.,
 the key of selection of a branch-and-bound by depth first or by best estimate,

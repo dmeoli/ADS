@@ -1,0 +1,36 @@
+% Source for the figure of coalesceByKey (sec. 1.13): a history B of eight
+% events (r a rise and f a fall of the cost of an edge, b and u a state
+% blocked and freed, n a note with no key), the place of each key in the
+% order of its first event, the place of the state 3 emptied by the free,
+% and the net effect C. Build: make figures (in ../build).
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usepackage{lamalunga}
+\input{tikz-ads}
+\begin{document}
+\begin{tikzpicture}[ads,every node/.append style={font=\scriptsize\ttfamily}]
+  \tikzset{wide/.style={minimum width=15mm}}
+  \node[var,anchor=east] at (-9mm,0) {$B$};
+  \foreach \e/\s [count=\i from 0] in
+    {r01:1-5/touched,b3/cell,n7/cell,f01:5-2/touched,u3/cell,%
+     r23:0-4/cell,f01:2-1/touched,r01:1-9/touched}
+    \node[\s,wide] (b\i) at (\i*16mm,0) {\e};
+  \node[var,anchor=east] at (-9mm,-12mm) {$N$};
+  \node[touched,wide] (n0) at (0mm,-12mm) {r01:1-9};
+  \node[free,wide] (n1) at (16mm,-12mm) {};
+  \node[cell,wide] (n2) at (32mm,-12mm) {n7};
+  \node[cell,wide] (n3) at (48mm,-12mm) {r23:0-4};
+  \foreach \i in {0,...,3}
+    \node[index,below=1.2mm of n\i] {\i};
+  \node[var,anchor=east] at (-9mm,-24mm) {$C$};
+  \node[added,wide] at (0mm,-24mm) {r01:1-9};
+  \node[added,wide] at (16mm,-24mm) {n7};
+  \node[added,wide] at (32mm,-24mm) {r23:0-4};
+  \node[var,anchor=west] at (66mm,-12mm)
+    {edge $(0,1)$: $1 \to 5 \to 2 \to 1$, empty, then $1 \to 9$};
+  \node[var,anchor=west] at (66mm,-17mm) {state 3: blocked and freed};
+\end{tikzpicture}
+\end{document}

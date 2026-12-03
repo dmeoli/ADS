@@ -2018,34 +2018,32 @@ may differ.
 
 ![Figure 14.11. A map of $5 \times 5$ cells of `GridGraph`, the blocked ones in the faintest tint, each free cell named $r \cdot 5 + c$: the neighbors of $u = 12$ with eight moves under the rule `NO_CUT` in violet, and the two corners (marked $\times$) that the rule forbids, since each passes by the blocked cell above $u$.](../figures/graph-grid.svg){#fig-14-11}
 
-The nodes are the free cells: `hasNode( u )` is true if $u$ is a cell and
-free, `n()` counts the free cells (the invariant), and `bound()` is $R C$.
-Hence the visits of [§14.5](14-graph.md#sec-14-5) and the shortest paths of
+The nodes are the free cells: `hasNode( u )` is true if $u$ is a cell and free,
+`n()` counts the free cells (the invariant), and `bound()` is $R C$. Hence the
+visits of [§14.5](14-graph.md#sec-14-5) and the shortest paths of
 [§14.8](14-graph.md#sec-14-8) run on the grid unchanged, with vectors of $R C$
 places. `forEachAdj()`, `forEachEdge()` and `forEachMove()` (which also states
 whether a move is to a corner) call their function on the neighbors in
 increasing order of name, as the rows of a `StaticGraph` are sorted, and
 allocate no memory. Also, `adj()` and `V()` build the vectors of the concept,
-and `nodes()` is a view of the names that skips the blocked cells. Since a
-node is an `int`, the grid has at most $2^{31} - 1$ cells. Also, the
-neighbors of $u$ are computed from its row and its column before any offset
-is added, and hence no sum leaves $[ 0 , R C )$. The scan reads each of the
-four sides once and shares it between the two corners next to it, chooses
-the rule on the corners once per call (one test of the sides per corner,
-instead of one choice of the rule per corner), and, on a map with no
-vector of costs, takes the sides from the bounds alone, every rule then
-letting a corner pass; the cell `grid-scan` of `bench/graphs.cpp` compares
-it with a plain scan of the vector of the costs and, for four moves, with
-the `grid_graph` of the Boost Graph Library. `gridDistances( g , S )` is
-the visit in breadth from the set $S$ on such a grid, with its distances in a
-vector indexed by the names. Finally, `readGridMap( in )` reads a map in the
-format of the benchmarks (the lines `type octile`, `height`, `width` and
-`map`, then one character per cell, of which the dot, `G` and `S` are free
-cells of cost 1 and the others blocked). The costs of the cells may change
-afterwards by `setCost( u , c )`, whose events go to the observers of the
-subject policy `Policy`, the third parameter of the class (`NoObservers` by
-default); we describe it in [§14.13.3](14-graph.md#sec-14-13-3), together with
-`forEachAffected()`.
+and `nodes()` is a view of the names that skips the blocked cells. Since a node
+is an `int`, the grid has at most $2^{31} - 1$ cells. Also, the neighbors of
+$u$ are computed from its row and its column before any offset is added, and
+hence no sum leaves $[ 0 , R C )$. The scan reads each of the four sides once
+and shares it between the two corners next to it. It chooses the rule on the
+corners once per call, instead of once per corner, and on a map with no vector
+of costs it takes the sides from the bounds alone (every rule then lets a
+corner pass). The cell `grid-scan` of `bench/graphs.cpp` compares it with a
+plain scan of the vector of the costs and, for four moves, with the
+`grid_graph` of the Boost Graph Library. `gridDistances( g , S )` is the visit
+in breadth from the set $S$ on such a grid, with its distances in a vector
+indexed by the names. Finally, `readGridMap( in )` reads a map in the format of
+the benchmarks (the lines `type octile`, `height`, `width` and `map`, then one
+character per cell, of which the dot, `G` and `S` are free cells of cost 1 and
+the others blocked). The costs of the cells may change afterwards by `setCost(
+u , c )`, whose events go to the observers of the subject policy `Policy`, the
+third parameter of the class (`NoObservers` by default); we describe it in
+[§14.13.3](14-graph.md#sec-14-13-3), together with `forEachAffected()`.
 
 In all, the class and the functions of `GridGraph.h` are
 
@@ -4630,11 +4628,11 @@ deleted must vanish with it. We write it on `coalesceByKey()` of
 `Modification.h` ([Proposition 1.2](01-introduction.md#prop-1-2)). The key of
 an event of an edge is its edge, and the composition of two such events is the
 event (14.12) from the weight before the first to the weight after the second
-(no event if the two are the same, which satisfies the hypothesis of the
-proposition); the events of the nodes have no key. A pass over the result then
-puts the nodes inserted first and those deleted last, and it drops the edges of
-the nodes both inserted and deleted, as well as a change of weight whose two
-weights are the same (which the first event of an edge may be).
+(no event if the two are the same, as the proposition requires). The events of
+the nodes have no key. A pass over the result then puts the nodes inserted
+first and those deleted last. It also drops the edges of the nodes both
+inserted and deleted, and a change of weight whose two weights are the same
+(which the first event of an edge may be).
 
 ### 14.13.2 Solutions with a certificate {#sec-14-13-2}
 

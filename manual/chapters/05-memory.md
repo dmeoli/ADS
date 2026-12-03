@@ -378,18 +378,18 @@ in the sense of the standard library, the arena has the types `value_type`,
 `size_type`, `difference_type`, `reference`, `const_reference`, `iterator` and
 `const_iterator` (the second a random access iterator over constant objects,
 built also from the first), and the functions `begin()`, `end()`, `cbegin()`
-and `cend()`. Besides, `size()` is the number of the objects made, `bytes()`
-the memory that they take, $\mathit{size} \cdot \mathrm{sizeof}( T )$, and
-`reservedBytes()` the memory of the blocks, $\#\mathit{blocks} \cdot n \cdot
-\mathrm{sizeof}( T )$. The two differ by less than a block in an arena that
-only grows; however, with blocks of $2^{16}$ nodes, as a search usually takes
-them, the second would overstate the memory of a search of fewer than about
-$10^5$ nodes several times, since a block is reserved whole while its pages are
-touched only as its objects are made (cf. `HugePageAllocator`,
-[§5.9](05-memory.md#sec-5-9)). An arena can be neither copied nor moved, since
-its objects are reached by their addresses. All this has a price: an object
-cannot be freed apart from the others: the destructor of the arena destroys all
-the objects and frees the blocks.
+and `cend()`. Besides, `size()` is the number of the objects made, and
+`bytes()` (or `reservedBytes()`, its explicit name) the memory of the blocks,
+$\#\mathit{blocks} \cdot n \cdot \mathrm{sizeof}( T )$, while `usedBytes()` is
+the memory that the objects take, $\mathit{size} \cdot \mathrm{sizeof}( T )$.
+The two differ by less than a block in an arena that only grows. However, a
+search usually takes blocks of $2^{16}$ nodes, and then the first overstates
+several times the memory of a search of fewer than about $10^5$ nodes. In fact,
+a block is reserved whole, while its pages are touched only as its objects are
+made (cf. `HugePageAllocator`, [§5.9](05-memory.md#sec-5-9)). An arena can be
+neither copied nor moved, since its objects are reached by their addresses. All
+this has a price: an object cannot be freed apart from the others: the
+destructor of the arena destroys all the objects and frees the blocks.
 
 The objects may also die all together before the arena, by `clear()`
 ([Algorithm 5.3](05-memory.md#alg-5-3)), which destroys the objects of the
@@ -413,12 +413,12 @@ there. An arena belongs to one thread. Other threads may read its objects, but
 each of their accesses must happen before the `clear()` of the owner (e.g., by
 a barrier between the phases of a parallel search), since the arena takes no
 lock and has no atomic. The iterators and `size()` cover the objects of the
-current epoch, as does `bytes()`, while `reservedBytes()` counts all the
+current epoch, as does `usedBytes()`, while `bytes()` counts all the
 blocks, those kept included.
 
 A structure may refer to the objects of an arena by their indices rather than
-by their addresses, e.g., a closed list whose places hold an index of 32 bits
-and part of a hash in 8 bytes (where a pointer and a full hash take 16). It
+by their addresses (e.g., a closed list whose places hold an index of 32 bits
+and part of a hash in 8 bytes, where a pointer and a full hash take 16). It
 then needs the two directions of the map between the index and the address. We
 give the arena both. `at( i )` gives the object made $i$-th in the epoch, i.e.,
 the place $i \bmod n$ of the block $\lfloor i / n \rfloor$. This is a shift and
@@ -426,17 +426,17 @@ a mask when $n$ is a power of 2, since the arena keeps $\log_2 n$ (or $-1$ when
 $n$ is not a power of 2, the only case that pays a division). Conversely,
 `index( p )` gives the index of the object at the address $p$. Since the place
 of an object depends only on its index, `index()` looks first at the block in
-use, which holds the object made last (typically, the object that a table
-indexes right after `make()` has built it), and only then at the other blocks
-of the epoch.
+use, and only then at the other blocks of the epoch. The block in use holds the
+object made last, typically the object that a table indexes right after
+`make()` has built it.
 
-<span id="prop-5-1"></span>**Proposition 5.1.** *Let an epoch of an arena
-of blocks of $n$ objects hold $z$ objects. For $0 \le i < z$, `at( i )` is
-the address of the object made by the $i$-th call of `make()` of the epoch
-that returned (from $i = 0$), in $O( 1 )$ time. For the address $p$ of an
-object of the epoch, `index( p )` is the $i$ such that `at( i )` is $p$, in
-$O( 1 )$ time if the object is in the block in use and in $O( \beta )$ time
-otherwise, $\beta$ being the number of the blocks.*
+<span id="prop-5-1"></span>**Proposition 5.1.** *Let an epoch of an arena of
+blocks of $n$ objects hold $z$ objects. For $0 \le i < z$, `at( i )` is the
+address of the object made by the $i$-th call of `make()` of the epoch that
+returned (from $i = 0$), in $O( 1 )$ time. For the address $p$ of an object of
+the epoch, `index( p )` is the $i$ such that `at( i )` is $p$. It takes $O( 1
+)$ time if the object is in the block in use, and $O( \beta )$ time otherwise,
+$\beta$ being the number of the blocks.*
 
 *Proof.* By [Lemma 5.4](05-memory.md#lem-5-4), the object made by the
 $i$-th call is at the place $i \bmod n$ of the block $\lfloor i / n
@@ -469,6 +469,7 @@ class Arena
  std::size_t size( void ) const;
  std::size_t bytes( void ) const;
  std::size_t reservedBytes( void ) const;
+ std::size_t usedBytes( void ) const;
  };
 ```
 

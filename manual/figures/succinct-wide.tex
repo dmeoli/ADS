@@ -1,0 +1,37 @@
+% Source for the figure of WideEliasFano (sec. 22.6): an item x of 128
+% bits, its words hi and lo, its bucket (x >> l, here l = 70) and its low
+% part of 70 bits, written in L as two fields, the 64 bits of lo first and
+% then the 6 low bits of hi. Build: make figures (in ../build).
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usepackage{lamalunga}
+\input{tikz-ads}
+\begin{document}
+\begin{tikzpicture}[ads,x=0.8mm]
+  % the 128 bits, the bit 127 on the left
+  \node[var,anchor=east] at (-3mm,0) {$x$};
+  \node[cell,minimum width=46.4mm,anchor=west] (hb) at (0,0)
+    {bucket: 58 bits};
+  \node[touched,minimum width=4.8mm,anchor=west] (h6) at (58,0) {6};
+  \node[touched,minimum width=51.2mm,anchor=west] (lo) at (64,0)
+    {\texttt{lo}: 64 bits};
+  \draw[guide] (64,5mm) -- (64,-5mm);
+  \node[index] at (32,6mm) {\texttt{hi}};
+  \node[index] at (96,6mm) {\texttt{lo}};
+  \node[index] at (0,-6mm) {127};
+  \node[index] at (58,-6mm) {69};
+  \node[index] at (128,-6mm) {0};
+  % the field of L
+  \node[var,anchor=east] at (-3mm,-16mm) {$L$};
+  \node[added,minimum width=51.2mm,anchor=west] (f1) at (20,-16mm)
+    {64 bits of \texttt{lo}};
+  \node[added,minimum width=4.8mm,anchor=west] (f2) at (84,-16mm) {6};
+  \node[var,anchor=west] at (92,-16mm) {$\ell = 70$};
+  \node[var,anchor=east] at (-3mm,-28mm) {$H$};
+  \node[var,anchor=west] at (0,-28mm)
+    {a 1 at $\lfloor x / 2^{70} \rfloor + i < 2 n$, as for 64 bits};
+\end{tikzpicture}
+\end{document}

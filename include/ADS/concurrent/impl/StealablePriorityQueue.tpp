@@ -430,12 +430,13 @@ StealingFrontier< K , T , Less , Bd , BdLess >::pop( std::size_t i )
  if( stopped() )
   return( std::nullopt );
  std::optional< Entry > e = f_w[ i ].q.pop();
- if( e ) [[likely]]
-  return( e );
- return( idle( i , [ this , i ]( Worker & w ) {
-  std::size_t v = std::size_t( next( w ) % ( workers() - 1 ) );
-  return( v + ( v >= i ) );  // any worker but i
-  } ) );
+ if( ! e ) [[unlikely]]
+  e = idle( i , [ this , i ]( Worker & w ) {
+   std::size_t v = std::size_t( next( w ) % ( workers() - 1 ) );
+   return( v + ( v >= i ) );  // any worker but i
+   } );
+ publish( i );
+ return( e );
  }
 
 template< class K , class T , class Less , class Bd , class BdLess >
@@ -457,6 +458,7 @@ auto StealingFrontier< K , T , Less , Bd , BdLess >::pop( std::size_t i ,
     }
    return( v );
    } );
+ publish( i );
  if constexpr( std::is_trivially_copyable_v< Peek > )
   if( e ) {
    Worker & w = f_w[ i ];

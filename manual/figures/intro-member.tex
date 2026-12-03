@@ -1,0 +1,31 @@
+% Source for the figure of SubjectMember (sec. 1.13): a structure of three
+% values that holds the subject of Dynamic<> as a member, with one observer
+% attached; its copy has the same values and a subject with no observer;
+% with NoObservers the member takes no storage. Build: make figures (in
+% ../build).
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usepackage{lamalunga}
+\input{tikz-ads}
+\begin{document}
+\begin{tikzpicture}[ads]
+  \node[var,anchor=east] at (-4mm,0) {$m$};
+  \cells{A}{0mm,0}{4/cell,7/cell,1/cell}
+  \node[node-touched,minimum width=16mm,anchor=west] (S) at (25mm,0)
+    {slots: 1};
+  \node[vertex] (O) at (60mm,0) {$o$};
+  \draw[ptr] (S) -- (O);
+  \node[var,anchor=east] at (-4mm,-12mm) {copy of $m$};
+  \cells{B}{0mm,-12mm}{4/cell,7/cell,1/cell}
+  \node[node-added,minimum width=16mm,anchor=west] (T) at (25mm,-12mm)
+    {slots: 0};
+  \node[var,anchor=east] at (-4mm,-24mm) {$m$, \texttt{NoObservers}};
+  \cells{C}{0mm,-24mm}{4/cell,7/cell,1/cell}
+  \node[var,anchor=west] at (25mm,-24mm) {the member: no byte};
+  \node[var] at (7.4mm,6mm) {values};
+  \node[var] at (33mm,6mm) {\texttt{SubjectMember}};
+\end{tikzpicture}
+\end{document}

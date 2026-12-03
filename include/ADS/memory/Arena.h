@@ -197,13 +197,18 @@ class Arena
  /// the number of objects made in the epoch
  [[nodiscard]] std::size_t size( void ) const;
 
- /// the memory of the objects made in the epoch, in bytes, `size()` times
- /// the size of an object: what the objects take, not the blocks that the
- /// arena holds for them
+ /// the memory of the blocks, in bytes, those kept for the epoch included,
+ /// as `reservedBytes()`
  [[nodiscard]] std::size_t bytes( void ) const;
 
  /// the memory of the blocks, in bytes, those kept for the epoch included
  [[nodiscard]] std::size_t reservedBytes( void ) const;
+
+ /// the memory of the objects made in the epoch, in bytes, `size()` times
+ /// the size of an object: what the objects take, not the blocks that the
+ /// arena holds for them, which overstate the memory of few objects on
+ /// large blocks
+ [[nodiscard]] std::size_t usedBytes( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

@@ -1357,8 +1357,9 @@ ADS_TEST( "arena" )
   for( int i = 0 ; i < 100 ; ++i )
    CHECK( P[ i ]->v == i );
   CHECK( A.size() == 100 && Counted::alive == 100 );
-  CHECK( A.reservedBytes() == 15 * 7 * sizeof( Counted ) );
-  CHECK( A.bytes() == 100 * sizeof( Counted ) );
+  CHECK( A.bytes() == 15 * 7 * sizeof( Counted ) );
+  CHECK( A.reservedBytes() == A.bytes() );
+  CHECK( A.usedBytes() == 100 * sizeof( Counted ) );
   for( int i = 1 ; i < 7 ; ++i )
    CHECK( P[ i ] == P[ i - 1 ] + 1 );
   }
@@ -1380,8 +1381,8 @@ ADS_TEST( "arena" )
   CHECK_THROWS( T.make( -1 ) , std::invalid_argument );
   CHECK( T.size() == 2 && Counted::alive == 13 );
   CHECK( T.make( 2 )->v == 2 && T.size() == 3 &&
-	 T.reservedBytes() == 4 * sizeof( Counted ) &&
-	 T.bytes() == 3 * sizeof( Counted ) );  // the new block is used
+	 T.bytes() == 4 * sizeof( Counted ) &&
+	 T.usedBytes() == 3 * sizeof( Counted ) );  // the new block is used
   CHECK( T.begin()[ 2 ].v == 2 );
   }
  CHECK( Counted::alive == 0 );

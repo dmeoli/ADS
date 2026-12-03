@@ -3115,7 +3115,12 @@ that checks it at each turn of its loop, and expands no node while it is true
 receiver. Furthermore, `flushAt( me , to , n )` sets the batch of one outbox to
 $n$, from then on and across `rearm()`: a policy that merges keeps a message
 open to the merges for longer with a larger $n$, while $n = 1$ sends a message
-of high priority at once.
+of high priority at once. The messages that an outbox holds below its batch
+count in `pending()`, and `flush()` pushes them whatever the batch. Hence a
+worker that tests its termination by `quiescent()`, which flushes its outboxes
+before the worker becomes passive, or by `pending()` and `retained()`, never
+ends with messages held there (test
+`engineered_runtime.mailbox-flush-at-held`).
 
 <span id="prop-25-1"></span>**Proposition 25.1.** *At any time between two
 operations of `me`, `retained( me )` is true if and only if some outbox of `me`

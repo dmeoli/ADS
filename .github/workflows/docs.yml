@@ -10,7 +10,9 @@
 # and in its folder manual the site of the manual (MkDocs, manual/build).     #
 # On a pull request it only builds them, and leaves the site as an artifact   #
 # of the run. The steps of the build are in docs/build.sh, which fails on     #
-# any warning.                                                                #
+# any warning. The job pdf builds the figures of the manual from their TikZ   #
+# sources (on lamalunga) and the PDF of the manual by Pandoc and pdflatex, as #
+# manual/build/Makefile does, and leaves both as an artifact of the run.      #
 ###############################################################################
 
 name: Docs
@@ -76,6 +78,41 @@ jobs:
         with:
           name: site
           path: build-docs/html
+
+  # the figures and the PDF of the manual, an artifact of the run
+  pdf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pandoc, a LaTeX distribution and lamalunga
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends texlive-latex-base \
+               texlive-latex-recommended texlive-latex-extra \
+               texlive-fonts-recommended texlive-fonts-extra \
+               texlive-pictures texlive-science lmodern cm-super \
+               poppler-utils
+          v=3.6.4
+          url=https://github.com/jgm/pandoc/releases/download
+          curl -sSfL -o pandoc.deb "$url/$v/pandoc-$v-1-amd64.deb"
+          sudo dpkg -i pandoc.deb
+          git clone --quiet --depth 1 https://github.com/dmeoli/lamalunga.git \
+              "$RUNNER_TEMP/lamalunga"
+      - name: the figures and the PDF
+        run: |
+          make -C manual/build figures pdf LAMALUNGA="$RUNNER_TEMP/lamalunga"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: manual-pdf
+          path: |
+            manual/ADS-manual.pdf
+            manual/figures/*.pdf
+            manual/figures/*.svg
 
   deploy:
     if: github.event_name != 'pull_request'

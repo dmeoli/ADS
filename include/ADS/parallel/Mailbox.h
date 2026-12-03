@@ -762,7 +762,10 @@ class Mailbox
  /// it is pushed when it holds \f$ n \f$ messages more than a push left in
  /// it, and at once if it holds as many already, so that a policy that
  /// merges keeps a message open to the merges for longer (or shorter)
- /// than `batch`; the batch stays across `rearm()` and `leftovers()`
+ /// than `batch`; the batch stays across `rearm()` and `leftovers()`; the
+ /// messages that an outbox holds below its batch count in `pending()`,
+ /// and `flush()` and `quiescent()` push them, so that no worker becomes
+ /// passive while it holds one
  ///
  /// In pseudocode (beyond the book), \f$ b_{\mathit{to}} \f$ the batch
  /// of the outbox, at first \f$ \mathit{batch} \f$:
