@@ -1607,9 +1607,9 @@ of [Lemma 24.17](24-concurrent.md#lem-24-17), and where the two averages of
 words read at a load of at least $1/8$) is outside the lemma: with random
 hashes it is rare, and with keys of equal hash it may follow the previous
 growth with few insertions. Most of the places of (24.5) lie on the line of 8
-words of the place, which a lookup reads at once, and a key that is there, or
-a free place, typically costs one miss. The progress of the operations is that
-of [Lemma 24.18](24-concurrent.md#lem-24-18) below. Where the pairs are `inlined`,
+words of the place, which a lookup reads at once, and a key that is there, or a
+free place, typically costs one miss. The progress of the operations is that of
+[Lemma 24.18](24-concurrent.md#lem-24-18) below. Where the pairs are `inlined`,
 the copy of a growth moves the two words of a place at once, and a lookup reads
 the key with acquire and then the value from the same line. [Lemma
 24.15](24-concurrent.md#lem-24-15) then holds unchanged for the key, since

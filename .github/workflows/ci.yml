@@ -63,6 +63,12 @@
 # the makefile on sdsl-lite, sux and pasta at fixed commits, and run once on  #
 # a small size, where the rows of the competitors that the summary pairs      #
 # must be there.                                                              #
+# The job checks runs the checks that build no test: the sets of the headers, #
+# the boxes of the comments and the lines added within 79 columns, the manual #
+# by the make check of manual/build, its numbering, its links and its         #
+# examples compiled included, the interfaces of the modules written again and #
+# compared with those of src/, and the code of a change with no observer      #
+# compared byte by byte with that of the plain structure.                     #
 ###############################################################################
 
 name: CI
@@ -116,15 +122,103 @@ jobs:
             tee style.txt
           test ! -s style.txt
 
-  # the set of every header given in cmake/ads_sets.txt, and the entry
-  # points, the table of the README and the modules up to date with it, so
-  # that a new header with no set fails here [see cmake/ads_sets.py]
-  sets:
+  # the checks of the sources that build no test, in one job: the set of
+  # every header given in cmake/ads_sets.txt, with the entry points, the
+  # table of the README and the modules up to date with it [see
+  # cmake/ads_sets.py]; the boxes of the comments of every file tracked [see
+  # cmake/boxscan.py], and the lines that the commits add within 79 columns
+  # [see cmake/columns.py], against the base of a pull request, the previous
+  # head of main, or else the commit where the branch leaves main; the
+  # manual by `make check` of manual/build: every include of an extract
+  # written by snarf.py, the bibliography, the map of chapter 1, the
+  # numbering, the anchors and the links (numcheck.py), and the declarations
+  # and the examples of the chapters by declcheck.py, which compiles the
+  # examples with g++ and fails if one of the libraries installed here is
+  # not found; the interfaces of the modules written again by
+  # cmake/ads_module_exports.py, with clang++ and the flags of every
+  # optional executor, and compared with those of src/; and the code of a
+  # change with no observer (NoObservers, the static observers that exclude
+  # the event) compared byte by byte with that of the plain structure, by
+  # g++ and by clang++ at -O2 [see bench/zerocost.py]
+  checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      STDEXEC_COMMIT: 2513475
+      TASKFLOW_COMMIT: 9d9cea0
     steps:
       - uses: actions/checkout@v4
-      - name: Check the sets of the headers
+        with:
+          fetch-depth: 0
+      - name: the sets of the headers
         run: python3 cmake/ads_sets.py --check
+      - name: the boxes of the comments
+        run: python3 cmake/boxscan.py .
+      - name: the lines added within 79 columns
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$PR_BASE" ]; then
+            base=$PR_BASE
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then
+            base=$BEFORE
+          else
+            base=$(git merge-base origin/main HEAD)
+          fi
+          git cat-file -e "$base^{commit}" 2> /dev/null || base=HEAD~1
+          python3 cmake/columns.py "$base"
+      - name: the libraries of the examples and of the modules
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libboost-dev libboost-mpi-dev \
+              libopenmpi-dev libgmp-dev libopenblas-dev libtbb-dev \
+              libeigen3-dev libmetis-dev libomp-dev ninja-build
+          git clone --quiet --depth 1 \
+              https://github.com/fastflow/fastflow.git "$RUNNER_TEMP/ff"
+          git clone --quiet --depth 1 https://github.com/dmeoli/abLEMON.git \
+              "$RUNNER_TEMP/ablemon"
+          cmake -S "$RUNNER_TEMP/ablemon" -B "$RUNNER_TEMP/ablemon-build" \
+                -G Ninja > /dev/null
+          for r in NVIDIA/stdexec:$STDEXEC_COMMIT \
+                   taskflow/taskflow:$TASKFLOW_COMMIT; do
+            d="$RUNNER_TEMP/${r%%/*}"
+            git clone --quiet "https://github.com/${r%%:*}.git" "$d"
+            git -C "$d" checkout --quiet "${r##*:}"
+          done
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/interop
+          key: >-
+            interop-${{ runner.os }}-checks-${{
+            hashFiles('.github/interop-libs.sh') }}
+      - name: sdsl-lite and CRoaring, from their sources
+        env:
+          CMAKE_GENERATOR: Ninja
+        run: .github/interop-libs.sh "$RUNNER_TEMP/interop" sdsl croaring
+      - name: the manual, its examples compiled
+        env:
+          DECLCHECK_LEMON: >-
+            -I${{ runner.temp }}/ablemon
+            -I${{ runner.temp }}/ablemon-build
+          DECLCHECK_STDEXEC: -I${{ runner.temp }}/NVIDIA/include
+          DECLCHECK_TASKFLOW: -I${{ runner.temp }}/taskflow
+          DECLCHECK_SDSLLITE: -I${{ runner.temp }}/interop/include
+          DECLCHECK_CROARING: -I${{ runner.temp }}/interop/include
+        run: |
+          make -C manual/build check DECLCHECK_ARGS="--require \
+          Boost,Boost.MPI,MPI,LEMON,GMP,BLAS,oneTBB,OpenMP,std::execution,\
+          stdexec,Taskflow,Eigen,METIS,CRoaring,sdsl-lite"
+      - name: the interfaces of the modules, written again
+        run: |
+          python3 cmake/ads_module_exports.py -- -fopenmp -DADS_WITH_TBB \
+                  -DADS_WITH_FASTFLOW -I"$RUNNER_TEMP/ff" -DADS_WITH_MPI \
+                  $(mpicxx --showme:compile) -DADS_WITH_BOOST
+          git diff --exit-code -- src
+      - name: the code of the changes with no observer
+        run: |
+          python3 bench/zerocost.py --cxx g++ clang++ --asm --strict \
+                  --out "$RUNNER_TEMP/zerocost"
 
   # every program built and every test run by CMake and by the makefiles,
   # four at a time, and the installed package used through find_package and

@@ -70,8 +70,21 @@ the two read as one family.
   translation unit with `g++ -std=c++20 -fsyntax-only` (about 20 s for the
   whole manual, the examples of MPI through `mpicxx --showme:compile`);
   `python3 declcheck.py ../../include ../chapters 08-tree.md` checks one
-  chapter, `--no-examples` the declarations alone. After a change of a
-  public signature, `make check` names the blocks to update.
+  chapter, `--no-examples` the declarations alone, and `--require
+  Boost,MPI` makes a library of the list that is not found an error instead
+  of a skip. After a change of a public signature, `make check` names the
+  blocks to update.
+- **Numbering**, the anchors and the links are checked by
+  `build/numcheck.py` (run by `make check`): in each chapter the sections
+  of each level, and the lemmas, the theorems, the corollaries, the remarks,
+  the algorithms, the tables, the figures and the equations, each kind by a
+  counter of its own, must run 1, 2, ... in the order of the text; each
+  anchor must be the number of its item (`lem-8-37`, `sec-8-12-7`), whatever
+  attributes follow that of a figure; no anchor may occur twice in the
+  manual; every link must reach its anchor, and a link that names an item
+  (`[Lemma 8.37](...)`, `[§8.12.7](...)`) must point to that item.
+  An equation cited in the prose as "(2.9)" is not a link, and after a
+  renumbering it is found by searching the chapter.
 - **Lemmas and theorems** are paragraphs: `**Lemma 3.1.** *statement*`,
   then `*Proof.* ... $\square$`.
 - **Exercises** close each chapter, each one naming the ctest that solves
@@ -124,7 +137,8 @@ make html      # -> ../../manual-site/   (MkDocs Material)
 make serve     # live preview at 127.0.0.1:8000
 make figures   # rebuild the .pdf and .svg of each changed figure
 make snippets  # rerun snarf.py on ../../include
-make check     # bibliography, map of chapter 1, C++ blocks (declcheck.py)
+make check     # extracts, bibliography, map of chapter 1, numbering and
+               # links (numcheck.py), C++ blocks (declcheck.py)
 ```
 
 PDF acceptance check: zero `Overfull \hbox` and zero undefined
@@ -174,8 +188,14 @@ first column through the dashes of its separator row.
 `.github/workflows/docs.yml` builds the site of the manual into the folder
 `manual` of the pages of the repository, next to the Sphinx and Doxygen
 sites; `.github/workflows/release.yml` attaches `manual/ADS-manual.pdf`
-to each release. The root `.gitignore` excludes `build/`, with the
-exception `!manual/build/` (without it the build files are not tracked).
+to each release. The job `checks` of `.github/workflows/ci.yml` runs `make
+check` at every push and pull request, with the libraries of the examples
+installed and required (all but C++23, Kokkos, KaHIP, GraphBLAS and
+NetworKit, whose examples it skips); a red job names the block, the number
+or the link to fix. The prose is not checked there: one checks it on the
+PDF before committing a chapter (section 2). The root `.gitignore`
+excludes `build/`, with the exception `!manual/build/` (without it the
+build files are not tracked).
 
 ---
 
