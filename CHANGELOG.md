@@ -72,6 +72,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_parallel.parallel-radix-soa-min`, the cells `radixSortBy` and
   `radixSortSoA` of `bench-parallel`, Propositions 12.1 and 25.2 of the
   manual
+- `bench/rankerror.cpp` (`bench-rankerror` of CMake and of the makefile),
+  the rank error of the pops of a `MultiQueue` with no stickiness in the
+  sequential simulation of Rihani, Sanders and Dementiev, counted against
+  an order-statistic `BTreeMap`, with its quartiles and mean next to those
+  of Table 1 of the full version of their paper; the job `rank-error` of
+  the CI runs it at the sizes of the paper and keeps the table as an
+  artifact, and Table 24.3 of the manual gives it with the definition
+  (24.9) of the rank error
 - `popBest( k , score )` of `StealablePriorityQueue`, the pair of least
   score among the first $k$ of the order of the keys, the others pushed
   back; `pop( i , choose )` of `StealingFrontier`, the victims of the steals

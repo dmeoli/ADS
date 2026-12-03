@@ -1905,6 +1905,57 @@ its rank errors are therefore measured rather than bounded, and the test
 `engineered_queues.multi-queue-rank` compares the measured mean with (24.8) on
 one thread.
 
+We reproduce the measure of the rank errors of [Rihani, Sanders and Dementiev
+2015](Z-bibliography.md#ref-rihani2015), whose quartiles are in Table 1 of the
+full version of their paper (arXiv:1411.1209). After the pops $x_1 , x_2 ,
+\ldots$, the rank error of the pop $x_t$, which returns the key $k_t$ while the
+set of the keys present just before it is $S_t$, is
+
+$$
+R_t = \lvert \{ y \in S_t : y < k_t \} \rvert , \tag{24.9}
+$$
+
+i.e., 0 for an exact pop. `bench/rankerror.cpp` drives a `MultiQueue` of $n = c
+p$ queues with no stickiness ($s = 1$) on one thread, as their sequential
+simulation does: $10^6$ pushes of keys uniform in $\{ 0 , \ldots , 10^8 \}$,
+then $10^7$ operations alternating a push of such a key and a pop, while an
+order-statistic `BTreeMap` ([§8.11.3](08-tree.md#sec-8-11-3)) keeps the pairs
+present and gives $R_t$ by its `rank()`. A quantile $q$ of the $d$ errors is
+the error of place $\lfloor q ( d - 1 ) \rfloor$ of their sorted sequence. The
+job `rank-error` of the CI runs it at these sizes, as the counts do not depend
+on the machine, and keeps its table as an artifact ([Table
+24.3](24-concurrent.md#tab-24-3)).
+
+<span id="tab-24-3"></span>**Table 24.3.** The quartiles of the rank errors
+(24.9) of $5 \cdot 10^6$ pops of the sequential simulation above (seed 1),
+for $c = 2$ and $c = 4$ queues per thread and $p = 56$ and $p = 256$, with
+their mean, next to those of Table 1 of [Rihani, Sanders and Dementiev
+2015](Z-bibliography.md#ref-rihani2015), which gives no mean.
+
+| $c$ | $p$ | | 0% | 25% | 50% | 75% | 100% | mean |
+|--:|--:|---|--:|--:|--:|--:|--:|--:|
+| 2 | 56 | ADS | 0 | 17 | 47 | 120 | 1135 | 88.1 |
+| 2 | 56 | paper | 0 | 17 | 46 | 111 | 1522 | |
+| 4 | 56 | ADS | 0 | 34 | 95 | 242 | 2311 | 178.2 |
+| 4 | 56 | paper | 0 | 34 | 92 | 223 | 3035 | |
+| 2 | 256 | ADS | 0 | 79 | 218 | 555 | 4792 | 408.9 |
+| 2 | 256 | paper | 0 | 79 | 213 | 513 | 7043 | |
+| 4 | 256 | ADS | 0 | 160 | 439 | 1119 | 10833 | 821.5 |
+| 4 | 256 | paper | 0 | 158 | 427 | 1028 | 15224 | |
+
+The first quartile is that of the paper (one unit more for $c = 4$ and $p =
+256$), the median from 2% to 4% above it and the third quartile from 8% to 9%
+above it, while the largest errors are smaller, by 24% to 32%. We remark that
+two choices may account for the difference, and we have not separated them.
+`MultiQueue` draws two distinct queues, while the paper draws them
+independently, and two draws on one queue are a pop from a random queue, which
+makes the largest errors grow (cf. [Theorem 24.1](24-concurrent.md#thm-24-1));
+furthermore, the paper does not say whether its 10 million operations are the
+pops alone, and the tails of fewer pops are shorter. The means agree with the
+limit (24.8) of the sequential model for two distinct queues (e.g., 88.1
+against 91.2 for $n = 112$, and 408.9 against 424.5 for $n = 512$), as the test
+of the mean on one thread checks.
+
 We adopt two devices of [Williams et al.
 2021](Z-bibliography.md#ref-williams2021), which save most of the misses of the
 cache. A thread keeps the two queues it drew for $s$ operations (the
@@ -2475,13 +2526,13 @@ bound $\mu( i )$ of the pairs of the subtree of each node $i$:
 
 $$
 \mu( i ) = \min\{ b( i ) , \mu( 4 i + 1 ) , \ldots , \mu( 4 i + 4 ) \} ,
-\tag{24.9}
+\tag{24.10}
 $$
 
 where $b( i )$ is the bound of the pair of $i$, and the children that do
 not exist are left out; the least bound of the heap is then $\mu( 0 )$. A
 push moves the hole of a new leaf up to the place $i$ of the new pair. The
-nodes passed by the hole took the pair of their parent, and get (24.9)
+nodes passed by the hole took the pair of their parent, and get (24.10)
 again from their children, from the leaf up. The subtree of $i$, and of
 each node above it, gained the new bound $b$ only, and $\mu$ is lowered to
 $b$ from $i$ up as long as $b$ is less, since $\mu$ does not increase
@@ -2489,29 +2540,29 @@ toward the root. A pop moves the last pair $z$ down from the root along a
 path $P$. A node off $P$ on the path of the old last leaf lost $z$ only; it
 keeps its $\mu$ if $\mu$ is less than the bound of $z$, and so do all those
 above it off $P$. The rest of that path, and then $P$ from its end up, get
-(24.9) again.
+(24.10) again.
 
 <span id="lem-24-26"></span>**Lemma 24.26.** *A heap of $m$ pairs that keeps
 its least bound by scans spends $O( c )$ expected time on the scans per pop
 when the pair popped carries the least bound with probability at most
-$c / m$. A heap that keeps $\mu$ satisfies (24.9) at every node after each
+$c / m$. A heap that keeps $\mu$ satisfies (24.10) at every node after each
 push and each pop, which cost $O( \log m )$ time, and $\mu( 0 )$ is its least
 bound.*
 
 *Proof.* A scan reads the $m$ pairs, and it runs only when the pop takes a
 pair of the least bound, whence $O( m \cdot c / m )$ expected per pop. By
-induction on the depth, (24.9) at every node makes $\mu( i )$ the least
+induction on the depth, (24.10) at every node makes $\mu( i )$ the least
 bound of the subtree of $i$, and $\mu( 0 )$ that of the heap. A push
 changes the pairs only on the path from the new leaf to the place $i$ of
 the new pair: the nodes below $i$ on that path hold the pairs of their
-parents, and recomputing (24.9) from the leaf up restores it there, since
+parents, and recomputing (24.10) from the leaf up restores it there, since
 their children are already right; above $i$, each subtree gained the bound
 $b$ only, and $\mu$ becomes $\min\{ \mu , b \}$, which stops changing at
 the first node where $\mu \le b$, since $\mu$ does not increase toward the
 root. A pop removes the last leaf, whose pair $z$ moves down from the root
 along a path $P$; off $P$, only the nodes on the path of the old last leaf
 lost a pair, $z$, and their $\mu$ changes only if it was the bound of $z$,
-in which case recomputing (24.9) from below restores it; the nodes of $P$
+in which case recomputing (24.10) from below restores it; the nodes of $P$
 are recomputed from the end of $P$ up. Each recomputation reads at most 5
 values, along $O( 1 )$ paths of length $O( \log_4 m )$. $\square$
 
@@ -2537,7 +2588,7 @@ bound of the pairs that the owner holds at the moment of that load.*
 *Proof.* The heaps of the owner change only by its operations, and the least
 bound of each is exact. In fact, the one known stays the least while no pop
 takes a pair of that bound, a push lowers it when its bound is less, a scan
-computes it, and $\mu( 0 )$ is it by (24.9). The pairs of an offer are fixed
+computes it, and $\mu( 0 )$ is it by (24.10). The pairs of an offer are fixed
 from its publication until an exchange takes it, and $b_O$ is their least
 bound. At the load, the offer is either still there, and then its pairs are of
 the owner (cf. [Lemma 24.23](24-concurrent.md#lem-24-23): a thief that claims
@@ -2545,7 +2596,7 @@ it later takes pairs that the owner held at the load), or claimed, and then its
 pairs belong to the thief from its exchange on. $\square$
 
 The pairs stolen keep their keys and their bounds: the thief adopts the
-heap as it is, deals its pairs to two heaps, and rebuilds (24.9) on them.
+heap as it is, deals its pairs to two heaps, and rebuilds (24.10) on them.
 Note that `drain()` takes the offer back first, if no thief has claimed it,
 and empties both heaps; a queue pruned by its $\beta$ holds no pair
 afterwards. `StealingFrontier::run()` calls the $p$ workers by
