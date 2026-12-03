@@ -763,8 +763,9 @@ jobs:
   # every part of ods run once on small sizes by CMake, where a cell whose
   # contents differ from those of the standard library prints -1 and fails
   # the job, each class of Morin must have all its cases, and one must run
-  # alone as bench/run.sh runs it; ods also builds and runs with no code of
-  # Morin, and by the makefile
+  # alone as bench/run.sh runs it; both run first under AddressSanitizer
+  # and UBSan, with the leaks of the code of the book not reported; ods also
+  # builds and runs with no code of Morin, and by the makefile
   bench-ods:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -783,6 +784,21 @@ jobs:
           git fetch --quiet --depth 1 origin "$ODS_COMMIT"
           git checkout --quiet FETCH_HEAD
           patch -d cpp -p1 < "$GITHUB_WORKSPACE/bench/ods.patch"
+      - name: ssets and ods under AddressSanitizer, the leaks of the book aside
+        run: |
+          for b in ssets ods; do
+            g++ -std=c++20 -O1 -g -fsanitize=address,undefined \
+                -fno-omit-frame-pointer -DADS_CONTRACTS=0 -DADS_HAS_ODS \
+                -Iinclude -isystem "$RUNNER_TEMP/ods/cpp" -o asan-$b \
+                bench/$b.cpp
+          done
+          export ASAN_OPTIONS=detect_leaks=0
+          ./asan-ssets -r 1 500 > /dev/null
+          ./asan-ods -r 1 lists 300 > /dev/null
+          ./asan-ods -r 1 hash 500 > /dev/null
+          ./asan-ods -r 1 heaps 500 > /dev/null
+          ./asan-ods -r 1 sort 500 > /dev/null
+          ./asan-ods -r 1 graphs 100 > /dev/null
       - name: ssets and ods by CMake, run once on small sizes
         run: |
           set -o pipefail
