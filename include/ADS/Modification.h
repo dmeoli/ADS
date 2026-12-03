@@ -53,7 +53,12 @@
  * is empty when nobody may want them, while the batches of a tree are those
  * of its root, which coalesces the events of each block apart, in the order
  * of the first events of the blocks; `Unwrap` attaches an observer of an
- * inner structure to the outer one. `DynamicTranslator` turns the objects
+ * inner structure to the outer one, `UnwrapAt` with the index of the block,
+ * and `attachAt()` attaches an observer to one block through the root.
+ * `Pending` consolidates the events of an observer online, per key, the
+ * `Group` of a batch summarizes the effects of its events, on which
+ * `EffectsPolicy` decides, and `now()` is the immediate path of the events
+ * of the progress of an algorithm. `DynamicTranslator` turns the objects
  * of a hierarchy of classes with a virtual base into events by a table of
  * rules, `Rebuilt` for the objects that no rule classifies. `UndoLog` makes
  * any structure with `apply()` undoable, and `Shadow` checks an incremental

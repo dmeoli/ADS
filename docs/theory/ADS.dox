@@ -549,6 +549,21 @@
  recomputes at \f$ \mathrm{Rebuilt} \f$, is thus correct after each object,
  and the groups of the client are batches of the subject.
 
+ An observer that works at its next query keeps its events in a
+ `mod::Pending`, which consolidates each of them online into the net event
+ of its key, as `coalesceByKey()` does at once on a history, a key whose
+ events compose into nothing vanishing until its next event; a batch whose
+ events net to nothing sends nothing at all. The `Group` of a batch carries
+ the union of the effects of its net events and their counts per effect, an
+ over-approximation for an observer that wants only some kinds, on which
+ `EffectsPolicy` decides between a repair and a computation from scratch
+ before any event is read; an observer may also ask for the erasures of
+ each run of events of items first and the insertions last, which keeps a
+ history since the events of distinct handles commute. The observers of
+ one block are attached through the root by the tag and the index of the
+ block, and an event of the block reaches them alone; the liveness of a
+ block is one load of a word of the root at any depth.
+
  \section theory_ADS_capabilities Capabilities
 
  An algorithm that takes a structure as a type may ask what the structure
