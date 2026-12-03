@@ -2012,7 +2012,7 @@ of the directory.*
 
 *Proof.* The field of the item $i$ starts at the bit $i \ell$ of $L$, and a
 chunk $[ a , b )$ writes the bits $[ a \ell , b \ell )$, whose ends are
-multiples of $64 \ell$ (but for the end $n \ell$ of the last chunk); hence the
+multiples of $64 \ell$ (but for the end $n \ell$ of the last chunk). Hence the
 words of two chunks are disjoint. The places $q_i$ of the 1s of $H$ increase
 with $i$, and therefore the words strictly between the word of $q_a$ and that
 of $q_{b-1}$ hold the 1s of the chunk $[ a , b )$ only. No other chunk writes

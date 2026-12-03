@@ -2184,15 +2184,15 @@ since the parts are the items with the same top byte, in the order of that
 byte. On any items, the same sort, by an unsigned key that a function gives, is
 `radixSortBy()`, which is stable too (e.g., for records sorted by one field).
 
-When the records are kept as a structure of arrays (e.g., the perfect hashes of
+The records may be kept as a structure of arrays (e.g., the perfect hashes of
 the states of a search in one array, and the operators that made them in
-another), a sort of the records as a vector would first gather them and then
-scatter them back. Instead, `radixSortSoA( k , v... )` sorts the unsigned keys
-$k$ and applies the same permutation to each array of $v$. The bytes in which
-some keys differ are found and counted in one sweep, as above. Each pass then
-scatters the keys and each array into separate buffers by the byte of the key;
-hence a pass moves the $n$ keys and $n$ items of each array, and never a record
-of all of them. Its parallel form, on an executor, is that of
+another). A sort of the records as a vector would then first gather them and
+then scatter them back. Instead, `radixSortSoA( k , v... )` sorts the unsigned
+keys $k$ and applies the same permutation to each array of $v$. The bytes in
+which some keys differ are found and counted in one sweep, as above. Each pass
+then scatters the keys and each array into separate buffers by the byte of the
+key; hence a pass moves the $n$ keys and $n$ items of each array, and never a
+record of all of them. Its parallel form, on an executor, is that of
 [§25.6](25-parallel.md#sec-25-6).
 
 --8<-- "generated/RadixSort-radixSortSoA.pseudo.md"

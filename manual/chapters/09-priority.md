@@ -580,13 +580,13 @@ other and the best of them with the item, $D$ comparisons per level (lines 4 to
 7 of the pseudocode of `pop()` above). A node has its $D$ children at every
 level but the last parent. For such a node we write the $D - 1$ comparisons
 among them as a fixed sequence of selects of the index of the best one, with no
-loop and no test of the end of the vector (a loop that the compiler does not
-unroll by itself at `-O2`); only the last parent, with fewer children, takes
-the loop. We expect it to take somewhat fewer instructions per level than the
-walk of `boost::heap::d_ary_heap`, which in addition swaps the item at each
-level. The cell `open` of `bench/bestfirst.cpp` (the OPEN list of an A* with
-lazy deletion) compares the two, and `std::priority_queue`, and we leave the
-counts to a campaign.
+loop and no test of the end of the vector. The compiler does not unroll that
+loop by itself at `-O2`, and only the last parent, with fewer children, takes
+it. We expect it to take somewhat fewer instructions per level than the walk of
+`boost::heap::d_ary_heap`, which in addition swaps the item at each level. The
+cell `open` of `bench/bestfirst.cpp` (the OPEN list of an A* with lazy
+deletion) compares the two, and `std::priority_queue`, and we leave the counts
+to a campaign.
 
 The choice of $D$ trades the comparisons of `pop()` against the levels
 that both operations walk, which is the analysis that [Morin 2013,
@@ -921,16 +921,16 @@ is better kept in an ordered dictionary with iterators, such as the B-tree of
 [chapter 8](08-tree.md#ch-8). A frontier that is only popped is better kept in
 a heap, whose items need no order beyond the least one.
 
-A search may select among the first nodes of its frontier instead of taking
-the first one, e.g., a branch-and-bound that takes, among the nodes of the
+A search may select among the first nodes of its frontier instead of taking the
+first one. For instance, a branch-and-bound may take, among the nodes of the
 least keys whose bounds are close to the least one, the node nearest to the
-last one it expanded (so that their data are likely still in the cache).
-Popping $k$ nodes and pushing back all but one costs $2 ( k - 1 )$ walks.
-Instead, `forEachUpTo( k , f )` of `IndexedDaryHeap` and of `IndexedHeapPair`
-visits the entries (the ids, for the pair) of the $k$ least keys in
-nondecreasing order of the keys, with the heap unchanged, and it stops after
-a call of `f` that returns `false`; the caller then erases the id it chose.
-This is the selection of the $k$ smallest of [Morin 2013, exercise
+last one it expanded, whose data are likely still in the cache. Popping $k$
+nodes and pushing back all but one costs $2 ( k - 1 )$ walks. Instead,
+`forEachUpTo( k , f )` of `IndexedDaryHeap` and of `IndexedHeapPair` visits the
+entries (the ids, for the pair) of the $k$ least keys in nondecreasing order of
+the keys, with the heap unchanged. It stops after a call of `f` that returns
+`false`, and the caller then erases the id it chose. This is the selection of
+the $k$ smallest of [Morin 2013, exercise
 10.10](Z-bibliography.md#ref-morin-cpp) on the heap of $D$ children, as in
 `smallest()` of `DaryHeap`, by a binary heap $Q$ of places, in which a place
 enters when its parent leaves.
@@ -1722,9 +1722,9 @@ an `Entry`; both find the top once instead of three times (tests
 `engineered.bucket-queue`, `engineered.bucket-queue-sparse` and
 `heaps.bucket-queue-cells`).
 
-A cell holds the item and the index of 32 bits of the next cell, i.e.,
-`cellBytes()` bytes, i.e., 8 for an item of 4 bytes (e.g., the index of a node
-in an arena, cf. [§5.4](05-memory.md#sec-5-4)), and 16 for a pointer on a
+A cell holds the item and the index of 32 bits of the next cell, in
+`cellBytes()` bytes. These are 8 for an item of 4 bytes (e.g., the index of a
+node in an arena, cf. [§5.4](05-memory.md#sec-5-4)), and 16 for a pointer on a
 machine of 64 bits, where the alignment of the pointer pads the index.
 `bytes()` is the memory of the queue, i.e., the vectors of the cells, of the
 layers, of their dense heads and of the runs at their capacity, in $O( F + L )$
