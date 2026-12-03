@@ -1904,6 +1904,7 @@ engineered_parallel  parallel-merge      fusione a più vie, selezione
 engineered_parallel  parallel-packed-memory-array  lotti del PMA e del CPMA su ogni esecutore
 engineered_parallel  parallel-numeric    prodotti sparsi e densi, bit per bit
 engineered_parallel  parallel-numeric-index prodotto CSR con indici int e int64
+engineered_parallel  parallel-numeric-fma prodotti paralleli e sequenziali, bit per bit con FMA
 engineered_parallel  parallel-spmv-merge prodotti sul cammino di fusione
 engineered_parallel  parallel-graph      visita in ampiezza, componenti
 engineered_parallel  parallel-layouts    le due disposizioni degli archi in parallelo

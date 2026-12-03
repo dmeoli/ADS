@@ -235,6 +235,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the products of `BasicCsrMatrix` and `SellMatrix` by a vector, by whole
+  rows and on the merge path, and the loops of `gemm()` add each term by
+  `detail::mulAdd()` of `DenseMatrix.h`, i.e., by `std::fma()` where
+  `<cmath>` declares the fused multiply-add as fast as a product and a sum
+  (`FP_FAST_FMA`, `FP_FAST_FMAF`) and by a product and a sum where it does
+  not, so that the parallel products of `ParallelNumeric.h` keep the
+  results of the sequential ones bit for bit whatever the contraction of
+  the compiler, which g++ at `-march=x86-64-v4` made in some loops and not
+  in others; the job of Highway of the CI at x86-64-v4 no longer turns the
+  contraction off, the test `engineered_parallel.parallel-numeric-fma`
+  compares the parallel and the sequential products of doubles and of
+  floats byte for byte, and section 25.8 of the manual says so
 - the test `engineered.concurrent-btree-map-threads` also runs the
   `ConcurrentBTreeMap` of nodes of 4 places under `FraserEpochs< 1 >`, whose
   attempt to raise the epoch at every retirement frees the nodes the soonest,

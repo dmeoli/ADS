@@ -173,7 +173,7 @@ class SellMatrix
   const double * val = f_val.data();
   for( std::size_t p = first ; p < last ; p += C )
    for( std::size_t l = 0 ; l < C ; ++l )
-    s[ l ] += val[ p + l ] * x[ col[ p + l ] ];
+    s[ l ] = detail::mulAdd( val[ p + l ] , x[ col[ p + l ] ] , s[ l ] );
   }
 
  /// the row of the slot \f$ t \f$ (the lane \f$ t \bmod C \f$ of the
