@@ -15,6 +15,10 @@
  */
 /*--------------------------------------------------------------------------*/
 
+// sched_getcpu() of partitioned_counter.c, which <sched.h> declares only
+// to a unit that asks for the extensions of GNU before its first header
+#define _GNU_SOURCE
+
 #include "QuotientCompetitors.h"
 
 #include "gqf.c"
