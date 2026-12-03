@@ -18,7 +18,9 @@
  * block of an outer structure that does not listen to it
  * (zc_relay_<variant>_oarray_ref), and the step of an algorithm that tells
  * it with no observer (zc_hook_none, zc_hook_static0) with the step with no
- * event (zc_hook_plain). The functions zc_heap_<op> take the heap with
+ * event (zc_hook_plain), and with one static monitor (zc_hook_static1)
+ * with the step that calls it by hand (zc_hook_direct). The functions
+ * zc_heap_<op> take the heap with
  * `NoObservers`, and zc_<variant>_heap_<op> are compared with them.
  * The functions zc_<variant>_tree_<operation> call one operation of
  * JoinTree, and zerocost.py compares each, and every function of the tree
@@ -394,6 +396,15 @@ void zc_hook_none( Stepper< ADS::NoObservers > & a , int u , long long g ) {
  }
 
 void zc_hook_static0( Stepper< ADS::Static<> > & a , int u , long long g ) {
+ a.step( u , g );
+ }
+
+void zc_hook_direct( DirectStepper & a , int u , long long g ) {
+ a.step( u , g );
+ }
+
+void zc_hook_static1( Stepper< ADS::Static< ZMonitor > > & a , int u ,
+		      long long g ) {
  a.step( u , g );
  }
 

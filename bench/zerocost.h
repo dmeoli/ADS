@@ -392,8 +392,26 @@ struct Stepper
    sub;  ///< the subject
  void step( int u , long long g ) {
   s += g;
-  if( sub.template wants< ZStep >() )
-   sub.tell( ZStep{ u , g } );
+  sub.now( ZStep{ u , g } );
+  }
+ };
+
+/// a monitor of the steps, which adds up their costs
+struct ZMonitor
+{
+ long long n = 0;
+ void on( const ZStep & e ) { n += e.g; }
+ };
+
+/// the algorithm that calls its monitor by hand, the reference of the
+/// immediate path with one static observer
+struct DirectStepper
+{
+ long long s = 0;  ///< what the steps add up
+ ZMonitor * m;     ///< the monitor
+ void step( int u , long long g ) {
+  s += g;
+  m->on( ZStep{ u , g } );
   }
  };
 

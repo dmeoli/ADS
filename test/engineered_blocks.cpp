@@ -99,6 +99,10 @@ static_assert( mod::effects_of< Emptied > == mod::effect::shrinks );
 /// the value of a counter changed
 using Tick = mod::Assigned< int , long long >;
 
+/// a cell emptied, with its provenance: the change of the array it comes
+/// from
+using Traced = mod::Derived< Emptied , mod::Inner< Cells , Set > >;
+
 template< class X >
 std::string str( X x )
 {
@@ -137,6 +141,10 @@ std::string str( X x )
 [[maybe_unused]] std::string show( const Emptied & e )
 {
  return( "emptied " + str( e.cell ) );
+ }
+[[maybe_unused]] std::string show( const Traced & e )
+{
+ return( "emptied " + str( e.e.cell ) + " from " + str( e.from.e.h ) );
  }
 [[maybe_unused]] std::string show( const Tick & e )
 {
@@ -271,7 +279,7 @@ class Model
 {
  public:
  using modifications =
-   mod::concat_t< mod::list< Budget , Emptied , mod::Rebuilt > ,
+   mod::concat_t< mod::list< Budget , Emptied , Traced , mod::Rebuilt > ,
 		  mod::inner_t< Cells , ArrayEvents > >;
  using Subject = typename Policy::template bind< modifications >;
  using Array = ObservableArray< int , Relay< Subject , Cells , Own > >;
@@ -1177,10 +1185,8 @@ struct Toy
  void run( int n ) {
   for( int u = 0 ; u < n ; ++u ) {
    cost += u;
-   if( sub.template wants< Expanded >() )
-    sub.tell( Expanded{ u , cost } );
-   if( sub.template wants< Generated >() )
-    sub.tell( Generated{ u + 1 } );
+   sub.now( Expanded{ u , cost } );
+   sub.now( Generated{ u + 1 } );
    }
   }
  };
@@ -1276,17 +1282,18 @@ ADS_TEST( "mod-tree-steps" )
  Monitor m;
  Toy< Static< Monitor > > c( m );
  c.run( 5 );
- CHECK( ( m.order == std::vector< int >( { 0 , 1 , 2 , 3 , 4 } ) ) &&
-	( m.last == 10 ) );
- // the events of a step are global events: a batch keeps them all, in
- // their order
+ CHECK(
+   ( m.order == std::vector< int >( { 0 , 1 , 2 , 3 , 4 } ) ) &&
+   ( m.last ==
+     10 ) );  // the events of a step go at once, also inside a batch, which is for
+ // the changes of a model
  m.order.clear();
  {
   auto t = batch( c.sub );
   c.run( 3 );
-  CHECK( m.order.empty() );
+  CHECK( m.order == std::vector< int >( { 0 , 1 , 2 } ) );
   }
- CHECK( m.order == std::vector< int >( { 0 , 1 , 2 } ) );
+ CHECK( m.order.size() == 3 );
  // a copy of the search has no observer
  Toy< Static<> > d = b;
  d.run( 1 );
@@ -1361,6 +1368,263 @@ ADS_TEST( "mod-tree-dynamic" )
  w.translate( ValueChange( 1 , 0 , 3 ) );
  w.translate( Unknown() );
  CHECK( g.seen == Lines( { "cells:set 1 0>3" , "cells:rebuilt" } ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*---------------------- PROVENANCE, PENDING, EFFECTS ----------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// translates a value set to 0 into a traced emptying, with its source
+template< class S >
+struct Tracer
+{
+ S * out = nullptr;
+ void on( const Set & e ) {
+  if( ( e.to == 0 ) && ( e.from != 0 ) )
+   if( out->template live< Traced >() )
+    out->emit( mod::derive< Cells >( e , Emptied{ e.h } ) );
+  }
+ };
+
+/// an observer of the array and of the traced emptyings, which drops a
+/// traced emptying whose source it has seen
+struct Dedup
+{
+ std::vector< std::string > seen;
+ std::vector< Set > sources;
+ void on( const mod::Inner< Cells , Set > & x ) {
+  sources.push_back( x.e );
+  seen.push_back( show( x ) );
+  }
+ void on( const Traced & d ) {
+  static_assert(
+    std::is_same_v< mod::provenance_t< Traced > , mod::list< Cells > > );
+  for( const auto & e : sources )
+   if( e == d.from.e )
+    return;  // a duplicate of a change already applied
+  seen.push_back( show( d ) );
+  }
+ };
+
+using RIns = mod::Inserted< int , int , int >;
+using RErase = mod::Erased< int , int , int >;
+using RSet = mod::Assigned< int , int >;
+using RoleEvents = mod::list< RIns , RErase , RSet >;
+
+[[maybe_unused]] std::string show( const RIns & e )
+{
+ return( "ins " + str( e.h ) );
+ }
+[[maybe_unused]] std::string show( const RErase & e )
+{
+ return( "era " + str( e.h ) );
+ }
+[[maybe_unused]] std::string show( const RSet & e )
+{
+ return( "set " + str( e.h ) + " " + str( e.from ) + ">" + str( e.to ) );
+ }
+
+/// a log that takes the erasures of a batch first
+struct ErasuresFirst
+{
+ static constexpr bool erasures_first = true;
+ std::vector< std::string > seen;
+ template< class E >
+  requires requires( const E & x ) { show( x ); }
+ void on( const E & e ) noexcept {
+  seen.push_back( show( e ) );
+  }
+ };
+
+/// a log of the events in the order of the batch
+struct InOrder
+{
+ std::vector< std::string > seen;
+ template< class E >
+  requires requires( const E & x ) { show( x ); }
+ void on( const E & e ) noexcept {
+  seen.push_back( show( e ) );
+  }
+ };
+
+/// records the summary of the effects of each batch
+struct Effects
+{
+ std::vector< mod::Group > groups;
+ void on( const RSet & ) { }
+ void on( const RIns & ) { }
+ void on( const RErase & ) noexcept { }
+ void group_begin( const mod::Group & g ) { groups.push_back( g ); }
+ void group_end( void ) { }
+ };
+
+/// an observer with a policy on the effects: it repairs the decreases and
+/// the erasures, and computes from scratch after anything else
+struct Repairer
+{
+ EffectsPolicy<> p;
+ int rebuilt = 0 , events = 0;
+ Repairer( void ) { p.repairs = mod::effect::down | mod::effect::shrinks; }
+ void on( const RSet & ) { ++events; }
+ void on( const RErase & ) noexcept { ++events; }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ EffectsPolicy<> & policy( void ) { return( p ); }
+ ReoptStats reoptStats( std::size_t k ) const {
+  ReoptStats s;
+  s.events = k;
+  s.size = 1000;
+  return( s );
+  }
+ };
+
+using RoleListR = mod::list< RIns , RErase , RSet , mod::Rebuilt >;
+
+/// the key of an event of one item, its handle; none for the others
+struct HandleKey
+{
+ std::optional< int >
+ operator()( const mod::variant_t< RoleEvents > & x ) const {
+  return( std::visit(
+    []( const auto & e ) { return( std::optional< int >( e.h ) ); } , x ) );
+  }
+ };
+
+/// two changes of one handle composed, nothing if they cancel
+struct ComposeSet
+{
+ std::optional< mod::variant_t< RoleEvents > >
+ operator()( const mod::variant_t< RoleEvents > & y ,
+	     const mod::variant_t< RoleEvents > & x ) const {
+  const auto * a = std::get_if< RSet >( &y );
+  const auto * b = std::get_if< RSet >( &x );
+  if( ( a == nullptr ) || ( b == nullptr ) )
+   return( x );
+  if( a->from == b->to )
+   return( std::nullopt );
+  return( RSet{ a->h , a->from , b->to } );
+  }
+ };
+
+}  // end( namespace )
+
+ADS_TEST( "mod-tree-provenance" )
+{
+ // the source and the traced event both reach the root, the source first
+ // in a batch (the order by height), and the observer drops the duplicate
+ using TS = Dynamic<>::bind< Model< NoObservers >::modifications >;
+ using TM = Model< Dynamic<> , Static< Tracer< TS > > >;
+ Tracer< TS > tr;
+ TM m( std::tuple< Tracer< TS > & >( tr ) , 2 );
+ tr.out = &m.subject();
+ GLog all;
+ Dedup d;
+ m.subject().attach( all );
+ m.subject().attach( d );
+ {
+  auto b = batch( m );
+  m.cells().set( 1 , 4 );
+  m.cells().set( 0 , 2 );
+  m.cells().set( 0 , 0 );  // net nothing for the cell 0, a traced emptying
+  }
+ CHECK( all.seen ==
+	Lines( { "{" , "cells:set 1 0>4" , "emptied 0 from 0" , "}" } ) );
+ CHECK( d.seen == Lines( { "cells:set 1 0>4" , "emptied 0 from 0" } ) );
+ d.seen.clear();
+ m.cells().set( 1 , 0 );  // at once: the traced event first, then its source
+ CHECK( d.seen == Lines( { "emptied 1 from 1" , "cells:set 1 4>0" } ) );
+ }
+
+ADS_TEST( "mod-tree-pending" )
+{
+ // the net event per key, online, and the early cutoff of a key
+ mod::Pending< RoleEvents , HandleKey , ComposeSet > q;
+ using V = mod::variant_t< RoleEvents >;
+ q.push( V( RSet{ 3 , 0 , 5 } ) );
+ q.push( V( RSet{ 1 , 0 , 2 } ) );
+ q.push( V( RSet{ 3 , 5 , 0 } ) );  // the key 3 vanishes
+ CHECK( q.size() == 1 );
+ q.push( V( RSet{ 2 , 1 , 7 } ) );
+ q.push( V( RSet{ 3 , 0 , 9 } ) );  // and comes back in its first place
+ auto s = q.take();
+ CHECK( ( s.size() == 3 ) && ( std::get< RSet >( s[ 0 ] ).h == 3 ) &&
+	( std::get< RSet >( s[ 1 ] ).h == 1 ) &&
+	( std::get< RSet >( s[ 2 ] ).h == 2 ) && q.empty() );
+ q.push( V( RSet{ 9 , 0 , 1 } ) );
+ q.push( V( RSet{ 4 , 0 , 1 } ) );
+ q.on( RSet{ 6 , 0 , 1 } );
+ s = q.take( mod::Order::Keys );
+ CHECK( ( s.size() == 3 ) && ( std::get< RSet >( s[ 0 ] ).h == 4 ) &&
+	( std::get< RSet >( s[ 2 ] ).h == 9 ) );
+ // a whole batch that cancels is no batch for anyone
+ Dynamic<>::bind< RoleEvents > sub;
+ Effects fx;
+ sub.attach( fx );
+ sub.open();
+ sub.emit( RSet{ 1 , 0 , 3 } );
+ sub.emit( RSet{ 1 , 3 , 0 } );
+ sub.close( 0 );
+ CHECK( fx.groups.empty() );
+ }
+
+ADS_TEST( "mod-tree-effects" )
+{
+ // the union of the effects of a batch and its counts, before its events
+ Dynamic<>::bind< RoleEvents > sub;
+ Effects fx;
+ sub.attach( fx );
+ sub.open();
+ sub.emit( RSet{ 0 , 0 , 5 } );
+ sub.emit( RSet{ 1 , 3 , 1 } );
+ sub.emit( RIns{ 2 , 2 , 7 } );
+ sub.close( 0 );
+ CHECK( fx.groups.size() == 1 );
+ const mod::Group & g = fx.groups[ 0 ];
+ CHECK( ( g.effects ==
+	  ( mod::effect::up | mod::effect::down | mod::effect::grows ) ) &&
+	( g.byEffect[ 0 ] == 1 ) && ( g.byEffect[ 1 ] == 0 ) &&
+	( g.byEffect[ 2 ] == 1 ) && ( g.byEffect[ 3 ] == 1 ) );
+ // a policy on the effects: the decreases repaired, an increase Rebuilt
+ Dynamic<>::bind< RoleListR > r;
+ Repairer o;
+ r.attach( o );
+ r.open();
+ r.emit( RSet{ 0 , 5 , 1 } );
+ r.close( 0 );
+ CHECK( ( o.events == 1 ) && ( o.rebuilt == 0 ) );
+ r.open();
+ r.emit( RSet{ 0 , 1 , 2 } );
+ r.emit( RSet{ 1 , 9 , 3 } );
+ r.close( 0 );
+ CHECK( ( o.events == 1 ) && ( o.rebuilt == 1 ) );
+ }
+
+ADS_TEST( "mod-tree-roles" )
+{
+ // the erasures first, the insertions last, for an observer that asks it
+ Dynamic<>::bind< RoleEvents > sub;
+ ErasuresFirst e;
+ InOrder plain;
+ sub.attach( e );
+ sub.attach( plain );
+ sub.open();
+ sub.emit( RIns{ 1 , 1 , 1 } );
+ sub.emit( RSet{ 2 , 0 , 4 } );
+ sub.emit( RErase{ 3 , 3 , 3 } );
+ sub.emit( RIns{ 4 , 4 , 4 } );
+ sub.close( 0 );
+ CHECK( e.seen == Lines( { "era 3" , "set 2 0>4" , "ins 1" , "ins 4" } ) );
+ CHECK( plain.seen == Lines( { "ins 1" , "set 2 0>4" , "era 3" , "ins 4" } ) );
+ // the same for a static observer
+ ErasuresFirst f;
+ Static< ErasuresFirst >::bind< RoleEvents > st( f );
+ st.open();
+ st.emit( RIns{ 1 , 1 , 1 } );
+ st.emit( RErase{ 3 , 3 , 3 } );
+ st.close( 0 );
+ CHECK( f.seen == Lines( { "era 3" , "ins 1" } ) );
  }
 
 /*--------------------------------------------------------------------------*/

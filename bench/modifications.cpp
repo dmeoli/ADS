@@ -938,8 +938,7 @@ struct Stepper
 
  void step( int u , long long g ) {
   s += std::uint64_t( g );
-  if( sub.template wants< Step >() )
-   sub.tell( Step{ u , g } );
+  sub.now( Step{ u , g } );
   }
 
  /// what was computed and told

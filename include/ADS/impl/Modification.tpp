@@ -38,6 +38,40 @@ void visitKind( std::size_t k , F && f )
   }( static_cast< L * >( nullptr ) );
  }
 
+template< class L , class Var >
+void byRole( std::span< const Var > C , std::vector< Var > & out )
+{
+ // 0 an erasure, 1 a change, 2 an insertion, 3 a global event (a boundary)
+ auto rank = []( const Var & x ) {
+  return( std::visit(
+    []( const auto & e ) {
+     constexpr Role r = role_of< std::decay_t< decltype( e ) > >;
+     return( ( r == Role::Erase ) || ( r == Role::BulkErase )     ? 0
+	      : ( r == Role::Change )                              ? 1
+	      : ( r == Role::Insert ) || ( r == Role::BulkInsert ) ? 2
+								   : 3 );
+     } ,
+    x ) );
+  };
+ out.clear();
+ out.reserve( C.size() );
+ std::size_t i = 0;
+ while( i < C.size() ) {
+  if( rank( C[ i ] ) == 3 ) {
+   out.push_back( C[ i++ ] );
+   continue;
+   }
+  std::size_t j = i;
+  while( ( j < C.size() ) && ( rank( C[ j ] ) != 3 ) )
+   ++j;
+  for( int r = 0 ; r < 3 ; ++r )
+   for( std::size_t k = i ; k < j ; ++k )
+    if( rank( C[ k ] ) == r )
+     out.push_back( C[ k ] );
+  i = j;
+  }
+ }
+
 template< class A , class O , class E , class Var >
 bool giveRun( O & o , std::span< const Var > R )
 {
@@ -86,9 +120,10 @@ int Slots< L , Obs >::attach( D & o )
    };
   s.end = []( void * p ) { A::end( *static_cast< D * >( p ) ); };
   }
+ s.byRole = erasing_first< D >;
  if constexpr( calls_policy< A , D > ) {
-  s.early = []( void * p , std::size_t k ) -> bool {
-   return( A::early( *static_cast< D * >( p ) , k ) );
+  s.early = []( void * p , std::size_t k , const Group & g ) -> bool {
+   return( A::early( *static_cast< D * >( p ) , k , g ) );
    };
   s.rebuilt = []( void * p ) { A::rebuilt( *static_cast< D * >( p ) ); };
   }
@@ -227,19 +262,27 @@ bool Slots< L , Obs >::audit( [[maybe_unused]] const S & x ) const
  }
 
 template< class L , class Obs >
-void Slots< L , Obs >::deliverGroup( std::span< const Var > C ,
+void Slots< L , Obs >::deliverGroup( std::span< const Var > C0 ,
 				    std::uint64_t kinds , const Group & g ,
 				    std::vector< Var > & tmp )
 {
  bool gone = false;
+ std::vector< Var > ord;  // the erasures first, made once if asked
  for( std::size_t i = 0 ; i < f_s.size() ; ++i ) {
   Slot & s = f_s[ i ];
+  std::span< const Var > C = C0;
+  if( s.byRole ) {
+   if( ord.empty() )
+    byRole< L >( C0 , ord );
+   C = std::span< const Var >( ord );
+   }
   const std::uint64_t m = s.mask;
   if( ( s.o == nullptr ) || ( ( m & kinds ) == 0 ) )
    continue;
   if constexpr( ADS_CONTRACTS >= 3 )
    ++s.counts.groups;
-  if( s.early && s.early( s.o , eventsFor( C , m , ( kinds & ~m ) == 0 ) ) ) {
+  if( s.early && s.early( s.o , eventsFor( C , m , ( kinds & ~m ) == 0 ) ,
+			  g ) ) {
    if constexpr( ADS_CONTRACTS >= 3 )
     ++s.counts.rebuilds;  // Rebuilt instead of the events
    bool ends = true;
@@ -388,6 +431,33 @@ void Subject< L , Obs , St , Dy >::emit( const E & e , U && undo )
   }
  }
 
+/// the effects of the event \f$ e \f$: its direction, when it has one,
+/// its static mask otherwise
+template< class E >
+unsigned effectsOf( const E & e )
+{
+ if constexpr( requires { e.direction(); } )
+  return( e.direction() );
+ else
+  return( effects_of< E > );
+ }
+
+/// the union of the effects of the events \f$ C \f$ and their counts per
+/// effect, in \f$ g \f$
+template< class Var >
+void summarize( std::span< const Var > C , Group & g )
+{
+ g.effects = 0;
+ g.byEffect = {};
+ for( const auto & x : C ) {
+  const unsigned f =
+    std::visit( []( const auto & e ) { return( effectsOf( e ) ); } , x );
+  g.effects |= f;
+  for( unsigned b = 0 ; b < 4 ; ++b )
+   g.byEffect[ b ] += ( f >> b ) & 1u;
+  }
+ }
+
 /// the event \f$ e \f$ whose spans (of a bulk event or of a permutation,
 /// also inside the event of an inner block) point to copies kept in
 /// \f$ \mathit{keep} \f$, so that the caller may reuse its arrays
@@ -502,6 +572,7 @@ void Subject< L , Obs , St , Dy >::flush( void )
    f_rev[ k ] += count[ k ];
  g.to = version();
  g.size = C.size();
+ summarize( std::span< const Event >( C ) , g );
  std::vector< Event > tmp;
  f_st.deliverGroup( std::span< const Event >( C ) , kinds , g , tmp );
  if constexpr( dynamic ) {
@@ -1240,6 +1311,77 @@ coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
   if( s.net )
    C.push_back( std::move( *s.net ) );
  return( C );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------ CLASS Pending -----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+template< class L , class KeyOf , class Compose , class Hash >
+void Pending< L , KeyOf , Compose , Hash >::push( const Var & x )
+{
+ std::optional< K > k( f_key( x ) );
+ if( ! k ) {
+  f_slots.push_back( Slot{ std::nullopt , NIL , x } );
+  ++f_live;
+  return;
+  }
+ std::size_t * const head =
+   f_at.try_emplace( ADS::detail::hash64( f_hash , *k ) , NIL ).first;
+ for( std::size_t b = *head ; b != NIL ; b = f_slots[ b ].next )
+  if( *f_slots[ b ].key == *k ) {
+   std::optional< Var > & net = f_slots[ b ].net;
+   if( net ) {
+    std::optional< Var > y( f_compose( std::as_const( *net ) , x ) );
+    net = std::move( y );
+    if( ! net )
+     --f_live;  // the key vanishes until its next event
+    }
+   else {
+    net = x;
+    ++f_live;
+    }
+   return;
+   }
+ f_slots.push_back( Slot{ std::move( k ) , *head , x } );
+ *head = f_slots.size() - 1;
+ ++f_live;
+ }
+
+template< class L , class KeyOf , class Compose , class Hash >
+std::span< const variant_t< L > >
+Pending< L , KeyOf , Compose , Hash >::take( Order o )
+{
+ f_out.clear();
+ f_out.reserve( f_live );
+ if( o == Order::First ) {
+  for( Slot & s : f_slots )
+   if( s.net )
+    f_out.push_back( std::move( *s.net ) );
+  }
+ else {
+  if constexpr( std::totally_ordered< K > ) {
+   std::vector< std::size_t > I;
+   I.reserve( f_slots.size() );
+   for( std::size_t i = 0 ; i < f_slots.size() ; ++i )
+    if( f_slots[ i ].net )
+     I.push_back( i );
+   std::stable_sort( I.begin() , I.end() ,
+		     [ & ]( std::size_t a , std::size_t b ) {
+		      const auto & p = f_slots[ a ].key;
+		      const auto & q = f_slots[ b ].key;
+		      return( p && ( ! q || ( *p < *q ) ) );
+		      } );
+   for( const std::size_t i : I )
+    f_out.push_back( std::move( *f_slots[ i ].net ) );
+   }
+  else
+   ADS_PRE( false );
+  }
+ f_slots.clear();
+ f_at.clear();
+ f_live = 0;
+ return( std::span< const Var >( f_out ) );
  }
 
 }  // end( namespace ADS::mod )

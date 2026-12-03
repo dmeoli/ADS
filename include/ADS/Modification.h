@@ -234,7 +234,12 @@ struct Reopt
 /// so that a policy decides the same on every machine
 struct ReoptStats
 {
- std::size_t events = 0;        ///< the net events to apply
+ std::size_t events = 0;  ///< the net events to apply
+ /// the union of the effects of the events (all of them, 15, if unknown),
+ /// set by the subject at the close of a batch [see `mod::Group`]
+ unsigned effects = 15u;
+ /// the events with each effect, grows, shrinks, up and down, if known
+ std::array< std::size_t , 4 > byEffect{};
  std::size_t size = 0;          ///< the size of the instance
  double work = 0;               ///< the work of the repair so far
  double lastScratch = 0;        ///< the work of a computation from scratch
@@ -301,6 +306,27 @@ struct RatioPolicy
  [[nodiscard]] bool refresh( std::size_t c , std::size_t n ) const {
   const std::size_t m = n > 1 ? n : 1;
   return( ( period > 0 ) && ( double( c ) >= period * double( m ) ) );
+  }
+ };
+
+/// a recompute policy that decides at the close of a batch by the union of
+/// the effects of its events [see `mod::Group`], in \f$ O( 1 ) \f$ before
+/// any event is read: from scratch (the subject then sends `Rebuilt` in
+/// place of the events) when the batch has an effect that is not in
+/// `repairs`, the effects that the observer repairs (e.g., `effect::down`
+/// for the shortest paths that a decrease of a weight can only shorten),
+/// and otherwise, and at every query, as the policy `P`
+template< class P = RatioPolicy >
+struct EffectsPolicy : P
+{
+ unsigned repairs = 15u;  ///< the effects repaired, all of them by default
+
+ /// from scratch at the close of a batch with an effect not in `repairs`,
+ /// else as `P`
+ [[nodiscard]] bool scratch( const ReoptStats & s ) const {
+  if( s.closing && ( ( s.effects & ~repairs ) != 0 ) )
+   return( true );
+  return( bool( P::scratch( s ) ) );
   }
  };
 
@@ -944,6 +970,47 @@ template< class T , class E >
  return( Inner< T , I >{ inverse( x.e ) , x.at } );
  }
 
+/// the event `E` that a translator derives from the event `S` of a block,
+/// with its provenance: `S` is the event of the block as the outer
+/// structure tells it (`Inner< Tag , X >`, with the index of the block),
+/// carried in `from`, so that an observer that receives both the source and
+/// the derived event can drop one of them; the role, the effects and the
+/// direction are those of `E`
+template< class E , class S >
+struct Derived
+{
+ static constexpr unsigned effects = effects_of< E >;  ///< those of `E`
+ static constexpr Role role = role_of< E >;            ///< that of `E`
+ using event = E;                                      ///< the event
+ using source = S;                                     ///< its source
+ E e;                                                  ///< the event
+ S from;                                               ///< its source
+ /// the direction of `E`
+ [[nodiscard]] constexpr unsigned direction( void ) const
+  requires detail::directed< E >
+ {
+  return( e.direction() );
+  }
+ /// whether the two events are the same
+ bool operator==( const Derived & ) const = default;
+ };
+
+/// the provenance of the derived event `D`: the concern of its source
+template< class D >
+using provenance_t = concern_of< typename D::source >;
+
+/// the event \f$ e \f$ derived from the event \f$ x \f$ of the block of tag
+/// `Tag` and index \f$ \mathit{at} \f$ (0 if the tag names no array)
+template< class Tag , class X , class E >
+[[nodiscard]] constexpr Derived< E , Inner< Tag , X > >
+derive( const X & x , const E & e , [[maybe_unused]] std::size_t at = 0 )
+{
+ Inner< Tag , X > s{ x };
+ if constexpr( indexed_v< Tag > )
+  s.at = at;
+ return( Derived< E , Inner< Tag , X > >{ e , s } );
+ }
+
 /// \cond
 namespace detail
 {
@@ -1066,6 +1133,11 @@ struct Group
  std::uint64_t from = 0;  ///< the version before the batch
  std::uint64_t to = 0;    ///< the version after it
  std::size_t size = 0;    ///< its events
+ /// the union of the effects of its events, each by its direction when it
+ /// has one (`effect::up` or `down`), by its static mask otherwise
+ unsigned effects = 0;
+ /// the events with each effect: `grows`, `shrinks`, `up` and `down`
+ std::array< std::size_t , 4 > byEffect{};
  };
 
 /// the counts of an observer kept by the subject at the level of the audits
@@ -1137,6 +1209,14 @@ concept with_policy = requires( O & o , std::size_t k )
  { o.policy() } -> ReoptPolicy;
  { o.reoptStats( k ) } -> std::convertible_to< ReoptStats >;
  };
+
+/// an observer that takes the events of a batch in the order of the
+/// batch-dynamic algorithms, `static constexpr bool erasures_first = true`:
+/// within each run of events of items (between two global events) the
+/// erasures first, then the changes, then the insertions
+template< class O >
+concept erasing_first =
+  requires { O::erasures_first; } && bool( O::erasures_first );
 
 /// an observer with a filter of the kinds at run time: the bit \f$ i \f$
 /// of `mask()` for the \f$ i \f$-th event of the structure
@@ -1222,12 +1302,15 @@ struct Direct
   return( std::uint64_t( o.mask() ) );
   }
  /// whether the policy of \f$ o \f$ wants `Rebuilt` instead of the
- /// \f$ k \f$ events of a batch [see `with_policy`]
+ /// \f$ k \f$ events of the batch \f$ g \f$, whose effects it sees
+ /// [see `with_policy`]
  template< class O >
   requires( with_policy< O > && observes< O , Rebuilt > )
- static bool early( O & o , std::size_t k ) {
+ static bool early( O & o , std::size_t k , const Group & g ) {
   ReoptStats s = o.reoptStats( k );
   s.closing = true;
+  s.effects = g.effects;
+  s.byEffect = g.byEffect;
   return( bool( o.policy().scratch( s ) ) );
   }
  /// `o.on( Rebuilt{} )`
@@ -1275,9 +1358,9 @@ concept adapts_group = requires( O & o , const Group & g )
 
 /// whether A asks the policy of O at the close of a batch
 template< class A , class O >
-concept adapts_policy = requires( O & o , std::size_t k )
+concept adapts_policy = requires( O & o , std::size_t k , const Group & g )
 {
- { A::early( o , k ) } -> std::same_as< bool >;
+ { A::early( o , k , g ) } -> std::same_as< bool >;
  A::rebuilt( o );
  };
 
@@ -1317,12 +1400,11 @@ struct Unwrap
   requires detail::adapts_group< A , O >
  static void end( O & o ) {
   A::end( o );
-  }
- /// `A::early( o , k )`
+  }  /// `A::early( o , k , g )`
  template< class O >
   requires detail::adapts_policy< A , O >
- static bool early( O & o , std::size_t k ) {
-  return( A::early( o , k ) );
+ static bool early( O & o , std::size_t k , const Group & g ) {
+  return( A::early( o , k , g ) );
   }
  /// `A::rebuilt( o )`
  template< class O >
@@ -1479,6 +1561,122 @@ coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
 	       Compose && compose , const Hash & hash = Hash() );
 
 /*--------------------------------------------------------------------------*/
+/*------------------------------ CLASS Pending -----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the order of the net events that `Pending::take()` gives
+enum class Order {
+ First ,  ///< the order of the first event of each key
+ Keys    ///< the increasing order of the keys, for the locality
+ };
+
+/// the events of the list `L` that an observer keeps until its next query,
+/// consolidated online, as they arrive, into the net event of each key, as
+/// `coalesceByKey()` does at once on a history: `key( x )` gives the key of
+/// the event \f$ x \f$ (or an empty optional for an event kept as it is,
+/// in its place), the first event of a key is its net event, and each later
+/// one \f$ x \f$ replaces the net event \f$ y \f$ of its key by
+/// `compose( y , x )`, which may give another kind of event or nothing, in
+/// which case the key vanishes until its next event (the early cutoff);
+/// `take()` gives the net events, in the order of the first events of the
+/// keys or in that of the keys, and empties the holder. An event costs one
+/// probe of a `FlatHashTable` on the hash of its key, and the memory is that
+/// of the keys since the last `take()`
+///
+/// In pseudocode (beyond the book), with \f$ N \f$ the net events by key,
+/// in the order of the first events, and \f$ \kappa \f$, \f$ \circ \f$ the
+/// key and the composition:
+/// \f[
+/// \class{pseudocode}{\begin{array}{r@{\quad}l}
+/// 1 & \textbf{procedure}\ \mathrm{push}( x ) \cr
+/// 2 & \quad \textbf{if}\ \kappa( x ) \text{ is empty}\ \textbf{then}
+///     \ \text{append } x \text{ to } N \text{ with no key};
+///     \ \textbf{return} \cr
+/// 3 & \quad \textbf{if}\ N[ \kappa( x ) ] \text{ is absent}\ \textbf{then}
+///     \ N[ \kappa( x ) ] \gets x \cr
+/// 4 & \quad \textbf{else if}\ N[ \kappa( x ) ] \text{ is cancelled}
+///     \ \textbf{then}\ N[ \kappa( x ) ] \gets x \cr
+/// 5 & \quad \textbf{else}\ N[ \kappa( x ) ] \gets N[ \kappa( x ) ] \circ x
+///     \quad \text{(cancelled if } \circ \text{ gives nothing)}
+/// \end{array}}
+/// \f]
+template< class L , class KeyOf , class Compose ,
+	  class Hash = DefaultHash< detail::key_of_t< L , KeyOf > > >
+class Pending
+{
+
+ using Var = variant_t< L >;              ///< an event
+ using K = detail::key_of_t< L , KeyOf >;  ///< a key
+ static constexpr std::size_t NIL = std::size_t( -1 );
+
+ /// the net event of a key, or of an event with no key
+ struct Slot
+ {
+  std::optional< K > key;    ///< the key, none for an event kept as it is
+  std::size_t next;          ///< the slot before it of the same hash
+  std::optional< Var > net;  ///< the net event, none if cancelled
+  };
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// the holder with the key \f$ \mathit{key} \f$ and the composition
+ /// \f$ \mathit{compose} \f$
+ explicit Pending( KeyOf key = KeyOf() , Compose compose = Compose() ,
+		   Hash hash = Hash() )
+     : f_key( std::move( key ) ) , f_compose( std::move( compose ) ) ,
+       f_hash( std::move( hash ) ) { }
+
+ /// \f$ x \f$ consolidated with the net event of its key
+ void push( const Var & x );
+
+ /// the event \f$ e \f$ of `L` consolidated, as an observer
+ template< class E >
+  requires contains_v< E , L >
+ void on( const E & e ) {
+  push( Var( e ) );
+  }
+
+ /// the events of \f$ s \f$ consolidated, as an observer of a batch
+ void on( std::span< const Var > s ) {
+  for( const auto & x : s )
+   push( x );
+  }
+
+ /// the net events, in the order \f$ o \f$, and the holder emptied; valid
+ /// until the next `push()` or `take()`
+ /// \pre with `Order::Keys`, the keys are totally ordered
+ std::span< const Var > take( Order o = Order::First );
+
+ /// the net events kept (none for a key whose events cancelled)
+ [[nodiscard]] std::size_t size( void ) const { return( f_live ); }
+
+ /// whether no net event is kept
+ [[nodiscard]] bool empty( void ) const { return( f_live == 0 ); }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ KeyOf f_key;                                       ///< the key
+ Compose f_compose;                                 ///< the composition
+ Hash f_hash;                                       ///< the hash of the keys
+ std::vector< Slot > f_slots;                       ///< the net events
+ FlatHashTable< std::uint64_t , std::size_t > f_at;  ///< the last slot of
+						    ///< each hash
+ std::vector< Var > f_out;                          ///< the events taken
+ std::size_t f_live = 0;                            ///< the net events kept
+
+ };  // end( class Pending )
+
+/// the holder of the events of `L` consolidated online by the key
+/// \f$ \mathit{key} \f$ and the composition \f$ \mathit{compose} \f$
+template< class L , class KeyOf , class Compose >
+[[nodiscard]] Pending< L , std::decay_t< KeyOf > , std::decay_t< Compose > >
+pending( KeyOf && key , Compose && compose )
+{
+ return( Pending< L , std::decay_t< KeyOf > , std::decay_t< Compose > >(
+   std::forward< KeyOf >( key ) , std::forward< Compose >( compose ) ) );
+ }
+
+/*--------------------------------------------------------------------------*/
 /*-------------------------------- THE LINKS -------------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -1587,9 +1785,9 @@ concept calls_mask = requires( const O & o )
 
 /// whether the adapter `A` asks the policy of `O` at the close of a batch
 template< class A , class O >
-concept calls_policy = requires( O & o , std::size_t k )
+concept calls_policy = requires( O & o , std::size_t k , const Group & g )
 {
- { A::early( o , k ) } -> std::same_as< bool >;
+ { A::early( o , k , g ) } -> std::same_as< bool >;
  A::rebuilt( o );
  };
 
@@ -1663,6 +1861,12 @@ constexpr void check( void )
 		"ADS: on() of Erased, BulkErased, Cleared, Rebuilt and "
 		"Replaced must be noexcept" );
  }
+
+/// the events \f$ C \f$ in \f$ \mathit{out} \f$, within each run of events
+/// of items the erasures first, then the changes, then the insertions, each
+/// part in its order [see `erasing_first`]
+template< class L , class Var >
+void byRole( std::span< const Var > C , std::vector< Var > & out );
 
 /// calls f.template operator()< E >() for the event E of index k of L
 template< class L , class F >
@@ -2012,16 +2216,21 @@ class StaticSet
   }
 
  template< std::size_t I , class Var >
- void groupOne( std::span< const Var > C , std::uint64_t kinds ,
-		const Group & g ,
-		std::vector< Var > & tmp ) {
+ void groupOne( std::span< const Var > C0 , std::uint64_t kinds ,
+		const Group & g , std::vector< Var > & tmp ) {
   const std::uint64_t m = wantedBy< I >();
   if( ( m & kinds ) == 0 )
    return;
+  std::vector< Var > ord;  // the erasures first, if the observer asks it
+  std::span< const Var > C = C0;
+  if constexpr( erasing_first< Oi< I > > ) {
+   byRole< L >( C0 , ord );
+   C = std::span< const Var >( ord );
+   }
   auto & o = std::get< I >( f_o );
   f_counts.group( I );
   if constexpr( calls_policy< Ai< I > , Oi< I > > )
-   if( Ai< I >::early( o , eventsFor( C , m , ( kinds & ~m ) == 0 ) ) ) {
+   if( Ai< I >::early( o , eventsFor( C , m , ( kinds & ~m ) == 0 ) , g ) ) {
     rebuiltOne< I >( g );  // Rebuilt instead of the events
     return;
     }
@@ -2175,9 +2384,10 @@ class Slots
   /// its `audit( s )`
   bool ( *audit )( const void * , const void * ) = nullptr;
   /// whether its policy wants `Rebuilt` instead of \f$ k \f$ events
-  bool ( *early )( void * , std::size_t ) = nullptr;
+  bool ( *early )( void * , std::size_t , const Group & ) = nullptr;
   void ( *rebuilt )( void * ) = nullptr;  ///< its `Rebuilt`
-  Counts counts;                          ///< its counts
+  bool byRole = false;  ///< whether it takes the erasures first
+  Counts counts;        ///< its counts
   };
 
  public:
@@ -2453,6 +2663,8 @@ struct NoSubject
  template< class E , class U >
  constexpr void emit( const E & , U && ) { }
  template< class E >
+ constexpr void now( const E & ) { }
+ template< class E >
  constexpr void prepare( const E & ) const { }
  template< class S >
  constexpr void audit( const S & ) const { }
@@ -2603,6 +2815,34 @@ class Subject
    }
   else
    f_st.template deliver< E , false >( e , t );
+  }  /// tells \f$ e \f$ at once to the observers that want it, also inside a
+ /// batch or a mute, with no revision: an event of the progress of an
+ /// algorithm (e.g., a node expanded by a search), never a change of a
+ /// structure, which batches and mutes are for; with static observers that
+ /// have no mask and never leave, a direct call of each, with no test at
+ /// run time
+ template< class E >
+ void now( const E & e ) {
+  static_assert( contains_v< E , L > ,
+		 "ADS: an event that the structure does not declare" );
+  if constexpr( listened< E > ) {
+   if( ! live< E >() )
+    return;
+   Trail t;
+   f_st.template deliver< E , false >( e , t );
+   if constexpr( dynamic ) {
+    f_dy.f_busy = true;
+    struct Done
+    {
+     Subject & s;
+     ~Done() {
+      s.f_dy.f_busy = false;
+      s.reword();
+      }
+     } done{ *this };
+    f_dy.template deliver< E , false >( e , t );
+    }
+   }
   }
 
  /// tells \f$ e \f$ with the strong guarantee: if an observer throws, the
@@ -3513,6 +3753,14 @@ class SubjectMember
  void tell( const E & e ) {
   if constexpr( listened< E > )
    f_s.emit( e );
+  }  /// \f$ e \f$ sent at once to the observers that want it, also inside a
+ /// batch or a mute [see `Subject::now()`]: the path of the events of the
+ /// progress of an algorithm, nothing at compile time if nobody may want
+ /// it, a direct call of each static observer with no mask
+ template< class E >
+ void now( const E & e ) {
+  if constexpr( listened< E > )
+   f_s.now( e );
   }
 
  /// attaches the observer \f$ o \f$ and gives its number

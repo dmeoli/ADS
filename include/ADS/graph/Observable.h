@@ -358,8 +358,8 @@ struct GraphNotify
  /// \f$ k \f$ events [see `mod::with_policy`]
  template< class O >
   requires( mod::with_policy< O > && mod::observes< O , mod::Rebuilt > )
- static bool early( O & o , std::size_t k ) {
-  return( mod::Direct::early( o , k ) );
+ static bool early( O & o , std::size_t k , const mod::Group & g ) {
+  return( mod::Direct::early( o , k , g ) );
   }
  /// `o.on( Rebuilt{} )`
  template< class O >

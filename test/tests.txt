@@ -2078,7 +2078,11 @@ engineered_blocks  mod-tree-frontier   TableHeap su un blocco interno
 engineered_blocks  mod-tree-steps      un evento a ogni passo, nessun costo
 engineered_blocks  mod-tree-dynamic    gerarchia di classi tradotta per regole
 engineered_blocks  mod-tree-per-block  osservatori di un blocco, indice, lotti
-engineered_blocks  mod-tree-live       vitalità in un accesso, ordine per altezza
+engineered_blocks  mod-tree-live       vitalità in un accesso, ordine
+engineered_blocks  mod-tree-provenance eventi derivati con la loro origine
+engineered_blocks  mod-tree-pending    effetto netto per chiave in linea
+engineered_blocks  mod-tree-effects    unione degli effetti del lotto, politica
+engineered_blocks  mod-tree-roles      cancellazioni prima, inserimenti dopo
 
 # the structures that tell their changes and the aggregates they feed,
 # beyond the book
