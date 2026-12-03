@@ -1282,11 +1282,10 @@ ADS_TEST( "mod-tree-steps" )
  Monitor m;
  Toy< Static< Monitor > > c( m );
  c.run( 5 );
- CHECK(
-   ( m.order == std::vector< int >( { 0 , 1 , 2 , 3 , 4 } ) ) &&
-   ( m.last ==
-     10 ) );  // the events of a step go at once, also inside a batch, which is for
- // the changes of a model
+ CHECK( ( m.order == std::vector< int >( { 0 , 1 , 2 , 3 , 4 } ) ) &&
+	( m.last == 10 ) );
+ // the events of a step go at once, also inside a batch, which is for the
+ // changes of a model
  m.order.clear();
  {
   auto t = batch( c.sub );

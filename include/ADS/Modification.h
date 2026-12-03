@@ -113,7 +113,8 @@
  *      doi:10.1145/2384616.2384686
  * \see A. Neumaier, Rundungsfehleranalyse einiger Verfahren zur Summation
  *      endlicher Summen, Zeitschrift für Angewandte Mathematik und Mechanik
- *      54(1), 39-51, 1974, doi:10.1002/zamm.19740540106 * \see M. Budiu, T. Chajed, F. McSherry, L. Ryzhyk, V. Tannen, DBSP:
+ *      54(1), 39-51, 1974, doi:10.1002/zamm.19740540106
+ * \see M. Budiu, T. Chajed, F. McSherry, L. Ryzhyk, V. Tannen, DBSP:
  *      automatic incremental view maintenance for rich query languages,
  *      Proceedings of the VLDB Endowment 16(7), 1601-1614, 2023,
  *      doi:10.14778/3587136.3587137
@@ -1400,7 +1401,9 @@ struct Unwrap
   requires detail::adapts_group< A , O >
  static void end( O & o ) {
   A::end( o );
-  }  /// `A::early( o , k , g )`
+  }
+
+ /// `A::early( o , k , g )`
  template< class O >
   requires detail::adapts_policy< A , O >
  static bool early( O & o , std::size_t k , const Group & g ) {
@@ -1474,7 +1477,8 @@ struct coalesce_traits
  /// 1 & \textbf{function}\ \mathrm{coalesceBlocks}( B ) \cr
  /// 2 & \quad i \gets \text{the position of the last } \mathrm{Cleared}
  ///     \text{ or } \mathrm{Rebuilt} \text{ of } \sigma \text{ in } B
- ///     \text{, } 0 \text{ if none} \cr /// 3 & \quad \textbf{foreach}\ k \text{ with } \beta( B_k ) \ne \sigma
+ ///     \text{, } 0 \text{ if none} \cr
+ /// 3 & \quad \textbf{foreach}\ k \text{ with } \beta( B_k ) \ne \sigma
  ///     \text{ or } k \ge i\ \textbf{do}\ \text{append } k \text{ to }
  ///     B_{\beta( B_k )} \text{, numbered at its first event} \cr
  /// 4 & \quad C \gets \emptyset;\ \text{order the positions by block, by one
@@ -2815,7 +2819,9 @@ class Subject
    }
   else
    f_st.template deliver< E , false >( e , t );
-  }  /// tells \f$ e \f$ at once to the observers that want it, also inside a
+  }
+
+ /// tells \f$ e \f$ at once to the observers that want it, also inside a
  /// batch or a mute, with no revision: an event of the progress of an
  /// algorithm (e.g., a node expanded by a search), never a change of a
  /// structure, which batches and mutes are for; with static observers that
@@ -3753,7 +3759,9 @@ class SubjectMember
  void tell( const E & e ) {
   if constexpr( listened< E > )
    f_s.emit( e );
-  }  /// \f$ e \f$ sent at once to the observers that want it, also inside a
+  }
+
+ /// \f$ e \f$ sent at once to the observers that want it, also inside a
  /// batch or a mute [see `Subject::now()`]: the path of the events of the
  /// progress of an algorithm, nothing at compile time if nobody may want
  /// it, a direct call of each static observer with no mask
