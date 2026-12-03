@@ -235,6 +235,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the test `engineered.concurrent-btree-map-threads` also runs the
+  `ConcurrentBTreeMap` of nodes of 4 places under `FraserEpochs< 1 >`, whose
+  attempt to raise the epoch at every retirement frees the nodes the soonest,
+  so that a node read without the protection of a guard shows up there first
 - The prefix doubling of `suffixArray( ex , T )` leaves its arrays of $n$
   items uninitialized (the words of the first round, the ranks, the keys,
   the first places of the runs), so that the threads that write them first
