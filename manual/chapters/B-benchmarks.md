@@ -420,8 +420,9 @@ prefix of the node it deletes; a later search may then follow a pointer to a
 freed node. Finally, (v) both tries return an uninitialized value for a key
 with no successor. Two more concern the external memory: (vi)
 `BlockStore::placeBlock()` takes a free index one past the top of its stack and
-does not store the block there, and (vii) the B-tree leaves the keys of a new
-node uninitialized, where its `size()` takes the first null key as the end of
+does not store the block there, and (vii) the B-tree leaves its count of keys
+and the keys of a new node uninitialized (a root with no key may then not give
+way to its child), where its `size()` takes the first null key as the end of
 the node, and merges a node with a sibling of $B$ keys where the text of the
 book borrows from it. The merge is not a fault of the answers, but we patch it
 to borrow, as `BlockBTree` does, so that both trees run the algorithm of the

@@ -135,6 +135,14 @@ patch -p1; each one is described in the @file comment of bench/ods.cpp.
  				shiftLR(u, i-1, v, w);
  			} else { // v will absorb w
  				merge(u, i-1, v, w);
+@@ -243,6 +243,7 @@
+ public:
+ 	BTree(int b) : bs() {
+ 		null = (T)NULL;
++		n = 0;
+ 		b += (b+1)%2;
+ 		this->b = b;
+ 		B = b/2;
 --- a/LinearHashTable.h
 +++ b/LinearHashTable.h
 @@ -9,7 +9,6 @@
