@@ -56,7 +56,9 @@
  * The code of Morin is patched by bench/ods.patch, in the step that
  * fetches it, where it has a defect that a run meets, the same ones of
  * ssets.cpp included: the bound q that the constructor of ScapegoatTree
- * leaves uninitialized; the nodes of SkiplistSSet, made by malloc, freed by
+ * leaves uninitialized, and its rebuild of the empty tree after the
+ * removal of the last key, which reads the parent of the null root; the
+ * nodes of SkiplistSSet, made by malloc, freed by
  * delete; BinaryTrie::remove(), which reads the links of the leaf after it
  * frees it and sets the jump pointers above the cut to the wrong
  * neighbor, and XFastTrie::remove(), which does the same and removes

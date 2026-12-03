@@ -147,6 +147,15 @@ patch -p1; each one is described in the @file comment of bench/ods.cpp.
  }
  
  
+@@ -178,7 +178,7 @@
+ bool ScapegoatTree<Node,T>::remove(T x) {
+ 	if (BinarySearchTree<Node,T>::remove(x)) {
+ 		if (2*n < q) {
+-			rebuild(r);
++			if (r != nil) rebuild(r);
+ 			q = n;
+ 		}
+ 		return true;
 --- a/SEList.h
 +++ b/SEList.h
 @@ -35,7 +35,7 @@

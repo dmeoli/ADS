@@ -405,19 +405,20 @@ that make a cell crash, answer wrongly or fail to compile, and nothing else;
 hence the times remain those of the code of the book. Two defects concern the
 sorted sets that `ssets` already ran: (i) the constructor of `ScapegoatTree`
 leaves the bound $q$ uninitialized, and a tree may then rebuild at random or
-climb past its root, while (ii) `SkiplistSSet` frees with `delete` the nodes
-that it allocates with `malloc`, and once a removal has emptied it, its
-`clear()` (as that of `SkiplistList`) zeroes $h = -1$ links of the sentinel, a
-`memset()` of a negative size, where $h + 1$ links are in use. Three concern
-the tries. In fact, (iii) `BinaryTrie::remove()` reads the links of the leaf
-after it frees it, and it resets each jump pointer above the cut that pointed
-to the leaf to the neighbor on the wrong side (the next leaf for a node whose
-only subtree lost its largest leaf), so that a later successor search may
-return a wrong key. Also, (iv) `XFastTrie::remove()` does the same, and it
-removes from the tables of the prefixes the key $w - i$ in place of the prefix
-of the node it deletes; a later search may then follow a pointer to a freed
-node. Finally, (v) both tries return an uninitialized value for a key with no
-successor. Two more concern the external memory: (vi)
+climb past its root, and its `remove()` of the last key rebuilds the empty
+tree, reading the parent of its null root, while (ii) `SkiplistSSet` frees with
+`delete` the nodes that it allocates with `malloc`, and once a removal has
+emptied it, its `clear()` (as that of `SkiplistList`) zeroes $h = -1$ links of
+the sentinel, a `memset()` of a negative size, where $h + 1$ links are in use.
+Three concern the tries. In fact, (iii) `BinaryTrie::remove()` reads the links
+of the leaf after it frees it, and it resets each jump pointer above the cut
+that pointed to the leaf to the neighbor on the wrong side (the next leaf for a
+node whose only subtree lost its largest leaf), so that a later successor
+search may return a wrong key. Also, (iv) `XFastTrie::remove()` does the same,
+and it removes from the tables of the prefixes the key $w - i$ in place of the
+prefix of the node it deletes; a later search may then follow a pointer to a
+freed node. Finally, (v) both tries return an uninitialized value for a key
+with no successor. Two more concern the external memory: (vi)
 `BlockStore::placeBlock()` takes a free index one past the top of its stack and
 does not store the block there, and (vii) the B-tree merges a node with a
 sibling of $B$ keys where the text of the book borrows from it. The latter is
