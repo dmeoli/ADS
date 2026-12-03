@@ -2305,11 +2305,11 @@ no argument, i.e., with no observer, and the move constructor is that copy
 constructor, since no other one is declared; the assignment returns the target
 and touches no member. As for (ii), with `NoObservers` the subject is the empty
 `NoSubject`, held with `ADS_NO_UNIQUE_ADDRESS`. The member has thus no other
-data and is empty, and the structure lays it out at no address of its own.
-Furthermore, `listened< E >` is false for each $E$, and the branches of
-`wants()` and `tell()` that test the subject or emit are therefore discarded at
-compile time. With `Static< O... >`, `listened< E >` is the disjunction over
-the $O$ of whether $O$ has an `on()` for $E$. $\square$
+data and is empty, and the structure gives it no storage. Furthermore,
+`listened< E >` is false for each $E$, and the branches of `wants()` and
+`tell()` that test the subject or emit are therefore discarded at compile time.
+With `Static< O... >`, `listened< E >` is the disjunction over the $O$ of
+whether $O$ has an `on()` for $E$. $\square$
 
 We check (ii) on the code as for the other structures (cf.
 [§1.15.1](01-introduction.md#sec-1-15-1)), by the functions
