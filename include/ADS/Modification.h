@@ -143,6 +143,7 @@
 #include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/sequence/SmallVector.h"
 
+#include <algorithm>
 #include <array>
 #include <concepts>
 #include <cstddef>
@@ -155,6 +156,7 @@
 #include <span>
 #include <stdexcept>
 #include <tuple>
+#include <unordered_map>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -981,6 +983,72 @@ using concat_t = typename detail::concat< L... >::type;
 template< class T , class L >
 using inner_t = typename detail::inner_list< T , L >::type;
 
+/// \cond
+namespace detail
+{
+
+/// whether the list L has events of inner blocks
+template< class L >
+struct nested;
+
+template< class... E >
+struct nested< list< E... > >
+{
+ static constexpr bool value = ( inner_v< E > || ... );
+ };
+
+/// the tags of the events of inner blocks of L, each once, in their order
+template< class L , class T = list<> >
+struct tags;
+
+template< class... T >
+struct tags< list<> , list< T... > >
+{
+ using type = list< T... >;
+ };
+
+template< class E , class... R , class... T >
+struct tags< list< E , R... > , list< T... > >
+{
+ using type = typename tags< list< R... > , list< T... > >::type;
+ };
+
+template< class G , class E , class... R , class... T >
+struct tags< list< Inner< G , E > , R... > , list< T... > >
+{
+ using type =
+   typename tags< list< R... > ,
+		  std::conditional_t< contains_v< G , list< T... > > ,
+				      list< T... > ,
+				      list< T... , G > > >::type;
+ };
+
+/// the events E of the events Inner< G , E > of L, in their order: the
+/// list of the block G as the outer structure declares it
+template< class G , class L , class B = list<> >
+struct block;
+
+template< class G , class... B >
+struct block< G , list<> , list< B... > >
+{
+ using type = list< B... >;
+ };
+
+template< class G , class E , class... R , class... B >
+struct block< G , list< E , R... > , list< B... > >
+{
+ using type = typename block< G , list< R... > , list< B... > >::type;
+ };
+
+template< class G , class E , class... R , class... B >
+struct block< G , list< Inner< G , E > , R... > , list< B... > >
+{
+ using type = typename block< G , list< R... > , list< B... , E > >::type;
+ };
+
+}  // end( namespace detail )
+/// \endcond
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- THE GROUPS -------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -1185,6 +1253,12 @@ concept adapts_prepare = requires( const O & o , const E & e )
  { A::prepare( o , e ) } -> std::same_as< bool >;
  };
 
+/// whether O takes an event of E with its index
+template< class O , class E >
+concept adapts_one_at =
+  requires( O & o , const E & e , std::size_t i )
+{ o.on( e , i ); };
+
 /// whether O has the group hooks through A
 template< class A , class O >
 concept adapts_group = requires( O & o , const Group & g )
@@ -1252,6 +1326,34 @@ struct Unwrap
   }
  };
 
+/// the adapter by which an observer of the events of the blocks of the tag
+/// `Tag`, an array of inner blocks, observes an outer structure with the
+/// index of each block: `Inner< Tag , E >` reaches it as
+/// `o.on( e , at )`, and its group hooks are its own
+template< class Tag >
+struct UnwrapAt
+{
+ /// `o.on( x.e , x.at )`
+ template< class O , class E >
+  requires detail::adapts_one_at< O , E >
+ static decltype( auto ) one( O & o , const Inner< Tag , E > & x ) noexcept(
+   noexcept( o.on( x.e , std::size_t( x.at ) ) ) ) {
+  return( o.on( x.e , std::size_t( x.at ) ) );
+  }
+ /// `Direct::begin( o , g )`
+ template< class O >
+  requires detail::adapts_group< Direct , O >
+ static void begin( O & o , const Group & g ) {
+  Direct::begin( o , g );
+  }
+ /// `Direct::end( o )`
+ template< class O >
+  requires detail::adapts_group< Direct , O >
+ static void end( O & o ) {
+  Direct::end( o );
+  }
+ };
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------ THE COALESCING ----------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -1268,6 +1370,10 @@ struct Unwrap
 template< class L >
 struct coalesce_traits
 {
+ /// the default rule, which the coalescing of the blocks of a list can
+ /// call with its own arguments [see `Relay`]
+ using primary = void;
+
  /// the net effect of the events \f$ B \f$, in \f$ O( |B| ) \f$ expected
  /// time
  ///
@@ -1676,6 +1782,8 @@ struct NoStatic
 {
  template< class E >
  static constexpr bool listened = false;
+ template< class E >
+ static constexpr int fixed = 0;
  template< class... A >
  constexpr explicit NoStatic( A &... ) {
   static_assert( sizeof...( A ) == 0 ,
@@ -1728,6 +1836,24 @@ class StaticSet
  static constexpr bool listened =
    ( calls< typename held< X >::adapter , typename held< X >::object , E > ||
      ... );
+
+ /// whether an observer wants `E` always (2: it calls `on()` for it, has
+ /// no mask and never leaves), may want it (1) or never does (0)
+ template< class E >
+ static constexpr int fixed = [] {
+  int f = 0;
+  ( ( f = std::max(
+	f ,
+	! calls< typename held< X >::adapter , typename held< X >::object , E >
+	  ? 0
+	: ( ! calls_mask< typename held< X >::adapter ,
+			  typename held< X >::object > &&
+	    ! may_leave )
+	  ? 2
+	  : 1 ) ) ,
+    ... );
+  return( f );
+  }();
 
  template< class... A >
  explicit StaticSet( A &... a ) : f_o( a... ) {
@@ -2108,6 +2234,182 @@ class Slots
 
  };  // end( class Slots )
 
+/// the net effect of the events \f$ B \f$ of a list with events of inner
+/// blocks, the inner blocks first when `heights` holds [see Modification.tpp]
+template< class L >
+std::vector< variant_t< L > >
+coalesceBlocks( std::span< const variant_t< L > > B , bool heights );
+
+/// the part of a subject with no observers of its inner blocks
+struct NoBlockSlots
+{
+ [[nodiscard]] constexpr std::uint64_t wanted( void ) const { return( 0 ); }
+ template< class E >
+ [[nodiscard]] constexpr bool live( void ) const {
+  return( false );
+  }
+ template< class E >
+ constexpr void deliver( const E & , Trail & ) { }
+ template< class E , class Inv >
+ constexpr void undo( const Inv & , const Trail & ) noexcept { }
+ template< class Var >
+ constexpr void deliverGroup( std::span< const Var > , const Group & ) { }
+ };
+
+/// the observers of the inner blocks of a structure of the events `L`
+/// (with events of inner blocks), attached to one block, by its tag and its
+/// index: a table of the slots of each tag by index, so that an event of a
+/// block reaches the observers of that block alone, by one probe, as the
+/// events of its list (the tag and the index left out)
+template< class L >
+class BlockSlots
+{
+
+ using Tags = typename tags< L >::type;
+ template< class T >
+ using BL = typename block< T , L >::type;
+ template< class T >
+ using Table = std::unordered_map< std::size_t , Slots< BL< T > , void > >;
+
+ template< class T >
+ struct tables;
+
+ template< class... T >
+ struct tables< list< T... > >
+ {
+  using type = std::tuple< Table< T >... >;
+  };
+
+ /// the index of an event of the block T as the key of the table
+ template< class X >
+ static std::size_t keyOf( const X & x ) {
+  if constexpr( indexed_v< typename X::tag > )
+   return( x.at );
+  else
+   return( 0 );
+  }
+
+ /// the tag (its position in Tags, their number if none) and the index of
+ /// the event \f$ x \f$
+ static std::pair< std::size_t , std::size_t >
+ blockOf( const variant_t< L > & x ) {
+  using P = std::pair< std::size_t , std::size_t >;
+  return( std::visit(
+    []( const auto & e ) -> P {
+     using E = std::decay_t< decltype( e ) >;
+     if constexpr( inner_v< E > )
+      return( P( index_v< typename E::tag , Tags > , keyOf( e ) ) );
+     else
+      return( P( Tags::size , 0 ) );
+     } ,
+    x ) );
+  }
+
+ /// the kinds of L of the kinds of the list of the block T in the mask m
+ template< class T >
+ static std::uint64_t outer( std::uint64_t m ) {
+  return( [ & ]< class... E >( list< E... > * ) {
+   std::uint64_t r = 0;
+   std::size_t j = 0;
+   ( ( r |= ( ( m >> j ) & 1u )
+	      ? ( std::uint64_t( 1 ) << index_v< Inner< T , E > , L > )
+	      : 0 ,
+       ++j ) ,
+     ... );
+   return( r );
+   }( static_cast< BL< T > * >( nullptr ) ) );
+  }
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// the kinds of L wanted by some observer of a block, as bits
+ [[nodiscard]] std::uint64_t wanted( void ) const { return( f_mask ); }
+
+ /// whether some observer of a block wants `E`
+ template< class E >
+ [[nodiscard]] bool live( void ) const {
+  return( ( f_mask >> index_v< E , L > )&1u );
+  }
+
+ /// attaches the observer \f$ o \f$, called through `A`, to the block of
+ /// tag `T` and index \f$ \mathit{at} \f$, and gives its number there
+ template< class T , class A , class D >
+ int attach( std::size_t at , D & o ) {
+  auto & s = std::get< index_v< T , Tags > >( f_t )[ at ];
+  const int id = s.template attach< A >( o );
+  remask();
+  return( id );
+  }
+
+ /// detaches the observer number \f$ \mathit{id} \f$ of the block of tag
+ /// `T` and index \f$ \mathit{at} \f$
+ template< class T >
+ void detach( std::size_t at , int id ) {
+  auto & t = std::get< index_v< T , Tags > >( f_t );
+  const auto it = t.find( at );
+  ADS_PRE( ( it != t.end() ) && it->second.attached( id ) );
+  it->second.detach( id );
+  remask();
+  }
+
+ /// whether the observer number \f$ \mathit{id} \f$ of the block of tag
+ /// `T` and index \f$ \mathit{at} \f$ is attached
+ template< class T >
+ [[nodiscard]] bool attached( std::size_t at , int id ) const {
+  const auto & t = std::get< index_v< T , Tags > >( f_t );
+  const auto it = t.find( at );
+  return( ( it != t.end() ) && it->second.attached( id ) );
+  }
+
+ /// \f$ x \f$, an event of a block, to the observers of that block that
+ /// want it, as its event
+ template< class E >
+ void deliver( const E & x , Trail & t ) {
+  if constexpr( inner_v< E > ) {
+   using T = typename E::tag;
+   auto & tab = std::get< index_v< T , Tags > >( f_t );
+   const auto it = tab.find( keyOf( x ) );
+   if( it != tab.end() )
+    it->second.template deliver< typename E::event , true >( x.e , t );
+   }
+  }
+
+ /// the inverse of \f$ x \f$ to the observers of its block already told
+ template< class E , class Inv >
+ void undo( const Inv & x , const Trail & t ) noexcept {
+  if constexpr( inner_v< E > && inner_v< Inv > ) {
+   using T = typename E::tag;
+   auto & tab = std::get< index_v< T , Tags > >( f_t );
+   const auto it = tab.find( keyOf( x ) );
+   if( it != tab.end() )
+    it->second.template undo< typename E::event >( x.e , t );
+   }
+  }
+
+ /// the net events \f$ C \f$ of a batch, in which the events of each block
+ /// are contiguous, to the observers of each block, as one group of the
+ /// events of its list
+ void deliverGroup( std::span< const variant_t< L > > C , const Group & g );
+
+ private:
+ /// the union of the masks of the blocks, as kinds of L
+ void remask( void ) {
+  f_mask = 0;
+  [ & ]< class... T >( list< T... > * ) {
+   ( remaskTag< T >() , ... );
+   }( static_cast< Tags * >( nullptr ) );
+  }
+
+ template< class T >
+ void remaskTag( void ) {
+  for( const auto & x : std::get< index_v< T , Tags > >( f_t ) )
+   f_mask |= outer< T >( x.second.wanted() );
+  }
+
+ typename tables< Tags >::type f_t;  ///< the slots of each tag by index
+ std::uint64_t f_mask = 0;           ///< the union of their masks
+ };  // end( class BlockSlots )
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- THE SUBJECTS -----------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -2116,10 +2418,24 @@ class Slots
 template< class L >
 struct NoSubject
 {
- static constexpr bool none = true;       ///< nobody may listen
- static constexpr bool dynamic = false;   ///< no attachment
- static constexpr bool collects = false;  ///< no buffer of a batch
- using modifications = L;                 ///< the events
+ static constexpr bool none = true;           ///< nobody may listen
+ static constexpr bool dynamic = false;       ///< no attachment
+ static constexpr bool collects = false;      ///< no buffer of a batch
+ using modifications = L;                     ///< the events
+ static constexpr bool root_dynamic = false;  ///< no attachment
+ template< class E >
+ static constexpr int fixed = 0;
+ template< class X >
+ using rooted = X;
+ using root_modifications = L;
+ [[nodiscard]] constexpr const std::uint64_t * rootWord( void ) const {
+  return( nullptr );
+  }
+ template< class E >
+ [[nodiscard]] constexpr bool liveStatic( void ) const {
+  return( false );
+  }
+ constexpr void derived( void ) { }
  template< class E >
  static constexpr bool listened = false;
  constexpr NoSubject( void ) = default;
@@ -2178,6 +2494,11 @@ class Subject
  static constexpr std::size_t K = L::size;
  static_assert( K <= 64 , "ADS: at most 64 kinds of event" );
 
+ /// whether the events have blocks, and the observers of the blocks
+ static constexpr bool blocks = nested< L >::value;
+ using Bl =
+   std::conditional_t< Dy::slots && blocks , BlockSlots< L > , NoBlockSlots >;
+
  public:
  static constexpr bool none = false;         ///< someone may listen
  static constexpr bool dynamic = Dy::slots;  ///< attachment allowed
@@ -2189,6 +2510,22 @@ class Subject
  template< class E >
  static constexpr bool listened =
    St::template listened< E > || Dy::template listened< E >;
+
+ /// whether a static observer wants `E` always (2), may want it (1) or
+ /// never does (0) [see `Relay`]
+ template< class E >
+ static constexpr int fixed = St::template fixed< E >;
+
+ /// whether the subject has observers attached at run time, whose kinds
+ /// are the word of `rootWord()` [see `Relay`]
+ static constexpr bool root_dynamic = dynamic;
+
+ /// the event `X` as the root of a tree tells it: itself
+ template< class X >
+ using rooted = X;
+
+ /// the events of the root of the tree: these
+ using root_modifications = L;
 
  /// the subject of the static observers `o...`
  template< class... A >
@@ -2202,8 +2539,30 @@ class Subject
  /// whether someone wants `E` now
  template< class E >
  [[nodiscard]] bool live( void ) const {
-  return( f_st.template live< E >() || f_dy.template live< E >() );
+  return( f_st.template live< E >() || f_dy.template live< E >() ||
+	   f_bl.template live< E >() );
   }
+
+ /// whether a static observer wants `E` now
+ template< class E >
+ [[nodiscard]] bool liveStatic( void ) const {
+  return( f_st.template live< E >() );
+  }
+
+ /// the kinds wanted now by the observers attached at run time, to the
+ /// structure or to its blocks, as bits: a word that the relays of the
+ /// blocks read, null with no such observers [see `Relay`]
+ [[nodiscard]] const std::uint64_t * rootWord( void ) const {
+  if constexpr( dynamic )
+   return( &f_word );
+  else
+   return( nullptr );
+  }
+
+ /// the coalescing of a batch orders the inner blocks before the
+ /// structure itself, since a block has observers that may derive events
+ /// of the structure from its own [see `Relay`]
+ void derived( void ) { f_derived = true; }
 
  /// tells \f$ e \f$, or collects it in a batch; nothing when muted
  template< class E >
@@ -2212,7 +2571,8 @@ class Subject
 		 "ADS: an event that the structure does not declare" );
   ++f_built;
   if( ( f_depth | f_quiet ) != 0 ) [[unlikely]] {
-   defer( e );
+   if( live< E >() )
+    defer( e );
    return;
    }
   if( ! live< E >() )
@@ -2224,10 +2584,17 @@ class Subject
    f_dy.f_busy = true;
    struct Done
    {
-    bool & b;
-    ~Done() { b = false; }
-    } done{ f_dy.f_busy };
+    Subject & s;
+    ~Done() {
+     s.f_dy.f_busy = false;
+     s.reword();
+     }
+    } done{ *this };
    f_dy.template deliver< E , false >( e , t );
+   if constexpr( blocks ) {
+    Trail u;
+    f_bl.deliver( e , u );
+    }
    }
   else
    f_st.template deliver< E , false >( e , t );
@@ -2320,7 +2687,7 @@ class Subject
 
  /// the kinds wanted now by someone, as bits
  [[nodiscard]] std::uint64_t mask( void ) const {
-  return( f_st.wanted() | f_dy.wanted() );
+  return( f_st.wanted() | f_dy.wanted() | f_bl.wanted() );
   }
 
  /// the revision of the kind `E`: the events of that kind delivered to
@@ -2360,7 +2727,9 @@ class Subject
   requires dynamic
  {
   ADS_PRE( ( f_depth == 0 ) && ! f_dy.f_busy );
-  return( f_dy.template attach< Direct >( o ) );
+  const int id = f_dy.template attach< Direct >( o );
+  reword();
+  return( id );
   }
 
  /// attaches the observer \f$ o \f$ called through the adapter `A`
@@ -2369,7 +2738,9 @@ class Subject
   requires dynamic
  {
   ADS_PRE( ( f_depth == 0 ) && ! f_dy.f_busy );
-  return( f_dy.template attach< A >( o ) );
+  const int id = f_dy.template attach< A >( o );
+  reword();
+  return( id );
   }
 
  /// detaches the observer number \f$ \mathit{id} \f$
@@ -2379,6 +2750,53 @@ class Subject
  {
   ADS_PRE( ( f_depth == 0 ) && ! f_dy.f_busy && f_dy.attached( id ) );
   f_dy.detach( id );
+  reword();
+  }
+
+ /// attaches the observer \f$ o \f$ to the inner block of tag `T` and
+ /// index \f$ \mathit{at} \f$ (0 if `T` names no array), and gives its
+ /// number there: it receives the events of that block alone, as the
+ /// events of its list (the tag and the index left out), at once outside a
+ /// batch and as the net effect of the block at the close of a batch
+ /// \pre no batch is open, no observer is being told
+ template< class T , class D >
+ int attachAt( std::size_t at , D & o )
+  requires( dynamic && blocks )
+ {
+  return( attachAtVia< T , Direct >( at , o ) );
+  }
+
+ /// attaches the observer \f$ o \f$, called through the adapter `A`, to
+ /// the inner block of tag `T` and index \f$ \mathit{at} \f$
+ template< class T , class A , class D >
+ int attachAtVia( std::size_t at , D & o )
+  requires( dynamic && blocks )
+ {
+  ADS_PRE( ( f_depth == 0 ) && ! f_dy.f_busy );
+  const int id = f_bl.template attach< T , A >( at , o );
+  reword();
+  return( id );
+  }
+
+ /// detaches the observer number \f$ \mathit{id} \f$ of the inner block
+ /// of tag `T` and index \f$ \mathit{at} \f$
+ /// \pre it is attached, no batch is open, no observer is being told
+ template< class T >
+ void detachAt( std::size_t at , int id )
+  requires( dynamic && blocks )
+ {
+  ADS_PRE( ( f_depth == 0 ) && ! f_dy.f_busy );
+  f_bl.template detach< T >( at , id );
+  reword();
+  }
+
+ /// whether the observer number \f$ \mathit{id} \f$ of the inner block of
+ /// tag `T` and index \f$ \mathit{at} \f$ is attached
+ template< class T >
+ [[nodiscard]] bool attachedAt( std::size_t at , int id ) const
+  requires( dynamic && blocks )
+ {
+  return( f_bl.template attached< T >( at , id ) );
   }
 
  /// whether the observer number \f$ \mathit{id} \f$ is attached
@@ -2407,8 +2825,18 @@ class Subject
  /// sends `Rebuilt` to everyone who wants it
  void rebuilt( void );
 
+ /// the word of the kinds wanted by the dynamic observers and by those of
+ /// the blocks, after a change of their masks
+ void reword( void ) {
+  if constexpr( dynamic )
+   f_word = f_dy.wanted() | f_bl.wanted();
+  }
+
  ADS_NO_UNIQUE_ADDRESS St f_st;  ///< the static observers
  ADS_NO_UNIQUE_ADDRESS Dy f_dy;  ///< the dynamic ones
+ ADS_NO_UNIQUE_ADDRESS Bl f_bl;  ///< those of the inner blocks
+ std::uint64_t f_word = 0;       ///< the kinds of f_dy and f_bl
+ bool f_derived = false;         ///< whether blocks derive events
  int f_depth = 0;                ///< the batches open
  int f_quiet = 0;                ///< the mutes open
  bool f_rebuild = false;         ///< whether a mute asked Rebuilt
@@ -2509,10 +2937,29 @@ class RelaySubject
  template< class E >
  static constexpr bool listened = St::template listened< E > || up< E >;
 
+ /// whether a static observer of the block or of a level above wants `E`
+ /// always (2), may want it (1) or never does (0)
+ template< class E >
+ static constexpr int fixed =
+   std::max( St::template fixed< E > ,
+	     up< E > ? Out::template fixed< Inner< Tag , E > > : 0 );
+
+ /// whether the root of the tree has observers attached at run time
+ static constexpr bool root_dynamic = Out::root_dynamic;
+
+ /// the event `X` of the block as the root of the tree tells it
+ template< class X >
+ using rooted = typename Out::template rooted< Inner< Tag , X > >;
+
+ /// the events of the root of the tree
+ using root_modifications = typename Out::root_modifications;
+
  /// the subject of the inner block of index 0 of the outer subject
  /// \f$ o \f$, with the static observers `a...` of the block
  template< class... A >
- explicit RelaySubject( Out & o , A &... a ) : f_st( a... ) , f_out( &o ) { }
+ explicit RelaySubject( Out & o , A &... a ) : f_st( a... ) , f_out( &o ) {
+  linked();
+  }
 
  /// the subject of the inner block of the link \f$ l \f$, with the static
  /// observers `a...` of the block
@@ -2522,6 +2969,7 @@ class RelaySubject
      : f_st( a... ) , f_out( l.out ) {
   ADS_PRE( l.out != nullptr );
   setAt( l.at );
+  linked();
   }
 
  /// the block linked to the outer subject \f$ o \f$, at the index
@@ -2529,6 +2977,7 @@ class RelaySubject
  void relink( Out & o , std::size_t at = 0 ) {
   f_out = &o;
   setAt( at );
+  linked();
   }
 
  /// the outer subject
@@ -2543,15 +2992,42 @@ class RelaySubject
   }
 
  /// whether someone wants `E` now: a static observer of the block, or
- /// someone that wants `Inner< Tag , E >` at the outer structure
+ /// someone that wants `Inner< Tag , E >` at the outer structure, by one
+ /// load of the word of the root and the static observers on the path
  template< class E >
  [[nodiscard]] bool live( void ) const {
+  if constexpr( fixed< E > == 2 )
+   return( true );
+  else {
+   bool w = false;
+   if constexpr( up< E > && root_dynamic &&
+		 contains_v< rooted< E > , root_modifications > )
+    w = ( ( *f_word >> index_v< rooted< E > , root_modifications > )&1u ) != 0;
+   if constexpr( fixed< E > == 1 )
+    w = w || liveStatic< E >();
+   return( w );
+   }
+  }
+
+ /// whether a static observer of the block or of a level above wants `E`
+ /// now
+ template< class E >
+ [[nodiscard]] bool liveStatic( void ) const {
   if constexpr( up< E > )
    return( f_st.template live< E >() ||
-	    f_out->template live< Inner< Tag , E > >() );
+	    f_out->template liveStatic< Inner< Tag , E > >() );
   else
    return( f_st.template live< E >() );
   }
+
+ /// the word of the kinds wanted by the observers attached at run time to
+ /// the root of the tree, read by `live()` in one load at any depth
+ [[nodiscard]] const std::uint64_t * rootWord( void ) const {
+  return( f_word );
+  }
+
+ /// the root orders the inner blocks first at the close of a batch
+ void derived( void ) { f_out->derived(); }
 
  /// tells \f$ e \f$ to the static observers of the block, at once, and to
  /// the outer subject as `Inner< Tag , E >`, which collects it in its
@@ -2760,18 +3236,27 @@ class RelaySubject
    f_st.template undo< E >( inverse( e ) , t );
   }
 
+ /// the word of the root read, and the root told that the block has
+ /// observers that may derive events (translators)
+ void linked( void ) {
+  f_word = f_out->rootWord();
+  if constexpr( ! std::is_same_v< St , NoStatic< L > > )
+   f_out->derived();
+  }
+
  /// the index set to \f$ \mathit{at} \f$, if the tag names an array
  void setAt( [[maybe_unused]] std::size_t at ) {
   if constexpr( indexed_v< Tag > )
    f_at = at;
   }
 
- ADS_NO_UNIQUE_ADDRESS St f_st;       ///< the static observers of the block
- Out * f_out;                         ///< the outer subject
- ADS_NO_UNIQUE_ADDRESS Index f_at{};  ///< the index of the block
- int f_quiet = 0;                     ///< the mutes open
- bool f_rebuild = false;              ///< whether a mute asked Rebuilt
- std::size_t f_built = 0;             ///< the events built
+ ADS_NO_UNIQUE_ADDRESS St f_st;  ///< the static observers of the block
+ Out * f_out;                    ///< the outer subject
+ const std::uint64_t * f_word = nullptr;  ///< the word of the root
+ ADS_NO_UNIQUE_ADDRESS Index f_at{};      ///< the index of the block
+ int f_quiet = 0;                         ///< the mutes open
+ bool f_rebuild = false;                  ///< whether a mute asked Rebuilt
+ std::size_t f_built = 0;                 ///< the events built
 
  };  // end( class RelaySubject )
 
@@ -3006,13 +3491,13 @@ class SubjectMember
   }
 
  /// whether an event \f$ E \f$ told now goes anywhere: someone may want
- /// it at compile time, and wants it now or a batch is open, with no mute;
- /// false at compile time if nobody may want it
+ /// it at compile time and wants it now (also inside a batch, which
+ /// collects only the events that someone wants), with no mute; false at
+ /// compile time if nobody may want it
  template< class E >
  [[nodiscard]] bool wants( void ) const {
   if constexpr( listened< E > )
-   return( ! f_s.muted() &&
-	    ( ( f_s.depth() > 0 ) || f_s.template live< E >() ) );
+   return( ! f_s.muted() && f_s.template live< E >() );
   else
    return( false );
   }

@@ -2281,7 +2281,8 @@ Policy , L >` (with `ADS_NO_UNIQUE_ADDRESS`), a member whose copy, made or
 assigned, has no observer. Hence, a copy of a structure with observers is a
 structure without them, and an assignment leaves the observers of the target
 where they were. Its `wants< E >()` is true if someone may want $E$ at compile
-time and, at run time, if someone wants it or a batch is open (and no mute is).
+time and, at run time, if someone wants it (and no mute is open), also inside a
+batch, which collects only the events that someone wants.
 Its `tell( e )` emits $e$, and `subject()` gives the subject, for `attach()`,
 `batch()` and `quiet()` on the structure ([Figure
 1.9](01-introduction.md#fig-1-9)). A policy whose subject needs its observers

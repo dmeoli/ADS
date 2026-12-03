@@ -289,6 +289,51 @@ void Slots< L , Obs >::deliverGroup( std::span< const Var > C ,
  }
 
 /*--------------------------------------------------------------------------*/
+/*---------------------------- CLASS BlockSlots ----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+template< class L >
+void BlockSlots< L >::deliverGroup( std::span< const variant_t< L > > C ,
+				    const Group & g )
+{
+ // the runs of the events of one block, each to the slots of that block
+ std::size_t i = 0;
+ while( i < C.size() ) {
+  const auto key = blockOf( C[ i ] );
+  std::size_t j = i + 1;
+  while( ( j < C.size() ) && ( blockOf( C[ j ] ) == key ) )
+   ++j;
+  if( key.first < Tags::size )
+   visitKind< Tags >( key.first , [ & ]< class T >() {
+    auto & tab = std::get< index_v< T , Tags > >( f_t );
+    const auto it = tab.find( key.second );
+    if( it == tab.end() )
+     return;
+    using V = variant_t< BL< T > >;
+    std::vector< V > X;
+    X.reserve( j - i );
+    std::uint64_t kinds = 0;
+    for( std::size_t k = i ; k < j ; ++k )
+     std::visit(
+       [ & ]( const auto & e ) {
+	using E = std::decay_t< decltype( e ) >;
+	if constexpr( inner_v< E > )
+	 if constexpr( std::is_same_v< typename E::tag , T > ) {
+	  X.emplace_back( e.e );
+	  kinds |= std::uint64_t( 1 ) << X.back().index();
+	  }
+        } ,
+       C[ k ] );
+    Group h = g;
+    h.size = X.size();
+    std::vector< V > tmp;
+    it->second.deliverGroup( std::span< const V >( X ) , kinds , h , tmp );
+    } );
+  i = j;
+  }
+ }
+
+/*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS Subject -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -300,23 +345,29 @@ void Subject< L , Obs , St , Dy >::emit( const E & e , U && undo )
 		"ADS: an event that the structure does not declare" );
  ++f_built;
  if( ( f_depth | f_quiet ) != 0 ) {
-  defer( e );  // nobody is told before the close
+  if( live< E >() )
+   defer( e );  // nobody is told before the close
   return;
   }
  if( ! live< E >() )
   return;
  ++f_rev[ index_v< E , L > ];
- Trail t;
+ Trail t , u;  // u for the observers of the blocks
  try {
   f_st.template deliver< E , true >( e , t );
   if constexpr( dynamic ) {
    f_dy.f_busy = true;
    struct Done
    {
-    bool & b;
-    ~Done() { b = false; }
-    } done{ f_dy.f_busy };
+    Subject & s;
+    ~Done() {
+     s.f_dy.f_busy = false;
+     s.reword();
+     }
+    } done{ *this };
    f_dy.template deliver< E , true >( e , t );
+   if constexpr( blocks )
+    f_bl.deliver( e , u );
    }
   }
  catch( ... ) {
@@ -324,8 +375,11 @@ void Subject< L , Obs , St , Dy >::emit( const E & e , U && undo )
    const auto inv = inverse( e );
    if constexpr( dynamic ) {
     f_dy.f_busy = true;
+    if constexpr( blocks )
+     f_bl.template undo< E >( inv , u );
     f_dy.template undo< E >( inv , t );
     f_dy.f_busy = false;
+    reword();
     }
    f_st.template undo< E >( inv , t );
    }
@@ -424,8 +478,11 @@ void Subject< L , Obs , St , Dy >::flush( void )
   } hold{ f_keep };
  if( f_buf.empty() )
   return;
- const std::vector< Event > C =
-   coalesce_traits< L >::coalesce( std::span< const Event >( f_buf ) );
+ std::vector< Event > C;
+ if constexpr( blocks && requires { typename coalesce_traits< L >::primary; } )
+  C = coalesceBlocks< L >( std::span< const Event >( f_buf ) , f_derived );
+ else
+  C = coalesce_traits< L >::coalesce( std::span< const Event >( f_buf ) );
  f_buf.clear();
  if( C.empty() )
   return;
@@ -451,10 +508,15 @@ void Subject< L , Obs , St , Dy >::flush( void )
   f_dy.f_busy = true;
   struct Done
   {
-   bool & b;
-   ~Done() { b = false; }
-   } done{ f_dy.f_busy };
+   Subject & s;
+   ~Done() {
+    s.f_dy.f_busy = false;
+    s.reword();
+    }
+   } done{ *this };
   f_dy.deliverGroup( std::span< const Event >( C ) , kinds , g , tmp );
+  if constexpr( blocks )
+   f_bl.deliverGroup( std::span< const Event >( C ) , g );
   }
  }
 
@@ -919,81 +981,62 @@ coalescePlain( std::span< const variant_t< L > > B )
  return( C );
  }
 
-/// whether the list L has events of inner blocks
-template< class L >
-struct nested;
-
-template< class... E >
-struct nested< list< E... > >
-{
- static constexpr bool value = ( inner_v< E > || ... );
- };
-
-/// the tags of the events of inner blocks of L, each once, in their order
-template< class L , class T = list<> >
-struct tags;
-
-template< class... T >
-struct tags< list<> , list< T... > >
-{
- using type = list< T... >;
- };
-
-template< class E , class... R , class... T >
-struct tags< list< E , R... > , list< T... > >
-{
- using type = typename tags< list< R... > , list< T... > >::type;
- };
-
-template< class G , class E , class... R , class... T >
-struct tags< list< Inner< G , E > , R... > , list< T... > >
-{
- using type =
-   typename tags< list< R... > ,
-		  std::conditional_t< contains_v< G , list< T... > > ,
-				      list< T... > ,
-				      list< T... , G > > >::type;
- };
-
-/// the events E of the events Inner< G , E > of L, in their order: the
-/// list of the block G as the outer structure declares it
-template< class G , class L , class B = list<> >
-struct block;
-
-template< class G , class... B >
-struct block< G , list<> , list< B... > >
-{
- using type = list< B... >;
- };
-
-template< class G , class E , class... R , class... B >
-struct block< G , list< E , R... > , list< B... > >
-{
- using type = typename block< G , list< R... > , list< B... > >::type;
- };
-
-template< class G , class E , class... R , class... B >
-struct block< G , list< Inner< G , E > , R... > , list< B... > >
-{
- using type = typename block< G , list< R... > , list< B... , E > >::type;
- };
-
 /// the position of the tag of the events of the structure itself
 inline constexpr std::size_t SELF = 255;
 
+/// the scratch vectors of the blocks of the tags `T...` of the list L,
+/// one per tag, reused by the blocks of that tag
+template< class L , class T >
+struct scratch;
+
+template< class L , class... T >
+struct scratch< L , list< T... > >
+{
+ using type =
+   std::tuple< std::vector< variant_t< typename block< T , L >::type > >... >;
+ };
+
+/// whether the event x of one item is a touch, a change to the same value,
+/// which the rule of (1.15) drops
+template< class X >
+bool touch( const X & x )
+{
+ using O = origin_t< X >;
+ if constexpr( requires( const O & o ) {
+		o.from;
+		o.to;
+		typename O::attribute;
+		typename O::handle_type;
+	        } )
+  return( same( origin( x ).from , origin( x ).to ) );
+ else
+  return( false );
+ }
+
 /// the net effect of the events \f$ B \f$ of a list with events of inner
-/// blocks: everything before the last `Cleared` or `Rebuilt` of the
-/// structure itself dropped, then the events of the structure and those of
-/// each block (by its tag and its index) coalesced apart, the first by
-/// coalescePlain(), the others by the traits of the list of the block,
-/// and the blocks appended in the order of their first events
+/// blocks: the events of the structure itself before its last `Cleared`
+/// or `Rebuilt` dropped (those of the blocks kept), then the events of
+/// the structure and those of each block (by its tag and its index)
+/// coalesced apart, the first by coalescePlain(), the others by the
+/// traits of the list of the block (by this function again when that list
+/// has blocks and the traits are the default ones). The blocks are
+/// numbered in the order of their first events by a table from the index
+/// (below 2^56) and the tag, the positions of the events are put in the
+/// order of their blocks by one counting sort (stable, so that each block
+/// keeps the order of its events), and each block is unwrapped into a
+/// vector of its tag reused by the next blocks of the tag; a block of one
+/// event is copied as it is (dropped if a touch), with no coalescing.
+/// The blocks follow the order of their first events, the inner blocks
+/// before the structure itself when `heights` holds (the sources before the
+/// events derived from them by a translator)
 template< class L >
 std::vector< variant_t< L > >
-coalesceBlocks( std::span< const variant_t< L > > B )
+coalesceBlocks( std::span< const variant_t< L > > B , bool heights )
 {
  using Var = variant_t< L >;
  using Tags = typename tags< L >::type;
  static_assert( Tags::size < SELF , "ADS: too many tags of inner blocks" );
+ constexpr std::size_t DROP = std::size_t( -1 );
  // the tag (its position in Tags, SELF if none) and the index of an event
  auto where = []( const Var & x ) -> std::pair< std::size_t , std::size_t > {
   using Where = std::pair< std::size_t , std::size_t >;
@@ -1011,8 +1054,8 @@ coalesceBlocks( std::span< const variant_t< L > > B )
      } ,
     x ) );
   };
- // everything before the last Cleared or Rebuilt of the structure dropped
- std::size_t i = 0;
+ // the events of the structure before its last Cleared or Rebuilt dropped
+ std::size_t cut = 0;
  for( std::size_t k = 0 ; k < B.size() ; ++k ) {
   const bool nuclear = std::visit(
     []( const auto & e ) {
@@ -1022,55 +1065,99 @@ coalesceBlocks( std::span< const variant_t< L > > B )
      } ,
     B[ k ] );
   if( nuclear )
-   i = k;
+   cut = k;
   }
- // the blocks, in the order of their first events, found by a table from
- // the index (below 2^56) and the tag to the position of the block
+ // the block of each event, the blocks in the order of their first events
  struct Block
  {
-  std::size_t tag;                  ///< the position of the tag
-  std::size_t at;                   ///< the index
-  std::vector< std::size_t > item;  ///< the positions of its events
+  std::size_t tag;        ///< the position of the tag
+  std::size_t at;         ///< the index
+  std::size_t count = 0;  ///< its events
+  std::size_t start = 0;  ///< where its events begin in the order
   };
  std::vector< Block > blocks;
- FlatHashTable< std::uint64_t , std::size_t > pos( B.size() - i );
- for( std::size_t k = i ; k < B.size() ; ++k ) {
+ std::vector< std::size_t > id( B.size() , DROP );
+ FlatHashTable< std::uint64_t , std::size_t > pos( B.size() );
+ for( std::size_t k = 0 ; k < B.size() ; ++k ) {
   const auto [ t , at ] = where( B[ k ] );
+  if( ( t == SELF ) && ( k < cut ) )
+   continue;
   ADS_PRE( std::uint64_t( at ) < ( std::uint64_t( 1 ) << 56 ) );
   const std::uint64_t key = ( std::uint64_t( at ) << 8 ) | std::uint64_t( t );
   const auto [ b , fresh ] = pos.try_emplace( key , blocks.size() );
   if( fresh )
-   blocks.push_back( Block{ t , at , {} } );
-  blocks[ *b ].item.push_back( k );
+   blocks.push_back( Block{ t , at } );
+  id[ k ] = *b;
+  ++blocks[ *b ].count;
   }
+ // the positions of the events in the order of their blocks
+ std::size_t kept = 0;
+ for( Block & b : blocks ) {
+  b.start = kept;
+  kept += b.count;
+  }
+ std::vector< std::size_t > order( kept );
+ {
+  std::vector< std::size_t > next( blocks.size() );
+  for( std::size_t b = 0 ; b < blocks.size() ; ++b )
+   next[ b ] = blocks[ b ].start;
+  for( std::size_t k = 0 ; k < B.size() ; ++k )
+   if( id[ k ] != DROP )
+    order[ next[ id[ k ] ]++ ] = k;
+  }
+ // the order of the blocks, the inner ones first if by heights
+ std::vector< std::size_t > seq( blocks.size() );
+ for( std::size_t b = 0 ; b < blocks.size() ; ++b )
+  seq[ b ] = b;
+ if( heights )
+  std::stable_partition( seq.begin() , seq.end() , [ & ]( std::size_t b ) {
+   return( blocks[ b ].tag != SELF );
+   } );
  std::vector< Var > C;
- C.reserve( B.size() - i );
- for( const Block & b : blocks ) {
+ C.reserve( kept );
+ typename scratch< L , Tags >::type X;
+ std::vector< Var > self;
+ for( const std::size_t bi : seq ) {
+  const Block & b = blocks[ bi ];
+  const auto items =
+    std::span< const std::size_t >( order ).subspan( b.start , b.count );
   if( b.tag == SELF ) {
-   std::vector< Var > X;
-   X.reserve( b.item.size() );
-   for( const std::size_t k : b.item )
-    X.push_back( B[ k ] );
-   for( auto & y : coalescePlain< L >( std::span< const Var >( X ) ) )
+   self.clear();
+   for( const std::size_t k : items )
+    self.push_back( B[ k ] );
+   for( auto & y : coalescePlain< L >( std::span< const Var >( self ) ) )
     C.push_back( std::move( y ) );
    continue;
    }
   visitKind< Tags >( b.tag , [ & ]< class G >() {
    using BL = typename block< G , L >::type;
    using BV = variant_t< BL >;
-   std::vector< BV > X;
-   X.reserve( b.item.size() );
-   for( const std::size_t k : b.item )
+   constexpr bool primary =
+     requires { typename coalesce_traits< BL >::primary; };
+   if constexpr( primary )
+    if( b.count == 1 ) {  // nothing to coalesce
+     const Var & x = B[ items[ 0 ] ];
+     if( ! std::visit( []( const auto & e ) { return( touch( e ) ); } , x ) )
+      C.push_back( x );
+     return;
+     }
+   auto & Y = std::get< index_v< G , Tags > >( X );
+   Y.clear();
+   for( const std::size_t k : items )
     std::visit(
       [ & ]( const auto & e ) {
        using E = std::decay_t< decltype( e ) >;
        if constexpr( inner_v< E > )
 	if constexpr( std::is_same_v< typename E::tag , G > )
-	 X.emplace_back( e.e );
+	 Y.emplace_back( e.e );
        } ,
       B[ k ] );
-   for( auto & y :
-	coalesce_traits< BL >::coalesce( std::span< const BV >( X ) ) )
+   std::vector< BV > Z;
+   if constexpr( primary && nested< BL >::value )
+    Z = coalesceBlocks< BL >( std::span< const BV >( Y ) , heights );
+   else
+    Z = coalesce_traits< BL >::coalesce( std::span< const BV >( Y ) );
+   for( auto & y : Z )
     std::visit(
       [ & ]( auto & e ) {
        using E = std::decay_t< decltype( e ) >;
@@ -1093,7 +1180,7 @@ std::vector< variant_t< L > >
 coalesce_traits< L >::coalesce( std::span< const variant_t< L > > B )
 {
  if constexpr( detail::nested< L >::value )
-  return( detail::coalesceBlocks< L >( B ) );
+  return( detail::coalesceBlocks< L >( B , false ) );
  else
   return( detail::coalescePlain< L >( B ) );
  }

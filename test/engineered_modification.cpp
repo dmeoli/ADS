@@ -1677,9 +1677,10 @@ struct Domain
 
 // the subject as a member: with NoObservers no storage and no event; with
 // Dynamic<> an observer attached, a copy, a move and an assignment that
-// leave the observers where they were, wants() true in a batch, false in
-// a mute and after the detach, the two writes of a batch coalesced; with
-// Static< O > the observer called and no copy
+// leave the observers where they were, wants() true in a batch for the
+// kinds that someone wants, false in a mute and after the detach, the two
+// writes of a batch coalesced; with Static< O > the observer called and no
+// copy
 ADS_TEST( "mod-subject-member" )
 {
  using L = mod::list< As , mod::Cleared >;
@@ -1718,7 +1719,8 @@ ADS_TEST( "mod-subject-member" )
  CHECK( o.got.size() == 2 );
  {
   auto b = batch( m );
-  CHECK( m.s.wants< mod::Cleared >() );  // a batch is open
+  // a batch collects only the events that someone wants
+  CHECK( ! m.s.wants< mod::Cleared >() && m.s.wants< As >() );
   m.set( 2 , 1 );
   m.set( 2 , 2 );
   CHECK( o.got.size() == 2 );

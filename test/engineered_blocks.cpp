@@ -699,7 +699,10 @@ ADS_TEST( "mod-tree-coalesce" )
  CHECK( o.seen == Lines( { "{" , "cells:set 0 0>7" , "cells:set 1 0>3" ,
 			   "budget 0>2" , "}" } ) );
  o.seen.clear();
- // a Rebuilt of the model drops everything before it, the blocks too
+ // a Rebuilt of the model drops its own events before it, not those of
+ // the array, which an observer of the array alone still receives
+ Log plain;
+ m.subject().attachVia< mod::Unwrap< Cells > >( plain );
  {
   auto b = batch( m );
   m.cells().set( 2 , 4 );
@@ -707,7 +710,8 @@ ADS_TEST( "mod-tree-coalesce" )
   m.rebuild();
   m.cells().set( 2 , 6 );
   }
- CHECK( o.seen == Lines( { "{" , "rebuilt" , "cells:set 2 4>6" , "}" } ) );
+ CHECK( o.seen == Lines( { "{" , "cells:set 2 0>6" , "rebuilt" , "}" } ) );
+ CHECK( plain.seen == Lines( { "set 2 0>6" } ) );
  o.seen.clear();
  // a Rebuilt of the array drops only the events of the array before it
  {
@@ -720,6 +724,7 @@ ADS_TEST( "mod-tree-coalesce" )
   }
  CHECK( o.seen == Lines( { "{" , "budget 3>4" , "cells:rebuilt" ,
 			   "cells:push 2 3" , "}" } ) );
+ CHECK( plain.seen.back() == "push 2 3" );
  o.seen.clear();
  // the bulk events of a block keep a copy of their handles
  {
@@ -729,6 +734,125 @@ ADS_TEST( "mod-tree-coalesce" )
   I.assign( { 7 , 7 } );
   }
  CHECK( o.seen == Lines( { "{" , "cells:cut 2" , "}" } ) );
+ }
+
+/// an observer of the rows of a grid with their index
+struct RowLog
+{
+ std::vector< std::string > seen;
+ void on( const Set & e , std::size_t at ) {
+  seen.push_back( str( at ) + ":" + show( e ) );
+  }
+ };
+
+ADS_TEST( "mod-tree-per-block" )
+{
+ // observers attached to one block: each gets the events of its block
+ // alone, as the events of the array, at once and per block in a batch
+ Grid< Dynamic<> > g( 64 , 4 );
+ Log r1 , r2;
+ const int i1 = g.subject().attachAt< Rows >( 1 , r1 );
+ const int i2 = g.subject().attachAt< Rows >( 2 , r2 );
+ CHECK( g.subject().attachedAt< Rows >( 1 , i1 ) &&
+	! g.subject().attachedAt< Rows >( 3 , i1 ) );
+ g.row( 1 ).set( 0 , 5 );
+ g.row( 2 ).set( 3 , 7 );
+ g.row( 9 ).set( 1 , 1 );  // a block with no observer
+ CHECK( ( r1.seen == Lines( { "set 0 0>5" } ) ) &&
+	( r2.seen == Lines( { "set 3 0>7" } ) ) );
+ {
+  auto b = batch( g );
+  g.row( 2 ).set( 3 , 8 );
+  g.row( 1 ).set( 0 , 6 );
+  g.row( 2 ).set( 3 , 9 );
+  CHECK( r2.seen.size() == 1 );
+  }
+ CHECK( ( r1.seen.back() == "set 0 5>6" ) &&
+	( r2.seen.back() == "set 3 7>9" ) && ( r2.seen.size() == 2 ) );
+ // the index with each event, for an observer of all the rows
+ RowLog all;
+ g.subject().attachVia< mod::UnwrapAt< Rows > >( all );
+ g.row( 7 ).set( 2 , 4 );
+ CHECK( ( all.seen == Lines( { "7:set 2 0>4" } ) ) &&
+	( r1.seen.size() == 2 ) );
+ // detached: nothing more, and the rows nobody observes are not told
+ g.subject().detachAt< Rows >( 1 , i1 );
+ g.row( 1 ).set( 0 , 0 );
+ CHECK( r1.seen.size() == 2 );
+ g.subject().detachAt< Rows >( 2 , i2 );
+ CHECK( ! g.subject().attachedAt< Rows >( 2 , i2 ) );
+ // an observer of one block makes its kinds live for every block of the
+ // tag, whose events the root collects in a batch and drops at its close
+ Grid< Dynamic<> > h( 4 , 4 );
+ Log only;
+ h.subject().attachAt< Rows >( 0 , only );
+ CHECK( h.row( 3 ).subject().live< Set >() );
+ {
+  auto b = batch( h );
+  h.row( 0 ).clear();
+  h.row( 1 ).push_back( 2 );
+  CHECK( h.subject().buffered() == 2 );
+  }
+ CHECK( only.seen == Lines( { "cleared" } ) );
+ // a batch collects no event that nobody wants
+ Model< Dynamic<> > m( 2 );
+ BudgetOnly bo;
+ m.subject().attach( bo );
+ {
+  auto b = batch( m );
+  m.cells().set( 0 , 1 );
+  m.subject().emit( Emptied{ 1 } );  // told with no test, not collected
+  CHECK( m.subject().buffered() == 0 );
+  m.setBudget( 4 );
+  CHECK( m.subject().buffered() == 1 );
+  }
+ CHECK( bo.last == 4 );
+ }
+
+ADS_TEST( "mod-tree-live" )
+{
+ // the liveness of a block at the depth two is one load of the word of
+ // the root, which follows the attachments
+ Region< Dynamic<> > r( 2 , std::tuple<>() , std::tuple<>() );
+ auto & leaf = r.model().cells().subject();
+ CHECK( ! leaf.live< Set >() &&
+	( leaf.rootWord() == r.subject().rootWord() ) );
+ Log o;
+ const int id = r.subject().attach( o );
+ CHECK( leaf.live< Set >() && leaf.live< Pop >() );
+ r.subject().detach( id );
+ CHECK( ! leaf.live< Set >() );
+ // a static observer at the root with no mask: always, at compile time
+ static_assert(
+   Region< Static< Log > >::Inside::Array::Subject::fixed< Set > == 2 );
+ // with translators the inner blocks come first at the close of a batch,
+ // without them the blocks follow their first events
+ Model< Dynamic<> > plain( 2 );
+ GLog p;
+ plain.subject().attach( p );
+ {
+  auto b = batch( plain );
+  plain.setBudget( 1 );
+  plain.cells().set( 0 , 2 );
+  }
+ CHECK( p.seen == Lines( { "{" , "budget 0>1" , "cells:set 0 0>2" , "}" } ) );
+ using TS = Dynamic<>::bind< Model< NoObservers >::modifications >;
+ using TM = Model< Dynamic<> , Static< Translator< TS > > >;
+ Translator< TS > tr;
+ TM t( std::tuple< Translator< TS > & >( tr ) , 2 );
+ tr.out = &t.subject();
+ GLog q;
+ t.subject().attach( q );
+ {
+  auto b = batch( t );
+  t.setBudget( 1 );
+  t.cells().set( 0 , 2 );
+  t.cells().set( 0 , 0 );  // emptied, derived from the array
+  t.cells().set( 1 , 3 );
+  }
+ CHECK( q.seen ==
+	Lines( { "{" , "cells:set 1 0>3" , "budget 0>1" , "emptied 0" ,
+		 "}" } ) );
  }
 
 ADS_TEST( "mod-tree-batches" )
