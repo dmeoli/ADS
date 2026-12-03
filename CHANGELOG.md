@@ -77,16 +77,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in $O( k D \log( k D ) )$ time; the tests `heaps.bucket-queue-prefetch`
   and `engineered_search.indexed-heap-pair-visit`, section 9.5 and
   Proposition 9.1 of the manual
+- `usedBytes()` and `reservedBytes()` of `Arena`, the memory of the
+  objects made in the epoch and that of the blocks (the same as `bytes()`,
+  which keeps its meaning), so that a search of few nodes on blocks of
+  $2^{16}$ counts the memory of its nodes; the tests `engineered.arena` and
+  `engineered_memory.arena-epochs` check the three counts, and section 5.4
+  of the manual says so
 - `at( i )` and `index( p )` of `Arena`, the object made $i$-th in the
   epoch by a shift and a mask on blocks of a power of 2 objects, and the
   index of an object, at once for one of the block in use; the test
   `engineered_memory.arena-at-index` and Proposition 5.1 of the manual
-- `pending( me )`, `retained( me )` and `flushAt( me , to , n )` of
-  `Mailbox`: the messages in the outboxes of a worker, whether a channel has
-  refused part of the last push of one of them (by a count that only the
-  pushes change), and the batch of one outbox, kept across `rearm()`; the
-  test `engineered_runtime.mailbox-retained` and Proposition 25.1 of the
-  manual
+- `pending( me )`, `retained( me )` and `flushAt( me , to , n )` of `Mailbox`:
+  the messages in the outboxes of a worker, whether a channel has refused part
+  of the last push of one of them (by a count that only the pushes change), and
+  the batch of one outbox, kept across `rearm()`, whose messages held below the
+  batch count in `pending()` and are pushed by `flush()` and `quiescent()`; the
+  tests `engineered_runtime.mailbox-retained` and `mailbox-flush-at-held` and
+  Proposition 25.1 of the manual
 - the forward cursor of `BasicEliasFano`, `cursor( i )`, whose `next()`
   finds the next 1 of $H$ in the words after the current one with no
   select, on which `decode()` is now written; its constructors from a
@@ -117,15 +124,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_parallel.parallel-radix-soa-min`, the cells `radixSortBy` and
   `radixSortSoA` of `bench-parallel`, Propositions 12.1 and 25.2 of the
   manual
-- `popBest( k , score )` of `StealablePriorityQueue`, the pair of least
-  score among the first $k$ of the order of the keys, the others pushed
-  back; `pop( i , choose )` of `StealingFrontier`, the victims of the steals
-  chosen by a function of the caller, and `peekBound( v )`, the bound (the
-  key, with no bounds) of the last pair that a worker took by it, published
-  by a relaxed store on a line of its own, so that `pop( i )` keeps its
-  code; the tests `engineered_queues.stealable-pq-pop-best` and
-  `engineered_runtime.stealing-frontier-choose` (under ThreadSanitizer in
-  the job threads) and Proposition 24.1 of the manual
+- `bench/rankerror.cpp` (`bench-rankerror` of CMake and of the makefile), the
+  rank error of the pops of a `MultiQueue` with no stickiness in the sequential
+  simulation of Rihani, Sanders and Dementiev, and of a sequential model of the
+  same queues with two distinct or two independent draws, over a number of
+  operations or of pops, counted against an order-statistic `BTreeMap`, with
+  its quartiles and mean next to those of Table 1 of the full version of their
+  paper; the job `rank-error` of the CI runs it at the sizes of the paper and
+  keeps the table as an artifact, and Table 24.3 of the manual gives it with
+  the definition (24.9) of the rank error
+- `popBest( k , score )` of `StealablePriorityQueue`, the pair of least score
+  among the first $k$ of the order of the keys, the others pushed back; `pop( i
+  , choose )` of `StealingFrontier`, the victims of the steals chosen by a
+  function of the caller; `peekBound( v )`, the least bound of the pairs that a
+  worker holds, which the worker publishes by `minBound()` at the end of its
+  pushes, pops and drains and which any thread reads with no lock, never above
+  the least bound held when the worker is in no operation (with bounds that an
+  atomic can hold); and `lastBound( v )`, the bound (the key, with no bounds)
+  of the last pair that a worker took by `pop( v , choose )`; the tests
+  `engineered_queues.stealable-pq-pop-best`,
+  `engineered_runtime.stealing-frontier-choose` and `stealing-frontier-peek`
+  (under ThreadSanitizer in the job threads) and Propositions 24.1 and 24.2 of
+  the manual
 
 - `bfsInsertArcs( ex , g , added , d )` of `ParallelGraph.h`, the
   distances of a visit in breadth brought up to date after the insertion of
@@ -683,12 +703,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `boost::heap::d_ary_heap` and `std::priority_queue`) and `grid-scan` of
   `bench-graphs` (against a plain scan and the `grid_graph` of Boost), and
   sections 9.4 and 14.6 of the manual
-- `bytes()` of `Arena` is the memory of the objects made in the epoch,
-  `size()` times the size of an object, and `reservedBytes()`, new, that
-  of its blocks, which `bytes()` gave before and which overstates the
-  memory of a search of few nodes on blocks of $2^{16}$; the tests
-  `engineered.arena` and `engineered_memory.arena-epochs` check both, and
-  section 5.4 of the manual says so
 
 - the coalescing of the batches of the graphs, `coalesce()` of
   `Observable.h`, is written on `coalesceByKey()`: the events of an edge

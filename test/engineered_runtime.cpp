@@ -1897,8 +1897,8 @@ ADS_TEST( "mailbox-retained" )
  }
 
 // pop( i , choose ) on every executor, the victim the worker of least
-// peekBound() or one at random when no worker publishes a bound: every
-// node of the random tree once, and the end; peekBound() of a worker that
+// lastBound() or one at random when no worker publishes a bound: every
+// node of the random tree once, and the end; lastBound() of a worker that
 // has taken no pair, and of one whose queue is empty
 ADS_TEST( "stealing-frontier-choose" )
 {
@@ -1907,7 +1907,7 @@ ADS_TEST( "stealing-frontier-choose" )
   for( std::uint64_t seed : { 3 , 4 } ) {
    const std::uint32_t d = 12;
    Frontier F( p , seed );
-   CHECK( ! F.peekBound( 0 ) );
+   CHECK( ! F.lastBound( 0 ) );
    F.push( 0 , 0 , Node{ seed , 0 } );
    std::atomic< std::uint64_t > popped{ 0 } , sum{ 0 };
    F.run( ex , [ & ]( std::size_t i ) {
@@ -1916,7 +1916,7 @@ ADS_TEST( "stealing-frontier-choose" )
      std::optional< std::uint64_t > b;
      for( std::size_t v = 0 ; v < F.workers() ; ++v )
       if( v != me )
-       if( const auto x = F.peekBound( v ); x && ( ! b || ( *x < *b ) ) ) {
+       if( const auto x = F.lastBound( v ); x && ( ! b || ( *x < *b ) ) ) {
 	b = x;
 	best = v;
         }
@@ -1937,13 +1937,102 @@ ADS_TEST( "stealing-frontier-choose" )
    CHECK( popped.load() == treeSize( d , seed ) );
    CHECK( sum.load() == treeSum( d , seed ) );
    for( std::size_t v = 0 ; v < p ; ++v )
-    CHECK( ! F.peekBound( v ) );  // every queue empty
+    CHECK( ! F.lastBound( v ) );  // every queue empty
    }
   } );
  Frontier F( 2 );
- CHECK_THROWS( ( void )F.peekBound( 2 ) , contract_violation );
+ CHECK_THROWS( ( void )F.lastBound( 2 ) , contract_violation );
  CHECK_THROWS( F.pop( 2 , []( std::size_t ) { return( 0 ); } ) ,
 	       contract_violation );
+ }
+
+// peekBound() of a frontier with bounds: on one thread, the least bound
+// of the pairs held after each push, pop and drain, nothing when the queue
+// is empty; on every executor, a search whose workers read their own
+// peekBound() and those of the others with no lock: their own never above
+// their minBound() after each of their operations (equal unless a thief
+// claimed their offer), and nothing for every worker at the end
+ADS_TEST( "stealing-frontier-peek" )
+{
+ using Key = std::pair< std::int64_t , std::uint64_t >;
+ using F = StealingFrontier< Key , Node , std::less< Key > , std::uint64_t >;
+ static_assert( F::peekable && ! Frontier::peekable );
+ {
+  F f( 2 );
+  CHECK( ! f.peekBound( 0 ) && ! f.peekBound( 1 ) );
+  f.push( 0 , Key( 3 , 0 ) , 30 , Node{ 1 , 0 } );
+  CHECK( f.peekBound( 0 ) && ( *f.peekBound( 0 ) == 30 ) );
+  f.push( 0 , Key( 1 , 1 ) , 50 , Node{ 2 , 0 } );
+  f.push( 0 , Key( 2 , 2 ) , 10 , Node{ 3 , 0 } );
+  CHECK( *f.peekBound( 0 ) == 10 );
+  const auto e = f.pop( 0 );  // the key 1, of bound 50
+  CHECK( e && ( e->bound == 50 ) && ( *f.peekBound( 0 ) == 10 ) );
+  const auto g = f.pop( 0 );  // the key 2, of bound 10
+  CHECK( g && ( g->bound == 10 ) && ( *f.peekBound( 0 ) == 30 ) );
+  CHECK( f.peekBound( 0 ) == f.minBound( 0 ) );
+  CHECK( f.drain( 0 , []( F::Entry && ) { } ) == 1 );
+  CHECK( ! f.peekBound( 0 ) && ! f.peekBound( 1 ) );
+  CHECK_THROWS( ( void )f.peekBound( 2 ) , contract_violation );
+  }
+ onEach( []( auto & ex ) {
+  const std::size_t p = workersOf( ex );
+  F f( p , 13 );
+  std::atomic< bool > right{ true };
+  std::atomic< std::uint64_t > stamp{ 0 } , popped{ 0 };
+  f.push( 0 , Key( 0 , 0 ) , 0 , Node{ 7 , 0 } );
+  f.run( ex , [ & ]( std::size_t i ) {
+   while( auto e = f.pop( i ) ) {
+    popped.fetch_add( 1 );
+    const auto mine = f.peekBound( i ) , m = f.minBound( i );
+    if( m && ( ! mine || ( *mine > *m ) ) )
+     right = false;  // above the least bound held
+    if( ! m && mine && ! f.queue( i ).empty() )
+     right = false;
+    for( std::size_t v = 0 ; v < p ; ++v )
+     ( void )f.peekBound( v );  // the reads of the thieves
+    const std::uint64_t b = e->bound;
+    children( e->item , 12 , 7 , [ & ]( Node v ) {
+     const std::uint64_t s = stamp.fetch_add( 1 );
+     f.push( i , Key( -std::int64_t( v.depth ) , ~s ) ,
+	     b + 1 + ( v.key & 63 ) ,
+	     v );
+     } );
+    }
+   } );
+  CHECK( f.terminated() && right.load() );
+  CHECK( popped.load() == treeSize( 12 , 7 ) );
+  for( std::size_t v = 0 ; v < p ; ++v )
+   CHECK( ! f.peekBound( v ) );
+  } );
+ }
+
+// flushAt() with a batch larger than the messages sent: pending() counts
+// the messages that the outbox holds, which no push has refused (retained()
+// false), quiescent() pushes them before the worker becomes passive, and
+// none is lost; the batch stays across rearm(), and leftovers() after a
+// stop hands the messages held to its function
+ADS_TEST( "mailbox-flush-at-held" )
+{
+ Mailbox< std::uint64_t > mb( 2 , 4 );
+ std::uint64_t got = 0;
+ auto take = [ & ]( std::uint64_t && ) { ++got; };
+ mb.flushAt( 0 , 1 , 100 );
+ for( std::uint64_t k = 0 ; k < 5 ; ++k )
+  mb.send( 0 , 1 , k );
+ CHECK( ( mb.pending( 0 ) == 5 ) && ! mb.retained( 0 ) &&
+	( mb.sent( 0 ) == 0 ) );
+ CHECK( ! mb.quiescent( 1 ) );  // the worker 0 still active
+ CHECK( ! mb.quiescent( 0 ) );  // it pushes the 5 held, the end not yet
+ CHECK( ( mb.pending( 0 ) == 0 ) && ( mb.sent( 0 ) == 5 ) );
+ CHECK( mb.poll( 1 , take ) == 5 );
+ CHECK( mb.quiescent( 1 ) && mb.quiescent( 0 ) && mb.terminated() );
+ mb.rearm();
+ for( std::uint64_t k = 0 ; k < 5 ; ++k )  // the batch of 100 kept
+  mb.send( 0 , 1 , k );
+ CHECK( ( mb.pending( 0 ) == 5 ) && ( mb.sent( 0 ) == 5 ) );
+ mb.stop();
+ CHECK( mb.leftovers( take ) == 5 );
+ CHECK( ( got == 10 ) && ( mb.pending( 0 ) == 0 ) );
  }
 
 /*--------------------------------------------------------------------------*/

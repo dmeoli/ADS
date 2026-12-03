@@ -854,24 +854,26 @@ swaps $\mathrm{select}_0$ and $\mathrm{select}_1$. `LazyEliasFano` builds the
 inventories of $H$ at the first query that needs them, as `LazyRankSelect`
 does.
 
-A sequence is often read in order rather than at random (typically, in the
-merge of two sorted runs of the hashes of the states of a search, or in the
-scan of a list of an inverted index), and `access( i )` for each $i$ pays one
+A sequence is often read in order rather than at random, typically in the merge
+of two sorted runs of the hashes of the states of a search, or in the scan of a
+list of an inverted index. Then `access( i )` for each $i$ pays one
 $\mathrm{select}_1$ per item. `cursor( i )` gives instead a forward cursor on
 the item $i$, placed by one select. Its `next()` finds the next 1 of $H$ in the
-word that holds the current one, or in the words after it, with no select: the
-1 of the item $i + 1$ follows that of the item $i$, and the 0s between them are
-the empty buckets ([Algorithm 22.10](22-succinct.md#alg-22-10)). The cursor is
-also an input iterator with no end, whose `valid()` is true while it is on an
-item, `value()` (or `*`) gives the item, and `index()` its place; `decode()` is
-written on it. Besides the vectors of the items, the constructors take a
-`std::span`, or a pair of forward iterators with a sentinel, which they read
-twice (once to count the items and once to code them) with no copy of the
-sequence; a braced list goes to a constructor of its own, so that, e.g.,
-`EliasFano( { 0 , 0 } , 1 )` names one constructor and not both the vector
-and the span.
+word that holds the current one, or in the words after it, with no select.
+Indeed, the 1 of the item $i + 1$ follows that of the item $i$, and the 0s
+between them are the empty buckets ([Algorithm
+22.10](22-succinct.md#alg-22-10)). The cursor is also an input iterator with no
+end, whose `valid()` is true while it is on an item, `value()` (or `*`) gives
+the item, and `index()` its place; `decode()` is written on it. Besides the
+vectors of the items, the constructors take a `std::span`, or a pair of forward
+iterators with a sentinel, which they read twice (once to count the items and
+once to code them) with no copy of the sequence. A braced list goes to a
+constructor of its own, so that, e.g., `EliasFano( { 0 , 0 } , 1 )` names one
+constructor and not both the vector and the span.
 
 --8<-- "generated/EliasFano-BasicEliasFano-next.pseudo.md"
+
+![Figure 22.6. The cursor of Elias-Fano on the $H$ of the sequence of Figure 22.5, drawn in words of 8 bits (64 in the library): on the item 5, whose 1 is at the place 6 (violet), the cursor keeps the bits $b$ of its word after that 1, all 0; `next()` takes the lowest 1 of the next word that is not zero, at the place 8 (orange), with no select, and the item 6 is $( 8 - 6 ) \cdot 2^3 + L[ 6 ] = 21$.](../figures/succinct-cursor.svg){#fig-22-6}
 
 <span id="prop-22-1"></span>**Proposition 22.1.** *A cursor placed on the
 item $i < n$ gives the items $x_i , x_{i+1} , \ldots , x_{n-1}$ in order by
@@ -880,35 +882,37 @@ time in all, $q_j = \lfloor x_j / 2^\ell \rfloor + j$ being the place of
 the 1 of $x_j$ in $H$; hence $O( n - i )$, since $q_{n-1} - q_i \le 2 n$.*
 
 *Proof.* By the construction of $H$, the $j$-th 1 of $H$ (from 0) is at the
-place $q_j$, and the $q_j$ increase with $j$. The cursor keeps the word $w$
-of $q_i$ and its bits after $q_i$. A step takes the lowest 1 of those bits,
-or of the first word after $w$ that is not zero, which is therefore the next
-1 of $H$, i.e., $q_{i+1}$; the item is then $( q_{i+1} - ( i + 1 ) )
-2^\ell$ plus its low bits, as in `access()` (cf. line 3 of
-[Algorithm 22.10](22-succinct.md#alg-22-10)). A step reads its field of $L$
-in $O( 1 )$ time and the words of $H$ between two consecutive 1s once, i.e.,
-in $O( 1 + ( q_{j+1} - q_j ) / 64 )$ time; the sum telescopes, and $q_{n-1} <
-\lvert H \rvert \le 2 n + 1$ by the proof of
-[Theorem 22.2](22-succinct.md#thm-22-2). $\square$
+place $q_j$, and the $q_j$ increase with $j$. The cursor keeps the word $w$ of
+$q_i$ and its bits after $q_i$. A step takes the lowest 1 of those bits, or of
+the first word after $w$ that is not zero, which is therefore the next 1 of
+$H$, i.e., $q_{i+1}$. The item is then $( q_{i+1} - ( i + 1 ) ) 2^\ell$ plus
+its low bits, as in `access()` (cf. line 3 of [Algorithm
+22.10](22-succinct.md#alg-22-10)). A step reads its field of $L$ in $O( 1 )$
+time and the words of $H$ between two consecutive 1s once, i.e., in $O( 1 + (
+q_{j+1} - q_j ) / 64 )$ time; the sum telescopes, and $q_{n-1} < \lvert H
+\rvert \le 2 n + 1$ by the proof of [Theorem 22.2](22-succinct.md#thm-22-2).
+$\square$
 
 The universe of a sequence may exceed $2^{64}$ (e.g., the ranks of the
 permutations of 21 tiles or more, since $21! > 2^{64}$), while $n$ still fits
-in a word. We therefore give `BasicEliasFano< Lazy , U >` the type of the
-items as its second parameter: `std::uint64_t` by default, and `Word128`,
-the unsigned integer of two words of `Wide.h`, for the universes up to
-$2^{128}$ (`WideEliasFano`). Only the arithmetic of the items depends on
-`U`. In fact, $\ell$ is computed from $\lceil u / n \rceil$ by two divisions
-of two words by one (`wideDivide()`, [§1.6](01-introduction.md#sec-1-6)),
-the bucket of an item is its shift by $\ell$, which fits in a word, and the
-low bits of an item (at most 128 of them) take one field of $L$, or two
-fields, the low word first, when $\ell > 64$.
+in a word. We therefore give `BasicEliasFano< Lazy , U >` the type of the items
+as its second parameter: `std::uint64_t` by default, and `Word128`, the
+unsigned integer of two words of `Wide.h`, for the universes up to $2^{128}$
+(`WideEliasFano`). Only the arithmetic of the items depends on `U`. In fact,
+$\ell$ is computed from $\lceil u / n \rceil$ by two divisions of two words by
+one (`wideDivide()`, [§1.6](01-introduction.md#sec-1-6)), and the bucket of an
+item is its shift by $\ell$, which fits in a word. The low bits of an item (at
+most 128 of them) take one field of $L$, or two fields, the low word first,
+when $\ell > 64$ ([Figure 22.7](22-succinct.md#fig-22-7)).
+
+![Figure 22.7. An item $x$ of `WideEliasFano`, of 128 bits in the words `hi` and `lo`, with $\ell = 70$: its bucket, the 58 bits above the bit 69, sets the 1 at the place $\lfloor x / 2^{70} \rfloor + i$ of $H$ as for 64 bits, and its 70 low bits (violet) take two fields of $L$ (orange), the 64 bits of `lo` and then the 6 low bits of `hi`.](../figures/succinct-wide.svg){#fig-22-7}
 
 <span id="prop-22-2"></span>**Proposition 22.2.** *Let $n \ge 1$ items of
 `Word128` lie in $[ 0 , u )$, with $u \le 2^{128} - 1$. Then $\ell = \lceil
-\log_2 ( u / n ) \rceil \le 128$, each bucket $\lfloor x_i / 2^\ell \rfloor$
-is below $n$ (and therefore fits in a word), $\lvert H \rvert \le 2 n$, and
-the sequence takes $2 n + n \ell$ bits besides the directory of $H$, as with
-the items of 64 bits.*
+\log_2 ( u / n ) \rceil \le 128$, and each bucket $\lfloor x_i / 2^\ell
+\rfloor$ is below $n$ (and therefore fits in a word). Hence $\lvert H \rvert
+\le 2 n$, and the sequence takes $2 n + n \ell$ bits besides the directory of
+$H$, as with the items of 64 bits.*
 
 *Proof.* The code computes $c = \lceil u / n \rceil$ exactly, and $\ell$ as
 the number of bits of $c - 1$ (0 if $c \le 1$), i.e., as the least $\ell$
@@ -924,7 +928,7 @@ strictly increasing sequence into blocks of 128 items. We code the block $j$,
 of $m$ items, relative to $b_j = x_{128 j - 1} + 1$, the end of the block
 before (0 for the first block). Its values $v = x - b_j$ are in $[ 0 , u_j )$,
 with $u_j$ the last of them plus 1, and the block is coded in the cheapest of
-three codes ([Figure 22.6](22-succinct.md#fig-22-6)). It takes no bit if $u_j =
+three codes ([Figure 22.8](22-succinct.md#fig-22-8)). It takes no bit if $u_j =
 m$ (all the values are there). It is a vector of $u_j$ bits, the bit $v$ for
 the value $v$, if $u_j$ is at most the bits of Elias-Fano. Otherwise it is
 Elias-Fano with $\ell = \lfloor \log_2( u_j / m ) \rfloor$, in $m \ell + m +
@@ -932,7 +936,7 @@ Elias-Fano with $\ell = \lfloor \log_2( u_j / m ) \rfloor$, in $m \ell + m +
 the blocks of each of the three codes, and `contains( x )` is a `nextGEQ()`
 here too, as in `LAVector`.
 
-![Figure 22.6. The sequence 3, 4, 5, 6, 7, 8, 9, 10, 20, 41, 70, 99 in blocks of 4 items (128 in the library): the first block is a vector of 7 bits, the second (violet) holds all the values of its range and takes no bit, the third is coded by Elias-Fano; the record of each block holds $b_j$ and the place of its code relative to those of its superblock (of 16 blocks in the library, which also keeps in each record the place of the 1 of rank 64 of the code and its kind).](../figures/succinct-pef.svg){#fig-22-6}
+![Figure 22.8. The sequence 3, 4, 5, 6, 7, 8, 9, 10, 20, 41, 70, 99 in blocks of 4 items (128 in the library): the first block is a vector of 7 bits, the second (violet) holds all the values of its range and takes no bit, the third is coded by Elias-Fano; the record of each block holds $b_j$ and the place of its code relative to those of its superblock (of 16 blocks in the library, which also keeps in each record the place of the 1 of rank 64 of the code and its kind).](../figures/succinct-pef.svg){#fig-22-8}
 
 <span id="lem-22-11"></span>**Lemma 22.11.** *A block of $m$ items with
 $u > m$ costs at most $\min\{ u , \, 2 m + m \lceil \log_2( u / m ) \rceil \}$
@@ -1085,9 +1089,9 @@ fewest segments whose lines are within $\epsilon$ of each of their points, the
 optimal piecewise linear approximation of the PGM-index ([Ferragina and
 Vinciguerra 2020](Z-bibliography.md#ref-ferragina2020),
 `ADS/search/PGMIndex.h`), and each item is stored as its *correction* with
-respect to the line of its segment ([Figure 22.7](22-succinct.md#fig-22-7)).
+respect to the line of its segment ([Figure 22.9](22-succinct.md#fig-22-9)).
 
-![Figure 22.7. The points $( i , x_i )$ of a sequence of 16 items covered by two segments, each line with its band of half-width $\epsilon = 2$; the item 5 (violet) is stored as its correction $C[ 5 ]$, its distance from the line of its segment.](../figures/succinct-lavector.svg){#fig-22-7}
+![Figure 22.9. The points $( i , x_i )$ of a sequence of 16 items covered by two segments, each line with its band of half-width $\epsilon = 2$; the item 5 (violet) is stored as its correction $C[ 5 ]$, its distance from the line of its segment.](../figures/succinct-lavector.svg){#fig-22-9}
 
 <span id="lem-22-13"></span>**Lemma 22.13 (the corrections).** *Let the
 segment $j$, over the places $[ p_j , p_{j+1} )$, have a line
@@ -1184,7 +1188,7 @@ packed. `PackedArray< B >` takes the widths that divide 64, $B \in \{ 1 , 2 , 4
 bits $( i \bmod 64 / B ) B$ on of the word $\lfloor i B / 64 \rfloor$. A read
 is one load, one shift and one mask, with no test of a field that crosses two
 words, which `BitVector::get( i , len )` pays for the other widths ([Figure
-22.8](22-succinct.md#fig-22-8)). A write clears the field by a mask and puts
+22.8](22-succinct.md#fig-22-10)). A write clears the field by a mask and puts
 the value by an or, in the same word.
 
 A *saturated* array (the template parameter `Saturate`) stores a value above
@@ -1193,7 +1197,7 @@ contract. When the values are lower bounds, e.g., the distances of a pattern
 database, a value cut down is still a "good" lower bound, and $B$ is then
 chosen for most of the values rather than for the largest one.
 
-![Figure 22.8. Above, a word of `PackedArray< 4 >` with its 16 fields, the field 15 on the left; the field 5 (violet) was written by `set( 5 , 9 )`. Below, a byte of `TritArray`, which holds five values in base 3, and the write of one digit by an addition.](../figures/succinct-packed.svg){#fig-22-8}
+![Figure 22.10. Above, a word of `PackedArray< 4 >` with its 16 fields, the field 15 on the left; the field 5 (violet) was written by `set( 5 , 9 )`. Below, a byte of `TritArray`, which holds five values in base 3, and the write of one digit by an addition.](../figures/succinct-packed.svg){#fig-22-10}
 
 A value of three states carries $\log_2 3 \approx 1.585$ bits of information,
 but takes 2 bits in a field of `PackedArray< 2 >`. We may put five such values
@@ -1212,22 +1216,22 @@ of the 243 bytes, 1215 bytes that stay in the cache of the first level. It
 writes the digit by adding $( v - t_j ) 3^j$ to the byte, which by (22.15)
 changes only that digit.
 
-Six values would need $3^6 = 729 > 256$ codes, and $3^{40} < 2^{64} <
-3^{41}$ would put 40 values in a word, 1.6 bits each again, at the price of
-a division by a power of 3 per read; the byte is the unit with the same
-density and a read by a table. Both arrays are also built from a function
-$f$ of the place by blocks of whole words (of whole bytes for the trits) on
-the threads of an executor ([Algorithm 22.13](22-succinct.md#alg-22-13)). A
-word is written by the one thread that owns its block, and therefore no
-write needs an atomic and the array is the same as the sequential one; the
-work is $O( n )$ calls of $f$, with the depth of one block. A table of residues
-computed once and stored (e.g., the pattern database of the corners of a
-cube, in a file of five residues a byte) is read back by `TritArray( y , n
-)`. The constructor copies the bytes $y$ of `data()` as they are, and it
-refuses them by `std::invalid_argument` (no array being made) unless they
-are $\lceil n / 5 \rceil$, each below 243 by (22.15), with the digits of the
-last byte past the value $n - 1$ equal to 0, which is the invariant of the
-array (test `engineered_search.trit-array-bytes`).
+Six values would need $3^6 = 729 > 256$ codes, and $3^{40} < 2^{64} < 3^{41}$
+would put 40 values in a word, 1.6 bits each again, at the price of a division
+by a power of 3 per read; the byte is the unit with the same density and a read
+by a table. Both arrays are also built from a function $f$ of the place by
+blocks of whole words (of whole bytes for the trits) on the threads of an
+executor ([Algorithm 22.13](22-succinct.md#alg-22-13)). A word is written by
+the one thread that owns its block, and therefore no write needs an atomic and
+the array is the same as the sequential one; the work is $O( n )$ calls of $f$,
+with the depth of one block. A table of residues computed once and stored
+(e.g., the pattern database of the corners of a cube, in a file of five
+residues a byte) is read back by `TritArray( y , n )`. The constructor copies
+the bytes $y$ of `data()` as they are. It refuses them by
+`std::invalid_argument`, and makes no array, unless they are $\lceil n / 5
+\rceil$, each below 243 by (22.15), with the digits of the last byte past the
+value $n - 1$ equal to 0, the invariant of the array (test
+`engineered_search.trit-array-bytes`).
 
 <span id="alg-22-13"></span>**Algorithm 22.13.** The parallel construction
 and the write of `PackedArray` and of `TritArray`.
@@ -1268,7 +1272,7 @@ place $2 \, \mathrm{Rank}_1( p )$ and the parent at $\mathrm{Select}_1( \lfloor
 p / 2 \rfloor )$. Hence `JacobsonTree` ([Jacobson
 1989](Z-bibliography.md#ref-jacobson1989)) takes $2 n + 1 + o( n )$ bits,
 within $O( \log n )$ of the lower bound, with `left()`, `right()` and
-`parent()` in $O( 1 )$ time ([Figure 22.9](22-succinct.md#fig-22-9)). In the
+`parent()` in $O( 1 )$ time ([Figure 22.11](22-succinct.md#fig-22-11)). In the
 library the nodes are numbered $0 , \ldots , n - 1$ by levels and the places
 from 0, i.e., the node $v$ is the $( v + 1 )$-th node and the place $q$ is the
 place $q + 1$ of Lemma 22.14. Then the node $v$ is at the place
@@ -1281,7 +1285,7 @@ v + 1 ) + 1 ) / 2 \rfloor$-th node, i.e., the node $\lfloor (
 the navigation, but not the size of a subtree, which needs the order of a
 visit in depth.
 
-![Figure 22.9. A binary tree of 6 nodes completed with a leaf (faintest tint) in place of each missing child, the places of its nodes by levels from 1, and its code $B$ of $2 n + 1 = 13$ bits; C, the third node, has its children E and F at the places 6 and 7 (violet).](../figures/succinct-jacobson.svg){#fig-22-9}
+![Figure 22.11. A binary tree of 6 nodes completed with a leaf (faintest tint) in place of each missing child, the places of its nodes by levels from 1, and its code $B$ of $2 n + 1 = 13$ bits; C, the third node, has its children E and F at the places 6 and 7 (violet).](../figures/succinct-jacobson.svg){#fig-22-11}
 
 <span id="alg-22-14"></span>**Algorithm 22.14.** The code by levels of a
 binary tree, and its left child and parent
@@ -1298,7 +1302,7 @@ Jacobson, `LoudsTree`) puts a dummy root of degree 1 above the root and writes
 the degree $d$ of each node, by levels, as $0^d 1$. Hence the code has $n$ 0s,
 one per node (each node is the child of somebody), and $n + 1$ 1s, one per node
 and the dummy root, i.e., $2 n + 1$ bits ([Figure
-22.10](22-succinct.md#fig-22-10)).
+22.10](22-succinct.md#fig-22-12)).
 
 <span id="lem-22-15"></span>**Lemma 22.15.** *In the code of LOUDS, the
 $k$-th 0 is the $k$-th node by levels, and the children of the $k$-th node
@@ -1325,7 +1329,7 @@ first is the dummy root's; hence its parent is the node $q - v - 1$. Similarly,
 the 0 after the $( v + 1 )$-th 1, at $p + 1$ with $p = \mathrm{select}_1( v + 1
 )$, is the $( p + 1 - v )$-th 0, i.e., the node $p - v$. $\square$
 
-![Figure 22.10. An ordered tree of 8 nodes, numbered by levels and, in parentheses, in preorder. Above, its code by LOUDS after the dummy root 01, the unary degree of each node bracketed; the degree of the node 1 (violet) is the 0s 6 and 7, its children 4 and 5. Below, its balanced parentheses in preorder and their excess $E$: the pair of the node 1 opens at 1 and closes at 8, the first place after 1 where the excess falls to $E( 1 ) - 1 = 1$ (dashed).](../figures/succinct-louds-bp.svg){#fig-22-10}
+![Figure 22.12. An ordered tree of 8 nodes, numbered by levels and, in parentheses, in preorder. Above, its code by LOUDS after the dummy root 01, the unary degree of each node bracketed; the degree of the node 1 (violet) is the 0s 6 and 7, its children 4 and 5. Below, its balanced parentheses in preorder and their excess $E$: the pair of the node 1 opens at 1 and closes at 8, the first place after 1 where the excess falls to $E( 1 ) - 1 = 1$ (dashed).](../figures/succinct-louds-bp.svg){#fig-22-12}
 
 Its functions are `leftmostChild()` and `rightSibling()`, the names of the TREE
 of the book (`ADS/tree/Tree.h`); the $i$-th child is the first one plus $i$,
@@ -1353,7 +1357,7 @@ $$
 \tag{22.17}
 $$
 
-(cf. [Figure 22.10](22-succinct.md#fig-22-10)), and similarly for
+(cf. [Figure 22.12](22-succinct.md#fig-22-12)), and similarly for
 `findOpen()` and `enclose()`, the open parenthesis of the pair that
 encloses the one at $i$.
 
@@ -1526,11 +1530,11 @@ items with the same bit. By induction on the levels, the items that share the
 first $\ell$ bits stay consecutive, in the order of $S$. Also, the place of the
 range of $c$ at the last level depends on the bits of $c$ alone. $\square$
 
-![Figure 22.11. The wavelet matrix of the sequence 4 7 6 5 3 2 1 0 2 1 4 1 of 3 bits: each level holds a bit of each item (the items above the bits, in the order of the level), the 0s first at the next level; the access to the item 2, the 6 = 110 (violet), moves to the places 9 and 11 by (22.18).](../figures/succinct-waveletmatrix.svg){#fig-22-11}
+![Figure 22.13. The wavelet matrix of the sequence 4 7 6 5 3 2 1 0 2 1 4 1 of 3 bits: each level holds a bit of each item (the items above the bits, in the order of the level), the 0s first at the next level; the access to the item 2, the 6 = 110 (violet), moves to the places 9 and 11 by (22.18).](../figures/succinct-waveletmatrix.svg){#fig-22-13}
 
 Hence `access()`, `rank()` and `select()` follow a place, or the two ends of
 a range, down the $w$ levels by (22.18), or up by the select, in $O( w )$
-time ([Figure 22.11](22-succinct.md#fig-22-11)); `rank( c , i )` follows
+time ([Figure 22.13](22-succinct.md#fig-22-13)); `rank( c , i )` follows
 the places 0 and $i$ down along the bits of $c$, and the difference at the
 last level is the answer.
 
@@ -1595,7 +1599,7 @@ code of Huffman of its frequency, of length $\ell_c$ (`codeLength( c )`, 0 for
 a symbol absent), with its bits from the highest. Our tree is the trie of the
 codes, and its internal node $v$, reached by the prefix $\pi_v$, keeps the bit
 after $\pi_v$ of the code of each item whose code starts with $\pi_v$, in the
-order of the sequence ([Figure 22.12](22-succinct.md#fig-22-12)). We give the
+order of the sequence ([Figure 22.14](22-succinct.md#fig-22-14)). We give the
 canonical codes by length and then by symbol, the first one 0, which is another
 convention than (21.5) of [§21.2](21-compression.md#sec-21-2), with the same
 lengths. All the nodes have their bits in one vector $B$ with rank and select,
@@ -1614,7 +1618,7 @@ from the leaf of $c$ by one select a step, $k' = \mathrm{select}_b( B ,
 \mathrm{rank}_b( B , o_v ) + k ) - o_v + 1$ ([Algorithm
 22.19](22-succinct.md#alg-22-19)).
 
-![Figure 22.12. The wavelet tree of abracadabra shaped by the canonical code a 0, b 100, c 101, d 110, r 111 of its frequencies: each internal node keeps a bit for each item that reaches it (the items above the bits), and the bits of all the nodes are one vector, the nodes laid by levels.](../figures/succinct-huffmanwt.svg){#fig-22-12}
+![Figure 22.14. The wavelet tree of abracadabra shaped by the canonical code a 0, b 100, c 101, d 110, r 111 of its frequencies: each internal node keeps a bit for each item that reaches it (the items above the bits), and the bits of all the nodes are one vector, the nodes laid by levels.](../figures/succinct-huffmanwt.svg){#fig-22-14}
 
 <span id="lem-22-20"></span>**Lemma 22.20.** *The bits of the nodes of
 `HuffmanWaveletTree` are $\sum_c f_c \ell_c < n ( H_0 + 1 )$, for the
@@ -1673,12 +1677,12 @@ the search forward takes at most 3 steps ([Lemma
 full. On the runs of the transform of abracadabra (cf. [Table
 21.7](21-compression.md#tab-21-7)) the image of the run of a, the rows $[ 6 ,
 10 )$, is the rows $[ 2 , 6 )$, which hold the 4 starts 2, 3, 4 and 5; the
-balance cuts the run at the row 8 ([Figure 22.13](22-succinct.md#fig-22-13)).
+balance cuts the run at the row 8 ([Figure 22.15](22-succinct.md#fig-22-15)).
 We keep the intervals and the images in two ordered maps during the
 construction, $O( r \log r )$ time, and each interval carries a tag (the symbol
 of its run), which its parts keep.
 
-![Figure 22.13. The LF-mapping of the transform ard\$rcaaaabb of abracadabra as a move structure: each interval of rows (above, between the bars) is shifted alike onto its image (below). The run of a (violet) is cut at the row 8 by the balance (the orange bar), since its image $\lbrack 2 , 6 )$ held 4 starts.](../figures/succinct-move.svg){#fig-22-13}
+![Figure 22.15. The LF-mapping of the transform ard\$rcaaaabb of abracadabra as a move structure: each interval of rows (above, between the bars) is shifted alike onto its image (below). The run of a (violet) is cut at the row 8 by the balance (the orange bar), since its image $\lbrack 2 , 6 )$ held 4 starts.](../figures/succinct-move.svg){#fig-22-15}
 
 <span id="alg-22-20"></span>**Algorithm 22.20.** The balance and the move
 of [Nishimoto and Tabei 2021](Z-bibliography.md#ref-nishimoto2021).
@@ -1724,14 +1728,14 @@ bits for a graph with no regularity. `EliasFanoGraph` writes the edge $( u , v
 increasing sequence of $[ 0 , n^2 )$ coded by [Theorem
 22.2](22-succinct.md#thm-22-2), and a second sequence of the prefix sums of the
 outdegrees gives where each list starts ([Figure
-22.14](22-succinct.md#fig-22-14)). This is the representation of the adjacency
+22.14](22-succinct.md#fig-22-16)). This is the representation of the adjacency
 lists of large graphs in Unicorn ([Curtiss et al.
 2013](Z-bibliography.md#ref-curtiss2013)) and in the quasi-succinct indices of
 [Vigna 2013](Z-bibliography.md#ref-vigna2013). Hence the outdegree and the
 $i$-th successor are accesses, in $O( 1 )$ time, and an edge $( u , v )$ is the
 test of `nextGEQ( u n + v )` ([Algorithm 22.21](22-succinct.md#alg-22-21)).
 
-![Figure 22.14. (a) The lists of a graph of 4 nodes as the sequence of the integers $u n + v$ and the sequence of the starts of the lists; the list of 2 is the items 3 and 4 (violet). (b) The list of the node 16 of [Boldi and Vigna 2004](Z-bibliography.md#ref-boldi2004) coded by reference to that of the node 15: the copy bits of the reference (the items copied in violet), the extra nodes (orange), and the fields of its code with $L_{\min} = 2$.](../figures/succinct-graphs.svg){#fig-22-14}
+![Figure 22.16. (a) The lists of a graph of 4 nodes as the sequence of the integers $u n + v$ and the sequence of the starts of the lists; the list of 2 is the items 3 and 4 (violet). (b) The list of the node 16 of [Boldi and Vigna 2004](Z-bibliography.md#ref-boldi2004) coded by reference to that of the node 15: the copy bits of the reference (the items copied in violet), the extra nodes (orange), and the fields of its code with $L_{\min} = 2$.](../figures/succinct-graphs.svg){#fig-22-16}
 
 <span id="alg-22-21"></span>**Algorithm 22.21.** The construction of the
 graph in Elias-Fano.
@@ -1805,7 +1809,7 @@ matrix, padded to the side $N = k^h \ge n$, into $k^2$ submatrices of side $N /
 k$. Each one is a child of the root, marked 1 if it has an edge and 0
 otherwise, and each child marked 1 is split again, down to the cells. We write
 the marks by levels: $T$ has those of all the levels but the last, and $L$
-those of the cells ([Figure 22.15](22-succinct.md#fig-22-15)).
+those of the cells ([Figure 22.17](22-succinct.md#fig-22-17)).
 
 <span id="lem-22-23"></span>**Lemma 22.23.** *The children of the node
 marked at the place $p$ of $T$ start at the place
@@ -1817,7 +1821,7 @@ take the places $0 , \ldots , k^2 - 1$, and those of the $j$-th mark 1 of $T$
 come after the children of the root and of the $j - 1$ marks 1 before it, i.e.,
 they start at $k^2 j$, with $j = \mathrm{rank}_1( T , p + 1 )$. $\square$
 
-![Figure 22.15. The adjacency matrix of a graph of 8 nodes and 7 edges split by $k = 2$ (the gray lines), and its marks by levels $T$ and $L$, in groups of $k^2 = 4$; `hasEdge( 5 , 5 )` follows the places 3, 8 and 23 (violet).](../figures/succinct-k2tree.svg){#fig-22-15}
+![Figure 22.17. The adjacency matrix of a graph of 8 nodes and 7 edges split by $k = 2$ (the gray lines), and its marks by levels $T$ and $L$, in groups of $k^2 = 4$; `hasEdge( 5 , 5 )` follows the places 3, 8 and 23 (violet).](../figures/succinct-k2tree.svg){#fig-22-17}
 
 Hence no pointer is stored, as in LOUDS, and one can walk the tree by ranks
 only. The function `hasEdge( u , v )` follows one path, in $O( h )$ time. The
@@ -1989,14 +1993,14 @@ Tarnowski 2023](Z-bibliography.md#ref-dinklage2023)) trade the passes against
 the memory in other ways, and we leave the comparison to Appendix B.
 
 Elias-Fano is built in parallel by the constructors that take an executor
-first. We cut the items into chunks of $C = 2^{14}$ items, a multiple of 64,
-so that the low bits of a chunk fill whole words of $L$, which only its
-thread writes. The 1s of a chunk lie in $H$ between the places of its first
-and of its last item; its thread writes each word of that range but the
-first and the last, which it may share with the chunks next to it, and it
-keeps the bits of those two words in two masks, which one thread merges into
-$H$ after the loop. The directory of $H$ is then built by the parallel
-constructor of `BasicRankSelect` above.
+first. We cut the items into chunks of $C = 2^{14}$ items, a multiple of 64, so
+that the low bits of a chunk fill whole words of $L$, which only its thread
+writes. The 1s of a chunk lie in $H$ between the places of its first and of its
+last item. Its thread writes each word of that range but the first and the
+last, which it may share with the chunks next to it; it keeps the bits of those
+two words in two masks, which one thread merges into $H$ after the loop. The
+directory of $H$ is then built by the parallel constructor of `BasicRankSelect`
+above.
 
 --8<-- "generated/EliasFano-BasicEliasFano-build-2.pseudo.md"
 
@@ -2008,14 +2012,14 @@ of the directory.*
 
 *Proof.* The field of the item $i$ starts at the bit $i \ell$ of $L$, and a
 chunk $[ a , b )$ writes the bits $[ a \ell , b \ell )$, whose ends are
-multiples of $64 \ell$ (but for the end $n \ell$ of the last chunk); hence
-the words of two chunks are disjoint. The places $q_i$ of the 1s of $H$
-increase with $i$, and therefore the words strictly between the word of
-$q_a$ and that of $q_{b-1}$ hold the 1s of the chunk $[ a , b )$ only; no
-other chunk writes them, and the bits of the two words at the ends reach $H$
-through the masks, in a loop of one thread. Each bit of $H$ and of $L$ is
-thus as in the sequential construction, and [Lemma
-22.24](22-succinct.md#lem-22-24) gives the directory. $\square$
+multiples of $64 \ell$ (but for the end $n \ell$ of the last chunk). Hence the
+words of two chunks are disjoint. The places $q_i$ of the 1s of $H$ increase
+with $i$, and therefore the words strictly between the word of $q_a$ and that
+of $q_{b-1}$ hold the 1s of the chunk $[ a , b )$ only. No other chunk writes
+them, and the bits of the two words at the ends reach $H$ through the masks, in
+a loop of one thread. Each bit of $H$ and of $L$ is thus as in the sequential
+construction, and [Lemma 22.24](22-succinct.md#lem-22-24) gives the directory.
+$\square$
 
 ## 22.12 The interface {#sec-22-12}
 
@@ -2776,7 +2780,7 @@ Each exercise names the test of the library that solves it (run it with
 11. Realize the move structure with the balance of Nishimoto and Tabei.
     Test: `engineered_succinct.move-structure`.
 12. Realize the graph in Elias-Fano, the codes of Boldi and Vigna on the
-    lists of [Figure 22.14](22-succinct.md#fig-22-14), and the
+    lists of [Figure 22.16](22-succinct.md#fig-22-16), and the
     $k^2$-tree. Tests: `pearls_succinct.elias-fano-graph`,
     `pearls_succinct.bv-graph`, `pearls_succinct.k2-tree`.
 13. Build the directories of rank and select, the wavelet matrix and the

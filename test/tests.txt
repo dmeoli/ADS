@@ -2004,6 +2004,8 @@ engineered_runtime  stealing-frontier-bound potatura per bound minimo e drain
 engineered_runtime  owner-of             proprietario di una chiave
 engineered_runtime  mailbox-retained     pending, retained e flushAt della mailbox
 engineered_runtime  stealing-frontier-choose  pop con la scelta della vittima e peekBound
+engineered_runtime  stealing-frontier-peek  peekBound senza lock
+engineered_runtime  mailbox-flush-at-held  flushAt e i messaggi trattenuti
 
 # the balanced trees based on join and the augmented maps, beyond the book
 join_trees  split-join-edges      split e join ai bordi, lati vuoti, altezze

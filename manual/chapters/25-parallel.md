@@ -888,13 +888,12 @@ least value $v_j$ with its least index $j$, or $( \mathit{id} , \mathit{last}
 
 --8<-- "generated/Executor-parallelForMin.pseudo.md"
 
-<span id="prop-25-2"></span>**Proposition 25.2.** *Let `less` be a strict
-weak order, and $v_i$ the value of `f( i )`. Then `parallelForMin()` calls
-`f` once on each index, and on every executor, for any number of threads, it
-returns the pair $( v_j , j )$ of the least $j$ such that no $v_i$ is less
-than $v_j$, if $v_j$ is less than `id`, and $( \mathit{id} , \mathit{last} )$
-otherwise; its work and its depth are those of
-[Lemma 25.7](25-parallel.md#lem-25-7).*
+<span id="prop-25-2"></span>**Proposition 25.2.** *Let `less` be a strict weak
+order, and $v_i$ the value of `f( i )`. Then `parallelForMin()` calls `f` once
+on each index. On every executor, for any number of threads, it returns the
+pair $( v_j , j )$ of the least $j$ such that no $v_i$ is less than $v_j$, if
+$v_j$ is less than `id`, and $( \mathit{id} , \mathit{last} )$ otherwise; its
+work and its depth are those of [Lemma 25.7](25-parallel.md#lem-25-7).*
 
 *Proof.* A block keeps the pair of its first least value, since it replaces
 its pair only by one of a smaller value. The combination $( a , b ) \mapsto
@@ -3099,23 +3098,28 @@ sender pushes into it. A cycle of workers, each waiting to push into the queue
 of the next, cannot block either, since none of them waits: each polls, which
 empties the queue that its predecessor waits for. $\square$
 
-A worker that goes on with its work while its outboxes retain messages (e.g.,
-with more workers than cores, when its receiver does not run) piles up behind
-the refused messages all those that it sends to that receiver, and the messages
-of least priority may wait behind the others. We therefore let a worker know
-what its outboxes hold, and one can usually keep them short by a test at each
-turn of the loop of the worker. `pending( me )` is the number of the messages
-in the outboxes of `me`, sent and not yet pushed, in $O( d )$ time for the $d$
-outboxes written since they were last empty. `retained( me )` is true if some
-outbox holds messages that its last push left there, a channel having refused
-part of the push; it takes $O( 1 )$ time, since a count of such outboxes
-changes only at the pushes (and at `leftovers()`, which empties them). A worker
-that checks it at each turn of its loop, and expands no node while it is true
-(polling and flushing instead), keeps its outboxes within about a batch per
-receiver. Furthermore, `flushAt( me , to , n )` sets the batch of one outbox to
-$n$, from then on and across `rearm()`: a policy that merges keeps a message
-open to the merges for longer with a larger $n$, while $n = 1$ sends a message
-of high priority at once.
+A worker may go on with its work while its outboxes retain messages (e.g., with
+more workers than cores, when its receiver does not run). It then piles up
+behind the refused messages all those that it sends to that receiver, and the
+messages of least priority may wait behind the others. We therefore let a
+worker know what its outboxes hold; one can then usually keep them short by a
+test at each turn of the loop of the worker. `pending( me )` is the number of
+the messages in the outboxes of `me`, sent and not yet pushed, in $O( d )$ time
+for the $d$ outboxes written since they were last empty. `retained( me )` is
+true if some outbox holds messages that its last push left there, a channel
+having refused part of the push; it takes $O( 1 )$ time, since a count of such
+outboxes changes only at the pushes (and at `leftovers()`, which empties them).
+A worker that checks it at each turn of its loop, and expands no node while it
+is true (polling and flushing instead), keeps its outboxes within about a batch
+per receiver. Furthermore, `flushAt( me , to , n )` sets the batch of one
+outbox to $n$, from then on and across `rearm()`. With a larger $n$ a policy
+that merges keeps a message open to the merges for longer, while $n = 1$ sends
+a message of high priority at once. The messages that an outbox holds below its
+batch count in `pending()`, and `flush()` pushes them whatever the batch. Hence
+a worker that tests its termination by `quiescent()`, which flushes its
+outboxes before the worker becomes passive, or by `pending()` and `retained()`,
+never ends with messages held there (test
+`engineered_runtime.mailbox-flush-at-held`).
 
 <span id="prop-25-1"></span>**Proposition 25.1.** *At any time between two
 operations of `me`, `retained( me )` is true if and only if some outbox of `me`

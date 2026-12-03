@@ -566,28 +566,27 @@ which solve [Morin 2013, exercise 10.4](Z-bibliography.md#ref-morin-cpp).
 --8<-- "generated/DaryHeap-pop.pseudo.md"
 
 Our code differs from that of [Morin 2013,
-§10.1](Z-bibliography.md#ref-morin-cpp) in three points, each of which
-usually saves work on a real machine. First, the walks move a *hole* instead of
-swapping the item at each level: the item is kept aside, each step copies
-one item into the hole and moves the hole, and the item is written once
-where the walk stops, one write per level instead of the three of a swap.
-Second, the item travels as a value, never stored in the vector and read
-back, which would stall the forwarding of the store to the load at each
-level. Third, the vector is not shrunk when it is a third full, as in the
-book, so that a heap keeps the memory of its largest size and never copies
-its items to shrink. The walk down (the core of `pop()` and of the
-construction) compares the children with each other and the best of them
-with the item, $D$ comparisons per level (lines 4 to 7 of the pseudocode
-of `pop()` above). When a node has its $D$ children, which holds at every
-level but the last parent, the $D - 1$ comparisons among them are written
-as a fixed sequence of selects of the index of the best one, with no loop
-and no test of the end of the vector, which the compiler does not unroll by
-itself at `-O2`; only the last parent, with fewer children, takes the loop.
-We expect it to take somewhat fewer instructions per level than the walk
-of `boost::heap::d_ary_heap`, which in addition swaps the item at each
-level; the cell `open` of `bench/bestfirst.cpp` (the OPEN list of an A*
-with lazy deletion) compares the two, and `std::priority_queue`, and the
-counts are left to a campaign.
+§10.1](Z-bibliography.md#ref-morin-cpp) in three points, each of which usually
+saves work on a real machine. First, the walks move a *hole* instead of
+swapping the item at each level: the item is kept aside, each step copies one
+item into the hole and moves the hole, and the item is written once where the
+walk stops, one write per level instead of the three of a swap. Second, the
+item travels as a value, never stored in the vector and read back, which would
+stall the forwarding of the store to the load at each level. Third, the vector
+is not shrunk when it is a third full, as in the book, so that a heap keeps the
+memory of its largest size and never copies its items to shrink. The walk down
+(the core of `pop()` and of the construction) compares the children with each
+other and the best of them with the item, $D$ comparisons per level (lines 4 to
+7 of the pseudocode of `pop()` above). A node has its $D$ children at every
+level but the last parent. For such a node we write the $D - 1$ comparisons
+among them as a fixed sequence of selects of the index of the best one, with no
+loop and no test of the end of the vector. The compiler does not unroll that
+loop by itself at `-O2`, and only the last parent, with fewer children, takes
+it. We expect it to take somewhat fewer instructions per level than the walk of
+`boost::heap::d_ary_heap`, which in addition swaps the item at each level. The
+cell `open` of `bench/bestfirst.cpp` (the OPEN list of an A* with lazy
+deletion) compares the two, and `std::priority_queue`, and we leave the counts
+to a campaign.
 
 The choice of $D$ trades the comparisons of `pop()` against the levels
 that both operations walk, which is the analysis that [Morin 2013,
@@ -922,16 +921,16 @@ is better kept in an ordered dictionary with iterators, such as the B-tree of
 [chapter 8](08-tree.md#ch-8). A frontier that is only popped is better kept in
 a heap, whose items need no order beyond the least one.
 
-A search may select among the first nodes of its frontier instead of taking
-the first one, e.g., a branch-and-bound that takes, among the nodes of the
+A search may select among the first nodes of its frontier instead of taking the
+first one. For instance, a branch-and-bound may take, among the nodes of the
 least keys whose bounds are close to the least one, the node nearest to the
-last one it expanded (so that their data are likely still in the cache).
-Popping $k$ nodes and pushing back all but one costs $2 ( k - 1 )$ walks.
-Instead, `forEachUpTo( k , f )` of `IndexedDaryHeap` and of `IndexedHeapPair`
-visits the entries (the ids, for the pair) of the $k$ least keys in
-nondecreasing order of the keys, with the heap unchanged, and it stops after
-a call of `f` that returns `false`; the caller then erases the id it chose.
-This is the selection of the $k$ smallest of [Morin 2013, exercise
+last one it expanded, whose data are likely still in the cache. Popping $k$
+nodes and pushing back all but one costs $2 ( k - 1 )$ walks. Instead,
+`forEachUpTo( k , f )` of `IndexedDaryHeap` and of `IndexedHeapPair` visits the
+entries (the ids, for the pair) of the $k$ least keys in nondecreasing order of
+the keys, with the heap unchanged. It stops after a call of `f` that returns
+`false`, and the caller then erases the id it chose. This is the selection of
+the $k$ smallest of [Morin 2013, exercise
 10.10](Z-bibliography.md#ref-morin-cpp) on the heap of $D$ children, as in
 `smallest()` of `DaryHeap`, by a binary heap $Q$ of places, in which a place
 enters when its parent leaves.
@@ -956,10 +955,10 @@ visit of its parent; hence no entry is visited twice, and $Q$ holds at most
 $m ( D - 1 ) + 1$ places, which bounds by $O( \log ( m D ) )$ the cost of
 each of its $O( m D )$ operations. The heap is only read. $\square$
 
-Note that equal keys may come in an order other than that of `pop()`,
-which breaks the ties by the places of the entries. A caller that needs the
-order of `pop()` makes its keys distinct, e.g., by the number of the push,
-as the frontiers of branch-and-bound usually do (test
+Note that equal keys may come in an order other than that of `pop()`, which
+breaks the ties by the places of the entries. A caller that needs the order of
+`pop()` makes its keys distinct, e.g., by the number of the push, as the
+frontiers of branch-and-bound usually do (test
 `engineered_search.indexed-heap-pair-visit`).
 
 `LinkedHeapPriorityQueue< T , P , L >` keeps the shape of the binary heap on
@@ -1723,24 +1722,24 @@ an `Entry`; both find the top once instead of three times (tests
 `engineered.bucket-queue`, `engineered.bucket-queue-sparse` and
 `heaps.bucket-queue-cells`).
 
-A cell holds the item and the index of 32 bits of the next cell, i.e.,
-`cellBytes()` bytes, i.e., 8 for an item of 4 bytes (e.g., the index of a node
-in an arena, cf. [§5.4](05-memory.md#sec-5-4)), and 16 for a pointer on a
+A cell holds the item and the index of 32 bits of the next cell, in
+`cellBytes()` bytes. These are 8 for an item of 4 bytes (e.g., the index of a
+node in an arena, cf. [§5.4](05-memory.md#sec-5-4)), and 16 for a pointer on a
 machine of 64 bits, where the alignment of the pointer pads the index.
 `bytes()` is the memory of the queue, i.e., the vectors of the cells, of the
 layers, of their dense heads and of the runs at their capacity, in $O( F + L )$
 time, which a search adds to its count of the memory per node. We give the
 queue a prefetch too. `prefetch( d )` issues the prefetch of the first $d$
-items of the list of `top()` (the next items of `pop()`, as long as that list
-lasts), i.e., of the objects that they point to when `T` is a pointer, and of
-their cells otherwise; `prefetch( d , f )` calls `f` on those items instead,
-for the caller to prefetch what an item refers to (e.g., `at( i )` of the arena
-of the nodes). A search calls it after a pop, and the node of the next top,
-which the test of a stale entry reads at the next pop, is then on its way from
-the memory during the expansion. Both forms move the lazy bounds of the scans
-as `top()` does, and are otherwise reads of the queue; hence the costs of
-[Lemma 9.17](09-priority.md#lem-9-17) hold with each call counted as a `top()`
-plus $O( d )$ (test `heaps.bucket-queue-prefetch`).
+items of the list of `top()`, i.e., of the next items of `pop()` as long as
+that list lasts. It asks for the objects that they point to when `T` is a
+pointer, and for their cells otherwise, while `prefetch( d , f )` calls `f` on
+those items, for the caller to prefetch what an item refers to (e.g., `at( i )`
+of the arena of the nodes). A search calls it after a pop, and the node of the
+next top, which the test of a stale entry reads at the next pop, is then on its
+way from the memory during the expansion. Both forms move the lazy bounds of
+the scans as `top()` does, and are otherwise reads of the queue; hence the
+costs of [Lemma 9.17](09-priority.md#lem-9-17) hold with each call counted as a
+`top()` plus $O( d )$ (test `heaps.bucket-queue-prefetch`).
 
 The outer level adds the scan for the least $f$, which a bound of the same
 kind covers. Let $\varphi$ be the least $f$ known to the queue: a push sets

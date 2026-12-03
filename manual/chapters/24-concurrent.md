@@ -1905,6 +1905,91 @@ its rank errors are therefore measured rather than bounded, and the test
 `engineered_queues.multi-queue-rank` compares the measured mean with (24.8) on
 one thread.
 
+We reproduce the measure of the rank errors of [Rihani, Sanders and Dementiev
+2015](Z-bibliography.md#ref-rihani2015), whose quartiles are in Table 1 of the
+full version of their paper (arXiv:1411.1209). Let the pop $x_t$ return the key
+$k_t$, and let $S_t$ be the set of the keys present just before it. Its rank
+error is
+
+$$
+R_t = \lvert \{ y \in S_t : y < k_t \} \rvert , \tag{24.9}
+$$
+
+i.e., 0 for an exact pop. `bench/rankerror.cpp` fills $n = c p$ queues with
+$10^6$ pairs whose keys are uniform in $\{ 0 , \ldots , 10^8 \}$, each pushed
+to a queue drawn uniformly at random, and then alternates a push of such a key
+and a pop. The paper says that the queues are filled with $10^6$ elements, but
+not how the elements are spread over them; a fill by its own inserts, each to a
+random queue, is the spread above. We run three kinds of queues on one thread:
+the `MultiQueue` of ADS with no stickiness ($s = 1$), which pops from the
+better of two distinct queues, and a sequential model of $n$ exact queues that
+pops from the better of two distinct queues or of two independent draws (the
+draws of the paper). We count either $10^7$ operations, i.e., $5 \cdot 10^6$
+pops ("ops"), or as many operations as give $10^7$ pops ("pops"), since the
+paper speaks of 10 million operations in its text and of 10 million pops in its
+appendix. An order-statistic `BTreeMap` ([§8.11.3](08-tree.md#sec-8-11-3))
+keeps the pairs present and gives $R_t$ by its `rank()`. A quantile $q$ of the
+$d$ errors is the error of place $\lfloor q ( d - 1 ) \rfloor$ of their sorted
+sequence. The job `rank-error` of the CI runs all the combinations at these
+sizes, since the counts do not depend on the machine, and keeps their table as
+an artifact ([Table 24.3](24-concurrent.md#tab-24-3)).
+
+<span id="tab-24-3"></span>**Table 24.3.** The quartiles of the rank errors
+(24.9) of the sequential simulation above (seed 1), for $c = 2$ and $c = 4$
+queues per thread and $p = 56$ and $p = 256$, over $10^7$ operations ("ops")
+or $10^7$ pops ("pops"), for the `MultiQueue` of ADS and for the sequential
+model with distinct or independent draws, with their mean, after those of
+Table 1 of [Rihani, Sanders and Dementiev
+2015](Z-bibliography.md#ref-rihani2015), which gives no mean.
+
+| $c$ | $p$ | count | draws | 0% | 25% | 50% | 75% | 100% | mean |
+|--:|--:|---|---|--:|--:|--:|--:|--:|--:|
+| 2 | 56 |  | paper | 0 | 17 | 46 | 111 | 1522 |  |
+| 2 | 56 | ops | ADS, distinct | 0 | 17 | 47 | 120 | 1135 | 88.1 |
+| 2 | 56 | ops | model, distinct | 0 | 17 | 47 | 120 | 1082 | 88.2 |
+| 2 | 56 | ops | model, independent | 0 | 17 | 47 | 121 | 1335 | 89.4 |
+| 2 | 56 | pops | ADS, distinct | 0 | 17 | 45 | 110 | 1216 | 86.7 |
+| 2 | 56 | pops | model, distinct | 0 | 17 | 45 | 110 | 1174 | 86.8 |
+| 2 | 56 | pops | model, independent | 0 | 17 | 46 | 111 | 1857 | 88.1 |
+| 4 | 56 |  | paper | 0 | 34 | 92 | 223 | 3035 |  |
+| 4 | 56 | ops | ADS, distinct | 0 | 34 | 95 | 242 | 2311 | 178.2 |
+| 4 | 56 | ops | model, distinct | 0 | 34 | 95 | 243 | 2341 | 178.5 |
+| 4 | 56 | ops | model, independent | 0 | 34 | 95 | 244 | 2669 | 179.9 |
+| 4 | 56 | pops | ADS, distinct | 0 | 34 | 92 | 222 | 2416 | 175.0 |
+| 4 | 56 | pops | model, distinct | 0 | 34 | 92 | 222 | 2341 | 175.6 |
+| 4 | 56 | pops | model, independent | 0 | 34 | 93 | 224 | 2669 | 177.0 |
+| 2 | 256 |  | paper | 0 | 79 | 213 | 513 | 7043 |  |
+| 2 | 256 | ops | ADS, distinct | 0 | 79 | 218 | 555 | 4792 | 408.9 |
+| 2 | 256 | ops | model, distinct | 0 | 80 | 219 | 557 | 5175 | 409.9 |
+| 2 | 256 | ops | model, independent | 0 | 80 | 219 | 559 | 6054 | 411.4 |
+| 2 | 256 | pops | ADS, distinct | 0 | 79 | 213 | 511 | 5540 | 403.4 |
+| 2 | 256 | pops | model, distinct | 0 | 79 | 213 | 512 | 5803 | 404.0 |
+| 2 | 256 | pops | model, independent | 0 | 79 | 213 | 513 | 7320 | 404.5 |
+| 4 | 256 |  | paper | 0 | 158 | 427 | 1028 | 15224 |  |
+| 4 | 256 | ops | ADS, distinct | 0 | 160 | 439 | 1119 | 10833 | 821.5 |
+| 4 | 256 | ops | model, distinct | 0 | 160 | 438 | 1119 | 10890 | 823.2 |
+| 4 | 256 | ops | model, independent | 0 | 160 | 439 | 1123 | 11315 | 827.0 |
+| 4 | 256 | pops | ADS, distinct | 0 | 159 | 427 | 1027 | 11456 | 809.8 |
+| 4 | 256 | pops | model, distinct | 0 | 158 | 426 | 1027 | 11403 | 810.1 |
+| 4 | 256 | pops | model, independent | 0 | 158 | 427 | 1028 | 12670 | 811.0 |
+
+The three kinds of queues give the same quartiles to within a unit or two for
+each count, and the `MultiQueue` of ADS those of the model with distinct draws;
+hence the choice of the draws changes the bulk of the distribution very little.
+The count does change it. Over $10^7$ pops the median and the third quartile
+are those of the paper to within one unit (or 1%), whereas over $5 \cdot 10^6$
+pops the third quartile is 8% to 9% above them; this suggests that Table 1
+counts $10^7$ pops, and that the errors of a run are somewhat smaller in its
+second half than in its first. The largest error depends on the draws:
+independent draws, two of which fall on one queue with probability $1 / n$ and
+then pop from a random queue (cf. [Theorem 24.1](24-concurrent.md#thm-24-1)),
+give larger ones than distinct draws, and with $10^7$ pops the model with
+independent draws comes within 4% to 22% of the maxima of the paper (a maximum
+over one run, and hence a noisy figure). Finally, the means of the distinct
+draws agree with the limit (24.8) of the sequential model (e.g., 88.1 against
+91.2 for $n = 112$, and 408.9 against 424.5 for $n = 512$), as the test of the
+mean on one thread checks.
+
 We adopt two devices of [Williams et al.
 2021](Z-bibliography.md#ref-williams2021), which save most of the misses of the
 cache. A thread keeps the two queues it drew for $s$ operations (the
@@ -2287,21 +2372,20 @@ Each pop is thus exact at the moment of its exchange, or of its last change
 of the heaps. Otherwise, the only pairs that leave the owner are those of an
 offer, a choice of the owner that keeps its least pair.
 
-A worker of a branch-and-bound that selects by locality takes, among the
-first pairs of its queue, the one whose node is nearest to the node that it
-has just expanded, so that the data that the two share are (hopefully)
-still in its cache. `popBest( k , score )` pops the first $k$ pairs (all of
-them, if fewer) by the pops above, keeps the first of least `score( e )`,
-and pushes the others back ([Algorithm 24.11](24-concurrent.md#alg-24-11)),
-in $O( k \log m )$ time. The pairs pushed back may go to the other heap,
-which changes neither the order of the pops nor the least bound. By
-[Lemma 24.23](24-concurrent.md#lem-24-23), each of the $k$ pops gives, at its
-moment, a least pair of what the owner holds. Hence the pair returned is,
-among the $k$ pairs that the next $k$ pops would have returned with no
-thief, the first one of least score, and after the call the queue holds the
-same pairs but that one. Note that a push may take memory: a pair pushed
-back that throws loses those that follow it, which a caller avoids by a $k$
-small w.r.t. the capacity of its heaps (test
+A worker of a branch-and-bound that selects by locality takes, among the first
+pairs of its queue, the one whose node is nearest to the node that it has just
+expanded. The data that the two share are then (hopefully) still in its cache.
+`popBest( k , score )` pops the first $k$ pairs (all of them, if fewer) by the
+pops above, keeps the first of least `score( e )`, and pushes the others back
+([Algorithm 24.11](24-concurrent.md#alg-24-11)), in $O( k \log m )$ time. The
+pairs pushed back may go to the other heap, which changes neither the order of
+the pops nor the least bound. By [Lemma 24.23](24-concurrent.md#lem-24-23),
+each of the $k$ pops gives, at its moment, a least pair of what the owner
+holds. Hence the pair returned is, among the $k$ pairs that the next $k$ pops
+would have returned with no thief, the first one of least score, and after the
+call the queue holds the same pairs but that one. Note that a push may take
+memory. A pair pushed back that throws loses those that follow it, which a
+caller avoids by a $k$ small w.r.t. the capacity of its heaps (test
 `engineered_queues.stealable-pq-pop-best`).
 
 <span id="lem-24-24"></span>**Lemma 24.24.** *For an owner that holds $m$
@@ -2364,8 +2448,12 @@ class StealingFrontier
  using Peek = std::conditional_t< Queue::bounded , Bound , K >;
  template< class C >
  std::optional< Entry > pop( std::size_t i , C && choose );
- std::optional< Peek > peekBound( std::size_t v ) const
+ std::optional< Peek > lastBound( std::size_t v ) const
   requires std::is_trivially_copyable_v< Peek >;
+ static constexpr bool peekable =
+   Queue::bounded && std::is_trivially_copyable_v< Bound >;
+ std::optional< Bound > peekBound( std::size_t v ) const
+  requires peekable;
  void stop( void );
  bool stopped( void ) const;
  bool terminated( void ) const;
@@ -2423,25 +2511,47 @@ be created, since only a worker that holds one pushes. Thieves that still try
 enter and leave $C$ with no pair to find, and see $C = 0$ again. $\square$
 
 The victims drawn at random suit a search whose queues hold pairs of similar
-keys, whereas a branch-and-bound whose workers drift apart would rather steal
-from the worker whose pairs have the least bounds. `pop( i , choose )` is `pop(
-i )` with the victim of each attempt chosen by `choose( i )`, which returns a
-worker other than $i$, or $p$ (or $i$) for one at random. `peekBound( v )`
-gives the bound of the last pair that the worker $v$ took by `pop( v , choose
-)` (its key, if the pairs have no bound), or no value if it took none or if its
-queue looks empty to the hint of the thieves. The owner publishes the bound by
-a relaxed store, on a separate line of the cache, only in `pop( i , choose )`,
-and therefore `pop( i )` keeps its code. The bound is read with no order, and
-it may be stale when the thief uses it; moreover, it is available only for the
-bounds that an atomic can hold (the trivially copyable ones).
+keys. A branch-and-bound whose workers drift apart would rather steal from the
+worker whose pairs have the least bounds. `pop( i , choose )` is `pop( i )`
+with the victim of each attempt chosen by `choose( i )`, which returns a worker
+other than $i$, or $p$ (or $i$) for one at random. Two reads with no lock help
+the choice. `peekBound( v )` gives the least bound of the pairs that the worker
+$v$ holds, which $v$ publishes by `minBound()` at the end of each of its
+pushes, pops and drains (no value when it holds no pair). The owner stores it
+with release, on a separate line of the cache, and a thief reads it with
+acquire. With it, a thief picks the victim of the least bound, and a worker
+reads the bound of another, where it would otherwise take its lock. It is
+available for the bounds that an atomic can hold (the trivially copyable ones).
+Instead, `lastBound( v )` gives the bound of the last pair that $v$ took by
+`pop( v , choose )` (its key, if the pairs have no bound), published by a
+relaxed store in that call alone, so that `pop( i )` keeps its code.
+
+<span id="prop-24-2"></span>**Proposition 24.2.** *Let $\hat\beta_v$ be the
+value of `peekBound( v )`, and $\beta_v$ the least bound of the pairs that the
+worker $v$ holds (its offer not yet claimed included), both read while $v$ is
+in no operation of the frontier. Then $\hat\beta_v$ is empty only if $v$ held
+no pair at the end of its last operation. When $v$ holds a pair, $\hat\beta_v
+\le \beta_v$, and $\hat\beta_v = \beta_v$ unless a thief has claimed the offer
+of $v$ since that operation.*
+
+*Proof.* At the end of each push, pop and drain, $v$ stores with release the
+value of its `minBound()`, which by [Lemma 24.27](24-concurrent.md#lem-24-27)
+is the least bound of its pairs at that moment (or it stores that it holds
+none). A reader that loads it with acquire sees that store or a later one.
+Between two operations of $v$ its pairs change only by a thief that claims its
+offer, which removes pairs and therefore does not lower the least bound of
+those left; the pairs that $v$ steals enter by its own pop, which publishes at
+its end. Hence the value stored is the least bound after the last operation,
+which is not above the least bound now, and equal to it when no offer has been
+claimed since. $\square$
 
 <span id="prop-24-1"></span>**Proposition 24.1.** *Let the workers of a
-`StealingFrontier` take their pairs by `pop( i , choose )`, for any
-functions `choose` that do not throw. Then the claims of
-[Lemma 24.25](24-concurrent.md#lem-24-25) hold, each pair pushed is returned
-by one pop (or handed to `leftovers()` after a stop) exactly once, and each
-pop of a worker whose queue holds pairs is that of
-[Lemma 24.23](24-concurrent.md#lem-24-23).*
+`StealingFrontier` take their pairs by `pop( i , choose )`, for any functions
+`choose` that do not throw. Then the claims of [Lemma
+24.25](24-concurrent.md#lem-24-25) hold, and each pair pushed is returned by
+one pop (or handed to `leftovers()` after a stop) exactly once. Furthermore,
+each pop of a worker whose queue holds pairs is that of [Lemma
+24.23](24-concurrent.md#lem-24-23).*
 
 *Proof.* The choice of the victim changes only the queue that a thief tries
 in a round of its loop. The counter $C$, the exchange that claims an offer
@@ -2453,10 +2563,10 @@ attempt names a queue other than that of the thief, as the precondition of
 `steal()` requires. Finally, the store of the hint and its loads are atomic
 and touch no pair. $\square$
 
-A choice by `peekBound()` may thus be wrong (e.g., a victim whose least bound
-has risen since it published it), at the price of one more attempt, but
-never of a pair lost or popped twice (test
-`engineered_runtime.stealing-frontier-choose`).
+A choice by `peekBound()` or by `lastBound()` may thus be wrong (e.g., a victim
+whose least bound has risen since it published it). It costs one more attempt,
+but never a pair lost or popped twice (tests
+`engineered_runtime.stealing-frontier-choose` and `stealing-frontier-peek`).
 
 When we give a type of bounds, each pair carries a bound besides its key, e.g.,
 the key of selection of a branch-and-bound by depth first or by best estimate,
@@ -2475,13 +2585,13 @@ bound $\mu( i )$ of the pairs of the subtree of each node $i$:
 
 $$
 \mu( i ) = \min\{ b( i ) , \mu( 4 i + 1 ) , \ldots , \mu( 4 i + 4 ) \} ,
-\tag{24.9}
+\tag{24.10}
 $$
 
 where $b( i )$ is the bound of the pair of $i$, and the children that do
 not exist are left out; the least bound of the heap is then $\mu( 0 )$. A
 push moves the hole of a new leaf up to the place $i$ of the new pair. The
-nodes passed by the hole took the pair of their parent, and get (24.9)
+nodes passed by the hole took the pair of their parent, and get (24.10)
 again from their children, from the leaf up. The subtree of $i$, and of
 each node above it, gained the new bound $b$ only, and $\mu$ is lowered to
 $b$ from $i$ up as long as $b$ is less, since $\mu$ does not increase
@@ -2489,29 +2599,29 @@ toward the root. A pop moves the last pair $z$ down from the root along a
 path $P$. A node off $P$ on the path of the old last leaf lost $z$ only; it
 keeps its $\mu$ if $\mu$ is less than the bound of $z$, and so do all those
 above it off $P$. The rest of that path, and then $P$ from its end up, get
-(24.9) again.
+(24.10) again.
 
 <span id="lem-24-26"></span>**Lemma 24.26.** *A heap of $m$ pairs that keeps
 its least bound by scans spends $O( c )$ expected time on the scans per pop
 when the pair popped carries the least bound with probability at most
-$c / m$. A heap that keeps $\mu$ satisfies (24.9) at every node after each
+$c / m$. A heap that keeps $\mu$ satisfies (24.10) at every node after each
 push and each pop, which cost $O( \log m )$ time, and $\mu( 0 )$ is its least
 bound.*
 
 *Proof.* A scan reads the $m$ pairs, and it runs only when the pop takes a
 pair of the least bound, whence $O( m \cdot c / m )$ expected per pop. By
-induction on the depth, (24.9) at every node makes $\mu( i )$ the least
+induction on the depth, (24.10) at every node makes $\mu( i )$ the least
 bound of the subtree of $i$, and $\mu( 0 )$ that of the heap. A push
 changes the pairs only on the path from the new leaf to the place $i$ of
 the new pair: the nodes below $i$ on that path hold the pairs of their
-parents, and recomputing (24.9) from the leaf up restores it there, since
+parents, and recomputing (24.10) from the leaf up restores it there, since
 their children are already right; above $i$, each subtree gained the bound
 $b$ only, and $\mu$ becomes $\min\{ \mu , b \}$, which stops changing at
 the first node where $\mu \le b$, since $\mu$ does not increase toward the
 root. A pop removes the last leaf, whose pair $z$ moves down from the root
 along a path $P$; off $P$, only the nodes on the path of the old last leaf
 lost a pair, $z$, and their $\mu$ changes only if it was the bound of $z$,
-in which case recomputing (24.9) from below restores it; the nodes of $P$
+in which case recomputing (24.10) from below restores it; the nodes of $P$
 are recomputed from the end of $P$ up. Each recomputation reads at most 5
 values, along $O( 1 )$ paths of length $O( \log_4 m )$. $\square$
 
@@ -2537,7 +2647,7 @@ bound of the pairs that the owner holds at the moment of that load.*
 *Proof.* The heaps of the owner change only by its operations, and the least
 bound of each is exact. In fact, the one known stays the least while no pop
 takes a pair of that bound, a push lowers it when its bound is less, a scan
-computes it, and $\mu( 0 )$ is it by (24.9). The pairs of an offer are fixed
+computes it, and $\mu( 0 )$ is it by (24.10). The pairs of an offer are fixed
 from its publication until an exchange takes it, and $b_O$ is their least
 bound. At the load, the offer is either still there, and then its pairs are of
 the owner (cf. [Lemma 24.23](24-concurrent.md#lem-24-23): a thief that claims
@@ -2545,7 +2655,7 @@ it later takes pairs that the owner held at the load), or claimed, and then its
 pairs belong to the thief from its exchange on. $\square$
 
 The pairs stolen keep their keys and their bounds: the thief adopts the
-heap as it is, deals its pairs to two heaps, and rebuilds (24.9) on them.
+heap as it is, deals its pairs to two heaps, and rebuilds (24.10) on them.
 Note that `drain()` takes the offer back first, if no thief has claimed it,
 and empties both heaps; a queue pruned by its $\beta$ holds no pair
 afterwards. `StealingFrontier::run()` calls the $p$ workers by

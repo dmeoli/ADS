@@ -896,31 +896,30 @@ Thus, the cost of a structure of strings, say, is its count of operations
 multiplied by the cost of one operation on two strings.
 
 On the machines that the library targets $w = 64$, and the model usually fits
-them rather well. There is one exception, which the library meets quite
-often: the product of two words is a number of $2 w$ bits, which the
-processors give in one instruction and C++20 does not (the integers of 128
-bits are an extension of GCC and Clang). In ADS, the headers `ADS/Portable.h`
-and `ADS/Wide.h` hide the difference behind a few tools in the namespace
+them rather well. There is one exception, which the library meets quite often:
+the product of two words is a number of $2 w$ bits, which the processors give
+in one instruction and C++20 does not (the integers of 128 bits are an
+extension of GCC and Clang). In ADS, the headers `ADS/Portable.h` and
+`ADS/Wide.h` hide the difference behind a few tools in the namespace
 `ADS::detail`, out of the API reference. These are `wideProduct( a , b , hi )`,
 the product of two words of 64 bits, whose low word it returns and whose high
 word it writes in `hi`, `wideDivide( u1 , u0 , v , r )`, the quotient of a
 number of two words by one word (and the remainder in `r`), `byteSwap( x )`,
 the 8 bytes of a word in the reverse order, and the signed integer `Int128`.
-With `ADS_WITH_BOOST` the product is that of Boost.Multiprecision, which
-Boost computes by the instruction of the processor where there is one (on
-x86-64 the code is the same as that of `unsigned __int128`), and otherwise
-(and in a constant expression) a computation on halves of 32 bits, which is
-also `wideProductHalves( a , b )`, which returns both words; the division
-is the division of two digits of 32 bits by one, twice ([Warren 2012, section
+With `ADS_WITH_BOOST` the product is that of Boost.Multiprecision, which Boost
+computes by the instruction of the processor where there is one (on x86-64 the
+code is the same as that of `unsigned __int128`), and otherwise (and in a
+constant expression) a computation on halves of 32 bits, which is also
+`wideProductHalves( a , b )`, which returns both words; the division is the
+division of two digits of 32 bits by one, twice ([Warren 2012, section
 9-4](Z-bibliography.md#ref-warren2012)). The swap is the builtin of GCC and
 Clang, else the `std::byteswap()` of C++23, else the intrinsic of MSVC, and
-else three exchanges by masks (of
-the bytes, of the pairs of bytes and of the halves of the word). One type of
-`Wide.h` is public, `Word128`, the unsigned integer of two words with the
-order, the shifts by fewer than 128 bits, the masks, and the sums and the
-differences modulo $2^{128}$ (and `bitWidth()`, the number of bits of its
-value), since it is the item of the sequences of Elias-Fano whose universe
-exceeds $2^{64}$ ([§22.6](22-succinct.md#sec-22-6)). With $a =
+else three exchanges by masks (of the bytes, of the pairs of bytes and of the
+halves of the word). One type of `Wide.h` is public, `Word128`, the unsigned
+integer of two words with the order, the shifts by fewer than 128 bits, the
+masks, and the sums and the differences modulo $2^{128}$ (and `bitWidth()`, the
+number of bits of its value). It is the item of the sequences of Elias-Fano
+whose universe exceeds $2^{64}$ ([§22.6](22-succinct.md#sec-22-6)). With $a =
 a_1 2^{32} + a_0$ and $b = b_1 2^{32} + b_0$, where $0 \le a_0 , a_1 , b_0 ,
 b_1 < 2^{32}$, one has
 
@@ -2281,30 +2280,33 @@ needs a subject that survives the copy. Such a structure holds `SubjectMember<
 Policy , L >` (with `ADS_NO_UNIQUE_ADDRESS`), a member whose copy, made or
 assigned, has no observer. Hence, a copy of a structure with observers is a
 structure without them, and an assignment leaves the observers of the target
-where they were. The member gives `wants< E >()`, which is true if someone may
-want $E$ at compile time and, at run time, if someone wants it or a batch is
-open (and no mute is), and `tell( e )`, which emits $e$; `subject()` gives the
-subject, for `attach()`, `batch()` and `quiet()` on the structure. A policy
-whose subject needs its observers to be built (`Static< O... >` with some $O$,
-and `Both`) gives no copy at all, since the compiler had better refuse it than
-drop the static observers in silence.
+where they were. Its `wants< E >()` is true if someone may want $E$ at compile
+time and, at run time, if someone wants it or a batch is open (and no mute is).
+Its `tell( e )` emits $e$, and `subject()` gives the subject, for `attach()`,
+`batch()` and `quiet()` on the structure ([Figure
+1.9](01-introduction.md#fig-1-9)). A policy whose subject needs its observers
+to be built (`Static< O... >` with some $O$, and `Both`) gives no copy at all,
+since the compiler had better refuse it than drop the static observers in
+silence.
+
+![Figure 1.9. A structure $m$ of three values that holds a `SubjectMember` of `Dynamic<>` with one observer $o$ attached (violet), its copy, whose member has no observer (orange), and the same structure with `NoObservers`, whose member, held with `ADS_NO_UNIQUE_ADDRESS`, takes no byte.](../figures/intro-member.svg){#fig-1-9}
 
 <span id="prop-1-1"></span>**Proposition 1.1.** *Let $m$ hold a `SubjectMember<
 Policy , L >`. (i) A copy of $m$, made by the copy or by the move constructor,
 has no observer, and an assignment to $m$ changes neither its observers nor
 those of the source. (ii) With `NoObservers`, the member is an empty class,
 which adds no storage to the structure that holds it with
-`ADS_NO_UNIQUE_ADDRESS`, and `wants< E >()` and `tell( e )` compile to no code
-for any event $E$ of $L$; the same holds with `Static< O... >` for an $E$ that
-no $O$ observes.*
+`ADS_NO_UNIQUE_ADDRESS`. Furthermore, `wants< E >()` and `tell( e )` compile to
+no code for any event $E$ of $L$, and so they do with `Static< O... >` for an
+$E$ that no $O$ observes.*
 
 *Proof.* As for (i), the copy constructor builds the subject of the copy with
 no argument, i.e., with no observer, and the move constructor is that copy
 constructor, since no other one is declared; the assignment returns the target
 and touches no member. As for (ii), with `NoObservers` the subject is the empty
-`NoSubject`, held with `ADS_NO_UNIQUE_ADDRESS`, so that the member has no other
-data and is empty, and the structure lays it out at no address of its own;
-furthermore, `listened< E >` is false for each $E$, and the branches of
+`NoSubject`, held with `ADS_NO_UNIQUE_ADDRESS`. The member has thus no other
+data and is empty, and the structure lays it out at no address of its own.
+Furthermore, `listened< E >` is false for each $E$, and the branches of
 `wants()` and `tell()` that test the subject or emit are therefore discarded at
 compile time. With `Static< O... >`, `listened< E >` is the disjunction over
 the $O$ of whether $O$ has an `on()` for $E$. $\square$
@@ -2426,21 +2428,24 @@ any, takes the place of the first one. An event whose key is an empty
 `==`. The coalescing of the graphs ([§14.13.1](14-graph.md#sec-14-13-1)) is
 written on it, the events of an edge being composed by the weight before
 the first and the weight after the last, while those of the nodes have no
-key (cf. [Proposition 1.2](01-introduction.md#prop-1-2) below).
+key (cf. [Proposition 1.2](01-introduction.md#prop-1-2) below, and [Figure
+1.10](01-introduction.md#fig-1-10)).
 
 --8<-- "generated/Modification-coalesceByKey.pseudo.md"
 
-<span id="prop-1-2"></span>**Proposition 1.2.** *Let $B$ be a history, and
-let `compose` satisfy the following: for two events $y$ and $x$ of one key,
-such that $x$ starts from the state that $y$ leaves, `compose( y , x )` is
-an event from the state before $y$ to the state after $x$, or no event, and
-in the latter case the two states are equal. Let the events of different
-keys commute, and let those with no key commute with all the others. Then
-the result $C$ of `coalesceByKey()` is a history from the state before $B$
-to the state after it, in which each key has at most one event, in the
-order of the first events of the keys. Furthermore, $\lvert C \rvert \le
-\lvert B \rvert$, and $C$ is built in $O( \lvert B \rvert )$ expected
-time when `key` and `compose` take constant time.*
+![Figure 1.10. `coalesceByKey()` on a history $B$ of eight events (`r` and `f` a rise and a fall of the cost of an edge, from a cost to another, `b` and `u` a state blocked and freed, `n` a note with no key): the places $N$ of the keys in the order of their first events, the events of the edge $( 0 , 1 )$ (violet) composed into one, which the fall back to 1 empties and the last rise fills again, the place of the state 3 emptied (blank), and the net effect $C$ (orange).](../figures/intro-coalesce.svg){#fig-1-10}
+
+<span id="prop-1-2"></span>**Proposition 1.2.** *Let $B$ be a history, and let
+`compose` satisfy the following. For two events $y$ and $x$ of one key, such
+that $x$ starts from the state that $y$ leaves, `compose( y , x )` is an event
+from the state before $y$ to the state after $x$, or no event, and in the
+latter case the two states are equal. Let the events of different keys commute,
+and let those with no key commute with all the others. Then the result $C$ of
+`coalesceByKey()` is a history from the state before $B$ to the state after it,
+in which each key has at most one event, in the order of the first events of
+the keys. Furthermore, $\lvert C \rvert \le \lvert B \rvert$, and $C$ is built
+in $O( \lvert B \rvert )$ expected time when `key` and `compose` take constant
+time.*
 
 *Proof.* Consider one key $k$ and its events $x_1 , \ldots , x_r$ in their
 order in $B$. We show by induction on $j$ that after $x_j$ the place of $k$
@@ -2458,14 +2463,14 @@ bounds $\lvert C \rvert$, and it costs one expected probe of the table, a
 scan of the places of its hash (of expected constant length) and one call
 of `compose`. $\square$
 
-In the domain of the example, `compose` of two changes of the cost of an
-edge is the change from the cost before the first to the cost after the
-second, typed by its direction, and it is empty when the two costs are
-equal; `compose` of a block and a free of one state is empty. The hypothesis
-of [Proposition 1.2](01-introduction.md#prop-1-2) then holds by
-construction. The test `engineered_modification.mod-coalesce-by-key` checks
-the net effect of random histories against their final state, also with a
-hash that sends all the keys to one chain.
+In the domain of the example, `compose` of two changes of the cost of an edge
+is the change from the cost before the first to the cost after the second,
+typed by its direction (it is empty when the two costs are equal). Also,
+`compose` of a block and a free of one state is empty. The hypothesis of
+[Proposition 1.2](01-introduction.md#prop-1-2) then holds by construction. The
+test `engineered_modification.mod-coalesce-by-key` checks the net effect of
+random histories against their final state, also with a hash that sends all the
+keys to one chain.
 
 The events have three further uses, i.e., (i) the safety under exceptions,
 (ii) the suppression of the events, and (iii) the versions and the audits. As
