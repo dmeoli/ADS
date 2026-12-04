@@ -29,13 +29,13 @@
   \draw[edge] (mid.south) -- (r1.north);
   \draw[edge] (mid.south) -- (r2.north);
   % the tags of the inner blocks, on their edges
-  \node[index,anchor=east] at ($(root.south)!0.5!(mid.north)+(-2mm,0)$)
+  \node[index,anchor=east] at ($(root.south)!0.5!(mid.north)+(-5mm,0)$)
     {Zone};
-  \node[index,anchor=west] at ($(root.south)!0.5!(graph.north)+(2mm,0)$)
+  \node[index,anchor=west] at ($(root.south)!0.5!(graph.north)+(5mm,0)$)
     {Arcs};
-  \node[index,anchor=east] at ($(mid.south)!0.5!(leaf.north)+(-2mm,0)$)
+  \node[index,anchor=east] at ($(mid.south)!0.5!(leaf.north)+(-4mm,0)$)
     {Cells};
-  \node[index,anchor=west] at ($(mid.south)!0.5!(r2.north)+(8mm,0)$)
+  \node[index,anchor=west] at (12mm,-30mm)
     {Rows, at $= 0, 1, 2$};
   % the path of the relayed event
   \draw[ptr,draw=adsAdded] (leaf.west) .. controls +(-14mm,4mm) and
@@ -57,8 +57,8 @@
   \draw[edge] (o2) -- (mid);
   \node[vertex-touched] (o3) at (20mm,0) {$o_3$};
   \draw[edge] (o3) -- (root);
-  \node[index,anchor=north] at ($(o1.south)+(0,-1.5mm)$) {at once};
-  \node[index,anchor=north] at ($(o2.south)+(0,-1.5mm)$) {at once};
+  \node[index,anchor=east] at ($(o1.west)+(-1.5mm,0)$) {at once};
+  \node[index,anchor=west] at ($(o2.east)+(1.5mm,0)$) {at once};
   \node[index,anchor=west] at ($(o3.east)+(1.5mm,0)$)
     {at the close of a batch};
   % an observer of one block, attached through the root

@@ -2602,10 +2602,10 @@ The inner structure knows of its owner its subject policy only,
 `Relay< Out , Tag , P >`, where `Out` is the subject of the outer structure and
 `P` gives the observers of the block (`NoObservers` by default, or
 `Static< O... >`). Its constructor takes the outer subject in place of the
-observers of a policy, or `mod::link( out , i )` for the block of index $i$ of
-an array, and then the observers of `P`. Let $L$ be the events of the block and
-$L_{\mathit{out}}$ those of the outer structure. The relay sends an event of
-type $E \in L$ to the outer subject when
+observers of a policy (or `mod::link( out , i )` for the block of index $i$ of
+an array), and then the observers of `P`. Let $L$ be the events of the block
+and $L_{\mathit{out}}$ those of the outer structure. The relay sends an event
+of type $E \in L$ to the outer subject when
 
 $$
 \ell_E \;=\; \bigl( \mathrm{Inner}\langle \mathit{Tag} , E \rangle \in
@@ -2631,10 +2631,10 @@ a pointer to the outer subject, the index (if any), the static observers of `P`
 and the count of the mutes of the block. A mutator then tests `live< E >()` of
 the relay. The static observers on the path from the block to the root are
 decided at compile time (an observer with no mask that never leaves wants $E$
-always, one with no `on()` for it never), while those attached at run time to
-the root, or to a block through the root (see below), are the bits of one word
-of the root, whose address each relay keeps. Hence, at any depth, an emission
-that nobody wants costs one load of that word and a test of a bit. The cells
+always, one with no `on()` for it never). Those attached at run time to the
+root, or to a block through the root (see below), are the bits of one word of
+the root, whose address each relay keeps. Hence, at any depth, an emission that
+nobody wants costs one load of that word and a test of a bit. The cells
 `modifications relay` of [§B.1](B-benchmarks.md#sec-B-1) time an emission
 through a relay at the depths one and two against a direct one and against
 `NoObservers`. [Figure 1.11](01-introduction.md#fig-1-11) shows a tree of depth
@@ -2658,20 +2658,20 @@ and an observer that leaves only shrinks the masks. Hence, an event of a block
 that nobody wants is never built, wrapped or stored. At the close of the
 outermost batch the root coalesces what it collected *per block*. First, it
 drops its own events before its last `Cleared` or `Rebuilt`, while it keeps
-those of the blocks: such an event of the root says nothing of the state of its
+those of the blocks. Such an event of the root says nothing of the state of its
 blocks (a structure that empties its blocks tells it through them, as their
 `Cleared`), and an observer of a block that sees none of the events of the root
 would otherwise lose the changes of the block. Then it coalesces its events by
-(1.15), and the events of each block, by its tag and its index, by
+(1.15). It coalesces the events of each block, by its tag and its index, by
 `coalesce_traits` of the list of that block, i.e., of the list of the `E` such
 that the root declares `Inner< Tag , E >` (the block of a block recursively).
 This list is that of the inner structure when the root declares
 `inner_t< Tag , L >` of the whole list $L$, as one can (and typically does);
 the graphs, in particular, then keep their rule. The blocks are put in order by
 one counting sort of the positions of the events (stable, so that each block
-keeps the order of its events), each block is unwrapped into a vector of its
-tag that the next blocks of the tag reuse, and a block of one event is copied
-as it is (dropped if it is a touch), with no coalescing. This is the
+keeps the order of its events). Each block is then unwrapped into a vector of
+its tag that the next blocks of the tag reuse, and a block of one event is
+copied as it is (dropped if it is a touch), with no coalescing. This is the
 consolidation of a batch by its keys of the incremental view maintenance of
 DBSP ([Budiu et al. 2023](Z-bibliography.md#ref-budiu2023)). With $B_b$ the
 events of the block $b$ in their order and $\beta$ the order of the blocks by
@@ -2776,8 +2776,8 @@ We remark that the order of the blocks is irrelevant only under the hypothesis
 of Lemma 1.19. An observer whose state couples two blocks (e.g., a value of the
 root that the root derives from a value of a block) may thus see the net events
 of the two blocks one after the other, not interleaved as they happened. When a
-block has observers of `P` (translators, see below) its relay tells the root so
-at its construction, and the root then puts the inner blocks before its own
+block has observers of `P` (translators, see below), its relay tells the root
+so at its construction. The root then puts the inner blocks before its own
 events, i.e., the sources before what is derived from them, which is the order
 by height of the glitch-free propagation of FrTime ([Cooper and Krishnamurthi
 2006](Z-bibliography.md#ref-cooper2006)). With no batch open, each event is
@@ -2788,7 +2788,7 @@ and it may keep an erasure and an insertion that the rule of the inner
 structure would have merged.
 
 An observer may also be attached to one block, through the root, by
-`attachAt< Tag >( i , o )` (and left by `detachAt()`): the root keeps the slots
+`attachAt< Tag >( i , o )` (and left by `detachAt()`). The root keeps the slots
 of the blocks of each tag in a table by index, and an event of a block reaches
 the observers of that block alone, by one probe, as the event of its list
 (Lemma 1.17 (ii) and Lemma 1.18). Hence, $N$ observers of $N$ blocks cost one
@@ -2798,7 +2798,7 @@ with the index), cost $N$ calls. The cells `rows` of `modifications relay`
 compare the two on 64 blocks. An observer of a block makes the kinds it wants
 live for every block of the tag, whose events are then built and dropped at the
 probe (or at the close of a batch). A tree is changed by one thread at a time,
-as any structure of the layer: its subjects, the word of the root and the
+as any structure of the layer. Its subjects, the word of the root and the
 buffer of a batch are not synchronized, and a program that changes the blocks
 of one tree from several threads serializes the changes (e.g., by a lock around
 each batch). The other mechanisms of the layer follow the root. Outside a
@@ -2828,8 +2828,8 @@ events of the outer structure on its subject; relay and translation then
 coexist, the translator first, as the test
 `engineered_blocks.mod-tree-translate` checks. A translator may also emit its
 event with its provenance, `mod::Derived< E , S >` (made by
-`mod::derive< Tag >( x , e , at )`), which carries the source $x$ as the outer
-structure tells it, `Inner< Tag , X >` with the index of the block, and whose
+`mod::derive< Tag >( x , e , at )`). It carries the source $x$ as the outer
+structure tells it, `Inner< Tag , X >` with the index of the block, and its
 role and effects are those of $E$. An observer that receives both the source
 and the derived event can then drop the one it has already applied
 (`provenance_t< D >` is the concern of the source), as the test
@@ -2856,31 +2856,31 @@ This layer also carries the events that an algorithm emits about its own
 progress, e.g., a search that sends to a monitor each node it expands and each
 node it generates, which may come at the rate of one per step. Such an event is
 an aggregate with no role, i.e., a global event (`Role::Other`, all the
-effects), and the algorithm holds its subject in a `SubjectMember` and emits it
-by `now( e )`, the immediate path: the event goes at once to the observers that
-want it, also inside a batch or a mute, with no revision and no buffer, since
-batches and mutes are for the changes of a model and the progress of an
-algorithm is not one. With `NoObservers`, and with `Static<>` (whose subject is
-that of `NoObservers`, since no observer may listen), the member is empty and
-`now()` is empty at compile time; hence, the step compiles to its code with no
-event. With `Static< M >`, where the monitor $M$ has no mask and never leaves,
-`now()` is a direct call of `on()` of $M$, with no test at run time (the test
-of liveness is a constant), and the kinds that $M$ does not observe vanish at
-compile time. The script `bench/zerocost.py` checks both claims byte for byte
-(workload `hook`, run also by the CI), the first against the step with no event
-and the second against the step that calls the monitor by hand, and the test
-`engineered_blocks.mod-tree-steps` checks that a batch does not hold these
-events. The cells `modifications steps` of [§B.1](B-benchmarks.md#sec-B-1) time
-an emission per call with `NoObservers`, `Static<>` and one static observer
-against the step with no event.
+effects). The algorithm holds its subject in a `SubjectMember` and emits the
+event by `now( e )`, the immediate path: the event goes at once to the
+observers that want it, also inside a batch or a mute, with no revision and no
+buffer, since batches and mutes are for the changes of a model and the progress
+of an algorithm is not one. With `NoObservers`, and with `Static<>` (whose
+subject is that of `NoObservers`, since no observer may listen), the member is
+empty and `now()` is empty at compile time; hence, the step compiles to its
+code with no event. With `Static< M >`, where the monitor $M$ has no mask and
+never leaves, `now()` is a direct call of `on()` of $M$, with no test at run
+time (the test of liveness is a constant), and the kinds that $M$ does not
+observe vanish at compile time. The script `bench/zerocost.py` checks both
+claims byte for byte (workload `hook`, run also by the CI), the first against
+the step with no event and the second against the step that calls the monitor
+by hand. The test `engineered_blocks.mod-tree-steps` checks that a batch does
+not hold these events. The cells `modifications steps` of
+[§B.1](B-benchmarks.md#sec-B-1) time an emission per call with `NoObservers`,
+`Static<>` and one static observer against the step with no event.
 
 ### 1.13.3 Translating a hierarchy of classes {#sec-1-13-3}
 
 A client may describe its changes by objects of a hierarchy of classes with a
 virtual base (e.g., the changes of a modeling system, each a class derived from
-one base), whose types are known only at run time.
+one base), whose types are known only at run time. The class
 `DynamicTranslator< Base , S , Fallback , R... >` turns them into the events of
-a subject `S` by a table of rules that the client gives, each made by
+a subject `S` by a table of rules that the client gives. Each rule is made by
 `mod::rule< D >( f )`: an object whose dynamic class is `D` becomes the event
 `f( d )`, of any kind of `S` (an event of an inner block too, whose concern and
 role are those of its type). Whether an object is a `D` is found by
@@ -2915,17 +2915,17 @@ recomputes its state from the structure, which is then correct whatever the
 change was, and after an event of a rule it is correct by the hypothesis on the
 rule. $\square$
 
-Furthermore, the groups of the client are preserved: `ADS::batch( t )` on a
-translator $t$ opens a batch of its subject, and `translate( first , last )`
-translates a sequence (of objects or of pointers to them) in one batch, so that
-the observers get the net effect of the group, coalesced by the traits of `S`.
-Note that a `Rebuilt` inside a group drops the events of the structure
-collected before it, by (1.15), since the change it stands for may have undone
-them. The count `unclassified()` tells how often this happened, which one may
-read as the measure of the rules that the client still lacks. Finally, the test
-`engineered_blocks.mod-tree-dynamic` checks the two forms of the rules, the
-fallback, the groups, a subject with no observers (to which no event is built)
-and a subject that is the relay of an inner block.
+Furthermore, the groups of the client are preserved, since `ADS::batch( t )` on
+a translator $t$ opens a batch of its subject. Also,
+`translate( first , last )` translates a sequence (of objects or of pointers to
+them) in one batch, so that the observers get the net effect of the group,
+coalesced by the traits of `S`. Note that a `Rebuilt` inside a group drops the
+events of the structure collected before it, by (1.15), since the change it
+stands for may have undone them. The count `unclassified()` tells how often
+this happened, which one may read as the measure of the rules that the client
+still lacks. Finally, the test `engineered_blocks.mod-tree-dynamic` checks the
+two forms of the rules, the fallback, the groups, a subject with no observers
+(to which no event is built) and a subject that is the relay of an inner block.
 
 ### 1.13.4 Consolidation and summaries of a batch {#sec-1-13-4}
 
@@ -2933,16 +2933,16 @@ We now consider what an observer does with the events between its queries. An
 observer that works at its next query (cf. `lazy`) usually keeps the events in
 a queue and consolidates them there; `Pending< L , KeyOf , Compose >` is that
 queue, consolidated online. Each event $x$ is pushed as it arrives (by
-`push( x )`, or by `on()`, since the holder is an observer itself): its key
+`push( x )`, or by `on()`, since the holder is an observer itself). Its key
 $\kappa( x )$ is found by one probe of a `FlatHashTable`, the first event of a
 key becomes its net event, and each later one replaces the net event $y$ of the
 key by $y \circ x$, where $\circ$ may give an event of another kind or nothing.
 When it gives nothing, the key vanishes until its next event (the *early
-cutoff*), and an event with no key is kept as it is, in its place. `take()`
-gives the net events and empties the holder, in the order of the first events
-of the keys (`Order::First`) or in that of the keys (`Order::Keys`, for the
-locality of the observer that applies them). A holder thus replaces the queues
-that the observers would otherwise keep and coalesce each on its own.
+cutoff*), and an event with no key is kept as it is, in its place. The call
+`take()` gives the net events and empties the holder, in the order of the first
+events of the keys (`Order::First`) or in that of the keys (`Order::Keys`, for
+the locality of the observer that applies them). A holder thus replaces the
+queues that the observers would otherwise keep and coalesce each on its own.
 [Algorithm 1.10](01-introduction.md#alg-1-10) gives the push.
 
 <span id="alg-1-10"></span>**Algorithm 1.10.** The online consolidation of an
@@ -2962,28 +2962,29 @@ absent until its next event, which then takes the place of its first one.*
 event, and composes each later event of the key into the net event of that
 slot, or makes it the net event when the slot was cancelled. This is the fold
 of `coalesceByKey()` (cf. its pseudocode) applied one event at a time, with the
-slots in the order in which they were made. `take()` reads the slots with a net
-event in that order, or in that of a stable sort of their keys, and then
-empties the slots and the table. $\square$
+slots in the order in which they were made. The call `take()` reads the slots
+with a net event in that order, or in that of a stable sort of their keys, and
+then empties the slots and the table. $\square$
 
 The same early cutoff holds for a batch: a block, or a whole batch, whose
 events net to nothing sends nothing, i.e., no observer gets `group_begin()`,
 `group_end()` or `on( s )` for it (cf. `engineered_blocks.mod-tree-pending`).
 Furthermore, the `Group` that `group_begin()` receives summarizes the net
-events of the batch: `effects` is the union of their effects (of each event,
-its direction when it has one, its static mask otherwise) and `byEffect[ b ]`
-the number of events with the effect $b$ (`grows`, `shrinks`, `up` and `down`,
-in this order). An observer can thus choose between a repair and a computation
-from scratch in $O( 1 )$, before it reads any event. The policies see the same
-summary at the close of a batch, in their `ReoptStats`, and
-`EffectsPolicy< P >` computes from scratch (the subject then sends `Rebuilt` in
-place of the events) when the batch has an effect that the observer does not
-repair, given by `repairs`, and decides as `P` otherwise. Finally, an observer
-that declares `static constexpr bool erasures_first = true` receives, within
-each run of events of items, the erasures first, then the changes and then the
-insertions, which is the order in which the batch-dynamic algorithms take their
-updates (e.g., the deletions of a dynamic connectivity before its insertions,
-as in [Acar et al. 2019](Z-bibliography.md#ref-acar2019)).
+events of the batch. Its member `effects` is the union of their effects (of
+each event, its direction when it has one, its static mask otherwise) and
+`byEffect[ b ]` the number of events with the effect $b$ (`grows`, `shrinks`,
+`up` and `down`, in this order). An observer can thus choose between a repair
+and a computation from scratch in $O( 1 )$, before it reads any event. The
+policies see the same summary at the close of a batch, in their `ReoptStats`.
+The policy `EffectsPolicy< P >` computes from scratch (the subject then sends
+`Rebuilt` in place of the events) when the batch has an effect that the
+observer does not repair, given by `repairs`, and decides as `P` otherwise.
+Finally, an observer that declares
+`static constexpr bool erasures_first = true` receives, within each run of
+events of items, the erasures first, then the changes and then the insertions,
+which is the order in which the batch-dynamic algorithms take their updates
+(e.g., the deletions of a dynamic connectivity before its insertions, as in
+[Acar et al. 2019](Z-bibliography.md#ref-acar2019)).
 
 <span id="lem-1-22"></span>**Lemma 1.22.** *(i) The `effects` of the `Group` of
 a batch contains the effects of every event that an observer of the batch

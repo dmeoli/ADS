@@ -12,7 +12,8 @@
 # of the run. The steps of the build are in docs/build.sh, which fails on     #
 # any warning. The job pdf builds the figures of the manual from their TikZ   #
 # sources (on lamalunga) and the PDF of the manual by Pandoc and pdflatex, as #
-# manual/build/Makefile does, and leaves both as an artifact of the run.      #
+# manual/build/Makefile does, and leaves both as an artifact of the run; the  #
+# site of the manual takes from it the figures whose SVG is not committed.    #
 ###############################################################################
 
 name: Docs
@@ -38,8 +39,21 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    needs: pdf
     steps:
       - uses: actions/checkout@v4
+      # the figures that the job pdf built from their TikZ sources, for those
+      # whose SVG is not in the repository
+      - uses: actions/download-artifact@v4
+        with:
+          name: manual-pdf
+          path: build-figures
+      - name: the figures built from their sources
+        run: |
+          for f in build-figures/figures/*.svg; do
+            g=manual/figures/$(basename "$f")
+            test -e "$g" || cp "$f" "$g"
+          done
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
