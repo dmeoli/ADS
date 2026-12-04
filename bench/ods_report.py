@@ -18,7 +18,8 @@
 #                                                                             #
 # The tables come out in Markdown, one per benchmark, in the order of the     #
 # chapters of the manual that hold them; a cell that a file lacks, or marks   #
-# -1 as wrong, is left empty.                                                 #
+# -1 as wrong, is left empty, and a case that the pair does not run is a      #
+# dash, as in the tables of the manual, which take the output as it is.       #
 ###############################################################################
 
 import statistics
@@ -96,6 +97,14 @@ def cases(cells, bench):
 def ratio(x):
     return '%.2f' % x if x < 9.95 else '%.0f' % x
 
+def name(bench, who):
+    # the name of a class as the tables of the manual write it: the sorts
+    # as functions, the arity of a d-ary heap in mathematics
+    base, _, d = who[5:].partition(' d=')
+    if d:
+        return '`%s` ($D = %s$)' % (base, d)
+    return '`%s()`' % base if bench == 'ods sort' else '`%s`' % base
+
 def tables(cells):
     out = []
     for bench in dict.fromkeys(p[0] for p in ODS_PAIRS):
@@ -109,14 +118,18 @@ def tables(cells):
                 continue
             row = []
             for c in cs:
+                if not any((bb, cc, w) == (b, c, who) for (bb, cc, _, w)
+                           in cells for who in (ads, morin)):
+                    row.append('\u2014')  # a case that the pair does not run
+                    continue
                 r = sorted(cells[(b, c, n, morin)] / cells[(b, c, n, ads)]
                            for (bb, cc, n, w) in cells
                            if (bb, cc, w) == (b, c, ads) and
                            (b, c, n, morin) in cells)
                 row.append('' if not r else ratio(r[0]) if len(r) == 1 else
                            ratio(r[0]) + ' to ' + ratio(r[-1]))
-            out.append('| `%s` | `%s` | %s |' % (ads[5:], morin[5:],
-                                                 ' | '.join(row)))
+            out.append('| %s | %s | %s |' % (name(b, ads), name(b, morin),
+                                             ' | '.join(row)))
         out.append('')
     return '\n'.join(out)
 
