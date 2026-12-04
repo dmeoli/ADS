@@ -196,6 +196,18 @@ using ADS::HuffmanFMIndex;
 // compression/LZ77Linear.h
 using ADS::lz77ParseLinear;
 
+// compression/LZBicriteria.h
+using ADS::LZBicriteriaGoal;
+using ADS::LZBicriteriaModel;
+using ADS::LZBicriteriaParse;
+using ADS::LZBicriteriaPhrase;
+using ADS::lzBicriteriaDecode;
+using ADS::lzBicriteriaEncode;
+using ADS::lzBicriteriaMaxLiterals;
+using ADS::lzBicriteriaParse;
+using ADS::lzBicriteriaSize;
+using ADS::lzBicriteriaTime;
+
 // compression/MoveRIndex.h
 using ADS::MoveRIndex;
 
@@ -448,7 +460,6 @@ using ADS::PackedGraph;
 // graph/PerfectMatching.h
 using ADS::BlossomVOptions;
 using ADS::PerfectMatchingResult;
-using ADS::maxWeightMatching;
 using ADS::minCostPerfectMatching;
 
 // graph/PointerGraph.h
@@ -734,6 +745,10 @@ using ADS::RadixHeap;
 // priority/SequenceHeap.h
 using ADS::SequenceHeap;
 
+// priority/WorkingSetHeap.h
+using ADS::WorkingSetHeap;
+using ADS::universalDijkstra;
+
 // queue/RingDeque.h
 using ADS::RingDeque;
 
@@ -796,12 +811,18 @@ using ADS::CountMinSketch;
 using ADS::CountMinUpdate;
 using ADS::CountSketch;
 
+// set/CountingQuotientFilter.h
+using ADS::CountingQuotientFilter;
+
 // set/CuckooFilter.h
 using ADS::CuckooFilter;
 
 // set/GrafiteFilter.h
 using ADS::BucketingFilter;
 using ADS::GrafiteFilter;
+
+// set/MementoFilter.h
+using ADS::MementoFilter;
 
 // set/MinHashSketch.h
 using ADS::MinHashSketch;
@@ -826,6 +847,9 @@ using ADS::UltraLogLogEstimator;
 
 // set/VectorIntersection.h
 using ADS::intersect;
+
+// set/VectorQuotientFilter.h
+using ADS::VectorQuotientFilter;
 
 // sort/PdqSort.h
 using ADS::pdqSort;

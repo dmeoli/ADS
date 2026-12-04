@@ -64,6 +64,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <span>
 #include <tuple>
@@ -820,6 +821,67 @@ ADS_TEST( "parallel-numeric-index" )
  onEach( [ & ]( auto & ex ) {
   CHECK( multiply( ex , AI , x ) == y );
   CHECK( multiply( ex , AL , x ) == y );
+  } );
+ }
+
+// the parallel products against the sequential ones, bit for bit (by
+// std::memcmp, which tells apart even the zeros of opposite signs), on
+// values of 53 random bits, whose products and sums round, so that a term
+// contracted into the FMA in one loop and not in the other would show: a
+// CSR of rows of very different lengths, of doubles and of floats, and its
+// SellMatrix, split by whole rows, and the products of dense matrices of
+// doubles and of floats by the loops of gemm() (not under a CBLAS, which
+// may change the order of its sums); and mulAdd() equal to std::fma()
+// where FP_FAST_FMA says that the processor has it
+ADS_TEST( "parallel-numeric-fma" )
+{
+ // ( 1 + 2^-30 ) ( 1 - 2^-30 ) = 1 - 2^-60, which a product rounds to 1
+ const double a = 1 + std::ldexp( 1.0 , -30 ) ,
+   b = 1 - std::ldexp( 1.0 , -30 );
+ if constexpr( detail::kFastFma )
+  CHECK( detail::mulAdd( a , b , -1.0 ) == -std::ldexp( 1.0 , -60 ) );
+ auto same = []( const auto * x , const auto * y , std::size_t k ) {
+  return( std::memcmp( x , y , k * sizeof( *x ) ) == 0 );
+  };
+ std::mt19937_64 g( 23 );
+ std::uniform_real_distribution< double > u( -1 , 1 );
+ const std::size_t m = 40000 , n = 3000;
+ std::vector< CsrMatrix::Triplet > T;
+ std::vector< BasicCsrMatrix< float >::Triplet > TF;
+ for( std::size_t e = 0 ; e < 8 * m ; ++e ) {
+  // a fourth of them in one row
+  const std::size_t i = e % 4 == 0 ? m / 3 : g() % m , j = g() % n;
+  const double v = u( g );
+  T.emplace_back( i , j , v );
+  TF.emplace_back( i , j , float( v ) );
+  }
+ const CsrMatrix A( m , n , T );
+ const BasicCsrMatrix< float > AF( m , n , TF );
+ const SellMatrix<> S( A );
+ std::vector< double > x( n );
+ std::vector< float > xf( n );
+ for( std::size_t j = 0 ; j < n ; ++j )
+  xf[ j ] = float( x[ j ] = u( g ) );
+ const auto y = A.multiply( x ) , ys = S.multiply( x );
+ const auto yf = AF.multiply( xf );
+ DenseMatrix< double > DA( 300 , 200 ) , DB( 200 , 500 );
+ DenseMatrix< float > FA( 300 , 200 ) , FB( 200 , 500 );
+ for( std::size_t i = 0 ; i < 300 ; ++i )
+  for( std::size_t j = 0 ; j < 200 ; ++j )
+   FA( i , j ) = float( DA( i , j ) = u( g ) );
+ for( std::size_t i = 0 ; i < 200 ; ++i )
+  for( std::size_t j = 0 ; j < 500 ; ++j )
+   FB( i , j ) = float( DB( i , j ) = u( g ) );
+ const auto D = multiply( DA , DB );
+ const auto F = multiply( FA , FB );
+ onEach( [ & ]( auto & ex ) {
+  CHECK( same( multiply( ex , A , x ).data() , y.data() , m ) );
+  CHECK( same( multiply( ex , S , x ).data() , ys.data() , m ) );
+  CHECK( same( multiply( ex , AF , xf ).data() , yf.data() , m ) );
+  if constexpr( ! ADS_GEMM_BLAS ) {
+   CHECK( same( multiply( ex , DA , DB ).data() , D.data() , 300 * 500 ) );
+   CHECK( same( multiply( ex , FA , FB ).data() , F.data() , 300 * 500 ) );
+   }
   } );
  }
 
