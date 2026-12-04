@@ -777,3 +777,21 @@ scratch of ADS and than the library. The size at which the policy stops
 repairing (the rows `scratch by size`) can thus be read next to the size at
 which a repair stops paying, which is what a campaign on an idle machine
 should settle for each algorithm.
+
+The structures of the concurrent and parallel chapters are also drawn, since
+their ranking may change with the threads. `bench/plots.py` reads the files of
+a campaign and, for each entry of its list `PLOTS` (the ordered map, the hash
+tables, the inbox, the sparse products, the visit in breadth, the suffix array
+and UltraLogLog), draws one figure with a panel per case, the time per
+operation against the threads (or against the size, for the programs that do
+not vary the threads) on logarithmic axes, ADS in the primary violet of the
+figures and the competitors in its complementary ochre and in grays, as
+`manual/figures/bench-<name>.svg` and `.pdf`. It also writes, per entry, the
+ratio of the time of the fastest competitor to that of ADS at the largest
+number of threads of each panel, which fills the tables of the sections that
+the entries name ([Table 10.4](10-set.md#tab-10-4), [Table
+24.2](24-concurrent.md#tab-24-2), [Table 24.3](24-concurrent.md#tab-24-3),
+[Table 24.5](24-concurrent.md#tab-24-5), [Table
+25.4](25-parallel.md#tab-25-4) and [Table 25.5](25-parallel.md#tab-25-5));
+these tables are empty until the campaign, and the figures enter the sections
+with its numbers.

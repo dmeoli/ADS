@@ -36,6 +36,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the chapters of the book, gives the cells, the expected outcome of each
   comparison and the tables and figures that the campaign fills, which
   `bench/ods_report.py` draws from its file
+- the statements, the formulae and the figures of the concurrent and
+  parallel structures in the manual: Lemma 24.46 on what a scan of
+  `ConcurrentBTreeMap` reports, Lemma 24.48 on its height while it only
+  grows, (24.12) to (24.14) for the capacities of its nodes, its height and
+  the misses of a lookup, and Figure 24.13 of its versions and of the links
+  of its leaves; (24.5) for the comparisons of the keys that the tags of
+  `ConcurrentFlatTable` leave and (24.7) for the read-modify-writes of an
+  `Inserter`; Figures 25.5 and 25.6 of the merge path of the sparse product
+  and of a step of the visit in breadth, (25.7) for the bounds of the parts
+  of the product, (25.9) for the rule of the direction of the visit, (25.11)
+  for the memory of the prefix doubling and (25.12) for its speedup over
+  SA-IS; (10.15) and Figure 10.13 of the martingale estimate of
+  `UltraLogLog`; (22.5) for the space of the inventories of `RankSelect`;
+  Lemma 7.20, by which a `PositionIndex` attached to an `ObservableArray`
+  of distinct pointers indexes it exactly under the events one by one and
+  under the net events of a batch; Tables 10.4, 24.2, 24.3, 24.5, 25.4 and
+  25.5, which receive the ratios of the next campaign and are empty until
+  then, and `bench/plots.py`, which writes them, and the figures of the time
+  per operation against the threads, from the files of the campaign
+  (appendix B.7); the job pdf of the workflow Docs, which builds the figures
+  and the PDF of the manual as an artifact of the run, and the step of the
+  same workflow that compiles the declarations and the examples of the
+  manual by `make check` of `manual/build`
 - `bfsInsertArcs( ex , g , added , d )` of `ParallelGraph.h`, the
   distances of a visit in breadth brought up to date after the insertion of
   arcs, as a warm start that a program opts into and that costs nothing to
@@ -238,7 +261,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of its authors (with the batch queries), the latter fed with the keys
   finished by `splitmix64()` in the build and in the queries, since it reads
   its keys of 64 bits as hashes, and section 7.8.4 of the manual (Algorithms
-  7.20 and 7.21, Lemmas 7.30 to 7.32)
+  7.20 and 7.21, Lemmas 7.31 to 7.33)
 - the sketches of streams, mergeable, persistent (by `store()` and the
   bridge of cereal) and hashed by `FastHash::hash64()` finished by
   `splitmix64()`, which consecutive integers need: `UltraLogLog` of Ertl in
@@ -272,7 +295,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its three estimators timed in rows of their own, the errors of the
   distinct items as the mean and the root mean square over 32 streams and
   the estimates that take no item timed over 1000 calls, and section 10.12
-  of the manual (Lemmas 10.24 to 10.30)
+  of the manual (Lemmas 10.27 to 10.33)
 - the reclamation of the memory of the lock-free structures as policies of
   their templates [see `concurrent/Reclaim.h`]: the epochs of Fraser
   (`FraserEpochs< R >`, an attempt to raise the epoch per `R`
@@ -317,8 +340,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cells of `bench/compression.cpp` against the fsst, the ALP and the
   kernels of FastLanes of their authors, Chimp128, LZ4, Zstandard and the
   binary packing, all writing into storage made before the timed runs,
-  and section 21.12 of the manual (Lemmas 21.21 to 21.23, Algorithms 21.30
-  to 21.32)
+  and section 21.12 of the manual (Lemmas 21.23 to 21.25, Algorithms 21.31
+  to 21.33)
 - `minCostPerfectMatching()` of `PerfectMatching.h`, the perfect matching of
   least cost of a general graph with integer costs of any sign, on a list of
   edges or on an unoriented `StaticGraph`, by the primal-dual algorithm of
@@ -406,7 +429,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tbb::concurrent_map` and the BTreeOLC of Leis et al., `BTREEOLC=<dir>`
   of the makefile and `ADS_BTREEOLC` of CMake, run by the job
   bench-parallel of the CI), and section 24.15 of the manual
-  (Lemmas 24.42 to 24.46, Algorithm 24.20)
+  (Lemmas 24.42 to 24.48, Algorithm 24.20)
 - the quotient filters of Pandey et al.: `CountingQuotientFilter`, a
   dynamic filter that counts the copies of its keys in the slots of their
   runs, on the table of the rank-and-select quotient filter (`QuotientTable`,
