@@ -933,6 +933,9 @@ the library was built with.
 #include "ADS/interop/graphblas/GraphBLAS.h"
 
 GrB_init( GrB_NONBLOCKING );  // once, by the program
+#if defined( GxB_IMPLEMENTATION_MAJOR )
+GrB_Global_set_INT32( GrB_GLOBAL , GxB_JIT_OFF , GxB_JIT_C_CONTROL );
+#endif
 const ADS::StaticGraph<> g(
   4 , { { 0 , 1 } , { 0 , 2 } , { 1 , 2 } , { 2 , 3 } } , false );
 const ADS::graphblas::Matrix A = ADS::graphblas::view( g );  // no copy
