@@ -3519,13 +3519,16 @@ void btreeMapThreads( int p )
  CHECK( bad == 0 && keys == want && T.consistent() );
  }
 
-// on nodes of 4 places, of 1024 bytes and of the default ones
+// on nodes of 4 places, of 1024 bytes and of the default ones, and on
+// nodes of 4 places under the epochs that try to advance at every
+// retirement, which free the nodes the soonest
 ADS_TEST( "concurrent-btree-map-threads" )
 {
  for( int p : { 2 , 4 , 8 } ) {
   btreeMapThreads< 64 >( p );
   btreeMapThreads< 1024 >( p );
   btreeMapThreads< 4096 >( p );
+  btreeMapThreads< 64 , FraserEpochs< 1 > >( p );
   }
  }
 

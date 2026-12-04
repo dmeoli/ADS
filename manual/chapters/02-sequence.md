@@ -2543,7 +2543,7 @@ puts the items of color 0 first, then those of color 1, then those of color
 $$
 A[ 0 .. i ) \text{ of color 0} , \quad A[ i .. j ) \text{ of color 1} ,
 \quad A[ j .. k ) \text{ not examined} , \quad A[ k .. n )
-\text{ of color 2} , \tag{2.10}
+\text{ of color 2} , \tag{2.9}
 $$
 
 which holds at the start with $i = j = 0$ and $k = n$ ([Algorithm
@@ -2562,10 +2562,10 @@ fewest swaps.
 
 --8<-- "generated/Rearrangements-minimumSwapSort.pseudo.md"
 
-![Figure 2.27. The invariant (2.10) of the Dutch national flag on `0 0 1 1 1 0 2 1 2 2`, with $i = 2$, $j = 5$ and $k = 8$ marked below, the places $A\lbrack j .. k )$ not examined yet in the faintest tint; the step on $A[ 5 ] = 0$ swaps it with $A[ 2 ]$ (both in violet), giving `0 0 0 1 1 1 2 1 2 2` with $i = 3$, $j = 6$, $k = 8$.](../figures/sequence-flag.svg){#fig-2-27}
+![Figure 2.27. The invariant (2.9) of the Dutch national flag on `0 0 1 1 1 0 2 1 2 2`, with $i = 2$, $j = 5$ and $k = 8$ marked below, the places $A\lbrack j .. k )$ not examined yet in the faintest tint; the step on $A[ 5 ] = 0$ swaps it with $A[ 2 ]$ (both in violet), giving `0 0 0 1 1 1 2 1 2 2` with $i = 3$, $j = 6$, $k = 8$.](../figures/sequence-flag.svg){#fig-2-27}
 
 <span id="lem-2-34"></span>**Lemma 2.34.** *A step that examines $A[ j ]$
-keeps (2.10); hence `dutchNationalFlag()` partitions the items by color
+keeps (2.9); hence `dutchNationalFlag()` partitions the items by color
 after $n$ steps, with $n$ reads of a color, at most $n$ swaps and $O( 1 )$
 space.*
 
@@ -2657,12 +2657,12 @@ two items, a cycle of $k > 1$ items of sum $s$ and least item $m$ is sorted
 at the cost*
 
 $$
-\min\{ s + ( k - 2 ) m , \ s + m + ( k + 1 ) M \} , \tag{2.11}
+\min\{ s + ( k - 2 ) m , \ s + m + ( k + 1 ) M \} , \tag{2.10}
 $$
 
 *$M$ the least item of the vector, and $s + ( k - 2 ) m$ is the least cost
 of the sorts of the cycle by swaps of its own items. If no item is
-negative, the sum of (2.11) over the cycles is the least cost of all the
+negative, the sum of (2.10) over the cycles is the least cost of all the
 sorts of the vector by swaps, which may also join the cycles.*
 
 *Proof.* Either $m$ is swapped in turn with each other item of the cycle,
@@ -2677,7 +2677,7 @@ none is in its place. The cost, i.e., the sum of the items over the
 participations, is therefore at least $s$ for the first participation of
 each item, plus $m$ for each of the other $2 ( k - 1 ) - k = k - 2$.
 
-For the last claim, write the cost (2.11) of a cycle $Z$ of $k \ge 1$ items
+For the last claim, write the cost (2.10) of a cycle $Z$ of $k \ge 1$ items
 as $f( Z ) = s - m + \varphi( k , m )$, with $\varphi( k , m ) = \min\{ (
 k - 1 ) m , 2 m + ( k + 1 ) M \}$; for $k = 1$ this is 0, since $m , M \ge 0$.
 Let $\Phi$ be the sum of $f$ over the cycles of the permutation that sorts
@@ -2706,7 +2706,7 @@ more. $\square$
 
 The hypothesis on the signs cannot be dropped: if two items have a negative
 sum, repeating their swap twice lowers any cost, and no least cost exists,
-while `minimumSwapSort()` still returns the sum of (2.11). The test
+while `minimumSwapSort()` still returns the sum of (2.10). The test
 `lib_search.rearrangements` checks the sum against a search of the least
 cost (Dijkstra's algorithm on the permutations) on the vectors of up to 6
 distinct items.
