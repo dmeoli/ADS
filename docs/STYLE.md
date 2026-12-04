@@ -356,8 +356,9 @@ backquotes.
    attribute") stops the build with a traceback in its log, and is to be
    fixed, not silenced.
 2. Lines of the headers, of the `.dox` and of the scripts within 79
-   columns, the boxes aligned (run the box checker of the project, if you
-   have it, on every file with a box).
+   columns, the boxes aligned: `python3 cmake/boxscan.py .` checks the
+   boxes of every file and `python3 cmake/columns.py origin/main` the lines
+   added since `main`, as the job `checks` of the CI does.
 3. Screenshots, light and dark, with headless Chrome, of the theory page and
    of one header with pseudocode on both sites (`--window-size=1600,9000`
    and a crop around the pseudocode):

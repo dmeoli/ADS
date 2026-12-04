@@ -2,18 +2,18 @@
 #                                 hooks.py                                    #
 #                                                                             #
 # The hooks of MkDocs for the web site of the manual. Before the Markdown of  #
-# a page is converted, (i) each displayed formula between two lines $$ gets  #
-# a blank line before and after, so that pymdownx.arithmatex takes it as a   #
-# block and hands it to KaTeX untouched (Pandoc, which builds the PDF, also  #
-# takes a display inside a paragraph, and the Markdown of MkDocs would read  #
-# \{, * and _ in it), and (ii) the name of a file or folder of the           #
-# repository written as code, e.g., `include/ADS/tree/BTree.h`,              #
-# `tree/BTree.h` or `BTree.h`, becomes a link to it on GitHub, as            #
-# build/source-links.lua does in the PDF with the map that                   #
-# `python3 hooks.py --tsv` prints. A name is taken as a path from the root,  #
-# from include/, include/ADS/ or manual/, then as the end of a single path   #
-# of the repository; when more paths end with it, the one in the folder of   #
-# the area of the chapter wins, else the table AMBIGUOUS decides.            #
+# a page is converted, (i) each displayed formula between two lines $$ gets   #
+# a blank line before and after, so that pymdownx.arithmatex takes it as a    #
+# block and hands it to KaTeX untouched (Pandoc, which builds the PDF, also   #
+# takes a display inside a paragraph, and the Markdown of MkDocs would read   #
+# \{, * and _ in it), and (ii) the name of a file or folder of the            #
+# repository written as code, e.g., `include/ADS/tree/BTree.h`,               #
+# `tree/BTree.h` or `BTree.h`, becomes a link to it on GitHub, as             #
+# build/source-links.lua does in the PDF with the map that                    #
+# `python3 hooks.py --tsv` prints. A name is taken as a path from the root,   #
+# from include/, include/ADS/ or manual/, then as the end of a single path    #
+# of the repository; when more paths end with it, the one in the folder of    #
+# the area of the chapter wins, else the table AMBIGUOUS decides.             #
 # --------------------------------------------------------------------------- #
 
 import os

@@ -44,10 +44,13 @@ header is found, and skipped with a message where it is not.  With
 chapter, but its ``#include`` lines and its marker, must also be in one of
 the tests, the spaces, the ends of the lines and the statements
 ``CHECK( ... );`` of the tests aside, so that the examples that the manual
-prints are those that the tests run.
+prints are those that the tests run.  With ``--require LIB[,LIB]`` (e.g.,
+``--require Boost,MPI``) a library of the list that is not found is an
+error instead of a skip, as the CI wants of the libraries it installs.
 
 Usage (from manual/build/):
     python3 declcheck.py ../../include ../chapters [--no-examples] [-j N]
+                         [--require LIB,...]
                          [--tests chapter.md:test.cpp,...] [chapter.md ...]
 Exit status 1 if any block does not match.
 """
@@ -802,7 +805,13 @@ def main():
                     metavar='CHAPTER:TEST[,TEST]',
                     help='the tests that hold the marked examples of a '
                          'chapter')
+    ap.add_argument('--require', default='',
+                    help='the libraries whose absence is an error')
     a = ap.parse_args()
+    required = set(filter(None, a.require.split(',')))
+    unknown = required - set(LIBRARIES)
+    if unknown:
+        ap.error('unknown libraries: ' + ', '.join(sorted(unknown)))
     tests = {}
     for t in a.tests:
         chapter, files = t.split(':', 1)
@@ -876,6 +885,9 @@ def main():
                 if found[u[1]] is None:
                     print('declcheck: examples of %s with %s skipped, %s not '
                           'found' % (os.path.relpath(u[2]), u[1], u[1]))
+                    if u[1] in required:
+                        print('declcheck: %s is required' % u[1])
+                        nerr += 1
                     continue
                 jobs.append((u[0], tmp, u[2], u[3], found[u[1]], u[1]))
                 continue
@@ -885,6 +897,9 @@ def main():
                 if not mpi:
                     print('declcheck: examples of %s skipped, no mpicxx'
                           % os.path.relpath(u[2]))
+                    if 'MPI' in required:
+                        print('declcheck: MPI is required')
+                        nerr += 1
                     continue
                 extra = ['-DADS_WITH_MPI'] + mpi
             jobs.append((u[0], tmp, u[2], u[3], extra, None))

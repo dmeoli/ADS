@@ -3,7 +3,7 @@
 #                                                                             #
 # Reads each input file of pandoc.yaml by itself into the AST of Pandoc and   #
 # joins the ASTs in reading order, since the Markdown reader of Pandoc 2      #
-# takes on the files read together memory that grows faster than their size  #
+# takes on the files read together memory that grows faster than their size   #
 # (more than 9 GB on the whole manual, about 600 MB on its largest chapter).  #
 # Writes:                                                                     #
 #                                                                             #

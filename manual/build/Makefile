@@ -7,7 +7,10 @@
 #   make figures   # (re)build each figure .pdf and .svg from its TikZ source
 #   make snippets  # extract the code and the pseudocode of the headers
 #   make check     # the bibliography and the map of chapter 1 are complete,
-#                  # and the C++ blocks of the chapters match the headers
+#                  # every include of the chapters is extracted, the
+#                  # numbering and the links hold, and the C++ blocks of the
+#                  # chapters match the headers (DECLCHECK_ARGS, e.g.,
+#                  # --require Boost,MPI, goes to declcheck.py)
 #   make clean     # remove build artifacts
 #
 # Prerequisites:
@@ -65,15 +68,20 @@ snippets:
 	python3 snarf.py $(INCLUDE) $(GENDIR)
 
 # every work the library cites is in the bibliography, every header and
-# class of the library is in the map of the structures of chapter 1, and
-# every declaration block of a chapter is in its header and every example
-# compiles against the headers, those of appendix C also being in the tests
-# that run them (declcheck.py)
-check: snippets
+# class of the library is in the map of the structures of chapter 1, every
+# --8<-- of the chapters names a file that snarf.py writes, the numbers, the
+# anchors and the links hold (numcheck.py), and every declaration block of a
+# chapter is in its header and every example compiles against the headers,
+# those of appendix C also being in the tests that run them (declcheck.py)
+DECLCHECK_ARGS ?=
+
+check:
+	python3 snarf.py $(INCLUDE) $(GENDIR) --check $(MANUAL)/chapters
 	python3 bibcheck.py $(MANUAL)/..
 	python3 structmap.py $(INCLUDE) --check $(MANUAL)/chapters/01-introduction.md
+	python3 numcheck.py $(MANUAL)
 	python3 declcheck.py $(INCLUDE) $(MANUAL)/chapters \
-	 --tests C-libraries.md:$(CTESTS)
+	 --tests C-libraries.md:$(CTESTS) $(DECLCHECK_ARGS)
 
 clean:
 	rm -rf ../../manual-site $(GENDIR)

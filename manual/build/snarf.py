@@ -7,20 +7,23 @@
 #                                                                             #
 # - <out>/<File>-<name>.cpp, the code between the markers //! [name] of a .h  #
 #   or .tpp (the markers of \snippet of Doxygen), dedented, without the       #
-#   contracts (ADS_PRE, ADS_POST, ADS_INVARIANT, ADS_AUDIT) and the          #
+#   contracts (ADS_PRE, ADS_POST, ADS_INVARIANT, ADS_AUDIT) and the           #
 #   [[maybe_unused]] copies that only they read, since the text states them;  #
-# - <out>/<File>-<name>.pseudo.md, each pseudocode of the comments (the      #
-#   \f[ \class{pseudocode}{...} \f] blocks of the conventions of             #
-#   docs/STYLE.md) as a display formula of the Markdown, named after its     #
-#   first procedure or function (or else after the function declared after   #
-#   the comment), after <Class>- for a member function of a class not named  #
+# - <out>/<File>-<name>.pseudo.md, each pseudocode of the comments (the       #
+#   \f[ \class{pseudocode}{...} \f] blocks of the conventions of              #
+#   docs/STYLE.md) as a display formula of the Markdown, named after its      #
+#   first procedure or function (or else after the function declared after    #
+#   the comment), after <Class>- for a member function of a class not named   #
 #   as the file, with -2, -3, ... for the same name in the same header; the   #
 #   columns r@{\quad}l become rl, since KaTeX does not know @{}.              #
 #                                                                             #
-# Two headers with the same name in different folders could write the same   #
-# file: snarf.py stops with an error if they do.                              #
+# Two headers with the same name in different folders could write the same    #
+# file: snarf.py stops with an error if they do. With --check, each line      #
+# --8<-- "generated/<file>" of the chapters of the folder given must name a   #
+# file that this run has written (a file left in <out> by an older run does   #
+# not count), and snarf.py prints those that do not and exits with 1.         #
 #                                                                             #
-# Usage: python3 snarf.py <include folder> <out folder>                       #
+# Usage: python3 snarf.py <include folder> <out folder> [--check <chapters>]  #
 ###############################################################################
 
 import pathlib
@@ -126,8 +129,13 @@ def pseudo_snippets(path):
     return out
 
 
+INCLUDE = re.compile(r'^\s*--8<--\s+"generated/([^"]+)"\s*$', re.M)
+
+
 def main():
     src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+    check = sys.argv[4] if len(sys.argv) > 4 and sys.argv[3] == "--check" \
+        else None
     dst.mkdir(parents=True, exist_ok=True)
     written = {}
 
@@ -149,6 +157,19 @@ def main():
             formula = formula.replace(r"{r@{\quad}l}", "{rl}")  # KaTeX
             write(dst / f"{path.stem}-{name}.pseudo.md",
                   "$$\n" + formula + "\n$$\n", path)
+    if check:
+        names = {out.name for out in written}
+        missing = []
+        for md in sorted(pathlib.Path(check).glob("*.md")):
+            text = md.read_text(encoding="utf-8")
+            for m in INCLUDE.finditer(text):
+                if m.group(1) not in names:
+                    line = text.count("\n", 0, m.start()) + 1
+                    missing.append(f"{md}:{line}: generated/{m.group(1)} "
+                                   "is written by no header")
+        print("\n".join(missing + [f"snarf.py: {len(written)} files, "
+                                    f"{len(missing)} includes missing"]))
+        sys.exit(1 if missing else 0)
 
 
 if __name__ == "__main__":

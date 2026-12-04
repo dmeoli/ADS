@@ -457,6 +457,7 @@ using ADS::kindOf;
 
 // graph/PackedGraph.h
 using ADS::PackedGraph;
+
 // graph/PerfectMatching.h
 using ADS::BlossomVOptions;
 using ADS::PerfectMatchingResult;

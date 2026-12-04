@@ -421,11 +421,14 @@ is written as two, the base one including the advanced one at its end
 `ADS/interop/`, which includes the headers of another library, is given
 the set `interop`, which no entry point includes and no module exports,
 so that the script reads none of its names. Otherwise `cmake/ads_sets.py`
-stops the configuration and the make, and the job `sets` of the continuous
+stops the configuration and the make, and the job `checks` of the continuous
 integration fails. Then a new header, or one that gains or
 loses a public name, needs the module script to be run again (`python3
 cmake/ads_module_exports.py`, with the flags of the optional executors
-when their names are to be exported). We build the modules by
+when their names are to be exported); the same job runs it with the flags
+of all of them and fails if the interfaces it writes differ from those of
+`src/`, so that a name left out of the modules shows there before any
+program imports them. We build the modules by
 `-DADS_BUILD_MODULE=ON` with CMake, or by `make test ADSMOD=1`, and the
 tests `module`, `module.core`, `module.base` and `module.advanced` import
 them in place of the headers; a
@@ -477,9 +480,16 @@ the memory that Open MPI, hwloc under it and FastFlow keep until the
 process ends, and the programs of MPI run there without the search of
 leaks, since Open MPI unloads its components first and leaves their leaks
 with no frame that a suppression could name. Also, the files must keep their
-frame: no line may exceed 79 columns, and the boxes must be aligned, which a
-checker of the boxes, where one has it, verifies on the files changed
-(section 3 of `docs/STYLE.md`). Then the documentation must build
+frame: no line may exceed 79 columns, and the boxes must be aligned
+(section 3 of `docs/STYLE.md`). The job `checks` verifies both, the boxes
+of every file by `cmake/boxscan.py` and the width of the lines that the
+commits add by `cmake/columns.py`, which lets pass only the lines that
+cannot be broken (a URL, a row of a table); the same job runs `make check`
+of the manual ([§A.11](A-writing-structure.md#sec-A-11)) and `python3
+bench/zerocost.py --asm --strict`, which fails when the code of a change
+with no observer, or with a static observer that excludes its event,
+differs from that of the plain structure, by g++ or by clang++ at `-O2`
+([§1.13](01-introduction.md#sec-1-13)). Then the documentation must build
 with no warning by `bash docs/build.sh`, which also fails on a comment line
 that ends with a backslash. Section 3 of `docs/STYLE.md` adds the screenshots
 of the pseudocode on both sites, in the light and in the dark theme.
@@ -528,11 +538,17 @@ computes from the primary. Then `make figures` writes its `.pdf` and its
 
 A work that the chapter cites goes in `manual/chapters/Z-bibliography.md`,
 in alphabetical order, with the anchor `ref-<surname><year>` and its DOI.
-Two checks follow by `make check`: `build/bibcheck.py` verifies that the
-bibliography holds all the works of the `\see` lines of the headers, of
-the theory pages and of the README, and `build/structmap.py` that each
-header and each public class appears in the map of the structures of
-[§1.12](01-introduction.md#sec-1-12), whose tables it also writes. Then we
+The checks of `make check` follow: `build/snarf.py --check` verifies that
+each `--8<--` of the chapters names a file that the headers write,
+`build/bibcheck.py` that the bibliography holds all the works of the
+`\see` lines of the headers, of the theory pages and of the README,
+`build/structmap.py` that each header and each public class appears in the
+map of the structures of [§1.12](01-introduction.md#sec-1-12), whose
+tables it also writes, `build/numcheck.py` that the sections, the lemmas,
+the theorems, the algorithms, the tables, the figures and the equations of
+each chapter are numbered in sequence, with their anchors unique and every
+link resolved, and `build/declcheck.py` that the declaration blocks are
+those of the headers and that the examples compile. Then we
 build the chapter with the others by `make pdf`, which must give no
 overfull box and no undefined reference after a second run of LaTeX, and
 by `make html`; we check its prose on the PDF against the conventions of
