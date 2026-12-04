@@ -34,6 +34,7 @@ GMP_ROOT =
 BLAS_ROOT =
 BLAS_LIB =
 Boost_ROOT =
+Hurchalla_ROOT =
 HWY_ROOT =
 LEMON_ROOT =
 OpenMP_ROOT =

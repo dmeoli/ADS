@@ -15,9 +15,11 @@
 /*--------------------------------------------------------------------------*/
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <iterator>
+#include <memory>
 
 namespace ADS
 {
@@ -158,6 +160,48 @@ void sortLowBits( T * X , std::size_t n , K & key , int b )
  radixSortBy( std::span< T >( X , n ) , low );
  }
 
+/// the stable sort of \f$ X[ 0 .. n ) \f$ on one thread by the low
+/// \f$ b \f$ bits of the keys, into \f$ X \f$ if `here` and into
+/// \f$ Y \f$ otherwise: the passes of the LSD sort of `RadixSort.h` go back
+/// and forth between \f$ X \f$ and \f$ Y \f$, only on the bytes in which
+/// some keys differ, so that no other buffer is taken and at most one move
+/// puts the items where they belong
+template< class T , class K >
+void sortLowBitsInto( T * X , T * Y , std::size_t n , K & key , int b ,
+		      bool here )
+{
+ T * const to = here ? X : Y;
+ if( ( n < 2 ) || ( b == 0 ) ) {
+  if( ! here )
+   std::move( X , X + n , Y );
+  return;
+  }
+ const std::uint64_t mask =
+   b >= 64 ? ~std::uint64_t( 0 ) : ( std::uint64_t( 1 ) << b ) - 1;
+ auto low = [ & ]( const T & x ) {
+  return( std::uint64_t( key( x ) ) & mask );
+  };
+ std::uint64_t any = 0 , all = ~std::uint64_t( 0 );
+ for( std::size_t i = 0 ; i < n ; ++i ) {
+  const std::uint64_t k = low( X[ i ] );
+  any |= k;
+  all &= k;
+  }
+ std::array< std::size_t , 8 > D;  // the bytes in which some keys differ
+ std::size_t m = 0;
+ for( std::size_t d = 0 ; d < 8 ; ++d )
+  if( ( ( any ^ all ) >> ( 8 * d ) ) & 0xFF )
+   D[ m++ ] = d;
+ if( m == 0 ) {  // all the keys are equal
+  if( ! here )
+   std::move( X , X + n , Y );
+  return;
+  }
+ T * const e = lsdSort( X , Y , n , low , D.data() , m );
+ if( e != to )
+  std::move( e , e + n , to );
+ }
+
 /// the radix sort from the most significant digit of \f$ X[ 0 .. n ) \f$
 /// by the low \f$ b \f$ bits of the keys, \f$ Y \f$ a buffer of \f$ n \f$
 /// items: the result in \f$ X \f$ if `here`, in \f$ Y \f$ otherwise
@@ -165,10 +209,13 @@ template< class E , class T , class K >
 void msdSort( E & ex , T * X , T * Y , std::size_t n , K & key , int b ,
 	      bool here )
 {
- if( ( b == 0 ) || ( n < kPrimitiveSmall ) || ( ex.concurrency() == 1 ) ) {
-  sortLowBits( X , n , key , b );
+ if( b == 0 ) {
   if( ! here )
    moveAll( ex , X , Y , n );
+  return;
+  }
+ if( ( n < kPrimitiveSmall ) || ( ex.concurrency() == 1 ) ) {
+  sortLowBitsInto( X , Y , n , key , b , here );
   return;
   }
  const int r = std::min( b , 8 );
@@ -416,8 +463,10 @@ void integerSort( E & ex , std::span< T > A , K && key , int b )
  if( ( n < detail::kPrimitiveSmall ) || ( ex.concurrency() == 1 ) )
   detail::sortLowBits( A.data() , n , key , b );
  else {
-  std::vector< T > Y( n );
-  detail::msdSort( ex , A.data() , Y.data() , n , key , b , true );
+  // the buffer left uninitialized, so that its pages are first touched by
+  // the threads of the distribution rather than all zeroed by this one
+  const auto Y = std::make_unique_for_overwrite< T[] >( n );
+  detail::msdSort( ex , A.data() , Y.get() , n , key , b , true );
   }
  ADS_AUDIT( detail::contract( [ & ]( void ) {
   for( std::size_t i = 1 ; i < n ; ++i )

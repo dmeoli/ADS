@@ -476,7 +476,8 @@
      <td>\f$ r \f$</td></tr>
  <tr><td><tt>CuckooFilter</tt></td><td>insertions, removals</td>
      <td>\f$ f / \alpha \f$, \f$ \varepsilon \f$ by (6)</td><td>2</td></tr>
- <tr><td><tt>PrefixFilter</tt></td><td>insertions, up to \f$ n \f$ keys</td>
+ <tr><td><tt>PrefixFilter</tt> (deprecated)</td>
+     <td>insertions, up to \f$ n \f$ keys</td>
      <td>about 11.55 for \f$ \varepsilon \approx 0.39 \f$ per cent</td>
      <td>1, rarely 2</td></tr>
  <tr><td><tt>BinaryFuseFilter</tt></td><td>static</td>

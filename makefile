@@ -56,8 +56,9 @@
 #                     ADS_WITH_NANOARROW, ADS_WITH_EIGEN, ADS_WITH_METIS,     #
 #                     ADS_WITH_KAHIP, ADS_WITH_GRAPHBLAS and                  #
 #                     ADS_WITH_NETWORKIT                                      #
-#                     (auto by default, 0 or 1), ADS_WITH_MPI (0 by default,  #
-#                     auto or 1), ADS_WITH_OPENMP=1, ADS_WITH_TBB=1,          #
+#                     (auto by default, 0 or 1), ADS_WITH_MPI and             #
+#                     ADS_WITH_HURCHALLA (0 by default, auto or 1),           #
+#                     ADS_WITH_OPENMP=1, ADS_WITH_TBB=1,                      #
 #                     ADS_WITH_FASTFLOW=1, and their *_ROOT [see              #
 #                     lib/makefile-c]; ADSMOD=1 [see lib/makefile-mod]        #
 #                                                                             #
@@ -95,7 +96,7 @@ ADS_TEST_CONTRACTS ?= 3
 INC      = $(ADSINC) $(ADSLEMONINC) -Itest \
            -DADS_CONTRACTS=$(ADS_TEST_CONTRACTS)
 LIBS     = $(ADSLIB) $(STACK)
-HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h
+HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h test/RoaringChecks.h
 PROGRAMS = $(shell awk '/^[a-z]/{print $$1}' test/tests.txt | sort -u)
 BINS     = $(addprefix $(BUILD)/,$(addsuffix $(ADSEXE),$(PROGRAMS)))
 
@@ -311,6 +312,7 @@ backends:
 	@echo "ADS: GMP $(if $(filter 1,$(ADSGMPON)),ON,OFF)," \
 	      "CBLAS $(if $(filter 1,$(ADSBLASON)),ON,OFF)"
 	@echo "ADS: Boost $(if $(filter 1,$(ADSBOOSTON)),ON,OFF)"
+	@echo "ADS: Hurchalla $(if $(filter 1,$(ADSHURCHALLAON)),ON,OFF)"
 	@echo "ADS: hwloc $(if $(filter 1,$(ADSHWLOCON)),ON,OFF)"
 	@echo "ADS: Highway $(if $(filter 1,$(ADSHWYON)),ON,OFF)"
 	@echo "ADS: LEMON $(if $(filter 1,$(ADSLEMONON)),ON,OFF)"
@@ -361,7 +363,9 @@ HWLOCON   = $(if $(filter 1,$(ADSHWLOCON)),-DADS_WITH_HWLOC $(libHwlocINC) \
 # FiniteStateEntropy in fse/ with libfse, and streamvbyte, lz4, libsais,
 # fsst (in fsst/), zstd, the ALP of its authors (in alp-cwida/, with the
 # Chimp128 of competitors/) and the kernels of FastLanes (in
-# fastlanes-cwida/);
+# fastlanes-cwida/); PASTA=<dir> adds to succinct the bit vectors of pasta
+# from their sources (bit_vector, utils and tlx cloned in <dir>), in place
+# of those that OPT may have installed;
 # SORTING=<dir> adds to sort the sorts whose sources are in <dir> (ips4o,
 # ips2ra, x86-simd-sort, ska_sort, fluxsort, crumsort), HWY=<prefix> vqsort
 # of Highway; TLX=<dir> adds tlx::multiway_merge to external from the
@@ -413,7 +417,8 @@ BENCHFLAGS = -std=c++20 -O3 -march=native -DNDEBUG -DADS_CONTRACTS=0 \
              $(if $(filter 1,$(ADSHWLOCON)),-DADS_WITH_HWLOC $(libHwlocINC)) \
              -DADS_POINTERTABLE_BOOST=0 -DADS_FLATHASH_BOOST=0 \
              -DADS_SMALLVECTOR_BOOST=0 -DADS_RANDOM_BOOST=0 \
-             -DADS_MATCHING_LEMON=0 -DADS_ASSIGNMENT_LEMON=0
+             -DADS_MATCHING_LEMON=0 -DADS_ASSIGNMENT_LEMON=0 \
+             -DADS_BWT_LIBSAIS=0
 # the libraries of Highway and hwloc, after the source of a benchmark
 BENCHLIBS = $(if $(filter 1,$(ADSHWYON)),$(libHighwayLIB)) \
             $(if $(filter 1,$(ADSHWLOCON)),$(libHwlocLIB))
@@ -445,13 +450,13 @@ HASHINC   = unordered_dense/include robin-map/include libcuckoo \
             $(CONSENSUS)/include $(CONSENSUS)/extlib/util/include \
             $(CONSENSUS)/extlib/ips2ra/include $(CONSENSUS)/extlib/tlx \
             $(CONSENSUS)/extlib/fips/include \
-            $(PASTA)/pasta-bit-vector/include \
+            $(CONSPASTA)/pasta-bit-vector/include \
             $(CONSENSUS)/extlib/pasta-utils/include
 # ConsensusRecSplit, with the bit vectors of pasta in a submodule of a
 # submodule and the utilities of pasta, which its build fetches, cloned
 # next to its submodules
 CONSENSUS = ConsensusRecSplit
-PASTA     = $(CONSENSUS)/extlib/fips/extlib/util/extern
+CONSPASTA = $(CONSENSUS)/extlib/fips/extlib/util/extern
 # 1 if a unit that includes the header $(1) compiles at the flags of the
 # benchmarks with the options $(2): the competitors of AVX2 (fastfilter_cpp,
 # x86-simd-sort) are taken where it does [see bench/hashing.cpp and sort.cpp];
@@ -483,7 +488,8 @@ NUMERICFLAGS = $(if $(HURCHALLA),-DADS_HAS_HURCHALLA \
                $(addprefix -I,$(HURCHALLA))) \
                $(if $(PCG),-DADS_HAS_PCG -I$(PCG))
 CONCURRENTFLAGS = $(if $(RIGTORP),-DADS_HAS_RIGTORP -I$(RIGTORP)) \
-                  $(if $(MOODYCAMEL),-DADS_HAS_MOODYCAMEL -I$(MOODYCAMEL)) \
+                  $(if $(MOODYCAMEL),-DADS_HAS_MOODYCAMEL \
+                  $(addprefix -I,$(MOODYCAMEL))) \
                   $(if $(FOLLY),-DADS_HAS_FOLLY -I$(FOLLY)) \
                   $(if $(XENIUM),-DADS_HAS_XENIUM -I$(XENIUM))
 CGALFLAGS = $(if $(CGAL),-DADS_HAS_CGAL -I$(CGAL) $(if $(GMP),\
@@ -498,6 +504,10 @@ MEMFLAGS  = $(if $(MIMALLOC),-DADS_HAS_MIMALLOC \
             $(if $(JEMALLOC),-DADS_HAS_JEMALLOC -I$(JEMALLOC)/include \
             $(JEMALLOC)/lib/libjemalloc.a -ldl) -pthread
 OPTFLAGS  = $(if $(OPT),-I$(OPT)/include -L$(OPT)/lib)
+# the bit vectors of pasta from the sources of bit_vector, utils and tlx
+# cloned in $(PASTA), before those that OPT may have installed
+PASTAFLAGS = $(if $(PASTA),-I$(PASTA)/bit_vector/include \
+             -I$(PASTA)/utils/include -I$(PASTA)/tlx)
 OPTLIBS   = $(foreach l,$(1),$(if $(wildcard $(OPT)/lib/lib$(l).a),-l$(l)))
 
 SORTINC   = ips4o/include ips2ra/include x86-simd-sort/src ska_sort \
@@ -524,8 +534,9 @@ ARRSFLAGS = $(if $(MINISELECT),-I$(MINISELECT)/include) \
 SETSFLAGS = $(if $(LEMIRE),-I$(LEMIRE)/include -L$(LEMIRE)/lib \
             -Wl$(comma)-rpath$(comma)$(LEMIRE)/lib \
             -lSIMDCompressionAndIntersection) \
-            $(if $(ROARING),-I$(ROARING)/include -L$(ROARING)/lib \
-            -Wl$(comma)-rpath$(comma)$(ROARING)/lib -lroaring)
+            $(if $(ROARING),-DADS_WITH_CROARING -I$(ROARING)/include \
+            -L$(ROARING)/lib -Wl$(comma)-rpath$(comma)$(ROARING)/lib \
+            -lroaring)
 TRIEFLAGS = $(ABSLFLAGS) $(if $(HTRIE),-I$(HTRIE)/include) \
             $(if $(LIBART),-I$(LIBART)/include -L$(LIBART)/lib \
             -Wl$(comma)-rpath$(comma)$(LIBART)/lib -lart)
@@ -598,7 +609,7 @@ $(BUILD)/bench-assembly: bench/assembly.cpp bench/Bench.h $(HEADERS) \
                          | $(BUILD)
 	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) $(EIGENFLAGS)
 $(BUILD)/bench-succinct: bench/succinct.cpp bench/Bench.h $(HEADERS) | $(BUILD)
-	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) \
+	$(CXX) $(BENCHFLAGS) -o $@ $< $(BENCHLIBS) $(PASTAFLAGS) \
 	       $(OPTFLAGS) $(call OPTLIBS,succinct)
 
 $(BUILD)/bench-compression: bench/compression.cpp bench/Bench.h $(HEADERS) \
@@ -794,6 +805,12 @@ $(BUILD)/bench-graphs: bench/graphs.cpp bench/Bench.h $(HEADERS) \
 # says); the Dijkstra, the Kruskal and the push-relabel of Boost when their
 # headers are found
 $(BUILD)/bench-reopt: bench/reopt.cpp bench/Bench.h $(HEADERS) | $(BUILD)
+	$(CXX) $(BENCHFLAGS) $(ADSLEMONINC) -o $@ $< $(BENCHLIBS)
+
+# the typed modifications, with the mirror of abLEMON wherever the tests
+# find it (ADS_WITH_LEMON, as $(ADSLEMONINC) says)
+$(BUILD)/bench-modifications: bench/modifications.cpp bench/Bench.h \
+                             $(HEADERS) | $(BUILD)
 	$(CXX) $(BENCHFLAGS) $(ADSLEMONINC) -o $@ $< $(BENCHLIBS)
 
 # the sort and the mailbox over the processes of MPI, by mpicxx (not among

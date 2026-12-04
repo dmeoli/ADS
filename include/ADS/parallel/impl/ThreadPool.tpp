@@ -130,11 +130,23 @@ inline ThreadPool::ThreadPool( std::size_t p , std::int64_t spin ,
   f_slot.push_back( std::make_unique< Slot >() );
   f_slot.back()->seed = 0x9E3779B97F4A7C15ull * ( s + 1 );
   }
- for( std::size_t s = 1 ; s < p ; ++s )
-  f_thread.emplace_back( [ this , s ] { loop( s ); } );
+ f_thread.reserve( p - 1 );
+ try {
+  for( std::size_t s = 1 ; s < p ; ++s )
+   f_thread.emplace_back( [ this , s ] { loop( s ); } );
+  }
+ catch( ... ) {  // a thread not started: the others stopped and joined
+  stop();
+  throw;
+  }
  }
 
 inline ThreadPool::~ThreadPool()
+{
+ stop();
+ }
+
+inline void ThreadPool::stop( void ) noexcept
 {
  f_stop.store( true , std::memory_order_release );
  f_event.notify();

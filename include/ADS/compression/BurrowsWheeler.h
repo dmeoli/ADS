@@ -31,6 +31,17 @@
  * \f$ n \f$ steps take \f$ O( n ) \f$ time, each step a likely miss of the
  * cache.
  *
+ * The column is filled from the suffix array in its order, each
+ * \f$ s[ \mathit{SA}[ i ] - 1 ] \f$ a read at random, with the text 32 rows
+ * ahead fetched before its use, so that the misses of the cache overlap.
+ * With `ADS_WITH_LIBSAIS` defined (by the option of CMake of the same name,
+ * off by default, by the makefile with `ADS_WITH_LIBSAIS=1`, or by hand),
+ * `bwt()` is `libsais_bwt()` of libsais (`libsais64_bwt()` from `wideFrom`
+ * bytes on), which writes the column during the last induction of its SA-IS
+ * instead of reading the text again after it, the technique of Okanohara and
+ * Sadakane, and `ADS_BWT_LIBSAIS` defined to 0 keeps the code of ADS; the
+ * result is the same, and so is the interface.
+ *
  * The transforms that follow are described in the same chapter. The
  * move-to-front of Bentley, Sleator, Tarjan and Wei replaces each symbol with
  * its place in a list of the alphabet and moves it to the front, so that the
@@ -77,6 +88,10 @@
  * \see G. Nong, S. Zhang, W. H. Chan, Two efficient algorithms for linear
  *      time suffix array construction, IEEE Transactions on Computers
  *      60(10), 1471-1484, 2011, doi:10.1109/TC.2010.188
+ * \see D. Okanohara, K. Sadakane, A linear-time Burrows-Wheeler transform
+ *      using induced sorting, 16th International Symposium on String
+ *      Processing and Information Retrieval (SPIRE), LNCS 5721, 90-101,
+ *      2009, doi:10.1007/978-3-642-03784-9_9
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -99,6 +114,7 @@
 #include "ADS/Contract.h"
 #include "ADS/compression/CanonicalHuffman.h"
 #include "ADS/compression/PackedBits.h"
+#include "ADS/memory/Prefetch.h"
 #include "ADS/string/SuffixArray.h"
 #include "ADS/string/SuffixSorting.h"
 
@@ -107,12 +123,26 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
+#include <new>
 #include <numeric>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+// the transform of libsais, with ADS_WITH_LIBSAIS
+#if defined( ADS_WITH_LIBSAIS ) && ! defined( ADS_BWT_LIBSAIS )
+ #define ADS_BWT_LIBSAIS 1
+#endif
+#ifndef ADS_BWT_LIBSAIS
+ #define ADS_BWT_LIBSAIS 0
+#endif
+#if ADS_BWT_LIBSAIS
+ #include <libsais.h>
+ #include <libsais64.h>
+#endif
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/

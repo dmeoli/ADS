@@ -7,9 +7,10 @@
 #    defines ADS::ADS, ADS::ADS_module and the modules of the sets            #
 #    ADS::ADS_module_core, ADS::ADS_module_base and ADS::ADS_module_advanced  #
 #    when ADS was built with ADS_BUILD_MODULE, and ADS::GMP, ADS::BLAS,       #
-#    ADS::Boost and ADS::Highway when it was built on GMP, on a CBLAS, on     #
-#    Boost and on Highway, which are then the components GMP, BLAS, Boost     #
-#    and Highway of find_package(ADS COMPONENTS ...), and it finds again the  #
+#    ADS::Boost, ADS::Hurchalla and ADS::Highway when it was built on GMP,    #
+#    on a CBLAS, on Boost, on Hurchalla and on Highway, which are then the    #
+#    components GMP, BLAS, Boost, Hurchalla and Highway of                    #
+#    find_package(ADS COMPONENTS ...), and it finds again the                 #
 #    threads, OpenMP, oneTBB and MPI when ADS was built with their executors; #
 #    the component LEMON, ADS::LEMON, when ADS was built with it and LEMON    #
 #    is found again (find_package(ADS COMPONENTS LEMON) requires it), and the #
@@ -57,6 +58,16 @@ if (ADS_WITH_HWLOC)
         return()
     endif ()
 endif ()
+set(ADS_WITH_LIBSAIS @ADS_USE_LIBSAIS@)
+if (ADS_WITH_LIBSAIS)
+    set(ADS_LIBSAIS_HINTS "@ADS_LIBSAIS_HINTS@")
+    include("${ADS_CMAKE_DIR}/ADSLibsais.cmake")
+    if (NOT ADS_LIBSAIS_FOUND)
+        set(ADS_FOUND FALSE)
+        set(ADS_NOT_FOUND_MESSAGE "ADS was built with libsais, not found")
+        return()
+    endif ()
+endif ()
 
 # the pool of threads, and the executors ADS was built with
 find_dependency(Threads)
@@ -77,6 +88,17 @@ if (ADS_WITH_BOOST)
     if (NOT ADS_BOOST_FOUND)
         set(ADS_FOUND FALSE)
         set(ADS_NOT_FOUND_MESSAGE "ADS was built with Boost, not found")
+        return()
+    endif ()
+endif ()
+
+set(ADS_WITH_HURCHALLA @ADS_USE_HURCHALLA@)
+if (ADS_WITH_HURCHALLA)
+    set(ADS_HURCHALLA_HINTS "@ADS_HURCHALLA_HINTS@")
+    include("${ADS_CMAKE_DIR}/ADSHurchalla.cmake")
+    if (NOT ADS_HURCHALLA_FOUND)
+        set(ADS_FOUND FALSE)
+        set(ADS_NOT_FOUND_MESSAGE "ADS was built with Hurchalla, not found")
         return()
     endif ()
 endif ()
@@ -205,8 +227,10 @@ set(ADS_LIBRARIES ADS::ADS)
 
 # the components, found when ADS was built on them: find_package(ADS
 # COMPONENTS Boost) for the delegations to Boost and the headers of
-# ADS/interop/boost/, GMP, BLAS and Highway for the other backends
+# ADS/interop/boost/, GMP, BLAS, Hurchalla and Highway for the other
+# backends
 set(ADS_Boost_FOUND ${ADS_WITH_BOOST})
+set(ADS_Hurchalla_FOUND ${ADS_WITH_HURCHALLA})
 set(ADS_GMP_FOUND ${ADS_WITH_GMP})
 set(ADS_BLAS_FOUND ${ADS_WITH_BLAS})
 set(ADS_Highway_FOUND ${ADS_WITH_HIGHWAY})

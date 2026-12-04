@@ -203,6 +203,33 @@ if (ADS_USE_BLAS)
 endif ()
 message(STATUS "ADS: GMP ${ADS_USE_GMP}, CBLAS ${ADS_USE_BLAS}")
 
+# powMod() of an odd modulus, isPrime() and factorize() on the libraries of
+# Hurchalla [see NumberTheory.h]: OFF, the default, leaves the code of ADS,
+# AUTO turns them on when their headers are found (HURCHALLA_ROOT, the
+# prefix of their install or the directory of their three source trees),
+# ON requires them.
+set(ADS_WITH_HURCHALLA OFF CACHE STRING
+    "powMod(), isPrime() and factorize() on Hurchalla: OFF, AUTO or ON")
+set_property(CACHE ADS_WITH_HURCHALLA PROPERTY STRINGS OFF AUTO ON)
+string(TOUPPER "${ADS_WITH_HURCHALLA}" ADS_HURCHALLA_MODE)
+set(ADS_USE_HURCHALLA OFF)
+if (ADS_HURCHALLA_MODE STREQUAL "AUTO" OR ADS_WITH_HURCHALLA)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ADSHurchalla.cmake)
+    if (ADS_HURCHALLA_FOUND)
+        set(ADS_USE_HURCHALLA ON)
+    elseif (NOT ADS_HURCHALLA_MODE STREQUAL "AUTO")
+        message(FATAL_ERROR "ADS_WITH_HURCHALLA is ON, but the headers of "
+                "hurchalla/util, hurchalla/modular_arithmetic and "
+                "hurchalla/factoring were not found: set HURCHALLA_ROOT")
+    endif ()
+endif ()
+if (ADS_USE_HURCHALLA)
+    target_compile_definitions(ADS INTERFACE ADS_WITH_HURCHALLA)
+    target_link_libraries(ADS INTERFACE ADS::Hurchalla)
+    set(ADS_HURCHALLA_HINTS "${ADS_HURCHALLA_INCLUDE_DIRS}")
+endif ()
+message(STATUS "ADS: Hurchalla ${ADS_USE_HURCHALLA}")
+
 # PointerTable and FlatHashTable on the tables of Boost, SmallVector on
 # boost::container::small_vector and Xoshiro256 on Boost.Random [see
 # PointerTable.h, FlatHashTable.h, SmallVector.h and RandomGenerators.h]:
@@ -256,6 +283,27 @@ if (ADS_USE_HWLOC)
     set(ADS_HWLOC_HINTS "${HWLOC_INCLUDE_DIR};${ADS_HWLOC_LIBDIR}")
 endif ()
 message(STATUS "ADS: hwloc ${ADS_USE_HWLOC}")
+
+# The transform of Burrows and Wheeler of libsais [see BurrowsWheeler.h]:
+# OFF, the default, leaves the code of ADS, ON requires libsais (its
+# headers and its library, e.g., from a prefix given by LIBSAIS_INCLUDE_DIR
+# and LIBSAIS_LIBRARY) and links it to ADS::ADS.
+option(ADS_WITH_LIBSAIS "the transform of Burrows and Wheeler of libsais" OFF)
+set(ADS_USE_LIBSAIS OFF)
+if (ADS_WITH_LIBSAIS)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ADSLibsais.cmake)
+    if (NOT ADS_LIBSAIS_FOUND)
+        message(FATAL_ERROR "ADS_WITH_LIBSAIS is ON, but libsais was not "
+                "found: build and install it (github.com/IlyaGrebnov/"
+                "libsais) or set LIBSAIS_INCLUDE_DIR and LIBSAIS_LIBRARY")
+    endif ()
+    set(ADS_USE_LIBSAIS ON)
+    target_compile_definitions(ADS INTERFACE ADS_WITH_LIBSAIS)
+    target_link_libraries(ADS INTERFACE ADS::Libsais)
+    get_filename_component(ADS_LIBSAIS_LIBDIR "${LIBSAIS_LIBRARY}" DIRECTORY)
+    set(ADS_LIBSAIS_HINTS "${LIBSAIS_INCLUDE_DIR};${ADS_LIBSAIS_LIBDIR}")
+endif ()
+message(STATUS "ADS: libsais ${ADS_USE_LIBSAIS}")
 
 # The vector kernels on Google Highway [see Simd.h] and the prefetch [see
 # Prefetch.h]: AUTO, the default, turns them on when a program that
@@ -591,7 +639,7 @@ if (ADS_BENCHMARKS)
         # the code of ADS, which the benchmarks compare with Boost and with
         # abLEMON, also where ADS::ADS and ADS::LEMON delegate to them
         target_compile_definitions(bench-${b} PRIVATE ADS_CONTRACTS=0
-                ADS_POINTERTABLE_BOOST=0 ADS_FLATHASH_BOOST=0
+                ADS_POINTERTABLE_BOOST=0 ADS_FLATHASH_BOOST=0 ADS_BWT_LIBSAIS=0
                 ADS_SMALLVECTOR_BOOST=0 ADS_RANDOM_BOOST=0
                 ADS_MATCHING_LEMON=0 ADS_ASSIGNMENT_LEMON=0)
         if (Boost_FOUND)
@@ -606,10 +654,17 @@ if (ADS_BENCHMARKS)
             target_link_libraries(bench-${b} PRIVATE ADS::LEMON)
         endforeach ()
     endif ()
+    # CRoaring, the competitor of the bitmaps of bench-sets and the engine of
+    # its cells of RoaringBitmap on CRoaring, with ADS::CRoaring
+    if (TARGET ADS::CRoaring)
+        target_link_libraries(bench-sets PRIVATE ADS::CRoaring)
+    endif ()
     # the warm starts of abLEMON measured by reopt, on the headers that
-    # ADS::LEMON rewrites, when it has them
+    # ADS::LEMON rewrites, when it has them, and the mirror of abLEMON in
+    # modifications
     if (ADS_USE_LEMON)
         target_link_libraries(bench-reopt PRIVATE ADS::LEMON)
+        target_link_libraries(bench-modifications PRIVATE ADS::LEMON)
     endif ()
     # the Blossom V of Kolmogorov in the perfect matchings of graphs, from
     # the directory of its sources BLOSSOM5_DIR, under its licence for
@@ -679,7 +734,8 @@ if (ADS_BENCHMARKS)
     set(ADS_PARLAY "" CACHE PATH "the sources of ParlayLib")
     if (ADS_PARLAY)
         target_include_directories(bench-parallel SYSTEM
-                                   PRIVATE ${ADS_PARLAY}/include)
+                                   PRIVATE ${ADS_PARLAY}/include
+                                           ${ADS_PARLAY})
         target_include_directories(bench-greedy SYSTEM
                                    PRIVATE ${ADS_PARLAY}/include
                                            ${ADS_PARLAY})
@@ -710,6 +766,16 @@ if (ADS_BENCHMARKS)
         target_sources(bench-parallel PRIVATE
                        $<TARGET_OBJECTS:ads-fastbcc-authors>)
         target_compile_definitions(bench-parallel PRIVATE ADS_HAS_FASTBCC)
+    endif ()
+    # the BTreeOLC of Leis et al. in the case omap, from the directory of
+    # BTreeOLC.h of index-microbench ADS_BTREEOLC, as BTREEOLC of the
+    # makefile
+    set(ADS_BTREEOLC "" CACHE PATH
+        "the directory of BTreeOLC.h of index-microbench")
+    if (ADS_BTREEOLC)
+        target_compile_definitions(bench-parallel PRIVATE ADS_HAS_BTREEOLC)
+        target_include_directories(bench-parallel SYSTEM
+                                   PRIVATE ${ADS_BTREEOLC})
     endif ()
     target_link_libraries(bench-parallel PRIVATE Threads::Threads)
     target_link_libraries(bench-runtime PRIVATE Threads::Threads)
@@ -1014,15 +1080,18 @@ write_basic_package_version_file(
         ARCH_INDEPENDENT)
 
 # Install the package version and configuration files, with the modules of
-# GMP, of the CBLAS, of Boost, of hwloc, of Highway, of abLEMON and of the
-# runtimes of a program that the configuration file includes.
+# GMP, of the CBLAS, of Boost, of Hurchalla, of hwloc, of libsais, of
+# Highway, of abLEMON and of the runtimes of a program that the configuration
+# file includes.
 install(FILES
         ${CMAKE_CURRENT_BINARY_DIR}/ADSConfig.cmake
         ${CMAKE_CURRENT_BINARY_DIR}/ADSConfigVersion.cmake
         cmake/ADSGMP.cmake
         cmake/ADSBLAS.cmake
         cmake/ADSBoost.cmake
+        cmake/ADSHurchalla.cmake
         cmake/ADSHwloc.cmake
+        cmake/ADSLibsais.cmake
         cmake/ADSHighway.cmake
         cmake/ADSLemon.cmake
         cmake/ADSLemonShim.cmake
@@ -1068,9 +1137,17 @@ endif ()
 if (ADS_USE_BOOST)
     string(APPEND ADS_PC_CFLAGS " -DADS_WITH_BOOST${ADS_BOOST_PC_CFLAGS}")
 endif ()
+if (ADS_USE_HURCHALLA)
+    string(APPEND ADS_PC_CFLAGS
+           " -DADS_WITH_HURCHALLA${ADS_HURCHALLA_PC_CFLAGS}")
+endif ()
 if (ADS_USE_HWLOC)
     string(APPEND ADS_PC_REQUIRES " hwloc")
     string(APPEND ADS_PC_CFLAGS " -DADS_WITH_HWLOC")
+endif ()
+if (ADS_USE_LIBSAIS)
+    string(APPEND ADS_PC_CFLAGS " -DADS_WITH_LIBSAIS -I${LIBSAIS_INCLUDE_DIR}")
+    string(APPEND ADS_PC_LIBS " ${LIBSAIS_LIBRARY}")
 endif ()
 if (ADS_USE_HIGHWAY)
     string(APPEND ADS_PC_REQUIRES " libhwy-contrib libhwy")

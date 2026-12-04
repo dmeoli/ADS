@@ -159,6 +159,31 @@ class SellMatrix
  void multiply( const double * x , double * y , std::size_t first ,
 		std::size_t last ) const;
 
+ /// the sums \f$ s_0 , \ldots , s_{C-1} \f$ of the \f$ C \f$ lanes over
+ /// the places \f$ [ \mathit{first} , \mathit{last} ) \f$ of one chunk,
+ /// added to \f$ s \f$, so that a chunk may be split among threads by
+ /// its columns of \f$ C \f$ places
+ /// \pre \f$ x \f$ has \f$ n \f$ entries, \f$ \mathit{first} \le
+ ///      \mathit{last} \f$ are multiples of \f$ C \f$ within one chunk
+ void addLanes( const double * x , std::size_t first , std::size_t last ,
+		double * s ) const {
+  ADS_PRE( ( first <= last ) && ( last <= f_val.size() ) &&
+	   ( first % C == 0 ) && ( last % C == 0 ) );
+  const std::uint32_t * col = f_col.data();
+  const double * val = f_val.data();
+  for( std::size_t p = first ; p < last ; p += C )
+   for( std::size_t l = 0 ; l < C ; ++l )
+    s[ l ] += val[ p + l ] * x[ col[ p + l ] ];
+  }
+
+ /// the row of the slot \f$ t \f$ (the lane \f$ t \bmod C \f$ of the
+ /// chunk \f$ \lfloor t / C \rfloor \f$), \f$ m \f$ or more for a
+ /// slot of padding
+ /// \pre \f$ t < C \cdot \f$ `chunks()`
+ [[nodiscard]] std::size_t slotRow( std::size_t t ) const {
+  return( f_perm[ t ] );
+  }
+
  /// the number of chunks
  [[nodiscard]] std::size_t chunks( void ) const {
   return( f_start.size() - 1 );

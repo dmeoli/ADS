@@ -823,6 +823,56 @@ ADS_TEST( "parallel-numeric-index" )
   } );
  }
 
+// the merge-based products of SpmvSplit::merge against the sequential
+// ones, on integers in doubles, whose sums are exact in any order: a matrix
+// of rows of lengths from a power law, one whose single row holds all the
+// nonzeros, one of many empty rows around a long one, a single column, and
+// matrices just above the threshold of the parallel product; each also as
+// a SellMatrix, and the rows of int indices
+ADS_TEST( "parallel-spmv-merge" )
+{
+ std::mt19937_64 g( 13 );
+ auto value = [ & ] { return( double( std::int64_t( g() % 201 ) - 100 ) ); };
+ std::vector< CsrMatrix > M;
+ std::vector< BasicCsrMatrix< double , int > > MI;
+ auto add = [ & ]( std::size_t m , std::size_t n , auto length ) {
+  std::vector< CsrMatrix::Triplet > T;
+  for( std::size_t i = 0 ; i < m ; ++i )
+   for( std::size_t e = length( i ) ; e > 0 ; --e )
+    T.emplace_back( i , g() % n , value() );
+  M.emplace_back( m , n , T );
+  MI.emplace_back( m , n , T );
+  };
+ std::uniform_real_distribution< double > u( 0 , 1 );
+ add( 20000 , 20000 , [ & ]( std::size_t ) {  // a power law
+  return( std::min< std::size_t >(
+    5000 , std::size_t( 4 * std::pow( 1 - u( g ) , -2.0 / 3 ) ) ) );
+  } );
+ add( 1 , 70000 , []( std::size_t ) { return( 70000 ); } );  // one row
+ add( 40000 , 300 , []( std::size_t i ) {  // empty rows around a long one
+  return( i == 20000 ? 60000 : i % 7 == 0 ? 1 : 0 );
+  } );
+ add( 40000 , 1 , []( std::size_t ) { return( 1 ); } );  // one column
+ for( std::size_t m : { 16383 , 16384 , 16385 } )         // m + nnz near 2^15
+  add( m , 1000 , []( std::size_t i ) { return( i % 2 ); } );
+ onEach( [ & ]( auto & ex ) {
+  for( std::size_t t = 0 ; t < M.size() ; ++t ) {
+   const CsrMatrix & A = M[ t ];
+   std::vector< double > x( A.cols() );
+   for( auto & v : x )
+    v = value();
+   const auto y = A.multiply( x );
+   CHECK( multiply( ex , A , x , SpmvSplit::merge ) == y );
+   CHECK( multiply( ex , A , x , SpmvSplit::rows ) == y );
+   CHECK( multiply( ex , MI[ t ] , x , SpmvSplit::merge ) == y );
+   const SellMatrix<> S( A );
+   const SellMatrix< 8 > S8( A , 1 );
+   CHECK( multiply( ex , S , x , SpmvSplit::merge ) == y );
+   CHECK( multiply( ex , S8 , x , SpmvSplit::merge ) == y );
+   }
+  } );
+ }
+
 // the visit in breadth and the components against a sequential visit by a
 // queue: a graph with no arc, a path (one level per node: the visit stays
 // from the top down), a star (one level with all the nodes: from the
@@ -931,6 +981,74 @@ ADS_TEST( "parallel-layouts" )
    CHECK( connectedComponents( ex , b ) == connectedComponents( ex , a ) );
    } );
   }
+ }
+
+// the distances of a visit in breadth brought up to date after the
+// insertion of arcs, against the visit from scratch of the graph with them:
+// no arc, arcs that lower nothing (none lowered), an arc that joins a
+// component not reached, an arc repeated, a chain of shortcuts that lowers
+// a node twice, arcs at random on a graph of small diameter, oriented and
+// not, a single node; and the contracts on the distances and on the ends
+ADS_TEST( "parallel-bfs-insert" )
+{
+ std::mt19937_64 g( 29 );
+ using Graph = StaticGraph<>;
+ using Arcs = std::vector< std::pair< int , int > >;
+ auto check = [ & ]( auto & ex , int n , const Arcs & E , const Arcs & A ,
+		     bool directed , int s ) {
+  Arcs E2 = E;
+  E2.insert( E2.end() , A.begin() , A.end() );
+  const Graph G( n , E , directed ) , H( n , E2 , directed );
+  std::vector< int > d = bfsDistances( ex , G , s );
+  const std::vector< int > h = bfsDistances( ex , H , s );
+  std::size_t fell = 0;
+  for( std::size_t v = 0 ; v < d.size() ; ++v )
+   fell += ( d[ v ] < 0 ? h[ v ] >= 0 : h[ v ] < d[ v ] );
+  const std::size_t lowered =
+    bfsInsertArcs( ex , H , std::span< const std::pair< int , int > >( A ) ,
+		   d );
+  CHECK( d == h );
+  CHECK( lowered >= fell );
+  CHECK( ( fell > 0 ) || ( lowered == 0 ) );
+  };
+ onEach( [ & ]( auto & ex ) {
+  for( bool directed : { false , true } ) {
+   // a path 0 - 1 - ... - 999 and a component 1000 ... 1099 not reached
+   Arcs P;
+   for( int i = 0 ; i + 1 < 1000 ; ++i )
+    P.emplace_back( i , i + 1 );
+   for( int i = 1000 ; i + 1 < 1100 ; ++i )
+    P.emplace_back( i , i + 1 );
+   check( ex , 1100 , P , {} , directed , 0 );
+   check( ex , 1100 , P , { { 0 , 1 } , { 5 , 3 } } , directed , 0 );
+   check( ex , 1100 , P , { { 500 , 1000 } } , directed , 0 );
+   check( ex , 1100 , P , { { 0 , 700 } , { 0 , 700 } } , directed , 0 );
+   // 0 -> 900 lowers 900 and its successors, 0 -> 400 lowers them again
+   check( ex , 1100 , P , { { 0 , 900 } , { 0 , 400 } , { 401 , 800 } } ,
+	  directed , 0 );
+   Arcs E , A;
+   const int n = 20000;
+   for( int k = 0 ; k < 3 * n ; ++k ) {
+    const int u = int( g() % n ) , v = int( g() % n );
+    if( u != v )
+     ( k % 64 == 0 ? A : E ).emplace_back( u , v );
+    }
+   for( int s : { 0 , n - 1 } )
+    check( ex , n , E , A , directed , s );
+   check( ex , 1 , {} , {} , directed , 0 );
+   }
+  } );
+ Sequential seq;
+ const Graph G( 3 , Arcs{ { 0 , 1 } } , false );
+ std::vector< int > d = { 0 , 1 , -1 } , e = { 0 , 1 };
+ CHECK_THROWS( ( void )bfsInsertArcs(
+		 seq , G , std::span< const std::pair< int , int > >() , e ) ,
+	       contract_violation );
+ const Arcs out = { { 0 , 3 } };
+ CHECK_THROWS( ( void )bfsInsertArcs(
+		 seq , G , std::span< const std::pair< int , int > >( out ) ,
+		 d ) ,
+	       contract_violation );
  }
 
 // the parallel LCP arrays against the sequential ones: texts shorter than
@@ -1219,6 +1337,17 @@ ADS_TEST( "concurrent-union-find-edges" )
  CHECK_THROWS( ConcurrentUnionFind( std::size_t( 1 ) << 31 ) ,
 	       contract_violation );
  CHECK_THROWS( ConcurrentUnionFind( std::size_t( -1 ) ) , contract_violation );
+ // the parents written by the blocks of a parallel loop
+ {
+  ThreadPool pool( 4 );
+  ConcurrentUnionFind uf( 100000 , [ & ]( std::size_t m , auto && body ) {
+   parallelForBlocks( pool , 0 , m , body , 4096 );
+   } );
+  bool alone = true;
+  for( std::int32_t x = 0 ; x < 100000 ; ++x )
+   alone = alone && ( uf.parent( x ) == x );
+  CHECK( alone && uf.unite( 7 , 99999 ) && ( uf.find( 99999 ) == 7 ) );
+  }
  const int n = 40000;
  ConcurrentUnionFind uf{ std::size_t( n ) };
  std::atomic< bool > done{ false } , right{ true };
@@ -1314,11 +1443,11 @@ ADS_TEST( "parallel-rank-select" )
    const CompactRankSelect cref( b );
    CHECK( same( CompactRankSelect( ex , b ) , cref ) );
    CHECK( same( CompactRankSelect( ex , w , R.size() ) , cref ) );
-   const TinyRankSelect tref( b );
-   CHECK( same( TinyRankSelect( ex , b ) , tref ) );
-   CHECK( same( TinyRankSelect( ex , w , R.size() ) , tref ) );
-   CHECK( same( BasicTinyRankSelect< 512 >( ex , b ) ,
-		BasicTinyRankSelect< 512 >( b ) ) );
+   const detail::BasicTinyRankSelect<> tref( b );
+   CHECK( same( detail::BasicTinyRankSelect<>( ex , b ) , tref ) );
+   CHECK( same( detail::BasicTinyRankSelect<>( ex , w , R.size() ) , tref ) );
+   CHECK( same( detail::BasicTinyRankSelect< 512 >( ex , b ) ,
+		detail::BasicTinyRankSelect< 512 >( b ) ) );
    }
   } );
  }
@@ -1476,7 +1605,7 @@ ADS_TEST( "parallel-huffman-wavelet-tree" )
 {
  checkParallelHuffman< RankSelect >();
  checkParallelHuffman< CompactRankSelect >();
- checkParallelHuffman< TinyRankSelect >();
+ checkParallelHuffman< detail::BasicTinyRankSelect<> >();
  }
 
 namespace
@@ -1786,6 +1915,13 @@ ADS_TEST( "parallel-suffix-array" )
    CHECK( lcpArrayPhi( ex , t , SA ) == lcpArrayPhi( t , ref32[ k ] ) );
    }
   } );
+ // from suffixDoublingThreads threads on, suffixArray( ex , T ) is the
+ // doubling on the texts of 2^15 symbols or more
+ ThreadPool many( suffixDoublingThreads );
+ for( std::size_t k = 0 ; k < texts.size() ; ++k ) {
+  CHECK( suffixArray( many , texts[ k ] ) == ref32[ k ] );
+  CHECK( suffixArray< std::uint64_t >( many , texts[ k ] ) == ref64[ k ] );
+  }
  }
 
 // the packs, the filter and the flattening against copy_if and the

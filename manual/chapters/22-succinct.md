@@ -382,17 +382,29 @@ designs: we find them in the rank9 and the inventories of [Vigna
 Sadakane 2007](Z-bibliography.md#ref-okanohara2007), and in the structures of
 [Gog and Petri 2014](Z-bibliography.md#ref-gog2014a).
 
-We build the inventories of select in the constructor (`RankSelect`, the
-default), or at the first select of each value (`LazyRankSelect`), in a pass on
-the directory. A structure that only ranks then never pays for them; also, a
-`RankSelectOptions::Selects` asks for the selects of the 1s, of the 0s, of both
-or of neither. Note that the first call builds an inventory once, whichever
-thread calls it, with `std::call_once` and a flag read with acquire semantics
-before it, and a copy keeps the inventories already built. We remark that the
-lazy form may cost the select 10 to 15%, since the load of the flag with
-acquire semantics makes the compiler read the fields of the inventory again at
-each query, whereas the eager form (the template parameter `Lazy` false) keeps
-them in plain fields.
+We fill the inventories of select in the same pass as the directory, in the
+constructor (`RankSelect`, the default), once a count of the 1s has fixed their
+shapes (lines 2, 7 and 8 of [Algorithm 22.4](22-succinct.md#alg-22-4)): the
+block that holds the next sample of a value gives its place by its relative
+ranks and a select in its word, while the words of the block are still in the
+registers, so that the words are read twice (by the count and by the pass)
+instead of once for the directory and once for each inventory. Otherwise, we
+build them at the first select of each value (`LazyRankSelect`), by the same
+steps on the blocks of the directory. A structure that only ranks then never
+pays for them; also, a `RankSelectOptions::Selects` asks for the selects of the
+1s, of the 0s, of both or of neither. We remark that the samples, one every
+$2^g$ bits $b$ and hence one every 96 to 192 bits of the vector for each value
+on average, cost a select in a word each, which no pass can spare: this is the
+price of the select in $O( 1 )$ by three accesses to memory, whereas the flat
+directory of [Kurpicz 2022](Z-bibliography.md#ref-kurpicz2022) samples one 1
+in 8192, i.e., the block of its rank directory that holds it, and searches its
+entries at each select. Note that the first call of the lazy form builds an
+inventory once, whichever thread calls it, with `std::call_once` and a flag
+read with acquire semantics before it, and a copy keeps the inventories already
+built. Also, the lazy form may cost the select 10 to 15%, since the load of
+the flag with acquire semantics makes the compiler read the fields of the
+inventory again at each query, whereas the eager form (the template parameter
+`Lazy` false) keeps them in plain fields.
 
 ## 22.4 Compact, interleaved and tiny directories {#sec-22-4}
 
@@ -506,6 +518,18 @@ before its superblock of 128 lines, those of the lines of the superblock before
 the line $\ell$, and those of the line before $i$; the count $h_\ell$ is at
 most $127 \cdot 496 = 62992 < 2^{16}$. A superblock of 4096 bits has one entry
 of 128 bits, and a line of 512 bits gives 16 of them to its count. $\square$
+
+We remark at once that `TinyRankSelect` and `BasicTinyRankSelect` are
+deprecated, and that they will be removed in the next minor release. Their
+place is taken by `CompactRankSelect`, which costs about 4 times their bits for
+the rank and whose select is $O( 1 )$ only when the bits are spread evenly. On
+the benchmark of the vectors of bits, however, it answers every query faster
+than the flat directory of pasta, which `TinyRankSelect` does not; also, no
+other structure of the library needs a select in constant time in the worst
+case. Until the removal, the class is `ADS::detail::BasicTinyRankSelect` and
+the two names of `ADS` are aliases of it marked `[[deprecated]]`, hence a
+program that names them compiles with a warning; we describe the structure as
+it is.
 
 `TinyRankSelect` follows the 3$\star$ of [Kurpicz, Rigi-Luperti and Sanders
 2025](Z-bibliography.md#ref-kurpicz2025), in the form of [Kurpicz, Rigi-Luperti
@@ -659,15 +683,15 @@ rank and select. In our experience `RankSelect` is usually preferable when the
 queries dominate, since its rank typically reads one entry and one word;
 `CompactRankSelect` and `InterleavedRankSelect` cost 8 to 10 times fewer bits
 and a sum of up to 8 words per rank, the second with one miss of the cache
-instead of two. `TinyRankSelect` costs about 4 times fewer bits than these two
-for the rank, and a sum of up to 4 lines instead of one. Its select has a
-number of steps bounded in the worst case ([Lemma
-22.8](22-succinct.md#lem-22-8)); hence it is arguably the one to choose when
-the directory must be small and the vector may be far from random.
-`RRRBitVector` ([§22.5](22-succinct.md#sec-22-5)) is perhaps the one to choose
-when the 1s (or the 0s) are "rare", since its space follows (22.2) instead of
-$m$, at the price of the decoding of a block at each query.
-Their measured speeds belong to the campaign of Appendix B.
+instead of two. `TinyRankSelect`, which is deprecated, costs about 4 times
+fewer bits than these two for the rank, and a sum of up to 4 lines instead of
+one; its select has a number of steps bounded in the worst case ([Lemma
+22.8](22-succinct.md#lem-22-8)), but `CompactRankSelect` answers faster on the
+benchmark, and it is the one that replaces it. `RRRBitVector`
+([§22.5](22-succinct.md#sec-22-5)) is perhaps the one to choose when the 1s (or
+the 0s) are "rare", since its space follows (22.2) instead of $m$, at the price
+of the decoding of a block at each query. Their measured speeds belong to the
+campaign of Appendix B.
 
 <span id="tab-22-2"></span>**Table 22.2.** The vectors of bits with rank
 and select, for $m$ bits.
@@ -677,7 +701,7 @@ and select, for $m$ bits.
 | `RankSelect`, `LazyRankSelect` | 25% for the rank, 9.4% to 18.8% for the select of each value | $O( 1 )$, one entry and one word | $O( 1 )$ when the bits are spread evenly, $O( \log( m / 256 ) )$ in a sparse group |
 | `CompactRankSelect` | 3.125%, and less than 0.8% for the select of each value | $O( 1 )$, one entry and the 8 words of a line | $O( 1 )$ when the bits are spread evenly, $O( \log( m / 4096 ) )$ in the worst case |
 | `InterleavedRankSelect` | 3.125% inside the lines, and less than 1.2% for the select of each value | $O( 1 )$, one line | $O( 1 )$ when the bits are spread evenly, the lines between two samples in the worst case |
-| `TinyRankSelect` | 0.78125% for the rank, and a few hundredths of a percent for the select of each value when the bits are spread evenly (at most (22.9) in the worst case) | $O( 1 )$, one entry and up to the 4 lines of a block | $O( 1 )$ in the worst case, at most 5 fields of the tree and 4 steps of a binary search on the entries |
+| `TinyRankSelect` (deprecated) | 0.78125% for the rank, and a few hundredths of a percent for the select of each value when the bits are spread evenly (at most (22.9) in the worst case) | $O( 1 )$, one entry and up to the 4 lines of a block | $O( 1 )$ in the worst case, at most 5 fields of the tree and 4 steps of a binary search on the entries |
 | `RRRBitVector` | the whole vector in $m H_0( B ) + 0.175 m$ bits | $O( 32 + b )$, blocks of $b = 63$ bits | $O( \log( m / 2016 ) + 32 + b )$ |
 
 ## 22.5 Compressed vectors of bits {#sec-22-5}
@@ -1774,8 +1798,9 @@ blocks below the size of a top block, which then holds whole chunks, or a
 multiple of it above; a top block that does not start a chunk lies in one,
 which writes its count. We write the size of the chunks and the copy and the
 count of their words once for both directories, and the entry of a block (or of
-a superblock) once for the sequential and the parallel construction of each. We
-build the inventories of select in two passes over the chunks: the first finds
+a superblock) once for the sequential and the parallel construction of each.
+The inventories of select, which the sequential scan fills in its pass, are
+built in two passes over the chunks: the first finds
 the places of the first bit of each group, and the second the offsets of the
 sampled bits from the place of their group, each sample found from the entry of
 its block by a select in a word. In all, the work is $O( m / 64 )$ words, as in
@@ -2452,7 +2477,9 @@ class BasicTinyRankSelect
  const_iterator begin( void ) const;
  const_iterator end( void ) const;
  };
-using TinyRankSelect = BasicTinyRankSelect<>;
+template< unsigned L0 = 2048 >
+using BasicTinyRankSelect = detail::BasicTinyRankSelect< L0 >;
+using TinyRankSelect = detail::BasicTinyRankSelect<>;
 ```
 
 `WaveletMatrix.h` ([§22.6](22-succinct.md#sec-22-6)).

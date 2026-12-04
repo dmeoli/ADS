@@ -34,8 +34,11 @@
  *   sdsl-lite, 10^5 queries a cell, and the building;
  * - dac: access to n integers of variable length (geometric of mean 100,
  *   one in 64 a thousand times larger) by the directly addressable codes
- *   (at most 3 levels, at most 2, with no bound, of 8 bits), against the
- *   dac_vector of sdsl-lite, and the building;
+ *   (at most 3 levels, at most 2, with no bound, of 4 and of 8 bits),
+ *   against the dac_vector of sdsl-lite with 4 and 8 bits a level, and the
+ *   building (sdsl-lite 3 has no dac_vector_dp, the widths of the dynamic
+ *   program, so the default of ADS meets the fixed widths nearest to its
+ *   space, and each fixed width of ADS the same width of sdsl-lite);
  * - space: the bits of each structure per bit (per item for Elias-Fano and
  *   the wavelet matrix), in the column of the time, so that the ratios of
  *   bench/summary.py read the same way (above 1 when ADS is smaller).
@@ -1227,13 +1230,15 @@ void dacs( std::size_t n , int r , unsigned seed )
     } ,
    []( const D & s , std::uint64_t i ) { return( s.access( i ) ); } ,
    [ nn ]( const D & s ) { return( double( s.sizeInBits() ) / nn ); } , r );
- dac(
-   X , I , "ADS::DirectAccessCodes b=8" ,
-   []( const std::vector< std::uint64_t > & X ) {
-    return( std::make_unique< D >( X , 8 ) );
-    } ,
-   []( const D & s , std::uint64_t i ) { return( s.access( i ) ); } ,
-   [ nn ]( const D & s ) { return( double( s.sizeInBits() ) / nn ); } , r );
+ // the fixed widths of the dac_vector of sdsl-lite, level by level
+ for( const int b : { 4 , 8 } )
+  dac(
+    X , I , "ADS::DirectAccessCodes b=" + std::to_string( b ) ,
+    [ b ]( const std::vector< std::uint64_t > & X ) {
+     return( std::make_unique< D >( X , b ) );
+     } ,
+    []( const D & s , std::uint64_t i ) { return( s.access( i ) ); } ,
+    [ nn ]( const D & s ) { return( double( s.sizeInBits() ) / nn ); } , r );
 #endif
 #ifdef ADS_HAS_SDSL
  auto sdslDac = [ & ]< class T >( const char * who , T * ) {

@@ -2142,6 +2142,27 @@ after the visit, which they therefore do not disturb. Building $B$ and the
 counts $r_j$ costs $O( | E | + N / 64 )$, and each place $O( 1 )$.
 $\square$
 
+The index is also an observer of the typed modifications of
+[§1.13](01-introduction.md#sec-1-13), opt-in: attached to a structure whose
+handles are the positions of its items, e.g., an `ObservableArray` of pointers
+([§1.15.1](01-introduction.md#sec-1-15-1)), it follows the vector with no code
+between the two. `BulkErased` of the positions $E$, which `erase_bulk( E )` of
+the array sends, is `renumber( E )`, on a copy of $E$ sorted and with no
+repetition when $E$ is not strictly increasing; `Inserted` and `Assigned` of a
+pointer at the position $h$ insert it at $h$; `Erased`, and the pointer before
+an `Assigned`, remove the pointer only if it is still at $h$; and `Cleared`
+empties the index. The last rule keeps the index exact under the net events of
+a batch, whose handles come in the order of their first events rather than in
+that of the changes: if a pointer leaves the position $h$ for $h'$ within a
+run, the insertion at $h'$ may come before or after the removal at $h$, and in
+both orders the pointer ends at $h'$, since the removal finds it at $h' 
+eq
+h$ or is followed by the insertion. `Rebuilt` carries no position, so that
+after `assign()` of the array the index is built again by its own `assign()`.
+An erasure must not throw, and the scratch of `renumber()` comes from the
+allocator; hence, a failure of the memory there ends the program. An index that
+is not attached runs none of this code.
+
 We declare `PositionIndex` as follows.
 
 ```cpp
@@ -2168,6 +2189,18 @@ class PositionIndex
  template< class F >
  void forEach( F && f ) const;
  void swap( PositionIndex & o ) noexcept;
+ template< std::integral P >
+ void on( const mod::BulkErased< P > & e ) noexcept;
+ template< std::integral P , class K , class V >
+  requires std::convertible_to< V , const T * >
+ void on( const mod::Inserted< P , K , V > & e );
+ template< std::integral P , class K , class V >
+  requires std::convertible_to< V , const T * >
+ void on( const mod::Erased< P , K , V > & e ) noexcept;
+ template< std::integral P , class V >
+  requires std::convertible_to< V , const T * >
+ void on( const mod::Assigned< P , V > & e );
+ void on( const mod::Cleared & ) noexcept;
  };
 ```
 

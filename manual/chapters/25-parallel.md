@@ -322,7 +322,11 @@ class ThreadPool
 where $p = 0$ stands for the hardware threads of the machine, and `spin`
 and `maxSpin` are the least and the most time, in nanoseconds, during
 which an idle thread looks for work before it sleeps (`ThreadPool( p , 0 ,
-0 )` has workers that sleep at once).
+0 )` has workers that sleep at once). A constructor that cannot start one of
+its threads (e.g., when their stacks exceed a limit of the address space)
+stops and joins those it has started, and then throws the exception of
+`std::thread`, so that the caller sees the failure and no thread outlives
+the pool.
 
 <span id="alg-25-2"></span>**Algorithm 25.2.** The `bulk()` of `ThreadPool`:
 a job of tokens on the deques of Chase and Lev.
@@ -1048,12 +1052,18 @@ counting sort by blocks.
 significant digit ([Algorithm 25.13](25-parallel.md#alg-25-13)). Each level
 distributes the items into a buffer by the counting sort on the top 8 of the
 $b$ bits left, and then sorts each bucket on the bits below: the buckets of
-fewer than $\max\{ 2^{14} , n / p \}$ items each on one thread (by the LSD
-radix sort of `radixSortBy()`, [chapter 12](12-sort.md#ch-12), or by insertion
-below 33 items), the others on all the threads. Since the levels swap the
-roles of the vector and of the buffer, an item moves once per level and at most
-once more at the end, against the two moves per level of a distribution
-followed by a copy back. ParlayLib sorts the integers by a radix sort of the
+fewer than $\max\{ 2^{14} , n / p \}$ items each on one thread (by the passes
+of the LSD radix sort of [chapter 12](12-sort.md#ch-12), or by insertion below
+33 items), the others on all the threads. Since the levels swap the roles of
+the vector and of the buffer, an item moves once per level and at most once
+more at the end, against the two moves per level of a distribution followed by
+a copy back; the passes of a bucket on one thread go back and forth between
+its part of the vector and its part of the buffer, only on the bytes in which
+its keys differ, so that a bucket takes no buffer of its own. The buffer is
+left uninitialized, and its pages are first touched by the threads of the
+first distribution: zeroed on the calling thread, a buffer of $n$ items would
+make a sequential sweep of the order of a whole pass, which no number of
+threads shortens. ParlayLib sorts the integers by a radix sort of the
 same kind, top-down, whose "small" buckets are sorted on one thread each.
 
 <span id="alg-25-13"></span>**Algorithm 25.13.** The parallel radix sort
@@ -1442,36 +1452,39 @@ the tree beyond the noise of the machine.
 ## 25.8 Products of matrices {#sec-25-8}
 
 `ParallelNumeric.h` computes the products by a vector of the sparse matrices
-`CsrMatrix` and `SellMatrix`, and the product of dense matrices of `gemm()`,
-with the results of the sequential products bit for bit: each entry of the
-output is computed by the same sequential code, with the same order of the
-sums, by one thread. Consider a `CsrMatrix` (or a `BasicCsrMatrix` of any
-types of values and indices) of $m$ rows and $\mathit{nnz}$
-nonzeros, with $\mathit{start}( i )$ the first nonzero of the row $i$. A row
-costs its nonzeros plus the store of its sum, and therefore the rows before
-$i$ cost $i + \mathit{start}( i )$, which grows with $i$. Hence, the rows
-are cut into $B = \min\{ 4 p , m \}$ parts of equal $m + \mathit{nnz}$, each
-bound found by a binary search on that quantity, and each part is multiplied
-on one thread ([Algorithm 25.20](25-parallel.md#alg-25-20)). These bounds
-are the diagonals of the merge path of [Merrill and Garland
+`CsrMatrix` and `SellMatrix`, and the product of dense matrices of `gemm()`, by
+default with the results of the sequential products bit for bit: each entry of
+the output is computed by the same sequential code, with the same order of the
+sums, by one thread. Consider a `CsrMatrix` (or a `BasicCsrMatrix` of any types
+of values and indices) of $m$ rows and $\mathit{nnz}$ nonzeros, with
+$\mathit{start}( i )$ the first nonzero of the row $i$. A row costs its
+nonzeros plus the store of its sum, and therefore the rows before $i$ cost $i +
+\mathit{start}( i )$, which grows with $i$. Hence, the rows are cut into $B =
+\min\{ 4 p , m \}$ parts of equal $m + \mathit{nnz}$, each bound found by a
+binary search on that quantity, and each part is multiplied on one thread
+([Algorithm 25.20](25-parallel.md#alg-25-20)). These bounds are the diagonals
+of the merge path of [Merrill and Garland
 2016b](Z-bibliography.md#ref-merrill2016b), applied to whole rows.
 
 The products are declared as
 
 ```cpp
 // declarations of <ADS/parallel/ParallelNumeric.h>
+enum class SpmvSplit { rows , merge };
 template< Executor E , class T , std::integral I , std::integral P >
 void multiply( E & ex , const BasicCsrMatrix< T , I , P > & A , const T * x ,
-               T * y );
+               T * y , SpmvSplit how = SpmvSplit::rows );
 template< Executor E , class T , std::integral I , std::integral P >
 std::vector< T > multiply( E & ex , const BasicCsrMatrix< T , I , P > & A ,
-                           const std::vector< T > & x );
+                           const std::vector< T > & x ,
+                           SpmvSplit how = SpmvSplit::rows );
 template< Executor E , std::size_t C >
 void multiply( E & ex , const SellMatrix< C > & A , const double * x ,
-               double * y );
+               double * y , SpmvSplit how = SpmvSplit::rows );
 template< Executor E , std::size_t C >
 std::vector< double > multiply( E & ex , const SellMatrix< C > & A ,
-                                const std::vector< double > & x );
+                                const std::vector< double > & x ,
+                                SpmvSplit how = SpmvSplit::rows );
 template< Executor E , class T >
 void gemm( E & ex , std::size_t m , std::size_t n , std::size_t k , T alpha ,
            const T * A , std::size_t lda , const T * B , std::size_t ldb ,
@@ -1483,10 +1496,13 @@ DenseMatrix< T > multiply( E & ex , const DenseMatrix< T > & A ,
 ```
 
 <span id="alg-25-20"></span>**Algorithm 25.20.** The product of a sparse
-matrix by rows by a vector, in place and as a new vector, and the same for a
-matrix by chunks of $C$ rows.
+matrix by rows by a vector, by whole rows and on the merge path of [Merrill
+and Garland 2016b](Z-bibliography.md#ref-merrill2016b), in place and as a new
+vector, and the same for a matrix by chunks of $C$ rows.
 
 --8<-- "generated/ParallelNumeric-multiply.pseudo.md"
+
+--8<-- "generated/ParallelNumeric-multiplyMerge.pseudo.md"
 
 --8<-- "generated/ParallelNumeric-multiply-2.pseudo.md"
 
@@ -1494,12 +1510,16 @@ matrix by chunks of $C$ rows.
 
 --8<-- "generated/ParallelNumeric-multiply-4.pseudo.md"
 
-<span id="lem-25-15"></span>**Lemma 25.15.** *Each part of the product of a
-`CsrMatrix` costs less than $( m + \mathit{nnz} ) / B + 1 + \ell$, where
-$\ell$ is the largest number of nonzeros of a row.*
+<span id="lem-25-15"></span>**Lemma 25.15.** *(i) Each part of the product of
+a `CsrMatrix` by whole rows costs less than $( m + \mathit{nnz} ) / B + 1 +
+\ell$, where $\ell$ is the largest number of nonzeros of a row. (ii) On the
+merge path, each part costs at most $\lceil ( m + \mathit{nnz} ) / B \rceil$
+steps, and after the fix-up of the carries each $y[ i ]$ is the sum of the
+products of the row $i$, each taken once.*
 
-*Proof.* Let $\phi( i ) = i + \mathit{start}( i )$, $T = m + \mathit{nnz}$ and
-$t_q = \lfloor q T / B \rfloor$, and let the part $q$ be the rows $[ r_0 , r_1
+*Proof.* (i) Let $\phi( i ) = i + \mathit{start}( i )$, $T = m +
+\mathit{nnz}$ and $t_q = \lfloor q T / B \rfloor$, and let the part $q$ be the
+rows $[ r_0 , r_1
 )$, nonempty (an empty part costs nothing). Here the binary searches give the
 first rows with $\phi \ge t_q$ and $\phi \ge t_{q + 1}$, whence $\phi( r_0 )
 \ge t_q$ and $\phi( r_1 - 1 ) \le t_{q + 1} - 1$, the values being integers.
@@ -1507,13 +1527,47 @@ Hence the cost of the part is $\phi( r_1 ) - \phi( r_0 )$, where $\phi( r_1 ) =
 \phi( r_1 - 1 ) + 1 + \ell_{r_1 - 1}$, $\ell_i$ the nonzeros of the row $i$;
 hence it is at most $t_{q + 1} - t_q + \ell \le \lceil T / B \rceil + \ell < T
 / B +
-1 + \ell$. $\square$
+1 + \ell$.
 
-A row is never split among threads, which would change the order of its sums; a
-row longer than a part thus forms a part with no other row, and usually only a
-matrix with a few rows holding most of the nonzeros is unbalanced. A
-`SellMatrix` is cut in the same way, its chunks of $C$ rows taking the place of
-the rows and their places, padding included, that of the nonzeros. Note that
+(ii) The point of the diagonal $t$ is $( i , t - i )$ for the number $i$ of
+the ends of rows among the first $t$ steps of the path; since
+$\mathit{start}( i' + 1 ) + i' + 1$ grows with $i'$, the end of the row
+$i'$ is among them if and only if $\mathit{start}( i' + 1 ) \le t - i' -
+1$, which the binary search tests. The part $q$ takes the steps from $t_q$
+to $t_{q + 1}$, i.e., $t_{q + 1} - t_q \le \lceil T / B \rceil$ of them,
+and the parts take each step once. A nonzero of the row $i$ is added
+either to the sum that the part ending the row $i$ stores in $y[ i ]$, or
+to the carry of a part that stops inside the row $i$ and is added to
+$y[ i ]$ by the fix-up, which runs after all the parts; hence each nonzero
+is counted once. $\square$
+
+By default a row is never split among threads, which would change the order of
+its sums; a row longer than a part thus forms a part with no other row, and a
+matrix with a few rows holding most of the nonzeros (e.g., one whose lengths of
+the rows follow a power law, as the degrees of many graphs do) is unbalanced by
+the term $\ell$ of the lemma. With `SpmvSplit::merge` the product is instead
+the merge-based one of [Merrill and Garland
+2016b](Z-bibliography.md#ref-merrill2016b). The path merges the $m$ ends of the
+rows with the $\mathit{nnz}$ nonzeros, a step being a nonzero or the store of
+the sum of a row, and the part $q$ is the stretch between its diagonals $t_q$
+and $t_{q + 1}$, whose points $( i , t - i )$ are found by a binary search on
+$i$ (the largest $i$ with $\mathit{start}( i ) \le t - i$, so that the end of a
+row comes before the nonzeros of the next one). A thread stores the sums of
+the rows that end in its stretch, the first possibly begun by the threads
+before it, and keeps the partial sum of the row where its stretch stops, its
+*carry*; after all the threads, the carries are added to their rows in the
+order of the parts. Each part then costs at most $\lceil T / B \rceil$ steps
+whatever the lengths of the rows, at the price of $2 B$ binary searches of
+$O( \log m )$ steps and $B$ additions; the sums of the rows split are formed
+in another order, and they equal those of the sequential product up to the
+rounding (exactly, e.g., on integers). A `SellMatrix` is cut in the same ways,
+its chunks of $C$ rows taking the place of the rows and their columns of $C$
+places, padding included, that of the nonzeros; on the merge path a carry is
+the $C$ sums of the chunk where a part stops, added to the rows of its lanes.
+Of course, the merge path pays off only on skewed matrices, since on rows of
+nearly equal lengths the two partitions differ by at most a row per part; we
+keep the bitwise result as the default, and we leave the choice to the
+benchmarks of the appendix on the benchmarks. Note that
 the product moves $12 \mathit{nnz} + 8 ( m + n )$ bytes (a value of 8 bytes and
 a column of 4 per nonzero, and the vectors $x$ and $y$) for $2 \mathit{nnz}$
 operations. It is thus bound by the bandwidth of the memory, and $p$ threads
@@ -1556,10 +1610,18 @@ and a node of $L_\ell$ is at distance $\ell$ from $s$.
 `StaticGraph` by (25.7) in either of two directions ([Beamer, Asanović and
 Patterson 2012](Z-bibliography.md#ref-beamer2012)). From the top down, the
 nodes of the frontier $L_\ell$ claim their neighbors not yet reached, by a
-compare-and-swap of the distance from $-1$ to $\ell + 1$. Then the nodes
-claimed by the blocks of the frontier are gathered into the next frontier,
-each block keeping in a vector of its own the nodes that it claimed and the
-sum of their degrees, which gives $m_f$ for the next level.
+compare-and-swap of the distance to $\ell + 1$. A node not yet reached holds
+$-1$ minus its degree, as the parents of the visit of Beamer, Asanović and
+Patterson, so that the thread whose compare-and-swap succeeds reads the degree
+of the node from the word it replaced and adds it to $m_f$, the arcs out of
+the next frontier, with no read of the offsets of the node (a second miss of
+the cache for each node claimed); a last loop sets these words back to $-1$.
+The frontiers are windows of one queue of $n$ nodes, since each node enters it
+once at most, and a block of the loop on a frontier stages the nodes it claims
+in a buffer of its own of 512 nodes, which it moves to the end of the queue by
+one fetch-and-add on its length when the buffer fills and when the block ends
+(the queue buffers of the GAP benchmark suite). The order of the next frontier
+thus depends on the threads, but its set does not, nor do the distances.
 
 From the bottom up, each node not yet reached looks among the arcs into it
 for one whose tail is in the frontier, kept as a bitmap, and stops at the
@@ -1571,7 +1633,17 @@ the frontier shrinks below $n / \beta$, $\beta = 18$ ([Algorithm
 25.22](25-parallel.md#alg-25-22)). From the bottom up, a step reads the arcs
 into each node, i.e., those of $g$ if it is unoriented and those of its
 transpose `gt` if it is oriented; with no transpose an oriented graph is
-visited from the top down only.
+visited from the top down only. Each block of the loop from the bottom up owns
+16 words of the bitmap of the next frontier (1024 nodes), which it builds in a
+register and writes once, so that the bitmap is never cleared and no two
+blocks share a word. The queue and the two bitmaps are taken from the room
+that the parallel algorithms keep between their calls (`Scratch.h`), so that
+a level allocates nothing and a visit that follows another one finds their
+pages already in memory. Finally, the loops cut a frontier into blocks of 64
+nodes and the bitmap into blocks of 1024 nodes, up to 4096 blocks (rather than
+the 64 of the loops on uniform work, cf. [§25.6](25-parallel.md#sec-25-6)), so
+that the dynamic schedule balances the degrees, and the first hits of the
+steps from the bottom up, on many threads.
 
 The two algorithms on graphs are declared as
 
@@ -1582,22 +1654,33 @@ std::vector< int >
 bfsDistances( E & ex , const StaticGraph< W , AL > & g , int s ,
               const StaticGraph< W , AL > * gt = nullptr );
 template< Executor E , class W , ArcLayout AL >
+std::size_t bfsInsertArcs( E & ex , const StaticGraph< W , AL > & g ,
+                           std::span< const std::pair< int , int > > added ,
+                           std::vector< int > & d );
+template< Executor E , class W , ArcLayout AL >
 std::vector< int >
 connectedComponents( E & ex , const StaticGraph< W , AL > & g );
 ```
 
 <span id="alg-25-22"></span>**Algorithm 25.22.** The visit in breadth that
 optimizes its direction ([Beamer, Asanović and Patterson
-2012](Z-bibliography.md#ref-beamer2012)).
+2012](Z-bibliography.md#ref-beamer2012)), and the distances brought up to date
+after the insertion of arcs.
 
 --8<-- "generated/ParallelGraph-bfsDistances.pseudo.md"
+
+--8<-- "generated/ParallelGraph-bfsInsertArcs.pseudo.md"
 
 <span id="lem-25-16"></span>**Lemma 25.16.** *Both directions build the
 level $L_{\ell + 1}$ of (25.7), whatever the order of the threads; hence
 `bfsDistances()` gives the distances of the sequential visit. With $k$
-steps from the bottom up its work is $O( ( n + m ) ( 1 + k ) )$, and its
-depth is $O( D \log n )$ on a graph of eccentricity $D$ from $s$, but for
-the depth of the claims of a node of large degree.*
+steps from the bottom up its work is $O( ( n + m ) ( 1 + k ) )$, and it runs
+$O( D )$ parallel loops on a graph of eccentricity $D$ from $s$, each as deep
+as its largest block. Moreover, if $d$ holds the distances from $s$ in $g$
+without the arcs of $A$, `bfsInsertArcs( ex , g , A , d )` leaves in $d$ the
+distances from $s$ in $g$, with work $O( |A| \log n + \sum_v
+\deg( v ) )$ over the nodes $v$ whose distance falls, each counted once per
+fall.*
 
 *Proof.* From the top down, a node $v$ not yet reached with a neighbor in
 $L_\ell$ is claimed by some arc, since the claims fail only on the nodes
@@ -1610,16 +1693,45 @@ frontier, and the arcs out of it are read once, at that step; the steps from
 the top down thus read $O( n + m )$ in all. A step from the bottom up scans all
 the $n$ nodes and reads at most all the $m$ arcs into them, hence $O( n + m )$
 each and $O( ( n + m ) k )$ for $k$ of them. There are at most $D + 1$ levels,
-and each step is a parallel loop over the frontier or over the nodes, followed
-by the gathering of the blocks, a prefix sum of depth $O( \log n )$; the loop
-over the arcs of one node runs on one thread, whence the proviso on the
-degrees. $\square$
+and each step is one parallel loop over the frontier or over the words of the
+bitmap, whose blocks append to the queue in any order. As to the insertions,
+the distances only fall, and the falls the algorithm makes are bounds that
+some path of $g$ attains, since a seed takes $d[ u ] + 1$ over an arc $( u , v
+)$ of $g$ and a claim $\ell + 1$ over an arc out of a node at distance $\ell$.
+Conversely, let $P$ be a shortest path from $s$ to $v$ in $g$ shorter than
+$d[ v ]$, and let $( u , w )$ be its first arc of $A$. The part of $P$ up to
+$u$ lies in $g$ without $A$, hence $d[ u ]$ is its length, and the seed of
+$( u , w )$ lowers $w$ to its distance in $g$ unless $w$ already has it. Every
+later node $x$ of $P$, with predecessor $y$, then gets its distance in $g$: if
+the distance of $y$ fell, $y$ enters the frontier of its level and claims its
+arcs, those of $A$ included; otherwise either $( y , x )$ is in $A$ and its
+seed lowers $x$, or it is an arc of $g$ without $A$ and $d[ x ] \le d[ y ] + 1$
+already. A node lowered to a level larger than its final one is skipped at
+that level, since its distance is no longer that level, and a compare-and-swap
+that lowers a node to $\ell + 1$ succeeds once at most, so that a node enters
+a frontier once per fall; the radix sort of the seeds by their levels costs
+$O( |A| \log n )$ at most. The loop over the arcs of one node runs on one
+thread, whence the depth of a block. $\square$
 
 The two directions thus differ in the arcs they read: from the top down the
 arcs out of the frontier, and from the bottom up those into the nodes not
 yet reached, up to their first hit; the thresholds $\alpha$ and $\beta$
 keep $k$ to the few large levels where these steps read fewer arcs than the
 top down would.
+
+The insertions are the decreases of [Ramalingam and Reps
+1996](Z-bibliography.md#ref-ramalingam1996) with unit weights, in the batch
+form of [Bauer and Wagner 2009](Z-bibliography.md#ref-bauer2009): the
+priority queue of the sequential repair becomes the levels, since a unit
+weight lowers a node to the next level only. The function is a warm start
+that a program opts into, which keeps $d$ between two calls: the visit from
+scratch keeps no state for it, and costs the same whether or not it is ever
+called. A deletion instead raises the distances of the subtree of the visit
+that it cuts, which the visits from the top down cannot repair with
+compare-and-swaps that only lower; we leave it to a visit from scratch, and
+the sequential `ShortestPathsObserver` of `Reoptimization.h`
+([§14.13.2](14-graph.md#sec-14-13-2)) repairs both kinds on the graphs that
+change in place.
 
 **The connected components.** `connectedComponents( ex , g )` labels each node
 with the least node of its component, on the concurrent union-find of the
@@ -1768,7 +1880,14 @@ Afforest, rooted by the tour of Euler, and the 2-edge-connected components.
 --8<-- "generated/ParallelBiconnectivity-twoEdgeConnectedComponents.pseudo.md"
 
 The work is $O( n + m )$ expected, with the sparse table of the $n / 64$ blocks
-built on one thread in $O( ( n / 64 ) \log n )$. The depth is that of the hooks
+built on one thread in $O( ( n / 64 ) \log n )$. The arrays that do not leave
+the function (those of the forest, of the tour and of the tags, about twenty of
+$n$ or $2 n$ words) are allocated with no initialization and filled by
+parallel loops, and so are the parents of the union-finds, so that the
+threads, not the caller alone, write their pages first (and the kernel
+clears them as they fault in); an array cleared by the caller, at about one
+page fault for every 4 KB, would add $\Theta( n )$ time on one thread to every
+run, whatever the threads. The depth is that of the hooks
 of Afforest and of the walks of the ruling set (whose longest walk has $O( \log
 n )$ arcs with high probability), but for the loops over the arcs of a node of
 large degree, which run on one thread. Each arc of $G$ is read up to four times
@@ -1922,10 +2041,11 @@ template< class I = std::uint32_t , Executor E >
 std::vector< I > suffixArray( E & ex , std::string_view T );
 ```
 
-On one thread, or below $2^{15}$ symbols, the function is the sequential
-`suffixArray< I >( T )` of [§15.5.2](15-string.md#sec-15-5-2). Also, it takes
-indices of 32 bits up to $2^{32} - 2$ symbols, where SA-IS on signed integers
-stops at $2^{31} - 2$.
+Below `suffixDoublingThreads` threads (16), or below $2^{15}$ symbols, the
+function is the sequential `suffixArray< I >( T )` of
+[§15.5.2](15-string.md#sec-15-5-2), for the reasons given at the end of this
+section. Also, it takes indices of 32 bits up to $2^{32} - 2$ symbols, where
+SA-IS on signed integers stops at $2^{31} - 2$.
 
 <span id="alg-25-26"></span>**Algorithm 25.26.** The parallel suffix array by
 the prefix doubling with discarding.
@@ -1964,17 +2084,65 @@ unique and therefore the same on all the executors. $\square$
 Each round costs $O( n )$ work on the live segments plus their sorts, i.e., $O(
 n \log n )$ in the worst case, and usually much less, since on most texts the
 suffixes drop out early; the depth is that of $O( \log n )$ rounds of sorts and
-scans. We expect (and the benchmark `parallel`, with `-b sa`, is there to check
-it) the doubling to beat the suffix array of ParlayLib by the packing of the
-alphabet and by the radix sorts. On texts with few repeats and on a few
-threads, libsais on OpenMP, linear and engineered for that case, may well stay
-ahead; the prefix doubling should then gain on it as the threads grow, since
-its sorts have no sequential scan. Its price is, rather, the memory, which
-peaks during the sort of the first round, with the pairs of the keys and of the
-suffixes and the buffer of their sort: $36 n$ bytes with indices of 32 bits and
-$40 n$ with 64. In the later rounds $\mathit{SA}$, $R$, $K$ and the buffer take
-$24 n$ and $48 n$ bytes, against the $4 n$ or $8 n$ bytes of SA-IS besides the
-text.
+scans. The memory peaks during the sort of the first round, with the pairs of
+the keys and of the suffixes and the buffer of their sort: $36 n$ bytes with
+indices of 32 bits and $40 n$ with 64. In the later rounds $\mathit{SA}$, $R$,
+$K$ and the buffer take $24 n$ and $48 n$ bytes, against the $4 n$ or $8 n$
+bytes of SA-IS besides the text.
+
+**Where the time goes.** The bound on the work hides two costs that decide
+whether the doubling gains from its threads. The first is a matter of memory
+traffic: the first round sorts items of 16 bytes by keys of $w b$ bits, and
+the radix sort moves each item once per byte in which the keys differ (up to
+8 times on a text of 4 letters, whose codes of 3 bits fill 63 bits), after
+which each round reads at random the rank of each suffix still tied; SA-IS,
+instead, reads and writes each entry of $\mathit{SA}$ in the two scans of its
+induction and in a reduced problem of at most half the size. The doubling
+therefore does several times the work of SA-IS, and needs about as many
+threads as it makes passes to catch up with SA-IS on one thread. The second
+cost is a sequential part that does not shrink with $p$: the arrays of $n$
+items that a round allocates (the words of the first round, the ranks, the
+keys, the buffer of the radix sort, the starts of the runs), if zeroed on the
+calling thread as a `std::vector` is, make a sweep over some 70 bytes per
+symbol and take the faults of all their pages on one thread, which is of the
+order of the whole first round on many threads and bounds the speedup by the
+law of Amdahl. In `ParallelText.h` these arrays are left uninitialized, so that
+the threads that first write them also fault their pages in (on a machine of
+two sockets, the pages are then spread over the memory of both), the buckets
+of the radix sort are sorted between the vector and the buffer it already has
+([§25.6](25-parallel.md#sec-25-6)), with no buffer of their own, and the
+segments are found by a pack of the starts of the runs of at least two places,
+with no array of all the runs. The rounds are few on most texts, since a
+round doubles the prefixes compared and the suffixes still tied after $h$
+symbols are those that repeat for $h$ symbols: on a text with no long
+repeats one or two rounds suffice, and the rounds past these sort only the
+segments of the repeats.
+
+**The choice by the threads.** On few threads the first cost decides, and the
+sequential SA-IS is the faster of the two; the doubling is the choice only
+from `suffixDoublingThreads` threads, a threshold that the benchmark
+`parallel` with `-b sa` checks, since it runs the doubling alone in a row of
+its own at every number of threads. The constructions in parallel by induced
+sorting keep the order of the scans and share each of their steps: libsais of
+Grebnov, on OpenMP, cuts a scan into blocks of filled entries (the slots of a
+block are written before the scan reaches them, so that no step of the block
+induces into it), each thread reads the symbols of its part of a block and
+counts its buckets, the counts are summed in the order of the threads, and the
+threads then write their entries in parallel; the steps are thus shared at
+the price of two barriers per block and of a part of the work that stays
+sequential, and the parallel SA-IS of [Lao, Nong, Chan and Xie
+2018](Z-bibliography.md#ref-lao2018) and the parallel DivSufSort of [Labeit,
+Shun and Blelloch 2017](Z-bibliography.md#ref-labeit2017) share the work in the
+same way, the latter by sorting the sample of the B$^*$-suffixes in parallel
+and inducing the rest. Their speedup is bounded by the induction, which
+remains a scan in a fixed order, while the doubling has no sequential scan and
+keeps its speedup as the threads grow, which is why the two are chosen by the
+number of threads. [Kärkkäinen, Kempa and Puglisi
+2015](Z-bibliography.md#ref-karkkainen2015) split the text into blocks
+sorted independently and merged, which suits the external memory more than a
+machine whose memory holds the text; the comparison of [Bahne et al.
+2019](Z-bibliography.md#ref-bahne2019) runs the sequential and parallel
+constructions on the same texts.
 
 ## 25.10 Deterministic reservations {#sec-25-10}
 
@@ -2457,7 +2625,7 @@ whether a push may refuse messages, and the memory for $p$ workers.
 | Family | Push | Drain | Bounded | Memory |
 |---|---|---|---|---|
 | `LockedChannels` | a lock, $k$ copies, a store of the size | a load of the size; if not 0, a lock and a swap of two vectors, then $k$ calls | no | the messages |
-| `InboxChannels` | a vector of $k$ copies, a cell, one compare-and-swap | one exchange, the list of the batches reversed, $k$ calls | no | the messages, a cell and a vector per batch |
+| `InboxChannels` | a vector of $k$ copies, one place of the lane of the thread, one store of its count | the lanes of the senders in turn, a load of the count each, $k$ calls | no | the messages, a vector per batch, a lane per sending thread |
 | `LaneChannels` | $k$ stores with release, no read-modify-write | the $p$ lanes in turn, a read of the count per block, $k$ calls | no | $p^2$ lanes of blocks |
 | `MeshChannels` | $k$ copies, one store of a tail | the $p$ queues of the worker, a load of a tail and a store of a head each, $k$ calls | yes, $c$ per pair | $p^2 c$ places |
 
@@ -2501,8 +2669,8 @@ family to the worker $i$, with `tryPush( to , m )`, `drain( f )` and
 executor specializes it.
 
 <span id="alg-25-34"></span>**Algorithm 25.34.** The push and the drain of
-the four families: under a lock, on a stack of Treiber, on lanes, and on the
-mesh.
+the four families: under a lock, on an inbox of lanes per thread, on lanes
+per sender, and on the mesh.
 
 --8<-- "generated/Channels-LockedChannels-tryPush.pseudo.md"
 
@@ -2530,20 +2698,21 @@ a drain returns the number of its calls of $f$; (iii) the messages of one
 sender to one receiver reach $f$ in the order in which they were pushed.*
 
 *Proof.* In `LockedChannels` a push appends the batch to the vector of the
-inbox under its lock, and a drain swaps that vector with an empty one under
-the same lock; the lock orders the two, and hence each message is either in
-the vector swapped out, once, or left for a later drain, and the appends of
-one sender are in the order of its pushes. In `InboxChannels` a batch is one
-cell of a stack of Treiber, taken whole by an exchange
-([Lemma 24.3](24-concurrent.md#lem-24-3)), and a drain calls $f$ on the
-batches of each sender in the order of their pushes and on the messages of a
-batch in their order. In `LaneChannels` the sender pushes into its own lane of
-the `MPSCQueue` of the receiver, a queue of one producer and one consumer
+inbox under its lock, and a drain swaps that vector with an empty one under the
+same lock; the lock orders the two, and hence each message is either in the
+vector swapped out, once, or left for a later drain, and the appends of one
+sender are in the order of its pushes. In `InboxChannels` a batch is one
+message of the lane of the sending thread in the `MPSCInbox` of the receiver,
+which the take returns once and in the order of sending ([Lemma
+24.3](24-concurrent.md#lem-24-3)), and a drain calls $f$ on the batches of each
+sender in that order and on the messages of a batch in their order. In
+`LaneChannels` the sender pushes into its own lane of the `MPSCQueue` of the
+receiver, a queue of one producer and one consumer
 ([§24.3](24-concurrent.md#sec-24-3)), and in `MeshChannels` into the
-`SPSCQueue` of the pair, by `pushMany()`, which writes the first
-$\min\{ | m | , \text{room} \}$ messages and publishes them by one store of
-the tail; in both, [Lemma 24.1](24-concurrent.md#lem-24-1) gives each message
-to the consumer once, whole and in the order of the pushes. The drain of
+`SPSCQueue` of the pair, by `pushMany()`, which writes the first $\min\{ | m |
+, \text{room} \}$ messages and publishes them by one store of the tail; in
+both, [Lemma 24.1](24-concurrent.md#lem-24-1) gives each message to the
+consumer once, whole and in the order of the pushes. The drain of
 `LaneChannels` pops until the queue is empty, and that of `MeshChannels`
 consumes what each of the $p$ queues of its worker holds when it reads its
 tail. $\square$
@@ -2556,12 +2725,12 @@ build with its `lock_type`, and the only family whose memory does not depend on
 the pairs of workers; a sender meets the owner on the lock, and the senders
 meet each other there. Its drain takes the lock only when the size published
 with release is not 0, and swaps the vector with an empty one, and therefore
-the messages are handled outside the lock. Instead, the stack of [Treiber
-1986](Z-bibliography.md#ref-treiber1986) of `InboxChannels` (an `MPSCInbox`,
-[§24.4](24-concurrent.md#sec-24-4)) makes the push of a batch lock-free, one
-compare-and-swap whatever $k$, and the drain one exchange whatever the number
-of senders, at the price of an allocation per batch. Finally, the lanes of
-`LaneChannels` (an `MPSCQueue` with a lane per sender,
+the messages are handled outside the lock. Instead, `InboxChannels` (an
+`MPSCInbox`, [§24.4](24-concurrent.md#sec-24-4)) makes the push of a batch
+wait-free in the common case, one store of a count whatever $k$ in the lane
+that the inbox keeps for the sending thread, at the price of a vector per
+batch, and its drain reads the count of each lane that ever sent to it.
+Finally, the lanes of `LaneChannels` (an `MPSCQueue` with a lane per sender,
 [§24.3](24-concurrent.md#sec-24-3)) and the mesh of `MeshChannels` give each
 ordered pair of workers a separate queue, as in the farms and in the all-to-all
 of FastFlow ([Aldinucci et al. 2012](Z-bibliography.md#ref-aldinucci2012)). Two
@@ -2584,7 +2753,7 @@ work per message dominates, was a tie. We do not report the figures of that
 comparison here; they belong to the campaign on an idle machine of the
 appendix on the benchmarks. The inboxes under the lock of the executor
 remain the portable choice, whose memory does not grow with $p^2$, and the
-lanes and the stacks of batches remain for the senders that cannot bound
+lanes and the inboxes of batches remain for the senders that cannot bound
 what they push.
 
 ## 25.14 The farm with feedback {#sec-25-14}
@@ -2941,32 +3110,31 @@ depend on how many workers are active at the start, provided each worker
 that has work from the start is among them. $\square$
 
 **Coalescing.** Between two pushes a worker of a search often sends several
-messages for the same key (e.g., the relaxations of one state by its
-neighbors, each with a distance), of which the receiver usually keeps only
-the least. A mailbox of the policy `CoalesceBy< K , M >`, the third parameter
-of the template, merges them in the outbox, before they take a place in the
-channel and a call at the receiver; the default policy, `NoCoalescing`, adds
-no member and no code. `send( me , to , x , merge )` looks up the key
-`K()( x )` in a map `M` of the outbox (by default a `std::unordered_map`,
-which allocates a node per new key, or a `DenseHashMap` or a `FlatHashTable`,
-which do not, by their `try_emplace()` of [§7.6](07-dictionary.md#sec-7-6)),
-which gives the place of the last message of that key sent with a merge since
-the last push. If there is one, `merge( pending , x )` either merges $x$ into
-it and returns true, or returns false; in the second case, as when the key is
-not found, $x$ is appended and becomes the last of its key ([Algorithm
+messages for the same key (e.g., the relaxations of one state by its neighbors,
+each with a distance), of which the receiver usually keeps only the least. A
+mailbox of the policy `CoalesceBy< K , M >`, the third parameter of the
+template, merges them in the outbox, before they take a place in the channel
+and a call at the receiver; the default policy, `NoCoalescing`, adds no member
+and no code. `send( me , to , x , merge )` looks up the key `K()( x )` in a map
+`M` of the outbox (by default a `FlatHashTable`, which allocates no node per
+new key, as a `DenseHashMap` does not, by their `try_emplace()` of
+[§7.6](07-dictionary.md#sec-7-6), or a map of the standard), which gives the
+place of the last message of that key sent with a merge since the last push. If
+there is one, `merge( pending , x )` either merges $x$ into it and returns
+true, or returns false; in the second case, as when the key is not found, $x$
+is appended and becomes the last of its key ([Algorithm
 25.38](25-parallel.md#alg-25-38)). A merge with no result always merges, and
 one probe of the map serves both the search and the update. Note that a push
-that the channel takes $j > 0$ messages of shifts the rest of the outbox by
-$j$ places, and therefore empties the map, while a push of which the channel
-takes no message (the full queue of a mesh) keeps it. Last, `merged( me )`
-counts the messages merged; with `sent( me )` and the messages still in the
-outboxes, it accounts for the calls of `send()`. A plain `send( me , to ,
-x )` of a mailbox that merges closes the run of the key of $x$: by one probe
-of the same map it marks the key closed ($\bot$), and the next message of
-that key sent with a merge is then appended after $x$ (and recorded), so
-that no merge moves a message of the key ahead of $x$; with `NoCoalescing`
-the plain `send()` makes no probe, and its instructions are those it had
-before the policies existed.
+that the channel takes $j > 0$ messages of shifts the rest of the outbox by $j$
+places, and therefore empties the map, while a push of which the channel takes
+no message (the full queue of a mesh) keeps it. Last, `merged( me )` counts the
+messages merged; with `sent( me )` and the messages still in the outboxes, it
+accounts for the calls of `send()`. A plain `send( me , to , x )` of a mailbox
+that merges closes the run of the key of $x$: by one probe of the same map it
+marks the key closed ($\bot$), and the next message of that key sent with a
+merge is then appended after $x$ (and recorded), so that no merge moves a
+message of the key ahead of $x$; with `NoCoalescing` the plain `send()` makes
+no probe, and its instructions are those it had before the policies existed.
 
 <span id="alg-25-38"></span>**Algorithm 25.38.** `send()` with a merge, with
 $S_{\mathit{to}}$ the map of the outbox for `to` and $\kappa$ the key, and
@@ -3106,10 +3274,22 @@ a vector cuts the merge path of [Merrill and Garland
 2016b](Z-bibliography.md#ref-merrill2016b) at whole rows, which keeps the
 results bit for bit at the price of the balance on matrices with very long
 rows. The direction-optimizing visit is that of [Beamer, Asanović and Patterson
-2012](Z-bibliography.md#ref-beamer2012), the components follow Afforest
-([Sutton, Ben-Nun and Barak 2018](Z-bibliography.md#ref-sutton2018)) on the
-hooks of [Shiloach and Vishkin 1982](Z-bibliography.md#ref-shiloach1982), and
-the LCP array combines the permuted array of [Kärkkäinen, Manzini and Puglisi
+2012](Z-bibliography.md#ref-beamer2012), with the queue buffers, the degrees
+kept in the words of the nodes not reached and the bitmaps of the GAP benchmark
+suite ([Beamer, Asanović and Patterson
+2015](Z-bibliography.md#ref-beamer2015)); Ligra ([Shun and Blelloch
+2013](Z-bibliography.md#ref-shun2013)) and GBBS ([Dhulipala, Blelloch and Shun
+2021](Z-bibliography.md#ref-dhulipala2021)) generalize the two directions to
+the sparse and dense maps of the edges of any frontier. On the graphs of large
+diameter (e.g., the road networks), where the levels are many and small and the
+barrier of each level dominates, the vertical granularity control of [Wang,
+Dong, Gu and Sun 2023](Z-bibliography.md#ref-wang2023) lets each node of a
+frontier visit a few levels on its own thread, at the price of distances that
+are lowered more than once; we have not adopted it, since our visit is
+level-synchronous. The components follow Afforest ([Sutton, Ben-Nun and Barak
+2018](Z-bibliography.md#ref-sutton2018)) on the hooks of [Shiloach and Vishkin
+1982](Z-bibliography.md#ref-shiloach1982), and the LCP array combines the
+permuted array of [Kärkkäinen, Manzini and Puglisi
 2009](Z-bibliography.md#ref-karkkainen2009) with the scan of [Kasai et al.
 2001](Z-bibliography.md#ref-kasai2001). The primitives on sequences are those
 of ParlayLib ([Blelloch, Anderson and Dhulipala

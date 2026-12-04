@@ -139,7 +139,7 @@
      <td>\f$ O( 1 ) \f$, one line</td>
      <td>\f$ O( 1 ) \f$ when the bits are spread evenly, the lines between
          two samples in the worst case</td></tr>
- <tr><td><tt>TinyRankSelect</tt></td>
+ <tr><td><tt>TinyRankSelect</tt> (deprecated)</td>
      <td>0.78125% for the rank, and a few hundredths of a percent for the
          select of each value when the bits are spread evenly</td>
      <td>\f$ O( 1 ) \f$, one entry and up to the 4 lines of a block</td>

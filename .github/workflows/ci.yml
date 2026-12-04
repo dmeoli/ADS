@@ -52,17 +52,21 @@
 # on its headers rewritten for C++20, by CMake and by the makefile, in the    #
 # job lemon13.                                                                #
 # The benchmarks of the typed modifications and of the reoptimization, and    #
-# dynamic, flows and assignment, which share their headers, are built by      #
-# CMake on Boost and on abLEMON with its warm starts (modifications and reopt #
-# also by the makefile) and run once on small sizes, where a cell that prints #
-# -1, an answer that differs from the solve from scratch, fails the job.      #
+# dynamic, flows, assignment, positions and runtime, which share their        #
+# headers, are built by CMake on Boost and on abLEMON with its warm starts    #
+# (modifications and reopt also by the makefile) and run once on small sizes, #
+# where a cell that prints -1, an answer that differs from the solve from     #
+# scratch, fails the job.                                                     #
 # The parallel benchmark is built on OpenMP and oneTBB, by CMake and by the   #
 # makefile, with FAST-BCC of its authors, and its case bcc runs once, where   #
-# a cell that prints -1 fails the job. The benchmarks against the code of     #
-# Open Data Structures (ssets and ods) are built by CMake and by the          #
-# makefile on the sources of Morin at a fixed commit, patched by              #
-# bench/ods.patch, and run once on small sizes, where a cell that prints -1,  #
-# an answer that differs from that of the standard library, fails the job.    #
+# a cell that prints -1 fails the job. The succinct benchmark is built by     #
+# the makefile on sdsl-lite, sux and pasta at fixed commits, and run once on  #
+# a small size, where the rows of the competitors that the summary pairs      #
+# must be there. The benchmarks against the code of Open Data Structures      #
+# (ssets and ods) are built by CMake and by the makefile on the sources of    #
+# Morin at a fixed commit, patched by bench/ods.patch, and run once on small  #
+# sizes, where a cell that prints -1, an answer that differs from that of     #
+# the standard library, fails the job.                                        #
 ###############################################################################
 
 name: CI
@@ -309,6 +313,26 @@ jobs:
                    concurrent-flat-table-words; do
             ./cas16 $t
           done
+      - name: the transform of libsais, with ADS_WITH_LIBSAIS
+        run: |
+          git clone --quiet --depth 1 --branch v2.12.3 \
+              https://github.com/IlyaGrebnov/libsais.git "$RUNNER_TEMP/libsais"
+          cmake -S "$RUNNER_TEMP/libsais" -B "$RUNNER_TEMP/libsais-build" \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/libsais-inst"
+          cmake --build "$RUNNER_TEMP/libsais-build"
+          cmake --install "$RUNNER_TEMP/libsais-build"
+          sais="$RUNNER_TEMP/libsais-inst"
+          g++ -std=c++20 -O2 -Wall -Wextra -Werror -Iinclude -Itest \
+              -DADS_CONTRACTS=3 -DADS_WITH_LIBSAIS -I"$sais/include" \
+              -o sais test/pearls_compression.cpp -L"$sais/lib" -lsais \
+              -pthread
+          for t in bwt-notes bwt bwt-wide fm-index-notes fm-index; do
+            ./sais $t
+          done
+          make -j4 BUILD=build-sais ADS_WITH_LIBSAIS=1 LIBSAIS="$sais" \
+               build-sais/pearls_compression
+          build-sais/pearls_compression bwt
       - name: FastHash on the stripes of AVX2, the same hashes as without
         run: |
           g++ -std=c++20 -O2 -march=x86-64-v3 -Iinclude -Itest \
@@ -338,8 +362,9 @@ jobs:
           done
 
   # the backends required (GMP, OpenBLAS and the headers of Boost), by the
-  # makefile and by CMake, the installed package found again, and the
-  # parallel gemm() on OpenBLAS under ThreadSanitizer
+  # makefile and by CMake, the installed package found again, the parallel
+  # gemm() on OpenBLAS under ThreadSanitizer, and the tests of the number
+  # theory on the libraries of Hurchalla, at the commits of the benchmarks
   backends:
     runs-on: ubuntu-latest
     steps:
@@ -378,6 +403,32 @@ jobs:
               -DADS_CONTRACTS=3 -DADS_WITH_BLAS -o tsan-blas \
               test/engineered_parallel.cpp -pthread -lopenblas
           ./tsan-blas parallel-numeric
+      - name: powMod(), isPrime() and factorize() on Hurchalla
+        run: |
+          set -o pipefail
+          h="$RUNNER_TEMP/hurchalla"
+          m=08d26db66553153e1da9933934eb7c09cce847cf
+          for r in util:9163344ee69f21a21cb8928dd30fc2ff15e94f0c \
+                   modular_arithmetic:$m \
+                   factoring:a1dfea9e38daab9e25ba7c0f1b38af1959fbdd6a; do
+            git clone -q "https://github.com/hurchalla/${r%%:*}.git" \
+                "$h/${r%%:*}"
+            git -C "$h/${r%%:*}" checkout -q "${r#*:}"
+          done
+          make backends ADS_WITH_HURCHALLA=1 HURCHALLA_ROOT="$h" > make.log
+          grep -q 'ADS: Hurchalla ON' make.log
+          make -j4 test-ch17 test-engineered_numeric test-contract_numeric \
+               ADS_WITH_HURCHALLA=1 HURCHALLA_ROOT="$h" BUILD=build-hurchalla
+          cat build-hurchalla/*.failed
+          ! grep -qv '^0$' build-hurchalla/*.failed
+          cmake -S . -B build-hurchalla-cmake -DCMAKE_BUILD_TYPE=Release \
+                -DADS_WITH_HURCHALLA=ON -DHURCHALLA_ROOT="$h" | tee cmake.log
+          grep -q 'ADS: Hurchalla ON' cmake.log
+          cmake --build build-hurchalla-cmake --parallel 4 \
+                --target ch17 engineered_numeric contract_numeric
+          ctest --test-dir build-hurchalla-cmake --parallel 4 \
+                --output-on-failure \
+                -R '^(ch17|engineered_numeric|contract_numeric)[.]'
       - name: CMake with the three off
         run: |
           set -o pipefail
@@ -642,14 +693,17 @@ jobs:
           ./tsan-interop taskflow-executor
 
   # the benchmarks of the typed modifications and of the reoptimization,
-  # with those that share their headers (dynamic, flows and assignment), by
-  # CMake on Boost and on abLEMON with the warm starts of its rewritten
-  # headers, and the two new ones by the makefile, run once on small sizes:
-  # no timing is read, but a cell whose answers differ from those of the
-  # solve from scratch prints -1 and fails the job, each problem and the
-  # warm start of abLEMON must be there, a structure must run alone as
-  # bench/run.sh runs it, and bench/summary.py --crossover must tabulate
-  # the cells
+  # with those that share their headers (dynamic, flows and assignment) and
+  # those of the index that follows its vector and of the coalescing of a
+  # mailbox (positions and runtime on 2 threads), by CMake on Boost and on
+  # abLEMON with the warm starts of its rewritten headers, and the two new
+  # ones by the makefile, run once on small sizes, and the bitmaps of
+  # bench-sets on the engines of ADS and of CRoaring against CRoaring, by
+  # both builds: no timing is read, but a cell whose answers differ from
+  # those of the solve from scratch prints -1 and fails the job, each
+  # problem, the warm start of abLEMON and the cells of the index and of the
+  # coalescing must be there, a structure must run alone as bench/run.sh
+  # runs it, and bench/summary.py --crossover must tabulate the cells
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -674,22 +728,27 @@ jobs:
                 -DLEMON_ROOT="$RUNNER_TEMP/ablemon-inst" | tee cmake.log
           grep -q 'its warm start ON' cmake.log
           cmake --build build --target bench-modifications bench-reopt \
-                bench-dynamic bench-flows bench-assignment
+                bench-dynamic bench-flows bench-assignment bench-positions \
+                bench-runtime
           build/bench-modifications -r 1 1000 | tee cells.tsv
           build/bench-reopt -r 1 1000 | tee -a cells.tsv
           build/bench-dynamic -r 1 1000 | tee -a cells.tsv
           build/bench-flows -r 1 1000 | tee -a cells.tsv
           build/bench-assignment -r 1 50 | tee -a cells.tsv
+          build/bench-positions -r 1 1000 | tee -a cells.tsv
+          build/bench-runtime -r 1 -t 2 1000 | tee -a cells.tsv
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' cells.tsv
           for b in 'modifications graph' 'modifications array' \
                    'modifications heap' 'modifications dictionary' \
-                   'modifications channel' \
+                   'modifications channel' 'modifications mirror' \
                    'resolve sssp' 'resolve mst' 'resolve flow' \
                    'resolve assign' 'resolve mcf'; do
             grep -qP "^$b\t" cells.tsv
           done
           grep -q 'ADS reopt Preflow' cells.tsv
+          grep -qP '^positions\trenumber-array\t.*observer' cells.tsv
+          grep -qP '^runtime t2\tcoalesce\t.*coalesce-std' cells.tsv
           grep -qP '^resolve sssp:count\t' cells.tsv
           python3 bench/summary.py --crossover cells.tsv > crossover.html
           grep -q 'crossover' crossover.html
@@ -698,6 +757,28 @@ jobs:
           ADS_BENCH_WHO='ADS repair' build/bench-reopt -r 1 1000 > one.tsv
           test -s one.tsv
           test "$(cut -f4 one.tsv | grep -v '^ADS repair' | wc -l)" -eq 0
+      - name: CRoaring, from its sources
+        env:
+          CMAKE_GENERATOR: Ninja
+        run: .github/interop-libs.sh "$RUNNER_TEMP/croaring" croaring
+      - name: the bitmaps on both engines, by CMake and by the makefile
+        run: |
+          set -o pipefail
+          cmake -S . -B build-sets -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DADS_BENCHMARKS=ON -DADS_WITH_CROARING=ON \
+                -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/croaring"
+          cmake --build build-sets --target bench-sets
+          PART=bitmap build-sets/bench-sets -r 1 1000 | tee bitmap.tsv
+          make -j4 BUILD=build-make ROARING="$RUNNER_TEMP/croaring" \
+               build-make/bench-sets
+          PART=bitmap build-make/bench-sets -r 1 1000 >> bitmap.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' bitmap.tsv
+          for w in 'ADS::RoaringBitmap' 'ADS::RoaringBitmap on CRoaring' \
+                   'Roaring'; do
+            test "$(grep -cP "^bitmap\t[^\t]*\t1000\t$w\t" bitmap.tsv)" \
+                 -eq 42
+          done
       - name: the two new benchmarks by the makefile
         run: |
           make -j4 BUILD=build-make LEMON_ROOT="$RUNNER_TEMP/ablemon-inst" \
@@ -715,13 +796,23 @@ jobs:
   # a cell whose blocks or cut nodes differ from those of the sequential
   # visit prints -1 and fails the job, FAST-BCC and the row of the visit
   # of Hopcroft and Tarjan must be there whole, and FAST-BCC must run alone
-  # as bench/run.sh runs it
+  # as bench/run.sh runs it; the case hash runs once on 2 threads at its
+  # sizes, a table whose counts differ prints -1, and the rows of the
+  # Inserter of ConcurrentFlatTable and of boost::concurrent_flat_map must
+  # be there whole; with the BTreeOLC of Leis et al. (the BTreeOLC.h of
+  # index-microbench, at a fixed commit), the case omap runs at its sizes on
+  # 2 threads, whose cells of ConcurrentBTreeMap and of BTreeOLC must be
+  # there whole, BTreeOLC alone as bench/run.sh runs it; the case spmv runs
+  # once, on rows of equal lengths and from a power law, with the products
+  # by whole rows and on the merge path; and the queues between threads of
+  # bench/concurrent.cpp run once on small sizes by the makefile, against
+  # moodycamel at a fixed commit
   bench-parallel:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: oneTBB and FAST-BCC
+      - name: oneTBB, FAST-BCC and BTreeOLC
         run: |
           sudo apt-get update
           sudo apt-get install -y libtbb-dev libboost-dev ninja-build
@@ -730,15 +821,44 @@ jobs:
           git -C "$RUNNER_TEMP/fastbcc" checkout --quiet \
               921a6530ebd67dca04ac5d84958488608beb4674
           git -C "$RUNNER_TEMP/fastbcc" submodule update --quiet --init
-      - name: bench-parallel by CMake, the case bcc
+          git clone --quiet \
+              https://github.com/wangziqi2016/index-microbench.git \
+              "$RUNNER_TEMP/index-microbench"
+          git -C "$RUNNER_TEMP/index-microbench" checkout --quiet \
+              74cafa57d74798f209d8fcbce8c4f317ce066eae
+      - name: ParlayLib with its examples, and libsais on OpenMP
+        run: |
+          git clone --quiet --depth 1 \
+              https://github.com/cmuparlay/parlaylib.git "$RUNNER_TEMP/parlay"
+          git clone --quiet --depth 1 --branch v2.12.3 \
+              https://github.com/IlyaGrebnov/libsais.git "$RUNNER_TEMP/libsais"
+          cmake -S "$RUNNER_TEMP/libsais" -B "$RUNNER_TEMP/libsais-build" \
+                -DCMAKE_BUILD_TYPE=Release -DLIBSAIS_USE_OPENMP=ON \
+                -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/libsais-omp"
+          cmake --build "$RUNNER_TEMP/libsais-build"
+          cmake --install "$RUNNER_TEMP/libsais-build"
+      - name: bench-parallel by CMake, the cases bcc, sa and primitives
         run: |
           set -o pipefail
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-                -DADS_BENCHMARKS=ON -DADS_FASTBCC="$RUNNER_TEMP/fastbcc"
+                -DADS_BENCHMARKS=ON -DADS_FASTBCC="$RUNNER_TEMP/fastbcc" \
+                -DADS_PARLAY="$RUNNER_TEMP/parlay" \
+                -DADS_LIBSAIS_OMP="$RUNNER_TEMP/libsais-omp" \
+                -DADS_BTREEOLC="$RUNNER_TEMP/index-microbench/BTreeOLC"
           cmake --build build --target bench-parallel
           build/bench-parallel -r 1 -b bcc | tee cells.tsv
+          for t in 1 2 16; do
+            build/bench-parallel -r 1 -t $t -b sa | tee -a cells.tsv
+          done
+          build/bench-parallel -r 1 -t 2 -b primitives | tee -a cells.tsv
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' cells.tsv
+          for w in 'ADS::suffixArray OpenMP' \
+                   'ADS::suffixArray doubling OpenMP' \
+                   'parlay suffix_array' 'libsais_omp'; do
+            test "$(awk -F'\t' -v w="$w" 'NF == 5 && $4 == w' \
+                    cells.tsv | wc -l)" -eq 12
+          done
           for w in 'FAST-BCC' \
                    'ADS::biconnectedComponents (Hopcroft-Tarjan)'; do
             test "$(awk -F'\t' -v w="$w" 'NF == 5 && $4 == w &&
@@ -749,14 +869,128 @@ jobs:
           ADS_BENCH_WHO='FAST-BCC' build/bench-parallel -r 1 -b bcc > one.tsv
           test "$(cut -f4 one.tsv | grep -cv '^FAST-BCC$')" -eq 0
           test "$(wc -l < one.tsv)" -eq 8
-      - name: bench-parallel by the makefile, the case bcc
+      - name: bench-parallel by CMake, the case hash
+        run: |
+          set -o pipefail
+          build/bench-parallel -r 1 -t 2 -b hash | tee hash.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' hash.tsv
+          for w in 'ADS::ConcurrentFlatTable (Inserter)' \
+                   'ADS::ConcurrentFlatTable (keys only, Inserter)' \
+                   'boost::concurrent_flat_map'; do
+            test "$(awk -F'\t' -v w="$w" 'NF == 5 && $4 == w' hash.tsv |
+                    wc -l)" -eq 12
+          done
+      - name: bench-parallel by CMake, the case omap
+        run: |
+          set -o pipefail
+          build/bench-parallel -r 1 -t 2 -b omap | tee omap.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' omap.tsv
+          test "$(grep -cP '\tADS::ConcurrentBTreeMap\t' omap.tsv)" -eq 10
+          test "$(grep -cP '\tBTreeOLC \(Leis et al\.\)\t' omap.tsv)" -eq 8
+          ADS_BENCH_WHO='BTreeOLC (Leis et al.)' \
+            build/bench-parallel -r 1 -t 2 -b omap > one.tsv
+          test "$(cut -f4 one.tsv | grep -cv '^BTreeOLC (Leis et al.)$')" \
+               -eq 0
+          test "$(wc -l < one.tsv)" -eq 8
+      - name: bench-parallel by the makefile, the cases bcc, hash and omap
         run: |
           make -j2 BUILD=build-make TBB=1 FASTBCC="$RUNNER_TEMP/fastbcc" \
+               BTREEOLC="$RUNNER_TEMP/index-microbench/BTreeOLC" \
                build-make/bench-parallel
           build-make/bench-parallel -r 1 -b bcc > make.tsv
+          build-make/bench-parallel -r 1 -t 2 -b hash >> make.tsv
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' make.tsv
           test "$(grep -cP '\tFAST-BCC\t' make.tsv)" -eq 8
+          w='ADS::ConcurrentFlatTable (keys only, Inserter)'
+          test "$(awk -F'\t' -v w="$w" 'NF == 5 && $4 == w' make.tsv |
+                  wc -l)" -eq 12
+          build-make/bench-parallel -r 1 -t 2 -b omap > omap.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' omap.tsv
+          test "$(grep -cP '\tBTreeOLC \(Leis et al\.\)\t' omap.tsv)" -eq 8
+      - name: bench-parallel by CMake, the case spmv
+        run: |
+          set -o pipefail
+          build/bench-parallel -r 1 -t 4 -b spmv | tee spmv.tsv
+          awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
+                      END { exit bad }' spmv.tsv
+          for s in uniform powerlaw; do
+            for w in 'ADS::CsrMatrix merge' 'ADS::SellMatrix merge'; do
+              awk -F'\t' -v s="$s" -v w="$w" '$2 == s && index($4, w) == 1
+                      { n++ } END { exit n == 0 }' spmv.tsv
+            done
+          done
+      - name: bench-concurrent by the makefile, against moodycamel
+        run: |
+          set -o pipefail
+          git clone --quiet https://github.com/cameron314/concurrentqueue.git \
+              "$RUNNER_TEMP/moodycamel"
+          git -C "$RUNNER_TEMP/moodycamel" checkout --quiet \
+              f8ea55c7e889fe9ba009eee166283ea24a531001
+          rwq=https://github.com/cameron314/readerwriterqueue.git
+          git clone --quiet "$rwq" "$RUNNER_TEMP/rwq"
+          git -C "$RUNNER_TEMP/rwq" checkout --quiet \
+              07abad57d6dfb95926f29498318d566161603278
+          make -j2 BUILD=build-make \
+               MOODYCAMEL="$RUNNER_TEMP/moodycamel $RUNNER_TEMP/rwq" \
+               build-make/bench-concurrent
+          build-make/bench-concurrent -r 1 10000 100000 | tee queues.tsv
+          for w in 'ADS::MPSCInbox' 'moodycamel::ConcurrentQueue' \
+                   'ADS::MPSCQueue'; do
+            test "$(awk -F'\t' -v w="$w" '$1 == "mpsc" && $4 == w' \
+                    queues.tsv | wc -l)" -eq 2
+          done
+
+  # the succinct benchmark by the makefile, on sdsl-lite, sux and pasta at
+  # fixed commits (sdsl-lite and sux by OPT, the bit_vector of pasta with
+  # its utils and tlx by PASTA), run once on a small size: no timing is
+  # read, but the rows that bench/summary.py pairs must be there, the
+  # flat directory of pasta for the compact ones, its fixed widths of
+  # dac_vector for the directly addressable codes, and sux for Elias-Fano
+  bench-succinct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: sdsl-lite, sux and pasta
+        run: |
+          fetch() {
+            git init --quiet "$2"
+            git -C "$2" fetch --quiet --depth 1 "$1" "$3"
+            git -C "$2" checkout --quiet FETCH_HEAD
+          }
+          fetch https://github.com/xxsds/sdsl-lite "$RUNNER_TEMP/sdsl" \
+                5a7e423b200f2f81ba27ceb47986fe9fa30a091b
+          fetch https://github.com/vigna/sux "$RUNNER_TEMP/sux" \
+                568903f1b7957ef03620ebad65d6ef68e031fef9
+          fetch https://github.com/pasta-toolbox/bit_vector \
+                "$RUNNER_TEMP/pasta/bit_vector" \
+                3ffb6e5a2e58c76425de8197bfe554eb1bf9fd94
+          fetch https://github.com/pasta-toolbox/utils \
+                "$RUNNER_TEMP/pasta/utils" \
+                32ee848255ee05448220155ab545cc5ef240f78a
+          fetch https://github.com/tlx/tlx "$RUNNER_TEMP/pasta/tlx" \
+                2dd63ab839909f0b43cd02108a1869c4670b2c8e
+          mkdir -p "$RUNNER_TEMP/opt/include"
+          ln -s "$RUNNER_TEMP/sdsl/include/sdsl" "$RUNNER_TEMP/opt/include/"
+          ln -s "$RUNNER_TEMP/sux/sux" "$RUNNER_TEMP/opt/include/"
+      - name: bench-succinct by the makefile, run once on a small size
+        run: |
+          make -j2 BUILD=build-make OPT="$RUNNER_TEMP/opt" \
+               PASTA="$RUNNER_TEMP/pasta" build-make/bench-succinct
+          build-make/bench-succinct -r 1 20000 > cells.tsv
+          for w in 'ADS::RankSelect' 'ADS::CompactRankSelect' \
+                   'ADS::TinyRankSelect' 'pasta::FlatRankSelect' \
+                   'sdsl::rank_support_v5' 'ADS::EliasFano' \
+                   'sux::EliasFano' 'ADS::DirectAccessCodes' \
+                   'ADS::DirectAccessCodes b=4' 'sdsl::dac_vector<4>' \
+                   'ADS::DirectAccessCodes b=8' 'sdsl::dac_vector<8>'; do
+            awk -F'\t' -v w="$w" '$4 == w { n++ } END { exit n == 0 }' \
+                cells.tsv || { echo "missing: $w"; exit 1; }
+          done
 
   # the benchmarks against the code of Morin's book: the sources of Open
   # Data Structures at a fixed commit, patched by bench/ods.patch; ssets and

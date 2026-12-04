@@ -520,11 +520,14 @@ engineered  concurrent-flat-table-threads cammino lineare, su più thread
 engineered  concurrent-flat-table-words parole di 64 bit, CAS di 16 byte
 engineered  concurrent-flat-table-epochs clear() in O(1) per epoche, più thread
 engineered  concurrent-flat-table-find-key findKey(), la chiave tenuta, più thread
+engineered  concurrent-flat-table-inserter sessioni di inserimento, più thread
 engineered  single-writer-flat-table tabella di un solo scrittore, un thread
 engineered  single-writer-flat-table-threads un solo scrittore e più lettori
 engineered  concurrent-btree-map  B+-albero concorrente, su un thread
 engineered  concurrent-btree-map-threads B+-albero concorrente, su più thread
 engineered  concurrent-btree-map-linearizable B+-albero, storie linearizzabili
+engineered  concurrent-btree-map-scan scansioni sui collegamenti delle foglie, pin
+engineered  concurrent-btree-map-observers observer di un handle, batch
 
 # the engineered combinatorial algorithms, beyond the book
 engineered_combinatorial  fast-bitwise     Harley-Seal, pdep, select
@@ -553,9 +556,9 @@ hashing  bucketing-filter      filtro di intervalli a bucket
 hashing  range-filters-32      filtri di intervalli su chiavi di 32 bit
 
 # the sketches of streams, beyond the book
-sketches  ultraloglog-estimates  UltraLogLog, FGRA e massima verosimiglianza
+sketches  ultraloglog-estimates  UltraLogLog, martingala, FGRA e massima verosimiglianza
 sketches  ultraloglog-edges      UltraLogLog, nessun elemento, uno, duplicati
-sketches  ultraloglog-merge      UltraLogLog, unioni e riduzione di precisione
+sketches  ultraloglog-merge      UltraLogLog, unioni, riduzione di precisione, martingala
 sketches  count-min              Count-Min, semplice e conservativo
 sketches  count-sketch           Count sketch e secondo momento
 sketches  minhash-jaccard        minhash a una permutazione, densificazione
@@ -683,6 +686,7 @@ ordered  rem-union-find       algoritmo di Rem con lo splicing
 ordered  rem-union-find-contracts  contratti di merge() senza compressione
 ordered  bool-set-words       vettore booleano a parole di 64 bit
 ordered  roaring-bitmap       bitmap compresse Roaring
+ordered  roaring-bitmap-events eventi della bitmap Roaring agli osservatori
 ordered  adaptive-radix-tree  albero radice adattivo su stringhe
 
 # the standard interface of the containers, beyond the book
@@ -1774,6 +1778,7 @@ engineered_succinct  compact-rank-select  rank e select compatti, 3.5% di bit
 engineered_succinct  tiny-rank-select  rank e select di 3*, 0.8% di bit
 engineered_succinct  tiny-rank-select-large  rank e select di 3* oltre 2^32 bit
 engineered_succinct  rank-select-lazy  inventari di select costruiti al primo uso
+engineered_succinct  rank-select-one-pass  inventari di select riempiti nel passo della directory
 engineered_succinct  rank-select-words  RankSelect e compatto dalle parole, copiate contandole
 engineered_succinct  huffman-wavelet-tree  wavelet tree di Huffman, access rank select
 engineered_succinct  huffman-fm-index  FM-index sul wavelet tree di Huffman
@@ -1879,6 +1884,7 @@ engineered_allocators alloc-swap-unequal    swap di allocatori diversi
 # the engineered structures of the rows of a model, beyond the book
 engineered_sparse  position-index             indice delle posizioni, Robin Hood
 engineered_sparse  position-index-renumber    rinumerazione dopo le cancellazioni
+engineered_sparse  position-index-observer    osservatore di un ObservableArray
 engineered_sparse  sparse-assembly            CSC e CSR da triplette, somme
 engineered_sparse  dynamic-csr                righe aggiunte e tolte a blocchi
 engineered_sparse  dynamic-csr-types          indici di 8, 16 e 64 bit
@@ -1891,8 +1897,10 @@ engineered_parallel  parallel-merge      fusione a più vie, selezione
 engineered_parallel  parallel-packed-memory-array  lotti del PMA e del CPMA su ogni esecutore
 engineered_parallel  parallel-numeric    prodotti sparsi e densi, bit per bit
 engineered_parallel  parallel-numeric-index prodotto CSR con indici int e int64
+engineered_parallel  parallel-spmv-merge prodotti sul cammino di fusione
 engineered_parallel  parallel-graph      visita in ampiezza, componenti
 engineered_parallel  parallel-layouts    le due disposizioni degli archi in parallelo
+engineered_parallel  parallel-bfs-insert  distanze aggiornate dopo inserimenti di archi
 engineered_parallel  parallel-lcp        array LCP permutato
 engineered_parallel  parallel-thresholds  soglie sequenziali, grafi minimi
 engineered_parallel  thread-pool-scratch  ThreadPool(0), Scratch annidati
@@ -1961,6 +1969,7 @@ interop_columnar  arrow-sequences         sequenze di numeri, ArrowColumn
 interop_columnar  arrow-nanoarrow         colonne lette e scritte da nanoarrow
 interop_columnar  roaring-portable        il formato portabile di Roaring
 interop_columnar  roaring-croaring        RoaringBitmap da e verso CRoaring
+interop_columnar  roaring-engine-croaring RoaringBitmap sul motore di CRoaring
 interop_columnar  sdsl-vectors            bit_vector e int_vector di sdsl-lite
 interop_columnar  sdsl-cereal             archivi di cereal fra ADS e sdsl
 

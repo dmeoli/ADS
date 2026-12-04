@@ -33,15 +33,18 @@
 #                           [PAM=<dir>] (with PARLAY=<dir>)                   #
 #                           [LIBSAIS_OMP=<prefix>] (libsais on OpenMP)        #
 #                           [MULTIQUEUE=<dir>] [KLSM=<dir>] [GROWT=<dir>]     #
-#                           [BTREEOLC=<dir>]                                  #
+#                           [BTREEOLC=<dir>] (parallel)                       #
 #                           [SPRAYLIST=<lib> GSL=<prefix>] (with KLSM=<dir>)  #
 #                           [GAPBS=<dir>] [EIGEN=<dir>] [OPENBLAS=<prefix>]   #
 #                           [LEMON=<prefix>] (flows, assignment, graphs:      #
-#                           found by default, as for the tests; reopt takes   #
-#                           the abLEMON that the tests find)                  #
+#                           found by default, as for the tests; reopt and     #
+#                           modifications take the abLEMON that the tests     #
+#                           find)                                             #
 #                           [CPMA=<dir>] (ordered and joins)                  #
 #                           [BLOSSOM5=<dir>] (graphs)                         #
 #                           [FASTBCC=<dir>] (parallel)                        #
+#                           [PASTA=<dir>] (succinct: pasta's bit_vector,      #
+#                           utils and tlx)                                    #
 #                           [ODS=<dir>] (ssets and ods: cpp/ of Open Data     #
 #                           Structures, patched by bench/ods.patch)           #
 ###############################################################################

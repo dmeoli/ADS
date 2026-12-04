@@ -18,7 +18,23 @@
  * \f$ 4 ( u + p - 2 ) \f$ plus the two bits, and 0 when it has seen
  * nothing. HyperLogLog keeps \f$ u \f$ alone in 6 bits.
  *
- * Two estimators read the registers [see `estimate()` and `estimateML()`]:
+ * Three estimators give the number of the distinct items [see
+ * `estimate()`, `estimateFGRA()` and `estimateML()`]:
+ * - the martingale estimator (the historic inverse probability of Ting and
+ *   of Cohen), which the insertions keep: the probability \f$ \mu \f$ that
+ *   a new item changes the registers is the sum over the registers of the
+ *   probability \f$ \chi( r ) \f$ that it changes the register \f$ r \f$,
+ *   and each insertion that changes a register adds \f$ 1 / \mu \f$ of
+ *   the registers before it to the estimate, which is therefore unbiased
+ *   whatever the number of the items; its relative standard error is
+ *   \f$ \sqrt{0.4332 / m} \f$, i.e., a memory variance product of
+ *   \f$ 8 \cdot ( 5 / 8 ) \ln 2 \approx 3.466 \f$ (Ertl), and
+ *   `estimate()` returns it in \f$ O( 1 ) \f$ time. It is the estimate of
+ *   a sketch built by insertions alone: a merge that changes the registers
+ *   restarts it from the FGRA estimate of the merged registers, after which
+ *   the insertions add to it as before, so that its error is that of the
+ *   FGRA estimate at the merge plus that of the martingale over the later
+ *   items;
  * - the FGRA estimator of Ertl (the further generalized remaining area,
  *   after the GRA of Pettie and Wang), which sums
  *   \f$ \eta_b 2^{-\tau u} \f$ over the registers, \f$ b \f$ their two
@@ -41,6 +57,12 @@
  *   standard error is \f$ \sqrt{0.5789 / m} \f$ (a memory variance
  *   product of \f$ 4.631 \f$), at the price of a pass over the levels per
  *   iteration.
+ *
+ * The FGRA and the maximum likelihood estimators depend on the registers
+ * alone, and are the ones of the sketches that are merged; the martingale
+ * estimator, which uses the order of the insertions, has the least error
+ * of the three on a sketch that is never merged, the setting in which
+ * Pettie, Wang and Yin prove it optimal.
  *
  * Two sketches of the same precision merge by the register-wise union of
  * their sets of levels (`merge()`), and the result is the sketch of the
@@ -74,6 +96,15 @@
  *      analysis of a near-optimal cardinality estimation algorithm,
  *      Proceedings of AofA 2007, DMTCS Proceedings AH, 137-156, 2007,
  *      doi:10.46298/dmtcs.3545
+ * \see D. Ting, Streamed approximate counting of distinct elements:
+ *      beating optimal batch methods, Proceedings of KDD 2014, 442-451,
+ *      2014, doi:10.1145/2623330.2623669 (the martingale estimator)
+ * \see E. Cohen, All-distances sketches, revisited: HIP estimators for
+ *      massive graphs analysis, Proceedings of PODS 2014, 88-99, 2014,
+ *      doi:10.1145/2594538.2594546 (the historic inverse probability)
+ * \see S. Pettie, D. Wang, L. Yin, Non-mergeable sketching for cardinality
+ *      estimation, Proceedings of ICALP 2021, LIPIcs 198, 104:1-104:20,
+ *      2021, doi:10.4230/LIPIcs.ICALP.2021.104 (its optimality)
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -116,6 +147,19 @@ namespace ADS
 {
 
 /*--------------------------------------------------------------------------*/
+/*----------------------- ENUM UltraLogLogEstimator ------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the estimators of `UltraLogLog`: the martingale one of `estimate()`, the
+/// FGRA one of `estimateFGRA()` and that of maximum likelihood of
+/// `estimateML()`
+enum class UltraLogLogEstimator {
+ martingale ,  ///< the martingale estimator, kept by the insertions
+ fgra ,        ///< the further generalized remaining area
+ ml           ///< the maximum likelihood
+ };
+
+/*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS UltraLogLog ----------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -139,25 +183,40 @@ class UltraLogLog
  /// In pseudocode (Ertl), \f$ R \f$ the registers, \f$ \mathrm{nlz} \f$ the
  /// leading zeros of a word of 64 bits, \f$ \mathrm{unpack}( r ) \f$ the
  /// word of the three bits of \f$ r \ne 0 \f$, \f$ ( 4 + r \bmod 4 ) \cdot
- /// 2^{\lfloor r / 4 \rfloor - 2} \f$, and 0 for \f$ r = 0 \f$, and
+ /// 2^{\lfloor r / 4 \rfloor - 2} \f$, and 0 for \f$ r = 0 \f$,
  /// \f$ \mathrm{pack}( x ) \f$ the register of the top bit \f$ k \f$ of
  /// \f$ x \ne 0 \f$ and of the two bits below it,
- /// \f$ 4 k + \lfloor x / 2^{k - 2} \rfloor \bmod 4 \f$:
+ /// \f$ 4 k + \lfloor x / 2^{k - 2} \rfloor \bmod 4 \f$, \f$ \hat{n} \f$
+ /// the martingale estimate and \f$ \mu = \sum_j \chi( R[ j ] ) \f$ the
+ /// probability that a new item changes the registers, where
+ /// \f$ \chi( 0 ) = 2^{-p} \f$ and, for a register of top level \f$ u \f$
+ /// and bits \f$ b_1 \f$ and \f$ b_0 \f$ of the levels \f$ u - 1 \f$ and
+ /// \f$ u - 2 \f$, \f$ \chi = 2^{-p} ( [ u < L ] 2^{-u} + [ u \ge 2 ]
+ /// ( 1 - b_1 ) 2^{1 - u} + [ u \ge 3 ] ( 1 - b_0 ) 2^{2 - u} ) \f$, the
+ /// probability of the levels above \f$ u \f$ and of those of the two bits
+ /// that are 0:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{insertHash}( h ) \cr
  /// 2 & \quad i \gets \lfloor h / 2^{64 - p} \rfloor \cr
  /// 3 & \quad z \gets \mathrm{nlz}( ( h \cdot 2^p \bmod 2^{64} ) +
  ///     2^p - 1 )\quad \triangleright\ 0 \le z \le 64 - p \cr
- /// 4 & \quad R[ i ] \gets \mathrm{pack}( \mathrm{unpack}( R[ i ] ) \vee
- ///     2^{z + p - 1} )
+ /// 4 & \quad r \gets \mathrm{pack}( \mathrm{unpack}( R[ i ] ) \vee
+ ///     2^{z + p - 1} ) \cr
+ /// 5 & \quad \textbf{if}\ r \ne R[ i ]\ \textbf{then} \cr
+ /// 6 & \qquad \hat{n} \gets \hat{n} + 1 / \mu\quad \triangleright
+ ///     \ \mu \text{ of the registers before the change} \cr
+ /// 7 & \qquad \mu \gets \mu - \chi( R[ i ] ) + \chi( r );\ R[ i ] \gets r
  /// \end{array}}
  /// \f]
  void insertHash( std::uint64_t h );
 
  /// the items of `o` added, as if they had been inserted here: each
  /// register the union of the sets of levels of the two, `o` downsized
- /// first if its precision is higher [see `downsize()`]
+ /// first if its precision is higher [see `downsize()`]; if a register
+ /// changes, the martingale estimate restarts from `estimateFGRA()` of the
+ /// merged registers, or takes that of `o` if this sketch was empty and of
+ /// the same precision
  ///
  /// In pseudocode (Ertl), \f$ d = p_o - p \f$ and \f$ \mathrm{block}( i ) \f$
  /// the word of the levels of the \f$ 2^d \f$ registers
@@ -199,6 +258,12 @@ class UltraLogLog
  /// \pre \f$ 3 \le q \le p \f$
  [[nodiscard]] UltraLogLog downsize( unsigned q ) const;
 
+ /// the martingale estimate of the distinct items, kept by the insertions
+ /// [see `insertHash()`], in \f$ O( 1 ) \f$ time: unbiased on a sketch
+ /// built by insertions alone, and restarted from `estimateFGRA()` by a
+ /// merge that changes the registers [see `merge()`]
+ [[nodiscard]] double estimate( void ) const;
+
  /// the estimate of the distinct items by the FGRA estimator, in
  /// \f$ O( 1 ) \f$ time from the tally of the registers, which the
  /// insertions keep
@@ -212,7 +277,7 @@ class UltraLogLog
  /// relative variance of \f$ g \lambda^\tau \f$:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
- /// 1 & \textbf{function}\ \mathrm{estimate}() \cr
+ /// 1 & \textbf{function}\ \mathrm{estimateFGRA}() \cr
  /// 2 & \quad \textbf{if}\ C_0 = m\ \textbf{then return}\ 0 \cr
  /// 3 & \quad S \gets C_0 e_0( z ) + \sum_{u_i = 1} e_1( z ) +
  ///     \sum_{u_i = 2} e_2( b_i , z ) + \sum_{u_i \ge 3} g( u_i , b_i ) \cr
@@ -220,7 +285,7 @@ class UltraLogLog
  ///     \tau ) ( 1 / \tau + 1 ) v / ( 2 m ) )
  /// \end{array}}
  /// \f]
- [[nodiscard]] double estimate( void ) const;
+ [[nodiscard]] double estimateFGRA( void ) const;
 
  /// the estimate of the distinct items by maximum likelihood
  ///
@@ -245,9 +310,12 @@ class UltraLogLog
  /// \f]
  [[nodiscard]] double estimateML( void ) const;
 
- /// the relative standard error of `estimate()`, \f$ \sqrt{0.6119 / m} \f$,
- /// or of `estimateML()`, \f$ \sqrt{0.5789 / m} \f$, for \f$ n \gg m \f$
- [[nodiscard]] double relativeStandardError( bool ml = false ) const;
+ /// the relative standard error of the estimator `e` for \f$ n \gg m \f$:
+ /// \f$ \sqrt{0.4332 / m} \f$ of `estimate()` on a sketch built by
+ /// insertions alone, \f$ \sqrt{0.6119 / m} \f$ of `estimateFGRA()` and
+ /// \f$ \sqrt{0.5789 / m} \f$ of `estimateML()`
+ [[nodiscard]] double relativeStandardError(
+   UltraLogLogEstimator e = UltraLogLogEstimator::martingale ) const;
 
  /// removes all the items
  void clear( void );
@@ -261,13 +329,22 @@ class UltraLogLog
  /// the registers, \f$ 2^p \f$ bytes
  [[nodiscard]] const std::vector< std::uint8_t > & state( void ) const;
 
- /// whether the two sketches have the same precision and registers
+ /// whether the two sketches have the same precision and registers (their
+ /// martingale estimates may differ, e.g., if one of them was merged)
  [[nodiscard]] bool operator==( const UltraLogLog & o ) const;
 
 /*----------------------------- THE PERSISTENCE ----------------------------*/
 
  /// the name of the structure in a file [see `Persistence.h`]
  static constexpr std::string_view persistName = "UltraLogLog";
+
+ /// the version of the layout: 2 writes the martingale estimate after the
+ /// registers, and marks it by the bit 16 of the precision
+ static constexpr std::uint32_t persistVersion = 2;
+
+ /// the oldest version read: 1, with no martingale estimate, which a
+ /// sketch read from it restarts from `estimateFGRA()`
+ static constexpr std::uint32_t persistOldestVersion = 1;
 
  /// the members written to, or read from, the archive \f$ a \f$ [see
  /// `Persistence.h`]
@@ -285,27 +362,41 @@ class UltraLogLog
 					   unsigned d ,
 					   unsigned q );
 
- /// the tally of the registers that the FGRA estimator reads, kept by the
- /// changes of the registers with no branch: the number of the registers
- /// of each class (empty, of level 1, of level 2 without and with their
- /// bit of the level 1, and the others), and the sum of
+ /// the tally of the registers that the FGRA and the martingale
+ /// estimators read, kept by the changes of the registers: the number of
+ /// the registers of each class (empty, of level 1, of level 2 without and
+ /// with their bit of the level 1, and the others), the sum of
  /// \f$ \eta_b 2^{-\tau k} \f$, \f$ k = \lfloor r / 4 \rfloor \f$, over
- /// the last class, whose terms the tables of the precision give
+ /// the last class, and the sum of \f$ 2^{64} \chi( r ) \f$ over the
+ /// registers that are not empty, an integer below
+ /// \f$ ( 7 / 8 ) 2^{64} \f$ kept exactly, whose terms the tables of the
+ /// precision give
  struct Tally
  {
   std::size_t c[ 5 ] = {};   ///< the registers of each class
   double s = 0;              ///< the sum over the last class
+  std::uint64_t h = 0;       ///< the sum of 2^64 chi( r ), r != 0
+  double inv = 0;            ///< 2^{ -p }, the chi( 0 ) of an empty one
   const std::uint8_t * cls;  ///< the class of each register
   const double * g;          ///< the term of each register, or 0
+  const std::uint64_t * hp;  ///< 2^64 chi( r ) of each register, 0 at 0
   };
 
  /// the tally made again from the registers
  void retally( void );
 
+ /// the probability \f$ \mu \f$ that a new item changes the registers
+ [[nodiscard]] double changeProbability( void ) const;
+
+ /// the bit of the precision in a file that says that the martingale
+ /// estimate follows the registers
+ static constexpr unsigned kMartingaleBit = 1U << 16;
+
  std::vector< std::uint8_t > f_R;  ///< the registers
  unsigned f_p;                     ///< the precision
  H f_h;                            ///< the hash of the items
  Tally f_t;                        ///< the tally of the registers
+ double f_est = 0;                 ///< the martingale estimate
 
  };  // end( class UltraLogLog )
 

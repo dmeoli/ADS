@@ -40,8 +40,10 @@
  *   \f$ \ell \f$ points of the range (for \f$ \ell \le 32 \f$);
  * - "sketches": the sketches of a stream of n items, each built by n
  *   insertions and asked its estimate: the distinct items of n random keys
- *   by UltraLogLog (its FGRA estimator and that of maximum likelihood)
- *   against a plain HyperLogLog of bytes and the HyperLogLog of
+ *   by UltraLogLog (its martingale estimator, kept by the insertions as
+ *   the HIP estimator of DataSketches is, its FGRA estimator and that of
+ *   maximum likelihood, the build of each timed again with it) against a
+ *   plain HyperLogLog of bytes and the HyperLogLog of
  *   DataSketches with registers of 8, 6 and 4 bits, timed at the
  *   precisions that pair them at the same number m of registers (p = 12
  *   for all) and at about the same error (UltraLogLog at p = 11 and 12
@@ -60,7 +62,9 @@
  *   items, as the mean and the root mean square of the relative errors
  *   over 32 streams, at p = 11, 12 and 13 with the bytes of each sketch, to
  *   the standard error, beside those of Ertl for the UltraLogLog of hash4j,
- *   which is in Java;
+ *   which is in Java (the martingale of a sketch built by insertions
+ *   alone, as the HIP estimate of DataSketches, whose sketches merged by
+ *   its union switch to its composite estimator);
  * - "perfect hashing": the build of a minimal perfect hash function of n
  *   random keys of 64 bits and n queries, one by one and in a batch, by
  *   those of ADS (by pilots, also of 8 bits as PtrHash, whose batch is its
@@ -949,7 +953,9 @@ void allFilters( const std::vector< Key > & K , const std::vector< Key > & H ,
    []( const auto & f ) { return( f.bits() ); } );
  dynamic(
    "ADS::PrefixFilter" , K , H , Q , r ,
-   []( std::size_t m ) { return( ADS::PrefixFilter< Key >( m ) ); } ,
+   []( std::size_t m ) {  // the class, not its deprecated alias
+    return( ADS::detail::PrefixFilter< Key >( m ) );
+    } ,
    []( auto & f , Key k ) { f.insert( k ); } ,
    []( const auto & f , Key k ) { return( f.maybe( k ) ); } ,
    []( const auto & f ) { return( f.bits() ); } );
@@ -1207,7 +1213,7 @@ void distinctError( const std::string & who , std::size_t n ,
  }
 
 /// the sketches of a stream: the distinct items of the n keys K by
-/// UltraLogLog and its two estimators against the plain HyperLogLog and
+/// UltraLogLog and its three estimators against the plain HyperLogLog and
 /// the HyperLogLog of DataSketches (registers of 8, 6 and 4 bits), timed
 /// at the same m (p = 12) and at about the same error (UltraLogLog at
 /// p = 11 and 12, the HyperLogLogs at p = 12 and 13), the errors over
@@ -1228,14 +1234,19 @@ void sketches( const std::vector< Key > & K , int r , std::uint64_t seed )
   return( who + " p=" + std::to_string( p ) );
   };
  const auto insert = []( auto & s , Key x ) { s.insert( x ); };
- const auto fgra = []( const auto & s ) { return( s.estimate() ); };
+ const auto est = []( const auto & s ) { return( s.estimate() ); };
+ const auto fgra = []( const auto & s ) { return( s.estimateFGRA() ); };
  const auto ml = []( const auto & s ) { return( s.estimateML() ); };
- // the distinct items, UltraLogLog at p = 11 and 12, of 2^p bytes
+ // the distinct items, UltraLogLog at p = 11 and 12, of 2^p bytes: the
+ // martingale of estimate(), then the FGRA and the ML estimators
  for( const unsigned p : { 12u , 11u } ) {
   const auto make = [ p ]() { return( ADS::UltraLogLog< Key >( p ) ); };
   sketch( "distinct" , label( "ADS::UltraLogLog" , p ) , K , none , r , make ,
 	  insert ,
-	  [ & ]( const auto & s , Key ) { return( fgra( s ) ); } );
+	  [ & ]( const auto & s , Key ) { return( est( s ) ); } );
+  sketch( "distinct" , label( "ADS::UltraLogLog FGRA" , p ) , K , none , r ,
+	  make ,
+	  insert , [ & ]( const auto & s , Key ) { return( fgra( s ) ); } );
   sketch( "distinct" , label( "ADS::UltraLogLog ML" , p ) , K , none , r ,
 	  make ,
 	  insert , [ & ]( const auto & s , Key ) { return( ml( s ) ); } );
@@ -1245,23 +1256,27 @@ void sketches( const std::vector< Key > & K , int r , std::uint64_t seed )
   sketch(
     "distinct" , label( "PlainHyperLogLog" , p ) , K , none , r ,
     [ p ]() { return( PlainHyperLogLog( p ) ); } , insert ,
-    [ & ]( const auto & s , Key ) { return( fgra( s ) ); } );
+    [ & ]( const auto & s , Key ) { return( est( s ) ); } );
  for( const unsigned p : { 11u , 12u , 13u } ) {
   const std::size_t m = std::size_t( 1 ) << p;
   const auto make = [ p ]() { return( ADS::UltraLogLog< Key >( p ) ); };
   distinctError( label( "ADS::UltraLogLog" , p ) , n , seed , p , m , make ,
 		 insert ,
-		 fgra );
+		 est );
+  distinctError( label( "ADS::UltraLogLog FGRA" , p ) , n , seed , p , m ,
+		 make ,
+		 insert , fgra );
   distinctError( label( "ADS::UltraLogLog ML" , p ) , n , seed , p , m , make ,
 		 insert , ml );
   if( ! listing() && ! skip( label( "ADS::UltraLogLog" , p ) ) )
    std::cerr << "sketches\t" << n << "\tErtl (hash4j)\tp " << p << "\tm " << m
 	     << "\tbytes " << m << "\trms relative error "
+	     << std::sqrt( 0.4332 / double( m ) ) << " martingale , "
 	     << std::sqrt( 0.6119 / double( m ) ) << " FGRA , "
 	     << std::sqrt( 0.5789 / double( m ) ) << " ML\n";
   distinctError(
     label( "PlainHyperLogLog" , p ) , n , seed , p , m ,
-    [ p ]() { return( PlainHyperLogLog( p ) ); } , insert , fgra );
+    [ p ]() { return( PlainHyperLogLog( p ) ); } , insert , est );
   }
  {  // the merges of the sketches of the two halves
   const std::vector< Key > A( K.begin() , K.begin() + long( n / 2 ) ) ,

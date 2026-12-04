@@ -67,6 +67,17 @@
  * \f$ n \f$ integers, whose widths are at most 32 and whose blocks fit in
  * the input. The functions are defined in `BinaryPacking.tpp`.
  *
+ * The codes of this header, `binaryPack()`, `patchedPack()` and their
+ * decoders, are frozen: they are kept as they are, with no further work on
+ * their speed. For production use, the reference implementation is the
+ * library FastPFor of Lemire and Boytsov
+ * (https://github.com/lemire/FastPFor, Apache-2.0), whose SIMD-BP128 and
+ * FastPFor this header follows, and which a program can call on its arrays
+ * directly, since a code has no state to observe. ADS keeps its own as
+ * the implementation that chapter 21 of the manual describes line by line,
+ * from the layout in 4 lanes to the choice of the width of a patched block,
+ * and as the layout of 4 lanes that `FastLanes.h` widens to 1024 bits.
+ *
  * \see D. Lemire, L. Boytsov, Decoding billions of integers per second
  *      through vectorization, Software: Practice and Experience 45(1),
  *      1-29, 2015, doi:10.1002/spe.2203
@@ -144,6 +155,9 @@ namespace ADS
 ///     \ \text{pack the block in } 16 b_k \text{ bytes, in 4 lanes}
 /// \end{array}}
 /// \f]
+///
+/// Frozen: for production use, FastPFor of Lemire and Boytsov is the
+/// reference implementation [see the file].
 /// \pre if `sorted`, \f$ x \f$ is non-decreasing (audit)
 /// \post `binaryUnpack( result , x.size() , sorted )` is \f$ x \f$ (audit)
 [[nodiscard]] inline std::vector< std::uint8_t >

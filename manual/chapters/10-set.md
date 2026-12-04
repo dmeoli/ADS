@@ -779,13 +779,13 @@ removes a container left empty, and turns into an array a bitmap that falls to
 and the search, the insertion and the removal of a Roaring bitmap
 ([Chambi et al. 2016](Z-bibliography.md#ref-chambi2016)).
 
---8<-- "generated/RoaringBitmap-find.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-find.pseudo.md"
 
---8<-- "generated/RoaringBitmap-contains.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-contains.pseudo.md"
 
---8<-- "generated/RoaringBitmap-insert.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-insert.pseudo.md"
 
---8<-- "generated/RoaringBitmap-remove.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-remove.pseudo.md"
 
 The operations of two sets merge the two vectors of the containers by
 their chunks, as in [Algorithm 10.1](10-set.md#alg-10-1), and combine the
@@ -821,11 +821,11 @@ counts of at most 1024 words; `select( i )` gives the item of rank $i$, by
 the same counts, and `lowerBound( x )` an iterator on the first item not
 smaller than $x$.
 
---8<-- "generated/RoaringBitmap-rank.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-rank.pseudo.md"
 
---8<-- "generated/RoaringBitmap-select.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-select.pseudo.md"
 
---8<-- "generated/RoaringBitmap-lowerBound.pseudo.md"
+--8<-- "generated/RoaringBitmap-RoaringContainers-lowerBound.pseudo.md"
 
 We declare it as follows. Besides the members above, `containers()` and
 `bitmaps()` count the containers and those of them that are bitmaps,
@@ -835,21 +835,35 @@ a bitmap container of 5000 even integers.
 
 ```cpp
 // declarations of <ADS/set/RoaringBitmap.h>
-class RoaringBitmap
+template< class E = detail::RoaringEngine , class Policy = NoObservers >
+class BasicRoaringBitmap
 {
  public:
  using Item = std::uint32_t;
+ using Engine = E;
  static constexpr std::uint32_t ARRAY = 4096;
- RoaringBitmap( void ) = default;
- RoaringBitmap( const RoaringBitmap & o );
- RoaringBitmap( const std::uint32_t * a , std::size_t n );
+ using Inserted = mod::Inserted< std::uint32_t , std::uint32_t >;
+ using Erased = mod::Erased< std::uint32_t , std::uint32_t >;
+ using BulkInserted = mod::BulkInserted< std::uint32_t >;
+ using BulkErased = mod::BulkErased< std::uint32_t >;
+ BasicRoaringBitmap( void ) = default;
+ BasicRoaringBitmap( const BasicRoaringBitmap & o );
+ BasicRoaringBitmap( const std::uint32_t * a , std::size_t n );
  bool contains( std::uint32_t x ) const;
  bool insert( std::uint32_t x );
  bool remove( std::uint32_t x );
  std::size_t size( void ) const;
  bool empty( void ) const;
  void clear( void );
- void swap( RoaringBitmap & o ) noexcept;
+ void swap( BasicRoaringBitmap & o ) noexcept;
+ template< class Q >
+ void unionWith( const BasicRoaringBitmap< E , Q > & o );
+ template< class Q >
+ void intersectWith( const BasicRoaringBitmap< E , Q > & o );
+ template< class Q >
+ void differenceWith( const BasicRoaringBitmap< E , Q > & o );
+ template< class Q >
+ void symmetricDifferenceWith( const BasicRoaringBitmap< E , Q > & o );
  std::size_t containers( void ) const;
  std::size_t bitmaps( void ) const;
  std::size_t bytes( void ) const;
@@ -857,11 +871,15 @@ class RoaringBitmap
  void forEach( F && f ) const;
  std::vector< std::uint32_t > items( void ) const;
  std::size_t rank( std::uint32_t x ) const;
- class const_iterator;
+ const E & engine( void ) const;
+ using const_iterator = typename E::const_iterator;
  const_iterator lowerBound( std::uint32_t x ) const;
  const_iterator select( std::size_t i ) const;
  };
-RoaringBitmap setUnion( const RoaringBitmap & A , const RoaringBitmap & B );
+using RoaringBitmap = BasicRoaringBitmap<>;
+template< class E , class P >
+BasicRoaringBitmap< E , P > setUnion( const BasicRoaringBitmap< E , P > & A ,
+				      const BasicRoaringBitmap< E , P > & B );
 // and setIntersection(), setDifference(), setSymmetricDifference() alike
 ```
 
@@ -877,10 +895,46 @@ const std::size_t b = R.bitmaps();        // 1: 5000 > 4096
 It is fair to remark that the library of Roaring has a third form of
 container, for the runs of consecutive integers, and the lazy unions of
 many bitmaps whose counts are computed at the end ([Lemire et al.
-2018](Z-bibliography.md#ref-lemire2018)); we have neither. The
+2018](Z-bibliography.md#ref-lemire2018)); our containers have neither. The
 bitmaps of the other families (WAH, Concise, EWAH) compress runs of words,
 and are reported by [Chambi et al. 2016](Z-bibliography.md#ref-chambi2016)
 to be slower to combine.
+
+**The engines and the changes.** The containers above are the *engine* of
+ADS, `detail::RoaringContainers`, and `RoaringBitmap` is
+`BasicRoaringBitmap< E , Policy >` on the default engine, with no observer.
+With `ADS_ROARING_CROARING` defined to 1 in a program that links CRoaring
+(`ADS_WITH_CROARING`, which the target `ADS::CRoaring` of CMake defines), the
+default engine is instead `detail::CRoaringContainers`, a `roaring_bitmap_t`
+kept by value on which each operation calls the function of CRoaring that does
+it. Since CRoaring has the containers of runs and the kernels of [Lemire et al.
+2018](Z-bibliography.md#ref-lemire2018), it may well be the faster engine for
+the operations of two sets; ours, the one this section describes, stays the
+default, and the library thus needs no other library for its bitmaps. The
+interface, the contracts and the events are the same on both engines, but for
+three counts: on CRoaring `containers()` includes the containers of runs,
+`bitmaps()` does not, and `bytes()` is the sum that CRoaring reports. We
+remark that the engine is part of the type, hence two translation units built
+with different values of the macro cannot share a `RoaringBitmap` by mistake,
+and a program that wants both engines names the one it wants as the first
+parameter.
+
+The changes are told through the policy `Policy` of
+[§1.13](01-introduction.md#sec-1-13), the last parameter, `NoObservers` by
+default, with which each operation compiles to the call of the engine (e.g.,
+`BasicRoaringBitmap< RoaringBitmap::Engine , Dynamic<> >` takes observers at
+run time on the default engine). `Inserted` follows an insertion and `Erased`
+precedes a removal, both only when the set changes; the test of `contains()`
+comes first, hence an observer that refuses the change by `prepare()` finds
+the set as it was. The operations in place with another set (`unionWith()`,
+`intersectWith()`, `differenceWith()` and `symmetricDifferenceWith()`) send
+`BulkErased` with the items that leave, before the operation, and
+`BulkInserted` with those that come, after it. These items are computed by the
+operations of two sets above only when some observer listens; without one, an
+operation in place costs that of the engine. Finally, `clear()` sends
+`Cleared`, a swap (hence an assignment) sends `Rebuilt` to the observers of
+both sets, and a set moved from sends `Cleared` to its observers, whereas a
+copy or a move has no observer.
 
 ## 10.6 Intersections of sorted sequences {#sec-10-6}
 
@@ -1683,24 +1737,31 @@ class CuckooFilter
  };
 ```
 
-**The prefix filter.** `PrefixFilter` is the incremental filter of [Even
-et al. 2022](Z-bibliography.md#ref-even2022), for at most $n$ keys, $n$
-fixed when it is built. Its first level is a table of $m$ *bins*, each a
-pocket dictionary of [Bercea and Even 2020](Z-bibliography.md#ref-bercea2020)
-of 32 bytes (half a line of cache) holding at most $k = 25$ fingerprints;
-its second level, the *spare*, is a blocked filter of Bloom
-([§10.8](10-set.md#sec-10-8)) that takes the fingerprints for which the
-bins have no room. A key with the hash $h$ goes to the bin
-$b = \lfloor h_1 m / 2^{32} \rfloor$, and has the mini-fingerprint
-$x = \lfloor h_0 s / 2^{32} \rfloor$ in $[ 0 , s )$, $s = 25 \cdot 2^8$,
-cut into a quotient $q = \lfloor x / 2^8 \rfloor < 25$ and a remainder
-$r = x \bmod 2^8$. A bin has a header of 50 bits, 6 more bits and a body
-of 25 bytes. Its header writes in unary the number $c_q$ of the remainders
-of each quotient, $1^{c_0} 0 \, 1^{c_1} 0 \cdots 1^{c_{24}} 0$ from the low
-bit. Also, the 6 bits hold the quotient of the largest fingerprint of the bin
-once it has overflowed, and the body holds the remainders in the order of their
-quotients, those of one quotient (its *run*) in increasing order
-([Figure 10.9](10-set.md#fig-10-9)).
+**The prefix filter.** `PrefixFilter` is the incremental filter of [Even et al.
+2022](Z-bibliography.md#ref-even2022), for at most $n$ keys, $n$ fixed when it
+is built. We remark at once that it is deprecated, and that it will be removed
+in the next minor release. The cuckoo filter above takes its place, and it also
+takes removals. With fingerprints of 8 bits it is faster on the benchmark of
+the filters, both to build and to query, in fewer bits per key but at a higher
+rate of false positives than the one below; with fingerprints of 16 bits,
+`CuckooFilter< T , std::uint16_t >`, its rate is the lower one. Until the
+removal, the class is `ADS::detail::PrefixFilter` and `ADS::PrefixFilter` an
+alias of it marked `[[deprecated]]`, hence a program that names it compiles
+with a warning that points to `CuckooFilter`; we describe the filter as it is.
+Its first level is a table of $m$ *bins*, each a pocket dictionary of [Bercea
+and Even 2020](Z-bibliography.md#ref-bercea2020) of 32 bytes (half a line of
+cache) holding at most $k = 25$ fingerprints; its second level, the *spare*, is
+a blocked filter of Bloom ([§10.8](10-set.md#sec-10-8)) that takes the
+fingerprints for which the bins have no room. A key with the hash $h$ goes to
+the bin $b = \lfloor h_1 m / 2^{32} \rfloor$, and has the mini-fingerprint $x =
+\lfloor h_0 s / 2^{32} \rfloor$ in $[ 0 , s )$, $s = 25 \cdot 2^8$, cut into a
+quotient $q = \lfloor x / 2^8 \rfloor < 25$ and a remainder $r = x \bmod 2^8$.
+A bin has a header of 50 bits, 6 more bits and a body of 25 bytes. Its header
+writes in unary the number $c_q$ of the remainders of each quotient, $1^{c_0} 0
+\, 1^{c_1} 0 \cdots 1^{c_{24}} 0$ from the low bit. Also, the 6 bits hold the
+quotient of the largest fingerprint of the bin once it has overflowed, and the
+body holds the remainders in the order of their quotients, those of one
+quotient (its *run*) in increasing order ([Figure 10.9](10-set.md#fig-10-9)).
 
 ![Figure 10.9. A bin of a `PrefixFilter`, with 4 quotients instead of 25 for brevity: the header writes the counts 2, 0, 3, 1 of the runs in unary from the low bit, and the body holds the remainders; the run of the quotient 2 (in color) is the slots $\lbrack z_1 + 1 - 2 , z_2 - 2 )$, $z_q$ the place of the zero of rank $q$ of the header.](../figures/set-prefix.svg){#fig-10-9}
 
@@ -1834,6 +1895,8 @@ class PrefixFilter
  double expectedSpareSize( void ) const;
  double falsePositiveRate( void ) const;
  };
+template< class T , class H = DefaultHash< T > >
+using PrefixFilter = detail::PrefixFilter< T , H >;
 ```
 
 ## 10.10 Static filters {#sec-10-10}
@@ -2065,7 +2128,7 @@ at about 8 bits of fingerprint.
 | `BlockedBloomFilter` | insertions, union | above, by (10.6) | 1 |
 | `SpectralBloomFilter` | insertions, removals, multiplicities | a counter per bit | $r$ |
 | `CuckooFilter` | insertions, removals | $f / \alpha$, $\varepsilon$ by (10.8) | 2 |
-| `PrefixFilter` | insertions, up to $n$ keys | about 11.55, $\varepsilon \approx 0.39$ % | 1, rarely 2 |
+| `PrefixFilter` (deprecated) | insertions, up to $n$ keys | about 11.55, $\varepsilon \approx 0.39$ % | 1, rarely 2 |
 | `BinaryFuseFilter` | static | $1.125 b$, $\varepsilon = 2^{-b}$ | 3 |
 | `RibbonFilter` | static | $r ( 1 + \delta )$, $\varepsilon = 2^{-r}$ | 2 for a key out of $S$ |
 
@@ -2254,7 +2317,8 @@ were also seen. These are the top bit and the two bits below it of the set of
 the levels of the register, written as a word in which the level $\ell$ is the
 bit $\ell + p - 2$. One byte holds them, as $4 ( u + p - 2 )$ plus the two
 bits, or 0 for an empty register. Thus, `UltraLogLog` inserts a hash by an or
-and a repacking of its register, with no branch:
+and a repacking of its register; when the register changes, lines 5 to 7 also
+update the martingale estimate, which we describe after the other two:
 
 --8<-- "generated/UltraLogLog-insertHash.pseudo.md"
 
@@ -2264,15 +2328,16 @@ than they cost. Ertl compares the sketches by the *Memory Variance Product*
 (MVP), i.e., the bits of the sketch times the relative variance of its
 estimate. The product is $6 \cdot 1.04^2 \approx 6.49$ for HyperLogLog with
 registers of 6 bits, and $4.895$ and $4.631$ for the two estimators of
-UltraLogLog below, which therefore need about 24 and 28 per cent less space at
-the same error. However, the registers of 4 bits of DataSketches (with a table
-for the few registers that overflow them) have a product of about $4 \cdot
-1.04^2 \approx 4.33$ before the table. Appendix B compares the two both at the
-same precision, i.e., at the same number $m$ of registers, and at about the
-same error. Since $\sqrt{0.6119 / m}$ exceeds $1.04 / \sqrt{2 m}$ by about 6
-per cent, the latter pairs an UltraLogLog of $m$ registers with a HyperLogLog
-of $2 m$, whose registers of 4 bits then take the same bytes, before the
-table.
+UltraLogLog below that read its registers, which therefore need about 24 and 28
+per cent less space at the same error (the martingale estimator of a sketch
+that is never merged, also below, reaches $3.466$). However, the registers of 4
+bits of DataSketches (with a table for the few registers that overflow them)
+have a product of about $4 \cdot 1.04^2 \approx 4.33$ before the table.
+Appendix B compares the two both at the same precision, i.e., at the same
+number $m$ of registers, and at about the same error. Since $\sqrt{0.6119 / m}$
+exceeds $1.04 / \sqrt{2 m}$ by about 6 per cent, the latter pairs an
+UltraLogLog of $m$ registers with a HyperLogLog of $2 m$, whose registers of 4
+bits then take the same bytes, before the table.
 
 A register holds the top three bits of the set of its levels, and the top three
 bits of the union of two sets are among the top three bits of the two. Hence,
@@ -2363,11 +2428,11 @@ the $\eta_b$ weighted by the probabilities of the two bits. A register of level
 1 counts as the expectation of $g$ over its two unknown bits, which are seen
 with probabilities $1 - z$ and $1 - z^2$. Similarly, one of level 2 counts as
 the expectation over the bit of the level 0, which is seen with probability
-$1 - z$. Note that the insertions keep the counts of these registers, and the
-sum of the others, by two changes of counters and one of the sum with no
-branch; hence, the estimate costs $O( 1 )$ time:
+$1 - z$. Note that the insertions that change a register keep the counts of
+these registers, and the sum of the others, by two changes of counters and one
+of the sum; hence, the estimate costs $O( 1 )$ time:
 
---8<-- "generated/UltraLogLog-estimate.pseudo.md"
+--8<-- "generated/UltraLogLog-estimateFGRA.pseudo.md"
 
 <span id="lem-10-25"></span>**Lemma 10.25.** *In the model of Poisson with the
 levels of every integer, let $S_\infty = \sum_i g( u_i , b_i )$ over the $m$
@@ -2465,7 +2530,92 @@ m$ (a product of $4.631$). Its bias is of order $1 / m$, and we do not correct
 it. At $m = 8$ the bias is already a few per cent, as the test
 `sketches.ultraloglog-edges` records for one item at $p = 3$. Each step of
 Newton costs $O( L )$ time after one pass over the registers, and the estimate
-thus costs $O( m )$ time, against the $O( 1 )$ of `estimate()`.
+thus costs $O( m )$ time, against the $O( 1 )$ of `estimateFGRA()`.
+
+The two estimators above read the registers alone, which do not depend on the
+order of the insertions (Lemma 10.24 (i)). A third one uses that order, and it
+is the estimate that `estimate()` returns. The martingale estimator of [Ting
+2014](Z-bibliography.md#ref-ting2014), also called the historic inverse
+probability (HIP) estimator after [Cohen
+2014](Z-bibliography.md#ref-cohen2014), keeps the probability $\mu$ that the
+hash of an item not yet inserted changes the registers, and adds $1 / \mu$ to
+the estimate $\hat{n}$ at each insertion that changes them; [Ertl
+2024](Z-bibliography.md#ref-ertl2024) gives it for UltraLogLog. A new hash
+falls into a given register with probability $2^{-p}$, and it changes the
+register when its level is one that the register records and has not seen: a
+level above $u$, of total probability $2^{-u}$ (none when $u = L$), or one of
+the levels $u - 1$ and $u - 2$ that exist and whose bits are 0, of
+probabilities $2^{1 - u}$ and $2^{2 - u}$; the levels below $u - 2$ leave it as
+it is. Hence $\mu = \sum_i \chi( R[ i ] )$, with $\chi$ as in the comment of
+`insertHash()` and $\chi( 0 ) = 2^{-p}$. The tally of the registers keeps $\mu$
+as the number of the empty registers and the sum of $2^{64} \chi$ over the
+others. The terms of the sum are integers, since $2^{64} \chi = 2^{62 - k} ( [
+k < 63 ] + 2 ( 1 - b_1 ) + 4 ( 1 - b_0 ) )$ for a register of top bit $k = u +
+p - 2$ (with the terms of the levels that do not exist removed), and at $k =
+63$ the factor in parentheses is even. Moreover, $\chi \le ( 7 / 8 ) 2^{-p}$
+for a register that is not empty, so that the sum stays below $2^{64}$ and is
+kept exactly in a word; $\mu$ is then rounded once, when it is converted to a
+double. Note that the change of the tally costs two lookups and an integer
+addition more than the FGRA tally alone, and the division by $\mu$ is paid only
+on the changes of the registers, whose number is of the order of $m \log( n / m
+)$ for $n \gg m$ distinct items.
+
+<span id="lem-10-27"></span>**Lemma 10.27.** *Let the hashes of the distinct
+items be independent and uniform words of 64 bits. (i) The $\mu$ of
+`insertHash()` is the probability that the hash of an item not yet inserted
+changes the registers. (ii) For a sketch built from the empty one by insertions
+alone, the estimate $\hat{n}$ of a stream of $n$ distinct items has
+$\mathrm{E}[ \hat{n} ] = n$. (iii) After a `merge()` that changes the
+registers, $\hat{n} - n$ is the error of `estimateFGRA()` on the merged
+registers plus a sum, over the distinct items inserted later and absent from
+both merged streams, of terms of conditional mean 0, uncorrelated with each
+other and with that error; a merge into an empty sketch of the same precision
+gives the estimate of the other sketch, and one that changes no register leaves
+the estimate as it is. (iv) `insertHash()` and `estimate()` cost $O( 1 )$
+time.*
+
+*Proof.* (i) Given the registers, a new hash falls into the register $i$ with
+probability $2^{-p}$, independently of its level, which is $\ell$ with
+probability $2^{-\ell}$ ($2^{1 - L}$ for $\ell = L$). By the proof of Lemma
+10.24 (i), the register becomes $\tau( x \vee 2^{\ell + p - 2} )$, $x$ its word
+of levels, which differs from $\tau( x )$ exactly when $\ell$ exceeds its top
+level $u$ or is $u - 1$ or $u - 2$ with its bit 0. The sum of these
+probabilities is $\chi( R[ i ] )$ (all of $\ell$ for an empty register), and
+the events of the different registers are disjoint. (ii) Let $D_k$ be what the
+$k$-th distinct item adds to $\hat{n}$; the repetitions of an item change no
+register (Lemma 10.24 (i)) and add 0. Its hash is independent of the registers
+before it, which determine $\mu$; by (i) it adds $1 / \mu$ with probability
+$\mu$ and 0 otherwise, so that $\mathrm{E}[ D_k \mid \text{the registers} ] =
+1$ when $\mu > 0$, while $\mu = 0$ forbids any change, and hence any division.
+Thus $\mathrm{E}[ \hat{n} ] = \sum_k \mathrm{E}[ D_k ] = n$. (iii) The merge
+sets $\hat{n}$ to `estimateFGRA()` of the registers of the union. An item of
+either merged stream is already in them and changes nothing, while an item
+absent from both adds $D_k$ with $\mathrm{E}[ D_k - 1 \mid \text{the past} ] =
+0$, as in (ii); differences of a martingale are uncorrelated with each other
+and with what is known when they begin. If this sketch was empty, its registers
+become those of the other one, and the estimate of the other one is that of its
+stream. If no register changes, the estimate is the one that the insertions of
+the items of the other stream, none of which changes a register, would have
+left. (iv) Lines 5 to 7 of `insertHash()` and the lookups of the tally are a
+constant number of operations, and `estimate()` returns a member. $\square$
+
+The relative variance of $\hat{n}$ tends to $( 5 / 8 ) \ln 2 / m \approx 0.4332
+/ m$ for a sketch built by insertions alone, i.e., a product of $8 \cdot ( 5 /
+8 ) \ln 2 \approx 3.466$, which [Ertl 2024](Z-bibliography.md#ref-ertl2024)
+derives (Lemma 18 of his paper) and which we do not prove here. This is 25 per
+cent less than the $4.631$ of maximum likelihood. Ertl also remarks that the
+martingale estimator is optimal for a sketch that is never merged, after
+[Pettie et al. 2021](Z-bibliography.md#ref-pettie2021b); however, it cannot be
+computed from the registers, which is why a merge falls back to the FGRA
+estimate. After a merge, by (iii), the variance of $\hat{n}$ is that of the
+FGRA estimate at the merge plus that of the martingale over the later items; in
+the model of Poisson the latter grows as $0.4332 ( n^2 - n_0^2 ) / m$ from
+$n_0$ to $n$ distinct items, and the sum is therefore at most the $0.6119 n^2 /
+m$ of the FGRA estimate at the end. Furthermore, the estimate is written to the
+files with the registers ([§23.7](23-external.md#sec-23-7)), while a sketch
+read from a file of the first version, which lacks it, restarts from the FGRA
+estimate as after a merge. In the test `sketches.ultraloglog-estimates`, the
+martingale estimate is checked with the other two over the same streams.
 
 ```cpp
 // declarations of <ADS/set/UltraLogLog.h>
@@ -2479,8 +2629,10 @@ class UltraLogLog
  void merge( const UltraLogLog & o );
  UltraLogLog downsize( unsigned q ) const;
  double estimate( void ) const;
+ double estimateFGRA( void ) const;
  double estimateML( void ) const;
- double relativeStandardError( bool ml = false ) const;
+ double relativeStandardError(
+   UltraLogLogEstimator e = UltraLogLogEstimator::martingale ) const;
  void clear( void );
  bool empty( void ) const;
  unsigned precision( void ) const;
@@ -2516,7 +2668,7 @@ top bit of the low half.
 
 --8<-- "generated/CountMinSketch-CountSketch-insertHash.pseudo.md"
 
-<span id="lem-10-27"></span>**Lemma 10.27.** *Let $f$ be the frequencies of the
+<span id="lem-10-28"></span>**Lemma 10.28.** *Let $f$ be the frequencies of the
 stream and $N = \sum_x f_x$. (i) The plain and the conservative estimates of
 `CountMinSketch` are at least $f_x$, and each counter of the conservative
 update is at most the same counter of the plain one. (ii) If the counters of an
@@ -2634,7 +2786,7 @@ least values, and densifies them only in `signature()`.
 
 --8<-- "generated/MinHashSketch-signature.pseudo.md"
 
-<span id="lem-10-28"></span>**Lemma 10.28.** *(i) The bins of a `MinHashSketch`
+<span id="lem-10-29"></span>**Lemma 10.29.** *(i) The bins of a `MinHashSketch`
 depend only on the set of the distinct hashes inserted, and `A.merge( B )`
 gives the bins of the sketch of $A \cup B$. (ii) Let the bins and the values of
 the distinct items be independent and uniform, let the sequences $\pi$ be
@@ -2704,17 +2856,17 @@ depend only on the number of the items and on the grain:
 
 --8<-- "generated/ParallelSketch-parallelSketch.pseudo.md"
 
-<span id="lem-10-29"></span>**Lemma 10.29.** *For `UltraLogLog`, for
+<span id="lem-10-30"></span>**Lemma 10.30.** *For `UltraLogLog`, for
 `CountMinSketch` with the plain update, for `CountSketch` and for
 `MinHashSketch`, `parallelSketch()` returns the sketch that the insertions of
 the items in their order make, register by register, on every executor.*
 
 *Proof.* The merge of these sketches is the union, the sum or the least value,
-counter by counter (cf. Lemmas 10.24, 10.27 and 10.28), and these operations
+counter by counter (cf. Lemmas 10.24, 10.28 and 10.29), and these operations
 are associative and commutative. $\square$
 
 A conservative Count-Min sketch built in parallel gets counters between the
-frequencies and those of the plain update (cf. Lemma 10.27 (iv)). Hence, it
+frequencies and those of the plain update (cf. Lemma 10.28 (iv)). Hence, it
 keeps the bound of the plain update, although its counters may differ from
 those of the sequential sketch. A randomized sketch with a method `reseed()`
 gets in each block a copy reseeded by the index of its first item, since
@@ -2874,13 +3026,15 @@ Each exercise names the test of the library that solves it (run it with
     downsize a sketch into the one of a lower precision, register by
     register. Tests: `sketches.ultraloglog-merge`,
     `sketches.ultraloglog-edges`.
-23. Estimate the distinct items by the FGRA estimator and by maximum
-    likelihood, and check their errors over many streams against $\sqrt{
-    0.6119 / m }$ and $\sqrt{ 0.5789 / m }$. Test:
-    `sketches.ultraloglog-estimates`.
+23. Estimate the distinct items by the martingale estimator, by the FGRA
+    estimator and by maximum likelihood, and check their errors over many
+    streams against $\sqrt{ 0.4332 / m }$, $\sqrt{ 0.6119 / m }$ and
+    $\sqrt{ 0.5789 / m }$; then restart the martingale by a merge and check
+    it on the items inserted after it. Tests:
+    `sketches.ultraloglog-estimates`, `sketches.ultraloglog-merge`.
 24. Estimate the frequencies of a stream of a Zipf law by the Count-Min
     sketch, with the plain and the conservative update, and by the Count
-    sketch, and check the bounds of Lemma 10.27. Tests: `sketches.count-min`,
+    sketch, and check the bounds of Lemma 10.28. Tests: `sketches.count-min`,
     `sketches.count-sketch`.
 25. Estimate the similarity of Jaccard by the minwise hashing of one
     permutation with the optimal densification, and check that the estimate

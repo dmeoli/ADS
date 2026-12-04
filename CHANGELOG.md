@@ -36,6 +36,83 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the chapters of the book, gives the cells, the expected outcome of each
   comparison and the tables and figures that the campaign fills, which
   `bench/ods_report.py` draws from its file
+- `bfsInsertArcs( ex , g , added , d )` of `ParallelGraph.h`, the
+  distances of a visit in breadth brought up to date after the insertion of
+  arcs, as a warm start that a program opts into and that costs nothing to
+  the visit from scratch: the heads lowered by the arcs added, sorted by
+  their new levels, seed a visit from the top down that lowers, level after
+  level and by compare-and-swaps, the neighbors whose distances fall (the
+  decreases of Ramalingam and Reps with unit weights, in the batch form of
+  Bauer and Wagner), with the work of the arcs out of the nodes lowered,
+  the deletions left to a visit from scratch; the constructor of
+  `ConcurrentUnionFind` whose parents are written by the blocks of a loop
+  that the caller gives, e.g., a parallel one; the test
+  `engineered_parallel.parallel-bfs-insert`, the case `bfs-insert` of
+  `bench-parallel` against the visits from scratch of GAPBS and of ADS, the
+  export in the module `ads.advanced`, section 25.9 and Lemma 25.16 of the
+  manual, and Ligra of Shun and Blelloch and the reachability of Wang,
+  Dong, Gu and Sun in the bibliography
+- the backend of the libraries of Hurchalla (util, modular_arithmetic and
+  factoring, header-only, under the MPL 2.0) for `powMod()` of an odd
+  modulus, `isPrime()` and `factorize()` of `NumberTheory.h`, which go to
+  its `MontgomeryForm`, `is_prime()` and `factorize()` (the factors
+  sorted) with `ADS_WITH_HURCHALLA`, off by default (the option of CMake
+  of the same name, `OFF`, `AUTO` or `ON`, with `HURCHALLA_ROOT` the
+  prefix of the three or the directory of their source trees, the target
+  `ADS::Hurchalla`, the component `Hurchalla` of `find_package(ADS)` and
+  the flags of `ads.pc`; `ADS_WITH_HURCHALLA=1` and `HURCHALLA_ROOT=<dir>`
+  of the makefile, `extlib/makefile-libHurchalla`), the code of ADS
+  remaining the route of the even moduli, of $n = 1$ and of every build
+  without it (and with `ADS_NT_HURCHALLA` defined to 0); the tests of
+  `ch17`, `engineered_numeric` and `contract_numeric` on it in the job
+  `backends` of the CI, by the makefile and by CMake, at the commits of
+  the three that the benchmark `numeric` measures, the README, the theory
+  page of the numeric area and section 17.8 of the manual
+- `SpmvSplit` of `ParallelNumeric.h`, a last argument of the parallel
+  products by a vector of `BasicCsrMatrix` and `SellMatrix`:
+  `SpmvSplit::rows`, the default, keeps the parts of whole rows (or chunks)
+  and the result of the sequential product bit for bit, and
+  `SpmvSplit::merge` is the merge-based product of Merrill and Garland, the
+  merge path of the ends of the rows and of the nonzeros cut into exact
+  shares, a long row split among the threads with a carry added to it after
+  them, so that each part costs at most its share whatever the lengths of
+  the rows, and the rows split are summed in another order; `addLanes()`
+  and `slotRow()` of `SellMatrix`, which split a chunk by its columns; the
+  test `engineered_parallel.parallel-spmv-merge`, the cells
+  `ADS::CsrMatrix merge` and `ADS::SellMatrix merge` of the case spmv of
+  bench-parallel on rows of equal lengths and from a power law, run by the
+  job bench-parallel of the CI, section 25.8 (Algorithm 25.20, Lemma 25.15)
+  and section 17.7 of the manual
+- `BasicRoaringBitmap< E , Policy >` of `set/RoaringBitmap.h`, the Roaring
+  bitmap on the engine `E` with its changes told through the subject policy
+  `Policy` (`RoaringBitmap` is the one with no observer on the default
+  engine, so that its spelling keeps its meaning): `Inserted` by `insert()`
+  and `Erased` by `remove()` only when the set changes, `BulkErased` and
+  `BulkInserted` with the items that leave and come by the new operations
+  in place `unionWith()`, `intersectWith()`, `differenceWith()` and
+  `symmetricDifferenceWith()`, computed only when someone listens,
+  `Cleared` by `clear()` and by a move from the set, and `Rebuilt` by
+  `swap()`; the engines are the containers of ADS, the default, and, with
+  `ADS_ROARING_CROARING` defined to 1 where CRoaring is linked
+  (`ADS_WITH_CROARING`), a bitmap of CRoaring kept by value
+  (`set/impl/CRoaringContainers.h`), behind the same interface; the checks
+  of `test/RoaringChecks.h`, run on the engine of ADS by
+  `ordered.roaring-bitmap` and the new `ordered.roaring-bitmap-events`,
+  and on that of CRoaring by the new
+  `interop_columnar.roaring-engine-croaring`; the cells "ADS::RoaringBitmap
+  on CRoaring" of the part `bitmap` of `bench/sets.cpp`, which the job
+  `bench` of the CI runs on small sizes by CMake and by the makefile; the
+  export in the module `ads.advanced`, section 10.5, appendix C.19 and
+  Table 1.9 of the manual
+- Table 1.7 of the manual, the names whose status differs from the rest of
+  the library: deprecated (`PrefixFilter`, `TinyRankSelect`), on an engine
+  (`RoaringBitmap` on CRoaring, `BigInteger` and `Rational` on GMP,
+  `gemm()` on a CBLAS), frozen with the reference implementation elsewhere
+  (`huffmanCompress()`, `binaryPack()`), and the hazard pointers that will
+  move onto `std::hazard_pointer` (the later tables of chapter 1
+  renumbered); `manual/build/structmap.py` lists in Table 1.5 the aliases
+  of a class of `ADS::detail` of the same header, marked "(deprecated)"
+  when the alias is
 - `Channel` and `channel( s1 , ... , sk )` of `Modification.h`, a batch of
   RAII over several structures: at its close the outermost batch of each
   structure sends its net effect, in the order of the structures, and each
@@ -165,10 +242,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the sketches of streams, mergeable, persistent (by `store()` and the
   bridge of cereal) and hashed by `FastHash::hash64()` finished by
   `splitmix64()`, which consecutive integers need: `UltraLogLog` of Ertl in
-  registers of a byte, with the FGRA estimator, kept in $O( 1 )$ time by a
-  tally of the registers that the insertions update with no branch, the
-  estimator of maximum likelihood by the steps of Newton from a lower bound
-  of its root, the merge and the downsizing to a lower precision;
+  registers of a byte, whose `estimate()` is the martingale estimator of
+  Ting and Cohen (the historic inverse probability), kept by the insertions
+  that change a register from the exact sum, on a word, of the
+  probabilities that a new item changes each register, unbiased on a sketch
+  built by insertions alone and restarted from the FGRA estimate by a merge
+  that changes the registers (taken from the other sketch by a merge into
+  an empty one, unchanged by a merge that changes no register), and
+  written to the files after the registers (the version 2 of its layout,
+  whose files of the version 1 restart it from the FGRA estimate), with the
+  FGRA estimator of `estimateFGRA()`, kept in $O( 1 )$ time by a tally of
+  the registers, the estimator of maximum likelihood of `estimateML()` by
+  the steps of Newton from a lower bound of its root,
+  `relativeStandardError()` of each of the three (`UltraLogLogEstimator`),
+  the merge and the downsizing to a lower precision;
   `CountMinSketch`, with the plain and the conservative update, and
   `CountSketch`, with its estimate of the second moment; `MinHashSketch`,
   the minwise hashing of one permutation with the optimal densification of
@@ -182,9 +269,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the directory `datasketches-cpp` of `HASHING`) and a plain
   HyperLogLog, with UltraLogLog against the HyperLogLogs both at the same
   number of registers and at about the same error (half their registers),
-  the errors of the distinct items as the mean and the root mean square over
-  32 streams and the estimates that take no item timed over 1000 calls, and
-  section 10.12 of the manual (Lemmas 10.24 to 10.29)
+  its three estimators timed in rows of their own, the errors of the
+  distinct items as the mean and the root mean square over 32 streams and
+  the estimates that take no item timed over 1000 calls, and section 10.12
+  of the manual (Lemmas 10.24 to 10.30)
 - the reclamation of the memory of the lock-free structures as policies of
   their templates [see `concurrent/Reclaim.h`]: the epochs of Fraser
   (`FraserEpochs< R >`, an attempt to raise the epoch per `R`
@@ -296,15 +384,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shared word and whose modifications lock only the nodes they change, with
   `insert()`, `assign()`, `erase()`, `find()`, the linearizable
   `lowerBound()` and `upperBound()` and the ordered `scan()` of a handle per
-  thread, the erasures merging or evening the nodes left short on their
-  way down, and the nodes unlinked reclaimed by the epochs of Fraser that
-  the map owns (`impl/OwnedEpochs.tpp`); the tests
-  `engineered.concurrent-btree-map`, `-threads` and `-linearizable`, the
-  case omap of `bench-parallel` (the load and the mixes of YCSB against
+  thread, on nodes of a page (4096 bytes by default, 253 pairs of 8 and 8
+  bytes in a leaf) searched by the binary search without branches of
+  Khuong and Morin with the prefetch of the two places of its next probe,
+  the leaves linked in the order of their keys, along which the bounds and
+  the scans pass from a leaf to the next one by the coupling of the
+  versions instead of descending again, the scans copying their pairs in
+  runs of 16 checked before the function of the caller gets them, the
+  erasures merging or evening the nodes left short on their way down, the
+  nodes unlinked reclaimed by a policy of `Reclaim.h` whose guards protect
+  all that an operation reaches (`FraserEpochs< 64 >`, the default, the
+  domain of `EpochReclaim.h`), `Handle::Pin`, which keeps one announce of
+  the epoch over the operations of a handle, and the observers of each
+  handle through the subject policy `P` of `Modification.h` (`Inserted`,
+  `Assigned`, `Erased`, sent once the change is made, and their net effect
+  per key at the end of `ADS::batch()` of the handle, nothing and no code
+  with `NoObservers`, the default); the tests
+  `engineered.concurrent-btree-map`, `-threads`, `-linearizable`, `-scan`
+  and `-observers`, the case omap of `bench-parallel` (the load and the
+  mixes of YCSB, the scans of 1 to 100 pairs, against
   `tbb::concurrent_map` and the BTreeOLC of Leis et al., `BTREEOLC=<dir>`
-  of the makefile), and section 24.15 of the manual (Lemmas 24.42 to
-  24.46, Algorithm 24.20)
-
+  of the makefile and `ADS_BTREEOLC` of CMake, run by the job
+  bench-parallel of the CI), and section 24.15 of the manual
+  (Lemmas 24.42 to 24.46, Algorithm 24.20)
 - the row `h=2` of the benchmark of the directly addressable codes, at most
   2 levels, which on its integers takes 10.3 to 10.4 bits each, against 9.4
   of the default of 3 levels and 10.1 of the levels of 8 bits
@@ -322,7 +424,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_emitters.emit-queues*`, `engineered_emitters_forest` and
   `engineered_emitters_dict`, the functions of these structures in the check
   of zero cost of `bench/zerocost_asm.cpp`, and section 1.15.5 of the manual
-  (Table 1.8, Lemmas 1.24 to 1.26)
+  (Table 1.9, Lemmas 1.24 to 1.26)
 - the capabilities of the incremental searches on structures of the
   library: `extract( theta , out )` of `IndexedDaryHeap`, `RadixHeap`,
   `DialQueue` and `BucketQueue` (`batch_extract`), `rebase( k )` of
@@ -395,6 +497,78 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is checked out of the time by its counts of the blocks and of the cut
   nodes against those of ADS; the cell is left out when the variable is
   not given, and appendix B of the manual describes it
+- `ADS_WITH_LIBSAIS`, an option of CMake (off by default, with
+  `cmake/ADSLibsais.cmake` and the target `ADS::Libsais` found again by
+  `find_package(ADS)`) and of the makefile (`ADS_WITH_LIBSAIS=1` with
+  `LIBSAIS=<prefix>`), under which `bwt()` of `BurrowsWheeler.h` is
+  `libsais_bwt()` of libsais, or `libsais64_bwt()` from `wideFrom` bytes on,
+  which writes the column during the last induction instead of reading the
+  text after it, with the same result and the same interface, and
+  `ADS_BWT_LIBSAIS` defined to 0 keeps the code of ADS, as the benchmarks
+  do; the job vectors of the CI builds libsais and runs the tests of the
+  transform and of the FM-index on it, and section 21.10 and appendix C.21
+  of the manual describe it (the sections on Python and on where the
+  examples run renumbered C.22 and C.23)
+- `suffixDoublingThreads` of `ParallelText.h`, the threads (16) from which
+  `suffixArray( ex , T )` sorts by the prefix doubling, below which it is
+  the sequential SA-IS; the row `ADS::suffixArray doubling OpenMP` of the
+  battery `sa` of `bench/parallel.cpp`, the doubling alone at every number
+  of threads, so that the threshold can be checked; the case of a pool of
+  16 threads in `engineered_parallel.parallel-suffix-array`
+- `PASTA=<dir>` of the makefile (listed by `bench/run.sh`), which takes the bit
+  vectors of pasta for `bench-succinct` from their sources (its
+  `bit_vector`, its `utils` and tlx cloned in `<dir>`) before any copy
+  installed in `OPT`, the variable of the bit vectors of pasta inside the
+  sources of ConsensusRecSplit, for `bench-hashing`, renamed `CONSPASTA`;
+  the cell `ADS::DirectAccessCodes b=4` of `bench-succinct`, the fixed width
+  of `sdsl::dac_vector<4>`; and the job `bench-succinct` of the CI, which
+  builds the benchmark by the makefile on sdsl-lite, sux and pasta at fixed
+  commits, runs it once on a small size and checks that the rows that
+  `bench/summary.py` pairs are there; appendix B of the manual describes
+  them
+- `ConcurrentFlatTable::Inserter`, a session of insertions of one thread
+  that enters the critical section of the table once, when it is made,
+  and leaves it once, when it is destroyed, adding its pairs to the
+  counter of the thread in the same read-modify-write and once per period
+  of the table in between, so that each of its insertions costs its probe
+  and one compare-and-swap, as in the phase-concurrent table of Shun and
+  Blelloch, while lookups, insertions and other sessions run at once; it
+  leaves, grows the table and enters again when its pairs pass half the
+  places or a probe is crowded, and a thread that holds one holds no other
+  session of the table, waits for no other thread and calls no other
+  insertion of the table; the test
+  `engineered.concurrent-flat-table-inserter`, and section 24.8 and the
+  theory page of the concurrent structures
+- the case `hash` of `bench/parallel.cpp` runs
+  `boost::concurrent_flat_map` (when the headers of Boost have it) and the
+  map and the set of `ConcurrentFlatTable` inserting through an
+  `Inserter` per block of the pool (`ADS::ConcurrentFlatTable (Inserter)`
+  and `(keys only, Inserter)`), each paired in `bench/summary.py` with the
+  tables of ParlayLib, Boost and growt, and the job `bench-parallel` of
+  the CI runs the case on 2 threads at its sizes, checking the counts
+  of every table and that the new rows are there whole
+- `PositionIndex` is also an observer, opt-in, of the structures whose
+  handles are the positions of their items: `BulkErased` of the positions
+  is its `renumber()` (on a copy sorted when they are not strictly
+  increasing), `Inserted` and `Assigned` of a pointer insert it at its
+  position, `Erased` and the pointer before an `Assigned` remove it only if
+  it is still there, so that the net events of a batch give the same
+  index, and `Cleared` empties it; `erase_bulk( I )` of `ObservableArray`
+  removes the values of the strictly increasing indices I in one pass and
+  sends `BulkErased` of I after the removal, so that an index attached to
+  an array of pointers follows it with no code in between; the test
+  `engineered_sparse.position-index-observer`, the cases `renumber-array`
+  and `renumber-array-one` of `bench-positions` (the observer against the
+  same compaction and `renumber()` by hand), and sections 1.15.1 and 7.6 of
+  the manual
+- the cell `modifications mirror` of `bench-modifications`, with abLEMON,
+  the changes of the weights of a graph that `LemonMirror` follows, static,
+  attached and in batches of 256, and the case `coalesce` of
+  `bench-runtime`, the messages of 256 keys merged in the outboxes of a
+  `Mailbox` on the default map of `CoalesceBy` and on a
+  `std::unordered_map`; the job `bench` of the CI builds and runs
+  `bench-positions` and `bench-runtime` on small sizes and checks that the
+  new cells are there, and appendix B of the manual describes them
 
 ### Changed
 
@@ -403,6 +577,161 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   key costs the 4 lookups of the tabulation of 4 bytes of the
   `LinearHashTable` of Morin's book instead of 8, with the same hash; the
   test `engineered.random-hashing` checks the two paths against each other
+- The prefix doubling of `suffixArray( ex , T )` leaves its arrays of $n$
+  items uninitialized (the words of the first round, the ranks, the keys,
+  the first places of the runs), so that the threads that write them first
+  touch their pages, and finds the segments still tied by a pack of the
+  starts of the runs of at least two places, with no array of all the
+  runs; `integerSort()` of `ParallelPrimitives.h` leaves its buffer
+  uninitialized and sorts its buckets on one thread by the passes of the
+  LSD sort of `RadixSort.h` between the vector and that buffer, with no
+  buffer per bucket and no pass that moves the bucket back; both had a
+  sequential part (the zeroing and the faults of the pages on the calling
+  thread) that did not shrink with the threads; sections 25.6 and 25.9 of
+  the manual give the account of the work of the doubling and the choice
+  by the threads, with the parallel constructions by induced sorting
+  (libsais on OpenMP, Lao et al., Labeit et al.) and the bibliography
+- `bwt()` of `BurrowsWheeler.h` fetches the text at the place of the
+  suffix 32 rows ahead while it fills the column, so that the misses of
+  the cache overlap
+- Section 21.11 of the manual states with which indexes of other libraries
+  each index of ADS is to be compared, `HuffmanFMIndex` with the `csa_wt`
+  of sdsl-lite and `RIndex` with the r-index of Gagie, Navarro and Prezza,
+  `FMIndex` being the index of the book and `MoveRIndex` the index that
+  gives up space for steps of $O( 1 )$
+- The job bench-parallel of the CI builds ParlayLib with its examples and
+  libsais on OpenMP and runs the batteries `sa` (on 1, 2 and 16 threads) and
+  `primitives` too, every cell of `sa` required; `ADS_PARLAY` of CMake adds
+  the directory of the examples of ParlayLib to bench-parallel, as the
+  makefile does
+- the parallel visit in breadth (`bfsDistances()`) keeps its frontiers in
+  one queue of the nodes, which each node enters once at most, and each
+  block of a frontier stages the nodes it claims in a buffer of its own,
+  moved to the queue by one fetch-and-add when it fills (the queue buffers
+  of the GAP benchmark suite), where the blocks kept their nodes in vectors
+  of their own that each level gathered and copied; a node not reached
+  holds -1 minus its degree, so that the thread that claims it reads its
+  degree from the word it replaces; each block from the bottom up builds
+  its words of the next bitmap in a register and writes them once; the
+  queue and the bitmaps come from the room kept between the calls
+  (`Scratch.h`), so that a level allocates nothing; and the loops cut the
+  frontiers into blocks of 64 nodes and the bitmaps into blocks of 1024
+  nodes, up to 4096 blocks, where they had 64 blocks at most, a few for
+  each thread on many threads
+- the parallel connected components and blocks (`connectedComponents()`,
+  `biconnectedComponents()`, `twoEdgeConnectedComponents()`) build their
+  union-finds and the arrays that do not leave them (the forest, the tour
+  of Euler, the tags and the ranges) with no initialization by the caller,
+  filled by parallel loops, so that the threads fault their pages in
+  instead of the caller alone, and Afforest gathers its spanning forest
+  from the lists of its blocks with one copy in parallel and cuts its loops
+  into up to 4096 blocks
+- the cells `bfs` and `cc` of `bench-parallel` keep the results of GAPBS
+  and count them in the check, out of the time, where the time of the
+  visit included a count of the nodes reached and that of Afforest and of
+  Shiloach-Vishkin a copy and a sort of the labels on one thread
+- the constructor of `RankSelect` fills the inventories of select in the
+  pass that writes the directory, once a count of the 1s has fixed their
+  shapes, each sample placed from the relative ranks of its block and a
+  select in its word while the words are in the registers, instead of a
+  pass over the directory for each value; `LazyRankSelect` builds an
+  inventory at its first select by the same steps on the blocks of the
+  directory, the parallel constructors as before; the entries, the
+  inventories and the files are the same, and section 22.3 and Algorithm
+  22.4 of the manual describe the pass
+- the kernel of `popcount()` and `popcountAnd()` of `FastBitwise.h`, shared
+  with `BoolSet`, adds the counts of the vectors in four sums on the
+  targets of Highway whose count of the lanes of 64 bits is one instruction
+  (AVX-512 VPOPCNTDQ, from AVX3_DL on), where a count costs about as much
+  as one operation of a carry-save adder, and keeps the adders of Harley
+  and Seal on the other targets; Algorithm 18.4 and Lemma 18.7 of the
+  manual gain the line of that case
+- `bench/summary.py` pairs `TinyRankSelect` with the directories of its
+  space alone (the flat directory of pasta and `rank_support_v5` of
+  sdsl-lite), no longer with the inventories of sux and of sdsl-lite, and
+  each fixed width of `DirectAccessCodes` with the `dac_vector` of
+  sdsl-lite of the same width (sdsl-lite 3 has no `dac_vector_dp`, so the
+  default meets the widths of 4 and 8 bits, the nearest in space)
+- `bench/summary.py` no longer pairs the engines of ADS that are the
+  fallback of a backend or the code of the book with the library they fall
+  back from (`ADS::BigInteger own` and `ADS::Rational own` with GMP,
+  `ADS::gemm own` with OpenBLAS, `lzssParseHashed()` and `lzssDecode()`
+  with LZ4), whose rows stay in the files of the campaigns, so that GMP
+  and OpenBLAS are paired with `BigInteger`, `Rational` and `gemm()` built
+  on them; a pair may name a case, and it is then a row of its own, which
+  the build, the estimate and the merge of `UltraLogLog` against the
+  HyperLogLog of DataSketches are; appendix B of the manual states both
+- a lookup of `ConcurrentFlatTable` reads the places of a line of 64 bytes
+  at once, 8 words or 4 places of two words, marks those free and those
+  that may hold its key, and compares only the marked ones before the
+  first free place, so that a key there or a free place costs one miss
+  and one branch; when the pairs lie in the words and the bytes of a key
+  say all of it, with `Eq` the equality of `std::equal_to`, the words are
+  their own metadata and the places have no tags, which spares a lookup
+  the line of the tags and an insertion the write of a tag, and the tags
+  remain only for the keys that a word cannot tell by its bits (an `Eq`
+  of the objects pointed to, keys of floating point); section 24.8, the
+  discussion of section 24.16 (with DRAMHiT and IcebergHT added to the
+  bibliography) and the theory page of the concurrent structures
+- `MPSCInbox< T , B = 64 >` gives each thread that pushes into it a lane of
+  its own, found in a directory of the inbox by a small index that the
+  thread takes at its first push into any inbox and gives back when it
+  ends, instead of a stack of Treiber of linked cells: a lane is a list of
+  blocks of B places recycled as in `MPSCQueue`, a push writes its message
+  and publishes the count of the lane by one sequentially consistent store,
+  with no read-modify-write on a line shared by the producers, and a take
+  moves the messages out once, in the order of sending and of the memory,
+  giving each block back as soon as it has passed it, while a sleeping
+  consumer is woken by the first push into a lane that it found empty, by
+  a flag of the lane; when the producers outran the consumer, the stack
+  taken whole was walked twice, newest first, through cells that could not
+  be reused before the walk ended, so that the cost of a message grew once
+  the backlog left the caches. `empty()` is now called by the consumer
+  only. `InboxChannels`, the comments, section 24.4 (Figure 24.4, Algorithm
+  24.3 and Lemma 24.3), section 25.13 and the bibliography follow
+  (Desrochers, Morrison and Afek, Yang and Mellor-Crummey, Romanov and
+  Koval); the job bench-parallel of the CI runs the case mpsc of
+  bench-concurrent against moodycamel::ConcurrentQueue on small sizes
+- the containers of `RoaringBitmap` are the class
+  `detail::RoaringContainers`, the engine of ADS of `BasicRoaringBitmap`,
+  with the same code; the operations of two sets are templates on the
+  engine and the policy, and the pseudocode of the members is extracted as
+  `RoaringBitmap-RoaringContainers-<name>`
+- `huffmanCompress()` and `huffmanDecompress()` of
+  `compression/HuffmanCoder.h`, and the codes of
+  `compression/BinaryPacking.h`, are frozen: their comments and sections
+  21.3 and 21.8 of the manual state that huff0 of FiniteStateEntropy and
+  FastPFor are the reference implementations for production use, and why
+  ADS keeps its own (the book, the internal users such as
+  `limitedHuffmanLengths()` of `RearCoding.h`, the layout that
+  `FastLanes.h` widens); no code changes
+- the comment of `concurrent/HazardPointer.h` and section 24.14 of the
+  manual state that the interface of the domain of the program mirrors
+  `std::hazard_pointer` of C++26 (P2530), and that ADS will move onto the
+  standard one once the compilers that it supports ship it; no code
+  changes
+- the coalescing of a batch finds the list of the net events of a handle
+  in a `FlatHashTable` from the hash of 64 bits of the handle (by
+  `DefaultHash`, `FastHash` for the integers and the pointers) to the last
+  list of that hash, the lists of one hash chained through an index, and
+  each list keeps up to two events inside itself (a `SmallVector`), so that
+  a run allocates its table and its lists once and no node per handle; the
+  order of the lists and the rules of the coalescing are unchanged, and the
+  test `engineered_modification.mod-coalesce` checks handles of two types
+  with equal hashes and forty handles of one hash; the coalescing of the
+  events of `ObservedGraph` keys the edges and the nodes born and gone on
+  `FlatHashTable` too; section 1.13 of the manual describes it
+- `LemonMirror` keeps its arcs, `SpanningForestObserver` its copy of the
+  edges and `MaxFlowObserver` the numbers of its arcs in a `FlatHashTable`
+  from the key of an edge, the one of the coalescing of the graphs, which
+  they share; `ShortestPathsObserver` repairs on a 4-ary `DaryHeap` that it
+  keeps from one repair to the next, in the same order of the extractions as
+  the binary heap it replaces, and `SpanningForestObserver` keeps the queues
+  of the two sides of `replacement()` from one call to the next; the group
+  hooks of a `Channel` sit in a `SmallVector` of 8, so that a channel over a
+  few observers allocates nothing at its close; the default map of
+  `CoalesceBy` of `Mailbox` is a `FlatHashTable`; sections 14.14.2 and 25.15
+  of the manual say so
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS
@@ -623,8 +952,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   split or given wider columns, the pseudocode of
   `ConcurrentCuckooTable` included
 
+### Deprecated
+
+- `PrefixFilter`, which will be removed in the next minor release:
+  `CuckooFilter` is faster to build and to query on the benchmark of the
+  filters, its fingerprints of 16 bits reach a lower rate of false
+  positives, and it also takes removals; the class is
+  `detail::PrefixFilter` until then, `ADS::PrefixFilter` an alias of it
+  marked `[[deprecated]]`, and the tests, the benchmarks and the binding of
+  Python (whose docstring says so) use the class itself, so that they
+  compile with no warning; section 10.9 and Table 10.3 of the manual, the
+  theory page and the README say so
+- `TinyRankSelect` and `BasicTinyRankSelect`, which will be removed in the
+  next minor release: `CompactRankSelect` answers every query faster than
+  the flat directory of pasta on the benchmark of the vectors of bits,
+  which they do not, at about 4 times their bits for the rank; the class is
+  `detail::BasicTinyRankSelect` until then, the two names of `ADS` aliases
+  of it marked `[[deprecated]]`, and the tests (the parallel constructors
+  of `engineered_parallel` included) use the class itself; section 22.4
+  and Table 22.2 of the manual, the theory page and the README say so
+
 ### Fixed
 
+- a `RoaringBitmap` moved from is empty, as its comment states, where the
+  defaulted move left it with the count of the items of the set moved
+- the docstring of `rank()` of the `RoaringBitmap` of Python gives the
+  items smaller than $x$, which is what it returns, instead of those not
+  larger
+- `bench-sets` of CMake links `ADS::CRoaring` where it is found, and
+  `bench/sets.cpp` takes CRoaring as a competitor only with
+  `ADS_WITH_CROARING` (which the makefile now defines with
+  `ROARING=<prefix>`), where it took it whenever the header was found and
+  then failed to link under CMake
+- the loop of the labels of `bench/portable.cpp` takes them by reference,
+  which `-Wrange-loop-construct` asked for
+- the constructor of `ThreadPool` that cannot start all its threads (e.g.,
+  under a limit of the address space that their stacks exceed) stops and
+  joins those it started before throwing, where the vector of the threads
+  destroyed them joinable and the process ended in std::terminate; the test
+  `engineered_limits.pool-thread-failure`, on Linux, lowers RLIMIT_AS under
+  a pool of 64 threads
 - `bench/run.sh` filters the lines of the benchmarks with a `grep
   --line-buffered` and an `awk` that flushes each line, so that a campaign
   stopped halfway leaves in its file every line printed before the stop,

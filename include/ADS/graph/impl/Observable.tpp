@@ -15,9 +15,6 @@
 /*-------------------------- IMPLEMENTATION --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-#include <unordered_map>
-#include <unordered_set>
-
 namespace ADS
 {
 
@@ -70,19 +67,22 @@ coalesce( std::span< const GraphEvent< W > > E )
   std::optional< W > before , after;
   };
  std::vector< Net > nets;
- std::unordered_map< std::uint64_t , std::size_t > at;
+ nets.reserve( E.size() );
+ // the net state of each edge, by the key of the edge; the nodes born and
+ // gone, by their names (no node allocated per key)
+ FlatHashTable< std::uint64_t , std::size_t > at( E.size() );
  std::vector< int > ins , del;
- std::unordered_set< int > born;
- std::unordered_set< int > gone;
+ FlatHashTable< int , bool > born;
+ FlatHashTable< int , bool > gone;
  for( const auto & e : E ) {
   if( const auto * x = std::get_if< NodeInserted >( &e ) ) {
    ins.push_back( x->u );
-   born.insert( x->u );
+   born.insert( x->u , true );
    continue;
    }
   if( const auto * x = std::get_if< NodeDeleted >( &e ) ) {
-   if( born.count( x->u ) )
-    gone.insert( x->u );  // inserted and deleted: no trace
+   if( born.contains( x->u ) )
+    gone.insert( x->u , true );  // inserted and deleted: no trace
    else
     del.push_back( x->u );
    continue;
@@ -98,21 +98,21 @@ coalesce( std::span< const GraphEvent< W > > E )
    before = c.from;
    after = c.to;
    }
-  const auto [ it , fresh ] =
+  const auto [ slot , fresh ] =
     at.try_emplace( detail::edgeKey( u , v ) , nets.size() );
   if( fresh )
    nets.push_back( { u , v , before , after } );
   else
-   nets[ it->second ].after = after;
+   nets[ *slot ].after = after;
   }
 
  std::vector< GraphEvent< W > > out;
  out.reserve( ins.size() + nets.size() + del.size() );
  for( int u : ins )
-  if( ! gone.count( u ) )
+  if( ! gone.contains( u ) )
    out.emplace_back( NodeInserted{ u } );
  for( const auto & x : nets ) {
-  if( gone.count( x.u ) || gone.count( x.v ) )
+  if( gone.contains( x.u ) || gone.contains( x.v ) )
    continue;
   if( ! x.before && x.after )
    out.emplace_back( EdgeInserted< W >{ x.u , x.v , *x.after } );

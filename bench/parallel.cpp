@@ -26,8 +26,9 @@
  *   __gnu_parallel::stable_multiway_merge and the parallel merge of tlx);
  * - the products of sparse matrices of 10^5 and 10^6 rows by a vector,
  *   8 nonzeros per row or rows of lengths from a power law (CsrMatrix
- *   and SellMatrix against loops on the rows of oneTBB, OpenMP and
- *   ParlayLib and the product of Eigen on OpenMP), per nonzero;
+ *   and SellMatrix, by whole rows and on the merge path, against loops on
+ *   the rows of oneTBB, OpenMP and ParlayLib and the product of Eigen on
+ *   OpenMP), per nonzero;
  * - the products of dense matrices of 1024 and 2048 (gemm against
  *   OpenBLAS and Eigen on OpenMP), per multiplication;
  * - the visit in breadth from the node of largest degree and the connected
@@ -35,7 +36,10 @@
  *   random or of Kronecker (bfsDistances and connectedComponents against
  *   the direction-optimizing visit, Afforest and Shiloach-Vishkin of the
  *   GAP benchmark suite, and the visit of the examples of ParlayLib), per
- *   arc;
+ *   arc, the results of GAPBS counted by the check, out of the time; and
+ *   the same visit brought up to date after the insertion of n / 1024 arcs
+ *   at random (bfsInsertArcs, case "bfs-insert", against the visits from
+ *   scratch of GAPBS and of ADS on the graph with them), per arc;
  * - the blocks and the cut nodes of the same graphs, of a sparse graph at
  *   random of 2 edges per node and of a grid of 2^16 and 2^20 nodes with
  *   30% of its edges removed (biconnectedComponents against FAST-BCC of
@@ -67,19 +71,22 @@
  * - the LCP array of texts of 10^6 and 4 10^6 symbols, of 4 letters or of
  *   words of a Zipf law, from a suffix array of 32 bits (lcpArrayPhi
  *   against the one of the examples of ParlayLib), per symbol;
- * - the suffix array of 32 bits of the same texts (-b sa: the prefix
- *   doubling of ADS against the suffix_array of the examples of ParlayLib,
- *   libsais_omp() when LIBSAIS_OMP is given and, when t = 1, the
+ * - the suffix array of 32 bits of the same texts (-b sa: suffixArray( ex ,
+ *   T ) of ADS, which is the sequential SA-IS below suffixDoublingThreads
+ *   threads and the prefix doubling from them, and the prefix doubling
+ *   alone on OpenMP at every t, against the suffix_array of the examples of
+ *   ParlayLib, libsais_omp() when LIBSAIS_OMP is given and, when t = 1, the
  *   sequential SA-IS of ADS), per symbol;
  * - the primitives on sequences (-b primitives: filter, histogram,
  *   integerSort, groupByKey, randomPermutation and tokens against
  *   parlay::filter, histogram_by_index, stable_integer_sort, group_by_key,
  *   random_permutation and tokens), per item;
  * - the concurrent hash tables, all driven by the same threads of the pool
- *   (ConcurrentFlatTable, as a map and as a set, and ConcurrentCuckooTable
- *   against tbb::concurrent_hash_map, tbb::concurrent_unordered_map, the
- *   cuckoohash_map of libcuckoo, the hashtable of ParlayLib and the
- *   uaGrow and usGrow tables of growt), per
+ *   (ConcurrentFlatTable, as a map and as a set, each also inserting
+ *   through an Inserter per block, and ConcurrentCuckooTable against
+ *   tbb::concurrent_hash_map, tbb::concurrent_unordered_map, the
+ *   cuckoohash_map of libcuckoo, boost::concurrent_flat_map, the hashtable
+ *   of ParlayLib and the uaGrow and usGrow tables of growt), per
  *   operation, for 10^6 and 4 10^6 keys (the nodes of 10^7 keys of the
  *   tables of oneTBB take more than a GB): the insertion of distinct keys
  *   into a table made for them and into an empty one that grows, the
@@ -94,9 +101,11 @@
  *   uniformly: the load of the keys into an empty map, and the mixes of
  *   YCSB on the loaded map, read-heavy (95% lookups and 5% overwrites),
  *   update-heavy (50% and 50%), churn (50% insertions of absent keys and
- *   50% erasures, only for the maps that erase) and scans (95% scans of
- *   up to 100 pairs and 5% insertions, on a tenth of the operations); the
- *   scan of BTreeOLC stops at the end of its leaf (-b omap);
+ *   50% erasures, only for the maps that erase) and scans (95% scans, each
+ *   of at most l pairs with l drawn uniformly from 1 to 100 as in YCSB,
+ *   and 5% insertions, on a tenth of the operations); the scan of
+ *   BTreeOLC stops at the end of its leaf, and the handles of ADS hold a
+ *   pin over 64 operations at a time (-b omap);
  * - the concurrent priority queues (the MultiQueue of ADS, relaxed and exact,
  *   against tbb::concurrent_priority_queue, the reference MultiQueue of
  *   Williams, Sanders and Dementiev, the k-LSM of Wimmer et al. and the
@@ -248,6 +257,11 @@
  #define ADS_HAS_LIBCUCKOO 1
 #endif
 
+#if __has_include( <boost/unordered/concurrent_flat_map.hpp> )
+ #include <boost/unordered/concurrent_flat_map.hpp>
+ #define ADS_HAS_BOOST_CONCURRENT 1
+#endif
+
 #if __has_include( <multiqueue/multiqueue.hpp> )
  #include <multiqueue/modes/random.hpp>
  #include <multiqueue/modes/stick_random.hpp>
@@ -361,6 +375,7 @@ namespace gapbsSssp
 #include <memory>
 #include <mutex>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <span>
 #include <string>
@@ -1121,6 +1136,12 @@ void sparse( const std::vector< std::size_t > & sizes , int r , unsigned seed ,
    onExecutorsW( S , X , "ADS::SellMatrix" , [ & ]( auto & ex ) {
     ADS::multiply( ex , L , x.data() , y.data() );
     } );
+   onExecutorsW( S , X , "ADS::CsrMatrix merge" , [ & ]( auto & ex ) {
+    ADS::multiply( ex , A , x.data() , y.data() , ADS::SpmvSplit::merge );
+    } );
+   onExecutorsW( S , X , "ADS::SellMatrix merge" , [ & ]( auto & ex ) {
+    ADS::multiply( ex , L , x.data() , y.data() , ADS::SpmvSplit::merge );
+    } );
    if( threads == 1 ) {
     addW( S , "seq" , "ADS::CsrMatrix (sequential)" ,
 	  [ & ] { A.multiply( x.data() , y.data() ); } );
@@ -1307,6 +1328,7 @@ void graphs( const std::vector< int > & scales , int r , unsigned seed ,
    std::vector< int > dist , comp;
    std::size_t count = 0;
 #if defined( ADS_HAS_GAPBS )
+   pvector< NodeID > parents;  // the result of a program of GAPBS
    std::unique_ptr< Graph > gg;
    const bool gap = ! ADS::bench::skip( "gapbs DOBFS" ) |
 		    ! ADS::bench::skip( "gapbs DOBFS A/A" ) |
@@ -1334,11 +1356,9 @@ void graphs( const std::vector< int > & scales , int r , unsigned seed ,
    {
     Works S;
 #if defined( ADS_HAS_GAPBS )
-    addW( S , "openmp" , "gapbs DOBFS" , [ & ] {
-     const auto p = gapbsBfs::DOBFS( *gg , src );
-     count = std::size_t( std::count_if(
-       p.begin() , p.end() , []( auto x ) { return( x >= 0 ); } ) );
-     } );
+    // the parents kept, and counted by the check, out of the time
+    addW( S , "openmp" , "gapbs DOBFS" ,
+	  [ & ] { parents = gapbsBfs::DOBFS( *gg , src ); } );
 #endif
     onExecutorsW( S , X , "ADS::bfsDistances" , [ & ]( auto & ex ) {
      dist = ADS::bfsDistances( ex , g , src );
@@ -1359,19 +1379,91 @@ void graphs( const std::vector< int > & scales , int r , unsigned seed ,
       [ & ] {
        dist.clear();
        count = 0;
+#if defined( ADS_HAS_GAPBS )
+       parents = pvector< NodeID >();
+#endif
        } ,
-      [ & ] { return( dist.empty() ? count == reached : dist == ref ); } );
+      [ & ] {
+#if defined( ADS_HAS_GAPBS )
+       if( parents.size() > 0 )
+	count =
+	  std::size_t( std::count_if( parents.begin() , parents.end() ,
+				      []( auto x ) { return( x >= 0 ); } ) );
+#endif
+       return( dist.empty() ? count == reached : dist == ref );
+       } );
+    }
+   // the visit brought up to date after the insertion of n / 1024 arcs
+   // at random, against the visits from scratch of the graph with them
+   {
+    std::mt19937_64 rg( seed + 1 );
+    std::vector< std::pair< int , int > > A , E2 = E;
+    for( int k = 0 ; k < std::max( n / 1024 , 1 ) ; ++k ) {
+     const int u = int( rg() % unsigned( n ) ) ,
+	       v = int( rg() % unsigned( n ) );
+     if( u != v )
+      A.emplace_back( u , v );
+     }
+    E2.insert( E2.end() , A.begin() , A.end() );
+    const G h( n , E2 , false );
+    const std::size_t harcs = std::size_t( h.arcs() );
+    const auto href = ADS::bfsDistances( seq , h , src );
+    Works S;
+#if defined( ADS_HAS_GAPBS )
+    std::unique_ptr< Graph > hg;
+    if( runs( "openmp" ) && ! ADS::bench::skip( "gapbs DOBFS" ) ) {
+     NodeID * neighs = new NodeID[ harcs ];
+     pvector< SGOffset > off( std::size_t( n ) + 1 );
+     for( int v = 0 ; v <= n ; ++v )
+      off[ std::size_t( v ) ] = h.offsets()[ v ];
+     std::copy( h.arcData() , h.arcData() + harcs , neighs );
+     hg =
+       std::make_unique< Graph >( n , Graph::GenIndex( off , neighs ) ,
+				  neighs );
+     }
+    addW( S , "openmp" , "gapbs DOBFS" ,
+	  [ & ] { parents = gapbsBfs::DOBFS( *hg , src ); } );
+#endif
+    onExecutorsW( S , X , "ADS::bfsInsertArcs" , [ & ]( auto & ex ) {
+     ( void )ADS::bfsInsertArcs(
+       ex , h , std::span< const std::pair< int , int > >( A ) , dist );
+     } );
+    onExecutorsW( S , X , "ADS::bfsDistances" , [ & ]( auto & ex ) {
+     dist = ADS::bfsDistances( ex , h , src );
+     } );
+    runWorks(
+      bench( "bfs-insert" ) , c , harcs , S , r ,
+      [ & ] {
+       dist = ref;  // the distances before the insertions
+#if defined( ADS_HAS_GAPBS )
+       parents = pvector< NodeID >();
+#endif
+       } ,
+      [ & ] {
+#if defined( ADS_HAS_GAPBS )
+       if( parents.size() > 0 )
+	return(
+	  std::size_t(
+	    std::count_if( parents.begin() , parents.end() ,
+			   []( auto x ) { return( x >= 0 ); } ) ) ==
+	  std::size_t( std::count_if( href.begin() , href.end() ,
+				      []( int x ) { return( x >= 0 ); } ) ) );
+#endif
+       return( dist == href );
+       } );
     }
    {
     Works S;
 #if defined( ADS_HAS_GAPBS )
+    // the labels kept, and their distinct values counted by the check,
+    // out of the time
     auto distinct = [ & ]( const auto & p ) {
      std::vector< int > q( p.begin() , p.end() );
      std::sort( q.begin() , q.end() );
      return( std::size_t( std::unique( q.begin() , q.end() ) - q.begin() ) );
      };
     addW( S , "openmp" , "gapbs Afforest" ,
-	  [ & ] { count = distinct( gapbsCc::Afforest( *gg ) ); } );
+	  [ & ] { parents = gapbsCc::Afforest( *gg ); } );
 #endif
     onExecutorsW( S , X , "ADS::connectedComponents" , [ & ]( auto & ex ) {
      comp = ADS::connectedComponents( ex , g );
@@ -1381,15 +1473,24 @@ void graphs( const std::vector< int > & scales , int r , unsigned seed ,
 	   [ & ] { comp = ADS::connectedComponents( seq , g ); } );
 #if defined( ADS_HAS_GAPBS )
     addW( S , "openmp" , "gapbs ShiloachVishkin" ,
-	  [ & ] { count = distinct( gapbsSv::ShiloachVishkin( *gg ) ); } );
+	  [ & ] { parents = gapbsSv::ShiloachVishkin( *gg ); } );
 #endif
     runWorks(
       bench( "cc" ) , c , arcs , S , r ,
       [ & ] {
        comp.clear();
        count = 0;
+#if defined( ADS_HAS_GAPBS )
+       parents = pvector< NodeID >();
+#endif
        } ,
-      [ & ] { return( comp.empty() ? count == comps : comp == lab ); } );
+      [ & ] {
+#if defined( ADS_HAS_GAPBS )
+       if( parents.size() > 0 )
+	count = distinct( parents );
+#endif
+       return( comp.empty() ? count == comps : comp == lab );
+       } );
     }
    }
  }
@@ -1910,9 +2011,9 @@ void texts( const std::vector< std::size_t > & sizes , int r , unsigned seed ,
  }
 
 /// the suffix array of the same texts, of 32 bits, in nanoseconds per
-/// symbol: the prefix doubling of ADS against the suffix_array of the
-/// examples of ParlayLib and libsais_omp(), and the sequential SA-IS of ADS
-/// and libsais() when t = 1
+/// symbol: suffixArray( ex , T ) of ADS on each executor and its prefix
+/// doubling alone on OpenMP, against the suffix_array of the examples of
+/// ParlayLib and libsais_omp(), and the sequential SA-IS of ADS when t = 1
 void suffixes( const std::vector< std::size_t > & sizes , int r ,
 	       unsigned seed ,
 	       Executors & X )
@@ -1925,6 +2026,11 @@ void suffixes( const std::vector< std::size_t > & sizes , int r ,
    Works S;
    onExecutorsW( S , X , "ADS::suffixArray" ,
 		 [ & ]( auto & ex ) { A = ADS::suffixArray( ex , T ); } );
+#if defined( _OPENMP )
+   addW( S , "openmp" , "ADS::suffixArray doubling OpenMP" , [ & ] {
+    A = ADS::detail::suffixDoubling< std::uint32_t >( X.omp() , T );
+    } );
+#endif
    if( threads == 1 )
     addW( S , "seq" , "ADS::suffixArray (sequential)" ,
 	  [ & ] { A = ADS::suffixArray< std::uint32_t >( T ); } );
@@ -2199,6 +2305,48 @@ struct AdsFlat
   }
  };
 
+/// the table A inserting through sessions of its own (A::Session, made
+/// from A by each block of the pool, which opens it at its first
+/// insertion and closes it when the block ends), or A itself
+template< class A >
+struct SessionOf
+{
+ using type = A;
+ };
+
+template< class A >
+ requires requires { typename A::Session; }
+struct SessionOf< A >
+{
+ using type = typename A::Session;
+ };
+
+/// what a block of the pool inserts through: a copy of the session of the
+/// table, or of the table, so that each block opens a session of its own
+template< class A >
+typename SessionOf< A >::type session( const A & a )
+{
+ return( typename SessionOf< A >::type( a ) );
+ }
+
+/// the insertions of a ConcurrentFlatTable T through its Inserter, one per
+/// block of the pool, the critical section entered once per block
+template< class T , class Base >
+struct FlatSession
+{
+ const Base * a;
+ mutable std::optional< typename T::Inserter > in;
+ explicit FlatSession( const Base & b ) : a( &b ) { }
+ // a block opens its own
+ FlatSession( const FlatSession & s ) : a( s.a ) { }
+ typename T::Inserter & open( void ) const {
+  if( ! in )
+   in.emplace( *a->t );
+  return( *in );
+  }
+ bool has( HK k ) const { return( a->has( k ) ); }
+ };
+
 /// the set of keys of 64 bits, the pairs in the words
 struct AdsFlatSet
 {
@@ -2216,6 +2364,34 @@ struct AdsFlatSet
  HK foi( HK k , HK v ) const {
   return( t->findOrInsert( k , {} ).second ? v : k );
   }
+ };
+
+/// AdsFlat inserting through an Inserter per block
+struct AdsFlatInserter : AdsFlat
+{
+ using T = ADS::ConcurrentFlatTable< HK , HK >;
+ struct Session : FlatSession< T , AdsFlat >
+ {
+  using FlatSession< T , AdsFlat >::FlatSession;
+  bool ins( HK k , HK v ) const { return( open().insert( k , v ) ); }
+  HK foi( HK k , HK v ) const {
+   return( AdsFlat::held( open().findOrInsert( k , v ).first ) );
+   }
+  };
+ };
+
+/// AdsFlatSet inserting through an Inserter per block
+struct AdsFlatSetInserter : AdsFlatSet
+{
+ using T = ADS::ConcurrentFlatTable< HK , std::monostate >;
+ struct Session : FlatSession< T , AdsFlatSet >
+ {
+  using FlatSession< T , AdsFlatSet >::FlatSession;
+  bool ins( HK k , HK ) const { return( open().insert( k , {} ) ); }
+  HK foi( HK k , HK v ) const {
+   return( open().findOrInsert( k , {} ).second ? v : k );
+   }
+  };
  };
 
 #if defined( ADS_HAS_TBB )
@@ -2274,6 +2450,35 @@ struct LibCuckoo
  HK foi( HK k , HK v ) const {
   HK r = v;
   t->upsert( k , [ &r ]( HK & x ) { r = x; } , v );
+  return( r );
+  }
+ };
+#endif
+
+#if defined( ADS_HAS_BOOST_CONCURRENT )
+/// the table of Boost of 2023, groups of 15 places with their metadata of
+/// SIMD and a lock of their own
+struct BoostConcurrent
+{
+ static constexpr bool grows = true;
+ using M = boost::concurrent_flat_map< HK , HK >;
+ M * t = nullptr;
+ void make( std::size_t c ) {
+  t = new M();
+  t->reserve( c );
+  }
+ void drop( void ) {
+  delete t;
+  t = nullptr;
+  }
+ bool ins( HK k , HK v ) const { return( t->emplace( k , v ) ); }
+ bool has( HK k ) const {
+  return( t->cvisit( k , []( const auto & ) { } ) != 0 );
+  }
+ HK foi( HK k , HK v ) const {
+  HK r = v;
+  t->try_emplace_or_cvisit( k , v ,
+			    [ &r ]( const auto & x ) { r = x.second; } );
   return( r );
   }
  };
@@ -2400,9 +2605,9 @@ void hashTable( const std::string & who , std::size_t n , int r ,
  auto fill = [ & ]( std::size_t c , std::size_t m ) {
   a.drop();
   a.make( c );
-  blocks( pool , m , t ,
-	  [ a ,
-	    K ]( std::size_t i ) { return( a.ins( K[ i ] , HK( i ) ) ); } );
+  blocks( pool , m , t , [ s = session( a ) , K ]( std::size_t i ) {
+   return( s.ins( K[ i ] , HK( i ) ) );
+   } );
   };
  cell(
    "hash insert" , n ,
@@ -2411,8 +2616,8 @@ void hashTable( const std::string & who , std::size_t n , int r ,
     a.make( n );
     } ,
    [ & ] {
-    blocks( pool , n , t , [ a , K ]( std::size_t i ) {
-     return( a.ins( K[ i ] , HK( i ) ) );
+    blocks( pool , n , t , [ s = session( a ) , K ]( std::size_t i ) {
+     return( s.ins( K[ i ] , HK( i ) ) );
      } );
     } ,
    [ & ] { return( t.n.load() == n ); } );
@@ -2438,8 +2643,8 @@ void hashTable( const std::string & who , std::size_t n , int r ,
      a.make( 0 );
      } ,
     [ & ] {
-     blocks( pool , n , t , [ a , K ]( std::size_t i ) {
-      return( a.ins( K[ i ] , HK( i ) ) );
+     blocks( pool , n , t , [ s = session( a ) , K ]( std::size_t i ) {
+      return( s.ins( K[ i ] , HK( i ) ) );
       } );
      } ,
     [ & ] { return( t.n.load() == n ); } );
@@ -2452,8 +2657,8 @@ void hashTable( const std::string & who , std::size_t n , int r ,
     a.make( n );
     } ,
    [ & ] {
-    blocks( pool , 2 * n , t , [ a , D ]( std::size_t i ) {
-     return( std::size_t( a.foi( D[ i ] , D[ i ] ) == D[ i ] ) );
+    blocks( pool , 2 * n , t , [ s = session( a ) , D ]( std::size_t i ) {
+     return( std::size_t( s.foi( D[ i ] , D[ i ] ) == D[ i ] ) );
      } );
     } ,
    [ & ] { return( t.n.load() == 2 * n ); } );
@@ -2461,10 +2666,10 @@ void hashTable( const std::string & who , std::size_t n , int r ,
  cell(
    "hash mixed 90/10" , n , [ & ] { fill( n , n / 2 ); } ,
    [ & ] {
-    blocks( pool , n , t , [ a , M ]( std::size_t i ) {
+    blocks( pool , n , t , [ s = session( a ) , M ]( std::size_t i ) {
      const HK k = M[ i ];
-     return( std::size_t( k >> 63 ? a.ins( k & ~( HK( 1 ) << 63 ) , k )
-				   : a.has( k ) ) );
+     return( std::size_t( k >> 63 ? s.ins( k & ~( HK( 1 ) << 63 ) , k )
+				   : s.has( k ) ) );
      } );
     } ,
    [] { return( true ); } );
@@ -2473,10 +2678,11 @@ void hashTable( const std::string & who , std::size_t n , int r ,
 
 /// the concurrent hash tables, all driven by the threads of the pool of
 /// ADS (a parallelForBlocks on blocks of 1024), so that only the tables
-/// differ: ConcurrentFlatTable (a map with its pairs in nodes, and a set
-/// with its keys in the words) and ConcurrentCuckooTable against the
-/// tables of oneTBB and libcuckoo, and the set of ParlayLib, which does
-/// not grow
+/// differ: ConcurrentFlatTable (a map, and a set with its keys in the
+/// words, each also with an Inserter per block for its insertions) and
+/// ConcurrentCuckooTable against the tables of oneTBB, libcuckoo and
+/// Boost, the set of ParlayLib, which does not grow, and the tables of
+/// growt
 void hashing( const std::vector< std::size_t > & sizes , int r ,
 	      unsigned seed ,
 	      Executors & X )
@@ -2506,6 +2712,12 @@ void hashing( const std::vector< std::size_t > & sizes , int r ,
   hashTable< AdsFlatSet >( "ADS::ConcurrentFlatTable (keys only)" , n , r ,
 			   pool ,
 			   keys , absent , twice , mixed );
+  hashTable< AdsFlatInserter >( "ADS::ConcurrentFlatTable (Inserter)" , n , r ,
+				pool , keys , absent , twice , mixed );
+  hashTable< AdsFlatSetInserter >(
+    "ADS::ConcurrentFlatTable (keys only, Inserter)" , n , r , pool , keys ,
+    absent ,
+    twice , mixed );
   hashTable< AdsCuckoo >( "ADS::ConcurrentCuckooTable" , n , r , pool , keys ,
 			  absent , twice , mixed );
 #if defined( ADS_HAS_TBB )
@@ -2519,6 +2731,11 @@ void hashing( const std::vector< std::size_t > & sizes , int r ,
 #if defined( ADS_HAS_LIBCUCKOO )
   hashTable< LibCuckoo >( "libcuckoo::cuckoohash_map" , n , r , pool , keys ,
 			  absent , twice , mixed );
+#endif
+#if defined( ADS_HAS_BOOST_CONCURRENT )
+  hashTable< BoostConcurrent >( "boost::concurrent_flat_map" , n , r , pool ,
+				keys ,
+				absent , twice , mixed );
 #endif
 #if defined( ADS_HAS_PARLAY )
   hashTable< ParlaySet >( "parlay::hashtable (keys only)" , n , r , pool ,
@@ -2753,14 +2970,38 @@ struct AdsOMap
  std::unique_ptr< M > t;
  void make( void ) { t = std::make_unique< M >(); }
  void drop( void ) { t.reset(); }
+ /// a session: its handle, and a pin of it renewed every 64 operations,
+ /// so that the epoch is announced once per 64 operations while the
+ /// nodes retired are still freed as the session goes on
  struct Session
  {
   M::Handle h;
-  bool ins( HK k , HK v ) { return( h.insert( k , v ) ); }
-  void put( HK k , HK v ) { h.assign( k , v ); }
-  bool del( HK k ) { return( h.erase( k ) ); }
-  bool get( HK k ) { return( h.find( k ).has_value() ); }
+  std::optional< M::Handle::Pin > pin;
+  unsigned ops = 0;
+  void tick( void ) {
+   if( ( ops++ & 63 ) == 0 ) {
+    pin.reset();
+    pin.emplace( h );
+    }
+   }
+  bool ins( HK k , HK v ) {
+   tick();
+   return( h.insert( k , v ) );
+   }
+  void put( HK k , HK v ) {
+   tick();
+   h.assign( k , v );
+   }
+  bool del( HK k ) {
+   tick();
+   return( h.erase( k ) );
+   }
+  bool get( HK k ) {
+   tick();
+   return( h.find( k ).has_value() );
+   }
   std::size_t scan( HK k , std::size_t m ) {
+   tick();
    std::size_t s = 0;
    h.scan( k , [ &s , m ]( HK , HK ) { return( ++s < m ); } );
    return( s );
@@ -2855,7 +3096,7 @@ struct OlcOMap
 #endif
 
 /// an operation of a mix of the ordered maps: a lookup, an overwrite, an
-/// insertion of a new key, an erasure, or a scan of up to 100 pairs
+/// insertion of a new key, an erasure, or a scan of at most 1 to 100 pairs
 enum class OOp : std::uint8_t { get , put , ins , del , scan };
 
 /// the works of the ordered maps on the map A, for n keys K loaded (and
@@ -2864,7 +3105,8 @@ enum class OOp : std::uint8_t { get , put , ins , del , scan };
 /// keys into an empty map, and the mixes of YCSB on the loaded map,
 /// read-heavy (95% lookups, 5% overwrites, YCSB-B), update-heavy (50%
 /// and 50%, YCSB-A), churn (50% insertions of absent keys, 50% erasures
-/// of present ones, if A erases) and scans (95% scans of up to 100 pairs,
+/// of present ones, if A erases) and scans (95% scans of at most \f$ \ell
+/// \f$ pairs, \f$ \ell \f$ drawn uniformly from 1 to 100 as in YCSB,
 /// 5% insertions, YCSB-E, n / 10 operations), each operation of a key
 /// drawn uniformly
 template< class A >
@@ -2915,6 +3157,7 @@ void orderedMap( const std::string & who , std::size_t n , int r ,
   std::mt19937_64 g( seed + 7 );
   std::vector< OOp > op( m );
   std::vector< HK > key( m );
+  std::vector< std::uint8_t > len( m , 0 );
   std::size_t fresh = 0 , gone = 0;
   for( std::size_t j = 0 ; j < m ; ++j ) {
    int d = int( g() % 100 );
@@ -2932,30 +3175,32 @@ void orderedMap( const std::string & who , std::size_t n , int r ,
    key[ j ] = ( o == OOp::ins )   ? X[ fresh++ % n ]
 	      : ( o == OOp::del ) ? K[ gone++ % n ]
 				  : K[ g() % n ];
+   if( o == OOp::scan )  // the length of YCSB-E, uniform in [ 1 , 100 ]
+    len[ j ] = std::uint8_t( 1 + g() % 100 );
    }
-  ADS::bench::print( bench( what ).c_str() , "uint64" , n , who ,
-		     timeRuns(
-		       m , load ,
-		       [ & ] {
-			onThreads(
-			  m , [ &op , &key ]( auto & s , std::size_t j ) {
-			   const HK k = key[ j ];
-			   switch( op[ j ] ) {
-			    case OOp::get:
-			     return( std::size_t( s.get( k ) ) );
-			    case OOp::put:
-			     s.put( k , j );
-			     return( std::size_t( 1 ) );
-			    case OOp::ins:
-			     return( std::size_t( s.ins( k , j ) ) );
-			    case OOp::del:
-			     return( std::size_t( s.del( k ) ) );
-			    default:
-			     return( std::size_t( s.scan( k , 100 ) > 0 ) );
-			    }
-			   } );
-		        } ,
-		       r , [] { return( true ); } ) );
+  ADS::bench::print(
+    bench( what ).c_str() , "uint64" , n , who ,
+    timeRuns(
+      m , load ,
+      [ & ] {
+       onThreads( m , [ &op , &key , &len ]( auto & s , std::size_t j ) {
+	const HK k = key[ j ];
+	switch( op[ j ] ) {
+	 case OOp::get:
+	  return( std::size_t( s.get( k ) ) );
+	 case OOp::put:
+	  s.put( k , j );
+	  return( std::size_t( 1 ) );
+	 case OOp::ins:
+	  return( std::size_t( s.ins( k , j ) ) );
+	 case OOp::del:
+	  return( std::size_t( s.del( k ) ) );
+	 default:
+	  return( std::size_t( s.scan( k , len[ j ] ) > 0 ) );
+	 }
+        } );
+       } ,
+      r , [] { return( true ); } ) );
   };
  mix( "omap read-heavy 95/5" , n , { { OOp::get , 95 } , { OOp::put , 5 } } );
  mix( "omap update-heavy 50/50" , n ,

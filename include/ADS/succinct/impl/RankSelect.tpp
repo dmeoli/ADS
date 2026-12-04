@@ -61,6 +61,28 @@ inline void BasicRankSelect< Lazy >::directory( Selects s , const Word * w )
   f_top.clear();
  Word * const P = f_b.f_w.data();
  const std::size_t nw = f_b.f_w.size();  // a multiple of 8
+ // the inventories filled in the same pass, if not Lazy: their shapes
+ // need the 1s, counted first (the words past n are 0 in P)
+ Fill F[ 2 ];
+ bool fill = false;
+ if constexpr( ! Lazy )
+  if( f_has[ 0 ] || f_has[ 1 ] ) {
+   std::uint64_t a = 0;
+   if( w ) {
+    for( std::size_t i = 0 ; i < n / 64 ; ++i )
+     a += std::uint64_t( std::popcount( w[ i ] ) );
+    if( n % 64 )
+     a += std::uint64_t(
+       std::popcount( w[ n / 64 ] & detail::lowMask( int( n % 64 ) ) ) );
+    }
+   else
+    for( std::size_t i = 0 ; i < nw ; ++i )
+     a += std::uint64_t( std::popcount( P[ i ] ) );
+   f_ones = std::size_t( a );
+   for( const bool v : { false , true } )
+    if( f_has[ v ] )
+     fill |= start( v , F[ v ] );
+   }
  std::uint64_t c = 0;
  // at most the largest std::size_t, where it has fewer than kTop bits
  constexpr std::size_t kTopBlocks = std::size_t(
@@ -69,9 +91,11 @@ inline void BasicRankSelect< Lazy >::directory( Selects s , const Word * w )
  // the entries of the blocks [ from , to ) from the words Q (copied to
  // the bits if Copy), a top block at a time: the sideways sums of the 4
  // words of a block in a byte each, their prefix sums by one product, the
- // 1s before the block since its top block above them
- auto run = [ & ]< bool Copy >( std::size_t from , std::size_t to ,
-				const Word * Q ) {
+ // 1s before the block since its top block above them; and, if Sample,
+ // the places of the samples of the inventories that fall in the block
+ auto run = [ & ]< bool Copy ,
+   bool Sample >( std::size_t from , std::size_t to ,
+					     const Word * Q ) {
   Word * const D = f_dir.data();
   for( std::size_t t = from ; t < to ; ) {
    const std::size_t end = std::min( to ,
@@ -89,7 +113,16 @@ inline void BasicRankSelect< Lazy >::directory( Selects s , const Word * w )
      P[ 4 * t + 2 ] = x2;
      P[ 4 * t + 3 ] = x3;
      }
+    const std::uint64_t c0 = cc;
     D[ t ] = entry( x0 , x1 , x2 , x3 , cc , top );
+    if constexpr( Sample ) {
+     const Word x[ 4 ] = { x0 , x1 , x2 , x3 };
+     const std::size_t k = std::size_t( cc - c0 );
+     if( F[ 0 ].on )
+      sample< false >( F[ 0 ] , t , std::size_t( c0 ) , k , D[ t ] , x );
+     if( F[ 1 ].on )
+      sample< true >( F[ 1 ] , t , std::size_t( c0 ) , k , D[ t ] , x );
+     }
     }
    c = cc;
    }
@@ -100,7 +133,10 @@ inline void BasicRankSelect< Lazy >::directory( Selects s , const Word * w )
   // the rest of w, its last word cut at n, and 0s up to the end
   const std::size_t sw = ( n + 63 ) / 64;
   t = ( n / 64 ) / 4;
-  run.template operator()< true >( 0 , t , w );
+  if( fill )
+   run.template operator()< true , true >( 0 , t , w );
+  else
+   run.template operator()< true , false >( 0 , t , w );
   for( std::size_t i = 4 * t ; i < nw ; ++i )
    P[ i ] = i < sw ? w[ i ] : 0;
   if( n % 64 )
@@ -109,19 +145,116 @@ inline void BasicRankSelect< Lazy >::directory( Selects s , const Word * w )
  // the blocks whose words exist, then those past them, with no bit (the
  // words read past the vector are 0)
  const std::size_t full = std::min( nb + 1 , nw / 4 );
- run.template operator()< false >( t , full , P );
+ if( fill )
+  run.template operator()< false , true >( t , full , P );
+ else
+  run.template operator()< false , false >( t , full , P );
  for( t = full ; t <= nb ; ++t ) {
   if( f_big && ( t % kTopBlocks == 0 ) )
    f_top[ t / kTopBlocks ] = c;
   f_dir[ t ] = ( c - ( f_big ? f_top[ t / kTopBlocks ] : 0 ) ) << ( 3 * kRel );
   }
  f_ones = std::size_t( c );
- if constexpr( ! Lazy )  // the inventories at once
+ if constexpr( ! Lazy )  // the ends of the inventories filled above
   for( const bool v : { false , true } )
    if( f_has[ v ] )
-    build( v );
+    finish( f_inv[ v ] );
  ADS_INVARIANT( f_b.clean() );
  ADS_AUDIT( consistent() );
+ }
+
+template< bool Lazy >
+inline bool BasicRankSelect< Lazy >::start( bool b , Fill & F ) const
+{
+ Inventory & I = f_inv[ b ];
+ const std::size_t total = b ? f_ones : zeros();
+ std::size_t groups;
+ shape( b , I , groups );
+ if( total == 0 )
+  return( false );
+ I.pos.assign( groups + 1 , 0 );
+ I.off.assign( groups << I.s , 0 );
+ F.on = true;
+ F.next = 0;
+ F.total = total;
+ F.base = 0;
+ F.l = I.l;
+ F.g = I.g;
+ F.M = ( std::size_t( 1 ) << I.s ) - 1;
+ F.pos = I.pos.data();
+ F.off = I.off.data();
+ return( true );
+ }
+
+template< bool Lazy >
+template< bool B >
+ADS_ALWAYS_INLINE void
+BasicRankSelect< Lazy >::sample( Fill & F , std::size_t t , std::size_t c ,
+				 std::size_t k , std::uint64_t en ,
+				 const Word * x )
+{
+ // the bits b before the block, and after it (the 0s past the size, in
+ // the last block, are not counted)
+ const std::size_t lo = B ? c : kBlock * t - c;
+ const std::size_t hi =
+   std::min( B ? c + k : kBlock * ( t + 1 ) - c - k , F.total );
+ std::size_t next = F.next;
+ if( next >= hi )
+  return;
+ // the fields in locals, which the stores to the places may alias
+ const int l = F.l , g = F.g;
+ const std::size_t M = F.M;
+ std::size_t base = F.base;
+ std::uint64_t * const pos = F.pos;
+ std::uint16_t * const off = F.off;
+ // the bit b of rank r at the place p: a group starts at each rank
+ // multiple of 2^l
+ auto put = [ & ]( std::size_t r , std::size_t p ) {
+  if( ( ( r >> g ) & M ) == 0 )
+   pos[ r >> l ] = base = p;
+  off[ r >> g ] = std::uint16_t( p - base );
+  };
+ if( g == 0 )  // every bit b has its place, word by word
+  for( std::size_t q = 0 ; q < 4 ; ++q )
+   for( Word y = B ? x[ q ] : ~x[ q ] ; y && ( next < hi ) ; y &= y - 1 ,
+	++next )
+    put( next , 64 * ( 4 * t + q ) + std::size_t( std::countr_zero( y ) ) );
+ else {
+  // the word of each sample by three comparisons with the bits b before
+  // the words 1, 2 and 3, and its place by select
+  std::size_t c1 = std::size_t( en & kRelMask ) ,
+	      c2 = std::size_t( ( en >> kRel ) & kRelMask ) ,
+	      c3 = std::size_t( ( en >> ( 2 * kRel ) ) & kRelMask );
+  if constexpr( ! B ) {
+   c1 = kQuarter - c1;
+   c2 = 2 * kQuarter - c2;
+   c3 = 3 * kQuarter - c3;
+   }
+  const std::size_t G = std::size_t( 1 ) << g;
+  for( ; next < hi ; next += G ) {
+   const std::size_t r = next - lo;
+   const std::size_t q =
+     std::size_t( r >= c1 ) + std::size_t( r >= c2 ) + std::size_t( r >= c3 );
+   const std::size_t in = q == 0 ? 0 : q == 1 ? c1 : q == 2 ? c2 : c3;
+   put( next , 64 * ( 4 * t + q ) + std::size_t( selectInWord(
+				     B ? x[ q ] : ~x[ q ] ,
+				     int( r - in ) ) ) );
+   }
+  }
+ F.next = next;
+ F.base = base;
+ }
+
+template< bool Lazy >
+inline void BasicRankSelect< Lazy >::finish( Inventory & I ) const
+{
+ if( I.pos.empty() )
+  return;
+ const std::size_t groups = I.pos.size() - 1;
+ I.pos[ groups ] = f_b.size();
+ for( std::size_t j = 0 ; j < groups ; ++j )  // the sparse groups
+  if( I.pos[ j + 1 ] - ( I.pos[ j ] & ( ~Word( 0 ) >> 1 ) ) >= kSparse )
+   I.pos[ j ] |= Word( 1 ) << 63;
  }
 
 template< bool Lazy >
@@ -494,72 +627,22 @@ ADS_COLD_PATH inline void BasicRankSelect< Lazy >::first( bool b ) const
 template< bool Lazy >
 inline void BasicRankSelect< Lazy >::build( bool b ) const
 {
- Inventory & I = f_inv[ b ];
- const std::size_t total = b ? f_ones : zeros() , n = f_b.size();
- std::size_t groups;
- shape( b , I , groups );
- if( total == 0 )
-  return;
- I.pos.assign( groups + 1 , 0 );
- I.off.assign( groups << I.s , 0 );
- const auto & W = f_b.words();
- const std::size_t M = ( std::size_t( 1 ) << I.s ) - 1;
- std::size_t base = 0;                               // the place of the group
- auto put = [ & ]( std::size_t c , std::size_t p ) {  // the bit b of rank c
-  if( ( ( c >> I.g ) & M ) == 0 )
-   I.pos[ c >> I.l ] = base = p;
-  I.off[ c >> I.g ] = std::uint16_t( p - base );
-  };
- if( I.g == 0 ) {
-  // every bit b has its place: the bits of each word, from the lowest
-  const std::size_t nw = ( n + 63 ) / 64;
-  std::size_t c = 0;
-  for( std::size_t w = 0 ; w < nw ; ++w ) {
-   Word x = b ? W[ w ] : ~W[ w ];
-   if( w + 1 == nw )
-    x &= detail::lowMask( int( n - 64 * w ) );
-   for( ; x ; x &= x - 1 , ++c )
-    put( c , 64 * w + std::size_t( std::countr_zero( x ) ) );
+ // the samples of the blocks, as in the pass of the directory, from the
+ // bits b before each block
+ Fill F;
+ if( start( b , F ) ) {
+  const Word * const W = f_b.words().data();
+  const std::size_t nb = f_dir.size() - 2;  // the blocks with words
+  for( std::size_t t = 0 ; ( t <= nb ) && ( F.next < F.total ) ; ++t ) {
+   const std::size_t c = before( t , true );
+   const std::size_t k = before( t + 1 , true ) - c;
+   if( b )
+    sample< true >( F , t , c , k , f_dir[ t ] , W + 4 * t );
+   else
+    sample< false >( F , t , c , k , f_dir[ t ] , W + 4 * t );
    }
   }
- else {
-  // the bits b of rank 0, 2^g, 2 2^g, ..., block by block: the bits b
-  // before the block and before its words 1, 2 and 3 once a block, then
-  // the word of each one by three comparisons and its place by select
-  const std::size_t G = std::size_t( 1 ) << I.g;
-  std::size_t next = 0 , lo = 0;
-  for( std::size_t t = 0 ; next < total ; ++t ) {
-   // (the 0s past the size, in the last block, are not counted)
-   const std::size_t hi = std::min( before( t + 1 , b ) , total );
-   if( next >= hi ) {
-    lo = hi;
-    continue;
-    }
-   const std::uint64_t e = f_dir[ t ];
-   std::size_t c1 = std::size_t( e & kRelMask ) ,
-	       c2 = std::size_t( ( e >> kRel ) & kRelMask ) ,
-	       c3 = std::size_t( ( e >> ( 2 * kRel ) ) & kRelMask );
-   if( ! b ) {
-    c1 = kQuarter - c1;
-    c2 = 2 * kQuarter - c2;
-    c3 = 3 * kQuarter - c3;
-    }
-   for( ; next < hi ; next += G ) {
-    const std::size_t r = next - lo;
-    const std::size_t q =
-      std::size_t( r >= c1 ) + std::size_t( r >= c2 ) + std::size_t( r >= c3 );
-    const std::size_t in = q == 0 ? 0 : q == 1 ? c1 : q == 2 ? c2 : c3;
-    const Word x = W[ 4 * t + q ];
-    put( next , 64 * ( 4 * t + q ) +
-		 std::size_t( selectInWord( b ? x : ~x , int( r - in ) ) ) );
-    }
-   lo = hi;
-   }
-  }
- I.pos[ groups ] = n;
- for( std::size_t j = 0 ; j < groups ; ++j )  // the sparse groups
-  if( I.pos[ j + 1 ] - ( I.pos[ j ] & ( ~Word( 0 ) >> 1 ) ) >= kSparse )
-   I.pos[ j ] |= Word( 1 ) << 63;
+ finish( f_inv[ b ] );
  }
 
 template< bool Lazy >

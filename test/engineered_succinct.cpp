@@ -122,7 +122,7 @@ ADS_TEST( "compact-rank-select" )
 template< unsigned L0 >
 void checkTiny( void )
 {
- using T = BasicTinyRankSelect< L0 >;
+ using T = detail::BasicTinyRankSelect< L0 >;
  constexpr std::size_t L = 32 * std::size_t( L0 );  // a superblock
  std::mt19937_64 g( L0 );
  auto check = [ & ]( const std::vector< bool > & R ) {
@@ -233,7 +233,7 @@ ADS_TEST( "tiny-rank-select-large" )
 	   std::size_t( std::popcount(
 	     i % 64 ? w[ i / 64 ] & detail::lowMask( int( i % 64 ) ) : 0 ) ) );
   };
- const TinyRankSelect S( std::span< const Word >( w ) , n );
+ const detail::BasicTinyRankSelect<> S( std::span< const Word >( w ) , n );
  CHECK( S.size() == n && S.ones() == P[ nw ] );
  std::vector< std::size_t > I = { 0 , n , n - 1 , n - 70 };
  constexpr std::size_t L = 65536;
@@ -309,6 +309,50 @@ ADS_TEST( "rank-select-lazy" )
   CHECK( same( before ) && same( after ) && same( assigned ) &&
 	 same( Eager ) && same( eagerCopy ) );
   }
+ }
+
+// the inventories of RankSelect, filled in the pass of the directory,
+// against those of LazyRankSelect, built at the first select, and a scan:
+// every select of each value asked for, on runs of 1s and of 0s longer
+// than the 2^16 places of a group (sparse groups), on a 1 every few
+// hundred places (each 1 sampled, g = 0), on clusters and at random, from
+// a BitVector and from the words; the inventories of one value only, and
+// the bits of both directories alike
+ADS_TEST( "rank-select-one-pass" )
+{
+ std::mt19937_64 g( 23 );
+ using S = RankSelect::Selects;
+ for( int kind = 0 ; kind < 4 ; ++kind )
+  for( const std::size_t n :
+       { std::size_t( 1 ) , std::size_t( 300 ) , std::size_t( 70000 ) ,
+	 std::size_t( 300001 ) } ) {
+   BitVector b;
+   for( std::size_t i = 0 ; i < n ; ++i )
+    b.push_back( kind == 0   ? ( i / 100000 ) % 2 == 1  // long runs
+		 : kind == 1 ? g() % 300 == 0           // sparse 1s
+		 : kind == 2
+		   ? ( i / 64 ) % 50 == 0 || g() % 9000 == 0  // clusters
+		   : g() % 2 == 0 );                          // at random
+   std::vector< std::size_t > at[ 2 ];
+   for( std::size_t i = 0 ; i < n ; ++i )
+    at[ b[ i ] ].push_back( i );
+   const RankSelect E( b ) , W( std::span< const Word >( b.words() ) , n );
+   const LazyRankSelect L( b );
+   const RankSelect O( b , S::ONES ) , Z( b , S::ZEROS );
+   bool ok = E.directoryBits() == L.directoryBits() &&
+	     W.directoryBits() == E.directoryBits();
+   for( std::size_t k = 0 ; ok && k < at[ 1 ].size() ; ++k )
+    ok = E.select1( k + 1 ) == at[ 1 ][ k ] &&
+	 W.select1( k + 1 ) == at[ 1 ][ k ] &&
+	 L.select1( k + 1 ) == at[ 1 ][ k ] &&
+	 O.select1( k + 1 ) == at[ 1 ][ k ];
+   for( std::size_t k = 0 ; ok && k < at[ 0 ].size() ; ++k )
+    ok = E.select0( k + 1 ) == at[ 0 ][ k ] &&
+	 W.select0( k + 1 ) == at[ 0 ][ k ] &&
+	 L.select0( k + 1 ) == at[ 0 ][ k ] &&
+	 Z.select0( k + 1 ) == at[ 0 ][ k ];
+   CHECK( ok );
+   }
  }
 
 // RankSelect and CompactRankSelect from the words, copied as they are

@@ -126,6 +126,9 @@
 #include "ADS/Capabilities.h"
 #include "ADS/Contract.h"
 #include "ADS/Portable.h"
+#include "ADS/dictionary/FastHash.h"
+#include "ADS/dictionary/FlatHashTable.h"
+#include "ADS/sequence/SmallVector.h"
 
 #include <array>
 #include <concepts>
@@ -1207,7 +1210,9 @@ struct ChannelHooks
   void ( *end )( void * );  ///< its `group_end()`
   };
 
- std::vector< Open > open;  ///< the observers begun
+ /// the observers begun, inside the channel up to 8, so that a channel
+ /// over a few observers allocates nothing at its close
+ SmallVector< Open , 8 > open;
 
  /// whether the observer \f$ o \f$ was begun
  [[nodiscard]] bool begun( const void * o ) const {

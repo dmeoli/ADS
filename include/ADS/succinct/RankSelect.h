@@ -67,9 +67,14 @@
  * the three relative ranks of the entry; from words in memory the words
  * are copied in the same pass, above \f$ 2^{23} \f$ bits, where reading
  * them twice costs more than a copy in the caches. The inventories of
- * select are built in the constructor (`RankSelect`, the default), or by
- * the first select of each value (`LazyRankSelect`), in a pass on the
- * directory, so that a structure that only ranks never pays for them; the
+ * select are filled in the same pass by the constructor (`RankSelect`, the
+ * default), once a count of the 1s has fixed their shapes: a block whose
+ * counts reach the rank of the next sample of a value gives its place, by
+ * the relative ranks of the entry and a select in the word, while the
+ * words are still in the registers. `LazyRankSelect` builds them instead
+ * at the first select of each value, by the same steps on the blocks of
+ * the directory, so that a structure that only ranks never pays for them;
+ * the
  * first call builds an inventory once, whichever the threads that call it
  * (with `std::call_once`, and a flag read with acquire semantics before
  * it), and a copy keeps the inventories already built. The lazy form costs
@@ -201,7 +206,9 @@ class BasicRankSelect : public RankSelectOptions
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{directory}( W ) \cr
- /// 2 & \quad c \gets 0 \cr
+ /// 2 & \quad c \gets 0;\ \text{the shapes of the inventories of the}
+ ///     \text{ selects } s \text{ from the 1s of } W \text{ (if not }
+ ///     \mathit{Lazy} \text{)} \cr
  /// 3 & \quad \textbf{foreach}\ \text{block } t \text{ of four words}
  ///     \ W[ 4 t .. 4 t + 3 ]\ \textbf{do} \cr
  /// 4 & \qquad p_j \gets \mathrm{popcount}( W[ 4 t + j ] )\ \text{for }
@@ -209,11 +216,13 @@ class BasicRankSelect : public RankSelectOptions
  /// 5 & \qquad r \gets ( p_0 + 2^8 p_1 + 2^{16} p_2 ) \cdot ( 1 + 2^8 +
  ///     2^{16} ) \bmod 2^{24}\quad \triangleright\ \text{the relative ranks}
  ///     \cr
- /// 6 & \qquad D[ t ] \gets 2^{24} c + r;\ c \gets c + p_0 + p_1 + p_2 +
- ///     p_3 \cr
- /// 7 & \quad \textbf{foreach}\ \text{value } b \text{ of the selects } s
- ///     \ \textbf{do}\ \text{build the inventory of } b \text{ (if not }
- ///     \mathit{Lazy} \text{)}
+ /// 6 & \qquad D[ t ] \gets 2^{24} c + r \cr
+ /// 7 & \qquad \textbf{foreach}\ \text{value } b \text{ of the selects } s
+ ///     \text{ and sample of } b \text{ in the block } t\ \textbf{do} \cr
+ /// 8 & \qquad\quad \text{its place, by } r \text{ and }
+ ///     \mathrm{selectInWord} \text{ in its word (if not } \mathit{Lazy}
+ ///     \text{)} \cr
+ /// 9 & \qquad c \gets c + p_0 + p_1 + p_2 + p_3
  /// \end{array}}
  /// \f]
  explicit BasicRankSelect( BitVector b , Selects s = Selects::BOTH );
@@ -467,6 +476,36 @@ class BasicRankSelect : public RankSelectOptions
 
  /// the bits b before the block t
  [[nodiscard]] std::size_t before( std::size_t t , bool b ) const;
+
+ /// the filling of an inventory in the pass of the directory: the rank
+ /// of its next sample, the bits b, the place of the current group, the
+ /// shape and the arrays of the inventory
+ struct Fill
+ {
+  bool on = false;                ///< whether it is filled
+  std::size_t next = 0 ,           ///< the rank of the next sample
+    total = 0 ,                    ///< the bits b
+    base = 0 ,                     ///< the place of the current group
+    M = 0;                        ///< \f$ 2^s - 1 \f$
+  int l = 0 ,                      ///< \f$ l \f$ of the inventory
+    g = 0;                        ///< \f$ g \f$ of the inventory
+  std::uint64_t * pos = nullptr;  ///< the places of the groups
+  std::uint16_t * off = nullptr;  ///< the offsets
+  };
+
+ /// the inventory of the bits b shaped and allocated for F, once the 1s
+ /// are known: whether there is any bit b
+ bool start( bool b , Fill & F ) const;
+
+ /// the samples of the inventory of the bits B that fall in the block t
+ /// of the words x, with c 1s before it, k in it and the entry en
+ template< bool B >
+ static void sample( Fill & F , std::size_t t , std::size_t c , std::size_t k ,
+		     std::uint64_t en , const Word * x );
+
+ /// the last place of the inventory I and the marks of its sparse groups
+ void finish( Inventory & I ) const;
+
 
  /// the entry of the block of the words x0 to x3, with c 1s before it
  /// and top of them before its top block: c then counts its 1s too

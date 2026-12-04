@@ -20,9 +20,10 @@
  *   lock, by default the lock of the executor (`lock_type`), which a push
  *   appends to and a drain swaps with an empty one, so that each takes the
  *   lock once per batch;
- * - `InboxChannels`: an inbox is an `MPSCInbox` [see `MPSCInbox.h`], a stack
- *   of Treiber on which a push puts the batch as one cell, by one
- *   compare-and-swap, and that a drain takes whole by one exchange;
+ * - `InboxChannels`: an inbox is an `MPSCInbox` [see `MPSCInbox.h`], with a
+ *   lane for each thread that sends to it, found by the index of the
+ *   thread, on which a push puts the batch as one message, by one store
+ *   of a count, and that a drain takes whole, lane after lane;
  * - `LaneChannels`: an inbox is an `MPSCQueue` [see `MPSCQueue.h`], with a
  *   lane of blocks for each sender, so that the senders never meet;
  * - `MeshChannels`: the \f$ p^2 \f$ queues `SPSCQueue` [see `SPSCQueue.h`]
@@ -40,8 +41,6 @@
  * `from`, and only the worker `me` drains its inbox; `f` does not throw.
  * The messages are movable, and default constructible in `LaneChannels`.
  *
- * \see R. K. Treiber, Systems programming: coping with parallelism,
- *      Technical Report RJ 5118, IBM Almaden Research Center, 1986
  * \see M. Aldinucci, M. Danelutto, P. Kilpatrick, M. Meneghin, M.
  *      Torquati, An efficient unbounded lock-free queue for multi-core
  *      systems, Euro-Par 2012, LNCS 7484, 662-673, 2012,
@@ -247,7 +246,8 @@ class LockedChannels
 /*-------------------------- CLASS InboxChannels ---------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// the inboxes as stacks of Treiber of batches [see `MPSCInbox.h`]
+/// the inboxes as lanes of batches, one per sending thread [see
+/// `MPSCInbox.h`]
 template< class Msg >
 class InboxChannels
 {
@@ -272,13 +272,13 @@ class InboxChannels
  /// the messages of \f$ m \f$ pushed to the inbox of `to` as one batch,
  /// all of them
  ///
- /// In pseudocode (the push of Treiber, beyond the book):
+ /// In pseudocode (the push of a lane, beyond the book):
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{tryPush}( \mathit{from} , \mathit{to} , m
  ///     ) \cr
  /// 2 & \quad \mathrm{push}( I_{\mathit{to}} , \text{a copy of } m )\quad
- ///     \triangleright\ \text{one cell, one CAS} \cr
+ ///     \triangleright\ \text{one message, one store} \cr
  /// 3 & \quad \textbf{return}\ |m|
  /// \end{array}}
  /// \f]
@@ -300,7 +300,7 @@ class InboxChannels
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{drain}( \mathit{me} , f ) \cr
  /// 2 & \quad L \gets \mathrm{take}( I_{\mathit{me}} )\quad \triangleright
- ///     \ \text{one exchange, the oldest batch first} \cr
+ ///     \ \text{lane after lane, the oldest batch first} \cr
  /// 3 & \quad \textbf{foreach}\ \text{batch } b \in L\ \textbf{do}
  ///     \ \textbf{foreach}\ x \in b\ \textbf{do}\ f( x ) \cr
  /// 4 & \quad \textbf{return}\ \text{the messages of } L

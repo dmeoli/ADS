@@ -144,13 +144,14 @@ its operations, which the following sections prove one by one.
 `ADS/concurrent`, the threads they admit, their progress and the cost of
 their operations; $m$ is the number of the pairs of a queue or of a heap,
 $n$ that of the elements of the union-find or of the queues of the
-MultiQueue, and $k$ that of the messages taken at once.
+MultiQueue, $k$ that of the messages taken at once and $\ell$ that of the
+lanes of an inbox.
 
 | Structure | Threads | Progress | Cost of an operation |
 |---|---|---|---|
 | `SPSCQueue` | one producer, one consumer | wait-free | $O( 1 )$, no read-modify-write |
 | `MPSCQueue` | many producers, one consumer | wait-free push but for the allocation of a block | $O( 1 )$ amortized, no read-modify-write but per block |
-| `MPSCInbox` | many producers, one consumer | lock-free push but for the allocation of a block, lock-free take | one CAS per push; per take, one exchange, a fetch-and-add per run of messages of one block, a CAS per block given back, and $O( k )$ |
+| `MPSCInbox` | many producers, one consumer | wait-free push but for the allocation of a block, the first push of a thread (a lock) and that of a lane, lock-free take | a sequentially consistent store per push, no read-modify-write but per block; per take, $O( k + \ell )$ and a CAS per block given back |
 | `MPMCQueue` | many producers, many consumers | lock-free but for a thread stopped between claim and publication | one CAS per operation without contention |
 | `WorkStealingDeque` | one owner, many thieves | wait-free calls, a steal may fail (abort); retried steals lock-free | $O( 1 )$ amortized for the owner, a CAS only on the last item; one per steal |
 | `ConcurrentUnionFind` | any | lock-free | $O( \log_{2 + m / n} n )$ amortized on one thread |
@@ -462,37 +463,70 @@ their pushes.
 
 ## 24.4 Queues of many producers or of many consumers {#sec-24-4}
 
-`MPSCInbox` is the "simplest" of the queues of many producers, e.g., the
-inbox of a worker of a parallel search, into which the other workers send
-their messages. A producer pushes a cell on a stack by a loop of
-$\mathrm{CAS}( \mathit{top} , \mathit{next} , \mathit{cell} )$ (the stack of
-[Treiber 1986](Z-bibliography.md#ref-treiber1986)). Its consumer takes all
-the stack at once, by $\mathrm{exchange}( \mathit{top} , \mathbf{nil} )$,
-and reverses it; the messages of each producer thus come out in the order
-in which it sent them ([Figure 24.4](24-concurrent.md#fig-24-4)), and the
-consumer never competes with the producers on single items. The cells come
-from blocks of 64 that each producing thread owns, and a producer takes the
-cells of its block in order, with no atomic operation. A consumer adds to a
-count of the block the messages it has taken from it, by one fetch-and-add
-per run of messages of the block, and the one that brings the count to 64
-gives the block back to its owner, by a compare-and-swap on a stack that the
-owner empties by an exchange when it needs a block; a producer in a steady
-state thus makes no allocation. Hence `take()` costs one exchange however
-many messages there are, a fetch-and-add per run and a loop of
-compare-and-swap per block given back, and $O( k )$ time for the $k$
-messages taken (cf. [Lemma 24.3](24-concurrent.md#lem-24-3)). Also, a push
-wakes
-a sleeping consumer only when it finds the stack empty, since the pushes
-onto a stack that is not empty are taken with the one that found it empty.
-This inbox suits the messages that usually come in bursts.
+`MPSCInbox` is the queue of many producers that asks least of them, e.g.,
+the inbox of a worker of a parallel search, into which the other workers send
+their messages: any thread may push, with no handle, and its consumer takes
+all the messages waiting at once. It is built on the lanes of `MPSCQueue`,
+which it gives to the threads by itself (as the "implicit producers" of the
+queue of [Desrochers 2014](Z-bibliography.md#ref-desrochers2014)). A thread,
+at its first push into any inbox, takes a small *index* from a list shared by
+all the inboxes, under a lock, and gives it back when it ends; an inbox keeps
+a directory of its lanes by index, two levels of 256 pointers each, and a
+thread that finds no lane at its index makes one, links it to the list of
+the lanes by a compare-and-swap (the push of [Treiber
+1986](Z-bibliography.md#ref-treiber1986)), and keeps it for all its pushes.
+A thread that later takes the same index takes over the lanes of that index
+in every inbox, which the lock of the indices makes safe, since it orders
+the pushes of the thread that gave the index back before those of the thread
+that takes it. A lane is a list of blocks of $B$ places ($B = 64$ by default)
+written in order by its producer, which publishes the number $s$ of the
+messages it has sent so far; the consumer, which keeps the number $g$ of
+those it has taken, moves out the messages $g , \ldots , s - 1$ in the order
+of sending, block after block, and gives each block back to the lane as soon
+as it has passed it, as in `MPSCQueue` ([Figure
+24.4](24-concurrent.md#fig-24-4)). Hence a producer writes no line that
+another producer writes, a message takes $\mathrm{sizeof}( T )$ bytes with no
+link, and the consumer reads the messages once, in the order of the memory.
 
-![Figure 24.4. The stack of an `MPSCInbox` before and after `push(d)`, whose compare-and-swap links the new cell above the top it read, and after `take()`, which exchanges the top with nil and returns the messages reversed, in the order of sending.](../figures/concurrent-inbox.svg){#fig-24-4}
+We remark that a stack of Treiber of the messages, pushed by a
+compare-and-swap on its top and taken whole by an exchange, would be simpler,
+and it gives the same order per producer once the stack taken is reversed;
+its costs, however, grow with the backlog. Each push is then a
+read-modify-write on the one line of the top, shared by all the producers,
+and each message carries its link. Furthermore, when the producers outrun the
+consumer, a take gets the whole backlog, newest first, and walks it twice (to
+reverse it and to move the messages out) through memory that grows with it,
+while no block can be reused before the walk ends. Thus, once the backlog no
+longer fits the caches, every message costs a few misses. The lanes instead
+read each message once, sequentially, and a block given back as soon as it is
+passed is the next that its producer fills, while it is still in the caches.
+Fetch-and-add on a shared index is the other known road, the one of the
+queues of [Morrison and Afek 2013](Z-bibliography.md#ref-morrison2013), of
+[Yang and Mellor-Crummey 2016](Z-bibliography.md#ref-yang2016) and of
+[Romanov and Koval 2023](Z-bibliography.md#ref-romanov2023), which serve
+many consumers too; with one consumer, however, the lanes need no
+read-modify-write on a shared line at all.
+
+![Figure 24.4. The lanes of an `MPSCInbox` of blocks of 4 places, found in its directory by the indices 0 and 3 of their threads: the first has sent 7 messages and the consumer has taken 5 of them, having passed and given back the first block; the second has been found empty by the consumer, which has raised its flag.](../figures/concurrent-inbox.svg){#fig-24-4}
+
+A push wakes a sleeping consumer only when the consumer found its lane empty
+at its last look. The consumer, when it finds a lane empty and its flag
+$\mathit{idle}$ down, raises the flag and then reads $s$ once more; a
+producer, after publishing $s$, reads the flag and, only when it is raised,
+lowers it and calls `notify()` of the event count of
+[§24.10](24-concurrent.md#sec-24-10). Both $s$ and the flag are sequentially
+consistent, and therefore a burst of messages costs one notification (a
+fence) instead of one per message. Finally, a take that follows one that
+found messages in a lane and finds fewer than $\min( B , 64 )$ there waits
+once for a batch, as `MPSCQueue` does, since a consumer that looks again at
+once, right behind its producer, would take from it the lines it is writing.
+This inbox suits the messages that come in bursts as well as a stream.
 
 Its public members are
 
 ```cpp
 // declarations of <ADS/concurrent/MPSCInbox.h>
-template< class T >
+template< class T , std::size_t B = 64 >
 class MPSCInbox
 {
  public:
@@ -507,83 +541,103 @@ class MPSCInbox
 where `takeInto()` appends the messages of `take()` to a vector that keeps
 its room from call to call, and `waitTake()` is the `take()` that sleeps
 until a message comes, on the event count of
-[§24.10](24-concurrent.md#sec-24-10).
+[§24.10](24-concurrent.md#sec-24-10); only the consumer calls `empty()`,
+which reads the counts of the lanes.
 
 <span id="alg-24-3"></span>**Algorithm 24.3.** The push and the take of
-`MPSCInbox` ([Treiber 1986](Z-bibliography.md#ref-treiber1986)).
+`MPSCInbox` (the lanes of [Desrochers
+2014](Z-bibliography.md#ref-desrochers2014) on the list of bounded buffers
+of [Aldinucci et al. 2012](Z-bibliography.md#ref-aldinucci2012), linked by
+the push of [Treiber 1986](Z-bibliography.md#ref-treiber1986)).
 
 --8<-- "generated/MPSCInbox-push.pseudo.md"
 
 --8<-- "generated/MPSCInbox-take.pseudo.md"
 
-<span id="lem-24-3"></span>**Lemma 24.3.** *Let the cells of a stack of
-Treiber be pushed one at a time, by a compare-and-swap whose new value is a
-cell of the pushing thread, and be taken only all at once, by an exchange;
-and let the cells come from blocks given back to their owner as in
-`MPSCInbox`. Then (i) the ABA problem does not occur: each successful push
-links its cell above the true top, and each take returns all the cells
-pushed before it that are not yet taken; (ii) the owner writes a cell again
-only after the consumer that took it has moved its message out and read its
-link, and a cell is never in two stacks at once; (iii) the push and the take
-are lock-free (the push but for the allocation of a block), and a take of
-$k$ cells costs one exchange, at most one fetch-and-add per run of cells of
-one block in the order of sending (hence at most $k$), one loop of
-compare-and-swap per block that it gives back, and $O( k )$ time besides.*
+<span id="lem-24-3"></span>**Lemma 24.3.** *Let a stack be pushed only by a
+compare-and-swap whose new value is a cell of the pushing thread, and be
+emptied only all at once, by an exchange (the list of the lanes of
+`MPSCInbox` and of `MPSCQueue`, never emptied, and their stacks of the
+blocks given back). Then (i) the ABA problem does not occur: each successful
+push links its cell above the true top, and each exchange returns all the
+cells pushed before it and not yet taken. Furthermore, in `MPSCInbox`, (ii)
+the takes return each message sent once, those of each sender in the order
+of sending, and a block is written again only after the consumer has moved
+out its messages and read its link; (iii) no wake-up is lost: if the
+consumer sleeps in `waitTake()` while a message is waiting, the push of that
+message calls `notify()` after the consumer announced itself; (iv) a push
+costs $O( 1 )$ time, a sequentially consistent store and the read of the
+flag, and no read-modify-write but an exchange when its block is full (none
+when its lane has a spare block), the lock of the indices at the first push
+of a thread, and, at the first push of a lane, the allocation and the loop
+of compare-and-swap that links it; a take costs
+$O( k + \ell )$ time for the $k$ messages taken and the $\ell$ lanes, and
+one loop of compare-and-swap per block given back.*
 
 *Proof.* (i) We recall that the ABA problem needs a compare-and-swap whose
 expected value was read before the cell it names was removed and put back.
-Here the only compare-and-swap on $\mathit{top}$ is that of a push, whose
-expected value is the top read by the pusher. If it succeeds, the top is
-that value at that instant, whatever happened in between (e.g., a take,
-then pushes that brought the top back to the same address after a reuse of
-the cell); the cell becomes the new top above the cell that is really
-there, since a push never reads the successor of the top. No cell is ever
-popped singly. An exchange is one atomic step, and the cells it returns are
-those of the pushes that precede it in the order of the modifications of
-$\mathit{top}$. Finally, a push publishes its cell with release and the take
-reads the top with acquire, and therefore the contents of the cells are
-seen.
+Here the only compare-and-swap on the top is that of a push, whose expected
+value is the top read by the pusher. If it succeeds, the top is that value
+at that instant, whatever happened in between (e.g., an exchange, then
+pushes that brought the top back to the same address after a reuse of the
+cell); the cell becomes the new top above the cell that is really there,
+since a push never reads the successor of the top. No cell is ever popped
+singly. An exchange is one atomic step, and the cells it returns are those
+of the pushes that precede it in the order of the modifications of the top.
+Finally, a push publishes its cell with release and the exchange reads the
+top with acquire, and therefore the contents of the cells are seen.
 
-(ii) The owner gives out each cell of a block once per use of the block,
-in order, and each cell given out is pushed onto one inbox and taken by
-one take (or by the destructor of the inbox); a thread that ends adds to
-the count the cells it never gave out. The consumer reverses the cells it
-took before it moves any message, reads the link of each cell before it
-moves the message of that cell, and adds a run to the count only after the
-last message of the run is moved out and destroyed. Hence the count of a
-block reaches 64 once per use, at the fetch-and-add that adds its last
-cells. These fetch-and-adds are read-modify-writes, with acquire and
-release, of one atomic object, and each of them therefore reads the value
-of the one before it in the order of the modifications; hence all the
-accesses of the consumers to the cells of the block happen before the last
-fetch-and-add. Its thread pushes the block on the stack `given` of the
-owner by a compare-and-swap with release, and the owner takes the stack by
-an exchange with acquire before it writes a cell of the block again; the
-accesses of the consumers thus happen before the next writes of the owner.
-A block that the owner fills is a new one or one that it took back from
-`given`, and a cell taken by an exchange is no
-longer reachable from $\mathit{top}$; hence a cell is in one stack at most,
-and a reused cell is pushed as a new one, as in (i). The stack `given` is a
-stack of Treiber too, pushed by compare-and-swap and emptied whole by an
-exchange, and (i) holds for it; once its owner has ended, its top is a value
-that no block has, and the consumer that brings a count to 64 then frees
-the block instead of pushing it.
+(ii) The lane of an index is written by one thread at a time: by the thread
+that holds the index, and by the next one only after the first has given the
+index back, under the lock that the next one takes, so that the writes of
+the first happen before those of the next. Each lane is thus a queue of one
+producer and one consumer, as a lane of `MPSCQueue`, whose count is $s$: a
+push writes its message (and, at a full block, the link to the next block,
+with release) before it publishes $s$, and a take reads $s$ before the
+messages, with an order at least as strong as acquire, so that by [Lemma
+24.1](24-concurrent.md#lem-24-1) the consumer sees the messages
+$g , \ldots , s - 1$ whole and the links of the blocks they lie in. It moves
+them out in the order of the places, which is the order of sending, sets
+$g \gets s$, and gives a block back by a compare-and-swap with release only
+after it has moved out all its messages and read its link; the producer
+takes the blocks given back by an exchange with acquire before it writes
+them, and by (i) a block is in one stack at most. Hence no message is
+taken twice or lost, and no place is written while the consumer reads it.
 
-(iii) The compare-and-swap of a push fails only if the top changed after
-the pusher read it, i.e., only if another push or a take succeeded in
-between, and that of a block given back fails only if another block was
-given back to the same owner or the owner took its stack in between; hence
-some thread completes an operation at each failure. The exchange and the
-fetch-and-adds never fail, and the reversal and the moves touch only the
-$k$ cells taken, which no other thread can reach any more. The cells are
-gone through in the order of sending, with one fetch-and-add each time the
-block changes and once at the end, and a block can be given back only at
-one of these fetch-and-adds, which gives the cost. $\square$
+(iii) Let the consumer sleep in `waitTake()` while the message $x$ of the
+lane $\ell$ waits. Before sleeping it announced itself to the event count
+and then ran a take that missed $x$; since all the reads and writes of $s$
+and of $\mathit{idle}$ are sequentially consistent, they lie in a single
+total order $S$ consistent with the order of each thread, and the read of
+$s$ that missed $x$ precedes in $S$ the publication of $x$, and hence the
+read of the flag by the producer of $x$. In that take the consumer either
+raised the flag and then read $s$, or read the flag after $s$ and found it
+raised. In the first case the raising follows the announcement and precedes
+the read of the producer; in the second the last write of the flag before
+the read of the consumer is a raising (only the consumer raises it, in an
+earlier take), and a lowering that follows it in $S$ follows that read, and
+hence the announcement. In both cases the producer of $x$ reads the flag
+either raised, and then calls `notify()`, or lowered by a push of $\ell$
+that follows the announcement and called `notify()` after lowering it.
+Hence a `notify()` follows the announcement of the consumer, and by the
+argument of [§24.10](24-concurrent.md#sec-24-10) it wakes the consumer,
+whose next take sees $x$ or repeats the argument.
+
+(iv) A push finds its lane by two loads, writes its message and publishes
+$s$; its only read-modify-writes are the exchange that takes the blocks given
+back, when its block is full and its spare stack empty, and the loop that
+links a new lane, which fails only when another lane was linked in between,
+and is therefore lock-free. A take reads $s$ and the flag of each of the
+$\ell$ lanes, moves out its $k$ messages, and gives each block passed back by
+a loop of compare-and-swap that fails only when the producer took the stack
+in between. $\square$
 
 The same argument holds for the list of the lanes of `MPSCQueue` and for
-its stacks of blocks given back. A push is not wait-free, however, since a
-pusher may lose every round to other pushers, and for the same reason
-neither is a take that gives a block back.
+its stacks of blocks given back. A push of `MPSCInbox` is wait-free but for
+the allocation of a block, the first push of its thread, which takes the
+lock of the indices, and its first push into the inbox, whose link may lose
+every round to the other new lanes; a take is lock-free, since giving a
+block back may lose to the producer that takes the stack.
 
 `MPMCQueue` is the bounded queue of many producers and many consumers of
 [Vyukov 2010](Z-bibliography.md#ref-vyukov2010), on a circular vector of $c$
@@ -1343,21 +1397,37 @@ lock, and calls the allocator once per 64 nodes at most.
 
 Here the place of a key of hash $h$ is $\lfloor h / 2^{64 - l} \rfloor$, and
 the key is looked for from there on, cyclically, up to its word or to a word 0.
-When the pairs lie in the words, each place has besides a *tag* of a byte, 0 or
-7 bits of the hash of its key with the high bit set, as the metadata of the
-tables of Swiss and F14 kind. Tags are kept apart from the words, 8 to an
-atomic word. A lookup reads the tags from the place on, 8 at a time, compares
-them all with the tag of the key in one step, reads only the words of the
-places whose tag matches, and stops at the first tag 0. An absent key thus
-costs one line of the tags, ($1/8$ of the words or less), which the cache
-usually keeps. A tag is written, with release, after the word it tags, and
-always with the same value, by the insertion that wrote the word or by any
-insertion that passes the place while it looks for a place; the insertion takes
-effect when the tag of its word is written ([Figure
-24.9](24-concurrent.md#fig-24-9)). We give the pairs in nodes no tags, since a
-tag would add a third miss to the two of a key found in its node.
+A lookup reads the places of a line of 64 bytes at once (8 words, or 4 places
+of two words in the form (ii)), from that of the key on: it loads their words,
+marks those that are 0 and those that may hold the key, and compares only the
+marked ones before the first 0. In the forms (i) and (ii), when the bytes of a
+key say all of it and `Eq` is the equality of `std::equal_to`, a word holds the
+key exactly when its bits of the key are those of the key; in the form (iii) a
+word is marked when its 24 bits of the hash match. The words are thus their
+own metadata, compared a line at a time as the groups of tags of the tables of
+Swiss and F14 kind, and a key there or a free place, which ends most lookups
+within the first line, costs one miss and one branch. This is the line that the
+phase-concurrent table of [Shun and Blelloch
+2014](Z-bibliography.md#ref-shun2014) reads, with no second line of metadata
+and no division by the size of the vector.
 
-![Figure 24.9. The tags (upper row, 0 for a place free or not yet tagged) and the words (lower row) of a `ConcurrentFlatTable` of 12 places, before and after the insertion of a key $k$ whose place is 5: the insertion passes the places 5 to 7, which hold other keys, writes $k$ into the free place 8 by a compare-and-swap, and then its tag.](../figures/concurrent-flat.svg){#fig-24-9}
+When the pairs lie in the words but a word cannot tell its key by its bits
+(an `Eq` that compares the objects pointed to by the keys, or keys of floating
+point, whose bytes differ for $0$ and $-0$), each place has besides a *tag* of
+a byte, 0 or 7 bits of the hash of its key with the high bit set, as the
+metadata of the tables of Swiss and F14 kind, so that `Eq` reads only the keys
+of the tag of the key, once in 128 times for another key. Tags are kept apart
+from the words, 8 to an atomic word. A lookup then reads the tags from the
+place on, 8 at a time, compares them all with the tag of the key in one step,
+reads only the words of the places whose tag matches, and stops at the first
+tag 0, while the line of the words of the place is fetched ahead. A tag is
+written, with release, after the word it tags, and always with the same value,
+by the insertion that wrote the word or by any insertion that passes the place
+while it looks for a place; the insertion takes effect when the tag of its word
+is written ([Figure 24.9](24-concurrent.md#fig-24-9)), and at its
+compare-and-swap when the places have no tags.
+
+![Figure 24.9. The tags (upper row, 0 for a place free or not yet tagged) and the words (lower row) of a `ConcurrentFlatTable` of 12 places whose places have tags, before and after the insertion of a key $k$ whose place is 5: the insertion passes the places 5 to 7, which hold other keys, writes $k$ into the free place 8 by a compare-and-swap, and then its tag.](../figures/concurrent-flat.svg){#fig-24-9}
 
 Its public members, but for the variants that take the hash already
 computed (each operation on a key $k$ has one, with the hash $h$ as a
@@ -1387,6 +1457,7 @@ class ConcurrentFlatTable
  std::uint64_t hash( const K & k ) const;
  std::pair< Ref , bool > findOrInsert( const K & k , const V & v );
  bool insert( const K & k , const V & v );
+ class Inserter;
  std::optional< V > find( const K & k ) const;
  std::optional< K > findKey( const K & k ) const;
  bool contains( const K & k ) const;
@@ -1455,9 +1526,12 @@ release that published its index; $p$ threads that only read therefore scale as
 $p$ independent sequential tables (cf. [Table
 24.1](24-concurrent.md#tab-24-1)). Note that an insertion that finds $k$ in a
 word whose tag is still 0 writes the tag before it answers, and its answer thus
-comes after the insertion of $k$ has taken effect. For the pairs in nodes,
-which have no tags, the lemma holds with the words in place of the tags, an
-insertion taking effect at its compare-and-swap.
+comes after the insertion of $k$ has taken effect. For the places without
+tags, those of the pairs in nodes among them, the lemma holds with the words
+in place of the tags, an insertion taking effect at its compare-and-swap: a
+key inserted before the read of the free place $j$ lies at a place from that
+of $k$ to $j$, all read as other keys or as free, in whatever order the loads
+of a line are performed.
 
 We let the table grow when its pairs pass half of its places. Insertions (and
 `update()`) exclude a growth, and the growth excludes them, by a protocol
@@ -1532,10 +1606,10 @@ of [Lemma 24.17](24-concurrent.md#lem-24-17), and where the two averages of
 (24.5) are below 1.65 and 3.12. A growth for a crowded insertion (more than 128
 words read at a load of at least $1/8$) is outside the lemma: with random
 hashes it is rare, and with keys of equal hash it may follow the previous
-growth with few insertions. Most of the places of (24.5) lie on one line of 8
-words, which the lookup fetches while it reads the tags, and a key that is
-there typically costs about one miss. The progress of the operations is that of
-[Lemma 24.18](24-concurrent.md#lem-24-18) below. Where the pairs are `inlined`,
+growth with few insertions. Most of the places of (24.5) lie on the line of 8
+words of the place, which a lookup reads at once, and a key that is there, or
+a free place, typically costs one miss. The progress of the operations is that
+of [Lemma 24.18](24-concurrent.md#lem-24-18) below. Where the pairs are `inlined`,
 the copy of a growth moves the two words of a place at once, and a lookup reads
 the key with acquire and then the value from the same line. [Lemma
 24.15](24-concurrent.md#lem-24-15) then holds unchanged for the key, since
@@ -1571,6 +1645,49 @@ probe of a lookup and one compare-and-swap per free place it tries, which fails
 only when another insertion wrote that place, and it then reads on. With the
 policy `EpochClear` described next, it may also wait for the store of the epoch
 of a group that another insertion renews. $\square$
+
+Each insertion above enters the critical section of
+[Lemma 24.16](24-concurrent.md#lem-24-16) and leaves it, i.e., it pays two
+read-modify-writes of its counter besides its compare-and-swap; these
+instructions wait for the stores of the thread to drain, so that the misses
+of consecutive insertions overlap less. An `Inserter` is instead a session of
+insertions of one thread, which enters the critical section once, when it is
+made, and leaves it once, when it is destroyed, counting its pairs in the same
+read-modify-write:
+
+```cpp
+// declarations of <ADS/concurrent/ConcurrentFlatTable.h>
+template< class K , class V , class H , class Eq , class C >
+class ConcurrentFlatTable< K , V , H , Eq , C >::Inserter
+{
+ public:
+ explicit Inserter( ConcurrentFlatTable & t );
+ ~Inserter();
+ std::pair< Ref , bool > findOrInsert( const K & k , const V & v );
+ bool insert( const K & k , const V & v );
+ std::uint64_t pending( void ) const;
+ };
+```
+
+Its insertions thus cost the probe and one compare-and-swap, as those of the
+phase-concurrent table of [Shun and Blelloch
+2014](Z-bibliography.md#ref-shun2014), while lookups, insertions and other
+sessions run at once; [Lemma 24.16](24-concurrent.md#lem-24-16) holds for it,
+with the raise and the lowering of its counter in place of those of an
+insertion. The session adds its pairs to its counter once per period of the
+table (`pending()` gives those not yet added), and when they pass half the
+places, or when a probe is crowded, it leaves, grows the table and enters
+again; its destructor grows the table if the pairs it adds pass half of it,
+and a growth refused there for want of memory leaves the table as it is, to
+the next insertion that counts. Since a growth waits for the sessions in
+course to leave, a thread that holds a session holds no other session of the
+table, waits for no other thread, and calls no other insertion of the table
+(nor `update()` and `reserve()`) until it destroys it, and a session is meant
+for a bounded batch of insertions, e.g., a block of a parallel loop, which a
+growth started elsewhere then waits for at most. With these provisos, the
+progress of [Lemma 24.18](24-concurrent.md#lem-24-18) holds, an insertion of
+a session waiting only for a growth that it starts or helps (test
+`engineered.concurrent-flat-table-inserter`).
 
 `clear()` writes 0 to every place, in time linear in the capacity, which a
 table cleared often and filled little in between (the restarts of an
@@ -2938,7 +3055,7 @@ skiplist of [§24.12](24-concurrent.md#sec-24-12). In them a thread that
 has unlinked a node cannot free it at once, since another thread may have
 reached it just before and may still read it. The queues of the earlier
 sections avoid the problem by construction (the blocks of `MPSCQueue` and
-`MPSCInbox` go back to their producer, and the places of `MPMCQueue` are
+`MPSCInbox` go back to their lane, and the places of `MPMCQueue` are
 never freed), while `WorkStealingDeque` and `ConcurrentFlatTable` keep the
 vectors they replace until they are destroyed, which costs less than the
 vector in use. A list of nodes, however, may hold any number of them over
@@ -3060,6 +3177,17 @@ of the program (`HazardDomain::global()`), serves the interface of
 `std::hazard_pointer` of C++26: there `retire()` puts the object into the
 bin of its thread, which the thread keeps in its thread-local storage and
 gives back, after a scan, when it ends.
+
+That interface mirrors the one that C++26 adopted from the proposal P2530 of
+WG21 ([Michael et al. 2023](Z-bibliography.md#ref-michael2023))
+(`hazard_pointer_obj_base`, `make_hazard_pointer()`, `protect()`,
+`try_protect()`, `reset_protection()` and `retire()`, with the same semantics),
+so that a program written on it changes the namespace and nothing else. We
+remark that ADS will move onto `std::hazard_pointer` once the compilers that it
+supports ship it in their libraries, which none of them does yet. It will then
+keep its own domain only for what the standard does not have, i.e., the domain
+owned by a structure through the policy `HazardPointers`, with the records of
+its handles.
 
 <span id="alg-24-17"></span>**Algorithm 24.17.** The protection of a
 node and the retirement with the scan under the hazard pointers
@@ -3327,31 +3455,57 @@ weak order, and we do not make concurrent the radix tree of
 strings of bytes compared in their binary order, and whose four kinds of node
 would each need a version and a protocol of their own. The elimination of
 Srivastava and Brown could be added on top of the leaves of the tree, if the
-benchmarks on skewed keys called for it.
+benchmarks on skewed keys called for it, and so could the splits driven by
+contention of [Alhomssi and Leis 2021](Z-bibliography.md#ref-alhomssi2021),
+which split a node where the upgrades fail often, and whose merges keep the
+nodes full; both pay off when the updates concentrate on a few keys, and not
+on the uniform keys of the mixes of YCSB ([Cooper et al.
+2010](Z-bibliography.md#ref-cooper2010)).
 
 `ConcurrentBTreeMap` has the layout of `BTreeMap` (cf.
 [§8.11](08-tree.md#sec-8-11)): the pairs are in the leaves, sorted, up to $L$
 in a leaf, the keys in one array and the values in another; an internal node
 holds up to $I$ keys and one child more, the child $c[ i ]$ having the keys in
-$( k[ i - 1 ] , k[ i ] ]$, and all the leaves are at one depth. $L$ and $I$
-come from the bytes $B$ of a node (1024 by default, which gives $L = 62$ and $I
-= 61$ for keys and values of 64 bits). Each node has a *version*, a word of 64
-bits whose bit 1 is the lock of the node, whose bit 0 marks the node
-*obsolete*, i.e., unlinked from the tree, and whose upper bits count the times
-the node was unlocked. Every field of a node is an atomic word, and the keys
-and the values are therefore trivially copyable, with atomic words free of
-locks (8 bytes at most on the usual processors), since a reader copies them out
-of a node that a writer may be changing. A thread reads a node
-*optimistically*: it reads the version, waiting while the lock is held and
-starting the operation over if the node is obsolete, then the fields it needs,
-by loads with acquire, and then the version again (a *check*), by a
-sequentially consistent load; a writer takes the lock by a compare-and-swap of
-the version from the value it read (an *upgrade*), writes the fields by stores
-with release, and lets the lock go by adding 2 to the version (by 3, when the
-node is now obsolete), which clears the lock and raises the count in one
-addition. This is the seqlock of [Boehm 2012](Z-bibliography.md#ref-boehm2012),
-in which the stores with release and the loads with acquire take the place of
-the fences, which the sanitizer of threads does not model.
+$( k[ i - 1 ] , k[ i ] ]$, and all the leaves are at one depth. Each leaf
+moreover points to the leaf of the next range, the link of the B-link trees of
+[Lehman and Yao 1981](Z-bibliography.md#ref-lehman1981) kept here among the
+leaves only, as among the border nodes of Masstree ([Mao et al.
+2012](Z-bibliography.md#ref-mao2012)); a scan thus passes from a leaf to the
+next one without descending from the root again, whereas the scan of the code
+of Leis et al. stops at the end of the leaf of its first key. $L$ and $I$ come
+from the bytes $B$ of a node, 4096 by default (a page, as in the code of Leis
+et al. and in LeanStore, [Leis et al. 2018](Z-bibliography.md#ref-leis2018)),
+which gives $L = I = 253$ for keys and values of 64 bits, and a tree of $4
+\cdot 10^6$ pairs of 3 levels, one or two fewer than with nodes of 1024 bytes,
+each of them a node that a lookup may find out of the cache. A node of a page,
+however, holds its keys on 32 lines, and a plain binary search would wait for
+the memory at each of its first 5 steps. The search of `place()` is therefore
+the one without branches of [Khuong and Morin
+2017](Z-bibliography.md#ref-khuong2017), which prefetches the two places that
+its next step may probe before it reads the place of the current one, so that
+two consecutive steps share the wait of a line (cf. the prefetch of whole nodes
+of [Chen et al. 2001](Z-bibliography.md#ref-chen2001), restricted here to the
+lines that the search may read). In a leaf it also prefetches, once the places
+left fit in a line of keys, the values of the two ends of those places, and the
+read of the value found then overlaps the last steps of the search. Both
+prefetches are those of `Prefetch.h`, and do nothing when ADS is built without
+Highway. Each node has a *version*, a word of 64 bits whose bit 1 is the lock
+of the node, whose bit 0 marks the node *obsolete*, i.e., unlinked from the
+tree, and whose upper bits count the times the node was unlocked. Every field
+of a node is an atomic word, and the keys and the values are therefore
+trivially copyable, with atomic words free of locks (8 bytes at most on the
+usual processors), since a reader copies them out of a node that a writer may
+be changing. A thread reads a node *optimistically*: it reads the version,
+waiting while the lock is held and starting the operation over if the node is
+obsolete, then the fields it needs, by loads with acquire, and then the version
+again (a *check*), by a sequentially consistent load; a writer takes the lock
+by a compare-and-swap of the version from the value it read (an *upgrade*),
+writes the fields by stores with release, and lets the lock go by adding 2 to
+the version (by 3, when the node is now obsolete), which clears the lock and
+raises the count in one addition. This is the seqlock of [Boehm
+2012](Z-bibliography.md#ref-boehm2012), in which the stores with release and
+the loads with acquire take the place of the fences, which the sanitizer of
+threads does not model.
 
 <span id="lem-24-42"></span>**Lemma 24.42.** *Let a thread read the
 version $v$ of a node $n$ with the lock clear, then some fields of $n$, and
@@ -3399,8 +3553,8 @@ are unlocked as obsolete and *retired*, i.e., handed to the reclamation
 below. No thread waits for a lock while it holds one: a thread waits only in
 the first read of a version, before it takes any lock, and every lock is
 taken by an upgrade, which fails at once if the node changed. [Algorithm
-24.20](24-concurrent.md#alg-24-20) gives the insertion, the erasure and the
-least key not smaller than a given one.
+24.20](24-concurrent.md#alg-24-20) gives the insertion, the erasure, the
+least key not smaller than a given one and the scan.
 
 We write the *range* of a node for the keys that the path from the root
 gives it: the root has all the keys, and the child $c[ i ]$ of a node of
@@ -3410,11 +3564,13 @@ and $k[ |n| ] = + \infty$, where $|n|$ is the number of the keys of $n$.
 <span id="lem-24-43"></span>**Lemma 24.43.** *In every state in which no
 node is locked, (i) the keys of each node of the tree increase, an
 internal node of $j$ keys has $j + 1$ children, and all the leaves are at
-one depth; (ii) each key of a node lies in its range, and the ranges of the
-leaves partition the keys; (iii) the range of a node changes only by a
-split, a merge, a share or a replacement of the root, each of which locks
-the node, or its parent and the node, while it changes the fields that
-define the range.*
+one depth; (ii) each key of a node lies in its range, the ranges of the
+leaves partition the keys, and the link of each leaf is the leaf of the next
+range, nil for the last; (iii) the range of a node changes only by a split, a
+merge, a share or a replacement of the root, each of which locks the node, or
+its parent and the node, while it changes the fields that define the range,
+and the link of a leaf changes only by a split or a merge of that leaf, under
+its lock.*
 
 *Proof.* The fields of the nodes in the tree change only under their locks,
 and an operation that changes several nodes locks them all first. (i) and
@@ -3426,12 +3582,15 @@ keys keeps the first $\lceil j / 2 \rceil$ in a leaf (the first $\lfloor j /
 2 \rfloor$ in an internal node, whose next key goes up), moves the rest to
 the new node, and puts in the parent, right after the node, the greatest key
 left in a leaf (the key that goes up, for an internal node) and the new
-node; the two ranges are then the two parts of the old one. A merge moves
-the pairs of the right node to the end of the left one (with the separator
-in between, for internal nodes) and drops the separator and the right child
-from the parent, so that the left node takes the union of the two ranges,
-and a share redistributes the keys of the two and sets the separator
-between them. A root of one child gives way to it, which has the range of
+node; the two ranges are then the two parts of the old one, and a leaf that
+splits gives its link to the new leaf and links to it. A merge moves the pairs
+of the right node to the end of the left one (with the separator in between,
+for internal nodes) and drops the separator and the right child from the
+parent, so that the left node takes the union of the two ranges; the two
+nodes are consecutive children of one parent, so that the right leaf is the
+next of the left one, which takes its link. A share redistributes the keys of
+the two and sets the separator between them, and leaves the links as they
+were. A root of one child gives way to it, which has the range of
 all the keys already. None of these changes the depth of a leaf but the new
 root and its replacement, which change all of them by one. As to (iii),
 the range of a node is defined by the keys of its ancestors around its
@@ -3443,11 +3602,12 @@ and leaves its range as it was. $\square$
 
 <span id="lem-24-44"></span>**Lemma 24.44.** *Let a descent for the key $x$
 reach the leaf $l$, whose version it read as $w$, and let a later check of
-$l$ give $w$. Then at that check $l$ is in the tree, its range holds $x$
-(the least key above $x$, in a strict descent), and the bound $f$ that the
-descent kept, the key $k[ i ]$ of the last node that it passed with $i <
-|n|$, is the upper end of that range, or the range is unbounded if the
-descent kept none.*
+$l$ give $w$. Then at that check $l$ is in the tree, and its range holds $x$
+(the least key above $x$, in a strict descent). Let a thread read the link
+$l'$ of a leaf $l$ of version $w$, then the version $w'$ of $l'$, and then
+$w$ again, and let a later check of $l'$ give $w'$; then at the check of $l$
+the leaf $l'$ is the leaf of the range next to that of $l$, and it keeps that
+range up to the check of $l'$.*
 
 *Proof.* At the root, the descent reads the root, its version $v$, and the
 root again, which gives the same node, so that the node was the root while
@@ -3464,9 +3624,13 @@ range when its version was $u$, and by [Lemma
 24.43](24-concurrent.md#lem-24-43) (iii) it keeps the range while its version
 is $u$, since a change of the range, or the unlink of $c$ by a merge, locks
 $c$. At the leaf, the check that gives $w$ extends this to the moment of the
-check. The bound $f$ is the right end of the range by the same induction,
-the last node with $i < |n|$ being the deepest one whose key bounds the
-path on the right. $\square$
+check. The second part is the same argument on the link: by [Lemma
+24.42](24-concurrent.md#lem-24-42) the link read is that of the state $w$ of
+$l$, which still held after the read of $w'$, and by [Lemma
+24.43](24-concurrent.md#lem-24-43) (ii) it is the leaf of the next range;
+that range, and the presence of $l'$ in the tree, change only under the lock
+of $l'$ (a merge of $l'$ into its predecessor locks it, and marks it
+obsolete), hence not while its version is $w'$. $\square$
 
 <span id="lem-24-45"></span>**Lemma 24.45.** *The operations of a handle
 are linearizable as those of a map: `insert()`, `assign()` and `erase()` at
@@ -3474,9 +3638,9 @@ the upgrade of their leaf after which they return (or, when `insert()`
 finds the key and `erase()` does not, at the check of their leaf),
 `find()` and `contains()` at the check of their leaf, and `lowerBound()`
 and `upperBound()` at the first of the checks of the leaves they read,
-which they repeat at their end (line 10 of the third procedure of
-[Algorithm 24.20](24-concurrent.md#alg-24-20)). A scan reads each leaf in
-one state, and is therefore linearizable leaf by leaf.*
+which they repeat at their end when they read more than one (line 9 of the
+third procedure of [Algorithm 24.20](24-concurrent.md#alg-24-20)). A scan
+reads each run of pairs in one state of its leaf.*
 
 *Proof.* Each point lies between the invocation and the response of its
 operation. Let the abstract map be the union of the pairs of the leaves of
@@ -3491,33 +3655,58 @@ upgrade; no other thread sees the state in between, by [Lemma
 24.42](24-concurrent.md#lem-24-42), and a split, a merge or a share moves
 pairs between leaves without changing the abstract map. A lookup returns
 what the leaf held in the state that its check confirms. A bound reads the
-leaves $l_1 , \ldots , l_s$ of consecutive ranges, by [Lemma
-24.44](24-concurrent.md#lem-24-44) and since the bound $f$ of one is the
-start of the next, until it finds a pair above $x$ or the range of the last
-leaf is unbounded; each leaf $l_j$ was in the state read, of version $w_j$,
-from its first read on, and the checks at the end give $w_j$ again. At the
+leaves $l_1 , \ldots , l_s$ of consecutive ranges, $l_1$ by its descent and
+each next one by the link of the one before, by [Lemma
+24.44](24-concurrent.md#lem-24-44), until it finds a pair above $x$ or a leaf
+has no link; each leaf $l_j$ was in the state read, of version $w_j$, from
+its first read on, and the checks at the end give $w_j$ again (with $s = 1$,
+the check of $l_1$ is the last read). At the
 first of them every leaf read is therefore still in its state, its range
 included, and the answer is that of the abstract map at that moment: no
 leaf before $l_s$ holds a key of the range from $k$ on, and the pair
 returned is the least of $l_s$ in it. $\square$
 
-A scan does not check the leaves it read again, since it calls the
-function of the caller after each leaf (out of any operation, so that the
-function may use the handle); it therefore reports each pair in the order
-of the keys, a pair reported was in the map during the scan, and a pair in
-the map during the whole scan, within the keys it visits, is reported (the
-weak consistency of the iterators of `tbb::concurrent_map` and of
-`folly::ConcurrentSkipList`, which are not linearizable either).
+A scan (the fourth procedure of [Algorithm
+24.20](24-concurrent.md#alg-24-20)) copies the pairs of a leaf in runs of at
+most 16, checks the leaf after each run, and only then calls the function of
+the caller on the run, so that the function may use the handle; at the end of
+a leaf it reads the link by the coupling of [Lemma
+24.44](24-concurrent.md#lem-24-44), and the next leaf is prefetched while the
+last run is copied. A check that fails, or a next leaf already obsolete,
+restarts the scan by a descent from the last key handed to the function,
+which it then excludes, so that a restart neither repeats nor skips a pair.
+The scan does not check the runs it read again; it therefore reports each pair
+in the order of the keys, a pair reported was in the map during the scan, and
+a pair in the map during the whole scan, within the keys it visits, is
+reported (the weak consistency of the iterators of `tbb::concurrent_map` and
+of `folly::ConcurrentSkipList`, which are not linearizable either). The
+whole scan runs under one pin of the handle (see below), since the leaf that
+it holds while the function runs must not be freed; a slow function thus
+delays the reclamation of the nodes retired meanwhile, as an operation that
+takes long does.
 
-The memory of the nodes retired is reclaimed by the epochs of [Fraser
-2004](Z-bibliography.md#ref-fraser2004), which the map owns as the queue of
-[§24.12](24-concurrent.md#sec-24-12) does (`impl/OwnedEpochs.tpp`): each
-handle has a record that announces the epoch in which its thread runs an
-operation, by a sequentially consistent exchange made before any read of the
-tree, a node retired waits in the record of the thread that retired it,
-stamped with the epoch read after its unlink, and it is freed once the epoch
-has grown by 2; a record raises the epoch once per 64 retirements, if every
-record inside an operation announces it.
+The memory of the nodes retired is reclaimed by a policy $R$ of
+[§24.14](24-concurrent.md#sec-24-14) whose guards protect all that an
+operation reaches (`R::kRegions`): the epochs of [Fraser
+2004](Z-bibliography.md#ref-fraser2004) with an attempt to raise the epoch
+per 64 retirements of a record (`FraserEpochs< 64 >`, the default, the domain
+of `EpochReclaim.h` that the lock-free stack, queue and priority queue also
+use); the hazard pointers do not fit, since a descent reads nodes that it has
+not protected one by one. Each handle holds a record of the domain of the
+map, whose guard announces the epoch in which its thread runs an operation,
+by a sequentially consistent exchange made before any read of the tree; a
+node retired waits in the limbo of that record, with its label, and it is
+freed once the epoch is 2 past the label. A tree retires a node only at a
+merge or at the replacement of its root, so that the attempts to raise the
+epoch, one per 64 retirements, almost never fall on a lookup; the exchange of
+the announce, a full fence of the processor, is instead paid by every
+operation, and the code of Leis et al., which frees no node, does without
+it. A `Handle::Pin` keeps one announce over all the operations of the handle
+made while it lives: the first pin of a handle opens the guard, the
+operations under it open none, and the last pin to end closes it, so that a
+thread that runs its operations in groups of $g$ under a pin pays one fence
+per $g$ operations, and delays the reclamation by the time of a group (the
+case `omap` of `bench-parallel` renews the pin every 64 operations).
 
 <span id="lem-24-46"></span>**Lemma 24.46.** *(i) No node is freed while a
 thread inside an operation may still read it. (ii) The operations do not
@@ -3525,37 +3714,43 @@ deadlock, and a lookup writes no shared word; if no modification runs, a
 lookup completes after one read of each node of its path and two checks of
 each internal one.*
 
-*Proof.* (i) A thread reaches a node only from the root, or as a child read
-in its parent and confirmed by a check of the parent, a sequentially
-consistent load that gives the version $v$ of the descent. The node is
-retired only after the upgrade, a sequentially consistent compare-and-swap,
-of the node that linked it (its parent, or the root, for the root replaced),
-which in the order of the modifications of that version follows $v$; the
-check is therefore coherence-ordered before the upgrade, and precedes it in
-the total order $S$ of the sequentially consistent operations, which ends
-with the read of the epoch $r$ by the retirement. The argument of
-[§24.12](24-concurrent.md#sec-24-12) then applies word for word: the
-announce of the thread precedes the check in $S$, its epoch is at most $r$,
-and the epoch cannot grow from $r + 1$ to $r + 2$ while the thread stays
-inside its operation. A thread that reads the root or a child it does not
-then confirm only reads its version, which the epoch protects in the same
-way, since the read precedes the check that would fail. (ii) A thread waits
-only in $\mathrm{stable}$, holding no lock (an insertion and an erasure read
-the versions of all the nodes they will lock before they take the first lock,
-and an upgrade does not wait), and a thread that holds locks lets them go
-after a bounded number of its own steps, with no wait in between; hence no
-cycle of waits can form. The lookups only read, and with no modification
-running every check succeeds and no version is locked. $\square$
+*Proof.* (i) A thread reaches a node only from the root, or as a child read in
+its parent and confirmed by a check of the parent, a sequentially consistent
+load that gives the version $v$ of the descent. The node is retired, by the
+thread that unlinks it and inside its guard, only after the upgrade $u$, a
+sequentially consistent compare-and-swap, of the node that linked it (its
+parent, or the root, for the root replaced), which in the order of the
+modifications of that version follows $v$; the check is therefore
+coherence-ordered before $u$, and precedes it in the total order $S$ of the
+sequentially consistent operations. Hence $u$ unlinks the node in the sense of
+[§24.14](24-concurrent.md#sec-24-14), the reads that reach it being the checks,
+and [Lemma 24.37](24-concurrent.md#lem-24-37) (under `FraserEpochs< 64 >`, with
+the guard of the pin, which spans every operation made under it) shows that the
+node is not freed before the guard of the thread ends; a leaf reached by a link
+is reached through a check of the leaf before it, which precedes in the same
+way the upgrade of that leaf in the merge that unlinks the leaf reached. A
+thread that reads the root or a child it does not then confirm only reads its
+version, which the epoch protects in the same way, since the read precedes the
+check that would fail. (ii) A thread waits only in $\mathrm{stable}$, holding
+no lock (an insertion and an erasure read the versions of all the nodes they
+will lock before they take the first lock, and an upgrade does not wait), and a
+thread that holds locks lets them go after a bounded number of its own steps,
+with no wait in between; hence no cycle of waits can form. The lookups only
+read, and with no modification running every check succeeds and no version is
+locked. $\square$
 
 We remark that the operations are not lock-free: a thread stopped while it
 holds the lock of a node holds up the modifications of that node and the
 lookups that read it, and the restarts may in principle repeat without end,
 as in the paper (each restart follows the change of a node by another
 operation, which completed or holds a lock). The reclamation is blocking, as
-in [§24.12](24-concurrent.md#sec-24-12): a thread stopped inside an operation
+in [§24.14](24-concurrent.md#sec-24-14): a thread stopped inside an operation
 keeps the nodes retired afterwards from being freed. As to the cost, a
 descent reads one node per level and searches its keys by a binary search
-without branches, $O( \log C )$ reads per node; a modification also shifts
+without branches, $O( \log C )$ reads per node, of which, on a node out of
+the cache, about half wait for the memory, the other half finding their line
+already asked for by the prefetch of the step before; a modification also
+shifts
 up to $C$ pairs of its leaf, and a split or a merge up to $2 C$ more, plus
 the separators of the parent. The height grows only by a split of the root,
 and with insertions alone every node but the root keeps, after each split,
@@ -3566,14 +3761,40 @@ parent towards it, so that after many erasures the nodes that no erasure
 visits again may stay below a quarter of their capacity (the map then
 holds more nodes than it needs, never fewer pairs than it should).
 
+Each handle is also a subject of the policy `P` of `Modification.h` (the sixth
+parameter of the map, `NoObservers` by default, with which the operations
+compile to the code of a map without observers): an insertion tells
+`Inserted`, an assignment of a key that is there tells `Assigned` with the old
+and the new value, read under the lock of the leaf, and an erasure tells
+`Erased` with the value erased, each told by the thread of the handle once the
+lock is let go, in the order of the operations of the handle. The observers
+of a handle are those of one thread, which need no synchronization of their
+own, and `ADS::batch()` of a handle collects its events and sends at its end
+their net effect per key (an insertion and an erasure of one key cancel out),
+so that a thread can hand one span of changes per batch to a consumer, e.g.,
+through the mailboxes of [§25.15](25-parallel.md#sec-25-15). We remark that an
+observer hears of a change once it is made, and therefore `prepare()` is not
+asked and an observer that throws leaves the change made, and that the events
+of two handles are not ordered among them: a global order of the changes
+would need a counter shared by all the writers, i.e., the contention that the
+optimistic locks avoid, while the events of one key from one handle are in
+the order of their linearization points.
+
 The tests `engineered.concurrent-btree-map` check the operations on one thread
 against `std::map`, on nodes of 4 places (the least) and of the default size,
 with the extreme keys of 32 and 64 bits and sizes around the powers of 2;
-`engineered.concurrent-btree-map-threads` checks on 2, 4 and 8 threads that the
-successful insertions and erasures of each key alternate, and that the final
-map is that of their replay; and `engineered.concurrent-btree-map-linearizable`
-finds a linearization of short histories by the search of Wing and Gong, as for
-the queue of [§24.12](24-concurrent.md#sec-24-12). Each handle counts in
+`engineered.concurrent-btree-map-threads` checks on 2, 4 and 8 threads, on
+nodes of 4 places, of 1024 bytes and of the default size, that the successful
+insertions and erasures of each key alternate, and that the final map is that
+of their replay; `engineered.concurrent-btree-map-linearizable` finds a
+linearization of short histories by the search of Wing and Gong, as for the
+queue of [§24.12](24-concurrent.md#sec-24-12);
+`engineered.concurrent-btree-map-scan` checks the scans on the links from each
+key and up to several limits against `std::map`, a scan whose function erases
+each key it gets, and nested pins; and
+`engineered.concurrent-btree-map-observers` checks the events of a handle, and
+their net effect at the end of a batch. `consistent()` also checks that the
+links of the leaves follow the order of their ranges. Each handle counts in
 `counts()` its restarts, splits, merges and shares, by which two runs can be
 compared on a busy machine without timing them. The public members of the map
 are
@@ -3581,12 +3802,17 @@ are
 ```cpp
 // declarations of <ADS/concurrent/ConcurrentBTreeMap.h>
 template< class K , class V , class Less = std::less< K > ,
-          std::size_t B = 1024 >
+          std::size_t B = 4096 , reclamation_policy R = FraserEpochs< 64 > ,
+          class P = NoObservers >
 class ConcurrentBTreeMap
 {
  public:
  using Key = K;
  using Value = V;
+ using Inserted = mod::Inserted< K , K , V >;
+ using Erased = mod::Erased< K , K , V >;
+ using Assigned = mod::Assigned< K , V >;
+ using modifications = mod::list< Inserted , Erased , Assigned >;
  struct Counts
  {
   std::uint64_t restarts = 0;
@@ -3597,6 +3823,13 @@ class ConcurrentBTreeMap
  class Handle
  {
   public:
+  using Subject = typename P::template bind< modifications , Handle >;
+  class Pin
+  {
+   public:
+   explicit Pin( Handle & h );
+   ~Pin();
+   };
   bool insert( K k , V x );
   bool assign( K k , V x );
   bool erase( K k );
@@ -3607,9 +3840,16 @@ class ConcurrentBTreeMap
   template< class F >
   std::size_t scan( K from , F && f );
   const Counts & counts( void ) const;
+  Subject & subject( void );
+  template< class O >
+  int attach( O & o )
+   requires( Subject::dynamic );
+  void detach( int id )
+   requires( Subject::dynamic );
   };
  explicit ConcurrentBTreeMap( Less less = Less() );
- Handle handle( void );
+ template< class... O >
+ Handle handle( O &... o );
  std::size_t size( void ) const;
  bool empty( void ) const;
  int height( void ) const;
@@ -3644,11 +3884,12 @@ h.scan( 100 , [ &n ]( std::uint64_t , std::uint64_t ) {
  } );  // the keys 100, ..., 109
 ```
 
-<span id="alg-24-20"></span>**Algorithm 24.20.** The insertion, the erasure
-and the least key not smaller than a given one of
+<span id="alg-24-20"></span>**Algorithm 24.20.** The insertion, the erasure,
+the least key not smaller than a given one and the scan of
 `ConcurrentBTreeMap::Handle` ([Leis et al.
-2016](Z-bibliography.md#ref-leis2016), with our merges on the way down and our
-bound over several leaves); $\mathrm{stable}( n )$ reads the version of $n$
+2016](Z-bibliography.md#ref-leis2016), with our merges on the way down, and our
+bound and scan over the links of the leaves); $\mathrm{stable}( n )$ reads the
+version of $n$
 once its lock is clear, $\mathrm{check}( n , v )$ starts over if the version
 of $n$ is no longer $v$, and $\mathrm{lock}( n , v )$ upgrades $n$ from $v$,
 or starts over after letting the locks held go.
@@ -3658,6 +3899,8 @@ or starts over after letting the locks held go.
 --8<-- "generated/ConcurrentBTreeMap-erase.pseudo.md"
 
 --8<-- "generated/ConcurrentBTreeMap-lowerBound.pseudo.md"
+
+--8<-- "generated/ConcurrentBTreeMap-scan.pseudo.md"
 
 ## 24.16 Discussion and references {#sec-24-16}
 
@@ -3679,8 +3922,11 @@ We take the queue of one producer and one consumer from [Lamport
 caches from [Lee et al. 2010](Z-bibliography.md#ref-lee2010) and from B-Queue
 ([Wang et al. 2013](Z-bibliography.md#ref-wang2013)). Our lanes of blocks
 recycled are those of the unbounded queues of FastFlow ([Aldinucci et al.
-2012](Z-bibliography.md#ref-aldinucci2012)), and the stack of the inbox is
-that of [Treiber 1986](Z-bibliography.md#ref-treiber1986). The bounded
+2012](Z-bibliography.md#ref-aldinucci2012)), the lanes that the inbox gives
+to each thread by itself are the implicit producers of [Desrochers
+2014](Z-bibliography.md#ref-desrochers2014), and the lists of the lanes and of
+the blocks given back are stacks of [Treiber
+1986](Z-bibliography.md#ref-treiber1986). The bounded
 queue of many producers and consumers is that of [Vyukov
 2010](Z-bibliography.md#ref-vyukov2010), which [Nikolaev
 2019](Z-bibliography.md#ref-nikolaev2019) made lock-free in the strict
@@ -3704,9 +3950,20 @@ addressing without locks of [Purcell and Harris
 2005](Z-bibliography.md#ref-purcell2005) also remove keys, at the price of
 a protocol of states per place. The phase-concurrent tables of [Shun and
 Blelloch 2014](Z-bibliography.md#ref-shun2014) give deterministic contents
-by separating the phases of insertion and of lookup; the table of
-[§24.8](24-concurrent.md#sec-24-8) does not need them, since its insertions
-of one key agree on the pair kept.
+by separating the phases of insertion and of lookup, and in exchange their
+lookups read one line of keys with no metadata, and their insertions take
+one compare-and-swap with no counter; the table of
+[§24.8](24-concurrent.md#sec-24-8) does not need the phases, since its
+insertions of one key agree on the pair kept, and it reaches the same
+costs by reading the words as their own metadata and by the sessions of
+its `Inserter`, which keep the lookups and the growth of the table running
+with them. DRAMHiT ([Narayanan et al.
+2023](Z-bibliography.md#ref-narayanan2023)) also probes a line of keys at
+a time, and it issues the lookups and the insertions of a thread in
+batches, whose lines it fetches ahead before it reads them, while IcebergHT
+([Pandey et al. 2023](Z-bibliography.md#ref-pandey2023)) keeps the keys of
+most buckets in their first block of few places, so that a lookup reads
+few lines and the keys never move.
 
 The MultiQueue is that of [Rihani et al.
 2015](Z-bibliography.md#ref-rihani2015), with the engineering of [Williams et
@@ -3771,9 +4028,10 @@ Each exercise names the test of the library that solves it (run it with
 2. Realize an unbounded queue of many producers and one consumer in which
    the producers never write a common word, and bound the blocks that a
    lane keeps. Test: `engineered_queues.mpsc-queue`.
-3. Realize an inbox of many producers whose consumer takes all the messages
-   by one atomic operation, in the order of sending of each producer, and
-   explain why the ABA problem cannot occur. Test:
+3. Realize an inbox of many producers, with no handle, whose consumer takes
+   all the messages waiting at once, in the order of sending of each
+   producer, and that wakes a sleeping consumer with one notification per
+   burst; explain why no wake-up is lost. Test:
    `engineered.mpsc-inbox`.
 4. Realize a bounded queue of many producers and many consumers with one
    compare-and-swap per operation, and find the step at which a stopped

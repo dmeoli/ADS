@@ -70,7 +70,7 @@ program), and the chapter where its comparison belongs.
 | `bignum` | products, quotients, conversion, gcd and square roots of long integers, sums of rationals | `boost::multiprecision::cpp_int`, `boost::rational`, (GMP, FLINT) | [§17.11](17-numeric.md#sec-17-11) |
 | `combinatorial` | population counts, Morton codes, permutations and combinations | `std::popcount`, `std::next_permutation`, `boost::dynamic_bitset`, (libpopcnt, libmorton, Hinnant's combinations) | [§18.10](18-combinatorial.md#sec-18-10) |
 | `compression` | entropy coders, codes of integers, BWT, FM-index and r-index, LZ parses, light-weight codes of columns, space | (huff0, FSE, Stream VByte, FastPFor, sdsl-lite, libsais, LZ4, ryg_rans, r-index of Prezza, fsst, ALP, Chimp128, FastLanes, Zstandard) | [§21.14](21-compression.md#sec-21-14) |
-| `concurrent` | queues between two threads, work-stealing deques, the wait of a consumer, the reclamation of the nodes of a lock-free queue | Boost.Lockfree, `std::deque` under a mutex, (rigtorp, moodycamel, folly, xenium) | [§24.14](24-concurrent.md#sec-24-14), [§24.16](24-concurrent.md#sec-24-16) |
+| `concurrent` | queues between two threads (the inbox at $10^6$ and $10^7$ messages, where a backlog no longer fits the caches), work-stealing deques, the wait of a consumer, the reclamation of the nodes of a lock-free queue | Boost.Lockfree, `std::deque` under a mutex, (rigtorp, moodycamel, folly, xenium) | [§24.14](24-concurrent.md#sec-24-14), [§24.16](24-concurrent.md#sec-24-16) |
 | `dictionaries` | insertions, lookups and visits of hash tables and search trees | `std::unordered_map`, `std::map`, `boost::unordered_flat_map`, `boost::container::flat_map` | [§7.6](07-dictionary.md#sec-7-6), [8](08-tree.md#ch-8) |
 | `dynamic` | the observers that keep shortest paths, spanning forests and flows after a change; link-cut trees; union-find with rollback; offline connectivity | the algorithms of the book from scratch, a vector of parents, `UnionFind` | [§14.14](14-graph.md#sec-14-14), [8](08-tree.md#ch-8), [§11.6](11-mfset.md#sec-11-6) |
 | `edit` | edit distance, longest common subsequence, approximate search | the dynamic programming of the textbook, (edlib, rapidfuzz-cpp) | [§15.9](15-string.md#sec-15-9) |
@@ -87,21 +87,21 @@ program), and the chapter where its comparison belongs.
 | `learned` | LA-vector, PGM-index, dynamic PGM-index | Elias-Fano, `std::map`, `BTreeMap`, (sdsl-lite, la_vector, PGM-index) | [§6.10](06-search.md#sec-6-10), [§22.13](22-succinct.md#sec-22-13) |
 | `matrix` | dense products and transposition | the products of the book, (Eigen, OpenBLAS) | [§17.11](17-numeric.md#sec-17-11) |
 | `memory` | arenas, object pools, allocators of blocks of any size | `new`/`delete`, `std::pmr`, Boost.Pool, (mimalloc, jemalloc) | [§5.11](05-memory.md#sec-5-11) |
-| `modifications` | the time of one change of a graph, an array, a heap and a dictionary that tell their changes, by subject policy, by observers attached, in batches and under a mute; a channel over three arrays against a batch on each | the plain structure, its own code with `NoObservers` | [§1.13](01-introduction.md#sec-1-13) |
+| `modifications` | the time of one change of a graph, an array, a heap and a dictionary that tell their changes, by subject policy, by observers attached, in batches and under a mute; a channel over three arrays against a batch on each; a graph followed by its mirror in abLEMON | the plain structure, its own code with `NoObservers` | [§1.13](01-introduction.md#sec-1-13) |
 | `mpi` | the sort and the mailbox over the processes of MPI | none (the scaling over $P$) | [§26.6](26-distributed.md#sec-26-6) |
 | `multi` | search of many patterns at once | `std::string_view::find()`, (Vectorscan) | [§15.9](15-string.md#sec-15-9) |
 | `numeric` | gcd, modular powers, primality, factorization, generators, deviates, shuffles, alias tables, sampling | `std`, Boost, (GMP, hurchalla, PCG, Random123) | [§17.11](17-numeric.md#sec-17-11) |
 | `ods` | the lists, hash tables, heaps, sorts and graphs of Open Data Structures, each class of Morin's book next to the class of ADS of its interface | `std::deque`, `std::vector`, `std::unordered_set`, `std::priority_queue`, `std::sort`, (the code of Morin) | [2](02-sequence.md#ch-2), [4](04-queue.md#ch-4), [7](07-dictionary.md#ch-7), [9](09-priority.md#ch-9), [12](12-sort.md#ch-12), [14](14-graph.md#ch-14), [§B.6](B-benchmarks.md#sec-B-6) |
 | `ordered` | ordered dictionaries and sorted sets (the packed memory arrays): insertions, lookups, lower bounds, removals, scans | `std::map`, `std::set`, `boost::container::flat_map`, Boost.Intrusive trees, (Abseil and tlx B-trees, CPMA of its authors) | [8](08-tree.md#ch-8), [§6.11](06-search.md#sec-6-11) |
-| `parallel` | parallel sorts, patterns, primitives on sequences, merges, sparse and dense products, graphs, blocks and cut nodes, shortest paths, succinct builds, suffix and LCP arrays, concurrent tables, ordered maps and queues, branch and bound, on $t$ threads | GNU parallel mode, OpenMP, (oneTBB, `std::execution` on oneTBB, IPS4o, ParlayLib, libsais on OpenMP, FastFlow, tlx, GAP benchmark suite, FAST-BCC, Eigen, OpenBLAS, sdsl-lite, libcuckoo, growt, BTreeOLC, MultiQueue, k-LSM, SprayList) | [§25.16](25-parallel.md#sec-25-16) |
-| `positions` | indices from the addresses of objects to their positions | `std::unordered_map`, `FlatHashTable`, `boost::unordered_flat_map` | [7](07-dictionary.md#ch-7) |
+| `parallel` | parallel sorts, patterns, primitives on sequences, merges, sparse products (rows of equal lengths and from a power law, by whole rows and on the merge path) and dense products, graphs, blocks and cut nodes, shortest paths, succinct builds, suffix and LCP arrays, concurrent tables, ordered maps and queues, branch and bound, on $t$ threads | GNU parallel mode, OpenMP, Boost, (oneTBB, `std::execution` on oneTBB, IPS4o, ParlayLib, libsais on OpenMP, FastFlow, tlx, GAP benchmark suite, FAST-BCC, Eigen, OpenBLAS, sdsl-lite, libcuckoo, growt, BTreeOLC, MultiQueue, k-LSM, SprayList) | [§25.16](25-parallel.md#sec-25-16) |
+| `positions` | indices from the addresses of objects to their positions, and the index that follows an `ObservableArray` of the objects as its observer | `std::unordered_map`, `FlatHashTable`, `boost::unordered_flat_map`, the renumbering by hand | [7](07-dictionary.md#ch-7) |
 | `priority` | heaps, sequence heap, bucket queues and radix heap in the hold model, double-ended queues, Dijkstra, best-first searches | `std::priority_queue`, `std::multiset`, Boost.Heap, (tlx, radix-heap) | [§9.13](09-priority.md#sec-9-13) |
 | `queues` | queues, deques and stacks | `std::deque`, `std::vector`, `boost::circular_buffer`, `boost::container::devector` | [3](03-stack.md#sec-3-9), [4](04-queue.md#ch-4) |
 | `reopt` | the solve after each batch of $k$ changes of the observers of the shortest paths, of the spanning forest, of the maximum flow, of `Assignment` and of the warm minimum cost flow, by kind of change and by $k$ | the algorithms of ADS from scratch, Boost `dijkstra_shortest_paths`, `kruskal_minimum_spanning_tree`, `push_relabel_max_flow`, (abLEMON `Preflow`, `MinCostAssignment`, `NetworkSimplex`) | [§14.13.4](14-graph.md#sec-14-13-4) |
-| `runtime` | the channels, the mailbox and the termination of the long-lived workers | the workers of OpenMP, (oneTBB, FastFlow) | [§25.13](25-parallel.md#sec-25-13) |
+| `runtime` | the channels, the mailbox, its coalescing of the messages of one key and the termination of the long-lived workers | the workers of OpenMP, (oneTBB, FastFlow), the coalescing on `std::unordered_map` | [§25.13](25-parallel.md#sec-25-13) |
 | `search` | exact search of a pattern | `std::string_view::find()`, the searchers of `std`, `memmem()`, Boost.Algorithm | [§15.9](15-string.md#sec-15-9) |
 | `sequences` | sequences, tiered and small vectors, stacks, rearrangements and sorts of lists | `std::vector`, `std::list`, `std::forward_list`, `std::deque`, `std::stack`, Boost.Container | [2](02-sequence.md#ch-2), [3](03-stack.md#sec-3-9), [§12.15](12-sort.md#sec-12-15) |
-| `sets` | intersections of sorted lists, union-find, boolean vectors, compressed bitmaps | `std::set_intersection`, `boost::disjoint_sets`, `boost::dynamic_bitset`, (SIMD intersections of Lemire et al., CRoaring) | [§10.6](10-set.md#sec-10-6), [§10.13](10-set.md#sec-10-13), [§11.6](11-mfset.md#sec-11-6) |
+| `sets` | intersections of sorted lists, union-find, boolean vectors, compressed bitmaps (`RoaringBitmap` also on the engine of CRoaring) | `std::set_intersection`, `boost::disjoint_sets`, `boost::dynamic_bitset`, (SIMD intersections of Lemire et al., CRoaring) | [§10.6](10-set.md#sec-10-6), [§10.13](10-set.md#sec-10-13), [§11.6](11-mfset.md#sec-11-6) |
 | `sort` | sorts of integers, doubles, strings and records in six patterns | `std::sort`, `std::stable_sort`, Boost.Sort, (IPS4o, IPS2Ra, x86-simd-sort, ska_sort, fluxsort, crumsort, quadsort, vqsort) | [§12.15](12-sort.md#sec-12-15) |
 | `sparse` | sparse products by a vector and transposition | the orthogonal lists of the book, (Eigen) | [§17.11](17-numeric.md#sec-17-11) |
 | `ssets` | the sorted sets of Open Data Structures (exercise 9.14 of Morin's book), with the tries and the B-trees | `std::set`, (the code of Morin) | [7](07-dictionary.md#ch-7), [8](08-tree.md#ch-8), [23](23-external.md#ch-23), [§B.6](B-benchmarks.md#sec-B-6) |
@@ -115,7 +115,12 @@ and `matrix` measure `BigInteger`, `Rational`, `gemm()` and
 `multiplyStrassen()` as they are built, i.e., on GMP and on a CBLAS where
 those are found. On the other, `bench-bignum-own` and `bench-matrix-own`,
 built with `ADS_BENCH_OWN` when the backends are on, measure the code of
-ADS without them, under the labels `... own`. Also, `external` takes as
+ADS without them, under the labels `... own`. These rows, like those of the
+parses `lzssParseHashed()` and `lzssDecode()` of the textbook, are not paired
+with GMP, OpenBLAS or LZ4 in the summary ([§B.7](B-benchmarks.md#sec-B-7)),
+since they are the fallback of a backend or the code of the book, and the
+structures of ADS that the summary pairs with GMP and with OpenBLAS are the
+ones built on them. Also, `external` takes as
 its first argument the part to run (`merge`, `book` or `sampling`), and
 `ods` takes its part (`lists`, `hash`, `heaps`, `sort` or `graphs`)
 anywhere among its arguments, all of them when none is given.
@@ -157,17 +162,32 @@ templates do not meet those of the ParlayLib of the other cells: the CPMA of
 `bench/pma_authors.cpp`) in `ordered` and `joins`, and FAST-BCC of [Dong et al.
 2023](Z-bibliography.md#ref-dong2023) (`FASTBCC=<dir>`, or `ADS_FASTBCC` of
 CMake, in `bench/fastbcc_authors.cpp`, where its ParlayLib is also renamed) in
-the case `bcc` of `parallel`, where it runs on the $t$ workers of its
-ParlayLib and is checked by its counts of the blocks and of the cut nodes,
-since its labels of the nodes are not those of `BiconnectedComponents`. We
-remark that `ordered` and `joins` draw their keys uniformly among the integers
-of 40 bits, as the experiments of [Wheatman et al.
-2024](Z-bibliography.md#ref-wheatman2024) do, and give the same keys to the
-packed memory arrays of ADS and to those of the authors. The width sets the
-gaps between consecutive keys, and hence the length of the codes of a
-compressed set; with keys of 63 bits, both compressed sets would be measured
-on gaps about $2^{23}$ times larger than those of the paper (its skewed keys,
-of 34 bits from a Zipf law, are not drawn here).
+the case `bcc` of `parallel`, where it runs on the $t$ workers of its ParlayLib
+and is checked by its counts of the blocks and of the cut nodes, since its
+labels of the nodes are not those of `BiconnectedComponents`. The B+-tree of
+[Leis et al. 2016](Z-bibliography.md#ref-leis2016) (`BTREEOLC=<dir>`, the
+folder of `BTreeOLC.h` of index-microbench, or `ADS_BTREEOLC` of CMake) runs in
+the case `omap` of `parallel` as its authors wrote it, with pages of 4 KB, no
+erasure and a scan that stops at the end of the leaf of its first key, so that
+its scans may report fewer pairs than those of the other maps; the scans of the
+mix E take their length uniformly from 1 to 100, as in [Cooper et al.
+2010](Z-bibliography.md#ref-cooper2010), and the handles of
+`ConcurrentBTreeMap` renew a pin every 64 operations (cf.
+[§24.15](24-concurrent.md#sec-24-15)). We remark that `ordered` and `joins`
+draw their keys uniformly among the integers of 40 bits, as the experiments of
+[Wheatman et al. 2024](Z-bibliography.md#ref-wheatman2024) do, and give the
+same keys to the packed memory arrays of ADS and to those of the authors. The
+width sets the gaps between consecutive keys, and hence the length of the codes
+of a compressed set; with keys of 63 bits, both compressed sets would be
+measured on gaps about $2^{23}$ times larger than those of the paper (its
+skewed keys, of 34 bits from a Zipf law, are not drawn here).
+
+The bit vectors of pasta ([Kurpicz 2022](Z-bibliography.md#ref-kurpicz2022))
+enter `succinct` from their sources with `PASTA=<dir>`, where its
+`bit_vector`, its `utils` and tlx are cloned, before any copy that `OPT`
+installs. The job `bench-succinct` of the continuous integration builds
+`succinct` so, on sdsl-lite, sux and pasta at fixed commits, runs it once on a
+small size, and checks that the rows that `bench/summary.py` pairs are there.
 
 ## B.2 The measure of a cell {#sec-B-2}
 
@@ -202,49 +222,64 @@ In general, the clock excludes what is not the operation measured: the building
 of the input and its copy (a sort runs on a fresh copy of the same input at
 each run, made in `prepare()`), the conversion to the types of the other
 libraries (in `geometry`), the building of the graphs (in `graphs`, `flows` and
-`dynamic`) and the first solution of the dynamic algorithms. Each exception is
-deliberate, and stated in the comment of its program. Thus, `search` includes
-the preparation of the pattern, which a searcher pays at each pattern, and
-`backtrack` includes the building of the exact cover from its options (and, for
-the programs of Knuth, run as processes, the reading of the file and the start
-of the process). Also, `graphs` includes the building of the structures of the
-run, e.g., of the priority queue.
+`dynamic`), the first solution of the dynamic algorithms, and the counts by
+which the check reads the results of the other libraries (the nodes reached by
+the visit and the labels of the components of the GAP benchmark suite, in
+`parallel`). In the case `bfs-insert` of `parallel`, the clock of
+`bfsInsertArcs()` likewise excludes the copy of the distances before the
+insertions, made in `prepare()`. Each exception is deliberate, and stated in
+the comment of its program. Thus, `search` includes the preparation of the
+pattern, which a searcher pays at each pattern, and `backtrack` includes the
+building of the exact cover from its options (and, for the programs of Knuth,
+run as processes, the reading of the file and the start of the process). Also,
+`graphs` includes the building of the structures of the run, e.g., of the
+priority queue.
 
 The programs `modifications` and `reopt` measure the machinery of
 [§1.13](01-introduction.md#sec-1-13) rather than a structure. In
-`modifications` a cell is the time of one change of a graph (`setWeight()`),
-of an `ObservableArray` (`set()`), of an `IndexedDaryHeap` (`decrease()`) or
-of a `DenseHashMap` (a removal alternated with an insertion), on random
-handles and on handles among the first 64 (whose changes a batch coalesces),
-under each subject policy: `NoObservers`, which should take the time of the
-plain structure (the A/A of the claim that a change nobody listens to costs
-nothing), one static observer, zero, one and four dynamic ones, one dynamic
-observer with the changes in batches of 16 and of 256, and one under a mute;
-its case `modifications channel` makes the changes of three `ObservableArray`s
-with one observer attached to all of them, in groups of 256 under a batch on
-each array (`3 batches 256`) and under one `Channel` over the three (`channel
-256`).
-In `reopt` a cell is one *round*, i.e., $k$ changes followed by a solve, and
-its case is `<kind> k=<k>`: the kinds are a cost (or a capacity) raised,
-lowered or set at random, an arc inserted or erased, and, for the minimum
-cost flow, an upper bound changed or a supply moved, while $k$ runs over
-$1 , 4 , 16 , \ldots$ up to the arcs $m$ (up to $m / 16$ for the erasures,
-which must leave half of the arcs). The algorithm that keeps its solution
-runs as `ADS reopt`, with the default recompute policy, and as `ADS repair`,
-with a policy that never computes from scratch, so that the cost of a repair
-is also seen past the threshold of the policy; both are compared with `ADS
-scratch` and with the other libraries, which run from scratch on the first 8
-rounds of the same stream of changes (the warm rounds are
-$\max( 8 , 1024 / k )$). For the maximum flow `ADS scratch` keeps its
-`FlowNetwork` from round to round, sets the capacities changed and the flow
-back to zero (by `assignFlow()`) and solves by Dinic, as the networks of
-abLEMON and of Boost are kept, while `ADS scratch rebuilt` builds the network
-again from the graph at each round, as the observer does when it computes
-from scratch; the minimum cost flow takes its changes of a round through one
-channel over its three maps. The variable `ADS_REOPT` keeps some of the
-problems (`sssp`, `mst`, `flow`, `assign`, `mcf`), by which `bench/run.sh`
-runs the minimum cost flow on $10^3$ and $10^4$ nodes and the others on
-$10^4$ and $10^5$. The answer of each round is compared with that of
+`modifications` a cell is the time of one change of a graph (`setWeight()`), of
+an `ObservableArray` (`set()`), of an `IndexedDaryHeap` (`decrease()`) or of a
+`DenseHashMap` (a removal alternated with an insertion), on random handles and
+on handles among the first 64 (whose changes a batch coalesces), under each
+subject policy: `NoObservers`, which should take the time of the plain
+structure (the A/A of the claim that a change nobody listens to costs nothing),
+one static observer, zero, one and four dynamic ones, one dynamic observer with
+the changes in batches of 16 and of 256, and one under a mute; its case
+`modifications channel` makes the changes of three `ObservableArray`s with one
+observer attached to all of them, in groups of 256 under a batch on each array
+(`3 batches 256`) and under one `Channel` over the three (`channel 256`); with
+abLEMON, its case `modifications mirror` changes the weights of the graph that
+a `LemonMirror` ([§14.14.2](14-graph.md#sec-14-14-2)) keeps in step with a
+`lemon::ListDigraph`, the mirror static (`Static mirror`) and attached at run
+time, with the changes one at a time (`Dynamic mirror`) and in batches of 256
+(`Dynamic mirror batch 256`). In `positions`, the cases `renumber-array` and
+`renumber-array-one` erase the positions from the vector itself, by
+`erase_bulk()` of an `ObservableArray` whose static observer is the
+`PositionIndex` (`ADS::PositionIndex observer`), against the same compaction of
+a `std::vector` followed by `renumber()` (`ADS::PositionIndex by hand`), the
+difference being the cost of the event. In `runtime`, the case `coalesce` sends
+messages of 256 keys through a `Mailbox` that merges those of one key, on the
+map of its default policy (`mesh coalesce`) and on a `std::unordered_map`
+(`mesh coalesce-std`). In `reopt` a cell is one *round*, i.e., $k$ changes
+followed by a solve, and its case is `<kind> k=<k>`: the kinds are a cost (or a
+capacity) raised, lowered or set at random, an arc inserted or erased, and, for
+the minimum cost flow, an upper bound changed or a supply moved, while $k$ runs
+over $1 , 4 , 16 , \ldots$ up to the arcs $m$ (up to $m / 16$ for the erasures,
+which must leave half of the arcs). The algorithm that keeps its solution runs
+as `ADS reopt`, with the default recompute policy, and as `ADS repair`, with a
+policy that never computes from scratch, so that the cost of a repair is also
+seen past the threshold of the policy; both are compared with `ADS scratch` and
+with the other libraries, which run from scratch on the first 8 rounds of the
+same stream of changes (the warm rounds are $\max( 8 , 1024 / k )$). For the
+maximum flow `ADS scratch` keeps its `FlowNetwork` from round to round, sets
+the capacities changed and the flow back to zero (by `assignFlow()`) and solves
+by Dinic, as the networks of abLEMON and of Boost are kept, while `ADS scratch
+rebuilt` builds the network again from the graph at each round, as the observer
+does when it computes from scratch; the minimum cost flow takes its changes of
+a round through one channel over its three maps. The variable `ADS_REOPT` keeps
+some of the problems (`sssp`, `mst`, `flow`, `assign`, `mcf`), by which
+`bench/run.sh` runs the minimum cost flow on $10^3$ and $10^4$ nodes and the
+others on $10^4$ and $10^5$. The answer of each round is compared with that of
 the solve from scratch of ADS, a cell whose answers differ printing $-1$, and
 the outcomes of the queries of `ADS reopt` by cause
 ([§14.13.4](14-graph.md#sec-14-13-4)) are printed as rows of the benchmark
@@ -672,9 +707,23 @@ structure of ADS and a library in the list `PAIRS` of the script, as an HTML
 table. To `PAIRS` the script adds, for each algorithm of `parallel` and each
 number of threads, the pool of ADS against the parallel libraries, against the
 same algorithm of ADS on the executors of FastFlow, OpenMP and oneTBB, and
-against the sequential algorithm. A cell enters the summary only if both runs
+against the sequential algorithm. A pair may also name a case, and it is
+then a row of its own, `<benchmark>: <case>`, over the cells of the cases that
+begin with it: UltraLogLog against the HyperLogLog of DataSketches has three,
+the build, the estimate (its martingale estimate against the HIP estimate of
+DataSketches, both kept by the insertions) and the merge, since the ratios of
+the three may move in opposite directions. A cell enters the summary only if
+both runs
 measured it with a positive time; hence a result marked $-1$ as wrong
-([§B.2](B-benchmarks.md#sec-B-2)) is left out of the summary. Its rows go in
+([§B.2](B-benchmarks.md#sec-B-2)) is left out of the summary. Within `PAIRS` a
+structure meets the structures of a library that take about its space: the
+compact directories of rank and select (about 3% of the bits) and
+`TinyRankSelect` (about 1%) meet the flat directory of pasta and
+`rank_support_v5` of sdsl-lite, not the inventories of sux and of sdsl-lite,
+which take 50% to 75% more bits; each fixed width of `DirectAccessCodes` meets
+the `dac_vector` of sdsl-lite of the same width, and its default, whose widths
+come from a dynamic program, meets the widths of 4 and 8 bits, the nearest in
+space, since sdsl-lite 3 has no `dac_vector_dp`. Its rows go in
 this appendix, and those of the structures of a chapter also go in the section
 of that chapter that Table B.1 names. The other is the table of a single
 benchmark, which `bench/tables.py` writes from one file, with one row per

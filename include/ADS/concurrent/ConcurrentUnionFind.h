@@ -66,10 +66,12 @@
 
 #include "ADS/Contract.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <new>
 #include <utility>
 
 /*--------------------------------------------------------------------------*/
@@ -93,9 +95,21 @@ class ConcurrentUnionFind
  /// the \f$ n \f$ singletons \f$ \{ 0 \} , \ldots , \{ n - 1 \} \f$
  /// \pre \f$ n < 2^{31} \f$
  explicit ConcurrentUnionFind( std::size_t n )
-     : f_n( checked( n ) ) , f_p( new std::atomic< std::int32_t >[ n ] ) {
-  for( std::size_t x = 0 ; x < n ; ++x )
-   f_p[ x ].store( std::int32_t( x ) , std::memory_order_relaxed );
+     : f_n( checked( n ) ) , f_p( allocate( n ) ) {
+  singletons( 0 , n );
+  }
+
+ /// the \f$ n \f$ singletons, whose parents are written by the calls
+ /// `body( lo , hi )` on the blocks of \f$ [ 0 , n ) \f$ that
+ /// `over( n , body )` makes, e.g., the blocks of a parallel loop, so that
+ /// the threads that write the parents first also place their pages
+ /// \pre \f$ n < 2^{31} \f$, and `over` calls `body` once on each index
+ template< class Over >
+ ConcurrentUnionFind( std::size_t n , Over && over )
+     : f_n( checked( n ) ) , f_p( allocate( n ) ) {
+  over( n ,
+	[ this ]( std::size_t lo ,
+		  std::size_t hi ) { singletons( lo , hi ); } );
   }
 
  /// no copy, since the threads share it by its address
@@ -237,8 +251,31 @@ class ConcurrentUnionFind
   return( n );
   }
 
- std::size_t f_n;                                       ///< the elements
- std::unique_ptr< std::atomic< std::int32_t >[] > f_p;  ///< the parents
+ /// the release of the parents, raw memory
+ struct Free
+ {
+  void operator()( std::atomic< std::int32_t > * p ) const noexcept {
+   ::operator delete[]( static_cast< void * >( p ) );
+   }
+  };
+
+ /// the room of \f$ n \f$ parents, not constructed
+ static std::atomic< std::int32_t > * allocate( std::size_t n ) {
+  return( static_cast< std::atomic< std::int32_t > * >(
+    ::operator new[]( std::max< std::size_t >( n , 1 ) *
+		      sizeof( std::atomic< std::int32_t > ) ) ) );
+  }
+
+ /// the parents of \f$ [ \mathit{lo} , \mathit{hi} ) \f$ built as roots
+ void singletons( std::size_t lo , std::size_t hi ) noexcept {
+  for( std::size_t x = lo ; x < hi ; ++x )
+   ::new( static_cast< void * >( f_p.get() + x ) )
+     std::atomic< std::int32_t >( std::int32_t( x ) );
+  }
+
+ std::size_t f_n;  ///< the elements
+ /// the parents
+ std::unique_ptr< std::atomic< std::int32_t >[] , Free > f_p;
  };  // end( class ConcurrentUnionFind )
 
 /*--------------------------------------------------------------------------*/

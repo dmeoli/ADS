@@ -325,6 +325,17 @@ decoder (a lookup gives the length of a codeword, which gives the place of the
 next lookup) overlap in the pipeline of the processor; this is the interleaving
 of Zstandard ([Collet and Kucherawy 2021](Z-bibliography.md#ref-collet2021)).
 
+We remark that this codec is frozen: we keep it as it is, and we do not
+plan further work on its speed. For production use the reference
+implementation of the same design is huff0, the coder of Huffman of the
+library FiniteStateEntropy of Collet (BSD-2-Clause), which Zstandard uses
+and which a program can call on its bytes directly, since a codec has no state
+to observe. We keep our own for two reasons: it is the engineered counterpart
+of the canonical code of [§21.2](21-compression.md#sec-21-2), and this section
+follows it step by step, and `limitedHuffmanLengths()` is used by other
+structures of the library, e.g., by the dictionary of strings in rear coding
+with codes of Huffman of `RearCoding.h` ([§15.6.3](15-string.md#sec-15-6-3)).
+
 <span id="alg-21-4"></span>**Algorithm 21.4.** The optimal lengths of at
 most $L$ bits by package-merge
 ([Larmore and Hirschberg 1990](Z-bibliography.md#ref-larmore1990)), and the
@@ -1038,6 +1049,17 @@ lanes are those of the vectors of Highway, with `ADS_WITH_HIGHWAY` on a machine
 of little-endian order; without it the same layout is packed and unpacked a
 lane at a time, into the same bytes.
 
+These codes, the binary packing and its patched form below, are frozen: we
+keep them as they are, and we do not plan further work on their speed. For
+production use the reference implementation is the library FastPFor of Lemire
+and Boytsov (Apache-2.0), whose SIMD-BP128 and FastPFor `BinaryPacking.h`
+follows, and which a program can call on its arrays directly, since a code has
+no state to observe. We keep our own as the implementation that this section
+describes line by line, from the layout of
+[Figure 21.4](21-compression.md#fig-21-4) to the width of (21.14), and as the
+layout of four lanes that `FastLanes.h` widens to 1024 bits
+([§21.12](21-compression.md#sec-21-12)).
+
 ![Figure 21.4. The vertical layout of SIMD-BP128 for $b = 5$: the integer $4 q + l$ is in the lane $l$ at the bit $5 q$, the words 0 of the four lanes form the register $r_0$ and the words 1 the register $r_1$, and the field of $x_{24}, \ldots , x_{27}$ (violet) crosses from one word of its lane to the next, which (21.13) reads from both.](../figures/compression-binarypacking.svg){#fig-21-4}
 
 <span id="alg-21-16"></span>**Algorithm 21.16.** The binary packing and its
@@ -1457,9 +1479,21 @@ engineered SA-IS of `ADS/string/SuffixSorting.h`, with entries of 32 bits for
 the texts of fewer than $2^{31} - 1$ symbols and of 64 bits beyond, and with
 the row of the $\$$ given by the arithmetic of the places instead of a shift of
 the array; `FMIndex` takes instead the SA-IS of `ADS/string/SuffixArray.h`,
-with entries of the width of `std::size_t`. Also, the rows that start with a
-string $w$ are contiguous, and the symbols that precede the occurrences of $w$
-are thus a substring of $L$. On a text whose symbols depend on their context,
+with entries of the width of `std::size_t`. The column is then filled from the
+suffix array in its order, each $s[ \mathit{SA}[ i ] - 1 ]$ a read at random,
+with the text of the row 32 places ahead fetched before its use, so that the
+misses of the cache overlap rather than follow one another. libsais of Grebnov
+does without this pass, since it writes $L$ during the last scan of its
+induction, where the symbol before each suffix is read anyway ([Okanohara and
+Sadakane 2009](Z-bibliography.md#ref-okanohara2009)); with `ADS_WITH_LIBSAIS`
+(an option of CMake and of the makefile, off by default) `bwt()` is
+`libsais_bwt()`, or `libsais64_bwt()` from `wideFrom` bytes on, with the same
+result, and `ADS_BWT_LIBSAIS` defined to 0 keeps the code of ADS. The
+transform needs no modification nor observer, and we delegate it where libsais
+is at hand, as the structures of Boost are delegated
+([Appendix C](C-libraries.md)). Also, the rows that start with a string $w$
+are contiguous, and the symbols that precede the occurrences of $w$ are thus a
+substring of $L$. On a text whose symbols depend on their context,
 as those of a language usually do, $L$ is made of long runs of few distinct
 symbols ([Figure 21.8](21-compression.md#fig-21-8)).
 
@@ -1892,7 +1926,16 @@ structures are balanced, and each move takes at most 3 steps by
 
 We compare the four indexes in [Table 21.8](21-compression.md#tab-21-8). Their
 space and speed, measured on a common set of texts, belong to the campaign
-of benchmarks of Appendix B, and are not given here.
+of benchmarks of Appendix B, and are not given here. We remark that the four
+play different roles in that comparison: `FMIndex` is the index of the book,
+with its counts of $32$ bits every $b$ places, and its space is to be compared
+with that of `HuffmanFMIndex`, the engineered one, which the benchmark
+`compression` sets against the `csa_wt` on a wavelet tree of Huffman of
+sdsl-lite; likewise, `MoveRIndex` gives up some space for steps of $O( 1 )$,
+and its space is to be compared with that of the move-r of Bertram, Fischer
+and Nalbach, while the index to set against the r-index of Gagie, Navarro and
+Prezza for the space is `RIndex`. For this reason we delegate neither index to
+sdsl-lite nor to the r-index of its authors.
 
 <span id="tab-21-8"></span>**Table 21.8.** The indexes of the area on a text
 of $n$ bytes, for a pattern of $p$ symbols with $\mathit{occ}$

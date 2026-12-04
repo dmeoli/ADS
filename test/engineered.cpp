@@ -55,6 +55,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <optional>
 #include <queue>
 #include <random>
 #include <set>
@@ -2835,6 +2836,168 @@ ADS_TEST( "concurrent-flat-table-words" )
  }
 
 
+/// p threads that insert the same n keys of the type of T at once, from
+/// the least vector, in orders of their own, the odd ones by sessions of
+/// 1000 insertions (an Inserter per batch) and the even ones key by key,
+/// each key inserted by one thread only and all given the same value (by
+/// value(), of the pair returned), while a reader checks that a key found
+/// stays found; then every key there and n absent ones not
+template< class T , class Mk , class Val >
+void flatInserter( int p , std::uint64_t n , Mk mk , Val value )
+{
+ using K = typename T::Key;
+ // distinct, never 0, and exact in a float
+ auto key = []( std::uint64_t i ) {
+  if constexpr( std::is_floating_point_v< K > )
+   return( K( i + 1 ) );
+  else
+   return( K( std::uint32_t( ( i + 1 ) * 2654435761u ) ) );
+  };
+ T t;
+ std::vector< std::atomic< int > > won( n );
+ std::vector< std::atomic< std::uint64_t > > val( n );
+ for( std::uint64_t i = 0 ; i < n ; ++i ) {
+  won[ i ] = 0;
+  val[ i ] = ~std::uint64_t( 0 );
+  }
+ std::atomic< bool > done{ false };
+ std::atomic< int > bad{ 0 };
+ std::vector< std::thread > W;
+ for( int q = 0 ; q < p ; ++q )
+  W.emplace_back( [ & , q ] {
+   for( std::uint64_t b = 0 ; b < n ; b += 1000 ) {
+    std::optional< typename T::Inserter > in;
+    if( q % 2 )
+     in.emplace( t );
+    for( std::uint64_t j = b ; j < std::min( n , b + 1000 ) ; ++j ) {
+     const std::uint64_t i = ( j * std::uint64_t( 2 * q + 1 ) ) % n;
+     const auto r = in ? in->findOrInsert( key( i ) , mk( i , q ) )
+		       : t.findOrInsert( key( i ) , mk( i , q ) );
+     won[ i ] += r.second;
+     std::uint64_t x = ~std::uint64_t( 0 );
+     if( ! val[ i ].compare_exchange_strong( x , value( r.first ) ) &&
+	 ( x != value( r.first ) ) )
+      ++bad;
+     bad += ! t.contains( key( i ) );
+     }
+    }
+   } );
+ std::thread reader( [ & ] {
+  std::mt19937_64 g( 76 );
+  std::vector< char > seen( n , 0 );
+  while( ! done.load() ) {
+   const std::uint64_t i = g() % n;
+   const bool o = t.contains( key( i ) );
+   bad += ! o && ( seen[ i ] != 0 );
+   seen[ i ] = o;
+   }
+  } );
+ for( auto & w : W )
+  w.join();
+ done = true;
+ reader.join();
+ CHECK( bad == 0 && t.size() == n && t.consistent() && t.rehashes() >= 9 );
+ CHECK(
+   std::all_of( won.begin() , won.end() , []( const std::atomic< int > & x ) {
+    return( x.load() == 1 );
+    } ) );
+ std::size_t found = 0 , absent = 0;
+ for( std::uint64_t i = 0 ; i < n ; ++i ) {
+  found += t.contains( key( i ) );
+  absent += t.contains( key( n + i ) );
+  }
+ CHECK( found == n && absent == 0 );
+ }
+
+// the Inserter of the concurrent flat table: on one thread, a session
+// that inserts nothing, the key of zero bytes, a session from the least
+// vector that grows the table many times, its pairs pending until it
+// ends, and keys of equal hash, which make its probes crowded; then 2, 4
+// and 8 threads that insert the same keys at once, half by sessions and
+// half key by key, while a reader looks them up, for the pairs in the
+// words (without tags, and with them for keys of floating point), in
+// places of two words (with tags for keys of double) or in nodes, and
+// with the epochs of EpochClear
+ADS_TEST( "concurrent-flat-table-inserter" )
+{
+ // the value of a pair returned, 0 for a set
+ auto same = []( const auto & r ) -> std::uint64_t {
+  if constexpr( std::is_same_v< std::decay_t< decltype( r ) > ,
+				std::monostate > )
+   return( 0 );
+  else
+   return( flatValue( r ) );
+  };
+ {
+  ConcurrentFlatTable< std::uint64_t , std::uint32_t > T;
+  {
+   decltype( T )::Inserter in( T );
+   CHECK( in.pending() == 0 );
+   }
+  CHECK( T.empty() && T.consistent() );
+  {
+   decltype( T )::Inserter in( T );
+   CHECK( in.insert( 0 , 5 ) && ! in.insert( 0 , 6 ) );
+   const auto z = in.findOrInsert( 0 , 7 );
+   CHECK( same( z.first ) == 5 && ! z.second );
+   for( std::uint64_t i = 1 ; i <= 100000 ; ++i )
+    CHECK( in.insert( i * 0x9E3779B97F4A7C15ULL , std::uint32_t( i ) ) );
+   CHECK( in.pending() < 1024 && T.find( 7 * 0x9E3779B97F4A7C15ULL ) == 7u &&
+	  ! T.contains( 1 ) );
+   const auto r = in.findOrInsert( 3 * 0x9E3779B97F4A7C15ULL , 9 );
+   CHECK( same( r.first ) == 3 && ! r.second );
+   }
+  CHECK( T.size() == 100001 && T.rehashes() >= 11 && T.consistent() &&
+	 2 * T.size() <= T.capacity() + 64 * 1024 );
+  T.clear();
+  CHECK( T.empty() && T.consistent() );
+  }
+ {
+  ConcurrentFlatTable< std::uint64_t , std::uint64_t , SameHash > T;
+  {
+   decltype( T )::Inserter in( T );
+   for( std::uint64_t i = 1 ; i <= 3000 ; ++i )
+    CHECK( in.insert( i , i ) );
+   }
+  for( std::uint64_t i = 1 ; i <= 3000 ; ++i )
+   CHECK( T.find( i ) == i );
+  CHECK( ! T.contains( 3001 ) && T.consistent() && T.capacity() <= 48000 );
+  }
+ using P = std::pair< std::uint64_t , std::uint64_t >;
+ auto num = []( std::uint64_t i , int ) { return( std::uint32_t( i ) ); };
+ auto wide = []( std::uint64_t i , int ) { return( i ); };
+ auto set = []( std::uint64_t , int ) { return( std::monostate{} ); };
+ auto pair = []( std::uint64_t i , int q ) {
+  return( P( i , std::uint64_t( q ) ) );
+  };
+ using Hu64 = DefaultHash< std::uint64_t >;
+ using E64 = std::equal_to< std::uint64_t >;
+ for( int p : { 2 , 4 , 8 } ) {
+  flatInserter< ConcurrentFlatTable< std::uint32_t , std::uint32_t > >(
+    p , 30000 , num , same );
+  flatInserter< ConcurrentFlatTable< std::uint64_t , std::monostate > >(
+    p , 30000 , set , same );
+  flatInserter< ConcurrentFlatTable< std::uint64_t , std::uint64_t > >(
+    p , 30000 , wide , same );
+  flatInserter< ConcurrentFlatTable< std::uint64_t , P > >( p , 30000 , pair ,
+							   same );
+  flatInserter< ConcurrentFlatTable< float , std::uint32_t > >( p , 30000 ,
+								num ,
+							       same );
+  flatInserter< ConcurrentFlatTable< double , std::uint32_t > >( p , 30000 ,
+								 num ,
+								same );
+  flatInserter< ConcurrentFlatTable< std::uint64_t , std::uint64_t , Hu64 ,
+				     E64 ,
+				     EpochClear<> > >( p , 30000 , wide ,
+						       same );
+  }
+ static_assert( ConcurrentFlatTable< float , std::uint32_t >::packed &&
+		! ConcurrentFlatTable< double , std::uint32_t >::packed &&
+		ConcurrentFlatTable< std::uint64_t ,
+				     std::monostate >::packed );
+ }
+
 // findKey() of the concurrent flat table: a set of pointers compared by
 // the objects, which one thread fills while 3 others look up pointers to
 // equal objects of their own, each getting nothing or the pointer held,
@@ -3253,12 +3416,13 @@ ADS_TEST( "concurrent-btree-map" )
 // the threads alternate, so that their difference is 0 or 1 and gives
 // whether the key is in the map at the end, and the value of a key there
 // is one that a thread wrote; then disjoint keys per thread, inserted and
-// all erased but one in 16, the final map being exactly those
-template< std::size_t B >
+// all erased but one in 16, the final map being exactly those; under the
+// policy of reclamation R
+template< std::size_t B , class R = FraserEpochs< 64 > >
 void btreeMapThreads( int p )
 {
  using M = ConcurrentBTreeMap< std::uint64_t , std::uint64_t ,
-			       std::less< std::uint64_t > , B >;
+			       std::less< std::uint64_t > , B , R >;
  const std::uint64_t u = 512;
  const int steps = int( ADS::test::scaled( 40000 , 4000 ) );
  M T;
@@ -3355,12 +3519,137 @@ void btreeMapThreads( int p )
  CHECK( bad == 0 && keys == want && T.consistent() );
  }
 
+// on nodes of 4 places, of 1024 bytes and of the default ones
 ADS_TEST( "concurrent-btree-map-threads" )
 {
  for( int p : { 2 , 4 , 8 } ) {
   btreeMapThreads< 64 >( p );
   btreeMapThreads< 1024 >( p );
+  btreeMapThreads< 4096 >( p );
   }
+ }
+
+// the scans on the links of the leaves: from each key, up to a limit, on
+// nodes of 4 places (one leaf after the other) and of the default ones,
+// against std::map; a scan whose function erases each key it gets, which
+// sees every key once and in order, and leaves the map empty; and pins
+// that nest, with the operations of the handle under them
+ADS_TEST( "concurrent-btree-map-scan" )
+{
+ using M4 =
+   ConcurrentBTreeMap< std::uint64_t , std::uint64_t , std::less<> , 64 >;
+ using MD = ConcurrentBTreeMap< std::uint64_t , std::uint64_t >;
+ static_assert( MD::kLeaf == 253 &&
+		MD::kInner == int( std::min< std::size_t >(
+				255 , 4056 / ( 8 + sizeof( void * ) ) ) ) );
+ auto limits = [ & ]( auto & T , auto & h ,
+		      const std::map< std::uint64_t , std::uint64_t > & R ) {
+  int bad = 0;
+  for( std::uint64_t k = 0 ; k < 1200 ; k += 7 )
+   for( std::size_t lim :
+	{ std::size_t( 1 ) , std::size_t( 3 ) , std::size_t( 4 ) ,
+	  std::size_t( 5 ) , std::size_t( 100 ) , std::size_t( 2000 ) } ) {
+    std::vector< std::uint64_t > got , want;
+    const std::size_t calls =
+      h.scan( k , [ & ]( std::uint64_t a , std::uint64_t v ) {
+       got.push_back( a );
+       bad += v != 3 * a;
+       return( got.size() < lim );
+       } );
+    for( auto i = R.lower_bound( k ) ;
+	 ( i != R.end() ) && ( want.size() < lim ) ; ++i )
+     want.push_back( i->first );
+    bad += ( got != want ) || ( calls != got.size() );
+    }
+  return( bad + int( ! T.consistent() ) );
+  };
+ M4 S;
+ MD D;
+ auto hs = S.handle();
+ auto hd = D.handle();
+ std::map< std::uint64_t , std::uint64_t > R;
+ for( std::uint64_t k = 0 ; k < 1024 ; k += 1 + ( k % 3 ) ) {
+  CHECK( hs.insert( k , 3 * k ) && hd.insert( k , 3 * k ) );
+  R.emplace( k , 3 * k );
+  }
+ CHECK( limits( S , hs , R ) == 0 && limits( D , hd , R ) == 0 );
+ // the function erases each key it gets, the leaves merging under the
+ // scan
+ {
+  std::vector< std::uint64_t > got , want;
+  int lost = 0;
+  hs.scan( 0 , [ & ]( std::uint64_t a , std::uint64_t ) {
+   got.push_back( a );
+   lost += ! hs.erase( a );
+   return( true );
+   } );
+  for( const auto & [ k , v ] : R )
+   want.push_back( k );
+  CHECK( got == want && lost == 0 && S.empty() && S.consistent() );
+  }
+ // pins: nested, with the operations of the handle under them
+ {
+  typename M4::Handle::Pin a( hs );
+  {
+   typename M4::Handle::Pin b( hs );
+   for( std::uint64_t k = 0 ; k < 512 ; ++k )
+    CHECK( hs.insert( k , k ) );
+   }
+  for( std::uint64_t k = 0 ; k < 512 ; ++k )
+   CHECK( hs.erase( k ) );
+  CHECK( S.empty() && S.consistent() );
+  }
+ CHECK( hs.insert( 3 , 9 ) && hs.find( 3 ) == 9u && S.consistent() );
+ }
+
+// the observers of a handle: an insertion, an assignment of a key there
+// (old and new value), an erasure with its value, nothing for the
+// operations that change nothing, and a batch of the handle, which sends
+// the net effect per key at its end; with NoObservers the handle holds no
+// subject
+ADS_TEST( "concurrent-btree-map-observers" )
+{
+ struct Log
+ {
+  std::vector< std::string > e;
+  void on( const mod::Inserted< int , int , int > & x ) {
+   e.push_back( "+" + std::to_string( x.key ) + "=" +
+		std::to_string( x.value ) );
+   }
+  void on( const mod::Erased< int , int , int > & x ) noexcept {
+   e.push_back( "-" + std::to_string( x.key ) + "=" +
+		std::to_string( x.value ) );
+   }
+  void on( const mod::Assigned< int , int > & x ) {
+   e.push_back( "~" + std::to_string( x.h ) + ":" + std::to_string( x.from ) +
+		">" + std::to_string( x.to ) );
+   }
+  };
+ Log o;
+ using M = ConcurrentBTreeMap< int , int , std::less< int > , 64 ,
+			       FraserEpochs< 64 > , Static< Log > >;
+ M T;
+ {
+  auto h = T.handle( o );
+  CHECK( h.insert( 1 , 10 ) && ! h.insert( 1 , 11 ) );
+  CHECK( ! h.assign( 1 , 12 ) && h.assign( 2 , 20 ) );
+  CHECK( h.erase( 1 ) && ! h.erase( 9 ) );
+  CHECK( ( o.e == std::vector< std::string >{ "+1=10" , "~1:10>12" , "+2=20" ,
+					      "-1=12" } ) );
+  o.e.clear();
+  {
+   auto b = batch( h );
+   h.insert( 5 , 50 );
+   h.erase( 5 );
+   h.assign( 2 , 21 );
+   h.assign( 2 , 22 );
+   CHECK( o.e.empty() );
+   }
+  CHECK( ( o.e == std::vector< std::string >{ "~2:20>22" } ) );
+  }
+ using N = ConcurrentBTreeMap< int , int >;
+ static_assert( N::Handle::Subject::none &&
+		std::is_move_constructible_v< N::Handle > );
  }
 
 /// an operation of a history of the map: an insertion, an erasure, a

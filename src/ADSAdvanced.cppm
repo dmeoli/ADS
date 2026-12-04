@@ -609,6 +609,7 @@ using ADS::OpenMPLock;
 
 // parallel/ParallelGraph.h
 using ADS::bfsDistances;
+using ADS::bfsInsertArcs;
 using ADS::connectedComponents;
 
 // parallel/ParallelGreedy.h
@@ -622,6 +623,9 @@ using ADS::spanningForest;
 // parallel/ParallelMerge.h
 using ADS::multisequenceSplit;
 using ADS::multiwayMerge;
+
+// parallel/ParallelNumeric.h
+using ADS::SpmvSplit;
 
 // parallel/ParallelPrimitives.h
 using ADS::countingSort;
@@ -663,6 +667,7 @@ using ADS::stableSort;
 using ADS::lcpArray;
 using ADS::lcpArrayPhi;
 using ADS::suffixArray;
+using ADS::suffixDoublingThreads;
 
 // parallel/SpeculativeFor.h
 using ADS::Reservation;
@@ -808,6 +813,7 @@ using ADS::PrefixFilter;
 using ADS::RibbonFilter;
 
 // set/RoaringBitmap.h
+using ADS::BasicRoaringBitmap;
 using ADS::RoaringBitmap;
 using ADS::setDifference;
 using ADS::setIntersection;
@@ -816,6 +822,7 @@ using ADS::setUnion;
 
 // set/UltraLogLog.h
 using ADS::UltraLogLog;
+using ADS::UltraLogLogEstimator;
 
 // set/VectorIntersection.h
 using ADS::intersect;

@@ -1,6 +1,8 @@
-% Source for the figure of MPSCInbox (sec. 24.4): the stack of Treiber of
-% the messages, after push(d) and after take(), which exchanges the top
-% with nil and reverses the cells. Build: make figures (in ../build).
+% Source for the figure of MPSCInbox (sec. 24.4): the lanes of two threads,
+% found in the directory by the index of the thread and linked in the list
+% of the lanes, each a list of blocks of 4 places with the messages sent s,
+% those taken g and the flag idle; the first block of the first lane has
+% been passed and given back. Build: make figures (in ../build).
 \documentclass[border=4pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
@@ -10,28 +12,26 @@
 \input{tikz-ads}
 \begin{document}
 \begin{tikzpicture}[ads]
-  \node[var,anchor=east] at (-6mm,0) {before};
-  \node[var,inner sep=1.5pt] (top0) at (0,0) {$\mathit{top}$};
-  \node[node] (c3) at (16mm,0) {c};
-  \node[node] (c2) at (30mm,0) {b};
-  \node[node] (c1) at (44mm,0) {a};
-  \node[var,inner sep=1.5pt] (n0) at (57mm,0) {nil};
-  \draw[ptr] (top0) -- (c3); \draw[ptr] (c3) -- (c2);
-  \draw[ptr] (c2) -- (c1); \draw[ptr] (c1) -- (n0);
-  \node[var,anchor=east] at (-6mm,-12mm) {\texttt{push(d)}};
-  \node[var,inner sep=1.5pt] (top1) at (0,-12mm) {$\mathit{top}$};
-  \node[node-added] (d4) at (16mm,-12mm) {d};
-  \node[node] (d3) at (30mm,-12mm) {c};
-  \node[node] (d2) at (44mm,-12mm) {b};
-  \node[node] (d1) at (58mm,-12mm) {a};
-  \node[var,inner sep=1.5pt] (n1) at (71mm,-12mm) {nil};
-  \draw[ptr] (top1) -- (d4); \draw[ptr] (d4) -- (d3);
-  \draw[ptr] (d3) -- (d2); \draw[ptr] (d2) -- (d1); \draw[ptr] (d1) -- (n1);
-  \node[var,anchor=east] at (-6mm,-24mm) {\texttt{take()}};
-  \node[var,inner sep=1.5pt] (top2) at (0,-24mm) {$\mathit{top}$};
-  \node[var,inner sep=1.5pt] (n2) at (14mm,-24mm) {nil};
-  \draw[ptr] (top2) -- (n2);
-  \node[var,anchor=west] at (24mm,-24mm) {returns};
-  \cells{R}{44mm,-24mm}{a/touched,b/touched,c/touched,d/touched}
+  \node[var,anchor=east] at (-6mm,0) {lane of index 0};
+  \cells{A}{0,0}{/free,/free,/free,/free}
+  \cells{B}{36mm,0}{/free,f/cell,g/cell,/free}
+  \node[index,anchor=west] at ($(B-3.east)+(2mm,2mm)$) {$s = 7$, $g = 5$};
+  \node[index,anchor=west] at ($(B-3.east)+(2mm,-2mm)$)
+    {$\mathit{idle} = \text{false}$};
+  \node[var] (out1) at ($(B-1)+(0,-11mm)$) {consumer};
+  \draw[ptr,shorten <=1.5pt] (out1) -- (B-1.south);
+  \node[var] (in1) at ($(B-3)+(0,11mm)$) {producer};
+  \draw[ptr,shorten <=1.5pt] (in1) -- (B-3.north);
+  \node[var] (gv) at ($(A-1)+(0,11mm)$) {given back};
+  \draw[ptr,shorten <=1.5pt] (gv) -- (A-1.north);
+  \node[var,anchor=east] at (-6mm,-30mm) {lane of index 3};
+  \cells{C}{0,-30mm}{/free,/free,/free,/free}
+  \node[index,anchor=west] at ($(C-3.east)+(2mm,2mm)$) {$s = 2$, $g = 2$};
+  \node[index,anchor=west] at ($(C-3.east)+(2mm,-2mm)$)
+    {$\mathit{idle} = \text{true}$};
+  \node[var] (out2) at ($(C-2)+(0,-11mm)$) {consumer};
+  \draw[ptr,shorten <=1.5pt] (out2) -- (C-2.south);
+  \node[var] (in2) at ($(C-2)+(0,11mm)$) {producer};
+  \draw[ptr,shorten <=1.5pt] (in2) -- (C-2.north);
 \end{tikzpicture}
 \end{document}

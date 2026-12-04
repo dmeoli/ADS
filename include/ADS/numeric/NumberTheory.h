@@ -164,6 +164,18 @@
  *   start at \f$ p^2 \f$, and the sieve stops at \f$ p > \sqrt{n} \f$, in
  *   \f$ O( n \log \log n ) \f$.
  *
+ * With `ADS_WITH_HURCHALLA` defined (by the option of CMake of the same
+ * name, off by default, by the makefile with `ADS_WITH_HURCHALLA=1`, or by
+ * hand, with the headers of the libraries util, modular_arithmetic and
+ * factoring of Hurchalla on the path of the compiler), `powMod()` of an odd
+ * modulus above 1 goes to the `MontgomeryForm` of Hurchalla, `isPrime()` to
+ * its `is_prime()` and `factorize()` of \f$ n \ge 2 \f$ to its
+ * `factorize()`, whose factors are then sorted; the even moduli, \f$ n =
+ * 1 \f$ and every other function stay on the code below, which is also the
+ * code of all of them with `ADS_NT_HURCHALLA` defined to 0. The libraries
+ * of Hurchalla are free software under the Mozilla Public License 2.0,
+ * whose files are used here unchanged.
+ *
  * The contracts [see `Contract.h`]: `extendedEuclid()` needs
  * \f$ s , m \ge 0 \f$ and gives \f$ d = p s + q m \f$; `modInverse()` needs
  * \f$ m \ge 1 \f$ and \f$ \gcd( s , m ) = 1 \f$, and its result \f$ r \f$
@@ -216,6 +228,8 @@
  * \see J. W. Bos, T. Kleinjung, ECM at work, Advances in Cryptology -
  *      ASIACRYPT 2012, LNCS 7658, 467-484, 2012,
  *      doi:10.1007/978-3-642-34961-4_29
+ * \see J. Hurchalla, the libraries modular_arithmetic and factoring (the
+ *      backend of `ADS_WITH_HURCHALLA`), https://github.com/hurchalla
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -250,6 +264,21 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+// the backend of Hurchalla, with ADS_WITH_HURCHALLA: powMod() of an odd
+// modulus, isPrime() and factorize() go to its Montgomery arithmetic, its
+// test of primality and its factorization
+#if defined( ADS_WITH_HURCHALLA ) && ! defined( ADS_NT_HURCHALLA )
+ #define ADS_NT_HURCHALLA 1
+#endif
+#ifndef ADS_NT_HURCHALLA
+ #define ADS_NT_HURCHALLA 0
+#endif
+#if ADS_NT_HURCHALLA
+ #include "hurchalla/factoring/factorize.h"
+ #include "hurchalla/factoring/is_prime.h"
+ #include "hurchalla/montgomery_arithmetic/MontgomeryForm.h"
+#endif
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/

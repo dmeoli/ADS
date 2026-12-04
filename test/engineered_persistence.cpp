@@ -587,8 +587,9 @@ ADS_TEST( "persistence-succinct" )
 				  sameRanks< CompactRankSelect > );
   roundTrip< InterleavedRankSelect >( InterleavedRankSelect( b ) ,
 				      sameRanks< InterleavedRankSelect > );
-  roundTrip< TinyRankSelect >( TinyRankSelect( b ) ,
-			       sameRanks< TinyRankSelect > );
+  roundTrip< detail::BasicTinyRankSelect<> >(
+    detail::BasicTinyRankSelect<>( b ) ,
+    sameRanks< detail::BasicTinyRankSelect<> > );
   roundTrip< RRRBitVector >( RRRBitVector( b ) , sameRanks< RRRBitVector > );
   }
  for( const std::size_t n :
@@ -786,8 +787,9 @@ ADS_TEST( "persistence-filters" )
  for( const auto k : keys )
   ( void )C.insert( k );
  roundTrip< CuckooFilter< std::uint64_t > >( C , same );
- roundTrip< PrefixFilter< std::uint64_t > >(
-   fill( PrefixFilter< std::uint64_t >( keys.size() ) ) , same );
+ // the class itself, not the alias ADS::PrefixFilter, deprecated
+ roundTrip< detail::PrefixFilter< std::uint64_t > >(
+   fill( detail::PrefixFilter< std::uint64_t >( keys.size() ) ) , same );
  roundTrip< RibbonFilter< std::uint64_t > >(
    RibbonFilter< std::uint64_t >( keys ) , same );
  roundTrip< BinaryFuseFilter< std::uint64_t > >(
@@ -829,7 +831,11 @@ ADS_TEST( "persistence-sketches" )
  CountSketch< std::uint64_t > S( 500 , 5 );
  MinHashSketch< std::uint64_t > M( 128 , 9 );
  const auto eq = std::equal_to<>();
- roundTrip< UltraLogLog< std::uint64_t > >( U , eq );
+ // the registers and the martingale estimate
+ const auto ull = []( const auto & a , const auto & b ) {
+  return( a == b && a.estimate() == b.estimate() );
+  };
+ roundTrip< UltraLogLog< std::uint64_t > >( U , ull );
  roundTrip< MinHashSketch< std::uint64_t > >( M , eq );
  for( const auto k : keys ) {
   U.insert( k );
@@ -838,7 +844,7 @@ ADS_TEST( "persistence-sketches" )
   S.insert( k , std::int64_t( k % 7 ) - 3 );
   M.insert( k );
   }
- roundTrip< UltraLogLog< std::uint64_t > >( U , eq );
+ roundTrip< UltraLogLog< std::uint64_t > >( U , ull );
  roundTrip< CountMinSketch< std::uint64_t > >( C , eq );
  roundTrip< CountMinSketch< std::uint64_t > >( Cc , eq );
  roundTrip< CountSketch< std::uint64_t > >( S , eq );
@@ -1146,7 +1152,7 @@ ADS_TEST( "persistence-cereal" )
   UltraLogLog< std::uint64_t > u2;
   CountMinSketch< std::uint64_t > c2;
   a( u2 , c2 );
-  CHECK( u2 == u && c2 == c );
+  CHECK( u2 == u && u2.estimate() == u.estimate() && c2 == c );
   }
  // a JSON archive, by the names of the members
  {

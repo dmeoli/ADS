@@ -119,6 +119,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Modification.h"
 #include "ADS/Portable.h"
+#include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/graph/Graph.h"
 
 #include <concepts>

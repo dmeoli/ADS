@@ -92,6 +92,38 @@
  * truncated or corrupted input never reads past its end. The conversions
  * to the bitmaps of CRoaring are in `ADS/interop/croaring/CRoaring.h`.
  *
+ * The containers above are the engine of ADS, `detail::RoaringContainers`,
+ * and the set is `BasicRoaringBitmap< E , Policy >` on the engine `E`;
+ * `RoaringBitmap` is the one with no observer on the default engine. With
+ * `ADS_ROARING_CROARING` defined to 1 (and `ADS_WITH_CROARING`, which the
+ * target `ADS::CRoaring` of CMake defines, and the makefile where it finds
+ * CRoaring), the default engine is `detail::CRoaringContainers` [see
+ * `impl/CRoaringContainers.h`], a bitmap of CRoaring kept by value whose
+ * operations are those of CRoaring, with its containers of runs; by
+ * default the code of ADS is kept, so that the set needs no other library.
+ * The interface, the contracts and the events are the same on both
+ * engines, but for the counts of `containers()`, `bitmaps()` and `bytes()`,
+ * which are those of the containers of each engine. The engine is part of
+ * the type, so that two translation units that choose different engines
+ * have different types instead of two definitions of one.
+ *
+ * The set tells its changes through the subject policy `Policy` [see
+ * `Modification.h`], `NoObservers` by default, with which every operation
+ * compiles to the call of the engine: `Inserted` by `insert()` of an item
+ * that is not there, after the insertion, `Erased` by `remove()` of an
+ * item that is there, before the removal, `BulkErased` with the items that
+ * leave by `intersectWith()`, `differenceWith()` and
+ * `symmetricDifferenceWith()`, before the operation, and `BulkInserted` with
+ * those that come by `unionWith()` and `symmetricDifferenceWith()`, after
+ * it, `Cleared` by `clear()` and by a move from the set, and `Rebuilt` by
+ * `swap()`, hence by an assignment, to the observers of both sets; the
+ * handle and the key of an event are its item. The items of a bulk event
+ * are computed, by the operations of two sets, only when someone listens.
+ * An observer that refuses a change by `prepare()` leaves the set as it
+ * was; one that throws from `on()` of an insertion leaves the items in the
+ * set. A copy or a move of a set has no observer, and a set of static
+ * observers is not copied.
+ *
  * \see S. Chambi, D. Lemire, O. Kaser, R. Godin, Better bitmap performance
  *      with Roaring bitmaps, Software: Practice and Experience 46(5),
  *      709-719, 2016, doi:10.1002/spe.2325
@@ -129,6 +161,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Modification.h"
 #include "ADS/Portable.h"
 #include "ADS/Simd.h"
 #include "ADS/external/MappedFile.h"
@@ -140,7 +173,17 @@
 #include <iterator>
 #include <memory>
 #include <span>
+#include <utility>
 #include <vector>
+
+// the containers of CRoaring as the default engine of RoaringBitmap, only
+// when asked (the code of ADS stays the default), and then with its library
+#ifndef ADS_ROARING_CROARING
+ #define ADS_ROARING_CROARING 0
+#endif
+#if ADS_ROARING_CROARING && ! defined( ADS_WITH_CROARING )
+ #error "ADS_ROARING_CROARING = 1 needs CRoaring (ADS_WITH_CROARING)"
+#endif
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/
@@ -149,12 +192,24 @@
 namespace ADS
 {
 
+namespace detail
+{
+
+/// the operation of two sets of an engine of `BasicRoaringBitmap`
+enum class RoaringOp {
+ AND ,     ///< the intersection
+ OR ,      ///< the union
+ ANDNOT ,  ///< the difference
+ XOR      ///< the symmetric difference
+ };
+
 /*--------------------------------------------------------------------------*/
-/*-------------------------- CLASS RoaringBitmap ---------------------------*/
+/*------------------------ CLASS RoaringContainers -------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// a set of integers of 32 bits as a Roaring bitmap
-class RoaringBitmap
+/// the containers of a set of integers of 32 bits as a Roaring bitmap, the
+/// engine of ADS of `BasicRoaringBitmap`, which tells no change
+class RoaringContainers
 {
 
 /*--------------------------------------------------------------------------*/
@@ -164,22 +219,27 @@ class RoaringBitmap
  /// the items of an array container at most
  static constexpr std::uint32_t ARRAY = 4096;
 
+ /// the operation of two sets
+ using Op = RoaringOp;
+
  /// the empty set
- RoaringBitmap( void ) = default;
+ RoaringContainers( void ) = default;
 
  /// a copy, with containers of its own
- RoaringBitmap( const RoaringBitmap & o );
+ RoaringContainers( const RoaringContainers & o );
 
  /// the containers of `o`, which is left empty
- RoaringBitmap( RoaringBitmap && o ) noexcept = default;
+ RoaringContainers( RoaringContainers && o ) noexcept
+     : f_B( std::move( o.f_B ) ) , f_K( std::move( o.f_K ) ) ,
+       f_size( std::exchange( o.f_size , 0 ) ) { }
 
  /// the containers of `o`, a copy or a move (the copy and swap idiom)
- RoaringBitmap & operator=( RoaringBitmap o ) noexcept;
+ RoaringContainers & operator=( RoaringContainers o ) noexcept;
 
  /// the set of the \f$ n \f$ strictly increasing items of
  /// \f$ a[ 0 .. n ) \f$, a container per chunk in one scan
  /// \pre \f$ a \f$ strictly increasing (an audit)
- RoaringBitmap( const std::uint32_t * a , std::size_t n );
+ RoaringContainers( const std::uint32_t * a , std::size_t n );
 
  /// whether \f$ x \f$ is in the set
  ///
@@ -251,7 +311,7 @@ class RoaringBitmap
  void clear( void );
 
  /// the items of this set and of `o` exchanged, \f$ O( 1 ) \f$
- void swap( RoaringBitmap & o ) noexcept;
+ void swap( RoaringContainers & o ) noexcept;
 
  /// the containers \f$ c \f$
  [[nodiscard]] std::size_t containers( void ) const;
@@ -308,18 +368,18 @@ class RoaringBitmap
  /// \throws PersistError if \f$ \mathit{in} \f$ does not start with a set
  ///         in that format: a cookie unknown, a field past the end, chunks
  ///         or items not increasing, a count unlike the items
- [[nodiscard]] static RoaringBitmap
+ [[nodiscard]] static RoaringContainers
  readPortable( std::span< const std::byte > in ,
 	       std::size_t * used = nullptr );
 
- friend RoaringBitmap setUnion( const RoaringBitmap & A ,
-				const RoaringBitmap & B );
- friend RoaringBitmap setIntersection( const RoaringBitmap & A ,
-				       const RoaringBitmap & B );
- friend RoaringBitmap setDifference( const RoaringBitmap & A ,
-				     const RoaringBitmap & B );
- friend RoaringBitmap setSymmetricDifference( const RoaringBitmap & A ,
-					      const RoaringBitmap & B );
+ /// the operation `O` of two sets, by the merge of their containers
+ template< Op O >
+ [[nodiscard]] static RoaringContainers combine( const RoaringContainers & A ,
+						 const RoaringContainers & B );
+
+ /// the operation `O` of this set and `o`, in place
+ template< Op O >
+ void combineWith( const RoaringContainers & o );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -337,19 +397,6 @@ class RoaringBitmap
   /// whether the container is a bitmap
   [[nodiscard]] bool bits( void ) const { return( w != nullptr ); }
   };
-
- /// the operation of two sets
- enum class Op {
-  AND ,     ///< the intersection
-  OR ,      ///< the union
-  ANDNOT ,  ///< the difference
-  XOR      ///< the symmetric difference
-  };
-
- /// the operation `O` of two sets, by the merge of their containers
- template< Op O >
- static RoaringBitmap combine( const RoaringBitmap & A ,
-			       const RoaringBitmap & B );
 
  /// the operation `O` of two containers of the same chunk
  template< Op O >
@@ -450,22 +497,22 @@ class RoaringBitmap
    }
 
   private:
-  friend class RoaringBitmap;
+  friend class RoaringContainers;
 
   /// on the first item of the container \f$ b \f$ of `s`, at the end if
   /// there is none
-  const_iterator( const RoaringBitmap * s , std::size_t b );
+  const_iterator( const RoaringContainers * s , std::size_t b );
 
   /// on the first item from the place, the word or the container reached,
   /// moving to the next container while there is none
   void settle( void );
 
-  const RoaringBitmap * f_s = nullptr;  ///< the set
-  std::size_t f_b = 0;                  ///< the container
-  std::size_t f_i = 0;                  ///< the place, or the word
-  std::uint64_t f_word = 0;             ///< the bits left of the word
-  std::uint32_t f_base = 0;             ///< the item of its bit 0
-  std::uint32_t f_x = 0;                ///< the item
+  const RoaringContainers * f_s = nullptr;  ///< the set
+  std::size_t f_b = 0;                      ///< the container
+  std::size_t f_i = 0;                      ///< the place, or the word
+  std::uint64_t f_word = 0;                 ///< the bits left of the word
+  std::uint32_t f_base = 0;                 ///< the item of its bit 0
+  std::uint32_t f_x = 0;                    ///< the item
 
   };  // end( class const_iterator )
 
@@ -531,7 +578,292 @@ class RoaringBitmap
  /// \f]
  [[nodiscard]] const_iterator select( std::size_t i ) const;
 
- };  // end( class RoaringBitmap )
+ };  // end( class RoaringContainers )
+
+}  // end( namespace detail )
+
+}  // end( namespace ADS )
+
+// the engine of CRoaring, where its library is found
+#if defined( ADS_WITH_CROARING )
+ #include "ADS/set/impl/CRoaringContainers.h"
+#endif
+
+namespace ADS
+{
+
+namespace detail
+{
+
+/// the default engine of `BasicRoaringBitmap`: that of CRoaring with
+/// `ADS_ROARING_CROARING` defined to 1, that of ADS otherwise
+#if ADS_ROARING_CROARING
+using RoaringEngine = CRoaringContainers;
+#else
+using RoaringEngine = RoaringContainers;
+#endif
+
+}  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ CLASS BasicRoaringBitmap ------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a set of integers of 32 bits as a Roaring bitmap on the engine `E`, its
+/// changes told through `Policy`
+template< class E = detail::RoaringEngine , class Policy = NoObservers >
+class BasicRoaringBitmap
+{
+
+/*--------------------------------------------------------------------------*/
+ public:
+ using Item = std::uint32_t;  ///< the type of the items
+ using Engine = E;            ///< the engine of the containers
+
+ /// the items of an array container at most
+ static constexpr std::uint32_t ARRAY = 4096;
+
+ /// an insertion of an item, the item its handle and its key
+ using Inserted = mod::Inserted< std::uint32_t , std::uint32_t >;
+ /// an erasure of an item, told before the removal
+ using Erased = mod::Erased< std::uint32_t , std::uint32_t >;
+ /// the items that an operation with another set inserts
+ using BulkInserted = mod::BulkInserted< std::uint32_t >;
+ /// the items that an operation with another set erases, told before the
+ /// removal
+ using BulkErased = mod::BulkErased< std::uint32_t >;
+
+ /// the events: an item inserted or erased, the items inserted or erased
+ /// by an operation with another set, the set emptied or rebuilt
+ using modifications = mod::list< Inserted , Erased , BulkInserted ,
+				  BulkErased ,
+				  mod::Cleared , mod::Rebuilt >;
+ /// the subject
+ using Subject =
+   typename Policy::template bind< modifications , BasicRoaringBitmap >;
+
+ /// the empty set
+ BasicRoaringBitmap( void ) = default;
+
+ /// the empty set, the static observers `o...`
+ template< class... O >
+  requires( sizeof...( O ) > 0 )
+ explicit BasicRoaringBitmap( O &... o ) : f_sub( o... ) { }
+
+ /// a copy of the items of `o`, with no observer
+ BasicRoaringBitmap( const BasicRoaringBitmap & o ) : f_e( o.f_e ) { }
+
+ /// the items of `o`, which is left empty (`Cleared` to its observers),
+ /// with no observer
+ BasicRoaringBitmap( BasicRoaringBitmap && o ) noexcept;
+
+ /// the items of `o`, a copy or a move (the copy and swap idiom, hence
+ /// `Rebuilt` to the observers)
+ BasicRoaringBitmap & operator=( BasicRoaringBitmap o ) noexcept;
+
+ /// the set of the \f$ n \f$ strictly increasing items of
+ /// \f$ a[ 0 .. n ) \f$, a container per chunk in one scan
+ /// \pre \f$ a \f$ strictly increasing (an audit)
+ BasicRoaringBitmap( const std::uint32_t * a , std::size_t n ) : f_e( a ,
+								      n ) { }
+
+ /// the set of the containers `e`, with no observer
+ explicit BasicRoaringBitmap( E e ) noexcept : f_e( std::move( e ) ) { }
+
+ /// whether \f$ x \f$ is in the set
+ [[nodiscard]] bool contains( std::uint32_t x ) const {
+  return( f_e.contains( x ) );
+  }
+
+ /// \f$ x \f$ into the set, `Inserted` after the insertion if it was not
+ /// there; true in that case
+ /// \post \f$ x \f$ is in the set
+ bool insert( std::uint32_t x );
+
+ /// \f$ x \f$ out of the set, `Erased` before the removal if it was
+ /// there; true in that case
+ /// \post \f$ x \f$ is not in the set
+ bool remove( std::uint32_t x );
+
+ /// the number of items
+ [[nodiscard]] std::size_t size( void ) const { return( f_e.size() ); }
+
+ /// whether the set has no item
+ [[nodiscard]] bool empty( void ) const { return( f_e.empty() ); }
+
+ /// all the items removed, `Cleared` after
+ void clear( void );
+
+ /// the items of this set and of `o` exchanged, \f$ O( 1 ) \f$, `Rebuilt`
+ /// to the observers of both
+ void swap( BasicRoaringBitmap & o ) noexcept;
+
+ /// the union with `o`, in place: `BulkInserted` with the items of `o`
+ /// that were not here, after
+ template< class Q >
+ void unionWith( const BasicRoaringBitmap< E , Q > & o ) {
+  apply< detail::RoaringOp::OR >( o.engine() );
+  }
+
+ /// the intersection with `o`, in place: `BulkErased` with the items not
+ /// in `o`, before
+ template< class Q >
+ void intersectWith( const BasicRoaringBitmap< E , Q > & o ) {
+  apply< detail::RoaringOp::AND >( o.engine() );
+  }
+
+ /// the difference with `o`, in place: `BulkErased` with the items in
+ /// `o`, before
+ template< class Q >
+ void differenceWith( const BasicRoaringBitmap< E , Q > & o ) {
+  apply< detail::RoaringOp::ANDNOT >( o.engine() );
+  }
+
+ /// the symmetric difference with `o`, in place: `BulkErased` with the
+ /// items in `o`, before, and `BulkInserted` with those of `o` that were not
+ /// here, after
+ template< class Q >
+ void symmetricDifferenceWith( const BasicRoaringBitmap< E , Q > & o ) {
+  apply< detail::RoaringOp::XOR >( o.engine() );
+  }
+
+ /// the containers \f$ c \f$
+ [[nodiscard]] std::size_t containers( void ) const {
+  return( f_e.containers() );
+  }
+
+ /// the containers that are bitmaps
+ [[nodiscard]] std::size_t bitmaps( void ) const { return( f_e.bitmaps() ); }
+
+ /// the bytes of the containers
+ [[nodiscard]] std::size_t bytes( void ) const { return( f_e.bytes() ); }
+
+ /// `f( x )` on the items in increasing order
+ template< class F >
+ void forEach( F && f ) const {
+  f_e.forEach( std::forward< F >( f ) );
+  }
+
+ /// the items in increasing order
+ [[nodiscard]] std::vector< std::uint32_t > items( void ) const {
+  return( f_e.items() );
+  }
+
+ /// the items smaller than \f$ x \f$, \f$ O( c ) \f$
+ [[nodiscard]] std::size_t rank( std::uint32_t x ) const {
+  return( f_e.rank( x ) );
+  }
+
+ /// the containers of the set
+ [[nodiscard]] const E & engine( void ) const { return( f_e ); }
+
+/*-------------------------- THE PORTABLE FORMAT ---------------------------*/
+
+ /// the bytes of the set in the portable format of Roaring
+ [[nodiscard]] std::size_t portableSizeInBytes( void ) const {
+  return( f_e.portableSizeInBytes() );
+  }
+
+ /// the set written at the start of \f$ \mathit{out} \f$ in the portable
+ /// format of Roaring; the bytes written
+ /// \pre \f$ | \mathit{out} | \ge \f$ `portableSizeInBytes()`
+ std::size_t writePortable( std::span< std::byte > out ) const {
+  return( f_e.writePortable( out ) );
+  }
+
+ /// the set in the portable format of Roaring, in an array of its own
+ [[nodiscard]] std::vector< std::byte > writePortable( void ) const {
+  return( f_e.writePortable() );
+  }
+
+ /// the set written in the portable format of Roaring at the start of
+ /// \f$ \mathit{in} \f$; the bytes read in `*used`, if `used` is not null
+ /// \throws PersistError if \f$ \mathit{in} \f$ does not start with a set
+ ///         in that format
+ [[nodiscard]] static BasicRoaringBitmap
+ readPortable( std::span< const std::byte > in ,
+	       std::size_t * used = nullptr ) {
+  return( BasicRoaringBitmap( E::readPortable( in , used ) ) );
+  }
+
+/*--------------------------- THE OBSERVERS --------------------------------*/
+
+ /// the subject, for `ADS::batch()` and `ADS::quiet()`
+ [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
+ /// the subject
+ [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
+
+ /// attaches the observer \f$ o \f$ and gives its number
+ /// \pre no batch is open
+ template< class O >
+ int attach( O & o )
+  requires( Subject::dynamic )
+ {
+  return( f_sub.attach( o ) );
+  }
+
+ /// detaches the observer number \f$ \mathit{id} \f$
+ /// \pre it is attached, no batch is open
+ void detach( int id )
+  requires( Subject::dynamic )
+ {
+  f_sub.detach( id );
+  }
+
+/*------------------------- THE STANDARD INTERFACE -------------------------*/
+
+ /// the iterator on the items in increasing order, forward, that of the
+ /// engine
+ using const_iterator = typename E::const_iterator;
+
+ using value_type = std::uint32_t;        ///< the items
+ using size_type = std::size_t;           ///< the sizes
+ using difference_type = std::ptrdiff_t;  ///< the distances
+ using reference = std::uint32_t;         ///< an item, by value
+ using const_reference = std::uint32_t;   ///< an item, by value
+ using iterator = const_iterator;         ///< the same, constant
+
+ /// the iterator on the smallest item
+ [[nodiscard]] const_iterator begin( void ) const { return( f_e.begin() ); }
+ /// the iterator past the largest item
+ [[nodiscard]] const_iterator end( void ) const { return( f_e.end() ); }
+ /// as `begin()`
+ [[nodiscard]] const_iterator cbegin( void ) const { return( begin() ); }
+ /// as `end()`
+ [[nodiscard]] const_iterator cend( void ) const { return( end() ); }
+
+ /// the first item not smaller than \f$ x \f$, `end()` if none
+ [[nodiscard]] const_iterator lowerBound( std::uint32_t x ) const {
+  return( f_e.lowerBound( x ) );
+  }
+
+ /// the item of rank \f$ i \f$ (from 0), `end()` if
+ /// \f$ i \ge \f$ `size()`
+ [[nodiscard]] const_iterator select( std::size_t i ) const {
+  return( f_e.select( i ) );
+  }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ /// the operation `O` with the containers `o` in place, told as the
+ /// members above say
+ template< detail::RoaringOp O >
+ void apply( const E & o );
+
+ /// `Cleared` to the observers
+ void tellCleared( void ) noexcept;
+
+ /// `Rebuilt` to the observers
+ void tellRebuilt( void ) noexcept;
+
+ E f_e;                                ///< the containers
+ ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+
+ };  // end( class BasicRoaringBitmap )
+
+/// a set of integers of 32 bits as a Roaring bitmap that tells no change, on
+/// the default engine
+using RoaringBitmap = BasicRoaringBitmap<>;
 
 /// the union, by the merge of the containers
 ///
@@ -551,7 +883,9 @@ class RoaringBitmap
 /// 7 & \quad \textbf{return}\ C
 /// \end{array}}
 /// \f]
-RoaringBitmap setUnion( const RoaringBitmap & A , const RoaringBitmap & B );
+template< class E , class P >
+BasicRoaringBitmap< E , P > setUnion( const BasicRoaringBitmap< E , P > & A ,
+				     const BasicRoaringBitmap< E , P > & B );
 
 /// the intersection, by the merge of the containers
 ///
@@ -570,8 +904,10 @@ RoaringBitmap setUnion( const RoaringBitmap & A , const RoaringBitmap & B );
 /// 7 & \quad \textbf{return}\ C
 /// \end{array}}
 /// \f]
-RoaringBitmap setIntersection( const RoaringBitmap & A ,
-			       const RoaringBitmap & B );
+template< class E , class P >
+BasicRoaringBitmap< E , P >
+setIntersection( const BasicRoaringBitmap< E , P > & A ,
+		 const BasicRoaringBitmap< E , P > & B );
 
 /// the difference, by the merge of the containers
 ///
@@ -591,8 +927,10 @@ RoaringBitmap setIntersection( const RoaringBitmap & A ,
 /// 7 & \quad \textbf{return}\ C
 /// \end{array}}
 /// \f]
-RoaringBitmap setDifference( const RoaringBitmap & A ,
-			     const RoaringBitmap & B );
+template< class E , class P >
+BasicRoaringBitmap< E , P >
+setDifference( const BasicRoaringBitmap< E , P > & A ,
+	       const BasicRoaringBitmap< E , P > & B );
 
 /// the symmetric difference, by the merge of the containers
 ///
@@ -612,8 +950,10 @@ RoaringBitmap setDifference( const RoaringBitmap & A ,
 /// 7 & \quad \textbf{return}\ C
 /// \end{array}}
 /// \f]
-RoaringBitmap setSymmetricDifference( const RoaringBitmap & A ,
-				      const RoaringBitmap & B );
+template< class E , class P >
+BasicRoaringBitmap< E , P >
+setSymmetricDifference( const BasicRoaringBitmap< E , P > & A ,
+			const BasicRoaringBitmap< E , P > & B );
 
 /*--------------------------------------------------------------------------*/
 

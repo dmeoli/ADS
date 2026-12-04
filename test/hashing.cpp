@@ -521,6 +521,8 @@ struct OneBin
 // filter for no key
 ADS_TEST( "prefix-filter" )
 {
+ // the class itself, not the alias ADS::PrefixFilter, deprecated
+ using detail::PrefixFilter;
  for( std::size_t n : { 0 , 1 , 2 , 24 , 25 , 26 , 100 , 1000 , 100000 } ) {
   const auto K = randomKeys( n + 1 , unsigned( n + 51 ) );
   PrefixFilter< std::uint64_t > F( n );

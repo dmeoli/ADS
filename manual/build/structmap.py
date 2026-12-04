@@ -7,7 +7,10 @@ usage: structmap.py INCLUDE_DIR OUT_MD
 A class is public when it is defined (not only declared) at namespace scope
 in `ADS` or in a namespace nested in it other than `detail`, outside the
 `\\cond` sections; an alias at namespace scope whose right-hand side names
-such a class (e.g., `UnionFind = DisjointSets<>`) is listed with it. The
+such a class (e.g., `UnionFind = DisjointSets<>`), or a class that the same
+header defines in `detail` (the class of a deprecated name, e.g.,
+`PrefixFilter = detail::PrefixFilter< T , H >`), is listed with it, followed
+by "(deprecated)" if the alias is marked `[[deprecated]]`. The
 chapter of a header is that of its area (`OUTLINE.md`), but for the headers
 of `EXCEPT`, which are described elsewhere. OUT_MD gets two Markdown tables
 for chapter 1: one row per header with classes, and one row per chapter
@@ -107,7 +110,7 @@ def classes(path):
     toks = TOKEN.findall(strip(open(path, encoding='utf-8').read()))
     scope = []            # 'ns:<name>', 'class', 'block'
     cond = 0
-    found, aliases = [], []
+    found, aliases, hidden = [], [], []
     i = 0
     pending = None        # the scope that the next '{' opens
     while i < len(toks):
@@ -115,6 +118,9 @@ def classes(path):
         public = (cond == 0 and scope and
                   all(s.startswith('ns:') for s in scope) and
                   'ns:detail' not in scope and scope[0] == 'ns:ADS')
+        inner = (cond == 0 and scope and
+                 all(s.startswith('ns:') for s in scope) and
+                 scope[0] == 'ns:ADS' and scope[-1] == 'ns:detail')
         if t == '@COND@':
             cond += 1
         elif t == '@ENDCOND@':
@@ -151,16 +157,25 @@ def classes(path):
                 if public and re.match(r'[A-Za-z]', name) and \
                         name not in ('final',):
                     found.append(name)
+                elif inner and re.match(r'[A-Za-z]', name):
+                    hidden.append(name)
                 pending = ['class']
                 i = k - 1
         elif t == 'using' and public and i + 2 < len(toks) and \
-                toks[i + 2] == '=' and toks[i + 1][0].isupper():
-            j = i + 3
+                toks[i + 2] in ('=', '[') and toks[i + 1][0].isupper():
+            j = i + 2
+            old = False                   # the attributes, if any
+            while toks[j] != '=':
+                old = old or toks[j] == 'deprecated'
+                j += 1
+            j += 1
             rhs = []
             while toks[j] != ';':
                 rhs.append(toks[j])
                 j += 1
-            aliases.append((toks[i + 1], rhs))
+            if rhs[:2] == ['detail', '::']:  # the class of a deprecated name
+                rhs = ['@' + rhs[2]] + rhs[3:]
+            aliases.append((toks[i + 1], rhs, old))
             i = j
         elif t == '{':
             scope.append(pending[0] if pending else 'block')
@@ -171,7 +186,7 @@ def classes(path):
         elif t == ';':
             pending = None
         i += 1
-    return found, aliases
+    return found, aliases, hidden
 
 
 rows, every = [], set()
@@ -186,11 +201,13 @@ for root, _, files in os.walk(os.path.join(INC, 'ADS')):
         if rel in ENTRY:                 # the entry points of the sets
             continue
         area = os.path.dirname(rel)
-        found, aliases = classes(p)
-        rows.append([rel, area, found, aliases])
+        found, aliases, hidden = classes(p)
+        # a class of detail stands for itself only in its header
         every.update(found)
+        rows.append([rel, area, found, aliases, set('@' + x for x in hidden)])
 for r in rows:                      # the aliases of a class of the library
-    r[3] = [a for a, rhs in r[3] if any(x in every for x in rhs[:1])]
+    r[3] = [a + (' (deprecated)' if old else '') for a, rhs, old in r[3]
+            if any(x in every or x in r[4] for x in rhs[:1])]
 
 rows.sort(key=lambda r: (EXCEPT.get(r[0], CHAPTER[r[1]]), r[0]))
 
@@ -203,7 +220,7 @@ out, n, funcs = [], 0, {}
 # the lengths of the dashes give the widths of the columns in the PDF
 out.append('| Header | Set | Classes | Chapter |\n'
            '|-----------------|------|-------------------------------|-----|\n')
-for rel, area, found, aliases in rows:
+for rel, area, found, aliases, _ in rows:
     ch = EXCEPT.get(rel, CHAPTER[area])
     # a class with partial specializations, once
     names = list(dict.fromkeys(found + aliases))
@@ -212,7 +229,7 @@ for rel, area, found, aliases in rows:
         continue
     n += len(names)
     out.append(f'| `{rel}` | {SET.get(rel, "?")} | ' +
-               ', '.join(f'`{x}`' for x in names) +
+               ', '.join(re.sub(r'^(\S+)', r'`\1`', x) for x in names) +
                f' | {link(ch)} |\n')
 out.append('\n| Chapter | Headers of functions |\n'
            '|-----|-----------------------------------------------|\n')

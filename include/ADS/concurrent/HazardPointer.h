@@ -55,6 +55,15 @@
  * at any time, as sums of counters that may be read in the middle of a
  * change. The operations are defined in `HazardPointer.tpp`.
  *
+ * The interface of the domain of the program mirrors that of
+ * `std::hazard_pointer` of C++26, adopted from the proposal P2530 of WG21,
+ * name by name and with the same semantics, so that a program written on it
+ * changes the namespace and nothing else. ADS will move onto the standard
+ * one once the compilers that it supports ship it in their libraries (none
+ * does yet), keeping its own domain only for what the standard does not
+ * have, i.e., the domain owned by a structure through the policy
+ * `HazardPointers`, with the records of its handles.
+ *
  * \see M. M. Michael, Hazard pointers: safe memory reclamation for
  *      lock-free objects, IEEE Transactions on Parallel and Distributed
  *      Systems 15(6), 491-504, 2004, doi:10.1109/TPDS.2004.8
@@ -62,6 +71,8 @@
  *      non-blocking and blocking concurrent queue algorithms, ACM Symposium
  *      on Principles of Distributed Computing (PODC), 267-275, 1996,
  *      doi:10.1145/248052.248106
+ * \see M. M. Michael et al., Hazard pointers for C++26, ISO/IEC JTC1 SC22
+ *      WG21 P2530R3, 2023, https://wg21.link/P2530R3
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
