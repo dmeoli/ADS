@@ -65,7 +65,12 @@
 # a cell that prints -1 fails the job. The succinct benchmark is built by     #
 # the makefile on sdsl-lite, sux and pasta at fixed commits, and run once on  #
 # a small size, where the rows of the competitors that the summary pairs      #
-# must be there.                                                              #
+# must be there. The filters of the hashing benchmark are built by the        #
+# makefile with cqf, vqf and Memento_Filter of their authors at fixed         #
+# commits, and run once on a small size, where the rows of all of them must   #
+# be there; the parses of LZ77 of the compression benchmark run once on a     #
+# small size with LZ4 and Zstandard, where the decoder of the bicriteria      #
+# parse must have its rows.                                                   #
 ###############################################################################
 
 name: CI
@@ -722,7 +727,9 @@ jobs:
   # those of the solve from scratch prints -1 and fails the job, each
   # problem, the warm start of abLEMON and the cells of the index and of the
   # coalescing must be there, a structure must run alone as bench/run.sh
-  # runs it, and bench/summary.py --crossover must tabulate the cells
+  # runs it, and bench/summary.py --crossover must tabulate the cells; and
+  # the shortest paths of bench-graphs on the heaps with the counts of the
+  # working-set bound, whose rows must be there and whose heaps must agree
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -819,6 +826,15 @@ jobs:
           awk -F'\t' 'NF == 5 && $5 < 0 { print "wrong: " $0; bad = 1 }
                       END { exit bad }' make.tsv
           grep -qP '^resolve mcf\t' make.tsv
+      - name: Dijkstra on the heaps and the working-set bound of bench-graphs
+        run: |
+          cmake --build build --target bench-graphs
+          ADS_GRAPHS=dijkstra,wsbound build/bench-graphs -r 1 2000 \
+            > graphs.tsv 2> graphs.err
+          awk -F'\t' '$4 == "ADS StaticGraph WorkingSetHeap" { n++ }
+                      END { exit n == 0 }' graphs.tsv
+          grep -qP '^wsbound:count\t' graphs.tsv
+          ! grep 'differs' graphs.err
 
   # the parallel benchmark, on OpenMP and oneTBB, by CMake and by the
   # makefile, with FAST-BCC of its authors (its sources at a fixed commit,
@@ -1022,6 +1038,83 @@ jobs:
                 cells.tsv || { echo "missing: $w"; exit 1; }
           done
 
+  # the filters and the range filters of bench-hashing by the makefile, with
+  # the quotient filters of their authors (cqf, vqf and Memento_Filter, each
+  # in a unit of its own) at fixed commits in HASHING, run once on a small
+  # size: no timing is read, but the rows of the filters of ADS and of those
+  # of their authors must be there (vqf where its unit compiles, since it
+  # needs AVX-512)
+  bench-hashing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: cqf, vqf and Memento_Filter
+        run: |
+          fetch() {
+            git init --quiet "$2"
+            git -C "$2" fetch --quiet --depth 1 "$1" "$3"
+            git -C "$2" checkout --quiet FETCH_HEAD
+          }
+          fetch https://github.com/splatlab/cqf "$RUNNER_TEMP/hashing/cqf" \
+                68939f587b0f33f8c45be4f0e2a18e12bffa9fa6
+          fetch https://github.com/splatlab/vqf "$RUNNER_TEMP/hashing/vqf" \
+                62accaf20c0f6014f98fc8d9b995e244b6318ce3
+          fetch https://github.com/n3slami/Memento_Filter \
+                "$RUNNER_TEMP/hashing/Memento_Filter" \
+                ded520cebdabfb3f3d640d838c0aee44636453e2
+      - name: bench-hashing by the makefile, its filters run once
+        run: |
+          make -j2 BUILD=build-make HASHING="$RUNNER_TEMP/hashing" \
+               build-make/bench-hashing
+          test -f build-make/qf_cqf.o
+          test -f build-make/qf_memento.o
+          PARTS=filters,ranges build-make/bench-hashing -r 1 20000 > cells.tsv
+          w=('ADS::CountingQuotientFilter 8' 'ADS::CountingQuotientFilter 16'
+             'ADS::VectorQuotientFilter 8' 'ADS::VectorQuotientFilter 16'
+             'ADS::MementoFilter 16 r=5' 'ADS::MementoFilter 32 r=10'
+             'cqf::QF 8' 'Memento::QF 16 r=5' 'Memento::QF 24 r=10')
+          if [ -f build-make/qf_vqf.o ]; then
+            w+=('vqf::vqf 8')
+          fi
+          for x in "${w[@]}"; do
+            awk -F'\t' -v w="$x" '$4 == w { n++ } END { exit n == 0 }' \
+                cells.tsv || { echo "missing: $x"; exit 1; }
+          done
+
+  # the parses of LZ77 of bench-compression by the makefile, with LZ4 and
+  # Zstandard of the runner linked from OPT, run once on a small size: no
+  # timing is read, but the decoder of the bicriteria parse must have its
+  # rows beside those of LZ4_decompress_safe and ZSTD_decompressDCtx
+  bench-compression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: LZ4 and Zstandard in OPT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y liblz4-dev libzstd-dev
+          mkdir -p "$RUNNER_TEMP/opt/include" "$RUNNER_TEMP/opt/lib"
+          for h in lz4.h zstd.h zstd_errors.h; do
+            ln -s "/usr/include/$h" "$RUNNER_TEMP/opt/include/"
+          done
+          for l in liblz4.a libzstd.a; do
+            ln -s "$(find /usr/lib -name "$l" | head -1)" \
+                  "$RUNNER_TEMP/opt/lib/"
+          done
+      - name: bench-compression by the makefile, run once on a small size
+        run: |
+          make -j2 BUILD=build-make OPT="$RUNNER_TEMP/opt" \
+               build-make/bench-compression
+          build-make/bench-compression -r 1 20000 > cells.tsv
+          for w in 'ADS::lzBicriteriaDecode' 'LZ4_decompress_safe' \
+                   'ZSTD_decompressDCtx'; do
+            awk -F'\t' -v w="$w" '$1 == "lz" && $4 == w { n++ }
+                END { exit n == 0 }' cells.tsv ||
+              { echo "missing: $w"; exit 1; }
+          done
+
   # the interoperation with LEMON 1.3.1, whose headers do not compile in
   # C++20 as they are: its tarball from the site of LEMON, checked by its
   # SHA-256 (the tag 1.3.1 of the mirror on GitHub already has the
@@ -1170,12 +1263,11 @@ jobs:
   # by CMake at the default flags (the kernels of Simd.h chosen when the
   # program runs, those of SimdInline.h inlined at SSE2), with g++ and with
   # clang++, at -march=x86-64-v4 where the runner has AVX-512 (x86-64-v3
-  # otherwise; with no contraction of the products and sums into the FMA,
-  # which g++ makes by default in some loops and not in others, so that the
-  # parallel products of the sparse matrices would differ from the
-  # sequential ones in the last bits), and with ADS_SIMD_SCALAR=1, the scalar code of every
-  # structure on the same Highway; and the select in a word by the compress
-  # of the bytes of AVX-512 VBMI2 [see FastBitwise.h], at
+  # otherwise), with the contraction into the FMA that g++ makes in some
+  # loops and not in others, which the products of matrices do not see
+  # [see ParallelNumeric.h], and with ADS_SIMD_SCALAR=1, the scalar code of
+  # every structure on the same Highway; and the select in a word by the
+  # compress of the bytes of AVX-512 VBMI2 [see FastBitwise.h], at
   # -march=icelake-server, compiled always and run where the processor has
   # VBMI2
   highway:
@@ -1205,8 +1297,7 @@ jobs:
             native) f="-march=x86-64-v4"
                     for x in avx512f avx512bw avx512cd avx512dq avx512vl; do
                       grep -qw $x /proc/cpuinfo || f="-march=x86-64-v3"
-                    done
-                    f="$f -ffp-contract=off" ;;
+                    done ;;
             *) f="" ;;
           esac
           echo "the flags: ${f:-none}"

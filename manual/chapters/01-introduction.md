@@ -1965,17 +1965,20 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `priority/RadixHeap.h` | advanced | `RadixHeap` | [9](09-priority.md#ch-9) |
 | `priority/SequenceHeap.h` | advanced | `SequenceHeap` | [9](09-priority.md#ch-9) |
 | `priority/TreePriorityQueue.h` | base | `TreePriorityQueue` | [9](09-priority.md#ch-9) |
+| `priority/WorkingSetHeap.h` | advanced | `WorkingSetHeap` | [9](09-priority.md#ch-9) |
 | `set/BinaryFuseFilter.h` | advanced | `BinaryFuseFilter` | [10](10-set.md#ch-10) |
 | `set/BlockedBloomFilter.h` | advanced | `BlockedBloomFilter` | [10](10-set.md#ch-10) |
 | `set/BloomFilter.h` | base | `BloomFilter` | [10](10-set.md#ch-10) |
 | `set/BloomVariants.h` | base | `SpectralBloomFilter`, `PartitionedBloomFilter` | [10](10-set.md#ch-10) |
 | `set/BoolSet.h` | base | `BoolSet` | [10](10-set.md#ch-10) |
+| `set/CountingQuotientFilter.h` | advanced | `CountingQuotientFilter` | [10](10-set.md#ch-10) |
 | `set/CuckooFilter.h` | advanced | `CuckooFilter` | [10](10-set.md#ch-10) |
 | `set/DictionarySet.h` | base | `DictionarySet`, `ChainedHashSet`, `OpenHashSet`, `TreeSet` | [10](10-set.md#ch-10) |
 | `set/GrafiteFilter.h` | advanced | `GrafiteFilter`, `BucketingFilter` | [10](10-set.md#ch-10) |
 | `set/HashMultiset.h` | base | `HashMultiset` | [10](10-set.md#ch-10) |
 | `set/LinkedHashSet.h` | base | `LinkedHashSet` | [10](10-set.md#ch-10) |
 | `set/ListSet.h` | base | `ListSet` | [10](10-set.md#ch-10) |
+| `set/MementoFilter.h` | advanced | `MementoFilter` | [10](10-set.md#ch-10) |
 | `set/PrefixFilter.h` | advanced | `PrefixFilter` (deprecated) | [10](10-set.md#ch-10) |
 | `set/RibbonFilter.h` | advanced | `RibbonFilter` | [10](10-set.md#ch-10) |
 | `set/RoaringBitmap.h` | advanced | `BasicRoaringBitmap`, `RoaringBitmap` | [10](10-set.md#ch-10) |
@@ -1983,6 +1986,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `set/SortedListSet.h` | base | `SortedListSet` | [10](10-set.md#ch-10) |
 | `set/SpaceEfficientSortedSet.h` | base | `SpaceEfficientSortedSet` | [10](10-set.md#ch-10) |
 | `set/UltraLogLog.h` | advanced | `UltraLogLog` | [10](10-set.md#ch-10) |
+| `set/VectorQuotientFilter.h` | advanced | `VectorQuotientFilter` | [10](10-set.md#ch-10) |
 | `mfset/ListMFSet.h` | base | `ListMFSet` | [11](11-mfset.md#ch-11) |
 | `mfset/MFSet.h` | base | `MFSet` | [11](11-mfset.md#ch-11) |
 | `mfset/RemUnionFind.h` | advanced | `RemUnionFind` | [11](11-mfset.md#ch-11) |
@@ -2067,6 +2071,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `compression/FSST.h` | advanced | `FSSTTable`, `FSSTColumn` | [21](21-compression.md#ch-21) |
 | `compression/HuffmanFMIndex.h` | advanced | `HuffmanFMIndex` | [21](21-compression.md#ch-21) |
 | `compression/IntegerCodes.h` | base | `PForDeltaBlock` | [21](21-compression.md#ch-21) |
+| `compression/LZBicriteria.h` | advanced | `LZBicriteriaModel`, `LZBicriteriaPhrase`, `LZBicriteriaParse` | [21](21-compression.md#ch-21) |
 | `compression/LempelZiv.h` | base | `LZ77Phrase`, `LZSSPhrase`, `LZ78Phrase` | [21](21-compression.md#ch-21) |
 | `compression/MoveRIndex.h` | advanced | `MoveRIndex` | [21](21-compression.md#ch-21) |
 | `compression/PPM.h` | base | `PPMModel` | [21](21-compression.md#ch-21) |

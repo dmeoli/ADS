@@ -556,6 +556,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the makefile and `ADS_BTREEOLC` of CMake, run by the job
   bench-parallel of the CI), and section 24.15 of the manual
   (Lemmas 24.42 to 24.46, Algorithm 24.20)
+- the quotient filters of Pandey et al.: `CountingQuotientFilter`, a
+  dynamic filter that counts the copies of its keys in the slots of their
+  runs, on the table of the rank-and-select quotient filter (`QuotientTable`,
+  blocks of 64 slots with their bits occupied and end and an offset), with
+  insertions and removals of any number of copies, a removal of more copies
+  than counted refused, `merge()` and `resize()` with the same fingerprints;
+  `VectorQuotientFilter`, of fingerprints of 8 or 16 bits in blocks of one
+  line whose quotients are written in unary in a word or two, two blocks per
+  key by the power of two choices, the slots of a block compared at once by
+  the vectors of Highway (the kernel `firstEqualIn()` of `SimdInline.h`)
+  before the select of the bucket; the dynamic range filter `MementoFilter`
+  of Eslami and Dayan, the prefixes of the keys hashed into the same table
+  and their mementos in keepsake boxes, with a bound on the false positives
+  of the ranges of up to $2^r$ keys that holds whatever the keys and the
+  queries, insertions, removals and `resize()`; the tests
+  `hashing.counting-quotient-filter`, `hashing.vector-quotient-filter` and
+  `hashing.memento-filter` and their persistence, the cells of the three in
+  `bench/hashing.cpp` against the filters of their authors (cqf, vqf and
+  Memento_Filter, each built in a unit of its own from the sources given by
+  HASHING), the job `bench-hashing` of the CI, which builds those cells by
+  the makefile with the three filters of their authors at fixed commits and
+  checks that their rows are there, and the parts of sections 10.9 and 10.11
+  of the manual on them (Lemmas 10.20, 10.21 and 10.26), which say that
+  none of the three has been faster than the filter of its authors in the
+  measurements made so far
+- `LZBicriteria.h`, the bicriteria parse of LZ77 of Farruggia, Ferragina,
+  Frangioni and Venturini, which finds among the parses into copies and runs
+  of literals the one of least decompression time within a bound on the size
+  of a byte-oriented code (or the one of least size within a bound on the
+  time), in a model of the costs of a phrase that charges its bytes and the
+  class of its distance, by the cutting planes on the Lagrangian relaxation
+  of the bound and the path swap of the two paths that they end with, the
+  parse reported with a lower bound and the additive gap that the swap
+  proves; the copies come from the longest previous factors of the suffix
+  array and from the sources nearest in its order, `lzBicriteriaEncode()`
+  writes the code with the variable-byte code of `IntegerCodes.h`, and
+  `lzBicriteriaDecode()` decodes it by blocks of 16 bytes into a buffer of
+  the caller, so that the benchmark `compression` times it against
+  `LZ4_decompress_safe` and `ZSTD_decompressDCtx` at the size of their
+  code; the test `engineered_succinct.lz-bicriteria`, the job
+  `bench-compression` of the CI, which runs those cells once on a small
+  size with LZ4 and Zstandard of the runner, and section 21.9 of the manual
+  (Algorithm 21.23, Lemmas 21.13 and 21.14 and Theorem 21.4)
+- `WorkingSetHeap`, the heap of the ids [ 0 , n ) with the working-set
+  bound of Haeupler, Hladik, Rozhon, Tarjan and Tetek (FOCS 2024), whose
+  `push()` and `decrease()` take O(1) amortized time and whose `pop()` of an
+  item takes the logarithm of the number of the insertions made since its
+  own, on at most 5 inner type-1 rank-pairing heaps sharing one vector of
+  nodes, found by the numbers of the insertions in place of a union-find,
+  with the interface and the events of `IndexedDaryHeap`, and
+  `universalDijkstra()`, the algorithm of Dijkstra on it, universally optimal
+  in time; the tests `heaps.working-set-heap`, `heaps.working-set-bound`
+  (the comparisons per round against the 4-ary heap and the pairing heap),
+  `engineered_graph.working-set-dijkstra` and
+  `engineered_emitters.emit-working-set-heap`, the row of the heap and the
+  graphs `fan` and `comb` of small working sets in the benchmark `dijkstra`
+  of `bench/graphs.cpp`, the benchmark `wsbound` of the comparisons of the
+  heaps against the bound, both run once on a small size by the job `bench`
+  of the CI, which fails when the heaps disagree, and section 9.13 of the
+  manual (Algorithm 9.6, Lemmas 9.22 and 9.23, Theorem 9.5), which moves the
+  later sections of chapter 9, with its part of section 14.8.1
 - the row `h=2` of the benchmark of the directly addressable codes, at most
   2 levels, which on its integers takes 10.3 to 10.4 bits each, against 9.4
   of the default of 3 levels and 10.1 of the levels of 8 bits
@@ -758,6 +819,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nodes kept in place and then put first (the insertions) and last (the
   deletions), with the same net effect as before
 
+- the products of `BasicCsrMatrix` and `SellMatrix` by a vector, by whole
+  rows and on the merge path, and the loops of `gemm()` add each term by
+  `detail::mulAdd()` of `DenseMatrix.h`, i.e., by `std::fma()` where
+  `<cmath>` declares the fused multiply-add as fast as a product and a sum
+  (`FP_FAST_FMA`, `FP_FAST_FMAF`) and by a product and a sum where it does
+  not, so that the parallel products of `ParallelNumeric.h` keep the
+  results of the sequential ones bit for bit whatever the contraction of
+  the compiler, which g++ at `-march=x86-64-v4` made in some loops and not
+  in others; the job of Highway of the CI at x86-64-v4 no longer turns the
+  contraction off, the test `engineered_parallel.parallel-numeric-fma`
+  compares the parallel and the sequential products of doubles and of
+  floats byte for byte, and section 25.8 of the manual says so
+- the test `engineered.concurrent-btree-map-threads` also runs the
+  `ConcurrentBTreeMap` of nodes of 4 places under `FraserEpochs< 1 >`, whose
+  attempt to raise the epoch at every retirement frees the nodes the soonest,
+  so that a node read without the protection of a guard shows up there first
 - The prefix doubling of `suffixArray( ex , T )` leaves its arrays of $n$
   items uninitialized (the words of the first round, the ranks, the keys,
   the first places of the runs), so that the threads that write them first
@@ -1167,6 +1244,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   then failed to link under CMake
 - the loop of the labels of `bench/portable.cpp` takes them by reference,
   which `-Wrange-loop-construct` asked for
+- the constructor of `ThreadPool` that cannot start all its threads (e.g.,
+  under a limit of the address space that their stacks exceed) stops and
+  joins those it started before throwing, where the vector of the threads
+  destroyed them joinable and the process ended in std::terminate; the test
+  `engineered_limits.pool-thread-failure`, on Linux, lowers RLIMIT_AS under
+  a pool of 64 threads
 - `bench/run.sh` filters the lines of the benchmarks with a `grep
   --line-buffered` and an `awk` that flushes each line, so that a campaign
   stopped halfway leaves in its file every line printed before the stop,
