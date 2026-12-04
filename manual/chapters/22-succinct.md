@@ -868,8 +868,8 @@ the item, and `index()` its place; `decode()` is written on it. Besides the
 vectors of the items, the constructors take a `std::span`, or a pair of forward
 iterators with a sentinel, which they read twice (once to count the items and
 once to code them) with no copy of the sequence. A braced list goes to a
-constructor of its own, so that, e.g., `EliasFano( { 0 , 0 } , 1 )` names one
-constructor and not both the vector and the span.
+separate constructor, which a call such as `EliasFano( { 0 , 0 } , 1 )` picks
+before those of the vector and of the span.
 
 --8<-- "generated/EliasFano-BasicEliasFano-next.pseudo.md"
 

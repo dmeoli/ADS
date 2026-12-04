@@ -2540,7 +2540,7 @@ is the least bound of its pairs at that moment (or it stores that it holds
 none). A reader that loads it with acquire sees that store or a later one.
 Between two operations of $v$ its pairs change only by a thief that claims its
 offer, which removes pairs and therefore does not lower the least bound of
-those left; the pairs that $v$ steals enter by its own pop, which publishes at
+those left; the pairs that $v$ steals enter by a pop of $v$, which publishes at
 its end. Hence the value stored is the least bound after the last operation,
 which is not above the least bound now, and equal to it when no offer has been
 claimed since. $\square$

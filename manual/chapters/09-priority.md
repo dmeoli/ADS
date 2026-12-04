@@ -581,8 +581,8 @@ other and the best of them with the item, $D$ comparisons per level (lines 4 to
 level but the last parent. For such a node we write the $D - 1$ comparisons
 among them as a fixed sequence of selects of the index of the best one, with no
 loop and no test of the end of the vector. The compiler does not unroll that
-loop by itself at `-O2`, and only the last parent, with fewer children, takes
-it. We expect it to take somewhat fewer instructions per level than the walk of
+loop at `-O2`, and only the last parent, with fewer children, takes it. We
+expect it to take somewhat fewer instructions per level than the walk of
 `boost::heap::d_ary_heap`, which in addition swaps the item at each level. The
 cell `open` of `bench/bestfirst.cpp` (the OPEN list of an A* with lazy
 deletion) compares the two, and `std::priority_queue`, and we leave the counts
