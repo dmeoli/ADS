@@ -222,7 +222,11 @@ class TabulationHash
  /// the 8 tables of 256 random words, from the seed
  explicit TabulationHash( std::uint64_t seed = 1 );
 
- /// the XOR of the words of the 8 bytes of \f$ x \f$
+ /// the XOR of the words of the 8 bytes of \f$ x \f$; for
+ /// \f$ x < 2^{32} \f$ the words of the 4 high bytes, all zero, are read
+ /// as their XOR kept by the constructor, so that a key of 32 bits costs
+ /// the 4 lookups of the tabulation of 4 bytes of the `LinearHashTable` of
+ /// section 5.2.3 of Morin's book, with the same hash as the 8 lookups
  ///
  /// In pseudocode (the simple tabulation of Carter and Wegman, beyond the
  /// book), \f$ x_0 , \ldots , x_7 \f$ the bytes of \f$ x \f$:
@@ -245,6 +249,7 @@ class TabulationHash
 
  private:
  std::array< std::array< std::uint64_t , 256 > , 8 > f_T;  ///< the tables
+ std::uint64_t f_Z;  ///< \f$ T_4[ 0 ] \oplus \cdots \oplus T_7[ 0 ] \f$
  };
 
 /*--------------------------------------------------------------------------*/

@@ -5756,26 +5756,51 @@ split into the two arrays, so that a file saved in one layout is read in the
 other; its `restoreMapped()` joins the two arrays of the file into its pairs
 in $\Theta( a )$ time, since the pairs are not in the file.
 
+The adjacency matrix and the lists of adjacency of
+[§14.2](14-graph.md#sec-14-2) and [§14.3](14-graph.md#sec-14-3), with the
+visits of [§14.5](14-graph.md#sec-14-5), are compared with the
+`AdjacencyMatrix` and the `AdjacencyLists` of [Morin 2013, chapter
+12](Z-bibliography.md#ref-morin-cpp), with his `bfs()` and his recursive
+`dfs()`, by the part `graphs` of `bench/ods.cpp`
+([§B.6](B-benchmarks.md#sec-B-6)). We expect the visits of ADS to be
+faster, since those of the book copy the neighbors of each node into a new
+`ArrayStack` before they scan them, and the queries of an edge to tie, a
+list being scanned, or a place read, in both ([Table
+B.2](B-benchmarks.md#tab-B-2)). [Table 14.5](14-graph.md#tab-14-5)
+receives the ratios that the campaign measures, and is empty until then.
+
+<span id="tab-14-5"></span>**Table 14.5.** The graphs of ADS against those
+of [Morin 2013](Z-bibliography.md#ref-morin-cpp) (the part `graphs` of
+`bench/ods.cpp`, $n$ nodes and $8 n$ random edges): each cell is the time
+of the class of Morin divided by that of the class of ADS (above 1 when ADS
+is faster), as the range over the sizes $10^3$ and $10^4$ of the campaign,
+written by `bench/ods_report.py`.
+
+| ADS | Morin | add edge | has edge | bfs | dfs |
+|---|---|---|---|---|---|
+| `ListGraph` | `AdjacencyLists` | | | | |
+| `MatrixGraph` | `AdjacencyMatrix` | | | | |
+
 ## 14.16 Exercises {#sec-14-16}
 
 The exercises of [Morin 2013, chapter 12](Z-bibliography.md#ref-morin-cpp)
 use the unoriented graph of [Figure 14.18](14-graph.md#fig-14-18) (the
 Petersen graph). Its lists of adjacency, in increasing order, are those of
-[Table 14.5](14-graph.md#tab-14-5). Its adjacency matrix has a 1 in the
+[Table 14.6](14-graph.md#tab-14-6). Its adjacency matrix has a 1 in the
 row $u$ at the three columns of the list of $u$ and 0 elsewhere, and is
-symmetric since the graph is unoriented; [Table 14.6](14-graph.md#tab-14-6)
+symmetric since the graph is unoriented; [Table 14.7](14-graph.md#tab-14-7)
 is the matrix of incidence that `incidence()` gives.
 
 ![Figure 14.18. The unoriented graph (the Petersen graph) of the exercises of Morin's chapter 12, with its lists in increasing order: the visits in breadth and in depth from 0, the edges of their trees in violet and the order of the visit below each.](../figures/graph-petersen.svg){#fig-14-18}
 
-<span id="tab-14-5"></span>**Table 14.5.** The lists of adjacency of the
+<span id="tab-14-6"></span>**Table 14.6.** The lists of adjacency of the
 graph of [Figure 14.18](14-graph.md#fig-14-18).
 
 | $u$ | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | $\mathrm{adj}( u )$ | 2, 3, 5 | 3, 4, 6 | 0, 4, 7 | 0, 1, 8 | 1, 2, 9 | 0, 6, 9 | 1, 5, 7 | 2, 6, 8 | 3, 7, 9 | 4, 5, 8 |
 
-<span id="tab-14-6"></span>**Table 14.6.** The matrix of incidence of the
+<span id="tab-14-7"></span>**Table 14.7.** The matrix of incidence of the
 graph of [Figure 14.18](14-graph.md#fig-14-18) given by `incidence()`, a
 column per edge, met from its smaller end; in the oriented matrix of
 [Morin 2013, exercise 12.2](Z-bibliography.md#ref-morin-cpp) each column

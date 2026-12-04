@@ -1628,6 +1628,16 @@ ADS_TEST( "random-hashing" )
   CHECK( c > 128 && c < 384 );                 // about 256 each
  CHECK( T( 0 ) == TabulationHash( 3 )( 0 ) );  // the same seed
  CHECK( T( 0 ) != TabulationHash( 4 )( 0 ) && T( 0 ) != T( ~0ULL ) );
+ // the keys below 2^32 skip the 4 high bytes with the same hash: in the
+ // simple tabulation two keys with disjoint bytes have
+ // T( x | y ) = T( x ) ^ T( y ) ^ T( 0 ), across the two paths too
+ for( const std::uint64_t x :
+      { 0ULL , 1ULL , 0xFFULL , 0x12345678ULL , 0xFFFFFFFFULL } )
+  for( const std::uint64_t y :
+       { 0x100000000ULL , 0xAB00000000ULL , 0xFF00000000000000ULL ,
+	 0xFFFFFFFF00000000ULL } )
+   CHECK( T( x | y ) == ( T( x ) ^ T( y ) ^ T( 0 ) ) );
+ CHECK( T( 0xFFFFFFFFULL ) != T( 0x1FFFFFFFFULL ) );
  }
 
 // one producer and one consumer on real threads: the items in order, none

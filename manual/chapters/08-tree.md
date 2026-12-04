@@ -7193,9 +7193,15 @@ the adaptor as a `mutable` member, so that the constant `find()` of a
 `USet` still splays and keeps the amortized bound of
 [§8.8](08-tree.md#sec-8-8). [Table 8.10](08-tree.md#tab-8-10)
 collects the trees, the invariant by which each one keeps its height, and
-the costs of their operations; the comparison of their running times
-belongs to the campaign of benchmarks of Appendix B (exercise 9.14 of
-Morin, `bench/ssets.cpp`), and we do not anticipate it here.
+the costs of their operations. Their running times are compared, with
+those of the sorted sets of [Morin 2013](Z-bibliography.md#ref-morin-cpp),
+by the experiment of his exercise 9.14 (`bench/ssets.cpp`), on the cases,
+with the patches of his code and with the outcome expected for each pair,
+of [§B.6](B-benchmarks.md#sec-B-6) and [Table B.2](B-benchmarks.md#tab-B-2);
+[Table 8.11](08-tree.md#tab-8-11) receives the ratios that the campaign
+measures, for the trees of this chapter, the skip list and the tries of
+chapter 7 and the B-tree on blocks of [§23.3](23-external.md#sec-23-3), and
+is empty until then.
 
 <span id="tab-8-10"></span>**Table 8.10.** The search trees of
 the chapter as sorted sets: the invariant that bounds the height, the
@@ -7219,6 +7225,26 @@ degree of a B-tree, $r$ the distance in rank from a finger.
 | `LeftLeaningRedBlackTree` | [8.10](08-tree.md#sec-8-10) | a 2-4 tree, left-leaning | $\le 2 \log_2( n + 1 )$ | $O( \log n )$, $O( 1 )$ amortized restructuring | `absorb()` |
 | `BTree`, `BPlusTree`, `BTreeMap` | [8.11](08-tree.md#sec-8-11) | node fill, leaves at one depth | $\le \log_t \frac{ n + 1 }{ 2 }$ for `BTree`, [Lemma 8.78](08-tree.md#lem-8-78) and [§8.11.3](08-tree.md#sec-8-11-3) for the others | $O( t \log_t n )$ | intervals; `rank()`, `select()` in `BTreeMap` |
 | `JoinAVLTree`, `JoinRedBlackTree`, `WeightBalancedTree`, `JoinTreap` | [8.12](08-tree.md#sec-8-12) | that of the scheme | $O( \log n )$ | $O( \log n )$ | split, join, set operations in parallel, augmentation |
+
+<span id="tab-8-11"></span>**Table 8.11.** The sorted sets of ADS
+against those of [Morin 2013](Z-bibliography.md#ref-morin-cpp)
+(`bench/ssets.cpp`, keys of 31 bits): each cell is the time of the class of
+Morin divided by that of the class of ADS (above 1 when ADS is faster), as
+the range over the sizes $10^5$ and $10^6$ of the campaign, written by
+`bench/ods_report.py`; a dash marks a case that the pair does not run.
+
+| ADS | Morin | insert random | insert sorted | find hit | find(x) miss | remove random | remove sorted | remove sorted down |
+|---|---|---|---|---|---|---|---|---|
+| `SkipList` | `SkiplistSSet` |  |  |  |  |  |  |  |
+| `ScapegoatTree` | `ScapegoatTree1` |  |  |  |  |  |  |  |
+| `Treap` | `Treap1` |  |  |  |  |  |  |  |
+| `LeftLeaningRedBlackTree` | `RedBlackTree1` |  |  |  |  |  |  |  |
+| `BinarySearchTree` | `BinarySearchTree1` |  | — |  |  |  | — | — |
+| `BinaryTrie` | `BinaryTrie1` |  |  |  |  |  |  |  |
+| `XFastTrie` | `XFastTrie1` |  |  |  |  |  |  |  |
+| `YFastTrie` | `YFastTrie` |  |  |  |  |  |  |  |
+| `BTree` | `BTree` |  |  |  |  |  |  |  |
+| `BlockBTree` | `BTree` |  |  |  |  |  |  |  |
 
 ## 8.15 Discussion and references {#sec-8-15}
 

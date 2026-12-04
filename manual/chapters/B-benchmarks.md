@@ -21,7 +21,7 @@ enters a benchmark.
 
 ## B.1 The programs {#sec-B-1}
 
-There are 47 programs of timing in `bench/`, one per family of structures or of
+There are 48 programs of timing in `bench/`, one per family of structures or of
 algorithms, each a file `bench/<name>.cpp` built as `bench-<name>` (by `make
 bench`, or with the CMake option `-DADS_BENCHMARKS=ON`, which builds all of
 them but `compression`, `succinct` and `mpi`). Each program states in its
@@ -91,6 +91,7 @@ program), and the chapter where its comparison belongs.
 | `mpi` | the sort and the mailbox over the processes of MPI | none (the scaling over $P$) | [§26.6](26-distributed.md#sec-26-6) |
 | `multi` | search of many patterns at once | `std::string_view::find()`, (Vectorscan) | [§15.9](15-string.md#sec-15-9) |
 | `numeric` | gcd, modular powers, primality, factorization, generators, deviates, shuffles, alias tables, sampling | `std`, Boost, (GMP, hurchalla, PCG, Random123) | [§17.11](17-numeric.md#sec-17-11) |
+| `ods` | the lists, hash tables, heaps, sorts and graphs of Open Data Structures, each class of Morin's book next to the class of ADS of its interface | `std::deque`, `std::vector`, `std::unordered_set`, `std::priority_queue`, `std::sort`, (the code of Morin) | [2](02-sequence.md#ch-2), [4](04-queue.md#ch-4), [7](07-dictionary.md#ch-7), [9](09-priority.md#ch-9), [12](12-sort.md#ch-12), [14](14-graph.md#ch-14), [§B.6](B-benchmarks.md#sec-B-6) |
 | `ordered` | ordered dictionaries and sorted sets (the packed memory arrays): insertions, lookups, lower bounds, removals, scans | `std::map`, `std::set`, `boost::container::flat_map`, Boost.Intrusive trees, (Abseil and tlx B-trees, CPMA of its authors) | [8](08-tree.md#ch-8), [§6.11](06-search.md#sec-6-11) |
 | `parallel` | parallel sorts, patterns, primitives on sequences, merges, sparse products (rows of equal lengths and from a power law, by whole rows and on the merge path) and dense products, graphs, blocks and cut nodes, shortest paths, succinct builds, suffix and LCP arrays, concurrent tables, ordered maps and queues, branch and bound, on $t$ threads | GNU parallel mode, OpenMP, Boost, (oneTBB, `std::execution` on oneTBB, IPS4o, ParlayLib, libsais on OpenMP, FastFlow, tlx, GAP benchmark suite, FAST-BCC, Eigen, OpenBLAS, sdsl-lite, libcuckoo, growt, BTreeOLC, MultiQueue, k-LSM, SprayList) | [§25.16](25-parallel.md#sec-25-16) |
 | `positions` | indices from the addresses of objects to their positions, and the index that follows an `ObservableArray` of the objects as its observer | `std::unordered_map`, `FlatHashTable`, `boost::unordered_flat_map`, the renumbering by hand | [7](07-dictionary.md#ch-7) |
@@ -103,7 +104,7 @@ program), and the chapter where its comparison belongs.
 | `sets` | intersections of sorted lists, union-find, boolean vectors, compressed bitmaps (`RoaringBitmap` also on the engine of CRoaring) | `std::set_intersection`, `boost::disjoint_sets`, `boost::dynamic_bitset`, (SIMD intersections of Lemire et al., CRoaring) | [§10.6](10-set.md#sec-10-6), [§10.13](10-set.md#sec-10-13), [§11.6](11-mfset.md#sec-11-6) |
 | `sort` | sorts of integers, doubles, strings and records in six patterns | `std::sort`, `std::stable_sort`, Boost.Sort, (IPS4o, IPS2Ra, x86-simd-sort, ska_sort, fluxsort, crumsort, quadsort, vqsort) | [§12.15](12-sort.md#sec-12-15) |
 | `sparse` | sparse products by a vector and transposition | the orthogonal lists of the book, (Eigen) | [§17.11](17-numeric.md#sec-17-11) |
-| `ssets` | the sorted sets of Open Data Structures (exercise 9.14 of Morin's book) | `std::set`, (the code of Morin) | [7](07-dictionary.md#ch-7), [8](08-tree.md#ch-8), [§B.6](B-benchmarks.md#sec-B-6) |
+| `ssets` | the sorted sets of Open Data Structures (exercise 9.14 of Morin's book), with the tries and the B-trees | `std::set`, (the code of Morin) | [7](07-dictionary.md#ch-7), [8](08-tree.md#ch-8), [23](23-external.md#ch-23), [§B.6](B-benchmarks.md#sec-B-6) |
 | `stringdicts` | static dictionaries of strings by rank and by prefix | sorted `std::string`, (HAT-trie, marisa-trie, tx-trie, path-decomposed tries) | [7](07-dictionary.md#ch-7), [§15.9](15-string.md#sec-15-9) |
 | `succinct` | rank and select, compressed bit vectors, Elias-Fano, balanced parentheses, wavelet structures, directly addressable codes, space | (sdsl-lite, sux, pasta, succinct) | [§22.13](22-succinct.md#sec-22-13) |
 | `suffix` | suffix arrays and LCP arrays | the constructions of the textbook, (libsais, libdivsufsort) | [§15.9](15-string.md#sec-15-9) |
@@ -120,7 +121,9 @@ with GMP, OpenBLAS or LZ4 in the summary ([§B.7](B-benchmarks.md#sec-B-7)),
 since they are the fallback of a backend or the code of the book, and the
 structures of ADS that the summary pairs with GMP and with OpenBLAS are the
 ones built on them. Also, `external` takes as
-its first argument the part to run (`merge`, `book` or `sampling`).
+its first argument the part to run (`merge`, `book` or `sampling`), and
+`ods` takes its part (`lists`, `hash`, `heaps`, `sort` or `graphs`)
+anywhere among its arguments, all of them when none is given.
 Finally, `mpi` is not among the programs of `make bench`: one builds it
 with `mpicxx` (the variable `MPICXX`) by `make build-make/bench-mpi` and
 runs it by `mpirun` on $P$ processes, and with `-m` it measures the
@@ -206,7 +209,11 @@ of its structures against each other or against the standard library.
 For instance, `sort` and `parallel` give $-1$ to a sort that leaves a
 copy out of order (and `parallel` also to any result that differs from
 the sequential one), while `joins` does the same with a result that
-differs from that of `std::map`. Similarly, `graphs` runs the same
+differs from that of `std::map`, and `ssets` and `ods` with a run that
+leaves a structure different from what the standard library leaves, by
+`checked( prepare , work , check , r , ops )`, which calls `check()` on
+what each run left, out of the clock ([§B.6.2](B-benchmarks.md#sec-B-6-2)).
+Similarly, `graphs` runs the same
 algorithm on three families of structures, and it stops when they differ
 in the counts of the nodes extracted, of the arcs examined or of the
 decreases of a priority.
@@ -387,65 +394,298 @@ It leaves out the lines of the benchmarks named `<name>:count`, with which
 that have no A/A row. Finally, `bench/summary.py` turns the two
 files into the summary of [Table B.3](B-benchmarks.md#tab-B-3).
 
-Three programs are not in `run.sh`, and we run them by hand in the same
-conditions: `ssets` and `hashattack` ([§B.6](B-benchmarks.md#sec-B-6)),
-and `mpi`, as `mpirun -np <P> build-make/bench-mpi [-t <threads>] [-m]`
-on 1, 2, 4, and so on processes. Their lines have the same form, and they
-are appended to the file of the campaign, with `taskset` on the same
-core for the first two.
+Two programs are not in `run.sh`, and we run them by hand in the same
+conditions: `hashattack` ([§B.6.5](B-benchmarks.md#sec-B-6-5)), and `mpi`,
+as `mpirun -np <P> build-make/bench-mpi [-t <threads>] [-m]` on 1, 2, 4,
+and so on processes. Their lines have the same form, and they are appended
+to the file of the campaign, with `taskset` on the same core for the
+first one. The comparison with the code of Morin's book, by `ssets` and
+`ods`, is in `run.sh`, and it needs the sources of the book patched as
+[§B.6.1](B-benchmarks.md#sec-B-6-1) states and given to `make bench` as
+`ODS=<dir>`.
 
 ## B.6 The comparison with Morin's code {#sec-B-6}
 
 For the structures of [Morin 2013](Z-bibliography.md#ref-morin-cpp), ADS
-has the code of the book to compare with. Several headers claim to be
-faster than it, each in a paragraph "Where it is meant to be faster than
-the ... of Morin, for the benchmarks to check". In particular, `ssets` is
-the experiment of exercise 9.14 of Morin's book. It runs the sorted sets
-of ADS (the skip list, the scapegoat tree in three variants, the treap
-with its hashed and finger forms, the randomized search tree, the
-left-leaning Red-Black tree, the trees of partial rebuilding, the
-Red-Black tree and the AVL tree) against `std::set`. Built with
-`ODS=<dir>`, the C++ sources of the book (`ODS_DIR` with CMake), it also
-runs `SkiplistSSet`, `ScapegoatTree1`, `Treap1` and `RedBlackTree1` of
-Morin. Its keys are $n$ distinct random integers of 31 bits, which the
-sets of Morin hold by themselves, and those of ADS with a value of 4 bytes
-each.
+has the code of the book to compare with. Several of its headers claim to
+be faster than that code (in a paragraph "Where it is meant to be faster
+than the ... of Morin" or "Against Morin's code"), and such reasons become
+results only through a measurement. Two programs make it: `ssets`, the
+experiment of exercise 9.14 of Morin's book extended to every sorted set
+of the book (its tries and its B-tree included), and `ods`, which compares
+the lists, the hash tables, the heaps, the sorts and the graphs. Built with
+`ODS=<dir>` (`ODS_DIR` with CMake), where `<dir>` is the folder `cpp/` of
+the sources of the book, each program runs every class of Morin next to
+the class of ADS that realizes the same interface. Without it, they run
+only ADS and the standard library. We now describe the code compared, the
+cells, the outcome that we expect from the code, and where the campaign
+writes its results.
 
-Its cases are those of the exercise: $n$ insertions in random and in
-increasing order, $n$ searches of present keys, $n$ searches of the least
-key not smaller than an absent one, and the removal of all the keys in
-random, increasing and decreasing order. We remark that the code of the
-book has two defects, which the comment of the program records, and which
-the campaign must patch before it runs. First, the constructor of its
-`ScapegoatTree` leaves the bound $q$ uninitialized; hence a tree may
-rebuild at random or climb past its root. Second, its `SkiplistSSet`
-frees with `delete` the nodes that it allocates with `malloc`. Both
-defects crashed runs of 2000 keys. Hence the campaign tests the claims of
-[Table B.2](B-benchmarks.md#tab-B-2), each against the class of Morin
-that the header names.
+### B.6.1 The code of the book {#sec-B-6-1}
 
-<span id="tab-B-2"></span>**Table B.2.** The claims of the headers that
-`ssets` tests against the code of Morin, the class of ADS and that of
-Morin in the same row, and the reasons that each header gives; the
-measured ratios of each case of `ssets` are filled in from the files of
-the campaign.
+We compare with the C++ sources of the repository `patmorin/ods` at its
+commit `9d22c44906dda2017b2ef0c762025bee644b58aa` (8 December 2019), the
+last of its history. The job `bench-ods` of the CI fetches, patches and
+builds it as follows, and the campaign does the same (with the variables of
+the other competitors given to `make bench` as well):
 
-| ADS | Morin | Reasons stated by the header |
-|--------------|----------|------------------------------|
-| `SkipList` | `SkiplistSSet` | levels from `SplitMix64` instead of `rand()`; $\ell$ links per node instead of $\ell + 1$; no comparison repeated across the levels |
-| `ScapegoatTree` | `ScapegoatTree1` | two links per node, the climb on the path kept in a vector; the depth tested against a table of the powers instead of a logarithm; each size counted once (`REUSE`) |
-| `Treap` | `Treap1` | priorities from `SplitMix64`; the insertion rotates on the way back up, with no link to the parent; the sizes cost one addition per level |
-| `LeftLeaningRedBlackTree` | `RedBlackTree1` | the color in a byte; nil a null pointer instead of a sentinel node read at each test of a color |
+    c=9d22c44906dda2017b2ef0c762025bee644b58aa
+    git -C <ods> fetch --depth 1 origin $c && git -C <ods> checkout $c
+    patch -d <ods>/cpp -p1 < bench/ods.patch
+    make bench ODS=<ods>/cpp
 
-Other headers make claims of the same kind, which `ssets` does not test
-since it runs no code of Morin for them: `SkipListSequence` against his
-`SkiplistList`, `BinaryTrie`, `XFastTrie` and `YFastTrie` against his
-tries, and `MeldableHeap` and `DaryHeap` against his heaps. Until a
-program measures them against the code of the book, these claims remain
-reasons why each structure should be faster, rather than results.
+The file `bench/ods.patch` mends the defects that the runs meet, i.e.,
+those that make a cell crash, answer wrongly or fail to compile, and
+nothing else; hence the times should remain those of the code of the book.
+Two of them concern the sorted sets that `ssets` already ran. First, (i)
+the constructor of `ScapegoatTree` leaves the bound $q$ uninitialized, and
+a tree may then rebuild at random or climb past its root; moreover, its
+`remove()` of the last key rebuilds the empty tree, reading the parent of
+a null root. Second, (ii) `SkiplistSSet` frees with `delete` the nodes that
+it allocates with `malloc`, and once a removal has emptied the list, its
+`clear()` (as that of `SkiplistList`) zeroes $h = -1$ links of the sentinel,
+i.e., it calls `memset()` with a negative size. Three defects concern the
+tries. In fact, (iii) `BinaryTrie::remove()` reads the links of the leaf
+after it frees it, and it resets each jump pointer above the cut that
+pointed to the leaf to the neighbor on the wrong side; a later successor
+search may then return a wrong key. Also, (iv) `XFastTrie::remove()` does
+the same, and it removes from the tables of the prefixes the key $w - i$ in
+place of the prefix of the node it deletes, so that a later search may
+follow a pointer to a freed node. Besides, (v) both tries return an
+uninitialized value for a key with no successor.
 
-Similarly, `hashattack` is the experiment of exercise 5.11 of Morin's book: $n$
-integer keys chosen so that a hash table puts most of them in one place,
+Two more concern the external memory: (vi) `BlockStore::placeBlock()` takes a
+free index one past the top of its stack, and does not store the block there.
+In turn, (vii) the B-tree leaves its count of keys and the keys of a new node
+uninitialized. A root with no key may then not give way to its child, and
+`size()` may not find the end of a node, which it takes at the first null key.
+The B-tree also merges a node with a sibling of $B$ keys, where the text of the
+book borrows from it. The merge is not a fault of the answers, but we patch it
+to borrow, as `BlockBTree` does, so that both trees run the algorithm of the
+text. The last three concern `Algorithms.h` and the headers: (viii) `bfs()` and
+`dfs()` leave their marks uninitialized, and (ix) `array::copyOfRange()` copies
+the first $j - i$ items in place of those from $i$, whence `mergeSort()` sorts
+two copies of the first half of its array. Finally, (x) `Algorithms.h` uses
+`ArrayStack` and `BinaryHeap` without including them, `LinearHashTable.h` puts
+`using namespace std` at the global scope of the unit that includes it, and the
+`BDeque` of `SEList.h` calls `size()` of its base without `this->`, which a
+compiler of C++20 does not accept. The `@file` comment of `bench/ods.cpp`
+describes each patch. We remark that the leaks of the code (e.g., the blocks of
+`RootishArrayStack` and the treaps of the y-fast trie) are left as they are,
+since they change neither an answer nor the work timed in a cell.
+
+### B.6.2 The cells {#sec-B-6-2}
+
+Keys are distinct random integers of 31 bits, since the classes of Morin hold
+`int`, and some of them mark an empty place by `INT_MIN` or by 0. The classes
+of ADS hold the same keys (its maps with a value of 4 bytes). A class of Morin
+is held by a `std::unique_ptr`, since his classes cannot be copied safely, and
+it is called through the pointer, as a program that uses it would usually do.
+Its virtual `add()` and `remove()` (in `ArrayStack`, `ArrayDeque`,
+`DualArrayDeque`, `RootishArrayStack`, `DLList` and `ArrayQueue`) then cost an
+indirect call, which we count as part of the code compared.
+
+After each run, and out of the clock, a program compares what the run left
+with what the same operations leave in the standard library. Thus it
+checks the items and their order for the lists, the size for the tables,
+the order of the minima removed for the heaps and the sorted keys for the
+sorts. For the sorted sets it checks the answers of the searches, and for
+the graphs the nodes reached by the visits of ADS (those of Morin return
+no result). A cell whose check fails in any run prints $-1$, by `checked(
+prepare , work , check , r , ops )` of `bench/Bench.h`, and fails the job
+of the CI.
+
+In `ssets` the cases are those of the exercise. These are $n$ insertions in
+random and in increasing order, $n$ searches of present keys, $n$ searches
+of the least key not smaller than an absent one, and the removal of all
+the keys in random, increasing and decreasing order. Both binary search
+trees, with no balance, would take $\Theta( n^2 )$ time in the cases in
+order, and run the other four only. The B-trees have nodes of about the
+same size, at most 31 keys in `BTree` (minimum degree $t = 16$) and in
+`BlockBTree` ($B = 16$), and at most 32 in the `BTree` of Morin (his
+$b = 32$, which his constructor makes 33).
+
+In `ods`, the part `lists` makes $n$ additions at the back and at the
+front of an empty list, $n$ removals from the back and from the front of a
+list of $n$, gets and sets at random ranks, and additions and removals at
+random ranks. Each list runs those cases that its interface has in time
+$o( n )$ amortized (the stacks have none at the front, and `ArrayQueue`
+and `SLList` only those at the ends). A get or a set is one of $n$
+operations, or of $\min( n , 1024 )$ where it takes linear time, i.e., in
+`DLList`, `List` and the two `SEList`s (whose blocks have $b + 1 = 64$
+places). An addition or a removal at a random rank is one of $\min( n ,
+1024 )$. Part `hash` makes $n$ insertions into an empty table, $n$
+searches of present keys and $n$ of absent ones, and $n$ removals in
+random order. Part `heaps` makes $n$ insertions into an empty heap, $n$
+removals of the minimum, and $n$ operations of the hold model (the minimum
+removed and inserted again with a random increment below $2^{20}$). Part
+`sort` sorts $n$ keys of 31 bits and $n$ keys below $n$, the counting sorts
+the latter only. Last, part `graphs` inserts $8 n$ distinct random edges
+into a directed graph of $n$ nodes, queries $8 n$ edges (half of them
+present), and visits the graph in breadth and in depth from the node 0,
+each visit timed per node and edge.
+
+Then `bench/run.sh` runs `ssets` and `ods` at $10^5$ and $10^6$ keys. Yet,
+the lists run at $10^4$ and $10^5$ items, since their cases at random ranks
+take linear time, and the graphs at $10^3$ and $10^4$ nodes, since their
+adjacency matrices take $n^2$ places. Like the other programs but
+`hashattack` and `ssets`, `ods` runs its first structure twice, the second
+time as A/A ([§B.3](B-benchmarks.md#sec-B-3)).
+
+### B.6.3 The outcome expected {#sec-B-6-3}
+
+We read the code of each class of Morin and of its counterpart in ADS. [Table
+B.2](B-benchmarks.md#tab-B-2) gives, for each pair, the outcome that we expect
+from the campaign and its reason, i.e., the difference of work that should
+decide the comparison when the asymptotic costs are the same. Most reasons are
+of three kinds. One is the allocations, e.g., a call of the allocator per item
+or per level against a pool, a buffer or memory moved. Another is the layout,
+i.e., the lines of the cache that a step touches. The third is the work of an
+access (a division, a square root or an indirect call, against a mask, a
+comparison or a direct call). Two of them can be counted exactly, as follows.
+
+<span id="lem-B-1"></span>**Lemma B.1.** *On an array of $n \ge 1$ items,
+the `mergeSort()` of `Algorithms.h` makes $4 ( n - 1 )$ allocations, of
+which $2 ( n - 1 )$ are arrays holding at most $n \lceil \log_2 n \rceil$
+items in total, while the `mergeSort()` of ADS makes one allocation, a
+buffer of $n$ items.*
+
+*Proof.* A call on an array of one item returns at once. A call on an
+array of $\ell \ge 2$ items constructs two empty arrays (two allocations of
+`new T[ 0 ]`), and fills them by `copyOfRange()`, which allocates the two
+halves, of $\lfloor \ell / 2 \rfloor$ and $\lceil \ell / 2 \rceil$ items;
+hence it makes four allocations. The calls form a binary tree whose $n$
+leaves are the calls on one item, and whose internal nodes have two
+children each. Hence there are $n - 1$ calls of the second kind, and $4 ( n -
+1 )$ allocations. The halves made at one depth of the tree are
+disjoint parts of the array, and hold at most $n$ items. Since the length
+at depth $k$ is at most $\lceil n / 2^k \rceil$, the internal calls lie at
+the depths below $\lceil \log_2 n \rceil$, which bounds the total by $n
+\lceil \log_2 n \rceil$. In ADS, `mergeSort()` allocates its buffer $B$ of
+$n$ items once, before its recursion, which merges between the array and
+$B$ (cf. `sort/impl/MergeSort.tpp`). $\square$
+
+<span id="lem-B-2"></span>**Lemma B.2.** *Over $n \ge 2$ insertions of
+distinct keys into an empty table, the resizes of the `ChainedHashTable`
+of Morin allocate fewer than $4 n + \log_2 n$ arrays, besides the growth of
+each list, and the `ChainedHashTable` of ADS with the loads 1 and $1 / 3$
+allocates fewer than $3 n + \log_2 n$ cells, besides one vector per
+rebuild.*
+
+*Proof.* The table of Morin starts with 2 lists. An insertion that finds as
+many keys as lists, $n' = m$, resizes it to the least power of 2 larger than
+$n'$, i.e., to $2 m$ lists, and a resize to $m$ lists allocates the table and
+one array of one place for each of its lists, $m + 1$ arrays in all. The sizes
+after the resizes are therefore $4 , 8 , \ldots , M$, where the last resize
+happened with $M / 2 \le n$ keys, and therefore the arrays allocated number
+$\sum ( m + 1 ) = 2 M - 4 + \log_2 M - 1 \le 4 n - 4 + \log_2 n$. The table of
+ADS starts with 2 lists too. Each insertion allocates the cell of its pair, and
+one that leaves $m + 1$ keys on $m$ lists rebuilds the table on $2 m$ lists,
+re-inserting each of the $m + 1$ pairs into a new cell (cf.
+`ChainedHashTable.tpp`). These rebuilds happen at $m = 2 , 4 , \ldots , M'$
+with $M' + 1 \le n$, and they allocate $\sum ( m + 1 ) = 2 M' - 2 + \log_2 M' <
+2 n + \log_2 n - 2$ cells, to which the $n$ cells of the insertions add.
+$\square$
+
+Thus both tables allocate $\Theta( n )$ times over $n$ insertions, and we
+expect them to tie on the insertions, possibly with an edge to the table of
+ADS, which allocates somewhat less. A rebuild that relinked the cells,
+instead of copying them, would save the $2 n$ cells of the rebuilds of
+ADS. However, it would leave in each list an order of the keys other than
+the one that the tests of chapter 7 fix; we leave it to the campaign to
+show whether the difference matters at all. By [Lemma
+B.1](B-benchmarks.md#lem-B-1), instead, the `mergeSort()` of the book makes
+about four calls of the allocator per item, where that of ADS makes one in
+all, and the difference should be rather clear there.
+
+We expect ADS to be slower where its structure does more than the book
+requires, by design. For instance, `OpenHashTable` chooses its probing at run
+time and keeps in each place a key, a value and a state, where
+`LinearHashTable` keeps the key alone in an array of `int`. Similarly,
+`BlockBTree` copies a block at each read and at each write, which is how it
+counts the I/Os of the model of [§23.1](23-external.md#sec-23-1), while the
+B-tree of Morin keeps pointers to its nodes in its store. ADS uses
+`FlatHashTable` ([§7.6](07-dictionary.md#sec-7-6)) where the speed of a
+table "counts", and we also compare it with `LinearHashTable`; its B-tree of
+the main memory is `BTree`. As for the hashing, the tabulation of Morin
+reads 4 tables for his keys of 32 bits, and `TabulationHash` reads 4 of its
+8 tables for a key below $2^{32}$ (cf. [§7.3.4](07-dictionary.md#sec-7-3-4));
+the two should therefore cost about the same.
+
+<span id="tab-B-2"></span>**Table B.2.** The pairs of `ssets` and `ods`:
+the class of ADS, the class of Morin of the same interface, the outcome
+that we expect for ADS (faster, slower, or a tie within the A/A noise),
+which only the campaign can confirm, and its reason, from the code of both;
+the measured ratios go in the tables of the chapters named in
+[§B.6.4](B-benchmarks.md#sec-B-6-4).
+
+| ADS | Morin | Expected for ADS | Reason |
+|------|-------|------|--------|
+| `ArraySequence` | `ArrayStack` | likely faster at the back and at random ranks, probably a tie on gets | shifts by `memmove()` and growth by moving, where his copies item by item through a virtual `add()`; a shrink at a quarter, his at a third |
+| `ArraySequence` | `FastArrayStack` | likely faster at the back, probably a tie elsewhere | both shift by `memmove()` (his `std::copy()`), but his `add()` and `remove()` are virtual |
+| `RingDeque` | `ArrayQueue`, `ArrayDeque` | likely faster | a rank reduced by a mask, his by `%`, a division, at every access; a growth by `memcpy()`; no shrink |
+| `DualArrayDeque` | `DualArrayDeque` | likely faster | stacks on `std::vector`, shifted by `memmove()` and balanced in place, his `ArrayStack`s copied item by item |
+| `RootishArrayStack` | `RootishArrayStack` | likely faster on shifts and growth, probably a tie on gets | his shift costs two square roots per item moved (a `get()` and a `set()`); blocks of raw memory, his built by `new T[]` |
+| `SEList` | `SEList` | likely faster at the ends, probably a tie at random ranks | blocks of raw places, a rank reduced by a comparison, his by `%`; no spread or gather at the ends; the walk dominates in the middle |
+| `SkipListSequence` | `SkiplistList` | likely faster | a link and its width in one line, his node three blocks; levels from `SplitMix64`, his from `rand()` |
+| `SinglyList` | `SLList` | likely faster | cells from a pool, his a `new` and a `delete` each |
+| `List` | `DLList` | likely faster at the ends, probably a tie at random ranks | cells from a pool, next to each other; the walk dominates in the middle |
+| `ChainedHashTable` | `ChainedHashTable` | probably a tie | [Lemma B.2](B-benchmarks.md#lem-B-2); his lists are arrays of `int`, those of ADS linked cells of pairs |
+| `OpenHashTable` | `LinearHashTable` | likely slower on searches | the probing chosen at run time, places of a key, a value and a state, his of an `int` |
+| `FlatHashTable` | `LinearHashTable` | likely faster | fingerprints of 15 places compared at once, about one line per search |
+| `SkipList` | `SkiplistSSet` | likely faster | levels from `SplitMix64`, his from `rand()`; $\ell$ links per node, his $\ell + 1$; no comparison repeated across the levels |
+| `ScapegoatTree` | `ScapegoatTree1` | likely faster | two links per node, the depth tested against a table of powers, each size counted once |
+| `Treap` | `Treap1` | likely faster | priorities from `SplitMix64`; rotations on the way back up, with no link to the parent |
+| `LeftLeaningRedBlackTree` | `RedBlackTree1` | likely faster | the color in a byte; nil a null pointer, his a sentinel node read at each test |
+| `BinarySearchTree` | `BinarySearchTree1` | probably a tie | the same tree with no balance |
+| `BinaryTrie` | `BinaryTrie1` | likely faster | nodes from a pool, made one after another next to each other |
+| `XFastTrie` | `XFastTrie1` | likely faster | tables of fingerprints, his `LinearHashTable` of pairs compared whole |
+| `YFastTrie` | `YFastTrie` | likely faster | the x-fast trie above; the coin from `SplitMix64`, his from `rand()` |
+| `BTree` | `BTree` | likely faster | his nodes reached through the store (a pointer read from an `ArrayStack` per step), their keys and children in two arrays of their own, a null key tested at each step of the binary search |
+| `BlockBTree` | `BTree` | likely slower | a block copied at each read and write, to count the I/Os |
+| `DaryHeap` ($D = 2$, $4$) | `BinaryHeap` | likely faster | a hole moved, one write per level, his a swap; no shrink; for $D = 4$ half the levels |
+| `MeldableHeap` | `MeldableHeap1` | likely faster | the merge a loop, his a recursion; 64 coins per word of `SplitMix64`, his a `rand()` per coin |
+| `mergeSort()` | `mergeSort()` | likely faster | [Lemma B.1](B-benchmarks.md#lem-B-1) |
+| `quickSort()` | `quickSort()` | probably a tie | one partition per level in both (his three-way around a random pivot) |
+| `heapsort()` | `heapSort()` | probably a tie | the binary heap in place in both (his then reversed) |
+| `countingSort()` | `countingSort()` | probably a tie | the same two passes over the keys and the counts |
+| `radixSort()` | `radixSort()` | likely faster | the bytes where all keys agree skipped, one buffer; his four passes, two arrays allocated by each |
+| `ListGraph`, `MatrixGraph` | `AdjacencyLists`, `AdjacencyMatrix` | likely faster on visits, probably a tie on queries | his visits copy the neighbors of each node into a new `ArrayStack`; a query scans a list, or reads a place, in both |
+
+### B.6.4 The tables and the figures {#sec-B-6-4}
+
+The measured ratios go in the chapters of the structures, one table per part.
+These are [Table 2.4](02-sequence.md#tab-2-4) for the lists (with the deques of
+chapter 4), [Table 7.4](07-dictionary.md#tab-7-4) for the hash tables, [Table
+8.11](08-tree.md#tab-8-11) for the sorted sets (with the tries of chapter 7 and
+the B-tree of chapter 23), [Table 9.2](09-priority.md#tab-9-2) for the heaps,
+[Table 12.6](12-sort.md#tab-12-6) for the sorts and [Table
+14.5](14-graph.md#tab-14-5) for the graphs. In each of them a row is a pair of
+Table B.2 and a column a case. A cell is the ratio of the time of Morin to that
+of ADS (above 1 when ADS is faster), given as the range over the sizes of the
+campaign. A dash marks a case that the pair does not run, and the other cells
+are empty until the campaign, whose files `bench/ods_report.py` turns into
+these tables as they are written:
+
+    python3 bench/ods_report.py results/<run 1>.tsv results/<run 2>.tsv \
+            --figures manual/figures
+
+Each cell is the mean of the runs, and a cell marked $-1$ in any run is
+left empty. With `--figures` the script also draws, for each pair, the
+figure `manual/figures/ods-<ADS>-<Morin>.svg` (and `.pdf`), with a panel
+per case and the time per operation against $n$ on logarithmic axes. ADS
+is drawn in the primary violet of the figures of the manual and Morin in
+the complementary ochre, and the campaign adds these figures to the
+chapters next to their tables. Finally, `bench/summary.py` takes the pairs
+of the script as rows of its summary, against the library "Morin" (the
+faster of his classes where two of them face one class of ADS), and the
+comparison thus enters the summary of the campaign as well
+([§B.7](B-benchmarks.md#sec-B-7)).
+
+### B.6.5 The attack on the hash tables {#sec-B-6-5}
+
+The program `hashattack` is the experiment of exercise 5.11 of Morin's book:
+$n$ integer keys chosen so that a hash table puts most of them in one place,
 against $n$ random keys. It searches them in `std::unordered_map`, whose hash
 of an integer is the integer itself taken modulo a prime number $P$ of buckets;
 hence the multiples of $P$ collide after `reserve( n )`. Then it searches them

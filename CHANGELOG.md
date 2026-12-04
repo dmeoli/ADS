@@ -9,6 +9,404 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the benchmark `ods`, the lists, the hash tables, the heaps, the sorts and
+  the graphs of Open Data Structures against the code of Morin's book
+  (`ODS=<dir>` of the makefile, `ODS_DIR` of CMake, the directory `cpp/`
+  of its sources): ArrayStack and FastArrayStack against `ArraySequence`,
+  ArrayQueue and ArrayDeque against `RingDeque`, DualArrayDeque,
+  RootishArrayStack, SEList and SkiplistList against `DualArrayDeque`,
+  `RootishArrayStack`, `SEList` and `SkipListSequence`, SLList against
+  `SinglyList`, DLList against `List`, ChainedHashTable and
+  LinearHashTable against `ChainedHashTable` and `OpenHashTable` (and
+  `FlatHashTable`), BinaryHeap and MeldableHeap against `DaryHeap` and
+  `MeldableHeap`, the sorts of `Algorithms.h` against those of ADS, and
+  AdjacencyMatrix and AdjacencyLists with `bfs()` and `dfs()` against
+  `MatrixGraph` and `ListGraph` with the visits of ADS, each cell checked
+  against the standard library out of the clock; `ssets` runs also the
+  binary search tree, the binary, x-fast and y-fast tries, `BTree` and
+  `BlockBTree` of ADS against BinarySearchTree1, BinaryTrie1, XFastTrie1,
+  YFastTrie and BTree of Morin, checks its searches against `std::set`,
+  and measures the successor searches of `RedBlackTree` and `AVLTree`,
+  which it left out; `bench/ods.patch` mends the defects of the code of
+  the book that the runs meet, the sources are fetched at a fixed commit
+  and patched by the job `bench-ods` of the CI, which runs every cell
+  once on small sizes, `bench/run.sh` runs `ssets` and the five parts of
+  `ods`, `ADS::bench::checked()` gives -1 for a cell whose check fails,
+  and appendix B of the manual, with the sections on the benchmarks of
+  the chapters of the book, gives the cells, the expected outcome of each
+  comparison and the tables and figures that the campaign fills, which
+  `bench/ods_report.py` draws from its file
+- `bfsInsertArcs( ex , g , added , d )` of `ParallelGraph.h`, the
+  distances of a visit in breadth brought up to date after the insertion of
+  arcs, as a warm start that a program opts into and that costs nothing to
+  the visit from scratch: the heads lowered by the arcs added, sorted by
+  their new levels, seed a visit from the top down that lowers, level after
+  level and by compare-and-swaps, the neighbors whose distances fall (the
+  decreases of Ramalingam and Reps with unit weights, in the batch form of
+  Bauer and Wagner), with the work of the arcs out of the nodes lowered,
+  the deletions left to a visit from scratch; the constructor of
+  `ConcurrentUnionFind` whose parents are written by the blocks of a loop
+  that the caller gives, e.g., a parallel one; the test
+  `engineered_parallel.parallel-bfs-insert`, the case `bfs-insert` of
+  `bench-parallel` against the visits from scratch of GAPBS and of ADS, the
+  export in the module `ads.advanced`, section 25.9 and Lemma 25.16 of the
+  manual, and Ligra of Shun and Blelloch and the reachability of Wang,
+  Dong, Gu and Sun in the bibliography
+- the backend of the libraries of Hurchalla (util, modular_arithmetic and
+  factoring, header-only, under the MPL 2.0) for `powMod()` of an odd
+  modulus, `isPrime()` and `factorize()` of `NumberTheory.h`, which go to
+  its `MontgomeryForm`, `is_prime()` and `factorize()` (the factors
+  sorted) with `ADS_WITH_HURCHALLA`, off by default (the option of CMake
+  of the same name, `OFF`, `AUTO` or `ON`, with `HURCHALLA_ROOT` the
+  prefix of the three or the directory of their source trees, the target
+  `ADS::Hurchalla`, the component `Hurchalla` of `find_package(ADS)` and
+  the flags of `ads.pc`; `ADS_WITH_HURCHALLA=1` and `HURCHALLA_ROOT=<dir>`
+  of the makefile, `extlib/makefile-libHurchalla`), the code of ADS
+  remaining the route of the even moduli, of $n = 1$ and of every build
+  without it (and with `ADS_NT_HURCHALLA` defined to 0); the tests of
+  `ch17`, `engineered_numeric` and `contract_numeric` on it in the job
+  `backends` of the CI, by the makefile and by CMake, at the commits of
+  the three that the benchmark `numeric` measures, the README, the theory
+  page of the numeric area and section 17.8 of the manual
+- `SpmvSplit` of `ParallelNumeric.h`, a last argument of the parallel
+  products by a vector of `BasicCsrMatrix` and `SellMatrix`:
+  `SpmvSplit::rows`, the default, keeps the parts of whole rows (or chunks)
+  and the result of the sequential product bit for bit, and
+  `SpmvSplit::merge` is the merge-based product of Merrill and Garland, the
+  merge path of the ends of the rows and of the nonzeros cut into exact
+  shares, a long row split among the threads with a carry added to it after
+  them, so that each part costs at most its share whatever the lengths of
+  the rows, and the rows split are summed in another order; `addLanes()`
+  and `slotRow()` of `SellMatrix`, which split a chunk by its columns; the
+  test `engineered_parallel.parallel-spmv-merge`, the cells
+  `ADS::CsrMatrix merge` and `ADS::SellMatrix merge` of the case spmv of
+  bench-parallel on rows of equal lengths and from a power law, run by the
+  job bench-parallel of the CI, section 25.8 (Algorithm 25.20, Lemma 25.15)
+  and section 17.7 of the manual
+- `BasicRoaringBitmap< E , Policy >` of `set/RoaringBitmap.h`, the Roaring
+  bitmap on the engine `E` with its changes told through the subject policy
+  `Policy` (`RoaringBitmap` is the one with no observer on the default
+  engine, so that its spelling keeps its meaning): `Inserted` by `insert()`
+  and `Erased` by `remove()` only when the set changes, `BulkErased` and
+  `BulkInserted` with the items that leave and come by the new operations
+  in place `unionWith()`, `intersectWith()`, `differenceWith()` and
+  `symmetricDifferenceWith()`, computed only when someone listens,
+  `Cleared` by `clear()` and by a move from the set, and `Rebuilt` by
+  `swap()`; the engines are the containers of ADS, the default, and, with
+  `ADS_ROARING_CROARING` defined to 1 where CRoaring is linked
+  (`ADS_WITH_CROARING`), a bitmap of CRoaring kept by value
+  (`set/impl/CRoaringContainers.h`), behind the same interface; the checks
+  of `test/RoaringChecks.h`, run on the engine of ADS by
+  `ordered.roaring-bitmap` and the new `ordered.roaring-bitmap-events`,
+  and on that of CRoaring by the new
+  `interop_columnar.roaring-engine-croaring`; the cells "ADS::RoaringBitmap
+  on CRoaring" of the part `bitmap` of `bench/sets.cpp`, which the job
+  `bench` of the CI runs on small sizes by CMake and by the makefile; the
+  export in the module `ads.advanced`, section 10.5, appendix C.19 and
+  Table 1.9 of the manual
+- Table 1.7 of the manual, the names whose status differs from the rest of
+  the library: deprecated (`PrefixFilter`, `TinyRankSelect`), on an engine
+  (`RoaringBitmap` on CRoaring, `BigInteger` and `Rational` on GMP,
+  `gemm()` on a CBLAS), frozen with the reference implementation elsewhere
+  (`huffmanCompress()`, `binaryPack()`), and the hazard pointers that will
+  move onto `std::hazard_pointer` (the later tables of chapter 1
+  renumbered); `manual/build/structmap.py` lists in Table 1.5 the aliases
+  of a class of `ADS::detail` of the same header, marked "(deprecated)"
+  when the alias is
+- `Channel` and `channel( s1 , ... , sk )` of `Modification.h`, a batch of
+  RAII over several structures: at its close the outermost batch of each
+  structure sends its net effect, in the order of the structures, and each
+  observer gets one `group_begin()` and one `group_end()` around all its
+  events of the channel, however many of the structures it observes (the
+  observers told apart by their addresses, static and dynamic alike); a
+  channel or a batch inside a channel only counts, an exception in its
+  scope abandons every batch as `Batch` does, one thrown by an observer at
+  the close abandons the batches not yet closed and ends the groups begun,
+  and over structures with `NoObservers` only it holds nothing and does nothing
+  (`silent`); the test `engineered_modification.mod-channel`, a channel over
+  the three `ObservedMap`s of `MinCostFlowObserver` in
+  `engineered_lemon.lemon-warm-observers` and in the benchmark `reopt`,
+  the cell `modifications channel`, the export in the module
+  `ads.advanced`, the theory page of the modifications and Lemma 1.16 of
+  section 1.13 of the manual (the later lemmas of chapter 1 renumbered)
+- the benchmark `modifications`, the time of one change of a graph wrapped
+  by `ObservedGraph`, of an `ObservableArray`, of an `IndexedDaryHeap` and
+  of a `DenseHashMap` under `NoObservers`, one static observer, zero, one
+  and four dynamic observers, batches of 16 and 256 changes and a mute,
+  against the plain structure, on random handles and on 64 hot ones, and
+  a channel over three arrays against a batch on each; and
+  the benchmark `reopt`, the solve after each batch of k changes (k = 1, 4,
+  16, ... up to the arcs) of `ShortestPathsObserver`,
+  `SpanningForestObserver`, `MaxFlowObserver` (also on the warm `Preflow`
+  of abLEMON), `Assignment` and `MinCostFlowObserver` on the warm
+  `NetworkSimplex`, on raises, decreases, random values, insertions and
+  erasures of arcs, upper bounds and supplies, with the default recompute
+  policy and with one that never computes from scratch, against the
+  algorithms of ADS from scratch (for the maximum flow, a `FlowNetwork`
+  kept from round to round with its flow set back to zero, as the
+  networks of the other libraries are kept, and one built again at each
+  round) and those of Boost and abLEMON on the same stream of changes,
+  the problems chosen by `ADS_REOPT` (the minimum cost flow on 10^3 and
+  10^4 nodes in `bench/run.sh`), each round checked against the solve
+  from scratch and
+  the outcomes of the queries by cause printed as rows `<name>:count`;
+  both in the makefile, in CMake, in `bench/run.sh` and in a job of the CI
+  that builds them with Boost and abLEMON and runs them on small sizes;
+  `bench/summary.py --crossover`, the table of the least k at which the
+  reoptimization stops paying next to the outcomes of its policy, and the
+  pairs of `reopt` in its summary; the programs in appendix B of the
+  manual, and their use in sections 1.13 and 14.13.4
+- `ADS::LEMON` and `$(ADSLEMONINC)` also build against LEMON 1.3, whose
+  maps call members of `std::allocator` that C++20 removed: where the
+  check of the configuration does not compile, CMake, the makefile and an
+  installed `ADSConfig.cmake` write private copies of the headers named by
+  the rules of `include/ADS/interop/lemon/shim/compat.txt`, whose calls go
+  through `std::allocator_traits`, before LEMON on the include path (and
+  install them for `ads-lemon.pc`), and the job `lemon13` of the CI tests
+  the interoperation on LEMON 1.3.1; abLEMON stays the one recommended,
+  since with LEMON 1.3 the assignment from scratch stays with ADS (there is
+  no `MinCostAssignment`), there is no warm start, whose rules are written
+  on the lines of abLEMON, and an arc whose insertion an observer refused
+  is left in the graph
+- `PackedMemoryArray< K >` and `CompressedPackedMemoryArray< K >`
+  (`search/PackedMemoryArray.h`), the sorted set of the packed memory array
+  of Itai, Konheim and Rodeh with the thresholds of the density of Bender,
+  Demaine and Farach-Colton, the keys of a leaf packed to its left and its
+  head in an array of the heads in the order of Eytzinger, searched with no
+  branch (the SPMA of Wheatman, Burns, Buluç and Xu), and its compressed
+  form, the CPMA of the same authors, whose leaves keep the differences of
+  the keys in the variable-byte code, with `insertBatch()` and
+  `eraseBatch()` on any executor by the merge of the batch into the leaves,
+  the counting of the regions by levels and their redistribution in
+  parallel; the overloads of `encodeVByte()` and `decodeVByte()` on a
+  pointer, for the codes in an array of a fixed size; the tests
+  `ordered.packed-memory-array` and
+  `engineered_parallel.parallel-packed-memory-array`, the cells of the sets
+  in `bench/ordered.cpp` (`std::set`, `absl::btree_set`), with the bytes per
+  key of the packed memory arrays and of `BTreeMap` in the group space, and
+  of the batches in `bench/joins.cpp`, against the CPMA of its authors with
+  `CPMA=<dir>` (the unit `bench/pma_authors.cpp`, compiled with the flags of
+  their makefile, sequential for the point operations of `bench/ordered.cpp`
+  and on ParlayLib for the batches of `bench/joins.cpp`), and section 6.11
+  of the manual (Algorithms 6.21 to 6.23, Lemmas 6.26 to 6.30)
+- `BTreeMap::bytes()`, the bytes of the map and of the blocks of the pools
+  of its nodes
+- `PackedGraph` (`graph/PackedGraph.h`), the F-Graph of Wheatman, Burns,
+  Buluç and Xu, a `DynamicGraph` whose arcs are the keys of one
+  `CompressedPackedMemoryArray` of 64 bits, the adjacent nodes of a node
+  found by one search and read in order, with `insertEdges()` and
+  `deleteEdges()` by batches on any executor; the test
+  `engineered_graph.packed-graph`, its visit in breadth in `bench/graphs.cpp`
+  and section 14.4.4 of the manual
+- `TinyRankSelect` (`BasicTinyRankSelect< L0 >`, with blocks of `L0` =
+  512, 1024 or 2048 bits), the rank and select of 3* of Kurpicz,
+  Rigi-Luperti and Sanders: an entry of 512 bits per superblock of 32
+  blocks, i.e., 0.78125% of the bits for the rank with the default blocks of
+  2048 bits, and a select in constant time in the worst case through a tree
+  of samples of three levels packed at the widths that its values need, a
+  few hundredths of a percent of the bits for each value where the bits are
+  spread evenly; its parallel construction on an executor, its persistence,
+  and its use as the directory of `HuffmanWaveletTree` (whose parallel
+  construction now takes any directory built on an executor); the kernel
+  `detail::lineRank()` on several lines and `detail::lineCount()`; the
+  tests `engineered_succinct.tiny-rank-select` and `tiny-rank-select-large`
+  (on 2^32 + 70 bits), the tiny directories in the tests of the parallel
+  construction, of the persistence and of `succinct_top`, the cells
+  `ADS::TinyRankSelect` and `ADS::TinyRankSelect<1024>` of the benchmark
+  `bitvector` against pasta, sdsl-lite (with the new cell
+  `sdsl::rank_support_v5+mcl`) and sux, and the part of section 22.4 of the
+  manual on it (Algorithm 22.8, Lemmas 22.7 and 22.8)
+- `PtrHash`, the minimal perfect hash function of Groot Koerkamp by pilots of 8
+  bits stored as bytes, placed in parts of the same slots and buckets by
+  decreasing size and, when no pilot below 256 sends a bucket to free slots, by
+  the pilot of the least weighted collisions with the eviction of the buckets
+  it meets, with the linear or the cubic bucket function, the slots beyond n
+  remapped by an array or by an Elias-Fano sequence, `stream()` of a range of
+  keys with the pilot 32 keys ahead prefetched, `prefetch()`, and a constructor
+  that builds the parts on an executor with the same pilots;
+  `ConsensusRecSplit`, the Consensus-RecSplit of Lehmann, Sanders, Walzer and
+  Ziegler, buckets of `K` keys by a minimal `K`-perfect function by thresholds
+  with a `FingerprintPerfectHash` for the keys bumped twice, split by balanced
+  binary trees whose seeds are searched and encoded together by Consensus,
+  about 1.47 bits per key on a million keys at `K` = 4096 and the overhead
+  0.01, with a constructor that searches the chunks of 4194304 keys on an
+  executor with the same seeds; both persistent, in the advanced set and in the
+  module `ads.advanced`; the tests `hashing.ptrhash` and
+  `hashing.consensus-recsplit`, their round trips in
+  `engineered_persistence.persistence-perfect-hash`, the cells of
+  `bench/hashing.cpp` against PTHash, PHOBIC and the code of Consensus-RecSplit
+  of its authors (with the batch queries), the latter fed with the keys
+  finished by `splitmix64()` in the build and in the queries, since it reads
+  its keys of 64 bits as hashes, and section 7.8.4 of the manual (Algorithms
+  7.20 and 7.21, Lemmas 7.30 to 7.32)
+- the sketches of streams, mergeable, persistent (by `store()` and the
+  bridge of cereal) and hashed by `FastHash::hash64()` finished by
+  `splitmix64()`, which consecutive integers need: `UltraLogLog` of Ertl in
+  registers of a byte, whose `estimate()` is the martingale estimator of
+  Ting and Cohen (the historic inverse probability), kept by the insertions
+  that change a register from the exact sum, on a word, of the
+  probabilities that a new item changes each register, unbiased on a sketch
+  built by insertions alone and restarted from the FGRA estimate by a merge
+  that changes the registers (taken from the other sketch by a merge into
+  an empty one, unchanged by a merge that changes no register), and
+  written to the files after the registers (the version 2 of its layout,
+  whose files of the version 1 restart it from the FGRA estimate), with the
+  FGRA estimator of `estimateFGRA()`, kept in $O( 1 )$ time by a tally of
+  the registers, the estimator of maximum likelihood of `estimateML()` by
+  the steps of Newton from a lower bound of its root,
+  `relativeStandardError()` of each of the three (`UltraLogLogEstimator`),
+  the merge and the downsizing to a lower precision;
+  `CountMinSketch`, with the plain and the conservative update, and
+  `CountSketch`, with its estimate of the second moment; `MinHashSketch`,
+  the minwise hashing of one permutation with the optimal densification of
+  Shrivastava; and
+  `parallelSketch()` of `ParallelSketch.h`, which builds any of them on an
+  executor by the merges of the sketches of the blocks of `parallelReduce()`,
+  equal to the sequential one for the sketches whose merge is exact; the
+  tests `sketches`, `engineered_persistence.persistence-sketches` and the
+  sketches in `persistence-cereal`, the part `sketches` of `bench-hashing`
+  against DataSketches 5.3.1 (its HyperLogLog, theta and Count-Min sketches,
+  from the directory `datasketches-cpp` of `HASHING`) and a plain
+  HyperLogLog, with UltraLogLog against the HyperLogLogs both at the same
+  number of registers and at about the same error (half their registers),
+  its three estimators timed in rows of their own, the errors of the
+  distinct items as the mean and the root mean square over 32 streams and
+  the estimates that take no item timed over 1000 calls, and section 10.12
+  of the manual (Lemmas 10.24 to 10.30)
+- the reclamation of the memory of the lock-free structures as policies of
+  their templates [see `concurrent/Reclaim.h`]: the epochs of Fraser
+  (`FraserEpochs< R >`, an attempt to raise the epoch per `R`
+  retirements) in `concurrent/EpochReclaim.h`, and the hazard pointers of
+  Michael in `concurrent/HazardPointer.h`, with the interface of
+  `std::hazard_pointer` of C++26 (`hazard_pointer_obj_base`,
+  `make_hazard_pointer()`, `protect()`, `try_protect()`,
+  `reset_protection()`, `retire()`) on a domain of the program and, as the
+  policy `HazardPointers`, on a domain owned by a structure, under which
+  fewer than `2 H + 64` nodes wait in the bin of each thread, `H` the
+  slots, whatever the threads do; `LockFreeStack`, the stack of Treiber,
+  and `LockFreeQueue`, the queue of Michael and Scott, which take either,
+  `FraserEpochs< 64 >` by default; `LockFreePriorityQueue` takes the epochs
+  as its last parameter, `FraserEpochs< 64 >` by default (with
+  `FraserEpochs<>` its reclamation is the one it had); the tests
+  `engineered_queues.hazard-pointers`, `hazard-pointers-stalled`,
+  `epoch-reclaim`, `lockfree-stack`, `lockfree-stack-threads`,
+  `lockfree-queue`, `lockfree-queue-threads`, `reclaim-races` and
+  `lockfree-pq-policies`, the case `reclaim` of `bench-concurrent` against
+  the queue of Michael and Scott of xenium under its reclamations
+  (`XENIUM=<include dir>` of the makefile) and `boost::lockfree::queue`,
+  and section 24.14 of the manual (Lemmas 24.37 to 24.41)
+- the light-weight codes of the columns of a database in
+  `compression/`: `FastLanes.h`, the bit-packing of vectors of 1024
+  unsigned integers of 8, 16, 32 or 64 bits in the lanes of a virtual
+  register of 1024 bits, in plain C++ that the compiler vectorizes, with
+  the frame of reference, the differences on the unified transposed layout
+  and the runs (Afroozeh and Boncz); `ALP.h`, the lossless compression of
+  `double` and `float` by a decimal exponent and factor per vector, searched
+  on two levels of samples, with its fall back ALP-RD for the values of
+  many digits, bit for bit on NaNs, infinities, -0 and denormals (Afroozeh,
+  Kuffó and Boncz); and `FSST.h`, the static table of up to 255 symbols of
+  1 to 8 bytes built in 5 generations on a sample, and `FSSTColumn`, the
+  strings coded one by one and decoded one by one (Boncz, Neumann and
+  Leis), whose encoder reads the last bytes of a string as one word ended
+  by the terminator of the authors and whose column writes its codes into
+  one buffer, in time linear in the bytes of the strings; the overloads of
+  `fastLanesEncode()`, `alpCompress()`, `binaryPack()` and of their
+  decoders that write into a vector or a span of the caller, and
+  `FSSTColumn::assign()`, which rebuild a code in the room that it already
+  has; the tests `engineered_succinct.fastlanes`, `.alp` and `.fsst`, the
+  cells of `bench/compression.cpp` against the fsst, the ALP and the
+  kernels of FastLanes of their authors, Chimp128, LZ4, Zstandard and the
+  binary packing, all writing into storage made before the timed runs,
+  and section 21.12 of the manual (Lemmas 21.21 to 21.23, Algorithms 21.30
+  to 21.32)
+- `minCostPerfectMatching()` of `PerfectMatching.h`, the perfect matching of
+  least cost of a general graph with integer costs of any sign, on a list of
+  edges or on an unoriented `StaticGraph`, by the primal-dual algorithm of
+  Edmonds in the form of Blossom V of Kolmogorov (the alternating trees kept
+  across the augmentations, each with its own change of the duals, the
+  slacks in pairing heaps per tree and per pair of trees, kept in a list per
+  tree, the changes of the duals by the components of the trees, each found
+  by one visit of its pairs of trees after a visit of the trees with no
+  augmentation, a shrink that gives to the blossom the list of the edges of
+  its outer child with the most of them, and a greedy start), which gives
+  the laminar family of the blossoms and the doubled duals that certify the
+  optimum, or says that the graph has no perfect matching, and the overload
+  `maxWeightMatching( n , E , BlossomVOptions )`, the matching of largest
+  weight by the same algorithm on the graph doubled; `IntrusivePairingHeap`
+  of `PairingHeap.h`, the two-pass pairing heap on the nodes of the caller,
+  with the trees of `PairingHeap` shared by the two classes; the tests
+  `engineered_graph.perfect-matching`,
+  `engineered_lemon.lemon-perfect-matching` and
+  `engineered_search.intrusive-pairing-heap`, the cells `pmatching` of
+  `bench/graphs.cpp` against abLEMON, Boost (ended after the seconds of
+  `ADS_BENCH_TIMEOUT`, as in the cells `wmatching`) and, with
+  `BLOSSOM5=<dir>` (or `BLOSSOM5_DIR`), the code of Kolmogorov built for the
+  comparison, and section 14.11.4 of the manual (Algorithm 14.21, Lemmas
+  14.53 to 14.56)
+- `suffixArray( ex , T )` of `ParallelText.h`, the suffix array of the
+  bytes of a text on the threads of an executor, on integers of 32 or 64
+  bits, by the prefix doubling of Manber and Myers with the discarding of
+  the suffixes already sorted, as in the suffix array of ParlayLib and PBBS:
+  a first round that sorts words of as many codes of the alphabet of the
+  text as fit in 64 bits, then rounds that sort again only the segments of
+  suffixes still tied, by the rank of the suffix h places on, the small
+  segments each on one thread and the large ones on all the threads by the
+  parallel radix sort, with the result of the sequential `suffixArray()`
+  on every executor and 32 bits up to 2^32 - 2 symbols; the battery `sa` of
+  `bench/parallel.cpp` against the suffix array of the examples of
+  ParlayLib and `libsais_omp()` (`LIBSAIS_OMP=<prefix>` of the makefile,
+  `ADS_LIBSAIS_OMP` of CMake), the test
+  `engineered_parallel.parallel-suffix-array`, and the suffix array in
+  section 25.9 of the manual (Algorithm 25.26, Lemma 25.21) and in section
+  15.5.2
+- `ParallelPrimitives.h`, the primitives on sequences of ParlayLib that the
+  patterns of `Executor.h` and the parallel sorts did not give, each with
+  the same result on every executor: `tabulate()`, the packs `pack()`,
+  `packIndex()` and `filter()`, `flatten()`, `histogram()` (by the counts
+  of the blocks, or by atomic increments when the keys are many),
+  `countingSort()`, the stable parallel radix sort from the most
+  significant digit `integerSort()`, the semisort `semisort()` by the radix
+  sort of the hashes of the keys, with `groupByKey()`, `histogramByKey()`
+  and `removeDuplicates()` on it, `randomShuffle()` and
+  `randomPermutation()` by random buckets shuffled by Fisher and Yates, the
+  tokens and the fields of a string `tokens()` and `split()`, and the
+  reduction and the scan by a monoid of `Algebra.h`, `reduceOf()` and
+  `scanOf()`; the packs of the deterministic reservations, of the parallel
+  greedy algorithms, of the visits of graphs and of the stepping are now
+  these; the battery `primitives` of `bench/parallel.cpp` against
+  `parlay::filter`, `histogram_by_index`, `stable_integer_sort`,
+  `group_by_key`, `random_permutation` and `tokens`, the tests
+  `engineered_parallel.parallel-pack-flatten`, `parallel-integer-sort` and
+  `parallel-semisort-shuffle`, and section 25.6 of the manual (Algorithms
+  25.11 to 25.15, Lemmas 25.9 to 25.11)
+- `ConcurrentBTreeMap`, an ordered map shared by threads on the B+-tree
+  with optimistic lock coupling of Leis et al., whose lookups write no
+  shared word and whose modifications lock only the nodes they change, with
+  `insert()`, `assign()`, `erase()`, `find()`, the linearizable
+  `lowerBound()` and `upperBound()` and the ordered `scan()` of a handle per
+  thread, on nodes of a page (4096 bytes by default, 253 pairs of 8 and 8
+  bytes in a leaf) searched by the binary search without branches of
+  Khuong and Morin with the prefetch of the two places of its next probe,
+  the leaves linked in the order of their keys, along which the bounds and
+  the scans pass from a leaf to the next one by the coupling of the
+  versions instead of descending again, the scans copying their pairs in
+  runs of 16 checked before the function of the caller gets them, the
+  erasures merging or evening the nodes left short on their way down, the
+  nodes unlinked reclaimed by a policy of `Reclaim.h` whose guards protect
+  all that an operation reaches (`FraserEpochs< 64 >`, the default, the
+  domain of `EpochReclaim.h`), `Handle::Pin`, which keeps one announce of
+  the epoch over the operations of a handle, and the observers of each
+  handle through the subject policy `P` of `Modification.h` (`Inserted`,
+  `Assigned`, `Erased`, sent once the change is made, and their net effect
+  per key at the end of `ADS::batch()` of the handle, nothing and no code
+  with `NoObservers`, the default); the tests
+  `engineered.concurrent-btree-map`, `-threads`, `-linearizable`, `-scan`
+  and `-observers`, the case omap of `bench-parallel` (the load and the
+  mixes of YCSB, the scans of 1 to 100 pairs, against
+  `tbb::concurrent_map` and the BTreeOLC of Leis et al., `BTREEOLC=<dir>`
+  of the makefile and `ADS_BTREEOLC` of CMake, run by the job
+  bench-parallel of the CI), and section 24.15 of the manual
+  (Lemmas 24.42 to 24.46, Algorithm 24.20)
 - the quotient filters of Pandey et al.: `CountingQuotientFilter`, a
   dynamic filter that counts the copies of its keys in the slots of their
   runs, on the table of the rank-and-select quotient filter (`QuotientTable`,
@@ -235,6 +633,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `TabulationHash` reads the words of the 4 high bytes of a key below
+  2^32, all zero, as their XOR kept by the constructor, so that such a
+  key costs the 4 lookups of the tabulation of 4 bytes of the
+  `LinearHashTable` of Morin's book instead of 8, with the same hash; the
+  test `engineered.random-hashing` checks the two paths against each other
 - the products of `BasicCsrMatrix` and `SellMatrix` by a vector, by whole
   rows and on the merge path, and the loops of `gemm()` add each term by
   `detail::mulAdd()` of `DenseMatrix.h`, i.e., by `std::fma()` where

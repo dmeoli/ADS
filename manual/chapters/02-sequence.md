@@ -2803,6 +2803,34 @@ against Morin's code (the shifts by `memmove()`, the masks of a power of 2,
 the raw places built on insertion, the nodes in one block of memory) are to
 be measured, on an idle machine, by the campaign of appendix B.
 
+The lists of this chapter that have a counterpart in the code of [Morin
+2013](Z-bibliography.md#ref-morin-cpp) are compared with it by the part
+`lists` of `bench/ods.cpp`, on the cases, with the patches of the code of
+the book and with the outcome expected for each pair, of
+[§B.6](B-benchmarks.md#sec-B-6) and [Table B.2](B-benchmarks.md#tab-B-2);
+[Table 2.4](02-sequence.md#tab-2-4) receives the ratios that the campaign
+measures, and is empty until then.
+
+<span id="tab-2-4"></span>**Table 2.4.** The lists of ADS against those
+of [Morin 2013](Z-bibliography.md#ref-morin-cpp) (the part `lists` of
+`bench/ods.cpp`): each cell is the time of the class of Morin divided by
+that of the class of ADS (above 1 when ADS is faster), as the range over
+the sizes $10^4$ and $10^5$ of the campaign, written by
+`bench/ods_report.py`; a dash marks a case that the pair does not run.
+
+| ADS | Morin | add back | remove back | add front | remove front | get random | set random | add random | remove random |
+|---|---|---|---|---|---|---|---|---|---|
+| `ArraySequence` | `ArrayStack` |  |  | — | — |  |  |  |  |
+| `ArraySequence` | `FastArrayStack` |  |  | — | — |  |  |  |  |
+| `RingDeque` | `ArrayQueue` |  | — | — |  | — | — | — | — |
+| `RingDeque` | `ArrayDeque` |  |  |  |  |  |  |  |  |
+| `DualArrayDeque` | `DualArrayDeque` |  |  |  |  |  |  |  |  |
+| `RootishArrayStack` | `RootishArrayStack` |  |  | — | — |  |  |  |  |
+| `SEList` | `SEList` |  |  |  |  |  |  |  |  |
+| `SkipListSequence` | `SkiplistList` |  |  |  |  |  |  |  |  |
+| `SinglyList` | `SLList` |  | — |  |  | — | — | — | — |
+| `List` | `DLList` |  |  |  |  |  |  |  |  |
+
 ## 2.19 Exercises {#sec-2-19}
 
 Each exercise names the test of the library that solves it (run it with
