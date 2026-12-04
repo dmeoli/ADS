@@ -1455,8 +1455,16 @@ the tree beyond the noise of the machine.
 `CsrMatrix` and `SellMatrix`, and the product of dense matrices of `gemm()`, by
 default with the results of the sequential products bit for bit: each entry of
 the output is computed by the same sequential code, with the same order of the
-sums, by one thread. Consider a `CsrMatrix` (or a `BasicCsrMatrix` of any types
-of values and indices) of $m$ rows and $\mathit{nnz}$ nonzeros, with
+sums, by one thread. Each term, moreover, is added by `detail::mulAdd()` of
+`DenseMatrix.h`, i.e., by `std::fma()`, with one rounding, where `<cmath>`
+declares the fused multiply-add as fast as a product and a sum (`FP_FAST_FMA`
+for the doubles, `FP_FAST_FMAF` for the floats), and by a product and a sum
+where it does not. Without it, a compiler that contracts a product and a sum
+into one instruction in some loops and not in others (as g++ does at
+`-march=x86-64-v4`) would round an entry of the parallel loop differently from
+the same entry of the sequential one, and the equality would hold only with the
+contraction turned off. Consider a `CsrMatrix` (or a `BasicCsrMatrix` of any
+types of values and indices) of $m$ rows and $\mathit{nnz}$ nonzeros, with
 $\mathit{start}( i )$ the first nonzero of the row $i$. A row costs its
 nonzeros plus the store of its sum, and therefore the rows before $i$ cost
 
@@ -3460,8 +3468,9 @@ Each exercise names the test of the library that solves it (run it with
    `engineered_parallel.parallel-sort`,
    `engineered_parallel.learned-parallel-sort`.
 10. Multiply a sparse matrix by a vector and two dense matrices in parallel,
-    with the results of the sequential products bit for bit. Test:
-    `engineered_parallel.parallel-numeric`.
+    with the results of the sequential products bit for bit, whatever the
+    contraction of the compiler. Tests: `engineered_parallel.parallel-numeric`,
+    `engineered_parallel.parallel-numeric-fma`.
 11. Visit a graph in breadth in both directions, and label the connected
     components with their least nodes by the sampling of Afforest. Test:
     `engineered_parallel.parallel-graph`.
