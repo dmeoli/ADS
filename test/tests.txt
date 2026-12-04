@@ -543,6 +543,8 @@ hashing  binary-fuse           filtro binary fuse
 hashing  binary-fuse-32        filtro binary fuse su 32 bit
 hashing  cuckoo-filter         filtro cuckoo, inserimenti e rimozioni
 hashing  prefix-filter         filtro prefix, dizionari tascabili e spare
+hashing  counting-quotient-filter filtro a quozienti con contatori
+hashing  vector-quotient-filter filtro a quozienti vettoriale, due blocchi
 hashing  ribbon-filter         filtro Ribbon, eliminazione a bande
 hashing  filters-fingerprint-rate falsi positivi dei filtri statici, 3 sigma
 hashing  minimal-perfect-hash  hash perfetto minimo a piloti
@@ -555,6 +557,7 @@ hashing  bucket-cuckoo-stash   cuckoo a bucket, hash costante e stash
 hashing  grafite-filter        filtro di intervalli Grafite, query correlate
 hashing  bucketing-filter      filtro di intervalli a bucket
 hashing  range-filters-32      filtri di intervalli su chiavi di 32 bit
+hashing  memento-filter        filtro di intervalli Memento, dinamico
 
 # the sketches of streams, beyond the book
 sketches  ultraloglog-estimates  UltraLogLog, martingala, FGRA e massima verosimiglianza
@@ -668,6 +671,8 @@ heaps  heap-priority-queue-pool  heap del libro con gli elementi in un pool
 heaps  linked-heap-pool      heap con puntatori, nodi in un pool
 heaps  pairing-heap          pairing heap a due passate e ausiliario
 heaps  bucket-queue-prefetch prefetch, bytes e cellBytes della coda a bucket
+heaps  working-set-heap      heap con il limite del working set
+heaps  working-set-bound     confronti per giro, working set contro heap d-ario
 hashing  dense-hash-map        mappa hash a vettore denso e indice
 hashing  flat-try-emplace      try_emplace delle mappe piatte
 
@@ -1800,6 +1805,7 @@ engineered_succinct  rans-coder       rANS di ordine 0, quattro stati
 engineered_succinct  rans-corrupted   rANS su flussi troncati e corrotti
 engineered_succinct  direct-access-codes  DACs, larghezze ottime per programma dinamico
 engineered_succinct  lz77-linear      LZ77 senza finestra in tempo lineare
+engineered_succinct  lz-bicriteria    LZ77 bicriterio, tempo con limite di spazio
 engineered_succinct  stream-vbyte     Stream VByte, controllo a parte
 engineered_succinct  tans-coder       tANS di ordine 0, quattro stati
 engineered_succinct  la-vector        LA-vector, rank e select con le rette appresi
@@ -1822,6 +1828,7 @@ engineered_graph  static-graph-arrays le tre schiere di un grafo pesato come CSR
 engineered_graph  static-graph-layouts le due disposizioni degli archi a confronto
 engineered_graph  packed-graph        grafo in un CPMA (F-Graph) contro ListGraph
 engineered_graph  indexed-dary-heap   heap d-ario indicizzato con decrease
+engineered_graph  working-set-dijkstra Dijkstra universale, distanze e Prim uguali
 engineered_graph  union-find          union-find per dimensione o rango
 engineered_graph  book-on-structures  algoritmi del libro su ogni struttura
 engineered_graph  grid-graph          griglia implicita, casi limite e mosse
@@ -1903,6 +1910,7 @@ engineered_parallel  parallel-merge      fusione a più vie, selezione
 engineered_parallel  parallel-packed-memory-array  lotti del PMA e del CPMA su ogni esecutore
 engineered_parallel  parallel-numeric    prodotti sparsi e densi, bit per bit
 engineered_parallel  parallel-numeric-index prodotto CSR con indici int e int64
+engineered_parallel  parallel-numeric-fma prodotti paralleli e sequenziali, bit per bit con FMA
 engineered_parallel  parallel-spmv-merge prodotti sul cammino di fusione
 engineered_parallel  parallel-graph      visita in ampiezza, componenti
 engineered_parallel  parallel-layouts    le due disposizioni degli archi in parallelo
@@ -2068,6 +2076,7 @@ engineered_modification  mod-coalesce-by-key coalescenza per chiave, ricomposta 
 engineered_emitters  emit-heap            eventi dello heap indicizzato
 engineered_emitters  emit-heap-relocated  scambi dello heap su una copia
 engineered_emitters  emit-heap-batch      lotti e silenzi dello heap
+engineered_emitters  emit-working-set-heap eventi dello heap del working set
 engineered_emitters  emit-queues          eventi delle code senza maniglie
 engineered_emitters  emit-queues-records  sequenza esatta degli eventi
 engineered_emitters  emit-queues-batch    lotti di copie per chiave

@@ -322,7 +322,11 @@ class ThreadPool
 where $p = 0$ stands for the hardware threads of the machine, and `spin`
 and `maxSpin` are the least and the most time, in nanoseconds, during
 which an idle thread looks for work before it sleeps (`ThreadPool( p , 0 ,
-0 )` has workers that sleep at once).
+0 )` has workers that sleep at once). A constructor that cannot start one of
+its threads (e.g., when their stacks exceed a limit of the address space)
+stops and joins those it has started, and then throws the exception of
+`std::thread`, so that the caller sees the failure and no thread outlives
+the pool.
 
 <span id="alg-25-2"></span>**Algorithm 25.2.** The `bulk()` of `ThreadPool`:
 a job of tokens on the deques of Chase and Lev.
@@ -1506,8 +1510,16 @@ the tree beyond the noise of the machine.
 `CsrMatrix` and `SellMatrix`, and the product of dense matrices of `gemm()`, by
 default with the results of the sequential products bit for bit: each entry of
 the output is computed by the same sequential code, with the same order of the
-sums, by one thread. Consider a `CsrMatrix` (or a `BasicCsrMatrix` of any types
-of values and indices) of $m$ rows and $\mathit{nnz}$ nonzeros, with
+sums, by one thread. Each term, moreover, is added by `detail::mulAdd()` of
+`DenseMatrix.h`, i.e., by `std::fma()`, with one rounding, where `<cmath>`
+declares the fused multiply-add as fast as a product and a sum (`FP_FAST_FMA`
+for the doubles, `FP_FAST_FMAF` for the floats), and by a product and a sum
+where it does not. Without it, a compiler that contracts a product and a sum
+into one instruction in some loops and not in others (as g++ does at
+`-march=x86-64-v4`) would round an entry of the parallel loop differently from
+the same entry of the sequential one, and the equality would hold only with the
+contraction turned off. Consider a `CsrMatrix` (or a `BasicCsrMatrix` of any
+types of values and indices) of $m$ rows and $\mathit{nnz}$ nonzeros, with
 $\mathit{start}( i )$ the first nonzero of the row $i$. A row costs its
 nonzeros plus the store of its sum, and therefore the rows before $i$ cost $i +
 \mathit{start}( i )$, which grows with $i$. Hence, the rows are cut into $B =
@@ -3481,8 +3493,9 @@ Each exercise names the test of the library that solves it (run it with
    `engineered_parallel.parallel-sort`,
    `engineered_parallel.learned-parallel-sort`.
 10. Multiply a sparse matrix by a vector and two dense matrices in parallel,
-    with the results of the sequential products bit for bit. Test:
-    `engineered_parallel.parallel-numeric`.
+    with the results of the sequential products bit for bit, whatever the
+    contraction of the compiler. Tests: `engineered_parallel.parallel-numeric`,
+    `engineered_parallel.parallel-numeric-fma`.
 11. Visit a graph in breadth in both directions, and label the connected
     components with their least nodes by the sampling of Afforest. Test:
     `engineered_parallel.parallel-graph`.
