@@ -1477,6 +1477,12 @@ priority queues. Also, the other deques of chapter 2 of Morin
 (`DualArrayDeque`, the `Treque` and the deques of blocks) are in [chapter
 2](02-sequence.md#ch-2).
 
+The deques of [§4.5](04-queue.md#sec-4-5) are compared with the
+`ArrayQueue` and the `ArrayDeque` of [Morin 2013,
+§2.3](Z-bibliography.md#ref-morin-cpp) by the part `lists` of
+`bench/ods.cpp` ([§B.6](B-benchmarks.md#sec-B-6)), whose ratios go in the
+rows of `RingDeque` of [Table 2.4](02-sequence.md#tab-2-4).
+
 ## 4.13 Exercises {#sec-4-13}
 
 Each exercise names the test of the library that solves it (run it with

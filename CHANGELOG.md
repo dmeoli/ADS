@@ -185,6 +185,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (under ThreadSanitizer in the job threads) and Propositions 24.1 and 24.2 of
   the manual
 
+- the benchmark `ods`, the lists, the hash tables, the heaps, the sorts and
+  the graphs of Open Data Structures against the code of Morin's book
+  (`ODS=<dir>` of the makefile, `ODS_DIR` of CMake, the directory `cpp/`
+  of its sources): ArrayStack and FastArrayStack against `ArraySequence`,
+  ArrayQueue and ArrayDeque against `RingDeque`, DualArrayDeque,
+  RootishArrayStack, SEList and SkiplistList against `DualArrayDeque`,
+  `RootishArrayStack`, `SEList` and `SkipListSequence`, SLList against
+  `SinglyList`, DLList against `List`, ChainedHashTable and
+  LinearHashTable against `ChainedHashTable` and `OpenHashTable` (and
+  `FlatHashTable`), BinaryHeap and MeldableHeap against `DaryHeap` and
+  `MeldableHeap`, the sorts of `Algorithms.h` against those of ADS, and
+  AdjacencyMatrix and AdjacencyLists with `bfs()` and `dfs()` against
+  `MatrixGraph` and `ListGraph` with the visits of ADS, each cell checked
+  against the standard library out of the clock; `ssets` runs also the
+  binary search tree, the binary, x-fast and y-fast tries, `BTree` and
+  `BlockBTree` of ADS against BinarySearchTree1, BinaryTrie1, XFastTrie1,
+  YFastTrie and BTree of Morin, checks its searches against `std::set`,
+  and measures the successor searches of `RedBlackTree` and `AVLTree`,
+  which it left out; `bench/ods.patch` mends the defects of the code of
+  the book that the runs meet, the sources are fetched at a fixed commit
+  and patched by the job `bench-ods` of the CI, which runs every cell
+  once on small sizes, `bench/run.sh` runs `ssets` and the five parts of
+  `ods`, `ADS::bench::checked()` gives -1 for a cell whose check fails,
+  and appendix B of the manual, with the sections on the benchmarks of
+  the chapters of the book, gives the cells, the expected outcome of each
+  comparison and the tables and figures that the campaign fills, which
+  `bench/ods_report.py` draws from its file
 - `bfsInsertArcs( ex , g , added , d )` of `ParallelGraph.h`, the
   distances of a visit in breadth brought up to date after the insertion of
   arcs, as a warm start that a program opts into and that costs nothing to
@@ -819,6 +846,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nodes kept in place and then put first (the insertions) and last (the
   deletions), with the same net effect as before
 
+- `TabulationHash` reads the words of the 4 high bytes of a key below
+  2^32, all zero, as their XOR kept by the constructor, so that such a
+  key costs the 4 lookups of the tabulation of 4 bytes of the
+  `LinearHashTable` of Morin's book instead of 8, with the same hash; the
+  test `engineered.random-hashing` checks the two paths against each other
 - the products of `BasicCsrMatrix` and `SellMatrix` by a vector, by whole
   rows and on the merge path, and the loops of `gemm()` add each term by
   `detail::mulAdd()` of `DenseMatrix.h`, i.e., by `std::fma()` where

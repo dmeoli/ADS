@@ -2809,6 +2809,32 @@ in [§6.8](06-search.md#sec-6-8), and the merge of $k$ sorted sequences, the
 sequence heap and the heaps on which heapsort rests in
 [Chapter 9](09-priority.md#ch-9).
 
+The sorts of [Morin 2013, chapter 11](Z-bibliography.md#ref-morin-cpp)
+are compared with those of this chapter by the part `sort` of
+`bench/ods.cpp` ([§B.6](B-benchmarks.md#sec-B-6)), on $n$ keys of 31 bits
+and on $n$ keys below $n$, the counting sorts on the latter only. We expect
+`mergeSort()` to be faster than his, which allocates four arrays at each
+call ([Lemma B.1](B-benchmarks.md#lem-B-1)), `radixSort()` to be faster
+than his four passes, each of which allocates two arrays, and the other
+three sorts to tie ([Table B.2](B-benchmarks.md#tab-B-2)). [Table
+12.6](12-sort.md#tab-12-6) receives the ratios that the campaign measures,
+and is empty until then.
+
+<span id="tab-12-6"></span>**Table 12.6.** The sorts of ADS against those
+of [Morin 2013](Z-bibliography.md#ref-morin-cpp) (the part `sort` of
+`bench/ods.cpp`): each cell is the time of the sort of Morin divided by
+that of the sort of ADS (above 1 when ADS is faster), as the range over the
+sizes $10^5$ and $10^6$ of the campaign, written by `bench/ods_report.py`;
+a dash marks a case that the pair does not run.
+
+| ADS | Morin | random | below n |
+|---|---|---|---|
+| `mergeSort()` | `mergeSort()` | | |
+| `quickSort()` | `quickSort()` | | |
+| `heapsort()` | `heapSort()` | | |
+| `countingSort()` | `countingSort()` | — | |
+| `radixSort()` | `radixSort()` | | |
+
 ## 12.16 Exercises {#sec-12-16}
 
 Each exercise names the test of the library that solves it (run it with

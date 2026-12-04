@@ -2500,6 +2500,30 @@ chapter address one by one: the plain items and the hole of `DaryHeap`, the
 pools of the heaps with handles, the keys without jumps of `OrderKey.h`
 and of `FlatLoserTree`, and the sequences in order of `SequenceHeap`.
 
+The heaps that have a counterpart in the code of [Morin 2013, chapter
+10](Z-bibliography.md#ref-morin-cpp), `DaryHeap` against his `BinaryHeap`
+and `MeldableHeap` against his `MeldableHeap`, are compared with it by the
+part `heaps` of `bench/ods.cpp`, on the cases and with the outcome
+expected of [§B.6](B-benchmarks.md#sec-B-6) and [Table
+B.2](B-benchmarks.md#tab-B-2): the hole of `DaryHeap`, one write per level
+where the book swaps, and the merge of `MeldableHeap` by a loop with 64
+coins per random word, where the book recurses and calls `rand()` for each
+coin. [Table 9.2](09-priority.md#tab-9-2) receives the ratios that the
+campaign measures, and is empty until then.
+
+<span id="tab-9-2"></span>**Table 9.2.** The heaps of ADS against those
+of [Morin 2013](Z-bibliography.md#ref-morin-cpp) (the part `heaps` of
+`bench/ods.cpp`, keys below $2^{30}$): each cell is the time of the class
+of Morin divided by that of the class of ADS (above 1 when ADS is faster),
+as the range over the sizes $10^5$ and $10^6$ of the campaign, written by
+`bench/ods_report.py`.
+
+| ADS | Morin | add | remove | hold |
+|---|---|---|---|---|
+| `DaryHeap` ($D = 2$) | `BinaryHeap` | | | |
+| `DaryHeap` ($D = 4$) | `BinaryHeap` | | | |
+| `MeldableHeap` | `MeldableHeap` | | | |
+
 ## 9.15 Discussion and references {#sec-9-15}
 
 The binary heap is due to [Williams 1964](Z-bibliography.md#ref-williams1964),

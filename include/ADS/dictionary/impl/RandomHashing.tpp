@@ -74,14 +74,19 @@ inline TabulationHash::TabulationHash( std::uint64_t seed )
  for( auto & t : f_T )
   for( auto & w : t )
    w = g();
+ f_Z = f_T[ 4 ][ 0 ] ^ f_T[ 5 ][ 0 ] ^ f_T[ 6 ][ 0 ] ^ f_T[ 7 ][ 0 ];
  }
 
 inline std::uint64_t TabulationHash::operator()( std::uint64_t x ) const
 {
- std::uint64_t h = 0;
- for( int i = 0 ; i < 8 ; ++i , x >>= 8 )
-  h ^= f_T[ i ][ x & 0xFF ];
- return( h );
+ const std::uint64_t h = f_T[ 0 ][ x & 0xFF ] ^ f_T[ 1 ][ ( x >> 8 ) & 0xFF ] ^
+			 f_T[ 2 ][ ( x >> 16 ) & 0xFF ] ^
+			 f_T[ 3 ][ ( x >> 24 ) & 0xFF ];
+ const std::uint64_t y = x >> 32;
+ if( y == 0 )  // the 4 high bytes zero, their words f_Z
+  return( h ^ f_Z );
+ return( h ^ f_T[ 4 ][ y & 0xFF ] ^ f_T[ 5 ][ ( y >> 8 ) & 0xFF ] ^
+	  f_T[ 6 ][ ( y >> 16 ) & 0xFF ] ^ f_T[ 7 ][ y >> 24 ] );
  }
 
 inline std::size_t TabulationHash::place( std::uint64_t x ,
