@@ -920,7 +920,12 @@ arrays, whose integers GraphBLAS reads as `GrB_UINT32` or `GrB_UINT64` by
 their size; therefore, the default `CsrMatrix` (offsets of 64 bits, columns
 of 32) is read in place too. In the example we count the triangles of a
 graph by $\sum ( A \circ A^2 ) / 6$, the product being masked by the
-graph.
+graph. The tests of the bridge turn off, after `GrB_init()`, the kernels that
+SuiteSparse:GraphBLAS compiles at run time (`GxB_JIT_C_CONTROL` set to
+`GxB_JIT_OFF`, where the library has it), so that they do not depend on the
+compiler that the library finds on the machine, which is not always there
+(e.g., on the runners of Windows); the products then run on the kernels that
+the library was built with.
 
 ```cpp
 // with GraphBLAS

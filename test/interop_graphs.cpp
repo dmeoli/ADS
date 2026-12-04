@@ -400,11 +400,19 @@ ADS_TEST( "kahip-partition" )
 namespace
 {
 
-/// GraphBLAS started once for the program
+/// GraphBLAS started once for the program, with no kernel compiled at run
+/// time
 void startGraphBLAS( void )
 {
  static const bool started = [] {
   graphblas::check( GrB_init( GrB_NONBLOCKING ) , "GrB_init" );
+#if defined( GxB_IMPLEMENTATION_MAJOR )
+  // the kernels that SuiteSparse compiles at run time (its JIT) off, so
+  // that the tests do not depend on a compiler found by the library
+  graphblas::check(
+    GrB_Global_set_INT32( GrB_GLOBAL , GxB_JIT_OFF , GxB_JIT_C_CONTROL ) ,
+    "GrB_Global_set_INT32" );
+#endif
   return( true );
   }();
  ( void )started;

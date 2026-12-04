@@ -617,6 +617,9 @@ ADS_TEST( "graphblas-triangles" )
 {
 #if defined( ADS_WITH_GRAPHBLAS )
  GrB_init( GrB_NONBLOCKING );  // once, by the program
+ #if defined( GxB_IMPLEMENTATION_MAJOR )
+ GrB_Global_set_INT32( GrB_GLOBAL , GxB_JIT_OFF , GxB_JIT_C_CONTROL );
+ #endif
  const ADS::StaticGraph<> g( 4 ,
 			     { { 0 , 1 } , { 0 , 2 } , { 1 , 2 } ,
 			       { 2 , 3 } } ,

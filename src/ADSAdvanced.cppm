@@ -142,6 +142,9 @@ using ADS::no_rebuild_t;
 using ADS::quiet;
 using ADS::translator;
 
+// Wide.h
+using ADS::Word128;
+
 // backtrack/FastExactCover.h
 using ADS::FastExactCover;
 
@@ -598,6 +601,7 @@ using ADS::kGrain;
 using ADS::parallelExclusiveScan;
 using ADS::parallelFor;
 using ADS::parallelForBlocks;
+using ADS::parallelForMin;
 using ADS::parallelInclusiveScan;
 using ADS::parallelInvoke;
 using ADS::parallelReduce;
@@ -654,6 +658,8 @@ using ADS::histogramByKey;
 using ADS::integerSort;
 using ADS::pack;
 using ADS::packIndex;
+using ADS::radixSortBy;
+using ADS::radixSortSoA;
 using ADS::randomPermutation;
 using ADS::randomShuffle;
 using ADS::reduceOf;
@@ -870,8 +876,6 @@ using ADS::kFlagSmall;
 using ADS::msdRadixSort;
 using ADS::radixKey;
 using ADS::radixSort;
-using ADS::radixSortBy;
-using ADS::radixSortSoA;
 
 // sort/RunSorts.h
 using ADS::powerSort;
@@ -1032,8 +1036,8 @@ using ADS::mod::Link;
 using ADS::mod::Lower;
 using ADS::mod::Order;
 using ADS::mod::Parent;
-using ADS::mod::Permuted;
 using ADS::mod::Pending;
+using ADS::mod::Permuted;
 using ADS::mod::Rebuilt;
 using ADS::mod::Relocated;
 using ADS::mod::Replaced;
