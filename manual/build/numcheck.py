@@ -12,7 +12,7 @@
 # the section 8.12.7), whatever attributes follow the anchor of a figure;     #
 # every anchor of the manual unique, since the PDF joins the chapters into    #
 # one document; every link to FILE.md#id or to #id resolved; and the text of  #
-# a link that names an item ("Lemma 8.37", "Figure 8.36", "§8.12.7") equal   #
+# a link that names an item ("Lemma 8.37", "Figure 8.36", "§8.12.7") equal    #
 # to the item that the link points to. The fenced code blocks are skipped.    #
 # It prints each fault as FILE:LINE: and exits with 1 if there is any.        #
 #                                                                             #
