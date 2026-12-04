@@ -45,6 +45,12 @@
 
 using namespace zc;
 
+#ifdef ZC_POLICIES
+/// the array of the check whose member has a static observer that wants
+/// none of its writes
+using MemberExcl = MemberArray< ADS::Static< KeyExcluding > >;
+#endif
+
 extern "C" {
 
 /*--------------------------------------------------------------------------*/
@@ -170,8 +176,7 @@ void zc_none_member_ref( MemberArray< ADS::NoObservers > & a , std::size_t h ,
  a.set( h , k );
  }
 
-void zc_static_excl_member_ref( MemberArray< ADS::Static< KeyExcluding > > & a ,
-				std::size_t h , int k ) {
+void zc_static_excl_member_ref( MemberExcl & a , std::size_t h , int k ) {
  a.set( h , k );
  }
 

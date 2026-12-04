@@ -117,7 +117,8 @@ ASM = {
         ( "zc_relay_excl_oarray_ref" , "zc_plain_key_ref" ) ,
         ( "zc_relay_alone_oarray_ref" , "zc_plain_key_ref" ) ] ,
     "hook": [
-        ( "zc_hook_none" , "zc_hook_plain" ) ,        ( "zc_hook_static0" , "zc_hook_plain" ) ,
+        ( "zc_hook_none" , "zc_hook_plain" ) ,
+        ( "zc_hook_static0" , "zc_hook_plain" ) ,
         ( "zc_hook_static1" , "zc_hook_direct" ) ] ,
     "heap": [
         ( "zc_static_excl_heap_decrease" , "zc_heap_decrease" ) ,
