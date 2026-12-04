@@ -9,11 +9,12 @@
 # doxygen-awesome-css and the same tree of the reference under its Topics,    #
 # and in its folder manual the site of the manual (MkDocs, manual/build).     #
 # On a pull request it only builds them, and leaves the site as an artifact   #
-# of the run. The steps of the build are in docs/build.sh, which fails on     #
-# any warning. The job pdf builds the figures of the manual from their TikZ   #
-# sources (on lamalunga) and the PDF of the manual by Pandoc and pdflatex, as #
-# manual/build/Makefile does, and leaves both as an artifact of the run; the  #
-# site of the manual takes from it the figures whose SVG is not committed.    #
+# of the run. The steps of the build are in docs/build.sh, which fails on any #
+# warning; the checks of the manual run in the job checks of ci.yml. The job  #
+# pdf builds the figures of the manual from their TikZ sources (on lamalunga) #
+# and the PDF of the manual by Pandoc and pdflatex, as manual/build/Makefile  #
+# does, and leaves both as an artifact of the run; the site of the manual     #
+# takes from it the figures whose SVG is not committed.                       #
 ###############################################################################
 
 name: Docs
@@ -72,14 +73,13 @@ jobs:
           pip install -r docs/requirements.txt
           bash docs/build.sh
       # the code and the pseudocode of the headers that the chapters include,
-      # the check that the bibliography holds every work the library cites,
       # then the site of the manual, as manual/build/Makefile makes it, from
-      # its folder, to which the snippets of mkdocs.yml are relative
+      # its folder, to which the snippets of mkdocs.yml are relative (the
+      # checks of the manual are in the job checks of ci.yml)
       - name: the manual
         run: |
           pip install mkdocs-material pymdown-extensions
           python3 manual/build/snarf.py include manual/generated
-          python3 manual/build/bibcheck.py .
           cd manual/build
           mkdocs build -f mkdocs.yml \
                  -d "$GITHUB_WORKSPACE/build-docs/html/manual"

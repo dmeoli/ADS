@@ -21,8 +21,11 @@
 # the subject policies of the grid (feature/manual from a3da60a on). With     #
 # --only the workloads named alone (tree for the functions of JoinTree), with #
 # --asm the code alone, with no callgrind, and with --strict the exit status  #
-# is 1 when a function differs from its reference, as the job of CI checks    #
-# the relay of an inner block.                                                #
+# is 1 when a function that must cost nothing differs from its reference: a   #
+# function of every variant but those that count the changes or keep a list   #
+# of observers (static-count, dynamic, observable), and of JoinTree those of  #
+# static-excl but for the operations that tell the Cleared its observer       #
+# wants (clear, union, multi_remove), as the job checks of the CI runs it.    #
 #                                                                             #
 #   python3 bench/zerocost.py [ --cxx g++ clang++ ] [ -n 100000 ]             #
 #                             [ --out build-zerocost ] [ --before REV ]       #
@@ -62,10 +65,17 @@ RELAY = [ "plain" , "none" , "relay-excl" , "relay-alone" , "relay-count" ,
 HEAP = [ "plain" , "static-excl" , "static-count" , "dynamic" ]
 # the variants of JoinTree, whose variant none is the default policy
 TREE = [ "none" , "static-excl" , "static-count" , "dynamic" ]
+# the variants whose functions do work when nobody listens (they count the
+# changes or walk a list of observers), which --strict leaves out
+COUNTING = ( "static_count" , "dynamic" , "observable" )
 # the operations of JoinTree in zerocost_asm.cpp, compared by policy
 TREE_OPS = [ "insert" , "remove" , "lookup" , "lower_bound" , "clear" ,
              "range" , "union" , "multi_insert" , "multi_remove" , "assign" ]
 TREE_TAGS = [ "static_excl" , "static_count" , "dynamic" ]
+# the operations of JoinTree that tell Cleared (to the tree, or to the tree
+# whose nodes they take), which the observer of static-excl wants, and which
+# --strict leaves out
+TREE_CLEARED = [ "clear" , "union" , "multi_remove" ]
 # the workloads and the variants with no observer that --before compares
 BEFORE = [ ( "array-weight" , "plain" ) , ( "list-weight" , "plain" ) ,
            ( "list-edge" , "plain" ) , ( "key" , "plain" ) ,
@@ -347,7 +357,8 @@ def code( a , built , tags , policies ):
             cells = [ compare( codes[ c ] , f , ref ) for c in a.cxx ]
             differ += [ "%s (%s)" % ( f , os.path.basename( c ) )
                         for c , x in zip( a.cxx , cells )
-                        if not x.startswith( "identical" ) ]
+                        if not x.startswith( "identical" ) and
+                        not any( "_%s_" % v in f for v in COUNTING ) ]
             print( "| %s | %s | %s | %s |" % ( work , f , ref ,
                                                " | ".join( cells ) ) )
     if policies and not ( a.only and "tree" not in a.only ):
@@ -358,6 +369,10 @@ def code( a , built , tags , policies ):
                 f , ref = "zc_%s_tree_%s" % ( t , op ) , \
                           "zc_none_tree_%s" % op
                 cells = [ compare( trees[ c ] , f , ref ) for c in a.cxx ]
+                if t == "static_excl" and op not in TREE_CLEARED:
+                    differ += [ "%s (%s)" % ( f , os.path.basename( c ) )
+                                for c , x in zip( a.cxx , cells )
+                                if not x.startswith( "identical" ) ]
                 print( "| tree | %s | %s | %s |" % ( f , ref ,
                                                      " | ".join( cells ) ) )
     return( differ )

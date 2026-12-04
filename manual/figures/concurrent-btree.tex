@@ -1,0 +1,59 @@
+% Source for the figure of ConcurrentBTreeMap (sec. 24.15): an internal node
+% of two keys and its three leaves of 4 places, linked in the order of their
+% ranges, with the version of each node (the count of its unlocks, the lock
+% bit and the obsolete bit); a scan from 25 reads the run of the second
+% leaf, checks its version, follows its link to the third leaf and reads
+% its first run. Build: make figures (in ../build).
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usepackage{lamalunga}
+\input{tikz-ads}
+\tikzset{small/.style={minimum width=6.4mm,minimum height=6mm,
+                       font=\scriptsize\ttfamily}}
+\begin{document}
+\begin{tikzpicture}[ads]
+  % the version word of a node
+  \node[cell,minimum width=40mm,minimum height=6mm,font=\scriptsize]
+    (cnt) at (0,-16mm) {count of the unlocks};
+  \node[cell,small,anchor=west] (lk) at (cnt.east) {L};
+  \node[cell,small,anchor=west] (ob) at (lk.east) {O};
+  \node[index,above=1.4mm of cnt] {63 \dots\ 2};
+  \node[index,above=1.4mm of lk] {1};
+  \node[index,above=1.4mm of ob] {0};
+  \node[var,anchor=east] at ($(cnt.west)+(-3mm,0)$) {version};
+  % the internal node
+  \node[node,small] (v0) at (70mm,-16mm) {12};
+  \node[cell,small,anchor=west] (i0) at ($(v0.east)+(1.5mm,0)$) {20};
+  \node[cell,small,anchor=west] (i1) at (i0.east) {40};
+  \node[free,small,anchor=west] (i2) at (i1.east) {};
+  \node[free,small,anchor=west] (i3) at (i2.east) {};
+  % the leaves, each with its version on the left
+  \foreach \n/\x/\v/\a/\b/\c/\d/\sa/\sb/\sc/\sd in
+      {A/0/4/5/12/20//cell/cell/cell/free,
+       B/48mm/8/25/31/37/40/touched/touched/touched/touched,
+       C/96mm/16/47/52///touched/touched/free/free} {
+    \node[node,small] (\n v) at (\x,-38mm) {\v};
+    \node[\sa,small,anchor=west] (\n0) at ($(\n v.east)+(1.5mm,0)$) {\a};
+    \node[\sb,small,anchor=west] (\n1) at (\n0.east) {\b};
+    \node[\sc,small,anchor=west] (\n2) at (\n1.east) {\c};
+    \node[\sd,small,anchor=west] (\n3) at (\n2.east) {\d};
+  }
+  \draw[edge] (i0.south west) -- (A1.north);
+  \draw[edge] (i0.south east) -- (B1.north);
+  \draw[edge] (i1.south east) -- (C1.north);
+  % the links of the leaves
+  \draw[arc] (A3.east) -- (Bv.west);
+  \draw[arc-touched] (B3.east) -- (Cv.west);
+  \node[nullptr,anchor=west] (nil) at ($(C3.east)+(5mm,0)$) {nil};
+  \draw[arc] (C3.east) -- (nil.west);
+  % the scan
+  \node[var] (sc) at ($(B0)+(0,-12mm)$) {scan from 25};
+  \draw[ptr,shorten <=1.5pt] (sc) -- (B0.south);
+  \node[var,anchor=north] at ($(Bv)+(0,-4mm)$) {check};
+  \node[index,anchor=south] at ($(v0)+(0,4mm)$) {version};
+  \node[index,anchor=south] at ($(Av)+(0,4mm)$) {version};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,40 @@
+% Source for the figure of the merge-based product of a CsrMatrix by a vector
+% (sec. 25.8): a matrix of 4 rows of 1, 5, 0 and 2 nonzeros, the path that
+% merges the 8 nonzeros (to the right, labeled by their rows) with the 4 ends
+% of the rows (downwards), and the diagonals t = 4 and t = 8 that cut it into
+% B = 3 parts of 4 steps; the first part stops inside the row 1, whose sum it
+% leaves as a carry. Build: make figures (in ../build).
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usepackage{lamalunga}
+\input{tikz-ads}
+\begin{document}
+\begin{tikzpicture}[ads,x=9mm,y=-9mm]
+  % the grid of the points ( i , j )
+  \foreach \i in {0,...,4}
+    \foreach \j in {0,...,8}
+      \node[point,minimum size=1.4mm] at (\j,\i) {};
+  % the rows of the nonzeros, above the columns of the path
+  \foreach \r [count=\j from 0] in {0,1,1,1,1,1,3,3}
+    \node[index] at (\j+0.5,-0.6) {\r};
+  \node[index,anchor=east] at (-0.4,-0.6) {row of the nonzero};
+  \foreach \i in {0,...,3}
+    \node[index,anchor=east] at (-0.4,\i+0.5) {end of row \i};
+  % the diagonals t = 4 and t = 8
+  \draw[guide] (4,0) -- (0,4);
+  \draw[guide] (8,0) -- (4,4);
+  \node[var,anchor=north] at (0,4.35) {$t_1 = 4$};
+  \node[var,anchor=north] at (4,4.35) {$t_2 = 8$};
+  % the path: N E N N N N N E E N N E
+  \draw[edge-touched] (0,0) -- (1,0) -- (1,1) -- (6,1) -- (6,3) -- (8,3) --
+    (8,4);
+  \node[point-added] at (3,1) {};
+  \node[point-added] at (6,2) {};
+  \node[point-touched] at (0,0) {};
+  \node[point-touched] at (8,4) {};
+  \node[index,anchor=north west] at (3.1,1.2) {carry of the row 1};
+\end{tikzpicture}
+\end{document}
