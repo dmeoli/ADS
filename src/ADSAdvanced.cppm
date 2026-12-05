@@ -123,6 +123,7 @@ using ADS::Channel;
 using ADS::Dynamic;
 using ADS::DynamicTranslator;
 using ADS::EffectsPolicy;
+using ADS::FlatHashTable;
 using ADS::Keep;
 using ADS::NeumaierSum;
 using ADS::NoObservers;
@@ -351,9 +352,6 @@ using ADS::product128;
 
 // dictionary/FingerprintPerfectHash.h
 using ADS::FingerprintPerfectHash;
-
-// dictionary/FlatHashTable.h
-using ADS::FlatHashTable;
 
 // dictionary/MinimalPerfectHash.h
 using ADS::MinimalPerfectHash;
