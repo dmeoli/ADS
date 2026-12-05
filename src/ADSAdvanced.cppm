@@ -271,6 +271,10 @@ using ADS::hazard_pointer_obj_base;
 using ADS::make_hazard_pointer;
 using ADS::swap;
 
+// concurrent/Incumbent.h
+using ADS::Incumbent;
+using ADS::incumbent_kind;
+
 // concurrent/LockFreePriorityQueue.h
 using ADS::LockFreePriorityQueue;
 
@@ -309,6 +313,13 @@ using ADS::SingleWriterFlatTable;
 // concurrent/StealablePriorityQueue.h
 using ADS::StealablePriorityQueue;
 using ADS::StealingFrontier;
+
+// concurrent/WorkPool.h
+using ADS::BatchWorkPool;
+using ADS::ChoosingWorkPool;
+using ADS::SharedWorkPool;
+using ADS::WorkPool;
+using ADS::work_pool_bound_t;
 
 // concurrent/WorkStealingDeque.h
 using ADS::WorkStealingDeque;

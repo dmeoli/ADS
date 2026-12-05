@@ -229,6 +229,20 @@ std::size_t MultiQueue< K , T , Less , H >::size( void ) const
  }
 
 template< class K , class T , class Less , template< class , class > class H >
+std::optional< K > MultiQueue< K , T , Less , H >::minKey( void ) const
+{
+ K m = f_none;
+ for( std::size_t i = 0 ; i < f_n ; ++i ) {
+  const K k = f_q[ i ].top.load( std::memory_order_relaxed );
+  if( f_less.less( k , m ) )
+   m = k;
+  }
+ if( ! f_less.less( m , f_none ) )
+  return( std::nullopt );
+ return( m );
+ }
+
+template< class K , class T , class Less , template< class , class > class H >
 bool MultiQueue< K , T , Less , H >::consistent( void ) const
 {
  for( std::size_t i = 0 ; i < f_n ; ++i ) {

@@ -2019,6 +2019,8 @@ engineered_runtime  stealing-frontier-choose  pop con la scelta della vittima e 
 engineered_runtime  stealing-frontier-peek  peekBound senza lock
 engineered_runtime  stealing-frontier-wide-bound  bound di 16 byte
 engineered_runtime  mailbox-flush-at-held  flushAt e i messaggi trattenuti
+engineered_runtime  incumbent            incumbente di ogni tipo, offerte da più lavoratori
+engineered_runtime  work-pool            un concetto per i pool, la stessa ricerca su ognuno
 
 # the balanced trees based on join and the augmented maps, beyond the book
 join_trees  split-join-edges      split e join ai bordi, lati vuoti, altezze

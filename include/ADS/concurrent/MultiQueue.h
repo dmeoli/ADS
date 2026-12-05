@@ -216,6 +216,14 @@ class MultiQueue
  /// whether `size()` is 0
  [[nodiscard]] bool empty( void ) const { return( size() == 0 ); }
 
+ /// the least of the minima of the queues, nothing if all of them look
+ /// empty; each minimum is read by a relaxed load, with no lock, so that
+ /// the result is the least key of no instant in particular while
+ /// operations run (a pair pushed, or popped, during the call may count
+ /// or not), and the least key of the structure when none runs; a pair of
+ /// the greatest key under less is not seen [see `none()`]
+ [[nodiscard]] std::optional< K > minKey( void ) const;
+
  /// the buffers of each queue ordered and holding its least pairs, and
  /// the atomic minima equal to them; under each lock in turn, with no
  /// operation running
