@@ -66,10 +66,12 @@ std::atomic< long > news{ 0 };
 
 }  // end( namespace )
 
-// the plain operator new on malloc(), its calls counted on demand, and the
-// two deletes that go with it, none of them inlined, so that GCC sees a new
-// and a delete, not a malloc() or a free() on one side alone; the aligned
-// ones are those of the library
+// the plain operator new on malloc(), its calls counted on demand, its
+// nothrow form (that of the temporary buffer of std::stable_sort), which
+// a sanitizer would otherwise pair with a free() of another family, and
+// the two deletes that go with them, none of them inlined, so that GCC
+// sees a new and a delete, not a malloc() or a free() on one side alone;
+// the aligned ones are those of the library
 
 ADS_NOINLINE void * operator new( std::size_t n )
 {
@@ -78,6 +80,14 @@ ADS_NOINLINE void * operator new( std::size_t n )
  if( void * p = std::malloc( n ? n : 1 ) )
   return( p );
  throw( std::bad_alloc() );
+ }
+
+ADS_NOINLINE void * operator new( std::size_t n ,
+				  const std::nothrow_t & ) noexcept
+{
+ if( countNews.load( std::memory_order_relaxed ) )
+  news.fetch_add( 1 , std::memory_order_relaxed );
+ return( std::malloc( n ? n : 1 ) );
  }
 
 ADS_NOINLINE void operator delete( void * p ) noexcept

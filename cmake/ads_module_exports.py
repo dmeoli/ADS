@@ -161,6 +161,22 @@ def dump_ast( clang , inc , headers , flags ):
                   "\n  ".join( errors[ :10 ] ) )
 
 
+def includer( inc , header ):
+    """The header out of impl/ that includes the file header of impl/ that
+    has no header of its name, or header itself if none does."""
+    line = f'#include "{header}"'
+    for d , _ , files in os.walk( inc ):
+        if "/impl" in d or d.endswith( "impl" ):
+            continue
+        for f in sorted( files ):
+            if f.endswith( ".h" ):
+                p = os.path.join( d , f )
+                with open( p , encoding = "utf-8" ) as h:
+                    if line in h.read():
+                        return os.path.relpath( p , inc )
+    return header
+
+
 def collect( nodes , inc ):
     """Returns { namespace : { name : headers } } for the names declared at
     namespace scope in inc, a class with the header that defines it and any
@@ -248,6 +264,8 @@ def collect( nodes , inc ):
                 h = os.path.splitext( header.replace( "/impl/" , "/" ) )[ 0 ]
                 if os.path.exists( os.path.join( inc , h + ".h" ) ):
                     header = h + ".h"
+                else:
+                    header = includer( inc , header )
             key = "::".join( ns )
             # a function template keeps its storage class in its pattern,
             # and if that is a method it is the out-of-class definition of a
