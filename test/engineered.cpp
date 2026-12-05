@@ -3798,6 +3798,24 @@ ADS_TEST( "concurrent-btree-map-observers" )
  using N = ConcurrentBTreeMap< int , int >;
  static_assert( N::Handle::Subject::none &&
 		std::is_move_constructible_v< N::Handle > );
+ // a handle of Dynamic<> moved: no observers, Rebuilt to those of the
+ // source, which tells nothing more
+ struct Count
+ {
+  int ins = 0 , reb = 0;
+  void on( const mod::Inserted< int , int , int > & ) { ++ins; }
+  void on( const mod::Rebuilt & ) noexcept { ++reb; }
+  };
+ using D = ConcurrentBTreeMap< int , int , std::less< int > , 64 ,
+			       FraserEpochs< 64 > , Dynamic<> >;
+ static_assert( std::is_move_constructible_v< D::Handle > );
+ D U;
+ Count c;
+ auto g = U.handle();
+ g.attach( c );
+ CHECK( g.insert( 1 , 1 ) && ( c.ins == 1 ) );
+ auto g2 = std::move( g );
+ CHECK( ( c.reb == 1 ) && g2.insert( 2 , 2 ) && ( c.ins == 1 ) );
  }
 
 /// an operation of a history of the map: an insertion, an erasure, a

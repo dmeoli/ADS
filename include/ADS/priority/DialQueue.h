@@ -113,6 +113,7 @@ namespace ADS
 template< class T , std::integral K = std::uint32_t ,
 	  class Policy = NoObservers >
 class DialQueue
+    : public mod::Observed< DialQueue< T , K , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -241,27 +242,7 @@ class DialQueue
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -315,6 +296,7 @@ class DialQueue
  std::size_t f_in = 0;                 ///< the items in the buckets
  std::size_t f_n = 0;                  ///< the number of items
  RadixHeap< T , U > f_over;             ///< the keys beyond the window
+ friend class mod::Observed< DialQueue< T , K , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , DialQueue >
    f_sub;  ///< the observers
 

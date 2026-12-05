@@ -95,6 +95,7 @@ namespace ADS
 /// through `Policy`
 template< std::totally_ordered K , class V , class Policy = NoObservers >
 class BTree
+    : public mod::Observed< BTree< K , V , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -314,27 +315,7 @@ class BTree
  public:
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -522,6 +503,7 @@ class BTree
  int f_t;                         ///< the minimum degree
  std::unique_ptr< Node > f_root;  ///< the root
  std::size_t f_size = 0;          ///< the number of keys
+ friend class mod::Observed< BTree< K , V , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , BTree >
    f_sub;  ///< the observers
 

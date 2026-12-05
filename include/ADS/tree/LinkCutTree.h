@@ -122,6 +122,7 @@ namespace ADS
 template< class T = long long , class Op = std::plus< T > ,
 	  class Policy = NoObservers >
 class LinkCutTree
+    : public mod::Observed< LinkCutTree< T , Op , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -323,27 +324,7 @@ class LinkCutTree
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -491,6 +472,7 @@ class LinkCutTree
  std::vector< int > f_stack;  ///< the path of a splay
  T f_id;                      ///< the identity of `Op`
  Op f_op;                     ///< the operation
+ friend class mod::Observed< LinkCutTree< T , Op , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications ,
 					   LinkCutTree >
    f_sub;  ///< the observers

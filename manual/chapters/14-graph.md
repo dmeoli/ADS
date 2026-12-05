@@ -2095,13 +2095,8 @@ class GridGraph
  void forEachEdge( int u , F && f ) const;
  template< class F >
  void forEachMove( int u , F && f ) const;
- template< class D >
- int attach( D & o )
-  requires( Subject::dynamic );
- void detach( int id )
-  requires( Subject::dynamic );
  [[nodiscard]] Batch batch( void );
- [[nodiscard]] Subject & subject( void );
+ // subject(), attach() and detach(): those of mod::Observed
  [[nodiscard]] auto nodes( void ) const;
  };
 
@@ -4547,7 +4542,7 @@ class ObservedGraph
  [[nodiscard]] unsigned mask( void ) const;
  [[nodiscard]] bool listening( unsigned k = GraphEvents::ALL ) const;
  [[nodiscard]] std::size_t built( void ) const;
- [[nodiscard]] Subject & subject( void );
+ // subject() and detach(): those of mod::Observed
  [[nodiscard]] const G & observed( void ) const;
  [[nodiscard]] std::optional< Weight > weight( int u , int v ) const;
  int insertNode( void )
@@ -4561,8 +4556,6 @@ class ObservedGraph
  bool setWeight( int u , int v , const Weight & w );
  template< class D >
  int attach( D & o )
-  requires( Subject::dynamic );
- void detach( int id )
   requires( Subject::dynamic );
  [[nodiscard]] Batch batch( void );
  [[nodiscard]] int depth( void ) const;

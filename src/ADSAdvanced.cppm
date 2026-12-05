@@ -1048,6 +1048,7 @@ using ADS::mod::Link;
 using ADS::mod::Lower;
 using ADS::mod::Lowered;
 using ADS::mod::NoSummary;
+using ADS::mod::Observed;
 using ADS::mod::Order;
 using ADS::mod::Parent;
 using ADS::mod::Pending;

@@ -409,6 +409,26 @@ ADS_TEST( "rule-copy" )
  static_assert(
    std::is_copy_constructible_v< ObservableArray< int > > &&
    std::is_nothrow_move_constructible_v< ObservableArray< int > > );
+
+ // the members of the subject come from mod::Observed, an empty base that
+ // adds no storage: the structure is as large as its data
+ static_assert( std::is_empty_v< mod::Observed< A > > &&
+		std::is_base_of_v< mod::Observed< A > , A > );
+ static_assert( sizeof( ObservableArray< int > ) ==
+		sizeof( std::vector< int > ) );
+ static_assert( std::is_same_v< decltype( std::declval< A & >().subject() ) ,
+				A::Subject & > &&
+		std::is_same_v<
+		  decltype( std::declval< const A & >().subject() ) ,
+		  const A::Subject & > );
+ A x;
+ Counter o( never );
+ const int id = x.attach( o );
+ x.push_back( 1 );
+ CHECK( o.other == 1 );
+ x.detach( id );
+ x.push_back( 2 );
+ CHECK( o.other == 1 );
  }
 
 // every list of events has Rebuilt, and the end of a mute sends it

@@ -169,6 +169,7 @@ concept BucketTie = requires {
 template< class T , std::integral K = int , BucketTie Tie = LargestSecondKey ,
 	  class Policy = NoObservers >
 class BucketQueue
+    : public mod::Observed< BucketQueue< T , K , Tie , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -362,27 +363,7 @@ class BucketQueue
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
  /// the \f$ g \f$ below which the lists of a layer are always dense
  static constexpr std::size_t D = 256;
@@ -607,6 +588,7 @@ class BucketQueue
  std::size_t f_size = 0;         ///< the number of items
  std::vector< Runs > f_runs;     ///< the runs of the layers that have
  std::vector< Index > f_spare;   ///< the runs of no layer, empty
+ friend class mod::Observed< BucketQueue< T , K , Tie , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications ,
 					   BucketQueue >
    f_sub;  ///< the observers

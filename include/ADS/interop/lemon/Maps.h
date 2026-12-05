@@ -222,6 +222,7 @@ class IndexMap
 template< class GR , class Map , class A = mod::Cost ,
 	  class Policy = Dynamic<> >
 class ObservedMap
+    : public mod::Observed< ObservedMap< GR , Map , A , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -258,30 +259,13 @@ class ObservedMap
  /// the map below
  [[nodiscard]] const Map & map( void ) const { return( f_m ); }
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*--------------------------------------------------------------------------*/
  private:
  const GR & f_g;  ///< the graph
  Map & f_m;       ///< the map
+ friend class mod::Observed< ObservedMap< GR , Map , A , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications ,
 					   ObservedMap >
    f_sub;  ///< the observers

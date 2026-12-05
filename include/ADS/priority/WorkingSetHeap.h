@@ -159,6 +159,7 @@ namespace ADS
 template< class K , class Policy = NoObservers ,
 	  class A = std::allocator< K > >
 class WorkingSetHeap
+    : public mod::Observed< WorkingSetHeap< K , Policy , A > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -400,27 +401,7 @@ class WorkingSetHeap
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -544,6 +525,7 @@ class WorkingSetHeap
  unsigned f_bits = 0;          ///< the bits of the suffix minima
  std::uint64_t f_t = 0;        ///< the insertions made
  std::size_t f_s = 0;          ///< the number of items
+ friend class mod::Observed< WorkingSetHeap< K , Policy , A > >;
  ADS_NO_UNIQUE_ADDRESS
  mod::SubjectMember< Policy , modifications , WorkingSetHeap >
    f_sub;  ///< the observers

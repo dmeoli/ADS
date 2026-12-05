@@ -169,6 +169,7 @@ template< class K , class V , class H = DefaultHash< K > ,
 	  class A = std::allocator< std::pair< const K , V > > ,
 	  class Policy = NoObservers >
 class DenseHashMap
+    : public mod::Observed< DenseHashMap< K , V , H , Eq , A , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -367,27 +368,7 @@ class DenseHashMap
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -619,6 +600,7 @@ class DenseHashMap
  std::size_t f_deleted = 0;      ///< `deleted()`
  H f_h;                          ///< the hash of the keys
  Eq f_eq;                        ///< the equality of the keys
+ friend class mod::Observed< DenseHashMap< K , V , H , Eq , A , Policy > >;
  ADS_NO_UNIQUE_ADDRESS
  mod::SubjectMember< Policy , modifications , DenseHashMap >
    f_sub;  ///< the observers

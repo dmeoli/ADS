@@ -794,12 +794,7 @@ class IndexedDaryHeap
  Handle insert( int id , const K & k );
  int min( void ) const;
  int deleteMin( void );
- Subject & subject( void );
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic );
- void detach( int id )
-  requires( Subject::dynamic );
+ // subject(), attach() and detach(): those of mod::Observed
  };
 ```
 

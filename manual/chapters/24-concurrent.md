@@ -4202,7 +4202,11 @@ that throws leaves the change made. Also, the events of two handles are not
 ordered among them: a global order of the changes would need a counter shared
 by all the writers, i.e., the contention that the optimistic locks avoid, while
 the events of one key from one handle are in the order of their linearization
-points.
+points. A handle is moved as the rule of [Proposition
+1.1](01-introduction.md#prop-1-1) moves a structure: the new handle has no
+observer, and those of the source, which tells nothing more, receive `Rebuilt`,
+the fourth event of the list; with `Dynamic<>`, therefore, a handle can be
+returned and kept in a container as with `NoObservers`.
 
 The tests `engineered.concurrent-btree-map` check the operations on one thread
 against `std::map`, on nodes of 4 places (the least) and of the default size,
@@ -4260,7 +4264,8 @@ class ConcurrentBTreeMap
  using Inserted = mod::Inserted< K , K , V >;
  using Erased = mod::Erased< K , K , V >;
  using Assigned = mod::Assigned< K , V >;
- using modifications = mod::list< Inserted , Erased , Assigned >;
+ using modifications =
+   mod::list< Inserted , Erased , Assigned , mod::Rebuilt >;
  struct Counts
  {
   std::uint64_t restarts = 0;
@@ -4288,12 +4293,7 @@ class ConcurrentBTreeMap
   template< class F >
   std::size_t scan( K from , F && f );
   const Counts & counts( void ) const;
-  Subject & subject( void );
-  template< class O >
-  int attach( O & o )
-   requires( Subject::dynamic );
-  void detach( int id )
-   requires( Subject::dynamic );
+  // subject(), attach() and detach(): those of mod::Observed
   };
  explicit ConcurrentBTreeMap( Less less = Less() );
  template< class... O >

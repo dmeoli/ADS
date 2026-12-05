@@ -136,6 +136,7 @@ namespace ADS
 template< class T , std::integral K = std::uint32_t , unsigned B = 4 ,
 	  class A = std::allocator< T > , class Policy = NoObservers >
 class RadixHeap
+    : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
 {
 
  static_assert( ( B >= 1 ) && ( B <= 8 ) , "a digit of 1 to 8 bits" );
@@ -315,27 +316,7 @@ class RadixHeap
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -444,6 +425,7 @@ class RadixHeap
  U f_floor = 0;           ///< the largest key extracted or read
  unsigned f_cur = 0;      ///< the bucket of the top, if pulled
  std::size_t f_size = 0;  ///< the number of items
+ friend class mod::Observed< RadixHeap< T , K , B , A , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , RadixHeap >
    f_sub;  ///< the observers
 

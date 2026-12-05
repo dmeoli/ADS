@@ -613,6 +613,7 @@ using RoaringEngine = RoaringContainers;
 /// changes told through `Policy`
 template< class E = detail::RoaringEngine , class Policy = NoObservers >
 class BasicRoaringBitmap
+    : public mod::Observed< BasicRoaringBitmap< E , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -789,27 +790,7 @@ class BasicRoaringBitmap
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -858,6 +839,7 @@ class BasicRoaringBitmap
  void tellRebuilt( void ) noexcept;
 
  E f_e;  ///< the containers
+ friend class mod::Observed< BasicRoaringBitmap< E , Policy > >;
  ADS_NO_UNIQUE_ADDRESS
  mod::SubjectMember< Policy , modifications , BasicRoaringBitmap >
    f_sub;  ///< the observers

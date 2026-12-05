@@ -177,6 +177,7 @@ enum class MoveCost {
 /// told through the subject policy `Policy` [see Modification.h]
 template< class W = int , class C = W , class Policy = NoObservers >
 class GridGraph
+    : public mod::Observed< GridGraph< W , C , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -374,32 +375,13 @@ class GridGraph
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class D >
- int attach( D & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre \f$ \mathit{id} \f$ was given by `attach()` and not yet
- ///      detached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
 
  /// opens a batch: the events are collected until it is closed, and sent
  /// coalesced
  [[nodiscard]] Batch batch( void ) { return( Batch( *this ) ); }
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -455,6 +437,7 @@ class GridGraph
  int f_atmin = 0;          ///< the number of free cells of cost f_min
  C f_min = C( 1 );         ///< the least cost of a free cell
  bool f_directed = false;  ///< whether two free cells cost differently
+ friend class mod::Observed< GridGraph< W , C , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications >
    f_sub;  ///< the observers
 

@@ -380,6 +380,7 @@ struct GraphNotify
 /// `Policy` [see Modification.h]
 template< Graph G , class Policy = NoObservers >
 class ObservedGraph
+    : public mod::Observed< ObservedGraph< G , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -430,10 +431,6 @@ class ObservedGraph
  /// the events built so far, sent or collected (none when no one listens)
  [[nodiscard]] std::size_t built( void ) const { return( f_sub.built() ); }
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
  /// what the audits of the observers read: the graph
  [[nodiscard]] const G & observed( void ) const { return( f_g ); }
 
@@ -627,15 +624,6 @@ class ObservedGraph
    }
   }
 
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre \f$ \mathit{id} \f$ was given by `attach()` and not yet
- ///      detached, no channel is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
-
  /// opens a channel: the events are collected until it is closed
  [[nodiscard]] Batch batch( void ) { return( Batch( *this ) ); }
 
@@ -679,6 +667,7 @@ class ObservedGraph
   }
 
  G & f_g;  ///< the graph
+ friend class mod::Observed< ObservedGraph< G , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , G >
    f_sub;  ///< the observers
 

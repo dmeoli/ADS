@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `mod::Observed< Self >`, the base with no data of every structure that
+  tells its changes, which writes once the members by which a client reaches
+  its subject: `subject()`, and `attach()` and `detach()` when the subject
+  takes observers at run time; the subject stays the member `f_sub`, a
+  `mod::SubjectMember`, so that the rule of the copies is unchanged, and the
+  base, empty, changes neither the layout nor the code of the changes. The
+  emitters `IndexedDaryHeap`, `WorkingSetHeap`, `DialQueue`, `RadixHeap`,
+  `BucketQueue`, `ObservableArray`, `BTree`, `DenseHashMap`, `PointerTable`,
+  `BasicRoaringBitmap`, `DisjointSets`, `LinkCutTree`, `GridGraph`,
+  `ObservedGraph`, `ObservedMap` and the handles of `ConcurrentBTreeMap`
+  derive from it, with every member they had (`ObservedMap` gains the
+  constant `subject()`), and section 1.13 of the manual says why the subject
+  is a member and not a base
+
 - `mod::Changed< A , H , V , Dir >`, the change with its directions as a
   fourth parameter (both by default, so that `Changed< A , H , V >`,
   `Assigned` and `KeyChanged` are the same types as before), and its
@@ -950,6 +964,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the items do not throw
 
 ### Changed
+
+- the events of a handle of `ConcurrentBTreeMap` end with `mod::Rebuilt`,
+  and a handle holds its subject as a `mod::SubjectMember`: a handle moved
+  has no observers and those of the source, which tells nothing more, are
+  told `Rebuilt`, so that a handle of `Dynamic<>` can be moved as one of
+  `NoObservers` (section 24.15 of the manual, and the test
+  `concurrent-btree-map-observers`)
 
 - every structure that tells its changes delivers `Erased` (and
   `BulkErased`, and the erasure of an edge of `LinkCutTree`) after the

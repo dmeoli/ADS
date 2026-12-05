@@ -1828,7 +1828,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation` | [1](01-introduction.md#ch-1) |
-| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
+| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
 | `interop/boost/Dijkstra.h` | interop | `UpdatableQueue` | [1](01-introduction.md#ch-1) |
@@ -2359,6 +2359,24 @@ We check (ii) on the code as for the other structures (cf.
 `zc_none_member_ref` and `zc_static_excl_member_ref` of
 `bench/zerocost_asm.cpp`, which `bench/zerocost.py` compares byte for byte
 with the write of a plain vector.
+
+The members by which a client reaches the subject (`subject()`, for
+`batch()`, `quiet()` and `as()`, and, when the subject takes observers at run
+time, `attach()` and `detach()`) are written once, in `mod::Observed< Self >`,
+a base of the structure `Self` with no data and no virtual function, which
+reaches the member `f_sub` of `Self` (a friend of it) by a static cast. The
+subject stays a member, and not a base, for the reason given by the proof
+above: a base is assigned before the members of the structure, and it would
+tell `Rebuilt` before the content has changed. Since the base is empty and
+the first base of its structure, it takes no storage, and its functions are
+forwarders that the compiler inlines; hence the layout and the code of the
+changes are those of the structure without it, which `bench/zerocost.py`
+checks as above. Every structure of ADS that tells its changes derives from
+it, except `JoinTree`, which already derives from its `Joinable` and has no
+observers attached at run time, and the tap of LEMON (`LemonTap`), whose base
+of LEMON has an `attach()` and a `detach()` of its own; a structure that
+attaches in a special way (`ObservedGraph`, which takes the observers of
+either form) declares its own `attach()`, which hides that of the base.
 
 `batch( s )` opens a group of RAII on the structure $s$. Its events are
 collected until the outermost group closes (the nested ones only count the
@@ -3375,10 +3393,7 @@ class ObservableArray
  template< std::input_iterator I >
  void assign( I first , I last );
  void apply( const Assign & e );
- Subject & subject( void );
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic );
+ // subject(), attach() and detach(): those of mod::Observed
  };
 ```
 

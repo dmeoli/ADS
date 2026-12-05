@@ -4236,6 +4236,71 @@ class SubjectMember : public Policy::template bind< L , Obs >
 
  };  // end( class SubjectMember )
 
+/*--------------------------------------------------------------------------*/
+/*----------------------------- CLASS Observed -----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the members by which the clients of a structure `Self` reach its
+/// subject, written once for every structure that tells its changes:
+/// `subject()`, for `ADS::batch()`, `ADS::quiet()` and `ADS::as()`, and,
+/// when the subject takes observers at run time, `attach()` and `detach()`.
+/// A non-virtual base with no data, so that a structure that derives from
+/// it has the size and the code it has without it, while the subject stays
+/// a `SubjectMember`, the last data member of the structure, by which the
+/// rule of the copies is that of `SubjectMember` (a base would be assigned
+/// before the members, and would tell `Rebuilt` before the content changed)
+/// \pre `Self` derives from `Observed< Self >`, names its subject `Subject`
+///      and holds it as the member `f_sub`, a `SubjectMember` of that
+///      subject, to which `Observed< Self >` is a friend
+template< class Self >
+class Observed
+{
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// the subject, for `ADS::batch()`, `ADS::quiet()` and `ADS::as()`
+ [[nodiscard]] auto & subject( void ) noexcept {
+  return( static_cast< typename Self::Subject & >( self().f_sub ) );
+  }
+
+ /// the subject
+ [[nodiscard]] const auto & subject( void ) const noexcept {
+  return( static_cast< const typename Self::Subject & >( self().f_sub ) );
+  }
+
+ /// attaches the observer \f$ o \f$ and gives its number
+ /// \pre no batch is open
+ template< class O >
+ int attach( O & o )
+  requires( Self::Subject::dynamic )
+ {
+  return( self().f_sub.attach( o ) );
+  }
+
+ /// detaches the observer number \f$ \mathit{id} \f$
+ /// \pre it is attached, no batch is open
+ void detach( int id )
+  requires( Self::Subject::dynamic )
+ {
+  self().f_sub.detach( id );
+  }
+
+/*--------------------------------------------------------------------------*/
+ protected:
+ /// nothing to build, copy or move: the subject is a member of `Self`
+ Observed( void ) = default;
+
+ private:
+ [[nodiscard]] Self & self( void ) noexcept {
+  return( static_cast< Self & >( *this ) );
+  }
+
+ [[nodiscard]] const Self & self( void ) const noexcept {
+  return( static_cast< const Self & >( *this ) );
+  }
+
+ };  // end( class Observed )
+
 }  // end( namespace mod )
 
 /*--------------------------------------------------------------------------*/
