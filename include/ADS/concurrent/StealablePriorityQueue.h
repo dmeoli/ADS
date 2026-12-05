@@ -231,47 +231,13 @@ class SpqHalf
  /// pushes the pair e, \f$ O( \log m ) \f$: the hole of a new leaf moved up
  /// while e goes before its parent; with \f$ \mu \f$, \f$ \mu \f$ computed
  /// again on the way of the hole, whose nodes got the pairs of their
- /// parents, and lowered from the place of e up while its bound is less
- void push( const E & e ) {
-  std::size_t i = f_E.size();
-  f_E.push_back( e );  // the only throws, no change
-  if( f_sub )
-   try {
-    f_M.push_back( e.bound );
-    }
-   catch( ... ) {
-    f_E.pop_back();
-    throw;
-    }
-  const std::size_t leaf = i;
-  if( i > 0 ) {
-   E x = std::move( f_E[ i ] );
-   while( i > 0 ) {
-    const std::size_t p = ( i - 1 ) / 4;
-    if( ! f_by( x , f_E[ p ] ) )
-     break;
-    f_E[ i ] = std::move( f_E[ p ] );
-    i = p;
-    }
-   f_E[ i ] = std::move( x );
-   }
-  if( f_sub ) {
-   for( std::size_t j = leaf ; j != i ; j = ( j - 1 ) / 4 )
-    fix( j );             // the nodes the hole passed
-   const Bd b = e.bound;  // the leaf has it already
-   for( std::size_t j = i ; ; j = ( j - 1 ) / 4 ) {
-    if( j != leaf ) {
-     if( ! f_bl( b , f_M[ j ] ) )
-      break;  // and so all those above
-     f_M[ j ] = b;
-     }
-    if( j == 0 )
-     break;
-    }
-   }
-  else if( f_known && f_bl( e.bound , f_least ) )
-   f_least = e.bound;
-  }
+ /// parents, and lowered from the place of e up while its bound is less;
+ /// no change if it throws
+ void push( const E & e ) { put( e ); }
+
+ /// `push( e )` with e moved into the heap, which throws only if a vector
+ /// grows (and the orders throw)
+ void push( E && e ) { put( std::move( e ) ); }
 
  /// the pair of least key, removed, \f$ O( \log m ) \f$: the last pair
  /// moved down from the root by the best children; with \f$ \mu \f$, it is
@@ -431,6 +397,49 @@ class SpqHalf
   }
 
  private:
+ /// the body of the two pushes, e copied or moved into a new leaf
+ template< class U >
+ void put( U && e ) {
+  const Bd b = e.bound;  // e may be moved from below
+  std::size_t i = f_E.size();
+  f_E.push_back( std::forward< U >( e ) );  // the only throws, no change
+  if( f_sub )
+   try {
+    f_M.push_back( b );
+    }
+   catch( ... ) {
+    f_E.pop_back();
+    throw;
+    }
+  const std::size_t leaf = i;
+  if( i > 0 ) {
+   E x = std::move( f_E[ i ] );
+   while( i > 0 ) {
+    const std::size_t p = ( i - 1 ) / 4;
+    if( ! f_by( x , f_E[ p ] ) )
+     break;
+    f_E[ i ] = std::move( f_E[ p ] );
+    i = p;
+    }
+   f_E[ i ] = std::move( x );
+   }
+  if( f_sub ) {
+   for( std::size_t j = leaf ; j != i ; j = ( j - 1 ) / 4 )
+    fix( j );  // the nodes the hole passed
+   for( std::size_t j = i ; ; j = ( j - 1 ) / 4 ) {
+    if( j != leaf ) {
+     if( ! f_bl( b , f_M[ j ] ) )
+      break;  // and so all those above
+     f_M[ j ] = b;
+     }
+    if( j == 0 )
+     break;
+    }
+   }
+  else if( f_known && f_bl( b , f_least ) )
+   f_least = b;
+  }
+
  /// the least bound by a scan of the pairs, and \f$ \mu \f$ built if the
  /// scans cost too much, out of the way of `minBound()`
  ADS_SPQ_NOINLINE Bd rescan( void ) const {
@@ -651,29 +660,45 @@ class StealablePriorityQueue
 
  /// the pair of least `score( e )` among the first \f$ k \f$ pairs that
  /// `pop()` would give (all of them if fewer), the first of them among
- /// equal scores, removed, nothing if the queue is empty: they are popped
- /// in their order, and the others pushed back, so that the queue holds
- /// the same pairs but that one, in \f$ O( k \log m ) \f$ time (e.g., the
- /// node of a branch-and-bound nearest to the last one among those of the
- /// least bounds); `score` is called once per pair; a pair pushed back may
- /// take memory, and if that throws the pairs not yet pushed back are lost
+ /// equal scores, removed, nothing if the queue is empty, in
+ /// \f$ O( k \log m ) \f$ time (e.g., the node of a branch-and-bound
+ /// nearest to the last one among those of the least bounds); `score` is
+ /// called once per pair. The pairs are taken in their order from the two
+ /// heaps and from the offer, taken back as by `pop()` but kept apart and
+ /// offered again at the end, and the others are put back where they came
+ /// from, into the room that they left there; the only memory taken is
+ /// that of the pairs taken, before any change. Hence the strong guarantee:
+ /// if `score` (or the memory) throws, the queue holds the pairs it held,
+ /// none lost and none added, provided that the moves and the orders of the
+ /// pairs do not throw, as with bounds (Remark 24.1 of the manual)
  ///
- /// In pseudocode (beyond the book):
+ /// In pseudocode (beyond the book), \f$ H_2 \f$ the offer taken back, if
+ /// any:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{popBest}( k , \sigma ) \cr
- /// 2 & \quad S \gets ();\ \textbf{while}\ |S| < k\ \textbf{and}
- ///     \ ( e \gets \mathrm{pop}() ) \ne \textbf{nil}\ \textbf{do}\ S
- ///     \gets S \cdot ( e ) \cr
- /// 3 & \quad \textbf{if}\ S = ()\ \textbf{then return nil} \cr
- /// 4 & \quad b \gets \text{the first } e \in S \text{ of least }
+ /// 2 & \quad \mathrm{serve}();\ n \gets \min\{ k , \text{the pairs held}
+ ///     \};\ \text{room for } n \text{ pairs in } S \cr
+ /// 3 & \quad \textbf{while}\ |S| < n\ \textbf{do} \cr
+ /// 4 & \qquad \text{take the offer back into } H_2 \text{ when }
+ ///     \mathrm{settle}() \text{ would take it back} \cr
+ /// 5 & \qquad \textbf{if}\ H_0 = H_1 = H_2 = \emptyset\ \textbf{then break}
+ ///     \cr
+ /// 6 & \qquad S \gets S \cdot ( \mathrm{pop}( H_j ) , j ) \text{ for the }
+ ///     j \text{ of the least top, the lower one on a tie} \cr
+ /// 7 & \quad \textbf{if}\ S = ()\ \textbf{then return nil} \cr
+ /// 8 & \quad b \gets \text{the first } ( e , j ) \in S \text{ of least }
  ///     \sigma( e ) \cr
- /// 5 & \quad \textbf{foreach}\ e \in S \setminus \{ b \}\ \textbf{do}
- ///     \ \mathrm{push}( e ) \cr
- /// 6 & \quad \textbf{return}\ b
+ /// 9 & \quad \textbf{foreach}\ ( e , j ) \in S \setminus \{ b \}
+ ///     \ \textbf{do}\ \mathrm{push}( H_j , e )\quad \triangleright
+ ///     \ \text{by a move, into its room} \cr
+ /// 10 & \quad \text{offer } H_2 \text{ again if not empty};\ \textbf{return}
+ ///     \text{ the pair of } b
  /// \end{array}}
  /// \f]
- /// \pre \f$ k \ge 1 \f$
+ /// and, if line 6 or 8 throws, the pairs of \f$ S \f$ pushed back as at
+ /// line 9, \f$ H_2 \f$ offered again, and the exception thrown again.
+ /// \pre \f$ k \ge 1 \f$, and `score` does not call the queue
  template< class S >
  std::optional< Entry > popBest( std::size_t k , S && score );
 
@@ -821,11 +846,13 @@ class StealablePriorityQueue
  static constexpr std::size_t line = 64;  ///< a line of cache
 
  // of the owner alone
- Heap f_h[ 2 ];                        ///< the two heaps
- ByKey f_less;                         ///< the order of the pairs
- BdLess f_bl;                          ///< the order of the bounds
- std::optional< K > f_offerKey;        ///< the least key of the offer
- std::optional< Bound > f_offerBound;  ///< its least bound, if any
+ Heap f_h[ 2 ];  ///< the two heaps
+ ByKey f_less;   ///< the order of the pairs
+ BdLess f_bl;    ///< the order of the bounds
+ /// the least key of the offer, or a key below it after a `popBest()`
+ /// that took a pair of the offer
+ std::optional< K > f_offerKey;
+ std::optional< Bound > f_offerBound;  ///< the least bound of the offer
  std::size_t f_offerSize = 0;          ///< the pairs of the offer
  std::size_t f_n[ 2 ] = { 0 , 0 };      ///< the sizes of the two heaps
  bool f_offered = false;               ///< an offer was made

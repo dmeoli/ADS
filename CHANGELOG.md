@@ -172,7 +172,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps the table as an artifact, and Table 24.5 of the manual gives it with
   the definition (24.11) of the rank error
 - `popBest( k , score )` of `StealablePriorityQueue`, the pair of least score
-  among the first $k$ of the order of the keys, the others pushed back; `pop( i
+  among the first $k$ of the order of the keys, the others put back into the
+  heaps they came from, with the strong guarantee when `score` or the memory
+  throws (Remark 24.1 of the manual, test
+  `engineered_queues.stealable-pq-pop-best-throws`); `pop( i
   , choose )` of `StealingFrontier`, the victims of the steals chosen by a
   function of the caller; `peekBound( v )`, the least bound of the pairs that a
   worker holds, which the worker publishes by `minBound()` at the end of its
@@ -873,6 +876,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `bench/summary.py` pairs its cells, the job `bench-parallel` of the CI
   runs it with 2 producers and checks its rows, and sections 24.4, B.1 and B.4
   of the manual describe it
+- `push( x )` of an rvalue for `DaryHeap`, which moves $x$ into the heap and
+  does not throw when the vector has room for it and the moves and the order
+  of the items do not throw
 
 ### Changed
 
@@ -1342,6 +1348,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the cells of `TinyRankSelect` of `bench/succinct.cpp` take the class
   `detail::BasicTinyRankSelect`, as the tests do, instead of its names of
   `ADS`, which are deprecated, so that a build with `-Werror` keeps them
+- a push of `DaryHeap` whose item goes before its parent leaves the heap
+  unchanged if the growth of the vector throws, where the parent, already
+  moved out of its place, was lost; the test
+  `engineered_allocators.alloc-heap-push-throws` makes the $j$-th
+  allocation throw, for each $j$
+- the constructor of `StealingFrontier` stores the number of the workers
+  with their pointer, after the allocation of the workers, so that GCC (15
+  and 16, at `-O2`) knows the bound of the accesses to them, and no longer
+  warns (`-Wstringop-overflow` with LTO, `-Warray-bounds` without) of a
+  read past their end, on a call of `lastBound()` out of range that the
+  precondition stops
 - a `RoaringBitmap` moved from is empty, as its comment states, where the
   defaulted move left it with the count of the items of the set moved
 - the docstring of `rank()` of the `RoaringBitmap` of Python gives the

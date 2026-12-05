@@ -48,6 +48,7 @@
 #include <functional>
 #include <memory_resource>
 #include <new>
+#include <set>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -156,6 +157,40 @@ struct Stateless
 
  template< class U >
  bool operator==( const Stateless< U > & ) const noexcept {
+  return( true );
+  }
+ };
+
+/// the allocations left before one throws std::bad_alloc, none if negative
+long & failIn( void )
+{
+ static long f = -1;
+ return( f );
+ }
+
+/// a stateless allocator whose allocation throws once `failIn()` runs out
+template< class T >
+struct Failing
+{
+ using value_type = T;
+
+ Failing( void ) = default;
+
+ template< class U >
+ Failing( const Failing< U > & ) noexcept { }
+
+ T * allocate( std::size_t n ) {
+  if( ( failIn() >= 0 ) && ( failIn()-- == 0 ) )
+   throw( std::bad_alloc() );
+  return( std::allocator< T >().allocate( n ) );
+  }
+
+ void deallocate( T * p , std::size_t n ) noexcept {
+  std::allocator< T >().deallocate( p , n );
+  }
+
+ template< class U >
+ bool operator==( const Failing< U > & ) const noexcept {
   return( true );
   }
  };
@@ -601,6 +636,54 @@ ADS_TEST( "alloc-heaps" )
  all< Darys >();
  all< Radixes >();
  all< Indexeds >();
+ }
+
+// a push of DaryHeap whose growth throws, the j-th allocation for each j,
+// each item less than all those before it, so that the parent moves into
+// the new leaf: the heap keeps all its items and its order, by the copy
+// and by the move, and the item moved is left as it was
+ADS_TEST( "alloc-heap-push-throws" )
+{
+ using H =
+   DaryHeap< std::string , std::less<> , 4 , false , Failing< std::string > >;
+ const auto item = []( int i ) {  // in the order of i, too long to be short
+  std::string d = std::to_string( i );
+  return( val( 0 ) + std::string( 6 - d.size() , '0' ) + d );
+  };
+ for( long j = 0 ; j < 12 ; ++j )
+  for( const bool move : { false , true } ) {
+   H h;
+   std::multiset< std::string > in;
+   failIn() = j;
+   bool thrown = false;
+   for( int i = 2 * N ; i > 0 ; --i ) {
+    std::string x = item( i );
+    try {
+     if( move )
+      h.push( std::move( x ) );
+     else
+      h.push( x );
+     }
+    catch( const std::bad_alloc & ) {
+     thrown = true;
+     CHECK( x == item( i ) );
+     break;
+     }
+    in.insert( item( i ) );
+    }
+   failIn() = -1;
+   CHECK( thrown );
+   CHECK( h.size() == in.size() );
+   std::string last;
+   std::multiset< std::string > out;
+   while( ! h.empty() ) {
+    std::string y = h.pop();
+    CHECK( last <= y );
+    out.insert( y );
+    last = std::move( y );
+    }
+   CHECK( out == in );
+   }
  }
 
 ADS_TEST( "alloc-node-heaps" )

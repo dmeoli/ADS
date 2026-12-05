@@ -2876,6 +2876,105 @@ ADS_TEST( "stealable-pq-pop-best" )
   }
  }
 
+// the copies of the items of the queues, and the one that throws, none if
+// negative
+long & copiesLeft( void )
+{
+ static long c = -1;
+ return( c );
+ }
+
+/// an item whose copy throws once `copiesLeft()` runs out, and whose move
+/// does not throw
+struct Fragile
+{
+ int id = 0;  ///< the identity of the pair
+
+ Fragile( int i ) : id( i ) { }
+
+ Fragile( const Fragile & o ) : id( o.id ) {
+  if( ( copiesLeft() >= 0 ) && ( copiesLeft()-- == 0 ) )
+   throw( std::runtime_error( "copy" ) );
+  }
+
+ Fragile( Fragile && o ) noexcept = default;
+ Fragile & operator=( const Fragile & o ) = default;
+ Fragile & operator=( Fragile && o ) noexcept = default;
+ };
+
+// popBest() that throws, of a queue of 40 pairs (keys with repetitions)
+// with or without bounds, for k = 2 to 9 and each j: an item whose j-th
+// copy throws and a score whose j-th call throws, with and without an
+// offer that the owner makes at the start (a thief asked) and takes back
+// in the middle; afterwards the queue holds the pairs that it held, but
+// the one returned if the call returned, its heaps consistent, its least
+// bound exact, its pops in the order of the keys, and popBest() made no
+// copy of an item
+ADS_TEST( "stealable-pq-pop-best-throws" )
+{
+ const auto run = []< class Q >( Q & q , auto && push ) {
+  std::size_t offered = 0;  // the calls that left an offer
+  for( std::size_t k = 2 ; k <= 9 ; ++k )
+   for( long j = 0 ; j <= long( k ) ; ++j )
+    for( const int mode : { 0 , 1 } )  // the copy, the score
+     for( const bool offer : { false , true } ) {
+      std::multiset< std::pair< int , int > > in;
+      std::mt19937_64 g( 7 * k + std::uint64_t( j ) );
+      for( int i = 0 ; i < 40 ; ++i ) {
+       const int key = int( g() % 16 );
+       push( q , key , i );
+       in.insert( { key , i } );
+       }
+      if( offer ) {  // the flag of a thief, answered by popBest()
+       Q t;
+       CHECK( t.steal( q ) == 0 );
+       }
+      long calls = 0;
+      const auto score = [ & ]( const typename Q::Entry & e ) {
+       if( ( mode == 1 ) && ( calls++ == j ) )
+	throw( std::runtime_error( "score" ) );
+       return( e.item.id % 5 );
+       };
+      copiesLeft() = mode == 0 ? j : -1;
+      std::optional< typename Q::Entry > r;
+      try {
+       r = q.popBest( k , score );
+       }
+      catch( const std::runtime_error & ) {
+       }
+      CHECK( ( mode == 1 ) || ( copiesLeft() == j ) );  // no copy
+      copiesLeft() = -1;
+      CHECK( bool( r ) == ( ( mode == 0 ) || ( j >= long( k ) ) ) );
+      offered += q.offering();
+      CHECK( q.consistent() );
+      if( r )
+       in.erase( in.find( { r->key , r->item.id } ) );
+      CHECK( q.size() == in.size() );
+      if constexpr( Q::bounded ) {
+       int least = 1 << 30;
+       for( const auto & x : in )
+	least = std::min( least , x.second % 7 );
+       CHECK( q.minBound() && ( *q.minBound() == least ) );
+       }
+      std::multiset< std::pair< int , int > > out;
+      int last = -1;
+      while( auto x = q.pop() ) {
+       CHECK( x->key >= last );
+       last = x->key;
+       out.insert( { x->key , x->item.id } );
+       }
+      CHECK( out == in );
+      }
+  CHECK( offered > 0 );
+  };
+ StealablePriorityQueue< int , Fragile > q;
+ run( q , []( auto & h , int key , int i ) { h.push( key , Fragile( i ) ); } );
+ StealablePriorityQueue< int , Fragile , std::less< int > , int > b;
+ run( b ,
+      []( auto & h , int key ,
+	  int i ) { h.push( key , i % 7 , Fragile( i ) ); } );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*---------------------- End File engineered_queues.cpp --------------------*/
 /*--------------------------------------------------------------------------*/
