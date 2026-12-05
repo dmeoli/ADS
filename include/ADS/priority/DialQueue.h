@@ -112,8 +112,7 @@ namespace ADS
 /// circular window of buckets, the keys beyond it in a radix heap
 template< class T , std::integral K = std::uint32_t ,
 	  class Policy = NoObservers >
-class DialQueue
-    : public mod::Observed< DialQueue< T , K , Policy > >
+class DialQueue : public mod::Observed< DialQueue< T , K , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/

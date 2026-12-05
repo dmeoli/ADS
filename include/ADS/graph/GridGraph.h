@@ -176,8 +176,7 @@ enum class MoveCost {
 /// weights of the moves of type \f$ W \f$, whose changes of the costs are
 /// told through the subject policy `Policy` [see Modification.h]
 template< class W = int , class C = W , class Policy = NoObservers >
-class GridGraph
-    : public mod::Observed< GridGraph< W , C , Policy > >
+class GridGraph : public mod::Observed< GridGraph< W , C , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/

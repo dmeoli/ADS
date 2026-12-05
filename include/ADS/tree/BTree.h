@@ -94,8 +94,7 @@ namespace ADS
 /// a DICTIONARY on a B-tree of minimum degree \f$ t \f$, its changes told
 /// through `Policy`
 template< std::totally_ordered K , class V , class Policy = NoObservers >
-class BTree
-    : public mod::Observed< BTree< K , V , Policy > >
+class BTree : public mod::Observed< BTree< K , V , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/

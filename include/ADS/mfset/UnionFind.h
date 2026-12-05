@@ -106,8 +106,7 @@ enum class Compression {
 /// the paths shortened by `C`, the links of the roots told through `Policy`
 template< Union L = Union::SIZE , Compression C = Compression::HALVING ,
 	  class Policy = NoObservers >
-class DisjointSets
-    : public mod::Observed< DisjointSets< L , C , Policy > >
+class DisjointSets : public mod::Observed< DisjointSets< L , C , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/

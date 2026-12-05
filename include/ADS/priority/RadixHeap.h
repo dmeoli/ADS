@@ -135,8 +135,7 @@ namespace ADS
 /// key first, in buckets by digits of \f$ B \f$ bits
 template< class T , std::integral K = std::uint32_t , unsigned B = 4 ,
 	  class A = std::allocator< T > , class Policy = NoObservers >
-class RadixHeap
-    : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
+class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
 {
 
  static_assert( ( B >= 1 ) && ( B <= 8 ) , "a digit of 1 to 8 bits" );

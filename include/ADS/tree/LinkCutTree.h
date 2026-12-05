@@ -121,8 +121,7 @@ namespace ADS
 /// through `Policy`
 template< class T = long long , class Op = std::plus< T > ,
 	  class Policy = NoObservers >
-class LinkCutTree
-    : public mod::Observed< LinkCutTree< T , Op , Policy > >
+class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/

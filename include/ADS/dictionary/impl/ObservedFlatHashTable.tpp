@@ -103,8 +103,7 @@ class FlatHashTable
  template< class... O >
   requires( sizeof...( O ) > 0 )
  FlatHashTable( std::size_t n , H h , Eq eq , const A & alloc , O &... o )
-     : Base( n , std::move( h ) , std::move( eq ) , alloc ) , f_sub( o... ) {
-  }
+     : Base( n , std::move( h ) , std::move( eq ) , alloc ) , f_sub( o... ) { }
 
  /// a copy of the pairs of o, its memory from `alloc`, with no observer
  FlatHashTable( const FlatHashTable & o , const A & alloc )
@@ -153,8 +152,8 @@ class FlatHashTable
  bool insert( const K & k , const V & v ) {
   if constexpr( Subject::template listened< Inserted > ||
 		Subject::template listened< Assigned > )
-   if( f_sub.template live< Inserted >() ||
-       f_sub.template live< Assigned >() ) [[unlikely]]
+   if( f_sub.template live< Inserted >() || f_sub.template live< Assigned >() )
+     [[unlikely]]
     return( insertTold( k , v ) );
   return( Base::insert( k , v ) );
   }
@@ -163,8 +162,8 @@ class FlatHashTable
  bool insert( K && k , V && v ) {
   if constexpr( Subject::template listened< Inserted > ||
 		Subject::template listened< Assigned > )
-   if( f_sub.template live< Inserted >() ||
-       f_sub.template live< Assigned >() ) [[unlikely]]
+   if( f_sub.template live< Inserted >() || f_sub.template live< Assigned >() )
+     [[unlikely]]
     return( insertTold( k , v ) );
   return( Base::insert( std::move( k ) , std::move( v ) ) );
   }
@@ -175,8 +174,9 @@ class FlatHashTable
  std::pair< V * , bool > try_emplace( const K & k , Args &&... a ) {
   if constexpr( Subject::template listened< Inserted > )
    if( f_sub.template live< Inserted >() ) [[unlikely]]
-    return( emplaceTold(
-      k , Base::try_emplace( k , std::forward< Args >( a )... ) ) );
+    return(
+      emplaceTold( k ,
+		   Base::try_emplace( k , std::forward< Args >( a )... ) ) );
   return( Base::try_emplace( k , std::forward< Args >( a )... ) );
   }
 
@@ -186,8 +186,9 @@ class FlatHashTable
   if constexpr( Subject::template listened< Inserted > )
    if( f_sub.template live< Inserted >() ) [[unlikely]] {
     const K c = k;
-    return( emplaceTold( c , Base::try_emplace(
-			       std::move( k ) , std::forward< Args >( a )... ) ) );
+    return( emplaceTold(
+      c ,
+      Base::try_emplace( std::move( k ) , std::forward< Args >( a )... ) ) );
     }
   return( Base::try_emplace( std::move( k ) , std::forward< Args >( a )... ) );
   }

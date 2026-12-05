@@ -158,8 +158,7 @@ namespace ADS
 /// `Policy`
 template< class K , class Policy = NoObservers ,
 	  class A = std::allocator< K > >
-class WorkingSetHeap
-    : public mod::Observed< WorkingSetHeap< K , Policy , A > >
+class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
 {
 
 /*--------------------------------------------------------------------------*/

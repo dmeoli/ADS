@@ -221,8 +221,8 @@ class IndexMap
 /// id of the item its handle
 template< class GR , class Map , class A = mod::Cost ,
 	  class Policy = Dynamic<> >
-class ObservedMap
-    : public mod::Observed< ObservedMap< GR , Map , A , Policy > >
+class ObservedMap : public mod::Observed< ObservedMap< GR , Map , A ,
+						       Policy > >
 {
 
 /*--------------------------------------------------------------------------*/

@@ -379,8 +379,7 @@ struct GraphNotify
 /// the graph \f$ g \f$, whose changes are sent through the subject policy
 /// `Policy` [see Modification.h]
 template< Graph G , class Policy = NoObservers >
-class ObservedGraph
-    : public mod::Observed< ObservedGraph< G , Policy > >
+class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/

@@ -260,8 +260,8 @@ concept BoostPointerPlaces =
 /// of ADS (the inspection above), its insertions told through `Policy`
 template< class T , class Eq = StateEqual ,
 	  class A = std::allocator< std::byte > , class Policy = NoObservers >
-class PointerTable
-    : public mod::Observed< PointerTable< T , Eq , A , Policy > >
+class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
+							 Policy > >
 {
  /// the places, `WidePlaces` or `IndexPlaces< S >` [see `WithPlaces`]
  using L = typename detail::PlacesOf< Policy >::type;

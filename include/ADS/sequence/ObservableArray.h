@@ -79,8 +79,7 @@ namespace ADS
 
 /// an array of values of `T` whose changes are told through `Policy`
 template< class T , class Policy = NoObservers >
-class ObservableArray
-    : public mod::Observed< ObservableArray< T , Policy > >
+class ObservableArray : public mod::Observed< ObservableArray< T , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/

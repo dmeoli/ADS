@@ -442,12 +442,13 @@ ADS_TEST( "emit-btreemap" )
  using Plain = BTreeMap< int , int >;
  using Alloc = HugePageAllocator< std::pair< const int , int > >;
  static_assert(
-   std::is_same_v< Plain , BTreeMap< int , int , std::less< int > , 512 ,
-				     false , Alloc , NoObservers > > );
+   std::is_same_v< Plain ,
+		   BTreeMap< int , int , std::less< int > , 512 , false ,
+				    Alloc , NoObservers > > );
  using SM = BTreeMap< int , int , std::less< int > , 512 , false , Alloc ,
 		      Static< MapMirror > >;
- using DM = BTreeMap< int , int , std::less< int > , 512 , false , Alloc ,
-		      Dynamic<> >;
+ using DM =
+   BTreeMap< int , int , std::less< int > , 512 , false , Alloc , Dynamic<> >;
  static_assert( ! std::is_convertible_v< DM & , Plain & > );
  MapMirror mm;
  SM t( mm );
@@ -467,8 +468,8 @@ ADS_TEST( "emit-btreemap" )
 				       Era{ 4 , 4 , 44 } } ) );
  const std::vector< std::pair< int , int > > P{ { 1 , 1 } , { 2 , 2 } };
  d.build( P.begin() , P.end() );
- CHECK( m3.stale && ( content( d ) == std::map< int , int >{ { 1 , 1 } ,
-							       { 2 , 2 } } ) );
+ CHECK( m3.stale &&
+	( content( d ) == std::map< int , int >{ { 1 , 1 } , { 2 , 2 } } ) );
  // a swap: Rebuilt to both
  DM e;
  MapMirror m4;
@@ -493,13 +494,16 @@ ADS_TEST( "emit-flathash" )
  using Plain = FlatHashTable< int , int >;
  using Alloc = std::allocator< std::pair< const int , int > >;
  static_assert(
-   std::is_same_v< Plain , FlatHashTable< int , int , DefaultHash< int > ,
-					  std::equal_to< int > , Alloc ,
-					  NoObservers > > );
+   std::is_same_v<
+     Plain ,
+       FlatHashTable< int , int , DefaultHash< int > , std::equal_to< int > ,
+			   Alloc , NoObservers > > );
  using SM = FlatHashTable< int , int , DefaultHash< int > ,
-			   std::equal_to< int > , Alloc , Static< MapMirror > >;
+			   std::equal_to< int > ,
+			   Alloc , Static< MapMirror > >;
  using DM = FlatHashTable< int , int , DefaultHash< int > ,
-			   std::equal_to< int > , Alloc , Dynamic<> >;
+			   std::equal_to< int > ,
+			   Alloc , Dynamic<> >;
  static_assert( ! std::is_convertible_v< DM & , Plain & > );
  MapMirror mm;
  SM t( mm );

@@ -295,14 +295,15 @@ struct HeapExcluding
 
 /// the maps of the check with an observer that wants only their clearing,
 /// so that an insertion and a removal must be the code of the default map
-using BTMExcl = ADS::BTreeMap<
-  int , long long , std::less< int > , 512 , false ,
-  ADS::HugePageAllocator< std::pair< const int , long long > > ,
-  ADS::Static< HeapExcluding > >;
-using FHTExcl = ADS::FlatHashTable<
-  int , long long , ADS::DefaultHash< int > , std::equal_to< int > ,
-  std::allocator< std::pair< const int , long long > > ,
-  ADS::Static< HeapExcluding > >;
+using BTMExcl =
+  ADS::BTreeMap< int , long long , std::less< int > , 512 , false ,
+		 ADS::HugePageAllocator< std::pair< const int , long long > > ,
+		 ADS::Static< HeapExcluding > >;
+using FHTExcl =
+  ADS::FlatHashTable< int , long long , ADS::DefaultHash< int > ,
+		      std::equal_to< int > ,
+		      std::allocator< std::pair< const int , long long > > ,
+		      ADS::Static< HeapExcluding > >;
 
 /// an observer of the heap that counts the keys that decrease
 struct HeapCountDecreases

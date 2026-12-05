@@ -258,7 +258,8 @@ ADS_TEST( "rule-after" )
  {
   using M =
     FlatHashTable< int , int , DefaultHash< int > , std::equal_to< int > ,
-		   std::allocator< std::pair< const int , int > > , Dynamic<> >;
+		   std::allocator< std::pair< const int , int > > ,
+		   Dynamic<> >;
   M m;
   Log o( [ & ]( const auto & e ) { return( ! m.contains( e.h ) ); } );
   m.attach( o );
@@ -273,9 +274,9 @@ ADS_TEST( "rule-after" )
   CHECK( ( o.erased == 6 ) && ( o.present == 0 ) );
   }
  {
-  using M = BTreeMap< int , int , std::less< int > , 512 , false ,
-		      HugePageAllocator< std::pair< const int , int > > ,
-		      Dynamic<> >;
+  using M =
+    BTreeMap< int , int , std::less< int > , 512 , false ,
+	      HugePageAllocator< std::pair< const int , int > > , Dynamic<> >;
   M m;
   Log o( [ & ]( const auto & e ) { return( ! m.contains( e.h ) ); } );
   m.attach( o );
@@ -413,9 +414,9 @@ ADS_TEST( "rule-copy" )
     return( m );
     } ,
    []( FM & m ) { m.insert( int( m.size() ) , 1 ); } );
- using BM = BTreeMap< int , int , std::less< int > , 512 , false ,
-		      HugePageAllocator< std::pair< const int , int > > ,
-		      Dynamic<> >;
+ using BM =
+   BTreeMap< int , int , std::less< int > , 512 , false ,
+	     HugePageAllocator< std::pair< const int , int > > , Dynamic<> >;
  rule< BM >(
    [] {
     BM m;
@@ -473,11 +474,11 @@ ADS_TEST( "rule-copy" )
 		std::is_base_of_v< mod::Observed< A > , A > );
  static_assert( sizeof( ObservableArray< int > ) ==
 		sizeof( std::vector< int > ) );
- static_assert( std::is_same_v< decltype( std::declval< A & >().subject() ) ,
-				A::Subject & > &&
-		std::is_same_v<
-		  decltype( std::declval< const A & >().subject() ) ,
-		  const A::Subject & > );
+ static_assert(
+   std::is_same_v< decltype( std::declval< A & >().subject() ) ,
+		   A::Subject & > &&
+   std::is_same_v< decltype( std::declval< const A & >().subject() ) ,
+		   const A::Subject & > );
  A x;
  Counter o( never );
  const int id = x.attach( o );
@@ -590,8 +591,10 @@ ADS_TEST( "rule-as" )
  {
   Writes< true > k;
   Writes< false > p;
-  ObservableArray< int , Static< Writes< true > , Writes< false > > > a(
-    4 , 0 , k , p );
+  ObservableArray< int , Static< Writes< true > , Writes< false > > > a( 4 ,
+									 0 ,
+									 k ,
+								       p );
   history( a , k , p , [ & ]( auto & x ) { return( as( x , k ) ); } );
   }
  {
@@ -604,8 +607,9 @@ ADS_TEST( "rule-as" )
  {
   Writes< true > k;  // a static one kept, a dynamic one not
   Writes< false > p;
-  ObservableArray< int , Both< Static< Writes< true > > , Dynamic<> > > a(
-    4 , 0 , k );
+  ObservableArray< int , Both< Static< Writes< true > > , Dynamic<> > > a( 4 ,
+									   0 ,
+									 k );
   a.attach( p );
   history( a , k , p , [ & ]( auto & x ) { return( as( x , k ) ); } );
   }
