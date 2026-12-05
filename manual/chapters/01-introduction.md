@@ -2280,23 +2280,27 @@ each kept as a pointer together with the pointers to the functions that
 restore its type, while `Both< Static< O... > , Dynamic<> >` combines the two
 and calls the static ones first. Before a mutator builds the event, or reads
 the old state that only the event needs, it tests `listened< E >`, a constant
-of the subject, and then `live< E >()`, i.e., whether someone wants $E$ now.
-With `NoObservers`, and with static observers that do not want $E$, the first
-test is false at compile time; hence, the change is the code of the plain
-structure. With `Dynamic<>` and nobody attached, the change costs a load and a
-test of the union of the masks, since the path that sends the event is a cold
-function out of line. We check both claims with the script
+of the subject, and then `wants< E >()`, i.e., whether someone wants $E$ now
+and no mute is open, and it sends the event by `tell( e )`. The subject keeps
+`live< E >()`, the same test with the mutes disregarded, and `emit( e )` as
+synonyms of these two names, which every subject (that of each policy, that of
+an inner block and the member below) has, so that a structure is written alike
+whatever it holds. With `NoObservers`, and with static observers that do not
+want $E$, the first test is false at compile time; hence, the change is the
+code of the plain structure. With `Dynamic<>` and nobody attached, the change
+costs a load and a test of the union of the masks, since the path that sends
+the event is a cold function out of line. We check both claims with the script
 `bench/zerocost.py`, by the instructions that callgrind counts and by the code
-of the changes, compared byte for byte, while the benchmark `modifications`
-of [§B.1](B-benchmarks.md#sec-B-1) times one change under each policy, with
-none, one and four observers, in batches and under a mute, against the plain
+of the changes, compared byte for byte, while the benchmark `modifications` of
+[§B.1](B-benchmarks.md#sec-B-1) times one change under each policy, with none,
+one and four observers, in batches and under a mute, against the plain
 structure (a time that depends on the machine, and is therefore left to a
-campaign on an idle one). `GridGraph` takes the subject as a
-parameter of its own, for the changes of the costs of its cells
+campaign on an idle one). `GridGraph` takes the subject as a parameter of its
+own, for the changes of the costs of its cells
 ([§14.13.3](14-graph.md#sec-14-13-3)). A structure whose code cannot change
-(e.g., one of another library) is wrapped instead, as `ObservedGraph` wraps
-the graphs ([§14.13.1](14-graph.md#sec-14-13-1)); `JoinTree`, instead, tells
-its changes from inside its mutators ([§8.12.7](08-tree.md#sec-8-12-7)).
+(e.g., one of another library) is wrapped instead, as `ObservedGraph` wraps the
+graphs ([§14.13.1](14-graph.md#sec-14-13-1)); `JoinTree`, instead, tells its
+changes from inside its mutators ([§8.12.7](08-tree.md#sec-8-12-7)).
 
 A subject belongs to its structure, since the observers attached to it follow
 that structure, and the subject of a policy that holds references can be
@@ -2316,13 +2320,15 @@ them; a structure that empties the source of a move explicitly (e.g., the
 Roaring bitmap and the dense map) tells it `Cleared` instead. Its `wants< E
 >()` is true if someone may want $E$ at compile time and, at run time, if
 someone wants it (and no mute is open), also inside a batch, which collects
-only the events that someone wants. Its `tell( e )` emits $e$, and `subject()`
-gives the subject, for `attach()`, `batch()` and `quiet()` on the structure
-([Figure 1.9](01-introduction.md#fig-1-9)). A policy whose subject needs its
-observers to be built (`Static< O... >` with some $O$, and `Both` with such a
-static part) gives no copy and no move at all, since the compiler had better
-refuse them than drop the static observers in silence; the subject of an inner
-block (cf. `Relay` below) is copied and moved as it is.
+only the events that someone wants. Its `tell( e )` and `tell( e , undo )`
+emit $e$, with no code when nobody may want $E$, and its `wants()` answers as
+that of the subject; `subject()` gives the subject, for `attach()`, `batch()`
+and `quiet()` on the structure ([Figure 1.9](01-introduction.md#fig-1-9)). A
+policy whose subject needs its observers to be built (`Static< O... >` with
+some $O$, and `Both` with such a static part) gives no copy and no move at
+all, since the compiler had better refuse them than drop the static observers
+in silence; the subject of an inner block (cf. `Relay` below) is copied and
+moved as it is.
 
 ![Figure 1.9. A structure $m$ of three values that holds a `SubjectMember` of `Dynamic<>` with one observer $o$ attached (violet), its copy, whose member has no observer (orange), and the same structure with `NoObservers`, whose member, held with `ADS_NO_UNIQUE_ADDRESS`, takes no byte.](../figures/intro-member.svg){#fig-1-9}
 
@@ -2572,7 +2578,7 @@ keys to one chain.
 The events have three further uses, i.e., (i) the safety under exceptions,
 (ii) the suppression of the events, and (iii) the versions and the audits. As
 for (i), outside a batch an insertion and a change are sent after they are
-made, and an erasure before it. If an `on()` throws, `emit( e , undo )` sends
+made, and an erasure before it. If an `on()` throws, `tell( e , undo )` sends
 `inverse( e )` to the observers already informed, in the reverse order, then
 calls the undo of the structure and lets the exception go on. This is the
 strong guarantee of [Abrahams 2000](Z-bibliography.md#ref-abrahams2000),

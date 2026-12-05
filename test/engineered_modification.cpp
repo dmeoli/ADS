@@ -666,6 +666,30 @@ ADS_TEST( "mod-policies" )
  // Dynamic< L > with the events of the structure
  Keyed< Dynamic< Events > > de( 2 );
  de.insert( 0 , 1 , 1 );
+
+ // the names of the subject: tell() sends as emit(), with and without the
+ // undo, and wants() is live() while no mute is open
+ KD t( 4 );
+ SpanRec tr;
+ t.subject().attach( tr );
+ CHECK( t.subject().wants< Ins >() && t.subject().live< Ins >() );
+ bool undone = false;
+ t.subject().tell( Ins{ 0 , 1 , 1 } );
+ t.subject().tell( KC{ 0 , 1 , 2 } , [ & ]() noexcept { undone = true; } );
+ CHECK( ( tr.one == std::vector< Ev >{ Ins{ 0 , 1 , 1 } ,
+				       KC{ 0 , 1 , 2 } } ) &&
+	! undone && ( t.subject().built() == 2 ) );
+ {
+  auto q = ADS::quiet( t );
+  CHECK( ! t.subject().wants< Ins >() && t.subject().live< Ins >() );
+  t.subject().tell( Ins{ 1 , 1 , 1 } );
+  }
+ CHECK( ( tr.one.size() == 3 ) && ( tr.one[ 2 ] == Ev( mod::Rebuilt{} ) ) );
+ KN tn( 1 );
+ CHECK( ! tn.subject().wants< Ins >() );
+ tn.subject().tell( Ins{ 0 , 1 , 1 } );
+ tn.subject().tell( KC{ 0 , 1 , 2 } , []() noexcept { } );
+ CHECK( tn.subject().built() == 0 );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -1797,6 +1821,16 @@ ADS_TEST( "mod-subject-member" )
  st.tell( As{ 4 , 0 , 1 } );
  st.tell( mod::Cleared{} );
  CHECK( ( so.got.size() == 1 ) && ( so.got[ 0 ].h == 4 ) );
+ // the names of the subject on the member: tell() with the undo, emit()
+ // and live() as synonyms, wants() of the subject equal to that of the
+ // member
+ bool undone = false;
+ st.tell( As{ 5 , 1 , 2 } , [ & ]() noexcept { undone = true; } );
+ st.emit( As{ 6 , 2 , 3 } );
+ CHECK( ( so.got.size() == 3 ) && ( so.got[ 1 ].h == 5 ) &&
+	( so.got[ 2 ].h == 6 ) && ! undone );
+ CHECK( st.live< As >() && st.subject().wants< As >() &&
+	! st.subject().wants< mod::Cleared >() );
  }
 
 // coalesceByKey() with commute_all against the net effect computed by

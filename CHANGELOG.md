@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- One name per operation on every subject: `tell( e )` and
+  `tell( e , undo )`, which send an event as `emit()` does, and
+  `wants< E >()`, whether an event told now goes anywhere (someone wants it
+  and no mute is open), on the subjects of `NoObservers`, of `Static`,
+  `Dynamic` and `Both`, of an inner block (`Relay`), as `SubjectMember` had
+  them, which now also has `tell( e , undo )`; `emit()` and `live()` (the
+  test that disregards the mutes) are kept as their synonyms, so that a
+  structure is written alike whether it holds its subject or a
+  `SubjectMember`. Section 1.13 of the manual, and the tests
+  `engineered_modification.mod-policies` and `mod-subject-member`
+
 - The capabilities of the open lists of the incremental searches: a shift
   policy, the last template parameter of `DaryHeap`, `IndexedDaryHeap` and
   `BucketQueue` (its first key), `NoShift` by default, with which each is

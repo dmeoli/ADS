@@ -32,16 +32,18 @@
  * in the order of the arguments), `Dynamic<>` (observers attached at run
  * time, a slot of erased type each and a union of their masks) and
  * `Both< Static< O... > , Dynamic<> >`, the static ones first. A mutator
- * tests `listened< E >` at compile time and `live< E >()` at run time
- * before it builds an event, so that with `NoObservers` it compiles to the
- * code of the plain structure. `batch( s )` opens a group of RAII, nested
- * groups only count, and the outermost one sends the events coalesced into
- * their net effect per handle (by `coalesce_traits`), as one span per
- * observer; `quiet( s )` suspends the events and sends `Rebuilt` at its end
+ * tests `listened< E >` at compile time and `wants< E >()` at run time
+ * before it builds an event, which it sends by `tell( e )` (`live< E >()`,
+ * the same test blind to the mutes, and `emit( e )` are kept as synonyms),
+ * so that with `NoObservers` it compiles to the code of the plain
+ * structure. `batch( s )` opens a group of RAII, nested groups only count,
+ * and the outermost one sends the events coalesced into their net effect
+ * per handle (by `coalesce_traits`), as one span per observer; `quiet( s )`
+ * suspends the events and sends `Rebuilt` at its end
  * (nothing with `no_rebuild`); `as( s , o )` keeps the one observer o from
  * hearing the changes made while it lives, all the others hearing them;
  * `channel( s1 , s2 , ... )` is a batch over several structures, each
- * observer getting its group hooks once; `emit( e , undo )` gives the
+ * observer getting its group hooks once; `tell( e , undo )` gives the
  * strong guarantee against an observer that throws, by the inverse events
  * and the undo of the structure; each kind has a revision counter. A
  * structure that owns other structures (inner blocks, each named by a tag,
@@ -3238,9 +3240,17 @@ struct NoSubject
   return( false );
   }
  template< class E >
+ [[nodiscard]] constexpr bool wants( void ) const {
+  return( false );
+  }
+ template< class E >
  constexpr void emit( const E & ) { }
  template< class E , class U >
  constexpr void emit( const E & , U && ) { }
+ template< class E >
+ constexpr void tell( const E & ) { }
+ template< class E , class U >
+ constexpr void tell( const E & , U && ) { }
  template< class E >
  constexpr void now( const E & ) { }
  template< class E >
@@ -3478,7 +3488,16 @@ class Subject
  /// not assigned
  Subject & operator=( const Subject & ) = delete;
 
- /// whether someone wants `E` now
+ /// whether an event \f$ E \f$ told now goes anywhere: someone wants it
+ /// now and no mute is open (also inside a batch, which collects only the
+ /// events that someone wants)
+ template< class E >
+ [[nodiscard]] bool wants( void ) const {
+  return( ( f_quiet == 0 ) && live< E >() );
+  }
+
+ /// whether someone wants `E` now, whatever the mutes: `wants()` but for
+ /// them
  template< class E >
  [[nodiscard]] bool live( void ) const {
   return( f_st.template live< E >() || f_dy.template live< E >() ||
@@ -3578,6 +3597,19 @@ class Subject
  /// and the exception goes on
  template< class E , class U >
  void emit( const E & e , U && undo );
+
+ /// tells \f$ e \f$: `emit( e )`, of which it is the name shared with
+ /// `SubjectMember`
+ template< class E >
+ void tell( const E & e ) {
+  emit( e );
+  }
+
+ /// tells \f$ e \f$ with the strong guarantee: `emit( e , undo )`
+ template< class E , class U >
+ void tell( const E & e , U && undo ) {
+  emit( e , std::forward< U >( undo ) );
+  }
 
  /// the `prepare( e )` of every observer, before the change: `Refused` if
  /// one refuses, and nothing changed
@@ -4081,9 +4113,17 @@ class RelaySubject
    return( 0 );
   }
 
- /// whether someone wants `E` now: a static observer of the block, or
- /// someone that wants `Inner< Tag , E >` at the outer structure, by one
- /// load of the word of the root and the static observers on the path
+ /// whether an event \f$ E \f$ told now goes anywhere: someone wants it
+ /// now and the block is not muted
+ template< class E >
+ [[nodiscard]] bool wants( void ) const {
+  return( ( f_quiet == 0 ) && live< E >() );
+  }
+
+ /// whether someone wants `E` now, whatever the mutes of the block: a
+ /// static observer of the block, or someone that wants `Inner< Tag , E >`
+ /// at the outer structure, by one load of the word of the root and the
+ /// static observers on the path
  template< class E >
  [[nodiscard]] bool live( void ) const {
   if constexpr( fixed< E > == 2 )
@@ -4176,6 +4216,19 @@ class RelaySubject
     back< E >( e , t );
     undo();
     } );
+  }
+
+ /// tells \f$ e \f$: `emit( e )`, of which it is the name shared with
+ /// `SubjectMember`
+ template< class E >
+ void tell( const E & e ) {
+  emit( e );
+  }
+
+ /// tells \f$ e \f$ with the strong guarantee: `emit( e , undo )`
+ template< class E , class U >
+ void tell( const E & e , U && undo ) {
+  emit( e , std::forward< U >( undo ) );
   }
 
  /// the `prepare( e )` of the static observers of the block and of the
@@ -4538,8 +4591,9 @@ inline constexpr bool unbound< Both< Static<> , Dynamic< L > > > = true;
 /// when `L` has it, since anything may have changed; and the source of a
 /// move keeps its observers, which are told `Rebuilt` likewise, since the
 /// move may have emptied it. The holder is the subject itself (a class
-/// derived from it), so that a structure calls `emit()`, `live()`,
-/// `prepare()` and `audit()` on it as on its subject; with `NoObservers` it
+/// derived from it), so that a structure calls `tell()`, `wants()`,
+/// `prepare()` and `audit()` on it as on its subject (and `emit()` and
+/// `live()`, kept as their synonyms); with `NoObservers` it
 /// is an empty class, which takes no storage when the structure holds it as
 /// a member with `ADS_NO_UNIQUE_ADDRESS`, is copied and moved trivially, and
 /// `tell()` and `wants()` compile to nothing. A policy whose subject needs
@@ -4686,6 +4740,14 @@ class SubjectMember : public Policy::template bind< L , Obs >
  void tell( const E & e ) {
   if constexpr( listened< E > )
    Subject::emit( e );
+  }
+
+ /// \f$ e \f$ told with the strong guarantee [see `Subject::emit( e ,
+ /// undo )`]; nothing at compile time if nobody may want it
+ template< class E , class U >
+ void tell( const E & e , U && undo ) {
+  if constexpr( listened< E > )
+   Subject::emit( e , std::forward< U >( undo ) );
   }
 
  /// \f$ e \f$ sent at once to the observers that want it, also inside a
