@@ -2477,7 +2477,9 @@ The global events stay in place, instead of going last, since an item
 inserted with an absolute key after a shift would otherwise be shifted
 twice; for the same reason, a relocation and a permutation, which change the
 meaning of the handles, bound the runs. The bulk events carry spans, which a
-batch copies; hence, the caller may reuse its arrays.
+batch copies (into an arena of chunks of bytes that the subject keeps, when
+the handles are trivially copyable, and into a vector held by a shared
+pointer otherwise); hence, the caller may reuse its arrays.
 
 A structure whose events are not of the items of (1.15), but have other keys
 (e.g., the edges of a domain whose costs rise and fall, and its
@@ -3120,6 +3122,30 @@ holder keyed by the tag and the index of their block, whose composition
 appends each event to its chain, before each block is coalesced by the rule of
 its list. [Lemma 1.21](01-introduction.md#lem-1-21) is proved once for the
 holder, and the three entry points are its instances.
+
+A holder keeps its slots and its table after `take()`, and a subject keeps,
+from one batch to the next, the holder of the runs of (1.15), the vectors of
+its flush (the events collected, the net events, those of the kinds that an
+observer wants and those put in order for an observer with
+`erasures_first`) and the arena of the copies of the bulk handles, which
+`reset()` makes one chunk of the total size of its chunks. Hence, once a
+batch has been sent, a later batch whose events need no more memory (as many
+events, as many handles in a run, bulk copies of no more bytes) allocates
+nothing in the steady state, as long as each handle has at most two net
+events (the chains are slots of the holder, and a third event leaves the
+`SmallVector` of its chain) and the observers take single events or spans of
+the variant (an observer of spans of one kind receives a vector built for the
+call). The memory is that of the largest batch seen, and the subject gives it
+back by `shrink()`, after which the next batch allocates it again (the
+holder has its own `shrink()`). The coalescing of a tree of blocks and a rule
+that a list writes itself (`coalesce_traits`) still return a new vector per
+batch, and so does a batch that an observer closes on the same subject while
+the subject sends, which uses vectors of its own instead of those in use.
+The test `engineered_modification.mod-no-allocation` replaces the global
+`operator new` with a counter around 1000 batches of the same shape (with
+insertions, changes folded into them, erasures that cancel some of them and
+two bulk insertions), observed by one static and one dynamic observer, and
+counts no allocation after the first batch.
 
 <span id="alg-1-10"></span>**Algorithm 1.10.** The online consolidation of an
 event by `Pending` (beyond the book).

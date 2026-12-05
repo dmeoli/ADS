@@ -2079,6 +2079,7 @@ engineered_modification  mod-subject-member  il soggetto come membro di una stru
 engineered_modification  mod-coalesce-by-key coalescenza per chiave, ricomposta o annullata
 engineered_modification  mod-directions      variazioni per direzione, effetti, riassunto
 engineered_modification  mod-engine          un motore di consolidamento, punti di ingresso equivalenti
+engineered_modification  mod-no-allocation   nessuna allocazione per lotto a regime, shrink
 
 # the tree of blocks of the typed modifications, beyond the book
 engineered_blocks  mod-tree-events     eventi dei blocchi, cammini, inversi

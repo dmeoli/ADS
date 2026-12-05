@@ -351,10 +351,11 @@ bool Slots< L , Obs >::groupSlot( Slot & s , std::uint64_t m ,
 template< class L , class Obs >
 void Slots< L , Obs >::deliverGroup( std::span< const Var > C0 ,
 				    std::uint64_t kinds , const Group & g ,
-				    std::vector< Var > & tmp )
+				    std::vector< Var > & tmp ,
+				    std::vector< Var > & ord )
 {
  bool gone = false;
- std::vector< Var > ord;  // the erasures first, made once if asked
+ ord.clear();  // the erasures first, made once if asked
  for( std::size_t i = 0 ; i < f_s.size() ; ++i )
   gone = groupSlot( f_s[ i ] , f_s[ i ].mask , C0 , ord , kinds , g ,
 		    tmp ) || gone;
@@ -411,8 +412,9 @@ void BlockSlots< L >::deliverGroup( std::span< const variant_t< L > > C ,
        C[ k ] );
     Group h = g;
     h.size = X.size();
-    std::vector< V > tmp;
-    it->second.deliverGroup( std::span< const V >( X ) , kinds , h , tmp );
+    std::vector< V > tmp , ord;
+    it->second.deliverGroup( std::span< const V >( X ) , kinds , h , tmp ,
+			     ord );
     } );
   i = j;
   }
@@ -496,30 +498,44 @@ void summarize( std::span< const Var > C , Group & g )
   }
  }
 
-/// the event \f$ e \f$ whose spans (of a bulk event or of a permutation,
-/// also inside the event of an inner block) point to copies kept in
-/// \f$ \mathit{keep} \f$, so that the caller may reuse its arrays
-template< class E >
-E owned( const E & e , std::vector< std::shared_ptr< const void > > & keep )
+/// a copy of the span \f$ s \f$ of handles that a batch keeps: in the
+/// arena \f$ a \f$ when the handles are trivially copyable, in a vector
+/// held by \f$ \mathit{keep} \f$ otherwise
+template< class H >
+std::span< const H >
+ownedSpan( std::span< const H > s ,
+	   std::vector< std::shared_ptr< const void > > & keep ,
+	   BulkArena & a )
 {
- if constexpr( inner_v< E > )
-  return( E{ owned( e.e , keep ) , e.at } );
- else if constexpr( ( role_of< E > == Role::BulkInsert ) ||
-		    ( role_of< E > == Role::BulkErase ) ) {
-  using H = typename decltype( e.hs )::value_type;
-  auto c =
-    std::make_shared< const std::vector< H > >( e.hs.begin() , e.hs.end() );
-  E x{ std::span< const H >( *c ) };
+ if constexpr( std::is_trivially_copyable_v< H > &&
+	       std::is_trivially_destructible_v< H > )
+  return( a.copy( s ) );
+ else {
+  auto c = std::make_shared< const std::vector< H > >( s.begin() , s.end() );
+  const std::span< const H > x( *c );
   keep.push_back( std::move( c ) );
   return( x );
   }
+ }
+
+/// the event \f$ e \f$ whose spans (of a bulk event or of a permutation,
+/// also inside the event of an inner block) point to copies kept in the
+/// arena \f$ a \f$ or in \f$ \mathit{keep} \f$ [see `ownedSpan()`], so
+/// that the caller may reuse its arrays
+template< class E >
+E owned( const E & e , std::vector< std::shared_ptr< const void > > & keep ,
+	 BulkArena & a )
+{
+ if constexpr( inner_v< E > )
+  return( E{ owned( e.e , keep , a ) , e.at } );
+ else if constexpr( ( role_of< E > == Role::BulkInsert ) ||
+		    ( role_of< E > == Role::BulkErase ) ) {
+  using H = typename decltype( e.hs )::value_type;
+  return( E{ ownedSpan( std::span< const H >( e.hs ) , keep , a ) } );
+  }
  else if constexpr( role_of< E > == Role::Permute ) {
   using H = typename decltype( e.old_of_new )::value_type;
-  auto c = std::make_shared< const std::vector< H > >( e.old_of_new.begin() ,
-						       e.old_of_new.end() );
-  E x{ std::span< const H >( *c ) };
-  keep.push_back( std::move( c ) );
-  return( x );
+  return( E{ ownedSpan( std::span< const H >( e.old_of_new ) , keep , a ) } );
   }
  else
   return( e );
@@ -531,7 +547,7 @@ void Subject< L , Obs , St , Dy >::defer( const E & e )
 {
  if( f_quiet > 0 )
   return;
- f_buf.emplace_back( owned( e , f_keep ) );
+ f_buf.emplace_back( owned( e , f_keep , f_arena ) );
  if constexpr( inhibits )
   if( ( f_kept.cur != 0 ) || ! f_kept.tag.empty() ) {
    f_kept.tag.resize( f_buf.size() - 1 , 0 );
@@ -562,6 +578,7 @@ void Subject< L , Obs , St , Dy >::discard( std::size_t m )
  if( --f_depth == 0 ) {
   f_buf.clear();
   f_keep.clear();
+  f_arena.reset();
   untag();
   }
  }
@@ -603,13 +620,27 @@ auto Subject< L , Obs , St , Dy >::net( std::span< const Event > B ) const
  }
 
 template< class L , class Obs , class St , class Dy >
+void Subject< L , Obs , St , Dy >::netInto( std::span< const Event > B )
+{
+ if constexpr( plain )
+  coalescePlain< L >( B , f_net , f_run );
+ else
+  f_net = net( B );
+ }
+
+template< class L , class Obs , class St , class Dy >
 void Subject< L , Obs , St , Dy >::flush( void )
 {
  struct Hold
  {
-  std::vector< std::shared_ptr< const void > > & k;
-  ~Hold() { k.clear(); }
-  } hold{ f_keep };
+  Subject & s;
+  ~Hold() {
+   if( ! s.f_sending ) {  // the copies of an outer flush stay
+    s.f_keep.clear();
+    s.f_arena.reset();
+    }
+   }
+  } hold{ *this };
  if constexpr( inhibits )
   if( ! f_buf.empty() && ( ! f_kept.tag.empty() || ( f_kept.cur != 0 ) ) )
     [[unlikely]] {
@@ -618,15 +649,32 @@ void Subject< L , Obs , St , Dy >::flush( void )
    }
  if( f_buf.empty() )
   return;
- std::vector< Event > C = net( std::span< const Event >( f_buf ) );
- f_buf.clear();
  Group g;
- send( std::span< const Event >( C ) , 0 , g );
+ if( f_sending ) [[unlikely]] {
+  // a batch closed by an observer while the subject sends: the memory of
+  // the outer flush is in use, and this one has its own
+  std::vector< Event > C = net( std::span< const Event >( f_buf ) );
+  f_buf.clear();
+  std::vector< Event > tmp , ord;
+  send( std::span< const Event >( C ) , 0 , g , tmp , ord );
+  return;
+  }
+ netInto( std::span< const Event >( f_buf ) );
+ f_buf.clear();
+ struct Sending
+ {
+  bool & b;
+  ~Sending() { b = false; }
+  } sending{ f_sending };
+ f_sending = true;
+ send( std::span< const Event >( f_net ) , 0 , g , f_tmp , f_ord );
  }
 
 template< class L , class Obs , class St , class Dy >
 void Subject< L , Obs , St , Dy >::send( std::span< const Event > C ,
-				      std::uint64_t rev , Group & g )
+				      std::uint64_t rev , Group & g ,
+				      std::vector< Event > & tmp ,
+				      std::vector< Event > & ord )
 {
  g.from = g.to = version();
  if( C.empty() )
@@ -647,8 +695,7 @@ void Subject< L , Obs , St , Dy >::send( std::span< const Event > C ,
   return;
  g.size = C.size();
  summarize( C , g );
- std::vector< Event > tmp;
- f_st.deliverGroup( C , kinds , g , tmp );
+ f_st.deliverGroup( C , kinds , g , tmp , ord );
  if constexpr( dynamic ) {
   f_dy.f_busy = true;
   struct Done
@@ -659,7 +706,7 @@ void Subject< L , Obs , St , Dy >::send( std::span< const Event > C ,
     s.reword();
     }
    } done{ *this };
-  f_dy.deliverGroup( C , kinds , g , tmp );
+  f_dy.deliverGroup( C , kinds , g , tmp , ord );
   if constexpr( blocks )
    f_bl.deliverGroup( C , g );
   }
@@ -760,7 +807,8 @@ void Subject< L , Obs , St , Dy >::flushKept( void )
     decltype( keep ) & k;
     ~Back() { k( false ); }
     } back{ keep };
-   send( std::span< const Event >( C ) , rev | mask() , g );
+   std::vector< Event > tmp0 , ord0;
+   send( std::span< const Event >( C ) , rev | mask() , g , tmp0 , ord0 );
    }
   // then each of them alone, with its own net events
   std::vector< Event > tmp;
@@ -1269,14 +1317,6 @@ struct PushNet
   std::visit( [ & ]( const auto & e ) { pushNet< L >( N , e ); } , x );
   }
  };
-
-/// the engine of the runs of events of items: a `Pending` keyed by the
-/// handle, with the composition of `pushNet()`, in which every event joins
-/// the chain of its handle (in a run, the events of distinct handles
-/// commute)
-template< class L >
-using RunEngine =
-  Pending< L , HandleKey< L > , PushNet< L > , HandleHash< L > , commute_all >;
 
 /// the net events of a run of events of items appended to \f$ C \f$ by the
 /// engine \f$ P \f$: one chain of net events per handle, in the order of

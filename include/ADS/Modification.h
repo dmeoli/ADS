@@ -173,6 +173,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <exception>
 #include <functional>
 #include <iterator>
@@ -2033,6 +2034,16 @@ class Pending
   f_at.reserve( n );
   }
 
+ /// the memory that the holder keeps for the next events (its slots, its
+ /// table and the events of the last `take()`) given back
+ /// \pre no event was pushed since the last `take()`
+ void shrink( void ) {
+  ADS_PRE( f_slots.empty() );
+  f_slots = std::vector< Slot >();
+  f_at = FlatHashTable< std::uint64_t , std::size_t >();
+  f_out = std::vector< Var >();
+  }
+
  /// the summary of the events pushed since the last `take()` [see
  /// `EffectSummary`], which `take()` empties
  [[nodiscard]] const Summary & summary( void ) const noexcept {
@@ -2448,7 +2459,8 @@ struct NoStatic
   }
  template< class Var >
  constexpr void deliverGroup( std::span< const Var > , std::uint64_t ,
-			      const Group & , std::vector< Var > & ) { }
+			      const Group & , std::vector< Var > & ,
+			      std::vector< Var > & ) { }
  };
 
 /// the static observers `X...` of a structure of the events `L` and of
@@ -2577,11 +2589,15 @@ class StaticSet
    }( std::make_index_sequence< N >() ) );
   }
 
+ /// the net events \f$ C \f$ of a batch to every observer, with the
+ /// scratch \f$ \mathit{tmp} \f$ and \f$ \mathit{ord} \f$ of the
+ /// subject [see `groupOne()`]
  template< class Var >
  void deliverGroup( std::span< const Var > C , std::uint64_t kinds ,
-		    const Group & g , std::vector< Var > & tmp ) {
+		    const Group & g , std::vector< Var > & tmp ,
+		    std::vector< Var > & ord ) {
   [ & ]< std::size_t... I >( std::index_sequence< I... > ) {
-   ( groupOne< I >( C , kinds , g , tmp ) , ... );
+   ( groupOne< I >( C , kinds , g , tmp , ord ) , ... );
    }( std::make_index_sequence< N >() );
   }
 
@@ -2632,8 +2648,10 @@ class StaticSet
  void deliverGroupTo( std::size_t i , std::span< const Var > C ,
 		      std::uint64_t kinds , const Group & g ,
 		      std::vector< Var > & tmp ) {
+  std::vector< Var > ord;
   [ & ]< std::size_t... I >( std::index_sequence< I... > ) {
-   ( ( I == i ? groupOne< I , true >( C , kinds , g , tmp ) : void() ) , ... );
+   ( ( I == i ? groupOne< I , true >( C , kinds , g , tmp , ord ) : void() ) ,
+     ... );
    }( std::make_index_sequence< N >() );
   }
 
@@ -2714,13 +2732,17 @@ class StaticSet
    return( true );
   }
 
+ /// the net events \f$ C_0 \f$ to the observer I: \f$ \mathit{tmp} \f$
+ /// holds those of the kinds it wants, \f$ \mathit{ord} \f$ the erasures
+ /// first, if it asks them, both cleared and filled again here, so that
+ /// the subject keeps them from one batch to the next
  template< std::size_t I , bool Held = false , class Var >
  void groupOne( std::span< const Var > C0 , std::uint64_t kinds ,
-		const Group & g , std::vector< Var > & tmp ) {
+		const Group & g , std::vector< Var > & tmp ,
+		std::vector< Var > & ord ) {
   const std::uint64_t m = wantedBy< I , Held >();
   if( ( m & kinds ) == 0 )
    return;
-  std::vector< Var > ord;  // the erasures first, if the observer asks it
   std::span< const Var > C = C0;
   if constexpr( erasing_first< Oi< I > > ) {
    byRole< L >( C0 , ord );
@@ -2853,7 +2875,8 @@ struct NoSlots
   }
  template< class Var >
  constexpr void deliverGroup( std::span< const Var > , std::uint64_t ,
-			      const Group & , std::vector< Var > & ) { }
+			      const Group & , std::vector< Var > & ,
+			      std::vector< Var > & ) { }
  };
 
 /// the dynamic observers of a structure of the events `L` and of the
@@ -2929,7 +2952,8 @@ class Slots
  [[nodiscard]] bool audit( const S & s ) const;
 
  void deliverGroup( std::span< const Var > C , std::uint64_t kinds ,
-		    const Group & g , std::vector< Var > & tmp );
+		    const Group & g , std::vector< Var > & tmp ,
+		    std::vector< Var > & ord );
 
  [[nodiscard]] Counts counts( int id ) const {
   return( f_s[ std::size_t( id ) ].counts );
@@ -3225,6 +3249,7 @@ struct NoSubject
   return( 0 );
   }
  [[nodiscard]] constexpr std::uint64_t version( void ) const { return( 0 ); }
+ constexpr void shrink( void ) { }
  };
 
 /// the subject of a relay to which the outer structure does not listen and
@@ -3236,6 +3261,115 @@ struct RelayOff : NoSubject< L >
  /// the subject of nobody, whatever the outer subject
  template< class... A >
  constexpr explicit RelayOff( A &... ) { }
+ };
+
+template< class L >
+struct HandleKey;
+template< class L >
+struct PushNet;
+template< class L >
+struct HandleHash;
+
+/// the engine of the runs of events of items of the rule (1.15): a
+/// `Pending` keyed by the handle, with the composition of `pushNet()`, in
+/// which every event joins the chain of its handle (in a run, the events
+/// of distinct handles commute)
+template< class L >
+using RunEngine =
+  Pending< L , HandleKey< L > , PushNet< L > , HandleHash< L > , commute_all >;
+
+/// the copies of the handles of the bulk events of a batch, when they are
+/// trivially copyable, in chunks of bytes that the subject keeps from one
+/// batch to the next: a copy is a bump of an offset, and `reset()` makes
+/// the chunks one, of their total size, so that a batch whose copies fit in
+/// those of a batch already seen allocates nothing; a copy of the arena
+/// is empty, as the subject that holds it has no batch open when it is
+/// copied
+class BulkArena
+{
+ public:
+ BulkArena( void ) = default;
+ BulkArena( const BulkArena & ) noexcept { }
+ BulkArena( BulkArena && ) noexcept = default;
+ BulkArena & operator=( const BulkArena & ) noexcept { return( *this ); }
+ BulkArena & operator=( BulkArena && ) noexcept = default;
+
+ /// a copy of \f$ s \f$ in the arena, valid until the next `reset()`
+ template< class H >
+ [[nodiscard]] std::span< const H > copy( std::span< const H > s ) {
+  static_assert( std::is_trivially_copyable_v< H > &&
+		 std::is_trivially_destructible_v< H > );
+  if( s.empty() )
+   return( std::span< const H >() );
+  void * p = room( s.size_bytes() , alignof( H ) );
+  std::memcpy( p , s.data() , s.size_bytes() );
+  return( std::span< const H >( static_cast< const H * >( p ) , s.size() ) );
+  }
+
+ /// every copy dropped, the memory kept as one chunk
+ void reset( void ) {
+  if( f_c.size() > 1 ) {
+   std::size_t total = 0;
+   for( const Chunk & c : f_c )
+    total += c.size;
+   f_c.clear();
+   f_c.push_back( Chunk{ std::make_unique< std::byte[] >( total ) , total } );
+   }
+  f_i = f_off = 0;
+  }
+
+ /// every copy dropped, and the memory given back
+ void release( void ) {
+  f_c = std::vector< Chunk >();
+  f_i = f_off = 0;
+  }
+
+ /// the bytes held
+ [[nodiscard]] std::size_t bytes( void ) const {
+  std::size_t b = 0;
+  for( const Chunk & c : f_c )
+   b += c.size;
+  return( b );
+  }
+
+ private:
+ /// a chunk of bytes
+ struct Chunk
+ {
+  std::unique_ptr< std::byte[] > p;  ///< the bytes
+  std::size_t size;                  ///< their number
+  };
+
+ /// the place of \f$ n \f$ bytes aligned to \f$ a \f$: in the present
+ /// chunk or in a later one, or in a new chunk of at least twice the last
+ [[nodiscard]] void * room( std::size_t n , std::size_t a ) {
+  for( ; f_i < f_c.size() ; ++f_i , f_off = 0 ) {
+   const auto base = reinterpret_cast< std::uintptr_t >( f_c[ f_i ].p.get() );
+   const std::size_t pad = std::size_t( ( a - ( base + f_off ) % a ) % a );
+   if( f_off + pad + n <= f_c[ f_i ].size ) {
+    void * p = f_c[ f_i ].p.get() + f_off + pad;
+    f_off += pad + n;
+    return( p );
+    }
+   }
+  const std::size_t last = f_c.empty() ? 0 : f_c.back().size;
+  const std::size_t size = std::max( { n + a , 2 * last ,
+				       std::size_t( 256 ) } );
+  f_c.push_back( Chunk{ std::make_unique< std::byte[] >( size ) , size } );
+  f_i = f_c.size() - 1;
+  f_off = 0;
+  return( room( n , a ) );
+  }
+
+ std::vector< Chunk > f_c;  ///< the chunks
+ std::size_t f_i = 0;       ///< the chunk in use
+ std::size_t f_off = 0;     ///< the bytes used in it
+ };
+
+/// nothing: the place of a member that a subject does not need
+struct NoScratch
+{
+ void shrink( void ) { }
  };
 
 /// a subject of the events `L` and of the observed object `Obs`, with the
@@ -3255,6 +3389,11 @@ class Subject
 
  /// whether an observer may be kept from hearing [see `ADS::as()`]
  static constexpr bool inhibits = St::may_inhibit || Dy::slots;
+
+ /// whether the batches are coalesced by the rule (1.15) of a list with no
+ /// blocks, by an engine that the subject keeps
+ static constexpr bool plain =
+   ! blocks && requires { typename coalesce_traits< L >::primary; };
 
  /// the observers kept from hearing some events: the static ones as bits,
  /// the dynamic ones by their numbers
@@ -3477,6 +3616,7 @@ class Subject
  void spoil( void ) {
   f_buf.clear();
   f_keep.clear();
+  f_arena.reset();
   if constexpr( inhibits )
    f_kept.tag.clear();
   if constexpr( contains_v< Rebuilt , L > )
@@ -3485,6 +3625,22 @@ class Subject
 
  /// the depth of the batches open, \f$ 0 \f$ if none
  [[nodiscard]] int depth( void ) const { return( f_depth ); }
+
+ /// the memory that the subject keeps from one batch to the next given
+ /// back: the buffer of the events collected, the net events, the scratch
+ /// of the delivery, the copies of the handles of the bulk events and the
+ /// engine of the coalescing; the next batch allocates them again
+ /// \pre no batch is open
+ void shrink( void ) {
+  ADS_PRE( f_depth == 0 );
+  f_buf = std::vector< Event >();
+  f_keep = std::vector< std::shared_ptr< const void > >();
+  f_net = std::vector< Event >();
+  f_tmp = std::vector< Event >();
+  f_ord = std::vector< Event >();
+  f_arena.release();
+  f_run.shrink();
+  }
 
 /*--------------------------------- MUTES ----------------------------------*/
 
@@ -3699,10 +3855,16 @@ class Subject
  /// the net effect of the events \f$ B \f$
  std::vector< Event > net( std::span< const Event > B ) const;
 
+ /// the net effect of the events \f$ B \f$ in `f_net`, by the engine that
+ /// the subject keeps when the list has no blocks and the rule (1.15)
+ void netInto( std::span< const Event > B );
+
  /// sends the net events \f$ C \f$ of a batch to every observer that
  /// wants them, \f$ \mathit{rev} \f$ the kinds whose revisions count
- /// them (none: those of the observers that want them)
- void send( std::span< const Event > C , std::uint64_t rev , Group & g );
+ /// them (none: those of the observers that want them), with the scratch
+ /// \f$ \mathit{tmp} \f$ and \f$ \mathit{ord} \f$
+ void send( std::span< const Event > C , std::uint64_t rev , Group & g ,
+	    std::vector< Event > & tmp , std::vector< Event > & ord );
 
  /// sends the batch coalesced when some observer was kept from hearing
  /// some of its events, or is kept now: to each such observer the net
@@ -3746,6 +3908,15 @@ class Subject
  std::array< std::uint64_t , K > f_rev{};  ///< the revisions
  /// the observers kept from hearing, and those of each event collected
  ADS_NO_UNIQUE_ADDRESS std::conditional_t< inhibits , Kept , NoKept > f_kept;
+ // the memory of a flush, kept from one batch to the next [see shrink()]
+ std::vector< Event > f_net;  ///< the net events
+ std::vector< Event > f_tmp;  ///< the events of the kinds one wants
+ std::vector< Event > f_ord;  ///< the erasures first
+ bool f_sending = false;      ///< whether a flush is sending its events
+ BulkArena f_arena;           ///< the copies of the bulk handles
+ /// the engine of the runs of the rule (1.15), if the subject uses it
+ ADS_NO_UNIQUE_ADDRESS
+ std::conditional_t< plain , RunEngine< L > , NoScratch > f_run;
 
  };  // end( class Subject )
 
@@ -4056,6 +4227,8 @@ class RelaySubject
 
  /// the depth of the batches open at the root, \f$ 0 \f$ if none
  [[nodiscard]] int depth( void ) const { return( f_out->depth() ); }
+ /// the memory of the batches given back, that of the root
+ void shrink( void ) { f_out->shrink(); }
 
 /*--------------------------------- MUTES ----------------------------------*/
 

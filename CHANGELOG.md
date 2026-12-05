@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- No allocation per batch in the steady state: a subject keeps from one
+  batch to the next the engine of the runs of the rule (1.15), the vectors of
+  its flush (the net events, the events of the kinds that an observer wants
+  and those put in order for an observer with `erasures_first`, which
+  `deliverGroup()` of the static and dynamic parts now takes from the
+  subject) and an arena of chunks of bytes into which a batch copies the
+  handles of its bulk events and permutations when they are trivially
+  copyable (a vector held by a shared pointer as before otherwise), made one
+  chunk of their total size at the end of each batch; `shrink()` of the
+  subject (and of `NoSubject` and of the relay, which forwards it to the
+  root) and of `Pending` gives the memory back. A batch closed by an observer
+  on the same subject while it sends uses vectors of its own. The coalescing
+  of a tree of blocks and the rules that a list writes itself still return a
+  new vector per batch. The test `engineered_modification.mod-no-allocation`,
+  a counting global `operator new` around 1000 batches of the same shape with
+  one static and one dynamic observer, no allocation after the first, and
+  section 1.13.4 of the manual
+
 - One engine of consolidation for the typed modifications: `Pending` takes a
   composition of one of two forms, the two events composed into one or into
   nothing, as before, or, when it declares `static constexpr bool chains =

@@ -38,8 +38,11 @@
 #include "ADS/sequence/ObservableArray.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <new>
 #include <optional>
 #include <random>
 #include <span>
@@ -49,6 +52,43 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- THE OPERATOR NEW -------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// whether the calls of the plain operator new are counted, and how many
+std::atomic< bool > countNews{ false };
+std::atomic< long > news{ 0 };
+
+}  // end( namespace )
+
+// the plain operator new on malloc(), its calls counted on demand, and the
+// two deletes that go with it, none of them inlined, so that GCC sees a new
+// and a delete, not a malloc() or a free() on one side alone; the aligned
+// ones are those of the library
+
+ADS_NOINLINE void * operator new( std::size_t n )
+{
+ if( countNews.load( std::memory_order_relaxed ) )
+  news.fetch_add( 1 , std::memory_order_relaxed );
+ if( void * p = std::malloc( n ? n : 1 ) )
+  return( p );
+ throw( std::bad_alloc() );
+ }
+
+ADS_NOINLINE void operator delete( void * p ) noexcept
+{
+ std::free( p );
+ }
+
+ADS_NOINLINE void operator delete( void * p , std::size_t ) noexcept
+{
+ std::free( p );
+ }
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- USING ------------------------------------*/
@@ -2279,6 +2319,88 @@ ADS_TEST( "mod-engine" )
 	   one( NetChain() , mod::Order::Keys ) );
     }
    }
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ NO ALLOCATION PER BATCH -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+using BulkIns = mod::BulkInserted< int >;
+using CountedEvents = mod::list< Ins , Era , As , BulkIns , mod::Rebuilt >;
+
+/// an observer of CountedEvents that counts the items it is told of
+struct Tally
+{
+ std::size_t n = 0;
+ void on( const Ins & ) { ++n; }
+ void on( const Era & ) noexcept { ++n; }
+ void on( const As & ) { ++n; }
+ void on( const BulkIns & e ) { n += e.hs.size(); }
+ };
+
+/// a structure that tells CountedEvents through a SubjectMember of the
+/// policy `Policy`
+template< class Policy >
+struct Counted
+{
+ using modifications = CountedEvents;
+ template< class... O >
+ explicit Counted( O &... o ) : s( o... ) { }
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , CountedEvents > s;
+ auto & subject( void ) { return( s.subject() ); }
+ };
+
+}  // end( namespace )
+
+// no allocation per batch in the steady state: 1000 batches of the same
+// shape (insertions, changes folded into them, erasures that cancel some,
+// two bulk insertions whose handles the batch copies) with one static and
+// one dynamic observer allocate nothing after the first, which leaves the
+// subject the memory of its flush; shrink() gives it back, and the next
+// batch takes it again and is delivered as before
+ADS_TEST( "mod-no-allocation" )
+{
+ Tally st , dy;
+ Counted< Both< Static< Tally > > > c( st );
+ c.subject().attach( dy );
+ std::vector< int > bulk( 16 );
+ for( std::size_t i = 0 ; i < bulk.size() ; ++i )
+  bulk[ i ] = int( i );
+ const auto one = [ & ]( void ) {
+  auto b = batch( c );
+  for( int h = 0 ; h < 8 ; ++h )
+   c.s.tell( Ins{ h , h , 0 } );
+  for( int h = 0 ; h < 8 ; ++h )
+   c.s.tell( As{ h , 0 , h + 1 } );
+  for( int h = 0 ; h < 4 ; ++h )
+   c.s.tell( Era{ h , h , h + 1 } );
+  c.s.tell( BulkIns{ std::span< const int >( bulk ) } );
+  c.s.tell( BulkIns{ std::span< const int >( bulk ).first( 8 ) } );
+  };
+ one();  // the memory of the flush, kept for the next batches
+ const std::size_t per = 4 + 16 + 8;
+ CHECK( ( st.n == per ) && ( dy.n == per ) );
+ news.store( 0 );
+ countNews.store( true );
+ for( int k = 1 ; k < 1000 ; ++k )
+  one();
+ countNews.store( false );
+ CHECK( news.load() == 0 );
+ CHECK( ( st.n == 1000 * per ) && ( dy.n == 1000 * per ) );
+ c.subject().shrink();
+ one();
+ CHECK( ( st.n == 1001 * per ) && ( dy.n == 1001 * per ) );
+ // the shrink of NoObservers and of a holder emptied
+ Counted< NoObservers > none;
+ none.subject().shrink();
+ auto p = mod::pending< Net >( netKey , netCompose );
+ p.push( NetEv( Raise{ 0 , 1 , 0 , 3 } ) );
+ CHECK( p.take().size() == 1 );
+ p.shrink();
+ CHECK( p.empty() );
  }
 
 /*--------------------------------------------------------------------------*/
