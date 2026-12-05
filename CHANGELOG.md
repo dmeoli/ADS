@@ -1084,7 +1084,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is the one exception. This changes what an observer reads in `on()` of an
   erasure outside a batch (the events themselves, which carry the key and
   the value erased, are the same), and is stated in section 1.13 of the
-  manual
+  manual, in section 10.5 for the Roaring bitmap, and in the checks of
+  `test/RoaringChecks.h`, which find an item erased gone from the set
 - every structure that tells its changes holds its subject as a
   `mod::SubjectMember`, which is now the subject itself (a class derived
   from it) and has one rule for the copies, the moves and the assignments:
@@ -1588,6 +1589,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Table 22.2 of the manual, the theory page and the README say so
 
 ### Fixed
+
+- `mod::chain_composition` tests whether a composition declares `chains` by
+  a trait instead of a nested requirement on a member that may be missing,
+  which MSVC rejects as not a constant expression, and `mod::commutes_v` is
+  initialized by a function instead of a lambda, which the parser of the
+  reference of the API rejects; the class of `BTreeMap` with observers is
+  left out of the reference of the API, as that of `FlatHashTable`, so that
+  Doxygen no longer takes it for a class derived from itself
 
 - the constructor of `BasicRoaringBitmap` from its static observers no
   longer takes a non-constant set to copy, which went to it instead of the

@@ -268,8 +268,8 @@ class ConcurrentBTreeMap
  /// the events of a handle: a key inserted or erased with its value, its
  /// value changed, and `Rebuilt` to the observers of a handle moved from,
  /// which tells nothing more
- using modifications =
-   mod::list< Inserted , Erased , Assigned , mod::Rebuilt >;
+ using modifications = mod::list< Inserted , Erased , Assigned ,
+				  mod::Rebuilt >;
 
  /// what a handle counted of its operations, for comparisons that do not
  /// time: the restarts, the splits, the merges and the shares of nodes
@@ -670,7 +670,9 @@ class ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle
 /*--------------------------------------------------------------------------*/
  private:
  friend class ConcurrentBTreeMap;
- friend class mod::Observed< Handle >;
+ /// \cond
+ friend class mod::Observed< Handle >;  // a nested class Doxygen misses
+ /// \endcond
 
  /// the handle of m on a record of its domain, with the static observers
  /// o...

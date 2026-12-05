@@ -708,21 +708,21 @@ class BasicRoaringBitmap
   }
 
  /// the intersection with `o`, in place: `BulkErased` with the items not
- /// in `o`, before
+ /// in `o`, after
  template< class Q >
  void intersectWith( const BasicRoaringBitmap< E , Q > & o ) {
   apply< detail::RoaringOp::AND >( o.engine() );
   }
 
  /// the difference with `o`, in place: `BulkErased` with the items in
- /// `o`, before
+ /// `o`, after
  template< class Q >
  void differenceWith( const BasicRoaringBitmap< E , Q > & o ) {
   apply< detail::RoaringOp::ANDNOT >( o.engine() );
   }
 
  /// the symmetric difference with `o`, in place: `BulkErased` with the
- /// items in `o`, before, and `BulkInserted` with those of `o` that were not
+ /// items in `o`, after, and `BulkInserted` with those of `o` that were not
  /// here, after
  template< class Q >
  void symmetricDifferenceWith( const BasicRoaringBitmap< E , Q > & o ) {

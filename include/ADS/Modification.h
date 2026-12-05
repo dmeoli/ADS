@@ -1637,6 +1637,18 @@ inline constexpr bool item_role =
   ( role_of< E > == Role::Insert ) || ( role_of< E > == Role::Erase ) ||
   ( role_of< E > == Role::Change );
 
+/// the value of `commutes_v< L , X , Y >`, by a function, since the parser
+/// of the reference of the API takes no lambda as an initializer
+template< class L , class X , class Y >
+constexpr bool commutes( void )
+{
+ if constexpr( declares_commutation< L > )
+  return( bool( commute_traits< L >::template commutes< X , Y > ) ||
+	   bool( commute_traits< L >::template commutes< Y , X > ) );
+ else
+  return( item_role< X > && item_role< Y > );
+ }
+
 }  // end( namespace detail )
 /// \endcond
 
@@ -1645,13 +1657,7 @@ inline constexpr bool item_role =
 /// declares, in either order, or, with no declaration, whether both are
 /// events of items
 template< class L , class X , class Y >
-inline constexpr bool commutes_v = [] {
- if constexpr( detail::declares_commutation< L > )
-  return( bool( commute_traits< L >::template commutes< X , Y > ) ||
-	   bool( commute_traits< L >::template commutes< Y , X > ) );
- else
-  return( detail::item_role< X > && detail::item_role< Y > );
- }();
+inline constexpr bool commutes_v = detail::commutes< L , X , Y >();
 
 /// the commutation of a `Pending` and of `coalesceByKey()`: that of the
 /// list, by `commute_traits`, so that a later event of a key joins the net
@@ -1692,6 +1698,18 @@ template< class C >
 using composition_t =
   std::remove_cvref_t< std::unwrap_reference_t< std::remove_cvref_t< C > > >;
 
+/// whether the composition `C` declares `chains` true: a trait, since a
+/// nested requirement on a member that may be missing is not a constant
+/// expression for every compiler
+template< class C , class = void >
+struct declares_chains : std::false_type
+{ };
+
+template< class C >
+struct declares_chains< C , std::void_t< decltype( C::chains ) > >
+    : std::bool_constant< bool( C::chains ) >
+{ };
+
 }  // end( namespace detail )
 /// \endcond
 
@@ -1706,7 +1724,7 @@ using composition_t =
 /// without `chains` takes two events and gives one or nothing
 template< class C , class L >
 concept chain_composition =
-  requires { requires bool( detail::composition_t< C >::chains ); } &&
+  detail::declares_chains< detail::composition_t< C > >::value &&
   std::invocable< detail::composition_t< C > & , Chain< L > & ,
 		  const variant_t< L > & >;
 

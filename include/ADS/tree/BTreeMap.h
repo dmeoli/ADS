@@ -178,7 +178,9 @@ namespace ADS
 /// `less()`, with the counts of the pairs below each child if `R` (the
 /// ranks), whose changes are told through the subject policy `Policy`
 /// [see `Modification.h`]: with `NoObservers`, the default, the map below,
-/// which has no subject; with another policy, the map that tells them
+/// which has no subject; with another policy, the map that tells them,
+/// defined after it and left out of the reference of the API, as the table
+/// with observers of `FlatHashTable`
 template< class K , class V , class Less = std::less< K > ,
 	  std::size_t B = 512 ,
 	  bool R = false ,
@@ -884,6 +886,7 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
 /*---------------------- CLASS BTreeMap WITH OBSERVERS ---------------------*/
 /*--------------------------------------------------------------------------*/
 
+/// \cond
 /// the ordered map that tells its changes through `Policy`, on the map with
 /// no observers, whose code its operations call: `Inserted( k , k , v )` by
 /// `insert()` of a new key, `Assigned( k , a , b )` by `insert()` of a key
@@ -938,8 +941,8 @@ class BTreeMap
  explicit BTreeMap( Less less = Less() ) : Base( std::move( less ) ) { }
 
  /// the empty map, its nodes from `alloc`, with no observer
- BTreeMap( Less less , const A & alloc )
-     : Base( std::move( less ) , alloc ) { }
+ BTreeMap( Less less , const A & alloc ) : Base( std::move( less ) ,
+						 alloc ) { }
 
  /// the empty map, its nodes from `alloc`, with no observer
  explicit BTreeMap( const A & alloc ) : Base( alloc ) { }
@@ -964,8 +967,7 @@ class BTreeMap
 
  /// the pairs of o, its nodes from `alloc`, with no observer; those of o
  /// told `Rebuilt` if it may have been emptied
- BTreeMap( BTreeMap && o , const A & alloc )
-     : Base( std::move( o ) , alloc ) {
+ BTreeMap( BTreeMap && o , const A & alloc ) : Base( std::move( o ) , alloc ) {
   o.tellRebuilt();
   }
 
@@ -1005,8 +1007,8 @@ class BTreeMap
  bool insert( const K & k , const V & v ) {
   if constexpr( Subject::template listened< Inserted > ||
 		Subject::template listened< Assigned > )
-   if( f_sub.template live< Inserted >() ||
-       f_sub.template live< Assigned >() ) [[unlikely]]
+   if( f_sub.template live< Inserted >() || f_sub.template live< Assigned >() )
+     [[unlikely]]
     return( insertTold( k , v ) );
   return( Base::insert( k , v ) );
   }
@@ -1101,6 +1103,7 @@ class BTreeMap
    f_sub;  ///< the observers
 
  };  // end( class BTreeMap )
+/// \endcond
 
 /*--------------------------------------------------------------------------*/
 

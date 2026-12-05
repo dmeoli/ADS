@@ -925,17 +925,17 @@ The changes are told through the policy `Policy` of
 default, with which each operation compiles to the call of the engine (e.g.,
 `BasicRoaringBitmap< RoaringBitmap::Engine , Dynamic<> >` takes observers at
 run time on the default engine). `Inserted` follows an insertion and `Erased`
-precedes a removal, both only when the set changes; the test of `contains()`
-comes first, hence an observer that refuses the change by `prepare()` finds
-the set as it was. The operations in place with another set (`unionWith()`,
-`intersectWith()`, `differenceWith()` and `symmetricDifferenceWith()`) send
-`BulkErased` with the items that leave, before the operation, and
-`BulkInserted` with those that come, after it. These items are computed by the
-operations of two sets above only when some observer listens; without one, an
-operation in place costs that of the engine. Finally, `clear()` sends
-`Cleared`, a swap (hence an assignment) sends `Rebuilt` to the observers of
-both sets, and a set moved from sends `Cleared` to its observers, whereas a
-copy or a move has no observer.
+a removal (the rule of every emitter), both only when the set changes; the
+test of `contains()` comes first, hence an observer that refuses the change
+by `prepare()` finds the set as it was. The operations in place with
+another set (`unionWith()`, `intersectWith()`, `differenceWith()` and
+`symmetricDifferenceWith()`) send, after the operation, `BulkErased` with
+the items that left and `BulkInserted` with those that came. These items are
+computed by the operations of two sets above only when some observer listens;
+without one, an operation in place costs that of the engine. Finally,
+`clear()` sends `Cleared`, a swap (hence an assignment) sends `Rebuilt` to the
+observers of both sets, and a set moved from sends `Cleared` to its
+observers, whereas a copy or a move has no observer.
 
 ## 10.6 Intersections of sorted sequences {#sec-10-6}
 
