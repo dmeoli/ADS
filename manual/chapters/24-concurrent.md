@@ -2434,18 +2434,41 @@ offer, a choice of the owner that keeps its least pair.
 A worker of a branch-and-bound that selects by locality takes, among the first
 pairs of its queue, the one whose node is nearest to the node that it has just
 expanded. The data that the two share are then (hopefully) still in its cache.
-`popBest( k , score )` pops the first $k$ pairs (all of them, if fewer) by the
-pops above, keeps the first of least `score( e )`, and pushes the others back
-([Algorithm 24.11](24-concurrent.md#alg-24-11)), in $O( k \log m )$ time. The
-pairs pushed back may go to the other heap, which changes neither the order of
-the pops nor the least bound. By [Lemma 24.23](24-concurrent.md#lem-24-23),
-each of the $k$ pops gives, at its moment, a least pair of what the owner
-holds. Hence the pair returned is, among the $k$ pairs that the next $k$ pops
-would have returned with no thief, the first one of least score, and after the
-call the queue holds the same pairs but that one. Note that a push may take
-memory. A pair pushed back that throws loses those that follow it, which a
-caller avoids by a $k$ small w.r.t. the capacity of its heaps (test
-`engineered_queues.stealable-pq-pop-best`).
+`popBest( k , score )` takes the first $k$ pairs (all of them, if fewer) from
+the two heaps in the order of the pops above, keeps the first of least
+`score( e )`, and puts each of the others back into the heap that it came from
+([Algorithm 24.11](24-concurrent.md#alg-24-11)), in $O( k \log m )$ time. An
+offer that the owner takes back, as a pop would, stays apart during the call
+as a third heap $H_2$, and is offered again at its end with its old least key
+$k_O$, which is then not greater than the least key of the pairs offered. The
+rule of [Lemma 24.23](24-concurrent.md#lem-24-23) thus still takes the offer
+back before each pop whose least local key is greater than the least key of
+the offer. By the same lemma, each of the $k$ pairs taken is, at its moment, a
+least pair of what the owner holds. Hence the pair returned is, among the $k$
+pairs that the next $k$ pops would have returned with no thief, the first one
+of least score, and after the call the queue holds the same pairs but that one
+(test `engineered_queues.stealable-pq-pop-best`).
+
+<span id="rem-24-1"></span>**Remark 24.1.** `popBest()` gives the strong
+guarantee when a call of `score` throws, or when the memory of the pairs taken
+is not available: the queue holds again the pairs that it held, none lost and
+none added. We assume that the moves and the orders of the pairs do not throw,
+as the queue requires when the pairs have bounds. Indeed, the vector $S$ of the
+pairs taken gets the room of $n = \min\{ k , \text{the pairs held} \}$ pairs
+before any change, and since no pair enters the queue during the call, $S$
+never grows. A pair taken from $H_j$ leaves a place at the end of the vector of
+$H_j$ (and of that of $\mu$, if kept), whose capacity does not shrink
+([§9.4](09-priority.md#sec-9-4)). The call answers no thief and merges no
+offer; hence, from the first pair taken to the last one put back, the three
+heaps only lose pairs, and each pair put back finds the room that it left. A
+push by a move into a vector with room moves pairs and compares keys and
+bounds, and nothing else, so that it does not throw. If a call of `score`
+throws, the pairs of $S$ go back in this way, and $H_2$, which then holds the
+pairs that it held when it was taken back, is offered again with its least
+key, its least bound and its size unchanged, before the exception is thrown
+again. The test `engineered_queues.stealable-pq-pop-best-throws` makes the
+$j$-th copy of an item throw, and then the $j$-th call of `score`, for each
+$j$, with and without an offer taken back.
 
 <span id="lem-24-24"></span>**Lemma 24.24.** *For an owner that holds $m$
 pairs, a push and a pop cost $O( \log m )$ time and a load of the flag

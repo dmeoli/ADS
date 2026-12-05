@@ -152,7 +152,16 @@ class DaryHeap
  /// 5 & \quad A[ i ] \gets x
  /// \end{array}}
  /// \f]
+ /// The heap is unchanged if a copy of \f$ x \f$ or the growth of its
+ /// vector throws: the parent that opens the place moves into the new
+ /// leaf only once the vector has room for it.
  void push( const T & x );
+
+ /// `push( x )` with \f$ x \f$ moved into the heap rather than copied;
+ /// with no change if the growth of the vector throws, and no throw at all
+ /// when the vector has room for one more item (cf. `reserve()`) and the
+ /// moves and the order of the items do not throw
+ void push( T && x );
 
  /// the best item
  /// \pre the heap is not empty
@@ -340,6 +349,10 @@ class DaryHeap
  [[nodiscard]] std::size_t best( std::size_t c , std::size_t n ) const;
 
  void down( std::size_t i , T x );
+
+ /// room in the vector for one more item, its capacity doubled if full,
+ /// before a push moves a parent into the new leaf
+ void room( void );
 
  /// the hole at the root moved down to a leaf by the best children, and x
  /// up from there (Floyd; Wegener)

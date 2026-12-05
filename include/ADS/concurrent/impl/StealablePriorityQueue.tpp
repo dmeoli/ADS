@@ -227,29 +227,106 @@ auto StealablePriorityQueue< K , T , Less , Bd ,
   -> std::optional< Entry >
 {
  ADS_PRE( k >= 1 );
- std::optional< Entry > first = pop();
- if( ! first || ( k == 1 ) )
-  return( first );
- std::vector< Entry > c;
- c.reserve( k );
- c.push_back( std::move( *first ) );
- auto best = score( std::as_const( c.front() ) );
- std::size_t b = 0;
- while( c.size() < k ) {
-  std::optional< Entry > e = pop();
-  if( ! e )
-   break;
-  auto s = score( std::as_const( *e ) );
-  c.push_back( std::move( *e ) );
-  if( s < best ) {
-   best = std::move( s );
-   b = c.size() - 1;
+ if( k == 1 )
+  return( pop() );
+ serve();
+ const std::size_t m = size();
+ const std::size_t n = k < m ? k : m;  // no more pairs come in
+ if( n == 0 )
+  return( std::nullopt );
+ std::vector< Entry > c;             // the pairs taken, in their order,
+ std::vector< unsigned char > from;  // and where from: a heap, or 2 for
+ c.reserve( n );                     // the offer taken back; the only
+ from.reserve( n );                  // memory taken, before any change
+ std::unique_ptr< Heap > g;          // the offer taken back
+
+ // the pairs of c but the one in the place s put back into the heaps they
+ // came from, each into the room it left there, which nothing has taken
+ // since, with moves: no throw
+ const auto putBack = [ & ]( std::size_t s ) {
+  for( std::size_t i = 0 ; i < c.size() ; ++i )
+   if( i != s ) {
+    if( from[ i ] == 2 )
+     g->push( std::move( c[ i ] ) );
+    else {
+     f_h[ from[ i ] ].push( std::move( c[ i ] ) );
+     ++f_n[ from[ i ] ];
+     }
+    }
+  hint();
+  };
+
+ // the offer taken back offered again, its least bound and its size
+ // computed again if it gave a pair, its least key kept, which is then
+ // not greater than the new one: no throw
+ const auto offerAgain = [ & ]( bool gave ) {
+  if( ! g )
+   return;
+  if( g->empty() ) {
+   g.reset();
+   f_offerKey.reset();
+   f_offerBound.reset();
+   return;
+   }
+  if( gave ) {
+   f_offerSize = g->size();
+   if constexpr( bounded )
+    f_offerBound.emplace( g->minBound() );
+   }
+  f_offered = true;
+  f_offer.store( g.release() , std::memory_order_release );
+  };
+
+ using Score = std::decay_t< std::invoke_result_t< S & , const Entry & > >;
+ std::optional< Score > least;
+ std::size_t b = 0;  // the place of the best pair in c
+ try {
+  while( c.size() < n ) {
+   if( f_offered && ( ( f_n[ 0 ] + f_n[ 1 ] == 0 ) ||
+		      f_less.less( *f_offerKey ,
+				   f_h[ best() ].top().key ) ) ) {
+    Heap * o = f_offer.exchange( nullptr , std::memory_order_acq_rel );
+    f_offered = false;  // taken back as by settle(), kept apart
+    if( o != nullptr )
+     g.reset( o );
+    else {  // claimed by a thief
+     f_offerKey.reset();
+     f_offerBound.reset();
+     }
+    }
+   int j = f_n[ 0 ] + f_n[ 1 ] > 0 ? best() : -1;
+   if( g && ! g->empty() &&
+       ( ( j < 0 ) || f_less( g->top() , f_h[ j ].top() ) ) )
+    j = 2;
+   if( j < 0 )
+    break;
+   if( j == 2 )
+    c.push_back( g->pop() );
+   else {
+    c.push_back( f_h[ j ].pop() );
+    --f_n[ j ];
+    }
+   from.push_back( static_cast< unsigned char >( j ) );
+   Score x = score( std::as_const( c.back() ) );
+   if( ! least || ( x < *least ) ) {
+    least.emplace( std::move( x ) );
+    b = c.size() - 1;
+    }
    }
   }
+ catch( ... ) {  // the same pairs, the offer the same
+  putBack( c.size() );
+  offerAgain( false );
+  throw;
+  }
+ if( c.empty() ) {  // the offer counted was claimed by a thief
+  hint();
+  return( std::nullopt );
+  }
  std::optional< Entry > r( std::move( c[ b ] ) );
- for( std::size_t j = 0 ; j < c.size() ; ++j )
-  if( j != b )
-   place( std::move( c[ j ] ) );
+ putBack( b );
+ offerAgain( from[ b ] == 2 );
+ ADS_INVARIANT( hinted() );
  return( r );
  }
 
@@ -383,7 +460,7 @@ std::size_t StealablePriorityQueue< K , T , Less , Bd ,
 template< class K , class T , class Less , class Bd , class BdLess >
 StealingFrontier< K , T , Less , Bd , BdLess >::StealingFrontier(
   std::size_t p , std::uint64_t seed , Less less , BdLess bl )
-    : f_p( p ) , f_w( nullptr ) , f_active( std::int64_t( p ) )
+    : f_p( 0 ) , f_w( nullptr ) , f_active( std::int64_t( p ) )
 {
  ADS_PRE( p >= 1 );
  void * m = ::operator new( p * sizeof( Worker ) ,
@@ -400,7 +477,11 @@ StealingFrontier< K , T , Less , Bd , BdLess >::StealingFrontier(
   ::operator delete( m , std::align_val_t( alignof( Worker ) ) );
   throw;
   }
+ // p stored with w, after operator new, which the compiler takes for a
+ // write into the frontier if its address escapes anywhere: so it knows
+ // the bound of the accesses to the workers
  f_w = w;
+ f_p = p;
  }
 
 template< class K , class T , class Less , class Bd , class BdLess >

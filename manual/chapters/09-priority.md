@@ -166,6 +166,7 @@ class DaryHeap
  public:
  explicit DaryHeap( Better better = Better() , const A & alloc = A() );
  void push( const T & x );
+ void push( T && x );
  const T & top( void ) const;
  T pop( void );
  T erase( std::size_t i );
@@ -728,8 +729,14 @@ does it with fewer comparisons per item ([§9.11](09-priority.md#sec-9-11)).
 Finally, `assign( first , last )` replaces the items of the heap by those of a
 range, arranged by the construction of Floyd ([Lemma
 9.5](09-priority.md#lem-9-5)), and leaves the heap unchanged if a copy throws.
-`reserve( n )` and `clear()` are those of the vector, and the view gives the
-items in the order of the vector, the root first.
+A push, too, leaves the heap unchanged if the copy of its item or the growth
+of the vector throws, since the parent that opens the place of the item moves
+into the new leaf only once the vector has room for it; `push( x )` of an
+rvalue moves $x$ into the heap, and does not throw at all when the vector has
+room for one more item and the moves and the order of the items do not throw
+(test `engineered_allocators.alloc-heap-push-throws`). `reserve( n )` and
+`clear()` are those of the vector, and the view gives the items in the order
+of the vector, the root first.
 
 ## 9.5 Heaps of indices and heaps with pointers {#sec-9-5}
 

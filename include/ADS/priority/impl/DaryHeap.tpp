@@ -32,14 +32,38 @@ inline void DaryHeap< T , Better , D , BottomUp , A >::push( const T & x )
  const std::size_t i = f_A.size();
  const std::size_t p = i > 0 ? ( i - 1 ) / D : 0;
  if( ( i == 0 ) || ! f_better( x , f_A[ p ] ) )
-  f_A.push_back( x );           // x stays at the bottom
- else {                         // the parent opens the place
-  T z = x;                      // x may live in f_A, which
-  T y = std::move( f_A[ p ] );  // may move as it grows
+  f_A.push_back( x );  // x stays at the bottom
+ else {                // the parent opens the place
+  T z = x;             // x may live in f_A, which may move as it grows
+  room();
+  T y = std::move( f_A[ p ] );
   f_A.push_back( std::move( y ) );
   up( p , std::move( z ) );
   }
  ADS_INVARIANT( ordered() );
+ }
+
+template< class T , class Better , unsigned D , bool BottomUp , class A >
+inline void DaryHeap< T , Better , D , BottomUp , A >::push( T && x )
+{
+ const std::size_t i = f_A.size();
+ const std::size_t p = i > 0 ? ( i - 1 ) / D : 0;
+ if( ( i == 0 ) || ! f_better( x , f_A[ p ] ) )
+  f_A.push_back( std::move( x ) );
+ else {
+  room();
+  T y = std::move( f_A[ p ] );
+  f_A.push_back( std::move( y ) );
+  up( p , std::move( x ) );
+  }
+ ADS_INVARIANT( ordered() );
+ }
+
+template< class T , class Better , unsigned D , bool BottomUp , class A >
+inline void DaryHeap< T , Better , D , BottomUp , A >::room( void )
+{
+ if( f_A.size() == f_A.capacity() )
+  f_A.reserve( f_A.size() > 0 ? 2 * f_A.size() : 1 );
  }
 
 template< class T , class Better , unsigned D , bool BottomUp , class A >

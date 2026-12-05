@@ -640,6 +640,7 @@ engineered_queues  reclaim-races           corse costruite per i sanitizer
 engineered_queues  min-board              lavagna dei minimi, un thread
 engineered_queues  min-board-threads      lavagna dei minimi, più scrittori e lettori
 engineered_queues  stealable-pq-pop-best  popBest fra le prime k coppie
+engineered_queues  stealable-pq-pop-best-throws popBest che lancia, nessuna coppia persa
 
 # the engineered memory beyond the arena and the pool
 memory  huge-page-cache       blocchi grandi tenuti per la stessa misura
@@ -1887,6 +1888,7 @@ engineered_allocators alloc-dense-hash      DenseHashMap su pmr e conteggi
 engineered_allocators alloc-cuckoo          tabelle cuculo sugli allocatori
 engineered_allocators alloc-btree-map       BTreeMap, pool sull'allocatore
 engineered_allocators alloc-heaps           heap di vettori sugli allocatori
+engineered_allocators alloc-heap-push-throws push che non trova memoria, nulla perso
 engineered_allocators alloc-node-heaps      heap di nodi, pool sull'allocatore
 engineered_allocators alloc-sequences       sequenze a blocchi, vettore piccolo
 engineered_allocators alloc-join-trees      alberi di join, senza stato
