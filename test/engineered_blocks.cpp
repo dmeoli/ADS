@@ -36,6 +36,7 @@
 #include "ADS/sequence/ObservableArray.h"
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -2048,6 +2049,190 @@ ADS_TEST( "mod-tree-roles" )
 int main( int argc , char ** argv )
 {
  return( ADS::test::main( argc , argv ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- THE ENGINE OF THE BLOCKS -----------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// the events of a structure with a budget of its own, an array of rows
+/// (an array of inner blocks) and an array of cells
+using TreeEvents = mod::concat_t< mod::list< Budget , mod::Rebuilt > ,
+				  mod::inner_t< Rows , ArrayEvents > ,
+				  mod::inner_t< Cells , ArrayEvents > >;
+using TreeEv = mod::variant_t< TreeEvents >;
+using ArrayEv = mod::variant_t< ArrayEvents >;
+
+/// the block of an event of TreeEvents: 0 for the structure itself, 1 for
+/// a row and 2 for the cells, with the index of the row
+std::pair< int , std::size_t > treeBlock( const TreeEv & x )
+{
+ return( std::visit(
+   []( const auto & e ) -> std::pair< int , std::size_t > {
+    using E = std::decay_t< decltype( e ) >;
+    if constexpr( mod::inner_v< E > ) {
+     if constexpr( std::is_same_v< typename E::tag , Rows > )
+      return( std::pair< int , std::size_t >( 1 , e.at ) );
+     else
+      return( std::pair< int , std::size_t >( 2 , 0 ) );
+     }
+    else
+     return( std::pair< int , std::size_t >( 0 , 0 ) );
+    } ,
+   x ) );
+ }
+
+/// the net effect of the history B of TreeEvents written apart from the
+/// engine, as the reference of the equivalence: the events of the
+/// structure before its last Rebuilt dropped, the blocks found by a linear
+/// scan in the order of their first events, each coalesced apart
+std::vector< TreeEv > treeReference( const std::vector< TreeEv > & B )
+{
+ std::size_t cut = 0;
+ for( std::size_t k = 0 ; k < B.size() ; ++k )
+  if( std::holds_alternative< mod::Rebuilt >( B[ k ] ) )
+   cut = k;
+ struct Group
+ {
+  std::pair< int , std::size_t > b;
+  std::vector< TreeEv > ev;
+  };
+ std::vector< Group > G;
+ for( std::size_t k = 0 ; k < B.size() ; ++k ) {
+  const auto b = treeBlock( B[ k ] );
+  if( ( b.first == 0 ) && ( k < cut ) )
+   continue;
+  std::size_t i = 0;
+  while( ( i < G.size() ) && ( G[ i ].b != b ) )
+   ++i;
+  if( i == G.size() )
+   G.push_back( Group{ b , {} } );
+  G[ i ].ev.push_back( B[ k ] );
+  }
+ std::vector< TreeEv > C;
+ for( const Group & gr : G ) {
+  if( gr.b.first == 0 ) {
+   for( auto & y : mod::detail::coalescePlain< TreeEvents >(
+	  std::span< const TreeEv >( gr.ev ) ) )
+    C.push_back( y );
+   continue;
+   }
+  std::vector< ArrayEv > Y;
+  for( const TreeEv & x : gr.ev )
+   std::visit(
+     [ & ]( const auto & e ) {
+      if constexpr( mod::inner_v< std::decay_t< decltype( e ) > > )
+       Y.emplace_back( e.e );
+      } ,
+     x );
+  for( const ArrayEv & y : mod::coalesce_traits< ArrayEvents >::coalesce(
+	 std::span< const ArrayEv >( Y ) ) )
+   std::visit(
+     [ & ]( const auto & e ) {
+      using E = std::decay_t< decltype( e ) >;
+      if( gr.b.first == 1 )
+       C.emplace_back( mod::Inner< Rows , E >{ e , gr.b.second } );
+      else
+       C.emplace_back( mod::Inner< Cells , E >{ e } );
+      } ,
+     y );
+  }
+ return( C );
+ }
+
+/// whether the two histories of TreeEvents are the same, event by event
+/// (the bulk erasures, which carry spans and have no comparison, by their
+/// kind alone; the histories below have none)
+bool sameTree( const std::vector< TreeEv > & a ,
+	       const std::vector< TreeEv > & b )
+{
+ if( a.size() != b.size() )
+  return( false );
+ for( std::size_t i = 0 ; i < a.size() ; ++i ) {
+  if( a[ i ].index() != b[ i ].index() )
+   return( false );
+  const bool eq = std::visit(
+    [ & ]( const auto & x ) -> bool {
+     using E = std::decay_t< decltype( x ) >;
+     if constexpr( std::equality_comparable< E > )
+      return( x == std::get< E >( b[ i ] ) );
+     else
+      return( true );
+     } ,
+    a[ i ] );
+  if( ! eq )
+   return( false );
+  }
+ return( true );
+ }
+
+/// a random event of ArrayEvents on the places 0 to 2, of values in
+/// [ 0 , 3 )
+ArrayEv randomArray( std::mt19937_64 & g )
+{
+ const std::size_t i = std::size_t( g() % 3 );
+ const int a = int( g() % 3 ) , b = int( g() % 3 );
+ switch( g() % 8 ) {
+  case 0:
+  case 1:
+  case 2:
+   return( Set{ i , a , b } );
+  case 3:
+  case 4:
+   return( Push{ i , i , a } );
+  case 5:
+   return( Pop{ i , i , a } );
+  case 6:
+   return( mod::Cleared{} );
+  default:
+   return( mod::Rebuilt{} );
+  }
+ }
+
+}  // end( namespace )
+
+// one engine for the tree of blocks: the coalescing of a list with events
+// of inner blocks, which groups the events by their blocks through the
+// engine of the consolidation, against a reference that groups them by a
+// linear scan, on random histories of the structure itself (with its
+// Rebuilt), of three rows of an array of blocks and of the cells
+ADS_TEST( "mod-tree-engine" )
+{
+ std::mt19937_64 g( 41 );
+ for( std::size_t n : { 0 , 1 , 2 , 5 , 17 , 64 , 300 } )
+  for( int round = 0 ; round < 25 ; ++round ) {
+   std::vector< TreeEv > H;
+   while( H.size() < n ) {
+    const auto k = g() % 10;
+    if( k < 2 )
+     H.push_back( Budget{ int( g() % 2 ) ,
+			  static_cast< long long >( g() % 3 ) ,
+			  static_cast< long long >( g() % 3 ) } );
+    else if( k < 3 )
+     H.push_back( mod::Rebuilt{} );
+    else {
+     const std::size_t at = std::size_t( g() % 3 );
+     const bool row = k < 8;
+     std::visit(
+       [ & ]( const auto & e ) {
+	using E = std::decay_t< decltype( e ) >;
+	if( row )
+	 H.push_back( mod::Inner< Rows , E >{ e , at } );
+	else
+	 H.push_back( mod::Inner< Cells , E >{ e } );
+        } ,
+       randomArray( g ) );
+     }
+    }
+   const std::vector< TreeEv > C =
+     mod::coalesce_traits< TreeEvents >::coalesce(
+       std::span< const TreeEv >( H ) );
+   CHECK( sameTree( C , treeReference( H ) ) );
+   CHECK( C.size() <= H.size() );
+   }
  }
 
 /*--------------------------------------------------------------------------*/

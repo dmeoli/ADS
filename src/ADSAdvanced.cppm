@@ -1033,6 +1033,7 @@ namespace mod
 using ADS::mod::Assigned;
 using ADS::mod::BulkErased;
 using ADS::mod::BulkInserted;
+using ADS::mod::Chain;
 using ADS::mod::Changed;
 using ADS::mod::Cleared;
 using ADS::mod::Cost;
@@ -1070,6 +1071,7 @@ using ADS::mod::Upper;
 using ADS::mod::Value;
 using ADS::mod::Via;
 using ADS::mod::auditable;
+using ADS::mod::chain_composition;
 using ADS::mod::coalesceByKey;
 using ADS::mod::coalesce_traits;
 using ADS::mod::commute_all;

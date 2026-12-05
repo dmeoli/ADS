@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- One engine of consolidation for the typed modifications: `Pending` takes a
+  composition of one of two forms, the two events composed into one or into
+  nothing, as before, or, when it declares `static constexpr bool chains =
+  true` (the concept `mod::chain_composition`), each event pushed on a chain
+  of the net events of its key (`mod::Chain< L >`, a `SmallVector` of up to
+  two events inside itself), the first event of a key and an event with no
+  key pushed on an empty chain; `coalesceByKey()` takes either form, and the
+  rule (1.15) of the batches, which reduces each run of events of items by a
+  holder keyed by the handle with the composition of the rules and
+  `commute_all`, and the coalescing of a tree of blocks, which groups the
+  events by a holder keyed by the block whose composition appends each
+  event, are written on it, with the same results as before and the same
+  signatures; Lemma 1.21 of the manual is proved once for the holder, with
+  `coalesceByKey()`, the rule of the batches and the grouping of the blocks
+  as its instances, and Lemma 1.22 and the proof of Lemma 1.19 cite it. The
+  tests `engineered_modification.mod-engine`, the rule of the batches against
+  a reference written apart from the engine, `coalesceByKey()` with the
+  composition of the chains and an online `Pending` against it, and, on a
+  domain with barriers, a composition of two events against the same written
+  as a chain, with `commute_listed` and `commute_all`, on random histories,
+  and `engineered_blocks.mod-tree-engine`, the coalescing of a tree of
+  blocks against a grouping by a linear scan
+
 - `BTreeMap` and `FlatHashTable` tell their changes through a subject
   policy, a last template parameter that is `NoObservers` by default, with
   which each is the map it was, a partial specialization with no subject,

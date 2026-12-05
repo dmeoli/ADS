@@ -1284,8 +1284,7 @@ concept erasing_first =
 /// declare it is tested for nothing, and every dynamic observer may be
 /// kept, by its number, at no cost per delivery (its mask is set aside)
 template< class O >
-concept inhibitable =
-  requires { O::inhibitable; } && bool( O::inhibitable );
+concept inhibitable = requires { O::inhibitable; } && bool( O::inhibitable );
 
 /// an observer with a filter of the kinds at run time: the bit \f$ i \f$
 /// of `mask()` for the \f$ i \f$-th event of the structure
@@ -1547,10 +1546,10 @@ struct coalesce_traits
  ///     \text{ or } \mathrm{Rebuilt} \text{ of } \sigma \text{ in } B
  ///     \text{, } 0 \text{ if none} \cr
  /// 3 & \quad \textbf{foreach}\ k \text{ with } \beta( B_k ) \ne \sigma
- ///     \text{ or } k \ge i\ \textbf{do}\ \text{append } k \text{ to }
+ ///     \text{ or } k \ge i\ \textbf{do}\ \text{append } B_k \text{ to }
  ///     B_{\beta( B_k )} \text{, numbered at its first event} \cr
- /// 4 & \quad C \gets \emptyset;\ \text{order the positions by block, by one
- ///     counting sort} \cr
+ /// 4 & \quad C \gets \emptyset;\ \text{the blocks and their events taken}
+ ///     \text{ from the engine, keyed by } \beta \cr
  /// 5 & \quad \textbf{foreach}\ \text{block } b \text{, by its first event
  ///     (the inner ones first if } h \text{)}\ \textbf{do} \cr
  /// 6 & \qquad \textbf{if}\ b = \sigma\ \textbf{then}
@@ -1673,6 +1672,43 @@ template< class C >
 concept commute_policy =
   std::same_as< C , commute_listed > || std::same_as< C , commute_all >;
 
+/*--------------------------------------------------------------------------*/
+/*---------------------------- THE COMPOSITIONS ----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the chain of the net events of one key under a composition that keeps
+/// several of them [see `chain_composition`], up to two inside itself
+template< class L >
+using Chain = SmallVector< variant_t< L > , 2 >;
+
+/// \cond
+namespace detail
+{
+
+/// the type of the composition `C`, also through a reference or a
+/// `std::reference_wrapper`
+template< class C >
+using composition_t =
+  std::remove_cvref_t< std::unwrap_reference_t< std::remove_cvref_t< C > > >;
+
+}  // end( namespace detail )
+/// \endcond
+
+/// a composition of a `Pending` (and of `coalesceByKey()`) that keeps a
+/// chain of net events per key instead of one: it declares `static
+/// constexpr bool chains = true`, and `compose( N , x )` pushes the event
+/// \f$ x \f$ on the chain \f$ N \f$ of its key, which it may lengthen,
+/// shorten or empty; the first event of a key is pushed on an empty chain.
+/// The rule (1.15) of the batches is one (each event of an item pushed on
+/// the net events of its handle), the grouping of the events of a tree of
+/// blocks by their block another (each event appended); a composition
+/// without `chains` takes two events and gives one or nothing
+template< class C , class L >
+concept chain_composition =
+  requires { requires bool( detail::composition_t< C >::chains ); } &&
+  std::invocable< detail::composition_t< C > & , Chain< L > & ,
+		  const variant_t< L > & >;
+
 /// the net effect of the events \f$ B \f$ of the list `L` per key, in the
 /// order of the first event of each net event: `key( x )` gives the key of
 /// the event \f$ x \f$ (or an empty optional for an event that is kept as
@@ -1718,7 +1754,12 @@ concept commute_policy =
 /// \f$ O( K ) \f$, with \f$ K \f$ the kinds of `L`, when it does; `key`
 /// is called exactly once per event of \f$ B \f$, in their order, so that a
 /// key with a state of its own (e.g., the number of the run of the event)
-/// sees each event once
+/// sees each event once. It is the fold of `Pending` on \f$ B \f$, the
+/// engine of every consolidation of ADS; with a composition that keeps a
+/// chain per key [see `chain_composition`], line 7 pushes \f$ x \f$ on the
+/// chain of the key (lines 4 and 6 on an empty one), and line 8 gives the
+/// events
+/// of the chains in order
 /// \pre `compose` gives nothing only when the two events together leave
 ///      the state of their key as it was, so that the event after them
 ///      starts from the state before the first (Proposition 1.2 of the
@@ -1890,7 +1931,15 @@ concept pending_summary = requires( S & s , const E & e )
 /// events since the last `take()`; `key` is called exactly once per pushed
 /// event, in their order. The holder also keeps a summary `Summary` of the
 /// events pushed since the last `take()`: none by default, and the union of
-/// their effects and their counts per effect with `EffectSummary`
+/// their effects and their counts per effect with `EffectSummary`. With a
+/// composition that keeps a chain per key [see `chain_composition`], each
+/// event is pushed on the chain of its key (the first one, and one with no
+/// key, on an empty chain), and `take()` gives the events of the chains,
+/// each chain in its order; this is the engine on which `coalesceByKey()`,
+/// the rule (1.15) of the batches [see `coalesce_traits`] and the
+/// coalescing of a tree of blocks are written, and its memory is kept by
+/// `take()` for the next events, so that a holder fed batches of a size
+/// already seen allocates nothing
 ///
 /// In pseudocode (beyond the book), with \f$ N \f$ the net events in the
 /// order of their first events, \f$ \kappa \f$, \f$ \circ \f$ the key and
@@ -1926,12 +1975,18 @@ class Pending
  using K = detail::key_of_t< L , KeyOf >;  ///< a key
  static constexpr std::size_t NIL = std::size_t( -1 );
 
+ /// whether the composition keeps a chain per key
+ static constexpr bool chained = chain_composition< Compose , L >;
+
+ /// the net events of a key: one or none, or a chain
+ using Net = std::conditional_t< chained , Chain< L > , std::optional< Var > >;
+
  /// the net event of a key, or of an event with no key
  struct Slot
  {
-  std::optional< K > key;    ///< the key, none for an event kept as it is
-  std::size_t next;          ///< the slot before it of the same hash
-  std::optional< Var > net;  ///< the net event, none if cancelled
+  std::optional< K > key;  ///< the key, none for an event kept as it is
+  std::size_t next;        ///< the slot before it of the same hash
+  Net net;                 ///< the net event (chain), none if cancelled
   };
 
 /*--------------------------------------------------------------------------*/
@@ -2000,6 +2055,11 @@ class Pending
  /// the event of the kind \f$ k \f$ put in the slot \f$ c \f$, with a key
  /// or with none
  void placed( std::size_t k , std::size_t c , bool keyed );
+
+ /// \f$ x \f$ composed into the net events \f$ N \f$ of its slot, which
+ /// hold none or a chain [see `chain_composition`], and the net events kept
+ /// counted again
+ void into( Net & N , const Var & x );
 
  KeyOf f_key;                                       ///< the key
  Compose f_compose;                                 ///< the composition
@@ -2573,8 +2633,7 @@ class StaticSet
 		      std::uint64_t kinds , const Group & g ,
 		      std::vector< Var > & tmp ) {
   [ & ]< std::size_t... I >( std::index_sequence< I... > ) {
-   ( ( I == i ? groupOne< I , true >( C , kinds , g , tmp ) : void() ) ,
-     ... );
+   ( ( I == i ? groupOne< I , true >( C , kinds , g , tmp ) : void() ) , ... );
    }( std::make_index_sequence< N >() );
   }
 
@@ -2828,9 +2887,9 @@ class Slots
   /// whether its policy wants `Rebuilt` instead of \f$ k \f$ events
   bool ( *early )( void * , std::size_t , const Group & ) = nullptr;
   void ( *rebuilt )( void * ) = nullptr;  ///< its `Rebuilt`
-  bool byRole = false;  ///< whether it takes the erasures first
-  Counts counts;        ///< its counts
-  int as = 0;           ///< the guards that keep it from hearing
+  bool byRole = false;     ///< whether it takes the erasures first
+  Counts counts;           ///< its counts
+  int as = 0;              ///< the guards that keep it from hearing
   std::uint64_t held = 0;  ///< its mask, set aside while it is kept
   };
 
@@ -2899,9 +2958,8 @@ class Slots
 
  /// the net events \f$ C \f$ of a batch to the observer number
  /// \f$ \mathit{id} \f$ alone, were it not kept
- void deliverGroupTo( int id , std::span< const Var > C ,
-		      std::uint64_t kinds , const Group & g ,
-		      std::vector< Var > & tmp );
+ void deliverGroupTo( int id , std::span< const Var > C , std::uint64_t kinds ,
+		      const Group & g , std::vector< Var > & tmp );
 
  /// whether a slot is being called, when attach() and detach() are not
  /// allowed
@@ -4801,9 +4859,9 @@ class Unheard
   }
 
  private:
- S * f_s;              ///< the structure, while the observer is kept
- O * f_o = nullptr;    ///< the static observer
- int f_id = -1;        ///< the number of the dynamic one
+ S * f_s;            ///< the structure, while the observer is kept
+ O * f_o = nullptr;  ///< the static observer
+ int f_id = -1;      ///< the number of the dynamic one
  };  // end( class Unheard )
 
 /// the changes of the structure \f$ s \f$ made while the guard lives are

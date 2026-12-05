@@ -2464,7 +2464,12 @@ no node per handle. Since the proof bounds the list of a handle that names one
 item by a constant, a list keeps up to two events inside itself (a
 `SmallVector`), which covers the common cases of one net event per handle and
 of a change of the key with one of the value; the order of the lists, that of
-their first events, and the rules of (1.15) are those above. The cells of
+their first events, and the rules of (1.15) are those above. The table and the
+lists are not a code of their own: they are the slots of the engine of the
+consolidation, a `Pending` keyed by the handle whose composition pushes each
+event on the list of its handle ([Lemma 1.21](01-introduction.md#lem-1-21)),
+which the subject keeps from one batch to
+the next ([§1.13.4](01-introduction.md#sec-1-13-4)). The cells of
 [§B.1](B-benchmarks.md#sec-B-1) in batches of 16 and of 256, on random handles
 and on 64 hot ones, measure this path.
 
@@ -2810,11 +2815,14 @@ would otherwise lose the changes of the block. Then it coalesces its events by
 that the root declares `Inner< Tag , E >` (the block of a block recursively).
 This list is that of the inner structure when the root declares
 `inner_t< Tag , L >` of the whole list $L$, as one can (and typically does);
-the graphs, in particular, then keep their rule. The blocks are put in order by
-one counting sort of the positions of the events (stable, so that each block
-keeps the order of its events). Each block is then unwrapped into a vector of
-its tag that the next blocks of the tag reuse, and a block of one event is
-copied as it is (dropped if it is a touch), with no coalescing. This is the
+the graphs, in particular, then keep their rule. The events are grouped by
+their blocks by the engine of the consolidation, a `Pending` keyed by the block
+whose composition appends each event to the chain of its block ([Lemma
+1.21](01-introduction.md#lem-1-21) (c)), so that the blocks come in the order
+of their first events, each with its events in their order. Each block is
+then unwrapped into a vector of its tag that the next blocks of the tag reuse,
+and a block of one event is copied as it is (dropped if it is a touch), with no
+coalescing. This is the
 consolidation of a batch by its keys of the incremental view maintenance of
 DBSP ([Budiu et al. 2023](Z-bibliography.md#ref-budiu2023)). With $B_b$ the
 events of the block $b$ in their order and $\beta$ the order of the blocks by
@@ -2909,11 +2917,12 @@ since each reads and writes only the state of its block; hence, $B$ and the
 concatenation of the $B_b$ in any order lead to the same state. By Lemma 1.15,
 each $\mathrm{coalesce}_{L_b}( B_b )$ is a history of the block $b$ from its
 state before $B$ to its state after it, of at most $\lvert B_b \rvert$ events
-(by (1.15) for the root). The blocks are numbered at their first events, in a
-`FlatHashTable` from the tag and the index to the number, i.e., at one probe
-per event. One counting sort puts the positions in the order of the blocks, and
-the vectors of the tags are reused, so that the allocations are those of the
-table, of the order and of one vector per tag. $\square$
+(by (1.15) for the root). The blocks are grouped by the engine, keyed by the
+tag and the index, at one expected probe of its `FlatHashTable` per event
+([Lemma 1.21](01-introduction.md#lem-1-21) (c)), and the vectors of the tags
+are reused, so that the allocations are those of the engine (its table, its
+slots and the chains of the blocks of more than two events), of the grouped
+events and of one vector per tag. $\square$
 
 We remark that the order of the blocks is irrelevant only under the hypothesis
 of Lemma 1.19. An observer whose state couples two blocks (e.g., a value of the
@@ -3093,34 +3102,73 @@ observer that applies them). A holder thus replaces the queues that the
 observers would otherwise keep and coalesce each on its own. [Algorithm
 1.10](01-introduction.md#alg-1-10) gives the push.
 
+The holder is also the one engine of consolidation of ADS. Its composition
+takes one of two forms: it composes two events into one or into nothing, as
+above, or it declares `static constexpr bool chains = true` and pushes each
+event on a *chain* of the net events of its key (a `Chain< L >`, i.e., a
+`SmallVector` of up to two events inside itself), which it may lengthen,
+shorten or empty (the concept `chain_composition`); in the second form the
+first event of a key, and an event with no key, are pushed on an empty chain,
+and `take()` gives the events of the chains, each in its order. Three entry
+points are written on it: `coalesceByKey( B , key , compose )` is a holder fed
+the history $B$ and emptied once; the rule (1.15) of a batch reduces each run
+of events of items by a holder keyed by the handle, whose composition pushes
+an event by the rules of (1.15) and whose commutation is `commute_all` (in a
+run, the events of distinct handles commute); and the coalescing of a tree of
+blocks ([§1.13.1](01-introduction.md#sec-1-13-1)) groups the events by a
+holder keyed by the tag and the index of their block, whose composition
+appends each event to its chain, before each block is coalesced by the rule of
+its list. [Lemma 1.21](01-introduction.md#lem-1-21) is proved once for the
+holder, and the three entry points are its instances.
+
 <span id="alg-1-10"></span>**Algorithm 1.10.** The online consolidation of an
 event by `Pending` (beyond the book).
 
 --8<-- "generated/Modification-push.pseudo.md"
 
 <span id="lem-1-21"></span>**Lemma 1.21.** *Let $B$ be the events pushed into a
-`Pending` since its last `take()`, in their order. Then `take( Order::First )`
-gives the net events of $\mathrm{coalesceByKey}( B , \kappa , \circ )$ with the
-same commutation, in the same order; hence, under the hypothesis of
-[Proposition 1.2](01-introduction.md#prop-1-2), they form a history from the
-state before $B$ to the state after it. The call `take( Order::Keys )` gives
-the same events in the increasing order of their keys (those with no key last,
-in their order), which is again such a history when the net events of distinct
-keys commute. The holder keeps at most one net event per key between two
-consecutive barriers of that key, and a key whose events compose into nothing
-is absent until its next event, which then takes the place of its first one
-if no barrier lies after that place, and a new place otherwise.*
+`Pending` since its last `take()`, in their order, and split the events of
+each key into *groups*: a group opens at the first event of the key and at
+each later event $x$ such that some event placed in a slot after the last
+slot of the key does not commute with $x$ (a barrier), and it holds the
+events of the key up to the next opening. Then (i) the holder has one slot per
+group and one per event with no key, in the order of their first events;
+(ii) the slot of a group $x_1 , \ldots , x_r$ holds the fold of the
+composition on it, i.e., with two events composed into one, $x_1$ composed
+with $x_2$, and so on, an event that follows nothing taking the place of the
+net event, and, with a chain, the chain obtained by pushing $x_1 , \ldots ,
+x_r$ in this order on an empty one; (iii) `take( Order::First )` gives the
+contents of the slots in their order, and `take( Order::Keys )` the same in
+the increasing order of the keys (those with no key last, in their order).
+Each event costs one expected probe of the table, a scan of the slots of its
+hash, the test of the barriers and one call of the composition. Hence: (a)
+`coalesceByKey()` gives the net events of (iii), and under the hypothesis of
+[Proposition 1.2](01-introduction.md#prop-1-2) they form a history from the
+state before $B$ to the state after it, as `take( Order::Keys )` does when the
+net events of distinct keys commute; (b) the reduction of a run of events of
+items by (1.15), a holder keyed by the handle with `commute_all`, gives one
+chain per handle, in the order of the first events of the handles, each made
+by the rules of (1.15), which is what the proof of [Lemma
+1.15](01-introduction.md#lem-1-15) assumes; (c) the grouping of a tree of
+blocks, keyed by the block with `commute_all` and the chains appended, gives
+the blocks in the order of their first events, each with its events in their
+order.*
 
-*Proof.* `Pending::push()` keeps, for each key, the last slot made for it, and
-composes each later event of the key into the net event of that slot (or makes
-it the net event when the slot was cancelled) when the test of the barriers
-allows it, i.e., when no event placed in a later slot has a kind that does not
-commute with it; otherwise it makes a new slot. This is the fold of
-`coalesceByKey()` (cf. its pseudocode), which is written on `Pending` and
-therefore makes the same choices, applied one event at a time, with the slots
-in the order in which they were made. The call `take()` reads the slots with a
-net event in that order, or in that of a stable sort of their keys, and then
-empties the slots, the table and the barriers. $\square$
+*Proof.* `Pending::push()` keeps, for each key, the last slot made for it,
+and adds each later event of the key to that slot when the test of the
+barriers allows it, i.e., when no event placed in a later slot has a kind
+that does not commute with it, and makes a new slot otherwise; an event with
+no key always makes a new slot. This is the definition of the groups, and
+the slots are appended in the order in which they are made, which gives
+(i). Adding an event to a slot composes it with the net event (or makes it the
+net event when the slot holds none), or pushes it on the chain, by `into()`;
+by induction on the events of the group this gives (ii). The call `take()`
+reads the slots in their order, or in that of a stable sort of their keys,
+moves their contents out and empties the slots, the table and the barriers,
+which gives (iii). As for (a), `coalesceByKey()` is a holder fed $B$ and
+emptied once, and the claim is [Proposition 1.2](01-introduction.md#prop-1-2).
+As for (b) and (c), with `commute_all` there are no barriers, and therefore
+each key has exactly one group, its events in their order. $\square$
 
 A holder may also keep a summary of the events pushed since its last
 `take()`, its sixth argument: none by default (`NoSummary`), and with
@@ -3169,8 +3217,9 @@ reorders only within a run of events of items, between two global events, which
 it leaves in place, and a run also ends before an event whose kind does not
 commute, by `commutes_v< L , X , Y >` (the trait of the list, or the roles with
 no declaration), with the kind of an event already in it. In such a run the
-events of distinct handles commute, and
-the net events of one handle are, by (1.15), at most an erasure followed by an
+events of distinct handles commute, and the net events of one handle, its
+chain in the engine ([Lemma 1.21](01-introduction.md#lem-1-21) (b)), are, by
+(1.15), at most an erasure followed by an
 insertion, a change per attribute, or an insertion, whose order the partition
 (erasures, changes, insertions) keeps, since it is stable within each part.
 $\square$

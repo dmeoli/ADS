@@ -1553,22 +1553,27 @@ struct Seen
 struct Raise
 {
  int u , v , from , to;
+ bool operator==( const Raise & ) const = default;
  };
 struct Fall
 {
  int u , v , from , to;
+ bool operator==( const Fall & ) const = default;
  };
 struct Block
 {
  int s;
+ bool operator==( const Block & ) const = default;
  };
 struct Free
 {
  int s;
+ bool operator==( const Free & ) const = default;
  };
 struct Note
 {
  int x;
+ bool operator==( const Note & ) const = default;
  };
 using Net = mod::list< Raise , Fall , Block , Free , Note >;
 using NetEv = mod::variant_t< Net >;
@@ -2030,6 +2035,250 @@ ADS_TEST( "mod-directions" )
  CHECK( p.take().size() == 1 );
  CHECK( ( p.summary().events == 0 ) && ( p.summary().effects == 0 ) );
  static_assert( std::is_empty_v< mod::NoSummary > );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*---------------------------- ONE ENGINE ----------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// whether the event x of Events is of one item, with a handle
+bool hasHandle( const Ev & x )
+{
+ return( std::visit(
+   []( const auto & e ) -> bool { return( requires { e.h; } ); } , x ) );
+ }
+
+/// the handle of the event x of one item of Events
+int handleOf( const Ev & x )
+{
+ return( std::visit(
+   []( const auto & e ) -> int {
+    if constexpr( requires { e.h; } )
+     return( e.h );
+    else
+     return( -1 );
+    } ,
+   x ) );
+ }
+
+/// the net effect of the history B of Events by the rule (1.15), written
+/// apart from the engine as the reference of the equivalence: the chains of
+/// the handles of a run found by a linear scan, the rules applied by
+/// pushNet() and pushGlobal() as by the batches
+std::vector< Ev > reference( const std::vector< Ev > & B )
+{
+ std::size_t i = 0;
+ bool nuclear = false;
+ for( std::size_t k = 0 ; k < B.size() ; ++k )
+  if( std::holds_alternative< mod::Cleared >( B[ k ] ) ||
+      std::holds_alternative< mod::Rebuilt >( B[ k ] ) ) {
+   i = k;
+   nuclear = true;
+   }
+ std::vector< Ev > C;
+ if( nuclear )
+  C.push_back( B[ i++ ] );
+ while( i < B.size() ) {
+  if( ! hasHandle( B[ i ] ) ) {
+   mod::detail::pushGlobal< Events >( C , B[ i++ ] );
+   continue;
+   }
+  std::vector< std::pair< int , mod::Chain< Events > > > chains;
+  for( ; ( i < B.size() ) && hasHandle( B[ i ] ) ; ++i ) {
+   const int h = handleOf( B[ i ] );
+   std::size_t c = 0;
+   while( ( c < chains.size() ) && ( chains[ c ].first != h ) )
+    ++c;
+   if( c == chains.size() )
+    chains.emplace_back( h , mod::Chain< Events >() );
+   std::visit(
+     [ & ]( const auto & e ) {
+      mod::detail::pushNet< Events >( chains[ c ].second , e );
+      } ,
+     B[ i ] );
+   }
+  for( auto & ch : chains )
+   for( const Ev & y : ch.second )
+    C.push_back( y );
+  }
+ return( C );
+ }
+
+/// a random history of Events on the handles 0 to 3, with values in
+/// [ 0 , 3 ), so that touches, cancellations and compositions are common,
+/// and a Cleared or a Rebuilt now and then
+std::vector< Ev > randomEvents( std::mt19937_64 & g , std::size_t n )
+{
+ std::vector< Ev > H;
+ const auto v = [ & ]( void ) { return( int( g() % 3 ) ); };
+ while( H.size() < n ) {
+  const int h = int( g() % 4 );
+  switch( g() % 16 ) {
+   case 0:
+   case 1:
+   case 2:
+    H.push_back( Ins{ h , v() , v() } );
+    break;
+   case 3:
+   case 4:
+    H.push_back( Era{ h , v() , v() } );
+    break;
+   case 5:
+   case 6:
+   case 7:
+    H.push_back( KC{ h , v() , v() } );
+    break;
+   case 8:
+   case 9:
+   case 10:
+    H.push_back( As{ h , v() , v() } );
+    break;
+   case 11:
+   case 12:
+    H.push_back( CC{ h , v() , v() } );
+    break;
+   case 13:
+   case 14:
+    H.push_back( Sh{ v() } );
+    break;
+   default:
+    if( g() % 2 )
+     H.push_back( mod::Cleared{} );
+    else
+     H.push_back( mod::Rebuilt{} );
+   }
+  }
+ return( H );
+ }
+
+/// netCompose() as a composition that keeps a chain of at most one event
+struct NetChain
+{
+ static constexpr bool chains = true;
+ void operator()( mod::Chain< Net > & N , const NetEv & x ) const {
+  if( N.empty() ) {
+   N.push_back( x );
+   return;
+   }
+  const std::optional< NetEv > y = netCompose( N[ 0 ] , x );
+  N.clear();
+  if( y )
+   N.push_back( *y );
+  }
+ };
+
+/// a random history of the domain Net: 4 edges of costs 0 to 5, 3 states
+/// and the notes, each event from the state that the ones before leave
+std::vector< NetEv > randomNet( std::mt19937_64 & g , std::size_t n )
+{
+ int cost[ 4 ] = { 0 , 0 , 0 , 0 };
+ bool blocked[ 3 ] = { false , false , false };
+ std::vector< NetEv > H;
+ while( H.size() < n ) {
+  const int k = int( g() % 8 );
+  if( k < 4 ) {
+   const int to = int( g() % 6 );
+   if( const auto e = netEdge( k , k + 1 , cost[ k ] , to ) ) {
+    H.push_back( *e );
+    cost[ k ] = to;
+    }
+   }
+  else if( k < 7 ) {
+   const int st = k - 4;
+   H.push_back( blocked[ st ] ? NetEv( Free{ st } ) : NetEv( Block{ st } ) );
+   blocked[ st ] = ! blocked[ st ];
+   }
+  else
+   H.push_back( Note{ int( H.size() ) } );
+  }
+ return( H );
+ }
+
+}  // end( namespace )
+
+// one engine of consolidation under every entry point, on random
+// histories: the rule (1.15) of the batches against a reference written
+// apart from the engine (the chains of a run found by a linear scan); the
+// same rule by coalesceByKey() with the composition of the chains, and by a
+// Pending fed online, on the runs of events of items; and, on the domain
+// with barriers (the notes, with no key), the composition of two events
+// against the same written as a chain of at most one event, by
+// coalesceByKey() and by a Pending, with commute_listed and commute_all,
+// in the order of the first events and in that of the keys
+ADS_TEST( "mod-engine" )
+{
+ using HK = mod::detail::HandleKey< Events >;
+ using PN = mod::detail::PushNet< Events >;
+ using HH = mod::detail::HandleHash< Events >;
+ static_assert( mod::chain_composition< PN , Events > &&
+		mod::chain_composition< NetChain , Net > &&
+		! mod::chain_composition< decltype( &netCompose ) , Net > );
+ std::mt19937_64 g( 37 );
+ for( std::size_t n : { 0 , 1 , 2 , 3 , 8 , 31 , 200 } )
+  for( int round = 0 ; round < 25 ; ++round ) {
+   const std::vector< Ev > H = randomEvents( g , n );
+   const std::vector< Ev > C =
+     mod::coalesce_traits< Events >::coalesce( std::span< const Ev >( H ) );
+   CHECK( C == reference( H ) );
+   CHECK( C.size() <= H.size() );
+   // a run of events of items: the batch rule, coalesceByKey() and an
+   // online Pending, all on the engine
+   std::vector< Ev > I;
+   for( const Ev & x : H )
+    if( hasHandle( x ) )
+     I.push_back( x );
+   const std::vector< Ev > R =
+     mod::coalesce_traits< Events >::coalesce( std::span< const Ev >( I ) );
+   CHECK( R == reference( I ) );
+   CHECK(
+     ( mod::coalesceByKey< Events >( std::span< const Ev >( I ) , HK() , PN() ,
+				     HH() , mod::commute_all() ) == R ) );
+   mod::Pending< Events , HK , PN , HH , mod::commute_all > p;
+   for( const Ev & x : I )
+    p.push( x );
+   CHECK( p.size() == R.size() );
+   const auto t = p.take();
+   CHECK( ( std::vector< Ev >( t.begin() , t.end() ) == R ) );
+   CHECK( p.empty() );
+   }
+ for( std::size_t n : { 0 , 1 , 2 , 7 , 64 , 500 } )
+  for( int round = 0 ; round < 10 ; ++round ) {
+   const std::vector< NetEv > H = randomNet( g , n );
+   const std::span< const NetEv > B( H );
+   for( int all = 0 ; all < 2 ; ++all ) {
+    const auto one = [ & ]( auto compose , mod::Order o ) {
+     std::vector< NetEv > out;
+     if( all ) {
+      auto q = mod::pending< Net >( netKey , compose , mod::commute_all() );
+      q.on( B );
+      q.take( out , o );
+      }
+     else {
+      auto q = mod::pending< Net >( netKey , compose , mod::commute_listed() );
+      q.on( B );
+      q.take( out , o );
+      }
+     return( out );
+     };
+    const std::vector< NetEv > K =
+      all ? mod::coalesceByKey< Net >( B , netKey , netCompose ,
+				       mod::commute_all() )
+	  : mod::coalesceByKey< Net >( B , netKey , netCompose );
+    const std::vector< NetEv > KC2 =
+      all ? mod::coalesceByKey< Net >( B , netKey , NetChain() ,
+				       mod::commute_all() )
+	  : mod::coalesceByKey< Net >( B , netKey , NetChain() ,
+				       mod::commute_listed() );
+    CHECK( K == KC2 );
+    CHECK( one( netCompose , mod::Order::First ) == K );
+    CHECK( one( NetChain() , mod::Order::First ) == K );
+    CHECK( one( netCompose , mod::Order::Keys ) ==
+	   one( NetChain() , mod::Order::Keys ) );
+    }
+   }
  }
 
 /*--------------------------------------------------------------------------*/

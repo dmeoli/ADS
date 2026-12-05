@@ -2078,6 +2078,7 @@ engineered_modification  mod-channel         lotto su più strutture, gruppi uni
 engineered_modification  mod-subject-member  il soggetto come membro di una struttura copiata
 engineered_modification  mod-coalesce-by-key coalescenza per chiave, ricomposta o annullata
 engineered_modification  mod-directions      variazioni per direzione, effetti, riassunto
+engineered_modification  mod-engine          un motore di consolidamento, punti di ingresso equivalenti
 
 # the tree of blocks of the typed modifications, beyond the book
 engineered_blocks  mod-tree-events     eventi dei blocchi, cammini, inversi
@@ -2100,6 +2101,7 @@ engineered_blocks  mod-tree-pending    effetto netto per chiave in linea
 engineered_blocks  mod-tree-effects    unione degli effetti del lotto, politica
 engineered_blocks  mod-tree-roles      cancellazioni prima, inserimenti dopo
 engineered_blocks  mod-tree-commute    commutazione per lista, barriere, tabelle
+engineered_blocks  mod-tree-engine     raggruppamento per blocco sul motore
 
 # the structures that tell their changes and the aggregates they feed,
 # beyond the book
