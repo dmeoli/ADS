@@ -1828,7 +1828,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation` | [1](01-introduction.md#ch-1) |
-| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
+| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
 | `interop/boost/Dijkstra.h` | interop | `UpdatableQueue` | [1](01-introduction.md#ch-1) |
@@ -2654,6 +2654,66 @@ checkpoint, as it does for a single batch. The test
 `engineered_modification.mod-channel` checks each of these cases, and the
 benchmark `modifications` times a channel over three structures against a
 batch on each.
+
+A mute is the blunt tool for a client that changes a structure it observes
+itself, since it keeps every observer from hearing. An algorithm that observes
+a model and changes it during its own run (a dive, a cut added by a
+branch-and-bound) has no work of its own to repair, while the other observers
+of the model must hear of the change, i.e., a client that does not want to hear
+itself. `as( s , o )` gives a group of RAII (`Unheard`) under which the changes
+of $s$ are not told to the observer $o$ and are told to all the others as
+before, in a batch and out of one. A static observer is named by its address,
+and must declare `static constexpr bool inhibitable = true` (the concept
+`mod::inhibitable`), which gives it a bit of the subject, in a word of the kind
+(`OffBits`) that marks the static observers that left; a dynamic observer
+is named by the number that `attach()` gave it, and every dynamic observer may
+be kept so, since the guard sets its mask aside and restores it at its end (the
+guards of one observer nest, and an inner guard of a static observer does
+nothing). An observer kept from hearing is not audited, since it is behind its
+subject on purpose, while a `Rebuilt` sent by a mute in a batch goes to every
+observer, since the events before the mute are gone.
+
+<span id="rem-1-1"></span>**Remark 1.1.** *Let the observer $o$ of $s$ be kept
+by guards of `as()` over some intervals of the changes of $s$, and call kept
+the changes made inside them. (i) Outside a batch, $o$ receives the event of
+each change that is not kept, and every other observer the event of each
+change that it wants. (ii) At the close of an outermost batch with events
+$B$, every other observer receives the net effect of $B$, and $o$ that of the
+subsequence $B_o$ of the events of $B$ that are not kept, whether or not a
+guard of $o$ is open at the close; hence, by [Lemma
+1.15](01-introduction.md#lem-1-15), the events of $o$ lead from the state
+before the batch to the state after the changes of $B_o$ alone. (iii) A
+static observer whose type does not model `mod::inhibitable` costs nothing at
+any delivery, and a subject with no such observer and no dynamic part holds
+no member for the guards; a dynamic observer kept costs nothing at a
+delivery either.*
+
+*Proof.* As for (i), a static observer is told $E$ when its `wants< I , E
+>()` holds, which for an inhibitable observer tests its bit, set by the
+guard; a dynamic one is told when its mask has the kind of $E$, and the guard
+sets its mask to zero and the union of the masks again, so that $o$ does not
+count in `live< E >()` either. As for (ii), the subject tags each event that
+it collects, once some observer has been kept in the batch, with the set of
+the observers kept at that moment. At the close, if no event is tagged and
+nobody is kept, the batch is sent as before. Otherwise, let $W$ be the
+observers in some tag or kept now: the subject keeps all of $W$, sends the
+net effect of $B$ to the others, gives each guard back its state, and then
+sends to each $w \in W$ alone, with the mask that $w$ has when it is not
+kept, the net effect of the events of $B$ whose tag does not hold $w$, i.e.,
+of $B_w$. The net effect of a subsequence is a history from the state before
+the batch to the state that the subsequence alone reaches, by Lemma 1.15
+applied to it. As for (iii), the test of the bit is compiled only for the
+types that model the concept, the word of the bits and the tags only when
+some observer may be kept, and a dynamic observer kept is skipped by the test
+of its mask, which the loop over the slots makes anyway. $\square$
+
+The revisions count the net events of the whole batch for the kinds that
+some observer wants, kept or not, and the `Group` that a kept observer
+receives has the versions of that batch, with the size and the effects of
+its own events. The test `engineered_emitters_rules.rule-as` keeps one
+observer of an array, static, dynamic and static beside a dynamic one,
+outside a batch, inside one, around one and open at its close, and with two
+guards nested.
 
 ### 1.13.1 The tree of blocks {#sec-1-13-1}
 

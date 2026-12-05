@@ -258,10 +258,94 @@ bool Slots< L , Obs >::audit( [[maybe_unused]] const S & x ) const
 {
  if constexpr( std::is_same_v< S , Obs > ) {
   for( const auto & s : f_s )
-   if( s.o && s.audit && ! s.audit( s.o , &x ) )
-    return( false );
+   if( s.o && ( s.as == 0 ) && s.audit && ! s.audit( s.o , &x ) )
+    return( false );  // one kept from hearing is behind on purpose
   }
  return( true );
+ }
+
+template< class L , class Obs >
+void Slots< L , Obs >::inhibit( int id , bool on )
+{
+ Slot & s = f_s[ std::size_t( id ) ];
+ if( on ) {
+  if( s.as++ == 0 ) {
+   s.held = s.mask;
+   s.mask = 0;
+   ++f_kept;
+   }
+  }
+ else {
+  ADS_PRE( s.as > 0 );
+  if( --s.as == 0 ) {
+   s.mask = s.held;
+   --f_kept;
+   }
+  }
+ remask();
+ }
+
+template< class L , class Obs >
+bool Slots< L , Obs >::groupSlot( Slot & s , std::uint64_t m ,
+				 std::span< const Var > C0 ,
+				 std::vector< Var > & ord ,
+				 std::uint64_t kinds , const Group & g ,
+				 std::vector< Var > & tmp )
+{
+ std::span< const Var > C = C0;
+ if( s.byRole ) {
+  if( ord.empty() )
+   byRole< L >( C0 , ord );
+  C = std::span< const Var >( ord );
+  }
+ if( ( s.o == nullptr ) || ( ( m & kinds ) == 0 ) )
+  return( false );
+ if constexpr( ADS_CONTRACTS >= 3 )
+  ++s.counts.groups;
+ if( s.early &&
+     s.early( s.o , eventsFor( C , m , ( kinds & ~m ) == 0 ) , g ) ) {
+  if constexpr( ADS_CONTRACTS >= 3 )
+   ++s.counts.rebuilds;  // Rebuilt instead of the events
+  bool ends = true;
+  if( s.begin )
+   ends = beginGroup( s.o , s.end , [ & ]( void ) { s.begin( s.o , g ); } );
+  s.rebuilt( s.o );
+  if( s.end && ends )
+   s.end( s.o );
+  return( false );
+  }
+ bool ends = true;
+ if( s.begin )
+  ends = beginGroup( s.o , s.end , [ & ]( void ) { s.begin( s.o , g ); } );
+ bool leave = false;
+ if( s.all ) {
+  if( ( kinds & ~m ) == 0 )
+   s.all( s.o , C );
+  else {
+   tmp.clear();
+   for( const auto & e : C )
+    if( ( m >> e.index() ) & 1u )
+     tmp.push_back( e );
+   s.all( s.o , std::span< const Var >( tmp ) );
+   }
+  }
+ else {
+  std::size_t a = 0;
+  while( a < C.size() ) {
+   const std::size_t k = C[ a ].index();
+   std::size_t b = a + 1;
+   while( ( b < C.size() ) && ( C[ b ].index() == k ) )
+    ++b;
+   if( ( ( m >> k ) & 1u ) && s.run[ k ] )
+    leave = s.run[ k ]( s.o , C.subspan( a , b - a ) ) || leave;
+   a = b;
+   }
+  }
+ if( s.end && ends )
+  s.end( s.o );
+ if( leave )
+  s.o = nullptr;
+ return( leave );
  }
 
 template< class L , class Obs >
@@ -271,67 +355,22 @@ void Slots< L , Obs >::deliverGroup( std::span< const Var > C0 ,
 {
  bool gone = false;
  std::vector< Var > ord;  // the erasures first, made once if asked
- for( std::size_t i = 0 ; i < f_s.size() ; ++i ) {
-  Slot & s = f_s[ i ];
-  std::span< const Var > C = C0;
-  if( s.byRole ) {
-   if( ord.empty() )
-    byRole< L >( C0 , ord );
-   C = std::span< const Var >( ord );
-   }
-  const std::uint64_t m = s.mask;
-  if( ( s.o == nullptr ) || ( ( m & kinds ) == 0 ) )
-   continue;
-  if constexpr( ADS_CONTRACTS >= 3 )
-   ++s.counts.groups;
-  if( s.early && s.early( s.o , eventsFor( C , m , ( kinds & ~m ) == 0 ) ,
-			  g ) ) {
-   if constexpr( ADS_CONTRACTS >= 3 )
-    ++s.counts.rebuilds;  // Rebuilt instead of the events
-   bool ends = true;
-   if( s.begin )
-    ends = beginGroup( s.o , s.end , [ & ]( void ) { s.begin( s.o , g ); } );
-   s.rebuilt( s.o );
-   if( s.end && ends )
-    s.end( s.o );
-   continue;
-   }
-  bool ends = true;
-  if( s.begin )
-   ends = beginGroup( s.o , s.end , [ & ]( void ) { s.begin( s.o , g ); } );
-  bool leave = false;
-  if( s.all ) {
-   if( ( kinds & ~m ) == 0 )
-    s.all( s.o , C );
-   else {
-    tmp.clear();
-    for( const auto & e : C )
-     if( ( m >> e.index() ) & 1u )
-      tmp.push_back( e );
-    s.all( s.o , std::span< const Var >( tmp ) );
-    }
-   }
-  else {
-   std::size_t a = 0;
-   while( a < C.size() ) {
-    const std::size_t k = C[ a ].index();
-    std::size_t b = a + 1;
-    while( ( b < C.size() ) && ( C[ b ].index() == k ) )
-     ++b;
-    if( ( ( m >> k ) & 1u ) && s.run[ k ] )
-     leave = s.run[ k ]( s.o , C.subspan( a , b - a ) ) || leave;
-    a = b;
-    }
-   }
-  if( s.end && ends )
-   s.end( s.o );
-  if( leave ) {
-   s.o = nullptr;
-   gone = true;
-   }
-  }
+ for( std::size_t i = 0 ; i < f_s.size() ; ++i )
+  gone = groupSlot( f_s[ i ] , f_s[ i ].mask , C0 , ord , kinds , g , tmp ) ||
+	 gone;
  if( gone )
   remask();
+ }
+
+template< class L , class Obs >
+void Slots< L , Obs >::deliverGroupTo( int id , std::span< const Var > C ,
+				      std::uint64_t kinds , const Group & g ,
+				      std::vector< Var > & tmp )
+{
+ Slot & s = f_s[ std::size_t( id ) ];
+ std::vector< Var > ord;
+ if( groupSlot( s , wantedOf( id ) , C , ord , kinds , g , tmp ) )
+  remask();  // it left; its guards give back a mask that nobody reads
  }
 
 /*--------------------------------------------------------------------------*/
@@ -493,6 +532,11 @@ void Subject< L , Obs , St , Dy >::defer( const E & e )
  if( f_quiet > 0 )
   return;
  f_buf.emplace_back( owned( e , f_keep ) );
+ if constexpr( inhibits )
+  if( ( f_kept.cur != 0 ) || ! f_kept.tag.empty() ) {
+   f_kept.tag.resize( f_buf.size() - 1 , 0 );
+   f_kept.tag.push_back( f_kept.cur );
+   }
  }
 
 template< class L , class Obs , class St , class Dy >
@@ -512,9 +556,13 @@ void Subject< L , Obs , St , Dy >::discard( std::size_t m )
  ADS_PRE( f_depth > 0 );
  if( m < f_buf.size() )
   f_buf.erase( f_buf.begin() + std::ptrdiff_t( m ) , f_buf.end() );
+ if constexpr( inhibits )
+  if( m < f_kept.tag.size() )
+   f_kept.tag.resize( m );
  if( --f_depth == 0 ) {
   f_buf.clear();
   f_keep.clear();
+  untag();
   }
  }
 
@@ -527,14 +575,31 @@ void Subject< L , Obs , St , Dy >::discard( std::size_t m , P && drop )
  for( std::size_t i = m ; i < f_buf.size() ; ++i )
   if( ! std::visit( [ & ]( const auto & x ) -> bool { return( drop( x ) ); } ,
 		    f_buf[ i ] ) ) {
-   if( w != i )
+   if( w != i ) {
     f_buf[ w ] = std::move( f_buf[ i ] );
+    if constexpr( inhibits )
+     if( i < f_kept.tag.size() )
+      f_kept.tag[ w ] = f_kept.tag[ i ];
+    }
    ++w;
    }
  if( w < f_buf.size() )
   f_buf.erase( f_buf.begin() + std::ptrdiff_t( w ) , f_buf.end() );
+ if constexpr( inhibits )
+  if( w < f_kept.tag.size() )
+   f_kept.tag.resize( w );
  if( --f_depth == 0 )
   flush();  // the events of the other blocks
+ }
+
+template< class L , class Obs , class St , class Dy >
+auto Subject< L , Obs , St , Dy >::net( std::span< const Event > B ) const
+  -> std::vector< Event >
+{
+ if constexpr( blocks && requires { typename coalesce_traits< L >::primary; } )
+  return( coalesceBlocks< L >( B , f_derived ) );
+ else
+  return( coalesce_traits< L >::coalesce( B ) );
  }
 
 template< class L , class Obs , class St , class Dy >
@@ -545,14 +610,25 @@ void Subject< L , Obs , St , Dy >::flush( void )
   std::vector< std::shared_ptr< const void > > & k;
   ~Hold() { k.clear(); }
   } hold{ f_keep };
+ if constexpr( inhibits )
+  if( ! f_buf.empty() &&
+      ( ! f_kept.tag.empty() || ( f_kept.cur != 0 ) ) ) [[unlikely]] {
+   flushKept();
+   return;
+   }
  if( f_buf.empty() )
   return;
- std::vector< Event > C;
- if constexpr( blocks && requires { typename coalesce_traits< L >::primary; } )
-  C = coalesceBlocks< L >( std::span< const Event >( f_buf ) , f_derived );
- else
-  C = coalesce_traits< L >::coalesce( std::span< const Event >( f_buf ) );
+ std::vector< Event > C = net( std::span< const Event >( f_buf ) );
  f_buf.clear();
+ Group g;
+ send( std::span< const Event >( C ) , 0 , g );
+ }
+
+template< class L , class Obs , class St , class Dy >
+void Subject< L , Obs , St , Dy >::send( std::span< const Event > C ,
+					std::uint64_t rev , Group & g )
+{
+ g.from = g.to = version();
  if( C.empty() )
   return;
  std::uint64_t kinds = 0;
@@ -562,18 +638,17 @@ void Subject< L , Obs , St , Dy >::flush( void )
   ++count[ e.index() ];
   }
  const std::uint64_t w = mask() & kinds;
- if( w == 0 )
-  return;
- Group g;
- g.from = version();
+ const std::uint64_t r = ( rev != 0 ? rev : w ) & kinds;
  for( std::size_t k = 0 ; k < K ; ++k )
-  if( ( w >> k ) & 1u )
+  if( ( r >> k ) & 1u )
    f_rev[ k ] += count[ k ];
  g.to = version();
+ if( w == 0 )
+  return;
  g.size = C.size();
- summarize( std::span< const Event >( C ) , g );
+ summarize( C , g );
  std::vector< Event > tmp;
- f_st.deliverGroup( std::span< const Event >( C ) , kinds , g , tmp );
+ f_st.deliverGroup( C , kinds , g , tmp );
  if constexpr( dynamic ) {
   f_dy.f_busy = true;
   struct Done
@@ -584,9 +659,149 @@ void Subject< L , Obs , St , Dy >::flush( void )
     s.reword();
     }
    } done{ *this };
-  f_dy.deliverGroup( std::span< const Event >( C ) , kinds , g , tmp );
+  f_dy.deliverGroup( C , kinds , g , tmp );
   if constexpr( blocks )
-   f_bl.deliverGroup( std::span< const Event >( C ) , g );
+   f_bl.deliverGroup( C , g );
+  }
+ }
+
+template< class L , class Obs , class St , class Dy >
+void Subject< L , Obs , St , Dy >::retag( void )
+{
+ if constexpr( inhibits ) {
+  Who w;
+  if constexpr( St::may_inhibit )
+   w.st = f_st.inhibited();
+  if constexpr( dynamic )
+   f_dy.inhibited( w.dy );
+  if( w.empty() ) {
+   f_kept.cur = 0;
+   return;
+   }
+  if( f_depth == 0 )
+   f_kept.who.clear();  // no event collected refers to a set
+  if( f_kept.who.empty() )
+   f_kept.who.emplace_back();  // the set of the events heard by everyone
+  f_kept.who.push_back( std::move( w ) );
+  f_kept.cur = std::uint32_t( f_kept.who.size() - 1 );
+  }
+ }
+
+template< class L , class Obs , class St , class Dy >
+void Subject< L , Obs , St , Dy >::flushKept( void )
+{
+ if constexpr( inhibits ) {
+  struct Untag
+  {
+   Subject & s;
+   ~Untag() { s.untag(); }
+   } untag_at_end{ *this };
+  auto & T = f_kept.tag;
+  T.resize( f_buf.size() , 0 );
+  // the observers kept from some event, or now
+  Who all = f_kept.who[ f_kept.cur ];
+  for( const auto t : T ) {
+   all.st |= f_kept.who[ t ].st;
+   for( const int id : f_kept.who[ t ].dy )
+    if( ! all.has( id ) )
+     all.dy.push_back( id );
+   }
+  // the net effect of the events that each of them may hear
+  const auto mine = [ & ]( auto kept ) {
+   std::vector< Event > B;
+   for( std::size_t j = 0 ; j < f_buf.size() ; ++j )
+    if( ! kept( f_kept.who[ T[ j ] ] ) )
+     B.push_back( f_buf[ j ] );
+   return( net( std::span< const Event >( B ) ) );
+   };
+  std::vector< std::pair< std::size_t , std::vector< Event > > > Cs;
+  std::vector< std::pair< int , std::vector< Event > > > Cd;
+  std::uint64_t rev = 0;  // the kinds wanted by someone, kept or not
+  if constexpr( St::may_inhibit )
+   for( std::size_t i = 0 ; i < St::count ; ++i )
+    if( ( all.st >> i ) & 1u ) {
+     Cs.emplace_back( i , mine( [ i ]( const Who & x ) {
+		       return( ( ( x.st >> i ) & 1u ) != 0 );
+		       } ) );
+     rev |= f_st.wantedOf( i );
+     }
+  if constexpr( dynamic )
+   for( const int id : all.dy ) {
+    Cd.emplace_back( id , mine( [ id ]( const Who & x ) {
+		      return( x.has( id ) );
+		      } ) );
+    rev |= f_dy.wantedOf( id );
+    }
+  std::vector< Event > C = net( std::span< const Event >( f_buf ) );
+  f_buf.clear();
+  // everyone else, with all of them kept for the while
+  std::uint64_t st0 = 0;
+  std::vector< int > dy0;
+  if constexpr( St::may_inhibit )
+   st0 = f_st.inhibited();
+  if constexpr( dynamic )
+   f_dy.inhibited( dy0 );
+  const auto keep = [ & ]( bool on ) {
+   if constexpr( St::may_inhibit )
+    for( std::size_t i = 0 ; i < St::count ; ++i )
+     if( ( ( all.st & ~st0 ) >> i ) & 1u )
+      f_st.inhibit( i , on );
+   if constexpr( dynamic ) {
+    for( const int id : all.dy )
+     if( std::find( dy0.begin() , dy0.end() , id ) == dy0.end() )
+      f_dy.inhibit( id , on );
+    reword();
+    }
+   };
+  keep( true );
+  Group g;
+  {
+   struct Back
+   {
+    decltype( keep ) & k;
+    ~Back() { k( false ); }
+    } back{ keep };
+   send( std::span< const Event >( C ) , rev | mask() , g );
+   }
+  // then each of them alone, with its own net events
+  std::vector< Event > tmp;
+  const auto alone = [ & ]( std::span< const Event > D , auto && to ) {
+   if( D.empty() )
+    return;
+   std::uint64_t kinds = 0;
+   for( const auto & e : D )
+    kinds |= std::uint64_t( 1 ) << e.index();
+   Group h;
+   h.from = g.from;
+   h.to = g.to;
+   h.size = D.size();
+   summarize( D , h );
+   to( kinds , h );
+   };
+  if constexpr( St::may_inhibit )
+   for( auto & [ i , D ] : Cs )
+    alone( std::span< const Event >( D ) ,
+	   [ & ]( std::uint64_t kinds , const Group & h ) {
+	    f_st.deliverGroupTo( i , std::span< const Event >( D ) , kinds ,
+				 h , tmp );
+	    } );
+  if constexpr( dynamic ) {
+   f_dy.f_busy = true;
+   struct Done
+   {
+    Subject & s;
+    ~Done() {
+     s.f_dy.f_busy = false;
+     s.reword();
+     }
+    } done{ *this };
+   for( auto & [ id , D ] : Cd )
+    alone( std::span< const Event >( D ) ,
+	   [ & ]( std::uint64_t kinds , const Group & h ) {
+	    f_dy.deliverGroupTo( id , std::span< const Event >( D ) , kinds ,
+				 h , tmp );
+	    } );
+   }
   }
  }
 

@@ -448,6 +448,112 @@ ADS_TEST( "rule-rebuilt" )
  CHECK( o.other == 1 );
  }
 
+// an observer kept from hearing by ADS::as(): the changes made under the
+// guard reach the others alone, out of a batch and in one, each observer
+// receiving at the close the net effect of the changes it may hear
+namespace
+{
+
+/// the values written that an observer of the array received, in order
+template< bool Kept >
+struct Writes
+{
+ static constexpr bool inhibitable = Kept;
+ std::vector< std::pair< std::size_t , int > > got;
+ void on( const mod::Assigned< std::size_t , int > & e ) {
+  got.emplace_back( e.h , e.to );
+  }
+ };
+
+using Got = std::vector< std::pair< std::size_t , int > >;
+
+/// the same history on an array a whose observer k is kept by keep( a ),
+/// p never kept
+template< class A , class K , class P , class Keep >
+void history( A & a , K & k , P & p , Keep keep )
+{
+ a.set( 0 , 1 );
+ {
+  auto g = keep( a );
+  a.set( 1 , 2 );
+  }
+ a.set( 2 , 3 );
+ CHECK( ( k.got == Got{ { 0 , 1 } , { 2 , 3 } } ) );
+ CHECK( ( p.got == Got{ { 0 , 1 } , { 1 , 2 } , { 2 , 3 } } ) );
+ k.got.clear();
+ p.got.clear();
+ {
+  auto b = batch( a );
+  a.set( 0 , 5 );
+  {
+   auto g = keep( a );
+   a.set( 0 , 6 );
+   a.set( 1 , 7 );
+   }
+  a.set( 2 , 8 );
+  CHECK( k.got.empty() && p.got.empty() );
+  }
+ CHECK( ( k.got == Got{ { 0 , 5 } , { 2 , 8 } } ) );
+ CHECK( ( p.got == Got{ { 0 , 6 } , { 1 , 7 } , { 2 , 8 } } ) );
+ k.got.clear();
+ p.got.clear();
+ {
+  auto g = keep( a );  // a batch inside the guard: nothing to k
+  auto b = batch( a );
+  a.set( 3 , 9 );
+  }
+ CHECK( k.got.empty() && ( p.got == Got{ { 3 , 9 } } ) );
+ p.got.clear();
+ {
+  auto b = batch( a );  // the guard still open at the close
+  a.set( 3 , 10 );
+  auto g = keep( a );
+  a.set( 3 , 11 );
+  b.close();
+  }
+ CHECK( ( k.got == Got{ { 3 , 10 } } ) && ( p.got == Got{ { 3 , 11 } } ) );
+ k.got.clear();
+ p.got.clear();
+ {
+  auto g = keep( a );  // nested guards: the outer one decides
+  {
+   auto h = keep( a );
+   }
+  a.set( 1 , 12 );
+  }
+ a.set( 1 , 13 );
+ CHECK( ( k.got == Got{ { 1 , 13 } } ) &&
+	( p.got == Got{ { 1 , 12 } , { 1 , 13 } } ) );
+ }
+
+}  // end( namespace )
+
+ADS_TEST( "rule-as" )
+{
+ {
+  Writes< true > k;
+  Writes< false > p;
+  ObservableArray< int , Static< Writes< true > , Writes< false > > > a(
+    4 , 0 , k , p );
+  history( a , k , p , [ & ]( auto & x ) { return( as( x , k ) ); } );
+  }
+ {
+  Writes< false > k , p;  // any dynamic observer, by its number
+  ObservableArray< int , Dynamic<> > a( 4 , 0 );
+  const int id = a.attach( k );
+  a.attach( p );
+  history( a , k , p , [ & ]( auto & x ) { return( as( x , id ) ); } );
+  }
+ {
+  Writes< true > k;  // a static one kept, a dynamic one not
+  Writes< false > p;
+  ObservableArray< int , Both< Static< Writes< true > > , Dynamic<> > > a(
+    4 , 0 , k );
+  a.attach( p );
+  history( a , k , p , [ & ]( auto & x ) { return( as( x , k ) ); } );
+  }
+ }
+
 /*--------------------------------------------------------------------------*/
 
 int main( int argc , char ** argv )

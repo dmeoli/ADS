@@ -2127,6 +2127,7 @@ engineered_emitters_dict  emit-pointertable     eventi della tabella di puntator
 engineered_emitters_rules  rule-after          cancellazioni dette dopo la rimozione
 engineered_emitters_rules  rule-copy           copie, assegnazioni e spostamenti
 engineered_emitters_rules  rule-rebuilt        Rebuilt in ogni lista, fine del silenzio
+engineered_emitters_rules  rule-as             osservatore escluso da as(), dentro e fuori un lotto
 
 # the capabilities of the structures, their queries and opt-ins, beyond
 # the book

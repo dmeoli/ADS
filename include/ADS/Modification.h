@@ -38,13 +38,15 @@
  * groups only count, and the outermost one sends the events coalesced into
  * their net effect per handle (by `coalesce_traits`), as one span per
  * observer; `quiet( s )` suspends the events and sends `Rebuilt` at its end
- * (nothing with `no_rebuild`); `channel( s1 , s2 , ... )` is a batch over
- * several structures, each observer getting its group hooks once;
- * `emit( e , undo )` gives the strong
- * guarantee against an observer that throws, by the inverse events and the
- * undo of the structure; each kind has a revision counter. A structure that
- * owns other structures (inner blocks, each named by a tag, a type, and by
- * an index when the tag names an array of blocks) tells their events as
+ * (nothing with `no_rebuild`); `as( s , o )` keeps the one observer o from
+ * hearing the changes made while it lives, all the others hearing them;
+ * `channel( s1 , s2 , ... )` is a batch over several structures, each
+ * observer getting its group hooks once; `emit( e , undo )` gives the
+ * strong guarantee against an observer that throws, by the inverse events
+ * and the undo of the structure; each kind has a revision counter. A
+ * structure that owns other structures (inner blocks, each named by a tag,
+ * a type, and by an index when the tag names an array of blocks) tells
+ * their events as
  * `Inner< Tag , E >`, with the role and the effects of `E` and the tags of
  * the path in `concern_of`: the subject policy of an inner structure is
  * `Relay< Out , Tag , P >`, which sends to the outer subject `Out` each event
@@ -1275,6 +1277,16 @@ template< class O >
 concept erasing_first =
   requires { O::erasures_first; } && bool( O::erasures_first );
 
+/// an observer that a client may keep from hearing the changes that it
+/// makes itself, `static constexpr bool inhibitable = true`: as a static
+/// observer it has a bit of its subject, tested at each delivery, which
+/// `ADS::as()` sets [see `Unheard`]; a static observer that does not
+/// declare it is tested for nothing, and every dynamic observer may be
+/// kept, by its number, at no cost per delivery (its mask is set aside)
+template< class O >
+concept inhibitable =
+  requires { O::inhibitable; } && bool( O::inhibitable );
+
 /// an observer with a filter of the kinds at run time: the bit \f$ i \f$
 /// of `mask()` for the \f$ i \f$-th event of the structure
 template< class O >
@@ -2237,6 +2249,8 @@ struct OffBits
 {
  [[nodiscard]] constexpr bool off( std::size_t ) const { return( false ); }
  constexpr void set( std::size_t ) { }
+ constexpr void reset( std::size_t ) { }
+ [[nodiscard]] constexpr std::uint64_t word( void ) const { return( 0 ); }
  };
 
 template<>
@@ -2247,6 +2261,8 @@ struct OffBits< true >
   return( ( bits >> i ) & 1u );
   }
  void set( std::size_t i ) { bits |= std::uint64_t( 1 ) << i; }
+ void reset( std::size_t i ) { bits &= ~( std::uint64_t( 1 ) << i ); }
+ [[nodiscard]] std::uint64_t word( void ) const { return( bits ); }
  };
 
 /// the counts of the static observers, kept only at the level of the
@@ -2343,6 +2359,7 @@ void * addressOf( O & o )
 template< class L >
 struct NoStatic
 {
+ static constexpr bool may_inhibit = false;
  template< class E >
  static constexpr bool listened = false;
  template< class E >
@@ -2394,7 +2411,17 @@ class StaticSet
 	       L >::keep ||
      ... );
 
+ /// whether the observer I may be kept from hearing [see `inhibitable`]
+ template< std::size_t I >
+ static constexpr bool inh = inhibitable< Oi< I > >;
+
  public:
+ /// the number of the observers
+ static constexpr std::size_t count = N;
+ /// whether some observer may be kept from hearing
+ static constexpr bool may_inhibit =
+   ( inhibitable< typename held< X >::object > || ... );
+
  template< class E >
  static constexpr bool listened =
    ( calls< typename held< X >::adapter , typename held< X >::object , E > ||
@@ -2411,7 +2438,7 @@ class StaticSet
 	  ? 0
 	: ( ! calls_mask< typename held< X >::adapter ,
 			  typename held< X >::object > &&
-	    ! may_leave )
+	    ! may_leave && ! inhibitable< typename held< X >::object > )
 	  ? 2
 	  : 1 ) ) ,
     ... );
@@ -2437,6 +2464,8 @@ class StaticSet
     w = ( Ai< I >::mask( std::get< I >( f_o ) ) >> index_v< E , L > )&1u;
    if constexpr( may_leave )
     w = w && ! f_off.off( I );
+   if constexpr( inh< I > )
+    w = w && ! f_as.off( I );
    return( w );
    }
   }
@@ -2500,14 +2529,68 @@ class StaticSet
   return( f_counts.at( i ) );
   }
 
+ /// the index of the observer at \f$ p \f$ that may be kept from
+ /// hearing, \f$ N \f$ if none is
+ [[nodiscard]] std::size_t indexOf( const void * p ) const {
+  std::size_t r = N;
+  [ & ]< std::size_t... I >( std::index_sequence< I... > ) {
+   ( ( r = ( inh< I > && ( r == N ) &&
+	     ( addressOf( std::get< I >( f_o ) ) == p ) )
+	     ? I
+	     : r ) ,
+     ... );
+   }( std::make_index_sequence< N >() );
+  return( r );
+  }
+
+ /// the observers kept from hearing, as bits
+ [[nodiscard]] std::uint64_t inhibited( void ) const {
+  return( f_as.word() );
+  }
+
+ /// the observer \f$ i \f$ kept from hearing (\f$ \mathit{on} \f$) or
+ /// not
+ void inhibit( std::size_t i , bool on ) {
+  if( on )
+   f_as.set( i );
+  else
+   f_as.reset( i );
+  }
+
+ /// the kinds that the observer \f$ i \f$ wants, were it not kept
+ [[nodiscard]] std::uint64_t wantedOf( std::size_t i ) const {
+  std::uint64_t m = 0;
+  [ & ]< std::size_t... I >( std::index_sequence< I... > ) {
+   ( ( m = ( I == i ) ? wantedBy< I , true >() : m ) , ... );
+   }( std::make_index_sequence< N >() );
+  return( m );
+  }
+
+ /// the net events \f$ C \f$ of a batch to the observer \f$ i \f$
+ /// alone, were it not kept
+ template< class Var >
+ void deliverGroupTo( std::size_t i , std::span< const Var > C ,
+		      std::uint64_t kinds , const Group & g ,
+		      std::vector< Var > & tmp ) {
+  [ & ]< std::size_t... I >( std::index_sequence< I... > ) {
+   ( ( I == i ? groupOne< I , true >( C , kinds , g , tmp ) : void() ) ,
+     ... );
+   }( std::make_index_sequence< N >() );
+  }
+
  private:
- template< std::size_t I >
+ /// the kinds that the observer I wants now (with `Held`, were it not
+ /// kept from hearing)
+ template< std::size_t I , bool Held = false >
  [[nodiscard]] std::uint64_t wantedBy( void ) const {
   std::uint64_t m = kinds_of< Ai< I > , Oi< I > , L >::value;
   if constexpr( calls_mask< Ai< I > , Oi< I > > )
    m &= Ai< I >::mask( std::get< I >( f_o ) );
   if constexpr( may_leave )
    if( f_off.off( I ) )
+    m = 0;
+  if constexpr( inh< I > && ! Held )
+   if( f_as.off( I ) )
     m = 0;
   return( m );
   }
@@ -2563,16 +2646,19 @@ class StaticSet
 
  template< std::size_t I , class S >
  [[nodiscard]] bool auditOne( const S & s ) const {
+  if constexpr( inh< I > )
+   if( f_as.off( I ) )
+    return( true );  // kept from hearing: behind on purpose
   if constexpr( calls_audit< Ai< I > , Oi< I > , S > )
    return( Ai< I >::audit( std::get< I >( f_o ) , s ) );
   else
    return( true );
   }
 
- template< std::size_t I , class Var >
+ template< std::size_t I , bool Held = false , class Var >
  void groupOne( std::span< const Var > C0 , std::uint64_t kinds ,
 		const Group & g , std::vector< Var > & tmp ) {
-  const std::uint64_t m = wantedBy< I >();
+  const std::uint64_t m = wantedBy< I , Held >();
   if( ( m & kinds ) == 0 )
    return;
   std::vector< Var > ord;  // the erasures first, if the observer asks it
@@ -2677,6 +2763,8 @@ class StaticSet
  Objects f_o;
  ADS_NO_UNIQUE_ADDRESS OffBits< may_leave > f_off;
  ADS_NO_UNIQUE_ADDRESS StaticCounts< N > f_counts;
+ /// the observers kept from hearing, kept only if one may be
+ ADS_NO_UNIQUE_ADDRESS OffBits< may_inhibit > f_as;
 
  };  // end( class StaticSet )
 
@@ -2742,6 +2830,8 @@ class Slots
   void ( *rebuilt )( void * ) = nullptr;  ///< its `Rebuilt`
   bool byRole = false;  ///< whether it takes the erasures first
   Counts counts;        ///< its counts
+  int as = 0;           ///< the guards that keep it from hearing
+  std::uint64_t held = 0;  ///< its mask, set aside while it is kept
   };
 
  public:
@@ -2786,11 +2876,45 @@ class Slots
   return( f_s[ std::size_t( id ) ].counts );
   }
 
+ /// the observer number \f$ \mathit{id} \f$ kept from hearing
+ /// (\f$ \mathit{on} \f$), its mask set aside, or a guard of it
+ /// released, its mask given back when none is left
+ void inhibit( int id , bool on );
+
+ /// the numbers of the observers kept from hearing, in \f$ \mathit{out}
+ /// \f$
+ void inhibited( std::vector< int > & out ) const {
+  if( f_kept > 0 )
+   for( std::size_t i = 0 ; i < f_s.size() ; ++i )
+    if( f_s[ i ].as > 0 )
+     out.push_back( int( i ) );
+  }
+
+ /// the kinds that the observer number \f$ \mathit{id} \f$ wants, were
+ /// it not kept
+ [[nodiscard]] std::uint64_t wantedOf( int id ) const {
+  const Slot & s = f_s[ std::size_t( id ) ];
+  return( s.o == nullptr ? 0 : s.as > 0 ? s.held : s.mask );
+  }
+
+ /// the net events \f$ C \f$ of a batch to the observer number
+ /// \f$ \mathit{id} \f$ alone, were it not kept
+ void deliverGroupTo( int id , std::span< const Var > C ,
+		      std::uint64_t kinds , const Group & g ,
+		      std::vector< Var > & tmp );
+
  /// whether a slot is being called, when attach() and detach() are not
  /// allowed
  bool f_busy = false;
 
  private:
+ /// the net events \f$ C_0 \f$ to the slot \f$ s \f$, with its mask
+ /// \f$ m \f$ (\f$ \mathit{ord} \f$ the erasures first, made once if
+ /// asked); whether it left
+ bool groupSlot( Slot & s , std::uint64_t m , std::span< const Var > C0 ,
+		 std::vector< Var > & ord , std::uint64_t kinds ,
+		 const Group & g , std::vector< Var > & tmp );
+
  /// the functions of the kind I of the observer D called through A
  template< class A , class D , std::size_t I >
  static void fill( Slot & s );
@@ -2800,6 +2924,7 @@ class Slots
 
  std::vector< Slot > f_s;   ///< the slots
  std::uint64_t f_mask = 0;  ///< the union of their masks
+ std::size_t f_kept = 0;    ///< the slots kept from hearing
 
  };  // end( class Slots )
 
@@ -3070,6 +3195,37 @@ class Subject
  using Bl =
    std::conditional_t< Dy::slots && blocks , BlockSlots< L > , NoBlockSlots >;
 
+ /// whether an observer may be kept from hearing [see `ADS::as()`]
+ static constexpr bool inhibits = St::may_inhibit || Dy::slots;
+
+ /// the observers kept from hearing some events: the static ones as bits,
+ /// the dynamic ones by their numbers
+ struct Who
+ {
+  std::uint64_t st = 0;
+  std::vector< int > dy;
+  [[nodiscard]] bool empty( void ) const {
+   return( ( st == 0 ) && dy.empty() );
+   }
+  [[nodiscard]] bool has( int id ) const {
+   return( std::find( dy.begin() , dy.end() , id ) != dy.end() );
+   }
+  };
+
+ /// the observers kept from hearing each event of a batch: the index in
+ /// `who` of the set kept when it was collected (0 for none), one per event
+ /// collected once some observer has been kept, none before
+ struct Kept
+ {
+  std::vector< std::uint32_t > tag;  ///< per event, the set kept
+  std::vector< Who > who;            ///< the sets, the first empty
+  std::uint32_t cur = 0;             ///< the set kept now
+  };
+
+ /// nobody can be kept from hearing
+ struct NoKept
+ { };
+
  public:
  static constexpr bool none = false;         ///< someone may listen
  static constexpr bool dynamic = Dy::slots;  ///< attachment allowed
@@ -3257,10 +3413,14 @@ class Subject
  template< class P >
  void discard( std::size_t m , P && drop );
 
- /// drops the events collected, and collects `Rebuilt` in their place
+ /// drops the events collected, and collects `Rebuilt` in their place,
+ /// which goes to every observer (also to one kept from hearing, since the
+ /// events before it are gone)
  void spoil( void ) {
   f_buf.clear();
   f_keep.clear();
+  if constexpr( inhibits )
+   f_kept.tag.clear();
   if constexpr( contains_v< Rebuilt , L > )
    f_buf.emplace_back( Rebuilt{} );
   }
@@ -3280,6 +3440,61 @@ class Subject
 
  /// whether the events are suspended
  [[nodiscard]] bool muted( void ) const { return( f_quiet > 0 ); }
+
+/*-------------------------- THE OBSERVERS KEPT ----------------------------*/
+
+ /// keeps the static observer \f$ o \f$ from hearing the changes from now
+ /// on, in a batch and out of one, all the others hearing them as before;
+ /// false if it was kept already (a nested guard, which then does nothing)
+ /// \pre \f$ o \f$ is a static observer of the subject that models
+ ///      `mod::inhibitable`
+ template< class O >
+ bool inhibit( O & o )
+  requires( St::may_inhibit )
+ {
+  static_assert( inhibitable< O > ,
+		 "ADS: a static observer kept from hearing declares "
+		 "static constexpr bool inhibitable = true" );
+  const std::size_t i = f_st.indexOf( addressOf( o ) );
+  ADS_PRE( i < St::count );
+  if( ( f_st.inhibited() >> i ) & 1u )
+   return( false );
+  f_st.inhibit( i , true );
+  retag();
+  return( true );
+  }
+
+ /// hears again the changes from now on, after `inhibit( o )` gave true
+ template< class O >
+ void release( O & o )
+  requires( St::may_inhibit )
+ {
+  f_st.inhibit( f_st.indexOf( addressOf( o ) ) , false );
+  retag();
+  }
+
+ /// keeps the observer number \f$ \mathit{id} \f$ from hearing the
+ /// changes from now on (the guards of one observer nest)
+ /// \pre it is attached, no observer is being told
+ void inhibitAt( int id )
+  requires dynamic
+ {
+  ADS_PRE( f_dy.attached( id ) && ! f_dy.f_busy );
+  f_dy.inhibit( id , true );
+  reword();
+  retag();
+  }
+
+ /// releases one guard of `inhibitAt( id )`
+ /// \pre no observer is being told
+ void releaseAt( int id )
+  requires dynamic
+ {
+  ADS_PRE( ! f_dy.f_busy );
+  f_dy.inhibit( id , false );
+  reword();
+  retag();
+  }
 
 /*------------------------------- THE COUNTS -------------------------------*/
 
@@ -3423,6 +3638,31 @@ class Subject
  /// sends the batch coalesced
  void flush( void );
 
+ /// the net effect of the events \f$ B \f$
+ std::vector< Event > net( std::span< const Event > B ) const;
+
+ /// sends the net events \f$ C \f$ of a batch to every observer that
+ /// wants them, \f$ \mathit{rev} \f$ the kinds whose revisions count
+ /// them (none: those of the observers that want them)
+ void send( std::span< const Event > C , std::uint64_t rev , Group & g );
+
+ /// sends the batch coalesced when some observer was kept from hearing
+ /// some of its events, or is kept now: to each such observer the net
+ /// effect of the events it may hear, to the others that of all
+ void flushKept( void );
+
+ /// the set of the observers kept now, as the set of the next events
+ void retag( void );
+
+ /// the end of the sets of a batch: only the set kept now is left
+ void untag( void ) {
+  if constexpr( inhibits ) {
+   f_kept.tag.clear();
+   f_kept.who.clear();
+   retag();
+   }
+  }
+
  /// sends `Rebuilt` to everyone who wants it
  void rebuilt( void );
 
@@ -3446,6 +3686,8 @@ class Subject
  /// the copies of the handles of the bulk events collected
  std::vector< std::shared_ptr< const void > > f_keep;
  std::array< std::uint64_t , K > f_rev{};  ///< the revisions
+ /// the observers kept from hearing, and those of each event collected
+ ADS_NO_UNIQUE_ADDRESS std::conditional_t< inhibits , Kept , NoKept > f_kept;
 
  };  // end( class Subject )
 
@@ -4508,6 +4750,84 @@ template< class S >
 [[nodiscard]] Quiet< S > quiet( S & s , no_rebuild_t )
 {
  return( Quiet< S >( s , false ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------ CLASS Unheard -----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a guard of RAII under which the changes of the structure \f$ s \f$ are
+/// not told to one observer, and are told to all the others as before
+/// [see `as()`]: the static observer \f$ o \f$ (of a type that models
+/// `mod::inhibitable`), or the dynamic one of number `id` when `O` is
+/// `int`
+template< class S , class O >
+class Unheard
+{
+ public:
+ /// keeps the static observer \f$ o \f$ of \f$ s \f$ from hearing
+ Unheard( S & s , O & o )
+  requires( ! std::is_same_v< O , int > )
+     : f_s( &s ) , f_o( &o ) {
+  if( ! s.subject().inhibit( o ) )
+   f_s = nullptr;  // kept already, by an outer guard
+  }
+
+ /// keeps the observer number \f$ \mathit{id} \f$ of \f$ s \f$ from
+ /// hearing
+ Unheard( S & s , int id )
+  requires( std::is_same_v< O , int > )
+     : f_s( &s ) , f_id( id ) {
+  s.subject().inhibitAt( id );
+  }
+
+ /// not copied
+ Unheard( const Unheard & ) = delete;
+ /// not assigned
+ Unheard & operator=( const Unheard & ) = delete;
+
+ /// the observer hears again, if not yet
+ ~Unheard() { end(); }
+
+ /// the observer hears the changes from now on; idempotent
+ void end( void ) noexcept {
+  if( f_s ) {
+   S * s = std::exchange( f_s , nullptr );
+   if constexpr( std::is_same_v< O , int > )
+    s->subject().releaseAt( f_id );
+   else
+    s->subject().release( *f_o );
+   }
+  }
+
+ private:
+ S * f_s;              ///< the structure, while the observer is kept
+ O * f_o = nullptr;    ///< the static observer
+ int f_id = -1;        ///< the number of the dynamic one
+ };  // end( class Unheard )
+
+/// the changes of the structure \f$ s \f$ made while the guard lives are
+/// not told to its static observer \f$ o \f$, in a batch and out of one,
+/// and are told to all the others as before: e.g., an algorithm that
+/// observes a model and changes it during its own run (a dive, a cut), and
+/// so has no work of its own to repair, while the other observers of the
+/// model hear of the change (\ref theory_ADS_modifications); the type of
+/// \f$ o \f$ declares `static constexpr bool inhibitable = true`, and a
+/// static observer that does not is tested for nothing at each delivery
+template< class S , class O >
+ requires( ! std::is_integral_v< O > )
+[[nodiscard]] Unheard< S , O > as( S & s , O & o )
+{
+ return( Unheard< S , O >( s , o ) );
+ }
+
+/// the changes of \f$ s \f$ made while the guard lives are not told to
+/// its dynamic observer of number \f$ \mathit{id} \f$, whose mask is set
+/// aside meanwhile (no test per delivery); the guards of one observer nest
+template< class S >
+[[nodiscard]] Unheard< S , int > as( S & s , int id )
+{
+ return( Unheard< S , int >( s , id ) );
  }
 
 /*--------------------------------------------------------------------------*/

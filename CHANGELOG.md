@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `as( s , o )` and `as( s , id )`, guards of RAII (`Unheard< S , O >`)
+  under which the changes of the structure s are not told to one observer, the
+  static observer o or the dynamic one of number id, and are told to all
+  the others as before, out of a batch and in one: an event collected in a
+  batch is tagged with the observers kept when it was collected, and at the
+  close each observer kept from some event receives the net effect of the
+  events it may hear, the others that of all; the concept
+  `mod::inhibitable` (`static constexpr bool inhibitable = true`), by which
+  a static observer takes a bit of its subject, while the other static
+  observers are tested for nothing and a dynamic observer kept has its mask
+  set aside; an observer kept is not audited. Section 1.13 and Remark 1.1
+  of the manual, and the test `rule-as` of `engineered_emitters_rules`
+
 - `mod::Observed< Self >`, the base with no data of every structure that
   tells its changes, which writes once the members by which a client reaches
   its subject: `subject()`, and `attach()` and `detach()` when the subject
