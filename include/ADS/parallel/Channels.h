@@ -23,7 +23,12 @@
  * - `InboxChannels`: an inbox is an `MPSCInbox` [see `MPSCInbox.h`], with a
  *   lane for each thread that sends to it, found by the index of the
  *   thread, on which a push puts the batch as one message, by one store
- *   of a count, and that a drain takes whole, lane after lane;
+ *   of a count, and that a drain takes whole, lane after lane; a lane and
+ *   its first block are made at the first push of its thread into that
+ *   inbox, so that \f$ \ell \f$ pairs that communicate take
+ *   \f$ \ell ( 384 + 16 + 64 \cdot \mathrm{sizeof}( \text{vector} ) ) \f$
+ *   bytes on 64-bit machines besides the blocks of a backlog and the
+ *   batches, \f$ p^2 \f$ of them when all the workers send to all;
  * - `LaneChannels`: an inbox is an `MPSCQueue` [see `MPSCQueue.h`], with a
  *   lane of blocks for each sender, so that the senders never meet;
  * - `MeshChannels`: the \f$ p^2 \f$ queues `SPSCQueue` [see `SPSCQueue.h`]
@@ -325,6 +330,14 @@ class InboxChannels
  /// the channels seen by the worker \f$ i \f$
  [[nodiscard]] ChannelPort< InboxChannels > port( std::size_t i ) {
   return( ChannelPort< InboxChannels >( *this , i ) );
+  }
+
+ /// the lanes of the inbox of `me`, one for each thread that pushed into
+ /// it, made at its first push [see `MPSCInbox::lanes()`]
+ /// \pre `me` is a worker
+ [[nodiscard]] std::size_t lanes( std::size_t me ) const {
+  ADS_PRE( me < size() );
+  return( f_box[ me ]->inbox.lanes() );
   }
 
 /*--------------------------------------------------------------------------*/

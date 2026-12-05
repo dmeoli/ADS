@@ -2118,11 +2118,15 @@ the large ones), and they return the same results, since a power modulo $m$
 and the primality of $n$ are functions of their arguments and the
 factorization of $n$ into primes, sorted, is unique. Thus [Lemma
 17.20](17-numeric.md#lem-17-20) holds on both routes, for $n = 1$ by the code
-above. Unlike GMP for `BigInteger`, the backend is off by default: the
-libraries of Hurchalla, under the Mozilla Public License 2.0, are seldom
-installed, and the code of ADS is the one that the book describes; the
-backend is meant for a program that already has them, and the benchmark
-`numeric` of [§B.1](B-benchmarks.md#sec-B-1) compares the two.
+above. We keep the backend by the rule of [§C.21](C-libraries.md#sec-C-21):
+on the odd moduli the arithmetic of Montgomery of Hurchalla is faster than
+that of ADS on the benchmark `numeric` of [§B.1](B-benchmarks.md#sec-B-1),
+and these functions keep no state and send no modification, so that nothing
+in ADS needs its own code there. Unlike GMP for `BigInteger`, however, the
+backend is off by default: the libraries of Hurchalla, under the Mozilla
+Public License 2.0, are seldom installed, and the code of ADS is the one that
+the book describes; the backend is thus meant for a program that already has
+them, and the same benchmark compares the two.
 
 **Sieve of Eratosthenes.** `sieve()` is the sieve of Eratosthenes on a SET of
 the integers from 2 to $n$ (`BoolSet` of `ADS/set`): the least item $p$ left in

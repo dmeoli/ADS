@@ -526,7 +526,13 @@ longer fits the caches. It compares the inbox with `MPSCQueue`,
 `boost::lockfree::queue` and the queue of [Desrochers
 2014](Z-bibliography.md#ref-desrochers2014) (`moodycamel::ConcurrentQueue`);
 the ratios of the last two go in [Table 24.2](24-concurrent.md#tab-24-2), empty
-until the campaign.
+until the campaign. The benchmark `mpsc producers` (`ADS_BENCH_PRODUCERS=k`,
+4 producers in `bench/run.sh`) sends the same numbers of messages from $k$
+threads into one inbox. There the producers of the lanes write no common
+line, whereas those of `boost::lockfree::queue` meet on the compare-and-swap of
+its tail; built with `ADS_BENCH_OLD` on the headers of the release 0.1.0, whose
+inbox is a stack of Treiber with one top shared by all the producers, the same
+cells measure what the lanes save.
 
 <span id="tab-24-2"></span>**Table 24.2.** The time of each competitor divided
 by that of `MPSCInbox` in the case `mpsc` of `concurrent` (above 1 when the
@@ -551,6 +557,7 @@ class MPSCInbox
  std::size_t takeInto( std::vector< T > & out );
  std::vector< T > waitTake( void );
  bool empty( void ) const;
+ std::size_t lanes( void ) const;
  };
 ```
 
@@ -558,7 +565,14 @@ where `takeInto()` appends the messages of `take()` to a vector that keeps
 its room from call to call, and `waitTake()` is the `take()` that sleeps
 until a message comes, on the event count of
 [§24.10](24-concurrent.md#sec-24-10); only the consumer calls `empty()`,
-which reads the counts of the lanes.
+which reads the counts of the lanes. Finally, `lanes()` is the number of the
+lanes, which any thread may read. A lane and its first block are made at the
+first push of an index of threads into the inbox, and never before, so that
+an inbox that $\ell$ threads have reached holds $\ell$ lanes of 384 bytes
+(three pairs of lines) with $\ell$ blocks of $16 + B \cdot
+\mathrm{sizeof}( T )$ bytes, besides its directory of $2^{11}$ bytes and the
+blocks of a backlog; [§25.13](25-parallel.md#sec-25-13) uses this bound for
+the channels among $p$ workers.
 
 <span id="alg-24-3"></span>**Algorithm 24.3.** The push and the take of
 `MPSCInbox` (the lanes of [Desrochers
@@ -1461,7 +1475,8 @@ second argument), are
 ```cpp
 // declarations of <ADS/concurrent/ConcurrentFlatTable.h>
 template< class K , class V , class H = DefaultHash< K > ,
-          class Eq = std::equal_to< K > , class C = ZeroingClear >
+          class Eq = std::equal_to< K > , class C = ZeroingClear ,
+          class P = NoObservers >
 class ConcurrentFlatTable
 {
  public:
@@ -1478,7 +1493,13 @@ class ConcurrentFlatTable
   V value;
   };
  using Ref = std::conditional_t< packed || inlined , V , Entry & >;
+ using BulkInserted = mod::BulkInserted< K >;
+ using modifications = mod::list< BulkInserted , mod::Cleared >;
+ static constexpr bool told = Subject::template listened< BulkInserted >;
  explicit ConcurrentFlatTable( std::size_t n = 0 , H h = H() , Eq eq = Eq() );
+ template< class... O >
+  requires( sizeof...( O ) > 0 )
+ ConcurrentFlatTable( std::size_t n , H h , Eq eq , O &... o );
  std::uint64_t hash( const K & k ) const;
  std::pair< Ref , bool > findOrInsert( const K & k , const V & v );
  bool insert( const K & k , const V & v );
@@ -1500,6 +1521,7 @@ class ConcurrentFlatTable
  template< class F >
  void forEach( F && f ) const;
  bool consistent( void ) const;
+ void endPhase( void );
  };
 ```
 
@@ -1682,8 +1704,8 @@ in the same read-modify-write:
 
 ```cpp
 // declarations of <ADS/concurrent/ConcurrentFlatTable.h>
-template< class K , class V , class H , class Eq , class C >
-class ConcurrentFlatTable< K , V , H , Eq , C >::Inserter
+template< class K , class V , class H , class Eq , class C , class P >
+class ConcurrentFlatTable< K , V , H , Eq , C , P >::Inserter
 {
  public:
  explicit Inserter( ConcurrentFlatTable & t );
@@ -1722,6 +1744,29 @@ elsewhere then waits for at most. With these provisos, the progress of [Lemma
 24.18](24-concurrent.md#lem-24-18) holds, an insertion of a session waiting
 only for a growth that it starts or helps (test
 `engineered.concurrent-flat-table-inserter`).
+
+The insertions are told to observers by phases, through the policy `P` of
+[§1.13](01-introduction.md#sec-1-13), the sixth parameter, `NoObservers` by
+default, with which the table and its sessions hold no member for the
+observers and run no code for them (a `static_assert` of the header checks
+that the subject is empty, and the test checks that a session has the size of
+its four fields alone). With another policy, and while someone listens, a
+session keeps the keys that it inserts, and its destructor appends them to the
+keys of the phase under a lock of the table, once per session; `insert()`,
+`findOrInsert()` and `findOrInsertKey()` of the table append theirs one at a
+time. Then `endPhase()`, called by one thread when no session is alive and no
+insertion runs (e.g., after the parallel loop that inserts), sends the keys of
+the phase as one `mod::BulkInserted`, each key once, since only one thread is
+told that it inserted a key; `clear()` sends `mod::Cleared` and drops the keys
+not yet sent. We tell no event per compare-and-swap, for two reasons. First,
+the threads would then call the observers at once. Second, a key written by
+a compare-and-swap may already have been read by another thread, which may
+have acted on it, so that the insertion can be neither refused by `prepare()`
+nor undone; hence `prepare()` is not called, and
+an observer that throws leaves the keys inserted. The price of a phase with
+observers is a lock per session and a copy of each key inserted, and the table
+may be an inner block of another structure by the policy `Relay`, as any other
+structure (test `engineered.concurrent-flat-table-observers`).
 
 The case `hash` of the benchmark `parallel` measures the table, with and
 without an `Inserter`, against `boost::concurrent_flat_map`, the tables of

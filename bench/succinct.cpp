@@ -452,9 +452,12 @@ void bitvectors( std::size_t n , int r , unsigned seed )
       } ,
      r );
    };
-  tiny( "ADS::TinyRankSelect" , ( ADS::TinyRankSelect * )nullptr );
+  // the class itself, not the names of ADS that are deprecated aliases of
+  // it, so that a build with -Werror keeps these cells
+  tiny( "ADS::TinyRankSelect" ,
+	( ADS::detail::BasicTinyRankSelect<> * )nullptr );
   tiny( "ADS::TinyRankSelect<1024>" ,
-	( ADS::BasicTinyRankSelect< 1024 > * )nullptr );
+	( ADS::detail::BasicTinyRankSelect< 1024 > * )nullptr );
 #endif
 #ifdef ADS_HAS_IRS
   using IRS = ADS::InterleavedRankSelect;

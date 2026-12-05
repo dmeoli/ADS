@@ -70,7 +70,7 @@ program), and the chapter where its comparison belongs.
 | `bignum` | products, quotients, conversion, gcd and square roots of long integers, sums of rationals | `boost::multiprecision::cpp_int`, `boost::rational`, (GMP, FLINT) | [§17.11](17-numeric.md#sec-17-11) |
 | `combinatorial` | population counts, Morton codes, permutations and combinations | `std::popcount`, `std::next_permutation`, `boost::dynamic_bitset`, (libpopcnt, libmorton, Hinnant's combinations) | [§18.10](18-combinatorial.md#sec-18-10) |
 | `compression` | entropy coders, codes of integers, BWT, FM-index and r-index, LZ parses, light-weight codes of columns, space | (huff0, FSE, Stream VByte, FastPFor, sdsl-lite, libsais, LZ4, ryg_rans, r-index of Prezza, fsst, ALP, Chimp128, FastLanes, Zstandard) | [§21.14](21-compression.md#sec-21-14) |
-| `concurrent` | queues between two threads (the inbox at $10^6$ and $10^7$ messages, where a backlog no longer fits the caches), work-stealing deques, the wait of a consumer, the reclamation of the nodes of a lock-free queue | Boost.Lockfree, `std::deque` under a mutex, (rigtorp, moodycamel, folly, xenium) | [§24.14](24-concurrent.md#sec-24-14), [§24.16](24-concurrent.md#sec-24-16) |
+| `concurrent` | queues between two threads (the inbox at $10^6$ and $10^7$ messages, where a backlog no longer fits the caches), the inbox of $k$ producers, work-stealing deques, the wait of a consumer, the reclamation of the nodes of a lock-free queue | Boost.Lockfree, `std::deque` under a mutex, (rigtorp, moodycamel, folly, xenium) | [§24.14](24-concurrent.md#sec-24-14), [§24.16](24-concurrent.md#sec-24-16) |
 | `dictionaries` | insertions, lookups and visits of hash tables and search trees | `std::unordered_map`, `std::map`, `boost::unordered_flat_map`, `boost::container::flat_map` | [§7.6](07-dictionary.md#sec-7-6), [8](08-tree.md#ch-8) |
 | `dynamic` | the observers that keep shortest paths, spanning forests and flows after a change; link-cut trees; union-find with rollback; offline connectivity | the algorithms of the book from scratch, a vector of parents, `UnionFind` | [§14.14](14-graph.md#sec-14-14), [8](08-tree.md#ch-8), [§11.6](11-mfset.md#sec-11-6) |
 | `edit` | edit distance, longest common subsequence, approximate search | the dynamic programming of the textbook, (edlib, rapidfuzz-cpp) | [§15.9](15-string.md#sec-15-9) |
@@ -339,10 +339,13 @@ file is discarded (its A/A noise would usually show it, cf.
 Each program runs pinned by `taskset` on one core (`CORE`, 0 by default). Those
 of two threads (`concurrent` and `allocators`) run on `CORE` and on `CORE2`, by
 default the core after `CORE`, and `concurrent` pins its two threads to the
-first two processors that the process may use. As for the parallel programs
-(`parallel`, `joins`, `greedy` and `runtime`), they run on the cores of
-`PCORES` (by default only `CORE`), at 1, 2, 4, and so on threads up to
-their number (and at most 128); the lines that the GAP benchmark suite
+first two processors that the process may use. The inbox of many producers
+(`mpsc producers`) runs `concurrent` once more with `ADS_BENCH_PRODUCERS` set
+to `PRODUCERS` (4 by default) on the cores of `MPSC_CORES`, by default `CORE`
+and the `PRODUCERS` cores after it, the consumer on the first. As for the
+parallel programs (`parallel`, `joins`, `greedy` and `runtime`), they run on
+the cores of `PCORES` (by default only `CORE`), at 1, 2, 4, and so on threads
+up to their number (and at most 128); the lines that the GAP benchmark suite
 prints directly inside `parallel` are left out. With `ISOLATE=1`, the
 default, each structure of each benchmark runs in a separate process
 (`ISOLATE=0` runs each benchmark in one process). To

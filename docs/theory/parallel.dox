@@ -728,8 +728,8 @@
      one place of the lane of the thread, one store of its count</td>
      <td>the lanes of the senders in turn, a load of the count each,
      \f$ k \f$ calls</td><td>no</td>
-     <td>the messages, a vector per batch, a lane per sending
-     thread</td></tr>
+     <td>the messages, a vector per batch, a lane per pair of a sending
+     thread and an inbox that communicated</td></tr>
  <tr><td><tt>LaneChannels</tt></td><td>\f$ k \f$ stores with a release,
      no read-modify-write</td><td>the \f$ p \f$ lanes in turn, a read of
      the count per block, \f$ k \f$ calls</td><td>no</td>
@@ -745,7 +745,11 @@
  workers; a sender and the owner meet on the lock, and senders meet among
  themselves. The inbox of `InboxChannels` makes the push of a batch wait-free
  in the common case, one store of a count whatever \f$ k \f$ in the lane that
- the inbox keeps for the sending thread, at the price of a vector per batch.
+ the inbox keeps for the sending thread, at the price of a vector per batch;
+ a lane and its first block are made at the first push of a thread into an
+ inbox, so that \f$ \ell \f$ such pairs take \f$ 2^{11} p + \ell ( 384 + 16
+ + 64 s ) \f$ bytes, \f$ s \f$ the size of a vector of messages, besides the
+ batches and a backlog, and \f$ \ell = p^2 \f$ only when all send to all.
  The lanes of `LaneChannels` and the mesh of `MeshChannels` give each ordered
  pair of workers a queue of its own, so that two senders never touch the same
  line and a push needs no read-modify-write, the queues of the farms and of the
