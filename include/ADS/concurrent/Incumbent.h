@@ -11,9 +11,10 @@
  *
  * How the value is held depends on its type V, and `kind` says which:
  * - `incumbent_kind::atomic`, when `std::atomic< V >` is always free of
- *   locks: an offer is a loop of compare-and-swap from a relaxed load,
- *   which stores \f$ v \f$ only while it is better than the value read,
- *   and a read is one relaxed load, wait-free;
+ *   locks: a read is one relaxed load, wait-free, and an offer with no
+ *   payload is a loop of compare-and-swap from a relaxed load, which stores
+ *   \f$ v \f$ only while it is better than the value read, lock-free;
+ *   an offer with a payload stores under the lock, as below;
  * - `incumbent_kind::seqlock`, when V is trivially copyable but its
  *   atomic would take a lock (e.g., 16 bytes on most targets): the
  *   offers store under the lock of the payload, one at a time, into the
@@ -25,7 +26,10 @@
  *   exact arithmetic): the value is read and written under the lock.
  * In the first two kinds an offer that is not better than a value read
  * returns at once, without the lock, so that the lock is taken once per
- * improvement at most, i.e., rarely.
+ * improvement at most, i.e., rarely. With a payload every store is made
+ * under the lock, the atomic one too, so that the function of the payload
+ * is called once per value stored, in the order of the stores; without a
+ * payload the atomic kind never takes the lock.
  *
  * The value only improves: the values stored are a chain in which each is
  * better than the one before it, and the reads of one thread never go back
@@ -34,14 +38,17 @@
  * achieved; this is why relaxed loads suffice to the readers, whose
  * termination is decided by the synchronization of the scheme (a counter,
  * a barrier, the join). The payload, of any type (a vector of decisions, a
- * node, a pointer), is changed by `f( payload )` of the offer, under the
- * lock, only when \f$ v \f$ is better than the value of the payload held,
- * kept apart from the shared value; once the workers have been joined, the
- * payload is therefore the one of the best value offered and the value is
- * that value ([Lemma 24.49](24-concurrent.md#lem-24-49) of the manual).
+ * node, a pointer, the list of the improvements of an anytime search), is
+ * changed by `f( payload )` of the offer that stores \f$ v \f$, under the
+ * lock and right after the store: `f` sees every value stored, once and
+ * in the order of the chain, i.e., of the values, and an offer returns
+ * true if and only if it stored its value and called `f`; once the workers
+ * have been joined, the value is the best offered and the payload is the
+ * one left by its `f` ([Lemma 24.49](24-concurrent.md#lem-24-49) of the
+ * manual).
  *
- * The shared value has a line of cache to itself, and the lock, the value
- * of the payload and the payload start the next line, so that an offer
+ * The shared value has a line of cache to itself, and the lock and the
+ * payload start the next line, so that an offer
  * that takes the lock writes no line that the readers read but the one of
  * the value, and only when it improves it.
  *
@@ -174,7 +181,7 @@ class Incumbent
  /// the incumbent of the value \f$ v \f$ (the worst of the search, e.g.,
  /// the infinity of a minimization), with the payload built by default
  explicit Incumbent( V v , Better better = Better() )
-     : f_line( v , std::move( better ) ) , f_guard( v ) { }
+     : f_line( v , std::move( better ) ) { }
 
  /// no copy, since the threads share it by its address
  Incumbent( const Incumbent & ) = delete;
@@ -209,54 +216,53 @@ class Incumbent
   return( offer( v , []( detail::NoPayload & ) { } ) );
   }
 
- /// \f$ v \f$ offered: stored if better than the value, and true then; the
- /// call `f( payload )` under the lock follows the store, if \f$ v \f$ is
- /// still better than the value of the payload held, which becomes
- /// \f$ v \f$. If `f` throws, the value stays \f$ v \f$, the value of the
- /// payload stays the one before, and the payload is as `f` left it
+ /// \f$ v \f$ offered: stored if better than the value, and true then,
+ /// with the call `f( payload )` under the lock right after the store, so
+ /// that `f` is called once for each value stored, in the order of the
+ /// stores, which is that of the values. If `f` throws, the value stays
+ /// \f$ v \f$ and the payload is as `f` left it
  ///
  /// In pseudocode (beyond the book), for the kind `atomic`, \f$ X \f$ the
- /// shared value, \f$ \tilde v \f$ the value of the payload \f$ P \f$ and
- /// \f$ L \f$ the lock:
+ /// shared value, \f$ P \f$ the payload and \f$ L \f$ the lock:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{offer}( v , f ) \cr
  /// 2 & \quad c \gets X\quad \triangleright\ \text{relaxed} \cr
- /// 3 & \quad \textbf{loop} \cr
- /// 4 & \qquad \textbf{if}\ \textbf{not}\ \mathrm{better}( v , c )
+ /// 3 & \quad \textbf{if}\ \text{there is no payload}\ \textbf{then} \cr
+ /// 4 & \qquad \textbf{loop} \cr
+ /// 5 & \qquad\quad \textbf{if}\ \textbf{not}\ \mathrm{better}( v , c )
  ///     \ \textbf{then return false} \cr
- /// 5 & \qquad \textbf{if}\ \mathrm{CAS}( X , c , v )\ \textbf{then break}
- ///     \quad \triangleright\ \text{relaxed; } c \gets X \text{ if it fails}
+ /// 6 & \qquad\quad \textbf{if}\ \mathrm{CAS}( X , c , v )
+ ///     \ \textbf{then return true}\quad \triangleright\ \text{relaxed; }
+ ///     c \gets X \text{ if it fails} \cr
+ /// 7 & \quad \textbf{if}\ \textbf{not}\ \mathrm{better}( v , c )
+ ///     \ \textbf{then return false}\quad \triangleright\ \text{no lock}
  ///     \cr
- /// 6 & \quad \textbf{if}\ \text{there is a payload}\ \textbf{then} \cr
- /// 7 & \qquad \mathrm{lock}( L ) \cr
- /// 8 & \qquad \textbf{if}\ \mathrm{better}( v , \tilde v )\ \textbf{then}
- ///     \ f( P );\ \tilde v \gets v \cr
- /// 9 & \qquad \mathrm{unlock}( L ) \cr
- /// 10 & \quad \textbf{return true}
+ /// 8 & \quad \mathrm{lock}( L ) \cr
+ /// 9 & \quad \textbf{if}\ \textbf{not}\ \mathrm{better}( v , X )
+ ///     \ \textbf{then}\ \mathrm{unlock}( L );\ \textbf{return false} \cr
+ /// 10 & \quad X \gets v;\ f( P )\quad \triangleright\ \text{a relaxed
+ ///     store} \cr
+ /// 11 & \quad \mathrm{unlock}( L );\ \textbf{return true}
  /// \end{array}}
  /// \f]
- /// For the kinds `seqlock` and `locked`, lines 2-5 become a test of
- /// \f$ v \f$ against a load of \f$ X \f$ without the lock (for the kind
- /// `seqlock` only), then the lock, a test of \f$ v \f$ against
- /// \f$ X \f$ under it, and the store of \f$ v \f$ (by the seqlock, or as
- /// a plain value); line 8 follows under the same lock, its test always
- /// true
+ /// For the kind `seqlock` the loads and the store of \f$ X \f$ are those of
+ /// the seqlock, and lines 3-6 are skipped also with no payload; for the
+ /// kind `locked` lines 2-7 are skipped, \f$ X \f$ being read under the
+ /// lock alone
  template< class F >
  bool offer( const V & v , F && f ) {
-  if constexpr( kind == incumbent_kind::atomic ) {
+  if constexpr( ( kind == incumbent_kind::atomic ) && ! carries ) {
    V c = f_line.v.load( std::memory_order_relaxed );
    do
     if( ! f_line.better( v , c ) )
      return( false );
    while( ! f_line.v.compare_exchange_weak( c , v , std::memory_order_relaxed ,
 					    std::memory_order_relaxed ) );
-   if constexpr( carries )
-    record( v , std::forward< F >( f ) );
    return( true );
    }
   else {
-   if constexpr( kind == incumbent_kind::seqlock )
+   if constexpr( kind != incumbent_kind::locked )
     if( ! f_line.better( v , value() ) )
      return( false );  // not better than a value read, no lock
    return( store( v , std::forward< F >( f ) ) );
@@ -274,7 +280,7 @@ class Incumbent
   return( std::forward< F >( f )( f_guard.p ) );
   }
 
- /// the payload, that of the best value offered with a payload once every
+ /// the payload, that left by the `f` of the best value offered once every
  /// offer has returned
  /// \pre no offer runs (e.g., the workers have been joined)
  [[nodiscard]] Held & payload( void ) noexcept
@@ -291,8 +297,8 @@ class Incumbent
   return( f_guard.p );
   }
 
- /// the value set to \f$ v \f$, and that of the payload, the payload kept
- /// (e.g., between the iterations of a search)
+ /// the value set to \f$ v \f$, the payload kept (e.g., between the
+ /// iterations of a search)
  /// \pre no other operation runs
  void reset( const V & v ) {
   if constexpr( kind == incumbent_kind::atomic )
@@ -301,7 +307,6 @@ class Incumbent
    f_line.v.store( v , std::memory_order_release );
   else
    f_line.v = v;
-  f_guard.pv = v;
   }
 
 /*--------------------------------------------------------------------------*/
@@ -325,23 +330,25 @@ class Incumbent
    }
   };
 
- /// the lock, the value of the payload and the payload, from the next line
+ /// the lock and the payload, from the next line
  struct alignas( kLine ) Guard
  {
   mutable std::mutex m;  ///< the lock of the writers and of the payload
-  V pv;                  ///< the value of the payload
   Held p{};              ///< the payload
-  /// the guard of the value \f$ v \f$
-  explicit Guard( const V & x ) : pv( x ) { }
   };
 
- /// \f$ v \f$ stored if better than the value, and then the payload
- /// recorded, under the lock (the kinds `seqlock` and `locked`); whether
- /// \f$ v \f$ was better
+ /// \f$ v \f$ stored if better than the value, and then `f( payload )`,
+ /// under the lock (every store but the compare-and-swap of the kind
+ /// `atomic` with no payload); whether \f$ v \f$ was better
  template< class F >
  ADS_NOINLINE bool store( const V & v , F && f ) {
   std::lock_guard< std::mutex > g( f_guard.m );
-  if constexpr( kind == incumbent_kind::seqlock ) {
+  if constexpr( kind == incumbent_kind::atomic ) {
+   if( ! f_line.better( v , f_line.v.load( std::memory_order_relaxed ) ) )
+    return( false );
+   f_line.v.store( v , std::memory_order_relaxed );
+   }
+  else if constexpr( kind == incumbent_kind::seqlock ) {
    if( ! f_line.better( v , f_line.v.load( std::memory_order_relaxed ) ) )
     return( false );
    f_line.v.store( v , std::memory_order_release );
@@ -351,23 +358,9 @@ class Incumbent
     return( false );
    f_line.v = v;
    }
-  if constexpr( carries ) {
+  if constexpr( carries )
    std::forward< F >( f )( f_guard.p );
-   f_guard.pv = v;
-   }
   return( true );
-  }
-
- /// the payload recorded for \f$ v \f$, stored by a compare-and-swap,
- /// under the lock, if \f$ v \f$ is better than its value (the kind
- /// `atomic`)
- template< class F >
- ADS_COLD_PATH void record( const V & v , F && f ) {
-  std::lock_guard< std::mutex > g( f_guard.m );
-  if( f_line.better( v , f_guard.pv ) ) {
-   std::forward< F >( f )( f_guard.p );
-   f_guard.pv = v;
-   }
   }
 
  Line f_line;    ///< the shared value and the order

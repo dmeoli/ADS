@@ -11,10 +11,12 @@
  * all the workers through a handle each.
  *
  * A pool is indexed by the worker \f$ w < p \f$ that calls it: `push( w ,
- * k , x )` (`push( w , k , b , x )` when `bounded`), `pop( w )`, which
- * returns a pair or nothing, `minBound( w )`, the least bound (the least
- * key, when the pairs have no bound) of the pairs that \f$ w \f$ may pop
- * next, `size( w )` and `empty( w )`, `drain( w , f )`, which hands to
+ * k , x )` (`push( w , k , b , x )` when `bounded`), `seed( k , x )`
+ * (`seed( k , b , x )`), the push of a thread that is not a worker (e.g.,
+ * the root of the search), `pop( w )`, which returns a pair or nothing,
+ * `minBound( w )`, the least bound of the pairs that \f$ w \f$ may pop
+ * next (when the pairs have no bound, their least key, which is a key and
+ * not a bound), `size( w )` and `empty( w )`, `drain( w , f )`, which hands to
  * \f$ f \f$ and removes those pairs (e.g., all of them, once the bound
  * cannot improve the incumbent [see `Incumbent.h`]), and `leftovers( f )`,
  * which hands to \f$ f \f$ every pair left once no worker runs (e.g., the
@@ -24,8 +26,10 @@
  * a shared queue returns nothing when it is empty at that moment, and the
  * scheme decides by a counter of its own whether the search is over (as
  * the schemes on a `MultiQueue` do). `pop( w , choose )`, the pop that
- * chooses its victim, is a capability that a pool may have
- * (`ChoosingWorkPool`), not a part of the concept.
+ * chooses its victim, and `pushAll( w , first , last )`, the push of a
+ * batch of pairs (e.g., the children of a node) by one operation where
+ * the pool allows it, are capabilities that a pool may have
+ * (`ChoosingWorkPool` and `BatchWorkPool`), not parts of the concept.
  *
  * The models are `StealingFrontier`, whose pairs are held by their
  * workers (`minBound( w )`, `size( w )` and `drain( w , f )` are then
@@ -34,7 +38,11 @@
  * LockFreePriorityQueue >`, whose pairs are shared (`minBound( w )` and
  * `drain( w , f )` then concern the whole pool, any worker may call them,
  * and `size( w )` counts the pushes and the pops of all the workers, read
- * by relaxed loads, exact when no operation runs). The concept is checked
+ * by relaxed loads, exact when no operation runs). `seed()` of a frontier
+ * pushes into the queue of the worker 0 and is called while no worker
+ * runs (its queues have one owner each), while `seed()` of a shared queue
+ * goes through a handle of its own, the index \f$ p \f$, and one thread
+ * that is not a worker may call it at any time. The concept is checked
  * at compile time and costs nothing: a scheme that takes its pool by a
  * template parameter calls its members directly, with no virtual call.
  *
@@ -66,6 +74,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <type_traits>
 #include <utility>
@@ -89,7 +98,8 @@ using work_pool_bound_t =
   std::conditional_t< P::bounded , typename P::Bound , typename P::Key >;
 
 /// the work pools of \f$ p \f$ workers indexed by the worker: the pushes
-/// of a pair \f$ ( k , x ) \f$ (\f$ ( k , b , x ) \f$ when `bounded`), the
+/// of a pair \f$ ( k , x ) \f$ (\f$ ( k , b , x ) \f$ when `bounded`) by a
+/// worker and by a thread that is not one (`seed()`), the
 /// pops, which return a pair or nothing, the least bound that a worker may
 /// pop next, the size and the emptiness seen by a worker, the drain of what
 /// a worker may pop and the leftovers once no worker runs
@@ -117,12 +127,14 @@ concept WorkPool =
 		typename P::Item x )
 {
        p.push( w , k , x );
+       p.seed( k , x );
        } ) ||
     ( P::bounded && requires( P & p , std::size_t w , typename P::Key k ,
 			      work_pool_bound_t< P > b , typename P::Item x ,
 			      const typename P::Entry & e )
 {
      p.push( w , k , b , x );
+     p.seed( k , b , x );
      { e.bound } -> std::convertible_to< work_pool_bound_t< P > >;
      } ) );
 
@@ -139,6 +151,17 @@ concept ChoosingWorkPool =
     } -> std::same_as< std::optional< typename P::Entry > >;
    };
 
+/// the work pools that push a batch of pairs by one operation where they
+/// can: `pushAll( w , first , last )`, the pairs of a forward range that
+/// convert to `Entry` (e.g., the children of a node of a search)
+template< class P >
+concept BatchWorkPool =
+  WorkPool< P > &&
+  requires( P & p , std::size_t w , const typename P::Entry * r )
+{
+   p.pushAll( w , r , r );
+   };
+
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS SharedWorkPool ---------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -146,7 +169,8 @@ concept ChoosingWorkPool =
 /// the `WorkPool` of a priority queue Q shared by \f$ p \f$ workers through
 /// a handle each, a `MultiQueue` or a `LockFreePriorityQueue`, which it
 /// refers to: the handle of each worker, and its counts of the pushes and
-/// of the pops, on a line of their own
+/// of the pops, on a line of their own, and one more handle, of index
+/// \f$ p \f$, for `seed()`
 template< class Q >
 class SharedWorkPool
 {
@@ -160,12 +184,13 @@ class SharedWorkPool
  using Bound = Key;                      ///< the bound of a pair, its key
  static constexpr bool bounded = false;  ///< the pairs have no bound
 
- /// the pool of \f$ p \f$ workers on the queue q, which must outlive it
+ /// the pool of \f$ p \f$ workers on the queue q, which must outlive it,
+ /// with the handle of `seed()`
  /// \pre \f$ p \ge 1 \f$
  SharedWorkPool( Q & q , std::size_t p ) : f_q( &q ) {
   ADS_PRE( p >= 1 );
-  f_w.reserve( p );
-  for( std::size_t i = 0 ; i < p ; ++i )
+  f_w.reserve( p + 1 );
+  for( std::size_t i = 0 ; i <= p ; ++i )
    f_w.emplace_back( q.handle() );
   }
 
@@ -178,19 +203,49 @@ class SharedWorkPool
  [[nodiscard]] Q & queue( void ) { return( *f_q ); }
 
  /// the number of the workers, \f$ p \f$
- [[nodiscard]] std::size_t workers( void ) const { return( f_w.size() ); }
+ [[nodiscard]] std::size_t workers( void ) const { return( f_w.size() - 1 ); }
 
- /// pushes \f$ ( k , x ) \f$ by the handle of the worker \f$ w \f$
- /// \pre \f$ w < p \f$
+ /// pushes \f$ ( k , x ) \f$ by the handle of the worker \f$ w \f$, or by
+ /// that of `seed()` if \f$ w = p \f$
+ /// \pre \f$ w \le p \f$
  void push( std::size_t w , Key k , Item x ) {
-  ADS_PRE( w < workers() );
+  ADS_PRE( w <= workers() );
   Worker & h = f_w[ w ];
   if constexpr( c_multi )
    h.h.push( std::move( k ) , std::move( x ) );
   else
    h.h.insert( std::move( k ) , std::move( x ) );
-  h.pushed.store( h.pushed.load( std::memory_order_relaxed ) + 1 ,
-		  std::memory_order_relaxed );
+  count( h.pushed , 1 );
+  }
+
+ /// pushes the pairs of \f$ [ \mathit{first} , \mathit{last} ) \f$,
+ /// which convert to `Entry`, by the handle of the worker \f$ w \f$ (of
+ /// `seed()` if \f$ w = p \f$): all into one queue under one lock for a
+ /// `MultiQueue` [see `MultiQueue::Handle::pushAll()`], one by one for a
+ /// `LockFreePriorityQueue`, which has no push of a batch
+ /// \pre \f$ w \le p \f$
+ template< std::forward_iterator It >
+ void pushAll( std::size_t w , It first , It last ) {
+  ADS_PRE( w <= workers() );
+  Worker & h = f_w[ w ];
+  const auto n = std::distance( first , last );
+  if constexpr( c_multi )
+   h.h.pushAll( first , last );
+  else
+   for( ; first != last ; ++first ) {
+    Entry e( *first );
+    h.h.insert( std::move( e.key ) , std::move( e.item ) );
+    }
+  count( h.pushed , std::uint64_t( n ) );
+  }
+
+ /// pushes \f$ ( k , x ) \f$ by the handle of index \f$ p \f$, for a
+ /// thread that is not a worker (e.g., the one that seeds the root of a
+ /// search), before, during or after the run of the workers
+ /// \pre one thread at a time calls `seed()` and the pushes of index
+ /// \f$ p \f$
+ void seed( Key k , Item x ) {
+  push( workers() , std::move( k ) , std::move( x ) );
   }
 
  /// a pair popped by the handle of the worker \f$ w \f$ (the least of the
@@ -206,14 +261,13 @@ class SharedWorkPool
   else
    e = h.h.tryDeleteMin();
   if( e )
-   h.popped.store( h.popped.load( std::memory_order_relaxed ) + 1 ,
-		   std::memory_order_relaxed );
+   count( h.popped , 1 );
   return( e );
   }
 
- /// the least key of the queue, nothing if it looked empty: the
- /// `minKey()` of a `MultiQueue`, or the `tryMinKey()` of a
- /// `LockFreePriorityQueue` by the handle of \f$ w \f$
+ /// the least key of the queue, nothing if it looked empty (a key, the
+ /// pairs having no bound): the `minKey()` of a `MultiQueue`, or the
+ /// `tryMinKey()` of a `LockFreePriorityQueue` by the handle of \f$ w \f$
  /// \pre \f$ w < p \f$
  [[nodiscard]] std::optional< Key > minBound( std::size_t w ) {
   ADS_PRE( w < workers() );
@@ -223,7 +277,7 @@ class SharedWorkPool
    return( f_w[ w ].h.tryMinKey() );
   }
 
- /// the pushes less the pops of all the workers, each count read by a
+ /// the pushes less the pops of all the handles, each count read by a
  /// relaxed load, 0 if below; exact when no operation runs
  /// \pre \f$ w < p \f$
  [[nodiscard]] std::size_t size( std::size_t w ) const {
@@ -245,6 +299,7 @@ class SharedWorkPool
  /// \pre \f$ w < p \f$
  template< class F >
  std::size_t drain( std::size_t w , F && f ) {
+  ADS_PRE( w < workers() );
   std::size_t n = 0;
   while( std::optional< Entry > e = pop( w ) ) {
    f( std::move( *e ) );
@@ -258,7 +313,12 @@ class SharedWorkPool
  /// \pre no worker calls the pool
  template< class F >
  std::size_t leftovers( F && f ) {
-  return( drain( 0 , std::forward< F >( f ) ) );
+  std::size_t n = 0;
+  while( std::optional< Entry > e = pop( 0 ) ) {
+   f( std::move( *e ) );
+   ++n;
+   }
+  return( n );
   }
 
 /*--------------------------------------------------------------------------*/
@@ -268,6 +328,12 @@ class SharedWorkPool
  /// `LockFreePriorityQueue` (`insert()`, `tryDeleteMin()`, `tryMinKey()`)
  static constexpr bool c_multi =
    requires( typename Q::Handle & h ) { h.tryPop(); };
+
+ /// c raised by n, by its owner alone, with relaxed accesses
+ static void count( std::atomic< std::uint64_t > & c , std::uint64_t n ) {
+  c.store( c.load( std::memory_order_relaxed ) + n ,
+	   std::memory_order_relaxed );
+  }
 
  /// a worker: its handle and its counts, on lines of their own
  struct alignas( 64 ) Worker

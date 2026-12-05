@@ -4371,10 +4371,10 @@ minimization, by default), and a payload of any type that goes with it
 (e.g., the vector of the decisions of a branch-and-bound, or the path of a
 search), absent if `Payload` is void. How the value is held depends on V
 alone, and the constant `kind` gives which of three ways is taken. When
-`std::atomic< V >` is always free of locks (`incumbent_kind::atomic`), an
-offer of $v$ is a loop of compare-and-swap from a relaxed load, which
-returns as soon as $v$ is not better than the value read, and a read is a
-relaxed load. When V is trivially copyable but its atomic would take a lock
+`std::atomic< V >` is always free of locks (`incumbent_kind::atomic`), a
+read is a relaxed load, and an offer of $v$ with no payload is a loop of
+compare-and-swap from a relaxed load, which returns as soon as $v$ is not
+better than the value read. When V is trivially copyable but its atomic would take a lock
 (`incumbent_kind::seqlock`, e.g., a bound of 16 bytes), the value is the
 seqlock of the bounds of [§24.11](24-concurrent.md#sec-24-11) (cf. [Remark
 24.2](24-concurrent.md#rem-24-2)), which assumes one writer. The offers that
@@ -4382,16 +4382,21 @@ pass a first test without the lock store under the lock of the payload, and
 the writer is thus whoever holds it; the reads are those of the seqlock,
 lock-free and never torn. For any other V (`incumbent_kind::locked`, e.g.,
 the rationals of an exact arithmetic) the value is read and written under
-that lock. In each case the payload is changed by the function $f$ of an
-offer under the lock, after the store of $v$ and only while $v$ is better
-than the value $\tilde v$ of the payload held, which is kept apart from the
-shared value ([Algorithm 24.21](24-concurrent.md#alg-24-21)). The lock is
-therefore taken at most once per improvement, and an offer that does not
-improve usually costs one load.
+that lock. With a payload, the offers of every kind store under the lock,
+after a test without it (but for the kind `locked`), and the function $f$
+of the offer that stores $v$ is called under the same lock right after the
+store ([Algorithm 24.21](24-concurrent.md#alg-24-21)). A search that keeps
+in the payload the list of its improvements (e.g., an anytime search, or
+one that reports each solution as it is found) thus sees each of them,
+once and in order; the price is that the offers that improve wait for one
+another, which matters little since the improvements are usually few. The
+lock is taken at most once per improvement, an offer that does not improve
+usually costs one load, and an incumbent with no payload never takes the
+lock when its kind is `atomic`.
 
 <span id="alg-24-21"></span>**Algorithm 24.21.** The offer of a value $v$
 with the function $f$ of the payload, for the kind `atomic`; $X$ is the
-shared value, $P$ the payload, $\tilde v$ its value and $L$ the lock.
+shared value, $P$ the payload and $L$ the lock.
 
 --8<-- "generated/Incumbent-offer.pseudo.md"
 
@@ -4429,96 +4434,116 @@ where `Held` is the payload (an empty type if `Payload` is void) and
 (e.g., after the join of the workers), or within `locked( f )`, which calls
 `f( payload )` under the lock (e.g., for the incumbents of the iterations of
 an anytime search, recorded with no improvement); `reset( v )`, which sets
-the value and that of the payload and keeps the payload, runs with no other
-operation.
+the value and keeps the payload, runs with no other operation.
 
 <span id="lem-24-49"></span>**Lemma 24.49.** *Let the threads offer values
 to an `Incumbent` and read it, and let no function $f$ of an offer throw.
 Then (i) the values that the offers store form a chain, each better than
 the one before it, and the values read by one thread never get worse along
-its program order, nor worse than a value that it offered before; (ii)
-once every offer has returned and happens before a read (e.g., the read
-follows the join of the workers), the read returns the best of the initial
-value and of the values offered (one of them, among those that are
-equivalent under `Better`), and, if there is a payload, the payload is the
-one left by the $f$ of the offer that stored that value, the last $f$
-called; (iii) for the kind `atomic`, `value()` is wait-free and `offer()`
+its program order, nor worse than a value that it offered before; (ii) an
+offer returns true if and only if it stored its value, and, if there is a
+payload, it has then called its $f$ once, under the lock, and the calls of
+the functions $f$ follow the order of the chain, i.e., each with a value
+better than that of the call before it, the offers that return false
+calling none; (iii) once every offer has returned and happens before a
+read (e.g., the read follows the join of the workers), the read returns
+the best of the initial value and of the values offered (one of them,
+among those that are equivalent under `Better`), and the payload is the
+one left by the last $f$ called, that of the offer which stored that
+value; (iv) for the kind `atomic`, `value()` is wait-free and `offer()`
 without a payload is lock-free, and for the kind `seqlock`, `value()` is
 lock-free and never returns a value torn between two stores.*
 
-*Proof.* For the kind `atomic`, the stores of $X$ are the successful
-compare-and-swaps, which are read-modify-writes: each reads the value that
-precedes it in the order of the modifications of $X$, and stores $v$ only
-if $v$ is better than it, which gives the chain of (i). The reads of one
-thread follow that order, by the coherence of the atomic objects of C++
-(which holds for relaxed accesses), and so do the values that an offer of
-the thread stored or read before returning false, not worse than $v$ in
-either case. For the other kinds the stores are made under $L$, after a test
-against $X$ read under $L$; they are therefore ordered by happens-before
-and form the same chain. The seqlock then returns, whole, a value not
-older than the last store that happens before the load nor than the value
-of an earlier load of the same thread ([Remark
-24.2](24-concurrent.md#rem-24-2)), and the kind `locked` reads under $L$.
-For (ii), an offer of $v$ either stored $v$, after which the chain only
-improves, or returned after reading a value of $X$ not worse than $v$; the
-last value of the chain is therefore not worse than any value offered, and,
-being itself offered (or the initial one), it is the best. Each element of
-the chain other than the first is strictly better than the earlier ones,
-and the offer that stored the last one, $v^*$, takes $L$ afterwards. At
-that point $\tilde v$ is the initial value or an earlier element of the
-chain, hence worse than $v^*$; this offer therefore calls $f$ and sets
-$\tilde v = v^*$, after which no offer finds a value better than $v^*$ and
-no $f$ is called. The join orders all of this before the read. For (iii),
-a read of the kind `atomic` is one load, and an offer without a payload
-retries its compare-and-swap only when another store of $X$ succeeded
-between its load and its compare-and-swap; the seqlock is that of
-[§24.11](24-concurrent.md#sec-24-11), whose single writer is here the
-holder of $L$. $\square$
+*Proof.* With no payload and the kind `atomic`, the stores of $X$ are the
+successful compare-and-swaps, which are read-modify-writes: each reads the
+value that precedes it in the order of the modifications of $X$, and stores
+$v$ only if $v$ is better than it, which gives the chain of (i). In every
+other case the stores are made under $L$, after a test against $X$ read
+under $L$; they are therefore ordered by happens-before and form the same
+chain. The reads of one thread follow that order, by the coherence of the
+atomic objects of C++ (which holds for relaxed accesses), by the seqlock,
+which returns, whole, a value not older than the last store that happens
+before the load nor than the value of an earlier load of the same thread
+([Remark 24.2](24-concurrent.md#rem-24-2)), or by $L$; so do the values
+that an offer of the thread stored or read before returning false, not
+worse than $v$ in either case. For (ii), an offer returns true only after
+its store, and with a payload the store and the call of $f$ are made in
+one critical section of $L$, the store first; the critical sections are
+totally ordered, and so are therefore the calls, in the order of the
+stores, which is that of the chain. For (iii), an offer of $v$ either
+stored $v$, after which the chain only improves, or returned after reading
+a value of $X$ not worse than $v$; the last value of the chain is therefore
+not worse than any value offered, and, being itself offered (or the initial
+one), it is the best. Its $f$ is the last call by (ii), and the join orders
+all of it before the read. For (iv), a read of the kind `atomic` is one
+load, and an offer without a payload retries its compare-and-swap only when
+another store of $X$ succeeded between its load and its compare-and-swap;
+the seqlock is that of [§24.11](24-concurrent.md#sec-24-11), whose single
+writer is here the holder of $L$. $\square$
 
-We remark that the order of the memory in (i) and (ii) is the coherence of
+We remark that the order of the memory in (i) and (iii) is the coherence of
 $X$ and no more. A thread that reads $v$ is not thereby ordered after the
-writes that the offer of $v$ made to the payload, which it may read only as
+writes that the $f$ of $v$ made to the payload, which it may read only as
 the lemma says. In a search this usually suffices, since a value read late
 is worse than the current one and prunes less, never wrongly (any value
 stored has been achieved), while the termination is decided by the
 synchronization of the scheme (a counter, a barrier, the join). If an $f$
-throws, the value stays $v$ while $\tilde v$ and the payload stay where $f$
-left them; hence, (ii) holds for the payload only if a later offer improves
-the value again. As for the cost, the value has a line of cache to itself
-(with the order, if it has a state), and the lock, $\tilde v$ and the
-payload start the next line. The readers thus share the line of $X$, which
-only an improvement writes, and an offer that takes the lock writes no line
-that they read; a payload on the line of the value would instead cause
-false sharing, each improvement evicting that line from the caches of the
-readers.
+throws, the value stays $v$ and the payload stays where $f$ left it; the
+calls that follow keep the order of (ii). The guarantee of (ii) is also
+the reason why, with a payload, the kind `atomic` stores under $L$ instead
+of by a compare-and-swap followed by the lock: two offers whose
+compare-and-swaps succeed one after the other could otherwise take $L$ in
+the opposite order, and the call of the second would either come before
+that of the first, out of order, or be skipped. As for the cost, the value
+has a line of cache to itself (with the order, if it has a state), and the
+lock and the payload start the next line. The readers thus share the line
+of $X$, which only an improvement writes, and an offer that takes the lock
+writes no line that they read; a payload on the line of the value would
+instead cause false sharing, each improvement evicting that line from the
+caches of the readers.
 
 **The pools of work.** The concept `WorkPool< P >` asks a pool of $p$
 workers for the members that a parallel best-first search calls, each
 indexed by the worker $w < p$ that calls it: `push( w , k , x )`, or `push(
 w , k , b , x )` when `P::bounded` holds and the pairs carry a bound $b$
 apart from their key $k$ (as in a branch-and-bound that selects by depth
-and prunes by bound); `pop( w )`, which returns a pair or nothing;
-`minBound( w )`, the least bound (the least key, if the pairs have no
-bound) of the pairs that $w$ may pop next, or nothing; `size( w )` and
+and prunes by bound); `seed( k , x )` (or `seed( k , b , x )`), the push
+of a thread that is not a worker, e.g., the one that seeds the root of the
+search; `pop( w )`, which returns a pair or nothing; `minBound( w )`, the
+least bound of the pairs that $w$ may pop next, or nothing (if the pairs
+have no bound, it is their least key, a key and not a bound, which a
+scheme that prunes by bound must not take for one); `size( w )` and
 `empty( w )`; `drain( w , f )`, which hands those pairs to $f$ and removes
 them (e.g., all of them, once the least bound cannot improve the
 incumbent); and `leftovers( f )`, which hands to $f$ the pairs left once no
 worker runs (e.g., the open pairs of a search stopped by a limit, from which
-an incremental search resumes). The concept `ChoosingWorkPool< P >` adds
-`pop( w , choose )`, the pop that chooses the victim of its steals, which
-only a frontier has. Both are checked at compile time; a scheme that takes
+an incremental search resumes). Two capabilities are not required. The
+concept `ChoosingWorkPool< P >` adds `pop( w , choose )`, the pop that
+chooses the victim of its steals, which only a frontier has, and
+`BatchWorkPool< P >` adds `pushAll( w , first , last )`, the push of the
+pairs of a range by one operation where the pool allows it (e.g., the
+children of a node, pushed together). The three concepts are checked at
+compile time; a scheme that takes
 its pool by a template parameter then calls its members directly, with no
 virtual call.
 
 The termination is left to the scheme, since the models differ there.
-`StealingFrontier` models the concept by its own members, with `minBound(
-w )`, `size( w )` and `drain( w , f )` on the queue of $w$, for $w$ alone,
-and its `pop( w )` returns nothing only when no worker holds a pair
-([Lemma 24.25](24-concurrent.md#lem-24-25)). The `MultiQueue` and the
+`StealingFrontier` models the three concepts by its own members, with
+`minBound( w )`, `size( w )` and `drain( w , f )` on the queue of $w$, for
+$w$ alone; its `pushAll( w , first , last )` publishes the least bound once
+for the batch, its `seed()` pushes into the queue of the worker 0 while no
+worker runs, as the program before the run may do, and its `pop( w )`
+returns nothing only when no worker holds a pair ([Lemma
+24.25](24-concurrent.md#lem-24-25)). The `MultiQueue` and the
 `LockFreePriorityQueue` are used through handles, one per thread, and model
-the concept through the adapter `SharedWorkPool< Q >`, which keeps the
+the concepts through the adapter `SharedWorkPool< Q >`, which keeps the
 handle of each worker, with its counts of the pushes and of the pops, on a
-line of its own. Their pairs are shared: `minBound( w )` and `drain( w , f
+line of its own, and one more handle, of index $p$, through which `seed()`
+(or `push( p , k , x )`) lets one thread that is not a worker push at any
+time, before, during or after the run. Its `pushAll()` takes one lock for
+the batch on a `MultiQueue`, whose handles push a batch into one of their
+queues, and inserts the pairs one by one into a `LockFreePriorityQueue`,
+which has no push of a batch. Their pairs are shared: `minBound( w )` and `drain( w , f
 )` concern the queue as a whole and any worker may call them, and a pop
 returns nothing when the queue looks empty at that moment. The scheme then
 decides by a counter of its own whether the search is over, as the test
@@ -4535,6 +4560,9 @@ class SharedWorkPool
  Q & queue( void );
  std::size_t workers( void ) const;
  void push( std::size_t w , Key k , Item x );
+ template< std::forward_iterator It >
+ void pushAll( std::size_t w , It first , It last );
+ void seed( Key k , Item x );
  std::optional< Entry > pop( std::size_t w );
  std::optional< Key > minBound( std::size_t w );
  std::size_t size( std::size_t w ) const;
@@ -4550,11 +4578,12 @@ where `minBound( w )` is the `minKey()` of a `MultiQueue` (the least of its
 atomic minima, each read by a relaxed load, and therefore exact only when
 no operation runs) or the `tryMinKey()` of a `LockFreePriorityQueue`
 (linearizable), and `size( w )` is the sum of the pushes less the pops of
-the workers, each count read by a relaxed load, exact when no operation
-runs. The members that the frontier gained for the concept, the key and
+the handles, each count read by a relaxed load, exact when no operation
+runs. The members that the frontier gained for the concepts, the key and
 item types, `bounded`, `minBound( w )` of a frontier without bounds (its
-least key, by `StealablePriorityQueue::minKey()`), `size( w )` and `empty(
-w )`, add to its interface and change none of its members.
+least key, by `StealablePriorityQueue::minKey()`), `size( w )`, `empty( w
+)`, `pushAll()` and `seed()`, add to its interface and change none of its
+members.
 
 ## 24.17 Discussion and references {#sec-24-17}
 

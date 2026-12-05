@@ -2301,10 +2301,11 @@ bool whole( const V & x )
 /// an incumbent of values V, minimized, on one thread: the offers that
 /// improve and those that do not, the payload of the best value, locked(),
 /// reset(); then many workers on every executor, each offering its own
-/// random numbers with a payload naming them and reading the value between
-/// two offers: the reads of each worker never worse than the one before and
-/// never torn, the final value the least number offered, and the payload
-/// that of that number
+/// random numbers with a payload that lists the values that its function
+/// sees, and reading the value between two offers: the reads of each worker
+/// never worse than the one before and never torn, the final value the
+/// least number offered, and the function called once for each offer that
+/// returned true and for no other, in the decreasing order of the values
 template< class V >
 void incumbentOf( void )
 {
@@ -2332,6 +2333,7 @@ void incumbentOf( void )
   for( std::uint64_t seed : { 1 , 2 , 3 } ) {
    I shared( valueOf< V >( std::int64_t( 1 ) << 40 ) );
    std::vector< std::int64_t > least( p , std::int64_t( 1 ) << 40 );
+   std::vector< std::vector< std::int64_t > > stored( p );
    std::atomic< bool > right{ true };
    ex.run( p , [ & ]( std::size_t w ) {
     std::mt19937_64 g( seed * 1000 + w );
@@ -2341,9 +2343,11 @@ void incumbentOf( void )
      const std::int64_t k =
        std::int64_t( g() % ( 1u << 20 ) ) + ( 2000 - j ) * 1000;
      mine = std::min( mine , k );
-     shared.offer(
-       valueOf< V >( k ) ,
-       [ k ]( std::vector< std::int64_t > & q ) { q.assign( 2 , k ); } );
+     // the payload, the list of the values that f sees
+     if( shared.offer(
+	   valueOf< V >( k ) ,
+	   [ k ]( std::vector< std::int64_t > & q ) { q.push_back( k ); } ) )
+      stored[ w ].push_back( k );
      const V x = shared.value();
      if( ! whole( x ) || ( numberOf( x ) > last ) || ( numberOf( x ) > k ) )
       right = false;  // torn, worse than read before, or than offered
@@ -2353,7 +2357,16 @@ void incumbentOf( void )
     } );
    const std::int64_t m = *std::min_element( least.begin() , least.end() );
    CHECK( right.load() && ( numberOf( shared.value() ) == m ) );
-   CHECK( shared.payload() == std::vector< std::int64_t >( 2 , m ) );
+   // f saw each value stored once, in decreasing order, and only those of
+   // the offers that returned true
+   const std::vector< std::int64_t > & seen = shared.payload();
+   std::vector< std::int64_t > all;
+   for( const auto & v : stored )
+    all.insert( all.end() , v.begin() , v.end() );
+   std::sort( all.begin() , all.end() , std::greater<>() );
+   CHECK( ! seen.empty() && ( seen.back() == m ) && ( seen == all ) );
+   CHECK( std::adjacent_find( seen.begin() , seen.end() ,
+			      std::less_equal<>() ) == seen.end() );
    }
   } );
  }
@@ -2389,27 +2402,51 @@ namespace
 {
 
 /// the search of the random tree of depth d on the pool P, by the p
-/// workers of ex, written once for every `WorkPool`: the key of a child its
-/// parent's plus 1 to 64, its bound (if the pool has bounds) that key; a
+/// workers of ex, written once for every `WorkPool`: the root seeded by
+/// `seed()`, before the run or, if `outside`, by another thread during it,
+/// the key of a child its parent's plus 1 to 64, its bound (if the pool has
+/// bounds) that key, the children of a node pushed by one `pushAll()` or
+/// one by one; a
 /// worker that pops nothing ends when the scheme counts no pair pending,
 /// the termination of the shared queues, which on a `StealingFrontier`
 /// holds whenever its pop returns nothing; the nodes popped, counted, and
 /// the sum of their mixed keys
-template< WorkPool P , class E >
+template< BatchWorkPool P , class E >
 void poolSearch( E & ex , P & pool , std::uint32_t d , std::uint64_t seed ,
-		 std::uint64_t & popped , std::uint64_t & sum )
+		 std::uint64_t & popped , std::uint64_t & sum ,
+		 bool outside = false )
 {
  const std::size_t p = pool.workers();
+ auto entry = [ & ]( std::uint64_t k , Node v ) {
+  if constexpr( P::bounded )
+   return( typename P::Entry{ k , k , v } );
+  else
+   return( typename P::Entry{ k , v } );
+  };
  auto put = [ & ]( std::size_t w , std::uint64_t k , Node v ) {
   if constexpr( P::bounded )
    pool.push( w , k , k , v );
   else
    pool.push( w , k , v );
   };
- std::atomic< std::int64_t > pending{ 1 };
+ auto root = [ & ]( void ) {
+  if constexpr( P::bounded )
+   pool.seed( 0 , 0 , Node{ seed , 0 } );
+  else
+   pool.seed( 0 , Node{ seed , 0 } );
+  };
+ std::atomic< std::int64_t > pending{ 1 };  // the root
  std::atomic< std::uint64_t > n{ 0 } , s{ 0 };
- put( 0 , 0 , Node{ seed , 0 } );
+ std::thread seeder;
+ if( outside )  // seeded during the run, by a thread that is no worker
+  seeder = std::thread( [ & ] {
+   std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+   root();
+   } );
+ else
+  root();
  ex.run( p , [ & ]( std::size_t w ) {
+  std::vector< typename P::Entry > batch;
   std::uint64_t mn = 0 , ms = 0;
   for( ; ; ) {
    std::optional< typename P::Entry > e = pool.pop( w );
@@ -2421,15 +2458,24 @@ void poolSearch( E & ex , P & pool , std::uint32_t d , std::uint64_t seed ,
     }
    ++mn;
    ms += mix( e->item.key );
+   // the children of the nodes of even depth pushed by one pushAll(),
+   // those of odd depth one by one
+   batch.clear();
    children( e->item , d , seed , [ & ]( Node v ) {
     pending.fetch_add( 1 );
-    put( w , e->key + 1 + ( v.key & 63 ) , v );
+    if( e->item.depth % 2 == 0 )
+     batch.push_back( entry( e->key + 1 + ( v.key & 63 ) , v ) );
+    else
+     put( w , e->key + 1 + ( v.key & 63 ) , v );
     } );
+   pool.pushAll( w , batch.begin() , batch.end() );
    pending.fetch_sub( 1 );
    }
   n.fetch_add( mn );
   s.fetch_add( ms );
   } );
+ if( seeder.joinable() )
+  seeder.join();
  popped = n.load();
  sum = s.load();
  }
@@ -2470,9 +2516,12 @@ void poolOneWorker( P & pool )
 // the pools of a parallel best-first search through the concept WorkPool:
 // the stealing frontier with and without bounds, and the MultiQueue and
 // the lock-free priority queue shared through SharedWorkPool, which model
-// it (and only the frontier the capability of the pop that chooses); the
-// same search of a random tree on each of them and on every executor,
-// every node popped once; and the same operations on one worker
+// it and push batches (and only the frontier the capability of the pop
+// that chooses); the same search of a random tree on each of them and on
+// every executor, the root seeded and the children pushed in batches or
+// one by one, every node popped once; the shared queues seeded during the
+// run by a thread that is not a worker; and the same operations on one
+// worker
 ADS_TEST( "work-pool" )
 {
  using K = std::uint64_t;
@@ -2486,6 +2535,9 @@ ADS_TEST( "work-pool" )
  static_assert( ChoosingWorkPool< SF > && ChoosingWorkPool< SFB > &&
 		! ChoosingWorkPool< SharedWorkPool< MQ > > &&
 		! ChoosingWorkPool< SharedWorkPool< LF > > );
+ static_assert( BatchWorkPool< SF > && BatchWorkPool< SFB > &&
+		BatchWorkPool< SharedWorkPool< MQ > > &&
+		BatchWorkPool< SharedWorkPool< LF > > );
  static_assert( ! WorkPool< MQ > && ! WorkPool< LF > );
  const std::uint32_t d = 12;
  const std::uint64_t seed = 4;
@@ -2509,6 +2561,20 @@ ADS_TEST( "work-pool" )
   LF lf;
   SharedWorkPool< LF > l( lf , p );
   check( l );
+  // the shared queues seeded by a thread that is not a worker, while the
+  // workers wait for the root
+  for( int j = 0 ; j < 2 ; ++j ) {
+   MQ mq2( 2 * p );
+   SharedWorkPool< MQ > c2( mq2 , p );
+   LF lf2;
+   SharedWorkPool< LF > l2( lf2 , p );
+   n = s = 0;
+   poolSearch( ex , c2 , d , seed , n , s , true );
+   CHECK( ( n == size ) && ( s == sum ) && ( c2.size( 0 ) == 0 ) );
+   n = s = 0;
+   poolSearch( ex , l2 , d , seed , n , s , true );
+   CHECK( ( n == size ) && ( s == sum ) && ( l2.size( 0 ) == 0 ) );
+   }
   } );
  SF a( 1 );
  poolOneWorker( a );
@@ -2522,6 +2588,9 @@ ADS_TEST( "work-pool" )
  poolOneWorker( l );
  CHECK_THROWS( SharedWorkPool< MQ >( mq , 0 ) , contract_violation );
  CHECK_THROWS( c.pop( 1 ) , contract_violation );
+ CHECK_THROWS( c.push( 2 , 0 , Node{ 0 , 0 } ) , contract_violation );
+ c.push( 1 , 5 , Node{ 5 , 0 } );  // the handle of seed()
+ CHECK( ( c.size( 0 ) == 1 ) && ( c.pop( 0 )->key == 5 ) );
  }
 
 /*--------------------------------------------------------------------------*/

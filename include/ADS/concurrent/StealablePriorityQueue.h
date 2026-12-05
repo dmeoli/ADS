@@ -967,6 +967,43 @@ class StealingFrontier
   publish( i );
   }
 
+ /// pushes the pairs of \f$ [ \mathit{first} , \mathit{last} ) \f$, which
+ /// convert to `Entry` (e.g., the children of a node), into the queue of
+ /// the worker \f$ i \f$, as many `push( i , ... )`, but with the least
+ /// bound published once, at the end
+ /// \pre \f$ i < p \f$
+ template< std::forward_iterator It >
+ void pushAll( std::size_t i , It first , It last ) {
+  ADS_PRE( i < workers() );
+  Queue & q = f_w[ i ].q;
+  for( ; first != last ; ++first ) {
+   Entry e( *first );
+   if constexpr( Queue::bounded )
+    q.push( std::move( e.key ) , std::move( e.bound ) , std::move( e.item ) );
+   else
+    q.push( std::move( e.key ) , std::move( e.item ) );
+   }
+  publish( i );
+  }
+
+ /// pushes \f$ ( k , x ) \f$ from a thread that is not a worker (e.g., the
+ /// root of a search) into the queue of the worker 0, as the program may
+ /// do before the run (Lemma 24.25 of the manual)
+ /// \pre no worker runs
+ void seed( K k , T x )
+  requires( ! Queue::bounded )
+ {
+  push( 0 , std::move( k ) , std::move( x ) );
+  }
+
+ /// pushes \f$ ( k , b , x ) \f$ as `seed( k , x )` above
+ /// \pre no worker runs
+ void seed( K k , Bound b , T x )
+  requires Queue::bounded
+ {
+  push( 0 , std::move( k ) , std::move( b ) , std::move( x ) );
+  }
+
  /// the least bound of the pairs that the worker \f$ i \f$ holds, its offer
  /// not yet claimed included, nothing if it holds none [see
  /// `StealablePriorityQueue::minBound()`]
@@ -980,7 +1017,8 @@ class StealingFrontier
 
  /// the least key of the pairs that the worker \f$ i \f$ holds, its offer
  /// not yet claimed included, nothing if it holds none, for a frontier
- /// without bounds, whose bound is the key [see
+ /// without bounds: a key, not a bound, which stands for the bound in the
+ /// concept `WorkPool` [see
  /// `StealablePriorityQueue::minKey()`]; for the worker \f$ i \f$
  /// \pre \f$ i < p \f$
  [[nodiscard]] std::optional< K > minBound( std::size_t i ) const

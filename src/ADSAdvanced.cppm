@@ -315,6 +315,7 @@ using ADS::StealablePriorityQueue;
 using ADS::StealingFrontier;
 
 // concurrent/WorkPool.h
+using ADS::BatchWorkPool;
 using ADS::ChoosingWorkPool;
 using ADS::SharedWorkPool;
 using ADS::WorkPool;

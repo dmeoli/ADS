@@ -16,22 +16,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   locks, the seqlock of `detail::PublishedValue` written under the lock
   when V is trivially copyable but its atomic would take one, and a value
   under the lock otherwise (`incumbent_kind`), with a payload of any type
-  changed under the lock only when the value improves and read once the
-  workers have been joined, the value on a line of cache of its own and the
+  changed by the function of each offer that stores its value, under the
+  lock and right after the store (the stores of the atomic kind with a
+  payload are made under the lock too), so that the function sees every
+  value stored, once and in the order of the values, and read once the
+  workers have been joined; the value on a line of cache of its own and the
   lock and the payload from the next one; the test `incumbent` of
   `engineered_runtime`, the exports in the module `ads.advanced`, and
-  section 24.16, Algorithm 24.21 and Lemma 24.49 of the manual (the
+  section 24.16, Algorithm 24.21 and Lemma 24.49 of the manual, whose (ii)
+  states the order of the calls (the
   discussion and the exercises of chapter 24 renumbered 24.17 and 24.18)
-- the concepts `WorkPool` and `ChoosingWorkPool` of `concurrent/WorkPool.h`,
-  the pools of the open pairs of a parallel best-first search indexed by
-  the worker (`push( w , k , x )`, or `push( w , k , b , x )` with bounds,
-  `pop( w )`, `minBound( w )`, `size( w )`, `empty( w )`, `drain( w , f )`,
-  `leftovers( f )`, and `pop( w , choose )` as a capability), with the
-  termination left to the scheme, and `SharedWorkPool< Q >`, the adapter
-  by which a `MultiQueue` or a `LockFreePriorityQueue` models them through
-  a handle per worker; `StealingFrontier` models them by the members it
+- the concepts `WorkPool`, `ChoosingWorkPool` and `BatchWorkPool` of
+  `concurrent/WorkPool.h`, the pools of the open pairs of a parallel
+  best-first search indexed by the worker (`push( w , k , x )`, or `push(
+  w , k , b , x )` with bounds, `seed( k , x )` for a thread that is not a
+  worker, `pop( w )`, `minBound( w )`, the least key when the pairs have no
+  bound, `size( w )`, `empty( w )`, `drain( w , f )`, `leftovers( f )`, and
+  `pop( w , choose )` and `pushAll( w , first , last )` as capabilities),
+  with the termination left to the scheme, and `SharedWorkPool< Q >`, the
+  adapter by which a `MultiQueue` (whose `pushAll()` takes one lock for a
+  batch) or a `LockFreePriorityQueue` models them through a handle per
+  worker and one more for `seed()`, which one thread that is not a worker
+  may call at any time; `StealingFrontier` models them by the members it
   gains (`Key`, `Item`, `bounded`, `minBound( w )` without bounds, `size(
-  w )`, `empty( w )`), `StealablePriorityQueue::minKey()` and
+  w )`, `empty( w )`, `pushAll()`, which publishes the least bound once,
+  and `seed()`, into the queue of the worker 0 while no worker runs), `StealablePriorityQueue::minKey()` and
   `MultiQueue::minKey()` are added, and `detail::PublishedValue` moves to
   `concurrent/impl/PublishedValue.tpp`, with no interface changed; the
   test `work-pool` of `engineered_runtime`, which runs one search on the
