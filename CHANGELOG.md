@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The capabilities of the open lists of the incremental searches: a shift
+  policy, the last template parameter of `DaryHeap`, `IndexedDaryHeap` and
+  `BucketQueue` (its first key), `NoShift` by default, with which each is
+  the queue it was (the offset an empty member, the same layout), and
+  `ShiftKeys< Proj >` of the new header `priority/KeyShift.h`, with which the
+  queue stores each key less an offset, adds it to every key that it gives
+  (`top()`, `pop()`, `key()`, `topF()`, the events, a copy instead of a
+  reference where it gave one, and an optional instead of a pointer from
+  `secondTop()`) and moves it by `shift_all( delta )` in O(1), modeling
+  `shiftable_keys`, with `offset()`, and `Shifted< Key , K >` in the events
+  of the indexed heap and of the bucket queue when the keys shift;
+  `drop_if( pred )` on `DaryHeap` and `IndexedDaryHeap`, the items that a
+  predicate selects removed in O(n) by one pass and one construction of
+  Floyd, with their number, the indexed heap telling `Erased` for each id
+  removed after the whole change and then `Rebuilt` to an observer of
+  `Relocated`, and the concept `filterable`; `IndexedHeapPair` forwards the
+  shift policy to its two heaps, with `shiftKeys()`, `shiftBounds()`,
+  `shift_all()` and `drop_if( pred )` on the id, its key and its bound. The
+  test `heaps.open-list-shift-drop`, the shift and the pops against a heap
+  built on the keys shifted and `drop_if()` against a filter of the content,
+  with the events and the concepts, sections 9.4, 9.5 and 9.9, section 1.14,
+  section 1.15.1 and Tables 1.5, 1.8 and 1.9 of the manual
+
 - No allocation per batch in the steady state: a subject keeps from one
   batch to the next the engine of the runs of the rule (1.15), the vectors of
   its flush (the net events, the events of the kinds that an observer wants

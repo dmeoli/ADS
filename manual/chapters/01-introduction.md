@@ -1828,7 +1828,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation` | [1](01-introduction.md#ch-1) |
-| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
+| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `Chain`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
 | `interop/boost/Dijkstra.h` | interop | `UpdatableQueue` | [1](01-introduction.md#ch-1) |
@@ -1955,6 +1955,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `priority/HeapPriorityQueue.h` | base | `HeapPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/IndexedDaryHeap.h` | advanced | `IndexedDaryHeap` | [9](09-priority.md#ch-9) |
 | `priority/IndexedHeapPair.h` | advanced | `IndexedHeapPair` | [9](09-priority.md#ch-9) |
+| `priority/KeyShift.h` | advanced | `NoShift`, `ShiftKeys` | [9](09-priority.md#ch-9) |
 | `priority/LinkedHeapPriorityQueue.h` | advanced | `LinkedHeapPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/ListPriorityQueue.h` | base | `ListPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/LoserTree.h` | base | `LoserTree` | [9](09-priority.md#ch-9) |
@@ -3279,7 +3280,7 @@ be a pointer and the structure never emits `Relocated`) and
 `S::monotone`, the only direction in which its values move, by which an
 observer compiles out the path of the other direction. A structure that
 declares none of them gets the conservative answer. We remark that a concept
-whose members no structure of ADS has yet (at present `shiftable_keys< Q >`,
+whose members no structure of ADS has yet (at present
 the bulk insertions and erasures, `range_actionable< S , A >`,
 `snapshotable< S >`, `in_arcs< G >` and `stable_edge_ids< G >`) is defined
 all the same, since it is the name under which the
@@ -3305,9 +3306,17 @@ opt-in `nonmonotone_values< T >`, `ConcurrentCuckooTable` declares it: its
 lookups read each pair under the version of its region (a seqlock) or under
 its lock, and a value that holds a distance and a parent together is thus
 read whole even when the distance rises. The shift of all the keys in
-$O( 1 )$, on the contrary, needs an offset that every insertion and every
-read of a key would pay for, and we leave it to a wrapper that adds the
-offset outside the queue.
+$O( 1 )$ needs an offset that every insertion and every read of a key pays
+for; hence `shiftable_keys< Q >` is modeled by `DaryHeap`, `IndexedDaryHeap`,
+`BucketQueue` (by its first key) and `IndexedHeapPair` only with the shift
+policy `ShiftKeys` of `KeyShift.h`, by which the queue stores each key less an
+offset that `shift_all( delta )` moves, while with `NoShift`, their default,
+the offset is an empty member and the code is that of the plain queue. In turn,
+`filterable< Q >` asks `drop_if( pred )`, the removal of the items that a
+predicate selects in $O( n )$ time by one pass and one construction of the
+heap (a restriction of the open list of a search, at its next solve); the
+three heaps model it ([§9.4](09-priority.md#sec-9-4) and
+[§9.5](09-priority.md#sec-9-5)).
 
 A third kind is a property that a wrapper must pass on without knowing it,
 because a wrapper written today cannot list the properties of the structures
@@ -3417,6 +3426,7 @@ structure, $Q$ a queue, $T$ a table of nodes and $G$ a graph.
 | `addressable<Q>` | S | an `AddressablePriorityQueue` with `increase(h, p)` and `erase(h)` |
 | `observes_values<Q>` | S | `update(id)`, the key of an item read again from the table |
 | `batch_extract<Q>`, `shiftable_keys<Q>` | S | `extract(theta, out)`, `shift_all(delta)` |
+| `filterable<Q>` | S | `drop_if(pred)`, with the number of the items removed |
 | `monotone_extract<Q>`, `rekeyable<Q, F>` | S | a `PriorityQueue` with `rebase()`, `rekey(f)` |
 | `erasable<T>`, `epoch_clearable<T>` | S | `erase(k)`, the policy `T::Clear` with `epoch()` |
 | `undoable<S>`, `snapshotable<S>` | S | `rollback( s.checkpoint() )`, `snapshot()` |
@@ -3472,6 +3482,14 @@ which the first `Relocated` carries. Hence the events of an operation are,
 in order, the exchanges whose composition is the change of the vector, and
 their number is that of the levels walked, i.e., at most the height of the
 heap ([§9.4](09-priority.md#sec-9-4)), plus one. $\square$
+
+The lemma covers the operations of one item. `rekey( f )` and `drop_if( pred
+)`, which make the order of the whole heap again by the construction of
+Floyd, send `Rebuilt` to an observer that wants `Relocated` (the latter after
+the `Erased` of each id removed), and the observer then copies the vector
+again; with the shift policy `ShiftKeys<>` the events carry the keys as they
+are read, and `shift_all( delta )` sends `Shifted< Key , K >`, which moves the
+keys and none of the places ([§9.5](09-priority.md#sec-9-5)).
 
 The walk that emits is a second instance of the template of the walk, called
 only on the path on which someone wants `Relocated`. As in the other
@@ -3963,7 +3981,7 @@ queue).
 | Structure | Events | Sent by |
 |---|---|---|
 | `RadixHeap`, `DialQueue` | `Inserted( x , k )`, `Erased( x , k )`, `Cleared` | `push()`; `pop()`, `extract()` (and `extractBelow()` of the radix heap); `clear()` |
-| `BucketQueue` | `Inserted( x , f , g )`, `Erased( x , f , g )`, `Cleared` | `push()`; `pop()`, `popEntry()`, `extract()`; `clear()` |
+| `BucketQueue` | `Inserted( x , f , g )`, `Erased( x , f , g )`, `Cleared`, and with `ShiftKeys<>` `Shifted( delta )` | `push()`; `pop()`, `popEntry()`, `extract()`; `clear()`; `shift_all()` |
 | `DisjointSets` (`UnionFind`) | `Changed< Parent >( r , -1 , r' )`, `Rebuilt` | `merge()` that links the root $r$ under the root $r'$; `reset()` |
 | `LinkCutTree` | `Inserted( v , v , x )`, `Assigned( v , a , b )`, `Inserted( e , ( u , w ) )`, `Erased( e , ( u , w ) )` | `addNode()`; `setValue()`; `link()`; `cut()`, `cutParent()` |
 | `BTree`, `DenseHashMap` | `Inserted( k , k , v )`, `Assigned( k , a , b )`, `Erased( k , k , v )`, `Cleared`, `Rebuilt` | `insert()` of a new key (and `try_emplace()` of the map); `insert()` of a key that is there; `remove()`; `clear()`; `swap()` of the map |

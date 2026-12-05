@@ -17,26 +17,28 @@
 namespace ADS
 {
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline void BucketQueue< T , K , Tie , P >::push( const T & x , K f , K g )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline void BucketQueue< T , K , Tie , P , Sh >::push( const T & x , K f ,
+						       K g )
 {
+ ADS_PRE( ! shifts || ! ( f_off.lowered( f ) < K( 0 ) ) );
  if constexpr( heard< Ins > )
   if( f_sub.template live< Ins >() ) [[unlikely]] {
    if constexpr( Subject::dynamic )
     pushCold( x , f , g );
    else {
-    pushPlain( x , f , g );
+    pushPlain( x , f_off.lowered( f ) , g );
     f_sub.emit( Ins{ x , f , g } );
     f_sub.audit( *this );
     }
    return;
    }
- pushPlain( x , f , g );
+ pushPlain( x , f_off.lowered( f ) , g );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline void BucketQueue< T , K , Tie , P >::pushPlain( const T & x , K f ,
-						       K g )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline void BucketQueue< T , K , Tie , P , Sh >::pushPlain( const T & x , K f ,
+							K g )
 {
  ADS_PRE( ( f >= 0 ) && ( g >= 0 ) );
  // the keys in 64 bits, which hold every K, and not in a std::size_t,
@@ -72,8 +74,8 @@ inline void BucketQueue< T , K , Tie , P >::pushPlain( const T & x , K f ,
  ADS_INVARIANT( counted() && ordered( l ) );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline auto BucketQueue< T , K , Tie , P >::cell( const T & x ) -> Index
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline auto BucketQueue< T , K , Tie , P , Sh >::cell( const T & x ) -> Index
 {
  if( f_free != NIL ) {  // the cell freed last
   const Index c = f_free;
@@ -87,8 +89,9 @@ inline auto BucketQueue< T , K , Tie , P >::cell( const T & x ) -> Index
  return( Index( f_cells.size() - 1 ) );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-bool BucketQueue< T , K , Tie , P >::pushRun( Layer & l , const T & x , K g )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+bool BucketQueue< T , K , Tie , P , Sh >::pushRun( Layer & l , const T & x ,
+						   K g )
 {
  if( ( l.runs != NIL ) && ( f_runs[ l.runs ].size() == R ) ) {
   densify( l );  // one run too many: dense
@@ -117,8 +120,8 @@ bool BucketQueue< T , K , Tie , P >::pushRun( Layer & l , const T & x , K g )
  return( true );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-auto BucketQueue< T , K , Tie , P >::run( Runs & v , K g ) -> Index &
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+auto BucketQueue< T , K , Tie , P , Sh >::run( Runs & v , K g ) -> Index &
 {
  // the runs by increasing g, or by decreasing g if the least comes first,
  // so that the last run is the top
@@ -143,8 +146,8 @@ auto BucketQueue< T , K , Tie , P >::run( Runs & v , K g ) -> Index &
  return( v.insert( it , Run{ g , NIL } )->head );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-void BucketQueue< T , K , Tie , P >::densify( Layer & l )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::densify( Layer & l )
 {
  const Runs & v = f_runs[ l.runs ];
  const auto G = std::uint64_t( Tie::least ? v.front().g : v.back().g );
@@ -159,16 +162,16 @@ void BucketQueue< T , K , Tie , P >::densify( Layer & l )
  release( l );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-void BucketQueue< T , K , Tie , P >::release( Layer & l )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::release( Layer & l )
 {
  f_runs[ l.runs ].clear();     // kept for the next layer
  f_spare.push_back( l.runs );  // within its capacity
  l.runs = NIL;
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline bool BucketQueue< T , K , Tie , P >::inRuns( const Layer & l )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline bool BucketQueue< T , K , Tie , P , Sh >::inRuns( const Layer & l )
 {
  // the dense lists first if the least g comes first, the runs otherwise
  if constexpr( Tie::least )
@@ -177,20 +180,20 @@ inline bool BucketQueue< T , K , Tie , P >::inRuns( const Layer & l )
   return( l.runs != NIL );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline auto BucketQueue< T , K , Tie , P >::top( Layer & l ) -> Index &
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline auto BucketQueue< T , K , Tie , P , Sh >::top( Layer & l ) -> Index &
 {
  return( inRuns( l ) ? f_runs[ l.runs ].back().head : l.head( l.topG ) );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline K BucketQueue< T , K , Tie , P >::topKey( const Layer & l ) const
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline K BucketQueue< T , K , Tie , P , Sh >::topKey( const Layer & l ) const
 {
  return( inRuns( l ) ? f_runs[ l.runs ].back().g : K( l.topG ) );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline auto BucketQueue< T , K , Tie , P >::front( void ) -> Layer &
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline auto BucketQueue< T , K , Tie , P , Sh >::front( void ) -> Layer &
 {
  ADS_PRE( f_size > 0 );
  while( f_layers[ f_minF ].count == 0 )  // forward to the least f
@@ -206,41 +209,42 @@ inline auto BucketQueue< T , K , Tie , P >::front( void ) -> Layer &
  return( l );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline const T & BucketQueue< T , K , Tie , P >::top( void )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline const T & BucketQueue< T , K , Tie , P , Sh >::top( void )
 {
  return( f_cells[ top( front() ) ].item );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline K BucketQueue< T , K , Tie , P >::topF( void )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline K BucketQueue< T , K , Tie , P , Sh >::topF( void )
 {
  front();
- return( K( f_minF ) );
+ return( f_off.raised( K( f_minF ) ) );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-auto BucketQueue< T , K , Tie , P >::popEntry( void ) -> Entry
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+auto BucketQueue< T , K , Tie , P , Sh >::popEntry( void ) -> Entry
 {
- const K g = topKey( front() ) , f = K( f_minF );
+ const K g = topKey( front() ) , f = f_off.raised( K( f_minF ) );
  return( Entry{ pop() , f , g } );  // front() is now O( 1 )
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-auto BucketQueue< T , K , Tie , P >::topEntry( void ) -> TopEntry
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+auto BucketQueue< T , K , Tie , P , Sh >::topEntry( void ) -> TopEntry
 {
  Layer & l = front();
- return( TopEntry{ f_cells[ top( l ) ].item , K( f_minF ) , topKey( l ) } );
+ return( TopEntry{ f_cells[ top( l ) ].item , f_off.raised( K( f_minF ) ) ,
+		    topKey( l ) } );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline K BucketQueue< T , K , Tie , P >::topG( void )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline K BucketQueue< T , K , Tie , P , Sh >::topG( void )
 {
  return( topKey( front() ) );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline T BucketQueue< T , K , Tie , P >::pop( void )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline T BucketQueue< T , K , Tie , P , Sh >::pop( void )
 {
  if constexpr( heard< Era > )
   if( f_sub.template live< Era >() ) [[unlikely]] {
@@ -258,8 +262,8 @@ inline T BucketQueue< T , K , Tie , P >::pop( void )
  return( popPlain() );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline T BucketQueue< T , K , Tie , P >::popPlain( void )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline T BucketQueue< T , K , Tie , P , Sh >::popPlain( void )
 {
  Layer & l = front();
  if( inRuns( l ) )  // from the last run
@@ -270,8 +274,8 @@ inline T BucketQueue< T , K , Tie , P >::popPlain( void )
  return( x );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-T BucketQueue< T , K , Tie , P >::popRun( Layer & l )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+T BucketQueue< T , K , Tie , P , Sh >::popRun( Layer & l )
 {
  Runs & v = f_runs[ l.runs ];
  T x = take( v.back().head );
@@ -285,8 +289,8 @@ T BucketQueue< T , K , Tie , P >::popRun( Layer & l )
  return( x );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline T BucketQueue< T , K , Tie , P >::take( Index & h )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline T BucketQueue< T , K , Tie , P , Sh >::take( Index & h )
 {
  const Index c = h;
  h = f_cells[ c ].next;
@@ -297,8 +301,8 @@ inline T BucketQueue< T , K , Tie , P >::take( Index & h )
  return( x );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-inline void BucketQueue< T , K , Tie , P >::taken( Layer & l )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+inline void BucketQueue< T , K , Tie , P , Sh >::taken( Layer & l )
 {
  if( --l.count == 0 ) {  // free the heads of large g
   if( ! l.big.empty() )
@@ -307,20 +311,20 @@ inline void BucketQueue< T , K , Tie , P >::taken( Layer & l )
   }
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-bool BucketQueue< T , K , Tie , P >::empty( void ) const
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+bool BucketQueue< T , K , Tie , P , Sh >::empty( void ) const
 {
  return( f_size == 0 );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-std::size_t BucketQueue< T , K , Tie , P >::size( void ) const
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+std::size_t BucketQueue< T , K , Tie , P , Sh >::size( void ) const
 {
  return( f_size );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-void BucketQueue< T , K , Tie , P >::clear( void )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::clear( void )
 {
  std::vector< Layer >().swap( f_layers );
  std::vector< Cell >().swap( f_cells );
@@ -329,6 +333,7 @@ void BucketQueue< T , K , Tie , P >::clear( void )
  f_free = NIL;
  f_minF = 0;
  f_size = 0;
+ f_off.reset();
  if constexpr( heard< mod::Cleared > )
   if( f_sub.template live< mod::Cleared >() ) {
    f_sub.emit( mod::Cleared{} );
@@ -336,9 +341,9 @@ void BucketQueue< T , K , Tie , P >::clear( void )
    }
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
 template< class F >
-void BucketQueue< T , K , Tie , P >::prefetch( std::size_t d , F && f )
+void BucketQueue< T , K , Tie , P , Sh >::prefetch( std::size_t d , F && f )
 {
  if( f_size == 0 )
   return;
@@ -350,8 +355,8 @@ void BucketQueue< T , K , Tie , P >::prefetch( std::size_t d , F && f )
   }
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-void BucketQueue< T , K , Tie , P >::prefetch( std::size_t d )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::prefetch( std::size_t d )
 {
  if( f_size == 0 )
   return;
@@ -366,8 +371,8 @@ void BucketQueue< T , K , Tie , P >::prefetch( std::size_t d )
   }
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-std::size_t BucketQueue< T , K , Tie , P >::bytes( void ) const
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+std::size_t BucketQueue< T , K , Tie , P , Sh >::bytes( void ) const
 {
  std::size_t b = f_layers.capacity() * sizeof( Layer ) +
 		 f_cells.capacity() * sizeof( Cell ) +
@@ -380,24 +385,24 @@ std::size_t BucketQueue< T , K , Tie , P >::bytes( void ) const
  return( b );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-void BucketQueue< T , K , Tie , P >::extract( K theta ,
-					      std::vector< T > & out )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::extract( K theta ,
+					       std::vector< T > & out )
 {
  while( ( f_size > 0 ) && ( topF() <= theta ) )
   out.push_back( pop() );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-void BucketQueue< T , K , Tie , P >::pushCold( const T & x , K f , K g )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::pushCold( const T & x , K f , K g )
 {
- pushPlain( x , f , g );
+ pushPlain( x , f_off.lowered( f ) , g );
  f_sub.emit( Ins{ x , f , g } );
  f_sub.audit( *this );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-T BucketQueue< T , K , Tie , P >::popCold( void )
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+T BucketQueue< T , K , Tie , P , Sh >::popCold( void )
 {
  const TopEntry t = topEntry();
  const Era e{ t.item , t.f , t.g };
@@ -407,8 +412,20 @@ T BucketQueue< T , K , Tie , P >::popCold( void )
  return( x );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-bool BucketQueue< T , K , Tie , P >::counted( void ) const
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::shift_all( const Offset & delta )
+ requires shifts
+{
+ f_off.off = K( f_off.off + delta );
+ if constexpr( heard< mod::Shifted< mod::Key , K > > )
+  if( f_sub.template live< mod::Shifted< mod::Key , K > >() ) {
+   f_sub.emit( mod::Shifted< mod::Key , K >{ delta } );
+   f_sub.audit( *this );
+   }
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+bool BucketQueue< T , K , Tie , P , Sh >::counted( void ) const
 {
  std::size_t n = 0;
  for( const Layer & l : f_layers )
@@ -416,8 +433,8 @@ bool BucketQueue< T , K , Tie , P >::counted( void ) const
  return( n == f_size );
  }
 
-template< class T , std::integral K , BucketTie Tie , class P >
-bool BucketQueue< T , K , Tie , P >::ordered( const Layer & l ) const
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+bool BucketQueue< T , K , Tie , P , Sh >::ordered( const Layer & l ) const
 {
  if( l.runs == NIL )
   return( true );

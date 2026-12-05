@@ -621,11 +621,37 @@ concept batch_extract = requires( Q & q , const priority_t< Q > & theta ,
  };
 
 /// `shift_all( delta )`, every key moved by \f$ \delta \f$ in
-/// \f$ O( 1 ) \f$ (D* Lite, Generalized Adaptive A*)
+/// \f$ O( 1 ) \f$ (D* Lite, Generalized Adaptive A*; `DaryHeap`,
+/// `IndexedDaryHeap`, `BucketQueue`, by its first key, and `IndexedHeapPair`
+/// with the shift policy `ShiftKeys` of `KeyShift.h`)
 template< class Q >
 concept shiftable_keys =
   requires( Q & q , const priority_t< Q > & d )
 { q.shift_all( d ); };
+
+/// \cond
+namespace detail
+{
+
+/// a predicate on anything, for `filterable`
+struct any_pred
+{
+ template< class... X >
+ bool operator()( const X &... ) const;
+ };
+
+}  // end( namespace detail )
+/// \endcond
+
+/// `drop_if( pred )`, the items for which the predicate holds removed in
+/// \f$ O( n ) \f$ by one pass and one construction of the heap, with the
+/// number removed (a restriction of the open list of a search at its next
+/// solve; `DaryHeap`, `IndexedDaryHeap` and `IndexedHeapPair`)
+template< class Q >
+concept filterable = requires( Q & q , detail::any_pred p )
+{
+ { q.drop_if( p ) } -> std::convertible_to< std::size_t >;
+ };
 
 /// a queue whose extractions never decrease, with `rebase()`, which lets
 /// the next episode start below the last key extracted (the radix and Dial

@@ -675,6 +675,7 @@ heaps  pairing-heap          pairing heap a due passate e ausiliario
 heaps  bucket-queue-prefetch prefetch, bytes e cellBytes della coda a bucket
 heaps  working-set-heap      heap con il limite del working set
 heaps  working-set-bound     confronti per giro, working set contro heap d-ario
+heaps  open-list-shift-drop  shift_all e drop_if degli heap e della coda a bucket
 hashing  dense-hash-map        mappa hash a vettore denso e indice
 hashing  flat-try-emplace      try_emplace delle mappe piatte
 

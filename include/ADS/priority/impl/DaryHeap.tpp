@@ -20,15 +20,21 @@
 namespace ADS
 {
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-DaryHeap< T , Better , D , BottomUp , A >::DaryHeap( Better better ,
-						 const A & alloc )
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+DaryHeap< T , Better , D , BottomUp , A , Sh >::DaryHeap( Better better ,
+						     const A & alloc )
     : f_A( alloc ) , f_better( std::move( better ) )
 { }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-inline void DaryHeap< T , Better , D , BottomUp , A >::push( const T & x )
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+inline void DaryHeap< T , Better , D , BottomUp , A , Sh >::push( const T & x )
 {
+ if constexpr( shifts ) {
+  push( T( x ) );  // the key lowered there
+  return;
+  }
  const std::size_t i = f_A.size();
  const std::size_t p = i > 0 ? ( i - 1 ) / D : 0;
  if( ( i == 0 ) || ! f_better( x , f_A[ p ] ) )
@@ -43,9 +49,12 @@ inline void DaryHeap< T , Better , D , BottomUp , A >::push( const T & x )
  ADS_INVARIANT( ordered() );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-inline void DaryHeap< T , Better , D , BottomUp , A >::push( T && x )
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+inline void DaryHeap< T , Better , D , BottomUp , A , Sh >::push( T && x )
 {
+ if constexpr( shifts )
+  f_off.lower( x );  // the key stored less the offset
  const std::size_t i = f_A.size();
  const std::size_t p = i > 0 ? ( i - 1 ) / D : 0;
  if( ( i == 0 ) || ! f_better( x , f_A[ p ] ) )
@@ -59,22 +68,29 @@ inline void DaryHeap< T , Better , D , BottomUp , A >::push( T && x )
  ADS_INVARIANT( ordered() );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-inline void DaryHeap< T , Better , D , BottomUp , A >::room( void )
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+inline void DaryHeap< T , Better , D , BottomUp , A , Sh >::room( void )
 {
  if( f_A.size() == f_A.capacity() )
   f_A.reserve( f_A.size() > 0 ? 2 * f_A.size() : 1 );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-inline const T & DaryHeap< T , Better , D , BottomUp , A >::top( void ) const
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+inline typename DaryHeap< T , Better , D , BottomUp , A , Sh >::Read
+DaryHeap< T , Better , D , BottomUp , A , Sh >::top( void ) const
 {
  ADS_PRE( ! f_A.empty() );
- return( f_A.front() );
+ if constexpr( shifts )
+  return( f_off.raised( f_A.front() ) );
+ else
+  return( f_A.front() );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-inline T DaryHeap< T , Better , D , BottomUp , A >::pop( void )
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+inline T DaryHeap< T , Better , D , BottomUp , A , Sh >::pop( void )
 {
  ADS_PRE( ! f_A.empty() );
  T x = std::move( f_A.front() );
@@ -87,11 +103,13 @@ inline T DaryHeap< T , Better , D , BottomUp , A >::pop( void )
    down( 0 , std::move( y ) );
   }
  ADS_INVARIANT( ordered() );
+ f_off.raise( x );
  return( x );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-inline void DaryHeap< T , Better , D , BottomUp , A >::bottomUp( T x )
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+inline void DaryHeap< T , Better , D , BottomUp , A , Sh >::bottomUp( T x )
 {
  const std::size_t n = f_A.size();
  std::size_t i = 0;
@@ -106,8 +124,9 @@ inline void DaryHeap< T , Better , D , BottomUp , A >::bottomUp( T x )
  up( i , std::move( x ) );  // and x up from there
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-T DaryHeap< T , Better , D , BottomUp , A >::erase( std::size_t i )
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+T DaryHeap< T , Better , D , BottomUp , A , Sh >::erase( std::size_t i )
 {
  ADS_PRE( i < f_A.size() );
  T r = std::move( f_A[ i ] );
@@ -120,25 +139,37 @@ T DaryHeap< T , Better , D , BottomUp , A >::erase( std::size_t i )
    down( i , std::move( x ) );
   }
  ADS_INVARIANT( ordered() );
+ f_off.raise( r );
  return( r );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-const T * DaryHeap< T , Better , D , BottomUp , A >::secondTop( void ) const
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+std::conditional_t< DaryHeap< T , Better , D , BottomUp , A , Sh >::shifts ,
+		    std::optional< T > , const T * >
+DaryHeap< T , Better , D , BottomUp , A , Sh >::secondTop( void ) const
 {
  const std::size_t n = f_A.size();
- if( n < 2 )
-  return( nullptr );
+ if( n < 2 ) {
+  if constexpr( shifts )
+   return( std::nullopt );
+  else
+   return( nullptr );
+  }
  std::size_t b = 1;
  for( std::size_t k = 2 ; ( k <= D ) && ( k < n ) ; ++k )
   if( f_better( f_A[ k ] , f_A[ b ] ) )
    b = k;
- return( &f_A[ b ] );
+ if constexpr( shifts )
+  return( f_off.raised( f_A[ b ] ) );
+ else
+  return( &f_A[ b ] );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
 std::vector< T >
-DaryHeap< T , Better , D , BottomUp , A >::smallest( std::size_t k ) const
+DaryHeap< T , Better , D , BottomUp , A , Sh >::smallest( std::size_t k ) const
 {
  std::vector< T > S;
  const std::size_t n = f_A.size();
@@ -160,52 +191,100 @@ DaryHeap< T , Better , D , BottomUp , A >::smallest( std::size_t k ) const
    std::push_heap( Q.begin() , Q.end() , worse );
    }
   }
+ if constexpr( shifts )
+  for( T & x : S )
+   f_off.raise( x );
  return( S );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-bool DaryHeap< T , Better , D , BottomUp , A >::empty( void ) const
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+bool DaryHeap< T , Better , D , BottomUp , A , Sh >::empty( void ) const
 {
  return( f_A.empty() );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-std::size_t DaryHeap< T , Better , D , BottomUp , A >::size( void ) const
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+std::size_t DaryHeap< T , Better , D , BottomUp , A , Sh >::size( void ) const
 {
  return( f_A.size() );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-void DaryHeap< T , Better , D , BottomUp , A >::reserve( std::size_t n )
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+void DaryHeap< T , Better , D , BottomUp , A , Sh >::reserve( std::size_t n )
 {
  f_A.reserve( n );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-void DaryHeap< T , Better , D , BottomUp , A >::clear( void )
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+void DaryHeap< T , Better , D , BottomUp , A , Sh >::clear( void )
 {
  f_A.clear();
+ f_off.reset();
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
 template< std::input_iterator I , std::sentinel_for< I > S >
-void DaryHeap< T , Better , D , BottomUp , A >::assign( I first , S last )
+void DaryHeap< T , Better , D , BottomUp , A , Sh >::assign( I first , S last )
 {
  detail::AllocVector< A , T > B( f_A.get_allocator() );
  for( ; first != last ; ++first )
   B.push_back( *first );
  f_A.swap( B );  // nothing thrown from here on
+ f_off.reset();  // the keys stored as they are
+ heapify();
+ ADS_INVARIANT( ordered() );
+ }
+
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+void DaryHeap< T , Better , D , BottomUp , A , Sh >::heapify( void )
+{
  const std::size_t n = f_A.size();
  if( n > 1 )
   for( std::size_t i = ( n - 2 ) / D + 1 ; i-- > 0 ; ) {
    T x = std::move( f_A[ i ] );
    down( i , std::move( x ) );
    }
- ADS_INVARIANT( ordered() );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-inline void DaryHeap< T , Better , D , BottomUp , A >::up( std::size_t i ,
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+template< class P >
+std::size_t DaryHeap< T , Better , D , BottomUp , A , Sh >::drop_if( P pred )
+{
+ const std::size_t n = f_A.size();
+ std::size_t w = 0;
+ for( std::size_t i = 0 ; i < n ; ++i ) {
+  bool drop;
+  if constexpr( shifts ) {
+   const T y = f_off.raised( f_A[ i ] );
+   drop = bool( pred( y ) );
+   }
+  else
+   drop = bool( pred( std::as_const( f_A[ i ] ) ) );
+  if( ! drop ) {
+   if( w != i )
+    f_A[ w ] = std::move( f_A[ i ] );
+   ++w;
+   }
+  }
+ const std::size_t r = n - w;
+ if( r > 0 ) {
+  f_A.erase( f_A.begin() + std::ptrdiff_t( w ) , f_A.end() );
+  heapify();
+  }
+ ADS_INVARIANT( ordered() );
+ return( r );
+ }
+
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+inline void DaryHeap< T , Better , D , BottomUp , A , Sh >::up( std::size_t i ,
 							   T x )
 {
  while( i > 0 ) {
@@ -218,8 +297,10 @@ inline void DaryHeap< T , Better , D , BottomUp , A >::up( std::size_t i ,
  f_A[ i ] = std::move( x );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-inline void DaryHeap< T , Better , D , BottomUp , A >::down( std::size_t i ,
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+inline void DaryHeap< T , Better , D , BottomUp , A ,
+		      Sh >::down( std::size_t i ,
 							     T x )
 {
  const std::size_t n = f_A.size();
@@ -236,10 +317,11 @@ inline void DaryHeap< T , Better , D , BottomUp , A >::down( std::size_t i ,
  f_A[ i ] = std::move( x );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
 inline std::size_t
-DaryHeap< T , Better , D , BottomUp , A >::best( std::size_t c ,
-					     std::size_t n ) const
+DaryHeap< T , Better , D , BottomUp , A , Sh >::best( std::size_t c ,
+						 std::size_t n ) const
 {
  std::size_t b = c;
  if( c + D <= n ) [[likely]]  // D children: a sequence of D - 1 selects
@@ -253,8 +335,9 @@ DaryHeap< T , Better , D , BottomUp , A >::best( std::size_t c ,
  return( b );
  }
 
-template< class T , class Better , unsigned D , bool BottomUp , class A >
-bool DaryHeap< T , Better , D , BottomUp , A >::ordered( void ) const
+template< class T , class Better , unsigned D , bool BottomUp , class A ,
+	  class Sh >
+bool DaryHeap< T , Better , D , BottomUp , A , Sh >::ordered( void ) const
 {
  const std::size_t n = f_A.size();
  if( n > 1024 ) {  // the root and the last item

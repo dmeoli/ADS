@@ -159,6 +159,7 @@
 #include "ADS/priority/DialQueue.h"
 #include "ADS/priority/IndexedDaryHeap.h"
 #include "ADS/priority/IndexedHeapPair.h"
+#include "ADS/priority/KeyShift.h"
 #include "ADS/priority/LinkedHeapPriorityQueue.h"
 #include "ADS/priority/MinMaxHeap.h"
 #include "ADS/priority/MultiwayMerge.h"

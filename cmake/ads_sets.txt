@@ -352,6 +352,7 @@ priority/FibonacciHeapPriorityQueue.h base
 priority/HeapPriorityQueue.h          base     the heap of section 10.1
 priority/IndexedDaryHeap.h            advanced
 priority/IndexedHeapPair.h            advanced
+priority/KeyShift.h                   advanced
 priority/LinkedHeapPriorityQueue.h    advanced
 priority/ListPriorityQueue.h          base
 priority/LoserTree.h                  base     TAOCP 5.4.1

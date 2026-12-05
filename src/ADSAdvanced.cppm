@@ -65,6 +65,7 @@ using ADS::epoch_clearable;
 using ADS::erasable;
 using ADS::event_set;
 using ADS::event_set_t;
+using ADS::filterable;
 using ADS::forwarding_query;
 using ADS::forwarding_query_tag;
 using ADS::in_arcs;
@@ -741,6 +742,10 @@ using ADS::TableHeap;
 
 // priority/IndexedHeapPair.h
 using ADS::IndexedHeapPair;
+
+// priority/KeyShift.h
+using ADS::NoShift;
+using ADS::ShiftKeys;
 
 // priority/LinkedHeapPriorityQueue.h
 using ADS::LinkedHeapPriorityQueue;
