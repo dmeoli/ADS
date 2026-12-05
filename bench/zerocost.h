@@ -65,6 +65,7 @@
 #endif
 
 #include "ADS/dictionary/DenseHashMap.h"
+#include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/dictionary/PointerTable.h"
 #include "ADS/intractable/BranchAndBound.h"
 #include "ADS/mfset/UnionFind.h"
@@ -73,6 +74,7 @@
 #include "ADS/priority/IndexedDaryHeap.h"
 #include "ADS/priority/RadixHeap.h"
 #include "ADS/tree/BTree.h"
+#include "ADS/tree/BTreeMap.h"
 #include "ADS/tree/LinkCutTree.h"
 
 #if defined( ZC_POLICIES ) && ! defined( ZC_BEFORE ) &&                       \
@@ -101,6 +103,8 @@ using Dial = ADS::DialQueue< int >;
 using Bucket = ADS::BucketQueue< int >;
 using BT = ADS::BTree< int , long long >;
 using DMap = ADS::DenseHashMap< int , long long >;
+using BTM = ADS::BTreeMap< int , long long >;
+using FHT = ADS::FlatHashTable< int , long long >;
 using LCT = ADS::LinkCutTree<>;
 
 /// a node of a search, for PointerTable
@@ -288,6 +292,17 @@ struct HeapExcluding
  long long n = 0;
  void on( const ADS::mod::Cleared & ) noexcept { ++n; }
  };
+
+/// the maps of the check with an observer that wants only their clearing,
+/// so that an insertion and a removal must be the code of the default map
+using BTMExcl = ADS::BTreeMap<
+  int , long long , std::less< int > , 512 , false ,
+  ADS::HugePageAllocator< std::pair< const int , long long > > ,
+  ADS::Static< HeapExcluding > >;
+using FHTExcl = ADS::FlatHashTable<
+  int , long long , ADS::DefaultHash< int > , std::equal_to< int > ,
+  std::allocator< std::pair< const int , long long > > ,
+  ADS::Static< HeapExcluding > >;
 
 /// an observer of the heap that counts the keys that decrease
 struct HeapCountDecreases

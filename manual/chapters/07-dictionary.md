@@ -1857,8 +1857,13 @@ We declare `FlatHashTable` as follows, with an example of use.
 // declarations of <ADS/dictionary/FlatHashTable.h>
 template< class K , class V , class H = DefaultHash< K > ,
           class Eq = std::equal_to< K > ,
-          class A = std::allocator< std::pair< const K , V > > >
-class FlatHashTable
+          class A = std::allocator< std::pair< const K , V > > ,
+          class Policy = NoObservers >
+class FlatHashTable;
+template< class K , class V , class H , class Eq , class A >
+class FlatHashTable< K , V , H , Eq , A , NoObservers >
+    : private detail::AllocHolder<
+        std::conditional_t< ADS_FLATHASH_BOOST , std::allocator< char > , A > >
 {
  public:
  using Key = K;
@@ -1906,6 +1911,24 @@ if( double * p = F.find( 7 ) )
  *p += 1;                            // 1.5, in place
 const bool there = F.contains( 8 );  // false
 ```
+
+The sixth parameter of `FlatHashTable` is a subject policy of
+[§1.13](01-introduction.md#sec-1-13), `NoObservers` by default, with which the
+table is the one above, a partial specialization with no subject, so that its
+code and its layout are those of a table with no events. The table with
+another policy is defined by `Modification.h`, which the table with no
+observers cannot include (the subjects keep their own tables of this kind). It
+derives from the table with no observers, as a protected base, and calls its
+operations after the tests `listened` and `live`: `insert()` sends `Inserted`
+for a new key and `Assigned` for a key that is there, `try_emplace()` sends
+`Inserted` with the value built (and asks `prepare()` after building it,
+removing it again on a refusal), `remove()` and `erase()` send `Erased`,
+`clear()` sends `Cleared` and `swap()` sends `Rebuilt`, each after its change,
+while its copies follow [Proposition 1.1](01-introduction.md#prop-1-1). Its
+`find()` and `forEach()` give constant values, so that no change goes untold.
+The insertion and the removal of a table whose static observer wants only
+`Cleared` are compared byte for byte with those of the table with no
+observers by `bench/zerocost.py`.
 
 **Backend of Boost.** With `ADS_FLATHASH_BOOST` defined to 1 (and
 `ADS_WITH_BOOST`, which the option of CMake of the same name defines whenever

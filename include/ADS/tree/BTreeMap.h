@@ -92,6 +92,12 @@
  * standard [see `AllocatorAware.h`]; a swap and a move exchange the pools
  * with their allocators.
  *
+ * The last parameter is a subject policy [see `Modification.h`],
+ * `NoObservers` by default, with which the map is the one above, with no
+ * subject and no code for one; with another policy the map derives from
+ * that one and tells its changes (`Inserted`, `Assigned`, `Erased`,
+ * `Cleared`, `Rebuilt`) after each of them.
+ *
  * The contracts [see `Contract.h`]: after `insert()` the key is there and
  * after `remove()` it is not; `build()` needs strictly increasing keys, an
  * audit; the invariant is the order of the keys in the tree and their
@@ -134,6 +140,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
+#include "ADS/Modification.h"
 #include "ADS/Portable.h"
 #include "ADS/memory/AllocatorAware.h"
 #include "ADS/memory/HugePageAllocator.h"
@@ -169,13 +176,21 @@ namespace ADS
 
 /// an ordered map on a B+-tree of nodes of \f$ B \f$ bytes, by the order
 /// `less()`, with the counts of the pairs below each child if `R` (the
-/// ranks)
+/// ranks), whose changes are told through the subject policy `Policy`
+/// [see `Modification.h`]: with `NoObservers`, the default, the map below,
+/// which has no subject; with another policy, the map that tells them
 template< class K , class V , class Less = std::less< K > ,
 	  std::size_t B = 512 ,
 	  bool R = false ,
-	  class A = HugePageAllocator< std::pair< const K , V > > >
+	  class A = HugePageAllocator< std::pair< const K , V > > ,
+	  class Policy = NoObservers >
  requires std::default_initializable< K > && std::default_initializable< V >
-class BTreeMap
+class BTreeMap;
+
+/// the ordered map with no observers
+template< class K , class V , class Less , std::size_t B , bool R , class A >
+ requires std::default_initializable< K > && std::default_initializable< V >
+class BTreeMap< K , V , Less , B , R , A , NoObservers >
 {
  /// whether the allocators are all equal and need not be copied, as
  /// `HugePageAllocator`
@@ -862,6 +877,228 @@ class BTreeMap
   std::uint32_t f_c = 0;           ///< the child of the parent
 
   };  // end( class const_iterator )
+
+ };  // end( class BTreeMap )
+
+/*--------------------------------------------------------------------------*/
+/*---------------------- CLASS BTreeMap WITH OBSERVERS ---------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the ordered map that tells its changes through `Policy`, on the map with
+/// no observers, whose code its operations call: `Inserted( k , k , v )` by
+/// `insert()` of a new key, `Assigned( k , a , b )` by `insert()` of a key
+/// that is there, `Erased( k , k , v )` by `remove()` and `erase()`,
+/// `Cleared` by `clear()` and `Rebuilt` by `build()` and `swap()` (and by
+/// the rule of `mod::SubjectMember` for an assignment and the source of a
+/// move), each after its change, `prepare()` of the observers before it; a
+/// value is changed through `insert()` alone, `find()` giving a constant
+/// value, so that no change goes untold. The map with no observers is a
+/// protected base, so that its operations cannot be called on the map that
+/// tells its changes
+template< class K , class V , class Less , std::size_t B , bool R , class A ,
+	  class Policy >
+ requires std::default_initializable< K > && std::default_initializable< V >
+class BTreeMap
+    : protected BTreeMap< K , V , Less , B , R , A , NoObservers > ,
+      public mod::Observed< BTreeMap< K , V , Less , B , R , A , Policy > >
+{
+ /// the map with no observers
+ using Base = BTreeMap< K , V , Less , B , R , A , NoObservers >;
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// a key inserted, with its value (the key its handle)
+ using Inserted = mod::Inserted< K , K , V >;
+ /// a key erased, with its value
+ using Erased = mod::Erased< K , K , V >;
+ /// the value of a key changed
+ using Assigned = mod::Assigned< K , V >;
+ /// the events
+ using modifications =
+   mod::list< Inserted , Erased , Assigned , mod::Cleared , mod::Rebuilt >;
+ /// the subject
+ using Subject = typename Policy::template bind< modifications , BTreeMap >;
+
+ using typename Base::Key;
+ using typename Base::Value;
+ using typename Base::const_iterator;
+ using typename Base::value_type;
+ using typename Base::key_type;
+ using typename Base::mapped_type;
+ using typename Base::size_type;
+ using typename Base::difference_type;
+ using typename Base::reference;
+ using typename Base::const_reference;
+ using typename Base::iterator;
+ using typename Base::allocator_type;
+ using Base::L;
+ using Base::I;
+
+ /// the empty map, with no observer
+ explicit BTreeMap( Less less = Less() ) : Base( std::move( less ) ) { }
+
+ /// the empty map, its nodes from `alloc`, with no observer
+ BTreeMap( Less less , const A & alloc )
+     : Base( std::move( less ) , alloc ) { }
+
+ /// the empty map, its nodes from `alloc`, with no observer
+ explicit BTreeMap( const A & alloc ) : Base( alloc ) { }
+
+ /// the empty map with the static observers `o...`
+ template< class... O >
+  requires( ( sizeof...( O ) > 0 ) &&
+	    ( ! std::is_convertible_v< O & , const Less & > && ... ) &&
+	    ( ! std::is_convertible_v< O & , const A & > && ... ) &&
+	    ( ! std::is_base_of_v< Base , std::remove_cv_t< O > > && ... ) )
+ explicit BTreeMap( O &... o ) : Base() , f_sub( o... ) { }
+
+ /// the empty map, by `less`, its nodes from `alloc`, with the static
+ /// observers `o...`
+ template< class... O >
+  requires( sizeof...( O ) > 0 )
+ BTreeMap( Less less , const A & alloc , O &... o )
+     : Base( std::move( less ) , alloc ) , f_sub( o... ) { }
+
+ /// a copy of the pairs of o, its nodes from `alloc`, with no observer
+ BTreeMap( const BTreeMap & o , const A & alloc ) : Base( o , alloc ) { }
+
+ /// the pairs of o, its nodes from `alloc`, with no observer; those of o
+ /// told `Rebuilt` if it may have been emptied
+ BTreeMap( BTreeMap && o , const A & alloc )
+     : Base( std::move( o ) , alloc ) {
+  o.tellRebuilt();
+  }
+
+ // the copies, the moves and the assignments: those of the map with no
+ // observers, then the rule of mod::SubjectMember
+
+/*--------------------------------------------------------------------------*/
+
+ using Base::lookup;
+ using Base::contains;
+ using Base::size;
+ using Base::empty;
+ using Base::height;
+ using Base::bytes;
+ using Base::forEach;
+ using Base::forRange;
+ using Base::get_allocator;
+ using Base::begin;
+ using Base::end;
+ using Base::cbegin;
+ using Base::cend;
+ using Base::lowerBound;
+ using Base::findKey;
+ using Base::lowerBoundKey;
+ using Base::upperBound;
+ using Base::rank;
+ using Base::select;
+
+ /// the value of \f$ k \f$, constant, or nullptr
+ [[nodiscard]] const V * find( const K & k ) const {
+  return( Base::find( k ) );
+  }
+
+ /// inserts \f$ ( k , v ) \f$, or gives \f$ k \f$ the value \f$ v \f$
+ /// if it is there, and tells whether \f$ k \f$ is new: `Inserted` or
+ /// `Assigned` after the change
+ bool insert( const K & k , const V & v ) {
+  if constexpr( Subject::template listened< Inserted > ||
+		Subject::template listened< Assigned > )
+   if( f_sub.template live< Inserted >() ||
+       f_sub.template live< Assigned >() ) [[unlikely]]
+    return( insertTold( k , v ) );
+  return( Base::insert( k , v ) );
+  }
+
+ /// removes \f$ k \f$, if there, and tells whether it was: `Erased` with
+ /// its value after the removal
+ bool remove( const K & k ) {
+  if constexpr( Subject::template listened< Erased > )
+   if( f_sub.template live< Erased >() ) [[unlikely]]
+    return( removeTold( k ) );
+  return( Base::remove( k ) );
+  }
+
+ /// removes the pair at `it`, and gives the next one: `Erased`
+ const_iterator erase( const_iterator it ) {
+  const K k = ( *it ).first;
+  remove( k );
+  return( lowerBound( k ) );
+  }
+
+ /// empties the map: `Cleared`
+ void clear( void ) {
+  Base::clear();
+  tellCleared();
+  }
+
+ /// the map of the sorted pairs of \f$ [ \mathit{first} , \mathit{last}
+ /// ) \f$: `Rebuilt`
+ template< std::input_iterator It >
+ void build( It first , It last ) {
+  Base::build( first , last );
+  tellRebuilt();
+  }
+
+ /// exchanges the pairs with o: `Rebuilt` to the observers of both
+ void swap( BTreeMap & o ) noexcept( detail::swapNoexcept< A > ) {
+  Base::swap( o );
+  tellRebuilt();
+  o.tellRebuilt();
+  }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ friend class mod::Observed< BTreeMap >;
+
+ /// `insert()` with someone listening
+ bool insertTold( const K & k , const V & v ) {
+  if( V * s = Base::find( k ) ) {  // an assignment, in place
+   const Assigned e{ k , *s , v };
+   f_sub.prepare( e );
+   *s = v;
+   f_sub.emit( e , [ & ]() noexcept { *s = e.from; } );
+   f_sub.audit( *this );
+   return( false );
+   }
+  const Inserted e{ k , k , v };
+  f_sub.prepare( e );
+  Base::insert( k , v );
+  f_sub.emit( e , [ & ]() noexcept { Base::remove( e.h ); } );
+  f_sub.audit( *this );
+  return( true );
+  }
+
+ /// `remove()` with someone listening
+ bool removeTold( const K & k ) {
+  const V * s = Base::find( k );
+  if( s == nullptr )
+   return( false );
+  const Erased e{ k , k , *s };
+  f_sub.prepare( e );
+  Base::remove( k );
+  f_sub.emit( e );
+  f_sub.audit( *this );
+  return( true );
+  }
+
+ /// `Cleared` to the observers that want it
+ void tellCleared( void ) noexcept {
+  if constexpr( Subject::template listened< mod::Cleared > )
+   if( f_sub.template live< mod::Cleared >() )
+    f_sub.emit( mod::Cleared{} );
+  }
+
+ /// `Rebuilt` to the observers that want it
+ void tellRebuilt( void ) noexcept {
+  if constexpr( Subject::template listened< mod::Rebuilt > )
+   if( f_sub.template live< mod::Rebuilt >() )
+    f_sub.emit( mod::Rebuilt{} );
+  }
+
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , BTreeMap >
+   f_sub;  ///< the observers
 
  };  // end( class BTreeMap )
 

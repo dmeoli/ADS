@@ -103,6 +103,13 @@
  * not rebuild it keeps them, the new pair visited or not), and an insertion
  * of a key already there replaces its value in place.
  *
+ * The last parameter is a subject policy [see `Modification.h`],
+ * `NoObservers` by default, with which the table is the one above, with no
+ * subject and no code for one; with another policy the table, defined by
+ * `Modification.h`, derives from that one and tells its changes
+ * (`Inserted`, `Assigned`, `Erased`, `Cleared`, `Rebuilt`) after each of
+ * them.
+ *
  * With `ADS_FLATHASH_BOOST` defined to 1 (and `ADS_WITH_BOOST`, which the
  * option of CMake of the same name defines whenever the headers of Boost 1.83
  * or later are found, and the makefile as well), the pairs are those of
@@ -236,17 +243,29 @@ mulx( std::uint64_t a , std::uint64_t b );
 ADS_ABI_END
 }  // end( namespace detail )
 
+/// nobody listens [see `Modification.h`]
+struct NoObservers;
+
 ADS_ABI_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS FlatHashTable ---------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// a hash table with open addressing and control bytes in groups of 15
+/// a hash table with open addressing and control bytes in groups of 15,
+/// whose changes are told through the subject policy `Policy` [see
+/// `Modification.h`]: with `NoObservers`, the default, the table below,
+/// which has no subject; with another policy, the table that tells them,
+/// defined by `Modification.h` [see `impl/ObservedFlatHashTable.tpp`]
 template< class K , class V , class H = DefaultHash< K > ,
 	  class Eq = std::equal_to< K > ,
-	  class A = std::allocator< std::pair< const K , V > > >
-class FlatHashTable
+	  class A = std::allocator< std::pair< const K , V > > ,
+	  class Policy = NoObservers >
+class FlatHashTable;
+
+/// the hash table with no observers
+template< class K , class V , class H , class Eq , class A >
+class FlatHashTable< K , V , H , Eq , A , NoObservers >
     : private detail::AllocHolder<
 	std::conditional_t< ADS_FLATHASH_BOOST , std::allocator< char > , A > >
 {

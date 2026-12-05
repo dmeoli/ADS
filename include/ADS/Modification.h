@@ -5420,6 +5420,10 @@ translator( S & s , R... r )
 
 #include "ADS/impl/Modification.tpp"
 
+// the hash table of FlatHashTable.h that tells its changes, which needs the
+// subjects above, while they need the table with no observers
+#include "ADS/dictionary/impl/ObservedFlatHashTable.tpp"
+
 /*--------------------------------------------------------------------------*/
 
 #endif /* Modification.h included */

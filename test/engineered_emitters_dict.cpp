@@ -27,9 +27,12 @@
 
 #include "ADS/Modification.h"
 #include "ADS/dictionary/DenseHashMap.h"
+#include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/dictionary/PointerTable.h"
 #include "ADS/tree/BTree.h"
+#include "ADS/tree/BTreeMap.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -423,6 +426,112 @@ ADS_TEST( "emit-densemap" )
  CHECK( m5.m.empty() && ( g.size() == 2 ) );
  // the refusals and the strong guarantee
  Picky picky;  // before the map, which outlives it
+ DM h;
+ mapPicky( h , picky , true );
+ h.try_emplace( 7 , 7 );
+ CHECK_THROWS( h.try_emplace( -3 , 1 ) , Refused );
+ CHECK( ! h.contains( -3 ) && h.contains( 7 ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*----------------------------- THE B+-TREE MAP ----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "emit-btreemap" )
+{
+ using Plain = BTreeMap< int , int >;
+ using Alloc = HugePageAllocator< std::pair< const int , int > >;
+ static_assert(
+   std::is_same_v< Plain , BTreeMap< int , int , std::less< int > , 512 ,
+				     false , Alloc , NoObservers > > );
+ using SM = BTreeMap< int , int , std::less< int > , 512 , false , Alloc ,
+		      Static< MapMirror > >;
+ using DM = BTreeMap< int , int , std::less< int > , 512 , false , Alloc ,
+		      Dynamic<> >;
+ static_assert( ! std::is_convertible_v< DM & , Plain & > );
+ MapMirror mm;
+ SM t( mm );
+ mapSequence( t , mm );
+ MapMirror m2;
+ SM s( m2 );
+ Plain p;
+ mapRun( p , s , m2 , 5 , 5000 );
+ // erase() of an iterator: Erased; build(): Rebuilt
+ DM d;
+ MapMirror m3;
+ d.attach( m3 );
+ d.insert( 4 , 44 );
+ d.insert( 5 , 55 );
+ d.erase( d.lowerBound( 4 ) );
+ CHECK( m3.ev == ( std::vector< Rec >{ Ins{ 4 , 4 , 44 } , Ins{ 5 , 5 , 55 } ,
+				       Era{ 4 , 4 , 44 } } ) );
+ const std::vector< std::pair< int , int > > P{ { 1 , 1 } , { 2 , 2 } };
+ d.build( P.begin() , P.end() );
+ CHECK( m3.stale && ( content( d ) == std::map< int , int >{ { 1 , 1 } ,
+							       { 2 , 2 } } ) );
+ // a swap: Rebuilt to both
+ DM e;
+ MapMirror m4;
+ e.attach( m4 );
+ e.insert( 9 , 9 );
+ m3.stale = false;
+ d.swap( e );
+ CHECK( m3.stale && m4.stale &&
+	( content( d ) == std::map< int , int >{ { 9 , 9 } } ) );
+ // the refusals and the strong guarantee
+ Picky picky;  // before the map, which outlives it
+ DM h;
+ mapPicky( h , picky , true );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*---------------------------- THE FLAT HASH TABLE -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "emit-flathash" )
+{
+ using Plain = FlatHashTable< int , int >;
+ using Alloc = std::allocator< std::pair< const int , int > >;
+ static_assert(
+   std::is_same_v< Plain , FlatHashTable< int , int , DefaultHash< int > ,
+					  std::equal_to< int > , Alloc ,
+					  NoObservers > > );
+ using SM = FlatHashTable< int , int , DefaultHash< int > ,
+			   std::equal_to< int > , Alloc , Static< MapMirror > >;
+ using DM = FlatHashTable< int , int , DefaultHash< int > ,
+			   std::equal_to< int > , Alloc , Dynamic<> >;
+ static_assert( ! std::is_convertible_v< DM & , Plain & > );
+ MapMirror mm;
+ SM t( mm );
+ mapSequence( t , mm );
+ MapMirror m2;
+ SM s( 0 , DefaultHash< int >() , std::equal_to< int >() , Alloc() , m2 );
+ Plain p;
+ mapRun( p , s , m2 , 5 , 5000 );
+ // try_emplace(): Inserted with the value built, nothing if there; erase()
+ DM d;
+ MapMirror m3;
+ d.attach( m3 );
+ d.try_emplace( 4 , 44 );
+ d.try_emplace( 4 , 45 );
+ int k = 5 , v = 55;
+ d.insert( std::move( k ) , std::move( v ) );
+ const int * x = d.find( 4 );
+ CHECK( ( x != nullptr ) && ( *x == 44 ) );
+ d.erase( std::find_if( d.begin() , d.end() ,
+			[]( const auto & r ) { return( r.first == 4 ); } ) );
+ CHECK( m3.ev == ( std::vector< Rec >{ Ins{ 4 , 4 , 44 } , Ins{ 5 , 5 , 55 } ,
+				       Era{ 4 , 4 , 44 } } ) );
+ // a swap: Rebuilt to both
+ DM e;
+ MapMirror m4;
+ e.attach( m4 );
+ e.insert( 9 , 9 );
+ d.swap( e );
+ CHECK( m3.stale && m4.stale &&
+	( content( d ) == std::map< int , int >{ { 9 , 9 } } ) );
+ // the refusals and the strong guarantee
+ Picky picky;  // before the table, which outlives it
  DM h;
  mapPicky( h , picky , true );
  h.try_emplace( 7 , 7 );

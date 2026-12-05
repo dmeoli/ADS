@@ -322,6 +322,22 @@ void zc_pointertable_clear( PTable & t ) {
  t.clear();
  }
 
+bool zc_btreemap_insert( BTM & m , int k , long long v ) {
+ return( m.insert( k , v ) );
+ }
+
+bool zc_btreemap_remove( BTM & m , int k ) {
+ return( m.remove( k ) );
+ }
+
+bool zc_flathash_insert( FHT & m , int k , long long v ) {
+ return( m.insert( k , v ) );
+ }
+
+bool zc_flathash_remove( FHT & m , int k ) {
+ return( m.remove( k ) );
+ }
+
 long zc_knapsack_bb( const std::vector< long > & p ,
 		     const std::vector< long > & v , long C ) {
  return( ADS::knapsackBB( p , v , C ).first );
@@ -342,6 +358,22 @@ void zc_static_excl_heap_decrease(
 int zc_static_excl_heap_pop(
   ADS::IndexedDaryHeap< int , 4 , ADS::Static< HeapExcluding > > & h ) {
  return( h.pop().id );
+ }
+
+bool zc_static_excl_btreemap_insert( BTMExcl & m , int k , long long v ) {
+ return( m.insert( k , v ) );
+ }
+
+bool zc_static_excl_btreemap_remove( BTMExcl & m , int k ) {
+ return( m.remove( k ) );
+ }
+
+bool zc_static_excl_flathash_insert( FHTExcl & m , int k , long long v ) {
+ return( m.insert( k , v ) );
+ }
+
+bool zc_static_excl_flathash_remove( FHTExcl & m , int k ) {
+ return( m.remove( k ) );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -27,6 +27,7 @@
 
 #include "ADS/Modification.h"
 #include "ADS/dictionary/DenseHashMap.h"
+#include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/graph/GridGraph.h"
 #include "ADS/mfset/UnionFind.h"
 #include "ADS/priority/BucketQueue.h"
@@ -37,6 +38,7 @@
 #include "ADS/sequence/ObservableArray.h"
 #include "ADS/set/RoaringBitmap.h"
 #include "ADS/tree/BTree.h"
+#include "ADS/tree/BTreeMap.h"
 #include "ADS/tree/JoinTree.h"
 #include "ADS/tree/LinkCutTree.h"
 
@@ -254,6 +256,41 @@ ADS_TEST( "rule-after" )
   CHECK( ( o.erased == 5 ) && ( o.present == 0 ) );
   }
  {
+  using M =
+    FlatHashTable< int , int , DefaultHash< int > , std::equal_to< int > ,
+		   std::allocator< std::pair< const int , int > > , Dynamic<> >;
+  M m;
+  Log o( [ & ]( const auto & e ) { return( ! m.contains( e.h ) ); } );
+  m.attach( o );
+  for( int i = 0 ; i < 20 ; ++i )
+   m.insert( i , i );
+  for( int i = 0 ; i < 20 ; i += 4 )
+   m.remove( i );
+  {
+   auto t = batch( m );
+   m.remove( 1 );
+   }
+  CHECK( ( o.erased == 6 ) && ( o.present == 0 ) );
+  }
+ {
+  using M = BTreeMap< int , int , std::less< int > , 512 , false ,
+		      HugePageAllocator< std::pair< const int , int > > ,
+		      Dynamic<> >;
+  M m;
+  Log o( [ & ]( const auto & e ) { return( ! m.contains( e.h ) ); } );
+  m.attach( o );
+  for( int i = 0 ; i < 200 ; ++i )
+   m.insert( i , i );
+  for( int i = 0 ; i < 200 ; i += 4 )
+   m.remove( i );
+  {
+   auto t = batch( m );
+   m.remove( 1 );
+   m.erase( m.lowerBound( 2 ) );
+   }
+  CHECK( ( o.erased == 52 ) && ( o.present == 0 ) );
+  }
+ {
   BasicRoaringBitmap< detail::RoaringEngine , Dynamic<> > r , s;
   Log o( [ & ]( const auto & e ) {
    if constexpr( requires { e.h; } )
@@ -366,6 +403,26 @@ ADS_TEST( "rule-copy" )
     return( m );
     } ,
    []( M & m ) { m.insert( int( m.size() ) , 1 ); } );
+ using FM =
+   FlatHashTable< int , int , DefaultHash< int > , std::equal_to< int > ,
+		  std::allocator< std::pair< const int , int > > , Dynamic<> >;
+ rule< FM >(
+   [] {
+    FM m;
+    m.insert( 0 , 0 );
+    return( m );
+    } ,
+   []( FM & m ) { m.insert( int( m.size() ) , 1 ); } );
+ using BM = BTreeMap< int , int , std::less< int > , 512 , false ,
+		      HugePageAllocator< std::pair< const int , int > > ,
+		      Dynamic<> >;
+ rule< BM >(
+   [] {
+    BM m;
+    m.insert( 0 , 0 );
+    return( m );
+    } ,
+   []( BM & m ) { m.insert( int( m.size() ) , 1 ); } );
  using RB = BasicRoaringBitmap< detail::RoaringEngine , Dynamic<> >;
  rule< RB >(
    [] {

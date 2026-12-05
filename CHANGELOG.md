@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `BTreeMap` and `FlatHashTable` tell their changes through a subject
+  policy, a last template parameter that is `NoObservers` by default, with
+  which each is the map it was, a partial specialization with no subject,
+  so that a spelling of the type written before keeps its meaning and its
+  code: with another policy the map derives from it, as a protected base,
+  and sends `Inserted` and `Assigned` from `insert()` (and `Inserted` from
+  `try_emplace()` of the table), `Erased` from `remove()` and `erase()`,
+  `Cleared` from `clear()` and `Rebuilt` from `build()` of the B+-tree and
+  from `swap()`, each after its change, with `prepare()` before it, the
+  strong guarantee of `emit( e , undo )` and the rule of the copies of
+  `mod::SubjectMember`; its `find()` gives a constant value. The table with
+  a policy is defined by `Modification.h` (in
+  `dictionary/impl/ObservedFlatHashTable.tpp`), since the subjects keep
+  tables of their own. The tests `emit-btreemap` and `emit-flathash`, the
+  two maps in `rule-after` and `rule-copy`, the functions of the insertion
+  and of the removal with a static observer that wants only `Cleared`
+  compared byte for byte with those of the maps with no observers by
+  `bench/zerocost.py`, and sections 7.6 and 8.11.3 and Table 1.9 of the
+  manual
+
 - `as( s , o )` and `as( s , id )`, guards of RAII (`Unheard< S , O >`)
   under which the changes of the structure s are not told to one observer, the
   static observer o or the dynamic one of number id, and are told to all

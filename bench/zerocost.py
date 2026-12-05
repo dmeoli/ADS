@@ -122,7 +122,12 @@ ASM = {
         ( "zc_hook_static1" , "zc_hook_direct" ) ] ,
     "heap": [
         ( "zc_static_excl_heap_decrease" , "zc_heap_decrease" ) ,
-        ( "zc_static_excl_heap_pop" , "zc_heap_pop" ) ] }
+        ( "zc_static_excl_heap_pop" , "zc_heap_pop" ) ] ,
+    "maps": [
+        ( "zc_static_excl_btreemap_insert" , "zc_btreemap_insert" ) ,
+        ( "zc_static_excl_btreemap_remove" , "zc_btreemap_remove" ) ,
+        ( "zc_static_excl_flathash_insert" , "zc_flathash_insert" ) ,
+        ( "zc_static_excl_flathash_remove" , "zc_flathash_remove" ) ] }
 
 
 def run( cmd , **kw ):
