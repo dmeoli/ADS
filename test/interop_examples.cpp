@@ -366,8 +366,8 @@ ADS_TEST( "lemon-preflow-tap" )
  struct Count
  {
   int live = 0;  ///< the arcs in the digraph
-  void on( const Tap::Insert & ) { ++live; }
-  void on( const Tap::Erase & ) noexcept { --live; }
+  void on( const Tap::Inserted & ) { ++live; }
+  void on( const Tap::Erased & ) noexcept { --live; }
   };
  GR h;
  Tap tap( h );

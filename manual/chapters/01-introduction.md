@@ -3526,7 +3526,13 @@ does to a structure with stable handles (cf. [Lemma
 1.15](01-introduction.md#lem-1-15)). For instance, two writes of one index
 become one `Assigned`, while an append and a removal cancel. An array of
 pointers is followed by the `PositionIndex` of [§7.6](07-dictionary.md#sec-7-6)
-attached to it, for which `BulkErased` is `renumber()`.
+attached to it, for which `BulkErased` is `renumber()`. The aliases of the
+events of the array, as those of `FenwickObserver` and of the `LemonTap` of
+[Appendix C](C-libraries.md#app-C), are spelled as in every other emitter
+(`Assigned`, `Inserted`, `Erased` and `BulkErased`), and the names that they
+had before (`Assign`, `Insert`, `Erase` and `BulkErase`) are kept as aliases
+marked `[[deprecated]]`, so that a program written with them still compiles,
+with a warning.
 
 ```cpp
 // declarations of <ADS/sequence/ObservableArray.h>
@@ -3534,10 +3540,10 @@ template< class T , class Policy = NoObservers >
 class ObservableArray
 {
  public:
- using Assign = mod::Assigned< std::size_t , T >;
- using Insert = mod::Inserted< std::size_t , std::size_t , T >;
- using Erase = mod::Erased< std::size_t , std::size_t , T >;
- using BulkErase = mod::BulkErased< std::size_t >;
+ using Assigned = mod::Assigned< std::size_t , T >;
+ using Inserted = mod::Inserted< std::size_t , std::size_t , T >;
+ using Erased = mod::Erased< std::size_t , std::size_t , T >;
+ using BulkErased = mod::BulkErased< std::size_t >;
  template< class... O >
  explicit ObservableArray( std::size_t n = 0 , const T & v = T() , O &... o );
  std::size_t size( void ) const;
@@ -3551,7 +3557,7 @@ class ObservableArray
  void clear( void );
  template< std::input_iterator I >
  void assign( I first , I last );
- void apply( const Assign & e );
+ void apply( const Assigned & e );
  // subject(), attach() and detach(): those of mod::Observed
  };
 ```

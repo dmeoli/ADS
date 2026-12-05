@@ -1073,6 +1073,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- one spelling of the aliases of the events in the emitters, that of the
+  dictionaries and of the trees: `ObservableArray` names its events
+  `Assigned`, `Inserted`, `Erased` and `BulkErased`, `FenwickObserver`
+  `Assigned`, `Inserted` and `Erased`, and `LemonTap` `Inserted` and
+  `Erased` (the same types as before); section 1.15.1 of the manual, and the
+  tests `engineered_emitters.emit-array` and `fenwick-observer`, and those
+  of `LemonTap`, with the new names
+
 - the idle workers of `StealingFrontier` sleep, once the spinning of their
   `Backoff` is over and no queue of another worker can give them pairs
   before the next operation of its owner, on an `EventCount` of the
@@ -1600,6 +1608,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 
+- the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of
+  `ObservableArray` (and the first three of `FenwickObserver`, the middle
+  two of `LemonTap`), kept as aliases of the new names marked
+  `[[deprecated]]`, so that a program written with them compiles with a
+  warning
 - `PrefixFilter`, which will be removed in the next minor release:
   `CuckooFilter` is faster to build and to query on the benchmark of the
   filters, its fingerprints of 16 bits reach a lower rate of false
