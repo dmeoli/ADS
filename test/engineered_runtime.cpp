@@ -1771,29 +1771,34 @@ std::uint64_t treeSum( std::uint32_t d , std::uint64_t seed )
 
 }  // end( namespace )
 
-// the best-first search on the stealing frontier on every executor: every
-// node of the tree once, all of them pushed by the worker that holds the
-// root, so that the others start by stealing from one victim; a search
-// with no root, which ends at once; on one worker, the order of the keys
-// never decreases, the exact order of a sequential search
+// the best-first search on the stealing frontier on every executor, with
+// the idle workers parked and spinning: every node of the tree once, all
+// of them pushed by the worker that holds the root, so that the others
+// start by stealing from one victim; a search with no root, which ends at
+// once; on one worker, the order of the keys never decreases, the exact
+// order of a sequential search, with no steal and no sleep
 ADS_TEST( "stealing-frontier" )
 {
  onEach( []( auto & ex ) {
   const std::size_t p = workersOf( ex );
-  for( std::uint64_t seed : { 1 , 2 } ) {
-   const std::uint32_t d = 14;
-   Frontier F( p , seed );
-   Counts c;
-   search( ex , F , d , seed , true , c );
-   CHECK( F.terminated() && ! F.stopped() );
-   CHECK( c.popped.load() == treeSize( d , seed ) );
-   CHECK( c.pushed.load() == c.popped.load() );
-   CHECK( c.sum.load() == treeSum( d , seed ) );
-   CHECK( ( p > 1 ) || c.up.load() );
-   CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
-   CHECK( ( p > 1 ) || ( F.steals() == 0 ) );
-   }
+  for( IdlePolicy idle : { IdlePolicy::PARK , IdlePolicy::SPIN } )
+   for( std::uint64_t seed : { 1 , 2 } ) {
+    const std::uint32_t d = 14;
+    Frontier F( p , seed , {} , {} , idle );
+    CHECK( F.idlePolicy() == idle );
+    Counts c;
+    search( ex , F , d , seed , true , c );
+    CHECK( F.terminated() && ! F.stopped() );
+    CHECK( c.popped.load() == treeSize( d , seed ) );
+    CHECK( c.pushed.load() == c.popped.load() );
+    CHECK( c.sum.load() == treeSum( d , seed ) );
+    CHECK( ( p > 1 ) || c.up.load() );
+    CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
+    CHECK( ( p > 1 ) || ( ( F.steals() == 0 ) && ( F.parks() == 0 ) ) );
+    CHECK( ( idle == IdlePolicy::PARK ) || ( F.parks() == 0 ) );
+    }
   Frontier E( p );
+  CHECK( E.idlePolicy() == IdlePolicy::PARK );
   Counts c;
   search( ex , E , 5 , 3 , false , c );
   CHECK( E.terminated() && ( c.popped.load() == 0 ) );
@@ -1806,32 +1811,33 @@ ADS_TEST( "stealing-frontier" )
 
 // the stop of the search by a worker after 1, 50 and 3000 nodes, and an
 // exception thrown there, which run() throws again once the others have
-// stopped: every node pushed is either popped or handed to leftovers(),
-// once
+// stopped, with the idle workers parked and spinning: every node pushed is
+// either popped or handed to leftovers(), once
 ADS_TEST( "stealing-frontier-stop" )
 {
  onEach( []( auto & ex ) {
   const std::size_t p = workersOf( ex );
-  for( bool boom : { false , true } )
-   for( long limit : { 1L , 50L , 3000L } ) {
-    Frontier F( p , 7 + limit );
-    Counts c;
-    bool threw = false;
-    try {
-     search( ex , F , 14 , 5 , true , c , limit , boom );
+  for( IdlePolicy idle : { IdlePolicy::PARK , IdlePolicy::SPIN } )
+   for( bool boom : { false , true } )
+    for( long limit : { 1L , 50L , 3000L } ) {
+     Frontier F( p , 7 + limit , {} , {} , idle );
+     Counts c;
+     bool threw = false;
+     try {
+      search( ex , F , 14 , 5 , true , c , limit , boom );
+      }
+     catch( const std::runtime_error & ) {
+      threw = true;
+      }
+     CHECK( threw == boom );
+     CHECK( F.stopped() );
+     std::uint64_t left = 0;
+     const std::size_t got =
+       F.leftovers( [ & ]( Frontier::Entry && ) { ++left; } );
+     CHECK( got == left );
+     CHECK( c.pushed.load() == c.popped.load() + left );
+     CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
      }
-    catch( const std::runtime_error & ) {
-     threw = true;
-     }
-    CHECK( threw == boom );
-    CHECK( F.stopped() );
-    std::uint64_t left = 0;
-    const std::size_t got =
-      F.leftovers( [ & ]( Frontier::Entry && ) { ++left; } );
-    CHECK( got == left );
-    CHECK( c.pushed.load() == c.popped.load() + left );
-    CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
-    }
   } );
  }
 
@@ -1841,49 +1847,181 @@ ADS_TEST( "stealing-frontier-stop" )
 // worker that finds the least bound of its queue above a cutoff drops the
 // whole queue by drain(), each pair drained with a bound not below it and
 // none left: every node pushed is popped or drained, once, and the search
-// ends
+// ends, with the idle workers parked and spinning
 ADS_TEST( "stealing-frontier-bound" )
 {
  using Key = std::pair< std::int64_t , std::uint64_t >;
  using F = StealingFrontier< Key , Node , std::less< Key > , std::uint64_t >;
  onEach( []( auto & ex ) {
   const std::size_t p = workersOf( ex );
-  for( std::uint64_t cutoff :
-       { std::uint64_t( 40 ) , std::uint64_t( 400 ) , ~std::uint64_t( 0 ) } ) {
-   F f( p , 11 );
-   std::atomic< std::uint64_t > pushed{ 1 } , popped{ 0 } , drained{ 0 } ,
-     stamp{ 0 };
-   std::atomic< bool > right{ true };
-   f.push( 0 , Key( 0 , 0 ) , 0 , Node{ 5 , 0 } );
-   f.run( ex , [ & ]( std::size_t i ) {
-    while( auto e = f.pop( i ) ) {
-     popped.fetch_add( 1 );
-     const std::uint64_t b = e->bound;
-     children( e->item , 14 , 5 , [ & ]( Node v ) {
-      const std::uint64_t s = stamp.fetch_add( 1 );
-      f.push( i , Key( -std::int64_t( v.depth ) , ~s ) ,
-	      b + 1 + ( v.key & 63 ) ,
-	      v );
-      pushed.fetch_add( 1 );
-      } );
-     const auto m = f.minBound( i );
-     if( m && ( *m > cutoff ) ) {
-      drained.fetch_add( f.drain( i , [ & ]( F::Entry && d ) {
-       if( d.bound < *m )  // below the least bound
-	right = false;
-       } ) );
-      if( f.minBound( i ) || ! f.queue( i ).empty() )
-       right = false;  // the drain left a pair
+  for( IdlePolicy idle : { IdlePolicy::PARK , IdlePolicy::SPIN } )
+   for( std::uint64_t cutoff :
+	{ std::uint64_t( 40 ) , std::uint64_t( 400 ) ,
+	  ~std::uint64_t( 0 ) } ) {
+    F f( p , 11 , {} , {} , idle );
+    std::atomic< std::uint64_t > pushed{ 1 } , popped{ 0 } , drained{ 0 } ,
+      stamp{ 0 };
+    std::atomic< bool > right{ true };
+    f.push( 0 , Key( 0 , 0 ) , 0 , Node{ 5 , 0 } );
+    f.run( ex , [ & ]( std::size_t i ) {
+     while( auto e = f.pop( i ) ) {
+      popped.fetch_add( 1 );
+      const std::uint64_t b = e->bound;
+      children( e->item , 14 , 5 , [ & ]( Node v ) {
+       const std::uint64_t s = stamp.fetch_add( 1 );
+       f.push( i , Key( -std::int64_t( v.depth ) , ~s ) ,
+	       b + 1 + ( v.key & 63 ) ,
+	       v );
+       pushed.fetch_add( 1 );
+       } );
+      const auto m = f.minBound( i );
+      if( m && ( *m > cutoff ) ) {
+       drained.fetch_add( f.drain( i , [ & ]( F::Entry && d ) {
+	if( d.bound < *m )  // below the least bound
+	 right = false;
+        } ) );
+       if( f.minBound( i ) || ! f.queue( i ).empty() )
+	right = false;  // the drain left a pair
+       }
       }
-     }
-    } );
-   CHECK( f.terminated() && right.load() );
-   CHECK( pushed.load() == popped.load() + drained.load() );
-   CHECK( ( cutoff != ~std::uint64_t( 0 ) ) ||
-	  ( popped.load() == treeSize( 14 , 5 ) ) );
-   CHECK( f.leftovers( []( F::Entry && ) { } ) == 0 );
-   }
+     } );
+    CHECK( f.terminated() && right.load() );
+    CHECK( pushed.load() == popped.load() + drained.load() );
+    CHECK( ( cutoff != ~std::uint64_t( 0 ) ) ||
+	   ( popped.load() == treeSize( 14 , 5 ) ) );
+    CHECK( f.leftovers( []( F::Entry && ) { } ) == 0 );
+    }
   } );
+ }
+
+namespace
+{
+
+/// whether the idle workers of F, all but one of p, went to sleep within
+/// 20 s, or within 200 ms if `wait` is false
+bool othersAsleep( const Frontier & F , std::size_t p , bool wait )
+{
+ const auto end = std::chrono::steady_clock::now() +
+		  std::chrono::milliseconds( wait ? 20000 : 200 );
+ while( ( F.parks() < p - 1 ) && ( std::chrono::steady_clock::now() < end ) )
+  std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+ return( F.parks() >= p - 1 );
+ }
+
+/// a thread that calls F.stop() after 30 s unless told that the run is
+/// over, so that a worker that is never woken fails the test instead of
+/// hanging it
+class Watchdog
+{
+ public:
+ explicit Watchdog( Frontier & F )
+     : f_t( [ this , &F ]() {
+	const auto end =
+	  std::chrono::steady_clock::now() + std::chrono::seconds( 30 );
+	while( ! f_over.load() && ( std::chrono::steady_clock::now() < end ) )
+	 std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+	if( ! f_over.load() )
+	 F.stop();
+        } ) { }
+ ~Watchdog() { over(); }
+ void over( void ) {
+  f_over = true;
+  if( f_t.joinable() )
+   f_t.join();
+  }
+
+ private:
+ std::atomic< bool > f_over{ false };
+ std::thread f_t;
+ };
+
+}  // end( namespace )
+
+// the idle workers of IdlePolicy::PARK on pools of 2 and 4 threads, and
+// those of IdlePolicy::SPIN, which never sleep: (i) the worker that pops
+// the root waits until the others have gone to sleep (200 ms when they
+// spin) before it pushes the rest of the tree, which is then popped node
+// by node once, as on one thread; (ii) a root with no child, which ends
+// the search while the others sleep, and wakes them by C = 0; (iii) a
+// stop() from a thread that is not a worker while they sleep, which wakes
+// them; a watchdog stops the frontier that would hang, and its stop fails
+// the test
+ADS_TEST( "stealing-frontier-park" )
+{
+ for( std::size_t p : { 2 , 4 } ) {
+  ThreadPool pool( p );
+  for( IdlePolicy idle : { IdlePolicy::PARK , IdlePolicy::SPIN } ) {
+   const bool parks = idle == IdlePolicy::PARK;
+   {  // (i)
+    const std::uint32_t d = 12;
+    const std::uint64_t seed = 6;
+    Frontier F( p , seed , {} , {} , idle );
+    Watchdog dog( F );
+    std::atomic< bool > slept{ false };
+    std::atomic< std::uint64_t > popped{ 0 } , sum{ 0 };
+    F.push( 0 , 0 , Node{ seed , 0 } );
+    F.run( pool , [ & ]( std::size_t i ) {
+     std::uint64_t n = 0 , s = 0;
+     while( auto e = F.pop( i ) ) {
+      if( e->item.depth == 0 )  // the root, at the worker 0
+       slept = othersAsleep( F , p , parks );
+      ++n;
+      s += mix( e->item.key );
+      children( e->item , d , seed , [ & ]( Node v ) {
+       F.push( i , e->key + 1 + ( v.key & 63 ) , v );
+       } );
+      }
+     popped.fetch_add( n );
+     sum.fetch_add( s );
+     } );
+    dog.over();
+    CHECK( F.terminated() && ! F.stopped() );
+    CHECK( slept.load() == parks );
+    CHECK( parks || ( F.parks() == 0 ) );
+    CHECK( popped.load() == treeSize( d , seed ) );
+    CHECK( sum.load() == treeSum( d , seed ) );
+    CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
+    }
+   {  // (ii)
+    Frontier F( p , 1 , {} , {} , idle );
+    Watchdog dog( F );
+    std::atomic< bool > slept{ false };
+    std::atomic< std::size_t > out{ 0 };
+    F.push( 0 , 0 , Node{ 1 , 0 } );
+    F.run( pool , [ & ]( std::size_t i ) {
+     while( auto e = F.pop( i ) )
+      slept = othersAsleep( F , p , parks );  // and no child
+     out.fetch_add( 1 );
+     } );
+    dog.over();
+    CHECK( F.terminated() && ! F.stopped() );
+    CHECK( ( slept.load() == parks ) && ( out.load() == p ) );
+    }
+   {  // (iii)
+    Frontier F( p , 1 , {} , {} , idle );
+    std::atomic< bool > slept{ false };
+    std::atomic< std::size_t > out{ 0 };
+    F.push( 0 , 0 , Node{ 1 , 0 } );
+    std::thread stopper( [ & ]() {
+     slept = othersAsleep( F , p , parks );
+     F.stop();
+     } );
+    F.run( pool , [ & ]( std::size_t i ) {
+     while( auto e = F.pop( i ) ) {
+      const auto end =  // the root held until the stop
+	std::chrono::steady_clock::now() + std::chrono::seconds( 30 );
+      while( ! F.stopped() && ( std::chrono::steady_clock::now() < end ) )
+       std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+      }
+     out.fetch_add( 1 );
+     } );
+    stopper.join();
+    CHECK( F.stopped() && ! F.terminated() );
+    CHECK( ( slept.load() == parks ) && ( out.load() == p ) );
+    CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
+    }
+   }
+  }
  }
 
 /*--------------------------------------------------------------------------*/
@@ -1954,41 +2092,42 @@ ADS_TEST( "stealing-frontier-choose" )
 {
  onEach( []( auto & ex ) {
   const std::size_t p = workersOf( ex );
-  for( std::uint64_t seed : { 3 , 4 } ) {
-   const std::uint32_t d = 12;
-   Frontier F( p , seed );
-   CHECK( ! F.lastBound( 0 ) );
-   F.push( 0 , 0 , Node{ seed , 0 } );
-   std::atomic< std::uint64_t > popped{ 0 } , sum{ 0 };
-   F.run( ex , [ & ]( std::size_t i ) {
-    const auto choose = [ & ]( std::size_t me ) {
-     std::size_t best = F.workers();  // one at random if none
-     std::optional< std::uint64_t > b;
-     for( std::size_t v = 0 ; v < F.workers() ; ++v )
-      if( v != me )
-       if( const auto x = F.lastBound( v ); x && ( ! b || ( *x < *b ) ) ) {
-	b = x;
-	best = v;
-        }
-     return( best );
-     };
-    std::uint64_t n = 0 , s = 0;
-    while( auto e = F.pop( i , choose ) ) {
-     ++n;
-     s += mix( e->item.key );
-     children( e->item , d , seed , [ & ]( Node v ) {
-      F.push( i , e->key + 1 + ( v.key & 63 ) , v );
-      } );
-     }
-    popped.fetch_add( n );
-    sum.fetch_add( s );
-    } );
-   CHECK( F.terminated() && ! F.stopped() );
-   CHECK( popped.load() == treeSize( d , seed ) );
-   CHECK( sum.load() == treeSum( d , seed ) );
-   for( std::size_t v = 0 ; v < p ; ++v )
-    CHECK( ! F.lastBound( v ) );  // every queue empty
-   }
+  for( IdlePolicy idle : { IdlePolicy::PARK , IdlePolicy::SPIN } )
+   for( std::uint64_t seed : { 3 , 4 } ) {
+    const std::uint32_t d = 12;
+    Frontier F( p , seed , {} , {} , idle );
+    CHECK( ! F.lastBound( 0 ) );
+    F.push( 0 , 0 , Node{ seed , 0 } );
+    std::atomic< std::uint64_t > popped{ 0 } , sum{ 0 };
+    F.run( ex , [ & ]( std::size_t i ) {
+     const auto choose = [ & ]( std::size_t me ) {
+      std::size_t best = F.workers();  // one at random if none
+      std::optional< std::uint64_t > b;
+      for( std::size_t v = 0 ; v < F.workers() ; ++v )
+       if( v != me )
+	if( const auto x = F.lastBound( v ); x && ( ! b || ( *x < *b ) ) ) {
+	 b = x;
+	 best = v;
+	 }
+      return( best );
+      };
+     std::uint64_t n = 0 , s = 0;
+     while( auto e = F.pop( i , choose ) ) {
+      ++n;
+      s += mix( e->item.key );
+      children( e->item , d , seed , [ & ]( Node v ) {
+       F.push( i , e->key + 1 + ( v.key & 63 ) , v );
+       } );
+      }
+     popped.fetch_add( n );
+     sum.fetch_add( s );
+     } );
+    CHECK( F.terminated() && ! F.stopped() );
+    CHECK( popped.load() == treeSize( d , seed ) );
+    CHECK( sum.load() == treeSum( d , seed ) );
+    for( std::size_t v = 0 ; v < p ; ++v )
+     CHECK( ! F.lastBound( v ) );  // every queue empty
+    }
   } );
  Frontier F( 2 );
  CHECK_THROWS( ( void )F.lastBound( 2 ) , contract_violation );

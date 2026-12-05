@@ -44,7 +44,7 @@
  * in the order of the chain, i.e., of the values, and an offer returns
  * true if and only if it stored its value and called `f`; once the workers
  * have been joined, the value is the best offered and the payload is the
- * one left by its `f` ([Lemma 24.49](24-concurrent.md#lem-24-49) of the
+ * one left by its `f` ([Lemma 24.50](24-concurrent.md#lem-24-50) of the
  * manual).
  *
  * The shared value has a line of cache to itself, and the lock and the

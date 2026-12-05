@@ -2014,6 +2014,7 @@ engineered_runtime  mailbox-audit        audit a un punto di quiete, stato corro
 engineered_runtime  stealing-frontier    ricerca best-first con i furti
 engineered_runtime  stealing-frontier-stop arresto, eccezioni e coppie rimaste
 engineered_runtime  stealing-frontier-bound potatura per bound minimo e drain
+engineered_runtime  stealing-frontier-park  inattivi che dormono, fine e stop
 engineered_runtime  owner-of             proprietario di una chiave
 engineered_runtime  mailbox-retained     pending, retained e flushAt della mailbox
 engineered_runtime  stealing-frontier-choose  pop con la scelta della vittima e peekBound

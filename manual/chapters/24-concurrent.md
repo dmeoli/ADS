@@ -2552,6 +2552,10 @@ Its public members are
 
 ```cpp
 // declarations of <ADS/concurrent/StealablePriorityQueue.h>
+enum class IdlePolicy {
+ PARK ,
+ SPIN
+ };
 template< class K , class T , class Less = std::less< K > , class Bd = void ,
           class BdLess = std::less<> >
 class StealingFrontier
@@ -2561,7 +2565,8 @@ class StealingFrontier
  using Entry = typename Queue::Entry;
  using Bound = typename Queue::Bound;
  explicit StealingFrontier( std::size_t p , std::uint64_t seed = 1 ,
-                            Less less = Less() , BdLess bl = BdLess() );
+                            Less less = Less() , BdLess bl = BdLess() ,
+                            IdlePolicy idle = IdlePolicy::PARK );
  std::size_t workers( void ) const;
  Queue & queue( std::size_t i );
  void push( std::size_t i , K k , T x )
@@ -2587,6 +2592,8 @@ class StealingFrontier
  bool stopped( void ) const;
  bool terminated( void ) const;
  std::size_t steals( void ) const;
+ IdlePolicy idlePolicy( void ) const;
+ std::size_t parks( void ) const;
  template< class E , class F >
  void run( E & ex , F && f );
  template< class F >
@@ -2617,7 +2624,8 @@ F.run( pool , [ & ]( std::size_t i ) {
 
 <span id="alg-24-12"></span>**Algorithm 24.12.** The pop of a worker of
 `StealingFrontier`; $C$ is the counter of the workers at work and of the
-thieves trying, $p$ at the start.
+thieves trying, $p$ at the start, and $\mathcal{E}$ the event count on which
+the idle workers sleep under `IdlePolicy::PARK`.
 
 --8<-- "generated/StealablePriorityQueue-StealingFrontier-pop.pseudo.md"
 
@@ -2638,6 +2646,85 @@ whose modifications are totally ordered, cannot reach 0 in between; hence, a
 pair in transit is always counted. When $C = 0$ no pair exists, and no pair can
 be created, since only a worker that holds one pushes. Thieves that still try
 enter and leave $C$ with no pair to find, and see $C = 0$ again. $\square$
+
+A worker that finds no pair to steal backs off by `Backoff`, whose spinning
+ends after a few microseconds ([§24.10](24-concurrent.md#sec-24-10)), and from
+then on yields the processor at each round of its loop. This is rather
+wasteful when one worker holds the only pairs for a long time (e.g., while it
+evaluates the root of a branch-and-bound), since the other $p - 1$ workers
+then compete for the processors with it, and with any parallel work that it
+starts. Under `IdlePolicy::PARK`, the default, a worker whose backoff yields
+therefore announces itself to an `EventCount` $\mathcal{E}$ of the frontier
+(lines 11 to 15 of [Algorithm 24.12](24-concurrent.md#alg-24-12)). It then
+looks once more at the stop, at $C$ and at the queues of the other workers,
+and sleeps unless one of them is *ready*, i.e., it offers pairs, or it holds
+at least two of them with no hungry thief. A queue whose thief is hungry is
+left out, since it gets its offer only at the next operation of its owner, and
+a worker that stayed awake until then would only spin. Each store that makes a
+queue ready (the publication of an offer, and the raise of the hint canGive at
+the second pair) is followed by `notify()` of $\mathcal{E}$, and so are the
+store of `stop()` and the step that brings $C$ to 0. A worker that wakes
+resets its backoff, and spins again before it sleeps once more.
+
+Note that the pushes and the pops that make no queue ready test no more
+conditions, since the notification sits in the branches that change the hint
+or publish an offer. Those that do run, when no worker sleeps, the full fence
+and the read of the waiters of `notify()`. The fence cannot be traded for a
+relaxed read of the waiters: a relaxed store of the hint followed by a relaxed
+read of the waiters, against the announcement of a waiter followed by its look
+at the hint, is the pattern of store buffering, in which both threads may read
+the old values. `IdlePolicy::SPIN` makes the idle workers yield the processor
+at each round instead; the queues then hold no pointer to the event count, and
+notify no one. The policy changes neither the pairs returned nor the steals
+(only, hopefully, the use of the processors), and `parks()` counts the sleeps.
+The thief that waits for an offer inside `steal()`, instead, does not sleep,
+since its wait is bounded by the spinning of its `Backoff`, after which
+`steal()` returns 0.
+
+<span id="lem-24-26"></span>**Lemma 24.26.** *In `StealingFrontier` under
+`IdlePolicy::PARK`, let an idle worker sleep only if, after its
+`prepareWait()`, it sees no stop, $C > 0$ and no queue of another worker ready,
+and let `notify()` follow, in the same thread, each store that publishes an
+offer or raises the hint of a queue, the store of `stop()` and the step that
+brings $C$ to 0. Then a worker sleeps after such a store $W$, with no wake-up,
+only if a later write of the same location (a claim of the offer, a hint
+lowered, or $C$ raised again from 0) has undone $W$. Furthermore, the owner of
+a queue of two pairs or more with a hungry thief makes it ready by an offer at
+its next operation.*
+
+*Proof.* The store $W$ is followed by the full fence of `notify()` before the
+read of the waiters, and the read-modify-write of `prepareWait()` by a full
+fence before the looks of the waiter; we are thus in the setting of
+[Lemma 24.21](24-concurrent.md#lem-24-21). If the fence of the notifier comes
+first in $S$, each look of the waiter at the location of $W$ reads $W$ or a
+later write of it, by the rule of the sequentially consistent fences; if it
+reads $W$, it sees a ready queue, a stop or $C = 0$, and does not sleep. If the
+fence of the waiter comes first, the notifier reads $w \ge 1$ and advances the
+epoch, and the waiter does not sleep through it (cf. the proof of
+[Lemma 24.21](24-concurrent.md#lem-24-21)). With `ADS_EVENTCOUNT_RMW`, the two
+read-modify-writes on the word of $\mathcal{E}$ are ordered in its order of
+modifications; hence, either the notifier reads the announcement, or the waiter
+reads by an acquire a value of the release sequence of the notifier, and $W$
+happens before its looks. The later writes of the three locations are those of
+the statement, i.e., an exchange of the offer by its owner or by a thief, a
+hint lowered by an owner whose pairs fall below two, and the entry into $C$ of
+a thief, which leaves it again by a step that brings $C$ to 0 and notifies once
+more; the stop is never undone. Finally, the flag of a hungry thief is cleared
+only by the answer of the owner, at its next push, pop or `serve()`, which
+publishes an offer unless the queue holds fewer than two pairs. $\square$
+
+A worker thus sleeps only while every other queue holds fewer than two pairs,
+or waits for its owner, and the end of the search, its stop and each queue that
+becomes ready wake it. We remark that a store undone leaves no pair to steal:
+a claimed offer belongs to a worker counted in $C$ (cf.
+[Lemma 24.25](24-concurrent.md#lem-24-25)), and a queue whose hint is lowered
+holds at most one pair, which its owner pops. In the test
+`engineered_runtime.stealing-frontier-park`, the worker that pops the root
+waits until the others sleep, on 2 and 4 threads, before it pushes the rest of
+the tree, which is then popped node by node once; the test also ends a search
+whose root has no child, and stops one from a thread that is not a worker,
+while the others sleep. The other tests of the frontier run with both
+policies, also under the sanitizer of threads.
 
 The victims drawn at random suit a search whose queues hold pairs of similar
 keys. A branch-and-bound whose workers drift apart would rather steal from the
@@ -2669,7 +2756,7 @@ no pair at the end of its last operation. When $v$ holds a pair, $\hat\beta_v
 of $v$ since that operation.*
 
 *Proof.* At the end of each push, pop and drain, $v$ stores with release the
-value of its `minBound()`, which by [Lemma 24.27](24-concurrent.md#lem-24-27)
+value of its `minBound()`, which by [Lemma 24.28](24-concurrent.md#lem-24-28)
 is the least bound of its pairs at that moment (or it stores that it holds
 none). A reader that loads it with acquire sees that store or a later one.
 Between two operations of $v$ its pairs change only by a thief that claims its
@@ -2761,7 +2848,7 @@ keeps its $\mu$ if $\mu$ is less than the bound of $z$, and so do all those
 above it off $P$. The rest of that path, and then $P$ from its end up, get
 (24.12) again.
 
-<span id="lem-24-26"></span>**Lemma 24.26.** *A heap of $m$ pairs that keeps
+<span id="lem-24-27"></span>**Lemma 24.27.** *A heap of $m$ pairs that keeps
 its least bound by scans spends $O( c )$ expected time on the scans per pop
 when the pair popped carries the least bound with probability at most
 $c / m$. A heap that keeps $\mu$ satisfies (24.12) at every node after each
@@ -2797,7 +2884,7 @@ operation and an update of the index at each move of a pair.
 
 --8<-- "generated/StealablePriorityQueue-minBound.pseudo.md"
 
-<span id="lem-24-27"></span>**Lemma 24.27.** *Let the owner keep, when it
+<span id="lem-24-28"></span>**Lemma 24.28.** *Let the owner keep, when it
 makes an offer, the least bound $b_O$ of the heap that it moves into the
 offer. Let `minBound()` return the least of the least bounds of its heaps
 that are not empty and, if the offer that it made is still there at an
@@ -2872,7 +2959,7 @@ cut by a fetch-and-and, and hands the nodes cut off to the reclamation by
 epochs described below. We write $x \prec y$ when the node $x$ comes before $y$
 in the list of level 0.
 
-<span id="lem-24-28"></span>**Lemma 24.28.** *The words of level 0 change
+<span id="lem-24-29"></span>**Lemma 24.29.** *The words of level 0 change
 only by the CAS of an insertion, which links a new node between two
 adjacent ones, by the FAO of a DeleteMin, which sets a mark, by the cut,
 which moves the word of the head forward with its mark and the bit of the
@@ -2921,7 +3008,7 @@ backwards, and a later walk may reach through it the nodes freed. Hence we
 use instead the test $\mathrm{behind}( S_i , n )$ of [Algorithm
 24.13](24-concurrent.md#alg-24-13), which reads the successor of $S_i$.
 
-<span id="lem-24-29"></span>**Lemma 24.29.** *Let $n$ be linked at level
+<span id="lem-24-30"></span>**Lemma 24.30.** *Let $n$ be linked at level
 0, and let $c$ be the successor found at an upper level by a walk for
 $\kappa( n )$ made after the CAS that linked $n$ (or by the walk before it,
 when $c$ is compared after that CAS). If $\mathrm{behind}( c , n )$ is
@@ -2933,7 +3020,7 @@ $\kappa( c ) > \kappa( n )$, since the walk did not pass $c$ at its
 level. Let $P_0$ be
 the predecessor of $n$ found by the walk of level 0; then $c \preceq P_0$.
 If $c$ were not deleted when $n$ was linked, then neither would $P_0$ be,
-by [Lemma 24.28](24-concurrent.md#lem-24-28) (i), and $P_0$ would have a key
+by [Lemma 24.29](24-concurrent.md#lem-24-29) (i), and $P_0$ would have a key
 less than $\kappa( n )$, as in its proof; by (iii) $\kappa( c ) \le \kappa(
 P_0 ) < \kappa( n )$, which is false. Hence $c$ is deleted, and so is it at
 the read of $c.\mathit{next}[ 0 ]$ in $\mathrm{behind}$. If the word read is
@@ -2948,22 +3035,22 @@ The test may be true when $n \prec c$ as well, but only if $n$ is deleted
 by then (cf. the last case of the proof), and the insertion then just stops
 its tower, as it does anyway when $d( n )$ is set.
 
-<span id="lem-24-30"></span>**Lemma 24.30.** *A pointer of any level of a
+<span id="lem-24-31"></span>**Lemma 24.31.** *A pointer of any level of a
 node, when not null, reaches a node after it in $\prec$, and each
 walk of [Algorithm 24.13](24-concurrent.md#alg-24-13) moves forward.*
 
 *Proof.* The words of the head and of level 0 do so by [Lemma
-24.28](24-concurrent.md#lem-24-28). An upper pointer of a node is written
+24.29](24-concurrent.md#lem-24-29). An upper pointer of a node is written
 only by an insertion, either $n.\mathit{next}[ i ] \gets S_i$ after the
 test of line 7, which gives $n \prec S_i$ by [Lemma
-24.29](24-concurrent.md#lem-24-29), or by the CAS that sets
+24.30](24-concurrent.md#lem-24-30), or by the CAS that sets
 $P_i.\mathit{next}[ i ]$ to $n$. In the latter case, by induction on the
 steps, the walk of $\mathrm{locate}$ moves forward, and $P_i \preceq P_{i -
 1} \preceq \cdots \preceq P_0$, while $P_0$ is the predecessor of $n$: in the
 first round by the CAS of level 0, and after a new $\mathrm{locate}$ by the
 test $S_0 = n$ of line 10. Hence $P_i \prec n$. $\square$
 
-<span id="lem-24-31"></span>**Lemma 24.31.** *Let the abstract queue be the
+<span id="lem-24-32"></span>**Lemma 24.32.** *Let the abstract queue be the
 sequence of the pairs of the nodes not deleted, in the order of the list of
 level 0. Then `insert()` and `tryDeleteMin()` are linearizable as the
 operations of a priority queue at the points of the header: `insert()` at
@@ -2972,7 +3059,7 @@ marks the word that reaches the node it returns, or, when it returns
 nothing, at the read of a pointer to the tail; `tryMinKey()` at the read of
 the first unmarked word.*
 
-*Proof.* By [Lemma 24.28](24-concurrent.md#lem-24-28) (iii) the abstract
+*Proof.* By [Lemma 24.29](24-concurrent.md#lem-24-29) (iii) the abstract
 queue is ordered by $\kappa$, and each point lies between the invocation
 and the response of its operation. At the CAS of `insert()` the new node
 joins the nodes not deleted at the place of its $\kappa$, and nothing else
@@ -2991,7 +3078,7 @@ its old successor). The same argument gives the point of
 `tryMinKey()`. The responses are therefore those of the sequential queue
 on the operations in the order of their points. $\square$
 
-<span id="lem-24-32"></span>**Lemma 24.32.** *Let a cut move the word of
+<span id="lem-24-33"></span>**Lemma 24.33.** *Let a cut move the word of
 level 0 of the head from the node $o$ to the node $\nu$. Then (i) the cuts
 and their restructures run one at a time; (ii) no node being inserted lies
 before $\nu$; (iii) once the restructure of the cut is over, each word of
@@ -3018,7 +3105,7 @@ head are those of the restructures of the later cuts, which by the same
 argument write nodes after their own $\nu' \succeq \nu$, and the CAS of
 the insertions with $P_i$ the head, which write a node being inserted,
 after $\nu$ by (ii). (iv) Follows from (iii) and from [Lemma
-24.30](24-concurrent.md#lem-24-30), since the pointers lead forward.
+24.31](24-concurrent.md#lem-24-31), since the pointers lead forward.
 $\square$
 
 The memory of the nodes cut off is reclaimed by a policy of
@@ -3035,11 +3122,11 @@ too. The thread of a cut retires the nodes cut off after the cut and the
 restructure, stamps them with $E$ read then, and tries to raise $E$ at the end
 of its DeleteMin once $R$ nodes have been retired since its last attempt; a
 node stamped $r$ is freed once its thread reads $E \ge r + 2$. By [Lemma
-24.32](24-concurrent.md#lem-24-32) (iv) the last CAS of the cut and of its
+24.33](24-concurrent.md#lem-24-33) (iv) the last CAS of the cut and of its
 restructure *unlinks* the nodes cut off, in the sense of
 [§24.14](24-concurrent.md#sec-24-14): a thread whose reads follow it in the
 total order $S$ of [§24.1](24-concurrent.md#sec-24-1) reaches no node cut off.
-Hence, by [Lemma 24.37](24-concurrent.md#lem-24-37), no node cut off is freed
+Hence, by [Lemma 24.38](24-concurrent.md#lem-24-38), no node cut off is freed
 while an operation that reached it runs. Of course, a relaxed store of the
 announce followed by a sequentially consistent fence, with reads that acquire,
 gives the same order through the rules of the fences. We prefer the exchange,
@@ -3051,7 +3138,7 @@ wait for their epoch. The reclamation is blocking, as in the paper: a thread
 stopped inside an operation keeps $E$ from growing, and the nodes cut off
 afterwards from being freed, while the operations of the other threads go on.
 
-<span id="lem-24-33"></span>**Lemma 24.33.** *The operations are
+<span id="lem-24-34"></span>**Lemma 24.34.** *The operations are
 lock-free but for the allocation of the nodes: in an infinite run of
 $p$ threads, some operation completes infinitely often.*
 
@@ -3070,7 +3157,7 @@ remark that no step waits for another thread (the flag
 $\mathit{inserting}$ and the bit of a cut only keep a cut from moving past
 a node, or from starting), and that a restructure retries a level only
 after a CAS of an insertion on the same word, since no other restructure
-runs at the same time, by [Lemma 24.32](24-concurrent.md#lem-24-32) (i).
+runs at the same time, by [Lemma 24.33](24-concurrent.md#lem-24-33) (i).
 $\square$
 
 A thread stopped inside an insertion (with its flag set), or inside a cut
@@ -3079,7 +3166,7 @@ with the deletions, which all the later DeleteMin walk; Lindén and Jonsson
 remark the first case. Without such a thread, the prefix is bounded as
 follows.
 
-<span id="lem-24-34"></span>**Lemma 24.34.** *In a run of one thread, a
+<span id="lem-24-35"></span>**Lemma 24.35.** *In a run of one thread, a
 DeleteMin walks at most $b + 1$ nodes (the head included), the list holds at
 most $b$ deleted nodes between two operations, and the deleted nodes are cut
 off once per $b$ DeleteMin that delete a node, from the $( b + 1 )$-th on.*
@@ -3182,7 +3269,7 @@ As to the cost, an insertion is the search of a skiplist, $O( \log m )$
 expected on $m$ nodes, plus the deleted prefix that its walk of level 0 may
 pass, and one CAS per level of its tower, two on average. A DeleteMin walks
 the prefix, $O( b )$ nodes on one thread by [Lemma
-24.34](24-concurrent.md#lem-24-34), and pays one FAO, plus one cut per $b$
+24.35](24-concurrent.md#lem-24-35), and pays one FAO, plus one cut per $b$
 deletions, whose restructure walks, at each level, the nodes of that level
 among the $O( b )$ cut off. We remark that the nodes of the prefix are read
 by all the DeleteMin and written by none but for the word that each
@@ -3270,7 +3357,7 @@ use, of $2^l$ places, and $n$ the number of the pairs.
 
 --8<-- "generated/SingleWriterFlatTable-find.pseudo.md"
 
-<span id="lem-24-35"></span>**Lemma 24.35.** *Let one thread make all the
+<span id="lem-24-36"></span>**Lemma 24.36.** *Let one thread make all the
 insertions, the updates and the growths of a `SingleWriterFlatTable`, and
 let any thread make lookups. Then (i) a lookup that reads a key word
 $w \ne 0$ reads with it the value stored at its insertion or by a later
@@ -3346,7 +3433,7 @@ class MinBoard
  };
 ```
 
-<span id="lem-24-36"></span>**Lemma 24.36.** *Let each slot of a
+<span id="lem-24-37"></span>**Lemma 24.37.** *Let each slot of a
 `MinBoard` be written by its owner only. Then (i) a read of the slot $i$
 reads a key published there (or the initial one), not older in the order
 of the publishes of $i$ than any publish of $i$ that happens before the
@@ -3398,7 +3485,7 @@ once no thread may still hold it. Note that the reclamation also removes
 the ABA problem of [§24.1](24-concurrent.md#sec-24-1) from these
 structures: a node that is protected is not freed, and therefore it is not
 allocated again and linked anew while a compare-and-swap may still expect
-it (cf. [Lemma 24.40](24-concurrent.md#lem-24-40)).
+it (cf. [Lemma 24.41](24-concurrent.md#lem-24-41)).
 
 The reclamations of `Reclaim.h` are *policies*, i.e., parameters of the
 template of a structure. They are `FraserEpochs< R >`, the epochs of [Fraser
@@ -3430,7 +3517,7 @@ $u$ is the compare-and-swap of the pop that swings the top past $x$, which
 is never linked again. In the queue, it is the compare-and-swap of the
 dequeue that swings the head past $x$. In the skiplist, it is the last
 compare-and-swap of the cut of $x$ and of its restructure, by [Lemma
-24.32](24-concurrent.md#lem-24-32) (iv). A node is retired after $u$ by the
+24.33](24-concurrent.md#lem-24-33) (iv). A node is retired after $u$ by the
 thread of $u$, and the reads by which a thread reaches a node are all
 sequentially consistent (the `protect()` of the policies, and the reads
 `kWalk` of the skiplist); we recall that on x86-64 these are the plain
@@ -3466,7 +3553,7 @@ and the guard of an operation under the epochs of `EpochDomain`
 
 --8<-- "generated/EpochReclaim-EpochDomain-enter.pseudo.md"
 
-<span id="lem-24-37"></span>**Lemma 24.37.** *Under `FraserEpochs< R >`,
+<span id="lem-24-38"></span>**Lemma 24.38.** *Under `FraserEpochs< R >`,
 let a node $x$ be unlinked by $u$ and retired with the label $\ell$, and
 let a guard $g$ reach $x$. Then $x$ is not freed before $g$ ends.*
 
@@ -3530,7 +3617,7 @@ and `Local::retire()` of `HazardDomain`).
 
 --8<-- "generated/HazardPointer-HazardDomain-retire.pseudo.md"
 
-<span id="lem-24-38"></span>**Lemma 24.38.** *Let a thread write $x$ in
+<span id="lem-24-39"></span>**Lemma 24.39.** *Let a thread write $x$ in
 its slot $h$ by the store $s$, and then make a read $r$ that precedes in
 $S$ the write $u$ that unlinks $x$, after which $x$ is retired. Then no scan
 frees $x$ before $h$ is written again.*
@@ -3555,7 +3642,7 @@ which may still hold $n$ after $n$ has been retired. There $r$ is the read
 of the head that returns $h$ again: it precedes the compare-and-swap from
 $h$ to $n$, and hence the one that unlinks $n$.
 
-<span id="lem-24-39"></span>**Lemma 24.39.** *Let no deleter retire, and
+<span id="lem-24-40"></span>**Lemma 24.40.** *Let no deleter retire, and
 let the vector of each scan fit in memory. Then, between two operations of
 its thread, each bin holds fewer than $2 H + 64$ nodes, where $H$ is the
 number of the slots made so far. Hence fewer than $B ( 2 H + 64 )$ nodes of
@@ -3610,7 +3697,7 @@ dequeue of `LockFreeQueue::Handle`, with the slots 0 and 1 of the policy.
 
 --8<-- "generated/LockFreeQueue-tryDequeue.pseudo.md"
 
-<span id="lem-24-40"></span>**Lemma 24.40.** *Under either policy, a
+<span id="lem-24-41"></span>**Lemma 24.41.** *Under either policy, a
 pop of `LockFreeStack` whose compare-and-swap succeeds from
 $t$ writes the successor that $t$ had when it was pushed, and $t$ is the
 top at that moment. Hence the stack is linearizable: a push at its
@@ -3619,8 +3706,8 @@ stack empty, at its read of the top.*
 
 *Proof.* The pop protected $t$ by a read of the top that returned $t$ after the
 write of its slot, or inside its guard. By [Lemma
-24.38](24-concurrent.md#lem-24-38) (the top never holds $t$ again once a pop
-has swung it), or by [Lemma 24.37](24-concurrent.md#lem-24-37), $t$ is not
+24.39](24-concurrent.md#lem-24-39) (the top never holds $t$ again once a pop
+has swung it), or by [Lemma 24.38](24-concurrent.md#lem-24-38), $t$ is not
 freed before the pop ends. A node not freed is not allocated again, and a push
 always links a new node; hence the top equals $t$ at the CAS only if no pop has
 swung it from $t$ since $t$ was pushed. Also, $t.\mathit{next}$ is written
@@ -3628,7 +3715,7 @@ once, before the push, and it is still the node below $t$. The operations then
 act on the sequence of the nodes from the top as the push and the pop of a
 stack. $\square$
 
-<span id="lem-24-41"></span>**Lemma 24.41.** *In `LockFreeQueue`, under
+<span id="lem-24-42"></span>**Lemma 24.42.** *In `LockFreeQueue`, under
 either policy, (i) the head never passes the tail, and the
 node of the tail is therefore never retired while it is the tail; (ii) the
 node whose item a dequeue moves out is touched by no other dequeue until
@@ -3644,9 +3731,9 @@ moves to $n$, at or before the tail; the node of the tail is retired only after
 the head has passed it, hence after the tail has. (ii) After the CAS from $h$
 to $n$, $n$ is the dummy, whose item no dequeue reads. It is retired only by
 the dequeue that swings the head past it, and then the guard of the first
-dequeue still protects it, by [Lemma 24.38](24-concurrent.md#lem-24-38) (with
+dequeue still protects it, by [Lemma 24.39](24-concurrent.md#lem-24-39) (with
 the reads of the head discussed above) or by [Lemma
-24.37](24-concurrent.md#lem-24-37). As in the stack, a protected node is not
+24.38](24-concurrent.md#lem-24-38). As in the stack, a protected node is not
 allocated again, and the CAS of the head, of the tail and of the successors
 find the nodes that they read; the linearizability is then that of [Michael and
 Scott 1996](Z-bibliography.md#ref-michael1996). $\square$
@@ -3710,7 +3797,7 @@ for( int k = 0 ; k < 4 ; ++k )
   } );
 for( auto & t : T )
  t.join();
-// fewer than B ( 2 H + 64 ) nodes wait, by Lemma 24.39
+// fewer than B ( 2 H + 64 ) nodes wait, by Lemma 24.40
 std::size_t waiting = Q.domain().pending();
 ```
 
@@ -3851,7 +3938,7 @@ versions of the nodes and the links of the leaves of a small tree.
 
 ![Figure 24.13. A `ConcurrentBTreeMap` with $L = I = 4$: the version of a node (above, left), whose bit 1 is the lock and whose bit 0 marks the node obsolete; an internal node of two keys and its three leaves, each node with its version, the leaves linked in the order of their ranges. A scan from 25 copies the run of the second leaf, checks the version 8 of the leaf, follows its link to the third leaf (in violet) and copies its first run there.](../figures/concurrent-btree.svg){#fig-24-13}
 
-<span id="lem-24-42"></span>**Lemma 24.42.** *Let a thread read the
+<span id="lem-24-43"></span>**Lemma 24.43.** *Let a thread read the
 version $v$ of a node $n$ with the lock clear, then some fields of $n$, and
 then the version of $n$ again, and let the second read give $v$. Then each
 field read has the value that it had when the version of $n$ became $v$,
@@ -3903,7 +3990,7 @@ gives it: the root has all the keys, and the child $c[ i ]$ of a node of
 range $R$ has $R \cap ( k[ i - 1 ] , k[ i ] ]$, with $k[ - 1 ] = - \infty$
 and $k[ |n| ] = + \infty$, where $|n|$ is the number of the keys of $n$.
 
-<span id="lem-24-43"></span>**Lemma 24.43.** *In every state in which no
+<span id="lem-24-44"></span>**Lemma 24.44.** *In every state in which no
 node is locked, (i) the keys of each node of the tree increase, an
 internal node of $j$ keys has $j + 1$ children, and all the leaves are at
 one depth; (ii) each key of a node lies in its range, the ranges of the
@@ -3918,7 +4005,7 @@ its lock.*
 an operation that changes several nodes locks them all first. (i) and (ii) hold
 for the leaf alone of the empty map, and each change keeps them. An insertion
 or an erasure in a leaf puts or takes a key at its place, found in the state
-locked (cf. [Lemma 24.42](24-concurrent.md#lem-24-42) and its descent below),
+locked (cf. [Lemma 24.43](24-concurrent.md#lem-24-43) and its descent below),
 and within the range of the leaf. A split of a node of $j$ keys keeps the first
 $\lceil j / 2 \rceil$ in a leaf (the first $\lfloor j / 2 \rfloor$ in an
 internal node, whose next key goes up), and moves the rest to the new node. It
@@ -3941,7 +4028,7 @@ of a sibling) or of the node and of its parent; a split of the parent of a node
 moves the node to a new parent with the keys around it, and leaves its range as
 it was. $\square$
 
-<span id="lem-24-44"></span>**Lemma 24.44.** *Let a descent for the key $x$
+<span id="lem-24-45"></span>**Lemma 24.45.** *Let a descent for the key $x$
 reach the leaf $l$, whose version it read as $w$, and let a later check of
 $l$ give $w$. Then at that check $l$ is in the tree, and its range holds $x$
 (the least key above $x$, in a strict descent). Let a thread read the link
@@ -3956,23 +4043,23 @@ was $v$. The root changes only by a split or a replacement of the root, both
 under its lock. Let the descent be at the node $n$ of version $v$, with $n$ in
 the tree and of a range holding $x$ while its version is $v$. It reads the
 place $i$ of $x$ and the child $c = n.c[ i ]$, checks $n$, reads the version
-$u$ of $c$, and checks $n$ again. By [Lemma 24.42](24-concurrent.md#lem-24-42)
+$u$ of $c$, and checks $n$ again. By [Lemma 24.43](24-concurrent.md#lem-24-43)
 the place and the child are those of the state $v$ of $n$, in which $c$ is a
 child of $n$ of range $R \cap ( n.k[ i - 1 ] , n.k[ i ] ]$, which holds $x$,
 and that state still held at the second check, after the read of $u$. Hence $c$
 was in the tree with that range when its version was $u$, and by [Lemma
-24.43](24-concurrent.md#lem-24-43) (iii) it keeps the range while its version
+24.44](24-concurrent.md#lem-24-44) (iii) it keeps the range while its version
 is $u$, since a change of the range, or the unlink of $c$ by a merge, locks
 $c$. At the leaf, the check that gives $w$ extends this to the moment of the
 check. The second part is the same argument on the link: by [Lemma
-24.42](24-concurrent.md#lem-24-42) the link read is that of the state $w$ of
+24.43](24-concurrent.md#lem-24-43) the link read is that of the state $w$ of
 $l$, which still held after the read of $w'$, and by [Lemma
-24.43](24-concurrent.md#lem-24-43) (ii) it is the leaf of the next range; that
+24.44](24-concurrent.md#lem-24-44) (ii) it is the leaf of the next range; that
 range, and the presence of $l'$ in the tree, change only under the lock of $l'$
 (a merge of $l'$ into its predecessor locks it, and marks it obsolete), hence
 not while its version is $w'$. $\square$
 
-<span id="lem-24-45"></span>**Lemma 24.45.** *The operations of a handle
+<span id="lem-24-46"></span>**Lemma 24.46.** *The operations of a handle
 are linearizable as those of a map: `insert()`, `assign()` and `erase()` at
 the upgrade of their leaf after which they return (or, when `insert()`
 finds the key and `erase()` does not, at the check of their leaf),
@@ -3985,18 +4072,18 @@ reads each run of pairs in one state of its leaf.*
 *Proof.* Each point lies between the invocation and the response of its
 operation. Let the abstract map be the union of the pairs of the leaves of the
 tree, in a state with no lock held, as in [Lemma
-24.43](24-concurrent.md#lem-24-43). By [Lemma
-24.44](24-concurrent.md#lem-24-44) an operation of the key $k$ reaches the leaf
+24.44](24-concurrent.md#lem-24-44). By [Lemma
+24.45](24-concurrent.md#lem-24-45) an operation of the key $k$ reaches the leaf
 whose range holds $k$, the only one where $k$ may lie, by (ii). An upgrade from
 the version $w$ of the descent succeeds only if the leaf is still in the state
 read, and the operation then reads and writes it under the lock. Its answer and
 its change are therefore those of the sequential map at the upgrade; no other
-thread sees the state in between, by [Lemma 24.42](24-concurrent.md#lem-24-42),
+thread sees the state in between, by [Lemma 24.43](24-concurrent.md#lem-24-43),
 and a split, a merge or a share moves pairs between leaves without changing the
 abstract map. A lookup returns what the leaf held in the state that its check
 confirms. A bound reads the leaves $l_1 , \ldots , l_s$ of consecutive ranges,
 $l_1$ by its descent and each next one by the link of the one before, by [Lemma
-24.44](24-concurrent.md#lem-24-44), until it finds a pair above $x$ or a leaf
+24.45](24-concurrent.md#lem-24-45), until it finds a pair above $x$ or a leaf
 has no link. Each leaf $l_j$ was in the state read, of version $w_j$, from its
 first read on, and the checks at the end give $w_j$ again (with $s = 1$, the
 check of $l_1$ is the last read). At the first of them every leaf read is
@@ -4009,7 +4096,7 @@ A scan (the fourth procedure of [Algorithm
 most 16, checks the leaf after each run, and only then calls the function of
 the caller on the run, so that the function may use the handle; at the end of
 a leaf it reads the link by the coupling of [Lemma
-24.44](24-concurrent.md#lem-24-44), and the next leaf is prefetched while the
+24.45](24-concurrent.md#lem-24-45), and the next leaf is prefetched while the
 last run is copied. A check that fails, or a next leaf already obsolete,
 restarts the scan by a descent from the last key handed to the function,
 which it then excludes. The scan does not check again the runs it has read,
@@ -4020,7 +4107,7 @@ handle (see below), since the leaf that it holds while the function runs must
 not be freed; a slow function thus delays the reclamation of the nodes
 retired meanwhile, as an operation that takes long does.
 
-<span id="lem-24-46"></span>**Lemma 24.46.** *Let a scan from $x$ report the
+<span id="lem-24-47"></span>**Lemma 24.47.** *Let a scan from $x$ report the
 pairs $( k_1 , v_1 ) , \ldots , ( k_r , v_r )$, in this order. Then (i) $x
 \le k_1 < k_2 < \cdots < k_r$; (ii) each pair $( k_j , v_j )$ was in the map
 at some moment between the invocation of the scan and the call of the
@@ -4032,26 +4119,26 @@ scan to its response, and whose key lies in $[ x , k_r ]$ (in $[ x , + \infty
 by the descent or by the coupling (line 8 of the fourth procedure of [Algorithm
 24.20](24-concurrent.md#alg-24-20)), since each run is checked against $w$
 (line 9) and a check that fails restarts the scan. By [Lemma
-24.42](24-concurrent.md#lem-24-42) the pairs copied are those of that state,
-and by [Lemma 24.44](24-concurrent.md#lem-24-44) the leaf is in the tree at
+24.43](24-concurrent.md#lem-24-43) the pairs copied are those of that state,
+and by [Lemma 24.45](24-concurrent.md#lem-24-45) the leaf is in the tree at
 each check, with a range that holds the key sought. (i) Within a leaf the runs
 follow the places, whose keys increase by [Lemma
-24.43](24-concurrent.md#lem-24-43) (i), from the first key not smaller than $x$
+24.44](24-concurrent.md#lem-24-44) (i), from the first key not smaller than $x$
 (line 5). The next leaf, by the second part of [Lemma
-24.44](24-concurrent.md#lem-24-44), has the range next to that of the leaf
+24.45](24-concurrent.md#lem-24-45), has the range next to that of the leaf
 before, hence greater keys; after a restart the descent and line 5 take the
 keys greater than the last one reported (line 10). (ii) By [Lemma
-24.43](24-concurrent.md#lem-24-43) (ii) the pairs of a leaf in the tree are
+24.44](24-concurrent.md#lem-24-44) (ii) the pairs of a leaf in the tree are
 pairs of the abstract map of the proof of [Lemma
-24.45](24-concurrent.md#lem-24-45), and the run of $( k_j , v_j )$ is checked
+24.46](24-concurrent.md#lem-24-46), and the run of $( k_j , v_j )$ is checked
 before the function is called on it (line 10). (iii) Between two restarts the
 scan reads leaves $l_1 , l_2 , \ldots$ whose ranges are consecutive, $l_{i +
 1}$ having at the check of $l_i$ the range next to that of $l_i$, which it
-keeps up to its check (Lemma 24.44). These ranges cover, therefore, the keys
+keeps up to its check (Lemma 24.45). These ranges cover, therefore, the keys
 from the key sought by the descent up to the last key reported, or up to $+
 \infty$ when the last leaf has no link. A pair in the map during the whole scan
 whose key lies in the range of $l_i$ at its check is in the state of $l_i$
-read, by Lemma 24.43 (ii), and it is copied if its key is not smaller than the
+read, by Lemma 24.44 (ii), and it is copied if its key is not smaller than the
 key sought; a restart seeks the keys above the last one reported, so that no
 key between the two descents is left out. $\square$
 
@@ -4084,7 +4171,7 @@ under a pin thus pays one fence per $g$ operations, and delays the reclamation
 by the time of a group (the case `omap` of `bench-parallel` renews the pin
 every 64 operations).
 
-<span id="lem-24-47"></span>**Lemma 24.47.** *(i) No node is freed while a
+<span id="lem-24-48"></span>**Lemma 24.48.** *(i) No node is freed while a
 thread inside an operation may still read it. (ii) The operations do not
 deadlock, and a lookup writes no shared word; if no modification runs, a
 lookup completes after one read of each node of its path and two checks of
@@ -4100,7 +4187,7 @@ modifications of that version follows $v$. The check is therefore
 coherence-ordered before $u$, and precedes it in the total order $S$ of the
 sequentially consistent operations. Hence $u$ unlinks the node in the sense of
 [§24.14](24-concurrent.md#sec-24-14), the reads that reach it being the checks,
-and [Lemma 24.37](24-concurrent.md#lem-24-37) (under `FraserEpochs< 64 >`, with
+and [Lemma 24.38](24-concurrent.md#lem-24-38) (under `FraserEpochs< 64 >`, with
 the guard of the pin, which spans every operation made under it) shows that the
 node is not freed before the guard of the thread ends. A leaf reached by a link
 is reached through a check of the leaf before it, which precedes in the same
@@ -4128,7 +4215,7 @@ levels is bounded as in a B-tree, at least while the map only grows. We
 therefore need the following result, whose bound is the one that gives the 3
 levels above.
 
-<span id="lem-24-48"></span>**Lemma 24.48.** *If no erasure has run on the
+<span id="lem-24-49"></span>**Lemma 24.49.** *If no erasure has run on the
 map, then in every state in which no node is locked each leaf other than the
 root holds at least $\lfloor L / 2 \rfloor$ pairs, each internal node other
 than the root has at least $\lceil I / 2 \rceil$ children, and an internal
@@ -4148,7 +4235,7 @@ splits only when it is full (line 9 of the first procedure of [Algorithm
 other $\lceil I / 2 \rceil - 1$ to the new node, so that both have at least
 $\lceil I / 2 \rceil$ children. A new root has two children (line 16), and the
 keys of a node, hence its children, never decrease afterwards. By [Lemma
-24.43](24-concurrent.md#lem-24-43) (i) all the leaves are at depth $h - 1$, and
+24.44](24-concurrent.md#lem-24-44) (i) all the leaves are at depth $h - 1$, and
 with $m > L$ the root is internal, hence the tree has at least $2 \lceil I / 2
 \rceil^{h - 2}$ leaves, and $m \ge 2 \lceil I / 2 \rceil^{h - 2} \lfloor L / 2
 \rfloor$, which is (24.14). $\square$
@@ -4437,7 +4524,7 @@ where `Held` is the payload (an empty type if `Payload` is void) and
 an anytime search, recorded with no improvement); `reset( v )`, which sets
 the value and keeps the payload, runs with no other operation.
 
-<span id="lem-24-49"></span>**Lemma 24.49.** *Let the threads offer values
+<span id="lem-24-50"></span>**Lemma 24.50.** *Let the threads offer values
 to an `Incumbent` and read it, and let no function $f$ of an offer throw.
 Then (i) the values that the offers store form a chain, each better than
 the one before it, and the values read by one thread never get worse along

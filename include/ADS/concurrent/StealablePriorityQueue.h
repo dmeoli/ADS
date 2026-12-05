@@ -76,6 +76,22 @@
  * exchange that claims an offer and leaves it if the exchange fails, so
  * that \f$ C = 0 \f$ only when no pair is left (see
  * \ref theory_concurrent_spq).
+ * A worker that finds nothing to steal backs off by a `Backoff` [see
+ * `Backoff.h`]; once the backoff yields and no queue can give it pairs
+ * before the next operation of its owner, under `IdlePolicy::PARK`, the
+ * default, it sleeps on an `EventCount` of the frontier [see
+ * `EventCount.h`] until an owner makes its queue ready (an offer
+ * published, or a second pair), `stop()` is called or \f$ C \f$ reaches 0,
+ * each of which notifies the event count. A long computation of the
+ * worker that holds the only pairs (e.g., the root of a branch-and-bound)
+ * thus leaves the processors of the others free. The pushes and the pops
+ * that make no queue ready pay nothing for it, and those that do pay a
+ * full fence and a read of the waiters when nobody sleeps;
+ * `IdlePolicy::SPIN` makes the idle workers yield the processor at each
+ * round instead, with no notification. The policy changes no pair
+ * returned and no steal. The wait of a thief for an offer inside
+ * `steal()` needs no sleep, since it lasts only as long as its `Backoff`
+ * spins.
  *
  * The keys and the items must be copyable, with moves that do not throw when
  * there are bounds, whose copies do not throw either; a pair is moved or
@@ -141,6 +157,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Portable.h"
 #include "ADS/concurrent/Backoff.h"
+#include "ADS/concurrent/EventCount.h"
 #include "ADS/concurrent/impl/PublishedValue.tpp"
 #include "ADS/memory/HugePageAllocator.h"
 #include "ADS/priority/DaryHeap.h"
@@ -858,6 +875,32 @@ class StealablePriorityQueue
  /// the answer to a thief that asked, the body of `serve()`
  void answer( void );
 
+ /// the notification of the idle workers of the frontier, if they park,
+ /// after a store that makes the queue stealable (an offer published, or
+ /// the hint raised to two pairs)
+ void wake( void ) noexcept {
+  if( f_wake != nullptr ) [[unlikely]]
+   notifyIdle();
+  }
+
+ /// the notification of `wake()`, out of the common path of the owner
+ ADS_SPQ_NOINLINE void notifyIdle( void ) noexcept { f_wake->notify(); }
+
+ /// whether a thief may find pairs before the next operation of the
+ /// owner: an offer, or two pairs at least with no thief hungry (one that
+ /// is gets an offer at that operation); hints read with no order, by an
+ /// idle worker of the frontier before it parks
+ [[nodiscard]] bool ready( void ) const {
+  return( ( f_offer.load( std::memory_order_relaxed ) != nullptr ) ||
+	   ( f_canGive.load( std::memory_order_relaxed ) &&
+	     ! f_hungry.load( std::memory_order_relaxed ) ) );
+  }
+
+ /// \cond
+ template< class , class , class , class , class >
+ friend class StealingFrontier;  // sets f_wake, reads ready()
+ /// \endcond
+
  /// the hint of the thieves equal to the size of the heaps, the invariant
  /// checked after each operation (the order of the heaps is checked by
  /// their own operations)
@@ -878,6 +921,9 @@ class StealablePriorityQueue
  bool f_offered = false;               ///< an offer was made
  bool f_can = false;                   ///< the last hint
  unsigned char f_turn = 1;             ///< the turn of the pushes
+ /// the event count of the workers parked in the frontier, nothing if
+ /// they do not park or the queue is alone
+ EventCount * f_wake = nullptr;
 
  // shared with the thieves, on lines of their own (the alignment of the
  // first rounds the size of the queue up to a multiple of two lines)
@@ -890,6 +936,15 @@ class StealablePriorityQueue
 /*--------------------------------------------------------------------------*/
 /*------------------------ CLASS StealingFrontier --------------------------*/
 /*--------------------------------------------------------------------------*/
+
+/// what an idle worker of a `StealingFrontier` does once the spinning of
+/// its `Backoff` is over and no queue can be stolen from: it sleeps until
+/// a queue may give pairs or the search ends, or it yields the processor
+/// again and again
+enum class IdlePolicy {
+ PARK ,  ///< sleeps on an `EventCount` of the frontier, the default
+ SPIN   ///< yields the processor at each round, as `Backoff` does
+ };
 
 /// the frontier of a best-first search of \f$ p \f$ workers, a
 /// `StealablePriorityQueue` each, with the steals from random victims and
@@ -924,10 +979,13 @@ class StealingFrontier
    Queue::bounded && std::is_trivially_copyable_v< Bound >;
 
  /// the frontier of \f$ p \f$ empty queues, the victims drawn from the
- /// seed `seed`
+ /// seed `seed`, its idle workers parked or spinning by `idle`; the
+ /// policy changes no pair returned and no steal, only the use of the
+ /// processors by the workers that wait
  /// \pre \f$ p \ge 1 \f$
  explicit StealingFrontier( std::size_t p , std::uint64_t seed = 1 ,
-			    Less less = Less() , BdLess bl = BdLess() );
+			    Less less = Less() , BdLess bl = BdLess() ,
+			    IdlePolicy idle = IdlePolicy::PARK );
 
  /// no copy, since the workers share it by its address
  StealingFrontier( const StealingFrontier & ) = delete;
@@ -1067,7 +1125,10 @@ class StealingFrontier
  /// its previous call returned
  ///
  /// In pseudocode (beyond the book), \f$ C \f$ the counter of the workers
- /// at work and of the thieves trying, \f$ p \f$ at the start:
+ /// at work and of the thieves trying, \f$ p \f$ at the start, and
+ /// \f$ \mathcal{E} \f$ the event count of the frontier, which a step that
+ /// brings \f$ C \f$ to 0, `stop()` and each store that makes a queue
+ /// ready (an offer, or a second pair) notify:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{pop}( i ) \cr
@@ -1085,9 +1146,22 @@ class StealingFrontier
  /// 9 & \qquad\quad \textbf{if}\ \mathrm{steal}( Q_i , Q_v ) > 0
  ///     \ \textbf{then return}\ \mathrm{pop}( Q_i ) \cr
  /// 10 & \qquad\quad C \gets C - 1 \cr
- /// 11 & \qquad \text{back off}
+ /// 11 & \qquad \textbf{if}\ \text{the policy is Spin, or the backoff}
+ ///     \text{ spins}\ \textbf{then}\ \text{back off};\ \textbf{continue}
+ ///     \cr
+ /// 12 & \qquad \kappa \gets \mathrm{prepareWait}( \mathcal{E} ) \cr
+ /// 13 & \qquad \textbf{if}\ \text{stopped, or } C = 0 \text{, or a}
+ ///     \text{ queue } Q_v,\ v \ne i, \text{ offers, or holds two pairs}
+ ///     \text{ at least with no thief hungry}\ \textbf{then} \cr
+ /// 14 & \qquad\quad \mathrm{cancelWait}( \mathcal{E} , \kappa );
+ ///     \ \text{back off} \cr
+ /// 15 & \qquad \textbf{else}\ \mathrm{commitWait}( \mathcal{E} ,
+ ///     \kappa );\ \text{reset the backoff}
  /// \end{array}}
  /// \f]
+ /// An idle worker thus sleeps, under `IdlePolicy::PARK`, once its backoff
+ /// yields and no queue can give it pairs before the next operation of its
+ /// owner, and no notification is lost (Lemma 24.26 of the manual)
  /// \pre \f$ i < p \f$
  std::optional< Entry > pop( std::size_t i );
 
@@ -1145,8 +1219,11 @@ class StealingFrontier
   }
 
  /// ends the computation: from now on `pop()` returns nothing to every
- /// worker; any thread may call it
- void stop( void ) { f_stop.store( true , std::memory_order_release ); }
+ /// worker, the parked ones woken; any thread may call it
+ void stop( void ) {
+  f_stop.store( true , std::memory_order_release );
+  f_ec.notify();
+  }
 
  /// whether `stop()` was called
  [[nodiscard]] bool stopped( void ) const {
@@ -1161,6 +1238,13 @@ class StealingFrontier
  /// the steals that succeeded, summed over the workers, exact when no
  /// worker runs
  [[nodiscard]] std::size_t steals( void ) const;
+
+ /// what the idle workers do, given to the constructor
+ [[nodiscard]] IdlePolicy idlePolicy( void ) const { return( f_idle ); }
+
+ /// the times an idle worker went to sleep, summed over the workers, 0
+ /// under `IdlePolicy::SPIN`; exact when no worker runs
+ [[nodiscard]] std::size_t parks( void ) const;
 
  /// the calls \f$ f( i ) \f$ of the \f$ p \f$ workers by `ex.run( p , f )`;
  /// the first exception of a call stops the others, through `stop()`, and
@@ -1205,6 +1289,7 @@ class StealingFrontier
   Queue q;          ///< the queue
   std::uint64_t x;  ///< the state of the generator of victims
   std::atomic< std::size_t > steals{ 0 };  ///< the steals that succeeded
+  std::atomic< std::size_t > parks{ 0 };   ///< the sleeps when idle
   /// the hint of `lastBound()`
   std::conditional_t< std::is_trivially_copyable_v< Peek > , PeekHint ,
 		      NoHint >
@@ -1243,10 +1328,25 @@ class StealingFrontier
  template< class Pick >
  std::optional< Entry > idle( std::size_t i , Pick && pick );
 
- std::size_t f_p;  ///< the number of the workers
- Worker * f_w;     ///< the workers, in a row
+ /// one worker out of the counter \f$ C \f$, the parked ones woken when
+ /// it reaches 0
+ void leave( void ) {
+  if( f_active.fetch_sub( 1 , std::memory_order_acq_rel ) == 1 )
+   f_ec.notify();
+  }
+
+ /// the sleep of the idle worker \f$ i \f$ until a notification, unless
+ /// it sees a stop, \f$ C = 0 \f$ or a queue of another worker `ready()`,
+ /// first with no announcement (which writes a shared line) and then once
+ /// announced; whether it slept
+ bool park( std::size_t i );
+
+ std::size_t f_p;    ///< the number of the workers
+ Worker * f_w;       ///< the workers, in a row
+ IdlePolicy f_idle;  ///< what the idle workers do
  alignas( 128 ) std::atomic< std::int64_t > f_active;  ///< the counter C
  alignas( 128 ) std::atomic< bool > f_stop{ false };   ///< the stop
+ EventCount f_ec;  ///< where the idle workers park, on lines of its own
 
  };  // end( class StealingFrontier )
 

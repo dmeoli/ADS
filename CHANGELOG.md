@@ -165,7 +165,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   workers have been joined; the value on a line of cache of its own and the
   lock and the payload from the next one; the test `incumbent` of
   `engineered_runtime`, the exports in the module `ads.advanced`, and
-  section 24.16, Algorithm 24.21 and Lemma 24.49 of the manual, whose (ii)
+  section 24.16, Algorithm 24.21 and Lemma 24.50 of the manual, whose (ii)
   states the order of the calls (the
   discussion and the exercises of chapter 24 renumbered 24.17 and 24.18)
 - the concepts `WorkPool`, `ChoosingWorkPool` and `BatchWorkPool` of
@@ -396,8 +396,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   comparison and the tables and figures that the campaign fills, which
   `bench/ods_report.py` draws from its file
 - the statements, the formulae and the figures of the concurrent and
-  parallel structures in the manual: Lemma 24.46 on what a scan of
-  `ConcurrentBTreeMap` reports, Lemma 24.48 on its height while it only
+  parallel structures in the manual: Lemma 24.47 on what a scan of
+  `ConcurrentBTreeMap` reports, Lemma 24.49 on its height while it only
   grows, (24.13) to (24.15) for the capacities of its nodes, its height and
   the misses of a lookup, and Figure 24.13 of its versions and of the links
   of its leaves; (24.5) for the comparisons of the keys that the tags of
@@ -680,7 +680,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `lockfree-pq-policies`, the case `reclaim` of `bench-concurrent` against
   the queue of Michael and Scott of xenium under its reclamations
   (`XENIUM=<include dir>` of the makefile) and `boost::lockfree::queue`,
-  and section 24.14 of the manual (Lemmas 24.37 to 24.41)
+  and section 24.14 of the manual (Lemmas 24.38 to 24.42)
 - the light-weight codes of the columns of a database in
   `compression/`: `FastLanes.h`, the bit-packing of vectors of 1024
   unsigned integers of 8, 16, 32 or 64 bits in the lanes of a virtual
@@ -792,7 +792,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tbb::concurrent_map` and the BTreeOLC of Leis et al., `BTREEOLC=<dir>`
   of the makefile and `ADS_BTREEOLC` of CMake, run by the job
   bench-parallel of the CI), and section 24.15 of the manual
-  (Lemmas 24.42 to 24.48, Algorithm 24.20)
+  (Lemmas 24.43 to 24.49, Algorithm 24.20)
 - the quotient filters of Pandey et al.: `CountingQuotientFilter`, a
   dynamic filter that counts the copies of its keys in the slots of their
   runs, on the table of the rank-and-select quotient filter (`QuotientTable`,
@@ -1061,6 +1061,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the items do not throw
 
 ### Changed
+
+- the idle workers of `StealingFrontier` sleep, once the spinning of their
+  `Backoff` is over and no queue of another worker can give them pairs
+  before the next operation of its owner, on an `EventCount` of the
+  frontier, which an offer published, a queue that comes to hold two
+  pairs, `stop()` and the end of the search notify, where they yielded the
+  processor at each round for as long as a worker held the only pairs
+  (e.g., the root of a branch-and-bound under evaluation), competing for
+  the processors with it; the default of the new last parameter of the
+  constructor, `IdlePolicy::PARK`, changes no pair returned and no steal,
+  only the use of the processors, and `IdlePolicy::SPIN` keeps the workers
+  yielding, with no notification; the pushes and the pops that make no
+  queue ready test nothing more, those that do run the fence and the read
+  of the waiters of `notify()`, and `parks()` counts the sleeps, with
+  `idlePolicy()` (Lemma 24.26 of the manual, on the wake-ups that cannot
+  be lost, the later lemmas of chapter 24 renumbered; the test
+  `engineered_runtime.stealing-frontier-park`, the other tests of the
+  frontier with both policies, and the cell "ADS::StealingFrontier spin"
+  of `bench/parallel.cpp`)
 
 - the events of a handle of `ConcurrentBTreeMap` end with `mod::Rebuilt`,
   and a handle holds its subject as a `mod::SubjectMember`: a handle moved

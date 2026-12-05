@@ -314,6 +314,7 @@ using ADS::SPSCQueue;
 using ADS::SingleWriterFlatTable;
 
 // concurrent/StealablePriorityQueue.h
+using ADS::IdlePolicy;
 using ADS::StealablePriorityQueue;
 using ADS::StealingFrontier;
 
