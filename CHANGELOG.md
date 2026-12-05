@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the page Class taxonomy of the documentation, with the graphs that
+  `docs/taxonomy.py` draws from the headers at each build of the site, read
+  as text: the concepts and their refinements, the classes of each chapter
+  of the manual with the concepts they model, the classes they derive from
+  (CRTP marked), those they hold as data members and those their parameters
+  take by default, the executors among them, and the layer of
+  `Modification.h`, i.e., the policies with the subjects they bind, the
+  events of `mod` with their role and their effects, the events of inner
+  blocks and the structures that send events, with the events of each one;
+  its overview, `docs/images/taxonomy.svg`, is in the section Layout of the
+  README, and the workflow Docs fails if the committed one differs from
+  the one drawn again
 - the tree of blocks of `Modification.h`: `mod::Inner< Tag , E >`, the
   event `E` of the inner block of tag `Tag` (with its index `at` when
   `Tag::indexed` names an array of blocks), whose role, effects, direction

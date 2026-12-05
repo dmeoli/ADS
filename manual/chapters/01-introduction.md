@@ -1791,6 +1791,16 @@ described with their areas, and the helper structures `AVLTreeNodes`,
 [8](08-tree.md#ch-8) define in their files `impl/` to hold the operations on
 their nodes.
 
+The same classes, chapter by chapter, are drawn as graphs on the page [Class
+taxonomy](https://dmeoli.github.io/ADS/generated/taxonomy.html) of the
+documentation, which a second script, `docs/taxonomy.py`, writes from the
+headers at each build of the site: there, each class is linked to the
+concepts it models (i.e., whose required members it declares), to the
+classes it derives from, to those it holds as data members and to those its
+parameters take by default, and the layer of the typed modifications of
+[§1.13](01-introduction.md#sec-1-13) is drawn apart, with its policies, its
+events and the structures that send them.
+
 <span id="tab-1-4"></span>**Table 1.4.** The costs of the realizations of the
 LIST, of the USet and of the SSet that correspond to those of [Morin 2013,
 §1.7](Z-bibliography.md#ref-morin-cpp); A marks an amortized bound, E an
