@@ -2598,21 +2598,25 @@ its end, while `quiet( s , no_rebuild )` is the promise that nobody needs to
 know, checked by the audits of the observers at its end. Inside a batch, the
 events collected before a mute are replaced by `Rebuilt`. As for (iii), the
 subject keeps a revision per kind of event (the events of that kind sent to
-someone) and `version()`, their sum. A lazy observer, which queues the events
-and works at its next query, can therefore tell by one comparison whether
-anything it depends on changed. At the level 3 of the contracts
-(cf. [§1.7.1](01-introduction.md#sec-1-7-1)), the subject calls `audit()` of
-each observer after each event outside a batch and after each batch, and it
-counts the events, the batches and the rebuildings that each observer
-receives. Finally, `Shadow< Inc , Scratch >` sends every event to an
-incremental observer and to one that computes from scratch, and compares their
-answers at each query, i.e., the audit by recomputation of [Frangioni and
-Manca 2006](Z-bibliography.md#ref-frangioni2006). An observer that keeps a
-solution decides between a repair and a computation from scratch by a
-recompute policy of its own (`ReoptPolicy`, `RatioPolicy` by default), on
-counts of work and never on times, and the subject sends it `Rebuilt` in place
-of a batch when the policy asks so at the close; we describe it with the
-observers of the graphs, in [§14.13.4](14-graph.md#sec-14-13-4).
+someone) and `version()`, their sum, as a counter of its own that each revision
+increases with it (one addition per event, or per kind at the close of a
+batch), so that reading it is one load whatever the number of kinds; the sum is
+the contract, and `engineered_modification.mod-revisions` checks it after
+single events, a batch and a mute. A lazy observer, which queues the events and
+works at its next query, can therefore tell by one comparison whether anything
+it depends on changed. At the level 3 of the contracts (cf.
+[§1.7.1](01-introduction.md#sec-1-7-1)), the subject calls `audit()` of each
+observer after each event outside a batch and after each batch, and it counts
+the events, the batches and the rebuildings that each observer receives.
+Finally, `Shadow< Inc , Scratch >` sends every event to an incremental observer
+and to one that computes from scratch, and compares their answers at each
+query, i.e., the audit by recomputation of [Frangioni and Manca
+2006](Z-bibliography.md#ref-frangioni2006). An observer that keeps a solution
+decides between a repair and a computation from scratch by a recompute policy
+of its own (`ReoptPolicy`, `RatioPolicy` by default), on counts of work and
+never on times, and the subject sends it `Rebuilt` in place of a batch when the
+policy asks so at the close; we describe it with the observers of the graphs,
+in [§14.13.4](14-graph.md#sec-14-13-4).
 
 A change of several structures that one observer follows, e.g., of the
 costs, the upper bounds and the supplies of a network kept in three maps
@@ -3109,7 +3113,12 @@ net events and empties the holder, in the order of their first events
 (`Order::First`) or in that of the keys (`Order::Keys`, for the locality of the
 observer that applies them). A holder thus replaces the queues that the
 observers would otherwise keep and coalesce each on its own. [Algorithm
-1.10](01-introduction.md#alg-1-10) gives the push.
+1.10](01-introduction.md#alg-1-10) gives the push. A slot of the holder keeps
+its key, the next slot of the same hash, its net event and two flags, whether
+the event has a key and whether the events of the key cancelled, instead of an
+optional key and an optional event; the key is kept in an optional only when
+its type has no default constructor, so that a probe compares the keys with no
+test of presence.
 
 The holder is also the one engine of consolidation of ADS. Its composition
 takes one of two forms: it composes two events into one or into nothing, as

@@ -1283,6 +1283,33 @@ ADS_TEST( "mod-revisions" )
  const auto v = s.subject().version();
  s.assign( 0 , 6 );
  CHECK( s.subject().version() == v + 1 );
+ // the version, a counter of its own, is the sum of the revisions after
+ // single events, a batch and the Rebuilt of a mute
+ const auto sum = [ & ]( void ) {
+  std::uint64_t w = 0;
+  for( std::size_t k = 0 ; k < Events::size ; ++k )
+   w += s.subject().revision( k );
+  return( w );
+  };
+ CHECK( s.subject().version() == sum() );
+ const std::size_t told = r.one.size();
+ {
+  auto b = ADS::batch( s );
+  s.setKey( 1 , 7 );
+  s.assign( 1 , 7 );
+  s.setCost( 1 , 2 );
+  }
+ CHECK( ( r.one.size() > told ) &&
+	( s.subject().version() == v + 1 + ( r.one.size() - told ) ) &&
+	( s.subject().version() == sum() ) );
+ const auto w = s.subject().version();
+ {
+  auto q = ADS::quiet( s );
+  s.setKey( 1 , 8 );
+  }
+ CHECK( ( s.subject().revision< mod::Rebuilt >() == 1 ) &&
+	( s.subject().version() == w + 1 ) &&
+	( s.subject().version() == sum() ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -1714,6 +1741,48 @@ struct Collide
  std::size_t operator()( std::uint64_t ) const { return( 0 ); }
  };
 
+/// the key of an event of the domain as a type with no default
+/// constructor, which a slot of Pending holds in an optional
+struct HardKey
+{
+ std::uint64_t k;
+ explicit HardKey( std::uint64_t x ) : k( x ) { }
+ bool operator==( const HardKey & ) const = default;
+ auto operator<=>( const HardKey & ) const = default;
+ };
+
+/// the key of netKey() as a HardKey
+struct HardKeyOf
+{
+ std::optional< HardKey > operator()( const NetEv & x ) const {
+  if( const auto k = netKey( x ) )
+   return( HardKey( *k ) );
+  return( std::nullopt );
+  }
+ };
+
+/// the hash of a HardKey
+struct HardHash
+{
+ std::size_t operator()( const HardKey & h ) const {
+  return( std::size_t( h.k * 0x9e3779b97f4a7c15ULL ) );
+  }
+ };
+
+/// the key of netKey(), and the composition of netCompose(), as functors
+struct NetKeyOf
+{
+ std::optional< std::uint64_t > operator()( const NetEv & x ) const {
+  return( netKey( x ) );
+  }
+ };
+struct NetComposeOf
+{
+ std::optional< NetEv > operator()( const NetEv & y , const NetEv & x ) const {
+  return( netCompose( y , x ) );
+  }
+ };
+
 /// an observer of the domain that keeps the events it is told
 struct NetSeen
 {
@@ -1977,6 +2046,27 @@ ADS_TEST( "mod-coalesce-by-key" )
 	( std::get< Raise >( ns.got[ 3 ] ).from == 5 ) &&
 	( std::get< Raise >( ns.got[ 3 ] ).to == 9 ) &&
 	( std::get< Raise >( ns.got[ 5 ] ).u == 2 ) );
+
+ // the slots of a key with no default constructor, held in an optional,
+ // against those of a key held as it is: the same net events in both
+ // orders, the barriers of the note, the keys that cancel and come back,
+ // twice on the same holders
+ mod::Pending< Net , NetKeyOf , NetComposeOf , DefaultHash< std::uint64_t > >
+   plain;
+ mod::Pending< Net , HardKeyOf , NetComposeOf , HardHash > hard;
+ for( int round = 0 ; round < 2 ; ++round ) {
+  for( const mod::Order o : { mod::Order::First , mod::Order::Keys } ) {
+   for( const NetEv & x : B ) {
+    plain.push( x );
+    hard.push( x );
+    }
+   CHECK( ( plain.size() == hard.size() ) && ! hard.empty() );
+   std::vector< NetEv > P;
+   plain.take( P , o );
+   const auto Q = hard.take( o );
+   CHECK( std::equal( P.begin() , P.end() , Q.begin() , Q.end() ) );
+   }
+  }
  }
 
 namespace

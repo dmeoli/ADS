@@ -1073,6 +1073,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `version()` of a subject is a counter of its own, which each revision
+  increases with it (one addition per event delivered, or per kind at the
+  close of a batch), instead of the sum of the revisions computed at each
+  call; it is still that sum, which the test
+  `engineered_modification.mod-revisions` checks after single events, a
+  batch and a mute. The slot of `Pending` holds its key and its net event
+  with two flags (whether the event has a key, whether the events of its key
+  cancelled) instead of two `std::optional`, the key in an optional only
+  when its type has no default constructor; the net events and their order
+  are those of before, which `mod-coalesce-by-key` checks on a key of each
+  kind. Sections 1.13 and 1.13.4 of the manual
+
 - one spelling of the aliases of the events in the emitters, that of the
   dictionaries and of the trees: `ObservableArray` names its events
   `Assigned`, `Inserted`, `Erased` and `BulkErased`, `FenwickObserver`

@@ -1999,16 +1999,35 @@ class Pending
  /// whether the composition keeps a chain per key
  static constexpr bool chained = chain_composition< Compose , L >;
 
- /// the net events of a key: one or none, or a chain
- using Net = std::conditional_t< chained , Chain< L > , std::optional< Var > >;
+ /// the net events of a key: one, or a chain
+ using Net = std::conditional_t< chained , Chain< L > , Var >;
 
- /// the net event of a key, or of an event with no key
+ /// a key as a slot holds it: itself, when it can be built with no value
+ /// (the slot of an event with no key then holds a key built so), in an
+ /// optional otherwise
+ using KeyHeld = std::conditional_t< std::is_default_constructible_v< K > , K ,
+				     std::optional< K > >;
+
+ /// the net event of a key, or of an event with no key; with one net event
+ /// per key, `cancelled` tells that its events cancelled, `net` then
+ /// holding the last one, which nobody reads
  struct Slot
  {
-  std::optional< K > key;  ///< the key, none for an event kept as it is
+  KeyHeld key;             ///< the key, read only if `keyed`
   std::size_t next;        ///< the slot before it of the same hash
-  Net net;                 ///< the net event (chain), none if cancelled
+  Net net;                 ///< the net event (chain)
+  bool keyed;              ///< whether the event has a key
+  bool cancelled = false;  ///< whether the net event cancelled
   };
+
+ /// the key of the slot \f$ s \f$
+ /// \pre `s.keyed`
+ [[nodiscard]] static const K & keyOf( const Slot & s ) {
+  if constexpr( std::is_same_v< KeyHeld , K > )
+   return( s.key );
+  else
+   return( *s.key );
+  }
 
 /*--------------------------------------------------------------------------*/
  public:
@@ -2087,10 +2106,15 @@ class Pending
  /// or with none
  void placed( std::size_t k , std::size_t c , bool keyed );
 
- /// \f$ x \f$ composed into the net events \f$ N \f$ of its slot, which
- /// hold none or a chain [see `chain_composition`], and the net events kept
+ /// \f$ x \f$ composed into the net events of the slot \f$ s \f$, which
+ /// hold one or a chain [see `chain_composition`], and the net events kept
  /// counted again
- void into( Net & N , const Var & x );
+ void into( Slot & s , const Var & x );
+
+ /// a new slot, for the first event \f$ x \f$ of its key \f$ k \f$ (none if
+ /// `keyed` is false), after the slot \f$ \mathit{next} \f$ of the same
+ /// hash
+ void open( KeyHeld && k , bool keyed , std::size_t next , const Var & x );
 
  KeyOf f_key;                                       ///< the key
  Compose f_compose;                                 ///< the composition
@@ -3539,6 +3563,7 @@ class Subject
   if( ! live< E >() )
    return;
   ++f_rev[ index_v< E , L > ];
+  ++f_ver;
   Trail t;
   if constexpr( dynamic ) {
    f_st.template deliver< E , false >( e , t );
@@ -3782,13 +3807,9 @@ class Subject
   return( f_rev[ k ] );
   }
 
- /// the version: the sum of the revisions
- [[nodiscard]] std::uint64_t version( void ) const {
-  std::uint64_t v = 0;
-  for( const auto r : f_rev )
-   v += r;
-  return( v );
-  }
+ /// the version: the events delivered to someone, of every kind, i.e.,
+ /// the sum of the revisions, kept as a counter of its own
+ [[nodiscard]] std::uint64_t version( void ) const { return( f_ver ); }
 
  /// the counts of the static observer \f$ i \f$ (zero below the level of
  /// the audits)
@@ -3956,6 +3977,7 @@ class Subject
  /// the copies of the handles of the bulk events collected
  std::vector< std::shared_ptr< const void > > f_keep;
  std::array< std::uint64_t , K > f_rev{};  ///< the revisions
+ std::uint64_t f_ver = 0;                 ///< their sum, the version
  /// the observers kept from hearing, and those of each event collected
  ADS_NO_UNIQUE_ADDRESS std::conditional_t< inhibits , Kept , NoKept > f_kept;
  // the memory of a flush, kept from one batch to the next [see shrink()]
