@@ -39,7 +39,9 @@
 #include "ADSTest.h"
 
 #include "ADS/Modification.h"
+#include "ADS/concurrent/Incumbent.h"
 #include "ADS/concurrent/StealablePriorityQueue.h"
+#include "ADS/concurrent/WorkPool.h"
 #include "ADS/dictionary/DenseHashMap.h"
 #include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/parallel/Channels.h"
@@ -2246,6 +2248,280 @@ ADS_TEST( "mailbox-flush-at-held" )
  mb.stop();
  CHECK( mb.leftovers( take ) == 5 );
  CHECK( ( got == 10 ) && ( mb.pending( 0 ) == 0 ) );
+ }
+
+namespace
+{
+
+/// a value of an incumbent that is not trivially copyable, as the
+/// rationals of an exact arithmetic: a number held in a vector
+struct Boxed
+{
+ std::vector< std::int64_t > v;  ///< the number, in v[ 0 ]
+ bool operator<( const Boxed & o ) const { return( v[ 0 ] < o.v[ 0 ] ); }
+ };
+
+/// the value of the kind of V for the number k: k itself, its tied pair,
+/// or k in a box
+template< class V >
+V valueOf( std::int64_t k )
+{
+ if constexpr( std::is_same_v< V , Boxed > )
+  return( Boxed{ { k } } );
+ else if constexpr( std::is_arithmetic_v< V > )
+  return( V( k ) );
+ else
+  return( tied< V >( k ) );
+ }
+
+/// the number of the value x [see `valueOf()`]
+template< class V >
+std::int64_t numberOf( const V & x )
+{
+ if constexpr( std::is_same_v< V , Boxed > )
+  return( x.v[ 0 ] );
+ else if constexpr( std::is_arithmetic_v< V > )
+  return( std::int64_t( x ) );
+ else
+  return( std::int64_t( x.a ) );
+ }
+
+/// whether x is a value of `valueOf()`, i.e., not torn between two stores
+template< class V >
+bool whole( const V & x )
+{
+ if constexpr( std::is_same_v< V , Boxed > )
+  return( x.v.size() == 1 );
+ else if constexpr( std::is_arithmetic_v< V > )
+  return( true );
+ else
+  return( untorn( x ) );
+ }
+
+/// an incumbent of values V, minimized, on one thread: the offers that
+/// improve and those that do not, the payload of the best value, locked(),
+/// reset(); then many workers on every executor, each offering its own
+/// random numbers with a payload naming them and reading the value between
+/// two offers: the reads of each worker never worse than the one before and
+/// never torn, the final value the least number offered, and the payload
+/// that of that number
+template< class V >
+void incumbentOf( void )
+{
+ using I = Incumbent< V , std::vector< std::int64_t > >;
+ I inc( valueOf< V >( 1000 ) );
+ auto mark = [ & ]( std::int64_t k ) {
+  return( [ k ]( std::vector< std::int64_t > & p ) { p.assign( 2 , k ); } );
+  };
+ CHECK( inc.payload().empty() && ( numberOf( inc.value() ) == 1000 ) );
+ CHECK( inc.offer( valueOf< V >( 50 ) , mark( 50 ) ) );
+ CHECK( ! inc.offer( valueOf< V >( 50 ) , mark( -1 ) ) );  // no better
+ CHECK( ! inc.offer( valueOf< V >( 70 ) , mark( -1 ) ) );
+ CHECK( inc.offer( valueOf< V >( -3 ) , mark( -3 ) ) );
+ CHECK( numberOf( inc.value() ) == -3 );
+ CHECK( inc.payload() == std::vector< std::int64_t >( 2 , -3 ) );
+ CHECK( inc.locked( []( std::vector< std::int64_t > & p ) {
+  return( p.size() );
+  } ) == 2 );
+ inc.reset( valueOf< V >( 1000 ) );
+ CHECK( ( numberOf( inc.value() ) == 1000 ) && ( inc.payload().size() == 2 ) );
+ CHECK( inc.offer( valueOf< V >( 999 ) , mark( 999 ) ) &&
+	( inc.payload().front() == 999 ) );
+ onEach( []( auto & ex ) {
+  const std::size_t p = workersOf( ex );
+  for( std::uint64_t seed : { 1 , 2 , 3 } ) {
+   I shared( valueOf< V >( std::int64_t( 1 ) << 40 ) );
+   std::vector< std::int64_t > least( p , std::int64_t( 1 ) << 40 );
+   std::atomic< bool > right{ true };
+   ex.run( p , [ & ]( std::size_t w ) {
+    std::mt19937_64 g( seed * 1000 + w );
+    std::int64_t last = std::int64_t( 1 ) << 40 , mine = last;
+    for( int j = 0 ; j < 2000 ; ++j ) {
+     // numbers that mostly fall, so that many offers improve
+     const std::int64_t k =
+       std::int64_t( g() % ( 1u << 20 ) ) + ( 2000 - j ) * 1000;
+     mine = std::min( mine , k );
+     shared.offer(
+       valueOf< V >( k ) ,
+       [ k ]( std::vector< std::int64_t > & q ) { q.assign( 2 , k ); } );
+     const V x = shared.value();
+     if( ! whole( x ) || ( numberOf( x ) > last ) || ( numberOf( x ) > k ) )
+      right = false;  // torn, worse than read before, or than offered
+     last = numberOf( x );
+     }
+    least[ w ] = mine;
+    } );
+   const std::int64_t m = *std::min_element( least.begin() , least.end() );
+   CHECK( right.load() && ( numberOf( shared.value() ) == m ) );
+   CHECK( shared.payload() == std::vector< std::int64_t >( 2 , m ) );
+   }
+  } );
+ }
+
+}  // end( namespace )
+
+// the incumbent of each kind: a value of 8 bytes in an atomic free of
+// locks, a value of 16 bytes in the seqlock written under the lock, and a
+// value in a vector under the lock; the value on a line of its own and the
+// payload on the next one; a maximization by std::greater with no payload;
+// many workers offering on every executor, under the sanitizer of threads
+// in the job of the threads
+ADS_TEST( "incumbent" )
+{
+ using A = Incumbent< std::int64_t , std::vector< std::int64_t > >;
+ static_assert( A::kind == incumbent_kind::atomic );
+ static_assert( ( alignof( A ) == A::kLine ) &&
+		( sizeof( A ) >= 2 * A::kLine ) );
+ static_assert( ! std::atomic< Wide64 >::is_always_lock_free ==
+		( Incumbent< Wide64 >::kind == incumbent_kind::seqlock ) );
+ static_assert( Incumbent< Boxed >::kind == incumbent_kind::locked );
+ static_assert( ! Incumbent< std::int64_t >::carries && A::carries );
+ Incumbent< double , void , std::greater< double > > best( 0.0 );
+ CHECK( best.offer( 2.5 ) && ! best.offer( 1.0 ) && best.offer( 4.0 ) );
+ CHECK( ( best.value() == 4.0 ) && best.better( 5.0 , 4.0 ) );
+ incumbentOf< std::int64_t >();
+ incumbentOf< Wide64 >();
+ incumbentOf< WideDbl >();
+ incumbentOf< Boxed >();
+ }
+
+namespace
+{
+
+/// the search of the random tree of depth d on the pool P, by the p
+/// workers of ex, written once for every `WorkPool`: the key of a child its
+/// parent's plus 1 to 64, its bound (if the pool has bounds) that key; a
+/// worker that pops nothing ends when the scheme counts no pair pending,
+/// the termination of the shared queues, which on a `StealingFrontier`
+/// holds whenever its pop returns nothing; the nodes popped, counted, and
+/// the sum of their mixed keys
+template< WorkPool P , class E >
+void poolSearch( E & ex , P & pool , std::uint32_t d , std::uint64_t seed ,
+		 std::uint64_t & popped , std::uint64_t & sum )
+{
+ const std::size_t p = pool.workers();
+ auto put = [ & ]( std::size_t w , std::uint64_t k , Node v ) {
+  if constexpr( P::bounded )
+   pool.push( w , k , k , v );
+  else
+   pool.push( w , k , v );
+  };
+ std::atomic< std::int64_t > pending{ 1 };
+ std::atomic< std::uint64_t > n{ 0 } , s{ 0 };
+ put( 0 , 0 , Node{ seed , 0 } );
+ ex.run( p , [ & ]( std::size_t w ) {
+  std::uint64_t mn = 0 , ms = 0;
+  for( ; ; ) {
+   std::optional< typename P::Entry > e = pool.pop( w );
+   if( ! e ) {
+    if( pending.load() == 0 )
+     break;
+    std::this_thread::yield();
+    continue;
+    }
+   ++mn;
+   ms += mix( e->item.key );
+   children( e->item , d , seed , [ & ]( Node v ) {
+    pending.fetch_add( 1 );
+    put( w , e->key + 1 + ( v.key & 63 ) , v );
+    } );
+   pending.fetch_sub( 1 );
+   }
+  n.fetch_add( mn );
+  s.fetch_add( ms );
+  } );
+ popped = n.load();
+ sum = s.load();
+ }
+
+/// the work pool P on one worker: the least bound after the pushes, the
+/// size, the drain of what the worker 0 may pop, empty after it, the
+/// leftovers of the pairs pushed again
+template< WorkPool P >
+void poolOneWorker( P & pool )
+{
+ auto put = [ & ]( std::uint64_t k ) {
+  if constexpr( P::bounded )
+   pool.push( 0 , k , k , Node{ k , 0 } );
+  else
+   pool.push( 0 , k , Node{ k , 0 } );
+  };
+ CHECK( ! pool.minBound( 0 ) && pool.empty( 0 ) && ( pool.size( 0 ) == 0 ) );
+ for( std::uint64_t k : { 9 , 4 , 7 , 4 , 12 } )
+  put( k );
+ CHECK( ( pool.minBound( 0 ) == std::uint64_t( 4 ) ) && ! pool.empty( 0 ) &&
+	( pool.size( 0 ) == 5 ) );
+ const std::optional< typename P::Entry > e = pool.pop( 0 );
+ CHECK( e && ( e->key == 4 ) && ( e->item.key == 4 ) );
+ std::uint64_t s = 0;
+ CHECK( pool.drain( 0 , [ & ]( typename P::Entry && x ) { s += x.key; } ) ==
+	4 );
+ CHECK( ( s == 32 ) && pool.empty( 0 ) && ! pool.minBound( 0 ) );
+ put( 3 );
+ put( 1 );
+ s = 0;
+ CHECK( pool.leftovers( [ & ]( typename P::Entry && x ) { s += x.key; } ) ==
+	2 );
+ CHECK( ( s == 4 ) && ( pool.size( 0 ) == 0 ) );
+ }
+
+}  // end( namespace )
+
+// the pools of a parallel best-first search through the concept WorkPool:
+// the stealing frontier with and without bounds, and the MultiQueue and
+// the lock-free priority queue shared through SharedWorkPool, which model
+// it (and only the frontier the capability of the pop that chooses); the
+// same search of a random tree on each of them and on every executor,
+// every node popped once; and the same operations on one worker
+ADS_TEST( "work-pool" )
+{
+ using K = std::uint64_t;
+ using SF = StealingFrontier< K , Node >;
+ using SFB = StealingFrontier< K , Node , std::less< K > , K >;
+ using MQ = MultiQueue< K , Node >;
+ using LF = LockFreePriorityQueue< K , Node >;
+ static_assert( WorkPool< SF > && WorkPool< SFB > &&
+		WorkPool< SharedWorkPool< MQ > > &&
+		WorkPool< SharedWorkPool< LF > > );
+ static_assert( ChoosingWorkPool< SF > && ChoosingWorkPool< SFB > &&
+		! ChoosingWorkPool< SharedWorkPool< MQ > > &&
+		! ChoosingWorkPool< SharedWorkPool< LF > > );
+ static_assert( ! WorkPool< MQ > && ! WorkPool< LF > );
+ const std::uint32_t d = 12;
+ const std::uint64_t seed = 4;
+ const std::uint64_t size = treeSize( d , seed ) , sum = treeSum( d , seed );
+ onEach( [ & ]( auto & ex ) {
+  const std::size_t p = workersOf( ex );
+  std::uint64_t n = 0 , s = 0;
+  auto check = [ & ]( auto & pool ) {
+   n = s = 0;
+   poolSearch( ex , pool , d , seed , n , s );
+   CHECK( ( n == size ) && ( s == sum ) );
+   CHECK( pool.leftovers( []( auto && ) { } ) == 0 );
+   };
+  SF a( p , 3 );
+  check( a );
+  SFB b( p , 5 );
+  check( b );
+  MQ mq( 2 * p );
+  SharedWorkPool< MQ > c( mq , p );
+  check( c );
+  LF lf;
+  SharedWorkPool< LF > l( lf , p );
+  check( l );
+  } );
+ SF a( 1 );
+ poolOneWorker( a );
+ SFB b( 1 );
+ poolOneWorker( b );
+ MQ mq( 1 );
+ SharedWorkPool< MQ > c( mq , 1 );
+ poolOneWorker( c );
+ LF lf;
+ SharedWorkPool< LF > l( lf , 1 );
+ poolOneWorker( l );
+ CHECK_THROWS( SharedWorkPool< MQ >( mq , 0 ) , contract_violation );
+ CHECK_THROWS( c.pop( 1 ) , contract_violation );
  }
 
 /*--------------------------------------------------------------------------*/

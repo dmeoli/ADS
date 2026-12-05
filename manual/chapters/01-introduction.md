@@ -2113,6 +2113,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `concurrent/EpochReclaim.h` | advanced | `EpochDomain`, `FraserEpochs` | [24](24-concurrent.md#ch-24) |
 | `concurrent/EventCount.h` | advanced | `EventCount` | [24](24-concurrent.md#ch-24) |
 | `concurrent/HazardPointer.h` | advanced | `HazardDomain`, `hazard_pointer`, `hazard_pointer_obj_base`, `HazardPointers` | [24](24-concurrent.md#ch-24) |
+| `concurrent/Incumbent.h` | advanced | `Incumbent` | [24](24-concurrent.md#ch-24) |
 | `concurrent/LockFreePriorityQueue.h` | advanced | `LockFreePriorityQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/LockFreeQueue.h` | advanced | `LockFreeQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/LockFreeStack.h` | advanced | `LockFreeStack` | [24](24-concurrent.md#ch-24) |
@@ -2125,6 +2126,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `concurrent/SPSCQueue.h` | advanced | `SPSCQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/SingleWriterFlatTable.h` | advanced | `SingleWriterFlatTable` | [24](24-concurrent.md#ch-24) |
 | `concurrent/StealablePriorityQueue.h` | advanced | `StealablePriorityQueue`, `StealingFrontier` | [24](24-concurrent.md#ch-24) |
+| `concurrent/WorkPool.h` | advanced | `SharedWorkPool` | [24](24-concurrent.md#ch-24) |
 | `concurrent/WorkStealingDeque.h` | advanced | `WorkStealingDeque` | [24](24-concurrent.md#ch-24) |
 | `parallel/Channels.h` | advanced | `ChannelPort`, `LockedChannels`, `InboxChannels`, `LaneChannels`, `MeshChannels`, `ChannelsOf` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/KokkosExecutor.h` | interop | `KokkosExecutor` | [25](25-parallel.md#ch-25) |

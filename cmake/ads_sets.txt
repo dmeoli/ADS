@@ -114,6 +114,7 @@ concurrent/ConcurrentUnionFind.h      advanced
 concurrent/EpochReclaim.h             advanced
 concurrent/EventCount.h               advanced
 concurrent/HazardPointer.h            advanced
+concurrent/Incumbent.h                advanced
 concurrent/LockFreePriorityQueue.h    advanced
 concurrent/LockFreeQueue.h            advanced
 concurrent/LockFreeStack.h            advanced
@@ -126,6 +127,7 @@ concurrent/Reclaim.h                  advanced
 concurrent/SPSCQueue.h                advanced
 concurrent/SingleWriterFlatTable.h    advanced
 concurrent/StealablePriorityQueue.h   advanced
+concurrent/WorkPool.h                 advanced
 concurrent/WorkStealingDeque.h        advanced
 
 dictionary/AdaptiveRadixTree.h        advanced

@@ -9,6 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Incumbent< V , Payload , Better >` of `concurrent/Incumbent.h`, the best
+  value of a parallel search under the order `Better` (`std::less` by
+  default), offered by many threads and read by all: a loop of
+  compare-and-swap and relaxed loads when `std::atomic< V >` is free of
+  locks, the seqlock of `detail::PublishedValue` written under the lock
+  when V is trivially copyable but its atomic would take one, and a value
+  under the lock otherwise (`incumbent_kind`), with a payload of any type
+  changed under the lock only when the value improves and read once the
+  workers have been joined, the value on a line of cache of its own and the
+  lock and the payload from the next one; the test `incumbent` of
+  `engineered_runtime`, the exports in the module `ads.advanced`, and
+  section 24.16, Algorithm 24.21 and Lemma 24.49 of the manual (the
+  discussion and the exercises of chapter 24 renumbered 24.17 and 24.18)
+- the concepts `WorkPool` and `ChoosingWorkPool` of `concurrent/WorkPool.h`,
+  the pools of the open pairs of a parallel best-first search indexed by
+  the worker (`push( w , k , x )`, or `push( w , k , b , x )` with bounds,
+  `pop( w )`, `minBound( w )`, `size( w )`, `empty( w )`, `drain( w , f )`,
+  `leftovers( f )`, and `pop( w , choose )` as a capability), with the
+  termination left to the scheme, and `SharedWorkPool< Q >`, the adapter
+  by which a `MultiQueue` or a `LockFreePriorityQueue` models them through
+  a handle per worker; `StealingFrontier` models them by the members it
+  gains (`Key`, `Item`, `bounded`, `minBound( w )` without bounds, `size(
+  w )`, `empty( w )`), `StealablePriorityQueue::minKey()` and
+  `MultiQueue::minKey()` are added, and `detail::PublishedValue` moves to
+  `concurrent/impl/PublishedValue.tpp`, with no interface changed; the
+  test `work-pool` of `engineered_runtime`, which runs one search on the
+  four pools through the concept on every executor, the exports in the
+  module `ads.advanced`, and section 24.16 of the manual
 - the tree of blocks of `Modification.h`: `mod::Inner< Tag , E >`, the
   event `E` of the inner block of tag `Tag` (with its index `at` when
   `Tag::indexed` names an array of blocks), whose role, effects, direction
