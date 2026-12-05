@@ -41,7 +41,8 @@ void visitKind( std::size_t k , F && f )
 template< class L , class Var >
 void byRole( std::span< const Var > C , std::vector< Var > & out )
 {
- // 0 an erasure, 1 a change, 2 an insertion, 3 a global event (a boundary)
+ // 0 an erasure, 1 a change, 2 an insertion, 3 a global event (a boundary);
+ // a run also ends before an event that does not commute with one in it
  auto rank = []( const Var & x ) {
   return( std::visit(
     []( const auto & e ) {
@@ -62,8 +63,10 @@ void byRole( std::span< const Var > C , std::vector< Var > & out )
    continue;
    }
   std::size_t j = i;
-  while( ( j < C.size() ) && ( rank( C[ j ] ) != 3 ) )
-   ++j;
+  std::uint64_t kinds = 0;  // the kinds of the run
+  while( ( j < C.size() ) && ( rank( C[ j ] ) != 3 ) &&
+	 ( ( noncommuting< L >[ C[ j ].index() ] & kinds ) == 0 ) )
+   kinds |= std::uint64_t( 1 ) << C[ j++ ].index();
   for( int r = 0 ; r < 3 ; ++r )
    for( std::size_t k = i ; k < j ; ++k )
     if( rank( C[ k ] ) == r )
@@ -1256,73 +1259,91 @@ coalesce_traits< L >::coalesce( std::span< const variant_t< L > > B )
   return( detail::coalescePlain< L >( B ) );
  }
 
-template< class L , class KeyOf , class Compose , class Hash >
+template< class L , class KeyOf , class Compose , class Hash , class Commute >
+ requires( ! commute_policy< Hash > ) && commute_policy< Commute >
 std::vector< variant_t< L > >
 coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
-	       Compose && compose , const Hash & hash )
+	       Compose && compose , const Hash & hash , Commute c )
 {
  using Var = variant_t< L >;
- using K = detail::key_of_t< L , KeyOf >;
  using R = std::invoke_result_t< Compose & , const Var & , const Var & >;
  static_assert( std::is_convertible_v< R , std::optional< Var > > ,
 		"the composition of two events gives an event or nothing" );
- constexpr std::size_t NIL = std::size_t( -1 );
- // the net event of each key, or of each event with no key, in the order
- // of their first events; the slots of one hash linked through next
- struct Slot
- {
-  std::optional< K > key;    ///< the key, none for an event kept as it is
-  std::size_t next;          ///< the slot before it of the same hash
-  std::optional< Var > net;  ///< the net event, none if cancelled
-  };
- std::vector< Slot > slots;
- slots.reserve( B.size() );
- FlatHashTable< std::uint64_t , std::size_t > at( B.size() );
- for( const Var & x : B ) {
-  std::optional< K > k( key( x ) );
-  if( ! k ) {
-   slots.push_back( Slot{ std::nullopt , NIL , x } );
-   continue;
-   }
-  std::size_t * const head =
-    at.try_emplace( ADS::detail::hash64( hash , *k ) , NIL ).first;
-  std::size_t c = NIL;
-  for( std::size_t b = *head ; b != NIL ; b = slots[ b ].next )
-   if( *slots[ b ].key == *k ) {
-    c = b;
-    break;
-    }
-  if( c == NIL ) {
-   slots.push_back( Slot{ std::move( k ) , *head , x } );
-   *head = slots.size() - 1;
-   continue;
-   }
-  std::optional< Var > & net = slots[ c ].net;
-  if( net ) {
-   std::optional< Var > y( compose( std::as_const( *net ) , x ) );
-   net = std::move( y );
-   }
-  else
-   net = x;
-  }
+ // the fold of Pending on the whole history, the key and the composition
+ // called through references
+ using KO = std::reference_wrapper< std::remove_reference_t< KeyOf > >;
+ using CO = std::reference_wrapper< std::remove_reference_t< Compose > >;
+ Pending< L , KO , CO , Hash , Commute > p( KO( key ) , CO( compose ) , hash ,
+					    c );
+ p.reserve( B.size() );
+ for( const Var & x : B )
+  p.push( x );
  std::vector< Var > C;
- C.reserve( slots.size() );
- for( Slot & s : slots )
-  if( s.net )
-   C.push_back( std::move( *s.net ) );
+ p.take( C );
  return( C );
+ }
+
+template< class L , class KeyOf , class Compose , class Commute >
+ requires commute_policy< Commute >
+std::vector< variant_t< L > >
+coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
+	       Compose && compose , Commute c )
+{
+ using Hash = DefaultHash< detail::key_of_t< L , KeyOf > >;
+ return( coalesceByKey< L >( B , std::forward< KeyOf >( key ) ,
+			      std::forward< Compose >( compose ) , Hash() ,
+			      c ) );
  }
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS Pending -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class L , class KeyOf , class Compose , class Hash >
-void Pending< L , KeyOf , Compose , Hash >::push( const Var & x )
+template< class L , class KeyOf , class Compose , class Hash , class Commute >
+bool Pending< L , KeyOf , Compose , Hash , Commute >::joins(
+  [[maybe_unused]] std::size_t k , [[maybe_unused]] std::size_t c ) const
+{
+ if constexpr( detail::Barriers< L , Commute >::none )
+  return( true );
+ else if constexpr( ! detail::declares_commutation< L > )
+  return( f_bar.wall <= c );  // no slot with no key after c
+ else {
+  // a kind that k does not commute with, in a slot after c
+  for( std::uint64_t m = detail::noncommuting< L >[ k ] ; m != 0 ;
+       m &= m - 1 ) {
+   const auto j = std::size_t( std::countr_zero( m ) );
+   if( ( f_bar.keyed[ j ] > c + 1 ) || ( f_bar.loose[ j ] > c + 1 ) )
+    return( false );
+   }
+  return( true );
+  }
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute >
+void Pending< L , KeyOf , Compose , Hash , Commute >::placed(
+  [[maybe_unused]] std::size_t k , [[maybe_unused]] std::size_t c ,
+  [[maybe_unused]] bool keyed )
+{
+ if constexpr( detail::Barriers< L , Commute >::none )
+  return;
+ else if constexpr( ! detail::declares_commutation< L > ) {
+  if( ! keyed )
+   f_bar.wall = c + 1;
+  }
+ else {
+  std::size_t & w = keyed ? f_bar.keyed[ k ] : f_bar.loose[ k ];
+  if( w < c + 1 )
+   w = c + 1;
+  }
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute >
+void Pending< L , KeyOf , Compose , Hash , Commute >::push( const Var & x )
 {
  std::optional< K > k( f_key( x ) );
  if( ! k ) {
   f_slots.push_back( Slot{ std::nullopt , NIL , x } );
+  placed( x.index() , f_slots.size() - 1 , false );
   ++f_live;
   return;
   }
@@ -1330,6 +1351,9 @@ void Pending< L , KeyOf , Compose , Hash >::push( const Var & x )
    f_at.try_emplace( ADS::detail::hash64( f_hash , *k ) , NIL ).first;
  for( std::size_t b = *head ; b != NIL ; b = f_slots[ b ].next )
   if( *f_slots[ b ].key == *k ) {
+   // the last slot of the key: joined unless a barrier follows it
+   if( ! joins( x.index() , b ) )
+    break;
    std::optional< Var > & net = f_slots[ b ].net;
    if( net ) {
     std::optional< Var > y( f_compose( std::as_const( *net ) , x ) );
@@ -1341,23 +1365,24 @@ void Pending< L , KeyOf , Compose , Hash >::push( const Var & x )
     net = x;
     ++f_live;
     }
+   placed( x.index() , b , true );
    return;
    }
  f_slots.push_back( Slot{ std::move( k ) , *head , x } );
  *head = f_slots.size() - 1;
+ placed( x.index() , *head , true );
  ++f_live;
  }
 
-template< class L , class KeyOf , class Compose , class Hash >
-std::span< const variant_t< L > >
-Pending< L , KeyOf , Compose , Hash >::take( Order o )
+template< class L , class KeyOf , class Compose , class Hash , class Commute >
+void Pending< L , KeyOf , Compose , Hash , Commute >::take(
+  std::vector< Var > & out , Order o )
 {
- f_out.clear();
- f_out.reserve( f_live );
+ out.reserve( out.size() + f_live );
  if( o == Order::First ) {
   for( Slot & s : f_slots )
    if( s.net )
-    f_out.push_back( std::move( *s.net ) );
+    out.push_back( std::move( *s.net ) );
   }
  else {
   if constexpr( std::totally_ordered< K > ) {
@@ -1373,14 +1398,23 @@ Pending< L , KeyOf , Compose , Hash >::take( Order o )
 		      return( p && ( ! q || ( *p < *q ) ) );
 		      } );
    for( const std::size_t i : I )
-    f_out.push_back( std::move( *f_slots[ i ].net ) );
+    out.push_back( std::move( *f_slots[ i ].net ) );
    }
   else
    ADS_PRE( false );
   }
  f_slots.clear();
  f_at.clear();
+ f_bar.clear();
  f_live = 0;
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute >
+std::span< const variant_t< L > >
+Pending< L , KeyOf , Compose , Hash , Commute >::take( Order o )
+{
+ f_out.clear();
+ take( f_out , o );
  return( std::span< const Var >( f_out ) );
  }
 

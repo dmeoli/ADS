@@ -157,6 +157,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -1528,20 +1529,106 @@ using key_of_t = typename unoptional< std::remove_cvref_t<
 }  // end( namespace detail )
 /// \endcond
 
+/*--------------------------------------------------------------------------*/
+/*----------------------------- THE COMMUTATION ----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// which kinds of the events of the list `L` commute, i.e., which two
+/// events, when they concern distinct keys (or one of them no key), leave
+/// the same state in either order: a list declares it by specializing this
+/// trait with a member `template< class X , class Y > static constexpr bool
+/// commutes`, which is read in either order (a table may give one half);
+/// two events of one key never commute, since they compose. With no
+/// declaration two events of items (`Inserted`, `Erased`, `Changed`)
+/// commute and any other pair does not, and in `Pending` and
+/// `coalesceByKey()` two events of distinct keys commute and an event with
+/// no key commutes with none
+template< class L >
+struct commute_traits
+{ };
+
+/// \cond
+namespace detail
+{
+
+template< class L >
+struct first_kind;
+
+template< class E , class... R >
+struct first_kind< list< E , R... > >
+{
+ using type = E;
+ };
+
+/// whether the list `L` declares its commutation
+template< class L >
+concept declares_commutation = requires {
+ {
+  commute_traits< L >::template commutes< typename first_kind< L >::type ,
+					  typename first_kind< L >::type >
+  } -> std::convertible_to< bool >;
+ };
+
+/// whether `E` is an event of one item, by its role
+template< class E >
+inline constexpr bool item_role =
+  ( role_of< E > == Role::Insert ) || ( role_of< E > == Role::Erase ) ||
+  ( role_of< E > == Role::Change );
+
+}  // end( namespace detail )
+/// \endcond
+
+/// whether the events of the kinds `X` and `Y` of the list `L` commute
+/// when they concern distinct items or keys: as `commute_traits< L >`
+/// declares, in either order, or, with no declaration, whether both are
+/// events of items
+template< class L , class X , class Y >
+inline constexpr bool commutes_v = [] {
+ if constexpr( detail::declares_commutation< L > )
+  return( bool( commute_traits< L >::template commutes< X , Y > ) ||
+	   bool( commute_traits< L >::template commutes< Y , X > ) );
+ else
+  return( detail::item_role< X > && detail::item_role< Y > );
+ }();
+
+/// the commutation of a `Pending` and of `coalesceByKey()`: that of the
+/// list, by `commute_traits`, so that a later event of a key joins the net
+/// event of the key only when it commutes with every event after that net
+/// event, and starts a new net event of the key otherwise (the default)
+struct commute_listed
+{ };
+
+/// the commutation of a `Pending` and of `coalesceByKey()`: every later
+/// event of a key joins the net event of the key, also across the events
+/// that it does not commute with, which is correct only when all the
+/// events of distinct keys and with no key commute (the rule of ADS before
+/// `commute_listed`)
+struct commute_all
+{ };
+
+/// a commutation of a `Pending` and of `coalesceByKey()`
+template< class C >
+concept commute_policy =
+  std::same_as< C , commute_listed > || std::same_as< C , commute_all >;
+
 /// the net effect of the events \f$ B \f$ of the list `L` per key, in the
-/// order of the first event of each key: `key( x )` gives the key of the
-/// event \f$ x \f$ (or an empty optional for an event that is kept as it
-/// is, in its place), the first event of a key is its net event, and each
-/// later one \f$ x \f$ replaces the net event \f$ y \f$ of its key by
+/// order of the first event of each net event: `key( x )` gives the key of
+/// the event \f$ x \f$ (or an empty optional for an event that is kept as
+/// it is, in its place), the first event of a key is its net event, and
+/// each later one \f$ x \f$ replaces the net event \f$ y \f$ of its key by
 /// `compose( y , x )`, which may give an event of another kind of `L` (a
 /// rise and a fall into the net direction) or nothing (the two cancel), in
 /// which case the next event of the key, if any, is its net event again,
-/// in the place of its first one; \f$ O( |B| ) \f$ expected time, the keys
-/// found by the hash of 64 bits of `hash` and compared by `==`
+/// in the place of its first one; however, an event that does not commute
+/// with an event after the net event of its key (by `Commute`, a barrier)
+/// starts a new net event of the key, after the barrier, so that no event
+/// moves across one that it does not commute with; \f$ O( |B| ) \f$
+/// expected time, the keys found by the hash of 64 bits of `hash` and
+/// compared by `==`
 ///
 /// In pseudocode (beyond the book), \f$ N \f$ the net events in the order
-/// of the first events of their keys, each one an event or nothing, and
-/// \f$ P \f$ a hash table from a key to its place in \f$ N \f$:
+/// of their first events, each one an event or nothing, and \f$ P \f$ a
+/// hash table from a key to the place of its last net event in \f$ N \f$:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{coalesceByKey}( B , \kappa , \circ )
@@ -1550,24 +1637,46 @@ using key_of_t = typename unoptional< std::remove_cvref_t<
 /// 3 & \quad \textbf{foreach}\ x \in B\ \textbf{do} \cr
 /// 4 & \qquad \textbf{if}\ \kappa( x ) = \bot\ \textbf{then}
 ///     \ \text{append } x \text{ to } N \cr
-/// 5 & \qquad \textbf{else if}\ \kappa( x ) \notin P\ \textbf{then}
-///     \ P[ \kappa( x ) ] \gets |N|;\ \text{append } x \text{ to } N
-///     \cr
-/// 6 & \qquad \textbf{else}\ i \gets P[ \kappa( x ) ];\ N[ i ] \gets
+/// 5 & \qquad \textbf{else if}\ \kappa( x ) \notin P \text{ or }
+///     x \text{ does not commute with an event of } N \text{ after }
+///     P[ \kappa( x ) ]\ \textbf{then} \cr
+/// 6 & \qquad \quad P[ \kappa( x ) ] \gets |N|;\ \text{append } x
+///     \text{ to } N \cr
+/// 7 & \qquad \textbf{else}\ i \gets P[ \kappa( x ) ];\ N[ i ] \gets
 ///     x\ \textbf{if}\ N[ i ] = \bot\ \textbf{else}\ N[ i ] \circ x
 ///     \cr
-/// 7 & \quad \textbf{return}\ \text{the events of } N \text{ that are }
+/// 8 & \quad \textbf{return}\ \text{the events of } N \text{ that are }
 ///     \text{not}\ \bot\text{, in order}
 /// \end{array}}
 /// \f]
+///
+/// The test of line 5 is that of the commutation `Commute` [see
+/// `commute_listed`, `commute_all`], made by the kinds of the events in
+/// \f$ O( 1 ) \f$ when the list declares no commutation, and in
+/// \f$ O( K ) \f$, with \f$ K \f$ the kinds of `L`, when it does; `key`
+/// is called exactly once per event of \f$ B \f$, in their order, so that a
+/// key with a state of its own (e.g., the number of the run of the event)
+/// sees each event once
 /// \pre `compose` gives nothing only when the two events together leave
 ///      the state of their key as it was, so that the event after them
-///      starts from the state before the first (Proposition 1.2 of the manual)
+///      starts from the state before the first (Proposition 1.2 of the
+///      manual)
 template< class L , class KeyOf , class Compose ,
-	  class Hash = DefaultHash< detail::key_of_t< L , KeyOf > > >
+	  class Hash = DefaultHash< detail::key_of_t< L , KeyOf > > ,
+	  class Commute = commute_listed >
+ requires( ! commute_policy< Hash > ) && commute_policy< Commute >
 [[nodiscard]] std::vector< variant_t< L > >
 coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
-	       Compose && compose , const Hash & hash = Hash() );
+	       Compose && compose , const Hash & hash = Hash() ,
+	       Commute c = Commute() );
+
+/// the net effect of the events \f$ B \f$ of the list `L` per key, with the
+/// commutation \f$ c \f$ and the default hash of the keys
+template< class L , class KeyOf , class Compose , class Commute >
+ requires commute_policy< Commute >
+[[nodiscard]] std::vector< variant_t< L > >
+coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
+	       Compose && compose , Commute c );
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS Pending -----------------------------*/
@@ -1575,9 +1684,84 @@ coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
 
 /// the order of the net events that `Pending::take()` gives
 enum class Order {
- First ,  ///< the order of the first event of each key
+ First ,  ///< the order of the first event of each net event
  Keys    ///< the increasing order of the keys, for the locality
  };
+
+/// \cond
+namespace detail
+{
+
+/// the barriers of a `Pending` of the list `L` with the commutation `C`:
+/// none with `commute_all`
+template< class L , class C , bool D = declares_commutation< L > >
+struct Barriers
+{
+ static constexpr bool none = true;
+ void clear( void ) { }
+ };
+
+/// the barriers of a `Pending` of a list that declares no commutation:
+/// the place after the last event with no key, which commutes with none
+template< class L , bool D >
+ requires( ! D )
+struct Barriers< L , commute_listed , D >
+{
+ static constexpr bool none = false;
+ std::size_t wall = 0;  ///< one more than the last slot with no key
+ void clear( void ) { wall = 0; }
+ };
+
+/// the barriers of a `Pending` of a list that declares its commutation:
+/// for each kind, one more than the last slot that holds an event of that
+/// kind with a key and one with none
+template< class L , bool D >
+ requires( D )
+struct Barriers< L , commute_listed , D >
+{
+ static constexpr bool none = false;
+ std::array< std::size_t , L::size > keyed{};  ///< by the kind
+ std::array< std::size_t , L::size > loose{};  ///< by the kind, no key
+ void clear( void ) {
+  keyed.fill( 0 );
+  loose.fill( 0 );
+  }
+ };
+
+/// the kinds of `L` that the kind `k` does not commute with, as bits: by
+/// pairs when the list declares its commutation, by the events of items
+/// (which commute with each other and with nothing else) when it does not
+template< class L >
+inline constexpr auto noncommuting = [] {
+ std::array< std::uint64_t , L::size > m{};
+ if constexpr( declares_commutation< L > )
+  [ & ]< class... E >( list< E... > * ) {
+   std::size_t i = 0;
+   (
+     [ & ]< class X >( X * ) {
+      std::size_t j = 0;
+      ( ( m[ i ] |= std::uint64_t( commutes_v< L , X , E > ? 0 : 1 ) << j++ ) ,
+	... );
+      ++i;
+      }( static_cast< E * >( nullptr ) ) ,
+     ... );
+   }( static_cast< L * >( nullptr ) );
+ else
+  [ & ]< class... E >( list< E... > * ) {
+   std::uint64_t items = 0;
+   std::size_t j = 0;
+   ( ( items |= std::uint64_t( item_role< E > ? 1 : 0 ) << j++ ) , ... );
+   const std::uint64_t all =
+     L::size == 64 ? ~std::uint64_t( 0 )
+		   : ( std::uint64_t( 1 ) << ( L::size % 64 ) ) - 1;
+   std::size_t i = 0;
+   ( ( m[ i++ ] = item_role< E > ? all & ~items : all ) , ... );
+   }( static_cast< L * >( nullptr ) );
+ return( m );
+ }();
+
+}  // end( namespace detail )
+/// \endcond
 
 /// the events of the list `L` that an observer keeps until its next query,
 /// consolidated online, as they arrive, into the net event of each key, as
@@ -1586,33 +1770,47 @@ enum class Order {
 /// in its place), the first event of a key is its net event, and each later
 /// one \f$ x \f$ replaces the net event \f$ y \f$ of its key by
 /// `compose( y , x )`, which may give another kind of event or nothing, in
-/// which case the key vanishes until its next event (the early cutoff);
-/// `take()` gives the net events, in the order of the first events of the
-/// keys or in that of the keys, and empties the holder. An event costs one
-/// probe of a `FlatHashTable` on the hash of its key, and the memory is that
-/// of the keys since the last `take()`
+/// which case the key vanishes until its next event (the early cutoff),
+/// unless \f$ x \f$ does not commute with an event after \f$ y \f$ (a
+/// barrier, by the commutation `Commute`): then \f$ x \f$ starts a new net
+/// event of its key, after the barrier. `take()` gives the net events, in
+/// the order of their first events or in that of the keys, and empties the
+/// holder. An event costs one probe of a `FlatHashTable` on the hash of its
+/// key and the test of the barriers, one comparison when `L` declares no
+/// commutation and one per kind that does not commute with it when `L`
+/// declares one [see `commute_traits`], and the memory is that of the net
+/// events since the last `take()`; `key` is called exactly once per pushed
+/// event, in their order
 ///
-/// In pseudocode (beyond the book), with \f$ N \f$ the net events by key,
-/// in the order of the first events, and \f$ \kappa \f$, \f$ \circ \f$ the
-/// key and the composition:
+/// In pseudocode (beyond the book), with \f$ N \f$ the net events in the
+/// order of their first events, \f$ \kappa \f$, \f$ \circ \f$ the key and
+/// the composition, and \f$ N[ \kappa( x ) ] \f$ the last net event of the
+/// key of \f$ x \f$:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{procedure}\ \mathrm{push}( x ) \cr
 /// 2 & \quad \textbf{if}\ \kappa( x ) \text{ is empty}\ \textbf{then}
 ///     \ \text{append } x \text{ to } N \text{ with no key};
 ///     \ \textbf{return} \cr
-/// 3 & \quad \textbf{if}\ N[ \kappa( x ) ] \text{ is absent}\ \textbf{then}
-///     \ N[ \kappa( x ) ] \gets x \cr
-/// 4 & \quad \textbf{else if}\ N[ \kappa( x ) ] \text{ is cancelled}
+/// 3 & \quad \textbf{if}\ N[ \kappa( x ) ] \text{ is absent, or } x
+///     \text{ does not commute with an event after it}\ \textbf{then}
+///     \cr
+/// 4 & \qquad \text{append } x \text{ to } N \text{ as the net event of }
+///     \kappa( x ) \cr
+/// 5 & \quad \textbf{else if}\ N[ \kappa( x ) ] \text{ is cancelled}
 ///     \ \textbf{then}\ N[ \kappa( x ) ] \gets x \cr
-/// 5 & \quad \textbf{else}\ N[ \kappa( x ) ] \gets N[ \kappa( x ) ] \circ x
+/// 6 & \quad \textbf{else}\ N[ \kappa( x ) ] \gets N[ \kappa( x ) ] \circ x
 ///     \quad \text{(cancelled if } \circ \text{ gives nothing)}
 /// \end{array}}
 /// \f]
 template< class L , class KeyOf , class Compose ,
-	  class Hash = DefaultHash< detail::key_of_t< L , KeyOf > > >
+	  class Hash = DefaultHash< detail::key_of_t< L , KeyOf > > ,
+	  class Commute = commute_listed >
 class Pending
 {
+
+ static_assert( commute_policy< Commute > ,
+		"ADS: commute_listed or commute_all" );
 
  using Var = variant_t< L >;              ///< an event
  using K = detail::key_of_t< L , KeyOf >;  ///< a key
@@ -1628,10 +1826,13 @@ class Pending
 
 /*--------------------------------------------------------------------------*/
  public:
+ /// the commutation
+ using commutation = Commute;
+
  /// the holder with the key \f$ \mathit{key} \f$ and the composition
  /// \f$ \mathit{compose} \f$
  explicit Pending( KeyOf key = KeyOf() , Compose compose = Compose() ,
-		   Hash hash = Hash() )
+		   Hash hash = Hash() , Commute = Commute() )
      : f_key( std::move( key ) ) , f_compose( std::move( compose ) ) ,
        f_hash( std::move( hash ) ) { }
 
@@ -1656,6 +1857,17 @@ class Pending
  /// \pre with `Order::Keys`, the keys are totally ordered
  std::span< const Var > take( Order o = Order::First );
 
+ /// the net events moved to the end of \f$ \mathit{out} \f$, in the order
+ /// \f$ o \f$, and the holder emptied
+ /// \pre with `Order::Keys`, the keys are totally ordered
+ void take( std::vector< Var > & out , Order o = Order::First );
+
+ /// room for the net events of \f$ n \f$ events with no allocation
+ void reserve( std::size_t n ) {
+  f_slots.reserve( n );
+  f_at.reserve( n );
+  }
+
  /// the net events kept (none for a key whose events cancelled)
  [[nodiscard]] std::size_t size( void ) const { return( f_live ); }
 
@@ -1664,6 +1876,15 @@ class Pending
 
 /*--------------------------------------------------------------------------*/
  private:
+ /// whether the event of the kind \f$ k \f$ with a key may join the net
+ /// event of the slot \f$ c \f$ of its key, i.e., commutes with every
+ /// event of the slots after it
+ [[nodiscard]] bool joins( std::size_t k , std::size_t c ) const;
+
+ /// the event of the kind \f$ k \f$ put in the slot \f$ c \f$, with a key
+ /// or with none
+ void placed( std::size_t k , std::size_t c , bool keyed );
+
  KeyOf f_key;                                       ///< the key
  Compose f_compose;                                 ///< the composition
  Hash f_hash;                                       ///< the hash of the keys
@@ -1672,6 +1893,8 @@ class Pending
 						    ///< each hash
  std::vector< Var > f_out;                          ///< the events taken
  std::size_t f_live = 0;                            ///< the net events kept
+ ADS_NO_UNIQUE_ADDRESS detail::Barriers< L , Commute > f_bar;  ///< the
+							      ///< barriers
 
  };  // end( class Pending )
 
@@ -1683,6 +1906,23 @@ pending( KeyOf && key , Compose && compose )
 {
  return( Pending< L , std::decay_t< KeyOf > , std::decay_t< Compose > >(
    std::forward< KeyOf >( key ) , std::forward< Compose >( compose ) ) );
+ }
+
+/// the holder of the events of `L` consolidated online by the key
+/// \f$ \mathit{key} \f$, the composition \f$ \mathit{compose} \f$ and
+/// the commutation `Commute`
+template< class L , class KeyOf , class Compose , class Commute >
+ requires commute_policy< Commute >
+[[nodiscard]] Pending<
+  L , std::decay_t< KeyOf > , std::decay_t< Compose > ,
+  DefaultHash< detail::key_of_t< L , std::decay_t< KeyOf > > > , Commute >
+pending( KeyOf && key , Compose && compose , Commute c )
+{
+ using KO = std::decay_t< KeyOf >;
+ return( Pending< L , KO , std::decay_t< Compose > ,
+		   DefaultHash< detail::key_of_t< L , KO > > , Commute >(
+   std::forward< KeyOf >( key ) , std::forward< Compose >( compose ) ,
+   DefaultHash< detail::key_of_t< L , KO > >() , c ) );
  }
 
 /*--------------------------------------------------------------------------*/

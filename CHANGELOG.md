@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `mod::commute_traits< L >`, by which a list of events declares once which
+  of its kinds commute (`commutes< X , Y >`, read in either order, so that a
+  table may give one half), `mod::commutes_v< L , X , Y >`, which reads it
+  (with no declaration, two events of items commute and no other pair does),
+  and the commutations `mod::commute_listed` and `mod::commute_all` of
+  `Pending` (its fifth parameter), of `coalesceByKey()` (its last argument)
+  and of `mod::pending()`; `Pending::take( out )`, which moves the net events
+  to the end of a vector, and `Pending::reserve()`, the room for the net
+  events of a number of events
+
 - the tree of blocks of `Modification.h`: `mod::Inner< Tag , E >`, the
   event `E` of the inner block of tag `Tag` (with its index `at` when
   `Tag::indexed` names an array of blocks), whose role, effects, direction
@@ -881,6 +891,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the items do not throw
 
 ### Changed
+
+- `Pending` and `coalesceByKey()` join a later event of a key to the net
+  event of the key only when it commutes with every event placed after that
+  net event, by the commutation of the list, and start a new net event of
+  the key after such a barrier otherwise, so that no event moves across one
+  with which it does not commute (e.g., a later change of the cost of an
+  edge across an intervening change of a goal, which a search that applies
+  the events against the model it reads would get in the wrong order); with
+  no declaration in the list, the barriers are the events with no key.
+  This changes the net events of a history in which an event with no key,
+  or one that the list declares not to commute, falls between two events of
+  one key: the previous behavior, correct only when every such pair
+  commutes, is kept by `mod::commute_all`, which the coalescing of the
+  graphs uses. A key whose events cancelled and that comes back after a
+  barrier also takes a new place after it. Lemma 1.21 and Proposition 1.2 of
+  the manual are stated with the commutation, and `key` is called exactly
+  once per event, in their order, as a documented guarantee
+- an observer with `erasures_first` receives the erasures first only within
+  a run of events of items that commute by the trait of the list, the run
+  ending before an event that does not commute with one already in it;
+  with no declaration in the list all the events of items commute, and the
+  runs are bounded by the other events alone (Lemma 1.22 of the manual)
 
 - a batch collects only the events that someone wants when they are
   emitted (`Subject::emit()` tests `live()` inside a batch too), so that

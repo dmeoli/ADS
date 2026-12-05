@@ -4654,7 +4654,9 @@ interest of an event service. The graph uses the coalescing (14.12) of its own,
 specialized in `coalesce_traits`, in place of the general rule of
 [§1.13](01-introduction.md#sec-1-13), since the events of the edges of a node
 deleted must vanish with it. We write it on `coalesceByKey()` of
-`Modification.h` ([Proposition 1.2](01-introduction.md#prop-1-2)). The key of
+`Modification.h` ([Proposition 1.2](01-introduction.md#prop-1-2)), with
+`commute_all`, since the pass below puts the events of the nodes in their
+order. The key of
 an event of an edge is its edge, and the composition of two such events is the
 event (14.12) from the weight before the first to the weight after the second
 (no event if the two are the same, as the proposition requires). The events of

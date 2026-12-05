@@ -2429,29 +2429,52 @@ may give an event of another kind (e.g., a rise followed by a fall becomes a
 change in the net direction), or no event when the two cancel (a state
 blocked and then freed). In the latter case the next event of the key, if
 any, takes the place of the first one. An event whose key is an empty
-`std::optional` is kept as it is, in its place. We find the keys by a
+`std::optional` is kept as it is, in its place. However, an event joins the
+net event of its key only if it commutes with every event placed after that
+net event; otherwise (a *barrier* lies in between) it starts a new net event
+of the key, after the barrier, so that no event moves across one with which
+it does not commute. Which kinds commute is a property of the list, which
+declares it once by specializing `commute_traits< L >` with a member
+`commutes< X , Y >`, read in either order (so that a table may give only
+its upper half); two events of one key never commute, since they compose.
+With no declaration, two events with distinct keys commute and an event
+with no key commutes with none, so that the events with no key are the
+barriers. The commutation is the last argument (`commute_listed`, the
+default, or `commute_all`, under which every event joins the net event of
+its key, which is correct only when all the events of distinct keys and
+with no key commute). For instance, the costs of two edges of a domain
+commute, while the cost of an edge and a goal whose value reads that cost
+do not, and the order "edge $e$, goal $g$, edge $e$" then gives three net
+events instead of the edge before the goal. We find the keys by a
 `FlatHashTable` from their hash of 64 bits, as above, and compare them by
-`==`. The coalescing of the graphs ([§14.13.1](14-graph.md#sec-14-13-1)) is
-written on it, the events of an edge being composed by the weight before
-the first and the weight after the last, while those of the nodes have no
-key (cf. [Proposition 1.2](01-introduction.md#prop-1-2) below, and [Figure
-1.10](01-introduction.md#fig-1-10)).
+`==`; the test of the barriers is one comparison with no declaration, and
+one per kind that does not commute with the event with a declaration
+(at most 64). The coalescing of the graphs
+([§14.13.1](14-graph.md#sec-14-13-1)) is written on it with `commute_all`,
+the events of an edge being composed by the weight before the first and the
+weight after the last, while those of the nodes have no key and are put in
+order by the rule of the graphs itself (cf. [Proposition
+1.2](01-introduction.md#prop-1-2) below, and [Figure
+1.10](01-introduction.md#fig-1-10), drawn with `commute_all`).
 
 --8<-- "generated/Modification-coalesceByKey.pseudo.md"
 
-![Figure 1.10. `coalesceByKey()` on a history $B$ of eight events (`r` and `f` a rise and a fall of the cost of an edge, from a cost to another, `b` and `u` a state blocked and freed, `n` a note with no key): the places $N$ of the keys in the order of their first events, the events of the edge $( 0 , 1 )$ (violet) composed into one, which the fall back to 1 empties and the last rise fills again, the place of the state 3 emptied (blank), and the net effect $C$ (orange).](../figures/intro-coalesce.svg){#fig-1-10}
+![Figure 1.10. `coalesceByKey()` with `commute_all` on a history $B$ of eight events (`r` and `f` a rise and a fall of the cost of an edge, from a cost to another, `b` and `u` a state blocked and freed, `n` a note with no key): the places $N$ of the keys in the order of their first events, the events of the edge $( 0 , 1 )$ (violet) composed into one, which the fall back to 1 empties and the last rise fills again, the place of the state 3 emptied (blank), and the net effect $C$ (orange).](../figures/intro-coalesce.svg){#fig-1-10}
 
 <span id="prop-1-2"></span>**Proposition 1.2.** *Let $B$ be a history, and let
 `compose` satisfy the following. For two events $y$ and $x$ of one key, such
 that $x$ starts from the state that $y$ leaves, `compose( y , x )` is an event
 from the state before $y$ to the state after $x$, or no event, and in the
-latter case the two states are equal. Let the events of different keys commute,
-and let those with no key commute with all the others. Then the result $C$ of
-`coalesceByKey()` is a history from the state before $B$ to the state after it,
-in which each key has at most one event, in the order of the first events of
-the keys. Furthermore, $\lvert C \rvert \le \lvert B \rvert$, and $C$ is built
-in $O( \lvert B \rvert )$ expected time when `key` and `compose` take constant
-time.*
+latter case the two states are equal. Let two events of distinct keys, or
+with no key, commute whenever the commutation of the call says so (by
+`commute_traits` with `commute_listed`, always with `commute_all`). Then the
+result $C$ of `coalesceByKey()` is a history from the state before $B$ to the
+state after it, in the order of the first events of its net events, in which a
+key has at most one event between two consecutive barriers of that key (and
+at most one event with `commute_all`). Furthermore, $\lvert C \rvert \le
+\lvert B \rvert$, and $C$ is built in $O( \lvert B \rvert )$ expected time
+when `key` and `compose` take constant time and the list declares at most a
+constant number of kinds.*
 
 *Proof.* Consider one key $k$ and its events $x_1 , \ldots , x_r$ in their
 order in $B$. We show by induction on $j$ that after $x_j$ the place of $k$
@@ -2462,12 +2485,17 @@ $\sigma_j = \sigma_0$ and becomes the event of the place. Otherwise the
 place holds $y$ from $\sigma_0$ to $\sigma_j$, and $x_{j+1}$ starts from
 $\sigma_j$; hence the hypothesis on `compose` gives an event from
 $\sigma_0$ to $\sigma_{j+1}$, or no event with $\sigma_{j+1} = \sigma_0$.
-Since the events of different keys commute, as do those with no key, moving
-each event of a key to the place of its first one changes no state, and the
-claim on $C$ follows. Each event of $B$ adds at most one place, which
-bounds $\lvert C \rvert$, and it costs one expected probe of the table, a
-scan of the places of its hash (of expected constant length) and one call
-of `compose`. $\square$
+The same induction holds for each net event of $k$, starting from the
+event that opens it after a barrier. An event $x_{j+1}$ joins the place of
+$k$ only when it commutes, by the hypothesis, with every event placed after
+that place (the test of the barriers, made on the kinds of the events placed
+there, is sufficient, since a composition of events that commute with
+$x_{j+1}$ commutes with it); hence, moving $x_{j+1}$ back to that place
+changes no state, and the claim on $C$ follows by induction on $B$. Each
+event of $B$ adds at most one place, which bounds $\lvert C \rvert$, and it
+costs one expected probe of the table, a scan of the places of its hash (of
+expected constant length), the test of the barriers and one call of
+`compose`. $\square$
 
 In the domain of the example, `compose` of two changes of the cost of an edge
 is the change from the cost before the first to the cost after the second,
@@ -2932,18 +2960,23 @@ two forms of the rules, the fallback, the groups, a subject with no observers
 We now consider what an observer does with the events between its queries. An
 observer that works at its next query (cf. `lazy`) usually keeps the events in
 a queue and consolidates them there; `Pending< L , KeyOf , Compose >` is that
-queue, consolidated online. Each event $x$ is pushed as it arrives (by
-`push( x )`, or by `on()`, since the holder is an observer itself). Its key
-$\kappa( x )$ is found by one probe of a `FlatHashTable`, the first event of a
-key becomes its net event, and each later one replaces the net event $y$ of the
-key by $y \circ x$, where $\circ$ may give an event of another kind or nothing.
-When it gives nothing, the key vanishes until its next event (the *early
-cutoff*), and an event with no key is kept as it is, in its place. The call
-`take()` gives the net events and empties the holder, in the order of the first
-events of the keys (`Order::First`) or in that of the keys (`Order::Keys`, for
-the locality of the observer that applies them). A holder thus replaces the
-queues that the observers would otherwise keep and coalesce each on its own.
-[Algorithm 1.10](01-introduction.md#alg-1-10) gives the push.
+queue, consolidated online. Each event $x$ is pushed as it arrives (by `push( x
+)`, or by `on()`, since the holder is an observer itself). Its key $\kappa( x
+)$ is found by one probe of a `FlatHashTable`, the first event of a key becomes
+its net event, and each later one replaces the net event $y$ of the key by $y
+\circ x$, where $\circ$ may give an event of another kind or nothing. When it
+gives nothing, the key vanishes until its next event (the *early cutoff*), and
+an event with no key is kept as it is, in its place; an event separated from
+the net event of its key by a barrier, by the commutation of the holder (the
+fifth argument, `commute_listed` or `commute_all`, as for `coalesceByKey()`),
+starts a new net event instead. The key is called exactly once per pushed
+event, in their order, so that a key with a state of its own (e.g., the number
+of the current run of events) sees each event once. The call `take()` gives the
+net events and empties the holder, in the order of their first events
+(`Order::First`) or in that of the keys (`Order::Keys`, for the locality of the
+observer that applies them). A holder thus replaces the queues that the
+observers would otherwise keep and coalesce each on its own. [Algorithm
+1.10](01-introduction.md#alg-1-10) gives the push.
 
 <span id="alg-1-10"></span>**Algorithm 1.10.** The online consolidation of an
 event by `Pending` (beyond the book).
@@ -2952,19 +2985,27 @@ event by `Pending` (beyond the book).
 
 <span id="lem-1-21"></span>**Lemma 1.21.** *Let $B$ be the events pushed into a
 `Pending` since its last `take()`, in their order. Then `take( Order::First )`
-gives the net events of $\mathrm{coalesceByKey}( B , \kappa , \circ )$, in the
-same order, and `take( Order::Keys )` gives the same events in the increasing
-order of their keys (those with no key last, in their order). The holder keeps
-at most one net event per key, and a key whose events compose into nothing is
-absent until its next event, which then takes the place of its first one.*
+gives the net events of $\mathrm{coalesceByKey}( B , \kappa , \circ )$ with the
+same commutation, in the same order; hence, under the hypothesis of
+[Proposition 1.2](01-introduction.md#prop-1-2), they form a history from the
+state before $B$ to the state after it. The call `take( Order::Keys )` gives
+the same events in the increasing order of their keys (those with no key last,
+in their order), which is again such a history when the net events of distinct
+keys commute. The holder keeps at most one net event per key between two
+consecutive barriers of that key, and a key whose events compose into nothing
+is absent until its next event, which then takes the place of its first one
+if no barrier lies after that place, and a new place otherwise.*
 
-*Proof.* `Pending::push()` keeps, for each key, the slot made at its first
-event, and composes each later event of the key into the net event of that
-slot, or makes it the net event when the slot was cancelled. This is the fold
-of `coalesceByKey()` (cf. its pseudocode) applied one event at a time, with the
-slots in the order in which they were made. The call `take()` reads the slots
-with a net event in that order, or in that of a stable sort of their keys, and
-then empties the slots and the table. $\square$
+*Proof.* `Pending::push()` keeps, for each key, the last slot made for it, and
+composes each later event of the key into the net event of that slot (or makes
+it the net event when the slot was cancelled) when the test of the barriers
+allows it, i.e., when no event placed in a later slot has a kind that does not
+commute with it; otherwise it makes a new slot. This is the fold of
+`coalesceByKey()` (cf. its pseudocode), which is written on `Pending` and
+therefore makes the same choices, applied one event at a time, with the slots
+in the order in which they were made. The call `take()` reads the slots with a
+net event in that order, or in that of a stable sort of their keys, and then
+empties the slots, the table and the barriers. $\square$
 
 The same early cutoff holds for a batch: a block, or a whole batch, whose
 events net to nothing sends nothing, i.e., no observer gets `group_begin()`,
@@ -2981,7 +3022,8 @@ The policy `EffectsPolicy< P >` computes from scratch (the subject then sends
 observer does not repair, given by `repairs`, and decides as `P` otherwise.
 Finally, an observer that declares
 `static constexpr bool erasures_first = true` receives, within each run of
-events of items, the erasures first, then the changes and then the insertions,
+events of items that commute with each other (by the trait of the list
+above), the erasures first, then the changes and then the insertions,
 which is the order in which the batch-dynamic algorithms take their updates
 (e.g., the deletions of a dynamic connectivity before its insertions, as in
 [Acar et al. 2019](Z-bibliography.md#ref-acar2019)).
@@ -2998,7 +3040,10 @@ to the state after it, under the hypothesis of Lemma 1.15.*
 $C$ of the batch, of which each observer receives a part (the kinds that it
 wants); the union over a part is contained in that over $C$. (ii) `byRole()`
 reorders only within a run of events of items, between two global events, which
-it leaves in place. In such a run the events of distinct handles commute, and
+it leaves in place, and a run also ends before an event whose kind does not
+commute, by `commutes_v< L , X , Y >` (the trait of the list, or the roles with
+no declaration), with the kind of an event already in it. In such a run the
+events of distinct handles commute, and
 the net events of one handle are, by (1.15), at most an erasure followed by an
 insertion, a change per attribute, or an insertion, whose order the partition
 (erasures, changes, insertions) keeps, since it is stable within each part.

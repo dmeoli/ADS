@@ -35,13 +35,18 @@
 #include "ADS/priority/IndexedDaryHeap.h"
 #include "ADS/sequence/ObservableArray.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -1508,6 +1513,418 @@ struct ComposeSet
  };
 
 }  // end( namespace )
+
+namespace
+{
+
+// the events of a domain of the incremental searches: the cost of an edge
+// raised or lowered, a state blocked or freed, a goal added or removed,
+// the target moved; a goal and the target read the costs when they are
+// applied, so that they do not commute with the edges
+struct DRaise
+{
+ int e , from , to;
+ };
+struct DLower
+{
+ int e , from , to;
+ };
+struct DBlock
+{
+ int s;
+ };
+struct DFree
+{
+ int s;
+ };
+struct DAdd
+{
+ int g;
+ };
+struct DRemove
+{
+ int g;
+ };
+struct DMove
+{
+ int t;
+ };
+using DomEvents = mod::list< DRaise , DLower , DBlock , DFree , DAdd ,
+			     DRemove ,
+			     DMove , mod::Rebuilt >;
+using DomEv = mod::variant_t< DomEvents >;
+
+template< class E >
+inline constexpr bool d_edge =
+  std::is_same_v< E , DRaise > || std::is_same_v< E , DLower >;
+template< class E >
+inline constexpr bool d_state =
+  std::is_same_v< E , DBlock > || std::is_same_v< E , DFree >;
+template< class E >
+inline constexpr bool d_goal =
+  std::is_same_v< E , DAdd > || std::is_same_v< E , DRemove >;
+
+}  // end( namespace )
+
+/// the table of the domain: the edges commute with the edges and the
+/// states, the states with all but Rebuilt, the goals with the goals
+template<>
+struct ADS::mod::commute_traits< DomEvents >
+{
+ template< class X , class Y >
+ static constexpr bool commutes =
+   ( d_edge< X > && ( d_edge< Y > || d_state< Y > )) ||
+   ( d_state< X > && ! std::is_same_v< Y , mod::Rebuilt > ) ||
+   ( d_goal< X > && d_goal< Y > );
+ };
+
+namespace
+{
+
+/// the key of an event of the domain: the edge, the state, the goal, one
+/// key for the target, none for Rebuilt
+struct DomKey
+{
+ std::optional< std::uint64_t > operator()( const DomEv & x ) const {
+  return( std::visit(
+    []( const auto & e ) -> std::optional< std::uint64_t > {
+     using E = std::decay_t< decltype( e ) >;
+     if constexpr( d_edge< E > )
+      return( std::uint64_t( e.e ) << 2 );
+     else if constexpr( d_state< E > )
+      return( ( std::uint64_t( e.s ) << 2 ) | 1 );
+     else if constexpr( d_goal< E > )
+      return( ( std::uint64_t( e.g ) << 2 ) | 2 );
+     else if constexpr( std::is_same_v< E , DMove > )
+      return( 3 );
+     else
+      return( std::nullopt );
+     } ,
+    x ) );
+  }
+ };
+
+/// the edge e from a to b, typed by its direction, none if a = b
+std::optional< DomEv > domEdge( int e , int a , int b )
+{
+ if( b > a )
+  return( DomEv( DRaise{ e , a , b } ) );
+ if( b < a )
+  return( DomEv( DLower{ e , a , b } ) );
+ return( std::nullopt );
+ }
+
+/// the net event of y followed by x of the same key
+struct DomCompose
+{
+ std::optional< DomEv > operator()( const DomEv & y , const DomEv & x ) const {
+  const auto ends = []( const DomEv & z ) {
+   return( std::visit(
+     []( const auto & e ) -> std::pair< int , int > {
+      if constexpr( requires { e.from; } )
+       return( std::pair< int , int >( e.from , e.to ) );
+      else
+       return( std::pair< int , int >( 0 , 0 ) );
+      } ,
+     z ) );
+   };
+  if( std::holds_alternative< DRaise >( y ) ||
+      std::holds_alternative< DLower >( y ) ) {
+   const int e = std::visit(
+     []( const auto & z ) -> int {
+      if constexpr( requires { z.e; } )
+       return( z.e );
+      else
+       return( 0 );
+      } ,
+     y );
+   return( domEdge( e , ends( y ).first , ends( x ).second ) );
+   }
+  if( std::holds_alternative< DBlock >( y ) ||
+      std::holds_alternative< DFree >( y ) )
+   return( std::nullopt );  // blocked and freed, or freed and blocked
+  return( x );              // the last move, the last change of a goal
+  }
+ };
+
+/// the model of the domain: the costs of 4 edges, 3 states, the goals
+/// with the total cost when each was added, the target with the total
+/// cost when it moved
+struct DomModel
+{
+ int cost[ 4 ] = { 0 , 0 , 0 , 0 };
+ bool blocked[ 3 ] = { false , false , false };
+ int goal[ 3 ] = { -1 , -1 , -1 };
+ int target = 0 , tstamp = 0;
+ [[nodiscard]] int total( void ) const {
+  return( cost[ 0 ] + cost[ 1 ] + cost[ 2 ] + cost[ 3 ] );
+  }
+ void apply( const DomEv & x ) {
+  std::visit(
+    [ & ]( const auto & e ) {
+     using E = std::decay_t< decltype( e ) >;
+     if constexpr( d_edge< E > ) {
+      CHECK( cost[ e.e ] == e.from );
+      cost[ e.e ] = e.to;
+      }
+     else if constexpr( std::is_same_v< E , DBlock > )
+      blocked[ e.s ] = true;
+     else if constexpr( std::is_same_v< E , DFree > )
+      blocked[ e.s ] = false;
+     else if constexpr( std::is_same_v< E , DAdd > )
+      goal[ e.g ] = total();
+     else if constexpr( std::is_same_v< E , DRemove > )
+      goal[ e.g ] = -1;
+     else if constexpr( std::is_same_v< E , DMove > ) {
+      target = e.t;
+      tstamp = total();
+      }
+     } ,
+    x );
+  }
+ bool operator==( const DomModel & o ) const {
+  return( std::equal( cost , cost + 4 , o.cost ) &&
+	   std::equal( blocked , blocked + 3 , o.blocked ) &&
+	   std::equal( goal , goal + 3 , o.goal ) && ( target == o.target ) &&
+	   ( tstamp == o.tstamp ) );
+  }
+ };
+
+// the events of a branch-and-bound on its kept leaves: the region
+// restricted (R) or enlarged (E), the objective changed (O, all the nodes,
+// one key), the bounds invalidated (I), the incumbent invalidated (II) or
+// revalued (IR), the nodes updated (N)
+struct BR
+{ };
+struct BE
+{ };
+struct BO
+{
+ int delta;
+ };
+struct BI
+{ };
+struct BII
+{ };
+struct BIR
+{ };
+struct BN
+{ };
+using BBEvents = mod::list< BR , BE , BO , BI , BII , BIR , BN ,
+			    mod::Rebuilt >;
+using BBEv = mod::variant_t< BBEvents >;
+
+/// the place of the kind E in the table below
+template< class E >
+inline constexpr int bbAt = int( mod::index_v< E , BBEvents > );
+
+}  // end( namespace )
+
+/// the table of the branch-and-bound, its upper half by rows (R, E, O, I,
+/// II, IR, N), Rebuilt commuting with nothing
+template<>
+struct ADS::mod::commute_traits< BBEvents >
+{
+ static constexpr const char * T[ 7 ] = { "1111100" , "-001110" , "--11100" ,
+					  "---1110" , "----101" , "-----01" ,
+					  "------0" };
+ template< class X , class Y >
+ static constexpr bool commutes = [] {
+  constexpr int i = bbAt< X > , j = bbAt< Y >;
+  if constexpr( ( i > 6 ) || ( j > 6 ) || ( i > j ) )
+   return( false );
+  else
+   return( T[ i ][ j ] == '1' );
+  }();
+ };
+
+namespace
+{
+
+/// the key of an event of the branch-and-bound: one for the objective,
+/// none for the others
+struct BBKey
+{
+ std::optional< int > operator()( const BBEv & x ) const {
+  if( std::holds_alternative< BO >( x ) )
+   return( 0 );
+  return( std::nullopt );
+  }
+ };
+
+/// two changes of the objective: their sum
+struct BBCompose
+{
+ std::optional< BBEv > operator()( const BBEv & y , const BBEv & x ) const {
+  return(
+    BBEv( BO{ std::get< BO >( y ).delta + std::get< BO >( x ).delta } ) );
+  }
+ };
+
+using RoleListD = mod::list< RErase , RIns , RSet >;
+
+}  // end( namespace )
+
+/// a list of items whose insertions and erasures do not commute (e.g., the
+/// erasure reads a total that the insertion changes)
+template<>
+struct ADS::mod::commute_traits< RoleListD >
+{
+ template< class X , class Y >
+ static constexpr bool commutes =
+   ! ( ( std::is_same_v< X , RIns > && std::is_same_v< Y , RErase > ) ||
+       ( std::is_same_v< X , RErase > && std::is_same_v< Y , RIns > ));
+ };
+
+ADS_TEST( "mod-tree-commute" )
+{
+ // the trait read in either order, and the default by the roles
+ static_assert( mod::commutes_v< DomEvents , DRaise , DBlock > &&
+		mod::commutes_v< DomEvents , DBlock , DRaise > &&
+		! mod::commutes_v< DomEvents , DRaise , DAdd > &&
+		! mod::commutes_v< DomEvents , DAdd , DMove > &&
+		! mod::commutes_v< DomEvents , mod::Rebuilt , DBlock > );
+ static_assert( mod::commutes_v< BBEvents , BO , BR > &&
+		mod::commutes_v< BBEvents , BR , BO > &&
+		! mod::commutes_v< BBEvents , BO , BE > &&
+		! mod::commutes_v< BBEvents , BIR , BO > &&
+		! mod::commutes_v< BBEvents , BN , BO > );
+ static_assert( mod::commutes_v< RoleEvents , RIns , RErase > &&
+		! mod::commutes_v< RoleListR , RIns , mod::Rebuilt > );
+ static_assert( ! mod::commutes_v< RoleListD , RErase , RIns > &&
+		mod::commutes_v< RoleListD , RSet , RErase > );
+
+ // an edge, a goal, the same edge: the goal reads the cost between the
+ // two changes, which stay apart; a state in between does not separate
+ // them
+ using P = mod::Pending< DomEvents , DomKey , DomCompose >;
+ P q;
+ q.push( DomEv( DRaise{ 0 , 0 , 3 } ) );
+ q.push( DomEv( DAdd{ 1 } ) );
+ q.push( DomEv( DLower{ 0 , 3 , 1 } ) );
+ auto s = q.take();
+ CHECK( ( s.size() == 3 ) && std::holds_alternative< DRaise >( s[ 0 ] ) &&
+	std::holds_alternative< DAdd >( s[ 1 ] ) &&
+	std::holds_alternative< DLower >( s[ 2 ] ) );
+ q.push( DomEv( DRaise{ 0 , 0 , 3 } ) );
+ q.push( DomEv( DBlock{ 1 } ) );
+ q.push( DomEv( DRaise{ 0 , 3 , 4 } ) );
+ s = q.take();
+ CHECK( ( s.size() == 2 ) && ( std::get< DRaise >( s[ 0 ] ).to == 4 ) );
+ // a key cancelled before a barrier starts again after it
+ q.push( DomEv( DRaise{ 2 , 0 , 3 } ) );
+ q.push( DomEv( DLower{ 2 , 3 , 0 } ) );
+ q.push( DomEv( DMove{ 5 } ) );
+ q.push( DomEv( DRaise{ 2 , 0 , 1 } ) );
+ s = q.take();
+ CHECK( ( s.size() == 2 ) && std::holds_alternative< DMove >( s[ 0 ] ) &&
+	std::holds_alternative< DRaise >( s[ 1 ] ) );
+ // with commute_all, the old order: the second change jumps the goal
+ mod::Pending< DomEvents , DomKey , DomCompose , DefaultHash< std::uint64_t > ,
+	       mod::commute_all >
+   a;
+ a.push( DomEv( DRaise{ 0 , 0 , 3 } ) );
+ a.push( DomEv( DAdd{ 1 } ) );
+ a.push( DomEv( DLower{ 0 , 3 , 1 } ) );
+ s = a.take();
+ CHECK( ( s.size() == 2 ) && std::holds_alternative< DRaise >( s[ 0 ] ) &&
+	( std::get< DRaise >( s[ 0 ] ).to == 1 ) );
+ // the same through the factory and coalesceByKey()
+ auto f =
+   mod::pending< DomEvents >( DomKey() , DomCompose() , mod::commute_all() );
+ static_assert(
+   std::is_same_v< decltype( f )::commutation , mod::commute_all > );
+ const std::vector< DomEv > B{ DRaise{ 0 , 0 , 3 } , DAdd{ 1 } ,
+			       DLower{ 0 , 3 , 1 } };
+ CHECK( mod::coalesceByKey< DomEvents >( B , DomKey() ,
+					 DomCompose() ).size() ==
+	3 );
+ CHECK( mod::coalesceByKey< DomEvents >( B , DomKey() , DomCompose() ,
+					 mod::commute_all() )
+	  .size() == 2 );
+
+ // random histories: the net events applied to a model leave the state
+ // that the events applied one by one leave, and commute_all does not
+ std::mt19937_64 g( 41 );
+ int wrong = 0;
+ for( std::size_t n : { 1 , 2 , 5 , 17 , 64 , 300 } )
+  for( int round = 0 ; round < 20 ; ++round ) {
+   DomModel m;
+   std::vector< DomEv > H;
+   while( H.size() < n ) {
+    const std::size_t was = H.size();
+    const int k = int( g() % 9 );
+    if( k < 4 ) {
+     if( const auto e = domEdge( k , m.cost[ k ] , int( g() % 5 ) ) )
+      H.push_back( *e );
+     }
+    else if( k < 6 ) {
+     const int st = int( g() % 3 );
+     H.push_back( m.blocked[ st ] ? DomEv( DFree{ st } )
+				  : DomEv( DBlock{ st } ) );
+     }
+    else if( k < 8 ) {
+     const int gl = int( g() % 3 );
+     H.push_back( m.goal[ gl ] >= 0 ? DomEv( DRemove{ gl } )
+				    : DomEv( DAdd{ gl } ) );
+     }
+    else
+     H.push_back( ( g() % 4 ) == 0 ? DomEv( mod::Rebuilt{} )
+				   : DomEv( DMove{ int( g() % 7 ) } ) );
+    if( H.size() > was )
+     m.apply( H.back() );
+    }
+   P p;
+   for( const DomEv & x : H )
+    p.push( x );
+   DomModel r;
+   for( const DomEv & x : p.take() )
+    r.apply( x );
+   CHECK( r == m );
+   DomModel w;
+   for( const DomEv & x : mod::coalesceByKey< DomEvents >(
+	  H , DomKey() , DomCompose() , mod::commute_all() ) )
+    w.apply( x );
+   wrong += ( w == m ) ? 0 : 1;
+   }
+ CHECK( wrong > 0 );
+
+ // the branch-and-bound: the objective joins its net change across R, I
+ // and II, and starts again after E, IR and N
+ mod::Pending< BBEvents , BBKey , BBCompose > b;
+ const auto across = [ & ]( const BBEv & x ) {
+  b.push( BBEv( BO{ 1 } ) );
+  b.push( x );
+  b.push( BBEv( BO{ 2 } ) );
+  return( b.take().size() );
+  };
+ CHECK( across( BR{} ) == 2 );
+ CHECK( across( BI{} ) == 2 );
+ CHECK( across( BII{} ) == 2 );
+ CHECK( across( BE{} ) == 3 );
+ CHECK( across( BIR{} ) == 3 );
+ CHECK( across( BN{} ) == 3 );
+ CHECK( across( mod::Rebuilt{} ) == 3 );
+ b.push( BBEv( BO{ 1 } ) );
+ b.push( BBEv( BR{} ) );
+ b.push( BBEv( BO{ 2 } ) );
+ const auto t = b.take();
+ CHECK( ( t.size() == 2 ) && ( std::get< BO >( t[ 0 ] ).delta == 3 ) &&
+	std::holds_alternative< BR >( t[ 1 ] ) );
+
+ // erasures first only across the events that commute: an insertion
+ // before an erasure in a list where they do not commute stays before it
+ Dynamic<>::bind< RoleListD > sub;
+ ErasuresFirst e;
+ sub.attach( e );
+ sub.open();
+ sub.emit( RSet{ 2 , 0 , 4 } );
+ sub.emit( RIns{ 1 , 1 , 1 } );
+ sub.emit( RErase{ 3 , 3 , 3 } );
+ sub.emit( RIns{ 4 , 4 , 4 } );
+ sub.close( 0 );
+ CHECK( e.seen == Lines( { "set 2 0>4" , "ins 1" , "era 3" , "ins 4" } ) );
+ }
 
 ADS_TEST( "mod-tree-provenance" )
 {

@@ -101,7 +101,8 @@ coalesce( std::span< const GraphEvent< W > > E )
 {
  using Event = GraphEvent< W >;
  // the events of an edge composed by its state before the first and
- // after the last, by coalesceByKey(); those on the nodes kept in place
+ // after the last, by coalesceByKey() with every pair commuting, since
+ // the nodes are put in order below; those on the nodes kept in place
  const auto key = []( const Event & e ) -> std::optional< std::uint64_t > {
   const auto [ u , v ] = endsOf( e );
   if( u < 0 )
@@ -114,8 +115,8 @@ coalesce( std::span< const GraphEvent< W > > E )
   return( detail::edgeEvent< W >( u , v , detail::edgeBefore( y ) ,
 				   detail::edgeAfter( x ) ) );
   };
- const std::vector< Event > N =
-   mod::coalesceByKey< GraphModifications< W > >( E , key , compose );
+ const std::vector< Event > N = mod::coalesceByKey< GraphModifications< W > >(
+   E , key , compose , mod::commute_all() );
 
  // the nodes born and gone, by their names (no node allocated per key)
  std::vector< int > ins , del;

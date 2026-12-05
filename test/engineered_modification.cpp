@@ -1744,18 +1744,22 @@ ADS_TEST( "mod-subject-member" )
  CHECK( ( so.got.size() == 1 ) && ( so.got[ 0 ].h == 4 ) );
  }
 
-// coalesceByKey() against the net effect computed by hand: the changes of
-// one edge into one, typed by its direction, cancelled when they bring the
-// cost back and started again after; a block and a free cancel; the notes
-// kept in place; the empty batch and the batch of one event; random
-// batches on few edges and states, with the keys all in one chain of the
-// hash, whose net effect leads to the same costs and states, each key at
-// most once, in the order of its first event; a domain whose
-// coalesce_traits is written on it, attached by a SubjectMember
+// coalesceByKey() with commute_all against the net effect computed by
+// hand: the changes of one edge into one, typed by its direction,
+// cancelled when they bring the cost back and started again after; a block
+// and a free cancel; the notes kept in place; the empty batch and the
+// batch of one event; random batches on few edges and states, with the
+// keys all in one chain of the hash, whose net effect leads to the same
+// costs and states, each key at most once, in the order of its first
+// event; a domain whose coalesce_traits is written on it with the
+// commutation of its list, attached by a SubjectMember, whose notes are
+// barriers
 ADS_TEST( "mod-coalesce-by-key" )
 {
  const auto run = []( const std::vector< NetEv > & B ) {
-  return( mod::coalesceByKey< Net >( B , netKey , netCompose ) );
+  return(
+    mod::coalesceByKey< Net >( B , netKey , netCompose ,
+			       mod::commute_all() ) );
   };
  CHECK( run( {} ).empty() );
  const std::vector< NetEv > one{ NetEv( Raise{ 0 , 1 , 1 , 2 } ) };
@@ -1805,7 +1809,8 @@ ADS_TEST( "mod-coalesce-by-key" )
    for( int collide = 0 ; collide < 2 ; ++collide ) {
     const std::vector< NetEv > N =
       collide ? mod::coalesceByKey< Net >( H , netKey , netCompose ,
-					   Collide{} )
+					   Collide{} ,
+					   mod::commute_all() )
 	      : run( H );
     CHECK( N.size() <= H.size() );
     int c[ 4 ] = { cost0[ 0 ] , cost0[ 1 ] , cost0[ 2 ] , cost0[ 3 ] };
@@ -1870,10 +1875,19 @@ ADS_TEST( "mod-coalesce-by-key" )
    std::visit( [ & ]( const auto & e ) { dm.s.tell( e ); } , x );
   CHECK( ns.got.empty() );
   }
- CHECK( ns.got.size() == 3 );
+ // the note, with no key, is a barrier: the edge 0 and the state 3 start
+ // again after it, and the block and the free no longer cancel
+ CHECK( ns.got.size() == 6 );
  CHECK( std::holds_alternative< Raise >( ns.got[ 0 ] ) &&
-	std::holds_alternative< Note >( ns.got[ 1 ] ) &&
-	std::holds_alternative< Raise >( ns.got[ 2 ] ) );
+	std::holds_alternative< Block >( ns.got[ 1 ] ) &&
+	std::holds_alternative< Note >( ns.got[ 2 ] ) &&
+	std::holds_alternative< Raise >( ns.got[ 3 ] ) &&
+	std::holds_alternative< Free >( ns.got[ 4 ] ) &&
+	std::holds_alternative< Raise >( ns.got[ 5 ] ) );
+ CHECK( ( std::get< Raise >( ns.got[ 0 ] ).to == 5 ) &&
+	( std::get< Raise >( ns.got[ 3 ] ).from == 5 ) &&
+	( std::get< Raise >( ns.got[ 3 ] ).to == 9 ) &&
+	( std::get< Raise >( ns.got[ 5 ] ).u == 2 ) );
  }
 
 /*--------------------------------------------------------------------------*/
