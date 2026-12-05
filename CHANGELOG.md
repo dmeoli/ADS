@@ -180,8 +180,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function of the caller; `peekBound( v )`, the least bound of the pairs that a
   worker holds, which the worker publishes by `minBound()` at the end of its
   pushes, pops and drains and which any thread reads with no lock, never above
-  the least bound held when the worker is in no operation (with bounds that an
-  atomic can hold); and `lastBound( v )`, the bound (the key, with no bounds)
+  the least bound held when the worker is in no operation (with trivially
+  copyable bounds); and `lastBound( v )`, the bound (the key, with no bounds)
   of the last pair that a worker took by `pop( v , choose )`; the tests
   `engineered_queues.stealable-pq-pop-best`,
   `engineered_runtime.stealing-frontier-choose` and `stealing-frontier-peek`
@@ -1304,6 +1304,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   warns (`-Wstringop-overflow` with LTO, `-Warray-bounds` without) of a
   read past their end, on a call of `lastBound()` out of range that the
   precondition stops
+- `peekBound()` and `lastBound()` of `StealingFrontier` with a trivially
+  copyable bound that `std::atomic` holds only under a lock (e.g., 16 bytes,
+  a fraction of two integers of 64 bits) read a seqlock on two copies of
+  the bound in atomic words, which the owner alone writes, where the
+  `std::atomic` of the bound made every program that used them fail to link
+  without libatomic under GCC (undefined `__atomic_store_16`) and their
+  reads were not free of locks; the loads never return a bound torn between
+  two stores and never wait for an owner stopped in a store (Remark 24.2 of
+  the manual), and a bound that `std::atomic` holds with no lock keeps that
+  atomic and its code; the test
+  `engineered_runtime.stealing-frontier-wide-bound` builds both with two
+  bounds of 16 bytes (two integers, two doubles) and reads them from 3
+  threads while the owner stores bounds of tied halves
 - a `RoaringBitmap` moved from is empty, as its comment states, where the
   defaulted move left it with the count of the items of the set moved
 - the docstring of `rank()` of the `RoaringBitmap` of Python gives the

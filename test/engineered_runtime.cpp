@@ -2006,6 +2006,171 @@ ADS_TEST( "stealing-frontier-peek" )
   } );
  }
 
+namespace
+{
+
+/// a bound of 16 bytes, a fraction of two integers of 64 bits, by its
+/// two fields (a type that `std::atomic` locks on most targets)
+struct Wide64
+{
+ std::int64_t a;  ///< the first field
+ std::int64_t b;  ///< the second field
+ bool operator==( const Wide64 & ) const = default;
+ bool operator<( const Wide64 & o ) const {
+  return( ( a < o.a ) || ( ( a == o.a ) && ( b < o.b ) ) );
+  }
+ };
+
+/// a bound of 16 bytes, two doubles, by its two fields
+struct WideDbl
+{
+ double a;  ///< the first field
+ double b;  ///< the second field
+ bool operator==( const WideDbl & ) const = default;
+ bool operator<( const WideDbl & o ) const {
+  return( ( a < o.a ) || ( ( a == o.a ) && ( b < o.b ) ) );
+  }
+ };
+
+/// the bound of the number k whose two fields are tied, \f$ ( k , -k ) \f$
+template< class B >
+B tied( std::int64_t k )
+{
+ using A = decltype( B::a );
+ return( B{ A( k ) , A( -k ) } );
+ }
+
+/// whether the two fields of x are tied, i.e., x is no mix of two bounds
+template< class B >
+bool untorn( const B & x )
+{
+ return( x.b == -x.a );
+ }
+
+/// a frontier of bounds of the type B, on one thread: peekBound() equal to
+/// minBound() after each push, pop and drain, lastBound() the bound of the
+/// pair taken by pop( i , choose ), every value exact
+template< class B >
+void wideOneThread( void )
+{
+ using F = StealingFrontier< std::uint64_t , std::uint64_t ,
+			     std::less< std::uint64_t > , B >;
+ static_assert( F::peekable );
+ F f( 2 );
+ CHECK( ! f.peekBound( 0 ) && ! f.lastBound( 0 ) );
+ bool right = true;
+ for( std::int64_t k = 0 ; k < 64 ; ++k ) {
+  f.push( 0 , std::uint64_t( k % 7 ) , tied< B >( 100 - k ) ,
+	  std::uint64_t( k ) );
+  right = right && ( f.peekBound( 0 ) == tied< B >( 100 - k ) ) &&
+	  ( f.peekBound( 0 ) == f.minBound( 0 ) );
+  }
+ const auto self = []( std::size_t i ) { return( i ); };
+ for( int r = 0 ; r < 32 ; ++r ) {
+  const auto e = f.pop( 0 , self );
+  right =
+    right && e && ( e->bound == tied< B >( 100 - std::int64_t( e->item ) ) );
+  right = right && ( f.peekBound( 0 ) == f.minBound( 0 ) );
+  if( e && ( f.queue( 0 ).size() > 1 ) )  // the hint is there
+   right = right && ( f.lastBound( 0 ) == e->bound );
+  }
+ CHECK( right );
+ CHECK( f.drain( 0 , []( typename F::Entry && ) { } ) == 32 );
+ CHECK( ! f.peekBound( 0 ) && ! f.peekBound( 1 ) );
+ }
+
+/// a value of the type B published by one thread, which stores the bounds
+/// \f$ ( k , -k ) \f$ for increasing k, while 3 threads load it: no load
+/// gives a mix of two stores, and the values that a thread loads never
+/// decrease; then the same through peekBound() and lastBound() of a
+/// frontier whose owner pushes and pops bounds of that form
+template< class B >
+void wideThreads( void )
+{
+ const std::int64_t n = test::scaled< std::int64_t >( 200000 , 20000 );
+ {
+  detail::PublishedValue< B > v;
+  CHECK( v.load( std::memory_order_acquire ) == tied< B >( 0 ) );
+  std::atomic< bool > done{ false } , right{ true };
+  std::vector< std::thread > T;
+  for( int t = 0 ; t < 3 ; ++t )
+   T.emplace_back( [ & ] {
+    std::int64_t last = 0;
+    while( ! done.load( std::memory_order_acquire ) ) {
+     const B x = v.load( std::memory_order_acquire );
+     if( ! untorn( x ) || ( std::int64_t( x.a ) < last ) )
+      right = false;
+     last = std::int64_t( x.a );
+     }
+    } );
+  for( std::int64_t k = 1 ; k <= n ; ++k )
+   v.store( tied< B >( k ) , std::memory_order_release );
+  done.store( true , std::memory_order_release );
+  for( auto & t : T )
+   t.join();
+  CHECK( right.load() );
+  CHECK( v.load( std::memory_order_relaxed ) == tied< B >( n ) );
+  }
+ using F = StealingFrontier< std::uint64_t , std::uint64_t ,
+			     std::less< std::uint64_t > , B >;
+ F f( 2 );
+ std::atomic< bool > done{ false } , right{ true };
+ std::vector< std::thread > T;
+ for( int t = 0 ; t < 3 ; ++t )
+  T.emplace_back( [ & ] {
+   while( ! done.load( std::memory_order_acquire ) ) {
+    const auto x = f.peekBound( 0 ) , y = f.lastBound( 0 );
+    if( ( x && ! untorn( *x ) ) || ( y && ! untorn( *y ) ) )
+     right = false;
+    }
+   } );
+ // the owner alone, worker 0, which pops only while its queue holds pairs
+ const auto self = []( std::size_t i ) { return( i ); };
+ std::size_t held = 0;
+ for( std::int64_t k = 1 ; k <= n / 4 ; ++k ) {
+  f.push( 0 , std::uint64_t( k ) , tied< B >( n - k ) , 0 );
+  f.push( 0 , std::uint64_t( k ) , tied< B >( k ) , 0 );
+  held += 2;
+  if( f.pop( 0 , self ) )
+   --held;
+  }
+ for( ; held > 0 ; --held )
+  CHECK( f.pop( 0 , self ) );
+ done.store( true , std::memory_order_release );
+ for( auto & t : T )
+  t.join();
+ CHECK( right.load() );
+ }
+
+}  // end( namespace )
+
+// bounds of 16 bytes, which std::atomic locks on most targets: a program
+// that uses peekBound() and lastBound() links with no libatomic, the
+// values on one thread are exact, and the loads of other threads never
+// see a bound torn between two stores, under the sanitizer of threads in
+// the job of the threads; a bound that std::atomic does not lock (8 bytes
+// on targets of 64 bits) keeps a plain std::atomic
+ADS_TEST( "stealing-frontier-wide-bound" )
+{
+ static_assert( detail::PublishedValue< std::uint32_t >::plain &&
+		( sizeof( detail::PublishedValue< std::uint32_t > ) ==
+		  sizeof( std::atomic< std::uint32_t > ) ) );
+ static_assert( ! std::atomic< double >::is_always_lock_free ||
+		( detail::PublishedValue< double >::plain &&
+		  ( sizeof( detail::PublishedValue< double > ) ==
+		    sizeof( std::atomic< double > ) ) ) );
+ static_assert( ! std::atomic< std::uint64_t >::is_always_lock_free ||
+		detail::PublishedValue< std::uint64_t >::plain );
+ static_assert( detail::PublishedValue< Wide64 >::plain ==
+		std::atomic< Wide64 >::is_always_lock_free );
+ static_assert( detail::PublishedValue< WideDbl >::plain ==
+		std::atomic< WideDbl >::is_always_lock_free );
+ wideOneThread< Wide64 >();
+ wideOneThread< WideDbl >();
+ wideThreads< Wide64 >();
+ wideThreads< WideDbl >();
+ }
+
 // flushAt() with a batch larger than the messages sent: pending() counts
 // the messages that the outbox holds, which no push has refused (retained()
 // false), quiescent() pushes them before the worker becomes passive, and

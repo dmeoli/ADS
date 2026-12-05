@@ -2603,7 +2603,12 @@ pushes, pops and drains (no value when it holds no pair). The owner stores it
 with release, on a separate line of the cache, and a thief reads it with
 acquire. With it, a thief picks the victim of the least bound, and a worker
 reads the bound of another, where it would otherwise take its lock. It is
-available for the bounds that an atomic can hold (the trivially copyable ones).
+available for every trivially copyable type of bounds: a `std::atomic` when
+that atomic holds the bound with no lock (e.g., 8 bytes on a target of 64
+bits), and otherwise (e.g., a fraction of two integers of 64 bits) a seqlock
+whose loads never wait for the owner
+([Remark 24.2](24-concurrent.md#rem-24-2)), so that in neither case does a
+program need libatomic.
 Instead, `lastBound( v )` gives the bound of the last pair that $v$ took by
 `pop( v , choose )` (its key, if the pairs have no bound), published by a
 relaxed store in that call alone, so that `pop( i )` keeps its code.
@@ -2626,6 +2631,32 @@ those left; the pairs that $v$ steals enter by a pop of $v$, which publishes at
 its end. Hence the value stored is the least bound after the last operation,
 which is not above the least bound now, and equal to it when no offer has been
 claimed since. $\square$
+
+<span id="rem-24-2"></span>**Remark 24.2.** For a type of bounds that
+`std::atomic` would hold under a lock (16 bytes on most targets, where GCC
+would also call libatomic), `peekBound()` and `lastBound()` read a seqlock of
+[Boehm 2012](Z-bibliography.md#ref-boehm2012) that the owner alone writes. It
+keeps two copies of the bound, each in atomic words of 64 bits (of 32 bits on a
+target where those of 64 bits take a lock) with a counter. A store writes the
+first copy and then the second, each between an odd and an even value of its
+counter, all by stores with release; a load reads the words of a copy by loads
+with acquire between two loads of its counter, and moves to the other copy
+when the counter is odd or changes. Every access is atomic, and no access is
+therefore a data race. A load returns no bound torn between two stores. Indeed,
+let the first load of the counter give the even value $c$; the words of the
+store that wrote $c$ happen before it, and each word read is therefore that of
+this store or of a later one. If it is of a later one, that word was stored
+with release after the odd value $c + 1$, and the load with acquire that reads
+it makes $c + 1$ happen before the second load of the counter, which therefore
+does not give $c$. Furthermore, the owner writes one copy at a time, so that a
+load fails on both copies only if the owner has finished a copy meanwhile.
+Hence the loads are lock-free and never wait for an owner stopped in a store,
+which costs $2 ( w + 2 )$ atomic stores for $w$ words. We remark that a load
+gives the last store that happens before it, or a later one, as the atomic
+does, and [Proposition 24.2](24-concurrent.md#prop-24-2) holds unchanged; the
+bounds that `std::atomic` holds with no lock keep that atomic, with the same
+code (test `engineered_runtime.stealing-frontier-wide-bound`, run under the
+sanitizer of threads).
 
 <span id="prop-24-1"></span>**Proposition 24.1.** *Let the workers of a
 `StealingFrontier` take their pairs by `pop( i , choose )`, for any functions
