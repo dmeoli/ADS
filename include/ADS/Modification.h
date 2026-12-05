@@ -665,20 +665,28 @@ struct Erased< H , K , void >
  };
 
 /// the attribute `A` of the item of handle \f$ h \f$ changed from `from`
-/// to `to`
-template< class A , class H , class V >
+/// to `to`, in the directions `Dir` (both by default; `Raised` and
+/// `Lowered` are the changes with one direction, whose static `effects`
+/// is that direction, so that a list may tell them apart at compile time)
+/// \pre `Dir` is `effect::up`, `effect::down` or both, and the direction of
+///      the change is in `Dir`
+template< class A , class H , class V ,
+	  unsigned Dir = effect::up | effect::down >
 struct Changed
 {
- static constexpr unsigned effects = effect::up | effect::down;  ///< both
- static constexpr Role role = Role::Change;                      ///< a change
- using attribute = A;    ///< the attribute
- using handle_type = H;  ///< the handle
- using value_type = V;   ///< the value
- H h;                    ///< the handle
- V from;                 ///< the value before
- V to;                   ///< the value after
+ static_assert( ( Dir != 0 ) &&
+		  ( ( Dir & ~( effect::up | effect::down ) ) == 0 ) ,
+		"ADS: the directions of a change are up, down or both" );
+ static constexpr unsigned effects = Dir;    ///< its directions
+ static constexpr Role role = Role::Change;  ///< a change
+ using attribute = A;                        ///< the attribute
+ using handle_type = H;                      ///< the handle
+ using value_type = V;                       ///< the value
+ H h;                                        ///< the handle
+ V from;                                     ///< the value before
+ V to;                                       ///< the value after
  /// `effect::up` or `effect::down` by the order of `from` and `to`, 0 if
- /// they are equivalent, both if `V` has no order
+ /// they are equivalent, `Dir` if `V` has no order
  [[nodiscard]] constexpr unsigned direction( void ) const {
   if constexpr( std::totally_ordered< V > )
    return( to < from ? effect::down : from < to ? effect::up : 0u );
@@ -696,6 +704,14 @@ using Assigned = Changed< Value , H , V >;
 /// the key of an item changed
 template< class H , class K >
 using KeyChanged = Changed< Key , H , K >;
+
+/// the attribute `A` of an item raised, from `from` to a larger `to`
+template< class A , class H , class V >
+using Raised = Changed< A , H , V , effect::up >;
+
+/// the attribute `A` of an item lowered, from `from` to a smaller `to`
+template< class A , class H , class V >
+using Lowered = Changed< A , H , V , effect::down >;
 
 /// the item of handle `from` moved to the handle `to`, for the structures
 /// whose handles are not stable
@@ -809,12 +825,13 @@ inverse( const Erased< H , K , V > & e )
   return( Inserted< H , K , V >{ e.h , e.key , e.value } );
  }
 
-/// the change back
-template< class A , class H , class V >
-[[nodiscard]] constexpr Changed< A , H , V >
-inverse( const Changed< A , H , V > & e )
+/// the change back, in the opposite direction (`Lowered` for `Raised`)
+template< class A , class H , class V , unsigned D >
+[[nodiscard]] constexpr auto inverse( const Changed< A , H , V , D > & e )
 {
- return( Changed< A , H , V >{ e.h , e.to , e.from } );
+ constexpr unsigned R = ( ( D & effect::up ) != 0 ? effect::down : 0u ) |
+			( ( D & effect::down ) != 0 ? effect::up : 0u );
+ return( Changed< A , H , V , R >{ e.h , e.to , e.from } );
  }
 
 /// the move back
@@ -861,14 +878,37 @@ constexpr bool declared_indexed( void )
 template< class T >
 inline constexpr bool indexed_v = detail::declared_indexed< T >();
 
+/// an event whose direction is known at run time: `direction()` gives the
+/// subset of `effect::up | effect::down` that it has (e.g., that of a change
+/// by the order of its two values), always a subset of its static `effects`
+template< class E >
+concept directed = requires( const E & x )
+{
+ { x.direction() } -> std::convertible_to< unsigned >;
+ };
+
+/// the effects of the event \f$ e \f$: its direction, when it has one,
+/// its static mask `effects_of< E >` otherwise; the direction is checked to
+/// be a subset of the static mask at the level of the audits
+template< class E >
+[[nodiscard]] constexpr unsigned effects( const E & e )
+{
+ if constexpr( directed< E > ) {
+  const unsigned d = unsigned( e.direction() );
+  ADS_AUDIT( ( d & ~effects_of< E > ) == 0 );
+  return( d );
+  }
+ else
+  return( effects_of< E > );
+ }
+
 /// \cond
 namespace detail
 {
 
-/// an event with a direction
+/// an event with a direction [see `mod::directed`]
 template< class E >
-concept directed = requires( const E & x )
-{ x.direction(); };
+concept directed = mod::directed< E >;
 
 /// the index of an inner block whose tag names no array: none
 struct NoIndex
@@ -1773,6 +1813,52 @@ inline constexpr auto noncommuting = [] {
 }  // end( namespace detail )
 /// \endcond
 
+/// the summary that a `Pending` keeps of the events pushed since its last
+/// `take()`: none, at no cost
+struct NoSummary
+{
+ /// the event \f$ e \f$ pushed: nothing
+ template< class E >
+ constexpr void add( const E & ) noexcept { }
+ /// emptied: nothing
+ constexpr void reset( void ) noexcept { }
+ };
+
+/// the summary that a `Pending` keeps of the events pushed since its last
+/// `take()`: the union of their effects (each by `mod::effects()`, its
+/// direction when it has one) and the number of the events with each
+/// effect, as the `Group` of a batch has them, by one OR and at most four
+/// increments per event; these are the effects of the events pushed, not
+/// of the net ones (which they contain), so that the events that cancel
+/// still count. A client derives from it to add a classification of its
+/// own, calling `EffectSummary::add()` and `reset()` from its own
+struct EffectSummary
+{
+ unsigned effects = 0;                     ///< the union of the effects
+ std::array< std::size_t , 4 > byEffect{};  ///< `grows`, `shrinks`, `up`,
+					   ///< `down`
+ std::size_t events = 0;                   ///< the events pushed
+ /// the event \f$ e \f$ pushed
+ template< class E >
+ void add( const E & e ) noexcept {
+  const unsigned f = mod::effects( e );
+  effects |= f;
+  for( unsigned b = 0 ; b < 4 ; ++b )
+   byEffect[ b ] += ( f >> b ) & 1u;
+  ++events;
+  }
+ /// emptied
+ void reset( void ) noexcept { *this = EffectSummary(); }
+ };
+
+/// a summary of a `Pending` [see `NoSummary`, `EffectSummary`]
+template< class S , class E >
+concept pending_summary = requires( S & s , const E & e )
+{
+ s.add( e );
+ s.reset();
+ };
+
 /// the events of the list `L` that an observer keeps until its next query,
 /// consolidated online, as they arrive, into the net event of each key, as
 /// `coalesceByKey()` does at once on a history: `key( x )` gives the key of
@@ -1790,7 +1876,9 @@ inline constexpr auto noncommuting = [] {
 /// commutation and one per kind that does not commute with it when `L`
 /// declares one [see `commute_traits`], and the memory is that of the net
 /// events since the last `take()`; `key` is called exactly once per pushed
-/// event, in their order
+/// event, in their order. The holder also keeps a summary `Summary` of the
+/// events pushed since the last `take()`: none by default, and the union of
+/// their effects and their counts per effect with `EffectSummary`
 ///
 /// In pseudocode (beyond the book), with \f$ N \f$ the net events in the
 /// order of their first events, \f$ \kappa \f$, \f$ \circ \f$ the key and
@@ -1815,7 +1903,7 @@ inline constexpr auto noncommuting = [] {
 /// \f]
 template< class L , class KeyOf , class Compose ,
 	  class Hash = DefaultHash< detail::key_of_t< L , KeyOf > > ,
-	  class Commute = commute_listed >
+	  class Commute = commute_listed , class Summary = NoSummary >
 class Pending
 {
 
@@ -1878,6 +1966,12 @@ class Pending
   f_at.reserve( n );
   }
 
+ /// the summary of the events pushed since the last `take()` [see
+ /// `EffectSummary`], which `take()` empties
+ [[nodiscard]] const Summary & summary( void ) const noexcept {
+  return( f_sum );
+  }
+
  /// the net events kept (none for a key whose events cancelled)
  [[nodiscard]] std::size_t size( void ) const { return( f_live ); }
 
@@ -1905,6 +1999,7 @@ class Pending
  std::size_t f_live = 0;                            ///< the net events kept
  ADS_NO_UNIQUE_ADDRESS detail::Barriers< L , Commute > f_bar;  ///< the
 							      ///< barriers
+ ADS_NO_UNIQUE_ADDRESS Summary f_sum;  ///< the summary since the last take()
 
  };  // end( class Pending )
 

@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `mod::Changed< A , H , V , Dir >`, the change with its directions as a
+  fourth parameter (both by default, so that `Changed< A , H , V >`,
+  `Assigned` and `KeyChanged` are the same types as before), and its
+  aliases `mod::Raised< A , H , V >` and `mod::Lowered< A , H , V >`, whose
+  static `effects` is their one direction; the inverse of a rise is a fall,
+  and the coalescing of a batch composes the changes of one attribute of an
+  item whatever their directions into the change of the net direction (into
+  `Raised` or `Lowered` when the list has them), and an erasure followed by
+  an insertion of one item into the change of its key or of its value by
+  its direction
+- `mod::effects( e )`, the effects of an event at run time (its direction
+  when it has one, its static mask otherwise, the direction checked to be a
+  subset of the mask at the level of the audits), and the concept
+  `mod::directed< E >`, of the events with `direction()`, which the summary
+  of a batch reads
+- the summary of a `Pending`, its sixth parameter: `mod::NoSummary` by
+  default, and `mod::EffectSummary`, the union of the effects of the events
+  pushed since the last `take()` and their counts per effect, as the `Group`
+  of a batch has them, which `summary()` gives and `take()` empties; a
+  client derives from it to add a classification of its own
+
 - `mod::commute_traits< L >`, by which a list of events declares once which
   of its kinds commute (`commutes< X , Y >`, read in either order, so that a
   table may give one half), `mod::commutes_v< L , X , Y >`, which reads it

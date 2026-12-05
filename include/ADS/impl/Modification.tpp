@@ -434,15 +434,11 @@ void Subject< L , Obs , St , Dy >::emit( const E & e , U && undo )
   }
  }
 
-/// the effects of the event \f$ e \f$: its direction, when it has one,
-/// its static mask otherwise
+/// the effects of the event \f$ e \f$ [see `mod::effects()`]
 template< class E >
 unsigned effectsOf( const E & e )
 {
- if constexpr( requires { e.direction(); } )
-  return( e.direction() );
- else
-  return( effects_of< E > );
+ return( mod::effects( e ) );
  }
 
 /// the union of the effects of the events \f$ C \f$ and their counts per
@@ -662,8 +658,8 @@ struct isErased< Erased< H , K , V > > : std::true_type
 template< class E >
 struct isChanged : std::false_type
 { };
-template< class A , class H , class V >
-struct isChanged< Changed< A , H , V > > : std::true_type
+template< class A , class H , class V , unsigned D >
+struct isChanged< Changed< A , H , V , D > > : std::true_type
 { };
 
 template< class E >
@@ -748,37 +744,88 @@ void eraseAt( Net & v , std::size_t k )
  v.pop_back();
  }
 
+/// the change of the attribute `A` of the item \f$ h \f$ from `from` to
+/// `to` as the list `L` tells it: `Raised` or `Lowered` by its direction,
+/// when `L` has them, the change with both directions otherwise, and `F`
+/// when `L` has neither
+template< class L , class A , class H , class V , class F >
+variant_t< L > netChange( const H & h , const V & from , const V & to )
+{
+ using U = Changed< A , H , V , effect::up >;
+ using D = Changed< A , H , V , effect::down >;
+ using B = Changed< A , H , V >;
+ if constexpr( std::totally_ordered< V > ) {
+  if constexpr( contains_v< U , L > )
+   if( from < to )
+    return( variant_t< L >( U{ h , from , to } ) );
+  if constexpr( contains_v< D , L > )
+   if( to < from )
+    return( variant_t< L >( D{ h , from , to } ) );
+  }
+ if constexpr( contains_v< B , L > )
+  return( variant_t< L >( B{ h , from , to } ) );
+ else
+  return( variant_t< L >( F{ h , from , to } ) );
+ }
+
+/// whether the list `L` can tell any change of the attribute `A` of an
+/// item, by the change with both directions or by `Raised` and `Lowered`
+template< class L , class A , class H , class V >
+inline constexpr bool changes =
+  contains_v< Changed< A , H , V > , L > ||
+  ( std::totally_ordered< V > &&
+    contains_v< Changed< A , H , V , effect::up > , L > &&
+    contains_v< Changed< A , H , V , effect::down > , L > );
+
+/// the change of `L` to fall back on in `netChange()`, for an attribute
+/// that `changes` holds for
+template< class L , class A , class H , class V >
+using fallbackChange =
+  std::conditional_t< contains_v< Changed< A , H , V > , L > ,
+		      Changed< A , H , V > ,
+		      Changed< A , H , V , effect::up > >;
+
 /// the event \f$ e \f$ of one handle pushed on the net events \f$ N \f$ of
 /// that handle (a vector of the variants of `L`), by the rule of
-/// \ref theory_ADS_modifications
+/// \ref theory_ADS_modifications; two changes of one attribute compose
+/// whatever their directions, into the change of the net direction
 template< class L , class Net , class E >
 void pushNet( Net & N , E e )
 {
  if constexpr( isChanged< E >::value ) {
   using A = typename E::attribute;
+  using H = typename E::handle_type;
+  using V = typename E::value_type;
   if( same( e.from , e.to ) )
    return;  // a touch
   for( std::size_t k = N.size() ; k-- > 0 ; ) {
-   // 1 composed, 2 composed into no change, 0 commuted, 3 stopped
+   // 1 composed, 4 composed with a change of this attribute into
+   // from -> to, 0 commuted, 3 stopped
+   std::optional< V > from , to;
    const int r = std::visit(
      [ & ]( auto & y ) -> int {
       using Y = std::decay_t< decltype( y ) >;
-      if constexpr( std::is_same_v< Y , E > ) {
-       reduceTo< typename reduction_of< A >::type >( y.to , e );
-       return( same( y.from , y.to ) ? 2 : 1 );
+      if constexpr( isChanged< Y >::value ) {
+       if constexpr( std::is_same_v< typename Y::attribute , A > &&
+		     std::is_same_v< typename Y::handle_type , H > &&
+		     std::is_same_v< typename Y::value_type , V > ) {
+	V t = y.to;
+	reduceTo< typename reduction_of< A >::type >( t , e );
+	from.emplace( y.from );
+	to.emplace( std::move( t ) );
+	return( 4 );
+        }
+       else
+	return( 0 );  // another attribute: they commute
        }
-      else if constexpr( isChanged< Y >::value )
-       return( 0 );  // another attribute: they commute
       else if constexpr( isInserted< Y >::value ) {
        if constexpr( std::is_same_v< A , Key > &&
-		     std::is_same_v< typename Y::key_type ,
-				     typename E::value_type > ) {
+		     std::is_same_v< typename Y::key_type , V > ) {
 	y.key = e.to;
 	return( 1 );
         }
        else if constexpr( std::is_same_v< A , Value > &&
-			  std::is_same_v< typename Y::value_type ,
-					  typename E::value_type > ) {
+			  std::is_same_v< typename Y::value_type , V > ) {
 	y.value = e.to;
 	return( 1 );
         }
@@ -791,8 +838,11 @@ void pushNet( Net & N , E e )
      N[ k ] );
    if( r == 1 )
     return;
-   if( r == 2 ) {
-    eraseAt( N , k );
+   if( r == 4 ) {
+    if( same( *from , *to ) )
+     eraseAt( N , k );  // composed into no change
+    else
+     N[ k ] = netChange< L , A , H , V , E >( e.h , *from , *to );
     return;
     }
    if( r == 3 )
@@ -859,22 +909,26 @@ void pushNet( Net & N , E e )
     bool sv = true;
     if constexpr( ! std::is_void_v< V > )
      sv = same( y.value , e.value );
-    constexpr bool hasK = contains_v< KeyChanged< H , K > , L >;
+    constexpr bool hasK = changes< L , Key , H , K >;
     constexpr bool hasV = [] {
      if constexpr( std::is_void_v< V > )
       return( true );
      else
-      return( contains_v< Assigned< H , V > , L > );
+      return( changes< L , Value , H , V > );
      }();
     if( ( sk || hasK ) && ( sv || hasV ) ) {
      N.pop_back();
      if constexpr( hasK )
       if( ! sk )
-       N.emplace_back( KeyChanged< H , K >{ e.h , y.key , e.key } );
+       N.push_back( netChange< L , Key , H , K ,
+			       fallbackChange< L , Key , H , K > >(
+	 e.h , y.key , e.key ) );
      if constexpr( ! std::is_void_v< V > ) {
-      if constexpr( contains_v< Assigned< H , V > , L > )
+      if constexpr( changes< L , Value , H , V > )
        if( ! sv )
-	N.emplace_back( Assigned< H , V >{ e.h , y.value , e.value } );
+	N.push_back(
+	  netChange< L , Value , H , V , fallbackChange< L , Value , H , V > >(
+	    e.h , y.value , e.value ) );
       }
      return;
      }
@@ -1299,8 +1353,9 @@ coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
 /*------------------------------ CLASS Pending -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class L , class KeyOf , class Compose , class Hash , class Commute >
-bool Pending< L , KeyOf , Compose , Hash , Commute >::joins(
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+bool Pending< L , KeyOf , Compose , Hash , Commute , Summary >::joins(
   [[maybe_unused]] std::size_t k , [[maybe_unused]] std::size_t c ) const
 {
  if constexpr( detail::Barriers< L , Commute >::none )
@@ -1319,8 +1374,9 @@ bool Pending< L , KeyOf , Compose , Hash , Commute >::joins(
   }
  }
 
-template< class L , class KeyOf , class Compose , class Hash , class Commute >
-void Pending< L , KeyOf , Compose , Hash , Commute >::placed(
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::placed(
   [[maybe_unused]] std::size_t k , [[maybe_unused]] std::size_t c ,
   [[maybe_unused]] bool keyed )
 {
@@ -1337,9 +1393,13 @@ void Pending< L , KeyOf , Compose , Hash , Commute >::placed(
   }
  }
 
-template< class L , class KeyOf , class Compose , class Hash , class Commute >
-void Pending< L , KeyOf , Compose , Hash , Commute >::push( const Var & x )
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::push(
+  const Var & x )
 {
+ if constexpr( ! std::is_same_v< Summary , NoSummary > )
+  std::visit( [ this ]( const auto & e ) { f_sum.add( e ); } , x );
  std::optional< K > k( f_key( x ) );
  if( ! k ) {
   f_slots.push_back( Slot{ std::nullopt , NIL , x } );
@@ -1374,8 +1434,9 @@ void Pending< L , KeyOf , Compose , Hash , Commute >::push( const Var & x )
  ++f_live;
  }
 
-template< class L , class KeyOf , class Compose , class Hash , class Commute >
-void Pending< L , KeyOf , Compose , Hash , Commute >::take(
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::take(
   std::vector< Var > & out , Order o )
 {
  out.reserve( out.size() + f_live );
@@ -1406,12 +1467,14 @@ void Pending< L , KeyOf , Compose , Hash , Commute >::take(
  f_slots.clear();
  f_at.clear();
  f_bar.clear();
+ f_sum.reset();
  f_live = 0;
  }
 
-template< class L , class KeyOf , class Compose , class Hash , class Commute >
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
 std::span< const variant_t< L > >
-Pending< L , KeyOf , Compose , Hash , Commute >::take( Order o )
+Pending< L , KeyOf , Compose , Hash , Commute , Summary >::take( Order o )
 {
  f_out.clear();
  take( f_out , o );

@@ -1890,6 +1890,148 @@ ADS_TEST( "mod-coalesce-by-key" )
 	( std::get< Raise >( ns.got[ 5 ] ).u == 2 ) );
  }
 
+namespace
+{
+
+using Up = mod::Raised< mod::Cost , int , int >;
+using Down = mod::Lowered< mod::Cost , int , int >;
+using Both2 = mod::Changed< mod::Cost , int , int >;
+using KeyUp = mod::Raised< mod::Key , int , int >;
+using KeyDown = mod::Lowered< mod::Key , int , int >;
+using Typed = mod::list< Up , Down >;
+using Keys = mod::list< mod::Inserted< int , int > , mod::Erased< int , int > ,
+			KeyUp , KeyDown >;
+
+/// an observer that keeps the variants of the events of `L` it receives,
+/// and the summary of each batch
+template< class L >
+struct Kept
+{
+ std::vector< mod::variant_t< L > > got;
+ std::vector< mod::Group > groups;
+ template< class E >
+  requires mod::contains_v< E , L >
+ void on( const E & e ) noexcept {
+  got.emplace_back( e );
+  }
+ void group_begin( const mod::Group & g ) { groups.push_back( g ); }
+ void group_end( void ) { }
+ };
+
+/// the key of a typed change, its handle
+struct TypedKey
+{
+ std::optional< int > operator()( const mod::variant_t< Typed > & x ) const {
+  return( std::visit( []( const auto & e ) { return( e.h ); } , x ) );
+  }
+ };
+
+/// two changes of one handle composed into the net one, nothing if they
+/// cancel
+struct TypedCompose
+{
+ std::optional< mod::variant_t< Typed > >
+ operator()( const mod::variant_t< Typed > & y ,
+	     const mod::variant_t< Typed > & x ) const {
+  const auto ends = []( const auto & z ) {
+   return( std::visit(
+     []( const auto & e ) {
+      return( std::pair< int , int >( e.from , e.to ) );
+      } ,
+     z ) );
+   };
+  const int h = std::visit( []( const auto & e ) { return( e.h ); } , y );
+  const int a = ends( y ).first , b = ends( x ).second;
+  if( a < b )
+   return( Up{ h , a , b } );
+  if( b < a )
+   return( Down{ h , a , b } );
+  return( std::nullopt );
+  }
+ };
+
+}  // end( namespace )
+
+// the direction typed in the changes: Raised and Lowered with their static
+// effects, mod::effects() and mod::directed, the inverse of a raise, the
+// composition of a batch into the net type (and nothing when it comes
+// back), an erasure and an insertion of one item into the change of its
+// key by its direction, and the summary of a Pending since its last take()
+ADS_TEST( "mod-directions" )
+{
+ static_assert(
+   ( mod::effects_of< Up > == mod::effect::up ) &&
+   ( mod::effects_of< Down > == mod::effect::down ) &&
+   ( mod::effects_of< Both2 > == ( mod::effect::up | mod::effect::down ) ) );
+ static_assert(
+   std::is_same_v< Both2 ,
+		   mod::Changed< mod::Cost , int , int ,
+				 mod::effect::up | mod::effect::down > > );
+ static_assert( mod::directed< Up > && mod::directed< Both2 > &&
+		! mod::directed< mod::Cleared > );
+ static_assert(
+   std::is_same_v< decltype( mod::inverse( Up{ 0 , 1 , 2 } ) ) , Down > );
+ CHECK( ( mod::effects( Up{ 0 , 1 , 3 } ) == mod::effect::up ) &&
+	( mod::effects( Both2{ 0 , 3 , 1 } ) == mod::effect::down ) &&
+	( mod::effects( Both2{ 0 , 3 , 3 } ) == 0 ) &&
+	( mod::effects( mod::Cleared{} ) == mod::effect::all ) );
+ CHECK( mod::inverse( Up{ 4 , 1 , 2 } ) == ( Down{ 4 , 2 , 1 } ) );
+
+ // a batch: a rise and a smaller fall, a rise and a larger fall, a rise
+ // and the fall back
+ Dynamic<>::bind< Typed > sub;
+ Kept< Typed > k;
+ sub.attach( k );
+ sub.open();
+ sub.emit( Up{ 0 , 1 , 5 } );
+ sub.emit( Down{ 0 , 5 , 2 } );
+ sub.emit( Up{ 1 , 1 , 5 } );
+ sub.emit( Down{ 1 , 5 , 0 } );
+ sub.emit( Up{ 2 , 1 , 3 } );
+ sub.emit( Down{ 2 , 3 , 1 } );
+ sub.close( 0 );
+ CHECK( k.got.size() == 2 );
+ CHECK( std::holds_alternative< Up >( k.got[ 0 ] ) &&
+	( std::get< Up >( k.got[ 0 ] ) == ( Up{ 0 , 1 , 2 } ) ) );
+ CHECK( std::holds_alternative< Down >( k.got[ 1 ] ) &&
+	( std::get< Down >( k.got[ 1 ] ) == ( Down{ 1 , 1 , 0 } ) ) );
+ CHECK( ( k.groups.size() == 1 ) &&
+	( k.groups[ 0 ].effects == ( mod::effect::up | mod::effect::down ) ) &&
+	( k.groups[ 0 ].byEffect[ 2 ] == 1 ) &&
+	( k.groups[ 0 ].byEffect[ 3 ] == 1 ) );
+
+ // an erasure and an insertion of one item: the change of its key, by its
+ // direction
+ Dynamic<>::bind< Keys > ks;
+ Kept< Keys > kk;
+ ks.attach( kk );
+ ks.open();
+ ks.emit( mod::Erased< int , int >{ 7 , 5 } );
+ ks.emit( mod::Inserted< int , int >{ 7 , 9 } );
+ ks.emit( mod::Erased< int , int >{ 8 , 5 } );
+ ks.emit( mod::Inserted< int , int >{ 8 , 2 } );
+ ks.close( 0 );
+ CHECK( ( kk.got.size() == 2 ) &&
+	( std::get< KeyUp >( kk.got[ 0 ] ) == ( KeyUp{ 7 , 5 , 9 } ) ) &&
+	( std::get< KeyDown >( kk.got[ 1 ] ) == ( KeyDown{ 8 , 5 , 2 } ) ) );
+
+ // the summary of a Pending: the effects of the events pushed, also of
+ // those that cancel, emptied by take()
+ mod::Pending< Typed , TypedKey , TypedCompose , DefaultHash< int > ,
+	       mod::commute_listed , mod::EffectSummary >
+   p;
+ p.on( Up{ 0 , 1 , 4 } );
+ p.on( Down{ 0 , 4 , 1 } );  // cancels
+ p.on( Up{ 1 , 0 , 1 } );
+ CHECK( ( p.size() == 1 ) && ( p.summary().events == 3 ) &&
+	( p.summary().effects == ( mod::effect::up | mod::effect::down ) ) &&
+	( p.summary().byEffect[ 2 ] == 2 ) &&
+	( p.summary().byEffect[ 3 ] == 1 ) );
+ CHECK( p.take().size() == 1 );
+ CHECK( ( p.summary().events == 0 ) && ( p.summary().effects == 0 ) );
+ static_assert( std::is_empty_v< mod::NoSummary > );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*------------------ End File engineered_modification.cpp ------------------*/
 /*--------------------------------------------------------------------------*/

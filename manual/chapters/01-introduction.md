@@ -1828,7 +1828,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation` | [1](01-introduction.md#ch-1) |
-| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
+| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
 | `interop/boost/Dijkstra.h` | interop | `UpdatableQueue` | [1](01-introduction.md#ch-1) |
@@ -2195,28 +2195,37 @@ A structure often has dependents, i.e., objects derived from it that must
 follow its changes (e.g., an index of its items, an aggregate of their values,
 or a certificate that a solution computed on it is still optimal). The pattern
 Observer ([Gamma et al. 1994](Z-bibliography.md#ref-gamma1994)) lets the
-structure inform them, and `Modification.h` (beyond the book) gives the form
-in which a structure of ADS does it, at no cost when nobody listens. We call
+structure inform them, and `Modification.h` (beyond the book) gives the form in
+which a structure of ADS does it, at no cost when nobody listens. We call
 *event* the value by which a change is sent, an aggregate of one of the
 templates of the namespace `ADS::mod`. An event carries the state before the
-change as well as the state after it; hence, an observer that reads the
-events, without reading the structure, stays correct whatever happens to the
-structure later. The events of the item of handle $h$ are
-`Inserted< H , K , V >` and `Erased< H , K , V >`, with its key and its value
-(none when `V` is `void`), and `Changed< A , H , V >`, a change of its
-attribute `A` from `from` to `to`. The aliases `Assigned` and `KeyChanged`
-stand for the attributes `Value` and `Key`, while `Cost`, `Upper`, `Lower`,
-`Supply`, `Parent` (the parent of a node in a forest, $-1$ at a root) or any
-other tag name the others. We call *global* the events of the
-structure as a whole, i.e., `Relocated`, `Permuted`, `BulkInserted`,
-`BulkErased`, `Shifted< A , D >` (each value of `A` moved by `delta`),
-`Replaced< A >`, `Cleared` and `Rebuilt`, the last of which means that
-anything may have changed. Each template has a static mask `effects`, a subset
-of `effect::grows`, `shrinks`, `up` and `down` in which a bit not set is a
-guarantee (e.g., an insertion makes no value decrease). Also, the changes and
-the shifts have `direction()`, and `inverse( e )` gives the event that undoes
-$e$. A structure declares the events it emits as a list,
-`using modifications = mod::list< ... >`.
+change as well as the state after it; hence, an observer that reads the events,
+without reading the structure, stays correct whatever happens to the structure
+later. The events of the item of handle $h$ are `Inserted< H , K , V >` and
+`Erased< H , K , V >`, with its key and its value (none when `V` is `void`),
+and `Changed< A , H , V >`, a change of its attribute `A` from `from` to `to`.
+The aliases `Assigned` and `KeyChanged` stand for the attributes `Value` and
+`Key`, while `Cost`, `Upper`, `Lower`, `Supply`, `Parent` (the parent of a node
+in a forest, $-1$ at a root) or any other tag name the others. We call *global*
+the events of the structure as a whole, i.e., `Relocated`, `Permuted`,
+`BulkInserted`, `BulkErased`, `Shifted< A , D >` (each value of `A` moved by
+`delta`), `Replaced< A >`, `Cleared` and `Rebuilt`, the last of which means
+that anything may have changed. Each template has a static mask `effects`, a
+subset of `effect::grows`, `shrinks`, `up` and `down` in which a bit not set is
+a guarantee (e.g., an insertion makes no value decrease). Also, the changes and
+the shifts have `direction()`, the subset of `up` and `down` that the event has
+at run time (an event with it models the concept `directed< E >`), and
+`effects( e )` gives the effects of $e$, i.e., its direction when it has one
+(checked at the level of the audits to be a subset of the static mask) and the
+static mask otherwise; `inverse( e )` gives the event that undoes $e$. The
+change `Changed< A , H , V , Dir >` takes its directions as its fourth
+parameter, both by default, and its aliases `Raised< A , H , V >` and `Lowered<
+A , H , V >` have one direction each as their static `effects`, so that a list
+may tell a rise from a fall at compile time (as the costs of the arcs of an
+incremental search need); the inverse of a rise is a fall, and the coalescing
+composes a rise and a fall of one item into the change of the net direction, or
+into nothing when the value comes back. A structure declares the events it
+emits as a list, `using modifications = mod::list< ... >`.
 
 An observer of a structure is any object with an `on( e )` for at least one of
 its events. Its other parts are optional, and the subject finds them at
@@ -3032,6 +3041,17 @@ therefore makes the same choices, applied one event at a time, with the slots
 in the order in which they were made. The call `take()` reads the slots with a
 net event in that order, or in that of a stable sort of their keys, and then
 empties the slots, the table and the barriers. $\square$
+
+A holder may also keep a summary of the events pushed since its last
+`take()`, its sixth argument: none by default (`NoSummary`), and with
+`EffectSummary` the union of their effects, by `effects( e )`, and the number
+of the events with each effect, as the `Group` of a batch has them, at the
+cost of one OR and at most four increments per event. These are the effects
+of the events pushed, which contain those of the net events, since an event
+whose key cancels still counts; hence, an observer that is told the changes
+over several batches, and outside them, decides on the summary of all of
+them at its next query, and a client may derive from `EffectSummary` to add
+a classification of its own.
 
 The same early cutoff holds for a batch: a block, or a whole batch, whose
 events net to nothing sends nothing, i.e., no observer gets `group_begin()`,

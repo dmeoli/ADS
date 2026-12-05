@@ -2075,6 +2075,7 @@ engineered_modification  mod-observed-graph  grafo osservato, osservatori nuovi
 engineered_modification  mod-channel         lotto su più strutture, gruppi unici
 engineered_modification  mod-subject-member  il soggetto come membro di una struttura copiata
 engineered_modification  mod-coalesce-by-key coalescenza per chiave, ricomposta o annullata
+engineered_modification  mod-directions      variazioni per direzione, effetti, riassunto
 
 # the tree of blocks of the typed modifications, beyond the book
 engineered_blocks  mod-tree-events     eventi dei blocchi, cammini, inversi
