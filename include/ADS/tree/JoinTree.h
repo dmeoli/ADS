@@ -61,7 +61,7 @@
  *
  * The changes go to the observers of the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, which adds neither a member
- * nor an instruction: `Inserted`, `Erased` (told before the removal) and
+ * nor an instruction: `Inserted`, `Erased` (told after the removal) and
  * `Assigned` of the key, whose handle is the key itself, by `insert()`,
  * `remove()` and `assign()` (an insertion of a key that is there is an
  * assignment), `Cleared` by `clear()` and on a tree whose nodes a bulk
@@ -308,7 +308,7 @@ class JoinTree
 
  /// the insertion of a key, whose handle is the key itself
  using Inserted = mod::Inserted< K , K , V >;
- /// the removal of a key, told before it is made outside a batch
+ /// the removal of a key, told after it is made
  using Erased = mod::Erased< K , K , V >;
  /// the value of a key that is there changed
  using Assigned = mod::Assigned< K , V >;
@@ -691,9 +691,10 @@ class JoinTree
  /// `Rebuilt`, if someone listens: the nodes were put in the tree
  void tellRebuilt( void ) noexcept;
 
- Node * f_root = nullptr;              ///< the root
- SplitMix64 f_g;                       ///< the priorities of a treap
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ Node * f_root = nullptr;  ///< the root
+ SplitMix64 f_g;           ///< the priorities of a treap
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , JoinTree >
+   f_sub;  ///< the observers
 
  };  // end( class JoinTree )
 

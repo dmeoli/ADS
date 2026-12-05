@@ -234,7 +234,9 @@ class DisjointSets
 
  std::vector< int > f_p;  ///< the parents, the size or rank at a root
  int f_count = 0;         ///< the number of components
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , DisjointSets >
+   f_sub;  ///< the observers
 
  };  // end( class DisjointSets )
 

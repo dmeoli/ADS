@@ -2227,6 +2227,15 @@ which a batch prefers to the events one by one, and the group hooks
 `group_end()`. Furthermore, an observer may have `prepare( e )`, which may
 refuse a change before it is made, `audit( s )`, a check of the observer
 against the structure $s$, and `mask()`, a filter of the kinds at run time.
+An event is delivered after its change, in a batch and out of one alike: an
+erasure finds the item gone, as an insertion finds it there, and the event
+carries the state before (the key and the value erased, the value before a
+change) for an observer that needs it. Hence, an observer that must read the
+structure as it was before a change does so in `prepare( e )`, which every
+emitter calls before the change; the one exception is the bridge to the
+observers of LEMON (cf. [§C.4](C-libraries.md#sec-C-4)), whose graphs call
+their own observers before an erasure, and which therefore tells `Erased`
+before it.
 Each of these members is tested by a concept of the namespace `mod`:
 `observes< O , E >` for `on( e )` on the event `E`, `observes_span< O , E >`
 for `on( s )` on a span, `groups`, `refuses`, `auditable< O , S >`,
@@ -2279,43 +2288,60 @@ its changes from inside its mutators ([§8.12.7](08-tree.md#sec-8-12-7)).
 
 A subject belongs to its structure, since the observers attached to it follow
 that structure, and the subject of a policy that holds references can be
-neither copied nor assigned. However, a structure that is copied as a value
-(e.g., the model of a problem, which a search may copy before it changes it)
-needs a subject that survives the copy. Such a structure holds `SubjectMember<
-Policy , L >` (with `ADS_NO_UNIQUE_ADDRESS`), a member whose copy, made or
-assigned, has no observer. Hence, a copy of a structure with observers is a
-structure without them, and an assignment leaves the observers of the target
-where they were. Its `wants< E >()` is true if someone may want $E$ at compile
-time and, at run time, if someone wants it (and no mute is open), also inside a
-batch, which collects only the events that someone wants.
-Its `tell( e )` emits $e$, and `subject()` gives the subject, for `attach()`,
-`batch()` and `quiet()` on the structure ([Figure
-1.9](01-introduction.md#fig-1-9)). A policy whose subject needs its observers
-to be built (`Static< O... >` with some $O$, and `Both`) gives no copy at all,
-since the compiler had better refuse it than drop the static observers in
-silence.
+neither copied nor assigned. However, a structure that is copied, moved or
+assigned as a value (e.g., the model of a problem, which a search may copy
+before it changes it) needs a subject that follows one rule in all these
+operations. Such a structure holds `SubjectMember< Policy , L >` (with
+`ADS_NO_UNIQUE_ADDRESS`, as its last data member), which is the subject itself
+(a class derived from it) with the following rule. A copy or a move of the
+structure has no observer; an assignment, by copy or by move, keeps the
+observers of the target, which are told `Rebuilt` (when $L$ has it), since
+anything may have changed; and the source of a move keeps its observers, which
+are told `Rebuilt` likewise, since the move may have emptied it. Every
+structure of ADS that tells its changes holds its subject in this way (cf.
+[§1.15](01-introduction.md#sec-1-15)), so that the rule is the same for all of
+them; a structure that empties the source of a move explicitly (e.g., the
+Roaring bitmap and the dense map) tells it `Cleared` instead. Its `wants< E
+>()` is true if someone may want $E$ at compile time and, at run time, if
+someone wants it (and no mute is open), also inside a batch, which collects
+only the events that someone wants. Its `tell( e )` emits $e$, and `subject()`
+gives the subject, for `attach()`, `batch()` and `quiet()` on the structure
+([Figure 1.9](01-introduction.md#fig-1-9)). A policy whose subject needs its
+observers to be built (`Static< O... >` with some $O$, and `Both` with such a
+static part) gives no copy and no move at all, since the compiler had better
+refuse them than drop the static observers in silence; the subject of an inner
+block (cf. `Relay` below) is copied and moved as it is.
 
 ![Figure 1.9. A structure $m$ of three values that holds a `SubjectMember` of `Dynamic<>` with one observer $o$ attached (violet), its copy, whose member has no observer (orange), and the same structure with `NoObservers`, whose member, held with `ADS_NO_UNIQUE_ADDRESS`, takes no byte.](../figures/intro-member.svg){#fig-1-9}
 
 <span id="prop-1-1"></span>**Proposition 1.1.** *Let $m$ hold a `SubjectMember<
-Policy , L >`. (i) A copy of $m$, made by the copy or by the move constructor,
-has no observer, and an assignment to $m$ changes neither its observers nor
-those of the source. (ii) With `NoObservers`, the member is an empty class,
-which adds no storage to the structure that holds it with
-`ADS_NO_UNIQUE_ADDRESS`. Furthermore, `wants< E >()` and `tell( e )` compile to
-no code for any event $E$ of $L$, and so they do with `Static< O... >` for an
-$E$ that no $O$ observes.*
+Policy , L >` as its last data member, with a policy that is not bound to
+other objects (`NoObservers`, `Static<>`, `Dynamic<>`, or `Both` with no
+static observer). (i) A copy or a move of $m$ has no observer; an assignment
+to $m$, by copy or by move, keeps its observers, and those that want `Rebuilt`
+receive it after the members of $m$ have been assigned; the source of a move
+keeps its observers, and those that want `Rebuilt` receive it after the
+members of the source have been moved. (ii) With `NoObservers`, the member is
+an empty class, which adds no storage to the structure that holds it with
+`ADS_NO_UNIQUE_ADDRESS`, and it is copied, moved and assigned trivially.
+Furthermore, `wants< E >()` and `tell( e )` compile to no code for any event
+$E$ of $L$, and so they do with `Static< O... >` for an $E$ that no $O$
+observes.*
 
-*Proof.* As for (i), the copy constructor builds the subject of the copy with
-no argument, i.e., with no observer, and the move constructor is that copy
-constructor, since no other one is declared; the assignment returns the target
-and touches no member. As for (ii), with `NoObservers` the subject is the empty
-`NoSubject`, held with `ADS_NO_UNIQUE_ADDRESS`. The member has thus no other
-data and is empty, and the structure gives it no storage. Furthermore,
-`listened< E >` is false for each $E$, and the branches of `wants()` and
-`tell()` that test the subject or emit are therefore discarded at compile time.
-With `Static< O... >`, `listened< E >` is the disjunction over the $O$ of
-whether $O$ has an `on()` for $E$. $\square$
+*Proof.* As for (i), the copy and the move constructor build the subject of
+the new member with no argument, i.e., with no observer, and the move
+constructor then emits `Rebuilt` on the subject of the source; the two
+assignments touch no member of the subject and emit `Rebuilt` on that of the
+target (and, for the move, on that of the source). Since the members of a
+class are copied, moved and assigned in the order of their declaration, those
+before the last one are in their final state when it is reached. As for (ii),
+with `NoObservers` the subject is the empty `NoSubject`, held with
+`ADS_NO_UNIQUE_ADDRESS`, and the special members are defaulted. The member has
+thus no other data and is empty, and the structure gives it no storage.
+Furthermore, `listened< E >` is false for each $E$, and the branches of
+`wants()` and `tell()` that test the subject or emit are therefore discarded
+at compile time. With `Static< O... >`, `listened< E >` is the disjunction
+over the $O$ of whether $O$ has an `on()` for $E$. $\square$
 
 We check (ii) on the code as for the other structures (cf.
 [§1.15.1](01-introduction.md#sec-1-15-1)), by the functions
@@ -3242,7 +3268,7 @@ parameter, `NoObservers` by default, and declares the events
 of the events, which are stable while an id is in the heap. Hence, an observer
 that needs the keys only (e.g., an index of the open nodes of a search,
 usually by another order) may follow the heap through the first three events,
-which `push()` sends, `erase()` and `pop()` send before the removal, and
+which `push()` sends, `erase()` and `pop()` send after the removal, and
 `decrease()`, `increase()` and `update()` send. The places of the vector are
 internal maintenance of the heap, which never travels on the optional channel;
 `Relocated` carries them only to an observer that wants them, since otherwise
@@ -3288,7 +3314,7 @@ The simplest structure that emits is `ObservableArray< T , Policy >`, a vector
 whose writes go through the subject policy, with the index as the handle and as
 the key. `set(i, v)` and `add( i , d )` send `Assigned` with the value before
 and the value after, `push_back()` sends `Inserted`, `pop_back()` sends
-`Erased` before the removal, and `erase_bulk( I )`, which removes the values of
+`Erased` after the removal, and `erase_bulk( I )`, which removes the values of
 the strictly increasing indices $I$ and moves the others back in one pass,
 sends `BulkErased` of $I$ after the removal; `clear()` and `assign()` send
 `Cleared` and `Rebuilt` ([Algorithm 1.12](01-introduction.md#alg-1-12)). Its
@@ -3744,8 +3770,11 @@ We now list the structures that emit beyond the heap and the array ([Table
 [§1.13](01-introduction.md#sec-1-13), i.e., it takes a subject policy as the
 last parameter of its type, `NoObservers` by default (hence, a spelling of the
 type written before keeps its meaning), and it builds an event only after the
-tests `listened` and `live`. An erasure is sent before the removal, the other
-changes after them, and `Rebuilt` at the end of a mute. The handles are the
+tests `listened` and `live`. Every change is sent after it is made (an
+erasure too, as stated in [§1.13](01-introduction.md#sec-1-13)), and `Rebuilt`
+at the end of a mute; each holds its subject as a `SubjectMember`, so that
+its copies, moves and assignments follow [Proposition
+1.1](01-introduction.md#prop-1-1). The handles are the
 keys in the B-tree and in the dense map, the items in the Roaring bitmap (and
 the sets $X$ of the items that an operation with another set inserts or
 erases), the pointers in the table of pointers, the elements in the union-find
@@ -3796,19 +3825,18 @@ after each batch, $M$ is the multiset of the pairs of the queue. Also, after
 the bucket of its key for the base $k$, or in the overflow, with the key it
 had before.*
 
-*Proof.* `push()` sends the pair it inserts, after it, and `pop()` sends the
-pair of the top, which `topKey()` (`topEntry()` for the bucket queue)
-reads before the removal, while `extract()` removes by `pop()` and
-`extractBelow()` sends each item with its key as it extracts it. No other
-operation adds or removes a pair, and `clear()` empties both. A batch sends
-the net effect of these events, which by [Lemma
-1.15](01-introduction.md#lem-1-15), for handles that name several items,
-leads $M$ to the same multiset. As for `rebase()`, the window of the queue
-holds the keys in $[ \ell , \ell + W )$, one key per bucket, and therefore
-the bucket $b$ holds the key $\ell + ( ( b - \ell ) \bmod W )$. The
-procedure reads each pair with that key, or from the overflow with its own,
-and pushes it again for the base $k$ (a legal push, since no key is below
-$k$). $\square$
+*Proof.* `push()` sends the pair it inserts, after it, and `pop()` sends, after
+the removal, the pair of the top that `topKey()` (`topEntry()` for the bucket
+queue) read before it, while `extract()` removes by `pop()` and
+`extractBelow()` sends each item with its key after the whole extraction. No
+other operation adds or removes a pair, and `clear()` empties both. A batch
+sends the net effect of these events, which by [Lemma
+1.15](01-introduction.md#lem-1-15), for handles that name several items, leads
+$M$ to the same multiset. As for `rebase()`, the window of the queue holds the
+keys in $[ \ell , \ell + W )$, one key per bucket, and therefore the bucket $b$
+holds the key $\ell + ( ( b - \ell ) \bmod W )$. The procedure reads each pair
+with that key, or from the overflow with its own, and pushes it again for the
+base $k$ (a legal push, since no key is below $k$). $\square$
 
 The union-find sends only the links of the roots, since the halving and the
 compression of the paths are internal maintenance that does not change the
@@ -3877,7 +3905,7 @@ to a shorter table), and the key of each id in $q$ is its value in $t$.*
 
 *Proof.* A write sends `Assigned` or `Inserted` after it, and `update()` then
 reads the value that the write left and inserts the id or moves it to that
-key. In turn, `pop_back()` sends `Erased` before the removal, which takes the
+key. In turn, `pop_back()` sends `Erased` after the removal, which takes the
 id out, and `clear()` and `assign()` send `Cleared` and `Rebuilt`, which
 empty the queue or read again the keys of the ids still in the table. No other
 operation of $t$ changes a value, and the operations of $q$ that remove an

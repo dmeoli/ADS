@@ -553,13 +553,15 @@ class PointerTable
  template< class K >
  [[nodiscard]] bool reached( const K & key , std::uint64_t hash ) const;
 
- std::vector< Slot , SA > f_S;          ///< the places
- std::size_t f_mask = 0;               ///< places - 1
- int f_bits = 0;                       ///< log2 of the places
- std::size_t f_size = 0;               ///< the number of objects
- Eq f_eq;                              ///< the equality of a key and an object
- ADS_NO_UNIQUE_ADDRESS L f_L;          ///< the store, with `IndexPlaces`
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ std::vector< Slot , SA > f_S;  ///< the places
+ std::size_t f_mask = 0;       ///< places - 1
+ int f_bits = 0;               ///< log2 of the places
+ std::size_t f_size = 0;       ///< the number of objects
+ Eq f_eq;                      ///< the equality of a key and an object
+ ADS_NO_UNIQUE_ADDRESS L f_L;  ///< the store, with `IndexPlaces`
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , PointerTable >
+   f_sub;  ///< the observers
 
  };  // end( class PointerTable )
 
@@ -795,8 +797,10 @@ class PointerTable< T , Eq , A , Policy >
  /// the set of Boost
  using Set = boost::unordered_flat_set< Entry , Hash , Equal , SA >;
 
- Set f_set;                            ///< the places
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ Set f_set;  ///< the places
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , PointerTable >
+   f_sub;  ///< the observers
 
  };  // end( class PointerTable )
 

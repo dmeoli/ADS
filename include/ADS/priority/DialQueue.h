@@ -42,7 +42,7 @@
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the code of the plain queue, by the events of `RadixHeap`:
  * `Inserted` by `push()`, after it, and `Erased` by `pop()` and
- * `extract()`, before the removal, both with the item as the handle and
+ * `extract()`, after the removal, both with the item as the handle and
  * its key, `Cleared` after `clear()` and `Rebuilt` at the end of a mute;
  * the moves between the overflow and the buckets, and `rebase()`, change
  * neither the items nor their keys, and tell nothing. The same item may be
@@ -315,7 +315,8 @@ class DialQueue
  std::size_t f_in = 0;                 ///< the items in the buckets
  std::size_t f_n = 0;                  ///< the number of items
  RadixHeap< T , U > f_over;             ///< the keys beyond the window
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , DialQueue >
+   f_sub;  ///< the observers
 
  };  // end( class DialQueue )
 

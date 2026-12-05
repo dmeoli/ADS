@@ -79,6 +79,16 @@
  * `with_policy` and its policy asks it at the close of a batch, the
  * subject sends it `Rebuilt` instead of the events.
  *
+ * Every event is delivered after its change, in a batch and out of one (an
+ * erasure finds the item gone), with the state before in the event itself;
+ * an observer that must read the structure before a change does so in
+ * `prepare( e )`. A list may declare which of its kinds commute
+ * (`commute_traits`), so that `Pending`, `coalesceByKey()` and the order
+ * of `erasures_first` never move an event across one with which it does
+ * not commute. A structure holds its subject as a `SubjectMember`, whose
+ * copy and move have no observers and whose assignment keeps those of the
+ * target, told `Rebuilt`.
+ *
  * The contracts [see `Contract.h`]: `on()` of `Erased`, `BulkErased`,
  * `Cleared`, `Rebuilt` and `Replaced` is `noexcept` (checked at compile
  * time); an observer neither changes its subject nor attaches or detaches
@@ -623,7 +633,7 @@ struct Inserted< H , K , void >
  };
 
 /// the item of handle \f$ h \f$, key \f$ k \f$ and value \f$ v \f$ erased,
-/// told before the removal outside a batch
+/// told after the removal, as every event is told after its change
 template< class H , class K , class V = void >
 struct Erased
 {
@@ -3928,20 +3938,41 @@ inline constexpr bool unbound< Static<> > = true;
 template< class L >
 inline constexpr bool unbound< Dynamic< L > > = true;
 
+template< class L >
+inline constexpr bool unbound< Both< Static<> , Dynamic< L > > > = true;
+
 }  // end( namespace detail )
 /// \endcond
 
 /// the subject of the policy `Policy` for the events `L` (and the observed
-/// object `Obs`), as a member of a structure that is copied: a copy of the
-/// holder, made or assigned, has no observers, so that a structure with a
-/// subject is copied, returned and assigned as one without
-/// (\ref theory_ADS_modifications); with `NoObservers` it is an empty
-/// class, which takes no storage when the structure holds it as a member
-/// with `ADS_NO_UNIQUE_ADDRESS`, and `tell()` and `wants()` compile to
-/// nothing
+/// object `Obs`), as a member of a structure that is copied, moved and
+/// assigned, with one rule for all of them (\ref theory_ADS_modifications):
+/// a copy or a move of the holder has no observers; an assignment, by copy
+/// or by move, keeps the observers of the target, which are told `Rebuilt`
+/// when `L` has it, since anything may have changed; and the source of a
+/// move keeps its observers, which are told `Rebuilt` likewise, since the
+/// move may have emptied it. The holder is the subject itself (a class
+/// derived from it), so that a structure calls `emit()`, `live()`,
+/// `prepare()` and `audit()` on it as on its subject; with `NoObservers` it
+/// is an empty class, which takes no storage when the structure holds it as
+/// a member with `ADS_NO_UNIQUE_ADDRESS`, is copied and moved trivially, and
+/// `tell()` and `wants()` compile to nothing. A policy whose subject needs
+/// its observers to be built, i.e., `Static< O... >` and `Both`, gives no
+/// copy and no move
+/// \pre the holder is the last data member of its structure, so that the
+///      structure is in its final state when `Rebuilt` is told by an
+///      assignment or a move
 template< class Policy , class L , class Obs = void >
-class SubjectMember
+class SubjectMember : public Policy::template bind< L , Obs >
 {
+
+ /// whether `Rebuilt` may be told
+ static constexpr bool rebuilds = [] {
+  if constexpr( contains_v< Rebuilt , L > )
+   return( Policy::template bind< L , Obs >::template listened< Rebuilt > );
+  else
+   return( false );
+  }();
 
 /*--------------------------------------------------------------------------*/
  public:
@@ -3956,7 +3987,7 @@ class SubjectMember
 
  /// the subject with no observer
  SubjectMember( void )
-  requires detail::unbound< Policy >
+  requires std::is_default_constructible_v< Subject >
  = default;
 
  /// the subject of the static observers `o...`
@@ -3964,26 +3995,91 @@ class SubjectMember
   requires( ( sizeof...( O ) > 0 ) &&
 	    ( ! std::is_base_of_v< SubjectMember , std::remove_cv_t< O > > &&
 	      ... ) )
- explicit SubjectMember( O &... o ) : f_s( o... ) { }
+ explicit SubjectMember( O &... o ) : Subject( o... ) { }
+
+ /// the subject of nobody, trivially
+ SubjectMember( const SubjectMember & )
+  requires( Subject::none )
+ = default;
 
  /// the subject with no observer: the observers of the other are not
- /// copied (a policy whose subject needs its observers to be built, i.e.,
- /// `Static< O... >` and `Both`, gives no copy)
+ /// copied
  SubjectMember( const SubjectMember & ) noexcept(
    std::is_nothrow_default_constructible_v< Subject > )
-  requires detail::unbound< Policy >
-     : f_s() { }
+  requires( detail::unbound< Policy > && ! Subject::none )
+     : Subject() { }
 
- /// the observers left as they are
- SubjectMember & operator=( const SubjectMember & ) noexcept {
+ /// a copy of the subject of a policy bound to other objects (e.g., the
+ /// link of an inner block to the outer subject), when it has one
+ SubjectMember( const SubjectMember & o )
+  requires( ! detail::unbound< Policy > && ! Subject::none &&
+	    std::is_copy_constructible_v< Subject > )
+     : Subject( o ) { }
+
+ /// the subject of nobody, trivially
+ SubjectMember( SubjectMember && )
+  requires( Subject::none )
+ = default;
+
+ /// the subject with no observer, and `Rebuilt` to the observers of the
+ /// other, which keeps them
+ SubjectMember( SubjectMember && o )
+  requires( detail::unbound< Policy > && ! Subject::none )
+     : Subject() {
+  o.rebuiltBy();
+  }
+
+ /// the subject of a policy bound to other objects, moved, when it can be
+ SubjectMember( SubjectMember && o )
+  requires( ! detail::unbound< Policy > && ! Subject::none &&
+	    std::is_move_constructible_v< Subject > )
+     : Subject( std::move( o ) ) { }
+
+ /// nothing to assign
+ SubjectMember & operator=( const SubjectMember & )
+  requires( Subject::none )
+ = default;
+
+ /// the observers left as they are, and told `Rebuilt` (the subject of a
+ /// policy bound to other objects assigned, when it can be)
+ SubjectMember & operator=( const SubjectMember & o )
+  requires( ! Subject::none )
+ {
+  if constexpr( ! detail::unbound< Policy > &&
+		std::is_copy_assignable_v< Subject > )
+   Subject::operator=( o );
+  else
+   rebuiltBy();
+  return( *this );
+  }
+
+ /// nothing to assign
+ SubjectMember & operator=( SubjectMember && )
+  requires( Subject::none )
+ = default;
+
+ /// the observers left as they are, and told `Rebuilt`, as those of the
+ /// other (the subject of a policy bound to other objects moved, when it
+ /// can be)
+ SubjectMember & operator=( SubjectMember && o )
+  requires( ! Subject::none )
+ {
+  if constexpr( ! detail::unbound< Policy > &&
+		std::is_move_assignable_v< Subject > )
+   Subject::operator=( std::move( o ) );
+  else {
+   rebuiltBy();
+   if( &o != this )
+    o.rebuiltBy();
+   }
   return( *this );
   }
 
  /// the subject, to attach the observers and for `ADS::batch()`
- [[nodiscard]] Subject & subject( void ) noexcept { return( f_s ); }
+ [[nodiscard]] Subject & subject( void ) noexcept { return( *this ); }
  /// the subject
  [[nodiscard]] const Subject & subject( void ) const noexcept {
-  return( f_s );
+  return( *this );
   }
 
  /// whether an event \f$ E \f$ told now goes anywhere: someone may want
@@ -3993,7 +4089,7 @@ class SubjectMember
  template< class E >
  [[nodiscard]] bool wants( void ) const {
   if constexpr( listened< E > )
-   return( ! f_s.muted() && f_s.template live< E >() );
+   return( ! Subject::muted() && Subject::template live< E >() );
   else
    return( false );
   }
@@ -4003,7 +4099,7 @@ class SubjectMember
  template< class E >
  void tell( const E & e ) {
   if constexpr( listened< E > )
-   f_s.emit( e );
+   Subject::emit( e );
   }
 
  /// \f$ e \f$ sent at once to the observers that want it, also inside a
@@ -4013,7 +4109,7 @@ class SubjectMember
  template< class E >
  void now( const E & e ) {
   if constexpr( listened< E > )
-   f_s.now( e );
+   Subject::now( e );
   }
 
  /// attaches the observer \f$ o \f$ and gives its number
@@ -4022,7 +4118,7 @@ class SubjectMember
  int attach( O & o )
   requires( Subject::dynamic )
  {
-  return( f_s.attach( o ) );
+  return( Subject::attach( o ) );
   }
 
  /// detaches the observer number \f$ \mathit{id} \f$
@@ -4030,12 +4126,18 @@ class SubjectMember
  void detach( int id )
   requires( Subject::dynamic )
  {
-  f_s.detach( id );
+  Subject::detach( id );
   }
 
 /*--------------------------------------------------------------------------*/
  private:
- ADS_NO_UNIQUE_ADDRESS Subject f_s;  ///< the subject
+ /// `Rebuilt` to the observers that want it, the content of the holder
+ /// having been replaced by an assignment or emptied by a move
+ void rebuiltBy( void ) {
+  if constexpr( rebuilds )
+   if( Subject::template live< Rebuilt >() )
+    Subject::emit( Rebuilt{} );
+  }
 
  };  // end( class SubjectMember )
 

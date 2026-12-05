@@ -69,7 +69,7 @@
  * The queue tells its changes through the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the code of the plain queue: `Inserted` by `push()`, after
- * it, and `Erased` by `pop()`, `popEntry()` and `extract()`, before the
+ * it, and `Erased` by `pop()`, `popEntry()` and `extract()`, after the
  * removal, both with the item as the handle, \f$ f \f$ as the key and
  * \f$ g \f$ as the value; `Cleared` after `clear()`, and `Rebuilt` at the
  * end of a mute. The same item may be in the queue several times (the
@@ -600,14 +600,16 @@ class BucketQueue
  /// least g first) and with items, and none if l is dense, \f$ O( R ) \f$
  [[nodiscard]] bool ordered( const Layer & l ) const;
 
- std::vector< Layer > f_layers;        ///< a layer per f
- std::vector< Cell > f_cells;          ///< the cells of the items
- Index f_free = NIL;                   ///< the cells freed, the last first
- std::size_t f_minF = 0;               ///< no layer below it has items
- std::size_t f_size = 0;               ///< the number of items
- std::vector< Runs > f_runs;           ///< the runs of the layers that have
- std::vector< Index > f_spare;         ///< the runs of no layer, empty
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ std::vector< Layer > f_layers;  ///< a layer per f
+ std::vector< Cell > f_cells;    ///< the cells of the items
+ Index f_free = NIL;             ///< the cells freed, the last first
+ std::size_t f_minF = 0;         ///< no layer below it has items
+ std::size_t f_size = 0;         ///< the number of items
+ std::vector< Runs > f_runs;     ///< the runs of the layers that have
+ std::vector< Index > f_spare;   ///< the runs of no layer, empty
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications ,
+					   BucketQueue >
+   f_sub;  ///< the observers
 
  };  // end( class BucketQueue )
 

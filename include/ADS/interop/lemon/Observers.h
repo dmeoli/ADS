@@ -313,10 +313,11 @@ class LemonTap
  /// the type of the costs read, or a placeholder
  using CM = std::conditional_t< withCost , CostMap , int >;
 
- const GR & f_g;                       ///< the graph
- const CM * f_c;                       ///< the costs, if any
- bool f_spoiled = false;               ///< whether an erasure threw
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers of ADS
+ const GR & f_g;          ///< the graph
+ const CM * f_c;          ///< the costs, if any
+ bool f_spoiled = false;  ///< whether an erasure threw
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , LemonTap >
+   f_sub;  ///< the observers of ADS
 
  };  // end( class LemonTap )
 

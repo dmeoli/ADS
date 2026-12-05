@@ -27,7 +27,8 @@
  *   structure, which must have room for `maxId( Item() ) + 1` values;
  * - `ObservedMap< GR , Map , A , Policy >`, a `ReadWriteMap` over a map of
  *   abLEMON whose `set()` tells `Changed< A , int , V >` (the id of the item,
- *   the old and the new value) through the subject policy `Policy` [see
+ *   the old and the new value), and the end of a mute `Rebuilt`, through
+ *   the subject policy `Policy` [see
  *   `Modification.h`], since the maps of abLEMON cannot be observed; a read
  *   costs that of the map below, and a write one more read of the old value
  *   when someone listens. A change of a cost or of a capacity must go
@@ -228,7 +229,8 @@ class ObservedMap
  using Key = typename Map::Key;                ///< the items
  using Value = typename Map::Value;            ///< the values
  using Event = mod::Changed< A , int , Value >;  ///< a write
- using modifications = mod::list< Event >;     ///< the events
+ /// the events: a write, and the map rebuilt at the end of a mute
+ using modifications = mod::list< Event , mod::Rebuilt >;
  /// the subject
  using Subject = typename Policy::template bind< modifications , ObservedMap >;
 
@@ -278,9 +280,11 @@ class ObservedMap
 
 /*--------------------------------------------------------------------------*/
  private:
- const GR & f_g;                       ///< the graph
- Map & f_m;                            ///< the map
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ const GR & f_g;  ///< the graph
+ Map & f_m;       ///< the map
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications ,
+					   ObservedMap >
+   f_sub;  ///< the observers
 
  };  // end( class ObservedMap )
 

@@ -263,14 +263,25 @@ void BTree< K , V , P >::remove( const K & key )
 {
  if constexpr( Subject::template listened< Erased > )
   if( f_sub.template live< Erased >() ) [[unlikely]] {
-   bool there;  // the erasure told, before the removal below
+   // the erasure, prepared here and told after the removal below
+   std::optional< Erased > e;
    if constexpr( Subject::dynamic )
-    there = removeCold( key );
+    e = removeCold( key );
    else
-    there = removeTold( key );
-   if( ! there )
+    e = removeTold( key );
+   if( ! e )
     return;
+   removePlain( key );
+   f_sub.emit( *e );
+   f_sub.audit( *this );
+   return;
    }
+ removePlain( key );
+ }
+
+template< std::totally_ordered K , class V , class P >
+void BTree< K , V , P >::removePlain( const K & key )
+{
  if( f_root && remove( f_root.get() , key ) )
   --f_size;
  if( f_root && f_root->k.empty() ) {  // the root empties: a level less
@@ -284,8 +295,6 @@ void BTree< K , V , P >::remove( const K & key )
   int d = -1;
   return( valid( f_root.get() , nullptr , nullptr , 0 , d , true ) );
   }() );
- if constexpr( Subject::template listened< Erased > )
-  f_sub.audit( *this );
  }
 
 template< std::totally_ordered K , class V , class P >
@@ -338,15 +347,15 @@ void BTree< K , V , P >::insertTold( const K & key , const V & val )
  }
 
 template< std::totally_ordered K , class V , class P >
-bool BTree< K , V , P >::removeTold( const K & key )
+std::optional< typename BTree< K , V , P >::Erased >
+BTree< K , V , P >::removeTold( const K & key )
 {
  const auto [ x , i ] = slot( key );
  if( x == nullptr )
-  return( false );
- const Erased e{ key , key , x->v[ i ] };
+  return( std::nullopt );
+ Erased e{ key , key , x->v[ i ] };
  f_sub.prepare( e );
- f_sub.emit( e );  // before the removal
- return( true );
+ return( e );
  }
 
 template< std::totally_ordered K , class V , class P >

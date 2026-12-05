@@ -111,9 +111,9 @@
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the call of the engine: `Inserted` by `insert()` of an item
  * that is not there, after the insertion, `Erased` by `remove()` of an
- * item that is there, before the removal, `BulkErased` with the items that
+ * item that is there, after the removal, `BulkErased` with the items that
  * leave by `intersectWith()`, `differenceWith()` and
- * `symmetricDifferenceWith()`, before the operation, and `BulkInserted` with
+ * `symmetricDifferenceWith()`, after the operation, and `BulkInserted` with
  * those that come by `unionWith()` and `symmetricDifferenceWith()`, after
  * it, `Cleared` by `clear()` and by a move from the set, and `Rebuilt` by
  * `swap()`, hence by an assignment, to the observers of both sets; the
@@ -625,11 +625,11 @@ class BasicRoaringBitmap
 
  /// an insertion of an item, the item its handle and its key
  using Inserted = mod::Inserted< std::uint32_t , std::uint32_t >;
- /// an erasure of an item, told before the removal
+ /// an erasure of an item, told after the removal
  using Erased = mod::Erased< std::uint32_t , std::uint32_t >;
  /// the items that an operation with another set inserts
  using BulkInserted = mod::BulkInserted< std::uint32_t >;
- /// the items that an operation with another set erases, told before the
+ /// the items that an operation with another set erases, told after the
  /// removal
  using BulkErased = mod::BulkErased< std::uint32_t >;
 
@@ -647,7 +647,8 @@ class BasicRoaringBitmap
 
  /// the empty set, the static observers `o...`
  template< class... O >
-  requires( sizeof...( O ) > 0 )
+  requires( ( sizeof...( O ) > 0 ) &&
+	    ( ! std::is_base_of_v< BasicRoaringBitmap , O > && ... ) )
  explicit BasicRoaringBitmap( O &... o ) : f_sub( o... ) { }
 
  /// a copy of the items of `o`, with no observer
@@ -680,7 +681,7 @@ class BasicRoaringBitmap
  /// \post \f$ x \f$ is in the set
  bool insert( std::uint32_t x );
 
- /// \f$ x \f$ out of the set, `Erased` before the removal if it was
+ /// \f$ x \f$ out of the set, `Erased` after the removal if it was
  /// there; true in that case
  /// \post \f$ x \f$ is not in the set
  bool remove( std::uint32_t x );
@@ -856,8 +857,10 @@ class BasicRoaringBitmap
  /// `Rebuilt` to the observers
  void tellRebuilt( void ) noexcept;
 
- E f_e;                                ///< the containers
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ E f_e;  ///< the containers
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , BasicRoaringBitmap >
+   f_sub;  ///< the observers
 
  };  // end( class BasicRoaringBitmap )
 

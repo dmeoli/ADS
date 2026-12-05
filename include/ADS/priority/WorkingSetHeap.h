@@ -70,7 +70,7 @@
  * The heap tells its changes through the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the code of the plain heap: `Inserted` by `push()`, after it,
- * `Erased` by `erase()` and `pop()` (the id and its key, before the
+ * `Erased` by `erase()` and `pop()` (the id and its key, after the
  * removal), `KeyChanged` by `decrease()`, `increase()` and `update()` (the
  * old and the new key), `Cleared` after `clear()` and `reset()`, `Rebuilt`
  * at the end of a mute. The nodes stay at the places of their ids, which are
@@ -539,12 +539,14 @@ class WorkingSetHeap
  std::array< int , L > f_first{};            ///< the least root of each heap
  std::array< std::size_t , L > f_size{};     ///< the size of each heap
  std::array< std::uint64_t , L > f_start{};  ///< its first number
- std::array< int , 64 > f_B{};          ///< the roots by rank of a deletion
- int f_k = 0;                          ///< the number of heaps
- unsigned f_bits = 0;                  ///< the bits of the suffix minima
- std::uint64_t f_t = 0;                ///< the insertions made
- std::size_t f_s = 0;                  ///< the number of items
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ std::array< int , 64 > f_B{};  ///< the roots by rank of a deletion
+ int f_k = 0;                  ///< the number of heaps
+ unsigned f_bits = 0;          ///< the bits of the suffix minima
+ std::uint64_t f_t = 0;        ///< the insertions made
+ std::size_t f_s = 0;          ///< the number of items
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , WorkingSetHeap >
+   f_sub;  ///< the observers
 
  };  // end( class WorkingSetHeap )
 

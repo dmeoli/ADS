@@ -2060,7 +2060,7 @@ class GridGraph
  using Weight = W;
  using Cost = C;
  using CellChanged = mod::Changed< mod::Value , int , C >;
- using modifications = mod::list< CellChanged >;
+ using modifications = mod::list< CellChanged , mod::Rebuilt >;
  using Subject = typename Policy::template bind< modifications >;
  using Batch = ADS::Batch< GridGraph >;
  GridGraph( int rows , int cols , GridMoves moves = GridMoves::FOUR ,
@@ -5079,21 +5079,22 @@ holds the subject of the typed modifications of
 [§1.13](01-introduction.md#sec-1-13) as its third parameter `Policy`, and its
 member `setCost( u , c )` sets the cost of the cell $u$ to $c$, blocking the
 cell when $c$ is not positive and freeing it otherwise. If the cost was not
-already $c$, it sends the event `CellChanged`, i.e.,
-`Changed< Value , int , C >` with the cell as its handle and the two costs as
-`from` and `to`. With `NoObservers` the test of the event is false at compile
-time, and the change is the code of the grid alone. With `Static< O... >` the
-observers are given to a constructor that takes every parameter of the grid
-before them, and with `Dynamic<>` they come and go by `attach()` and
-`detach()`. A `batch()` collects the changes and sends them coalesced, one
-event per cell with its first cost and its last one, by the default rule of
-[§1.13](01-introduction.md#sec-1-13). A grid with no vector of the costs takes
-one, of $R C$ places of cost 1, at its first change to a cost other than 1.
-Since `n()`, `minCost()` and `directed()` must stay true after a change (the
-last two decide the weights that `forEachEdge()` gives,
-cf. [§14.6](14-graph.md#sec-14-6)), the grid keeps also the number $m$ of the
-free cells of the least cost $\gamma_{\mathrm{min}}$ (the invariant checked
-after each change), with which `setCost()` follows them as follows.
+already $c$, it sends the event `CellChanged`, i.e., `Changed< Value , int , C
+>` with the cell as its handle and the two costs as `from` and `to`. With
+`NoObservers` the test of the event is false at compile time, and the change is
+the code of the grid alone. With `Static< O... >` the observers are given to a
+constructor that takes every parameter of the grid before them, and with
+`Dynamic<>` they come and go by `attach()` and `detach()`. A `batch()` collects
+the changes and sends them coalesced, one event per cell with its first cost
+and its last one, by the default rule of [§1.13](01-introduction.md#sec-1-13),
+and the end of a mute or an assignment sends `Rebuilt`, the other event of the
+list. A grid with no vector of the costs takes one, of $R C$ places of cost 1,
+at its first change to a cost other than 1. Since `n()`, `minCost()` and
+`directed()` must stay true after a change (the last two decide the weights
+that `forEachEdge()` gives, cf. [§14.6](14-graph.md#sec-14-6)), the grid keeps
+also the number $m$ of the free cells of the least cost $\gamma_{\mathrm{min}}$
+(the invariant checked after each change), with which `setCost()` follows them
+as follows.
 
 --8<-- "generated/GridGraph-setCost.pseudo.md"
 
@@ -5542,7 +5543,8 @@ the observers of the array, and on a `Fenwick` of [Fenwick
 1994](Z-bibliography.md#ref-fenwick1994) `prefix()` gives the sum of the
 values of the ids up to an item. Finally, `ObservedMap< GR , Map , A ,
 Policy >` wraps a map of abLEMON, whose writes cannot be observed, and its
-`set()` emits `Changed< A , int , V >` with the old and the new value. Thus
+`set()` emits `Changed< A , int , V >` with the old and the new value (and
+the end of a mute `Rebuilt`). Thus
 a change of a cost or of a capacity that the observers must see goes through
 it. Besides the maps, `sortedArcs( ex , g , c )` sorts the pairs ( edge ,
 cost ) of a graph of abLEMON by the parallel sort of [chapter

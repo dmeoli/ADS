@@ -69,7 +69,7 @@
  * compiles to the code of the plain map: `Inserted` by `insert()` and by
  * `try_emplace()` of a key that is not there (with the value built),
  * `Assigned` by `insert()` of a key that is there (the old and the new
- * value), `Erased` by `remove()` of a key that is there, told before the
+ * value), `Erased` by `remove()` of a key that is there, told after the
  * removal with its value, `Cleared` by `clear()` and by a move from the
  * map, and `Rebuilt` by `swap()`, hence by an assignment, to the observers
  * of both maps, and at the end of a mute; the handle of an event is its
@@ -178,7 +178,7 @@ class DenseHashMap
 
  /// an insertion of a key, the key its handle
  using Inserted = mod::Inserted< K , K , V >;
- /// an erasure of a key, told before the removal
+ /// an erasure of a key, told after the removal
  using Erased = mod::Erased< K , K , V >;
  /// a change of the value of a key
  using Assigned = mod::Assigned< K , V >;
@@ -609,17 +609,19 @@ class DenseHashMap
  /// the groups of `o` copied, the pairs already copied
  void copyGroups( const DenseHashMap & o );
 
- Pairs f_kv;                           ///< the pairs, dense
- Groups f_g = noGroups( f_kv );        ///< the groups, nil if none
- Group * f_ctrl = s_none;              ///< the groups, or `s_none`
- std::size_t f_mask = 0;               ///< the groups - 1, 0 with none
- std::size_t f_cap = 0;                ///< the places
- int f_shift = 63;                     ///< 64 - log2 of the groups
- std::size_t f_max = 0;                ///< `bound( f_cap )`
- std::size_t f_deleted = 0;            ///< `deleted()`
- H f_h;                                ///< the hash of the keys
- Eq f_eq;                              ///< the equality of the keys
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ Pairs f_kv;                     ///< the pairs, dense
+ Groups f_g = noGroups( f_kv );  ///< the groups, nil if none
+ Group * f_ctrl = s_none;        ///< the groups, or `s_none`
+ std::size_t f_mask = 0;         ///< the groups - 1, 0 with none
+ std::size_t f_cap = 0;          ///< the places
+ int f_shift = 63;               ///< 64 - log2 of the groups
+ std::size_t f_max = 0;          ///< `bound( f_cap )`
+ std::size_t f_deleted = 0;      ///< `deleted()`
+ H f_h;                          ///< the hash of the keys
+ Eq f_eq;                        ///< the equality of the keys
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , DenseHashMap >
+   f_sub;  ///< the observers
 
  };  // end( class DenseHashMap )
 

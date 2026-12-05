@@ -52,7 +52,7 @@
  * The heap tells its changes through the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the code of the plain heap: `Inserted` by `push()`, `Erased` by
- * `erase()` and `pop()` (the id and its key, before the removal), `KeyChanged`
+ * `erase()` and `pop()` (the id and its key, after the removal), `KeyChanged`
  * by `decrease()`, `increase()` and `update()` (the old and the new key),
  * `Cleared` after `clear()` and `reset()`, `Rebuilt` after `rekey()` and at
  * the end of a mute, and `Relocated` on demand, only if an observer wants it,
@@ -469,7 +469,9 @@ class IndexedDaryHeap
 
  detail::AllocVector< A , Entry > f_A;  ///< the heap, the root in f_A[ 0 ]
  detail::AllocVector< A , int > f_pos;  ///< the place of each id, -1 if none
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , IndexedDaryHeap >
+   f_sub;  ///< the observers
 
  };  // end( class IndexedDaryHeap )
 

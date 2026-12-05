@@ -678,8 +678,9 @@ class ObservedGraph
   return( setWeightTold( u , v , w ) );
   }
 
- G & f_g;                              ///< the graph
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ G & f_g;  ///< the graph
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , G >
+   f_sub;  ///< the observers
 
  };  // end( class ObservedGraph )
 

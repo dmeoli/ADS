@@ -384,11 +384,12 @@ template< class K , unsigned D , class P , class A >
 void IndexedDaryHeap< K , D , P , A >::eraseTold( int id )
 {
  const std::size_t i = std::size_t( f_pos[ id ] );
- if( alive< Era >() )
-  f_sub.emit( Era{ id , f_A[ i ].key } );  // before the removal
+ const K k = f_A[ i ].key;
  f_pos[ id ] = -1;
  const Entry x = f_A.back();
  f_A.pop_back();
+ if( alive< Era >() )  // after the removal, before the moves that fill i
+  f_sub.emit( Era{ id , k } );
  const std::size_t s = f_A.size();  // the place of x before
  if( i < s ) {
   const bool rel = alive< Rel >();
@@ -413,11 +414,11 @@ typename IndexedDaryHeap< K , D , P , A >::Entry
 IndexedDaryHeap< K , D , P , A >::popTold( void )
 {
  const Entry x = f_A.front();
- if( alive< Era >() )
-  f_sub.emit( Era{ x.id , x.key } );  // before the removal
  f_pos[ x.id ] = -1;
  const Entry y = f_A.back();
  f_A.pop_back();
+ if( alive< Era >() )  // after the removal, before the moves that fill 0
+  f_sub.emit( Era{ x.id , x.key } );
  if( ! f_A.empty() ) {
   if( alive< Rel >() )
    down< true >( 0 , y , f_A.size() );  // y from the last place

@@ -49,8 +49,8 @@
  * \f$ [ v , u ] \f$) and whose key is the pair of its ends, the least
  * first, and `cut( u , v )` and `cutParent( v )` send the `Erased` of the
  * edge, that of \f$ v \f$ and of its parent before the cut for
- * `cutParent()`; the insertions and the changes are told after
- * the change and undone if an observer throws, the erasures before it. An
+ * `cutParent()`; every event is told after the change, the insertions
+ * and the changes undone if an observer throws. An
  * observer that applies these events to a graph keeps the edges and the
  * values of the forest, and thus its trees.
  *
@@ -488,10 +488,12 @@ class LinkCutTree
  /// costs as much as the walks on the vector (a few nanoseconds a step,
  /// while the vector stays in the caches of the core), as measured
  static constexpr double f_limit = 512;
- std::vector< int > f_stack;           ///< the path of a splay
- T f_id;                               ///< the identity of `Op`
- Op f_op;                              ///< the operation
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ std::vector< int > f_stack;  ///< the path of a splay
+ T f_id;                      ///< the identity of `Op`
+ Op f_op;                     ///< the operation
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications ,
+					   LinkCutTree >
+   f_sub;  ///< the observers
 
  };  // end( class LinkCutTree )
 

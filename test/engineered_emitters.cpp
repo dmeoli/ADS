@@ -437,8 +437,8 @@ ADS_TEST( "emit-heap-relocated" )
 
 ADS_TEST( "emit-heap-batch" )
 {
- // the erasure told before the removal, then a batch coalesced
- struct Before
+ // the erasure told after the removal, then a batch coalesced
+ struct After
  {
   const IndexedDaryHeap< int , 4 , Dynamic<> > * h = nullptr;
   int seen = 0 , present = 0 , changes = 0 , inserts = 0 , groups = 0;
@@ -452,14 +452,14 @@ ADS_TEST( "emit-heap-batch" )
   void group_end( void ) { }
   };
  IndexedDaryHeap< int , 4 , Dynamic<> > h( 8 );
- Before b;
+ After b;
  b.h = &h;
  h.attach( b );
  h.push( 1 , 10 );
  h.push( 2 , 20 );
  h.push( 3 , 30 );
  h.erase( 2 );
- CHECK( ( b.seen == 1 ) && ( b.present == 1 ) && ( b.inserts == 3 ) );
+ CHECK( ( b.seen == 1 ) && ( b.present == 0 ) && ( b.inserts == 3 ) );
  {
   auto t = batch( h );
   h.decrease( 3 , 5 );  // a change then an erasure: the
@@ -513,9 +513,9 @@ ADS_TEST( "emit-working-set-heap" )
   const auto b = h2.pop();
   CHECK( ( a.id == b.id ) && ( a.key == b.key ) );
   }
- // attached at run time; the erasure told before the removal, a batch
+ // attached at run time; the erasure told after the removal, a batch
  // coalesced, and a mute that sends Rebuilt only
- struct Before
+ struct After
  {
   const WorkingSetHeap< int , Dynamic<> > * h = nullptr;
   int seen = 0 , present = 0 , changes = 0 , inserts = 0 , rebuilt = 0;
@@ -533,14 +533,14 @@ ADS_TEST( "emit-working-set-heap" )
  heapRun( d , n , 5 , 3000 , [ & ] { CHECK( k3.audit( d ) ); } );
  d.reset( n );
  CHECK( k3.audit( d ) );
- Before b;
+ After b;
  b.h = &d;
  const int id = d.attach( b );
  d.push( 1 , 10 );
  d.push( 2 , 20 );
  d.push( 3 , 30 );
  d.erase( 2 );
- CHECK( ( b.seen == 1 ) && ( b.present == 1 ) && ( b.inserts == 3 ) );
+ CHECK( ( b.seen == 1 ) && ( b.present == 0 ) && ( b.inserts == 3 ) );
  {
   auto t = batch( d );
   d.decrease( 3 , 5 );  // a change then an erasure

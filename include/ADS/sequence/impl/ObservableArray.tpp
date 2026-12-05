@@ -85,8 +85,9 @@ template< class T , class P >
 void ObservableArray< T , P >::popTold( void )
 {
  const std::size_t i = f_a.size() - 1;
- f_sub.emit( Erase{ i , i , f_a[ i ] } );  // before the removal
+ const Erase e{ i , i , std::move( f_a[ i ] ) };
  f_a.pop_back();
+ f_sub.emit( e );
  f_sub.audit( *this );
  }
 

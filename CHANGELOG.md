@@ -892,6 +892,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- every structure that tells its changes delivers `Erased` (and
+  `BulkErased`, and the erasure of an edge of `LinkCutTree`) after the
+  removal, as every other event, in a batch and out of one alike, so that
+  an observer that reads the structure in its `on()` finds the item gone:
+  `IndexedDaryHeap`, `WorkingSetHeap`, `DialQueue`, `RadixHeap` (whose
+  `extractBelow()` tells the erasures after the whole extraction),
+  `BucketQueue`, `ObservableArray::pop_back()`, `BTree`, `DenseHashMap`,
+  `BasicRoaringBitmap`, `JoinTree` and `LinkCutTree`; the heaps tell it
+  after the removal and before the `Relocated` that fill the place left
+  empty. An observer that must read the structure before the change does so
+  in `prepare( e )`, which every emitter calls before it; the bridge to the
+  observers of LEMON, whose graphs call their observers before an erasure,
+  is the one exception. This changes what an observer reads in `on()` of an
+  erasure outside a batch (the events themselves, which carry the key and
+  the value erased, are the same), and is stated in section 1.13 of the
+  manual
+- every structure that tells its changes holds its subject as a
+  `mod::SubjectMember`, which is now the subject itself (a class derived
+  from it) and has one rule for the copies, the moves and the assignments:
+  a copy or a move has no observers, an assignment (by copy or by move)
+  keeps the observers of the target and tells them `Rebuilt`, and the source
+  of a move keeps its observers and tells them `Rebuilt`, unless the
+  structure tells it `Cleared` itself; hence, `PointerTable`, the heaps and
+  queues, `ObservableArray`, `DisjointSets`, `LinkCutTree` and `GridGraph`
+  are copied with `Dynamic<>` too (with `Dynamic<>` their copy was
+  deleted), `BTree` is moved, and an assignment or a move no longer leaves
+  the observers of the target or of the source with a content they were
+  not told about; `SubjectMember` with `NoObservers` is copied and moved
+  trivially, and the subject of an inner block (`Relay`) is copied and
+  moved as it is. Proposition 1.1 of the manual states the rule, with the
+  precondition that the member be the last of its structure
+- `GridGraph` and `lemon_interop::ObservedMap` list `mod::Rebuilt`, which
+  the end of a mute (and, for the grid, an assignment) sends, so that their
+  observers learn that a change went untold
+
 - `Pending` and `coalesceByKey()` join a later event of a key to the net
   event of the key only when it commutes with every event placed after that
   net event, by the commutation of the list, and start a new net event of
@@ -1376,6 +1411,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Table 22.2 of the manual, the theory page and the README say so
 
 ### Fixed
+
+- the constructor of `BasicRoaringBitmap` from its static observers no
+  longer takes a non-constant set to copy, which went to it instead of the
+  copy constructor
 
 - the cells of `TinyRankSelect` of `bench/succinct.cpp` take the class
   `detail::BasicTinyRankSelect`, as the tests do, instead of its names of

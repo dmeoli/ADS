@@ -248,8 +248,9 @@ inline T BucketQueue< T , K , Tie , P >::pop( void )
     return( popCold() );
    else {
     const TopEntry t = topEntry();
-    f_sub.emit( Era{ t.item , t.f , t.g } );  // before the removal
+    const Era e{ t.item , t.f , t.g };
     T x = popPlain();
+    f_sub.emit( e );
     f_sub.audit( *this );
     return( x );
     }
@@ -399,8 +400,9 @@ template< class T , std::integral K , BucketTie Tie , class P >
 T BucketQueue< T , K , Tie , P >::popCold( void )
 {
  const TopEntry t = topEntry();
- f_sub.emit( Era{ t.item , t.f , t.g } );  // before the removal
+ const Era e{ t.item , t.f , t.g };
  T x = popPlain();
+ f_sub.emit( e );
  f_sub.audit( *this );
  return( x );
  }

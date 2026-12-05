@@ -350,18 +350,18 @@ ADS_TEST( "emit-btree-guarantee" )
  Picky p;  // before the map, which outlives it
  BTree< int , int , Dynamic<> > d( 2 );
  mapPicky( d , p , false );  // a removal may allocate
- // the erasure told before the removal
- struct Before
+ // the erasure told after the removal
+ struct After
  {
   const BTree< int , int , Dynamic<> > * t = nullptr;
   int present = 0;
   void on( const Era & e ) noexcept { present += t->contains( e.h ) ? 1 : 0; }
   };
- Before b;
+ After b;
  b.t = &d;
  d.attach( b );
  d.remove( 1 );
- CHECK( ( b.present == 1 ) && ! d.contains( 1 ) );
+ CHECK( ( b.present == 0 ) && ! d.contains( 1 ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -500,6 +500,17 @@ ADS_TEST( "emit-pointertable" )
  CHECK( ( m2.ev.back() == decltype( m2.ev )::value_type( mod::Cleared{} ) ) &&
 	( m3.ev.back() == decltype( m3.ev )::value_type( mod::Rebuilt{} ) ) &&
 	( e.size() == 3 ) && ( d.size() == 0 ) );
+ // a copy, also with Dynamic<>: no observer; an assignment: Rebuilt to
+ // the observers of the target, which keeps them
+ static_assert( std::is_copy_constructible_v< DT > );
+ const std::size_t seen = m3.ev.size();
+ DT cp( e );
+ findOrMake( cp , pool , 9 );
+ CHECK( ( m3.ev.size() == seen ) && ( cp.size() == 4 ) );
+ e = cp;
+ CHECK( ( m3.ev.size() == seen + 1 ) &&
+	( m3.ev.back() == decltype( m3.ev )::value_type( mod::Rebuilt{} ) ) &&
+	( e.size() == 4 ) );
  }
 
 /*--------------------------------------------------------------------------*/

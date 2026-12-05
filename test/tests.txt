@@ -2121,6 +2121,9 @@ engineered_emitters_dict  emit-btree            eventi del B-albero, lotti, sile
 engineered_emitters_dict  emit-btree-guarantee  rifiuti e garanzia forte del B-albero
 engineered_emitters_dict  emit-densemap         eventi della mappa densa, swap, mosse
 engineered_emitters_dict  emit-pointertable     eventi della tabella di puntatori
+engineered_emitters_rules  rule-after          cancellazioni dette dopo la rimozione
+engineered_emitters_rules  rule-copy           copie, assegnazioni e spostamenti
+engineered_emitters_rules  rule-rebuilt        Rebuilt in ogni lista, fine del silenzio
 
 # the capabilities of the structures, their queries and opt-ins, beyond
 # the book

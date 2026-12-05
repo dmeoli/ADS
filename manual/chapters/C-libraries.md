@@ -407,7 +407,9 @@ $\Theta( n + m )$ time.
 Conversely, `StaticDigraphView` is a digraph of abLEMON over a
 `StaticGraph`, on which the second example runs the `Preflow` of abLEMON.
 Then a `LemonTap` of `Observers.h` passes the insertions and the erasures
-of the arcs of a `ListDigraph` to an observer of ADS.
+of the arcs of a `ListDigraph` to an observer of ADS; an erasure is told
+before the arc goes, since LEMON calls the observers of a graph then, which
+is the one exception to the rule of [§1.13](01-introduction.md#sec-1-13).
 
 ```cpp
 // with LEMON

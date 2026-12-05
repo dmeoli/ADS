@@ -56,7 +56,8 @@
  * when \f$ c \f$ is not positive and freeing it otherwise, and tells the
  * change, if the cost is not already \f$ c \f$, as the event
  * `Changed< Value , int , C >` of `Modification.h` (the type
- * `CellChanged`, with the cell and its two costs), through the subject
+ * `CellChanged`, with the cell and its two costs), and `Rebuilt` after an
+ * assignment and at the end of a mute, through the subject
  * policy `Policy`: `NoObservers` by default, with which the change compiles
  * to the code of the grid alone, and `Static< O... >`, `Dynamic<>` or
  * `Both< ... >` otherwise, as for `ObservedGraph` [see `Observable.h`],
@@ -184,8 +185,9 @@ class GridGraph
  using Cost = C;    ///< the type of the costs of the cells
  /// the event of a change of the cost of a cell, the cell its handle
  using CellChanged = mod::Changed< mod::Value , int , C >;
- /// the events
- using modifications = mod::list< CellChanged >;
+ /// the events: a change of the cost of a cell, and the grid rebuilt (by
+ /// an assignment, or at the end of a mute)
+ using modifications = mod::list< CellChanged , mod::Rebuilt >;
  /// the subject
  using Subject = typename Policy::template bind< modifications >;
  /// the channel of a batch, open while it lives [see batch()]
@@ -453,7 +455,8 @@ class GridGraph
  int f_atmin = 0;          ///< the number of free cells of cost f_min
  C f_min = C( 1 );         ///< the least cost of a free cell
  bool f_directed = false;  ///< whether two free cells cost differently
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications >
+   f_sub;  ///< the observers
 
  };  // end( class GridGraph )
 

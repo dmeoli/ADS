@@ -164,8 +164,9 @@ void WorkingSetHeap< K , P , A >::erase( int id )
    if constexpr( Subject::dynamic )
     eraseCold( id );
    else {
-    f_sub.emit( Era{ id , f_N[ std::size_t( id ) ].key } );  // before
+    const Era e{ id , f_N[ std::size_t( id ) ].key };
     erasePlain( id );
+    f_sub.emit( e );
     f_sub.audit( *this );
     }
    return;
@@ -208,9 +209,8 @@ WorkingSetHeap< K , P , A >::pop( void )
    if constexpr( Subject::dynamic )
     return( popCold() );
    else {
-    const Entry e = top();
-    f_sub.emit( Era{ e.id , e.key } );  // before the removal
-    popPlain();
+    const Entry e = popPlain();
+    f_sub.emit( Era{ e.id , e.key } );
     f_sub.audit( *this );
     return( e );
     }
@@ -417,8 +417,9 @@ void WorkingSetHeap< K , P , A >::increaseCold( int id , const K & k )
 template< class K , class P , class A >
 void WorkingSetHeap< K , P , A >::eraseCold( int id )
 {
- f_sub.emit( Era{ id , f_N[ std::size_t( id ) ].key } );  // before
+ const Era e{ id , f_N[ std::size_t( id ) ].key };
  erasePlain( id );
+ f_sub.emit( e );
  f_sub.audit( *this );
  ADS_INVARIANT( ordered() );
  }
@@ -427,9 +428,8 @@ template< class K , class P , class A >
 typename WorkingSetHeap< K , P , A >::Entry
 WorkingSetHeap< K , P , A >::popCold( void )
 {
- const Entry e = top();
- f_sub.emit( Era{ e.id , e.key } );  // before the removal
- popPlain();
+ const Entry e = popPlain();
+ f_sub.emit( Era{ e.id , e.key } );
  f_sub.audit( *this );
  ADS_INVARIANT( ordered() );
  return( e );

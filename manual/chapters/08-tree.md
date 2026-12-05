@@ -6547,7 +6547,7 @@ The tree sends its changes from inside its mutators, by the events
 itself), `Cleared` and `Rebuilt`, which its type lists as `modifications`.
 Thus, `insert()` sends `Inserted` when the key is new and `Assigned`, with
 the old and the new value, when it is there, while `remove()` sends `Erased`
-before the removal (if the key is there) and `clear()` sends `Cleared` if
+after the removal (if the key is there) and `clear()` sends `Cleared` if
 the tree was not empty. The operations of `Joinable` take the nodes out of
 the trees they read and put the result back, by the functions `take()` and
 `put()` of the adaptor. Hence, the observers of a tree whose nodes are taken
@@ -6584,8 +6584,8 @@ and `clear()` leads to the empty set, as `Cleared` does. An operation of
 `Cleared` states, and then possibly puts back a root, after which anything
 may have changed, as `Rebuilt` states. A swap may change both sets, and
 both trees get `Rebuilt`. Since an event is sent when the tree is in the
-state that it describes (an erasure before the removal, with the state
-after it), the events of a sequence of operations compose, and Lemma
+state after the change that it describes, the events of a sequence of
+operations compose, and Lemma
 [1.15](01-introduction.md#lem-1-15) gives the claim for a batch. $\square$
 
 An augmentation may declare its algebra by static members, which refine the

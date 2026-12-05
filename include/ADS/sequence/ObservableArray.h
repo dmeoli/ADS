@@ -9,7 +9,7 @@
  * is its index, which is also the key of its insertion and erasure: `set(
  * i , v )` and `add( i , d )` send `Assigned` with the value before and the
  * value after (after the write), `push_back()` sends `Inserted` (after it),
- * `pop_back()` sends `Erased` with the last value (before it), `erase_bulk(
+ * `pop_back()` sends `Erased` with the last value (after it), `erase_bulk(
  * I )` sends `BulkErased` with the indices \f$ I \f$ it erases, those before
  * the erasure (after it), `clear()` sends `Cleared` and `assign()` sends
  * `Rebuilt` (after them). An index of the positions of the values [see
@@ -205,7 +205,7 @@ class ObservableArray
   f_a.push_back( v );
   }
 
- /// the last value removed, and `Erased` before
+ /// the last value removed, and `Erased` after
  /// \pre the array is not empty
  void pop_back( void ) {
   ADS_PRE( ! f_a.empty() );
@@ -292,8 +292,10 @@ class ObservableArray
  /// pop_back() when someone listens, out of the hot code
  ADS_COLD_PATH void popCold( void ) { popTold(); }
 
- std::vector< T > f_a;                 ///< the values
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ std::vector< T > f_a;  ///< the values
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , ObservableArray >
+   f_sub;  ///< the observers
 
  };  // end( class ObservableArray )
 

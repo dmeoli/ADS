@@ -60,8 +60,8 @@
  * The heap tells its changes through the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the code of the plain heap: `Inserted` by `push()`, after
- * it, and `Erased` by `pop()`, before the removal, and by `extractBelow()`
- * and `extract()`, as each item is extracted, both with the item as the
+ * it, and `Erased` by `pop()`, after the removal, and by `extractBelow()`
+ * and `extract()`, after the extraction, both with the item as the
  * handle and its key; `Cleared` after `clear()`, and `Rebuilt` at the end
  * of a mute. A heap has no handles, and the same item may be in it several
  * times (the lazy decrease of section 10.1, an item pushed again when its
@@ -444,7 +444,8 @@ class RadixHeap
  U f_floor = 0;           ///< the largest key extracted or read
  unsigned f_cur = 0;      ///< the bucket of the top, if pulled
  std::size_t f_size = 0;  ///< the number of items
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , RadixHeap >
+   f_sub;  ///< the observers
 
  static std::array< U , NB > fill_max( void ) {
   std::array< U , NB > a;
