@@ -4374,7 +4374,8 @@ alone, and the constant `kind` gives which of three ways is taken. When
 `std::atomic< V >` is always free of locks (`incumbent_kind::atomic`), a
 read is a relaxed load, and an offer of $v$ with no payload is a loop of
 compare-and-swap from a relaxed load, which returns as soon as $v$ is not
-better than the value read. When V is trivially copyable but its atomic would take a lock
+better than the value read. When V is trivially copyable but its atomic
+would take a lock
 (`incumbent_kind::seqlock`, e.g., a bound of 16 bytes), the value is the
 seqlock of the bounds of [§24.11](24-concurrent.md#sec-24-11) (cf. [Remark
 24.2](24-concurrent.md#rem-24-2)), which assumes one writer. The offers that
@@ -4543,7 +4544,8 @@ line of its own, and one more handle, of index $p$, through which `seed()`
 time, before, during or after the run. Its `pushAll()` takes one lock for
 the batch on a `MultiQueue`, whose handles push a batch into one of their
 queues, and inserts the pairs one by one into a `LockFreePriorityQueue`,
-which has no push of a batch. Their pairs are shared: `minBound( w )` and `drain( w , f
+which has no push of a batch. Their pairs are shared: `minBound( w )` and
+`drain( w , f
 )` concern the queue as a whole and any worker may call them, and a pop
 returns nothing when the queue looks empty at that moment. The scheme then
 decides by a counter of its own whether the search is over, as the test

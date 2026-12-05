@@ -40,7 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   may call at any time; `StealingFrontier` models them by the members it
   gains (`Key`, `Item`, `bounded`, `minBound( w )` without bounds, `size(
   w )`, `empty( w )`, `pushAll()`, which publishes the least bound once,
-  and `seed()`, into the queue of the worker 0 while no worker runs), `StealablePriorityQueue::minKey()` and
+  and `seed()`, into the queue of the worker 0 while no worker runs),
+  `StealablePriorityQueue::minKey()` and
   `MultiQueue::minKey()` are added, and `detail::PublishedValue` moves to
   `concurrent/impl/PublishedValue.tpp`, with no interface changed; the
   test `work-pool` of `engineered_runtime`, which runs one search on the
