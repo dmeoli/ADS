@@ -950,9 +950,8 @@ than ParlayLib by 1.6 to 3.9 times. Against IPS4o they are on a par on
 times slower on strings (0.89, 0.38 to 0.94). The stable sorts are 1.7 to
 5.9 times faster than those of ParlayLib, `std::execution` and the parallel
 mode. Furthermore, the parallel `multiwayMerge()` is 1.5 to 1.6 times faster
-than those of tlx and libstdc++, the LCP array 1.9 times faster than that of
-ParlayLib, and the connected components 1.9 times faster than Afforest of
-the GAP benchmark suite. In addition, the prefix sums are 1.2 to 1.4 times
+than those of tlx and libstdc++, and the LCP array 1.9 times faster than
+that of ParlayLib. In addition, the prefix sums are 1.2 to 1.4 times
 faster than those of OpenMP, ParlayLib and oneTBB, since they read the input
 once. The parallel builds of the wavelet matrix and of the Huffman wavelet
 tree are 40 and 9 times faster than the sequential ones of sdsl. Also,

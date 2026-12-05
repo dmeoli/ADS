@@ -566,6 +566,54 @@ ADS_TEST( "channels" )
  CHECK( mesh.drain( 0 , []( Msg && ) { } ) == 0 );
  }
 
+// the lanes of InboxChannels made only by the first push of a thread into
+// an inbox: none before any push, one per inbox reached by one thread, and
+// on a ring of p workers, each sending to the next one only, at least one
+// and at most the threads of the pool in each inbox, with all the batches
+// received; the precondition of lanes()
+ADS_TEST( "channels-inbox-lazy" )
+{
+ const std::vector< Msg > one( 1 );
+ const std::span< const Msg > m( one );
+ {
+  InboxChannels< Msg > c( 4 );
+  for( std::size_t i = 0 ; i < 4 ; ++i )
+   CHECK( c.lanes( i ) == 0 );
+  CHECK( c.tryPush( 0 , 2 , m ) == 1 );
+  CHECK( c.tryPush( 1 , 2 , m ) == 1 );  // the same thread, the same lane
+  CHECK( ( c.lanes( 0 ) == 0 ) && ( c.lanes( 1 ) == 0 ) );
+  CHECK( ( c.lanes( 2 ) == 1 ) && ( c.lanes( 3 ) == 0 ) );
+  CHECK( c.drain( 2 , []( Msg && ) { } ) == 2 );
+  CHECK( c.lanes( 2 ) == 1 );  // a lane lives as long as its inbox
+  CHECK_THROWS( ( void )c.lanes( 4 ) , contract_violation );
+  }
+ for( const std::size_t p : { 2 , 3 , 6 } ) {
+  InboxChannels< Msg > c( p );
+  const std::size_t N =
+    ADS::test::scaled( std::size_t( 2000 ) , std::size_t( 200 ) );
+  std::vector< std::uint64_t > got( p , 0 );
+  ThreadPool pool( p );
+  pool.run( p , [ & ]( std::size_t me ) {
+   const std::size_t to = ( me + 1 ) % p;
+   for( std::size_t k = 0 ; k < N ; ++k ) {
+    const Msg x{ std::uint32_t( me ) , std::uint32_t( to ) , k };
+    while( c.tryPush( me , to , std::span< const Msg >( &x , 1 ) ) == 0 ) {
+     }
+    c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } );
+    }
+   const auto end =
+     std::chrono::steady_clock::now() + std::chrono::seconds( 20 );
+   while( ( got[ me ] < N ) && ( std::chrono::steady_clock::now() < end ) )
+    if( c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } ) == 0 )
+     std::this_thread::yield();
+   } );
+  for( std::size_t i = 0 ; i < p ; ++i ) {
+   CHECK( got[ i ] == N );
+   CHECK( ( c.lanes( i ) >= 1 ) && ( c.lanes( i ) <= p ) );
+   }
+  }
+ }
+
 // the 12 preconditions of the 4 families, and the capacity of the queues
 // of the mesh, a power of 2 of at least 2
 ADS_TEST( "channels-contracts" )

@@ -942,7 +942,7 @@ jobs:
   # once, on rows of equal lengths and from a power law, with the products
   # by whole rows and on the merge path; and the queues between threads of
   # bench/concurrent.cpp run once on small sizes by the makefile, against
-  # moodycamel at a fixed commit
+  # moodycamel at a fixed commit, the inbox of 2 producers among them
   bench-parallel:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -1078,6 +1078,15 @@ jobs:
                    'ADS::MPSCQueue'; do
             test "$(awk -F'\t' -v w="$w" '$1 == "mpsc" && $4 == w' \
                     queues.tsv | wc -l)" -eq 2
+          done
+          ADS_BENCH_PRODUCERS=2 build-make/bench-concurrent -r 1 10000 \
+              | tee producers.tsv
+          for w in 'ADS::MPSCInbox' 'moodycamel::ConcurrentQueue' \
+                   'moodycamel::ConcurrentQueue tokens' 'ADS::MPSCQueue' \
+                   'boost::lockfree::queue'; do
+            test "$(awk -F'\t' -v w="$w" '$1 == "mpsc producers" &&
+                    $2 == "throughput k=2" && $4 == w' producers.tsv |
+                    wc -l)" -eq 1
           done
 
   # the succinct benchmark by the makefile, on sdsl-lite, sux and pasta at

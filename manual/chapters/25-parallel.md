@@ -1638,8 +1638,13 @@ places, padding included, that of the nonzeros; on the merge path a carry is
 the $C$ sums of the chunk where a part stops, added to the rows of its lanes.
 
 Of course, the merge path pays off only on skewed matrices, since on rows of
-nearly equal lengths the two partitions differ by at most a row per part. We
-therefore keep the bitwise result as the default, and we leave the choice to
+nearly equal lengths the two partitions differ by at most a row per part, and
+on many threads, since the parts shrink as $B$ grows while the term $\ell$ of
+the lemma does not; e.g., rows whose lengths follow a power law, multiplied on
+all the cores of a socket. It gives up, however, the bitwise equality with the
+sequential product. We therefore keep `SpmvSplit::rows` as the default, so that
+a program obtains the same vector on any number of threads, and a program that
+passes `SpmvSplit::merge` opts out of that guarantee; the choice is measured by
 the case `spmv` of the benchmark `parallel`. It multiplies matrices whose rows
 have uniform lengths and lengths from a power law, by whole rows and on the
 merge path, against Eigen and the loops by rows of ParlayLib and oneTBB; its
@@ -2767,7 +2772,7 @@ whether a push may refuse messages, and the memory for $p$ workers.
 | Family | Push | Drain | Bounded | Memory |
 |---|---|---|---|---|
 | `LockedChannels` | a lock, $k$ copies, a store of the size | a load of the size; if not 0, a lock and a swap of two vectors, then $k$ calls | no | the messages |
-| `InboxChannels` | a vector of $k$ copies, one place of the lane of the thread, one store of its count | the lanes of the senders in turn, a load of the count each, $k$ calls | no | the messages, a vector per batch, a lane per sending thread |
+| `InboxChannels` | a vector of $k$ copies, one place of the lane of the thread, one store of its count | the lanes of the senders in turn, a load of the count each, $k$ calls | no | the messages, a vector per batch, a lane per pair of a sending thread and an inbox that communicated |
 | `LaneChannels` | $k$ stores with release, no read-modify-write | the $p$ lanes in turn, a read of the count per block, $k$ calls | no | $p^2$ lanes of blocks |
 | `MeshChannels` | $k$ copies, one store of a tail | the $p$ queues of the worker, a load of a tail and a store of a head each, $k$ calls | yes, $c$ per pair | $p^2 c$ places |
 
@@ -2871,7 +2876,20 @@ the messages are handled outside the lock. Instead, `InboxChannels` (an
 `MPSCInbox`, [§24.4](24-concurrent.md#sec-24-4)) makes the push of a batch
 wait-free in the common case, one store of a count whatever $k$ in the lane
 that the inbox keeps for the sending thread, at the price of a vector per
-batch, and its drain reads the count of each lane that ever sent to it.
+batch, and its drain reads the count of each lane that ever sent to it. A lane
+and its first block are made only at the first push of a thread into an inbox,
+and `lanes( me )` counts those of the inbox of `me`. Hence, if $\ell$ pairs of
+a sending thread and an inbox have communicated, the channels take $2^{11} p +
+\ell ( 384 + 16 + 64 s )$ bytes on a machine of 64 bits, besides a few lines
+per inbox, the batches and the blocks of a backlog
+([§24.4](24-concurrent.md#sec-24-4)). Here $s$ is the size of a `std::vector<
+Msg >` (24 bytes in the usual libraries, i.e., 1936 bytes per lane), $2^{11} p$
+the directories of the $p$ inboxes, 384 the three pairs of lines of a lane and
+$16 + 64 s$ its first block; a chunk of $2^{11}$ bytes more is made for each
+256 indices of threads that push into an inbox. The worst case is that of $p$
+workers that all send to all, $\ell = p^2$, e.g., about 8 MB for $p = 64$,
+whereas a sparse pattern (each worker sending to a few others, as in a tree or
+in a ring) pays only for the pairs that it uses.
 Finally, the lanes of `LaneChannels` (an `MPSCQueue` with a lane per sender,
 [§24.3](24-concurrent.md#sec-24-3)) and the mesh of `MeshChannels` give each
 ordered pair of workers a separate queue, as in the farms and in the all-to-all

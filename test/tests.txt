@@ -522,6 +522,7 @@ engineered  concurrent-flat-table-words parole di 64 bit, CAS di 16 byte
 engineered  concurrent-flat-table-epochs clear() in O(1) per epoche, più thread
 engineered  concurrent-flat-table-find-key findKey(), la chiave tenuta, più thread
 engineered  concurrent-flat-table-inserter sessioni di inserimento, più thread
+engineered  concurrent-flat-table-observers fasi e BulkInserted, più thread
 engineered  single-writer-flat-table tabella di un solo scrittore, un thread
 engineered  single-writer-flat-table-threads un solo scrittore e più lettori
 engineered  concurrent-btree-map  B+-albero concorrente, su un thread
@@ -1996,6 +1997,7 @@ engineered_runtime  run-caller           il lavoratore che gira sul chiamante
 engineered_runtime  fastflow-loops       i due loop di FastFlow, bulk e run
 engineered_runtime  fastflow-bulk-sizes  bulk di FastFlow, meno indici che lavoratori
 engineered_runtime  channels             canali fra lavoratori, ogni famiglia
+engineered_runtime  channels-inbox-lazy  corsie create al primo invio
 engineered_runtime  channels-contracts   le 12 precondizioni delle famiglie
 engineered_runtime  feedback-farm        farm con retroazione, arresto
 engineered_runtime  farm-indices         indici dei lavoratori e del master

@@ -1243,7 +1243,15 @@ during the last scan of its induction, which saves the pass of ADS that reads
 the text at the places of the suffix array; the suffix array and the LCP array
 of ADS are not delegated, since they need no such pass, and the indexes of
 [§21.11](21-compression.md#sec-21-11), which have their own representations,
-are not delegated either.
+are not delegated either. This is the rule that the whole library follows:
+ADS keeps its own code where it is at least as fast as the best library at
+hand, or where the modifications and the observers need it, and it hands the
+rest over to that library behind its own interface. The transform falls in
+the second case, since libsais spares a pass on the text that ADS has to make,
+and it needs no modification nor observer; the suffix array and the LCP array
+fall in the first. The option stays off by default, so that a build needs no
+library beyond the standard one, and without it `bwt()` runs the code that
+[§21.10](21-compression.md#sec-21-10) describes.
 
 ## C.22 Python {#sec-C-22}
 

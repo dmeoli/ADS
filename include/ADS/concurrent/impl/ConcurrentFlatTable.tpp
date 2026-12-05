@@ -57,10 +57,11 @@ ADS_ABI_BEGIN
 
 /*------------------------------- THE WORDS --------------------------------*/
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 template< class X >
-std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C >::bits( const X & x ,
-							   std::size_t at )
+std::uint64_t
+ConcurrentFlatTable< K , V , H , Eq , C , P >::bits( const X & x ,
+						     std::size_t at )
 {
  std::uint64_t w = 0;
  std::memcpy( reinterpret_cast< unsigned char * >( &w ) + at , &x ,
@@ -68,9 +69,10 @@ std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C >::bits( const X & x ,
  return( w );
  }
 
-template< class K , class V , class H , class Eq , class C >
-std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C >::pack( const K & k ,
-							   const V & v )
+template< class K , class V , class H , class Eq , class C , class P >
+std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C ,
+				   P >::pack( const K & k ,
+							      const V & v )
 {
  if constexpr( valueBytes() == 0 ) {
   ( void )v;
@@ -80,16 +82,16 @@ std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C >::pack( const K & k ,
   return( bits( k , 0 ) | bits( v , sizeof( K ) ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
-K ConcurrentFlatTable< K , V , H , Eq , C >::keyOf( std::uint64_t w )
+template< class K , class V , class H , class Eq , class C , class P >
+K ConcurrentFlatTable< K , V , H , Eq , C , P >::keyOf( std::uint64_t w )
 {
  K k;
  std::memcpy( &k , &w , sizeof( K ) );
  return( k );
  }
 
-template< class K , class V , class H , class Eq , class C >
-V ConcurrentFlatTable< K , V , H , Eq , C >::valueOf( std::uint64_t w )
+template< class K , class V , class H , class Eq , class C , class P >
+V ConcurrentFlatTable< K , V , H , Eq , C , P >::valueOf( std::uint64_t w )
 {
  if constexpr( valueBytes() == 0 ) {
   ( void )w;
@@ -104,16 +106,16 @@ V ConcurrentFlatTable< K , V , H , Eq , C >::valueOf( std::uint64_t w )
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
-V ConcurrentFlatTable< K , V , H , Eq , C >::inValue( std::uint64_t w )
+template< class K , class V , class H , class Eq , class C , class P >
+V ConcurrentFlatTable< K , V , H , Eq , C , P >::inValue( std::uint64_t w )
 {
  V v;
  std::memcpy( &v , &w , sizeof( V ) );
  return( v );
  }
 
-template< class K , class V , class H , class Eq , class C >
-bool ConcurrentFlatTable< K , V , H , Eq , C >::cas16(
+template< class K , class V , class H , class Eq , class C , class P >
+bool ConcurrentFlatTable< K , V , H , Eq , C , P >::cas16(
   std::atomic< std::uint64_t > * p , std::uint64_t & k0 , std::uint64_t & v0 ,
   std::uint64_t k1 , std::uint64_t v1 )
 {
@@ -142,15 +144,15 @@ bool ConcurrentFlatTable< K , V , H , Eq , C >::cas16(
 #endif
  }
 
-template< class K , class V , class H , class Eq , class C >
-std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C >::mark( void )
+template< class K , class V , class H , class Eq , class C , class P >
+std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C , P >::mark( void )
 {
  // a byte 1 in the place of the first byte of the key, which is 0
  return( bits( static_cast< unsigned char >( 1 ) , 0 ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
-bool ConcurrentFlatTable< K , V , H , Eq , C >::zeroKey( const K & k )
+template< class K , class V , class H , class Eq , class C , class P >
+bool ConcurrentFlatTable< K , V , H , Eq , C , P >::zeroKey( const K & k )
 {
  if constexpr( packed || inlined )
   return( bits( k , 0 ) == 0 );
@@ -160,24 +162,27 @@ bool ConcurrentFlatTable< K , V , H , Eq , C >::zeroKey( const K & k )
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
-std::size_t ConcurrentFlatTable< K , V , H , Eq , C >::home( std::uint64_t h ,
-							 const Table & T )
+template< class K , class V , class H , class Eq , class C , class P >
+std::size_t ConcurrentFlatTable< K , V , H , Eq , C ,
+				 P >::home( std::uint64_t h ,
+							    const Table & T )
 {
  return( std::size_t( h >> ( 64 - T.lg ) ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
-std::uint8_t ConcurrentFlatTable< K , V , H , Eq , C >::tag( std::uint64_t h )
+template< class K , class V , class H , class Eq , class C , class P >
+std::uint8_t ConcurrentFlatTable< K , V , H , Eq , C ,
+				  P >::tag( std::uint64_t h )
 {
  // bits other than the top ones, which give the place
  return( std::uint8_t( 0x80 | ( ( h >> 24 ) & 0x7F ) ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 std::uint8_t
-ConcurrentFlatTable< K , V , H , Eq , C >::tagged( Table & T , std::size_t i ,
-					       std::uint64_t w ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::tagged( Table & T ,
+						       std::size_t i ,
+						  std::uint64_t w ) const
 {
  if constexpr( ! kTagged ) {
   ( void )T;
@@ -191,10 +196,11 @@ ConcurrentFlatTable< K , V , H , Eq , C >::tagged( Table & T , std::size_t i ,
  return( t != 0 ? t : tagWith( T , i , hashOf( w ) ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 std::uint8_t
-ConcurrentFlatTable< K , V , H , Eq , C >::tagWith( Table & T , std::size_t i ,
-						std::uint64_t h ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::tagWith( Table & T ,
+							std::size_t i ,
+						   std::uint64_t h ) const
 {
  // the same value whoever writes it, after the word, with release: a
  // tag read with acquire shows the word it tags
@@ -215,18 +221,18 @@ ConcurrentFlatTable< K , V , H , Eq , C >::tagWith( Table & T , std::size_t i ,
  return( u );
  }
 
-template< class K , class V , class H , class Eq , class C >
-std::uint64_t ConcurrentFlatTable< K , V , H , Eq ,
-				   C >::print( std::uint64_t h )
+template< class K , class V , class H , class Eq , class C , class P >
+std::uint64_t
+ConcurrentFlatTable< K , V , H , Eq , C , P >::print( std::uint64_t h )
 {
  // the low bits, independent of the top ones that give the place
  return( h & 0xFFFFFF );
  }
 
-template< class K , class V , class H , class Eq , class C >
-bool ConcurrentFlatTable< K , V , H , Eq , C >::mayHold( std::uint64_t w ,
-						     std::uint64_t kb ,
-						     std::uint64_t h )
+template< class K , class V , class H , class Eq , class C , class P >
+bool ConcurrentFlatTable< K , V , H , Eq , C , P >::mayHold( std::uint64_t w ,
+							std::uint64_t kb ,
+							std::uint64_t h )
 {
  if constexpr( kExact ) {
   ( void )h;
@@ -238,8 +244,9 @@ bool ConcurrentFlatTable< K , V , H , Eq , C >::mayHold( std::uint64_t w ,
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::node( std::uint64_t i ) const
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C ,
+			  P >::node( std::uint64_t i ) const
   -> Node *
 {
  // the segment j holds the nodes from 2^12 ( 2^j - 1 ), 2^( 12 + j ) of
@@ -249,10 +256,10 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::node( std::uint64_t i ) const
  return( f_seg[ j ].load( std::memory_order_acquire ) + ( i - base ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
-bool ConcurrentFlatTable< K , V , H , Eq , C >::holds( std::uint64_t w ,
-						   const K & k ,
-						   std::uint64_t h ) const
+template< class K , class V , class H , class Eq , class C , class P >
+bool ConcurrentFlatTable< K , V , H , Eq , C , P >::holds( std::uint64_t w ,
+						      const K & k ,
+						      std::uint64_t h ) const
 {
  if constexpr( packed || inlined ) {
   ( void )h;
@@ -266,9 +273,9 @@ bool ConcurrentFlatTable< K , V , H , Eq , C >::holds( std::uint64_t w ,
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 std::uint64_t
-ConcurrentFlatTable< K , V , H , Eq , C >::hashOf( std::uint64_t w ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::hashOf( std::uint64_t w ) const
 {
  if constexpr( packed || inlined )
   return( hash( keyOf( w ) ) );
@@ -278,8 +285,8 @@ ConcurrentFlatTable< K , V , H , Eq , C >::hashOf( std::uint64_t w ) const
 
 /*------------------------------- THE VECTORS ------------------------------*/
 
-template< class K , class V , class H , class Eq , class C >
-ConcurrentFlatTable< K , V , H , Eq , C >::Table::Table( int l , Stamp e )
+template< class K , class V , class H , class Eq , class C , class P >
+ConcurrentFlatTable< K , V , H , Eq , C , P >::Table::Table( int l , Stamp e )
     : lg( l ) ,
       W( HugePageAllocator< std::atomic< std::uint64_t > >().allocate(
 		 kWords << l ) ) ,
@@ -315,8 +322,8 @@ ConcurrentFlatTable< K , V , H , Eq , C >::Table::Table( int l , Stamp e )
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
-ConcurrentFlatTable< K , V , H , Eq , C >::Table::~Table()
+template< class K , class V , class H , class Eq , class C , class P >
+ConcurrentFlatTable< K , V , H , Eq , C , P >::Table::~Table()
 {
  if constexpr( epochs )
   delete[] E;
@@ -330,14 +337,35 @@ ConcurrentFlatTable< K , V , H , Eq , C >::Table::~Table()
    W , kWords * places() );
  }
 
-template< class K , class V , class H , class Eq , class C >
-ConcurrentFlatTable< K , V , H , Eq , C >::ConcurrentFlatTable( std::size_t n ,
-								H h ,
-							    Eq eq )
+template< class K , class V , class H , class Eq , class C , class P >
+ConcurrentFlatTable< K , V , H , Eq , C ,
+		     P >::ConcurrentFlatTable( std::size_t n ,
+							       H h , Eq eq )
     : f_S( std::make_unique< Stripe[] >( kStripes ) ) ,
       f_id( detail::flatTableIds.fetch_add( 1 , std::memory_order_relaxed ) +
 	    1 ) ,
       f_h( h ) , f_eq( eq )
+{
+ start( n );
+ }
+
+template< class K , class V , class H , class Eq , class C , class P >
+template< class... O >
+ requires( sizeof...( O ) > 0 )
+ConcurrentFlatTable< K , V , H , Eq , C ,
+		     P >::ConcurrentFlatTable( std::size_t n ,
+							       H h , Eq eq ,
+							       O &... o )
+    : f_S( std::make_unique< Stripe[] >( kStripes ) ) ,
+      f_id( detail::flatTableIds.fetch_add( 1 , std::memory_order_relaxed ) +
+	    1 ) ,
+      f_h( h ) , f_eq( eq ) , f_sub( o... )
+{
+ start( n );
+ }
+
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::start( std::size_t n )
 {
  for( auto & s : f_seg )
   s.store( nullptr , std::memory_order_relaxed );
@@ -353,8 +381,8 @@ ConcurrentFlatTable< K , V , H , Eq , C >::ConcurrentFlatTable( std::size_t n ,
  nodes( n );
  }
 
-template< class K , class V , class H , class Eq , class C >
-ConcurrentFlatTable< K , V , H , Eq , C >::~ConcurrentFlatTable()
+template< class K , class V , class H , class Eq , class C , class P >
+ConcurrentFlatTable< K , V , H , Eq , C , P >::~ConcurrentFlatTable()
 {
  if constexpr( ! packed && ! inlined ) {
   const Table & T = *f_cur;
@@ -369,9 +397,9 @@ ConcurrentFlatTable< K , V , H , Eq , C >::~ConcurrentFlatTable()
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 std::uint64_t
-ConcurrentFlatTable< K , V , H , Eq , C >::hash( const K & k ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::hash( const K & k ) const
 {
  if constexpr( detail::kAvalanching64< H , K > )
   return( detail::hash64( f_h , k ) );
@@ -381,15 +409,16 @@ ConcurrentFlatTable< K , V , H , Eq , C >::hash( const K & k ) const
 
 /*------------------------------- THE NODES --------------------------------*/
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::slabs( void ) -> Slab *
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C , P >::slabs( void ) -> Slab *
 {
  thread_local Slab s[ 4 ];
  return( s );
  }
 
-template< class K , class V , class H , class Eq , class C >
-void ConcurrentFlatTable< K , V , H , Eq , C >::segment( int j , bool touch )
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::segment( int j ,
+							     bool touch )
 {
  // on huge pages when large, so that the nodes are faulted in 2 MB at a
  // time, and faulted at once if asked; the thread that loses the race
@@ -406,8 +435,8 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::segment( int j , bool touch )
   HugePageAllocator< Node >().deallocate( p , m );
  }
 
-template< class K , class V , class H , class Eq , class C >
-std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C >::claim( void )
+template< class K , class V , class H , class Eq , class C , class P >
+std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C , P >::claim( void )
 {
  const std::uint64_t id = f_id.load( std::memory_order_relaxed );
  Slab * S = slabs();
@@ -438,8 +467,8 @@ std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C >::claim( void )
  return( b );
  }
 
-template< class K , class V , class H , class Eq , class C >
-void ConcurrentFlatTable< K , V , H , Eq , C >::consume( std::uint64_t i )
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::consume( std::uint64_t i )
 {
  const std::uint64_t id = f_id.load( std::memory_order_relaxed );
  Slab * S = slabs();
@@ -452,17 +481,18 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::consume( std::uint64_t i )
 
 /*------------------------------- THE GROWTH -------------------------------*/
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq ,
-			  C >::stripe( void ) const -> Stripe &
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C , P >::stripe( void ) const
+  -> Stripe &
 {
  thread_local const unsigned t =
    detail::flatThreadIds.fetch_add( 1 , std::memory_order_relaxed );
  return( f_S[ t % kStripes ] );
  }
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::enter( Stripe & s ) -> Table *
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C ,
+			  P >::enter( Stripe & s ) -> Table *
 {
  // the protocol of Dekker: the counter raised, then the flag read, both
  // sequentially consistent, against the flag raised, then the counters
@@ -476,8 +506,9 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::enter( Stripe & s ) -> Table *
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
-void ConcurrentFlatTable< K , V , H , Eq , C >::copy( Table & T , Table & N )
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::copy( Table & T ,
+							  Table & N )
 {
  const std::size_t m = N.places() - 1;
  for( ; ; ) {
@@ -511,8 +542,8 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::copy( Table & T , Table & N )
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
-void ConcurrentFlatTable< K , V , H , Eq , C >::help( void )
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::help( void )
 {
  // the copy of the vector in use, once its next one is published; the
  // vectors replaced stay, so that a stale one has all its blocks claimed
@@ -528,8 +559,8 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::help( void )
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
-void ConcurrentFlatTable< K , V , H , Eq , C >::grow( Table * T , int lg )
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::grow( Table * T , int lg )
 {
  bool e = false;
  if( ! f_grow.compare_exchange_strong( e , true ,
@@ -570,8 +601,8 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::grow( Table * T , int lg )
  f_grow.store( false , std::memory_order_release );
  }
 
-template< class K , class V , class H , class Eq , class C >
-std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C >::period( int lg )
+template< class K , class V , class H , class Eq , class C , class P >
+std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C , P >::period( int lg )
 {
  // a sum of the 64 counters misses on up to 64 lines: once per 1024
  // insertions of a counter in a large vector, more often in a small one,
@@ -579,8 +610,9 @@ std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C >::period( int lg )
  return( std::uint64_t( 1 ) << std::clamp( lg - 10 , 0 , 10 ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
-std::size_t ConcurrentFlatTable< K , V , H , Eq , C >::counted( void ) const
+template< class K , class V , class H , class Eq , class C , class P >
+std::size_t ConcurrentFlatTable< K , V , H , Eq , C ,
+				 P >::counted( void ) const
 {
  std::uint64_t n = 0;
  for( int i = 0 ; i < kStripes ; ++i )
@@ -590,9 +622,9 @@ std::size_t ConcurrentFlatTable< K , V , H , Eq , C >::counted( void ) const
 
 /*------------------------------ THE LOOKUPS -------------------------------*/
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::locate( const K & k ,
-						    std::uint64_t h ) const
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C , P >::locate( const K & k ,
+						       std::uint64_t h ) const
   -> const std::atomic< std::uint64_t > *
 {
  ADS_AUDIT( hash( k ) == h );
@@ -678,18 +710,18 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::locate( const K & k ,
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 std::uint64_t
-ConcurrentFlatTable< K , V , H , Eq , C >::lookup( const K & k ,
-					       std::uint64_t h ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::lookup( const K & k ,
+						  std::uint64_t h ) const
 {
  const auto * p = locate( k , h );
  return( p ? p->load( std::memory_order_acquire ) : 0 );
  }
 
-template< class K , class V , class H , class Eq , class C >
-void ConcurrentFlatTable< K , V , H , Eq ,
-			  C >::prefetch( std::uint64_t h ) const
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::prefetch(
+  std::uint64_t h ) const
 {
  const Table * T = f_table.load( std::memory_order_acquire );
  const std::size_t i = home( h , *T );
@@ -698,10 +730,10 @@ void ConcurrentFlatTable< K , V , H , Eq ,
  detail::prefetch( T->W + kWords * i );
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 std::optional< V >
-ConcurrentFlatTable< K , V , H , Eq , C >::find( const K & k ,
-					     std::uint64_t h ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::find( const K & k ,
+						std::uint64_t h ) const
 {
  if constexpr( inlined ) {
   const auto * p = locate( k , h );
@@ -720,17 +752,17 @@ ConcurrentFlatTable< K , V , H , Eq , C >::find( const K & k ,
     node( ( w & ( ( std::uint64_t( 1 ) << kFp ) - 1 ) ) - 1 )->e.value ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 std::optional< V >
-ConcurrentFlatTable< K , V , H , Eq , C >::find( const K & k ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::find( const K & k ) const
 {
  return( find( k , hash( k ) ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 std::optional< K >
-ConcurrentFlatTable< K , V , H , Eq , C >::findKey( const K & k ,
-						std::uint64_t h ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::findKey( const K & k ,
+						   std::uint64_t h ) const
 {
  const auto * p = locate( k , h );
  if( ! p )
@@ -745,29 +777,30 @@ ConcurrentFlatTable< K , V , H , Eq , C >::findKey( const K & k ,
     node( ( w & ( ( std::uint64_t( 1 ) << kFp ) - 1 ) ) - 1 )->e.key ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 std::optional< K >
-ConcurrentFlatTable< K , V , H , Eq , C >::findKey( const K & k ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::findKey( const K & k ) const
 {
  return( findKey( k , hash( k ) ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
-bool ConcurrentFlatTable< K , V , H , Eq , C >::contains( const K & k ,
-						      std::uint64_t h ) const
+template< class K , class V , class H , class Eq , class C , class P >
+bool ConcurrentFlatTable< K , V , H , Eq , C , P >::contains(
+  const K & k , std::uint64_t h ) const
 {
  return( locate( k , h ) != nullptr );
  }
 
-template< class K , class V , class H , class Eq , class C >
-bool ConcurrentFlatTable< K , V , H , Eq , C >::contains( const K & k ) const
+template< class K , class V , class H , class Eq , class C , class P >
+bool ConcurrentFlatTable< K , V , H , Eq , C ,
+			  P >::contains( const K & k ) const
 {
  return( locate( k , hash( k ) ) != nullptr );
  }
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::entry( const K & k ,
-						   std::uint64_t h ) const
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C , P >::entry( const K & k ,
+						      std::uint64_t h ) const
   -> Entry *
  requires( ! packed && ! inlined )
 {
@@ -779,34 +812,47 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::entry( const K & k ,
 
 /*------------------------------ THE INSERTION -----------------------------*/
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::findOrInsert( const K & k ,
-							  std::uint64_t h ,
-							  const V & v )
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C , P >::findOrInsert( const K & k ,
+							     std::uint64_t h ,
+							     const V & v )
   -> std::pair< Ref , bool >
 {
- if constexpr( inlined )
+ if constexpr( inlined && ! told )
   return( placeInline( k , h , v ) );
+ else if constexpr( inlined ) {
+  const auto r = placeInline( k , h , v );
+  if( r.second )
+   gather( std::span< const K >( &k , 1 ) );
+  return( r );
+  }
  else {
   const auto [ w , in ] = placeWord( k , h , v );
+  if constexpr( told )
+   if( in )
+    gather( std::span< const K >( &k , 1 ) );
   return( std::pair< Ref , bool >( refOf( w ) , in ) );
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 std::pair< K , bool >
-ConcurrentFlatTable< K , V , H , Eq , C >::findOrInsertKey( const K & k ,
-							std::uint64_t h )
+ConcurrentFlatTable< K , V , H , Eq , C , P >::findOrInsertKey( const K & k ,
+							   std::uint64_t h )
  requires( packed && ( valueBytes() == 0 ) )
 {
  const auto [ w , in ] = placeWord( k , h , V{} );
+ if constexpr( told )
+  if( in )
+   gather( std::span< const K >( &k , 1 ) );
  if( zeroKey( k ) )  // its word has the mark
   return( std::pair< K , bool >( k , in ) );
  return( std::pair< K , bool >( keyOf( w ) , in ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::refOf( std::uint64_t w ) const
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C ,
+			  P >::refOf( std::uint64_t w ) const
   -> Ref
  requires( ! inlined )
 {
@@ -816,8 +862,8 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::refOf( std::uint64_t w ) const
   return( node( ( w & ( ( std::uint64_t( 1 ) << kFp ) - 1 ) ) - 1 )->e );
  }
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::probeWord(
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C , P >::probeWord(
   Table & T , const K & k , std::uint64_t h , const V & v , std::uint64_t & w ,
   Node *& nd , std::uint64_t & idx ) -> Probe
 {
@@ -860,8 +906,8 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::probeWord(
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::probeInline(
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C , P >::probeInline(
   Table & T , const K & k , std::uint64_t h , const V & v , V & x ) -> Probe
 {
  const std::uint64_t kb = bits( k , 0 ) , vb = bits( v , 0 );
@@ -889,9 +935,10 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::probeInline(
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
-void ConcurrentFlatTable< K , V , H , Eq , C >::leave( Stripe & s , Table * T ,
-						   std::uint64_t n )
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::leave( Stripe & s ,
+							   Table * T ,
+						      std::uint64_t n )
 {
  // the pairs counted in the read-modify-write that leaves, and summed
  // when the count of the counter passes a multiple of the period
@@ -902,11 +949,11 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::leave( Stripe & s , Table * T ,
   grow( T , T->lg + 1 );
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 std::pair< std::uint64_t , bool >
-ConcurrentFlatTable< K , V , H , Eq , C >::placeWord( const K & k ,
-						      std::uint64_t h ,
-						  const V & v )
+ConcurrentFlatTable< K , V , H , Eq , C , P >::placeWord( const K & k ,
+						     std::uint64_t h ,
+						     const V & v )
 {
  ADS_AUDIT( hash( k ) == h );
  Stripe & s = stripe();
@@ -942,10 +989,10 @@ ConcurrentFlatTable< K , V , H , Eq , C >::placeWord( const K & k ,
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::placeInline( const K & k ,
-							 std::uint64_t h ,
-							 const V & v )
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C , P >::placeInline( const K & k ,
+							    std::uint64_t h ,
+							    const V & v )
   -> std::pair< Ref , bool >
 {
  ADS_AUDIT( hash( k ) == h );
@@ -973,24 +1020,25 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::placeInline( const K & k ,
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::findOrInsert( const K & k ,
-							  const V & v )
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C , P >::findOrInsert( const K & k ,
+							     const V & v )
   -> std::pair< Ref , bool >
 {
  return( findOrInsert( k , hash( k ) , v ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
-bool ConcurrentFlatTable< K , V , H , Eq , C >::insert( const K & k ,
-						    const V & v )
+template< class K , class V , class H , class Eq , class C , class P >
+bool ConcurrentFlatTable< K , V , H , Eq , C , P >::insert( const K & k ,
+						       const V & v )
 {
  return( findOrInsert( k , hash( k ) , v ).second );
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 template< class F >
-bool ConcurrentFlatTable< K , V , H , Eq , C >::update( const K & k , F && f )
+bool ConcurrentFlatTable< K , V , H , Eq , C , P >::update( const K & k ,
+							    F && f )
  requires( packed || inlined )
 {
  const std::uint64_t h = hash( k );
@@ -1042,14 +1090,14 @@ bool ConcurrentFlatTable< K , V , H , Eq , C >::update( const K & k , F && f )
  return( found );
  }
 
-template< class K , class V , class H , class Eq , class C >
-ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::Inserter(
+template< class K , class V , class H , class Eq , class C , class P >
+ConcurrentFlatTable< K , V , H , Eq , C , P >::Inserter::Inserter(
   ConcurrentFlatTable & t )
     : f_t( t ) , f_s( t.stripe() ) , f_T( t.enter( f_s ) )
 { }
 
-template< class K , class V , class H , class Eq , class C >
-ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::~Inserter()
+template< class K , class V , class H , class Eq , class C , class P >
+ConcurrentFlatTable< K , V , H , Eq , C , P >::Inserter::~Inserter()
 {
  // a growth refused for want of memory leaves the table as it is, to the
  // next insertion that counts its pair
@@ -1058,10 +1106,13 @@ ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::~Inserter()
   }
  catch( ... ) {
   }
+ if constexpr( told )  // the keys of the session, to those of the phase
+  if( ! f_keys.empty() )
+   f_t.gather( std::span< const K >( f_keys ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
-void ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::regrow( int lg )
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::Inserter::regrow( int lg )
 {
  Table * T = f_T;
  f_s.w.fetch_add( ( f_n << 16 ) - 1 , std::memory_order_release );
@@ -1076,8 +1127,8 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::regrow( int lg )
  f_T = f_t.enter( f_s );
  }
 
-template< class K , class V , class H , class Eq , class C >
-auto ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::findOrInsert(
+template< class K , class V , class H , class Eq , class C , class P >
+auto ConcurrentFlatTable< K , V , H , Eq , C , P >::Inserter::findOrInsert(
   const K & k , std::uint64_t h , const V & v ) -> std::pair< Ref , bool >
 {
  ADS_AUDIT( f_t.hash( k ) == h );
@@ -1093,6 +1144,12 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::findOrInsert(
   if( 2 * f_t.counted() > f_T->places() )
    regrow( f_T->lg + 1 );
   };
+ // the key kept for the phase, if someone listens
+ auto keep = [ & ]( [[maybe_unused]] const K & x ) {
+  if constexpr( told )
+   if( f_t.f_sub.template live< BulkInserted >() )
+    f_keys.push_back( x );
+  };
  [[maybe_unused]] Node * nd = nullptr;  // the node made, if any
  [[maybe_unused]] std::uint64_t idx = 0;
  for( ; ; ) {
@@ -1100,6 +1157,7 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::findOrInsert(
    V x = v;
    const Probe p = f_t.probeInline( *f_T , k , h , v , x );
    if( p == Probe::inserted ) {
+    keep( k );
     count();
     return( std::pair< Ref , bool >( v , true ) );
     }
@@ -1111,6 +1169,7 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::findOrInsert(
    const Probe p = f_t.probeWord( *f_T , k , h , v , w , nd , idx );
    if( p == Probe::inserted ) {
     std::pair< Ref , bool > r( f_t.refOf( w ) , true );
+    keep( k );
     count();
     return( r );
     }
@@ -1127,26 +1186,28 @@ auto ConcurrentFlatTable< K , V , H , Eq , C >::Inserter::findOrInsert(
 
 /*------------------------------ THE WHOLE -------------------------------- */
 
-template< class K , class V , class H , class Eq , class C >
-std::size_t ConcurrentFlatTable< K , V , H , Eq , C >::size( void ) const
+template< class K , class V , class H , class Eq , class C , class P >
+std::size_t ConcurrentFlatTable< K , V , H , Eq , C , P >::size( void ) const
 {
  return( counted() );
  }
 
-template< class K , class V , class H , class Eq , class C >
-std::size_t ConcurrentFlatTable< K , V , H , Eq , C >::capacity( void ) const
+template< class K , class V , class H , class Eq , class C , class P >
+std::size_t ConcurrentFlatTable< K , V , H , Eq , C ,
+				 P >::capacity( void ) const
 {
  return( f_table.load( std::memory_order_acquire )->places() );
  }
 
-template< class K , class V , class H , class Eq , class C >
-std::size_t ConcurrentFlatTable< K , V , H , Eq , C >::rehashes( void ) const
+template< class K , class V , class H , class Eq , class C , class P >
+std::size_t ConcurrentFlatTable< K , V , H , Eq , C ,
+				 P >::rehashes( void ) const
 {
  return( f_rehashes.load( std::memory_order_relaxed ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
-void ConcurrentFlatTable< K , V , H , Eq , C >::nodes( std::size_t n )
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::nodes( std::size_t n )
 {
  // the segments of the first n nodes and of the reservations of 64 threads
  if constexpr( ! packed && ! inlined ) {
@@ -1160,8 +1221,8 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::nodes( std::size_t n )
   ( void )n;
  }
 
-template< class K , class V , class H , class Eq , class C >
-void ConcurrentFlatTable< K , V , H , Eq , C >::reserve( std::size_t n )
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::reserve( std::size_t n )
 {
  nodes( n );
  const int lg =
@@ -1171,8 +1232,8 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::reserve( std::size_t n )
   grow( T , lg );
  }
 
-template< class K , class V , class H , class Eq , class C >
-void ConcurrentFlatTable< K , V , H , Eq , C >::clear( void )
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::clear( void )
 {
  Table & T = *f_cur;
  if constexpr( epochs ) {
@@ -1215,11 +1276,45 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::clear( void )
 	       1 ,
 	     std::memory_order_relaxed );
  f_old.clear();
+ if constexpr( told )  // the keys of the phase, gone with their pairs
+  f_got.keys.clear();
+ if constexpr( Subject::template listened< mod::Cleared > )
+  if( f_sub.template live< mod::Cleared >() ) {
+   f_sub.emit( mod::Cleared{} );
+   f_sub.audit( *this );
+   }
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::gather(
+  [[maybe_unused]] std::span< const K > k )
+{
+ if constexpr( told )
+  if( f_sub.template live< BulkInserted >() ) {
+   std::lock_guard< std::mutex > g( f_got.m );
+   f_got.keys.insert( f_got.keys.end() , k.begin() , k.end() );
+   }
+ }
+
+template< class K , class V , class H , class Eq , class C , class P >
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::endPhase( void )
+{
+ if constexpr( told ) {
+  std::vector< K > keys;
+  {
+   std::lock_guard< std::mutex > g( f_got.m );
+   keys.swap( f_got.keys );
+   }
+  if( ! keys.empty() && f_sub.template live< BulkInserted >() ) {
+   f_sub.emit( BulkInserted{ std::span< const K >( keys ) } );
+   f_sub.audit( *this );
+   }
+  }
+ }
+
+template< class K , class V , class H , class Eq , class C , class P >
 template< class F >
-void ConcurrentFlatTable< K , V , H , Eq , C >::forEach( F && f ) const
+void ConcurrentFlatTable< K , V , H , Eq , C , P >::forEach( F && f ) const
 {
  if constexpr( packed )
   if( const std::uint64_t x = f_zero[ 0 ].load( std::memory_order_acquire ) )
@@ -1242,10 +1337,10 @@ void ConcurrentFlatTable< K , V , H , Eq , C >::forEach( F && f ) const
    }
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 inline bool
-ConcurrentFlatTable< K , V , H , Eq , C >::live( const Table & T ,
-					     std::size_t g ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::live( const Table & T ,
+						std::size_t g ) const
 {
  if constexpr( epochs )
   return( T.E[ g ].load( std::memory_order_acquire ) == f_epoch );
@@ -1256,10 +1351,10 @@ ConcurrentFlatTable< K , V , H , Eq , C >::live( const Table & T ,
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 inline void
-ConcurrentFlatTable< K , V , H , Eq , C >::renew( Table & T ,
-					      std::size_t g ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::renew( Table & T ,
+						 std::size_t g ) const
 {
  // the group taken by a compare-and-swap of its stamp to the mark, its
  // words (and tags) written 0, then the epoch stored with release, which a
@@ -1290,19 +1385,19 @@ ConcurrentFlatTable< K , V , H , Eq , C >::renew( Table & T ,
   }
  }
 
-template< class K , class V , class H , class Eq , class C >
+template< class K , class V , class H , class Eq , class C , class P >
 inline std::uint64_t
-ConcurrentFlatTable< K , V , H , Eq , C >::wordAt( const Table & T ,
-					       std::size_t i ) const
+ConcurrentFlatTable< K , V , H , Eq , C , P >::wordAt( const Table & T ,
+						  std::size_t i ) const
 {
  if( ! live( T , i >> 3 ) )
   return( 0 );
  return( T.W[ kWords * i ].load( std::memory_order_acquire ) );
  }
 
-template< class K , class V , class H , class Eq , class C >
-bool ConcurrentFlatTable< K , V , H , Eq , C >::reached( const Table & T ,
-						     std::size_t i ) const
+template< class K , class V , class H , class Eq , class C , class P >
+bool ConcurrentFlatTable< K , V , H , Eq , C , P >::reached( const Table & T ,
+							std::size_t i ) const
 {
  const std::size_t m = T.places() - 1;
  const std::uint64_t w = T.W[ kWords * i ].load( std::memory_order_acquire );
@@ -1325,8 +1420,8 @@ bool ConcurrentFlatTable< K , V , H , Eq , C >::reached( const Table & T ,
  return( true );
  }
 
-template< class K , class V , class H , class Eq , class C >
-bool ConcurrentFlatTable< K , V , H , Eq , C >::consistent( void ) const
+template< class K , class V , class H , class Eq , class C , class P >
+bool ConcurrentFlatTable< K , V , H , Eq , C , P >::consistent( void ) const
 {
  const Table & T = *f_table.load( std::memory_order_acquire );
  if( ( &T != f_cur.get() ) || f_grow.load( std::memory_order_acquire ) )

@@ -266,7 +266,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ch17`, `engineered_numeric` and `contract_numeric` on it in the job
   `backends` of the CI, by the makefile and by CMake, at the commits of
   the three that the benchmark `numeric` measures, the README, the theory
-  page of the numeric area and section 17.8 of the manual
+  page of the numeric area and section 17.8 of the manual, which says why
+  the backend is kept (on the odd moduli its arithmetic of Montgomery is
+  faster than that of ADS, and these functions need neither modification
+  nor observer) and why it is off by default (the libraries are seldom
+  installed)
 - `SpmvSplit` of `ParallelNumeric.h`, a last argument of the parallel
   products by a vector of `BasicCsrMatrix` and `SellMatrix`:
   `SpmvSplit::rows`, the default, keeps the parts of whole rows (or chunks)
@@ -829,6 +833,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `std::unordered_map`; the job `bench` of the CI builds and runs
   `bench-positions` and `bench-runtime` on small sizes and checks that the
   new cells are there, and appendix B of the manual describes them
+- the insertions of `ConcurrentFlatTable` told by phases, through its
+  sixth parameter, a subject policy `P` of `Modification.h` (`NoObservers`
+  by default, with which the table and its sessions hold no member and run
+  no code for the observers, as a `static_assert` checks): with another
+  policy, and while someone listens, an `Inserter` keeps the keys it
+  inserts and its destructor appends them to the keys of the phase under a
+  lock of the table, `insert()`, `findOrInsert()` and `findOrInsertKey()`
+  append theirs, and `endPhase()`, called by one thread with no session
+  alive, tells them as one `mod::BulkInserted`, each key once, while
+  `clear()` tells `mod::Cleared`; no event is told per compare-and-swap,
+  since an insertion that other threads may have seen can be neither
+  refused nor undone, and `prepare()` is not asked; the constructor
+  `ConcurrentFlatTable( n , h , eq , o... )` with the arguments of the
+  subject, `subject()`, `attach()` and `detach()`, the test
+  `engineered.concurrent-flat-table-observers` (4 threads, the keys of a
+  phase exactly, a second phase, `Dynamic<>` with and without an observer,
+  an observer of `Cleared` alone, the table as an inner block by `Relay`,
+  the size of a session with `NoObservers`), section 24.8 of the manual
+  and the comment of the header
+- `lanes()` of `MPSCInbox` and `lanes( me )` of `InboxChannels`, the lanes
+  of an inbox, each made with its first block at the first push of a
+  thread into it, with the test `engineered_runtime.channels-inbox-lazy`
+  (no lane before a push, one per thread and inbox, at most the threads of
+  the pool on a ring), run under ThreadSanitizer by the CI with the other
+  tests of the program; the bound of the memory of the channels,
+  $2^{11} p + \ell ( 384 + 16 + 64 s )$ bytes for the $\ell$ pairs of a
+  thread and an inbox that communicated, $p^2$ of them when all the
+  workers send to all, in section 25.13 of the manual, in section 24.4 for
+  one inbox, in the theory page and in the comment of `Channels.h`
+- the benchmark `mpsc producers` of `bench-concurrent`, with
+  `ADS_BENCH_PRODUCERS=k`: k threads send into one `MPSCInbox`,
+  `MPSCQueue`, `boost::lockfree::queue` and `moodycamel::ConcurrentQueue`
+  (with and without its tokens), so that the lanes, where no two producers
+  write the same line, meet the queues whose producers share a
+  compare-and-swap, and, built with `ADS_BENCH_OLD` on the release 0.1.0,
+  the inbox on the stack of Treiber; `bench/run.sh` runs it with
+  `PRODUCERS` threads (4 by default) on the cores of `MPSC_CORES`,
+  `bench/summary.py` pairs its cells, the job `bench-parallel` of the CI
+  runs it with 2 producers and checks its rows, and sections 24.4, B.1 and B.4
+  of the manual describe it
 
 ### Changed
 
@@ -1264,6 +1308,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parts of a name; the tables and the displays that no longer fit are
   split or given wider columns, the pseudocode of
   `ConcurrentCuckooTable` included
+- the README no longer gives a ratio for the connected components against
+  Afforest of the GAP benchmark suite, which the next campaign measures
+  again; sections 17.8 and C.21 of the manual state why the backend of
+  Hurchalla and libsais are kept as options, off by default (ADS keeps its
+  own code where it is at least as fast, or where the modifications need
+  it, and delegates the rest), and section 25.8 when the parallel product
+  on the merge path pays (rows from a power law, many threads) and that
+  it gives up the bitwise equality of `SpmvSplit::rows`, the default
 
 ### Deprecated
 
@@ -1287,6 +1339,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the cells of `TinyRankSelect` of `bench/succinct.cpp` take the class
+  `detail::BasicTinyRankSelect`, as the tests do, instead of its names of
+  `ADS`, which are deprecated, so that a build with `-Werror` keeps them
 - a `RoaringBitmap` moved from is empty, as its comment states, where the
   defaulted move left it with the count of the items of the set moved
 - the docstring of `rank()` of the `RoaringBitmap` of Python gives the

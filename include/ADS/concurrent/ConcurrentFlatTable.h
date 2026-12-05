@@ -157,6 +157,20 @@
  * insertions of the next epoch reuse, with no destructor called; with the
  * default policy, `ZeroingClear`, the table is the same as without it.
  *
+ * The insertions are told by phases through the subject policy `P` [see
+ * `Modification.h`], `NoObservers` by default, with which the table and
+ * its sessions hold no member for the observers and run no code for them.
+ * With another policy, and while someone listens, a session keeps the keys
+ * it inserts and its destruction appends them to the keys of the phase,
+ * under a lock of the table, while `insert()`, `findOrInsert()` and
+ * `findOrInsertKey()` of the table append theirs one at a time;
+ * `endPhase()`, called by one thread with no session alive and no
+ * insertion running, tells them as one `mod::BulkInserted`, each key once,
+ * and `clear()` tells `mod::Cleared`, dropping the keys not yet told. No
+ * event is told per compare-and-swap: a key written may already have been
+ * read by another thread, so that its insertion can be neither refused nor
+ * undone, and `prepare()` is not asked.
+ *
  * Each operation of a key is linearizable: a lookup at the read of the
  * word that holds the key or of the free place (of its tag, when the
  * places have tags), an insertion that adds its key at its
@@ -207,6 +221,7 @@
 
 #include "ADS/Abi.h"
 #include "ADS/Contract.h"
+#include "ADS/Modification.h"
 #include "ADS/Portable.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/memory/HugePageAllocator.h"
@@ -218,7 +233,9 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <span>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -294,9 +311,11 @@ concept FlatClear =
 
 /// a DICTIONARY shared by threads, by linear probing on atomic words, that
 /// grows while they work and never removes; cleared in \f$ O( 1 ) \f$ by
-/// the policy `EpochClear`
+/// the policy `EpochClear`, its insertions told by phases through the
+/// policy `P`
 template< class K , class V , class H = DefaultHash< K > ,
-	  class Eq = std::equal_to< K > , class C = ZeroingClear >
+	  class Eq = std::equal_to< K > , class C = ZeroingClear ,
+	  class P = NoObservers >
 class ConcurrentFlatTable
 {
 
@@ -354,9 +373,30 @@ class ConcurrentFlatTable
  /// `packed` or `inlined`, the pair itself otherwise
  using Ref = std::conditional_t< packed || inlined , V , Entry & >;
 
+ /// the keys inserted in a phase, told by `endPhase()`
+ using BulkInserted = mod::BulkInserted< K >;
+
+ /// the events: the keys inserted in a phase, the table emptied
+ using modifications = mod::list< BulkInserted , mod::Cleared >;
+
+ /// the subject
+ using Subject =
+   typename P::template bind< modifications , ConcurrentFlatTable >;
+
+ /// true if someone may listen to the insertions, which are then gathered
+ /// for `endPhase()`; false with `NoObservers`, whose table holds no member
+ /// and runs no code for them
+ static constexpr bool told = Subject::template listened< BulkInserted >;
+
  /// the empty table, with room for \f$ n \f$ pairs (and their nodes)
  /// before it grows, the hash `h` and the equality `eq`
  explicit ConcurrentFlatTable( std::size_t n = 0 , H h = H() , Eq eq = Eq() );
+
+ /// the empty table above, the arguments `o...` of its subject (the static
+ /// observers, or the outer subject of `Relay` and its observers)
+ template< class... O >
+  requires( sizeof...( O ) > 0 )
+ ConcurrentFlatTable( std::size_t n , H h , Eq eq , O &... o );
 
  /// no copy, since the threads share it by its address
  ConcurrentFlatTable( const ConcurrentFlatTable & ) = delete;
@@ -564,6 +604,39 @@ class ConcurrentFlatTable
  /// between, and the counters summing to the pairs; with no other
  /// operation running
  [[nodiscard]] bool consistent( void ) const;
+
+ /// the end of a phase of insertions: the keys inserted since the last
+ /// call (by the sessions and by `insert()`, `findOrInsert()` and
+ /// `findOrInsertKey()`), each once, told to the observers as one
+ /// `BulkInserted`, from the calling thread, if there are some and someone
+ /// listens; nothing with `NoObservers`. The insertions are made when they
+ /// are told, since a compare-and-swap that other threads may already have
+ /// seen can be neither refused nor undone: `prepare()` is not asked, and
+ /// an observer that throws leaves them made
+ /// \pre no session alive and no insertion running
+ void endPhase( void );
+
+ /// the subject, for `ADS::batch()`
+ [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
+ /// the subject
+ [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
+
+ /// attaches the observer \f$ o \f$ and gives its number
+ /// \pre no batch is open, no insertion running
+ template< class O >
+ int attach( O & o )
+  requires( Subject::dynamic )
+ {
+  return( f_sub.attach( o ) );
+  }
+
+ /// detaches the observer number \f$ \mathit{id} \f$
+ /// \pre it is attached, no batch is open, no insertion running
+ void detach( int id )
+  requires( Subject::dynamic )
+ {
+  f_sub.detach( id );
+  }
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -896,6 +969,33 @@ class ConcurrentFlatTable
  H f_h;
  Eq f_eq;
 
+ /// the keys inserted in the phase, under a lock, when someone may listen
+ struct Gathered
+ {
+  std::mutex m;           ///< the lock
+  std::vector< K > keys;  ///< the keys
+  };
+
+ /// nothing gathered, with no observer
+ struct NoGathered
+ { };
+
+ /// the keys of k appended to those of the phase, if someone listens now
+ void gather( std::span< const K > k );
+
+ /// the segments, the vector and the nodes of the empty table with room
+ /// for n pairs
+ void start( std::size_t n );
+
+ /// the keys of the phase, when someone may listen
+ ADS_NO_UNIQUE_ADDRESS std::conditional_t< told , Gathered ,
+					   NoGathered > f_got;
+ ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+
+ static_assert( ! std::is_same_v< P , NoObservers > ||
+		  ( ! told && std::is_empty_v< Subject > ) ,
+		"with NoObservers, no member and no code for the observers" );
+
  };  // end( class ConcurrentFlatTable )
 
 /*--------------------------------------------------------------------------*/
@@ -913,13 +1013,16 @@ class ConcurrentFlatTable
 /// counts the pairs left and grows the table if they pass half of it (a
 /// growth that fails for want of memory there leaves the table as it is,
 /// to the next insertion that counts). A growth waits for the sessions in
-/// course to end, or to leave.
+/// course to end, or to leave. When someone listens to the table, the
+/// session keeps the keys it inserts, and its destruction appends them to
+/// those of the phase, under the lock of the table, once [see
+/// `endPhase()`].
 /// \pre the thread that holds a session holds no other session of the
 ///      table, waits for no other thread, and calls neither `insert()`,
 ///      `findOrInsert()`, `update()` nor `reserve()` of the table, until
 ///      it destroys the session
-template< class K , class V , class H , class Eq , class C >
-class ConcurrentFlatTable< K , V , H , Eq , C >::Inserter
+template< class K , class V , class H , class Eq , class C , class P >
+class ConcurrentFlatTable< K , V , H , Eq , C , P >::Inserter
 {
  public:
  /// the session of this thread on the table \f$ t \f$, its critical
@@ -967,6 +1070,10 @@ class ConcurrentFlatTable< K , V , H , Eq , C >::Inserter
  Stripe & f_s;               ///< the counter of the thread
  Table * f_T;                ///< the vector in use while in the section
  std::uint64_t f_n = 0;      ///< the pairs inserted and not counted
+ /// the keys inserted by the session, when someone may listen
+ ADS_NO_UNIQUE_ADDRESS std::conditional_t< told , std::vector< K > ,
+					   NoGathered >
+   f_keys;
  };  // end( class ConcurrentFlatTable::Inserter )
 
 /*--------------------------------------------------------------------------*/
