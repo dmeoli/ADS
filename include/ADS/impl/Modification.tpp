@@ -1050,7 +1050,9 @@ using fallbackChange =
 /// the event \f$ e \f$ of one handle pushed on the net events \f$ N \f$ of
 /// that handle (a vector of the variants of `L`), by the rule of
 /// \ref theory_ADS_modifications; two changes of one attribute compose
-/// whatever their directions, into the change of the net direction
+/// whatever their directions, into the change of the net direction, and the
+/// key of an insertion or of an erasure composes with the changes of the
+/// attribute of the keys of its handle, `key_attribute_t< H >`
 template< class L , class Net , class E >
 void pushNet( Net & N , E e )
 {
@@ -1081,7 +1083,7 @@ void pushNet( Net & N , E e )
 	return( 0 );  // another attribute: they commute
        }
       else if constexpr( isInserted< Y >::value ) {
-       if constexpr( std::is_same_v< A , Key > &&
+       if constexpr( std::is_same_v< A , key_attribute_t< H > > &&
 		     std::is_same_v< typename Y::key_type , V > ) {
 	y.key = e.to;
 	return( 1 );
@@ -1123,7 +1125,7 @@ void pushNet( Net & N , E e )
       using Y = std::decay_t< decltype( y ) >;
       if constexpr( isChanged< Y >::value ) {
        using A = typename Y::attribute;
-       if constexpr( std::is_same_v< A , Key > &&
+       if constexpr( std::is_same_v< A , key_attribute_t< H > > &&
 		     std::is_same_v< typename Y::value_type , K > )
 	e.key = y.from;
        else if constexpr( std::is_same_v< A , Value > &&
@@ -1171,7 +1173,8 @@ void pushNet( Net & N , E e )
     bool sv = true;
     if constexpr( ! std::is_void_v< V > )
      sv = same( y.value , e.value );
-    constexpr bool hasK = changes< L , Key , H , K >;
+    using KA = key_attribute_t< H >;  // the attribute of the key
+    constexpr bool hasK = changes< L , KA , H , K >;
     constexpr bool hasV = [] {
      if constexpr( std::is_void_v< V > )
       return( true );
@@ -1182,8 +1185,8 @@ void pushNet( Net & N , E e )
      N.pop_back();
      if constexpr( hasK )
       if( ! sk )
-       N.push_back( netChange< L , Key , H , K ,
-			       fallbackChange< L , Key , H , K > >(
+       N.push_back( netChange< L , KA , H , K ,
+			       fallbackChange< L , KA , H , K > >(
 	 e.h , y.key , e.key ) );
      if constexpr( ! std::is_void_v< V > ) {
       if constexpr( changes< L , Value , H , V > )

@@ -447,33 +447,33 @@ LemonMirror< G >::LemonMirror( const G & g )
 template< Graph G >
 void LemonMirror< G >::on( const NodeInserted & e )
 {
- if( f_node.size() <= std::size_t( e.u ) )
-  f_node.resize( std::size_t( e.u ) + 1 , LG::Node( ::lemon::INVALID ) );
- f_node[ std::size_t( e.u ) ] = f_lg.addNode();
+ if( f_node.size() <= std::size_t( e.h ) )
+  f_node.resize( std::size_t( e.h ) + 1 , LG::Node( ::lemon::INVALID ) );
+ f_node[ std::size_t( e.h ) ] = f_lg.addNode();
  f_kinds.nodes = true;
  }
 
 template< Graph G >
 void LemonMirror< G >::on( const NodeDeleted & e ) noexcept
 {
- f_lg.erase( f_node[ std::size_t( e.u ) ] );
- f_node[ std::size_t( e.u ) ] = ::lemon::INVALID;
+ f_lg.erase( f_node[ std::size_t( e.h ) ] );
+ f_node[ std::size_t( e.h ) ] = ::lemon::INVALID;
  f_kinds.nodes = true;
  }
 
 template< Graph G >
 void LemonMirror< G >::on( const EdgeInserted< Weight > & e )
 {
- put( e.u , e.v , e.w );
+ put( e.h.u , e.h.v , e.key );
  f_kinds.arcs = true;
  }
 
 template< Graph G >
 void LemonMirror< G >::on( const EdgeDeleted< Weight > & e ) noexcept
 {
- drop( e.u , e.v );
+ drop( e.h.u , e.h.v );
  if( ! f_directed )
-  drop( e.v , e.u );
+  drop( e.h.v , e.h.u );
  f_kinds.arcs = true;
  f_kinds.down = true;
  }
@@ -481,9 +481,9 @@ void LemonMirror< G >::on( const EdgeDeleted< Weight > & e ) noexcept
 template< Graph G >
 void LemonMirror< G >::on( const WeightChanged< Weight > & e )
 {
- f_w.set( at( e.u , e.v ) , e.to );
+ f_w.set( at( e.h.u , e.h.v ) , e.to );
  if( ! f_directed )
-  f_w.set( at( e.v , e.u ) , e.to );
+  f_w.set( at( e.h.v , e.h.u ) , e.to );
  f_kinds.weights = true;
  if( e.to < e.from )
   f_kinds.down = true;

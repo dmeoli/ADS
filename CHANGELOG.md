@@ -9,6 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The graph classes of ADS tell their changes themselves: `ArrayGraph< W ,
+  Policy >`, `StaticGraph< W , L , Policy >` and `ListGraph< W , T , Policy >`
+  take a subject policy as their last template parameter, `NoObservers` by
+  default, with which each change compiles to the code of the graph with no
+  observer (the new functions of `bench/zerocost.py`, which compares their
+  code with that of the default graphs by the names with the policies left
+  out), derive from `mod::Observed` and hold their subject as a
+  `SubjectMember`, with a constructor that takes the static observers and an
+  `attach()` of either form of observer; `setWeight()` tells `WeightChanged`,
+  `insertNode()`, `insertEdge()`, `deleteEdge()` and `deleteNode()` of the
+  list the events of `ObservedGraph`, each after its change, and the events
+  are the list `RebuildableGraphModifications< W >`, those of the graph and
+  `Rebuilt`, which an assignment (and a load of `StaticGraph`) tells.
+  `mod::Arc< S >`, the handle of the events of an arc, with
+  `mod::key_attribute< H >` (`Key` by default, `Cost` for an arc), by which
+  the rule (1.15) composes the key of an insertion or of an erasure with the
+  changes of that attribute; `ArcRaised< W >`, `ArcLowered< W >`, `NodeKey`
+  and `GraphEvents::REBUILT`; `EventQueue::effects()`, the union of the
+  effects of the events queued and their counts by effect, which the
+  statistics given to the policy at a query carry. The tests
+  `engineered_dynamic.graph-coalesce-previous`, the coalescing against the
+  rule of the graphs before on random histories, and
+  `engineered_dynamic.graph-emitters`, and the graphs in the tests of the
+  rules of the emitters; sections 14.3, 14.4.1, 14.13.1, 14.13.2 and 14.13.4,
+  Tables 1.5 and 1.9 and section 1.13 of the manual, Lemmas 14.60, 14.61 and
+  14.68, and Lemmas 12, 13 and 17 of the theory pages restated on the new
+  events
+
+
 - The capabilities of the open lists of the incremental searches: a shift
   policy, the last template parameter of `DaryHeap`, `IndexedDaryHeap` and
   `BucketQueue` (its first key), `NoShift` by default, with which each is
@@ -1061,6 +1090,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the items do not throw
 
 ### Changed
+
+- The events of the graphs are those of every structure of `Modification.h`,
+  with the node or the arc as the handle: `NodeInserted` and `NodeDeleted`
+  are `mod::Inserted< int , NodeKey >` and `mod::Erased< int , NodeKey >`,
+  `EdgeInserted< W >` and `EdgeDeleted< W >` are `mod::Inserted< mod::Arc<> ,
+  W >` and `mod::Erased< mod::Arc<> , W >` (the weight their key), and
+  `WeightChanged< W >` is `mod::Changed< mod::Cost , mod::Arc<> , W >`, so
+  that the names, the variant `GraphEvent< W >`, its order of the kinds and
+  the masks of `GraphEvents` stay, and an aggregate written as before (e.g.,
+  `WeightChanged< W >{ u , v , a , b }`) still builds the event, while a
+  reader of the fields writes `e.h.u`, `e.h.v` and `e.key` for `e.u`, `e.v`
+  and `e.w`, and `e.h` for the node; the inverses are `mod::inverse()` (the
+  three of `ADS` kept), the events of the nodes have none, and a `notify()`
+  of the first form must not throw on a deletion, as the `on()` of every
+  erasure. The coalescing of a batch of a graph is the rule (1.15) of every
+  structure keyed by the node and by the arc, with no specialization of
+  `coalesce_traits`: the same net events as before, in the order of their
+  first events instead of the nodes inserted first and those deleted last.
+  The queue of `EventQueue` is a `mod::Pending` keyed by the node and by the
+  arc, which consolidates each event as it arrives and keeps its effects, in
+  place of a vector coalesced at the query (the protected member `f_q` is
+  gone: `pending()` counts the events as they came), and the observers of
+  `Reoptimization.h` have an `on()` of each event, so that they attach as
+  they are to a graph of ADS and to an `ObservedGraph`; `notify()` and
+  `mask()` (which now holds `REBUILT`) stay for the `Observable` through
+  `GraphNotify`. `SpanningForestObserver` sets the ratio of its joins to 1
+  with `EffectsPolicy< RatioPolicy >` too. The readers of the events in
+  `LemonMirror`, `NetworKitMirror` and the module of Python follow the new
+  fields
 
 - the idle workers of `StealingFrontier` sleep, once the spinning of their
   `Backoff` is over and no queue of another worker can give them pairs

@@ -23,9 +23,10 @@ namespace ADS
 /*------------------------------ CONSTRUCTION ------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class W , ArcLayout L >
+template< class W , ArcLayout L , class Policy >
 template< class Edges , class Get >
-void StaticGraph< W , L >::build( int n , const Edges & E , Get && get )
+void StaticGraph< W , L , Policy >::build( int n , const Edges & E ,
+					   Get && get )
 {
  ADS_PRE( n >= 0 );
  const std::size_t na = ( f_directed ? 1 : 2 ) * E.size();
@@ -80,8 +81,8 @@ void StaticGraph< W , L >::build( int n , const Edges & E , Get && get )
  ADS_INVARIANT( consistent() );
  }
 
-template< class W , ArcLayout L >
-StaticGraph< W , L >::StaticGraph(
+template< class W , ArcLayout L , class Policy >
+StaticGraph< W , L , Policy >::StaticGraph(
   int n , const std::vector< std::tuple< int , int , W > > & E ,
   bool directed )
     : f_directed( directed )
@@ -89,8 +90,8 @@ StaticGraph< W , L >::StaticGraph(
  build( n , E , []( const auto & e ) { return( e ); } );
  }
 
-template< class W , ArcLayout L >
-StaticGraph< W , L >::StaticGraph(
+template< class W , ArcLayout L , class Policy >
+StaticGraph< W , L , Policy >::StaticGraph(
   int n , const std::vector< std::pair< int , int > > & E , bool directed )
  requires( ! weighted )
     : f_directed( directed )
@@ -100,9 +101,22 @@ StaticGraph< W , L >::StaticGraph(
   } );
  }
 
-template< class W , ArcLayout L >
+template< class W , ArcLayout L , class Policy >
+template< class... O >
+ requires( sizeof...( O ) > 0 )
+StaticGraph< W , L , Policy >::StaticGraph(
+  int n , const std::vector< std::tuple< int , int , W > > & E ,
+  bool directed ,
+  O &... o )
+    : f_directed( directed ) , f_sub( o... )
+{
+ build( n , E , []( const auto & e ) { return( e ); } );
+ }
+
+template< class W , ArcLayout L , class Policy >
 template< Graph G >
-StaticGraph< W , L >::StaticGraph( const G & g ) : f_directed( g.directed() )
+StaticGraph< W , L , Policy >::StaticGraph( const G & g )
+    : f_directed( g.directed() )
 {
  std::vector< std::tuple< int , int , W > > E;
  for( int u : g.V() ) {
@@ -124,15 +138,15 @@ StaticGraph< W , L >::StaticGraph( const G & g ) : f_directed( g.directed() )
 /*----------------------------- THE OPERATIONS -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class W , ArcLayout L >
-int StaticGraph< W , L >::degree( int u ) const
+template< class W , ArcLayout L , class Policy >
+int StaticGraph< W , L , Policy >::degree( int u ) const
 {
  ADS_PRE( hasNode( u ) );
  return( f_off[ u + 1 ] - f_off[ u ] );
  }
 
-template< class W , ArcLayout L >
-std::vector< int > StaticGraph< W , L >::V( void ) const
+template< class W , ArcLayout L , class Policy >
+std::vector< int > StaticGraph< W , L , Policy >::V( void ) const
 {
  std::vector< int > out( n() );
  for( int u = 0 ; u < n() ; ++u )
@@ -140,8 +154,8 @@ std::vector< int > StaticGraph< W , L >::V( void ) const
  return( out );
  }
 
-template< class W , ArcLayout L >
-std::vector< int > StaticGraph< W , L >::adj( int u ) const
+template< class W , ArcLayout L , class Policy >
+std::vector< int > StaticGraph< W , L , Policy >::adj( int u ) const
 {
  ADS_PRE( hasNode( u ) );
  std::vector< int > out;
@@ -152,9 +166,9 @@ std::vector< int > StaticGraph< W , L >::adj( int u ) const
  return( out );
  }
 
-template< class W , ArcLayout L >
+template< class W , ArcLayout L , class Policy >
 template< class F >
-void StaticGraph< W , L >::forEachAdj( int u , F && f ) const
+void StaticGraph< W , L , Policy >::forEachAdj( int u , F && f ) const
 {
  ADS_PRE( hasNode( u ) );
  // the row read once: f may write anywhere, and the compiler could not
@@ -173,9 +187,9 @@ void StaticGraph< W , L >::forEachAdj( int u , F && f ) const
   }
  }
 
-template< class W , ArcLayout L >
+template< class W , ArcLayout L , class Policy >
 template< class F >
-void StaticGraph< W , L >::forEachEdge( int u , F && f ) const
+void StaticGraph< W , L , Policy >::forEachEdge( int u , F && f ) const
  requires( weighted )
 {
  ADS_PRE( hasNode( u ) );
@@ -194,8 +208,8 @@ void StaticGraph< W , L >::forEachEdge( int u , F && f ) const
   }
  }
 
-template< class W , ArcLayout L >
-int StaticGraph< W , L >::find( int u , int v ) const
+template< class W , ArcLayout L , class Policy >
+int StaticGraph< W , L , Policy >::find( int u , int v ) const
 {
  if( ! hasNode( u ) )
   return( -1 );
@@ -214,8 +228,8 @@ int StaticGraph< W , L >::find( int u , int v ) const
   }
  }
 
-template< class W , ArcLayout L >
-std::optional< W > StaticGraph< W , L >::weight( int u , int v ) const
+template< class W , ArcLayout L , class Policy >
+std::optional< W > StaticGraph< W , L , Policy >::weight( int u , int v ) const
  requires( weighted )
 {
  const int k = find( u , v );
@@ -224,8 +238,8 @@ std::optional< W > StaticGraph< W , L >::weight( int u , int v ) const
  return( arcWeights()[ k ] );
  }
 
-template< class W , ArcLayout L >
-bool StaticGraph< W , L >::setWeight( int u , int v , const W & w )
+template< class W , ArcLayout L , class Policy >
+bool StaticGraph< W , L , Policy >::assign( int u , int v , const W & w )
  requires( weighted )
 {
  ADS_PRE( hasNode( u ) && hasNode( v ) );
@@ -241,17 +255,31 @@ bool StaticGraph< W , L >::setWeight( int u , int v , const W & w )
  return( true );
  }
 
-template< class W , ArcLayout L >
-typename StaticGraph< W , L >::ArcRange
-StaticGraph< W , L >::out( int u ) const
+template< class W , ArcLayout L , class Policy >
+bool StaticGraph< W , L , Policy >::setWeightCold( int u , int v ,
+						   const W & w )
+ requires( weighted )
+{
+ const std::optional< W > old = weight( u , v );
+ if( ! assign( u , v , w ) )
+  return( false );
+ f_sub.tell(
+   WeightChanged< W >{ detail::arcOf( f_directed , u , v ) , *old , w } );
+ return( true );
+ }
+
+template< class W , ArcLayout L , class Policy >
+typename StaticGraph< W , L , Policy >::ArcRange
+StaticGraph< W , L , Policy >::out( int u ) const
 {
  ADS_PRE( hasNode( u ) );
  const ArcCursor a = arcData();
  return( ArcRange( a + f_off[ u ] , a + f_off[ u + 1 ] ) );
  }
 
-template< class W , ArcLayout L >
-StaticGraph< W , L > StaticGraph< W , L >::transpose( void ) const
+template< class W , ArcLayout L , class Policy >
+StaticGraph< W , L , Policy >
+StaticGraph< W , L , Policy >::transpose( void ) const
 {
  if( ! f_directed )
   return( *this );
@@ -268,9 +296,9 @@ StaticGraph< W , L > StaticGraph< W , L >::transpose( void ) const
  return( StaticGraph( n() , E , true ) );
  }
 
-template< class W , ArcLayout L >
-StaticGraph< W , L >
-StaticGraph< W , L >::relabel( const std::vector< int > & p ) const
+template< class W , ArcLayout L , class Policy >
+StaticGraph< W , L , Policy >
+StaticGraph< W , L , Policy >::relabel( const std::vector< int > & p ) const
 {
  ADS_PRE( int( p.size() ) == n() );
  ADS_AUDIT( [ & ]( void ) {
@@ -298,8 +326,8 @@ StaticGraph< W , L >::relabel( const std::vector< int > & p ) const
  return( StaticGraph( n() , E , f_directed ) );
  }
 
-template< class W , ArcLayout L >
-bool StaticGraph< W , L >::consistent( void ) const
+template< class W , ArcLayout L , class Policy >
+bool StaticGraph< W , L , Policy >::consistent( void ) const
 {
  const std::size_t a = std::size_t( arcs() );
  if( f_off.empty() || ( f_off[ 0 ] != 0 ) ||
@@ -325,8 +353,8 @@ bool StaticGraph< W , L >::consistent( void ) const
 /*------------------------------- FUNCTIONS --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class W , ArcLayout L >
-std::vector< int > bfsOrder( const StaticGraph< W , L > & g , int r )
+template< class W , ArcLayout L , class P >
+std::vector< int > bfsOrder( const StaticGraph< W , L , P > & g , int r )
 {
  const int n = g.n();
  ADS_PRE( ( n == 0 ) || g.hasNode( r ) );
@@ -356,9 +384,9 @@ std::vector< int > bfsOrder( const StaticGraph< W , L > & g , int r )
 
 /*--------------------------------------------------------------------------*/
 
-template< class W , ArcLayout L >
+template< class W , ArcLayout L , class Policy >
 template< class A >
-inline void StaticGraph< W , L >::persist( A & a )
+inline void StaticGraph< W , L , Policy >::persist( A & a )
 {
  if constexpr( interleaved ) {
   // the file of the separate layout, the pairs split into the two arrays
@@ -395,6 +423,9 @@ inline void StaticGraph< W , L >::persist( A & a )
 	       ( f_m >= 0 ) ,
 	     "the rows of a StaticGraph" );
   }
+ if constexpr( A::loading && Subject::template listened< mod::Rebuilt > )
+  if( f_sub.template wants< mod::Rebuilt >() )
+   f_sub.tell( mod::Rebuilt{} );  // the content read anew
  }
 
 /*--------------------------------------------------------------------------*/

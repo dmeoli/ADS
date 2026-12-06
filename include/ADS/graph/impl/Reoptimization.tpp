@@ -35,20 +35,20 @@ bool edgeChange( const GraphEvent< W > & e , int & u , int & v ,
  before.reset();
  after.reset();
  if( const auto * x = std::get_if< EdgeInserted< W > >( &e ) ) {
-  u = x->u;
-  v = x->v;
-  after = x->w;
+  u = x->h.u;
+  v = x->h.v;
+  after = x->key;
   return( true );
   }
  if( const auto * x = std::get_if< EdgeDeleted< W > >( &e ) ) {
-  u = x->u;
-  v = x->v;
-  before = x->w;
+  u = x->h.u;
+  v = x->h.v;
+  before = x->key;
   return( true );
   }
  if( const auto * x = std::get_if< WeightChanged< W > >( &e ) ) {
-  u = x->u;
-  v = x->v;
+  u = x->h.u;
+  v = x->h.v;
   before = x->from;
   after = x->to;
   return( true );
@@ -257,7 +257,7 @@ int ShortestPathsObserver< G , P >::repair( std::vector< int > & seeds ,
 template< Graph G , ReoptPolicy P >
 ReoptStats ShortestPathsObserver< G , P >::reoptStats( std::size_t k ) const
 {
- return( B::stats( k + this->f_q.size() , detail::edgesOf( f_g ) ) );
+ return( B::stats( k + this->pending() , detail::edgesOf( f_g ) ) );
  }
 
 template< Graph G , ReoptPolicy P >
@@ -269,7 +269,7 @@ void ShortestPathsObserver< G , P >::solve( void )
   this->done( Reopt::SCRATCH_BY_EVENT , double( f_g.n() ) );
   return;
   }
- if( this->f_q.empty() )
+ if( this->pending() == 0 )
   return;  // nothing to do
  const auto C = this->take();
  const long long m = detail::edgesOf( f_g );
@@ -370,8 +370,8 @@ void ShortestPathsObserver< G , P >::solve( void )
    seeds.push_back( c.a );
  for( const auto & e : C )  // the nodes gone, unreached
   if( const auto * x = std::get_if< NodeDeleted >( &e ) ) {
-   setParent( x->u , NIL );
-   f_R.d[ x->u ] = INF;
+   setParent( x->h , NIL );
+   f_R.d[ x->h ] = INF;
    }
 
  if( A.empty() && seeds.empty() )
@@ -399,14 +399,15 @@ SpanningForestObserver< G , P >::SpanningForestObserver( const G & g )
     : f_g( g )
 {
  ADS_PRE( ! g.directed() );
- if constexpr( std::is_same_v< P , RatioPolicy > )
+ if constexpr( std::is_same_v< P , RatioPolicy > ||
+	       std::is_same_v< P , EffectsPolicy< RatioPolicy > > )
   this->f_policy.alpha = 1;  // the join against the cuts
  }
 
 template< Graph G , ReoptPolicy P >
 ReoptStats SpanningForestObserver< G , P >::reoptStats( std::size_t k ) const
 {
- return( B::stats( k + this->f_q.size() , detail::edgesOf( f_g ) ) );
+ return( B::stats( k + this->pending() , detail::edgesOf( f_g ) ) );
  }
 
 template< Graph G , ReoptPolicy P >
@@ -727,7 +728,7 @@ void SpanningForestObserver< G , P >::solve( void )
   this->done( Reopt::SCRATCH_BY_EVENT , double( f_E.size() ) );
   return;
   }
- if( this->f_q.empty() )
+ if( this->pending() == 0 )
   return;  // nothing to do
  const auto C = this->take();
  const long long m = detail::edgesOf( f_g );
@@ -961,7 +962,7 @@ template< Graph G , ReoptPolicy P , FlowEngine E >
  requires std::is_integral_v< typename G::Weight >
 ReoptStats MaxFlowObserver< G , P , E >::reoptStats( std::size_t k ) const
 {
- return( B::stats( k + this->f_q.size() , detail::edgesOf( f_g ) ) );
+ return( B::stats( k + this->pending() , detail::edgesOf( f_g ) ) );
  }
 
 template< Graph G , ReoptPolicy P , FlowEngine E >
@@ -988,7 +989,7 @@ void MaxFlowObserver< G , P , E >::solve( void )
   this->done( Reopt::SCRATCH_BY_EVENT , double( f_arc.size() ) );
   return;
   }
- if( this->f_q.empty() )
+ if( this->pending() == 0 )
   return;  // nothing to do
  const auto C = this->take();
  if( this->tooMany( C.size() , detail::edgesOf( f_g ) ) ) {
@@ -1084,14 +1085,14 @@ template< Graph G , ReoptPolicy P >
 ReoptStats AssignmentObserver< G , P >::reoptStats( std::size_t k ) const
 {
  return(
-   B::stats( k + this->f_q.size() , static_cast< long long >( f_k ) * f_k ) );
+   B::stats( k + this->pending() , static_cast< long long >( f_k ) * f_k ) );
  }
 
 template< Graph G , ReoptPolicy P >
  requires std::is_arithmetic_v< typename G::Weight >
 void AssignmentObserver< G , P >::reload( void )
 {
- this->f_stale = false;
+ static_cast< void >( this->fresh( false ) );  // the queue forgotten
  const auto C = detail::assignmentCosts( f_g , f_k );
  std::vector< Weight > R( static_cast< std::size_t >( f_k ) );
  for( int i = 0 ; i < f_k ; ++i ) {

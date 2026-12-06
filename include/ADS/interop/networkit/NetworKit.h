@@ -275,7 +275,7 @@ class NetworKitMirror
   using NE = NetworKit::GraphEvent;
   using NetworKit::node;
   if( const auto * x = std::get_if< NodeInserted >( &e ) ) {
-   const node u = node( x->u );
+   const node u = node( x->h );
    if( u < f_nk.upperNodeIdBound() ) {
     f_nk.restoreNode( u );
     return( NE( NE::NODE_RESTORATION , u ) );
@@ -285,22 +285,22 @@ class NetworKitMirror
    return( NE( NE::NODE_ADDITION , u ) );
    }
   if( const auto * x = std::get_if< NodeDeleted >( &e ) ) {
-   f_nk.removeNode( node( x->u ) );
-   return( NE( NE::NODE_REMOVAL , node( x->u ) ) );
+   f_nk.removeNode( node( x->h ) );
+   return( NE( NE::NODE_REMOVAL , node( x->h ) ) );
    }
   if( const auto * x = std::get_if< EdgeInserted< Weight > >( &e ) ) {
-   const NetworKit::edgeweight w = weightOf( x->w );
-   f_nk.addEdge( node( x->u ) , node( x->v ) , w );
-   return( NE( NE::EDGE_ADDITION , node( x->u ) , node( x->v ) , w ) );
+   const NetworKit::edgeweight w = weightOf( x->key );
+   f_nk.addEdge( node( x->h.u ) , node( x->h.v ) , w );
+   return( NE( NE::EDGE_ADDITION , node( x->h.u ) , node( x->h.v ) , w ) );
    }
   if( const auto * x = std::get_if< EdgeDeleted< Weight > >( &e ) ) {
-   f_nk.removeEdge( node( x->u ) , node( x->v ) );
-   return( NE( NE::EDGE_REMOVAL , node( x->u ) , node( x->v ) ) );
+   f_nk.removeEdge( node( x->h.u ) , node( x->h.v ) );
+   return( NE( NE::EDGE_REMOVAL , node( x->h.u ) , node( x->h.v ) ) );
    }
   const auto & x = std::get< WeightChanged< Weight > >( e );
   const NetworKit::edgeweight w = weightOf( x.to );
-  f_nk.setWeight( node( x.u ) , node( x.v ) , w );
-  return( NE( NE::EDGE_WEIGHT_UPDATE , node( x.u ) , node( x.v ) , w ) );
+  f_nk.setWeight( node( x.h.u ) , node( x.h.v ) , w );
+  return( NE( NE::EDGE_WEIGHT_UPDATE , node( x.h.u ) , node( x.h.v ) , w ) );
   }
 
  /// the event \f$ e \f$ made, and told to the algorithms of its kind

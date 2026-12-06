@@ -7,20 +7,29 @@
  * (`ListGraph` and `MatrixGraph`, and the weights of `ArrayGraph` and
  * `StaticGraph`) and turns each of them into an event, a value of the
  * `std::variant` `GraphEvent< W >`, which it sends to the observers that
- * want its kind (see \ref theory_graph_dynamic):
+ * want its kind (see \ref theory_graph_dynamic). The events are those of
+ * every structure of `Modification.h`, with the node (an `int`) or the arc
+ * (a `mod::Arc`, its ends) as the handle and the weight as the key of an arc:
  *
- * - `NodeInserted` and `NodeDeleted`, by `insertNode()` and `deleteNode()`;
- * - `EdgeInserted` and `EdgeDeleted`, by `insertEdge()` of an edge that is
- *   not there and by `deleteEdge()`, with the weight that the edge gets or
- *   had;
- * - `WeightChanged`, by `setWeight()`, or by `insertEdge()` of an edge that
- *   is already there (which, in `ListGraph` and `MatrixGraph`, only
- *   replaces its weight).
+ * - `NodeInserted` and `NodeDeleted`, `mod::Inserted` and `mod::Erased` of
+ *   the node, by `insertNode()` and `deleteNode()`;
+ * - `EdgeInserted` and `EdgeDeleted`, `mod::Inserted` and `mod::Erased` of
+ *   the arc, by `insertEdge()` of an edge that is not there and by
+ *   `deleteEdge()`, with the weight that the edge gets or had;
+ * - `WeightChanged`, `mod::Changed< mod::Cost , mod::Arc<> , W >`, by
+ *   `setWeight()`, or by `insertEdge()` of an edge that is already there
+ *   (which, in `ListGraph` and `MatrixGraph`, only replaces its weight),
+ *   whose direction is that of the weights (`ArcRaised` and `ArcLowered`
+ *   are the changes with one direction, for a list that tells them apart).
  *
  * `deleteNode( u )` first sends the deletion of each edge of \f$ u \f$, so
  * that an observer never sees an edge whose end is gone, and in an
  * unoriented graph the ends of an edge in an event are in increasing order,
- * \f$ u < v \f$.
+ * \f$ u < v \f$. The graph classes of ADS (`ArrayGraph`, `StaticGraph`,
+ * `ListGraph`) tell the same events themselves, through a subject policy of
+ * their own (`NoObservers` by default), with `Rebuilt` after an assignment
+ * (`RebuildableGraphModifications< W >`); the wrapper stays for the graphs
+ * of the other libraries and for the observers of the first form.
  *
  * The wrapper is `ObservedGraph< G , Policy >`, whose subject is a policy
  * of `Modification.h` (`NoObservers` by default, so that a change compiles
@@ -45,13 +54,14 @@
  * event needs (the old weight of an edge, the edges of a node to delete);
  * (ii) each observer gets only the kinds in its mask, also within a batch;
  * (iii) `batch()` opens a channel of RAII, and the events of the channels,
- * which nest, are collected and sent as one span, coalesced into their net
- * effect per edge by (8) of \ref theory_graph_dynamic, when the outermost
- * one closes; (iv) an observer may defer its work to the next query, as
- * those of `Reoptimization.h` do, and an observer with a recompute policy
- * may get `Rebuilt` instead of a batch [see `mod::with_policy`]. The changes
- * of the edges have their inverses, so that `UndoLog` undoes them through
- * `apply()`, and the wrapper with observers is undoable within its
+ * which nest, are collected and sent as one span, coalesced by the rule of
+ * the batches of every structure, keyed by the node or by the arc, into
+ * their net effect per edge, (8) of \ref theory_graph_dynamic, when the
+ * outermost one closes; (iv) an observer may defer its work to the next
+ * query, as those of `Reoptimization.h` do, and an observer with a recompute
+ * policy may get `Rebuilt` instead of a batch [see `mod::with_policy`]. The
+ * changes of the edges have their inverses, so that `UndoLog` undoes them
+ * through `apply()`, and the wrapper with observers is undoable within its
  * batches (`checkpoint()`, `rollback()`): a batch that exits by an
  * exception undoes its changes of the edges, and the graph and the
  * observers are as before it, when every kind is listened to and no node
@@ -125,6 +135,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <tuple>
@@ -144,85 +155,78 @@ namespace ADS
 /*-------------------------------- EVENTS ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// a node inserted
-struct NodeInserted
+/// the key of a node in its events, empty: a node carries only its name
+struct NodeKey
 {
- static constexpr unsigned effects = mod::effect::grows;  ///< it grows
- int u;                                                   ///< the node
- /// whether the two events are the same
- bool operator==( const NodeInserted & ) const = default;
+ /// whether the two keys are the same, always
+ bool operator==( const NodeKey & ) const = default;
  };
 
-/// a node deleted, after the deletion of its edges
-struct NodeDeleted
-{
- static constexpr unsigned effects = mod::effect::shrinks;  ///< it shrinks
- int u;                                                     ///< the node
- /// whether the two events are the same
- bool operator==( const NodeDeleted & ) const = default;
- };
+/// a node \f$ h \f$ inserted, the event `mod::Inserted` of the node
+using NodeInserted = mod::Inserted< int , NodeKey >;
 
-/// an edge \f$ ( u , v ) \f$, or \f$ [ u , v ] \f$ with \f$ u < v \f$,
-/// inserted with the weight \f$ w \f$
+/// a node \f$ h \f$ deleted, after the deletion of its edges, the event
+/// `mod::Erased` of the node
+using NodeDeleted = mod::Erased< int , NodeKey >;
+
+/// no inverse of an insertion of a node, since the names of the nodes are
+/// not reused: `mod::invertible` is false, and `UndoLog` forgets its
+/// records there
+void inverse( const NodeInserted & ) = delete;
+
+/// no inverse of a deletion of a node [see `inverse( const NodeInserted & )`]
+void inverse( const NodeDeleted & ) = delete;
+
+/// an arc \f$ h \f$ inserted with the weight `key`, the event
+/// `mod::Inserted` of the arc, whose key is its cost
 template< class W >
-struct EdgeInserted
-{
- static constexpr unsigned effects = mod::effect::grows;  ///< it grows
- int u;                                                   ///< the tail
- int v;                                                   ///< the head
- W w;                                                     ///< the weight
- /// whether the two events are the same
- bool operator==( const EdgeInserted & ) const = default;
- };
+using EdgeInserted = mod::Inserted< mod::Arc<> , W >;
 
-/// an edge deleted, \f$ w \f$ the weight that it had
+/// an arc \f$ h \f$ deleted, `key` the weight that it had, the event
+/// `mod::Erased` of the arc
 template< class W >
-struct EdgeDeleted
-{
- static constexpr unsigned effects = mod::effect::shrinks;  ///< it shrinks
- int u;                                                     ///< the tail
- int v;                                                     ///< the head
- W w;  ///< the weight it had
- /// whether the two events are the same
- bool operator==( const EdgeDeleted & ) const = default;
- };
+using EdgeDeleted = mod::Erased< mod::Arc<> , W >;
 
-/// the weight of an edge changed from `from` to `to`
+/// the weight of an arc \f$ h \f$ changed from `from` to `to`, the change
+/// of the attribute `mod::Cost` of the arc, with both directions
 template< class W >
-struct WeightChanged
-{
- static constexpr unsigned effects = mod::effect::up | mod::effect::down;
- int u;   ///< the tail
- int v;   ///< the head
- W from;  ///< the weight before
- W to;    ///< the weight after
- /// whether the two events are the same
- bool operator==( const WeightChanged & ) const = default;
- };
+using WeightChanged = mod::Changed< mod::Cost , mod::Arc<> , W >;
 
-/// the inverse of an insertion of an edge, its deletion
+/// the weight of an arc raised, the change of `mod::Cost` with the
+/// direction up [see `mod::Raised`], which a list that has it and
+/// `ArcLowered` tells apart at compile time
+template< class W >
+using ArcRaised = mod::Raised< mod::Cost , mod::Arc<> , W >;
+
+/// the weight of an arc lowered [see `ArcRaised`]
+template< class W >
+using ArcLowered = mod::Lowered< mod::Cost , mod::Arc<> , W >;
+
+/// the inverse of an insertion of an edge, its deletion [see
+/// `mod::inverse`]
 template< class W >
 [[nodiscard]] constexpr EdgeDeleted< W >
 inverse( const EdgeInserted< W > & e )
 {
- return( EdgeDeleted< W >{ e.u , e.v , e.w } );
+ return( EdgeDeleted< W >{ e.h , e.key } );
  }
 
 /// the inverse of a deletion of an edge, its insertion with the weight it
-/// had
+/// had [see `mod::inverse`]
 template< class W >
 [[nodiscard]] constexpr EdgeInserted< W >
 inverse( const EdgeDeleted< W > & e )
 {
- return( EdgeInserted< W >{ e.u , e.v , e.w } );
+ return( EdgeInserted< W >{ e.h , e.key } );
  }
 
-/// the inverse of a change of a weight, the change back
+/// the inverse of a change of a weight, the change back [see
+/// `mod::inverse`]
 template< class W >
 [[nodiscard]] constexpr WeightChanged< W >
 inverse( const WeightChanged< W > & e )
 {
- return( WeightChanged< W >{ e.u , e.v , e.to , e.from } );
+ return( WeightChanged< W >{ e.h , e.to , e.from } );
  }
 
 /// the events of a graph of weights `W`, in the order of their kinds
@@ -231,6 +235,13 @@ using GraphModifications =
   mod::list< NodeInserted , NodeDeleted , EdgeInserted< W > ,
 	     EdgeDeleted< W > ,
 	     WeightChanged< W > >;
+
+/// the events of a graph of weights `W` that can be rebuilt (an assignment,
+/// a reload), those of `GraphModifications< W >` and `mod::Rebuilt`, the
+/// events of the graph classes of ADS
+template< class W >
+using RebuildableGraphModifications =
+  mod::concat_t< GraphModifications< W > , mod::list< mod::Rebuilt > >;
 
 /// an event, whose kind is its index in the variant, the variant of
 /// `GraphModifications< W >`
@@ -248,7 +259,9 @@ struct GraphEvents
  static constexpr unsigned EDGE_DELETE = 8u;  ///< `EdgeDeleted`
  static constexpr unsigned WEIGHT = 16u;      ///< `WeightChanged`
  static constexpr unsigned EDGES = 28u;       ///< the three on edges
- static constexpr unsigned ALL = 31u;         ///< all of them
+ static constexpr unsigned ALL = 31u;         ///< the five of `GraphEvent`
+ /// `mod::Rebuilt`, the sixth kind of `RebuildableGraphModifications`
+ static constexpr unsigned REBUILT = 32u;
  };
 
 /// the bit of the kind of \f$ e \f$
@@ -263,30 +276,31 @@ template< class W >
 template< class W >
 [[nodiscard]] std::pair< int , int > endsOf( const GraphEvent< W > & e );
 
-/// the net effect of the events \f$ E \f$, i.e., the nodes inserted, the
-/// edges in the order of their first event and the nodes deleted, by (8) of
-/// \ref theory_graph_dynamic, in \f$ O( |E| ) \f$ expected time
+/// the net effect of the events \f$ E \f$ by the rule of the batches of
+/// every structure [see `mod::coalesce_traits`], keyed by the node or by
+/// the arc of each event: the events of an arc compose into the event (8)
+/// of \ref theory_graph_dynamic, from its state before the first to its
+/// state after the last, the insertion and the deletion of a node cancel,
+/// and the net events follow the order of their first events, in
+/// \f$ O( |E| ) \f$ expected time
 ///
-/// In pseudocode (beyond the book; it is correct by Lemma 6 of
-/// \ref theory_graph_dynamic):
+/// In pseudocode (beyond the book; it is correct by Lemma 12 of
+/// \ref theory_graph_dynamic), \f$ N \f$ the chains of the net events of
+/// the handles in the order of their first events and \f$ P \f$ a hash
+/// table from a handle to its chain:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{coalesce}( E ) \cr
-/// 2 & \quad I \gets \emptyset;\ D \gets \emptyset;\ N \gets \text{an empty}
-///     \text{ hash table on the edges} \cr
+/// 2 & \quad N \gets ();\ P \gets \text{an empty hash table on the}
+///     \text{ nodes and the arcs} \cr
 /// 3 & \quad \textbf{foreach}\ e \in E\ \textbf{do} \cr
-/// 4 & \qquad \textbf{if}\ e\ \text{inserts the node } u\ \textbf{then}
-///     \ \text{append } u \text{ to } I \cr
-/// 5 & \qquad \textbf{else if}\ e\ \text{deletes the node } u\ \textbf{then}
-///     \ \textbf{if}\ u \in I\ \textbf{then}\ \text{mark } u
-///     \text{ gone}\ \textbf{else}\ \text{append } u \text{ to } D \cr
-/// 6 & \qquad \textbf{else if}\ \text{its edge } ( u , v ) \notin N
-///     \ \textbf{then}\ N[ ( u , v ) ] \gets ( s_0 , s_1 )
-///     \text{ of } e \cr
-/// 7 & \qquad \textbf{else}\ \text{the } s_1 \text{ of } N[ ( u , v ) ]
-///     \gets \text{the } s_1 \text{ of } e \cr
-/// 8 & \quad \textbf{return}\ \text{the nodes of } I \text{ not gone, the}
-///     \text{ events (8) of } N \text{ on no node gone, in order, then } D
+/// 4 & \qquad h \gets \text{the node or the arc of } e \cr
+/// 5 & \qquad \textbf{if}\ h \notin P\ \textbf{then}\ P[ h ] \gets
+///     | N |;\ \text{append the chain } ( e ) \text{ to } N \cr
+/// 6 & \qquad \textbf{else}\ \text{push } e \text{ on the chain }
+///     N[ P[ h ] ] \text{ by the rule of the batches} \cr
+/// 7 & \quad \textbf{return}\ \text{the events of the chains of } N
+///     \text{, in order}
 /// \end{array}}
 /// \f]
 template< class W >
@@ -304,55 +318,69 @@ concept GraphObserver = requires( O & o , const GraphEvent< W > & e ,
  o.notify( s );
  };
 
-/*--------------------------------------------------------------------------*/
-/*---------------------------- THE COALESCING ------------------------------*/
-/*--------------------------------------------------------------------------*/
-
-namespace mod
-{
-
-/// the net effect of a batch of a graph, by coalesce() [see Observable.h]
-template< class W >
-struct coalesce_traits< GraphModifications< W > >
-{
- /// `coalesce( B )`
- static std::vector< GraphEvent< W > >
- coalesce( std::span< const GraphEvent< W > > B ) {
-  return( ADS::coalesce< W >( B ) );
-  }
- };
-
-}  // end( namespace mod )
-
 /// \cond
 namespace detail
 {
 
 /// the adapter of an observer of the first form, with `mask()` and
-/// `notify()` [see GraphObserver]
+/// `notify()` [see GraphObserver]; `Rebuilt`, the kind `GraphEvents::REBUILT`
+/// of a graph that can rebuild, goes to its `on()` if it has one
 template< class W >
 struct GraphNotify
 {
- /// `o.notify( e )`
+ /// `o.notify( e )`, which must not throw on a deletion, as the `on()` of
+ /// an erasure of every observer [see `mod::must_not_throw`]
  template< class O , class E >
   requires( mod::contains_v< E , GraphModifications< W > > &&
 	    requires( O & o , const GraphEvent< W > & e ) { o.notify( e ); } )
- static void one( O & o , const E & e ) {
+ static void one( O & o , const E & e ) noexcept( mod::must_not_throw< E > ) {
   const GraphEvent< W > x( e );
   o.notify( x );
   }
- /// `o.notify( s )`
+ /// `o.on( Rebuilt{} )`
  template< class O >
-  requires requires( O & o , std::span< const GraphEvent< W > > s ) {
-   o.notify( s );
-   }
- static void many( O & o , std::span< const GraphEvent< W > > s ) {
-  o.notify( s );
+  requires mod::observes< O , mod::Rebuilt >
+ static void one( O & o , const mod::Rebuilt & e ) noexcept {
+  o.on( e );
   }
- /// `o.mask()`
+ /// `o.notify( s )`; on a graph that can rebuild, the events of \f$ s \f$
+ /// copied into the variant of the five events, and `Rebuilt` (the first
+ /// event of the batch when there is one) given to `o.on()` if it has one
+ template< class O , class V >
+  requires( ( std::same_as< V , GraphEvent< W > > ||
+	      std::same_as<
+		V , mod::variant_t< RebuildableGraphModifications< W > > > ) &&
+	    requires( O & o , std::span< const GraphEvent< W > > s ) {
+	     o.notify( s );
+	     } )
+ static void many( O & o , std::span< const V > s ) {
+  if constexpr( std::same_as< V , GraphEvent< W > > )
+   o.notify( s );
+  else {
+   std::vector< GraphEvent< W > > E;
+   E.reserve( s.size() );
+   for( const auto & x : s )
+    std::visit(
+      [ & ]( const auto & e ) {
+       using X = std::decay_t< decltype( e ) >;
+       if constexpr( ! std::is_same_v< X , mod::Rebuilt > )
+	E.emplace_back( e );
+       else if constexpr( mod::observes< O , mod::Rebuilt > )
+	o.on( e );
+       } ,
+      x );
+   if( ! E.empty() )
+    o.notify( std::span< const GraphEvent< W > >( E ) );
+   }
+  }
+ /// `o.mask()`, with `GraphEvents::REBUILT` if \f$ o \f$ observes
+ /// `Rebuilt`
  template< class O >
  static std::uint64_t mask( const O & o ) {
-  return( std::uint64_t( unsigned( o.mask() ) ) );
+  unsigned m = unsigned( o.mask() );
+  if constexpr( mod::observes< O , mod::Rebuilt > )
+   m |= GraphEvents::REBUILT;
+  return( std::uint64_t( m ) );
   }
  /// whether the policy of \f$ o \f$ wants `Rebuilt` instead of
  /// \f$ k \f$ events [see `mod::with_policy`]
@@ -368,6 +396,32 @@ struct GraphNotify
   mod::Direct::rebuilt( o );
   }
  };
+
+/// the arc \f$ ( u , v ) \f$ of a graph, its ends in increasing order if
+/// the graph is unoriented
+[[nodiscard]] inline mod::Arc<> arcOf( bool directed , int u , int v )
+{
+ if( ! directed && ( v < u ) )
+  return( mod::Arc<>{ v , u } );
+ return( mod::Arc<>{ u , v } );
+ }
+
+/// the observer \f$ o \f$ attached to the subject \f$ s \f$ of a graph of
+/// the weights `W` and of the events `L`: as it is if it observes one of
+/// them, through `GraphNotify` if it is of the first form [see
+/// GraphObserver]; its number
+template< class W , class L , class S , class D >
+int attachGraph( S & s , D & o )
+{
+ if constexpr( mod::observer_of< D , L > )
+  return( s.attach( o ) );
+ else {
+  static_assert( GraphObserver< D , W > ,
+		 "ADS: neither an observer of the events of the graph nor "
+		 "one with mask() and notify()" );
+  return( s.template attachVia< GraphNotify< W > >( o ) );
+  }
+ }
 
 }  // end( namespace detail )
 /// \endcond
@@ -473,7 +527,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
   const int u = f_g.insertNode();
   if constexpr( Subject::template listened< NodeInserted > )
    if( f_sub.template live< NodeInserted >() ) [[unlikely]]
-    tell( NodeInserted{ u } );
+    tell( NodeInserted{ u , {} } );
   return( u );
   }
 
@@ -567,17 +621,17 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  void apply( const EdgeInserted< Weight > & e )
   requires DynamicGraph< G >
  {
-  insertEdge( e.u , e.v , e.w );
+  insertEdge( e.h.u , e.h.v , e.key );
   }
  /// the deletion of the edge of \f$ e \f$, for `UndoLog`
  void apply( const EdgeDeleted< Weight > & e )
   requires DynamicGraph< G >
  {
-  deleteEdge( e.u , e.v );
+  deleteEdge( e.h.u , e.h.v );
   }
  /// the change of the weight of \f$ e \f$, for `UndoLog`
  void apply( const WeightChanged< Weight > & e ) {
-  setWeight( e.u , e.v , e.to );
+  setWeight( e.h.u , e.h.v , e.to );
   }
 
  /// a checkpoint of the batches open, the number of their events so far:
@@ -613,14 +667,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  int attach( D & o )
   requires( Subject::dynamic )
  {
-  if constexpr( mod::observer_of< D , modifications > )
-   return( f_sub.attach( o ) );
-  else {
-   static_assert( GraphObserver< D , Weight > ,
-		  "ADS: neither an observer of the events of the graph nor "
-		  "one with mask() and notify()" );
-   return( f_sub.template attachVia< detail::GraphNotify< Weight > >( o ) );
-   }
+  return( detail::attachGraph< Weight , modifications >( f_sub , o ) );
   }
 
  /// opens a channel: the events are collected until it is closed

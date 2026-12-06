@@ -19,7 +19,8 @@
 # compares the counts of every workload with no observer and the code of      #
 # every function, the names of the subject policies left out. REV must have   #
 # the subject policies of the grid (feature/manual from a3da60a on). With     #
-# --only the workloads named alone (tree for the functions of JoinTree), with #
+# --only the workloads named alone (tree for the functions of JoinTree,       #
+# graphs for those of the graphs that tell their changes themselves), with    #
 # --asm the code alone, with no callgrind, and with --strict the exit status  #
 # is 1 when a function that must cost nothing differs from its reference: a   #
 # function of every variant but those that count the changes or keep a list   #
@@ -83,6 +84,12 @@ BEFORE = [ ( "array-weight" , "plain" ) , ( "list-weight" , "plain" ) ,
            ( "tree-insert" , "none" ) , ( "tree-overwrite" , "none" ) ,
            ( "arena-make" , "plain" ) , ( "arena-make" , "epochs" ) ,
            ( "pool-make" , "plain" ) , ( "pool-make" , "epochs" ) ]
+# the functions of the graphs that tell their changes themselves, with a
+# static observer that wants none of them, and their references with
+# NoObservers, compared by the demangled names with the policies left out
+GRAPHS = [ ( "zc_static_excl_garray_weight" , "zc_plain_array_weight" ) ,
+           ( "zc_static_excl_glist_edge" , "zc_plain_list_edge" ) ,
+           ( "zc_static_excl_gstatic_weight" , "zc_static_weight" ) ]
 # the functions of zerocost_asm.cpp by workload: ( function , reference )
 ASM = {
     "array-weight": [
@@ -367,6 +374,17 @@ def code( a , built , tags , policies ):
                         not any( "_%s_" % v in f for v in COUNTING ) ]
             print( "| %s | %s | %s | %s |" % ( work , f , ref ,
                                                " | ".join( cells ) ) )
+    if policies and not ( a.only and "graphs" not in a.only ):
+        # the graphs by policy, the names of the policies left out
+        graphs = { c: functions( built[ c ][ 1 ] , True ) for c in a.cxx }
+        for f , ref in GRAPHS:
+            cells = [ compare( graphs[ c ] , f , ref ) for c in a.cxx ]
+            differ += [ "%s (%s)" % ( f , os.path.basename( c ) )
+                        for c , x in zip( a.cxx , cells )
+                        if not x.startswith( "identical" ) and
+                        not x.startswith( "-" ) ]
+            print( "| graphs | %s | %s | %s |" % ( f , ref ,
+                                                   " | ".join( cells ) ) )
     if policies and not ( a.only and "tree" not in a.only ):
         # JoinTree by policy, the names of the policies left out
         trees = { c: functions( built[ c ][ 1 ] , True ) for c in a.cxx }

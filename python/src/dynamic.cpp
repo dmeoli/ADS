@@ -83,15 +83,16 @@ nb::tuple event( const Event & e )
    []( const auto & x ) -> nb::tuple {
     using X = std::decay_t< decltype( x ) >;
     if constexpr( std::is_same_v< X , ADS::NodeInserted > )
-     return( nb::make_tuple( "node_inserted" , x.u ) );
+     return( nb::make_tuple( "node_inserted" , x.h ) );
     else if constexpr( std::is_same_v< X , ADS::NodeDeleted > )
-     return( nb::make_tuple( "node_deleted" , x.u ) );
+     return( nb::make_tuple( "node_deleted" , x.h ) );
     else if constexpr( std::is_same_v< X , ADS::EdgeInserted< double > > )
-     return( nb::make_tuple( "edge_inserted" , x.u , x.v , x.w ) );
+     return( nb::make_tuple( "edge_inserted" , x.h.u , x.h.v , x.key ) );
     else if constexpr( std::is_same_v< X , ADS::EdgeDeleted< double > > )
-     return( nb::make_tuple( "edge_deleted" , x.u , x.v , x.w ) );
+     return( nb::make_tuple( "edge_deleted" , x.h.u , x.h.v , x.key ) );
     else
-     return( nb::make_tuple( "weight_changed" , x.u , x.v , x.from , x.to ) );
+     return( nb::make_tuple( "weight_changed" , x.h.u , x.h.v , x.from ,
+			     x.to ) );
     } ,
    e ) );
  }

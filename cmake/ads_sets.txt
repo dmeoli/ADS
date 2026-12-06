@@ -593,6 +593,14 @@ geometry/ClosestPair.h                uses sort/Sort.h
                                            the sort of the points
 geometry/ConvexHull.h                 uses sort/Sort.h
                                            the sort of the points
+graph/ArrayGraph.h                    uses Modification.h
+                                           the subject of its weights
+graph/ArrayGraph.h                    uses graph/Observable.h
+                                           the events of a graph
+graph/ListGraph.h                     uses Modification.h
+                                           the subject of its changes
+graph/ListGraph.h                     uses graph/Observable.h
+                                           the events of a graph
 graph/Matching.h                      uses graph/BlossomMatching.h
                                            the matchings of Edmonds
 graph/MaxFlow.h                       uses graph/PushRelabel.h

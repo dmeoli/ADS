@@ -21,12 +21,20 @@ namespace ADS
 /*---------------------------- THE OPERATIONS ------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class W >
-ArrayGraph< W >::ArrayGraph(
+template< class W , class Policy >
+ArrayGraph< W , Policy >::ArrayGraph(
   int n , const std::vector< std::tuple< int , int , W > > & E ,
   bool directed )
     : f_directed( directed )
 {
+ build( n , E );
+ }
+
+template< class W , class Policy >
+void ArrayGraph< W , Policy >::build(
+  int n , const std::vector< std::tuple< int , int , W > > & E )
+{
+ const bool directed = f_directed;
  ADS_PRE( n >= 0 );
  f_off.assign( n + 1 , 0 );
  for( const auto & [ u , v , w ] : E ) {
@@ -52,20 +60,20 @@ ArrayGraph< W >::ArrayGraph(
  ADS_INVARIANT( consistent() );
  }
 
-template< class W >
+template< class W , class Policy >
 template< Graph G >
-ArrayGraph< W >::ArrayGraph( const G & g )
+ArrayGraph< W , Policy >::ArrayGraph( const G & g )
     : ArrayGraph( g.bound() , edges( g ) , g.directed() )
 { }
 
-template< class W >
-bool ArrayGraph< W >::hasNode( int u ) const
+template< class W , class Policy >
+bool ArrayGraph< W , Policy >::hasNode( int u ) const
 {
  return( ( u >= 0 ) && ( u < n() ) );
  }
 
-template< class W >
-std::vector< int > ArrayGraph< W >::V( void ) const
+template< class W , class Policy >
+std::vector< int > ArrayGraph< W , Policy >::V( void ) const
 {
  std::vector< int > out( n() );
  for( int u = 0 ; u < n() ; ++u )
@@ -73,34 +81,34 @@ std::vector< int > ArrayGraph< W >::V( void ) const
  return( out );
  }
 
-template< class W >
-std::vector< int > ArrayGraph< W >::adj( int u ) const
+template< class W , class Policy >
+std::vector< int > ArrayGraph< W , Policy >::adj( int u ) const
 {
  ADS_PRE( hasNode( u ) );
  return( std::vector< int >( f_to.begin() + f_off[ u ] ,
 			      f_to.begin() + f_off[ u + 1 ] ) );
  }
 
-template< class W >
+template< class W , class Policy >
 template< class F >
-void ArrayGraph< W >::forEachAdj( int u , F && f ) const
+void ArrayGraph< W , Policy >::forEachAdj( int u , F && f ) const
 {
  ADS_PRE( hasNode( u ) );
  for( int k = f_off[ u ] ; k < f_off[ u + 1 ] ; ++k )
   f( f_to[ k ] );
  }
 
-template< class W >
+template< class W , class Policy >
 template< class F >
-void ArrayGraph< W >::forEachEdge( int u , F && f ) const
+void ArrayGraph< W , Policy >::forEachEdge( int u , F && f ) const
 {
  ADS_PRE( hasNode( u ) );
  for( int k = f_off[ u ] ; k < f_off[ u + 1 ] ; ++k )
   f( f_to[ k ] , f_w[ k ] );
  }
 
-template< class W >
-std::optional< W > ArrayGraph< W >::weight( int u , int v ) const
+template< class W , class Policy >
+std::optional< W > ArrayGraph< W , Policy >::weight( int u , int v ) const
 {
  if( ! hasNode( u ) )
   return( std::nullopt );
@@ -110,8 +118,8 @@ std::optional< W > ArrayGraph< W >::weight( int u , int v ) const
  return( std::nullopt );
  }
 
-template< class W >
-bool ArrayGraph< W >::setWeight( int u , int v , const W & w )
+template< class W , class Policy >
+bool ArrayGraph< W , Policy >::assign( int u , int v , const W & w )
 {
  ADS_PRE( hasNode( u ) && hasNode( v ) );
  // the first arc ( u , v ) of the row of u, and its twin if unoriented
@@ -130,14 +138,25 @@ bool ArrayGraph< W >::setWeight( int u , int v , const W & w )
  return( true );
  }
 
+template< class W , class Policy >
+bool ArrayGraph< W , Policy >::setWeightCold( int u , int v , const W & w )
+{
+ const std::optional< W > old = weight( u , v );
+ if( ! assign( u , v , w ) )
+  return( false );
+ f_sub.tell(
+   WeightChanged< W >{ detail::arcOf( f_directed , u , v ) , *old , w } );
+ return( true );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------ THE VECTORS -------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class W >
+template< class W , class Policy >
 template< class G >
 std::vector< std::tuple< int , int , W > >
-ArrayGraph< W >::edges( const G & g )
+ArrayGraph< W , Policy >::edges( const G & g )
 {
  std::vector< std::tuple< int , int , W > > E;
  for( int u : g.V() )
@@ -148,8 +167,8 @@ ArrayGraph< W >::edges( const G & g )
  return( E );
  }
 
-template< class W >
-bool ArrayGraph< W >::consistent( void ) const
+template< class W , class Policy >
+bool ArrayGraph< W , Policy >::consistent( void ) const
 {
  if( f_off.empty() || ( f_off[ 0 ] != 0 ) ||
      ( std::size_t( f_off.back() ) != f_to.size() ) ||
@@ -166,8 +185,8 @@ bool ArrayGraph< W >::consistent( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-template< class W >
-std::span< const int > ArrayGraph< W >::neighbors( int u ) const
+template< class W , class Policy >
+std::span< const int > ArrayGraph< W , Policy >::neighbors( int u ) const
 {
  ADS_PRE( hasNode( u ) );
  const auto k = std::size_t( f_off[ u + 1 ] - f_off[ u ] );

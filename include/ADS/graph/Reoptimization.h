@@ -19,24 +19,33 @@
  * `outcome()` tells how the last `solve()` with events to apply did it,
  * i.e., `Reopt::SCRATCH` (0) by the algorithm of the book,
  * `Reopt::WARM` (1) by repairing the previous solution, and
- * `Reopt::CERTIFIED` (2) with no computation at all. The events are queued
- * and the work is done at the next query, i.e., `solve()` or any read of
- * the solution: the queue is coalesced, and if the recompute policy of the
- * observer says so [see `ReoptPolicy` of `Modification.h`; by default
+ * `Reopt::CERTIFIED` (2) with no computation at all. An observer is
+ * attached as it is to a graph that tells its changes (a graph class of the
+ * library, or an `ObservedGraph`), through its `on()` of each event, and to
+ * an `Observable` through `notify()` and `mask()`. The events are queued in
+ * a `mod::Pending` keyed by the node and by the arc, which consolidates them
+ * as they arrive by the rule of the batches and keeps the union of their
+ * effects, and the work is done at the next query, i.e., `solve()` or any
+ * read of the solution: if the recompute policy of the observer says so
+ * [see `ReoptPolicy` of `Modification.h`; by default
  * `RatioPolicy`, i.e., when its net events exceed \f$ \rho \max( m , 1 )
  * \f$, \f$ \rho \f$ of `setRecomputeRatio()`, \f$ 1 / 4 \f$ by default]
  * the solution is computed from scratch, else each event is tested against
  * the certificate in \f$ O( 1 ) \f$ (in \f$ O( \log n ) \f$ for the
  * forest), and by Lemma 13 of \ref theory_graph_dynamic the events all
- * harmless prove the solution still optimal. A repair may be abandoned by
- * the policy for one from scratch, on its work counted in nodes, edges or
+ * harmless prove the solution still optimal. The statistics given to the
+ * policy at a query hold the effects of the events queued, and
+ * `EffectsPolicy< RatioPolicy >` decides by those of a batch at its close.
+ * A repair may be abandoned by the policy for one from scratch, on its work
+ * counted in nodes, edges or
  * extractions (never a time), and each observer counts its queries by
  * cause (`byCause()`, the causes of `Reopt`); the default policy decides
  * as the fixed thresholds of the observers did (Lemma 16 of
  * \ref theory_graph_policy), and a computation from scratch in place of a
  * repair is always correct (Lemma 17). An observer that gets `Rebuilt`
- * (which a batch sends instead of its events when the policy asks it at
- * the close, with `RatioPolicy::early`) forgets its queue, takes no event
+ * (which a graph of the library sends after an assignment, and a batch
+ * instead of its events when the policy asks it at the close, with
+ * `RatioPolicy::early`) forgets its queue, takes no event
  * until its next query, and computes the solution from scratch there. The
  * shortest paths are repaired after the raises and the deletions of the
  * edges of the tree as well as after the decreases, on the subtrees whose
@@ -162,8 +171,38 @@ concept Reoptimizable =
 /*--------------------------- CLASS EventQueue -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
+/// \cond
+namespace detail
+{
+
+/// the key of an event of a graph in the queue of an observer: its arc,
+/// \f$ 2^{32} u + v \f$, or its node, \f$ 2^{32} u + 2^{32} - 1 \f$, which
+/// no arc has
+template< class W >
+struct GraphKey
+{
+ /// the key of \f$ e \f$
+ std::optional< std::uint64_t > operator()( const GraphEvent< W > & e ) const {
+  return( std::visit(
+    []( const auto & x ) -> std::uint64_t {
+     if constexpr( requires { x.h.v; } )
+      return( edgeKey( x.h.u , x.h.v ) );
+     else
+      return( edgeKey( x.h , -1 ) );
+     } ,
+    e ) );
+  }
+ };
+
+}  // end( namespace detail )
+/// \endcond
+
 /// the queue of the events, the recompute policy `P` [see `ReoptPolicy`]
-/// and the counts that the observers share
+/// and the counts that the observers share: the events are consolidated
+/// as they arrive by a `mod::Pending` keyed by the node or by the arc, with
+/// the rule of the batches [see `coalesce()`], which keeps the union of
+/// their effects and their counts by effect for the policy
+/// (`mod::EffectSummary`)
 ///
 /// In pseudocode (beyond the book; Lemma 13 of \ref theory_graph_dynamic
 /// and Lemma 17 of \ref theory_graph_policy prove it correct), the query
@@ -174,9 +213,10 @@ concept Reoptimizable =
 /// 2 & \quad \textbf{if}\ \text{there is no solution yet, or }
 ///     \mathrm{Rebuilt}\ \text{came}\ \textbf{then}
 ///     \ \text{compute it from scratch};\ \textbf{return} \cr
-/// 3 & \quad P \gets \mathrm{coalesce}( Q );\ Q \gets \emptyset \cr
-/// 4 & \quad \textbf{if}\ p.\mathrm{scratch}( |P| , m )\ \textbf{then}
-///     \ \text{compute from scratch};\ \textbf{return} \cr
+/// 3 & \quad P \gets \text{the net events of } Q;\ Q \gets \emptyset \cr
+/// 4 & \quad \textbf{if}\ p.\mathrm{scratch}( |P| , m , \text{the}
+///     \text{ effects of } Q )\ \textbf{then}\ \text{compute from}
+///     \text{ scratch};\ \textbf{return} \cr
 /// 5 & \quad \textbf{foreach}\ e \in P\ \textbf{do}\ \text{test } e
 ///     \text{ against the certificate} \cr
 /// 6 & \quad \textbf{if}\ \text{an event is fatal, or } p.\mathrm{abandon}(
@@ -196,21 +236,22 @@ class EventQueue
  using Event = GraphEvent< W >;  ///< the type of the events
  using Policy = P;               ///< the type of the policy
 
- /// all the kinds of event
+ /// all the kinds of event, `Rebuilt` too
  [[nodiscard]] static constexpr unsigned mask( void ) {
-  return( GraphEvents::ALL );
+  return( GraphEvents::ALL | GraphEvents::REBUILT );
   }
 
  /// queues \f$ e \f$, unless `Rebuilt` came since the last query
  void apply( const Event & e ) {
   if( ! f_stale )
-   f_q.push_back( e );
+   f_P.push( e );
   }
 
  /// queues the events of \f$ s \f$, unless `Rebuilt` came
  void apply( std::span< const Event > s ) {
   if( ! f_stale )
-   f_q.insert( f_q.end() , s.begin() , s.end() );
+   for( const Event & e : s )
+    f_P.push( e );
   }
 
  /// `apply( e )`, for the `Observable`
@@ -218,15 +259,30 @@ class EventQueue
  /// `apply( s )`, for the `Observable`
  void notify( std::span< const Event > s ) { apply( s ); }
 
- /// forgets the queue, and takes no event until the next query, which
- /// computes the solution from scratch
- void on( const mod::Rebuilt & ) noexcept {
-  f_q.clear();
-  f_stale = true;
+ /// `apply( e )`, as an observer of a graph that tells its changes [see
+ /// `Observable.h`], which must not throw on a deletion
+ template< class E >
+  requires mod::contains_v< E , GraphModifications< W > >
+ void on( const E & e ) noexcept( mod::must_not_throw< E > ) {
+  apply( Event( e ) );
   }
 
- /// the events waiting for the next query
- [[nodiscard]] std::size_t pending( void ) const { return( f_q.size() ); }
+ /// forgets the queue (its memory is given back at the next query), and
+ /// takes no event until the next query, which computes the solution from
+ /// scratch
+ void on( const mod::Rebuilt & ) noexcept { f_stale = true; }
+
+ /// the events waiting for the next query, as they came (before they are
+ /// consolidated)
+ [[nodiscard]] std::size_t pending( void ) const {
+  return( f_stale ? 0 : f_P.summary().events );
+  }
+
+ /// the union of the effects of the events waiting and their counts by
+ /// effect [see `mod::EffectSummary`]
+ [[nodiscard]] mod::EffectSummary effects( void ) const {
+  return( f_stale ? mod::EffectSummary() : f_P.summary() );
+  }
 
  /// how the last `solve()` with events to apply, or with no solution yet,
  /// did it [see `Reopt`]
@@ -264,10 +320,12 @@ class EventQueue
 
 /*--------------------------------------------------------------------------*/
  protected:
- /// the queue coalesced, emptied
+ /// the net events of the queue, which is emptied; the summary of the
+ /// events taken is kept until the next event, for `tooMany()`
  std::vector< Event > take( void ) {
-  std::vector< Event > E = coalesce< W >( std::span< const Event >( f_q ) );
-  f_q.clear();
+  f_sum = f_P.summary();
+  std::vector< Event > E;
+  f_P.take( E );
   return( E );
   }
 
@@ -280,9 +338,12 @@ class EventQueue
   }
 
  /// whether the policy wants \f$ k \f$ events on \f$ m \f$ edges from
- /// scratch
+ /// scratch, with the effects of the events of the last `take()`
  [[nodiscard]] bool tooMany( std::size_t k , long long m ) {
-  return( bool( f_policy.scratch( stats( k , m ) ) ) );
+  ReoptStats s = stats( k , m );
+  s.effects = f_sum.effects;
+  s.byEffect = f_sum.byEffect;
+  return( bool( f_policy.scratch( s ) ) );
   }
 
  /// whether a solve from scratch is due before any event: no solution
@@ -290,7 +351,7 @@ class EventQueue
  [[nodiscard]] bool fresh( bool ready ) {
   if( ready && ! f_stale )
    return( false );
-  f_q.clear();
+  static_cast< void >( f_P.take() );
   f_stale = false;
   return( true );
   }
@@ -310,7 +371,13 @@ class EventQueue
   f_policy.record( cause , w );
   }
 
- std::vector< Event > f_q;                   ///< the events queued
+ /// the events queued, consolidated by node and by arc
+ mod::Pending< GraphModifications< W > , detail::GraphKey< W > ,
+	       mod::detail::PushNet< GraphModifications< W > > ,
+	       DefaultHash< std::uint64_t > , mod::commute_listed ,
+	       mod::EffectSummary >
+   f_P;
+ mod::EffectSummary f_sum;                   ///< that of the last take()
  P f_policy{};                               ///< the recompute policy
  bool f_stale = false;                       ///< whether `Rebuilt` came
  int f_outcome = Reopt::SCRATCH;             ///< the last outcome

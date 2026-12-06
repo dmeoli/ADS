@@ -459,6 +459,8 @@ using ADS::octile;
 using ADS::readGridMap;
 
 // graph/Observable.h
+using ADS::ArcLowered;
+using ADS::ArcRaised;
 using ADS::EdgeDeleted;
 using ADS::EdgeInserted;
 using ADS::GraphEvent;
@@ -467,9 +469,11 @@ using ADS::GraphModifications;
 using ADS::GraphObserver;
 using ADS::NodeDeleted;
 using ADS::NodeInserted;
+using ADS::NodeKey;
 using ADS::NotifyFrom;
 using ADS::Observable;
 using ADS::ObservedGraph;
+using ADS::RebuildableGraphModifications;
 using ADS::WeightChanged;
 using ADS::coalesce;
 using ADS::endsOf;
@@ -1034,6 +1038,7 @@ namespace mod
 {
 
 // Modification.h
+using ADS::mod::Arc;
 using ADS::mod::Assigned;
 using ADS::mod::BulkErased;
 using ADS::mod::BulkInserted;
@@ -1101,6 +1106,8 @@ using ADS::mod::inner_t;
 using ADS::mod::inner_v;
 using ADS::mod::inverse;
 using ADS::mod::invertible;
+using ADS::mod::key_attribute;
+using ADS::mod::key_attribute_t;
 using ADS::mod::lazy;
 using ADS::mod::link;
 using ADS::mod::list;

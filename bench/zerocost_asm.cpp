@@ -376,6 +376,23 @@ bool zc_static_excl_flathash_remove( FHTExcl & m , int k ) {
  return( m.remove( k ) );
  }
 
+bool zc_static_weight( SG & g , int u , int v , long long w ) {
+ return( g.setWeight( u , v , w ) );
+ }
+
+bool zc_static_excl_garray_weight( AGExcl & g , int u , int v , long long w ) {
+ return( g.setWeight( u , v , w ) );
+ }
+
+void zc_static_excl_glist_edge( LGExcl & g , int u , int v , long long w ) {
+ g.insertEdge( u , v , w );
+ }
+
+bool zc_static_excl_gstatic_weight( SGExcl & g , int u , int v ,
+				    long long w ) {
+ return( g.setWeight( u , v , w ) );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*---------------------------- ObservableArray -----------------------------*/
 /*--------------------------------------------------------------------------*/

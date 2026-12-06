@@ -62,6 +62,7 @@ namespace
 
 using LG = ListGraph< long long >;
 using Ev = GraphEvent< long long >;
+using W = long long;
 
 /// an observer that records what it gets
 struct Recorder
@@ -140,18 +141,19 @@ ADS_TEST( "observable-events" )
   og.setWeight( 2 , 1 , 1 );  // the same weight, still sent
   og.deleteEdge( 0 , 2 );    // not there: nothing
   CHECK( all.one.size() == 4 );
-  CHECK( all.one[ 0 ] == Ev( EdgeInserted< long long >{ 0 , 1 , 5 } ) );
-  CHECK( all.one[ 1 ] == Ev( WeightChanged< long long >{ 0 , 1 , 5 , 6 } ) );
-  CHECK( all.one[ 2 ] == Ev( EdgeInserted< long long >{ 2 , 1 , 1 } ) );
+  CHECK( all.one[ 0 ] == Ev( EdgeInserted< long long >{ { 0 , 1 } , 5 } ) );
+  CHECK( all.one[ 1 ] == Ev( WeightChanged< long long >{ { 0 , 1 } , 5 ,
+							 6 } ) );
+  CHECK( all.one[ 2 ] == Ev( EdgeInserted< long long >{ { 2 , 1 } , 1 } ) );
   CHECK( w.one.size() == 2 );
-  CHECK( w.one[ 0 ] == Ev( WeightChanged< long long >{ 0 , 1 , 5 , 6 } ) );
+  CHECK( w.one[ 0 ] == Ev( WeightChanged< long long >{ { 0 , 1 } , 5 , 6 } ) );
   // deleteNode(): the edges out of and into the node first
   all.one.clear();
   og.deleteNode( 1 );
   CHECK( all.one.size() == 3 );
   CHECK( std::holds_alternative< EdgeDeleted< long long > >( all.one[ 0 ] ) );
   CHECK( std::holds_alternative< EdgeDeleted< long long > >( all.one[ 1 ] ) );
-  CHECK( all.one[ 2 ] == Ev( NodeDeleted{ 1 } ) );
+  CHECK( all.one[ 2 ] == Ev( NodeDeleted{ 1 , {} } ) );
   og.detach( id );
   CHECK_THROWS( og.detach( id ) , contract_violation );
   const std::size_t before = w.one.size();
@@ -159,7 +161,7 @@ ADS_TEST( "observable-events" )
   og.setWeight( 0 , 2 , 4 );
   CHECK( w.one.size() == before );  // detached
   CHECK( og.insertNode() == 3 );
-  CHECK( all.one.back() == Ev( NodeInserted{ 3 } ) );
+  CHECK( all.one.back() == Ev( NodeInserted{ 3 , {} } ) );
   }
  // an unoriented graph: the ends in increasing order
  {
@@ -169,9 +171,9 @@ ADS_TEST( "observable-events" )
   og.insertEdge( 3 , 1 , 2 );
   og.setWeight( 1 , 3 , 0 );  // a zero weight
   og.deleteEdge( 3 , 1 );
-  CHECK( r.one[ 0 ] == Ev( EdgeInserted< long long >{ 1 , 3 , 2 } ) );
-  CHECK( r.one[ 1 ] == Ev( WeightChanged< long long >{ 1 , 3 , 2 , 0 } ) );
-  CHECK( r.one[ 2 ] == Ev( EdgeDeleted< long long >{ 1 , 3 , 0 } ) );
+  CHECK( r.one[ 0 ] == Ev( EdgeInserted< long long >{ { 1 , 3 } , 2 } ) );
+  CHECK( r.one[ 1 ] == Ev( WeightChanged< long long >{ { 1 , 3 } , 2 , 0 } ) );
+  CHECK( r.one[ 2 ] == Ev( EdgeDeleted< long long >{ { 1 , 3 } , 0 } ) );
   CHECK_THROWS( og.insertEdge( 2 , 2 , 1 ) , contract_violation );  // loop
   }
  // the models with fixed edges: only the weights change
@@ -182,7 +184,8 @@ ADS_TEST( "observable-events" )
   CHECK( oa.setWeight( 2 , 1 , -3 ) );  // a negative weight
   CHECK( ( a.weight( 1 , 2 ) == -3 ) && ( a.weight( 2 , 1 ) == -3 ) );
   CHECK( ! oa.setWeight( 0 , 2 , 1 ) && ( r.one.size() == 1 ) );
-  CHECK( r.one[ 0 ] == Ev( WeightChanged< long long >{ 1 , 2 , 5 , -3 } ) );
+  CHECK( r.one[ 0 ] == Ev( WeightChanged< long long >{ { 1 , 2 } , 5 ,
+						       -3 } ) );
   // parallel arcs in StaticGraph: the first one changes
   StaticGraph< long long > s( 3 ,
 			      { { 0 , 1 , 4 } , { 0 , 1 , 9 } ,
@@ -239,8 +242,8 @@ ADS_TEST( "observable-batch" )
  CHECK( all.batches.size() == 1 );
  const auto & B = all.batches[ 0 ];
  CHECK( B.size() == 2 );
- CHECK( B[ 0 ] == Ev( WeightChanged< long long >{ 1 , 2 , 2 , 8 } ) );
- CHECK( B[ 1 ] == Ev( EdgeInserted< long long >{ 3 , 0 , 6 } ) );
+ CHECK( B[ 0 ] == Ev( WeightChanged< long long >{ { 1 , 2 } , 2 , 8 } ) );
+ CHECK( B[ 1 ] == Ev( EdgeInserted< long long >{ { 3 , 0 } , 6 } ) );
  CHECK( ins.batches.size() == 1 && ( ins.batches[ 0 ].size() == 1 ) );
  CHECK( ins.batches[ 0 ][ 0 ] == B[ 1 ] );
  // a batch that cancels out sends nothing, an empty one too
@@ -261,7 +264,7 @@ ADS_TEST( "observable-batch" )
   og.deleteNode( 3 );
   }
  const auto & D = all.batches.back();
- CHECK( D.back() == Ev( NodeDeleted{ 3 } ) );
+ CHECK( D.back() == Ev( NodeDeleted{ 3 , {} } ) );
  CHECK( std::holds_alternative< EdgeDeleted< long long > >( D[ 0 ] ) );
  // coalesce() on its own: weights with no == never cancel
  struct NoEq
@@ -269,11 +272,308 @@ ADS_TEST( "observable-batch" )
   int x;
   };
  std::vector< GraphEvent< NoEq > > E = {
-  WeightChanged< NoEq >{ 0 , 1 , { 1 } , { 2 } } ,
-  WeightChanged< NoEq >{ 0 , 1 , { 2 } , { 1 } }
+  WeightChanged< NoEq >{ { 0 , 1 } , { 1 } , { 2 } } ,
+  WeightChanged< NoEq >{ { 0 , 1 } , { 2 } , { 1 } }
   };
  CHECK( coalesce< NoEq >( E ).size() == 1 );
  CHECK( coalesce< long long >( std::span< const Ev >() ).empty() );
+ }
+
+namespace
+{
+
+/// the rule of the coalescing of the events of a graph before they were
+/// those of every structure: the events of an edge by their state before
+/// the first and after the last, the nodes inserted first and those deleted
+/// last, the edges of a node both inserted and deleted dropped
+std::vector< Ev > previousRule( std::span< const Ev > E )
+{
+ using W = long long;
+ const auto before = []( const Ev & e ) -> std::optional< W > {
+  if( const auto * x = std::get_if< EdgeDeleted< W > >( &e ) )
+   return( x->key );
+  if( const auto * x = std::get_if< WeightChanged< W > >( &e ) )
+   return( x->from );
+  return( std::nullopt );
+  };
+ const auto after = []( const Ev & e ) -> std::optional< W > {
+  if( const auto * x = std::get_if< EdgeInserted< W > >( &e ) )
+   return( x->key );
+  if( const auto * x = std::get_if< WeightChanged< W > >( &e ) )
+   return( x->to );
+  return( std::nullopt );
+  };
+ // the edges in the order of their first event, with their two states
+ std::vector< std::tuple< std::pair< int , int > , std::optional< W > ,
+			  std::optional< W > > >
+   N;
+ std::vector< int > ins , del;
+ for( const Ev & e : E ) {
+  if( const auto * x = std::get_if< NodeInserted >( &e ) ) {
+   ins.push_back( x->h );
+   continue;
+   }
+  if( const auto * x = std::get_if< NodeDeleted >( &e ) ) {
+   const auto i = std::find( ins.begin() , ins.end() , x->h );
+   if( i != ins.end() )
+    ins.erase( i );  // inserted and deleted: no trace, with its edges
+   else
+    del.push_back( x->h );
+   continue;
+   }
+  const auto uv = endsOf( e );
+  auto it = std::find_if( N.begin() , N.end() , [ & ]( const auto & t ) {
+   return( std::get< 0 >( t ) == uv );
+   } );
+  if( it == N.end() )
+   N.emplace_back( uv , before( e ) , after( e ) );
+  else
+   std::get< 2 >( *it ) = after( e );
+  }
+ std::vector< Ev > C;
+ for( int u : ins )
+  C.emplace_back( NodeInserted{ u , {} } );
+ for( const auto & [ uv , b , a ] : N ) {
+  const mod::Arc<> h{ uv.first , uv.second };
+  if( ! b && a )
+   C.emplace_back( EdgeInserted< W >{ h , *a } );
+  else if( b && ! a )
+   C.emplace_back( EdgeDeleted< W >{ h , *b } );
+  else if( b && a && ( *b != *a ) )
+   C.emplace_back( WeightChanged< W >{ h , *b , *a } );
+  }
+ for( int u : del )
+  C.emplace_back( NodeDeleted{ u , {} } );
+ return( C );
+ }
+
+/// the events of \f$ C \f$ by their handle, for a comparison that leaves
+/// out their order: the index of the kind, the two ends (the node and -1)
+/// and the weights
+std::vector< std::tuple< std::size_t , int , int , W , W > >
+canonical( std::span< const Ev > C )
+{
+ std::vector< std::tuple< std::size_t , int , int , W , W > > K;
+ for( const Ev & e : C ) {
+  const auto [ u , v ] = endsOf( e );
+  W a = 0 , b = 0;
+  if( const auto * x = std::get_if< EdgeInserted< W > >( &e ) )
+   b = x->key;
+  else if( const auto * x = std::get_if< EdgeDeleted< W > >( &e ) )
+   a = x->key;
+  else if( const auto * x = std::get_if< WeightChanged< W > >( &e ) ) {
+   a = x->from;
+   b = x->to;
+   }
+  const int n = std::visit(
+    []( const auto & x ) -> int {
+     if constexpr( requires { x.h.v; } )
+      return( -1 );
+     else
+      return( x.h );
+     } ,
+    e );
+  K.emplace_back( e.index() , u < 0 ? n : u , v , a , b );
+  }
+ std::sort( K.begin() , K.end() );
+ return( K );
+ }
+
+/// whether the order of \f$ C \f$ is one that a graph can replay: each
+/// edge after the insertion of its ends, and before their deletions
+bool replayable( std::span< const Ev > C )
+{
+ std::vector< std::size_t > born( 64 , 0 ) , gone( 64 , C.size() );
+ for( std::size_t i = 0 ; i < C.size() ; ++i ) {
+  if( const auto * x = std::get_if< NodeInserted >( &C[ i ] ) )
+   born[ std::size_t( x->h ) ] = i;
+  if( const auto * x = std::get_if< NodeDeleted >( &C[ i ] ) )
+   gone[ std::size_t( x->h ) ] = i;
+  }
+ for( std::size_t i = 0 ; i < C.size() ; ++i ) {
+  const auto [ u , v ] = endsOf( C[ i ] );
+  if( u < 0 )
+   continue;
+  for( int x : { u , v } )
+   if( ( born[ std::size_t( x ) ] > i ) || ( gone[ std::size_t( x ) ] < i ) )
+    return( false );
+  }
+ return( true );
+ }
+
+/// an observer of every event of a graph that tells its changes, each
+/// recorded alone
+struct Batches
+{
+ std::vector< std::vector< Ev > > got;
+ template< class E >
+  requires mod::contains_v< E , GraphModifications< W > >
+ void on( const E & e ) noexcept( mod::must_not_throw< E > ) {
+  got.push_back( { Ev( e ) } );
+  }
+ };
+
+}  // end( namespace )
+
+// the coalescing of the events of a graph is the rule of every structure,
+// keyed by the node and by the arc: the same net events as the previous
+// rule of the graphs, in an order that a graph can replay, on random
+// histories of an oriented and of an unoriented graph
+ADS_TEST( "graph-coalesce-previous" )
+{
+ std::mt19937 rng( 20261206 );
+ for( int round = 0 ; round < 400 ; ++round ) {
+  const bool directed = ( round % 2 ) == 0;
+  LG g( 6 , directed );
+  for( int u = 0 ; u < 6 ; ++u )
+   for( int v = u + 1 ; v < 6 ; ++v )
+    if( rng() % 3 == 0 )
+     g.insertEdge( u , v , W( rng() % 5 ) );
+  const LG g0 = g;
+  Recorder r;
+  Observable< LG , Recorder > og( g , r );
+  std::vector< int > nodes = g.V();
+  {
+   auto b = og.batch();
+   const int k = 1 + int( rng() % 24 );
+   for( int i = 0 ; i < k ; ++i ) {
+    const int u = nodes[ rng() % nodes.size() ];
+    const int v = nodes[ rng() % nodes.size() ];
+    const unsigned op = rng() % 10;
+    if( ( op == 0 ) && ( og.bound() < 60 ) )
+     nodes.push_back( og.insertNode() );
+    else if( ( op == 1 ) && ( nodes.size() > 2 ) ) {
+     og.deleteNode( u );
+     nodes.erase( std::find( nodes.begin() , nodes.end() , u ) );
+     }
+    else if( u == v )
+     continue;
+    else if( op < 5 )
+     og.insertEdge( u , v , W( rng() % 5 ) );
+    else if( op < 7 )
+     og.deleteEdge( u , v );
+    else
+     static_cast< void >( og.setWeight( u , v , W( rng() % 5 ) ) );
+    }
+   // the history, collected
+   const auto H = og.subject().collected();
+   const std::vector< Ev > B( H.begin() , H.end() );
+   const auto C = coalesce< long long >( B );
+   const auto P = previousRule( B );
+   CHECK( canonical( C ) == canonical( P ) );
+   CHECK( replayable( C ) );
+   CHECK( C.size() <= B.size() );
+   }
+  // the batch sent is the coalesced one, and it leads from g0 to g
+  CHECK( r.batches.size() <= 1 );
+  LG h = g0;
+  if( ! r.batches.empty() )
+   for( const Ev & e : r.batches[ 0 ] )
+    std::visit(
+      [ & ]( const auto & x ) {
+       using X = std::decay_t< decltype( x ) >;
+       if constexpr( std::is_same_v< X , NodeInserted > ) {
+	// the names of the nodes that vanished in the batch, skipped
+	while( h.bound() <= x.h ) {
+	 const int y = h.insertNode();
+	 if( y != x.h )
+	  h.deleteNode( y );
+	 }
+        }
+       else if constexpr( std::is_same_v< X , NodeDeleted > )
+	h.deleteNode( x.h );
+       else if constexpr( std::is_same_v< X , EdgeDeleted< long long > > )
+	h.deleteEdge( x.h.u , x.h.v );
+       else if constexpr( std::is_same_v< X , EdgeInserted< long long > > )
+	h.insertEdge( x.h.u , x.h.v , x.key );
+       else
+	h.insertEdge( x.h.u , x.h.v , x.to );
+       } ,
+      e );
+  CHECK( h.V() == g.V() );
+  for( int u : g.V() )
+   for( int v : g.V() )
+    CHECK( h.weight( u , v ) == g.weight( u , v ) );
+  }
+ }
+
+// the graphs of ADS tell their changes themselves: the events of
+// Observable.h with no wrapper, Rebuilt after an assignment, the batches
+// coalesced by the same rule, the observers of Reoptimization.h attached to
+// them directly
+ADS_TEST( "graph-emitters" )
+{
+ using DG = ListGraph< long long , std::monostate , Dynamic<> >;
+ DG g( 4 , false );
+ Recorder r;
+ Batches all;
+ g.attach( r );  // of the first form, through its notify()
+ g.attach( all );
+ g.insertEdge( 2 , 1 , 5 );
+ g.insertEdge( 1 , 2 , 6 );
+ CHECK( r.one.size() == 2 );
+ CHECK( r.one[ 0 ] == Ev( EdgeInserted< long long >{ { 1 , 2 } , 5 } ) );
+ CHECK( r.one[ 1 ] == Ev( WeightChanged< long long >{ { 1 , 2 } , 5 , 6 } ) );
+ const int x = g.insertNode();
+ g.insertEdge( x , 0 , 1 );
+ g.deleteNode( x );
+ CHECK( r.one.back() == Ev( NodeDeleted{ x , {} } ) );
+ CHECK( r.one[ r.one.size() - 2 ] ==
+	Ev( EdgeDeleted< long long >{ { 0 , x } , 1 } ) );
+ {
+  auto b = batch( g );
+  g.insertEdge( 0 , 3 , 2 );
+  g.deleteEdge( 0 , 3 );
+  g.deleteEdge( 1 , 2 );
+  g.insertEdge( 1 , 2 , 4 );
+  }
+ CHECK( ( r.batches.size() == 1 ) && ( r.batches[ 0 ].size() == 1 ) );
+ CHECK( r.batches[ 0 ][ 0 ] ==
+	Ev( WeightChanged< long long >{ { 1 , 2 } , 6 , 4 } ) );
+ CHECK( all.got.back() == r.batches[ 0 ] );
+ // the weights of the static graphs
+ using E = std::vector< std::tuple< int , int , long long > >;
+ ArrayGraph< long long , Dynamic<> > a( 3 , E{ { 0 , 1 , 2 } } , false );
+ StaticGraph< long long , ArcLayout::Separate , Dynamic<> > s(
+   3 , E{ { 2 , 1 , 2 } } , false );
+ Recorder ra , rs;
+ a.attach( ra );
+ s.attach( rs );
+ CHECK( a.setWeight( 1 , 0 , 7 ) && ! a.setWeight( 0 , 2 , 1 ) );
+ CHECK( s.setWeight( 2 , 1 , 3 ) );
+ CHECK( ( ra.one == std::vector< Ev >{
+		      WeightChanged< long long >{ { 0 , 1 } , 2 , 7 } } ) );
+ CHECK( ( rs.one == std::vector< Ev >{
+		      WeightChanged< long long >{ { 1 , 2 } , 2 , 3 } } ) );
+ // an observer of Reoptimization.h on the graph itself, which an
+ // assignment makes compute from scratch
+ DG h( 4 );
+ h.insertEdge( 0 , 1 , 1 );
+ h.insertEdge( 1 , 2 , 1 );
+ h.insertEdge( 0 , 2 , 5 );
+ ShortestPathsObserver< DG > sp( h , 0 );
+ h.attach( sp );
+ sp.setRecomputeRatio( 1.0 );  // a repair for up to m events
+ CHECK( ( sp.distance( 2 ) == 2 ) && ( sp.outcome() == Reopt::SCRATCH ) );
+ h.insertEdge( 0 , 2 , 6 );  // off the tree
+ CHECK( ( sp.distance( 2 ) == 2 ) && ( sp.outcome() == Reopt::CERTIFIED ) );
+ h.insertEdge( 1 , 2 , 9 );  // the tree raised
+ CHECK( ( sp.distance( 2 ) == 6 ) && ( sp.outcome() == Reopt::WARM ) );
+ CHECK( ( sp.effects().events == 0 ) && ( sp.pending() == 0 ) );
+ h.insertEdge( 0 , 1 , 3 );
+ CHECK( ( sp.pending() == 1 ) && ( sp.effects().effects == mod::effect::up ) );
+ DG k( 4 );
+ k.insertEdge( 0 , 2 , 1 );
+ h = k;  // Rebuilt: the queue forgotten, the tree from scratch
+ CHECK( sp.pending() == 0 );
+ CHECK( ( sp.distance( 2 ) == 1 ) && ( sp.outcome() == Reopt::SCRATCH ) &&
+	( sp.cause() == Reopt::SCRATCH_BY_EVENT ) );
+ // with NoObservers the graphs keep their size and give no subject
+ static_assert( sizeof( ListGraph< long long > ) ==
+		sizeof( ListGraph< long long , std::monostate , Static<> > ) );
+ static_assert( std::is_empty_v< mod::Observed< ListGraph< long long > > > );
+ static_assert( ! mod::invertible< NodeInserted > &&
+		mod::invertible< EdgeInserted< long long > > );
  }
 
 /*--------------------------------------------------------------------------*/

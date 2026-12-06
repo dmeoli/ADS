@@ -1828,7 +1828,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation` | [1](01-introduction.md#ch-1) |
-| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `Chain`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
+| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `key_attribute`, `Arc`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `Chain`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
 | `interop/boost/Dijkstra.h` | interop | `UpdatableQueue` | [1](01-introduction.md#ch-1) |
@@ -2011,7 +2011,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `graph/MatrixGraph.h` | base | `MatrixGraph` | [14](14-graph.md#ch-14) |
 | `graph/MaxFlow.h` | base | `FlowNetwork`, `BoundedEdge` | [14](14-graph.md#ch-14) |
 | `graph/MinimumSpanningTree.h` | base | `WeightedEdge`, `MergeCounts` | [14](14-graph.md#ch-14) |
-| `graph/Observable.h` | advanced | `NodeInserted`, `NodeDeleted`, `EdgeInserted`, `EdgeDeleted`, `WeightChanged`, `GraphEvents`, `coalesce_traits`, `ObservedGraph`, `Observable`, `NotifyFrom` | [14](14-graph.md#ch-14) |
+| `graph/Observable.h` | advanced | `NodeKey`, `NodeInserted`, `NodeDeleted`, `EdgeInserted`, `EdgeDeleted`, `WeightChanged`, `ArcRaised`, `ArcLowered`, `GraphEvents`, `ObservedGraph`, `Observable`, `NotifyFrom` | [14](14-graph.md#ch-14) |
 | `graph/PackedGraph.h` | advanced | `PackedGraph` | [14](14-graph.md#ch-14) |
 | `graph/PerfectMatching.h` | advanced | `BlossomVOptions`, `PerfectMatchingResult` | [14](14-graph.md#ch-14) |
 | `graph/PointerGraph.h` | advanced | `PointerGraph` | [14](14-graph.md#ch-14) |
@@ -2295,7 +2295,8 @@ campaign on an idle one). `GridGraph` takes the subject as a
 parameter of its own, for the changes of the costs of its cells
 ([§14.13.3](14-graph.md#sec-14-13-3)). A structure whose code cannot change
 (e.g., one of another library) is wrapped instead, as `ObservedGraph` wraps
-the graphs ([§14.13.1](14-graph.md#sec-14-13-1)); `JoinTree`, instead, tells
+the graphs of the other libraries ([§14.13.1](14-graph.md#sec-14-13-1)), while
+those of ADS tell their changes themselves; `JoinTree`, instead, tells
 its changes from inside its mutators ([§8.12.7](08-tree.md#sec-8-12-7)).
 
 A subject belongs to its structure, since the observers attached to it follow
@@ -2420,8 +2421,12 @@ least, the largest or the sum of the differences for an attribute that declares
 `reduce::min`, `reduce::max` or `reduce::sum`. These are the reductions of
 the parallel Boost Graph Library ([Gregor and Lumsdaine
 2005](Z-bibliography.md#ref-gregor2005)) and the duplicate operator of
-GraphBLAS ([Davis 2019](Z-bibliography.md#ref-davis2019)). A structure with a
-rule of its own specializes `coalesce_traits`, as the graphs do.
+GraphBLAS ([Davis 2019](Z-bibliography.md#ref-davis2019)). The key is the
+attribute $\mathrm{Key}$ unless the handle names another one by the trait
+`mod::key_attribute< H >`: the key of an arc `mod::Arc< S >` of a graph is
+its cost, so that an erasure and an insertion of an arc become a change of
+`mod::Cost` (the events of the graphs, [§14.13.1](14-graph.md#sec-14-13-1)).
+A structure with a rule of its own specializes `coalesce_traits`.
 
 <span id="lem-1-15"></span>**Lemma 1.15.** *Let $B$ be a history of a
 structure (a sequence of events each of which starts from the state that
@@ -3968,7 +3973,8 @@ its copies, moves and assignments follow [Proposition
 keys in the B-tree and in the dense map, the items in the Roaring bitmap (and
 the sets $X$ of the items that an operation with another set inserts or
 erases), the pointers in the table of pointers, the elements in the union-find
-and the nodes (and the codes of the edges) in the link-cut trees; the queues of
+and the nodes (and the codes of the edges) in the link-cut trees, the nodes and
+the arcs `mod::Arc` (whose key is the cost) in the graphs; the queues of
 Dial, the radix heap and the bucket queue have no handles, and the item serves
 as one.
 
@@ -3989,6 +3995,8 @@ queue).
 | `ConcurrentBTreeMap::Handle` | `Inserted( k , k , v )`, `Assigned( k , a , b )`, `Erased( k , k , v )`, `Rebuilt` | `insert()` and `assign()` of a new key; `assign()` of a key that is there; `erase()`; the handle moved from |
 | `PointerTable` | `Inserted( p , h )`, `Cleared`, `Rebuilt` | `find_or_insert()` that inserts; `clear()`; the table moved into |
 | `BasicRoaringBitmap` (`RoaringBitmap`) | `Inserted( x , x )`, `Erased( x , x )`, `BulkInserted( X )`, `BulkErased( X )`, `Cleared`, `Rebuilt` | `insert()` of a new item; `remove()` of an item there; `unionWith()`, `symmetricDifferenceWith()`; `intersectWith()`, `differenceWith()`, `symmetricDifferenceWith()`; `clear()`, the set moved from; `swap()` |
+| `ListGraph` | `Inserted( u , {} )`, `Erased( u , {} )` of a node, `Inserted( ( u , v ) , w )`, `Erased( ( u , v ) , w )`, `Changed< Cost >( ( u , v ) , w , w' )` of an arc, `Rebuilt` | `insertNode()`; `deleteNode()`, after the erasures of the arcs of the node; `insertEdge()` of a new arc; `deleteEdge()`; `insertEdge()` of an arc that is there; the graph assigned |
+| `ArrayGraph`, `StaticGraph` | `Changed< Cost >( ( u , v ) , w , w' )`, `Rebuilt` | `setWeight()`; the graph assigned (and loaded, for `StaticGraph`) |
 | `bbTsp()`, `maxWeightClique()`, `knapsackBB()` | `Assigned( 0 , c , c' )` (`IncumbentChanged`) | each improvement of the best solution, in the overloads that take an observer |
 
 A queue with no handles sends the changes of the multiset of its pairs,

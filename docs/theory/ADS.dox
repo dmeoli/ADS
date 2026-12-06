@@ -419,7 +419,11 @@
  the state), a change with \f$ a = b \f$ (a touch) is dropped, and the last
  rule applies only when the structure emits the changes that it needs (a
  structure with no \f$ \mathrm{KeyChanged} \f$ keeps the erasure and the
- insertion of an item whose key differs). In the third rule
+ insertion of an item whose key differs). The attribute of the key is
+ \f$ \mathrm{Key} \f$ unless the handle names another one
+ (`mod::key_attribute`): the key of an arc of a graph is its cost, so that
+ for an arc \f$ \mathrm{Key} \f$ reads \f$ \mathrm{Cost} \f$ in the
+ rules above. In the third rule
  \f$ c \f$ is the value of the reduction of \f$ A \f$: the last value by
  default, the least or the largest of \f$ b \f$ and \f$ c \f$ for an
  attribute whose changes are merged by a minimum or a maximum (the absolute

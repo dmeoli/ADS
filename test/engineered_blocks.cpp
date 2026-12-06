@@ -159,25 +159,25 @@ std::string str( X x )
 template< class W >
 [[maybe_unused]] std::string show( const EdgeInserted< W > & e )
 {
- return( "edge+ " + str( e.u ) + "," + str( e.v ) );
+ return( "edge+ " + str( e.h.u ) + "," + str( e.h.v ) );
  }
 template< class W >
 [[maybe_unused]] std::string show( const EdgeDeleted< W > & e )
 {
- return( "edge- " + str( e.u ) + "," + str( e.v ) );
+ return( "edge- " + str( e.h.u ) + "," + str( e.h.v ) );
  }
 template< class W >
 [[maybe_unused]] std::string show( const WeightChanged< W > & e )
 {
- return( "weight " + str( e.u ) + "," + str( e.v ) );
+ return( "weight " + str( e.h.u ) + "," + str( e.h.v ) );
  }
 [[maybe_unused]] std::string show( const NodeInserted & e )
 {
- return( "node+ " + str( e.u ) );
+ return( "node+ " + str( e.h ) );
  }
 [[maybe_unused]] std::string show( const NodeDeleted & e )
 {
- return( "node- " + str( e.u ) );
+ return( "node- " + str( e.h ) );
  }
 
 [[maybe_unused]] std::string tagName( Cells )

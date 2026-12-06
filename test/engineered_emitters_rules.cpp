@@ -28,7 +28,10 @@
 #include "ADS/Modification.h"
 #include "ADS/dictionary/DenseHashMap.h"
 #include "ADS/dictionary/FlatHashTable.h"
+#include "ADS/graph/ArrayGraph.h"
 #include "ADS/graph/GridGraph.h"
+#include "ADS/graph/ListGraph.h"
+#include "ADS/graph/StaticGraph.h"
 #include "ADS/mfset/UnionFind.h"
 #include "ADS/priority/BucketQueue.h"
 #include "ADS/priority/DialQueue.h"
@@ -47,6 +50,7 @@
 #include <functional>
 #include <memory>
 #include <ranges>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -169,6 +173,29 @@ ADS_TEST( "rule-after" )
   h.erase( 3 );
   h.pop();
   CHECK( ( o.erased == 2 ) && ( o.present == 0 ) );
+  }
+ {
+  // a graph: an edge deleted, and a node with its edges
+  ListGraph< int , std::monostate , Dynamic<> > g( 4 );
+  Log o( [ & ]( const auto & e ) {
+   if constexpr( requires { e.h.v; } )
+    return( ! g.hasNode( e.h.u ) || ! g.hasNode( e.h.v ) ||
+	     ! g.hasEdge( e.h.u , e.h.v ) );
+   else
+    return( ! g.hasNode( e.h ) );
+   } );
+  g.attach( o );
+  g.insertEdge( 0 , 1 , 1 );
+  g.insertEdge( 2 , 1 , 1 );
+  g.insertEdge( 1 , 3 , 1 );
+  g.deleteEdge( 0 , 1 );
+  g.deleteNode( 1 );  // two edges, then the node
+  {
+   auto b = batch( g );
+   g.insertEdge( 0 , 2 , 1 );
+   g.deleteNode( 2 );
+   }
+  CHECK( ( o.erased == 5 ) && ( o.present == 0 ) );
   }
  // the queues with no handles: the size already less by one
  std::size_t n = 0;
@@ -458,6 +485,23 @@ ADS_TEST( "rule-copy" )
  int c = 0;
  rule< G >( [] { return( G( 2 , 3 , std::vector< int >( 6 , 1 ) ) ); } ,
 	    [ & ]( G & g ) { g.setCost( 0 , 2 + ( c++ ) ); } );
+ // the graphs, each touch a change of a weight
+ using LGr = ListGraph< int , std::monostate , Dynamic<> >;
+ int w = 0;
+ rule< LGr >(
+   [] {
+    LGr g( 3 );
+    g.insertEdge( 0 , 1 , 1 );
+    return( g );
+    } ,
+   [ & ]( LGr & g ) { g.insertEdge( 0 , 1 , 2 + ( w++ ) ); } );
+ using Edges = std::vector< std::tuple< int , int , int > >;
+ using AGr = ArrayGraph< int , Dynamic<> >;
+ rule< AGr >( [] { return( AGr( 3 , Edges{ { 0 , 1 , 1 } } ) ); } ,
+	      [ & ]( AGr & g ) { g.setWeight( 0 , 1 , 2 + ( w++ ) ); } );
+ using SGr = StaticGraph< int , ArcLayout::Separate , Dynamic<> >;
+ rule< SGr >( [] { return( SGr( 3 , Edges{ { 0 , 1 , 1 } } , false ) ); } ,
+	      [ & ]( SGr & g ) { g.setWeight( 1 , 0 , 2 + ( w++ ) ); } );
 
  // with NoObservers the subject takes no storage and the copies stay
  static_assert(
@@ -504,6 +548,19 @@ ADS_TEST( "rule-rebuilt" )
  CHECK( ( o.rebuilt == 1 ) && ( o.other == 0 ) );
  g.setCost( 1 , 6 );
  CHECK( o.other == 1 );
+ // the graphs of ADS, whose lists have Rebuilt too
+ using LGr = ListGraph< int , std::monostate , Dynamic<> >;
+ static_assert( mod::contains_v< mod::Rebuilt , LGr::modifications > );
+ LGr h( 3 );
+ Counter p( never );
+ h.subject().attach( p );
+ {
+  auto q = quiet( h );
+  h.insertEdge( 0 , 1 , 1 );
+  }
+ CHECK( ( p.rebuilt == 1 ) && ( p.other == 0 ) );
+ h.deleteEdge( 0 , 1 );
+ CHECK( ( p.erased == 1 ) && ( p.other == 0 ) );
  }
 
 // an observer kept from hearing by ADS::as(): the changes made under the

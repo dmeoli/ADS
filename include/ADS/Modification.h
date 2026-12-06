@@ -708,6 +708,42 @@ using Assigned = Changed< Value , H , V >;
 template< class H , class K >
 using KeyChanged = Changed< Key , H , K >;
 
+/// the attribute that the key of the items of handle `H` is, i.e., the
+/// attribute of the changes that the coalescing composes with the key of an
+/// insertion or of an erasure of such an item: `Key` by default; a
+/// structure whose items carry another attribute as their key specializes
+/// it for its handle, as `Arc` does with `Cost`
+template< class H >
+struct key_attribute
+{
+ using type = Key;  ///< the attribute
+ };
+
+/// the attribute of the key of the items of handle `H`
+template< class H >
+using key_attribute_t = typename key_attribute< H >::type;
+
+/// the arc \f$ ( u , v ) \f$ of a graph (`S` the type of its nodes), the
+/// handle of the events of an arc, whose key is its cost: the insertion
+/// `Inserted< Arc< S > , C >` with the cost, the erasure
+/// `Erased< Arc< S > , C >`, the change `Changed< Cost , Arc< S > , C >`
+/// and its directed forms `Raised` and `Lowered` [see `Observable.h`]
+template< class S = int >
+struct Arc
+{
+ S u;  ///< the tail
+ S v;  ///< the head
+ /// whether the two arcs are the same
+ bool operator==( const Arc & ) const = default;
+ };
+
+/// the key of an arc is its cost
+template< class S >
+struct key_attribute< Arc< S > >
+{
+ using type = Cost;  ///< the attribute
+ };
+
 /// the attribute `A` of an item raised, from `from` to a larger `to`
 template< class A , class H , class V >
 using Raised = Changed< A , H , V , effect::up >;
@@ -5662,6 +5698,26 @@ translator( S & s , R... r )
 /*--------------------------------------------------------------------------*/
 
 }  // end( namespace ADS )
+
+/// \cond
+namespace std
+{
+
+// the hash of an arc [see ADS::mod::Arc], that of the pair of its ends, by
+// which the coalescing keys the events of an arc
+template< class S >
+struct hash< ADS::mod::Arc< S > >
+{
+ std::size_t operator()( const ADS::mod::Arc< S > & a ) const noexcept {
+  const std::size_t h = std::hash< S >{}( a.u );
+  return( h ^
+	   ( std::hash< S >{}( a.v ) + std::size_t( 0x9e3779b97f4a7c15ull ) +
+	     ( h << 6 ) + ( h >> 2 ) ) );
+  }
+ };
+
+}  // end( namespace std )
+/// \endcond
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- IMPLEMENTATION --------------------------------*/

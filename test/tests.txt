@@ -2045,6 +2045,8 @@ join_trees  materialized-aggregate  aggregati materializzati sotto Shadow
 # the graphs that change and the union-find with rollback, beyond the book
 engineered_dynamic  observable-events      eventi del grafo osservabile, maschere
 engineered_dynamic  observable-batch       lotti annidati, coalescenza degli eventi
+engineered_dynamic  graph-coalesce-previous  coalescenza per arco contro la regola precedente
+engineered_dynamic  graph-emitters         grafi di ADS che notificano, Rebuilt
 engineered_dynamic  reopt-shortest-paths   cammini minimi, costi ridotti
 engineered_dynamic  reopt-shortest-paths-increase  aumenti e cancellazioni riparati
 engineered_dynamic  reopt-spanning-forest  foresta minima, condizioni di ciclo e taglio

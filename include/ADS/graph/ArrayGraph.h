@@ -13,6 +13,11 @@
  * size of the vector, whose entries are nodes. The operations are defined
  * in `ArrayGraph.tpp`.
  *
+ * Beyond the book, the graph tells the changes of its weights through the
+ * subject policy `Policy` of `Modification.h` (`NoObservers` by default,
+ * with which `setWeight()` compiles to the code of the book), as the events
+ * `WeightChanged` of `Observable.h`, and `Rebuilt` after an assignment.
+ *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 9.4,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap09.pdf
  *
@@ -35,7 +40,10 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Modification.h"
+#include "ADS/Portable.h"
 #include "ADS/graph/Graph.h"
+#include "ADS/graph/Observable.h"
 
 #include <optional>
 #include <ranges>
@@ -56,14 +64,20 @@ namespace ADS
 /*---------------------------- CLASS ArrayGraph ----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// a static graph with vectors of adjacency, all in one vector
-template< class W = std::monostate >
-class ArrayGraph
+/// a static graph with vectors of adjacency, all in one vector, whose
+/// changes of the weights are told through the subject policy `Policy`
+/// [see Modification.h]
+template< class W = std::monostate , class Policy = NoObservers >
+class ArrayGraph : public mod::Observed< ArrayGraph< W , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
  public:
  using Weight = W;  ///< the type of the weights
+ /// the events [see Observable.h]
+ using modifications = RebuildableGraphModifications< W >;
+ /// the subject
+ using Subject = typename Policy::template bind< modifications >;
 
  /// whether the arcs have a weight, as in `StaticGraph`
  static constexpr bool weighted = ! std::is_same_v< W , std::monostate >;
@@ -93,6 +107,18 @@ class ArrayGraph
  /// \pre \f$ n \ge 0 \f$, and each edge joins two distinct nodes
  ArrayGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
 	     bool directed = true );
+
+ /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$ and of the given
+ /// edges, with the static observers `o...` of `Policy`, which must outlive
+ /// it
+ /// \pre \f$ n \ge 0 \f$, and each edge joins two distinct nodes
+ template< class... O >
+  requires( sizeof...( O ) > 0 )
+ ArrayGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
+	     bool directed , O &... o )
+     : f_directed( directed ) , f_sub( o... ) {
+  build( n , E );
+  }
 
  /// the copy of any graph, with the nodes 0 , ... , g.bound() - 1: the
  /// names that are not nodes of g, deleted ones, become isolated nodes, so
@@ -141,7 +167,23 @@ class ArrayGraph
  /// unoriented), in \f$ O( |\mathrm{adj}( u )| + |\mathrm{adj}( v )| )
  /// \f$; false if there is no such edge
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes
- bool setWeight( int u , int v , const W & w );
+ bool setWeight( int u , int v , const W & w ) {
+  if constexpr( Subject::template listened< WeightChanged< W > > )
+   if( f_sub.template wants< WeightChanged< W > >() ) [[unlikely]]
+    return( setWeightCold( u , v , w ) );
+  return( assign( u , v , w ) );
+  }
+
+ /// attaches the observer \f$ o \f$, of either form [see `Observable.h`],
+ /// and gives its number (`subject()` and `detach()` are those of
+ /// `mod::Observed`)
+ /// \pre no batch is open
+ template< class D >
+ int attach( D & o )
+  requires( Subject::dynamic )
+ {
+  return( detail::attachGraph< W , modifications >( f_sub , o ) );
+  }
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -186,11 +228,25 @@ class ArrayGraph
  /// its entries are nodes
  [[nodiscard]] bool consistent( void ) const;
 
+ /// the offsets and the vectors of the nodes \f$ 0 , \ldots , n - 1 \f$
+ /// and of the edges \f$ E \f$
+ void build( int n , const std::vector< std::tuple< int , int , W > > & E );
+
+ /// the weight of \f$ ( u , v ) \f$ set to \f$ w \f$, as in the book
+ bool assign( int u , int v , const W & w );
+
+ /// setWeight() when someone listens, out of the hot code
+ ADS_COLD_PATH bool setWeightCold( int u , int v , const W & w );
+
  bool f_directed;           ///< oriented or not
  std::vector< int > f_off;  ///< the adjacent nodes of u from f_off[ u ]
  std::vector< int > f_to;   ///< the adjacent nodes
  std::vector< W > f_w;      ///< the weights
  int f_m = 0;               ///< the number of edges
+
+ friend class mod::Observed< ArrayGraph< W , Policy > >;
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications >
+   f_sub;  ///< the observers
 
  };  // end( class ArrayGraph )
 
