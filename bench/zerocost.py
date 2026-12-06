@@ -9,12 +9,14 @@
 # change of each variant (those of n and 2 n changes, the difference over n), #
 # twice for the plain variant (the two counts must be equal), disassembles    #
 # the functions of zerocost_asm.cpp by objdump and compares each with its     #
-# reference byte by byte, relocations included (the padding at the end left   #
-# out), and prints the table in Markdown; the allocation paths of Arena and   #
-# ObjectPool are counted with no clear() and with one per 4096 objects. The   #
-# counts do not depend on the load of the machine. With --before REV it also  #
-# builds the two files on the headers of the revision REV of git (or of a     #
-# directory holding its include/) and on the present ones, both with          #
+# reference byte by byte, relocations included (a jump or a call by its       #
+# target, an instruction of the function or another function, and with no     #
+# padding), and prints the table in Markdown; with --show also the code of    #
+# each function that differs from its reference; the allocation paths of      #
+# Arena and ObjectPool are counted with no clear() and with one per 4096      #
+# objects. The counts do not depend on the load of the machine. With --before #
+# REV it also builds the two files on the headers of the revision REV of git  #
+# (or of a directory holding its include/) and on the present ones, both with #
 # ZC_BEFORE (so that the two translation units hold the same code), and       #
 # compares the counts of every workload with no observer and the code of      #
 # every function, the names of the subject policies left out. REV must have   #
@@ -25,15 +27,17 @@
 # is 1 when a function that must cost nothing differs from its reference: a   #
 # function of every variant but those that count the changes or keep a list   #
 # of observers (static-count, dynamic, observable), and of JoinTree those of  #
-# static-excl but for the operations that tell the Cleared its observer       #
-# wants (clear, union, multi_remove), as the job checks of the CI runs it.    #
+# static-excl but for the operations that tell the Cleared its observer wants #
+# (clear, union, multi_remove), as the job checks of the CI runs it.          #
 #                                                                             #
 #   python3 bench/zerocost.py [ --cxx g++ clang++ ] [ -n 100000 ]             #
 #                             [ --out build-zerocost ] [ --before REV ]       #
 #                             [ --only WORK ... ] [ --asm ] [ --strict ]      #
+#                             [ --show ]                                      #
 ###############################################################################
 
 import argparse
+import bisect
 import difflib
 import os
 import platform
@@ -88,8 +92,8 @@ BEFORE = [ ( "array-weight" , "plain" ) , ( "list-weight" , "plain" ) ,
 # the functions of the graphs that tell their changes themselves, with a
 # static observer that wants none of them, and their references with
 # NoObservers, compared by the demangled names with the policies left out
-GRAPHS = [ ( "zc_static_excl_garray_weight" , "zc_plain_array_weight" ) ,
-           ( "zc_static_excl_glist_edge" , "zc_plain_list_edge" ) ,
+GRAPHS = [ ( "zc_static_excl_garray_weight" , "zc_flat_array_weight" ) ,
+           ( "zc_static_excl_glist_edge" , "zc_flat_list_edge" ) ,
            ( "zc_static_excl_gstatic_weight" , "zc_static_weight" ) ]
 # the functions of zerocost_asm.cpp by workload: ( function , reference )
 ASM = {
@@ -162,14 +166,7 @@ def build( cxx , out , policies , include = None , suffix = "" ,
     # before the optimization from the locals of a function, and the
     # wrapper built in a function of zerocost_asm.cpp would get a canary
     # that a wrapper living outside the function does not
-    # g++ inlines a function that has one caller in the unit whatever its
-    # size, and in zerocost_asm.cpp a function of a structure with a
-    # policy often has one caller (its own wrapper) while that of the
-    # reference has several, so that the two would differ by the number of
-    # their callers and not by their code
-    once = [ "-fno-inline-functions-called-once" ] \
-           if "clang" not in os.path.basename( cxx ) else []
-    run( [ cxx ] + flags + once + [ "-fno-stack-protector" , "-c" ,
+    run( [ cxx ] + flags + [ "-fno-stack-protector" , "-c" ,
                               os.path.join( ROOT , "bench" ,
                                             "zerocost_asm.cpp" ) ,
                               "-o" , obj ] )
@@ -199,55 +196,100 @@ def per_change( exe , work , var , n ):
 
 
 def functions( obj , demangle = False ):
-    """The code of each function of obj: its instructions as bytes and its
+    """The code of each function of obj: its instructions and its
     relocations, without the addresses; with demangle, by the demangled
-    names, normalized by plain()."""
+    names, normalized by plain(). An instruction is its bytes, but for a
+    jump or a call, which is its mnemonic and its target: the index of an
+    instruction of the function, or the name of another function, whose
+    distance depends on where the two are in the object; the padding (the
+    nops, which align the loops by the address of the function) is left
+    out."""
     r = run( [ "objdump" , "-d" , "-r" , "-w" ] +
              ( [ "-C" ] if demangle else [] ) + [ obj ] )
-    code , name = {} , None
-    for line in r.stdout.splitlines():
+    name_of = lambda n: plain( n ) if demangle or n.startswith( "." ) else n
+    pad = re.compile( r"^((data16|cs)\s+)*(nop\w*|xchg\s+%ax,%ax|int3)\b" )
+    jump = re.compile( r"^(j\w+|call\w*)\s+([0-9a-f]+) "
+                       r"<(.+?)(\+0x[0-9a-f]+)?>$" )
+    code , name , raw = {} , None , []
+    for line in r.stdout.splitlines() + [ "" ]:
         m = re.match( r"^[0-9a-f]+ <(.+)>:$" if demangle else
                       r"^[0-9a-f]+ <([^>]+)>:$" , line )
-        if m:
-            name = plain( m.group( 1 ) ) if demangle else m.group( 1 )
-            code[ name ] = { "bytes": [] , "relocs": [] , "count": 0 }
+        if m or not line:
+            if name is not None:
+                code[ name ] = normalized( raw , name , name_of , pad , jump )
+            name , raw = ( name_of( m.group( 1 ) ) , [] ) if m else \
+                         ( None , [] )
             continue
         if name is None:
             continue
-        m = re.match( r"^\s*[0-9a-f]+:\s+(R_\S+)\s+(.+)$" if demangle else
-                      r"^\s*[0-9a-f]+:\s+(R_\S+)\s+(\S+)" , line )
-        if m:
-            code[ name ][ "relocs" ].append( ( m.group( 1 ) ,
-                plain( m.group( 2 ).strip() ) if demangle else
-                m.group( 2 ) ) )
+        m = re.match( r"^\s*[0-9a-f]+:\s+(R_\S+)\s+(.+)$" , line )
+        if m and raw:
+            raw[ -1 ][ 3 ].append( ( m.group( 1 ) ,
+                                     name_of( m.group( 2 ).strip() ) ) )
             continue
-        m = re.match( r"^\s*[0-9a-f]+:\t((?:[0-9a-f]{2} )+)\s*(.*)$" , line )
+        m = re.match( r"^\s*([0-9a-f]+):\t((?:[0-9a-f]{2} )+)\s*(.*)$" ,
+                      line )
         if m:
-            code[ name ][ "bytes" ].append( m.group( 1 ).strip() )
-            code[ name ].setdefault( "text" , [] ).append(
-                m.group( 2 ).strip() )
-            if m.group( 2 ).strip():
-                code[ name ][ "count" ] += 1
-    # the padding after the last instruction, which depends on the
-    # alignment of the next function and is never executed
-    pad = re.compile( r"^((data16|cs)\s+)*(nop\w*|xchg\s+%ax,%ax|int3)\b" )
-    for f in code.values():
-        t = f.get( "text" , [] )
-        while t and pad.match( t[ -1 ] ):
-            t.pop()
-            f[ "bytes" ].pop()
-            f[ "count" ] -= 1
+            text , relocs = m.group( 3 ) , []
+            # objdump -w writes a relocation on the line of its instruction
+            for x in re.findall( r"\t[0-9a-f]+: (R_\S+)\t([^\t]+)" ,
+                                 text ):
+                relocs.append( ( x[ 0 ] , name_of( x[ 1 ].strip() ) ) )
+            text = re.sub( r"\t[0-9a-f]+: R_.*$" , "" , text )
+            text = re.sub( r"\s+#.*$" , "" , text ).strip()
+            raw.append( [ int( m.group( 1 ) , 16 ) , m.group( 2 ).strip() ,
+                          text , relocs ] )
     return( code )
+
+
+def normalized( raw , name , name_of , pad , jump ):
+    """The code of one function from its instructions [ address , bytes ,
+    text , relocations ], as functions() describes it."""
+    f = { "bytes": [] , "relocs": [] , "count": 0 , "text": [] }
+    kept = [ x for x in raw if x[ 2 ] and not pad.match( x[ 2 ] ) ]
+    # the index of the first instruction kept at or after each address
+    at = [ x[ 0 ] for x in kept ]
+    index = lambda a: bisect.bisect_left( at , a )
+    for addr , b , text , relocs in kept:
+        m = jump.match( text )
+        if m and relocs:
+            b = "%s %s" % ( m.group( 1 ) , relocs[ 0 ][ 1 ] )
+            relocs = relocs[ 1: ]
+        elif m and name_of( m.group( 3 ) ) == name:
+            b = "%s @%d" % ( m.group( 1 ) , index( int( m.group( 2 ) , 16 ) ) )
+        elif m:
+            b = "%s %s" % ( m.group( 1 ) ,
+                            name_of( m.group( 3 ) + ( m.group( 4 ) or "" ) ) )
+        f[ "bytes" ].append( b )
+        f[ "text" ].append( text )
+        f[ "relocs" ] += relocs
+        f[ "count" ] += 1
+    return( f )
 
 
 def plain( name ):
     """A demangled name with the subject policies left out, as in a
     revision with no policy, and with the closing brackets written alike by
-    the two forms of the demangler."""
+    the two forms of the demangler; a name that the demangler leaves
+    mangled (e.g., one with a constrained parameter) with the mangled
+    policies left out and its substitutions written alike, since their
+    numbers move with the policy; a section, the target of a jump to the
+    cold part of a function, with no offset, since this depends on where
+    the function lies."""
+    if name.startswith( "_Z" ):
+        name = re.sub( r"NS_11NoObserversE|NS_7DynamicIvEE" , "" , name )
+        while True:
+            m = re.search( r"NS_6StaticIJN2zc(\d+)" , name )
+            if not m:
+                break
+            e = m.end() + int( m.group( 1 ) )
+            name = name[ : m.start() ] + name[ e + len( "EEEE" ) : ]
+        return( re.sub( r"S[0-9A-Z]*_" , "S_" , name ) )
+    if name.startswith( "." ):
+        return( re.sub( r"\+0x[0-9a-f]+$" , "" , name ) )
     name = re.sub( r", ADS::(NoObservers|Static<zc::\w+>|Dynamic<void>)" ,
                    "" , name )
-    while "> >" in name:
-        name = name.replace( "> >" , ">>" )
+    name = re.sub( r"\s+>" , ">" , name )
     return( name )
 
 

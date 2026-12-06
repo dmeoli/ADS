@@ -1113,6 +1113,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `bench/zerocost.py` compares a jump or a call by its target (an
+  instruction of the function, another function, or the cold part of the
+  function by its section, whose distance depends on where the two lie in
+  the object), the names of the targets with the policies left out also when
+  the demangler leaves them mangled, and leaves out every padding of nops, so
+  that two functions with the same code no longer differ by their places;
+  it reads the relocations that `objdump -w` writes on the line of their
+  instruction, which it used to skip, and with `--show` prints the code of
+  each function that differs from its reference. The functions of the graphs
+  with a static observer that wants none of their changes are compared with
+  references of their own, both with every call inlined, since g++ inlines
+  the change of a graph with a policy, which has one caller in the unit, and
+  calls that of the plain graph, which has several.
+
 - The events of the graphs are those of every structure of `Modification.h`,
   with the node or the arc as the handle: `NodeInserted` and `NodeDeleted`
   are `mod::Inserted< int , NodeKey >` and `mod::Erased< int , NodeKey >`,

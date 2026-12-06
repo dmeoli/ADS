@@ -380,11 +380,30 @@ bool zc_static_weight( SG & g , int u , int v , long long w ) {
  return( g.setWeight( u , v , w ) );
  }
 
-bool zc_static_excl_garray_weight( AGExcl & g , int u , int v , long long w ) {
+// the graphs with a policy and their references, each with every call
+// inlined: the change of a graph with a policy has one caller in this unit
+// and that of the plain graph several, and g++ inlines the first and calls
+// the second, so that, by their own inlining, the two would differ by the
+// number of their callers and not by their code
+
+[[gnu::flatten]] bool zc_flat_array_weight( AG & g , int u , int v ,
+					    long long w ) {
  return( g.setWeight( u , v , w ) );
  }
 
-void zc_static_excl_glist_edge( LGExcl & g , int u , int v , long long w ) {
+[[gnu::flatten]] bool zc_static_excl_garray_weight( AGExcl & g , int u ,
+						    int v ,
+						    long long w ) {
+ return( g.setWeight( u , v , w ) );
+ }
+
+[[gnu::flatten]] void zc_flat_list_edge( LG & g , int u , int v ,
+					 long long w ) {
+ g.insertEdge( u , v , w );
+ }
+
+[[gnu::flatten]] void zc_static_excl_glist_edge( LGExcl & g , int u , int v ,
+						 long long w ) {
  g.insertEdge( u , v , w );
  }
 

@@ -2291,7 +2291,10 @@ code of the plain structure. With `Dynamic<>` and nobody attached, the change
 costs a load and a test of the union of the masks, since the path that sends
 the event is a cold function out of line. We check both claims with the script
 `bench/zerocost.py`, by the instructions that callgrind counts and by the code
-of the changes, compared byte for byte, while the benchmark `modifications` of
+of the changes, compared byte for byte (a jump or a call by its target, an
+instruction of the function or another function, since its bytes depend on
+where the two lie in the object, and with no padding), while the benchmark
+`modifications` of
 [§B.1](B-benchmarks.md#sec-B-1) times one change under each policy, with none,
 one and four observers, in batches and under a mute, against the plain
 structure (a time that depends on the machine, and is therefore left to a
