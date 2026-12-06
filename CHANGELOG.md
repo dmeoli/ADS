@@ -1728,6 +1728,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the delivery of a batch to the observers one at a time (those that may be
+  inhibited, and the dynamic ones) no longer captures a structured binding in
+  a lambda, which older releases of clang reject with `-fopenmp`
 - `mod::chain_composition` tests whether a composition declares `chains` by
   a trait instead of a nested requirement on a member that may be missing,
   which MSVC rejects as not a constant expression, and `mod::commutes_v` is

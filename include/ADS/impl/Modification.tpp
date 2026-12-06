@@ -829,12 +829,13 @@ void Subject< L , Obs , St , Dy >::flushKept( void )
    to( kinds , h );
    };
   if constexpr( St::may_inhibit )
-   for( auto & [ i , D ] : Cs )
-    alone( std::span< const Event >( D ) , [ & ]( std::uint64_t kinds ,
-						 const Group & h ) {
-     f_st.deliverGroupTo( i , std::span< const Event >( D ) , kinds , h ,
-			  tmp );
+   for( auto & c : Cs ) {  // no structured binding: OpenMP cannot capture it
+    const auto i = c.first;
+    const std::span< const Event > D( c.second );
+    alone( D , [ & ]( std::uint64_t kinds , const Group & h ) {
+     f_st.deliverGroupTo( i , D , kinds , h , tmp );
      } );
+    }
   if constexpr( dynamic ) {
    f_dy.f_busy = true;
    struct Done
@@ -845,12 +846,13 @@ void Subject< L , Obs , St , Dy >::flushKept( void )
      s.reword();
      }
     } done{ *this };
-   for( auto & [ id , D ] : Cd )
-    alone( std::span< const Event >( D ) , [ & ]( std::uint64_t kinds ,
-						 const Group & h ) {
-     f_dy.deliverGroupTo( id , std::span< const Event >( D ) , kinds , h ,
-			  tmp );
+   for( auto & c : Cd ) {
+    const auto id = c.first;
+    const std::span< const Event > D( c.second );
+    alone( D , [ & ]( std::uint64_t kinds , const Group & h ) {
+     f_dy.deliverGroupTo( id , D , kinds , h , tmp );
      } );
+    }
    }
   }
  }
