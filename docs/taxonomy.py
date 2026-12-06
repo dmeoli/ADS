@@ -278,6 +278,8 @@ class Library:
     def __init__(self, include=INCLUDE):
         self.decls = []
         for path in sorted(glob.glob(os.path.join(include, '**', '*.h'),
+                                     recursive=True) +
+                           glob.glob(os.path.join(include, '**', '*.tpp'),
                                      recursive=True)):
             self.decls += declarations(path)
         # each entity by its name in ADS (e.g., mod::Inserted), the first
@@ -293,6 +295,17 @@ class Library:
         for d in self.decls:
             if d.spec:
                 self.specs['::'.join(d.ns + (d.name,))].append(d)
+        # a class whose public definition is only a specialization (e.g.,
+        # the one with no observers) is its primary template, defined in a
+        # hidden section or in impl/, in the header and the chapter of the
+        # specialization
+        for d in self.decls:
+            key = '::'.join(d.ns + (d.name,))
+            s = [x for x in self.specs.get(key, []) if x.public]
+            if not d.spec and d.kind in ('class', 'struct') and s and \
+                    'detail' not in d.ns and (key not in self.entity or
+                                              not self.entity[key].public):
+                self.entity[key] = d._replace(public=True, path=s[0].path)
         self.concepts = {k: d for k, d in self.entity.items()
                          if d.kind == 'concept' and d.public}
         self.classes = {k: d for k, d in self.entity.items()
@@ -620,6 +633,13 @@ class Library:
         if not m:
             return []
         head = self.resolve(m.group(1), d.ns)
+        if head == 'mod::concat_t':     # the events of the lists in order
+            out = []
+            for a in split(text[m.end():close(text, m.end() - 1) - 1]):
+                for x in self.list_of(a, d, local, seen):
+                    if x not in out:
+                        out.append(x)
+            return out
         if head != 'mod::list':
             # an alias of a list, such as GraphModifications< W >
             a = self.entity.get(head)
