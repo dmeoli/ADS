@@ -161,7 +161,14 @@ def build( cxx , out , policies , include = None , suffix = "" ,
     # before the optimization from the locals of a function, and the
     # wrapper built in a function of zerocost_asm.cpp would get a canary
     # that a wrapper living outside the function does not
-    run( [ cxx ] + flags + [ "-fno-stack-protector" , "-c" ,
+    # g++ inlines a function that has one caller in the unit whatever its
+    # size, and in zerocost_asm.cpp a function of a structure with a
+    # policy often has one caller (its own wrapper) while that of the
+    # reference has several, so that the two would differ by the number of
+    # their callers and not by their code
+    once = [ "-fno-inline-functions-called-once" ] \
+           if "clang" not in os.path.basename( cxx ) else []
+    run( [ cxx ] + flags + once + [ "-fno-stack-protector" , "-c" ,
                               os.path.join( ROOT , "bench" ,
                                             "zerocost_asm.cpp" ) ,
                               "-o" , obj ] )
