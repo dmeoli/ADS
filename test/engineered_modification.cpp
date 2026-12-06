@@ -2209,6 +2209,39 @@ ADS_TEST( "mod-directions" )
  CHECK( p.take().size() == 1 );
  CHECK( ( p.summary().events == 0 ) && ( p.summary().effects == 0 ) );
  static_assert( std::is_empty_v< mod::NoSummary > );
+
+ // the classes of a client on top of the effects: a classifier whose class
+ // of a change depends on a sense that it holds, given to the holder, the
+ // union of the classes and their counts, emptied by take() with the
+ // classifier kept, its sense changed between two events
+ struct BySense
+ {
+  int sense = 1;
+  unsigned operator()( const Up & ) const { return( sense > 0 ? 1u : 2u ); }
+  unsigned operator()( const Down & ) const { return( sense > 0 ? 2u : 1u ); }
+  };
+ using CS = mod::ClassSummary< BySense , 2 >;
+ static_assert( mod::pending_summary< CS , Up > );
+ mod::Pending< Typed , TypedKey , TypedCompose , DefaultHash< int > ,
+	       mod::commute_listed , CS >
+   pc( TypedKey() , TypedCompose() , DefaultHash< int >() ,
+       mod::commute_listed() ,
+       CS( BySense{ -1 } ) );
+ pc.on( Up{ 0 , 1 , 4 } );
+ pc.on( Down{ 0 , 4 , 1 } );  // cancels
+ pc.on( Up{ 1 , 0 , 1 } );
+ CHECK( ( pc.size() == 1 ) && ( pc.summary().classes == 3u ) &&
+	( pc.summary().byClass[ 0 ] == 1 ) &&
+	( pc.summary().byClass[ 1 ] == 2 ) && ( pc.summary().events == 3 ) &&
+	( pc.summary().byEffect[ 2 ] == 2 ) );
+ CHECK( pc.take().size() == 1 );
+ CHECK( ( pc.summary().classes == 0 ) && ( pc.summary().byClass[ 1 ] == 0 ) &&
+	( pc.summary().events == 0 ) &&
+	( pc.summary().classify.sense == -1 ) );
+ pc.summary().classify.sense = 1;
+ pc.on( Up{ 2 , 0 , 1 } );
+ CHECK( ( pc.summary().classes == 1u ) && ( pc.summary().byClass[ 0 ] == 1 ) &&
+	( pc.summary().byClass[ 1 ] == 0 ) );
  }
 
 /*--------------------------------------------------------------------------*/

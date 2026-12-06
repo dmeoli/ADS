@@ -1904,8 +1904,9 @@ struct NoSummary
 /// effect, as the `Group` of a batch has them, by one OR and at most four
 /// increments per event; these are the effects of the events pushed, not
 /// of the net ones (which they contain), so that the events that cancel
-/// still count. A client derives from it to add a classification of its
-/// own, calling `EffectSummary::add()` and `reset()` from its own
+/// still count. A client adds a classification of its own by
+/// `ClassSummary`, or derives from it calling `EffectSummary::add()` and
+/// `reset()` from its own
 struct EffectSummary
 {
  unsigned effects = 0;                     ///< the union of the effects
@@ -1925,7 +1926,56 @@ struct EffectSummary
  void reset( void ) noexcept { *this = EffectSummary(); }
  };
 
-/// a summary of a `Pending` [see `NoSummary`, `EffectSummary`]
+/// the summary of `EffectSummary` with the classes of a client: the
+/// functor `Classify` gives the classes of each event of the list as bits
+/// (`classify( e )`, an unsigned value, a bit per class, for each event
+/// type of the list), and the summary keeps, besides the effects of ADS,
+/// the union of the classes of the events pushed since the last `take()`
+/// and the number of the events in each of the first `B` classes, by one
+/// more OR and one increment per class of the event. The classifier may
+/// hold a state (e.g., the sense of the model, on which the class of an
+/// event may depend), which the holder takes at its construction and which
+/// `reset()` keeps
+template< class Classify , std::size_t B = 8 >
+struct ClassSummary : EffectSummary
+{
+ static_assert( ( B >= 1 ) && ( B <= 32 ) , "ADS: from 1 to 32 classes" );
+
+ unsigned classes = 0;                     ///< the union of the classes
+ std::array< std::size_t , B > byClass{};   ///< the events of each class
+ ADS_NO_UNIQUE_ADDRESS Classify classify;  ///< the classes of an event
+
+ /// the summary with the classifier built with no argument
+ ClassSummary( void )
+  requires std::is_default_constructible_v< Classify >
+ = default;
+
+ /// the summary with the classifier \f$ c \f$
+ explicit ClassSummary( Classify c ) : classify( std::move( c ) ) { }
+
+ /// the event \f$ e \f$ pushed
+ /// \pre `classify( e )` has no bit from the bit `B` on
+ template< class E >
+ void add( const E & e ) {
+  EffectSummary::add( e );
+  const auto c = static_cast< unsigned >( classify( e ) );
+  if constexpr( B < 32 )
+   ADS_PRE( ( c >> B ) == 0 );
+  classes |= c;
+  for( unsigned m = c ; m != 0 ; m &= m - 1 )
+   ++byClass[ std::size_t( std::countr_zero( m ) ) ];
+  }
+
+ /// emptied, the classifier kept
+ void reset( void ) noexcept {
+  EffectSummary::reset();
+  classes = 0;
+  byClass.fill( 0 );
+  }
+ };
+
+/// a summary of a `Pending` [see `NoSummary`, `EffectSummary`,
+/// `ClassSummary`]
 template< class S , class E >
 concept pending_summary = requires( S & s , const E & e )
 {
@@ -1951,8 +2001,9 @@ concept pending_summary = requires( S & s , const E & e )
 /// declares one [see `commute_traits`], and the memory is that of the net
 /// events since the last `take()`; `key` is called exactly once per pushed
 /// event, in their order. The holder also keeps a summary `Summary` of the
-/// events pushed since the last `take()`: none by default, and the union of
-/// their effects and their counts per effect with `EffectSummary`. With a
+/// events pushed since the last `take()`: none by default, the union of
+/// their effects and their counts per effect with `EffectSummary`, and also
+/// the classes of a client and their counts with `ClassSummary`. With a
 /// composition that keeps a chain per key [see `chain_composition`], each
 /// event is pushed on the chain of its key (the first one, and one with no
 /// key, on an empty chain), and `take()` gives the events of the chains,
@@ -2041,6 +2092,13 @@ class Pending
      : f_key( std::move( key ) ) , f_compose( std::move( compose ) ) ,
        f_hash( std::move( hash ) ) { }
 
+ /// the holder with the key, the composition and the hash as above, and
+ /// the summary \f$ \mathit{sum} \f$ (e.g., a `ClassSummary` whose
+ /// classifier holds a state)
+ Pending( KeyOf key , Compose compose , Hash hash , Commute , Summary sum )
+     : f_key( std::move( key ) ) , f_compose( std::move( compose ) ) ,
+       f_hash( std::move( hash ) ) , f_sum( std::move( sum ) ) { }
+
  /// \f$ x \f$ consolidated with the net event of its key
  void push( const Var & x );
 
@@ -2088,6 +2146,10 @@ class Pending
  [[nodiscard]] const Summary & summary( void ) const noexcept {
   return( f_sum );
   }
+
+ /// the summary, whose state (e.g., that of the classifier of a
+ /// `ClassSummary`) the client may change between two events
+ [[nodiscard]] Summary & summary( void ) noexcept { return( f_sum ); }
 
  /// the net events kept (none for a key whose events cancelled)
  [[nodiscard]] std::size_t size( void ) const { return( f_live ); }

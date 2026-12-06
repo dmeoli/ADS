@@ -1039,6 +1039,7 @@ using ADS::mod::BulkErased;
 using ADS::mod::BulkInserted;
 using ADS::mod::Chain;
 using ADS::mod::Changed;
+using ADS::mod::ClassSummary;
 using ADS::mod::Cleared;
 using ADS::mod::Cost;
 using ADS::mod::Counts;

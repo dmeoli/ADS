@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `mod::ClassSummary< Classify , B >`, a summary of `Pending` that keeps,
+  besides the effects of ADS and their counts of `EffectSummary`, the
+  classes of a client, given as bits by the functor `Classify` for each
+  event of the list, with their union and the number of the events in each
+  of the first `B` classes, by one more OR and one increment per class of
+  the event; the functor may hold a state, which a new constructor of
+  `Pending` (with the summary as its fifth argument) takes and `take()`
+  keeps, and `summary()` gives the summary also to be changed. With
+  `NoSummary`, the default, nothing changes. Section 1.13.4 and Table 1.5
+  of the manual, the export of the module, and the test
+  `engineered_modification.mod-directions`
+
 - One name per operation on every subject: `tell( e )` and
   `tell( e , undo )`, which send an event as `emit()` does, and
   `wants< E >()`, whether an event told now goes anywhere (someone wants it
