@@ -34,6 +34,7 @@
 ###############################################################################
 
 import argparse
+import difflib
 import os
 import platform
 import re
@@ -260,6 +261,30 @@ def compare( code , f , ref ):
     return( "%d vs %d" % ( a[ "count" ] , b[ "count" ] ) )
 
 
+def counted( f ):
+    """Whether f must have the code of its reference, i.e., whether no
+    observer of f listens to its change."""
+    return( not any( "_%s_" % v in f for v in COUNTING ) )
+
+
+def show( code , f , ref , tag ):
+    """The instructions and the relocations of f and ref side by side, when
+    their code differs, for --show."""
+    if f not in code or ref not in code:
+        return
+    a , b = code[ f ] , code[ ref ]
+    if a[ "bytes" ] == b[ "bytes" ] and a[ "relocs" ] == b[ "relocs" ]:
+        return
+    lines = lambda x: [ "%s  %s" % ( y , t ) for y , t in
+                        zip( x[ "bytes" ] , x.get( "text" , [] ) ) ] + \
+                      [ "reloc %s %s" % r for r in x[ "relocs" ] ]
+    print( "\n".join( difflib.unified_diff( lines( b ) , lines( a ) ,
+                                            ref + " " + tag ,
+                                            f + " " + tag ,
+                                            lineterm = "" ) ) )
+    print()
+
+
 def before( rev , out ):
     """The headers of the revision rev, extracted in out, or those of the
     tree in the directory rev, if it is one."""
@@ -288,6 +313,7 @@ def main():
     ap.add_argument( "--only" , nargs = "+" , default = None )
     ap.add_argument( "--asm" , action = "store_true" )
     ap.add_argument( "--strict" , action = "store_true" )
+    ap.add_argument( "--show" , action = "store_true" )
     a = ap.parse_args()
     os.makedirs( a.out , exist_ok = True )
     policies = os.path.exists( os.path.join( ROOT , "include" , "ADS" ,
@@ -362,7 +388,7 @@ def counts( a , built , tags , policies ):
 def code( a , built , tags , policies ):
     """The table of the code of each function against its reference; the
     functions whose code differs, for --strict."""
-    differ = []
+    differ , shown = [] , []
     print( "| workload | function | reference | " +
            " | ".join( "code " + t for t in tags ) + " |" )
     print( "|---|---|---|" + "---|" * len( tags ) )
@@ -375,6 +401,8 @@ def code( a , built , tags , policies ):
                and f != "zc_observable_list_edge_ref":
                 continue
             cells = [ compare( codes[ c ] , f , ref ) for c in a.cxx ]
+            shown += [ ( codes[ c ] , f , ref , os.path.basename( c ) )
+                       for c in a.cxx ] if a.show and counted( f ) else []
             differ += [ "%s (%s)" % ( f , os.path.basename( c ) )
                         for c , x in zip( a.cxx , cells )
                         if not x.startswith( "identical" ) and
@@ -386,6 +414,8 @@ def code( a , built , tags , policies ):
         graphs = { c: functions( built[ c ][ 1 ] , True ) for c in a.cxx }
         for f , ref in GRAPHS:
             cells = [ compare( graphs[ c ] , f , ref ) for c in a.cxx ]
+            shown += [ ( graphs[ c ] , f , ref , os.path.basename( c ) )
+                       for c in a.cxx ] if a.show and counted( f ) else []
             differ += [ "%s (%s)" % ( f , os.path.basename( c ) )
                         for c , x in zip( a.cxx , cells )
                         if not x.startswith( "identical" ) and
@@ -400,12 +430,18 @@ def code( a , built , tags , policies ):
                 f , ref = "zc_%s_tree_%s" % ( t , op ) , \
                           "zc_none_tree_%s" % op
                 cells = [ compare( trees[ c ] , f , ref ) for c in a.cxx ]
+                shown += [ ( trees[ c ] , f , ref , os.path.basename( c ) )
+                           for c in a.cxx ] if a.show and counted( f ) else []
                 if t == "static_excl" and op not in TREE_CLEARED:
                     differ += [ "%s (%s)" % ( f , os.path.basename( c ) )
                                 for c , x in zip( a.cxx , cells )
                                 if not x.startswith( "identical" ) ]
                 print( "| tree | %s | %s | %s |" % ( f , ref ,
                                                      " | ".join( cells ) ) )
+    if shown:
+        print()
+    for x in shown:
+        show( *x )
     return( differ )
 
 
