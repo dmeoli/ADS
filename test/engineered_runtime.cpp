@@ -1943,9 +1943,9 @@ class Watchdog
 // spin) before it pushes the rest of the tree, which is then popped node
 // by node once, as on one thread; (ii) a root with no child, which ends
 // the search while the others sleep, and wakes them by C = 0; (iii) a
-// stop() from a thread that is not a worker while they sleep, which wakes
-// them; a watchdog stops the frontier that would hang, and its stop fails
-// the test
+// stop() from a thread that is not a worker, once the root is held, while
+// they sleep, which wakes them; a watchdog stops the frontier that would
+// hang, and its stop fails the test
 ADS_TEST( "stealing-frontier-park" )
 {
  for( std::size_t p : { 2 , 4 } ) {
@@ -1999,15 +1999,18 @@ ADS_TEST( "stealing-frontier-park" )
     }
    {  // (iii)
     Frontier F( p , 1 , {} , {} , idle );
-    std::atomic< bool > slept{ false };
+    std::atomic< bool > slept{ false } , held{ false };
     std::atomic< std::size_t > out{ 0 };
     F.push( 0 , 0 , Node{ 1 , 0 } );
     std::thread stopper( [ & ]() {
+     while( ! held.load() )  // the root popped, so that none is left
+      std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
      slept = othersAsleep( F , p , parks );
      F.stop();
      } );
     F.run( pool , [ & ]( std::size_t i ) {
      while( auto e = F.pop( i ) ) {
+      held = true;
       const auto end =  // the root held until the stop
 	std::chrono::steady_clock::now() + std::chrono::seconds( 30 );
       while( ! F.stopped() && ( std::chrono::steady_clock::now() < end ) )

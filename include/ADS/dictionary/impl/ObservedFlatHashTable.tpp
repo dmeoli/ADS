@@ -149,7 +149,7 @@ class FlatHashTable
  /// inserts \f$ ( k , v ) \f$, or gives \f$ k \f$ the value \f$ v \f$
  /// if it is there, and tells whether \f$ k \f$ is new: `Inserted` or
  /// `Assigned` after the change
- bool insert( const K & k , const V & v ) {
+ ADS_FLAT_INLINE bool insert( const K & k , const V & v ) {
   if constexpr( Subject::template listened< Inserted > ||
 		Subject::template listened< Assigned > )
    if( f_sub.template live< Inserted >() || f_sub.template live< Assigned >() )
@@ -159,7 +159,7 @@ class FlatHashTable
   }
 
  /// `insert()` that moves the key and the value when nobody listens
- bool insert( K && k , V && v ) {
+ ADS_FLAT_INLINE bool insert( K && k , V && v ) {
   if constexpr( Subject::template listened< Inserted > ||
 		Subject::template listened< Assigned > )
    if( f_sub.template live< Inserted >() || f_sub.template live< Assigned >() )
@@ -171,7 +171,8 @@ class FlatHashTable
  /// the value of \f$ k \f$ built from `a...` if \f$ k \f$ is not there,
  /// and whether it was built: `Inserted` with the value built
  template< class... Args >
- std::pair< V * , bool > try_emplace( const K & k , Args &&... a ) {
+ ADS_FLAT_INLINE std::pair< V * , bool > try_emplace( const K & k ,
+						     Args &&... a ) {
   if constexpr( Subject::template listened< Inserted > )
    if( f_sub.template live< Inserted >() ) [[unlikely]]
     return(
@@ -182,7 +183,7 @@ class FlatHashTable
 
  /// `try_emplace()` that moves the key when nobody listens
  template< class... Args >
- std::pair< V * , bool > try_emplace( K && k , Args &&... a ) {
+ ADS_FLAT_INLINE std::pair< V * , bool > try_emplace( K && k , Args &&... a ) {
   if constexpr( Subject::template listened< Inserted > )
    if( f_sub.template live< Inserted >() ) [[unlikely]] {
     const K c = k;
@@ -195,7 +196,7 @@ class FlatHashTable
 
  /// removes \f$ k \f$, if there, and tells whether it was: `Erased` with
  /// its value after the removal
- bool remove( const K & k ) {
+ ADS_FLAT_INLINE bool remove( const K & k ) {
   if constexpr( Subject::template listened< Erased > )
    if( f_sub.template live< Erased >() ) [[unlikely]]
     return( removeTold( k ) );
@@ -203,7 +204,7 @@ class FlatHashTable
   }
 
  /// removes the pair at `it`, and gives the next one: `Erased`
- const_iterator erase( const_iterator it ) {
+ ADS_FLAT_INLINE const_iterator erase( const_iterator it ) {
   if constexpr( Subject::template listened< Erased > )
    if( f_sub.template live< Erased >() ) [[unlikely]] {
     const Erased e{ ( *it ).first , ( *it ).first , ( *it ).second };
