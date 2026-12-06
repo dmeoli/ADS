@@ -168,12 +168,16 @@ class LemonTap
 
 /*--------------------------------------------------------------------------*/
  public:
- using Key = typename T::Key;     ///< the key of an item: its ends, or its id
- using Insert = typename T::Ins;  ///< an insertion
- using Erase = typename T::Era;   ///< an erasure
+ using Key = typename T::Key;  ///< the key of an item: its ends, or its id
+ using Inserted = typename T::Ins;  ///< an insertion
+ using Erased = typename T::Era;    ///< an erasure
+ /// \deprecated use `Inserted`, the name of the other emitters
+ using Insert [[deprecated( "use Inserted" )]] = Inserted;
+ /// \deprecated use `Erased`, the name of the other emitters
+ using Erase [[deprecated( "use Erased" )]] = Erased;
  /// the events
- using modifications = mod::list< Insert , Erase , mod::Cleared ,
-				  mod::Rebuilt >;
+ using modifications =
+   mod::list< Inserted , Erased , mod::Cleared , mod::Rebuilt >;
  /// the subject
  using Subject = typename Policy::template bind< modifications , LemonTap >;
 
@@ -226,15 +230,15 @@ class LemonTap
  protected:
  /// `Inserted` after the insertion of \f$ x \f$
  void add( const Item & x ) override {
-  if constexpr( Subject::template listened< Insert > )
-   if( f_sub.template live< Insert >() )
+  if constexpr( Subject::template listened< Inserted > )
+   if( f_sub.template live< Inserted >() )
     f_sub.emit( inserted( x ) , []( void ) noexcept { } );
   }
 
  /// the insertions of \f$ X \f$, in a batch
  void add( const std::vector< Item > & X ) override {
-  if constexpr( Subject::template listened< Insert > )
-   if( f_sub.template live< Insert >() ) {
+  if constexpr( Subject::template listened< Inserted > )
+   if( f_sub.template live< Inserted >() ) {
     auto b = ADS::batch( *this );
     for( const Item & x : X )
      add( x );
@@ -243,8 +247,8 @@ class LemonTap
 
  /// `Erased` before the removal of \f$ x \f$, with its cost
  void erase( const Item & x ) noexcept override {
-  if constexpr( Subject::template listened< Erase > )
-   if( f_sub.template live< Erase >() )
+  if constexpr( Subject::template listened< Erased > )
+   if( f_sub.template live< Erased >() )
     try {
      f_sub.emit( erased( x ) );
      }
@@ -255,8 +259,8 @@ class LemonTap
 
  /// the erasures of \f$ X \f$, in a batch
  void erase( const std::vector< Item > & X ) noexcept override {
-  if constexpr( Subject::template listened< Erase > )
-   if( f_sub.template live< Erase >() )
+  if constexpr( Subject::template listened< Erased > )
+   if( f_sub.template live< Erased >() )
     try {
      auto b = ADS::batch( *this );
      for( const Item & x : X )
@@ -295,19 +299,19 @@ class LemonTap
   }
 
  /// the erasure of \f$ x \f$, its cost read now
- [[nodiscard]] Erase erased( const Item & x ) const {
+ [[nodiscard]] Erased erased( const Item & x ) const {
   if constexpr( withCost && T::arcs )
-   return( Erase{ f_g.id( x ) , key( x ) , ( *f_c )[ x ] } );
+   return( Erased{ f_g.id( x ) , key( x ) , ( *f_c )[ x ] } );
   else
-   return( Erase{ f_g.id( x ) , key( x ) } );
+   return( Erased{ f_g.id( x ) , key( x ) } );
   }
 
  /// the insertion of \f$ x \f$, with the cost in the map now
- [[nodiscard]] Insert inserted( const Item & x ) const {
+ [[nodiscard]] Inserted inserted( const Item & x ) const {
   if constexpr( withCost && T::arcs )
-   return( Insert{ f_g.id( x ) , key( x ) , ( *f_c )[ x ] } );
+   return( Inserted{ f_g.id( x ) , key( x ) , ( *f_c )[ x ] } );
   else
-   return( Insert{ f_g.id( x ) , key( x ) } );
+   return( Inserted{ f_g.id( x ) , key( x ) } );
   }
 
  /// the type of the costs read, or a placeholder

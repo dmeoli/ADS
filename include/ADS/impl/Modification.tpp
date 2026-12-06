@@ -439,6 +439,7 @@ void Subject< L , Obs , St , Dy >::emit( const E & e , U && undo )
  if( ! live< E >() )
   return;
  ++f_rev[ index_v< E , L > ];
+ ++f_ver;
  Trail t , u;  // u for the observers of the blocks
  try {
   f_st.template deliver< E , true >( e , t );
@@ -688,8 +689,10 @@ void Subject< L , Obs , St , Dy >::send( std::span< const Event > C ,
  const std::uint64_t w = mask() & kinds;
  const std::uint64_t r = ( rev != 0 ? rev : w ) & kinds;
  for( std::size_t k = 0 ; k < K ; ++k )
-  if( ( r >> k ) & 1u )
+  if( ( r >> k ) & 1u ) {
    f_rev[ k ] += count[ k ];
+   f_ver += count[ k ];
+   }
  g.to = version();
  if( w == 0 )
   return;
@@ -859,6 +862,7 @@ void Subject< L , Obs , St , Dy >::rebuilt( void )
   if( ! live< Rebuilt >() )
    return;
   ++f_rev[ index_v< Rebuilt , L > ];
+  ++f_ver;
   const Rebuilt e;
   Trail t;
   f_st.template deliver< Rebuilt , false >( e , t );
@@ -1712,21 +1716,40 @@ void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::placed(
 template< class L , class KeyOf , class Compose , class Hash , class Commute ,
 	  class Summary >
 void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::into(
-  Net & N , const Var & x )
+  Slot & s , const Var & x )
 {
  if constexpr( chained ) {
-  const std::size_t before = N.size();
-  f_compose( N , x );
-  f_live = f_live + N.size() - before;  // the chain may also shrink
+  const std::size_t before = s.net.size();
+  f_compose( s.net , x );
+  f_live = f_live + s.net.size() - before;  // the chain may also shrink
   }
- else if( N ) {
-  std::optional< Var > y( f_compose( std::as_const( *N ) , x ) );
-  N = std::move( y );
-  if( ! N )
+ else if( ! s.cancelled ) {
+  std::optional< Var > y( f_compose( std::as_const( s.net ) , x ) );
+  if( y )
+   s.net = std::move( *y );
+  else {
+   s.cancelled = true;
    --f_live;  // the key vanishes until its next event
+   }
   }
  else {
-  N = x;
+  s.net = x;
+  s.cancelled = false;
+  ++f_live;
+  }
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::open(
+  KeyHeld && k , bool keyed , std::size_t next , const Var & x )
+{
+ if constexpr( chained ) {
+  f_slots.push_back( Slot{ std::move( k ) , next , Net() , keyed } );
+  into( f_slots.back() , x );
+  }
+ else {
+  f_slots.push_back( Slot{ std::move( k ) , next , x , keyed } );
   ++f_live;
   }
  }
@@ -1740,25 +1763,27 @@ void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::push(
   std::visit( [ this ]( const auto & e ) { f_sum.add( e ); } , x );
  std::optional< K > k( f_key( x ) );
  if( ! k ) {
-  f_slots.push_back( Slot{ std::nullopt , NIL , Net() } );
-  into( f_slots.back().net , x );
+  open( KeyHeld() , false , NIL , x );
   placed( x.index() , f_slots.size() - 1 , false );
   return;
   }
  std::size_t * const head =
    f_at.try_emplace( ADS::detail::hash64( f_hash , *k ) , NIL ).first;
  for( std::size_t b = *head ; b != NIL ; b = f_slots[ b ].next )
-  if( *f_slots[ b ].key == *k ) {
+  if( keyOf( f_slots[ b ] ) == *k ) {
    // the last slot of the key: joined unless a barrier follows it
    if( ! joins( x.index() , b ) )
     break;
-   into( f_slots[ b ].net , x );
+   into( f_slots[ b ] , x );
    placed( x.index() , b , true );
    return;
    }
- f_slots.push_back( Slot{ std::move( k ) , *head , Net() } );
+ const std::size_t next = *head;
+ if constexpr( std::is_same_v< KeyHeld , K > )
+  open( std::move( *k ) , true , next , x );
+ else
+  open( std::move( k ) , true , next , x );
  *head = f_slots.size() - 1;
- into( f_slots.back().net , x );
  placed( x.index() , *head , true );
  }
 
@@ -1772,8 +1797,8 @@ void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::take(
   if constexpr( chained )
    for( auto & y : s.net )
     out.push_back( std::move( y ) );
-  else if( s.net )
-   out.push_back( std::move( *s.net ) );
+  else if( ! s.cancelled )
+   out.push_back( std::move( s.net ) );
   };
  out.reserve( out.size() + f_live );
  if( o == Order::First ) {
@@ -1786,19 +1811,19 @@ void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::take(
     if constexpr( chained )
      return( ! s.net.empty() );
     else
-     return( s.net.has_value() );
+     return( ! s.cancelled );
     };
    std::vector< std::size_t > I;
    I.reserve( f_slots.size() );
    for( std::size_t i = 0 ; i < f_slots.size() ; ++i )
     if( held( f_slots[ i ] ) )
      I.push_back( i );
-   std::stable_sort( I.begin() , I.end() ,
-		     [ & ]( std::size_t a , std::size_t b ) {
-		      const auto & p = f_slots[ a ].key;
-		      const auto & q = f_slots[ b ].key;
-		      return( p && ( ! q || ( *p < *q ) ) );
-		      } );
+   std::stable_sort(
+     I.begin() , I.end() , [ & ]( std::size_t a , std::size_t b ) {
+      const Slot & p = f_slots[ a ];
+      const Slot & q = f_slots[ b ];
+      return( p.keyed && ( ! q.keyed || ( keyOf( p ) < keyOf( q ) ) ) );
+      } );
    for( const std::size_t i : I )
     give( f_slots[ i ] );
    }

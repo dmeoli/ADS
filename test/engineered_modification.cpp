@@ -666,6 +666,30 @@ ADS_TEST( "mod-policies" )
  // Dynamic< L > with the events of the structure
  Keyed< Dynamic< Events > > de( 2 );
  de.insert( 0 , 1 , 1 );
+
+ // the names of the subject: tell() sends as emit(), with and without the
+ // undo, and wants() is live() while no mute is open
+ KD t( 4 );
+ SpanRec tr;
+ t.subject().attach( tr );
+ CHECK( t.subject().wants< Ins >() && t.subject().live< Ins >() );
+ bool undone = false;
+ t.subject().tell( Ins{ 0 , 1 , 1 } );
+ t.subject().tell( KC{ 0 , 1 , 2 } , [ & ]() noexcept { undone = true; } );
+ CHECK( ( tr.one == std::vector< Ev >{ Ins{ 0 , 1 , 1 } ,
+				       KC{ 0 , 1 , 2 } } ) &&
+	! undone && ( t.subject().built() == 2 ) );
+ {
+  auto q = ADS::quiet( t );
+  CHECK( ! t.subject().wants< Ins >() && t.subject().live< Ins >() );
+  t.subject().tell( Ins{ 1 , 1 , 1 } );
+  }
+ CHECK( ( tr.one.size() == 3 ) && ( tr.one[ 2 ] == Ev( mod::Rebuilt{} ) ) );
+ KN tn( 1 );
+ CHECK( ! tn.subject().wants< Ins >() );
+ tn.subject().tell( Ins{ 0 , 1 , 1 } );
+ tn.subject().tell( KC{ 0 , 1 , 2 } , []() noexcept { } );
+ CHECK( tn.subject().built() == 0 );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -1259,6 +1283,33 @@ ADS_TEST( "mod-revisions" )
  const auto v = s.subject().version();
  s.assign( 0 , 6 );
  CHECK( s.subject().version() == v + 1 );
+ // the version, a counter of its own, is the sum of the revisions after
+ // single events, a batch and the Rebuilt of a mute
+ const auto sum = [ & ]( void ) {
+  std::uint64_t w = 0;
+  for( std::size_t k = 0 ; k < Events::size ; ++k )
+   w += s.subject().revision( k );
+  return( w );
+  };
+ CHECK( s.subject().version() == sum() );
+ const std::size_t told = r.one.size();
+ {
+  auto b = ADS::batch( s );
+  s.setKey( 1 , 7 );
+  s.assign( 1 , 7 );
+  s.setCost( 1 , 2 );
+  }
+ CHECK( ( r.one.size() > told ) &&
+	( s.subject().version() == v + 1 + ( r.one.size() - told ) ) &&
+	( s.subject().version() == sum() ) );
+ const auto w = s.subject().version();
+ {
+  auto q = ADS::quiet( s );
+  s.setKey( 1 , 8 );
+  }
+ CHECK( ( s.subject().revision< mod::Rebuilt >() == 1 ) &&
+	( s.subject().version() == w + 1 ) &&
+	( s.subject().version() == sum() ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -1690,6 +1741,48 @@ struct Collide
  std::size_t operator()( std::uint64_t ) const { return( 0 ); }
  };
 
+/// the key of an event of the domain as a type with no default
+/// constructor, which a slot of Pending holds in an optional
+struct HardKey
+{
+ std::uint64_t k;
+ explicit HardKey( std::uint64_t x ) : k( x ) { }
+ bool operator==( const HardKey & ) const = default;
+ auto operator<=>( const HardKey & ) const = default;
+ };
+
+/// the key of netKey() as a HardKey
+struct HardKeyOf
+{
+ std::optional< HardKey > operator()( const NetEv & x ) const {
+  if( const auto k = netKey( x ) )
+   return( HardKey( *k ) );
+  return( std::nullopt );
+  }
+ };
+
+/// the hash of a HardKey
+struct HardHash
+{
+ std::size_t operator()( const HardKey & h ) const {
+  return( std::size_t( h.k * 0x9e3779b97f4a7c15ULL ) );
+  }
+ };
+
+/// the key of netKey(), and the composition of netCompose(), as functors
+struct NetKeyOf
+{
+ std::optional< std::uint64_t > operator()( const NetEv & x ) const {
+  return( netKey( x ) );
+  }
+ };
+struct NetComposeOf
+{
+ std::optional< NetEv > operator()( const NetEv & y , const NetEv & x ) const {
+  return( netCompose( y , x ) );
+  }
+ };
+
 /// an observer of the domain that keeps the events it is told
 struct NetSeen
 {
@@ -1797,6 +1890,16 @@ ADS_TEST( "mod-subject-member" )
  st.tell( As{ 4 , 0 , 1 } );
  st.tell( mod::Cleared{} );
  CHECK( ( so.got.size() == 1 ) && ( so.got[ 0 ].h == 4 ) );
+ // the names of the subject on the member: tell() with the undo, emit()
+ // and live() as synonyms, wants() of the subject equal to that of the
+ // member
+ bool undone = false;
+ st.tell( As{ 5 , 1 , 2 } , [ & ]() noexcept { undone = true; } );
+ st.emit( As{ 6 , 2 , 3 } );
+ CHECK( ( so.got.size() == 3 ) && ( so.got[ 1 ].h == 5 ) &&
+	( so.got[ 2 ].h == 6 ) && ! undone );
+ CHECK( st.live< As >() && st.subject().wants< As >() &&
+	! st.subject().wants< mod::Cleared >() );
  }
 
 // coalesceByKey() with commute_all against the net effect computed by
@@ -1943,6 +2046,27 @@ ADS_TEST( "mod-coalesce-by-key" )
 	( std::get< Raise >( ns.got[ 3 ] ).from == 5 ) &&
 	( std::get< Raise >( ns.got[ 3 ] ).to == 9 ) &&
 	( std::get< Raise >( ns.got[ 5 ] ).u == 2 ) );
+
+ // the slots of a key with no default constructor, held in an optional,
+ // against those of a key held as it is: the same net events in both
+ // orders, the barriers of the note, the keys that cancel and come back,
+ // twice on the same holders
+ mod::Pending< Net , NetKeyOf , NetComposeOf , DefaultHash< std::uint64_t > >
+   plain;
+ mod::Pending< Net , HardKeyOf , NetComposeOf , HardHash > hard;
+ for( int round = 0 ; round < 2 ; ++round ) {
+  for( const mod::Order o : { mod::Order::First , mod::Order::Keys } ) {
+   for( const NetEv & x : B ) {
+    plain.push( x );
+    hard.push( x );
+    }
+   CHECK( ( plain.size() == hard.size() ) && ! hard.empty() );
+   std::vector< NetEv > P;
+   plain.take( P , o );
+   const auto Q = hard.take( o );
+   CHECK( std::equal( P.begin() , P.end() , Q.begin() , Q.end() ) );
+   }
+  }
  }
 
 namespace
@@ -2085,6 +2209,39 @@ ADS_TEST( "mod-directions" )
  CHECK( p.take().size() == 1 );
  CHECK( ( p.summary().events == 0 ) && ( p.summary().effects == 0 ) );
  static_assert( std::is_empty_v< mod::NoSummary > );
+
+ // the classes of a client on top of the effects: a classifier whose class
+ // of a change depends on a sense that it holds, given to the holder, the
+ // union of the classes and their counts, emptied by take() with the
+ // classifier kept, its sense changed between two events
+ struct BySense
+ {
+  int sense = 1;
+  unsigned operator()( const Up & ) const { return( sense > 0 ? 1u : 2u ); }
+  unsigned operator()( const Down & ) const { return( sense > 0 ? 2u : 1u ); }
+  };
+ using CS = mod::ClassSummary< BySense , 2 >;
+ static_assert( mod::pending_summary< CS , Up > );
+ mod::Pending< Typed , TypedKey , TypedCompose , DefaultHash< int > ,
+	       mod::commute_listed , CS >
+   pc( TypedKey() , TypedCompose() , DefaultHash< int >() ,
+       mod::commute_listed() ,
+       CS( BySense{ -1 } ) );
+ pc.on( Up{ 0 , 1 , 4 } );
+ pc.on( Down{ 0 , 4 , 1 } );  // cancels
+ pc.on( Up{ 1 , 0 , 1 } );
+ CHECK( ( pc.size() == 1 ) && ( pc.summary().classes == 3u ) &&
+	( pc.summary().byClass[ 0 ] == 1 ) &&
+	( pc.summary().byClass[ 1 ] == 2 ) && ( pc.summary().events == 3 ) &&
+	( pc.summary().byEffect[ 2 ] == 2 ) );
+ CHECK( pc.take().size() == 1 );
+ CHECK( ( pc.summary().classes == 0 ) && ( pc.summary().byClass[ 1 ] == 0 ) &&
+	( pc.summary().events == 0 ) &&
+	( pc.summary().classify.sense == -1 ) );
+ pc.summary().classify.sense = 1;
+ pc.on( Up{ 2 , 0 , 1 } );
+ CHECK( ( pc.summary().classes == 1u ) && ( pc.summary().byClass[ 0 ] == 1 ) &&
+	( pc.summary().byClass[ 1 ] == 0 ) );
  }
 
 /*--------------------------------------------------------------------------*/

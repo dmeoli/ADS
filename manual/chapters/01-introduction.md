@@ -1828,7 +1828,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation` | [1](01-introduction.md#ch-1) |
-| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `key_attribute`, `Arc`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `Chain`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
+| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `key_attribute`, `Arc`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `Chain`, `NoSummary`, `EffectSummary`, `ClassSummary`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
 | `interop/boost/Dijkstra.h` | interop | `UpdatableQueue` | [1](01-introduction.md#ch-1) |
@@ -2280,19 +2280,23 @@ each kept as a pointer together with the pointers to the functions that
 restore its type, while `Both< Static< O... > , Dynamic<> >` combines the two
 and calls the static ones first. Before a mutator builds the event, or reads
 the old state that only the event needs, it tests `listened< E >`, a constant
-of the subject, and then `live< E >()`, i.e., whether someone wants $E$ now.
-With `NoObservers`, and with static observers that do not want $E$, the first
-test is false at compile time; hence, the change is the code of the plain
-structure. With `Dynamic<>` and nobody attached, the change costs a load and a
-test of the union of the masks, since the path that sends the event is a cold
-function out of line. We check both claims with the script
+of the subject, and then `wants< E >()`, i.e., whether someone wants $E$ now
+and no mute is open, and it sends the event by `tell( e )`. The subject keeps
+`live< E >()`, the same test with the mutes disregarded, and `emit( e )` as
+synonyms of these two names, which every subject (that of each policy, that of
+an inner block and the member below) has, so that a structure is written alike
+whatever it holds. With `NoObservers`, and with static observers that do not
+want $E$, the first test is false at compile time; hence, the change is the
+code of the plain structure. With `Dynamic<>` and nobody attached, the change
+costs a load and a test of the union of the masks, since the path that sends
+the event is a cold function out of line. We check both claims with the script
 `bench/zerocost.py`, by the instructions that callgrind counts and by the code
-of the changes, compared byte for byte, while the benchmark `modifications`
-of [§B.1](B-benchmarks.md#sec-B-1) times one change under each policy, with
-none, one and four observers, in batches and under a mute, against the plain
+of the changes, compared byte for byte, while the benchmark `modifications` of
+[§B.1](B-benchmarks.md#sec-B-1) times one change under each policy, with none,
+one and four observers, in batches and under a mute, against the plain
 structure (a time that depends on the machine, and is therefore left to a
-campaign on an idle one). `GridGraph` takes the subject as a
-parameter of its own, for the changes of the costs of its cells
+campaign on an idle one). `GridGraph` takes the subject as a parameter of its
+own, for the changes of the costs of its cells
 ([§14.13.3](14-graph.md#sec-14-13-3)). A structure whose code cannot change
 (e.g., one of another library) is wrapped instead, as `ObservedGraph` wraps
 the graphs of the other libraries ([§14.13.1](14-graph.md#sec-14-13-1)), while
@@ -2317,13 +2321,15 @@ them; a structure that empties the source of a move explicitly (e.g., the
 Roaring bitmap and the dense map) tells it `Cleared` instead. Its `wants< E
 >()` is true if someone may want $E$ at compile time and, at run time, if
 someone wants it (and no mute is open), also inside a batch, which collects
-only the events that someone wants. Its `tell( e )` emits $e$, and `subject()`
-gives the subject, for `attach()`, `batch()` and `quiet()` on the structure
-([Figure 1.9](01-introduction.md#fig-1-9)). A policy whose subject needs its
-observers to be built (`Static< O... >` with some $O$, and `Both` with such a
-static part) gives no copy and no move at all, since the compiler had better
-refuse them than drop the static observers in silence; the subject of an inner
-block (cf. `Relay` below) is copied and moved as it is.
+only the events that someone wants. Its `tell( e )` and `tell( e , undo )`
+emit $e$, with no code when nobody may want $E$, and its `wants()` answers as
+that of the subject; `subject()` gives the subject, for `attach()`, `batch()`
+and `quiet()` on the structure ([Figure 1.9](01-introduction.md#fig-1-9)). A
+policy whose subject needs its observers to be built (`Static< O... >` with
+some $O$, and `Both` with such a static part) gives no copy and no move at
+all, since the compiler had better refuse them than drop the static observers
+in silence; the subject of an inner block (cf. `Relay` below) is copied and
+moved as it is.
 
 ![Figure 1.9. A structure $m$ of three values that holds a `SubjectMember` of `Dynamic<>` with one observer $o$ attached (violet), its copy, whose member has no observer (orange), and the same structure with `NoObservers`, whose member, held with `ADS_NO_UNIQUE_ADDRESS`, takes no byte.](../figures/intro-member.svg){#fig-1-9}
 
@@ -2577,7 +2583,7 @@ keys to one chain.
 The events have three further uses, i.e., (i) the safety under exceptions,
 (ii) the suppression of the events, and (iii) the versions and the audits. As
 for (i), outside a batch an insertion and a change are sent after they are
-made, and an erasure before it. If an `on()` throws, `emit( e , undo )` sends
+made, and an erasure before it. If an `on()` throws, `tell( e , undo )` sends
 `inverse( e )` to the observers already informed, in the reverse order, then
 calls the undo of the structure and lets the exception go on. This is the
 strong guarantee of [Abrahams 2000](Z-bibliography.md#ref-abrahams2000),
@@ -2597,21 +2603,25 @@ its end, while `quiet( s , no_rebuild )` is the promise that nobody needs to
 know, checked by the audits of the observers at its end. Inside a batch, the
 events collected before a mute are replaced by `Rebuilt`. As for (iii), the
 subject keeps a revision per kind of event (the events of that kind sent to
-someone) and `version()`, their sum. A lazy observer, which queues the events
-and works at its next query, can therefore tell by one comparison whether
-anything it depends on changed. At the level 3 of the contracts
-(cf. [§1.7.1](01-introduction.md#sec-1-7-1)), the subject calls `audit()` of
-each observer after each event outside a batch and after each batch, and it
-counts the events, the batches and the rebuildings that each observer
-receives. Finally, `Shadow< Inc , Scratch >` sends every event to an
-incremental observer and to one that computes from scratch, and compares their
-answers at each query, i.e., the audit by recomputation of [Frangioni and
-Manca 2006](Z-bibliography.md#ref-frangioni2006). An observer that keeps a
-solution decides between a repair and a computation from scratch by a
-recompute policy of its own (`ReoptPolicy`, `RatioPolicy` by default), on
-counts of work and never on times, and the subject sends it `Rebuilt` in place
-of a batch when the policy asks so at the close; we describe it with the
-observers of the graphs, in [§14.13.4](14-graph.md#sec-14-13-4).
+someone) and `version()`, their sum, as a counter of its own that each revision
+increases with it (one addition per event, or per kind at the close of a
+batch), so that reading it is one load whatever the number of kinds; the sum is
+the contract, and `engineered_modification.mod-revisions` checks it after
+single events, a batch and a mute. A lazy observer, which queues the events and
+works at its next query, can therefore tell by one comparison whether anything
+it depends on changed. At the level 3 of the contracts (cf.
+[§1.7.1](01-introduction.md#sec-1-7-1)), the subject calls `audit()` of each
+observer after each event outside a batch and after each batch, and it counts
+the events, the batches and the rebuildings that each observer receives.
+Finally, `Shadow< Inc , Scratch >` sends every event to an incremental observer
+and to one that computes from scratch, and compares their answers at each
+query, i.e., the audit by recomputation of [Frangioni and Manca
+2006](Z-bibliography.md#ref-frangioni2006). An observer that keeps a solution
+decides between a repair and a computation from scratch by a recompute policy
+of its own (`ReoptPolicy`, `RatioPolicy` by default), on counts of work and
+never on times, and the subject sends it `Rebuilt` in place of a batch when the
+policy asks so at the close; we describe it with the observers of the graphs,
+in [§14.13.4](14-graph.md#sec-14-13-4).
 
 A change of several structures that one observer follows, e.g., of the
 costs, the upper bounds and the supplies of a network kept in three maps
@@ -3108,7 +3118,12 @@ net events and empties the holder, in the order of their first events
 (`Order::First`) or in that of the keys (`Order::Keys`, for the locality of the
 observer that applies them). A holder thus replaces the queues that the
 observers would otherwise keep and coalesce each on its own. [Algorithm
-1.10](01-introduction.md#alg-1-10) gives the push.
+1.10](01-introduction.md#alg-1-10) gives the push. A slot of the holder keeps
+its key, the next slot of the same hash, its net event and two flags, whether
+the event has a key and whether the events of the key cancelled, instead of an
+optional key and an optional event; the key is kept in an optional only when
+its type has no default constructor, so that a probe compares the keys with no
+test of presence.
 
 The holder is also the one engine of consolidation of ADS. Its composition
 takes one of two forms: it composes two events into one or into nothing, as
@@ -3210,8 +3225,20 @@ cost of one OR and at most four increments per event. These are the effects
 of the events pushed, which contain those of the net events, since an event
 whose key cancels still counts; hence, an observer that is told the changes
 over several batches, and outside them, decides on the summary of all of
-them at its next query, and a client may derive from `EffectSummary` to add
-a classification of its own.
+them at its next query. A client adds a classification of its own by
+`ClassSummary< Classify , B >`, whose functor gives the classes of each event
+of the list as bits (e.g., what a change of a model means for a search, which
+depends on the sense of the model, a state that the functor holds and that
+the holder takes at its construction): the summary then also keeps the union
+of the classes and the number of the events in each of the first $B$
+classes, at the cost of one more OR and one increment per class of the event,
+and `take()` empties it and keeps the functor, whose state the client may
+change through `summary()` between two events. The summary of the queue of an
+observer is thus the one place where the classes of the events of several
+batches are gathered, which a summary at the close of each batch could not
+be, since the observer would still have to join those of the batches; with
+`NoSummary`, the default, the holder keeps nothing and does nothing per
+event.
 
 The same early cutoff holds for a batch: a block, or a whole batch, whose
 events net to nothing sends nothing, i.e., no observer gets `group_begin()`,
@@ -3525,7 +3552,13 @@ does to a structure with stable handles (cf. [Lemma
 1.15](01-introduction.md#lem-1-15)). For instance, two writes of one index
 become one `Assigned`, while an append and a removal cancel. An array of
 pointers is followed by the `PositionIndex` of [§7.6](07-dictionary.md#sec-7-6)
-attached to it, for which `BulkErased` is `renumber()`.
+attached to it, for which `BulkErased` is `renumber()`. The aliases of the
+events of the array, as those of `FenwickObserver` and of the `LemonTap` of
+[Appendix C](C-libraries.md#app-C), are spelled as in every other emitter
+(`Assigned`, `Inserted`, `Erased` and `BulkErased`), and the names that they
+had before (`Assign`, `Insert`, `Erase` and `BulkErase`) are kept as aliases
+marked `[[deprecated]]`, so that a program written with them still compiles,
+with a warning.
 
 ```cpp
 // declarations of <ADS/sequence/ObservableArray.h>
@@ -3533,10 +3566,10 @@ template< class T , class Policy = NoObservers >
 class ObservableArray
 {
  public:
- using Assign = mod::Assigned< std::size_t , T >;
- using Insert = mod::Inserted< std::size_t , std::size_t , T >;
- using Erase = mod::Erased< std::size_t , std::size_t , T >;
- using BulkErase = mod::BulkErased< std::size_t >;
+ using Assigned = mod::Assigned< std::size_t , T >;
+ using Inserted = mod::Inserted< std::size_t , std::size_t , T >;
+ using Erased = mod::Erased< std::size_t , std::size_t , T >;
+ using BulkErased = mod::BulkErased< std::size_t >;
  template< class... O >
  explicit ObservableArray( std::size_t n = 0 , const T & v = T() , O &... o );
  std::size_t size( void ) const;
@@ -3550,7 +3583,7 @@ class ObservableArray
  void clear( void );
  template< std::input_iterator I >
  void assign( I first , I last );
- void apply( const Assign & e );
+ void apply( const Assigned & e );
  // subject(), attach() and detach(): those of mod::Observed
  };
 ```

@@ -32,16 +32,18 @@
  * in the order of the arguments), `Dynamic<>` (observers attached at run
  * time, a slot of erased type each and a union of their masks) and
  * `Both< Static< O... > , Dynamic<> >`, the static ones first. A mutator
- * tests `listened< E >` at compile time and `live< E >()` at run time
- * before it builds an event, so that with `NoObservers` it compiles to the
- * code of the plain structure. `batch( s )` opens a group of RAII, nested
- * groups only count, and the outermost one sends the events coalesced into
- * their net effect per handle (by `coalesce_traits`), as one span per
- * observer; `quiet( s )` suspends the events and sends `Rebuilt` at its end
+ * tests `listened< E >` at compile time and `wants< E >()` at run time
+ * before it builds an event, which it sends by `tell( e )` (`live< E >()`,
+ * the same test blind to the mutes, and `emit( e )` are kept as synonyms),
+ * so that with `NoObservers` it compiles to the code of the plain
+ * structure. `batch( s )` opens a group of RAII, nested groups only count,
+ * and the outermost one sends the events coalesced into their net effect
+ * per handle (by `coalesce_traits`), as one span per observer; `quiet( s )`
+ * suspends the events and sends `Rebuilt` at its end
  * (nothing with `no_rebuild`); `as( s , o )` keeps the one observer o from
  * hearing the changes made while it lives, all the others hearing them;
  * `channel( s1 , s2 , ... )` is a batch over several structures, each
- * observer getting its group hooks once; `emit( e , undo )` gives the
+ * observer getting its group hooks once; `tell( e , undo )` gives the
  * strong guarantee against an observer that throws, by the inverse events
  * and the undo of the structure; each kind has a revision counter. A
  * structure that owns other structures (inner blocks, each named by a tag,
@@ -1938,8 +1940,9 @@ struct NoSummary
 /// effect, as the `Group` of a batch has them, by one OR and at most four
 /// increments per event; these are the effects of the events pushed, not
 /// of the net ones (which they contain), so that the events that cancel
-/// still count. A client derives from it to add a classification of its
-/// own, calling `EffectSummary::add()` and `reset()` from its own
+/// still count. A client adds a classification of its own by
+/// `ClassSummary`, or derives from it calling `EffectSummary::add()` and
+/// `reset()` from its own
 struct EffectSummary
 {
  unsigned effects = 0;                     ///< the union of the effects
@@ -1959,7 +1962,56 @@ struct EffectSummary
  void reset( void ) noexcept { *this = EffectSummary(); }
  };
 
-/// a summary of a `Pending` [see `NoSummary`, `EffectSummary`]
+/// the summary of `EffectSummary` with the classes of a client: the
+/// functor `Classify` gives the classes of each event of the list as bits
+/// (`classify( e )`, an unsigned value, a bit per class, for each event
+/// type of the list), and the summary keeps, besides the effects of ADS,
+/// the union of the classes of the events pushed since the last `take()`
+/// and the number of the events in each of the first `B` classes, by one
+/// more OR and one increment per class of the event. The classifier may
+/// hold a state (e.g., the sense of the model, on which the class of an
+/// event may depend), which the holder takes at its construction and which
+/// `reset()` keeps
+template< class Classify , std::size_t B = 8 >
+struct ClassSummary : EffectSummary
+{
+ static_assert( ( B >= 1 ) && ( B <= 32 ) , "ADS: from 1 to 32 classes" );
+
+ unsigned classes = 0;                     ///< the union of the classes
+ std::array< std::size_t , B > byClass{};   ///< the events of each class
+ ADS_NO_UNIQUE_ADDRESS Classify classify;  ///< the classes of an event
+
+ /// the summary with the classifier built with no argument
+ ClassSummary( void )
+  requires std::is_default_constructible_v< Classify >
+ = default;
+
+ /// the summary with the classifier \f$ c \f$
+ explicit ClassSummary( Classify c ) : classify( std::move( c ) ) { }
+
+ /// the event \f$ e \f$ pushed
+ /// \pre `classify( e )` has no bit from the bit `B` on
+ template< class E >
+ void add( const E & e ) {
+  EffectSummary::add( e );
+  const auto c = static_cast< unsigned >( classify( e ) );
+  if constexpr( B < 32 )
+   ADS_PRE( ( c >> B ) == 0 );
+  classes |= c;
+  for( unsigned m = c ; m != 0 ; m &= m - 1 )
+   ++byClass[ std::size_t( std::countr_zero( m ) ) ];
+  }
+
+ /// emptied, the classifier kept
+ void reset( void ) noexcept {
+  EffectSummary::reset();
+  classes = 0;
+  byClass.fill( 0 );
+  }
+ };
+
+/// a summary of a `Pending` [see `NoSummary`, `EffectSummary`,
+/// `ClassSummary`]
 template< class S , class E >
 concept pending_summary = requires( S & s , const E & e )
 {
@@ -1985,8 +2037,9 @@ concept pending_summary = requires( S & s , const E & e )
 /// declares one [see `commute_traits`], and the memory is that of the net
 /// events since the last `take()`; `key` is called exactly once per pushed
 /// event, in their order. The holder also keeps a summary `Summary` of the
-/// events pushed since the last `take()`: none by default, and the union of
-/// their effects and their counts per effect with `EffectSummary`. With a
+/// events pushed since the last `take()`: none by default, the union of
+/// their effects and their counts per effect with `EffectSummary`, and also
+/// the classes of a client and their counts with `ClassSummary`. With a
 /// composition that keeps a chain per key [see `chain_composition`], each
 /// event is pushed on the chain of its key (the first one, and one with no
 /// key, on an empty chain), and `take()` gives the events of the chains,
@@ -2033,16 +2086,35 @@ class Pending
  /// whether the composition keeps a chain per key
  static constexpr bool chained = chain_composition< Compose , L >;
 
- /// the net events of a key: one or none, or a chain
- using Net = std::conditional_t< chained , Chain< L > , std::optional< Var > >;
+ /// the net events of a key: one, or a chain
+ using Net = std::conditional_t< chained , Chain< L > , Var >;
 
- /// the net event of a key, or of an event with no key
+ /// a key as a slot holds it: itself, when it can be built with no value
+ /// (the slot of an event with no key then holds a key built so), in an
+ /// optional otherwise
+ using KeyHeld = std::conditional_t< std::is_default_constructible_v< K > , K ,
+				     std::optional< K > >;
+
+ /// the net event of a key, or of an event with no key; with one net event
+ /// per key, `cancelled` tells that its events cancelled, `net` then
+ /// holding the last one, which nobody reads
  struct Slot
  {
-  std::optional< K > key;  ///< the key, none for an event kept as it is
+  KeyHeld key;             ///< the key, read only if `keyed`
   std::size_t next;        ///< the slot before it of the same hash
-  Net net;                 ///< the net event (chain), none if cancelled
+  Net net;                 ///< the net event (chain)
+  bool keyed;              ///< whether the event has a key
+  bool cancelled = false;  ///< whether the net event cancelled
   };
+
+ /// the key of the slot \f$ s \f$
+ /// \pre `s.keyed`
+ [[nodiscard]] static const K & keyOf( const Slot & s ) {
+  if constexpr( std::is_same_v< KeyHeld , K > )
+   return( s.key );
+  else
+   return( *s.key );
+  }
 
 /*--------------------------------------------------------------------------*/
  public:
@@ -2055,6 +2127,13 @@ class Pending
 		   Hash hash = Hash() , Commute = Commute() )
      : f_key( std::move( key ) ) , f_compose( std::move( compose ) ) ,
        f_hash( std::move( hash ) ) { }
+
+ /// the holder with the key, the composition and the hash as above, and
+ /// the summary \f$ \mathit{sum} \f$ (e.g., a `ClassSummary` whose
+ /// classifier holds a state)
+ Pending( KeyOf key , Compose compose , Hash hash , Commute , Summary sum )
+     : f_key( std::move( key ) ) , f_compose( std::move( compose ) ) ,
+       f_hash( std::move( hash ) ) , f_sum( std::move( sum ) ) { }
 
  /// \f$ x \f$ consolidated with the net event of its key
  void push( const Var & x );
@@ -2104,6 +2183,10 @@ class Pending
   return( f_sum );
   }
 
+ /// the summary, whose state (e.g., that of the classifier of a
+ /// `ClassSummary`) the client may change between two events
+ [[nodiscard]] Summary & summary( void ) noexcept { return( f_sum ); }
+
  /// the net events kept (none for a key whose events cancelled)
  [[nodiscard]] std::size_t size( void ) const { return( f_live ); }
 
@@ -2121,10 +2204,15 @@ class Pending
  /// or with none
  void placed( std::size_t k , std::size_t c , bool keyed );
 
- /// \f$ x \f$ composed into the net events \f$ N \f$ of its slot, which
- /// hold none or a chain [see `chain_composition`], and the net events kept
+ /// \f$ x \f$ composed into the net events of the slot \f$ s \f$, which
+ /// hold one or a chain [see `chain_composition`], and the net events kept
  /// counted again
- void into( Net & N , const Var & x );
+ void into( Slot & s , const Var & x );
+
+ /// a new slot, for the first event \f$ x \f$ of its key \f$ k \f$ (none if
+ /// `keyed` is false), after the slot \f$ \mathit{next} \f$ of the same
+ /// hash
+ void open( KeyHeld && k , bool keyed , std::size_t next , const Var & x );
 
  KeyOf f_key;                                       ///< the key
  Compose f_compose;                                 ///< the composition
@@ -3274,9 +3362,17 @@ struct NoSubject
   return( false );
   }
  template< class E >
+ [[nodiscard]] constexpr bool wants( void ) const {
+  return( false );
+  }
+ template< class E >
  constexpr void emit( const E & ) { }
  template< class E , class U >
  constexpr void emit( const E & , U && ) { }
+ template< class E >
+ constexpr void tell( const E & ) { }
+ template< class E , class U >
+ constexpr void tell( const E & , U && ) { }
  template< class E >
  constexpr void now( const E & ) { }
  template< class E >
@@ -3514,7 +3610,16 @@ class Subject
  /// not assigned
  Subject & operator=( const Subject & ) = delete;
 
- /// whether someone wants `E` now
+ /// whether an event \f$ E \f$ told now goes anywhere: someone wants it
+ /// now and no mute is open (also inside a batch, which collects only the
+ /// events that someone wants)
+ template< class E >
+ [[nodiscard]] bool wants( void ) const {
+  return( ( f_quiet == 0 ) && live< E >() );
+  }
+
+ /// whether someone wants `E` now, whatever the mutes: `wants()` but for
+ /// them
  template< class E >
  [[nodiscard]] bool live( void ) const {
   return( f_st.template live< E >() || f_dy.template live< E >() ||
@@ -3556,6 +3661,7 @@ class Subject
   if( ! live< E >() )
    return;
   ++f_rev[ index_v< E , L > ];
+  ++f_ver;
   Trail t;
   if constexpr( dynamic ) {
    f_st.template deliver< E , false >( e , t );
@@ -3614,6 +3720,19 @@ class Subject
  /// and the exception goes on
  template< class E , class U >
  void emit( const E & e , U && undo );
+
+ /// tells \f$ e \f$: `emit( e )`, of which it is the name shared with
+ /// `SubjectMember`
+ template< class E >
+ void tell( const E & e ) {
+  emit( e );
+  }
+
+ /// tells \f$ e \f$ with the strong guarantee: `emit( e , undo )`
+ template< class E , class U >
+ void tell( const E & e , U && undo ) {
+  emit( e , std::forward< U >( undo ) );
+  }
 
  /// the `prepare( e )` of every observer, before the change: `Refused` if
  /// one refuses, and nothing changed
@@ -3786,13 +3905,9 @@ class Subject
   return( f_rev[ k ] );
   }
 
- /// the version: the sum of the revisions
- [[nodiscard]] std::uint64_t version( void ) const {
-  std::uint64_t v = 0;
-  for( const auto r : f_rev )
-   v += r;
-  return( v );
-  }
+ /// the version: the events delivered to someone, of every kind, i.e.,
+ /// the sum of the revisions, kept as a counter of its own
+ [[nodiscard]] std::uint64_t version( void ) const { return( f_ver ); }
 
  /// the counts of the static observer \f$ i \f$ (zero below the level of
  /// the audits)
@@ -3960,6 +4075,7 @@ class Subject
  /// the copies of the handles of the bulk events collected
  std::vector< std::shared_ptr< const void > > f_keep;
  std::array< std::uint64_t , K > f_rev{};  ///< the revisions
+ std::uint64_t f_ver = 0;                 ///< their sum, the version
  /// the observers kept from hearing, and those of each event collected
  ADS_NO_UNIQUE_ADDRESS std::conditional_t< inhibits , Kept , NoKept > f_kept;
  // the memory of a flush, kept from one batch to the next [see shrink()]
@@ -4117,9 +4233,17 @@ class RelaySubject
    return( 0 );
   }
 
- /// whether someone wants `E` now: a static observer of the block, or
- /// someone that wants `Inner< Tag , E >` at the outer structure, by one
- /// load of the word of the root and the static observers on the path
+ /// whether an event \f$ E \f$ told now goes anywhere: someone wants it
+ /// now and the block is not muted
+ template< class E >
+ [[nodiscard]] bool wants( void ) const {
+  return( ( f_quiet == 0 ) && live< E >() );
+  }
+
+ /// whether someone wants `E` now, whatever the mutes of the block: a
+ /// static observer of the block, or someone that wants `Inner< Tag , E >`
+ /// at the outer structure, by one load of the word of the root and the
+ /// static observers on the path
  template< class E >
  [[nodiscard]] bool live( void ) const {
   if constexpr( fixed< E > == 2 )
@@ -4212,6 +4336,19 @@ class RelaySubject
     back< E >( e , t );
     undo();
     } );
+  }
+
+ /// tells \f$ e \f$: `emit( e )`, of which it is the name shared with
+ /// `SubjectMember`
+ template< class E >
+ void tell( const E & e ) {
+  emit( e );
+  }
+
+ /// tells \f$ e \f$ with the strong guarantee: `emit( e , undo )`
+ template< class E , class U >
+ void tell( const E & e , U && undo ) {
+  emit( e , std::forward< U >( undo ) );
   }
 
  /// the `prepare( e )` of the static observers of the block and of the
@@ -4574,8 +4711,9 @@ inline constexpr bool unbound< Both< Static<> , Dynamic< L > > > = true;
 /// when `L` has it, since anything may have changed; and the source of a
 /// move keeps its observers, which are told `Rebuilt` likewise, since the
 /// move may have emptied it. The holder is the subject itself (a class
-/// derived from it), so that a structure calls `emit()`, `live()`,
-/// `prepare()` and `audit()` on it as on its subject; with `NoObservers` it
+/// derived from it), so that a structure calls `tell()`, `wants()`,
+/// `prepare()` and `audit()` on it as on its subject (and `emit()` and
+/// `live()`, kept as their synonyms); with `NoObservers` it
 /// is an empty class, which takes no storage when the structure holds it as
 /// a member with `ADS_NO_UNIQUE_ADDRESS`, is copied and moved trivially, and
 /// `tell()` and `wants()` compile to nothing. A policy whose subject needs
@@ -4722,6 +4860,14 @@ class SubjectMember : public Policy::template bind< L , Obs >
  void tell( const E & e ) {
   if constexpr( listened< E > )
    Subject::emit( e );
+  }
+
+ /// \f$ e \f$ told with the strong guarantee [see `Subject::emit( e ,
+ /// undo )`]; nothing at compile time if nobody may want it
+ template< class E , class U >
+ void tell( const E & e , U && undo ) {
+  if constexpr( listened< E > )
+   Subject::emit( e , std::forward< U >( undo ) );
   }
 
  /// \f$ e \f$ sent at once to the observers that want it, also inside a

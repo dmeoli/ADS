@@ -37,6 +37,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   14.68, and Lemmas 12, 13 and 17 of the theory pages restated on the new
   events
 
+- `mod::ClassSummary< Classify , B >`, a summary of `Pending` that keeps,
+  besides the effects of ADS and their counts of `EffectSummary`, the
+  classes of a client, given as bits by the functor `Classify` for each
+  event of the list, with their union and the number of the events in each
+  of the first `B` classes, by one more OR and one increment per class of
+  the event; the functor may hold a state, which a new constructor of
+  `Pending` (with the summary as its fifth argument) takes and `take()`
+  keeps, and `summary()` gives the summary also to be changed. With
+  `NoSummary`, the default, nothing changes. Section 1.13.4 and Table 1.5
+  of the manual, the export of the module, and the test
+  `engineered_modification.mod-directions`
+
+- One name per operation on every subject: `tell( e )` and
+  `tell( e , undo )`, which send an event as `emit()` does, and
+  `wants< E >()`, whether an event told now goes anywhere (someone wants it
+  and no mute is open), on the subjects of `NoObservers`, of `Static`,
+  `Dynamic` and `Both`, of an inner block (`Relay`), as `SubjectMember` had
+  them, which now also has `tell( e , undo )`; `emit()` and `live()` (the
+  test that disregards the mutes) are kept as their synonyms, so that a
+  structure is written alike whether it holds its subject or a
+  `SubjectMember`. Section 1.13 of the manual, and the tests
+  `engineered_modification.mod-policies` and `mod-subject-member`
 
 - The capabilities of the open lists of the incremental searches: a shift
   policy, the last template parameter of `DaryHeap`, `IndexedDaryHeap` and
@@ -1120,6 +1142,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `LemonMirror`, `NetworKitMirror` and the module of Python follow the new
   fields
 
+- `version()` of a subject is a counter of its own, which each revision
+  increases with it (one addition per event delivered, or per kind at the
+  close of a batch), instead of the sum of the revisions computed at each
+  call; it is still that sum, which the test
+  `engineered_modification.mod-revisions` checks after single events, a
+  batch and a mute. The slot of `Pending` holds its key and its net event
+  with two flags (whether the event has a key, whether the events of its key
+  cancelled) instead of two `std::optional`, the key in an optional only
+  when its type has no default constructor; the net events and their order
+  are those of before, which `mod-coalesce-by-key` checks on a key of each
+  kind. Sections 1.13 and 1.13.4 of the manual
+
+- one spelling of the aliases of the events in the emitters, that of the
+  dictionaries and of the trees: `ObservableArray` names its events
+  `Assigned`, `Inserted`, `Erased` and `BulkErased`, `FenwickObserver`
+  `Assigned`, `Inserted` and `Erased`, and `LemonTap` `Inserted` and
+  `Erased` (the same types as before); section 1.15.1 of the manual, and the
+  tests `engineered_emitters.emit-array` and `fenwick-observer`, and those
+  of `LemonTap`, with the new names
+
 - the idle workers of `StealingFrontier` sleep, once the spinning of their
   `Backoff` is over and no queue of another worker can give them pairs
   before the next operation of its owner, on an `EventCount` of the
@@ -1647,6 +1689,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 
+- the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of
+  `ObservableArray` (and the first three of `FenwickObserver`, the middle
+  two of `LemonTap`), kept as aliases of the new names marked
+  `[[deprecated]]`, so that a program written with them compiles with a
+  warning
 - `PrefixFilter`, which will be removed in the next minor release:
   `CuckooFilter` is faster to build and to query on the benchmark of the
   filters, its fingerprints of 16 bits reach a lower rate of false
