@@ -146,8 +146,8 @@ inline T DialQueue< T , K , P >::pop( void )
     return( popCold() );
    else {
     const K k = topKey();
-    f_sub.emit( Era{ top() , k } );  // before the removal
     T x = popPlain();
+    f_sub.emit( Era{ x , k } );
     f_sub.audit( *this );
     return( x );
     }
@@ -251,8 +251,8 @@ template< class T , std::integral K , class P >
 T DialQueue< T , K , P >::popCold( void )
 {
  const K k = topKey();
- f_sub.emit( Era{ top() , k } );  // before the removal
  T x = popPlain();
+ f_sub.emit( Era{ x , k } );
  f_sub.audit( *this );
  return( x );
  }

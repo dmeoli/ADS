@@ -21,24 +21,36 @@ namespace ADS
 /*---------------------------- THE OPERATIONS ------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class W , class T >
-ListGraph< W , T >::ListGraph( int n , bool directed )
+template< class W , class T , class Policy >
+ListGraph< W , T , Policy >::ListGraph( int n , bool directed )
     : B( n , directed ) , f_adj( n )
 {
  ADS_INVARIANT( consistent() );
  }
 
-template< class W , class T >
-int ListGraph< W , T >::insertNode( const T & t )
+template< class W , class T , class Policy >
+template< class... O >
+ requires( sizeof...( O ) > 0 )
+ListGraph< W , T , Policy >::ListGraph( int n , bool directed , O &... o )
+    : B( n , directed ) , f_adj( n ) , f_sub( o... )
+{
+ ADS_INVARIANT( consistent() );
+ }
+
+template< class W , class T , class Policy >
+int ListGraph< W , T , Policy >::insertNode( const T & t )
 {
  f_adj.emplace_back();
  const int u = B::addNode( t );
  ADS_POST( f_adj[ u ].empty() );
+ if constexpr( Subject::template listened< NodeInserted > )
+  if( f_sub.template wants< NodeInserted >() ) [[unlikely]]
+   f_sub.tell( NodeInserted{ u , {} } );
  return( u );
  }
 
-template< class W , class T >
-void ListGraph< W , T >::insertEdge( int u , int v , const W & w )
+template< class W , class T , class Policy >
+void ListGraph< W , T , Policy >::put( int u , int v , const W & w )
 {
  B::edge( u , v );
  if( ! set( u , v , w ) ) {
@@ -53,8 +65,8 @@ void ListGraph< W , T >::insertEdge( int u , int v , const W & w )
  ADS_INVARIANT( consistentAt( u , v ) && consistentAt( v , u ) );
  }
 
-template< class W , class T >
-void ListGraph< W , T >::deleteEdge( int u , int v )
+template< class W , class T , class Policy >
+void ListGraph< W , T , Policy >::cut( int u , int v )
 {
  B::edge( u , v );
  if( erase( u , v ) ) {
@@ -66,8 +78,21 @@ void ListGraph< W , T >::deleteEdge( int u , int v )
  ADS_INVARIANT( consistentAt( u , v ) && consistentAt( v , u ) );
  }
 
-template< class W , class T >
-void ListGraph< W , T >::deleteNode( int u )
+template< class W , class T , class Policy >
+void ListGraph< W , T , Policy >::deleteNode( int u )
+{
+ if constexpr( Subject::template listened< EdgeDeleted< W > > ||
+	       Subject::template listened< NodeDeleted > )
+  if( f_sub.template wants< EdgeDeleted< W > >() ||
+      f_sub.template wants< NodeDeleted >() ) [[unlikely]] {
+   deleteNodeCold( u );
+   return;
+   }
+ drop( u );
+ }
+
+template< class W , class T , class Policy >
+void ListGraph< W , T , Policy >::drop( int u )
 {
  B::check( u );
  for( int v = 0 ; v < B::bound() ; ++v )
@@ -82,14 +107,61 @@ void ListGraph< W , T >::deleteNode( int u )
  ADS_INVARIANT( consistent() );
  }
 
-template< class W , class T >
-bool ListGraph< W , T >::hasEdge( int u , int v ) const
+template< class W , class T , class Policy >
+void ListGraph< W , T , Policy >::deleteNodeCold( int u )
+{
+ B::check( u );
+ // the edges of u, out of it and into it, when their deletions are told:
+ // O( n + m ), as the deletion
+ std::vector< std::pair< mod::Arc<> , W > > gone;
+ if( f_sub.template wants< EdgeDeleted< W > >() ) {
+  for( const auto & [ v , w ] : f_adj[ u ] )
+   gone.emplace_back( detail::arcOf( B::f_directed , u , v ) , w );
+  if( B::f_directed )
+   for( int x = 0 ; x < B::bound() ; ++x )
+    if( B::f_alive[ x ] && ( x != u ) )
+     if( const auto w = weight( x , u ) )
+      gone.emplace_back( mod::Arc<>{ x , u } , *w );
+  }
+ drop( u );
+ for( const auto & [ a , w ] : gone )
+  f_sub.tell( EdgeDeleted< W >{ a , w } );
+ if( f_sub.template wants< NodeDeleted >() )
+  f_sub.tell( NodeDeleted{ u , {} } );
+ }
+
+template< class W , class T , class Policy >
+void ListGraph< W , T , Policy >::insertEdgeCold( int u , int v , const W & w )
+{
+ const std::optional< W > old = weight( u , v );
+ put( u , v , w );
+ const mod::Arc<> a = detail::arcOf( B::f_directed , u , v );
+ if( ! old ) {
+  if( f_sub.template wants< EdgeInserted< W > >() )
+   f_sub.tell( EdgeInserted< W >{ a , w } );
+  }
+ else if( f_sub.template wants< WeightChanged< W > >() )
+  f_sub.tell( WeightChanged< W >{ a , *old , w } );
+ }
+
+template< class W , class T , class Policy >
+void ListGraph< W , T , Policy >::deleteEdgeCold( int u , int v )
+{
+ const std::optional< W > old = weight( u , v );
+ cut( u , v );
+ if( old )
+  f_sub.tell( EdgeDeleted< W >{ detail::arcOf( B::f_directed , u , v ) ,
+				*old } );
+ }
+
+template< class W , class T , class Policy >
+bool ListGraph< W , T , Policy >::hasEdge( int u , int v ) const
 {
  return( B::hasNode( u ) && B::hasNode( v ) && find( u , v ) );
  }
 
-template< class W , class T >
-std::optional< W > ListGraph< W , T >::weight( int u , int v ) const
+template< class W , class T , class Policy >
+std::optional< W > ListGraph< W , T , Policy >::weight( int u , int v ) const
 {
  if( ! B::hasNode( u ) )
   return( std::nullopt );
@@ -100,16 +172,16 @@ std::optional< W > ListGraph< W , T >::weight( int u , int v ) const
  return( std::nullopt );
  }
 
-template< class W , class T >
-std::vector< int > ListGraph< W , T >::adj( int u ) const
+template< class W , class T , class Policy >
+std::vector< int > ListGraph< W , T , Policy >::adj( int u ) const
 {
  std::vector< int > out;
  forEachAdj( u , [ & ]( int v ) { out.push_back( v ); } );
  return( out );
  }
 
-template< class W , class T >
-std::vector< int > ListGraph< W , T >::inAdj( int u ) const
+template< class W , class T , class Policy >
+std::vector< int > ListGraph< W , T , Policy >::inAdj( int u ) const
 {
  ( void )B::check( u );
  std::vector< int > in;
@@ -127,18 +199,18 @@ std::vector< int > ListGraph< W , T >::inAdj( int u ) const
  return( in );
  }
 
-template< class W , class T >
+template< class W , class T , class Policy >
 template< class F >
-void ListGraph< W , T >::forEachAdj( int u , F && f ) const
+void ListGraph< W , T , Policy >::forEachAdj( int u , F && f ) const
 {
  const auto & L = f_adj[ B::check( u ) ];
  for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) )
   f( L.read( p ).first );
  }
 
-template< class W , class T >
+template< class W , class T , class Policy >
 template< class F >
-void ListGraph< W , T >::forEachEdge( int u , F && f ) const
+void ListGraph< W , T , Policy >::forEachEdge( int u , F && f ) const
 {
  const auto & L = f_adj[ B::check( u ) ];
  for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) )
@@ -149,14 +221,14 @@ void ListGraph< W , T >::forEachEdge( int u , F && f ) const
 /*------------------------------ THE LISTS ---------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class W , class T >
-bool ListGraph< W , T >::find( int u , int v ) const
+template< class W , class T , class Policy >
+bool ListGraph< W , T , Policy >::find( int u , int v ) const
 {
  return( weight( u , v ).has_value() );
  }
 
-template< class W , class T >
-bool ListGraph< W , T >::set( int u , int v , const W & w )
+template< class W , class T , class Policy >
+bool ListGraph< W , T , Policy >::set( int u , int v , const W & w )
 {
  auto & L = f_adj[ u ];
  for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) )
@@ -167,8 +239,8 @@ bool ListGraph< W , T >::set( int u , int v , const W & w )
  return( false );
  }
 
-template< class W , class T >
-bool ListGraph< W , T >::erase( int u , int v )
+template< class W , class T , class Policy >
+bool ListGraph< W , T , Policy >::erase( int u , int v )
 {
  auto & L = f_adj[ u ];
  for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) )
@@ -179,8 +251,8 @@ bool ListGraph< W , T >::erase( int u , int v )
  return( false );
  }
 
-template< class W , class T >
-bool ListGraph< W , T >::consistent( void ) const
+template< class W , class T , class Policy >
+bool ListGraph< W , T , Policy >::consistent( void ) const
 {
  if( ! B::nodesCounted() || ( f_adj.size() != B::f_alive.size() ) )
   return( false );
@@ -212,8 +284,8 @@ bool ListGraph< W , T >::consistent( void ) const
  return( count == ( B::f_directed ? 1 : 2 ) * long( B::f_m ) );
  }
 
-template< class W , class T >
-bool ListGraph< W , T >::consistentAt( int u , int v ) const
+template< class W , class T , class Policy >
+bool ListGraph< W , T , Policy >::consistentAt( int u , int v ) const
 {
  std::vector< int > A;
  for( auto p = f_adj[ u ].head() ; ! f_adj[ u ].finished( p ) ;

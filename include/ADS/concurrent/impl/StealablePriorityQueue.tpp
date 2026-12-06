@@ -9,7 +9,11 @@
  * by a thief, by an exchange with acquire and release, so that the thread
  * that gets the heap sees the pairs written into it, and an owner that
  * finds the offer gone has seen the exchange of the thief, and so its entry
- * into the counter of the frontier.
+ * into the counter of the frontier. The idle workers of a frontier that
+ * park read the hints with no order after the full fence of their
+ * announcement to the event count, and the owner notifies it after the
+ * store that makes its queue ready, so that the hints are seen or the
+ * sleep is woken (Lemma 24.26 of the manual).
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -70,6 +74,8 @@ StealablePriorityQueue< K , T , Less , Bd , BdLess >::hint( void )
  if( can != f_can ) {
   f_can = can;
   f_canGive.store( can , std::memory_order_relaxed );
+  if( can )
+   wake();
   }
  }
 
@@ -126,6 +132,7 @@ StealablePriorityQueue< K , T , Less , Bd , BdLess >::answer( void )
  f_offerSize = g->size();
  f_offered = true;
  f_offer.store( g.release() , std::memory_order_release );
+ wake();
  recount();
  }
 
@@ -187,6 +194,7 @@ StealablePriorityQueue< K , T , Less , Bd , BdLess >::settle( void )
   f_offerBound = std::move( ob );
   f_offered = true;
   f_offer.store( own.release() , std::memory_order_release );
+  wake();
   throw;
   }
  }
@@ -275,6 +283,7 @@ auto StealablePriorityQueue< K , T , Less , Bd ,
    }
   f_offered = true;
   f_offer.store( g.release() , std::memory_order_release );
+  wake();
   };
 
  using Score = std::decay_t< std::invoke_result_t< S & , const Entry & > >;
@@ -459,8 +468,10 @@ std::size_t StealablePriorityQueue< K , T , Less , Bd ,
 
 template< class K , class T , class Less , class Bd , class BdLess >
 StealingFrontier< K , T , Less , Bd , BdLess >::StealingFrontier(
-  std::size_t p , std::uint64_t seed , Less less , BdLess bl )
-    : f_p( 0 ) , f_w( nullptr ) , f_active( std::int64_t( p ) )
+  std::size_t p , std::uint64_t seed , Less less , BdLess bl ,
+  IdlePolicy idle )
+    : f_p( 0 ) , f_w( nullptr ) , f_idle( idle ) ,
+      f_active( std::int64_t( p ) )
 {
  ADS_PRE( p >= 1 );
  void * m = ::operator new( p * sizeof( Worker ) ,
@@ -468,8 +479,11 @@ StealingFrontier< K , T , Less , Bd , BdLess >::StealingFrontier(
  Worker * w = static_cast< Worker * >( m );
  std::size_t i = 0;
  try {
-  for( ; i < p ; ++i )
+  for( ; i < p ; ++i ) {
    new( w + i ) Worker( less , bl , seed + 0x9E3779B97F4A7C15ull * ( i + 1 ) );
+   if( idle == IdlePolicy::PARK )
+    w[ i ].q.f_wake = &f_ec;
+   }
   }
  catch( ... ) {
   while( i > 0 )
@@ -560,7 +574,7 @@ StealingFrontier< K , T , Less , Bd , BdLess >::idle( std::size_t i ,
   -> std::optional< Entry >
 {
  Worker & w = f_w[ i ];
- f_active.fetch_sub( 1 , std::memory_order_acq_rel );
+ leave();
  const std::size_t p = workers();
  Backoff b;
  for( ; ; ) {
@@ -577,18 +591,46 @@ StealingFrontier< K , T , Less , Bd , BdLess >::idle( std::size_t i ,
      }
     catch( ... ) {      // the pairs stolen, if any,
      if( w.q.empty() )  // are in the queue of i
-      f_active.fetch_sub( 1 , std::memory_order_acq_rel );
+      leave();
      throw;
      }
     if( s > 0 ) {
      w.steals.fetch_add( 1 , std::memory_order_relaxed );
      return( w.q.pop() );
      }
-    f_active.fetch_sub( 1 , std::memory_order_acq_rel );
+    leave();
     }
+   }
+  if( ( f_idle == IdlePolicy::PARK ) && ! b.spinning() && park( i ) ) {
+   b.reset();  // woken: spins again before the next sleep
+   continue;
    }
   b.pause();
   }
+ }
+
+template< class K , class T , class Less , class Bd , class BdLess >
+ADS_SPQ_NOINLINE bool
+StealingFrontier< K , T , Less , Bd , BdLess >::park( std::size_t i )
+{
+ const auto awake = [ this , i ]() {  // a reason not to sleep
+  if( stopped() || ( f_active.load( std::memory_order_acquire ) == 0 ) )
+   return( true );
+  for( std::size_t v = 0 ; v < f_p ; ++v )
+   if( ( v != i ) && f_w[ v ].q.ready() )
+    return( true );
+  return( false );
+  };
+ if( awake() )  // no announcement, which would write the shared line
+  return( false );
+ const EventCount::Key k = f_ec.prepareWait();
+ if( awake() ) {
+  f_ec.cancelWait( k );
+  return( false );
+  }
+ f_w[ i ].parks.fetch_add( 1 , std::memory_order_relaxed );
+ f_ec.commitWait( k );
+ return( true );
  }
 
 template< class K , class T , class Less , class Bd , class BdLess >
@@ -598,6 +640,15 @@ std::size_t StealingFrontier< K , T , Less , Bd ,
  std::size_t s = 0;
  for( std::size_t i = 0 ; i < f_p ; ++i )
   s += f_w[ i ].steals.load( std::memory_order_relaxed );
+ return( s );
+ }
+
+template< class K , class T , class Less , class Bd , class BdLess >
+std::size_t StealingFrontier< K , T , Less , Bd , BdLess >::parks( void ) const
+{
+ std::size_t s = 0;
+ for( std::size_t i = 0 ; i < f_p ; ++i )
+  s += f_w[ i ].parks.load( std::memory_order_relaxed );
  return( s );
  }
 

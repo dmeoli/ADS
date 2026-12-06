@@ -24,8 +24,15 @@
  *   boost::lockfree::queue and moodycamel::ConcurrentQueue, with and
  *   without its tokens of producer and consumer; the inbox takes all the
  *   messages at once into a vector that keeps its room, the others pop by
- *   batches of up to 256 where they can.
- *
+ *   batches of up to 256 where they can;
+ * - "mpsc producers", case throughput k=k, only with ADS_BENCH_PRODUCERS=k
+ *   set to \f$ k \ge 2 \f$, and then alone: k threads, pinned to the
+ *   processors after that of the consumer, send n integers in all into
+ *   one queue (ns per item, the time of the consumer), so that the lanes
+ *   of MPSCInbox and MPSCQueue, where no two producers write the same
+ *   line, meet boost::lockfree::queue, whose producers meet on the
+ *   compare-and-swap of its tail, and moodycamel::ConcurrentQueue with
+ *   and without its tokens;
  * - "mpmc", case throughput: a producer pushes n integers into a queue of
  *   1024 places of many producers and many consumers, one by one and
  *   retrying when it is full, while a consumer pops them (ns per item):
@@ -60,7 +67,7 @@
  * Each cell is the median of r runs; the contracts are off
  * (ADS_CONTRACTS=0).
  *
- *   concurrent [ -r runs ] [ -s seed ] n1 n2 ...
+ *   [ ADS_BENCH_PRODUCERS=k ] concurrent [ -r runs ] [ -s seed ] n1 n2 ...
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -163,6 +170,154 @@ double transfer( std::size_t n , int r , M && make , P && produce ,
     t.join();
     } ,
    r , n ) );
+ }
+
+/// the time in ns per item of k producer threads, the j-th running
+/// produce( q , m , j ) on its share m of the n items, while the calling
+/// thread, the consumer, runs consume( q , n ); the queue that make()
+/// builds is not timed
+template< class M , class P , class C >
+double transferMany( std::size_t k , std::size_t n , int r , M && make ,
+		     P && produce , C && consume )
+{
+ return( median(
+   make ,
+   [ & ]( auto & q ) {
+    std::atomic< bool > go{ false };
+    std::vector< std::thread > t;
+    for( std::size_t j = 0 ; j < k ; ++j )
+     t.emplace_back( [ & , j ] {
+      ADS::pinThread( int( j + 1 ) );
+      while( ! go.load( std::memory_order_acquire ) ) {
+       }
+      produce( *q , n / k + ( j < n % k ? 1 : 0 ) , j );
+      } );
+    ADS::pinThread( 0 );
+    go.store( true , std::memory_order_release );
+    sink = sink + consume( *q , n );
+    for( auto & h : t )
+     h.join();
+    } ,
+   r , n ) );
+ }
+
+/// the cells of "mpsc producers", on n items in all
+void producers( std::size_t k , std::size_t n , int r )
+{
+ const std::string what = "throughput k=" + std::to_string( k );
+ auto sendAll = []( auto & q , std::size_t m , std::size_t ) {
+  for( std::size_t i = 0 ; i < m ; ++i )
+   q.push( Item( i ) );
+  };
+ if( ! skip( "ADS::MPSCInbox" ) )
+  print( "mpsc producers" , what , n , "ADS::MPSCInbox" ,
+	 transferMany(
+	   k , n , r ,
+	   []() { return( std::make_unique< ADS::MPSCInbox< Item > >() ); } ,
+	   sendAll ,
+	   []( auto & q , std::size_t m ) {
+	    Item s = 0;
+	    std::vector< Item > B;  // its room kept from take to take
+	    for( std::size_t got = 0 ; got < m ; ) {
+#ifndef ADS_BENCH_OLD
+	     B.clear();
+	     q.takeInto( B );
+#else
+	     B = q.take();
+#endif
+	     for( Item x : B )
+	      s += x;
+	     got += B.size();
+	     }
+	    return( s );
+	    } ) );
+#ifndef ADS_BENCH_OLD
+ {
+  using AQ = ADS::MPSCQueue< Item >;
+  if( ! skip( "ADS::MPSCQueue" ) )
+   print( "mpsc producers" , what , n , "ADS::MPSCQueue" ,
+	  transferMany(
+	    k , n , r , []() { return( std::make_unique< AQ >() ); } ,
+	    []( AQ & q , std::size_t m , std::size_t ) {
+	     auto p = q.producer();
+	     for( std::size_t i = 0 ; i < m ; ++i )
+	      p.push( Item( i ) );
+	     } ,
+	    []( AQ & q , std::size_t m ) {
+	     Item s = 0 , B[ 256 ];
+	     for( std::size_t got = 0 ; got < m ; ) {
+	      const std::size_t g = q.popInto( B , 256 );
+	      for( std::size_t i = 0 ; i < g ; ++i )
+	       s += B[ i ];
+	      got += g;
+	      }
+	     return( s );
+	     } ) );
+  }
+#endif
+#ifdef ADS_HAS_BOOST
+ if( ! skip( "boost::lockfree::queue" ) )
+  print( "mpsc producers" , what , n , "boost::lockfree::queue" ,
+	 transferMany(
+	   k , n , r ,
+	   []() {
+	    return(
+	      std::make_unique< boost::lockfree::queue< Item > >( 1024 ) );
+	    } ,
+	   sendAll ,
+	   []( auto & q , std::size_t m ) {
+	    Item s = 0 , x;
+	    for( std::size_t got = 0 ; got < m ; )
+	     if( q.pop( x ) ) {
+	      s += x;
+	      ++got;
+	      }
+	    return( s );
+	    } ) );
+#endif
+#ifdef ADS_HAS_MOODYCAMEL
+ {
+  using CQ = moodycamel::ConcurrentQueue< Item >;
+  auto bulk = []( CQ & q , std::size_t m , auto && pop ) {
+   Item s = 0 , B[ 256 ];
+   for( std::size_t got = 0 ; got < m ; ) {
+    const std::size_t g = pop( q , B );
+    for( std::size_t i = 0 ; i < g ; ++i )
+     s += B[ i ];
+    got += g;
+    }
+   return( s );
+   };
+  if( ! skip( "moodycamel::ConcurrentQueue" ) )
+   print( "mpsc producers" , what , n , "moodycamel::ConcurrentQueue" ,
+	  transferMany(
+	    k , n , r , []() { return( std::make_unique< CQ >( 1024 ) ); } ,
+	    []( CQ & q , std::size_t m , std::size_t ) {
+	     for( std::size_t i = 0 ; i < m ; ++i )
+	      q.enqueue( Item( i ) );
+	     } ,
+	    [ & ]( CQ & q , std::size_t m ) {
+	     return( bulk( q , m , []( CQ & c , Item * B ) {
+	      return( c.try_dequeue_bulk( B , 256 ) );
+	      } ) );
+	     } ) );
+  if( ! skip( "moodycamel::ConcurrentQueue tokens" ) )
+   print( "mpsc producers" , what , n , "moodycamel::ConcurrentQueue tokens" ,
+	  transferMany(
+	    k , n , r , []() { return( std::make_unique< CQ >( 1024 ) ); } ,
+	    []( CQ & q , std::size_t m , std::size_t ) {
+	     moodycamel::ProducerToken t( q );
+	     for( std::size_t i = 0 ; i < m ; ++i )
+	      q.enqueue( t , Item( i ) );
+	     } ,
+	    [ & ]( CQ & q , std::size_t m ) {
+	     moodycamel::ConsumerToken t( q );
+	     return( bulk( q , m , [ & ]( CQ & c , Item * B ) {
+	      return( c.try_dequeue_bulk( t , B , 256 ) );
+	      } ) );
+	     } ) );
+  }
+#endif
  }
 
 /// the spsc cells of a queue that make() builds, by push( q , x ) and
@@ -329,6 +484,15 @@ int main( int argc , char ** argv )
 {
  ( void )ADS::affinityCpus();  // the processors, before any pin
  const Options o( argc , argv , { 1000000 , 10000000 } );
+ // the case of many producers, alone, with ADS_BENCH_PRODUCERS=k
+ if( const char * e = std::getenv( "ADS_BENCH_PRODUCERS" ) ) {
+  const long k = std::atol( e );
+  if( k >= 2 ) {
+   for( std::size_t n : o.sizes )
+    producers( std::size_t( k ) , n , o.runs );
+   return( 0 );
+   }
+  }
  const std::size_t cap = 1024;
  for( std::size_t n : o.sizes ) {
   const int r = o.runs;

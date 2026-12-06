@@ -122,7 +122,8 @@
  *   rounds of mixing (about a microsecond), per node: the stealing frontier
  *   of ADS, a queue per worker of which a thief takes about half (also with a
  *   bound per node, the key in bnb and at random in bnb-dive, and its least
- *   bound asked after each pop, "bounds"), against a std::priority_queue
+ *   bound asked after each pop, "bounds"; and with its idle workers
+ *   yielding instead of parked, "spin"), against a std::priority_queue
  *   under a lock per worker, of which a thief takes the back half of the heap
  *   under the lock, and against tbb::concurrent_priority_queue and the
  *   MultiQueue of ADS shared by all, which stop at the count of the nodes
@@ -3810,13 +3811,17 @@ struct alignas( 128 ) BnbTally
  std::atomic< std::uint64_t > nodes{ 0 } , ids{ 0 } , sink{ 0 };
  };
 
-/// the frontier of ADS, a stealable queue per worker
+/// the frontier of ADS, a stealable queue per worker, its idle workers
+/// parked (the default) or spinning
 struct BnbAds
 {
  using F = ADS::StealingFrontier< std::uint64_t , BnbNode >;
  std::unique_ptr< F > f;
+ ADS::IdlePolicy idle = ADS::IdlePolicy::PARK;
  void make( std::size_t p , std::uint64_t k0 ) {
-  f = std::make_unique< F >( p , 5 );
+  f = std::make_unique< F >( p , 5 , std::less< std::uint64_t >() ,
+			     std::less<>() ,
+			     idle );
   f->push( 0 , k0 , BnbNode{ 0 , 0 } );
   }
  template< class W >
@@ -4089,6 +4094,11 @@ void bnb( const std::vector< std::uint32_t > & depths , int r , Executors & X )
      BnbAds s;
      bnbRun( "ADS::StealingFrontier" , D , w , dive , r , pool , s );
      bnbRun( "ADS::StealingFrontier A/A" , D , w , dive , r , pool , s );
+     }
+    {
+     BnbAds s;
+     s.idle = ADS::IdlePolicy::SPIN;
+     bnbRun( "ADS::StealingFrontier spin" , D , w , dive , r , pool , s );
      }
     {
      BnbAdsBound s;

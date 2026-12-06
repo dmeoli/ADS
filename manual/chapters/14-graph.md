@@ -326,15 +326,21 @@ make the same search, while `adj( u )` copies the list.
 --8<-- "generated/ListGraph-inAdj.pseudo.md"
 
 `ListGraph< W , T >` has the same public members as `MatrixGraph< W , T >`,
-with the same meaning, and can replace it in the example above. When the search
-of line 2 finds $v$ in $L_u$, line 3 writes the weight, and otherwise the new
-pair goes after the tail of the list (line 4). In this representation, the
-edges that enter a node are its defect, since no link leads from them to their
-head. Thus `inAdj( u )` of an oriented graph scans all the lists ([Algorithm
-14.2](14-graph.md#alg-14-2)); in an unoriented one they are the edges that
-leave $u$, which the list of $u$ gives in $O( d( u ) )$. For the same reason
-`deleteNode( u )` removes $u$ from the list of each node before it empties the
-list of $u$, in $O( \mathrm{bound}() + m )$ time.
+with the same meaning, and can replace it in the example above. Beyond the
+book, `ListGraph< W , T , Policy >` also tells its changes through the subject
+policy `Policy` (`NoObservers` by default, with which every change compiles to
+the code of the book), with the events of [§14.13.1](14-graph.md#sec-14-13-1)
+and `Rebuilt` after an assignment; its constructor `ListGraph( n , directed ,
+o... )` takes the static observers of a policy `Static< O... >`, and `attach()`
+an observer of either form. When the search of line 2 finds $v$ in $L_u$, line
+3 writes the weight, and otherwise the new pair goes after the tail of the list
+(line 4). In this representation, the edges that enter a node are its defect,
+since no link leads from them to their head. Thus `inAdj( u )` of an oriented
+graph scans all the lists ([Algorithm 14.2](14-graph.md#alg-14-2)); in an
+unoriented one they are the edges that leave $u$, which the list of $u$ gives
+in $O( d( u ) )$. For the same reason `deleteNode( u )` removes $u$ from the
+list of each node before it empties the list of $u$, in $O( \mathrm{bound}() +
+m )$ time.
 
 --8<-- "generated/ListGraph-deleteNode.pseudo.md"
 
@@ -401,13 +407,19 @@ the concept `Graph`, which it models, the class has
 
 ```cpp
 // declarations of <ADS/graph/ArrayGraph.h>
-template< class W = std::monostate >
+template< class W = std::monostate , class Policy = NoObservers >
 class ArrayGraph
 {
  public:
  using Weight = W;
+ using modifications = RebuildableGraphModifications< W >;
+ using Subject = typename Policy::template bind< modifications >;
  ArrayGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
              bool directed = true );
+ template< class... O >
+  requires( sizeof...( O ) > 0 )
+ ArrayGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
+             bool directed , O &... o );
  template< Graph G >
  explicit ArrayGraph( const G & g );
  [[nodiscard]] int m( void ) const;
@@ -415,13 +427,24 @@ class ArrayGraph
  void forEachEdge( int u , F && f ) const;
  [[nodiscard]] std::optional< W > weight( int u , int v ) const;
  bool setWeight( int u , int v , const W & w );
+ template< class D >
+ int attach( D & o )
+  requires( Subject::dynamic );
  [[nodiscard]] auto nodes( void ) const;
  [[nodiscard]] std::span< const int > neighbors( int u ) const;
  };
 ```
 
 where `setWeight()` returns false, and changes nothing, when $( u , v )$ is
-not an edge.
+not an edge. Beyond the book, the graph tells the changes of its weights
+through the subject policy `Policy` of [§1.13](01-introduction.md#sec-1-13),
+as the events `WeightChanged` of [§14.13.1](14-graph.md#sec-14-13-1), and
+`Rebuilt` after an assignment. With `NoObservers`, the default, `setWeight()`
+compiles to the code of the book (`bench/zerocost.py` compares the two), and
+the constructor with the static observers `o...` serves a policy
+`Static< O... >`; `attach()` takes an observer of either form of
+[§14.13.1](14-graph.md#sec-14-13-1), while `subject()` and `detach()` are
+those of `mod::Observed`.
 
 <span id="alg-14-3"></span>**Algorithm 14.3.** The vectors of adjacency
 of `ArrayGraph` by a counting sort on the tails
@@ -489,11 +512,14 @@ enum class ArcLayout
  Interleaved
  };
 
-template< class W = std::monostate , ArcLayout L = ArcLayout::Separate >
+template< class W = std::monostate , ArcLayout L = ArcLayout::Separate ,
+          class Policy = NoObservers >
 class StaticGraph
 {
  public:
  using Weight = W;
+ using modifications = RebuildableGraphModifications< W >;
+ using Subject = typename Policy::template bind< modifications >;
  static constexpr bool weighted = ! std::is_same_v< W , std::monostate >;
  static constexpr ArcLayout layout = L;
  static constexpr bool interleaved =
@@ -517,6 +543,10 @@ class StaticGraph
                        const W * >;
  StaticGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
               bool directed = true );
+ template< class... O >
+  requires( sizeof...( O ) > 0 )
+ StaticGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
+              bool directed , O &... o );
  StaticGraph( int n , const std::vector< std::pair< int , int > > & E ,
               bool directed = true )
   requires( ! weighted );
@@ -532,6 +562,9 @@ class StaticGraph
   requires( weighted );
  bool setWeight( int u , int v , const W & w )
   requires( weighted );
+ template< class D >
+ int attach( D & o )
+  requires( Subject::dynamic );
  [[nodiscard]] ArcRange out( int u ) const;
  [[nodiscard]] const int * offsets( void ) const;
  [[nodiscard]] const int * heads( void ) const
@@ -559,12 +592,14 @@ concept CsrArrays =
      { g.weightData() } -> std::same_as< const typename G::Weight * >;
      } );
 
-template< class W , ArcLayout L >
-std::vector< int > bfsOrder( const StaticGraph< W , L > & g , int r = 0 );
+template< class W , ArcLayout L , class P >
+std::vector< int > bfsOrder( const StaticGraph< W , L , P > & g , int r = 0 );
 ```
 
 with `arcs()` the number $a$ of the arcs and a default constructor that
-makes the graph with no node.
+makes the graph with no node. The changes of the weights are told as in
+`ArrayGraph`, through the policy `Policy`, with `Rebuilt` also after a load
+([§23.7](23-external.md#sec-23-7)).
 
 <span id="alg-14-4"></span>**Algorithm 14.4.** The compressed rows of
 `StaticGraph`, sorted by two passes of counting sort.
@@ -2060,7 +2095,7 @@ class GridGraph
  using Weight = W;
  using Cost = C;
  using CellChanged = mod::Changed< mod::Value , int , C >;
- using modifications = mod::list< CellChanged >;
+ using modifications = mod::list< CellChanged , mod::Rebuilt >;
  using Subject = typename Policy::template bind< modifications >;
  using Batch = ADS::Batch< GridGraph >;
  GridGraph( int rows , int cols , GridMoves moves = GridMoves::FOUR ,
@@ -2095,13 +2130,8 @@ class GridGraph
  void forEachEdge( int u , F && f ) const;
  template< class F >
  void forEachMove( int u , F && f ) const;
- template< class D >
- int attach( D & o )
-  requires( Subject::dynamic );
- void detach( int id )
-  requires( Subject::dynamic );
  [[nodiscard]] Batch batch( void );
- [[nodiscard]] Subject & subject( void );
+ // subject(), attach() and detach(): those of mod::Observed
  [[nodiscard]] auto nodes( void ) const;
  };
 
@@ -4443,18 +4473,31 @@ al. 2022](Z-bibliography.md#ref-angriman2022)). `Observable< G , O... >`
 its changes, turning each into an *event*, a value of the `std::variant`
 `GraphEvent< W >`; it sends the event to the *observers* that want its kind
 (the pattern Observer of [Gamma et
-al. 1994](Z-bibliography.md#ref-gamma1994)). The events are `NodeInserted` and
-`NodeDeleted`, sent by `insertNode()` and `deleteNode()`; `EdgeInserted` and
-`EdgeDeleted`, by `insertEdge()` of an edge that is not there and by
-`deleteEdge()`, with the weight that the edge gets or had; and
-`WeightChanged`, by `setWeight()` or by `insertEdge()` of an edge already
-there (which, in `ListGraph` and `MatrixGraph`, only replaces its weight).
+al. 1994](Z-bibliography.md#ref-gamma1994)). The events are those of every
+structure of [§1.13](01-introduction.md#sec-1-13), with the node (an `int`)
+or the arc (a `mod::Arc`, its ends `u` and `v`) as the handle `h`, and the
+weight as the key of an arc (`mod::key_attribute` of an arc is `mod::Cost`).
+They are `NodeInserted` and `NodeDeleted`, the `mod::Inserted` and the
+`mod::Erased` of a node (whose key, a `NodeKey`, is empty), sent by
+`insertNode()` and `deleteNode()`; `EdgeInserted` and `EdgeDeleted`, the
+`mod::Inserted` and the `mod::Erased` of an arc, by `insertEdge()` of an
+edge that is not there and by `deleteEdge()`, with the weight that the edge
+gets or had as the key; and `WeightChanged`, i.e.,
+`mod::Changed< mod::Cost , mod::Arc<> , W >`, by `setWeight()` or by
+`insertEdge()` of an edge already there (which, in `ListGraph` and
+`MatrixGraph`, only replaces its weight). Its direction at run time is that of
+the two weights (`mod::effects()`), and `ArcRaised` and `ArcLowered` are the
+changes with one direction, the `mod::Raised` and `mod::Lowered` of the cost,
+for a list that tells them apart at compile time. The deletion of an edge
+is undone by its insertion (`inverse()`), while the events of the nodes have
+no inverse, since the names of the nodes are not reused.
 `deleteNode( u )` first sends the deletion of each edge of $u$; hence an
 observer never sees an edge whose end is gone. In an unoriented graph the ends
 of an edge in an event are in increasing order. The kind of an event is its
 index in the variant, and `kindOf( e )` gives it as a bit of the masks of
 `GraphEvents` (`NODE_INSERT`, `NODE_DELETE`, `EDGE_INSERT`, `EDGE_DELETE`,
-`WEIGHT`, and the unions `EDGES` and `ALL`). Also, `endsOf( e )` gives the
+`WEIGHT`, the unions `EDGES` and `ALL`, and `REBUILT`, the sixth kind of the
+graphs that can rebuild). Also, `endsOf( e )` gives the
 ends of the edge of an event, $( -1 , -1 )$ for an event on a node, and the
 wrapper names the type of its events `Event`.
 
@@ -4464,6 +4507,11 @@ The wrapper is `ObservedGraph< G , Policy >`, whose events are the list
 policies, `NoObservers` by default, so that a change through
 `ObservedGraph< G >` compiles to the code of the change on the graph; an
 observer of it is any object with an `on( e )` for one of the five events.
+The graph classes of the library (`ArrayGraph`, `StaticGraph`, `ListGraph`)
+tell the same events themselves, through a subject policy of their own,
+together with `Rebuilt` after an assignment (their list is
+`RebuildableGraphModifications< W >`); the wrapper stays for the graphs of
+the other libraries.
 `Observable< G , O... >` is `ObservedGraph` with the policy
 `Both< Static< O... > , Dynamic<> >`, for the observers of the first form of
 the library, i.e., any object with `mask()`, the set of the kinds that it
@@ -4491,17 +4539,34 @@ the subject (of the type `Subject`, the policy bound to the events), which
 `ADS::batch()` and `ADS::quiet()` take, and `observed()` gives the graph to
 the audits of the observers. We remark that a change made on the graph
 directly, not through the wrapper, is not seen. The declarations of
-`Observable.h` are, besides the five events (each a `struct` with the ends `u`
-and `v` of its edge and its weight `w`, or `from` and `to` for
-`WeightChanged`, or the node `u`) and the members of the concept `Graph`,
+`Observable.h` are, besides the members of the concept `Graph`,
 
 ```cpp
 // declarations of <ADS/graph/Observable.h>
+struct NodeKey
+{
+ bool operator==( const NodeKey & ) const = default;
+ };
+using NodeInserted = mod::Inserted< int , NodeKey >;
+using NodeDeleted = mod::Erased< int , NodeKey >;
+template< class W >
+using EdgeInserted = mod::Inserted< mod::Arc<> , W >;
+template< class W >
+using EdgeDeleted = mod::Erased< mod::Arc<> , W >;
+template< class W >
+using WeightChanged = mod::Changed< mod::Cost , mod::Arc<> , W >;
+template< class W >
+using ArcRaised = mod::Raised< mod::Cost , mod::Arc<> , W >;
+template< class W >
+using ArcLowered = mod::Lowered< mod::Cost , mod::Arc<> , W >;
 template< class W >
 using GraphModifications =
   mod::list< NodeInserted , NodeDeleted , EdgeInserted< W > ,
              EdgeDeleted< W > ,
              WeightChanged< W > >;
+template< class W >
+using RebuildableGraphModifications =
+  mod::concat_t< GraphModifications< W > , mod::list< mod::Rebuilt > >;
 template< class W >
 using GraphEvent = std::variant< NodeInserted , NodeDeleted ,
                                  EdgeInserted< W > ,
@@ -4515,6 +4580,7 @@ struct GraphEvents
  static constexpr unsigned WEIGHT = 16u;
  static constexpr unsigned EDGES = 28u;
  static constexpr unsigned ALL = 31u;
+ static constexpr unsigned REBUILT = 32u;
  };
 template< class W >
 [[nodiscard]] constexpr unsigned kindOf( const GraphEvent< W > & e );
@@ -4547,7 +4613,7 @@ class ObservedGraph
  [[nodiscard]] unsigned mask( void ) const;
  [[nodiscard]] bool listening( unsigned k = GraphEvents::ALL ) const;
  [[nodiscard]] std::size_t built( void ) const;
- [[nodiscard]] Subject & subject( void );
+ // subject() and detach(): those of mod::Observed
  [[nodiscard]] const G & observed( void ) const;
  [[nodiscard]] std::optional< Weight > weight( int u , int v ) const;
  int insertNode( void )
@@ -4561,8 +4627,6 @@ class ObservedGraph
  bool setWeight( int u , int v , const Weight & w );
  template< class D >
  int attach( D & o )
-  requires( Subject::dynamic );
- void detach( int id )
   requires( Subject::dynamic );
  [[nodiscard]] Batch batch( void );
  [[nodiscard]] int depth( void ) const;
@@ -4606,9 +4670,11 @@ G.insertEdge( 0 , 1 , 7 );  // a WeightChanged: c.k is 2
 
 --8<-- "generated/Modification-Batch-close.pseudo.md"
 
-The net effect of a batch on an edge depends on its state $s_0$ before its
-first event and $s_1$ after its last one, both either $\bot$ (absent) or a
-weight:
+The net effect of a batch is that of every structure, by the rule (1.15) of
+[§1.13](01-introduction.md#sec-1-13) keyed by the handle of each event, i.e.,
+by the node or by the arc. On an edge, with $s_0$ its state before its first
+event and $s_1$ its state after its last one, both either $\bot$ (absent) or a
+weight, the rule gives
 
 $$
 ( s_0 , s_1 ) \mapsto \left\{ \begin{array}{ll}
@@ -4620,26 +4686,37 @@ $$
 $$
 
 the weights compared by `==` when their type has it (never equal
-otherwise). A node both inserted and deleted within the batch vanishes
-with all its edges. Finally, the batch is sent as one span made of the
-nodes inserted, then of the net events of the edges in the order of their
-first event, then of the nodes deleted ([Figure 14.16](14-graph.md#fig-14-16)).
+otherwise). A node both inserted and deleted within the batch vanishes,
+with its edges, whose deletions the graph sends before its own. Finally, the
+batch is sent as one span made of the net events in the order of their first
+events ([Figure 14.16](14-graph.md#fig-14-16)).
 
 ![Figure 14.16. The events $B$ of a batch (`ins` an insertion, `del` a deletion and `w` a change of weight, each with its edge and weights) and their net effect $C$ by (14.12): the insertion of $( 0 , 1 )$ and the change of its weight become one insertion of weight 7, the insertion and the deletion of $( 2 , 3 )$ cancel, and the deletion and the insertion of $( 1 , 4 )$ become a change of weight.](../figures/graph-observable.svg){#fig-14-16}
 
 <span id="lem-14-60"></span>**Lemma 14.60.** *Let $B$ be the sequence of
-the events of a batch on a graph $G$, and $C$ the sequence that (14.12)
-gives. Replaying $C$ on $G$ gives the graph that replaying $B$ gives, and
-$\lvert C \rvert \le \lvert B \rvert$; `coalesce()` builds $C$ in
-$O( \lvert B \rvert )$ expected time.*
+the events of a batch on a graph $G$, and $C$ its net effect by the rule
+(1.15) keyed by the nodes and by the arcs. The net event of each edge in $C$
+is (14.12); replaying $C$ on $G$ gives the graph that replaying $B$ gives;
+each edge of $C$ comes after the insertion of its ends and before their
+deletions; and $\lvert C \rvert \le \lvert B \rvert$. `coalesce()` builds
+$C$ in $O( \lvert B \rvert )$ expected time.*
 
-*Proof.* We observe that the state of an edge after $B$ depends on its last
-event only, and (14.12) gives an event that leads from $s_0$ to $s_1$, or none
-if the two are equal. The nodes inserted come first, and thus each edge of $C$
-finds its ends; the nodes deleted come last, after the deletions of their
-edges, which the wrapper sends before the deletion of a node. Each event of $C$
-stands for at least one of $B$, and a hash table on the edges gives the pair $(
-s_0 , s_1 )$ of each edge in one scan of $B$. $\square$
+*Proof.* An edge is a handle whose key is its weight, and the rules of
+(1.15), with $\mathrm{Key}$ read as $\mathrm{Cost}$ for an arc, compose its
+events into the one that leads from $s_0$ to $s_1$, i.e., (14.12): an
+insertion and a deletion cancel, a deletion and an insertion become a change
+of the cost, and two changes compose, or vanish when the cost returns to its
+value. Since the names of the nodes are not reused, a node inserted and
+deleted in the batch has no edge before it, and the deletions of its edges,
+which the graph sends before its own, cancel with their insertions. The
+events of the nodes and of the arcs are all events of items, which commute
+when their handles differ; hence [Lemma 1.15](01-introduction.md#lem-1-15)
+gives the graph after $C$, and $\lvert C \rvert \le \lvert B \rvert$.
+Finally, $C$ follows the first events of the handles ([Lemma
+1.21](01-introduction.md#lem-1-21) (b)): the first event of an edge comes
+after the insertion of its ends in $B$, and the deletion of a node is the
+first event of that node, after the events of its edges. A hash table on the
+handles gives each event its chain in $O( 1 )$ expected time. $\square$
 
 --8<-- "generated/Observable-coalesce.pseudo.md"
 
@@ -4650,18 +4727,14 @@ observer that does not want all its kinds (which gets a filtered copy). The
 coalescing of the batches is that of the parallel batch-dynamic algorithms of
 [Acar et al. 2019](Z-bibliography.md#ref-acar2019) and of [Tseng, Dhulipala and
 Shun 2022](Z-bibliography.md#ref-tseng2022), and the masks are the sets of
-interest of an event service. The graph uses the coalescing (14.12) of its own,
-specialized in `coalesce_traits`, in place of the general rule of
-[§1.13](01-introduction.md#sec-1-13), since the events of the edges of a node
-deleted must vanish with it. We write it on `coalesceByKey()` of
-`Modification.h` ([Proposition 1.2](01-introduction.md#prop-1-2)). The key of
-an event of an edge is its edge, and the composition of two such events is the
-event (14.12) from the weight before the first to the weight after the second
-(no event if the two are the same, as the proposition requires). The events of
-the nodes have no key. A pass over the result then puts the nodes inserted
-first and those deleted last. It also drops the edges of the nodes both
-inserted and deleted, and a change of weight whose two weights are the same
-(which the first event of an edge may be).
+interest of an event service. The graph has no coalescing of its own: the
+rule of every structure, keyed by the handle, already makes the events of the
+edges of a node deleted vanish with it, since the graph sends their
+deletions. With respect to the rule that the graph had before (the nodes
+inserted first, the edges in the order of their first events, the nodes
+deleted last), the net events are the same and only their order changes, to
+that of their first events, which is also an order that a graph can replay;
+the test `graph-coalesce-previous` compares the two on random histories.
 
 ### 14.13.2 Solutions with a certificate {#sec-14-13-2}
 
@@ -4677,7 +4750,15 @@ brings the solution up to date. Then `outcome()` records how the last
 computation at all. Events are queued, and the work is done at the next query
 (the lazy flush), which the base class `EventQueue< W , P >` organizes, `P`
 the recompute policy of the observer ([§14.13.4](14-graph.md#sec-14-13-4)).
-First, the queue $Q$ is coalesced by (14.12) into $P$. If the policy says so
+The queue is a `mod::Pending` of [§1.13](01-introduction.md#sec-1-13) keyed by
+the node and by the arc, which consolidates each event as it arrives by the
+rule (1.15), so that at a query it holds the net events $P$ of the events $Q$
+received since the last one, and it keeps the union of their effects and their
+counts by effect (`effects()`, a `mod::EffectSummary`), which the statistics
+given to the policy carry. An observer is attached as it is to a graph of
+the library or to an `ObservedGraph`, through its `on()` of each event and of
+`Rebuilt`, and to an `Observable` through `notify()` and `mask()` (the
+adapter `GraphNotify`). If the policy says so
 (by default, if $\lvert P \rvert > \rho \max( m , 1 )$, $\rho$ the ratio of
 `setRecomputeRatio()`, $1 / 4$ by default), the solution is computed from
 scratch, since a repair that touches a large part of the graph costs about as
@@ -4686,8 +4767,9 @@ against the certificate of the previous solution and found *harmless*,
 *repairable* or *fatal* ([Algorithm 14.23](14-graph.md#alg-14-23)). Hence the
 outcome is from scratch if one event is fatal, by a repair if one is
 repairable, and certified if all are harmless. `pending()` counts the events
-waiting, `count( o )` the queries of each outcome, `byCause( c )` those of
-each cause (`cause()` the last one), and `mask()` contains all the kinds.
+waiting (as they came, before their consolidation), `count( o )` the queries
+of each outcome, `byCause( c )` those of each cause (`cause()` the last one),
+and `mask()` contains all the kinds and `REBUILT`.
 
 <span id="alg-14-23"></span>**Algorithm 14.23.** The query of every
 observer (beyond the book).
@@ -4695,15 +4777,18 @@ observer (beyond the book).
 --8<-- "generated/Reoptimization-EventQueue-solve.pseudo.md"
 
 <span id="lem-14-61"></span>**Lemma 14.61.** *If each condition of the
-certificate involves the weight of a single edge, and each event of $P$ is
-tested on the certificate of the solution before $P$, then the events of
-$P$ found harmless leave the solution optimal all together.*
+certificate involves the weight of a single edge, and each event of $P$, the
+net events that the queue holds at a query, is tested on the certificate of
+the solution before $P$, then the events of $P$ found harmless leave the
+solution optimal all together.*
 
-*Proof.* The events of $P$ are on distinct edges by
-[Lemma 14.60](14-graph.md#lem-14-60); hence each condition is touched by
-at most one of them. A harmless event keeps true the conditions that it
-touches, and the conditions that no event touches stay as they were.
-$\square$
+*Proof.* The queue folds the rule (1.15) event by event, and the events of a
+graph, all of items, meet no barrier; hence, by [Lemma
+1.21](01-introduction.md#lem-1-21) (a), $P$ is the net effect of $Q$ that
+[Lemma 14.60](14-graph.md#lem-14-60) describes, whose events are on distinct
+edges and nodes, and each condition is touched by at most one of them. A
+harmless event keeps true the conditions that it touches, and the conditions
+that no event touches stay as they were. $\square$
 
 For the shortest paths from $r$ (`ShortestPathsObserver( g , r , how )`, with
 `tree()` and `distance( v )`) the certificate is the tree $T$ with the
@@ -4946,8 +5031,12 @@ class EventQueue
  void apply( std::span< const Event > s );
  void notify( const Event & e );
  void notify( std::span< const Event > s );
+ template< class E >
+  requires mod::contains_v< E , GraphModifications< W > >
+ void on( const E & e ) noexcept( mod::must_not_throw< E > );
  void on( const mod::Rebuilt & ) noexcept;
  [[nodiscard]] std::size_t pending( void ) const;
+ [[nodiscard]] mod::EffectSummary effects( void ) const;
  [[nodiscard]] int outcome( void ) const;
  [[nodiscard]] int cause( void ) const;
  [[nodiscard]] long long count( int outcome ) const;
@@ -5077,21 +5166,22 @@ holds the subject of the typed modifications of
 [§1.13](01-introduction.md#sec-1-13) as its third parameter `Policy`, and its
 member `setCost( u , c )` sets the cost of the cell $u$ to $c$, blocking the
 cell when $c$ is not positive and freeing it otherwise. If the cost was not
-already $c$, it sends the event `CellChanged`, i.e.,
-`Changed< Value , int , C >` with the cell as its handle and the two costs as
-`from` and `to`. With `NoObservers` the test of the event is false at compile
-time, and the change is the code of the grid alone. With `Static< O... >` the
-observers are given to a constructor that takes every parameter of the grid
-before them, and with `Dynamic<>` they come and go by `attach()` and
-`detach()`. A `batch()` collects the changes and sends them coalesced, one
-event per cell with its first cost and its last one, by the default rule of
-[§1.13](01-introduction.md#sec-1-13). A grid with no vector of the costs takes
-one, of $R C$ places of cost 1, at its first change to a cost other than 1.
-Since `n()`, `minCost()` and `directed()` must stay true after a change (the
-last two decide the weights that `forEachEdge()` gives,
-cf. [§14.6](14-graph.md#sec-14-6)), the grid keeps also the number $m$ of the
-free cells of the least cost $\gamma_{\mathrm{min}}$ (the invariant checked
-after each change), with which `setCost()` follows them as follows.
+already $c$, it sends the event `CellChanged`, i.e., `Changed< Value , int , C
+>` with the cell as its handle and the two costs as `from` and `to`. With
+`NoObservers` the test of the event is false at compile time, and the change is
+the code of the grid alone. With `Static< O... >` the observers are given to a
+constructor that takes every parameter of the grid before them, and with
+`Dynamic<>` they come and go by `attach()` and `detach()`. A `batch()` collects
+the changes and sends them coalesced, one event per cell with its first cost
+and its last one, by the default rule of [§1.13](01-introduction.md#sec-1-13),
+and the end of a mute or an assignment sends `Rebuilt`, the other event of the
+list. A grid with no vector of the costs takes one, of $R C$ places of cost 1,
+at its first change to a cost other than 1. Since `n()`, `minCost()` and
+`directed()` must stay true after a change (the last two decide the weights
+that `forEachEdge()` gives, cf. [§14.6](14-graph.md#sec-14-6)), the grid keeps
+also the number $m$ of the free cells of the least cost $\gamma_{\mathrm{min}}$
+(the invariant checked after each change), with which `setCost()` follows them
+as follows.
 
 --8<-- "generated/GridGraph-setCost.pseudo.md"
 
@@ -5225,7 +5315,14 @@ $w > \alpha \ell$, with $\ell$ the work of a computation from scratch, or (for
 the shortest paths) when a node is extracted more than $\beta > 0$ times
 beyond its first. Its defaults are $\rho = 1 / 4$, $\alpha = 1 / 2$ and
 $\beta = 0$, i.e., no limit on the extractions, and the forest sets
-$\alpha = 1$ in its object. Thus, the shortest paths consult `abandon()` with
+$\alpha = 1$ in its object, with `RatioPolicy` as with
+`EffectsPolicy< RatioPolicy >`. The latter decides at the close of a batch by
+the union of the effects of its events (from scratch when one of them is not
+among the effects that the observer repairs, `repairs`) and otherwise as
+`RatioPolicy`; at a query, the `ReoptStats` given to `scratch()` also hold the
+union of the effects of the events queued and their counts by effect, which
+the queue keeps as they arrive (`effects()`), so that a policy of the user may
+decide by them too. Thus, the shortest paths consult `abandon()` with
 $w = \lvert A \rvert$ of [Lemma 14.62](14-graph.md#lem-14-62) and $\ell = n$,
 the nodes that a computation from scratch settles at most, when $A$ is not
 empty, and again whenever a node is extracted twice or more. In the forest,
@@ -5277,12 +5374,16 @@ policy written by the user may change the work, but not the solutions.
 <span id="lem-14-68"></span>**Lemma 14.68.** *At any query of an
 observer, and at any point of its repair, a computation from scratch in
 place of the repair gives an optimal solution of the graph of now, whatever
-the policy answered, and also after a `Rebuilt` that made the observer
-drop its queue.*
+the policy answered, and also after a `Rebuilt` (sent by a graph of the
+library after an assignment or a load, or by the subject at the close of a
+batch when the policy asks it), after which the observer takes no event and
+drops its queue at the next query.*
 
 *Proof.* A computation from scratch reads only the graph, or a copy of it
-updated by the events of the query, and it overwrites the state that the
-repair may have touched. Indeed, the shortest paths compute the tree by the
+updated by the net events $P$ of the query, and it overwrites the state that
+the repair may have touched; after `Rebuilt` no event of the queue is applied,
+since those before it are dropped at the query and those after it are not
+queued. Indeed, the shortest paths compute the tree by the
 algorithm of [§14.8.1](14-graph.md#sec-14-8-1) on the graph, and rebuild
 the lists of the children of $T$ (the marks of $A$ are cleared before, the
 counts of the extractions are reset by the repair before it returns, and
@@ -5540,7 +5641,8 @@ the observers of the array, and on a `Fenwick` of [Fenwick
 1994](Z-bibliography.md#ref-fenwick1994) `prefix()` gives the sum of the
 values of the ids up to an item. Finally, `ObservedMap< GR , Map , A ,
 Policy >` wraps a map of abLEMON, whose writes cannot be observed, and its
-`set()` emits `Changed< A , int , V >` with the old and the new value. Thus
+`set()` emits `Changed< A , int , V >` with the old and the new value (and
+the end of a mute `Rebuilt`). Thus
 a change of a cost or of a capacity that the observers must see goes through
 it. Besides the maps, `sortedArcs( ex , g , c )` sorts the pairs ( edge ,
 cost ) of a graph of abLEMON by the parallel sort of [chapter

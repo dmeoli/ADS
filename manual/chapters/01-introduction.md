@@ -1838,7 +1838,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation` | [1](01-introduction.md#ch-1) |
-| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
+| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `key_attribute`, `Arc`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `Chain`, `NoSummary`, `EffectSummary`, `ClassSummary`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
 | `interop/boost/Dijkstra.h` | interop | `UpdatableQueue` | [1](01-introduction.md#ch-1) |
@@ -1965,6 +1965,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `priority/HeapPriorityQueue.h` | base | `HeapPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/IndexedDaryHeap.h` | advanced | `IndexedDaryHeap` | [9](09-priority.md#ch-9) |
 | `priority/IndexedHeapPair.h` | advanced | `IndexedHeapPair` | [9](09-priority.md#ch-9) |
+| `priority/KeyShift.h` | advanced | `NoShift`, `ShiftKeys` | [9](09-priority.md#ch-9) |
 | `priority/LinkedHeapPriorityQueue.h` | advanced | `LinkedHeapPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/ListPriorityQueue.h` | base | `ListPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/LoserTree.h` | base | `LoserTree` | [9](09-priority.md#ch-9) |
@@ -2020,7 +2021,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `graph/MatrixGraph.h` | base | `MatrixGraph` | [14](14-graph.md#ch-14) |
 | `graph/MaxFlow.h` | base | `FlowNetwork`, `BoundedEdge` | [14](14-graph.md#ch-14) |
 | `graph/MinimumSpanningTree.h` | base | `WeightedEdge`, `MergeCounts` | [14](14-graph.md#ch-14) |
-| `graph/Observable.h` | advanced | `NodeInserted`, `NodeDeleted`, `EdgeInserted`, `EdgeDeleted`, `WeightChanged`, `GraphEvents`, `coalesce_traits`, `ObservedGraph`, `Observable`, `NotifyFrom` | [14](14-graph.md#ch-14) |
+| `graph/Observable.h` | advanced | `NodeKey`, `NodeInserted`, `NodeDeleted`, `EdgeInserted`, `EdgeDeleted`, `WeightChanged`, `ArcRaised`, `ArcLowered`, `GraphEvents`, `ObservedGraph`, `Observable`, `NotifyFrom` | [14](14-graph.md#ch-14) |
 | `graph/PackedGraph.h` | advanced | `PackedGraph` | [14](14-graph.md#ch-14) |
 | `graph/PerfectMatching.h` | advanced | `BlossomVOptions`, `PerfectMatchingResult` | [14](14-graph.md#ch-14) |
 | `graph/PointerGraph.h` | advanced | `PointerGraph` | [14](14-graph.md#ch-14) |
@@ -2123,6 +2124,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `concurrent/EpochReclaim.h` | advanced | `EpochDomain`, `FraserEpochs` | [24](24-concurrent.md#ch-24) |
 | `concurrent/EventCount.h` | advanced | `EventCount` | [24](24-concurrent.md#ch-24) |
 | `concurrent/HazardPointer.h` | advanced | `HazardDomain`, `hazard_pointer`, `hazard_pointer_obj_base`, `HazardPointers` | [24](24-concurrent.md#ch-24) |
+| `concurrent/Incumbent.h` | advanced | `Incumbent` | [24](24-concurrent.md#ch-24) |
 | `concurrent/LockFreePriorityQueue.h` | advanced | `LockFreePriorityQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/LockFreeQueue.h` | advanced | `LockFreeQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/LockFreeStack.h` | advanced | `LockFreeStack` | [24](24-concurrent.md#ch-24) |
@@ -2135,6 +2137,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `concurrent/SPSCQueue.h` | advanced | `SPSCQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/SingleWriterFlatTable.h` | advanced | `SingleWriterFlatTable` | [24](24-concurrent.md#ch-24) |
 | `concurrent/StealablePriorityQueue.h` | advanced | `StealablePriorityQueue`, `StealingFrontier` | [24](24-concurrent.md#ch-24) |
+| `concurrent/WorkPool.h` | advanced | `SharedWorkPool` | [24](24-concurrent.md#ch-24) |
 | `concurrent/WorkStealingDeque.h` | advanced | `WorkStealingDeque` | [24](24-concurrent.md#ch-24) |
 | `parallel/Channels.h` | advanced | `ChannelPort`, `LockedChannels`, `InboxChannels`, `LaneChannels`, `MeshChannels`, `ChannelsOf` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/KokkosExecutor.h` | interop | `KokkosExecutor` | [25](25-parallel.md#ch-25) |
@@ -2205,28 +2208,37 @@ A structure often has dependents, i.e., objects derived from it that must
 follow its changes (e.g., an index of its items, an aggregate of their values,
 or a certificate that a solution computed on it is still optimal). The pattern
 Observer ([Gamma et al. 1994](Z-bibliography.md#ref-gamma1994)) lets the
-structure inform them, and `Modification.h` (beyond the book) gives the form
-in which a structure of ADS does it, at no cost when nobody listens. We call
+structure inform them, and `Modification.h` (beyond the book) gives the form in
+which a structure of ADS does it, at no cost when nobody listens. We call
 *event* the value by which a change is sent, an aggregate of one of the
 templates of the namespace `ADS::mod`. An event carries the state before the
-change as well as the state after it; hence, an observer that reads the
-events, without reading the structure, stays correct whatever happens to the
-structure later. The events of the item of handle $h$ are
-`Inserted< H , K , V >` and `Erased< H , K , V >`, with its key and its value
-(none when `V` is `void`), and `Changed< A , H , V >`, a change of its
-attribute `A` from `from` to `to`. The aliases `Assigned` and `KeyChanged`
-stand for the attributes `Value` and `Key`, while `Cost`, `Upper`, `Lower`,
-`Supply`, `Parent` (the parent of a node in a forest, $-1$ at a root) or any
-other tag name the others. We call *global* the events of the
-structure as a whole, i.e., `Relocated`, `Permuted`, `BulkInserted`,
-`BulkErased`, `Shifted< A , D >` (each value of `A` moved by `delta`),
-`Replaced< A >`, `Cleared` and `Rebuilt`, the last of which means that
-anything may have changed. Each template has a static mask `effects`, a subset
-of `effect::grows`, `shrinks`, `up` and `down` in which a bit not set is a
-guarantee (e.g., an insertion makes no value decrease). Also, the changes and
-the shifts have `direction()`, and `inverse( e )` gives the event that undoes
-$e$. A structure declares the events it emits as a list,
-`using modifications = mod::list< ... >`.
+change as well as the state after it; hence, an observer that reads the events,
+without reading the structure, stays correct whatever happens to the structure
+later. The events of the item of handle $h$ are `Inserted< H , K , V >` and
+`Erased< H , K , V >`, with its key and its value (none when `V` is `void`),
+and `Changed< A , H , V >`, a change of its attribute `A` from `from` to `to`.
+The aliases `Assigned` and `KeyChanged` stand for the attributes `Value` and
+`Key`, while `Cost`, `Upper`, `Lower`, `Supply`, `Parent` (the parent of a node
+in a forest, $-1$ at a root) or any other tag name the others. We call *global*
+the events of the structure as a whole, i.e., `Relocated`, `Permuted`,
+`BulkInserted`, `BulkErased`, `Shifted< A , D >` (each value of `A` moved by
+`delta`), `Replaced< A >`, `Cleared` and `Rebuilt`, the last of which means
+that anything may have changed. Each template has a static mask `effects`, a
+subset of `effect::grows`, `shrinks`, `up` and `down` in which a bit not set is
+a guarantee (e.g., an insertion makes no value decrease). Also, the changes and
+the shifts have `direction()`, the subset of `up` and `down` that the event has
+at run time (an event with it models the concept `directed< E >`), and
+`effects( e )` gives the effects of $e$, i.e., its direction when it has one
+(checked at the level of the audits to be a subset of the static mask) and the
+static mask otherwise; `inverse( e )` gives the event that undoes $e$. The
+change `Changed< A , H , V , Dir >` takes its directions as its fourth
+parameter, both by default, and its aliases `Raised< A , H , V >` and `Lowered<
+A , H , V >` have one direction each as their static `effects`, so that a list
+may tell a rise from a fall at compile time (as the costs of the arcs of an
+incremental search need); the inverse of a rise is a fall, and the coalescing
+composes a rise and a fall of one item into the change of the net direction, or
+into nothing when the value comes back. A structure declares the events it
+emits as a list, `using modifications = mod::list< ... >`.
 
 An observer of a structure is any object with an `on( e )` for at least one of
 its events. Its other parts are optional, and the subject finds them at
@@ -2237,6 +2249,15 @@ which a batch prefers to the events one by one, and the group hooks
 `group_end()`. Furthermore, an observer may have `prepare( e )`, which may
 refuse a change before it is made, `audit( s )`, a check of the observer
 against the structure $s$, and `mask()`, a filter of the kinds at run time.
+An event is delivered after its change, in a batch and out of one alike: an
+erasure finds the item gone, as an insertion finds it there, and the event
+carries the state before (the key and the value erased, the value before a
+change) for an observer that needs it. Hence, an observer that must read the
+structure as it was before a change does so in `prepare( e )`, which every
+emitter calls before the change; the one exception is the bridge to the
+observers of LEMON (cf. [§C.4](C-libraries.md#sec-C-4)), whose graphs call
+their own observers before an erasure, and which therefore tells `Erased`
+before it.
 Each of these members is tested by a concept of the namespace `mod`:
 `observes< O , E >` for `on( e )` on the event `E`, `observes_span< O , E >`
 for `on( s )` on a span, `groups`, `refuses`, `auditable< O , S >`,
@@ -2269,69 +2290,114 @@ each kept as a pointer together with the pointers to the functions that
 restore its type, while `Both< Static< O... > , Dynamic<> >` combines the two
 and calls the static ones first. Before a mutator builds the event, or reads
 the old state that only the event needs, it tests `listened< E >`, a constant
-of the subject, and then `live< E >()`, i.e., whether someone wants $E$ now.
-With `NoObservers`, and with static observers that do not want $E$, the first
-test is false at compile time; hence, the change is the code of the plain
-structure. With `Dynamic<>` and nobody attached, the change costs a load and a
-test of the union of the masks, since the path that sends the event is a cold
-function out of line. We check both claims with the script
+of the subject, and then `wants< E >()`, i.e., whether someone wants $E$ now
+and no mute is open, and it sends the event by `tell( e )`. The subject keeps
+`live< E >()`, the same test with the mutes disregarded, and `emit( e )` as
+synonyms of these two names, which every subject (that of each policy, that of
+an inner block and the member below) has, so that a structure is written alike
+whatever it holds. With `NoObservers`, and with static observers that do not
+want $E$, the first test is false at compile time; hence, the change is the
+code of the plain structure. With `Dynamic<>` and nobody attached, the change
+costs a load and a test of the union of the masks, since the path that sends
+the event is a cold function out of line. We check both claims with the script
 `bench/zerocost.py`, by the instructions that callgrind counts and by the code
-of the changes, compared byte for byte, while the benchmark `modifications`
-of [§B.1](B-benchmarks.md#sec-B-1) times one change under each policy, with
-none, one and four observers, in batches and under a mute, against the plain
+of the changes, compared byte for byte (a jump or a call by its target, an
+instruction of the function or another function, since its bytes depend on
+where the two lie in the object, and with no padding), while the benchmark
+`modifications` of
+[§B.1](B-benchmarks.md#sec-B-1) times one change under each policy, with none,
+one and four observers, in batches and under a mute, against the plain
 structure (a time that depends on the machine, and is therefore left to a
-campaign on an idle one). `GridGraph` takes the subject as a
-parameter of its own, for the changes of the costs of its cells
+campaign on an idle one). `GridGraph` takes the subject as a parameter of its
+own, for the changes of the costs of its cells
 ([§14.13.3](14-graph.md#sec-14-13-3)). A structure whose code cannot change
 (e.g., one of another library) is wrapped instead, as `ObservedGraph` wraps
-the graphs ([§14.13.1](14-graph.md#sec-14-13-1)); `JoinTree`, instead, tells
+the graphs of the other libraries ([§14.13.1](14-graph.md#sec-14-13-1)), while
+those of ADS tell their changes themselves; `JoinTree`, instead, tells
 its changes from inside its mutators ([§8.12.7](08-tree.md#sec-8-12-7)).
 
 A subject belongs to its structure, since the observers attached to it follow
 that structure, and the subject of a policy that holds references can be
-neither copied nor assigned. However, a structure that is copied as a value
-(e.g., the model of a problem, which a search may copy before it changes it)
-needs a subject that survives the copy. Such a structure holds `SubjectMember<
-Policy , L >` (with `ADS_NO_UNIQUE_ADDRESS`), a member whose copy, made or
-assigned, has no observer. Hence, a copy of a structure with observers is a
-structure without them, and an assignment leaves the observers of the target
-where they were. Its `wants< E >()` is true if someone may want $E$ at compile
-time and, at run time, if someone wants it (and no mute is open), also inside a
-batch, which collects only the events that someone wants.
-Its `tell( e )` emits $e$, and `subject()` gives the subject, for `attach()`,
-`batch()` and `quiet()` on the structure ([Figure
-1.9](01-introduction.md#fig-1-9)). A policy whose subject needs its observers
-to be built (`Static< O... >` with some $O$, and `Both`) gives no copy at all,
-since the compiler had better refuse it than drop the static observers in
-silence.
+neither copied nor assigned. However, a structure that is copied, moved or
+assigned as a value (e.g., the model of a problem, which a search may copy
+before it changes it) needs a subject that follows one rule in all these
+operations. Such a structure holds `SubjectMember< Policy , L >` (with
+`ADS_NO_UNIQUE_ADDRESS`, as its last data member), which is the subject itself
+(a class derived from it) with the following rule. A copy or a move of the
+structure has no observer; an assignment, by copy or by move, keeps the
+observers of the target, which are told `Rebuilt` (when $L$ has it), since
+anything may have changed; and the source of a move keeps its observers, which
+are told `Rebuilt` likewise, since the move may have emptied it. Every
+structure of ADS that tells its changes holds its subject in this way (cf.
+[§1.15](01-introduction.md#sec-1-15)), so that the rule is the same for all of
+them; a structure that empties the source of a move explicitly (e.g., the
+Roaring bitmap and the dense map) tells it `Cleared` instead. Its `wants< E
+>()` is true if someone may want $E$ at compile time and, at run time, if
+someone wants it (and no mute is open), also inside a batch, which collects
+only the events that someone wants. Its `tell( e )` and `tell( e , undo )`
+emit $e$, with no code when nobody may want $E$, and its `wants()` answers as
+that of the subject; `subject()` gives the subject, for `attach()`, `batch()`
+and `quiet()` on the structure ([Figure 1.9](01-introduction.md#fig-1-9)). A
+policy whose subject needs its observers to be built (`Static< O... >` with
+some $O$, and `Both` with such a static part) gives no copy and no move at
+all, since the compiler had better refuse them than drop the static observers
+in silence; the subject of an inner block (cf. `Relay` below) is copied and
+moved as it is.
 
 ![Figure 1.9. A structure $m$ of three values that holds a `SubjectMember` of `Dynamic<>` with one observer $o$ attached (violet), its copy, whose member has no observer (orange), and the same structure with `NoObservers`, whose member, held with `ADS_NO_UNIQUE_ADDRESS`, takes no byte.](../figures/intro-member.svg){#fig-1-9}
 
 <span id="prop-1-1"></span>**Proposition 1.1.** *Let $m$ hold a `SubjectMember<
-Policy , L >`. (i) A copy of $m$, made by the copy or by the move constructor,
-has no observer, and an assignment to $m$ changes neither its observers nor
-those of the source. (ii) With `NoObservers`, the member is an empty class,
-which adds no storage to the structure that holds it with
-`ADS_NO_UNIQUE_ADDRESS`. Furthermore, `wants< E >()` and `tell( e )` compile to
-no code for any event $E$ of $L$, and so they do with `Static< O... >` for an
-$E$ that no $O$ observes.*
+Policy , L >` as its last data member, with a policy that is not bound to
+other objects (`NoObservers`, `Static<>`, `Dynamic<>`, or `Both` with no
+static observer). (i) A copy or a move of $m$ has no observer; an assignment
+to $m$, by copy or by move, keeps its observers, and those that want `Rebuilt`
+receive it after the members of $m$ have been assigned; the source of a move
+keeps its observers, and those that want `Rebuilt` receive it after the
+members of the source have been moved. (ii) With `NoObservers`, the member is
+an empty class, which adds no storage to the structure that holds it with
+`ADS_NO_UNIQUE_ADDRESS`, and it is copied, moved and assigned trivially.
+Furthermore, `wants< E >()` and `tell( e )` compile to no code for any event
+$E$ of $L$, and so they do with `Static< O... >` for an $E$ that no $O$
+observes.*
 
-*Proof.* As for (i), the copy constructor builds the subject of the copy with
-no argument, i.e., with no observer, and the move constructor is that copy
-constructor, since no other one is declared; the assignment returns the target
-and touches no member. As for (ii), with `NoObservers` the subject is the empty
-`NoSubject`, held with `ADS_NO_UNIQUE_ADDRESS`. The member has thus no other
-data and is empty, and the structure gives it no storage. Furthermore,
-`listened< E >` is false for each $E$, and the branches of `wants()` and
-`tell()` that test the subject or emit are therefore discarded at compile time.
-With `Static< O... >`, `listened< E >` is the disjunction over the $O$ of
-whether $O$ has an `on()` for $E$. $\square$
+*Proof.* As for (i), the copy and the move constructor build the subject of
+the new member with no argument, i.e., with no observer, and the move
+constructor then emits `Rebuilt` on the subject of the source; the two
+assignments touch no member of the subject and emit `Rebuilt` on that of the
+target (and, for the move, on that of the source). Since the members of a
+class are copied, moved and assigned in the order of their declaration, those
+before the last one are in their final state when it is reached. As for (ii),
+with `NoObservers` the subject is the empty `NoSubject`, held with
+`ADS_NO_UNIQUE_ADDRESS`, and the special members are defaulted. The member has
+thus no other data and is empty, and the structure gives it no storage.
+Furthermore, `listened< E >` is false for each $E$, and the branches of
+`wants()` and `tell()` that test the subject or emit are therefore discarded
+at compile time. With `Static< O... >`, `listened< E >` is the disjunction
+over the $O$ of whether $O$ has an `on()` for $E$. $\square$
 
 We check (ii) on the code as for the other structures (cf.
 [§1.15.1](01-introduction.md#sec-1-15-1)), by the functions
 `zc_none_member_ref` and `zc_static_excl_member_ref` of
 `bench/zerocost_asm.cpp`, which `bench/zerocost.py` compares byte for byte
 with the write of a plain vector.
+
+The members by which a client reaches the subject (`subject()`, for
+`batch()`, `quiet()` and `as()`, and, when the subject takes observers at run
+time, `attach()` and `detach()`) are written once, in `mod::Observed< Self >`,
+a base of the structure `Self` with no data and no virtual function, which
+reaches the member `f_sub` of `Self` (a friend of it) by a static cast. The
+subject stays a member, and not a base, for the reason given by the proof
+above: a base is assigned before the members of the structure, and it would
+tell `Rebuilt` before the content has changed. Since the base is empty and
+the first base of its structure, it takes no storage, and its functions are
+forwarders that the compiler inlines; hence the layout and the code of the
+changes are those of the structure without it, which `bench/zerocost.py`
+checks as above. Every structure of ADS that tells its changes derives from
+it, except `JoinTree`, which already derives from its `Joinable` and has no
+observers attached at run time, and the tap of LEMON (`LemonTap`), whose base
+of LEMON has an `attach()` and a `detach()` of its own; a structure that
+attaches in a special way (`ObservedGraph`, which takes the observers of
+either form) declares its own `attach()`, which hides that of the base.
 
 `batch( s )` opens a group of RAII on the structure $s$. Its events are
 collected until the outermost group closes (the nested ones only count the
@@ -2374,8 +2440,12 @@ least, the largest or the sum of the differences for an attribute that declares
 `reduce::min`, `reduce::max` or `reduce::sum`. These are the reductions of
 the parallel Boost Graph Library ([Gregor and Lumsdaine
 2005](Z-bibliography.md#ref-gregor2005)) and the duplicate operator of
-GraphBLAS ([Davis 2019](Z-bibliography.md#ref-davis2019)). A structure with a
-rule of its own specializes `coalesce_traits`, as the graphs do.
+GraphBLAS ([Davis 2019](Z-bibliography.md#ref-davis2019)). The key is the
+attribute $\mathrm{Key}$ unless the handle names another one by the trait
+`mod::key_attribute< H >`: the key of an arc `mod::Arc< S >` of a graph is
+its cost, so that an erasure and an insertion of an arc become a change of
+`mod::Cost` (the events of the graphs, [§14.13.1](14-graph.md#sec-14-13-1)).
+A structure with a rule of its own specializes `coalesce_traits`.
 
 <span id="lem-1-15"></span>**Lemma 1.15.** *Let $B$ be a history of a
 structure (a sequence of events each of which starts from the state that
@@ -2419,7 +2489,12 @@ no node per handle. Since the proof bounds the list of a handle that names one
 item by a constant, a list keeps up to two events inside itself (a
 `SmallVector`), which covers the common cases of one net event per handle and
 of a change of the key with one of the value; the order of the lists, that of
-their first events, and the rules of (1.15) are those above. The cells of
+their first events, and the rules of (1.15) are those above. The table and the
+lists are not a code of their own: they are the slots of the engine of the
+consolidation, a `Pending` keyed by the handle whose composition pushes each
+event on the list of its handle ([Lemma 1.21](01-introduction.md#lem-1-21)),
+which the subject keeps from one batch to
+the next ([§1.13.4](01-introduction.md#sec-1-13-4)). The cells of
 [§B.1](B-benchmarks.md#sec-B-1) in batches of 16 and of 256, on random handles
 and on 64 hot ones, measure this path.
 
@@ -2427,7 +2502,9 @@ The global events stay in place, instead of going last, since an item
 inserted with an absolute key after a shift would otherwise be shifted
 twice; for the same reason, a relocation and a permutation, which change the
 meaning of the handles, bound the runs. The bulk events carry spans, which a
-batch copies; hence, the caller may reuse its arrays.
+batch copies (into an arena of chunks of bytes that the subject keeps, when
+the handles are trivially copyable, and into a vector held by a shared
+pointer otherwise); hence, the caller may reuse its arrays.
 
 A structure whose events are not of the items of (1.15), but have other keys
 (e.g., the edges of a domain whose costs rise and fall, and its
@@ -2439,29 +2516,52 @@ may give an event of another kind (e.g., a rise followed by a fall becomes a
 change in the net direction), or no event when the two cancel (a state
 blocked and then freed). In the latter case the next event of the key, if
 any, takes the place of the first one. An event whose key is an empty
-`std::optional` is kept as it is, in its place. We find the keys by a
+`std::optional` is kept as it is, in its place. However, an event joins the
+net event of its key only if it commutes with every event placed after that
+net event; otherwise (a *barrier* lies in between) it starts a new net event
+of the key, after the barrier, so that no event moves across one with which
+it does not commute. Which kinds commute is a property of the list, which
+declares it once by specializing `commute_traits< L >` with a member
+`commutes< X , Y >`, read in either order (so that a table may give only
+its upper half); two events of one key never commute, since they compose.
+With no declaration, two events with distinct keys commute and an event
+with no key commutes with none, so that the events with no key are the
+barriers. The commutation is the last argument (`commute_listed`, the
+default, or `commute_all`, under which every event joins the net event of
+its key, which is correct only when all the events of distinct keys and
+with no key commute). For instance, the costs of two edges of a domain
+commute, while the cost of an edge and a goal whose value reads that cost
+do not, and the order "edge $e$, goal $g$, edge $e$" then gives three net
+events instead of the edge before the goal. We find the keys by a
 `FlatHashTable` from their hash of 64 bits, as above, and compare them by
-`==`. The coalescing of the graphs ([§14.13.1](14-graph.md#sec-14-13-1)) is
-written on it, the events of an edge being composed by the weight before
-the first and the weight after the last, while those of the nodes have no
-key (cf. [Proposition 1.2](01-introduction.md#prop-1-2) below, and [Figure
-1.10](01-introduction.md#fig-1-10)).
+`==`; the test of the barriers is one comparison with no declaration, and
+one per kind that does not commute with the event with a declaration
+(at most 64). The coalescing of the graphs
+([§14.13.1](14-graph.md#sec-14-13-1)) is written on it with `commute_all`,
+the events of an edge being composed by the weight before the first and the
+weight after the last, while those of the nodes have no key and are put in
+order by the rule of the graphs itself (cf. [Proposition
+1.2](01-introduction.md#prop-1-2) below, and [Figure
+1.10](01-introduction.md#fig-1-10), drawn with `commute_all`).
 
 --8<-- "generated/Modification-coalesceByKey.pseudo.md"
 
-![Figure 1.10. `coalesceByKey()` on a history $B$ of eight events (`r` and `f` a rise and a fall of the cost of an edge, from a cost to another, `b` and `u` a state blocked and freed, `n` a note with no key): the places $N$ of the keys in the order of their first events, the events of the edge $( 0 , 1 )$ (violet) composed into one, which the fall back to 1 empties and the last rise fills again, the place of the state 3 emptied (blank), and the net effect $C$ (orange).](../figures/intro-coalesce.svg){#fig-1-10}
+![Figure 1.10. `coalesceByKey()` with `commute_all` on a history $B$ of eight events (`r` and `f` a rise and a fall of the cost of an edge, from a cost to another, `b` and `u` a state blocked and freed, `n` a note with no key): the places $N$ of the keys in the order of their first events, the events of the edge $( 0 , 1 )$ (violet) composed into one, which the fall back to 1 empties and the last rise fills again, the place of the state 3 emptied (blank), and the net effect $C$ (orange).](../figures/intro-coalesce.svg){#fig-1-10}
 
 <span id="prop-1-2"></span>**Proposition 1.2.** *Let $B$ be a history, and let
 `compose` satisfy the following. For two events $y$ and $x$ of one key, such
 that $x$ starts from the state that $y$ leaves, `compose( y , x )` is an event
 from the state before $y$ to the state after $x$, or no event, and in the
-latter case the two states are equal. Let the events of different keys commute,
-and let those with no key commute with all the others. Then the result $C$ of
-`coalesceByKey()` is a history from the state before $B$ to the state after it,
-in which each key has at most one event, in the order of the first events of
-the keys. Furthermore, $\lvert C \rvert \le \lvert B \rvert$, and $C$ is built
-in $O( \lvert B \rvert )$ expected time when `key` and `compose` take constant
-time.*
+latter case the two states are equal. Let two events of distinct keys, or
+with no key, commute whenever the commutation of the call says so (by
+`commute_traits` with `commute_listed`, always with `commute_all`). Then the
+result $C$ of `coalesceByKey()` is a history from the state before $B$ to the
+state after it, in the order of the first events of its net events, in which a
+key has at most one event between two consecutive barriers of that key (and
+at most one event with `commute_all`). Furthermore, $\lvert C \rvert \le
+\lvert B \rvert$, and $C$ is built in $O( \lvert B \rvert )$ expected time
+when `key` and `compose` take constant time and the list declares at most a
+constant number of kinds.*
 
 *Proof.* Consider one key $k$ and its events $x_1 , \ldots , x_r$ in their
 order in $B$. We show by induction on $j$ that after $x_j$ the place of $k$
@@ -2472,12 +2572,17 @@ $\sigma_j = \sigma_0$ and becomes the event of the place. Otherwise the
 place holds $y$ from $\sigma_0$ to $\sigma_j$, and $x_{j+1}$ starts from
 $\sigma_j$; hence the hypothesis on `compose` gives an event from
 $\sigma_0$ to $\sigma_{j+1}$, or no event with $\sigma_{j+1} = \sigma_0$.
-Since the events of different keys commute, as do those with no key, moving
-each event of a key to the place of its first one changes no state, and the
-claim on $C$ follows. Each event of $B$ adds at most one place, which
-bounds $\lvert C \rvert$, and it costs one expected probe of the table, a
-scan of the places of its hash (of expected constant length) and one call
-of `compose`. $\square$
+The same induction holds for each net event of $k$, starting from the
+event that opens it after a barrier. An event $x_{j+1}$ joins the place of
+$k$ only when it commutes, by the hypothesis, with every event placed after
+that place (the test of the barriers, made on the kinds of the events placed
+there, is sufficient, since a composition of events that commute with
+$x_{j+1}$ commutes with it); hence, moving $x_{j+1}$ back to that place
+changes no state, and the claim on $C$ follows by induction on $B$. Each
+event of $B$ adds at most one place, which bounds $\lvert C \rvert$, and it
+costs one expected probe of the table, a scan of the places of its hash (of
+expected constant length), the test of the barriers and one call of
+`compose`. $\square$
 
 In the domain of the example, `compose` of two changes of the cost of an edge
 is the change from the cost before the first to the cost after the second,
@@ -2491,7 +2596,7 @@ keys to one chain.
 The events have three further uses, i.e., (i) the safety under exceptions,
 (ii) the suppression of the events, and (iii) the versions and the audits. As
 for (i), outside a batch an insertion and a change are sent after they are
-made, and an erasure before it. If an `on()` throws, `emit( e , undo )` sends
+made, and an erasure before it. If an `on()` throws, `tell( e , undo )` sends
 `inverse( e )` to the observers already informed, in the reverse order, then
 calls the undo of the structure and lets the exception go on. This is the
 strong guarantee of [Abrahams 2000](Z-bibliography.md#ref-abrahams2000),
@@ -2511,21 +2616,25 @@ its end, while `quiet( s , no_rebuild )` is the promise that nobody needs to
 know, checked by the audits of the observers at its end. Inside a batch, the
 events collected before a mute are replaced by `Rebuilt`. As for (iii), the
 subject keeps a revision per kind of event (the events of that kind sent to
-someone) and `version()`, their sum. A lazy observer, which queues the events
-and works at its next query, can therefore tell by one comparison whether
-anything it depends on changed. At the level 3 of the contracts
-(cf. [§1.7.1](01-introduction.md#sec-1-7-1)), the subject calls `audit()` of
-each observer after each event outside a batch and after each batch, and it
-counts the events, the batches and the rebuildings that each observer
-receives. Finally, `Shadow< Inc , Scratch >` sends every event to an
-incremental observer and to one that computes from scratch, and compares their
-answers at each query, i.e., the audit by recomputation of [Frangioni and
-Manca 2006](Z-bibliography.md#ref-frangioni2006). An observer that keeps a
-solution decides between a repair and a computation from scratch by a
-recompute policy of its own (`ReoptPolicy`, `RatioPolicy` by default), on
-counts of work and never on times, and the subject sends it `Rebuilt` in place
-of a batch when the policy asks so at the close; we describe it with the
-observers of the graphs, in [§14.13.4](14-graph.md#sec-14-13-4).
+someone) and `version()`, their sum, as a counter of its own that each revision
+increases with it (one addition per event, or per kind at the close of a
+batch), so that reading it is one load whatever the number of kinds; the sum is
+the contract, and `engineered_modification.mod-revisions` checks it after
+single events, a batch and a mute. A lazy observer, which queues the events and
+works at its next query, can therefore tell by one comparison whether anything
+it depends on changed. At the level 3 of the contracts (cf.
+[§1.7.1](01-introduction.md#sec-1-7-1)), the subject calls `audit()` of each
+observer after each event outside a batch and after each batch, and it counts
+the events, the batches and the rebuildings that each observer receives.
+Finally, `Shadow< Inc , Scratch >` sends every event to an incremental observer
+and to one that computes from scratch, and compares their answers at each
+query, i.e., the audit by recomputation of [Frangioni and Manca
+2006](Z-bibliography.md#ref-frangioni2006). An observer that keeps a solution
+decides between a repair and a computation from scratch by a recompute policy
+of its own (`ReoptPolicy`, `RatioPolicy` by default), on counts of work and
+never on times, and the subject sends it `Rebuilt` in place of a batch when the
+policy asks so at the close; we describe it with the observers of the graphs,
+in [§14.13.4](14-graph.md#sec-14-13-4).
 
 A change of several structures that one observer follows, e.g., of the
 costs, the upper bounds and the supplies of a network kept in three maps
@@ -2581,6 +2690,66 @@ checkpoint, as it does for a single batch. The test
 `engineered_modification.mod-channel` checks each of these cases, and the
 benchmark `modifications` times a channel over three structures against a
 batch on each.
+
+A mute is the blunt tool for a client that changes a structure it observes
+itself, since it keeps every observer from hearing. An algorithm that observes
+a model and changes it during its own run (a dive, a cut added by a
+branch-and-bound) has no work of its own to repair, while the other observers
+of the model must hear of the change, i.e., a client that does not want to hear
+itself. `as( s , o )` gives a group of RAII (`Unheard`) under which the changes
+of $s$ are not told to the observer $o$ and are told to all the others as
+before, in a batch and out of one. A static observer is named by its address,
+and must declare `static constexpr bool inhibitable = true` (the concept
+`mod::inhibitable`), which gives it a bit of the subject, in a word of the kind
+(`OffBits`) that marks the static observers that left; a dynamic observer
+is named by the number that `attach()` gave it, and every dynamic observer may
+be kept so, since the guard sets its mask aside and restores it at its end (the
+guards of one observer nest, and an inner guard of a static observer does
+nothing). An observer kept from hearing is not audited, since it is behind its
+subject on purpose, while a `Rebuilt` sent by a mute in a batch goes to every
+observer, since the events before the mute are gone.
+
+<span id="rem-1-1"></span>**Remark 1.1.** *Let the observer $o$ of $s$ be kept
+by guards of `as()` over some intervals of the changes of $s$, and call kept
+the changes made inside them. (i) Outside a batch, $o$ receives the event of
+each change that is not kept, and every other observer the event of each
+change that it wants. (ii) At the close of an outermost batch with events
+$B$, every other observer receives the net effect of $B$, and $o$ that of the
+subsequence $B_o$ of the events of $B$ that are not kept, whether or not a
+guard of $o$ is open at the close; hence, by [Lemma
+1.15](01-introduction.md#lem-1-15), the events of $o$ lead from the state
+before the batch to the state after the changes of $B_o$ alone. (iii) A
+static observer whose type does not model `mod::inhibitable` costs nothing at
+any delivery, and a subject with no such observer and no dynamic part holds
+no member for the guards; a dynamic observer kept costs nothing at a
+delivery either.*
+
+*Proof.* As for (i), a static observer is told $E$ when its `wants< I , E
+>()` holds, which for an inhibitable observer tests its bit, set by the
+guard; a dynamic one is told when its mask has the kind of $E$, and the guard
+sets its mask to zero and the union of the masks again, so that $o$ does not
+count in `live< E >()` either. As for (ii), the subject tags each event that
+it collects, once some observer has been kept in the batch, with the set of
+the observers kept at that moment. At the close, if no event is tagged and
+nobody is kept, the batch is sent as before. Otherwise, let $W$ be the
+observers in some tag or kept now: the subject keeps all of $W$, sends the
+net effect of $B$ to the others, gives each guard back its state, and then
+sends to each $w \in W$ alone, with the mask that $w$ has when it is not
+kept, the net effect of the events of $B$ whose tag does not hold $w$, i.e.,
+of $B_w$. The net effect of a subsequence is a history from the state before
+the batch to the state that the subsequence alone reaches, by Lemma 1.15
+applied to it. As for (iii), the test of the bit is compiled only for the
+types that model the concept, the word of the bits and the tags only when
+some observer may be kept, and a dynamic observer kept is skipped by the test
+of its mask, which the loop over the slots makes anyway. $\square$
+
+The revisions count the net events of the whole batch for the kinds that
+some observer wants, kept or not, and the `Group` that a kept observer
+receives has the versions of that batch, with the size and the effects of
+its own events. The test `engineered_emitters_rules.rule-as` keeps one
+observer of an array, static, dynamic and static beside a dynamic one,
+outside a batch, inside one, around one and open at its close, and with two
+guards nested.
 
 ### 1.13.1 The tree of blocks {#sec-1-13-1}
 
@@ -2677,11 +2846,14 @@ would otherwise lose the changes of the block. Then it coalesces its events by
 that the root declares `Inner< Tag , E >` (the block of a block recursively).
 This list is that of the inner structure when the root declares
 `inner_t< Tag , L >` of the whole list $L$, as one can (and typically does);
-the graphs, in particular, then keep their rule. The blocks are put in order by
-one counting sort of the positions of the events (stable, so that each block
-keeps the order of its events). Each block is then unwrapped into a vector of
-its tag that the next blocks of the tag reuse, and a block of one event is
-copied as it is (dropped if it is a touch), with no coalescing. This is the
+the graphs, in particular, then keep their rule. The events are grouped by
+their blocks by the engine of the consolidation, a `Pending` keyed by the block
+whose composition appends each event to the chain of its block ([Lemma
+1.21](01-introduction.md#lem-1-21) (c)), so that the blocks come in the order
+of their first events, each with its events in their order. Each block is
+then unwrapped into a vector of its tag that the next blocks of the tag reuse,
+and a block of one event is copied as it is (dropped if it is a touch), with no
+coalescing. This is the
 consolidation of a batch by its keys of the incremental view maintenance of
 DBSP ([Budiu et al. 2023](Z-bibliography.md#ref-budiu2023)). With $B_b$ the
 events of the block $b$ in their order and $\beta$ the order of the blocks by
@@ -2776,11 +2948,12 @@ since each reads and writes only the state of its block; hence, $B$ and the
 concatenation of the $B_b$ in any order lead to the same state. By Lemma 1.15,
 each $\mathrm{coalesce}_{L_b}( B_b )$ is a history of the block $b$ from its
 state before $B$ to its state after it, of at most $\lvert B_b \rvert$ events
-(by (1.15) for the root). The blocks are numbered at their first events, in a
-`FlatHashTable` from the tag and the index to the number, i.e., at one probe
-per event. One counting sort puts the positions in the order of the blocks, and
-the vectors of the tags are reused, so that the allocations are those of the
-table, of the order and of one vector per tag. $\square$
+(by (1.15) for the root). The blocks are grouped by the engine, keyed by the
+tag and the index, at one expected probe of its `FlatHashTable` per event
+([Lemma 1.21](01-introduction.md#lem-1-21) (c)), and the vectors of the tags
+are reused, so that the allocations are those of the engine (its table, its
+slots and the chains of the blocks of more than two events), of the grouped
+events and of one vector per tag. $\square$
 
 We remark that the order of the blocks is irrelevant only under the hypothesis
 of Lemma 1.19. An observer whose state couples two blocks (e.g., a value of the
@@ -2942,18 +3115,71 @@ two forms of the rules, the fallback, the groups, a subject with no observers
 We now consider what an observer does with the events between its queries. An
 observer that works at its next query (cf. `lazy`) usually keeps the events in
 a queue and consolidates them there; `Pending< L , KeyOf , Compose >` is that
-queue, consolidated online. Each event $x$ is pushed as it arrives (by
-`push( x )`, or by `on()`, since the holder is an observer itself). Its key
-$\kappa( x )$ is found by one probe of a `FlatHashTable`, the first event of a
-key becomes its net event, and each later one replaces the net event $y$ of the
-key by $y \circ x$, where $\circ$ may give an event of another kind or nothing.
-When it gives nothing, the key vanishes until its next event (the *early
-cutoff*), and an event with no key is kept as it is, in its place. The call
-`take()` gives the net events and empties the holder, in the order of the first
-events of the keys (`Order::First`) or in that of the keys (`Order::Keys`, for
-the locality of the observer that applies them). A holder thus replaces the
-queues that the observers would otherwise keep and coalesce each on its own.
-[Algorithm 1.10](01-introduction.md#alg-1-10) gives the push.
+queue, consolidated online. Each event $x$ is pushed as it arrives (by `push( x
+)`, or by `on()`, since the holder is an observer itself). Its key $\kappa( x
+)$ is found by one probe of a `FlatHashTable`, the first event of a key becomes
+its net event, and each later one replaces the net event $y$ of the key by $y
+\circ x$, where $\circ$ may give an event of another kind or nothing. When it
+gives nothing, the key vanishes until its next event (the *early cutoff*), and
+an event with no key is kept as it is, in its place; an event separated from
+the net event of its key by a barrier, by the commutation of the holder (the
+fifth argument, `commute_listed` or `commute_all`, as for `coalesceByKey()`),
+starts a new net event instead. The key is called exactly once per pushed
+event, in their order, so that a key with a state of its own (e.g., the number
+of the current run of events) sees each event once. The call `take()` gives the
+net events and empties the holder, in the order of their first events
+(`Order::First`) or in that of the keys (`Order::Keys`, for the locality of the
+observer that applies them). A holder thus replaces the queues that the
+observers would otherwise keep and coalesce each on its own. [Algorithm
+1.10](01-introduction.md#alg-1-10) gives the push. A slot of the holder keeps
+its key, the next slot of the same hash, its net event and two flags, whether
+the event has a key and whether the events of the key cancelled, instead of an
+optional key and an optional event; the key is kept in an optional only when
+its type has no default constructor, so that a probe compares the keys with no
+test of presence.
+
+The holder is also the one engine of consolidation of ADS. Its composition
+takes one of two forms: it composes two events into one or into nothing, as
+above, or it declares `static constexpr bool chains = true` and pushes each
+event on a *chain* of the net events of its key (a `Chain< L >`, i.e., a
+`SmallVector` of up to two events inside itself), which it may lengthen,
+shorten or empty (the concept `chain_composition`); in the second form the
+first event of a key, and an event with no key, are pushed on an empty chain,
+and `take()` gives the events of the chains, each in its order. Three entry
+points are written on it: `coalesceByKey( B , key , compose )` is a holder fed
+the history $B$ and emptied once; the rule (1.15) of a batch reduces each run
+of events of items by a holder keyed by the handle, whose composition pushes
+an event by the rules of (1.15) and whose commutation is `commute_all` (in a
+run, the events of distinct handles commute); and the coalescing of a tree of
+blocks ([§1.13.1](01-introduction.md#sec-1-13-1)) groups the events by a
+holder keyed by the tag and the index of their block, whose composition
+appends each event to its chain, before each block is coalesced by the rule of
+its list. [Lemma 1.21](01-introduction.md#lem-1-21) is proved once for the
+holder, and the three entry points are its instances.
+
+A holder keeps its slots and its table after `take()`, and a subject keeps,
+from one batch to the next, the holder of the runs of (1.15), the vectors of
+its flush (the events collected, the net events, those of the kinds that an
+observer wants and those put in order for an observer with
+`erasures_first`) and the arena of the copies of the bulk handles, which
+`reset()` makes one chunk of the total size of its chunks. Hence, once a
+batch has been sent, a later batch whose events need no more memory (as many
+events, as many handles in a run, bulk copies of no more bytes) allocates
+nothing in the steady state, as long as each handle has at most two net
+events (the chains are slots of the holder, and a third event leaves the
+`SmallVector` of its chain) and the observers take single events or spans of
+the variant (an observer of spans of one kind receives a vector built for the
+call). The memory is that of the largest batch seen, and the subject gives it
+back by `shrink()`, after which the next batch allocates it again (the
+holder has its own `shrink()`). The coalescing of a tree of blocks and a rule
+that a list writes itself (`coalesce_traits`) still return a new vector per
+batch, and so does a batch that an observer closes on the same subject while
+the subject sends, which uses vectors of its own instead of those in use.
+The test `engineered_modification.mod-no-allocation` replaces the global
+`operator new` with a counter around 1000 batches of the same shape (with
+insertions, changes folded into them, erasures that cancel some of them and
+two bulk insertions), observed by one static and one dynamic observer, and
+counts no allocation after the first batch.
 
 <span id="alg-1-10"></span>**Algorithm 1.10.** The online consolidation of an
 event by `Pending` (beyond the book).
@@ -2961,20 +3187,71 @@ event by `Pending` (beyond the book).
 --8<-- "generated/Modification-push.pseudo.md"
 
 <span id="lem-1-21"></span>**Lemma 1.21.** *Let $B$ be the events pushed into a
-`Pending` since its last `take()`, in their order. Then `take( Order::First )`
-gives the net events of $\mathrm{coalesceByKey}( B , \kappa , \circ )$, in the
-same order, and `take( Order::Keys )` gives the same events in the increasing
-order of their keys (those with no key last, in their order). The holder keeps
-at most one net event per key, and a key whose events compose into nothing is
-absent until its next event, which then takes the place of its first one.*
+`Pending` since its last `take()`, in their order, and split the events of
+each key into *groups*: a group opens at the first event of the key and at
+each later event $x$ such that some event placed in a slot after the last
+slot of the key does not commute with $x$ (a barrier), and it holds the
+events of the key up to the next opening. Then (i) the holder has one slot per
+group and one per event with no key, in the order of their first events;
+(ii) the slot of a group $x_1 , \ldots , x_r$ holds the fold of the
+composition on it, i.e., with two events composed into one, $x_1$ composed
+with $x_2$, and so on, an event that follows nothing taking the place of the
+net event, and, with a chain, the chain obtained by pushing $x_1 , \ldots ,
+x_r$ in this order on an empty one; (iii) `take( Order::First )` gives the
+contents of the slots in their order, and `take( Order::Keys )` the same in
+the increasing order of the keys (those with no key last, in their order).
+Each event costs one expected probe of the table, a scan of the slots of its
+hash, the test of the barriers and one call of the composition. Hence: (a)
+`coalesceByKey()` gives the net events of (iii), and under the hypothesis of
+[Proposition 1.2](01-introduction.md#prop-1-2) they form a history from the
+state before $B$ to the state after it, as `take( Order::Keys )` does when the
+net events of distinct keys commute; (b) the reduction of a run of events of
+items by (1.15), a holder keyed by the handle with `commute_all`, gives one
+chain per handle, in the order of the first events of the handles, each made
+by the rules of (1.15), which is what the proof of [Lemma
+1.15](01-introduction.md#lem-1-15) assumes; (c) the grouping of a tree of
+blocks, keyed by the block with `commute_all` and the chains appended, gives
+the blocks in the order of their first events, each with its events in their
+order.*
 
-*Proof.* `Pending::push()` keeps, for each key, the slot made at its first
-event, and composes each later event of the key into the net event of that
-slot, or makes it the net event when the slot was cancelled. This is the fold
-of `coalesceByKey()` (cf. its pseudocode) applied one event at a time, with the
-slots in the order in which they were made. The call `take()` reads the slots
-with a net event in that order, or in that of a stable sort of their keys, and
-then empties the slots and the table. $\square$
+*Proof.* `Pending::push()` keeps, for each key, the last slot made for it,
+and adds each later event of the key to that slot when the test of the
+barriers allows it, i.e., when no event placed in a later slot has a kind
+that does not commute with it, and makes a new slot otherwise; an event with
+no key always makes a new slot. This is the definition of the groups, and
+the slots are appended in the order in which they are made, which gives
+(i). Adding an event to a slot composes it with the net event (or makes it the
+net event when the slot holds none), or pushes it on the chain, by `into()`;
+by induction on the events of the group this gives (ii). The call `take()`
+reads the slots in their order, or in that of a stable sort of their keys,
+moves their contents out and empties the slots, the table and the barriers,
+which gives (iii). As for (a), `coalesceByKey()` is a holder fed $B$ and
+emptied once, and the claim is [Proposition 1.2](01-introduction.md#prop-1-2).
+As for (b) and (c), with `commute_all` there are no barriers, and therefore
+each key has exactly one group, its events in their order. $\square$
+
+A holder may also keep a summary of the events pushed since its last
+`take()`, its sixth argument: none by default (`NoSummary`), and with
+`EffectSummary` the union of their effects, by `effects( e )`, and the number
+of the events with each effect, as the `Group` of a batch has them, at the
+cost of one OR and at most four increments per event. These are the effects
+of the events pushed, which contain those of the net events, since an event
+whose key cancels still counts; hence, an observer that is told the changes
+over several batches, and outside them, decides on the summary of all of
+them at its next query. A client adds a classification of its own by
+`ClassSummary< Classify , B >`, whose functor gives the classes of each event
+of the list as bits (e.g., what a change of a model means for a search, which
+depends on the sense of the model, a state that the functor holds and that
+the holder takes at its construction): the summary then also keeps the union
+of the classes and the number of the events in each of the first $B$
+classes, at the cost of one more OR and one increment per class of the event,
+and `take()` empties it and keeps the functor, whose state the client may
+change through `summary()` between two events. The summary of the queue of an
+observer is thus the one place where the classes of the events of several
+batches are gathered, which a summary at the close of each batch could not
+be, since the observer would still have to join those of the batches; with
+`NoSummary`, the default, the holder keeps nothing and does nothing per
+event.
 
 The same early cutoff holds for a batch: a block, or a whole batch, whose
 events net to nothing sends nothing, i.e., no observer gets `group_begin()`,
@@ -2991,7 +3268,8 @@ The policy `EffectsPolicy< P >` computes from scratch (the subject then sends
 observer does not repair, given by `repairs`, and decides as `P` otherwise.
 Finally, an observer that declares
 `static constexpr bool erasures_first = true` receives, within each run of
-events of items, the erasures first, then the changes and then the insertions,
+events of items that commute with each other (by the trait of the list
+above), the erasures first, then the changes and then the insertions,
 which is the order in which the batch-dynamic algorithms take their updates
 (e.g., the deletions of a dynamic connectivity before its insertions, as in
 [Acar et al. 2019](Z-bibliography.md#ref-acar2019)).
@@ -3008,8 +3286,12 @@ to the state after it, under the hypothesis of Lemma 1.15.*
 $C$ of the batch, of which each observer receives a part (the kinds that it
 wants); the union over a part is contained in that over $C$. (ii) `byRole()`
 reorders only within a run of events of items, between two global events, which
-it leaves in place. In such a run the events of distinct handles commute, and
-the net events of one handle are, by (1.15), at most an erasure followed by an
+it leaves in place, and a run also ends before an event whose kind does not
+commute, by `commutes_v< L , X , Y >` (the trait of the list, or the roles with
+no declaration), with the kind of an event already in it. In such a run the
+events of distinct handles commute, and the net events of one handle, its
+chain in the engine ([Lemma 1.21](01-introduction.md#lem-1-21) (b)), are, by
+(1.15), at most an erasure followed by an
 insertion, a change per attribute, or an insertion, whose order the partition
 (erasures, changes, insertions) keeps, since it is stable within each part.
 $\square$
@@ -3043,7 +3325,7 @@ be a pointer and the structure never emits `Relocated`) and
 `S::monotone`, the only direction in which its values move, by which an
 observer compiles out the path of the other direction. A structure that
 declares none of them gets the conservative answer. We remark that a concept
-whose members no structure of ADS has yet (at present `shiftable_keys< Q >`,
+whose members no structure of ADS has yet (at present
 the bulk insertions and erasures, `range_actionable< S , A >`,
 `snapshotable< S >`, `in_arcs< G >` and `stable_edge_ids< G >`) is defined
 all the same, since it is the name under which the
@@ -3069,9 +3351,17 @@ opt-in `nonmonotone_values< T >`, `ConcurrentCuckooTable` declares it: its
 lookups read each pair under the version of its region (a seqlock) or under
 its lock, and a value that holds a distance and a parent together is thus
 read whole even when the distance rises. The shift of all the keys in
-$O( 1 )$, on the contrary, needs an offset that every insertion and every
-read of a key would pay for, and we leave it to a wrapper that adds the
-offset outside the queue.
+$O( 1 )$ needs an offset that every insertion and every read of a key pays
+for; hence `shiftable_keys< Q >` is modeled by `DaryHeap`, `IndexedDaryHeap`,
+`BucketQueue` (by its first key) and `IndexedHeapPair` only with the shift
+policy `ShiftKeys` of `KeyShift.h`, by which the queue stores each key less an
+offset that `shift_all( delta )` moves, while with `NoShift`, their default,
+the offset is an empty member and the code is that of the plain queue. In turn,
+`filterable< Q >` asks `drop_if( pred )`, the removal of the items that a
+predicate selects in $O( n )$ time by one pass and one construction of the
+heap (a restriction of the open list of a search, at its next solve); the
+three heaps model it ([§9.4](09-priority.md#sec-9-4) and
+[§9.5](09-priority.md#sec-9-5)).
 
 A third kind is a property that a wrapper must pass on without knowing it,
 because a wrapper written today cannot list the properties of the structures
@@ -3181,6 +3471,7 @@ structure, $Q$ a queue, $T$ a table of nodes and $G$ a graph.
 | `addressable<Q>` | S | an `AddressablePriorityQueue` with `increase(h, p)` and `erase(h)` |
 | `observes_values<Q>` | S | `update(id)`, the key of an item read again from the table |
 | `batch_extract<Q>`, `shiftable_keys<Q>` | S | `extract(theta, out)`, `shift_all(delta)` |
+| `filterable<Q>` | S | `drop_if(pred)`, with the number of the items removed |
 | `monotone_extract<Q>`, `rekeyable<Q, F>` | S | a `PriorityQueue` with `rebase()`, `rekey(f)` |
 | `erasable<T>`, `epoch_clearable<T>` | S | `erase(k)`, the policy `T::Clear` with `epoch()` |
 | `undoable<S>`, `snapshotable<S>` | S | `rollback( s.checkpoint() )`, `snapshot()` |
@@ -3207,7 +3498,7 @@ parameter, `NoObservers` by default, and declares the events
 of the events, which are stable while an id is in the heap. Hence, an observer
 that needs the keys only (e.g., an index of the open nodes of a search,
 usually by another order) may follow the heap through the first three events,
-which `push()` sends, `erase()` and `pop()` send before the removal, and
+which `push()` sends, `erase()` and `pop()` send after the removal, and
 `decrease()`, `increase()` and `update()` send. The places of the vector are
 internal maintenance of the heap, which never travels on the optional channel;
 `Relocated` carries them only to an observer that wants them, since otherwise
@@ -3237,6 +3528,14 @@ in order, the exchanges whose composition is the change of the vector, and
 their number is that of the levels walked, i.e., at most the height of the
 heap ([§9.4](09-priority.md#sec-9-4)), plus one. $\square$
 
+The lemma covers the operations of one item. `rekey( f )` and `drop_if( pred
+)`, which make the order of the whole heap again by the construction of
+Floyd, send `Rebuilt` to an observer that wants `Relocated` (the latter after
+the `Erased` of each id removed), and the observer then copies the vector
+again; with the shift policy `ShiftKeys<>` the events carry the keys as they
+are read, and `shift_all( delta )` sends `Shifted< Key , K >`, which moves the
+keys and none of the places ([§9.5](09-priority.md#sec-9-5)).
+
 The walk that emits is a second instance of the template of the walk, called
 only on the path on which someone wants `Relocated`. As in the other
 mutators, each operation of the heap tests `listened` of its events before it
@@ -3253,7 +3552,7 @@ The simplest structure that emits is `ObservableArray< T , Policy >`, a vector
 whose writes go through the subject policy, with the index as the handle and as
 the key. `set(i, v)` and `add( i , d )` send `Assigned` with the value before
 and the value after, `push_back()` sends `Inserted`, `pop_back()` sends
-`Erased` before the removal, and `erase_bulk( I )`, which removes the values of
+`Erased` after the removal, and `erase_bulk( I )`, which removes the values of
 the strictly increasing indices $I$ and moves the others back in one pass,
 sends `BulkErased` of $I$ after the removal; `clear()` and `assign()` send
 `Cleared` and `Rebuilt` ([Algorithm 1.12](01-introduction.md#alg-1-12)). Its
@@ -3266,7 +3565,13 @@ does to a structure with stable handles (cf. [Lemma
 1.15](01-introduction.md#lem-1-15)). For instance, two writes of one index
 become one `Assigned`, while an append and a removal cancel. An array of
 pointers is followed by the `PositionIndex` of [§7.6](07-dictionary.md#sec-7-6)
-attached to it, for which `BulkErased` is `renumber()`.
+attached to it, for which `BulkErased` is `renumber()`. The aliases of the
+events of the array, as those of `FenwickObserver` and of the `LemonTap` of
+[Appendix C](C-libraries.md#app-C), are spelled as in every other emitter
+(`Assigned`, `Inserted`, `Erased` and `BulkErased`), and the names that they
+had before (`Assign`, `Insert`, `Erase` and `BulkErase`) are kept as aliases
+marked `[[deprecated]]`, so that a program written with them still compiles,
+with a warning.
 
 ```cpp
 // declarations of <ADS/sequence/ObservableArray.h>
@@ -3274,10 +3579,10 @@ template< class T , class Policy = NoObservers >
 class ObservableArray
 {
  public:
- using Assign = mod::Assigned< std::size_t , T >;
- using Insert = mod::Inserted< std::size_t , std::size_t , T >;
- using Erase = mod::Erased< std::size_t , std::size_t , T >;
- using BulkErase = mod::BulkErased< std::size_t >;
+ using Assigned = mod::Assigned< std::size_t , T >;
+ using Inserted = mod::Inserted< std::size_t , std::size_t , T >;
+ using Erased = mod::Erased< std::size_t , std::size_t , T >;
+ using BulkErased = mod::BulkErased< std::size_t >;
  template< class... O >
  explicit ObservableArray( std::size_t n = 0 , const T & v = T() , O &... o );
  std::size_t size( void ) const;
@@ -3291,11 +3596,8 @@ class ObservableArray
  void clear( void );
  template< std::input_iterator I >
  void assign( I first , I last );
- void apply( const Assign & e );
- Subject & subject( void );
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic );
+ void apply( const Assigned & e );
+ // subject(), attach() and detach(): those of mod::Observed
  };
 ```
 
@@ -3709,12 +4011,16 @@ We now list the structures that emit beyond the heap and the array ([Table
 [§1.13](01-introduction.md#sec-1-13), i.e., it takes a subject policy as the
 last parameter of its type, `NoObservers` by default (hence, a spelling of the
 type written before keeps its meaning), and it builds an event only after the
-tests `listened` and `live`. An erasure is sent before the removal, the other
-changes after them, and `Rebuilt` at the end of a mute. The handles are the
+tests `listened` and `live`. Every change is sent after it is made (an
+erasure too, as stated in [§1.13](01-introduction.md#sec-1-13)), and `Rebuilt`
+at the end of a mute; each holds its subject as a `SubjectMember`, so that
+its copies, moves and assignments follow [Proposition
+1.1](01-introduction.md#prop-1-1). The handles are the
 keys in the B-tree and in the dense map, the items in the Roaring bitmap (and
 the sets $X$ of the items that an operation with another set inserts or
 erases), the pointers in the table of pointers, the elements in the union-find
-and the nodes (and the codes of the edges) in the link-cut trees; the queues of
+and the nodes (and the codes of the edges) in the link-cut trees, the nodes and
+the arcs `mod::Arc` (whose key is the cost) in the graphs; the queues of
 Dial, the radix heap and the bucket queue have no handles, and the item serves
 as one.
 
@@ -3727,12 +4033,16 @@ queue).
 | Structure | Events | Sent by |
 |---|---|---|
 | `RadixHeap`, `DialQueue` | `Inserted( x , k )`, `Erased( x , k )`, `Cleared` | `push()`; `pop()`, `extract()` (and `extractBelow()` of the radix heap); `clear()` |
-| `BucketQueue` | `Inserted( x , f , g )`, `Erased( x , f , g )`, `Cleared` | `push()`; `pop()`, `popEntry()`, `extract()`; `clear()` |
+| `BucketQueue` | `Inserted( x , f , g )`, `Erased( x , f , g )`, `Cleared`, and with `ShiftKeys<>` `Shifted( delta )` | `push()`; `pop()`, `popEntry()`, `extract()`; `clear()`; `shift_all()` |
 | `DisjointSets` (`UnionFind`) | `Changed< Parent >( r , -1 , r' )`, `Rebuilt` | `merge()` that links the root $r$ under the root $r'$; `reset()` |
 | `LinkCutTree` | `Inserted( v , v , x )`, `Assigned( v , a , b )`, `Inserted( e , ( u , w ) )`, `Erased( e , ( u , w ) )` | `addNode()`; `setValue()`; `link()`; `cut()`, `cutParent()` |
 | `BTree`, `DenseHashMap` | `Inserted( k , k , v )`, `Assigned( k , a , b )`, `Erased( k , k , v )`, `Cleared`, `Rebuilt` | `insert()` of a new key (and `try_emplace()` of the map); `insert()` of a key that is there; `remove()`; `clear()`; `swap()` of the map |
+| `BTreeMap`, `FlatHashTable` (with a policy other than `NoObservers`) | `Inserted( k , k , v )`, `Assigned( k , a , b )`, `Erased( k , k , v )`, `Cleared`, `Rebuilt` | `insert()` of a new key (and `try_emplace()` of the table); `insert()` of a key that is there; `remove()`, `erase()`; `clear()`; `build()` of the map, `swap()` |
+| `ConcurrentBTreeMap::Handle` | `Inserted( k , k , v )`, `Assigned( k , a , b )`, `Erased( k , k , v )`, `Rebuilt` | `insert()` and `assign()` of a new key; `assign()` of a key that is there; `erase()`; the handle moved from |
 | `PointerTable` | `Inserted( p , h )`, `Cleared`, `Rebuilt` | `find_or_insert()` that inserts; `clear()`; the table moved into |
 | `BasicRoaringBitmap` (`RoaringBitmap`) | `Inserted( x , x )`, `Erased( x , x )`, `BulkInserted( X )`, `BulkErased( X )`, `Cleared`, `Rebuilt` | `insert()` of a new item; `remove()` of an item there; `unionWith()`, `symmetricDifferenceWith()`; `intersectWith()`, `differenceWith()`, `symmetricDifferenceWith()`; `clear()`, the set moved from; `swap()` |
+| `ListGraph` | `Inserted( u , {} )`, `Erased( u , {} )` of a node, `Inserted( ( u , v ) , w )`, `Erased( ( u , v ) , w )`, `Changed< Cost >( ( u , v ) , w , w' )` of an arc, `Rebuilt` | `insertNode()`; `deleteNode()`, after the erasures of the arcs of the node; `insertEdge()` of a new arc; `deleteEdge()`; `insertEdge()` of an arc that is there; the graph assigned |
+| `ArrayGraph`, `StaticGraph` | `Changed< Cost >( ( u , v ) , w , w' )`, `Rebuilt` | `setWeight()`; the graph assigned (and loaded, for `StaticGraph`) |
 | `bbTsp()`, `maxWeightClique()`, `knapsackBB()` | `Assigned( 0 , c , c' )` (`IncumbentChanged`) | each improvement of the best solution, in the overloads that take an observer |
 
 A queue with no handles sends the changes of the multiset of its pairs,
@@ -3761,19 +4071,18 @@ after each batch, $M$ is the multiset of the pairs of the queue. Also, after
 the bucket of its key for the base $k$, or in the overflow, with the key it
 had before.*
 
-*Proof.* `push()` sends the pair it inserts, after it, and `pop()` sends the
-pair of the top, which `topKey()` (`topEntry()` for the bucket queue)
-reads before the removal, while `extract()` removes by `pop()` and
-`extractBelow()` sends each item with its key as it extracts it. No other
-operation adds or removes a pair, and `clear()` empties both. A batch sends
-the net effect of these events, which by [Lemma
-1.15](01-introduction.md#lem-1-15), for handles that name several items,
-leads $M$ to the same multiset. As for `rebase()`, the window of the queue
-holds the keys in $[ \ell , \ell + W )$, one key per bucket, and therefore
-the bucket $b$ holds the key $\ell + ( ( b - \ell ) \bmod W )$. The
-procedure reads each pair with that key, or from the overflow with its own,
-and pushes it again for the base $k$ (a legal push, since no key is below
-$k$). $\square$
+*Proof.* `push()` sends the pair it inserts, after it, and `pop()` sends, after
+the removal, the pair of the top that `topKey()` (`topEntry()` for the bucket
+queue) read before it, while `extract()` removes by `pop()` and
+`extractBelow()` sends each item with its key after the whole extraction. No
+other operation adds or removes a pair, and `clear()` empties both. A batch
+sends the net effect of these events, which by [Lemma
+1.15](01-introduction.md#lem-1-15), for handles that name several items, leads
+$M$ to the same multiset. As for `rebase()`, the window of the queue holds the
+keys in $[ \ell , \ell + W )$, one key per bucket, and therefore the bucket $b$
+holds the key $\ell + ( ( b - \ell ) \bmod W )$. The procedure reads each pair
+with that key, or from the overflow with its own, and pushes it again for the
+base $k$ (a legal push, since no key is below $k$). $\square$
 
 The union-find sends only the links of the roots, since the halving and the
 compression of the paths are internal maintenance that does not change the
@@ -3842,7 +4151,7 @@ to a shorter table), and the key of each id in $q$ is its value in $t$.*
 
 *Proof.* A write sends `Assigned` or `Inserted` after it, and `update()` then
 reads the value that the write left and inserts the id or moves it to that
-key. In turn, `pop_back()` sends `Erased` before the removal, which takes the
+key. In turn, `pop_back()` sends `Erased` after the removal, which takes the
 id out, and `clear()` and `assign()` send `Cleared` and `Rebuilt`, which
 empty the queue or read again the keys of the ids still in the table. No other
 operation of $t$ changes a value, and the operations of $q$ that remove an

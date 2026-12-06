@@ -748,8 +748,8 @@ bool DenseHashMap< K , V , H , Eq , A , P >::removeTold( const K & k )
   return( false );
  const Erased e{ k , k , *s };
  f_sub.prepare( e );
- f_sub.emit( e );  // before the removal
  removePlain( k );
+ f_sub.emit( e );
  f_sub.audit( *this );
  return( true );
  }

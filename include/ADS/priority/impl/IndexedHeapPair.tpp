@@ -18,26 +18,26 @@
 namespace ADS
 {
 
-template< class K , class Bd , unsigned D >
-inline void IndexedHeapPair< K , Bd , D >::push( int id , const K & k ,
-					       const Bd & b )
+template< class K , class Bd , unsigned D , class Sh >
+inline void IndexedHeapPair< K , Bd , D , Sh >::push( int id , const K & k ,
+						   const Bd & b )
 {
  f_key.push( id , k );
  f_bound.push( id , b );
  ADS_POST( contains( id ) && ( size() == f_bound.size() ) );
  }
 
-template< class K , class Bd , unsigned D >
-inline void IndexedHeapPair< K , Bd , D >::update( int id , const K & k ,
-						 const Bd & b )
+template< class K , class Bd , unsigned D , class Sh >
+inline void IndexedHeapPair< K , Bd , D , Sh >::update( int id , const K & k ,
+						     const Bd & b )
 {
  ADS_PRE( contains( id ) );
  f_key.update( id , k );
  f_bound.update( id , b );
  }
 
-template< class K , class Bd , unsigned D >
-inline void IndexedHeapPair< K , Bd , D >::erase( int id )
+template< class K , class Bd , unsigned D , class Sh >
+inline void IndexedHeapPair< K , Bd , D , Sh >::erase( int id )
 {
  ADS_PRE( contains( id ) );
  f_key.erase( id );
@@ -45,8 +45,8 @@ inline void IndexedHeapPair< K , Bd , D >::erase( int id )
  ADS_POST( size() == f_bound.size() );
  }
 
-template< class K , class Bd , unsigned D >
-inline int IndexedHeapPair< K , Bd , D >::pop( void )
+template< class K , class Bd , unsigned D , class Sh >
+inline int IndexedHeapPair< K , Bd , D , Sh >::pop( void )
 {
  ADS_PRE( ! empty() );
  const int id = f_key.pop().id;
@@ -55,8 +55,8 @@ inline int IndexedHeapPair< K , Bd , D >::pop( void )
  return( id );
  }
 
-template< class K , class Bd , unsigned D >
-inline int IndexedHeapPair< K , Bd , D >::popMinBound( void )
+template< class K , class Bd , unsigned D , class Sh >
+inline int IndexedHeapPair< K , Bd , D , Sh >::popMinBound( void )
 {
  ADS_PRE( ! empty() );
  const int id = f_bound.pop().id;

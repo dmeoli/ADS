@@ -38,8 +38,11 @@
 #include "ADS/sequence/ObservableArray.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <new>
 #include <optional>
 #include <random>
 #include <span>
@@ -49,6 +52,53 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- THE OPERATOR NEW -------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// whether the calls of the plain operator new are counted, and how many
+std::atomic< bool > countNews{ false };
+std::atomic< long > news{ 0 };
+
+}  // end( namespace )
+
+// the plain operator new on malloc(), its calls counted on demand, its
+// nothrow form (that of the temporary buffer of std::stable_sort), which
+// a sanitizer would otherwise pair with a free() of another family, and
+// the two deletes that go with them, none of them inlined, so that GCC
+// sees a new and a delete, not a malloc() or a free() on one side alone;
+// the aligned ones are those of the library
+
+ADS_NOINLINE void * operator new( std::size_t n )
+{
+ if( countNews.load( std::memory_order_relaxed ) )
+  news.fetch_add( 1 , std::memory_order_relaxed );
+ if( void * p = std::malloc( n ? n : 1 ) )
+  return( p );
+ throw( std::bad_alloc() );
+ }
+
+ADS_NOINLINE void * operator new( std::size_t n ,
+				  const std::nothrow_t & ) noexcept
+{
+ if( countNews.load( std::memory_order_relaxed ) )
+  news.fetch_add( 1 , std::memory_order_relaxed );
+ return( std::malloc( n ? n : 1 ) );
+ }
+
+ADS_NOINLINE void operator delete( void * p ) noexcept
+{
+ std::free( p );
+ }
+
+ADS_NOINLINE void operator delete( void * p , std::size_t ) noexcept
+{
+ std::free( p );
+ }
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- USING ------------------------------------*/
@@ -616,6 +666,30 @@ ADS_TEST( "mod-policies" )
  // Dynamic< L > with the events of the structure
  Keyed< Dynamic< Events > > de( 2 );
  de.insert( 0 , 1 , 1 );
+
+ // the names of the subject: tell() sends as emit(), with and without the
+ // undo, and wants() is live() while no mute is open
+ KD t( 4 );
+ SpanRec tr;
+ t.subject().attach( tr );
+ CHECK( t.subject().wants< Ins >() && t.subject().live< Ins >() );
+ bool undone = false;
+ t.subject().tell( Ins{ 0 , 1 , 1 } );
+ t.subject().tell( KC{ 0 , 1 , 2 } , [ & ]() noexcept { undone = true; } );
+ CHECK( ( tr.one == std::vector< Ev >{ Ins{ 0 , 1 , 1 } ,
+				       KC{ 0 , 1 , 2 } } ) &&
+	! undone && ( t.subject().built() == 2 ) );
+ {
+  auto q = ADS::quiet( t );
+  CHECK( ! t.subject().wants< Ins >() && t.subject().live< Ins >() );
+  t.subject().tell( Ins{ 1 , 1 , 1 } );
+  }
+ CHECK( ( tr.one.size() == 3 ) && ( tr.one[ 2 ] == Ev( mod::Rebuilt{} ) ) );
+ KN tn( 1 );
+ CHECK( ! tn.subject().wants< Ins >() );
+ tn.subject().tell( Ins{ 0 , 1 , 1 } );
+ tn.subject().tell( KC{ 0 , 1 , 2 } , []() noexcept { } );
+ CHECK( tn.subject().built() == 0 );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -1209,6 +1283,33 @@ ADS_TEST( "mod-revisions" )
  const auto v = s.subject().version();
  s.assign( 0 , 6 );
  CHECK( s.subject().version() == v + 1 );
+ // the version, a counter of its own, is the sum of the revisions after
+ // single events, a batch and the Rebuilt of a mute
+ const auto sum = [ & ]( void ) {
+  std::uint64_t w = 0;
+  for( std::size_t k = 0 ; k < Events::size ; ++k )
+   w += s.subject().revision( k );
+  return( w );
+  };
+ CHECK( s.subject().version() == sum() );
+ const std::size_t told = r.one.size();
+ {
+  auto b = ADS::batch( s );
+  s.setKey( 1 , 7 );
+  s.assign( 1 , 7 );
+  s.setCost( 1 , 2 );
+  }
+ CHECK( ( r.one.size() > told ) &&
+	( s.subject().version() == v + 1 + ( r.one.size() - told ) ) &&
+	( s.subject().version() == sum() ) );
+ const auto w = s.subject().version();
+ {
+  auto q = ADS::quiet( s );
+  s.setKey( 1 , 8 );
+  }
+ CHECK( ( s.subject().revision< mod::Rebuilt >() == 1 ) &&
+	( s.subject().version() == w + 1 ) &&
+	( s.subject().version() == sum() ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -1553,22 +1654,27 @@ struct Seen
 struct Raise
 {
  int u , v , from , to;
+ bool operator==( const Raise & ) const = default;
  };
 struct Fall
 {
  int u , v , from , to;
+ bool operator==( const Fall & ) const = default;
  };
 struct Block
 {
  int s;
+ bool operator==( const Block & ) const = default;
  };
 struct Free
 {
  int s;
+ bool operator==( const Free & ) const = default;
  };
 struct Note
 {
  int x;
+ bool operator==( const Note & ) const = default;
  };
 using Net = mod::list< Raise , Fall , Block , Free , Note >;
 using NetEv = mod::variant_t< Net >;
@@ -1633,6 +1739,48 @@ std::optional< NetEv > netCompose( const NetEv & y , const NetEv & x )
 struct Collide
 {
  std::size_t operator()( std::uint64_t ) const { return( 0 ); }
+ };
+
+/// the key of an event of the domain as a type with no default
+/// constructor, which a slot of Pending holds in an optional
+struct HardKey
+{
+ std::uint64_t k;
+ explicit HardKey( std::uint64_t x ) : k( x ) { }
+ bool operator==( const HardKey & ) const = default;
+ auto operator<=>( const HardKey & ) const = default;
+ };
+
+/// the key of netKey() as a HardKey
+struct HardKeyOf
+{
+ std::optional< HardKey > operator()( const NetEv & x ) const {
+  if( const auto k = netKey( x ) )
+   return( HardKey( *k ) );
+  return( std::nullopt );
+  }
+ };
+
+/// the hash of a HardKey
+struct HardHash
+{
+ std::size_t operator()( const HardKey & h ) const {
+  return( std::size_t( h.k * 0x9e3779b97f4a7c15ULL ) );
+  }
+ };
+
+/// the key of netKey(), and the composition of netCompose(), as functors
+struct NetKeyOf
+{
+ std::optional< std::uint64_t > operator()( const NetEv & x ) const {
+  return( netKey( x ) );
+  }
+ };
+struct NetComposeOf
+{
+ std::optional< NetEv > operator()( const NetEv & y , const NetEv & x ) const {
+  return( netCompose( y , x ) );
+  }
  };
 
 /// an observer of the domain that keeps the events it is told
@@ -1742,20 +1890,34 @@ ADS_TEST( "mod-subject-member" )
  st.tell( As{ 4 , 0 , 1 } );
  st.tell( mod::Cleared{} );
  CHECK( ( so.got.size() == 1 ) && ( so.got[ 0 ].h == 4 ) );
+ // the names of the subject on the member: tell() with the undo, emit()
+ // and live() as synonyms, wants() of the subject equal to that of the
+ // member
+ bool undone = false;
+ st.tell( As{ 5 , 1 , 2 } , [ & ]() noexcept { undone = true; } );
+ st.emit( As{ 6 , 2 , 3 } );
+ CHECK( ( so.got.size() == 3 ) && ( so.got[ 1 ].h == 5 ) &&
+	( so.got[ 2 ].h == 6 ) && ! undone );
+ CHECK( st.live< As >() && st.subject().wants< As >() &&
+	! st.subject().wants< mod::Cleared >() );
  }
 
-// coalesceByKey() against the net effect computed by hand: the changes of
-// one edge into one, typed by its direction, cancelled when they bring the
-// cost back and started again after; a block and a free cancel; the notes
-// kept in place; the empty batch and the batch of one event; random
-// batches on few edges and states, with the keys all in one chain of the
-// hash, whose net effect leads to the same costs and states, each key at
-// most once, in the order of its first event; a domain whose
-// coalesce_traits is written on it, attached by a SubjectMember
+// coalesceByKey() with commute_all against the net effect computed by
+// hand: the changes of one edge into one, typed by its direction,
+// cancelled when they bring the cost back and started again after; a block
+// and a free cancel; the notes kept in place; the empty batch and the
+// batch of one event; random batches on few edges and states, with the
+// keys all in one chain of the hash, whose net effect leads to the same
+// costs and states, each key at most once, in the order of its first
+// event; a domain whose coalesce_traits is written on it with the
+// commutation of its list, attached by a SubjectMember, whose notes are
+// barriers
 ADS_TEST( "mod-coalesce-by-key" )
 {
  const auto run = []( const std::vector< NetEv > & B ) {
-  return( mod::coalesceByKey< Net >( B , netKey , netCompose ) );
+  return(
+    mod::coalesceByKey< Net >( B , netKey , netCompose ,
+			       mod::commute_all() ) );
   };
  CHECK( run( {} ).empty() );
  const std::vector< NetEv > one{ NetEv( Raise{ 0 , 1 , 1 , 2 } ) };
@@ -1805,7 +1967,8 @@ ADS_TEST( "mod-coalesce-by-key" )
    for( int collide = 0 ; collide < 2 ; ++collide ) {
     const std::vector< NetEv > N =
       collide ? mod::coalesceByKey< Net >( H , netKey , netCompose ,
-					   Collide{} )
+					   Collide{} ,
+					   mod::commute_all() )
 	      : run( H );
     CHECK( N.size() <= H.size() );
     int c[ 4 ] = { cost0[ 0 ] , cost0[ 1 ] , cost0[ 2 ] , cost0[ 3 ] };
@@ -1870,10 +2033,541 @@ ADS_TEST( "mod-coalesce-by-key" )
    std::visit( [ & ]( const auto & e ) { dm.s.tell( e ); } , x );
   CHECK( ns.got.empty() );
   }
- CHECK( ns.got.size() == 3 );
+ // the note, with no key, is a barrier: the edge 0 and the state 3 start
+ // again after it, and the block and the free no longer cancel
+ CHECK( ns.got.size() == 6 );
  CHECK( std::holds_alternative< Raise >( ns.got[ 0 ] ) &&
-	std::holds_alternative< Note >( ns.got[ 1 ] ) &&
-	std::holds_alternative< Raise >( ns.got[ 2 ] ) );
+	std::holds_alternative< Block >( ns.got[ 1 ] ) &&
+	std::holds_alternative< Note >( ns.got[ 2 ] ) &&
+	std::holds_alternative< Raise >( ns.got[ 3 ] ) &&
+	std::holds_alternative< Free >( ns.got[ 4 ] ) &&
+	std::holds_alternative< Raise >( ns.got[ 5 ] ) );
+ CHECK( ( std::get< Raise >( ns.got[ 0 ] ).to == 5 ) &&
+	( std::get< Raise >( ns.got[ 3 ] ).from == 5 ) &&
+	( std::get< Raise >( ns.got[ 3 ] ).to == 9 ) &&
+	( std::get< Raise >( ns.got[ 5 ] ).u == 2 ) );
+
+ // the slots of a key with no default constructor, held in an optional,
+ // against those of a key held as it is: the same net events in both
+ // orders, the barriers of the note, the keys that cancel and come back,
+ // twice on the same holders
+ mod::Pending< Net , NetKeyOf , NetComposeOf , DefaultHash< std::uint64_t > >
+   plain;
+ mod::Pending< Net , HardKeyOf , NetComposeOf , HardHash > hard;
+ for( int round = 0 ; round < 2 ; ++round ) {
+  for( const mod::Order o : { mod::Order::First , mod::Order::Keys } ) {
+   for( const NetEv & x : B ) {
+    plain.push( x );
+    hard.push( x );
+    }
+   CHECK( ( plain.size() == hard.size() ) && ! hard.empty() );
+   std::vector< NetEv > P;
+   plain.take( P , o );
+   const auto Q = hard.take( o );
+   CHECK( std::equal( P.begin() , P.end() , Q.begin() , Q.end() ) );
+   }
+  }
+ }
+
+namespace
+{
+
+using Up = mod::Raised< mod::Cost , int , int >;
+using Down = mod::Lowered< mod::Cost , int , int >;
+using Both2 = mod::Changed< mod::Cost , int , int >;
+using KeyUp = mod::Raised< mod::Key , int , int >;
+using KeyDown = mod::Lowered< mod::Key , int , int >;
+using Typed = mod::list< Up , Down >;
+using Keys = mod::list< mod::Inserted< int , int > , mod::Erased< int , int > ,
+			KeyUp , KeyDown >;
+
+/// an observer that keeps the variants of the events of `L` it receives,
+/// and the summary of each batch
+template< class L >
+struct Kept
+{
+ std::vector< mod::variant_t< L > > got;
+ std::vector< mod::Group > groups;
+ template< class E >
+  requires mod::contains_v< E , L >
+ void on( const E & e ) noexcept {
+  got.emplace_back( e );
+  }
+ void group_begin( const mod::Group & g ) { groups.push_back( g ); }
+ void group_end( void ) { }
+ };
+
+/// the key of a typed change, its handle
+struct TypedKey
+{
+ std::optional< int > operator()( const mod::variant_t< Typed > & x ) const {
+  return( std::visit( []( const auto & e ) { return( e.h ); } , x ) );
+  }
+ };
+
+/// two changes of one handle composed into the net one, nothing if they
+/// cancel
+struct TypedCompose
+{
+ std::optional< mod::variant_t< Typed > >
+ operator()( const mod::variant_t< Typed > & y ,
+	     const mod::variant_t< Typed > & x ) const {
+  const auto ends = []( const auto & z ) {
+   return( std::visit(
+     []( const auto & e ) {
+      return( std::pair< int , int >( e.from , e.to ) );
+      } ,
+     z ) );
+   };
+  const int h = std::visit( []( const auto & e ) { return( e.h ); } , y );
+  const int a = ends( y ).first , b = ends( x ).second;
+  if( a < b )
+   return( Up{ h , a , b } );
+  if( b < a )
+   return( Down{ h , a , b } );
+  return( std::nullopt );
+  }
+ };
+
+}  // end( namespace )
+
+// the direction typed in the changes: Raised and Lowered with their static
+// effects, mod::effects() and mod::directed, the inverse of a raise, the
+// composition of a batch into the net type (and nothing when it comes
+// back), an erasure and an insertion of one item into the change of its
+// key by its direction, and the summary of a Pending since its last take()
+ADS_TEST( "mod-directions" )
+{
+ static_assert(
+   ( mod::effects_of< Up > == mod::effect::up ) &&
+   ( mod::effects_of< Down > == mod::effect::down ) &&
+   ( mod::effects_of< Both2 > == ( mod::effect::up | mod::effect::down ) ) );
+ static_assert(
+   std::is_same_v< Both2 ,
+		   mod::Changed< mod::Cost , int , int ,
+				 mod::effect::up | mod::effect::down > > );
+ static_assert( mod::directed< Up > && mod::directed< Both2 > &&
+		! mod::directed< mod::Cleared > );
+ static_assert(
+   std::is_same_v< decltype( mod::inverse( Up{ 0 , 1 , 2 } ) ) , Down > );
+ CHECK( ( mod::effects( Up{ 0 , 1 , 3 } ) == mod::effect::up ) &&
+	( mod::effects( Both2{ 0 , 3 , 1 } ) == mod::effect::down ) &&
+	( mod::effects( Both2{ 0 , 3 , 3 } ) == 0 ) &&
+	( mod::effects( mod::Cleared{} ) == mod::effect::all ) );
+ CHECK( mod::inverse( Up{ 4 , 1 , 2 } ) == ( Down{ 4 , 2 , 1 } ) );
+
+ // a batch: a rise and a smaller fall, a rise and a larger fall, a rise
+ // and the fall back
+ Dynamic<>::bind< Typed > sub;
+ Kept< Typed > k;
+ sub.attach( k );
+ sub.open();
+ sub.emit( Up{ 0 , 1 , 5 } );
+ sub.emit( Down{ 0 , 5 , 2 } );
+ sub.emit( Up{ 1 , 1 , 5 } );
+ sub.emit( Down{ 1 , 5 , 0 } );
+ sub.emit( Up{ 2 , 1 , 3 } );
+ sub.emit( Down{ 2 , 3 , 1 } );
+ sub.close( 0 );
+ CHECK( k.got.size() == 2 );
+ CHECK( std::holds_alternative< Up >( k.got[ 0 ] ) &&
+	( std::get< Up >( k.got[ 0 ] ) == ( Up{ 0 , 1 , 2 } ) ) );
+ CHECK( std::holds_alternative< Down >( k.got[ 1 ] ) &&
+	( std::get< Down >( k.got[ 1 ] ) == ( Down{ 1 , 1 , 0 } ) ) );
+ CHECK( ( k.groups.size() == 1 ) &&
+	( k.groups[ 0 ].effects == ( mod::effect::up | mod::effect::down ) ) &&
+	( k.groups[ 0 ].byEffect[ 2 ] == 1 ) &&
+	( k.groups[ 0 ].byEffect[ 3 ] == 1 ) );
+
+ // an erasure and an insertion of one item: the change of its key, by its
+ // direction
+ Dynamic<>::bind< Keys > ks;
+ Kept< Keys > kk;
+ ks.attach( kk );
+ ks.open();
+ ks.emit( mod::Erased< int , int >{ 7 , 5 } );
+ ks.emit( mod::Inserted< int , int >{ 7 , 9 } );
+ ks.emit( mod::Erased< int , int >{ 8 , 5 } );
+ ks.emit( mod::Inserted< int , int >{ 8 , 2 } );
+ ks.close( 0 );
+ CHECK( ( kk.got.size() == 2 ) &&
+	( std::get< KeyUp >( kk.got[ 0 ] ) == ( KeyUp{ 7 , 5 , 9 } ) ) &&
+	( std::get< KeyDown >( kk.got[ 1 ] ) == ( KeyDown{ 8 , 5 , 2 } ) ) );
+
+ // the summary of a Pending: the effects of the events pushed, also of
+ // those that cancel, emptied by take()
+ mod::Pending< Typed , TypedKey , TypedCompose , DefaultHash< int > ,
+	       mod::commute_listed , mod::EffectSummary >
+   p;
+ p.on( Up{ 0 , 1 , 4 } );
+ p.on( Down{ 0 , 4 , 1 } );  // cancels
+ p.on( Up{ 1 , 0 , 1 } );
+ CHECK( ( p.size() == 1 ) && ( p.summary().events == 3 ) &&
+	( p.summary().effects == ( mod::effect::up | mod::effect::down ) ) &&
+	( p.summary().byEffect[ 2 ] == 2 ) &&
+	( p.summary().byEffect[ 3 ] == 1 ) );
+ CHECK( p.take().size() == 1 );
+ CHECK( ( p.summary().events == 0 ) && ( p.summary().effects == 0 ) );
+ static_assert( std::is_empty_v< mod::NoSummary > );
+
+ // the classes of a client on top of the effects: a classifier whose class
+ // of a change depends on a sense that it holds, given to the holder, the
+ // union of the classes and their counts, emptied by take() with the
+ // classifier kept, its sense changed between two events
+ struct BySense
+ {
+  int sense = 1;
+  unsigned operator()( const Up & ) const { return( sense > 0 ? 1u : 2u ); }
+  unsigned operator()( const Down & ) const { return( sense > 0 ? 2u : 1u ); }
+  };
+ using CS = mod::ClassSummary< BySense , 2 >;
+ static_assert( mod::pending_summary< CS , Up > );
+ mod::Pending< Typed , TypedKey , TypedCompose , DefaultHash< int > ,
+	       mod::commute_listed , CS >
+   pc( TypedKey() , TypedCompose() , DefaultHash< int >() ,
+       mod::commute_listed() ,
+       CS( BySense{ -1 } ) );
+ pc.on( Up{ 0 , 1 , 4 } );
+ pc.on( Down{ 0 , 4 , 1 } );  // cancels
+ pc.on( Up{ 1 , 0 , 1 } );
+ CHECK( ( pc.size() == 1 ) && ( pc.summary().classes == 3u ) &&
+	( pc.summary().byClass[ 0 ] == 1 ) &&
+	( pc.summary().byClass[ 1 ] == 2 ) && ( pc.summary().events == 3 ) &&
+	( pc.summary().byEffect[ 2 ] == 2 ) );
+ CHECK( pc.take().size() == 1 );
+ CHECK( ( pc.summary().classes == 0 ) && ( pc.summary().byClass[ 1 ] == 0 ) &&
+	( pc.summary().events == 0 ) &&
+	( pc.summary().classify.sense == -1 ) );
+ pc.summary().classify.sense = 1;
+ pc.on( Up{ 2 , 0 , 1 } );
+ CHECK( ( pc.summary().classes == 1u ) && ( pc.summary().byClass[ 0 ] == 1 ) &&
+	( pc.summary().byClass[ 1 ] == 0 ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*---------------------------- ONE ENGINE ----------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// whether the event x of Events is of one item, with a handle
+bool hasHandle( const Ev & x )
+{
+ return( std::visit(
+   []( const auto & e ) -> bool { return( requires { e.h; } ); } , x ) );
+ }
+
+/// the handle of the event x of one item of Events
+int handleOf( const Ev & x )
+{
+ return( std::visit(
+   []( const auto & e ) -> int {
+    if constexpr( requires { e.h; } )
+     return( e.h );
+    else
+     return( -1 );
+    } ,
+   x ) );
+ }
+
+/// the net effect of the history B of Events by the rule (1.15), written
+/// apart from the engine as the reference of the equivalence: the chains of
+/// the handles of a run found by a linear scan, the rules applied by
+/// pushNet() and pushGlobal() as by the batches
+std::vector< Ev > reference( const std::vector< Ev > & B )
+{
+ std::size_t i = 0;
+ bool nuclear = false;
+ for( std::size_t k = 0 ; k < B.size() ; ++k )
+  if( std::holds_alternative< mod::Cleared >( B[ k ] ) ||
+      std::holds_alternative< mod::Rebuilt >( B[ k ] ) ) {
+   i = k;
+   nuclear = true;
+   }
+ std::vector< Ev > C;
+ if( nuclear )
+  C.push_back( B[ i++ ] );
+ while( i < B.size() ) {
+  if( ! hasHandle( B[ i ] ) ) {
+   mod::detail::pushGlobal< Events >( C , B[ i++ ] );
+   continue;
+   }
+  std::vector< std::pair< int , mod::Chain< Events > > > chains;
+  for( ; ( i < B.size() ) && hasHandle( B[ i ] ) ; ++i ) {
+   const int h = handleOf( B[ i ] );
+   std::size_t c = 0;
+   while( ( c < chains.size() ) && ( chains[ c ].first != h ) )
+    ++c;
+   if( c == chains.size() )
+    chains.emplace_back( h , mod::Chain< Events >() );
+   std::visit(
+     [ & ]( const auto & e ) {
+      mod::detail::pushNet< Events >( chains[ c ].second , e );
+      } ,
+     B[ i ] );
+   }
+  for( auto & ch : chains )
+   for( const Ev & y : ch.second )
+    C.push_back( y );
+  }
+ return( C );
+ }
+
+/// a random history of Events on the handles 0 to 3, with values in
+/// [ 0 , 3 ), so that touches, cancellations and compositions are common,
+/// and a Cleared or a Rebuilt now and then
+std::vector< Ev > randomEvents( std::mt19937_64 & g , std::size_t n )
+{
+ std::vector< Ev > H;
+ const auto v = [ & ]( void ) { return( int( g() % 3 ) ); };
+ while( H.size() < n ) {
+  const int h = int( g() % 4 );
+  switch( g() % 16 ) {
+   case 0:
+   case 1:
+   case 2:
+    H.push_back( Ins{ h , v() , v() } );
+    break;
+   case 3:
+   case 4:
+    H.push_back( Era{ h , v() , v() } );
+    break;
+   case 5:
+   case 6:
+   case 7:
+    H.push_back( KC{ h , v() , v() } );
+    break;
+   case 8:
+   case 9:
+   case 10:
+    H.push_back( As{ h , v() , v() } );
+    break;
+   case 11:
+   case 12:
+    H.push_back( CC{ h , v() , v() } );
+    break;
+   case 13:
+   case 14:
+    H.push_back( Sh{ v() } );
+    break;
+   default:
+    if( g() % 2 )
+     H.push_back( mod::Cleared{} );
+    else
+     H.push_back( mod::Rebuilt{} );
+   }
+  }
+ return( H );
+ }
+
+/// netCompose() as a composition that keeps a chain of at most one event
+struct NetChain
+{
+ static constexpr bool chains = true;
+ void operator()( mod::Chain< Net > & N , const NetEv & x ) const {
+  if( N.empty() ) {
+   N.push_back( x );
+   return;
+   }
+  const std::optional< NetEv > y = netCompose( N[ 0 ] , x );
+  N.clear();
+  if( y )
+   N.push_back( *y );
+  }
+ };
+
+/// a random history of the domain Net: 4 edges of costs 0 to 5, 3 states
+/// and the notes, each event from the state that the ones before leave
+std::vector< NetEv > randomNet( std::mt19937_64 & g , std::size_t n )
+{
+ int cost[ 4 ] = { 0 , 0 , 0 , 0 };
+ bool blocked[ 3 ] = { false , false , false };
+ std::vector< NetEv > H;
+ while( H.size() < n ) {
+  const int k = int( g() % 8 );
+  if( k < 4 ) {
+   const int to = int( g() % 6 );
+   if( const auto e = netEdge( k , k + 1 , cost[ k ] , to ) ) {
+    H.push_back( *e );
+    cost[ k ] = to;
+    }
+   }
+  else if( k < 7 ) {
+   const int st = k - 4;
+   H.push_back( blocked[ st ] ? NetEv( Free{ st } ) : NetEv( Block{ st } ) );
+   blocked[ st ] = ! blocked[ st ];
+   }
+  else
+   H.push_back( Note{ int( H.size() ) } );
+  }
+ return( H );
+ }
+
+}  // end( namespace )
+
+// one engine of consolidation under every entry point, on random
+// histories: the rule (1.15) of the batches against a reference written
+// apart from the engine (the chains of a run found by a linear scan); the
+// same rule by coalesceByKey() with the composition of the chains, and by a
+// Pending fed online, on the runs of events of items; and, on the domain
+// with barriers (the notes, with no key), the composition of two events
+// against the same written as a chain of at most one event, by
+// coalesceByKey() and by a Pending, with commute_listed and commute_all,
+// in the order of the first events and in that of the keys
+ADS_TEST( "mod-engine" )
+{
+ using HK = mod::detail::HandleKey< Events >;
+ using PN = mod::detail::PushNet< Events >;
+ using HH = mod::detail::HandleHash< Events >;
+ static_assert( mod::chain_composition< PN , Events > &&
+		mod::chain_composition< NetChain , Net > &&
+		! mod::chain_composition< decltype( &netCompose ) , Net > );
+ std::mt19937_64 g( 37 );
+ for( std::size_t n : { 0 , 1 , 2 , 3 , 8 , 31 , 200 } )
+  for( int round = 0 ; round < 25 ; ++round ) {
+   const std::vector< Ev > H = randomEvents( g , n );
+   const std::vector< Ev > C =
+     mod::coalesce_traits< Events >::coalesce( std::span< const Ev >( H ) );
+   CHECK( C == reference( H ) );
+   CHECK( C.size() <= H.size() );
+   // a run of events of items: the batch rule, coalesceByKey() and an
+   // online Pending, all on the engine
+   std::vector< Ev > I;
+   for( const Ev & x : H )
+    if( hasHandle( x ) )
+     I.push_back( x );
+   const std::vector< Ev > R =
+     mod::coalesce_traits< Events >::coalesce( std::span< const Ev >( I ) );
+   CHECK( R == reference( I ) );
+   CHECK(
+     ( mod::coalesceByKey< Events >( std::span< const Ev >( I ) , HK() , PN() ,
+				     HH() , mod::commute_all() ) == R ) );
+   mod::Pending< Events , HK , PN , HH , mod::commute_all > p;
+   for( const Ev & x : I )
+    p.push( x );
+   CHECK( p.size() == R.size() );
+   const auto t = p.take();
+   CHECK( ( std::vector< Ev >( t.begin() , t.end() ) == R ) );
+   CHECK( p.empty() );
+   }
+ for( std::size_t n : { 0 , 1 , 2 , 7 , 64 , 500 } )
+  for( int round = 0 ; round < 10 ; ++round ) {
+   const std::vector< NetEv > H = randomNet( g , n );
+   const std::span< const NetEv > B( H );
+   for( int all = 0 ; all < 2 ; ++all ) {
+    const auto one = [ & ]( auto compose , mod::Order o ) {
+     std::vector< NetEv > out;
+     if( all ) {
+      auto q = mod::pending< Net >( netKey , compose , mod::commute_all() );
+      q.on( B );
+      q.take( out , o );
+      }
+     else {
+      auto q = mod::pending< Net >( netKey , compose , mod::commute_listed() );
+      q.on( B );
+      q.take( out , o );
+      }
+     return( out );
+     };
+    const std::vector< NetEv > K =
+      all ? mod::coalesceByKey< Net >( B , netKey , netCompose ,
+				       mod::commute_all() )
+	  : mod::coalesceByKey< Net >( B , netKey , netCompose );
+    const std::vector< NetEv > KC2 =
+      all ? mod::coalesceByKey< Net >( B , netKey , NetChain() ,
+				       mod::commute_all() )
+	  : mod::coalesceByKey< Net >( B , netKey , NetChain() ,
+				       mod::commute_listed() );
+    CHECK( K == KC2 );
+    CHECK( one( netCompose , mod::Order::First ) == K );
+    CHECK( one( NetChain() , mod::Order::First ) == K );
+    CHECK( one( netCompose , mod::Order::Keys ) ==
+	   one( NetChain() , mod::Order::Keys ) );
+    }
+   }
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ NO ALLOCATION PER BATCH -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+using BulkIns = mod::BulkInserted< int >;
+using CountedEvents = mod::list< Ins , Era , As , BulkIns , mod::Rebuilt >;
+
+/// an observer of CountedEvents that counts the items it is told of
+struct Tally
+{
+ std::size_t n = 0;
+ void on( const Ins & ) { ++n; }
+ void on( const Era & ) noexcept { ++n; }
+ void on( const As & ) { ++n; }
+ void on( const BulkIns & e ) { n += e.hs.size(); }
+ };
+
+/// a structure that tells CountedEvents through a SubjectMember of the
+/// policy `Policy`
+template< class Policy >
+struct Counted
+{
+ using modifications = CountedEvents;
+ template< class... O >
+ explicit Counted( O &... o ) : s( o... ) { }
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , CountedEvents > s;
+ auto & subject( void ) { return( s.subject() ); }
+ };
+
+}  // end( namespace )
+
+// no allocation per batch in the steady state: 1000 batches of the same
+// shape (insertions, changes folded into them, erasures that cancel some,
+// two bulk insertions whose handles the batch copies) with one static and
+// one dynamic observer allocate nothing after the first, which leaves the
+// subject the memory of its flush; shrink() gives it back, and the next
+// batch takes it again and is delivered as before
+ADS_TEST( "mod-no-allocation" )
+{
+ Tally st , dy;
+ Counted< Both< Static< Tally > > > c( st );
+ c.subject().attach( dy );
+ std::vector< int > bulk( 16 );
+ for( std::size_t i = 0 ; i < bulk.size() ; ++i )
+  bulk[ i ] = int( i );
+ const auto one = [ & ]( void ) {
+  auto b = batch( c );
+  for( int h = 0 ; h < 8 ; ++h )
+   c.s.tell( Ins{ h , h , 0 } );
+  for( int h = 0 ; h < 8 ; ++h )
+   c.s.tell( As{ h , 0 , h + 1 } );
+  for( int h = 0 ; h < 4 ; ++h )
+   c.s.tell( Era{ h , h , h + 1 } );
+  c.s.tell( BulkIns{ std::span< const int >( bulk ) } );
+  c.s.tell( BulkIns{ std::span< const int >( bulk ).first( 8 ) } );
+  };
+ one();  // the memory of the flush, kept for the next batches
+ const std::size_t per = 4 + 16 + 8;
+ CHECK( ( st.n == per ) && ( dy.n == per ) );
+ news.store( 0 );
+ countNews.store( true );
+ for( int k = 1 ; k < 1000 ; ++k )
+  one();
+ countNews.store( false );
+ CHECK( news.load() == 0 );
+ CHECK( ( st.n == 1000 * per ) && ( dy.n == 1000 * per ) );
+ c.subject().shrink();
+ one();
+ CHECK( ( st.n == 1001 * per ) && ( dy.n == 1001 * per ) );
+ // the shrink of NoObservers and of a holder emptied
+ Counted< NoObservers > none;
+ none.subject().shrink();
+ auto p = mod::pending< Net >( netKey , netCompose );
+ p.push( NetEv( Raise{ 0 , 1 , 0 , 3 } ) );
+ CHECK( p.take().size() == 1 );
+ p.shrink();
+ CHECK( p.empty() );
  }
 
 /*--------------------------------------------------------------------------*/

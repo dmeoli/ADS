@@ -65,6 +65,7 @@ using ADS::epoch_clearable;
 using ADS::erasable;
 using ADS::event_set;
 using ADS::event_set_t;
+using ADS::filterable;
 using ADS::forwarding_query;
 using ADS::forwarding_query_tag;
 using ADS::in_arcs;
@@ -122,6 +123,7 @@ using ADS::Channel;
 using ADS::Dynamic;
 using ADS::DynamicTranslator;
 using ADS::EffectsPolicy;
+using ADS::FlatHashTable;
 using ADS::Keep;
 using ADS::NeumaierSum;
 using ADS::NoObservers;
@@ -135,6 +137,8 @@ using ADS::ReoptStats;
 using ADS::Shadow;
 using ADS::Static;
 using ADS::UndoLog;
+using ADS::Unheard;
+using ADS::as;
 using ADS::batch;
 using ADS::channel;
 using ADS::no_rebuild;
@@ -271,6 +275,10 @@ using ADS::hazard_pointer_obj_base;
 using ADS::make_hazard_pointer;
 using ADS::swap;
 
+// concurrent/Incumbent.h
+using ADS::Incumbent;
+using ADS::incumbent_kind;
+
 // concurrent/LockFreePriorityQueue.h
 using ADS::LockFreePriorityQueue;
 
@@ -307,8 +315,16 @@ using ADS::SPSCQueue;
 using ADS::SingleWriterFlatTable;
 
 // concurrent/StealablePriorityQueue.h
+using ADS::IdlePolicy;
 using ADS::StealablePriorityQueue;
 using ADS::StealingFrontier;
+
+// concurrent/WorkPool.h
+using ADS::BatchWorkPool;
+using ADS::ChoosingWorkPool;
+using ADS::SharedWorkPool;
+using ADS::WorkPool;
+using ADS::work_pool_bound_t;
 
 // concurrent/WorkStealingDeque.h
 using ADS::WorkStealingDeque;
@@ -336,9 +352,6 @@ using ADS::product128;
 
 // dictionary/FingerprintPerfectHash.h
 using ADS::FingerprintPerfectHash;
-
-// dictionary/FlatHashTable.h
-using ADS::FlatHashTable;
 
 // dictionary/MinimalPerfectHash.h
 using ADS::MinimalPerfectHash;
@@ -446,6 +459,8 @@ using ADS::octile;
 using ADS::readGridMap;
 
 // graph/Observable.h
+using ADS::ArcLowered;
+using ADS::ArcRaised;
 using ADS::EdgeDeleted;
 using ADS::EdgeInserted;
 using ADS::GraphEvent;
@@ -454,9 +469,11 @@ using ADS::GraphModifications;
 using ADS::GraphObserver;
 using ADS::NodeDeleted;
 using ADS::NodeInserted;
+using ADS::NodeKey;
 using ADS::NotifyFrom;
 using ADS::Observable;
 using ADS::ObservedGraph;
+using ADS::RebuildableGraphModifications;
 using ADS::WeightChanged;
 using ADS::coalesce;
 using ADS::endsOf;
@@ -728,6 +745,10 @@ using ADS::TableHeap;
 
 // priority/IndexedHeapPair.h
 using ADS::IndexedHeapPair;
+
+// priority/KeyShift.h
+using ADS::NoShift;
+using ADS::ShiftKeys;
 
 // priority/LinkedHeapPriorityQueue.h
 using ADS::LinkedHeapPriorityQueue;
@@ -1017,15 +1038,19 @@ namespace mod
 {
 
 // Modification.h
+using ADS::mod::Arc;
 using ADS::mod::Assigned;
 using ADS::mod::BulkErased;
 using ADS::mod::BulkInserted;
+using ADS::mod::Chain;
 using ADS::mod::Changed;
+using ADS::mod::ClassSummary;
 using ADS::mod::Cleared;
 using ADS::mod::Cost;
 using ADS::mod::Counts;
 using ADS::mod::Derived;
 using ADS::mod::Direct;
+using ADS::mod::EffectSummary;
 using ADS::mod::Erased;
 using ADS::mod::Group;
 using ADS::mod::Inner;
@@ -1034,10 +1059,14 @@ using ADS::mod::Key;
 using ADS::mod::KeyChanged;
 using ADS::mod::Link;
 using ADS::mod::Lower;
+using ADS::mod::Lowered;
+using ADS::mod::NoSummary;
+using ADS::mod::Observed;
 using ADS::mod::Order;
 using ADS::mod::Parent;
 using ADS::mod::Pending;
 using ADS::mod::Permuted;
+using ADS::mod::Raised;
 using ADS::mod::Rebuilt;
 using ADS::mod::Relocated;
 using ADS::mod::Replaced;
@@ -1052,23 +1081,34 @@ using ADS::mod::Upper;
 using ADS::mod::Value;
 using ADS::mod::Via;
 using ADS::mod::auditable;
+using ADS::mod::chain_composition;
 using ADS::mod::coalesceByKey;
 using ADS::mod::coalesce_traits;
+using ADS::mod::commute_all;
+using ADS::mod::commute_listed;
+using ADS::mod::commute_policy;
+using ADS::mod::commute_traits;
+using ADS::mod::commutes_v;
 using ADS::mod::concat_t;
 using ADS::mod::concern_of;
 using ADS::mod::contains_v;
 using ADS::mod::counted;
 using ADS::mod::derive;
+using ADS::mod::directed;
 using ADS::mod::effect;
+using ADS::mod::effects;
 using ADS::mod::effects_of;
 using ADS::mod::erasing_first;
 using ADS::mod::groups;
 using ADS::mod::index_v;
 using ADS::mod::indexed_v;
+using ADS::mod::inhibitable;
 using ADS::mod::inner_t;
 using ADS::mod::inner_v;
 using ADS::mod::inverse;
 using ADS::mod::invertible;
+using ADS::mod::key_attribute;
+using ADS::mod::key_attribute_t;
 using ADS::mod::lazy;
 using ADS::mod::link;
 using ADS::mod::list;
@@ -1080,6 +1120,7 @@ using ADS::mod::observes_span;
 using ADS::mod::origin;
 using ADS::mod::origin_t;
 using ADS::mod::pending;
+using ADS::mod::pending_summary;
 using ADS::mod::provenance_t;
 using ADS::mod::reduction_of;
 using ADS::mod::refuses;

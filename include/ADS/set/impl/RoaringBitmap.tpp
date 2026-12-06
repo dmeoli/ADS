@@ -1048,8 +1048,8 @@ inline bool BasicRoaringBitmap< E , P >::remove( std::uint32_t x )
     return( false );
    const Erased e{ x , x };
    f_sub.prepare( e );
-   f_sub.emit( e );  // before the removal
    f_e.remove( x );
+   f_sub.emit( e );
    f_sub.audit( *this );
    return( true );
    }
@@ -1088,7 +1088,10 @@ inline void BasicRoaringBitmap< E , P >::apply( const E & o )
       out = f_e.items();
       const BulkErased e{ std::span< const std::uint32_t >( out ) };
       f_sub.prepare( e );
-      f_sub.emit( e );  // before the removal
+      f_e.clear();
+      f_sub.emit( e );
+      f_sub.audit( *this );
+      return;
       }
     f_e.clear();
     f_sub.audit( *this );
@@ -1124,10 +1127,10 @@ inline void BasicRoaringBitmap< E , P >::apply( const E & o )
  if constexpr( Subject::template listened< BulkInserted > )
   if( ! in.empty() )
    f_sub.prepare( bi );
+ f_e.template combineWith< O >( o );
  if constexpr( Subject::template listened< BulkErased > )
   if( ! out.empty() )
-   f_sub.emit( be );  // before the removal
- f_e.template combineWith< O >( o );
+   f_sub.emit( be );
  if constexpr( Subject::template listened< BulkInserted > )
   if( ! in.empty() )
    f_sub.emit( bi );

@@ -3001,6 +3001,148 @@ ADS_TEST( "concurrent-flat-table-inserter" )
 				     std::monostate >::packed );
  }
 
+// the phases of the concurrent flat table under observers: the keys that
+// the sessions of 4 threads and insert() of the table insert, each by one
+// thread only, told by endPhase() as one BulkInserted that carries exactly
+// them, nothing before it and nothing by a second call; a second phase
+// with its keys alone; Cleared by clear(), which drops the keys of the
+// phase; no event with no observer attached (Dynamic) and none for an
+// observer that wants only Cleared; the event relayed to the observer of
+// an outer structure; with NoObservers no member and a session as large
+// as without observers
+ADS_TEST( "concurrent-flat-table-observers" )
+{
+ using U = std::uint64_t;
+ struct Keys
+ {
+  std::vector< U > keys;
+  int events = 0 , cleared = 0;
+  void on( const mod::BulkInserted< U > & e ) {
+   ++events;
+   keys.assign( e.hs.begin() , e.hs.end() );
+   std::sort( keys.begin() , keys.end() );
+   }
+  void on( const mod::Cleared & ) noexcept { ++cleared; }
+  };
+ struct OnlyCleared
+ {
+  int cleared = 0;
+  void on( const mod::Cleared & ) noexcept { ++cleared; }
+  };
+ using H = DefaultHash< U >;
+ using E = std::equal_to< U >;
+ // each key of [ from , from + n ) inserted by p threads, each trying all
+ // of them, half by a session and half by insert(), so that each key is
+ // inserted by one thread only
+ auto phase = []( auto & T , U from , U n , int p ) {
+  std::vector< std::thread > t;
+  for( int q = 0 ; q < p ; ++q )
+   t.emplace_back( [ & , q ] {
+    {
+     typename std::remove_reference_t< decltype( T ) >::Inserter in( T );
+     for( U i = 0 ; i < n ; ++i )
+      if( ( i + U( q ) ) % 2 == 0 )
+       in.insert( from + i , i );
+     }
+    for( U i = 0 ; i < n ; ++i )
+     T.insert( from + i , i );
+    } );
+  for( auto & x : t )
+   x.join();
+  };
+ auto range = []( U from , U n ) {
+  std::vector< U > r( n );
+  for( U i = 0 ; i < n ; ++i )
+   r[ i ] = from + i;
+  return( r );
+  };
+ const U N = ADS::test::scaled( U( 20000 ) , U( 2000 ) );
+ {
+  Keys o;
+  ConcurrentFlatTable< U , U , H , E , ZeroingClear , Static< Keys > > T( 0 ,
+									  H() ,
+								     E() , o );
+  static_assert( decltype( T )::told );
+  phase( T , 0 , N , 4 );  // the key 0 among them, kept apart
+  CHECK( o.events == 0 && T.size() == N && T.consistent() );
+  T.endPhase();
+  CHECK( o.events == 1 && o.keys == range( 0 , N ) );
+  T.endPhase();
+  CHECK( o.events == 1 );
+  phase( T , N , N , 4 );
+  phase( T , 0 , N , 2 );  // all there: nothing inserted
+  T.endPhase();
+  CHECK( o.events == 2 && o.keys == range( N , N ) );
+  {
+   decltype( T )::Inserter in( T );
+   CHECK( in.insert( 3 * N , 1 ) );
+   }
+  T.clear();
+  T.endPhase();
+  CHECK( o.cleared == 1 && o.events == 2 && T.empty() );
+  }
+ {
+  ConcurrentFlatTable< U , U , H , E , ZeroingClear , Dynamic<> > T;
+  phase( T , 0 , N , 4 );
+  T.endPhase();  // nobody attached: nothing kept, nothing told
+  Keys o;
+  const int id = T.attach( o );
+  T.endPhase();
+  CHECK( o.events == 0 );
+  phase( T , N , N , 4 );
+  T.endPhase();
+  CHECK( o.events == 1 && o.keys == range( N , N ) );
+  T.detach( id );
+  }
+ {
+  OnlyCleared o;
+  ConcurrentFlatTable< U , U , H , E , ZeroingClear ,
+		       Static< OnlyCleared > > T(
+    0 , H() , E() , o );
+  static_assert( ! decltype( T )::told );
+  phase( T , 0 , N , 2 );
+  T.endPhase();
+  T.clear();
+  CHECK( o.cleared == 1 );
+  }
+ {  // the table as the inner block of tag Bag of an outer subject
+  struct Bag
+  { };
+  struct Outer
+  {
+   std::vector< U > keys;
+   int events = 0;
+   void on( const mod::Inner< Bag , mod::BulkInserted< U > > & x ) {
+    ++events;
+    keys.assign( x.e.hs.begin() , x.e.hs.end() );
+    std::sort( keys.begin() , keys.end() );
+    }
+   };
+  using S = Static< Outer >::bind<
+    mod::inner_t< Bag , ConcurrentFlatTable< U , U >::modifications > >;
+  Outer o;
+  S s( o );
+  ConcurrentFlatTable< U , U , H , E , ZeroingClear , Relay< S , Bag > > T( 0 ,
+									    H() ,
+								      E() ,
+								      s );
+  static_assert( decltype( T )::told );
+  phase( T , 0 , N , 4 );
+  T.endPhase();
+  CHECK( o.events == 1 && o.keys == range( 0 , N ) );
+  }
+ {
+  using T = ConcurrentFlatTable< U , U >;
+  static_assert( ! T::told && std::is_empty_v< T::Subject > );
+  static_assert( sizeof( T::Inserter ) ==
+		 3 * sizeof( void * ) + sizeof( std::uint64_t ) );
+  T t;
+  phase( t , 0 , 100 , 2 );
+  t.endPhase();
+  CHECK( t.size() == 100 );
+  }
+ }
+
 // findKey() of the concurrent flat table: a set of pointers compared by
 // the objects, which one thread fills while 3 others look up pointers to
 // equal objects of their own, each getting nothing or the pointer held,
@@ -3656,6 +3798,24 @@ ADS_TEST( "concurrent-btree-map-observers" )
  using N = ConcurrentBTreeMap< int , int >;
  static_assert( N::Handle::Subject::none &&
 		std::is_move_constructible_v< N::Handle > );
+ // a handle of Dynamic<> moved: no observers, Rebuilt to those of the
+ // source, which tells nothing more
+ struct Count
+ {
+  int ins = 0 , reb = 0;
+  void on( const mod::Inserted< int , int , int > & ) { ++ins; }
+  void on( const mod::Rebuilt & ) noexcept { ++reb; }
+  };
+ using D = ConcurrentBTreeMap< int , int , std::less< int > , 64 ,
+			       FraserEpochs< 64 > , Dynamic<> >;
+ static_assert( std::is_move_constructible_v< D::Handle > );
+ D U;
+ Count c;
+ auto g = U.handle();
+ g.attach( c );
+ CHECK( g.insert( 1 , 1 ) && ( c.ins == 1 ) );
+ auto g2 = std::move( g );
+ CHECK( ( c.reb == 1 ) && g2.insert( 2 , 2 ) && ( c.ins == 1 ) );
  }
 
 /// an operation of a history of the map: an insertion, an erasure, a

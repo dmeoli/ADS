@@ -264,9 +264,9 @@ struct ArrayLog
 {
  std::vector< mod::variant_t< Arr::modifications > > ev;
  int groups = 0;
- void on( const Arr::Assign & e ) { ev.emplace_back( e ); }
- void on( const Arr::Insert & e ) { ev.emplace_back( e ); }
- void on( const Arr::Erase & e ) noexcept {
+ void on( const Arr::Assigned & e ) { ev.emplace_back( e ); }
+ void on( const Arr::Inserted & e ) { ev.emplace_back( e ); }
+ void on( const Arr::Erased & e ) noexcept {
   try {
    ev.emplace_back( e );
    }
@@ -298,15 +298,15 @@ struct ScratchPrefix
  std::vector< long long > a;
  const std::vector< long long > * src = nullptr;
  bool stale = false;
- void on( const Arr::Assign & e ) {
+ void on( const Arr::Assigned & e ) {
   if( ! stale )
    a[ e.h ] = e.to;
   }
- void on( const Arr::Insert & e ) {
+ void on( const Arr::Inserted & e ) {
   if( ! stale )
    a.push_back( e.value );
   }
- void on( const Arr::Erase & ) noexcept {
+ void on( const Arr::Erased & ) noexcept {
   if( ! stale )
    a.pop_back();
   }
@@ -437,8 +437,8 @@ ADS_TEST( "emit-heap-relocated" )
 
 ADS_TEST( "emit-heap-batch" )
 {
- // the erasure told before the removal, then a batch coalesced
- struct Before
+ // the erasure told after the removal, then a batch coalesced
+ struct After
  {
   const IndexedDaryHeap< int , 4 , Dynamic<> > * h = nullptr;
   int seen = 0 , present = 0 , changes = 0 , inserts = 0 , groups = 0;
@@ -452,14 +452,14 @@ ADS_TEST( "emit-heap-batch" )
   void group_end( void ) { }
   };
  IndexedDaryHeap< int , 4 , Dynamic<> > h( 8 );
- Before b;
+ After b;
  b.h = &h;
  h.attach( b );
  h.push( 1 , 10 );
  h.push( 2 , 20 );
  h.push( 3 , 30 );
  h.erase( 2 );
- CHECK( ( b.seen == 1 ) && ( b.present == 1 ) && ( b.inserts == 3 ) );
+ CHECK( ( b.seen == 1 ) && ( b.present == 0 ) && ( b.inserts == 3 ) );
  {
   auto t = batch( h );
   h.decrease( 3 , 5 );  // a change then an erasure: the
@@ -513,9 +513,9 @@ ADS_TEST( "emit-working-set-heap" )
   const auto b = h2.pop();
   CHECK( ( a.id == b.id ) && ( a.key == b.key ) );
   }
- // attached at run time; the erasure told before the removal, a batch
+ // attached at run time; the erasure told after the removal, a batch
  // coalesced, and a mute that sends Rebuilt only
- struct Before
+ struct After
  {
   const WorkingSetHeap< int , Dynamic<> > * h = nullptr;
   int seen = 0 , present = 0 , changes = 0 , inserts = 0 , rebuilt = 0;
@@ -533,14 +533,14 @@ ADS_TEST( "emit-working-set-heap" )
  heapRun( d , n , 5 , 3000 , [ & ] { CHECK( k3.audit( d ) ); } );
  d.reset( n );
  CHECK( k3.audit( d ) );
- Before b;
+ After b;
  b.h = &d;
  const int id = d.attach( b );
  d.push( 1 , 10 );
  d.push( 2 , 20 );
  d.push( 3 , 30 );
  d.erase( 2 );
- CHECK( ( b.seen == 1 ) && ( b.present == 1 ) && ( b.inserts == 3 ) );
+ CHECK( ( b.seen == 1 ) && ( b.present == 0 ) && ( b.inserts == 3 ) );
  {
   auto t = batch( d );
   d.decrease( 3 , 5 );  // a change then an erasure
@@ -810,12 +810,13 @@ ADS_TEST( "emit-array" )
  const std::vector< long long > v{ 1 , 2 , 3 };
  a.assign( v.begin() , v.end() );
  CHECK( L.ev.size() == 6 );
- CHECK( ( std::get< Arr::Assign >( L.ev[ 0 ] ) == Arr::Assign{ 2 , 1 , 5 } ) &&
-	( std::get< Arr::Assign >( L.ev[ 1 ] ) == Arr::Assign{ 2 , 5 , 8 } ) &&
-	( std::get< Arr::Insert >( L.ev[ 2 ] ) == Arr::Insert{ 4 , 4 , 9 } ) &&
-	( std::get< Arr::Erase >( L.ev[ 3 ] ) == Arr::Erase{ 4 , 4 , 9 } ) &&
-	std::holds_alternative< mod::Cleared >( L.ev[ 4 ] ) &&
-	std::holds_alternative< mod::Rebuilt >( L.ev[ 5 ] ) );
+ CHECK(
+   ( std::get< Arr::Assigned >( L.ev[ 0 ] ) == Arr::Assigned{ 2 , 1 , 5 } ) &&
+   ( std::get< Arr::Assigned >( L.ev[ 1 ] ) == Arr::Assigned{ 2 , 5 , 8 } ) &&
+   ( std::get< Arr::Inserted >( L.ev[ 2 ] ) == Arr::Inserted{ 4 , 4 , 9 } ) &&
+   ( std::get< Arr::Erased >( L.ev[ 3 ] ) == Arr::Erased{ 4 , 4 , 9 } ) &&
+   std::holds_alternative< mod::Cleared >( L.ev[ 4 ] ) &&
+   std::holds_alternative< mod::Rebuilt >( L.ev[ 5 ] ) );
  CHECK( ( a.size() == 3 ) && ( a[ 2 ] == 3 ) );
  // a batch: the net effect per index
  L.ev.clear();
@@ -835,10 +836,10 @@ ADS_TEST( "emit-array" )
  CHECK( L.ev.size() == 2 );
  bool c0 = false , e2 = false;
  for( const auto & e : L.ev ) {
-  if( const auto * x = std::get_if< Arr::Assign >( &e ) )
-   c0 = ( *x == Arr::Assign{ 0 , 1 , 8 } );
-  if( const auto * x = std::get_if< Arr::Erase >( &e ) )
-   e2 = ( *x == Arr::Erase{ 2 , 2 , 3 } );
+  if( const auto * x = std::get_if< Arr::Assigned >( &e ) )
+   c0 = ( *x == Arr::Assigned{ 0 , 1 , 8 } );
+  if( const auto * x = std::get_if< Arr::Erased >( &e ) )
+   e2 = ( *x == Arr::Erased{ 2 , 2 , 3 } );
   }
  CHECK( c0 && e2 );
  CHECK( ( a.size() == 2 ) && ( a[ 0 ] == 8 ) && ( a[ 1 ] == 2 ) );
@@ -973,8 +974,21 @@ ADS_TEST( "fenwick" )
 
 ADS_TEST( "fenwick-observer" )
 {
- // a static observer, given its array after the construction
+ // the events of the observer and of the array, with the names of the
+ // other emitters
  using FO = FenwickObserver< SumOf< long long > >;
+ static_assert( std::is_same_v< FO::Assigned , Arr::Assigned > &&
+		std::is_same_v< FO::Inserted , Arr::Inserted > &&
+		std::is_same_v< FO::Erased , Arr::Erased > );
+ static_assert(
+   std::is_same_v<
+     Arr::modifications ,
+     mod::list< mod::Assigned< std::size_t , long long > ,
+		mod::Inserted< std::size_t , std::size_t , long long > ,
+		mod::Erased< std::size_t , std::size_t , long long > ,
+		mod::BulkErased< std::size_t > , mod::Cleared ,
+		mod::Rebuilt > > );
+ // a static observer, given its array after the construction
  FO s;
  ObservableArray< long long , Static< FO > > b( 10 , 1 , s );
  s.rebuild( b );

@@ -863,14 +863,23 @@
  of a weight from \f$ w_0 \f$ to \f$ w_1 \f$, which it sends to the
  <em>observers</em> attached to it, each of them with a mask \f$ M_o \f$ of
  the kinds of event that it wants (the pattern Observer of Gamma, Helm,
- Johnson and Vlissides). With \f$ M = \bigcup_o M_o \f$ the union of the
- masks, a change of kind \f$ k \notin M \f$ builds no event at all, and costs
- what it costs on the graph plus one test; a change that is listened to costs
- \f$ O( 1 ) \f$ per observer that wants it. The changes made inside a
- <em>batch</em> are collected instead of being sent, and the closing of the
- batch replaces those on each edge by their net effect: with \f$ s_0 \f$ the
- state of the edge before its first event and \f$ s_1 \f$ the state after its
- last one, both either \f$ \bot \f$ (absent) or a weight,
+ Johnson and Vlissides); the graph classes of the library (`ArrayGraph`,
+ `StaticGraph`, `ListGraph`) send the same events themselves, through a
+ subject policy of their own. The events are those of every structure of
+ \ref theory_ADS_modifications, with the node or the arc \f$ ( u , v ) \f$
+ as the handle and the weight as the key of an arc: \f$ \mathrm{Inserted}
+ \f$ and \f$ \mathrm{Erased} \f$ of a node or of an arc, and
+ \f$ \mathrm{Changed}_{\mathrm{Cost}} \f$ of an arc (`WeightChanged`). With
+ \f$ M = \bigcup_o M_o \f$ the union of the masks, a change of kind
+ \f$ k \notin M \f$ builds no event at all, and costs what it costs on the
+ graph plus one test; a change that is listened to costs \f$ O( 1 ) \f$ per
+ observer that wants it. The changes made inside a <em>batch</em> are
+ collected instead of being sent, and the closing of the batch replaces them
+ by their net effect, by the rule (8) of \ref theory_ADS_modifications
+ keyed by the node or by the arc of each event. On an edge, with
+ \f$ s_0 \f$ its state before its first event and \f$ s_1 \f$ its state
+ after its last one, both either \f$ \bot \f$ (absent) or a weight, that
+ rule gives
  \f[
    ( s_0 , s_1 ) \mapsto \left\{ \begin{array}{ll}
      \emptyset & \text{if } s_0 = s_1 , \cr
@@ -879,51 +888,73 @@
      \mathrm{WeightChanged}( s_0 , s_1 ) & \text{otherwise} ,
    \end{array} \right. \tag{8}
  \f]
- the weights compared by `==` when their type has it (never equal otherwise),
- and a node both inserted and deleted within the batch vanishes with all its
- edges. The batch is sent as one span, made of the nodes inserted, then of the
- net events of the edges in the order of their first event, then of the nodes
- deleted.
+ the weights compared by `==` when their type has it (never equal
+ otherwise), and a node both inserted and deleted within the batch vanishes,
+ together with its edges, whose deletions come before its own. The batch is
+ sent as one span, made of the net events in the order of their first
+ events.
 
  <em>Lemma 12 (coalescing).</em> Let \f$ B \f$ be the sequence of the events
- of a batch on a graph \f$ G \f$, and \f$ C \f$ the sequence that (8) gives.
- The graph obtained by replaying \f$ C \f$ on \f$ G \f$ is the one obtained by
- replaying \f$ B \f$, and \f$ |C| \le |B| \f$.
+ of a batch on a graph \f$ G \f$, and \f$ C \f$ its net effect by the rule
+ (8) of \ref theory_ADS_modifications keyed by the nodes and by the arcs.
+ The net event of each edge in \f$ C \f$ is the event (8) above, replaying
+ \f$ C \f$ on \f$ G \f$ gives the graph that replaying \f$ B \f$ gives, each
+ edge of \f$ C \f$ comes after the insertion of its ends and before their
+ deletions, and \f$ |C| \le |B| \f$.
 
- Indeed, the state of an edge after \f$ B \f$ depends on its last event only,
- and (8) gives an event that leads from \f$ s_0 \f$ to \f$ s_1 \f$, or none if
- the two are equal; the nodes inserted come first, so that every edge of
- \f$ C \f$ finds its ends, and the nodes deleted come last, after the
- deletions of their edges, which the wrapper sends before the deletion of a
- node. Each event of \f$ C \f$ stands for at least one of \f$ B \f$; a hash
- table on the edges builds \f$ C \f$ in \f$ O( |B| ) \f$ expected time
- (`coalesce()`), and an observer whose mask lacks some kinds of \f$ C \f$ gets
- a filtered copy, in \f$ O( |C| ) \f$.
+ Indeed, an edge is a handle whose key is its weight (`mod::key_attribute`
+ of the arc is \f$ \mathrm{Cost} \f$), and the rules of
+ \ref theory_ADS_modifications compose its events into the one that leads
+ from \f$ s_0 \f$ to \f$ s_1 \f$, i.e., (8) above: an insertion and a
+ deletion cancel, a deletion and an insertion become a change of the cost,
+ and two changes compose, or vanish when the cost returns to its value.
+ Since the names of the nodes are not reused, a node inserted and deleted
+ in the batch has no edge before it, and the edges of the node, deleted
+ before it by the graph, cancel with their insertions. Lemma 1 of
+ \ref theory_ADS_modifications gives the graph after \f$ C \f$ and
+ \f$ |C| \le |B| \f$, since the events of the nodes and of the arcs are all
+ events of items, which commute when their handles differ. Finally,
+ \f$ C \f$ follows the first events of the handles: the first event of an
+ edge comes after the insertion of its ends in \f$ B \f$, and the deletion
+ of a node is the first event of that node, after the events of its edges.
+ A hash table on the handles builds \f$ C \f$ in \f$ O( |B| ) \f$ expected
+ time (`coalesce()`), and an observer whose mask lacks some kinds of
+ \f$ C \f$ gets a filtered copy, in \f$ O( |C| ) \f$.
 
  An observer of `Reoptimization.h` keeps the solution of a problem on the
  graph together with a <em>certificate</em> of its optimality, i.e., data that
  prove the solution optimal by conditions that each touch a single edge. It
  queues the events and works at the next query (the lazy flush): the queue
- \f$ Q \f$ is first coalesced by (8) into \f$ P \f$, and if
+ is a `mod::Pending` keyed by the node and by the arc, which consolidates
+ each event as it arrives by the same rule, so that at the query it holds
+ the net events \f$ P \f$ of the events \f$ Q \f$ received since the last
+ one, and keeps the union of their effects and their counts by effect for
+ the recompute policy. If the policy says so (by default
  \f$ |P| > \rho \max( m , 1 ) \f$, \f$ \rho \f$ the ratio of
- `setRecomputeRatio()` (\f$ 1 / 4 \f$ by default), the solution is computed
- from scratch, since a repair that touches a large part of the graph costs as
- much and is slower by a constant. Otherwise each event of \f$ P \f$ is tested
- against the certificate of the previous solution and found
+ `setRecomputeRatio()`, \f$ 1 / 4 \f$ by default), the solution is computed
+ from scratch, since a repair that touches a large part of the graph costs
+ as much and is slower by a constant. Otherwise each event of \f$ P \f$ is
+ tested against the certificate of the previous solution and found
  <em>harmless</em>, <em>repairable</em> or <em>fatal</em>; the outcome of the
  query (`outcome()`) is then from scratch (0) if one event is fatal, by a
  repair (1) if one is repairable, and by the certificate (2) if all are
  harmless, in which case nothing is computed.
 
  <em>Lemma 13 (the batch test).</em> If each condition of the certificate
- involves the weight of a single edge, and each event of \f$ P \f$ is tested
- on the certificate of the solution before \f$ P \f$, then the events of
- \f$ P \f$ found harmless leave the solution optimal all together.
+ involves the weight of a single edge, and each event of \f$ P \f$, the net
+ events that the queue holds at a query, is tested on the certificate of the
+ solution before \f$ P \f$, then the events of \f$ P \f$ found harmless leave
+ the solution optimal all together.
 
- Indeed, the events of \f$ P \f$ are on distinct edges by Lemma 12, so that
- each condition of the certificate is touched by at most one of them, and a
- harmless event keeps true the conditions that it touches; the conditions
- that no event touches stay as they were.
+ Indeed, the queue consolidated online gives the net effect that Lemma 12
+ gives on the whole of \f$ Q \f$, since `Pending` folds the rule of the
+ batches event by event, and the events of a graph, all of items, meet no
+ barrier (they commute when their handles differ); hence the events of
+ \f$ P \f$ are
+ on distinct edges and nodes, so that each condition of the certificate is
+ touched by at most one of them, and a harmless event keeps true the
+ conditions that it touches. The conditions that no event touches stay as
+ they were.
 
  For the shortest paths from \f$ r \f$ (`ShortestPathsObserver`) the
  certificate is the tree \f$ T \f$ with the distances \f$ d \f$, i.e., the
@@ -1159,7 +1190,14 @@
  \f$ w > \alpha \ell \f$ (or more than \f$ \beta > 0 \f$ extractions of
  one node beyond its first, for the shortest paths) to the second, with
  \f$ \rho = 1 / 4 \f$, \f$ \alpha = 1 / 2 \f$ and \f$ \beta = 0 \f$
- (off); the forest sets \f$ \alpha = 1 \f$ in its own object. The calls
+ (off); the forest sets \f$ \alpha = 1 \f$ in its own object, with
+ `RatioPolicy` as with `EffectsPolicy< RatioPolicy >`, which decides at the
+ close of a batch by the union of the effects of its events (from scratch
+ when one of them is not among the effects that the observer repairs) and
+ otherwise as `RatioPolicy`. At a query the statistics given to
+ `scratch()` also hold the union of the effects of the events queued and
+ their counts by effect, which the queue keeps as they arrive, so that a
+ policy may decide by them too. The calls
  are the following: the shortest paths ask `abandon()` with
  \f$ w = |A| \f$, the subtrees lost of Lemma 14, against \f$ \ell = n \f$,
  the nodes that a computation from scratch settles at most, when \f$ A \f$
@@ -1204,27 +1242,31 @@
  <em>Lemma 17 (the fallback).</em> At any query of an observer, and at
  any point of its repair, computing the solution from scratch in place of
  the repair gives an optimal solution of the graph of now, whatever the
- policy answered, and also after a `Rebuilt` that made it drop its queue.
+ policy answered, and also after a `Rebuilt` (sent by a graph of the
+ library after an assignment or a load, or by the subject at the close of a
+ batch when the policy asks it), after which the observer takes no event
+ and drops its queue at the next query.
 
  Indeed, a computation from scratch reads only the graph, or a copy of it
- brought up to date by the events of the query before the computation,
- and it overwrites every part of the state that the repair may have
- touched. The shortest paths compute the tree by the algorithm of the
- book on the graph, and rebuild the lists of the children of \f$ T \f$
- and the marks of \f$ A \f$ (the counts of the extractions are reset by
- the repair before it returns, and the lists of the entering edges are
- dropped, to be built again at their next use). The forest computes
- Kruskal on its copy of the edges, to which the loop of the query has
- applied every event of \f$ P \f$ before the computation, or, after
- `Rebuilt`, on a copy made again from the graph. The maximum flow builds
- its network again from the graph. The assignment computes from the costs,
- into which the events of \f$ P \f$ were written, or, after `Rebuilt`,
- every row read again from the graph. The solution is then optimal by the
- correctness of the algorithm of the book, and the certificate of the
- next query is the one of that solution. A policy can therefore only make
- an observer slower or faster, never wrong: the price of a bad answer is
- a computation from scratch where a repair would have cost less, or the
- reverse.
+ brought up to date by the net events \f$ P \f$ of the query before the
+ computation, and it overwrites every part of the state that the repair may
+ have touched; after `Rebuilt` no event of the queue is applied (those before
+ it are dropped, those after it are not queued), and the copies are read again
+ from the graph. The shortest paths compute the tree by the algorithm of the
+ book on the graph, and rebuild the lists of the children of \f$ T \f$ and the
+ marks of \f$ A \f$ (the counts of the extractions are reset by the repair
+ before it returns, and the lists of the entering edges are dropped, to be
+ built again at their next use). The forest computes Kruskal on its copy of the
+ edges, to which the loop of the query has applied every event of \f$ P \f$
+ before the computation, or, after `Rebuilt`, on a copy made again from the
+ graph. The maximum flow builds its network again from the graph. The
+ assignment computes from the costs, into which the events of \f$ P \f$ were
+ written, or, after `Rebuilt`, every row read again from the graph. The
+ solution is then optimal by the correctness of the algorithm of the book, and
+ the certificate of the next query is the one of that solution. A policy can
+ therefore only make an observer slower or faster, never wrong: the price of a
+ bad answer is a computation from scratch where a repair would have cost less,
+ or the reverse.
 
  The total weight of the forest is kept by additions and subtractions as
  the weights of its edges change, and on floating weights it drifts: a

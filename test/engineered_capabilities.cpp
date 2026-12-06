@@ -329,7 +329,7 @@ static_assert(
   std::same_as< std::remove_cvref_t<
 		  decltype( query_v< ListGraph< int > ,
 				     event_set_t > ) >::type ,
-		mod::list<> > );
+		RebuildableGraphModifications< int > > );
 // met by Shadow: both must have them, the worse of the times
 static_assert( query_v< Shadow< Edgy , Ranked > , stable_references_t > );
 static_assert( ! query_v< Shadow< Edgy , Every > , stable_references_t > );

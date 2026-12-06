@@ -41,7 +41,8 @@ void visitKind( std::size_t k , F && f )
 template< class L , class Var >
 void byRole( std::span< const Var > C , std::vector< Var > & out )
 {
- // 0 an erasure, 1 a change, 2 an insertion, 3 a global event (a boundary)
+ // 0 an erasure, 1 a change, 2 an insertion, 3 a global event (a boundary);
+ // a run also ends before an event that does not commute with one in it
  auto rank = []( const Var & x ) {
   return( std::visit(
     []( const auto & e ) {
@@ -62,8 +63,10 @@ void byRole( std::span< const Var > C , std::vector< Var > & out )
    continue;
    }
   std::size_t j = i;
-  while( ( j < C.size() ) && ( rank( C[ j ] ) != 3 ) )
-   ++j;
+  std::uint64_t kinds = 0;  // the kinds of the run
+  while( ( j < C.size() ) && ( rank( C[ j ] ) != 3 ) &&
+	 ( ( noncommuting< L >[ C[ j ].index() ] & kinds ) == 0 ) )
+   kinds |= std::uint64_t( 1 ) << C[ j++ ].index();
   for( int r = 0 ; r < 3 ; ++r )
    for( std::size_t k = i ; k < j ; ++k )
     if( rank( C[ k ] ) == r )
@@ -255,80 +258,120 @@ bool Slots< L , Obs >::audit( [[maybe_unused]] const S & x ) const
 {
  if constexpr( std::is_same_v< S , Obs > ) {
   for( const auto & s : f_s )
-   if( s.o && s.audit && ! s.audit( s.o , &x ) )
-    return( false );
+   if( s.o && ( s.as == 0 ) && s.audit && ! s.audit( s.o , &x ) )
+    return( false );  // one kept from hearing is behind on purpose
   }
  return( true );
  }
 
 template< class L , class Obs >
-void Slots< L , Obs >::deliverGroup( std::span< const Var > C0 ,
-				    std::uint64_t kinds , const Group & g ,
-				    std::vector< Var > & tmp )
+void Slots< L , Obs >::inhibit( int id , bool on )
 {
- bool gone = false;
- std::vector< Var > ord;  // the erasures first, made once if asked
- for( std::size_t i = 0 ; i < f_s.size() ; ++i ) {
-  Slot & s = f_s[ i ];
-  std::span< const Var > C = C0;
-  if( s.byRole ) {
-   if( ord.empty() )
-    byRole< L >( C0 , ord );
-   C = std::span< const Var >( ord );
+ Slot & s = f_s[ std::size_t( id ) ];
+ if( on ) {
+  if( s.as++ == 0 ) {
+   s.held = s.mask;
+   s.mask = 0;
+   ++f_kept;
    }
-  const std::uint64_t m = s.mask;
-  if( ( s.o == nullptr ) || ( ( m & kinds ) == 0 ) )
-   continue;
+  }
+ else {
+  ADS_PRE( s.as > 0 );
+  if( --s.as == 0 ) {
+   s.mask = s.held;
+   --f_kept;
+   }
+  }
+ remask();
+ }
+
+template< class L , class Obs >
+bool Slots< L , Obs >::groupSlot( Slot & s , std::uint64_t m ,
+				 std::span< const Var > C0 ,
+				 std::vector< Var > & ord ,
+				 std::uint64_t kinds ,
+				 const Group & g , std::vector< Var > & tmp )
+{
+ std::span< const Var > C = C0;
+ if( s.byRole ) {
+  if( ord.empty() )
+   byRole< L >( C0 , ord );
+  C = std::span< const Var >( ord );
+  }
+ if( ( s.o == nullptr ) || ( ( m & kinds ) == 0 ) )
+  return( false );
+ if constexpr( ADS_CONTRACTS >= 3 )
+  ++s.counts.groups;
+ if( s.early && s.early( s.o , eventsFor( C , m , ( kinds & ~m ) == 0 ) ,
+			 g ) ) {
   if constexpr( ADS_CONTRACTS >= 3 )
-   ++s.counts.groups;
-  if( s.early && s.early( s.o , eventsFor( C , m , ( kinds & ~m ) == 0 ) ,
-			  g ) ) {
-   if constexpr( ADS_CONTRACTS >= 3 )
-    ++s.counts.rebuilds;  // Rebuilt instead of the events
-   bool ends = true;
-   if( s.begin )
-    ends = beginGroup( s.o , s.end , [ & ]( void ) { s.begin( s.o , g ); } );
-   s.rebuilt( s.o );
-   if( s.end && ends )
-    s.end( s.o );
-   continue;
-   }
+   ++s.counts.rebuilds;  // Rebuilt instead of the events
   bool ends = true;
   if( s.begin )
    ends = beginGroup( s.o , s.end , [ & ]( void ) { s.begin( s.o , g ); } );
-  bool leave = false;
-  if( s.all ) {
-   if( ( kinds & ~m ) == 0 )
-    s.all( s.o , C );
-   else {
-    tmp.clear();
-    for( const auto & e : C )
-     if( ( m >> e.index() ) & 1u )
-      tmp.push_back( e );
-    s.all( s.o , std::span< const Var >( tmp ) );
-    }
-   }
-  else {
-   std::size_t a = 0;
-   while( a < C.size() ) {
-    const std::size_t k = C[ a ].index();
-    std::size_t b = a + 1;
-    while( ( b < C.size() ) && ( C[ b ].index() == k ) )
-     ++b;
-    if( ( ( m >> k ) & 1u ) && s.run[ k ] )
-     leave = s.run[ k ]( s.o , C.subspan( a , b - a ) ) || leave;
-    a = b;
-    }
-   }
+  s.rebuilt( s.o );
   if( s.end && ends )
    s.end( s.o );
-  if( leave ) {
-   s.o = nullptr;
-   gone = true;
+  return( false );
+  }
+ bool ends = true;
+ if( s.begin )
+  ends = beginGroup( s.o , s.end , [ & ]( void ) { s.begin( s.o , g ); } );
+ bool leave = false;
+ if( s.all ) {
+  if( ( kinds & ~m ) == 0 )
+   s.all( s.o , C );
+  else {
+   tmp.clear();
+   for( const auto & e : C )
+    if( ( m >> e.index() ) & 1u )
+     tmp.push_back( e );
+   s.all( s.o , std::span< const Var >( tmp ) );
    }
   }
+ else {
+  std::size_t a = 0;
+  while( a < C.size() ) {
+   const std::size_t k = C[ a ].index();
+   std::size_t b = a + 1;
+   while( ( b < C.size() ) && ( C[ b ].index() == k ) )
+    ++b;
+   if( ( ( m >> k ) & 1u ) && s.run[ k ] )
+    leave = s.run[ k ]( s.o , C.subspan( a , b - a ) ) || leave;
+   a = b;
+   }
+  }
+ if( s.end && ends )
+  s.end( s.o );
+ if( leave )
+  s.o = nullptr;
+ return( leave );
+ }
+
+template< class L , class Obs >
+void Slots< L , Obs >::deliverGroup( std::span< const Var > C0 ,
+				    std::uint64_t kinds , const Group & g ,
+				    std::vector< Var > & tmp ,
+				    std::vector< Var > & ord )
+{
+ bool gone = false;
+ ord.clear();  // the erasures first, made once if asked
+ for( std::size_t i = 0 ; i < f_s.size() ; ++i )
+  gone = groupSlot( f_s[ i ] , f_s[ i ].mask , C0 , ord , kinds , g ,
+		    tmp ) || gone;
  if( gone )
   remask();
+ }
+
+template< class L , class Obs >
+void Slots< L , Obs >::deliverGroupTo( int id , std::span< const Var > C ,
+				      std::uint64_t kinds , const Group & g ,
+				      std::vector< Var > & tmp )
+{
+ Slot & s = f_s[ std::size_t( id ) ];
+ std::vector< Var > ord;
+ if( groupSlot( s , wantedOf( id ) , C , ord , kinds , g , tmp ) )
+  remask();  // it left; its guards give back a mask that nobody reads
  }
 
 /*--------------------------------------------------------------------------*/
@@ -369,8 +412,9 @@ void BlockSlots< L >::deliverGroup( std::span< const variant_t< L > > C ,
        C[ k ] );
     Group h = g;
     h.size = X.size();
-    std::vector< V > tmp;
-    it->second.deliverGroup( std::span< const V >( X ) , kinds , h , tmp );
+    std::vector< V > tmp , ord;
+    it->second.deliverGroup( std::span< const V >( X ) , kinds , h , tmp ,
+			     ord );
     } );
   i = j;
   }
@@ -395,6 +439,7 @@ void Subject< L , Obs , St , Dy >::emit( const E & e , U && undo )
  if( ! live< E >() )
   return;
  ++f_rev[ index_v< E , L > ];
+ ++f_ver;
  Trail t , u;  // u for the observers of the blocks
  try {
   f_st.template deliver< E , true >( e , t );
@@ -431,15 +476,11 @@ void Subject< L , Obs , St , Dy >::emit( const E & e , U && undo )
   }
  }
 
-/// the effects of the event \f$ e \f$: its direction, when it has one,
-/// its static mask otherwise
+/// the effects of the event \f$ e \f$ [see `mod::effects()`]
 template< class E >
 unsigned effectsOf( const E & e )
 {
- if constexpr( requires { e.direction(); } )
-  return( e.direction() );
- else
-  return( effects_of< E > );
+ return( mod::effects( e ) );
  }
 
 /// the union of the effects of the events \f$ C \f$ and their counts per
@@ -458,30 +499,44 @@ void summarize( std::span< const Var > C , Group & g )
   }
  }
 
-/// the event \f$ e \f$ whose spans (of a bulk event or of a permutation,
-/// also inside the event of an inner block) point to copies kept in
-/// \f$ \mathit{keep} \f$, so that the caller may reuse its arrays
-template< class E >
-E owned( const E & e , std::vector< std::shared_ptr< const void > > & keep )
+/// a copy of the span \f$ s \f$ of handles that a batch keeps: in the
+/// arena \f$ a \f$ when the handles are trivially copyable, in a vector
+/// held by \f$ \mathit{keep} \f$ otherwise
+template< class H >
+std::span< const H >
+ownedSpan( std::span< const H > s ,
+	   std::vector< std::shared_ptr< const void > > & keep ,
+	   BulkArena & a )
 {
- if constexpr( inner_v< E > )
-  return( E{ owned( e.e , keep ) , e.at } );
- else if constexpr( ( role_of< E > == Role::BulkInsert ) ||
-		    ( role_of< E > == Role::BulkErase ) ) {
-  using H = typename decltype( e.hs )::value_type;
-  auto c =
-    std::make_shared< const std::vector< H > >( e.hs.begin() , e.hs.end() );
-  E x{ std::span< const H >( *c ) };
+ if constexpr( std::is_trivially_copyable_v< H > &&
+	       std::is_trivially_destructible_v< H > )
+  return( a.copy( s ) );
+ else {
+  auto c = std::make_shared< const std::vector< H > >( s.begin() , s.end() );
+  const std::span< const H > x( *c );
   keep.push_back( std::move( c ) );
   return( x );
   }
+ }
+
+/// the event \f$ e \f$ whose spans (of a bulk event or of a permutation,
+/// also inside the event of an inner block) point to copies kept in the
+/// arena \f$ a \f$ or in \f$ \mathit{keep} \f$ [see `ownedSpan()`], so
+/// that the caller may reuse its arrays
+template< class E >
+E owned( const E & e , std::vector< std::shared_ptr< const void > > & keep ,
+	 BulkArena & a )
+{
+ if constexpr( inner_v< E > )
+  return( E{ owned( e.e , keep , a ) , e.at } );
+ else if constexpr( ( role_of< E > == Role::BulkInsert ) ||
+		    ( role_of< E > == Role::BulkErase ) ) {
+  using H = typename decltype( e.hs )::value_type;
+  return( E{ ownedSpan( std::span< const H >( e.hs ) , keep , a ) } );
+  }
  else if constexpr( role_of< E > == Role::Permute ) {
   using H = typename decltype( e.old_of_new )::value_type;
-  auto c = std::make_shared< const std::vector< H > >( e.old_of_new.begin() ,
-						       e.old_of_new.end() );
-  E x{ std::span< const H >( *c ) };
-  keep.push_back( std::move( c ) );
-  return( x );
+  return( E{ ownedSpan( std::span< const H >( e.old_of_new ) , keep , a ) } );
   }
  else
   return( e );
@@ -493,7 +548,12 @@ void Subject< L , Obs , St , Dy >::defer( const E & e )
 {
  if( f_quiet > 0 )
   return;
- f_buf.emplace_back( owned( e , f_keep ) );
+ f_buf.emplace_back( owned( e , f_keep , f_arena ) );
+ if constexpr( inhibits )
+  if( ( f_kept.cur != 0 ) || ! f_kept.tag.empty() ) {
+   f_kept.tag.resize( f_buf.size() - 1 , 0 );
+   f_kept.tag.push_back( f_kept.cur );
+   }
  }
 
 template< class L , class Obs , class St , class Dy >
@@ -513,9 +573,14 @@ void Subject< L , Obs , St , Dy >::discard( std::size_t m )
  ADS_PRE( f_depth > 0 );
  if( m < f_buf.size() )
   f_buf.erase( f_buf.begin() + std::ptrdiff_t( m ) , f_buf.end() );
+ if constexpr( inhibits )
+  if( m < f_kept.tag.size() )
+   f_kept.tag.resize( m );
  if( --f_depth == 0 ) {
   f_buf.clear();
   f_keep.clear();
+  f_arena.reset();
+  untag();
   }
  }
 
@@ -528,14 +593,40 @@ void Subject< L , Obs , St , Dy >::discard( std::size_t m , P && drop )
  for( std::size_t i = m ; i < f_buf.size() ; ++i )
   if( ! std::visit( [ & ]( const auto & x ) -> bool { return( drop( x ) ); } ,
 		    f_buf[ i ] ) ) {
-   if( w != i )
+   if( w != i ) {
     f_buf[ w ] = std::move( f_buf[ i ] );
+    if constexpr( inhibits )
+     if( i < f_kept.tag.size() )
+      f_kept.tag[ w ] = f_kept.tag[ i ];
+    }
    ++w;
    }
  if( w < f_buf.size() )
   f_buf.erase( f_buf.begin() + std::ptrdiff_t( w ) , f_buf.end() );
+ if constexpr( inhibits )
+  if( w < f_kept.tag.size() )
+   f_kept.tag.resize( w );
  if( --f_depth == 0 )
   flush();  // the events of the other blocks
+ }
+
+template< class L , class Obs , class St , class Dy >
+auto Subject< L , Obs , St , Dy >::net( std::span< const Event > B ) const
+  -> std::vector< Event >
+{
+ if constexpr( blocks && requires { typename coalesce_traits< L >::primary; } )
+  return( coalesceBlocks< L >( B , f_derived ) );
+ else
+  return( coalesce_traits< L >::coalesce( B ) );
+ }
+
+template< class L , class Obs , class St , class Dy >
+void Subject< L , Obs , St , Dy >::netInto( std::span< const Event > B )
+{
+ if constexpr( plain )
+  coalescePlain< L >( B , f_net , f_run );
+ else
+  f_net = net( B );
  }
 
 template< class L , class Obs , class St , class Dy >
@@ -543,17 +634,50 @@ void Subject< L , Obs , St , Dy >::flush( void )
 {
  struct Hold
  {
-  std::vector< std::shared_ptr< const void > > & k;
-  ~Hold() { k.clear(); }
-  } hold{ f_keep };
+  Subject & s;
+  ~Hold() {
+   if( ! s.f_sending ) {  // the copies of an outer flush stay
+    s.f_keep.clear();
+    s.f_arena.reset();
+    }
+   }
+  } hold{ *this };
+ if constexpr( inhibits )
+  if( ! f_buf.empty() && ( ! f_kept.tag.empty() || ( f_kept.cur != 0 ) ) )
+    [[unlikely]] {
+   flushKept();
+   return;
+   }
  if( f_buf.empty() )
   return;
- std::vector< Event > C;
- if constexpr( blocks && requires { typename coalesce_traits< L >::primary; } )
-  C = coalesceBlocks< L >( std::span< const Event >( f_buf ) , f_derived );
- else
-  C = coalesce_traits< L >::coalesce( std::span< const Event >( f_buf ) );
+ Group g;
+ if( f_sending ) [[unlikely]] {
+  // a batch closed by an observer while the subject sends: the memory of
+  // the outer flush is in use, and this one has its own
+  std::vector< Event > C = net( std::span< const Event >( f_buf ) );
+  f_buf.clear();
+  std::vector< Event > tmp , ord;
+  send( std::span< const Event >( C ) , 0 , g , tmp , ord );
+  return;
+  }
+ netInto( std::span< const Event >( f_buf ) );
  f_buf.clear();
+ struct Sending
+ {
+  bool & b;
+  ~Sending() { b = false; }
+  } sending{ f_sending };
+ f_sending = true;
+ send( std::span< const Event >( f_net ) , 0 , g , f_tmp , f_ord );
+ }
+
+template< class L , class Obs , class St , class Dy >
+void Subject< L , Obs , St , Dy >::send( std::span< const Event > C ,
+				      std::uint64_t rev , Group & g ,
+				      std::vector< Event > & tmp ,
+				      std::vector< Event > & ord )
+{
+ g.from = g.to = version();
  if( C.empty() )
   return;
  std::uint64_t kinds = 0;
@@ -563,18 +687,18 @@ void Subject< L , Obs , St , Dy >::flush( void )
   ++count[ e.index() ];
   }
  const std::uint64_t w = mask() & kinds;
+ const std::uint64_t r = ( rev != 0 ? rev : w ) & kinds;
+ for( std::size_t k = 0 ; k < K ; ++k )
+  if( ( r >> k ) & 1u ) {
+   f_rev[ k ] += count[ k ];
+   f_ver += count[ k ];
+   }
+ g.to = version();
  if( w == 0 )
   return;
- Group g;
- g.from = version();
- for( std::size_t k = 0 ; k < K ; ++k )
-  if( ( w >> k ) & 1u )
-   f_rev[ k ] += count[ k ];
- g.to = version();
  g.size = C.size();
- summarize( std::span< const Event >( C ) , g );
- std::vector< Event > tmp;
- f_st.deliverGroup( std::span< const Event >( C ) , kinds , g , tmp );
+ summarize( C , g );
+ f_st.deliverGroup( C , kinds , g , tmp , ord );
  if constexpr( dynamic ) {
   f_dy.f_busy = true;
   struct Done
@@ -585,9 +709,149 @@ void Subject< L , Obs , St , Dy >::flush( void )
     s.reword();
     }
    } done{ *this };
-  f_dy.deliverGroup( std::span< const Event >( C ) , kinds , g , tmp );
+  f_dy.deliverGroup( C , kinds , g , tmp , ord );
   if constexpr( blocks )
-   f_bl.deliverGroup( std::span< const Event >( C ) , g );
+   f_bl.deliverGroup( C , g );
+  }
+ }
+
+template< class L , class Obs , class St , class Dy >
+void Subject< L , Obs , St , Dy >::retag( void )
+{
+ if constexpr( inhibits ) {
+  Who w;
+  if constexpr( St::may_inhibit )
+   w.st = f_st.inhibited();
+  if constexpr( dynamic )
+   f_dy.inhibited( w.dy );
+  if( w.empty() ) {
+   f_kept.cur = 0;
+   return;
+   }
+  if( f_depth == 0 )
+   f_kept.who.clear();  // no event collected refers to a set
+  if( f_kept.who.empty() )
+   f_kept.who.emplace_back();  // the set of the events heard by everyone
+  f_kept.who.push_back( std::move( w ) );
+  f_kept.cur = std::uint32_t( f_kept.who.size() - 1 );
+  }
+ }
+
+template< class L , class Obs , class St , class Dy >
+void Subject< L , Obs , St , Dy >::flushKept( void )
+{
+ if constexpr( inhibits ) {
+  struct Untag
+  {
+   Subject & s;
+   ~Untag() { s.untag(); }
+   } untag_at_end{ *this };
+  auto & T = f_kept.tag;
+  T.resize( f_buf.size() , 0 );
+  // the observers kept from some event, or now
+  Who all = f_kept.who[ f_kept.cur ];
+  for( const auto t : T ) {
+   all.st |= f_kept.who[ t ].st;
+   for( const int id : f_kept.who[ t ].dy )
+    if( ! all.has( id ) )
+     all.dy.push_back( id );
+   }
+  // the net effect of the events that each of them may hear
+  const auto mine = [ & ]( auto kept ) {
+   std::vector< Event > B;
+   for( std::size_t j = 0 ; j < f_buf.size() ; ++j )
+    if( ! kept( f_kept.who[ T[ j ] ] ) )
+     B.push_back( f_buf[ j ] );
+   return( net( std::span< const Event >( B ) ) );
+   };
+  std::vector< std::pair< std::size_t , std::vector< Event > > > Cs;
+  std::vector< std::pair< int , std::vector< Event > > > Cd;
+  std::uint64_t rev = 0;  // the kinds wanted by someone, kept or not
+  if constexpr( St::may_inhibit )
+   for( std::size_t i = 0 ; i < St::count ; ++i )
+    if( ( all.st >> i ) & 1u ) {
+     Cs.emplace_back( i , mine( [ i ]( const Who & x ) {
+		       return( ( ( x.st >> i ) & 1u ) != 0 );
+		       } ) );
+     rev |= f_st.wantedOf( i );
+     }
+  if constexpr( dynamic )
+   for( const int id : all.dy ) {
+    Cd.emplace_back(
+      id , mine( [ id ]( const Who & x ) { return( x.has( id ) ); } ) );
+    rev |= f_dy.wantedOf( id );
+    }
+  std::vector< Event > C = net( std::span< const Event >( f_buf ) );
+  f_buf.clear();
+  // everyone else, with all of them kept for the while
+  std::uint64_t st0 = 0;
+  std::vector< int > dy0;
+  if constexpr( St::may_inhibit )
+   st0 = f_st.inhibited();
+  if constexpr( dynamic )
+   f_dy.inhibited( dy0 );
+  const auto keep = [ & ]( bool on ) {
+   if constexpr( St::may_inhibit )
+    for( std::size_t i = 0 ; i < St::count ; ++i )
+     if( ( ( all.st & ~st0 ) >> i ) & 1u )
+      f_st.inhibit( i , on );
+   if constexpr( dynamic ) {
+    for( const int id : all.dy )
+     if( std::find( dy0.begin() , dy0.end() , id ) == dy0.end() )
+      f_dy.inhibit( id , on );
+    reword();
+    }
+   };
+  keep( true );
+  Group g;
+  {
+   struct Back
+   {
+    decltype( keep ) & k;
+    ~Back() { k( false ); }
+    } back{ keep };
+   std::vector< Event > tmp0 , ord0;
+   send( std::span< const Event >( C ) , rev | mask() , g , tmp0 , ord0 );
+   }
+  // then each of them alone, with its own net events
+  std::vector< Event > tmp;
+  const auto alone = [ & ]( std::span< const Event > D , auto && to ) {
+   if( D.empty() )
+    return;
+   std::uint64_t kinds = 0;
+   for( const auto & e : D )
+    kinds |= std::uint64_t( 1 ) << e.index();
+   Group h;
+   h.from = g.from;
+   h.to = g.to;
+   h.size = D.size();
+   summarize( D , h );
+   to( kinds , h );
+   };
+  if constexpr( St::may_inhibit )
+   for( auto & [ i , D ] : Cs )
+    alone( std::span< const Event >( D ) , [ & ]( std::uint64_t kinds ,
+						 const Group & h ) {
+     f_st.deliverGroupTo( i , std::span< const Event >( D ) , kinds , h ,
+			  tmp );
+     } );
+  if constexpr( dynamic ) {
+   f_dy.f_busy = true;
+   struct Done
+   {
+    Subject & s;
+    ~Done() {
+     s.f_dy.f_busy = false;
+     s.reword();
+     }
+    } done{ *this };
+   for( auto & [ id , D ] : Cd )
+    alone( std::span< const Event >( D ) , [ & ]( std::uint64_t kinds ,
+						 const Group & h ) {
+     f_dy.deliverGroupTo( id , std::span< const Event >( D ) , kinds , h ,
+			  tmp );
+     } );
+   }
   }
  }
 
@@ -598,6 +862,7 @@ void Subject< L , Obs , St , Dy >::rebuilt( void )
   if( ! live< Rebuilt >() )
    return;
   ++f_rev[ index_v< Rebuilt , L > ];
+  ++f_ver;
   const Rebuilt e;
   Trail t;
   f_st.template deliver< Rebuilt , false >( e , t );
@@ -659,8 +924,8 @@ struct isErased< Erased< H , K , V > > : std::true_type
 template< class E >
 struct isChanged : std::false_type
 { };
-template< class A , class H , class V >
-struct isChanged< Changed< A , H , V > > : std::true_type
+template< class A , class H , class V , unsigned D >
+struct isChanged< Changed< A , H , V , D > > : std::true_type
 { };
 
 template< class E >
@@ -745,37 +1010,90 @@ void eraseAt( Net & v , std::size_t k )
  v.pop_back();
  }
 
+/// the change of the attribute `A` of the item \f$ h \f$ from `from` to
+/// `to` as the list `L` tells it: `Raised` or `Lowered` by its direction,
+/// when `L` has them, the change with both directions otherwise, and `F`
+/// when `L` has neither
+template< class L , class A , class H , class V , class F >
+variant_t< L > netChange( const H & h , const V & from , const V & to )
+{
+ using U = Changed< A , H , V , effect::up >;
+ using D = Changed< A , H , V , effect::down >;
+ using B = Changed< A , H , V >;
+ if constexpr( std::totally_ordered< V > ) {
+  if constexpr( contains_v< U , L > )
+   if( from < to )
+    return( variant_t< L >( U{ h , from , to } ) );
+  if constexpr( contains_v< D , L > )
+   if( to < from )
+    return( variant_t< L >( D{ h , from , to } ) );
+  }
+ if constexpr( contains_v< B , L > )
+  return( variant_t< L >( B{ h , from , to } ) );
+ else
+  return( variant_t< L >( F{ h , from , to } ) );
+ }
+
+/// whether the list `L` can tell any change of the attribute `A` of an
+/// item, by the change with both directions or by `Raised` and `Lowered`
+template< class L , class A , class H , class V >
+inline constexpr bool changes =
+  contains_v< Changed< A , H , V > , L > ||
+  ( std::totally_ordered< V > &&
+    contains_v< Changed< A , H , V , effect::up > , L > &&
+    contains_v< Changed< A , H , V , effect::down > , L > );
+
+/// the change of `L` to fall back on in `netChange()`, for an attribute
+/// that `changes` holds for
+template< class L , class A , class H , class V >
+using fallbackChange =
+  std::conditional_t< contains_v< Changed< A , H , V > , L > ,
+		      Changed< A , H , V > ,
+		      Changed< A , H , V , effect::up > >;
+
 /// the event \f$ e \f$ of one handle pushed on the net events \f$ N \f$ of
 /// that handle (a vector of the variants of `L`), by the rule of
-/// \ref theory_ADS_modifications
+/// \ref theory_ADS_modifications; two changes of one attribute compose
+/// whatever their directions, into the change of the net direction, and the
+/// key of an insertion or of an erasure composes with the changes of the
+/// attribute of the keys of its handle, `key_attribute_t< H >`
 template< class L , class Net , class E >
 void pushNet( Net & N , E e )
 {
  if constexpr( isChanged< E >::value ) {
   using A = typename E::attribute;
+  using H = typename E::handle_type;
+  using V = typename E::value_type;
   if( same( e.from , e.to ) )
    return;  // a touch
   for( std::size_t k = N.size() ; k-- > 0 ; ) {
-   // 1 composed, 2 composed into no change, 0 commuted, 3 stopped
+   // 1 composed, 4 composed with a change of this attribute into
+   // from -> to, 0 commuted, 3 stopped
+   std::optional< V > from , to;
    const int r = std::visit(
      [ & ]( auto & y ) -> int {
       using Y = std::decay_t< decltype( y ) >;
-      if constexpr( std::is_same_v< Y , E > ) {
-       reduceTo< typename reduction_of< A >::type >( y.to , e );
-       return( same( y.from , y.to ) ? 2 : 1 );
+      if constexpr( isChanged< Y >::value ) {
+       if constexpr( std::is_same_v< typename Y::attribute , A > &&
+		     std::is_same_v< typename Y::handle_type , H > &&
+		     std::is_same_v< typename Y::value_type , V > ) {
+	V t = y.to;
+	reduceTo< typename reduction_of< A >::type >( t , e );
+	from.emplace( y.from );
+	to.emplace( std::move( t ) );
+	return( 4 );
+        }
+       else
+	return( 0 );  // another attribute: they commute
        }
-      else if constexpr( isChanged< Y >::value )
-       return( 0 );  // another attribute: they commute
       else if constexpr( isInserted< Y >::value ) {
-       if constexpr( std::is_same_v< A , Key > &&
-		     std::is_same_v< typename Y::key_type ,
-				     typename E::value_type > ) {
+       if constexpr( std::is_same_v< A , key_attribute_t< H > > &&
+		     std::is_same_v< typename Y::key_type , V > ) {
 	y.key = e.to;
 	return( 1 );
         }
        else if constexpr( std::is_same_v< A , Value > &&
-			  std::is_same_v< typename Y::value_type ,
-					  typename E::value_type > ) {
+			  std::is_same_v< typename Y::value_type , V > ) {
 	y.value = e.to;
 	return( 1 );
         }
@@ -788,8 +1106,11 @@ void pushNet( Net & N , E e )
      N[ k ] );
    if( r == 1 )
     return;
-   if( r == 2 ) {
-    eraseAt( N , k );
+   if( r == 4 ) {
+    if( same( *from , *to ) )
+     eraseAt( N , k );  // composed into no change
+    else
+     N[ k ] = netChange< L , A , H , V , E >( e.h , *from , *to );
     return;
     }
    if( r == 3 )
@@ -808,7 +1129,7 @@ void pushNet( Net & N , E e )
       using Y = std::decay_t< decltype( y ) >;
       if constexpr( isChanged< Y >::value ) {
        using A = typename Y::attribute;
-       if constexpr( std::is_same_v< A , Key > &&
+       if constexpr( std::is_same_v< A , key_attribute_t< H > > &&
 		     std::is_same_v< typename Y::value_type , K > )
 	e.key = y.from;
        else if constexpr( std::is_same_v< A , Value > &&
@@ -856,22 +1177,27 @@ void pushNet( Net & N , E e )
     bool sv = true;
     if constexpr( ! std::is_void_v< V > )
      sv = same( y.value , e.value );
-    constexpr bool hasK = contains_v< KeyChanged< H , K > , L >;
+    using KA = key_attribute_t< H >;  // the attribute of the key
+    constexpr bool hasK = changes< L , KA , H , K >;
     constexpr bool hasV = [] {
      if constexpr( std::is_void_v< V > )
       return( true );
      else
-      return( contains_v< Assigned< H , V > , L > );
+      return( changes< L , Value , H , V > );
      }();
     if( ( sk || hasK ) && ( sv || hasV ) ) {
      N.pop_back();
      if constexpr( hasK )
       if( ! sk )
-       N.emplace_back( KeyChanged< H , K >{ e.h , y.key , e.key } );
+       N.push_back( netChange< L , KA , H , K ,
+			       fallbackChange< L , KA , H , K > >(
+	 e.h , y.key , e.key ) );
      if constexpr( ! std::is_void_v< V > ) {
-      if constexpr( contains_v< Assigned< H , V > , L > )
+      if constexpr( changes< L , Value , H , V > )
        if( ! sv )
-	N.emplace_back( Assigned< H , V >{ e.h , y.value , e.value } );
+	N.push_back(
+	  netChange< L , Value , H , V , fallbackChange< L , Value , H , V > >(
+	    e.h , y.value , e.value ) );
       }
      return;
      }
@@ -922,90 +1248,117 @@ void pushGlobal( std::vector< variant_t< L > > & C ,
  C.push_back( x );
  }
 
-/// the net events of a run of events of items appended to \f$ C \f$: one
-/// list of net events per handle, in the order of their first event. The
-/// chains of the handles are found by a `FlatHashTable` from the hash of
-/// 64 bits of a handle (by `DefaultHash`, `FastHash` for the integers and
-/// the pointers) to the last chain of that hash, the chains of one hash
-/// linked through `next`, so that an event costs one probe and the run
-/// allocates the table and the chains once; a chain keeps up to two net
-/// events inside itself, which covers the common case
+/// the key of an event of one item in the rule (1.15): the event itself,
+/// compared with another by its handle (of the same type), so that the
+/// engine keeps one chain per handle; it points into the history being
+/// coalesced, which outlives the engine's slots
 template< class L >
-void coalesceRun( std::span< const variant_t< L > > R ,
-		  std::vector< variant_t< L > > & C )
+struct HandleOf
 {
- using Var = variant_t< L >;
- constexpr std::size_t NIL = std::size_t( -1 );
- struct Chain
- {
-  std::size_t first;          ///< the index in R of its first event
-  std::size_t next;           ///< the chain before it of the same hash
-  SmallVector< Var , 2 > net;  ///< its net events
-  };
- std::vector< Chain > chains;
- chains.reserve( R.size() );
- FlatHashTable< std::uint64_t , std::size_t > at( R.size() );
- for( std::size_t i = 0 ; i < R.size() ; ++i ) {
-  const Var & x = R[ i ];
-  const std::optional< std::uint64_t > key = std::visit(
-    []( const auto & e ) -> std::optional< std::uint64_t > {
+ const variant_t< L > * x;  ///< the event
+ /// whether the two events have the same handle
+ bool operator==( const HandleOf & o ) const {
+  return( std::visit(
+    []( const auto & p , const auto & q ) -> bool {
+     using P = std::decay_t< decltype( p ) >;
+     using Q = std::decay_t< decltype( q ) >;
+     if constexpr( hashed< P > && hashed< Q > ) {
+      if constexpr( std::is_same_v< typename P::handle_type ,
+				    typename Q::handle_type > )
+       return( p.h == q.h );
+      else
+       return( false );
+      }
+     else
+      return( false );
+     } ,
+    *x , *o.x ) );
+  }
+ };
+
+/// the key of an event in the rule (1.15): its handle, if the handle can be
+/// hashed and compared, none otherwise (the event then has a chain of its
+/// own)
+template< class L >
+struct HandleKey
+{
+ std::optional< HandleOf< L > > operator()( const variant_t< L > & x ) const {
+  const bool h = std::visit(
+    []( const auto & e ) {
+     return( hashed< std::decay_t< decltype( e ) > > );
+     } ,
+    x );
+  if( h )
+   return( HandleOf< L >{ &x } );
+  return( std::nullopt );
+  }
+ };
+
+/// the hash of 64 bits of a handle (by `DefaultHash`, `FastHash` for the
+/// integers and the pointers)
+template< class L >
+struct HandleHash
+{
+ std::uint64_t operator()( const HandleOf< L > & k ) const {
+  return( std::visit(
+    []( const auto & e ) -> std::uint64_t {
      using E = std::decay_t< decltype( e ) >;
      if constexpr( hashed< E > ) {
       using H = typename E::handle_type;
       return( ADS::detail::hash64( DefaultHash< H >() , e.h ) );
       }
      else
-      return( std::nullopt );
+      return( 0 );  // never a key
      } ,
-    x );
-  std::size_t c = NIL;
-  if( key ) {
-   std::size_t * const head = at.try_emplace( *key , NIL ).first;
-   for( std::size_t b = *head ; b != NIL ; b = chains[ b ].next ) {
-    const bool sameHandle = std::visit(
-      [ & ]( const auto & p , const auto & q ) -> bool {
-       using P = std::decay_t< decltype( p ) >;
-       using Q = std::decay_t< decltype( q ) >;
-       if constexpr( hashed< P > && hashed< Q > ) {
-	if constexpr( std::is_same_v< typename P::handle_type ,
-				      typename Q::handle_type > )
-	 return( p.h == q.h );
-	else
-	 return( false );
-        }
-       else
-	return( false );
-       } ,
-      R[ chains[ b ].first ] , x );
-    if( sameHandle ) {
-     c = b;
-     break;
-     }
-    }
-   if( c == NIL ) {
-    c = chains.size();
-    chains.push_back( Chain{ i , *head , {} } );
-    *head = c;
-    }
-   }
-  else {
-   c = chains.size();
-   chains.push_back( Chain{ i , NIL , {} } );
-   }
-  std::visit( [ & ]( const auto & e ) { pushNet< L >( chains[ c ].net ,
-						      e ); } ,
-	      x );
+    *k.x ) );
   }
- for( auto & ch : chains )
-  for( auto & y : ch.net )
-   C.push_back( std::move( y ) );
+ };
+
+/// the composition of the rule (1.15): an event pushed on the net events of
+/// its handle by `pushNet()`
+template< class L >
+struct PushNet
+{
+ static constexpr bool chains = true;  ///< a chain of net events per key
+ void operator()( Chain< L > & N , const variant_t< L > & x ) const {
+  std::visit( [ & ]( const auto & e ) { pushNet< L >( N , e ); } , x );
+  }
+ };
+
+/// the net events of a run of events of items appended to \f$ C \f$ by the
+/// engine \f$ P \f$: one chain of net events per handle, in the order of
+/// their first events. The chains of the handles are found by the
+/// `FlatHashTable` of the engine from the hash of 64 bits of a handle to the
+/// last chain of that hash, the chains of one hash linked through their
+/// slots, so that an event costs one probe; a chain keeps up to two net
+/// events inside itself, which covers the common case, and the engine
+/// keeps its memory for the next run
+template< class L >
+void coalesceRun( std::span< const variant_t< L > > R ,
+		  std::vector< variant_t< L > > & C , RunEngine< L > & P )
+{
+ P.reserve( R.size() );
+ for( const auto & x : R )
+  P.push( x );
+ P.take( C );
+ }
+
+/// the net events of a run of events of items appended to \f$ C \f$, by an
+/// engine of its own
+template< class L >
+void coalesceRun( std::span< const variant_t< L > > R ,
+		  std::vector< variant_t< L > > & C )
+{
+ RunEngine< L > P;
+ coalesceRun< L >( R , C , P );
  }
 
 /// the net effect of the events \f$ B \f$ of a list with no events of inner
-/// blocks, by the rule of \ref theory_ADS_modifications
+/// blocks, by the rule of \ref theory_ADS_modifications, in place of the
+/// events of \f$ C \f$, the runs of events of items by the engine \f$ P \f$
 template< class L >
-std::vector< variant_t< L > >
-coalescePlain( std::span< const variant_t< L > > B )
+void coalescePlain( std::span< const variant_t< L > > B ,
+		    std::vector< variant_t< L > > & C , RunEngine< L > & P )
 {
  using Var = variant_t< L >;
  auto roleAt = []( const Var & x ) {
@@ -1032,7 +1385,7 @@ coalescePlain( std::span< const variant_t< L > > B )
    nuclear = true;
    }
   }
- std::vector< Var > C;
+ C.clear();
  C.reserve( B.size() - i );
  if( nuclear )
   C.push_back( B[ i++ ] );
@@ -1046,9 +1399,20 @@ coalescePlain( std::span< const variant_t< L > > B )
   std::size_t j = i + 1;
   while( ( j < B.size() ) && itemAt( B[ j ] ) )
    ++j;
-  detail::coalesceRun< L >( B.subspan( i , j - i ) , C );
+  detail::coalesceRun< L >( B.subspan( i , j - i ) , C , P );
   i = j;
   }
+ }
+
+/// the net effect of the events \f$ B \f$ of a list with no events of inner
+/// blocks, by the rule of \ref theory_ADS_modifications
+template< class L >
+std::vector< variant_t< L > >
+coalescePlain( std::span< const variant_t< L > > B )
+{
+ std::vector< variant_t< L > > C;
+ RunEngine< L > P;
+ coalescePlain< L >( B , C , P );
  return( C );
  }
 
@@ -1084,22 +1448,67 @@ bool touch( const X & x )
   return( false );
  }
 
+/// the tag (its position in the tags of the list `L`, `SELF` if none) and
+/// the index of the block of the event \f$ x \f$
+template< class L >
+std::pair< std::size_t , std::size_t > blockWhere( const variant_t< L > & x )
+{
+ using Tags = typename tags< L >::type;
+ using Where = std::pair< std::size_t , std::size_t >;
+ return( std::visit(
+   []( const auto & e ) -> Where {
+    using E = std::decay_t< decltype( e ) >;
+    if constexpr( inner_v< E > ) {
+     std::size_t at = 0;
+     if constexpr( indexed_v< typename E::tag > )
+      at = e.at;
+     return( Where( index_v< typename E::tag , Tags > , at ) );
+     }
+    else
+     return( Where( SELF , 0 ) );
+    } ,
+   x ) );
+ }
+
+/// the key of the block of an event of a list with blocks: its index
+/// (below \f$ 2^{56} \f$) and the position of its tag
+template< class L >
+struct BlockKey
+{
+ std::optional< std::uint64_t > operator()( const variant_t< L > & x ) const {
+  const auto [ t , at ] = blockWhere< L >( x );
+  ADS_PRE( std::uint64_t( at ) < ( std::uint64_t( 1 ) << 56 ) );
+  return( ( std::uint64_t( at ) << 8 ) | std::uint64_t( t ) );
+  }
+ };
+
+/// the composition that groups the events of a list with blocks by their
+/// block: each event appended to the chain of its block
+template< class L >
+struct Append
+{
+ static constexpr bool chains = true;  ///< a chain of events per block
+ void operator()( Chain< L > & N , const variant_t< L > & x ) const {
+  N.push_back( x );
+  }
+ };
+
 /// the net effect of the events \f$ B \f$ of a list with events of inner
 /// blocks: the events of the structure itself before its last `Cleared`
 /// or `Rebuilt` dropped (those of the blocks kept), then the events of
 /// the structure and those of each block (by its tag and its index)
 /// coalesced apart, the first by coalescePlain(), the others by the
 /// traits of the list of the block (by this function again when that list
-/// has blocks and the traits are the default ones). The blocks are
-/// numbered in the order of their first events by a table from the index
-/// (below 2^56) and the tag, the positions of the events are put in the
-/// order of their blocks by one counting sort (stable, so that each block
-/// keeps the order of its events), and each block is unwrapped into a
-/// vector of its tag reused by the next blocks of the tag; a block of one
-/// event is copied as it is (dropped if a touch), with no coalescing.
-/// The blocks follow the order of their first events, the inner blocks
-/// before the structure itself when `heights` holds (the sources before the
-/// events derived from them by a translator)
+/// has blocks and the traits are the default ones). The events are grouped
+/// by their blocks by the engine of the consolidation, a `Pending` keyed by
+/// the block whose composition appends each event to the chain of its
+/// block, so that its `take()` gives the blocks in the order of their first
+/// events, each with its events in their order; each block is then
+/// unwrapped into a vector of its tag reused by the next blocks of the tag,
+/// and a block of one event is copied as it is (dropped if a touch), with
+/// no coalescing. The blocks follow the order of their first events, the
+/// inner blocks before the structure itself when `heights` holds (the
+/// sources before the events derived from them by a translator)
 template< class L >
 std::vector< variant_t< L > >
 coalesceBlocks( std::span< const variant_t< L > > B , bool heights )
@@ -1107,24 +1516,6 @@ coalesceBlocks( std::span< const variant_t< L > > B , bool heights )
  using Var = variant_t< L >;
  using Tags = typename tags< L >::type;
  static_assert( Tags::size < SELF , "ADS: too many tags of inner blocks" );
- constexpr std::size_t DROP = std::size_t( -1 );
- // the tag (its position in Tags, SELF if none) and the index of an event
- auto where = []( const Var & x ) -> std::pair< std::size_t , std::size_t > {
-  using Where = std::pair< std::size_t , std::size_t >;
-  return( std::visit(
-    []( const auto & e ) -> Where {
-     using E = std::decay_t< decltype( e ) >;
-     if constexpr( inner_v< E > ) {
-      std::size_t at = 0;
-      if constexpr( indexed_v< typename E::tag > )
-       at = e.at;
-      return( Where( index_v< typename E::tag , Tags > , at ) );
-      }
-     else
-      return( Where( SELF , 0 ) );
-     } ,
-    x ) );
-  };
  // the events of the structure before its last Cleared or Rebuilt dropped
  std::size_t cut = 0;
  for( std::size_t k = 0 ; k < B.size() ; ++k ) {
@@ -1138,43 +1529,32 @@ coalesceBlocks( std::span< const variant_t< L > > B , bool heights )
   if( nuclear )
    cut = k;
   }
- // the block of each event, the blocks in the order of their first events
+ // the events by their blocks, the blocks in the order of their first
+ // events, by the engine
+ Pending< L , BlockKey< L > , Append< L > , DefaultHash< std::uint64_t > ,
+	  commute_all >
+   P;
+ P.reserve( B.size() );
+ for( std::size_t k = 0 ; k < B.size() ; ++k )
+  if( ( k >= cut ) || ( blockWhere< L >( B[ k ] ).first != SELF ) )
+   P.push( B[ k ] );
+ std::vector< Var > G;
+ P.take( G );
+ // the blocks, the runs of G of one block
  struct Block
  {
   std::size_t tag;        ///< the position of the tag
   std::size_t at;         ///< the index
   std::size_t count = 0;  ///< its events
-  std::size_t start = 0;  ///< where its events begin in the order
+  std::size_t start = 0;  ///< where its events begin in G
   };
  std::vector< Block > blocks;
- std::vector< std::size_t > id( B.size() , DROP );
- FlatHashTable< std::uint64_t , std::size_t > pos( B.size() );
- for( std::size_t k = 0 ; k < B.size() ; ++k ) {
-  const auto [ t , at ] = where( B[ k ] );
-  if( ( t == SELF ) && ( k < cut ) )
-   continue;
-  ADS_PRE( std::uint64_t( at ) < ( std::uint64_t( 1 ) << 56 ) );
-  const std::uint64_t key = ( std::uint64_t( at ) << 8 ) | std::uint64_t( t );
-  const auto [ b , fresh ] = pos.try_emplace( key , blocks.size() );
-  if( fresh )
-   blocks.push_back( Block{ t , at } );
-  id[ k ] = *b;
-  ++blocks[ *b ].count;
-  }
- // the positions of the events in the order of their blocks
- std::size_t kept = 0;
- for( Block & b : blocks ) {
-  b.start = kept;
-  kept += b.count;
-  }
- std::vector< std::size_t > order( kept );
- {
-  std::vector< std::size_t > next( blocks.size() );
-  for( std::size_t b = 0 ; b < blocks.size() ; ++b )
-   next[ b ] = blocks[ b ].start;
-  for( std::size_t k = 0 ; k < B.size() ; ++k )
-   if( id[ k ] != DROP )
-    order[ next[ id[ k ] ]++ ] = k;
+ for( std::size_t k = 0 ; k < G.size() ; ++k ) {
+  const auto [ t , at ] = blockWhere< L >( G[ k ] );
+  if( blocks.empty() || ( blocks.back().tag != t ) ||
+      ( blocks.back().at != at ) )
+   blocks.push_back( Block{ t , at , 0 , k } );
+  ++blocks.back().count;
   }
  // the order of the blocks, the inner ones first if by heights
  std::vector< std::size_t > seq( blocks.size() );
@@ -1185,44 +1565,39 @@ coalesceBlocks( std::span< const variant_t< L > > B , bool heights )
    return( blocks[ b ].tag != SELF );
    } );
  std::vector< Var > C;
- C.reserve( kept );
+ C.reserve( G.size() );
  typename scratch< L , Tags >::type X;
- std::vector< Var > self;
  for( const std::size_t bi : seq ) {
   const Block & b = blocks[ bi ];
-  const auto items =
-    std::span< const std::size_t >( order ).subspan( b.start , b.count );
+  const auto items = std::span< const Var >( G ).subspan( b.start , b.count );
   if( b.tag == SELF ) {
-   self.clear();
-   for( const std::size_t k : items )
-    self.push_back( B[ k ] );
-   for( auto & y : coalescePlain< L >( std::span< const Var >( self ) ) )
+   for( auto & y : coalescePlain< L >( items ) )
     C.push_back( std::move( y ) );
    continue;
    }
-  visitKind< Tags >( b.tag , [ & ]< class G >() {
-   using BL = typename block< G , L >::type;
+  visitKind< Tags >( b.tag , [ & ]< class T >() {
+   using BL = typename block< T , L >::type;
    using BV = variant_t< BL >;
    constexpr bool primary =
      requires { typename coalesce_traits< BL >::primary; };
    if constexpr( primary )
     if( b.count == 1 ) {  // nothing to coalesce
-     const Var & x = B[ items[ 0 ] ];
+     const Var & x = items[ 0 ];
      if( ! std::visit( []( const auto & e ) { return( touch( e ) ); } , x ) )
       C.push_back( x );
      return;
      }
-   auto & Y = std::get< index_v< G , Tags > >( X );
+   auto & Y = std::get< index_v< T , Tags > >( X );
    Y.clear();
-   for( const std::size_t k : items )
+   for( const Var & x : items )
     std::visit(
       [ & ]( const auto & e ) {
        using E = std::decay_t< decltype( e ) >;
        if constexpr( inner_v< E > )
-	if constexpr( std::is_same_v< typename E::tag , G > )
+	if constexpr( std::is_same_v< typename E::tag , T > )
 	 Y.emplace_back( e.e );
        } ,
-      B[ k ] );
+      x );
    std::vector< BV > Z;
    if constexpr( primary && nested< BL >::value )
     Z = coalesceBlocks< BL >( std::span< const BV >( Y ) , heights );
@@ -1232,8 +1607,8 @@ coalesceBlocks( std::span< const variant_t< L > > B , bool heights )
     std::visit(
       [ & ]( auto & e ) {
        using E = std::decay_t< decltype( e ) >;
-       Inner< G , E > z{ std::move( e ) };
-       if constexpr( indexed_v< G > )
+       Inner< T , E > z{ std::move( e ) };
+       if constexpr( indexed_v< T > )
 	z.at = b.at;
        C.emplace_back( std::move( z ) );
        } ,
@@ -1256,131 +1631,219 @@ coalesce_traits< L >::coalesce( std::span< const variant_t< L > > B )
   return( detail::coalescePlain< L >( B ) );
  }
 
-template< class L , class KeyOf , class Compose , class Hash >
+template< class L , class KeyOf , class Compose , class Hash , class Commute >
+ requires( ! commute_policy< Hash > ) && commute_policy< Commute >
 std::vector< variant_t< L > >
 coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
-	       Compose && compose , const Hash & hash )
+	       Compose && compose , const Hash & hash , Commute c )
 {
  using Var = variant_t< L >;
- using K = detail::key_of_t< L , KeyOf >;
- using R = std::invoke_result_t< Compose & , const Var & , const Var & >;
- static_assert( std::is_convertible_v< R , std::optional< Var > > ,
-		"the composition of two events gives an event or nothing" );
- constexpr std::size_t NIL = std::size_t( -1 );
- // the net event of each key, or of each event with no key, in the order
- // of their first events; the slots of one hash linked through next
- struct Slot
- {
-  std::optional< K > key;    ///< the key, none for an event kept as it is
-  std::size_t next;          ///< the slot before it of the same hash
-  std::optional< Var > net;  ///< the net event, none if cancelled
-  };
- std::vector< Slot > slots;
- slots.reserve( B.size() );
- FlatHashTable< std::uint64_t , std::size_t > at( B.size() );
- for( const Var & x : B ) {
-  std::optional< K > k( key( x ) );
-  if( ! k ) {
-   slots.push_back( Slot{ std::nullopt , NIL , x } );
-   continue;
-   }
-  std::size_t * const head =
-    at.try_emplace( ADS::detail::hash64( hash , *k ) , NIL ).first;
-  std::size_t c = NIL;
-  for( std::size_t b = *head ; b != NIL ; b = slots[ b ].next )
-   if( *slots[ b ].key == *k ) {
-    c = b;
-    break;
-    }
-  if( c == NIL ) {
-   slots.push_back( Slot{ std::move( k ) , *head , x } );
-   *head = slots.size() - 1;
-   continue;
-   }
-  std::optional< Var > & net = slots[ c ].net;
-  if( net ) {
-   std::optional< Var > y( compose( std::as_const( *net ) , x ) );
-   net = std::move( y );
-   }
-  else
-   net = x;
+ if constexpr( ! chain_composition< Compose , L > ) {
+  using R = std::invoke_result_t< Compose & , const Var & , const Var & >;
+  static_assert( std::is_convertible_v< R , std::optional< Var > > ,
+		 "the composition of two events gives an event or nothing" );
   }
+ // the fold of Pending on the whole history, the key and the composition
+ // called through references
+ using KO = std::reference_wrapper< std::remove_reference_t< KeyOf > >;
+ using CO = std::reference_wrapper< std::remove_reference_t< Compose > >;
+ Pending< L , KO , CO , Hash , Commute > p( KO( key ) , CO( compose ) , hash ,
+					    c );
+ p.reserve( B.size() );
+ for( const Var & x : B )
+  p.push( x );
  std::vector< Var > C;
- C.reserve( slots.size() );
- for( Slot & s : slots )
-  if( s.net )
-   C.push_back( std::move( *s.net ) );
+ p.take( C );
  return( C );
+ }
+
+template< class L , class KeyOf , class Compose , class Commute >
+ requires commute_policy< Commute >
+std::vector< variant_t< L > >
+coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
+	       Compose && compose , Commute c )
+{
+ using Hash = DefaultHash< detail::key_of_t< L , KeyOf > >;
+ return( coalesceByKey< L >( B , std::forward< KeyOf >( key ) ,
+			      std::forward< Compose >( compose ) , Hash() ,
+			      c ) );
  }
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS Pending -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class L , class KeyOf , class Compose , class Hash >
-void Pending< L , KeyOf , Compose , Hash >::push( const Var & x )
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+bool Pending< L , KeyOf , Compose , Hash , Commute , Summary >::joins(
+  [[maybe_unused]] std::size_t k , [[maybe_unused]] std::size_t c ) const
 {
+ if constexpr( detail::Barriers< L , Commute >::none )
+  return( true );
+ else if constexpr( ! detail::declares_commutation< L > )
+  return( f_bar.wall <= c );  // no slot with no key after c
+ else {
+  // a kind that k does not commute with, in a slot after c
+  for( std::uint64_t m = detail::noncommuting< L >[ k ] ; m != 0 ;
+       m &= m - 1 ) {
+   const auto j = std::size_t( std::countr_zero( m ) );
+   if( ( f_bar.keyed[ j ] > c + 1 ) || ( f_bar.loose[ j ] > c + 1 ) )
+    return( false );
+   }
+  return( true );
+  }
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::placed(
+  [[maybe_unused]] std::size_t k , [[maybe_unused]] std::size_t c ,
+  [[maybe_unused]] bool keyed )
+{
+ if constexpr( detail::Barriers< L , Commute >::none )
+  return;
+ else if constexpr( ! detail::declares_commutation< L > ) {
+  if( ! keyed )
+   f_bar.wall = c + 1;
+  }
+ else {
+  std::size_t & w = keyed ? f_bar.keyed[ k ] : f_bar.loose[ k ];
+  if( w < c + 1 )
+   w = c + 1;
+  }
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::into(
+  Slot & s , const Var & x )
+{
+ if constexpr( chained ) {
+  const std::size_t before = s.net.size();
+  f_compose( s.net , x );
+  f_live = f_live + s.net.size() - before;  // the chain may also shrink
+  }
+ else if( ! s.cancelled ) {
+  std::optional< Var > y( f_compose( std::as_const( s.net ) , x ) );
+  if( y )
+   s.net = std::move( *y );
+  else {
+   s.cancelled = true;
+   --f_live;  // the key vanishes until its next event
+   }
+  }
+ else {
+  s.net = x;
+  s.cancelled = false;
+  ++f_live;
+  }
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::open(
+  KeyHeld && k , bool keyed , std::size_t next , const Var & x )
+{
+ if constexpr( chained ) {
+  f_slots.push_back( Slot{ std::move( k ) , next , Net() , keyed } );
+  into( f_slots.back() , x );
+  }
+ else {
+  f_slots.push_back( Slot{ std::move( k ) , next , x , keyed } );
+  ++f_live;
+  }
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::push(
+  const Var & x )
+{
+ if constexpr( ! std::is_same_v< Summary , NoSummary > )
+  std::visit( [ this ]( const auto & e ) { f_sum.add( e ); } , x );
  std::optional< K > k( f_key( x ) );
  if( ! k ) {
-  f_slots.push_back( Slot{ std::nullopt , NIL , x } );
-  ++f_live;
+  open( KeyHeld() , false , NIL , x );
+  placed( x.index() , f_slots.size() - 1 , false );
   return;
   }
  std::size_t * const head =
    f_at.try_emplace( ADS::detail::hash64( f_hash , *k ) , NIL ).first;
  for( std::size_t b = *head ; b != NIL ; b = f_slots[ b ].next )
-  if( *f_slots[ b ].key == *k ) {
-   std::optional< Var > & net = f_slots[ b ].net;
-   if( net ) {
-    std::optional< Var > y( f_compose( std::as_const( *net ) , x ) );
-    net = std::move( y );
-    if( ! net )
-     --f_live;  // the key vanishes until its next event
-    }
-   else {
-    net = x;
-    ++f_live;
-    }
+  if( keyOf( f_slots[ b ] ) == *k ) {
+   // the last slot of the key: joined unless a barrier follows it
+   if( ! joins( x.index() , b ) )
+    break;
+   into( f_slots[ b ] , x );
+   placed( x.index() , b , true );
    return;
    }
- f_slots.push_back( Slot{ std::move( k ) , *head , x } );
+ const std::size_t next = *head;
+ if constexpr( std::is_same_v< KeyHeld , K > )
+  open( std::move( *k ) , true , next , x );
+ else
+  open( std::move( k ) , true , next , x );
  *head = f_slots.size() - 1;
- ++f_live;
+ placed( x.index() , *head , true );
  }
 
-template< class L , class KeyOf , class Compose , class Hash >
-std::span< const variant_t< L > >
-Pending< L , KeyOf , Compose , Hash >::take( Order o )
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::take(
+  std::vector< Var > & out , Order o )
 {
- f_out.clear();
- f_out.reserve( f_live );
+ // the net events of a slot appended to out, in their order
+ const auto give = [ & ]( Slot & s ) {
+  if constexpr( chained )
+   for( auto & y : s.net )
+    out.push_back( std::move( y ) );
+  else if( ! s.cancelled )
+   out.push_back( std::move( s.net ) );
+  };
+ out.reserve( out.size() + f_live );
  if( o == Order::First ) {
   for( Slot & s : f_slots )
-   if( s.net )
-    f_out.push_back( std::move( *s.net ) );
+   give( s );
   }
  else {
   if constexpr( std::totally_ordered< K > ) {
+   const auto held = []( const Slot & s ) -> bool {
+    if constexpr( chained )
+     return( ! s.net.empty() );
+    else
+     return( ! s.cancelled );
+    };
    std::vector< std::size_t > I;
    I.reserve( f_slots.size() );
    for( std::size_t i = 0 ; i < f_slots.size() ; ++i )
-    if( f_slots[ i ].net )
+    if( held( f_slots[ i ] ) )
      I.push_back( i );
-   std::stable_sort( I.begin() , I.end() ,
-		     [ & ]( std::size_t a , std::size_t b ) {
-		      const auto & p = f_slots[ a ].key;
-		      const auto & q = f_slots[ b ].key;
-		      return( p && ( ! q || ( *p < *q ) ) );
-		      } );
+   std::stable_sort(
+     I.begin() , I.end() , [ & ]( std::size_t a , std::size_t b ) {
+      const Slot & p = f_slots[ a ];
+      const Slot & q = f_slots[ b ];
+      return( p.keyed && ( ! q.keyed || ( keyOf( p ) < keyOf( q ) ) ) );
+      } );
    for( const std::size_t i : I )
-    f_out.push_back( std::move( *f_slots[ i ].net ) );
+    give( f_slots[ i ] );
    }
   else
    ADS_PRE( false );
   }
  f_slots.clear();
  f_at.clear();
+ f_bar.clear();
+ f_sum.reset();
  f_live = 0;
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+std::span< const variant_t< L > >
+Pending< L , KeyOf , Compose , Hash , Commute , Summary >::take( Order o )
+{
+ f_out.clear();
+ take( f_out , o );
  return( std::span< const Var >( f_out ) );
  }
 

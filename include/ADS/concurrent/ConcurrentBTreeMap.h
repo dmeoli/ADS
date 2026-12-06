@@ -98,9 +98,10 @@
  *   `Assigned` by `assign()` of a key that is there (with the old and the
  *   new value) and `Erased` by an erasure (with the value erased), told by
  *   the thread of the handle once the change is made and its lock let go,
- *   in the order of its operations; the observers of a handle are those of
- *   its thread, and `ADS::batch()` of a handle sends them the net effect of
- *   its changes per key at its end. Since the change is made when the
+ *   in the order of its operations, and `Rebuilt` to the observers of a
+ *   handle moved from; the observers of a handle are those of its thread,
+ *   and `ADS::batch()` of a handle sends them the net effect of its changes
+ *   per key at its end. Since the change is made when the
  *   observers hear of it, `prepare()` is not asked, and an observer that
  *   throws leaves the change made; the events of different handles are
  *   not ordered among them.
@@ -265,8 +266,10 @@ class ConcurrentBTreeMap
  /// a change of the value of a key
  using Assigned = mod::Assigned< K , V >;
  /// the events of a handle: a key inserted or erased with its value, its
- /// value changed
- using modifications = mod::list< Inserted , Erased , Assigned >;
+ /// value changed, and `Rebuilt` to the observers of a handle moved from,
+ /// which tells nothing more
+ using modifications = mod::list< Inserted , Erased , Assigned ,
+				  mod::Rebuilt >;
 
  /// what a handle counted of its operations, for comparisons that do not
  /// time: the restarts, the splits, the merges and the shares of nodes
@@ -432,20 +435,25 @@ template< class K , class V , class Less , std::size_t B ,
 	  reclamation_policy R ,
 	  class P >
 class ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle
+    : public mod::Observed< Handle >
 {
 
 /*--------------------------------------------------------------------------*/
  public:
  /// the subject of the observers of the handle
  using Subject = typename P::template bind< modifications , Handle >;
+ /// the subject as a member of the handle, with the rule of its copies
+ using Member = mod::SubjectMember< P , modifications , Handle >;
 
  class Pin;
 
- /// the record moved, the other handle left without one; with a subject
- /// that can be moved (that of `NoObservers`)
+ /// the record moved, the other handle left without one; the new handle
+ /// has no observers, and those of o are told `Rebuilt` (the rule of
+ /// `mod::SubjectMember`), with a subject that can be moved (that of
+ /// `NoObservers` and of `Dynamic<>`)
  /// \pre no pin of o lives
  Handle( Handle && o ) noexcept
-  requires( std::is_move_constructible_v< Subject > )
+  requires( std::is_move_constructible_v< Member > )
      : f_m( o.f_m ) , f_l( std::move( o.f_l ) ) ,
        f_leaf( std::exchange( o.f_leaf , nullptr ) ) ,
        f_inner( std::exchange( o.f_inner , nullptr ) ) ,
@@ -657,31 +665,14 @@ class ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle
  /// what the handle counted so far
  [[nodiscard]] const Counts & counts( void ) const { return( f_c ); }
 
- /// the subject, for `ADS::batch()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*--------------------------------------------------------------------------*/
  private:
  friend class ConcurrentBTreeMap;
+ /// \cond
+ friend class mod::Observed< Handle >;  // a nested class Doxygen misses
+ /// \endcond
 
  /// the handle of m on a record of its domain, with the static observers
  /// o...
@@ -732,7 +723,7 @@ class ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle
  Counts f_c;                                      ///< the counts
  int f_pins = 0;                                  ///< the pins open
  std::optional< typename Local::Guard > f_guard;  ///< the announce
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;             ///< the observers
+ ADS_NO_UNIQUE_ADDRESS Member f_sub;              ///< the observers
 
  };  // end( class ConcurrentBTreeMap::Handle )
 

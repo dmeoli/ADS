@@ -9,30 +9,36 @@
 # change of each variant (those of n and 2 n changes, the difference over n), #
 # twice for the plain variant (the two counts must be equal), disassembles    #
 # the functions of zerocost_asm.cpp by objdump and compares each with its     #
-# reference byte by byte, relocations included (the padding at the end left   #
-# out), and prints the table in Markdown; the allocation paths of Arena and   #
-# ObjectPool are counted with no clear() and with one per 4096 objects. The   #
-# counts do not depend on the load of the machine. With --before REV it also  #
-# builds the two files on the headers of the revision REV of git (or of a     #
-# directory holding its include/) and on the present ones, both with          #
+# reference byte by byte, relocations included (a jump or a call by its       #
+# target, an instruction of the function or another function, and with no     #
+# padding), and prints the table in Markdown; with --show also the code of    #
+# each function that differs from its reference; the allocation paths of      #
+# Arena and ObjectPool are counted with no clear() and with one per 4096      #
+# objects. The counts do not depend on the load of the machine. With --before #
+# REV it also builds the two files on the headers of the revision REV of git  #
+# (or of a directory holding its include/) and on the present ones, both with #
 # ZC_BEFORE (so that the two translation units hold the same code), and       #
 # compares the counts of every workload with no observer and the code of      #
 # every function, the names of the subject policies left out. REV must have   #
 # the subject policies of the grid (feature/manual from a3da60a on). With     #
-# --only the workloads named alone (tree for the functions of JoinTree), with #
+# --only the workloads named alone (tree for the functions of JoinTree,       #
+# graphs for those of the graphs that tell their changes themselves), with    #
 # --asm the code alone, with no callgrind, and with --strict the exit status  #
 # is 1 when a function that must cost nothing differs from its reference: a   #
 # function of every variant but those that count the changes or keep a list   #
 # of observers (static-count, dynamic, observable), and of JoinTree those of  #
-# static-excl but for the operations that tell the Cleared its observer       #
-# wants (clear, union, multi_remove), as the job checks of the CI runs it.    #
+# static-excl but for the operations that tell the Cleared its observer wants #
+# (clear, union, multi_remove), as the job checks of the CI runs it.          #
 #                                                                             #
 #   python3 bench/zerocost.py [ --cxx g++ clang++ ] [ -n 100000 ]             #
 #                             [ --out build-zerocost ] [ --before REV ]       #
 #                             [ --only WORK ... ] [ --asm ] [ --strict ]      #
+#                             [ --show ]                                      #
 ###############################################################################
 
 import argparse
+import bisect
+import difflib
 import os
 import platform
 import re
@@ -83,6 +89,12 @@ BEFORE = [ ( "array-weight" , "plain" ) , ( "list-weight" , "plain" ) ,
            ( "tree-insert" , "none" ) , ( "tree-overwrite" , "none" ) ,
            ( "arena-make" , "plain" ) , ( "arena-make" , "epochs" ) ,
            ( "pool-make" , "plain" ) , ( "pool-make" , "epochs" ) ]
+# the functions of the graphs that tell their changes themselves, with a
+# static observer that wants none of them, and their references with
+# NoObservers, compared by the demangled names with the policies left out
+GRAPHS = [ ( "zc_static_excl_garray_weight" , "zc_flat_array_weight" ) ,
+           ( "zc_static_excl_glist_edge" , "zc_flat_list_edge" ) ,
+           ( "zc_static_excl_gstatic_weight" , "zc_static_weight" ) ]
 # the functions of zerocost_asm.cpp by workload: ( function , reference )
 ASM = {
     "array-weight": [
@@ -122,7 +134,12 @@ ASM = {
         ( "zc_hook_static1" , "zc_hook_direct" ) ] ,
     "heap": [
         ( "zc_static_excl_heap_decrease" , "zc_heap_decrease" ) ,
-        ( "zc_static_excl_heap_pop" , "zc_heap_pop" ) ] }
+        ( "zc_static_excl_heap_pop" , "zc_heap_pop" ) ] ,
+    "maps": [
+        ( "zc_static_excl_btreemap_insert" , "zc_btreemap_insert" ) ,
+        ( "zc_static_excl_btreemap_remove" , "zc_btreemap_remove" ) ,
+        ( "zc_static_excl_flathash_insert" , "zc_flathash_insert" ) ,
+        ( "zc_static_excl_flathash_remove" , "zc_flathash_remove" ) ] }
 
 
 def run( cmd , **kw ):
@@ -179,55 +196,100 @@ def per_change( exe , work , var , n ):
 
 
 def functions( obj , demangle = False ):
-    """The code of each function of obj: its instructions as bytes and its
+    """The code of each function of obj: its instructions and its
     relocations, without the addresses; with demangle, by the demangled
-    names, normalized by plain()."""
+    names, normalized by plain(). An instruction is its bytes, but for a
+    jump or a call, which is its mnemonic and its target: the index of an
+    instruction of the function, or the name of another function, whose
+    distance depends on where the two are in the object; the padding (the
+    nops, which align the loops by the address of the function) is left
+    out."""
     r = run( [ "objdump" , "-d" , "-r" , "-w" ] +
              ( [ "-C" ] if demangle else [] ) + [ obj ] )
-    code , name = {} , None
-    for line in r.stdout.splitlines():
+    name_of = lambda n: plain( n ) if demangle or n.startswith( "." ) else n
+    pad = re.compile( r"^((data16|cs)\s+)*(nop\w*|xchg\s+%ax,%ax|int3)\b" )
+    jump = re.compile( r"^(j\w+|call\w*)\s+([0-9a-f]+) "
+                       r"<(.+?)(\+0x[0-9a-f]+)?>$" )
+    code , name , raw = {} , None , []
+    for line in r.stdout.splitlines() + [ "" ]:
         m = re.match( r"^[0-9a-f]+ <(.+)>:$" if demangle else
                       r"^[0-9a-f]+ <([^>]+)>:$" , line )
-        if m:
-            name = plain( m.group( 1 ) ) if demangle else m.group( 1 )
-            code[ name ] = { "bytes": [] , "relocs": [] , "count": 0 }
+        if m or not line:
+            if name is not None:
+                code[ name ] = normalized( raw , name , name_of , pad , jump )
+            name , raw = ( name_of( m.group( 1 ) ) , [] ) if m else \
+                         ( None , [] )
             continue
         if name is None:
             continue
-        m = re.match( r"^\s*[0-9a-f]+:\s+(R_\S+)\s+(.+)$" if demangle else
-                      r"^\s*[0-9a-f]+:\s+(R_\S+)\s+(\S+)" , line )
-        if m:
-            code[ name ][ "relocs" ].append( ( m.group( 1 ) ,
-                plain( m.group( 2 ).strip() ) if demangle else
-                m.group( 2 ) ) )
+        m = re.match( r"^\s*[0-9a-f]+:\s+(R_\S+)\s+(.+)$" , line )
+        if m and raw:
+            raw[ -1 ][ 3 ].append( ( m.group( 1 ) ,
+                                     name_of( m.group( 2 ).strip() ) ) )
             continue
-        m = re.match( r"^\s*[0-9a-f]+:\t((?:[0-9a-f]{2} )+)\s*(.*)$" , line )
+        m = re.match( r"^\s*([0-9a-f]+):\t((?:[0-9a-f]{2} )+)\s*(.*)$" ,
+                      line )
         if m:
-            code[ name ][ "bytes" ].append( m.group( 1 ).strip() )
-            code[ name ].setdefault( "text" , [] ).append(
-                m.group( 2 ).strip() )
-            if m.group( 2 ).strip():
-                code[ name ][ "count" ] += 1
-    # the padding after the last instruction, which depends on the
-    # alignment of the next function and is never executed
-    pad = re.compile( r"^((data16|cs)\s+)*(nop\w*|xchg\s+%ax,%ax|int3)\b" )
-    for f in code.values():
-        t = f.get( "text" , [] )
-        while t and pad.match( t[ -1 ] ):
-            t.pop()
-            f[ "bytes" ].pop()
-            f[ "count" ] -= 1
+            text , relocs = m.group( 3 ) , []
+            # objdump -w writes a relocation on the line of its instruction
+            for x in re.findall( r"\t[0-9a-f]+: (R_\S+)\t([^\t]+)" ,
+                                 text ):
+                relocs.append( ( x[ 0 ] , name_of( x[ 1 ].strip() ) ) )
+            text = re.sub( r"\t[0-9a-f]+: R_.*$" , "" , text )
+            text = re.sub( r"\s+#.*$" , "" , text ).strip()
+            raw.append( [ int( m.group( 1 ) , 16 ) , m.group( 2 ).strip() ,
+                          text , relocs ] )
     return( code )
+
+
+def normalized( raw , name , name_of , pad , jump ):
+    """The code of one function from its instructions [ address , bytes ,
+    text , relocations ], as functions() describes it."""
+    f = { "bytes": [] , "relocs": [] , "count": 0 , "text": [] }
+    kept = [ x for x in raw if x[ 2 ] and not pad.match( x[ 2 ] ) ]
+    # the index of the first instruction kept at or after each address
+    at = [ x[ 0 ] for x in kept ]
+    index = lambda a: bisect.bisect_left( at , a )
+    for addr , b , text , relocs in kept:
+        m = jump.match( text )
+        if m and relocs:
+            b = "%s %s" % ( m.group( 1 ) , relocs[ 0 ][ 1 ] )
+            relocs = relocs[ 1: ]
+        elif m and name_of( m.group( 3 ) ) == name:
+            b = "%s @%d" % ( m.group( 1 ) , index( int( m.group( 2 ) , 16 ) ) )
+        elif m:
+            b = "%s %s" % ( m.group( 1 ) ,
+                            name_of( m.group( 3 ) + ( m.group( 4 ) or "" ) ) )
+        f[ "bytes" ].append( b )
+        f[ "text" ].append( text )
+        f[ "relocs" ] += relocs
+        f[ "count" ] += 1
+    return( f )
 
 
 def plain( name ):
     """A demangled name with the subject policies left out, as in a
     revision with no policy, and with the closing brackets written alike by
-    the two forms of the demangler."""
+    the two forms of the demangler; a name that the demangler leaves
+    mangled (e.g., one with a constrained parameter) with the mangled
+    policies left out and its substitutions written alike, since their
+    numbers move with the policy; a section, the target of a jump to the
+    cold part of a function, with no offset, since this depends on where
+    the function lies."""
+    if name.startswith( "_Z" ):
+        name = re.sub( r"NS_11NoObserversE|NS_7DynamicIvEE" , "" , name )
+        while True:
+            m = re.search( r"NS_6StaticIJN2zc(\d+)" , name )
+            if not m:
+                break
+            e = m.end() + int( m.group( 1 ) )
+            name = name[ : m.start() ] + name[ e + len( "EEEE" ) : ]
+        return( re.sub( r"S[0-9A-Z]*_" , "S_" , name ) )
+    if name.startswith( "." ):
+        return( re.sub( r"\+0x[0-9a-f]+$" , "" , name ) )
     name = re.sub( r", ADS::(NoObservers|Static<zc::\w+>|Dynamic<void>)" ,
                    "" , name )
-    while "> >" in name:
-        name = name.replace( "> >" , ">>" )
+    name = re.sub( r"\s+>" , ">" , name )
     return( name )
 
 
@@ -239,6 +301,30 @@ def compare( code , f , ref ):
     if a[ "bytes" ] == b[ "bytes" ] and a[ "relocs" ] == b[ "relocs" ]:
         return( "identical (%d)" % a[ "count" ] )
     return( "%d vs %d" % ( a[ "count" ] , b[ "count" ] ) )
+
+
+def counted( f ):
+    """Whether f must have the code of its reference, i.e., whether no
+    observer of f listens to its change."""
+    return( not any( "_%s_" % v in f for v in COUNTING ) )
+
+
+def show( code , f , ref , tag ):
+    """The instructions and the relocations of f and ref side by side, when
+    their code differs, for --show."""
+    if f not in code or ref not in code:
+        return
+    a , b = code[ f ] , code[ ref ]
+    if a[ "bytes" ] == b[ "bytes" ] and a[ "relocs" ] == b[ "relocs" ]:
+        return
+    lines = lambda x: [ "%s  %s" % ( y , t ) for y , t in
+                        zip( x[ "bytes" ] , x.get( "text" , [] ) ) ] + \
+                      [ "reloc %s %s" % r for r in x[ "relocs" ] ]
+    print( "\n".join( difflib.unified_diff( lines( b ) , lines( a ) ,
+                                            ref + " " + tag ,
+                                            f + " " + tag ,
+                                            lineterm = "" ) ) )
+    print()
 
 
 def before( rev , out ):
@@ -269,6 +355,7 @@ def main():
     ap.add_argument( "--only" , nargs = "+" , default = None )
     ap.add_argument( "--asm" , action = "store_true" )
     ap.add_argument( "--strict" , action = "store_true" )
+    ap.add_argument( "--show" , action = "store_true" )
     a = ap.parse_args()
     os.makedirs( a.out , exist_ok = True )
     policies = os.path.exists( os.path.join( ROOT , "include" , "ADS" ,
@@ -343,7 +430,7 @@ def counts( a , built , tags , policies ):
 def code( a , built , tags , policies ):
     """The table of the code of each function against its reference; the
     functions whose code differs, for --strict."""
-    differ = []
+    differ , shown = [] , []
     print( "| workload | function | reference | " +
            " | ".join( "code " + t for t in tags ) + " |" )
     print( "|---|---|---|" + "---|" * len( tags ) )
@@ -356,12 +443,27 @@ def code( a , built , tags , policies ):
                and f != "zc_observable_list_edge_ref":
                 continue
             cells = [ compare( codes[ c ] , f , ref ) for c in a.cxx ]
+            shown += [ ( codes[ c ] , f , ref , os.path.basename( c ) )
+                       for c in a.cxx ] if a.show and counted( f ) else []
             differ += [ "%s (%s)" % ( f , os.path.basename( c ) )
                         for c , x in zip( a.cxx , cells )
                         if not x.startswith( "identical" ) and
                         not any( "_%s_" % v in f for v in COUNTING ) ]
             print( "| %s | %s | %s | %s |" % ( work , f , ref ,
                                                " | ".join( cells ) ) )
+    if policies and not ( a.only and "graphs" not in a.only ):
+        # the graphs by policy, the names of the policies left out
+        graphs = { c: functions( built[ c ][ 1 ] , True ) for c in a.cxx }
+        for f , ref in GRAPHS:
+            cells = [ compare( graphs[ c ] , f , ref ) for c in a.cxx ]
+            shown += [ ( graphs[ c ] , f , ref , os.path.basename( c ) )
+                       for c in a.cxx ] if a.show and counted( f ) else []
+            differ += [ "%s (%s)" % ( f , os.path.basename( c ) )
+                        for c , x in zip( a.cxx , cells )
+                        if not x.startswith( "identical" ) and
+                        not x.startswith( "-" ) ]
+            print( "| graphs | %s | %s | %s |" % ( f , ref ,
+                                                   " | ".join( cells ) ) )
     if policies and not ( a.only and "tree" not in a.only ):
         # JoinTree by policy, the names of the policies left out
         trees = { c: functions( built[ c ][ 1 ] , True ) for c in a.cxx }
@@ -370,12 +472,18 @@ def code( a , built , tags , policies ):
                 f , ref = "zc_%s_tree_%s" % ( t , op ) , \
                           "zc_none_tree_%s" % op
                 cells = [ compare( trees[ c ] , f , ref ) for c in a.cxx ]
+                shown += [ ( trees[ c ] , f , ref , os.path.basename( c ) )
+                           for c in a.cxx ] if a.show and counted( f ) else []
                 if t == "static_excl" and op not in TREE_CLEARED:
                     differ += [ "%s (%s)" % ( f , os.path.basename( c ) )
                                 for c , x in zip( a.cxx , cells )
                                 if not x.startswith( "identical" ) ]
                 print( "| tree | %s | %s | %s |" % ( f , ref ,
                                                      " | ".join( cells ) ) )
+    if shown:
+        print()
+    for x in shown:
+        show( *x )
     return( differ )
 
 

@@ -42,7 +42,7 @@
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the code of the plain queue, by the events of `RadixHeap`:
  * `Inserted` by `push()`, after it, and `Erased` by `pop()` and
- * `extract()`, before the removal, both with the item as the handle and
+ * `extract()`, after the removal, both with the item as the handle and
  * its key, `Cleared` after `clear()` and `Rebuilt` at the end of a mute;
  * the moves between the overflow and the buckets, and `rebase()`, change
  * neither the items nor their keys, and tell nothing. The same item may be
@@ -112,7 +112,7 @@ namespace ADS
 /// circular window of buckets, the keys beyond it in a radix heap
 template< class T , std::integral K = std::uint32_t ,
 	  class Policy = NoObservers >
-class DialQueue
+class DialQueue : public mod::Observed< DialQueue< T , K , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -241,27 +241,7 @@ class DialQueue
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -315,7 +295,9 @@ class DialQueue
  std::size_t f_in = 0;                 ///< the items in the buckets
  std::size_t f_n = 0;                  ///< the number of items
  RadixHeap< T , U > f_over;             ///< the keys beyond the window
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ friend class mod::Observed< DialQueue< T , K , Policy > >;
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , DialQueue >
+   f_sub;  ///< the observers
 
  };  // end( class DialQueue )
 

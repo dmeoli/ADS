@@ -12,7 +12,10 @@
  * ListGraph (`insertEdge()` of an edge that is there, i.e., a change of
  * weight, and `insertEdge()` followed by `deleteEdge()`), an array of keys
  * written on the subject policies of Modification.h with the pattern of the
- * mutators of the library, GridGraph (`setCost()`), whose plain variant is the
+ * mutators of the library, ArrayGraph, ListGraph and StaticGraph telling
+ * their changes themselves, with a static observer that wants none of them,
+ * against the same graphs with `NoObservers`, GridGraph (`setCost()`), whose
+ * plain variant is the
  * grid with `NoObservers`, since the grid had no change before its subject,
  * ObservableArray (`set()`) against a plain vector, IndexedDaryHeap
  * (`update()`, `pop()` and `push()`), whose plain variant is the heap with
@@ -55,6 +58,7 @@
 #include "ADS/graph/GridGraph.h"
 #include "ADS/graph/ListGraph.h"
 #include "ADS/graph/Observable.h"
+#include "ADS/graph/StaticGraph.h"
 #include "ADS/memory/Arena.h"
 #include "ADS/memory/ObjectPool.h"
 #include "ADS/tree/JoinTree.h"
@@ -65,6 +69,7 @@
 #endif
 
 #include "ADS/dictionary/DenseHashMap.h"
+#include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/dictionary/PointerTable.h"
 #include "ADS/intractable/BranchAndBound.h"
 #include "ADS/mfset/UnionFind.h"
@@ -73,6 +78,7 @@
 #include "ADS/priority/IndexedDaryHeap.h"
 #include "ADS/priority/RadixHeap.h"
 #include "ADS/tree/BTree.h"
+#include "ADS/tree/BTreeMap.h"
 #include "ADS/tree/LinkCutTree.h"
 
 #if defined( ZC_POLICIES ) && ! defined( ZC_BEFORE ) &&                       \
@@ -101,6 +107,8 @@ using Dial = ADS::DialQueue< int >;
 using Bucket = ADS::BucketQueue< int >;
 using BT = ADS::BTree< int , long long >;
 using DMap = ADS::DenseHashMap< int , long long >;
+using BTM = ADS::BTreeMap< int , long long >;
+using FHT = ADS::FlatHashTable< int , long long >;
 using LCT = ADS::LinkCutTree<>;
 
 /// a node of a search, for PointerTable
@@ -288,6 +296,29 @@ struct HeapExcluding
  long long n = 0;
  void on( const ADS::mod::Cleared & ) noexcept { ++n; }
  };
+
+/// the maps of the check with an observer that wants only their clearing,
+/// so that an insertion and a removal must be the code of the default map
+using BTMExcl =
+  ADS::BTreeMap< int , long long , std::less< int > , 512 , false ,
+		 ADS::HugePageAllocator< std::pair< const int , long long > > ,
+		 ADS::Static< HeapExcluding > >;
+using FHTExcl =
+  ADS::FlatHashTable< int , long long , ADS::DefaultHash< int > ,
+		      std::equal_to< int > ,
+		      std::allocator< std::pair< const int , long long > > ,
+		      ADS::Static< HeapExcluding > >;
+
+/// the graphs of the check that tell their changes themselves, with a
+/// static observer that wants only the insertions of the nodes, which no
+/// change of a weight and no insertion of an edge tells, so that these must
+/// be the code of the graph with no observer
+using AGExcl = ADS::ArrayGraph< long long , ADS::Static< Excluding > >;
+using LGExcl =
+  ADS::ListGraph< long long , std::monostate , ADS::Static< Excluding > >;
+using SG = ADS::StaticGraph< long long >;
+using SGExcl = ADS::StaticGraph< long long , ADS::ArcLayout::Separate ,
+				 ADS::Static< Excluding > >;
 
 /// an observer of the heap that counts the keys that decrease
 struct HeapCountDecreases

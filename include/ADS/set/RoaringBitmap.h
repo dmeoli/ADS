@@ -111,9 +111,9 @@
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the call of the engine: `Inserted` by `insert()` of an item
  * that is not there, after the insertion, `Erased` by `remove()` of an
- * item that is there, before the removal, `BulkErased` with the items that
+ * item that is there, after the removal, `BulkErased` with the items that
  * leave by `intersectWith()`, `differenceWith()` and
- * `symmetricDifferenceWith()`, before the operation, and `BulkInserted` with
+ * `symmetricDifferenceWith()`, after the operation, and `BulkInserted` with
  * those that come by `unionWith()` and `symmetricDifferenceWith()`, after
  * it, `Cleared` by `clear()` and by a move from the set, and `Rebuilt` by
  * `swap()`, hence by an assignment, to the observers of both sets; the
@@ -613,6 +613,7 @@ using RoaringEngine = RoaringContainers;
 /// changes told through `Policy`
 template< class E = detail::RoaringEngine , class Policy = NoObservers >
 class BasicRoaringBitmap
+    : public mod::Observed< BasicRoaringBitmap< E , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -625,11 +626,11 @@ class BasicRoaringBitmap
 
  /// an insertion of an item, the item its handle and its key
  using Inserted = mod::Inserted< std::uint32_t , std::uint32_t >;
- /// an erasure of an item, told before the removal
+ /// an erasure of an item, told after the removal
  using Erased = mod::Erased< std::uint32_t , std::uint32_t >;
  /// the items that an operation with another set inserts
  using BulkInserted = mod::BulkInserted< std::uint32_t >;
- /// the items that an operation with another set erases, told before the
+ /// the items that an operation with another set erases, told after the
  /// removal
  using BulkErased = mod::BulkErased< std::uint32_t >;
 
@@ -647,7 +648,8 @@ class BasicRoaringBitmap
 
  /// the empty set, the static observers `o...`
  template< class... O >
-  requires( sizeof...( O ) > 0 )
+  requires( ( sizeof...( O ) > 0 ) &&
+	    ( ! std::is_base_of_v< BasicRoaringBitmap , O > && ... ) )
  explicit BasicRoaringBitmap( O &... o ) : f_sub( o... ) { }
 
  /// a copy of the items of `o`, with no observer
@@ -680,7 +682,7 @@ class BasicRoaringBitmap
  /// \post \f$ x \f$ is in the set
  bool insert( std::uint32_t x );
 
- /// \f$ x \f$ out of the set, `Erased` before the removal if it was
+ /// \f$ x \f$ out of the set, `Erased` after the removal if it was
  /// there; true in that case
  /// \post \f$ x \f$ is not in the set
  bool remove( std::uint32_t x );
@@ -706,21 +708,21 @@ class BasicRoaringBitmap
   }
 
  /// the intersection with `o`, in place: `BulkErased` with the items not
- /// in `o`, before
+ /// in `o`, after
  template< class Q >
  void intersectWith( const BasicRoaringBitmap< E , Q > & o ) {
   apply< detail::RoaringOp::AND >( o.engine() );
   }
 
  /// the difference with `o`, in place: `BulkErased` with the items in
- /// `o`, before
+ /// `o`, after
  template< class Q >
  void differenceWith( const BasicRoaringBitmap< E , Q > & o ) {
   apply< detail::RoaringOp::ANDNOT >( o.engine() );
   }
 
  /// the symmetric difference with `o`, in place: `BulkErased` with the
- /// items in `o`, before, and `BulkInserted` with those of `o` that were not
+ /// items in `o`, after, and `BulkInserted` with those of `o` that were not
  /// here, after
  template< class Q >
  void symmetricDifferenceWith( const BasicRoaringBitmap< E , Q > & o ) {
@@ -788,27 +790,7 @@ class BasicRoaringBitmap
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -856,8 +838,11 @@ class BasicRoaringBitmap
  /// `Rebuilt` to the observers
  void tellRebuilt( void ) noexcept;
 
- E f_e;                                ///< the containers
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ E f_e;  ///< the containers
+ friend class mod::Observed< BasicRoaringBitmap< E , Policy > >;
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , BasicRoaringBitmap >
+   f_sub;  ///< the observers
 
  };  // end( class BasicRoaringBitmap )
 

@@ -34,9 +34,9 @@ void ObservableArray< T , P >::erase_bulk( std::span< const std::size_t > I )
    f_a[ w++ ] = std::move( f_a[ r ] );
   }
  f_a.erase( f_a.begin() + std::ptrdiff_t( w ) , f_a.end() );
- if constexpr( Subject::template listened< BulkErase > )
-  if( f_sub.template live< BulkErase >() ) {
-   f_sub.emit( BulkErase{ I } );
+ if constexpr( Subject::template listened< BulkErased > )
+  if( f_sub.template live< BulkErased >() ) {
+   f_sub.emit( BulkErased{ I } );
    f_sub.audit( *this );
    }
  }
@@ -67,7 +67,7 @@ void ObservableArray< T , P >::assign( I first , I last )
 template< class T , class P >
 void ObservableArray< T , P >::setTold( std::size_t i , const T & v )
 {
- const Assign e{ i , f_a[ i ] , v };
+ const Assigned e{ i , f_a[ i ] , v };
  f_a[ i ] = v;
  f_sub.emit( e );
  f_sub.audit( *this );
@@ -77,7 +77,7 @@ template< class T , class P >
 void ObservableArray< T , P >::pushTold( const T & v )
 {
  f_a.push_back( v );
- f_sub.emit( Insert{ f_a.size() - 1 , f_a.size() - 1 , v } );
+ f_sub.emit( Inserted{ f_a.size() - 1 , f_a.size() - 1 , v } );
  f_sub.audit( *this );
  }
 
@@ -85,8 +85,9 @@ template< class T , class P >
 void ObservableArray< T , P >::popTold( void )
 {
  const std::size_t i = f_a.size() - 1;
- f_sub.emit( Erase{ i , i , f_a[ i ] } );  // before the removal
+ const Erased e{ i , i , std::move( f_a[ i ] ) };
  f_a.pop_back();
+ f_sub.emit( e );
  f_sub.audit( *this );
  }
 

@@ -21,6 +21,237 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its overview, `docs/images/taxonomy.svg`, is in the section Layout of the
   README, and the workflow Docs fails if the committed one differs from
   the one drawn again
+- The graph classes of ADS tell their changes themselves: `ArrayGraph< W ,
+  Policy >`, `StaticGraph< W , L , Policy >` and `ListGraph< W , T , Policy >`
+  take a subject policy as their last template parameter, `NoObservers` by
+  default, with which each change compiles to the code of the graph with no
+  observer (the new functions of `bench/zerocost.py`, which compares their
+  code with that of the default graphs by the names with the policies left
+  out), derive from `mod::Observed` and hold their subject as a
+  `SubjectMember`, with a constructor that takes the static observers and an
+  `attach()` of either form of observer; `setWeight()` tells `WeightChanged`,
+  `insertNode()`, `insertEdge()`, `deleteEdge()` and `deleteNode()` of the
+  list the events of `ObservedGraph`, each after its change, and the events
+  are the list `RebuildableGraphModifications< W >`, those of the graph and
+  `Rebuilt`, which an assignment (and a load of `StaticGraph`) tells.
+  `mod::Arc< S >`, the handle of the events of an arc, with
+  `mod::key_attribute< H >` (`Key` by default, `Cost` for an arc), by which
+  the rule (1.15) composes the key of an insertion or of an erasure with the
+  changes of that attribute; `ArcRaised< W >`, `ArcLowered< W >`, `NodeKey`
+  and `GraphEvents::REBUILT`; `EventQueue::effects()`, the union of the
+  effects of the events queued and their counts by effect, which the
+  statistics given to the policy at a query carry. The tests
+  `engineered_dynamic.graph-coalesce-previous`, the coalescing against the
+  rule of the graphs before on random histories, and
+  `engineered_dynamic.graph-emitters`, and the graphs in the tests of the
+  rules of the emitters; sections 14.3, 14.4.1, 14.13.1, 14.13.2 and 14.13.4,
+  Tables 1.5 and 1.9 and section 1.13 of the manual, Lemmas 14.60, 14.61 and
+  14.68, and Lemmas 12, 13 and 17 of the theory pages restated on the new
+  events
+
+- `mod::ClassSummary< Classify , B >`, a summary of `Pending` that keeps,
+  besides the effects of ADS and their counts of `EffectSummary`, the
+  classes of a client, given as bits by the functor `Classify` for each
+  event of the list, with their union and the number of the events in each
+  of the first `B` classes, by one more OR and one increment per class of
+  the event; the functor may hold a state, which a new constructor of
+  `Pending` (with the summary as its fifth argument) takes and `take()`
+  keeps, and `summary()` gives the summary also to be changed. With
+  `NoSummary`, the default, nothing changes. Section 1.13.4 and Table 1.5
+  of the manual, the export of the module, and the test
+  `engineered_modification.mod-directions`
+
+- One name per operation on every subject: `tell( e )` and
+  `tell( e , undo )`, which send an event as `emit()` does, and
+  `wants< E >()`, whether an event told now goes anywhere (someone wants it
+  and no mute is open), on the subjects of `NoObservers`, of `Static`,
+  `Dynamic` and `Both`, of an inner block (`Relay`), as `SubjectMember` had
+  them, which now also has `tell( e , undo )`; `emit()` and `live()` (the
+  test that disregards the mutes) are kept as their synonyms, so that a
+  structure is written alike whether it holds its subject or a
+  `SubjectMember`. Section 1.13 of the manual, and the tests
+  `engineered_modification.mod-policies` and `mod-subject-member`
+
+- The capabilities of the open lists of the incremental searches: a shift
+  policy, the last template parameter of `DaryHeap`, `IndexedDaryHeap` and
+  `BucketQueue` (its first key), `NoShift` by default, with which each is
+  the queue it was (the offset an empty member, the same layout), and
+  `ShiftKeys< Proj >` of the new header `priority/KeyShift.h`, with which the
+  queue stores each key less an offset, adds it to every key that it gives
+  (`top()`, `pop()`, `key()`, `topF()`, the events, a copy instead of a
+  reference where it gave one, and an optional instead of a pointer from
+  `secondTop()`) and moves it by `shift_all( delta )` in O(1), modeling
+  `shiftable_keys`, with `offset()`, and `Shifted< Key , K >` in the events
+  of the indexed heap and of the bucket queue when the keys shift;
+  `drop_if( pred )` on `DaryHeap` and `IndexedDaryHeap`, the items that a
+  predicate selects removed in O(n) by one pass and one construction of
+  Floyd, with their number, the indexed heap telling `Erased` for each id
+  removed after the whole change and then `Rebuilt` to an observer of
+  `Relocated`, and the concept `filterable`; `IndexedHeapPair` forwards the
+  shift policy to its two heaps, with `shiftKeys()`, `shiftBounds()`,
+  `shift_all()` and `drop_if( pred )` on the id, its key and its bound. The
+  test `heaps.open-list-shift-drop`, the shift and the pops against a heap
+  built on the keys shifted and `drop_if()` against a filter of the content,
+  with the events and the concepts, sections 9.4, 9.5 and 9.9, section 1.14,
+  section 1.15.1 and Tables 1.5, 1.8 and 1.9 of the manual
+
+- No allocation per batch in the steady state: a subject keeps from one
+  batch to the next the engine of the runs of the rule (1.15), the vectors of
+  its flush (the net events, the events of the kinds that an observer wants
+  and those put in order for an observer with `erasures_first`, which
+  `deliverGroup()` of the static and dynamic parts now takes from the
+  subject) and an arena of chunks of bytes into which a batch copies the
+  handles of its bulk events and permutations when they are trivially
+  copyable (a vector held by a shared pointer as before otherwise), made one
+  chunk of their total size at the end of each batch; `shrink()` of the
+  subject (and of `NoSubject` and of the relay, which forwards it to the
+  root) and of `Pending` gives the memory back. A batch closed by an observer
+  on the same subject while it sends uses vectors of its own. The coalescing
+  of a tree of blocks and the rules that a list writes itself still return a
+  new vector per batch. The test `engineered_modification.mod-no-allocation`,
+  a counting global `operator new` around 1000 batches of the same shape with
+  one static and one dynamic observer, no allocation after the first, and
+  section 1.13.4 of the manual
+
+- One engine of consolidation for the typed modifications: `Pending` takes a
+  composition of one of two forms, the two events composed into one or into
+  nothing, as before, or, when it declares `static constexpr bool chains =
+  true` (the concept `mod::chain_composition`), each event pushed on a chain
+  of the net events of its key (`mod::Chain< L >`, a `SmallVector` of up to
+  two events inside itself), the first event of a key and an event with no
+  key pushed on an empty chain; `coalesceByKey()` takes either form, and the
+  rule (1.15) of the batches, which reduces each run of events of items by a
+  holder keyed by the handle with the composition of the rules and
+  `commute_all`, and the coalescing of a tree of blocks, which groups the
+  events by a holder keyed by the block whose composition appends each
+  event, are written on it, with the same results as before and the same
+  signatures; Lemma 1.21 of the manual is proved once for the holder, with
+  `coalesceByKey()`, the rule of the batches and the grouping of the blocks
+  as its instances, and Lemma 1.22 and the proof of Lemma 1.19 cite it. The
+  tests `engineered_modification.mod-engine`, the rule of the batches against
+  a reference written apart from the engine, `coalesceByKey()` with the
+  composition of the chains and an online `Pending` against it, and, on a
+  domain with barriers, a composition of two events against the same written
+  as a chain, with `commute_listed` and `commute_all`, on random histories,
+  and `engineered_blocks.mod-tree-engine`, the coalescing of a tree of
+  blocks against a grouping by a linear scan
+
+- `BTreeMap` and `FlatHashTable` tell their changes through a subject
+  policy, a last template parameter that is `NoObservers` by default, with
+  which each is the map it was, a partial specialization with no subject,
+  so that a spelling of the type written before keeps its meaning and its
+  code: with another policy the map derives from it, as a protected base,
+  and sends `Inserted` and `Assigned` from `insert()` (and `Inserted` from
+  `try_emplace()` of the table), `Erased` from `remove()` and `erase()`,
+  `Cleared` from `clear()` and `Rebuilt` from `build()` of the B+-tree and
+  from `swap()`, each after its change, with `prepare()` before it, the
+  strong guarantee of `emit( e , undo )` and the rule of the copies of
+  `mod::SubjectMember`; its `find()` gives a constant value. The table with
+  a policy is defined by `Modification.h` (in
+  `dictionary/impl/ObservedFlatHashTable.tpp`), since the subjects keep
+  tables of their own. The tests `emit-btreemap` and `emit-flathash`, the
+  two maps in `rule-after` and `rule-copy`, the functions of the insertion
+  and of the removal with a static observer that wants only `Cleared`
+  compared byte for byte with those of the maps with no observers by
+  `bench/zerocost.py`, and sections 7.6 and 8.11.3 and Table 1.9 of the
+  manual
+
+- `as( s , o )` and `as( s , id )`, guards of RAII (`Unheard< S , O >`)
+  under which the changes of the structure s are not told to one observer, the
+  static observer o or the dynamic one of number id, and are told to all
+  the others as before, out of a batch and in one: an event collected in a
+  batch is tagged with the observers kept when it was collected, and at the
+  close each observer kept from some event receives the net effect of the
+  events it may hear, the others that of all; the concept
+  `mod::inhibitable` (`static constexpr bool inhibitable = true`), by which
+  a static observer takes a bit of its subject, while the other static
+  observers are tested for nothing and a dynamic observer kept has its mask
+  set aside; an observer kept is not audited. Section 1.13 and Remark 1.1
+  of the manual, and the test `rule-as` of `engineered_emitters_rules`
+
+- `mod::Observed< Self >`, the base with no data of every structure that
+  tells its changes, which writes once the members by which a client reaches
+  its subject: `subject()`, and `attach()` and `detach()` when the subject
+  takes observers at run time; the subject stays the member `f_sub`, a
+  `mod::SubjectMember`, so that the rule of the copies is unchanged, and the
+  base, empty, changes neither the layout nor the code of the changes. The
+  emitters `IndexedDaryHeap`, `WorkingSetHeap`, `DialQueue`, `RadixHeap`,
+  `BucketQueue`, `ObservableArray`, `BTree`, `DenseHashMap`, `PointerTable`,
+  `BasicRoaringBitmap`, `DisjointSets`, `LinkCutTree`, `GridGraph`,
+  `ObservedGraph`, `ObservedMap` and the handles of `ConcurrentBTreeMap`
+  derive from it, with every member they had (`ObservedMap` gains the
+  constant `subject()`), and section 1.13 of the manual says why the subject
+  is a member and not a base
+
+- `mod::Changed< A , H , V , Dir >`, the change with its directions as a
+  fourth parameter (both by default, so that `Changed< A , H , V >`,
+  `Assigned` and `KeyChanged` are the same types as before), and its
+  aliases `mod::Raised< A , H , V >` and `mod::Lowered< A , H , V >`, whose
+  static `effects` is their one direction; the inverse of a rise is a fall,
+  and the coalescing of a batch composes the changes of one attribute of an
+  item whatever their directions into the change of the net direction (into
+  `Raised` or `Lowered` when the list has them), and an erasure followed by
+  an insertion of one item into the change of its key or of its value by
+  its direction
+- `mod::effects( e )`, the effects of an event at run time (its direction
+  when it has one, its static mask otherwise, the direction checked to be a
+  subset of the mask at the level of the audits), and the concept
+  `mod::directed< E >`, of the events with `direction()`, which the summary
+  of a batch reads
+- the summary of a `Pending`, its sixth parameter: `mod::NoSummary` by
+  default, and `mod::EffectSummary`, the union of the effects of the events
+  pushed since the last `take()` and their counts per effect, as the `Group`
+  of a batch has them, which `summary()` gives and `take()` empties; a
+  client derives from it to add a classification of its own
+
+- `mod::commute_traits< L >`, by which a list of events declares once which
+  of its kinds commute (`commutes< X , Y >`, read in either order, so that a
+  table may give one half), `mod::commutes_v< L , X , Y >`, which reads it
+  (with no declaration, two events of items commute and no other pair does),
+  and the commutations `mod::commute_listed` and `mod::commute_all` of
+  `Pending` (its fifth parameter), of `coalesceByKey()` (its last argument)
+  and of `mod::pending()`; `Pending::take( out )`, which moves the net events
+  to the end of a vector, and `Pending::reserve()`, the room for the net
+  events of a number of events
+
+- `Incumbent< V , Payload , Better >` of `concurrent/Incumbent.h`, the best
+  value of a parallel search under the order `Better` (`std::less` by
+  default), offered by many threads and read by all: a loop of
+  compare-and-swap and relaxed loads when `std::atomic< V >` is free of
+  locks, the seqlock of `detail::PublishedValue` written under the lock
+  when V is trivially copyable but its atomic would take one, and a value
+  under the lock otherwise (`incumbent_kind`), with a payload of any type
+  changed by the function of each offer that stores its value, under the
+  lock and right after the store (the stores of the atomic kind with a
+  payload are made under the lock too), so that the function sees every
+  value stored, once and in the order of the values, and read once the
+  workers have been joined; the value on a line of cache of its own and the
+  lock and the payload from the next one; the test `incumbent` of
+  `engineered_runtime`, the exports in the module `ads.advanced`, and
+  section 24.16, Algorithm 24.21 and Lemma 24.50 of the manual, whose (ii)
+  states the order of the calls (the
+  discussion and the exercises of chapter 24 renumbered 24.17 and 24.18)
+- the concepts `WorkPool`, `ChoosingWorkPool` and `BatchWorkPool` of
+  `concurrent/WorkPool.h`, the pools of the open pairs of a parallel
+  best-first search indexed by the worker (`push( w , k , x )`, or `push(
+  w , k , b , x )` with bounds, `seed( k , x )` for a thread that is not a
+  worker, `pop( w )`, `minBound( w )`, the least key when the pairs have no
+  bound, `size( w )`, `empty( w )`, `drain( w , f )`, `leftovers( f )`, and
+  `pop( w , choose )` and `pushAll( w , first , last )` as capabilities),
+  with the termination left to the scheme, and `SharedWorkPool< Q >`, the
+  adapter by which a `MultiQueue` (whose `pushAll()` takes one lock for a
+  batch) or a `LockFreePriorityQueue` models them through a handle per
+  worker and one more for `seed()`, which one thread that is not a worker
+  may call at any time; `StealingFrontier` models them by the members it
+  gains (`Key`, `Item`, `bounded`, `minBound( w )` without bounds, `size(
+  w )`, `empty( w )`, `pushAll()`, which publishes the least bound once,
+  and `seed()`, into the queue of the worker 0 while no worker runs),
+  `StealablePriorityQueue::minKey()` and
+  `MultiQueue::minKey()` are added, and `detail::PublishedValue` moves to
+  `concurrent/impl/PublishedValue.tpp`, with no interface changed; the
+  test `work-pool` of `engineered_runtime`, which runs one search on the
+  four pools through the concept on every executor, the exports in the
+  module `ads.advanced`, and section 24.16 of the manual
 - the tree of blocks of `Modification.h`: `mod::Inner< Tag , E >`, the
   event `E` of the inner block of tag `Tag` (with its index `at` when
   `Tag::indexed` names an array of blocks), whose role, effects, direction
@@ -192,8 +423,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function of the caller; `peekBound( v )`, the least bound of the pairs that a
   worker holds, which the worker publishes by `minBound()` at the end of its
   pushes, pops and drains and which any thread reads with no lock, never above
-  the least bound held when the worker is in no operation (with bounds that an
-  atomic can hold); and `lastBound( v )`, the bound (the key, with no bounds)
+  the least bound held when the worker is in no operation (with trivially
+  copyable bounds); and `lastBound( v )`, the bound (the key, with no bounds)
   of the last pair that a worker took by `pop( v , choose )`; the tests
   `engineered_queues.stealable-pq-pop-best`,
   `engineered_runtime.stealing-frontier-choose` and `stealing-frontier-peek`
@@ -228,8 +459,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   comparison and the tables and figures that the campaign fills, which
   `bench/ods_report.py` draws from its file
 - the statements, the formulae and the figures of the concurrent and
-  parallel structures in the manual: Lemma 24.46 on what a scan of
-  `ConcurrentBTreeMap` reports, Lemma 24.48 on its height while it only
+  parallel structures in the manual: Lemma 24.47 on what a scan of
+  `ConcurrentBTreeMap` reports, Lemma 24.49 on its height while it only
   grows, (24.13) to (24.15) for the capacities of its nodes, its height and
   the misses of a lookup, and Figure 24.13 of its versions and of the links
   of its leaves; (24.5) for the comparisons of the keys that the tags of
@@ -281,7 +512,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ch17`, `engineered_numeric` and `contract_numeric` on it in the job
   `backends` of the CI, by the makefile and by CMake, at the commits of
   the three that the benchmark `numeric` measures, the README, the theory
-  page of the numeric area and section 17.8 of the manual
+  page of the numeric area and section 17.8 of the manual, which says why
+  the backend is kept (on the odd moduli its arithmetic of Montgomery is
+  faster than that of ADS, and these functions need neither modification
+  nor observer) and why it is off by default (the libraries are seldom
+  installed)
 - `SpmvSplit` of `ParallelNumeric.h`, a last argument of the parallel
   products by a vector of `BasicCsrMatrix` and `SellMatrix`:
   `SpmvSplit::rows`, the default, keeps the parts of whole rows (or chunks)
@@ -508,7 +743,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `lockfree-pq-policies`, the case `reclaim` of `bench-concurrent` against
   the queue of Michael and Scott of xenium under its reclamations
   (`XENIUM=<include dir>` of the makefile) and `boost::lockfree::queue`,
-  and section 24.14 of the manual (Lemmas 24.37 to 24.41)
+  and section 24.14 of the manual (Lemmas 24.38 to 24.42)
 - the light-weight codes of the columns of a database in
   `compression/`: `FastLanes.h`, the bit-packing of vectors of 1024
   unsigned integers of 8, 16, 32 or 64 bits in the lanes of a virtual
@@ -620,7 +855,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tbb::concurrent_map` and the BTreeOLC of Leis et al., `BTREEOLC=<dir>`
   of the makefile and `ADS_BTREEOLC` of CMake, run by the job
   bench-parallel of the CI), and section 24.15 of the manual
-  (Lemmas 24.42 to 24.48, Algorithm 24.20)
+  (Lemmas 24.43 to 24.49, Algorithm 24.20)
 - the quotient filters of Pandey et al.: `CountingQuotientFilter`, a
   dynamic filter that counts the copies of its keys in the slots of their
   runs, on the table of the rank-and-select quotient filter (`QuotientTable`,
@@ -844,11 +1079,198 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `std::unordered_map`; the job `bench` of the CI builds and runs
   `bench-positions` and `bench-runtime` on small sizes and checks that the
   new cells are there, and appendix B of the manual describes them
+- the insertions of `ConcurrentFlatTable` told by phases, through its
+  sixth parameter, a subject policy `P` of `Modification.h` (`NoObservers`
+  by default, with which the table and its sessions hold no member and run
+  no code for the observers, as a `static_assert` checks): with another
+  policy, and while someone listens, an `Inserter` keeps the keys it
+  inserts and its destructor appends them to the keys of the phase under a
+  lock of the table, `insert()`, `findOrInsert()` and `findOrInsertKey()`
+  append theirs, and `endPhase()`, called by one thread with no session
+  alive, tells them as one `mod::BulkInserted`, each key once, while
+  `clear()` tells `mod::Cleared`; no event is told per compare-and-swap,
+  since an insertion that other threads may have seen can be neither
+  refused nor undone, and `prepare()` is not asked; the constructor
+  `ConcurrentFlatTable( n , h , eq , o... )` with the arguments of the
+  subject, `subject()`, `attach()` and `detach()`, the test
+  `engineered.concurrent-flat-table-observers` (4 threads, the keys of a
+  phase exactly, a second phase, `Dynamic<>` with and without an observer,
+  an observer of `Cleared` alone, the table as an inner block by `Relay`,
+  the size of a session with `NoObservers`), section 24.8 of the manual
+  and the comment of the header
+- `lanes()` of `MPSCInbox` and `lanes( me )` of `InboxChannels`, the lanes
+  of an inbox, each made with its first block at the first push of a
+  thread into it, with the test `engineered_runtime.channels-inbox-lazy`
+  (no lane before a push, one per thread and inbox, at most the threads of
+  the pool on a ring), run under ThreadSanitizer by the CI with the other
+  tests of the program; the bound of the memory of the channels,
+  $2^{11} p + \ell ( 384 + 16 + 64 s )$ bytes for the $\ell$ pairs of a
+  thread and an inbox that communicated, $p^2$ of them when all the
+  workers send to all, in section 25.13 of the manual, in section 24.4 for
+  one inbox, in the theory page and in the comment of `Channels.h`
+- the benchmark `mpsc producers` of `bench-concurrent`, with
+  `ADS_BENCH_PRODUCERS=k`: k threads send into one `MPSCInbox`,
+  `MPSCQueue`, `boost::lockfree::queue` and `moodycamel::ConcurrentQueue`
+  (with and without its tokens), so that the lanes, where no two producers
+  write the same line, meet the queues whose producers share a
+  compare-and-swap, and, built with `ADS_BENCH_OLD` on the release 0.1.0,
+  the inbox on the stack of Treiber; `bench/run.sh` runs it with
+  `PRODUCERS` threads (4 by default) on the cores of `MPSC_CORES`,
+  `bench/summary.py` pairs its cells, the job `bench-parallel` of the CI
+  runs it with 2 producers and checks its rows, and sections 24.4, B.1 and B.4
+  of the manual describe it
 - `push( x )` of an rvalue for `DaryHeap`, which moves $x$ into the heap and
   does not throw when the vector has room for it and the moves and the order
   of the items do not throw
 
 ### Changed
+
+- `bench/zerocost.py` compares a jump or a call by its target (an
+  instruction of the function, another function, or the cold part of the
+  function by its section, whose distance depends on where the two lie in
+  the object), the names of the targets with the policies left out also when
+  the demangler leaves them mangled, and leaves out every padding of nops, so
+  that two functions with the same code no longer differ by their places;
+  it reads the relocations that `objdump -w` writes on the line of their
+  instruction, which it used to skip, and with `--show` prints the code of
+  each function that differs from its reference. The functions of the graphs
+  with a static observer that wants none of their changes are compared with
+  references of their own, both with every call inlined, since g++ inlines
+  the change of a graph with a policy, which has one caller in the unit, and
+  calls that of the plain graph, which has several.
+
+- The events of the graphs are those of every structure of `Modification.h`,
+  with the node or the arc as the handle: `NodeInserted` and `NodeDeleted`
+  are `mod::Inserted< int , NodeKey >` and `mod::Erased< int , NodeKey >`,
+  `EdgeInserted< W >` and `EdgeDeleted< W >` are `mod::Inserted< mod::Arc<> ,
+  W >` and `mod::Erased< mod::Arc<> , W >` (the weight their key), and
+  `WeightChanged< W >` is `mod::Changed< mod::Cost , mod::Arc<> , W >`, so
+  that the names, the variant `GraphEvent< W >`, its order of the kinds and
+  the masks of `GraphEvents` stay, and an aggregate written as before (e.g.,
+  `WeightChanged< W >{ u , v , a , b }`) still builds the event, while a
+  reader of the fields writes `e.h.u`, `e.h.v` and `e.key` for `e.u`, `e.v`
+  and `e.w`, and `e.h` for the node; the inverses are `mod::inverse()` (the
+  three of `ADS` kept), the events of the nodes have none, and a `notify()`
+  of the first form must not throw on a deletion, as the `on()` of every
+  erasure. The coalescing of a batch of a graph is the rule (1.15) of every
+  structure keyed by the node and by the arc, with no specialization of
+  `coalesce_traits`: the same net events as before, in the order of their
+  first events instead of the nodes inserted first and those deleted last.
+  The queue of `EventQueue` is a `mod::Pending` keyed by the node and by the
+  arc, which consolidates each event as it arrives and keeps its effects, in
+  place of a vector coalesced at the query (the protected member `f_q` is
+  gone: `pending()` counts the events as they came), and the observers of
+  `Reoptimization.h` have an `on()` of each event, so that they attach as
+  they are to a graph of ADS and to an `ObservedGraph`; `notify()` and
+  `mask()` (which now holds `REBUILT`) stay for the `Observable` through
+  `GraphNotify`. `SpanningForestObserver` sets the ratio of its joins to 1
+  with `EffectsPolicy< RatioPolicy >` too. The readers of the events in
+  `LemonMirror`, `NetworKitMirror` and the module of Python follow the new
+  fields
+
+- `version()` of a subject is a counter of its own, which each revision
+  increases with it (one addition per event delivered, or per kind at the
+  close of a batch), instead of the sum of the revisions computed at each
+  call; it is still that sum, which the test
+  `engineered_modification.mod-revisions` checks after single events, a
+  batch and a mute. The slot of `Pending` holds its key and its net event
+  with two flags (whether the event has a key, whether the events of its key
+  cancelled) instead of two `std::optional`, the key in an optional only
+  when its type has no default constructor; the net events and their order
+  are those of before, which `mod-coalesce-by-key` checks on a key of each
+  kind. Sections 1.13 and 1.13.4 of the manual
+
+- one spelling of the aliases of the events in the emitters, that of the
+  dictionaries and of the trees: `ObservableArray` names its events
+  `Assigned`, `Inserted`, `Erased` and `BulkErased`, `FenwickObserver`
+  `Assigned`, `Inserted` and `Erased`, and `LemonTap` `Inserted` and
+  `Erased` (the same types as before); section 1.15.1 of the manual, and the
+  tests `engineered_emitters.emit-array` and `fenwick-observer`, and those
+  of `LemonTap`, with the new names
+
+- the idle workers of `StealingFrontier` sleep, once the spinning of their
+  `Backoff` is over and no queue of another worker can give them pairs
+  before the next operation of its owner, on an `EventCount` of the
+  frontier, which an offer published, a queue that comes to hold two
+  pairs, `stop()` and the end of the search notify, where they yielded the
+  processor at each round for as long as a worker held the only pairs
+  (e.g., the root of a branch-and-bound under evaluation), competing for
+  the processors with it; the default of the new last parameter of the
+  constructor, `IdlePolicy::PARK`, changes no pair returned and no steal,
+  only the use of the processors, and `IdlePolicy::SPIN` keeps the workers
+  yielding, with no notification; the pushes and the pops that make no
+  queue ready test nothing more, those that do run the fence and the read
+  of the waiters of `notify()`, and `parks()` counts the sleeps, with
+  `idlePolicy()` (Lemma 24.26 of the manual, on the wake-ups that cannot
+  be lost, the later lemmas of chapter 24 renumbered; the test
+  `engineered_runtime.stealing-frontier-park`, the other tests of the
+  frontier with both policies, and the cell "ADS::StealingFrontier spin"
+  of `bench/parallel.cpp`)
+
+- the events of a handle of `ConcurrentBTreeMap` end with `mod::Rebuilt`,
+  and a handle holds its subject as a `mod::SubjectMember`: a handle moved
+  has no observers and those of the source, which tells nothing more, are
+  told `Rebuilt`, so that a handle of `Dynamic<>` can be moved as one of
+  `NoObservers` (section 24.15 of the manual, and the test
+  `concurrent-btree-map-observers`)
+
+- every structure that tells its changes delivers `Erased` (and
+  `BulkErased`, and the erasure of an edge of `LinkCutTree`) after the
+  removal, as every other event, in a batch and out of one alike, so that
+  an observer that reads the structure in its `on()` finds the item gone:
+  `IndexedDaryHeap`, `WorkingSetHeap`, `DialQueue`, `RadixHeap` (whose
+  `extractBelow()` tells the erasures after the whole extraction),
+  `BucketQueue`, `ObservableArray::pop_back()`, `BTree`, `DenseHashMap`,
+  `BasicRoaringBitmap`, `JoinTree` and `LinkCutTree`; the heaps tell it
+  after the removal and before the `Relocated` that fill the place left
+  empty. An observer that must read the structure before the change does so
+  in `prepare( e )`, which every emitter calls before it; the bridge to the
+  observers of LEMON, whose graphs call their observers before an erasure,
+  is the one exception. This changes what an observer reads in `on()` of an
+  erasure outside a batch (the events themselves, which carry the key and
+  the value erased, are the same), and is stated in section 1.13 of the
+  manual, in section 10.5 for the Roaring bitmap, and in the checks of
+  `test/RoaringChecks.h`, which find an item erased gone from the set
+- every structure that tells its changes holds its subject as a
+  `mod::SubjectMember`, which is now the subject itself (a class derived
+  from it) and has one rule for the copies, the moves and the assignments:
+  a copy or a move has no observers, an assignment (by copy or by move)
+  keeps the observers of the target and tells them `Rebuilt`, and the source
+  of a move keeps its observers and tells them `Rebuilt`, unless the
+  structure tells it `Cleared` itself; hence, `PointerTable`, the heaps and
+  queues, `ObservableArray`, `DisjointSets`, `LinkCutTree` and `GridGraph`
+  are copied with `Dynamic<>` too (with `Dynamic<>` their copy was
+  deleted), `BTree` is moved, and an assignment or a move no longer leaves
+  the observers of the target or of the source with a content they were
+  not told about; `SubjectMember` with `NoObservers` is copied and moved
+  trivially, and the subject of an inner block (`Relay`) is copied and
+  moved as it is. Proposition 1.1 of the manual states the rule, with the
+  precondition that the member be the last of its structure
+- `GridGraph` and `lemon_interop::ObservedMap` list `mod::Rebuilt`, which
+  the end of a mute (and, for the grid, an assignment) sends, so that their
+  observers learn that a change went untold
+
+- `Pending` and `coalesceByKey()` join a later event of a key to the net
+  event of the key only when it commutes with every event placed after that
+  net event, by the commutation of the list, and start a new net event of
+  the key after such a barrier otherwise, so that no event moves across one
+  with which it does not commute (e.g., a later change of the cost of an
+  edge across an intervening change of a goal, which a search that applies
+  the events against the model it reads would get in the wrong order); with
+  no declaration in the list, the barriers are the events with no key.
+  This changes the net events of a history in which an event with no key,
+  or one that the list declares not to commute, falls between two events of
+  one key: the previous behavior, correct only when every such pair
+  commutes, is kept by `mod::commute_all`, which the coalescing of the
+  graphs uses. A key whose events cancelled and that comes back after a
+  barrier also takes a new place after it. Lemma 1.21 and Proposition 1.2 of
+  the manual are stated with the commutation, and `key` is called exactly
+  once per event, in their order, as a documented guarantee
+- an observer with `erasures_first` receives the erasures first only within
+  a run of events of items that commute by the trait of the list, the run
+  ending before an event that does not commute with one already in it;
+  with no declaration in the list all the events of items commute, and the
+  runs are bounded by the other events alone (Lemma 1.22 of the manual)
 
 - a batch collects only the events that someone wants when they are
   emitted (`Subject::emit()` tests `live()` inside a batch too), so that
@@ -1282,9 +1704,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parts of a name; the tables and the displays that no longer fit are
   split or given wider columns, the pseudocode of
   `ConcurrentCuckooTable` included
+- the README no longer gives a ratio for the connected components against
+  Afforest of the GAP benchmark suite, which the next campaign measures
+  again; sections 17.8 and C.21 of the manual state why the backend of
+  Hurchalla and libsais are kept as options, off by default (ADS keeps its
+  own code where it is at least as fast, or where the modifications need
+  it, and delegates the rest), and section 25.8 when the parallel product
+  on the merge path pays (rows from a power law, many threads) and that
+  it gives up the bitwise equality of `SpmvSplit::rows`, the default
 
 ### Deprecated
 
+- the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of
+  `ObservableArray` (and the first three of `FenwickObserver`, the middle
+  two of `LemonTap`), kept as aliases of the new names marked
+  `[[deprecated]]`, so that a program written with them compiles with a
+  warning
 - `PrefixFilter`, which will be removed in the next minor release:
   `CuckooFilter` is faster to build and to query on the benchmark of the
   filters, its fingerprints of 16 bits reach a lower rate of false
@@ -1305,6 +1740,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `mod::chain_composition` tests whether a composition declares `chains` by
+  a trait instead of a nested requirement on a member that may be missing,
+  which MSVC rejects as not a constant expression, and `mod::commutes_v` is
+  initialized by a function instead of a lambda, which the parser of the
+  reference of the API rejects; the class of `BTreeMap` with observers is
+  left out of the reference of the API, as that of `FlatHashTable`, so that
+  Doxygen no longer takes it for a class derived from itself
+
+- the constructor of `BasicRoaringBitmap` from its static observers no
+  longer takes a non-constant set to copy, which went to it instead of the
+  copy constructor
+
+- the cells of `TinyRankSelect` of `bench/succinct.cpp` take the class
+  `detail::BasicTinyRankSelect`, as the tests do, instead of its names of
+  `ADS`, which are deprecated, so that a build with `-Werror` keeps them
 - a push of `DaryHeap` whose item goes before its parent leaves the heap
   unchanged if the growth of the vector throws, where the parent, already
   moved out of its place, was lost; the test
@@ -1316,6 +1766,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   warns (`-Wstringop-overflow` with LTO, `-Warray-bounds` without) of a
   read past their end, on a call of `lastBound()` out of range that the
   precondition stops
+- `peekBound()` and `lastBound()` of `StealingFrontier` with a trivially
+  copyable bound that `std::atomic` holds only under a lock (e.g., 16 bytes,
+  a fraction of two integers of 64 bits) read a seqlock on two copies of
+  the bound in atomic words, which the owner alone writes, where the
+  `std::atomic` of the bound made every program that used them fail to link
+  without libatomic under GCC (undefined `__atomic_store_16`) and their
+  reads were not free of locks; the loads never return a bound torn between
+  two stores and never wait for an owner stopped in a store (Remark 24.2 of
+  the manual), and a bound that `std::atomic` holds with no lock keeps that
+  atomic and its code; the test
+  `engineered_runtime.stealing-frontier-wide-bound` builds both with two
+  bounds of 16 bytes (two integers, two doubles) and reads them from 3
+  threads while the owner stores bounds of tied halves
 - a `RoaringBitmap` moved from is empty, as its comment states, where the
   defaulted move left it with the count of the items of the set moved
 - the docstring of `rank()` of the `RoaringBitmap` of Python gives the

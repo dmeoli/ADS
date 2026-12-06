@@ -18,6 +18,15 @@
  * \f$ O( d \log d ) \f$ for d adjacent nodes, `deleteNode()` on the whole
  * graph. The operations are defined in `ListGraph.tpp`.
  *
+ * Beyond the book, the graph tells its changes through the subject policy
+ * `Policy` of `Modification.h` (`NoObservers` by default, with which every
+ * change compiles to the code of the book), with the events of
+ * `Observable.h`, `RebuildableGraphModifications< W >`: `NodeInserted` and
+ * `NodeDeleted`, `EdgeInserted` and `EdgeDeleted`, `WeightChanged` when
+ * `insertEdge()` finds the edge, each told after its change, the
+ * deletions of the edges of a node before the deletion of the node, and
+ * `Rebuilt` after an assignment.
+ *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 9.4,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap09.pdf
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
@@ -43,7 +52,10 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
+#include "ADS/Modification.h"
+#include "ADS/Portable.h"
 #include "ADS/graph/Graph.h"
+#include "ADS/graph/Observable.h"
 #include "ADS/sequence/List.h"
 
 #include <algorithm>
@@ -65,9 +77,12 @@ namespace ADS
 /*---------------------------- CLASS ListGraph -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// a graph with lists of adjacency
-template< class W = std::monostate , class T = std::monostate >
-class ListGraph : public GraphNodes< T >
+/// a graph with lists of adjacency, whose changes are told through the
+/// subject policy `Policy` [see Modification.h]
+template< class W = std::monostate , class T = std::monostate ,
+	  class Policy = NoObservers >
+class ListGraph : public GraphNodes< T > ,
+		  public mod::Observed< ListGraph< W , T , Policy > >
 {
 
  using B = GraphNodes< T >;
@@ -76,10 +91,21 @@ class ListGraph : public GraphNodes< T >
  public:
  using Weight = W;  ///< the type of the weights
  using Label = T;   ///< the type of the labels
+ /// the events [see Observable.h]
+ using modifications = RebuildableGraphModifications< W >;
+ /// the subject
+ using Subject = typename Policy::template bind< modifications >;
 
  /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$, with no edge
  /// \pre \f$ n \ge 0 \f$
  explicit ListGraph( int n = 0 , bool directed = true );
+
+ /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$, with no edge, and
+ /// the static observers `o...` of `Policy`, which must outlive it
+ /// \pre \f$ n \ge 0 \f$
+ template< class... O >
+  requires( sizeof...( O ) > 0 )
+ ListGraph( int n , bool directed , O &... o );
 
  /// a new node, with no edge, and its name
  int insertNode( const T & t = T() );
@@ -105,12 +131,28 @@ class ListGraph : public GraphNodes< T >
  /// \f]
  /// \pre \f$ u \f$ and \f$ v \f$ are distinct nodes
  /// \post `hasEdge( u , v )`
- void insertEdge( int u , int v , const W & w = W() );
+ void insertEdge( int u , int v , const W & w = W() ) {
+  if constexpr( Subject::template listened< EdgeInserted< W > > ||
+		Subject::template listened< WeightChanged< W > > )
+   if( f_sub.template wants< EdgeInserted< W > >() ||
+       f_sub.template wants< WeightChanged< W > >() ) [[unlikely]] {
+    insertEdgeCold( u , v , w );
+    return;
+    }
+  put( u , v , w );
+  }
 
  /// removes the edge \f$ ( u , v ) \f$, or \f$ [ u , v ] \f$, if it is there
  /// \pre \f$ u \f$ and \f$ v \f$ are distinct nodes
  /// \post not `hasEdge( u , v )`
- void deleteEdge( int u , int v );
+ void deleteEdge( int u , int v ) {
+  if constexpr( Subject::template listened< EdgeDeleted< W > > )
+   if( f_sub.template wants< EdgeDeleted< W > >() ) [[unlikely]] {
+    deleteEdgeCold( u , v );
+    return;
+    }
+  cut( u , v );
+  }
 
  /// removes the node \f$ u \f$ and its edges, \f$ O( n + m ) \f$ time
  ///
@@ -127,6 +169,17 @@ class ListGraph : public GraphNodes< T >
  /// \pre \f$ u \f$ is a node
  /// \post not `hasNode( u )`
  void deleteNode( int u );
+
+ /// attaches the observer \f$ o \f$, of either form [see `Observable.h`],
+ /// and gives its number (`subject()` and `detach()` are those of
+ /// `mod::Observed`)
+ /// \pre no batch is open
+ template< class D >
+ int attach( D & o )
+  requires( Subject::dynamic )
+ {
+  return( detail::attachGraph< W , modifications >( f_sub , o ) );
+  }
 
  /// whether \f$ ( u , v ) \f$ is an edge
  [[nodiscard]] bool hasEdge( int u , int v ) const;
@@ -196,7 +249,30 @@ class ListGraph : public GraphNodes< T >
  /// weight or in none, \f$ O( d \log d ) \f$
  [[nodiscard]] bool consistentAt( int u , int v ) const;
 
+ /// the edge \f$ ( u , v ) \f$ of weight \f$ w \f$ inserted, or its
+ /// weight changed, as in the book
+ void put( int u , int v , const W & w );
+
+ /// the edge \f$ ( u , v ) \f$ removed, as in the book
+ void cut( int u , int v );
+
+ /// insertEdge() when someone listens, out of the hot code
+ ADS_COLD_PATH void insertEdgeCold( int u , int v , const W & w );
+
+ /// deleteEdge() when someone listens, out of the hot code
+ ADS_COLD_PATH void deleteEdgeCold( int u , int v );
+
+ /// the node \f$ u \f$ and its edges removed, as in the book
+ void drop( int u );
+
+ /// deleteNode() when someone listens, out of the hot code
+ ADS_COLD_PATH void deleteNodeCold( int u );
+
  std::vector< List< std::pair< int , W > > > f_adj;  ///< the lists
+
+ friend class mod::Observed< ListGraph< W , T , Policy > >;
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications >
+   f_sub;  ///< the observers
 
  };  // end( class ListGraph )
 

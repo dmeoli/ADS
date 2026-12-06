@@ -9,7 +9,7 @@
  * is its index, which is also the key of its insertion and erasure: `set(
  * i , v )` and `add( i , d )` send `Assigned` with the value before and the
  * value after (after the write), `push_back()` sends `Inserted` (after it),
- * `pop_back()` sends `Erased` with the last value (before it), `erase_bulk(
+ * `pop_back()` sends `Erased` with the last value (after it), `erase_bulk(
  * I )` sends `BulkErased` with the indices \f$ I \f$ it erases, those before
  * the erasure (after it), `clear()` sends `Cleared` and `assign()` sends
  * `Rebuilt` (after them). An index of the positions of the values [see
@@ -79,7 +79,7 @@ namespace ADS
 
 /// an array of values of `T` whose changes are told through `Policy`
 template< class T , class Policy = NoObservers >
-class ObservableArray
+class ObservableArray : public mod::Observed< ObservableArray< T , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -90,17 +90,24 @@ class ObservableArray
  using const_iterator = typename std::vector< T >::const_iterator;
 
  /// a value written: the index, the value before and after
- using Assign = mod::Assigned< std::size_t , T >;
+ using Assigned = mod::Assigned< std::size_t , T >;
  /// a value appended: its index (the handle and the key) and the value
- using Insert = mod::Inserted< std::size_t , std::size_t , T >;
+ using Inserted = mod::Inserted< std::size_t , std::size_t , T >;
  /// the last value removed: its index and the value
- using Erase = mod::Erased< std::size_t , std::size_t , T >;
+ using Erased = mod::Erased< std::size_t , std::size_t , T >;
  /// the values of some indices removed: those indices, before the removal
- using BulkErase = mod::BulkErased< std::size_t >;
+ using BulkErased = mod::BulkErased< std::size_t >;
+ /// \deprecated use `Assigned`, the name of the other emitters
+ using Assign [[deprecated( "use Assigned" )]] = Assigned;
+ /// \deprecated use `Inserted`, the name of the other emitters
+ using Insert [[deprecated( "use Inserted" )]] = Inserted;
+ /// \deprecated use `Erased`, the name of the other emitters
+ using Erase [[deprecated( "use Erased" )]] = Erased;
+ /// \deprecated use `BulkErased`, the name of the other emitters
+ using BulkErase [[deprecated( "use BulkErased" )]] = BulkErased;
  /// the events
- using modifications =
-   mod::list< Assign , Insert , Erase , BulkErase , mod::Cleared ,
-	      mod::Rebuilt >;
+ using modifications = mod::list< Assigned , Inserted , Erased , BulkErased ,
+				  mod::Cleared , mod::Rebuilt >;
  /// the subject
  using Subject =
    typename Policy::template bind< modifications , ObservableArray >;
@@ -165,8 +172,8 @@ class ObservableArray
  /// \pre \f$ i < n \f$
  void set( std::size_t i , const T & v ) {
   ADS_PRE( i < f_a.size() );
-  if constexpr( Subject::template listened< Assign > )
-   if( f_sub.template live< Assign >() ) [[unlikely]] {
+  if constexpr( Subject::template listened< Assigned > )
+   if( f_sub.template live< Assigned >() ) [[unlikely]] {
     if constexpr( Subject::dynamic )
      setCold( i , v );
     else
@@ -181,8 +188,8 @@ class ObservableArray
  /// \pre \f$ i < n \f$
  void add( std::size_t i , const T & d ) {
   ADS_PRE( i < f_a.size() );
-  if constexpr( Subject::template listened< Assign > )
-   if( f_sub.template live< Assign >() ) [[unlikely]] {
+  if constexpr( Subject::template listened< Assigned > )
+   if( f_sub.template live< Assigned >() ) [[unlikely]] {
     if constexpr( Subject::dynamic )
      setCold( i , f_a[ i ] + d );
     else
@@ -194,8 +201,8 @@ class ObservableArray
 
  /// \f$ v \f$ appended, and `Inserted`
  void push_back( const T & v ) {
-  if constexpr( Subject::template listened< Insert > )
-   if( f_sub.template live< Insert >() ) [[unlikely]] {
+  if constexpr( Subject::template listened< Inserted > )
+   if( f_sub.template live< Inserted >() ) [[unlikely]] {
     if constexpr( Subject::dynamic )
      pushCold( v );
     else
@@ -205,12 +212,12 @@ class ObservableArray
   f_a.push_back( v );
   }
 
- /// the last value removed, and `Erased` before
+ /// the last value removed, and `Erased` after
  /// \pre the array is not empty
  void pop_back( void ) {
   ADS_PRE( ! f_a.empty() );
-  if constexpr( Subject::template listened< Erase > )
-   if( f_sub.template live< Erase >() ) [[unlikely]] {
+  if constexpr( Subject::template listened< Erased > )
+   if( f_sub.template live< Erased >() ) [[unlikely]] {
     if constexpr( Subject::dynamic )
      popCold();
     else
@@ -236,43 +243,23 @@ class ObservableArray
 
  /// the change of the event \f$ e \f$, told as such (for `UndoLog`)
  /// \pre \f$ e \f$ starts from the present state
- void apply( const Assign & e ) { set( e.h , e.to ); }
+ void apply( const Assigned & e ) { set( e.h , e.to ); }
  /// the insertion of \f$ e \f$
  /// \pre \f$ e \f$ is at the index \f$ n \f$
- void apply( const Insert & e ) {
+ void apply( const Inserted & e ) {
   ADS_PRE( e.h == f_a.size() );
   push_back( e.value );
   }
  /// the erasure of \f$ e \f$
  /// \pre \f$ e \f$ is at the index \f$ n - 1 \f$
- void apply( const Erase & e ) {
+ void apply( const Erased & e ) {
   ADS_PRE( e.h + 1 == f_a.size() );
   pop_back();
   }
 
 /*----------------------------- THE OBSERVERS ------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -292,8 +279,11 @@ class ObservableArray
  /// pop_back() when someone listens, out of the hot code
  ADS_COLD_PATH void popCold( void ) { popTold(); }
 
- std::vector< T > f_a;                 ///< the values
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ std::vector< T > f_a;  ///< the values
+ friend class mod::Observed< ObservableArray< T , Policy > >;
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , ObservableArray >
+   f_sub;  ///< the observers
 
  };  // end( class ObservableArray )
 

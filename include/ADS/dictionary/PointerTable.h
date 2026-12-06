@@ -260,7 +260,8 @@ concept BoostPointerPlaces =
 /// of ADS (the inspection above), its insertions told through `Policy`
 template< class T , class Eq = StateEqual ,
 	  class A = std::allocator< std::byte > , class Policy = NoObservers >
-class PointerTable
+class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
+							 Policy > >
 {
  /// the places, `WidePlaces` or `IndexPlaces< S >` [see `WithPlaces`]
  using L = typename detail::PlacesOf< Policy >::type;
@@ -386,27 +387,7 @@ class PointerTable
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -553,13 +534,16 @@ class PointerTable
  template< class K >
  [[nodiscard]] bool reached( const K & key , std::uint64_t hash ) const;
 
- std::vector< Slot , SA > f_S;          ///< the places
- std::size_t f_mask = 0;               ///< places - 1
- int f_bits = 0;                       ///< log2 of the places
- std::size_t f_size = 0;               ///< the number of objects
- Eq f_eq;                              ///< the equality of a key and an object
- ADS_NO_UNIQUE_ADDRESS L f_L;          ///< the store, with `IndexPlaces`
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ std::vector< Slot , SA > f_S;  ///< the places
+ std::size_t f_mask = 0;       ///< places - 1
+ int f_bits = 0;               ///< log2 of the places
+ std::size_t f_size = 0;       ///< the number of objects
+ Eq f_eq;                      ///< the equality of a key and an object
+ ADS_NO_UNIQUE_ADDRESS L f_L;  ///< the store, with `IndexPlaces`
+ friend class mod::Observed< PointerTable< T , Eq , A , Policy > >;
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , PointerTable >
+   f_sub;  ///< the observers
 
  };  // end( class PointerTable )
 
@@ -574,6 +558,7 @@ class PointerTable
 template< class T , class Eq , class A , class Policy >
  requires detail::BoostPointerPlaces< A , Policy >
 class PointerTable< T , Eq , A , Policy >
+    : public mod::Observed< PointerTable< T , Eq , A , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -650,27 +635,7 @@ class PointerTable< T , Eq , A , Policy >
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -795,8 +760,11 @@ class PointerTable< T , Eq , A , Policy >
  /// the set of Boost
  using Set = boost::unordered_flat_set< Entry , Hash , Equal , SA >;
 
- Set f_set;                            ///< the places
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ Set f_set;  ///< the places
+ friend class mod::Observed< PointerTable< T , Eq , A , Policy > >;
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , PointerTable >
+   f_sub;  ///< the observers
 
  };  // end( class PointerTable )
 

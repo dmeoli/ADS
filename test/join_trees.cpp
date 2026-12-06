@@ -628,13 +628,13 @@ using TreeEvent = std::variant< Ins , Era , Asg , mod::Cleared ,
 				mod::Rebuilt >;
 
 /// an observer that records the events of a tree, and on an erasure
-/// whether the key was still there, by `has`; with `throwOn`, it throws on
+/// whether the key was already gone, by `has`; with `throwOn`, it throws on
 /// the insertion of that key
 struct Recorder
 {
  std::vector< TreeEvent > E;
  std::function< bool( int ) > has;
- bool before = true;
+ bool after = true;
  int throwOn = -1;
  void on( const Ins & e ) {
   if( e.key == throwOn )
@@ -642,8 +642,8 @@ struct Recorder
   E.emplace_back( e );
   }
  void on( const Era & e ) noexcept {
-  if( has && ! has( e.key ) )
-   before = false;
+  if( has && has( e.key ) )
+   after = false;
   E.emplace_back( e );
   }
  void on( const Asg & e ) { E.emplace_back( e ); }
@@ -1197,7 +1197,7 @@ ADS_TEST( "infinite-bounds" )
 ADS_TEST( "join-tree-events" )
 {
  // the events of JoinTree to a static observer and to a dynamic one, on
- // the four schemes: insertions, assignments, erasures told before the
+ // the four schemes: insertions, assignments, erasures told after the
  // removal, clearings, the bulk operations, the batches coalesced, copies,
  // moves and swaps, the strong guarantee and the refusals
  auto run = []< class B >( B * ) {
@@ -1230,7 +1230,7 @@ ADS_TEST( "join-tree-events" )
   for( int k = 0 ; k < 20 ; ++k )
    d.insert( k , k );
   d.remove( 5 );
-  CHECK( rd.before && ( rd.E.size() == 21 ) );  // told before
+  CHECK( rd.after && ( rd.E.size() == 21 ) );  // told after
   rd.E.clear();
   {  // a batch: the net effect
    auto b = batch( d );

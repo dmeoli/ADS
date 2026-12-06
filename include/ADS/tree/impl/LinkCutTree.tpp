@@ -651,8 +651,8 @@ void LinkCutTree< T , Op , P >::cutTold( int u , int v )
 {
  const EdgeErased e{ edgeOf( u , v ) , ends( u , v ) };
  f_sub.prepare( e );
- f_sub.emit( e );  // before the removal
  cutPlain( u , v );
+ f_sub.emit( e );
  f_sub.audit( *this );
  }
 
@@ -664,8 +664,8 @@ bool LinkCutTree< T , Op , P >::cutParentTold( int v )
   return( false );
  const EdgeErased e{ edgeOf( v , p ) , ends( v , p ) };
  f_sub.prepare( e );
- f_sub.emit( e );  // before the removal
  cutParentPlain( v );
+ f_sub.emit( e );
  f_sub.audit( *this );
  return( true );
  }

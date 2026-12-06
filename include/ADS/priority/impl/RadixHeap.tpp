@@ -118,10 +118,14 @@ void RadixHeap< T , K , B , A , P >::extractBelow( K limit , F && f )
 {
  if constexpr( heard< Era > )
   if( f_sub.template live< Era >() ) [[unlikely]] {
+   // the erasures told after the whole extraction, in its order
+   std::vector< Era > E;
    extractPlain( limit , [ & ]( T && x , K k ) {
-    f_sub.emit( Era{ x , k } );  // as it is extracted
+    E.push_back( Era{ x , k } );
     f( std::move( x ) , k );
     } );
+   for( const Era & e : E )
+    f_sub.emit( e );
    f_sub.audit( *this );
    return;
    }
@@ -255,8 +259,8 @@ template< class T , std::integral K , unsigned B , class A , class P >
 T RadixHeap< T , K , B , A , P >::popTold( void )
 {
  const K k = topKey();
- f_sub.emit( Era{ top() , k } );  // before the removal
  T x = popPlain();
+ f_sub.emit( Era{ x , k } );
  f_sub.audit( *this );
  return( x );
  }

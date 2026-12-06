@@ -98,13 +98,16 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Portable.h"
 #include "ADS/memory/AllocatorAware.h"
 #include "ADS/memory/HugePageAllocator.h"
+#include "ADS/priority/KeyShift.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <iterator>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -121,17 +124,31 @@ namespace ADS
 
 /// a \f$ D \f$-ary heap of plain items, the best one by `better()` on top;
 /// `pop()` by the walk down from the top, or from the bottom up if
-/// `BottomUp`
+/// `BottomUp`; the keys of the items shifted all together by `Sh` [see
+/// `KeyShift.h`]
 template< class T , class Better = std::less< T > , unsigned D = 4 ,
-	  bool BottomUp = false , class A = HugePageAllocator< T > >
+	  bool BottomUp = false , class A = HugePageAllocator< T > ,
+	  class Sh = NoShift >
 class DaryHeap
 {
 
  static_assert( D >= 2 , "a heap needs at least two children per node" );
 
+ using Off = detail::KeyOffset< Sh , T >;  ///< the offset of the keys
+
 /*--------------------------------------------------------------------------*/
  public:
  using Item = T;  ///< the type of the items
+
+ /// whether the keys can be shifted all together [see `shift_all()`]
+ static constexpr bool shifts = Off::on;
+
+ /// an item as `top()` gives it: a reference to the stored item, a copy
+ /// with its key raised by the offset when the keys shift
+ using Read = std::conditional_t< shifts , T , const T & >;
+
+ /// the type of the offset of the keys (an empty type without a shift)
+ using Offset = typename Off::type;
 
  /// the empty heap of the order `better`, its vector from `alloc`
  explicit DaryHeap( Better better = Better() , const A & alloc = A() );
@@ -165,7 +182,7 @@ class DaryHeap
 
  /// the best item
  /// \pre the heap is not empty
- [[nodiscard]] const T & top( void ) const;
+ [[nodiscard]] Read top( void ) const;
 
  /// removes the best item and returns it, the last item moved down from
  /// the root, in \f$ O( D \log_D n ) \f$ time
@@ -221,8 +238,10 @@ class DaryHeap
 
  /// the second best item, the best of the children of the root, or nil if
  /// there are fewer than two items, in \f$ O( D ) \f$ time (exercise 10.9
- /// of Morin's book)
- [[nodiscard]] const T * secondTop( void ) const;
+ /// of Morin's book); a pointer to it, or a copy of it with its key raised
+ /// by the offset when the keys shift
+ [[nodiscard]] std::conditional_t< shifts , std::optional< T > , const T * >
+ secondTop( void ) const;
 
  /// the \f$ k \f$ best items in order, or all of them if fewer, in
  /// \f$ O( k D \log k ) \f$ time (exercise 10.10 of Morin's book)
@@ -273,8 +292,54 @@ class DaryHeap
   return( f_A.capacity() * sizeof( T ) );
   }
 
- /// removes all the items
+ /// removes all the items (and sets the offset of the keys to zero)
  void clear( void );
+
+ /// every key moved by \f$ \delta \f$ in \f$ O( 1 ) \f$, by the offset
+ /// added at every read of a key, as `shiftable_keys` asks (the keys of the
+ /// view of the items, `begin()` and `end()`, are those stored, i.e., less
+ /// `offset()`); the order of the items stays, since a common translation
+ /// keeps the order of the keys (up to the rounding of the floating point
+ /// numbers)
+ void shift_all( const Offset & delta )
+  requires shifts
+ {
+  f_off.off = f_off.off + delta;
+  }
+
+ /// the offset of the keys, which `shift_all()` moves and `clear()` and
+ /// `assign()` set to zero
+ [[nodiscard]] const Offset & offset( void ) const
+  requires shifts
+ {
+  return( f_off.off );
+  }
+
+ /// removes the items \f$ x \f$ for which \f$ \mathit{pred}( x ) \f$
+ /// holds (each item as `top()` gives it), and returns their number, in
+ /// \f$ O( n ) \f$ time for \f$ n \f$ items: one pass that keeps the
+ /// others in their order, and the construction of Floyd on them, as
+ /// `assign()` does, if one was removed (the capability `filterable`)
+ ///
+ /// In pseudocode (beyond the book), with \f$ \mathrm{down}() \f$ of
+ /// `pop()`:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{drop\_if}( \mathit{pred} ) \cr
+ /// 2 & \quad w \gets 0 \cr
+ /// 3 & \quad \textbf{for}\ i \gets 0\ \textbf{to}\ n - 1\ \textbf{do}
+ ///     \ \textbf{if not}\ \mathit{pred}( A[ i ] )\ \textbf{then}
+ ///     \ A[ w ] \gets A[ i ];\ w \gets w + 1 \cr
+ /// 4 & \quad r \gets n - w;\ n \gets w \cr
+ /// 5 & \quad \textbf{if}\ r > 0\ \textbf{then for}\ i \gets
+ ///     \lfloor ( n - 2 ) / D \rfloor\ \textbf{downto}\ 0\ \textbf{do}
+ ///     \ \mathrm{down}( i , A[ i ] ) \cr
+ /// 6 & \quad \textbf{return}\ r
+ /// \end{array}}
+ /// \f]
+ /// \pre \f$ \mathit{pred} \f$ and the moves of the items do not throw
+ template< class P >
+ std::size_t drop_if( P pred );
 
  /// the items of \f$ [ \mathit{first} , \mathit{last} ) \f$ in place of
  /// those of the heap, arranged by the construction of Floyd in
@@ -362,9 +427,13 @@ class DaryHeap
  /// items, the root and the last item only
  [[nodiscard]] bool ordered( void ) const;
 
+ /// the order of the heap made again from the bottom (Floyd)
+ void heapify( void );
+
  /// the heap, the root in f_A[ 0 ]
  detail::AllocVector< A , T > f_A;
- Better f_better;  ///< the order
+ Better f_better;                  ///< the order
+ ADS_NO_UNIQUE_ADDRESS Off f_off;  ///< the offset of the keys, if any
 
  };  // end( class DaryHeap )
 

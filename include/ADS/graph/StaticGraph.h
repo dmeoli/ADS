@@ -63,6 +63,12 @@
  * the heads are nodes, in increasing order for each tail. The operations
  * are defined in `StaticGraph.tpp`.
  *
+ * The graph tells the changes of its weights through the subject policy
+ * `Policy` of `Modification.h` (`NoObservers` by default, with which
+ * `setWeight()` compiles to the code with no observer), as the events
+ * `WeightChanged` of `Observable.h`, and `Rebuilt` after an assignment and
+ * after a load [see `Persistence.h`].
+ *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 9.4,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap09.pdf
  * \see Y. Saad, Iterative Methods for Sparse Linear Systems, 2nd ed.,
@@ -90,9 +96,11 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Modification.h"
 #include "ADS/Portable.h"
 #include "ADS/external/MappedFile.h"
 #include "ADS/graph/Graph.h"
+#include "ADS/graph/Observable.h"
 
 #include <algorithm>
 #include <compare>
@@ -269,14 +277,21 @@ class WeightedArcCursor
 
 /// a static graph in compressed sparse rows, the arcs of each node sorted
 /// by head, their heads and their weights in two arrays or, with
-/// `ArcLayout::Interleaved`, in one array of pairs
-template< class W = std::monostate , ArcLayout L = ArcLayout::Separate >
-class StaticGraph
+/// `ArcLayout::Interleaved`, in one array of pairs, whose changes of the
+/// weights are told through the subject policy `Policy` [see
+/// Modification.h]
+template< class W = std::monostate , ArcLayout L = ArcLayout::Separate ,
+	  class Policy = NoObservers >
+class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
  public:
  using Weight = W;  ///< the type of the weights
+ /// the events [see Observable.h]
+ using modifications = RebuildableGraphModifications< W >;
+ /// the subject
+ using Subject = typename Policy::template bind< modifications >;
 
  /// whether the arcs have a weight
  static constexpr bool weighted = ! std::is_same_v< W , std::monostate >;
@@ -351,6 +366,16 @@ class StaticGraph
  StaticGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
 	      bool directed = true );
 
+ /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$ and of the given
+ /// edges, with the static observers `o...` of `Policy`, which must outlive
+ /// it
+ /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes, fewer than
+ ///      \f$ 2^{31} \f$ arcs
+ template< class... O >
+  requires( sizeof...( O ) > 0 )
+ StaticGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
+	      bool directed , O &... o );
+
  /// the unweighted graph of the nodes \f$ 0 , \ldots , n - 1 \f$ and of the
  /// edges \f$ E \f$
  /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes, fewer than
@@ -414,7 +439,24 @@ class StaticGraph
  /// false if there is no such arc
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes
  bool setWeight( int u , int v , const W & w )
-  requires( weighted );
+  requires( weighted )
+ {
+  if constexpr( Subject::template listened< WeightChanged< W > > )
+   if( f_sub.template wants< WeightChanged< W > >() ) [[unlikely]]
+    return( setWeightCold( u , v , w ) );
+  return( assign( u , v , w ) );
+  }
+
+ /// attaches the observer \f$ o \f$, of either form [see `Observable.h`],
+ /// and gives its number (`subject()` and `detach()` are those of
+ /// `mod::Observed`)
+ /// \pre no batch is open
+ template< class D >
+ int attach( D & o )
+  requires( Subject::dynamic )
+ {
+  return( detail::attachGraph< W , modifications >( f_sub , o ) );
+  }
 
  /// the arcs out of \f$ u \f$, contiguous, random access: on a weighted
  /// graph the `WeightedArc` values made from `heads()` and `weightData()`,
@@ -546,6 +588,15 @@ class StaticGraph
  /// none
  [[nodiscard]] int find( int u , int v ) const;
 
+ /// the weight of the first arc \f$ ( u , v ) \f$ set to \f$ w \f$, and
+ /// that of \f$ ( v , u ) \f$ if unoriented, with no event
+ bool assign( int u , int v , const W & w )
+  requires( weighted );
+
+ /// setWeight() when someone listens, out of the hot code
+ ADS_COLD_PATH bool setWeightCold( int u , int v , const W & w )
+  requires( weighted );
+
  /// the weight of the arc of the place \f$ k \f$, to be written
  [[nodiscard]] W & weightAt( int k )
   requires( weighted )
@@ -570,6 +621,10 @@ class StaticGraph
  /// the pairs of the arcs, row by row, empty unless interleaved
  std::vector< WeightedArc< W > > f_arc;
  int f_m = 0;  ///< the number of edges
+
+ friend class mod::Observed< StaticGraph< W , L , Policy > >;
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications >
+   f_sub;  ///< the observers
 
  };  // end( class StaticGraph )
 
@@ -619,8 +674,8 @@ concept CsrArrays = requires( const G & g )
 /// \end{array}}
 /// \f]
 /// \pre \f$ r \f$ is a node, or the graph has none
-template< class W , ArcLayout L >
-std::vector< int > bfsOrder( const StaticGraph< W , L > & g , int r = 0 );
+template< class W , ArcLayout L , class P >
+std::vector< int > bfsOrder( const StaticGraph< W , L , P > & g , int r = 0 );
 
 /*--------------------------------------------------------------------------*/
 

@@ -25,7 +25,7 @@ namespace ADS
 #define ADS_BTM_T                                                             \
  template< class K, class V, class Less, std::size_t B, bool R, class A >     \
   requires std::default_initializable< K > && std::default_initializable< V >
-#define ADS_BTM BTreeMap< K, V, Less, B, R, A >
+#define ADS_BTM BTreeMap< K, V, Less, B, R, A, NoObservers >
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ THE NODES ---------------------------------*/

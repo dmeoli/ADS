@@ -5,7 +5,9 @@
  * Tests of the engineered priority queues beyond the d-ary heap: the radix
  * heap, the pairing heap and the heap with the working-set bound, each
  * against a reference of the standard library on random operations and on
- * the edge cases, at the level 3 of the contracts.
+ * the edge cases, and the capabilities of the open lists (the shift of all
+ * the keys and the removal by a predicate) of the d-ary heaps, of the
+ * bucket queue and of the pair of heaps, at the level 3 of the contracts.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -19,11 +21,14 @@
 
 #include "ADSTest.h"
 
+#include "ADS/Capabilities.h"
+
 #include "ADS/priority/BucketQueue.h"
 #include "ADS/priority/DaryHeap.h"
 #include "ADS/priority/DialQueue.h"
 #include "ADS/priority/HeapPriorityQueue.h"
 #include "ADS/priority/IndexedDaryHeap.h"
+#include "ADS/priority/IndexedHeapPair.h"
 #include "ADS/priority/LinkedHeapPriorityQueue.h"
 #include "ADS/priority/MinMaxHeap.h"
 #include "ADS/priority/PairingHeap.h"
@@ -1194,6 +1199,244 @@ ADS_TEST( "bucket-queue-prefetch" )
  CHECK( h.bytes() == 0 );
  h.reserve( 100 );
  CHECK( h.bytes() >= 100 * sizeof( int ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*---------------------- THE OPEN-LIST CAPABILITIES ------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// a recorder of the events of an IndexedDaryHeap of long long keys that
+/// shift
+struct ShiftLog
+{
+ std::vector< int > erased;
+ long long shifted = 0;
+ int rebuilt = 0;
+ void on( const mod::Erased< int , long long > & e ) noexcept {
+  erased.push_back( e.h );
+  }
+ void on( const mod::Shifted< mod::Key , long long > & e ) {
+  shifted += e.delta;
+  }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// the same, that also wants the moves of the items
+struct ShiftMoves : ShiftLog
+{
+ using ShiftLog::on;
+ void on( const mod::Relocated< std::size_t > & ) { }
+ };
+
+}  // end( namespace )
+
+// the capabilities of the open lists: shift_all( delta ) by an offset read
+// with every key, against a heap rebuilt with the keys shifted, on DaryHeap,
+// IndexedDaryHeap (with its events: Shifted, the keys of the events as they
+// are read), BucketQueue (its first key) and IndexedHeapPair (keys, bounds
+// or both); drop_if( pred ) in O( n ) against a filter of the content, with
+// the Erased of each id removed and the Rebuilt for an observer of the
+// moves; the concepts, and no member for the offset with NoShift
+ADS_TEST( "open-list-shift-drop" )
+{
+ using LL = long long;
+ static_assert( std::is_empty_v< detail::KeyOffset< NoShift , LL > > );
+ static_assert(
+   sizeof( DaryHeap< LL , std::less< LL > , 4 , false ,
+		     std::allocator< LL > > ) ==
+   sizeof( detail::AllocVector< std::allocator< LL > , LL > ) +
+     sizeof( void * ) );
+ using SD = DaryHeap< LL , std::less< LL > , 4 , false , std::allocator< LL > ,
+		      ShiftKeys<> >;
+ using SI =
+   IndexedDaryHeap< LL , 4 , NoObservers , std::allocator< LL > ,
+		    ShiftKeys<> >;
+ using SB = BucketQueue< int , int , LeastSecondKey , NoObservers ,
+			 ShiftKeys<> >;
+ using SP = IndexedHeapPair< LL , LL , 4 , ShiftKeys<> >;
+ static_assert( shiftable_keys< SD > && shiftable_keys< SI > &&
+		shiftable_keys< SB > && shiftable_keys< SP > );
+ static_assert( ! shiftable_keys< DaryHeap< LL > > &&
+		! shiftable_keys< IndexedDaryHeap< LL > > &&
+		! shiftable_keys< BucketQueue< int > > &&
+		! shiftable_keys< IndexedHeapPair< LL > > );
+ static_assert( filterable< DaryHeap< LL > > && filterable< SD > &&
+		filterable< IndexedDaryHeap< LL > > && filterable< SI > &&
+		filterable< IndexedHeapPair< LL > > &&
+		! filterable< BucketQueue< int > > );
+ std::mt19937_64 g( 43 );
+ for( std::size_t n : { 0 , 1 , 2 , 5 , 64 , 1000 } ) {
+  // DaryHeap: pushes and shifts interleaved, then the pops against a plain
+  // heap built on the keys shifted
+  SD h;
+  std::vector< LL > keys;  // the keys as they are now
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   if( g() % 4 == 0 ) {
+    const LL d = LL( g() % 21 ) - 10;
+    h.shift_all( d );
+    for( LL & k : keys )
+     k += d;
+    }
+   const LL k = LL( g() % 100 ) - 50;
+   h.push( k );
+   keys.push_back( k );
+   }
+  CHECK( h.size() == keys.size() );
+  if( ! keys.empty() )
+   CHECK( h.top() == *std::min_element( keys.begin() , keys.end() ) );
+  if( keys.size() >= 2 ) {
+   std::vector< LL > s = keys;
+   std::sort( s.begin() , s.end() );
+   CHECK( h.secondTop() && ( *h.secondTop() == s[ 1 ] ) );
+   CHECK( h.smallest( 2 ) == std::vector< LL >( s.begin() , s.begin() + 2 ) );
+   }
+  // drop_if against a filter of the content
+  const LL cut = LL( g() % 40 ) - 20;
+  const std::size_t r = h.drop_if( [ & ]( LL x ) { return( x > cut ); } );
+  std::vector< LL > kept;
+  for( LL k : keys )
+   if( k <= cut )
+    kept.push_back( k );
+  CHECK( r == keys.size() - kept.size() );
+  DaryHeap< LL , std::less< LL > , 4 , false , std::allocator< LL > > ref;
+  ref.assign( kept.begin() , kept.end() );
+  while( ! ref.empty() )
+   CHECK( h.pop() == ref.pop() );
+  CHECK( h.empty() );
+  // drop_if of a heap with no shift
+  DaryHeap< LL > p;
+  for( LL k : keys )
+   p.push( k );
+  CHECK( p.drop_if( [ & ]( LL x ) { return( x > cut ); } ) == r );
+  std::sort( kept.begin() , kept.end() );
+  for( LL k : kept )
+   CHECK( p.pop() == k );
+  CHECK( p.empty() );
+
+  // IndexedDaryHeap: pushes, updates and shifts, the keys of the ids and
+  // the pops against a map of the keys shifted
+  const int m = int( n ) + 1;
+  SI x( m );
+  IndexedDaryHeap< LL , 4 , Dynamic<> , std::allocator< LL > , ShiftKeys<> > y(
+    m );
+  ShiftLog lg;
+  y.attach( lg );
+  std::map< int , LL > K;
+  for( int i = 0 ; i < int( n ) ; ++i ) {
+   const LL k = LL( g() % 100 );
+   x.push( i , k );
+   y.push( i , k );
+   K[ i ] = k;
+   if( g() % 3 == 0 ) {
+    const LL d = LL( g() % 11 ) - 5;
+    x.shift_all( d );
+    y.shift_all( d );
+    for( auto & [ id , kk ] : K )
+     kk += d;
+    }
+   if( ( i > 0 ) && ( g() % 3 == 0 ) ) {
+    const int j = int( g() % std::uint64_t( i ) );
+    const LL k2 = LL( g() % 100 );
+    x.update( j , k2 );
+    y.update( j , k2 );
+    K[ j ] = k2;
+    }
+   }
+  for( const auto & [ id , kk ] : K )
+   CHECK( ( x.key( id ) == kk ) && ( y.key( id ) == kk ) );
+  CHECK( ( lg.shifted == x.offset() ) && ( y.offset() == x.offset() ) );
+  const LL cut2 = 50;
+  const std::size_t r2 =
+    x.drop_if( [ & ]( const SI::Entry & e ) { return( e.key > cut2 ); } );
+  y.drop_if( [ & ]( const auto & e ) { return( e.key > cut2 ); } );
+  std::size_t gone = 0;
+  for( const auto & [ id , kk ] : K )
+   if( kk > cut2 ) {
+    ++gone;
+    CHECK( ! x.contains( id ) && ! y.contains( id ) );
+    CHECK( std::find( lg.erased.begin() , lg.erased.end() , id ) !=
+	   lg.erased.end() );
+    }
+  CHECK( ( r2 == gone ) && ( lg.erased.size() == gone ) &&
+	 ( lg.rebuilt == 0 ) );
+  std::vector< std::pair< LL , int > > rest;
+  for( const auto & [ id , kk ] : K )
+   if( kk <= cut2 )
+    rest.emplace_back( kk , id );
+  std::sort( rest.begin() , rest.end() );
+  for( const auto & pr : rest ) {
+   const auto e = x.pop();
+   CHECK( e.key == pr.first );
+   CHECK( y.pop().key == pr.first );
+   }
+  CHECK( x.empty() && y.empty() );
+  }
+ // an observer of the moves gets Rebuilt after the erasures of drop_if
+ {
+  IndexedDaryHeap< LL , 4 , Dynamic<> , std::allocator< LL > , ShiftKeys<> > z(
+    8 );
+  ShiftMoves mv;
+  z.attach( mv );
+  for( int i = 0 ; i < 8 ; ++i )
+   z.push( i , LL( 8 - i ) );
+  CHECK( z.drop_if( []( const auto & e ) { return( e.key % 2 == 0 ); } ) ==
+	 4 );
+  CHECK( ( mv.erased.size() == 4 ) && ( mv.rebuilt == 1 ) );
+  CHECK( z.drop_if( []( const auto & ) { return( false ); } ) == 0 );
+  CHECK( mv.rebuilt == 1 );
+  }
+ // BucketQueue: the first keys shifted, the pops in the order of the
+ // shifted keys, and the keys pushed after a shift
+ {
+  SB b;
+  std::multiset< std::pair< int , int > > ref;
+  int off = 0;
+  for( int i = 0 ; i < 200 ; ++i ) {
+   if( g() % 5 == 0 ) {
+    const int d = int( g() % 7 );
+    b.shift_all( d );
+    off += d;
+    std::multiset< std::pair< int , int > > moved;
+    for( const auto & pr : ref )
+     moved.emplace( pr.first + d , pr.second );
+    ref.swap( moved );
+    }
+   const int f = off + int( g() % 30 ) , gg = int( g() % 5 );
+   b.push( i , f , gg );
+   ref.emplace( f , gg );
+   }
+  CHECK( b.offset() == off );
+  while( ! ref.empty() ) {
+   const auto e = b.popEntry();
+   CHECK( ( e.f == ref.begin()->first ) && ( e.g == ref.begin()->second ) );
+   ref.erase( ref.begin() );
+   }
+  b.clear();
+  CHECK( b.offset() == 0 );
+  }
+ // IndexedHeapPair: the keys, the bounds and both shifted, and drop_if on
+ // the two heaps
+ {
+  SP q( 16 );
+  for( int i = 0 ; i < 16 ; ++i )
+   q.push( i , LL( 16 - i ) , LL( i ) );
+  q.shiftKeys( 100 );
+  CHECK( ( q.topKey() == 101 ) && ( q.minBound() == 0 ) );
+  q.shiftBounds( -3 );
+  CHECK( ( q.minBound() == -3 ) && ( q.bound( 5 ) == 2 ) );
+  q.shift_all( 1 );
+  CHECK( ( q.key( 15 ) == 102 ) && ( q.bound( 0 ) == -2 ) );
+  CHECK( q.drop_if( []( int id , LL , LL b ) {
+   return( ( id % 3 == 0 ) && ( b >= -2 ) );
+   } ) == 6 );
+  CHECK( q.size() == 10 );
+  for( int i = 0 ; i < 16 ; ++i )
+   CHECK( q.contains( i ) == ( i % 3 != 0 ) );
+  CHECK( ( q.top() == 14 ) && ( q.minBoundId() == 1 ) );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

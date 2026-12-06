@@ -1588,7 +1588,10 @@ slots on a free list that the next allocations reuse
 
 **Observable graph.** A graph that turns each of its changes into an event
 and sends it to the observers that want its kind
-([§14.13.1](14-graph.md#sec-14-13-1)).
+([§14.13.1](14-graph.md#sec-14-13-1)): a graph class of the library, through
+its subject policy, or a graph of another library, through `ObservedGraph`;
+the events are those of every structure, with the node or the arc as the
+handle and the cost as the key of an arc.
 
 **Observer (operation).** An operation that returns a property of a value
 of an abstract data type, such as `empty()` or `top()`

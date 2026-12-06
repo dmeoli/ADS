@@ -50,6 +50,7 @@ using ADS::epoch_clearable;
 using ADS::erasable;
 using ADS::event_set;
 using ADS::event_set_t;
+using ADS::filterable;
 using ADS::forwarding_query;
 using ADS::forwarding_query_tag;
 using ADS::in_arcs;

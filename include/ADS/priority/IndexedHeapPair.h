@@ -66,7 +66,9 @@
 #include "ADS/Contract.h"
 #include "ADS/priority/IndexedDaryHeap.h"
 
+#include <concepts>
 #include <cstddef>
+#include <memory>
 #include <type_traits>
 
 /*--------------------------------------------------------------------------*/
@@ -81,8 +83,9 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 /// the ids \f$ [ 0 , n ) \f$ by a key, the least on top, with the least of
-/// their bounds
-template< class K , class Bd = K , unsigned D = 4 >
+/// their bounds; the shift policy `Sh` [see `KeyShift.h`] goes to both
+/// heaps
+template< class K , class Bd = K , unsigned D = 4 , class Sh = NoShift >
 class IndexedHeapPair
 {
 
@@ -90,6 +93,16 @@ class IndexedHeapPair
  public:
  using Key = K;     ///< the type of the keys of selection
  using Bound = Bd;  ///< the type of the bounds
+
+ /// the heap by the keys
+ using KeyHeap = IndexedDaryHeap< K , D , NoObservers , std::allocator< K > ,
+				  Sh >;
+ /// the heap by the bounds
+ using BoundHeap =
+   IndexedDaryHeap< Bd , D , NoObservers , std::allocator< Bd > , Sh >;
+
+ /// whether the keys and the bounds can be shifted [see `shiftKeys()`]
+ static constexpr bool shifts = KeyHeap::shifts;
 
  /// the empty queue of the ids \f$ [ 0 , n ) \f$
  /// \pre \f$ n \ge 0 \f$
@@ -119,11 +132,13 @@ class IndexedHeapPair
 
  /// the key of an id in the queue
  /// \pre the id is in the queue
- [[nodiscard]] const K & key( int id ) const { return( f_key.key( id ) ); }
+ [[nodiscard]] typename KeyHeap::KeyRead key( int id ) const {
+  return( f_key.key( id ) );
+  }
 
  /// the bound of an id in the queue
  /// \pre the id is in the queue
- [[nodiscard]] const Bd & bound( int id ) const {
+ [[nodiscard]] typename BoundHeap::KeyRead bound( int id ) const {
   return( f_bound.key( id ) );
   }
 
@@ -175,11 +190,13 @@ class IndexedHeapPair
 
  /// the least key, that of `top()`
  /// \pre the queue is not empty
- [[nodiscard]] const K & topKey( void ) const { return( f_key.top().key ); }
+ [[nodiscard]] typename KeyHeap::KeyRead topKey( void ) const {
+  return( f_key.top().key );
+  }
 
  /// the least bound of the ids in the queue
  /// \pre the queue is not empty
- [[nodiscard]] const Bd & minBound( void ) const {
+ [[nodiscard]] typename BoundHeap::KeyRead minBound( void ) const {
   return( f_bound.top().key );
   }
 
@@ -227,7 +244,7 @@ class IndexedHeapPair
  /// it takes
  template< class F >
  std::size_t forEachUpTo( std::size_t k , F && f ) const {
-  using Entry = typename IndexedDaryHeap< K , D >::Entry;
+  using Entry = typename KeyHeap::Entry;
   return( f_key.forEachUpTo( k , [ & ]( const Entry & e ) {
    if constexpr( std::is_void_v< std::invoke_result_t< F & , int > > ) {
     f( e.id );
@@ -244,10 +261,58 @@ class IndexedHeapPair
   f_bound.clear();
   }
 
+ /// every key of selection moved by \f$ \delta \f$ in \f$ O( 1 ) \f$
+ /// [see `IndexedDaryHeap::shift_all()`], the bounds as they were (a
+ /// correction of the keys alone)
+ void shiftKeys( const typename KeyHeap::Offset & delta )
+  requires shifts
+ {
+  f_key.shift_all( delta );
+  }
+
+ /// every bound moved by \f$ \delta \f$ in \f$ O( 1 ) \f$, the keys as
+ /// they were (a constant correction of the bounds, when the key is not
+ /// the bound)
+ void shiftBounds( const typename BoundHeap::Offset & delta )
+  requires shifts
+ {
+  f_bound.shift_all( delta );
+  }
+
+ /// every key and every bound moved by \f$ \delta \f$ in \f$ O( 1 ) \f$
+ /// (a search whose key is its bound, e.g., the best first), as
+ /// `shiftable_keys` asks
+ void shift_all( const typename KeyHeap::Offset & delta )
+  requires( shifts && std::same_as< K , Bd > )
+ {
+  f_key.shift_all( delta );
+  f_bound.shift_all( delta );
+  }
+
+ /// removes the ids for which \f$ \mathit{pred}( \mathit{id} , k , b
+ /// ) \f$ holds, \f$ k \f$ and \f$ b \f$ their key and their bound as
+ /// `key()` and `bound()` give them, and returns their number, in
+ /// \f$ O( s ) \f$ time: `drop_if()` of the heap by the keys, and then that
+ /// of the heap by the bounds on the ids that the first removed (the
+ /// capability `filterable`)
+ /// \pre \f$ \mathit{pred} \f$ does not throw
+ template< class Pr >
+ std::size_t drop_if( Pr pred ) {
+  const std::size_t r =
+    f_key.drop_if( [ & ]( const typename KeyHeap::Entry & e ) {
+     return( bool( pred( e.id , e.key , f_bound.key( e.id ) ) ) );
+     } );
+  if( r > 0 )
+   f_bound.drop_if( [ & ]( const typename BoundHeap::Entry & e ) {
+    return( ! f_key.contains( e.id ) );
+    } );
+  return( r );
+  }
+
 /*--------------------------------------------------------------------------*/
  private:
- IndexedDaryHeap< K , D > f_key;     ///< the heap by the keys
- IndexedDaryHeap< Bd , D > f_bound;  ///< the heap by the bounds
+ KeyHeap f_key;      ///< the heap by the keys
+ BoundHeap f_bound;  ///< the heap by the bounds
 
  };  // end( class IndexedHeapPair )
 

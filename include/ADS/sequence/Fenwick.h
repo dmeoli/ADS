@@ -250,11 +250,17 @@ class FenwickObserver
 /*--------------------------------------------------------------------------*/
  public:
  /// a value written
- using Assign = mod::Assigned< std::size_t , Value >;
+ using Assigned = mod::Assigned< std::size_t , Value >;
  /// a value appended
- using Insert = mod::Inserted< std::size_t , std::size_t , Value >;
+ using Inserted = mod::Inserted< std::size_t , std::size_t , Value >;
  /// the last value removed
- using Erase = mod::Erased< std::size_t , std::size_t , Value >;
+ using Erased = mod::Erased< std::size_t , std::size_t , Value >;
+ /// \deprecated use `Assigned`, the name of the emitters
+ using Assign [[deprecated( "use Assigned" )]] = Assigned;
+ /// \deprecated use `Inserted`, the name of the emitters
+ using Insert [[deprecated( "use Inserted" )]] = Inserted;
+ /// \deprecated use `Erased`, the name of the emitters
+ using Erase [[deprecated( "use Erased" )]] = Erased;
 
  /// an observer of no array, given one later by `rebuild()`
  FenwickObserver( void ) = default;
@@ -281,13 +287,13 @@ class FenwickObserver
   }
 
  /// \f$ a_h \gets \mathit{to} \f$
- void on( const Assign & e ) {
+ void on( const Assigned & e ) {
   if( ! f_stale )
    f_f.set( e.h , e.to );
   }
 
  /// the value appended
- void on( const Insert & e ) {
+ void on( const Inserted & e ) {
   if( ! f_stale ) {
    ADS_PRE( e.h == f_f.size() );
    f_f.push_back( e.value );
@@ -295,7 +301,7 @@ class FenwickObserver
   }
 
  /// the last value removed
- void on( const Erase & ) noexcept {
+ void on( const Erased & ) noexcept {
   if( ! f_stale && ! f_f.empty() )
    f_f.pop_back();
   }

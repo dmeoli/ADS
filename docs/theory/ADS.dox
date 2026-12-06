@@ -419,7 +419,11 @@
  the state), a change with \f$ a = b \f$ (a touch) is dropped, and the last
  rule applies only when the structure emits the changes that it needs (a
  structure with no \f$ \mathrm{KeyChanged} \f$ keeps the erasure and the
- insertion of an item whose key differs). In the third rule
+ insertion of an item whose key differs). The attribute of the key is
+ \f$ \mathrm{Key} \f$ unless the handle names another one
+ (`mod::key_attribute`): the key of an arc of a graph is its cost, so that
+ for an arc \f$ \mathrm{Key} \f$ reads \f$ \mathrm{Cost} \f$ in the
+ rules above. In the third rule
  \f$ c \f$ is the value of the reduction of \f$ A \f$: the last value by
  default, the least or the largest of \f$ b \f$ and \f$ c \f$ for an
  attribute whose changes are merged by a minimum or a maximum (the absolute
@@ -462,9 +466,11 @@
  \f$ E \f$: `listened< E >`, a constant of the subject, false for
  `NoObservers` and for static observers with no `on()` of \f$ E \f$, in which
  case the event, the read of the old state and the test vanish at compile
- time; and `live< E >()`, true when some observer wants \f$ E \f$ now (a
- constant for a static observer with no mask, a test of the bit of
- \f$ E \f$ in the union of the masks for the dynamic ones). The path that
+ time; and `wants< E >()`, true when some observer wants \f$ E \f$ now and
+ no mute is open (a constant for a static observer with no mask, a test of
+ the bit of \f$ E \f$ in the union of the masks for the dynamic ones);
+ `live< E >()`, the same test with the mutes disregarded, and `emit( e )`
+ are kept as synonyms of `wants< E >()` and `tell( e )`. The path that
  builds and sends the event is a cold function out of line when the subject
  is dynamic, so that the change with nobody attached costs the load and the
  test of the mask; `bench/zerocost.py` checks both claims by the
@@ -535,7 +541,7 @@
  per level, after the observers of each level. The observers of a block are
  told at once (an outer structure translates the events of a block into its
  own in this way), an observer of the inner structure is attached to the
- outer one through `mod::Unwrap`, and `emit( e , undo )` gives the strong
+ outer one through `mod::Unwrap`, and `tell( e , undo )` gives the strong
  guarantee across the levels.
 
  The events of the progress of an algorithm (one per step, e.g., the nodes

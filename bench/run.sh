@@ -14,7 +14,10 @@
 # one of the benchmark of two threads from CORE2 (default CORE + 1), the runs #
 # per cell from RUNS (default 11), the build directory from BUILD, the text   #
 # of the compressors from ADS_BENCH_TEXT (a file, repeated up to each size),  #
-# the cores of the parallel algorithms from PCORES (default CORE).            #
+# the cores of the parallel algorithms from PCORES (default CORE), the        #
+# producers of the inbox of many producers from PRODUCERS (default 4) and     #
+# their cores, with that of the consumer, from MPSC_CORES (default CORE to    #
+# CORE + PRODUCERS).                                                          #
 #                                                                             #
 #   bench/run.sh            after: make bench [GMP=<prefix>]                  #
 #                           [HASHING=<dir>] [ABSL=<prefix>]                   #
@@ -118,6 +121,13 @@ run graphs 100000 1000000
 # the queues between threads on the core and the next one allowed
 cells "$CORE,${CORE2:-$((CORE + 1))}" concurrent 1000000 10000000 |
  only >> "$out"
+# the inbox of PRODUCERS threads (4 by default), on the cores of MPSC_CORES
+# (by default CORE and the PRODUCERS after it)
+(
+ export ADS_BENCH_PRODUCERS=${PRODUCERS:-4}
+ cells "${MPSC_CORES:-$CORE-$((CORE + ADS_BENCH_PRODUCERS))}" concurrent \
+       1000000 10000000 | only >> "$out"
+)
 run succinct 100000 1000000 10000000 100000000
 run compression 100000 1000000 10000000
 run external merge 1000000 10000000

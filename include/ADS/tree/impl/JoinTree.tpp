@@ -488,8 +488,8 @@ void JoinTree< K , V , B , G , Policy , A >::removeTold( const K & k )
   return;
  const Erased e{ k , k , u->value };
  f_sub.prepare( e );
- f_sub.emit( e );  // before
  removePlain( k );
+ f_sub.emit( e );
  f_sub.audit( *this );
  }
 

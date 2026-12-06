@@ -106,7 +106,7 @@ enum class Compression {
 /// the paths shortened by `C`, the links of the roots told through `Policy`
 template< Union L = Union::SIZE , Compression C = Compression::HALVING ,
 	  class Policy = NoObservers >
-class DisjointSets
+class DisjointSets : public mod::Observed< DisjointSets< L , C , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -194,27 +194,7 @@ class DisjointSets
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -234,7 +214,10 @@ class DisjointSets
 
  std::vector< int > f_p;  ///< the parents, the size or rank at a root
  int f_count = 0;         ///< the number of components
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ friend class mod::Observed< DisjointSets< L , C , Policy > >;
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , DisjointSets >
+   f_sub;  ///< the observers
 
  };  // end( class DisjointSets )
 

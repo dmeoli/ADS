@@ -52,7 +52,7 @@
  * The heap tells its changes through the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the code of the plain heap: `Inserted` by `push()`, `Erased` by
- * `erase()` and `pop()` (the id and its key, before the removal), `KeyChanged`
+ * `erase()` and `pop()` (the id and its key, after the removal), `KeyChanged`
  * by `decrease()`, `increase()` and `update()` (the old and the new key),
  * `Cleared` after `clear()` and `reset()`, `Rebuilt` after `rekey()` and at
  * the end of a mute, and `Relocated` on demand, only if an observer wants it,
@@ -64,9 +64,17 @@
  * moves; the key changed in its place; the place of the item erased left
  * empty, the last item moved into it by the first `Relocated`). The ids are
  * the handles of the events, stable while an id is in the heap, and the places
- * of the vector, which are internal maintenance, travel only on `Relocated`. A
- * heap of keys has no shift of all its keys in \f$ O( 1 ) \f$, hence no
- * `Shifted`.
+ * of the vector, which are internal maintenance, travel only on `Relocated`.
+ * `drop_if( pred )` removes the ids that a predicate selects in \f$ O( s )
+ * \f$ time and tells `Erased` for each of them after the whole change, and
+ * then `Rebuilt` if someone wants `Relocated`.
+ *
+ * With the shift policy `ShiftKeys<>` [see `KeyShift.h`], `NoShift` by
+ * default, the heap stores each key less an offset, which `shift_all( delta
+ * )` moves in \f$ O( 1 ) \f$ and which every read of a key adds back (the
+ * capability `shiftable_keys`); the events carry the keys as they are read,
+ * and `shift_all()` tells `Shifted< Key , K >`, which the list of the events
+ * then declares.
  *
  * The vectors come from the allocator `A`, `std::allocator` by default,
  * given to the constructor that takes `std::allocator_arg` first, with the
@@ -110,6 +118,7 @@
 #include "ADS/Modification.h"
 #include "ADS/memory/AllocatorAware.h"
 #include "ADS/Portable.h"
+#include "ADS/priority/KeyShift.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -129,13 +138,17 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 /// a \f$ D \f$-ary heap of the ids \f$ [ 0 , n ) \f$ by their keys, the
-/// least on top, with decrease-key, its changes told through `Policy`
+/// least on top, with decrease-key, its changes told through `Policy`, its
+/// keys shifted all together by `Sh` [see `KeyShift.h`]
 template< class K , unsigned D = 4 , class Policy = NoObservers ,
-	  class A = std::allocator< K > >
+	  class A = std::allocator< K > , class Sh = NoShift >
 class IndexedDaryHeap
+    : public mod::Observed< IndexedDaryHeap< K , D , Policy , A , Sh > >
 {
 
  static_assert( D >= 2 , "a heap needs at least two children per node" );
+
+ using Off = detail::KeyOffset< Sh , K >;  ///< the offset of the keys
 
 /*--------------------------------------------------------------------------*/
  public:
@@ -151,12 +164,30 @@ class IndexedDaryHeap
   int id;  ///< the id
   };
 
+ /// whether the keys can be shifted all together [see `shift_all()`]
+ static constexpr bool shifts = Off::on;
+
+ /// an item as `top()` gives it: a reference to the stored item, a copy
+ /// with its key raised by the offset when the keys shift
+ using Read = std::conditional_t< shifts , Entry , const Entry & >;
+
+ /// a key as `key()` gives it, as `Read`
+ using KeyRead = std::conditional_t< shifts , K , const K & >;
+
+ /// the type of the offset of the keys (an empty type without a shift)
+ using Offset = typename Off::type;
+
  /// the events: an id inserted or erased with its key, its key changed,
- /// an item moved from a place to another, the heap emptied or rebuilt
- using modifications =
+ /// an item moved from a place to another, the heap emptied or rebuilt,
+ /// and, when the keys shift, every key moved by \f$ \delta \f$
+ using modifications = std::conditional_t<
+   shifts ,
    mod::list< mod::Inserted< int , K > , mod::Erased< int , K > ,
 	      mod::KeyChanged< int , K > , mod::Relocated< std::size_t > ,
-	      mod::Cleared , mod::Rebuilt >;
+	      mod::Cleared , mod::Rebuilt , mod::Shifted< mod::Key , K > > ,
+   mod::list< mod::Inserted< int , K > , mod::Erased< int , K > ,
+	      mod::KeyChanged< int , K > , mod::Relocated< std::size_t > ,
+	      mod::Cleared , mod::Rebuilt > >;
  /// the subject
  using Subject =
    typename Policy::template bind< modifications , IndexedDaryHeap >;
@@ -208,7 +239,7 @@ class IndexedDaryHeap
 
  /// the key of an id in the heap
  /// \pre the id is in the heap
- [[nodiscard]] const K & key( int id ) const;
+ [[nodiscard]] KeyRead key( int id ) const;
 
  /// inserts the id with the key \f$ k \f$, in \f$ O( \log_D s ) \f$ time
  ///
@@ -295,7 +326,7 @@ class IndexedDaryHeap
 
  /// the item of least key
  /// \pre the heap is not empty
- [[nodiscard]] const Entry & top( void ) const;
+ [[nodiscard]] Read top( void ) const;
 
  /// removes the item of least key and returns it, in
  /// \f$ O( D \log_D s ) \f$ time
@@ -321,8 +352,58 @@ class IndexedDaryHeap
  /// \pre the heap is not empty
  Entry pop( void );
 
- /// removes all the items, in \f$ O( s ) \f$ time
+ /// removes all the items, in \f$ O( s ) \f$ time (and sets the offset
+ /// of the keys to zero)
  void clear( void );
+
+ /// every key moved by \f$ \delta \f$ in \f$ O( 1 ) \f$, by the offset
+ /// added at every read of a key, as `shiftable_keys` asks; `Shifted` to
+ /// the observers. The order of the ids stays, since a common translation
+ /// keeps the order of the keys (up to the rounding of the floating point
+ /// numbers)
+ void shift_all( const Offset & delta )
+  requires shifts;
+
+ /// the offset of the keys, which `shift_all()` moves and `clear()`,
+ /// `reset()` and `rekey()` set to zero
+ [[nodiscard]] const Offset & offset( void ) const
+  requires shifts
+ {
+  return( f_off.off );
+  }
+
+ /// removes the ids of the items \f$ e \f$ for which \f$ \mathit{pred}( e )
+ /// \f$ holds (each item as `top()` gives it, its id and its key), and
+ /// returns their number, in \f$ O( s ) \f$ time: one pass that keeps the
+ /// others in their order, and the construction of Floyd on them, as
+ /// `rekey()` does, if one was removed (the capability `filterable`).
+ /// `Erased` to the observers for each id removed, after the whole change,
+ /// and then `Rebuilt` if someone wants `Relocated`, since the construction
+ /// moves the places of the items in no way that a sequence of exchanges
+ /// told one by one would describe at a lower cost
+ ///
+ /// In pseudocode (beyond the book), with \f$ \mathrm{down}() \f$ of
+ /// `pop()`:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{drop\_if}( \mathit{pred} ) \cr
+ /// 2 & \quad w \gets 0 \cr
+ /// 3 & \quad \textbf{for}\ i \gets 0\ \textbf{to}\ s - 1\ \textbf{do}
+ ///     \cr
+ /// 4 & \qquad \textbf{if}\ \mathit{pred}( A[ i ] )\ \textbf{then}
+ ///     \ \mathit{pos}[ A[ i ].\mathit{id} ] \gets -1 \cr
+ /// 5 & \qquad \textbf{else}\ A[ w ] \gets A[ i ];\ \mathit{pos}[ A[ w
+ ///     ].\mathit{id} ] \gets w;\ w \gets w + 1 \cr
+ /// 6 & \quad r \gets s - w;\ s \gets w \cr
+ /// 7 & \quad \textbf{if}\ r > 0\ \textbf{then for}\ i \gets
+ ///     \lfloor ( s - 2 ) / D \rfloor\ \textbf{downto}\ 0\ \textbf{do}
+ ///     \ \mathrm{down}( i , A[ i ] ) \cr
+ /// 8 & \quad \textbf{return}\ r
+ /// \end{array}}
+ /// \f]
+ /// \pre \f$ \mathit{pred} \f$ does not throw
+ template< class Pr >
+ std::size_t drop_if( Pr pred );
 
  /// every id of key at most \f$ \theta \f$ appended to `out`, by
  /// increasing keys, each removed as by `pop()`, in
@@ -393,27 +474,7 @@ class IndexedDaryHeap
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -467,9 +528,26 @@ class IndexedDaryHeap
  /// on more than 1024 items, those of the root and of the last item only
  [[nodiscard]] bool ordered( void ) const;
 
+ /// the order of the heap made again from the bottom (Floyd), the places
+ /// of the ids with it
+ void heapify( void );
+
+ /// the item \f$ e \f$ as it is read: itself, or a copy with its key
+ /// raised by the offset when the keys shift
+ [[nodiscard]] Read out( const Entry & e ) const {
+  if constexpr( shifts )
+   return( Entry{ f_off.raised( e.key ) , e.id } );
+  else
+   return( e );
+  }
+
  detail::AllocVector< A , Entry > f_A;  ///< the heap, the root in f_A[ 0 ]
  detail::AllocVector< A , int > f_pos;  ///< the place of each id, -1 if none
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ ADS_NO_UNIQUE_ADDRESS Off f_off;      ///< the offset of the keys, if any
+ friend class mod::Observed< IndexedDaryHeap< K , D , Policy , A , Sh > >;
+ ADS_NO_UNIQUE_ADDRESS
+ mod::SubjectMember< Policy , modifications , IndexedDaryHeap >
+   f_sub;  ///< the observers
 
  };  // end( class IndexedDaryHeap )
 

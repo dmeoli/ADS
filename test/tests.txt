@@ -522,6 +522,7 @@ engineered  concurrent-flat-table-words parole di 64 bit, CAS di 16 byte
 engineered  concurrent-flat-table-epochs clear() in O(1) per epoche, più thread
 engineered  concurrent-flat-table-find-key findKey(), la chiave tenuta, più thread
 engineered  concurrent-flat-table-inserter sessioni di inserimento, più thread
+engineered  concurrent-flat-table-observers fasi e BulkInserted, più thread
 engineered  single-writer-flat-table tabella di un solo scrittore, un thread
 engineered  single-writer-flat-table-threads un solo scrittore e più lettori
 engineered  concurrent-btree-map  B+-albero concorrente, su un thread
@@ -674,6 +675,7 @@ heaps  pairing-heap          pairing heap a due passate e ausiliario
 heaps  bucket-queue-prefetch prefetch, bytes e cellBytes della coda a bucket
 heaps  working-set-heap      heap con il limite del working set
 heaps  working-set-bound     confronti per giro, working set contro heap d-ario
+heaps  open-list-shift-drop  shift_all e drop_if degli heap e della coda a bucket
 hashing  dense-hash-map        mappa hash a vettore denso e indice
 hashing  flat-try-emplace      try_emplace delle mappe piatte
 
@@ -1998,6 +2000,7 @@ engineered_runtime  run-caller           il lavoratore che gira sul chiamante
 engineered_runtime  fastflow-loops       i due loop di FastFlow, bulk e run
 engineered_runtime  fastflow-bulk-sizes  bulk di FastFlow, meno indici che lavoratori
 engineered_runtime  channels             canali fra lavoratori, ogni famiglia
+engineered_runtime  channels-inbox-lazy  corsie create al primo invio
 engineered_runtime  channels-contracts   le 12 precondizioni delle famiglie
 engineered_runtime  feedback-farm        farm con retroazione, arresto
 engineered_runtime  farm-indices         indici dei lavoratori e del master
@@ -2011,11 +2014,15 @@ engineered_runtime  mailbox-audit        audit a un punto di quiete, stato corro
 engineered_runtime  stealing-frontier    ricerca best-first con i furti
 engineered_runtime  stealing-frontier-stop arresto, eccezioni e coppie rimaste
 engineered_runtime  stealing-frontier-bound potatura per bound minimo e drain
+engineered_runtime  stealing-frontier-park  inattivi che dormono, fine e stop
 engineered_runtime  owner-of             proprietario di una chiave
 engineered_runtime  mailbox-retained     pending, retained e flushAt della mailbox
 engineered_runtime  stealing-frontier-choose  pop con la scelta della vittima e peekBound
 engineered_runtime  stealing-frontier-peek  peekBound senza lock
+engineered_runtime  stealing-frontier-wide-bound  bound di 16 byte
 engineered_runtime  mailbox-flush-at-held  flushAt e i messaggi trattenuti
+engineered_runtime  incumbent            incumbente di ogni tipo, offerte da più lavoratori
+engineered_runtime  work-pool            un concetto per i pool, la stessa ricerca su ognuno
 
 # the balanced trees based on join and the augmented maps, beyond the book
 join_trees  split-join-edges      split e join ai bordi, lati vuoti, altezze
@@ -2038,6 +2045,8 @@ join_trees  materialized-aggregate  aggregati materializzati sotto Shadow
 # the graphs that change and the union-find with rollback, beyond the book
 engineered_dynamic  observable-events      eventi del grafo osservabile, maschere
 engineered_dynamic  observable-batch       lotti annidati, coalescenza degli eventi
+engineered_dynamic  graph-coalesce-previous  coalescenza per arco contro la regola precedente
+engineered_dynamic  graph-emitters         grafi di ADS che notificano, Rebuilt
 engineered_dynamic  reopt-shortest-paths   cammini minimi, costi ridotti
 engineered_dynamic  reopt-shortest-paths-increase  aumenti e cancellazioni riparati
 engineered_dynamic  reopt-spanning-forest  foresta minima, condizioni di ciclo e taglio
@@ -2072,6 +2081,9 @@ engineered_modification  mod-observed-graph  grafo osservato, osservatori nuovi
 engineered_modification  mod-channel         lotto su più strutture, gruppi unici
 engineered_modification  mod-subject-member  il soggetto come membro di una struttura copiata
 engineered_modification  mod-coalesce-by-key coalescenza per chiave, ricomposta o annullata
+engineered_modification  mod-directions      variazioni per direzione, effetti, riassunto
+engineered_modification  mod-engine          un motore di consolidamento, punti di ingresso equivalenti
+engineered_modification  mod-no-allocation   nessuna allocazione per lotto a regime, shrink
 
 # the tree of blocks of the typed modifications, beyond the book
 engineered_blocks  mod-tree-events     eventi dei blocchi, cammini, inversi
@@ -2093,6 +2105,8 @@ engineered_blocks  mod-tree-provenance eventi derivati con la loro origine
 engineered_blocks  mod-tree-pending    effetto netto per chiave in linea
 engineered_blocks  mod-tree-effects    unione degli effetti del lotto, politica
 engineered_blocks  mod-tree-roles      cancellazioni prima, inserimenti dopo
+engineered_blocks  mod-tree-commute    commutazione per lista, barriere, tabelle
+engineered_blocks  mod-tree-engine     raggruppamento per blocco sul motore
 
 # the structures that tell their changes and the aggregates they feed,
 # beyond the book
@@ -2116,7 +2130,13 @@ engineered_emitters_forest  emit-bnb             incumbent del branch-and-bound
 engineered_emitters_dict  emit-btree            eventi del B-albero, lotti, silenzi
 engineered_emitters_dict  emit-btree-guarantee  rifiuti e garanzia forte del B-albero
 engineered_emitters_dict  emit-densemap         eventi della mappa densa, swap, mosse
+engineered_emitters_dict  emit-btreemap         eventi della mappa su B+-albero, build, swap
+engineered_emitters_dict  emit-flathash         eventi della tabella hash piatta, swap, try_emplace
 engineered_emitters_dict  emit-pointertable     eventi della tabella di puntatori
+engineered_emitters_rules  rule-after          cancellazioni dette dopo la rimozione
+engineered_emitters_rules  rule-copy           copie, assegnazioni e spostamenti
+engineered_emitters_rules  rule-rebuilt        Rebuilt in ogni lista, fine del silenzio
+engineered_emitters_rules  rule-as             osservatore escluso da as(), dentro e fuori un lotto
 
 # the capabilities of the structures, their queries and opt-ins, beyond
 # the book

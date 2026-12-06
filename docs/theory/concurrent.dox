@@ -781,6 +781,28 @@
  that still try enter and leave \f$ C \f$ with nothing to find, and see
  \f$ C = 0 \f$ again.
 
+ <em>The idle workers.</em> A worker that finds nothing to steal backs off,
+ and once its backoff yields, under `IdlePolicy::PARK` (the default), it
+ announces itself to an event count of the frontier (see
+ \ref theory_concurrent_wait), looks once more at the stop, at \f$ C \f$
+ and at the other queues, and sleeps unless one of them is ready, i.e., it
+ offers pairs or holds two of them with no thief hungry (one that is gets an
+ offer at the next operation of the owner). The owner notifies the event
+ count after each store that publishes an offer or raises the hint of two
+ pairs, as do `stop()` and the step that brings \f$ C \f$ to 0. By the
+ argument of the event count, the fence of the notifier after its store and
+ that of the waiter after its announcement are ordered in \f$ S \f$:
+ either the waiter sees the store, or a later write that undid it (a claim
+ of the offer, a hint lowered, \f$ C \f$ raised again from 0 by a thief
+ that leaves it again and notifies), or the notifier sees the waiter and
+ wakes it, so that no wake-up is lost (Lemma 24.26 of the manual). The
+ pushes and the pops that make no queue ready pay nothing for it, and those
+ that do pay the fence and the read of the waiters when nobody sleeps; a
+ worker that holds the only pairs for a long time thus leaves the
+ processors of the others free, and `IdlePolicy::SPIN` makes the idle
+ workers yield at each round instead. The thief that waits for an offer
+ inside `steal()` does not sleep, its wait being bounded by its backoff.
+
  The costs, for \f$ m \f$ pairs: a push and a pop \f$ O( \log m ) \f$ on a
  4-ary heap of about \f$ m / 2 \f$ pairs, half as deep in levels of the
  binary heap, plus a load of the flag; the answer to a thief

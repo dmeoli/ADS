@@ -164,7 +164,7 @@ void checkRoaringBitmap( void )
 /*--------------------------------------------------------------------------*/
 
 /// an observer that keeps the events of a set and checks, at each one,
-/// that an erasure is told before the removal and an insertion after
+/// that it is told after the change, an erasure as an insertion
 template< class S >
 struct RoaringLog
 {
@@ -189,7 +189,7 @@ struct RoaringLog
    }
   else if constexpr( std::is_same_v< T , typename S::Erased > ) {
    era.push_back( e.key );
-   order = order && ( e.h == e.key ) && ( ! s || s->contains( e.key ) );
+   order = order && ( e.h == e.key ) && ( ! s || ! s->contains( e.key ) );
    }
   else if constexpr( std::is_same_v< T , typename S::BulkInserted > ) {
    ++bulkIns;
@@ -202,7 +202,7 @@ struct RoaringLog
    ++bulkEra;
    for( const std::uint32_t x : e.hs ) {
     era.push_back( x );
-    order = order && ( ! s || s->contains( x ) );
+    order = order && ( ! s || ! s->contains( x ) );
     }
    }
   else if constexpr( std::is_same_v< T , mod::Cleared > )
@@ -256,13 +256,13 @@ void checkRoaringEvents( void )
  A.insert( B.begin() , B.end() );
  const U before( A.begin() , A.end() );
  o.reset( &a );
- a.intersectWith( b );  // the items not in b, before
+ a.intersectWith( b );  // the items not in b, after
  CHECK( ( o.era == minus( A , B ) ) && o.ins.empty() && o.order );
  CHECK( a.items() == both( A , B ) );
  a = D( before.data() , before.size() );  // a Rebuilt, the observer kept
  A = std::set< std::uint32_t >( before.begin() , before.end() );
  o.reset( &a );
- a.differenceWith( b );  // the items in b, before
+ a.differenceWith( b );  // the items in b, after
  CHECK( ( o.era == both( A , B ) ) && o.ins.empty() && o.order );
  A = std::set< std::uint32_t >( a.begin() , a.end() );
  for( std::uint32_t x = 0 ; x < 3000 ; ++x )
@@ -277,7 +277,7 @@ void checkRoaringEvents( void )
  a.intersectWith( a );
  CHECK( o.ins.empty() && o.era.empty() );
  const U all = a.items();
- a.differenceWith( a );  // all the items, before
+ a.differenceWith( a );  // all the items, after
  CHECK( ( o.era == all ) && a.empty() && o.order );
  a.insert( 1 );
  o.reset( &a );

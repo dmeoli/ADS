@@ -39,7 +39,9 @@
 #include "ADSTest.h"
 
 #include "ADS/Modification.h"
+#include "ADS/concurrent/Incumbent.h"
 #include "ADS/concurrent/StealablePriorityQueue.h"
+#include "ADS/concurrent/WorkPool.h"
 #include "ADS/dictionary/DenseHashMap.h"
 #include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/parallel/Channels.h"
@@ -564,6 +566,54 @@ ADS_TEST( "channels" )
  CHECK( mesh.tryPush( 1 , 1 , std::span< const Msg >( five ) ) == 2 );
  CHECK( mesh.drain( 1 , []( Msg && ) { } ) == 4 );
  CHECK( mesh.drain( 0 , []( Msg && ) { } ) == 0 );
+ }
+
+// the lanes of InboxChannels made only by the first push of a thread into
+// an inbox: none before any push, one per inbox reached by one thread, and
+// on a ring of p workers, each sending to the next one only, at least one
+// and at most the threads of the pool in each inbox, with all the batches
+// received; the precondition of lanes()
+ADS_TEST( "channels-inbox-lazy" )
+{
+ const std::vector< Msg > one( 1 );
+ const std::span< const Msg > m( one );
+ {
+  InboxChannels< Msg > c( 4 );
+  for( std::size_t i = 0 ; i < 4 ; ++i )
+   CHECK( c.lanes( i ) == 0 );
+  CHECK( c.tryPush( 0 , 2 , m ) == 1 );
+  CHECK( c.tryPush( 1 , 2 , m ) == 1 );  // the same thread, the same lane
+  CHECK( ( c.lanes( 0 ) == 0 ) && ( c.lanes( 1 ) == 0 ) );
+  CHECK( ( c.lanes( 2 ) == 1 ) && ( c.lanes( 3 ) == 0 ) );
+  CHECK( c.drain( 2 , []( Msg && ) { } ) == 2 );
+  CHECK( c.lanes( 2 ) == 1 );  // a lane lives as long as its inbox
+  CHECK_THROWS( ( void )c.lanes( 4 ) , contract_violation );
+  }
+ for( const std::size_t p : { 2 , 3 , 6 } ) {
+  InboxChannels< Msg > c( p );
+  const std::size_t N =
+    ADS::test::scaled( std::size_t( 2000 ) , std::size_t( 200 ) );
+  std::vector< std::uint64_t > got( p , 0 );
+  ThreadPool pool( p );
+  pool.run( p , [ & ]( std::size_t me ) {
+   const std::size_t to = ( me + 1 ) % p;
+   for( std::size_t k = 0 ; k < N ; ++k ) {
+    const Msg x{ std::uint32_t( me ) , std::uint32_t( to ) , k };
+    while( c.tryPush( me , to , std::span< const Msg >( &x , 1 ) ) == 0 ) {
+     }
+    c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } );
+    }
+   const auto end =
+     std::chrono::steady_clock::now() + std::chrono::seconds( 20 );
+   while( ( got[ me ] < N ) && ( std::chrono::steady_clock::now() < end ) )
+    if( c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } ) == 0 )
+     std::this_thread::yield();
+   } );
+  for( std::size_t i = 0 ; i < p ; ++i ) {
+   CHECK( got[ i ] == N );
+   CHECK( ( c.lanes( i ) >= 1 ) && ( c.lanes( i ) <= p ) );
+   }
+  }
  }
 
 // the 12 preconditions of the 4 families, and the capacity of the queues
@@ -1721,29 +1771,34 @@ std::uint64_t treeSum( std::uint32_t d , std::uint64_t seed )
 
 }  // end( namespace )
 
-// the best-first search on the stealing frontier on every executor: every
-// node of the tree once, all of them pushed by the worker that holds the
-// root, so that the others start by stealing from one victim; a search
-// with no root, which ends at once; on one worker, the order of the keys
-// never decreases, the exact order of a sequential search
+// the best-first search on the stealing frontier on every executor, with
+// the idle workers parked and spinning: every node of the tree once, all
+// of them pushed by the worker that holds the root, so that the others
+// start by stealing from one victim; a search with no root, which ends at
+// once; on one worker, the order of the keys never decreases, the exact
+// order of a sequential search, with no steal and no sleep
 ADS_TEST( "stealing-frontier" )
 {
  onEach( []( auto & ex ) {
   const std::size_t p = workersOf( ex );
-  for( std::uint64_t seed : { 1 , 2 } ) {
-   const std::uint32_t d = 14;
-   Frontier F( p , seed );
-   Counts c;
-   search( ex , F , d , seed , true , c );
-   CHECK( F.terminated() && ! F.stopped() );
-   CHECK( c.popped.load() == treeSize( d , seed ) );
-   CHECK( c.pushed.load() == c.popped.load() );
-   CHECK( c.sum.load() == treeSum( d , seed ) );
-   CHECK( ( p > 1 ) || c.up.load() );
-   CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
-   CHECK( ( p > 1 ) || ( F.steals() == 0 ) );
-   }
+  for( IdlePolicy idle : { IdlePolicy::PARK , IdlePolicy::SPIN } )
+   for( std::uint64_t seed : { 1 , 2 } ) {
+    const std::uint32_t d = 14;
+    Frontier F( p , seed , {} , {} , idle );
+    CHECK( F.idlePolicy() == idle );
+    Counts c;
+    search( ex , F , d , seed , true , c );
+    CHECK( F.terminated() && ! F.stopped() );
+    CHECK( c.popped.load() == treeSize( d , seed ) );
+    CHECK( c.pushed.load() == c.popped.load() );
+    CHECK( c.sum.load() == treeSum( d , seed ) );
+    CHECK( ( p > 1 ) || c.up.load() );
+    CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
+    CHECK( ( p > 1 ) || ( ( F.steals() == 0 ) && ( F.parks() == 0 ) ) );
+    CHECK( ( idle == IdlePolicy::PARK ) || ( F.parks() == 0 ) );
+    }
   Frontier E( p );
+  CHECK( E.idlePolicy() == IdlePolicy::PARK );
   Counts c;
   search( ex , E , 5 , 3 , false , c );
   CHECK( E.terminated() && ( c.popped.load() == 0 ) );
@@ -1756,32 +1811,33 @@ ADS_TEST( "stealing-frontier" )
 
 // the stop of the search by a worker after 1, 50 and 3000 nodes, and an
 // exception thrown there, which run() throws again once the others have
-// stopped: every node pushed is either popped or handed to leftovers(),
-// once
+// stopped, with the idle workers parked and spinning: every node pushed is
+// either popped or handed to leftovers(), once
 ADS_TEST( "stealing-frontier-stop" )
 {
  onEach( []( auto & ex ) {
   const std::size_t p = workersOf( ex );
-  for( bool boom : { false , true } )
-   for( long limit : { 1L , 50L , 3000L } ) {
-    Frontier F( p , 7 + limit );
-    Counts c;
-    bool threw = false;
-    try {
-     search( ex , F , 14 , 5 , true , c , limit , boom );
+  for( IdlePolicy idle : { IdlePolicy::PARK , IdlePolicy::SPIN } )
+   for( bool boom : { false , true } )
+    for( long limit : { 1L , 50L , 3000L } ) {
+     Frontier F( p , 7 + limit , {} , {} , idle );
+     Counts c;
+     bool threw = false;
+     try {
+      search( ex , F , 14 , 5 , true , c , limit , boom );
+      }
+     catch( const std::runtime_error & ) {
+      threw = true;
+      }
+     CHECK( threw == boom );
+     CHECK( F.stopped() );
+     std::uint64_t left = 0;
+     const std::size_t got =
+       F.leftovers( [ & ]( Frontier::Entry && ) { ++left; } );
+     CHECK( got == left );
+     CHECK( c.pushed.load() == c.popped.load() + left );
+     CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
      }
-    catch( const std::runtime_error & ) {
-     threw = true;
-     }
-    CHECK( threw == boom );
-    CHECK( F.stopped() );
-    std::uint64_t left = 0;
-    const std::size_t got =
-      F.leftovers( [ & ]( Frontier::Entry && ) { ++left; } );
-    CHECK( got == left );
-    CHECK( c.pushed.load() == c.popped.load() + left );
-    CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
-    }
   } );
  }
 
@@ -1791,49 +1847,184 @@ ADS_TEST( "stealing-frontier-stop" )
 // worker that finds the least bound of its queue above a cutoff drops the
 // whole queue by drain(), each pair drained with a bound not below it and
 // none left: every node pushed is popped or drained, once, and the search
-// ends
+// ends, with the idle workers parked and spinning
 ADS_TEST( "stealing-frontier-bound" )
 {
  using Key = std::pair< std::int64_t , std::uint64_t >;
  using F = StealingFrontier< Key , Node , std::less< Key > , std::uint64_t >;
  onEach( []( auto & ex ) {
   const std::size_t p = workersOf( ex );
-  for( std::uint64_t cutoff :
-       { std::uint64_t( 40 ) , std::uint64_t( 400 ) , ~std::uint64_t( 0 ) } ) {
-   F f( p , 11 );
-   std::atomic< std::uint64_t > pushed{ 1 } , popped{ 0 } , drained{ 0 } ,
-     stamp{ 0 };
-   std::atomic< bool > right{ true };
-   f.push( 0 , Key( 0 , 0 ) , 0 , Node{ 5 , 0 } );
-   f.run( ex , [ & ]( std::size_t i ) {
-    while( auto e = f.pop( i ) ) {
-     popped.fetch_add( 1 );
-     const std::uint64_t b = e->bound;
-     children( e->item , 14 , 5 , [ & ]( Node v ) {
-      const std::uint64_t s = stamp.fetch_add( 1 );
-      f.push( i , Key( -std::int64_t( v.depth ) , ~s ) ,
-	      b + 1 + ( v.key & 63 ) ,
-	      v );
-      pushed.fetch_add( 1 );
-      } );
-     const auto m = f.minBound( i );
-     if( m && ( *m > cutoff ) ) {
-      drained.fetch_add( f.drain( i , [ & ]( F::Entry && d ) {
-       if( d.bound < *m )  // below the least bound
-	right = false;
-       } ) );
-      if( f.minBound( i ) || ! f.queue( i ).empty() )
-       right = false;  // the drain left a pair
+  for( IdlePolicy idle : { IdlePolicy::PARK , IdlePolicy::SPIN } )
+   for( std::uint64_t cutoff :
+	{ std::uint64_t( 40 ) , std::uint64_t( 400 ) ,
+	  ~std::uint64_t( 0 ) } ) {
+    F f( p , 11 , {} , {} , idle );
+    std::atomic< std::uint64_t > pushed{ 1 } , popped{ 0 } , drained{ 0 } ,
+      stamp{ 0 };
+    std::atomic< bool > right{ true };
+    f.push( 0 , Key( 0 , 0 ) , 0 , Node{ 5 , 0 } );
+    f.run( ex , [ & ]( std::size_t i ) {
+     while( auto e = f.pop( i ) ) {
+      popped.fetch_add( 1 );
+      const std::uint64_t b = e->bound;
+      children( e->item , 14 , 5 , [ & ]( Node v ) {
+       const std::uint64_t s = stamp.fetch_add( 1 );
+       f.push( i , Key( -std::int64_t( v.depth ) , ~s ) ,
+	       b + 1 + ( v.key & 63 ) ,
+	       v );
+       pushed.fetch_add( 1 );
+       } );
+      const auto m = f.minBound( i );
+      if( m && ( *m > cutoff ) ) {
+       drained.fetch_add( f.drain( i , [ & ]( F::Entry && d ) {
+	if( d.bound < *m )  // below the least bound
+	 right = false;
+        } ) );
+       if( f.minBound( i ) || ! f.queue( i ).empty() )
+	right = false;  // the drain left a pair
+       }
       }
-     }
-    } );
-   CHECK( f.terminated() && right.load() );
-   CHECK( pushed.load() == popped.load() + drained.load() );
-   CHECK( ( cutoff != ~std::uint64_t( 0 ) ) ||
-	  ( popped.load() == treeSize( 14 , 5 ) ) );
-   CHECK( f.leftovers( []( F::Entry && ) { } ) == 0 );
-   }
+     } );
+    CHECK( f.terminated() && right.load() );
+    CHECK( pushed.load() == popped.load() + drained.load() );
+    CHECK( ( cutoff != ~std::uint64_t( 0 ) ) ||
+	   ( popped.load() == treeSize( 14 , 5 ) ) );
+    CHECK( f.leftovers( []( F::Entry && ) { } ) == 0 );
+    }
   } );
+ }
+
+namespace
+{
+
+/// whether the idle workers of F, all but one of p, went to sleep within
+/// 20 s, or within 200 ms if `wait` is false
+bool othersAsleep( const Frontier & F , std::size_t p , bool wait )
+{
+ const auto end = std::chrono::steady_clock::now() +
+		  std::chrono::milliseconds( wait ? 20000 : 200 );
+ while( ( F.parks() < p - 1 ) && ( std::chrono::steady_clock::now() < end ) )
+  std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+ return( F.parks() >= p - 1 );
+ }
+
+/// a thread that calls F.stop() after 30 s unless told that the run is
+/// over, so that a worker that is never woken fails the test instead of
+/// hanging it
+class Watchdog
+{
+ public:
+ explicit Watchdog( Frontier & F )
+     : f_t( [ this , &F ]() {
+	const auto end =
+	  std::chrono::steady_clock::now() + std::chrono::seconds( 30 );
+	while( ! f_over.load() && ( std::chrono::steady_clock::now() < end ) )
+	 std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+	if( ! f_over.load() )
+	 F.stop();
+        } ) { }
+ ~Watchdog() { over(); }
+ void over( void ) {
+  f_over = true;
+  if( f_t.joinable() )
+   f_t.join();
+  }
+
+ private:
+ std::atomic< bool > f_over{ false };
+ std::thread f_t;
+ };
+
+}  // end( namespace )
+
+// the idle workers of IdlePolicy::PARK on pools of 2 and 4 threads, and
+// those of IdlePolicy::SPIN, which never sleep: (i) the worker that pops
+// the root waits until the others have gone to sleep (200 ms when they
+// spin) before it pushes the rest of the tree, which is then popped node
+// by node once, as on one thread; (ii) a root with no child, which ends
+// the search while the others sleep, and wakes them by C = 0; (iii) a
+// stop() from a thread that is not a worker, once the root is held, while
+// they sleep, which wakes them; a watchdog stops the frontier that would
+// hang, and its stop fails the test
+ADS_TEST( "stealing-frontier-park" )
+{
+ for( std::size_t p : { 2 , 4 } ) {
+  ThreadPool pool( p );
+  for( IdlePolicy idle : { IdlePolicy::PARK , IdlePolicy::SPIN } ) {
+   const bool parks = idle == IdlePolicy::PARK;
+   {  // (i)
+    const std::uint32_t d = 12;
+    const std::uint64_t seed = 6;
+    Frontier F( p , seed , {} , {} , idle );
+    Watchdog dog( F );
+    std::atomic< bool > slept{ false };
+    std::atomic< std::uint64_t > popped{ 0 } , sum{ 0 };
+    F.push( 0 , 0 , Node{ seed , 0 } );
+    F.run( pool , [ & ]( std::size_t i ) {
+     std::uint64_t n = 0 , s = 0;
+     while( auto e = F.pop( i ) ) {
+      if( e->item.depth == 0 )  // the root, at the worker 0
+       slept = othersAsleep( F , p , parks );
+      ++n;
+      s += mix( e->item.key );
+      children( e->item , d , seed , [ & ]( Node v ) {
+       F.push( i , e->key + 1 + ( v.key & 63 ) , v );
+       } );
+      }
+     popped.fetch_add( n );
+     sum.fetch_add( s );
+     } );
+    dog.over();
+    CHECK( F.terminated() && ! F.stopped() );
+    CHECK( slept.load() == parks );
+    CHECK( parks || ( F.parks() == 0 ) );
+    CHECK( popped.load() == treeSize( d , seed ) );
+    CHECK( sum.load() == treeSum( d , seed ) );
+    CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
+    }
+   {  // (ii)
+    Frontier F( p , 1 , {} , {} , idle );
+    Watchdog dog( F );
+    std::atomic< bool > slept{ false };
+    std::atomic< std::size_t > out{ 0 };
+    F.push( 0 , 0 , Node{ 1 , 0 } );
+    F.run( pool , [ & ]( std::size_t i ) {
+     while( auto e = F.pop( i ) )
+      slept = othersAsleep( F , p , parks );  // and no child
+     out.fetch_add( 1 );
+     } );
+    dog.over();
+    CHECK( F.terminated() && ! F.stopped() );
+    CHECK( ( slept.load() == parks ) && ( out.load() == p ) );
+    }
+   {  // (iii)
+    Frontier F( p , 1 , {} , {} , idle );
+    std::atomic< bool > slept{ false } , held{ false };
+    std::atomic< std::size_t > out{ 0 };
+    F.push( 0 , 0 , Node{ 1 , 0 } );
+    std::thread stopper( [ & ]() {
+     while( ! held.load() )  // the root popped, so that none is left
+      std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+     slept = othersAsleep( F , p , parks );
+     F.stop();
+     } );
+    F.run( pool , [ & ]( std::size_t i ) {
+     while( auto e = F.pop( i ) ) {
+      held = true;
+      const auto end =  // the root held until the stop
+	std::chrono::steady_clock::now() + std::chrono::seconds( 30 );
+      while( ! F.stopped() && ( std::chrono::steady_clock::now() < end ) )
+       std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+      }
+     out.fetch_add( 1 );
+     } );
+    stopper.join();
+    CHECK( F.stopped() && ! F.terminated() );
+    CHECK( ( slept.load() == parks ) && ( out.load() == p ) );
+    CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
+    }
+   }
+  }
  }
 
 /*--------------------------------------------------------------------------*/
@@ -1904,41 +2095,42 @@ ADS_TEST( "stealing-frontier-choose" )
 {
  onEach( []( auto & ex ) {
   const std::size_t p = workersOf( ex );
-  for( std::uint64_t seed : { 3 , 4 } ) {
-   const std::uint32_t d = 12;
-   Frontier F( p , seed );
-   CHECK( ! F.lastBound( 0 ) );
-   F.push( 0 , 0 , Node{ seed , 0 } );
-   std::atomic< std::uint64_t > popped{ 0 } , sum{ 0 };
-   F.run( ex , [ & ]( std::size_t i ) {
-    const auto choose = [ & ]( std::size_t me ) {
-     std::size_t best = F.workers();  // one at random if none
-     std::optional< std::uint64_t > b;
-     for( std::size_t v = 0 ; v < F.workers() ; ++v )
-      if( v != me )
-       if( const auto x = F.lastBound( v ); x && ( ! b || ( *x < *b ) ) ) {
-	b = x;
-	best = v;
-        }
-     return( best );
-     };
-    std::uint64_t n = 0 , s = 0;
-    while( auto e = F.pop( i , choose ) ) {
-     ++n;
-     s += mix( e->item.key );
-     children( e->item , d , seed , [ & ]( Node v ) {
-      F.push( i , e->key + 1 + ( v.key & 63 ) , v );
-      } );
-     }
-    popped.fetch_add( n );
-    sum.fetch_add( s );
-    } );
-   CHECK( F.terminated() && ! F.stopped() );
-   CHECK( popped.load() == treeSize( d , seed ) );
-   CHECK( sum.load() == treeSum( d , seed ) );
-   for( std::size_t v = 0 ; v < p ; ++v )
-    CHECK( ! F.lastBound( v ) );  // every queue empty
-   }
+  for( IdlePolicy idle : { IdlePolicy::PARK , IdlePolicy::SPIN } )
+   for( std::uint64_t seed : { 3 , 4 } ) {
+    const std::uint32_t d = 12;
+    Frontier F( p , seed , {} , {} , idle );
+    CHECK( ! F.lastBound( 0 ) );
+    F.push( 0 , 0 , Node{ seed , 0 } );
+    std::atomic< std::uint64_t > popped{ 0 } , sum{ 0 };
+    F.run( ex , [ & ]( std::size_t i ) {
+     const auto choose = [ & ]( std::size_t me ) {
+      std::size_t best = F.workers();  // one at random if none
+      std::optional< std::uint64_t > b;
+      for( std::size_t v = 0 ; v < F.workers() ; ++v )
+       if( v != me )
+	if( const auto x = F.lastBound( v ); x && ( ! b || ( *x < *b ) ) ) {
+	 b = x;
+	 best = v;
+	 }
+      return( best );
+      };
+     std::uint64_t n = 0 , s = 0;
+     while( auto e = F.pop( i , choose ) ) {
+      ++n;
+      s += mix( e->item.key );
+      children( e->item , d , seed , [ & ]( Node v ) {
+       F.push( i , e->key + 1 + ( v.key & 63 ) , v );
+       } );
+      }
+     popped.fetch_add( n );
+     sum.fetch_add( s );
+     } );
+    CHECK( F.terminated() && ! F.stopped() );
+    CHECK( popped.load() == treeSize( d , seed ) );
+    CHECK( sum.load() == treeSum( d , seed ) );
+    for( std::size_t v = 0 ; v < p ; ++v )
+     CHECK( ! F.lastBound( v ) );  // every queue empty
+    }
   } );
  Frontier F( 2 );
  CHECK_THROWS( ( void )F.lastBound( 2 ) , contract_violation );
@@ -2006,6 +2198,171 @@ ADS_TEST( "stealing-frontier-peek" )
   } );
  }
 
+namespace
+{
+
+/// a bound of 16 bytes, a fraction of two integers of 64 bits, by its
+/// two fields (a type that `std::atomic` locks on most targets)
+struct Wide64
+{
+ std::int64_t a;  ///< the first field
+ std::int64_t b;  ///< the second field
+ bool operator==( const Wide64 & ) const = default;
+ bool operator<( const Wide64 & o ) const {
+  return( ( a < o.a ) || ( ( a == o.a ) && ( b < o.b ) ) );
+  }
+ };
+
+/// a bound of 16 bytes, two doubles, by its two fields
+struct WideDbl
+{
+ double a;  ///< the first field
+ double b;  ///< the second field
+ bool operator==( const WideDbl & ) const = default;
+ bool operator<( const WideDbl & o ) const {
+  return( ( a < o.a ) || ( ( a == o.a ) && ( b < o.b ) ) );
+  }
+ };
+
+/// the bound of the number k whose two fields are tied, \f$ ( k , -k ) \f$
+template< class B >
+B tied( std::int64_t k )
+{
+ using A = decltype( B::a );
+ return( B{ A( k ) , A( -k ) } );
+ }
+
+/// whether the two fields of x are tied, i.e., x is no mix of two bounds
+template< class B >
+bool untorn( const B & x )
+{
+ return( x.b == -x.a );
+ }
+
+/// a frontier of bounds of the type B, on one thread: peekBound() equal to
+/// minBound() after each push, pop and drain, lastBound() the bound of the
+/// pair taken by pop( i , choose ), every value exact
+template< class B >
+void wideOneThread( void )
+{
+ using F = StealingFrontier< std::uint64_t , std::uint64_t ,
+			     std::less< std::uint64_t > , B >;
+ static_assert( F::peekable );
+ F f( 2 );
+ CHECK( ! f.peekBound( 0 ) && ! f.lastBound( 0 ) );
+ bool right = true;
+ for( std::int64_t k = 0 ; k < 64 ; ++k ) {
+  f.push( 0 , std::uint64_t( k % 7 ) , tied< B >( 100 - k ) ,
+	  std::uint64_t( k ) );
+  right = right && ( f.peekBound( 0 ) == tied< B >( 100 - k ) ) &&
+	  ( f.peekBound( 0 ) == f.minBound( 0 ) );
+  }
+ const auto self = []( std::size_t i ) { return( i ); };
+ for( int r = 0 ; r < 32 ; ++r ) {
+  const auto e = f.pop( 0 , self );
+  right =
+    right && e && ( e->bound == tied< B >( 100 - std::int64_t( e->item ) ) );
+  right = right && ( f.peekBound( 0 ) == f.minBound( 0 ) );
+  if( e && ( f.queue( 0 ).size() > 1 ) )  // the hint is there
+   right = right && ( f.lastBound( 0 ) == e->bound );
+  }
+ CHECK( right );
+ CHECK( f.drain( 0 , []( typename F::Entry && ) { } ) == 32 );
+ CHECK( ! f.peekBound( 0 ) && ! f.peekBound( 1 ) );
+ }
+
+/// a value of the type B published by one thread, which stores the bounds
+/// \f$ ( k , -k ) \f$ for increasing k, while 3 threads load it: no load
+/// gives a mix of two stores, and the values that a thread loads never
+/// decrease; then the same through peekBound() and lastBound() of a
+/// frontier whose owner pushes and pops bounds of that form
+template< class B >
+void wideThreads( void )
+{
+ const std::int64_t n = test::scaled< std::int64_t >( 200000 , 20000 );
+ {
+  detail::PublishedValue< B > v;
+  CHECK( v.load( std::memory_order_acquire ) == tied< B >( 0 ) );
+  std::atomic< bool > done{ false } , right{ true };
+  std::vector< std::thread > T;
+  for( int t = 0 ; t < 3 ; ++t )
+   T.emplace_back( [ & ] {
+    std::int64_t last = 0;
+    while( ! done.load( std::memory_order_acquire ) ) {
+     const B x = v.load( std::memory_order_acquire );
+     if( ! untorn( x ) || ( std::int64_t( x.a ) < last ) )
+      right = false;
+     last = std::int64_t( x.a );
+     }
+    } );
+  for( std::int64_t k = 1 ; k <= n ; ++k )
+   v.store( tied< B >( k ) , std::memory_order_release );
+  done.store( true , std::memory_order_release );
+  for( auto & t : T )
+   t.join();
+  CHECK( right.load() );
+  CHECK( v.load( std::memory_order_relaxed ) == tied< B >( n ) );
+  }
+ using F = StealingFrontier< std::uint64_t , std::uint64_t ,
+			     std::less< std::uint64_t > , B >;
+ F f( 2 );
+ std::atomic< bool > done{ false } , right{ true };
+ std::vector< std::thread > T;
+ for( int t = 0 ; t < 3 ; ++t )
+  T.emplace_back( [ & ] {
+   while( ! done.load( std::memory_order_acquire ) ) {
+    const auto x = f.peekBound( 0 ) , y = f.lastBound( 0 );
+    if( ( x && ! untorn( *x ) ) || ( y && ! untorn( *y ) ) )
+     right = false;
+    }
+   } );
+ // the owner alone, worker 0, which pops only while its queue holds pairs
+ const auto self = []( std::size_t i ) { return( i ); };
+ std::size_t held = 0;
+ for( std::int64_t k = 1 ; k <= n / 4 ; ++k ) {
+  f.push( 0 , std::uint64_t( k ) , tied< B >( n - k ) , 0 );
+  f.push( 0 , std::uint64_t( k ) , tied< B >( k ) , 0 );
+  held += 2;
+  if( f.pop( 0 , self ) )
+   --held;
+  }
+ for( ; held > 0 ; --held )
+  CHECK( f.pop( 0 , self ) );
+ done.store( true , std::memory_order_release );
+ for( auto & t : T )
+  t.join();
+ CHECK( right.load() );
+ }
+
+}  // end( namespace )
+
+// bounds of 16 bytes, which std::atomic locks on most targets: a program
+// that uses peekBound() and lastBound() links with no libatomic, the
+// values on one thread are exact, and the loads of other threads never
+// see a bound torn between two stores, under the sanitizer of threads in
+// the job of the threads; a bound that std::atomic does not lock (8 bytes
+// on targets of 64 bits) keeps a plain std::atomic
+ADS_TEST( "stealing-frontier-wide-bound" )
+{
+ static_assert( detail::PublishedValue< std::uint32_t >::plain &&
+		( sizeof( detail::PublishedValue< std::uint32_t > ) ==
+		  sizeof( std::atomic< std::uint32_t > ) ) );
+ static_assert( ! std::atomic< double >::is_always_lock_free ||
+		( detail::PublishedValue< double >::plain &&
+		  ( sizeof( detail::PublishedValue< double > ) ==
+		    sizeof( std::atomic< double > ) ) ) );
+ static_assert( ! std::atomic< std::uint64_t >::is_always_lock_free ||
+		detail::PublishedValue< std::uint64_t >::plain );
+ static_assert( detail::PublishedValue< Wide64 >::plain ==
+		std::atomic< Wide64 >::is_always_lock_free );
+ static_assert( detail::PublishedValue< WideDbl >::plain ==
+		std::atomic< WideDbl >::is_always_lock_free );
+ wideOneThread< Wide64 >();
+ wideOneThread< WideDbl >();
+ wideThreads< Wide64 >();
+ wideThreads< WideDbl >();
+ }
+
 // flushAt() with a batch larger than the messages sent: pending() counts
 // the messages that the outbox holds, which no push has refused (retained()
 // false), quiescent() pushes them before the worker becomes passive, and
@@ -2033,6 +2390,349 @@ ADS_TEST( "mailbox-flush-at-held" )
  mb.stop();
  CHECK( mb.leftovers( take ) == 5 );
  CHECK( ( got == 10 ) && ( mb.pending( 0 ) == 0 ) );
+ }
+
+namespace
+{
+
+/// a value of an incumbent that is not trivially copyable, as the
+/// rationals of an exact arithmetic: a number held in a vector
+struct Boxed
+{
+ std::vector< std::int64_t > v;  ///< the number, in v[ 0 ]
+ bool operator<( const Boxed & o ) const { return( v[ 0 ] < o.v[ 0 ] ); }
+ };
+
+/// the value of the kind of V for the number k: k itself, its tied pair,
+/// or k in a box
+template< class V >
+V valueOf( std::int64_t k )
+{
+ if constexpr( std::is_same_v< V , Boxed > )
+  return( Boxed{ { k } } );
+ else if constexpr( std::is_arithmetic_v< V > )
+  return( V( k ) );
+ else
+  return( tied< V >( k ) );
+ }
+
+/// the number of the value x [see `valueOf()`]
+template< class V >
+std::int64_t numberOf( const V & x )
+{
+ if constexpr( std::is_same_v< V , Boxed > )
+  return( x.v[ 0 ] );
+ else if constexpr( std::is_arithmetic_v< V > )
+  return( std::int64_t( x ) );
+ else
+  return( std::int64_t( x.a ) );
+ }
+
+/// whether x is a value of `valueOf()`, i.e., not torn between two stores
+template< class V >
+bool whole( const V & x )
+{
+ if constexpr( std::is_same_v< V , Boxed > )
+  return( x.v.size() == 1 );
+ else if constexpr( std::is_arithmetic_v< V > )
+  return( true );
+ else
+  return( untorn( x ) );
+ }
+
+/// an incumbent of values V, minimized, on one thread: the offers that
+/// improve and those that do not, the payload of the best value, locked(),
+/// reset(); then many workers on every executor, each offering its own
+/// random numbers with a payload that lists the values that its function
+/// sees, and reading the value between two offers: the reads of each worker
+/// never worse than the one before and never torn, the final value the
+/// least number offered, and the function called once for each offer that
+/// returned true and for no other, in the decreasing order of the values
+template< class V >
+void incumbentOf( void )
+{
+ using I = Incumbent< V , std::vector< std::int64_t > >;
+ I inc( valueOf< V >( 1000 ) );
+ auto mark = [ & ]( std::int64_t k ) {
+  return( [ k ]( std::vector< std::int64_t > & p ) { p.assign( 2 , k ); } );
+  };
+ CHECK( inc.payload().empty() && ( numberOf( inc.value() ) == 1000 ) );
+ CHECK( inc.offer( valueOf< V >( 50 ) , mark( 50 ) ) );
+ CHECK( ! inc.offer( valueOf< V >( 50 ) , mark( -1 ) ) );  // no better
+ CHECK( ! inc.offer( valueOf< V >( 70 ) , mark( -1 ) ) );
+ CHECK( inc.offer( valueOf< V >( -3 ) , mark( -3 ) ) );
+ CHECK( numberOf( inc.value() ) == -3 );
+ CHECK( inc.payload() == std::vector< std::int64_t >( 2 , -3 ) );
+ CHECK( inc.locked( []( std::vector< std::int64_t > & p ) {
+  return( p.size() );
+  } ) == 2 );
+ inc.reset( valueOf< V >( 1000 ) );
+ CHECK( ( numberOf( inc.value() ) == 1000 ) && ( inc.payload().size() == 2 ) );
+ CHECK( inc.offer( valueOf< V >( 999 ) , mark( 999 ) ) &&
+	( inc.payload().front() == 999 ) );
+ onEach( []( auto & ex ) {
+  const std::size_t p = workersOf( ex );
+  for( std::uint64_t seed : { 1 , 2 , 3 } ) {
+   I shared( valueOf< V >( std::int64_t( 1 ) << 40 ) );
+   std::vector< std::int64_t > least( p , std::int64_t( 1 ) << 40 );
+   std::vector< std::vector< std::int64_t > > stored( p );
+   std::atomic< bool > right{ true };
+   ex.run( p , [ & ]( std::size_t w ) {
+    std::mt19937_64 g( seed * 1000 + w );
+    std::int64_t last = std::int64_t( 1 ) << 40 , mine = last;
+    for( int j = 0 ; j < 2000 ; ++j ) {
+     // numbers that mostly fall, so that many offers improve
+     const std::int64_t k =
+       std::int64_t( g() % ( 1u << 20 ) ) + ( 2000 - j ) * 1000;
+     mine = std::min( mine , k );
+     // the payload, the list of the values that f sees
+     if( shared.offer(
+	   valueOf< V >( k ) ,
+	   [ k ]( std::vector< std::int64_t > & q ) { q.push_back( k ); } ) )
+      stored[ w ].push_back( k );
+     const V x = shared.value();
+     if( ! whole( x ) || ( numberOf( x ) > last ) || ( numberOf( x ) > k ) )
+      right = false;  // torn, worse than read before, or than offered
+     last = numberOf( x );
+     }
+    least[ w ] = mine;
+    } );
+   const std::int64_t m = *std::min_element( least.begin() , least.end() );
+   CHECK( right.load() && ( numberOf( shared.value() ) == m ) );
+   // f saw each value stored once, in decreasing order, and only those of
+   // the offers that returned true
+   const std::vector< std::int64_t > & seen = shared.payload();
+   std::vector< std::int64_t > all;
+   for( const auto & v : stored )
+    all.insert( all.end() , v.begin() , v.end() );
+   std::sort( all.begin() , all.end() , std::greater<>() );
+   CHECK( ! seen.empty() && ( seen.back() == m ) && ( seen == all ) );
+   CHECK( std::adjacent_find( seen.begin() , seen.end() ,
+			      std::less_equal<>() ) == seen.end() );
+   }
+  } );
+ }
+
+}  // end( namespace )
+
+// the incumbent of each kind: a value of 8 bytes in an atomic free of
+// locks, a value of 16 bytes in the seqlock written under the lock, and a
+// value in a vector under the lock; the value on a line of its own and the
+// payload on the next one; a maximization by std::greater with no payload;
+// many workers offering on every executor, under the sanitizer of threads
+// in the job of the threads
+ADS_TEST( "incumbent" )
+{
+ using A = Incumbent< std::int64_t , std::vector< std::int64_t > >;
+ static_assert( A::kind == incumbent_kind::atomic );
+ static_assert( ( alignof( A ) == A::kLine ) &&
+		( sizeof( A ) >= 2 * A::kLine ) );
+ static_assert( ! std::atomic< Wide64 >::is_always_lock_free ==
+		( Incumbent< Wide64 >::kind == incumbent_kind::seqlock ) );
+ static_assert( Incumbent< Boxed >::kind == incumbent_kind::locked );
+ static_assert( ! Incumbent< std::int64_t >::carries && A::carries );
+ Incumbent< double , void , std::greater< double > > best( 0.0 );
+ CHECK( best.offer( 2.5 ) && ! best.offer( 1.0 ) && best.offer( 4.0 ) );
+ CHECK( ( best.value() == 4.0 ) && best.better( 5.0 , 4.0 ) );
+ incumbentOf< std::int64_t >();
+ incumbentOf< Wide64 >();
+ incumbentOf< WideDbl >();
+ incumbentOf< Boxed >();
+ }
+
+namespace
+{
+
+/// the search of the random tree of depth d on the pool P, by the p
+/// workers of ex, written once for every `WorkPool`: the root seeded by
+/// `seed()`, before the run or, if `outside`, by another thread during it,
+/// the key of a child its parent's plus 1 to 64, its bound (if the pool has
+/// bounds) that key, the children of a node pushed by one `pushAll()` or
+/// one by one; a
+/// worker that pops nothing ends when the scheme counts no pair pending,
+/// the termination of the shared queues, which on a `StealingFrontier`
+/// holds whenever its pop returns nothing; the nodes popped, counted, and
+/// the sum of their mixed keys
+template< BatchWorkPool P , class E >
+void poolSearch( E & ex , P & pool , std::uint32_t d , std::uint64_t seed ,
+		 std::uint64_t & popped , std::uint64_t & sum ,
+		 bool outside = false )
+{
+ const std::size_t p = pool.workers();
+ auto entry = [ & ]( std::uint64_t k , Node v ) {
+  if constexpr( P::bounded )
+   return( typename P::Entry{ k , k , v } );
+  else
+   return( typename P::Entry{ k , v } );
+  };
+ auto put = [ & ]( std::size_t w , std::uint64_t k , Node v ) {
+  if constexpr( P::bounded )
+   pool.push( w , k , k , v );
+  else
+   pool.push( w , k , v );
+  };
+ auto root = [ & ]( void ) {
+  if constexpr( P::bounded )
+   pool.seed( 0 , 0 , Node{ seed , 0 } );
+  else
+   pool.seed( 0 , Node{ seed , 0 } );
+  };
+ std::atomic< std::int64_t > pending{ 1 };  // the root
+ std::atomic< std::uint64_t > n{ 0 } , s{ 0 };
+ std::thread seeder;
+ if( outside )  // seeded during the run, by a thread that is no worker
+  seeder = std::thread( [ & ] {
+   std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+   root();
+   } );
+ else
+  root();
+ ex.run( p , [ & ]( std::size_t w ) {
+  std::vector< typename P::Entry > batch;
+  std::uint64_t mn = 0 , ms = 0;
+  for( ; ; ) {
+   std::optional< typename P::Entry > e = pool.pop( w );
+   if( ! e ) {
+    if( pending.load() == 0 )
+     break;
+    std::this_thread::yield();
+    continue;
+    }
+   ++mn;
+   ms += mix( e->item.key );
+   // the children of the nodes of even depth pushed by one pushAll(),
+   // those of odd depth one by one
+   batch.clear();
+   children( e->item , d , seed , [ & ]( Node v ) {
+    pending.fetch_add( 1 );
+    if( e->item.depth % 2 == 0 )
+     batch.push_back( entry( e->key + 1 + ( v.key & 63 ) , v ) );
+    else
+     put( w , e->key + 1 + ( v.key & 63 ) , v );
+    } );
+   pool.pushAll( w , batch.begin() , batch.end() );
+   pending.fetch_sub( 1 );
+   }
+  n.fetch_add( mn );
+  s.fetch_add( ms );
+  } );
+ if( seeder.joinable() )
+  seeder.join();
+ popped = n.load();
+ sum = s.load();
+ }
+
+/// the work pool P on one worker: the least bound after the pushes, the
+/// size, the drain of what the worker 0 may pop, empty after it, the
+/// leftovers of the pairs pushed again
+template< WorkPool P >
+void poolOneWorker( P & pool )
+{
+ auto put = [ & ]( std::uint64_t k ) {
+  if constexpr( P::bounded )
+   pool.push( 0 , k , k , Node{ k , 0 } );
+  else
+   pool.push( 0 , k , Node{ k , 0 } );
+  };
+ CHECK( ! pool.minBound( 0 ) && pool.empty( 0 ) && ( pool.size( 0 ) == 0 ) );
+ for( std::uint64_t k : { 9 , 4 , 7 , 4 , 12 } )
+  put( k );
+ CHECK( ( pool.minBound( 0 ) == std::uint64_t( 4 ) ) && ! pool.empty( 0 ) &&
+	( pool.size( 0 ) == 5 ) );
+ const std::optional< typename P::Entry > e = pool.pop( 0 );
+ CHECK( e && ( e->key == 4 ) && ( e->item.key == 4 ) );
+ std::uint64_t s = 0;
+ CHECK( pool.drain( 0 , [ & ]( typename P::Entry && x ) { s += x.key; } ) ==
+	4 );
+ CHECK( ( s == 32 ) && pool.empty( 0 ) && ! pool.minBound( 0 ) );
+ put( 3 );
+ put( 1 );
+ s = 0;
+ CHECK( pool.leftovers( [ & ]( typename P::Entry && x ) { s += x.key; } ) ==
+	2 );
+ CHECK( ( s == 4 ) && ( pool.size( 0 ) == 0 ) );
+ }
+
+}  // end( namespace )
+
+// the pools of a parallel best-first search through the concept WorkPool:
+// the stealing frontier with and without bounds, and the MultiQueue and
+// the lock-free priority queue shared through SharedWorkPool, which model
+// it and push batches (and only the frontier the capability of the pop
+// that chooses); the same search of a random tree on each of them and on
+// every executor, the root seeded and the children pushed in batches or
+// one by one, every node popped once; the shared queues seeded during the
+// run by a thread that is not a worker; and the same operations on one
+// worker
+ADS_TEST( "work-pool" )
+{
+ using K = std::uint64_t;
+ using SF = StealingFrontier< K , Node >;
+ using SFB = StealingFrontier< K , Node , std::less< K > , K >;
+ using MQ = MultiQueue< K , Node >;
+ using LF = LockFreePriorityQueue< K , Node >;
+ static_assert( WorkPool< SF > && WorkPool< SFB > &&
+		WorkPool< SharedWorkPool< MQ > > &&
+		WorkPool< SharedWorkPool< LF > > );
+ static_assert( ChoosingWorkPool< SF > && ChoosingWorkPool< SFB > &&
+		! ChoosingWorkPool< SharedWorkPool< MQ > > &&
+		! ChoosingWorkPool< SharedWorkPool< LF > > );
+ static_assert( BatchWorkPool< SF > && BatchWorkPool< SFB > &&
+		BatchWorkPool< SharedWorkPool< MQ > > &&
+		BatchWorkPool< SharedWorkPool< LF > > );
+ static_assert( ! WorkPool< MQ > && ! WorkPool< LF > );
+ const std::uint32_t d = 12;
+ const std::uint64_t seed = 4;
+ const std::uint64_t size = treeSize( d , seed ) , sum = treeSum( d , seed );
+ onEach( [ & ]( auto & ex ) {
+  const std::size_t p = workersOf( ex );
+  std::uint64_t n = 0 , s = 0;
+  auto check = [ & ]( auto & pool ) {
+   n = s = 0;
+   poolSearch( ex , pool , d , seed , n , s );
+   CHECK( ( n == size ) && ( s == sum ) );
+   CHECK( pool.leftovers( []( auto && ) { } ) == 0 );
+   };
+  SF a( p , 3 );
+  check( a );
+  SFB b( p , 5 );
+  check( b );
+  MQ mq( 2 * p );
+  SharedWorkPool< MQ > c( mq , p );
+  check( c );
+  LF lf;
+  SharedWorkPool< LF > l( lf , p );
+  check( l );
+  // the shared queues seeded by a thread that is not a worker, while the
+  // workers wait for the root
+  for( int j = 0 ; j < 2 ; ++j ) {
+   MQ mq2( 2 * p );
+   SharedWorkPool< MQ > c2( mq2 , p );
+   LF lf2;
+   SharedWorkPool< LF > l2( lf2 , p );
+   n = s = 0;
+   poolSearch( ex , c2 , d , seed , n , s , true );
+   CHECK( ( n == size ) && ( s == sum ) && ( c2.size( 0 ) == 0 ) );
+   n = s = 0;
+   poolSearch( ex , l2 , d , seed , n , s , true );
+   CHECK( ( n == size ) && ( s == sum ) && ( l2.size( 0 ) == 0 ) );
+   }
+  } );
+ SF a( 1 );
+ poolOneWorker( a );
+ SFB b( 1 );
+ poolOneWorker( b );
+ MQ mq( 1 );
+ SharedWorkPool< MQ > c( mq , 1 );
+ poolOneWorker( c );
+ LF lf;
+ SharedWorkPool< LF > l( lf , 1 );
+ poolOneWorker( l );
+ CHECK_THROWS( SharedWorkPool< MQ >( mq , 0 ) , contract_violation );
+ CHECK_THROWS( c.pop( 1 ) , contract_violation );
+ CHECK_THROWS( c.push( 2 , 0 , Node{ 0 , 0 } ) , contract_violation );
+ c.push( 1 , 5 , Node{ 5 , 0 } );  // the handle of seed()
+ CHECK( ( c.size( 0 ) == 1 ) && ( c.pop( 0 )->key == 5 ) );
  }
 
 /*--------------------------------------------------------------------------*/

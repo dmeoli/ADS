@@ -69,7 +69,7 @@
  * The queue tells its changes through the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the code of the plain queue: `Inserted` by `push()`, after
- * it, and `Erased` by `pop()`, `popEntry()` and `extract()`, before the
+ * it, and `Erased` by `pop()`, `popEntry()` and `extract()`, after the
  * removal, both with the item as the handle, \f$ f \f$ as the key and
  * \f$ g \f$ as the value; `Cleared` after `clear()`, and `Rebuilt` at the
  * end of a mute. The same item may be in the queue several times (the
@@ -116,6 +116,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Modification.h"
 #include "ADS/memory/Prefetch.h"
+#include "ADS/priority/KeyShift.h"
 
 #include <algorithm>
 #include <concepts>
@@ -165,24 +166,40 @@ concept BucketTie = requires {
 /*--------------------------------------------------------------------------*/
 
 /// a two-level bucket queue: least \f$ f \f$ first, then largest (or, by
-/// the policy `Tie`, least) \f$ g \f$, then LIFO
+/// the policy `Tie`, least) \f$ g \f$, then LIFO; the first keys shifted
+/// all together by `Sh` [see `KeyShift.h`]
 template< class T , std::integral K = int , BucketTie Tie = LargestSecondKey ,
-	  class Policy = NoObservers >
+	  class Policy = NoObservers , class Sh = NoShift >
 class BucketQueue
+    : public mod::Observed< BucketQueue< T , K , Tie , Policy , Sh > >
 {
 
 /*--------------------------------------------------------------------------*/
+ using Off = detail::KeyOffset< Sh , K >;  ///< the offset of the first keys
+
  public:
  using Item = T;    ///< the type of the items
  using Key = K;     ///< the type of the keys
  using Ties = Tie;  ///< the order among the items of one f
 
+ /// whether the first keys can be shifted all together [see `shift_all()`]
+ static constexpr bool shifts = Off::on;
+
+ /// the type of the offset of the first keys (an empty type without a
+ /// shift)
+ using Offset = typename Off::type;
+
  /// the events: an item inserted or erased with its keys \f$ f \f$ and
- /// \f$ g \f$, the queue emptied or rebuilt
- using modifications =
+ /// \f$ g \f$, the queue emptied or rebuilt, and, when the first keys
+ /// shift, every \f$ f \f$ moved by \f$ \delta \f$
+ using modifications = std::conditional_t<
+   shifts ,
    mod::list< mod::Inserted< T , K , K > , mod::Erased< T , K , K > ,
 	      mod::Cleared ,
-	      mod::Rebuilt >;
+	      mod::Rebuilt , mod::Shifted< mod::Key , K > > ,
+   mod::list< mod::Inserted< T , K , K > , mod::Erased< T , K , K > ,
+	      mod::Cleared ,
+	      mod::Rebuilt > >;
  /// the subject
  using Subject = typename Policy::template bind< modifications , BucketQueue >;
 
@@ -333,6 +350,24 @@ class BucketQueue
  /// the order of `pop()`, each extracted as by it
  void extract( K theta , std::vector< T > & out );
 
+ /// every first key \f$ f \f$ moved by \f$ \delta \f$ in \f$ O( 1 ) \f$,
+ /// by the offset that the queue subtracts from the \f$ f \f$ of a push
+ /// and adds to every \f$ f \f$ that it gives (`topF()`, `topEntry()`,
+ /// `popEntry()`, the events), as `shiftable_keys` asks; `Shifted` to the
+ /// observers. The layers stay where they are, since a common translation
+ /// keeps the order of the keys; a push of \f$ f \f$ needs \f$ f \f$ not
+ /// less than the offset, i.e., a stored key that is nonnegative
+ void shift_all( const Offset & delta )
+  requires shifts;
+
+ /// the offset of the first keys, which `shift_all()` moves and `clear()`
+ /// sets to zero
+ [[nodiscard]] const Offset & offset( void ) const
+  requires shifts
+ {
+  return( f_off.off );
+  }
+
  /// the prefetch of the first \f$ d \f$ items of the list of `top()`,
  /// i.e., of the next items of `pop()` while that list lasts: of the
  /// objects that they point to when `T` is a pointer, of their cells
@@ -362,27 +397,7 @@ class BucketQueue
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
  /// the \f$ g \f$ below which the lists of a layer are always dense
  static constexpr std::size_t D = 256;
@@ -600,14 +615,18 @@ class BucketQueue
  /// least g first) and with items, and none if l is dense, \f$ O( R ) \f$
  [[nodiscard]] bool ordered( const Layer & l ) const;
 
- std::vector< Layer > f_layers;        ///< a layer per f
- std::vector< Cell > f_cells;          ///< the cells of the items
- Index f_free = NIL;                   ///< the cells freed, the last first
- std::size_t f_minF = 0;               ///< no layer below it has items
- std::size_t f_size = 0;               ///< the number of items
- std::vector< Runs > f_runs;           ///< the runs of the layers that have
- std::vector< Index > f_spare;         ///< the runs of no layer, empty
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ std::vector< Layer > f_layers;    ///< a layer per f
+ std::vector< Cell > f_cells;      ///< the cells of the items
+ Index f_free = NIL;               ///< the cells freed, the last first
+ std::size_t f_minF = 0;           ///< no layer below it has items
+ std::size_t f_size = 0;           ///< the number of items
+ ADS_NO_UNIQUE_ADDRESS Off f_off;  ///< the offset of the first keys
+ std::vector< Runs > f_runs;       ///< the runs of the layers that have
+ std::vector< Index > f_spare;     ///< the runs of no layer, empty
+ friend class mod::Observed< BucketQueue< T , K , Tie , Policy , Sh > >;
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications ,
+					   BucketQueue >
+   f_sub;  ///< the observers
 
  };  // end( class BucketQueue )
 

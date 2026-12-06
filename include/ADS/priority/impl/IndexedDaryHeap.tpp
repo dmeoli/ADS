@@ -18,30 +18,30 @@
 namespace ADS
 {
 
-template< class K , unsigned D , class P , class A >
+template< class K , unsigned D , class P , class A , class Sh >
 template< class... O >
-IndexedDaryHeap< K , D , P , A >::IndexedDaryHeap( int n , O &... o )
+IndexedDaryHeap< K , D , P , A , Sh >::IndexedDaryHeap( int n , O &... o )
     : f_sub( o... )
 {
  ADS_PRE( n >= 0 );
  f_pos.assign( std::size_t( n ) , -1 );
  }
 
-template< class K , unsigned D , class P , class A >
+template< class K , unsigned D , class P , class A , class Sh >
 template< class... O >
-IndexedDaryHeap< K , D , P , A >::IndexedDaryHeap( std::allocator_arg_t ,
-						const A & alloc , int n ,
-						O &... o )
+IndexedDaryHeap< K , D , P , A , Sh >::IndexedDaryHeap( std::allocator_arg_t ,
+						    const A & alloc , int n ,
+						    O &... o )
     : f_A( alloc ) , f_pos( alloc ) , f_sub( o... )
 {
  ADS_PRE( n >= 0 );
  f_pos.assign( std::size_t( n ) , -1 );
  }
 
-template< class K , unsigned D , class P , class A >
+template< class K , unsigned D , class P , class A , class Sh >
 template< class F >
-std::size_t IndexedDaryHeap< K , D , P , A >::forEachUpTo( std::size_t k ,
-							F && f ) const
+std::size_t IndexedDaryHeap< K , D , P , A , Sh >::forEachUpTo( std::size_t k ,
+							    F && f ) const
 {
  const std::size_t n = f_A.size();
  if( ( n == 0 ) || ( k == 0 ) )
@@ -57,7 +57,16 @@ std::size_t IndexedDaryHeap< K , D , P , A >::forEachUpTo( std::size_t k ,
   const std::size_t i = Q.back();
   Q.pop_back();
   ++m;
-  if constexpr( std::is_void_v< std::invoke_result_t< F & , const Entry & > > )
+  if constexpr( shifts ) {
+   const Entry e = out( f_A[ i ] );
+   if constexpr( std::is_void_v< std::invoke_result_t< F & ,
+						       const Entry & > > )
+    f( e );
+   else if( ! f( e ) )
+    break;
+   }
+  else if constexpr( std::is_void_v<
+		       std::invoke_result_t< F & , const Entry & > > )
    f( std::as_const( f_A[ i ] ) );
   else if( ! f( std::as_const( f_A[ i ] ) ) )
    break;
@@ -69,11 +78,12 @@ std::size_t IndexedDaryHeap< K , D , P , A >::forEachUpTo( std::size_t k ,
  return( m );
  }
 
-template< class K , unsigned D , class P , class A >
-void IndexedDaryHeap< K , D , P , A >::reset( int n )
+template< class K , unsigned D , class P , class A , class Sh >
+void IndexedDaryHeap< K , D , P , A , Sh >::reset( int n )
 {
  ADS_PRE( n >= 0 );
  f_A.clear();
+ f_off.reset();
  f_pos.assign( std::size_t( n ) , -1 );
  if constexpr( heard< mod::Cleared > )
   if( alive< mod::Cleared >() ) {
@@ -82,8 +92,8 @@ void IndexedDaryHeap< K , D , P , A >::reset( int n )
    }
  }
 
-template< class K , unsigned D , class P , class A >
-void IndexedDaryHeap< K , D , P , A >::grow( int n )
+template< class K , unsigned D , class P , class A , class Sh >
+void IndexedDaryHeap< K , D , P , A , Sh >::grow( int n )
 {
  ADS_PRE( n >= ids() );
  const auto m = std::size_t( n );
@@ -93,23 +103,29 @@ void IndexedDaryHeap< K , D , P , A >::grow( int n )
  ADS_INVARIANT( ordered() );
  }
 
-template< class K , unsigned D , class P , class A >
-inline bool IndexedDaryHeap< K , D , P , A >::contains( int id ) const
+template< class K , unsigned D , class P , class A , class Sh >
+inline bool IndexedDaryHeap< K , D , P , A , Sh >::contains( int id ) const
 {
  ADS_PRE( ( id >= 0 ) && ( id < ids() ) );
  return( f_pos[ id ] >= 0 );
  }
 
-template< class K , unsigned D , class P , class A >
-inline const K & IndexedDaryHeap< K , D , P , A >::key( int id ) const
+template< class K , unsigned D , class P , class A , class Sh >
+inline typename IndexedDaryHeap< K , D , P , A , Sh >::KeyRead
+IndexedDaryHeap< K , D , P , A , Sh >::key( int id ) const
 {
  ADS_PRE( contains( id ) );
- return( f_A[ f_pos[ id ] ].key );
+ if constexpr( shifts )
+  return( f_off.raised( f_A[ f_pos[ id ] ].key ) );
+ else
+  return( f_A[ f_pos[ id ] ].key );
  }
 
-template< class K , unsigned D , class P , class A >
-inline void IndexedDaryHeap< K , D , P , A >::push( int id , const K & k )
+template< class K , unsigned D , class P , class A , class Sh >
+inline void IndexedDaryHeap< K , D , P , A , Sh >::push( int id ,
+							 const K & k0 )
 {
+ const auto & k = f_off.lowered( k0 );  // the key as stored
  ADS_PRE( ! contains( id ) );
  if constexpr( heard< Ins , Rel > )
   if( alive< Ins , Rel >() ) [[unlikely]] {
@@ -124,9 +140,11 @@ inline void IndexedDaryHeap< K , D , P , A >::push( int id , const K & k )
  ADS_INVARIANT( ordered() );
  }
 
-template< class K , unsigned D , class P , class A >
-inline void IndexedDaryHeap< K , D , P , A >::decrease( int id , const K & k )
+template< class K , unsigned D , class P , class A , class Sh >
+inline void IndexedDaryHeap< K , D , P , A , Sh >::decrease( int id ,
+							 const K & k0 )
 {
+ const auto & k = f_off.lowered( k0 );  // the key as stored
  ADS_PRE( contains( id ) && ! ( f_A[ f_pos[ id ] ].key < k ) );
  if constexpr( heard< Chg , Rel > )
   if( alive< Chg , Rel >() ) [[unlikely]] {
@@ -140,9 +158,11 @@ inline void IndexedDaryHeap< K , D , P , A >::decrease( int id , const K & k )
  ADS_INVARIANT( ordered() );
  }
 
-template< class K , unsigned D , class P , class A >
-inline void IndexedDaryHeap< K , D , P , A >::increase( int id , const K & k )
+template< class K , unsigned D , class P , class A , class Sh >
+inline void IndexedDaryHeap< K , D , P , A , Sh >::increase( int id ,
+							 const K & k0 )
 {
+ const auto & k = f_off.lowered( k0 );  // the key as stored
  ADS_PRE( contains( id ) && ! ( k < f_A[ f_pos[ id ] ].key ) );
  if constexpr( heard< Chg , Rel > )
   if( alive< Chg , Rel >() ) [[unlikely]] {
@@ -156,18 +176,19 @@ inline void IndexedDaryHeap< K , D , P , A >::increase( int id , const K & k )
  ADS_INVARIANT( ordered() );
  }
 
-template< class K , unsigned D , class P , class A >
-inline void IndexedDaryHeap< K , D , P , A >::update( int id , const K & k )
+template< class K , unsigned D , class P , class A , class Sh >
+inline void IndexedDaryHeap< K , D , P , A , Sh >::update( int id ,
+							   const K & k )
 {
  ADS_PRE( contains( id ) );
- if( k < f_A[ f_pos[ id ] ].key )
+ if( f_off.lowered( k ) < f_A[ f_pos[ id ] ].key )
   decrease( id , k );
  else
   increase( id , k );
  }
 
-template< class K , unsigned D , class P , class A >
-inline void IndexedDaryHeap< K , D , P , A >::erase( int id )
+template< class K , unsigned D , class P , class A , class Sh >
+inline void IndexedDaryHeap< K , D , P , A , Sh >::erase( int id )
 {
  ADS_PRE( contains( id ) );
  if constexpr( heard< Era , Rel > )
@@ -192,57 +213,63 @@ inline void IndexedDaryHeap< K , D , P , A >::erase( int id )
  ADS_INVARIANT( ordered() );
  }
 
-template< class K , unsigned D , class P , class A >
-inline bool IndexedDaryHeap< K , D , P , A >::pushOrDecrease( int id ,
-							   const K & k )
+template< class K , unsigned D , class P , class A , class Sh >
+inline bool IndexedDaryHeap< K , D , P , A , Sh >::pushOrDecrease( int id ,
+							       const K & k )
 {
  ADS_PRE( ( id >= 0 ) && ( id < ids() ) );
  const int i = f_pos[ id ];
  if( i < 0 )
   push( id , k );
- else if( k < f_A[ i ].key )
+ else if( f_off.lowered( k ) < f_A[ i ].key )
   decrease( id , k );
  else
   return( false );
  return( true );
  }
 
-template< class K , unsigned D , class P , class A >
-inline const typename IndexedDaryHeap< K , D , P , A >::Entry &
-IndexedDaryHeap< K , D , P , A >::top( void ) const
+template< class K , unsigned D , class P , class A , class Sh >
+inline typename IndexedDaryHeap< K , D , P , A , Sh >::Read
+IndexedDaryHeap< K , D , P , A , Sh >::top( void ) const
 {
  ADS_PRE( ! f_A.empty() );
- return( f_A.front() );
+ return( out( f_A.front() ) );
  }
 
-template< class K , unsigned D , class P , class A >
-inline typename IndexedDaryHeap< K , D , P , A >::Entry
-IndexedDaryHeap< K , D , P , A >::pop( void )
+template< class K , unsigned D , class P , class A , class Sh >
+inline typename IndexedDaryHeap< K , D , P , A , Sh >::Entry
+IndexedDaryHeap< K , D , P , A , Sh >::pop( void )
 {
  ADS_PRE( ! f_A.empty() );
  if constexpr( heard< Era , Rel > )
   if( alive< Era , Rel >() ) [[unlikely]] {
-   if constexpr( Subject::dynamic )
-    return( popCold() );
-   else
-    return( popTold() );
+   Entry r = [ this ]( void ) {
+    if constexpr( Subject::dynamic )
+     return( popCold() );
+    else
+     return( popTold() );
+    }();
+   f_off.raise( r.key );
+   return( r );
    }
- const Entry x = f_A.front();
+ Entry x = f_A.front();
  f_pos[ x.id ] = -1;
  const Entry y = f_A.back();
  f_A.pop_back();
  if( ! f_A.empty() )
   down( 0 , y );
  ADS_INVARIANT( ordered() );
+ f_off.raise( x.key );
  return( x );
  }
 
-template< class K , unsigned D , class P , class A >
-void IndexedDaryHeap< K , D , P , A >::clear( void )
+template< class K , unsigned D , class P , class A , class Sh >
+void IndexedDaryHeap< K , D , P , A , Sh >::clear( void )
 {
  for( const Entry & e : f_A )
   f_pos[ e.id ] = -1;
  f_A.clear();
+ f_off.reset();
  if constexpr( heard< mod::Cleared > )
   if( alive< mod::Cleared >() ) {
    f_sub.emit( mod::Cleared{} );
@@ -250,24 +277,23 @@ void IndexedDaryHeap< K , D , P , A >::clear( void )
    }
  }
 
-template< class K , unsigned D , class P , class A >
-void IndexedDaryHeap< K , D , P , A >::extract( const K & theta ,
-					     std::vector< int > & out )
+template< class K , unsigned D , class P , class A , class Sh >
+void IndexedDaryHeap< K , D , P , A , Sh >::extract( const K & theta ,
+						 std::vector< int > & out )
 {
- while( ! f_A.empty() && ! ( theta < f_A.front().key ) )
+ const auto & t = f_off.lowered( theta );  // as the keys stored
+ while( ! f_A.empty() && ! ( t < f_A.front().key ) )
   out.push_back( pop().id );
  }
 
-template< class K , unsigned D , class P , class A >
+template< class K , unsigned D , class P , class A , class Sh >
 template< class F >
-void IndexedDaryHeap< K , D , P , A >::rekey( F && f )
+void IndexedDaryHeap< K , D , P , A , Sh >::rekey( F && f )
 {
  for( Entry & e : f_A )
   e.key = f( e.id );
- const std::size_t s = f_A.size();
- if( s > 1 )
-  for( std::size_t i = ( s - 2 ) / D + 1 ; i-- > 0 ; )
-   down( i , f_A[ i ] );
+ f_off.reset();  // the keys stored as they are
+ heapify();
  if constexpr( heard< mod::Rebuilt > )
   if( alive< mod::Rebuilt >() ) {
    f_sub.emit( mod::Rebuilt{} );
@@ -276,11 +302,11 @@ void IndexedDaryHeap< K , D , P , A >::rekey( F && f )
  ADS_INVARIANT( ordered() );
  }
 
-template< class K , unsigned D , class P , class A >
+template< class K , unsigned D , class P , class A , class Sh >
 template< bool T >
 inline void
-IndexedDaryHeap< K , D , P , A >::up( std::size_t i , Entry x ,
-				   [[maybe_unused]] std::size_t from )
+IndexedDaryHeap< K , D , P , A , Sh >::up( std::size_t i , Entry x ,
+				       [[maybe_unused]] std::size_t from )
 {
  if constexpr( T )
   if( from != i )
@@ -299,11 +325,11 @@ IndexedDaryHeap< K , D , P , A >::up( std::size_t i , Entry x ,
  f_pos[ x.id ] = int( i );
  }
 
-template< class K , unsigned D , class P , class A >
+template< class K , unsigned D , class P , class A , class Sh >
 template< bool T >
 inline void
-IndexedDaryHeap< K , D , P , A >::down( std::size_t i , Entry x ,
-				     [[maybe_unused]] std::size_t from )
+IndexedDaryHeap< K , D , P , A , Sh >::down( std::size_t i , Entry x ,
+					 [[maybe_unused]] std::size_t from )
 {
  if constexpr( T )
   if( from != i )
@@ -336,14 +362,14 @@ IndexedDaryHeap< K , D , P , A >::down( std::size_t i , Entry x ,
 /*------------------------- WHEN SOMEONE LISTENS ---------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class K , unsigned D , class P , class A >
-void IndexedDaryHeap< K , D , P , A >::pushTold( int id , const K & k )
+template< class K , unsigned D , class P , class A , class Sh >
+void IndexedDaryHeap< K , D , P , A , Sh >::pushTold( int id , const K & k )
 {
  const std::size_t s = f_A.size();  // the place of the new item
  f_A.push_back( Entry{ k , id } );
  f_pos[ id ] = int( s );
  if( alive< Ins >() )
-  f_sub.emit( Ins{ id , k } );
+  f_sub.emit( Ins{ id , f_off.raised( k ) } );
  if( alive< Rel >() )
   up< true >( s , Entry{ k , id } , s );
  else
@@ -352,12 +378,13 @@ void IndexedDaryHeap< K , D , P , A >::pushTold( int id , const K & k )
  ADS_INVARIANT( ordered() );
  }
 
-template< class K , unsigned D , class P , class A >
-void IndexedDaryHeap< K , D , P , A >::decreaseTold( int id , const K & k )
+template< class K , unsigned D , class P , class A , class Sh >
+void IndexedDaryHeap< K , D , P , A , Sh >::decreaseTold( int id ,
+							  const K & k )
 {
  const std::size_t i = std::size_t( f_pos[ id ] );
  if( alive< Chg >() )
-  f_sub.emit( Chg{ id , f_A[ i ].key , k } );
+  f_sub.emit( Chg{ id , f_off.raised( f_A[ i ].key ) , f_off.raised( k ) } );
  if( alive< Rel >() )
   up< true >( i , Entry{ k , id } , i );
  else
@@ -366,12 +393,13 @@ void IndexedDaryHeap< K , D , P , A >::decreaseTold( int id , const K & k )
  ADS_INVARIANT( ordered() );
  }
 
-template< class K , unsigned D , class P , class A >
-void IndexedDaryHeap< K , D , P , A >::increaseTold( int id , const K & k )
+template< class K , unsigned D , class P , class A , class Sh >
+void IndexedDaryHeap< K , D , P , A , Sh >::increaseTold( int id ,
+							  const K & k )
 {
  const std::size_t i = std::size_t( f_pos[ id ] );
  if( alive< Chg >() )
-  f_sub.emit( Chg{ id , f_A[ i ].key , k } );
+  f_sub.emit( Chg{ id , f_off.raised( f_A[ i ].key ) , f_off.raised( k ) } );
  if( alive< Rel >() )
   down< true >( i , Entry{ k , id } , i );
  else
@@ -380,15 +408,16 @@ void IndexedDaryHeap< K , D , P , A >::increaseTold( int id , const K & k )
  ADS_INVARIANT( ordered() );
  }
 
-template< class K , unsigned D , class P , class A >
-void IndexedDaryHeap< K , D , P , A >::eraseTold( int id )
+template< class K , unsigned D , class P , class A , class Sh >
+void IndexedDaryHeap< K , D , P , A , Sh >::eraseTold( int id )
 {
  const std::size_t i = std::size_t( f_pos[ id ] );
- if( alive< Era >() )
-  f_sub.emit( Era{ id , f_A[ i ].key } );  // before the removal
+ const K k = f_A[ i ].key;
  f_pos[ id ] = -1;
  const Entry x = f_A.back();
  f_A.pop_back();
+ if( alive< Era >() )  // after the removal, before the moves that fill i
+  f_sub.emit( Era{ id , f_off.raised( k ) } );
  const std::size_t s = f_A.size();  // the place of x before
  if( i < s ) {
   const bool rel = alive< Rel >();
@@ -408,16 +437,16 @@ void IndexedDaryHeap< K , D , P , A >::eraseTold( int id )
  ADS_INVARIANT( ordered() );
  }
 
-template< class K , unsigned D , class P , class A >
-typename IndexedDaryHeap< K , D , P , A >::Entry
-IndexedDaryHeap< K , D , P , A >::popTold( void )
+template< class K , unsigned D , class P , class A , class Sh >
+typename IndexedDaryHeap< K , D , P , A , Sh >::Entry
+IndexedDaryHeap< K , D , P , A , Sh >::popTold( void )
 {
  const Entry x = f_A.front();
- if( alive< Era >() )
-  f_sub.emit( Era{ x.id , x.key } );  // before the removal
  f_pos[ x.id ] = -1;
  const Entry y = f_A.back();
  f_A.pop_back();
+ if( alive< Era >() )  // after the removal, before the moves that fill 0
+  f_sub.emit( Era{ x.id , f_off.raised( x.key ) } );
  if( ! f_A.empty() ) {
   if( alive< Rel >() )
    down< true >( 0 , y , f_A.size() );  // y from the last place
@@ -429,8 +458,72 @@ IndexedDaryHeap< K , D , P , A >::popTold( void )
  return( x );
  }
 
-template< class K , unsigned D , class P , class A >
-bool IndexedDaryHeap< K , D , P , A >::ordered( void ) const
+template< class K , unsigned D , class P , class A , class Sh >
+void IndexedDaryHeap< K , D , P , A , Sh >::heapify( void )
+{
+ const std::size_t s = f_A.size();
+ if( s > 1 )
+  for( std::size_t i = ( s - 2 ) / D + 1 ; i-- > 0 ; )
+   down( i , f_A[ i ] );
+ }
+
+template< class K , unsigned D , class P , class A , class Sh >
+void IndexedDaryHeap< K , D , P , A , Sh >::shift_all( const Offset & delta )
+ requires shifts
+{
+ f_off.off = f_off.off + delta;
+ if constexpr( heard< mod::Shifted< mod::Key , K > > )
+  if( alive< mod::Shifted< mod::Key , K > >() ) {
+   f_sub.emit( mod::Shifted< mod::Key , K >{ delta } );
+   f_sub.audit( *this );
+   }
+ }
+
+template< class K , unsigned D , class P , class A , class Sh >
+template< class Pr >
+std::size_t IndexedDaryHeap< K , D , P , A , Sh >::drop_if( Pr pred )
+{
+ constexpr bool told = heard< Era , Rel , mod::Rebuilt >;
+ [[maybe_unused]] bool tell = false;
+ std::vector< Entry > gone;  // the items removed, if someone listens
+ if constexpr( told )
+  tell = alive< Era >();
+ const std::size_t n = f_A.size();
+ std::size_t w = 0;
+ for( std::size_t i = 0 ; i < n ; ++i ) {
+  const Entry e = f_A[ i ];
+  const auto & v = out( e );  // as top() gives it
+  if( pred( v ) ) {
+   f_pos[ e.id ] = -1;
+   if constexpr( told )
+    if( tell )
+     gone.push_back( e );
+   }
+  else {
+   f_A[ w ] = e;
+   f_pos[ e.id ] = int( w );
+   ++w;
+   }
+  }
+ const std::size_t r = n - w;
+ if( r > 0 ) {
+  f_A.erase( f_A.begin() + std::ptrdiff_t( w ) , f_A.end() );
+  heapify();
+  if constexpr( told ) {
+   for( const Entry & e : gone )
+    f_sub.emit( Era{ e.id , f_off.raised( e.key ) } );
+   if constexpr( heard< mod::Rebuilt > )
+    if( alive< Rel >() && alive< mod::Rebuilt >() )
+     f_sub.emit( mod::Rebuilt{} );
+   f_sub.audit( *this );
+   }
+  }
+ ADS_INVARIANT( ordered() );
+ return( r );
+ }
+
+template< class K , unsigned D , class P , class A , class Sh >
+bool IndexedDaryHeap< K , D , P , A , Sh >::ordered( void ) const
 {
  const std::size_t n = f_A.size();
  if( n > 1024 ) {  // the root and the last item

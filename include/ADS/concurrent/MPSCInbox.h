@@ -49,6 +49,10 @@
  * blocks it ever held at once, \f$ \lceil m / B \rceil + 1 \f$ for the
  * most messages \f$ m \f$ it held, and the lanes live as long as the
  * inbox; the indices are at most \f$ 2^{16} \f$ threads alive at once.
+ * A lane and its first block are made at the first push of an index into
+ * the inbox, never before, and `lanes()` counts them; the inbox itself
+ * holds only the directory of 256 chunks, each of 256 places made at the
+ * first push of an index in its range.
  * The queues on a shared fetch-and-add of Morrison and Afek and of Yang and
  * Mellor-Crummey are the alternative for many producers and many
  * consumers, where a lane per producer does not serve the consumers; with
@@ -222,6 +226,17 @@ class MPSCInbox
  /// true if no message was waiting at some moment of the call; only the
  /// consumer calls it
  [[nodiscard]] bool empty( void ) const;
+
+ /// the number of the lanes, one for each index of the threads that pushed
+ /// into the inbox, made at the first push of that index; any thread may
+ /// call it, and a lane linked meanwhile may or may not be counted
+ [[nodiscard]] std::size_t lanes( void ) const {
+  std::size_t k = 0;
+  for( const Lane * l = f_lanes.load( std::memory_order_acquire ) ; l ;
+       l = l->nextLane )
+   ++k;
+  return( k );
+  }
 
 /*--------------------------------------------------------------------------*/
  private:

@@ -56,7 +56,8 @@
  * when \f$ c \f$ is not positive and freeing it otherwise, and tells the
  * change, if the cost is not already \f$ c \f$, as the event
  * `Changed< Value , int , C >` of `Modification.h` (the type
- * `CellChanged`, with the cell and its two costs), through the subject
+ * `CellChanged`, with the cell and its two costs), and `Rebuilt` after an
+ * assignment and at the end of a mute, through the subject
  * policy `Policy`: `NoObservers` by default, with which the change compiles
  * to the code of the grid alone, and `Static< O... >`, `Dynamic<>` or
  * `Both< ... >` otherwise, as for `ObservedGraph` [see `Observable.h`],
@@ -175,7 +176,7 @@ enum class MoveCost {
 /// weights of the moves of type \f$ W \f$, whose changes of the costs are
 /// told through the subject policy `Policy` [see Modification.h]
 template< class W = int , class C = W , class Policy = NoObservers >
-class GridGraph
+class GridGraph : public mod::Observed< GridGraph< W , C , Policy > >
 {
 
 /*--------------------------------------------------------------------------*/
@@ -184,8 +185,9 @@ class GridGraph
  using Cost = C;    ///< the type of the costs of the cells
  /// the event of a change of the cost of a cell, the cell its handle
  using CellChanged = mod::Changed< mod::Value , int , C >;
- /// the events
- using modifications = mod::list< CellChanged >;
+ /// the events: a change of the cost of a cell, and the grid rebuilt (by
+ /// an assignment, or at the end of a mute)
+ using modifications = mod::list< CellChanged , mod::Rebuilt >;
  /// the subject
  using Subject = typename Policy::template bind< modifications >;
  /// the channel of a batch, open while it lives [see batch()]
@@ -372,32 +374,13 @@ class GridGraph
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class D >
- int attach( D & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre \f$ \mathit{id} \f$ was given by `attach()` and not yet
- ///      detached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
 
  /// opens a batch: the events are collected until it is closed, and sent
  /// coalesced
  [[nodiscard]] Batch batch( void ) { return( Batch( *this ) ); }
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -453,7 +436,9 @@ class GridGraph
  int f_atmin = 0;          ///< the number of free cells of cost f_min
  C f_min = C( 1 );         ///< the least cost of a free cell
  bool f_directed = false;  ///< whether two free cells cost differently
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ friend class mod::Observed< GridGraph< W , C , Policy > >;
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications >
+   f_sub;  ///< the observers
 
  };  // end( class GridGraph )
 

@@ -5707,6 +5707,26 @@ m.forRange( 10 , 20 ,  // the keys in [10, 20)
             [ & ]( int , double v ) { s += v; } );
 ```
 
+The seventh parameter of `BTreeMap` is a subject policy of
+[§1.13](01-introduction.md#sec-1-13), `NoObservers` by default, for a model
+that keeps its data in the map and must tell its changes. With `NoObservers`
+the map is the one above, a partial specialization with no subject, and hence
+its code and its layout are those of a map with no events at all. With
+another policy the map derives from that one, as a protected base, and its
+mutators call those of the base after the tests `listened` and `live` of
+[§1.13](01-introduction.md#sec-1-13): `insert()` sends `Inserted` for a new key
+and `Assigned`, with the old and the new value, for a key that is there,
+`remove()` and `erase()` send `Erased` with the value removed, `clear()` sends
+`Cleared`, and `build()` and `swap()` send `Rebuilt`, each after its change
+and after `prepare()` of the observers, while its copies, moves and
+assignments follow [Proposition 1.1](01-introduction.md#prop-1-1). Its
+`find()` gives a constant value, since a change in place would go untold, and
+the base cannot be reached from outside, for the same reason. The function
+`zc_static_excl_btreemap_insert` of `bench/zerocost_asm.cpp`, on a map whose
+static observer wants only `Cleared`, is compared by `bench/zerocost.py` byte
+for byte with the insertion of the map with no observers, and so is the
+removal.
+
 ## 8.12 Join-based trees and the parallel set operations {#sec-8-12}
 
 [Source: `include/ADS/tree/JoinAlgorithms.h`, `JoinTree.h`,
@@ -6547,7 +6567,7 @@ The tree sends its changes from inside its mutators, by the events
 itself), `Cleared` and `Rebuilt`, which its type lists as `modifications`.
 Thus, `insert()` sends `Inserted` when the key is new and `Assigned`, with
 the old and the new value, when it is there, while `remove()` sends `Erased`
-before the removal (if the key is there) and `clear()` sends `Cleared` if
+after the removal (if the key is there) and `clear()` sends `Cleared` if
 the tree was not empty. The operations of `Joinable` take the nodes out of
 the trees they read and put the result back, by the functions `take()` and
 `put()` of the adaptor. Hence, the observers of a tree whose nodes are taken
@@ -6584,8 +6604,8 @@ and `clear()` leads to the empty set, as `Cleared` does. An operation of
 `Cleared` states, and then possibly puts back a root, after which anything
 may have changed, as `Rebuilt` states. A swap may change both sets, and
 both trees get `Rebuilt`. Since an event is sent when the tree is in the
-state that it describes (an erasure before the removal, with the state
-after it), the events of a sequence of operations compose, and Lemma
+state after the change that it describes, the events of a sequence of
+operations compose, and Lemma
 [1.15](01-introduction.md#lem-1-15) gives the claim for a batch. $\square$
 
 An augmentation may declare its algebra by static members, which refine the
@@ -8384,9 +8404,13 @@ class BPlusTree
 // declarations of <ADS/tree/BTreeMap.h>
 template< class K , class V , class Less = std::less< K > ,
           std::size_t B = 512 , bool R = false ,
-          class A = HugePageAllocator< std::pair< const K , V > > >
+          class A = HugePageAllocator< std::pair< const K , V > > ,
+          class Policy = NoObservers >
  requires std::default_initializable< K > && std::default_initializable< V >
-class BTreeMap
+class BTreeMap;
+template< class K , class V , class Less , std::size_t B , bool R , class A >
+ requires std::default_initializable< K > && std::default_initializable< V >
+class BTreeMap< K , V , Less , B , R , A , NoObservers >
 {
  public:
  using Key = K;

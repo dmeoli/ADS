@@ -60,8 +60,8 @@
  * The heap tells its changes through the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the code of the plain heap: `Inserted` by `push()`, after
- * it, and `Erased` by `pop()`, before the removal, and by `extractBelow()`
- * and `extract()`, as each item is extracted, both with the item as the
+ * it, and `Erased` by `pop()`, after the removal, and by `extractBelow()`
+ * and `extract()`, after the extraction, both with the item as the
  * handle and its key; `Cleared` after `clear()`, and `Rebuilt` at the end
  * of a mute. A heap has no handles, and the same item may be in it several
  * times (the lazy decrease of section 10.1, an item pushed again when its
@@ -135,7 +135,7 @@ namespace ADS
 /// key first, in buckets by digits of \f$ B \f$ bits
 template< class T , std::integral K = std::uint32_t , unsigned B = 4 ,
 	  class A = std::allocator< T > , class Policy = NoObservers >
-class RadixHeap
+class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
 {
 
  static_assert( ( B >= 1 ) && ( B <= 8 ) , "a digit of 1 to 8 bits" );
@@ -315,27 +315,7 @@ class RadixHeap
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
- /// the subject, for `ADS::batch()` and `ADS::quiet()`
- [[nodiscard]] Subject & subject( void ) { return( f_sub ); }
- /// the subject
- [[nodiscard]] const Subject & subject( void ) const { return( f_sub ); }
-
- /// attaches the observer \f$ o \f$ and gives its number
- /// \pre no batch is open
- template< class O >
- int attach( O & o )
-  requires( Subject::dynamic )
- {
-  return( f_sub.attach( o ) );
-  }
-
- /// detaches the observer number \f$ \mathit{id} \f$
- /// \pre it is attached, no batch is open
- void detach( int id )
-  requires( Subject::dynamic )
- {
-  f_sub.detach( id );
-  }
+ // subject(), attach() and detach(): those of mod::Observed
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -444,7 +424,9 @@ class RadixHeap
  U f_floor = 0;           ///< the largest key extracted or read
  unsigned f_cur = 0;      ///< the bucket of the top, if pulled
  std::size_t f_size = 0;  ///< the number of items
- ADS_NO_UNIQUE_ADDRESS Subject f_sub;  ///< the observers
+ friend class mod::Observed< RadixHeap< T , K , B , A , Policy > >;
+ ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , RadixHeap >
+   f_sub;  ///< the observers
 
  static std::array< U , NB > fill_max( void ) {
   std::array< U , NB > a;

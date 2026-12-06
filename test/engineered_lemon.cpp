@@ -667,14 +667,14 @@ ADS_TEST( "lemon-tap" )
  {
   std::vector< std::tuple< int , int , int , bool > > arc;  ///< u v cost in
   int refuse = 0;  ///< whether the insertions are refused
-  void on( const Tap::Insert & e ) {
+  void on( const Tap::Inserted & e ) {
    if( refuse )
     throw( std::runtime_error( "refused" ) );
    if( arc.size() <= std::size_t( e.h ) )
     arc.resize( std::size_t( e.h ) + 1 , { -1 , -1 , 0 , false } );
    arc[ std::size_t( e.h ) ] = { e.key.u , e.key.v , e.value , true };
    }
-  void on( const Tap::Erase & e ) noexcept {
+  void on( const Tap::Erased & e ) noexcept {
    std::get< 2 >( arc[ std::size_t( e.h ) ] ) = e.value;
    std::get< 3 >( arc[ std::size_t( e.h ) ] ) = false;
    }
@@ -686,8 +686,8 @@ ADS_TEST( "lemon-tap" )
  struct Nodes
  {
   int live = 0;
-  void on( const NTap::Insert & ) { ++live; }
-  void on( const NTap::Erase & ) noexcept { --live; }
+  void on( const NTap::Inserted & ) { ++live; }
+  void on( const NTap::Erased & ) noexcept { --live; }
   } nodes;
  tap.attach( other );
  tap.attach( sh );

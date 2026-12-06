@@ -169,7 +169,7 @@ struct EdgeCount
  int ins = 0;  ///< the insertions
  int del = 0;  ///< the deletions
  void on( const EdgeInserted< double > & ) { ++ins; }
- void on( const EdgeDeleted< double > & ) { ++del; }
+ void on( const EdgeDeleted< double > & ) noexcept { ++del; }
  };
 
 }  // end( namespace )
@@ -569,7 +569,7 @@ ADS_TEST( "bgl-from-bgl" )
  {
   int ins = 0 , del = 0 , nodes = 0;
   void on( const EdgeInserted< double > & ) { ++ins; }
-  void on( const EdgeDeleted< double > & ) { ++del; }
+  void on( const EdgeDeleted< double > & ) noexcept { ++del; }
   void on( const NodeInserted & ) { ++nodes; }
   };
  Count k;
