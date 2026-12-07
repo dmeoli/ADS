@@ -2805,7 +2805,7 @@ root, or to a block through the root (see below), are the bits of one word of
 the root, whose address each relay keeps. Hence, at any depth, an emission that
 nobody wants costs one load of that word and a test of a bit. The cells
 `modifications relay` of [§B.1](B-benchmarks.md#sec-B-1) time an emission
-through a relay at the depths one and two against a direct one and against
+through a relay at the depths one to four against a direct one and against
 `NoObservers`. [Figure 1.11](01-introduction.md#fig-1-11) shows a tree of depth
 two, and [Algorithm 1.8](01-introduction.md#alg-1-8) gives the emission and the
 coalescing.
@@ -2814,41 +2814,45 @@ coalescing.
 
 Relays compose, since the subject of a block of depth $k$ is the outer subject
 of its inner blocks; an event emitted at the depth $d$ is thus wrapped once per
-level on its way to the root. The observers of `P` at each level are told at
-once, before the event goes up, also while a batch is open. In fact, a block
-keeps no buffer: `open()` and `close()` of a relay are those of its outer
-subject, and therefore those of the root, whose depth counts the batches open
-at any level of the tree. A batch opened on an inner block, on the root or on a
-level in between is hence a batch of the root, and the batches nest at whatever
-levels they are opened. A channel over several structures of one tree counts as
-several batches of its root. A batch collects only the events that someone
-wants when they are emitted, which is safe since nobody attaches inside a batch
-and an observer that leaves only shrinks the masks. Hence, an event of a block
-that nobody wants is never built, wrapped or stored. At the close of the
-outermost batch the root coalesces what it collected *per block*. First, it
-drops its own events before its last `Cleared` or `Rebuilt`, while it keeps
-those of the blocks. Such an event of the root says nothing of the state of its
-blocks (a structure that empties its blocks tells it through them, as their
-`Cleared`), and an observer of a block that sees none of the events of the root
-would otherwise lose the changes of the block. Then it coalesces its events by
-(1.15). It coalesces the events of each block, by its tag and its index, by
-`coalesce_traits` of the list of that block, i.e., of the list of the `E` such
-that the root declares `Inner< Tag , E >` (the block of a block recursively).
-This list is that of the inner structure when the root declares
-`inner_t< Tag , L >` of the whole list $L$, as one can (and typically does);
-the graphs, in particular, then keep their rule. The events are grouped by
-their blocks by the engine of the consolidation, a `Pending` keyed by the block
-whose composition appends each event to the chain of its block ([Lemma
+level on its way to the root. Since `Inner` holds the event by value, each
+wrapping copies it: this is cheap for the events of ADS, whose bulk changes
+hold a span of the handles, but an event of a client that holds its values on
+the heap is copied, and allocated, $d$ times (the cells `payload 8` of
+[§B.1](B-benchmarks.md#sec-B-1) count it). The observers of `P` at each level
+are told at once, before the event goes up, also while a batch is open. In
+fact, a block keeps no buffer: `open()` and `close()` of a relay are those of
+its outer subject, and therefore those of the root, whose depth counts the
+batches open at any level of the tree. A batch opened on an inner block, on the
+root or on a level in between is hence a batch of the root, and the batches
+nest at whatever levels they are opened. A channel over several structures of
+one tree counts as several batches of its root. A batch collects only the
+events that someone wants when they are emitted, which is safe since nobody
+attaches inside a batch and an observer that leaves only shrinks the masks.
+Hence, an event of a block that nobody wants is never built, wrapped or stored.
+At the close of the outermost batch the root coalesces what it collected *per
+block*. First, it drops its own events before its last `Cleared` or `Rebuilt`,
+while it keeps those of the blocks. Such an event of the root says nothing of
+the state of its blocks (a structure that empties its blocks tells it through
+them, as their `Cleared`), and an observer of a block that sees none of the
+events of the root would otherwise lose the changes of the block. Then it
+coalesces its events by (1.15). It coalesces the events of each block, by its
+tag and its index, by `coalesce_traits` of the list of that block, i.e., of the
+list of the `E` such that the root declares `Inner< Tag , E >` (the block of a
+block recursively). This list is that of the inner structure when the root
+declares `inner_t< Tag , L >` of the whole list $L$, as one can (and typically
+does); the graphs, in particular, then keep their rule. The events are grouped
+by their blocks by the engine of the consolidation, a `Pending` keyed by the
+block whose composition appends each event to the chain of its block ([Lemma
 1.21](01-introduction.md#lem-1-21) (c)), so that the blocks come in the order
-of their first events, each with its events in their order. Each block is
-then unwrapped into a vector of its tag that the next blocks of the tag reuse,
-and a block of one event is copied as it is (dropped if it is a touch), with no
-coalescing. This is the
-consolidation of a batch by its keys of the incremental view maintenance of
-DBSP ([Budiu et al. 2023](Z-bibliography.md#ref-budiu2023)). With $B_b$ the
-events of the block $b$ in their order and $\beta$ the order of the blocks by
-their first events in $B$ (the inner blocks before those of the root when a
-block has observers of `P`, see below), the net effect is
+of their first events, each with its events in their order. Each block is then
+unwrapped into a vector of its tag that the next blocks of the tag reuse, and a
+block of one event is copied as it is (dropped if it is a touch), with no
+coalescing. This is the consolidation of a batch by its keys of the incremental
+view maintenance of DBSP ([Budiu et al.
+2023](Z-bibliography.md#ref-budiu2023)). With $B_b$ the events of the block $b$
+in their order and $\beta$ the order of the blocks by their first events in $B$
+(the inner blocks before those of the root when a block has observers of `P`,
+see below), the net effect is
 
 $$
 C \;=\; \prod_{b \,\in\, \beta} \mathrm{Inner}_b\bigl( \mathrm{coalesce}_{L_b}(

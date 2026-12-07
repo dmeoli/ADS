@@ -253,9 +253,14 @@ of an outer structure ([§1.13.1](01-introduction.md#sec-1-13-1)), against the
 array alone with no observer (`NoObservers`) and with one static (`Static 1`)
 or dynamic (`Dynamic 1`) observer, the outer structure with a static observer
 that wants none of the events of the array (`Relay off`), one that adds them
-up at the depths one and two (`Relay Static 1`, `Relay depth 2 Static 1`), and
-one dynamic observer of the outer structure (`Relay Dynamic 1`), the last two
-of the array alone and of the outer structure also in batches of 256; with
+up at the depths one to four (`Relay Static 1`, then `Relay depth 2 Static 1`
+to `Relay depth 4 Static 1`, through bare middle blocks), and one dynamic
+observer of the outer structure (`Relay Dynamic 1`), the last two of the array
+alone and of the outer structure also in batches of 256; on the case `payload
+8`, a leaf tells $n$ times an event of a client that holds 8 values on the heap
+to the static observer of the root of a chain of depth 0 (the leaf alone) to 4
+(`Payload depth 0` to `Payload depth 4`), the event built once out of the loop,
+so that the copies on its way up are all the allocations of the loop; with
 abLEMON, its case `modifications mirror` changes the weights of the graph that
 a `LemonMirror` ([§14.14.2](14-graph.md#sec-14-14-2)) keeps in step with a
 `lemon::ListDigraph`, the mirror static (`Static mirror`) and attached at run

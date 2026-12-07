@@ -31,15 +31,19 @@
  *   with one static observer ("Static 1"), the outer structure whose static
  *   observer wants none of the events of the array ("Relay off", the code
  *   of the plain array), whose static observer adds up the values ("Relay
- *   Static 1"), the same at the depth two through a bare middle block
- *   ("Relay depth 2 Static 1"), and with one observer attached at run time
+ *   Static 1"), the same at the depths two to four through bare middle
+ *   blocks ("Relay depth 2 Static 1" to "Relay depth 4 Static 1"), and
+ *   with one observer attached at run time
  *   to the array alone ("Dynamic 1") and to the outer structure ("Relay
  *   Dynamic 1"), the last two also in batches of 256; on the case "rows",
  *   set() of n random values of a grid of 64 rows, each an inner block with
  *   an observer of its own, attached to its row ("Relay per block 64",
  *   each change told to the observer of its row alone) or to the grid
  *   through UnwrapAt, each change told to the 64 of them ("Relay UnwrapAt
- *   64");
+ *   64"); on the case "payload 8", n events of a client that hold 8 values
+ *   on the heap, told by a leaf to the static observer of the root of a
+ *   chain of depth 0 to 4 ("Payload depth 0" to "Payload depth 4"), whose
+ *   allocations are the copies of the event on its way up;
  * - modifications steps, n calls of a step of an algorithm that tells each
  *   (an event per call, as the expansions of a search told to a monitor),
  *   with no observer ("NoObservers", "Static<>"), whose code must be that
@@ -635,9 +639,6 @@ void channels( std::size_t n , int r , unsigned seed )
 struct Cells
 { };  ///< the tag of the array as an inner block
 
-struct Zone
-{ };  ///< the tag of the middle block of the depth two
-
 /// the events of the array
 using ArrayEvents = ObservableArray< long long >::modifications;
 
@@ -649,10 +650,6 @@ using InnerSet = mod::Inner< Cells ,
 /// those of the array
 using OuterEvents = mod::concat_t< mod::list< mod::Cleared > ,
 				   mod::inner_t< Cells , ArrayEvents > >;
-
-/// the events of the root of the depth two
-using RootEvents = mod::concat_t< mod::list< mod::Cleared > ,
-				  mod::inner_t< Zone , OuterEvents > >;
 
 /// an observer of the outer structure that adds up the values of the array
 struct OuterSum
@@ -667,16 +664,6 @@ struct OuterOwn
 {
  std::uint64_t h = 0;
  void on( const mod::Cleared & ) noexcept { ++h; }
- };
-
-/// an observer of the root of the depth two that adds up the values of the
-/// array
-struct RootSum
-{
- std::uint64_t h = 0;
- void on( const mod::Inner< Zone , InnerSet > & x ) {
-  h += std::uint64_t( x.e.e.to );
-  }
  };
 
 /// an outer subject of the policy P, its observer O (static, or attached
@@ -704,18 +691,122 @@ struct Owner
  [[nodiscard]] std::uint64_t sum( void ) const { return( o.h ); }
  };
 
-/// the root of the policy Static< RootSum >, a middle block that is a bare
-/// relay, and the array of n values, inner block of the middle one
-struct Deep
-{
- using R = Static< RootSum >::bind< RootEvents >;    ///< the root
- using M = Relay< R , Zone >::bind< OuterEvents >;    ///< the middle block
- RootSum o;                                          ///< the observer
- R r;                                                ///< the root
- M m;                                                ///< the middle block
- ObservableArray< long long , Relay< M , Cells > > a;  ///< the array
+/// the tag of the block at the level K of a chain of blocks, the root at
+/// the level D and the leaf below the level 1
+template< std::size_t K >
+struct Level
+{ };
 
- explicit Deep( std::size_t n ) : r( o ) , m( r ) , a( n , 0 , m ) { }
+/// the events of the block at the level K of a chain whose block at the
+/// level 1 has the events Leaf: one of its own and those of the block below
+template< std::size_t K , class Leaf >
+struct ChainEvents
+{
+ using type = mod::concat_t<
+   mod::list< mod::Cleared > ,
+   mod::inner_t< Level< K - 1 > ,
+		 typename ChainEvents< K - 1 , Leaf >::type > >;
+ };
+
+template< class Leaf >
+struct ChainEvents< 1 , Leaf >
+{
+ using type = Leaf;
+ };
+
+/// the event E of the leaf as the block at the level K tells it
+template< std::size_t K , class E >
+struct Nested
+{
+ using type =
+   mod::Inner< Level< K - 1 > , typename Nested< K - 1 , E >::type >;
+ };
+
+template< class E >
+struct Nested< 1 , E >
+{
+ using type = mod::Inner< Cells , E >;
+ };
+
+/// the event of the leaf inside the event x of a block of a chain
+template< class X >
+[[nodiscard]] const auto & innermost( const X & x )
+{
+ if constexpr( requires { x.e.e; } )
+  return( innermost( x.e ) );
+ else
+  return( x.e );
+ }
+
+/// the blocks of a chain from the level K down: a bare relay at each level,
+/// and at the bottom the leaf End, the inner block of tag Cells of the
+/// block at the level 1
+template< class Parent , std::size_t K , class Leaf ,
+	  template< class > class End >
+struct Blocks
+{
+ using S = typename Relay< Parent , Level< K > >::template bind<
+   typename ChainEvents< K , Leaf >::type >;  ///< the block
+ using Bottom = typename Blocks< S , K - 1 , Leaf , End >::Bottom;
+ S s;                                         ///< the block
+ Blocks< S , K - 1 , Leaf , End > below;      ///< the blocks below
+
+ Blocks( Parent & p , std::size_t n ) : s( p ) , below( s , n ) { }
+
+ /// the leaf
+ Bottom & leaf( void ) { return( below.leaf() ); }
+ };
+
+template< class Parent , class Leaf , template< class > class End >
+struct Blocks< Parent , 0 , Leaf , End >
+{
+ using Bottom = End< Parent >;
+ Bottom end;  ///< the leaf
+
+ Blocks( Parent & p , std::size_t n ) : end( p , n ) { }
+
+ /// the leaf
+ Bottom & leaf( void ) { return( end ); }
+ };
+
+/// the array of n values as the leaf of a chain, the inner block of tag
+/// Cells of P
+template< class P >
+struct ArrayLeaf : ObservableArray< long long , Relay< P , Cells > >
+{
+ ArrayLeaf( P & p , std::size_t n )
+     : ObservableArray< long long , Relay< P , Cells > >( n , 0 , p ) { }
+ };
+
+/// an observer of the root of a chain of depth D that adds up the values of
+/// the array
+template< std::size_t D >
+struct ChainSum
+{
+ std::uint64_t h = 0;
+ void on( const typename Nested< D , mod::Assigned< std::size_t ,
+						    long long > >::type & x ) {
+  h += std::uint64_t( innermost( x ).to );
+  }
+ };
+
+/// a chain of depth D: the root of the policy Static< O >, D - 1 middle
+/// blocks that are bare relays, and the leaf End (whose events, as the
+/// block at the level 1 tells them, are Leaf), the array of n values by
+/// default; the depth 1 is the root that owns the leaf
+template< std::size_t D , class O = ChainSum< D > , class Leaf = OuterEvents ,
+	  template< class > class End = ArrayLeaf >
+struct Chain
+{
+ using R = typename Static< O >::template bind<
+   typename ChainEvents< D , Leaf >::type >;   ///< the root
+ using M = Blocks< R , D - 1 , Leaf , End >;   ///< the blocks below
+ O o;                                          ///< the observer
+ R r;                                          ///< the root
+ M m;                                          ///< the blocks below
+ typename M::Bottom & a;                       ///< the leaf
+
+ explicit Chain( std::size_t n ) : r( o ) , m( r , n ) , a( m.leaf() ) { }
 
  /// what the observer was told
  [[nodiscard]] std::uint64_t sum( void ) const { return( o.h ); }
@@ -888,7 +979,9 @@ void relays( std::size_t n , int r , unsigned seed )
 	std::type_identity< Owner< Static< OuterOwn > , OuterOwn > >() , 1 );
   cell( "Relay Static 1" ,
 	std::type_identity< Owner< Static< OuterSum > , OuterSum > >() , 1 );
-  cell( "Relay depth 2 Static 1" , std::type_identity< Deep >() , 1 );
+  cell( "Relay depth 2 Static 1" , std::type_identity< Chain< 2 > >() , 1 );
+  cell( "Relay depth 3 Static 1" , std::type_identity< Chain< 3 > >() , 1 );
+  cell( "Relay depth 4 Static 1" , std::type_identity< Chain< 4 > >() , 1 );
   cell( "Dynamic 1" , std::type_identity< Alone< Dynamic<> , ArraySum > >() ,
 	1 );
   cell( "Relay Dynamic 1" ,
@@ -898,6 +991,115 @@ void relays( std::size_t n , int r , unsigned seed )
   cell( "Relay Dynamic 1 batch 256" ,
 	std::type_identity< Owner< Dynamic<> , OuterSum > >() , 256 );
   }
+ }
+
+/*--------------------------------------------------------------------------*/
+/*----------------------------- THE PAYLOADS -------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// an event of a client that holds its values on the heap, as a row of
+/// values written at once
+struct Payload
+{
+ [[maybe_unused]] static constexpr unsigned effects =
+   mod::effect::grows;  ///< it may grow
+ std::vector< long long > v;  ///< the values
+ bool operator==( const Payload & ) const = default;
+ };
+
+/// the events of the block at the level 1 of a chain whose leaf tells
+/// payloads: one of its own and the payloads of the leaf
+using PayloadEvents = mod::concat_t< mod::list< mod::Cleared > ,
+				     mod::inner_t< Cells ,
+						   mod::list< Payload > > >;
+
+/// a leaf that tells payloads, the inner block of tag Cells of P
+template< class P >
+struct PayloadLeaf
+{
+ /// the subject
+ using S = typename Relay< P , Cells >::template bind< mod::list< Payload > >;
+ S s;  ///< the subject
+
+ PayloadLeaf( P & p , std::size_t ) : s( p ) { }
+
+ /// tells e
+ void tell( const Payload & e ) {
+  if( s.template live< Payload >() )
+   s.emit( e );
+  }
+ };
+
+/// an observer of the root of a chain of depth D whose leaf tells payloads,
+/// which adds up their first values
+template< std::size_t D >
+struct PayloadSum
+{
+ std::uint64_t h = 0;
+ void on( const typename Nested< D , Payload >::type & x ) {
+  h += std::uint64_t( innermost( x ).v.front() );
+  }
+ };
+
+/// an observer of the leaf alone, which adds up the first values
+struct LeafSum
+{
+ std::uint64_t h = 0;
+ void on( const Payload & e ) { h += std::uint64_t( e.v.front() ); }
+ };
+
+/// a leaf that tells payloads to a static observer of its own, the depth 0
+struct PayloadAlone
+{
+ using S = Static< LeafSum >::bind< mod::list< Payload > >;  ///< the subject
+ LeafSum o;  ///< the observer
+ S s;        ///< the subject
+ PayloadAlone & a;  ///< the leaf, itself
+
+ explicit PayloadAlone( std::size_t ) : s( o ) , a( *this ) { }
+
+ /// tells e
+ void tell( const Payload & e ) {
+  if( s.template live< Payload >() )
+   s.emit( e );
+  }
+
+ /// what the observer was told
+ [[nodiscard]] std::uint64_t sum( void ) const { return( o.h ); }
+ };
+
+/// a chain of depth D whose leaf tells payloads to the observer of the root
+template< std::size_t D >
+using PayloadChain =
+  Chain< D , PayloadSum< D > , PayloadEvents , PayloadLeaf >;
+
+/// the cells of the payloads: n events of a leaf, each holding the same 8
+/// values on the heap, told to the observer of the root of a chain of depth
+/// 0 (the leaf alone) to 4, so that the copies of an event on its way up
+/// (one allocation each, the event built once out of the loop) are seen
+void payloads( std::size_t n , int r )
+{
+ const Payload e{ std::vector< long long >( 8 , 1 ) };
+ auto time = [ & ]< class T >( std::type_identity< T > ) {
+  return( ADS::bench::median(
+    [ & ]( void ) { return( std::make_unique< T >( n ) ); } ,
+    [ & ]( auto & h ) {
+     for( std::size_t j = 0 ; j < n ; ++j )
+      h->a.tell( e );
+     ADS::bench::sink = h->sum();
+     } ,
+    r , n ) );
+  };
+ auto cell = [ & ]( const std::string & who , auto t ) {
+  if( ! ADS::bench::skip( who ) )
+   ADS::bench::print( "modifications relay" , "payload 8" , n , who ,
+		      time( t ) );
+  };
+ cell( "Payload depth 0" , std::type_identity< PayloadAlone >() );
+ cell( "Payload depth 1" , std::type_identity< PayloadChain< 1 > >() );
+ cell( "Payload depth 2" , std::type_identity< PayloadChain< 2 > >() );
+ cell( "Payload depth 3" , std::type_identity< PayloadChain< 3 > >() );
+ cell( "Payload depth 4" , std::type_identity< PayloadChain< 4 > >() );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -1077,6 +1279,7 @@ int main( int argc , char ** argv )
   channels( n , o.runs , o.seed );
   relays( n , o.runs , o.seed );
   rows( n , o.runs , o.seed );
+  payloads( n , o.runs );
   steps( n , o.runs , o.seed );
 #if defined( ADS_BENCH_MIRROR )
   mirror( n , o.runs , o.seed );

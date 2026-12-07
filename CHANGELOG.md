@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the cells of `bench/modifications.cpp` time an emission through a relay at
+  the depths three and four as well (`Relay depth 3 Static 1`, `Relay depth 4
+  Static 1`, on a chain of blocks of any depth that replaces the one of depth
+  two), and count, on the case `payload 8`, the copies of an event of a client
+  that holds its values on the heap on its way to the root of a chain of
+  depth 0 to 4; section 1.13 of the manual says that a relay wraps an event
+  by value, and section B.1 lists the new cells
 - The graph classes of ADS tell their changes themselves: `ArrayGraph< W ,
   Policy >`, `StaticGraph< W , L , Policy >` and `ListGraph< W , T , Policy >`
   take a subject policy as their last template parameter, `NoObservers` by
