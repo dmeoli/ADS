@@ -441,10 +441,12 @@ class Library:
 
     def members(self, d):
         """the names that the class d declares at its own level: its member
-        functions, its types and its data members"""
+        functions, its types, its data members and the members of a base
+        it brings in by a using-declaration"""
         body = flat(d.body[1:-1])
         names = set(re.findall(r'(\w+)\s*\(', body))
         names |= set(re.findall(r'\busing\s+(\w+)\s*=', body))
+        names |= set(re.findall(r'\busing\s+[^;=]*::\s*(\w+)\s*;', body))
         names |= set(re.findall(r'\b(?:class|struct)\s+(\w+)', body))
         return names
 
@@ -633,6 +635,11 @@ class Library:
         if not m:
             return []
         head = self.resolve(m.group(1), d.ns)
+        if m.group(1) == 'std::conditional_t':  # the events of both lists
+            head = 'mod::concat_t'
+            text = 'c<' + ','.join(
+                split(text[m.end():close(text, m.end() - 1) - 1])[1:]) + '>'
+            m = re.match(r'c<', text)
         if head == 'mod::concat_t':     # the events of the lists in order
             out = []
             for a in split(text[m.end():close(text, m.end() - 1) - 1]):
