@@ -2,8 +2,8 @@
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <!-- Title: G Pages: 1 -->
-<svg width="743pt" height="807pt"
- viewBox="0.00 0.00 743.00 807.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<svg width="746pt" height="757pt"
+ viewBox="0.00 0.00 745.60 756.60" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <style>@media (prefers-color-scheme: dark) {
 [fill="#fcfbfd"]{fill:#1a1424}[stroke="#fcfbfd"]{stroke:#1a1424}
 [fill="#b59a45"]{fill:#6c5920}[stroke="#b59a45"]{stroke:#6c5920}
@@ -18,341 +18,263 @@
 [fill="#e8def1"]{fill:#2c213b}[stroke="#e8def1"]{stroke:#2c213b}
 [fill="#f0e9f5"]{fill:#251c32}[stroke="#f0e9f5"]{stroke:#251c32}
 }</style>
-<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 796.3)">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 745.8)">
 <title>G</title>
-<polygon fill="#fcfbfd" stroke="none" points="-10.8,10.8 -10.8,-796.3 732.32,-796.3 732.32,10.8 -10.8,10.8"/>
+<polygon fill="#fcfbfd" stroke="transparent" points="-10.8,10.8 -10.8,-745.8 734.8,-745.8 734.8,10.8 -10.8,10.8"/>
 <g id="clust1" class="cluster">
 <title>cluster_adt</title>
-<path fill="#fcfbfd" stroke="#dbd8de" d="M12,-551C12,-551 143.5,-551 143.5,-551 149.5,-551 155.5,-557 155.5,-563 155.5,-563 155.5,-761 155.5,-761 155.5,-767 149.5,-773 143.5,-773 143.5,-773 12,-773 12,-773 6,-773 0,-767 0,-761 0,-761 0,-563 0,-563 0,-557 6,-551 12,-551"/>
-<text xml:space="preserve" text-anchor="middle" x="77.75" y="-757.6" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">the abstract data types</text>
+<path fill="#fcfbfd" stroke="#dbd8de" d="M12,-519C12,-519 144,-519 144,-519 150,-519 156,-525 156,-531 156,-531 156,-712 156,-712 156,-718 150,-724 144,-724 144,-724 12,-724 12,-724 6,-724 0,-718 0,-712 0,-712 0,-531 0,-531 0,-525 6,-519 12,-519"/>
+<text text-anchor="middle" x="78" y="-710.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">the abstract data types</text>
 </g>
 <g id="clust2" class="cluster">
 <title>cluster_layer</title>
-<path fill="#fcfbfd" stroke="#dbd8de" d="M241.24,-8C241.24,-8 701.52,-8 701.52,-8 707.52,-8 713.52,-14 713.52,-20 713.52,-20 713.52,-66 713.52,-66 713.52,-72 707.52,-78 701.52,-78 701.52,-78 241.24,-78 241.24,-78 235.24,-78 229.24,-72 229.24,-66 229.24,-66 229.24,-20 229.24,-20 229.24,-14 235.24,-8 241.24,-8"/>
-<text xml:space="preserve" text-anchor="middle" x="307.74" y="-62.6" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">the typed modifications</text>
+<path fill="#fcfbfd" stroke="#dbd8de" d="M241.5,-8C241.5,-8 704,-8 704,-8 710,-8 716,-14 716,-20 716,-20 716,-61 716,-61 716,-67 710,-73 704,-73 704,-73 241.5,-73 241.5,-73 235.5,-73 229.5,-67 229.5,-61 229.5,-61 229.5,-20 229.5,-20 229.5,-14 235.5,-8 241.5,-8"/>
+<text text-anchor="middle" x="308.5" y="-59.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">the typed modifications</text>
 </g>
 <!-- c:Dictionary -->
 <g id="node1" class="node">
 <title>c:Dictionary</title>
-<path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M101.07,-628.66C101.07,-628.66 53.43,-628.66 53.43,-628.66 48.21,-628.66 42.99,-623.44 42.99,-618.22 42.99,-618.22 42.99,-607.78 42.99,-607.78 42.99,-602.56 48.21,-597.34 53.43,-597.34 53.43,-597.34 101.07,-597.34 101.07,-597.34 106.29,-597.34 111.51,-602.56 111.51,-607.78 111.51,-607.78 111.51,-618.22 111.51,-618.22 111.51,-623.44 106.29,-628.66 101.07,-628.66"/>
-<text xml:space="preserve" text-anchor="middle" x="77.25" y="-616.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Dictionary</text>
-<text xml:space="preserve" text-anchor="middle" x="77.25" y="-602.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">18 models</text>
+<path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M103.67,-590C103.67,-590 52.33,-590 52.33,-590 47.67,-590 43,-585.33 43,-580.67 43,-580.67 43,-571.33 43,-571.33 43,-566.67 47.67,-562 52.33,-562 52.33,-562 103.67,-562 103.67,-562 108.33,-562 113,-566.67 113,-571.33 113,-571.33 113,-580.67 113,-580.67 113,-585.33 108.33,-590 103.67,-590"/>
+<text text-anchor="middle" x="78" y="-579.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Dictionary</text>
+<text text-anchor="middle" x="78" y="-567.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">18 models</text>
 </g>
 <!-- chapters -->
 <g id="node6" class="node">
 <title>chapters</title>
-<text xml:space="preserve" text-anchor="start" x="195.5" y="-771.05" font-family="DejaVu Sans" font-style="italic" font-size="11.00" fill="#1b0d28">Part I, Foundations</text>
-<g id="a_node6_0"><a xlink:title="1. Introduction">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-740.5 192.5,-762 478,-762 478,-740.5 192.5,-740.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-740.5 192.5,-762 478,-762 478,-740.5 192.5,-740.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-748.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">1. Introduction </text>
-<text xml:space="preserve" text-anchor="start" x="280.5" y="-748.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(30 classes)</text>
-</a>
-</g>
-<g id="a_node6_1"><a xlink:title="2. Sequences">
-<polygon fill="#e8def1" stroke="none" points="192.5,-717 192.5,-738.5 478,-738.5 478,-717 192.5,-717"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-717 192.5,-738.5 478,-738.5 478,-717 192.5,-717"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-725.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">2. Sequences </text>
-<text xml:space="preserve" text-anchor="start" x="273.75" y="-725.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(20 classes, 1 sends events)</text>
-</a>
-</g>
-<g id="a_node6_2"><a xlink:title="3. Stacks">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-693.5 192.5,-715 478,-715 478,-693.5 192.5,-693.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-693.5 192.5,-715 478,-715 478,-693.5 192.5,-693.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-701.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">3. Stacks </text>
-<text xml:space="preserve" text-anchor="start" x="250.5" y="-701.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(4 classes)</text>
-</a>
-</g>
-<g id="a_node6_3"><a xlink:title="4. Queues and deques">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-670 192.5,-691.5 478,-691.5 478,-670 192.5,-670"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-670 192.5,-691.5 478,-691.5 478,-670 192.5,-670"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-678.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">4. Queues and deques </text>
-<text xml:space="preserve" text-anchor="start" x="324" y="-678.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(13 classes)</text>
-</a>
-</g>
-<g id="a_node6_4"><a xlink:title="5. Memory management">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-646.5 192.5,-668 478,-668 478,-646.5 192.5,-646.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-646.5 192.5,-668 478,-668 478,-646.5 192.5,-646.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-654.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">5. Memory management </text>
-<text xml:space="preserve" text-anchor="start" x="336" y="-654.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(12 classes)</text>
-</a>
-</g>
-<text xml:space="preserve" text-anchor="start" x="195.5" y="-632.05" font-family="DejaVu Sans" font-style="italic" font-size="11.00" fill="#1b0d28">Part II, Searching and ordering</text>
-<g id="a_node6_5"><a xlink:title="6. Searching">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-601.5 192.5,-623 478,-623 478,-601.5 192.5,-601.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-601.5 192.5,-623 478,-623 478,-601.5 192.5,-601.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-609.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">6. Searching </text>
-<text xml:space="preserve" text-anchor="start" x="268.5" y="-609.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(9 classes)</text>
-</a>
-</g>
-<g id="a_node6_6"><a xlink:title="7. Hashing and dictionaries">
-<polygon fill="#e8def1" stroke="none" points="192.5,-578 192.5,-599.5 478,-599.5 478,-578 192.5,-578"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-578 192.5,-599.5 478,-599.5 478,-578 192.5,-578"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-586.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">7. Hashing and dictionaries </text>
-<text xml:space="preserve" text-anchor="start" x="350.25" y="-586.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(50 classes, 2 send events)</text>
-</a>
-</g>
-<g id="a_node6_7"><a xlink:title="8. Trees">
-<polygon fill="#e8def1" stroke="none" points="192.5,-554.5 192.5,-576 478,-576 478,-554.5 192.5,-554.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-554.5 192.5,-576 478,-576 478,-554.5 192.5,-554.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-562.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">8. Trees </text>
-<text xml:space="preserve" text-anchor="start" x="243.75" y="-562.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(42 classes, 3 send events)</text>
-</a>
-</g>
-<g id="a_node6_8"><a xlink:title="9. Priority queues">
-<polygon fill="#e8def1" stroke="none" points="192.5,-531 192.5,-552.5 478,-552.5 478,-531 192.5,-531"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-531 192.5,-552.5 478,-552.5 478,-531 192.5,-531"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-539.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">9. Priority queues </text>
-<text xml:space="preserve" text-anchor="start" x="297.75" y="-539.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(24 classes, 5 send events)</text>
-</a>
-</g>
-<g id="a_node6_9"><a xlink:title="10. Sets and filters">
-<polygon fill="#e8def1" stroke="none" points="192.5,-507.5 192.5,-529 478,-529 478,-507.5 192.5,-507.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-507.5 192.5,-529 478,-529 478,-507.5 192.5,-507.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-515.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">10. Sets and filters </text>
-<text xml:space="preserve" text-anchor="start" x="304.5" y="-515.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(25 classes, 1 sends events)</text>
-</a>
-</g>
-<g id="a_node6_10"><a xlink:title="11. Disjoint sets">
-<polygon fill="#e8def1" stroke="none" points="192.5,-484 192.5,-505.5 478,-505.5 478,-484 192.5,-484"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-484 192.5,-505.5 478,-505.5 478,-484 192.5,-484"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-492.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">11. Disjoint sets </text>
-<text xml:space="preserve" text-anchor="start" x="289.5" y="-492.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(6 classes, 1 sends events)</text>
-</a>
-</g>
-<g id="a_node6_11"><a xlink:title="12. Sorting">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-460.5 192.5,-482 478,-482 478,-460.5 192.5,-460.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-460.5 192.5,-482 478,-482 478,-460.5 192.5,-460.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-468.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">12. Sorting </text>
-<text xml:space="preserve" text-anchor="start" x="260.25" y="-468.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(1 class)</text>
-</a>
-</g>
-<text xml:space="preserve" text-anchor="start" x="195.5" y="-446.05" font-family="DejaVu Sans" font-style="italic" font-size="11.00" fill="#1b0d28">Part III, Algorithms</text>
-<g id="a_node6_12"><a xlink:title="13. Algorithm design">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-415.5 192.5,-437 478,-437 478,-415.5 192.5,-415.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-415.5 192.5,-437 478,-437 478,-415.5 192.5,-415.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-423.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">13. Algorithm design </text>
-<text xml:space="preserve" text-anchor="start" x="314.25" y="-423.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(5 classes)</text>
-</a>
-</g>
-<g id="a_node6_13"><a xlink:title="14. Graphs">
-<polygon fill="#e8def1" stroke="none" points="192.5,-392 192.5,-413.5 478,-413.5 478,-392 192.5,-392"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-392 192.5,-413.5 478,-413.5 478,-392 192.5,-392"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-400.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">14. Graphs </text>
-<text xml:space="preserve" text-anchor="start" x="260.25" y="-400.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(63 classes, 4 send events)</text>
-</a>
-</g>
-<g id="a_node6_14"><a xlink:title="15. Strings">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-368.5 192.5,-390 478,-390 478,-368.5 192.5,-368.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-368.5 192.5,-390 478,-390 478,-368.5 192.5,-368.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-376.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">15. Strings </text>
-<text xml:space="preserve" text-anchor="start" x="259.5" y="-376.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(13 classes)</text>
-</a>
-</g>
-<g id="a_node6_15"><a xlink:title="16. Geometry">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-345 192.5,-366.5 478,-366.5 478,-345 192.5,-345"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-345 192.5,-366.5 478,-366.5 478,-345 192.5,-345"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-353.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">16. Geometry </text>
-<text xml:space="preserve" text-anchor="start" x="276" y="-353.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(3 classes)</text>
-</a>
-</g>
-<g id="a_node6_16"><a xlink:title="17. Numerical algorithms">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-321.5 192.5,-343 478,-343 478,-321.5 192.5,-321.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-321.5 192.5,-343 478,-343 478,-321.5 192.5,-321.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-329.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">17. Numerical algorithms </text>
-<text xml:space="preserve" text-anchor="start" x="339" y="-329.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(17 classes)</text>
-</a>
-</g>
-<g id="a_node6_17"><a xlink:title="18. Combinatorial generation">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-298 192.5,-319.5 478,-319.5 478,-298 192.5,-298"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-298 192.5,-319.5 478,-319.5 478,-298 192.5,-298"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-306.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">18. Combinatorial generation </text>
-<text xml:space="preserve" text-anchor="start" x="360.75" y="-306.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(0 classes)</text>
-</a>
-</g>
-<g id="a_node6_18"><a xlink:title="19. Backtracking">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-274.5 192.5,-296 478,-296 478,-274.5 192.5,-274.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-274.5 192.5,-296 478,-296 478,-274.5 192.5,-274.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-282.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">19. Backtracking </text>
-<text xml:space="preserve" text-anchor="start" x="291.75" y="-282.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(3 classes)</text>
-</a>
-</g>
-<g id="a_node6_19"><a xlink:title="20. Complexity and intractable problems">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-251 192.5,-272.5 478,-272.5 478,-251 192.5,-251"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-251 192.5,-272.5 478,-272.5 478,-251 192.5,-251"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-259.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">20. Complexity and intractable problems </text>
-<text xml:space="preserve" text-anchor="start" x="425.25" y="-259.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(4 classes)</text>
-</a>
-</g>
-<text xml:space="preserve" text-anchor="start" x="195.5" y="-236.55" font-family="DejaVu Sans" font-style="italic" font-size="11.00" fill="#1b0d28">Part IV, Engineering</text>
-<g id="a_node6_20"><a xlink:title="21. Compression">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-206 192.5,-227.5 478,-227.5 478,-206 192.5,-206"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-206 192.5,-227.5 478,-227.5 478,-206 192.5,-206"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-214.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">21. Compression </text>
-<text xml:space="preserve" text-anchor="start" x="292.5" y="-214.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(21 classes)</text>
-</a>
-</g>
-<g id="a_node6_21"><a xlink:title="22. Succinct structures">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-182.5 192.5,-204 478,-204 478,-182.5 192.5,-182.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-182.5 192.5,-204 478,-204 478,-182.5 192.5,-182.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-190.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">22. Succinct structures </text>
-<text xml:space="preserve" text-anchor="start" x="327" y="-190.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(25 classes)</text>
-</a>
-</g>
-<g id="a_node6_22"><a xlink:title="23. External memory">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-159 192.5,-180.5 478,-180.5 478,-159 192.5,-159"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-159 192.5,-180.5 478,-180.5 478,-159 192.5,-159"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-167.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">23. External memory </text>
-<text xml:space="preserve" text-anchor="start" x="316.5" y="-167.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(15 classes)</text>
-</a>
-</g>
-<g id="a_node6_23"><a xlink:title="24. Concurrency">
-<polygon fill="#e8def1" stroke="none" points="192.5,-135.5 192.5,-157 478,-157 478,-135.5 192.5,-135.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-135.5 192.5,-157 478,-157 478,-135.5 192.5,-135.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-143.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">24. Concurrency </text>
-<text xml:space="preserve" text-anchor="start" x="290.25" y="-143.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(28 classes, 1 sends events)</text>
-</a>
-</g>
-<g id="a_node6_24"><a xlink:title="25. Parallelism">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-112 192.5,-133.5 478,-133.5 478,-112 192.5,-112"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-112 192.5,-133.5 478,-133.5 478,-112 192.5,-112"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-120.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">25. Parallelism </text>
-<text xml:space="preserve" text-anchor="start" x="280.5" y="-120.05" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(21 classes)</text>
-</a>
-</g>
-<g id="a_node6_25"><a xlink:title="26. Distributed computing">
-<polygon fill="#f9f2e6" stroke="none" points="192.5,-88.5 192.5,-110 478,-110 478,-88.5 192.5,-88.5"/>
-<polygon fill="none" stroke="#d99600" points="192.5,-88.5 192.5,-110 478,-110 478,-88.5 192.5,-88.5"/>
-<text xml:space="preserve" text-anchor="start" x="196.5" y="-96.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">26. Distributed computing </text>
-<text xml:space="preserve" text-anchor="start" x="343.5" y="-96.55" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(6 classes)</text>
-</a>
-</g>
+<text text-anchor="start" x="196" y="-722.2" font-family="DejaVu Sans" font-style="italic" font-size="11.00" fill="#1b0d28">Part I, Foundations</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-693 193,-713 479,-713 479,-693 193,-693"/>
+<polygon fill="none" stroke="#d99600" points="193,-693 193,-713 479,-713 479,-693 193,-693"/>
+<text text-anchor="start" x="197" y="-701.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">1. Introduction </text>
+<text text-anchor="start" x="282" y="-701.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(30 classes)</text>
+<polygon fill="#e8def1" stroke="transparent" points="193,-671 193,-691 479,-691 479,-671 193,-671"/>
+<polygon fill="none" stroke="#d99600" points="193,-671 193,-691 479,-691 479,-671 193,-671"/>
+<text text-anchor="start" x="197" y="-679.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">2. Sequences </text>
+<text text-anchor="start" x="275" y="-679.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(20 classes, 1 sends events)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-649 193,-669 479,-669 479,-649 193,-649"/>
+<polygon fill="none" stroke="#d99600" points="193,-649 193,-669 479,-669 479,-649 193,-649"/>
+<text text-anchor="start" x="197" y="-657.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">3. Stacks </text>
+<text text-anchor="start" x="252" y="-657.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(4 classes)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-627 193,-647 479,-647 479,-627 193,-627"/>
+<polygon fill="none" stroke="#d99600" points="193,-627 193,-647 479,-647 479,-627 193,-627"/>
+<text text-anchor="start" x="197" y="-635.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">4. Queues and deques </text>
+<text text-anchor="start" x="325" y="-635.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(13 classes)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-605 193,-625 479,-625 479,-605 193,-605"/>
+<polygon fill="none" stroke="#d99600" points="193,-605 193,-625 479,-625 479,-605 193,-605"/>
+<text text-anchor="start" x="197" y="-613.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">5. Memory management </text>
+<text text-anchor="start" x="337" y="-613.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(12 classes)</text>
+<text text-anchor="start" x="196" y="-592.2" font-family="DejaVu Sans" font-style="italic" font-size="11.00" fill="#1b0d28">Part II, Searching and ordering</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-563 193,-583 479,-583 479,-563 193,-563"/>
+<polygon fill="none" stroke="#d99600" points="193,-563 193,-583 479,-583 479,-563 193,-563"/>
+<text text-anchor="start" x="197" y="-571.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">6. Searching </text>
+<text text-anchor="start" x="270" y="-571.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(9 classes)</text>
+<polygon fill="#e8def1" stroke="transparent" points="193,-541 193,-561 479,-561 479,-541 193,-541"/>
+<polygon fill="none" stroke="#d99600" points="193,-541 193,-561 479,-561 479,-541 193,-541"/>
+<text text-anchor="start" x="197" y="-549.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">7. Hashing and dictionaries </text>
+<text text-anchor="start" x="351" y="-549.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(50 classes, 3 send events)</text>
+<polygon fill="#e8def1" stroke="transparent" points="193,-519 193,-539 479,-539 479,-519 193,-519"/>
+<polygon fill="none" stroke="#d99600" points="193,-519 193,-539 479,-539 479,-519 193,-519"/>
+<text text-anchor="start" x="197" y="-527.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">8. Trees </text>
+<text text-anchor="start" x="245" y="-527.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(42 classes, 4 send events)</text>
+<polygon fill="#e8def1" stroke="transparent" points="193,-497 193,-517 479,-517 479,-497 193,-497"/>
+<polygon fill="none" stroke="#d99600" points="193,-497 193,-517 479,-517 479,-497 193,-497"/>
+<text text-anchor="start" x="197" y="-505.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">9. Priority queues </text>
+<text text-anchor="start" x="299" y="-505.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(26 classes, 5 send events)</text>
+<polygon fill="#e8def1" stroke="transparent" points="193,-475 193,-495 479,-495 479,-475 193,-475"/>
+<polygon fill="none" stroke="#d99600" points="193,-475 193,-495 479,-495 479,-475 193,-475"/>
+<text text-anchor="start" x="197" y="-483.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">10. Sets and filters </text>
+<text text-anchor="start" x="306" y="-483.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(25 classes, 1 sends events)</text>
+<polygon fill="#e8def1" stroke="transparent" points="193,-453 193,-473 479,-473 479,-453 193,-453"/>
+<polygon fill="none" stroke="#d99600" points="193,-453 193,-473 479,-473 479,-453 193,-453"/>
+<text text-anchor="start" x="197" y="-461.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">11. Disjoint sets </text>
+<text text-anchor="start" x="291" y="-461.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(6 classes, 1 sends events)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-431 193,-451 479,-451 479,-431 193,-431"/>
+<polygon fill="none" stroke="#d99600" points="193,-431 193,-451 479,-451 479,-431 193,-431"/>
+<text text-anchor="start" x="197" y="-439.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">12. Sorting </text>
+<text text-anchor="start" x="261" y="-439.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(1 class)</text>
+<text text-anchor="start" x="196" y="-418.2" font-family="DejaVu Sans" font-style="italic" font-size="11.00" fill="#1b0d28">Part III, Algorithms</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-389 193,-409 479,-409 479,-389 193,-389"/>
+<polygon fill="none" stroke="#d99600" points="193,-389 193,-409 479,-409 479,-389 193,-389"/>
+<text text-anchor="start" x="197" y="-397.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">13. Algorithm design </text>
+<text text-anchor="start" x="315" y="-397.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(5 classes)</text>
+<polygon fill="#e8def1" stroke="transparent" points="193,-367 193,-387 479,-387 479,-367 193,-367"/>
+<polygon fill="none" stroke="#d99600" points="193,-367 193,-387 479,-387 479,-367 193,-367"/>
+<text text-anchor="start" x="197" y="-375.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">14. Graphs </text>
+<text text-anchor="start" x="261" y="-375.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(59 classes, 7 send events)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-345 193,-365 479,-365 479,-345 193,-345"/>
+<polygon fill="none" stroke="#d99600" points="193,-345 193,-365 479,-365 479,-345 193,-345"/>
+<text text-anchor="start" x="197" y="-353.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">15. Strings </text>
+<text text-anchor="start" x="261" y="-353.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(13 classes)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-323 193,-343 479,-343 479,-323 193,-323"/>
+<polygon fill="none" stroke="#d99600" points="193,-323 193,-343 479,-343 479,-323 193,-323"/>
+<text text-anchor="start" x="197" y="-331.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">16. Geometry </text>
+<text text-anchor="start" x="277" y="-331.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(3 classes)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-301 193,-321 479,-321 479,-301 193,-301"/>
+<polygon fill="none" stroke="#d99600" points="193,-301 193,-321 479,-321 479,-301 193,-301"/>
+<text text-anchor="start" x="197" y="-309.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">17. Numerical algorithms </text>
+<text text-anchor="start" x="340" y="-309.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(17 classes)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-279 193,-299 479,-299 479,-279 193,-279"/>
+<polygon fill="none" stroke="#d99600" points="193,-279 193,-299 479,-299 479,-279 193,-279"/>
+<text text-anchor="start" x="197" y="-287.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">18. Combinatorial generation </text>
+<text text-anchor="start" x="362" y="-287.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(0 classes)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-257 193,-277 479,-277 479,-257 193,-257"/>
+<polygon fill="none" stroke="#d99600" points="193,-257 193,-277 479,-277 479,-257 193,-257"/>
+<text text-anchor="start" x="197" y="-265.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">19. Backtracking </text>
+<text text-anchor="start" x="293" y="-265.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(3 classes)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-235 193,-255 479,-255 479,-235 193,-235"/>
+<polygon fill="none" stroke="#d99600" points="193,-235 193,-255 479,-255 479,-235 193,-235"/>
+<text text-anchor="start" x="197" y="-243.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">20. Complexity and intractable problems </text>
+<text text-anchor="start" x="426" y="-243.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(4 classes)</text>
+<text text-anchor="start" x="196" y="-222.2" font-family="DejaVu Sans" font-style="italic" font-size="11.00" fill="#1b0d28">Part IV, Engineering</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-193 193,-213 479,-213 479,-193 193,-193"/>
+<polygon fill="none" stroke="#d99600" points="193,-193 193,-213 479,-213 479,-193 193,-193"/>
+<text text-anchor="start" x="197" y="-201.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">21. Compression </text>
+<text text-anchor="start" x="294" y="-201.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(21 classes)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-171 193,-191 479,-191 479,-171 193,-171"/>
+<polygon fill="none" stroke="#d99600" points="193,-171 193,-191 479,-191 479,-171 193,-171"/>
+<text text-anchor="start" x="197" y="-179.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">22. Succinct structures </text>
+<text text-anchor="start" x="328" y="-179.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(25 classes)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-149 193,-169 479,-169 479,-149 193,-149"/>
+<polygon fill="none" stroke="#d99600" points="193,-149 193,-169 479,-169 479,-149 193,-149"/>
+<text text-anchor="start" x="197" y="-157.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">23. External memory </text>
+<text text-anchor="start" x="318" y="-157.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(15 classes)</text>
+<polygon fill="#e8def1" stroke="transparent" points="193,-127 193,-147 479,-147 479,-127 193,-127"/>
+<polygon fill="none" stroke="#d99600" points="193,-127 193,-147 479,-147 479,-127 193,-127"/>
+<text text-anchor="start" x="197" y="-135.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">24. Concurrency </text>
+<text text-anchor="start" x="291" y="-135.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(30 classes, 2 send events)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-105 193,-125 479,-125 479,-105 193,-105"/>
+<polygon fill="none" stroke="#d99600" points="193,-105 193,-125 479,-125 479,-105 193,-105"/>
+<text text-anchor="start" x="197" y="-113.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">25. Parallelism </text>
+<text text-anchor="start" x="282" y="-113.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(21 classes)</text>
+<polygon fill="#f9f2e6" stroke="transparent" points="193,-83 193,-103 479,-103 479,-83 193,-83"/>
+<polygon fill="none" stroke="#d99600" points="193,-83 193,-103 479,-103 479,-83 193,-83"/>
+<text text-anchor="start" x="197" y="-91.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">26. Distributed computing </text>
+<text text-anchor="start" x="345" y="-91.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(6 classes)</text>
 </g>
 <!-- c:Dictionary&#45;&gt;chapters -->
 <g id="edge1" class="edge">
 <title>c:Dictionary&#45;&gt;chapters:w</title>
-<path fill="none" stroke="#a782c9" stroke-width="0.7" d="M111.84,-604.18C135.96,-598.11 167.2,-590.85 184.83,-589.13"/>
-<polygon fill="#a782c9" stroke="#a782c9" stroke-width="0.7" points="184.57,-591.25 190.44,-588.81 184.33,-587.05 184.57,-591.25"/>
+<path fill="none" stroke="#a782c9" stroke-width="0.7" d="M113.06,-568.09C138.89,-562.14 172.2,-554.58 185.95,-551.95"/>
+<polygon fill="#a782c9" stroke="#a782c9" stroke-width="0.7" points="186.4,-554 192,-551 185.75,-549.86 186.4,-554"/>
 </g>
 <!-- c:Queue -->
 <g id="node2" class="node">
 <title>c:Queue</title>
-<path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M97.7,-666.66C97.7,-666.66 56.8,-666.66 56.8,-666.66 51.58,-666.66 46.37,-661.44 46.37,-656.22 46.37,-656.22 46.37,-645.78 46.37,-645.78 46.37,-640.56 51.58,-635.34 56.8,-635.34 56.8,-635.34 97.7,-635.34 97.7,-635.34 102.91,-635.34 108.13,-640.56 108.13,-645.78 108.13,-645.78 108.13,-656.22 108.13,-656.22 108.13,-661.44 102.92,-666.66 97.7,-666.66"/>
-<text xml:space="preserve" text-anchor="middle" x="77.25" y="-654.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Queue</text>
-<text xml:space="preserve" text-anchor="middle" x="77.25" y="-640.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">6 models</text>
+<path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M100.17,-625C100.17,-625 55.83,-625 55.83,-625 51.17,-625 46.5,-620.33 46.5,-615.67 46.5,-615.67 46.5,-606.33 46.5,-606.33 46.5,-601.67 51.17,-597 55.83,-597 55.83,-597 100.17,-597 100.17,-597 104.83,-597 109.5,-601.67 109.5,-606.33 109.5,-606.33 109.5,-615.67 109.5,-615.67 109.5,-620.33 104.83,-625 100.17,-625"/>
+<text text-anchor="middle" x="78" y="-614.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Queue</text>
+<text text-anchor="middle" x="78" y="-602.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">6 models</text>
 </g>
 <!-- c:Queue&#45;&gt;chapters -->
 <g id="edge2" class="edge">
 <title>c:Queue&#45;&gt;chapters:w</title>
-<path fill="none" stroke="#a782c9" stroke-width="0.7" d="M108.35,-658.71C122.65,-662.39 139.97,-666.89 155.5,-671 169.02,-674.58 173.55,-679.06 184.6,-680.37"/>
-<polygon fill="#a782c9" stroke="#a782c9" stroke-width="0.7" points="184.34,-682.46 190.44,-680.69 184.57,-678.27 184.34,-682.46"/>
+<path fill="none" stroke="#a782c9" stroke-width="0.7" d="M109.5,-618.1C135.88,-624.24 171.94,-632.6 186.03,-635.74"/>
+<polygon fill="#a782c9" stroke="#a782c9" stroke-width="0.7" points="185.7,-637.81 192,-637 186.56,-633.7 185.7,-637.81"/>
 </g>
 <!-- c:Sequence -->
 <g id="node3" class="node">
 <title>c:Sequence</title>
-<path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M99.2,-742.66C99.2,-742.66 55.3,-742.66 55.3,-742.66 50.08,-742.66 44.87,-737.44 44.87,-732.22 44.87,-732.22 44.87,-721.78 44.87,-721.78 44.87,-716.56 50.08,-711.34 55.3,-711.34 55.3,-711.34 99.2,-711.34 99.2,-711.34 104.41,-711.34 109.63,-716.56 109.63,-721.78 109.63,-721.78 109.63,-732.22 109.63,-732.22 109.63,-737.44 104.42,-742.66 99.2,-742.66"/>
-<text xml:space="preserve" text-anchor="middle" x="77.25" y="-730.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Sequence</text>
-<text xml:space="preserve" text-anchor="middle" x="77.25" y="-716.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">4 models</text>
+<path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M101.67,-695C101.67,-695 54.33,-695 54.33,-695 49.67,-695 45,-690.33 45,-685.67 45,-685.67 45,-676.33 45,-676.33 45,-671.67 49.67,-667 54.33,-667 54.33,-667 101.67,-667 101.67,-667 106.33,-667 111,-671.67 111,-676.33 111,-676.33 111,-685.67 111,-685.67 111,-690.33 106.33,-695 101.67,-695"/>
+<text text-anchor="middle" x="78" y="-684.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Sequence</text>
+<text text-anchor="middle" x="78" y="-672.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">4 models</text>
 </g>
 <!-- c:Sequence&#45;&gt;chapters -->
 <g id="edge3" class="edge">
 <title>c:Sequence&#45;&gt;chapters:w</title>
-<path fill="none" stroke="#a782c9" stroke-width="0.7" d="M109.98,-727.32C130.82,-727.51 158.9,-727.71 184.66,-727.75"/>
-<polygon fill="#a782c9" stroke="#a782c9" stroke-width="0.7" points="184.44,-729.85 190.44,-727.75 184.44,-725.65 184.44,-729.85"/>
+<path fill="none" stroke="#a782c9" stroke-width="0.7" d="M111.15,-681C132.08,-681 160.18,-681 185.87,-681"/>
+<polygon fill="#a782c9" stroke="#a782c9" stroke-width="0.7" points="186,-683.1 192,-681 186,-678.9 186,-683.1"/>
 </g>
 <!-- c:Set -->
 <g id="node4" class="node">
 <title>c:Set</title>
-<path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M97.7,-590.66C97.7,-590.66 56.8,-590.66 56.8,-590.66 51.58,-590.66 46.37,-585.44 46.37,-580.22 46.37,-580.22 46.37,-569.78 46.37,-569.78 46.37,-564.56 51.58,-559.34 56.8,-559.34 56.8,-559.34 97.7,-559.34 97.7,-559.34 102.91,-559.34 108.13,-564.56 108.13,-569.78 108.13,-569.78 108.13,-580.22 108.13,-580.22 108.13,-585.44 102.92,-590.66 97.7,-590.66"/>
-<text xml:space="preserve" text-anchor="middle" x="77.25" y="-578.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Set</text>
-<text xml:space="preserve" text-anchor="middle" x="77.25" y="-564.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">8 models</text>
+<path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M100.17,-555C100.17,-555 55.83,-555 55.83,-555 51.17,-555 46.5,-550.33 46.5,-545.67 46.5,-545.67 46.5,-536.33 46.5,-536.33 46.5,-531.67 51.17,-527 55.83,-527 55.83,-527 100.17,-527 100.17,-527 104.83,-527 109.5,-531.67 109.5,-536.33 109.5,-536.33 109.5,-545.67 109.5,-545.67 109.5,-550.33 104.83,-555 100.17,-555"/>
+<text text-anchor="middle" x="78" y="-544.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Set</text>
+<text text-anchor="middle" x="78" y="-532.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">8 models</text>
 </g>
 <!-- c:Set&#45;&gt;chapters -->
 <g id="edge4" class="edge">
 <title>c:Set&#45;&gt;chapters:w</title>
-<path fill="none" stroke="#a782c9" stroke-width="0.7" d="M96.48,-559.19C116.44,-543.45 150.21,-521.24 184.61,-518.53"/>
-<polygon fill="#a782c9" stroke="#a782c9" stroke-width="0.7" points="184.53,-520.63 190.44,-518.29 184.36,-516.43 184.53,-520.63"/>
+<path fill="none" stroke="#a782c9" stroke-width="0.7" d="M95.35,-526.87C115.13,-511.19 150.23,-487.74 185.82,-485.22"/>
+<polygon fill="#a782c9" stroke="#a782c9" stroke-width="0.7" points="186.08,-487.31 192,-485 185.93,-483.12 186.08,-487.31"/>
 </g>
 <!-- c:Stack -->
 <g id="node5" class="node">
 <title>c:Stack</title>
-<path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M97.7,-704.66C97.7,-704.66 56.8,-704.66 56.8,-704.66 51.58,-704.66 46.37,-699.44 46.37,-694.22 46.37,-694.22 46.37,-683.78 46.37,-683.78 46.37,-678.56 51.58,-673.34 56.8,-673.34 56.8,-673.34 97.7,-673.34 97.7,-673.34 102.91,-673.34 108.13,-678.56 108.13,-683.78 108.13,-683.78 108.13,-694.22 108.13,-694.22 108.13,-699.44 102.92,-704.66 97.7,-704.66"/>
-<text xml:space="preserve" text-anchor="middle" x="77.25" y="-692.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Stack</text>
-<text xml:space="preserve" text-anchor="middle" x="77.25" y="-678.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">4 models</text>
+<path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M100.17,-660C100.17,-660 55.83,-660 55.83,-660 51.17,-660 46.5,-655.33 46.5,-650.67 46.5,-650.67 46.5,-641.33 46.5,-641.33 46.5,-636.67 51.17,-632 55.83,-632 55.83,-632 100.17,-632 100.17,-632 104.83,-632 109.5,-636.67 109.5,-641.33 109.5,-641.33 109.5,-650.67 109.5,-650.67 109.5,-655.33 104.83,-660 100.17,-660"/>
+<text text-anchor="middle" x="78" y="-649.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Stack</text>
+<text text-anchor="middle" x="78" y="-637.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">4 models</text>
 </g>
 <!-- c:Stack&#45;&gt;chapters -->
 <g id="edge5" class="edge">
 <title>c:Stack&#45;&gt;chapters:w</title>
-<path fill="none" stroke="#a782c9" stroke-width="0.7" d="M108.38,-695.29C129.25,-699.15 157.94,-703.47 184.45,-704.16"/>
-<polygon fill="#a782c9" stroke="#a782c9" stroke-width="0.7" points="184.41,-706.26 190.44,-704.24 184.47,-702.06 184.41,-706.26"/>
+<path fill="none" stroke="#a782c9" stroke-width="0.7" d="M109.59,-651.44C130.58,-654.74 159.3,-658.41 185.7,-658.94"/>
+<polygon fill="#a782c9" stroke="#a782c9" stroke-width="0.7" points="185.98,-661.04 192,-659 186.02,-656.84 185.98,-661.04"/>
 </g>
 <!-- events -->
 <g id="node8" class="node">
 <title>events</title>
-<path fill="#f0e9f5" stroke="#7338a8" stroke-width="0.8" d="M695.08,-47.66C695.08,-47.66 533.44,-47.66 533.44,-47.66 528.22,-47.66 523,-42.44 523,-37.22 523,-37.22 523,-26.78 523,-26.78 523,-21.56 528.22,-16.34 533.44,-16.34 533.44,-16.34 695.08,-16.34 695.08,-16.34 700.3,-16.34 705.52,-21.56 705.52,-26.78 705.52,-26.78 705.52,-37.22 705.52,-37.22 705.52,-42.44 700.3,-47.66 695.08,-47.66"/>
-<text xml:space="preserve" text-anchor="middle" x="614.26" y="-35.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">13 events of mod</text>
-<text xml:space="preserve" text-anchor="middle" x="614.26" y="-21.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">18 structures that send events</text>
+<path fill="#f0e9f5" stroke="#7338a8" stroke-width="0.8" d="M698.67,-44C698.67,-44 533.33,-44 533.33,-44 528.67,-44 524,-39.33 524,-34.67 524,-34.67 524,-25.33 524,-25.33 524,-20.67 528.67,-16 533.33,-16 533.33,-16 698.67,-16 698.67,-16 703.33,-16 708,-20.67 708,-25.33 708,-25.33 708,-34.67 708,-34.67 708,-39.33 703.33,-44 698.67,-44"/>
+<text text-anchor="middle" x="616" y="-33.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">13 events of mod</text>
+<text text-anchor="middle" x="616" y="-21.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">24 structures that send events</text>
 </g>
 <!-- chapters&#45;&gt;events -->
 <g id="edge7" class="edge">
 <title>chapters:e&#45;&gt;events</title>
-<path fill="none" stroke="#b59a45" d="M479,-727.75C549.12,-727.75 600.83,-175.9 611.31,-55.16"/>
-<polygon fill="#b59a45" stroke="#b59a45" points="613.39,-55.5 611.81,-49.35 609.2,-55.14 613.39,-55.5"/>
+<path fill="none" stroke="#b59a45" d="M480,-681C612.13,-681 615.9,-160.35 615.22,-50.28"/>
+<polygon fill="#b59a45" stroke="#b59a45" points="617.32,-50.19 615.18,-44.2 613.12,-50.22 617.32,-50.19"/>
 </g>
 <!-- chapters&#45;&gt;events -->
 <g id="edge8" class="edge">
 <title>chapters:e&#45;&gt;events</title>
-<path fill="none" stroke="#b59a45" d="M479,-588.75C590.67,-588.75 609.74,-160.09 612.74,-55.03"/>
-<polygon fill="#b59a45" stroke="#b59a45" points="614.83,-55.33 612.89,-49.28 610.63,-55.22 614.83,-55.33"/>
+<path fill="none" stroke="#b59a45" d="M480,-551C585.38,-551 609.87,-146.51 614.2,-50.34"/>
+<polygon fill="#b59a45" stroke="#b59a45" points="616.3,-50.29 614.47,-44.21 612.11,-50.11 616.3,-50.29"/>
 </g>
 <!-- chapters&#45;&gt;events -->
 <g id="edge9" class="edge">
 <title>chapters:e&#45;&gt;events</title>
-<path fill="none" stroke="#b59a45" d="M479,-565.25C585.77,-565.25 608.46,-158.17 612.49,-55.36"/>
-<polygon fill="#b59a45" stroke="#b59a45" points="614.58,-55.55 612.71,-49.47 610.38,-55.39 614.58,-55.55"/>
+<path fill="none" stroke="#b59a45" d="M480,-529C580.9,-529 608.7,-144.04 613.97,-50.36"/>
+<polygon fill="#b59a45" stroke="#b59a45" points="616.08,-50.24 614.31,-44.13 611.89,-50.01 616.08,-50.24"/>
 </g>
 <!-- chapters&#45;&gt;events -->
 <g id="edge10" class="edge">
 <title>chapters:e&#45;&gt;events</title>
-<path fill="none" stroke="#b59a45" d="M479,-541.75C581.02,-541.75 607.18,-155.08 612.23,-55.28"/>
-<polygon fill="#b59a45" stroke="#b59a45" points="614.32,-55.42 612.52,-49.33 610.13,-55.22 614.32,-55.42"/>
+<path fill="none" stroke="#b59a45" d="M480,-507C576.55,-507 607.56,-140.6 613.75,-50.05"/>
+<polygon fill="#b59a45" stroke="#b59a45" points="615.85,-50.14 614.15,-44.02 611.66,-49.86 615.85,-50.14"/>
 </g>
 <!-- chapters&#45;&gt;events -->
 <g id="edge11" class="edge">
 <title>chapters:e&#45;&gt;events</title>
-<path fill="none" stroke="#b59a45" d="M479,-518.25C576.31,-518.25 605.85,-151.82 611.95,-55.15"/>
-<polygon fill="#b59a45" stroke="#b59a45" points="614.03,-55.53 612.3,-49.41 609.84,-55.27 614.03,-55.53"/>
+<path fill="none" stroke="#b59a45" d="M480,-485C572.04,-485 606.25,-138.48 613.47,-50.25"/>
+<polygon fill="#b59a45" stroke="#b59a45" points="615.57,-50.26 613.96,-44.12 611.39,-49.93 615.57,-50.26"/>
 </g>
 <!-- chapters&#45;&gt;events -->
 <g id="edge12" class="edge">
 <title>chapters:e&#45;&gt;events</title>
-<path fill="none" stroke="#b59a45" d="M479,-494.75C571.55,-494.75 604.42,-149.01 611.63,-55.23"/>
-<polygon fill="#b59a45" stroke="#b59a45" points="613.71,-55.58 612.06,-49.44 609.52,-55.26 613.71,-55.58"/>
+<path fill="none" stroke="#b59a45" d="M480,-463C567.57,-463 604.88,-136.1 613.16,-50.38"/>
+<polygon fill="#b59a45" stroke="#b59a45" points="615.25,-50.58 613.73,-44.41 611.07,-50.18 615.25,-50.58"/>
 </g>
 <!-- chapters&#45;&gt;events -->
 <g id="edge13" class="edge">
 <title>chapters:e&#45;&gt;events</title>
-<path fill="none" stroke="#b59a45" d="M479,-402.75C553.28,-402.75 598.1,-136.36 610.03,-55.19"/>
-<polygon fill="#b59a45" stroke="#b59a45" points="612.09,-55.67 610.87,-49.43 607.93,-55.07 612.09,-55.67"/>
+<path fill="none" stroke="#b59a45" d="M480,-377C550.59,-377 599,-124.43 611.69,-50.25"/>
+<polygon fill="#b59a45" stroke="#b59a45" points="613.81,-50.3 612.74,-44.03 609.67,-49.6 613.81,-50.3"/>
 </g>
 <!-- chapters&#45;&gt;events -->
 <g id="edge14" class="edge">
 <title>chapters:e&#45;&gt;events</title>
-<path fill="none" stroke="#b59a45" d="M479,-146.25C535.24,-146.25 579.91,-87.39 600.65,-54.16"/>
-<polygon fill="#b59a45" stroke="#b59a45" points="602.36,-55.4 603.69,-49.18 598.77,-53.21 602.36,-55.4"/>
+<path fill="none" stroke="#b59a45" d="M480,-137C535.69,-137 581.8,-80.38 602.79,-49.51"/>
+<polygon fill="#b59a45" stroke="#b59a45" points="604.6,-50.59 606.18,-44.43 601.11,-48.26 604.6,-50.59"/>
 </g>
 <!-- policies -->
 <g id="node7" class="node">
 <title>policies</title>
-<path fill="#f4e3c1" stroke="#d99600" stroke-width="0.8" d="M422.82,-47.66C422.82,-47.66 247.68,-47.66 247.68,-47.66 242.46,-47.66 237.24,-42.44 237.24,-37.22 237.24,-37.22 237.24,-26.78 237.24,-26.78 237.24,-21.56 242.46,-16.34 247.68,-16.34 247.68,-16.34 422.82,-16.34 422.82,-16.34 428.04,-16.34 433.26,-21.56 433.26,-26.78 433.26,-26.78 433.26,-37.22 433.26,-37.22 433.26,-42.44 428.04,-47.66 422.82,-47.66"/>
-<text xml:space="preserve" text-anchor="middle" x="335.25" y="-35.05" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">5 policies</text>
-<text xml:space="preserve" text-anchor="middle" x="335.25" y="-21.55" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Dynamic, NoObservers, Relay, ...</text>
+<path fill="#f4e3c1" stroke="#d99600" stroke-width="0.8" d="M425.17,-44C425.17,-44 246.83,-44 246.83,-44 242.17,-44 237.5,-39.33 237.5,-34.67 237.5,-34.67 237.5,-25.33 237.5,-25.33 237.5,-20.67 242.17,-16 246.83,-16 246.83,-16 425.17,-16 425.17,-16 429.83,-16 434.5,-20.67 434.5,-25.33 434.5,-25.33 434.5,-34.67 434.5,-34.67 434.5,-39.33 429.83,-44 425.17,-44"/>
+<text text-anchor="middle" x="336" y="-33.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">5 policies</text>
+<text text-anchor="middle" x="336" y="-21.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">Dynamic, NoObservers, Relay, ...</text>
 </g>
 <!-- policies&#45;&gt;events -->
 <g id="edge6" class="edge">
 <title>policies&#45;&gt;events</title>
-<path fill="none" stroke="#d99600" stroke-width="0.7" d="M433.52,-32C460.25,-32 489.24,-32 515.97,-32"/>
-<polygon fill="#d99600" stroke="#d99600" stroke-width="0.7" points="515.66,-34.1 521.66,-32 515.66,-29.9 515.66,-34.1"/>
+<path fill="none" stroke="#d99600" stroke-width="0.7" d="M434.62,-30C461.53,-30 490.71,-30 517.61,-30"/>
+<polygon fill="#d99600" stroke="#d99600" stroke-width="0.7" points="517.67,-32.1 523.67,-30 517.67,-27.9 517.67,-32.1"/>
 </g>
 </g>
 </svg>
