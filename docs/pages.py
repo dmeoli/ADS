@@ -8,9 +8,10 @@
 # to GitHub, the tables in HTML get the classes of the tables of the theme,   #
 # and the CHANGELOG becomes the release notes. It also writes the main page   #
 # of the Doxygen site into build-docs/mainpage.md, from the head of the       #
-# README, and then apiref.py writes the API reference into docs/api and the   #
-# Topics of the Doxygen site. docs/build.sh runs it after the first run of    #
-# Doxygen, on the headers and the theory pages, and before the second one.    #
+# README; then taxonomy.py draws the graphs of the class taxonomy and their   #
+# page, and apiref.py writes the API reference into docs/api and the Topics   #
+# of the Doxygen site. docs/build.sh runs it after the first run of Doxygen,  #
+# on the headers and the theory pages, and before the second one.             #
 ###############################################################################
 
 import os
@@ -18,6 +19,7 @@ import re
 import shutil
 
 import apiref
+import taxonomy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'docs', 'generated')
@@ -48,12 +50,17 @@ PAGES = {
 }
 
 
-def links(text):
-    """the relative links of the README made absolute on GitHub"""
+def links(text, page='index.md'):
+    """the relative links of the README made absolute on GitHub, but for the
+    images in docs/images, which Sphinx copies, made relative to the page"""
     def fix(m):
         target = m.group(2)
         if re.match(r'[a-z]+:', target) or target.startswith('#'):
             return m.group(0)
+        if target.startswith('docs/images/'):
+            return '%s(%s)' % (m.group(1), os.path.relpath(
+                os.path.join(ROOT, target),
+                os.path.dirname(os.path.join(OUT, page))))
         base = TREE if target.endswith('/') else BLOB
         return '%s(%s%s)' % (m.group(1), base, target)
     return re.sub(r'(\]|\]\s)\(([^)]+)\)', fix, text)
@@ -96,7 +103,7 @@ def write(path, text):
     full = os.path.join(OUT, path)
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, 'w') as f:
-        f.write(tables(links(text)))
+        f.write(tables(links(text, path)))
 
 
 def mainpage(head):
@@ -142,6 +149,7 @@ def main():
     write('project/release_notes.md', log.replace('# Changelog',
                                                   '# Release notes', 1))
     mainpage(parts[0])
+    taxonomy.main()
     apiref.main()
 
 

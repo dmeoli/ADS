@@ -16,6 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that holds its values on the heap on its way to the root of a chain of
   depth 0 to 4; section 1.13 of the manual says that a relay wraps an event
   by value, and section B.1 lists the new cells
+- the page Class taxonomy of the documentation, with the graphs that
+  `docs/taxonomy.py` draws from the headers at each build of the site, read
+  as text: the concepts and their refinements, the classes of each chapter
+  of the manual with the concepts they model, the classes they derive from
+  (CRTP marked), those they hold as data members and those their parameters
+  take by default, the executors among them, and the layer of
+  `Modification.h`, i.e., the policies with the subjects they bind, the
+  events of `mod` with their role and their effects, the events of inner
+  blocks and the structures that send events, with the events of each one;
+  its overview, `docs/images/taxonomy.svg`, is in the section Layout of the
+  README, and the workflow Docs fails if the committed one differs from
+  the one drawn again
 - The graph classes of ADS tell their changes themselves: `ArrayGraph< W ,
   Policy >`, `StaticGraph< W , L , Policy >` and `ListGraph< W , T , Policy >`
   take a subject policy as their last template parameter, `NoObservers` by

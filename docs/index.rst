@@ -41,6 +41,7 @@ and its pseudocode, is in the `user manual <manual/index.html>`_.
    :maxdepth: 2
    :caption: API reference
 
+   generated/taxonomy
    api/index
    Index of the classes and functions <genindex>
    Doxygen site <https://dmeoli.github.io/ADS/doxygen/>

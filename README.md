@@ -273,6 +273,17 @@ contracts, while the definitions of its templates are in the folder `impl/`
 next to it (e.g., `ADS/graph/impl/ListGraph.tpp`) and are included at the
 end of the header, as in Boost. Thus, `include/` is the whole library.
 
+![The class taxonomy of ADS](docs/images/taxonomy.svg)
+
+The figure above gives the abstract data types with the number of the
+classes that model them, the chapters of the manual by part with the number
+of their classes and of those that send typed modifications, and the layer
+of the modifications; `docs/taxonomy.py` draws it from the headers, and the
+page [Class taxonomy](https://dmeoli.github.io/ADS/generated/taxonomy.html)
+of the documentation gives in full the concepts and their refinements, the
+classes of each chapter with those they derive from, hold or take by
+default, and the policies, the events and the structures that send them.
+
 ## Base and advanced
 
 By their origin, the headers are divided into two sets, a division that
