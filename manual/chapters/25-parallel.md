@@ -678,6 +678,22 @@ for each other only through messages, a barrier or the detection of the
 termination, are correct in both cases, and lose only the parallelism of
 a worker that ended early.
 
+Several independent jobs on one pool behave differently under `bulk()` and
+under `run()`. A thread that runs a token of a `bulk()` claims calls of that
+job only until none is left, and then steals at random again; hence the threads
+of a job that ends move by themselves to the jobs still open (those nested in
+the calls of another job included), the schedule stays greedy, and no job needs
+a share of the threads. A pool, however, holds one run at a time: a second
+`run()` called while a run is open waits for it on a mutex, without stealing.
+When the two callers are themselves calls of a job of the pool (e.g., two
+calls of a `bulk()` that each start a parallel search with `StealingFrontier`,
+or a farm), the hypothesis of [Lemma 25.5](25-parallel.md#lem-25-5) may fail,
+since the waiting caller holds a worker that the open run needs, and the two
+may wait for each other forever. Such jobs need an executor each: a
+`TBBExecutor` on an arena of its own, whose workers oneTBB moves among the
+arenas by their demand, or a `ThreadPool` each, with a fixed share of the
+threads.
+
 On the other executors the same property rests on the runtime. Thus, the team
 of a region of OpenMP has its $p$ threads from the start; a runtime that gives
 the region fewer threads (a run nested in a region, or a limit on the threads)

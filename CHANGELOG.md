@@ -1120,6 +1120,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- section 25.5 of the manual says how several independent jobs share one
+  pool: under `bulk()` the threads of a job that ends move by themselves to
+  the jobs still open, while a pool holds one run at a time, so that jobs
+  that each start long-lived workers need an executor each (a `TBBExecutor`
+  on an arena of its own, or a `ThreadPool` each)
 - `bench/zerocost.py` compares a jump or a call by its target (an
   instruction of the function, another function, or the cold part of the
   function by its section, whose distance depends on where the two lie in

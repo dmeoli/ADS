@@ -718,8 +718,8 @@ struct ChainEvents< 1 , Leaf >
 template< std::size_t K , class E >
 struct Nested
 {
- using type =
-   mod::Inner< Level< K - 1 > , typename Nested< K - 1 , E >::type >;
+ using type = mod::Inner< Level< K - 1 > ,
+			  typename Nested< K - 1 , E >::type >;
  };
 
 template< class E >
@@ -748,8 +748,8 @@ struct Blocks
  using S = typename Relay< Parent , Level< K > >::template bind<
    typename ChainEvents< K , Leaf >::type >;  ///< the block
  using Bottom = typename Blocks< S , K - 1 , Leaf , End >::Bottom;
- S s;                                         ///< the block
- Blocks< S , K - 1 , Leaf , End > below;      ///< the blocks below
+ S s;                                  ///< the block
+ Blocks< S , K - 1 , Leaf , End > below;  ///< the blocks below
 
  Blocks( Parent & p , std::size_t n ) : s( p ) , below( s , n ) { }
 
@@ -783,11 +783,11 @@ struct ArrayLeaf : ObservableArray< long long , Relay< P , Cells > >
 template< std::size_t D >
 struct ChainSum
 {
+ /// a value of the array written, as the root tells it
+ using Set =
+   typename Nested< D , mod::Assigned< std::size_t , long long > >::type;
  std::uint64_t h = 0;
- void on( const typename Nested< D , mod::Assigned< std::size_t ,
-						    long long > >::type & x ) {
-  h += std::uint64_t( innermost( x ).to );
-  }
+ void on( const Set & x ) { h += std::uint64_t( innermost( x ).to ); }
  };
 
 /// a chain of depth D: the root of the policy Static< O >, D - 1 middle
@@ -799,12 +799,12 @@ template< std::size_t D , class O = ChainSum< D > , class Leaf = OuterEvents ,
 struct Chain
 {
  using R = typename Static< O >::template bind<
-   typename ChainEvents< D , Leaf >::type >;   ///< the root
- using M = Blocks< R , D - 1 , Leaf , End >;   ///< the blocks below
- O o;                                          ///< the observer
- R r;                                          ///< the root
- M m;                                          ///< the blocks below
- typename M::Bottom & a;                       ///< the leaf
+   typename ChainEvents< D , Leaf >::type >;  ///< the root
+ using M = Blocks< R , D - 1 , Leaf , End >;    ///< the blocks below
+ O o;                                        ///< the observer
+ R r;                                        ///< the root
+ M m;                                        ///< the blocks below
+ typename M::Bottom & a;                     ///< the leaf
 
  explicit Chain( std::size_t n ) : r( o ) , m( r , n ) , a( m.leaf() ) { }
 
@@ -1002,16 +1002,16 @@ void relays( std::size_t n , int r , unsigned seed )
 struct Payload
 {
  [[maybe_unused]] static constexpr unsigned effects =
-   mod::effect::grows;  ///< it may grow
+   mod::effect::grows;        ///< it may grow
  std::vector< long long > v;  ///< the values
  bool operator==( const Payload & ) const = default;
  };
 
 /// the events of the block at the level 1 of a chain whose leaf tells
 /// payloads: one of its own and the payloads of the leaf
-using PayloadEvents = mod::concat_t< mod::list< mod::Cleared > ,
-				     mod::inner_t< Cells ,
-						   mod::list< Payload > > >;
+using PayloadEvents =
+  mod::concat_t< mod::list< mod::Cleared > ,
+		 mod::inner_t< Cells , mod::list< Payload > > >;
 
 /// a leaf that tells payloads, the inner block of tag Cells of P
 template< class P >
@@ -1052,8 +1052,8 @@ struct LeafSum
 struct PayloadAlone
 {
  using S = Static< LeafSum >::bind< mod::list< Payload > >;  ///< the subject
- LeafSum o;  ///< the observer
- S s;        ///< the subject
+ LeafSum o;                                                  ///< the observer
+ S s;                                                        ///< the subject
  PayloadAlone & a;  ///< the leaf, itself
 
  explicit PayloadAlone( std::size_t ) : s( o ) , a( *this ) { }
@@ -1070,8 +1070,8 @@ struct PayloadAlone
 
 /// a chain of depth D whose leaf tells payloads to the observer of the root
 template< std::size_t D >
-using PayloadChain =
-  Chain< D , PayloadSum< D > , PayloadEvents , PayloadLeaf >;
+using PayloadChain = Chain< D , PayloadSum< D > , PayloadEvents ,
+			    PayloadLeaf >;
 
 /// the cells of the payloads: n events of a leaf, each holding the same 8
 /// values on the heap, told to the observer of the root of a chain of depth
