@@ -70,7 +70,7 @@
 <polygon fill="#e8def1" stroke="transparent" points="193,-541 193,-561 479,-561 479,-541 193,-541"/>
 <polygon fill="none" stroke="#d99600" points="193,-541 193,-561 479,-561 479,-541 193,-541"/>
 <text text-anchor="start" x="197" y="-549.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">7. Hashing and dictionaries </text>
-<text text-anchor="start" x="351" y="-549.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(50 classes, 3 send events)</text>
+<text text-anchor="start" x="351" y="-549.2" font-family="DejaVu Sans" font-size="9.00" fill="#1b0d28">(52 classes, 3 send events)</text>
 <polygon fill="#e8def1" stroke="transparent" points="193,-519 193,-539 479,-539 479,-519 193,-519"/>
 <polygon fill="none" stroke="#d99600" points="193,-519 193,-539 479,-539 479,-519 193,-519"/>
 <text text-anchor="start" x="197" y="-527.2" font-family="DejaVu Sans" font-size="11.00" fill="#1b0d28">8. Trees </text>

@@ -327,7 +327,7 @@ template< class T , std::integral K , BucketTie Tie , class P , class Sh >
 void BucketQueue< T , K , Tie , P , Sh >::clear( void )
 {
  std::vector< Layer >().swap( f_layers );
- std::vector< Cell >().swap( f_cells );
+ f_cells = Cells();
  std::vector< Runs >().swap( f_runs );
  std::vector< Index >().swap( f_spare );
  f_free = NIL;

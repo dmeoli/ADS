@@ -65,7 +65,7 @@
  * the table, which has no removal to undo it. A table with observers is
  * not copied, and a move of a table has no observer.
  *
- * Two options change the places of ADS, the default staying as above.
+ * Three options change the places of ADS, the default staying as above.
  * With the policy `WithPlaces< IndexPlaces< S > , P >` (the places, then
  * the subject policy `P`, `NoObservers` by default), a place is a word of 8
  * bytes instead of 16: the high 32 bits of the hash and the index plus 1
@@ -85,8 +85,27 @@
  * yet written, aligned to huge pages), the table and its growths write no
  * 0 over the empty places, which the system gives as 0s at the first
  * access; an empty place is then all 0 bits, the null pointer included,
- * as on every target of ADS. Either option takes the places of ADS also
- * with `ADS_WITH_BOOST`, and the events are the same on every place.
+ * as on every target of ADS. With the policy `WithPlaces< L , P ,
+ * ExactSize >` (the third parameter, `PowerOfTwoSize` by default), the
+ * places are as many as the objects need instead of a power of 2:
+ * `slotsFor( n )` is \f$ \max\{ 16 , \lceil 10 n / 7 \rceil \} \f$, a
+ * table past the load factor grows by half its places instead of doubling,
+ * and the first place of a hash is \f$ \lfloor t m / 2^{32} \rfloor \f$ for
+ * \f$ m \f$ places, \f$ t \f$ being the top 32 bits of the product of the
+ * bits that a place keeps by \f$ \lfloor 2^{64} / \phi \rfloor \f$ (the
+ * reduction of Lemire, a product in place of a modulo), which for
+ * \f$ m = 2^b \f$, \f$ b \le 32 \f$, is the place of `fibonacciPlace()`;
+ * past the last place the inspection goes back to the first one by a
+ * comparison instead of a mask. A table built with `slotsFor( n )` places
+ * then holds \f$ n \f$ objects at the load \f$ 7 / 10 \f$, against a load
+ * anywhere from \f$ 7 / 20 \f$ to \f$ 7 / 10 \f$ with a power of 2, and a
+ * growth holds \f$ 5 m / 2 \f$ places at once instead of \f$ 3 m \f$, the
+ * old places and the new ones; the price is a product instead of a shift
+ * for each first place, and twice the moves of the places by the growths.
+ * The places of `IndexPlaces` keep their limit: past \f$ 2^{32} \f$ places
+ * the first places no longer cover the table. Each option takes the places
+ * of ADS also with `ADS_WITH_BOOST`, and the events are the same on every
+ * place.
  *
  * The contracts [see `Contract.h`]: `make()` returns a pointer that is not
  * nil; the invariant is that the load factor stays below \f$ 7 / 10 \f$ and
@@ -102,6 +121,9 @@
  *      heuristic search code, Proceedings of the 5th Symposium on
  *      Combinatorial Search (SoCS), 25-32, 2012,
  *      doi:10.1609/socs.v3i1.18245
+ * \see D. Lemire, Fast random integer generation in an interval, ACM
+ *      Transactions on Modeling and Computer Simulation 29(1), 3:1-3:12,
+ *      2019, doi:10.1145/3230636 (the reduction by a product)
  * \see J. M. Lopez Munoz, Inside boost::unordered_flat_map, 2022 (the
  *      groups of Boost),
  *      https://bannalia.blogspot.com/2022/11/inside-boostunorderedflatmap.html
@@ -185,12 +207,24 @@ struct IndexPlaces
  const S * store = nullptr;  ///< the store of the objects
  };
 
+/// the number of places of `PointerTable`, the default: a power of 2, which
+/// doubles past the load factor
+struct PowerOfTwoSize
+{ };
+
+/// the number of places of `PointerTable` that the objects need, which grows
+/// by half past the load factor [see the file]
+struct ExactSize
+{ };
+
 /// the subject policy `P` [see `Modification.h`] of a `PointerTable` on
-/// the places `L`, `WidePlaces` or `IndexPlaces< S >`
-template< class L , class P = NoObservers >
+/// the places `L`, `WidePlaces` or `IndexPlaces< S >`, as many as `Z` says,
+/// `PowerOfTwoSize` or `ExactSize`
+template< class L , class P = NoObservers , class Z = PowerOfTwoSize >
 struct WithPlaces : P
 {
  using places = L;  ///< the places
+ using sizing = Z;  ///< their number
  };
 
 namespace detail
@@ -209,6 +243,21 @@ template< class P >
 struct PlacesOf< P >
 {
  using type = typename P::places;
+ };
+
+/// the number of places of the policy `P`: that of a `WithPlaces`,
+/// `PowerOfTwoSize` otherwise
+template< class P >
+struct SizingOf
+{
+ using type = PowerOfTwoSize;
+ };
+
+template< class P >
+ requires requires { typename P::sizing; }
+struct SizingOf< P >
+{
+ using type = typename P::sizing;
  };
 
 /// true if the blocks of the allocator `A` are all 0 bits, i.e., if it
@@ -243,12 +292,13 @@ struct NoInitAllocator : B
  };
 
 /// true if a `PointerTable` on the allocator `A` and the policy `P` takes
-/// the places of Boost: the default places, on an allocator that does not
-/// give 0s
+/// the places of Boost: the default places, as many as a power of 2, on an
+/// allocator that does not give 0s
 template< class A , class P >
 concept BoostPointerPlaces =
   ( ADS_POINTERTABLE_BOOST != 0 ) && ( ! kZeroedAllocator< A > ) &&
-  std::is_same_v< typename PlacesOf< P >::type , WidePlaces >;
+  std::is_same_v< typename PlacesOf< P >::type , WidePlaces > &&
+  std::is_same_v< typename SizingOf< P >::type , PowerOfTwoSize >;
 
 }  // end( namespace detail )
 
@@ -269,6 +319,10 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  /// whether a place is a word of 8 bytes [see `IndexPlaces`]
  static constexpr bool kIndex = ! std::is_same_v< L , WidePlaces >;
 
+ /// whether the places are as many as the objects need [see `ExactSize`]
+ static constexpr bool kExact =
+   std::is_same_v< typename detail::SizingOf< Policy >::type , ExactSize >;
+
 /*--------------------------------------------------------------------------*/
  public:
  /// an insertion of an object, its pointer the handle and its hash the
@@ -281,14 +335,13 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  using Subject = typename Policy::template bind< modifications ,
 						 PointerTable >;
 
- /// a table of at least `capacity` places, a power of 2, at least 16, the
- /// static observers `o...`
+ /// a table of at least `capacity` places, at least 16, a power of 2 but
+ /// with `ExactSize`, the static observers `o...`
  template< class... O >
   requires( ! kIndex )
  explicit PointerTable( std::size_t capacity = 16 , Eq eq = Eq() ,
 			const A & alloc = A() , O &... o )
-     : f_S( std::bit_ceil( capacity < 16 ? std::size_t( 16 ) : capacity ) ,
-	    SA( alloc ) ) ,
+     : f_S( sized( capacity ) , SA( alloc ) ) ,
        f_eq( std::move( eq ) ) , f_sub( o... ) {
   f_mask = f_S.size() - 1;
   f_bits = std::countr_zero( f_S.size() );
@@ -299,8 +352,7 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
   requires( kIndex )
  PointerTable( std::size_t capacity , Eq eq , const A & alloc , L places ,
 	       O &... o )
-     : f_S( std::bit_ceil( capacity < 16 ? std::size_t( 16 ) : capacity ) ,
-	    SA( alloc ) ) ,
+     : f_S( sized( capacity ) , SA( alloc ) ) ,
        f_eq( std::move( eq ) ) , f_L( places ) , f_sub( o... ) {
   ADS_PRE( f_L.store != nullptr );
   f_mask = f_S.size() - 1;
@@ -328,13 +380,18 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  void reserve( std::size_t n );
 
  /// the places that \f$ n \f$ objects need with no growth: the least
- /// power of 2, at least 16, above \f$ 10 n / 7 \f$, so that a table
- /// built with it, or reserved for \f$ n \f$, takes them all
+ /// power of 2, at least 16, above \f$ 10 n / 7 \f$, or with `ExactSize`
+ /// \f$ \max\{ 16 , \lceil 10 n / 7 \rceil \} \f$, so that a table built
+ /// with it, or reserved for \f$ n \f$, takes them all
  [[nodiscard]] static constexpr std::size_t slotsFor( std::size_t n ) {
-  std::size_t m = 16;
-  while( n * 10 > m * 7 )
-   m *= 2;
-  return( m );
+  if constexpr( kExact )
+   return( std::max( std::size_t( 16 ) , ( n * 10 + 6 ) / 7 ) );
+  else {
+   std::size_t m = 16;
+   while( n * 10 > m * 7 )
+    m *= 2;
+   return( m );
+   }
   }
 
  /// the object of the key, whose hash is `hash`, and false; if there is
@@ -520,13 +577,31 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  /// the first place of the bits \f$ b \f$ of a hash [see `bits()`]
  [[nodiscard]] std::size_t place( std::uint64_t b ) const;
 
- /// \f$ m \f$ empty places, a power of 2
+ /// the place after \f$ i \f$, the first one after the last
+ [[nodiscard]] std::size_t next( std::size_t i ) const {
+  if constexpr( kExact )
+   return( i == f_mask ? 0 : i + 1 );
+  else
+   return( ( i + 1 ) & f_mask );
+  }
+
+ /// the places of a table built with `capacity`: at least 16, a power of 2
+ /// but with `ExactSize`
+ [[nodiscard]] static std::size_t sized( std::size_t capacity ) {
+  const std::size_t m = std::max( std::size_t( 16 ) , capacity );
+  if constexpr( kExact )
+   return( m );
+  else
+   return( std::bit_ceil( m ) );
+  }
+
+ /// \f$ m \f$ empty places, a power of 2 but with `ExactSize`
  void reset( std::size_t m );
 
  /// the places of `old` moved into the places, which are empty
  void move( const std::vector< Slot , SA > & old );
 
- /// twice the places
+ /// twice the places, or half as many more with `ExactSize`
  void grow( void );
 
  /// the object of the key is reached from the first place of `hash` with no
@@ -536,7 +611,7 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
 
  std::vector< Slot , SA > f_S;  ///< the places
  std::size_t f_mask = 0;       ///< places - 1
- int f_bits = 0;               ///< log2 of the places
+ int f_bits = 0;               ///< log2 of the places, if a power of 2
  std::size_t f_size = 0;       ///< the number of objects
  Eq f_eq;                      ///< the equality of a key and an object
  ADS_NO_UNIQUE_ADDRESS L f_L;  ///< the store, with `IndexPlaces`

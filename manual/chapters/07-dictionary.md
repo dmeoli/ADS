@@ -2058,6 +2058,24 @@ table built with them or reserved by `reserve( n )` never grows on the way;
 `bytes()` gives the memory of the places, and `capacity()`, `size()`, `clear()`
 and `forEach()` have their usual meaning.
 
+A power of 2 of places leaves the load anywhere from $7 / 20$ to $7 / 10$, and
+a doubling holds the old places and the new ones at once, i.e., three times
+the places before it, which may exceed the memory left to a search long before
+its objects do. With the policy `WithPlaces< L , P , ExactSize >` (the third
+parameter is `PowerOfTwoSize` by default, the behavior above), the places are
+as many as the objects need: `slotsFor( n )` is $\max\{ 16 , \lceil 10 n / 7
+\rceil \}$, so that a table built with it holds $n$ objects at the load $7 /
+10$, and a table past the load grows by half its places, holding $5 m / 2$
+places at once instead of $3 m$. The first place of a hash is then $\lfloor t
+m / 2^{32} \rfloor$ for $m$ places, $t$ being the top 32 bits of the product
+of the bits kept by a place by $\lfloor 2^{64} / \phi \rfloor$, i.e., the
+reduction by a product in place of a modulo ([Lemire
+2019](Z-bibliography.md#ref-lemire2019)), which for $m = 2^b$, $b \le 32$, is
+the place of `fibonacciPlace()`; past the last place the inspection goes back
+to the first one by a comparison instead of a mask. The price is a product
+instead of a shift for each first place, and twice the moves of the places by
+the growths (test `engineered.pointer-table-exact`).
+
 ![Figure 7.11. A `PointerTable` of 8 places, each with a hash and a pointer to its object: `find_or_insert` of a key with the hash `4B` starts at the place 5 given by `fibonacciPlace()`, passes the places 5, 6, 7 and 0, whose hashes differ (in violet), and puts the object that `make()` returns in the empty place 1 (in orange).](../figures/dictionary-pointer.svg){#fig-7-11}
 
 <span id="alg-7-11"></span>**Algorithm 7.11.** The search with insertion
@@ -5254,8 +5272,9 @@ chapter, and the others by the lemmas and the code cited.
     positions. Test: `hashing.dense-hash-map`.
 31. Realize the closed list of a search as a table of pointers with their
     hashes, presized by `slotsFor()`, on hashes biased in their low bits.
-    Tests: `engineered.pointer-table` and
-    `engineered_search.pointer-table-presize`.
+    Tests: `engineered.pointer-table`,
+    `engineered_search.pointer-table-presize` and
+    `engineered.pointer-table-exact`.
 32. Renumber the positions of an index after the erasure of some of them, in
     one pass over the table. Tests: `engineered_sparse.position-index` and
     `engineered_sparse.position-index-renumber`.

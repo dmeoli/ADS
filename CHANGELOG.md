@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `PointerTable` with places as many as its objects need: the policy
+  `WithPlaces< L , P , ExactSize >` (the third parameter, `PowerOfTwoSize` by
+  default, keeps the power of 2) gives `slotsFor( n )` =
+  max(16, ceil(10 n / 7)) places, so that a table built with it holds n
+  objects at the load 7 / 10, grows by half its places past the load instead
+  of doubling (5 m / 2 places held at once by a growth instead of 3 m), and
+  takes the first place of a hash by the reduction of Lemire (2019) of the
+  top 32 bits of its Fibonacci product, the place of `fibonacciPlace()` on a
+  power of 2 of places; on the places of 16 and of 8 bytes, never on those
+  of Boost. Section 7.6 of the manual describes it, the test
+  `engineered.pointer-table-exact` checks it
 - the cells of `bench/modifications.cpp` time an emission through a relay at
   the depths three and four as well (`Relay depth 3 Static 1`, `Relay depth 4
   Static 1`, on a chain of blocks of any depth that replaces the one of depth
@@ -1132,6 +1143,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the cells of `BucketQueue` lie in blocks of 2^16 instead of one vector:
+  the first block grows as a vector up to that size and the others are
+  allocated whole, so that a growth past the first block copies no cell and
+  never holds the old cells next to the new ones (up to three times the
+  cells at once with a vector that doubles), at the price of a load of the
+  address of the block at each access to a cell; the order of the items,
+  the interface and `cellBytes()` stay as they were. Section 9.9 of the
+  manual says it, the test `heaps.bucket-queue-blocks` checks it
 - section 25.5 of the manual says how several independent jobs share one
   pool: under `bulk()` the threads of a job that ends move by themselves to
   the jobs still open, while a pool holds one run at a time, so that jobs

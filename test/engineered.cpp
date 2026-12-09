@@ -738,6 +738,99 @@ struct NodeStore
   }
  };
 
+// the places of PointerTable as many as the objects need (ExactSize):
+// slotsFor() at the edges of the load factor and the least such number, a
+// table built with slotsFor( n ) that takes n objects with no growth at the
+// load 7 / 10, the growth by half from 16 places, the places of 16 and of
+// 8 bytes against std::unordered_map with the hashes of a mix and with
+// hashes whose low 40 bits are all 0, reserve(), a move and clear(); on a
+// power of 2 of places the same places as the default table
+ADS_TEST( "pointer-table-exact" )
+{
+ using Wide = PointerTable< Node , StateEqual , std::allocator< std::byte > ,
+			    WithPlaces< WidePlaces , NoObservers ,
+					ExactSize > >;
+ using Index = PointerTable< Node , StateEqual , std::allocator< std::byte > ,
+			     WithPlaces< IndexPlaces< NodeStore > ,
+					 NoObservers , ExactSize > >;
+ static_assert( Wide::slotsFor( 0 ) == 16 && Wide::slotsFor( 11 ) == 16 );
+ static_assert( Wide::slotsFor( 12 ) == 18 && Index::slotsFor( 700 ) == 1000 );
+ for( std::size_t n = 1 ; n < 1000000 ; n = n * 3 + 1 ) {
+  const std::size_t m = Wide::slotsFor( n );
+  CHECK( ( n * 10 <= m * 7 ) &&
+	 ( ( m == 16 ) || ( n * 10 > ( m - 1 ) * 7 ) ) );  // the least
+  }
+ Arena< Node > N;
+ for( std::size_t n : { std::size_t( 12 ) , std::size_t( 700 ) ,
+			std::size_t( 5001 ) } ) {
+  Wide A( Wide::slotsFor( n ) );
+  const std::size_t c = A.capacity();
+  for( std::uint64_t s = 0 ; s < n ; ++s )
+   A.find_or_insert( s , splitmix64( s ) ,
+		     [ & ]( void ) { return( N.make( Node{ s , 0 } ) ); } );
+  CHECK( A.capacity() == c && c == Wide::slotsFor( n ) && A.size() == n );
+  }
+ {  // the growth by half: 16, 24, 36, 54 places
+  Wide G;
+  std::vector< std::size_t > seen{ G.capacity() };
+  for( std::uint64_t s = 0 ; s < 30 ; ++s ) {
+   G.find_or_insert( s , splitmix64( s ) ,
+		     [ & ]( void ) { return( N.make( Node{ s , 0 } ) ); } );
+   if( G.capacity() != seen.back() )
+    seen.push_back( G.capacity() );
+   }
+  CHECK( seen == ( std::vector< std::size_t >{ 16 , 24 , 36 , 54 } ) );
+  }
+ for( int kind = 0 ; kind < 2 ; ++kind ) {
+  NodeStore S;
+  Wide W;
+  Index T( 16 , StateEqual() , std::allocator< std::byte >() ,
+	   IndexPlaces< NodeStore >{ &S } );
+  std::unordered_map< std::uint64_t , Node * > R;
+  std::mt19937 gen( 19 + kind );
+  for( int op = 0 ; op < 20000 ; ++op ) {
+   const std::uint64_t s = gen() % 6000;
+   const std::uint64_t h = kind ? s << 40 : splitmix64( s );
+   T.prefetch( h );
+   const auto [ p , fresh ] =
+     T.find_or_insert( s , h , [ & ]( void ) { return( S.make( s ) ); } );
+   const auto [ q , wfresh ] = W.find_or_insert(
+     s , h , [ & ]( void ) { return( N.make( Node{ s , 0 } ) ); } );
+   const auto it = R.find( s );
+   CHECK( fresh == ( it == R.end() ) && wfresh == fresh );
+   if( fresh )
+    R[ s ] = p;
+   else
+    CHECK( it->second == p );
+   CHECK( T.find( s , h ) == p && p->state == s && W.find( s , h ) == q );
+   }
+  CHECK( T.size() == R.size() && W.size() == R.size() );
+  CHECK( T.size() * 10 <= T.capacity() * 7 &&
+	 T.capacity() == W.capacity() && T.bytes() == 8 * T.capacity() );
+  Index M( std::move( T ) );
+  M.reserve( 4 * R.size() );
+  CHECK( M.capacity() == Index::slotsFor( 4 * R.size() ) );
+  for( const auto & [ s , p ] : R )
+   CHECK( M.find( s , kind ? s << 40 : splitmix64( s ) ) == p );
+  M.clear();
+  CHECK( M.size() == 0 &&
+	 M.find( std::uint64_t( 1 ) , splitmix64( 1 ) ) == nullptr );
+  }
+ {  // 1024 places: those of fibonacciPlace(), as in the default table
+  Wide E( 1024 );
+  PointerTable< Node > D( 1024 );
+  for( std::uint64_t s = 0 ; s < 700 ; ++s ) {
+   Node * p = N.make( Node{ s , 0 } );
+   E.find_or_insert( s , splitmix64( s ) , [ & ]( void ) { return( p ); } );
+   D.find_or_insert( s , splitmix64( s ) , [ & ]( void ) { return( p ); } );
+   }
+  // the places of ADS, not those of Boost [see PointerTable.h]
+  CHECK( E.capacity() == 1024 && E.size() == 700 );
+  CHECK( ADS_POINTERTABLE_BOOST ||
+	 std::equal( E.begin() , E.end() , D.begin() , D.end() ) );
+  }
+ }
+
 // the options of PointerTable against std::unordered_map: the places of 8
 // bytes on a store, with the hashes of a mix and with hashes whose low 40
 // bits are all 0, the growth as for the places of 16 bytes, the moves, the

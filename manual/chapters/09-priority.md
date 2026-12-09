@@ -1818,10 +1818,15 @@ nodes come in small batches. A binary heap per layer would cost
 $O( \log m )$ per operation, more than the dense lists on a layer of many
 items, and would lose the order of the lists, which the view walks (the
 layers by increasing $f$, then the lists by decreasing $g$, each from its
-last item). The items lie in one vector of cells (the `Cell`, with the
-index of the next cell of its list). Freed by the pops, the cells form a
+last item). The items lie in cells (the `Cell`, with the index of the next
+cell of its list), kept in blocks of $2^{16}$; the first block grows as a
+vector up to that size, and the others are allocated whole, so that a full
+block never moves and a growth past the first block copies no cell, where a
+vector that doubles holds the old cells and the new ones at once. The price
+is a load of the address of the block at each access to a cell. Freed by the
+pops, the cells form a
 list that the pushes take first, and no operation calls the allocator once
-the vector has grown to the largest size of the queue; the vectors of runs
+the cells have grown to the largest size of the queue; the vectors of runs
 of the layers that empty are kept for the next layers that need one. The
 memory is
 
@@ -1836,27 +1841,27 @@ the keys of the top, `topEntry()` returns the top with both keys as a
 `TopEntry`, whose item is a reference into the queue valid up to its next
 change, and `popEntry()` removes the top and returns it with both keys as
 an `Entry`; both find the top once instead of three times (tests
-`engineered.bucket-queue`, `engineered.bucket-queue-sparse` and
-`heaps.bucket-queue-cells`).
+`engineered.bucket-queue`, `engineered.bucket-queue-sparse`,
+`heaps.bucket-queue-cells` and `heaps.bucket-queue-blocks`).
 
 A cell holds the item and the index of 32 bits of the next cell, in
 `cellBytes()` bytes. These are 8 for an item of 4 bytes (e.g., the index of a
 node in an arena, cf. [§5.4](05-memory.md#sec-5-4)), and 16 for a pointer on a
 machine of 64 bits, where the alignment of the pointer pads the index.
-`bytes()` is the memory of the queue, i.e., the vectors of the cells, of the
-layers, of their dense heads and of the runs at their capacity, in $O( F + L )$
-time, which a search adds to its count of the memory per node. We give the
-queue a prefetch too. `prefetch( d )` issues the prefetch of the first $d$
-items of the list of `top()`, i.e., of the next items of `pop()` as long as
-that list lasts. It asks for the objects that they point to when `T` is a
-pointer, and for their cells otherwise, while `prefetch( d , f )` calls `f` on
-those items, for the caller to prefetch what an item refers to (e.g., `at( i )`
-of the arena of the nodes). A search calls it after a pop, and the node of the
-next top, which the test of a stale entry reads at the next pop, is then on its
-way from the memory during the expansion. Both forms move the lazy bounds of
-the scans as `top()` does, and are otherwise reads of the queue; hence the
-costs of [Lemma 9.17](09-priority.md#lem-9-17) hold with each call counted as a
-`top()` plus $O( d )$ (test `heaps.bucket-queue-prefetch`).
+`bytes()` is the memory of the queue, i.e., the blocks of the cells and the
+vectors of the layers, of their dense heads and of the runs at their capacity,
+in $O( F + L )$ time, which a search adds to its count of the memory per node.
+We give the queue a prefetch too. `prefetch( d )` issues the prefetch of the
+first $d$ items of the list of `top()`, i.e., of the next items of `pop()` as
+long as that list lasts. It asks for the objects that they point to when `T` is
+a pointer, and for their cells otherwise, while `prefetch( d , f )` calls `f`
+on those items, for the caller to prefetch what an item refers to (e.g.,
+`at( i )` of the arena of the nodes). A search calls it after a pop, and the
+node of the next top, which the test of a stale entry reads at the next pop, is
+then on its way from the memory during the expansion. Both forms move the lazy
+bounds of the scans as `top()` does, and are otherwise reads of the queue;
+hence the costs of [Lemma 9.17](09-priority.md#lem-9-17) hold with each call
+counted as a `top()` plus $O( d )$ (test `heaps.bucket-queue-prefetch`).
 
 The outer level adds the scan for the least $f$, which a bound of the same
 kind covers. Let $\varphi$ be the least $f$ known to the queue: a push sets

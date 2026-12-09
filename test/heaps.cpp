@@ -113,6 +113,42 @@ ADS_TEST( "bucket-queue-cells" )
  CHECK( Q.pop() == "b" && Q.empty() );
  }
 
+// the cells of the bucket queue in more than one block of 2^16: three
+// blocks and more pushed and popped against a set, interleaved, the cells
+// freed and taken again across the blocks, a copy and a move of a queue of
+// several blocks that pop the same items, bytes() at least the cells, and
+// clear() that frees them all
+ADS_TEST( "bucket-queue-blocks" )
+{
+ using Q = BucketQueue< std::uint32_t >;
+ const std::uint32_t n = test::scaled< std::uint32_t >( 3 * 65536 + 5 ,
+							   65536 + 9 );
+ Q q;
+ std::set< std::tuple< int , int , std::uint32_t > > R;
+ std::mt19937 g( 23 );
+ for( std::uint32_t x = 0 ; x < n ; ++x ) {
+  const int f = int( g() % 40 ) , h = int( g() % 300 );
+  q.push( x , f , h );
+  R.emplace( f , -h , ~x );
+  if( g() % 4 == 0 ) {  // a cell freed, taken by a later push
+   CHECK( q.pop() == ~std::get< 2 >( *R.begin() ) );
+   R.erase( R.begin() );
+   }
+  }
+ CHECK( q.size() == R.size() && R.size() > 2 * 65536 );
+ CHECK( q.bytes() >= q.size() * Q::cellBytes() );
+ Q c( q );
+ Q m( std::move( c ) );
+ for( const auto & e : R ) {
+  const std::uint32_t x = ~std::get< 2 >( e );
+  CHECK( q.pop() == x && m.pop() == x );
+  }
+ CHECK( q.empty() && m.empty() );
+ q.push( 1 , 0 , 0 );
+ q.clear();
+ CHECK( q.empty() && q.bytes() == 0 );
+ }
+
 // the limits of the 32 bits of the bucket queue: a second key past
 // 2^32 - 2 refused when a layer turns dense with it and when it comes into
 // a dense layer, the items left as they were, with both policies of ties

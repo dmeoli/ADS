@@ -99,7 +99,7 @@ void PointerTable< T , Eq , A ,
   if( full( s ) ) {
    std::size_t i = place( bitsOf( s ) );
    while( full( f_S[ i ] ) )
-    i = ( i + 1 ) & f_mask;
+    i = next( i );
    f_S[ i ] = s;
    }
  }
@@ -137,7 +137,7 @@ PointerTable< T , Eq , A , P >::find_or_insert( const K & key ,
   reset( 16 );
  const std::uint64_t b = bits( hash );
  std::size_t i = place( b );
- for( ; full( f_S[ i ] ) ; i = ( i + 1 ) & f_mask )
+ for( ; full( f_S[ i ] ) ; i = next( i ) )
   if( ( bitsOf( f_S[ i ] ) == b ) && f_eq( object( f_S[ i ] ) , key ) )
    return( std::pair( object( f_S[ i ] ) , false ) );
  T * p = make();
@@ -158,7 +158,7 @@ std::pair< T * , bool > PointerTable< T , Eq , A , P >::findOrInsertPlain(
   reset( 16 );
  const std::uint64_t b = bits( hash );
  std::size_t i = place( b );
- for( ; full( f_S[ i ] ) ; i = ( i + 1 ) & f_mask )
+ for( ; full( f_S[ i ] ) ; i = next( i ) )
   if( ( bitsOf( f_S[ i ] ) == b ) && f_eq( object( f_S[ i ] ) , key ) )
    return( std::pair( object( f_S[ i ] ) , false ) );
  T * p = make();
@@ -178,7 +178,7 @@ T * PointerTable< T , Eq , A , P >::find( const K & key ,
  if( f_size == 0 )  // also moved from
   return( nullptr );
  const std::uint64_t b = bits( hash );
- for( std::size_t i = place( b ) ; full( f_S[ i ] ) ; i = ( i + 1 ) & f_mask )
+ for( std::size_t i = place( b ) ; full( f_S[ i ] ) ; i = next( i ) )
   if( ( bitsOf( f_S[ i ] ) == b ) && f_eq( object( f_S[ i ] ) , key ) )
    return( object( f_S[ i ] ) );
  return( nullptr );
@@ -233,14 +233,22 @@ auto PointerTable< T , Eq , A , P >::end( void ) const -> const_iterator
 template< class T , class Eq , class A , class P >
 std::size_t PointerTable< T , Eq , A , P >::place( std::uint64_t b ) const
 {
- return( std::size_t( fibonacciPlace( b , f_bits ) ) );
+ if constexpr( kExact ) {  // floor( t m / 2^32 ), t < 2^32
+  const std::uint64_t t = fibonacciPlace( b , 32 ) , m = f_mask + 1;
+  if( ( m >> 32 ) != 0 ) [[unlikely]]
+   return( std::size_t( t * ( m >> 32 ) +
+			( ( t * ( m & 0xFFFFFFFFU ) ) >> 32 ) ) );
+  return( std::size_t( ( t * m ) >> 32 ) );
+  }
+ else
+  return( std::size_t( fibonacciPlace( b , f_bits ) ) );
  }
 
 template< class T , class Eq , class A , class P >
 void PointerTable< T , Eq , A , P >::grow( void )
 {
  std::vector< Slot , SA > old( std::move( f_S ) );
- reset( 2 * old.size() );
+ reset( kExact ? old.size() + old.size() / 2 : 2 * old.size() );
  move( old );
  }
 
@@ -252,7 +260,7 @@ bool PointerTable< T , Eq , A , P >::reached( const K & key ,
  if( f_S.empty() )
   return( false );
  const std::uint64_t b = bits( hash );
- for( std::size_t i = place( b ) ; full( f_S[ i ] ) ; i = ( i + 1 ) & f_mask )
+ for( std::size_t i = place( b ) ; full( f_S[ i ] ) ; i = next( i ) )
   if( ( bitsOf( f_S[ i ] ) == b ) && f_eq( object( f_S[ i ] ) , key ) )
    return( true );
  return( false );

@@ -49,10 +49,16 @@
  * \f$ O( n + F + \sum_f H_f + R L ) \f$ words, are in the theory of the area
  * (see \ref theory_priority_monotone).
  *
- * The items lie in one vector of cells, each with the index of the next cell
- * of its list, and the cells freed by `pop()` form a list of their own that
+ * The items lie in cells, each with the index of the next cell of its
+ * list, and the cells freed by `pop()` form a list of their own that
  * `push()` takes from first, so that a push or a pop costs no call to the
- * allocator once the vector has grown to the largest size of the queue.
+ * allocator once the cells have grown to the largest size of the queue.
+ * The cells are kept in blocks of \f$ 2^{16} \f$, the first of which grows
+ * as a vector up to that size and the others are allocated whole, so that
+ * a full block never moves: past the first block a growth copies no cell
+ * and holds no second copy of the cells, which a vector that doubles would
+ * hold while it copies them (up to three times the cells at once), at the
+ * price of a load of the address of the block at each access to a cell.
  * There is no decrease-key: as in the lazy deletion of A*, an item whose key
  * improves is pushed again, and the caller skips the stale copies when they
  * come out.
@@ -418,6 +424,48 @@ class BucketQueue
   Index next;
   };
 
+ /// the cells, in blocks of \f$ 2^{16} \f$ that never move once full [see
+ /// the file]
+ class Cells
+ {
+  public:
+  /// the cell \f$ i \f$
+  Cell & operator[]( std::size_t i ) {
+   return( f_b[ i >> B ][ i & ( N - 1 ) ] );
+   }
+  /// the cell \f$ i \f$, constant
+  const Cell & operator[]( std::size_t i ) const {
+   return( f_b[ i >> B ][ i & ( N - 1 ) ] );
+   }
+  /// the number of cells
+  std::size_t size( void ) const {
+   return( f_b.empty() ? 0 : ( ( f_b.size() - 1 ) << B ) + f_b.back().size() );
+   }
+  /// the cells that the blocks hold room for
+  std::size_t capacity( void ) const {
+   std::size_t c = 0;
+   for( const std::vector< Cell > & b : f_b )
+    c += b.capacity();
+   return( c );
+   }
+  /// the cell \f$ c \f$ appended; a block but the first is allocated
+  /// whole, so that it never moves
+  void push_back( const Cell & c ) {
+   if( f_b.empty() || ( f_b.back().size() == N ) ) {
+    std::vector< Cell > b;
+    if( ! f_b.empty() )
+     b.reserve( N );
+    f_b.push_back( std::move( b ) );
+    }
+   f_b.back().push_back( c );
+   }
+
+  private:
+  static constexpr unsigned B = 16;                        ///< log2 of N
+  static constexpr std::size_t N = std::size_t( 1 ) << B;  ///< a block
+  std::vector< std::vector< Cell > > f_b;  ///< the blocks
+  };
+
  /// a sparse list: its g and its head
  struct Run
  {
@@ -616,7 +664,7 @@ class BucketQueue
  [[nodiscard]] bool ordered( const Layer & l ) const;
 
  std::vector< Layer > f_layers;    ///< a layer per f
- std::vector< Cell > f_cells;      ///< the cells of the items
+ Cells f_cells;                    ///< the cells of the items
  Index f_free = NIL;               ///< the cells freed, the last first
  std::size_t f_minF = 0;           ///< no layer below it has items
  std::size_t f_size = 0;           ///< the number of items
