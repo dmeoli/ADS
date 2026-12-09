@@ -741,7 +741,7 @@ struct NodeStore
 // the places of PointerTable as many as the objects need (ExactSize):
 // slotsFor() at the edges of the load factor and the least such number, a
 // table built with slotsFor( n ) that takes n objects with no growth at the
-// load 7 / 10, the growth by half from 16 places, the places of 16 and of
+// load 7 / 10, the growths to powers of 2, the places of 16 and of
 // 8 bytes against std::unordered_map with the hashes of a mix and with
 // hashes whose low 40 bits are all 0, reserve(), a move and clear(); on a
 // power of 2 of places the same places as the default table
@@ -770,16 +770,18 @@ ADS_TEST( "pointer-table-exact" )
 		     [ & ]( void ) { return( N.make( Node{ s , 0 } ) ); } );
   CHECK( A.capacity() == c && c == Wide::slotsFor( n ) && A.size() == n );
   }
- {  // the growth by half: 16, 24, 36, 54 places
-  Wide G;
+ for( std::size_t c : { std::size_t( 24 ) , std::size_t( 16 ) } ) {
+  // the growths: from 24 places to 64 and 128, from 16 to 32, 64 and 128
+  Wide G( c );
   std::vector< std::size_t > seen{ G.capacity() };
-  for( std::uint64_t s = 0 ; s < 30 ; ++s ) {
+  for( std::uint64_t s = 0 ; s < 60 ; ++s ) {
    G.find_or_insert( s , splitmix64( s ) ,
 		     [ & ]( void ) { return( N.make( Node{ s , 0 } ) ); } );
    if( G.capacity() != seen.back() )
     seen.push_back( G.capacity() );
    }
-  CHECK( seen == ( std::vector< std::size_t >{ 16 , 24 , 36 , 54 } ) );
+  CHECK( seen == ( c == 24 ? std::vector< std::size_t >{ 24 , 64 , 128 }
+		 : std::vector< std::size_t >{ 16 , 32 , 64 , 128 } ) );
   }
  for( int kind = 0 ; kind < 2 ; ++kind ) {
   NodeStore S;

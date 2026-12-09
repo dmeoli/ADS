@@ -12,13 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PointerTable` with places as many as its objects need: the policy
   `WithPlaces< L , P , ExactSize >` (the third parameter, `PowerOfTwoSize` by
   default, keeps the power of 2) gives `slotsFor( n )` =
-  max(16, ceil(10 n / 7)) places, so that a table built with it holds n
-  objects at the load 7 / 10, grows by half its places past the load instead
-  of doubling (5 m / 2 places held at once by a growth instead of 3 m), and
-  takes the first place of a hash by the reduction of Lemire (2019) of the
-  top 32 bits of its Fibonacci product, the place of `fibonacciPlace()` on a
-  power of 2 of places; on the places of 16 and of 8 bytes, never on those
-  of Boost. Section 7.6 of the manual describes it, the test
+  max(16, ceil(10 n / 7)) places, so that a table built or reserved with it
+  holds n objects at the load 7 / 10, and takes the first place of a hash
+  by the reduction of Lemire (2019) of the top 32 bits of its Fibonacci
+  product; past the load the table grows to the least power of 2 at least
+  3 / 2 of its places, after which, as when it is built with a power of 2,
+  it is the table of `PowerOfTwoSize`; on the places of 16 and of 8 bytes,
+  never on those of Boost. Section 7.6 of the manual describes it, the test
   `engineered.pointer-table-exact` checks it
 - the cells of `bench/modifications.cpp` time an emission through a relay at
   the depths three and four as well (`Relay depth 3 Static 1`, `Relay depth 4

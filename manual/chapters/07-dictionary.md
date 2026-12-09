@@ -2063,18 +2063,25 @@ a doubling holds the old places and the new ones at once, i.e., three times
 the places before it, which may exceed the memory left to a search long before
 its objects do. With the policy `WithPlaces< L , P , ExactSize >` (the third
 parameter is `PowerOfTwoSize` by default, the behavior above), the places are
-as many as the objects need: `slotsFor( n )` is $\max\{ 16 , \lceil 10 n / 7
-\rceil \}$, so that a table built with it holds $n$ objects at the load $7 /
-10$, and a table past the load grows by half its places, holding $5 m / 2$
-places at once instead of $3 m$. The first place of a hash is then $\lfloor t
-m / 2^{32} \rfloor$ for $m$ places, $t$ being the top 32 bits of the product
-of the bits kept by a place by $\lfloor 2^{64} / \phi \rfloor$, i.e., the
-reduction by a product in place of a modulo ([Lemire
-2019](Z-bibliography.md#ref-lemire2019)), which for $m = 2^b$, $b \le 32$, is
-the place of `fibonacciPlace()`; past the last place the inspection goes back
-to the first one by a comparison instead of a mask. The price is a product
-instead of a shift for each first place, and twice the moves of the places by
-the growths (test `engineered.pointer-table-exact`).
+as many as the objects need when the table is built or reserved:
+`slotsFor( n )` is $\max\{ 16 , \lceil 10 n / 7 \rceil \}$, so that a table
+built with it holds $n$ objects at the load $7 / 10$, against a load anywhere
+from $7 / 20$ to $7 / 10$ with a power of 2. The first place of a hash is then
+$\lfloor t m / 2^{32} \rfloor$ for $m$ places, $t$ being the top 32 bits of
+the product of the bits kept by a place by $\lfloor 2^{64} / \phi \rfloor$,
+i.e., the reduction by a product in place of a modulo ([Lemire
+2019](Z-bibliography.md#ref-lemire2019)), and past the last place the
+inspection goes back to the first one by a comparison instead of a mask. A
+table past the load grows to the least power of 2 at least $3 / 2$ of its
+places, and from then on, as when it is built with a power of 2 of places, it
+is the table of `PowerOfTwoSize`, with the same places and the same growths.
+The option is thus meant for a user that knows how many objects it will
+insert, and costs a product instead of a shift for each first place until
+the first growth (test `engineered.pointer-table-exact`). A growth by half its
+places, which holds $5 m / 2$ places at once instead of the $3 m$ of a
+doubling, was measured on the searches of A$^*$ with no such gain: the growths
+come at other numbers of objects, and a late one may take more memory than an
+earlier doubling.
 
 ![Figure 7.11. A `PointerTable` of 8 places, each with a hash and a pointer to its object: `find_or_insert` of a key with the hash `4B` starts at the place 5 given by `fibonacciPlace()`, passes the places 5, 6, 7 and 0, whose hashes differ (in violet), and puts the object that `make()` returns in the empty place 1 (in orange).](../figures/dictionary-pointer.svg){#fig-7-11}
 

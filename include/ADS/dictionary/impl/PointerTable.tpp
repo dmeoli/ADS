@@ -235,6 +235,8 @@ std::size_t PointerTable< T , Eq , A , P >::place( std::uint64_t b ) const
 {
  if constexpr( kExact ) {  // floor( t m / 2^32 ), t < 2^32
   const std::uint64_t t = fibonacciPlace( b , 32 ) , m = f_mask + 1;
+  if( ( m & f_mask ) == 0 )  // a power of 2, as with PowerOfTwoSize
+   return( std::size_t( fibonacciPlace( b , f_bits ) ) );
   if( ( m >> 32 ) != 0 ) [[unlikely]]
    return( std::size_t( t * ( m >> 32 ) +
 			( ( t * ( m & 0xFFFFFFFFU ) ) >> 32 ) ) );
@@ -248,7 +250,10 @@ template< class T , class Eq , class A , class P >
 void PointerTable< T , Eq , A , P >::grow( void )
 {
  std::vector< Slot , SA > old( std::move( f_S ) );
- reset( kExact ? old.size() + old.size() / 2 : 2 * old.size() );
+ // with ExactSize, the least power of 2 at least 3 / 2 of the places: twice
+ // them if they are a power of 2
+ reset( kExact ? std::bit_ceil( old.size() + old.size() / 2 )
+	       : 2 * old.size() );
  move( old );
  }
 

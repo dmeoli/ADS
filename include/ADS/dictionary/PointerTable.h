@@ -87,21 +87,23 @@
  * access; an empty place is then all 0 bits, the null pointer included,
  * as on every target of ADS. With the policy `WithPlaces< L , P ,
  * ExactSize >` (the third parameter, `PowerOfTwoSize` by default), the
- * places are as many as the objects need instead of a power of 2:
- * `slotsFor( n )` is \f$ \max\{ 16 , \lceil 10 n / 7 \rceil \} \f$, a
- * table past the load factor grows by half its places instead of doubling,
- * and the first place of a hash is \f$ \lfloor t m / 2^{32} \rfloor \f$ for
- * \f$ m \f$ places, \f$ t \f$ being the top 32 bits of the product of the
- * bits that a place keeps by \f$ \lfloor 2^{64} / \phi \rfloor \f$ (the
- * reduction of Lemire, a product in place of a modulo), which for
- * \f$ m = 2^b \f$, \f$ b \le 32 \f$, is the place of `fibonacciPlace()`;
- * past the last place the inspection goes back to the first one by a
- * comparison instead of a mask. A table built with `slotsFor( n )` places
- * then holds \f$ n \f$ objects at the load \f$ 7 / 10 \f$, against a load
- * anywhere from \f$ 7 / 20 \f$ to \f$ 7 / 10 \f$ with a power of 2, and a
- * growth holds \f$ 5 m / 2 \f$ places at once instead of \f$ 3 m \f$, the
- * old places and the new ones; the price is a product instead of a shift
- * for each first place, and twice the moves of the places by the growths.
+ * places of a table built or reserved are as many as the objects need
+ * instead of a power of 2: `slotsFor( n )` is
+ * \f$ \max\{ 16 , \lceil 10 n / 7 \rceil \} \f$, and the first place of a
+ * hash is \f$ \lfloor t m / 2^{32} \rfloor \f$ for \f$ m \f$ places,
+ * \f$ t \f$ being the top 32 bits of the product of the bits that a place
+ * keeps by \f$ \lfloor 2^{64} / \phi \rfloor \f$ (the reduction of
+ * Lemire, a product in place of a modulo), past the last place the
+ * inspection going back to the first one by a comparison instead of a
+ * mask. A table past the load factor grows to the least power of 2 at
+ * least \f$ 3 / 2 \f$ of its places, after which it is the table of
+ * `PowerOfTwoSize`, with the same places and growths: a table built with
+ * a power of 2 of places is the same as with `PowerOfTwoSize`. A table
+ * built with `slotsFor( n )` places then holds \f$ n \f$ objects at the
+ * load \f$ 7 / 10 \f$, against a load anywhere from \f$ 7 / 20 \f$ to
+ * \f$ 7 / 10 \f$ with a power of 2, which is what a user that knows how
+ * many objects it will insert saves; the price is a product instead of a
+ * shift for each first place until the first growth.
  * The places of `IndexPlaces` keep their limit: past \f$ 2^{32} \f$ places
  * the first places no longer cover the table. Each option takes the places
  * of ADS also with `ADS_WITH_BOOST`, and the events are the same on every
@@ -212,8 +214,8 @@ struct IndexPlaces
 struct PowerOfTwoSize
 { };
 
-/// the number of places of `PointerTable` that the objects need, which grows
-/// by half past the load factor [see the file]
+/// the number of places of `PointerTable` that the objects need when it is
+/// built or reserved, a power of 2 after a growth [see the file]
 struct ExactSize
 { };
 
@@ -601,7 +603,8 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  /// the places of `old` moved into the places, which are empty
  void move( const std::vector< Slot , SA > & old );
 
- /// twice the places, or half as many more with `ExactSize`
+ /// twice the places, or with `ExactSize` the least power of 2 at least
+ /// \f$ 3 / 2 \f$ of them
  void grow( void );
 
  /// the object of the key is reached from the first place of `hash` with no
