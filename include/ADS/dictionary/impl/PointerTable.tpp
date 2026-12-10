@@ -70,6 +70,34 @@ void PointerTable< T , Eq , A , P >::clear( void )
  }
 
 template< class T , class Eq , class A , class P >
+void PointerTable< T , Eq , A , P >::clear(
+  std::span< const std::uint64_t > hashes )
+{
+ const std::size_t m = f_S.size();
+ if( hashes.size() != f_size ) {  // not the hashes of the objects
+  clear();
+  return;
+  }
+ for( const std::uint64_t h : hashes ) {
+  // from the first place of h to a full place of its bits, past the empty
+  // places that the objects before may have left
+  const std::uint64_t b = bits( h );
+  std::size_t i = place( b ) , k = 0;
+  for( ; ( k < m ) && ! ( full( f_S[ i ] ) && ( bitsOf( f_S[ i ] ) == b ) ) ;
+       ++k )
+   i = next( i );
+  if( k == m ) {  // not a hash of the table
+   clear();
+   return;
+   }
+  f_S[ i ] = Slot();
+  }
+ f_size = 0;
+ ADS_AUDIT( std::none_of( f_S.begin() , f_S.end() , full ) );
+ tellClearedAudited();
+ }
+
+template< class T , class Eq , class A , class P >
 void PointerTable< T , Eq , A , P >::reserve( std::size_t n )
 {
  const std::size_t m = std::max( slotsFor( n ) , f_S.size() );
@@ -379,6 +407,15 @@ void PointerTable< T , Eq , A , P >::clear( void )
 {
  f_set.clear();
  tellClearedAudited();
+ }
+
+template< class T , class Eq , class A , class P >
+ requires detail::BoostPointerPlaces< A , P >
+void PointerTable< T , Eq , A , P >::clear(
+  std::span< const std::uint64_t > hashes )
+{
+ ( void )hashes;  // Boost has no way to empty a place by its hash
+ clear();
  }
 
 template< class T , class Eq , class A , class P >

@@ -59,6 +59,7 @@
 #include <queue>
 #include <random>
 #include <set>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -831,6 +832,91 @@ ADS_TEST( "pointer-table-exact" )
   CHECK( ADS_POINTERTABLE_BOOST ||
 	 std::equal( E.begin() , E.end() , D.begin() , D.end() ) );
   }
+ }
+
+// clear( hashes ) of PointerTable: on the places of 16 and of 8 bytes, as
+// many as a power of 2 and as the objects need, with hashes of a mix and
+// with hashes shared by several keys, given in an order other than that of
+// the insertions, the places kept and all empty, the table then the same as
+// one emptied by clear() on the same insertions; after a growth; with the
+// hashes not those of the objects, a plain clear()
+ADS_TEST( "pointer-table-clear-hashes" )
+{
+ using Wide = PointerTable< Node , StateEqual , std::allocator< std::byte > ,
+			    WithPlaces< WidePlaces , NoObservers ,
+					ExactSize > >;
+ using Index = PointerTable< Node , StateEqual ,
+			     ZeroPageAllocator< std::byte > ,
+			     WithPlaces< IndexPlaces< NodeStore > ,
+					 NoObservers , ExactSize > >;
+ const auto check = [ & ]( auto make_table , auto & mk ) {
+  for( int kind = 0 ; kind < 2 ; ++kind )
+   for( std::size_t n : { std::size_t( 1 ) , std::size_t( 9 ) ,
+			  std::size_t( 40 ) , std::size_t( 300 ) } ) {
+    auto T = make_table();
+    const std::size_t c = T.capacity();
+    std::vector< std::uint64_t > hs;
+    std::mt19937 gen( 7 + unsigned( n ) + 100 * unsigned( kind ) );
+    for( int round = 0 ; round < 3 ; ++round ) {
+     hs.clear();
+     for( std::uint64_t s = 0 ; s < n ; ++s ) {
+      const std::uint64_t k = s + 1000 * std::uint64_t( round );
+      // with kind 1, the keys in groups of 4 of the same hash
+      const std::uint64_t h = splitmix64( kind ? k / 4 : k );
+      if( T.find_or_insert( k , h , [ & ]( void ) { return( mk( k ) ); } )
+	  .second )
+       hs.push_back( h );
+      }
+     CHECK( T.size() == n && hs.size() == n );
+     const std::size_t m = T.capacity();
+     CHECK( ( m == c ) == ( n * 10 <= c * 7 ) );
+     auto U = T;  // the same places, emptied by clear()
+     U.clear();
+     std::shuffle( hs.begin() , hs.end() , gen );
+     T.clear( std::span< const std::uint64_t >( hs ) );
+     CHECK( T.size() == 0 && T.capacity() == m && T.begin() == T.end() );
+     for( std::uint64_t s = 0 ; s < n ; ++s ) {
+      const std::uint64_t k = s + 1000 * std::uint64_t( round );
+      CHECK( T.find( k , splitmix64( kind ? k / 4 : k ) ) == nullptr );
+      }
+     // the same insertions into both: the same places
+     for( std::uint64_t s = 0 ; s < n / 2 ; ++s ) {
+      const std::uint64_t k = s + 500 + 1000 * std::uint64_t( round );
+      Node * p = mk( k );
+      const std::uint64_t h = splitmix64( kind ? k / 4 : k );
+      T.find_or_insert( k , h , [ & ]( void ) { return( p ); } );
+      U.find_or_insert( k , h , [ & ]( void ) { return( p ); } );
+      }
+     CHECK( std::equal( T.begin() , T.end() , U.begin() , U.end() ) );
+     hs.clear();
+     for( std::uint64_t s = 0 ; s < n / 2 ; ++s ) {
+      const std::uint64_t k = s + 500 + 1000 * std::uint64_t( round );
+      hs.push_back( splitmix64( kind ? k / 4 : k ) );
+      }
+     T.clear( std::span< const std::uint64_t >( hs ) );
+     CHECK( T.size() == 0 && T.begin() == T.end() );
+     }
+    // the hashes of other keys: a plain clear()
+    T.find_or_insert( std::uint64_t( 5 ) , splitmix64( 5 ) ,
+		      [ & ]( void ) { return( mk( 5 ) ); } );
+    const std::uint64_t other[] = { splitmix64( 6 ) };
+    T.clear( std::span< const std::uint64_t >( other ) );
+    CHECK( T.size() == 0 && T.begin() == T.end() &&
+	   T.find( std::uint64_t( 5 ) , splitmix64( 5 ) ) == nullptr );
+    }
+  };
+ Arena< Node > N;
+ auto wide = [ & ]( std::uint64_t k ) { return( N.make( Node{ k , 0 } ) ); };
+ check( [ & ]( void ) { return( Wide( Wide::slotsFor( 20 ) ) ); } , wide );
+ check( [ & ]( void ) { return( Wide( 64 ) ); } , wide );
+ check( [ & ]( void ) { return( PointerTable< Node >( 16 ) ); } , wide );
+ NodeStore S;
+ auto index = [ & ]( std::uint64_t k ) { return( S.make( k ) ); };
+ check( [ & ]( void ) {
+  return( Index( Index::slotsFor( 20 ) , StateEqual() ,
+		 ZeroPageAllocator< std::byte >() ,
+		 IndexPlaces< NodeStore >{ &S } ) );
+  } , index );
  }
 
 // the options of PointerTable against std::unordered_map: the places of 8

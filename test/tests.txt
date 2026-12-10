@@ -504,6 +504,7 @@ engineered  flat-hash-table      tabella con byte di controllo a gruppi
 engineered  pointer-table        tabella di puntatori, ispezione lineare
 engineered  pointer-table-options posti di 8 byte e pagine di zeri
 engineered  pointer-table-exact   posti quanti ne servono, crescita di metà
+engineered  pointer-table-clear-hashes clear() dei soli posti degli oggetti
 engineered  open-hash-readers    letture concorrenti di OpenHashTable
 engineered  arena                arena a blocchi
 engineered  arena-iterators      iteratori dell'arena dopo nuovi blocchi

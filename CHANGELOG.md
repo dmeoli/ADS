@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `PointerTable::clear( hashes )`: given the hashes of all the objects, it
+  empties only their places, each found from the first place of its hash
+  (past the empty places that the objects before may leave), so that a table
+  emptied after a few insertions costs them instead of all its places, as a
+  search repeated many times on few states does; with hashes that are not
+  those of the objects, and on the places of Boost, it is `clear()`. Section
+  7.6 of the manual describes it, the test
+  `engineered.pointer-table-clear-hashes` checks it
 - `PointerTable` with places as many as its objects need: the policy
   `WithPlaces< L , P , ExactSize >` (the third parameter, `PowerOfTwoSize` by
   default, keeps the power of 2) gives `slotsFor( n )` =

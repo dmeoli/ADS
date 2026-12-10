@@ -2056,7 +2056,15 @@ come from an allocator, which may give huge pages (cf. [Chapter
 above $10 n / 7$, gives the number of places that $n$ objects take. Hence, a
 table built with them or reserved by `reserve( n )` never grows on the way;
 `bytes()` gives the memory of the places, and `capacity()`, `size()`, `clear()`
-and `forEach()` have their usual meaning.
+and `forEach()` have their usual meaning. Since `clear()` writes all the
+places, `clear( hashes )`, given the hashes of all the objects, empties only
+their places, each found from the first place of its hash: a search that is
+repeated many times on few states, on the same table, pays for its insertions
+instead of for the places. The inspection does not stop at an empty place,
+since an object emptied before may have broken the run of a later one, and two
+objects with the same hash may empty each other's place; each hash empties one
+place of its bits, hence all of them in the end (test
+`engineered.pointer-table-clear-hashes`).
 
 A power of 2 of places leaves the load anywhere from $7 / 20$ to $7 / 10$, and
 a doubling holds the old places and the new ones at once, i.e., three times
@@ -2108,6 +2116,7 @@ class PointerTable
  PointerTable( const PointerTable & ) = default;
  PointerTable( PointerTable && o ) noexcept;
  void clear( void );
+ void clear( std::span< const std::uint64_t > hashes );
  void reserve( std::size_t n );
  static constexpr std::size_t slotsFor( std::size_t n );
  template< class K , class Make >
@@ -5280,8 +5289,9 @@ chapter, and the others by the lemmas and the code cited.
 31. Realize the closed list of a search as a table of pointers with their
     hashes, presized by `slotsFor()`, on hashes biased in their low bits.
     Tests: `engineered.pointer-table`,
-    `engineered_search.pointer-table-presize` and
-    `engineered.pointer-table-exact`.
+    `engineered_search.pointer-table-presize`,
+    `engineered.pointer-table-exact` and
+    `engineered.pointer-table-clear-hashes`.
 32. Renumber the positions of an index after the erasure of some of them, in
     one pass over the table. Tests: `engineered_sparse.position-index` and
     `engineered_sparse.position-index-renumber`.

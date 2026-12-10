@@ -23,7 +23,15 @@
  * The places come from the allocator `A`, which may give, e.g., huge pages
  * [see `HugePageAllocator.h`], and `slotsFor( n )` tells how many places
  * \f$ n \f$ objects take, so that a table built with them, or reserved by
- * `reserve( n )`, never grows on the way.
+ * `reserve( n )`, never grows on the way. `clear()` writes all the places;
+ * `clear( hashes )`, given the hashes of all the objects, empties only
+ * their places, each found from the first place of its hash, so that a
+ * table emptied after a few insertions (a small search repeated many
+ * times) costs those insertions instead of its places. It does not stop
+ * at an empty place, since the places emptied before may break the run of
+ * a later one, and an object whose hash equals that of another may take
+ * its place: each hash empties one place of its bits, and all of them are
+ * emptied in the end.
  *
  * Two keys are equal by `eq( p , key )`, with `p` a pointer of the table;
  * by default `p->state == key`, the canonical node of a state of a search.
@@ -160,6 +168,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -376,6 +385,13 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
 
  /// no object, the places kept; the objects are not touched
  void clear( void );
+
+ /// the same, given the hashes of all the objects, one per object in any
+ /// order: only their places are emptied, each found from the first place
+ /// of its hash, in the time of their inspections instead of that of all
+ /// the places; if they are not as many as the objects, or one of them is
+ /// held by no place, it is `clear()`
+ void clear( std::span< const std::uint64_t > hashes );
 
  /// room for \f$ n \f$ objects with no growth, i.e., at least
  /// `slotsFor( n )` places
@@ -671,6 +687,9 @@ class PointerTable< T , Eq , A , Policy >
 
  /// no object, the places kept; the objects are not touched
  void clear( void );
+
+ /// `clear()`, the hashes of the objects not needed
+ void clear( std::span< const std::uint64_t > hashes );
 
  /// room for \f$ n \f$ objects with no growth, as Boost computes it
  void reserve( std::size_t n );
