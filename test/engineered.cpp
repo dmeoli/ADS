@@ -750,9 +750,9 @@ ADS_TEST( "pointer-table-exact" )
  using Wide = PointerTable< Node , StateEqual , std::allocator< std::byte > ,
 			    WithPlaces< WidePlaces , NoObservers ,
 					ExactSize > >;
- using Index = PointerTable< Node , StateEqual , std::allocator< std::byte > ,
-			     WithPlaces< IndexPlaces< NodeStore > ,
-					 NoObservers , ExactSize > >;
+ using Index = PointerTable<
+   Node , StateEqual , std::allocator< std::byte > ,
+   WithPlaces< IndexPlaces< NodeStore > , NoObservers , ExactSize > >;
  static_assert( Wide::slotsFor( 0 ) == 16 && Wide::slotsFor( 11 ) == 16 );
  static_assert( Wide::slotsFor( 12 ) == 18 && Index::slotsFor( 700 ) == 1000 );
  for( std::size_t n = 1 ; n < 1000000 ; n = n * 3 + 1 ) {
@@ -761,8 +761,8 @@ ADS_TEST( "pointer-table-exact" )
 	 ( ( m == 16 ) || ( n * 10 > ( m - 1 ) * 7 ) ) );  // the least
   }
  Arena< Node > N;
- for( std::size_t n : { std::size_t( 12 ) , std::size_t( 700 ) ,
-			std::size_t( 5001 ) } ) {
+ for( std::size_t n :
+      { std::size_t( 12 ) , std::size_t( 700 ) , std::size_t( 5001 ) } ) {
   Wide A( Wide::slotsFor( n ) );
   const std::size_t c = A.capacity();
   for( std::uint64_t s = 0 ; s < n ; ++s )
@@ -781,7 +781,8 @@ ADS_TEST( "pointer-table-exact" )
     seen.push_back( G.capacity() );
    }
   CHECK( seen == ( c == 24 ? std::vector< std::size_t >{ 24 , 64 , 128 }
-		 : std::vector< std::size_t >{ 16 , 32 , 64 , 128 } ) );
+			   : std::vector< std::size_t >{ 16 , 32 , 64 ,
+							 128 } ) );
   }
  for( int kind = 0 ; kind < 2 ; ++kind ) {
   NodeStore S;
@@ -807,8 +808,8 @@ ADS_TEST( "pointer-table-exact" )
    CHECK( T.find( s , h ) == p && p->state == s && W.find( s , h ) == q );
    }
   CHECK( T.size() == R.size() && W.size() == R.size() );
-  CHECK( T.size() * 10 <= T.capacity() * 7 &&
-	 T.capacity() == W.capacity() && T.bytes() == 8 * T.capacity() );
+  CHECK( T.size() * 10 <= T.capacity() * 7 && T.capacity() == W.capacity() &&
+	 T.bytes() == 8 * T.capacity() );
   Index M( std::move( T ) );
   M.reserve( 4 * R.size() );
   CHECK( M.capacity() == Index::slotsFor( 4 * R.size() ) );
