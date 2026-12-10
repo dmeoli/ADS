@@ -266,8 +266,8 @@ std::size_t PointerTable< T , Eq , A , P >::place( std::uint64_t b ) const
   if( ( m & f_mask ) == 0 )  // a power of 2, as with PowerOfTwoSize
    return( std::size_t( fibonacciPlace( b , f_bits ) ) );
   if( ( m >> 32 ) != 0 ) [[unlikely]]
-   return( std::size_t( t * ( m >> 32 ) +
-			( ( t * ( m & 0xFFFFFFFFU ) ) >> 32 ) ) );
+   return(
+     std::size_t( t * ( m >> 32 ) + ( ( t * ( m & 0xFFFFFFFFU ) ) >> 32 ) ) );
   return( std::size_t( ( t * m ) >> 32 ) );
   }
  else

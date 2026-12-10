@@ -357,8 +357,10 @@ using ADS::FingerprintPerfectHash;
 using ADS::MinimalPerfectHash;
 
 // dictionary/PointerTable.h
+using ADS::ExactSize;
 using ADS::IndexPlaces;
 using ADS::PointerTable;
+using ADS::PowerOfTwoSize;
 using ADS::StateEqual;
 using ADS::WidePlaces;
 using ADS::WithPlaces;

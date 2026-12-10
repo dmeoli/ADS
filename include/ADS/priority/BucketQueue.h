@@ -439,7 +439,8 @@ class BucketQueue
    }
   /// the number of cells
   std::size_t size( void ) const {
-   return( f_b.empty() ? 0 : ( ( f_b.size() - 1 ) << B ) + f_b.back().size() );
+   return( f_b.empty() ? 0
+			: ( ( f_b.size() - 1 ) << B ) + f_b.back().size() );
    }
   /// the cells that the blocks hold room for
   std::size_t capacity( void ) const {
@@ -463,7 +464,7 @@ class BucketQueue
   private:
   static constexpr unsigned B = 16;                        ///< log2 of N
   static constexpr std::size_t N = std::size_t( 1 ) << B;  ///< a block
-  std::vector< std::vector< Cell > > f_b;  ///< the blocks
+  std::vector< std::vector< Cell > > f_b;                  ///< the blocks
   };
 
  /// a sparse list: its g and its head

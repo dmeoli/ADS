@@ -115,14 +115,16 @@ ADS_TEST( "bucket-queue-cells" )
 
 // the cells of the bucket queue in more than one block of 2^16: three
 // blocks and more pushed and popped against a set, interleaved, the cells
-// freed and taken again across the blocks, a copy and a move of a queue of
-// several blocks that pop the same items, bytes() at least the cells, and
-// clear() that frees them all
+// freed and taken again across the blocks (more than 2 blocks left, more
+// than 1 with ADS_TEST_SMALL), a copy and a move of a queue of several
+// blocks that pop the same items, bytes() at least the cells, and clear()
+// that frees them all
 ADS_TEST( "bucket-queue-blocks" )
 {
  using Q = BucketQueue< std::uint32_t >;
  const std::uint32_t n = test::scaled< std::uint32_t >( 3 * 65536 + 5 ,
-							   65536 + 9 );
+							90000 );
+ const std::uint32_t blocks = test::scaled< std::uint32_t >( 2 , 1 );
  Q q;
  std::set< std::tuple< int , int , std::uint32_t > > R;
  std::mt19937 g( 23 );
@@ -135,7 +137,7 @@ ADS_TEST( "bucket-queue-blocks" )
    R.erase( R.begin() );
    }
   }
- CHECK( q.size() == R.size() && R.size() > 2 * 65536 );
+ CHECK( q.size() == R.size() && R.size() > blocks * 65536 );
  CHECK( q.bytes() >= q.size() * Q::cellBytes() );
  Q c( q );
  Q m( std::move( c ) );

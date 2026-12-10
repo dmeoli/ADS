@@ -352,8 +352,8 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
   requires( ! kIndex )
  explicit PointerTable( std::size_t capacity = 16 , Eq eq = Eq() ,
 			const A & alloc = A() , O &... o )
-     : f_S( sized( capacity ) , SA( alloc ) ) ,
-       f_eq( std::move( eq ) ) , f_sub( o... ) {
+     : f_S( sized( capacity ) , SA( alloc ) ) , f_eq( std::move( eq ) ) ,
+       f_sub( o... ) {
   f_mask = f_S.size() - 1;
   f_bits = std::countr_zero( f_S.size() );
   }
@@ -363,8 +363,8 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
   requires( kIndex )
  PointerTable( std::size_t capacity , Eq eq , const A & alloc , L places ,
 	       O &... o )
-     : f_S( sized( capacity ) , SA( alloc ) ) ,
-       f_eq( std::move( eq ) ) , f_L( places ) , f_sub( o... ) {
+     : f_S( sized( capacity ) , SA( alloc ) ) , f_eq( std::move( eq ) ) ,
+       f_L( places ) , f_sub( o... ) {
   ADS_PRE( f_L.store != nullptr );
   f_mask = f_S.size() - 1;
   f_bits = std::countr_zero( f_S.size() );
