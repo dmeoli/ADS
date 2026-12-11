@@ -846,10 +846,9 @@ ADS_TEST( "pointer-table-clear-hashes" )
  using Wide = PointerTable< Node , StateEqual , std::allocator< std::byte > ,
 			    WithPlaces< WidePlaces , NoObservers ,
 					ExactSize > >;
- using Index = PointerTable< Node , StateEqual ,
-			     ZeroPageAllocator< std::byte > ,
-			     WithPlaces< IndexPlaces< NodeStore > ,
-					 NoObservers , ExactSize > >;
+ using Index = PointerTable<
+   Node , StateEqual , ZeroPageAllocator< std::byte > ,
+   WithPlaces< IndexPlaces< NodeStore > , NoObservers , ExactSize > >;
  const auto check = [ & ]( auto make_table , auto & mk ) {
   for( int kind = 0 ; kind < 2 ; ++kind )
    for( std::size_t n : { std::size_t( 1 ) , std::size_t( 9 ) ,
@@ -865,7 +864,7 @@ ADS_TEST( "pointer-table-clear-hashes" )
       // with kind 1, the keys in groups of 4 of the same hash
       const std::uint64_t h = splitmix64( kind ? k / 4 : k );
       if( T.find_or_insert( k , h , [ & ]( void ) { return( mk( k ) ); } )
-	  .second )
+	    .second )
        hs.push_back( h );
       }
      CHECK( T.size() == n && hs.size() == n );
@@ -913,11 +912,13 @@ ADS_TEST( "pointer-table-clear-hashes" )
  check( [ & ]( void ) { return( PointerTable< Node >( 16 ) ); } , wide );
  NodeStore S;
  auto index = [ & ]( std::uint64_t k ) { return( S.make( k ) ); };
- check( [ & ]( void ) {
-  return( Index( Index::slotsFor( 20 ) , StateEqual() ,
-		 ZeroPageAllocator< std::byte >() ,
-		 IndexPlaces< NodeStore >{ &S } ) );
-  } , index );
+ check(
+   [ & ]( void ) {
+    return( Index( Index::slotsFor( 20 ) , StateEqual() ,
+		    ZeroPageAllocator< std::byte >() ,
+		    IndexPlaces< NodeStore >{ &S } ) );
+    } ,
+   index );
  }
 
 // the options of PointerTable against std::unordered_map: the places of 8
