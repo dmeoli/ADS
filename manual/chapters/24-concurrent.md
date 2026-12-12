@@ -2677,6 +2677,14 @@ the old values. `IdlePolicy::SPIN` makes the idle workers yield the processor
 at each round instead; the queues then hold no pointer to the event count, and
 notify no one. The policy changes neither the pairs returned nor the steals
 (only, hopefully, the use of the processors), and `parks()` counts the sleeps.
+On the branch-and-bound of `bench-parallel` (`-b bnb`, see
+[§B.1](B-benchmarks.md#sec-B-1)), on one socket of the AMD EPYC 9654 of
+[§B.4](B-benchmarks.md#sec-B-4), the two policies take the same time,
+within the noise of the A/A, up to 48 threads; on all its 96 cores,
+`IdlePolicy::SPIN` is faster by about 11 to 14% only when a node costs
+nothing to evaluate (and therefore the workers sleep and wake at almost
+every pop), and the difference vanishes as soon as a node costs about a
+microsecond.
 The thief that waits for an offer inside `steal()`, instead, does not sleep,
 since its wait is bounded by the spinning of its `Backoff`, after which
 `steal()` returns 0.

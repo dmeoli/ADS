@@ -1164,6 +1164,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the jobs still open, while a pool holds one run at a time, so that jobs
   that each start long-lived workers need an executor each (a `TBBExecutor`
   on an arena of its own, or a `ThreadPool` each)
+- section 24.11 of the manual gives the times of the two idle policies of
+  `StealingFrontier` on the branch-and-bound of `bench-parallel`: the same
+  up to 48 threads, while on 96 cores `IdlePolicy::SPIN` is faster by about
+  11 to 14% only when a node costs nothing to evaluate, so that
+  `IdlePolicy::PARK` stays the default
 - `bench/zerocost.py` compares a jump or a call by its target (an
   instruction of the function, another function, or the cold part of the
   function by its section, whose distance depends on where the two lie in
