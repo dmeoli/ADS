@@ -529,8 +529,8 @@ the line $\ell$, and those of the line before $i$; the count $h_\ell$ is at
 most $127 \cdot 496 = 62992 < 2^{16}$. A superblock of 4096 bits has one entry
 of 128 bits, and a line of 512 bits gives 16 of them to its count. $\square$
 
-We remark at once that `TinyRankSelect` and `BasicTinyRankSelect` are
-deprecated, and that they will be removed in the next minor release. Their
+We remark at once that `TinyRankSelect` and `BasicTinyRankSelect` (since 0.2.0)
+are deprecated, and that they will be removed in the next minor release. Their
 place is taken by `CompactRankSelect`, which costs about 4 times their bits for
 the rank and whose select is $O( 1 )$ only when the bits are spread evenly. On
 the benchmark of the vectors of bits, however, it answers every query faster
@@ -867,19 +867,19 @@ does.
 A sequence is often read in order rather than at random, typically in the merge
 of two sorted runs of the hashes of the states of a search, or in the scan of a
 list of an inverted index. Then `access( i )` for each $i$ pays one
-$\mathrm{select}_1$ per item. `cursor( i )` gives instead a forward cursor on
-the item $i$, placed by one select. Its `next()` finds the next 1 of $H$ in the
-word that holds the current one, or in the words after it, with no select.
-Indeed, the 1 of the item $i + 1$ follows that of the item $i$, and the 0s
-between them are the empty buckets ([Algorithm
+$\mathrm{select}_1$ per item. `cursor( i )` (since 0.2.0) gives instead a
+forward cursor on the item $i$, placed by one select. Its `next()` finds the
+next 1 of $H$ in the word that holds the current one, or in the words after it,
+with no select. Indeed, the 1 of the item $i + 1$ follows that of the item $i$,
+and the 0s between them are the empty buckets ([Algorithm
 22.10](22-succinct.md#alg-22-10)). The cursor is also an input iterator with no
 end, whose `valid()` is true while it is on an item, `value()` (or `*`) gives
 the item, and `index()` its place; `decode()` is written on it. Besides the
 vectors of the items, the constructors take a `std::span`, or a pair of forward
-iterators with a sentinel, which they read twice (once to count the items and
-once to code them) with no copy of the sequence. A braced list goes to a
-separate constructor, which a call such as `EliasFano( { 0 , 0 } , 1 )` picks
-before those of the vector and of the span.
+iterators with a sentinel (since 0.2.0), which they read twice (once to count
+the items and once to code them) with no copy of the sequence. A braced list
+goes to a separate constructor (since 0.2.0), which a call such as `EliasFano(
+{ 0 , 0 } , 1 )` picks before those of the vector and of the span.
 
 --8<-- "generated/EliasFano-BasicEliasFano-next.pseudo.md"
 
@@ -906,14 +906,14 @@ $\square$
 The universe of a sequence may exceed $2^{64}$ (e.g., the ranks of the
 permutations of 21 tiles or more, since $21! > 2^{64}$), while $n$ still fits
 in a word. We therefore give `BasicEliasFano< Lazy , U >` the type of the items
-as its second parameter: `std::uint64_t` by default, and `Word128`, the
-unsigned integer of two words of `Wide.h`, for the universes up to $2^{128}$
-(`WideEliasFano`). Only the arithmetic of the items depends on `U`. In fact,
-$\ell$ is computed from $\lceil u / n \rceil$ by two divisions of two words by
-one (`wideDivide()`, [§1.6](01-introduction.md#sec-1-6)), and the bucket of an
-item is its shift by $\ell$, which fits in a word. The low bits of an item (at
-most 128 of them) take one field of $L$, or two fields, the low word first,
-when $\ell > 64$ ([Figure 22.7](22-succinct.md#fig-22-7)).
+as its second parameter (since 0.2.0): `std::uint64_t` by default, and
+`Word128`, the unsigned integer of two words of `Wide.h`, for the universes up
+to $2^{128}$ (`WideEliasFano`). Only the arithmetic of the items depends on
+`U`. In fact, $\ell$ is computed from $\lceil u / n \rceil$ by two divisions of
+two words by one (`wideDivide()`, [§1.6](01-introduction.md#sec-1-6)), and the
+bucket of an item is its shift by $\ell$, which fits in a word. The low bits of
+an item (at most 128 of them) take one field of $L$, or two fields, the low
+word first, when $\ell > 64$ ([Figure 22.7](22-succinct.md#fig-22-7)).
 
 ![Figure 22.7. An item $x$ of `WideEliasFano`, of 128 bits in the words `hi` and `lo`, with $\ell = 70$: its bucket, the 58 bits above the bit 69, sets the 1 at the place $\lfloor x / 2^{70} \rfloor + i$ of $H$ as for 64 bits, and its 70 low bits (violet) take two fields of $L$ (orange), the 64 bits of `lo` and then the 6 low bits of `hi`.](../figures/succinct-wide.svg){#fig-22-7}
 
@@ -987,7 +987,9 @@ $\log_2( u / n ) = 1$, half a bit less; and if every block has $u_j / m =
 )$, which tends to 1 as $\delta$ tends to 0.
 
 Besides, each block has a record of one word (two if its fields do not
-fit in one): $b_j$ and the place of its code, both relative to those of the
+fit in one; since 0.2.0, with files of version 2; before, the records had a
+fixed width and were searched in the layout of Eytzinger): $b_j$ and the
+place of its code, both relative to those of the
 first block of its *superblock* of 16 blocks, the place of the 1 of rank 64
 in its code (in the high part, or in the vector), and its kind with $\ell$
 in 8 bits (so that a query computes no logarithm). Each superblock keeps
@@ -1236,8 +1238,8 @@ the one thread that owns its block, and therefore no write needs an atomic and
 the array is the same as the sequential one; the work is $O( n )$ calls of $f$,
 with the depth of one block. A table of residues computed once and stored
 (e.g., the pattern database of the corners of a cube, in a file of five
-residues a byte) is read back by `TritArray( y , n )`. The constructor copies
-the bytes $y$ of `data()` as they are. It refuses them by
+residues a byte) is read back by `TritArray( y , n )` (since 0.2.0). The
+constructor copies the bytes $y$ of `data()` as they are. It refuses them by
 `std::invalid_argument`, and makes no array, unless they are $\lceil n / 5
 \rceil$, each below 243 by (22.16), with the digits of the last byte past the
 value $n - 1$ equal to 0, the invariant of the array (test
@@ -2002,15 +2004,15 @@ is that of a slice. The other parallel constructions of the literature ([Shun
 Tarnowski 2023](Z-bibliography.md#ref-dinklage2023)) trade the passes against
 the memory in other ways, and we leave the comparison to Appendix B.
 
-Elias-Fano is built in parallel by the constructors that take an executor
-first. We cut the items into chunks of $C = 2^{14}$ items, a multiple of 64, so
-that the low bits of a chunk fill whole words of $L$, which only its thread
-writes. The 1s of a chunk lie in $H$ between the places of its first and of its
-last item. Its thread writes each word of that range but the first and the
-last, which it may share with the chunks next to it; it keeps the bits of those
-two words in two masks, which one thread merges into $H$ after the loop. The
-directory of $H$ is then built by the parallel constructor of `BasicRankSelect`
-above.
+Elias-Fano is built in parallel (since 0.2.0) by the constructors that take an
+executor first. We cut the items into chunks of $C = 2^{14}$ items, a multiple
+of 64, so that the low bits of a chunk fill whole words of $L$, which only its
+thread writes. The 1s of a chunk lie in $H$ between the places of its first and
+of its last item. Its thread writes each word of that range but the first and
+the last, which it may share with the chunks next to it; it keeps the bits of
+those two words in two masks, which one thread merges into $H$ after the loop.
+The directory of $H$ is then built by the parallel constructor of
+`BasicRankSelect` above.
 
 --8<-- "generated/EliasFano-BasicEliasFano-build-2.pseudo.md"
 

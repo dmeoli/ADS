@@ -379,8 +379,9 @@ in the sense of the standard library, the arena has the types `value_type`,
 `const_iterator` (the second a random access iterator over constant objects,
 built also from the first), and the functions `begin()`, `end()`, `cbegin()`
 and `cend()`. Besides, `size()` is the number of the objects made, and
-`bytes()` (or `reservedBytes()`, its explicit name) the memory of the blocks,
-$\#\mathit{blocks} \cdot n \cdot \mathrm{sizeof}( T )$, while `usedBytes()` is
+`bytes()` (or `reservedBytes()`, its explicit name, since 0.2.0) the memory of
+the blocks, $\#\mathit{blocks} \cdot n \cdot \mathrm{sizeof}( T )$, while
+`usedBytes()` (since 0.2.0) is
 the memory that the objects take, $\mathit{size} \cdot \mathrm{sizeof}( T )$.
 The two differ by less than a block in an arena that only grows. However, a
 search usually takes blocks of $2^{16}$ nodes, and then the first overstates
@@ -420,15 +421,15 @@ A structure may refer to the objects of an arena by their indices rather than
 by their addresses (e.g., a closed list whose places hold an index of 32 bits
 and part of a hash in 8 bytes, where a pointer and a full hash take 16). It
 then needs the two directions of the map between the index and the address. We
-give the arena both. `at( i )` gives the object made $i$-th in the epoch, i.e.,
-the place $i \bmod n$ of the block $\lfloor i / n \rfloor$. This is a shift and
-a mask when $n$ is a power of 2, since the arena keeps $\log_2 n$ (or $-1$ when
-$n$ is not a power of 2, the only case that pays a division). Conversely,
-`index( p )` gives the index of the object at the address $p$. Since the place
-of an object depends only on its index, `index()` looks first at the block in
-use, and only then at the other blocks of the epoch. The block in use holds the
-object made last, typically the object that a table indexes right after
-`make()` has built it.
+give the arena both (since 0.2.0). `at( i )` gives the object made $i$-th in
+the epoch, i.e., the place $i \bmod n$ of the block $\lfloor i / n \rfloor$.
+This is a shift and a mask when $n$ is a power of 2, since the arena keeps
+$\log_2 n$ (or $-1$ when $n$ is not a power of 2, the only case that pays a
+division). Conversely, `index( p )` gives the index of the object at the
+address $p$. Since the place of an object depends only on its index, `index()`
+looks first at the block in use, and only then at the other blocks of the
+epoch. The block in use holds the object made last, typically the object that a
+table indexes right after `make()` has built it.
 
 <span id="prop-5-1"></span>**Proposition 5.1.** *Let an epoch of an arena of
 blocks of $n$ objects hold $z$ objects. For $0 \le i < z$, `at( i )` is the
@@ -832,8 +833,10 @@ marked as not listed, and the class moves to the next page of its list
 $A_c$, or to a new page cut from the segment (a new segment when it is
 used up). A free pushes the slot on the list of its page, and puts the
 page back on $A_c$ if it was not listed. The free of the last slot given
-of a page empties its list instead and puts its pointer back at its first
-slot, and hence a page emptied is cut again in the order of its addresses,
+of a page (since 0.2.0; before, it was pushed as the others, and a page
+emptied gave its slots in the order of the frees) empties its list instead
+and puts its pointer back at its first slot, and hence a page emptied is
+cut again in the order of its addresses,
 as the pages of [Leijen et al. 2019](Z-bibliography.md#ref-leijen2019)
 that go back to the bump when they are free
 ([Algorithm 5.6](05-memory.md#alg-5-6) and
@@ -1484,7 +1487,10 @@ this is the only case that costs more than with `std::allocator`, whose
 instances are all equal. A swap of two such containers is not allowed, as
 in the standard, and a container whose allocator does not propagate on a
 swap checks the equality of the two allocators as a precondition (see
-[§1.6](01-introduction.md#sec-1-6) for the contracts).
+[§1.6](01-introduction.md#sec-1-6) for the contracts); its `swap()` is
+`noexcept` only when the allocators propagate or are all equal (since
+0.2.0; before, it was always `noexcept`, and a refused swap ended in
+`std::terminate()`).
 
 The default allocator of each container is the one it used before it took a
 parameter. This is `std::allocator` for most of them, and the

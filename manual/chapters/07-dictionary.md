@@ -1912,7 +1912,7 @@ if( double * p = F.find( 7 ) )
 const bool there = F.contains( 8 );  // false
 ```
 
-The sixth parameter of `FlatHashTable` is a subject policy of
+The sixth parameter of `FlatHashTable` (since 0.2.0) is a subject policy of
 [§1.13](01-introduction.md#sec-1-13), `NoObservers` by default, with which the
 table is the one above, a partial specialization with no subject, so that its
 code and its layout are those of a table with no events. The table with
@@ -1936,7 +1936,8 @@ the headers of Boost 1.83 or later are found, and the makefile as well), the
 pairs of `FlatHashTable` are those of `boost::unordered_flat_map`, the table
 whose layout it follows; by default the code of ADS is kept (the one that
 [Lemma 7.16](07-dictionary.md#lem-7-16) describes), since on our benchmarks it
-is on a par with Boost. The interface and the contracts are kept, but for three
+is on a par with Boost (since 0.2.0; before, `ADS_WITH_BOOST` alone put the
+table on Boost). The interface and the contracts are kept, but for three
 points. First, `capacity()` is the number of places of Boost, which fills all
 of them up to 29 places. Also, `deleted()` counts the places that Boost no
 longer offers to the insertions (the difference between its maximum load after
@@ -1961,9 +1962,11 @@ the place of the key and moves the last pair of $A$ into the position left free
 found by the inspection of its key comparing the positions rather than the
 keys, takes the new position ([Algorithm 7.10](07-dictionary.md#alg-7-10),
 [Figure 7.10](07-dictionary.md#fig-7-10)). As for the places counted, a
-removal adds 1 to $d$ only when the overflow of its group is not 0, which costs
-no load, since the removal has read that group; thus $d = D$ after each
-operation, no recount is needed, and the index is rebuilt when $n + d$ reaches
+removal adds 1 to $d$ only when the overflow of its group is not 0 (since
+0.2.0; before, every removal added 1, and $d$ was recounted as in
+`FlatHashTable`), which costs no load, since the removal has read that group;
+thus $d = D$ after each operation, no recount is needed, and the index is
+rebuilt when $n + d$ reaches
 $b( m )$, by the rules of `FlatHashTable`, and Lemmas
 [7.16](07-dictionary.md#lem-7-16) to [7.18](07-dictionary.md#lem-7-18) hold
 with groups of 12 places; a removal
@@ -2057,21 +2060,21 @@ above $10 n / 7$, gives the number of places that $n$ objects take. Hence, a
 table built with them or reserved by `reserve( n )` never grows on the way;
 `bytes()` gives the memory of the places, and `capacity()`, `size()`, `clear()`
 and `forEach()` have their usual meaning. Since `clear()` writes all the
-places, `clear( hashes )`, given the hashes of all the objects, empties only
-their places, each found from the first place of its hash: a search that is
-repeated many times on few states, on the same table, pays for its insertions
-instead of for the places. The inspection does not stop at an empty place,
-since an object emptied before may have broken the run of a later one, and two
-objects with the same hash may empty each other's place; each hash empties one
-place of its bits, hence all of them in the end (test
+places, `clear( hashes )` (since 0.2.0), given the hashes of all the objects,
+empties only their places, each found from the first place of its hash: a
+search that is repeated many times on few states, on the same table, pays for
+its insertions instead of for the places. The inspection does not stop at an
+empty place, since an object emptied before may have broken the run of a later
+one, and two objects with the same hash may empty each other's place; each hash
+empties one place of its bits, hence all of them in the end (test
 `engineered.pointer-table-clear-hashes`).
 
 A power of 2 of places leaves the load anywhere from $7 / 20$ to $7 / 10$, and
 a doubling holds the old places and the new ones at once, i.e., three times
 the places before it, which may exceed the memory left to a search long before
-its objects do. With the policy `WithPlaces< L , P , ExactSize >` (the third
-parameter is `PowerOfTwoSize` by default, the behavior above), the places are
-as many as the objects need when the table is built or reserved:
+its objects do. With the policy `WithPlaces< L , P , ExactSize >` (since 0.2.0;
+the third parameter is `PowerOfTwoSize` by default, the behavior above), the
+places are as many as the objects need when the table is built or reserved:
 `slotsFor( n )` is $\max\{ 16 , \lceil 10 n / 7 \rceil \}$, so that a table
 built with it holds $n$ objects at the load $7 / 10$, against a load anywhere
 from $7 / 20$ to $7 / 10$ with a power of 2. The first place of a hash is then
@@ -2199,7 +2202,7 @@ after the visit, which they therefore do not disturb. Building $B$ and the
 counts $r_j$ costs $O( | E | + N / 64 )$, and each place $O( 1 )$.
 $\square$
 
-The index is also an observer of the typed modifications of
+The index is also an observer (since 0.2.0) of the typed modifications of
 [§1.13](01-introduction.md#sec-1-13), opt-in: attached to a structure whose
 handles are the positions of its items, e.g., an `ObservableArray` of pointers
 ([§1.15.1](01-introduction.md#sec-1-15-1)), it follows the vector with no code
@@ -2463,10 +2466,11 @@ the loads 0.15 and 0.49, with and without a stash. `rehashes()`,
 `evictions()` and `stashed()` count the rebuilds, the evictions and the
 keys in the stash. No pair of functions separates keys whose hashes are
 equal, and more than $s + 2$ of them would make the rebuilds go on
-forever: a rebuild therefore draws at most 8 pairs of functions, and with
-the last one puts the keys still homeless in new places at the end of the
-stash, where the next homeless keys go too, with no rebuild, until a
-rebuild finds them a place (lines 12 to 14 of [Algorithm
+forever: a rebuild therefore draws at most 8 pairs of functions (since
+0.2.0; before, it drew them with no limit), and with the last one puts the
+keys still homeless in new places at the end of the stash, where the next
+homeless keys go too, with no rebuild, until a rebuild finds them a place
+(lines 12 to 14 of [Algorithm
 7.13](07-dictionary.md#alg-7-13)). A search then scans the longer stash,
 while the table keeps the size that its load asks, and the test
 `pearls_hashing.cuckoo-equal-hashes` checks 1000 keys of one hash. Its
@@ -2523,18 +2527,18 @@ is constant, or that maps many keys to one value), and more than 8 of them
 find no place at any size of the table; were the table to double until
 they fit, it would exhaust the memory. A key that finds no place after 2
 doublings of its insertion, or in a table at most half full, therefore
-goes to a *stash*, a vector of pairs searched in order after the two
-buckets, which is the cuckoo hashing with a stash of [Kirsch et al.
-2009](Z-bibliography.md#ref-kirsch2009) with a stash of any size instead
-of a constant one (lines 7 to 9 of [Algorithm
-7.14](07-dictionary.md#alg-7-14)). A doubling places the pairs of the
-stash again with the others, and those that find no place go to the new
-stash; a removal from the stash leaves a hole, which the next key of the
-stash fills, so that the iterators on the other pairs stay valid, and the
-iterators visit the stash after the buckets. A search of a key that is not
-in its two buckets makes one more test, of the count of the stash, which
-is 0 with any but a degenerate hash; with equal hashes, a search degrades
-to a scan of the stash, and the memory stays linear.
+goes to a *stash* (since 0.2.0; before, the table doubled), a vector of
+pairs searched in order after the two buckets, which is the cuckoo hashing
+with a stash of [Kirsch et al. 2009](Z-bibliography.md#ref-kirsch2009)
+with a stash of any size instead of a constant one (lines 7 to 9 of
+[Algorithm 7.14](07-dictionary.md#alg-7-14)). A doubling places the pairs
+of the stash again with the others, and those that find no place go to
+the new stash; a removal from the stash leaves a hole, which the next key
+of the stash fills, so that the iterators on the other pairs stay valid,
+and the iterators visit the stash after the buckets. A search of a key
+that is not in its two buckets makes one more test, of the count of the
+stash, which is 0 with any but a degenerate hash; with equal hashes, a
+search degrades to a scan of the stash, and the memory stays linear.
 
 <span id="lem-7-23"></span>**Lemma 7.23.** *Let $P_0$ be the places of an
 empty `BucketCuckooTable` and $n^*$ the most keys that it has held. Then it
@@ -3183,7 +3187,7 @@ class RecSplit
 
 ### 7.8.4 Pilots of 8 bits and the combined search of the seeds {#sec-7-8-4}
 
-`PtrHash` is the method of [Groot Koerkamp
+`PtrHash` (since 0.2.0) is the method of [Groot Koerkamp
 2025](Z-bibliography.md#ref-grootkoerkamp2025). It keeps the pilots of PTHash
 but bounds them to $[ 0 , 256 )$, and therefore stores them as an array of
 bytes; a query reads one of them with no decoding. The price is paid in the
@@ -3319,7 +3323,7 @@ class PtrHash
  };
 ```
 
-`ConsensusRecSplit` is the Consensus-RecSplit of [Lehmann et al.
+`ConsensusRecSplit` (since 0.2.0) is the Consensus-RecSplit of [Lehmann et al.
 2025](Z-bibliography.md#ref-lehmann2025). Its seeds are searched and encoded
 together; in `RecSplit`, instead, each seed is the first successful one of its
 node, written by a code of Golomb and Rice. A seed of success probability $p$,

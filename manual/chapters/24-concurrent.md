@@ -468,8 +468,9 @@ their pushes.
 `MPSCInbox` is the queue of many producers that requires least of them, e.g.,
 the inbox of a worker of a parallel search, into which the other workers send
 their messages: any thread may push, with no handle, and its consumer takes all
-the messages waiting at once. It is built on the lanes of `MPSCQueue`, which it
-gives to the threads by itself (as the "implicit producers" of the queue of
+the messages waiting at once. It is built on the lanes of `MPSCQueue` (since
+0.2.0; before, it was a stack of Treiber of linked cells), which it gives to
+the threads by itself (as the "implicit producers" of the queue of
 [Desrochers 2014](Z-bibliography.md#ref-desrochers2014)). A thread, at its
 first push into any inbox, takes a small *index* from a list shared by all the
 inboxes, under a lock, and gives it back when it ends. An inbox keeps a
@@ -563,11 +564,12 @@ class MPSCInbox
  };
 ```
 
-where `takeInto()` appends the messages of `take()` to a vector that keeps
-its room from call to call, and `waitTake()` is the `take()` that sleeps
-until a message comes, on the event count of
-[§24.10](24-concurrent.md#sec-24-10); only the consumer calls `empty()`,
-which reads the counts of the lanes. Finally, `lanes()` is the number of the
+where `takeInto()` (since 0.2.0) appends the messages of `take()` to a
+vector that keeps its room from call to call, and `waitTake()` is the
+`take()` that sleeps until a message comes, on the event count of
+[§24.10](24-concurrent.md#sec-24-10); only the consumer calls `empty()`
+(since 0.2.0; before, any thread could), which reads the counts of the lanes.
+Finally, `lanes()` (since 0.2.0) is the number of the
 lanes, which any thread may read. A lane and its first block are made at the
 first push of an index of threads into the inbox, and never before, so that
 an inbox that $\ell$ threads have reached holds $\ell$ lanes of 384 bytes
@@ -1259,7 +1261,8 @@ one. The first bucket of a key being the top bits of its hash, the pairs of the
 old buckets $[ l , h )$ go to the new buckets $[ 2 l , 2 h )$, which hold whole
 regions and receive no other pair. The old table is thus cut in parts of whole
 regions, of at least 4096 buckets, and the threads that wait for a lock claim
-parts, by a compare-and-swap of a counter that carries the number of the
+parts (since 0.2.0; before, the thread that doubles placed every pair alone),
+by a compare-and-swap of a counter that carries the number of the
 doubling (so that a thread late on a doubling claims no part of the next), and
 migrate them with the thread that doubles: each makes its part of the new table
 empty, places its pairs there and counts the pairs of its new regions (the
@@ -1280,8 +1283,9 @@ Rink 2011](Z-bibliography.md#ref-dietzfelbinger2011). The cost of the doublings
 is in [Lemma 24.14](24-concurrent.md#lem-24-14) below. A doubling that would
 leave a table of at least 256 places less than 1/16 full is not made, since the
 key that finds no place then shares both buckets with 8 others at every size
-(e.g., by equal hashes). The key goes instead to a *stash* ([Kirsch et al.
-2009](Z-bibliography.md#ref-kirsch2009)), a vector of pairs under a separate
+(e.g., by equal hashes). The key goes instead to a *stash* (since 0.2.0;
+before, the insertion threw `std::length_error`) of [Kirsch et al.
+2009](Z-bibliography.md#ref-kirsch2009), a vector of pairs under a separate
 mutex, after the bit of overflow of its first bucket for its tag is set (see
 below), as for the stash of `BucketCuckooTable` in
 [§7.7](07-dictionary.md#sec-7-7). A pair enters the stash only under all the
@@ -1699,10 +1703,10 @@ Each insertion above enters the critical section of [Lemma
 24.16](24-concurrent.md#lem-24-16) and leaves it, i.e., it pays two
 read-modify-writes of its counter besides its compare-and-swap. These
 instructions wait for the stores of the thread to drain, and the misses of
-consecutive insertions therefore overlap less. An `Inserter` is instead a
-session of insertions of one thread, which enters the critical section once,
-when it is made, and leaves it once, when it is destroyed, counting its pairs
-in the same read-modify-write:
+consecutive insertions therefore overlap less. An `Inserter` (since 0.2.0) is
+instead a session of insertions of one thread, which enters the critical
+section once, when it is made, and leaves it once, when it is destroyed,
+counting its pairs in the same read-modify-write:
 
 ```cpp
 // declarations of <ADS/concurrent/ConcurrentFlatTable.h>
@@ -1747,9 +1751,10 @@ elsewhere then waits for at most. With these provisos, the progress of [Lemma
 only for a growth that it starts or helps (test
 `engineered.concurrent-flat-table-inserter`).
 
-The insertions are told to observers by phases, through the policy `P` of
-[§1.13](01-introduction.md#sec-1-13), the sixth parameter, `NoObservers` by
-default, with which the table and its sessions hold no member for the
+The insertions are told to observers by phases (since 0.2.0), through the
+policy `P` of [§1.13](01-introduction.md#sec-1-13), the sixth parameter,
+`NoObservers` by default, with which the table and its sessions hold no
+member for the
 observers and run no code for them (a `static_assert` of the header checks
 that the subject is empty, and the test checks that a session has the size of
 its four fields alone). With another policy, and while someone listens, a
@@ -2481,11 +2486,11 @@ offer, a choice of the owner that keeps its least pair.
 A worker of a branch-and-bound that selects by locality takes, among the first
 pairs of its queue, the one whose node is nearest to the node that it has just
 expanded. The data that the two share are then (hopefully) still in its cache.
-`popBest( k , score )` takes the first $k$ pairs (all of them, if fewer) from
-the two heaps in the order of the pops above, keeps the first of least
-`score( e )`, and puts each of the others back into the heap that it came from
-([Algorithm 24.11](24-concurrent.md#alg-24-11)), in $O( k \log m )$ time. An
-offer that the owner takes back, as a pop would, stays apart during the call
+`popBest( k , score )` (since 0.2.0) takes the first $k$ pairs (all of them, if
+fewer) from the two heaps in the order of the pops above, keeps the first of
+least `score( e )`, and puts each of the others back into the heap that it came
+from ([Algorithm 24.11](24-concurrent.md#alg-24-11)), in $O( k \log m )$ time.
+An offer that the owner takes back, as a pop would, stays apart during the call
 as a third heap $H_2$, and is offered again at its end with its old least key
 $k_O$, which is then not greater than the least key of the pairs offered. The
 rule of [Lemma 24.23](24-concurrent.md#lem-24-23) thus still takes the offer
@@ -2653,8 +2658,9 @@ then on yields the processor at each round of its loop. This is rather
 wasteful when one worker holds the only pairs for a long time (e.g., while it
 evaluates the root of a branch-and-bound), since the other $p - 1$ workers
 then compete for the processors with it, and with any parallel work that it
-starts. Under `IdlePolicy::PARK`, the default, a worker whose backoff yields
-therefore announces itself to an `EventCount` $\mathcal{E}$ of the frontier
+starts. Under `IdlePolicy::PARK`, the default (since 0.2.0; before, the idle
+workers always yielded), a worker whose backoff yields therefore announces
+itself to an `EventCount` $\mathcal{E}$ of the frontier
 (lines 11 to 15 of [Algorithm 24.12](24-concurrent.md#alg-24-12)). It then
 looks once more at the stop, at $C$ and at the queues of the other workers,
 and sleeps unless one of them is *ready*, i.e., it offers pairs, or it holds
@@ -2736,24 +2742,25 @@ policies, also under the sanitizer of threads.
 
 The victims drawn at random suit a search whose queues hold pairs of similar
 keys. A branch-and-bound whose workers drift apart would rather steal from the
-worker whose pairs have the least bounds. `pop( i , choose )` is `pop( i )`
-with the victim of each attempt chosen by `choose( i )`, which returns a worker
-other than $i$, or $p$ (or $i$) for one at random. Two reads with no lock help
-the choice. `peekBound( v )` gives the least bound of the pairs that the worker
-$v$ holds, which $v$ publishes by `minBound()` at the end of each of its
-pushes, pops and drains (no value when it holds no pair). The owner stores it
-with release, on a separate line of the cache, and a thief reads it with
-acquire. With it, a thief picks the victim of the least bound, and a worker
-reads the bound of another, where it would otherwise take its lock. It is
-available for every trivially copyable type of bounds: a `std::atomic` when
-that atomic holds the bound with no lock (e.g., 8 bytes on a target of 64
-bits), and otherwise (e.g., a fraction of two integers of 64 bits) a seqlock
-whose loads never wait for the owner
+worker whose pairs have the least bounds. `pop( i , choose )` (since 0.2.0) is
+`pop( i )` with the victim of each attempt chosen by `choose( i )`, which
+returns a worker other than $i$, or $p$ (or $i$) for one at random. Two reads
+with no lock help the choice. `peekBound( v )` (since 0.2.0) gives the least
+bound of the pairs that the worker $v$ holds, which $v$ publishes by
+`minBound()` at the end of each of its pushes, pops and drains (no value when
+it holds no pair). The owner stores it with release, on a separate line of the
+cache, and a thief reads it with acquire. With it, a thief picks the victim of
+the least bound, and a worker reads the bound of another, where it would
+otherwise take its lock. It is available for every trivially copyable type of
+bounds: a `std::atomic` when that atomic holds the bound with no lock (e.g., 8
+bytes on a target of 64 bits), and otherwise (e.g., a fraction of two integers
+of 64 bits) a seqlock whose loads never wait for the owner
 ([Remark 24.2](24-concurrent.md#rem-24-2)), so that in neither case does a
 program need libatomic.
-Instead, `lastBound( v )` gives the bound of the last pair that $v$ took by
-`pop( v , choose )` (its key, if the pairs have no bound), published by a
-relaxed store in that call alone, so that `pop( i )` keeps its code.
+Instead, `lastBound( v )` (since 0.2.0) gives the bound of the last pair that
+$v$ took by `pop( v , choose )` (its key, if the pairs have no bound),
+published by a relaxed store in that call alone, so that `pop( i )` keeps its
+code.
 
 <span id="prop-24-2"></span>**Proposition 24.2.** *Let $\hat\beta_v$ be the
 value of `peekBound( v )`, and $\beta_v$ the least bound of the pairs that the
@@ -3119,19 +3126,20 @@ $\square$
 The memory of the nodes cut off is reclaimed by a policy of
 [§24.14](24-concurrent.md#sec-24-14), owned by the queue: by default the epochs
 of [Fraser 2004](Z-bibliography.md#ref-fraser2004) (see also [Hart et al.
-2007](Z-bibliography.md#ref-hart2007)), `FraserEpochs< 64 >`, or those of any
-other $R$, while the hazard pointers do not fit, since the walk of a DeleteMin
-goes on from nodes that may have been cut off, and the queue refuses them when
-compiling (the epochs of `ConcurrentFlatTable`, on the other hand, clear a
-table, and free no memory). Each handle holds a record of the domain, whose
-guard announces the epoch $E$ by a sequentially consistent exchange before the
-operation reads the list, whose words it then reads with sequential consistency
-too. The thread of a cut retires the nodes cut off after the cut and the
-restructure, stamps them with $E$ read then, and tries to raise $E$ at the end
-of its DeleteMin once $R$ nodes have been retired since its last attempt; a
-node stamped $r$ is freed once its thread reads $E \ge r + 2$. By [Lemma
-24.33](24-concurrent.md#lem-24-33) (iv) the last CAS of the cut and of its
-restructure *unlinks* the nodes cut off, in the sense of
+2007](Z-bibliography.md#ref-hart2007)), `FraserEpochs< 64 >` (since 0.2.0;
+before, epochs of its own, the same as those of `FraserEpochs<>`), or
+those of any other $R$, while the hazard pointers do not fit, since the walk of
+a DeleteMin goes on from nodes that may have been cut off, and the queue
+refuses them when compiling (the epochs of `ConcurrentFlatTable`, on the other
+hand, clear a table, and free no memory). Each handle holds a record of the
+domain, whose guard announces the epoch $E$ by a sequentially consistent
+exchange before the operation reads the list, whose words it then reads with
+sequential consistency too. The thread of a cut retires the nodes cut off after
+the cut and the restructure, stamps them with $E$ read then, and tries to raise
+$E$ at the end of its DeleteMin once $R$ nodes have been retired since its last
+attempt; a node stamped $r$ is freed once its thread reads $E \ge r + 2$. By
+[Lemma 24.33](24-concurrent.md#lem-24-33) (iv) the last CAS of the cut and of
+its restructure *unlinks* the nodes cut off, in the sense of
 [§24.14](24-concurrent.md#sec-24-14): a thread whose reads follow it in the
 total order $S$ of [§24.1](24-concurrent.md#sec-24-1) reaches no node cut off.
 Hence, by [Lemma 24.38](24-concurrent.md#lem-24-38), no node cut off is freed
@@ -3495,10 +3503,10 @@ structures: a node that is protected is not freed, and therefore it is not
 allocated again and linked anew while a compare-and-swap may still expect
 it (cf. [Lemma 24.41](24-concurrent.md#lem-24-41)).
 
-The reclamations of `Reclaim.h` are *policies*, i.e., parameters of the
-template of a structure. They are `FraserEpochs< R >`, the epochs of [Fraser
-2004](Z-bibliography.md#ref-fraser2004), and `HazardPointers`, the hazard
-pointers of [Michael 2004](Z-bibliography.md#ref-michael2004). A policy
+The reclamations of `Reclaim.h` (since 0.2.0) are *policies*, i.e., parameters
+of the template of a structure. They are `FraserEpochs< R >`, the epochs of
+[Fraser 2004](Z-bibliography.md#ref-fraser2004), and `HazardPointers`, the
+hazard pointers of [Michael 2004](Z-bibliography.md#ref-michael2004). A policy
 gives a domain, records and guards. The *domain* is the state that the threads
 of one structure share; the structure owns it, and its destructor frees the
 nodes still retired. The *record* of a thread on the domain (`Local< K >`, with
@@ -3678,12 +3686,12 @@ of its slots and the nodes of its bin from being freed. The price is a
 sequentially consistent write per node protected (an exchange on x86-64), where
 a guard of the epochs pays one per operation, plus the scans of all the slots.
 
-**The stack and the queue.** `LockFreeStack` is the stack of Treiber. A
-push links a new node above the top it read, by a CAS of the top; a pop
-protects the top $t$, swings the top from $t$ to the successor of $t$,
-moves the item out of $t$ and retires it. `LockFreeQueue` is the queue of
-Michael and Scott, with a dummy node first. An enqueue protects the tail
-$t$, links its node after $t$ by a CAS of $t.\mathit{next}$ from nil, and
+**The stack and the queue.** `LockFreeStack` (since 0.2.0) is the stack of
+Treiber. A push links a new node above the top it read, by a CAS of the top; a
+pop protects the top $t$, swings the top from $t$ to the successor of $t$,
+moves the item out of $t$ and retires it. `LockFreeQueue` (since 0.2.0) is the
+queue of Michael and Scott, with a dummy node first. An enqueue protects the
+tail $t$, links its node after $t$ by a CAS of $t.\mathit{next}$ from nil, and
 swings the tail to it; a thread that finds the tail behind the last node
 swings it first. A dequeue protects the head $h$ in its slot 0 and the
 successor $n$ in its slot 1, and reads the head again. It then swings the
@@ -3887,7 +3895,7 @@ upgrades fail often, and whose merges keep the nodes full; both pay off when
 the updates concentrate on a few keys, unlike those on the uniform keys of the
 mixes of YCSB ([Cooper et al. 2010](Z-bibliography.md#ref-cooper2010)).
 
-`ConcurrentBTreeMap` has the layout of `BTreeMap` (cf.
+`ConcurrentBTreeMap` (since 0.2.0) has the layout of `BTreeMap` (cf.
 [§8.11](08-tree.md#sec-8-11)): the pairs are in the leaves, sorted, up to $L$
 in a leaf, the keys in one array and the values in another; an internal node
 holds up to $I$ keys and one child more, the child $c[ i ]$ having the keys in
@@ -4460,7 +4468,8 @@ that the three pools model, and a scheme may then take its pool as a
 parameter, as it takes its executor (cf. `WorkerExecutor` in [chapter
 25](25-parallel.md#ch-25)).
 
-**The incumbent.** `Incumbent< V , Payload , Better >` holds a value of the
+**The incumbent.** `Incumbent< V , Payload , Better >` (since 0.2.0) holds a
+value of the
 type V, the best under the strict weak order `Better` (`std::less< V >`, a
 minimization, by default), and a payload of any type that goes with it
 (e.g., the vector of the decisions of a branch-and-bound, or the path of a
@@ -4598,7 +4607,8 @@ writes no line that they read; a payload on the line of the value would
 instead cause false sharing, each improvement evicting that line from the
 caches of the readers.
 
-**The pools of work.** The concept `WorkPool< P >` asks a pool of $p$
+**The pools of work.** The concept `WorkPool< P >` (since 0.2.0) asks a pool
+of $p$
 workers for the members that a parallel best-first search calls, each
 indexed by the worker $w < p$ that calls it: `push( w , k , x )`, or `push(
 w , k , b , x )` when `P::bounded` holds and the pairs carry a bound $b$
@@ -4632,7 +4642,8 @@ worker runs, as the program before the run may do, and its `pop( w )`
 returns nothing only when no worker holds a pair ([Lemma
 24.25](24-concurrent.md#lem-24-25)). The `MultiQueue` and the
 `LockFreePriorityQueue` are used through handles, one per thread, and model
-the concepts through the adapter `SharedWorkPool< Q >`, which keeps the
+the concepts through the adapter `SharedWorkPool< Q >` (since 0.2.0), which
+keeps the
 handle of each worker, with its counts of the pushes and of the pops, on a
 line of its own, and one more handle, of index $p$, through which `seed()`
 (or `push( p , k , x )`) lets one thread that is not a worker push at any
@@ -4671,12 +4682,14 @@ class SharedWorkPool
  };
 ```
 
-where `minBound( w )` is the `minKey()` of a `MultiQueue` (the least of its
+where `minBound( w )` is the `minKey()` (since 0.2.0) of a `MultiQueue` (the
+least of its
 atomic minima, each read by a relaxed load, and therefore exact only when
 no operation runs) or the `tryMinKey()` of a `LockFreePriorityQueue`
 (linearizable), and `size( w )` is the sum of the pushes less the pops of
 the handles, each count read by a relaxed load, exact when no operation
-runs. The members that the frontier gained for the concepts, the key and
+runs. The members that the frontier gained (since 0.2.0) for the concepts, the
+key and
 item types, `bounded`, `minBound( w )` of a frontier without bounds (its
 least key, by `StealablePriorityQueue::minKey()`), `size( w )`, `empty( w
 )`, `pushAll()` and `seed()`, add to its interface and change none of its

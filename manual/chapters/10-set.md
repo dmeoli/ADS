@@ -903,22 +903,22 @@ to be slower to combine.
 
 **The engines and the changes.** The containers above are the *engine* of
 ADS, `detail::RoaringContainers`, and `RoaringBitmap` is
-`BasicRoaringBitmap< E , Policy >` on the default engine, with no observer.
-With `ADS_ROARING_CROARING` defined to 1 in a program that links CRoaring
-(`ADS_WITH_CROARING`, which the target `ADS::CRoaring` of CMake defines), the
-default engine is instead `detail::CRoaringContainers`, a `roaring_bitmap_t`
-kept by value on which each operation calls the function of CRoaring that does
-it. Since CRoaring has the containers of runs and the kernels of [Lemire et al.
-2018](Z-bibliography.md#ref-lemire2018), it may well be the faster engine for
-the operations of two sets; ours, the one this section describes, stays the
-default, and the library thus needs no other library for its bitmaps. The
-interface, the contracts and the events are the same on both engines, but for
-three counts: on CRoaring `containers()` includes the containers of runs,
-`bitmaps()` does not, and `bytes()` is the sum that CRoaring reports. We
-remark that the engine is part of the type, hence two translation units built
-with different values of the macro cannot share a `RoaringBitmap` by mistake,
-and a program that wants both engines names the one it wants as the first
-parameter.
+`BasicRoaringBitmap< E , Policy >` (since 0.2.0) on the default engine, with no
+observer. With `ADS_ROARING_CROARING` (since 0.2.0) defined to 1 in a program
+that links CRoaring (`ADS_WITH_CROARING`, which the target `ADS::CRoaring` of
+CMake defines), the default engine is instead `detail::CRoaringContainers`, a
+`roaring_bitmap_t` kept by value on which each operation calls the function of
+CRoaring that does it. Since CRoaring has the containers of runs and the
+kernels of [Lemire et al. 2018](Z-bibliography.md#ref-lemire2018), it may well
+be the faster engine for the operations of two sets; ours, the one this section
+describes, stays the default, and the library thus needs no other library for
+its bitmaps. The interface, the contracts and the events are the same on both
+engines, but for three counts: on CRoaring `containers()` includes the
+containers of runs, `bitmaps()` does not, and `bytes()` is the sum that
+CRoaring reports. We remark that the engine is part of the type, hence two
+translation units built with different values of the macro cannot share a
+`RoaringBitmap` by mistake, and a program that wants both engines names the one
+it wants as the first parameter.
 
 The changes are told through the policy `Policy` of
 [§1.13](01-introduction.md#sec-1-13), the last parameter, `NoObservers` by
@@ -929,13 +929,13 @@ a removal (the rule of every emitter), both only when the set changes; the
 test of `contains()` comes first, hence an observer that refuses the change
 by `prepare()` finds the set as it was. The operations in place with
 another set (`unionWith()`, `intersectWith()`, `differenceWith()` and
-`symmetricDifferenceWith()`) send, after the operation, `BulkErased` with
-the items that left and `BulkInserted` with those that came. These items are
-computed by the operations of two sets above only when some observer listens;
-without one, an operation in place costs that of the engine. Finally,
-`clear()` sends `Cleared`, a swap (hence an assignment) sends `Rebuilt` to the
-observers of both sets, and a set moved from sends `Cleared` to its
-observers, whereas a copy or a move has no observer.
+`symmetricDifferenceWith()`, since 0.2.0) send, after the operation,
+`BulkErased` with the items that left and `BulkInserted` with those that came.
+These items are computed by the operations of two sets above only when some
+observer listens; without one, an operation in place costs that of the engine.
+Finally, `clear()` sends `Cleared`, a swap (hence an assignment) sends
+`Rebuilt` to the observers of both sets, and a set moved from sends `Cleared`
+to its observers, whereas a copy or a move has no observer.
 
 ## 10.6 Intersections of sorted sequences {#sec-10-6}
 
@@ -1144,8 +1144,9 @@ the branches that the comparisons decide may cost more than the
 comparisons, since those of a merge of two lists that interleave at random
 are mispredicted half of the time. `VectorIntersection.h` therefore
 engineers the two regimes. On lists of similar lengths (the longer at most
-4 times the shorter) it merges with no branch: an item is written whatever
-happens, the count of the output advances on equality, and each list
+4 times the shorter, since 0.2.0; before, 32 times) it merges with no
+branch: an item is written whatever happens, the count of the output
+advances on equality, and each list
 advances when its item is not larger, three additions in place of the
 jumps of the merge (lines 4 to 8 of
 [Algorithm 10.6](10-set.md#alg-10-6)).
@@ -1741,8 +1742,9 @@ class CuckooFilter
 
 **The prefix filter.** `PrefixFilter` is the incremental filter of [Even et al.
 2022](Z-bibliography.md#ref-even2022), for at most $n$ keys, $n$ fixed when it
-is built. We remark at once that it is deprecated, and that it will be removed
-in the next minor release. The cuckoo filter above takes its place, and it also
+is built. We remark at once that it is deprecated since 0.2.0 in favour of
+`CuckooFilter`, and that it will be removed in the next minor release. The
+cuckoo filter above takes its place, and it also
 takes removals. With fingerprints of 8 bits it is faster on the benchmark of
 the filters, both to build and to query, in fewer bits per key but at a higher
 rate of false positives than the one below; with fingerprints of 16 bits,
@@ -1901,10 +1903,10 @@ template< class T , class H = DefaultHash< T > >
 using PrefixFilter = detail::PrefixFilter< T , H >;
 ```
 
-**The counting quotient filter.** `CountingQuotientFilter` is the filter of
-[Pandey et al. 2017](Z-bibliography.md#ref-pandey2017b), which counts the
-copies of each key of a multiset $S$ and takes insertions and removals of any
-number of them. It is built on `QuotientTable`, the table of the
+**The counting quotient filter.** `CountingQuotientFilter` (since 0.2.0) is the
+filter of [Pandey et al. 2017](Z-bibliography.md#ref-pandey2017b), which counts
+the copies of each key of a multiset $S$ and takes insertions and removals of
+any number of them. It is built on `QuotientTable`, the table of the
 rank-and-select quotient filter of the same paper, which the range filter of
 [§10.11](10-set.md#sec-10-11) uses as well. This table is an engineering of the
 quotient filter of [Bender et al. 2012](Z-bibliography.md#ref-bender2012),
@@ -2079,8 +2081,9 @@ class CountingQuotientFilter
  };
 ```
 
-**The vector quotient filter.** `VectorQuotientFilter` is the filter of [Pandey
-et al. 2021](Z-bibliography.md#ref-pandey2021vqf). Its blocks of one line of
+**The vector quotient filter.** `VectorQuotientFilter` (since 0.2.0) is the
+filter of [Pandey et al. 2021](Z-bibliography.md#ref-pandey2021vqf). Its
+blocks of one line of
 the cache are small quotient filters, with the quotients written in a word or
 two of bits, and each key chooses between two blocks; hence no key moves once
 placed, and an operation reads two lines at any load. A block of 64 bytes has
@@ -2234,7 +2237,8 @@ fingerprint are functions of the same hash of 64 bits: in `RibbonFilter` the
 coefficients $( h a \bmod 2^{64} ) \vee 1$, for an odd $a$, fix $h$ but for one
 bit, and no function of $h$ is then independent of them. Both filters therefore
 take the fingerprint from the high $b$ bits of the product of $h$ by another
-odd constant, which depend on every bit of $h$ through the carries, and neither
+odd constant (since 0.2.0; before, from $h \oplus ( h \gg 32 )$), which depend
+on every bit of $h$ through the carries, and neither
 on a group of bits that gives a place (as the bits $0 , \ldots , b - 1$ and $32
 , \ldots , 31 + b$ of $h \oplus ( h \gg 32 )$ would, which overlap the bits of
 $h_1$ and $h_2$ of the binary fuse filter once $L \ge 2^{15}$) nor linearly on
@@ -2577,10 +2581,10 @@ class BucketingFilter
  };
 ```
 
-**The Memento filter.** `MementoFilter`, the filter of [Eslami and Dayan
-2024](Z-bibliography.md#ref-eslami2024), keeps a bound of the same kind as
-(10.12) for each set and each range of at most $2^r$ keys. Furthermore, it
-takes insertions and removals of keys one at a time and the growth of its
+**The Memento filter.** `MementoFilter` (since 0.2.0), the filter of [Eslami
+and Dayan 2024](Z-bibliography.md#ref-eslami2024), keeps a bound of the same
+kind as (10.12) for each set and each range of at most $2^r$ keys. Furthermore,
+it takes insertions and removals of keys one at a time and the growth of its
 table, which Grafite, a static structure, does not. The universe is cut into
 *partitions* of $2^r$ consecutive keys: a key $x$ has the *prefix* $\pi( x ) =
 \lfloor x / 2^r \rfloor$ and the *memento* $\mu( x ) = x \bmod 2^r$, its place
@@ -2760,9 +2764,10 @@ keeps, besides the largest level $u$, whether the levels $u - 1$ and $u - 2$
 were also seen. These are the top bit and the two bits below it of the set of
 the levels of the register, written as a word in which the level $\ell$ is the
 bit $\ell + p - 2$. One byte holds them, as $4 ( u + p - 2 )$ plus the two
-bits, or 0 for an empty register. Thus, `UltraLogLog` inserts a hash by an or
-and a repacking of its register. When the register changes, lines 5 to 7 also
-update the martingale estimate, which we describe after the other two:
+bits, or 0 for an empty register. Thus, `UltraLogLog` (since 0.2.0) inserts a
+hash by an or and a repacking of its register. When the register changes, lines
+5 to 7 also update the martingale estimate, which we describe after the other
+two:
 
 --8<-- "generated/UltraLogLog-insertHash.pseudo.md"
 
@@ -3117,20 +3122,20 @@ class UltraLogLog
 ### 10.12.2 Frequencies: the Count-Min and the Count sketch {#sec-10-12-2}
 
 The Count-Min sketch of [Cormode and Muthukrishnan
-2005](Z-bibliography.md#ref-cormode2005) keeps $d$ rows of $w$ counters, and an
-item adds its count to one counter per row, chosen by a hash of the row. Since
-the counters of an item are also raised by the other items that fall on them,
-each one overestimates the frequency $f_x$ of the item, and the least of them
-is the estimate. The Count sketch of [Charikar et al.
-2004](Z-bibliography.md#ref-charikar2004) adds instead $\pm c$, by a random
-sign of the row, and the other items cancel in expectation. It estimates $f_x$
-by the median of the $d$ signed counters, with an error relative to the norm
-$\| f \|_2$ instead of $N = \| f \|_1$ (much smaller on flat streams, and close
-to it on skewed ones, at the price of the counters of any sign). The
-conservative update of [Estan and Varghese
-2002](Z-bibliography.md#ref-estan2002) raises each counter of an item only up
-to the new estimate. Furthermore, the $d$ counters of an item come from one
-hash $h$ by the double hashing of [Kirsch and Mitzenmacher
+2005](Z-bibliography.md#ref-cormode2005) (`CountMinSketch`, since 0.2.0) keeps
+$d$ rows of $w$ counters, and an item adds its count to one counter per row,
+chosen by a hash of the row. Since the counters of an item are also raised by
+the other items that fall on them, each one overestimates the frequency $f_x$
+of the item, and the least of them is the estimate. The Count sketch of
+[Charikar et al. 2004](Z-bibliography.md#ref-charikar2004) (`CountSketch`,
+since 0.2.0) adds instead $\pm c$, by a random sign of the row, and the other
+items cancel in expectation. It estimates $f_x$ by the median of the $d$ signed
+counters, with an error relative to the norm $\| f \|_2$ instead of $N = \| f
+\|_1$ (much smaller on flat streams, and close to it on skewed ones, at the
+price of the counters of any sign). The conservative update of [Estan and
+Varghese 2002](Z-bibliography.md#ref-estan2002) raises each counter of an item
+only up to the new estimate. Furthermore, the $d$ counters of an item come from
+one hash $h$ by the double hashing of [Kirsch and Mitzenmacher
 2006](Z-bibliography.md#ref-kirsch2006). In particular, the row $i$ takes $g_i
 = h + i h'$ modulo $2^{64}$, with $h'$ an odd hash of $h$, and its counter is
 the high half of $g_i w$ on 128 bits (the reduction of [Lemire
@@ -3250,10 +3255,10 @@ bin has no value to compare. The optimal densification of [Shrivastava
 2017](Z-bibliography.md#ref-shrivastava2017) fills each empty bin $i$ with the
 value of the first nonempty bin of a sequence $\pi( i , 1 ) , \pi( i , 2 ) ,
 \ldots$ of random bins, the same for all the sets of a seed. In
-`MinHashSketch`, the bin of a hash $h$ is the high half of $h K$ on 128 bits,
-and its value is the top 63 bits of the low half; an empty bin holds $2^{64} -
-1$, which no value equals. It keeps the raw bins, which merge by their
-least values, and densifies them only in `signature()`.
+`MinHashSketch` (since 0.2.0), the bin of a hash $h$ is the high half of $h K$
+on 128 bits, and its value is the top 63 bits of the low half; an empty bin
+holds $2^{64} - 1$, which no value equals. It keeps the raw bins, which merge
+by their least values, and densifies them only in `signature()`.
 
 --8<-- "generated/MinHashSketch-insertHash.pseudo.md"
 
@@ -3323,9 +3328,10 @@ class MinHashSketch
 
 A sketch whose merge gives the sketch of the concatenation of two streams may
 be built in parallel by cutting the stream into blocks, filling one copy of the
-empty sketch per block, and merging the copies. `parallelSketch()` does so on
-the blocks of `parallelReduce()` ([§25.6](25-parallel.md#sec-25-6)), which
-depend only on the number of the items and on the grain:
+empty sketch per block, and merging the copies. `parallelSketch()` (since
+0.2.0) does so on the blocks of `parallelReduce()`
+([§25.6](25-parallel.md#sec-25-6)), which depend only on the number of the
+items and on the grain:
 
 --8<-- "generated/ParallelSketch-parallelSketch.pseudo.md"
 

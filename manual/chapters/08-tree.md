@@ -5707,7 +5707,7 @@ m.forRange( 10 , 20 ,  // the keys in [10, 20)
             [ & ]( int , double v ) { s += v; } );
 ```
 
-The seventh parameter of `BTreeMap` is a subject policy of
+The seventh parameter of `BTreeMap` (since 0.2.0) is a subject policy of
 [§1.13](01-introduction.md#sec-1-13), `NoObservers` by default, for a model
 that keeps its data in the map and must tell its changes. With `NoObservers`
 the map is the one above, a partial specialization with no subject, and hence

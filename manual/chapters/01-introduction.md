@@ -915,13 +915,13 @@ division of two digits of 32 bits by one, twice ([Warren 2012, section
 9-4](Z-bibliography.md#ref-warren2012)). The swap is the builtin of GCC and
 Clang, else the `std::byteswap()` of C++23, else the intrinsic of MSVC, and
 else three exchanges by masks (of the bytes, of the pairs of bytes and of the
-halves of the word). One type of `Wide.h` is public, `Word128`, the unsigned
-integer of two words with the order, the shifts by fewer than 128 bits, the
-masks, and the sums and the differences modulo $2^{128}$ (and `bitWidth()`, the
-number of bits of its value). It is the item of the sequences of Elias-Fano
-whose universe exceeds $2^{64}$ ([§22.6](22-succinct.md#sec-22-6)). With $a =
-a_1 2^{32} + a_0$ and $b = b_1 2^{32} + b_0$, where $0 \le a_0 , a_1 , b_0 ,
-b_1 < 2^{32}$, one has
+halves of the word). One type of `Wide.h` is public, `Word128` (since 0.2.0),
+the unsigned integer of two words with the order, the shifts by fewer than 128
+bits, the masks, and the sums and the differences modulo $2^{128}$ (and
+`bitWidth()`, the number of bits of its value). It is the item of the sequences
+of Elias-Fano whose universe exceeds $2^{64}$
+([§22.6](22-succinct.md#sec-22-6)). With $a = a_1 2^{32} + a_0$ and $b = b_1
+2^{32} + b_0$, where $0 \le a_0 , a_1 , b_0 , b_1 < 2^{32}$, one has
 
 $$
 a b = a_1 b_1 2^{64} + ( a_0 b_1 + a_1 b_0 ) 2^{32} + a_0 b_0 , \tag{1.13}
@@ -1092,9 +1092,9 @@ $\square$
 
 The level 3 is thus meant for the tests, which are all compiled at it (both
 the CMake files and the makefile define `ADS_CONTRACTS=3` for them, unless
-`ADS_TEST_CONTRACTS` gives a lower level, at which the tests still pass but
-leave out the checks of the contracts themselves), since a linear algorithm
-may become quadratic there. Each macro expands to one check,
+`ADS_TEST_CONTRACTS` (since 0.2.0) gives a lower level, at which the tests
+still pass but leave out the checks of the contracts themselves), since a
+linear algorithm may become quadratic there. Each macro expands to one check,
 `ADS_CONTRACT_CHECK( level , kind , cond )`, which calls `detail::violated()`
 when the condition is false
 ([Algorithm 1.5](01-introduction.md#alg-1-5)).
@@ -1614,10 +1614,10 @@ filters, the rank in a line of a bit vector, the comparisons of `lce()` and
 of `StringSearcher`) are inlined from `ADS/SimdInline.h` at the set given
 to the compiler, which is why that set enters the name of the namespace
 above. Without Highway every structure runs its scalar code, with the same
-results, and so it does on Highway with `ADS_SIMD_SCALAR` set to 1, which
-turns off every vector branch at once (each is taken on `ADS_SIMD`, which
-`Simd.h` defines), so that one build tests both codes. No kernel of ADS is
-written on the intrinsics of a target, and also the strips of the edit
+results, and so it does on Highway with `ADS_SIMD_SCALAR` (since 0.2.0) set to
+1, which turns off every vector branch at once (each is taken on `ADS_SIMD`,
+which `Simd.h` defines), so that one build tests both codes. No kernel of ADS
+is written on the intrinsics of a target, and also the strips of the edit
 distance, the filter of the search of many patterns, the vector parts of the
 suffix sorting and the back substitution of `RibbonFilter` are inlined from
 `ADS/SimdInline.h`; the times of the kernels of Highway against those of
@@ -2218,8 +2218,9 @@ later. The events of the item of handle $h$ are `Inserted< H , K , V >` and
 `Erased< H , K , V >`, with its key and its value (none when `V` is `void`),
 and `Changed< A , H , V >`, a change of its attribute `A` from `from` to `to`.
 The aliases `Assigned` and `KeyChanged` stand for the attributes `Value` and
-`Key`, while `Cost`, `Upper`, `Lower`, `Supply`, `Parent` (the parent of a node
-in a forest, $-1$ at a root) or any other tag name the others. We call *global*
+`Key`, while `Cost`, `Upper`, `Lower`, `Supply`, `Parent` (since 0.2.0; the
+parent of a node in a forest, $-1$ at a root) or any other tag name the others.
+We call *global*
 the events of the structure as a whole, i.e., `Relocated`, `Permuted`,
 `BulkInserted`, `BulkErased`, `Shifted< A , D >` (each value of `A` moved by
 `delta`), `Replaced< A >`, `Cleared` and `Rebuilt`, the last of which means
@@ -2227,11 +2228,12 @@ that anything may have changed. Each template has a static mask `effects`, a
 subset of `effect::grows`, `shrinks`, `up` and `down` in which a bit not set is
 a guarantee (e.g., an insertion makes no value decrease). Also, the changes and
 the shifts have `direction()`, the subset of `up` and `down` that the event has
-at run time (an event with it models the concept `directed< E >`), and
-`effects( e )` gives the effects of $e$, i.e., its direction when it has one
-(checked at the level of the audits to be a subset of the static mask) and the
-static mask otherwise; `inverse( e )` gives the event that undoes $e$. The
-change `Changed< A , H , V , Dir >` takes its directions as its fourth
+at run time (an event with it models the concept `directed< E >`, since
+0.2.0), and `effects( e )` (since 0.2.0) gives the effects of $e$, i.e., its
+direction when it has one (checked at the level of the audits to be a subset of
+the static mask) and the static mask otherwise; `inverse( e )` gives the event
+that undoes $e$. The change `Changed< A , H , V , Dir >` (since 0.2.0) takes
+its directions as its fourth
 parameter, both by default, and its aliases `Raised< A , H , V >` and `Lowered<
 A , H , V >` have one direction each as their static `effects`, so that a list
 may tell a rise from a fall at compile time (as the costs of the arcs of an
@@ -2249,15 +2251,16 @@ which a batch prefers to the events one by one, and the group hooks
 `group_end()`. Furthermore, an observer may have `prepare( e )`, which may
 refuse a change before it is made, `audit( s )`, a check of the observer
 against the structure $s$, and `mask()`, a filter of the kinds at run time.
-An event is delivered after its change, in a batch and out of one alike: an
-erasure finds the item gone, as an insertion finds it there, and the event
-carries the state before (the key and the value erased, the value before a
-change) for an observer that needs it. Hence, an observer that must read the
-structure as it was before a change does so in `prepare( e )`, which every
-emitter calls before the change; the one exception is the bridge to the
-observers of LEMON (cf. [§C.4](C-libraries.md#sec-C-4)), whose graphs call
-their own observers before an erasure, and which therefore tells `Erased`
-before it.
+An event is delivered after its change, in a batch and out of one alike
+(since 0.2.0; before, an erasure outside a batch was told before the
+removal): an erasure finds the item gone, as an insertion finds it there,
+and the event carries the state before (the key and the value erased, the
+value before a change) for an observer that needs it. Hence, an observer that
+must read the structure as it was before a change does so in `prepare( e )`,
+which every emitter calls before the change; the one exception is the bridge
+to the observers of LEMON (cf. [§C.4](C-libraries.md#sec-C-4)), whose graphs
+call their own observers before an erasure, and which therefore tells
+`Erased` before it.
 Each of these members is tested by a concept of the namespace `mod`:
 `observes< O , E >` for `on( e )` on the event `E`, `observes_span< O , E >`
 for `on( s )` on a span, `groups`, `refuses`, `auditable< O , S >`,
@@ -2291,8 +2294,9 @@ restore its type, while `Both< Static< O... > , Dynamic<> >` combines the two
 and calls the static ones first. Before a mutator builds the event, or reads
 the old state that only the event needs, it tests `listened< E >`, a constant
 of the subject, and then `wants< E >()`, i.e., whether someone wants $E$ now
-and no mute is open, and it sends the event by `tell( e )`. The subject keeps
-`live< E >()`, the same test with the mutes disregarded, and `emit( e )` as
+and no mute is open, and it sends the event by `tell( e )` (since 0.2.0). The
+subject keeps `live< E >()`, the same test with the mutes disregarded, and
+`emit( e )` as
 synonyms of these two names, which every subject (that of each policy, that of
 an inner block and the member below) has, so that a structure is written alike
 whatever it holds. With `NoObservers`, and with static observers that do not
@@ -2321,14 +2325,17 @@ that structure, and the subject of a policy that holds references can be
 neither copied nor assigned. However, a structure that is copied, moved or
 assigned as a value (e.g., the model of a problem, which a search may copy
 before it changes it) needs a subject that follows one rule in all these
-operations. Such a structure holds `SubjectMember< Policy , L >` (with
-`ADS_NO_UNIQUE_ADDRESS`, as its last data member), which is the subject itself
+operations. Such a structure holds `SubjectMember< Policy , L >` (since 0.2.0;
+with `ADS_NO_UNIQUE_ADDRESS`, as its last data member), which is the subject
+itself
 (a class derived from it) with the following rule. A copy or a move of the
 structure has no observer; an assignment, by copy or by move, keeps the
 observers of the target, which are told `Rebuilt` (when $L$ has it), since
 anything may have changed; and the source of a move keeps its observers, which
 are told `Rebuilt` likewise, since the move may have emptied it. Every
-structure of ADS that tells its changes holds its subject in this way (cf.
+structure of ADS that tells its changes holds its subject in this way (since
+0.2.0; before, several of them could not be copied with `Dynamic<>`, and an
+assignment or a move told the observers nothing) (cf.
 [§1.15](01-introduction.md#sec-1-15)), so that the rule is the same for all of
 them; a structure that empties the source of a move explicitly (e.g., the
 Roaring bitmap and the dense map) tells it `Cleared` instead. Its `wants< E
@@ -2383,8 +2390,9 @@ with the write of a plain vector.
 
 The members by which a client reaches the subject (`subject()`, for
 `batch()`, `quiet()` and `as()`, and, when the subject takes observers at run
-time, `attach()` and `detach()`) are written once, in `mod::Observed< Self >`,
-a base of the structure `Self` with no data and no virtual function, which
+time, `attach()` and `detach()`) are written once, in `mod::Observed< Self >`
+(since 0.2.0), a base of the structure `Self` with no data and no virtual
+function, which
 reaches the member `f_sub` of `Self` (a friend of it) by a static cast. The
 subject stays a member, and not a base, for the reason given by the proof
 above: a base is assigned before the members of the structure, and it would
@@ -2427,7 +2435,8 @@ two attributes (and has thus at most two factors), the third vanishes
 when $a = c$, and a change with $a = b$ (a touch) is dropped. The changes of
 different attributes of one handle commute. In a structure with no handles
 (e.g., the monotone queues of [§1.15.5](01-introduction.md#sec-1-15-5)) the
-item serves as the handle, and the same item may be there several times with
+item serves as the handle (since 0.2.0), and the same item may be there
+several times with
 different keys (the copies of a lazy decrease). The first rule then cancels
 an erasure against the last insertion of the same state among those at the
 end of $N$, i.e., against the last insertion of $N$ when the handle names one
@@ -2442,10 +2451,11 @@ the parallel Boost Graph Library ([Gregor and Lumsdaine
 2005](Z-bibliography.md#ref-gregor2005)) and the duplicate operator of
 GraphBLAS ([Davis 2019](Z-bibliography.md#ref-davis2019)). The key is the
 attribute $\mathrm{Key}$ unless the handle names another one by the trait
-`mod::key_attribute< H >`: the key of an arc `mod::Arc< S >` of a graph is
-its cost, so that an erasure and an insertion of an arc become a change of
-`mod::Cost` (the events of the graphs, [§14.13.1](14-graph.md#sec-14-13-1)).
-A structure with a rule of its own specializes `coalesce_traits`.
+`mod::key_attribute< H >` (since 0.2.0): the key of an arc `mod::Arc< S >`
+(since 0.2.0) of a graph is its cost, so that an erasure and an insertion of an
+arc become a change of `mod::Cost` (the events of the graphs,
+[§14.13.1](14-graph.md#sec-14-13-1)). A structure with a rule of its own
+specializes `coalesce_traits`.
 
 <span id="lem-1-15"></span>**Lemma 1.15.** *Let $B$ be a history of a
 structure (a sequence of events each of which starts from the state that
@@ -2509,7 +2519,8 @@ pointer otherwise); hence, the caller may reuse its arrays.
 A structure whose events are not of the items of (1.15), but have other keys
 (e.g., the edges of a domain whose costs rise and fall, and its
 states blocked and freed), writes its rule on `coalesceByKey< L >( B , key ,
-compose )`. This is the net effect per key of the events $B$ of the list
+compose )` (since 0.2.0). This is the net effect per key of the events $B$ of
+the list
 $L$. The first event of a key is its net event, and each later event $x$ of
 that key replaces the net event $y$ by `compose( y , x )`. The composition
 may give an event of another kind (e.g., a rise followed by a fall becomes a
@@ -2521,7 +2532,8 @@ net event of its key only if it commutes with every event placed after that
 net event; otherwise (a *barrier* lies in between) it starts a new net event
 of the key, after the barrier, so that no event moves across one with which
 it does not commute. Which kinds commute is a property of the list, which
-declares it once by specializing `commute_traits< L >` with a member
+declares it once by specializing `commute_traits< L >` (since 0.2.0) with a
+member
 `commutes< X , Y >`, read in either order (so that a table may give only
 its upper half); two events of one key never commute, since they compose.
 With no declaration, two events with distinct keys commute and an event
@@ -2639,11 +2651,11 @@ in [§14.13.4](14-graph.md#sec-14-13-4).
 A change of several structures that one observer follows, e.g., of the
 costs, the upper bounds and the supplies of a network kept in three maps
 (cf. `MinCostFlowObserver`, [§14.14.4](14-graph.md#sec-14-14-4)), is made under
-`channel( s1 , ... , sk )`, which returns a `Channel`, a group of RAII that
-opens a batch on each structure. At its close (or at the end of its scope)
-the batches close in the order of the structures, and the outermost batch of
-each structure sends its net effect, as above; however, each observer gets
-one `group_begin()`, before the first events it receives from the channel,
+`channel( s1 , ... , sk )` (since 0.2.0), which returns a `Channel`, a group of
+RAII that opens a batch on each structure. At its close (or at the end of its
+scope) the batches close in the order of the structures, and the outermost
+batch of each structure sends its net effect, as above; however, each observer
+gets one `group_begin()`, before the first events it receives from the channel,
 and one `group_end()`, after the last batch has sent its events, however many
 of the structures it observes. The channel tells the observers apart by their
 addresses (a static observer of one structure and a dynamic one of another
@@ -2696,7 +2708,8 @@ itself, since it keeps every observer from hearing. An algorithm that observes
 a model and changes it during its own run (a dive, a cut added by a
 branch-and-bound) has no work of its own to repair, while the other observers
 of the model must hear of the change, i.e., a client that does not want to hear
-itself. `as( s , o )` gives a group of RAII (`Unheard`) under which the changes
+itself. `as( s , o )` (since 0.2.0) gives a group of RAII (`Unheard`) under
+which the changes
 of $s$ are not told to the observer $o$ and are told to all the others as
 before, in a batch and out of one. A static observer is named by its address,
 and must declare `static constexpr bool inhibitable = true` (the concept
@@ -2763,7 +2776,8 @@ tree, whose root is the structure that nobody owns. An inner block is named by
 a *tag*, i.e., an empty type fixed at compile time; when the tag names an array
 of blocks (`Tag::indexed` holds), an index given at run time tells the blocks
 of the array apart. An event $e$ of type `E` of the block of tag `Tag` reaches
-the observers of the outer structure as `Inner< Tag , E >`, which holds $e$ and
+the observers of the outer structure as `Inner< Tag , E >` (since 0.2.0), which
+holds $e$ and
 the index `at` (an empty member when the tag names no array). Its role, its
 effects and its direction are those of `E`; hence, the coalescing, the
 contracts on the `noexcept` of `on()` (cf. `must_not_throw`) and the tests on
@@ -2778,7 +2792,8 @@ each `E` of the list $L$ of the block, and joins the lists by
 `concat_t< L1 , L2 , ... >`.
 
 The inner structure knows of its owner its subject policy only,
-`Relay< Out , Tag , P >`, where `Out` is the subject of the outer structure and
+`Relay< Out , Tag , P >` (since 0.2.0), where `Out` is the subject of the outer
+structure and
 `P` gives the observers of the block (`NoObservers` by default, or
 `Static< O... >`). Its constructor takes the outer subject in place of the
 observers of a policy (or `mod::link( out , i )` for the block of index $i$ of
@@ -2975,7 +2990,8 @@ and it may keep an erasure and an insertion that the rule of the inner
 structure would have merged.
 
 An observer may also be attached to one block, through the root, by
-`attachAt< Tag >( i , o )` (and left by `detachAt()`). The root keeps the slots
+`attachAt< Tag >( i , o )` (since 0.2.0; left by `detachAt()`). The root
+keeps the slots
 of the blocks of each tag in a table by index, and an event of a block reaches
 the observers of that block alone, by one probe, as the event of its list
 (Lemma 1.17 (ii) and Lemma 1.18). Hence, $N$ observers of $N$ blocks cost one
@@ -2997,7 +3013,8 @@ and the exception goes on. An exception at the close of a batch goes on after
 the root is closed and its buffer emptied, the changes made (a batch sends its
 events after the changes). A batch of a block abandoned by an exception sends
 the `Rebuilt` of the block, which drops the events of the block collected
-before it. For a block that can go back to its checkpoint, `discard()` drops
+before it. For a block that can go back to its checkpoint, `discard()`
+(since 0.2.0) drops
 them from the buffer of the root instead, and those of the other blocks stay.
 Similarly, `quiet()` of a block suspends the events of that block, and its end
 sends the `Rebuilt` of the block, which inside a batch drops the events of the
@@ -3014,7 +3031,7 @@ an observer of `P`, told at once with the events of the block, which emits the
 events of the outer structure on its subject; relay and translation then
 coexist, the translator first, as the test
 `engineered_blocks.mod-tree-translate` checks. A translator may also emit its
-event with its provenance, `mod::Derived< E , S >` (made by
+event with its provenance, `mod::Derived< E , S >` (since 0.2.0; made by
 `mod::derive< Tag >( x , e , at )`). It carries the source $x$ as the outer
 structure tells it, `Inner< Tag , X >` with the index of the block, and its
 role and effects are those of $E$. An observer that receives both the source
@@ -3022,7 +3039,8 @@ and the derived event can then drop the one it has already applied
 (`provenance_t< D >` is the concern of the source), as the test
 `engineered_blocks.mod-tree-provenance` checks. An observer written for the
 events of the inner structure is attached to the outer one through the adapter
-`mod::Unwrap< Tag , A >`. The adapter gives it `Inner< Tag , E >` as `E` (the
+`mod::Unwrap< Tag , A >` (since 0.2.0). The adapter gives it `Inner< Tag , E >`
+as `E` (the
 index left out) through the adapter `A` (`Direct` by default), with its group
 hooks and its recompute policy. `NotifyFrom< Tag , W >` does the same for an
 observer of the first form of a graph (cf. `Observable.h`). Thus
@@ -3044,7 +3062,8 @@ progress, e.g., a search that sends to a monitor each node it expands and each
 node it generates, which may come at the rate of one per step. Such an event is
 an aggregate with no role, i.e., a global event (`Role::Other`, all the
 effects). The algorithm holds its subject in a `SubjectMember` and emits the
-event by `now( e )`, the immediate path: the event goes at once to the
+event by `now( e )` (since 0.2.0), the immediate path: the event goes at once
+to the
 observers that want it, also inside a batch or a mute, with no revision and no
 buffer, since batches and mutes are for the changes of a model and the progress
 of an algorithm is not one. With `NoObservers`, and with `Static<>` (whose
@@ -3066,7 +3085,8 @@ not hold these events. The cells `modifications steps` of
 A client may describe its changes by objects of a hierarchy of classes with a
 virtual base (e.g., the changes of a modeling system, each a class derived from
 one base), whose types are known only at run time. The class
-`DynamicTranslator< Base , S , Fallback , R... >` turns them into the events of
+`DynamicTranslator< Base , S , Fallback , R... >` (since 0.2.0) turns them into
+the events of
 a subject `S` by a table of rules that the client gives. Each rule is made by
 `mod::rule< D >( f )`: an object whose dynamic class is `D` becomes the event
 `f( d )`, of any kind of `S` (an event of an inner block too, whose concern and
@@ -3118,7 +3138,8 @@ two forms of the rules, the fallback, the groups, a subject with no observers
 
 We now consider what an observer does with the events between its queries. An
 observer that works at its next query (cf. `lazy`) usually keeps the events in
-a queue and consolidates them there; `Pending< L , KeyOf , Compose >` is that
+a queue and consolidates them there; `Pending< L , KeyOf , Compose >` (since
+0.2.0) is that
 queue, consolidated online. Each event $x$ is pushed as it arrives (by `push( x
 )`, or by `on()`, since the holder is an observer itself). Its key $\kappa( x
 )$ is found by one probe of a `FlatHashTable`, the first event of a key becomes
@@ -3174,7 +3195,8 @@ events (the chains are slots of the holder, and a third event leaves the
 `SmallVector` of its chain) and the observers take single events or spans of
 the variant (an observer of spans of one kind receives a vector built for the
 call). The memory is that of the largest batch seen, and the subject gives it
-back by `shrink()`, after which the next batch allocates it again (the
+back by `shrink()` (since 0.2.0), after which the next batch allocates it again
+(the
 holder has its own `shrink()`). The coalescing of a tree of blocks and a rule
 that a list writes itself (`coalesce_traits`) still return a new vector per
 batch, and so does a batch that an observer closes on the same subject while
@@ -3236,14 +3258,16 @@ each key has exactly one group, its events in their order. $\square$
 
 A holder may also keep a summary of the events pushed since its last
 `take()`, its sixth argument: none by default (`NoSummary`), and with
-`EffectSummary` the union of their effects, by `effects( e )`, and the number
+`EffectSummary` (since 0.2.0) the union of their effects, by `effects( e )`,
+and the number
 of the events with each effect, as the `Group` of a batch has them, at the
 cost of one OR and at most four increments per event. These are the effects
 of the events pushed, which contain those of the net events, since an event
 whose key cancels still counts; hence, an observer that is told the changes
 over several batches, and outside them, decides on the summary of all of
 them at its next query. A client adds a classification of its own by
-`ClassSummary< Classify , B >`, whose functor gives the classes of each event
+`ClassSummary< Classify , B >` (since 0.2.0), whose functor gives the classes
+of each event
 of the list as bits (e.g., what a change of a model means for a search, which
 depends on the sense of the model, a state that the functor holds and that
 the holder takes at its construction): the summary then also keeps the union
@@ -3261,17 +3285,21 @@ The same early cutoff holds for a batch: a block, or a whole batch, whose
 events net to nothing sends nothing, i.e., no observer gets `group_begin()`,
 `group_end()` or `on( s )` for it (cf. `engineered_blocks.mod-tree-pending`).
 Furthermore, the `Group` that `group_begin()` receives summarizes the net
-events of the batch. Its member `effects` is the union of their effects (of
+events of the batch. Its member `effects` (since 0.2.0) is the union of their
+effects (of
 each event, its direction when it has one, its static mask otherwise) and
 `byEffect[ b ]` the number of events with the effect $b$ (`grows`, `shrinks`,
 `up` and `down`, in this order). An observer can thus choose between a repair
 and a computation from scratch in $O( 1 )$, before it reads any event. The
-policies see the same summary at the close of a batch, in their `ReoptStats`.
-The policy `EffectsPolicy< P >` computes from scratch (the subject then sends
+policies see the same summary at the close of a batch, in their `ReoptStats`
+(since 0.2.0).
+The policy `EffectsPolicy< P >` (since 0.2.0) computes from scratch (the
+subject then sends
 `Rebuilt` in place of the events) when the batch has an effect that the
 observer does not repair, given by `repairs`, and decides as `P` otherwise.
 Finally, an observer that declares
-`static constexpr bool erasures_first = true` receives, within each run of
+`static constexpr bool erasures_first = true` (since 0.2.0) receives, within
+each run of
 events of items that commute with each other (by the trait of the list
 above), the erasures first, then the changes and then the insertions,
 which is the order in which the batch-dynamic algorithms take their updates
@@ -3335,11 +3363,12 @@ the bulk insertions and erasures, `range_actionable< S , A >`,
 all the same, since it is the name under which the
 next structure will be found.
 
-The capabilities of the incremental searches have models of their own,
-which [§1.15.5](01-introduction.md#sec-1-15-5) describes with their events.
-`batch_extract< Q >` is modeled by `IndexedDaryHeap`, `RadixHeap`,
-`DialQueue` and `BucketQueue` (by its first key): `extract( theta , out )`
-removes the items of priority at most $\theta$ by increasing priorities.
+The capabilities of the incremental searches have models of their own
+(since 0.2.0), which [§1.15.5](01-introduction.md#sec-1-15-5) describes
+with their events. `batch_extract< Q >` is modeled by `IndexedDaryHeap`,
+`RadixHeap`, `DialQueue` and `BucketQueue` (by its first key):
+`extract( theta , out )` removes the items of priority at most $\theta$ by
+increasing priorities.
 The two monotone queues read the least key without taking it for
 extracted, and therefore the keys pushed after a band need only be not
 smaller than its last one. `monotone_extract< Q >` is modeled by `RadixHeap`
@@ -3361,7 +3390,8 @@ for; hence `shiftable_keys< Q >` is modeled by `DaryHeap`, `IndexedDaryHeap`,
 policy `ShiftKeys` of `KeyShift.h`, by which the queue stores each key less an
 offset that `shift_all( delta )` moves, while with `NoShift`, their default,
 the offset is an empty member and the code is that of the plain queue. In turn,
-`filterable< Q >` asks `drop_if( pred )`, the removal of the items that a
+`filterable< Q >` (since 0.2.0) asks `drop_if( pred )`, the removal of the
+items that a
 predicate selects in $O( n )$ time by one pass and one construction of the
 heap (a restriction of the open list of a search, at its next solve); the
 three heaps model it ([§9.4](09-priority.md#sec-9-4) and
@@ -3456,7 +3486,7 @@ structure, $Q$ a queue, $T$ a table of nodes and $G$ a graph.
 | `mod::list<E...>` | T | a list of event types (cf. [§1.13](01-introduction.md#sec-1-13)) |
 | `key_type_t<S>` | T | `S::Key`, else `S::key_type`, else `S::value_type`, else `std::size_t` |
 | `modifications_of<S>` | T | `S::modifications`, else the empty list |
-| `priority_t<Q>` | T | `Q::Priority`, else `Q::Key`, else the items of $Q$ |
+| `priority_t<Q>` | T | `Q::Priority`, else `Q::Key` (since 0.2.0), else the items of $Q$ |
 | `enable_stable_references<S>` | O | the items keep their addresses (false by default) |
 | `nonmonotone_values<T>` | O | the values of the nodes may also rise (false by default) |
 | `monotone_of<S>()`, `declares_monotone<S>` | O | the bits `up` and `down` of `S::monotone`, all bits by default |
@@ -3556,8 +3586,9 @@ The simplest structure that emits is `ObservableArray< T , Policy >`, a vector
 whose writes go through the subject policy, with the index as the handle and as
 the key. `set(i, v)` and `add( i , d )` send `Assigned` with the value before
 and the value after, `push_back()` sends `Inserted`, `pop_back()` sends
-`Erased` after the removal, and `erase_bulk( I )`, which removes the values of
-the strictly increasing indices $I$ and moves the others back in one pass,
+`Erased` after the removal, and `erase_bulk( I )` (since 0.2.0), which removes
+the values of the strictly increasing indices $I$ and moves the others back in
+one pass,
 sends `BulkErased` of $I$ after the removal; `clear()` and `assign()` send
 `Cleared` and `Rebuilt` ([Algorithm 1.12](01-introduction.md#alg-1-12)). Its
 reads are those of the vector, and `apply( e )` makes the change of an event,
@@ -3572,10 +3603,11 @@ pointers is followed by the `PositionIndex` of [§7.6](07-dictionary.md#sec-7-6)
 attached to it, for which `BulkErased` is `renumber()`. The aliases of the
 events of the array, as those of `FenwickObserver` and of the `LemonTap` of
 [Appendix C](C-libraries.md#app-C), are spelled as in every other emitter
-(`Assigned`, `Inserted`, `Erased` and `BulkErased`), and the names that they
-had before (`Assign`, `Insert`, `Erase` and `BulkErase`) are kept as aliases
-marked `[[deprecated]]`, so that a program written with them still compiles,
-with a warning.
+(`Assigned`, `Inserted`, `Erased` and `BulkErased`) (since 0.2.0), and the
+names that they had before (`Assign`, `Insert`, `Erase` and `BulkErase`) are
+kept as aliases marked `[[deprecated]]` (deprecated since 0.2.0 in favour of
+the new names), so that a program written with them still compiles, with a
+warning.
 
 ```cpp
 // declarations of <ADS/sequence/ObservableArray.h>
@@ -4010,8 +4042,8 @@ static_assert( ADS::SlidingAggregate< ADS::SumOf< int > >::kind ==
 
 ### 1.15.5 The other structures that tell their changes {#sec-1-15-5}
 
-We now list the structures that emit beyond the heap and the array ([Table
-1.9](01-introduction.md#tab-1-9)). Each follows the pattern of
+We now list the structures that emit (since 0.2.0) beyond the heap and the
+array ([Table 1.9](01-introduction.md#tab-1-9)). Each follows the pattern of
 [§1.13](01-introduction.md#sec-1-13), i.e., it takes a subject policy as the
 last parameter of its type, `NoObservers` by default (hence, a spelling of the
 type written before keeps its meaning), and it builds an event only after the

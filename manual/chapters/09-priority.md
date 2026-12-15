@@ -745,16 +745,17 @@ range, arranged by the construction of Floyd ([Lemma
 A push, too, leaves the heap unchanged if the copy of its item or the growth
 of the vector throws, since the parent that opens the place of the item moves
 into the new leaf only once the vector has room for it; `push( x )` of an
-rvalue moves $x$ into the heap, and does not throw at all when the vector has
-room for one more item and the moves and the order of the items do not throw
-(test `engineered_allocators.alloc-heap-push-throws`). `reserve( n )` and
-`clear()` are those of the vector, and the view gives the items in the order
-of the vector, the root first.
+rvalue (since 0.2.0) moves $x$ into the heap, and does not throw at all when
+the vector has room for one more item and the moves and the order of the items
+do not throw (test `engineered_allocators.alloc-heap-push-throws`).
+`reserve( n )` and `clear()` are those of the vector, and the view gives the
+items in the order of the vector, the root first.
 
 Two operations serve an incremental search that keeps its open list between
 two solves (cf. `shiftable_keys` and `filterable`,
 [§1.14](01-introduction.md#sec-1-14)). With the last parameter
-`ShiftKeys< Proj >` (`NoShift` by default, see `KeyShift.h`), the heap keeps
+`ShiftKeys< Proj >` (since 0.2.0; `NoShift` by default, see `KeyShift.h`), the
+heap keeps
 an offset $o$, stores the item pushed with the key $k$ with the key $k - o$
 (the key being `Proj` of the item, the item itself by default), and adds $o$
 to the key of every item that it gives (`top()`, `pop()`, `erase()`,
@@ -767,7 +768,8 @@ addition per key read or written, and with `NoShift` the offset is an empty
 member and the code is that of the plain heap. When the keys shift, `top()`
 and `secondTop()` give copies (the latter an empty `std::optional` with fewer
 than two items), and the view gives the stored keys; `clear()` and `assign()`
-set $o$ to zero. In turn, `drop_if( pred )` removes the items for which a
+set $o$ to zero. In turn, `drop_if( pred )` (since 0.2.0) removes the items for
+which a
 predicate holds, in one pass that keeps the others in their order and one
 construction of Floyd on them, and returns their number:
 
@@ -889,7 +891,8 @@ The last parameter, `Policy`, is the subject policy of
 [§1.13](01-introduction.md#sec-1-13), by which the heap notifies its observers
 of its insertions, erasures and changes of key, and on demand of the moves of
 its items ([§1.15.1](01-introduction.md#sec-1-15-1)); with `NoObservers`, the
-default, its code is that of the plain heap. The shift policy `Sh`, the fifth
+default, its code is that of the plain heap. The shift policy `Sh`
+(since 0.2.0), the fifth
 parameter, and `drop_if( pred )` are those of `DaryHeap`
 ([§9.4](09-priority.md#sec-9-4)), the predicate taking the entry with its key
 as `top()` gives it, and `extract( theta , out )`, `pushOrDecrease()` and
@@ -920,12 +923,13 @@ the bound of an id. Also, `push( id , k , b )` pushes into both heaps,
 `popMinBound()`) pops from one heap and erases the same id from the other by
 [Lemma 9.8](09-priority.md#lem-9-8). The other members, `contains()`, `key()`,
 `size()`, `ids()`, `reset( n )` and `clear()`, are those of `IndexedDaryHeap`,
-read or applied to both heaps. The shift policy `Sh` goes to the two heaps, and
+read or applied to both heaps. The shift policy `Sh` (since 0.2.0) goes to the
+two heaps, and
 the shift is per heap: `shiftKeys( delta )` moves the keys and
 `shiftBounds( delta )` the bounds, since the heap by the bounds of a branch
 and bound shifts at each constant correction of the bounds while the heap by
 the keys shifts only when the key is the bound (a best-first search, in which
-case `shift_all( delta )` moves both). `drop_if( pred )` calls
+case `shift_all( delta )` moves both). `drop_if( pred )` (since 0.2.0) calls
 $\mathit{pred}( \mathit{id} , k , b )$ on each id with its key and its bound,
 removes the ids selected from the heap by the keys by its `drop_if()`, and
 then those of the heap by the bounds that are no longer in the first, in
@@ -1028,7 +1032,8 @@ first one. For instance, a branch-and-bound may take, among the nodes of the
 least keys whose bounds are close to the least one, the node nearest to the
 last one it expanded, whose data are likely still in the cache. Popping $k$
 nodes and pushing back all but one costs $2 ( k - 1 )$ walks. Instead,
-`forEachUpTo( k , f )` of `IndexedDaryHeap` and of `IndexedHeapPair` visits the
+`forEachUpTo( k , f )` (since 0.2.0) of `IndexedDaryHeap` and of
+`IndexedHeapPair` visits the
 entries (the ids, for the pair) of the $k$ least keys in nondecreasing order of
 the keys, with the heap unchanged. It stops after a call of `f` that returns
 `false`, and the caller then erases the id it chose. This is the selection of
@@ -1480,13 +1485,13 @@ takes `decrease()` or `increase()` as the new priority requires (test
 The same trees serve a program that keeps many small heaps of the nodes of
 one array and moves the nodes among them, e.g., the edges of a graph, each in
 the heap of its class, in the perfect matchings of
-[§14.11.4](14-graph.md#sec-14-11-4): `IntrusivePairingHeap< N >` (beyond the
-book) is the two-pass heap of a node type $N$ of the caller, with the members
-`priority`, `child`, `next` and `prev` of the nodes above, and is only its
-root, with no pool and no item. A node is in at most one heap at a time, and
-moves from one to another by `erase()` and `insert()`, with no allocation;
-the linking, the two passes and the cut are those of `PairingHeap`, shared by
-the two classes, and so are the costs (test
+[§14.11.4](14-graph.md#sec-14-11-4): `IntrusivePairingHeap< N >` (since 0.2.0,
+beyond the book) is the two-pass heap of a node type $N$ of the caller, with
+the members `priority`, `child`, `next` and `prev` of the nodes above, and is
+only its root, with no pool and no item. A node is in at most one heap at a
+time, and moves from one to another by `erase()` and `insert()`, with no
+allocation; the linking, the two passes and the cut are those of `PairingHeap`,
+shared by the two classes, and so are the costs (test
 `engineered_search.intrusive-pairing-heap`). Its public members are
 
 ```cpp
@@ -1716,8 +1721,9 @@ still the top, and a layer gives its dense lists, all of $g < D$ while it has
 runs, before its runs. The costs of [Lemma 9.17](09-priority.md#lem-9-17) hold
 for both, and the policy is read by `if constexpr`, so that neither order
 tests the other one at run time (test
-`engineered.bucket-queue-lexicographic`). The last parameter is the shift
-policy of `DaryHeap` ([§9.4](09-priority.md#sec-9-4)) on the first key: with
+`engineered.bucket-queue-lexicographic`). The last parameter (since 0.2.0) is
+the shift policy of `DaryHeap` ([§9.4](09-priority.md#sec-9-4)) on the first
+key: with
 `ShiftKeys<>` the queue keeps the layer of $f$ at the index $f - o$, adds $o$
 to every $f$ that it gives (`topF()`, `topEntry()`, `popEntry()` and the
 events, the comparison of `extract()` included), and `shift_all( delta )`
@@ -1845,13 +1851,16 @@ an `Entry`; both find the top once instead of three times (tests
 `heaps.bucket-queue-cells` and `heaps.bucket-queue-blocks`).
 
 A cell holds the item and the index of 32 bits of the next cell, in
-`cellBytes()` bytes. These are 8 for an item of 4 bytes (e.g., the index of a
+`cellBytes()` (since 0.2.0) bytes. These are 8 for an item of 4 bytes (e.g.,
+the index of a
 node in an arena, cf. [§5.4](05-memory.md#sec-5-4)), and 16 for a pointer on a
 machine of 64 bits, where the alignment of the pointer pads the index.
-`bytes()` is the memory of the queue, i.e., the blocks of the cells and the
+`bytes()` (since 0.2.0) is the memory of the queue, i.e., the blocks of the
+cells and the
 vectors of the layers, of their dense heads and of the runs at their capacity,
 in $O( F + L )$ time, which a search adds to its count of the memory per node.
-We give the queue a prefetch too. `prefetch( d )` issues the prefetch of the
+We give the queue a prefetch too (since 0.2.0). `prefetch( d )` issues the
+prefetch of the
 first $d$ items of the list of `top()`, i.e., of the next items of `pop()` as
 long as that list lasts. It asks for the objects that they point to when `T` is
 a pointer, and for their cells otherwise, while `prefetch( d , f )` calls `f`
@@ -2338,9 +2347,10 @@ $O( 1 )$ for each $v_j$ in the example above.
 [Iacono 2000](Z-bibliography.md#ref-iacono2000) proved that the pairing heap of
 [§9.8](09-priority.md#sec-9-8) has (a form of) this bound when there is no
 `decrease()`. The heap of Haeupler et al., which
-`WorkingSetHeap< K , Policy , A >` realizes, is to our knowledge the first one
-that also has a `decrease()` in $O( 1 )$ amortized time (the lemmas and the
-sections of their paper that we cite are numbered as in its extended version).
+`WorkingSetHeap< K , Policy , A >` (since 0.2.0) realizes, is to our knowledge
+the first one that also has a `decrease()` in $O( 1 )$ amortized time (the
+lemmas and the sections of their paper that we cite are numbered as in its
+extended version).
 Its items are the ids $[ 0 , n )$ with their keys, as in `IndexedDaryHeap`
 ([§9.5](09-priority.md#sec-9-5)), whose interface it has, the subject policy of
 the events included. The items are split among the *inner heaps*

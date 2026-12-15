@@ -1106,7 +1106,8 @@ A structure takes part when it gives its name in `persistName`, with a
 `persistVersion` that is raised when its layout changes and a
 `persistTag()` of its template parameters. A structure that still reads
 the files of its older layouts also gives the oldest of them in
-`persistOldestVersion`; the reader then accepts the versions from that
+`persistOldestVersion` (since 0.2.0, as `a.version()`); the reader then
+accepts the versions from that
 one to `persistVersion`, and `a.version()` tells `persist()` which one it
 reads, while `store()` always writes the last one. Thus `RibbonFilter` and
 `BinaryFuseFilter` take their fingerprints from the high bits of a product

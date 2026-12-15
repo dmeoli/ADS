@@ -1756,6 +1756,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it, and delegates the rest), and section 25.8 when the parallel product
   on the merge path pays (rows from a power law, many threads) and that
   it gives up the bitwise equality of `SpmvSplit::rows`, the default
+- the manual marks with "since 0.2.0" the classes, functions, options,
+  parameters, defaults and behaviours added or changed after the release
+  0.1.0, where it introduces them
 
 ### Deprecated
 

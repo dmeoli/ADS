@@ -1825,9 +1825,9 @@ ordered by `<`, and by `CompressedPackedMemoryArray< K >` (i.e.,
 `PackedMemoryArray< K , true >`) the compressed packed memory array (CPMA)
 of [Wheatman et al. 2024](Z-bibliography.md#ref-wheatman2024), on unsigned
 integers, whose leaves store the differences of the keys. Both are in
-`ADS/search/PackedMemoryArray.h`, and both insert and remove batches of
-keys in parallel on an executor (cf. [§25.2](25-parallel.md#sec-25-2)), by
-the algorithm of the same paper.
+`ADS/search/PackedMemoryArray.h` (since 0.2.0), and both insert and remove
+batches of keys in parallel on an executor (cf.
+[§25.2](25-parallel.md#sec-25-2)), by the algorithm of the same paper.
 
 The array is cut into $L = 2^H$ *leaves* of $C$ *units* each, a unit being
 a key in `PackedMemoryArray` and a byte in `CompressedPackedMemoryArray`.
@@ -1997,8 +1997,8 @@ if the descent never turned left; line 5 takes the leaf before it. $\square$
 *The compression.* In `CompressedPackedMemoryArray` a leaf keeps its head
 whole and each other key as the difference from the previous one, in the
 variable-byte code of [§21.7](21-compression.md#sec-21-7) (by the form of
-`encodeVByte()` on a pointer, meant for an array of a fixed size). This is
-the delta encoding of the sorted keys of [Wheatman et al.
+`encodeVByte()` on a pointer (since 0.2.0), meant for an array of a fixed
+size). This is the delta encoding of the sorted keys of [Wheatman et al.
 2024](Z-bibliography.md#ref-wheatman2024): a key of 64 bits close to the
 previous one takes 1 byte instead of 8, and a leaf of $C$ bytes holds up to
 $C - s + 1$ keys. A search decodes the leaf from its head. An insertion that

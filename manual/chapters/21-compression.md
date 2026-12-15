@@ -1198,7 +1198,8 @@ Each level past the first, however, costs an access a rank and a branch on its
 continuation bit, which is hard to predict, and the optimum often takes many
 levels of 1 or 2 bits. As the authors propose, we therefore bound the levels to
 $h$, 3 by default (`Levels::DEFAULT`), and to none with `Levels::UNCAPPED`,
-i.e., $h = w$. With $\mathcal{C}_h( s )$ the least cost of the bits $[ s , w )$
+i.e., $h = w$ (since 0.2.0; before, the levels were never bounded). With
+$\mathcal{C}_h( s )$ the least cost of the bits $[ s , w )$
 in at most $h$ levels, one has
 
 $$
@@ -1459,13 +1460,14 @@ The parse of least bits optimizes one criterion, while the time of the
 decompression may well conflict with the space. A copy from far away, for
 instance, saves bytes at the price of an access outside the caches, and a long
 run of literals is read fast but stored as it is. `lzBicriteriaParse()` of
-`LZBicriteria.h` finds, among the parses into copies and runs of literals, one
-of least time within a bound on the size of the code (or, vice versa, one of
-least size within a bound on the time). It follows the algorithm of [Farruggia,
-Ferragina, Frangioni and Venturini 2014](Z-bibliography.md#ref-farruggia2014)
-(cf. [Farruggia et al. 2019](Z-bibliography.md#ref-farruggia2019) for the
-journal version, and [Farruggia, Ferragina and Venturini
-2014](Z-bibliography.md#ref-farruggia2014b) for its engineering in BC-ZIP).
+`LZBicriteria.h` (since 0.2.0) finds, among the parses into copies and runs of
+literals, one of least time within a bound on the size of the code (or, vice
+versa, one of least size within a bound on the time). It follows the algorithm
+of [Farruggia, Ferragina, Frangioni and Venturini
+2014](Z-bibliography.md#ref-farruggia2014) (cf. [Farruggia et al.
+2019](Z-bibliography.md#ref-farruggia2019) for the journal version, and
+[Farruggia, Ferragina and Venturini 2014](Z-bibliography.md#ref-farruggia2014b)
+for its engineering in BC-ZIP).
 Here a parse is a path from 0 to $n$ in the *graph of the parses*, whose nodes
 are the places of the text and whose arcs are the phrases, each with a space
 $s( e )$ and a time $t( e )$. This makes the problem a shortest path with a
@@ -1711,19 +1713,21 @@ transform costs the $O( n )$ time of the suffix array of SA-IS ([Nong, Zhang
 and Chan 2011](Z-bibliography.md#ref-nong2011)), with the suffix $\$$ put
 first. `bwt()`, `HuffmanFMIndex`, `RIndex` and `MoveRIndex` take it from the
 engineered SA-IS of `ADS/string/SuffixSorting.h`, with entries of 32 bits for
-the texts of fewer than $2^{31} - 1$ symbols and of 64 bits beyond, and with
-the row of the $\$$ given by the arithmetic of the places instead of a shift of
-the array; `FMIndex` takes instead the SA-IS of `ADS/string/SuffixArray.h`,
-with entries of the width of `std::size_t`. The column is then filled from the
+the texts of fewer than $2^{31} - 1$ symbols and of 64 bits beyond (for
+`bwt()`, beyond its argument `wideFrom` (since 0.2.0), $2^{31} - 1$ by
+default), and with the row of the $\$$ given by the arithmetic of the places
+instead of a shift of the array; `FMIndex` takes instead the SA-IS of
+`ADS/string/SuffixArray.h`, with entries of the width of `std::size_t`. The
+column is then filled from the
 suffix array in its order, each $s[ \mathit{SA}[ i ] - 1 ]$ a read at random,
 with the text of the row 32 places ahead fetched before its use, so that the
 misses of the cache overlap rather than follow one another. libsais of Grebnov
 does without this pass, since it writes $L$ during the last scan of its
 induction, where the symbol before each suffix is read anyway ([Okanohara and
 Sadakane 2009](Z-bibliography.md#ref-okanohara2009)); with `ADS_WITH_LIBSAIS`
-(an option of CMake and of the makefile, off by default) `bwt()` is
-`libsais_bwt()`, or `libsais64_bwt()` from `wideFrom` bytes on, with the same
-result, and `ADS_BWT_LIBSAIS` defined to 0 keeps the code of ADS. The
+(since 0.2.0; an option of CMake and of the makefile, off by default) `bwt()`
+is `libsais_bwt()`, or `libsais64_bwt()` from `wideFrom` bytes on, with the
+same result, and `ADS_BWT_LIBSAIS` defined to 0 keeps the code of ADS. The
 transform needs no modification nor observer, and we delegate it where libsais
 is at hand, as the structures of Boost are delegated
 ([Appendix C](C-libraries.md)). Also, the rows that start with a string $w$
@@ -2193,10 +2197,10 @@ vector of about a thousand values at a time; hence, they want a code chosen
 anew for each vector (as the patched code of [Zukowski et al.
 2006](Z-bibliography.md#ref-zukowski2006) already was), a decoder that runs the
 same operations on every vector, and a vector, or even a value, that can be
-read without the others. We now see three such codes, usually called
-"light-weight", one for each type of column: FastLanes for the integers, ALP
-for the floating-point numbers and FSST for the strings. The first is also the
-last step of the second, which packs its integers by it.
+read without the others. We now see three such codes (since 0.2.0), usually
+called "light-weight", one for each type of column: FastLanes for the integers,
+ALP for the floating-point numbers and FSST for the strings. The first is also
+the last step of the second, which packs its integers by it.
 
 *FastLanes.* The layout of [Afroozeh and Boncz
 2023](Z-bibliography.md#ref-afroozeh2023) (`FastLanes.h`) extends the vertical

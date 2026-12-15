@@ -1276,7 +1276,8 @@ $I_2$, the size of $I_k$, and the local search for PARTITION
 
 --8<-- "generated/Heuristics-partitionLocalSearch.pseudo.md"
 
-`kOptNeighbors()` (exercise 19.15) counts $\lvert I_k( \pi ) \rvert$, the
+`kOptNeighbors()` (exercise 19.15; `kOptNeighbours()` is deprecated since
+0.2.0 in favour of it) counts $\lvert I_k( \pi ) \rvert$, the
 circuits that share $n - k$ edges with $\pi$, by enumerating all the
 circuits in $O( n! )$, which checks (20.11) for $k = 2$.
 `partitionLocalSearch()` (exercise 19.16) does the same for PARTITION, with

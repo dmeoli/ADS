@@ -327,20 +327,20 @@ make the same search, while `adj( u )` copies the list.
 
 `ListGraph< W , T >` has the same public members as `MatrixGraph< W , T >`,
 with the same meaning, and can replace it in the example above. Beyond the
-book, `ListGraph< W , T , Policy >` also tells its changes through the subject
-policy `Policy` (`NoObservers` by default, with which every change compiles to
-the code of the book), with the events of [§14.13.1](14-graph.md#sec-14-13-1)
-and `Rebuilt` after an assignment; its constructor `ListGraph( n , directed ,
-o... )` takes the static observers of a policy `Static< O... >`, and `attach()`
-an observer of either form. When the search of line 2 finds $v$ in $L_u$, line
-3 writes the weight, and otherwise the new pair goes after the tail of the list
-(line 4). In this representation, the edges that enter a node are its defect,
-since no link leads from them to their head. Thus `inAdj( u )` of an oriented
-graph scans all the lists ([Algorithm 14.2](14-graph.md#alg-14-2)); in an
-unoriented one they are the edges that leave $u$, which the list of $u$ gives
-in $O( d( u ) )$. For the same reason `deleteNode( u )` removes $u$ from the
-list of each node before it empties the list of $u$, in $O( \mathrm{bound}() +
-m )$ time.
+book, `ListGraph< W , T , Policy >` (since 0.2.0) also tells its changes
+through the subject policy `Policy` (`NoObservers` by default, with which every
+change compiles to the code of the book), with the events of
+[§14.13.1](14-graph.md#sec-14-13-1) and `Rebuilt` after an assignment; its
+constructor `ListGraph( n , directed , o... )` takes the static observers of a
+policy `Static< O... >`, and `attach()` an observer of either form. When the
+search of line 2 finds $v$ in $L_u$, line 3 writes the weight, and otherwise
+the new pair goes after the tail of the list (line 4). In this representation,
+the edges that enter a node are its defect, since no link leads from them to
+their head. Thus `inAdj( u )` of an oriented graph scans all the lists
+([Algorithm 14.2](14-graph.md#alg-14-2)); in an unoriented one they are the
+edges that leave $u$, which the list of $u$ gives in $O( d( u ) )$. For the
+same reason `deleteNode( u )` removes $u$ from the list of each node before it
+empties the list of $u$, in $O( \mathrm{bound}() + m )$ time.
 
 --8<-- "generated/ListGraph-deleteNode.pseudo.md"
 
@@ -436,15 +436,15 @@ class ArrayGraph
 ```
 
 where `setWeight()` returns false, and changes nothing, when $( u , v )$ is
-not an edge. Beyond the book, the graph tells the changes of its weights
-through the subject policy `Policy` of [§1.13](01-introduction.md#sec-1-13),
-as the events `WeightChanged` of [§14.13.1](14-graph.md#sec-14-13-1), and
-`Rebuilt` after an assignment. With `NoObservers`, the default, `setWeight()`
-compiles to the code of the book (`bench/zerocost.py` compares the two), and
-the constructor with the static observers `o...` serves a policy
-`Static< O... >`; `attach()` takes an observer of either form of
-[§14.13.1](14-graph.md#sec-14-13-1), while `subject()` and `detach()` are
-those of `mod::Observed`.
+not an edge. Beyond the book, the graph tells the changes of its weights (since
+0.2.0) through the subject policy `Policy` of
+[§1.13](01-introduction.md#sec-1-13), as the events `WeightChanged` of
+[§14.13.1](14-graph.md#sec-14-13-1), and `Rebuilt` after an assignment. With
+`NoObservers`, the default, `setWeight()` compiles to the code of the book
+(`bench/zerocost.py` compares the two), and the constructor with the static
+observers `o...` serves a policy `Static< O... >`; `attach()` takes an observer
+of either form of [§14.13.1](14-graph.md#sec-14-13-1), while `subject()` and
+`detach()` are those of `mod::Observed`.
 
 <span id="alg-14-3"></span>**Algorithm 14.3.** The vectors of adjacency
 of `ArrayGraph` by a counting sort on the tails
@@ -597,9 +597,9 @@ std::vector< int > bfsOrder( const StaticGraph< W , L , P > & g , int r = 0 );
 ```
 
 with `arcs()` the number $a$ of the arcs and a default constructor that
-makes the graph with no node. The changes of the weights are told as in
-`ArrayGraph`, through the policy `Policy`, with `Rebuilt` also after a load
-([§23.7](23-external.md#sec-23-7)).
+makes the graph with no node. The changes of the weights are told (since 0.2.0)
+as in `ArrayGraph`, through the policy `Policy`, with `Rebuilt` also after a
+load ([§23.7](23-external.md#sec-23-7)).
 
 <span id="alg-14-4"></span>**Algorithm 14.4.** The compressed rows of
 `StaticGraph`, sorted by two passes of counting sort.
@@ -993,7 +993,7 @@ and the cost of their operations; $d( u )$ is the degree of $u$, and
 The vectors of adjacency of [§14.4.1](14-graph.md#sec-14-4-1) are read at the
 speed of the memory, but a new edge shifts all the arcs after it, and the
 lists of [§14.3](14-graph.md#sec-14-3) change in constant time, but their
-cells are scattered in the memory. `PackedGraph< T >` of
+cells are scattered in the memory. `PackedGraph< T >` (since 0.2.0) of
 `ADS/graph/PackedGraph.h` is the F-Graph of [Wheatman et al.
 2024](Z-bibliography.md#ref-wheatman2024), which keeps both properties within
 a logarithmic factor: its arcs are the keys of one compressed packed memory
@@ -1697,10 +1697,10 @@ leave it out of every block. With that proviso, the blocks partition the edges;
 furthermore, a node is a cut node if and only if it lies in two blocks or more,
 and an edge is a bridge if and only if its block has no other edge ([Tarjan
 1972](Z-bibliography.md#ref-tarjan1972); beyond the book, in
-`Biconnectivity.h`). Each block has a *head*: this is the node of the block
-nearest to the least node $r$ of its connected component, through which every
-path from the other nodes of the block to $r$ goes ($r$ itself for the blocks
-that hold it).
+`Biconnectivity.h`, since 0.2.0). Each block has a *head*: this is the node of
+the block nearest to the least node $r$ of its connected component, through
+which every path from the other nodes of the block to $r$ goes ($r$ itself for
+the blocks that hold it).
 
 The algorithm of [Hopcroft and Tarjan
 1973](Z-bibliography.md#ref-hopcroft1973graph) finds the blocks by one visit in
@@ -4080,7 +4080,7 @@ of all the free nodes by a single change of the duals and builds them again
 after each augmentation. On the large sparse graphs of the applications
 (e.g., the matchings of the odd nodes in the heuristics of the TSP), it may
 thus spend most of its time on trees that an augmentation did not touch.
-`minCostPerfectMatching( n , E )` (beyond the book, in
+`minCostPerfectMatching( n , E )` (since 0.2.0, beyond the book, in
 `PerfectMatching.h`) is the primal-dual algorithm of Edmonds in the form of
 Blossom V ([Kolmogorov 2009](Z-bibliography.md#ref-kolmogorov2009);
 [Algorithm 14.21](14-graph.md#alg-14-21)). Kolmogorov reports its
@@ -4256,9 +4256,9 @@ to a perfect matching of least cost on the graph doubled, with two copies of
 the edges of positive weight, of costs the weights negated, and an edge of
 cost 0 from each node to its copy. Its perfect matchings of least cost are
 twice the matchings of largest weight, the cost negated, and
-`maxWeightMatching( n , E , BlossomVOptions() )` solves the problem in this
-way, on $2 n$ nodes and at most $2 m + n$ edges, with the same weight as the
-`maxWeightMatching()` of `BlossomMatching.h`.
+`maxWeightMatching( n , E , BlossomVOptions() )` (since 0.2.0) solves the
+problem in this way, on $2 n$ nodes and at most $2 m + n$ edges, with the same
+weight as the `maxWeightMatching()` of `BlossomMatching.h`.
 
 In `PerfectMatching.h` we declare
 
@@ -4474,8 +4474,10 @@ its changes, turning each into an *event*, a value of the `std::variant`
 `GraphEvent< W >`; it sends the event to the *observers* that want its kind
 (the pattern Observer of [Gamma et
 al. 1994](Z-bibliography.md#ref-gamma1994)). The events are those of every
-structure of [§1.13](01-introduction.md#sec-1-13), with the node (an `int`)
-or the arc (a `mod::Arc`, its ends `u` and `v`) as the handle `h`, and the
+structure of [§1.13](01-introduction.md#sec-1-13) (since 0.2.0; before,
+structures of their own, with the ends of an edge as the fields `u` and `v`),
+with the node (an `int`) or the arc (a `mod::Arc`, its ends `u` and `v`) as
+the handle `h`, and the
 weight as the key of an arc (`mod::key_attribute` of an arc is `mod::Cost`).
 They are `NodeInserted` and `NodeDeleted`, the `mod::Inserted` and the
 `mod::Erased` of a node (whose key, a `NodeKey`, is empty), sent by
@@ -4486,7 +4488,8 @@ gets or had as the key; and `WeightChanged`, i.e.,
 `mod::Changed< mod::Cost , mod::Arc<> , W >`, by `setWeight()` or by
 `insertEdge()` of an edge already there (which, in `ListGraph` and
 `MatrixGraph`, only replaces its weight). Its direction at run time is that of
-the two weights (`mod::effects()`), and `ArcRaised` and `ArcLowered` are the
+the two weights (`mod::effects()`), and `ArcRaised` and `ArcLowered` (since
+0.2.0) are the
 changes with one direction, the `mod::Raised` and `mod::Lowered` of the cost,
 for a list that tells them apart at compile time. The deletion of an edge
 is undone by its insertion (`inverse()`), while the events of the nodes have
@@ -4496,8 +4499,8 @@ observer never sees an edge whose end is gone. In an unoriented graph the ends
 of an edge in an event are in increasing order. The kind of an event is its
 index in the variant, and `kindOf( e )` gives it as a bit of the masks of
 `GraphEvents` (`NODE_INSERT`, `NODE_DELETE`, `EDGE_INSERT`, `EDGE_DELETE`,
-`WEIGHT`, the unions `EDGES` and `ALL`, and `REBUILT`, the sixth kind of the
-graphs that can rebuild). Also, `endsOf( e )` gives the
+`WEIGHT`, the unions `EDGES` and `ALL`, and `REBUILT` (since 0.2.0), the sixth
+kind of the graphs that can rebuild). Also, `endsOf( e )` gives the
 ends of the edge of an event, $( -1 , -1 )$ for an event on a node, and the
 wrapper names the type of its events `Event`.
 
@@ -4689,7 +4692,8 @@ the weights compared by `==` when their type has it (never equal
 otherwise). A node both inserted and deleted within the batch vanishes,
 with its edges, whose deletions the graph sends before its own. Finally, the
 batch is sent as one span made of the net events in the order of their first
-events ([Figure 14.16](14-graph.md#fig-14-16)).
+events (since 0.2.0; before, the insertions of the nodes came first and their
+deletions last) ([Figure 14.16](14-graph.md#fig-14-16)).
 
 ![Figure 14.16. The events $B$ of a batch (`ins` an insertion, `del` a deletion and `w` a change of weight, each with its edge and weights) and their net effect $C$ by (14.12): the insertion of $( 0 , 1 )$ and the change of its weight become one insertion of weight 7, the insertion and the deletion of $( 2 , 3 )$ cancel, and the deletion and the insertion of $( 1 , 4 )$ become a change of weight.](../figures/graph-observable.svg){#fig-14-16}
 
@@ -4751,14 +4755,15 @@ computation at all. Events are queued, and the work is done at the next query
 (the lazy flush), which the base class `EventQueue< W , P >` organizes, `P`
 the recompute policy of the observer ([§14.13.4](14-graph.md#sec-14-13-4)).
 The queue is a `mod::Pending` of [§1.13](01-introduction.md#sec-1-13) keyed by
-the node and by the arc, which consolidates each event as it arrives by the
+the node and by the arc (since 0.2.0; before, a vector of the events coalesced
+at the query), which consolidates each event as it arrives by the
 rule (1.15), so that at a query it holds the net events $P$ of the events $Q$
 received since the last one, and it keeps the union of their effects and their
-counts by effect (`effects()`, a `mod::EffectSummary`), which the statistics
-given to the policy carry. An observer is attached as it is to a graph of
-the library or to an `ObservedGraph`, through its `on()` of each event and of
-`Rebuilt`, and to an `Observable` through `notify()` and `mask()` (the
-adapter `GraphNotify`). If the policy says so
+counts by effect (`effects()`, a `mod::EffectSummary`, since 0.2.0), which the
+statistics given to the policy carry. An observer is attached as it is to a
+graph of the library or to an `ObservedGraph`, through its `on()` of each event
+(since 0.2.0) and of `Rebuilt`, and to an `Observable` through `notify()` and
+`mask()` (the adapter `GraphNotify`). If the policy says so
 (by default, if $\lvert P \rvert > \rho \max( m , 1 )$, $\rho$ the ratio of
 `setRecomputeRatio()`, $1 / 4$ by default), the solution is computed from
 scratch, since a repair that touches a large part of the graph costs about as
@@ -5174,14 +5179,14 @@ constructor that takes every parameter of the grid before them, and with
 `Dynamic<>` they come and go by `attach()` and `detach()`. A `batch()` collects
 the changes and sends them coalesced, one event per cell with its first cost
 and its last one, by the default rule of [§1.13](01-introduction.md#sec-1-13),
-and the end of a mute or an assignment sends `Rebuilt`, the other event of the
-list. A grid with no vector of the costs takes one, of $R C$ places of cost 1,
-at its first change to a cost other than 1. Since `n()`, `minCost()` and
-`directed()` must stay true after a change (the last two decide the weights
-that `forEachEdge()` gives, cf. [§14.6](14-graph.md#sec-14-6)), the grid keeps
-also the number $m$ of the free cells of the least cost $\gamma_{\mathrm{min}}$
-(the invariant checked after each change), with which `setCost()` follows them
-as follows.
+and the end of a mute or an assignment sends `Rebuilt` (since 0.2.0), the other
+event of the list. A grid with no vector of the costs takes one, of $R C$
+places of cost 1, at its first change to a cost other than 1. Since `n()`,
+`minCost()` and `directed()` must stay true after a change (the last two decide
+the weights that `forEachEdge()` gives, cf. [§14.6](14-graph.md#sec-14-6)), the
+grid keeps also the number $m$ of the free cells of the least cost
+$\gamma_{\mathrm{min}}$ (the invariant checked after each change), with which
+`setCost()` follows them as follows.
 
 --8<-- "generated/GridGraph-setCost.pseudo.md"
 
@@ -5570,11 +5575,11 @@ of abLEMON on its graphs. Both are served by the headers of
 program includes them with abLEMON and with `ADS_WITH_LEMON` defined, as the
 target `ADS::LEMON` of CMake does. `ADS::ADS` never includes abLEMON, and thus
 a program that does not need it compiles none of it. What follows holds as well
-for any LEMON whose headers compile in C++20, and for LEMON 1.3, whose maps
-call `construct()` and `destroy()` of `std::allocator`, which C++20 removed:
-where a program with such a map does not compile, CMake and the makefile write
-private copies of the headers that call them, rewritten by the rules of
-`shim/compat.txt` (with the mechanism of the warm starts of
+for any LEMON whose headers compile in C++20, and for LEMON 1.3 (since 0.2.0),
+whose maps call `construct()` and `destroy()` of `std::allocator`, which C++20
+removed: where a program with such a map does not compile, CMake and the
+makefile write private copies of the headers that call them, rewritten by the
+rules of `shim/compat.txt` (with the mechanism of the warm starts of
 [§14.14.4](14-graph.md#sec-14-14-4)) so that the calls go through
 `std::allocator_traits`, and put them before LEMON on the include path of
 `ADS::LEMON` and of `$(ADSLEMONINC)`. We recommend abLEMON all the same, since
@@ -5642,7 +5647,7 @@ the observers of the array, and on a `Fenwick` of [Fenwick
 values of the ids up to an item. Finally, `ObservedMap< GR , Map , A ,
 Policy >` wraps a map of abLEMON, whose writes cannot be observed, and its
 `set()` emits `Changed< A , int , V >` with the old and the new value (and
-the end of a mute `Rebuilt`). Thus
+the end of a mute `Rebuilt`, since 0.2.0). Thus
 a change of a cost or of a capacity that the observers must see goes through
 it. Besides the maps, `sortedArcs( ex , g , c )` sorts the pairs ( edge ,
 cost ) of a graph of abLEMON by the parallel sort of [chapter

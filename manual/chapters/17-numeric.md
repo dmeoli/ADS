@@ -1514,11 +1514,11 @@ that the bounds `first` and
 the threads, which find their number in `chunks()` and the first place of
 a chunk in `chunkStart()`. To split a single chunk by its columns of $C$
 places, as the merge-based product of [§25.8](25-parallel.md#sec-25-8)
-does, `addLanes( x , first , last , s )` adds to $s_0 , \ldots , s_{C-1}$
-the sums of the lanes over the places $[ \mathit{first} , \mathit{last} )$
-of one chunk, and `slotRow( t )` gives the row of the slot $t$ (or $m$ or
-more for a slot of padding). The class also has `rows()`, `cols()`,
-`nonzeros()` and `places()`, the last being $\mathit{nnz} +
+does, `addLanes( x , first , last , s )` (since 0.2.0) adds to $s_0 , \ldots ,
+s_{C-1}$ the sums of the lanes over the places $[ \mathit{first} ,
+\mathit{last} )$ of one chunk, and `slotRow( t )` (since 0.2.0) gives the row
+of the slot $t$ (or $m$ or more for a slot of padding). The class also has
+`rows()`, `cols()`, `nonzeros()` and `places()`, the last being $\mathit{nnz} +
 \mathit{pad}$; its parameter $C$, 4 by default, must be a power of 2, and
 the default $\sigma$ of the constructor is 256:
 
@@ -2007,7 +2007,8 @@ split by its root if it is a square, by the elliptic curves of [Lenstra
 1987](Z-bibliography.md#ref-lenstra1987) from $2^{34}$ on, and below by
 the rho of [Pollard 1975](Z-bibliography.md#ref-pollard1975) with the
 cycle detection of [Brent 1980](Z-bibliography.md#ref-brent1980), both in
-the arithmetic of Montgomery of $m$.
+the arithmetic of Montgomery of $m$ (since 0.2.0, the curves and the primes
+up to 4096; before, the rho alone after the primes below 256).
 
 On a curve $E$ modulo $m$, the multiple $k P$ of a point is the neutral element
 modulo a prime $p \mid m$ when the order of $E( \mathbb{F}_p )$, which lies in
@@ -2101,10 +2102,10 @@ $c$ then succeeds is the usual heuristic assumption on the map $x \mapsto
 x^2 + c$ (a random map), which we do not prove; the audit of
 `factorize()` checks its result against `isPrime()`.
 
-**Backend of Hurchalla.** With `ADS_WITH_HURCHALLA` defined (by the option of
-CMake of the same name, which is off by default, by the makefile with
-`ADS_WITH_HURCHALLA=1`, or by hand), `powMod()` of an odd modulus $m > 1$ goes
-to the `MontgomeryForm` of the libraries of
+**Backend of Hurchalla.** With `ADS_WITH_HURCHALLA` (since 0.2.0) defined (by
+the option of CMake of the same name, which is off by default, by the makefile
+with `ADS_WITH_HURCHALLA=1`, or by hand), `powMod()` of an odd modulus $m > 1$
+goes to the `MontgomeryForm` of the libraries of
 [Hurchalla](Z-bibliography.md#ref-hurchalla), `isPrime()` to their
 `is_prime()`, and `factorize( n )` of $n \ge 2$ to their `factorize()`, whose
 factors are then sorted; `HURCHALLA_ROOT` is the prefix where the libraries

@@ -125,9 +125,11 @@ $\max_b w_b$ after its claim, which comes at $t^*$ at the latest. $\square$
 The cut into at most $\bar{B}$ blocks of at least `kGrain` indices trades
 the loss $p / B$ of [Lemma 25.2](25-parallel.md#lem-25-2) against the cost
 of a claim, a fetch-and-add on a shared line of the cache. The default of
-64 blocks leaves 8 of them to each of 8 threads, a loss of at most 1/8,
-and keeps the blocks of a sum of $10^6$ integers of 64 bits at 125 KB; a
-loop whose calls cost very different times (e.g., one on the nodes of a
+64 blocks (since 0.2.0, as is the last parameter `blocks` that sets
+$\bar{B}$; before, 256 blocks and no such parameter) leaves 8 of them to
+each of 8 threads, a loss of at most 1/8, and keeps the blocks of a sum of
+$10^6$ integers of 64 bits at 125 KB; a loop whose calls cost very
+different times (e.g., one on the nodes of a
 frontier of a graph) passes a larger $\bar{B}$ and a smaller grain.
 
 ## 25.2 Executors {#sec-25-2}
@@ -263,9 +265,11 @@ sleeps. A worker woken from its sleep arrives 10 to 50 microseconds late, and
 on a core that the governor of the frequency may have slowed down meanwhile, so
 that the next parallel phase may run up to twice as slow; a worker that looks
 for long, instead, burns its core while the program runs sequentially. The
-budget therefore follows the *gaps* that the worker sees, a gap being the time
-from the moment it found no task to the one it found a task. It is twice the
-longest gap of the current window of $5 S$ and of the one before, kept between
+budget therefore follows the *gaps* that the worker sees (since 0.2.0, with
+the parameter `maxSpin`; before, a worker slept after looking for `spin`),
+a gap being the time from the moment it found no task to the one it found
+a task. It is twice the longest gap of the current window of $5 S$ and of
+the one before, kept between
 the parameters $s \le S$ of the constructor (`spin` and `maxSpin`, in
 nanoseconds, 2 ms and 200 ms by default, the second that of the runtimes of
 OpenMP that look for longest), and it goes back to $s$ after a gap longer than
@@ -474,7 +478,9 @@ physical cores by a shell per processor at the construction of each
 all the headers of FastFlow; otherwise the preprocessor stops with an error
 that explains the order (the test `fastflow-order`). For its lock the
 executor uses the spin lock of FastFlow, `FastFlowLock`, whose `try_lock()`
-is one test-and-set of its flag.
+is one test-and-set of its flag, and whose `lock()` retries it after an
+exponential backoff, from pauses of the processor to yields of the thread
+(since 0.2.0; before, it spun in the busy loop of `ff::spin_lock()`).
 
 `OpenMPExecutor` runs `bulk( n , f )`, outside a parallel region, as a loop
 `#pragma omp parallel for` with the dynamic schedule of chunks of 1 on
@@ -899,9 +905,9 @@ Some loops do some work in each call and keep only the least of the values
 of the calls, with its index (e.g., the repair of the leaves of the tree of
 a branch-and-bound, in which each call repairs one leaf and gives its
 feasible value, the least of which is the new incumbent).
-`parallelForMin( ex , first , last , id , f , less )` makes the calls `f( i
-)` on the blocks of `parallelReduce()`; each block keeps the first of its
-least values, and the partial results are combined in the order of the
+`parallelForMin( ex , first , last , id , f , less )` (since 0.2.0) makes the
+calls `f( i )` on the blocks of `parallelReduce()`; each block keeps the first
+of its least values, and the partial results are combined in the order of the
 blocks, keeping the left one unless the right one is less. It returns the
 least value $v_j$ with its least index $j$, or $( \mathit{id} , \mathit{last}
 )$ when no value is less than `id`.
@@ -1001,8 +1007,8 @@ from run to run in the last bits.
 the patterns above give those that the other algorithms of the chapter need
 most, i.e., the loops, the reductions and the scans by any associative
 operation (by a monoid of [§1.15.2](01-introduction.md#sec-1-15-2) in
-`reduceOf()` and `scanOf()`). In `ParallelPrimitives.h` we add the others on
-which the algorithms of the benchmark suite PBBS ([Shun et al.
+`reduceOf()` and `scanOf()`). In `ParallelPrimitives.h` (since 0.2.0) we add
+the others on which the algorithms of the benchmark suite PBBS ([Shun et al.
 2012](Z-bibliography.md#ref-shun2012)) are built: the vector of $f( 0 ) ,
 \ldots , f( n - 1 )$ (`tabulate()`), the pack of the items or of the indices
 that a flag or a predicate keeps, in their order (`pack()`, `packIndex()`,
@@ -1527,17 +1533,19 @@ the tree beyond the noise of the machine.
 default with the results of the sequential products bit for bit: each entry of
 the output is computed by the same sequential code, with the same order of the
 sums, by one thread. Each term, moreover, is added by `detail::mulAdd()` of
-`DenseMatrix.h`, i.e., by `std::fma()`, with one rounding, where `<cmath>`
-declares the fused multiply-add as fast as a product and a sum (`FP_FAST_FMA`
-for the doubles, `FP_FAST_FMAF` for the floats), and by a product and a sum
-where it does not. Without it, a compiler that contracts a product and a sum
-into one instruction in some loops and not in others (as g++ does at
-`-march=x86-64-v4`) would round an entry of the parallel loop differently from
-the same entry of the sequential one, and the equality would hold only with the
-contraction turned off. Consider a `CsrMatrix` (or a `BasicCsrMatrix` of any
-types of values and indices) of $m$ rows and $\mathit{nnz}$ nonzeros, with
-$\mathit{start}( i )$ the first nonzero of the row $i$. A row costs its
-nonzeros plus the store of its sum, and therefore the rows before $i$ cost
+`DenseMatrix.h` (since 0.2.0; before, by a product and a sum, which the
+compiler was free to contract), i.e., by `std::fma()`, with one rounding, where
+`<cmath>` declares the fused multiply-add as fast as a product and a sum
+(`FP_FAST_FMA` for the doubles, `FP_FAST_FMAF` for the floats), and by a
+product and a sum where it does not. Without it, a compiler that contracts a
+product and a sum into one instruction in some loops and not in others (as g++
+does at `-march=x86-64-v4`) would round an entry of the parallel loop
+differently from the same entry of the sequential one, and the equality would
+hold only with the contraction turned off. Consider a `CsrMatrix` (or a
+`BasicCsrMatrix` of any types of values and indices) of $m$ rows and
+$\mathit{nnz}$ nonzeros, with $\mathit{start}( i )$ the first nonzero of the
+row $i$. A row costs its nonzeros plus the store of its sum, and therefore the
+rows before $i$ cost
 
 $$
 \phi( i ) = i + \mathit{start}( i ) , \qquad \text{and the part } q \text{
@@ -1633,8 +1641,8 @@ By default a row is never split among threads, which would change the order of
 its sums; a row longer than a part thus forms a part with no other row. Hence a
 matrix with a few rows holding most of the nonzeros (e.g., one whose lengths of
 the rows follow a power law, as the degrees of many graphs do) is unbalanced by
-the term $\ell$ of the lemma. With `SpmvSplit::merge` the product is instead
-the merge-based one of [Merrill and Garland
+the term $\ell$ of the lemma. With `SpmvSplit::merge` (since 0.2.0) the product
+is instead the merge-based one of [Merrill and Garland
 2016b](Z-bibliography.md#ref-merrill2016b). The path merges the $m$ ends of the
 rows with the $\mathit{nnz}$ nonzeros, a step being a nonzero or the store of
 the sum of a row. The part $q$ is the stretch between its diagonals $t_q$ and
@@ -1846,14 +1854,15 @@ The insertions are the decreases of [Ramalingam and Reps
 1996](Z-bibliography.md#ref-ramalingam1996) with unit weights, in the batch
 form of [Bauer and Wagner 2009](Z-bibliography.md#ref-bauer2009): the priority
 queue of the sequential repair becomes the levels, since a unit weight lowers a
-node to the next level only. The function is a warm start that a program opts
-into, which keeps $d$ between two calls: the visit from scratch keeps no state
-for it, and costs the same whether or not it is ever called. A deletion instead
-raises the distances of the subtree of the visit that it cuts, which the visits
-from the top down cannot repair with compare-and-swaps that only lower. We
-leave it to a visit from scratch, and the sequential `ShortestPathsObserver` of
-`Reoptimization.h` ([§14.13.2](14-graph.md#sec-14-13-2)) repairs both kinds on
-the graphs that change in place.
+node to the next level only. The function `bfsInsertArcs()` (since 0.2.0) is a
+warm start that a program opts into, which keeps $d$ between two calls: the
+visit from scratch keeps no state for it, and costs the same whether or not it
+is ever called. A deletion instead raises the distances of the subtree of the
+visit that it cuts, which the visits from the top down cannot repair with
+compare-and-swaps that only lower. We leave it to a visit from scratch, and the
+sequential `ShortestPathsObserver` of `Reoptimization.h`
+([§14.13.2](14-graph.md#sec-14-13-2)) repairs both kinds on the graphs that
+change in place.
 
 **The connected components.** `connectedComponents( ex , g )` labels each node
 with the least node of its component, on the concurrent union-find of the
@@ -1897,10 +1906,10 @@ and then no node is skipped, since the argument of [Lemma
 ([§14.5.6](14-graph.md#sec-14-5-6)) is inherently sequential. Also, the
 parallel algorithms that follow a tree of a visit in breadth have a depth that
 grows with the diameter, which is large on the road networks and on the grids.
-In `ParallelBiconnectivity.h`, `biconnectedComponents( ex , g )` is FAST-BCC
-([Dong, Wang, Gu and Sun 2023](Z-bibliography.md#ref-dong2023)): it takes any
-spanning forest $F$ and keeps $O( n )$ words besides the graph, with no
-auxiliary graph of $O( m )$ edges as in the algorithm of [Tarjan and Vishkin
+In `ParallelBiconnectivity.h` (since 0.2.0), `biconnectedComponents( ex , g )`
+is FAST-BCC ([Dong, Wang, Gu and Sun 2023](Z-bibliography.md#ref-dong2023)): it
+takes any spanning forest $F$ and keeps $O( n )$ words besides the graph, with
+no auxiliary graph of $O( m )$ edges as in the algorithm of [Tarjan and Vishkin
 1985](Z-bibliography.md#ref-tarjan1985vishkin). Its forest is that of the links
 of Afforest above that join two sets, rooted at the least node of each tree. We
 number the nodes of $F$ in a preorder, with $\mathit{pre}( v )$ the number of
@@ -2894,10 +2903,10 @@ wait-free in the common case, one store of a count whatever $k$ in the lane
 that the inbox keeps for the sending thread, at the price of a vector per
 batch, and its drain reads the count of each lane that ever sent to it. A lane
 and its first block are made only at the first push of a thread into an inbox,
-and `lanes( me )` counts those of the inbox of `me`. Hence, if $\ell$ pairs of
-a sending thread and an inbox have communicated, the channels take $2^{11} p +
-\ell ( 384 + 16 + 64 s )$ bytes on a machine of 64 bits, besides a few lines
-per inbox, the batches and the blocks of a backlog
+and `lanes( me )` (since 0.2.0) counts those of the inbox of `me`. Hence, if
+$\ell$ pairs of a sending thread and an inbox have communicated, the channels
+take $2^{11} p + \ell ( 384 + 16 + 64 s )$ bytes on a machine of 64 bits,
+besides a few lines per inbox, the batches and the blocks of a backlog
 ([§24.4](24-concurrent.md#sec-24-4)). Here $s$ is the size of a `std::vector<
 Msg >` (24 bytes in the usual libraries, i.e., 1936 bytes per lane), $2^{11} p$
 the directories of the $p$ inboxes, 384 the three pairs of lines of a lane and
@@ -3227,24 +3236,24 @@ A worker may go on with its work while its outboxes retain messages (e.g., with
 more workers than cores, when its receiver does not run). It then piles up
 behind the refused messages all those that it sends to that receiver, and the
 messages of least priority may wait behind the others. We therefore let a
-worker know what its outboxes hold; one can then usually keep them short by a
-test at each turn of the loop of the worker. `pending( me )` is the number of
-the messages in the outboxes of `me`, sent and not yet pushed, in $O( d )$ time
-for the $d$ outboxes written since they were last empty. `retained( me )` is
-true if some outbox holds messages that its last push left there, a channel
-having refused part of the push; it takes $O( 1 )$ time, since a count of such
-outboxes changes only at the pushes (and at `leftovers()`, which empties them).
-A worker that checks it at each turn of its loop, and expands no node while it
-is true (polling and flushing instead), keeps its outboxes within about a batch
-per receiver. Furthermore, `flushAt( me , to , n )` sets the batch of one
-outbox to $n$, from then on and across `rearm()`. With a larger $n$ a policy
-that merges keeps a message open to the merges for longer, while $n = 1$ sends
-a message of high priority at once. The messages that an outbox holds below its
-batch count in `pending()`, and `flush()` pushes them whatever the batch. Hence
-a worker that tests its termination by `quiescent()`, which flushes its
-outboxes before the worker becomes passive, or by `pending()` and `retained()`,
-never ends with messages held there (test
-`engineered_runtime.mailbox-flush-at-held`).
+worker know what its outboxes hold (since 0.2.0); one can then usually keep
+them short by a test at each turn of the loop of the worker. `pending( me )` is
+the number of the messages in the outboxes of `me`, sent and not yet pushed, in
+$O( d )$ time for the $d$ outboxes written since they were last empty.
+`retained( me )` is true if some outbox holds messages that its last push left
+there, a channel having refused part of the push; it takes $O( 1 )$ time, since
+a count of such outboxes changes only at the pushes (and at `leftovers()`,
+which empties them). A worker that checks it at each turn of its loop, and
+expands no node while it is true (polling and flushing instead), keeps its
+outboxes within about a batch per receiver. Furthermore, `flushAt( me , to , n
+)` (since 0.2.0) sets the batch of one outbox to $n$, from then on and across
+`rearm()`. With a larger $n$ a policy that merges keeps a message open to the
+merges for longer, while $n = 1$ sends a message of high priority at once. The
+messages that an outbox holds below its batch count in `pending()`, and
+`flush()` pushes them whatever the batch. Hence a worker that tests its
+termination by `quiescent()`, which flushes its outboxes before the worker
+becomes passive, or by `pending()` and `retained()`, never ends with messages
+held there (test `engineered_runtime.mailbox-flush-at-held`).
 
 <span id="prop-25-1"></span>**Proposition 25.1.** *At any time between two
 operations of `me`, `retained( me )` is true if and only if some outbox of `me`
@@ -3343,7 +3352,8 @@ and a call at the receiver; the default policy, `NoCoalescing`, adds no member
 and no code. `send( me , to , x , merge )` looks up the key `K()( x )` in a map
 `M` of the outbox (by default a `FlatHashTable`, which allocates no node per
 new key, as a `DenseHashMap` does not, by their `try_emplace()` of
-[§7.6](07-dictionary.md#sec-7-6), or a map of the standard), which gives the
+[§7.6](07-dictionary.md#sec-7-6), or a map of the standard; this default holds
+since 0.2.0, before which it was a `std::unordered_map`), which gives the
 place of the last message of that key sent with a merge since the last push. If
 there is one, `merge( pending , x )` either merges $x$ into it and returns
 true, or returns false; in the second case, as when the key is not found, $x$
