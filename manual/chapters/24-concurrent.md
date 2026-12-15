@@ -938,6 +938,8 @@ class ConcurrentUnionFind
 {
  public:
  explicit ConcurrentUnionFind( std::size_t n );
+ template< class Over >
+ ConcurrentUnionFind( std::size_t n , Over && over );
  std::size_t size( void ) const;
  std::int32_t find( std::int32_t x );
  std::int32_t parent( std::int32_t x ) const;
@@ -948,7 +950,11 @@ class ConcurrentUnionFind
 ```
 
 where `unite()` answers whether it joined two sets, and `parent()` reads
-$p[ x ]$ without changing it.
+$p[ x ]$ without changing it. The constructor from $n$ and `over` (since 0.2.0)
+writes the parents of the $n$ singletons by the calls `body( lo , hi )` on the
+blocks of $[ 0 , n )$ that `over( n , body )` makes, e.g., the blocks of a
+parallel loop, so that the threads that write the parents first also place
+their pages.
 
 <span id="alg-24-6"></span>**Algorithm 24.6.** The operations of
 `ConcurrentUnionFind`: the splitting and the linking by index of [Jayanti

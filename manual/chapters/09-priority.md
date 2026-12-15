@@ -197,6 +197,9 @@ class DaryHeap
  };
 ```
 
+Here `bytes()` (since 0.2.0) gives the memory of the items, in bytes, i.e.,
+the vector at its capacity.
+
 For instance, a search A* that keeps its open nodes as triples
 $( f , g , v )$ with lazy deletion (the default `std::less` puts the least
 triple on top) reads

@@ -1047,7 +1047,10 @@ integers instead of the chain of a prefix sum, for (typically) a fraction of a
 bit more per integer ([Algorithm 21.16](21-compression.md#alg-21-16)). The four
 lanes are those of the vectors of Highway, with `ADS_WITH_HIGHWAY` on a machine
 of little-endian order; without it the same layout is packed and unpacked a
-lane at a time, into the same bytes.
+lane at a time, into the same bytes. Also, `binaryPack( x , out , sorted )`
+and `binaryUnpack( in , out , sorted )` (since 0.2.0) write the code into the
+vector `out`, in place of what it held and in the room that it already has
+when it suffices, and the integers into the span `out` of the caller.
 
 These codes, the binary packing and its patched form below, are frozen: we
 keep them as they are, and we do not plan further work on their speed. For
@@ -2200,7 +2203,10 @@ same operations on every vector, and a vector, or even a value, that can be
 read without the others. We now see three such codes (since 0.2.0), usually
 called "light-weight", one for each type of column: FastLanes for the integers,
 ALP for the floating-point numbers and FSST for the strings. The first is also
-the last step of the second, which packs its integers by it.
+the last step of the second, which packs its integers by it. As for the binary
+packing, `fastLanesEncode()`, `alpCompress()` and their decoders also have an
+overload that writes into a vector or a span of the caller, in the room that
+it already has when it suffices.
 
 *FastLanes.* The layout of [Afroozeh and Boncz
 2023](Z-bibliography.md#ref-afroozeh2023) (`FastLanes.h`) extends the vertical
@@ -2494,6 +2500,12 @@ std::vector< std::uint8_t > alpCompress( const R & x );
 template< ALPFloat F >
 std::vector< F >
 alpDecompress( std::span< const std::uint8_t > code , std::size_t n );
+template< std::ranges::contiguous_range R >
+ requires ALPFloat< std::ranges::range_value_t< R > >
+void alpCompress( const R & x , std::vector< std::uint8_t > & out );
+template< ALPFloat F >
+void alpDecompress( std::span< const std::uint8_t > code ,
+                    std::span< F > out );
 ```
 
 `ArithmeticCoding.h` ([§21.4](21-compression.md#sec-21-4)).
@@ -2558,6 +2570,10 @@ std::vector< std::uint8_t > binaryPack( std::span< const std::uint32_t > x ,
 std::vector< std::uint32_t > binaryUnpack( std::span< const std::uint8_t > in ,
                                            std::size_t n ,
                                            bool sorted = false );
+void binaryPack( std::span< const std::uint32_t > x ,
+                 std::vector< std::uint8_t > & out , bool sorted = false );
+void binaryUnpack( std::span< const std::uint8_t > in ,
+                   std::span< std::uint32_t > out , bool sorted = false );
 std::vector< std::uint8_t > patchedPack( std::span< const std::uint32_t > x ,
                                          bool sorted = false );
 std::vector< std::uint32_t > patchedUnpack( std::span< const std::uint8_t > in ,
@@ -2692,6 +2708,14 @@ template< FastLanesWord T >
 std::vector< T >
 fastLanesDecode( std::span< const std::uint8_t > code , std::size_t n ,
                  FastLanesScheme s = FastLanesScheme::FOR );
+template< std::ranges::contiguous_range R >
+ requires FastLanesWord< std::ranges::range_value_t< R > >
+void fastLanesEncode( const R & x , std::vector< std::uint8_t > & out ,
+                      FastLanesScheme s = FastLanesScheme::FOR );
+template< FastLanesWord T >
+void fastLanesDecode( std::span< const std::uint8_t > code ,
+                      std::span< T > out ,
+                      FastLanesScheme s = FastLanesScheme::FOR );
 ```
 
 `FMIndex.h` ([§21.11](21-compression.md#sec-21-11)).

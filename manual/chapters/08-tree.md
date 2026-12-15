@@ -5081,7 +5081,8 @@ general, a node has from $t$ to $2 t$ children, which is the B-tree of [Morin
 2013, §14.2](Z-bibliography.md#ref-morin-cpp) with $B = t$. In `BTree` a node
 holds its keys, its values and its children in three vectors, a leaf having no
 child, and the default degree is $t = 3$; `levels()` gives the keys of the
-nodes level by level, the shape that the tests compare with the figures.
+nodes level by level, the shape that the tests compare with the figures, and
+`clear()` (since 0.2.0) removes all the keys, in $O( n )$ time.
 
 <span id="lem-8-74"></span>**Lemma 8.74.** *(The height of a
 B-tree, [Cormen et al. 2009, Theorem 18.1](Z-bibliography.md#ref-cormen2009).)
@@ -5682,7 +5683,9 @@ of them. `erase( it )` is a removal followed by `lowerBound()` of the key of
 at once (for keys and values with a trivial destructor the pools give all
 their blocks back, otherwise each node goes back to its pool), `swap()`
 exchanges two trees, and the copy loads the pairs of the other tree by
-`build()`, in $O( n )$. Keys and values must be default
+`build()`, in $O( n )$; `bytes()` (since 0.2.0) gives the bytes of the map,
+i.e., the object and the blocks of the two pools of its nodes, the slots freed
+included. Keys and values must be default
 constructible, since the places of a node are built with it, and an insertion
 or a removal invalidates all the iterators. Its invariant, checked at the
 contract level 3 on the trees of up to 4096 pairs, is the order of the keys and
@@ -8345,6 +8348,7 @@ class BTree
  [[nodiscard]] std::optional< V > lookup( const K & k ) const;
  void insert( const K & k , const V & v );
  void remove( const K & k );
+ void clear( void );
  [[nodiscard]] bool contains( const K & k ) const;
  [[nodiscard]] std::optional< std::pair< K , V > >
  lowerBound( const K & k ) const;

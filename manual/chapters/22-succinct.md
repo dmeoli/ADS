@@ -1994,7 +1994,11 @@ stores the word when it is full. The store is plain when the word is inside its
 range, and an atomic or when the word is at one of its ends, which it may share
 with the stream of another slice (the words are 0 at first, and only the 1s are
 written; cf. the class `BitRuns` of `BitVector.h`). On one thread the tree is
-built by the sequential scan, which writes each bit at its place. In all, the
+built by the sequential scan, which writes each bit at its place. Its
+directory `RS` is then built on the threads of the executor whenever it has a
+constructor from an executor and the bits, as `RankSelect`,
+`CompactRankSelect` and `TinyRankSelect` do (since 0.2.0; before, only the
+first two were built on the threads, any other directory on one). In all, the
 work is $O( n w )$ bits, $O( n w / 64 )$ words copied and $O( n \lceil w / 8
 \rceil )$ moves of items for the matrix, or $O( \sum_c f_c \ell_c )$ bits for
 the tree, plus $O( q 2^k )$ counts for $q$ slices ($O( q \sigma )$ for the

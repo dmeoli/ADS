@@ -1244,6 +1244,36 @@ class HugePageAllocator
  };
 ```
 
+`ZeroPageAllocator< T >` (since 0.2.0) gives blocks of 0s by `std::calloc()`,
+a block of at least one huge page aligned to a huge page within one huge page
+more. The C libraries take a large block from the system as new pages, which
+the system gives as 0s at their first access and does not write before; hence,
+a structure whose empty state is all 0 bits (the places of `PointerTable`,
+[§7.6](07-dictionary.md#sec-7-6)) writes no 0 over its blocks and faults in
+only the pages it touches. Its blocks are not kept, a smaller request is a
+plain `std::calloc()`, and its member type `is_zeroed` tells a structure that
+its blocks are all 0 bits; as above, the allocators have no state and are all
+equal.
+
+```cpp
+// declarations of <ADS/memory/HugePageAllocator.h>
+template< class T >
+class ZeroPageAllocator
+{
+ public:
+ using value_type = T;
+ using is_zeroed = void;
+ static constexpr std::size_t PAGE = std::size_t( 1 ) << 21;
+ ZeroPageAllocator( void ) = default;
+ template< class U >
+ ZeroPageAllocator( const ZeroPageAllocator< U > & ) noexcept { ... }
+ T * allocate( std::size_t n );
+ void deallocate( T * p , std::size_t n ) noexcept;
+ template< class U >
+ bool operator==( const ZeroPageAllocator< U > & ) const noexcept;
+ };
+```
+
 **The prefetch.** A structure that knows the next address before it needs it
 (the slots of a group of a hash table while its control bytes are compared, the
 next node of a search, the item a few steps ahead of a scan) issues a prefetch

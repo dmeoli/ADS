@@ -924,7 +924,8 @@ std::uint64_t hashBytes( const void * p , std::size_t n ,
                          std::uint64_t seed = 0 );
 template< class T >
 struct FastHash;  // integers, enumerations, pointers, floating point
-                  // numbers and strings: std::size_t operator()( x )
+                  // numbers and strings: std::size_t operator()( x ),
+                  // std::uint64_t hash64( x )
 template< class K >
 using DefaultHash = typename detail::DefaultHashOf< K >::type;
 ```
@@ -935,8 +936,13 @@ equal) and the strings (`std::string`, `std::string_view` and the C strings,
 which hash alike for the same characters), by `hashWord()` and `hashBytes()`.
 It declares the member type `is_avalanching` (the convention of Boost); hence,
 `FlatHashTable` and the tables of Boost take its hash as it is, and the one of
-the strings declares `is_transparent`, for the lookups by any string.
-`DefaultHash< K >` is `FastHash< K >` when it is defined and `std::hash< K >`
+the strings declares `is_transparent`, for the lookups by any string. Its
+member `hash64( x )` (since 0.2.0) gives the 64 bits of the hash also where a
+`std::size_t` has 32, and `operator()` the low bits of them that a
+`std::size_t` holds; the tables, the filters and the perfect hash functions of
+ADS take the 64 bits by `detail::hash64()`, i.e., by `hash64()` for a hash
+that has it, and by the value of the hash otherwise. `DefaultHash< K >` is
+`FastHash< K >` when it is defined and `std::hash< K >`
 otherwise (by the trait `detail::DefaultHashOf`), the default hash of the
 engineered tables and filters (`Product128` is the pair of halves of
 `product128()`). `kIndirectKey< K >` is true when the hash of a `K` reads
@@ -1935,7 +1941,7 @@ observers by `bench/zerocost.py`.
 the headers of Boost 1.83 or later are found, and the makefile as well), the
 pairs of `FlatHashTable` are those of `boost::unordered_flat_map`, the table
 whose layout it follows; by default the code of ADS is kept (the one that
-[Lemma 7.16](07-dictionary.md#lem-7-16) describes), since on our benchmarks it
+[Lemma 7.16](07-dictionary.md#lem-7-16) describes), as on our benchmarks it
 is on a par with Boost (since 0.2.0; before, `ADS_WITH_BOOST` alone put the
 table on Boost). The interface and the contracts are kept, but for three
 points. First, `capacity()` is the number of places of Boost, which fills all
@@ -2093,6 +2099,23 @@ places, which holds $5 m / 2$ places at once instead of the $3 m$ of a
 doubling, was measured on the searches of A$^*$ with no such gain: the growths
 come at other numbers of objects, and a late one may take more memory than an
 earlier doubling.
+
+Two more options (since 0.2.0) change the places. With the policy
+`WithPlaces< IndexPlaces< S > , P >` (the places `WidePlaces` of 16 bytes
+being the default), a place is a word of 8 bytes instead of 16: the high 32
+bits of the hash and the index plus 1 of the object in a store `S` given to
+the constructor, which must outlive the table and give `S::at( i )`, the
+object of the index $i$, and `S::index( p )`, the index of the object $p$
+(e.g., a pool of nodes in blocks of a power of 2). The places take half the
+memory, but a probe that finds the high 32 bits of its hash reads the object
+through the store, and two keys whose hashes differ only in the low bits are
+told apart by `eq` alone; there are fewer than $2^{32} - 1$ objects, and past
+$2^{32}$ places the first places no longer cover the table. With an
+allocator `A` that declares the member type `is_zeroed`, whose blocks are all
+0 bits (e.g., `ZeroPageAllocator`, [§5.9](05-memory.md#sec-5-9)), the table
+and its growths write no 0 over the empty places, which the system gives as
+0s at the first access. Each of these options, as `ExactSize`, takes the
+places of ADS also with `ADS_WITH_BOOST` below.
 
 ![Figure 7.11. A `PointerTable` of 8 places, each with a hash and a pointer to its object: `find_or_insert` of a key with the hash `4B` starts at the place 5 given by `fibonacciPlace()`, passes the places 5, 6, 7 and 0, whose hashes differ (in violet), and puts the object that `make()` returns in the empty place 1 (in orange).](../figures/dictionary-pointer.svg){#fig-7-11}
 

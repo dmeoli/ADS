@@ -402,8 +402,11 @@ keeps its name. There is no insertion nor deletion, but
 `setWeight( u , v , w )` changes the weight of an edge (of both its arcs if
 unoriented) in $O( d( u ) + d( v ) )$, and `weight( u , v )` reads it in
 $O( d( u ) )$. Also, `neighbors( u )` gives the row as a `std::span` and
-`nodes()` the names as a view of `std::views::iota`. Besides the members of
-the concept `Graph`, which it models, the class has
+`nodes()` the names as a view of `std::views::iota`, while `arcs()` gives the
+number $a$ of the arcs and `arcHeads()` and `arcWeights()` (since 0.2.0, with
+the flag `weighted`) read in place the heads and the weights of all the arcs,
+as in `StaticGraph`. Besides the members of the concept `Graph`, which it
+models, the class has
 
 ```cpp
 // declarations of <ADS/graph/ArrayGraph.h>
@@ -414,6 +417,7 @@ class ArrayGraph
  using Weight = W;
  using modifications = RebuildableGraphModifications< W >;
  using Subject = typename Policy::template bind< modifications >;
+ static constexpr bool weighted = ! std::is_same_v< W , std::monostate >;
  ArrayGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
              bool directed = true );
  template< class... O >
@@ -432,6 +436,10 @@ class ArrayGraph
   requires( Subject::dynamic );
  [[nodiscard]] auto nodes( void ) const;
  [[nodiscard]] std::span< const int > neighbors( int u ) const;
+ [[nodiscard]] int arcs( void ) const;
+ [[nodiscard]] const int * arcHeads( void ) const;
+ [[nodiscard]] const W * arcWeights( void ) const
+  requires( weighted );
  };
 ```
 

@@ -1990,7 +1990,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `set/LinkedHashSet.h` | base | `LinkedHashSet` | [10](10-set.md#ch-10) |
 | `set/ListSet.h` | base | `ListSet` | [10](10-set.md#ch-10) |
 | `set/MementoFilter.h` | advanced | `MementoFilter` | [10](10-set.md#ch-10) |
-| `set/PrefixFilter.h` | advanced | `PrefixFilter` (deprecated) | [10](10-set.md#ch-10) |
+| `set/PrefixFilter.h` | advanced | `PrefixFilter` (deprecated since 0.2.0) | [10](10-set.md#ch-10) |
 | `set/RibbonFilter.h` | advanced | `RibbonFilter` | [10](10-set.md#ch-10) |
 | `set/RoaringBitmap.h` | advanced | `BasicRoaringBitmap`, `RoaringBitmap` | [10](10-set.md#ch-10) |
 | `set/SortedIntersection.h` | base | `PermutedBuckets` | [10](10-set.md#ch-10) |
@@ -2108,7 +2108,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `succinct/PartitionedEliasFano.h` | advanced | `PartitionedEliasFano` | [22](22-succinct.md#ch-22) |
 | `succinct/RRRBitVector.h` | advanced | `RRRBitVector` | [22](22-succinct.md#ch-22) |
 | `succinct/RankSelect.h` | base | `RankSelectOptions`, `BasicRankSelect`, `RankSelect`, `LazyRankSelect` | [22](22-succinct.md#ch-22) |
-| `succinct/TinyRankSelect.h` | advanced | `BasicTinyRankSelect` (deprecated), `TinyRankSelect` (deprecated) | [22](22-succinct.md#ch-22) |
+| `succinct/TinyRankSelect.h` | advanced | `BasicTinyRankSelect` (deprecated since 0.2.0), `TinyRankSelect` (deprecated since 0.2.0) | [22](22-succinct.md#ch-22) |
 | `succinct/WaveletMatrix.h` | advanced | `WaveletMatrix` | [22](22-succinct.md#ch-22) |
 | `external/BlockBTree.h` | base | `BlockBTree` | [23](23-external.md#ch-23) |
 | `external/BlockStore.h` | base | `BlockStore` | [23](23-external.md#ch-23) |
@@ -2193,8 +2193,8 @@ library behind the same interface, with the macro that chooses it), or frozen
 
 | Names | Header | Status | Instead, or the engine |
 |-------------------|-------------------|------------------------|-------------------|
-| `PrefixFilter` | `set/PrefixFilter.h` | deprecated | `CuckooFilter` ([§10.9](10-set.md#sec-10-9)) |
-| `TinyRankSelect`, `BasicTinyRankSelect` | `succinct/TinyRankSelect.h` | deprecated | `CompactRankSelect` ([§22.4](22-succinct.md#sec-22-4)) |
+| `PrefixFilter` | `set/PrefixFilter.h` | deprecated since 0.2.0 | `CuckooFilter` ([§10.9](10-set.md#sec-10-9)) |
+| `TinyRankSelect`, `BasicTinyRankSelect` | `succinct/TinyRankSelect.h` | deprecated since 0.2.0 | `CompactRankSelect` ([§22.4](22-succinct.md#sec-22-4)) |
 | `RoaringBitmap` | `set/RoaringBitmap.h` | on an engine, with `ADS_ROARING_CROARING` = 1 (that of ADS by default) | CRoaring ([§10.5](10-set.md#sec-10-5)) |
 | `BigInteger`, `Rational` | `numeric/BigInteger.h`, `numeric/Rational.h` | on an engine, with `ADS_WITH_GMP` (by default where GMP is found) | GMP ([§C.5](C-libraries.md#sec-C-5)) |
 | `gemm()` | `numeric/DenseMatrix.h` | on an engine, with `ADS_WITH_BLAS` (by default where a CBLAS is found) | a CBLAS ([§C.6](C-libraries.md#sec-C-6)) |
@@ -3042,8 +3042,8 @@ events of the inner structure is attached to the outer one through the adapter
 `mod::Unwrap< Tag , A >` (since 0.2.0). The adapter gives it `Inner< Tag , E >`
 as `E` (the
 index left out) through the adapter `A` (`Direct` by default), with its group
-hooks and its recompute policy. `NotifyFrom< Tag , W >` does the same for an
-observer of the first form of a graph (cf. `Observable.h`). Thus
+hooks and its recompute policy. `NotifyFrom< Tag , W >` (since 0.2.0) does the
+same for an observer of the first form of a graph (cf. `Observable.h`). Thus
 `ShortestPathsObserver` ([§14.13.4](14-graph.md#sec-14-13-4)) keeps the
 shortest paths of a graph that is the inner block of a network, with the same
 distances and the same causes, step by step, as on the graph alone (the test
