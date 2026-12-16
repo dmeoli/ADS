@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `RecordWriter::emplace()`: a record of the buffer whose bytes are all 0,
+  padding included, that the caller fills in place, so that the padding of a
+  record goes to the file as 0 instead of the bytes that `push()` copies from
+  the memory of the caller (which Valgrind reports at the write); a full
+  buffer is written at the next call, not at this one. Section 23.6 of the
+  manual describes it, the test `engineered_external.record-writer-emplace`
+  checks it
 - `PointerTable::clear( hashes )`: given the hashes of all the objects, it
   empties only their places, each found from the first place of its hash
   (past the empty places that the objects before may leave), so that a table

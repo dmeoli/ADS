@@ -17,6 +17,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <fstream>
 #include <random>
 #include <stdexcept>
@@ -206,6 +207,25 @@ inline void RecordWriter< T >::push( const T & x )
  f_buf.push_back( x );
  if( f_buf.size() >= f_cap )
   flush();
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class T >
+ requires std::is_trivially_copyable_v< T >
+inline T & RecordWriter< T >::emplace( void )
+ requires std::is_default_constructible_v< T >
+{
+ if( f_buf.size() >= f_cap )
+  flush();
+ if( f_buf.capacity() < f_cap )
+  f_buf.reserve( f_cap );  // the buffer at the first emplace
+ T & x = f_buf.emplace_back();
+ // the padding too, which the value-initialization of a T with a default
+ // constructor of its own leaves as it was
+ std::memset( static_cast< void * >( &x ) , 0 , sizeof( T ) );
+ ADS_POST( pending() >= 1 );
+ return( x );
  }
 
 /*--------------------------------------------------------------------------*/

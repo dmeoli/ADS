@@ -16,6 +16,9 @@
  *   empties the file and `remove()` deletes it;
  * - `RecordWriter` appends to a `RecordFile` through a buffer of records,
  *   which it writes when it is full and at `flush()` or at its destruction;
+ *   `push()` copies a record into the buffer, `emplace()` gives one of
+ *   bytes 0 to fill in place, so that the padding of `T` goes to the file
+ *   as 0 and not as the bytes that the memory of the caller held there;
  *   the file is opened only to write a buffer, and closed after it, so that
  *   a program may keep a writer for each of many files (one per bucket of a
  *   search, say) without holding as many descriptors of the system;
@@ -185,6 +188,30 @@ class RecordWriter
  /// \end{array}}
  /// \f]
  void push( const T & x );
+
+ /// a record of the buffer whose bytes are all 0, padding included, for
+ /// the caller to fill in place, so that the padding of `T` goes to the
+ /// file as 0 (the copy of `push()` carries the bytes that the memory of
+ /// the caller held there); the reference is valid until the next
+ /// `emplace()`, `push()` or `flush()`
+ ///
+ /// Unlike `push()`, the buffer is written when it is full at the next
+ /// call, not at this one, since the record is not filled yet: after
+ /// `emplace()` the buffer may hold \f$ b \f$ records, which go to the file
+ /// at the next `emplace()` or `push()`, at `flush()` or at the destruction
+ /// of the writer. In pseudocode:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{procedure}\ \mathrm{emplace}() \cr
+ /// 2 & \quad \textbf{if}\ \text{the buffer holds } b \text{ records}
+ ///     \ \textbf{then}\ \mathrm{flush}() \cr
+ /// 3 & \quad \text{append to the buffer a record of bytes } 0 \cr
+ /// 4 & \quad \textbf{return}\ \text{the record appended}
+ /// \end{array}}
+ /// \f]
+ /// \post `pending()` \f$ \ge 1 \f$
+ [[nodiscard]] T & emplace( void )
+  requires std::is_default_constructible_v< T >;
 
  /// the records of the buffer written to the file
  /// \post `pending()` is 0

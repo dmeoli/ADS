@@ -1028,7 +1028,8 @@ exist), `forEach( f , buffer )` scans them in order through a buffer,
 a `RecordFile` through a buffer of records, which it writes when it is full
 ([Algorithm 23.10](23-external.md#alg-23-10) and [Figure
 23.11](23-external.md#fig-23-11)) and at `flush()` or at its destruction;
-`pending()` counts the records in the buffer and `file()` gives the file. A
+`emplace()` gives a record of the buffer to fill in place, `pending()`
+counts the records in the buffer and `file()` gives the file. A
 `TempDirectory` is a new directory, made in the temporary directory of the
 system (or in a given one), where the files of a run go: `path()` and
 `operator/` name them, and the directory is removed with all that it holds
@@ -1040,6 +1041,25 @@ by `RecordWriter`.
 --8<-- "generated/RecordFile-RecordWriter-push.pseudo.md"
 
 ![Figure 23.11. A `RecordWriter` with a buffer of $b = 4$ records: `push(j)` fills the buffer, which is then appended to the file by one write of the system (in orange) and emptied.](../figures/external-recordwriter.svg){#fig-23-11}
+
+A record of a type with padding (a `State` of 12 bytes followed by a field of
+8, say) is written with the bytes that its padding holds, and `push( x )`
+copies those of $x$, which nothing initializes: the file then holds bytes of
+the memory of the program, which change nothing in what is read back but make
+the files of two runs differ, and which a checker of the memory such as
+Valgrind reports at the write. `emplace()` (since 0.2.0) gives instead a
+record of the buffer whose bytes are all 0, padding included, to be filled in
+place by the caller, through a reference valid until the next `emplace()`,
+`push()` or `flush()` ([Algorithm 23.11](23-external.md#alg-23-11)). Since
+the record is not filled yet when `emplace()` returns, a full buffer is written
+at the next call rather than at this one, and after `emplace()` the buffer may
+hold $b$ records; the count of the appends of [Lemma
+23.15](23-external.md#lem-23-15) is the same.
+
+<span id="alg-23-11"></span>**Algorithm 23.11.** The record filled in place
+by `RecordWriter`.
+
+--8<-- "generated/RecordFile-RecordWriter-emplace.pseudo.md"
 
 <span id="lem-23-15"></span>**Lemma 23.15.** *Let a `RecordFile` hold
 $n_0$ whole records, and let a `RecordWriter` with a buffer of $b$ records
@@ -1415,6 +1435,8 @@ class RecordWriter
                         std::size_t buffer = RecordFile< T >::defaultBuffer );
  ~RecordWriter();
  void push( const T & x );
+ T & emplace( void )
+  requires std::is_default_constructible_v< T >;
  void flush( void );
  std::size_t pending( void ) const;
  RecordFile< T > & file( void ) const;
@@ -1646,6 +1668,7 @@ Each exercise names the test of the library that solves it (run it with
     `engineered_external.record-file-empty`,
     `engineered_external.record-file-append`,
     `engineered_external.record-writer`,
+    `engineered_external.record-writer-emplace`,
     `engineered_external.record-writer-many-files`,
     `engineered_external.record-file-large-records`,
     `engineered_external.temp-directory`,

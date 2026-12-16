@@ -5,11 +5,12 @@
  * Tests of the files of records on the disk, beyond the book: RecordFile at
  * its limits (a file that is not there, an empty one, records appended by
  * pieces, records larger than the buffer of a scan), RecordWriter with a
- * buffer of one record, flushed by its destructor and kept by the thousand
- * at once, TempDirectory removed with its files, the errors of a path
- * that cannot be written and a record left partial at the end of a file,
- * and MappedFile on a missing file, on an empty one and through its copies
- * and its offers, at the level 3 of the contracts.
+ * buffer of one record, flushed by its destructor, kept by the thousand
+ * at once and filling its records in place with their padding 0 on the
+ * file, TempDirectory removed with its files, the errors of a path that
+ * cannot be written and a record left partial at the end of a file, and
+ * MappedFile on a missing file, on an empty one and through its copies and
+ * its offers, at the level 3 of the contracts.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -159,6 +160,70 @@ ADS_TEST( "record-writer" )
  std::iota( expect.begin() , expect.end() , 0u );
  CHECK( v == expect );
  CHECK_THROWS( RecordWriter< std::uint32_t >( f , 0 ) , contract_violation );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "record-writer-emplace" )
+{
+ // a record of 16 bytes, 4 of them padding: those filled in place by
+ // emplace() reach the file with 0 there, also across the writes of the
+ // buffer and mixed with push()
+ struct Pad
+ {
+  std::uint64_t a;
+  std::uint32_t b;
+  };
+ static_assert( sizeof( Pad ) == 16 );
+ TempDirectory dir;
+ RecordFile< Pad > f( dir / "e.dat" );
+ constexpr std::size_t n = 100;
+ {
+  RecordWriter< Pad > w( f , 8 );
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   Pad & r = w.emplace();
+   CHECK( w.pending() == ( i % 8 ) + 1 );  // full at the next call only
+   r.a = 3 * i;
+   r.b = std::uint32_t( i );
+   }
+  CHECK( f.size() == n - 4 );
+  }  // the last 4 flushed by the destructor
+ CHECK( f.size() == n );
+ std::vector< unsigned char > bytes( n * sizeof( Pad ) );
+ std::ifstream( f.path() , std::ios::binary )
+   .read( reinterpret_cast< char * >( bytes.data() ) ,
+	  std::streamsize( bytes.size() ) );
+ bool ok = true;
+ for( std::size_t i = 0 ; i < n ; ++i ) {
+  Pad x;
+  std::memcpy( &x , bytes.data() + i * sizeof( Pad ) , sizeof( Pad ) );
+  ok = ok && ( x.a == 3 * i ) && ( x.b == i );
+  for( std::size_t j = 12 ; j < 16 ; ++j )
+   ok = ok && ( bytes[ i * sizeof( Pad ) + j ] == 0 );
+  }
+ CHECK( ok );
+
+ // push() and emplace() mixed: the order and the count of the records
+ f.clear();
+ {
+  RecordWriter< Pad > w( f , 3 );
+  for( std::uint32_t i = 0 ; i < 50 ; ++i )
+   if( i % 3 == 1 )
+    w.push( Pad{ i , i } );
+   else {
+    Pad & r = w.emplace();
+    r.a = i;
+    r.b = i;
+    }
+  w.flush();
+  CHECK( w.pending() == 0 );
+  }
+ const auto v = f.readAll();
+ CHECK( v.size() == 50 );
+ ok = true;
+ for( std::size_t i = 0 ; i < v.size() ; ++i )
+  ok = ok && ( v[ i ].a == i ) && ( v[ i ].b == i );
+ CHECK( ok );
  }
 
 /*--------------------------------------------------------------------------*/

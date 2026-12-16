@@ -1862,6 +1862,7 @@ engineered_biconnectivity  biconnected-boost        visita e FAST-BCC contro Boo
 engineered_external  record-file-empty          file assente, vuoto, tolto
 engineered_external  record-file-append         accodati a pezzi, letti a buffer
 engineered_external  record-writer              buffer di un record e spostato
+engineered_external  record-writer-emplace      record riempiti sul posto, padding 0
 engineered_external  record-writer-many-files   3000 scrittori aperti insieme
 engineered_external  record-file-large-records  record più grandi del buffer
 engineered_external  temp-directory             cartella tolta con i suoi file
