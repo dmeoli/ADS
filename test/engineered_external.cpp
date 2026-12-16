@@ -168,8 +168,9 @@ ADS_TEST( "record-writer-emplace" )
 {
  // a record of 16 bytes, 4 of them padding: those filled in place by
  // emplace() reach the file with 0 there, also across the writes of the
- // buffer and mixed with push()
- struct Pad
+ // buffer and mixed with push(); aligned to 8 also where a uint64_t is
+ // aligned to 4, as on i386
+ struct alignas( 8 ) Pad
  {
   std::uint64_t a;
   std::uint32_t b;
