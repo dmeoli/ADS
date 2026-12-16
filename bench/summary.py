@@ -886,9 +886,11 @@ def main(p1, p2=None, short=False, cross=False):
         d = sorted(abs(c2[k] - c1[k]) / c1[k] for k in both)
     print('- machine: %s, one core of %s (core %s), %s' %
           (h1['machine'], h1['cores'], h1['core'], h1['compiler']))
-    print('- each cell the median of %s runs; load %s at the start, %s at '
-          'the end' % (h1['runs'], h1['load'].split()[0],
-                       h2['load at the end'].split()[0]))
+    end = h2.get('load at the end')
+    print('- each cell the median of %s runs; load %s at the start, %s' %
+          (h1['runs'], h1['load'].split()[0],
+           '%s at the end' % end.split()[0] if end else
+           'none at the end (the run was cut, e.g., by its timeout)'))
     print('- A/A over %d cells: median %.1f%%, 90th percentile %.1f%%, '
           'largest %.0f%%' % (len(d), 100 * statistics.median(d),
                               100 * d[int(0.9 * (len(d) - 1))],

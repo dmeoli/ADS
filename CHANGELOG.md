@@ -1787,6 +1787,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `bench/summary.py` summarizes a file of results cut before its end (e.g.,
+  by the timeout of the campaign), saying that it has no load at the end,
+  instead of stopping on the missing line of its header
 - the delivery of a batch to the observers one at a time (those that may be
   inhibited, and the dynamic ones) no longer captures a structured binding in
   a lambda, which older releases of clang reject with `-fopenmp`

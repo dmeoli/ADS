@@ -779,7 +779,10 @@ of the campaign files.
 
 In its header, the summary gives the machine, the core, the compiler, the
 runs per cell, and the load at the start of the first run and at the end
-of the second. It also gives the A/A noise across the two runs (its
+of the second (since 0.2.0, a file cut before its end, e.g., by the
+timeout of the campaign, has no load at the end, which the summary says,
+and its cells are summarized all the same; before, the summary stopped on
+it). It also gives the A/A noise across the two runs (its
 median, its 90th percentile and its largest value over all the cells);
 thus one reads each ratio against the noise of the campaign that
 produced it.
