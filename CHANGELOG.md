@@ -1158,6 +1158,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the workflow CI also builds and tests the library with the MSVC of Visual
+  Studio 2022 (the runner `windows-2022`), besides that of 2026
 - the cells of `BucketQueue` lie in blocks of 2^16 instead of one vector:
   the first block grows as a vector up to that size and the others are
   allocated whole, so that a growth past the first block copies no cell and
