@@ -1794,6 +1794,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `DaryHeap::secondTop()` returns the new member type `Second`, so that its
+  definition out of the class matches its declaration also for MSVC 14.44
+  (Visual Studio 2022), which rejected the spelled-out conditional type
 - `bench/summary.py` summarizes a file of results cut before its end (e.g.,
   by the timeout of the campaign), saying that it has no load at the end,
   instead of stopping on the missing line of its header

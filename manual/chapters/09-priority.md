@@ -167,6 +167,8 @@ class DaryHeap
  public:
  static constexpr bool shifts = Off::on;
  using Read = std::conditional_t< shifts , T , const T & >;
+ using Second = std::conditional_t< shifts , std::optional< T > ,
+                                    const T * >;
  using Offset = typename Off::type;
  explicit DaryHeap( Better better = Better() , const A & alloc = A() );
  void push( const T & x );
@@ -174,8 +176,7 @@ class DaryHeap
  Read top( void ) const;
  T pop( void );
  T erase( std::size_t i );
- std::conditional_t< shifts , std::optional< T > , const T * >
- secondTop( void ) const;
+ Second secondTop( void ) const;
  std::vector< T > smallest( std::size_t k ) const;
  bool empty( void ) const;
  std::size_t size( void ) const;
@@ -770,11 +771,11 @@ point numbers, up to the rounding of the two additions); the price is an
 addition per key read or written, and with `NoShift` the offset is an empty
 member and the code is that of the plain heap. When the keys shift, `top()`
 and `secondTop()` give copies (the latter an empty `std::optional` with fewer
-than two items), and the view gives the stored keys; `clear()` and `assign()`
-set $o$ to zero. In turn, `drop_if( pred )` (since 0.2.0) removes the items for
-which a
-predicate holds, in one pass that keeps the others in their order and one
-construction of Floyd on them, and returns their number:
+than two items; its type is the member `Second`, since 0.2.0), and the view
+gives the stored keys; `clear()` and `assign()` set $o$ to zero. In turn,
+`drop_if( pred )` (since 0.2.0) removes the items for which a predicate holds,
+in one pass that keeps the others in their order and one construction of
+Floyd on them, and returns their number:
 
 --8<-- "generated/DaryHeap-drop_if.pseudo.md"
 
