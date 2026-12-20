@@ -5,19 +5,19 @@
 # Runs all the benchmarks on one core and writes their lines, with a header   #
 # that records the machine, the compiler, the load and the date, to           #
 # results/<host>-<date>.tsv; then bench/tables.py turns the file into the     #
-# tables of the README. With ISOLATE=1, the default, each structure of each   #
-# benchmark runs in a process of its own (the binary lists its labels under   #
-# ADS_BENCH_LIST=1, then runs once per label under ADS_BENCH_WHO), so that    #
-# no cell depends on the structures run before it in the same process (the    #
-# state of the heap, the caches, the layout of the code); ISOLATE=0 runs each #
-# benchmark in one process. The core comes from CORE (default 0), the second  #
-# one of the benchmark of two threads from CORE2 (default CORE + 1), the runs #
-# per cell from RUNS (default 11), the build directory from BUILD, the text   #
-# of the compressors from ADS_BENCH_TEXT (a file, repeated up to each size),  #
-# the cores of the parallel algorithms from PCORES (default CORE), the        #
-# producers of the inbox of many producers from PRODUCERS (default 4) and     #
-# their cores, with that of the consumer, from MPSC_CORES (default CORE to    #
-# CORE + PRODUCERS).                                                          #
+# tables of results/README.md. With ISOLATE=1, the default, each structure of #
+# each benchmark runs in a process of its own (the binary lists its labels    #
+# under ADS_BENCH_LIST=1, then runs once per label under ADS_BENCH_WHO), so   #
+# that no cell depends on the structures run before it in the same process    #
+# (the state of the heap, the caches, the layout of the code); ISOLATE=0 runs #
+# each benchmark in one process. The core comes from CORE (default 0), the    #
+# second one of the benchmark of two threads from CORE2 (default CORE + 1),   #
+# the runs per cell from RUNS (default 11), the build directory from BUILD,   #
+# the text of the compressors from ADS_BENCH_TEXT (a file, repeated up to     #
+# each size), the cores of the parallel algorithms from PCORES (default       #
+# CORE), the producers of the inbox of many producers from PRODUCERS (default #
+# 4) and their cores, with that of the consumer, from MPSC_CORES (default     #
+# CORE to CORE + PRODUCERS).                                                  #
 #                                                                             #
 #   bench/run.sh            after: make bench [GMP=<prefix>]                  #
 #                           [HASHING=<dir>] [ABSL=<prefix>]                   #

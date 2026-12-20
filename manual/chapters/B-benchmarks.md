@@ -751,8 +751,8 @@ states), followed by its ratio to the first structure, and the caption gives
 the A/A noise of the table and the file of results it comes from.
 
 In both, the measured values are filled in from the files of the campaign,
-`results/<host>-<date>.tsv`, as the README does for its table, whose
-values come from `results/fenchel-20261122-0228.tsv`, a run of
+`results/<host>-<date>.tsv`, as `results/README.md` does for its summary,
+whose values come from `results/fenchel-20261122-0228.tsv`, a run of
 `bench/run.sh` on an AMD EPYC 9654, which `results/README.md`
 tabulates together with the libraries compared and the conditions of the
 machine (the files `frangioni-20261019-*.tsv` hold an earlier campaign on

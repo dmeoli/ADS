@@ -308,5 +308,5 @@ pull request with the new wrap and the new entry of `releases.json`, which
 ## CMake without a package manager
 
 A CMake project can also take ADS from its sources at configure time, with
-FetchContent or CPM.cmake, as shown in the section on its use in the README
-of the repository.
+FetchContent or CPM.cmake, as shown in the section Getting started of the
+README of the repository.

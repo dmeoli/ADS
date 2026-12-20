@@ -134,12 +134,12 @@ jobs:
           test ! -s style.txt
 
   # the checks of the sources that build no test, in one job: the set of
-  # every header given in cmake/ads_sets.txt, with the entry points, the
-  # table of the README and the modules up to date with it [see
-  # cmake/ads_sets.py]; the boxes of the comments of every file tracked [see
-  # cmake/boxscan.py], and the lines that the commits add within 79 columns
-  # [see cmake/columns.py], against the base of a pull request, the previous
-  # head of main, or else the commit where the branch leaves main; the
+  # every header given in cmake/ads_sets.txt, with the entry points and the
+  # modules up to date with it [see cmake/ads_sets.py]; the boxes of the
+  # comments of every file tracked [see cmake/boxscan.py], and the lines
+  # that the commits add within 79 columns [see cmake/columns.py], against
+  # the base of a pull request, the previous head of main, or else the
+  # commit where the branch leaves main; the
   # manual by `make check` of manual/build: every include of an extract
   # written by snarf.py, the bibliography, the map of chapter 1, the
   # numbering, the anchors and the links (numcheck.py), and the declarations

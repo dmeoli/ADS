@@ -1687,7 +1687,7 @@ entry point includes and no module exports, since each of them includes
 the headers of another library and is included by the program that wants
 it, next to them. The file `cmake/ads_sets.txt`
 gives the set of each header, and from it the script `cmake/ads_sets.py`
-writes the entry points and the table of the sets in the README. CMake, the
+writes the entry points. CMake, the
 makefile and the continuous integration run the script, so a new header
 with no set (or an include across the sets that the file does not allow)
 stops the build. Finally, in [Table 1.5](01-introduction.md#tab-1-5) the
@@ -1697,25 +1697,290 @@ advanced.
 
 ## 1.10 Building, testing and using the library {#sec-1-10}
 
-The library is header-only, and `include/` is the whole of it. A program
-that adds `include/` to its path of headers (`-I`) and is compiled as C++20
-can include any header. Its tests and benchmarks are built with CMake
-(`cmake -S . -B build`, `cmake --build build`, `ctest --test-dir build`) or
-with the makefile (`make -j4 test`). The file `test/tests.txt` lists the
-tests, one per line, each with its program, its name and its source, and
-`ctest` runs each one as `<program>.<name>`, e.g., `ctest -R
-ods_lists.ods-ex1.5.bag`. A test program also runs one test by name and
-lists its tests, and the test `<program>.registry` of each program checks
-that `tests.txt` and the tests of the program agree. An installation
-(`cmake --install build --prefix <dir>`) gives a package of CMake, used by
-`find_package(ADS)` and the target `ADS::ADS`, and a file of pkg-config,
-while the library is also distributed by several package managers, and can
-be taken at configure time by `FetchContent`. Full instructions, with the
-options of the backends and of the module, are in the sections Build and
-test and Use of the README of the repository
-(<https://github.com/dmeoli/ADS#build-and-test>), and the API reference,
-generated from the comments of the headers, is at
+The library is header-only, and `include/` is the whole of it. A program that
+adds `include/` to its path of headers (`-I`) and is compiled as C++20 can
+include any header. In this section we give the layout of the headers, how the
+tests are built and run, how the library is installed and found by another
+project, the optional libraries on which some structures run, and the C++20
+module; the API reference, generated from the comments of the headers, is at
 <https://dmeoli.github.io/ADS/>.
+
+### 1.10.1 The layout of the headers {#sec-1-10-1}
+
+The headers are grouped by abstract data type, one header per realization. In
+`include/ADS/ADT.h` are the concepts of the book, next to the contracts
+(`Contract.h`), the iterators (`Iterators.h`), the portable intrinsics
+(`Portable.h`), the typed modifications by which a structure notifies its
+observers of a change (`Modification.h`) and the capabilities that an algorithm
+may require of a structure (`Capabilities.h`). The folders of the types also
+hold the algorithms on them (e.g., the operations on sets or the visits of a
+graph):
+
+- `sequence/`, the SEQUENCE and the LIST (arrays, linked lists, cursors);
+- `stack/`, the STACK and the algorithms that use it;
+- `queue/`, the QUEUE and the deque;
+- `tree/`, the TREE, the binary trees, the search trees and the B-trees;
+- `dictionary/`, the DICTIONARY (hash tables, perfect hashing, tries);
+- `set/`, the SET, the operations on sets and the filters;
+- `priority/`, the PRIORITY QUEUE (heaps, bucket and radix queues);
+- `mfset/`, the MFSET, i.e., the merge-find sets;
+- `graph/`, the GRAPH, its visits, paths, spanning trees and flows.
+
+The other folders group the algorithms by technique or by problem:
+
+- `search/`, the searches;
+- `sort/`, the sorts;
+- `numeric/`, the products of integers, polynomials and matrices;
+- `string/`, the algorithms on strings;
+- `optimization/`, the problems of optimization (knapsack, intervals);
+- `geometry/`, the convex hull, the closest pair, the interval tree and the
+  range tree;
+- `backtrack/`, the enumerations by backtrack;
+- `complexity/`, the problems of NP and their reductions;
+- `intractable/`, the techniques for the intractable problems;
+- `memory/`, the allocators, the pools and the arena;
+- `concurrent/`, the queues between threads, the concurrent hash table and the
+  concurrent union-find;
+- `parallel/`, the executors, the parallel algorithms on threads and the
+  runtime of the long-lived workers;
+- `distributed/`, the sort and the runtime over the processes of MPI;
+- `interop/parallel/`, the executors on the runtimes of a program;
+- `external/`, the two-level memory and the algorithms on it;
+- `compression/`, the codes, the compressors and the compressed indexes;
+- `succinct/`, the compressed data structures;
+- `combinatorial/`, the broadword tricks and the combinatorial generation;
+- `algorithm/`, the rest.
+
+A header is included by its path (e.g., `#include "ADS/graph/ListGraph.h"`) and
+includes what it needs. It declares its classes and functions with their
+contracts, while the definitions of its templates are in the folder `impl/`
+next to it (e.g., `ADS/graph/impl/ListGraph.tpp`) and are included at the end
+of the header, as in Boost. The API reference lists the areas in this order,
+each with the line above (`docs/apiref.py` reads the two lists from this
+section).
+
+### 1.10.2 Building and testing {#sec-1-10-2}
+
+The tests and the benchmarks are built with CMake,
+
+```sh
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build
+```
+
+or with the makefile, which builds and runs the same tests (with `-j4`, four
+programs at a time) by `make -j4 test`. The file `test/tests.txt` lists the
+tests, one per line, each with its program, its name and its source, and
+`ctest` runs each one as `<program>.<name>`, e.g., `ctest -R ch04.ex4.4`. A
+test program also runs one test by name (`build/test/ch04 ex4.4`) and lists its
+tests (`-l`), and the test `<program>.registry` of each program checks that
+`tests.txt` and the tests of the program agree. CMake builds in `Release` when
+no build type is given, while the makefile builds in `BUILD` (`build-make`)
+with `CXX` (`g++`) and `CXXFLAGS` (`-std=c++20 -O2 -Wall -Wextra` by default).
+The continuous integration tests both with g++ and clang++ on Linux, macOS (the
+clang++ of Xcode and the g++ of Homebrew) and Windows (those of MinGW-w64 in
+MSYS2), and CMake also with MSVC ([§A.10](A-writing-structure.md#sec-A-10)).
+
+The optional libraries follow one convention. Each is turned on by an option
+`ADS_WITH_<X>`, of the same name for CMake and for the makefile, which is
+`AUTO` (`auto` for the makefile) to turn the library on where it is found, `ON`
+(`1`) to require it, with an error at configure time if it is missing, and
+`OFF` (`0`) to leave it out. All of these options are `AUTO` by default, except
+those of OpenMP, oneTBB, FastFlow and MPI, which are off
+([§25.2](25-parallel.md#sec-25-2)), and the packages are built with all of them
+off ([§1.10.3](01-introduction.md#sec-1-10-3)).
+
+The makefile takes ADS from `lib/makefile-c`, which defines `ADSH` (the
+headers), `ADSINC` (the `-I`, the `-D` and the options of the backends turned
+on), `ADSLIB` (their libraries, `-pthread`, and `-latomic` where the compiler
+needs it) and `ADSOBJ`, the object of the C++20 module when it is built. Of the
+other files, `lib/makefile` gives only the headers, `lib/makefile-OS` the
+settings of the operating system and of the compiler, and `lib/makefile-mod`
+the module. GMP, a CBLAS, the headers of Boost and Highway are used wherever a
+program that calls them compiles and links (`ADS_WITH_GMP`, `ADS_WITH_BLAS`,
+`ADS_WITH_BOOST` and `ADS_WITH_HIGHWAY` are `auto`), and `make backends`
+reports what was found. Instead, the other optional backends are turned on by
+`ADS_WITH_OPENMP=1`, `ADS_WITH_TBB=1`, `ADS_WITH_FASTFLOW=1`,
+`ADS_WITH_HURCHALLA=1` (with `HURCHALLA_ROOT=<dir>`) and `ADS_WITH_MPI=auto` or
+`1` (whose flags come from `mpicxx`, or from `MPICXX`), as the CMake options of
+the same names are. The runtimes of a program (`ADS_WITH_STDPAR`,
+`ADS_WITH_STDEXEC`, `ADS_WITH_TASKFLOW`, with `STDEXEC_ROOT=<dir>` and
+`Taskflow_ROOT=<dir>`) are `auto` and go into `ADSINTEROPINC` and
+`ADSINTEROPLIB` only, whereas Kokkos is available only with CMake, whose
+package carries its flags. In the same way, the archives of cereal for the
+persistent structures (`ADS_WITH_CEREAL`, `cereal_ROOT=<dir>`) go into
+`ADSCEREALINC`, and CRoaring and sdsl-lite (`ADS_WITH_CROARING` and
+`ADS_WITH_SDSL`, `CRoaring_ROOT=<prefix>` and `sdsl_ROOT=<dir>`) into
+`ADSCOLUMNARINC` and `ADSCOLUMNARLIB`, all of them `auto`. The libraries are
+looked for where `extlib/makefile-default-paths-<os>` puts them, i.e., GMP,
+oneTBB and libomp in the prefix of Homebrew on macOS and where the compiler
+looks elsewhere, the CBLAS of Accelerate on macOS, and FastFlow in
+`/opt/fastflow`, `/Library/fastflow` or `C:/fastflow`; a copy of that file as
+`extlib/makefile-paths`, which git ignores, points them elsewhere.
+
+### 1.10.3 Installing and using the library {#sec-1-10-3}
+
+An installation, by `cmake --install build --prefix <dir>` (or `make install
+PREFIX=<dir>`), also writes `ADS/ADSConfig.h`, whose `ADS_VERSION` (and
+`ADS_VERSION_MAJOR`, `ADS_VERSION_MINOR`, `ADS_VERSION_PATCH`) is the version
+of git, i.e., the last tag `vX.Y.Z` (that of `MODULE.bazel` in a clone without
+the tags). Another CMake project then uses it by
+
+```cmake
+find_package(ADS REQUIRED)
+target_link_libraries(<target> PRIVATE ADS::ADS)
+```
+
+or, with pkg-config, by `pkg-config --cflags ads`. Without CMake, the makefile
+of a program takes ADS from its sources, with the backends requested on its
+command line:
+
+```make
+ADSSDR = <the directory of ADS>
+ADSODR = <the directory of the objects>
+include $(ADSSDR)/lib/makefile-c
+
+prog: prog.cpp $(ADSH) $(ADSOBJ)
+	$(CXX) $(CXXFLAGS) $(ADSINC) -o $@ prog.cpp $(ADSOBJ) $(ADSLIB)
+```
+
+The packages of vcpkg (`ads`), conda-forge (`cpp-ads`), Homebrew, Debian and
+Ubuntu (`libads-dev`), Conan, Spack, Nix, the AUR, MSYS2 and xmake install the
+same files, from the recipes of `packaging/`. Without installing anything, a
+CMake project can also take ADS at configure time, with FetchContent (CMake
+3.24 or later) or with CPM.cmake, as the README of the repository shows; as a
+subproject, ADS builds neither its tests nor its benchmarks. With Bazel,
+`bazel_dep(name = "ads", version = ...)` in `MODULE.bazel` and `deps =
+["@ads"]` take it from the Bazel Central Registry, and with Meson `meson wrap
+install ads` and `dependency('ads')` from WrapDB; in both, the targets compile
+in C++20.
+
+### 1.10.4 The optional backends {#sec-1-10-4}
+
+`BigInteger` and `Rational` run on the backend of GMP, and `gemm()` of `double`
+and `float` on that of a CBLAS (OpenBLAS, the reference CBLAS, or Accelerate on
+macOS), whenever the library is found. GMP then performs any operation of both
+at any length, and the CBLAS any product of `double` and `float`, with the
+algorithms and the kernels that it chooses for the processor. Where neither is
+found (e.g., with MSVC), the headers run the algorithms of the book, written to
+be portable and readable rather than tuned. With CMake, `ADS_WITH_GMP` and
+`ADS_WITH_BLAS` are `AUTO` (on when a program that calls the library compiles
+and links), and when on they define the macro of the same name on `ADS::ADS`
+and link the library, also for the projects that find the installed ADS
+(`ads.pc` carries them too). The makefile does the same: `make test
+ADS_WITH_GMP=0 ADS_WITH_BLAS=0` tests the code of the book, and `GMP=<prefix>`
+and `BLAS=<prefix>` point to the libraries where they are not where the
+compiler looks. By hand, one adds `-DADS_WITH_GMP` with `-lgmp`, and
+`-DADS_WITH_BLAS` with the CBLAS (e.g., `-lopenblas`, or `-DADS_BLAS_ACCELERATE
+-framework Accelerate`). As with the other backends, the packages are built
+with both off, so that they depend on no library, and a project that has the
+libraries may define the macros. Note that a multithreaded CBLAS (e.g.,
+OpenBLAS, unless `OPENBLAS_NUM_THREADS=1`) runs its threads in `gemm()`, and
+the parallel `gemm()` hands it the whole product in one call, leaving the
+threads to it. GMP is under the LGPL v3 (or the GPL v2), whose terms apply to a
+program that enables it; without the macros, no part of either library is
+included.
+
+With `ADS_WITH_HURCHALLA` (off by default, and `HURCHALLA_ROOT` the prefix of
+the libraries util, modular_arithmetic and factoring of Hurchalla, or the
+directory of their three source trees), `powMod()` of an odd modulus,
+`isPrime()` and `factorize()` run on those header-only libraries (under the
+Mozilla Public License 2.0), with the same results as the code of ADS, which
+remains the default ([chapter 17](17-numeric.md#ch-17)).
+
+With the headers of Boost 1.83 or later, `PointerTable` runs on
+`boost::unordered_flat_set` and `SmallVector` on
+`boost::container::small_vector`, and from Boost 1.86 `Xoshiro256` and
+`Xoshiro256StarStar` run on Boost.Random; `FlatHashTable` runs on
+`boost::unordered_flat_map` only with `ADS_FLATHASH_BOOST` defined to 1, since
+its own code is on a par with it. They keep the same names and members (the
+differences, e.g., the forward iterators of the tables, are in the comments of
+the headers), and without Boost each runs the code of ADS. `ADS_WITH_BOOST`
+(with `BOOST=<prefix>` for the makefile) links no library, and
+`ADS_POINTERTABLE_BOOST`, `ADS_SMALLVECTOR_BOOST` or `ADS_RANDOM_BOOST` defined
+to 0 keeps the code of ADS for one structure (the benchmarks do so for all of
+them, since they compare it with Boost). The headers of `include/ADS/interop/`
+that join ADS to Boost, to abLEMON and to the other libraries are found as
+components of the package, e.g., `find_package(ADS REQUIRED COMPONENTS Boost)`
+(`GMP` and `BLAS` are components in the same way), and [appendix
+C](C-libraries.md#app-C) gives an example of each, with its option.
+
+With Google Highway (1.0.7 or later, its libraries `hwy` and `hwy_contrib`),
+the vector kernels of ADS are compiled for each set of vector instructions that
+Highway knows. These kernels are the population counts, the intersections of
+sorted arrays, the containers of `RoaringBitmap`, the hash of the long strings,
+Stream VByte and the binary packing, and `vectorQuickSort()` on the quicksort
+of Highway. Highway chooses the best one of the processor when the program
+starts, and ADS therefore needs no flag of the machine and tests no processor,
+compiler or system. Without Highway, each structure runs its scalar code, with
+the same results, and `ADS::prefetch( p )` does nothing. `ADS_WITH_HIGHWAY`
+takes `HWY=<prefix>` with the makefile, where Highway is not where the compiler
+looks. A translation unit that includes ADS with Highway may neither include
+`hwy/highway.h` before it nor run a separate dispatch of Highway, since Highway
+runs one per unit.
+
+However, the kernels that run in the middle of a search (the groups of the hash
+tables, the nodes of `AdaptiveRadixTree`, the bins of the filters, the searches
+in the nodes of the B-trees) are inlined. These vector paths follow the flags
+of the compilation of the program, with no dispatch at run time: a program
+built for the baseline of x86-64 gets SSE2, and `-march=x86-64-v3` turns the
+paths of AVX2 on. The classes whose layout or inline code changes with these
+flags (`FlatHashTable`, `DenseHashMap`, `ConcurrentFlatTable`, `FastHash`) are
+declared in an inline namespace named after them (cf. `Abi.h`), e.g.,
+`ADS::abi_s1c1b0v3`. Hence, two translation units built with different flags
+(e.g., a "hot" file with `-march=x86-64-v3` and the rest with the default) get
+two classes with the same name in `ADS`, in place of two definitions of one
+class that the linker would merge; the test `abi-units` links two such units
+into one program.
+
+With hwloc (2.0 or later), `affinityCpus()`, `pinThread()` and `currentCpu()`
+of `parallel/Affinity.h` and the count of the physical cores of the executor on
+FastFlow read the topology of the machine from hwloc, which places the threads
+on any system that it knows. Without it, the threads stay where the system puts
+them, and the executors count the threads of the hardware. For
+`ADS_WITH_HWLOC`, the hints are `HWLOC_INCLUDE_DIR` and `HWLOC_LIBRARY` with
+CMake and `HWLOC=<prefix>` with the makefile.
+
+### 1.10.5 The C++20 module {#sec-1-10-5}
+
+The module `ads` (`src/ADS.cppm`) exports each name that the headers declare in
+the namespace `ADS` and in those nested in it (but for the namespaces
+`detail`). Hence, a translation unit can write `import ads;` in place of the
+`#include` of the headers, which keep working as before. It does so by
+exporting the modules of the three sets of [§1.9](01-introduction.md#sec-1-9),
+`ads.core`, `ads.base` and `ads.advanced` (`src/ADSCore.cppm`,
+`src/ADSBase.cppm`, `src/ADSAdvanced.cppm`), each of which exports the names of
+the headers of its set; the last two also export those of `ads.core`, which
+they do not import, since Clang 18 does not compile a module that imports
+another one when both include Highway. Thus, `import ads.base;` compiles only
+the base headers, the core and the few advanced headers that the base ones use
+inside. With CMake 3.28 or later, the Ninja generator and Clang 16 (with
+`clang-scan-deps`) or GCC 15 or later, `-DADS_BUILD_MODULE=ON` (off by default,
+and turned off with a warning where one of these is missing) builds the target
+`ADS::ADS_module`, and `ADS::ADS_module_core`, `ADS::ADS_module_base` and
+`ADS::ADS_module_advanced` for the sets, installed with the package, which a
+project links in place of `ADS::ADS`.
+
+Without CMake, `make test ADSMOD=1 CXX=clang++` (or `CXX=g++`) builds the
+module in `build-make` and the test that imports it (the makefile of a program
+that imports the module compiles it with `$(ADSMODSW)` and links `$(ADSOBJ)`;
+cf. `lib/makefile-mod`). AppleClang does not build it, while the Clang of LLVM
+on macOS does. GCC 14 stops on it with an internal error, and MSVC discards the
+operators of the standard library (e.g., those of `std::complex`) that the
+templates of the module use only in their instantiations, and therefore an
+importer does not compile. Note that a module exports no macro, and therefore a
+file that uses those of the contracts (e.g., `ADS_PRE`) still includes
+`ADS/Contract.h`, and those that configure the headers (e.g., `ADS_CONTRACTS`,
+`ADS_WITH_GMP`) take the value they have where the module is compiled. Also,
+the executors of OpenMP, oneTBB and FastFlow and the sort on MPI are in the
+module only when it is compiled with their library. The files of the modules
+are written by `cmake/ads_module_exports.py` from the AST of the headers and
+from `cmake/ads_sets.txt`, and they are written again when a header gains or
+loses a name or changes its set. Of course, the gain in compile time is small,
+since the library is made of templates, which an importer still instantiates
+and compiles, while the memory of the compiler grows, since the importer loads
+the module of the whole library.
 
 ## 1.11 How this manual is organized {#sec-1-11}
 
@@ -1790,16 +2055,6 @@ described with their areas, and the helper structures `AVLTreeNodes`,
 `JoinTreeNodes`, `SearchTreeNodes` and `TreapNodes`, which the trees of chapter
 [8](08-tree.md#ch-8) define in their files `impl/` to hold the operations on
 their nodes.
-
-The same classes, chapter by chapter, are drawn as graphs on the page [Class
-taxonomy](https://dmeoli.github.io/ADS/generated/taxonomy.html) of the
-documentation, which a second script, `docs/taxonomy.py`, writes from the
-headers at each build of the site: there, each class is linked to the
-concepts it models (i.e., whose required members it declares), to the
-classes it derives from, to those it holds as data members and to those its
-parameters take by default, and the layer of the typed modifications of
-[§1.13](01-introduction.md#sec-1-13) is drawn apart, with its policies, its
-events and the structures that send them.
 
 <span id="tab-1-4"></span>**Table 1.4.** The costs of the realizations of the
 LIST, of the USet and of the SSet that correspond to those of [Morin 2013,

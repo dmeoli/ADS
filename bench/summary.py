@@ -3,7 +3,7 @@
 #                               summary.py                                    #
 #                                                                             #
 # Turns one file of results/ written by bench/run.sh, or two written by two   #
-# runs on the same machine, into the summary table at the top of the README:  #
+# runs on the same machine, into the summary table of results/README.md:      #
 # for each structure of ADS and each library it is compared with, the ratio   #
 # of the time of the library to that of ADS (above 1 when ADS is faster), as  #
 # the median and the range over the cases and the sizes of its benchmark,     #

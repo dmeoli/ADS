@@ -42,18 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that holds its values on the heap on its way to the root of a chain of
   depth 0 to 4; section 1.13 of the manual says that a relay wraps an event
   by value, and section B.1 lists the new cells
-- the page Class taxonomy of the documentation, with the graphs that
-  `docs/taxonomy.py` draws from the headers at each build of the site, read
-  as text: the concepts and their refinements, the classes of each chapter
-  of the manual with the concepts they model, the classes they derive from
-  (CRTP marked), those they hold as data members and those their parameters
-  take by default, the executors among them, and the layer of
-  `Modification.h`, i.e., the policies with the subjects they bind, the
-  events of `mod` with their role and their effects, the events of inner
-  blocks and the structures that send events, with the events of each one;
-  its overview, `docs/images/taxonomy.svg`, is in the section Layout of the
-  README, and the workflow Docs fails if the committed one differs from
-  the one drawn again
 - The graph classes of ADS tell their changes themselves: `ArrayGraph< W ,
   Policy >`, `StaticGraph< W , L , Policy >` and `ListGraph< W , T , Policy >`
   take a subject policy as their last template parameter, `NoObservers` by
@@ -1158,6 +1146,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the README is short: what ADS is, a selection of the benchmarks against
+  the standard library and the other libraries, how to install and use it,
+  the libraries it works with, the documentation, the references and the
+  license. What it described at length is in the manual: the layout of the
+  headers, the build and the tests, the installation, the optional backends
+  and the C++20 module in section 1.10, the style of the code and the build
+  of the documentation in section A.10; the summary of the benchmarks, with
+  the conditions of the machine, the noise and the parallel algorithms, is in
+  `results/README.md`, and the map from the sections of the book and of the
+  other sources to the headers and the tests in `test/README.md`. Hence
+  `cmake/ads_sets.py` no longer writes a table of the sets into the README
+  (Table 1.5 of the manual gives the set of each header), and
+  `docs/apiref.py` takes the areas of the API reference from section 1.10.1
 - the cells of `BucketQueue` lie in blocks of 2^16 instead of one vector:
   the first block grows as a vector up to that size and the others are
   allocated whole, so that a growth past the first block copies no cell and

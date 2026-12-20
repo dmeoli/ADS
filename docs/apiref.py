@@ -5,9 +5,9 @@
 # Writes the API reference of the Sphinx site into docs/api from the XML that #
 # docs/Doxyfile writes into build-docs/xml, as a tree that mirrors the        #
 # library: a page with the areas (the folders of include/ADS, in the order    #
-# and with the lines of the Layout section of the README: the foundations,    #
-# the abstract data types and the algorithms by technique or by problem), a   #
-# page per area with its headers, a page per header with its concepts, its    #
+# and with the lines of section 1.10.1 of the manual: the foundations, the    #
+# abstract data types and the algorithms by technique or by problem), a page  #
+# per area with its headers, a page per header with its concepts, its         #
 # classes and its functions, and a page per class, each rendered by Breathe.  #
 # Each entry has the one line of its description, and each page the link to   #
 # the same entity on the Doxygen site, which lies in the folder doxygen of    #
@@ -76,8 +76,8 @@ TYPES = 'Abstract data types'
 ALGORITHMS = 'Algorithms by technique or by problem'
 KINDS = [FOUNDATIONS, TYPES, ALGORITHMS]
 
-# the one line of the headers in include/ADS itself, which the Layout
-# section of the README names in a sentence
+# the one line of the headers in include/ADS itself, which section 1.10.1
+# of the manual names in a sentence
 LINES = {
     TOP: 'The concepts of the abstract data types of the book, the '
          'contracts, the iterators and the portable intrinsics.',
@@ -310,13 +310,14 @@ def area_of(path):
     return m.group(1) or TOP
 
 
-def readme_lines():
-    """the areas in the order of the Layout section of the README, each with
-    its one line, the folders of the types (those of its first list) apart
-    from the others"""
-    with open(os.path.join(ROOT, 'README.md')) as f:
-        readme = f.read()
-    part = readme.split('\n## Layout', 1)[-1].split('\n## ', 1)[0]
+def layout_lines():
+    """the areas in the order of the section on the layout of the headers
+    of the manual (1.10.1), each with its one line, the folders of the types
+    (those of its first list) apart from the others"""
+    with open(os.path.join(ROOT, 'manual', 'chapters',
+                           '01-introduction.md')) as f:
+        manual = f.read()
+    part = manual.split('\n### 1.10.1 ', 1)[-1].split('\n#', 1)[0]
     lists = re.findall(r'(?:^- .*\n(?:  .*\n)*)+', part, re.M)
     types, lines = [], {}
     for k, items in enumerate(lists):
@@ -531,7 +532,7 @@ def kind_of(area, types):
 
 
 def ordered(areas, types, lines):
-    """the areas in the order of the README, those it does not name last"""
+    """the areas in the order of the manual, those it does not name last"""
     named = [TOP] + list(lines)
     known = [a for a in named if a in areas]
     return known + sorted(a for a in areas if a not in known)
@@ -542,7 +543,7 @@ def line_of_area(area, lines):
 
 
 def md_inline(line):
-    """a line of the README in reStructuredText: the code in double
+    """a line of the manual in reStructuredText: the code in double
     quotes, the rest escaped"""
     parts = line.split('`')
     return ''.join('``%s``' % p if k % 2 else escape(p)
@@ -640,7 +641,7 @@ def main():
         return
     compounds, members = read_xml()
     areas = headers_of(compounds, members)
-    types, lines = readme_lines()
+    types, lines = layout_lines()
     order = ordered(areas, types, lines)
     # the names of more functions, and the header of the first definition
     # of each macro, which a few headers define alike
@@ -658,10 +659,11 @@ def main():
 
     index = title('API reference')
     index += ('The headers of ADS by area, i.e., by the folder of '
-              '``include/ADS`` that holds them, as the :doc:`layout '
-              '<../generated/user-guide/layout>` of the library describes '
-              'them: each area has its headers, and each header its '
-              'concepts, its classes and its functions. The '
+              '``include/ADS`` that holds them, as section 1.10.1 of the '
+              '`manual <https://dmeoli.github.io/ADS/manual/chapters/'
+              '01-introduction.html#sec-1-10-1>`__ describes them: each '
+              'area has its headers, and each header its concepts, its '
+              'classes and its functions. The '
               ':ref:`index <genindex>` lists all the classes and the '
               'functions, and the same reference, with the same tree under '
               'its Topics and with the lists of all the classes and of all '

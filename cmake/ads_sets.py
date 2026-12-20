@@ -5,7 +5,7 @@
 # Reads cmake/ads_sets.txt, the set of each public header of include/ADS      #
 # (core, base, advanced or interop), checks it against the headers and their  #
 # includes, and writes from it the entry points ADS/core.h, ADS/base.h,       #
-# ADS/advanced.h and ADS/ADS.h and the table of the sets in the README:       #
+# ADS/advanced.h and ADS/ADS.h:                                               #
 #                                                                             #
 #   python3 cmake/ads_sets.py            writes the files that changed        #
 #   python3 cmake/ads_sets.py --check    only tells which are out of date     #
@@ -55,8 +55,6 @@ EXPORTS = { "core" : ( "core" , ) , "base" : ( "base" , "core" ) ,
 ROOT = os.path.dirname( os.path.dirname( os.path.abspath( __file__ ) ) )
 INC = os.path.join( ROOT , "include" )
 
-README_BEGIN = "<!-- sets: written by cmake/ads_sets.py -->"
-README_END = "<!-- end of sets -->"
 
 
 class Sets:
@@ -314,34 +312,6 @@ def entry( sets , s ):
     return "\n".join( out ) + "\n"
 
 
-def readme( sets , text ):
-    """The README with the table of the sets between its markers."""
-    rows = collections.defaultdict( lambda : collections.defaultdict( list ) )
-    for h , s in sets.set.items():
-        folder = os.path.dirname( h )
-        rows[ folder ][ s ].append( os.path.splitext(
-            os.path.basename( h ) )[ 0 ] )
-    count = collections.Counter( sets.set.values() )
-    cols = ( "base" , "advanced" , "core" , "interop" )
-    told = [ f"{count[ s ]} {s}" for s in cols ]
-    out = [ README_BEGIN , "" ,
-            f"{len( sets.set )} headers: " + ", ".join( told[ :-1 ] ) +
-            f" and {told[ -1 ]}." , "" ,
-            "| Folder | " + " | ".join( s.capitalize() for s in cols ) +
-            " |" , "|---" * ( len( cols ) + 1 ) + "|" ]
-    for folder in sorted( rows ):
-        cells = [ ", ".join( f"`{x}`" for x in sorted( rows[ folder ][ s ] ) )
-                  for s in cols ]
-        name = f"`{folder}/`" if folder else "`ADS/`"
-        out.append( f"| {name} | " + " | ".join( cells ) + " |" )
-    out += [ "" , README_END ]
-    i , j = text.find( README_BEGIN ) , text.find( README_END )
-    if ( i < 0 ) or ( j < i ):
-        sys.exit( f"README.md has not the markers {README_BEGIN} and "
-                  f"{README_END}" )
-    return text[ :i ] + "\n".join( out ) + text[ j + len( README_END ): ]
-
-
 def module_errors( sets ):
     """The headers whose names a module of src/ exports, if it is not the
     module of their set."""
@@ -366,9 +336,6 @@ def outputs( sets ):
     out = { os.path.join( INC , ENTRY[ s ] ) : entry( sets , s )
             for s in ENTRY }
     out[ os.path.join( INC , ALL ) ] = entry( sets , "all" )
-    p = os.path.join( ROOT , "README.md" )
-    with open( p , encoding = "utf-8" ) as f:
-        out[ p ] = readme( sets , f.read() )
     return out
 
 

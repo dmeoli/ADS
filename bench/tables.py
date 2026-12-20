@@ -3,10 +3,10 @@
 #                                tables.py                                    #
 #                                                                             #
 # Turns a file of results/ written by bench/run.sh into the Markdown tables   #
-# of the README: one table per benchmark, a row per structure and a column    #
-# per ( case , n ), each cell the time per operation in nanoseconds and,      #
-# in parentheses, its ratio to the first structure of the benchmark (the one  #
-# of the standard library, the one run again as "A/A"). The noise of the      #
+# of results/README.md: one table per benchmark, a row per structure and a    #
+# column per ( case , n ), each cell the time per operation in nanoseconds    #
+# and, in parentheses, its ratio to the first structure of the benchmark (the #
+# one of the standard library, the one run again as "A/A"). The noise of the  #
 # machine is the largest relative difference between that structure and its   #
 # run "A/A". The order of the columns keeps that of the cells of each         #
 # structure, so that the lines of a run with a process per structure give the #

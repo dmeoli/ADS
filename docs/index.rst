@@ -15,7 +15,6 @@ and its pseudocode, is in the `user manual <manual/index.html>`_.
    :caption: Getting started
 
    generated/index
-   generated/getting-started/installation
    generated/getting-started/quick-start
 
 .. toctree::
@@ -23,25 +22,14 @@ and its pseudocode, is in the `user manual <manual/index.html>`_.
    :caption: User guide
 
    User manual <https://dmeoli.github.io/ADS/manual/>
-   generated/user-guide/layout
-   generated/user-guide/book
-   generated/user-guide/beyond
-   generated/user-guide/taocp
-   generated/user-guide/ferragina
-   generated/user-guide/exams
-   generated/user-guide/engineered
-   generated/user-guide/sorting
-   generated/user-guide/parallelism
-   generated/user-guide/contracts
-   generated/user-guide/standard-interface
    generated/user-guide/performance
+   generated/user-guide/libraries
    generated/user-guide/further-reading
 
 .. toctree::
    :maxdepth: 2
    :caption: API reference
 
-   generated/taxonomy
    api/index
    Index of the classes and functions <genindex>
    Doxygen site <https://dmeoli.github.io/ADS/doxygen/>

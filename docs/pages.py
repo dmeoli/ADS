@@ -8,10 +8,9 @@
 # to GitHub, the tables in HTML get the classes of the tables of the theme,   #
 # and the CHANGELOG becomes the release notes. It also writes the main page   #
 # of the Doxygen site into build-docs/mainpage.md, from the head of the       #
-# README; then taxonomy.py draws the graphs of the class taxonomy and their   #
-# page, and apiref.py writes the API reference into docs/api and the Topics   #
-# of the Doxygen site. docs/build.sh runs it after the first run of Doxygen,  #
-# on the headers and the theory pages, and before the second one.             #
+# README; then apiref.py writes the API reference into docs/api and the       #
+# Topics of the Doxygen site. docs/build.sh runs it after the first run of    #
+# Doxygen, on the headers and the theory pages, and before the second one.    #
 ###############################################################################
 
 import os
@@ -19,7 +18,6 @@ import re
 import shutil
 
 import apiref
-import taxonomy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'docs', 'generated')
@@ -31,21 +29,9 @@ TREE = 'https://github.com/dmeoli/ADS/tree/main/'
 # not listed here go to the home page
 PAGES = {
     'Performance': 'user-guide/performance.md',
-    'Layout': 'user-guide/layout.md',
-    'Where each thing comes from': 'user-guide/book.md',
-    'Beyond the book': 'user-guide/beyond.md',
-    'From The Art of Computer Programming': 'user-guide/taocp.md',
-    "From Ferragina's algorithm engineering": 'user-guide/ferragina.md',
-    'The exercises and the exams of the course': 'user-guide/exams.md',
-    'Engineered structures': 'user-guide/engineered.md',
-    'Sorting': 'user-guide/sorting.md',
-    'Parallelism': 'user-guide/parallelism.md',
-    'Design by contract': 'user-guide/contracts.md',
-    'The standard interface': 'user-guide/standard-interface.md',
+    'Getting started': 'getting-started/quick-start.md',
+    'Using ADS with other libraries': 'user-guide/libraries.md',
     'Further reading': 'user-guide/further-reading.md',
-    'Build and test': 'getting-started/installation.md',
-    'Use': 'getting-started/quick-start.md',
-    'C++20 module': 'getting-started/quick-start.md',
     'License': 'project/license.md',
 }
 
@@ -149,7 +135,6 @@ def main():
     write('project/release_notes.md', log.replace('# Changelog',
                                                   '# Release notes', 1))
     mainpage(parts[0])
-    taxonomy.main()
     apiref.main()
 
 

@@ -315,7 +315,9 @@ macro `ADS_TEST` of `test/ADSTest.h`. This header also gives `CHECK( c )`,
 whose failure names its file and line, `CHECK_THROWS( e , E )`, which checks
 that a precondition throws, and `scaled( n , small )`, the size of a case that
 is there for its scale only (the build of the coverage makes it small through
-`ADS_TEST_SMALL`).
+`ADS_TEST_SMALL`). The page `test/README.md` gives, for each section of
+Montresor's book and of the other sources, the header that realizes it and
+the tests that check it.
 
 A test is named after its source, and that of `MinStack` is
 `ods-ex3.14.min-stack`, in `test/ods_lists.cpp`. It runs 4000 random
@@ -388,7 +390,7 @@ list `BENCHES` of the makefile and in the `foreach` of the benchmarks of
 `CMakeLists.txt`, which are kept specular by hand. It also needs a line
 `run` in `bench/run.sh`, without which no campaign measures it, and a row in
 the list `PAIRS` of `bench/summary.py` for each structure of ADS that the
-summary of the README compares with a library. [Appendix
+summary of `results/README.md` compares with a library. [Appendix
 B](B-benchmarks.md#app-B) gives the method by which these programs are
 run.
 
@@ -467,32 +469,53 @@ templates), and the same with `CXXFLAGS="-std=c++20 -O1 -g
 -fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra
 -DADS_TEST_SMALL"`, as the job does; a concurrent structure adds a run under
 ThreadSanitizer. CMake and the makefile define `ADS_SANITIZE_ADDRESS` and
-`ADS_SANITIZE_THREAD` when the options of the compiler turn a sanitizer on
-(the headers test the macros of the build, never those of the compiler, to
-know whether a sanitizer runs), and the
-tests of CMake are then built with `ADS_TEST_SMALL`; under ThreadSanitizer,
-ctest passes the suppressions of `test/tsan.supp`, for the reports whose
-stacks pass through OpenMP, oneTBB, Kokkos, FastFlow or Taskflow, which the
-sanitizer does not instrument and whose synchronization it therefore cannot
-see (`OpenMPLock` adds to the lock of OpenMP a release and an acquire that
-the sanitizer sees); under AddressSanitizer, those of `test/lsan.supp`, for
-the memory that Open MPI, hwloc under it and FastFlow keep until the
-process ends, and the programs of MPI run there without the search of
-leaks, since Open MPI unloads its components first and leaves their leaks
-with no frame that a suppression could name. Also, the files must keep their
-frame: no line may exceed 79 columns, and the boxes must be aligned
-(section 3 of `docs/STYLE.md`). The job `checks` verifies both, the boxes
-of every file by `cmake/boxscan.py` and the width of the lines that the
-commits add by `cmake/columns.py`, which lets pass only the lines that
-cannot be broken (a URL, a row of a table); the same job runs `make check`
-of the manual ([§A.11](A-writing-structure.md#sec-A-11)) and `python3
-bench/zerocost.py --asm --strict`, which fails when the code of a change
-with no observer, or with a static observer that excludes its event,
-differs from that of the plain structure, by g++ or by clang++ at `-O2`
-([§1.13](01-introduction.md#sec-1-13)). Then the documentation must build
-with no warning by `bash docs/build.sh`, which also fails on a comment line
-that ends with a backslash. Section 3 of `docs/STYLE.md` adds the screenshots
-of the pseudocode on both sites, in the light and in the dark theme.
+`ADS_SANITIZE_THREAD` when the options of the compiler turn a sanitizer on (the
+headers test the macros of the build, never those of the compiler, to know
+whether a sanitizer runs), and the tests of CMake are then built with
+`ADS_TEST_SMALL`; under ThreadSanitizer, ctest passes the suppressions of
+`test/tsan.supp`, for the reports whose stacks pass through OpenMP, oneTBB,
+Kokkos, FastFlow or Taskflow, which the sanitizer does not instrument and whose
+synchronization it therefore cannot see (`OpenMPLock` adds to the lock of
+OpenMP a release and an acquire that the sanitizer sees); under
+AddressSanitizer, those of `test/lsan.supp`, for the memory that Open MPI,
+hwloc under it and FastFlow keep until the process ends, and the programs of
+MPI run there without the search of leaks, since Open MPI unloads its
+components first and leaves their leaks with no frame that a suppression could
+name. Also, the files must keep their frame: no line may exceed 79 columns, and
+the boxes must be aligned (section 3 of `docs/STYLE.md`). The job `checks`
+verifies both, the boxes of every file by `cmake/boxscan.py` and the width of
+the lines that the commits add by `cmake/columns.py`, which lets pass only the
+lines that cannot be broken (a URL, a row of a table); the same job runs `make
+check` of the manual ([§A.11](A-writing-structure.md#sec-A-11)) and `python3
+bench/zerocost.py --asm --strict`, which fails when the code of a change with
+no observer, or with a static observer that excludes its event, differs from
+that of the plain structure, by g++ or by clang++ at `-O2`
+([§1.13](01-introduction.md#sec-1-13)). Then the documentation must build with
+no warning by `bash docs/build.sh` (with Doxygen 1.17, after `pip install -r
+docs/requirements.txt`), which writes to `build-docs/html` the site of Sphinx,
+whose pages come from the README and the CHANGELOG and whose API reference
+Breathe builds from the comments of the headers, and the Doxygen site in its
+folder `doxygen`; the build also fails on a comment line that ends with a
+backslash. Section 3 of `docs/STYLE.md` adds the screenshots of the pseudocode
+on both sites, in the light and in the dark theme.
+
+The code is written in the style of the repository code-style
+(<https://github.com/dmeoli/code-style>), and so is the C++ of the blocks
+`\code` of the comments and of the theory pages. This style is the
+`.clang-format` of that repository (of which the one at the root of ADS is a
+copy, so that clang-format and the IDEs find it) together with what its
+`format.py` adds, for lack of an option of clang-format (e.g., `return( x );`
+and a space before each comma). On a pull request, the continuous integration
+checks the lines that the request changes and posts as suggestions the changes
+that put them in the style; on each push, it checks all the files in full. With
+that repository cloned in `~/code-style`, the command
+
+```sh
+~/code-style/code-format --since origin/main FILE...
+```
+
+does the same before a commit (clang-format 22 is needed, e.g., `pip install
+clang-format==22.1.5`).
 
 ## A.11 The pages of this manual {#sec-A-11}
 
