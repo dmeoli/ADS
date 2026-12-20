@@ -149,8 +149,7 @@ class DaryHeap
 
  /// the second best item as `secondTop()` gives it: a pointer to the stored
  /// item, a copy with its key raised by the offset when the keys shift
- using Second = std::conditional_t< shifts , std::optional< T > ,
-				    const T * >;
+ using Second = std::conditional_t< shifts , std::optional< T > , const T * >;
 
  /// the type of the offset of the keys (an empty type without a shift)
  using Offset = typename Off::type;

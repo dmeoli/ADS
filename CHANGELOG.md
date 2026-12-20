@@ -1796,9 +1796,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `DaryHeap::secondTop()` returns the new member type `Second`, so that its
-  definition out of the class matches its declaration also for MSVC 14.44
-  (Visual Studio 2022), which rejected the spelled-out conditional type
+- the library and its tests build with MSVC 14.44 (Visual Studio 2022):
+  `DaryHeap::secondTop()` returns the new member type `Second`, so that its
+  definition out of the class matches its declaration; the deleted
+  functions that leave the free functions of the customization points of
+  the priority queues and of the capabilities to argument-dependent lookup
+  are templates, since that compiler did not look for the free ones past a
+  plain function of the same name (and `PriorityQueue` refused a queue of
+  another library); the test `parallel-packed-memory-array` runs its two
+  arrays by a function template instead of a template lambda, on which the
+  compiler crashed
 - `bench/summary.py` summarizes a file of results cut before its end (e.g.,
   by the timeout of the campaign), saying that it has no load at the end,
   instead of stopping on the missing line of its header

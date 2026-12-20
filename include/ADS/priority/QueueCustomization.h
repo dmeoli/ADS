@@ -100,9 +100,15 @@ using queue_item_t = typename detail::queue_item< Q >::type;
 namespace detail
 {
 
-void queue_min( void ) = delete;  // the free ones, only by ADL
+// the free ones, only by ADL (templates, since some compilers do not look
+// for them by ADL past a plain function of the same name)
+template< class = void >
+void queue_min( void ) = delete;
+template< class = void >
 void queue_deleteMin( void ) = delete;
+template< class = void >
 void queue_insert( void ) = delete;
+template< class = void >
 void queue_decrease( void ) = delete;
 
 template< class Q >
