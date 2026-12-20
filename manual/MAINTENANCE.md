@@ -11,8 +11,8 @@ A manual for ADS, the header-only C++20 library of algorithms and data
 structures, written area by area (the plan is in `OUTLINE.md`). Single
 source = Markdown under `manual/chapters/`, built to **both** a PDF
 (Pandoc + LaTeX) and a web site (MkDocs Material), with the same
-pipeline and the same conventions as the user manual of SMS++, so that
-the two read as one family.
+pipeline and the same conventions as the other manuals of its family, so
+that they read as one.
 
 ---
 
@@ -144,7 +144,7 @@ make check     # extracts, bibliography, map of chapter 1, numbering and
 PDF acceptance check: zero `Overfull \hbox` and zero undefined
 references. `pandoc.yaml` lists the input files in reading order: keep it
 in sync with the `nav` of `mkdocs.yml` and the table of contents of
-`index.md`. `build/preamble.tex` differs from that of SMS++ in three points:
+`index.md`. `build/preamble.tex` differs from the common one in three points:
 figures keep their natural size, since the TikZ figures are drawn at it;
 figure captions have no LaTeX label, since they carry their hand-written
 number; and code blocks are framed by a breakable `tcolorbox`, since the
