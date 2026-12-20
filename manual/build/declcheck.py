@@ -818,7 +818,8 @@ def main():
         tests[os.path.basename(chapter)] = files.split(',')
 
     inc = os.path.abspath(a.include)
-    files = a.files or sorted(
+    files = [f if os.path.exists(f) else os.path.join(a.chapters, f)
+             for f in a.files] or sorted(
         os.path.join(a.chapters, f) for f in os.listdir(a.chapters)
         if f.endswith('.md'))
     nerr = 0

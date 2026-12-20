@@ -147,6 +147,10 @@ class DaryHeap
  /// with its key raised by the offset when the keys shift
  using Read = std::conditional_t< shifts , T , const T & >;
 
+ /// the second best item as `secondTop()` gives it: a pointer to the stored
+ /// item, a copy with its key raised by the offset when the keys shift
+ using Second = std::conditional_t< shifts , std::optional< T > , const T * >;
+
  /// the type of the offset of the keys (an empty type without a shift)
  using Offset = typename Off::type;
 
@@ -240,8 +244,7 @@ class DaryHeap
  /// there are fewer than two items, in \f$ O( D ) \f$ time (exercise 10.9
  /// of Morin's book); a pointer to it, or a copy of it with its key raised
  /// by the offset when the keys shift
- [[nodiscard]] std::conditional_t< shifts , std::optional< T > , const T * >
- secondTop( void ) const;
+ [[nodiscard]] Second secondTop( void ) const;
 
  /// the \f$ k \f$ best items in order, or all of them if fewer, in
  /// \f$ O( k D \log k ) \f$ time (exercise 10.10 of Morin's book)
