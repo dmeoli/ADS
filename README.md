@@ -221,6 +221,23 @@ same ground are
   CittàStudi, 1997, for the specification of the abstract data types and their
   realization in C++.
 
+## Citing
+
+A work that uses ADS may cite it by the metadata of
+[`CITATION.cff`](CITATION.cff) (on GitHub, "Cite this repository" gives them as
+APA and BibTeX), i.e.,
+
+```bibtex
+@software{ADS,
+  author  = {Meoli, Donato},
+  title   = {{ADS}: Algorithms and Data Structures, and Advanced ones},
+  url     = {https://github.com/dmeoli/ADS},
+  license = {BSL-1.0},
+  version = {0.1.0},
+  year    = {2026}
+}
+```
+
 ## License
 
 This software is released under the [Boost Software License, version

@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use ADS in your work, please cite it as below."
+type: software
+title: "ADS: Algorithms and Data Structures, and Advanced ones"
+abstract: >-
+  A header-only C++20 library of algorithms and data structures: those of
+  the textbook of A. Montresor, of Knuth's The Art of Computer Programming
+  and of Ferragina's Pearls of Algorithm Engineering, and engineered,
+  concurrent and parallel structures that report their changes as typed
+  modifications.
+authors:
+  - family-names: Meoli
+    given-names: Donato
+    affiliation: "Università di Pisa"
+    orcid: "https://orcid.org/0009-0001-2500-2606"
+version: 0.1.0
+date-released: 2026-11-18
+license: BSL-1.0
+repository-code: "https://github.com/dmeoli/ADS"
+url: "https://dmeoli.github.io/ADS/"
+keywords:
+  - algorithms
+  - data structures
+  - algorithm engineering
+  - C++20

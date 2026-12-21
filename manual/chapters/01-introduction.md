@@ -1983,6 +1983,10 @@ since the library is made of templates, which an importer still instantiates
 and compiles, while the memory of the compiler grows, since the importer loads
 the module of the whole library.
 
+A work that uses ADS may cite it by the metadata of `CITATION.cff`, at the
+root of the repository (since 0.2.0), which give its title, its author, its
+version and its license.
+
 ## 1.11 How this manual is organized {#sec-1-11}
 
 In this manual we follow the order in which a course on data structures and

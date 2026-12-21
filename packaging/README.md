@@ -45,7 +45,9 @@ which is filled once the tarball exists, as follows.
    Central Registry keeps the `MODULE.bazel` of the tarball, and `bump.sh`
    refuses one of another version; CMake takes the version from the tag,
    and from `MODULE.bazel` where there is none [see
-   `cmake/DeriveVersion.cmake`]), and the commit is tagged `vX.Y.Z` and
+   `cmake/DeriveVersion.cmake`]), the `version` and the `date-released` of
+   `CITATION.cff` and the `version` of the BibTeX entry of the README become
+   `X.Y.Z` and the date, and the commit is tagged `vX.Y.Z` and
    pushed; the workflow
    `release.yml` publishes the release, with the notes taken from that
    section, and attaches `ADS-X.Y.Z.tar.gz` and `ADS-X.Y.Z.tar.gz.sha256`.

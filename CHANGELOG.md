@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `CITATION.cff`, the metadata by which a work cites ADS (its title, its
+  author, its version and its license), from which GitHub gives the entry in
+  APA and BibTeX, and the section Citing of the README with the BibTeX
+  entry; the steps of a release in `packaging/README.md` move its version
+  with the tag, and section 1.10 of the manual says so
 - `RecordWriter::emplace()`: a record of the buffer whose bytes are all 0,
   padding included, that the caller fills in place, so that the padding of a
   record goes to the file as 0 instead of the bytes that `push()` copies from
