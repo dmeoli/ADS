@@ -45,46 +45,60 @@ two runs of the same code differ by 2.1% at the 90th percentile of the cells.
 benchmarks, the tables of all the structures and the conditions of the machine,
 and appendix B of the manual describes the programs.
 
-| benchmark | ADS | std | strongest other | median | range |
-|---|---|--:|---|--:|--:|
-| sort uint32 | `ADS::sort` | 40 | vqsort | 2.41 | 0.97 to 42 |
-| sort string | `ADS::sort` | 7.51 | ska_sort | 2.34 | 1.17 to 2.84 |
-| hash maps | `ADS::FlatHashTable` | 4.37 | unordered_dense | 1.00 | 0.07 to 2.03 |
-| ordered | `ADS::BTreeMap` | 10 | Abseil | 2.45 | 0.97 to 7.17 |
-| array search | `ADS::SPlusTree` | 6.30 | Khuong-Morin | 2.41 | 1.76 to 3.23 |
-| select | `ADS::nthElement` | 6.34 | miniselect | 1.51 | 0.69 to 6.92 |
-| multiway merge | `ADS::multiwayMerge` | 2.39 | tlx | 1.72 | 0.96 to 2.03 |
-| intersection | `ADS::intersect` | 9.24 | Lemire | 1.21 | 0.80 to 2.28 |
-| filters | `ADS::CuckooFilter 8` | | fastfilter | 1.89 | 1.28 to 3.35 |
-| perfect hashing | `ADS::MinimalPerfectHash` | | PTHash | 1.38 | 1.31 to 1.45 |
-| boolset | `ADS::BoolSet` | | Roaring | 1.99 | 1.59 to 14 |
-| suffix array | `ADS::suffixArray` | | libsais | 1.21 | 0.86 to 12 |
-| edit distance | `ADS::levenshtein` | | rapidfuzz | 1.63 | 0.97 to 141 |
-| hull | `ADS::convexHull` | | CGAL | 4.56 | 2.93 to 8.44 |
-| dijkstra | `StaticGraph`, `IndexedDaryHeap<4>` | 2.79 | Boost | 1.51 | 0.99 to 1.93 |
-| memory | `ADS::ObjectPool` | 8.92 | Boost | 1.68 | 1.16 to 11 |
-| bignum | `ADS::BigInteger` | | GMP | 1.00 | 0.79 to 1.12 |
-| gemm | `ADS::gemm` | | OpenBLAS | 1.00 | 1.00 to 1.01 |
-| bwt | `ADS::bwt` | | libsais | 0.85 | 0.72 to 0.87 |
-| dac | `ADS::DirectAccessCodes` | | sdsl | 0.52 | 0.47 to 0.56 |
-| mpsc | `ADS::MPSCInbox` | | moodycamel | 0.34 | 0.30 to 0.38 |
-| lz | `ADS::lzssParseHashed` | | LZ4 | 0.07 | 0.06 to 0.10 |
+The column after each range is the verdict against the noise $b$ = 2.1%: + when
+ADS is faster in every cell (the range lies above $1 + b$), − when it is slower
+in every cell (below $1 / ( 1 + b )$), ≈ when the median lies between the two,
+and ± otherwise, usually when ADS is faster in some cells and slower in others.
+Over all the 879 comparisons of the campaign (each structure of ADS against
+each library of its benchmark), there are 402 +, 50 −, 170 ≈ and 257 ±.
+
+| benchmark | ADS | std: median | range | | strongest other | median | range | |
+|---|---|--:|--:|:-:|---|--:|--:|:-:|
+| sort uint32 | `ADS::sort` | 40 | 8.78 to 114 | + | vqsort | 2.41 | 0.97 to 42 | ± |
+| sort double | `ADS::sort` | 28 | 14 to 73 | + | scandum | 3.20 | 0.95 to 4.87 | ± |
+| sort string | `ADS::sort` | 7.51 | 5.00 to 9.76 | + | ska_sort | 2.34 | 1.17 to 2.84 | + |
+| hash maps | `ADS::FlatHashTable` | 4.37 | 1.69 to 22 | + | unordered_dense | 1.00 | 0.07 to 2.03 | ≈ |
+| ordered | `ADS::BTreeMap` | 10 | 3.09 to 77 | + | Abseil | 2.45 | 0.97 to 7.17 | ± |
+| array search | `ADS::SPlusTree` | 6.30 | 3.61 to 9.47 | + | Khuong-Morin | 2.41 | 1.76 to 3.23 | + |
+| select | `ADS::nthElement` | 6.34 | 1.17 to 14 | + | miniselect | 1.51 | 0.69 to 6.92 | ± |
+| multiway merge | `ADS::multiwayMerge` | 2.39 | 1.87 to 3.30 | + | tlx | 1.72 | 0.96 to 2.03 | ± |
+| intersection | `ADS::intersect` | 9.24 | 2.26 to 68 | + | Lemire | 1.21 | 0.80 to 2.28 | ± |
+| fingerprints | `ADS::rowFingerprint` | 5.55 | 3.18 to 8.41 | + | Boost | 7.01 | 1.89 to 9.87 | + |
+| discrete | `ADS::AliasTable` | 12 | 6.78 to 17 | + | Boost | 1.97 | 1.87 to 2.05 | + |
+| generators | `ADS::Xoshiro256` | 2.23 | 2.16 to 2.30 | + | PCG | 1.18 | 1.14 to 1.22 | + |
+| filters | `ADS::CuckooFilter 8` |  |  |  | fastfilter | 1.89 | 1.28 to 3.35 | + |
+| perfect hashing | `ADS::MinimalPerfectHash` |  |  |  | PTHash | 1.38 | 1.31 to 1.45 | + |
+| boolset | `ADS::BoolSet` |  |  |  | Roaring | 1.99 | 1.59 to 14 | + |
+| suffix array | `ADS::suffixArray` |  |  |  | libsais | 1.21 | 0.86 to 12 | ± |
+| edit distance | `ADS::levenshtein` |  |  |  | rapidfuzz | 1.63 | 0.97 to 141 | ± |
+| lcs | `ADS::lcsLength` |  |  |  | rapidfuzz | 1.30 | 1.12 to 1.39 | + |
+| hull | `ADS::convexHull` |  |  |  | CGAL | 4.56 | 2.93 to 8.44 | + |
+| dijkstra | `StaticGraph, IndexedDaryHeap<4>` | 2.79 | 1.25 to 4.73 | + | Boost | 1.51 | 0.99 to 1.93 | ± |
+| memory | `ADS::ObjectPool` | 8.92 | 3.62 to 14 | + | Boost | 1.68 | 1.16 to 11 | + |
+| bignum | `ADS::BigInteger` |  |  |  | GMP | 1.00 | 0.79 to 1.12 | ≈ |
+| gemm | `ADS::gemm` |  |  |  | OpenBLAS | 1.00 | 1.00 to 1.01 | ≈ |
+| bwt | `ADS::bwt` |  |  |  | libsais | 0.85 | 0.72 to 0.87 | − |
+| dac | `ADS::DirectAccessCodes` |  |  |  | sdsl | 0.52 | 0.47 to 0.56 | − |
+| mpsc | `ADS::MPSCInbox` |  |  |  | moodycamel | 0.34 | 0.30 to 0.38 | − |
+| lz | `ADS::lzssParseHashed` |  |  |  | LZ4 | 0.07 | 0.06 to 0.10 | − |
 
 `ADS::sort()` is faster than `std::sort` in all the cells, by 5.9 to 40 times
 in the median of each type of key, and faster than the strongest of the other
 libraries in the median of each type, by 1.1 to 3.2 times (although these tie
 or win on some cells). The B-tree, the S+-tree, the selection, the multiway
 merge, the filters, `BoolSet` and the edit distances are ahead of the best
-library of their field by 1.5 to 2.5 times in the median, and the convex hull
-is 4.6 times faster than that of CGAL, while `BigInteger` and `gemm()` tie GMP
-and OpenBLAS, on which they run. It is fair to remark, however, that ADS loses
-where the other libraries have kernels engineered for one task: LZ4 parses and
-decodes 12 to 14 times faster than the LZSS of ADS, the queue of moodycamel is
-2.9 times faster than `MPSCInbox`, sdsl accesses its direct access codes 1.9
-times faster, and libsais builds the BWT 1.2 times faster. On 8 threads, the
-parallel sorts are 1.8 to 4.6 times faster than those of oneTBB,
-`std::execution` and the parallel mode of libstdc++ in the median, on a par
-with IPS4o on 64-bit integers and 1.1 times slower than it on strings.
+library of their field by 1.5 to 2.5 times in the median, the fingerprints of
+rows and the alias table are faster than Boost in every cell, by 7 and 2 times
+in the median, and the convex hull is 4.6 times faster than that of CGAL, while
+`BigInteger` and `gemm()` tie GMP and OpenBLAS, on which they run. It is fair
+to remark, however, that ADS loses where the other libraries have kernels
+engineered for one task: LZ4 parses and decodes 12 to 14 times faster than the
+LZSS of ADS, the queue of moodycamel is 2.9 times faster than `MPSCInbox`, sdsl
+accesses its direct access codes 1.9 times faster, and libsais builds the BWT
+1.2 times faster. On 8 threads, the parallel sorts are 1.8 to 4.6 times faster
+than those of oneTBB, `std::execution` and the parallel mode of libstdc++ in
+the median, on a par with IPS4o on 64-bit integers and 1.1 times slower than it
+on strings.
 
 ## Getting started
 
