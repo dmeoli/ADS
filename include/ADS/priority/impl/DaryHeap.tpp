@@ -145,8 +145,7 @@ T DaryHeap< T , Better , D , BottomUp , A , Sh >::erase( std::size_t i )
 
 template< class T , class Better , unsigned D , bool BottomUp , class A ,
 	  class Sh >
-std::conditional_t< DaryHeap< T , Better , D , BottomUp , A , Sh >::shifts ,
-		    std::optional< T > , const T * >
+typename DaryHeap< T , Better , D , BottomUp , A , Sh >::Second
 DaryHeap< T , Better , D , BottomUp , A , Sh >::secondTop( void ) const
 {
  const std::size_t n = f_A.size();

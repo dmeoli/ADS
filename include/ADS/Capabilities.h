@@ -374,8 +374,13 @@ inline constexpr detail::Query query{};
 namespace detail
 {
 
-void reserve( void ) = delete;  // the free ones, only by ADL
+// the free ones, only by ADL (templates, since some compilers do not look
+// for them by ADL past a plain function of the same name)
+template< class = void >
+void reserve( void ) = delete;
+template< class = void >
 void prefetch( void ) = delete;
+template< class = void >
 void insert_bulk( void ) = delete;
 
 struct Reserve

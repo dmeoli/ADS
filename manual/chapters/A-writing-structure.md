@@ -450,17 +450,18 @@ is after the change, not the steps by which the change was made.
 
 ## A.10 The checks before pushing {#sec-A-10}
 
-The workflow `.github/workflows/ci.yml` builds all the programs and runs
-all the tests with g++ and clang++ on Linux, macOS and Windows (and with
-MSVC by CMake only), by CMake and by the makefile, with and without the
-backends of GMP and of a CBLAS. Its job `sanitizers` runs all the tests
-under AddressSanitizer and UndefinedBehaviorSanitizer (`make test` with
-`-fsanitize=address,undefined` and `ADS_TEST_SMALL`). Other jobs run the
-concurrent structures under ThreadSanitizer (`threads`), measure the
-coverage, build the module by CMake and by the makefile, run the programs
-of MPI on 1 to 4 processes, and build the executors and the backends that
-are optional (`executors`, `backends`); on a pull request, the
-action of `code-style` also checks the formatting of the lines changed.
+The workflow `.github/workflows/ci.yml` builds all the programs and runs all
+the tests with g++ and clang++ on Linux, macOS and Windows (and with MSVC by
+CMake only, the versions of Visual Studio 2026 and 2022), by CMake and by the
+makefile, with and without the backends of GMP and of a CBLAS. Its job
+`sanitizers` runs all the tests under AddressSanitizer and
+UndefinedBehaviorSanitizer (`make test` with `-fsanitize=address,undefined` and
+`ADS_TEST_SMALL`). Other jobs run the concurrent structures under
+ThreadSanitizer (`threads`), measure the coverage, build the module by CMake
+and by the makefile, run the programs of MPI on 1 to 4 processes, and build the
+executors and the backends that are optional (`executors`, `backends`); on a
+pull request, the action of `code-style` also checks the formatting of the
+lines changed.
 
 A push is expected to leave the workflow green, and usually the cheapest way to
 ensure this is to run its steps first. These are `make -j4 test` with g++ and

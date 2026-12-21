@@ -265,6 +265,9 @@ jobs:
           - { os: macos-latest , compiler: clang++ , cxx: clang++ }
           - { os: macos-latest , compiler: g++ , cxx: g++-15 }
           - { os: windows-latest , compiler: msvc }
+          # the MSVC 14.4x of Visual Studio 2022, which still rejects some
+          # definitions out of the class that that of 2026 accepts
+          - { os: windows-2022 , compiler: msvc }
           - { os: windows-latest , compiler: g++ , cxx: g++ ,
               msystem: UCRT64 , cc: gcc }
           # without its CBLAS, since the OpenBLAS of CLANG64 overwrites the

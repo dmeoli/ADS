@@ -1531,7 +1531,8 @@ has its parentheses, and the code is formatted by the rules of the repository
 of items of the structure at hand.
 
 We test the library with GCC and Clang on Linux, macOS and Windows, and with
-MSVC on Windows. Besides `ADS/Portable.h`, the few dependencies on the
+MSVC on Windows (that of Visual Studio 2026 and, since 0.2.0, that of Visual
+Studio 2022). Besides `ADS/Portable.h`, the few dependencies on the
 platform are optional backends, each used only when it is found, i.e., GMP
 for the integers of any length, a CBLAS for the products of matrices, the
 headers of Boost for the four structures that delegate to it where it is

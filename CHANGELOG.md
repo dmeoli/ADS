@@ -1146,6 +1146,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the workflow CI also builds and tests the library with the MSVC of Visual
+  Studio 2022 (the runner `windows-2022`), besides that of 2026
 - the README is short: what ADS is, a selection of the benchmarks against
   the standard library and the other libraries, how to install and use it,
   the libraries it works with, the documentation, the references and the
@@ -1159,6 +1161,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cmake/ads_sets.py` no longer writes a table of the sets into the README
   (Table 1.5 of the manual gives the set of each header), and
   `docs/apiref.py` takes the areas of the API reference from section 1.10.1
+  of the manual
 - the cells of `BucketQueue` lie in blocks of 2^16 instead of one vector:
   the first block grows as a vector up to that size and the others are
   allocated whole, so that a growth past the first block copies no cell and
@@ -1795,6 +1798,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the library and its tests build with MSVC 14.44 (Visual Studio 2022):
+  `DaryHeap::secondTop()` returns the new member type `Second`, so that its
+  definition out of the class matches its declaration; the deleted
+  functions that leave the free functions of the customization points of
+  the priority queues and of the capabilities to argument-dependent lookup
+  are templates, since that compiler did not look for the free ones past a
+  plain function of the same name (and `PriorityQueue` refused a queue of
+  another library); the test `parallel-packed-memory-array` runs its two
+  arrays by a function template instead of a template lambda, on which the
+  compiler crashed
 - `bench/summary.py` summarizes a file of results cut before its end (e.g.,
   by the timeout of the campaign), saying that it has no load at the end,
   instead of stopping on the missing line of its header
