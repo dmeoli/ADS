@@ -34,17 +34,17 @@ and it runs on them where they are found.
 
 The table below compares a selection of the engineered structures of ADS with
 the standard library (libstdc++) and with the strongest of the other libraries
-of each benchmark, i.e., the one of the smallest median time (its name links
-to its sources). A ratio is the
-time of the other library divided by that of ADS (above 1 when ADS is faster),
-and the median and the range are taken over the cases and the sizes of the
-benchmark. All the numbers come from one campaign on an AMD EPYC 9654 with g++
-13.3 at `-O3 -march=native`, each structure in a separate process pinned to a
-core that no other program used meanwhile, and each cell the median of 11 runs;
-two runs of the same code differ by 2.1% at the 90th percentile of the cells.
-[`results/README.md`](results/README.md) gives the summary of all the 83
-benchmarks, the tables of all the structures and the conditions of the machine,
-and appendix B of the manual describes the programs.
+of each benchmark, i.e., the one of the smallest median time (its name links to
+its sources). A ratio is the time of the other library divided by that of ADS
+(above 1 when ADS is faster), and the median and the range are taken over the
+cases and the sizes of the benchmark. All the numbers come from one campaign on
+an AMD EPYC 9654 with g++ 13.3 at `-O3 -march=native`, each structure in a
+separate process pinned to a core that no other program used meanwhile, and
+each cell the median of 11 runs; two runs of the same code differ by 2.1% at
+the 90th percentile of the cells. [`results/README.md`](results/README.md)
+gives the summary of all the 83 benchmarks, the tables of all the structures
+and the conditions of the machine, and appendix B of the manual describes the
+programs.
 
 The column after each range is the verdict against the noise $b$ = 2.1%: + when
 ADS is faster in every cell (the range lies above $1 + b$), − when it is slower
