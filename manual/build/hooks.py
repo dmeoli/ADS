@@ -15,9 +15,10 @@
 # of the repository; when more paths end with it, the one in the folder of    #
 # the area of the chapter wins, else the table AMBIGUOUS decides.             #
 # Also (iii) each figure, written once as ![caption](../figures/x.svg){...},  #
-# appears twice, as x.svg#only-light and as x-dark.svg#only-dark, which the  #
-# theme shows on its light and on its dark scheme; x-dark.svg is written by  #
-# svg-dark.py, from x.svg, before the site is built.                         #
+# appears twice, as x.svg#only-light and as x-dark.svg#only-dark, which the   #
+# theme shows on its light and on its dark scheme, after an empty span that   #
+# carries its id, so that a link to it scrolls there on both schemes;         #
+# x-dark.svg is written by svg-dark.py, from x.svg, before the site is built. #
 # --------------------------------------------------------------------------- #
 
 import os
@@ -53,12 +54,22 @@ FIGURE = re.compile(r'(!\[((?:[^\[\]]|\[[^\[\]]*\])*)\]'
                     r'\(([^()\s#]*figures/[^()\s#]+)\.svg\))(\{[^}]*\})?')
 
 
+def figure(m):
+    """a figure as its id, then its two variants, for the light and for the
+    dark scheme, each with the other attributes"""
+    attrs = (m[4] or '{}')[1:-1].split()
+    ids = [a[1:] for a in attrs if a.startswith('#')]
+    rest = ' '.join(a for a in attrs if not a.startswith('#'))
+    rest = '{' + rest + '}' if rest else ''
+    span = f'<span id="{ids[0]}"></span>' if ids else ''
+    return (f'{span}![{m[2]}]({m[3]}.svg#only-light){rest}'
+            f'![{m[2]}]({m[3]}-dark.svg#only-dark){rest}')
+
+
 def figures(markdown):
-    """each figure of a page as its two variants, for the light and for the
-    dark scheme"""
-    return FIGURE.sub(lambda m: f'![{m[2]}]({m[3]}.svg#only-light)'
-                      f'{m[4] or ""}![{m[2]}]({m[3]}-dark.svg#only-dark)',
-                      markdown)
+    """each figure of a page as its id and its two variants"""
+    return FIGURE.sub(figure, markdown)
+
 
 _tracked = None
 

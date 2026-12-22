@@ -1,15 +1,18 @@
 // Show the caption of each figure on the site. A figure of the Markdown is
 // `![Figure N.M. caption](../figures/x.svg){#fig-N-M}`: Pandoc makes it a
 // LaTeX figure with that caption, while MkDocs leaves the caption only in
-// the alt text of the image. Here each image whose id starts with "fig-" is
-// wrapped in a <figure> with the alt text as its <figcaption>, before
-// katex-init.js (loaded after this file) typesets the math in it. The image
-// is that of the light scheme, followed by the one of the dark scheme
-// [see hooks.py], each in the link of the lightbox: both go in the figure.
+// the alt text of the image. On the site the id goes to an empty span,
+// followed by the image of the light scheme and by that of the dark one
+// [see hooks.py], each in the link of the lightbox: here the two go in a
+// <figure>, which takes the id, with the alt text as its <figcaption>,
+// before katex-init.js (loaded after this file) typesets the math in it.
 document$.subscribe(() => {
-  document.querySelectorAll('img[id^="fig-"]').forEach((img) => {
-    if (img.closest("figure")) return;
+  document.querySelectorAll('span[id^="fig-"]').forEach((span) => {
+    const box = span.nextElementSibling;
+    const img = box && (box.matches("img") ? box : box.querySelector("img"));
+    if (!img) return;
     const fig = document.createElement("figure");
+    fig.id = span.id;
     const cap = document.createElement("figcaption");
     // the text of the alt, with \textit{x} out of the math set as x in
     // italics, as LaTeX sets it in the PDF
@@ -26,9 +29,8 @@ document$.subscribe(() => {
         }
       });
     });
-    const box = img.closest("a.glightbox") || img;
     const dark = box.nextElementSibling;
-    box.parentNode.insertBefore(fig, box);
+    span.replaceWith(fig);
     fig.appendChild(box);
     if (dark && (dark.matches('img[src$="#only-dark"]') ||
                  dark.querySelector('img[src$="#only-dark"]'))) {
