@@ -159,3 +159,9 @@ html { font-size: 125%; }
    code-break.js) set ragged right, as its long paths would open wide gaps
    in a justified line */
 .md-typeset p.source-line { text-align: left; }
+
+/* the lightbox shows a figure on the page of the dark theme, not on the
+   white of glightbox */
+[data-md-color-scheme="slate"] .gslide-image img {
+  background: var(--md-default-bg-color);
+}
