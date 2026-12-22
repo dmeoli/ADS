@@ -1,6 +1,6 @@
 % Source for the figure of exercise 4.15 of Morin (sec. 7.9): a skip list of
 % the keys 1 to 4 with 1, 3, 1, 2 levels and the binary tree of its pairs
-% (node, level): the links that enter a node below its top level (faint) are
+% (node, level): the links that enter a node below its top level (dashed) are
 % dropped, the down links and the other links make the tree. Build: make
 % figures (in ../build).
 \documentclass[border=4pt]{standalone}
@@ -15,7 +15,7 @@
   lvl-touched/.style={node-touched,minimum width=7mm,minimum height=5.4mm},
   lvl-added/.style={node-added,minimum width=7mm,minimum height=5.4mm},
   ptr-touched/.style={edge-touched,->},
-  ptr-faint/.style={edge,->},
+  ptr-dashed/.style={edge,->,dash pattern=on 3pt off 2pt},
   wd/.style={index,font=\footnotesize\ttfamily,fill=white,inner sep=0.6pt}}
 \begin{document}
 \begin{tikzpicture}[ads]
@@ -39,12 +39,12 @@
   \node[index,anchor=east] at (-6.0mm,16.0mm) {2};
   \node[nullptr] (anil0) at (59.5mm,0.0mm) {nil};
   \draw[ptr] (ahl0.east) -- (a1l0.west);
-  \draw[ptr-faint] (a1l0.east) -- (a2l0.west);
+  \draw[ptr-dashed] (a1l0.east) -- (a2l0.west);
   \draw[ptr] (a2l0.east) -- (a3l0.west);
-  \draw[ptr-faint] (a3l0.east) -- (a4l0.west);
+  \draw[ptr-dashed] (a3l0.east) -- (a4l0.west);
   \draw[ptr] (a4l0.east) -- (anil0.west);
   \node[nullptr] (anil1) at (59.5mm,8.0mm) {nil};
-  \draw[ptr-faint] (ahl1.east) -- (a2l1.west);
+  \draw[ptr-dashed] (ahl1.east) -- (a2l1.west);
   \draw[ptr] (a2l1.east) -- (a4l1.west);
   \draw[ptr] (a4l1.east) -- (anil1.west);
   \node[nullptr] (anil2) at (59.5mm,16.0mm) {nil};
