@@ -181,9 +181,10 @@ first column through the dashes of its separator row.
    a paragraph of its own (see section 2).
 4. Commit the `.tex`, the `.pdf` and the `.svg`.
 
-On the dark theme of the site, `build/extra.css` puts each image of
-`figures/` on a light card, so that a figure needs no colors of its own for
-that theme.
+On the dark theme of the site, `build/extra.css` puts each figure on a white
+rounded card: a figure is drawn dark on a transparent ground, as for the PDF,
+and is never recolored for that theme, while the light theme shows it as
+it is.
 
 ---
 
