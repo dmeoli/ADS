@@ -173,9 +173,9 @@ first column through the dashes of its separator row.
    first color of its triad (`added`, `node-added`, `vertex-added`), the
    rest in golden tints of the primary (`cell`, `node`, `vertex`, `edge`,
    and `free` for a free place, the only shape with a hairline of ink, so
-   that an empty place shows on the white page); no outlines, gradients or shadows, and no
-   color outside the palette. The Makefile finds lamalunga in
-   `~/GDrive/lamalunga` (variable `LAMALUNGA`).
+   that an empty place shows on the white page); no other outlines, no
+   gradients or shadows, and no color outside the palette. The Makefile
+   finds lamalunga in `~/GDrive/lamalunga` (variable `LAMALUNGA`).
 2. `make figures` writes the `.pdf` and the `.svg`.
 3. Reference it as `![Figure N.M. caption](../figures/<name>.svg){#fig-N-M}`,
    a paragraph of its own (see section 2).
