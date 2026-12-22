@@ -184,7 +184,8 @@ first column through the dashes of its separator row.
 Figures are drawn dark on a transparent page; the build derives the
 dark-theme variant with `build/svg-dark.py` (never recolor by hand, no
 `currentColor`), and the site shows the variant of the theme; a click opens
-the figure enlarged (glightbox). The variant, `figures/<name>-dark.svg`, is
+the figure enlarged (glightbox), with a menu to zoom it
+(`build/figure-zoom.js`). The variant, `figures/<name>-dark.svg`, is
 written by `make dark` (and by `make html` and `make serve`) and is not
 committed; `build/hooks.py` puts both variants in the page.
 
