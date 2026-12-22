@@ -282,7 +282,7 @@ perhaps the majority (e.g., the counters, the terms of a small fraction, the
 quotients of a gcd), and for them an operation costs a few instructions instead
 of a call to the allocator.
 
-![Figure 17.2. Fields of `detail::Limbs` in a `BigInteger` of two digits, whose pointer $p$ addresses the places in the object, and of one of three digits, whose digits are in a block of the heap of capacity 4; the places in the object are then unused (faintest tint).](../figures/numeric-limbs.svg){#fig-17-2}
+![Figure 17.2. Fields of `detail::Limbs` in a `BigInteger` of two digits, whose pointer $p$ addresses the places in the object, and of one of three digits, whose digits are in a block of the heap of capacity 4; the places in the object are then unused (outlined).](../figures/numeric-limbs.svg){#fig-17-2}
 
 **Sum and difference.** On the magnitudes, the sum and the difference are
 Algorithms 4.3.1A and 4.3.1S of [Knuth
@@ -1490,7 +1490,7 @@ small (there is none on the rows of equal length of a stencil). Also, a
 window of $\sigma \ll m$ rows (256 by default) keeps the rows near their
 place, and hence the reads of $x$ and the writes of $y$ near each other.
 
-![Figure 17.6. A matrix of 8 rows of lengths 2, 5, 1, 3, 3, 1, 4, 2 in SELL-4-8: the rows, sorted by decreasing length in the window of 8, fill two chunks of widths 5 and 2, each column of a chunk holding the $k$-th nonzero of its 4 rows; the padding (faintest tint) is 7 places, against 15 for the same chunks in the original order of the rows.](../figures/numeric-sell.svg){#fig-17-6}
+![Figure 17.6. A matrix of 8 rows of lengths 2, 5, 1, 3, 3, 1, 4, 2 in SELL-4-8: the rows, sorted by decreasing length in the window of 8, fill two chunks of widths 5 and 2, each column of a chunk holding the $k$-th nonzero of its 4 rows; the padding (outlined) is 7 places, against 15 for the same chunks in the original order of the rows.](../figures/numeric-sell.svg){#fig-17-6}
 
 <span id="alg-17-19"></span>**Algorithm 17.19.** Construction of
 SELL-$C$-$\sigma$ from a `CsrMatrix`, where $\pi$ is the permutation of
@@ -1627,7 +1627,7 @@ the removal of a set of rows, of `DynamicCsr`.
 
 --8<-- "generated/DynamicCsr-remove.pseudo.md"
 
-![Figure 17.7. A `DynamicCsr` of four rows, $( a , b )$, $( c )$, $( d , e , f )$ and $( g , h )$, before and after `remove({1,3})`: the entries of the rows removed (faintest tint) are overwritten by those of the rows kept after them, each moved once (violet).](../figures/numeric-dynamiccsr.svg){#fig-17-7}
+![Figure 17.7. A `DynamicCsr` of four rows, $( a , b )$, $( c )$, $( d , e , f )$ and $( g , h )$, before and after `remove({1,3})`: the entries of the rows removed (outlined) are overwritten by those of the rows kept after them, each moved once (violet).](../figures/numeric-dynamiccsr.svg){#fig-17-7}
 
 <span id="lem-17-14"></span>**Lemma 17.14.** *`remove( E )` leaves the rows
 not in $E$ in their order, with their entries, in $O( r + z' )$ time and no

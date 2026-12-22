@@ -117,7 +117,7 @@ the list. A request that no free block can serve returns $-1$, and so does at
 once a request of more than $N$ words, for which $n + 2$ might not even fit in
 a `long`.
 
-![Figure 5.1. A `BoundaryTagAllocator` of 24 words with the blocks at 0 and at 12 free (6 and 8 words) and those at 6 and at 20 in use (6 and 4 words), before and after `free(7)`; the tags hold $+s$ for a free block and $-s$ for a block in use, `nx` and `pv` are the links of a free block, the violet block is the one freed, those in the faintest tint are free.](../figures/memory-tags.svg){#fig-5-1}
+![Figure 5.1. A `BoundaryTagAllocator` of 24 words with the blocks at 0 and at 12 free (6 and 8 words) and those at 6 and at 20 in use (6 and 4 words), before and after `free(7)`; the tags hold $+s$ for a free block and $-s$ for a block in use, `nx` and `pv` are the links of a free block, the violet block is the one freed, the outlined ones are free.](../figures/memory-tags.svg){#fig-5-1}
 
 A freed block reads the tag just below it, which is the upper tag of the
 block below, and the tag just above it, which is the lower tag of the
@@ -724,7 +724,7 @@ of a request ([Lemma 5.7](05-memory.md#lem-5-7)).
 
 --8<-- "generated/SizeClassAllocator-sizeClass.pseudo.md"
 
-![Figure 5.5. The page of the class 2 (blocks of 32 bytes) of a `SizeClassAllocator`, after its header: before, the block 1 is on $F_2$ and the blocks from 3 on were never given; `allocate(20)` pops the block 1, and `allocate(25)` cuts the block 3 from the page. The violet cell is the block given, those in the faintest tint are free.](../figures/memory-sizeclass.svg){#fig-5-5}
+![Figure 5.5. The page of the class 2 (blocks of 32 bytes) of a `SizeClassAllocator`, after its header: before, the block 1 is on $F_2$ and the blocks from 3 on were never given; `allocate(20)` pops the block 1, and `allocate(25)` cuts the block 3 from the page. The violet cell is the block given, the outlined ones are free.](../figures/memory-sizeclass.svg){#fig-5-5}
 
 <span id="lem-5-7"></span>**Lemma 5.7.** *A request of $n > 128$ bytes
 to `SizeClassAllocator` wastes less than 20% of its block, and less than

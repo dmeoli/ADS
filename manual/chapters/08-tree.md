@@ -100,7 +100,7 @@ root is nil as well. [Figure 8.1](08-tree.md#fig-8-1) shows the
 binary tree of nine nodes of Morin with its ten external nodes, the count
 that [Lemma 8.1](08-tree.md#lem-8-1) proves in general.
 
-![Figure 8.1. A binary tree with (a) nine real nodes and (b) its ten external nodes, drawn as the faint squares (the tree of [Morin 2013, Figure 6.2](Z-bibliography.md#ref-morin-cpp)).](../figures/tree-external.svg){#fig-8-1}
+![Figure 8.1. A binary tree with (a) nine real nodes and (b) its ten external nodes, drawn as the outlined squares (the tree of [Morin 2013, Figure 6.2](Z-bibliography.md#ref-morin-cpp)).](../figures/tree-external.svg){#fig-8-1}
 
 <span id="lem-8-1"></span>**Lemma 8.1.** *A binary tree of
 $n \ge 1$ nodes has $n - 1$ edges and $n + 1$ external nodes, and its
@@ -417,7 +417,7 @@ costs $O( c + n_n )$ time, $c$ the number of the siblings before $n$ and $n_n$
 the nodes of its subtree, which return to the free list in postvisit ([Lemma
 8.3](08-tree.md#lem-8-3)).
 
-![Figure 8.3. The tree of [Figure 8.2](08-tree.md#fig-8-2) as a `CursorTree`, one column per place; `remove(1)` unlinks `b` from the children of `a` (in violet, the link changed) and puts the places of `e`, `f` and `b` on the free list 1, 4, 3 (the faint places, linked by their field of the sibling); `insertChild(0,d)` then takes the place 1.](../figures/tree-cursor.svg){#fig-8-3}
+![Figure 8.3. The tree of [Figure 8.2](08-tree.md#fig-8-2) as a `CursorTree`, one column per place; `remove(1)` unlinks `b` from the children of `a` (in violet, the link changed) and puts the places of `e`, `f` and `b` on the free list 1, 4, 3 (the outlined places, linked by their field of the sibling); `insertChild(0,d)` then takes the place 1.](../figures/tree-cursor.svg){#fig-8-3}
 
 <span id="alg-8-5"></span>**Algorithm 8.5.** The insertion, the
 removal, the copy and the invisit of `CursorTree`; $N$ is the vector of the
@@ -738,7 +738,7 @@ $T$ ([Knuth 1997, §2.3.2](Z-bibliography.md#ref-knuth1997); [Montresor 2025,
 and it is the reason why the links of `Tree` are three per node whatever the
 degrees.
 
-![Figure 8.8. An ordered tree $T$ and the binary tree $B$ of its first children (the gray edges, to the left) and of its next siblings (the violet edges, to the right).](../figures/tree-binrep.svg){#fig-8-8}
+![Figure 8.8. An ordered tree $T$ and the binary tree $B$ of its first children (the thin edges, to the left) and of its next siblings (the violet edges, to the right).](../figures/tree-binrep.svg){#fig-8-8}
 
 <span id="alg-8-12"></span>**Algorithm 8.12.** The binary tree
 of the first children and of the next siblings.
@@ -1992,7 +1992,7 @@ keys of Montresor's figure 6.3, inserted in previsit, where the black height of
 the root is 2. In `SearchTree`, the sentinel is the single black leaf of (V2),
 and no procedure writes its color.
 
-![Figure 8.26. The Red-Black tree that `RedBlackTree` builds from the keys of Montresor's figure 6.3, 17, 8, 1, 7, 11, 23, 20, 18, 22, 27 inserted in this order: the red nodes in orange, the black ones in the faint tint, and the 11 leaves as small squares; every path from the root to a leaf has 2 black nodes besides the root.](../figures/tree-rb-example.svg){#fig-8-26}
+![Figure 8.26. The Red-Black tree that `RedBlackTree` builds from the keys of Montresor's figure 6.3, 17, 8, 1, 7, 11, 23, 20, 18, 22, 27 inserted in this order: the red nodes in orange, the black ones in gold, and the 11 leaves as small squares; every path from the root to a leaf has 2 black nodes besides the root.](../figures/tree-rb-example.svg){#fig-8-26}
 
 These constraints keep the height logarithmic, by the three theorems of
 [Montresor 2025, §6.2](Z-bibliography.md#ref-montresor2025), which we state
@@ -2041,7 +2041,7 @@ roles of $t$ and $p$. Then (the cases (5a) and (5b)) a rotation of $n$ away
 from $t$ lifts $p$, which becomes black, with $n$ red below it ([Figure
 8.27](08-tree.md#fig-8-27)).
 
-![Figure 8.27. The cases (3), (4a) and (5a) of `balanceInsert()`, the red nodes in orange and the black ones in the faint tint, $A$ to $E$ subtrees with black roots: in (3) the colors move the fault to $n$, which becomes the new $t$; in (4a) the left rotation of $p$ makes $p$ the new $t$, for the case (5a), where the right rotation of $n$ ends the repair. The mirror cases are not drawn.](../figures/tree-rb-insert.svg){#fig-8-27}
+![Figure 8.27. The cases (3), (4a) and (5a) of `balanceInsert()`, the red nodes in orange and the black ones in gold, $A$ to $E$ subtrees with black roots: in (3) the colors move the fault to $n$, which becomes the new $t$; in (4a) the left rotation of $p$ makes $p$ the new $t$, for the case (5a), where the right rotation of $n$ ends the repair. The mirror cases are not drawn.](../figures/tree-rb-insert.svg){#fig-8-27}
 
 <span id="lem-8-28"></span>**Lemma 8.28.** *`balanceInsert()`
 restores (V1) to (V4) with $O( \log n )$ changes of color and at most two
@@ -2088,7 +2088,7 @@ the case (4), the far nephew $b$ is red, and a rotation of $p$ (with $f$
 taking the color of $p$ and both $p$ and $b$ black) adds a black node to the
 paths through $t$ and leaves the others as they were, which ends the repair.
 
-![Figure 8.28. The cases (1) to (4) of `balanceDelete()`, $t$ a left child of $p$ and carrying the black token: the red nodes in orange, the black ones in the faint tint, a node of either color in violet, with $c$ the color of $p$ that $f$ takes in the case (4); $G$ and $H$ subtrees. The mirror cases (5) to (8) are not drawn.](../figures/tree-rb-delete.svg){#fig-8-28}
+![Figure 8.28. The cases (1) to (4) of `balanceDelete()`, $t$ a left child of $p$ and carrying the black token: the red nodes in orange, the black ones in gold, a node of either color in violet, with $c$ the color of $p$ that $f$ takes in the case (4); $G$ and $H$ subtrees. The mirror cases (5) to (8) are not drawn.](../figures/tree-rb-delete.svg){#fig-8-28}
 
 <span id="lem-8-29"></span>**Lemma 8.29.** *`balanceDelete()`
 restores (V1) to (V4) with $O( \log n )$ changes of color and at most three

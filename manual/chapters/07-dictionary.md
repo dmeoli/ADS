@@ -543,7 +543,7 @@ $2^d$ places), which `ChainedHashTable` and `OpenHashTable` call in place of
 $h( k ) \bmod m$. A table that grows and shrinks keeps the same $z$, and only
 $d$ changes.
 
-![Figure 7.3. The multiplicative hashing (7.4) with $w = 16$ and $d = 4$, on $z = 62599$ and $x = 42$: the product $z x = 2629158$ loses its bits above $2^{16}$ (in the faintest tint) in the reduction modulo $2^w$, which leaves 7718, and the hash is the top $d$ bits of the rest (in violet), i.e., 1.](../figures/dictionary-multiplicative.svg){#fig-7-3}
+![Figure 7.3. The multiplicative hashing (7.4) with $w = 16$ and $d = 4$, on $z = 62599$ and $x = 42$: the product $z x = 2629158$ loses its bits above $2^{16}$ (outlined) in the reduction modulo $2^w$, which leaves 7718, and the hash is the top $d$ bits of the rest (in violet), i.e., 1.](../figures/dictionary-multiplicative.svg){#fig-7-3}
 
 --8<-- "generated/UniversalHashing-MultiplicativeHash-place.pseudo.md"
 
@@ -3947,7 +3947,7 @@ list has $2 n$ links in expectation ([Lemma
 7.37](07-dictionary.md#lem-7-37)) of which only those at the end of each
 level, $O( \log n )$, are nil.
 
-![Figure 7.26. A skip list of the keys 1 to 4 with 1, 3, 1, 2 levels, the links that enter a node below its top level drawn faint, and the binary tree of the pairs (node, level) that the other links make ([Morin 2013, exercise 4.15](Z-bibliography.md#ref-morin-cpp)): the down link is the left child, the kept right link the right child.](../figures/dictionary-skiplist-tree.svg){#fig-7-26}
+![Figure 7.26. A skip list of the keys 1 to 4 with 1, 3, 1, 2 levels, the links that enter a node below its top level drawn with less contrast, and the binary tree of the pairs (node, level) that the other links make ([Morin 2013, exercise 4.15](Z-bibliography.md#ref-morin-cpp)): the down link is the left child, the kept right link the right child.](../figures/dictionary-skiplist-tree.svg){#fig-7-26}
 
 ## 7.10 Tries of strings {#sec-7-10}
 
@@ -4537,7 +4537,7 @@ walks takes $O( w )$ time.
 
 ![Figure 7.34. The trie of [Figure 7.32](07-dictionary.md#fig-7-32) after `insert(2)` and `insert(15)` ([Morin 2013, Figure 13.4](Z-bibliography.md#ref-morin-cpp)): the new nodes `0010`, `111*` and `1111` in orange, and the jump pointers that change in violet, that of `00**` now to 2 and the new one of `111*` to 15, while those of `001*` and `11**` disappear, since these nodes now have both children.](../figures/dictionary-binarytrie-add.svg){#fig-7-34}
 
-![Figure 7.35. The trie of [Figure 7.32](07-dictionary.md#fig-7-32) after `remove(9)` ([Morin 2013, Figure 13.5](Z-bibliography.md#ref-morin-cpp)): the nodes `1001`, `100*` and `10**` go away (in the faintest tint), and `1***`, left with the child 1 only, takes the jump pointer to its smallest leaf 12 (in violet).](../figures/dictionary-binarytrie-remove.svg){#fig-7-35}
+![Figure 7.35. The trie of [Figure 7.32](07-dictionary.md#fig-7-32) after `remove(9)` ([Morin 2013, Figure 13.5](Z-bibliography.md#ref-morin-cpp)): the nodes `1001`, `100*` and `10**` go away (outlined), and `1***`, left with the child 1 only, takes the jump pointer to its smallest leaf 12 (in violet).](../figures/dictionary-binarytrie-remove.svg){#fig-7-35}
 
 <span id="thm-7-8"></span>**Theorem 7.8.** *([Morin 2013, Theorem
 13.1](Z-bibliography.md#ref-morin-cpp).) `BinaryTrie` realizes the SSET of
@@ -4826,7 +4826,7 @@ between two consecutive representatives, the larger one included, form a
 trie. Each key has a group, the one of the smallest representative not smaller
 than it ([Figure 7.38](07-dictionary.md#fig-7-38)).
 
-![Figure 7.38. The representatives of a `YFastTrie` with $w = 4$ (the leaves of its x-fast trie, with 15 = $2^w - 1$ always there, in the faintest tint) over their groups ([Morin 2013, Figures 13.7 to 13.9](Z-bibliography.md#ref-morin-cpp)): the keys 0 1 3 4 5 8 9 10 11 13; after `insert(2)` and `insert(6)`, where the coin of 6 comes up heads, so that 6 becomes a representative and splits its group (2, 6 and the new representative in orange); and after `remove(1)` and `remove(9)`, where the removed representative 9 lets its key 8 join the group of 15 (in violet).](../figures/dictionary-yfast.svg){#fig-7-38}
+![Figure 7.38. The representatives of a `YFastTrie` with $w = 4$ (the leaves of its x-fast trie, with 15 = $2^w - 1$ always there, outlined) over their groups ([Morin 2013, Figures 13.7 to 13.9](Z-bibliography.md#ref-morin-cpp)): the keys 0 1 3 4 5 8 9 10 11 13; after `insert(2)` and `insert(6)`, where the coin of 6 comes up heads, so that 6 becomes a representative and splits its group (2, 6 and the new representative in orange); and after `remove(1)` and `remove(9)`, where the removed representative 9 lets its key 8 join the group of 15 (in violet).](../figures/dictionary-yfast.svg){#fig-7-38}
 
 A search of $x$ finds in the x-fast trie the smallest representative not
 smaller than $x$, in $O( \log w )$ expected time. It then finds the

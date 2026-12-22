@@ -177,7 +177,7 @@ block ([Morin 2013, §14.1](Z-bibliography.md#ref-morin-cpp)).
 
 --8<-- "generated/BlockStore-placeBlock.pseudo.md"
 
-![Figure 23.2. A `BlockStore` of six blocks, the free ones in the faintest tint and their indices on the stack $F$ (its top last): `placeBlock(b)` writes $b$ into the free block on top of $F$ and returns its index, and `readBlock(2)` returns a copy of the block 2.](../figures/external-blockstore.svg){#fig-23-2}
+![Figure 23.2. A `BlockStore` of six blocks, the free ones outlined and their indices on the stack $F$ (its top last): `placeBlock(b)` writes $b$ into the free block on top of $F$ and returns its index, and `readBlock(2)` returns a copy of the block 2.](../figures/external-blockstore.svg){#fig-23-2}
 
 A block is copied when it is read and when it is written, as it would be
 between the disk and the memory ([Figure 23.2](23-external.md#fig-23-2)).
@@ -716,7 +716,7 @@ multiway mergesort (chapter 5, Sorting Atomic Items, of
 The merge of a group reads each run through a `DiskReader`, keeps the
 heads in the tree of losers, and writes the output through a `DiskWriter`.
 
-![Figure 23.9. The multiway mergesort with $B = 2$ and $M = 8$: three runs of at most $R = 8$ items, sorted in memory, and their merge with $k = 3$, a block of each run and one of the output in memory. After the output 1, 2, 3, 4 (two blocks written, in orange) the heads 7, 6 and 5 compete; the blocks in memory are in violet, those already emptied in the faintest tint, and 5 wins.](../figures/external-mergesort.svg){#fig-23-9}
+![Figure 23.9. The multiway mergesort with $B = 2$ and $M = 8$: three runs of at most $R = 8$ items, sorted in memory, and their merge with $k = 3$, a block of each run and one of the output in memory. After the output 1, 2, 3, 4 (two blocks written, in orange) the heads 7, 6 and 5 compete; the blocks in memory are in violet, those already emptied are outlined, and 5 wins.](../figures/external-mergesort.svg){#fig-23-9}
 
 With `snowPlow` the runs are made by replacement selection, the snow plow
 of [Knuth 1998, §5.4.1](Z-bibliography.md#ref-knuth1998v3) (the same runs

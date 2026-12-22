@@ -1159,7 +1159,7 @@ control bytes at a time and decodes 32 integers with no
 test while enough bytes follow; elsewhere the integers are moved one at a
 time, still with no test ([Algorithm 21.17](21-compression.md#alg-21-17)).
 
-![Figure 21.5. The integers 1024, 12, 70000 and 5 in Stream VByte: their control byte holds the lengths less 1 (1, 0, 2 and 0, the integer 0 in the low bits), their 7 bytes of data are little-endian, and one shuffle moves the bytes to the four places of 4 bytes of a register, the missing high bytes made 0 (in the faintest tint).](../figures/compression-streamvbyte.svg){#fig-21-5}
+![Figure 21.5. The integers 1024, 12, 70000 and 5 in Stream VByte: their control byte holds the lengths less 1 (1, 0, 2 and 0, the integer 0 in the low bits), their 7 bytes of data are little-endian, and one shuffle moves the bytes to the four places of 4 bytes of a register, the missing high bytes made 0 (outlined).](../figures/compression-streamvbyte.svg){#fig-21-5}
 
 <span id="alg-21-17"></span>**Algorithm 21.17.** Stream VByte
 ([Lemire, Kurz and Rupp 2018](Z-bibliography.md#ref-lemire2018svb)), one

@@ -160,7 +160,7 @@ could not tell the full queue from the empty one, since both have the two
 places equal. A common alternative (e.g., in many textbooks) leaves one place
 always empty, and hence wastes it.
 
-![Figure 4.1. An `ArrayQueue` of $m = 6$ places under the operations of the figure of [Morin 2013, §2.3](Z-bibliography.md#ref-morin-cpp), from the queue `a`, `b`, `c` at the places 2 to 4: the place that each `enqueue()` fills is in orange, the one that `dequeue()` reads in violet, the free places in the faintest tint; `enqueue(e)` wraps around to the place 0, and after `enqueue(g)` the queue is full, so that the `add(h)` of that figure, which there doubles the vector, is refused here.](../figures/queue-array.svg){#fig-4-1}
+![Figure 4.1. An `ArrayQueue` of $m = 6$ places under the operations of the figure of [Morin 2013, §2.3](Z-bibliography.md#ref-morin-cpp), from the queue `a`, `b`, `c` at the places 2 to 4: the place that each `enqueue()` fills is in orange, the one that `dequeue()` reads in violet, the free places outlined; `enqueue(e)` wraps around to the place 0, and after `enqueue(g)` the queue is full, so that the `add(h)` of that figure, which there doubles the vector, is refused here.](../figures/queue-array.svg){#fig-4-1}
 
 <span id="alg-4-1"></span>**Algorithm 4.1.** The operations of
 `ArrayQueue` ([Montresor 2025, §4.3.3](Z-bibliography.md#ref-montresor2025));

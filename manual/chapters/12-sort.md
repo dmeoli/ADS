@@ -715,7 +715,7 @@ below). With the default cutoff 1 it is the plain sort of the book. [Figure
 12.4](12-sort.md#fig-12-4) shows the sort on the vector of exercise 11.1 of
 [Morin 2013](Z-bibliography.md#ref-morin-cpp).
 
-![Figure 12.4. `mergeSort()` on $1 , 7 , 4 , 6 , 2 , 8 , 3 , 5$ (exercise 11.1 of [Morin 2013]): the vector after the merges of the parts of two, of four and of eight items; in each merged part the items that come from its left half are in violet, those from its right half in the light tint.](../figures/sort-mergesort.svg){#fig-12-4}
+![Figure 12.4. `mergeSort()` on $1 , 7 , 4 , 6 , 2 , 8 , 3 , 5$ (exercise 11.1 of [Morin 2013]): the vector after the merges of the parts of two, of four and of eight items; in each merged part the items that come from its left half are in violet, those from its right half in gold.](../figures/sort-mergesort.svg){#fig-12-4}
 
 <span id="lem-12-11"></span>**Lemma 12.11.** *The merge of two sorted parts
 of $n_1$ and $n_2$ items makes at most $n_1 + n_2 - 1$ comparisons, and

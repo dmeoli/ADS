@@ -74,7 +74,7 @@ before and after the two operations. We remark that `pop()` does not clear the
 place it frees: the item is moved out of it, and the place is simply no longer
 counted.
 
-![Figure 3.1. An `ArrayStack` of capacity $c = 8$ with the items `a`, `b`, `c`, `d`, after `push(e)` and after `pop()`; the place that `push(e)` fills is in orange, the one that `pop()` reads in violet, and the free places in the faintest tint.](../figures/stack-array.svg){#fig-3-1}
+![Figure 3.1. An `ArrayStack` of capacity $c = 8$ with the items `a`, `b`, `c`, `d`, after `push(e)` and after `pop()`; the place that `push(e)` fills is in orange, the one that `pop()` reads in violet, and the free places outlined.](../figures/stack-array.svg){#fig-3-1}
 
 <span id="alg-3-1"></span>**Algorithm 3.1.** The operations of
 `ArrayStack` ([Montresor 2025, §4.3.2](Z-bibliography.md#ref-montresor2025));
@@ -252,7 +252,7 @@ and links it on top of the stack $i$, while a `pop( i )` unlinks the top of the
 stack $i$ and puts its cell back at the head of the free list ([Algorithm
 3.3](03-stack.md#alg-3-3)). Both cost $O( 1 )$, except when $C$ has to grow.
 
-![Figure 3.2. A `MultiStack` with two stacks, `x1 x2 x3` (the top `x3`, in the cell 6) and `y1 y2` (the top `y2`, in the cell 4), and the free list 2, 5, 7 (in the faintest tint), the top of the stack 0 in violet; the lower row of a cell in use is the index of the cell below it in its stack, that of a free cell the index of the next free one, and $-1$ ends a list.](../figures/stack-multi.svg){#fig-3-2}
+![Figure 3.2. A `MultiStack` with two stacks, `x1 x2 x3` (the top `x3`, in the cell 6) and `y1 y2` (the top `y2`, in the cell 4), and the free list 2, 5, 7 (outlined), the top of the stack 0 in violet; the lower row of a cell in use is the index of the cell below it in its stack, that of a free cell the index of the next free one, and $-1$ ends a list.](../figures/stack-multi.svg){#fig-3-2}
 
 <span id="alg-3-3"></span>**Algorithm 3.3.** The operations of
 `MultiStack`: the free list of [Knuth 1997,
@@ -371,7 +371,7 @@ it is popped from $A$ while being the top of $M$ ([Algorithm
 3.4](03-stack.md#alg-3-4) and [Figure 3.3](03-stack.md#fig-3-3)). Both
 vectors are `std::vector`s with the top at the back.
 
-![Figure 3.3. A `MinStack` with the items 5, 3, 7, 3 after `push(9)`, `push(2)` and `pop()`; what each operation adds is in orange, what it reads or removes in violet, the rest in the faint tint. The 9 does not enter $M$, while the 2 does, and leaves it with `pop()`.](../figures/stack-min.svg){#fig-3-3}
+![Figure 3.3. A `MinStack` with the items 5, 3, 7, 3 after `push(9)`, `push(2)` and `pop()`; what each operation adds is in orange, what it reads or removes in violet, the rest in gold. The 9 does not enter $M$, while the 2 does, and leaves it with `pop()`.](../figures/stack-min.svg){#fig-3-3}
 
 <span id="alg-3-4"></span>**Algorithm 3.4.** The operations of `MinStack`
 ([Morin 2013, exercise 3.14](Z-bibliography.md#ref-morin-cpp)); $A$ is the

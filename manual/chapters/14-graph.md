@@ -2059,7 +2059,7 @@ have the same shortest paths. With eight moves, instead, the weight $b$ of a
 corner falls on a different cell in the two models, and their shortest paths
 may differ.
 
-![Figure 14.11. A map of $5 \times 5$ cells of `GridGraph`, the blocked ones in the faintest tint, each free cell named $r \cdot 5 + c$: the neighbors of $u = 12$ with eight moves under the rule `NO_CUT` in violet, and the two corners (marked $\times$) that the rule forbids, since each passes by the blocked cell above $u$.](../figures/graph-grid.svg){#fig-14-11}
+![Figure 14.11. A map of $5 \times 5$ cells of `GridGraph`, the blocked ones outlined, each free cell named $r \cdot 5 + c$: the neighbors of $u = 12$ with eight moves under the rule `NO_CUT` in violet, and the two corners (marked $\times$) that the rule forbids, since each passes by the blocked cell above $u$.](../figures/graph-grid.svg){#fig-14-11}
 
 The nodes are the free cells: `hasNode( u )` is true if $u$ is a cell and free,
 `n()` counts the free cells (the invariant), and `bound()` is $R C$. Hence the

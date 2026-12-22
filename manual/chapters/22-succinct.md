@@ -1297,7 +1297,7 @@ v + 1 ) + 1 ) / 2 \rfloor$-th node, i.e., the node $\lfloor (
 the navigation, but not the size of a subtree, which needs the order of a
 visit in depth.
 
-![Figure 22.11. A binary tree of 6 nodes completed with a leaf (faintest tint) in place of each missing child, the places of its nodes by levels from 1, and its code $B$ of $2 n + 1 = 13$ bits; C, the third node, has its children E and F at the places 6 and 7 (violet).](../figures/succinct-jacobson.svg){#fig-22-11}
+![Figure 22.11. A binary tree of 6 nodes completed with a leaf (a small square) in place of each missing child, the places of its nodes by levels from 1, and its code $B$ of $2 n + 1 = 13$ bits; C, the third node, has its children E and F at the places 6 and 7 (violet).](../figures/succinct-jacobson.svg){#fig-22-11}
 
 <span id="alg-22-14"></span>**Algorithm 22.14.** The code by levels of a
 binary tree, and its left child and parent
@@ -1833,7 +1833,7 @@ take the places $0 , \ldots , k^2 - 1$, and those of the $j$-th mark 1 of $T$
 come after the children of the root and of the $j - 1$ marks 1 before it, i.e.,
 they start at $k^2 j$, with $j = \mathrm{rank}_1( T , p + 1 )$. $\square$
 
-![Figure 22.17. The adjacency matrix of a graph of 8 nodes and 7 edges split by $k = 2$ (the gray lines), and its marks by levels $T$ and $L$, in groups of $k^2 = 4$; `hasEdge( 5 , 5 )` follows the places 3, 8 and 23 (violet).](../figures/succinct-k2tree.svg){#fig-22-17}
+![Figure 22.17. The adjacency matrix of a graph of 8 nodes and 7 edges split by $k = 2$ (the lines across the matrix), and its marks by levels $T$ and $L$, in groups of $k^2 = 4$; `hasEdge( 5 , 5 )` follows the places 3, 8 and 23 (violet).](../figures/succinct-k2tree.svg){#fig-22-17}
 
 Hence no pointer is stored, as in LOUDS, and one can walk the tree by ranks
 only. The function `hasEdge( u , v )` follows one path, in $O( h )$ time. The

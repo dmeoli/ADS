@@ -193,7 +193,7 @@ all (the first insertion makes one of one place). [Figure
 2.1](02-sequence.md#fig-2-1) follows the operations of the figure of [Morin
 2013, §2.1](Z-bibliography.md#ref-morin-cpp) on an `ArraySequence`.
 
-![Figure 2.1. The operations of the first figure of Morin's chapter 2 on an `ArraySequence`: the vector through `add(2,e)`, `add(5,r)`, `add(5,e)`, three `remove(4)` and `set(2,i)`, with $n$ and $c$ at the right of each row; the star marks the doubling from $c = 4$ to $c = 8$ (no halving follows, since $n > c / 4$), each item written is in orange, the items that each operation moves are in violet, and the free places are in the faintest tint.](../figures/sequence-arraystack.svg){#fig-2-1}
+![Figure 2.1. The operations of the first figure of Morin's chapter 2 on an `ArraySequence`: the vector through `add(2,e)`, `add(5,r)`, `add(5,e)`, three `remove(4)` and `set(2,i)`, with $n$ and $c$ at the right of each row; the star marks the doubling from $c = 4$ to $c = 8$ (no halving follows, since $n > c / 4$), each item written is in orange, the items that each operation moves are in violet, and the free places are outlined.](../figures/sequence-arraystack.svg){#fig-2-1}
 
 <span id="alg-2-1"></span>**Algorithm 2.1.** The insertion and the removal
 of `ArraySequence` ([Montresor 2025, §4.2 and
@@ -489,7 +489,7 @@ oscillates never reallocates (once it has reached its largest size). [Figure
 `ArrayQueue` on it: with the 8 places of the least capacity, his sequence needs
 no doubling, but its last two insertions wrap around the end of the vector.
 
-![Figure 2.3. The operations of Morin's figure of the `ArrayQueue` (§2.3) on a `RingDeque` of 8 places: the arrow marks the front place $h$ ($h$ and $n$ at the right), the item added is in orange and the free places, the one left by a removal included, are in the faintest tint; `add(g)` and `add(h)` wrap around to the places 0 and 1.](../figures/sequence-ringqueue.svg){#fig-2-3}
+![Figure 2.3. The operations of Morin's figure of the `ArrayQueue` (§2.3) on a `RingDeque` of 8 places: the arrow marks the front place $h$ ($h$ and $n$ at the right), the item added is in orange and the free places, the one left by a removal included, are outlined; `add(g)` and `add(h)` wrap around to the places 0 and 1.](../figures/sequence-ringqueue.svg){#fig-2-3}
 
 The `ArrayDeque` of [Morin 2013, §2.4](Z-bibliography.md#ref-morin-cpp) adds
 the insertion and the removal at any rank, which `RingDeque` has too. Since
@@ -513,7 +513,7 @@ $D[ k ]$ is the item of rank $k$.
 
 --8<-- "generated/RingDeque-erase.pseudo.md"
 
-![Figure 2.4. The operations of Morin's figure of the `ArrayDeque` (§2.4) on a `RingDeque`: the star marks the doubling from $m = 8$ to $m = 16$, which moves the items in rank order to the front of the new vector, after which the shift of the front side puts `a` in the place 15; the items added are in orange, the items that each operation moves (the shorter side) in violet, and the free places in the faintest tint.](../figures/sequence-ringdeque.svg){#fig-2-4}
+![Figure 2.4. The operations of Morin's figure of the `ArrayDeque` (§2.4) on a `RingDeque`: the star marks the doubling from $m = 8$ to $m = 16$, which moves the items in rank order to the front of the new vector, after which the shift of the front side puts `a` in the place 15; the items added are in orange, the items that each operation moves (the shorter side) in violet, and the free places outlined.](../figures/sequence-ringdeque.svg){#fig-2-4}
 
 <span id="lem-2-7"></span>**Lemma 2.7.** *On a `RingDeque` of $n$ items,
 `operator[]` takes $O( 1 )$ time, the four operations at the ends take
@@ -898,9 +898,9 @@ removal of `RootishArrayStack` ([Morin 2013,
 
 --8<-- "generated/RootishArrayStack-block.pseudo.md"
 
-![Figure 2.8. The operations of Morin's figure of the `RootishArrayStack` (§2.6) on ours: the blocks of 1, 2, 3 and 4 places with the ranks 0 to 9 below them, through `add(2,x)`, `remove(1)`, `remove(7)` and `remove(6)`, with $r$ and $n$ at the right; the item added is in orange, the items shifted by an operation in violet and the free places in the faintest tint, and the empty last block is kept, since $( r - 2 ) ( r - 1 ) / 2 = 3 < n$.](../figures/sequence-rootish.svg){#fig-2-8}
+![Figure 2.8. The operations of Morin's figure of the `RootishArrayStack` (§2.6) on ours: the blocks of 1, 2, 3 and 4 places with the ranks 0 to 9 below them, through `add(2,x)`, `remove(1)`, `remove(7)` and `remove(6)`, with $r$ and $n$ at the right; the item added is in orange, the items shifted by an operation in violet and the free places outlined, and the empty last block is kept, since $( r - 2 ) ( r - 1 ) / 2 = 3 < n$.](../figures/sequence-rootish.svg){#fig-2-8}
 
-![Figure 2.9. For $r = 5$, a grid of $r$ columns and $r + 1$ rows split into two staircases of $1 , 2 , \ldots , r$ squares, the one from the bottom in the light tint and the one from the top in violet, which shows that $1 + 2 + \cdots + r = r ( r + 1 ) / 2$ (2.5).](../figures/sequence-gauss.svg){#fig-2-9}
+![Figure 2.9. For $r = 5$, a grid of $r$ columns and $r + 1$ rows split into two staircases of $1 , 2 , \ldots , r$ squares, the one from the bottom in gold and the one from the top in violet, which shows that $1 + 2 + \cdots + r = r ( r + 1 ) / 2$ (2.5).](../figures/sequence-gauss.svg){#fig-2-9}
 
 <span id="lem-2-13"></span>**Lemma 2.13.** *A `RootishArrayStack` of $n \ge
 1$ items has $( r - 2 ) ( r - 1 ) / 2 < n \le r ( r + 1 ) / 2$, hence $r
@@ -1147,7 +1147,7 @@ middle blocks.
 
 --8<-- "generated/CubishArrayStack-erase.pseudo.md"
 
-![Figure 2.11. The middle blocks $M_0$, $M_1$, $M_2$ of a `CubishArrayStack` with $b = 2$, each made of leaves of 2 places, before and after `insert(1,x)`: $M_1$ passes `h` to the front of $M_2$ and $M_0$ passes `d` to the front of $M_1$ (`d` and `h` in violet), then `x` (in orange) is inserted at the rank 1 of $M_0$, shifting `b` and `c` (in violet); the free places of the leaves are in the faintest tint.](../figures/sequence-cubish.svg){#fig-2-11}
+![Figure 2.11. The middle blocks $M_0$, $M_1$, $M_2$ of a `CubishArrayStack` with $b = 2$, each made of leaves of 2 places, before and after `insert(1,x)`: $M_1$ passes `h` to the front of $M_2$ and $M_0$ passes `d` to the front of $M_1$ (`d` and `h` in violet), then `x` (in orange) is inserted at the rank 1 of $M_0$, shifting `b` and `c` (in violet); the free places of the leaves are outlined.](../figures/sequence-cubish.svg){#fig-2-11}
 
 <span id="lem-2-16"></span>**Lemma 2.16.** *A `CubishArrayStack` takes $O( 1
 )$ time for `operator[]`, $O( n^{1/3} )$ amortized time for an insertion or
@@ -1382,7 +1382,7 @@ unlinks the cell $p$ in two assignments.
 
 --8<-- "generated/List-remove.pseudo.md"
 
-![Figure 2.14. The insertion of a cell before $w$ (Morin's `addBefore()`, §3.2.1): the cells $u.\mathit{prev}$ and $w$ before `insert(w, v)`, and the new cell $u$ between them after it; $u$ and the four links that change ($u.\mathit{prev}.\mathit{next} = u$, $u.\mathit{next} = w$, $u.\mathit{prev}$ and $w.\mathit{prev} = u$) are in orange, the other links in gray.](../figures/sequence-addbefore.svg){#fig-2-14}
+![Figure 2.14. The insertion of a cell before $w$ (Morin's `addBefore()`, §3.2.1): the cells $u.\mathit{prev}$ and $w$ before `insert(w, v)`, and the new cell $u$ between them after it; $u$ and the four links that change ($u.\mathit{prev}.\mathit{next} = u$, $u.\mathit{next} = w$, $u.\mathit{prev}$ and $w.\mathit{prev} = u$) are in orange, the other links in thin lines.](../figures/sequence-addbefore.svg){#fig-2-14}
 
 In ADS we make the sentinel a member of the list rather than a cell of the
 heap. Moving a list thus relinks its first and last cells to the new sentinel
@@ -1657,7 +1657,7 @@ hence they never pass $\max\{ d , 2 u \}$. With $\Phi = \max\{ 0 , 2 u_0 - c
 at most and a `give()` does not raise it, while a resize finds $\Phi = c$ and
 leaves it at 2, which pays for its $O( c )$ moves. $\square$
 
-![Figure 2.15. A `CursorSpace` of 9 places, each with its item (upper row) and the cursor of the next place (lower row), the place 0 never used: before, the list $l$ = `a b c` in the places 1 to 3 and the free list 4, 5, 6, 7, 8 (in the faintest tint); after `push_front(x)` and `push_front(y)` on a second list $m$ of the same space and the removal of `b` from $l$, the new items (places 4 and 5) are in orange, the place 1, whose link now skips to 3, is in violet, and the place 2 is back at the head of the free list.](../figures/sequence-cursor.svg){#fig-2-15}
+![Figure 2.15. A `CursorSpace` of 9 places, each with its item (upper row) and the cursor of the next place (lower row), the place 0 never used: before, the list $l$ = `a b c` in the places 1 to 3 and the free list 4, 5, 6, 7, 8 (outlined); after `push_front(x)` and `push_front(y)` on a second list $m$ of the same space and the removal of `b` from $l$, the new items (places 4 and 5) are in orange, the place 1, whose link now skips to 3, is in violet, and the place 2 is back at the head of the free list.](../figures/sequence-cursor.svg){#fig-2-15}
 
 As in `SinglyList`, the position $\mathit{pos}_i$ of `CursorList` is the
 cursor of the cell of $s_{i-1}$ for $i > 0$ and 0 for $i = 0$, so that
@@ -1770,9 +1770,9 @@ rank $j$ inside it.
 
 --8<-- "generated/SEList-gather.pseudo.md"
 
-![Figure 2.16. The three cases of `insert(1, x)` in an `SEList` with $b = 3$ (blocks of 4 places), on the data of Morin's figure (§3.3.3): (a) a block with room within $b$ blocks, (b) the end of the list reached and a new last block added, (c) $b$ full blocks spread into $b + 1$ blocks of $b$ items before the insertion; the new item is in orange, the items passed to another block in violet, the new block is marked by an orange bar, and the free places are in the faintest tint.](../figures/sequence-selist-add.svg){#fig-2-16}
+![Figure 2.16. The three cases of `insert(1, x)` in an `SEList` with $b = 3$ (blocks of 4 places), on the data of Morin's figure (§3.3.3): (a) a block with room within $b$ blocks, (b) the end of the list reached and a new last block added, (c) $b$ full blocks spread into $b + 1$ blocks of $b$ items before the insertion; the new item is in orange, the items passed to another block in violet, the new block is marked by an orange bar, and the free places are outlined.](../figures/sequence-selist-add.svg){#fig-2-16}
 
-![Figure 2.17. The three cases of `erase(1)` in an `SEList` with $b = 3$, on the data of Morin's figure (§3.3.4): (a) a block with more than $b - 1$ items within $b$ blocks, (b) the end of the list reached, (c) the block left with $b - 2$ items and the $b - 1$ blocks of $b - 1$ items after it gathered into $b - 1$ blocks, all full but the last, giving `a c d` and `e f`; the items taken from the next block are in violet, and the free places in the faintest tint.](../figures/sequence-selist-remove.svg){#fig-2-17}
+![Figure 2.17. The three cases of `erase(1)` in an `SEList` with $b = 3$, on the data of Morin's figure (§3.3.4): (a) a block with more than $b - 1$ items within $b$ blocks, (b) the end of the list reached, (c) the block left with $b - 2$ items and the $b - 1$ blocks of $b - 1$ items after it gathered into $b - 1$ blocks, all full but the last, giving `a c d` and `e f`; the items taken from the next block are in violet, and the free places outlined.](../figures/sequence-selist-remove.svg){#fig-2-17}
 
 <span id="lem-2-24"></span>**Lemma 2.24.** *Starting from the empty list,
 $m$ insertions and removals take $O( b m )$ time in their calls of
@@ -2562,7 +2562,7 @@ fewest swaps.
 
 --8<-- "generated/Rearrangements-minimumSwapSort.pseudo.md"
 
-![Figure 2.27. The invariant (2.9) of the Dutch national flag on `0 0 1 1 1 0 2 1 2 2`, with $i = 2$, $j = 5$ and $k = 8$ marked below, the places $A\lbrack j .. k )$ not examined yet in the faintest tint; the step on $A[ 5 ] = 0$ swaps it with $A[ 2 ]$ (both in violet), giving `0 0 0 1 1 1 2 1 2 2` with $i = 3$, $j = 6$, $k = 8$.](../figures/sequence-flag.svg){#fig-2-27}
+![Figure 2.27. The invariant (2.9) of the Dutch national flag on `0 0 1 1 1 0 2 1 2 2`, with $i = 2$, $j = 5$ and $k = 8$ marked below, the places $A\lbrack j .. k )$ not examined yet (outlined); the step on $A[ 5 ] = 0$ swaps it with $A[ 2 ]$ (both in violet), giving `0 0 0 1 1 1 2 1 2 2` with $i = 3$, $j = 6$, $k = 8$.](../figures/sequence-flag.svg){#fig-2-27}
 
 <span id="lem-2-34"></span>**Lemma 2.34.** *A step that examines $A[ j ]$
 keeps (2.9); hence `dutchNationalFlag()` partitions the items by color

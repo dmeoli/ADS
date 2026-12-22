@@ -761,7 +761,7 @@ A[ i ] ) - i | \le \epsilon$ for each key of its range ([Figure
 approximated, with error $\epsilon_r$, by the segments of a level above, and so
 on up to a single segment. By default, $\epsilon = 64$ and $\epsilon_r = 4$.
 
-![Figure 6.4. The points $( A[ i ] , i )$ of 14 keys covered by two segments whose lines predict each place within $\epsilon = 2$ (the light bands); a search predicts the place of $v$ on the line of its segment and searches the window of the places within the error.](../figures/search-pgm.svg){#fig-6-4}
+![Figure 6.4. The points $( A[ i ] , i )$ of 14 keys covered by two segments whose lines predict each place within $\epsilon = 2$ (the golden bands); a search predicts the place of $v$ on the line of its segment and searches the window of the places within the error.](../figures/search-pgm.svg){#fig-6-4}
 
 The fewest segments (i.e., the *optimal* approximation) are found in one pass
 by the algorithm of [O'Rourke 1981](Z-bibliography.md#ref-orourke1981) as
@@ -999,7 +999,7 @@ has room for them all ([Algorithm 6.12](06-search.md#alg-6-12) and [Figure
 6.6](06-search.md#fig-6-6)). A constructor puts a vector of pairs (sorted by
 distinct keys) into the one level that holds them.
 
-![Figure 6.6. A `DynamicPGMIndex` with $b_0 = 4$ and $B = 2$ (for the figure; the defaults are 128 and 8): the buffer $L_0$ and the levels $L_1$ and $L_2$, of capacities 8 and 16, before and after an insertion that finds the buffer full and merges it, with the new pair, into $L_1$, which has room for them (violet); `x` is a tombstone, kept since $L_1$ is not the last level, and the places in the faintest tint are free.](../figures/search-dynamic.svg){#fig-6-6}
+![Figure 6.6. A `DynamicPGMIndex` with $b_0 = 4$ and $B = 2$ (for the figure; the defaults are 128 and 8): the buffer $L_0$ and the levels $L_1$ and $L_2$, of capacities 8 and 16, before and after an insertion that finds the buffer full and merges it, with the new pair, into $L_1$, which has room for them (violet); `x` is a tombstone, kept since $L_1$ is not the last level, and the outlined places are free.](../figures/search-dynamic.svg){#fig-6-6}
 
 <span id="alg-6-12"></span>**Algorithm 6.12.** The operations of
 `DynamicPGMIndex` (the logarithmic method of [Bentley and Saxe

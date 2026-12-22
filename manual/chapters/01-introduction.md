@@ -502,7 +502,7 @@ item into the place of the item it removes, which keeps $A$
 without gaps ([Figure 1.2](01-introduction.md#fig-1-2) and
 [Algorithm 1.2](01-introduction.md#alg-1-2)).
 
-![Figure 1.2. An `ArrayUSet` of five items, and `remove(3)`: the scan reads the places 0 and 1 (in violet), and the last item, 8, moves into the place 1 (in orange); the free places are in the faintest tint.](../figures/intro-uset.svg){#fig-1-2}
+![Figure 1.2. An `ArrayUSet` of five items, and `remove(3)`: the scan reads the places 0 and 1 (in violet), and the last item, 8, moves into the place 1 (in orange); the free places are outlined.](../figures/intro-uset.svg){#fig-1-2}
 
 <span id="alg-1-2"></span>**Algorithm 1.2.** The removal from an
 `ArrayUSet` and the insertion into an `ArraySSet` ([Morin 2013, exercises
@@ -571,7 +571,7 @@ item of the group, and `findAll( x )` a copy of the group
 number of groups, besides `size()` and `empty()`, which take
 $O( 1 )$ time.
 
-![Figure 1.4. A `Bag` of five items in three groups, before and after `insert(b3)`: the place of the table that the search reads (in violet) gives the group of `b`, to which `b3` is appended (in orange); the free places of the table are in the faintest tint.](../figures/intro-bag.svg){#fig-1-4}
+![Figure 1.4. A `Bag` of five items in three groups, before and after `insert(b3)`: the place of the table that the search reads (in violet) gives the group of `b`, to which `b3` is appended (in orange); the free places of the table are outlined.](../figures/intro-bag.svg){#fig-1-4}
 
 <span id="alg-1-3"></span>**Algorithm 1.3.** The operations of `Bag`, with
 $G$ the table of the groups ([Morin 2013, exercise

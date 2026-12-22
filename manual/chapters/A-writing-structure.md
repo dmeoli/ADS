@@ -241,7 +241,7 @@ permutation (cf. the theory page) it has $H_n = O( \log n )$ expected, the
 number of its records. [Figure A.1](A-writing-structure.md#fig-A-1) shows the
 two branches of `push()` and a `pop()` that removes a minimum.
 
-![Figure A.1. A `MinStack` with the items 5, 3, 7, 3 after `push(9)`, `push(2)` and `pop()`; what each operation adds is in orange, what it reads or removes in violet, the rest in the faint tint. The 9 does not enter $M$, while the 2 does, and leaves it with `pop()`.](../figures/stack-min.svg){#fig-A-1}
+![Figure A.1. A `MinStack` with the items 5, 3, 7, 3 after `push(9)`, `push(2)` and `pop()`; what each operation adds is in orange, what it reads or removes in violet, the rest in gold. The 9 does not enter $M$, while the 2 does, and leaves it with `pop()`.](../figures/stack-min.svg){#fig-A-1}
 
 The code of the two operations is the pseudocode with the names of the
 class. We show it here, as the example of how a structure is written,
