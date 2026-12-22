@@ -3,7 +3,9 @@
 // LaTeX figure with that caption, while MkDocs leaves the caption only in
 // the alt text of the image. Here each image whose id starts with "fig-" is
 // wrapped in a <figure> with the alt text as its <figcaption>, before
-// katex-init.js (loaded after this file) typesets the math in it.
+// katex-init.js (loaded after this file) typesets the math in it. The image
+// is that of the light scheme, followed by the one of the dark scheme
+// [see hooks.py], each in the link of the lightbox: both go in the figure.
 document$.subscribe(() => {
   document.querySelectorAll('img[id^="fig-"]').forEach((img) => {
     if (img.closest("figure")) return;
@@ -24,8 +26,14 @@ document$.subscribe(() => {
         }
       });
     });
-    img.parentNode.insertBefore(fig, img);
-    fig.appendChild(img);
+    const box = img.closest("a.glightbox") || img;
+    const dark = box.nextElementSibling;
+    box.parentNode.insertBefore(fig, box);
+    fig.appendChild(box);
+    if (dark && (dark.matches('img[src$="#only-dark"]') ||
+                 dark.querySelector('img[src$="#only-dark"]'))) {
+      fig.appendChild(dark);
+    }
     fig.appendChild(cap);
   });
 });

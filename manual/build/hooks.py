@@ -14,6 +14,10 @@
 # from include/, include/ADS/ or manual/, then as the end of a single path    #
 # of the repository; when more paths end with it, the one in the folder of    #
 # the area of the chapter wins, else the table AMBIGUOUS decides.             #
+# Also (iii) each figure, written once as ![caption](../figures/x.svg){...},  #
+# appears twice, as x.svg#only-light and as x-dark.svg#only-dark, which the  #
+# theme shows on its light and on its dark scheme; x-dark.svg is written by  #
+# svg-dark.py, from x.svg, before the site is built.                         #
 # --------------------------------------------------------------------------- #
 
 import os
@@ -42,6 +46,19 @@ AMBIGUOUS = {
 # the names written as code that stand for a kind of file or folder, not
 # for one of them
 GENERIC = {'impl/'}
+
+# a figure of a page: the image (its caption, with any [link](...) in it,
+# and its path without .svg), then its attributes
+FIGURE = re.compile(r'(!\[((?:[^\[\]]|\[[^\[\]]*\])*)\]'
+                    r'\(([^()\s#]*figures/[^()\s#]+)\.svg\))(\{[^}]*\})?')
+
+
+def figures(markdown):
+    """each figure of a page as its two variants, for the light and for the
+    dark scheme"""
+    return FIGURE.sub(lambda m: f'![{m[2]}]({m[3]}.svg#only-light)'
+                      f'{m[4] or ""}![{m[2]}]({m[3]}-dark.svg#only-dark)',
+                      markdown)
 
 _tracked = None
 
@@ -149,7 +166,7 @@ def on_page_markdown(markdown, page=None, **kwargs):
     if page is not None:
         chapter = os.path.splitext(os.path.basename(page.file.src_path))[0]
     out, disp = [], False
-    for line, free in lines_out_of_code(markdown):
+    for line, free in lines_out_of_code(figures(markdown)):
         s = line.strip()
         ind = line[:len(line) - len(line.lstrip())]
         if not free and len(s) > 4 and s.startswith('$$') and \

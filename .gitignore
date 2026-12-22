@@ -2,6 +2,8 @@
 build/
 !manual/build/
 manual-site/
+# the figures of the dark scheme of the site [see manual/build/Makefile]
+manual/figures/*-dark.svg
 build-make/
 cmake-build-*/
 build-docs/

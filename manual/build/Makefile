@@ -5,6 +5,7 @@
 #   make html      # static MkDocs site                -> ../../manual-site/
 #   make serve     # live MkDocs preview at 127.0.0.1:8000
 #   make figures   # (re)build each figure .pdf and .svg from its TikZ source
+#   make dark      # the variant of each .svg for the dark scheme of the site
 #   make snippets  # extract the code and the pseudocode of the headers
 #   make check     # the bibliography and the map of chapter 1 are complete,
 #                  # every include of the chapters is extracted, the
@@ -15,7 +16,8 @@
 #
 # Prerequisites:
 #   pandoc, a LaTeX distribution (pdflatex + the usual packages),
-#   python3 with mkdocs + mkdocs-material + pymdown-extensions,
+#   python3 with mkdocs + mkdocs-material + pymdown-extensions +
+#   mkdocs-glightbox,
 #   poppler-utils (pdftocairo) for figure conversion.
 
 MANUAL  := ..
@@ -31,7 +33,7 @@ CTESTS  := $(CTESTS),$(MANUAL)/../test/interop_examples_mpi.cpp
 LAMALUNGA ?= $(HOME)/GDrive/lamalunga
 FIGTEX  := $(filter-out $(FIGDIR)/tikz-ads.tex,$(wildcard $(FIGDIR)/*.tex))
 
-.PHONY: pdf html serve figures snippets check clean
+.PHONY: pdf html serve figures dark snippets check clean
 
 # each chapter read by itself and the ASTs joined [see joinast.py]
 pdf: figures snippets
@@ -39,11 +41,11 @@ pdf: figures snippets
 	pandoc --defaults=$(GENDIR)/pandoc.yaml -o $(PDF_OUT)
 	@echo "PDF written to $(PDF_OUT)"
 
-html: figures snippets
+html: figures dark snippets
 	mkdocs build -f mkdocs.yml
 	@echo "Static site written to ../../manual-site/"
 
-serve: figures snippets
+serve: figures dark snippets
 	mkdocs serve -f mkdocs.yml
 
 # Each authored figure is a standalone TikZ file, built to .pdf (for the
@@ -61,6 +63,14 @@ $(FIGDIR)/%.pdf: $(FIGDIR)/%.tex $(FIGDIR)/tikz-ads.tex
 
 $(FIGDIR)/%.svg: $(FIGDIR)/%.pdf
 	pdftocairo -svg $< $@
+
+# The variant of each figure for the dark scheme of the site, written from
+# its .svg [see svg-dark.py and hooks.py], never edited nor committed.
+FIGSVG := $(filter-out %-dark.svg,$(wildcard $(FIGDIR)/*.svg))
+dark: $(FIGSVG:.svg=-dark.svg)
+
+$(FIGDIR)/%-dark.svg: $(FIGDIR)/%.svg svg-dark.py
+	python3 svg-dark.py $< $@
 
 # The code between the markers //! [name] and the pseudocode of the
 # comments of the headers, which the chapters include with --8<--.
@@ -85,4 +95,5 @@ check:
 
 clean:
 	rm -rf ../../manual-site $(GENDIR)
+	rm -f $(FIGDIR)/*-dark.svg
 	rm -f $(PDF_OUT)

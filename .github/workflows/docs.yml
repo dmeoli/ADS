@@ -78,8 +78,11 @@ jobs:
       # checks of the manual are in the job checks of ci.yml)
       - name: the manual
         run: |
-          pip install mkdocs-material pymdown-extensions
+          pip install mkdocs-material pymdown-extensions mkdocs-glightbox
           python3 manual/build/snarf.py include manual/generated
+          for f in manual/figures/*.svg; do
+            python3 manual/build/svg-dark.py "$f" "${f%.svg}-dark.svg"
+          done
           cd manual/build
           mkdocs build -f mkdocs.yml \
                  -d "$GITHUB_WORKSPACE/build-docs/html/manual"

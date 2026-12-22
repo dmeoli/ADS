@@ -181,10 +181,12 @@ first column through the dashes of its separator row.
    a paragraph of its own (see section 2).
 4. Commit the `.tex`, the `.pdf` and the `.svg`.
 
-On the dark theme of the site, `build/extra.css` puts each figure on a white
-rounded card: a figure is drawn dark on a transparent ground, as for the PDF,
-and is never recolored for that theme, while the light theme shows it as
-it is.
+Figures are drawn dark on a transparent page; the build derives the
+dark-theme variant with `build/svg-dark.py` (never recolor by hand, no
+`currentColor`), and the site shows the variant of the theme; a click opens
+the figure enlarged (glightbox). The variant, `figures/<name>-dark.svg`, is
+written by `make dark` (and by `make html` and `make serve`) and is not
+committed; `build/hooks.py` puts both variants in the page.
 
 ---
 

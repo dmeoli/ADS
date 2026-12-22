@@ -60,8 +60,18 @@ theme:
   # the fonts of the PDF, served with the site [see extra.css]
   font: false
 
+# the search of the theme, and each figure opened enlarged by a click, in the
+# variant of the current scheme [see hooks.py]
+plugins:
+  - search
+  - glightbox:
+      auto_themed: true
+      zoomable: true
+      draggable: false
+      skip_classes: [no-zoom]
+
 # the displays set apart from their paragraphs and the names of the sources
-# made links [see hooks.py]
+# made links, and the two variants of each figure [see hooks.py]
 hooks:
   - hooks.py
 

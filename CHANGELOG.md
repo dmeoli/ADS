@@ -1804,8 +1804,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - the figures of the site of the manual read on its dark theme, where their
-  ink in dark grey on a transparent ground vanished: `extra.css` puts each
-  of them on a white card there, and `MAINTENANCE.md` says so
+  ink in dark grey on a transparent ground vanished: the build writes a
+  variant of each of them for that theme, with its text and its lines
+  recolored, and the site shows the variant of the current theme; a click
+  opens a figure enlarged; `MAINTENANCE.md` says so
 - the library and its tests build with MSVC 14.44 (Visual Studio 2022):
   `DaryHeap::secondTop()` returns the new member type `Second`, so that its
   definition out of the class matches its declaration; the deleted
