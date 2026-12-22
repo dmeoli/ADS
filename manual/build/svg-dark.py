@@ -5,7 +5,8 @@
 
 Every colour of in.svg (an attribute fill, stroke, stop-color or flood-color,
 or the same property inside a style) is mapped in the OKLab space: the
-lightness is reversed onto the range of the dark theme, so that black text
+lightness is reversed onto the range of the dark theme (lifting the
+middle greys), so that black text
 and lines become light and light fills become dark panels, while hue and
 chroma are kept, so that each colour stays recognisable.  Transparent parts
 stay transparent, and the figure lies directly on the page.
@@ -15,9 +16,11 @@ import math
 import re
 import sys
 
-# lightness (OKLab) given to white and to black
+# lightness (OKLab) given to white and to black, and the exponent that
+# lifts the middle greys, so that small grey labels keep their contrast
 L_WHITE = 0.27
 L_BLACK = 0.93
+GAMMA = 0.75
 
 
 def _lin(c):
@@ -55,7 +58,7 @@ def _in_gamut(rgb):
 def dark(r, g, b):
     """Map an sRGB colour (components in [0,1]) to its dark-theme colour."""
     L, a, bb = _to_oklab(r, g, b)
-    L2 = L_WHITE + (L_BLACK - L_WHITE) * (1.0 - L)
+    L2 = L_WHITE + (L_BLACK - L_WHITE) * max(1.0 - L, 0.0) ** GAMMA
     C, h = math.hypot(a, bb), math.atan2(bb, a)
     # the largest chroma, up to the original one, that stays in sRGB
     lo, hi = 0.0, C
