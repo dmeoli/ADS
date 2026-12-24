@@ -353,6 +353,7 @@ class ChainedHashTable
  void rebuild( std::size_t m );
 
  mutable std::vector< Bucket > f_T;    ///< the lists
+ std::size_t f_m;                      ///< their number, kept by itself
  std::size_t f_m0;                     ///< the initial size
  bool f_restructure;                   ///< whether it restructures
  double f_grow = 2;                    ///< the load that doubles it

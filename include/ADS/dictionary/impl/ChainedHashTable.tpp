@@ -26,7 +26,7 @@ template< class K , class V , Chain C , class H >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 ChainedHashTable< K , V , C , H >::ChainedHashTable( std::size_t m ,
 						  bool restructure , H h )
-    : f_T( m ) , f_m0( m ) , f_restructure( restructure ) , f_h( h )
+    : f_T( m ) , f_m( m ) , f_m0( m ) , f_restructure( restructure ) , f_h( h )
 {
  ADS_PRE( m > 0 );
  if constexpr( PlaceHash< H , K > )
@@ -37,7 +37,7 @@ template< class K , class V , Chain C , class H >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 ChainedHashTable< K , V , C , H >::ChainedHashTable( std::size_t m , double g ,
 						  double s , H h )
-    : f_T( m ) , f_m0( m ) , f_restructure( true ) , f_grow( g ) ,
+    : f_T( m ) , f_m( m ) , f_m0( m ) , f_restructure( true ) , f_grow( g ) ,
       f_shrink( s ) ,
       f_h( h )
 {
@@ -195,9 +195,9 @@ template< class K , class V , Chain C , class H >
 std::size_t ChainedHashTable< K , V , C , H >::place( const K & k ) const
 {
  if constexpr( PlaceHash< H , K > )
-  return( f_h.place( k , f_T.size() ) );
+  return( f_h.place( k , f_m ) );
  else
-  return( f_h( k ) % f_T.size() );
+  return( f_h( k ) % f_m );
  }
 
 template< class K , class V , Chain C , class H >
@@ -269,6 +269,7 @@ void ChainedHashTable< K , V , C , H >::rebuild( std::size_t m )
 {
  std::vector< Bucket > T( m );
  std::swap( f_T , T );
+ f_m = m;
  for( auto & L : T )
   for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) ) {
    const auto & kv = L.read( p );
