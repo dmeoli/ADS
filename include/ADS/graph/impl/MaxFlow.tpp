@@ -177,6 +177,7 @@ inline void FlowNetwork::assignFlow( const std::vector< long long > & F )
  f_imbNodes.clear();
  f_unbalanced = false;
  f_vt = f_rs = -1;  // the sums again at the next need
+ f_ends = false;    // conserved who knows where
  ADS_INVARIANT( skewSymmetric() );
  }
 
@@ -188,7 +189,28 @@ inline void FlowNetwork::clearFlow( void )
  f_unbalanced = false;
  f_vin = 0;   // no flow into any node
  f_rs = -1;   // the capacities out of s, summed at the next need
+ f_es = f_et = -1;  // a flow between any two nodes
+ f_ends = true;
  ADS_INVARIANT( skewSymmetric() );
+ }
+
+inline void FlowNetwork::adopt( int s , int t )
+{
+ if( f_imb.size() != std::size_t( n() ) )
+  f_imb.assign( n() , 0 );
+ else
+  std::fill( f_imb.begin() , f_imb.end() , 0 );
+ for( std::size_t e = 0 ; e < f_to.size() ; e += 2 )
+  if( const long long f = f_cap[ e ] - f_res[ e ] ; f != 0 ) {
+   f_imb[ f_to[ e ] ] += f;      // into the head
+   f_imb[ f_to[ e ^ 1 ] ] -= f;  // out of the tail
+   }
+ f_imb[ s ] = f_imb[ t ] = 0;
+ f_imbNodes.clear();
+ for( int x = 0 ; x < n() ; ++x )
+  if( f_imb[ x ] != 0 )
+   f_imbNodes.push_back( x );
+ f_unbalanced = ! f_imbNodes.empty();
  }
 
 inline bool FlowNetwork::preflowFits( int s )
@@ -216,6 +238,13 @@ inline long long FlowNetwork::maxFlow( int s , int t , Augment how ,
 {
  ADS_PRE( ( s >= 0 ) && ( s < n() ) && ( t >= 0 ) && ( t < n() ) &&
 	  ( s != t ) );
+ // a flow for other ends, or of assignFlow(), conserved at every node but
+ // s and t only once the net flows into the others are routed
+ if( ! f_ends || ( ( f_es >= 0 ) && ( ( f_es != s ) || ( f_et != t ) ) ) )
+  adopt( s , t );
+ f_es = s;
+ f_et = t;
+ f_ends = true;
  // the value before the cuts of setCapacity(), whose excess or deficit
  // at t is the flow that they took from it or gave it
  const long long before = inflow( t ) - ( f_unbalanced ? f_imb[ t ] : 0 );

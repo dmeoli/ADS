@@ -2858,8 +2858,8 @@ prototype and its cost ([Montresor 2025, §11.3 to
 | Fibonacci heap | `FIBONACCI` | [Fredman and Tarjan 1987](Z-bibliography.md#ref-fredman1987) | $O( m + n \log n )$ | as above |
 | heap with the working-set bound | `universalDijkstra()` | [Haeupler et al. 2024](Z-bibliography.md#ref-haeupler2024) | $O( m + \log D )$, universally optimal | as above |
 | queue | `QUEUE` | Bellman, [Ford 1956](Z-bibliography.md#ref-ford1956b) and [Moore 1959](Z-bibliography.md#ref-moore1959) | $O( n m )$ | a negative cycle detected |
-| stack | `STACK` | | exponential in the worst case | no negative cycle allowed |
-| deque | `DEQUE` | Pape and D'Esopo ([Pape 1974](Z-bibliography.md#ref-pape1974)) | exponential in the worst case | no negative cycle allowed |
+| stack | `STACK` | | exponential in the worst case | a negative cycle detected by the edges of the walks (since 0.2.0) |
+| deque | `DEQUE` | Pape and D'Esopo ([Pape 1974](Z-bibliography.md#ref-pape1974)) | exponential in the worst case | as the stack |
 
 <span id="lem-14-31"></span>**Lemma 14.31.** *With nonnegative costs and
 $S$ a priority queue on $d$, each node extracted has
@@ -2909,9 +2909,20 @@ $\square$
 
 `bellmanFordMoore()` therefore returns with the flag `negativeCycle` set when
 it finds one, and `reachesNegativeCycle( g , r )` uses it to decide whether a
-negative cycle is reachable. With the other frontiers there must be no
-negative cycle (a precondition checked at the level of the audits, by the same
-algorithm). Of these, the priority queues are still correct with negative
+negative cycle is reachable. The other frontiers extract a node more than
+$n$ times even with no negative cycle, but they find one all the same (since
+0.2.0; before, a negative cycle was a precondition of the audits): the
+prototype keeps, for each node, the number of the edges of the walk whose
+cost is its $d$, one more than that of the node that relaxed it, and stops
+with `negativeCycle` set when a walk reaches $n$ edges. Such a walk repeats
+a node $x$, whose $d$ fell from its first visit to its second, since a node
+takes a new $d$ only below the one it had; the closed walk between them
+costs the difference, which is negative, while with no negative cycle every
+walk that gives a $d$ is a path, of fewer than $n$ edges. The prototype
+then stops before its distances leave those of walks of about $n$ edges,
+which also ends the solves from scratch of the observer of
+[§14.13](14-graph.md#sec-14-13) on a negative cycle, by whichever frontier.
+Of the other frontiers, the priority queues are still correct with negative
 costs and no negative cycle, but may extract a node more than once. Instead,
 the stack and the deque are superpolynomial in the worst case ([Montresor
 2025, §11.7 and §11.8](Z-bibliography.md#ref-montresor2025)); the deque is,
@@ -3027,10 +3038,23 @@ $\square$
 `floydWarshall( g )` ([Floyd 1962](Z-bibliography.md#ref-floyd1962), on the
 closure of [Warshall 1962](Z-bibliography.md#ref-warshall1962)) fills (14.7)
 in place, overwriting $d$ and the predecessors $p$ for $k = 1 , \ldots , n$,
-in $\Theta( n^3 )$ time and $\Theta( n^2 )$ space, with costs of any sign. The
+in $\Theta( n^3 )$ time and $\Theta( n^2 )$ space, with costs of any sign. Of
+parallel edges, which a `StaticGraph` allows, $d^0$ takes the lightest, as
+the lemma has it (since 0.2.0; before, the last one read won). The
 result is an `AllPairs`, whose row $u$ of $p$ is the tree of the shortest
 paths from $u$ as a vector of parents, and whose flag `negativeCycle` is set
-when some $d[ u ][ u ] < 0$. Its matrices have $\mathrm{bound}()$ rows, and
+when some $d[ u ][ u ] < 0$; the rounds stop at the end of the first that
+sets it (since 0.2.0). Before it each $d^k$ is the cost of a path, and in
+it of two, since the row and the column of $v_{k-1}$ do not change in the
+round $k$ while $d[ v_{k-1} ][ v_{k-1} ] = 0$; after it the entries may fall
+exponentially in $n$ ([Hougardy 2010](Z-bibliography.md#ref-hougardy2010)),
+about $-2^{k-1}$ after the round $k$ on a complete graph of costs $-1$,
+which overflows an `int` from 34 nodes. At the level of the audits each row
+is checked on the graph itself, every parallel copy included: $d[ u ][ u ] =
+0$, the conditions (14.6) on every edge, and a tight edge from the
+predecessor of each node reached, the predecessors leading back to $u$;
+these hold for the distances and for nothing else, whatever the matrix that
+the algorithm reads. Its matrices have $\mathrm{bound}()$ rows, and
 those of a deleted name stay at $\infty$ and `NIL`. After the insertion of an
 edge $( a , b )$ of cost $w$ a path that improves uses it once. Hence
 `addEdge( R , a , b , w )` updates the matrices by
@@ -3112,7 +3136,11 @@ of them; we stop after $n - 1$ edges ([Kruskal
 1956](Z-bibliography.md#ref-kruskal1956)). The sort costs $O( m \log n )$ (or
 $O( m + n + k )$ by a counting sort, with integer weights in $[ 0 , k )$ and
 $k > 0$, [Montresor 2025, exercise
-14.2](Z-bibliography.md#ref-montresor2025)). With an MFSET of [chapter
+14.2](Z-bibliography.md#ref-montresor2025)). On weights in $[ 0 , k )$ that
+are not integers the counting sort is on $\lfloor w \rfloor$, and each bucket
+that is not already in order is then sorted within it, stably (since 0.2.0;
+before, the edges of a bucket kept the order of the input, so that weights
+0.9 and 0.5 gave the heavier edge). With an MFSET of [chapter
 11](11-mfset.md#ch-11), with the union by rank and the compression of the
 paths, the rest costs $O( m \, \alpha( m , n ) )$, with $\alpha$ the inverse
 of the function of Ackermann, at most 4 for any input that one may store. The
@@ -3425,8 +3453,14 @@ end the network carries a flow again.*
 cycles, and the units removed from $( u , v )$ lay on some of them. Each
 of these gives, backwards from $u$ to $s$ (or along the rest of a cycle to
 $v$) and forwards from $v$ to $t$, the residual paths that carry the
-excess of $u$ and fill the deficit of $v$. When all the excesses and
-deficits of the inner nodes are zero the conservation holds. $\square$
+excess of $u$ and fill the deficit of $v$. The same holds of any flow
+within the capacities, as the one that `maxFlow()` takes after a change of
+the ends or `assignFlow()`: it decomposes into cycles and paths each from
+a node where more leaves than enters, $s$, $t$ or a deficit, to one where
+more enters, $s$, $t$ or an excess, so that an excess reaches backwards
+the start of a path into it and a deficit forwards the end of one out of
+it. When all the excesses and deficits of the inner nodes are zero the
+conservation holds. $\square$
 
 Here the two ways of increasing the flow differ. The augmenting paths of
 `DINIC` start from the flow and stop at the first visit from $s$ that misses
@@ -3450,7 +3484,15 @@ nodes by the number of the visit, so that a warm call that finds the flow
 maximum costs that side and not the $n$ nodes; likewise `DINIC` resets its
 levels and its cursors only on the nodes of its last visit of the levels. `clearFlow()` sets the flow
 of every edge to zero, as `assignFlow()` of the zero flow does with no
-vector to give. Finally, the other functions of the class are the
+vector to give. The network also keeps the ends of the flow there is (since
+0.2.0): a `maxFlow( s' , t' )` after a flow for other ends, or after
+`assignFlow()`, first takes the net flow into each node other than $s'$ and
+$t'$ as its excess (or, if negative, its deficit), in $O( n + m )$, and
+routes them by [Algorithm 14.17](14-graph.md#alg-14-17) before it
+augments, so that it starts from a flow from $s'$ to $t'$, and it returns
+the change of the net flow into $t'$ (before, it augmented a flow conserved
+at the old ends, and on $0 \to 1 \to 2$ of capacity 1 `maxFlow( 0 , 2 )`
+after `maxFlow( 0 , 1 )` returned 0). Finally, the other functions of the class are the
 obvious ones: `addNode()`, `n()`, `flow( e )` and `capacity( e )`. In all, we
 list the declarations of `MaxFlow.h`:
 
@@ -3982,7 +4024,13 @@ tight; finally, it flips the pairs along the path ([Algorithm
 14.20](14-graph.md#alg-14-20)). On the dense matrix a search costs $O( n^2 )$,
 with an array in place of the heap, and $n$ of them give $O( n^3 )$. Its
 potentials start from $u_i = \min_j c( i , j )$ and $v = 0$, which satisfy
-(14.9) whatever the signs of the costs.
+(14.9) whatever the signs of the costs. The type $W$ of the costs is
+signed, integral or floating (since 0.2.0): the potentials of the columns
+go below zero and the reduced costs compared with zero are differences,
+which wrap on an unsigned type (before, one was accepted, and its warm
+repair missed a cost lowered off the matching: on $( 3 , 5 ; 5 , 3 )$ with
+the two costs 5 set to 0, a total of 6 instead of 0, which the audit, in
+the same arithmetic, could not see).
 
 <span id="lem-14-51"></span>**Lemma 14.51.** *Let $( u , v , M )$
 satisfy (14.9) with the pairs of $M$ tight, let $\delta_j$ be the
@@ -4076,7 +4124,7 @@ concept AssignmentEngine =
    };
 
 template< class W = long long , ReoptPolicy P = RatioPolicy , class E = void >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
           ( std::is_void_v< E > || AssignmentEngine< E , W > )
 class Assignment
 {

@@ -12,9 +12,12 @@
  * - `kruskal()` scans the edges by increasing weight and keeps one if its ends
  *   are in two components of the forest, an MFSET with the rank and the
  *   compression of the paths: \f$ O( m \log n ) \f$ for the sort and almost
- *   \f$ O( m ) \f$ for the rest; it stops after n - 1 edges. With integer
- *   weights in [ 0 , k ) the edges are sorted by Counting Sort,
- *   \f$ O( m + n + k ) \f$ (exercise 14.2).
+ *   \f$ O( m ) \f$ for the rest; it stops after n - 1 edges. With weights
+ *   in [ 0 , k ) the edges are sorted by Counting Sort on the integer
+ *   parts of the weights, \f$ O( m + n + k ) \f$ on integer weights
+ *   (exercise 14.2); on weights that are not integers each bucket is then
+ *   sorted within it if it is not already, so that the order is that of
+ *   the weights.
  * - `prim()` grows the tree from a root r, adding the lightest edge that
  *   leaves it, the nodes in a priority queue by the weight of their
  *   lightest edge to the tree: \f$ O( m \log n ) \f$ with a binary heap,
@@ -118,8 +121,9 @@ template< Graph G >
 std::vector< WeightedEdge< typename G::Weight > > edges( const G & g );
 
 /// the edges of a minimum spanning forest of the nodes
-/// \f$ [ 0 , n ) \f$; with \f$ k > 0 \f$ the weights are integers in
-/// \f$ [ 0 , k ) \f$, sorted by counting
+/// \f$ [ 0 , n ) \f$; with \f$ k > 0 \f$ the weights are in
+/// \f$ [ 0 , k ) \f$, sorted by counting on their integer parts and, when
+/// they are not integers, within each bucket
 ///
 /// In pseudocode (section 14.3): by Theorem 14.1 the lightest edge between
 /// two components of the forest belongs to a minimum spanning forest.
@@ -127,7 +131,8 @@ std::vector< WeightedEdge< typename G::Weight > > edges( const G & g );
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{kruskal}( n , A ) \cr
 /// 2 & \quad \text{sort } A \text{ by increasing weight}\quad
-///     \triangleright\ \text{by Counting Sort if } k > 0 \cr
+///     \triangleright\ \text{by Counting Sort on } \lfloor w \rfloor
+///     \text{ if } k > 0 \cr
 /// 3 & \quad M \gets \text{the MFSET of } \{ 0 \} , \ldots , \{ n - 1 \};\ T
 ///     \gets \emptyset \cr
 /// 4 & \quad \textbf{foreach}\ [ u , v ] \in A

@@ -42,7 +42,6 @@ shortestPaths( const G & g , int r , S & frontier , K & counts )
 {
  constexpr bool fifo = requires { requires S::fifo; };
  ADS_PRE( g.hasNode( r ) && frontier.empty() );
- ADS_AUDIT( fifo || ! reachesNegativeCycle( g , r ) );
  using D = typename G::Weight;
  const D INF = infinity< D >();
  const int n = g.bound();
@@ -51,6 +50,11 @@ shortestPaths( const G & g , int r , S & frontier , K & counts )
  R.T.assign( n , NIL );
  std::vector< bool > b( n , false );
  std::vector< int > count( fifo ? n : 0 , 0 );
+ // with the other frontiers the edges of the walk that gave each distance:
+ // n of them repeat a node x, whose distance fell along the walk from x
+ // to x, a cycle of negative cost; without one every walk is a path
+ std::vector< int > len( fifo ? 0 : n , 0 );
+ bool cycle = false;
  K k = counts;  // in a local, not behind the closure
 
  R.d[ r ] = D( 0 );
@@ -65,7 +69,8 @@ shortestPaths( const G & g , int r , S & frontier , K & counts )
   if constexpr( fifo )
    if( ++count[ u ] > n ) {
     // a node is extracted at most n times by a queue, unless there is a
-    // negative cycle; the other frontiers have no such bound
+    // negative cycle; the other frontiers have no such bound, and count
+    // the edges of the walks instead
     R.negativeCycle = true;
     counts = k;
     return( R );
@@ -77,6 +82,9 @@ shortestPaths( const G & g , int r , S & frontier , K & counts )
     const bool first = ( R.d[ v ] == INF );
     R.d[ v ] = nd;
     R.T[ v ] = u;
+    if constexpr( ! fifo )
+     if( ( len[ v ] = len[ u ] + 1 ) >= n )
+      cycle = true;
     if( ! b[ v ] ) {
      frontier.add( v , nd , first );  // (3)
      ++k.adds;
@@ -88,6 +96,12 @@ shortestPaths( const G & g , int r , S & frontier , K & counts )
      }
     }
    } );
+  if constexpr( ! fifo )
+   if( cycle ) {
+    R.negativeCycle = true;
+    counts = k;
+    return( R );
+    }
   }
  counts = k;
  ADS_AUDIT( isShortestPathTree( g , r , R ) );

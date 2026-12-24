@@ -28,7 +28,9 @@
  * - `QUEUE`: Bellman-Ford-Moore, a node extracted at most n times even with
  *   negative costs, \f$ O( n m ) \f$, and a negative cycle reachable from r
  *   is detected when a node is extracted more than n times (exercise
- *   11.2); with the other frontiers there must be no negative cycle;
+ *   11.2); the other frontiers have no such bound, and detect it when the
+ *   walk that gave a distance reaches n edges, since its repeated node
+ *   lowered its own distance along it;
  * - `STACK`: superpolynomial in the worst case (section 11.7);
  * - `DEQUE`: Pape-D'Esopo (section 11.8), a node at the tail of S the first
  *   time and at its head afterwards, superpolynomial in the worst case and
@@ -56,12 +58,13 @@
  * stay strictly between -infinity< D >() and infinity< D >(), and a node
  * at distance infinity< D >() counts as unreachable.
  *
- * The contracts [see `Contract.h`]: r is a node; with a frontier other than
- * `QUEUE` no negative cycle is reachable from r, and `dagShortestPaths()`
- * needs an acyclic graph, both checked at the level of the audits (the first
- * by Bellman-Ford, \f$ O( n m ) \f$); the tree found satisfies the conditions
- * of Bellman unless a negative cycle was found, which `isShortestPathTree()`
- * checks. The functions are defined in `ShortestPaths.tpp`.
+ * The contracts [see `Contract.h`]: r is a node; `dagShortestPaths()` needs
+ * an acyclic graph, checked at the level of the audits; the tree found
+ * satisfies the conditions of Bellman unless a negative cycle was found,
+ * which `isShortestPathTree()` checks. The prototype finds a negative cycle
+ * reachable from r on every frontier, so that none is a precondition, and
+ * stops there, its distances those of walks of \f$ O( n ) \f$ edges.
+ * The functions are defined in `ShortestPaths.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, chapter 11,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap11.pdf
@@ -459,8 +462,7 @@ class DequeFrontier
 ///     \text{structure of kind } \mathit{how} )
 /// \end{array}}
 /// \f]
-/// \pre \f$ r \f$ is a node; no negative cycle reachable from \f$ r \f$ unless
-///      `how` is `QUEUE` (audit)
+/// \pre \f$ r \f$ is a node
 /// \post the conditions of Bellman, unless a negative cycle was found
 ///       (audit)
 template< Graph G >
@@ -486,6 +488,8 @@ ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
 /// 6 & \qquad \textbf{if}\ S \text{ is a queue and } u
 ///     \text{ has now left it } n + 1 \text{ times}\ \textbf{then return}
 ///     \ \text{a negative cycle} \cr
+///   & \qquad\quad \triangleright\ \text{otherwise one when the walk of a}
+///     \text{ distance set in line 9 has } n \text{ edges} \cr
 /// 7 & \qquad \textbf{foreach}\ v \in G.\mathrm{adj}( u )\ \textbf{do} \cr
 /// 8 & \qquad\quad \textbf{if}\ d[ v ] \le d[ u ] + w( u , v )
 ///     \ \textbf{then continue}\quad \triangleright
@@ -497,8 +501,7 @@ ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
 /// 11 & \quad \textbf{return}\ ( d , T )
 /// \end{array}}
 /// \f]
-/// \pre \f$ r \f$ is a node, \f$ S \f$ is empty; no negative cycle reachable
-///      from \f$ r \f$ unless \f$ S \f$ is first in, first out (audit)
+/// \pre \f$ r \f$ is a node, \f$ S \f$ is empty
 /// \post the conditions of Bellman, unless a negative cycle was found
 ///       (audit)
 template< Graph G , class S >

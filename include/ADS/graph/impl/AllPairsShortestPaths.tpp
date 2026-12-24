@@ -37,35 +37,64 @@ bool triangleClosed( const AllPairs< D > & R )
  return( true );
  }
 
-/// the distances of floydWarshall() without negative cycles: 0 on the
-/// diagonal, at most the cost of each edge, closed under the triangle
-/// inequality, and d[ u ][ v ] = d[ u ][ p ] + w( p , v ) with
-/// p = p[ u ][ v ]
+/// the distances of floydWarshall() without negative cycles, checked on the
+/// edges of g themselves and not on a matrix built from them: for each
+/// source u, d[ u ][ u ] = 0, no edge ( x , v ) of any copy leaves
+/// d[ u ][ x ] + w below d[ u ][ v ], and every finite d[ u ][ v ], v != u,
+/// is d[ u ][ p ] + w( p , v ) for an edge from p = p[ u ][ v ] to v, the
+/// predecessors leading back to u; these are the conditions of Bellman on
+/// each row, which hold for the distances and for nothing else
 template< Graph G >
 bool allPairsOk( const G & g , const AllPairs< typename G::Weight > & R )
 {
  using D = typename G::Weight;
  const D INF = infinity< D >();
  const int n = g.bound();
- std::vector< std::vector< D > > W( n , std::vector< D >( n , INF ) );
- for( int u : g.V() )
-  g.forEachEdge( u , [ & ]( int v , const D & w ) { W[ u ][ v ] = w; } );
+ std::vector< char > tight( n ) , state( n );
  for( int u : g.V() ) {
-  if( R.d[ u ][ u ] != D( 0 ) )
+  const auto & d = R.d[ u ];
+  const auto & p = R.p[ u ];
+  if( ( d[ u ] != D( 0 ) ) || ( p[ u ] != NIL ) )
    return( false );
+  std::fill( tight.begin() , tight.end() , 0 );
+  bool ok = true;
+  for( int x : g.V() )
+   g.forEachEdge( x , [ & ]( int v , const D & w ) {
+    if( d[ x ] == INF )
+     return;
+    if( d[ x ] + w < d[ v ] )
+     ok = false;  // an edge left to relax
+    else if( ( v != u ) && ( p[ v ] == x ) && ( d[ x ] + w == d[ v ] ) )
+     tight[ v ] = 1;
+    } );
+  if( ! ok )
+   return( false );
+  // each finite node reached from u along its predecessors: state 1 on
+  // the chain being followed, 2 once it is known to lead to u
+  std::fill( state.begin() , state.end() , 0 );
+  state[ u ] = 2;
   for( int v : g.V() ) {
-   if( ( W[ u ][ v ] != INF ) && ( W[ u ][ v ] < R.d[ u ][ v ] ) )
-    return( false );
-   if( ( u == v ) || ( R.d[ u ][ v ] == INF ) )
+   if( d[ v ] == INF ) {
+    if( p[ v ] != NIL )
+     return( false );
     continue;
-   const int p = R.p[ u ][ v ];
-   if( ( p < 0 ) || ( p >= n ) || ( W[ p ][ v ] == INF ) ||
-       ( R.d[ u ][ p ] == INF ) ||
-       ( R.d[ u ][ p ] + W[ p ][ v ] != R.d[ u ][ v ] ) )
+    }
+   if( ( v != u ) && ! tight[ v ] )
     return( false );
+   int x = v;
+   while( state[ x ] == 0 ) {
+    state[ x ] = 1;
+    x = p[ x ];
+    if( ( x < 0 ) || ( x >= n ) )
+     return( false );
+    }
+   if( state[ x ] == 1 )
+    return( false );  // a cycle of predecessors
+   for( x = v ; state[ x ] == 1 ; x = p[ x ] )
+    state[ x ] = 2;
    }
   }
- return( triangleClosed( R ) );
+ return( true );
  }
 
 }  // end( namespace detail )
@@ -82,11 +111,18 @@ AllPairs< typename G::Weight > floydWarshall( const G & g )
  for( int u : g.V() ) {
   R.d[ u ][ u ] = D( 0 );
   g.forEachEdge( u , [ & ]( int v , const D & w ) {
-   R.d[ u ][ v ] = w;
-   R.p[ u ][ v ] = u;
+   if( w < R.d[ u ][ v ] ) {  // the lightest of the parallel edges, and a
+    R.d[ u ][ v ] = w;         // loop only if negative
+    R.p[ u ][ v ] = u;
+    }
    } );
+  if( R.d[ u ][ u ] < D( 0 ) )
+   R.negativeCycle = true;
   }
- for( int k = 0 ; k < n ; ++k )
+ // the rounds stop at the first that closes a negative cycle: before it
+ // every entry is the cost of a path, and in it the sum of two, while
+ // after it the entries can fall exponentially in n and overflow D
+ for( int k = 0 ; ( k < n ) && ! R.negativeCycle ; ++k ) {
   for( int u = 0 ; u < n ; ++u ) {
    if( R.d[ u ][ k ] == INF )
     continue;
@@ -97,9 +133,10 @@ AllPairs< typename G::Weight > floydWarshall( const G & g )
      R.p[ u ][ v ] = R.p[ k ][ v ];
      }
    }
- for( int u = 0 ; u < n ; ++u )
-  if( R.d[ u ][ u ] < D( 0 ) )
-   R.negativeCycle = true;
+  for( int u = 0 ; u < n ; ++u )
+   if( R.d[ u ][ u ] < D( 0 ) )
+    R.negativeCycle = true;
+  }
  ADS_AUDIT( R.negativeCycle || detail::allPairsOk( g , R ) );
  return( R );
  }

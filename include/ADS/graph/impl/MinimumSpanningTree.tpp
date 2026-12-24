@@ -91,6 +91,18 @@ std::vector< WeightedEdge< W > > kruskal( int n ,
   for( const auto & e : A )
    B[ cnt[ std::size_t( e.w ) ]++ ] = e;
   A = std::move( B );
+  // a bucket holds the weights in [ i , i + 1 ), equal only if they are
+  // integral: the others sorted within it, stably
+  if constexpr( ! std::is_integral_v< W > )
+   for( long i = 0 ; i < k ; ++i ) {
+    const auto lo = A.begin() + std::ptrdiff_t( i ? cnt[ i - 1 ] : 0 );
+    const auto hi = A.begin() + std::ptrdiff_t( cnt[ i ] );
+    auto less = []( const auto & a , const auto & b ) {
+     return( a.w < b.w );
+     };
+    if( ! std::is_sorted( lo , hi , less ) )
+     std::stable_sort( lo , hi , less );
+    }
   }
  else
   std::stable_sort( A.begin() , A.end() ,

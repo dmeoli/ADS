@@ -35,7 +35,12 @@
  * of its edge, which leaves an excess and a deficit for the next
  * `maxFlow()` to route first (the reparametrization of the dynamic cuts of
  * Kohli and Torr), so that a flow is reoptimized after any change of the
- * capacities [see `MaxFlowObserver` of `Reoptimization.h`].
+ * capacities [see `MaxFlowObserver` of `Reoptimization.h`]. The network
+ * keeps the ends of the flow there is: a `maxFlow()` for other ends, or
+ * after `assignFlow()`, first takes the net flow into every node but the
+ * new ends as an excess or a deficit of the same kind, in
+ * \f$ O( n + m ) \f$, so that it starts from a flow from s to t and not
+ * from one that is conserved elsewhere.
  * `feasibleCirculation()` decides whether a circulation with lower and
  * upper bounds on the edges exists, by a maximum flow from a new source
  * that gives each node the lower bounds entering it.
@@ -176,7 +181,9 @@ class FlowNetwork
 
  /// the flow of each edge \f$ e \f$ set to \f$ F[ e / 2 ] \f$, e.g., one
  /// that another solver computed, and the excesses and the deficits left by
- /// `setCapacity()` forgotten, in \f$ O( n + m ) \f$ time
+ /// `setCapacity()` forgotten, in \f$ O( n + m ) \f$ time; the next
+ /// `maxFlow()` routes first what \f$ F \f$ does not conserve at the nodes
+ /// other than its ends
  /// \pre \f$ |F| \f$ is the number of edges, \f$ 0 \le F[ e / 2 ] \le
  ///      c( e ) \f$
  void assignFlow( const std::vector< long long > & F );
@@ -189,7 +196,12 @@ class FlowNetwork
  /// the maximum flow from \f$ s \f$ to \f$ t \f$, starting from the flow
  /// there is, after the excesses and the deficits left by `setCapacity()`
  /// are routed: the change of its value \f$ | f | \f$, the net flow into
- /// \f$ t \f$; the augmenting paths found go to `*paths`, if given (none
+ /// \f$ t \f$; if the flow there is was computed for other ends, or given
+ /// by `assignFlow()`, the net flow into each node other than \f$ s \f$
+ /// and \f$ t \f$ is first taken as its excess, in \f$ O( n + m ) \f$,
+ /// and routed as those of `setCapacity()`, and the change is from the net
+ /// flow into \f$ t \f$ there was; the augmenting paths found go to
+ /// `*paths`, if given (none
  /// for `PUSH_RELABEL`). `PUSH_RELABEL` leaves the call to `DINIC` when the
  /// residual capacities out of \f$ s \f$ and the excesses left by
  /// `setCapacity()` sum to more than `LLONG_MAX`, since the excesses of its
@@ -203,7 +215,10 @@ class FlowNetwork
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{maxFlow}( s , t , \mathit{how} )\quad
  ///     \triangleright\ c_f \text{ the residual capacity} \cr
- /// 2 & \quad \mathrm{rebalance}( s , t ) \cr
+ /// 2 & \quad \textbf{if}\ f \text{ is not for } ( s , t )\ \textbf{then}
+ ///     \ e( x ) \gets \text{the net flow into } x \text{ for each } x
+ ///     \notin \{ s , t \} \cr
+ ///   & \quad \mathrm{rebalance}( s , t ) \cr
  /// 3 & \quad \textbf{if}\ \mathit{how} = \mathrm{PUSH\_RELABEL}
  ///     \textbf{ and } c_f \text{ out of } s \text{ and the excesses sum}
  ///     \text{ to at most } 2^{63} - 1 \cr
@@ -291,6 +306,12 @@ class FlowNetwork
 
  /// whether the counters are the sums that they keep
  [[nodiscard]] bool countersHold( void ) const;
+
+ /// the net flow into each node other than \f$ s \f$ and \f$ t \f$ as
+ /// its excess, positive, or its deficit, negative, for `rebalance()`,
+ /// in \f$ O( n + m ) \f$: the flow there is made one from \f$ s \f$ to
+ /// \f$ t \f$ by the next routing
+ void adopt( int s , int t );
 
  /// the excesses (if `excesses`) and the deficits of `setCapacity()`
  /// routed, a flow again if `excesses`, and a preflow otherwise, whose
@@ -413,6 +434,11 @@ class FlowNetwork
  /// \f$ s \f$, updated by each path pushed, each change of a capacity and
  /// each run of the push-relabel in \f$ O( 1 ) \f$; a node \f$ -1 \f$ if a
  /// counter is not kept, as after `assignFlow()`
+ int f_es = -1;           ///< the ends of the flow there is, -1 if
+ int f_et = -1;           ///< it is zero
+ bool f_ends = true;      ///< whether the flow is conserved at every
+			  ///< node but f_es and f_et, false after
+			  ///< `assignFlow()`
  int f_vt = -1;           ///< the node whose net inflow is counted
  long long f_vin = 0;     ///< its net inflow
  int f_rs = -1;           ///< the node whose room out is counted

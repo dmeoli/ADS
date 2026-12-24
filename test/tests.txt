@@ -1678,14 +1678,19 @@ contract_geometry     hull                 inviluppo convesso, capitolo 12
 contract_geometry     closest-pair         coppia più vicina, contratti
 
 contract_graph        all-pairs            tutte le coppie, capitolo 11
+contract_graph        all-pairs-parallel   archi paralleli, ciclo negativo
 contract_graph        array-graph          grafo su vettore, capitolo 9
+contract_graph        assignment-signed    assegnamento su costi con segno
 contract_graph        eulerian             circuito euleriano, capitolo 9
 contract_graph        graphs               GRAPH, capitolo 9
+contract_graph        kruskal-buckets      Kruskal per conteggio, pesi reali
 contract_graph        max-flow             flusso massimo, capitolo 15
 contract_graph        max-flow-extremes    flusso massimo vicino a LLONG_MAX
+contract_graph        max-flow-terminals   flusso per altri estremi
 contract_graph        pointer-graph        grafo a puntatori, capitolo 9
 contract_graph        shortest-paths       cammini minimi, capitolo 11
 contract_graph        shortest-paths-extremes cammini vicini a INT_MAX
+contract_graph        shortest-paths-negative-cycle ciclo negativo
 contract_graph        spanning-tree        copertura minima, capitolo 14
 contract_graph        visits               visite, capitolo 9
 contract_graph        other-graphs         griglie, flussi, abbinamenti

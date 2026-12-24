@@ -1177,6 +1177,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `Assignment< W >` requires a signed type of the costs, integral or
+  floating (`std::is_signed_v< W >`): on an unsigned W the potentials of the
+  columns wrapped below zero and the warm repair, which frees a row only for
+  a reduced cost below zero, missed a cost lowered off the matching
+  (`Assignment< unsigned >( 2 , { 3 , 5 , 5 , 3 } )` with the costs 5 set to
+  0 gave 6 instead of 0), which the audit, in the same arithmetic, could not
+  see. Section 14.11.3 of the manual says so
+- the prototype of the shortest paths finds a negative cycle reachable from
+  r on every frontier, not only on a queue: it counts the edges of the walk
+  that gave each distance and stops with `negativeCycle` set at n of them,
+  so that a negative cycle is no longer a precondition of the other
+  frontiers (checked at the level of the audits by Bellman-Ford), and a
+  solve from scratch of `ShortestPathsObserver` on a negative cycle, by its
+  default heap after too many events or an abandon, ends instead of running
+  on while the distances overflowed (a path 0 -> 1 -> 2 of unit costs and
+  the arc 2 -> 1 of cost -5). Section 14.8.1 of the manual and its table of
+  the frontiers say so
 - `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
   `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
   list of the book, in O(n^2); the new `dijkstraList()` keeps the list.
@@ -1867,6 +1884,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `floydWarshall()` starts from the lightest of parallel edges, which a
+  `StaticGraph` allows, instead of the last one read ({(0,1,1), (0,1,5)}
+  gave a distance 5), and stops at the end of the first round that closes a
+  negative cycle, before the entries, which can fall exponentially in n,
+  overflow an integer type (about -2^33 on the complete digraph of 34 nodes
+  and costs -1, in `int`); its audit checks each row on the edges of the
+  graph, every copy included, by the conditions of Bellman and the
+  predecessors back to the source, instead of a matrix built as the
+  algorithm builds its own, which agreed with the wrong answer.
+  `kruskal( n , A , k )` with k > 0 on weights that are not integers sorts
+  each bucket of the counting sort within it, which kept the order of the
+  input (0.9 and 0.5 gave the heavier edge). `FlowNetwork` keeps the ends
+  of its flow: a `maxFlow( s , t )` for other ends, or after `assignFlow()`,
+  takes first the net flow into every other node as an excess or a deficit
+  and routes it as those of `setCapacity()`, in O(n + m), instead of
+  augmenting a flow conserved at the old ends (`maxFlow( 0 , 1 )` then
+  `maxFlow( 0 , 2 )` on 0 -> 1 -> 2 of capacity 1 gave 0). Sections 14.8.2,
+  14.9 and 14.10.3 of the manual say so, with Hougardy (2010) in the
+  bibliography
 - the visits of `bench/graphs.cpp` start at the least node of the largest
   component, instead of the tail of the first edge, which on the geometric
   graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches
