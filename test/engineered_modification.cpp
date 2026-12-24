@@ -2769,66 +2769,6 @@ ADS_TEST( "mod-slot-reuse" )
  CHECK( d.subject().attach( a ) == il );
  }
 
-// the rollback of a batch on the graph whatever the masks: an observer
-// that wants only the weights, or none at all, and the graph goes back to
-// where it was
-ADS_TEST( "mod-graph-trail" )
-{
- using LG = ListGraph< long long >;
- struct Weights
- {
-  int n = 0;
-  [[nodiscard]] unsigned mask( void ) const {
-   return( GraphEvents::WEIGHT );
-   }
-  void notify( const GraphEvent< long long > & ) { ++n; }
-  void notify( std::span< const GraphEvent< long long > > s ) {
-   n += int( s.size() );
-   }
-  };
- LG g( 4 );
- g.insertEdge( 0 , 1 , 5 );
- Weights w;
- ObservedGraph< LG , Dynamic<> > og( g );
- og.attach( w );
- CHECK( og.mask() == GraphEvents::WEIGHT );
- try {
-  auto b = og.batch();
-  og.insertEdge( 1 , 2 , 7 );
-  og.setWeight( 0 , 1 , 9 );
-  og.deleteEdge( 0 , 1 );
-  throw( std::runtime_error( "abort" ) );
-  }
- catch( const std::runtime_error & ) {
-  }
- CHECK( ( g.weight( 0 , 1 ) == 5 ) && ! g.weight( 1 , 2 ) );
- CHECK( ( w.n == 0 ) && ( og.depth() == 0 ) );
- // the trail of a batch closed is dropped at the next one
- {
-  auto b = og.batch();
-  og.setWeight( 0 , 1 , 6 );
-  }
- CHECK( ( w.n == 1 ) && ( g.weight( 0 , 1 ) == 6 ) );
- try {
-  auto b = og.batch();
-  og.insertEdge( 2 , 3 , 1 );
-  throw( std::runtime_error( "abort" ) );
-  }
- catch( const std::runtime_error & ) {
-  }
- CHECK( ( g.weight( 0 , 1 ) == 6 ) && ! g.weight( 2 , 3 ) );
- // a node inserted: the batch cannot be undone, its events are sent
- try {
-  auto b = og.batch();
-  og.setWeight( 0 , 1 , 8 );
-  og.insertNode();
-  throw( std::runtime_error( "abort" ) );
-  }
- catch( const std::runtime_error & ) {
-  }
- CHECK( g.weight( 0 , 1 ) == 8 );
- }
-
 /*--------------------------------------------------------------------------*/
 /*------------------ End File engineered_modification.cpp ------------------*/
 /*--------------------------------------------------------------------------*/

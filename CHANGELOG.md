@@ -2120,13 +2120,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a failed `tell( e , undo )`, gets `Rebuilt` once the structure is undone,
   instead of staying half updated with nobody told. The test of the case
   attaches the thrower first
-- the rollback of a batch of `ObservedGraph` that exits by an exception no
-  longer depends on the masks of the observers: the wrapper keeps a trail of
-  the changes of its batches, whatever they want, instead of replaying the
-  events collected for them, so that an observer of the weights alone (or
-  one under `as()`) no longer turns the undo into sending the events.
-  Section 14.13.4 of the manual (Lemma 14.69) says so, the test
-  `engineered_modification.mod-graph-trail` checks it
 - an event of a structure with dynamic observers costs the observers
   attached, instead of every observer ever attached: the detached ones left
   empty slots that each event visited, and the array of the slots grew

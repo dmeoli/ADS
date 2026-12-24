@@ -5459,20 +5459,27 @@ since the events after the batch might cancel enough of it to fall below the
 threshold at the query, and for this reason it is not the default. We also
 made the wrapper undoable within its batches (`checkpoint()` and
 `rollback()`), which gives the strong guarantee to a batch that exits by
-an exception, as follows.
+an exception, as follows. While a batch is open, the wrapper keeps a trail
+of its changes, each with the old value, whatever the masks of the
+observers (since 0.2.0; before, the undo replayed the events that the batch
+collected for the observers, so that an observer that wanted only the
+weights, or one kept from hearing by `as()`, turned the rollback into
+sending the events, with no diagnostic). The trail costs a test of the depth
+of the batches at a change that nobody listens to, and is dropped at the
+checkpoint of the next outermost batch.
 
-<span id="lem-14-69"></span>**Lemma 14.69.** *Let a batch collect the
-events $e_1 , \ldots , e_k$ of changes of edges only, with every kind
-listened to. Applying the inverses $e_k^{-1} , \ldots , e_1^{-1}$ under a
-mute gives back the weight of each edge (or its absence), and the
-observers, which receive nothing, are as before the batch.*
+<span id="lem-14-69"></span>**Lemma 14.69.** *Let a batch make the
+changes of edges $e_1 , \ldots , e_k$ only, whoever listens. Applying the
+inverses $e_k^{-1} , \ldots , e_1^{-1}$ under a mute gives back the weight of
+each edge (or its absence), and the observers, which receive nothing, are as
+before the batch.*
 
-*Proof.* A change of an edge through the wrapper emits its event, since
-all the kinds are wanted, and the batch collects it with the old value. The
-inverse $e_i^{-1}$ restores the state of the edge of $e_i$ before $e_i$;
-hence, by induction from $i = k$ down to $1$, each edge gets back its state
-before the batch. The inverses emit no event under the mute, and the events
-of the batch are dropped. $\square$
+*Proof.* A change of an edge through the wrapper inside a batch appends its
+event, with the old value, to the trail, whether or not someone wants its
+kind. The inverse $e_i^{-1}$ restores the state of the edge of $e_i$ before
+$e_i$; hence, by induction from $i = k$ down to $1$, each edge gets back its
+state before the batch. The inverses emit no event under the mute, and the
+events of the batch are dropped. $\square$
 
 The graph is then the same up to the order of the edges in its lists,
 which the observers read only to break ties. A node inserted or deleted has
