@@ -137,15 +137,17 @@ concept RadixKey =
 template< RadixKey T >
 [[nodiscard]] auto radixKey( T x );
 
-/// the key of `radixKey()` in the order of `<`: the same, but \f$ -0 \f$
-/// mapped to \f$ +0 \f$, so that two numbers have the same key exactly when
-/// neither is less than the other (a NaN, which has no place in the order of
-/// `<`, keeps its own key at an end); the key of every structure that maps
-/// its numbers to words and must agree with `std::less` (the indexes and the
-/// learned sort of the floating point numbers, the keys of the queues), at
-/// the cost of one addition for a floating point number (\f$ x + 0 \f$,
-/// which is \f$ +0 \f$ for \f$ x = -0 \f$) and none for an integer (since
-/// 0.2.0)
+/// a key in the order of `<`: that of `radixKey()`, but one more for a
+/// negative floating point number (its bits negated, not complemented), so
+/// that \f$ -0 \f$ has the key of \f$ +0 \f$ and two numbers have the same
+/// key exactly when neither is less than the other (a NaN, which has no
+/// place in the order of `<`, keeps its own key at an end); the key of every
+/// structure that maps its numbers to words and must agree with `std::less`
+/// (the indexes of the floating point numbers, the stable sorts, the first
+/// item of a pair in the keys of the queues), at the cost of one subtraction
+/// more than `radixKey()` for a floating point number, made on the bits so
+/// that no option of the arithmetic (e.g., `-ffast-math`) removes it, and
+/// none for an integer (since 0.2.0)
 template< RadixKey T >
 [[nodiscard]] auto orderedBits( T x );
 

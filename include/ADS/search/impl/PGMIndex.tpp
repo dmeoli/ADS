@@ -265,9 +265,9 @@ inline std::uint64_t pgmOrd( const K & k )
 {
  if constexpr( std::is_floating_point_v< K > ) {
   constexpr std::uint64_t sign = std::uint64_t( 1 ) << 63;
-  const double d = double( k ) + 0.0;  // -0 + 0 = +0
-  const std::uint64_t b = std::bit_cast< std::uint64_t >( d );
-  return( b & sign ? ~b : b | sign );
+  const std::uint64_t b = std::bit_cast< std::uint64_t >( double( k ) ) ,
+    m = std::uint64_t( std::int64_t( b ) >> 63 );  // all 1 if negative
+  return( ( b ^ ( m | sign ) ) - m );  // -b if negative: -0 as +0
   }
  else if constexpr( std::is_signed_v< K > )
   return( std::uint64_t( std::int64_t( k ) ) ^ ( std::uint64_t( 1 ) << 63 ) );

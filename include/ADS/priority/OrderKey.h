@@ -12,11 +12,12 @@
  * it is negative and the sign bit otherwise; the key of a pair is the key of
  * its first item followed by that of the second, so that the order of the keys
  * is the lexicographic order of the pairs; for `std::greater` the key is
- * complemented. Two items equal by the order have the same key, the
- * floating point zeros included, \f$ -0 \f$ taking the key of \f$ +0 \f$
- * [see `orderedBits()`], so that the first item of a pair decides only when
- * it differs by `<` (since 0.2.0); a NaN, which has no place in the order,
- * has one among the keys.
+ * complemented. Two items equal by the order have the same key, but for the
+ * floating point zeros, \f$ -0 \f$ coming before \f$ +0 \f$, which only
+ * breaks a tie: the first item of a pair takes the key of `orderedBits()`
+ * [see `RadixSort.h`], where \f$ -0 \f$ has the key of \f$ +0 \f$, so that
+ * it decides only when it differs by `<` (since 0.2.0); a NaN, which has no
+ * place in the order, has one among the keys.
  *
  * A comparison of two keys is a comparison of two words, which the compiler
  * makes with no jump (a conditional move or a mask), where the comparison of
@@ -91,7 +92,7 @@ template< OrderKeyed T >
 [[nodiscard]] inline auto orderKey( const T & x )
 {
  if constexpr( RadixKey< T > )
-  return( orderedBits( x ) );
+  return( radixKey( x ) );
  else {
   using A = typename T::first_type;
   using B = typename T::second_type;
@@ -99,7 +100,7 @@ template< OrderKeyed T >
 				std::uint32_t ,
 				std::uint64_t >;
   return( U( ( U( orderedBits( x.first ) ) << ( 8 * sizeof( B ) ) ) |
-	      U( orderedBits( x.second ) ) ) );
+	      U( radixKey( x.second ) ) ) );
   }
  }
 

@@ -2061,12 +2061,13 @@ header tell, at compile time, whether an order is one of the two and has
 keys). A comparison of two keys is then a comparison of two words, which the
 compiler usually makes with no jump (a comparison of two pairs takes two),
 and the keys give the radix sort its digits. Two items equal in the order have
-the same key, the floating point zeros included: $-0$ takes the key of $+0$
-(`orderedBits()` of `RadixSort.h`, since 0.2.0), since a key that put $-0$
-first would let the first item of a pair override the second, and a
-`SequenceHeap`, which compares some items by their keys and others by the
-comparator, would then follow two orders; a NaN, which has no place in the
-order, has one among the keys.
+the same key, but for the floating point zeros, $-0$ before $+0$, which only
+breaks a tie and refines the order. The first item of a pair is the exception:
+it takes the key of `orderedBits()` of `RadixSort.h`, where $-0$ has the key
+of $+0$ (since 0.2.0), since a key that put $-0$ first would let the first item
+of a pair override the second, and a `SequenceHeap`, which compares some items
+by their keys and others by the comparator, would then follow two orders; a
+NaN, which has no place in the order, has one among the keys.
 
 ## 9.11 Merging sorted sequences {#sec-9-11}
 

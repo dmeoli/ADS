@@ -1737,7 +1737,9 @@ ADS_TEST( "order-key-zeros" )
 {
  using P = std::pair< float , int >;
  CHECK( detail::orderKey( P( -0.f , 5 ) ) > detail::orderKey( P( 0.f , 1 ) ) );
- CHECK( detail::orderKey( -0.0 ) == detail::orderKey( 0.0 ) );
+ CHECK( detail::orderKey( P( -0.f , 1 ) ) ==
+	detail::orderKey( P( 0.f , 1 ) ) );
+ CHECK( detail::orderKey( -0.0 ) + 1 == detail::orderKey( 0.0 ) );  // a tie
  std::mt19937 g( 190 );
  std::vector< P > V;
  for( int i = 0 ; i < 2000 ; ++i )

@@ -14,9 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `checkLimit( n , m , what )` and `narrow< U >( n , what )` of `Contract.h`
   throw `std::length_error` when a size exceeds the bits in which a structure
   stores it, and `detail::limitCap` lowers every such limit for the tests;
-  `orderedBits( x )` of `RadixSort.h`, the key of `radixKey()` with -0 as +0,
-  whose order is that of `<`. Section 1.7.1 of the manual describes them,
-  the program `widths` of the tests checks them
+  `orderedBits( x )` of `RadixSort.h`, a key whose order is that of `<`
+  (the key of `radixKey()`, one more for a negative number, so that -0 has
+  the key of +0), made on the bits, so that `-ffast-math` keeps it. Section
+  1.7.1 of the manual describes them, the programs `widths` and `fastmath`
+  of the tests check them
 - the witness of the calls of `run()` on every executor, at the level 3 of
   the contracts: each call waits before its body until all have begun, and
   after `ADS_RUN_WITNESS_MS` milliseconds (10000 by default) the run makes
@@ -1237,8 +1239,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fingerprint in 64, among others) throw `std::length_error` at every level
   instead of being preconditions; `MementoFilter` on storage of 32 or 64
   bits takes by default a fingerprint of at most 64 - l bits, l those of
-  the quotient; `orderKey()` and `learnedSort()` order -0 and +0 as `<`
-  does, i.e., as equal keys
+  the quotient; `orderKey()` gives the first item of a pair the key of
+  `orderedBits()`, so that -0 and +0 are equal there as by `<`
 - `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
   `HashKey( s )` instead of the public constants, an integer as $g( x \oplus
   a , b )$, so that the families of keys that collide whatever the seed
@@ -2043,7 +2045,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bytes above 127 first, as signed `char`s; `TwoLevelDictionary` lost the
   strings after a repeated anchor; `insertionSortSentinel()` was not stable;
   `ConcurrentFlatTable` and `SingleWriterFlatTable` stored -0 apart from
-  the zero key
+  the zero key; `learnedSort()` claimed the result of `sort()` bit for bit,
+  which holds up to the order of -0 and +0
 - shifts and widths: `MementoFilter` on storage of 64 bits shifted by a
   negative count; the counts of `CountingQuotientFilter` wrapped at 2^64;
   `freivalds()` and `halfSatisfiable()` took the lowest bit of the

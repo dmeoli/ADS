@@ -714,6 +714,11 @@ ordered  order-key-zeros      chiavi d'ordine delle code su coppie con ±0
 ordered  insertion-sentinel-stable  sentinella per rotazione, stabile
 ordered  flat-tables-zeros    tabelle piatte dei thread, -0 e +0 una chiave
 
+# the keys of the floating point numbers with -fno-signed-zeros
+fastmath ordered-bits-zeros   -0 e +0 una chiave, calcolata sui bit
+fastmath pgm-zeros            indice PGM su molti zeri, cercando -0
+fastmath sort-zeros           sort() su zeri dei due segni
+
 # the widths of the representations, beyond the book
 widths   narrow               narrow() e checkLimit() ai bordi dei tipi
 widths   limits-every-build   limiti delle larghezze in ogni build, al tetto

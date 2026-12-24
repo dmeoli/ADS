@@ -40,8 +40,18 @@ auto radixKey( T x )
 template< RadixKey T >
 auto orderedBits( T x )
 {
- if constexpr( std::is_floating_point_v< T > )
-  return( radixKey( T( x + T( 0 ) ) ) );  // -0 + 0 = +0, one addition
+ if constexpr( std::is_floating_point_v< T > ) {
+  // the key of radixKey(), ~u for a negative u, plus one, i.e., -u: the
+  // key of -0 is then that of +0, on the bits, which no option of the
+  // floating point arithmetic (e.g., -fno-signed-zeros) may fold, and with
+  // one subtraction more than radixKey()
+  using U = decltype( radixKey( x ) );
+  using S = std::make_signed_t< U >;
+  constexpr U sign = U( U( 1 ) << ( 8 * sizeof( U ) - 1 ) );
+  const U u = std::bit_cast< U >( x ) ,
+    m = U( S( u ) >> ( 8 * sizeof( U ) - 1 ) );  // all 1 if negative
+  return( U( ( u ^ ( m | sign ) ) - m ) );
+  }
  else
   return( radixKey( x ) );
  }

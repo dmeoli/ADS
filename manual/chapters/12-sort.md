@@ -1686,11 +1686,12 @@ Odorisio 2025](Z-bibliography.md#ref-ferragina2025)), keeps the splitters of
 samplesort but replaces the search among them by a model of the cumulative
 distribution function (CDF) $F$ of the keys, $F( x )$ the fraction of the keys
 not larger than $x$ ([Algorithm 12.17](12-sort.md#alg-12-17)). It sorts the
-numbers of 32 or 64 bits in the order of `<`, by the keys of `orderedBits()`
-(the NaN at the ends), and gives the result of `sort()` up to the order of
-$-0$ and $+0$, which `<` finds equal and which the two place each in its own
-way (since 0.2.0: by the total order of IEEE 754 before, which no sort of
-`<` need agree with). A distribution into $k$ buckets is balanced when the
+numbers of 32 or 64 bits in the order of `<`, refined by the keys of
+`radixKey()` ($-0$ before $+0$, the NaN at the ends), and gives the result of
+`sort()` up to the order of $-0$ and $+0$, which `<` finds equal and which the
+two place each in its own way (since 0.2.0, the bit-for-bit claim of before
+being false; the stable sorts of `ParallelSort.h` give the two zeros one
+key). A distribution into $k$ buckets is balanced when the
 bucket of $x$ is $\lfloor k F( x ) \rfloor$, and the splitters at the quantiles
 $i / k$ of a sample approximate it within the error of the empirical CDF $F_s$
 of the sample, which is bounded whatever $F$ is.
@@ -2162,6 +2163,19 @@ magnitude whose order as an unsigned integer is that of the absolute values
 of the positive numbers puts them above all the negative ones, and
 complementing the negative ones reverses their order and clears their sign
 bit (a larger magnitude gives a smaller key). $\square$
+
+The order of the keys thus refines that of `<`, which finds $-0$ and $+0$
+equal. A structure whose keys must have the order of `<` itself (an index
+that looks up $-0$ among the $+0$, a stable sort, the first item of a pair
+among the keys of the queues of chapter [9](09-priority.md#ch-9)) takes
+`orderedBits( x )` instead (since 0.2.0): the key of `radixKey()`, but with
+the bits of a negative number negated rather than complemented, i.e., one
+more, so that $-0$, whose complement is just below the key of $+0$, gets the
+key of $+0$, and the order of the other keys is kept. It costs one
+subtraction more than `radixKey()`, and it is made on the bits, which no
+option of the floating point arithmetic changes (an addition $x + 0$, which
+is $+0$ for $x = -0$, is removed by `-fno-signed-zeros`, a part of
+`-ffast-math`).
 
 <span id="alg-12-21"></span>**Algorithm 12.21.** The LSD radix sort of
 numbers by bytes.
