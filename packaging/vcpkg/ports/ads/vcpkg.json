@@ -5,7 +5,12 @@
   "homepage": "https://github.com/dmeoli/ADS",
   "license": "BSL-1.0",
   "dependencies": [
-    "highway",
+    {
+      "name": "highway",
+      "features": [
+        "contrib"
+      ]
+    },
     {
       "name": "vcpkg-cmake",
       "host": true

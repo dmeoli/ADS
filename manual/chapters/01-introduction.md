@@ -1856,7 +1856,10 @@ subproject, ADS builds neither its tests nor its benchmarks. With Bazel,
 `bazel_dep(name = "ads", version = ...)` in `MODULE.bazel` and `deps =
 ["@ads"]` take it from the Bazel Central Registry, and with Meson `meson wrap
 install ads` and `dependency('ads')` from WrapDB; in both, the targets compile
-in C++20.
+in C++20. Every package depends on Highway with its contrib (cf. section
+1.10.4), the package of Highway of its channel, and Bazel on the module
+`highway` of the registry; WrapDB has no Highway, hence there `libhwy` and
+`libhwy-contrib` are those of the system, found by pkg-config.
 
 ### 1.10.4 The optional backends {#sec-1-10-4}
 

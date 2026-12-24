@@ -1171,9 +1171,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   release 1.4.0, builds it with ADS and installs it beside ADS, so that the
   prefetch of the structures, the vector kernels and the product of two
   words run on it; `OFF` still leaves it out. The target of Bazel depends on
-  the module `highway`, and the recipes of the package managers on the
-  package of Highway of their channel. Sections 1.10.4 and 5.9 of the manual
-  say so
+  the module `highway`, the recipes of the package managers on the package
+  of Highway of their channel, with its contrib (the feature `contrib` of
+  vcpkg and of xmake, the output `contrib` of Nix), and the port of WrapDB,
+  which has no Highway, on that of the system. Sections 1.10.3, 1.10.4 and
+  5.9 of the manual say so
 - the product of two words of 64 bits of `Wide.h` is `hwy::Mul128()` of
   Highway with `ADS_WITH_HIGHWAY`, one instruction of the processor, instead
   of `multiply()` of Boost.Multiprecision with `ADS_WITH_BOOST`, about 5

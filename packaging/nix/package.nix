@@ -17,7 +17,10 @@ stdenv.mkDerivation (finalAttrs: {
   };
 
   nativeBuildInputs = [ cmake ];
-  propagatedBuildInputs = [ libhwy ];
+  propagatedBuildInputs = [
+    libhwy
+    libhwy.contrib
+  ];
 
   cmakeFlags = [
     (lib.cmakeBool "ADS_BUILD_TESTS" finalAttrs.doCheck)

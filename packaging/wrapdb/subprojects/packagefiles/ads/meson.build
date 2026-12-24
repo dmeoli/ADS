@@ -8,15 +8,17 @@ project(
 )
 
 # header-only: the include directory, the threads of the concurrent
-# structures and Highway, required [see Simd.h, Prefetch.h, Wide.h]
+# structures and Highway, required [see Simd.h, Prefetch.h, Wide.h], with
+# the sort of its contrib [see VectorQuickSort.h]; WrapDB has no Highway,
+# hence it is the one of the system, by pkg-config
+hwy_deps = [
+  dependency('libhwy-contrib'),
+  dependency('libhwy'),
+]
 ads_dep = declare_dependency(
   include_directories: include_directories('include'),
   compile_args: '-DADS_WITH_HIGHWAY',
-  dependencies: [
-    dependency('threads'),
-    dependency('libhwy-contrib'),
-    dependency('libhwy'),
-  ],
+  dependencies: [dependency('threads')] + hwy_deps,
 )
 meson.override_dependency('ads', ads_dep)
 
@@ -28,6 +30,8 @@ import('pkgconfig').generate(
   name: 'ads',
   description: 'Algorithms and data structures, header-only C++20',
   url: 'https://github.com/dmeoli/ADS',
+  requires: ['libhwy-contrib', 'libhwy'],
+  extra_cflags: '-DADS_WITH_HIGHWAY',
 )
 
 test(
