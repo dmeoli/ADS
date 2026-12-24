@@ -1151,6 +1151,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
+  `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
+  list of the book, in O(n^2); the new `dijkstraList()` keeps the list.
+  Section 14.8 and Table 14.3 of the manual say so
+- the solves from scratch of the matchings and of the assignment run the
+  code of ADS also with `ADS_WITH_LEMON`, which the benchmarks measure faster
+  than abLEMON on the assignment and on the matching of largest size: they
+  are delegated to abLEMON only with `ADS_MATCHING_LEMON` and
+  `ADS_ASSIGNMENT_LEMON` defined to 1, which the tests built with abLEMON
+  define. `maxWeightMatching( n , E )` on integer weights runs the Blossom V
+  of `PerfectMatching.h` on the graph doubled, when 8 n times the largest
+  weight fits in a `long long`, instead of the blossoms of Galil in O(n^3),
+  which it keeps with `maxCardinality` and on floating weights, and which the
+  new `maxWeightMatchingGalil()` runs always; `bench/graphs.cpp` times it
+  as "ADS Galil". Sections 14.11.2, 14.11.4 and 14.14.3 of the manual say so
+- Google Highway is required by CMake: `ADS_WITH_HIGHWAY` is `ON` by default
+  (`AUTO` means the same), and where no Highway is found CMake fetches the
+  release 1.4.0, builds it with ADS and installs it beside ADS, so that the
+  prefetch of the structures, the vector kernels and the product of two
+  words run on it; `OFF` still leaves it out. The target of Bazel depends on
+  the module `highway`, and the recipes of the package managers on the
+  package of Highway of their channel. Sections 1.10.4 and 5.9 of the manual
+  say so
+- the product of two words of 64 bits of `Wide.h` is `hwy::Mul128()` of
+  Highway with `ADS_WITH_HIGHWAY`, one instruction of the processor, instead
+  of `multiply()` of Boost.Multiprecision with `ADS_WITH_BOOST`, about 5
+  instructions more; sections 1.6 and 17.3 of the manual and the theory page
+  say so
+
 - the workflow CI also builds and tests the library with the MSVC of Visual
   Studio 2022 (the runner `windows-2022`), besides that of 2026
 - the README is short: what ADS is, a selection of the benchmarks against
@@ -1802,6 +1831,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Table 22.2 of the manual, the theory page and the README say so
 
 ### Fixed
+
+- the visits of `bench/graphs.cpp` start at the least node of the largest
+  component, instead of the tail of the first edge, which on the geometric
+  graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches
+  the road networks of the 9th DIMACS Challenge into `ADS_DIMACS` (by default
+  `~/.cache/ads-dimacs`) when they are missing and records in the header of
+  the results whether they were there, and without them the cells of the
+  case are named `geometric` instead of `road`, so that a geometric graph is
+  never reported as a road network. Appendix B of the manual says so, and
+  `results/README.md` marks the cells of that run to be measured again
+- CMake builds the benchmarks `succinct` and `compression`, with their
+  competitors under the prefix `ADS_BENCH_OPT` and the bit vectors of pasta
+  from `ADS_PASTA`, as the makefile does with `OPT` and `PASTA`
+- the benchmarks compare at equal parameters: the summary pairs each fixed
+  width of `DirectAccessCodes` with the `dac_vector` of sdsl of the same
+  width, no longer the default widths against both; `bench/ordered.cpp`
+  times `BTreeMap` also on `std::allocator`, the allocator of the other
+  maps; `bench/flows.cpp` has the case `rmf`, the networks of GENRMF, whose
+  cuts lie inside the network, beside `random`, whose flow the terminals
+  bound; `bench/memory.cpp` and `bench/allocators.cpp` print the version of
+  mimalloc, run with its default options as in mimalloc-bench, into the
+  header of the results; appendix B no longer lists the r-index of Prezza,
+  which no run had. `results/README.md` says which cells of its run these
+  corrections change
+- the documentation says what the code does: the counts of AVX-512 of the
+  nodes of `BTreeMap` hold when the program is compiled for AVX-512 (the
+  inline kernels follow the flags of the compilation); the join of
+  `ThreadPool::invoke()` steals from any deque, not by the leapfrogging of
+  Wagner and Calder; the README and section 1.13 name the families whose
+  structures tell their changes, which the succinct, compressed, string,
+  external and distributed ones do not; `ZeroPageAllocator` writes no 0 only
+  over a fresh mapping, since a C library may serve a large block from its
+  heap and clear it. Sections 5.9, 8.11 and 25.3 of the manual and the
+  theory pages say so
 
 - the figures of the site of the manual read on its dark theme, where their
   ink in dark grey on a transparent ground vanished: the build writes a

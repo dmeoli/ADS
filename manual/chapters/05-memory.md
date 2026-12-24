@@ -1246,11 +1246,15 @@ class HugePageAllocator
 
 `ZeroPageAllocator< T >` (since 0.2.0) gives blocks of 0s by `std::calloc()`,
 a block of at least one huge page aligned to a huge page within one huge page
-more. The C libraries take a large block from the system as new pages, which
-the system gives as 0s at their first access and does not write before; hence,
+more. When the C library takes a large block from the system as new pages,
+which the system gives as 0s at their first access and does not write before,
 a structure whose empty state is all 0 bits (the places of `PointerTable`,
 [§7.6](07-dictionary.md#sec-7-6)) writes no 0 over its blocks and faults in
-only the pages it touches. Its blocks are not kept, a smaller request is a
+only the pages it touches. We remark that this holds for a fresh mapping only:
+a C library may serve a large block from its heap and clear it by `memset()`
+(glibc does so below its threshold of mapping, which it raises after a free up
+to 32 MiB on 64 bits), and then the saving is lost, while the blocks are 0s all
+the same. Its blocks are not kept, a smaller request is a
 plain `std::calloc()`, and its member type `is_zeroed` tells a structure that
 its blocks are all 0 bits; as above, the allocators have no state and are all
 equal.
@@ -1282,7 +1286,8 @@ it there. `ADS::prefetch( p )` and `ADS::prefetch( p , l )` of
 `memory/Prefetch.h` are the forms on a pointer of the customization point
 `prefetch` of `Capabilities.h`, both `noexcept`. Every prefetch of ADS goes
 through `detail::prefetchLine()`, which they call, and this is the only place
-that issues one. With `ADS_WITH_HIGHWAY` it is `hwy::Prefetch()` of Google
+that issues one. With `ADS_WITH_HIGHWAY`, which a build by CMake has unless
+it turns Highway off (since 0.2.0), it is `hwy::Prefetch()` of Google
 Highway, which keeps the line in all the levels of the cache, and without it,
 it does nothing. The `Locality` (`None`, `Low`, `Moderate`, `High`) gives how
 soon and how often the line is read again. Highway has a single level and no

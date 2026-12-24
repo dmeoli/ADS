@@ -574,8 +574,9 @@ $r \gets r + a b$. Next to the conversions, `toStringSchool()` and
 with no backend, with which the audits of `toString()` and of the constructor
 compare. Finally, the product of two words of 64 bits into 128, on which the
 school, the short division and the steps of Lehmer rest, is `wideProduct()` of
-`Wide.h` (cf. [§1.6](01-introduction.md#sec-1-6)): that of Boost.Multiprecision
-with `ADS_WITH_BOOST`, and four products of halves of 32 bits
+`Wide.h` (cf. [§1.6](01-introduction.md#sec-1-6)): `hwy::Mul128()` of Highway
+with `ADS_WITH_HIGHWAY` (since 0.2.0; before, Boost.Multiprecision with
+`ADS_WITH_BOOST`), and four products of halves of 32 bits
 (`wideProductHalves()`) without it, or with `ADS_BIGINT_PORTABLE` defined;
 the division of two digits by one is `wideDivide()` of the same header. The
 class is

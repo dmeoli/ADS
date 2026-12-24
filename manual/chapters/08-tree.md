@@ -5466,7 +5466,12 @@ arithmetic keys under `std::less` the unused places of a node hold the largest
 value of the type (its infinity for the floating types). The count then runs on
 all the places at once, with no branch and no dependence on the number of keys
 of the node, as a few comparisons of vectors of Highway in `CountLess.h` (four
-of AVX-512 for 32 keys of 64 bits). On the other keys it is a binary search.
+of AVX-512 for 32 keys of 64 bits, when the program is compiled for AVX-512,
+e.g., with `-march=native` on a processor that has it; the kernels inlined in a
+search follow the flags of the compilation, cf.
+[§1.10](01-introduction.md#sec-1-10), and on the baseline of x86-64, SSE2, the
+comparison of keys of 64 bits is emulated). On the other keys it is a binary
+search.
 
 A binary search on a few lines of cache may mispredict half of its branches,
 which usually costs more than the comparisons that the count makes in excess.

@@ -2730,15 +2730,18 @@ order does not depend on the distances. `DequeFrontier` follows the rule of
 Pape and D'Esopo: a node goes to the tail of $S$ the first time and to its
 head afterwards. The enumeration `Frontier` names the six structures of
 [Montresor 2025, chapter 11](Z-bibliography.md#ref-montresor2025), and
-`shortestPaths( g , r , how )` builds the one named; `dijkstra()`,
+`shortestPaths( g , r , how )` builds the one named; `dijkstraList()`,
 `johnson()`, `fredmanTarjan()`, `bellmanFordMoore()` and `papeDEsopo()` are
-the prototype with each of them. The result is a `ShortestPathTree` with the
-distances, the parents, the nodes in the order of extraction and the flag of a
-negative cycle. In it, `infinity< D >()` is the infinite distance of the type
-`D` (the infinity of a floating type, the largest value of an integral one).
-We remark that the distances are sums in `D` not checked for overflow; hence
-the cost of each path from $r$ must stay strictly within
-$\pm$`infinity< D >()`. The declarations are
+the prototype with each of them. `dijkstra()` is the prototype on the 4-ary
+heap `IndexedDaryHeap< D , 4 >` ([chapter 9](09-priority.md#ch-9)), in
+$O( m \log n )$ time (since 0.2.0; before, it was the list of the book, in
+$O( n^2 )$ time, which `dijkstraList()` keeps). The result is a
+`ShortestPathTree` with the distances, the parents, the nodes in the order of
+extraction and the flag of a negative cycle. In it, `infinity< D >()` is the
+infinite distance of the type `D` (the infinity of a floating type, the largest
+value of an integral one). We remark that the distances are sums in `D` not
+checked for overflow; hence the cost of each path from $r$ must stay strictly
+within $\pm$`infinity< D >()`. The declarations are
 
 ```cpp
 // declarations of <ADS/graph/ShortestPaths.h>
@@ -2781,6 +2784,8 @@ shortestPaths( const G & g , int r , S & frontier ,
 template< Graph G >
 auto dijkstra( const G & g , int r );
 template< Graph G >
+auto dijkstraList( const G & g , int r );
+template< Graph G >
 auto bellmanFordMoore( const G & g , int r );
 template< Graph G >
 ShortestPathTree< typename G::Weight > dagShortestPaths( const G & g , int r );
@@ -2814,8 +2819,9 @@ prototype and its cost ([Montresor 2025, §11.3 to
 
 | $S$ | `Frontier` | Algorithm | Time | Negative costs |
 |---|---|---|---|---|
-| priority queue on an unsorted list | `LIST` | [Dijkstra 1959](Z-bibliography.md#ref-dijkstra1959) | $O( n^2 )$ | correct, a node possibly extracted more than once |
+| priority queue on an unsorted list | `LIST`, `dijkstraList()` | [Dijkstra 1959](Z-bibliography.md#ref-dijkstra1959) | $O( n^2 )$ | correct, a node possibly extracted more than once |
 | binary heap | `HEAP` | [Johnson 1977](Z-bibliography.md#ref-johnson1977) | $O( m \log n )$ | as above |
+| 4-ary heap of the nodes | `dijkstra()` | [Johnson 1977](Z-bibliography.md#ref-johnson1977) | $O( m \log n )$ | as above |
 | Fibonacci heap | `FIBONACCI` | [Fredman and Tarjan 1987](Z-bibliography.md#ref-fredman1987) | $O( m + n \log n )$ | as above |
 | heap with the working-set bound | `universalDijkstra()` | [Haeupler et al. 2024](Z-bibliography.md#ref-haeupler2024) | $O( m + \log D )$, universally optimal | as above |
 | queue | `QUEUE` | Bellman, [Ford 1956](Z-bibliography.md#ref-ford1956b) and [Moore 1959](Z-bibliography.md#ref-moore1959) | $O( n m )$ | a negative cycle detected |
@@ -2889,8 +2895,10 @@ $O( n + m )$ on lists.
 
 --8<-- "generated/ShortestPaths-isShortestPathTree.pseudo.md"
 
-The other three wrappers (`johnson()`, `fredmanTarjan()` and `papeDEsopo()`)
-differ from `dijkstra()` only in the frontier they name:
+The other four wrappers (`dijkstraList()`, `johnson()`, `fredmanTarjan()`
+and `papeDEsopo()`) differ from `dijkstra()` only in the frontier they name:
+
+--8<-- "generated/ShortestPaths-dijkstraList.pseudo.md"
 
 --8<-- "generated/ShortestPaths-johnson.pseudo.md"
 
@@ -3759,21 +3767,27 @@ $w( M' ) \le w( M )$. $\square$
 
 Among the matchings of largest size, condition (ii) is dropped and the $y_v$
 may be shifted by a constant, the free nodes having the least dual.
-`maxWeightMatching( n , E , maxCardinality )` (beyond the book) is the
+`maxWeightMatchingGalil( n , E , maxCardinality )` (beyond the book) is the
 primal-dual algorithm of Edmonds in the $O( n^3 )$ of Gabow and of [Lawler
 1976](Z-bibliography.md#ref-lawler1976), as [Galil
 1986](Z-bibliography.md#ref-galil1986) surveys it ([Algorithm
-14.19](14-graph.md#alg-14-19)). It keeps the conditions (i) and (iii), and
-approaches (ii): each $y_v$ starts at the largest weight (0 if no weight is
-positive) and the matching empty, and the free nodes, whose duals are always
-equal and the least, are the roots of the trees grown on the edges of slack 0
-alone, the blossoms with $z_B > 0$ being the odd sets of (iii). When no tight
-edge extends a tree, the duals change by $\delta$: down on the outer nodes $S$
-and up on the inner ones $T$, up on the outer blossoms and down on the inner
-ones, which keeps the slack of each edge of a tree. Here $\delta$ is the least
-of the free duals (then (ii) holds and the matching is optimal), of the slacks
-from $S$ to a node out of the trees, of half the slacks between two outer
-blossoms, and of the duals of the inner blossoms, one of which is then
+14.19](14-graph.md#alg-14-19)), and `maxWeightMatching( n , E ,
+maxCardinality )` runs it with `maxCardinality`, on weights of a floating
+type and when $8 n$ times the largest weight does not fit in a `long long`;
+otherwise it runs the Blossom V of [§14.11.4](14-graph.md#sec-14-11-4) on the
+graph doubled (since 0.2.0; before, it always ran the form of Galil, which the
+benchmarks of appendix B measure slower than abLEMON on $G( n , 4 n )$ by a
+factor that grows with $n$). The form of Galil keeps the conditions (i) and
+(iii), and approaches (ii): each $y_v$ starts at the largest weight (0 if no
+weight is positive) and the matching empty, and the free nodes, whose duals are
+always equal and the least, are the roots of the trees grown on the edges of
+slack 0 alone, the blossoms with $z_B > 0$ being the odd sets of (iii). When no
+tight edge extends a tree, the duals change by $\delta$: down on the outer
+nodes $S$ and up on the inner ones $T$, up on the outer blossoms and down on
+the inner ones, which keeps the slack of each edge of a tree. Here $\delta$ is
+the least of the free duals (then (ii) holds and the matching is optimal), of
+the slacks from $S$ to a node out of the trees, of half the slacks between two
+outer blossoms, and of the duals of the inner blossoms, one of which is then
 expanded.
 
 <span id="alg-14-19"></span>**Algorithm 14.19.** The matching of largest
@@ -3784,7 +3798,7 @@ the book).
 
 <span id="lem-14-49"></span>**Lemma 14.49.** *A stage, which ends at the
 first augmentation, makes $O( n )$ changes of the duals, and costs
-$O( n^2 + m )$; hence `maxWeightMatching()` takes $O( n^3 )$ time.*
+$O( n^2 + m )$; hence `maxWeightMatchingGalil()` takes $O( n^3 )$ time.*
 
 *Proof.* Each change makes an edge tight or a blossom expandable, and each
 event of the four kinds either grows the trees, or shrinks or expands a
@@ -3859,6 +3873,12 @@ std::pair< W , std::vector< std::size_t > >
 maxWeightMatching( int n ,
                    const std::vector< std::tuple< int , int , W > > & E ,
                    bool maxCardinality = false );
+template< class W >
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W >
+std::pair< W , std::vector< std::size_t > >
+maxWeightMatchingGalil( int n ,
+                        const std::vector< std::tuple< int , int , W > > & E ,
+                        bool maxCardinality = false );
 ```
 
 where `bipartiteBMatching()` returns the pairs $( u , v )$ of the
@@ -4266,7 +4286,8 @@ cost 0 from each node to its copy. Its perfect matchings of least cost are
 twice the matchings of largest weight, the cost negated, and
 `maxWeightMatching( n , E , BlossomVOptions() )` (since 0.2.0) solves the
 problem in this way, on $2 n$ nodes and at most $2 m + n$ edges, with the same
-weight as the `maxWeightMatching()` of `BlossomMatching.h`.
+weight as the `maxWeightMatchingGalil()` of `BlossomMatching.h`; it is what
+`maxWeightMatching( n , E )` runs on integer weights (since 0.2.0).
 
 In `PerfectMatching.h` we declare
 
@@ -5717,20 +5738,26 @@ state learns whether it must be built again.
 
 ### 14.14.3 The solves delegated to abLEMON {#sec-14-14-3}
 
-With `ADS_WITH_LEMON`, `maxCardinalityMatching()` and `maxWeightMatching()`
-of [§14.11.2](14-graph.md#sec-14-11-2) copy the graph into a `SmartGraph`,
-and solve it by the `MaxMatching` and the `MaxWeightedMatching` of abLEMON.
+With `ADS_WITH_LEMON` and `ADS_MATCHING_LEMON` defined to 1,
+`maxCardinalityMatching()` and `maxWeightMatching()` of
+[§14.11.2](14-graph.md#sec-14-11-2) copy the graph into a `SmartGraph`, and
+solve it by the `MaxMatching` and the `MaxWeightedMatching` of abLEMON.
 Contracts and audits are the same, and the matching has the size or the
 weight of that of ADS, though not necessarily the same edges. The largest
 weight among the matchings of largest size stays with ADS, since abLEMON lacks
 it, and so do `bipartiteBMatching()` and `branchAndBoundMatching()`, the
-book's part. Similarly, the solve from scratch of the `Assignment` of
-[§14.11.3](14-graph.md#sec-14-11-3) runs the `MinCostAssignment` of abLEMON,
+book's part. Similarly, with `ADS_ASSIGNMENT_LEMON` defined to 1, the solve
+from scratch of the `Assignment` of [§14.11.3](14-graph.md#sec-14-11-3) runs
+the `MinCostAssignment` of abLEMON,
 whose potentials, with the sign of the rows changed, are a dual solution of
 the assignment (Lemma 22 of the theory page); from them the repairs after
 `setCost()`, `setRow()` and `setColumn()` go on as before. These warm
-repairs stay with ADS by default. Defining `ADS_MATCHING_LEMON` or
-`ADS_ASSIGNMENT_LEMON` to 0 keeps the code of ADS, as the benchmarks do.
+repairs stay with ADS always. By default, i.e., unless the two macros are
+defined to 1, the solves from scratch run the code of ADS as well (since 0.2.0;
+before, `ADS_WITH_LEMON` alone delegated them), since the benchmarks of
+appendix B measure it faster than abLEMON on the assignment and on the
+matching of largest size; the tests built with abLEMON define both, so
+that they check the delegated solves.
 
 ### 14.14.4 The warm starts of abLEMON {#sec-14-14-4}
 

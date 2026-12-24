@@ -387,9 +387,12 @@ grain of indices per block.
 **The fork and join.** `invoke( f , g )` pushes $g$ as a task on the deque
 of the caller and runs $f$; then it takes $g$ back and runs it, unless a
 thief stole it, in which case it waits for $g$ while stealing other tasks
-([Algorithm 25.3](25-parallel.md#alg-25-3)). This is the leapfrogging of
-[Wagner and Calder 1993](Z-bibliography.md#ref-wagner1993): a thread that
-waits still works, on tasks that some thread would otherwise run later. If
+([Algorithm 25.3](25-parallel.md#alg-25-3)). This is a join by stealing any
+task: a thread that waits still works, on tasks that some thread would
+otherwise run later, taken from a random victim first and then from every
+deque in turn. It is not the leapfrogging of [Wagner and Calder
+1993](Z-bibliography.md#ref-wagner1993), in which the thread that waits steals
+only from the thief of $g$. If
 the take finds a task other than $g$, the task belongs to an enclosing call
 (cf. [Lemma 25.3](25-parallel.md#lem-25-3)), and it is pushed back for that
 call.
@@ -432,7 +435,8 @@ only the $g$ that it forked, and the owner and the thieves use the two ends of
 the deque as the theorem wants. However, the pool departs from the hypotheses
 in two points: (i) a thread chooses its first victim by a generator xorshift,
 and on a failure tries the other threads in turn rather than at random; (ii) a
-thread that waits at a join steals and runs any task (the leapfrogging),
+thread that waits at a join steals and runs any task (the join by stealing
+any task),
 whereas in the computation of the theorem it would stall or steal under the
 same rule. We therefore expect, and have not proved, that Theorem 25.1 holds
 for the pool. A steal moves the oldest task, which in a fork and join is the
@@ -3485,8 +3489,10 @@ The model of work and depth and the greedy bound go back to [Graham
 bound are those of [Blumofe and Leiserson
 1999](Z-bibliography.md#ref-blumofe1999), engineered in Cilk ([Frigo, Leiserson
 and Randall 1998](Z-bibliography.md#ref-frigo1998)) and on the deque of [Chase
-and Lev 2005](Z-bibliography.md#ref-chase2005), and the waiting by leapfrogging
-is that of [Wagner and Calder 1993](Z-bibliography.md#ref-wagner1993). In our
+and Lev 2005](Z-bibliography.md#ref-chase2005), and the waiting that works
+descends from the leapfrogging of [Wagner and Calder
+1993](Z-bibliography.md#ref-wagner1993), though our join steals from any
+deque rather than from the thief alone. In our
 pool, the jobs of `bulk()` push one token per thread instead of splitting a
 range recursively, which trades the logarithmic spread of the tasks of a
 recursive split for a job that allocates nothing. [Lemma

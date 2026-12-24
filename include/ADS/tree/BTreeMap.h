@@ -28,7 +28,11 @@
  * the largest value of the type (its infinity for the floating types), so
  * that the count runs on all the places at once, with no branch and no
  * dependence on the count of the node, as a few comparisons of vectors [see
- * `CountLess.h`] (four of AVX-512 for 32 keys of 64 bits), which beats a
+ * `CountLess.h`] (four of AVX-512 for 32 keys of 64 bits when the program
+ * is compiled for it, e.g., with `-march=native` on a processor that has
+ * it; the inline kernels follow the flags of the compilation, and on the
+ * baseline of x86-64, SSE2, the comparison of keys of 64 bits is emulated
+ * [see `SimdInline.h`]), which beats a
  * binary search on a few lines of cache, whose branches are mispredicted
  * half of the times. On the other keys the place is a binary search. On the
  * way down, the lines of the keys of the next node are all prefetched at

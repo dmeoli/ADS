@@ -23,8 +23,11 @@ hence the code can be read side by side with the text; the containers also have
 the interface of the standard library (e.g., `begin()`, `end()` and the member
 types), so that its algorithms run on them.
 
-Also, the structures of ADS report their changes as typed modifications, which
-observers follow incrementally (at no cost when nobody listens), check their
+Also, the sequences, the dictionaries, the trees, the priority queues, the
+sets, the MFSETs, the graphs and some concurrent structures of ADS report their
+changes as typed modifications, which observers follow incrementally (at no
+cost when nobody listens), while the succinct, compressed, string, external and
+distributed structures do not; all the structures check their
 contracts at a level chosen at compile time, and expose capabilities that the
 algorithms query through concepts. ADS is meant to complement the standard
 library, Boost, abLEMON and GMP, leaving to them what they already do as well,
@@ -80,7 +83,7 @@ each library of its benchmark), there are 402 +, 50 −, 170 ≈ and 257 ±.
 | bignum | [`ADS::BigInteger`](https://dmeoli.github.io/ADS/manual/chapters/17-numeric.html#sec-17-3) |  |  |  | [GMP](https://gmplib.org/manual/) | 1.00 | 0.79 to 1.12 | ≈ |
 | gemm | [`ADS::gemm`](https://dmeoli.github.io/ADS/manual/chapters/17-numeric.html#sec-17-6) |  |  |  | [OpenBLAS](https://github.com/OpenMathLib/OpenBLAS) | 1.00 | 1.00 to 1.01 | ≈ |
 | bwt | [`ADS::bwt`](https://dmeoli.github.io/ADS/manual/chapters/21-compression.html#sec-21-10) |  |  |  | [libsais](https://github.com/IlyaGrebnov/libsais) | 0.85 | 0.72 to 0.87 | − |
-| dac | [`ADS::DirectAccessCodes`](https://dmeoli.github.io/ADS/manual/chapters/21-compression.html#sec-21-8) |  |  |  | [sdsl](https://arxiv.org/abs/1311.1249) | 0.52 | 0.47 to 0.56 | − |
+| dac | [`ADS::DirectAccessCodes b=8`](https://dmeoli.github.io/ADS/manual/chapters/21-compression.html#sec-21-8) |  |  |  | [sdsl](https://arxiv.org/abs/1311.1249) | 1.04 | 1.01 to 1.34 | ± |
 | mpsc | [`ADS::MPSCInbox`](https://dmeoli.github.io/ADS/manual/chapters/24-concurrent.html#sec-24-4) |  |  |  | [moodycamel](https://moodycamel.com/blog/2014/a-fast-general-purpose-lock-free-queue-for-c++) | 0.34 | 0.30 to 0.38 | − |
 | lz | [`ADS::lzssParseHashed`](https://dmeoli.github.io/ADS/manual/chapters/21-compression.html#sec-21-9) |  |  |  | [LZ4](https://github.com/lz4/lz4) | 0.07 | 0.06 to 0.10 | − |
 
@@ -148,8 +151,8 @@ ADS::sort( pool , A );                   // the result of ADS::sort( A )
 The tests are built and run by `cmake -S . -B build && cmake --build build &&
 ctest --test-dir build`, or by `make -j4 test`. Section 1.10 of the manual
 gives the layout of the headers, the options of the build, the makefile of a
-program, the optional backends (GMP, a CBLAS, Boost, Highway, hwloc) and the
-C++20 module `ads`.
+program, Highway, which CMake requires (and fetches when it is missing), the
+optional backends (GMP, a CBLAS, Boost, hwloc) and the C++20 module `ads`.
 
 ## Using ADS with other libraries
 

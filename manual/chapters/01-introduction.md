@@ -906,12 +906,13 @@ the product of two words of 64 bits, whose low word it returns and whose high
 word it writes in `hi`, `wideDivide( u1 , u0 , v , r )`, the quotient of a
 number of two words by one word (and the remainder in `r`), `byteSwap( x )`,
 the 8 bytes of a word in the reverse order, and the signed integer `Int128`.
-With `ADS_WITH_BOOST` the product is that of Boost.Multiprecision, which Boost
-computes by the instruction of the processor where there is one (on x86-64 the
-code is the same as that of `unsigned __int128`), and otherwise (and in a
-constant expression) a computation on halves of 32 bits, which is also
-`wideProductHalves( a , b )`, which returns both words; the division is the
-division of two digits of 32 bits by one, twice ([Warren 2012, section
+With `ADS_WITH_HIGHWAY` the product is `hwy::Mul128()` of Highway, which is
+the instruction of the processor where there is one (one `mul` on x86-64), and
+otherwise (and in a constant expression) a computation on halves of 32 bits
+(since 0.2.0; before, the product of Boost.Multiprecision with
+`ADS_WITH_BOOST`, whose `multiply()` takes about 5 instructions more), which is
+also `wideProductHalves( a , b )`, which returns both words; the division is
+the division of two digits of 32 bits by one, twice ([Warren 2012, section
 9-4](Z-bibliography.md#ref-warren2012)). The swap is the builtin of GCC and
 Clang, else the `std::byteswap()` of C++23, else the intrinsic of MSVC, and
 else three exchanges by masks (of the bytes, of the pairs of bytes and of the
@@ -1915,9 +1916,14 @@ Stream VByte and the binary packing, and `vectorQuickSort()` on the quicksort
 of Highway. Highway chooses the best one of the processor when the program
 starts, and ADS therefore needs no flag of the machine and tests no processor,
 compiler or system. Without Highway, each structure runs its scalar code, with
-the same results, and `ADS::prefetch( p )` does nothing. `ADS_WITH_HIGHWAY`
-takes `HWY=<prefix>` with the makefile, where Highway is not where the compiler
-looks. A translation unit that includes ADS with Highway may neither include
+the same results, and `ADS::prefetch( p )` does nothing. With CMake, Highway
+is required (since 0.2.0; before, it was used where it was found):
+`ADS_WITH_HIGHWAY` is `ON` by default (`AUTO` means the same), and where no
+Highway is found CMake fetches the release 1.4.0, builds it with ADS and
+installs it beside ADS, while `OFF` leaves it out, for the builds that cannot
+have it. The makefile uses it wherever it is found, and `ADS_WITH_HIGHWAY`
+takes `HWY=<prefix>` there, where Highway is not where the compiler looks. A
+translation unit that includes ADS with Highway may neither include
 `hwy/highway.h` before it nor run a separate dispatch of Highway, since Highway
 runs one per unit.
 
@@ -2469,7 +2475,12 @@ follow its changes (e.g., an index of its items, an aggregate of their values,
 or a certificate that a solution computed on it is still optimal). The pattern
 Observer ([Gamma et al. 1994](Z-bibliography.md#ref-gamma1994)) lets the
 structure inform them, and `Modification.h` (beyond the book) gives the form in
-which a structure of ADS does it, at no cost when nobody listens. We call
+which a structure of ADS does it, at no cost when nobody listens. The
+structures that tell their changes are among the sequences, the dictionaries,
+the trees, the priority queues, the sets, the MFSETs, the graphs and the
+concurrent and parallel structures; those of chapters 15, 21, 22, 23 and 26
+(the strings, the compressed and the succinct structures, the external memory
+and the distributed layer) tell none. We call
 *event* the value by which a change is sent, an aggregate of one of the
 templates of the namespace `ADS::mod`. An event carries the state before the
 change as well as the state after it; hence, an observer that reads the events,

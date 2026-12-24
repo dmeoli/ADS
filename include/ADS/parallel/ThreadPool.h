@@ -50,7 +50,10 @@
  * task is allocated. `invoke( f , g )` pushes \f$ g \f$ as a task on the
  * deque of the caller and runs \f$ f \f$; then it takes \f$ g \f$ back and
  * runs it, unless a thief stole it, in which case it waits for \f$ g \f$
- * while stealing other tasks (the leapfrogging of Wagner and Calder). Calls
+ * while stealing other tasks from any deque (a random victim first, then
+ * all of them in turn), a join by stealing any task, which is not the
+ * leapfrogging of Wagner and Calder, where the joiner steals only from the
+ * thief of \f$ g \f$. Calls
  * of `bulk()` and `invoke()` nest to any depth, on any thread of the pool;
  * a thread outside the pool takes the place of the \f$ p \f$-th, one at a
  * time (the others wait for it on a mutex).
@@ -213,7 +216,7 @@ class ThreadPool
 
  /// the calls `f()` and `g()` in parallel, returning when both have returned
  ///
- /// In pseudocode (the leapfrogging of Wagner and Calder, beyond the book):
+ /// In pseudocode (a join by stealing any task, beyond the book):
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{invoke}( f , g ) \cr

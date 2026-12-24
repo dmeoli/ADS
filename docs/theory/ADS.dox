@@ -340,9 +340,9 @@
 
  The product of two words of 64 bits is a number of 128 bits, which the
  processors give in one instruction and the languages do not; `Wide.h`
- takes it from Boost.Multiprecision, which uses that instruction, with
- `ADS_WITH_BOOST`, and otherwise computes it on the halves of 32 bits of
- the factors (`wideProductHalves()` of `Portable.h`). With
+ takes it from `hwy::Mul128()` of Google Highway, which uses that
+ instruction, with `ADS_WITH_HIGHWAY`, and otherwise computes it on the
+ halves of 32 bits of the factors (`wideProductHalves()` of `Portable.h`). With
  \f$ a = a_1 2^{32} + a_0 \f$ and \f$ b = b_1 2^{32} + b_0 \f$,
  \f$ 0 \le a_0 , a_1 , b_0 , b_1 < 2^{32} \f$, one has
  \f[

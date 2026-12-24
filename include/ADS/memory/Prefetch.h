@@ -20,8 +20,10 @@
  * pointer call, so that a header may issue a prefetch before
  * Capabilities.h is complete.
  *
- * With `ADS_WITH_HIGHWAY` the prefetch is `hwy::Prefetch()` of Google
- * Highway, which keeps the line in every level of the cache; without it,
+ * With `ADS_WITH_HIGHWAY`, which CMake defines unless Highway is turned
+ * off, since it requires Highway and fetches it when it is missing, the
+ * prefetch is `hwy::Prefetch()` of Google Highway, which keeps the line in
+ * every level of the cache; without it,
  * `prefetch()` does nothing, which changes the time of a search and never
  * its result. The locality of the second form tells how soon and how often
  * the line will be read again, as the levels of the prefetch of the

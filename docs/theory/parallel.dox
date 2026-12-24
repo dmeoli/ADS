@@ -180,9 +180,10 @@
  The job of `bulk()` pushes \f$ \min\{ p - 1 , n - 1 \} \f$ tokens that the
  thieves take one at a time and that claim the calls from a shared counter,
  so that its calls are balanced as in the dynamic schedule and no task is
- allocated; `invoke()` waits for a stolen call by running other tasks (the
- leapfrogging of Wagner and Calder), so that a thread that waits still works
- and the bound holds for the nested calls too.
+ allocated; `invoke()` waits for a stolen call by running other tasks,
+ stolen from any deque (not the leapfrogging of Wagner and Calder, which
+ steals only from the thief), so that a thread that waits still works; that
+ the bound holds for the nested calls too is expected, not proved.
 
  The bounds above count the units of work, not where they run: a thread
  that the system moves to another processor finds there cold caches, and on
