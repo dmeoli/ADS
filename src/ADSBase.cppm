@@ -112,6 +112,9 @@ using ADS::RankIterator;
 using ADS::SlotIterator;
 using ADS::WalkIterator;
 
+// Stopwatch.h
+using ADS::Stopwatch;
+
 // Wide.h
 using ADS::Word128;
 
@@ -747,6 +750,7 @@ using ADS::ObjectPool;
 
 // memory/Prefetch.h
 using ADS::Locality;
+using ADS::kCacheLine;
 
 // mfset/ListMFSet.h
 using ADS::ListMFSet;
@@ -1127,6 +1131,7 @@ using ADS::compressedBloom;
 
 // set/BoolSet.h
 using ADS::BoolSet;
+using ADS::FixedBoolSet;
 using ADS::setDifference;
 using ADS::setIntersection;
 using ADS::setSymmetricDifference;

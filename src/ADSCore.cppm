@@ -102,6 +102,9 @@ using ADS::RankIterator;
 using ADS::SlotIterator;
 using ADS::WalkIterator;
 
+// Stopwatch.h
+using ADS::Stopwatch;
+
 // Wide.h
 using ADS::Word128;
 
@@ -144,6 +147,7 @@ using ADS::ObjectPool;
 
 // memory/Prefetch.h
 using ADS::Locality;
+using ADS::kCacheLine;
 
 // parallel/Executor.h
 using ADS::Executor;

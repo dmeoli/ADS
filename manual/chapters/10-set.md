@@ -127,6 +127,8 @@ class BoolSet
  std::optional< long > max( void ) const;
  template< class F >
  void forEach( F && f ) const;
+ bool intersects( const BoolSet & B ) const;
+ std::size_t intersectionSize( const BoolSet & B ) const;
  };
 BoolSet setUnion( const BoolSet & A , const BoolSet & B );
 // and setIntersection(), setDifference(), setSymmetricDifference() alike
@@ -195,6 +197,49 @@ the result are cleared in its last word, which keeps the invariant. In
 practice, the boolean vector is usually preferable when $N$ is not much larger
 than the sets (say, a few times their size); otherwise its cost, which depends
 on the universe rather than on the items, makes the realizations below better.
+
+Two queries of two sets make no set (since 0.2.0): `intersects( B )` tells
+whether the two sets share an item, a pair of words at a time until the first
+conjunction that is not zero (e.g., whether a vertex is adjacent to some vertex
+of a clique), and `intersectionSize( B )` counts the items in common, the bits
+of the conjunction of each pair of words, which is the size of
+`setIntersection()` without its words; both read the
+$\lceil \min( N , N_B ) / 64 \rceil$ words that the two vectors share, since
+a word missing in the shorter one counts as 0. The fixed form
+`FixedBoolSet< W >` (since 0.2.0) is the same vector of $W$ words held in the
+object, for the universe $[ 0 , 64 W )$: a value of $8 W$ bytes, trivially
+copyable, with no memory of the heap and no counter, so that the sets of a
+search (the candidates of the nodes of a branch-and-bound on a graph of at most
+$64 W$ vertices) are copied as their words and combined in place. Since it
+keeps no counter, `size()` and `empty()` read the $W$ words, while the
+operations of two sets are the operators `&=`, `|=`, `-=` and `^=` in place and
+`&`, `|`, `-` and `^` by value, each one operation per word.
+
+```cpp
+// declarations of <ADS/set/BoolSet.h>
+template< std::size_t W >
+class FixedBoolSet
+{
+ public:
+ using Item = long;
+ static constexpr long N = long( 64 * W );
+ static constexpr long dim( void );
+ constexpr std::size_t size( void ) const;
+ constexpr bool empty( void ) const;
+ constexpr bool contains( long x ) const;
+ constexpr void insert( long x );
+ constexpr void remove( long x );
+ constexpr void clear( void );
+ constexpr std::optional< long > min( void ) const;
+ constexpr std::optional< long > max( void ) const;
+ template< class F >
+ constexpr void forEach( F && f ) const;
+ constexpr bool intersects( const FixedBoolSet & B ) const;
+ constexpr std::size_t intersectionSize( const FixedBoolSet & B ) const;
+ constexpr FixedBoolSet & operator&=( const FixedBoolSet & B );
+ constexpr const std::array< std::uint64_t , W > & words( void ) const;
+ };
+```
 
 ## 10.3 Sets on lists {#sec-10-3}
 

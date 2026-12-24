@@ -31,6 +31,15 @@
  * issues the same prefetch for now, and a structure that knows it reads a
  * line only once still says so, for the backends that tell them apart.
  *
+ * `ADS::kCacheLine` is the size of the line that the prefetch brings, 64
+ * bytes, the one constant by which ADS keeps apart, each on lines of its
+ * own, the data that different threads write (a slot of a board, the
+ * counts of a worker); a structure that also fears the prefetch of the
+ * adjacent line by the processors of x86 aligns to `2 * kCacheLine`. It is
+ * a fixed constant, not `std::hardware_destructive_interference_size`,
+ * whose value may change with the flags of the compiler, and with it the
+ * layout of a type seen by two translation units.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -49,6 +58,8 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <cstddef>
+
 #ifdef ADS_WITH_HIGHWAY
  #include <hwy/cache_control.h>
 #endif
@@ -59,6 +70,10 @@
 
 namespace ADS
 {
+
+/// the bytes of a line of the cache, the alignment of the data of a thread
+/// that others must not share [see the file]
+inline constexpr std::size_t kCacheLine = 64;
 
 /// how soon and how often a prefetched line is read again: `None` once
 /// (keep it out of the caches it would pollute), `Low` once more soon,

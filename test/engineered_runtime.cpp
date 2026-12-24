@@ -44,7 +44,10 @@
 #include "ADSTest.h"
 
 #include "ADS/Modification.h"
+#include "ADS/Stopwatch.h"
+#include "ADS/concurrent/AtomicMinMax.h"
 #include "ADS/concurrent/Incumbent.h"
+#include "ADS/concurrent/SpinBarrier.h"
 #include "ADS/concurrent/StealablePriorityQueue.h"
 #include "ADS/concurrent/WorkPool.h"
 #include "ADS/dictionary/DenseHashMap.h"
@@ -3009,6 +3012,181 @@ ADS_TEST( "work-pool" )
  CHECK_THROWS( c.push( 2 , 0 , Node{ 0 , 0 } ) , contract_violation );
  c.push( 1 , 5 , Node{ 5 , 0 } );  // the handle of seed()
  CHECK( ( c.size( 0 ) == 1 ) && ( c.pop( 0 )->key == 5 ) );
+ }
+
+// SharedWorkPool owning its MultiQueue, the handle of seed() taken first:
+// with one worker the draws are those of a queue of the same seed whose
+// caller took the first handle and the worker the second one, pop by pop;
+// the default order is the one of the workers first, and the pool that
+// refers to its queue does not own it
+ADS_TEST( "work-pool-owning" )
+{
+ using K = std::uint64_t;
+ using MQ = MultiQueue< K , Node >;
+ std::mt19937_64 g( 61 );
+ std::vector< K > keys( 3000 );
+ for( K & k : keys )
+  k = g() % 100000;
+ auto draws = [ & ]( auto && seedPush , auto && pop ) {
+  std::vector< K > r;
+  for( std::size_t i = 0 ; i < keys.size() ; ++i ) {
+   seedPush( keys[ i ] );
+   if( i % 3 == 2 )
+    r.push_back( pop() );
+   }
+  for( std::size_t i = keys.size() / 3 ; i < keys.size() ; ++i )
+   r.push_back( pop() );
+  return( r );
+  };
+ MQ q( 4 , 1 , 7 );
+ auto out = q.handle();  // the caller first
+ auto w = q.handle();
+ const std::vector< K > ref = draws(
+   [ & ]( K k ) { out.push( k , Node{ k , 0 } ); } ,
+   [ & ]( void ) { return( w.tryPop()->key ); } );
+ SharedWorkPool< MQ > a( std::in_place , 1 , HandleOrder::SEED_FIRST , 4 , 1 ,
+			 7 );
+ CHECK( a.owns() && ( a.queue().queues() == 4 ) );
+ const std::vector< K > got = draws(
+   [ & ]( K k ) { a.seed( k , Node{ k , 0 } ); } ,
+   [ & ]( void ) { return( a.pop( 0 )->key ); } );
+ CHECK( got == ref );
+ CHECK( a.empty( 0 ) && ( a.size( 0 ) == 0 ) );
+ // the workers first: the worker gets the first handle
+ MQ q2( 4 , 1 , 7 );
+ auto w2 = q2.handle();
+ auto out2 = q2.handle();
+ const std::vector< K > ref2 = draws(
+   [ & ]( K k ) { out2.push( k , Node{ k , 0 } ); } ,
+   [ & ]( void ) { return( w2.tryPop()->key ); } );
+ MQ q3( 4 , 1 , 7 );
+ SharedWorkPool< MQ > b( q3 , 1 );
+ CHECK( ! b.owns() );
+ const std::vector< K > got2 = draws(
+   [ & ]( K k ) { b.seed( k , Node{ k , 0 } ); } ,
+   [ & ]( void ) { return( b.pop( 0 )->key ); } );
+ CHECK( got2 == ref2 );
+ SharedWorkPool< MQ > c( std::in_place , 3 , HandleOrder::WORKERS_FIRST , 6 );
+ for( K k = 0 ; k < 100 ; ++k )
+  c.push( k % 3 , k , Node{ k , 0 } );
+ CHECK( c.leftovers( []( auto && ) { } ) == 100 );
+ CHECK_THROWS( SharedWorkPool< MQ >( std::in_place , 0 ,
+				     HandleOrder::SEED_FIRST , 2 ) ,
+	       contract_violation );
+ }
+
+// atomicMin and atomicMax on std::atomic and std::atomic_ref, with the
+// order by default and one given; whether they stored; 8 threads that
+// offer values at random end with the least and the greatest of all, and
+// the stores that succeeded strictly improve the value each time
+ADS_TEST( "atomic-min-max" )
+{
+ std::atomic< long > a( 10 );
+ CHECK( ! atomicMin( a , 10 ) && ! atomicMin( a , 11 ) && ( a == 10 ) );
+ CHECK( atomicMin( a , 3 ) && ( a == 3 ) );
+ CHECK( atomicMax( a , 7 , std::memory_order_acq_rel ) && ( a == 7 ) );
+ CHECK( ! atomicMax( a , 7 ) && ! atomicMax( a , 2 ) );
+ double d = 1.5;
+ CHECK( atomicMin( std::atomic_ref< double >( d ) , 0.5 ) && ( d == 0.5 ) );
+ CHECK( ! atomicMin( std::atomic_ref< double >( d ) , 0.75 ,
+		     std::memory_order_relaxed ) );
+ std::atomic< int > e( 5 );  // the order given: greater is "less"
+ CHECK( atomicMin( e , 9 , std::memory_order_seq_cst , std::greater<>() ) &&
+	( e == 9 ) );
+ CHECK( atomicMax( e , 4 , std::memory_order_release , std::greater<>() ) &&
+	( e == 4 ) );
+ std::atomic< std::uint64_t > lo( ~std::uint64_t( 0 ) ) , hi( 0 );
+ std::atomic< std::uint64_t > stores( 0 );
+ std::uint64_t L[ 8 ] , H[ 8 ];
+ {
+  std::vector< std::thread > T;
+  for( int t = 0 ; t < 8 ; ++t )
+   T.emplace_back( [ & , t ] {
+    std::mt19937_64 r( 101 + t );
+    std::uint64_t l = ~std::uint64_t( 0 ) , h = 0 , n = 0;
+    for( int i = 0 ; i < 20000 ; ++i ) {
+     const std::uint64_t v = r() % 1000000;
+     l = std::min( l , v );
+     h = std::max( h , v );
+     n += atomicMin( lo , v , std::memory_order_relaxed );
+     n += atomicMax( hi , v );
+     }
+    L[ t ] = l;
+    H[ t ] = h;
+    stores.fetch_add( n );
+    } );
+  for( std::thread & x : T )
+   x.join();
+  }
+ CHECK( lo == *std::min_element( L , L + 8 ) );
+ CHECK( hi == *std::max_element( H , H + 8 ) );
+ CHECK( ( stores >= 2 ) && ( stores < 2 * 8 * 20000 ) );
+ }
+
+// SpinBarrier: 6 threads through 1000 phases, the completion run once per
+// phase by the last arrival, before any thread leaves the phase, and what
+// each thread wrote before its arrival seen by all after; one thread alone
+// runs the completion at each arrival
+ADS_TEST( "spin-barrier" )
+{
+ const std::size_t n = 6;
+ const int phases = 500;
+ std::vector< std::uint64_t > X( n , 0 );
+ std::uint64_t done = 0;  // the completions, written by the last arrival
+ bool seen = true , once = true;
+ std::mutex m;
+ SpinBarrier b( n , [ & ]( void ) noexcept { ++done; } );
+ CHECK( b.threads() == n && b.phases() == 0 );
+ {
+  std::vector< std::thread > T;
+  for( std::size_t t = 0 ; t < n ; ++t )
+   T.emplace_back( [ & , t ] {
+    bool s = true , o = true;
+    for( int k = 1 ; k <= phases ; ++k ) {
+     X[ t ] = std::uint64_t( k );
+     b.arriveAndWait();
+     o = o && ( done == std::uint64_t( 2 * k - 1 ) );
+     for( std::size_t u = 0 ; u < n ; ++u )
+      s = s && ( X[ u ] == std::uint64_t( k ) );
+     b.arriveAndWait();  // all read before the next writes
+     }
+    std::lock_guard< std::mutex > l( m );
+    seen = seen && s;
+    once = once && o;
+    } );
+  for( std::thread & x : T )
+   x.join();
+  }
+ CHECK( seen && once );
+ CHECK( ( done == std::uint64_t( 2 * phases ) ) &&
+	( b.phases() == std::uint64_t( 2 * phases ) ) );
+ int c = 0;
+ SpinBarrier one( 1 , [ & ]( void ) noexcept { ++c; } );
+ one.arriveAndWait();
+ one.arriveAndWait();
+ CHECK( ( c == 2 ) && ( one.phases() == 2 ) );
+ SpinBarrier<> plain( 2 );
+ std::thread u( [ & ] { plain.arriveAndWait(); } );
+ plain.arriveAndWait();
+ u.join();
+ CHECK( plain.phases() == 1 );
+ CHECK_THROWS( SpinBarrier<>( 0 ) , contract_violation );
+ }
+
+// Stopwatch on the steady clock: never negative, not decreasing, at least
+// the time slept, and started again by restart()
+ADS_TEST( "stopwatch" )
+{
+ Stopwatch w;
+ const Stopwatch::Duration a = w.elapsed();
+ std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
+ const Stopwatch::Duration b = w.elapsed();
+ CHECK( ( a.count() >= 0 ) && ( b >= a ) );
+ CHECK( b >= std::chrono::milliseconds( 20 ) );
+ CHECK( w.seconds() >= 0.02 );
+ w.restart();
+ CHECK( w.elapsed() < b + std::chrono::seconds( 10 ) );
+ CHECK( w.seconds() < w.seconds() + 1 );
  }
 
 /*--------------------------------------------------------------------------*/

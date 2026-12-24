@@ -59,6 +59,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/memory/Prefetch.h"
 
 #include <atomic>
 #include <bit>
@@ -204,10 +205,11 @@ class WorkStealingDeque
 
 /*--------------------------------------------------------------------------*/
  private:
- static constexpr std::size_t line = 64;  ///< a line of cache
 
- alignas( 2 * line ) std::atomic< std::int64_t > f_top{ 0 };     ///< thieves
- alignas( 2 * line ) std::atomic< std::int64_t > f_bottom{ 0 };  ///< owner
+ /// the top, of the thieves
+ alignas( 2 * kCacheLine ) std::atomic< std::int64_t > f_top{ 0 };
+ /// the bottom, of the owner
+ alignas( 2 * kCacheLine ) std::atomic< std::int64_t > f_bottom{ 0 };
  std::atomic< Ring * > f_ring;                    ///< the current vector
  std::vector< std::unique_ptr< Ring > > f_rings;  ///< all, for the owner
  };  // end( class WorkStealingDeque )

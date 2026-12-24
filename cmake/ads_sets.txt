@@ -50,6 +50,7 @@ Simd.h                                core     the vector kernels of the
                                                structures, on Highway
 SimdInline.h                          core     the vector kernels inlined in
                                                the searches, on Highway
+Stopwatch.h                           core     the time of the computations
 Wide.h                                core     the arithmetic of two words
 
 algorithm/AkraBazzi.h                 base
@@ -106,6 +107,7 @@ compression/Rans.h                    advanced
 compression/StreamVByte.h             advanced
 compression/Tans.h                    advanced
 
+concurrent/AtomicMinMax.h             advanced
 concurrent/Backoff.h                  advanced
 concurrent/ConcurrentBTreeMap.h       advanced
 concurrent/ConcurrentCuckooTable.h    advanced
@@ -126,6 +128,7 @@ concurrent/MultiQueue.h               advanced
 concurrent/Reclaim.h                  advanced
 concurrent/SPSCQueue.h                advanced
 concurrent/SingleWriterFlatTable.h    advanced
+concurrent/SpinBarrier.h              advanced
 concurrent/StealablePriorityQueue.h   advanced
 concurrent/WorkPool.h                 advanced
 concurrent/WorkStealingDeque.h        advanced

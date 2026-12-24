@@ -1295,6 +1295,16 @@ prefetch for writing, and hence all the localities and the prefetches for a
 write give the same instruction (whether the separate hints of the processors
 would be worth a backend of their own has not been measured).
 
+The same header gives `ADS::kCacheLine` (since 0.2.0), the 64 bytes of the line
+that a prefetch brings, the one constant by which ADS keeps apart, each on
+lines of its own, the data that different threads write (the slots of
+`MinBoard`, the incumbent, the counts of the workers of a pool); a structure
+that also fears the prefetch of the adjacent line, which the processors of x86
+issue in pairs, aligns to `2 * kCacheLine`. It is a fixed constant, and not
+`std::hardware_destructive_interference_size`, whose value may change with the
+flags of the compiler, and with it the layout of a type that two translation
+units see.
+
 <span id="lem-5-12"></span>**Lemma 5.12.** *For any pointer $p$ (null,
 past the end of an array, or to memory freed) and any locality $l$,
 `prefetch( p )` and `prefetch( p , l )` take $O( 1 )$ time, throw no

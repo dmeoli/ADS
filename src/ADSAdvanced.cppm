@@ -146,6 +146,9 @@ using ADS::no_rebuild_t;
 using ADS::quiet;
 using ADS::translator;
 
+// Stopwatch.h
+using ADS::Stopwatch;
+
 // Wide.h
 using ADS::Word128;
 
@@ -242,6 +245,10 @@ using ADS::streamVByteEncode;
 using ADS::tansCompress;
 using ADS::tansDecompress;
 
+// concurrent/AtomicMinMax.h
+using ADS::atomicMax;
+using ADS::atomicMin;
+
 // concurrent/Backoff.h
 using ADS::Backoff;
 
@@ -314,6 +321,10 @@ using ADS::SPSCQueue;
 // concurrent/SingleWriterFlatTable.h
 using ADS::SingleWriterFlatTable;
 
+// concurrent/SpinBarrier.h
+using ADS::NoCompletion;
+using ADS::SpinBarrier;
+
 // concurrent/StealablePriorityQueue.h
 using ADS::IdlePolicy;
 using ADS::StealablePriorityQueue;
@@ -322,6 +333,7 @@ using ADS::StealingFrontier;
 // concurrent/WorkPool.h
 using ADS::BatchWorkPool;
 using ADS::ChoosingWorkPool;
+using ADS::HandleOrder;
 using ADS::SharedWorkPool;
 using ADS::WorkPool;
 using ADS::work_pool_bound_t;
@@ -535,6 +547,7 @@ using ADS::PoolResource;
 
 // memory/Prefetch.h
 using ADS::Locality;
+using ADS::kCacheLine;
 
 // memory/SizeClassAllocator.h
 using ADS::SizeClassAllocator;

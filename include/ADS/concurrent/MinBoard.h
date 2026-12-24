@@ -53,6 +53,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/memory/Prefetch.h"
 
 #include <atomic>
 #include <concepts>
@@ -87,7 +88,7 @@ class MinBoard
  using Key = K;  ///< the type of the keys
 
  /// the bytes of a slot, a line of cache
- static constexpr std::size_t kLine = 64;
+ static constexpr std::size_t kLine = kCacheLine;
 
  /// the board of \f$ p \f$ slots, each holding \f$ k \f$ (by default the
  /// largest key, which no published key is above)

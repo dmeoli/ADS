@@ -9,6 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `SharedWorkPool` owning its queue: the constructor `SharedWorkPool(
+  std::in_place , p , o , args... )` builds the queue from `args` and
+  destroys it with the pool, `owns()` tells which form a pool is, and
+  `HandleOrder` (`WORKERS_FIRST`, the order of the constructor on a queue,
+  or `SEED_FIRST`) is the order in which the pool takes the handles, which
+  fixes the random draws of each handle of a `MultiQueue`, so that a run
+  with one worker repeats the one of a program that took the first handle
+  for itself. Section 24.16 of the manual says so, the test
+  `engineered_runtime.work-pool-owning` checks it
+- `atomicMin()` and `atomicMax()` of `concurrent/AtomicMinMax.h`, the store
+  of a value into a `std::atomic` or a `std::atomic_ref` if it is below
+  (above) its value, under `std::less<>` or an order given, which returns
+  whether it stored, with no write when the value does not improve;
+  `Incumbent` of kind `atomic` with no payload and the shortest paths by
+  steps use them. `SpinBarrier` of `concurrent/SpinBarrier.h`, the barrier
+  of n threads by the sense reversal, whose waiters back off by `Backoff`,
+  with a completion run once per phase by the last arrival. `Stopwatch` of
+  `Stopwatch.h`, the time since a start on the steady clock. `kCacheLine`
+  of `memory/Prefetch.h`, the 64 bytes of a line of the cache, the one
+  constant by which `MinBoard`, `Incumbent`, `StealablePriorityQueue`,
+  `StealingFrontier`, `SharedWorkPool` and `WorkStealingDeque` keep the
+  data of different threads apart. Sections 5.9, 24.10 and 24.16 of the
+  manual say so, the tests `engineered_runtime.atomic-min-max`,
+  `spin-barrier` and `stopwatch` check them
+- `BoolSet::intersects()` and `BoolSet::intersectionSize()`, whether two
+  sets meet and how many items they share, with no set made, and
+  `FixedBoolSet< W >`, the boolean vector of W words held in the object, a
+  trivially copyable value with no size kept, combined in place by `&=`,
+  `|=`, `-=` and `^=`. Section 10.2 of the manual says so, the tests
+  `ordered.bool-set-words` and `bool-set-fixed` check them
 - the witness of the calls of `run()` on every executor, at the level 3 of
   the contracts: each call waits before its body until all have begun, and
   after `ADS_RUN_WITNESS_MS` milliseconds (10000 by default) the run makes
@@ -1173,9 +1203,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   least bounds of the subtrees if one of them kept them, where they started
   again from the scans; `subtrees()` tells whether the two halves keep them.
   A pop recomputes them once on the two paths it changes, walked up
-  together. The pairs returned and the steals are the same. Section 24.11 of the
-  manual says so, the test `engineered_queues.stealable-pq-subtrees` checks
-  it
+  together. The pairs returned and the steals are the same. Section 24.11
+  of the manual says so, the test `engineered_queues.stealable-pq-subtrees`
+  checks it
 - `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
   `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
   list of the book, in O(n^2); the new `dijkstraList()` keeps the list.

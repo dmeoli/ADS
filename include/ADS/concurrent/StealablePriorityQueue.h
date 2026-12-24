@@ -160,6 +160,7 @@
 #include "ADS/concurrent/EventCount.h"
 #include "ADS/concurrent/impl/PublishedValue.tpp"
 #include "ADS/memory/HugePageAllocator.h"
+#include "ADS/memory/Prefetch.h"
 #include "ADS/priority/DaryHeap.h"
 
 #include <algorithm>
@@ -948,7 +949,6 @@ class StealablePriorityQueue
  /// their own operations)
  [[nodiscard]] bool hinted( void ) const;
 
- static constexpr std::size_t line = 64;  ///< a line of cache
 
  // of the owner alone
  Heap f_h[ 2 ];  ///< the two heaps
@@ -969,7 +969,8 @@ class StealablePriorityQueue
 
  // shared with the thieves, on lines of their own (the alignment of the
  // first rounds the size of the queue up to a multiple of two lines)
- alignas( 2 * line ) std::atomic< Heap * > f_offer{ nullptr };  ///< offer
+ /// the offer
+ alignas( 2 * kCacheLine ) std::atomic< Heap * > f_offer{ nullptr };
  std::atomic< bool > f_hungry{ false };   ///< a thief asked
  std::atomic< bool > f_canGive{ false };  ///< at least two pairs, a hint
 
@@ -1323,7 +1324,7 @@ class StealingFrontier
  /// by the owner, nothing if the bounds are not trivially copyable; a
  /// plain atomic, or a seqlock where the atomic would take a lock [see
  /// `detail::PublishedValue`]
- struct alignas( 64 ) LeastHint
+ struct alignas( kCacheLine ) LeastHint
  {
   detail::PublishedValue< Bound > v;  ///< the least bound published
   std::atomic< bool > set{ false };   ///< whether the queue held a pair
@@ -1331,7 +1332,7 @@ class StealingFrontier
 
  /// the hint of `lastBound()`, on a line of its own, nothing if the
  /// bounds are not trivially copyable; as `LeastHint`
- struct alignas( 64 ) PeekHint
+ struct alignas( kCacheLine ) PeekHint
  {
   detail::PublishedValue< Peek > v;  ///< the bound of the last pair taken
   std::atomic< bool > set{ false };  ///< whether there is one
@@ -1339,7 +1340,7 @@ class StealingFrontier
  struct NoHint
  { };
 
- struct alignas( 128 ) Worker
+ struct alignas( 2 * kCacheLine ) Worker
  {
   Queue q;          ///< the queue
   std::uint64_t x;  ///< the state of the generator of victims
@@ -1399,8 +1400,9 @@ class StealingFrontier
  std::size_t f_p;    ///< the number of the workers
  Worker * f_w;       ///< the workers, in a row
  IdlePolicy f_idle;  ///< what the idle workers do
- alignas( 128 ) std::atomic< std::int64_t > f_active;  ///< the counter C
- alignas( 128 ) std::atomic< bool > f_stop{ false };   ///< the stop
+ /// the counter C
+ alignas( 2 * kCacheLine ) std::atomic< std::int64_t > f_active;
+ alignas( 2 * kCacheLine ) std::atomic< bool > f_stop{ false };  ///< stop
  EventCount f_ec;  ///< where the idle workers park, on lines of its own
 
  };  // end( class StealingFrontier )

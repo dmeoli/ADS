@@ -49,6 +49,7 @@
 #include <random>
 #include <set>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -909,7 +910,89 @@ ADS_TEST( "bool-set-words" )
    CHECK( ( U.dim() == std::max( N , M ) ) && ( I.dim() == std::min( N ,
 								     M ) ) &&
 	  ( D.dim() == N ) );
+   CHECK( ( A.intersects( B ) == ! i.empty() ) &&
+	  ( B.intersects( A ) == ! i.empty() ) );
+   CHECK( ( A.intersectionSize( B ) == i.size() ) &&
+	  ( B.intersectionSize( A ) == i.size() ) );
    }
+ }
+
+// FixedBoolSet of 1, 2 and 3 words against std::set: the items, the size,
+// min() and max(), the operators in place and by value, intersects() and
+// intersectionSize(), the value copied and compared, and a set of a
+// dimension of its own
+ADS_TEST( "bool-set-fixed" )
+{
+ std::mt19937 g( 41 );
+ auto run = [ & ]< std::size_t W >( std::integral_constant< std::size_t ,
+							   W > ) {
+  using F = FixedBoolSet< W >;
+  static_assert( std::is_trivially_copyable_v< F > &&
+		 ( sizeof( F ) == 8 * W ) && ( F::dim() == long( 64 * W ) ) );
+  auto items = []( const F & S ) {
+   std::vector< long > V;
+   S.forEach( [ & ]( long x ) { V.push_back( x ); } );
+   return( V );
+   };
+  for( int r = 0 ; r < 200 ; ++r ) {
+   F A , B;
+   std::set< long > a , b;
+   const long n = long( g() % ( 64 * W ) );
+   for( long t = 0 ; t < n ; ++t ) {
+    const long x = long( g() % ( 64 * W ) ) , y = long( g() % ( 64 * W ) );
+    A.insert( x );
+    a.insert( x );
+    B.insert( y );
+    b.insert( y );
+    }
+   if( r % 7 == 0 ) {  // a removal, and one out of the dimension
+    A.remove( 5 );
+    a.erase( 5 );
+    A.remove( -1 );
+    A.remove( F::dim() );
+    }
+   CHECK( items( A ) == std::vector< long >( a.begin() , a.end() ) );
+   CHECK( ( A.size() == a.size() ) && ( A.empty() == a.empty() ) );
+   CHECK( A.min() ==
+	  ( a.empty() ? std::nullopt : std::optional< long >( *a.begin() ) ) );
+   CHECK( A.max() == ( a.empty() ? std::nullopt
+				 : std::optional< long >( *a.rbegin() ) ) );
+   CHECK( ! A.contains( -1 ) && ! A.contains( F::dim() ) );
+   std::vector< long > u , i , d , x;
+   std::set_union( a.begin() , a.end() , b.begin() , b.end() ,
+		   std::back_inserter( u ) );
+   std::set_intersection( a.begin() , a.end() , b.begin() , b.end() ,
+			  std::back_inserter( i ) );
+   std::set_difference( a.begin() , a.end() , b.begin() , b.end() ,
+			std::back_inserter( d ) );
+   std::set_symmetric_difference( a.begin() , a.end() , b.begin() , b.end() ,
+				  std::back_inserter( x ) );
+   CHECK( items( A | B ) == u );
+   CHECK( items( A & B ) == i );
+   CHECK( items( A - B ) == d );
+   CHECK( items( A ^ B ) == x );
+   F C = A;  // a copy, then in place
+   C &= B;
+   CHECK( ( C == ( A & B ) ) && ( C.size() == i.size() ) );
+   C |= A;
+   CHECK( C == A );
+   C -= A;
+   CHECK( C.empty() && ( C == F() ) );
+   C ^= B;
+   CHECK( C == B );
+   CHECK( ( A.intersects( B ) == ! i.empty() ) &&
+	  ( A.intersectionSize( B ) == i.size() ) );
+   A.clear();
+   CHECK( A.empty() && ! A.intersects( B ) &&
+	  ( A.intersectionSize( B ) == 0 ) );
+   }
+  F E;
+  CHECK_THROWS( E.insert( F::dim() ) , contract_violation );
+  CHECK_THROWS( E.insert( -1 ) , contract_violation );
+  };
+ run( std::integral_constant< std::size_t , 1 >() );
+ run( std::integral_constant< std::size_t , 2 >() );
+ run( std::integral_constant< std::size_t , 3 >() );
  }
 
 // a map from strings to integers T against std::map on random
