@@ -9,12 +9,26 @@
 #    first), and ADS_HWY_FOUND, true when they are found and, where C++ is    #
 #    enabled, a program that dispatches a kernel at run time, compares and    #
 #    counts lanes, and calls the sort of Highway compiles and links with      #
-#    them. CMakeLists.txt and ADSConfig.cmake include it.                     #
+#    them. Where Highway has its package of CMake (hwy-config.cmake), the     #
+#    targets hwy::hwy and hwy::hwy_contrib take the place of the libraries,   #
+#    since they carry its macros (HWY_STATIC_DEFINE of a static Highway,      #
+#    without which MSVC looks for its functions in a DLL). CMakeLists.txt     #
+#    and ADSConfig.cmake include it.                                          #
 # --------------------------------------------------------------------------- #
 
 find_path(HWY_INCLUDE_DIR hwy/highway.h HINTS ${ADS_HWY_HINTS})
 find_library(HWY_LIBRARY hwy HINTS ${ADS_HWY_HINTS})
 find_library(HWY_CONTRIB_LIBRARY hwy_contrib HINTS ${ADS_HWY_HINTS})
+set(ADS_HWY_PREFIXES "")
+foreach (ADS_HWY_HINT IN LISTS ADS_HWY_HINTS)
+    get_filename_component(ADS_HWY_PREFIX "${ADS_HWY_HINT}" DIRECTORY)
+    list(APPEND ADS_HWY_PREFIXES "${ADS_HWY_PREFIX}")
+endforeach ()
+find_package(hwy CONFIG QUIET HINTS ${ADS_HWY_PREFIXES})
+set(ADS_HWY_LIBRARIES "${HWY_CONTRIB_LIBRARY};${HWY_LIBRARY}")
+if (TARGET hwy::hwy AND TARGET hwy::hwy_contrib)
+    set(ADS_HWY_LIBRARIES "hwy::hwy_contrib;hwy::hwy")
+endif ()
 set(ADS_HWY_FOUND FALSE)
 if (HWY_INCLUDE_DIR AND HWY_LIBRARY AND HWY_CONTRIB_LIBRARY)
     set(ADS_HWY_FOUND TRUE)
@@ -23,8 +37,7 @@ if (HWY_INCLUDE_DIR AND HWY_LIBRARY AND HWY_CONTRIB_LIBRARY)
         include(CMakePushCheckState)
         cmake_push_check_state(RESET)
         set(CMAKE_REQUIRED_INCLUDES "${HWY_INCLUDE_DIR}")
-        set(CMAKE_REQUIRED_LIBRARIES
-            "${HWY_CONTRIB_LIBRARY};${HWY_LIBRARY}")
+        set(CMAKE_REQUIRED_LIBRARIES "${ADS_HWY_LIBRARIES}")
         set(CMAKE_REQUIRED_QUIET ON)
         check_cxx_source_compiles("
             #include <hwy/highway.h>
@@ -52,8 +65,7 @@ if (ADS_HWY_FOUND AND NOT TARGET ADS::Highway)
     add_library(ADS::Highway INTERFACE IMPORTED)
     set_target_properties(ADS::Highway PROPERTIES
             INTERFACE_INCLUDE_DIRECTORIES "${HWY_INCLUDE_DIR}"
-            INTERFACE_LINK_LIBRARIES
-            "${HWY_CONTRIB_LIBRARY};${HWY_LIBRARY}")
+            INTERFACE_LINK_LIBRARIES "${ADS_HWY_LIBRARIES}")
 endif ()
 
 # --------------------------------------------------------------------------- #

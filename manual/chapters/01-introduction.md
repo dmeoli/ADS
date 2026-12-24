@@ -2004,7 +2004,9 @@ another one when both include Highway. Thus, `import ads.base;` compiles only
 the base headers, the core and the few advanced headers that the base ones use
 inside. With CMake 3.28 or later, the Ninja generator and Clang 16 (with
 `clang-scan-deps`) or GCC 15 or later, `-DADS_BUILD_MODULE=ON` (off by default,
-and turned off with a warning where one of these is missing) builds the target
+and turned off with a warning where one of these is missing; GCC, which
+rejects the static functions of Highway in a module, also needs
+`-DADS_WITH_HIGHWAY=OFF`, since 0.2.0) builds the target
 `ADS::ADS_module`, and `ADS::ADS_module_core`, `ADS::ADS_module_base` and
 `ADS::ADS_module_advanced` for the sets, installed with the package, which a
 project links in place of `ADS::ADS`.

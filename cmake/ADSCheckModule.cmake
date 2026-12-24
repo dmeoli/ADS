@@ -11,6 +11,9 @@
 #        stops with an internal error on the module, and MSVC discards the    #
 #        operators of the standard library (e.g., those of std::complex) that #
 #        the templates of the module use only in their instantiations.        #
+#    GCC (15 and 16) also stops on the functions of Highway, which are        #
+#    static and so exposed by the module as entities local to a unit: with    #
+#    GCC the module is built only with ADS_WITH_HIGHWAY=OFF.                  #
 #                                                                             #
 #      include(cmake/ADSCheckModule.cmake)                                    #
 #      ads_check_module()                                                     #
@@ -45,6 +48,9 @@ function(ads_check_module)
                  OR (_id STREQUAL "GNU" AND _ver VERSION_GREATER_EQUAL 15)))
             set(_why "the compiler ${_id} ${_ver} does not build the module \
 (Clang 16 or GCC 15 or later is needed)")
+        elseif (_id STREQUAL "GNU" AND ADS_USE_HIGHWAY)
+            set(_why "GCC rejects in the module the functions of Highway, \
+which are static (build the module with ADS_WITH_HIGHWAY=OFF)")
         elseif (_id STREQUAL "Clang"
                 AND NOT CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS)
             set(_why "clang-scan-deps, which scans the module dependencies \

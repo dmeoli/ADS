@@ -1674,7 +1674,9 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest , cxx: clang++ }
-          - { os: ubuntu-latest , cxx: g++ , image: "gcc:15" }
+          # GCC rejects the static functions of Highway in the module
+          - { os: ubuntu-latest , cxx: g++ , image: "gcc:15" ,
+              flags: "-DADS_WITH_HIGHWAY=OFF" }
           - { os: macos-latest , cxx: llvm }
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
@@ -1706,7 +1708,7 @@ jobs:
         run: |
           set -o pipefail
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-                -DADS_BUILD_MODULE=ON \
+                -DADS_BUILD_MODULE=ON ${{ matrix.flags }} \
                 -DCMAKE_INSTALL_PREFIX="$PWD/inst" 2>&1 | tee cmake.log
           ! grep -q 'ADS_BUILD_MODULE is turned OFF' cmake.log
           cmake --build build --target module module_core module_base \
