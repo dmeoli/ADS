@@ -40,6 +40,8 @@ input-files:
   - ../chapters/B-benchmarks.md
   - ../chapters/C-libraries.md
   - ../chapters/D-installing.md
+  - ../chapters/E-building.md
+  - ../chapters/F-troubleshooting.md
   - ../chapters/Y-glossary.md
   - ../chapters/Z-bibliography.md
 
