@@ -19,7 +19,8 @@ namespace ADS
 
 template< class Count >
 inline BasicFMIndex< Count >::BasicFMIndex( std::string_view s ,
-					    std::size_t b , std::size_t mu )
+					    std::size_t b ,
+					    std::size_t mu )
     : f_n( s.size() ) , f_b( b ) , f_mu( mu ) , f_dollar( 0 )
 {
  ADS_PRE( ( b > 0 ) && ( mu > 0 ) );
@@ -71,8 +72,7 @@ inline BWT BasicFMIndex< Count >::transform( void ) const
  }
 
 template< class Count >
-inline std::size_t BasicFMIndex< Count >::rank( char c ,
-						std::size_t k ) const
+inline std::size_t BasicFMIndex< Count >::rank( char c , std::size_t k ) const
 {
  ADS_PRE( k <= f_n + 1 );
  const int id = f_id[ static_cast< unsigned char >( c ) ];
@@ -127,8 +127,7 @@ BasicFMIndex< Count >::range( std::string_view P ) const
  }
 
 template< class Count >
-inline std::size_t BasicFMIndex< Count >::count(
-  std::string_view P ) const
+inline std::size_t BasicFMIndex< Count >::count( std::string_view P ) const
 {
  const auto [ first , last ] = range( P );
  return( last - first );
@@ -182,8 +181,8 @@ inline std::string BasicFMIndex< Count >::extract( std::size_t i ,
 template< class Count >
 inline std::size_t BasicFMIndex< Count >::sizeInBits( void ) const
 {
- return( 8 * f_L.size() + 8 * sizeof( Count ) * f_occ.size() +
-	  f_mark.size() + f_mark.directoryBits() +
+ return( 8 * f_L.size() + 8 * sizeof( Count ) * f_occ.size() + f_mark.size() +
+	  f_mark.directoryBits() +
 	  64 * ( f_place.size() + f_row.size() + f_C.size() ) +
 	  32 * f_id.size() );
  }

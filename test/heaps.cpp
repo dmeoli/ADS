@@ -317,7 +317,7 @@ void radixMixed( unsigned seed , std::uint64_t C , int steps )
  std::mt19937_64 g( seed );
  const K start =
    std::is_signed_v< K > ? std::numeric_limits< K >::min() / 2 : 0;
- K floor = start;  // the largest key extracted or read
+ K floor = start;              // the largest key extracted or read
  auto above = [ & ]( void ) {  // a key not below floor, C at most above
   return( K( floor + K( g() % ( C + 1 ) ) ) );
   };
@@ -382,9 +382,8 @@ ADS_TEST( "radix-heap-extract-top" )
  for( const unsigned k : { 34u , 36u , 37u } )
   D.push( k , k );
  std::vector< unsigned > out;
- D.extractBelow( 35u , [ & ]( unsigned && x , unsigned ) {
-  out.push_back( x );
-  } );
+ D.extractBelow( 35u ,
+		 [ & ]( unsigned && x , unsigned ) { out.push_back( x ); } );
  CHECK( out == std::vector< unsigned >{ 34 } );
  CHECK( D.topKey() == 36u && D.top() == 36u );
  CHECK( D.pop() == 36u && D.pop() == 37u && D.empty() );

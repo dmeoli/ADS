@@ -101,8 +101,12 @@
 // ADS_WITH_LEMON, where LEMON has it (abLEMON), only if ADS_ASSIGNMENT_LEMON
 // is 1: by default the code of ADS
 #if defined( ADS_ASSIGNMENT_LEMON ) && ADS_ASSIGNMENT_LEMON &&                \
-  ! ( defined( ADS_WITH_LEMON ) &&                                            \
-      __has_include( <lemon/bipartite_matching.h> ) )
+  ! defined( ADS_WITH_LEMON )
+ #undef ADS_ASSIGNMENT_LEMON
+ #define ADS_ASSIGNMENT_LEMON 0
+#endif
+#if defined( ADS_ASSIGNMENT_LEMON ) && ADS_ASSIGNMENT_LEMON &&                \
+  ! __has_include( <lemon/bipartite_matching.h> )
  #undef ADS_ASSIGNMENT_LEMON
  #define ADS_ASSIGNMENT_LEMON 0
 #endif

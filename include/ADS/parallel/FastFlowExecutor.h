@@ -325,8 +325,8 @@ class FastFlowExecutor
   // checked at every level of the contracts, since the run would wait
   // forever for the lock that the enclosing run holds
   if( tl_inside )
-   detail::violated( "precondition" , "( p <= 1 ) || ! tl_inside" ,
-		     __func__ , __FILE__ , __LINE__ );
+   detail::violated( "precondition" , "( p <= 1 ) || ! tl_inside" , __func__ ,
+		     __FILE__ , __LINE__ );
   std::lock_guard< std::mutex > g( f_lock );
   detail::FirstError error;
   detail::RunWitness witness( p );

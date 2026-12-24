@@ -413,10 +413,10 @@ class FlowNetwork
  /// \f$ s \f$, updated by each path pushed, each change of a capacity and
  /// each run of the push-relabel in \f$ O( 1 ) \f$; a node \f$ -1 \f$ if a
  /// counter is not kept, as after `assignFlow()`
- int f_vt = -1;           ///< the node whose net inflow is counted
- long long f_vin = 0;     ///< its net inflow
- int f_rs = -1;           ///< the node whose room out is counted
- long long f_room = 0;    ///< its residual capacity out, the loops apart
+ int f_vt = -1;         ///< the node whose net inflow is counted
+ long long f_vin = 0;   ///< its net inflow
+ int f_rs = -1;         ///< the node whose room out is counted
+ long long f_room = 0;  ///< its residual capacity out, the loops apart
 
  /// the work arrays of `pushRelabel()`, kept from a call to the next so
  /// that a call allocates nothing once the network has stopped growing
@@ -425,12 +425,12 @@ class FlowNetwork
   std::vector< long long > ex;   ///< the excesses, 0 between the calls
   std::vector< int > d;          ///< the labels
   std::vector< int > cur;        ///< the current arc of each node
-  std::vector< int > aFirst ,    ///< the active nodes by label, as
+  std::vector< int > aFirst ,     ///< the active nodes by label, as
     aNext;                       ///< stacks
-  std::vector< int > bFirst ,    ///< all the nodes by label, as
-    bNext , bPrev;               ///< doubly linked lists
+  std::vector< int > bFirst ,     ///< all the nodes by label, as
+    bNext , bPrev;                ///< doubly linked lists
   std::vector< int > Q;          ///< the queue of the labelings
-  std::vector< char > queued ,   ///< whether a node is on its stack
+  std::vector< char > queued ,    ///< whether a node is on its stack
     inGame;                      ///< whether it is in the phase
   std::vector< int > S;          ///< the stack of the warm visit
   std::vector< unsigned > seen;  ///< its marks, the number of the visit

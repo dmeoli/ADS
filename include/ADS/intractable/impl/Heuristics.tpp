@@ -150,8 +150,8 @@ Nodes twoOpt( const std::vector< std::vector< T > > & D , Nodes pi ,
       continue;
      if constexpr( std::is_floating_point_v< T > )
       if( -d <= 4 * std::numeric_limits< T >::epsilon() *
-		    ( std::abs( D[ a ][ x ] ) + std::abs( D[ b ][ y ] ) +
-		      std::abs( D[ a ][ b ] ) + std::abs( D[ x ][ y ] ) ) )
+		  ( std::abs( D[ a ][ x ] ) + std::abs( D[ b ][ y ] ) +
+		    std::abs( D[ a ][ b ] ) + std::abs( D[ x ][ y ] ) ) )
        continue;  // within the rounding: not surely better
      best = d;
      bi = i;

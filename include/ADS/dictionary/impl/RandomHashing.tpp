@@ -38,7 +38,7 @@ namespace detail
 
 inline std::uint64_t drawProcessSeed( void )
 {
- if( const char * e = std::getenv( "ADS_SEED" ) ; e && *e ) {
+ if( const char * e = std::getenv( "ADS_SEED" ); e && *e ) {
   char * end = nullptr;
   const unsigned long long v = std::strtoull( e , &end , 0 );
   if( end && ( *end == '\0' ) )
@@ -78,7 +78,7 @@ inline std::uint64_t instanceSeed( void )
  detail::SeedState & S = detail::seedState();
  const std::uint64_t c = S.count.fetch_add( 1 , std::memory_order_relaxed );
  return( splitmix64( S.seed.load( std::memory_order_relaxed ) +
-		     c * 0x9e3779b97f4a7c15ULL ) );
+		      c * 0x9e3779b97f4a7c15ULL ) );
  }
 
 inline std::uint64_t processHashSeed( void )

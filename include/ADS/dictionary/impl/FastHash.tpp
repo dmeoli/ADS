@@ -82,8 +82,8 @@ ADS_ABI_BEGIN
 
 /*--------------------------------------------------------------------------*/
 
-constexpr HashKey::HashKey( std::uint64_t s ) : k{} , t{}
-{
+constexpr HashKey::HashKey( std::uint64_t s ) : k
+{} , t{} {
  SplitMix64 g( s ^ detail::kKeyDomain );
  for( auto & w : k )
   w = g();
@@ -166,7 +166,7 @@ ADS_ABI_BEGIN
 struct Lanes
 {
  std::uint64_t a[ 8 ] , d[ 8 ];  ///< the lanes and the sums of the words
- const std::uint64_t * K;        ///< the 32 words of the key
+ const std::uint64_t * K;       ///< the 32 words of the key
 
  Lanes( std::uint64_t seed , const std::uint64_t * k ) : K( k ) {
   for( int i = 0 ; i < 8 ; ++i ) {
@@ -209,9 +209,10 @@ struct LongHash
 {
 
  /// the hash of more than 64 bytes
- ADS_HASH_NOINLINE static std::uint64_t
- hash( const unsigned char * s , std::size_t n , std::uint64_t seed ,
-       const HashKey & K ) {
+ ADS_HASH_NOINLINE static std::uint64_t hash( const unsigned char * s ,
+					      std::size_t n ,
+					      std::uint64_t seed ,
+					      const HashKey & K ) {
   const unsigned char * e = s + n;  // the end
   if( n > 256 )
    return( stripes( s , n , seed , K ) );
@@ -239,9 +240,10 @@ struct LongHash
   }
 
  /// the hash of more than 256 bytes by stripes of 64 bytes
- ADS_HASH_NOINLINE static std::uint64_t
- stripes( const unsigned char * s , std::size_t n , std::uint64_t seed ,
-	  const HashKey & K ) {
+ ADS_HASH_NOINLINE static std::uint64_t stripes( const unsigned char * s ,
+						 std::size_t n ,
+						 std::uint64_t seed ,
+						 const HashKey & K ) {
   std::uint64_t a[ 8 ];
 #if ADS_SIMD
   // the lanes by the kernel of Highway [see Simd.h]

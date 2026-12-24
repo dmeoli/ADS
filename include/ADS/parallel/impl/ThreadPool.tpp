@@ -420,7 +420,8 @@ void ThreadPool::run( std::size_t p , F && f )
  // forever for the workers that the enclosing call holds
  if( runNestedInACallOfThisPool() )
   detail::violated( "precondition" , "! runNestedInACallOfThisPool()" ,
-		    __func__ , __FILE__ , __LINE__ );
+		    __func__ ,
+		    __FILE__ , __LINE__ );
  std::lock_guard< std::mutex > one( f_runOne );
  Enter e( *this );
  detail::FirstError error;

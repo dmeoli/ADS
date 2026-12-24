@@ -201,8 +201,8 @@ std::vector< int > ListGraph< W , T , Policy >::inAdj( int u ) const
 
 template< class W , class T , class Policy >
 template< class F >
-ADS_ALWAYS_INLINE void
-ListGraph< W , T , Policy >::forEachAdj( int u , F && f ) const
+ADS_ALWAYS_INLINE void ListGraph< W , T , Policy >::forEachAdj( int u ,
+							      F && f ) const
 {
  const auto & L = f_adj[ B::check( u ) ];
  for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) )
@@ -211,8 +211,8 @@ ListGraph< W , T , Policy >::forEachAdj( int u , F && f ) const
 
 template< class W , class T , class Policy >
 template< class F >
-ADS_ALWAYS_INLINE void
-ListGraph< W , T , Policy >::forEachEdge( int u , F && f ) const
+ADS_ALWAYS_INLINE void ListGraph< W , T , Policy >::forEachEdge( int u ,
+							       F && f ) const
 {
  const auto & L = f_adj[ B::check( u ) ];
  for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) )

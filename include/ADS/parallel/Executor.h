@@ -260,11 +260,11 @@ constexpr int exactFlag( void )
 /// grouping only when it holds (since 0.2.0)
 template< class Op , class T >
 struct exact_associative
-    : std::bool_constant<
-	detail::exactFlag< Op >() >= 0
-	  ? detail::exactFlag< Op >() == 1
-	  : ( std::is_integral_v< T > || std::is_enum_v< T > ||
-	      std::is_pointer_v< T > ) >
+    : std::bool_constant< detail::exactFlag< Op >() >= 0
+			    ? detail::exactFlag< Op >() == 1
+			    : ( std::is_integral_v< T > ||
+				std::is_enum_v< T > ||
+				std::is_pointer_v< T > ) >
 { };
 
 /// the value of `exact_associative< Op , T >`

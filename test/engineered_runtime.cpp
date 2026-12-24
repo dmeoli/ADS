@@ -339,15 +339,13 @@ ADS_TEST( "tbb-run-together" )
  within( 10 , [ h ] {
   TBBExecutor ex( h );
   std::barrier a{ std::ptrdiff_t( h ) } , b{ std::ptrdiff_t( h ) };
-  std::thread t( [ & ] {
-   ex.run( h , [ & ]( std::size_t ) { a.arrive_and_wait(); } );
-   } );
+  std::thread t(
+    [ & ] { ex.run( h , [ & ]( std::size_t ) { a.arrive_and_wait(); } ); } );
   ex.run( h , [ & ]( std::size_t ) { b.arrive_and_wait(); } );
   t.join();
   } );
  within( 10 , [] {
-  tbb::global_control one( tbb::global_control::max_allowed_parallelism ,
-			   1 );
+  tbb::global_control one( tbb::global_control::max_allowed_parallelism , 1 );
   TBBExecutor ex( 4 );
   std::barrier sync( 4 );
   std::atomic< int > met{ 0 };
@@ -444,9 +442,8 @@ ADS_TEST( "run-witness" )
    all.check();
    TwoThreads ex;
    std::barrier sync( 4 );
-   CHECK_THROWS( ex.run( 4 , [ & ]( std::size_t ) {
-		  sync.arrive_and_wait();
-		  } ) ,
+   CHECK_THROWS( ex.run( 4 ,
+			 [ & ]( std::size_t ) { sync.arrive_and_wait(); } ) ,
 		 contract_violation );
    } );
   }
@@ -2104,9 +2101,8 @@ ADS_TEST( "stealing-frontier-rerun" )
    search( ex , F , d , 4 , true , c1 , 50 );
    CHECK( F.stopped() );
    std::vector< Frontier::Entry > left;
-   F.leftovers( [ & ]( Frontier::Entry && e ) {
-    left.push_back( std::move( e ) );
-    } );
+   F.leftovers(
+     [ & ]( Frontier::Entry && e ) { left.push_back( std::move( e ) ); } );
    for( Frontier::Entry & e : left )
     F.seed( e.key , e.item );
    search( ex , F , d , 4 , false , c2 );

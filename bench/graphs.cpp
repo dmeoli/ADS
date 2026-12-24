@@ -1163,17 +1163,15 @@ void wsbound( const std::string & c , int n0 , unsigned seed )
   if( ref < 0 )
    ref = d;
   else if( d != ref ) {
-   std::fprintf( stderr , "wsbound %s: %s differs\n" , I.kind.c_str() ,
-		 who );
+   std::fprintf( stderr , "wsbound %s: %s differs\n" , I.kind.c_str() , who );
    std::exit( 1 );
    }
   if( bound )
    std::printf( "wsbound:count\t%s\t%d\tn + sum log2 W\t%lld\n" ,
-		I.kind.c_str() , n ,
-		n + ( long long )W.logs );
+		I.kind.c_str() , n , n + ( long long )W.logs );
   std::printf( "wsbound:count\t%s\t%d\t%s comparisons\t%lld\n" ,
-	       I.kind.c_str() , n ,
-	       who , k );
+	       I.kind.c_str() ,
+	       n , who , k );
   std::fflush( stdout );
   };
  {

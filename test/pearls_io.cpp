@@ -487,10 +487,12 @@ ADS_TEST( "ch3.samplers-uniform" )
 	       v = detail::uniformOpen( bottom );
   return( ( u < 1 ) && ( u > 0.999 ) && ( v > 0 ) && ( v < 0.001 ) );
   };
- CHECK( ends( std::mt19937_64() ) && ends( std::mt19937() ) &&
-	ends( std::ranlux48_base() ) && ends( std::minstd_rand() ) &&
-	ends( std::independent_bits_engine< std::mt19937_64 , 60 ,
-					    std::uint64_t >() ) );
+ CHECK(
+   ends( std::mt19937_64() ) && ends( std::mt19937() ) &&
+   ends( std::ranlux48_base() ) && ends( std::minstd_rand() ) &&
+   ends(
+     std::independent_bits_engine< std::mt19937_64 , 60 ,
+				   std::uint64_t >() ) );
  std::linear_congruential_engine< std::uint64_t , 3935559000370003845u , 1 ,
 				  ( std::uint64_t( 1 ) << 62 ) - 57 >
    wide;  // a range above 2^52, no power of 2

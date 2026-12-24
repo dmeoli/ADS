@@ -445,12 +445,12 @@ ADS_TEST( "parallel-scan-doubles" )
  static_assert( exact_associative_v< std::plus<> , int > );
  static_assert( ! exact_associative_v< std::plus<> , double > );
  static_assert( ! exact_associative_v< std::plus<> , float > );
- static_assert(
-   ! exact_associative_v< std::plus<> , std::pair< int , int > > );
+ static_assert( ! exact_associative_v< std::plus<> ,
+				       std::pair< int , int > > );
  static_assert( exact_associative_v< DeclaredExact , double > );
  static_assert( ! exact_associative_v< DeclaredInexact , int > );
- const std::size_t n = ADS::test::scaled( std::size_t( 300000 ) ,
-					   std::size_t( 40000 ) );
+ const std::size_t n =
+   ADS::test::scaled( std::size_t( 300000 ) , std::size_t( 40000 ) );
  std::mt19937_64 g( 11 );
  std::vector< double > D( n );
  for( auto & x : D )
@@ -466,22 +466,21 @@ ADS_TEST( "parallel-scan-doubles" )
  auto same = []( const std::vector< double > & a ,
 		 const std::vector< double > & b ) {
   return( std::memcmp( a.data() , b.data() , a.size() * sizeof( double ) ) ==
-	  0 );
+	   0 );
   };
  onEach( [ & ]( auto & ex ) {
-  const int rounds = ex.concurrency() > 1
-		       ? int( ADS::test::scaled( 100 , 10 ) )
-		       : 1;
+  const int rounds =
+    ex.concurrency() > 1 ? int( ADS::test::scaled( 100 , 10 ) ) : 1;
   bool ok = true;
   std::vector< double > Y( n ) , Z;
   for( int r = 0 ; r < rounds ; ++r ) {
-   const double t =
-     parallelInclusiveScan( ex , D.begin() , n , Y.begin() , 0.5 );
+   const double t = parallelInclusiveScan( ex , D.begin() , n , Y.begin() ,
+					   0.5 );
    ok = ok && same( Y , refIn ) &&
 	( std::memcmp( &t , &tIn , sizeof( double ) ) == 0 );
    Z = D;
-   const double u =
-     parallelExclusiveScan( ex , Z.begin() , n , Z.begin() , 0.5 );
+   const double u = parallelExclusiveScan( ex , Z.begin() , n , Z.begin() ,
+					   0.5 );
    ok = ok && same( Z , refEx ) &&
 	( std::memcmp( &u , &tEx , sizeof( double ) ) == 0 );
    }

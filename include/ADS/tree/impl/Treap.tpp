@@ -72,8 +72,8 @@ bool Treap< K , V >::insert( Ptr & root , const K & k , const V & v )
    return( false );
    }
   }
- *t =
-   std::make_unique< Node >( Node{ k , v , f_g() , 1 , nullptr , nullptr } );
+ *t = std::make_unique< Node >( Node{ k , v , f_g() , 1 , nullptr ,
+				      nullptr } );
  std::size_t i = P.size();
  for( ; i > 0 ; --i ) {  // up the heap
   Ptr & p = *P[ i - 1 ];
@@ -252,7 +252,7 @@ bool Treap< K , V >::valid( const Ptr & t , const K * lo , const K * hi )
  struct Item
  {
   const Node * u;
-  const K * lo , * hi;
+  const K *lo , *hi;
   };
  std::vector< Item > S;  // no recursion
  if( t )

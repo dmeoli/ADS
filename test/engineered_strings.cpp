@@ -255,16 +255,16 @@ ADS_TEST( "suffix-sorting" )
 {
  // the one provider of the suffix arrays of bytes: 32 bits below the bound,
  // 64 from it, the same array
- for( const std::string & T : { std::string() , std::string( "banana" ) ,
-				std::string( 300 , 'a' ) ,
-				std::string( "mississippi$abracadabra" ) } ) {
+ for( const std::string & T :
+      { std::string() , std::string( "banana" ) , std::string( 300 , 'a' ) ,
+	std::string( "mississippi$abracadabra" ) } ) {
   const auto R = suffixArraySais( T );
   for( const std::size_t from : { suffixArrayWideFrom , std::size_t( 0 ) } )
    CHECK( withSuffixArray(
      T ,
      [ & ]( const auto & sa ) {
       return( ( sizeof( sa[ 0 ] ) == ( from == 0 ? 8u : 4u ) ) &&
-	      std::equal( R.begin() , R.end() , sa.begin() , sa.end() ) );
+	       std::equal( R.begin() , R.end() , sa.begin() , sa.end() ) );
       } ,
      from ) );
   }
@@ -427,9 +427,12 @@ ADS_TEST( "edit-distance" )
  for( const std::size_t k : { top , top - 1 , top - 63 , top - 64 } ) {
   CHECK( levenshtein( "a" , "b" , k ) == 1 );
   CHECK( levenshtein( std::string( 200 , 'a' ) , std::string( 300 , 'b' ) ,
-		      k ) == 300 );
-  CHECK( approximateMatches( std::string( 300 , 'b' ) ,
-			     std::string( 100 , 'a' ) , k ).size() == 300 );
+		      k ) ==
+	 300 );
+  CHECK(
+    approximateMatches( std::string( 300 , 'b' ) , std::string( 100 , 'a' ) ,
+			k )
+      .size() == 300 );
   }
  check( "" , "" );
  check( "" , "abc" );

@@ -125,7 +125,8 @@ class Treap : public Joinable< Treap< K , V > , TreapNodes< K , V > , K , V >
  /// the treap of the nodes of `o`, which is left empty
  Treap( Treap && o ) noexcept
      : f_root( std::move( o.f_root ) ) ,
-       f_size( std::exchange( o.f_size , 0 ) ) , f_g( o.f_g ) { }
+       f_size( std::exchange( o.f_size , 0 ) ) ,
+       f_g( o.f_g ) { }
 
  /// the nodes of `o` in place of those of the treap, which are freed;
  /// `o` is left empty

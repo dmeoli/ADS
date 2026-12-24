@@ -2770,9 +2770,8 @@ class StaticSet
 		    const Group & g , std::vector< Var > & tmp ,
 		    std::vector< Var > & ord , Trail & t ) {
   [ & ]< std::size_t... I >( std::index_sequence< I... > ) {
-   ( guardOne< I >( t , [ & ]( void ) {
-      groupOne< I >( C , kinds , g , tmp , ord );
-      } ) ,
+   ( guardOne< I >(
+       t , [ & ]( void ) { groupOne< I >( C , kinds , g , tmp , ord ); } ) ,
      ... );
    }( std::make_index_sequence< N >() );
   }
@@ -2799,9 +2798,7 @@ class StaticSet
 
  /// the observer \f$ i \f$ no longer missed, e.g., brought up to date by
  /// the caller
- void clearMissed( std::size_t i ) {
-  f_miss &= ~( std::uint64_t( 1 ) << i );
-  }
+ void clearMissed( std::size_t i ) { f_miss &= ~( std::uint64_t( 1 ) << i ); }
 
  [[nodiscard]] Counts counts( std::size_t i ) const {
   return( f_counts.at( i ) );
@@ -2856,7 +2853,7 @@ class StaticSet
 			       [ & ]( void ) {
 				groupOne< I , true >( C , kinds , g , tmp ,
 						      ord );
-				} )
+			        } )
 	      : void() ) ,
      ... );
    }( std::make_index_sequence< N >() );
@@ -3165,8 +3162,7 @@ class Slots
   std::uint64_t mask = 0;  ///< the kinds it wants
   /// its `on( e )` of each kind, which keeps its exception in the third
   /// argument, if empty, and throws nothing
-  std::array< Told ( * )( void * , const void * , std::exception_ptr & ) ,
-	      K >
+  std::array< Told ( * )( void * , const void * , std::exception_ptr & ) , K >
     one{};
   /// its `prepare( e )` of each kind
   std::array< bool ( * )( const void * , const void * ) , K > prep{};
@@ -3301,9 +3297,9 @@ class Slots
  /// made once if asked), the slot read again after each call of the
  /// observer, which may attach another one; whether it left
  bool groupSlot( std::uint32_t id , std::uint64_t m ,
-		 std::span< const Var > C0 , std::vector< Var > & ord ,
-		 std::uint64_t kinds , const Group & g ,
-		 std::vector< Var > & tmp );
+		 std::span< const Var > C0 ,
+		 std::vector< Var > & ord , std::uint64_t kinds ,
+		 const Group & g , std::vector< Var > & tmp );
 
  /// the functions of the kind I of the observer D called through A
  template< class A , class D , std::size_t I >
@@ -3316,7 +3312,7 @@ class Slots
  /// union of the masks
  void prune( void );
 
- std::vector< Slot > f_s;   ///< the slots, by number
+ std::vector< Slot > f_s;  ///< the slots, by number
  /// the numbers of the observers attached, in the order of attachment
  std::vector< std::uint32_t > f_on;
  std::vector< std::uint32_t > f_free;  ///< the numbers of the free slots
@@ -3539,7 +3535,7 @@ class BlockSlots
  template< class T >
  void faultTag( std::exception_ptr & e ) noexcept {
   for( auto & x : std::get< index_v< T , Tags > >( f_t ) )
-   if( auto y = x.second.fault() ; y && ! e )
+   if( auto y = x.second.fault(); y && ! e )
     e = std::move( y );
   }
 
@@ -4399,11 +4395,11 @@ class Subject
  /// observers gone [see `finish()`]
  int f_hold = 0;
  static constexpr int leftover = 1 << 30;  ///< the bit of f_hold
- bool f_gone = false;  ///< whether a slot of an observer gone awaits
- int f_quiet = 0;                ///< the mutes open
- bool f_rebuild = false;         ///< whether a mute asked Rebuilt
- std::size_t f_built = 0;        ///< the events built
- std::vector< Event > f_buf;     ///< the events collected
+ bool f_gone = false;         ///< whether a slot of an observer gone awaits
+ int f_quiet = 0;             ///< the mutes open
+ bool f_rebuild = false;      ///< whether a mute asked Rebuilt
+ std::size_t f_built = 0;     ///< the events built
+ std::vector< Event > f_buf;  ///< the events collected
  /// the copies of the handles of the bulk events collected
  std::vector< std::shared_ptr< const void > > f_keep;
  std::array< std::uint64_t , K > f_rev{};  ///< the revisions

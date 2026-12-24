@@ -270,8 +270,8 @@ class RIndex
  /// \f$ k_1 \f$ of \f$ c \f$ before \f$ j \f$ and up to it, which
  /// `locate()` has found for its toehold
  [[nodiscard]] std::size_t rank( std::uint32_t c , std::size_t i ,
-				 std::size_t j , std::size_t k0 ,
-				 std::size_t k1 ) const;
+				 std::size_t j ,
+				 std::size_t k0 , std::size_t k1 ) const;
 
  /// \f$ \phi( x ) \f$, the place of the suffix of the row before that of
  /// \f$ x \f$

@@ -2579,8 +2579,7 @@ ADS_TEST( "grid-graph-affected" )
 ADS_TEST( "counts-policy" )
 {
  static_assert( std::is_empty_v< NoCount > );
- static_assert( VisitCounters< VisitCounts > &&
-		VisitCounters< NoCounts > );
+ static_assert( VisitCounters< VisitCounts > && VisitCounters< NoCounts > );
  static_assert( FrontierCounters< FrontierCounts > &&
 		FrontierCounters< NoCounts > );
  static_assert( ! VisitCounters< VisitCounts * > );

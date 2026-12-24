@@ -505,8 +505,8 @@ bool saisTextTies( const C * T , S n , S * SA , S m ,
   const int b = std::popcount( mask );
   // the places in the 32 bits beside the key if they fit, else the index
   // in the group, which does unless the group has 2^32 places
-  const bool whole = ( sizeof( S ) <= 4 ) ||
-		     ( std::uint64_t( n ) <= saisPackedPlacesUpTo );
+  const bool whole =
+    ( sizeof( S ) <= 4 ) || ( std::uint64_t( n ) <= saisPackedPlacesUpTo );
   if( ( full == 8 ) && ( b <= 32 ) &&
       ( whole || ( std::uint64_t( g ) <= ( std::uint64_t( 1 ) << 32 ) ) ) ) {
    if( b == 0 )

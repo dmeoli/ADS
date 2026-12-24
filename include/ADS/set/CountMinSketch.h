@@ -249,8 +249,7 @@ class CountSketch
  ///
  /// The hash is by default `fixed()` [see `FastHash`], the same in every
  /// process, since two sketches merge only under the same hash.
- CountSketch( std::size_t w , std::size_t d ,
-	      H h = detail::fixedHash< H >() );
+ CountSketch( std::size_t w , std::size_t d , H h = detail::fixedHash< H >() );
 
  /// \f$ c \f$ occurrences of \f$ x \f$ (removals if \f$ c < 0 \f$), by
  /// `insertHash()` of its hash

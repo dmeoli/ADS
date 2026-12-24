@@ -242,9 +242,10 @@ hashBytes( const void * p , std::size_t n , std::uint64_t seed = 0 );
 /// key \f$ K \f$, the same functions with the words of \f$ K \f$ in place
 /// of the published constants (since 0.2.0)
 /// \pre \f$ p \f$ is not nil if \f$ n > 0 \f$
-[[nodiscard]] ADS_ALWAYS_INLINE std::uint64_t
-hashBytes( const void * p , std::size_t n , std::uint64_t seed ,
-	   const HashKey & K );
+[[nodiscard]] ADS_ALWAYS_INLINE std::uint64_t hashBytes( const void * p ,
+							 std::size_t n ,
+							 std::uint64_t seed ,
+							 const HashKey & K );
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS FastHash ------------------------------*/
@@ -275,9 +276,7 @@ struct FastHash< T >
  /// the hash of the seed \f$ s \f$, the same in every run:
  /// \f$ h( x ) = g( x \oplus a , b ) \f$, \f$ g \f$ the folded product and
  /// \f$ a \f$, \f$ b \f$ the first two words of `HashKey( s )`
- explicit FastHash( std::uint64_t s ) : f_seed( s ) , f_keyed( 1 ) {
-  rekey();
-  }
+ explicit FastHash( std::uint64_t s ) : f_seed( s ) , f_keyed( 1 ) { rekey(); }
 
  /// the hash of the versions before 0.2.0 under the seed \f$ s \f$,
  /// `hashWord( x , s )`
@@ -357,10 +356,10 @@ struct FastHash< T >
   return( foldedProduct( w ^ f_a , f_b ) );
   }
 
- std::uint64_t f_a = 0;       ///< the word XORed with the key
- std::uint64_t f_b = 0;       ///< the other factor
- std::uint64_t f_seed = 0;    ///< the seed
- std::uint64_t f_keyed = 1;   ///< 1 if keyed, 0 if published
+ std::uint64_t f_a = 0;      ///< the word XORed with the key
+ std::uint64_t f_b = 0;      ///< the other factor
+ std::uint64_t f_seed = 0;   ///< the seed
+ std::uint64_t f_keyed = 1;  ///< 1 if keyed, 0 if published
  };
 
 /// \endcond
@@ -439,7 +438,7 @@ struct FastHash< std::string_view >
  private:
  /// the hash of the seed \f$ s \f$ by the key of the thread for it
  FastHash( std::uint64_t s , int )
-  : f_key( detail::processHashKey( s ) ) , f_seed( s ) { }
+     : f_key( detail::processHashKey( s ) ) , f_seed( s ) { }
 
  HashKey f_key;              ///< the key
  std::uint64_t f_seed;       ///< the seed
@@ -522,7 +521,9 @@ struct DefaultHashOf< K >
 template< class H >
 [[nodiscard]] H fixedHash( void )
 {
- if constexpr( requires { { H::fixed() } -> std::same_as< H >; } )
+ if constexpr( requires {
+		{ H::fixed() } -> std::same_as< H >;
+	        } )
   return( H::fixed() );
  else
   return( H() );
@@ -533,7 +534,9 @@ template< class H >
 template< class H >
 [[nodiscard]] H publishedHash( void )
 {
- if constexpr( requires { { H::published() } -> std::same_as< H >; } )
+ if constexpr( requires {
+		{ H::published() } -> std::same_as< H >;
+	        } )
   return( H::published() );
  else
   return( H() );

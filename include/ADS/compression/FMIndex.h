@@ -132,7 +132,7 @@ template< class Count = std::uint32_t >
 class BasicFMIndex
 {
  static_assert( std::is_same_v< Count , std::uint32_t > ||
-		std::is_same_v< Count , std::uint64_t > ,
+		  std::is_same_v< Count , std::uint64_t > ,
 		"BasicFMIndex: counts of 32 or 64 bits" );
 
 /*--------------------------------------------------------------------------*/

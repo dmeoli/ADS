@@ -219,7 +219,7 @@ struct NoCounts
    edges ,        ///< the edges examined
    adds ,         ///< the nodes added to a frontier
    extracts ,     ///< the extractions
-   decreases;     ///< the decreases of a priority
+   decreases;    ///< the decreases of a priority
  };
 
 /*--------------------------------------------------------------------------*/

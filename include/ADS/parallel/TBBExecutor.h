@@ -271,9 +271,8 @@ class TBBExecutor
 
  /// the threads of the calls of `run()`, made at its first call
  detail::RunThreads & threads( void ) {
-  std::call_once( f_once , [ this ] {
-   f_run = std::make_unique< detail::RunThreads >();
-   } );
+  std::call_once(
+    f_once , [ this ] { f_run = std::make_unique< detail::RunThreads >(); } );
   return( *f_run );
   }
 

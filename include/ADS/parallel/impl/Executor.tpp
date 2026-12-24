@@ -89,8 +89,8 @@ class RunWitness
    using clock = std::chrono::steady_clock;
    if( f_in.fetch_add( 1 , std::memory_order_acq_rel ) + 1 == f_p )
     decide( kGo );
-   const auto end = clock::now() +
-		    std::chrono::milliseconds( ADS_RUN_WITNESS_MS );
+   const auto end =
+     clock::now() + std::chrono::milliseconds( ADS_RUN_WITNESS_MS );
    unsigned k = 0;
    int s;
    while( ( s = f_state.load( std::memory_order_acquire ) ) == kWait ) {
@@ -113,8 +113,8 @@ class RunWitness
  /// `contract_violation` if the calls did not all begin
  void check( void ) const {
   if( failed() )
-   detail::violated( "audit" , "the p calls of run() begin together" ,
-		     "run" , __FILE__ , __LINE__ );
+   detail::violated( "audit" , "the p calls of run() begin together" , "run" ,
+		     __FILE__ , __LINE__ );
   }
 
  private:
@@ -128,7 +128,7 @@ class RunWitness
   f_state.compare_exchange_strong( w , s , std::memory_order_acq_rel );
   }
 
- std::size_t f_p;                      ///< the calls
+ std::size_t f_p;                       ///< the calls
  std::atomic< std::size_t > f_in{ 0 };  ///< the calls arrived
  std::atomic< int > f_state{ kWait };   ///< kWait, kGo or kFail
  };
@@ -178,8 +178,8 @@ class RunThreads
    return;
   std::size_t done = 0;
   Job job{ []( void * c , std::size_t i ) {
-	     ( *static_cast< C * >( c ) )( i );
-	     } ,
+	   ( *static_cast< C * >( c ) )( i );
+	   } ,
 	   &call , &done , p - 1 };
   {
    std::lock_guard< std::mutex > g( f_lock );
@@ -235,13 +235,13 @@ class RunThreads
    }
   }
 
- mutable std::mutex f_lock;        ///< the queue, the counts, the stop
- std::condition_variable f_work;   ///< where the idle threads wait
- std::condition_variable f_done;   ///< where the callers wait
- std::deque< Call > f_queue;       ///< the calls not yet taken
+ mutable std::mutex f_lock;            ///< the queue, the counts, the stop
+ std::condition_variable f_work;       ///< where the idle threads wait
+ std::condition_variable f_done;       ///< where the callers wait
+ std::deque< Call > f_queue;           ///< the calls not yet taken
  std::vector< std::thread > f_thread;  ///< the threads made
- std::size_t f_idle = 0;           ///< the threads with no call
- bool f_stop = false;              ///< set by the destructor
+ std::size_t f_idle = 0;               ///< the threads with no call
+ bool f_stop = false;                  ///< set by the destructor
  };
 
 /// the state of a tile of the scan, on a line of its own: 0 nothing, 1 its
@@ -504,7 +504,7 @@ T parallelReduce( E & ex , std::size_t first , std::size_t last , T id ,
     [ & ]( std::size_t lo , std::size_t hi ) {
      for( std::size_t k = lo ; k < hi ; ++k ) {
       const std::size_t f = k * kReduceFan ,
-			l = std::min( b , f + kReduceFan );
+      l = std::min( b , f + kReduceFan );
       T g = std::move( *part[ f ].v );
       for( std::size_t i = f + 1 ; i < l ; ++i )
        g = op( std::move( g ) , std::move( *part[ i ].v ) );

@@ -3021,8 +3021,8 @@ ADS_TEST( "mod-reentrant" )
   d.subject().attach( r );
   d.insert( 3 , 1 , 1 );
   CHECK( kindsOf( r.one ) ==
-	 std::vector< std::size_t >( { mod::index_v< Ins , Events > ,
-				       mod::index_v< CC , Events > } ) );
+	 std::vector< std::size_t >(
+	   { mod::index_v< Ins , Events > , mod::index_v< CC , Events > } ) );
   CHECK( ( d.item( 3 ).value == 1 ) && ( d.item( 3 ).cost == 9 ) );
   CHECK( d.subject().depth() == 0 );
   }

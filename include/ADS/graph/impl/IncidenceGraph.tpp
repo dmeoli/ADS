@@ -104,8 +104,7 @@ inline bool IncidenceGraph::hasEdge( int i , int j ) const
  }
 
 template< class F >
-ADS_ALWAYS_INLINE void
-IncidenceGraph::forEachAdj( int i , F && f ) const
+ADS_ALWAYS_INLINE void IncidenceGraph::forEachAdj( int i , F && f ) const
 {
  ADS_PRE( hasNode( i ) );
  const std::size_t n = std::size_t( f_n );

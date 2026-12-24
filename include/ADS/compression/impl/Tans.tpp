@@ -55,8 +55,8 @@ inline std::uint32_t tansDelta( std::uint32_t f )
  ADS_PRE( ( f >= 1 ) && ( f <= kTansStates ) );
  if( f == 1 )
   return( ( std::uint32_t( kTansLog ) << 16 ) - kTansStates );
- const std::uint32_t mb = std::uint32_t( kTansLog ) -
-			  std::uint32_t( std::bit_width( f - 1 ) - 1 );
+ const std::uint32_t mb =
+   std::uint32_t( kTansLog ) - std::uint32_t( std::bit_width( f - 1 ) - 1 );
  return( ( mb << 16 ) - ( f << mb ) );
  }
 

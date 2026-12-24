@@ -953,7 +953,8 @@ ADS_TEST( "interleaved-rank-select" )
   CHECK_THROWS( ( void )S.rank1( R.size() + 1 ) , contract_violation );
   };
  for( const std::size_t n : { 0 , 1 , 495 , 496 , 497 , 970 , 991 , 992 ,
-			     4096 , 63487 , 63488 , 63489 , 140000 } )
+			      4096 , 63487 ,
+			      63488 , 63489 , 140000 } )
   for( const double p : { 0.0 , 0.002 , 0.1 , 0.5 , 0.99 , 1.0 } ) {
    std::vector< bool > R( n );
    std::bernoulli_distribution B( p );
@@ -1420,15 +1421,15 @@ ADS_TEST( "entropy-coders-sweep" )
  std::mt19937_64 g( 65 );
  std::uniform_real_distribution< double > u( 0 , 1 );
  constexpr std::size_t n = 1000000;
- for( const double p :
-      { 0.5 , 0.7 , 0.72 , 0.75 , 0.9 , 0.99 , 0.999 , 0.9999 } )
+ for( const double p : { 0.5 , 0.7 , 0.72 , 0.75 , 0.9 , 0.99 , 0.999 ,
+			 0.9999 } )
   for( int m = 2 ; m <= 5 ; ++m ) {
    std::vector< std::uint8_t > s( n );
    for( auto & x : s ) {
     const double r = u( g );
-    const int j = r < p ? 0
-			: std::min( m - 1 ,
-				    1 + int( ( r - p ) / ( 1 - p ) * ( m - 1 ) ) );
+    const int j =
+      r < p ? 0
+	    : std::min( m - 1 , 1 + int( ( r - p ) / ( 1 - p ) * ( m - 1 ) ) );
     x = std::uint8_t( 3 + 61 * j );  // apart, with bytes between
     }
    CHECK( ransDecompress( ransCompress( s ) ) == s );

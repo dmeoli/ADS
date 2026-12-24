@@ -172,7 +172,7 @@ auto TreapList< T >::split( Ptr t , std::size_t i ) -> std::pair< Ptr , Ptr >
  // left subtree) or to the second (with its right one); the sizes of the
  // path recomputed from the bottom
  Ptr a , b;
- Ptr * la = &a , * lb = &b;  // the free links of the two parts
+ Ptr *la = &a , *lb = &b;  // the free links of the two parts
  SmallVector< Node * , kPath > P;
  while( t ) {
   Node * u = t.get();

@@ -39,13 +39,13 @@ double uniformOpen( R & g )
  else if constexpr( ( range & ( range + 1 ) ) == 0 ) {  // 2^b - 1
   constexpr int drop = std::bit_width( range ) - 52;
   return( ( double( ( W( g() ) - W( R::min() ) ) >> drop ) + 0.5 ) *
-	  0x1p-52 );
+	   0x1p-52 );
   }
  else
-  return( ( double( std::uniform_int_distribution< W >( 0 , cells - 1 )(
-	      g ) ) +
-	    0.5 ) *
-	  0x1p-52 );
+  return(
+    ( double( std::uniform_int_distribution< W >( 0 , cells - 1 )( g ) ) +
+      0.5 ) *
+    0x1p-52 );
  }
 
 /// an integer uniform in [ 0 , k )

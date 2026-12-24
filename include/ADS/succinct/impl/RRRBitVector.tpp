@@ -120,8 +120,8 @@ inline bool RRRBitVector::operator[]( std::size_t i ) const
  // at least C( q , t ), t the 1s at the places up to q
  const int q = int( i % kB );
  const int t = below( o , c , q + 1 );
- return( ( t > 0 ) && ( o >= tables().C[ std::size_t( q ) ]
-					      [ std::size_t( t ) ] ) );
+ return( ( t > 0 ) &&
+	  ( o >= tables().C[ std::size_t( q ) ][ std::size_t( t ) ] ) );
  }
 
 inline std::size_t RRRBitVector::rank1( std::size_t i ) const

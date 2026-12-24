@@ -95,8 +95,8 @@ inline std::size_t RIndex::rank( std::uint32_t c , std::size_t i ) const
  }
 
 inline std::size_t RIndex::rank( std::uint32_t c , std::size_t i ,
-				 std::size_t j , std::size_t k0 ,
-				 std::size_t k1 ) const
+				 std::size_t j ,
+				 std::size_t k0 , std::size_t k1 ) const
 {
  std::size_t r = std::size_t( f_F.access( f_R[ c ] + k0 ) ) - f_C[ c ];
  if( k1 > k0 )

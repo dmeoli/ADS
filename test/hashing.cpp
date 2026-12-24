@@ -255,8 +255,8 @@ ADS_TEST( "fast-hash-keyed" )
  for( auto & b : buf )
   b = static_cast< unsigned char >( g() );
  const auto view = [ & ]( std::size_t n ) {
-  return( std::string_view( reinterpret_cast< const char * >( buf.data() ) ,
-			    n ) );
+  return(
+    std::string_view( reinterpret_cast< const char * >( buf.data() ) , n ) );
   };
  const auto P = FastHash< std::string_view >::published( 7 );
  const FastHash< std::string_view > A( 7 ) , B( 7 ) , C( 8 );
@@ -265,7 +265,8 @@ ADS_TEST( "fast-hash-keyed" )
  CHECK( HashKey( 7 ) == HashKey( 7 ) && ! ( HashKey( 7 ) == HashKey( 8 ) ) &&
 	! ( HashKey( 0 ) == HashKey::published() ) );
  for( std::size_t n : { 0 , 1 , 3 , 5 , 8 , 9 , 16 , 17 , 32 , 33 , 64 , 65 ,
-			96 , 97 , 200 , 256 , 257 , 1024 , 1200 } ) {
+			96 , 97 , 200 ,
+			256 , 257 , 1024 , 1200 } ) {
   CHECK( P.hash64( view( n ) ) == hashBytes( buf.data() , n , 7 ) );
   CHECK( A.hash64( view( n ) ) == B.hash64( view( n ) ) );
   CHECK( A.hash64( view( n ) ) ==
@@ -289,7 +290,7 @@ ADS_TEST( "fast-hash-keyed" )
  CHECK( D == E && D.seed() == processHashSeed() && ! D.isPublished() &&
 	D.hash64( view( 100 ) ) == E.hash64( view( 100 ) ) &&
 	D.hash64( view( 100 ) ) ==
-	FastHash< std::string_view >( D.seed() ).hash64( view( 100 ) ) );
+	  FastHash< std::string_view >( D.seed() ).hash64( view( 100 ) ) );
  const std::uint64_t s = processSeed();
  setProcessSeed( 42 );
  CHECK( processSeed() == 42 );
@@ -300,11 +301,11 @@ ADS_TEST( "fast-hash-keyed" )
  CHECK( instanceSeed() == a && instanceSeed() == b && a != b &&
 	FastHash< std::uint64_t >() == F &&
 	FastHash< std::string_view >().hash64( view( 50 ) ) ==
-	G.hash64( view( 50 ) ) );
+	  G.hash64( view( 50 ) ) );
  setProcessSeed( 43 );
  CHECK( instanceSeed() != a && ! ( FastHash< std::uint64_t >() == F ) &&
 	FastHash< std::string_view >().hash64( view( 50 ) ) !=
-	G.hash64( view( 50 ) ) );
+	  G.hash64( view( 50 ) ) );
  setProcessSeed( s );
  // the fixed hashes, of the structures that merge, are those of the seed
  // 0, in every process
@@ -394,8 +395,8 @@ ADS_TEST( "fast-hash-multicollisions" )
    }
   std::size_t calls = 0;
   {
-   FlatHashTable< std::string , int , FastHash< std::string > , CountingEq >
-     T( 0 , FastHash< std::string >::published() , CountingEq{ &calls } );
+   FlatHashTable< std::string , int , FastHash< std::string > , CountingEq > T(
+     0 , FastHash< std::string >::published() , CountingEq{ &calls } );
    for( std::size_t i = 0 ; i < 300 ; ++i )
     T.insert( S[ i ] , 0 );
    }
@@ -408,8 +409,8 @@ ADS_TEST( "fast-hash-multicollisions" )
     H.insert( h.hash64( x ) );
    CHECK( H.size() == S.size() );
    calls = 0;
-   FlatHashTable< std::string , int , FastHash< std::string > , CountingEq >
-     T( 0 , h , CountingEq{ &calls } );
+   FlatHashTable< std::string , int , FastHash< std::string > , CountingEq > T(
+     0 , h , CountingEq{ &calls } );
    for( const auto & x : S )
     T.insert( x , 0 );
    CHECK( T.size() == S.size() );
@@ -423,8 +424,8 @@ ADS_TEST( "fast-hash-multicollisions" )
     c = static_cast< char >( g() );
   calls = 0;
   {
-   FlatHashTable< std::string , int , FastHash< std::string > , CountingEq >
-     T( 0 , FastHash< std::string >( 1 ) , CountingEq{ &calls } );
+   FlatHashTable< std::string , int , FastHash< std::string > , CountingEq > T(
+     0 , FastHash< std::string >( 1 ) , CountingEq{ &calls } );
    for( const auto & x : R )
     T.insert( x , 0 );
    }

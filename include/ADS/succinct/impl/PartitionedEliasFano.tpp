@@ -339,8 +339,7 @@ inline void PartitionedEliasFano::persist( A & a )
 	      ( f_rec.size() == nb * f_s ) && ( f_sup.size() == 2 * ns ) &&
 	      ( ( f_n == 0 ) ||
 		( ( ( f_u == 0 ) || ( f_last < f_u ) ) && ( f_shift >= 0 ) &&
-		  ( f_shift < 64 ) &&
-		  ( f_codes.size() >= 128 ) &&
+		  ( f_shift < 64 ) && ( f_codes.size() >= 128 ) &&
 		  ( f_bkt.size() == std::size_t( f_last >> f_shift ) + 2 ) &&
 		  ( f_bkt.back() < ns ) ) ) ,
 	    "the records of a PartitionedEliasFano" );

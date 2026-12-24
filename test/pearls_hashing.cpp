@@ -1012,7 +1012,8 @@ ADS_TEST( "front-coding-iterator" )
   const auto T = FrontCodedDictionary::bucketed( R , b );
   for( std::size_t i = 0 ; i < R.size() ; ++i )
    CHECK( std::equal( It( &T , i ) , T.end() ,
-		      R.begin() + std::ptrdiff_t( i ) , R.end() ) );
+		      R.begin() + std::ptrdiff_t( i ) ,
+		      R.end() ) );
   }
  CHECK( F.codeBytes() == 3 * 2 &&  // a code of a length and a rest each
 	F.bytes() == F.characters() + ( 3 + 4 + 1 ) * sizeof( std::size_t ) );

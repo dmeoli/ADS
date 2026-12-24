@@ -319,8 +319,7 @@ bool Slots< L , Obs >::audit( [[maybe_unused]] const S & x ) const
  if constexpr( std::is_same_v< S , Obs > ) {
   for( const auto i : f_on ) {
    const Slot & s = f_s[ i ];
-   if( s.o && ( s.as == 0 ) && ! s.missed && s.audit &&
-       ! s.audit( s.o , &x ) )
+   if( s.o && ( s.as == 0 ) && ! s.missed && s.audit && ! s.audit( s.o , &x ) )
     return( false );  // one kept from hearing, or missed, is behind
    }
   }
@@ -374,8 +373,7 @@ bool Slots< L , Obs >::groupSlot( std::uint32_t id , std::uint64_t m ,
  const auto all = s.all;
  const auto run = s.run;
  const auto rebuilt = s.rebuilt;
- if( s.early && s.early( o , eventsFor( C , m , ( kinds & ~m ) == 0 ) ,
-			 g ) ) {
+ if( s.early && s.early( o , eventsFor( C , m , ( kinds & ~m ) == 0 ) , g ) ) {
   if constexpr( ADS_CONTRACTS >= 3 )
    ++f_s[ id ].counts.rebuilds;  // Rebuilt instead of the events
   bool ends = true;
@@ -428,7 +426,7 @@ void Slots< L , Obs >::deliverGroup( std::span< const Var > C0 ,
 				    std::vector< Var > & tmp ,
 				    std::vector< Var > & ord , Trail & t )
 {
- ord.clear();  // the erasures first, made once if asked
+ ord.clear();                        // the erasures first, made once if asked
  const std::size_t n = f_on.size();  // those attached when it starts
  for( std::size_t p = 0 ; p < n ; ++p ) {
   const std::uint32_t id = f_on[ p ];
@@ -531,7 +529,8 @@ void BlockSlots< L >::deliverGroup( std::span< const variant_t< L > > C ,
     h.size = X.size();
     std::vector< V > tmp , ord;
     it->second.deliverGroup( std::span< const V >( X ) , kinds , h , tmp ,
-			     ord , t );
+			     ord ,
+			     t );
     } );
   i = j;
   }
@@ -619,10 +618,10 @@ void Subject< L , Obs , St , Dy >::raise( void )
 {
  std::exception_ptr x = f_st.fault();
  if constexpr( dynamic ) {
-  if( auto y = f_dy.fault() ; y && ! x )
+  if( auto y = f_dy.fault(); y && ! x )
    x = std::move( y );
   if constexpr( blocks )
-   if( auto y = f_bl.fault() ; y && ! x )
+   if( auto y = f_bl.fault(); y && ! x )
     x = std::move( y );
   }
  if( x )
@@ -810,7 +809,7 @@ void Subject< L , Obs , St , Dy >::discard( std::size_t m , P && drop )
  if( --f_depth > 0 )
   return;
  if( f_hold == leftover )  // else none, or inside a delivery: after it
-  finish();  // the events of the other blocks
+  finish();                // the events of the other blocks
  }
 
 template< class L , class Obs , class St , class Dy >
@@ -896,8 +895,7 @@ template< class L , class Obs , class St , class Dy >
 void Subject< L , Obs , St , Dy >::send( std::span< const Event > C ,
 				      std::uint64_t rev , Group & g ,
 				      std::vector< Event > & tmp ,
-				      std::vector< Event > & ord ,
-				      Trail & t )
+				      std::vector< Event > & ord , Trail & t )
 {
  g.from = g.to = version();
  if( C.empty() )
@@ -1024,8 +1022,7 @@ void Subject< L , Obs , St , Dy >::flushKept( [[maybe_unused]] Trail & t )
     ~Back() { k( false ); }
     } back{ keep };
    std::vector< Event > tmp0 , ord0;
-   send( std::span< const Event >( C ) , rev | mask() , g , tmp0 , ord0 ,
-	 t );
+   send( std::span< const Event >( C ) , rev | mask() , g , tmp0 , ord0 , t );
    }
   // then each of them alone, with its own net events
   std::vector< Event > tmp;

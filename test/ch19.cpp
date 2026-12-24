@@ -544,17 +544,16 @@ ADS_TEST( "sec19.4.local-search-doubles" )
  auto run = [ & ]( const RMatrix & D , const Nodes & s ) {
   auto f = std::async( std::launch::async ,
 		       [ & ]( void ) { return( twoOpt( D , s ) ); } );
-  if( f.wait_for( std::chrono::seconds( 30 ) ) !=
-      std::future_status::ready ) {
+  if( f.wait_for( std::chrono::seconds( 30 ) ) != std::future_status::ready ) {
    std::fputs( "twoOpt() does not return\n" , stderr );
    std::_Exit( 3 );
    }
   return( f.get() );
   };
- const RMatrix D4 = { { 0 , .6 , .2 , .7 } ,
-		      { .6 , 0 , .1 , .6 } ,
-		      { .2 , .1 , 0 , .1 } ,
-		      { .7 , .6 , .1 , 0 } };
+ const RMatrix D4 = {
+  { 0 , .6 , .2 , .7 } , { .6 , 0 , .1 , .6 } , { .2 , .1 , 0 , .1 } ,
+  { .7 , .6 , .1 , 0 }
+  };
  CHECK( run( D4 , nodes( 4 ) ) == nodes( 4 ) );
  std::mt19937 g( 12 );
  for( int t = 0 ; t < 300 ; ++t ) {

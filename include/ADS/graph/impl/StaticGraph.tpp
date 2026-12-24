@@ -190,8 +190,8 @@ StaticGraph< W , L , Policy >::forEachAdj( int u , F && f ) const
 
 template< class W , ArcLayout L , class Policy >
 template< class F >
-ADS_ALWAYS_INLINE void
-StaticGraph< W , L , Policy >::forEachEdge( int u , F && f ) const
+ADS_ALWAYS_INLINE void StaticGraph< W , L , Policy >::forEachEdge( int u ,
+								 F && f ) const
  requires( weighted )
 {
  ADS_PRE( hasNode( u ) );

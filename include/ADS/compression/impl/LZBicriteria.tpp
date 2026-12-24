@@ -203,9 +203,8 @@ inline LZBGraph lzbGraphOn( std::string_view s , const LZBicriteriaModel & m ,
 /// the graph of the parses of s [see LZBicriteria.h]
 inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
 {
- return( withSuffixArray( s , [ & ]( const auto & sa ) {
-  return( lzbGraphOn( s , m , sa ) );
-  } ) );
+ return( withSuffixArray(
+   s , [ & ]( const auto & sa ) { return( lzbGraphOn( s , m , sa ) ); } ) );
  }
 
 /// a weight ordered lexicographically, ( a , b )

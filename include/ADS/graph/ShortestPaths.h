@@ -526,8 +526,8 @@ concept FrontierCounters = std::copyable< K > && requires( K k )
 /// \post as the prototype above
 template< Graph G , class S , FrontierCounters K >
  requires PrototypeFrontier< S , typename G::Weight >
-ShortestPathTree< typename G::Weight >
-shortestPaths( const G & g , int r , S & frontier , K & k );
+ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
+						      S & frontier , K & k );
 
 /// Dijkstra: a priority queue on the 4-ary heap of the nodes with
 /// decrease-key `IndexedDaryHeap< D , 4 >`, \f$ O( m \log n ) \f$

@@ -481,8 +481,9 @@ class MeshChannels
  /// \f$ p^2 \f$ at once before), so that only the pairs that talk hold one
  /// \pre \f$ p \ge 1 \f$, \f$ c \ge 2 \f$ a power of 2
  explicit MeshChannels( std::size_t p , std::size_t c = 1024 )
-     : f_q( new std::atomic< SPSCQueue< Msg > * >[ p * p ] {} ) ,
-       f_start( p ) , f_capacity( c ) {
+     : f_q( new std::atomic< SPSCQueue< Msg > * >[ p * p ] { } ) ,
+       f_start( p ) ,
+       f_capacity( c ) {
   ADS_PRE( p >= 1 );
   ADS_PRE( ( c >= 2 ) && ( ( c & ( c - 1 ) ) == 0 ) );
   }

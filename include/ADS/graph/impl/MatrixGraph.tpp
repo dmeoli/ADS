@@ -117,8 +117,7 @@ std::vector< int > MatrixGraph< W , T >::inAdj( int u ) const
 
 template< class W , class T >
 template< class F >
-ADS_ALWAYS_INLINE void
-MatrixGraph< W , T >::forEachAdj( int u , F && f ) const
+ADS_ALWAYS_INLINE void MatrixGraph< W , T >::forEachAdj( int u , F && f ) const
 {
  const auto & r = f_M[ B::check( u ) ];
  for( int v = 0 ; v < B::bound() ; ++v )
@@ -128,8 +127,8 @@ MatrixGraph< W , T >::forEachAdj( int u , F && f ) const
 
 template< class W , class T >
 template< class F >
-ADS_ALWAYS_INLINE void
-MatrixGraph< W , T >::forEachEdge( int u , F && f ) const
+ADS_ALWAYS_INLINE void MatrixGraph< W , T >::forEachEdge( int u ,
+							 F && f ) const
 {
  const auto & r = f_M[ B::check( u ) ];
  for( int v = 0 ; v < B::bound() ; ++v )

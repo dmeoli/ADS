@@ -186,8 +186,8 @@ inline void FlowNetwork::clearFlow( void )
  std::fill( f_imb.begin() , f_imb.end() , 0 );
  f_imbNodes.clear();
  f_unbalanced = false;
- f_vin = 0;   // no flow into any node
- f_rs = -1;   // the capacities out of s, summed at the next need
+ f_vin = 0;  // no flow into any node
+ f_rs = -1;  // the capacities out of s, summed at the next need
  ADS_INVARIANT( skewSymmetric() );
  }
 
