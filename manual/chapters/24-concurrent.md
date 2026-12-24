@@ -2859,9 +2859,14 @@ when one does. With bounds independent of the keys, a pop takes the least of
 $m$ bounds with probability about $1 / m$, and the scans cost $O( 1 )$ expected
 per pop. With bounds that go with the keys, as in a search by best first, each
 pop takes it, and each scan costs $\Theta( m )$. Hence, when the pairs scanned
-exceed 16 times the pops and the pairs held, plus $2^{16}$ for the start, on a
-heap of 64 pairs at least, the heap keeps instead, in a vector apart, the least
-bound $\mu( i )$ of the pairs of the subtree of each node $i$:
+exceed twice the pops and the pairs held, on a heap of 64 pairs at least, the
+heap keeps instead, in a vector apart, the least bound $\mu( i )$ of the pairs
+of the subtree of each node $i$ (since 0.2.0 the factor is 2, where it was 16
+plus $2^{16}$ pairs for the start, so that the scans before the change cost at
+most twice the pops and the pairs, and a heap built again from the pairs of
+others, by the deal of the two halves, the merge of an offer taken back or a
+steal, keeps $\mu$ if one of them kept it, so that the scans do not start
+again at each steal; test `engineered_queues.stealable-pq-subtrees`):
 
 $$
 \mu( i ) = \min\{ b( i ) , \mu( 4 i + 1 ) , \ldots , \mu( 4 i + 4 ) \} ,
@@ -2878,8 +2883,9 @@ $b$ from $i$ up as long as $b$ is less, since $\mu$ does not increase
 toward the root. A pop moves the last pair $z$ down from the root along a
 path $P$. A node off $P$ on the path of the old last leaf lost $z$ only; it
 keeps its $\mu$ if $\mu$ is less than the bound of $z$, and so do all those
-above it off $P$. The rest of that path, and then $P$ from its end up, get
-(24.12) again.
+above it off $P$. The rest of that path and $P$ get (24.12) again, the
+two walked up together by decreasing index, so that the children of a node are
+right before it and a node of both is recomputed once.
 
 <span id="lem-24-27"></span>**Lemma 24.27.** *A heap of $m$ pairs that keeps
 its least bound by scans spends $O( c )$ expected time on the scans per pop

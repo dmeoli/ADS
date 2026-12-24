@@ -1165,6 +1165,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the halves of `StealablePriorityQueue` with bounds move from the scans of
+  their pairs to the least bounds of their subtrees once the scans exceed
+  twice the pops and the pairs held, where they waited for 16 times plus
+  2^16 pairs, and the heaps built again from the pairs of others (the deal
+  of the two halves, the merge of an offer taken back, a steal) keep the
+  least bounds of the subtrees if one of them kept them, where they started
+  again from the scans; `subtrees()` tells whether the two halves keep them.
+  A pop recomputes them once on the two paths it changes, walked up
+  together. The pairs returned and the steals are the same. Section 24.11 of the
+  manual says so, the test `engineered_queues.stealable-pq-subtrees` checks
+  it
 - `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
   `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
   list of the book, in O(n^2); the new `dijkstraList()` keeps the list.

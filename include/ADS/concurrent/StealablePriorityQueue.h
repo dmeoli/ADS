@@ -162,6 +162,7 @@
 #include "ADS/memory/HugePageAllocator.h"
 #include "ADS/priority/DaryHeap.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <bit>
@@ -221,17 +222,18 @@ struct SpqEntry< K , T , void >
 /// also knows the least bound of its pairs: a 4-ary heap on a vector, as
 /// `DaryHeap` [see `DaryHeap.h`], with the least bound known as long as no
 /// pop takes a pair of that bound, and found again by a scan of the pairs
-/// when one does; once the scans cost more than 16 times the pops and the
-/// pairs held, plus \f$ 2^{16} \f$ for the start, on 64 pairs at least
-/// (bounds that go with the keys, as in a
+/// when one does; once the scans cost more than twice the pops and the
+/// pairs held, on 64 pairs at least (bounds that go with the keys, as in a
 /// search by best first, whose pops take the least bound each time; on
 /// fewer pairs a scan costs no more than the upkeep below), the heap keeps
-/// instead, in a
-/// vector apart, the least bound \f$ \mu( i ) \f$ of the pairs of the
-/// subtree of each node \f$ i \f$, so that the least bound is
+/// instead, in a vector apart, the least bound \f$ \mu( i ) \f$ of the
+/// pairs of the subtree of each node \f$ i \f$, so that the least bound is
 /// \f$ \mu( 0 ) \f$: a push lowers \f$ \mu \f$ from its place up while its
 /// bound is less, and a pop computes it again on the paths it changes (see
-/// \ref theory_concurrent_spq)
+/// \ref theory_concurrent_spq); a heap built again from the pairs of
+/// others (the deal of the two halves, the merge of an offer taken back,
+/// a steal) keeps \f$ \mu \f$ if one of them did, by `follow()`, so that
+/// the scans do not start again at each steal
 template< class E , class By , class Bd , class BdLess >
 class SpqHalf
 {
@@ -294,20 +296,28 @@ class SpqHalf
    }
   f_E[ i ] = std::move( z );
   if( f_sub ) {
-   // the path of the old last leaf first: a node off the path down lost z
-   // alone, and keeps its least bound, as all those above it off the path
-   // down, if that bound is less than the one of z; the nodes of the path
-   // down, all fixed after, read the children fixed here
-   for( std::size_t j = n ; j > 0 ; ) {
-    j = ( j - 1 ) / 4;
-    if( f_bl( f_M[ j ] , bz ) )
+   // the path of the old last leaf a and the path down b, from their ends
+   // up, the node of larger index first, so that the children of a node
+   // are fixed before it and a node of both is fixed once: a node off the
+   // path down lost z alone, and keeps its least bound, as all those above
+   // it off the path down, if that bound is less than the one of z
+   std::size_t a = ( n - 1 ) / 4 , b = i;
+   bool leaf = true;
+   for( ; ; ) {
+    if( leaf && ( a > b ) ) {  // a is not on the path down
+     if( f_bl( f_M[ a ] , bz ) )
+      leaf = false;
+     else {
+      fix( a );
+      a = ( a - 1 ) / 4;
+      }
+     continue;
+     }
+    leaf = leaf && ( a != b );  // the paths meet: the one down goes on
+    fix( b );
+    if( b == 0 )
      break;
-    fix( j );
-    }
-   for( std::size_t j = i ; ; j = ( j - 1 ) / 4 ) {  // the path down
-    fix( j );
-    if( j == 0 )
-     break;
+    b = ( b - 1 ) / 4;
     }
    }
   return( r );
@@ -330,6 +340,17 @@ class SpqHalf
 
  /// whether the heap keeps \f$ \mu \f$
  [[nodiscard]] bool subtrees( void ) const { return( f_sub ); }
+
+ /// the way of o, \f$ \mu \f$ kept or the scans, and its counts of the
+ /// scans and of the pops, for an empty heap that is then given the pairs
+ /// of o, or of a part of them, by `assign()`
+ /// \pre the heap is empty
+ void follow( const SpqHalf & o ) {
+  ADS_PRE( empty() );
+  f_sub = f_sub || o.f_sub;
+  f_scanned = std::max( f_scanned , o.f_scanned );
+  f_pops = std::max( f_pops , o.f_pops );
+  }
 
  /// the number of the pairs
  [[nodiscard]] std::size_t size( void ) const { return( f_E.size() ); }
@@ -473,7 +494,7 @@ class SpqHalf
   f_least = m;
   f_known = true;
   f_scanned += n;
-  if( ( n >= 64 ) && ( f_scanned > 16 * ( f_pops + n ) + 65536 ) )
+  if( ( n >= 64 ) && ( f_scanned > 2 * ( f_pops + n ) ) )
    try {              // to the least bounds of the
     f_M.resize( n );  // subtrees, if there is room
     for( std::size_t k = n ; k-- > 0 ; )
@@ -497,10 +518,19 @@ class SpqHalf
   // would wait for the stores of their bounds, just written, which cannot
   // be forwarded to a wider load
   const Bd * M = f_M.data();
-  for( std::size_t k = c ; k < last ; ++k ) {
-   const Bd x = load( M[ k ] );
-   m = f_bl( x , m ) ? x : m;
+  if( last == c + 4 ) {  // four children, the common case, with no loop
+   const Bd x0 = load( M[ c ] ) , x1 = load( M[ c + 1 ] );
+   const Bd x2 = load( M[ c + 2 ] ) , x3 = load( M[ c + 3 ] );
+   const Bd y0 = f_bl( x1 , x0 ) ? x1 : x0;
+   const Bd y1 = f_bl( x3 , x2 ) ? x3 : x2;
+   const Bd y = f_bl( y1 , y0 ) ? y1 : y0;
+   m = f_bl( y , m ) ? y : m;
    }
+  else
+   for( std::size_t k = c ; k < last ; ++k ) {
+    const Bd x = load( M[ k ] );
+    m = f_bl( x , m ) ? x : m;
+    }
   f_M[ j ] = m;
   }
 
@@ -539,6 +569,8 @@ class SpqHalf< E , By , void , BdLess > : public DaryHeap< E , By , 4 >
  SpqHalf( By by , BdLess ) : DaryHeap< E , By , 4 >( by ) { }
  /// the order of the heap, checked by its own operations
  [[nodiscard]] bool consistent( void ) const { return( true ); }
+ /// nothing to follow, the heap keeping no bound
+ void follow( const SpqHalf & ) { }
  };
 
 }  // end( namespace detail )
@@ -639,8 +671,9 @@ class StealablePriorityQueue
  /// 8 & \quad \ell \gets \text{the least bound of the pairs of } H
  ///     \text{, by a scan} \cr
  /// 9 & \quad \textbf{if}\ |H| \ge 64\ \textbf{and}\ \text{the pairs}
- ///     \text{ scanned} > 16 ( \text{pops} + |H| ) + 2^{16}\ \textbf{then}
- ///     \ \text{build } \mu \cr
+ ///     \text{ scanned} > 2 ( \text{pops} + |H| )\ \textbf{then}
+ ///     \ \text{build } \mu\quad \triangleright\ \text{kept by the}
+ ///     \text{ heaps built from } H \cr
  /// 10 & \quad \textbf{return}\ \ell
  /// \end{array}}
  /// \f]
@@ -822,6 +855,15 @@ class StealablePriorityQueue
  /// the pairs that the two heaps hold, \f$ |H_0| \f$ and \f$ |H_1| \f$
  [[nodiscard]] std::pair< std::size_t , std::size_t > halves( void ) const {
   return( std::make_pair( f_h[ 0 ].size() , f_h[ 1 ].size() ) );
+  }
+
+ /// whether the two heaps keep the least bounds of their subtrees,
+ /// \f$ \mu \f$ of `minBound()`, in place of the scans: once one of them
+ /// does, the heaps built from it after a steal or a deal do too
+ [[nodiscard]] std::pair< bool , bool > subtrees( void ) const
+  requires bounded
+ {
+  return( std::make_pair( f_h[ 0 ].subtrees() , f_h[ 1 ].subtrees() ) );
   }
 
  /// the two heaps ordered, and the hint of the thieves equal to their
