@@ -332,7 +332,15 @@ class PrefixFilter
  [[nodiscard]] double expectedSpareSize( void ) const;
 
  /// the expected false positives at the current load, the sum of the
- /// analysis of `PrefixFilter.h` over the loads \f$ j \f$ of a bin
+ /// analysis of `PrefixFilter.h` over the loads \f$ j \f$ of a bin; under
+ /// a random hash the false positives among \f$ N \f$ absent keys are
+ /// binomial of mean \f$ \mu = \varepsilon N \f$, so that they exceed
+ /// \f$ ( 1 + \delta ) \mu \f$ with probability at most
+ /// \f$ e^{-\delta^2 \mu / 3} \f$ (the bound of Chernoff), e.g.,
+ /// \f$ \mu \approx 750 \f$ for \f$ N = 2 \cdot 10^5 \f$ at full load
+ /// and \f$ \delta = 0.15 \f$, \f$ e^{-5.6} < 0.4 \% \f$ (about
+ /// \f$ 2 \cdot 10^{-5} \f$, 4 standard deviations, by the normal
+ /// approximation)
  [[nodiscard]] double falsePositiveRate( void ) const;
 
 /*----------------------------- THE PERSISTENCE ----------------------------*/

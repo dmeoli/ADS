@@ -2021,6 +2021,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the test `hashing.prefix-filter` gives the same answers in every run, its
+  default hashes those of the seed 1 of the process, and states the
+  probability with which a random hash misses its bands of the false
+  positives, which `PrefixFilter::falsePositiveRate()` now documents (a
+  Chernoff bound, below 0.4 % each); under a seed drawn at random, the keys
+  k 2^32 failed it in about 1 run of 8
 - `Treap` and `TreapList` insert, remove, split, join, check and free their
   nodes with no recursion on the depth, by a path on a small vector and by
   rotations, so that a path of $10^6$ nodes (which a seed known to an
