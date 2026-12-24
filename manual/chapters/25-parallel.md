@@ -2803,7 +2803,7 @@ whether a push may refuse messages, and the memory for $p$ workers.
 | `LockedChannels` | a lock, $k$ copies, a store of the size | a load of the size; if not 0, a lock and a swap of two vectors, then $k$ calls | no | the messages |
 | `InboxChannels` | a vector of $k$ copies, one place of the lane of the thread, one store of its count | the lanes of the senders in turn, a load of the count each, $k$ calls | no | the messages, a vector per batch, a lane per pair of a sending thread and an inbox that communicated |
 | `LaneChannels` | $k$ stores with release, no read-modify-write | the $p$ lanes in turn, a read of the count per block, $k$ calls | no | $p^2$ lanes of blocks |
-| `MeshChannels` | $k$ copies, one store of a tail | the $p$ queues of the worker, a load of a tail and a store of a head each, $k$ calls | yes, $c$ per pair | $p^2 c$ places |
+| `MeshChannels` | $k$ copies, one store of a tail | the $p$ queues of the worker, a load of a tail and a store of a head each, $k$ calls | yes, $c$ per pair | a pointer per pair, $c$ places per pair that communicated |
 
 The concept and the members that the four families share, here those of
 `MeshChannels`, are
@@ -2833,6 +2833,7 @@ class MeshChannels
  template< class F >
  std::size_t drain( std::size_t me , F && f );
  ChannelPort< MeshChannels > port( std::size_t i );
+ std::size_t queues( void ) const;
  };
 ```
 
@@ -2927,7 +2928,14 @@ senders then never touch the same line, and a push needs no read-modify-write.
 A drain, however, scans the $p$ queues of its worker, i.e., $O( p )$ loads even
 when they are empty, starting from a sender that turns at each drain. Also, the
 memory grows as $p^2$, which on the threads of one machine (tens of workers) is
-cheap ([Figure 25.7](25-parallel.md#fig-25-7)). Unlike the others, the mesh is
+cheap ([Figure 25.7](25-parallel.md#fig-25-7)). The mesh makes the queue of a
+pair at the first push of its sender (since 0.2.0; before, all the $p^2$ at
+construction), which publishes it with release, and a drain skips the pairs
+that have none; `queues()` counts those made. Hence $\ell$ pairs that
+communicate take $\ell$ queues, of $c$ places each and a few lines, and the
+others a pointer each, $8 p^2$ bytes in all: at $p = 384$ and messages of 16
+bytes, 1.2 MB and the queues of the pairs used, where the $147456$ queues
+made at once took about 2.4 GB. Unlike the others, the mesh is
 bounded: a push that finds its queue (an `SPSCQueue` of capacity $c$, 1024 by
 default) full pushes what fits and returns the number, and the mailbox of
 [§25.15](25-parallel.md#sec-25-15) keeps the rest.

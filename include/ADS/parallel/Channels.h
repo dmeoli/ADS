@@ -31,11 +31,15 @@
  *   batches, \f$ p^2 \f$ of them when all the workers send to all;
  * - `LaneChannels`: an inbox is an `MPSCQueue` [see `MPSCQueue.h`], with a
  *   lane of blocks for each sender, so that the senders never meet;
- * - `MeshChannels`: the \f$ p^2 \f$ queues `SPSCQueue` [see `SPSCQueue.h`]
- *   of each ordered pair of workers, the mesh of the farms and of the
- *   all-to-all of FastFlow, bounded, a batch pushed by one store of a tail
- *   and a queue drained by one store of a head, the drain scanning the
- *   \f$ p \f$ queues of its worker.
+ * - `MeshChannels`: a queue `SPSCQueue` [see `SPSCQueue.h`] for each
+ *   ordered pair of workers, the mesh of the farms and of the all-to-all of
+ *   FastFlow, bounded, a batch pushed by one store of a tail and a queue
+ *   drained by one store of a head, the drain scanning the \f$ p \f$
+ *   places of its worker; a queue is made at the first push of its pair,
+ *   so that \f$ \ell \f$ pairs that communicate take \f$ \ell \f$ queues
+ *   and the others a pointer each, \f$ 8 p^2 \f$ bytes in all on 64-bit
+ *   machines (1.2 MB at \f$ p = 384 \f$, where the \f$ p^2 \f$ queues of
+ *   1024 messages of 16 bytes would take 2.4 GB).
  *
  * `DefaultChannels< Msg , E >` is the family to use on the executor `E`,
  * chosen by the measures of `bench/runtime.cpp` (see
@@ -460,8 +464,8 @@ class LaneChannels
 /*--------------------------- CLASS MeshChannels ---------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// the \f$ p^2 \f$ bounded queues of the pairs of workers [see
-/// `SPSCQueue.h`]
+/// the bounded queues of the pairs of workers [see `SPSCQueue.h`], each
+/// made at the first push of its pair
 template< class Msg >
 class MeshChannels
 {
@@ -472,14 +476,26 @@ class MeshChannels
  /// whether a push may push fewer messages than given
  static constexpr bool bounded = true;
 
- /// the \f$ p^2 \f$ queues of \f$ p \f$ workers, of capacity \f$ c \f$
- /// each
+ /// the channels of \f$ p \f$ workers, whose queues of capacity \f$ c \f$
+ /// are made at the first push of each pair (since 0.2.0; all
+ /// \f$ p^2 \f$ at once before), so that only the pairs that talk hold one
  /// \pre \f$ p \ge 1 \f$, \f$ c \ge 2 \f$ a power of 2
  explicit MeshChannels( std::size_t p , std::size_t c = 1024 )
-     : f_q( p * p ) , f_start( p ) {
+     : f_q( new std::atomic< SPSCQueue< Msg > * >[ p * p ] {} ) ,
+       f_start( p ) , f_capacity( c ) {
   ADS_PRE( p >= 1 );
-  for( auto & q : f_q )
-   q = std::make_unique< SPSCQueue< Msg > >( c );
+  ADS_PRE( ( c >= 2 ) && ( ( c & ( c - 1 ) ) == 0 ) );
+  }
+
+ /// no copy, since the workers share the queues by their addresses
+ MeshChannels( const MeshChannels & ) = delete;
+ /// no copy, since the workers share the queues by their addresses
+ MeshChannels & operator=( const MeshChannels & ) = delete;
+
+ /// frees the queues made
+ ~MeshChannels() {
+  for( std::size_t i = 0 , m = size() * size() ; i < m ; ++i )
+   delete f_q[ i ].load( std::memory_order_acquire );
   }
 
  /// the number \f$ p \f$ of the workers
@@ -504,7 +520,15 @@ class MeshChannels
   ADS_PRE( ( from < size() ) && ( to < size() ) );
   if( m.empty() )
    return( 0 );
-  return( f_q[ to * size() + from ]->pushMany( m.begin() , m.size() ) );
+  // only the worker from writes the place of the pair, which its first
+  // push fills and publishes with a release
+  auto & a = f_q[ to * size() + from ];
+  SPSCQueue< Msg > * q = a.load( std::memory_order_relaxed );
+  if( ! q ) [[unlikely]] {
+   q = new SPSCQueue< Msg >( f_capacity );
+   a.store( q , std::memory_order_release );
+   }
+  return( q->pushMany( m.begin() , m.size() ) );
   }
 
  /// the calls `f( x )` on the messages of the \f$ p \f$ queues to `me`,
@@ -530,9 +554,20 @@ class MeshChannels
   std::size_t n = 0;
   for( std::size_t j = 0 , from = s ; j < p ;
        ++j , from = ( from + 1 == p ? 0 : from + 1 ) )
-   n += f_q[ me * p + from ]->consume( f );
+   if( SPSCQueue< Msg > * q =
+	 f_q[ me * p + from ].load( std::memory_order_acquire ) )
+    n += q->consume( f );
   s = ( s + 1 == p ? 0 : s + 1 );
   return( n );
+  }
+
+ /// the queues made so far, one for each pair whose sender pushed; any
+ /// thread may call it, and a queue made meanwhile may or may not be counted
+ [[nodiscard]] std::size_t queues( void ) const {
+  std::size_t k = 0;
+  for( std::size_t i = 0 , m = size() * size() ; i < m ; ++i )
+   k += f_q[ i ].load( std::memory_order_acquire ) != nullptr;
+  return( k );
   }
 
  /// the channels seen by the worker \f$ i \f$
@@ -548,9 +583,11 @@ class MeshChannels
   std::size_t s = 0;  ///< the sender
   };
 
- /// the queue from each sender to each receiver, the receiver first
- std::vector< std::unique_ptr< SPSCQueue< Msg > > > f_q;
+ /// the queue from each sender to each receiver, the receiver first, none
+ /// until the first push of the pair
+ std::unique_ptr< std::atomic< SPSCQueue< Msg > * >[] > f_q;
  std::vector< Start > f_start;  ///< one per worker
+ std::size_t f_capacity;        ///< of each queue
  };  // end( class MeshChannels )
 
 /*--------------------------------------------------------------------------*/

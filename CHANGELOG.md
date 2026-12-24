@@ -1761,6 +1761,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `parallelReduce()` take a line of the cache each: a sum of 10^6 integers
   of 64 bits claims 64 blocks of 125 KB instead of 256 of 31 KB, and its
   threads no longer write to the same lines
+- `MeshChannels`, the default channels of every executor, makes the queue of
+  a pair of workers at the first push of its sender, instead of the p^2
+  queues at construction: the channels of p workers take a pointer per pair
+  and a queue per pair that communicated, 1.2 MB at p = 384 where the p^2
+  queues of 1024 messages of 16 bytes took about 2.4 GB, and a drain skips
+  the pairs with no queue. Section 25.13 of the manual says so, the test
+  `engineered_runtime.channels-mesh-lazy` checks it
 - `MPSCInbox` takes its cells from blocks of 64 of each producing thread,
   which the consumers give back once they took all their messages, instead
   of allocating a cell per message for the consumer to free, and a push

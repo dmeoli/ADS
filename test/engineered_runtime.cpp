@@ -616,6 +616,55 @@ ADS_TEST( "channels-inbox-lazy" )
   }
  }
 
+// the queues of MeshChannels made only by the first push of a pair: none
+// before any push, one per pair that pushed, an empty push making none,
+// nothing lost by a drain that meets the places still empty; on a ring of
+// p workers, each sending to the next one only, p queues in all, with all
+// the batches received
+ADS_TEST( "channels-mesh-lazy" )
+{
+ const std::vector< Msg > one( 1 );
+ const std::span< const Msg > m( one );
+ {
+  MeshChannels< Msg > c( 4 , 2 );
+  CHECK( c.queues() == 0 );
+  CHECK( c.drain( 2 , []( Msg && ) { } ) == 0 );
+  CHECK( c.tryPush( 0 , 2 , std::span< const Msg >() ) == 0 );
+  CHECK( c.queues() == 0 );
+  CHECK( c.tryPush( 0 , 2 , m ) == 1 );
+  CHECK( c.tryPush( 0 , 2 , m ) == 1 );  // the same pair, the same queue
+  CHECK( c.tryPush( 1 , 2 , m ) == 1 );
+  CHECK( c.tryPush( 0 , 2 , m ) == 0 );  // full, of capacity 2
+  CHECK( c.queues() == 2 );
+  CHECK( c.drain( 2 , []( Msg && ) { } ) == 3 );
+  CHECK( c.queues() == 2 );  // a queue lives as long as the channels
+  }
+ for( const std::size_t p : { 2 , 3 , 6 } ) {
+  MeshChannels< Msg > c( p );
+  const std::size_t N =
+    ADS::test::scaled( std::size_t( 2000 ) , std::size_t( 200 ) );
+  std::vector< std::uint64_t > got( p , 0 );
+  ThreadPool pool( p );
+  pool.run( p , [ & ]( std::size_t me ) {
+   const std::size_t to = ( me + 1 ) % p;
+   for( std::size_t k = 0 ; k < N ; ++k ) {
+    const Msg x{ std::uint32_t( me ) , std::uint32_t( to ) , k };
+    while( c.tryPush( me , to , std::span< const Msg >( &x , 1 ) ) == 0 )
+     c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } );
+    c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } );
+    }
+   const auto end =
+     std::chrono::steady_clock::now() + std::chrono::seconds( 20 );
+   while( ( got[ me ] < N ) && ( std::chrono::steady_clock::now() < end ) )
+    if( c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } ) == 0 )
+     std::this_thread::yield();
+   } );
+  for( std::size_t i = 0 ; i < p ; ++i )
+   CHECK( got[ i ] == N );
+  CHECK( c.queues() == p );
+  }
+ }
+
 // the 12 preconditions of the 4 families, and the capacity of the queues
 // of the mesh, a power of 2 of at least 2
 ADS_TEST( "channels-contracts" )

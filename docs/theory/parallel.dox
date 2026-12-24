@@ -738,7 +738,8 @@
  <tr><td><tt>MeshChannels</tt></td><td>\f$ k \f$ copies, one store of a
      tail</td><td>the \f$ p \f$ queues of the worker, a load of a tail and a
      store of a head each, \f$ k \f$ calls</td><td>yes, \f$ c \f$ per
-     pair</td><td>\f$ p^2 c \f$ places</td></tr>
+     pair</td><td>a pointer per pair, \f$ c \f$ places per pair that
+     communicated</td></tr>
  </table>
 
  The inboxes under a lock are the baseline that every executor can build with
@@ -756,27 +757,31 @@
  line and a push needs no read-modify-write, the queues of the farms and of the
  all-to-all of FastFlow; a drain then scans the \f$ p \f$ queues of its worker,
  \f$ O( p ) \f$ loads even when they are empty, and the memory grows as \f$ p^2
- \f$, which on the threads of one machine (tens of workers) is cheap. The mesh
- is bounded: a push that finds its queue full pushes what fits and returns the
- number, and the mailbox keeps the rest in its outbox (see \ref
- theory_parallel_quiescence), so that a worker is never blocked by a receiver
- that does not drain. On the benchmark (`bench/runtime.cpp`, 4 and 8 workers on
- the pool, on OpenMP and on FastFlow, one per core, messages of 8 bytes) the
- mesh is the fastest family whenever the workers exchange batches: with batches
- of 64 messages it takes 1.4 to 2.5 times less per message than the inboxes
- under a lock (whichever lock), 3 to 4.5 times less than the stacks of batches
- and the lanes, and 1.9 to 2.7 times less than the mesh of the queues of
- FastFlow, which pass a pointer per message with a store of a flag each; with
- batches of 1 message it takes 2 to 5 times less than the inboxes under a lock,
- while the mesh of FastFlow is then within 0.7 to 1.8 times of it. A round trip
- of one message between two workers costs the mesh 1.1 to 1.7 times less than
- the inboxes under a lock, and the lanes pay there the wait of their consumer
- for a batch; the exploration of a tree spread over the workers, whose work per
- message dominates, is a tie among the families within the noise of the
- machine, the lanes and the stacks last. Hence `DefaultChannels` is the mesh on
- every executor, the inboxes under the lock of the executor stay the portable
- choice whose memory does not grow with \f$ p^2 \f$, and the lanes and the
- stacks of batches remain for the senders that cannot bound what they push.
+ \f$, which on the threads of one machine (tens of workers) is cheap; the mesh
+ makes the queue of a pair at the first push of its sender, so that the \f$ p^2
+ \f$ places cost a pointer each and only the pairs that communicate hold a
+ queue (1.2 MB at \f$ p = 384 \f$ instead of the 2.4 GB of all the queues of
+ 1024 messages of 16 bytes). The mesh is bounded: a push that finds its queue
+ full pushes what fits and returns the number, and the mailbox keeps the rest
+ in its outbox (see \ref theory_parallel_quiescence), so that a worker is never
+ blocked by a receiver that does not drain. On the benchmark
+ (`bench/runtime.cpp`, 4 and 8 workers on the pool, on OpenMP and on FastFlow,
+ one per core, messages of 8 bytes) the mesh is the fastest family whenever the
+ workers exchange batches: with batches of 64 messages it takes 1.4 to 2.5
+ times less per message than the inboxes under a lock (whichever lock), 3 to
+ 4.5 times less than the stacks of batches and the lanes, and 1.9 to 2.7 times
+ less than the mesh of the queues of FastFlow, which pass a pointer per message
+ with a store of a flag each; with batches of 1 message it takes 2 to 5 times
+ less than the inboxes under a lock, while the mesh of FastFlow is then within
+ 0.7 to 1.8 times of it. A round trip of one message between two workers costs
+ the mesh 1.1 to 1.7 times less than the inboxes under a lock, and the lanes
+ pay there the wait of their consumer for a batch; the exploration of a tree
+ spread over the workers, whose work per message dominates, is a tie among the
+ families within the noise of the machine, the lanes and the stacks last. Hence
+ `DefaultChannels` is the mesh on every executor, the inboxes under the lock of
+ the executor stay the portable choice whose memory does not grow with \f$ p^2
+ \f$, and the lanes and the stacks of batches remain for the senders that
+ cannot bound what they push.
 
  \section theory_parallel_farm The farm with feedback
 

@@ -2006,6 +2006,7 @@ engineered_runtime  fastflow-loops       i due loop di FastFlow, bulk e run
 engineered_runtime  fastflow-bulk-sizes  bulk di FastFlow, meno indici che lavoratori
 engineered_runtime  channels             canali fra lavoratori, ogni famiglia
 engineered_runtime  channels-inbox-lazy  corsie create al primo invio
+engineered_runtime  channels-mesh-lazy   code della maglia create al primo invio
 engineered_runtime  channels-contracts   le 12 precondizioni delle famiglie
 engineered_runtime  feedback-farm        farm con retroazione, arresto
 engineered_runtime  farm-indices         indici dei lavoratori e del master
