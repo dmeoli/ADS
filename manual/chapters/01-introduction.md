@@ -2215,7 +2215,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `dictionary/CuckooHashing.h` | base | `CuckooHashTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/DenseHashMap.h` | advanced | `DenseHashMap` | [7](07-dictionary.md#ch-7) |
 | `dictionary/DirectTable.h` | base | `DirectTable` | [7](07-dictionary.md#ch-7) |
-| `dictionary/FastHash.h` | advanced | `Product128`, `FastHash` | [7](07-dictionary.md#ch-7) |
+| `dictionary/FastHash.h` | advanced | `Product128`, `HashKey`, `FastHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/FingerprintPerfectHash.h` | advanced | `FingerprintPerfectHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/FlatHashTable.h` | advanced | `FlatHashTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/IndexedSkipList.h` | base | `IndexedSkipList` | [7](07-dictionary.md#ch-7) |
@@ -2319,7 +2319,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `graph/ArrayGraph.h` | base | `ArrayGraph` | [14](14-graph.md#ch-14) |
 | `graph/Assignment.h` | advanced | `Assignment` | [14](14-graph.md#ch-14) |
 | `graph/Biconnectivity.h` | advanced | `BiconnectedComponents`, `BlockCutTree` | [14](14-graph.md#ch-14) |
-| `graph/Graph.h` | base | `GraphNodes` | [14](14-graph.md#ch-14) |
+| `graph/Graph.h` | base | `GraphNodes`, `NoCount`, `NoCounts` | [14](14-graph.md#ch-14) |
 | `graph/GraphBuilder.h` | advanced | `GraphBuilder` | [14](14-graph.md#ch-14) |
 | `graph/GridGraph.h` | advanced | `GridGraph` | [14](14-graph.md#ch-14) |
 | `graph/IncidenceGraph.h` | base | `IncidenceGraph` | [14](14-graph.md#ch-14) |
@@ -2384,7 +2384,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `compression/BurrowsWheeler.h` | base | `BWT` | [21](21-compression.md#ch-21) |
 | `compression/CanonicalHuffman.h` | base | `CanonicalHuffman` | [21](21-compression.md#ch-21) |
 | `compression/DirectAccessCodes.h` | advanced | `DirectAccessCodes` | [21](21-compression.md#ch-21) |
-| `compression/FMIndex.h` | base | `FMIndex` | [21](21-compression.md#ch-21) |
+| `compression/FMIndex.h` | base | `BasicFMIndex`, `FMIndex`, `WideFMIndex` | [21](21-compression.md#ch-21) |
 | `compression/FSST.h` | advanced | `FSSTTable`, `FSSTColumn` | [21](21-compression.md#ch-21) |
 | `compression/HuffmanFMIndex.h` | advanced | `HuffmanFMIndex` | [21](21-compression.md#ch-21) |
 | `compression/IntegerCodes.h` | base | `PForDeltaBlock` | [21](21-compression.md#ch-21) |

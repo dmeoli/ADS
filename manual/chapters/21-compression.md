@@ -1928,15 +1928,15 @@ in $L$, the backward search, the location of the occurrences and the
 extraction of a substring in the FM-index
 ([Ferragina and Manzini 2005](Z-bibliography.md#ref-ferragina2005a)).
 
---8<-- "generated/FMIndex-FMIndex.pseudo.md"
+--8<-- "generated/FMIndex-BasicFMIndex-FMIndex.pseudo.md"
 
---8<-- "generated/FMIndex-rank.pseudo.md"
+--8<-- "generated/FMIndex-BasicFMIndex-rank.pseudo.md"
 
---8<-- "generated/FMIndex-range.pseudo.md"
+--8<-- "generated/FMIndex-BasicFMIndex-range.pseudo.md"
 
---8<-- "generated/FMIndex-locate.pseudo.md"
+--8<-- "generated/FMIndex-BasicFMIndex-locate.pseudo.md"
 
---8<-- "generated/FMIndex-extract.pseudo.md"
+--8<-- "generated/FMIndex-BasicFMIndex-extract.pseudo.md"
 
 The implementation of the search follows the pseudocode, with $C[ c ]$
 counting the $\$$ too.
