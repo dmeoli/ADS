@@ -128,7 +128,8 @@ jobs:
           # shellcheck disable=SC2086
           mike set-default $m latest
           mkdir -p "$out"
-          git archive gh-pages manual | tar -x -C "$out"
+          git -C "$GITHUB_WORKSPACE" archive gh-pages manual |
+            tar -x -C "$out"
       # the site with the version of the tag is deployed by a run on main
       - if: github.ref_type == 'tag'
         env:
