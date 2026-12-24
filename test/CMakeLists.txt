@@ -97,6 +97,16 @@ foreach (line IN LISTS lines)
                          -P ${CMAKE_CURRENT_SOURCE_DIR}/registry.cmake)
     endif ()
     add_test(NAME ${program}.${name} COMMAND ${program} ${name})
+    # the label lemon on the interoperation with abLEMON, and differential
+    # on the tests that check a warm solve against one from scratch on random
+    # changes, so that a job of CI with abLEMON runs them by ctest -L
+    if (program STREQUAL "engineered_lemon")
+        set(labels lemon)
+        if (name MATCHES "-differential$")
+            list(APPEND labels differential)
+        endif ()
+        set_tests_properties(${program}.${name} PROPERTIES LABELS "${labels}")
+    endif ()
 endforeach ()
 
 # the sort and the runtime over the processes of MPI, not in tests.txt:
