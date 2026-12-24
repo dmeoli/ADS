@@ -2897,7 +2897,7 @@ ADS_TEST( "mod-reentrant" )
  // of a batch and in one, dynamic and static
  {
   KD d( 4 );
-  Eraser x{ [ & ]( int h ) { d.erase( h ); } };
+  Eraser x{ [ & ]( int h ) { d.erase( h ); } , {} };
   Rec r;
   d.subject().attach( x );
   d.subject().attach( r );
@@ -3030,7 +3030,7 @@ ADS_TEST( "mod-reentrant" )
  // the batch keeps the set of the observers kept, which does not hear it
  {
   KD d( 4 );
-  Eraser x{ [ & ]( int h ) { d.erase( h ); } };
+  Eraser x{ [ & ]( int h ) { d.erase( h ); } , {} };
   Rec r , k;
   d.subject().attach( x );
   d.subject().attach( r );
