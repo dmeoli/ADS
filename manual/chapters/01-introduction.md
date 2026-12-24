@@ -2915,7 +2915,24 @@ throw nothing (since 0.2.0), so that a batch and a mute that unwind together
 do not end the program by `std::terminate`; an exception of an observer at
 the close goes on from `close()` (or `end()` of a mute), which a client calls
 when it wants to see it, and it is dropped by the destructor, after the
-observers have been told as above. Furthermore,
+observers have been told as above. A change made by an observer from its
+`on()`, i.e., inside a delivery, is not told at once (since 0.2.0; before, it
+reached the observers not yet told before the event that caused it, and an
+`attach()` after it could move the slots under the delivery): while a
+delivery runs the subject collects the events as in a batch, and right after
+it sends them, coalesced, to every observer, so that each observer hears a
+change after the event that caused it, and the changes made while these are
+sent follow in the same way. A batch that an observer opens and closes, or
+rolls back, is part of this collection, and a change with its undo made
+there has the guarantees of a batch, not the strong one. Hence, the order of
+a queued design is kept, while an event told outside any delivery takes the
+synchronous path above, with no queue (one counter more, i.e., one
+instruction per event more or less, depending on the code that the compiler
+makes). We remark that the events of `now()` are told at once also inside a
+delivery, as they are inside a batch; an observer that leaves inside such a nested delivery
+keeps its slot until the outermost delivery ends, so that no observer of the
+outer one is skipped or told twice, and `attach()`, `detach()` and
+`inhibitAt()` are refused until then. Furthermore,
 `UndoLog< L >` records the events, which carry the old states, and brings any
 structure with `apply()` back to one of its checkpoints by the inverses in the
 reverse order, in one batch (a hole in the log at an event with no inverse,

@@ -2090,6 +2090,7 @@ engineered_modification  mod-engine          un motore di consolidamento, punti 
 engineered_modification  mod-no-allocation   nessuna allocazione per lotto a regime, shrink
 engineered_modification  mod-faults          osservatori che lanciano: gli altri serviti, Rebuilt o persi
 engineered_modification  mod-slot-reuse      numeri degli osservatori riusati, ordine di attacco
+engineered_modification  mod-reentrant       modifiche dentro una consegna: dopo di essa, nell'ordine
 
 # the tree of blocks of the typed modifications, beyond the book
 engineered_blocks  mod-tree-events     eventi dei blocchi, cammini, inversi
