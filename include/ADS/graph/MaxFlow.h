@@ -181,6 +181,11 @@ class FlowNetwork
  ///      c( e ) \f$
  void assignFlow( const std::vector< long long > & F );
 
+ /// the flow of every edge set to zero, and the excesses and the deficits
+ /// left by `setCapacity()` forgotten, in \f$ O( n + m ) \f$ time, as
+ /// `assignFlow()` of the zero flow with no vector to give
+ void clearFlow( void );
+
  /// the maximum flow from \f$ s \f$ to \f$ t \f$, starting from the flow
  /// there is, after the excesses and the deficits left by `setCapacity()`
  /// are routed: the change of its value \f$ | f | \f$, the net flow into
@@ -259,11 +264,33 @@ class FlowNetwork
  long long residual( int e ) const;
 
  /// \f$ d \f$ units more on the edge number \f$ e \f$, and \f$ d \f$ less
- /// on its twin
+ /// on its twin; the counters are told by `account()`, once a path
  void push( int e , long long d );
 
- /// the net flow into \f$ t \f$
- [[nodiscard]] long long inflow( int t ) const;
+ /// the counters told that \f$ d \f$ units went from \f$ a \f$ to
+ /// \f$ b \f$ along a path of the residual network: \f$ d \f$ more into
+ /// \f$ b \f$ and less into \f$ a \f$, \f$ d \f$ less room out of
+ /// \f$ a \f$ and more out of \f$ b \f$, nothing at the nodes within the
+ /// path, where the flow is conserved and an edge in is a twin out
+ void account( int a , int b , long long d );
+
+ /// the residual capacity out of \f$ u \f$ changed by \f$ d \f$ on an edge
+ /// that is not a loop, for the counter of the room out of the source
+ void roomChanged( int u , long long d );
+
+ /// the net flow into \f$ t \f$: the counter, in \f$ O( 1 ) \f$, if it
+ /// is that of \f$ t \f$, and otherwise the sum on the edges of \f$ t \f$,
+ /// which becomes the counter
+ [[nodiscard]] long long inflow( int t );
+
+ /// the residual capacities out of \f$ s \f$ summed, the loops apart: the
+ /// counter, in \f$ O( 1 ) \f$, if it is that of \f$ s \f$, and
+ /// otherwise the sum on the edges of \f$ s \f$, which becomes the counter
+ /// if it fits a `long long`; \f$ -1 \f$ if it does not
+ [[nodiscard]] long long room( int s );
+
+ /// whether the counters are the sums that they keep
+ [[nodiscard]] bool countersHold( void ) const;
 
  /// the excesses (if `excesses`) and the deficits of `setCapacity()`
  /// routed, a flow again if `excesses`, and a preflow otherwise, whose
@@ -309,7 +336,7 @@ class FlowNetwork
  /// is at most that of the residual capacities out of \f$ s \f$, which it
  /// pushes at once, and of the excesses left by `setCapacity()`, and true
  /// if that sum is at most `LLONG_MAX`
- [[nodiscard]] bool preflowFits( int s ) const;
+ [[nodiscard]] bool preflowFits( int s );
 
  /// one augmenting path by a breadth first visit
  long long bfsAugment( int s , int t );
@@ -371,12 +398,45 @@ class FlowNetwork
  std::vector< long long > f_res;                 ///< the residual capacities,
 						 ///< apart, so that a visit
 						 ///< reads 8 bytes per edge
- std::vector< int > f_level;                     ///< the levels of Dinic
+ std::vector< int > f_level;                     ///< the levels of Dinic,
+						 ///< -1 off the last visit
+ std::vector< int > f_lq;                        ///< the nodes of the last
+						 ///< visit of the levels
  std::vector< std::size_t > f_next;              ///< the next edge of Dinic
  std::vector< long long > f_imb;                 ///< the excesses left by
 						 ///< `setCapacity()`
  bool f_unbalanced = false;                      ///< whether there are some
  std::vector< int > f_imbNodes;                  ///< the nodes that have them
+
+ /// the counters of the value of the flow and of the room out of the
+ /// source, which `maxFlow()` reads instead of the stars of \f$ t \f$ and
+ /// \f$ s \f$, updated by each path pushed, each change of a capacity and
+ /// each run of the push-relabel in \f$ O( 1 ) \f$; a node \f$ -1 \f$ if a
+ /// counter is not kept, as after `assignFlow()`
+ int f_vt = -1;           ///< the node whose net inflow is counted
+ long long f_vin = 0;     ///< its net inflow
+ int f_rs = -1;           ///< the node whose room out is counted
+ long long f_room = 0;    ///< its residual capacity out, the loops apart
+
+ /// the work arrays of `pushRelabel()`, kept from a call to the next so
+ /// that a call allocates nothing once the network has stopped growing
+ struct PreflowWork
+ {
+  std::vector< long long > ex;   ///< the excesses, 0 between the calls
+  std::vector< int > d;          ///< the labels
+  std::vector< int > cur;        ///< the current arc of each node
+  std::vector< int > aFirst ,    ///< the active nodes by label, as
+    aNext;                       ///< stacks
+  std::vector< int > bFirst ,    ///< all the nodes by label, as
+    bNext , bPrev;               ///< doubly linked lists
+  std::vector< int > Q;          ///< the queue of the labelings
+  std::vector< char > queued ,   ///< whether a node is on its stack
+    inGame;                      ///< whether it is in the phase
+  std::vector< int > S;          ///< the stack of the warm visit
+  std::vector< unsigned > seen;  ///< its marks, the number of the visit
+  unsigned visit = 0;            ///< the number of the last visit
+  };
+ PreflowWork f_pr;  ///< the work arrays of the push-relabel
 
  };  // end( class FlowNetwork )
 

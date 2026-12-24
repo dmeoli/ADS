@@ -864,10 +864,12 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  public:
  using Weight = typename G::Weight;  ///< the type of the weights
 
- /// the flow from \f$ s \f$ to \f$ t \f$ in \f$ g \f$, computed by `how`
- /// at the first query
+ /// the flow from \f$ s \f$ to \f$ t \f$ in \f$ g \f$, computed at the
+ /// first query; the repairs from the flow there is by `how`, the solves
+ /// from scratch by `cold`
  /// \pre \f$ s \f$ and \f$ t \f$ are distinct nodes of \f$ g \f$
- MaxFlowObserver( const G & g , int s , int t , Augment how = Augment::DINIC );
+ MaxFlowObserver( const G & g , int s , int t , Augment how = Augment::DINIC ,
+		  Augment cold = Augment::PUSH_RELABEL );
 
  /// brings the flow up to date
  ///
@@ -893,6 +895,12 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  ///     \ S \gets \mathrm{minCut}( s )
  /// \end{array}}
  /// \f]
+ /// With more events than the policy repairs, the network is kept: the
+ /// capacities of \f$ P \f$ set by the numbers of their arcs, the flow
+ /// set to zero, and a solve from scratch by `cold` on it, in
+ /// \f$ O( k + n + m ) \f$ besides the solve, instead of a network and
+ /// a table of its arcs built again from \f$ g \f$, which happens only at
+ /// the first query and after `Rebuilt`.
  void solve( void );
 
  /// the value of the maximum flow
@@ -920,7 +928,7 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
   return( detail::edgeKey( u , v ) );
   }
 
- /// the flow from scratch
+ /// the network built from \f$ g \f$, and the flow from scratch on it
  void scratch( void );
 
  /// the capacity of the cut `f_S` in the graph
@@ -929,7 +937,8 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  const G & f_g;           ///< the graph
  int f_s;                 ///< the source
  int f_t;                 ///< the sink
- Augment f_how;           ///< the augmenting paths
+ Augment f_how;           ///< the way of the repairs
+ Augment f_cold;          ///< the way of the solves from scratch
  bool f_ready = false;    ///< whether there is f
  FlowNetwork f_net{ 0 };  ///< the network
  E f_engine;              ///< the engine of the solves

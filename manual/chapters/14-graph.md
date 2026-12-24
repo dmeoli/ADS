@@ -3360,7 +3360,13 @@ edges, along which the labels fall by at most 1 per edge from $d( s ) = n$;
 hence its label is below $2 n$. Between two saturating pushes on the same edge
 both its ends are relabeled, which gives the second bound. Also, the bound of
 the non-saturating pushes with the highest label first is that of [Cheriyan and
-Maheshwari 1989](Z-bibliography.md#ref-cheriyan1989). A residual path from $s$
+Maheshwari 1989](Z-bibliography.md#ref-cheriyan1989), whose proof charges the
+scans of the edges of a node to its pushes and relabelings through a *current
+arc*: a node is discharged from its current arc, which stays at the arc that
+empties its excess and goes back to the first edge when the node is relabeled
+(since 0.2.0; the edges before it cannot become admissible while the label of
+the node stays, since a push into the node needs a neighbor above it). A
+residual path from $s$
 to $t$ would descend from $d( s ) = n$ to $d( t ) = 0$ by at most 1 per edge in
 fewer than $n$ edges, which is impossible. Hence no augmenting path exists.
 Finally, the excesses left at the nodes of label $n$ or more are sent back to
@@ -3378,7 +3384,9 @@ $k$, it puts out of the game all the nodes of label above $k$, since none of
 them reaches $t$ any more. We stop each global relabeling at the last node with
 an excess, we run the algorithm in two phases (the first finds the minimum cut,
 the second returns the excesses left to $s$), and a node that pushes finds its
-new label in the same scan of its edges.
+new label in the same scan of its edges, reading the edges before its current
+arc only when it is relabeled. Each global relabeling, which may lower a
+label, sets the current arcs back to the first edge.
 
 <span id="alg-14-16"></span>**Algorithm 14.16.** The push-relabel, the
 highest label first, with the global relabelings and the gaps (beyond the
@@ -3429,7 +3437,20 @@ it pushes the excesses, which it takes where `setCapacity()` left them. Both
 repair a change for less than a computation from scratch, and on a large
 network with few paths to find `DINIC` is usually, though perhaps not always,
 the cheaper; the observer of [§14.13](14-graph.md#sec-14-13) takes it unless
-instructed otherwise. Finally, the other functions of the class are the
+instructed otherwise. The network counts the net flow into the sink and the
+residual capacity out of the source of the last `maxFlow()` (since 0.2.0):
+each path pushed, each change of a capacity, each edge added and each run of
+the push-relabel updates them in $O( 1 )$, so that `maxFlow()`, which gives
+the change of the value, and the push-relabel, which checks that its
+excesses fit a `long long`, read neither the star of $t$ nor that of $s$;
+with other terminals, or after `assignFlow()`, the sums are made once on the
+stars and kept from then on. The push-relabel keeps its work arrays in the
+network from a call to the next, and its visit of the side of $s$ marks the
+nodes by the number of the visit, so that a warm call that finds the flow
+maximum costs that side and not the $n$ nodes; likewise `DINIC` resets its
+levels and its cursors only on the nodes of its last visit of the levels. `clearFlow()` sets the flow
+of every edge to zero, as `assignFlow()` of the zero flow does with no
+vector to give. Finally, the other functions of the class are the
 obvious ones: `addNode()`, `n()`, `flow( e )` and `capacity( e )`. In all, we
 list the declarations of `MaxFlow.h`:
 
@@ -3451,6 +3472,7 @@ class FlowNetwork
  [[nodiscard]] int tail( int e ) const;
  [[nodiscard]] int head( int e ) const;
  void assignFlow( const std::vector< long long > & F );
+ void clearFlow( void );
  long long maxFlow( int s , int t , Augment how = Augment::DINIC ,
                     long long * paths = nullptr );
  [[nodiscard]] std::vector< bool > minCut( int s ) const;
@@ -5055,7 +5077,13 @@ $c'$, its excess and its deficit are routed as in
 [§14.10.3](14-graph.md#sec-14-10-3), and the maximum is sought from the flow
 so obtained ([Kumar and Gupta 2003](Z-bibliography.md#ref-kumar2003);
 [Goldberg et al. 2015](Z-bibliography.md#ref-goldberg2015)). Only the
-threshold of the events is fatal.
+threshold of the events is fatal, and even then the network is kept (since
+0.2.0): the capacities of the events are set by the numbers of their arcs,
+the flow is set to zero by `clearFlow()` and the maximum is computed from
+scratch on it, by `PUSH_RELABEL` unless the last argument of the
+constructor (`cold`) names another way, while the repairs stay by `how`.
+The network and the table of its arcs are built from the graph only at the
+first query and after `Rebuilt`.
 
 <span id="lem-14-64"></span>**Lemma 14.64.** *Let $f$ be a maximum flow
 and $S$ the side of a minimum cut with $\lvert f \rvert = c( S , V
@@ -5168,7 +5196,8 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
 {
  public:
  using Weight = typename G::Weight;
- MaxFlowObserver( const G & g , int s , int t , Augment how = Augment::DINIC );
+ MaxFlowObserver( const G & g , int s , int t , Augment how = Augment::DINIC ,
+                  Augment cold = Augment::PUSH_RELABEL );
  void solve( void );
  [[nodiscard]] long long value( void );
  [[nodiscard]] const std::vector< bool > & minCut( void );

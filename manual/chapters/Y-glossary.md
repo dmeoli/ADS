@@ -599,6 +599,12 @@ an orientation of the edges in which each vertex receives at most one edge
 in one of them, evicting the key that occupies it to its other place; a
 lookup reads at most two places ([§7.7](07-dictionary.md#sec-7-7)).
 
+**Current arc.** In the push-relabel, the edge of a node from which its
+next discharge starts: it stays at the edge that emptied the excess and goes
+back to the first when the node is relabeled, which bounds the scans of the
+edges by the pushes and the relabelings
+([§14.10.2](14-graph.md#sec-14-10-2)).
+
 **Cursor.** A link given as the index of a place of a vector rather than as
 a pointer, so that the cells of linked structures lie in one block of
 memory ([§2.11](02-sequence.md#sec-2-11)).

@@ -597,7 +597,13 @@
  excess has a residual path back to \f$ s \f$; hence there are
  \f$ O( n^2 ) \f$ relabelings and \f$ O( n m ) \f$ pushes that saturate
  their edge, and taking the node of the highest label bounds the others by
- \f$ O( n^2 \sqrt{m} ) \f$ (Cheriyan and Maheshwari). When no node with an
+ \f$ O( n^2 \sqrt{m} ) \f$ (Cheriyan and Maheshwari), whose proof charges
+ the scans of the edges of a node to its pushes and relabelings through a
+ <em>current arc</em>: a node is discharged from its current arc, which
+ stays at the arc that empties its excess and goes back to the first edge
+ at a relabeling of the node, since no edge before it becomes admissible
+ while the label stays (a push into the node needs a neighbor above it).
+ When no node with an
  excess has a label below \f$ n \f$ the preflow is maximum, since a
  residual path from \f$ s \f$ to \f$ t \f$ would descend from
  \f$ d( s ) = n \f$ to \f$ 0 \f$ by at most 1 per edge in fewer than
@@ -617,13 +623,23 @@
  the nodes left at the top, the side of \f$ s \f$ of the cut, as the
  Preflow of abLEMON does; and a node scans its edges once, pushing to the
  lower neighbors and taking the least label of the others, which is its
- new label if an excess is left. The first labeling takes a node by a
+ new label if an excess is left (the edges before its current arc read only
+ then; a global labeling, which may lower a label, sets the current arcs
+ back to the first edge). The first labeling takes a node by a
  conditional write instead of a branch, its tests on the labels and on
  the residual capacities being hard to predict.
  `FlowNetwork` adds a layout for the visits: the head of each edge is
  stored next to its number in the list of its tail, and the residual
  capacities in an array of their own, so that a visit reads 8 bytes of an
- edge, and none of an edge whose head it has already labeled.
+ edge, and none of an edge whose head it has already labeled. It also
+ counts the net flow into the sink and the residual capacity out of the
+ source of the last `maxFlow()`, updated in \f$ O( 1 ) \f$ by each path
+ pushed (whose inner nodes keep both, the flow being conserved there and an
+ edge in being a twin out), by each change of a capacity and by each run of
+ the push-relabel (the flow into \f$ t \f$ grows by the excess that
+ reached it, and the room out of \f$ s \f$ is the excess that came back
+ to it), so that a warm `maxFlow()` reads neither the star of \f$ t \f$
+ nor that of \f$ s \f$.
 
  Every way above starts from the flow there is. When a capacity falls below
  the flow of its edge \f$ ( u , v ) \f$, `FlowNetwork::setCapacity()` cuts

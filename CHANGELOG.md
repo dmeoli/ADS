@@ -642,6 +642,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   eight graphs are always inlined, so that the visitor of a visit is not
   a call per arc. Sections 14.5.2 and 14.8.1 of the manual describe it,
   the test `engineered_graph.counts-policy` checks it
+- `FlowNetwork::clearFlow()`, the zero flow on every edge with no vector
+  to give, and the counters of the network: the net flow into the sink
+  and the residual capacity out of the source of the last `maxFlow()`,
+  updated in O(1) by each path pushed, each change of a capacity, each
+  edge added and each run of the push-relabel, so that `maxFlow()` and the
+  check of the excesses of the push-relabel read neither the star of the
+  sink nor that of the source; the push-relabel keeps its work arrays in
+  the network from a call to the next, and its warm visit of the side of
+  the source marks the nodes by the number of the visit, so that a warm
+  call that finds the flow maximum costs that side instead of the nodes;
+  the levels and the cursors of `DINIC` are reset only on the nodes of the
+  last visit of the levels, so that a warm call costs the side of the
+  source too.
+  Section 14.10.3 of the manual describes it, the test
+  `engineered_dynamic.max-flow-counters` checks it
 - `ADS::LEMON` and `$(ADSLEMONINC)` also build against LEMON 1.3, whose
   maps call members of `std::allocator` that C++20 removed: where the
   check of the configuration does not compile, CMake, the makefile and an
@@ -1585,6 +1600,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   few observers allocates nothing at its close; the default map of
   `CoalesceBy` of `Mailbox` is a `FlatHashTable`; sections 14.14.2 and 25.15
   of the manual say so
+- `MaxFlowObserver` solves from scratch by `PUSH_RELABEL` by default, the
+  way given by the new last argument of its constructor (`cold`), the
+  repairs staying by `how`; with more events than its policy repairs it
+  keeps its network, sets the capacities of the events by the numbers of
+  their arcs, sets the flow to zero and solves on it, instead of building
+  a network and the table of its arcs again from the graph, which it does
+  only at the first query and after `Rebuilt`. Section 14.13.2 of the
+  manual says so, the test `engineered_dynamic.reopt-max-flow-cold`
+  checks it
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS
@@ -2045,6 +2069,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them all at once and its excesses overflowed a `long long` on networks
   whose maximum flow fits one (e.g., two edges of `LLONG_MAX` out of the
   source into a node)
+- the push-relabel of `FlowNetwork::maxFlow()` discharges each node from
+  its current arc, which stays at the arc that empties the excess and goes
+  back to the first at a relabeling (the arcs before it then give the new
+  label) and at each global labeling, so that the bound
+  O(n^2 sqrt(m)) of Cheriyan and Maheshwari stated in `PushRelabel.h`
+  holds: before, a node activated again at the same label scanned its
+  saturated arcs again from the first. Section 14.10.2 of the manual and
+  its glossary (current arc) say so
 - `maxDensitySegment()` multiplies the sums of the segments by their
   lengths, in the turns of its hull and in the comparison of the averages,
   on the integers of 64 bits for an integer `T` of at most 32 and on those
