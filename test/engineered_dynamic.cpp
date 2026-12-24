@@ -1128,6 +1128,128 @@ ADS_TEST( "max-flow-warm" )
   }
  }
 
+// the value of a flow and the room out of its source kept by counters of
+// the network: the terminals changed between the calls (the flow set to
+// zero, by assignFlow() or by clearFlow()), the ways mixed,
+// loops and edges added out of the source, the flows assigned and
+// cleared, the capacities cut below their flows; the change that
+// maxFlow() gives against the net flow into t summed on the edges, and
+// the value against Dinic from zero
+ADS_TEST( "max-flow-counters" )
+{
+ struct Arc
+ {
+  int u , v , e;
+  long long c;
+  };
+ std::mt19937 rng( 31 );
+ for( int round = 0 ; round < ADS::test::scaled( 200 , 40 ) ; ++round ) {
+  const int n = 3 + int( rng() % 20 );
+  FlowNetwork N( n );
+  std::vector< Arc > A;
+  auto add = [ & ]( int u , int v , long long c ) {
+   A.push_back( { u , v , N.addEdge( u , v , c ) , c } );
+   };
+  for( int i = 0 ; i < 3 * n ; ++i )
+   add( int( rng() % n ) , int( rng() % n ) ,
+	static_cast< long long >( rng() % 20 ) );
+  auto into = [ & ]( int t ) {
+   long long x = 0;
+   for( const Arc & a : A )
+    x += ( a.v == t ? N.flow( a.e ) : 0 ) - ( a.u == t ? N.flow( a.e ) : 0 );
+   return( x );
+   };
+  auto fresh = [ & ]( int s , int t ) {
+   FlowNetwork F( n );
+   for( const Arc & a : A )
+    F.addEdge( a.u , a.v , a.c );
+   return( F.maxFlow( s , t ) );
+   };
+  int s = 0 , t = n - 1;
+  for( int step = 0 ; step < 16 ; ++step ) {
+   int what = int( rng() % 6 );
+   if( rng() % 3 == 0 ) {  // other terminals, from the zero flow, since
+    s = int( rng() % n );  // a flow of the others is not one of these
+    t = int( ( s + 1 + rng() % ( n - 1 ) ) % n );
+    what = int( rng() % 2 );
+    }
+   if( what == 0 )
+    N.assignFlow( std::vector< long long >( A.size() , 0 ) );
+   else if( what == 1 )
+    N.clearFlow();
+   const long long before = into( t );
+   if( what == 2 )  // an edge out of s, or a loop at s
+    add( s , rng() % 2 ? s : int( rng() % n ) ,
+	 static_cast< long long >( rng() % 20 ) );
+   for( int j = int( rng() % 3 ) ; j > 0 ; --j ) {
+    Arc & a = A[ rng() % A.size() ];
+    a.c = static_cast< long long >( rng() % 20 );
+    N.setCapacity( a.e , a.c );
+    }
+   const Augment how = Augment( rng() % 4 );
+   const long long d = N.maxFlow( s , t , how );
+   CHECK( into( t ) - before == d );
+   CHECK( into( t ) == fresh( s , t ) );
+   CHECK( N.maxFlow( s , t , how ) == 0 );  // warm, nothing to do
+   }
+  }
+ // the room out of s beyond a long long: the counter not kept, and the
+ // push-relabel left to Dinic, both before and after a change
+ const long long half = std::numeric_limits< long long >::max() / 2;
+ FlowNetwork B( 3 );
+ for( int i = 0 ; i < 3 ; ++i )
+  B.addEdge( 0 , 1 , half );
+ const int e = B.addEdge( 1 , 2 , 7 );
+ CHECK( B.maxFlow( 0 , 2 , Augment::PUSH_RELABEL ) == 7 );
+ B.setCapacity( e , 9 );
+ CHECK( B.maxFlow( 0 , 2 , Augment::PUSH_RELABEL ) == 2 );
+ B.setCapacity( e , 1 );
+ CHECK( B.maxFlow( 0 , 2 , Augment::PUSH_RELABEL ) == -8 );
+ }
+
+// the solves from scratch of the observer on its network kept: a policy
+// that never repairs, batches of weights changed, arcs inserted and
+// erased, oriented and not, each solve from scratch by size and against a
+// network built again; the ways of the repairs and of the solves from
+// scratch given apart
+ADS_TEST( "reopt-max-flow-cold" )
+{
+ for( Augment cold : { Augment::PUSH_RELABEL , Augment::DINIC } )
+  for( bool directed : { true , false } ) {
+   std::mt19937 rng( directed ? 41 : 42 );
+   const int n = 16;
+   LG h( n , directed );
+   for( int i = 0 ; i < 3 * n ; ++i ) {
+    const int u = int( rng() % n ) , v = int( rng() % n );
+    if( u != v )
+     h.insertEdge( u , v , static_cast< long long >( rng() % 10 ) );
+    }
+   MaxFlowObserver< LG > q( h , 0 , n - 1 , Augment::DINIC , cold );
+   q.setRecomputeRatio( 0 );
+   Observable< LG , MaxFlowObserver< LG > > oh( h , q );
+   CHECK( q.value() == freshFlow( h , 0 , n - 1 ) );
+   long long bySize = 0;
+   for( int step = 0 ; step < ADS::test::scaled( 300 , 60 ) ; ++step ) {
+    {
+     auto b = oh.batch();
+     for( int j = 1 + int( rng() % 4 ) ; j > 0 ; --j ) {
+      const int u = int( rng() % n ) , v = int( rng() % n );
+      if( u == v )
+       continue;
+      if( rng() % 4 )
+       oh.insertEdge( u , v , static_cast< long long >( rng() % 10 ) );
+      else
+       oh.deleteEdge( u , v );
+      }
+     }
+    q.solve();
+    bySize += q.cause() == Reopt::SCRATCH_BY_SIZE;
+    CHECK( q.value() == freshFlow( h , 0 , n - 1 ) );
+    }
+   CHECK( bySize > 0 );
+   }
+ }
+
 ADS_TEST( "reopt-lazy" )
 {
  LG g( 5 );

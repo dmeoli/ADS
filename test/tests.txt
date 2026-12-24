@@ -1850,6 +1850,7 @@ engineered_graph  euler-trails        cammini e cicli euleriani, orientati e no
 engineered_graph  blossom-matching    abbinamento massimo, fiori di Edmonds
 engineered_graph  weighted-blossom    abbinamento di peso massimo, fiori pesati
 engineered_graph  perfect-matching    abbinamento perfetto di costo minimo, Blossom V
+engineered_graph  counts-policy       conteggi come politica, NoCounts senza costo
 
 # the blocks, the cut nodes, the bridges and the 2-edge-connected
 # components, sequential and parallel
@@ -2056,6 +2057,8 @@ engineered_dynamic  reopt-shortest-paths-increase  aumenti e cancellazioni ripar
 engineered_dynamic  reopt-spanning-forest  foresta minima, condizioni di ciclo e taglio
 engineered_dynamic  reopt-max-flow         flusso massimo, taglio minimo
 engineered_dynamic  max-flow-warm          push-relabel, capacità sotto il flusso
+engineered_dynamic  max-flow-counters      contatori del valore e dello spazio da s
+engineered_dynamic  reopt-max-flow-cold    ricalcolo da zero sulla rete tenuta
 engineered_dynamic  reopt-lazy             coda pigra, soglia del ricalcolo
 engineered_dynamic  assignment             ungherese, riottimizzazione per righe
 engineered_dynamic  reopt-assignment       assegnamento sul grafo osservabile

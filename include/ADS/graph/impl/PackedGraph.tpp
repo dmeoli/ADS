@@ -97,7 +97,8 @@ std::vector< int > PackedGraph< T >::adj( int u ) const
 
 template< class T >
 template< class F >
-void PackedGraph< T >::forEachAdj( int u , F && f ) const
+ADS_ALWAYS_INLINE void
+PackedGraph< T >::forEachAdj( int u , F && f ) const
 {
  B::check( u );
  f_arcs.forEach( key( u , 0 ) , key( u + 1 , 0 ) , [ & ]( std::uint64_t a ) {

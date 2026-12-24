@@ -78,6 +78,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Portable.h"
 #include "ADS/graph/Graph.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/search/PackedMemoryArray.h"
