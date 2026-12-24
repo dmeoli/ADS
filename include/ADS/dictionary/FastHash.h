@@ -184,9 +184,6 @@ struct HashKey
 
  /// true if the two keys have the same words
  constexpr bool operator==( const HashKey & ) const = default;
-
- private:
- constexpr HashKey( void ) : k{} , t{} { }
  };
 
 ADS_ABI_END
@@ -274,8 +271,13 @@ struct FastHash< T >
  FastHash( void ) : FastHash( processHashSeed() ) { }
 
  /// the hash of the seed \f$ s \f$, the same in every run:
- /// \f$ h( x ) = g( x \oplus a , b ) \f$, \f$ g \f$ the folded product and
- /// \f$ a \f$, \f$ b \f$ the first two words of `HashKey( s )`
+ /// \f$ h( x ) = \phi( g( x \oplus a , b ) ) \f$, \f$ g \f$ the folded
+ /// product, \f$ \phi( y ) = z \oplus ( z \gg 29 ) \f$ with
+ /// \f$ z = c\, ( y \oplus ( y \gg 32 ) ) \bmod 2^{64} \f$, and \f$ a \f$,
+ /// \f$ b \f$, \f$ c \f$ (made odd) the first three words of
+ /// `HashKey( s )`; the folded product alone leaves, for some keys, the
+ /// consecutive words and the multiples of \f$ 2^{32} \f$ on few patterns
+ /// of bits
  explicit FastHash( std::uint64_t s ) : f_seed( s ) , f_keyed( 1 ) { rekey(); }
 
  /// the hash of the versions before 0.2.0 under the seed \f$ s \f$,
@@ -353,11 +355,15 @@ struct FastHash< T >
 
  /// the hash of the word \f$ w \f$
  [[nodiscard]] std::uint64_t word( std::uint64_t w ) const noexcept {
-  return( foldedProduct( w ^ f_a , f_b ) );
+  std::uint64_t h = foldedProduct( w ^ f_a , f_b );
+  h = ( h ^ ( ( h >> 32 ) & f_m ) ) * f_c;
+  return( h ^ ( ( h >> 29 ) & f_m ) );
   }
 
  std::uint64_t f_a = 0;      ///< the word XORed with the key
  std::uint64_t f_b = 0;      ///< the other factor
+ std::uint64_t f_c = 1;      ///< the factor of the scrambling, odd
+ std::uint64_t f_m = 0;      ///< all ones if keyed, 0 if published
  std::uint64_t f_seed = 0;   ///< the seed
  std::uint64_t f_keyed = 1;  ///< 1 if keyed, 0 if published
  };

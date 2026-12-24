@@ -968,10 +968,15 @@ of a key that cancel those constants make families of strings of any length
 that all hash alike (for instance, the strings of 9 to 16 bytes whose last
 word is $c_1 \oplus n$). A `FastHash` constructed from a seed $s$ is
 instead *keyed*: its key is `HashKey( s )`, the 39 words that SplitMix64
-draws from $s$, and an integer is hashed as $g( x \oplus a , b )$ with $a$
-and $b$ the first two of them, so that no family of colliding keys can be
-written without the seed, at the cost of a few instructions to draw the key
-when the hash is constructed and none per hash. A `FastHash` constructed by
+draws from $s$, and an integer is hashed as $\phi( g( x \oplus a , b ) )$
+with $\phi( y ) = z \oplus ( z \gg 29 )$ and $z = c\, ( y \oplus ( y \gg
+32 ) ) \bmod 2^{64}$, where $a$, $b$ and $c$ (made odd) are the first three
+of them (the folded product alone left, for some keys, the consecutive
+integers and the multiples of $2^{32}$ on so few patterns of bits that a
+filter gave up to 16 times its rate of false positives), so that no family
+of colliding keys can be written without the seed, at the cost of a few
+instructions to draw the key when the hash is constructed and of one
+product of 64 bits more per hash of an integer. A `FastHash` constructed by
 default takes the seed `processHashSeed()` (cf.
 [§1.5.4](01-introduction.md#sec-1-5-4)), the same for all the hashes of a
 process and different in every process unless `ADS_SEED` fixes it, whose

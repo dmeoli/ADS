@@ -282,6 +282,22 @@ ADS_TEST( "fast-hash-keyed" )
   CHECK( FastHash< std::uint64_t >( 7 ).hash64( x ) !=
 	 FastHash< std::uint64_t >( 8 ).hash64( x ) );
   }
+ // the keyed hash of an integer is not a product by a constant: under
+ // the seeds 1 to 40, the multiples of 2^32 and the consecutive integers
+ // give a PrefixFilter the false positives of random keys (the product
+ // alone gave up to 16 times as many)
+ for( std::uint64_t s = 1 ; s <= 40 ; ++s )
+  for( const int shift : { 0 , 32 } ) {
+   const std::size_t n = 20000;
+   PrefixFilter< std::uint64_t > F( n , FastHash< std::uint64_t >( s ) );
+   for( std::uint64_t k = 0 ; k < n ; ++k )
+    F.insert( k << shift );
+   std::size_t f = 0;
+   for( std::uint64_t k = n ; k < 2 * n ; ++k )
+    f += F.maybe( k << shift );
+   const double e = F.falsePositiveRate() * double( n );
+   CHECK( ( double( f ) > 0.6 * e ) && ( double( f ) < 1.4 * e ) );
+   }
  // the default seeds: of a hash, one for the process, the same function
  // for all the hashes made by default; of the other structures, one of
  // its own for each, from the seed of the process, which set again gives
@@ -1064,8 +1080,10 @@ ADS_TEST( "vector-quotient-filter" )
    Q.clear();
    CHECK( Q.empty() && ! Q.maybe( K[ 1 ] ) && Q.insert( K[ 1 ] ) );
    }
-  {  // repeated
-   V Q( 1000 );
+  {  // repeated, under the published hash, which puts the two blocks of
+     // 77 apart: under a key drawn in each process they are the same block
+     // about once in 20, which holds fewer than 40 copies
+   V Q( 1000 , FastHash< std::uint64_t >::published() );
    for( int i = 0 ; i < 40 ; ++i )
     CHECK( Q.insert( 77 ) );
    CHECK( Q.size() == 40 && Q.maybe( 77 ) );

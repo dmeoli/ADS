@@ -93,7 +93,7 @@ constexpr HashKey::HashKey( std::uint64_t s ) : k
 
 constexpr HashKey HashKey::published( void )
 {
- HashKey K;
+ HashKey K( 0 );  // every word is written below
  for( int i = 0 ; i < 7 ; ++i )
   K.k[ i ] = detail::kHashK[ i ];
  for( int i = 0 ; i < 32 ; ++i )
@@ -341,10 +341,14 @@ inline void FastHash< T >::rekey( void )
   SplitMix64 g( f_seed ^ detail::kKeyDomain );
   f_a = g();
   f_b = g();
+  f_c = g() | 1;
+  f_m = ~std::uint64_t( 0 );
   }
  else {  // hashWord( x , f_seed )
   f_a = 0;
   f_b = f_seed ^ detail::kHashK[ 1 ];
+  f_c = 1;
+  f_m = 0;
   }
  }
 

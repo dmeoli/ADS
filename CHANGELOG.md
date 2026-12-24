@@ -1223,21 +1223,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
-  `HashKey( s )` instead of the public constants, an integer as $g( x \oplus
-  a , b )$, so that the families of keys that collide whatever the seed
-  under the public constants (e.g., the strings of 9 to 16 bytes that end
-  with $c_1 \oplus n$, the analogous ones of every length) collide no more;
-  constructed by default it takes the seed `processHashSeed()`, the same
-  for all the hashes of a process (so that two hashes made by default are
-  the same function) and different in every process unless `ADS_SEED`
-  fixes it. Hence its hash values change,
-  and differ from a run to the next; `FastHash::published( s )` gives those
-  of before, as the free `hashWord()` and `hashBytes()` still do. The
-  sketches that merge or unite (`BlockedBloomFilter`, `CountMinSketch`,
-  `CountSketch`, `UltraLogLog`, `CountingQuotientFilter`, `MinHashSketch`)
-  take `FastHash::fixed()` by default, the same in every process. The cost
-  per hash is that of before. Section 7.3.6 of the manual says so,
-  the test `hashing.fast-hash-multicollisions` checks it
+  `HashKey( s )` instead of the public constants, an integer as
+  $\phi( g( x \oplus a , b ) )$ with $\phi( y ) = z \oplus ( z \gg 29 )$,
+  $z = c\, ( y \oplus ( y \gg 32 ) )$ and $a$, $b$, $c$ words of the key,
+  so that the families of keys that collide whatever the seed under the
+  public constants
+  (e.g., the strings of 9 to 16 bytes that end with $c_1 \oplus n$, the
+  analogous ones of every length) collide no more; constructed by default it
+  takes the seed `processHashSeed()`, the same for all the hashes of a process
+  (so that two hashes made by default are the same function) and different in
+  every process unless `ADS_SEED` fixes it. Hence its hash values change, and
+  differ from a run to the next; `FastHash::published( s )` gives those of
+  before, as the free `hashWord()` and `hashBytes()` still do. The sketches
+  that merge or unite (`BlockedBloomFilter`, `CountMinSketch`, `CountSketch`,
+  `UltraLogLog`, `CountingQuotientFilter`, `MinHashSketch`) take
+  `FastHash::fixed()` by default, the same in every process. The cost per
+  hash is that of before, and a product of 64 bits for an integer. Section
+  7.3.6 of the manual says so, the tests `hashing.fast-hash-multicollisions`
+  and `hashing.fast-hash-keyed` check it
 - the default seed of `Treap` (and `fromSorted()`), `FingerTreap`,
   `HashedTreap`, `JoinTree`, `RandomizedSearchTree`, `SkipList` and
   `IndexedSkipList` is `instanceSeed()` instead of 1, so that no order of
