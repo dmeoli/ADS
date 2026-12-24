@@ -173,7 +173,10 @@ class UltraLogLog
  public:
  /// the empty sketch of precision \f$ p \f$, \f$ 2^p \f$ registers
  /// \pre \f$ 3 \le p \le 26 \f$
- explicit UltraLogLog( unsigned p = 12 , H h = H() );
+ ///
+ /// The hash is by default `fixed()` [see `FastHash`], the same in every
+ /// process, since two sketches merge only under the same hash.
+ explicit UltraLogLog( unsigned p = 12 , H h = detail::fixedHash< H >() );
 
  /// \f$ x \f$ into the sketch, by `insertHash()` of its hash
  void insert( const T & x );

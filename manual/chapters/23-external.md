@@ -1145,7 +1145,16 @@ and reads them when `a` is the reader. On a reading, `a.require( c , what
 )` rejects a file whose members break an invariant of the structure (e.g.,
 the number of the words of a `BitVector` against its number of bits). These
 checks look at sizes and at single numbers, and their time grows with the
-number of the arrays (not with their length). In version 1, the format has
+number of the arrays (not with their length). The format itself has a
+version, 2 since 0.2.0, which `a.format()` of the reader gives to
+`persist()`: a `FastHash` writes its seed and, in version 2, whether it is
+keyed (cf. [§7.3.6](07-dictionary.md#sec-7-3-6)), and from a file of
+version 1 it reads the seed only and becomes the published hash of that
+seed, so that a filter or a perfect hash function stored before answers as
+it did (the test `engineered_persistence.persistence-hashes-version1`
+reads three such files, of strings, and writes them again). The reader
+accepts the versions 1 and 2 of the format, and rejects a later one with
+a message that names it. In both versions, the format has
 a header of 128 bytes, with a magic number, the version of the format,
 the byte order of the payload, and the name, the version and the tag of the
 structure. Next come the members, in the order of `persist()`, and a

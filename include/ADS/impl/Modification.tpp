@@ -1307,7 +1307,8 @@ struct HandleHash
      using E = std::decay_t< decltype( e ) >;
      if constexpr( hashed< E > ) {
       using H = typename E::handle_type;
-      return( ADS::detail::hash64( DefaultHash< H >() , e.h ) );
+      static const DefaultHash< H > h;  // one hash for every call
+      return( ADS::detail::hash64( h , e.h ) );
       }
      else
       return( 0 );  // never a key

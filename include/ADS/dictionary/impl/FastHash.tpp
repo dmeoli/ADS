@@ -71,6 +71,56 @@ inline constexpr auto kStripeK = []( void )
  return( k );
  }();
 
+/// the word XORed with a seed before SplitMix64 draws its key from it,
+/// so that the key of a seed is not the stream of SplitMix64 from it
+inline constexpr std::uint64_t kKeyDomain = 0x6A09E667F3BCC908ULL;
+
+ADS_ABI_END
+}  // end( namespace detail )
+
+ADS_ABI_BEGIN
+
+/*--------------------------------------------------------------------------*/
+
+constexpr HashKey::HashKey( std::uint64_t s ) : k{} , t{}
+{
+ SplitMix64 g( s ^ detail::kKeyDomain );
+ for( auto & w : k )
+  w = g();
+ for( auto & w : t )
+  w = g();
+ }
+
+constexpr HashKey HashKey::published( void )
+{
+ HashKey K;
+ for( int i = 0 ; i < 7 ; ++i )
+  K.k[ i ] = detail::kHashK[ i ];
+ for( int i = 0 ; i < 32 ; ++i )
+  K.t[ i ] = detail::kStripeK[ std::size_t( i ) ];
+ return( K );
+ }
+
+ADS_ABI_END
+
+namespace detail
+{
+ADS_ABI_BEGIN
+
+/// the published key, the constants of the free hashBytes()
+inline constexpr HashKey kPublishedKey = HashKey::published();
+
+inline const HashKey & processHashKey( std::uint64_t s )
+{
+ thread_local std::uint64_t seed = s;
+ thread_local HashKey key( s );
+ if( seed != s ) {
+  key = HashKey( s );
+  seed = s;
+  }
+ return( key );
+ }
+
 ADS_ABI_END
 }  // end( namespace detail )
 
@@ -103,7 +153,8 @@ namespace detail
 ADS_ABI_BEGIN
 
 /// the 8 lanes of the stripes of 64 bytes: each adds the product of the
-/// two halves of its word XOR a word of kStripeK, and its word to the
+/// two halves of its word XOR a word of the key (kStripeK in the published
+/// one), and its word to the
 /// other lane of its pair ( 2 i , 2 i + 1 ), which a processor with
 /// vectors of 4 or 8 words does by one product of 32 bits per lane; the
 /// words go to a sum of their own, added across the pairs only before a
@@ -115,17 +166,18 @@ ADS_ABI_BEGIN
 struct Lanes
 {
  std::uint64_t a[ 8 ] , d[ 8 ];  ///< the lanes and the sums of the words
+ const std::uint64_t * K;        ///< the 32 words of the key
 
- explicit Lanes( std::uint64_t seed ) {
+ Lanes( std::uint64_t seed , const std::uint64_t * k ) : K( k ) {
   for( int i = 0 ; i < 8 ; ++i ) {
-   a[ i ] = kStripeK[ i ] ^ seed;
+   a[ i ] = K[ i ] ^ seed;
    d[ i ] = 0;
    }
   }
 
  void stripe( const unsigned char * p , int t ) {
   for( int i = 0 ; i < 8 ; ++i ) {
-   const std::uint64_t w = read64( p + 8 * i ) , x = w ^ kStripeK[ i + t ];
+   const std::uint64_t w = read64( p + 8 * i ) , x = w ^ K[ i + t ];
    d[ i ] += w;
    a[ i ] += ( x & 0xFFFFFFFFULL ) * ( x >> 32 );
    }
@@ -141,7 +193,7 @@ struct Lanes
  void scramble( void ) {
   flush();
   for( int i = 0 ; i < 8 ; ++i )
-   a[ i ] = ( a[ i ] ^ ( a[ i ] >> 47 ) ^ kStripeK[ 16 + i ] ) * 0x9E3779B1ULL;
+   a[ i ] = ( a[ i ] ^ ( a[ i ] >> 47 ) ^ K[ 16 + i ] ) * 0x9E3779B1ULL;
   }
 
  void store( std::uint64_t * w ) {
@@ -151,53 +203,51 @@ struct Lanes
   }
  };
 
-/// the hashes of the strings of more than 64 bytes, out of line
+/// the hashes of the strings of more than 64 bytes, out of line, under
+/// the seed and the key K
 struct LongHash
 {
 
  /// the hash of more than 64 bytes
  ADS_HASH_NOINLINE static std::uint64_t
- hash( const unsigned char * s , std::size_t n , std::uint64_t seed ) {
+ hash( const unsigned char * s , std::size_t n , std::uint64_t seed ,
+       const HashKey & K ) {
   const unsigned char * e = s + n;  // the end
   if( n > 256 )
-   return( stripes( s , n , seed ) );
-  std::uint64_t g = seed ^ kHashK[ 0 ];
+   return( stripes( s , n , seed , K ) );
+  const std::uint64_t * k = K.k;
+  std::uint64_t g = seed ^ k[ 0 ];
   if( n > 96 ) {  // 6 states, 6 products at once
    std::uint64_t g1 = g , g2 = g , g3 = g , g4 = g , g5 = g;
    do {
-    g = foldedProduct( read64( s ) ^ kHashK[ 1 ] , read64( s + 8 ) ^ g );
-    g1 =
-      foldedProduct( read64( s + 16 ) ^ kHashK[ 2 ] , read64( s + 24 ) ^ g1 );
-    g2 =
-      foldedProduct( read64( s + 32 ) ^ kHashK[ 3 ] , read64( s + 40 ) ^ g2 );
-    g3 =
-      foldedProduct( read64( s + 48 ) ^ kHashK[ 4 ] , read64( s + 56 ) ^ g3 );
-    g4 =
-      foldedProduct( read64( s + 64 ) ^ kHashK[ 5 ] , read64( s + 72 ) ^ g4 );
-    g5 =
-      foldedProduct( read64( s + 80 ) ^ kHashK[ 6 ] , read64( s + 88 ) ^ g5 );
+    g = foldedProduct( read64( s ) ^ k[ 1 ] , read64( s + 8 ) ^ g );
+    g1 = foldedProduct( read64( s + 16 ) ^ k[ 2 ] , read64( s + 24 ) ^ g1 );
+    g2 = foldedProduct( read64( s + 32 ) ^ k[ 3 ] , read64( s + 40 ) ^ g2 );
+    g3 = foldedProduct( read64( s + 48 ) ^ k[ 4 ] , read64( s + 56 ) ^ g3 );
+    g4 = foldedProduct( read64( s + 64 ) ^ k[ 5 ] , read64( s + 72 ) ^ g4 );
+    g5 = foldedProduct( read64( s + 80 ) ^ k[ 6 ] , read64( s + 88 ) ^ g5 );
     s += 96;
     } while( e - s > 96 );
    g ^= g1 ^ g2 ^ g3 ^ g4 ^ g5;
    }
   while( e - s > 16 ) {  // the last 16 bytes are left
-   g = foldedProduct( read64( s ) ^ kHashK[ 1 ] , read64( s + 8 ) ^ g );
+   g = foldedProduct( read64( s ) ^ k[ 1 ] , read64( s + 8 ) ^ g );
    s += 16;
    }
   return(
-    foldedProduct( read64( e - 16 ) ^ kHashK[ 1 ] ,
-		   read64( e - 8 ) ^ n ^ g ) );
+    foldedProduct( read64( e - 16 ) ^ k[ 1 ] , read64( e - 8 ) ^ n ^ g ) );
   }
 
  /// the hash of more than 256 bytes by stripes of 64 bytes
  ADS_HASH_NOINLINE static std::uint64_t
- stripes( const unsigned char * s , std::size_t n , std::uint64_t seed ) {
+ stripes( const unsigned char * s , std::size_t n , std::uint64_t seed ,
+	  const HashKey & K ) {
   std::uint64_t a[ 8 ];
 #if ADS_SIMD
   // the lanes by the kernel of Highway [see Simd.h]
-  simd::hashStripes( s , n , seed , kStripeK.data() , a );
+  simd::hashStripes( s , n , seed , K.t , a );
 #else
-  Lanes L( seed );
+  Lanes L( seed , K.t );
   const std::size_t m = ( n - 1 ) / 64;  // the stripes, the last apart
   std::size_t j = 0;
   for( ; j + 16 <= m ; j += 16 ) {  // blocks of 1 KB
@@ -212,11 +262,11 @@ struct LongHash
   L.stripe( s + n - 64 , 16 );  // the last 64 bytes
   L.store( a );
 #endif
-  std::uint64_t h = ( seed ^ kHashK[ 0 ] ) + n * kHashK[ 1 ];
+  const std::uint64_t * k = K.k;
+  std::uint64_t h = ( seed ^ k[ 0 ] ) + n * k[ 1 ];
   for( int i = 0 ; i < 8 ; i += 2 )
-   h += foldedProduct( a[ i ] ^ kStripeK[ 24 + i ] ,
-		       a[ i + 1 ] ^ kStripeK[ 25 + i ] );
-  return( foldedProduct( h ^ kHashK[ 2 ] , ( h >> 32 ) ^ kHashK[ 3 ] ) );
+   h += foldedProduct( a[ i ] ^ K.t[ 24 + i ] , a[ i + 1 ] ^ K.t[ 25 + i ] );
+  return( foldedProduct( h ^ k[ 2 ] , ( h >> 32 ) ^ k[ 3 ] ) );
   }
 
  };  // end( struct LongHash )
@@ -229,46 +279,71 @@ ADS_ABI_BEGIN
 /*--------------------------------------------------------------------------*/
 
 inline std::uint64_t hashBytes( const void * p , std::size_t n ,
-				std::uint64_t seed )
+				std::uint64_t seed , const HashKey & K )
 {
  ADS_PRE( ( p != nullptr ) || ( n == 0 ) );
- using detail::kHashK;
  using detail::read32;
  using detail::read64;
+ const std::uint64_t * k = K.k;
  const auto * s = static_cast< const unsigned char * >( p );
- const std::uint64_t h = seed ^ kHashK[ 0 ];
+ const std::uint64_t h = seed ^ k[ 0 ];
  if( n <= 8 ) {
   // a product in each branch: one shared by the two is compiled by GCC as
   // a product of 128 bits, one more multiplication
   if( n >= 4 )
    return( foldedProduct( ( ( read32( s ) << 32 ) | read32( s + n - 4 ) ) ^ h ,
-			   kHashK[ 1 ] ^ n ) );
+			   k[ 1 ] ^ n ) );
   const std::uint64_t a = n == 0 ? 0
 				 : ( std::uint64_t( s[ 0 ] ) << 48 ) |
 				     ( std::uint64_t( s[ n >> 1 ] ) << 24 ) |
 				     s[ n - 1 ];
-  return( foldedProduct( a ^ h , kHashK[ 1 ] ^ n ) );
+  return( foldedProduct( a ^ h , k[ 1 ] ^ n ) );
   }
  if( n <= 16 )
   return(
-    foldedProduct( read64( s ) ^ h , read64( s + n - 8 ) ^ kHashK[ 1 ] ^ n ) );
+    foldedProduct( read64( s ) ^ h , read64( s + n - 8 ) ^ k[ 1 ] ^ n ) );
  if( n <= 32 )  // two products at once
-  return( foldedProduct( read64( s ) ^ kHashK[ 2 ] , read64( s + 8 ) ^ h ) ^
-	   foldedProduct( read64( s + n - 16 ) ^ kHashK[ 3 ] ,
+  return( foldedProduct( read64( s ) ^ k[ 2 ] , read64( s + 8 ) ^ h ) ^
+	   foldedProduct( read64( s + n - 16 ) ^ k[ 3 ] ,
 			  read64( s + n - 8 ) ^ h ^ n ) );
  if( n <= 64 ) {  // four products at once
   const unsigned char * e = s + n;
-  const std::uint64_t h0 = foldedProduct( read64( s ) ^ kHashK[ 2 ] ,
+  const std::uint64_t h0 = foldedProduct( read64( s ) ^ k[ 2 ] ,
 					  read64( s + 8 ) ^ h ) ,
-		      h1 = foldedProduct( read64( s + 16 ) ^ kHashK[ 3 ] ,
+		      h1 = foldedProduct( read64( s + 16 ) ^ k[ 3 ] ,
 					  read64( s + 24 ) ^ h ) ,
-		      h2 = foldedProduct( read64( e - 32 ) ^ kHashK[ 4 ] ,
+		      h2 = foldedProduct( read64( e - 32 ) ^ k[ 4 ] ,
 					  read64( e - 24 ) ^ h ) ,
-		      h3 = foldedProduct( read64( e - 16 ) ^ kHashK[ 5 ] ,
+		      h3 = foldedProduct( read64( e - 16 ) ^ k[ 5 ] ,
 					  read64( e - 8 ) ^ h ^ n );
-  return( foldedProduct( h0 ^ h2 ^ kHashK[ 6 ] , h1 ^ h3 ^ kHashK[ 1 ] ) );
+  return( foldedProduct( h0 ^ h2 ^ k[ 6 ] , h1 ^ h3 ^ k[ 1 ] ) );
   }
- return( detail::LongHash::hash( s , n , seed ) );
+ return( detail::LongHash::hash( s , n , seed , K ) );
+ }
+
+inline std::uint64_t hashBytes( const void * p , std::size_t n ,
+				std::uint64_t seed )
+{
+ return( hashBytes( p , n , seed , detail::kPublishedKey ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class T >
+ requires( std::is_integral_v< T > || std::is_enum_v< T > ||
+	   std::is_pointer_v< T > ||
+	   ( std::is_floating_point_v< T > && ( sizeof( T ) <= 8 ) ) )
+inline void FastHash< T >::rekey( void )
+{
+ if( f_keyed ) {  // the first two words of HashKey( f_seed )
+  SplitMix64 g( f_seed ^ detail::kKeyDomain );
+  f_a = g();
+  f_b = g();
+  }
+ else {  // hashWord( x , f_seed )
+  f_a = 0;
+  f_b = f_seed ^ detail::kHashK[ 1 ];
+  }
  }
 
 /*--------------------------------------------------------------------------*/

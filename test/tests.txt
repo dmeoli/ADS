@@ -541,6 +541,8 @@ engineered_combinatorial  book-structures  il libro su strutture std, Boost, ADS
 
 # the engineered hashing, beyond the book
 hashing  fast-hash             funzioni hash per prodotti ripiegati
+hashing  fast-hash-keyed       funzioni hash con chiave, semi per istanza
+hashing  fast-hash-multicollisions multicollisioni senza seme e chiave
 hashing  blocked-bloom         filtro di Bloom a blocchi
 hashing  binary-fuse           filtro binary fuse
 hashing  binary-fuse-32        filtro binary fuse su 32 bit
@@ -2384,6 +2386,7 @@ engineered_persistence  persistence-learned  PGM-index, anche compresso
 engineered_persistence  persistence-succinct-graphs  k2-tree, BV e Elias-Fano, move structure
 engineered_persistence  persistence-filters  Bloom, cuckoo, ribbon, binary fuse, prefix, Grafite
 engineered_persistence  persistence-filters-version1  Ribbon e binary fuse dei file della versione 1
+engineered_persistence  persistence-hashes-version1  hash delle strutture su stringhe, formato 1
 engineered_persistence  persistence-sketches  gli sketch dei flussi
 engineered_persistence  persistence-perfect-hash  PTHash, PtrHash, RecSplit, Consensus, BBHash, FKS, CHM
 engineered_persistence  persistence-graphs  StaticGraph e CsrMatrix, viste allineate

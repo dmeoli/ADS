@@ -101,8 +101,11 @@ class BlockedBloomFilter
  /// items, in at least one block, \f$ \lceil n \cdot
  /// \mathit{bitsPerItem} / 256 \rceil \f$ blocks
  /// \pre \f$ \mathit{bitsPerItem} > 0 \f$
+ ///
+ /// The hash is by default `fixed()` [see `FastHash`], the same in every
+ /// process, since two filters unite only under the same hash.
  explicit BlockedBloomFilter( std::size_t n , double bitsPerItem = 10 ,
-			      H h = H() );
+			      H h = detail::fixedHash< H >() );
 
  /// \f$ x \f$ into the filter, by `insertHash()` of its hash
  /// \post `maybe( x )`

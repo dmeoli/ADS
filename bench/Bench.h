@@ -17,6 +17,12 @@
  * with ADS_BENCH_LIST set none is, and the labels of the structures are
  * printed instead, once each, in the order of their first cell.
  *
+ * The option -s seed of `Options` is also the seed of the process of ADS
+ * [see `setProcessSeed()` in `RandomHashing.h`], unless the variable
+ * ADS_SEED of the environment gives one, so that the hashes and the
+ * shapes of the structures of a benchmark are those of every run of the
+ * same seed; the seed is written to the standard error.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -30,6 +36,8 @@
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
+
+#include "ADS/dictionary/RandomHashing.h"
 
 #include <algorithm>
 #include <chrono>
@@ -161,6 +169,11 @@ struct Options
    }
   if( sizes.empty() )
    sizes = dflt;
+  const char * e = std::getenv( "ADS_SEED" );
+  if( ! ( e && *e ) )
+   ADS::setProcessSeed( seed );
+  std::fprintf( stderr , "# ADS_SEED=%llu\n" ,
+		static_cast< unsigned long long >( ADS::processSeed() ) );
   }
  };
 

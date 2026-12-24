@@ -333,8 +333,9 @@ class JoinTree
   V value;                               ///< the value
   };
 
- /// an empty tree; the seed of the priorities, for a treap
- explicit JoinTree( std::uint64_t seed = 1 )
+ /// an empty tree; the seed of the priorities, for a treap, by default
+ /// one of its own [see `instanceSeed()`]
+ explicit JoinTree( std::uint64_t seed = instanceSeed() )
   requires detail::unbound_v< Policy >;
 
  /// an empty tree whose changes go to the static observers `o...` of the

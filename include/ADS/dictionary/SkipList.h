@@ -109,8 +109,9 @@ class SkipList
  using Key = K;    ///< the type of the keys
  using Value = V;  ///< the type of the values
 
- /// the empty list, its levels drawn by a generator from the seed
- explicit SkipList( std::uint64_t seed = 1 );
+ /// the empty list, its levels drawn by a generator from the seed, by
+ /// default one of its own [see `instanceSeed()`]
+ explicit SkipList( std::uint64_t seed = instanceSeed() );
 
  /// no copy, since the nodes are linked by pointers
  SkipList( const SkipList & ) = delete;

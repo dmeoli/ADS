@@ -1565,7 +1565,7 @@ class BlockedBloomFilter
 {
  public:
  explicit BlockedBloomFilter( std::size_t n , double bitsPerItem = 10 ,
-                              H h = H() );
+                              H h = detail::fixedHash< H >() );
  void insert( const T & x );
  bool maybe( const T & x ) const;
  void insertHash( std::uint64_t h );
@@ -2056,7 +2056,8 @@ template< class T , class F = std::uint8_t , class H = DefaultHash< T > >
 class CountingQuotientFilter
 {
  public:
- explicit CountingQuotientFilter( std::size_t n , H h = H() );
+ explicit CountingQuotientFilter( std::size_t n ,
+                                  H h = detail::fixedHash< H >() );
  bool insert( const T & x , std::uint64_t c = 1 );
  bool remove( const T & x , std::uint64_t c = 1 );
  std::uint64_t count( const T & x ) const;
@@ -3101,7 +3102,7 @@ template< class T , class H = DefaultHash< T > >
 class UltraLogLog
 {
  public:
- explicit UltraLogLog( unsigned p = 12 , H h = H() );
+ explicit UltraLogLog( unsigned p = 12 , H h = detail::fixedHash< H >() );
  void insert( const T & x );
  void insertHash( std::uint64_t h );
  void merge( const UltraLogLog & o );
@@ -3203,10 +3204,12 @@ class CountMinSketch
 {
  public:
  CountMinSketch( std::size_t w , std::size_t d ,
-                 CountMinUpdate u = CountMinUpdate::plain , H h = H() );
+                 CountMinUpdate u = CountMinUpdate::plain ,
+                 H h = detail::fixedHash< H >() );
  static CountMinSketch
  forError( double epsilon , double delta ,
-           CountMinUpdate u = CountMinUpdate::plain , H h = H() );
+           CountMinUpdate u = CountMinUpdate::plain ,
+           H h = detail::fixedHash< H >() );
  void insert( const T & x , C c = 1 );
  void insertHash( std::uint64_t h , C c = 1 );
  C estimate( const T & x ) const;
@@ -3228,7 +3231,8 @@ template< class T , class C = std::int64_t , class H = DefaultHash< T > >
 class CountSketch
 {
  public:
- CountSketch( std::size_t w , std::size_t d , H h = H() );
+ CountSketch( std::size_t w , std::size_t d ,
+              H h = detail::fixedHash< H >() );
  void insert( const T & x , C c = 1 );
  void insertHash( std::uint64_t h , C c = 1 );
  double estimate( const T & x ) const;
@@ -3310,7 +3314,7 @@ class MinHashSketch
  public:
  static constexpr std::uint64_t kEmpty = ~std::uint64_t( 0 );
  explicit MinHashSketch( std::size_t K = 256 , std::uint64_t seed = 0 ,
-                         H h = H() );
+                         H h = detail::fixedHash< H >() );
  void insert( const T & x );
  void insertHash( std::uint64_t h );
  void merge( const MinHashSketch & o );

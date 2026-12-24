@@ -397,7 +397,11 @@ class CountingQuotientFilter
  /// they are in: \f$ m = 2^\ell \f$ slots, the least power of 2 with
  /// \f$ 0.95 \, m \ge n \f$, at least 64, and remainders of the bits of `F`
  /// \pre \f$ m < 2^{40} \f$
- explicit CountingQuotientFilter( std::size_t n , H h = H() );
+ ///
+ /// The hash is by default `fixed()` [see `FastHash`], the same in every
+ /// process, since two filters merge only under the same hash.
+ explicit CountingQuotientFilter( std::size_t n ,
+				  H h = detail::fixedHash< H >() );
 
  /// \f$ c \f$ copies of \f$ x \f$ into the filter by `insertHash()` of its
  /// hash, false (and nothing changed) if the filter is full

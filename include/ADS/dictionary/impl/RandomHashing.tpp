@@ -31,6 +31,63 @@ constexpr std::uint64_t fibonacciPlace( std::uint64_t h , int b )
  return( ( h * 0x9e3779b97f4a7c15ULL ) >> ( 64 - b ) );
  }
 
+/*--------------------------------------------------------------------------*/
+
+namespace detail
+{
+
+inline std::uint64_t drawProcessSeed( void )
+{
+ if( const char * e = std::getenv( "ADS_SEED" ) ; e && *e ) {
+  char * end = nullptr;
+  const unsigned long long v = std::strtoull( e , &end , 0 );
+  if( end && ( *end == '\0' ) )
+   return( std::uint64_t( v ) );
+  }
+ std::random_device r;
+ std::uint64_t s = ( std::uint64_t( r() ) << 32 ) ^ std::uint64_t( r() );
+ s ^= std::uint64_t(
+   std::chrono::steady_clock::now().time_since_epoch().count() );
+ static const int here = 0;  // the address, random where it is laid out
+ s ^= std::uint64_t( reinterpret_cast< std::uintptr_t >( &here ) );
+ return( splitmix64( s ) );
+ }
+
+inline SeedState & seedState( void )
+{
+ static SeedState S{ drawProcessSeed() , 0 };
+ return( S );
+ }
+
+}  // end( namespace detail )
+
+inline std::uint64_t processSeed( void )
+{
+ return( detail::seedState().seed.load( std::memory_order_relaxed ) );
+ }
+
+inline void setProcessSeed( std::uint64_t s )
+{
+ detail::SeedState & S = detail::seedState();
+ S.seed.store( s , std::memory_order_relaxed );
+ S.count.store( 0 , std::memory_order_relaxed );
+ }
+
+inline std::uint64_t instanceSeed( void )
+{
+ detail::SeedState & S = detail::seedState();
+ const std::uint64_t c = S.count.fetch_add( 1 , std::memory_order_relaxed );
+ return( splitmix64( S.seed.load( std::memory_order_relaxed ) +
+		     c * 0x9e3779b97f4a7c15ULL ) );
+ }
+
+inline std::uint64_t processHashSeed( void )
+{
+ return( splitmix64( processSeed() ^ 0xBB67AE8584CAA73BULL ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+
 inline ZobristTable::ZobristTable( std::size_t n , std::size_t m ,
 				   std::uint64_t seed )
     : f_n( n ) , f_m( m )

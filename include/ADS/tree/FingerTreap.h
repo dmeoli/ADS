@@ -116,8 +116,10 @@ class FingerTreap
   Node * f_u = nullptr;
   };
 
- /// the empty treap, its priorities drawn from the seed
- explicit FingerTreap( std::uint64_t seed = 1 ) : f_g( seed ) { }
+ /// the empty treap, its priorities drawn from the seed, by default
+ /// one of its own [see `instanceSeed()`]
+ explicit FingerTreap( std::uint64_t seed = instanceSeed() )
+     : f_g( seed ) { }
 
  /// no copy, since the nodes are linked by pointers
  FingerTreap( const FingerTreap & ) = delete;
