@@ -26,9 +26,10 @@
  * and kept by one that takes nothing, the merges after a stop) and the
  * shortest paths by many workers with merges on every family, against
  * Dijkstra's; the audit at a quiescent point by a Shadow and by a
- * predicate of the consumer, which catch a corrupted state. The tests of a
- * run that would hang end the program after a watchdog (the label `hangs`
- * of ctest).
+ * predicate of the consumer, which catch a corrupted state; several runs
+ * of one stealing frontier, the second resumed from the leftovers of the
+ * first. The tests of a run that would hang end the program after a
+ * watchdog (the label `hangs` of ctest).
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -2078,6 +2079,41 @@ ADS_TEST( "stealing-frontier-stop" )
      CHECK( c.pushed.load() == c.popped.load() + left );
      CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
      }
+  } );
+ }
+
+// two runs of a frontier, and more, on every executor, under a watchdog:
+// two searches to the end, each from its own root; a search stopped after
+// 50 nodes, then resumed from its leftovers seeded back, every node once
+// over the two runs
+ADS_TEST( "stealing-frontier-rerun" )
+{
+ onEach( []( auto & ex ) {
+  const std::size_t p = workersOf( ex );
+  within( 60 , [ & ] {
+   const std::uint32_t d = 12;
+   Frontier F( p , 3 );
+   for( std::uint64_t seed : { 1 , 2 } ) {
+    Counts c;
+    search( ex , F , d , seed , true , c );
+    CHECK( F.terminated() && ! F.stopped() );
+    CHECK( c.popped.load() == treeSize( d , seed ) );
+    CHECK( c.sum.load() == treeSum( d , seed ) );
+    }
+   Counts c1 , c2;
+   search( ex , F , d , 4 , true , c1 , 50 );
+   CHECK( F.stopped() );
+   std::vector< Frontier::Entry > left;
+   F.leftovers( [ & ]( Frontier::Entry && e ) {
+    left.push_back( std::move( e ) );
+    } );
+   for( Frontier::Entry & e : left )
+    F.seed( e.key , e.item );
+   search( ex , F , d , 4 , false , c2 );
+   CHECK( F.terminated() && ! F.stopped() );
+   CHECK( c1.popped.load() + c2.popped.load() == treeSize( d , 4 ) );
+   CHECK( c1.sum.load() + c2.sum.load() == treeSum( d , 4 ) );
+   } );
   } );
  }
 

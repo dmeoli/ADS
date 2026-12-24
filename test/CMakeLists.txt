@@ -104,6 +104,7 @@ endforeach ()
 set_tests_properties(engineered_runtime.worker-run-nested
                      engineered_runtime.tbb-run-together
                      engineered_runtime.run-witness
+                     engineered_runtime.stealing-frontier-rerun
                      PROPERTIES LABELS hangs)
 
 # the sort and the runtime over the processes of MPI, not in tests.txt:

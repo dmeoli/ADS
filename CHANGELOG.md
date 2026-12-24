@@ -1921,6 +1921,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_runtime.tbb-run-together` checks 2 h calls at a barrier (h the
   hardware threads), two runs of h at once, and a run and a farm with oneTBB
   limited to one thread, each under a watchdog
+- `StealingFrontier::run()` calls the new `reset()` first, which sets the
+  counter of the termination back to the workers, clears the stop and
+  publishes again the bounds of the pairs held: a second run of a frontier,
+  e.g., an incremental search seeded again from `leftovers()`, began with
+  the counter at 0 and waited forever, and after a `stop()` it returned at
+  once. The precondition that a worker returns only after a `pop()` that
+  returned nothing is stated. Section 24.11 of the manual says so, the test
+  `engineered_runtime.stealing-frontier-rerun` checks two searches to the
+  end and a stopped one resumed from its leftovers, on every executor
 - CMake builds the benchmarks `succinct` and `compression`, with their
   competitors under the prefix `ADS_BENCH_OPT` and the bit vectors of pasta
   from `ADS_PASTA`, as the makefile does with `OPT` and `PASTA`
