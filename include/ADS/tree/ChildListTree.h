@@ -12,7 +12,14 @@
  * realization is for, and a removed subtree returns its places to a free
  * list. The operations and the visits are those of `CursorTree` [see
  * `CursorTree.h`], and a copy of the tree gives the nodes the positions of
- * their cells in its own lists.
+ * their cells in its own lists. The vector of the nodes moves them when it
+ * grows, and the move of a `List` keeps its cells, so that the positions
+ * held by the nodes stay valid; but it copies them if their move may
+ * throw, and a copy of the lists would make new cells and leave the
+ * positions in the old ones. Hence a value whose move may throw (e.g., of
+ * a type with a copy constructor and no move one) is kept apart, in a
+ * vector of its own beside the nodes, and only such a value: the others
+ * stay in the node, read with no further miss.
  *
  * The contracts [see `Contract.h`]: a node is a used place, and a sibling is
  * inserted next to a node that is not the root; the invariant is that the
@@ -45,8 +52,10 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Portable.h"
 #include "ADS/sequence/List.h"
 
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -204,10 +213,20 @@ class ChildListTree
 
 /*--------------------------------------------------------------------------*/
  private:
- /// a node: its value, its parent, its children and its own cell
+ /// whether the value is in the node: if its move cannot throw
+ static constexpr bool kInline = std::is_nothrow_move_constructible_v< T >;
+
+ /// nothing, the value of a node when it is kept apart
+ struct Apart
+ {
+  };
+
+ /// a node: its value if `kInline`, its parent, its children and its own
+ /// cell, moved with no copy when the vector of the nodes grows
  struct Node
  {
-  T value;                          ///< the value
+  /// the value
+  ADS_NO_UNIQUE_ADDRESS std::conditional_t< kInline , T , Apart > value;
   int parent;                       ///< the parent, or the next free place
   List< int > children;             ///< the places of the children
   typename List< int >::Pos where;  ///< the cell of the node in its parent
@@ -236,10 +255,25 @@ class ChildListTree
  /// the list of their parent, and are all the nodes, \f$ O( n ) \f$
  [[nodiscard]] bool linked( void ) const;
 
- std::vector< Node > f_N;  ///< the nodes, used or free
- int f_root = NIL;         ///< the root
- int f_free = NIL;         ///< the first free place, linked by parent
- int f_size = 0;           ///< the number of nodes
+ /// the value of \f$ n \f$, in the node or apart
+ const T & value( int n ) const;
+ T & value( int n );
+
+ /// a value kept apart, in a struct so that the vector of the values is
+ /// not the one of `bool`, whose items are not objects
+ struct Value
+ {
+  T value;  ///< the value
+  };
+
+ static_assert( std::is_nothrow_move_constructible_v< Node > ,
+		"the nodes move with their cells" );
+
+ std::vector< Node > f_N;   ///< the nodes, used or free
+ std::vector< Value > f_V;  ///< the values kept apart, by place
+ int f_root = NIL;          ///< the root
+ int f_free = NIL;          ///< the first free place, linked by parent
+ int f_size = 0;            ///< the number of nodes
 
  };  // end( class ChildListTree )
 

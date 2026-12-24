@@ -48,6 +48,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -1043,6 +1044,102 @@ ADS_TEST( "deep-expression-tree" )
  CHECK( infixForm( r.get() ) ==
 	repeat( "( 1 + " , n - 1 ) + "x" + repeat( " )" , n - 1 ) );
  CHECK_THROWS( evaluate( l.get() , {} ) , contract_violation );
+ }
+
+// a ChildListTree of a value with a copy constructor and no move one,
+// which the vector of the nodes would copy when it grows: the tree of a
+// root, two children and 64 grandchildren under the second, then 4000
+// nodes hung at random, with copies of its own subtrees, through many
+// growths of the vector; every list of children, read and through
+// leftmostChild() and rightSibling(), against a model, and the removals
+// by the cells of the nodes (under the address sanitizer, no cell read
+// after it is freed)
+ADS_TEST( "child-list-tree-growth" )
+{
+ struct V
+ {
+  int x;
+  V( int y ) : x( y ) {}
+  V( const V & o ) : x( o.x ) {}
+  V & operator=( const V & o ) { x = o.x; return( *this ); }
+  };
+ static_assert( ! std::is_nothrow_move_constructible_v< V > );
+ ChildListTree< V > L( 0 );
+ std::vector< Ints > C( 1 );  // the model: the children in order
+ Ints up = { -1 };            // and the parents
+ auto add = [ & ]( int c , int p , std::size_t at ) {
+  if( c >= int( C.size() ) ) {
+   C.resize( c + 1 );
+   up.resize( c + 1 );
+   }
+  C[ c ].clear();
+  up[ c ] = p;
+  C[ p ].insert( C[ p ].begin() + std::ptrdiff_t( at ) , c );
+  };
+ auto same = [ & ]( void ) {
+  for( int n : L.previsit() ) {
+   Ints read , walk;
+   const auto & D = L.children( n );
+   for( auto q = D.head() ; ! D.finished( q ) ; q = D.next( q ) )
+    read.push_back( D.read( q ) );
+   for( int u = L.leftmostChild( n ) ; u != L.NIL ; u = L.rightSibling( u ) )
+    walk.push_back( u );
+   if( ( read != C[ n ] ) || ( walk != C[ n ] ) || ( L.parent( n ) != up[ n ] )
+       || ( L.read( n ).x != n ) )
+    return( false );
+   }
+  return( true );
+  };
+ const int a = L.insertChild( L.root() , V( 1 ) );
+ add( a , L.root() , 0 );
+ const int b = L.insertSibling( a , V( 2 ) );
+ add( b , L.root() , 1 );
+ for( int k = 0 ; k < 64 ; ++k ) {
+  const int c = L.insertChild( b , V( L.size() ) );
+  add( c , b , 0 );
+  }
+ CHECK( ( L.rightSibling( a ) == b ) && ( L.rightSibling( b ) == L.NIL ) &&
+	same() );
+ std::mt19937_64 g( 86 );
+ while( L.size() < 4000 ) {
+  const Ints N = L.previsit();
+  const int n = N[ g() % N.size() ];
+  if( ( g() % 3 == 0 ) && ( n != L.root() ) ) {  // a sibling
+   const int p = L.parent( n );
+   const auto at = std::size_t( std::find( C[ p ].begin() , C[ p ].end() ,
+					   n ) - C[ p ].begin() ) + 1;
+   add( L.insertSibling( n , V( L.size() ) ) , p , at );
+   }
+  else
+   add( L.insertChild( n , V( L.size() ) ) , n , 0 );
+  }
+ CHECK( same() );
+ // a copy of the subtree of b under a, from this tree, which grows while
+ // it is read; its values are those of b's, so the values are written
+ // again with the places
+ const int s = L.insertChildTree( a , L , b );
+ for( int n : L.previsit() )
+  L.write( n , V( n ) );
+ C.assign( C.size() , Ints() );
+ up.assign( up.size() , -1 );
+ C.resize( std::size_t( std::ranges::max( L.previsit() ) ) + 1 );
+ up.resize( C.size() , -1 );
+ for( int n : L.previsit() ) {  // the model read again, checked below by
+  up[ n ] = L.parent( n );      // the walk of the siblings
+  for( int u = L.leftmostChild( n ) ; u != L.NIL ; u = L.rightSibling( u ) )
+   C[ n ].push_back( u );
+  }
+ CHECK( ( L.parent( s ) == a ) && ( L.leftmostChild( a ) == s ) && same() );
+ L.remove( b );  // by the cell of b, in the list of the root
+ C[ L.root() ].erase( std::find( C[ L.root() ].begin() ,
+				 C[ L.root() ].end() , b ) );
+ CHECK( ( L.size() == int( L.previsit().size() ) ) && same() );
+ ChildListTree< V > M( L );  // the copy, with cells of its own
+ CHECK( M.size() == L.size() && ( M.previsit() == L.previsit() ) );
+ M.remove( a );  // in the copy only
+ const Ints N = M.previsit();
+ CHECK( ( std::find( N.begin() , N.end() , a ) == N.end() ) &&
+	( M.size() == int( N.size() ) ) && ( M.size() < L.size() ) && same() );
  }
 
 }  // end( namespace )

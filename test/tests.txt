@@ -795,6 +795,7 @@ lib_trees  heap-by-insertion           heap costruito per inserimenti
 lib_trees  deep-binary-trees           alberi binari alti un milione di nodi
 lib_trees  deep-ordered-trees          alberi ordinati alti un milione di nodi
 lib_trees  deep-expression-tree        espressioni alte un milione di operatori
+lib_trees  child-list-tree-growth      liste di figli oltre la crescita del vettore
 # Ferragina, Pearls of Algorithm Engineering, beyond the book
 pearls_compression  entropy                  entropie empiriche H0 e Hk
 pearls_compression  canonical-huffman-notes  Huffman canonico, figure 12.5-12.9

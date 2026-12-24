@@ -487,6 +487,12 @@ cell in the list of its parent. Hence its next sibling is the next cell of that
 list and `rightSibling()` costs $O( 1 )$ time: it returns the place held by
 the cell after `where` in the list of the parent, or `NIL` when that cell is
 the last one or the node is the root.
+A position is the address of a cell, which the move of a `List` keeps and its
+copy does not, while the vector of the nodes copies them when it grows if their
+move may throw. Hence a value whose move may throw (e.g., of a type with a copy
+constructor and no move one) is kept in a vector of its own beside the nodes
+(since 0.2.0), so that the nodes always move and no position is left in a
+freed cell; the other values stay in the nodes, read with no further access.
 
 In this way the list of the children of a node is returned by `children( n )`,
 and it is scanned in $O( 1 )$ time per child, which is what the representation
