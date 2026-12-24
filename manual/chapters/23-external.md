@@ -1221,7 +1221,10 @@ filter or a perfect hash function built on `std::hash` holds values that
 depend on the standard library which computed them. Its file is thus
 portable only between programs on the same library, while one built on the
 hashes of ADS (`FastHash`, the default) holds their seeds and is read in
-the same way on any machine.
+the same way on any machine. To this end, the `persistTag()` of a
+structure of strings counts a `std::basic_string` as 32 bytes, its size
+in libstdc++ and in the library of MSVC, also under libc++ and on 32 bits,
+where it has 24 (since 0.2.0).
 
 The same `persist()` serves the archives of cereal
 (<https://uscilab.github.io/cereal/>), through the header

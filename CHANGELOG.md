@@ -2021,6 +2021,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The filters and the perfect hash functions of strings read the files
+  written under another standard library: their `persistTag()` counted
+  the size of `std::string`, 32 bytes in libstdc++ and in the library of
+  MSVC and 24 in libc++ and on 32 bits, and now counts 32 for every
+  `std::basic_string` (`detail::persistKeySize()`), so that a file of
+  libstdc++ is read under libc++, and a file of 0.1.0 written under libc++
+  is no longer read
 - `Treap` and `TreapList` insert, remove, split, join, check and free their
   nodes with no recursion on the depth, by a path on a small vector and by
   rotations, so that a path of $10^6$ nodes (which a seed known to an

@@ -342,7 +342,7 @@ class PrefixFilter
 
  /// the parameters of the layout, in a file
  [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
-  return( detail::persistMix( { sizeof( T ) } ) );
+  return( detail::persistMix( { detail::persistKeySize< T >() } ) );
   }
 
  /// the members written to, or read from, the archive \f$ a \f$ [see

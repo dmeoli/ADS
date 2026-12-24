@@ -1201,6 +1201,9 @@ ADS_TEST( "persistence-filters-version1" )
 ADS_TEST( "persistence-hashes-version1" )
 {
  const auto K = stringKeys();
+ // the tag counts a string as 32 bytes under every standard library
+ CHECK( ( detail::persistKeySize< std::string >() == 32 ) &&
+	( detail::persistKeySize< std::uint64_t >() == 8 ) );
  const auto answers = [ & ]( const auto & f , std::uint64_t sum ,
 			     std::size_t count ) {
   std::uint64_t s = 0;

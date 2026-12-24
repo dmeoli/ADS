@@ -61,6 +61,7 @@
 #include <new>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -181,6 +182,30 @@ persistMix( std::initializer_list< std::uint64_t > v )
   h *= 0xBF58476D1CE4E5B9ULL;
   }
  return( h );
+ }
+
+/// true if \f$ T \f$ is a `std::basic_string`
+template< class T >
+inline constexpr bool isPersistString = false;
+
+/// true for every `std::basic_string`
+template< class C , class Tr , class A >
+inline constexpr bool isPersistString< std::basic_string< C , Tr ,
+							  A > > = true;
+
+/// the size of a key \f$ T \f$ in the `persistTag()` of a structure that
+/// hashes its keys: `sizeof( T )`, but 32 for a `std::basic_string`, which
+/// is hashed by its characters while its size is 32 bytes in libstdc++ and
+/// in the library of MSVC on 64 bits, which wrote the files of the version
+/// 1, and 24 in libc++ and on 32 bits; a file of strings is thus read under
+/// every standard library (since 0.2.0)
+template< class T >
+[[nodiscard]] constexpr std::uint64_t persistKeySize( void )
+{
+ if constexpr( isPersistString< std::remove_cv_t< T > > )
+  return( 32 );
+ else
+  return( sizeof( T ) );
  }
 
 /// a hash of a name, for the `persistTag()` of a class whose parameter is
