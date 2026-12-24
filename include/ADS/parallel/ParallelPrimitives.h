@@ -136,6 +136,7 @@
 #include "ADS/Wide.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/parallel/Executor.h"
+#include "ADS/parallel/Scratch.h"
 #include "ADS/sort/RadixSort.h"
 
 #include <bit>

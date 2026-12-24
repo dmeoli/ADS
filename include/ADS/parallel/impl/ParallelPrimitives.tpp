@@ -315,7 +315,10 @@ std::vector< T > pack( E & ex , const std::vector< T > & A ,
 template< Executor E , class P >
 std::vector< std::size_t > packIndex( E & ex , std::size_t n , P && pred )
 {
- std::vector< unsigned char > f( n );
+ // the flags in room not zeroed, each written by the loop: no
+ // sequential pass of n on the caller
+ detail::ScratchBuffer< unsigned char > room( n );
+ unsigned char * const f = room.data();
  parallelFor( ex , 0 , n ,
 	      [ & ]( std::size_t i ) { f[ i ] = pred( i ) ? 1 : 0; } );
  return( detail::packBy< std::size_t >(
@@ -326,10 +329,13 @@ std::vector< std::size_t > packIndex( E & ex , std::size_t n , P && pred )
 template< Executor E , class T , class P >
 std::vector< T > filter( E & ex , const std::vector< T > & A , P && pred )
 {
- std::vector< unsigned char > f( A.size() );
+ detail::ScratchBuffer< unsigned char > room( A.size() );  // as packIndex()
+ unsigned char * const f = room.data();
  parallelFor( ex , 0 , A.size() ,
 	      [ & ]( std::size_t i ) { f[ i ] = pred( A[ i ] ) ? 1 : 0; } );
- return( pack( ex , A , f ) );
+ return( detail::packBy< T >(
+   ex , A.size() , [ & ]( std::size_t i ) { return( f[ i ] != 0 ); } ,
+   [ & ]( std::size_t i ) { return( A[ i ] ); } ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -339,7 +345,8 @@ std::vector< T > flatten( E & ex , const std::vector< std::vector< T > > & L ,
 			  std::vector< T > head )
 {
  const std::size_t m = L.size() , h = head.size();
- std::vector< std::size_t > at( m + 1 );
+ detail::ScratchBuffer< std::size_t > room( m + 1 );  // each place written
+ std::size_t * const at = room.data();
  const auto size = [ & ]( std::size_t k ) {
   return( k < m ? L[ k ].size() : 0 );
   };
@@ -351,7 +358,7 @@ std::vector< T > flatten( E & ex , const std::vector< std::vector< T > > & L ,
  else {
   parallelFor( ex , 0 , m + 1 ,
 	       [ & ]( std::size_t k ) { at[ k ] = size( k ); } );
-  parallelExclusiveScan( ex , at.begin() , m + 1 , at.begin() , h );
+  parallelExclusiveScan( ex , at , m + 1 , at , h );
   }
  head.resize( at[ m ] );
  auto copy = [ & ]( std::size_t k ) {
@@ -374,14 +381,16 @@ std::vector< T > flatten( E & ex , const std::vector< std::vector< T > > & L ,
      copy( k );
     } ,
    1 , std::min< std::size_t >( m , 1024 ) );
- for( std::size_t k = 0 ; k < m ; ++k )
-  if( L[ k ].size() >= big )
-   parallelForBlocks(
-     ex , 0 , L[ k ].size() , [ & ]( std::size_t lo , std::size_t hi ) {
-      std::copy( L[ k ].begin() + std::ptrdiff_t( lo ) ,
-		 L[ k ].begin() + std::ptrdiff_t( hi ) ,
-		 head.begin() + std::ptrdiff_t( at[ k ] + lo ) );
-      } );
+ // the long vectors found by a pack, not by a pass over L on the caller
+ const std::vector< std::size_t > longs = packIndex(
+   ex , m , [ & ]( std::size_t k ) { return( L[ k ].size() >= big ); } );
+ for( const std::size_t k : longs )
+  parallelForBlocks(
+    ex , 0 , L[ k ].size() , [ & ]( std::size_t lo , std::size_t hi ) {
+     std::copy( L[ k ].begin() + std::ptrdiff_t( lo ) ,
+		L[ k ].begin() + std::ptrdiff_t( hi ) ,
+		head.begin() + std::ptrdiff_t( at[ k ] + lo ) );
+     } );
  return( head );
  }
 
@@ -664,13 +673,33 @@ void randomShuffle( E & ex , std::vector< T > & A , std::uint64_t seed )
  const std::size_t m = std::max< std::size_t >( 1 , n / 4096 );
  std::vector< std::size_t > start = { 0 , n };
  if( m > 1 ) {
+  const auto chunk = [ & ]( std::size_t i ) {
+   return( detail::scaleTo( hashWord( std::uint64_t( i ) , seed ) , m ) );
+   };
+  if constexpr( std::is_trivially_copyable_v< T > ) {
+   // the chunks in room not constructed, copied back by the loop below
+   // that shuffles them: no vector of n items zeroed on the caller
+   detail::ScratchBuffer< T > room( n );
+   T * const X = room.data();
+   start = detail::distribute( ex , A.data() , X , n , chunk , m );
+   parallelFor(
+     ex , 0 , m ,
+     [ & ]( std::size_t c ) {
+      std::copy( X + start[ c ] , X + start[ c + 1 ] ,
+		 A.data() + start[ c ] );
+      detail::SplitMix g(
+	hashWord( std::uint64_t( c ) , seed ^ 0x5851f42d4c957f2dULL ) );
+      for( std::size_t i = start[ c + 1 ] - 1 ; i > start[ c ] ; --i ) {
+       const std::size_t j =
+	 start[ c ] + detail::scaleTo( g() , i - start[ c ] + 1 );
+       std::swap( A[ i ] , A[ j ] );
+       }
+      } ,
+     1 );
+   return;
+   }
   std::vector< T > X( n );
-  start = detail::distribute(
-    ex , A.data() , X.data() , n ,
-    [ & ]( std::size_t i ) {
-     return( detail::scaleTo( hashWord( std::uint64_t( i ) , seed ) , m ) );
-     } ,
-    m );
+  start = detail::distribute( ex , A.data() , X.data() , n , chunk , m );
   A.swap( X );
   }
  parallelFor(

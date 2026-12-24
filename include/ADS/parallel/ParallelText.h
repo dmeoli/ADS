@@ -553,14 +553,18 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
       }
      } ,
     1 , cut.first );
-  for( const Seg & g : segs )
-   if( std::size_t( g.r - g.l ) >= big ) {
-    const std::size_t l = g.l , r = g.r;
-    parallelFor( ex , l , r ,
-		 [ & ]( std::size_t j ) { K[ j ] = keyOf( j ); } );
-    integerSort( ex , std::span< Key >( K.get() + l , r - l ) , key , kbits );
-    parallelFor( ex , l , r , [ & ]( std::size_t j ) { SA[ j ] = K[ j ].i; } );
-    }
+  // the long segments found by a pack, not by a pass on the caller
+  const std::vector< std::size_t > longs = packIndex(
+    ex , S , [ & ]( std::size_t q ) {
+     return( std::size_t( segs[ q ].r - segs[ q ].l ) >= big );
+     } );
+  for( const std::size_t q : longs ) {
+   const std::size_t l = segs[ q ].l , r = segs[ q ].r;
+   parallelFor( ex , l , r ,
+		[ & ]( std::size_t j ) { K[ j ] = keyOf( j ); } );
+   integerSort( ex , std::span< Key >( K.get() + l , r - l ) , key , kbits );
+   parallelFor( ex , l , r , [ & ]( std::size_t j ) { SA[ j ] = K[ j ].i; } );
+   }
   // the ranks and the segments still tied, once all the sorts have read R
   std::vector< std::vector< Seg > > L( cut.first );
   parallelForBlocks(
@@ -572,9 +576,8 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
        refineSeq( segs[ q ].l , segs[ q ].r , kappa , out );
      } ,
     1 , cut.first );
-  for( const Seg & g : segs )
-   if( std::size_t( g.r - g.l ) >= big )
-    L.push_back( refinePar( g.l , g.r , kappa ) );
+  for( const std::size_t q : longs )
+   L.push_back( refinePar( segs[ q ].l , segs[ q ].r , kappa ) );
   segs = flatten( ex , L );
   }
  ADS_AUDIT( detail::isSuffixArrayOf( t , n , SA.data() ) );

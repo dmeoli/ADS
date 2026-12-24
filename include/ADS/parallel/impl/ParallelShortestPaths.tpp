@@ -125,13 +125,15 @@ std::vector< typename G::Weight > stepping( E & ex , const G & g , int s ,
     } );
   // the arcs of the extracted nodes, cut by the prefix sums of their
   // degrees into blocks of 256 to kArcs arcs, about 4 per thread
-  std::vector< std::size_t > P( F.size() + 1 , 0 );
+  // (in room not zeroed, each place written by the loop or the scan)
+  detail::ScratchBuffer< std::size_t > room( F.size() + 1 );
+  std::size_t * const P = room.data();
   parallelFor(
     ex , 0 , F.size() ,
     [ & ]( std::size_t i ) { P[ i ] = arcsOf( g , F[ i ] ); } ,
     kGrain );
-  const std::size_t M = parallelExclusiveScan( ex , P.begin() , F.size() ,
-					       P.begin() , std::size_t( 0 ) );
+  const std::size_t M = parallelExclusiveScan( ex , P , F.size() , P ,
+					       std::size_t( 0 ) );
   P[ F.size() ] = M;
   const auto acut =
     blocksOf( 0 , M ,
@@ -155,8 +157,7 @@ std::vector< typename G::Weight > stepping( E & ex , const G & g , int s ,
     };
    // the first node with an arc in the block
    std::size_t i =
-     std::size_t( std::upper_bound( P.begin() , P.end() ,
-				    a0 ) - P.begin() ) - 1;
+     std::size_t( std::upper_bound( P , P + F.size() + 1 , a0 ) - P ) - 1;
    for( ; ( i < F.size() ) && ( P[ i ] < a1 ) ; ++i ) {
     const int v = F[ i ];
     const D dv = dist( v );
