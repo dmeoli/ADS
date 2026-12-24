@@ -21,21 +21,12 @@ namespace detail
 {
 
 /// the suffix array of s$, $ smaller than every symbol: SA[ 0 ] = n, the
-/// suffix $, followed by the suffix array of s by SA-IS [see
-/// SuffixArray.h], since a suffix that is a prefix of another is the
-/// smaller in both orders
-inline std::vector< std::size_t > sentinelSuffixArray( std::string_view s )
-{
- std::vector< std::size_t > sa = suffixArraySais( s );
- sa.insert( sa.begin() , s.size() );
- return( sa );
- }
-
-/// the suffix array of s$ as that of sentinelSuffixArray(), on the
-/// engineered SA-IS of SuffixSorting.h: the entries of the suffix array of
-/// s, of 32 bits below wideFrom bytes [see bwtWideFrom] and of 64 bits
-/// beyond, with the row 0 of the $ by the arithmetic of the indices, and no
-/// shift of the array
+/// suffix $, followed by the suffix array of s, since a suffix that is a
+/// prefix of another is the smaller in both orders; the suffix array of s is
+/// that of the engineered SA-IS of SuffixSorting.h, of 32 bits below
+/// wideFrom bytes [see bwtWideFrom] and of 64 bits beyond, with the row 0 of
+/// the $ by the arithmetic of the indices, and no shift of the array; it is
+/// the one suffix array of the indexes of the transform
 class SentinelSuffixArray
 {
  public:
@@ -66,8 +57,8 @@ class SentinelSuffixArray
  };
 
 /// the symbol of the row i of the last column of the matrix of s$, from
-/// the suffix array sa of s$ [see sentinelSuffixArray() and
-/// SentinelSuffixArray]: 0 for the $, the byte + 1 otherwise
+/// the suffix array sa of s$ [see SentinelSuffixArray]: 0 for the $, the
+/// byte + 1 otherwise
 template< class SA >
 inline std::uint32_t lastSymbol( const SA & sa , std::string_view s ,
 				 std::size_t i )

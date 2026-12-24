@@ -494,7 +494,8 @@
  <tr><th>Index</th><th>Space</th><th><tt>count( P )</tt></th>
      <th><tt>locate( P )</tt>, beyond the count</th></tr>
  <tr><td><tt>FMIndex</tt></td>
-     <td>\f$ 8 n + 32 \sigma n / b \f$ bits, and the samples</td>
+     <td>\f$ 8 n + 32 \sigma n / b \f$ bits (\f$ 64 \sigma n / b \f$ for
+         the counts of <tt>WideFMIndex</tt>), and the samples</td>
      <td>\f$ O( p b ) \f$, a rank a count every \f$ b \f$ places and a
          scan</td>
      <td>\f$ O( \mathit{occ} \, \mu b ) \f$</td></tr>

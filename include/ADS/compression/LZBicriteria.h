@@ -94,14 +94,15 @@
  * \lambda^* r_{\max} \f$; `lzBicriteriaParse()` takes the slack over the
  * bound as a parameter, 0 by default, and reports the bound it proves.
  *
- * The costs: the suffix array and the LCP array in \f$ O( n ) \f$ time and
- * four arrays of \f$ n \f$ words, the walk in \f$ O( n K ) \f$ for \f$ K \f$
- * candidates, the graph in at most five arcs of copies per place, and each
- * of the shortest paths in \f$ O( n ) \f$, at most
- * `LZBicriteriaModel::iterations` of them besides the two of the
- * extremes. The decoder, `lzBicriteriaDecode()`, copies 16 bytes at a time
- * when the distance is at least 16 and the buffer has room, one byte at a
- * time otherwise, which is right on an overlapping copy too.
+ * The costs: the suffix array and the LCP array in \f$ O( n ) \f$ time (the
+ * engineered SA-IS and the LCP of Kärkkäinen, Manzini and Puglisi [see
+ * `SuffixSorting.h`]) and four arrays of \f$ n \f$ words, the walk in
+ * \f$ O( n K ) \f$ for \f$ K \f$ candidates, the graph in at most five arcs of
+ * copies per place, and each of the shortest paths in \f$ O( n ) \f$, at most
+ * `LZBicriteriaModel::iterations` of them besides the two of the extremes. The
+ * decoder, `lzBicriteriaDecode()`, copies 16 bytes at a time when the distance
+ * is at least 16 and the buffer has room, one byte at a time otherwise, which
+ * is right on an overlapping copy too.
  *
  * The contracts [see `Contract.h`]: \f$ n < 2^{32} - 1 \f$; the decoder
  * gets a code of the encoder (each field within the code, each copy within
@@ -151,6 +152,7 @@
 #include "ADS/Contract.h"
 #include "ADS/compression/IntegerCodes.h"
 #include "ADS/string/SuffixArray.h"
+#include "ADS/string/SuffixSorting.h"
 
 #include <algorithm>
 #include <array>

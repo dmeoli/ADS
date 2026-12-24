@@ -29,8 +29,7 @@ inline std::vector< LZ77Phrase > lz77ParseLinear( std::string_view s )
  // increasing from the bottom: a place pops the larger ones, of which it is
  // the next smaller value, and the top is its previous smaller value
  std::vector< std::uint32_t > psv( n , none ) , nsv( n , none ) , stack;
- {
-  const auto sa = suffixArraySais( s );
+ withSuffixArray( s , [ & ]( const auto & sa ) {
   stack.reserve( 1024 );
   for( const std::size_t x : sa ) {
    while( ! stack.empty() && ( stack.back() > x ) ) {
@@ -41,7 +40,7 @@ inline std::vector< LZ77Phrase > lz77ParseLinear( std::string_view s )
     psv[ x ] = stack.back();
    stack.push_back( std::uint32_t( x ) );
    }
-  }
+  } );
  // the common prefix of the suffixes i and j < i, overlap included
  auto lcp = [ & ]( std::size_t i , std::uint32_t j ) -> std::size_t {
   if( j == none )

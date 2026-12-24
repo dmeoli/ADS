@@ -153,6 +153,7 @@ using ADS::Word128;
 using ADS::FastExactCover;
 
 // combinatorial/FastBitwise.h
+using ADS::fastBitDeposit;
 using ADS::mortonDecode;
 using ADS::mortonEncode;
 using ADS::pdep;
@@ -951,6 +952,8 @@ using ADS::SuffixAutomaton;
 
 // string/SuffixSorting.h
 using ADS::plcpArray;
+using ADS::suffixArrayWideFrom;
+using ADS::withSuffixArray;
 
 // succinct/CompactRankSelect.h
 using ADS::CompactRankSelect;

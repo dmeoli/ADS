@@ -834,6 +834,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_parallel.parallel-suffix-array`, and the suffix array in
   section 25.9 of the manual (Algorithm 25.26, Lemma 25.21) and in section
   15.5.2
+- `withSuffixArray( T , f )` and `suffixArrayWideFrom` in
+  `SuffixSorting.h`, the one provider of the suffix arrays of bytes: `f`
+  receives the suffix array of `T` on entries of 32 bits below the bound
+  and of 64 bits from it, and the test
+  `engineered_strings.suffix-sorting`
+- `BasicFMIndex< Count >`, the FM-index on counts of 32 or 64 bits, with
+  the aliases `FMIndex` (32 bits, as before) and `WideFMIndex` (64 bits,
+  for texts of any length), and the test `pearls_compression.wide-fm-index`
+- `fastBitDeposit()` in `FastBitwise.h`, whether `pdep()` and `pext()` are
+  one instruction on the processor, and the kernels `depositBits()` and
+  `extractBits()` of `SimdInline.h`
 - `ParallelPrimitives.h`, the primitives on sequences of ParlayLib that the
   patterns of `Executor.h` and the parallel sorts did not give, each with
   the same result on every executor: `tabulate()`, the packs `pack()`,
@@ -1728,11 +1739,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `radixSort()` and `radixSortBy()` take the buffer of trivial items from
   the block that `ScratchRoom` keeps between the calls, so that a sort
   does not pay the faults of fresh pages
-- `bwt()`, `HuffmanFMIndex`, `RIndex` and `MoveRIndex` build the suffix
-  array of the text by the `suffixArray()` of `SuffixSorting.h`, on
-  entries of 32 bits below 2^31 - 1 bytes, with the row of the
-  sentinel by the arithmetic of the indices instead of an insertion at the
-  front; `FMIndex` keeps the suffix array of `SuffixArray.h`
+- `bwt()`, `HuffmanFMIndex`, `RIndex`, `MoveRIndex` and `FMIndex` build
+  the suffix array of the text by the `suffixArray()` of
+  `SuffixSorting.h`, on entries of 32 bits below 2^31 - 1 bytes, with the
+  row of the sentinel by the arithmetic of the indices instead of an
+  insertion at the front; the construction of `FMIndex` runs 2.4 times
+  fewer instructions, with 11 bytes of heap per symbol at the peak instead
+  of 55
+- `lz77ParseLinear()`, `lzBicriteriaParse()`, `SuffixArray` and the
+  `SuffixTree` of `Build::suffixArray` take the suffix array of
+  `withSuffixArray()` or of the engineered `suffixArray()`, and the LCP
+  array of the bytes from `lcpArrayPhi()`, instead of `suffixArraySais()`,
+  which stays as the algorithm of the book: 2.4 times fewer instructions
+  for the parse of LZ77, 1.5 times for `SuffixArray`, 1.2 times for the
+  suffix tree and 1.1 times for the bicriteria parse, and 3.4 and 1.4
+  times fewer bytes at the peak of the two parses; the arrays are the same
+- `RIndex` and `MoveRIndex` take texts of any length, whose places they
+  already kept in widths fitted to the text: the precondition of fewer
+  than 2^32 bytes is gone
+- `selectInWord()`, `pdep()`, `pext()` and the gather of the bits of the
+  types in the SA-IS of `SuffixSorting.h` run the PDEP and PEXT of BMI2
+  on the x86 targets of Highway from AVX2 on, when the processor runs them
+  fast (not the AMD processors before Zen 3), which CPUID tells once at
+  the start: 1.7 times fewer instructions for `RankSelect::select1()` and
+  1.5 times for the access of `EliasFano`
+- `RRRBitVector::operator[]` decodes the offset of the block once, down to
+  the place of the bit, instead of computing two ranks: 1.7 times fewer
+  instructions and 1.3 times fewer mispredicted branches per access
+- `RIndex::locate()` takes the rank of the step of the toehold from the run
+  that the search of the step already found, instead of a second
+  predecessor search: 1.15 times fewer instructions per occurrence
 - `intersect()` searches the items of the shorter list in the longer one
   when the longer has more than 4 times the items of the shorter, instead
   of 32, where the search beats the merge with Highway and without

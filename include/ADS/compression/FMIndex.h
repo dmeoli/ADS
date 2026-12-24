@@ -32,28 +32,31 @@
  * prefix, is the count stored every \f$ b \f$ places for each symbol of the
  * text plus a scan of fewer than \f$ b \f$ symbols, 8 at a time by the zero
  * bytes of a word, i.e., \f$ O( b ) \f$ time and \f$ \sigma ( n / b ) \f$
- * counts of 32 bits; the marks of the rows are a vector of bits with the rank
- * directory of `RankSelect` [see `RankSelect.h`], so that a row is tested and
- * its sample found in \f$ O( 1 ) \f$ time. The counts of \f$ L \f$ are the
- * simplest rank on a sequence, which any structure of rank and select on
- * sequences can replace [see `WaveletMatrix.h`]: the wavelet tree of Grossi,
- * Gupta and Vitter gives the rank in \f$ O( \log \sigma ) \f$ time on
+ * counts of the integer type `Count` of the class template, of 32 bits in
+ * `FMIndex` and of 64 bits in `WideFMIndex`, for the texts of \f$ 2^{32} \f$
+ * bytes or more (since 0.2.0); the marks of the rows are a vector of bits with
+ * the rank directory of `RankSelect` [see `RankSelect.h`], so that a row is
+ * tested and its sample found in \f$ O( 1 ) \f$ time. The counts of \f$ L \f$
+ * are the simplest rank on a sequence, which any structure of rank and select
+ * on sequences can replace [see `WaveletMatrix.h`]: the wavelet tree of
+ * Grossi, Gupta and Vitter gives the rank in \f$ O( \log \sigma ) \f$ time on
  * \f$ n H_0 + o( n \log \sigma ) \f$ bits, and the compressed representations
- * of Ferragina, Manzini, Mäkinen and Navarro reach
- * \f$ n H_k + o( n \log \sigma ) \f$ bits, the space of the compressed text.
- * The transform is built from the suffix array of SA-IS, in \f$ O( n ) \f$
- * time [see `BurrowsWheeler.h`]. Against the suffix array, which counts by
- * binary search in \f$ O( p \log n ) \f$ time on \f$ n \log n \f$ bits plus
- * the text, the FM-index counts in \f$ O( p b ) \f$ time here, \f$ O( p ) \f$
- * with a rank in \f$ O( 1 ) \f$, at the price of random accesses to \f$ L \f$
- * at each step; the r-index of Gagie, Navarro and Prezza samples only the ends
- * of the runs of \f$ L \f$, and takes space proportional to their number
- * \f$ r \f$, small on repetitive texts [see `RIndex.h`].
+ * of Ferragina, Manzini, Mäkinen and Navarro reach \f$ n H_k + o( n \log
+ * \sigma ) \f$ bits, the space of the compressed text. The transform is built
+ * from the suffix array of the engineered SA-IS of `SuffixSorting.h`, in
+ * \f$ O( n ) \f$ time, with entries of 32 bits below the size `bwtWideFrom`
+ * and of 64 beyond [see `BurrowsWheeler.h`]. Against the suffix array, which
+ * counts by binary search in \f$ O( p \log n ) \f$ time on \f$ n \log n \f$
+ * bits plus the text, the FM-index counts in \f$ O( p b ) \f$ time here,
+ * \f$ O( p ) \f$ with a rank in \f$ O( 1 ) \f$, at the price of random
+ * accesses to \f$ L \f$ at each step; the r-index of Gagie, Navarro and Prezza
+ * samples only the ends of the runs of \f$ L \f$, and takes space proportional
+ * to their number \f$ r \f$, small on repetitive texts [see `RIndex.h`].
  *
  * The contracts [see `Contract.h`]: \f$ b \f$ and \f$ \mu \f$ are positive,
- * \f$ n < 2^{32} \f$, a pattern is not empty, \f$ i \le j \le n \f$; each
- * place found by `locate()` is an occurrence, an audit. The operations are
- * defined in `FMIndex.tpp`.
+ * \f$ n \f$ is at most the largest `Count`, a pattern is not empty,
+ * \f$ i \le j \le n \f$; each place found by `locate()` is an occurrence, an
+ * audit. The operations are defined in `FMIndex.tpp`.
  *
  * \see P. Ferragina, Pearls of Algorithm Engineering, Cambridge University
  *      Press, 2023, chapter 14, Block-Sorting Compression,
@@ -103,8 +106,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -116,19 +121,24 @@ namespace ADS
 {
 
 /*--------------------------------------------------------------------------*/
-/*----------------------------- CLASS FMIndex ------------------------------*/
+/*-------------------------- CLASS BasicFMIndex ----------------------------*/
 /*--------------------------------------------------------------------------*/
 
 /// the FM-index of a text: its transform with the counts for the rank every
-/// \f$ b \f$ places and the places of the suffixes at the multiples of
+/// \f$ b \f$ places, as integers of the type `Count` (`std::uint32_t` or
+/// `std::uint64_t`), and the places of the suffixes at the multiples of
 /// \f$ \mu \f$
-class FMIndex
+template< class Count = std::uint32_t >
+class BasicFMIndex
 {
+ static_assert( std::is_same_v< Count , std::uint32_t > ||
+		std::is_same_v< Count , std::uint64_t > ,
+		"BasicFMIndex: counts of 32 or 64 bits" );
 
 /*--------------------------------------------------------------------------*/
  public:
  /// the index of the empty text
- FMIndex( void ) : FMIndex( std::string_view() ) { }
+ BasicFMIndex( void ) : BasicFMIndex( std::string_view() ) { }
 
  /// the index of \f$ s \f$
  ///
@@ -150,9 +160,9 @@ class FMIndex
  ///     \mathit{SA}[ i ];\ \mathit{row}[ \mathit{SA}[ i ] / \mu ] \gets i
  /// \end{array}}
  /// \f]
- /// \pre `b > 0`, `mu > 0`, \f$ |s| < 2^{32} \f$
- explicit FMIndex( std::string_view s , std::size_t b = 64 ,
-		   std::size_t mu = 32 );
+ /// \pre `b > 0`, `mu > 0`, \f$ |s| \f$ at most the largest `Count`
+ explicit BasicFMIndex( std::string_view s , std::size_t b = 64 ,
+			std::size_t mu = 32 );
 
  /// the length \f$ n \f$ of the text
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -269,7 +279,8 @@ class FMIndex
 /*----------------------------- THE PERSISTENCE ----------------------------*/
 
  /// the name of the structure in a file [see `Persistence.h`]
- static constexpr std::string_view persistName = "FMIndex";
+ static constexpr std::string_view persistName =
+   sizeof( Count ) == 4 ? "FMIndex" : "WideFMIndex";
 
  /// the members written to, or read from, the archive \f$ a \f$ [see
  /// `Persistence.h`]
@@ -295,12 +306,20 @@ class FMIndex
  std::array< std::size_t , 257 > f_C;  ///< 1 + the symbols below \f$ c \f$
  std::array< int , 256 > f_id;         ///< the index of a symbol, or -1
  std::size_t f_sigma = 0;             ///< the distinct symbols
- std::vector< std::uint32_t > f_occ;  ///< the counts every \f$ b \f$ rows
+ std::vector< Count > f_occ;          ///< the counts every \f$ b \f$ rows
  RankSelect f_mark;                   ///< the marked rows, with rank
  std::vector< std::size_t > f_place;  ///< the places of the marked rows
  std::vector< std::size_t > f_row;    ///< the row of suffix \f$ k \mu \f$
 
- };  // end( class FMIndex )
+ };  // end( class BasicFMIndex )
+
+/// the FM-index with counts of 32 bits, for the texts below \f$ 2^{32} \f$
+/// bytes
+using FMIndex = BasicFMIndex<>;
+
+/// the FM-index with counts of 64 bits, for the texts of any length (since
+/// 0.2.0)
+using WideFMIndex = BasicFMIndex< std::uint64_t >;
 
 /*--------------------------------------------------------------------------*/
 

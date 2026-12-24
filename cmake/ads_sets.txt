@@ -633,6 +633,8 @@ string/SuffixArray.h                  uses search/RangeMinimum.h
                                            the minima of the LCP array
 string/SuffixArray.h                  uses sort/RadixSort.h
                                            the radix sort of the ranks
+string/SuffixArray.h                  uses string/SuffixSorting.h
+                                           the engineered suffix array
 string/SuffixTree.h                   uses search/RangeMinimum.h
                                            the minima of the Euler tour
 succinct/BalancedParentheses.h        uses succinct/CompactRankSelect.h

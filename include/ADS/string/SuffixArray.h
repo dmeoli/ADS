@@ -164,6 +164,7 @@
 #include "ADS/Contract.h"
 #include "ADS/search/RangeMinimum.h"
 #include "ADS/sort/RadixSort.h"
+#include "ADS/string/SuffixSorting.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -172,6 +173,7 @@
 #include <numeric>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -501,8 +503,10 @@ class SuffixArray
  /// the index of the empty text
  SuffixArray( void ) = default;
 
- /// the index of the bytes of \f$ T \f$, built by `suffixArraySais()` and
- /// `lcpArray()`
+ /// the index of the bytes of \f$ T \f$, its suffix array and its LCP array
+ /// built by `withSuffixArray()` and `lcpArrayPhi()` of `SuffixSorting.h`
+ /// (since 0.2.0, before by `suffixArraySais()` and `lcpArray()`, which give
+ /// the same arrays)
  ///
  /// In pseudocode (the search of Manber and Myers, beyond the book), the
  /// arrays \f$ \mathit{Llcp} \f$ and \f$ \mathit{Rlcp} \f$ filled by the
@@ -522,7 +526,9 @@ class SuffixArray
  /// \f]
  explicit SuffixArray( std::string_view T );
 
- /// the index of an integer text, built as the one of the bytes above
+ /// the index of an integer text, built as the one of the bytes above, the
+ /// suffix array by `suffixArray()` of `SuffixSorting.h` on integers and the
+ /// LCP array by `lcpArray()`
  /// \pre every symbol of \f$ T \f$ is less than \f$ K \f$
  SuffixArray( Symbols T , std::size_t K );
 
@@ -681,9 +687,8 @@ class SuffixArray
 
 /*--------------------------------------------------------------------------*/
  private:
- /// the rank, \f$ \mathit{LCP} \f$, \f$ \mathit{Llcp} \f$,
- /// \f$ \mathit{Rlcp} \f$ and the range minima, from \f$ T \f$ and
- /// \f$ \mathit{SA} \f$
+ /// the rank, \f$ \mathit{Llcp} \f$, \f$ \mathit{Rlcp} \f$ and the range
+ /// minima, from \f$ T \f$, \f$ \mathit{SA} \f$ and \f$ \mathit{LCP} \f$
  void index( void );
 
  /// the lcp of the ends of the range \f$ ( L , R ) \f$ of the binary
