@@ -33,27 +33,30 @@ CoalescedHashTable< K , V , H >::CoalescedHashTable( std::size_t m ,
 template< class K , class V , class H >
 std::optional< V > CoalescedHashTable< K , V , H >::lookup( const K & k ) const
 {
- f_probes = 0;
+ std::size_t n = 0;  // the places examined, stored once [see probes()]
  long i = long( f_h( k ) % f_m );
- if( ! f_T[ i ].used )
-  return( std::nullopt );
- for( ; i >= 0 ; i = f_T[ i ].link ) {
-  ++f_probes;
-  if( f_T[ i ].key == k )
-   return( f_T[ i ].value );
-  }
+ if( f_T[ i ].used )
+  for( ; i >= 0 ; i = f_T[ i ].link ) {
+   ++n;
+   if( f_T[ i ].key == k ) {
+    f_probes.set( n );
+    return( f_T[ i ].value );
+    }
+   }
+ f_probes.set( n );
  return( std::nullopt );
  }
 
 template< class K , class V , class H >
 void CoalescedHashTable< K , V , H >::insert( const K & k , const V & v )
 {
- f_probes = 1;
+ std::size_t n = 1;  // the places examined
  long i = long( f_h( k ) % f_m );
  if( f_T[ i ].used ) {
-  for( ; ; i = f_T[ i ].link , ++f_probes ) {  // C2-C3: along the list
+  for( ; ; i = f_T[ i ].link , ++n ) {  // C2-C3: along the list
    if( f_T[ i ].key == k ) {
     f_T[ i ].value = v;
+    f_probes.set( n );
     ADS_POST( lookup( k ).has_value() );
     return;
     }
@@ -72,6 +75,7 @@ void CoalescedHashTable< K , V , H >::insert( const K & k , const V & v )
  f_T[ i ].value = v;
  f_T[ i ].link = -1;
  ++f_size;
+ f_probes.set( n );
  ADS_POST( lookup( k ).has_value() );
  ADS_AUDIT( listed() );
  }
@@ -85,7 +89,7 @@ std::size_t CoalescedHashTable< K , V , H >::size( void ) const
 template< class K , class V , class H >
 std::size_t CoalescedHashTable< K , V , H >::probes( void ) const
 {
- return( f_probes );
+ return( f_probes.get() );
  }
 
 template< class K , class V , class H >
@@ -130,15 +134,19 @@ std::size_t BrentHashTable< K , V , H >::at( const K & k ,
 template< class K , class V , class H >
 std::optional< V > BrentHashTable< K , V , H >::lookup( const K & k ) const
 {
- f_probes = 0;
- for( std::size_t i = 0 ; i < f_T.size() ; ++i ) {
-  const auto & s = f_T[ at( k , i ) ];
-  ++f_probes;
-  if( ! s )
+ const std::size_t m = f_T.size();
+ for( std::size_t i = 0 ; i < m ; ++i ) {  // the count stored once
+  const auto & s = f_T[ at( k , i ) ];     // [see probes()]
+  if( ! s ) {
+   f_probes.set( i + 1 );
    return( std::nullopt );
-  if( s->first == k )
+   }
+  if( s->first == k ) {
+   f_probes.set( i + 1 );
    return( s->second );
+   }
   }
+ f_probes.set( m );
  return( std::nullopt );
  }
 
@@ -192,7 +200,7 @@ std::size_t BrentHashTable< K , V , H >::size( void ) const
 template< class K , class V , class H >
 std::size_t BrentHashTable< K , V , H >::probes( void ) const
 {
- return( f_probes );
+ return( f_probes.get() );
  }
 
 /*--------------------------------------------------------------------------*/

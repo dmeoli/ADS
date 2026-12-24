@@ -168,7 +168,7 @@ template< class K , class V , Chain C , class H >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 std::size_t ChainedHashTable< K , V , C , H >::probes( void ) const
 {
- return( f_probes );
+ return( f_probes.get() );
  }
 
 template< class K , class V , Chain C , class H >
@@ -204,15 +204,16 @@ template< class K , class V , Chain C , class H >
 typename ChainedHashTable< K , V , C , H >::Pos
 ChainedHashTable< K , V , C , H >::find( const Bucket & L , const K & k ) const
 {
- f_probes = 1;
+ std::size_t n = 1;  // the cells examined, stored once [see probes()]
  auto p = L.head();
- for( ; ! L.finished( p ) ; p = L.next( p ) , ++f_probes ) {
+ for( ; ! L.finished( p ) ; p = L.next( p ) , ++n ) {
   if( L.read( p ).first == k )
    break;
   if constexpr( C == Chain::SORTED )
    if( k < L.read( p ).first )
     break;
   }
+ f_probes.set( n );
  return( p );
  }
 

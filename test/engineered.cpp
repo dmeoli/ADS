@@ -36,7 +36,9 @@
 #include "ADS/concurrent/SPSCQueue.h"
 #include "ADS/concurrent/SingleWriterFlatTable.h"
 #include "ADS/ADT.h"
+#include "ADS/dictionary/ChainedHashTable.h"
 #include "ADS/dictionary/FlatHashTable.h"
+#include "ADS/dictionary/KnuthHashing.h"
 #include "ADS/dictionary/OpenHashTable.h"
 #include "ADS/dictionary/PointerTable.h"
 #include "ADS/dictionary/RandomHashing.h"
@@ -66,6 +68,7 @@
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -1038,6 +1041,74 @@ ADS_TEST( "open-hash-readers" )
   w.join();
  CHECK( wrong == std::vector< int >( 4 , 0 ) );
  CHECK( C.probes() >= 1 );
+ }
+
+// the const lookups of the chained tables (FRONT and SORTED) and of the
+// tables of Knuth from 4 threads at once on 1000 keys: they write probes(),
+// a relaxed atomic, which must not race (a test for ThreadSanitizer)
+ADS_TEST( "textbook-hash-readers" )
+{
+ const long n = 1000 , rounds = test::scaled< long >( 250 , 10 );
+ ChainedHashTable< long , long > A( 64 );
+ ChainedHashTable< long , long , Chain::SORTED > B( 64 );
+ CoalescedHashTable< long , long > Co( 2000 , 300 );
+ BrentHashTable< long , long > Br( 2003 );
+ for( long k = 0 ; k < n ; ++k ) {
+  A.insert( 2 * k , k );
+  B.insert( 2 * k , k );
+  Co.insert( 2 * k , k );
+  Br.insert( 2 * k , k );
+  }
+ auto readers = [ & ]( const auto & T ) {
+  std::vector< int > wrong( 4 , 0 );
+  std::vector< std::thread > W;
+  for( int t = 0 ; t < 4 ; ++t )
+   W.emplace_back( [ & , t ]( void ) {
+    for( long r = 0 ; r < rounds ; ++r )
+     for( long k = 0 ; k < 2 * n ; ++k ) {
+      const auto v = T.lookup( k );
+      if( ( v.has_value() != ( k % 2 == 0 ) ) || ( v && ( *v != k / 2 ) ) )
+       ++wrong[ t ];
+      }
+    } );
+  for( auto & w : W )
+   w.join();
+  CHECK( wrong == std::vector< int >( 4 , 0 ) );
+  CHECK( T.lookup( 0 ) && ( T.probes() >= 1 ) );
+  };
+ readers( std::as_const( A ) );
+ readers( std::as_const( B ) );
+ readers( std::as_const( Co ) );
+ readers( std::as_const( Br ) );
+ }
+
+// a fresh OpenHashTable with the pseudo-random inspection searched by 4
+// threads before its first insertion, then filled and searched again
+// after its restructurings: the permutation of the inspection is drawn
+// when the table takes its size, never by a const search (a test for
+// ThreadSanitizer)
+ADS_TEST( "open-hash-random-readers" )
+{
+ OpenHashTable< long , long > T( 1024 , Probing::pseudo_random() , true );
+ const auto & C = T;
+ auto readers = [ & ]( long n ) {
+  std::vector< int > wrong( 4 , 0 );
+  std::vector< std::thread > W;
+  for( int t = 0 ; t < 4 ; ++t )
+   W.emplace_back( [ & , t ]( void ) {
+    for( long k = 0 ; k < 2 * n + 100 ; ++k )
+     if( C.contains( k ) != ( ( k < 2 * n ) && ( k % 2 == 0 ) ) )
+      ++wrong[ t ];
+    } );
+  for( auto & w : W )
+   w.join();
+  CHECK( wrong == std::vector< int >( 4 , 0 ) );
+  };
+ readers( 0 );
+ for( long k = 0 ; k < 3000 ; ++k )  // restructured twice on the way
+  T.insert( 2 * k , k );
+ CHECK( T.restructures() >= 1 );
+ readers( 3000 );
  }
 
 

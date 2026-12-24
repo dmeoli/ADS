@@ -15,6 +15,11 @@
  * accesses \f$ 1 + \alpha \f$ cells on average and a successful one
  * \f$ 1 + \alpha / 2 \f$; `probes()` gives the cells that the last
  * operation examined, the nil that ends an unsuccessful search included.
+ * Several threads may search a table that no one changes at once, as with
+ * the const members of `std`, since the count of `probes()` is a relaxed
+ * atomic and then gives the cells of one of them (since 0.2.0); but with
+ * `Chain::MOVE_TO_FRONT` `lookup()` relinks its list, so that it is a
+ * write and needs the table to itself.
  * The table may restructure itself (section 7.4), doubling \f$ m \f$ when
  * \f$ \alpha > 2 \f$ and halving it, down to the initial size, when
  * \f$ \alpha < 1 / 2 \f$: the two thresholds are 4 times apart, so that
@@ -91,7 +96,7 @@ namespace ADS
 /// how a `ChainedHashTable` keeps its lists
 enum class Chain {
  FRONT ,          ///< a new key at the head, nothing moves
- MOVE_TO_FRONT ,  ///< also the key found by `lookup()` goes to the head
+ MOVE_TO_FRONT ,  ///< `lookup()` too brings its key to the head, a write
  SORTED          ///< the keys of a list in increasing order
  };
 
@@ -347,16 +352,16 @@ class ChainedHashTable
  /// every pair moved to a table of \f$ m \f$ lists
  void rebuild( std::size_t m );
 
- mutable std::vector< Bucket > f_T;  ///< the lists
- std::size_t f_m0;                   ///< the initial size
- bool f_restructure;                 ///< whether it restructures
- double f_grow = 2;                  ///< the load that doubles it
- double f_shrink = 0.5;              ///< the load that halves it
- H f_h;                              ///< the hash of the keys
- std::size_t f_size = 0;             ///< the number of keys
- mutable std::size_t f_probes = 0;   ///< see `probes()`
- std::size_t f_rebuilds = 0;         ///< see `restructures()`
- std::size_t f_moved = 0;            ///< see `moved()`
+ mutable std::vector< Bucket > f_T;    ///< the lists
+ std::size_t f_m0;                     ///< the initial size
+ bool f_restructure;                   ///< whether it restructures
+ double f_grow = 2;                    ///< the load that doubles it
+ double f_shrink = 0.5;                ///< the load that halves it
+ H f_h;                                ///< the hash of the keys
+ std::size_t f_size = 0;               ///< the number of keys
+ mutable detail::ProbeCount f_probes;  ///< see `probes()`
+ std::size_t f_rebuilds = 0;           ///< see `restructures()`
+ std::size_t f_moved = 0;              ///< see `moved()`
 
  };  // end( class ChainedHashTable )
 

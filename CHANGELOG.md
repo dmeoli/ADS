@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Probing::prepare( m )`, which draws the permutation of the pseudo-random
+  inspection for the size $m$ ahead of the searches, called by
+  `OpenHashTable` when it takes a size. Section 7.5 of the manual describes
+  it
 - the witness of the calls of `run()` on every executor, at the level 3 of
   the contracts: each call waits before its body until all have begun, and
   after `ADS_RUN_WITNESS_MS` milliseconds (10000 by default) the run makes
@@ -2021,6 +2025,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the const lookups of `ChainedHashTable`, `CoalescedHashTable` and
+  `BrentHashTable` from several threads at once no longer race: the count of
+  `probes()` is a relaxed atomic stored once per search, as in
+  `OpenHashTable`, whose pseudo-random inspection no longer draws its
+  permutation inside a const search; `Chain::MOVE_TO_FRONT` is documented as
+  making `lookup()` a write. Sections 7.4 and 7.5 of the manual say so, the
+  tests `engineered.textbook-hash-readers` and
+  `engineered.open-hash-random-readers` check it under ThreadSanitizer
 - `Treap` and `TreapList` insert, remove, split, join, check and free their
   nodes with no recursion on the depth, by a path on a small vector and by
   rotations, so that a path of $10^6$ nodes (which a seed known to an
