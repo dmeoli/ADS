@@ -1,5 +1,5 @@
 # ADS is header-only: only its headers, its CMake package and its ads.pc
-# are installed
+# are installed, on the Highway of the port highway
 set(VCPKG_BUILD_TYPE release)
 
 vcpkg_download_distfile(ARCHIVE
@@ -17,7 +17,7 @@ vcpkg_cmake_configure(
         -DADS_WITH_GMP=OFF
         -DADS_WITH_BLAS=OFF
         -DADS_WITH_BOOST=OFF
-        -DADS_WITH_HIGHWAY=OFF
+        -DADS_WITH_HIGHWAY=ON
         -DADS_WITH_LEMON=OFF
         -DADS_WITH_MPI=OFF
         -DADS_WITH_STDPAR=OFF

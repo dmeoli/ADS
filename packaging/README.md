@@ -7,10 +7,11 @@ them at each release and a small project that uses the installed library
 All the recipes take the same source, the tarball `ADS-X.Y.Z.tar.gz` that the
 workflow `release.yml` attaches to the GitHub release of the tag `vX.Y.Z`
 together with its sha256 (cf. the section on the release below). Since the
-library is header-only, the packages do not depend on the architecture; each
-of them installs the headers under `include/ADS`, the CMake package `ADS`
-(target `ADS::ADS`) under `share/cmake/ADS` and the pkg-config file `ads.pc`
-under `share/pkgconfig`.
+library is header-only, the packages do not depend on the architecture, but
+each depends on Google Highway (the package of its channel), which a build of
+ADS by CMake requires; each of them installs the headers under `include/ADS`,
+the CMake package `ADS` (target `ADS::ADS`) under `share/cmake/ADS` and the
+pkg-config file `ads.pc` under `share/pkgconfig`.
 
 | Channel        | Files                         | Name                |
 |----------------|-------------------------------|---------------------|

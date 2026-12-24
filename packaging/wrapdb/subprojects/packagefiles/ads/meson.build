@@ -7,11 +7,16 @@ project(
   default_options: ['cpp_std=c++20'],
 )
 
-# header-only: the include directory and the threads of the concurrent
-# structures
+# header-only: the include directory, the threads of the concurrent
+# structures and Highway, required [see Simd.h, Prefetch.h, Wide.h]
 ads_dep = declare_dependency(
   include_directories: include_directories('include'),
-  dependencies: dependency('threads'),
+  compile_args: '-DADS_WITH_HIGHWAY',
+  dependencies: [
+    dependency('threads'),
+    dependency('libhwy-contrib'),
+    dependency('libhwy'),
+  ],
 )
 meson.override_dependency('ads', ads_dep)
 

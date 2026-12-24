@@ -2,7 +2,9 @@
 #                                BUILD.bazel                                  #
 #                                                                             #
 # The library of headers, @ads//:ads, with include/ on the path of the        #
-# includes and the threads of the concurrent structures. The copts in C++20   #
+# includes, the threads of the concurrent structures and Google Highway, the  #
+# required dependency of the vector kernels, of the prefetch and of the       #
+# product of two words [see Simd.h, Prefetch.h, Wide.h]. The copts in C++20   #
 # hold for the library alone, as Bazel does not pass them on: a target using  #
 # it compiles in C++20 by its own copts or by --cxxopt=-std=c++20 (or         #
 # /std:c++20 with MSVC) [see packaging/test/BUILD.bazel].                     #
@@ -21,6 +23,7 @@ cc_library(
         "@rules_cc//cc/compiler:msvc-cl": ["/std:c++20"],
         "//conditions:default": ["-std=c++20"],
     }),
+    defines = ["ADS_WITH_HIGHWAY"],
     includes = ["include"],
     linkopts = select({
         "@platforms//os:windows": [],
@@ -28,6 +31,10 @@ cc_library(
     }),
     textual_hdrs = glob(["include/ADS/**/*.tpp"]),
     visibility = ["//visibility:public"],
+    deps = [
+        "@highway//:hwy",
+        "@highway//hwy/contrib/sort:vqsort",
+    ],
 )
 
 ###############################################################################

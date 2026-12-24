@@ -9,12 +9,13 @@ package("ads")
     add_versions("0.1.0", "3a95aa39198f4ef81d891cdee34e4310d6d9c0ea7e752e58a12a522c9ac43b87")
 
     add_deps("cmake")
+    add_deps("highway")
 
     on_install(function (package)
         import("package.tools.cmake").install(package,
             {"-DADS_BUILD_TESTS=OFF", "-DADS_WITH_GMP=OFF",
              "-DADS_WITH_BLAS=OFF", "-DADS_WITH_BOOST=OFF",
-             "-DADS_WITH_HIGHWAY=OFF",
+             "-DADS_WITH_HIGHWAY=ON",
              "-DADS_WITH_LEMON=OFF",
              "-DADS_WITH_MPI=OFF", "-DADS_WITH_STDPAR=OFF",
              "-DADS_WITH_STDEXEC=OFF", "-DADS_WITH_TASKFLOW=OFF",

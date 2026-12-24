@@ -305,33 +305,55 @@ if (ADS_WITH_LIBSAIS)
 endif ()
 message(STATUS "ADS: libsais ${ADS_USE_LIBSAIS}")
 
-# The vector kernels on Google Highway [see Simd.h] and the prefetch [see
-# Prefetch.h]: AUTO, the default, turns them on when a program that
-# dispatches a kernel at run time and calls the sort of Highway compiles
-# and links, ON requires it, OFF leaves the scalar code of ADS and a
-# prefetch that does nothing. Highway chooses the instructions of the
-# processor when the program runs, so that no flag of the compiler is
-# needed.
-set(ADS_WITH_HIGHWAY AUTO CACHE STRING
-    "the vector kernels on Google Highway: AUTO (if found), ON or OFF")
-set_property(CACHE ADS_WITH_HIGHWAY PROPERTY STRINGS AUTO ON OFF)
+# The vector kernels on Google Highway [see Simd.h], the prefetch [see
+# Prefetch.h] and the product of two words [see Wide.h]: Highway is
+# required, i.e., ON and AUTO (the same) take the Highway installed when a
+# program that dispatches a kernel at run time and calls the sort of
+# Highway compiles and links with it, and otherwise fetch the release
+# ADS_HWY_VERSION and build it with ADS, installed beside it; OFF, for the
+# builds that cannot have it (and the jobs that test the scalar code),
+# leaves the scalar code of ADS and a prefetch that does nothing. Highway
+# chooses the instructions of the processor when the program runs, so that
+# no flag of the compiler is needed.
+set(ADS_WITH_HIGHWAY ON CACHE STRING
+    "the vector kernels on Google Highway: ON (found or fetched) or OFF")
+set_property(CACHE ADS_WITH_HIGHWAY PROPERTY STRINGS ON AUTO OFF)
 string(TOUPPER "${ADS_WITH_HIGHWAY}" ADS_HWY_MODE)
 set(ADS_USE_HIGHWAY OFF)
 if (ADS_HWY_MODE STREQUAL "AUTO" OR ADS_WITH_HIGHWAY)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ADSHighway.cmake)
     if (ADS_HWY_FOUND)
-        set(ADS_USE_HIGHWAY ON)
-    elseif (NOT ADS_HWY_MODE STREQUAL "AUTO")
-        message(FATAL_ERROR "ADS_WITH_HIGHWAY is ON, but Highway was not "
-                "found: install it (libhwy-dev, highway-devel, highway) or "
-                "set HWY_INCLUDE_DIR, HWY_LIBRARY and HWY_CONTRIB_LIBRARY")
+        get_filename_component(ADS_HWY_LIBDIR "${HWY_LIBRARY}" DIRECTORY)
+        set(ADS_HWY_HINTS "${HWY_INCLUDE_DIR};${ADS_HWY_LIBDIR}")
+    else ()
+        set(ADS_HWY_VERSION 1.4.0)
+        message(STATUS "ADS: Highway not found, fetching ${ADS_HWY_VERSION}")
+        include(FetchContent)
+        include(GNUInstallDirs)
+        set(HWY_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+        set(HWY_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
+        set(HWY_ENABLE_CONTRIB ON CACHE BOOL "" FORCE)
+        set(HWY_ENABLE_INSTALL ON CACHE BOOL "" FORCE)
+        set(ADS_HWY_URL https://github.com/google/highway/archive/refs/tags)
+        set(ADS_HWY_SHA256
+            e72241ac9524bb653ae52ced768b508045d4438726a303f10181a38f764a453c)
+        FetchContent_Declare(hwy
+                URL ${ADS_HWY_URL}/${ADS_HWY_VERSION}.tar.gz
+                URL_HASH SHA256=${ADS_HWY_SHA256})
+        FetchContent_MakeAvailable(hwy)
+        if (NOT TARGET ADS::Highway)
+            add_library(ADS::Highway INTERFACE IMPORTED GLOBAL)
+            set_target_properties(ADS::Highway PROPERTIES
+                    INTERFACE_LINK_LIBRARIES "hwy_contrib;hwy")
+        endif ()
+        # the installed ADS finds the Highway installed beside it
+        set(ADS_HWY_HINTS
+            "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_INCLUDEDIR}"
+            "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}")
     endif ()
-endif ()
-if (ADS_USE_HIGHWAY)
+    set(ADS_USE_HIGHWAY ON)
     target_compile_definitions(ADS INTERFACE ADS_WITH_HIGHWAY)
     target_link_libraries(ADS INTERFACE ADS::Highway)
-    get_filename_component(ADS_HWY_LIBDIR "${HWY_LIBRARY}" DIRECTORY)
-    set(ADS_HWY_HINTS "${HWY_INCLUDE_DIR};${ADS_HWY_LIBDIR}")
 endif ()
 message(STATUS "ADS: Highway ${ADS_USE_HIGHWAY}")
 
@@ -629,11 +651,11 @@ if (ADS_BENCHMARKS)
     find_library(HYPERSCAN_LIB hs)
     foreach (b sort dictionaries priority sequences memory bignum hashing
                search suffix edit numeric queues concurrent geometry matrix
-               sparse external graphs combinatorial backtrack ordered arrays
-               sets tries allocators positions assembly fingerprints multi lce
-               parallel joins dynamic greedy learned stringdicts flows
-               assignment runtime bestfirst hashattack ssets ods
-               modifications reopt rankerror)
+               sparse succinct compression external graphs combinatorial
+               backtrack ordered arrays sets tries allocators positions
+               assembly fingerprints multi lce parallel joins dynamic greedy
+               learned stringdicts flows assignment runtime bestfirst
+               hashattack ssets ods modifications reopt rankerror)
         add_executable(bench-${b} bench/${b}.cpp)
         target_link_libraries(bench-${b} PRIVATE ADS::ADS)
         # the code of ADS, which the benchmarks compare with Boost and with
@@ -665,6 +687,44 @@ if (ADS_BENCHMARKS)
     if (ADS_USE_LEMON)
         target_link_libraries(bench-reopt PRIVATE ADS::LEMON)
         target_link_libraries(bench-modifications PRIVATE ADS::LEMON)
+    endif ()
+    # the competitors of succinct and compression installed under the
+    # prefix ADS_BENCH_OPT (OPT of the makefile): its headers, each library
+    # whose static archive is there, and the headers of the r-index of
+    # Prezza, of ALP and of FastLanes where they are; the bit vectors of
+    # pasta from the sources of bit_vector, utils and tlx cloned in
+    # ADS_PASTA (PASTA of the makefile), before those of ADS_BENCH_OPT
+    set(ADS_BENCH_OPT "" CACHE PATH
+        "the prefix of the competitors of succinct and compression")
+    set(ADS_PASTA "" CACHE PATH "the sources of the bit vectors of pasta")
+    if (ADS_PASTA)
+        target_include_directories(bench-succinct SYSTEM PRIVATE
+                ${ADS_PASTA}/bit_vector/include ${ADS_PASTA}/utils/include
+                ${ADS_PASTA}/tlx)
+    endif ()
+    if (ADS_BENCH_OPT)
+        foreach (b succinct compression)
+            target_include_directories(bench-${b} SYSTEM PRIVATE
+                                       ${ADS_BENCH_OPT}/include)
+        endforeach ()
+        foreach (d src/r-index/internal include/alp-cwida
+                   include/alp-cwida/competitors include/fastlanes-cwida)
+            if (EXISTS ${ADS_BENCH_OPT}/${d})
+                target_include_directories(bench-compression SYSTEM PRIVATE
+                                           ${ADS_BENCH_OPT}/${d})
+            endif ()
+        endforeach ()
+        set(ADS_BENCH_OPT_LIBS_succinct succinct)
+        set(ADS_BENCH_OPT_LIBS_compression fse streamvbyte lz4 sais FastPFOR
+            divsufsort divsufsort64 fsst fastlanes-cwida alp-cwida zstd)
+        foreach (b succinct compression)
+            foreach (l IN LISTS ADS_BENCH_OPT_LIBS_${b})
+                if (EXISTS ${ADS_BENCH_OPT}/lib/lib${l}.a)
+                    target_link_libraries(bench-${b} PRIVATE
+                                          ${ADS_BENCH_OPT}/lib/lib${l}.a)
+                endif ()
+            endforeach ()
+        endforeach ()
     endif ()
     # the Blossom V of Kolmogorov in the perfect matchings of graphs, from
     # the directory of its sources BLOSSOM5_DIR, under its licence for
