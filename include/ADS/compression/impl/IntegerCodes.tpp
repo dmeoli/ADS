@@ -349,9 +349,11 @@ inline std::uint64_t decodeVByte( const std::vector< std::uint8_t > & in ,
  for( ; ; ) {
   ADS_REQUIRE_INPUT( p < in.size() , "a variable-byte code past the end" );
   const std::uint8_t b = in[ p++ ];
-  x = ( x << 7 ) | ( b & 0x7F );
   if( b < 0x80 )
-   return( x );  // a stopper
+   return( ( x << 7 ) | b );  // a stopper
+  // the group of a continuation, its bit 7 taken off by a difference, not
+  // by a mask, so that the shift, the sum and the difference fold together
+  x = ( x << 7 ) + b - 0x80;
   }
  }
 
