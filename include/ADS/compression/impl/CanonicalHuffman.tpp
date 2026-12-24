@@ -127,11 +127,12 @@ C CanonicalHuffman< C >::decode( PackedBitReader & r ) const
  std::uint64_t v = std::uint64_t( r.get() );
  int l = 1;
  while( v < f_fc[ l ] ) {  // a prefix of a longer code
-  ADS_PRE( l < f_max );
+  ADS_REQUIRE_INPUT( l < f_max , "a code of no symbol of Huffman" );
   v = 2 * v + std::uint64_t( r.get() );
   ++l;
   }
- ADS_PRE( v - f_fc[ l ] < f_symb[ l ].size() );
+ ADS_REQUIRE_INPUT( v - f_fc[ l ] < f_symb[ l ].size() ,
+		    "a code of no symbol of Huffman" );
  return( f_symb[ l ][ v - f_fc[ l ] ] );
  }
 
@@ -145,7 +146,7 @@ CanonicalHuffman< C >::decode( const std::vector< std::uint8_t > & bits ,
  text.reserve( n );
  for( std::size_t i = 0 ; i < n ; ++i )
   text.push_back( decode( r ) );
- ADS_PRE( r.position() <= r.size() );  // no bit past the end
+ ADS_REQUIRE_INPUT( r.position() <= r.size() , "a bit past the end" );
  return( text );
  }
 

@@ -103,14 +103,15 @@ inline bool BitReader::atEnd( void ) const
 
 inline bool BitReader::readBit( void )
 {
- ADS_PRE( ! atEnd() );
+ ADS_REQUIRE_INPUT( ! atEnd() , "a bit past the end" );
  return( ( *f_b )[ f_p++ ] );
  }
 
 inline Word BitReader::read( int len )
 {
  ADS_PRE( ( len >= 0 ) && ( len <= 64 ) );
- ADS_PRE( f_p + std::size_t( len ) <= f_b->size() );
+ ADS_REQUIRE_INPUT( std::size_t( len ) <= f_b->size() - f_p ,
+		    "a field past the end" );
  const Word v = f_b->get( f_p , len );
  f_p += std::size_t( len );
  return( v );
@@ -125,7 +126,7 @@ inline std::uint64_t BitReader::readUnary( void )
 {
  std::uint64_t q = 0;
  for( ; ; ) {
-  ADS_PRE( ! atEnd() );
+  ADS_REQUIRE_INPUT( ! atEnd() , "a unary code past the end" );
   const std::size_t left = f_b->size() - f_p;
   const int len = left < 64 ? int( left ) : 64;
   const Word w = f_b->get( f_p , len );

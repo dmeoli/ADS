@@ -2083,7 +2083,12 @@ in breadth from the set $S$ on such a grid, with its distances in a vector
 indexed by the names. Finally, `readGridMap( in )` reads a map in the format of
 the benchmarks (the lines `type octile`, `height`, `width` and `map`, then one
 character per cell, of which the dot, `G` and `S` are free cells of cost 1 and
-the others blocked). The costs of the cells may change afterwards by `setCost(
+the others blocked); a file of another form (a key missing, repeated or out of
+order, a row of another width, fewer rows) throws `malformed_input` at every
+level of the contracts (since 0.2.0,
+[section 1.7.1](01-introduction.md#sec-1-7-1)), and the costs are read a row
+at a time, so that the header of a large map on a short file takes no more
+memory than the file. The costs of the cells may change afterwards by `setCost(
 u , c )`, whose events go to the observers of the subject policy `Policy`, the
 third parameter of the class (`NoObservers` by default); we describe it in
 [§14.13.3](14-graph.md#sec-14-13-3), together with `forEachAffected()`.

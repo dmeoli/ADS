@@ -237,10 +237,12 @@ void decodeDelta( std::span< const std::uint8_t > in , std::size_t & at ,
 		  T * v )
 {
  constexpr std::size_t L = kL< T >;
- ADS_PRE( at < in.size() );
+ ADS_REQUIRE_INPUT( at < in.size() , "a vector of FastLanes DELTA" );
  const unsigned b = in[ at ];
- ADS_PRE( ( b <= kW< T > ) &&
-	  ( at + 1 + L * sizeof( T ) + 128 * std::size_t( b ) <= in.size() ) );
+ ADS_REQUIRE_INPUT( ( b <= kW< T > ) &&
+		      ( at + 1 + L * sizeof( T ) + 128 * std::size_t( b ) <=
+			in.size() ) ,
+		    "a vector of FastLanes DELTA" );
  alignas( 64 ) T base[ L ] , t[ kVector ];
  const std::uint8_t * p = in.data() + at + 1;
  for( std::size_t l = 0 ; l < L ; ++l , p += sizeof( T ) )
@@ -351,10 +353,12 @@ void fastLanesDecode( std::span< const std::uint8_t > code ,
   // the last vector, if not full, into a buffer of its own
   T * const v = a + kVector <= n ? out.data() + a : buf;
   if( s == FastLanesScheme::FOR ) {
-   ADS_PRE( at < code.size() );
+   ADS_REQUIRE_INPUT( at < code.size() , "a vector of FastLanes FOR" );
    const unsigned b = code[ at ];
-   ADS_PRE( ( b <= kW< T > ) &&
-	    ( at + 1 + sizeof( T ) + 128 * std::size_t( b ) <= code.size() ) );
+   ADS_REQUIRE_INPUT( ( b <= kW< T > ) &&
+			( at + 1 + sizeof( T ) + 128 * std::size_t( b ) <=
+			  code.size() ) ,
+		      "a vector of FastLanes FOR" );
    const T base = detail::loadLE< T >( code.data() + at + 1 );
    kUnpack< T >[ b ]( code.data() + at + 1 + sizeof( T ) , v , base );
    at += 1 + sizeof( T ) + 128 * std::size_t( b );
@@ -362,17 +366,21 @@ void fastLanesDecode( std::span< const std::uint8_t > code ,
   else if( s == FastLanesScheme::DELTA )
    decodeDelta< T >( code , at , v );
   else {
-   ADS_PRE( at + 2 <= code.size() );
+   ADS_REQUIRE_INPUT( at + 2 <= code.size() , "a vector of FastLanes RLE" );
    const std::size_t runs =
      detail::loadLE< std::uint16_t >( code.data() + at );
-   ADS_PRE( ( runs >= 1 ) && ( runs <= kVector ) &&
-	    ( at + 2 + runs * sizeof( T ) <= code.size() ) );
+   ADS_REQUIRE_INPUT( ( runs >= 1 ) && ( runs <= kVector ) &&
+			( at + 2 + runs * sizeof( T ) <= code.size() ) ,
+		      "the runs of FastLanes RLE" );
    const std::uint8_t * const vals = code.data() + at + 2;
    at += 2 + runs * sizeof( T );
    alignas( 64 ) std::uint16_t run[ kVector ];
    decodeDelta< std::uint16_t >( code , at , run );
-   ADS_PRE( std::all_of( run , run + kVector ,
-			 [ & ]( std::uint16_t j ) { return( j < runs ); } ) );
+   // the runs below runs, by their largest one, a pass with no branch
+   std::uint16_t top = 0;
+   for( std::size_t i = 0 ; i < kVector ; ++i )
+    top = std::max( top , run[ i ] );
+   ADS_REQUIRE_INPUT( top < runs , "a run of FastLanes RLE" );
    for( std::size_t i = 0 ; i < kVector ; ++i )
     v[ i ] = detail::loadLE< T >( vals + sizeof( T ) * run[ i ] );
    }

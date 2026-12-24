@@ -215,12 +215,15 @@ inline void binaryUnpack( std::span< const std::uint8_t > in ,
  const std::uint8_t * width = nullptr;
  for( std::size_t k = 0 ; k < blocks ; ++k ) {
   if( k % kGroup == 0 ) {
-   ADS_PRE( at + kGroup <= in.size() );
+   ADS_REQUIRE_INPUT( at + kGroup <= in.size() ,
+		      "the widths of a binary packing" );
    width = in.data() + at;
    at += kGroup;
    }
   const int b = width[ k % kGroup ];
-  ADS_PRE( ( b <= 32 ) && ( at + 16 * std::size_t( b ) <= in.size() ) );
+  ADS_REQUIRE_INPUT( ( b <= 32 ) &&
+		       ( at + 16 * std::size_t( b ) <= in.size() ) ,
+		     "a block of a binary packing" );
   // the last block, if not full, into a buffer of its own
   const bool full = ( k + 1 ) * kBlock <= n;
   unpackBlock( in.data() + at , full ? out.data() + k * kBlock : last , b ,
@@ -314,22 +317,26 @@ patchedUnpack( std::span< const std::uint8_t > in , std::size_t n ,
  using namespace detail::bp;
  const std::size_t blocks = ( n + kBlock - 1 ) / kBlock;
  std::vector< std::uint32_t > out( blocks * kBlock );
- ADS_PRE( in.size() >= 8 );
+ ADS_REQUIRE_INPUT( in.size() >= 8 , "the end of a patched packing" );
  const std::size_t end = in.size() - 8;  // the 8 bytes of 0 after
  std::size_t at = 0;
  for( std::size_t k = 0 ; k < blocks ; ++k ) {
-  ADS_PRE( at + 2 <= end );
+  ADS_REQUIRE_INPUT( at + 2 <= end , "a block of a patched packing" );
   const int b = in[ at ] , c = in[ at + 1 ];
   at += 2;
   int beta = b;
   if( c > 0 ) {
-   ADS_PRE( at < end );
+   ADS_REQUIRE_INPUT( at < end , "a block of a patched packing" );
    beta = in[ at++ ];
    }
+  ADS_REQUIRE_INPUT( ( b <= beta ) && ( beta <= 32 ) &&
+		       ( c <= int( kBlock ) ) ,
+		     "the widths of a patched packing" );
   const std::size_t hb =
     ( std::size_t( c ) * std::size_t( beta - b ) + 7 ) / 8;
-  ADS_PRE( ( b <= beta ) && ( beta <= 32 ) && ( c <= int( kBlock ) ) &&
-	   ( at + 16 * std::size_t( b ) + std::size_t( c ) + hb <= end ) );
+  ADS_REQUIRE_INPUT( at + 16 * std::size_t( b ) + std::size_t( c ) + hb <=
+		       end ,
+		     "a block of a patched packing" );
   std::uint32_t * o = out.data() + k * kBlock;
   unpackBlock( in.data() + at , o , b , false , nullptr );
   at += 16 * std::size_t( b );
@@ -340,6 +347,8 @@ patchedUnpack( std::span< const std::uint8_t > in , std::size_t n ,
   const int w = beta - b;
   const std::uint64_t mask = ( std::uint64_t( 1 ) << w ) - 1;
   for( int e = 0 ; e < c ; ++e ) {
+   ADS_REQUIRE_INPUT( pos[ e ] < kBlock ,
+		      "an exception of a patched packing" );
    const std::size_t bit = std::size_t( e ) * std::size_t( w );
    std::uint64_t h;
    std::memcpy( &h , high + bit / 8 , 8 );

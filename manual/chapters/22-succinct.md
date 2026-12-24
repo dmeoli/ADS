@@ -226,7 +226,9 @@ bits keeps at most $\lfloor m / 64 \rfloor + 10$ words, i.e., $m + O( 512
 size at 0. (ii) `get( i , len )`, $len \le 64$, reads at most two words,
 and `push_back()` and `append()` take $O( 1 )$ amortized time. (iii)
 `readUnary()` reads $q$ zeros and the 1 in at most $\lfloor q / 64
-\rfloor + 1$ steps of one word each.*
+\rfloor + 1$ steps of one word each, and on $q$ zeros with no 1 after them
+throws `malformed_input` after as many steps (since 0.2.0; before, a step
+at the end read 0 bits and the loop never ended).*
 
 *Proof.* (i) The constructor of $m$ bits takes $\lfloor ( \lfloor m / 64
 \rfloor + 9 ) / 8 \rfloor 8 \le \lfloor m / 64 \rfloor + 9$ words, i.e.,
@@ -927,7 +929,13 @@ to $2^{128}$ (`WideEliasFano`). Only the arithmetic of the items depends on
 two words by one (`wideDivide()`, [§1.6](01-introduction.md#sec-1-6)), and the
 bucket of an item is its shift by $\ell$, which fits in a word. The low bits of
 an item (at most 128 of them) take one field of $L$, or two fields, the low
-word first, when $\ell > 64$ ([Figure 22.7](22-succinct.md#fig-22-7)).
+word first, when $\ell > 64$ ([Figure 22.7](22-succinct.md#fig-22-7)). The
+constructors without $u$ take the universe $x_{n-1} + 1$, which does not fit
+in `U` when the last item is the largest value of `U`; they throw
+`malformed_input` then, as every constructor does on an item not below its
+universe, at every level of the contracts (since 0.2.0), where before the
+bits of $H$ were counted from the universe 0 and written past them; a
+sequence of 64 bits that ends at $2^{64} - 1$ takes `WideEliasFano`.
 
 ![Figure 22.7. An item $x$ of `WideEliasFano`, of 128 bits in the words `hi` and `lo`, with $\ell = 70$: its bucket, the 58 bits above the bit 69, sets the 1 at the place $\lfloor x / 2^{70} \rfloor + i$ of $H$ as for 64 bits, and its 70 low bits (violet) take two fields of $L$ (orange), the 64 bits of `lo` and then the 6 low bits of `hi`.](../figures/succinct-wide.svg){#fig-22-7}
 
@@ -1238,7 +1246,10 @@ the fields of 2 bits ([Breyer and Korf 2010](Z-bibliography.md#ref-breyer2010),
 whose tables keep the distances modulo 3, from which the distance of a state is
 recovered along a path to the goal). `TritArray` reads the digit $j = i \bmod
 5$ of the byte $\lfloor i / 5 \rfloor$ from a table of the five digits of each
-of the 243 bytes, 1215 bytes that stay in the cache of the first level. It
+of the 243 bytes, 1215 bytes that stay in the cache of the first level (1280
+since 0.2.0, the rows of the bytes from 243 to 255 holding the digits of their
+values modulo 243, so that a byte that no array holds but a file may is read
+within the table). It
 writes the digit by adding $( v - t_j ) 3^j$ to the byte, which by (22.16)
 changes only that digit.
 
@@ -1257,7 +1268,9 @@ constructor copies the bytes $y$ of `data()` as they are. It refuses them by
 `std::invalid_argument`, and makes no array, unless they are $\lceil n / 5
 \rceil$, each below 243 by (22.16), with the digits of the last byte past the
 value $n - 1$ equal to 0, the invariant of the array (test
-`engineered_search.trit-array-bytes`).
+`engineered_search.trit-array-bytes`). The loader of a file checks the size
+and the last byte alone, in $O( 1 )$ time as [Lemma
+23.16](23-external.md#lem-23-16) requires (since 0.2.0).
 
 <span id="alg-22-13"></span>**Algorithm 22.13.** The parallel construction
 and the write of `PackedArray` and of `TritArray`.

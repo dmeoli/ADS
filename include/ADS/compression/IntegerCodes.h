@@ -182,6 +182,7 @@ inline void encodeUnary( BitWriter & w , std::uint64_t x );
 
 /// the integer \f$ x \ge 1 \f$ whose \f$ U( x ) \f$ is next in \f$ r \f$: one
 /// plus the zeros before the next 1
+/// \throws malformed_input if no 1 is left in \f$ r \f$ (since 0.2.0)
 [[nodiscard]] inline std::uint64_t decodeUnary( BitReader & r );
 
 /// the bits of \f$ U( x ) \f$, i.e., \f$ x \f$
@@ -215,7 +216,8 @@ inline void encodeGamma( BitWriter & w , std::uint64_t x );
 ///     \text{ binary number}
 /// \end{array}}
 /// \f]
-/// \pre the next bits of \f$ r \f$ are a codeword of at most 127 bits
+/// \throws malformed_input if the next bits of \f$ r \f$ are not a
+///         codeword of at most 127 bits (since 0.2.0)
 [[nodiscard]] inline std::uint64_t decodeGamma( BitReader & r );
 
 /// the bits of \f$ \gamma( x ) \f$, \f$ 2 \lfloor \log_2 x \rfloor + 1 \f$
@@ -248,7 +250,8 @@ inline void encodeDelta( BitWriter & w , std::uint64_t x );
 ///     \ \text{the next } L \text{ bits, as a binary number}
 /// \end{array}}
 /// \f]
-/// \pre the next bits of \f$ r \f$ are a codeword
+/// \throws malformed_input if the next bits of \f$ r \f$ are not a
+///         codeword (since 0.2.0)
 [[nodiscard]] inline std::uint64_t decodeDelta( BitReader & r );
 
 /// the bits of \f$ \delta( x ) \f$,
@@ -280,6 +283,8 @@ inline void encodeRice( BitWriter & w , std::uint64_t x , int k );
 /// \f$ q 2^k + r + 1 \f$, \f$ q + 1 \f$ read in unary and \f$ r \f$ in
 /// \f$ k \f$ bits
 /// \pre \f$ 0 \le k < 64 \f$
+/// \throws malformed_input if \f$ r \f$ ends inside the codeword (since
+///         0.2.0)
 [[nodiscard]] inline std::uint64_t decodeRice( BitReader & r , int k );
 
 /// the bits of \f$ R_k( x ) \f$,
@@ -324,6 +329,8 @@ inline void encodeGolomb( BitWriter & w , std::uint64_t x , std::uint64_t b );
 /// \end{array}}
 /// \f]
 /// \pre \f$ 1 \le b \le 2^{63} \f$
+/// \throws malformed_input if \f$ r \f$ ends inside the codeword (since
+///         0.2.0)
 [[nodiscard]] inline std::uint64_t decodeGolomb( BitReader & r ,
 						 std::uint64_t b );
 
@@ -385,6 +392,9 @@ encodePForDelta( const std::vector< std::uint64_t > & x , int b ,
 
 /// the values of the block \f$ p \f$: each slot plus the base, or the next
 /// exception for an escape
+/// \throws malformed_input if the width is not in \f$ [ 1 , 63 ] \f$, the
+///         slots are not whole, or the escapes are not as many as the
+///         exceptions (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint64_t >
 decodePForDelta( const PForDeltaBlock & p );
 
@@ -408,7 +418,8 @@ inline void encodeVByte( std::vector< std::uint8_t > & out , std::uint64_t x );
 
 /// the integer coded from \f$ \mathit{in}[ p ] \f$, \f$ p \f$ moved past it:
 /// the groups of 7 bits gathered up to the byte below \f$ 2^7 \f$
-/// \pre a whole codeword from \f$ \mathit{in}[ p ] \f$
+/// \throws malformed_input if the array ends inside the codeword (since
+///         0.2.0)
 [[nodiscard]] inline std::uint64_t
 decodeVByte( const std::vector< std::uint8_t > & in , std::size_t & p );
 
@@ -462,7 +473,8 @@ inline void encodeDense( std::vector< std::uint32_t > & out , std::uint64_t x ,
 /// 6 & \qquad y \gets y c + ( d - s ) + 1
 /// \end{array}}
 /// \f]
-/// \pre a whole codeword from \f$ \mathit{in}[ p ] \f$
+/// \throws malformed_input if no whole codeword starts at
+///         \f$ \mathit{in}[ p ] \f$ (since 0.2.0)
 [[nodiscard]] inline std::uint64_t
 decodeDense( const std::vector< std::uint32_t > & in , std::size_t & p ,
 	     std::uint32_t s , std::uint32_t c );
@@ -502,6 +514,8 @@ inline void encodeBounded( BitWriter & w , std::uint64_t x , std::uint64_t a ,
 /// the integer in \f$ [ a , b ] \f$ coded next in \f$ r \f$ by
 /// `encodeBounded()`
 /// \pre \f$ a \le b \f$
+/// \throws malformed_input if the value read is above \f$ b \f$, or
+///         \f$ r \f$ ends inside it (since 0.2.0)
 [[nodiscard]] inline std::uint64_t
 decodeBounded( BitReader & r , std::uint64_t a , std::uint64_t b );
 

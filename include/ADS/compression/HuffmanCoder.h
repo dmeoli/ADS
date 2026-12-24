@@ -169,7 +169,10 @@ huffmanCompress( std::span< const std::uint8_t > in );
 ///     \ \text{ the output}
 /// \end{array}}
 /// \f]
-/// \pre `in` is an output of `huffmanCompress()`
+/// \throws malformed_input if `in` is not an output of
+///         `huffmanCompress()`: a header cut, lengths above 11 or
+///         breaking the inequality of Kraft, or streams past the input
+///         (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint8_t >
 huffmanDecompress( std::span< const std::uint8_t > in );
 

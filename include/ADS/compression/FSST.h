@@ -47,10 +47,11 @@
  * one begins.
  *
  * The contracts [see `Contract.h`]: the strings of a range stay alive while
- * a table or a column is built from them, a code to decode ends with no escape
- * left open and gives a code of the table, a table to deserialize has at
- * most 255 symbols of 1 to 8 bytes, and the decoders get room for
- * \f$ 8 \f$ bytes per code. The functions are defined in `FSST.tpp`.
+ * a table or a column is built from them, and the decoders get room for
+ * \f$ 8 \f$ bytes per code. A code to decode that holds a code of no symbol
+ * or ends with an escape left open, and a table to deserialize that has
+ * more than 255 symbols, or one not of 1 to 8 bytes, are malformed inputs,
+ * rejected at every level. The functions are defined in `FSST.tpp`.
  *
  * \see P. Boncz, T. Neumann, V. Leis, FSST: fast random access string
  *      compression, Proceedings of the VLDB Endowment 13(11), 2649-2661,
@@ -194,11 +195,13 @@ class FSSTTable
  /// 6 & \quad \textbf{return}\ j
  /// \end{array}}
  /// \f]
- /// \pre `code` is a code of the table, with no escape at its end
+ /// \pre `out` has room for 8 bytes per code
+ /// \throws malformed_input if `code` holds a code of no symbol of the
+ ///         table, or ends with an escape (since 0.2.0)
  std::size_t decode( std::span< const std::uint8_t > code , char * out ) const;
 
  /// the string of the codes `code`, by `decode()` above
- /// \pre `code` is a code of the table, with no escape at its end
+ /// \throws malformed_input as `decode()` above (since 0.2.0)
  [[nodiscard]] std::string
  decode( std::span< const std::uint8_t > code ) const;
 
@@ -207,7 +210,9 @@ class FSSTTable
  [[nodiscard]] std::vector< std::uint8_t > serialize( void ) const;
 
  /// the table of the bytes of `serialize()`
- /// \pre `bytes` is the serialization of a table
+ /// \throws malformed_input if `bytes` is not the serialization of a
+ ///         table: a count past the bytes, a length out of 1 to 8, or a
+ ///         symbol twice (since 0.2.0)
  [[nodiscard]] static FSSTTable
  deserialize( std::span< const std::uint8_t > bytes );
 

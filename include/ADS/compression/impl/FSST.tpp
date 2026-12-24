@@ -423,6 +423,9 @@ inline std::size_t FSSTTable::decode( std::span< const std::uint8_t > code ,
  const std::size_t m = code.size();
  std::uint8_t * o = reinterpret_cast< std::uint8_t * >( out );
  std::size_t i = 0 , j = 0;
+ // a code of no symbol, which reads a symbol of the table of 0 bytes and
+ // writes none, noted with no branch and rejected at the end
+ bool unknown = false;
  // 4 codes at a time while none of them is an escape
  while( i + 4 <= m ) {
   const std::uint32_t w = detail::loadLE< std::uint32_t >( y + i );
@@ -430,7 +433,7 @@ inline std::size_t FSSTTable::decode( std::span< const std::uint8_t > code ,
    break;
   for( unsigned k = 0 ; k < 4 ; ++k ) {
    const std::uint8_t c = std::uint8_t( w >> ( 8 * k ) );
-   ADS_PRE( c < f_n );
+   unknown |= c >= f_n;
    detail::storeLE< std::uint64_t >( o + j , f_sym[ c ] );
    j += f_len[ c ];
    }
@@ -439,12 +442,12 @@ inline std::size_t FSSTTable::decode( std::span< const std::uint8_t > code ,
  while( i < m ) {
   const std::uint8_t c = y[ i++ ];
   if( c != ESCAPE ) {
-   ADS_PRE( c < f_n );
+   unknown |= c >= f_n;
    detail::storeLE< std::uint64_t >( o + j , f_sym[ c ] );
    j += f_len[ c ];
    }
   else {
-   ADS_PRE( i < m );
+   ADS_REQUIRE_INPUT( i < m , "a final escape of FSST" );
    o[ j++ ] = y[ i++ ];
    }
   // past an escape, 4 codes at a time again
@@ -454,13 +457,14 @@ inline std::size_t FSSTTable::decode( std::span< const std::uint8_t > code ,
     break;
    for( unsigned k = 0 ; k < 4 ; ++k ) {
     const std::uint8_t d = std::uint8_t( w >> ( 8 * k ) );
-    ADS_PRE( d < f_n );
+    unknown |= d >= f_n;
     detail::storeLE< std::uint64_t >( o + j , f_sym[ d ] );
     j += f_len[ d ];
     }
    i += 4;
    }
   }
+ ADS_REQUIRE_INPUT( ! unknown , "a code of no symbol of FSST" );
  return( j );
  }
 
@@ -487,20 +491,23 @@ inline std::vector< std::uint8_t > FSSTTable::serialize( void ) const
 inline FSSTTable
 FSSTTable::deserialize( std::span< const std::uint8_t > bytes )
 {
- ADS_PRE( ! bytes.empty() );
+ ADS_REQUIRE_INPUT( ! bytes.empty() , "the table of FSST" );
  const std::size_t n = bytes[ 0 ];
- ADS_PRE( ( n <= 255 ) && ( bytes.size() >= 1 + n ) );
+ ADS_REQUIRE_INPUT( ( n <= 255 ) && ( bytes.size() >= 1 + n ) ,
+		    "the table of FSST" );
  FSSTTable T( nullptr );
  std::size_t at = 1 + n;
  for( std::size_t c = 0 ; c < n ; ++c ) {
   const unsigned len = bytes[ 1 + c ];
-  ADS_PRE( ( len >= 1 ) && ( len <= 8 ) && ( at + len <= bytes.size() ) );
+  ADS_REQUIRE_INPUT( ( len >= 1 ) && ( len <= 8 ) &&
+		       ( at + len <= bytes.size() ) ,
+		     "a symbol of the table of FSST" );
   std::uint64_t sym = 0;
   for( unsigned k = 0 ; k < len ; ++k )
    sym |= std::uint64_t( bytes[ at + k ] ) << ( 8 * k );
   at += len;
-  [[maybe_unused]] const bool added = T.add( sym , len );
-  ADS_PRE( added );
+  const bool added = T.add( sym , len );  // not a duplicate, and room
+  ADS_REQUIRE_INPUT( added , "a symbol of the table of FSST" );
   }
  T.finish();
  return( T );
