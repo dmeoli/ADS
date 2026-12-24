@@ -1210,7 +1210,16 @@ the base of the induction. $\square$
 In `distance()` the queue is an `ArrayQueue` of [chapter 4](04-queue.md#ch-4)
 by default, and one can give any queue with `enqueue()` and `dequeue()` in its
 place. One may also give a `VisitCounts`, which records the nodes taken out of
-the queue and the edges examined (these are the same on all queues).
+the queue and the edges examined (these are the same on all queues). The
+counts are a policy (since 0.2.0): the overload that takes them by reference
+accepts any type with the fields `nodes` and `edges` (the concept
+`VisitCounters`) and adds the work of the run to them, kept in a local while
+the visit runs, and `NoCounts` of `Graph.h`, whose fields are of the empty
+type `NoCount`, counts nothing; `distance()` without counts runs on
+`NoCounts`, so that a visit that asks for no counts carries none by
+construction and not by the inliner. `forEachAdj()` and `forEachEdge()` of
+the graphs of this chapter are always inlined, so that the visitor of a
+visit costs no call per arc.
 `path( r , s , p )` reads the path from $r$ to $s$ backwards on the tree of
 the parents, as the procedure printPath of [Montresor 2025,
 §9.5](Z-bibliography.md#ref-montresor2025) does. It returns the path from $r$
@@ -1239,6 +1248,22 @@ template< Graph G , class Q >
   }
 std::pair< std::vector< int > , std::vector< int > >
 distance( const G & g , int r , Q & S , VisitCounts * c = nullptr );
+
+template< class K >
+concept VisitCounters = std::copyable< K > && requires( K k )
+{
+ ++k.nodes;
+ ++k.edges;
+ };
+
+template< Graph G , class Q , VisitCounters K >
+ requires requires( Q q , int v )
+{
+  q.enqueue( v );
+  { q.dequeue() } -> std::convertible_to< int >;
+  }
+std::pair< std::vector< int > , std::vector< int > >
+distance( const G & g , int r , Q & S , K & k );
 
 inline std::vector< int > path( int r , int s , const std::vector< int > & p );
 ```
@@ -2724,7 +2749,11 @@ queue of another library needs no wrapper, and the queues it takes are
 those of the concept `FrontierQueue`, which Prim's algorithm takes as well.
 Thus all the priority queues extract the same nodes in the same order,
 and a `FrontierCounts` (the additions, the extractions, the decreases and the
-edges examined) measures the same work on any of them. `QueueFrontier`,
+edges examined) measures the same work on any of them. As for the visits
+(section 14.5.2), the counts are a policy (since 0.2.0): an overload takes
+them by reference, of any type of the concept `FrontierCounters`, and
+without counts the prototype and Prim's algorithm run on `NoCounts`, which
+counts nothing at no cost. `QueueFrontier`,
 `StackFrontier` and `DequeFrontier` adapt a queue, a stack and a deque, whose
 order does not depend on the distances. `DequeFrontier` follows the rule of
 Pape and D'Esopo: a node goes to the tail of $S$ the first time and to its
@@ -2781,6 +2810,10 @@ template< Graph G , class S >
 ShortestPathTree< typename G::Weight >
 shortestPaths( const G & g , int r , S & frontier ,
                FrontierCounts * c = nullptr );
+template< Graph G , class S , FrontierCounters K >
+ requires PrototypeFrontier< S , typename G::Weight >
+ShortestPathTree< typename G::Weight >
+shortestPaths( const G & g , int r , S & frontier , K & k );
 template< Graph G >
 auto dijkstra( const G & g , int r );
 template< Graph G >
@@ -3192,6 +3225,8 @@ std::vector< int > prim( const G & g , int r , Frontier how = Frontier::HEAP );
 template< Graph G , FrontierQueue Q >
 std::vector< int > prim( const G & g , int r , Q & q ,
                          FrontierCounts * c = nullptr );
+template< Graph G , FrontierQueue Q , FrontierCounters K >
+std::vector< int > prim( const G & g , int r , Q & q , K & k );
 template< class W >
 bool isMinimumSpanningForest( int n ,
                               const std::vector< WeightedEdge< W > > & A ,

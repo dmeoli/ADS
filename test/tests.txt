@@ -1850,6 +1850,7 @@ engineered_graph  euler-trails        cammini e cicli euleriani, orientati e no
 engineered_graph  blossom-matching    abbinamento massimo, fiori di Edmonds
 engineered_graph  weighted-blossom    abbinamento di peso massimo, fiori pesati
 engineered_graph  perfect-matching    abbinamento perfetto di costo minimo, Blossom V
+engineered_graph  counts-policy       conteggi come politica, NoCounts senza costo
 
 # the blocks, the cut nodes, the bridges and the 2-edge-connected
 # components, sequential and parallel

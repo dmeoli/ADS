@@ -257,6 +257,15 @@ template< Graph G , FrontierQueue Q >
 std::vector< int > prim( const G & g , int r , Q & q ,
 			 FrontierCounts * c = nullptr );
 
+/// the tree of `prim()` above, the work added to \f$ k \f$, whose type is
+/// the policy of the counts [see `FrontierCounters`]: with `NoCounts` the
+/// run counts nothing at no cost, which is what `prim()` does when given no
+/// counts
+/// \pre as `prim()` above
+/// \post as `prim()` above
+template< Graph G , FrontierQueue Q , FrontierCounters K >
+std::vector< int > prim( const G & g , int r , Q & q , K & k );
+
 /// whether \f$ T \f$ is a minimum spanning forest of the edges \f$ A \f$ on
 /// the nodes \f$ [ 0 , n ) \f$: its edges are in A, it has no cycle, as many
 /// edges as n minus the components of A, and no edge of A weighs less than the

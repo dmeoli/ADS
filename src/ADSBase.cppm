@@ -568,6 +568,8 @@ using ADS::edgeDisjointPaths;
 using ADS::DynamicGraph;
 using ADS::Graph;
 using ADS::GraphNodes;
+using ADS::NoCount;
+using ADS::NoCounts;
 using ADS::adjFromIncidence;
 using ADS::incidence;
 
@@ -633,6 +635,7 @@ using ADS::universalSink;
 // graph/ShortestPaths.h
 using ADS::DequeFrontier;
 using ADS::Frontier;
+using ADS::FrontierCounters;
 using ADS::FrontierCounts;
 using ADS::FrontierQueue;
 using ADS::PriorityFrontier;
@@ -658,6 +661,7 @@ using ADS::DfsSchema;
 using ADS::EdgeKind;
 using ADS::INF;
 using ADS::NIL;
+using ADS::VisitCounters;
 using ADS::VisitCounts;
 using ADS::bfs;
 using ADS::cc;

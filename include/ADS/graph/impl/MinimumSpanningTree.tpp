@@ -131,6 +131,17 @@ auto kruskal( const G & g , long k )
 template< Graph G , FrontierQueue Q >
 std::vector< int > prim( const G & g , int r , Q & q , FrontierCounts * c )
 {
+ if( c ) {
+  *c = FrontierCounts();
+  return( prim( g , r , q , *c ) );
+  }
+ NoCounts none;
+ return( prim( g , r , q , none ) );
+ }
+
+template< Graph G , FrontierQueue Q , FrontierCounters K >
+std::vector< int > prim( const G & g , int r , Q & q , K & counts )
+{
  ADS_PRE( ! g.directed() && g.hasNode( r ) && q.empty() );
  using W = typename G::Weight;
  const int n = g.bound();
@@ -138,7 +149,7 @@ std::vector< int > prim( const G & g , int r , Q & q , FrontierCounts * c )
  std::vector< bool > in( n , false );  // in the tree
  std::vector< W > key( n , infinity< W >() );
  PriorityFrontier< Q > S( q , n );  // the queue by its customization points,
- FrontierCounts k;                 // the stale copies skipped by S
+ K k = counts;                     // the stale copies skipped by S
  for( int u : g.V() ) {
   S.add( u , u == r ? W( 0 ) : infinity< W >() , true );
   ++k.adds;
@@ -160,8 +171,7 @@ std::vector< int > prim( const G & g , int r , Q & q , FrontierCounts * c )
     }
    } );
   }
- if( c )
-  *c = k;
+ counts = k;
  ADS_AUDIT( detail::primTree( g , r , p ) );
  return( p );
  }

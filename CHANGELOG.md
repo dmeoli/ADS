@@ -631,6 +631,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reoptimization stops paying next to the outcomes of its policy, and the
   pairs of `reopt` in its summary; the programs in appendix B of the
   manual, and their use in sections 1.13 and 14.13.4
+- the counts of `distance()`, `shortestPaths()` and `prim()` as a policy:
+  an overload of each takes the counts by reference, of a type with the
+  fields of `VisitCounts` or of `FrontierCounts` (the concepts
+  `VisitCounters` and `FrontierCounters`), and adds the work of the run to
+  them, kept in a local during the run; `NoCounts` of `Graph.h`, whose
+  fields are the empty `NoCount`, counts nothing at no cost, and is what
+  the three use when given no counts, so that a run without counts
+  carries none by construction; `forEachAdj()` and `forEachEdge()` of the
+  eight graphs are always inlined, so that the visitor of a visit is not
+  a call per arc. Sections 14.5.2 and 14.8.1 of the manual describe it,
+  the test `engineered_graph.counts-policy` checks it
 - `ADS::LEMON` and `$(ADSLEMONINC)` also build against LEMON 1.3, whose
   maps call members of `std::allocator` that C++20 removed: where the
   check of the configuration does not compile, CMake, the makefile and an

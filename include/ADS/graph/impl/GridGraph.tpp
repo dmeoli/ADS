@@ -339,7 +339,8 @@ void GridGraph< W , C , P >::scan( int u , G && g ) const
 
 template< class W , class C , class P >
 template< class F >
-void GridGraph< W , C , P >::forEachAdj( int u , F && f ) const
+ADS_ALWAYS_INLINE void
+GridGraph< W , C , P >::forEachAdj( int u , F && f ) const
 {
  ADS_PRE( hasNode( u ) );
  scan( u , [ & ]( int v , bool ) { f( v ); } );
@@ -347,7 +348,8 @@ void GridGraph< W , C , P >::forEachAdj( int u , F && f ) const
 
 template< class W , class C , class P >
 template< class F >
-void GridGraph< W , C , P >::forEachEdge( int u , F && f ) const
+ADS_ALWAYS_INLINE void
+GridGraph< W , C , P >::forEachEdge( int u , F && f ) const
 {
  ADS_PRE( hasNode( u ) );
  if( f_cost.empty() || ! f_directed || ( f_model == MoveCost::LEFT ) ) {

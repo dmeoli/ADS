@@ -505,12 +505,12 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
   }
  /// `f( v )` for each node \f$ v \f$ adjacent to \f$ u \f$
  template< class F >
- void forEachAdj( int u , F && f ) const {
+ ADS_ALWAYS_INLINE void forEachAdj( int u , F && f ) const {
   f_g.forEachAdj( u , std::forward< F >( f ) );
   }
  /// `f( v , w )` for each edge \f$ ( u , v ) \f$ of weight \f$ w \f$
  template< class F >
- void forEachEdge( int u , F && f ) const {
+ ADS_ALWAYS_INLINE void forEachEdge( int u , F && f ) const {
   f_g.forEachEdge( u , std::forward< F >( f ) );
   }
  /// the weight of \f$ ( u , v ) \f$, nothing if there is no such edge

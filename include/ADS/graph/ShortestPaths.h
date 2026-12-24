@@ -507,6 +507,28 @@ ShortestPathTree< typename G::Weight >
 shortestPaths( const G & g , int r , S & frontier ,
 	       FrontierCounts * c = nullptr );
 
+/// the counts of a frontier as a type: those of `FrontierCounts`, or none
+/// by `NoCounts` [see `Graph.h`]
+template< class K >
+concept FrontierCounters = std::copyable< K > && requires( K k )
+{
+ ++k.adds;
+ ++k.extracts;
+ ++k.decreases;
+ ++k.edges;
+ };
+
+/// the shortest paths of the prototype above, the work added to \f$ k \f$,
+/// whose type is the policy of the counts: with `NoCounts` the run counts
+/// nothing at no cost, which is what `shortestPaths()` does when given no
+/// counts
+/// \pre as the prototype above
+/// \post as the prototype above
+template< Graph G , class S , FrontierCounters K >
+ requires PrototypeFrontier< S , typename G::Weight >
+ShortestPathTree< typename G::Weight >
+shortestPaths( const G & g , int r , S & frontier , K & k );
+
 /// Dijkstra: a priority queue on the 4-ary heap of the nodes with
 /// decrease-key `IndexedDaryHeap< D , 4 >`, \f$ O( m \log n ) \f$
 ///
