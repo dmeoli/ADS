@@ -33,6 +33,7 @@
 #include "ADS/Abi.h"
 #include "ADS/Capabilities.h"
 #include "ADS/Contract.h"
+#include "ADS/Count.h"
 #include "ADS/Iterators.h"
 #include "ADS/Portable.h"
 #include "ADS/Simd.h"

@@ -90,6 +90,9 @@ using ADS::undoable;
 // Contract.h
 using ADS::contract_violation;
 
+// Count.h
+using ADS::NoCount;
+
 // Iterators.h
 using ADS::CircularIterator;
 using ADS::IndexIterator;

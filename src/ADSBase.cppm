@@ -574,7 +574,6 @@ using ADS::edgeDisjointPaths;
 using ADS::DynamicGraph;
 using ADS::Graph;
 using ADS::GraphNodes;
-using ADS::NoCount;
 using ADS::NoCounts;
 using ADS::adjFromIncidence;
 using ADS::incidence;

@@ -43,6 +43,8 @@ Algebra.h                             advanced
 Capabilities.h                        core     the vocabulary of the
                                                capabilities
 Contract.h                            core     the contracts of every header
+Count.h                               core     the counter that counts
+                                               nothing
 Iterators.h                           core     the iterators of the containers
 Modification.h                        advanced
 Portable.h                            core     the primitives of the processor
