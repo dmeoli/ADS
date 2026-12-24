@@ -948,14 +948,13 @@ engineered tables and filters (`Product128` is the pair of halves of
 `product128()`). `kIndirectKey< K >` is true when the hash of a `K` reads
 memory that the key points to, as for the strings, and `prefetchKey()` then
 brings the first line of that memory into the cache, which the rebuilds of the
-tables use some keys ahead. We remark that a single product does not give the
-full avalanche that the statistical batteries require (one bit of a key flips
-each bit of the hash with probability near $1 / 2$, not exactly $1 / 2$), and
-that the functions are not cryptographic. A word is read in the byte order
-of the machine, so the hashes differ between little and big endian
-machines. We check each path of `hashBytes()` against known hashes in the
-test `hashing.fast-hash`, the same with and without Highway, whose kernel of
-the stripes gives the words of the scalar code.
+tables use some keys ahead. We remark that the functions are not
+cryptographic. A word is read little-endian on every machine, and the kernel
+of the stripes runs only on a little-endian one (the scalar code on the
+others), so the hashes are the same on little and big endian machines. We
+check each path of `hashBytes()` against known hashes in the test
+`hashing.fast-hash`, the same with and without Highway, whose kernel of the
+stripes gives the words of the scalar code.
 
 The constants of the products (the 7 words $c_i$ of the strings up to 256
 bytes and the 32 words of the stripes) form the *key* of the hash, a
@@ -968,10 +967,9 @@ of a key that cancel those constants make families of strings of any length
 that all hash alike (for instance, the strings of 9 to 16 bytes whose last
 word is $c_1 \oplus n$). A `FastHash` constructed from a seed $s$ is
 instead *keyed*: its key is `HashKey( s )`, the 39 words that SplitMix64
-draws from $s$, and an integer is hashed as $g( x \oplus a , b )$ with $a$
-and $b$ the first two of them, so that no family of colliding keys can be
-written without the seed, at the cost of a few instructions to draw the key
-when the hash is constructed and none per hash. A `FastHash` constructed by
+draws from $s$, so that no family of colliding keys can be written without
+the seed, at the cost of a few instructions to draw the key when the hash is
+constructed. A `FastHash` constructed by
 default takes the seed `processHashSeed()` (cf.
 [§1.5.4](01-introduction.md#sec-1-5-4)), the same for all the hashes of a
 process and different in every process unless `ADS_SEED` fixes it, whose
@@ -990,6 +988,37 @@ did ([§23.7](23-external.md#sec-23-7)). The test
 they collide under the published
 key, that a `FlatHashTable` of 300 of them then makes all the $\binom{300}{2}$
 comparisons, and that under 100 random keys they all hash differently.
+
+A single folded product of a key XOR a word and of a fixed factor, the hash of
+the integers of the published key, is close to linear in the key: on keys that
+differ only in some of their bits (the words $k 2^{32}$, $k 2^c$ for any $c$,
+the multiples $3 k$, the codes of Gray, even the consecutive words, and the
+strings that differ in 4 bytes) the hashes lie on a lattice, so that the bins
+and the fingerprints that a table or a filter takes from their high and low
+bits are far from uniform for a positive fraction of the seeds, about one in
+three ($\chi^2$ of 4096 or more cells 10 to $10^4$ standard deviations off),
+and a flip of a bit of the key flips some bits of the hash always or never.
+For a prefix filter of the keys $k 2^{32}$ the false positives exceeded 1.15
+times the analysis of [§10.7](10-set.md#sec-10-7) under 49 of 400 seeds, and
+up to 169 times it. The keyed hashes (since 0.2.0) therefore end with the
+*mixed product* of [wyhash](Z-bibliography.md#ref-wangyi) (and of its
+successor rapidhash), the product $p = a b$ on 128 bits whose halves, XORed
+with two more words of the key, are folded by a second product, $m( a , b ,
+c , d ) = g( ( p \bmod 2^{64} ) \oplus c , \lfloor p / 2^{64} \rfloor \oplus
+d )$: an integer hashes as $m( x \oplus k_0 , k_1 , k_5 , k_6 )$, the $k_i$
+the words of `HashKey( s )`, and in `hashBytes()` under a key the last
+product of the paths where it takes words of the string is mixed (up to 32
+bytes, the first 16 bytes from 17 to 32 folded into the factor of the last
+16, and the last 16 bytes from 65 to 256), while the paths from 33 to 64
+bytes and past 256 already end with a product of products. Each bit of a key
+then flips each bit of the hash with frequency within the noise of $1 / 2$,
+and the key sets above fill the cells as random keys do under every seed
+measured (the test `hashing.fast-hash-quality`, under seeds drawn from that
+of the process); a word costs 4 instructions more (one product, two XORs and
+a move) and a string up to 32 bytes 6 to 9 more. The published functions
+keep the single product and the values of 0.1.0, which the files of the
+version 1 of the format need, so that `hashBytes( p , n , seed ,
+HashKey::published() )` is not `hashBytes( p , n , seed )`.
 
 ```cpp
 // declarations of <ADS/dictionary/FastHash.h>
@@ -1015,7 +1044,8 @@ the product of 128 bits. (ii) `hashBytes( p , n , seed )` reads no byte
 outside $p[ 0 .. n - 1 ]$ (the prefetches of the long strings aside, which
 change no value), its value is a function of these bytes, of $n$ and of the
 seed only in a given build (and byte order), and it takes $O( n )$ time,
-with at most $\lceil n / 16 \rceil + 2$ folded products for $n \le 256$.
+with at most $\lceil n / 16 \rceil + 2$ folded products for $n \le 256$
+(one more under a key, since 0.2.0).
 (iii) For each type $T$ for which `FastHash< T >` is defined and for any
 seed, $x = y$ implies that $x$ and $y$ have the same hash.*
 

@@ -1239,10 +1239,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
-  `HashKey( s )` instead of the public constants, an integer as $g( x \oplus
-  a , b )$, so that the families of keys that collide whatever the seed
-  under the public constants (e.g., the strings of 9 to 16 bytes that end
-  with $c_1 \oplus n$, the analogous ones of every length) collide no more;
+  `HashKey( s )` instead of the public constants, an integer as $m( x \oplus
+  k_0 , k_1 , k_5 , k_6 )$, $m$ the mixed product of wyhash (the product of
+  128 bits of the first two words, its halves XORed with the other two and
+  folded by a second product), so that the families of keys that collide
+  whatever the seed under the public constants (e.g., the strings of 9 to
+  16 bytes that end with $c_1 \oplus n$, the analogous ones of every
+  length) collide no more;
   constructed by default it takes the seed `processHashSeed()`, the same
   for all the hashes of a process (so that two hashes made by default are
   the same function) and different in every process unless `ADS_SEED`
@@ -1251,9 +1254,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of before, as the free `hashWord()` and `hashBytes()` still do. The
   sketches that merge or unite (`BlockedBloomFilter`, `CountMinSketch`,
   `CountSketch`, `UltraLogLog`, `CountingQuotientFilter`, `MinHashSketch`)
-  take `FastHash::fixed()` by default, the same in every process. The cost
-  per hash is that of before. Section 7.3.6 of the manual says so,
-  the test `hashing.fast-hash-multicollisions` checks it
+  take `FastHash::fixed()` by default, the same in every process. A hash
+  costs one product more than before for the integers and for the strings
+  up to 32 bytes and from 65 to 256, whose last product is mixed in the same
+  way (4 instructions per word, 6 to 9 per string up to 32 bytes, about 15 %
+  per operation of a `FlatHashTable` of integers, 4 % to 8 % per operation
+  of the filters); under `HashKey::published()` the overload
+  `hashBytes( p , n , seed , key )` is therefore not the published hash.
+  Section 7.3.6 of the manual says so, the tests
+  `hashing.fast-hash-multicollisions` and `hashing.fast-hash-quality` check
+  it
 - the default seed of `Treap` (and `fromSorted()`), `FingerTreap`,
   `HashedTreap`, `JoinTree`, `RandomizedSearchTree`, `SkipList` and
   `IndexedSkipList` is `instanceSeed()` instead of 1, so that no order of
@@ -2037,12 +2047,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- the test `hashing.prefix-filter` gives the same answers in every run, its
-  default hashes those of the seed 1 of the process, and states the
-  probability with which a random hash misses its bands of the false
-  positives, which `PrefixFilter::falsePositiveRate()` now documents (a
-  Chernoff bound, below 0.4 % each); under a seed drawn at random, the keys
-  k 2^32 failed it in about 1 run of 8
+- the hash of the integers by `FastHash`, one folded product of the key and
+  of a word, spread the keys that differ in some of their bits only (the
+  words $k 2^c$, the multiples $3 k$, the codes of Gray, even consecutive
+  words, and the strings up to 32 bytes, or from 65 to 256 in their last 16
+  bytes, that differ in 4 bytes) on a lattice of the bits of the hash, so
+  that for about one seed in three the bins and the fingerprints of the
+  tables and filters were far from uniform (the false positives of a
+  `PrefixFilter` of the keys $k 2^{32}$ above 1.15 times the analysis under
+  49 seeds of 400, up to 169 times it), and a bit of the key flipped some
+  bits of the hash always or never; the keyed hashes end with the mixed
+  product of wyhash [see Changed], under which the sets measured fill the
+  cells as random keys under every seed and the avalanche is full. The test
+  `hashing.prefix-filter` runs again under the seed of the process, and
+  states the probability with which a random hash misses its bands of the
+  false positives, which `PrefixFilter::falsePositiveRate()` now documents
+  (a Chernoff bound, below 0.4 % each, about $2 \cdot 10^{-5}$ by the
+  normal approximation)
+- the stripes of the strings of more than 256 bytes are hashed by the kernel
+  of Highway only on a little-endian machine, and by the scalar code on a
+  big-endian one, whose kernel loaded the words in the byte order of the
+  machine, so that the hash of a long string is the same on every machine
+  and in every build
 - `Treap` and `TreapList` insert, remove, split, join, check and free their
   nodes with no recursion on the depth, by a path on a small vector and by
   rotations, so that a path of $10^6$ nodes (which a seed known to an
