@@ -19,6 +19,10 @@
  * bound of a random key. The sorted vectors (the flat map and
  * SortedArrayDictionary) are built from the sorted keys and enter only the
  * searches and the visits; a structure without a case is left out of it.
+ * BTreeMap runs on its default allocator, HugePageAllocator, and again on
+ * std::allocator, the one of the other maps ("ADS::BTreeMap
+ * std::allocator"), so that the comparison with them is at the same policy
+ * of allocation.
  *
  * Each cell is the median of r runs, in nanoseconds per operation (per
  * pair for the visit and the scans); the searches run on one structure
@@ -609,6 +613,22 @@ int main( int argc , char ** argv )
   space(
     "ADS::BTreeMap" , X , []() { return( ADS::BTreeMap< Key , Key >() ); } ,
     adsIns , []( const auto & d ) { return( d.bytes() ); } );
+  // on the allocator of the competitors, so that the comparison with them
+  // does not mix the search with the pool of huge pages
+  using StdAlloc = std::allocator< std::pair< const Key , Key > >;
+  using StdBTree =
+    ADS::BTreeMap< Key , Key , std::less< Key > , 512 , false , StdAlloc >;
+  run(
+    "ADS::BTreeMap std::allocator" , X , r , []() { return( StdBTree() ); } ,
+    adsIns , adsFind ,
+    []( const auto & d , Key k ) {
+     const auto it = d.lowerBound( k );
+     return( it == d.end() ? Key( 0 ) : ( *it ).first );
+     } ,
+    adsDel , adsSum ,
+    []( const auto & d , Key k , std::size_t c ) {
+     return( walk( d , d.lowerBound( k ) , c ) );
+     } );
   run(
     "ADS::RedBlackTree" , X , r ,
     []() { return( ADS::RedBlackTree< Key , Key >() ); } , adsIns , adsFind ,

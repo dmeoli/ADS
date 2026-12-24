@@ -35,6 +35,20 @@ the same machine, built without Highway and hwloc, and the files
 `frangioni-*.tsv` are two earlier runs on an Intel Xeon Gold 5120, with
 fewer benchmarks.
 
+Some cells of this run are to be measured again, since the benchmarks that
+gave them have been corrected since. The cells of `road` in `graphs` are those
+of the geometric graph that stands for the road networks when the files of
+DIMACS are missing (no road network entered the run), and at $10^6$ nodes the
+visits of `bfs`, `bfm`, `dijkstra` and `prim` started in a component of 4
+nodes; the benchmark now names these cells `geometric` and starts the visits
+in the largest component. In `ordered`, `BTreeMap` ran on its pool of huge
+pages and the other maps on `std::allocator`, and the row of `BTreeMap` on
+`std::allocator` is missing. In `flows`, the case `random` is nearly trivial
+(its flow is bounded by the few arcs of the two terminals), and the case
+`rmf` of GENRMF is missing. The version of mimalloc, run with its default
+options, is not recorded. The r-index of Prezza was not installed, and has
+no row.
+
 ## Summary
 
 The table below summarizes the run, and the README shows a selection of its
@@ -77,7 +91,10 @@ and $1 + b$, even if some cells fall outside, and ± otherwise, i.e., when
 the median is outside the band but some cell is not (usually, ADS is then
 faster in some cells and slower in others). Over the 879 comparisons of
 the tables below (each structure of ADS against each library of its
-benchmark), there are 402 +, 50 −, 170 ≈ and 257 ±.
+benchmark), there are 402 +, 50 −, 170 ≈ and 257 ±; these counts include
+the pair, since dropped, of the default `DirectAccessCodes` (optimal widths)
+against the `dac_vector` of sdsl of fixed widths, a − between two points of
+the curve of space and time, and are to be counted again at the next run.
 
 <table>
 <tr><th>benchmark</th><th>ADS</th><th>std: median</th><th>range</th><th></th><th>strongest</th><th>median</th><th>range</th><th></th></tr>
@@ -129,7 +146,7 @@ benchmark), there are 402 +, 50 −, 170 ≈ and 257 ±.
 <tr><td>eliasfano</td><td><code>ADS::EliasFano</code></td><td></td><td></td><td></td><td>sux</td><td align="right">0.91</td><td align="right">0.72&nbsp;to&nbsp;8.23</td><td align="center">±</td></tr>
 <tr><td>parentheses</td><td><code>ADS::BalancedParentheses</code></td><td></td><td></td><td></td><td>succinct</td><td align="right">1.33</td><td align="right">1.01&nbsp;to&nbsp;16</td><td align="center">±</td></tr>
 <tr><td>wavelet</td><td><code>ADS::WaveletMatrix</code></td><td></td><td></td><td></td><td>sdsl</td><td align="right">1.27</td><td align="right">0.89&nbsp;to&nbsp;11</td><td align="center">±</td></tr>
-<tr><td>dac</td><td><code>ADS::DirectAccessCodes</code></td><td></td><td></td><td></td><td>sdsl</td><td align="right">0.52</td><td align="right">0.47&nbsp;to&nbsp;0.56</td><td align="center">−</td></tr>
+<tr><td>dac</td><td><code>ADS::DirectAccessCodes b=8</code></td><td></td><td></td><td></td><td>sdsl</td><td align="right">1.04</td><td align="right">1.01&nbsp;to&nbsp;1.34</td><td align="center">±</td></tr>
 <tr><td>entropy</td><td><code>ADS::huffmanCompress</code></td><td></td><td></td><td></td><td>huff0</td><td align="right">0.96</td><td align="right">0.87&nbsp;to&nbsp;1.36</td><td align="center">±</td></tr>
 <tr><td>integers</td><td><code>ADS::binaryPack</code></td><td></td><td></td><td></td><td>FastPFor</td><td align="right">0.97</td><td align="right">0.82&nbsp;to&nbsp;13</td><td align="center">±</td></tr>
 <tr><td>bwt</td><td><code>ADS::bwt</code></td><td></td><td></td><td></td><td>libsais</td><td align="right">0.85</td><td align="right">0.72&nbsp;to&nbsp;0.87</td><td align="center">−</td></tr>

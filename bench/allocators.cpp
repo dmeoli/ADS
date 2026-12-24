@@ -9,7 +9,9 @@
  * Boost is found, boost::fast_pool_allocator (without its mutex), and
  * against mi_stl_allocator of mimalloc when ADS_HAS_MIMALLOC is defined
  * (MIMALLOC in the makefile, mimalloc built without the override of
- * malloc). The resources live across the runs of a cell, as the heap of
+ * malloc, run with its default options, as in mimalloc-bench, its version
+ * printed as a line "# mimalloc" of the header of the results). The
+ * resources live across the runs of a cell, as the heap of
  * malloc does. The cases, on n items:
  *
  * - list, map and unordered_map: n items inserted (random keys of 64 bits
@@ -205,6 +207,14 @@ void crossThread( const std::string & who , std::size_t n , int r ,
 int main( int argc , char ** argv )
 {
  const Options o( argc , argv , { 100000 , 1000000 } );
+#ifdef ADS_HAS_MIMALLOC
+ // the version of mimalloc, with its default options (those of
+ // mimalloc-bench), as a line of the header of the results
+ if( ! std::getenv( "ADS_BENCH_LIST" ) )
+  std::printf( "# mimalloc\t%d.%d.%d, default options\n" ,
+	       MI_MALLOC_VERSION / 100 , MI_MALLOC_VERSION / 10 % 10 ,
+	       MI_MALLOC_VERSION % 10 );
+#endif
  for( std::size_t n : o.sizes ) {
   const int r = o.runs;
   K = keys( n , o.seed );

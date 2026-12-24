@@ -45,6 +45,9 @@
 #                           find)                                             #
 #                           [CPMA=<dir>] (ordered and joins)                  #
 #                           [BLOSSOM5=<dir>] (graphs)                         #
+#                           [ADS_DIMACS=<dir>] (graphs: the road networks of  #
+#                           the 9th DIMACS Challenge, by default in           #
+#                           ~/.cache/ads-dimacs, fetched when missing)        #
 #                           [FASTBCC=<dir>] (parallel)                        #
 #                           [PASTA=<dir>] (succinct: pasta's bit_vector,      #
 #                           utils and tlx)                                    #
@@ -59,6 +62,20 @@ RUNS=${RUNS:-11}
 ISOLATE=${ISOLATE:-1}
 mkdir -p results
 out=results/$(hostname -s)-$(date +%Y%m%d-%H%M).tsv
+# the road networks of graphs, those of the 9th DIMACS Challenge in the
+# directory ADS_DIMACS, fetched there when they are missing; without them
+# the cells of road are those of a geometric graph, named so
+export ADS_DIMACS=${ADS_DIMACS:-${XDG_CACHE_HOME:-$HOME/.cache}/ads-dimacs}
+dimacs=http://www.diag.uniroma1.it/challenge9/data/USA-road-d
+mkdir -p "$ADS_DIMACS"
+for r in NY FLA; do
+ f=$ADS_DIMACS/USA-road-d.$r.gr
+ [ -s "$f" ] && continue
+ { curl -fsSL "$dimacs/USA-road-d.$r.gr.gz" ||
+   wget -qO- "$dimacs/USA-road-d.$r.gr.gz"; } 2>/dev/null |
+  gunzip > "$f.part" 2>/dev/null && [ -s "$f.part" ] && mv "$f.part" "$f" ||
+  rm -f "$f.part"
+done
 {
  echo "# machine	$(lscpu | sed -n 's/^Model name: *//p')"
  echo "# cores	$(nproc)"
@@ -70,6 +87,10 @@ out=results/$(hostname -s)-$(date +%Y%m%d-%H%M).tsv
  echo "# processes	$([ "$ISOLATE" = 1 ] && echo one per structure ||
                        echo one per benchmark)"
  echo "# text	${ADS_BENCH_TEXT:-words of a Zipf law}"
+ echo "# road	$([ -s "$ADS_DIMACS/USA-road-d.NY.gr" ] &&
+                 [ -s "$ADS_DIMACS/USA-road-d.FLA.gr" ] &&
+                 echo "DIMACS in $ADS_DIMACS" ||
+                 echo "geometric (no DIMACS files in $ADS_DIMACS)")"
 } > "$out"
 # the lines of the benchmark $2 on the cores $1, its arguments after them,
 # with ISOLATE a process per structure
@@ -88,11 +109,14 @@ cells() {
    < /dev/null
  done <<< "$whos"
 }
-# the cells alone, five fields of which the third an integer: the lines a
-# library prints by itself (BBHash the sizes of its levels) left out; the
+# the cells alone, five fields of which the third an integer, and the lines
+# of the header that a benchmark prints ("# <key>\t<value>", the version of
+# mimalloc): the lines a library prints by itself (BBHash the sizes of its
+# levels) left out; the
 # filters write each line as they read it, so that a run stopped halfway
 # leaves in $out whole lines only, all those printed before the stop
-only() { awk -F'\t' 'NF == 5 && $3 ~ /^[0-9]+$/ { print; fflush() }' ; }
+only() { awk -F'\t' '( NF == 5 && $3 ~ /^[0-9]+$/ ) || /^# [^\t]+\t/ {
+  print; fflush() }' ; }
 run() { cells "$CORE" "$@" | only >> "$out"; }
 # the sorts print a header and a table per type: "sort <type>" is the
 # benchmark of each type, the pattern its case

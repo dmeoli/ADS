@@ -75,8 +75,10 @@
  *   MaxMatching of abLEMON (ADS_WITH_LEMON, found by default) on a SmartGraph
  *   and edmonds_maximum_cardinality_matching() of the Boost Graph Library
  *   on its adjacency_list;
- * - wmatching, maxWeightMatching(), the primal-dual blossoms, on G( n , 4 n )
- *   unoriented with n / 50 nodes and costs in [ 1 , 10^5 ], against
+ * - wmatching, maxWeightMatching(), the primal-dual blossoms (by default
+ *   those of Blossom V on the graph doubled, and maxWeightMatchingGalil(),
+ *   those of Galil), on G( n , 4 n ) unoriented with n / 50 nodes and costs
+ *   in [ 1 , 10^5 ], against
  *   MaxWeightedMatching of abLEMON and maximum_weighted_matching() of the
  *   Boost Graph Library (within the seconds of ADS_BENCH_TIMEOUT, as in
  *   pmatching);
@@ -111,7 +113,10 @@
  * (USA-road-d.NY.gr for n up to 300000, USA-road-d.FLA.gr above) when the
  * directory ADS_DIMACS holds them, with their own n; otherwise points in
  * the unit square joined to their 3 nearest neighbors, costs their
- * distances. Each cell is the median of r runs (of one run, if it takes
+ * distances, whose components are many and small, and whose cells are
+ * named "geometric" instead of "road". The visits start at the
+ * least node of the largest component, so that they cover it on every
+ * graph. Each cell is the median of r runs (of one run, if it takes
  * more than 5 s), in nanoseconds per arc (per operation for union-find),
  * the building of the graphs excluded and that of the structures of the
  * run included; the counts are rows of the benchmark "<bench>:count". The
@@ -233,6 +238,8 @@ struct Input
  int n = 0;
  std::vector< Edge > E;
  bool directed = true;
+ std::string kind;  ///< the case of the cells, "geometric" for a road
+		    ///< network whose files are missing
  std::size_t arcs( void ) const { return( ( directed ? 1 : 2 ) * E.size() ); }
  };
 
@@ -241,7 +248,7 @@ constexpr int MAXW = 100000;  ///< the costs are in [ 1 , MAXW ]
 /// m edges of G( n , m ), no loop
 Input gnm( int n , std::size_t m , bool directed , std::mt19937_64 & g )
 {
- Input I{ n , {} , directed };
+ Input I{ n , {} , directed , {} };
  I.E.reserve( m );
  while( I.E.size() < m ) {
   const int u = int( g() % unsigned( n ) ) , v = int( g() % unsigned( n ) );
@@ -255,7 +262,7 @@ Input gnm( int n , std::size_t m , bool directed , std::mt19937_64 & g )
 Input grid( int n , bool directed , std::mt19937_64 & g )
 {
  const int s = std::max( 2 , int( std::sqrt( double( n ) ) ) );
- Input I{ s * s , {} , directed };
+ Input I{ s * s , {} , directed , {} };
  auto add = [ & ]( int u , int v ) {
   I.E.emplace_back( u , v , 1 + int( g() % MAXW ) );
   if( directed )
@@ -279,7 +286,7 @@ Input rmat( int n , std::size_t m , bool directed , std::mt19937_64 & g )
  int levels = 0;
  while( ( 1 << levels ) < n )
   ++levels;
- Input I{ n , {} , directed };
+ Input I{ n , {} , directed , {} };
  I.E.reserve( m );
  std::uniform_real_distribution< double > U( 0 , 1 );
  while( I.E.size() < m ) {
@@ -309,7 +316,7 @@ Input rmat( int n , std::size_t m , bool directed , std::mt19937_64 & g )
 /// oriented, those with u < v if not; empty if not found
 Input dimacs( const std::string & path , bool directed )
 {
- Input I{ 0 , {} , directed };
+ Input I{ 0 , {} , directed , {} };
  std::ifstream in( path );
  std::string line;
  while( std::getline( in , line ) ) {
@@ -347,7 +354,7 @@ Input geometric( int n , bool directed , std::mt19937_64 & g , int k = 3 )
  auto cell = [ & ]( double t ) { return( std::min( s - 1 , int( t * s ) ) ); };
  for( int i = 0 ; i < n ; ++i )
   B[ cell( y[ i ] ) * s + cell( x[ i ] ) ].push_back( i );
- Input I{ n , {} , directed };
+ Input I{ n , {} , directed , {} };
  std::set< std::pair< int , int > > seen;
  for( int i = 0 ; i < n ; ++i ) {
   std::vector< std::pair< double , int > > near;
@@ -387,7 +394,9 @@ Input road( int n , bool directed , std::mt19937_64 & g )
   if( I.n > 0 )
    return( I );
   }
- return( geometric( n , directed , g ) );
+ Input I = geometric( n , directed , g );
+ I.kind = "geometric";
+ return( I );
  }
 
 /// the graph of Figure 1 of Haeupler et al.: the path 0 -> 1 -> ... -> r
@@ -399,7 +408,7 @@ Input fan( int n , bool comb , bool directed , std::mt19937_64 & g )
  const int t = comb ? std::max( 1 , ( n - 1 ) / 2 )
 		    : std::max( 1 , int( std::sqrt( double( n ) ) ) );
  const int r = comb ? t : std::max( 1 , n - t - 1 );
- Input I{ r + 1 + t , {} , directed };
+ Input I{ r + 1 + t , {} , directed , {} };
  for( int j = 0 ; j < r ; ++j )  // the path first: the source is 0
   I.E.emplace_back( j , j + 1 , 1 + int( g() % 3 ) );
  for( int i = 0 ; i < t ; ++i )
@@ -408,8 +417,9 @@ Input fan( int n , bool comb , bool directed , std::mt19937_64 & g )
  return( I );
  }
 
-/// the input of a case
-Input make( const std::string & c , int n , bool directed , unsigned seed )
+/// the input of a case, as generated
+Input makeInput( const std::string & c , int n , bool directed ,
+		 unsigned seed )
 {
  std::mt19937_64 g( seed + unsigned( n ) );
  if( c == "gnm4" )
@@ -425,11 +435,44 @@ Input make( const std::string & c , int n , bool directed , unsigned seed )
  return( rmat( n , 8 * std::size_t( n ) , directed , g ) );
  }
 
-/// the source of the visits: the tail of the first edge, which is in the
-/// giant component of the random graphs
+/// the input of a case, with the case of its cells
+Input make( const std::string & c , int n , bool directed , unsigned seed )
+{
+ Input I = makeInput( c , n , directed , seed );
+ if( I.kind.empty() )
+  I.kind = c;
+ return( I );
+ }
+
+
+/// the source of the visits: the least node of the largest component of
+/// the graph taken unoriented (the first of them if two are as large),
+/// found by a union-find before the clock starts, so that every visit
+/// covers the giant component whichever node the generator numbers first
+/// (the geometric graph that stands for the road networks has small
+/// components); on fan and comb, connected, it is 0
 int source( const Input & I )
 {
- return( I.E.empty() ? 0 : std::get< 0 >( I.E.front() ) );
+ std::vector< int > p( std::size_t( std::max( I.n , 1 ) ) );
+ std::iota( p.begin() , p.end() , 0 );
+ const auto find = [ & ]( int u ) {
+  while( p[ u ] != u )
+   u = p[ u ] = p[ p[ u ] ];  // halving
+  return( u );
+  };
+ for( const auto & [ u , v , w ] : I.E ) {
+  const int a = find( u ) , b = find( v );
+  if( a != b )
+   p[ std::max( a , b ) ] = std::min( a , b );
+  }
+ std::vector< int > size( p.size() , 0 );
+ for( int u = 0 ; u < I.n ; ++u )
+  ++size[ find( u ) ];
+ int best = 0;
+ for( int u = 1 ; u < I.n ; ++u )
+  if( size[ find( u ) ] > size[ find( best ) ] )
+   best = u;
+ return( best );
  }
 
 /// the arcs of I, both ways if it is unoriented, without loops and
@@ -907,7 +950,7 @@ void bfs( const std::string & c , int n0 , int r , unsigned seed )
  const Input I = make( c , n0 , false , seed );
  const int n = I.n , src = source( I );
  const auto A = arcs( I );
- Cell C( "bfs" , c , std::size_t( n ) , A.size() , r );
+ Cell C( "bfs" , I.kind , std::size_t( n ) , A.size() , r );
  if( measured( { "std vector queue" , "std vector queue A/A" } ) ) {
   const StdGraph< false > G( n , A , false );
   for( const char * who : { "std vector queue" , "std vector queue A/A" } )
@@ -1039,7 +1082,7 @@ void dijkstra( const std::string & c , int n0 , int r , unsigned seed )
 {
  const Input I = make( c , n0 , true , seed );
  const auto A = arcs( I );
- Cell C( "dijkstra" , c , std::size_t( I.n ) , A.size() , r );
+ Cell C( "dijkstra" , I.kind , std::size_t( I.n ) , A.size() , r );
  priorityQueues( C , I , A , source( I ) ,
 		 []( const auto & g , int s , auto & q , Counts & k ) {
 		  return( spRun( g , s , q , k ) );
@@ -1120,15 +1163,16 @@ void wsbound( const std::string & c , int n0 , unsigned seed )
   if( ref < 0 )
    ref = d;
   else if( d != ref ) {
-   std::fprintf( stderr , "wsbound %s: %s differs\n" , c.c_str() , who );
+   std::fprintf( stderr , "wsbound %s: %s differs\n" , I.kind.c_str() ,
+		 who );
    std::exit( 1 );
    }
   if( bound )
-   std::printf( "wsbound:count\t%s\t%d\tn + sum log2 W\t%lld\n" , c.c_str() ,
-		n ,
+   std::printf( "wsbound:count\t%s\t%d\tn + sum log2 W\t%lld\n" ,
+		I.kind.c_str() , n ,
 		n + ( long long )W.logs );
-  std::printf( "wsbound:count\t%s\t%d\t%s comparisons\t%lld\n" , c.c_str() ,
-	       n ,
+  std::printf( "wsbound:count\t%s\t%d\t%s comparisons\t%lld\n" ,
+	       I.kind.c_str() , n ,
 	       who , k );
   std::fflush( stdout );
   };
@@ -1159,7 +1203,7 @@ void bfm( const std::string & c , int n0 , int r , unsigned seed )
  const Input I = make( c , n0 , true , seed );
  const int n = I.n , src = source( I );
  const auto A = arcs( I );
- Cell C( "bfm" , c , std::size_t( n ) , A.size() , r );
+ Cell C( "bfm" , I.kind , std::size_t( n ) , A.size() , r );
  if( measured( { "std vector queue" , "std vector queue A/A" } ) ) {
   const StdGraph<> G( n , A , true );
   for( const char * who : { "std vector queue" , "std vector queue A/A" } )
@@ -1204,7 +1248,7 @@ void prim( const std::string & c , int n0 , int r , unsigned seed )
 {
  const Input I = make( c , n0 , false , seed );
  const auto A = arcs( I );
- Cell C( "prim" , c , std::size_t( I.n ) , A.size() , r );
+ Cell C( "prim" , I.kind , std::size_t( I.n ) , A.size() , r );
  priorityQueues( C , I , A , source( I ) ,
 		 []( const auto & g , int s , auto & q , Counts & k ) {
 		  return( primRun( g , s , q , k ) );
@@ -1233,7 +1277,7 @@ void kruskal( const std::string & c , int n0 , int r , unsigned seed )
  std::vector< ADS::WeightedEdge< int > > E;
  for( const auto & [ u , v , w ] : edgesOf( I , arcs( I ) ) )
   E.push_back( { u , v , w } );
- Cell C( "kruskal" , c , std::size_t( n ) , E.size() , r );
+ Cell C( "kruskal" , I.kind , std::size_t( n ) , E.size() , r );
  using ADS::Union;
  using ADS::Compression;
 #ifdef ADS_HAS_BOOST
@@ -1276,7 +1320,7 @@ void scc( const std::string & c , int n0 , int r , unsigned seed )
  const Input I = make( c , n0 , true , seed );
  const int n = I.n;
  const auto A = arcs( I );
- Cell C( "scc" , c , std::size_t( n ) , A.size() , r );
+ Cell C( "scc" , I.kind , std::size_t( n ) , A.size() , r );
  if( measured( { "std vector" , "std vector A/A" } ) ) {
   const StdGraph< false > G( n , A , true );
   for( const char * who : { "std vector" , "std vector A/A" } )
@@ -1331,7 +1375,7 @@ void bcc( const std::string & c , int n0 , int r , unsigned seed )
  const Input I = make( c , n0 , false , seed );
  const int n = I.n;
  const auto A = arcs( I );
- Cell C( "bcc" , c , std::size_t( n ) , A.size() , r );
+ Cell C( "bcc" , I.kind , std::size_t( n ) , A.size() , r );
 #ifdef ADS_HAS_BOOST
  if( measured( { "Boost adjacency_list" , "Boost adjacency_list A/A" } ) ) {
   using BG = boost::adjacency_list<
@@ -1379,7 +1423,7 @@ void bcc( const std::string & c , int n0 , int r , unsigned seed )
 /// step to a random node by an edge not yet used: an Eulerian graph
 Input closedWalk( int n , std::size_t m , bool directed , std::mt19937_64 & g )
 {
- Input I{ n , {} , directed };
+ Input I{ n , {} , directed , {} };
  std::set< std::pair< int , int > > used;
  auto key = [ & ]( int u , int v ) {
   return( directed ? std::pair( u , v )
@@ -1456,7 +1500,7 @@ void matching( const std::string & c , int n0 , int r , unsigned seed )
  const int n = I.n;
  const auto A = arcs( I );
  const auto E = edgesOf( I , A );
- Cell C( "matching" , c , std::size_t( n ) , E.size() , r );
+ Cell C( "matching" , I.kind , std::size_t( n ) , E.size() , r );
 #ifdef ADS_LEMON_MATCHING
  if( measured( { "LEMON MaxMatching" } ) ) {
   lemon::SmartGraph G;
@@ -1518,6 +1562,11 @@ void wmatching( int n , int r , unsigned seed )
    k = { { "edges" , ( long long )M.second.size() } };
    return( M.first );
    } );
+ C( "ADS Galil" , [ & ]( Counts & k ) {
+  const auto M = ADS::maxWeightMatchingGalil( n , L );
+  k = { { "edges" , ( long long )M.second.size() } };
+  return( M.first );
+  } );
 #ifdef ADS_LEMON_MATCHING
  if( measured( { "LEMON MaxWeightedMatching" } ) ) {
   lemon::SmartGraph G;
