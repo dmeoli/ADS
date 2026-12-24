@@ -9,7 +9,8 @@
  *
  * `RollbackUnionFind` is the forest of the parents with the union by rank
  * and without any compression of the paths, so that `find()` costs
- * \f$ O( \log n ) \f$ in the worst case (Lemma 2 of \ref theory_mfset_union);
+ * \f$ O( \log n ) \f$ in the worst case
+ * (\manual{11-mfset,lem-11-2,Lemma 11.2} of the manual);
  * each `merge()` changes at most three words (a parent, a size and a
  * rank), which a record on a stack keeps, `undo()` puts them back in
  * \f$ O( 1 ) \f$, and `rollback( t )` undoes the
@@ -21,8 +22,9 @@
  * `offlineConnectivity()` answers, for a sequence of \f$ k \f$ operations on
  * \f$ n \f$ nodes, each the insertion of an edge, its deletion or a question
  * (whether two nodes are connected, or how many components there are), the
- * questions in their order, by the segment tree over the times of Lemma 4 of
- * \ref theory_mfset_rollback, in \f$ O( k \log k \log n ) \f$ expected time
+ * questions in their order, by the segment tree over the times of
+ * \manual{11-mfset,lem-11-6,Lemma 11.6} of the manual (see
+ * \ref theory_mfset_rollback), in \f$ O( k \log k \log n ) \f$ expected time
  * (the hash table that pairs each deletion with its insertion) and
  * \f$ O( k \log k ) \f$ space.
  *
@@ -235,9 +237,10 @@ struct ConnectivityOp
 /// `COMPONENTS`
 ///
 /// In pseudocode (the divide and conquer of Eppstein on the times, beyond
-/// the book; it is correct by Lemma 4 of \ref theory_mfset_rollback), with
-/// \f$ q( t ) \f$ the number of the questions before the time \f$ t \f$ and
-/// \f$ L( x ) \f$ the edges of the node \f$ x \f$ of the segment tree:
+/// the book; it is correct by \manual{11-mfset,lem-11-6,Lemma 11.6} of the
+/// manual), with \f$ q( t ) \f$ the number of the questions before the time
+/// \f$ t \f$ and \f$ L( x ) \f$ the edges of the node \f$ x \f$ of the segment
+/// tree:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{offlineConnectivity}( n , \mathit{ops} )

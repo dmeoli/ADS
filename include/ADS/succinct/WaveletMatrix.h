@@ -124,8 +124,8 @@ class WaveletMatrix
  /// the sequence \f$ x \f$, its items of \f$ w \f$ bits (0: the bits of the
  /// largest one), built by the passes of up to 8 levels of the constructor
  /// below on the calling thread, the levels those of a stable partition by
- /// each bit, from the most significant one (see Lemma 7 of
- /// \ref theory_succinct_parallel)
+ /// each bit, from the most significant one (see
+ /// \manual{22-succinct,lem-22-25,Lemma 22.25} of the manual)
  ///
  /// In pseudocode (Claude, Navarro and Ordóñez, beyond the book):
  /// \f[

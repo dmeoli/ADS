@@ -5617,12 +5617,27 @@ of `Heaps.h` puts the `IndexedDaryHeap` of [chapter 9](09-priority.md#ch-9)
 under the concept of the heaps of abLEMON, in which the cross-reference map
 belongs to the caller and the algorithm writes it directly. Here the map
 holds a slot of the heap of ADS for an item in the heap, and the state
-`PRE_HEAP` or `POST_HEAP` otherwise, as in the `FibHeap` of abLEMON. Since the
-freed slots are taken again, the heap of ADS has as many ids as the largest
-frontier (Lemma 20 of the theory page of the graphs). Each operation costs
-one read of the map more than in the heap of ADS, i.e., one dependent load
-more than `BinHeap` makes, which may or may not be visible (we have not
-measured it). In exchange, it brings to abLEMON the subject of ADS, and with
+`PRE_HEAP` or `POST_HEAP` otherwise, as in the `FibHeap` of abLEMON, and the
+freed slots are kept in a list and taken again before a new one.
+
+<span id="lem-14-70"></span>**Lemma 14.70.** *The `state()` of `DaryHeap` is
+right after any sequence of the operations of the concept and of writes of
+`PRE_HEAP` by the caller, and the heap of ADS has at most $f$ ids, $f$ the
+largest number of items in the heap at once.*
+
+*Proof.* `push()` writes the slot into the map before the heap of ADS takes
+it, and `pop()`, `erase()` and `state( i , st )` write `POST_HEAP` (or
+$st$) when the slot is freed, so that a nonnegative value is always the slot
+of an item in the heap; a write of the caller sets a negative value, which
+`state()` reads as it is. A new slot is taken only when the list is empty,
+i.e., when every slot is in use, whence the bound. $\square$
+
+Each operation costs one read of the map more than in the heap of ADS, i.e.,
+one dependent load more than `BinHeap` makes, whose map holds the place
+itself, which may or may not be visible (we have not measured it); removing
+it would need the heap of ADS to keep the place of an item in the map of
+abLEMON, a parameter that `IndexedDaryHeap` does not have. In exchange, it
+brings to abLEMON the subject of ADS, and with
 `Policy = Dynamic<>` an observer of `subject()` receives every insertion,
 erasure and change of key that the algorithm of abLEMON makes on its frontier.
 
@@ -5630,7 +5645,25 @@ erasure and change of key that the algorithm of abLEMON makes on its frontier.
 same concept, although they have no decrease-key. A decrease pushes a second
 copy of the item, and the stale copies are skipped when they reach the top;
 this is valid while no key pushed is below the last one popped, which holds
-for Dijkstra's algorithm with nonnegative integer lengths (Lemma 21). In
+for Dijkstra's algorithm with nonnegative integer lengths.
+
+<span id="lem-14-71"></span>**Lemma 14.71.** *Let a monotone queue without
+decrease-key hold copies ( slot , key ), a decrease or an increase push a new
+copy, a slot be never reused before `clear()`, and a copy be dropped at the
+top when its slot left or its key is not the priority of the slot. If every
+key pushed is not less than the last key popped, `top()` and `prio()` give
+an item of least priority, and a sequence of $q$ pushes of copies costs at
+most $q$ extractions.*
+
+*Proof.* The live copy of a slot is the last one pushed, whose key is the
+priority of the slot; any other copy of the slot either has another key or
+is a duplicate of the live one, dropped once its slot left. The live copies
+are therefore the items with their priorities, the queue extracts the least
+key first, and the dropped copies precede it with keys not greater, which
+the monotone use allows; each copy is extracted once. $\square$
+
+Dijkstra's algorithm with nonnegative integer lengths satisfies the
+hypothesis, and pushes each node once, so that the slots are at most $n$. In
 this use the window of the queue of [Dial
 1969](Z-bibliography.md#ref-dial1969) then takes $O( C )$ buckets for the
 lengths at most $C$, against the bucket per distance of the `BucketHeap` of
@@ -5727,7 +5760,24 @@ it, and so do `bipartiteBMatching()` and `branchAndBoundMatching()`, the
 book's part. Similarly, the solve from scratch of the `Assignment` of
 [§14.11.3](14-graph.md#sec-14-11-3) runs the `MinCostAssignment` of abLEMON,
 whose potentials, with the sign of the rows changed, are a dual solution of
-the assignment (Lemma 22 of the theory page); from them the repairs after
+the assignment.
+
+<span id="lem-14-72"></span>**Lemma 14.72.** *Let the potentials $\pi$ of
+`MinCostAssignment` satisfy $c( i , j ) \ge \pi( b_j ) - \pi( r_i )$ on
+every edge, with equality on the pairs of its assignment. Then, with
+$u_i = - \pi( r_i )$ and $v_j = \pi( b_j )$, the reduced costs
+$c( i , j ) - u_i - v_j$ of the finite costs are nonnegative and zero on the
+pairs of the assignment, i.e., $( u , v )$ is a dual solution in which the
+pairs of the assignment of abLEMON are tight, the hypothesis of
+[Lemma 14.52](14-graph.md#lem-14-52).*
+
+*Proof.* $c( i , j ) - u_i - v_j = c( i , j ) + \pi( r_i ) - \pi( b_j )$,
+which is the slack of the inequality of abLEMON. $\square$
+
+The same conversion holds for the potentials of `NetworkSimplex` on the
+network of the assignment, whose reduced cost of an arc is $c + \pi(
+\mathit{tail} ) - \pi( \mathit{head} )$, and `NetworkSimplexAssignment`
+gives them to `Assignment` in the same way. From them the repairs after
 `setCost()`, `setRow()` and `setColumn()` go on as before. These warm
 repairs stay with ADS by default. Defining `ADS_MATCHING_LEMON` or
 `ADS_ASSIGNMENT_LEMON` to 0 keeps the code of ADS, as the benchmarks do.
@@ -5760,6 +5810,24 @@ setters of one arc or of one node, `warmCost()`, `warmUpper()` and
 of a map. Finally, `Preflow` gets `initWarm( flow )`, which repairs a flow
 with deficits by moving each deficit forward along the arcs that carry flow
 out of its node, and `runWarm()`, which does so from the last flow.
+
+<span id="lem-14-73"></span>**Lemma 14.73.** *Let $f$ satisfy the
+capacities, and let the nodes $v \ne s$ with more flow out than in be
+repeatedly taken, the flow of an arc out of $v$ that carries $f( a ) > 0$
+lowered by $\min\{ f( a ) , -e( v ) \}$, $e( v )$ the excess of $v$. With
+integer values the repair ends after at most $\sum_a f( a )$ steps, and it
+leaves a preflow, i.e., no node but $s$ with a negative excess, of value at
+least that of $f$ less the deficits removed.*
+
+*Proof.* A node with $e( v ) < 0$ has an arc out with positive flow, since
+its outflow exceeds its inflow, which is not negative; each step lowers the
+total flow by at least 1, and moves the deficit removed at $v$ to the head
+of the arc, so that the excesses of the other nodes do not fall below 0 but
+by the step that marks them again. $\square$
+
+A preflow is what the two phases of [Goldberg and Tarjan
+1988](Z-bibliography.md#ref-goldberg1988) start from, and
+`Preflow::initWarm()` hands it to `init()`.
 
 `Warm.h` builds three solvers on them. `MaxFlowObserver` of
 [§14.13.2](14-graph.md#sec-14-13-2) takes its solves from an engine, the

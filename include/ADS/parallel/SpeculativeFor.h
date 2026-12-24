@@ -18,12 +18,13 @@
  * changes the state if \f$ i \f$ holds all its reservations and returns
  * true, or returns false to be tried again in the next round, and the
  * holder of a reservation frees it, so that all of them are free at the end
- * of a round. By Lemma 4 of \ref theory_parallel_reserve the least
- * iteration of a round commits and the result is the sequential one. The
- * phase-parallel framework of Shen, Wan, Gu and Sun generalizes the scheme
- * to the loops whose dependences are not conflicts on places (e.g., the
- * longest increasing subsequence); for the greedy algorithms on graphs the
- * reservations remain the method of the benchmark suites (PBBS, GBBS).
+ * of a round. By \manual{25-parallel,lem-25-22,Lemma 25.22} of the manual
+ * the least iteration of a round commits and the result is the sequential
+ * one. The phase-parallel framework of Shen, Wan, Gu and Sun generalizes
+ * the scheme to the loops whose dependences are not conflicts on places
+ * (e.g., the longest increasing subsequence); for the greedy algorithms on
+ * graphs the reservations remain the method of the benchmark suites (PBBS,
+ * GBBS).
  *
  * The contracts [see `Contract.h`]: \f$ s \le e \f$, \f$ g \ge 1 \f$; the
  * `reserve()` of distinct iterations write only reservations (and their
@@ -149,7 +150,8 @@ concept SpeculativeStep = requires( S & s , std::size_t i )
 /// iterations; its work in `*c`, if given
 ///
 /// In pseudocode (Blelloch, Fineman, Gibbons and Shun, beyond the book; it
-/// is correct by Lemma 4 of \ref theory_parallel_reserve):
+/// is correct by \manual{25-parallel,lem-25-22,Lemma 25.22} of the
+/// manual):
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{procedure}\ \mathrm{speculativeFor}( \mathit{ex} ,

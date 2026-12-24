@@ -56,7 +56,7 @@
  * \f$ d( s ) = 0 \f$, where each sum is the one of the computer (for the
  * floating points too, since a sum with a cost that is not negative does
  * not decrease, the property on which the algorithm of Dijkstra rests; see
- * Lemma 5 of \ref theory_parallel_sssp).
+ * \manual{25-parallel,lem-25-24,Lemma 25.24} of the manual).
  *
  * Each step costs work proportional to the arcs of its nodes and depth
  * proportional to the arcs of one node, a chunk of the frontier and the

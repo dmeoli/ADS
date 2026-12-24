@@ -6,24 +6,19 @@
  \ingroup area_search
 
  \details The headers of `include/ADS/search` answer questions on a vector by
- looking at few of its items: the place of a key in a sorted vector (the binary
- search of section 1.2 of the book and the search by interpolation of section
- 12.1), the minimum and the local optima, the item of a given rank (the
- selection of section 17.1), and the minimum of any range of an array after a
- preprocessing, together with the engineered versions of these searches that
- count the misses of the cache and the branches that the processor mispredicts.
- This page collects what the headers take for granted: the definitions and the
- notation shared by all of them (see \ref theory_search_notation), the lower
- bounds and the invariants of the searches in a sorted vector (see \ref
- theory_search_sorted), the searches laid out for the memory (see \ref
- theory_search_memory), the minimum and the local optima (see \ref
- theory_search_minimum), the selection (see \ref theory_search_select), the
- range minima (see \ref theory_search_rmq), the PGM-index compressed and
- made dynamic (see \ref theory_search_learned), and the packed memory array
- (see \ref theory_search_pma). The pseudocode of each
- algorithm is instead on the page of its header, in the comment of its
- function, together with the section of the book, or the paper, that it
- follows.
+ looking at few of its items: the place of a key in a sorted vector (the
+ binary search of section 1.2 of the book and the search by interpolation of
+ section 12.1), the minimum and the local optima, the item of a given rank
+ (the selection of section 17.1), and the minimum of any range of an array
+ after a preprocessing, together with the engineered versions of these
+ searches that count the misses of the cache and the branches that the
+ processor mispredicts. This page collects the notation that the headers
+ share (see \ref theory_search_notation) and, for each family of searches,
+ the property on which it is correct and its bound (from
+ \ref theory_search_sorted to \ref theory_search_pma); the proofs, the
+ figures and the discussion are in \manual{06-search,ch-6,chapter 6} of the
+ manual, and the pseudocode of each algorithm is on the page of its header,
+ in the comment of its function.
 
  \tableofcontents
 
@@ -64,98 +59,48 @@
          its last level and at the others</td></tr>
  </table>
 
- A comparison-based search is a <em>decision tree</em> (section 2.7.4): a
- binary tree whose inner nodes are the comparisons and whose leaves are the
- answers, a run being the path from the root to a leaf, so that the worst case
- of the search is the height of its tree (`decisionTree()` of `BinarySearch.h`
- builds the tree of the binary search).
+ A comparison-based search is a <em>decision tree</em> (section 2.7.4),
+ whose inner nodes are the comparisons and whose leaves are the answers, so
+ that the worst case of the search is the height of its tree
+ (`decisionTree()` of `BinarySearch.h` builds the tree of the binary search;
+ see \manual{06-search,sec-6-1,section 6.1} of the manual).
 
  \section theory_search_sorted Searches in a sorted vector
 
- <em>Lemma 1 (the lower bound of the search).</em> Every comparison-based
- search for the place \f$ \mathrm{lowerBound}( v ) \f$ in a sorted vector of
- \f$ n \f$ items makes, in the worst case,
- \f[
-   \lceil \log_2 ( n + 1 ) \rceil \tag{1}
- \f]
- comparisons at least.
+ Every comparison-based search for \f$ \mathrm{lowerBound}( v ) \f$ in a
+ sorted vector of \f$ n \f$ items makes at least
+ \f$ \lceil \log_2 ( n + 1 ) \rceil \f$ comparisons in the worst case, since
+ its decision tree has \f$ n + 1 \f$ leaves at least
+ (\manual{06-search,lem-6-2,Lemma 6.2} of the manual), and `lowerBound()`
+ meets the bound by keeping the invariant
+ \f$ A[ \mathit{lo} - 1 ] < v \le A[ \mathit{hi} ] \f$, the part to examine
+ halving at each comparison (\manual{06-search,lem-6-3,Lemma 6.3}); the
+ middle \f$ \mathit{lo} + \lfloor ( \mathit{hi} - \mathit{lo} ) / 2 \rfloor \f$
+ never overflows. The binary search of the book (`binarySearch()`) stops as
+ soon as it meets \f$ v \f$, at the price of two comparisons per step
+ (\manual{06-search,lem-6-1,Lemma 6.1}). When the answer \f$ h \f$ is near
+ the start, or the length is not known, the search of Bentley and Yao
+ (`gallopSearch()`, `exponentialSearch()`, `unboundedSearch()`) doubles a
+ bound before the binary search, at most
+ \f$ 2 \lceil \log_2 ( h + 1 ) \rceil \f$ comparisons for \f$ h \ge 1 \f$,
+ independent of \f$ n \f$ (\manual{06-search,lem-6-4,Lemma 6.4}); the same
+ scheme searches any monotone predicate on the integers, e.g., the integer
+ square root (`integerSqrt()`, \manual{06-search,lem-6-5,Lemma 6.5}).
 
- Indeed, the answer is one of the \f$ n + 1 \f$ places \f$ 0 , \ldots , n \f$,
- each of which is the answer for some \f$ v \f$, and its decision tree has
- therefore \f$ n + 1 \f$ leaves at least; a binary tree of height \f$ h \f$ has
- at most \f$ 2^h \f$ of them, whence (1).
-
- The binary search meets (1). `lowerBound()` keeps the invariant
- \f[
-   A[ \mathit{lo} - 1 ] < v \le A[ \mathit{hi} ] , \tag{2}
- \f]
- with \f$ A[ -1 ] = -\infty \f$ and \f$ A[ n ] = +\infty \f$, which holds at
- the start with \f$ \mathit{lo} = 0 \f$ and \f$ \mathit{hi} = n \f$; a
- comparison of \f$ v \f$ with \f$ A[ m ] \f$ moves one of the two ends to
- \f$ m \f$ or to \f$ m + 1 \f$ and keeps (2), and the length
- \f$ \mathit{hi} - \mathit{lo} \f$ goes from \f$ \ell \f$ to at most
- \f$ \lfloor \ell / 2 \rfloor \f$; hence the loop ends after
- \f$ \lceil \log_2 ( n + 1 ) \rceil \f$ comparisons with
- \f$ \mathit{lo} = \mathit{hi} \f$, which is the answer by (2). The binary
- search of the book (`binarySearch()`) stops as soon as it meets \f$ v \f$, at
- the price of two comparisons per step, and its decision tree has all its
- levels full but the last one, so that its height is
- \f$ \lfloor \log_2 n \rfloor \f$. The middle is computed as
- \f$ \mathit{lo} + \lfloor ( \mathit{hi} - \mathit{lo} ) / 2 \rfloor \f$, which
- never overflows, unlike \f$ ( \mathit{lo} + \mathit{hi} ) / 2 \f$.
-
- When the answer \f$ h \f$ is near the start, or the length of the vector is
- not known, the search of Bentley and Yao doubles a bound before the binary
- search (`gallopSearch()` of `BinarySearch.h`, `exponentialSearch()` and
- `unboundedSearch()` of `MonotoneSearch.h`): the probes at the places
- \f$ 0 , 1 , 3 , 7 , \ldots , 2^k - 1 \f$ stop at the first
- \f$ k = \lceil \log_2 ( h + 1 ) \rceil \f$ with \f$ A[ 2^k - 1 ] \ge v \f$,
- and a binary search on the last interval but the place \f$ 2^k - 1 \f$,
- already compared, i.e., on \f$ 2^{k-1} - 1 \f$ places, costs \f$ k - 1 \f$
- more (and fewer when the doubling passes the end of the vector); in all,
- for \f$ h \ge 1 \f$,
- \f[
-   2 \lceil \log_2 ( h + 1 ) \rceil \tag{3}
- \f]
- comparisons (1 for \f$ h = 0 \f$), which depend on the answer and not on
- \f$ n \f$. Bentley and Yao
- also show that applying the same idea to the search of \f$ k \f$ gives
- \f$ \log_2 h + \log_2 \log_2 h + \cdots \f$, close to the lower bound
- \f$ \log_2 h \f$. The same scheme searches any monotone predicate on the
- integers, e.g., the integer square root (`integerSqrt()`).
-
- The search by interpolation of section 12.1 (`interpolationSearch()` of
- `InterpolationSearch.h`) probes the place that a linear model of the keys
- predicts,
- \f[
-   m = \mathit{lo} + \Big\lfloor ( \mathit{hi} - \mathit{lo} )
-       \frac{v - A[ \mathit{lo} ]}{A[ \mathit{hi} ] - A[ \mathit{lo} ]}
-       \Big\rfloor , \tag{4}
- \f]
- instead of the middle one. On keys drawn independently from the uniform
- distribution the expected number of probes is \f$ \log_2 \log_2 n + O( 1 ) \f$
- (Perl, Itai and Avni), since the expected error of (4) on a part of length
- \f$ \ell \f$ is of the order of \f$ \sqrt{\ell} \f$, so that each probe takes,
- in expectation, the square root of the length; on keys far from uniform (e.g.,
- growing exponentially) a probe may exclude a single item, and the worst case
- is \f$ O( n ) \f$. The learned index refines the same idea with a model that
- has a guaranteed error (see \ref theory_search_memory).
-
- Two searches of Knuth trade the division of the middle for additions alone:
- the Fibonacci search (`fibonacciSearch()` of `KnuthSearches.h`) splits a part
- of length \f$ F_{k+1} - 1 \f$ at its \f$ F_{k-1} \f$-th item into parts of
- lengths \f$ F_{k-1} - 1 \f$ and \f$ F_k - 1 \f$, at most about
- \f$ \log_\phi n \approx 1.44 \log_2 n \f$ comparisons with \f$ \phi \f$ the
- golden ratio, and the uniform binary search (`uniformBinarySearch()`) keeps a
- place and the width of the next step, taken from a table computed once.
- Finally, the searches of `SortedSearches.h` apply the invariant (2) to other
- predicates that are false and then true along the vector: the rotation point
- of a rotated vector, which is the first place with
- \f$ A[ m ] \le A[ n - 1 ] \f$; the item closest to a value, which is
- \f$ A[ r ] \f$ or \f$ A[ r - 1 ] \f$ for \f$ r = \mathrm{lowerBound}( x ) \f$;
- and the item of rank \f$ k \f$ of two sorted vectors, where the number
- \f$ i \f$ of the \f$ k + 1 \f$ smallest items taken from the shorter vector is
- the first one with \f$ S[ i ] \ge L[ k - i ] \f$.
+ The search by interpolation of section 12.1 (`interpolationSearch()`)
+ probes the place that a linear model of the keys predicts instead of the
+ middle one, at most \f$ n \f$ probes, and \f$ \log_2 \log_2 n + O( 1 ) \f$
+ expected on keys drawn independently from the uniform distribution (Perl,
+ Itai and Avni; \manual{06-search,lem-6-6,Lemma 6.6} of the manual). The
+ Fibonacci search and the uniform binary search of Knuth
+ (`fibonacciSearch()`, `uniformBinarySearch()`) trade the division of the
+ middle for additions alone (\manual{06-search,lem-6-7,Lemma 6.7}), and the
+ searches of `SortedSearches.h` apply the invariant of `lowerBound()` to
+ other predicates that are false and then true along the vector, among
+ which the rotation point of a rotated vector
+ (\manual{06-search,lem-6-8,Lemma 6.8}), the item closest to a value and
+ the item of rank \f$ k \f$ of two sorted vectors
+ (\manual{06-search,sec-6-2,section 6.2}).
 
  <table>
  <caption>The searches of a key in a sorted vector</caption>
@@ -164,7 +109,7 @@
      <td>\f$ 2 ( \lfloor \log_2 n \rfloor + 1 ) \f$ at most</td>
      <td>section 1.2</td></tr>
  <tr><td><tt>lowerBound()</tt>, <tt>upperBound()</tt></td>
-     <td>\f$ \lceil \log_2 ( n + 1 ) \rceil \f$, as (1)</td>
+     <td>\f$ \lceil \log_2 ( n + 1 ) \rceil \f$, optimal</td>
      <td>exercise 12.13</td></tr>
  <tr><td><tt>gallopSearch()</tt>, <tt>exponentialSearch()</tt></td>
      <td>\f$ 2 \lceil \log_2 ( h + 1 ) \rceil + O( 1 ) \f$, \f$ h \f$ the
@@ -185,52 +130,28 @@
  \section theory_search_memory Searches laid out for the memory
 
  On a modern processor the comparisons of a binary search cost less than the
- two events that surround them: a miss of the cache at each of the first
- levels, since the places probed are far apart, and a misprediction of the
- branch that follows each comparison, which on random keys is right half of the
- times. The headers `StaticSearch.h` and `PGMIndex.h` remove the two costs, one
- at a time.
-
- The binary search with no branch of Khuong and Morin
- (`branchlessLowerBound()`) keeps a base \f$ b \f$ and a length \f$ \ell \f$,
- and at each step sets \f$ b \gets b + h \f$ if \f$ A[ b + h ] < v \f$, with
- \f$ h = \lfloor \ell / 2 \rfloor \f$, and \f$ \ell \gets \ell - h \f$ whatever
- the outcome: the comparison feeds a conditional move rather than a jump, and
- since the next two places that may be probed are known, both are prefetched,
- so that the misses of two steps overlap. The S+ tree of Slotin (`SPlusTree`)
- removes the misses instead: the sorted items, cut into nodes of \f$ B \f$
- items, are the leaves of a static B+-tree whose inner nodes have \f$ B \f$
- keys and \f$ B + 1 \f$ children, stored level by level with no pointer, and a
- search reads one line per level, i.e.,
- \f[
-   H = 1 + \Big\lceil \log_{B+1} \Big\lceil \frac{n}{B} \Big\rceil
-       \Big\rceil \tag{5}
- \f]
- lines, against the \f$ \log_2 n - \log_2 B \f$ misses of the binary search; in
- a node the child to take is the count of the keys smaller than \f$ v \f$,
- which the vectors of the processor compute with no branch (`countLess()` of
- `CountLess.h`).
-
- The PGM-index of Ferragina and Vinciguerra (`PGMIndex`) replaces the inner
- nodes by a model of the keys: the points \f$ ( A[ i ] , i ) \f$ are covered by
- the fewest segments whose lines predict each place within \f$ \epsilon \f$,
- and the first keys of the segments are covered in turn, with error
- \f$ \epsilon_r \f$, up to a single segment. The fewest segments are found in
- one pass by the algorithm of O'Rourke, which keeps the lines that pass between
- the points moved up and down by \f$ \epsilon \f$ as the region between two
- convex hulls, each point updating them in amortized \f$ O( 1 ) \f$. Since a
- horizontal line through the middle of any \f$ 2 \epsilon + 1 \f$ consecutive
- places is within the error, a segment (but the last) covers keys whose first
- places span at least \f$ 2 \epsilon + 1 \f$ places; hence the last level has
- \f$ m \le \lceil n / ( 2 \epsilon + 1 ) \rceil \f$ segments, there are
- \f$ O( \log_{2 \epsilon_r} m ) \f$ levels, and a search, a binary search of
- \f$ O( \epsilon_r ) \f$ places per level and one of \f$ O( \epsilon ) \f$
- places at the end, costs
- \f[
-   O( \log \epsilon_r \cdot \log_{2 \epsilon_r} m + \log \epsilon ) , \tag{6}
- \f]
- in a space proportional to \f$ m \f$, which on regular keys is far smaller
- than \f$ n / ( 2 \epsilon ) \f$.
+ misses of the cache and the mispredictions of the branches that surround
+ them, and `StaticSearch.h` removes the two costs one at a time
+ (\manual{06-search,sec-6-3,section 6.3} of the manual). The binary search
+ with no branch of Khuong and Morin (`branchlessLowerBound()`) feeds each
+ comparison to a conditional move and prefetches the two places that may be
+ probed next, with \f$ \lceil \log_2 n \rceil + 1 \f$ comparisons whatever
+ \f$ v \f$ (\manual{06-search,lem-6-9,Lemma 6.9}). The S+ tree of Slotin
+ (`SPlusTree`) is a static B+-tree with nodes of \f$ B \f$ keys stored level
+ by level with no pointer, so that a search reads one line per level,
+ \f$ H = 1 + \lceil \log_{B+1} \lceil n / B \rceil \rceil \f$ lines against
+ the \f$ \log_2 n - \log_2 B \f$ misses of the binary search, the child in a
+ node being the count of the keys smaller than \f$ v \f$ (`countLess()` of
+ `CountLess.h`; \manual{06-search,lem-6-10,Lemma 6.10}). The PGM-index of
+ Ferragina and Vinciguerra (`PGMIndex`) replaces the inner nodes by the
+ fewest segments whose lines predict each place within \f$ \epsilon \f$,
+ found in one pass by the algorithm of O'Rourke, and covers their first keys
+ in turn with error \f$ \epsilon_r \f$; each segment but the last spans at
+ least \f$ 2 \epsilon + 1 \f$ places, hence
+ \f$ m \le \lceil n / ( 2 \epsilon + 1 ) \rceil \f$ segments and a search in
+ \f$ O( \log \epsilon_r \cdot \log_{2 \epsilon_r} m + \log \epsilon ) \f$
+ (\manual{06-search,lem-6-11,Lemma 6.11} and
+ \manual{06-search,sec-6-4,section 6.4}).
 
  <table>
  <caption>The searches laid out for the memory</caption>
@@ -239,7 +160,7 @@
  <tr><td><tt>branchlessLowerBound()</tt></td>
      <td>\f$ \lceil \log_2 n \rceil + 1 \f$ probes, misses overlapped</td>
      <td>none</td><td>Khuong and Morin (2017)</td></tr>
- <tr><td><tt>SPlusTree</tt></td><td>\f$ H \f$ of (5)</td>
+ <tr><td><tt>SPlusTree</tt></td><td>\f$ H \f$, the levels</td>
      <td>\f$ n / B \f$ items</td><td>Slotin (2022)</td></tr>
  <tr><td><tt>PGMIndex</tt></td>
      <td>\f$ O( \log_{2 \epsilon_r} m ) \f$ windows,
@@ -250,100 +171,48 @@
 
  \section theory_search_minimum The minimum and the local optima
 
- <em>Lemma 2 (the minimum).</em> Every comparison-based algorithm that finds
- the minimum of \f$ n \f$ distinct items makes \f$ n - 1 \f$ comparisons at
- least (section 2.6), and `min()` of `Minimum.h` makes exactly \f$ n - 1 \f$
- (section 1.2).
-
- Indeed, an item that has never lost a comparison may still be the minimum, and
- a comparison makes at most one item lose for the first time; hence
- \f$ n - 1 \f$ comparisons are needed to leave a single item that never lost.
- The same argument gives the bound of the minimum and the maximum together
- (`minMax()`), where an item must lose once to be excluded from being the
- minimum and win once to be excluded from being the maximum: a comparison of
- two items never compared gives one loss and one win at once, the others at
- most one of the two, and pairing the items before comparing them with the
- current minimum and maximum spends
- \f[
-   \Big\lceil \frac{3 n}{2} \Big\rceil - 2 \tag{7}
- \f]
- comparisons, which is optimal (Pohl, beyond the book); the divide et impera of
- `minMaxDivide()` reaches (7) when \f$ n \f$ is a power of 2, by the recurrence
- \f$ T( n ) = 2 T( n / 2 ) + 2 \f$, \f$ T( 2 ) = 1 \f$.
-
- A local optimum is cheaper than the minimum. A <em>peak</em> of \f$ A \f$ is
- an item not smaller than its neighbors, the places out of \f$ A \f$ counting
- as \f$ -\infty \f$, and one always exists, e.g., the maximum. `findPeak()` of
- `LocalOptima.h` keeps the invariant that
- \f$ A[ \mathit{lo} .. \mathit{hi} ] \f$ rises into \f$ \mathit{lo} \f$ and
- falls out of \f$ \mathit{hi} \f$, i.e.,
- \f$ A[ \mathit{lo} - 1 ] < A[ \mathit{lo} ] \f$ and
- \f$ A[ \mathit{hi} ] \ge A[ \mathit{hi} + 1 ] \f$: under it the maximum of the
- part is a peak of \f$ A \f$, and comparing \f$ A[ m ] \f$ with
- \f$ A[ m + 1 ] \f$ keeps it on one of the two halves. Hence a peak costs
- \f$ \lceil \log_2 n \rceil \f$ comparisons, against the \f$ n - 1 \f$ of the
- maximum. On a binary tree the walk down to a smaller child gives a local
- minimum in \f$ O( h ) \f$, \f$ h \f$ the height; on general graphs no such
- bound exists, since a local minimum of the hypercube of dimension \f$ d \f$
- needs about \f$ 2^{d / 2} \f$ evaluations (Aldous).
+ Every comparison-based algorithm that finds the minimum of \f$ n \f$
+ distinct items makes \f$ n - 1 \f$ comparisons at least (section 2.6), as
+ many as `min()` of `Minimum.h`, and the minimum and the maximum together
+ (`minMax()`) need \f$ \lceil 3 n / 2 \rceil - 2 \f$, which pairing the
+ items attains (Pohl; \manual{06-search,lem-6-14,Lemma 6.14} of the manual);
+ the divide et impera of `minMaxDivide()` attains it when \f$ n \f$ is a
+ power of 2 (\manual{06-search,lem-6-15,Lemma 6.15}). A <em>peak</em>, an
+ item not smaller than its neighbors, is cheaper: `findPeak()` of
+ `LocalOptima.h` keeps a part that rises into its left end and falls out of
+ its right one, and finds a peak in \f$ \lceil \log_2 n \rceil \f$
+ comparisons, while a local minimum of a binary tree of height \f$ h \f$
+ costs \f$ O( h ) \f$ (\manual{06-search,lem-6-16,Lemma 6.16}); on the
+ hypercube of dimension \f$ d \f$ a local minimum needs about
+ \f$ 2^{d / 2} \f$ evaluations (Aldous; see
+ \manual{06-search,sec-6-7,section 6.7}).
 
  \section theory_search_select The selection
 
- The item of rank \f$ k \f$ can be found without sorting. The selection of
- Hoare (`selection()` of `Selection.h`, section 17.1) partitions the part
- around a pivot as quicksort does, and goes on in the side that holds rank
- \f$ k \f$ only. With the pivot chosen at random its rank is uniform, the side
- kept is in the worst case the larger one, and the expected number of
- comparisons satisfies
- \f[
-   T( n ) \le n - 1 + \frac{2}{n} \sum_{q = \lfloor n / 2 \rfloor}^{n - 1}
-   T( q ) , \tag{8}
- \f]
- whose solution, by substitution of \f$ T( q ) \le c q \f$, is
- \f$ T( n ) \le c n \f$ with \f$ c = 4 \f$; hence the selection is linear in
- expectation on every input, while a pivot that is always the smallest item
- gives \f$ \Theta( n^2 ) \f$.
-
- <em>Lemma 3 (the median of the medians).</em> If the pivot is the median of
- the medians of the groups of 5 items, at least \f$ 3 n / 10 - O( 1 ) \f$ items
- lie on each side of it, and the selection makes
- \f[
-   T( n ) \le T( n / 5 ) + T( 7 n / 10 ) + O( n ) = O( n ) \tag{9}
- \f]
- comparisons in the worst case (Blum, Floyd, Pratt, Rivest and Tarjan).
-
- Indeed, half of the \f$ n / 5 \f$ medians are not larger than the pivot, and
- each of them has 3 items of its group not larger than it; the same holds on
- the other side. The pivot costs a selection on \f$ n / 5 \f$ items, the
- remaining part has at most \f$ 7 n / 10 \f$ of them, and since
- \f$ 1 / 5 + 7 / 10 < 1 \f$ the work of the levels of the recursion falls
- geometrically, whence (9) (`medianOfMedians()`).
-
- The engineered `nthElement()` of `NthElement.h` reaches fewer comparisons than
- (8) by the sampling of Floyd and Rivest: a sample of about \f$ n^{2/3} \f$
- items, selected recursively, gives a pivot whose rank is just past \f$ k \f$
- with high probability, so that one partition leaves the part of rank \f$ k \f$
- with \f$ o( n ) \f$ items, and the expected number of comparisons is
- \f$ n + \min( k , n - k ) + o( n ) \f$ (Kiwiel), which is optimal up to the
- term \f$ o( n ) \f$. Each round charges the items of its part to a budget
- of \f$ 4 n \f$ items, and a round whose part the rest of the budget does not
- cover falls back to the median of the medians, whose rounds cost (9) (on
- many items equal to the pivot, a second partition takes them away when the
- part kept would exceed \f$ 7 m / 10 + 2 \f$ items of a part of \f$ m \f$;
- the device is the introselect of Musser, with the budget counted in items
- rather than in rounds); the other rounds partition at most \f$ 4 n \f$ items, and their
- samples, of \f$ O( m^{2/3} ) \f$ items for a part of \f$ m > 600 \f$, less
- than \f$ m / 16 \f$, are selected within their own budgets, so that by
- induction the worst case is \f$ O( n ) \f$.
+ The selection of Hoare (`selection()` of `Selection.h`, section 17.1)
+ partitions around a pivot as quicksort does and goes on in the side that
+ holds rank \f$ k \f$ only: with a random pivot the expected number of
+ comparisons is linear on every input
+ (\manual{06-search,lem-6-17,Lemma 6.17} of the manual), while a pivot that
+ is always the smallest item gives \f$ \Theta( n^2 ) \f$. With the median of
+ the medians of the groups of 5 as the pivot (`medianOfMedians()`), at least
+ \f$ 3 n / 10 - O( 1 ) \f$ items lie on each side of it, and the selection is
+ \f$ O( n ) \f$ in the worst case (Blum, Floyd, Pratt, Rivest and Tarjan;
+ \manual{06-search,lem-6-18,Lemma 6.18}). The engineered `nthElement()` of
+ `NthElement.h` takes its pivot from a sample of Floyd and Rivest, for
+ \f$ n + \min( k , n - k ) + o( n ) \f$ expected comparisons (Kiwiel), and
+ falls back to the median of the medians when a budget of \f$ 4 n \f$ items
+ runs out, as the introselect of Musser does, which keeps the worst case
+ \f$ O( n ) \f$ (\manual{06-search,lem-6-20,Lemma 6.20}).
 
  <table>
  <caption>The selection of the item of rank \f$ k \f$</caption>
  <tr><th>Function</th><th>Pivot</th><th>Comparisons</th></tr>
  <tr><td><tt>selection()</tt></td><td>at random, or the first item</td>
-     <td>\f$ O( n ) \f$ expected by (8), \f$ \Theta( n^2 ) \f$ in the worst
+     <td>\f$ O( n ) \f$ expected, \f$ \Theta( n^2 ) \f$ in the worst
          case</td></tr>
  <tr><td><tt>medianOfMedians()</tt></td><td>the median of the medians of
-     the groups of 5</td><td>\f$ O( n ) \f$ in the worst case, by (9)</td>
+     the groups of 5</td><td>\f$ O( n ) \f$ in the worst case</td>
      </tr>
  <tr><td><tt>nthElement()</tt></td><td>the sample of Floyd and Rivest,
      the median of three on short parts</td>
@@ -353,53 +222,26 @@
 
  \section theory_search_rmq Range minima
 
- After a preprocessing of \f$ A \f$, the query \f$ \mathrm{RMQ}( i , j ) \f$ is
- answered without scanning the range. The <em>sparse table</em> (`SparseTable`
- of `RangeMinimum.h`) stores \f$ \mathrm{RMQ}( i , i + 2^L - 1 ) \f$ for every
- \f$ i \f$ and \f$ L \f$, each from two entries of the row before, in
- \f$ O( n \log n ) \f$; a query takes the better of the two entries of length
- \f$ 2^L \f$, \f$ L = \lfloor \log_2 ( j - i + 1 ) \rfloor \f$, that start at
- \f$ i \f$ and end at \f$ j \f$, which cover the range, since the minimum does
- not mind the overlap.
-
- The linear preprocessing rests on a tree. The <em>Cartesian tree</em> of
- \f$ A \f$ has the leftmost minimum of \f$ A \f$ as its root, and the Cartesian
- trees of the parts on its left and on its right as its subtrees
- (`cartesianTree()`, which builds it in \f$ O( n ) \f$ with a stack holding its
- right spine, each item pushed and popped once).
-
- <em>Lemma 4 (Bender and Farach-Colton).</em> \f$ \mathrm{RMQ}( i , j ) \f$ is
- the lowest common ancestor of \f$ i \f$ and \f$ j \f$ in the Cartesian tree of
- \f$ A \f$, i.e., the node of least depth among those that the Euler tour of
- the tree visits between the first visits of \f$ i \f$ and \f$ j \f$.
-
- Indeed, the lowest common ancestor \f$ a \f$ of \f$ i \f$ and \f$ j \f$ is the
- first node whose place falls in \f$ [ i , j ] \f$ on the path from the root,
- so that the range lies in the subtree of \f$ a \f$, whose root is its minimum;
- between the two first visits the tour does not leave that subtree and returns
- to \f$ a \f$, the only node of least depth there. The depths along a tour
- differ by exactly 1 at each step, and the queries on such an array
- (`PlusMinusOneRangeMinimum`) are answered in \f$ O( 1 ) \f$ after
- \f$ O( n ) \f$ preprocessing: the array is cut into blocks of
- \f$ d = \lfloor \log_2 n \rfloor / 2 \f$ items, a sparse table on the
- \f$ n / d \f$ minima of the blocks costs
- \f$ O( ( n / d ) \log n ) = O( n ) \f$, and a block is determined, up to an
- additive constant, by its \f$ d - 1 \f$ steps of \f$ \pm 1 \f$; hence the
- answers inside all the possible blocks are built once in a table (the trick of
- the Four Russians) of
- \f[
-   2^{d - 1} \cdot d^2 \le \sqrt{n} \, \log_2^2 n = o( n ) \tag{10}
- \f]
- entries. Thus `RangeMinimum` answers in \f$ O( 1 ) \f$ after \f$ O( n ) \f$
- preprocessing on any array.
-
- In practice the constant factors of the reduction are large, and
- `WordRangeMinimum.h` keeps the decomposition into blocks but answers inside a
- block of 64 items by the bits of a word: the stack of the minima from the
- right of the block up to \f$ j \f$, as a mask of 64 bits, has as its lowest
- bit at or above \f$ i \f$ the leftmost minimum of \f$ A[ i .. j ] \f$, one
- count of the trailing zeros, and a query makes at most five reads of the
- memory, independent of one another.
+ The <em>sparse table</em> (`SparseTable` of `RangeMinimum.h`) stores the
+ minima of the ranges of length \f$ 2^L \f$ from each place, in
+ \f$ O( n \log n ) \f$, and answers a query by the two of them that cover the
+ range, in \f$ O( 1 ) \f$ (\manual{06-search,lem-6-21,Lemma 6.21} of the
+ manual). The linear preprocessing rests on the <em>Cartesian tree</em> of
+ \f$ A \f$, built by `cartesianTree()` in \f$ O( n ) \f$ with a stack
+ (\manual{06-search,lem-6-22,Lemma 6.22}): \f$ \mathrm{RMQ}( i , j ) \f$ is
+ the lowest common ancestor of \f$ i \f$ and \f$ j \f$, i.e., the node of
+ least depth that the Euler tour visits between their first visits (Bender
+ and Farach-Colton; \manual{06-search,lem-6-23,Lemma 6.23}), and on the
+ depths of the tour, which differ by 1 at each step,
+ `PlusMinusOneRangeMinimum` answers in \f$ O( 1 ) \f$ after \f$ O( n ) \f$
+ preprocessing, with a sparse table on the minima of blocks of
+ \f$ \lfloor \log_2 n \rfloor / 2 \f$ items and a table of the
+ \f$ o( n ) \f$ possible blocks, as does `RangeMinimum` on any array
+ (\manual{06-search,lem-6-24,Lemma 6.24}). `WordRangeMinimum.h` answers
+ inside a block of 64 items by the bits of a word, the leftmost minimum
+ being the lowest set bit of a mask at or above \f$ i \f$, with at most five
+ independent reads of the memory per query
+ (\manual{06-search,lem-6-25,Lemma 6.25}).
 
  <table>
  <caption>The structures of the range minima</caption>
@@ -420,149 +262,55 @@
 
  \section theory_search_learned The PGM-index compressed and dynamic
 
- The segments of the PGM-index (see \ref theory_search_memory) take 28 bytes
- each, a key, two doubles and a place; the compressed PGM-index of
- Ferragina and Vinciguerra (`CompressedPGMIndex`) shares the slopes among
- the segments and codes the rest in a few tens of bits. The lines that are
- within \f$ \epsilon \f$ of the points of a segment, i.e., the pairs
- \f$ ( \alpha , \beta ) \f$ with
- \f$ | \beta + \alpha x_i - y_i | \le \epsilon \f$ for each of its
- points, are the intersection of \f$ 2 k \f$ half-planes, a convex region,
- and its shadow on the axis of the slopes is the interval
- \f$ [ \alpha^- , \alpha^+ ] \f$ whose ends are the two extreme lines of the
- algorithm of O'Rourke; each slope of the interval has an intercept within
- the error, the middle of
- \f$ [ \max_i ( y_i - \alpha x_i ) - \epsilon ,
- \min_i ( y_i - \alpha x_i ) + \epsilon ] \f$. Hence a set of slopes serves
- all the segments if it hits each of their intervals.
-
- <em>Lemma 5 (the stabbing of the intervals).</em> Sort the intervals by
- their left ends, and grow a group while the next interval meets the
- intersection of the group, opening a new group otherwise; one slope per
- group, in the intersection, hits all the intervals, and no set of fewer
- slopes does.
-
- Indeed, every interval of a group contains the intersection of the group,
- which is not empty by construction. In each group, let \f$ I_g \f$ be the
- interval of least right end, which is the right end of the intersection; the
- first interval of the next group begins after it, and so do all the later
- ones, since the left ends increase. The intervals \f$ I_g \f$ are then
- pairwise disjoint, and a slope hits at most one of them: as many slopes as
- groups are needed.
-
- Each segment then keeps the index of its slope and its intercept, as a
- distance from its first place of at most \f$ \epsilon + 1 \f$; the first
- places of the segments, increasing, are kept by Elias-Fano (see \ref
- theory_succinct_compressed), and their first keys whole, searched by a
- PGM-index of their own in place of the levels above: with \f$ m \f$
- segments and \f$ \sigma \f$ slopes,
- \f[
-   64 + 2 + \Big\lceil \log_2 \frac{n}{m} \Big\rceil +
-   \lceil \log_2 \sigma \rceil + \lceil \log_2( 2 \epsilon + 3 ) \rceil
-   \tag{11}
- \f]
- bits per segment and \f$ 32 \sigma \f$ for the slopes, in single
- precision. Elias-Fano on the first keys would save
- \f$ 62 - \log_2( u / m ) \f$ bits a segment for keys in a universe of size
- \f$ u \f$, but its rank scans the bucket of the key, and on skewed keys most
- of the first keys crowd into a few buckets; the PGM-index of the keys
- finds the segment in the time of the levels of the plain PGM-index, and a
- search adds to that two selects and a field of bits. The rounding of a
- shared slope to a `float` may take a line out of the error; the
- construction checks each segment and gives its own slope to one whose line
- misses a point by more than \f$ \epsilon + 1 \f$.
+ The compressed PGM-index of Ferragina and Vinciguerra
+ (`CompressedPGMIndex`) shares the slopes among the segments: the slopes
+ that keep a segment within its error form an interval, and sorting the
+ intervals by their left ends and growing a group while the next one meets
+ the intersection of the group gives the fewest slopes that hit them all
+ (\manual{06-search,lem-6-12,Lemma 6.12} of the manual). Each segment then
+ keeps the index of its slope and a short intercept, the first places by
+ Elias-Fano (see \ref theory_succinct_compressed) and the first keys whole,
+ searched by a PGM-index of their own, for
+ \f$ 64 + 2 + \lceil \log_2 ( n / m ) \rceil + \lceil \log_2 \sigma \rceil +
+ \lceil \log_2 ( 2 \epsilon + 3 ) \rceil \f$ bits per segment with
+ \f$ \sigma \f$ slopes; a segment whose shared slope, rounded to a `float`,
+ misses a point by more than \f$ \epsilon + 1 \f$ gets its own
+ (\manual{06-search,sec-6-5,section 6.5}).
 
  The dynamic PGM-index (`DynamicPGMIndex`) keeps the pairs in a buffer of
- \f$ b_0 \f$ pairs and in sorted levels \f$ L_1 , L_2 , \ldots \f$ of
- capacities \f$ c_t = b_0 B^t \f$, each with its PGM-index when it is large
- enough for the model to pay (as in the implementation of the paper) and
- with a blocked filter of Bloom of its keys, as the levels of the stores by
- log-structured merge have (see Dayan, Athanassoulis and Idreos), by the
- logarithmic method of Bentley and Saxe: a key may be in several levels, the
- newest pair counts, a removal inserts a <em>tombstone</em>, and when the
- buffer is full it is merged, with the levels before it, into the first
- level \f$ L_t \f$ that has room for them all.
-
- <em>Lemma 6 (the logarithmic method).</em> An insertion or a removal costs
- \f$ O( B \log_B( n / b_0 ) ) \f$ amortized time, \f$ n \f$ the pairs
- inserted, and a lookup searches \f$ O( \log_B( n / b_0 ) ) \f$ levels.
-
- Indeed, \f$ L_t \f$ is chosen because the pairs of the buffer and of the
- levels before \f$ L_{t-1} \f$ do not fit in the room left in
- \f$ L_{t-1} \f$, so that with those of \f$ L_{t-1} \f$ they are more than
- \f$ c_{t-1} = c_t / B \f$ (more than \f$ b_0 \f$ for \f$ t = 1 \f$, the
- buffer being full); the merge and the construction of the PGM-index of the
- result are linear, \f$ O( c_t ) \f$, that is \f$ O( B ) \f$ per pair
- brought into \f$ L_t \f$. A pair is brought into a level only from the
- levels before it, hence into each level at most once, and the levels are
- \f$ O( \log_B( n / b_0 ) ) \f$ since \f$ c_t \f$ grows by \f$ B \f$. A
- lookup stops at the newest level that has the key; `lowerBound()` and the
- visit of a range merge the levels from the places of the key, and skip the
- keys whose newest pair is a tombstone. The tombstones are dropped when the
- merge lands on the last level, where no older pair is left for them to
- hide. With the filters, a lookup of a key that is not there reads one line
- of cache per level instead of searching each, and one that is there reads
- a line per newer level and searches its own; the filter of a level takes
- the keys that a merge brings in, and is built again only when the keys
- have doubled, so that the filters add a constant number of insertions
- into a filter per key and level to the cost of Lemma 6.
+ \f$ b_0 \f$ pairs and in sorted levels of capacities \f$ b_0 B^t \f$, each
+ with its PGM-index and a blocked filter of Bloom of its keys, by the
+ logarithmic method of Bentley and Saxe: the newest pair of a key counts, a
+ removal inserts a <em>tombstone</em>, and a full buffer is merged with the
+ levels before it into the first level that has room for them all. An
+ insertion or a removal costs \f$ O( B \log_B( n / b_0 ) ) \f$ amortized
+ time, a lookup searches \f$ O( \log_B( n / b_0 ) ) \f$ levels, and the
+ filters add \f$ O( 1 ) \f$ amortized insertions per pair and level
+ (\manual{06-search,lem-6-13,Lemma 6.13}).
 
  \section theory_search_pma The packed memory array
 
- The packed memory array (`PackedMemoryArray`) keeps a sorted set in one
- array of \f$ L = 2^H \f$ leaves of \f$ C \f$ units, a unit being a key, or
- a byte in the compressed array (`CompressedPackedMemoryArray`), whose
- leaves keep the differences of the keys in the variable-byte code. The
- leaves are those of an implicit complete binary tree, the region of a node
- of height \f$ h \f$ being its \f$ 2^h \f$ leaves, and the density of a
- region, the ratio of the units of its keys to its \f$ 2^h C \f$ units, is
- kept within the thresholds of Bender, Demaine and Farach-Colton,
- \f[
-   \rho_h = \frac{1}{8} + \frac{1}{8} \frac{h}{H} \quad \text{and} \quad
-   \tau_h = 1 - \frac{1}{4} \frac{h}{H} ,
-   \tag{12}
- \f]
- an update climbing from its leaf to the first region within its threshold
- and spreading its keys over its leaves, and the root out of its thresholds
- calling for a new building. Let \f$ s \f$ be the units of a head (the
- first key of a leaf, kept whole) and \f$ w \f$ the most units of a key.
-
- <em>Lemma 7 (the redistribution).</em> Let the keys
- \f$ x_0 < \cdots < x_{m-1} \f$, \f$ m \ge r \f$, of \f$ U \f$ units as one
- run be spread over \f$ r \f$ leaves, the leaf \f$ i \f$ starting at the
- first key whose prefix of units reaches
- \f$ \lfloor i U / r \rfloor \f$. If \f$ r = 1 \f$ or
- \f$ \lfloor U / r \rfloor \ge w \f$, every leaf gets a key and at most
- \f$ s + w + \lceil U / r \rceil - 2 \f$ units.
-
- Indeed, the units of a key are at most \f$ w \f$, no more than the gap of
- two consecutive thresholds, so that the prefix sums cross each threshold
- at a distinct key, and a leaf holds the keys between two crossings, its
- head counted \f$ s \f$ units instead of those of its difference.
-
- <em>Lemma 8 (the building).</em> With \f$ L \f$ the least power of 2 such
- that \f$ U \le L C / 2 \f$, a building of \f$ n \ge 1 \f$ keys succeeds and
- gives each leaf a key, as soon as \f$ C \ge \max( 4 w , 2 ( s + w ) ) \f$;
- and every leaf keeps a key until the set is empty.
-
- Indeed, for \f$ L \ge 2 \f$ the minimality of \f$ L \f$ gives
- \f$ U > L C / 4 \f$, and Lemma 7 applies; a redistribution refuses a region
- with fewer keys than leaves, writing nothing, and a leaf is written in place
- only with a key. The thresholds of two nested regions differ by
- \f$ 1 / ( 4 H ) \f$, which charges \f$ O( H ) \f$ moves of units per level
- to each update, i.e., \f$ O( \log^2 n ) \f$ amortized moves of units with
- \f$ C = \Theta( \log n ) \f$ (Bender, Demaine and Farach-Colton).
-
- The heads of the leaves lie in an array of their own in the order of
- Eytzinger, as in the SPMA of Wheatman, Burns, Buluç and Xu, and a search
- descends them as a binary search tree with no branch (Khuong and Morin),
- then reads one leaf. The batches follow the CPMA of the same authors: the
- merge of the sorted batch into the leaves, in blocks whose borders are
- moved to those of the leaves, so that each leaf belongs to one block and no
- block writes what another reads; the counting of the regions by levels from
- the leaves touched, each region counted once from its children; and the
- redistribution of the largest regions within their thresholds, which are
- disjoint, in parallel.
+ The packed memory array (`PackedMemoryArray`, and
+ `CompressedPackedMemoryArray`, whose leaves keep the differences of the
+ keys in the variable-byte code) keeps a sorted set in one array of
+ \f$ L = 2^H \f$ leaves of \f$ C \f$ units, the leaves of an implicit
+ complete binary tree whose region of height \f$ h \f$ keeps its density
+ within the thresholds of Bender, Demaine and Farach-Colton,
+ \f$ \rho_h = 1 / 8 + h / ( 8 H ) \f$ and \f$ \tau_h = 1 - h / ( 4 H ) \f$;
+ an update climbs to the first region within its threshold and spreads its
+ keys over its leaves (\manual{06-search,sec-6-11,section 6.11} of the
+ manual). The spreading gives every leaf a key and bounds its units
+ (\manual{06-search,lem-6-26,Lemma 6.26}), a building succeeds
+ (\manual{06-search,lem-6-27,Lemma 6.27}), and every leaf keeps a key until
+ the set is empty (\manual{06-search,lem-6-28,Lemma 6.28}); an update costs
+ \f$ O( \log^2 n ) \f$ amortized moves of units. The heads of the leaves lie
+ in the order of Eytzinger, as in the SPMA of Wheatman, Burns, Buluç and Xu,
+ and a search descends them with no branch in
+ \f$ \lfloor \log_2 L \rfloor + 1 \f$ comparisons and reads one leaf
+ (\manual{06-search,lem-6-29,Lemma 6.29}); the batches follow the CPMA of
+ the same authors, merged in blocks that own disjoint leaves and
+ redistributed by disjoint regions in parallel
+ (\manual{06-search,lem-6-30,Lemma 6.30}).
 
  \section theory_search_refs References
 

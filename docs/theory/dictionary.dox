@@ -6,19 +6,19 @@
  \ingroup area_dictionary
 
  \details The headers of `include/ADS/dictionary` realize the DICTIONARY of
- chapter 7 of the book, i.e., the table with direct access, the hash functions
- of section 7.1 and the hash tables of sections 7.2 to 7.4, and, beyond the
- book, the engineered hash tables, the universal and the perfect hashing, the
- skip list and the digital search trees of strings. This page collects what the
- headers take for granted: the definitions and the notation shared by all of
- them (see \ref theory_dictionary_notation), the realizations and the costs of
- their operations (see \ref theory_dictionary_repr), and, for each family, the
- property on which its correctness rests and the argument behind its bound
- (from \ref theory_dictionary_hash to \ref theory_dictionary_tries), with the
- skip lists of chapter 4 of Morin and their exercises (see
- \ref theory_dictionary_skiplists). The pseudocode of each algorithm is instead
- on the page of its header, in the comment of its function, together with the
- section of the book, or the paper, that it follows.
+ chapter 7 of the book, i.e., the table with direct access, the hash
+ functions of section 7.1 and the hash tables of sections 7.2 to 7.4, and,
+ beyond the book, the engineered hash tables, the universal and the perfect
+ hashing, the skip list and the digital search trees of strings. This page
+ collects the notation that the headers share (see
+ \ref theory_dictionary_notation), the realizations with the costs of their
+ operations (see \ref theory_dictionary_repr), and, for each family, the
+ property on which it is correct and its bound (from
+ \ref theory_dictionary_hash to \ref theory_dictionary_skiplists); the
+ proofs, the figures and the discussion are in
+ \manual{07-dictionary,ch-7,chapter 7} of the manual, and the pseudocode of
+ each algorithm is on the page of its header, in the comment of its
+ function.
 
  \tableofcontents
 
@@ -75,14 +75,10 @@
    \quad \forall i \in \{ 0 , \ldots , m - 1 \} , \tag{1}
  \f]
  which no fixed function guarantees for every distribution of the keys; the
- analyses of the tables below assume (1), or, more honestly, a function drawn
- at random from a class (see \ref theory_dictionary_hash).
+ analyses of the tables below assume (1), or a function drawn at random from
+ a class (see \ref theory_dictionary_hash).
 
  \section theory_dictionary_repr Realizations and their costs
-
- The realizations differ in the time of the operations, in the space and in
- what they offer besides the three operations of the DICTIONARY (the keys in
- order, a search by prefix, a static set).
 
  <table>
  <caption>The realizations of the DICTIONARY and the cost of their
@@ -134,134 +130,67 @@
  Here \f$ N \f$ is the total length of the keys. The table with direct
  access is preferable when \f$ | U | \f$ is of the order of \f$ n \f$; the
  sorted vector when the lookups far outnumber the changes, or the keys are
- wanted in order; a hash table in every other case, with the engineered tables
- (`FlatHashTable`, `DenseHashMap`, `BucketCuckooTable`) when the speed counts,
- since they compare the fingerprints of a whole group of places at once and
- touch one or two lines of cache per search, against a pointer per cell of the
- chaining and a cluster to walk of the linear inspection. The cuckoo tables are
- preferable when the lookups must be fast in the worst case, the perfect
- hashing when the set is static, and the tries when the keys are strings to
- be searched by prefix or kept in order.
+ wanted in order; a hash table in every other case, the engineered ones
+ (`FlatHashTable`, `DenseHashMap`, `BucketCuckooTable`) when the speed
+ counts; the cuckoo tables when the lookups must be fast in the worst case,
+ the perfect hashing when the set is static, and the tries when the keys are
+ strings to be searched by prefix or kept in order
+ (\manual{07-dictionary,sec-7-1,section 7.1} of the manual).
 
  \section theory_dictionary_hash Hash functions and universal hashing
 
  The functions of section 7.1 (`HashFunctions.h`) read a key as an integer
- \f$ i \f$ and reduce it to \f$ \{ 0 , \ldots , m - 1 \} \f$: by the
- <em>division</em>, \f$ i \bmod m \f$, best with \f$ m \f$ a prime far from a
- power of 2, whose remainder depends on all the bits of \f$ i \f$; by the
- <em>multiplication</em>, \f$ \lfloor m \, \mathrm{frac}( C i ) \rfloor \f$,
- which works with any \f$ m \f$ and, for \f$ C = ( \sqrt{5} - 1 ) / 2 \f$,
- spreads the consecutive keys most evenly, since the points
- \f$ \mathrm{frac}( C i ) \f$ for \f$ i = 1 , 2 , \ldots \f$ always fall in the
- largest gap left by the previous ones (section 6.4 of TAOCP); and by the
- extraction, the XOR and the middle square of blocks of bits. A fixed function,
- however good, has a set of \f$ n \f$ keys that it sends into one place, when
- \f$ |U| \ge n m \f$ (by the pigeonhole principle); hence the bounds in the
- worst case of the input need a function drawn at random after the keys are
- fixed.
-
- A class \f$ \mathcal{H} \f$ of functions
- \f$ U \rightarrow \{ 0 , \ldots , m - 1 \} \f$ is <em>universal</em> if
+ and reduce it by the division, best with \f$ m \f$ a prime far from a power
+ of 2, by the multiplication, best with the golden ratio, and by the
+ extraction, the XOR and the middle square of blocks of bits
+ (\manual{07-dictionary,sec-7-3-1,section 7.3.1} of the manual). A fixed
+ function has a set of \f$ n \f$ keys that it sends into one place when
+ \f$ |U| \ge n m \f$; hence the bounds in the worst case of the input need a
+ function drawn at random, from a class \f$ \mathcal{H} \f$ that is
+ <em>universal</em> if
  \f[
    \Pr_{H \in \mathcal{H}}[ H( k ) = H( k' ) ] \le \frac{1}{m}
    \quad \forall k \ne k' \in U , \tag{2}
  \f]
  and <em>\f$ c \f$-universal</em> with \f$ c / m \f$ in place of \f$ 1 / m \f$
- (`UniversalHashing.h`).
-
- <em>Lemma 1 (Carter and Wegman).</em> With \f$ p \f$ a prime larger than the
- keys, the class of the functions
- \f$ h_{a,b}( k ) = ( ( a k + b ) \bmod p ) \bmod m \f$, \f$ 1 \le a < p \f$
- and \f$ 0 \le b < p \f$, is universal.
-
- Indeed, for \f$ k \ne k' \f$ the map from \f$ ( a , b ) \f$ to
- \f$ ( r , s ) = ( ( a k + b ) \bmod p , ( a k' + b ) \bmod p ) \f$ is a
- bijection between the \f$ p ( p - 1 ) \f$ pairs with \f$ a \ne 0 \f$ and the
- pairs with \f$ r \ne s \f$, since \f$ \mathbb{Z}_p \f$ is a field and
- \f$ r - s = a ( k - k' ) \f$ determines \f$ a \f$. For each \f$ r \f$, at most
- \f$ \lceil p / m \rceil - 1 \le ( p - 1 ) / m \f$ values \f$ s \ne r \f$ have
- \f$ s \equiv r \pmod{m} \f$; hence at most \f$ p ( p - 1 ) / m \f$ of the
- functions make \f$ k \f$ and \f$ k' \f$ collide, which is (2). The same
- argument on the digits of the keys gives the class of the dot products, and
- the class of Dietzfelbinger et al.,
- \f$ ( a k \bmod 2^h ) \operatorname{div} 2^{h - l} \f$ with \f$ a \f$ odd, is
- 2-universal by an argument on the lowest bit in which \f$ k \f$ and
- \f$ k' \f$ differ, with a product and a shift instead of a division.
-
- By (2), the expected number of the other keys in the list of a key \f$ k \f$
- is \f$ \sum_{k' \ne k} \Pr[ H( k ) = H( k' ) ] \le ( n - 1 ) / m < \alpha \f$,
- whatever the keys; hence every bound of the chaining below holds in
- expectation over the function, for every set of keys. The engineered tables
- use instead the folded product of `FastHash.h`, the two halves of the product
- of two words XORed, and the simple tabulation of `RandomHashing.h`, the XOR of
- a random word per byte of the key, which is only 3-independent but gives the
- linear inspection and the cuckoo hashing the bounds of a fully random function
- (Pătrașcu and Thorup).
+ (`UniversalHashing.h`). The class
+ \f$ h_{a,b}( k ) = ( ( a k + b ) \bmod p ) \bmod m \f$ of Carter and Wegman
+ is universal (\manual{07-dictionary,lem-7-3,Lemma 7.3}), and the
+ multiplicative class of Dietzfelbinger et al. is 2-universal
+ (\manual{07-dictionary,sec-7-3-2,section 7.3.2}); under (2) the expected
+ number of the other keys in the list of a key is below \f$ \alpha \f$
+ whatever the keys. The engineered tables use instead the folded product of
+ `FastHash.h` (\manual{07-dictionary,lem-7-7,Lemma 7.7}) and the simple
+ tabulation of `RandomHashing.h`, which is only 3-independent but gives the
+ linear inspection and the cuckoo hashing the bounds of a fully random
+ function (Pătrașcu and Thorup;
+ \manual{07-dictionary,sec-7-3-4,section 7.3.4}).
 
  \section theory_dictionary_chaining Hash tables with lists of overflow
 
  In the table with lists of overflow (section 7.2.1, `ChainedHashTable.h`)
  the place \f$ i \f$ holds the list of the keys with \f$ H( k ) = i \f$.
-
- <em>Lemma 2 (the cost of the chaining).</em> Under (1), or with a function
- drawn from a universal class, an unsuccessful search examines on average
- \f[
-   I( \alpha ) = 1 + \alpha , \qquad
-   S( \alpha ) = 1 + \frac{n - 1}{2 m} \approx 1 + \frac{\alpha}{2} \tag{3}
- \f]
- cells, the nil that ends the unsuccessful search counted.
-
- Indeed, an unsuccessful search scans a whole list, of expected length
- \f$ \alpha \f$, and its end. A successful search of the key inserted
- \f$ j \f$-th scans the keys inserted after it in its list, since each one was
- put at the head, i.e., \f$ ( n - j ) / m \f$ of them on average; the mean of
- \f$ 1 + ( n - j ) / m \f$ over \f$ j = 1 , \ldots , n \f$ is (3). A list that
- moves the key found to its head (exercise 7.5) keeps the keys looked up often
- near the head, and a sorted list (exercise 7.10) stops an unsuccessful search
- at the first larger key, halving its cost on average.
-
- <em>Lemma 3 (the restructuring).</em> If a table doubles \f$ m \f$ when
- \f$ \alpha \f$ exceeds a threshold \f$ \alpha_{\max} \f$ and halves it when
- \f$ \alpha \f$ falls below \f$ \alpha_{\min} \le \alpha_{\max} / 4 \f$, any
- sequence of operations costs \f$ O( 1 ) \f$ amortized time each, beyond the
- search of each operation (section 7.4).
-
- Indeed, a restructuring of a table of \f$ m \f$ places costs
- \f$ O( n + m ) = O( m ) \f$, and it leaves the load factor at
- \f$ \alpha_{\max} / 2 \f$ or at \f$ 2 \alpha_{\min} \f$, both between the two
- thresholds by a factor of at least 2; the next restructuring needs the load to
- double or to halve, i.e., \f$ \Omega( m ) \f$ insertions or removals, which
- pay for it. With the thresholds of the example of the book, \f$ 1 / 2 \f$ and
- \f$ 1 / 4 \f$, a table just doubled sits at the lower threshold, and a
- sequence that alternates an insertion and a removal pays \f$ O( m ) \f$ per
- operation; the tables of the library keep the thresholds 4 times apart
- (`TableSize.h`), and grow to a prime size when the inspection needs one.
+ Under (1), or with a function drawn from a universal class, an
+ unsuccessful search examines \f$ I( \alpha ) = 1 + \alpha \f$ cells on
+ average and a successful one \f$ S( \alpha ) = 1 + ( n - 1 ) / ( 2 m ) \f$
+ (\manual{07-dictionary,lem-7-9,Lemma 7.9} of the manual). A table that
+ doubles when its load exceeds \f$ g \f$ and halves when it falls below
+ \f$ s \f$, with \f$ g > 2 s \f$, pays \f$ O( 1 ) \f$ amortized time per
+ operation for its restructurings (section 7.4 of the book,
+ \manual{07-dictionary,lem-7-11,Lemma 7.11}); the thresholds of the example
+ of the book, \f$ 1 / 2 \f$ and \f$ 1 / 4 \f$, miss the margin, and the
+ tables of the library keep them 4 times apart (`TableSize.h`).
 
  \section theory_dictionary_open Open addressing
 
- With open addressing (section 7.2.2, `OpenHashTable.h`) the keys lie in the
- places of the table, each key \f$ k \f$ in the first free place of its
- inspection \f$ H( k , 0 ) , H( k , 1 ) , \ldots \f$; a removal leaves a
- <em>deleted</em> place, which does not stop the inspections of the other keys
- and is reused by the insertions. Hence \f$ \alpha < 1 \f$, and the cost of a
- search depends on how the inspections of different keys overlap.
-
- <em>Lemma 4 (uniform hashing).</em> If the inspection of each key is a
- random permutation of the places, independent of the others, then
- \f[
-   I( \alpha ) \le \frac{1}{1 - \alpha} , \qquad
-   S( \alpha ) \le \frac{1}{\alpha} \ln \frac{1}{1 - \alpha} . \tag{4}
- \f]
-
- Indeed, an unsuccessful search examines more than \f$ i \f$ places only if
- its first \f$ i \f$ places are full, which has probability at most
- \f$ \alpha^i \f$; hence \f$ I( \alpha ) \le \sum_{i \ge 0} \alpha^i \f$. A
- successful search of a key follows the inspection that its insertion
- followed, which was an unsuccessful search in a table of load
- \f$ j / m \f$ for the \f$ ( j + 1 ) \f$-th key; the mean over
- \f$ j = 0 , \ldots , n - 1 \f$ of \f$ m / ( m - j ) \f$ is at most
- \f$ \frac{1}{\alpha} \int_0^\alpha \frac{dx}{1 - x} \f$, the second bound of
- (4).
+ With open addressing (section 7.2.2, `OpenHashTable.h`) each key lies in
+ the first free place of its inspection
+ \f$ H( k , 0 ) , H( k , 1 ) , \ldots \f$, and a removal leaves a
+ <em>deleted</em> place, which does not stop the inspections and is reused
+ by the insertions. Under the uniform hashing, each inspection a random
+ permutation of the places, \f$ I( \alpha ) \le 1 / ( 1 - \alpha ) \f$ and
+ \f$ S( \alpha ) \le \frac{1}{\alpha} \ln \frac{1}{1 - \alpha} \f$
+ (\manual{07-dictionary,lem-7-12,Lemma 7.12} of the manual).
 
  <table>
  <caption>The inspections of <tt>OpenHashTable</tt> and how they
@@ -280,121 +209,71 @@
      <td>a power of 2</td><td>a permutation, secondary clustering
      only</td></tr>
  <tr><td>double hashing</td><td>\f$ ( H_0( k ) + H_\delta( k ) i ) \bmod m
-     \f$</td><td>prime or a power of 2</td><td>close to (4)</td></tr>
+     \f$</td><td>prime or a power of 2</td><td>close to the uniform
+     hashing</td></tr>
  <tr><td>pseudo-random</td><td>\f$ ( H_0( k ) + p_i ) \bmod m \f$</td>
      <td>any</td><td>no primary clustering</td></tr>
  </table>
 
- The linear inspection makes the full places gather in runs, and a key that
- falls anywhere in a run lengthens it; this is the primary clustering, whose
- cost Knuth computed exactly (the formula in the table). The quadratic and the
- triangular inspections spread the keys of different \f$ H_0 \f$, while the
- keys with the same \f$ H_0 \f$ still share their whole inspection (secondary
- clustering). The triangular inspection visits all the places when \f$ m \f$ is
- a power of 2: if \f$ i ( i + 1 ) / 2 \equiv j ( j + 1 ) / 2 \pmod{m} \f$ with
- \f$ 0 \le j < i < m \f$, then \f$ ( i - j ) ( i + j + 1 ) \equiv 0
- \pmod{2 m} \f$, where one factor is odd and the other is positive and below
- \f$ 2 m \f$, a contradiction. The double hashing comes close to uniform
- hashing, since the inspections of two keys coincide only if both
- \f$ H_0 \f$ and \f$ H_\delta \f$ do. The improvement of Brent
- (`BrentHashTable` in `KnuthHashing.h`) moves, at an insertion, a key already
- placed a few steps further along its own inspection when this shortens the
- inspection of the new key, and keeps \f$ S( \alpha ) \f$ below 2.5 even in a
- full table; the coalesced chaining of Algorithm 6.4C (`CoalescedHashTable`)
- links the keys of a place inside the table, with a cellar beyond the places
- addressed by the hash.
-
- The engineered tables (`FlatHashTable.h`, `DenseHashMap.h`) inspect groups of
- 15 or 12 places in the triangular order of the groups, compare the
- fingerprints of 8 bits of a whole group with one comparison of the vectors
- of Highway (SSE2, NEON),
- and stop a search at the first group whose byte of overflow lacks the bit of
- the key. A search for an absent key then reads one group in the common case,
- since a group was passed by an insertion only if it was full, which at a load
- of \f$ 7 / 8 \f$ happens to few groups; the removals leave no deleted mark,
- the bits of overflow staying set until the next rebuild, which Lemma 3 pays
- for. `PointerTable` keeps the pointers of the closed list of a search with
- their whole hashes, by the linear inspection. With `ADS_WITH_BOOST` defined,
- `FlatHashTable` runs on `boost::unordered_flat_map`, the table whose groups
- it follows, and `PointerTable` on `boost::unordered_flat_set`, whose load
- stays below \f$ 7 / 8 \f$ (a table of \f$ m \f$ places still takes the
- \f$ 7 m / 10 \f$ objects of the places of ADS with no growth); the
- interfaces stay the same, with forward iterators, and the lemmas above are
- those of the code of ADS.
+ The linear inspection gathers the full places in runs (the primary
+ clustering), whose length is \f$ O( 1 ) \f$ in expectation at load
+ \f$ 1 / 2 \f$ (\manual{07-dictionary,lem-7-14,Lemma 7.14} and
+ \manual{07-dictionary,thm-7-4,Theorem 7.4}); the triangular inspection is a
+ permutation when \f$ m \f$ is a power of 2
+ (\manual{07-dictionary,lem-7-13,Lemma 7.13}), and the double hashing comes
+ close to the uniform hashing. The improvement of Brent (`BrentHashTable` in
+ `KnuthHashing.h`) moves a key already placed along its own inspection when
+ this shortens that of the new key, and the coalesced chaining of Algorithm
+ 6.4C of Knuth (`CoalescedHashTable`) links the keys of a place inside the
+ table, with a cellar (\manual{07-dictionary,lem-7-15,Lemma 7.15},
+ \manual{07-dictionary,sec-7-5,section 7.5}). The engineered tables
+ (`FlatHashTable.h`, `DenseHashMap.h`) inspect groups of 15 or 12 places,
+ compare the fingerprints of 8 bits of a whole group with one comparison of
+ vectors, and stop a search at the first group whose byte of overflow lacks
+ the bit of the key, so that a search for an absent key reads one group in
+ the common case (\manual{07-dictionary,lem-7-16,Lemma 7.16} and
+ \manual{07-dictionary,lem-7-17,Lemma 7.17}); with `ADS_WITH_BOOST` defined,
+ `FlatHashTable` and `PointerTable` run on the flat tables of Boost, with
+ the same interfaces (\manual{07-dictionary,sec-7-6,section 7.6}).
 
  \section theory_dictionary_cuckoo Cuckoo hashing
 
- The cuckoo hashing of Pagh and Rodler (`CuckooHashing.h`) gives each key two
- places, \f$ h_1( k ) \f$ and \f$ h_2( k ) \f$, and keeps it in one of them;
- a lookup and a removal examine two places, in the worst case. An insertion
- puts the key in a free one of its places, or evicts the key in
- \f$ h_1( k ) \f$, which moves to its other place, possibly evicting another
- key, and so on. The <em>cuckoo graph</em> has the places as vertices and an
- edge \f$ \{ h_1( k ) , h_2( k ) \} \f$ per key; a placement is an orientation
- of the edges in which each vertex receives at most one edge.
-
- <em>Lemma 5 (the cuckoo graph).</em> The keys can be placed if and only if
- each connected component of the cuckoo graph has at most one cycle, and the
- walk of the evictions finds the placement whenever there is one. With
- \f$ m \ge 2 ( 1 + \varepsilon ) n \f$ places and random functions, two places
- are joined by a shortest path of length \f$ L \f$ with probability at most
- \f$ c^{-L} / m \f$, \f$ c = 1 + \varepsilon \f$ (chapter 8 of Ferragina);
- hence an insertion moves \f$ O( 1 ) \f$ keys in expectation, and a rehash is
- needed with probability \f$ O( 1 / n ) \f$.
-
- Indeed, a component of \f$ v \f$ vertices and \f$ e \f$ edges can host its
- keys only if \f$ e \le v \f$, i.e., if it is a tree or has one cycle; and in
- such a component the evictions, which follow a path and turn around at most
- once at the cycle, end at a free vertex. The expected length of the walk is
- bounded by the expected size of the component of the new key, which the bound
- on the paths makes \f$ O( 1 ) \f$, while the probability that the final graph
- has a component with two cycles sums the same bound over the pairs of places.
- A stash of \f$ s \f$ places (Kirsch, Mitzenmacher and Wieder) keeps the keys
- whose insertion fails, lowering the probability of a rehash to
- \f$ O( 1 / n^{s+1} ) \f$. The buckets of 4 places of `BucketCuckooTable.h`
- accept a load of 95 % and more, with a search in breadth of the shortest
- path of evictions instead of the random walk; the d-left hashing of
- `DLeftHashTable` puts a key in the shortest of its \f$ d \f$ lists, which
- makes the longest list \f$ \ln \ln n / ( d \ln \phi_d ) + O( 1 ) \f$ with high
- probability instead of \f$ \Theta( \log n / \log \log n ) \f$, the power of
- two choices (Azar, Broder, Karlin and Upfal; Vöcking).
+ The cuckoo hashing of Pagh and Rodler (`CuckooHashing.h`) keeps each key
+ in one of its two places \f$ h_1( k ) \f$ and \f$ h_2( k ) \f$, so that a
+ lookup examines two places in the worst case, and an insertion evicts the
+ keys along a walk. The keys can be placed if and only if each connected
+ component of the <em>cuckoo graph</em>, with the places as vertices and an
+ edge per key, has at most one cycle, and the walk finds the placement
+ whenever there is one (\manual{07-dictionary,lem-7-21,Lemma 7.21} of the
+ manual); with \f$ m \ge 2 ( 1 + \varepsilon ) n \f$ places and random
+ functions an insertion moves \f$ O( 1 ) \f$ keys in expectation and a
+ rehash is needed with probability \f$ O( 1 / n ) \f$
+ (\manual{07-dictionary,lem-7-22,Lemma 7.22} and
+ \manual{07-dictionary,thm-7-5,Theorem 7.5}). A stash of \f$ s \f$ places
+ (Kirsch, Mitzenmacher and Wieder) lowers that probability to
+ \f$ O( 1 / n^{s+1} ) \f$, the buckets of 4 places of `BucketCuckooTable.h`
+ accept a load of 95 % and more, their space and the evictions of an
+ insertion being bounded by \manual{07-dictionary,lem-7-23,Lemma 7.23},
+ and the d-left hashing of `DLeftHashTable` makes the longest list
+ \f$ \ln \ln n / ( d \ln \phi_d ) + O( 1 ) \f$ with high probability, the
+ power of two choices (Azar, Broder, Karlin and Upfal; Vöcking; see
+ \manual{07-dictionary,sec-7-7,section 7.7}).
 
  \section theory_dictionary_perfect Perfect hashing
 
- On a static set \f$ S \f$ a perfect function gives lookups in \f$ O( 1 ) \f$
- time in the worst case (`PerfectHashing.h`).
-
- <em>Lemma 6 (Fredman, Komlós and Szemerédi).</em> With \f$ h \f$ drawn from a
- universal class into \f$ n \f$ lists, \f$ n_j \f$ the keys of the list
- \f$ j \f$,
- \f[
-   E\Bigl[ \sum_j n_j^2 \Bigr] < 2 n , \tag{5}
- \f]
- and a function drawn from a universal class into \f$ n_j^2 \f$ places has no
- collision on the \f$ n_j \f$ keys with probability more than \f$ 1 / 2 \f$.
-
- Indeed, \f$ \sum_j n_j^2 = n + 2 C \f$, \f$ C \f$ the number of the pairs of
- keys that collide, and by (2)
- \f$ E[ C ] \le \binom{n}{2} / n = ( n - 1 ) / 2 \f$, which gives (5). In the
- same way, \f$ n_j \f$ keys in \f$ n_j^2 \f$ places collide in
- \f$ \binom{n_j}{2} / n_j^2 < 1 / 2 \f$ pairs on average, and by the inequality
- of Markov there is no collision with probability more than \f$ 1 / 2 \f$;
- hence each table of the second level is found after fewer than 2 trials on
- average, and the two levels take \f$ O( n ) \f$ places. The first level
- of `PerfectHashTable` is drawn until \f$ \sum_j n_j^2 < 4 n \f$: since
- \f$ \sum_j n_j^2 - n = 2 C \ge 0 \f$ has expectation below \f$ n \f$, the
- inequality of Markov gives \f$ \sum_j n_j^2 \ge 4 n \f$ with probability
- below \f$ 1 / 3 \f$, so that \f$ h \f$ is drawn fewer than \f$ 3 / 2 \f$
- times on average and the second level takes fewer than \f$ 4 n \f$ places
- (a threshold of \f$ 2 n \f$, the mean itself, would be met with a
- probability that the inequality of Markov does not bound away from 0).
-
- A minimal perfect function needs at least \f$ n \log_2 e \approx 1.44 n \f$
- bits: a random function from \f$ U \f$ to \f$ \{ 0 , \ldots , n - 1 \} \f$ is
- minimal perfect on \f$ S \f$ with probability \f$ n! / n^n \approx e^{-n}
- \sqrt{2 \pi n} \f$, so that a family that serves every \f$ S \f$ must have
- about \f$ e^n \f$ members. The schemes of the area approach the bound at
- different costs.
+ On a static set a perfect function gives lookups in \f$ O( 1 ) \f$ time in
+ the worst case (`PerfectHashing.h`). With \f$ h \f$ drawn from a universal
+ class into \f$ n \f$ lists of \f$ n_j \f$ keys,
+ \f$ E[ \sum_j n_j^2 ] < 2 n \f$, and a function drawn from a universal
+ class into \f$ n_j^2 \f$ places has no collision with probability more
+ than \f$ 1 / 2 \f$; hence the two levels of Fredman, Komlós and
+ Szemerédi take \f$ O( n ) \f$ places and \f$ O( n ) \f$ expected time,
+ `PerfectHashTable` drawing its first level until
+ \f$ \sum_j n_j^2 < 4 n \f$, fewer than \f$ 3 / 2 \f$ times on average
+ (\manual{07-dictionary,lem-7-24,Lemma 7.24} of the manual). A minimal
+ perfect function needs at least \f$ n \log_2 e \approx 1.44 n \f$ bits
+ (\manual{07-dictionary,lem-7-25,Lemma 7.25}), a bound that the schemes of
+ the area approach at different costs.
 
  <table>
  <caption>The minimal perfect hash functions of the area</caption>
@@ -416,232 +295,85 @@
      <td>\f$ O( \log ( b / \ell ) ) \f$ levels</td></tr>
  </table>
 
- The scheme of Czech, Havas and Majewski maps each key to an edge of a random
- graph of \f$ c n \f$ vertices and asks for the values \f$ g \f$ of the
- vertices such that \f$ g( u ) + g( v ) \equiv i \pmod{n} \f$ on the edge of
- the \f$ i \f$-th key: on a forest, a visit from a root with \f$ g = 0 \f$
- assigns each vertex once, and the equations hold; a random graph is acyclic
- with probability about \f$ \sqrt{( c - 2 ) / c} \f$ for \f$ c > 2 \f$. With
- three vertices per key the equations are solved in the reverse order of the
- <em>peeling</em>, the repeated removal of a vertex of degree 1 with its edge,
- which succeeds if the hypergraph has no 2-core, i.e., for \f$ c > 1.23 \f$:
- each vertex removed is assigned after the other vertices of its edge, and no
- edge assigned later contains it. The fingerprinting keeps, at each level, a
- bit per place set when exactly one key falls there, and sends the keys that
- collide to the next level; a key is alone in its place with probability
- \f$ e^{-1 / \gamma} \f$, which gives the geometric series of its header.
- PTHash places the buckets of keys from the largest, trying for each one the
- integers \f$ k_b = 0 , 1 , \ldots \f$ as pilots until its keys fall in free
- places; RecSplit splits each bucket recursively until its leaves of
- \f$ \ell \f$ keys can be mapped bijectively by a seed, and writes the seeds
- by a code of Golomb and Rice, whose total length approaches the bound since
- the product of the probabilities of the seeds of a tree is \f$ m! / m^m \f$
- whatever its shape.
+ The scheme of Czech, Havas and Majewski labels the vertices of a random
+ graph, or hypergraph, so that the labels of the edge of each key sum to its
+ index, which a visit of a forest, or the reverse order of the peeling of a
+ hypergraph with no 2-core, achieves
+ (\manual{07-dictionary,lem-7-26,Lemma 7.26}); the fingerprinting, the
+ pilots of PTHash and the recursive
+ splitting of RecSplit are analyzed in
+ \manual{07-dictionary,sec-7-8-3,section 7.8.3} (from
+ \manual{07-dictionary,lem-7-27,Lemma 7.27} to
+ \manual{07-dictionary,lem-7-30,Lemma 7.30}).
 
  \section theory_dictionary_tries Ordered dictionaries and tries
 
  The sorted vector (`SortedArrayDictionary.h`) finds a key by the binary
- search of section 1.2 in \f$ O( \log n ) \f$ and moves the pairs after it at
- a change. The skip list of Pugh (`SkipList.h`) keeps the keys in a sorted list
- with express lanes, each node in the levels \f$ 0 , \ldots , \ell - 1 \f$ with
- \f$ \Pr[ \ell \ge j + 1 ] = 2^{-j} \f$.
+ search in \f$ O( \log n ) \f$ and moves the pairs after it at a change. The
+ skip list of Pugh (`SkipList.h`) keeps the keys in a sorted list with
+ express lanes, each node promoted to the next level with probability
+ \f$ 1 / 2 \f$: a search examines \f$ O( \log n ) \f$ nodes and the list
+ takes \f$ 2 n \f$ links, both in expectation
+ (\manual{07-dictionary,lem-7-34,Lemma 7.34} and
+ \manual{07-dictionary,lem-7-38,Lemma 7.38} of the manual).
 
- <em>Lemma 7 (the skip list).</em> A search in a skip list of \f$ n \f$ keys
- examines \f$ O( \log n ) \f$ nodes in expectation, and the list takes
- \f$ 2 n \f$ links in expectation.
-
- Indeed, the level \f$ j \f$ holds \f$ n / 2^j \f$ nodes in expectation, so
- that the levels above \f$ \log_2 n \f$ hold \f$ O( 1 ) \f$ nodes in all and
- the links are \f$ \sum_j n / 2^j = 2 n \f$. The path of a search, read
- backwards from the node where it ends, goes up a level at each node with
- probability \f$ 1 / 2 \f$ (the node has a further level) and left otherwise;
- hence it makes 2 steps per level in expectation, and \f$ O( \log n ) \f$ in
- all.
-
- A <em>trie</em> (`Trie.h`) stands for a set of strings by a tree whose node
- at depth \f$ d \f$ is a prefix of \f$ d \f$ characters, the children indexed
- by the next character and the nodes that end a key marked: a search reads one
- node per character, \f$ O( |k| \log \sigma ) \f$ with the children in a
- sorted map, whatever \f$ n \f$, and the keys with a given prefix are the
- marked nodes below the node of the prefix. The compact trie (`RadixTree`)
- merges each chain of unmarked nodes with one child into an edge labeled by a
- string; every unmarked node then has at least two children, so that it has at
- most \f$ n - 1 \f$ unmarked nodes, and \f$ 2 n \f$ nodes in all. The Patricia
- trie of `PatriciaTrie.h` drops the labels and keeps in each node only the
- length of its prefix and the first character of each edge: its <em>blind
- search</em> goes down by the branching characters alone, reads the one string
- of a leaf below the point reached, and finds from the longest common prefix
- \f$ \ell \f$ of that string and of the pattern the edge where the pattern
- leaves the trie. This is correct since the leaf reached shares with the
- pattern a prefix as long as any other string does: the first \f$ \ell \f$
- characters of the pattern drive the descent along the path of that prefix, up
- to the node of depth at most \f$ \ell \f$ where they part. It reads one string
- instead of a label per edge, \f$ O( p / B ) \f$ transfers of blocks for a
- pattern of \f$ p \f$ characters (`TwoLevelDictionary.h` puts it over the front
- coding of the strings). The adaptive radix tree of Leis, Kemper and Neumann
- (`AdaptiveRadixTree.h`) branches on the bytes, with the layout of each node
- adapted to the number of its children (4, 16, 48 or 256), the path
- compression of the chains and the whole key compared at the leaf, so that a
- search takes \f$ O( |k| ) \f$ with \f$ O( 1 ) \f$ per node.
-
- The Patricia trie in succinct space (`SuccinctPatriciaTrie.h`) codes the shape
- of the compact trie of a static dictionary by the degrees of its nodes in
- depth (DFUDS) of Benoit, Demaine, Munro, Raman, Raman and Rao: the nodes are
- visited in depth, the children by their first characters, and a node of \f$ d
- \f$ children is written as \f$ d \f$ open parentheses and a closed one, after
- an open parenthesis that balances the whole, i.e., \f$ 2 N \f$ bits for \f$ N
- \le 2 n \f$ nodes; the first character of each edge goes in a byte, in the
- order of the open parentheses, and the rest of its label in a string apart.
- The node of rank \f$ v \f$ in the visit begins after the \f$ v \f$-th closed
- parenthesis, and its \f$ i \f$-th child, for the node at the place \f$ p \f$
- with \f$ d \f$ children, begins after the closed parenthesis that matches the
- open one at \f$ p + d - 1 - i \f$ (the last open parenthesis of the node is
- matched by the closed one that ends it, right after which the first child
- begins); the characters of the children of a node are consecutive, and the
- child of a character is found by a binary search on them.
-
- <em>Lemma 8 (the subtree in DFUDS).</em> The parentheses of the subtree of
- the node at the place \f$ p \f$ are those from \f$ p \f$ to the first place
- \f$ e \f$ whose excess is one less than the one at \f$ p - 1 \f$, and the
- nodes of the subtree are the ranks from \f$ v \f$ to the number of closed
- parentheses up to \f$ e \f$.
-
- Indeed, an open parenthesis followed by the code of a subtree is the code of
- that subtree as a whole tree, which is balanced: its excess comes back to the
- level before the open parenthesis only at its end. The code of the subtree
- alone thus goes one level below the excess at \f$ p - 1 \f$ for the first
- time at its last parenthesis, and the visit in depth writes the nodes of the
- subtree one after the other, from \f$ v \f$ on. Hence, with a vector of bits
- that marks the nodes where a string ends, the rank of a string among the
- marks is its rank in the lexicographic order (a node comes before its
- subtree, which holds the strings it prefixes, and the subtrees follow the
- order of their first characters), and the strings with a prefix \f$ P \f$
- are the marks of the subtree where the walk of \f$ P \f$ ends, a range of
- ranks found by one forward search; a lookup walks down \f$ O( | Q | ) \f$
- nodes and the string of a rank walks up by matching the closed parenthesis
- before each node. The space is \f$ 2 N + o( N ) \f$ bits for the shape,
- \f$ 8 ( N - 1 ) \f$ for the first characters, \f$ 2 N + o( N ) \f$ for the
- marks of the ends and of the nodes with a rest, and the rests themselves,
- with their places by Elias-Fano. The path-decomposed tries of Grossi and
- Ottaviano and the dictionaries of Martínez-Prieto et al. compress the labels
- as well (by Re-Pair or by Hu-Tucker codes), which is not done here.
+ A <em>trie</em> (`Trie.h`) reads one node per character of the key,
+ \f$ O( |k| \log \sigma ) \f$ whatever \f$ n \f$, and the compact trie
+ (`RadixTree`), which merges each chain of unmarked nodes with one child
+ into an edge, has at most \f$ 2 n \f$ nodes
+ (\manual{07-dictionary,lem-7-42,Lemma 7.42}). The Patricia trie of
+ `PatriciaTrie.h` keeps in each node only the length of its prefix and the
+ first character of each edge, and its <em>blind search</em> reads a single
+ string to find where the pattern leaves the trie
+ (\manual{07-dictionary,lem-7-43,Lemma 7.43}). The adaptive radix tree of
+ Leis, Kemper and Neumann (`AdaptiveRadixTree.h`) branches on the bytes with
+ nodes of 4, 16, 48 or 256 children, in \f$ O( |k| ) \f$
+ (\manual{07-dictionary,lem-7-45,Lemma 7.45}). The Patricia trie in succinct
+ space (`SuccinctPatriciaTrie.h`) codes the shape of the compact trie by the
+ degrees of its nodes in depth (DFUDS), in \f$ 2 N + o( N ) \f$ bits for
+ \f$ N \le 2 n \f$ nodes, and the subtree of a node, hence the strings with a
+ prefix, is a range of parentheses and of ranks found by one forward search
+ (\manual{07-dictionary,lem-7-46,Lemma 7.46}; see
+ \manual{07-dictionary,sec-7-10,section 7.10}).
 
  \section theory_dictionary_morin Hashing on tables of 2 to the d places
 
  The hash tables of chapter 5 of Morin's book keep \f$ m = 2^d \f$ places
  and take the place of a key from the high bits of a random function of its
- hash code \f$ x \f$ of \f$ w \f$ bits, rather than from \f$ x \bmod m \f$:
- the multiplicative hashing
+ hash code \f$ x \f$ of \f$ w \f$ bits: the multiplicative hashing
  \f$ \mathrm{hash}( x ) = ( z x \bmod 2^w ) \operatorname{div} 2^{w-d} \f$,
  \f$ z \f$ a random odd word (`MultiplicativeHash` in `UniversalHashing.h`),
- and the tabulation hashing, the top \f$ d \f$ bits of the XOR of a random
- word per byte of \f$ x \f$ (`TabulationHash` in `RandomHashing.h`); both
- are a `PlaceHash` (`TableSize.h`), which `ChainedHashTable` and
- `OpenHashTable` call in place of \f$ h( k ) \bmod m \f$.
-
- <em>Lemma 9 (the multiplicative hashing).</em> For two distinct words
- \f$ x \ne y \f$ and \f$ z \f$ drawn among the odd words,
- \f$ \Pr[ \mathrm{hash}( x ) = \mathrm{hash}( y ) ] \le 2 / 2^d \f$
- (Lemma 5.1 of Morin's book).
-
- Indeed, with \f$ x - y = q 2^r \f$, \f$ q \f$ odd, the product
- \f$ z ( x - y ) \bmod 2^w \f$ has its \f$ r \f$ low bits at 0, its bit
- \f$ r \f$ at 1 and the \f$ w - r - 1 \f$ bits above it uniform, \f$ z q \f$
- being a uniform odd number modulo \f$ 2^{w-r} \f$; the two hashes agree only
- if the top \f$ d \f$ bits of that difference are all 0 or all 1, which
- happens for at most \f$ 2 \f$ of the \f$ 2^d \f$ values of those bits. The
- bound is reached: for \f$ x = 2^{w-d-2} \f$ and \f$ y = 3 x \f$ the
- products \f$ z x \bmod 2^w \f$ and \f$ 3 z x \bmod 2^w \f$ depend on the
- \f$ d + 2 \f$ low bits \f$ z' \f$ of \f$ z \f$ alone, the two hashes
- being \f$ \lfloor z' / 4 \rfloor \f$ and
- \f$ \lfloor ( 3 z' \bmod 2^{d+2} ) / 4 \rfloor \f$, and they agree for
- exactly \f$ 2 \f$ in \f$ 2^d \f$ of the odd \f$ z' \f$ (exercise 5.3;
- the test `ods5.1.multiplicative-hash` measures it on \f$ 2^{17} \f$
- multipliers). For a fixed \f$ z \f$ and
- \f$ d \le w / 2 \f$, \f$ 2^d \f$ keys share a hash already by the
- pigeonhole principle, \f$ 2^w \f$ keys going to \f$ 2^d \f$ places, and
- they are given by \f$ x_j = z^{-1} j \bmod 2^w \f$,
- \f$ j = 0 , \ldots , 2^d - 1 \f$, whose products \f$ z x_j = j < 2^{w-d} \f$
- all hash to 0, \f$ z^{-1} \f$ the inverse of the odd \f$ z \f$ modulo
- \f$ 2^w \f$ (exercise 5.2).
-
- With the loads \f$ g = 1 \f$ and \f$ s = 1 / 3 \f$, the table with the lists
- is the `ChainedHashTable` of section 5.1: it doubles when
- \f$ n > m \f$ and halves when \f$ n < m / 3 \f$, so that after a
- restructuring the load is about \f$ 1 / 2 \f$ or \f$ 2 / 3 \f$ and
- \f$ \Omega( m ) \f$ operations come before the next one, and an unsuccessful
- search reads \f$ 1 + \alpha \le 2 \f$ cells in expectation; any
- \f$ g > 2 s \f$ keeps that margin. The table with the linear inspection,
- the restructuring and the tabulation hashing is the `LinearHashTable` of
- section 5.2: it rebuilds when the full and deleted places are more than
- \f$ m / 2 \f$, at the same size when the keys are at most \f$ m / 4 \f$,
- and halves when \f$ n < m / 8 \f$.
-
- <em>Lemma 10 (the runs of the linear inspection).</em> With
- \f$ n = m / 2 \f$ keys hashed independently and uniformly, the probability
- that a run of \f$ k \f$ full places starts at a given place is at most
- \f$ \sqrt{ n / ( 2 \pi k ( n - k ) ) } \, e^{1 / ( 12 n )} \,
- ( \sqrt{e} / 2 )^k \f$.
-
- Indeed, it is at most
- \f$ \binom{n}{k} ( k / m )^k ( 1 - k / m )^{n-k} \f$, and the full form of
- the formula of Stirling,
- \f$ \sqrt{2 \pi n} ( n / e )^n \le n! \le
- \sqrt{2 \pi n} ( n / e )^n e^{1 / ( 12 n )} \f$, bounds the binomial by
- \f$ \sqrt{ n / ( 2 \pi k ( n - k ) ) } \, e^{1 / ( 12 n )} \,
- n^n / ( k^k ( n - k )^{n-k} ) \f$; with \f$ m = 2 n \f$ the product is
- \f$ 2^{-k} ( 1 + k / ( m - 2 k ) )^{n-k} \le 2^{-k} e^{k / 2} \f$. This is
- the bound \f$ O( c^k ) \f$, \f$ c = \sqrt{e} / 2 \approx 0.82 \f$, of Lemma
- 5.4 of the book, proved with the inequalities in place of the approximation
- (exercise 5.4), with the factor \f$ O( 1 / \sqrt{k} ) \f$ that the
- approximation drops; the expected length of the run of a search is then
- \f$ O( 1 ) \f$, and so is the time of an operation.
-
- The exercises of the section that ask for an explanation have it here:
- the student numbers of one class of first year students differ in their
- last two digits, which spread them over 100 places, while the first two
- digits are those of the year of registration, the same for all of them
- (exercise 5.1); an insertion that puts the key in the first nil place,
- skipping the deleted ones, makes a table of \f$ n \f$ keys spend
- \f$ \Theta( n^2 ) \f$ time on \f$ O( n ) \f$ insertions and removals of one
- key \f$ x \f$, each insertion walking past the deleted places left by the
- earlier copies of \f$ x \f$ in its run, \f$ i \f$ of them at the
- \f$ i \f$-th one, until the deleted places fill half of the table and a
- rebuild clears them, \f$ \Theta( n ) \f$ insertions later (exercise 5.5),
- which is why `OpenHashTable::insert()` reuses the first deleted place it
- meets; a hash code that reads the characters of even place only gives one
- code to the \f$ 2^{\ell / 2} \f$ strings of \f$ \ell \f$ characters that
- differ in the others (exercise 5.6), the XOR of two words gives 0 to every
- pair \f$ ( x , x ) \f$ and their sum gives \f$ c \f$ to every pair
- \f$ ( x , c - x ) \f$ (exercises 5.7 and 5.8), and every deterministic
- function of two words into one has a value taken by at least
- \f$ 2^{2w} / 2^w = 2^w \f$ pairs (exercise 5.9). `CompoundHash` and
- `SequenceHash` (`UniversalHashing.h`) are the codes of section 5.3 that
- such sets do not foil, by random multipliers: two distinct tuples collide
- with probability at most \f$ 3 / 2^w \f$ (Theorem 5.3 of the book), two
- distinct sequences, the longer of \f$ r \f$ items, at most
- \f$ r / ( p - 1 ) \f$ (Theorem 5.5 with the point drawn in
- \f$ [ 1 , p ) \f$), the end marker \f$ p - 1 \f$ telling apart a
- sequence from its extensions. Since
- \f$ x = a 2^w + b \f$ and \f$ 2^w \equiv 1 \pmod{2^w - 1} \f$,
- \f$ x \equiv a + b \pmod{2^w - 1} \f$, and \f$ a + b < x \f$ while
- \f$ x \ge 2^w \f$, so that \f$ x \bmod ( 2^w - 1 ) \f$ is the fixed point of
- \f$ x \gets ( x \bmod 2^w ) + ( x \operatorname{div} 2^w ) \f$, taken to 0
- if it is \f$ 2^w - 1 \f$ (exercise 5.10), the reduction that `mulMod61()`
- does for \f$ 2^{61} - 1 \f$. The keys of a table with a fixed hash can be
- chosen to fall in one place, which makes each search linear: the
- multiples of the number of buckets for `std::unordered_map` of libstdc++,
- the multiples of \f$ 2^{20} \f$ for a table of at most \f$ 2^{20} \f$
- places on `std::hash`, while the random \f$ z \f$ and tables of the book
- hide the places from who chooses the keys; `bench/hashattack.cpp` measures
- it (exercise 5.11).
+ and the tabulation hashing (`TabulationHash` in `RandomHashing.h`), both a
+ `PlaceHash` (`TableSize.h`) that `ChainedHashTable` and `OpenHashTable` call
+ in place of \f$ h( k ) \bmod m \f$. Two distinct words collide under the
+ multiplicative hashing with probability at most \f$ 2 / 2^d \f$, a bound
+ that is reached (Lemma 5.1 of Morin's book,
+ \manual{07-dictionary,lem-7-5,Lemma 7.5} of the manual). With the loads
+ \f$ g = 1 \f$ and \f$ s = 1 / 3 \f$ the table with the lists is the
+ `ChainedHashTable` of section 5.1
+ (\manual{07-dictionary,thm-7-3,Theorem 7.3}), and the table with the
+ linear inspection, the restructuring and the
+ tabulation hashing is the `LinearHashTable` of section 5.2, whose runs at
+ load \f$ 1 / 2 \f$ have a length of probability \f$ O( c^k ) \f$,
+ \f$ c = \sqrt{e} / 2 \f$, here with the full formula of Stirling
+ (\manual{07-dictionary,lem-7-14,Lemma 7.14} and
+ \manual{07-dictionary,thm-7-4,Theorem 7.4}). `CompoundHash` and
+ `SequenceHash` (`UniversalHashing.h`) are the hash codes of section 5.3, by
+ random multipliers: two distinct tuples collide with probability at most
+ \f$ 3 / 2^w \f$, two distinct sequences, the longer of \f$ r \f$ items, at
+ most \f$ r / ( p - 1 ) \f$ (Theorems 5.3 and 5.5 of Morin's book,
+ \manual{07-dictionary,thm-7-1,Theorem 7.1} and
+ \manual{07-dictionary,thm-7-2,Theorem 7.2}). The answers to the exercises
+ of the chapter are in \manual{07-dictionary,sec-7-3-5,section 7.3.5} and
+ \manual{07-dictionary,sec-7-5,section 7.5}.
 
  \section theory_dictionary_integers Sorted sets of integers and of strings
 
  The headers `BinaryTrie.h`, `XFastTrie.h` and `YFastTrie.h` are the
  SORTED SETs of chapter 13 of Morin's book on the keys
  \f$ x \in \{ 0 , \ldots , 2^w - 1 \} \f$, whose `lowerBound( x )`, the
- `find( x )` of the book, gives the smallest key \f$ \ge x \f$:
+ `find( x )` of the book, gives the smallest key \f$ \ge x \f$
+ (\manual{07-dictionary,sec-7-11,section 7.11} of the manual):
 
  <table>
  <caption>The sorted sets of integers, \f$ n \f$ keys of \f$ w \f$ bits
@@ -658,163 +390,50 @@
      <td>\f$ O( \log w ) \f$ amortized</td><td>\f$ O( n ) \f$</td></tr>
  </table>
 
- <em>Lemma 11 (the binary search on the prefixes).</em> If the prefix of
- \f$ i \f$ bits of \f$ x \f$ is the prefix of some key, so is its prefix of
- \f$ j \f$ bits for every \f$ j < i \f$; hence the longest prefix
- \f$ \ell \f$ of \f$ x \f$ shared with a key is found by a binary search on
- \f$ i \in [ 0 , w ] \f$, \f$ \lceil \log_2( w + 1 ) \rceil \f$ lookups in the
- tables of the prefixes, and the successor of \f$ x \f$ is the smallest key
- with that prefix if the bit \f$ \ell \f$ of \f$ x \f$ is 0, the key after
- the largest one with that prefix otherwise.
-
- Indeed, the node of the prefix of depth \f$ \ell \f$ has no child on the
- side of the bit \f$ \ell \f$ of \f$ x \f$, so that all its keys are on the
- other side, all larger than \f$ x \f$ if that bit is 0 and all smaller if
- it is 1; and the keys outside the subtree of that prefix are either below
- or above all of its keys. The jump pointer of a node with one child is that
- smallest or largest key, which the binary trie reaches in \f$ O( w ) \f$ by
- walking down and the x-fast trie in \f$ O( \log w ) \f$ by the search;
- `SimpleBinaryTrie` (exercise 13.1) has no jump pointers and no list, and
- keeps instead, on its walk down, the child 1 of the deepest node where
- the path of \f$ x \f$ goes to the child 0 while the child 1 is there, the
- root of the nearest larger keys, whose leftmost leaf it reaches in
- \f$ O( w ) \f$ more steps. `ListXFastTrie` (exercise 13.2) has no trie at
- all: its tables map each prefix to the smallest and the largest key that
- have it, which are all that the lemma needs, and a removal moves the
- smallest key of a prefix to the next key in the list, the keys of a prefix
- being consecutive in it.
-
- <em>Lemma 12 (the search near the successor).</em> Let \f$ d( x ) \f$ be the
- difference between the successor of \f$ x \f$ and \f$ x \f$, \f$ 2^w \f$ if
- there is none, and \f$ k = \lceil \log_2( d( x ) + 1 ) \rceil \f$. Then
+ The prefixes of \f$ x \f$ shared with a key are closed under shortening;
+ hence the longest one is found by a binary search on its length,
+ \f$ \lceil \log_2( w + 1 ) \rceil \f$ lookups in the tables of the
+ prefixes, and the successor of \f$ x \f$ follows from it
+ (\manual{07-dictionary,lem-7-47,Lemma 7.47}), which `SimpleBinaryTrie` and
+ `ListXFastTrie` (exercises 13.1 and 13.2) obtain without the jump pointers.
  `findNear( x )` takes \f$ O( 1 + \log \log d( x ) ) \f$ expected time in
- `ListXFastTrie` and \f$ O( 1 + \log d( x ) ) \f$ in `XFastTrie`
- (exercise 13.4).
-
- Indeed, the successor lies in \f$ [ x , x + 2^k ) \f$, which meets the
- blocks of \f$ 2^K \f$ keys of the prefixes \f$ p = \lfloor x / 2^K \rfloor \f$
- and \f$ p + 1 \f$ of depth \f$ w - K \f$ for every \f$ K \ge k \f$. The search
- tries \f$ K = 1 , 2 , 4 , \ldots \f$, one or two lookups each, and stops at
- the first \f$ K \f$ for which one of the two prefixes is there,
- \f$ K < 2 k \f$, after \f$ O( \log k ) \f$ steps: if \f$ p \f$ is there, the
- longest prefix of \f$ x \f$ lies between \f$ w - K \f$ and the depth
- \f$ w - K / 2 \f$ of the step before, where \f$ p \f$ was not, and a binary
- search finds it in \f$ O( \log K ) \f$ lookups; if only \f$ p + 1 \f$ is
- there, no key is in the block of \f$ x \f$ and the successor is the smallest
- key of the block \f$ p + 1 \f$, which `ListXFastTrie` reads from its entry
- and `XFastTrie` finds by a walk of \f$ K = O( k ) \f$ nodes down the trie.
- The hint of the exercise, a scan of the depths from \f$ w \f$ upwards, takes
- \f$ \Theta( w ) \f$ when the successor is past a carry (\f$ x = 01\ldots1 \f$
- and its successor \f$ 10\ldots0 \f$, at distance 1, share no prefix), which
- the block \f$ p + 1 \f$ covers.
-
- <em>Lemma 13 (the groups of the y-fast trie).</em> The group of a key, the
- keys between two consecutive representatives, has \f$ O( w ) \f$ keys in
- expectation (Lemma 13.3 of Morin's book).
-
- Indeed, each key is a representative with probability \f$ 1 / w \f$,
- independently, so that the keys of a group after \f$ x \f$ (and before it)
- up to the first representative are fewer than a geometric variable of mean
- \f$ w \f$. The treaps of the groups thus have \f$ O( \log w ) \f$ expected
- depth, and the x-fast trie of the \f$ n / w \f$ representatives in
- expectation takes \f$ O( n ) \f$ space; an insertion changes it with
- probability \f$ 1 / w \f$, at the cost \f$ O( w ) \f$, \f$ O( 1 ) \f$ in
- expectation, and a removal changes it only when it removes a
- representative, whose group joins the next one.
-
- `BitmapTrie` (exercise 13.3) carries the binary trie over to strings of
- bytes of any length: a node of depth \f$ i \f$ for each prefix of
- \f$ i \f$ bytes, the strings in a list, and in each node the smallest and
- the largest string below it, in the place of the jump pointers. A search
- that stops at the node \f$ u \f$, whose child of \f$ s_i \f$ is missing,
- returns the smallest string below the first child of \f$ u \f$ of a byte
- larger than \f$ s_i \f$, or else the string after the largest one below
- \f$ u \f$, by the argument of Lemma 11 on the bytes; the children of a node
- are in an array sorted by byte with a bitmap of 256 bits, whose population
- counts give both the child of a byte and the first child after it in
- \f$ O( 1 ) \f$, where the hash table of the exercise gives only the
- former.
+ `ListXFastTrie` and \f$ O( 1 + \log d( x ) ) \f$ in `XFastTrie`, with
+ \f$ d( x ) \f$ the distance of the successor of \f$ x \f$ (exercise 13.4,
+ \manual{07-dictionary,lem-7-48,Lemma 7.48}). The group of a key of the
+ y-fast trie has \f$ O( w ) \f$ keys in expectation, so that its treap has
+ \f$ O( \log w ) \f$ expected depth and the x-fast trie of the
+ representatives takes \f$ O( n ) \f$ space (Lemma 13.1 of Morin's book,
+ \manual{07-dictionary,lem-7-49,Lemma 7.49} and
+ \manual{07-dictionary,thm-7-10,Theorem 7.10}). `BitmapTrie` (exercise 13.3)
+ carries the binary trie over to strings of bytes, with the children of a
+ node in an array sorted by byte and a bitmap of 256 bits
+ (\manual{07-dictionary,lem-7-50,Lemma 7.50}).
 
  \section theory_dictionary_skiplists The skip lists of Open Data Structures
 
  The skip lists of chapter 4 of Morin, Open Data Structures, are
- `SkipList`, his `SkiplistSSet`, whose `lowerBound()` is the `find(x)` of
- an SSet (the smallest key not smaller than \f$ x \f$), `IndexedSkipList`,
- the skip list with access by rank of exercise 4.9, and, in the area of the
- sequences, `SkipListSequence`, his `SkiplistList`; the space-efficient
- SSet of exercise 4.13 is in the area of the sets
- (`SpaceEfficientSortedSet.h`). Let each node be promoted from a level to
- the next with probability \f$ p \f$, \f$ p = 1 / 2 \f$ in the code.
-
- <em>Lemma 14 (the skip list with promotion probability \f$ p \f$, exercise
- 4.7).</em> The expected height is \f$ \log_{1/p} n + O( 1 ) \f$, the
- expected number of links is \f$ n / ( 1 - p ) \f$, and the expected length
- of a search path is at most \f$ \frac1p \log_{1/p} n + O( 1 ) \f$, least for
- \f$ p = 1 / e \f$.
-
- Indeed, a node reaches the level \f$ j \f$ with probability \f$ p^j \f$, so
- that the level \f$ j \f$ holds \f$ n p^j \f$ nodes in expectation, which is
- below 1 above \f$ \log_{1/p} n \f$, and the links are
- \f$ \sum_j n p^j = n / ( 1 - p ) \f$. Read backwards from its end, a search
- path goes up at each node with probability \f$ p \f$ (the node has a
- further level) and left otherwise, so that it makes \f$ 1 / p \f$ steps per
- level in expectation over \f$ \log_{1/p} n \f$ levels, and the levels above
- add \f$ O( 1 ) \f$. The factor \f$ \frac{1}{p \ln( 1 / p )} \f$ of
- \f$ \ln n \f$ has derivative zero where \f$ \ln( 1 / p ) = 1 \f$; at
- \f$ p = 1 / e \f$ the path is \f$ e \ln n \approx 1.88 \log_2 n \f$ steps,
- against \f$ 2 \log_2 n \f$ for \f$ p = 1 / 2 \f$, a gain that the cost of
- drawing a level with probability \f$ 1 / e \f$ instead of counting the bits
- of a word does not repay.
-
- An insertion or a removal changes in expectation a constant number of
- links (exercise 4.6): the \f$ \ell \f$ links of the node and the
- \f$ \ell \f$ links into it, \f$ \ell \f$ its levels, whose expectation is
- \f$ 1 / ( 1 - p ) = 2 \f$. The search of Morin compares the key again with
- the node that stopped it on the level above whenever the link it drops
- to on the next level leads to that same node (exercise 4.8), i.e., at
- every level where the search makes no step to the right. A search compares
- the key once per step to the right and once per level to stop, about
- \f$ \frac1p \log_{1/p} n \f$ times, and makes no step at a level with
- probability \f$ p \f$, so that keeping the last node found not smaller than
- the key, and dropping without a comparison when the next link leads to it,
- saves \f$ p \log_{1/p} n \f$ comparisons in expectation, down to
- \f$ ( \frac1p - p ) \log_{1/p} n + O( 1 ) \f$, i.e.,
- \f$ 1.5 \log_2 n \f$ for \f$ p = 1 / 2 \f$ (the test of exercise 4.8
- counts 16.2 comparisons per search, against 22.6 without the saving, on
- 3000 keys).
-
- A finger search (exercise 4.10, `fingerLookup()`) starts from the nodes
- where the previous search went down: it climbs them from the bottom while
- the node of the level is not before the key or its successor is, and goes
- down from the first one that brackets the key; the levels climbed and the
- steps of the descent are \f$ O( 1 + \log r ) \f$ in expectation for
- \f$ r \f$ keys between the two, since the level from which a key at
- distance \f$ r \f$ is reached is \f$ \log_{1/p} r + O( 1 ) \f$ in
- expectation, and the descent from it is a search in a skip list of
- \f$ O( r ) \f$ keys. The finger stays valid along the levels above the one
- the search starts from, whose nodes still bracket the new key, and an
- insertion or a removal brings it back to the head. The widths of
- `IndexedSkipList` (exercise 4.9) are kept as in `SkiplistList`, and a
- search by rank is the search by key on the sums of the widths.
-
- Every substring of a text is a prefix of one of its suffixes, so that an
- SSet of the suffixes, each a view of the text from its first character,
- finds a substring \f$ q \f$ as the first suffix not smaller than \f$ q \f$,
- when \f$ q \f$ is a prefix of it (exercise 4.14): each keystroke costs
- \f$ O( |q| \log n ) \f$ expected time, the comparisons of a search being of
- \f$ |q| \f$ characters at most, and the test of the exercise runs such a
- search after each character typed. A suffix array (Manber and Myers) holds
- the same suffixes in \f$ n \f$ words with no links, the SSet allowing
- changes of the text.
-
- A skip list whose links point only right on each level and down from each
- node to the same node on the level below is a binary tree: the right link
- and the down link are the two children of a pair (node, level), and the
- search follows a path of it as in a binary search tree (exercise 4.15).
- It uses its links better: a binary search tree of \f$ n \f$ nodes has
- \f$ 2 n \f$ links of which \f$ n + 1 \f$ are nil, while a skip list has
- \f$ 2 n \f$ links in expectation of which only those at the end of each
- level, \f$ O( \log n ) \f$, are nil.
+ `SkipList`, his `SkiplistSSet`, `IndexedSkipList`, the skip list with
+ access by rank of exercise 4.9, and, in the area of the sequences,
+ `SkipListSequence`, his `SkiplistList`; the space-efficient SSet of
+ exercise 4.13 is in the area of the sets (`SpaceEfficientSortedSet.h`).
+ With the promotion probability \f$ p \f$, the expected height is
+ \f$ \log_{1/p} n + O( 1 ) \f$, the expected number of links
+ \f$ n / ( 1 - p ) \f$, and the expected length of a search path at most
+ \f$ \frac1p \log_{1/p} n + O( 1 ) \f$, least for \f$ p = 1 / e \f$
+ (exercise 4.7, \manual{07-dictionary,lem-7-38,Lemma 7.38} of the manual);
+ an insertion or a removal changes a constant number of links in
+ expectation (exercise 4.6, \manual{07-dictionary,lem-7-35,Lemma 7.35}),
+ and the search that drops without a comparison when the next link leads to
+ the last node found compares the key
+ \f$ ( \frac1p - p ) \log_{1/p} n + O( 1 ) \f$ times (exercise 4.8,
+ \manual{07-dictionary,lem-7-39,Lemma 7.39}). A finger search
+ (`fingerLookup()`, exercise 4.10) takes \f$ O( 1 + \log r ) \f$ expected
+ time for \f$ r \f$ keys between it and the previous one
+ (\manual{07-dictionary,lem-7-40,Lemma 7.40}), and the widths of
+ `IndexedSkipList` are kept as in `SkiplistList`
+ (\manual{07-dictionary,lem-7-41,Lemma 7.41}); the search of the substrings
+ by an SSet of the suffixes and the skip list as a binary tree (exercises
+ 4.14 and 4.15) are in \manual{07-dictionary,sec-7-9-6,section 7.9.6}.
 
  \section theory_dictionary_refs References
 

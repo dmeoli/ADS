@@ -614,8 +614,9 @@ class StealablePriorityQueue
  /// the least bound of the pairs that the owner holds, nothing if it holds
  /// none: those of its two heaps and, while no thief has claimed it, those
  /// of its offer, whose least bound the owner keeps from the moment it made
- /// it; exact at the moment of the load of the offer (Lemma 12 of
- /// \ref theory_concurrent_spq), \f$ O( \log m ) \f$ amortized
+ /// it; exact at the moment of the load of the offer
+ /// (\manual{24-concurrent,lem-24-28,Lemma 24.28} of the manual),
+ /// \f$ O( \log m ) \f$ amortized
  ///
  /// In pseudocode (beyond the book), \f$ \beta( H ) \f$ the least bound
  /// of the heap \f$ H \f$ and \f$ b_O \f$ that of the offer:

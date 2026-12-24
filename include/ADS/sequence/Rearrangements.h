@@ -102,7 +102,7 @@ namespace ADS
 /// \f$ A[ i .. j ) \f$ of color 1 and \f$ A[ j .. n ) \f$ of color 2
 ///
 /// In pseudocode (Dijkstra, chapter 14, beyond the book), keeping the
-/// invariant (4) of the theory of the area:
+/// invariant (2) of the theory of the area:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{dutchNationalFlag}( A ) \cr
@@ -178,7 +178,7 @@ void sortKSorted( std::vector< T > & A , std::size_t k , C less = C() );
 ///
 /// In pseudocode (Knuth, section 1.3.3, on the cycles of a permutation,
 /// beyond the book), each cycle of \f$ k > 1 \f$ items needing
-/// \f$ k - 1 \f$ swaps at the cost (5) of the theory of the area:
+/// \f$ k - 1 \f$ swaps at the cost (3) of the theory of the area:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{minimumSwapSort}( A ) \cr

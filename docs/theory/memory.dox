@@ -10,15 +10,15 @@
  the allocators of today that descend from it: the boundary tags and the
  buddy system on a simulated memory, the arenas and the pools of objects of
  one type, the size classes for one thread and for many, the huge pages,
- and a heap of cells with a garbage collector. This page collects what the
- headers take for granted: the vocabulary of blocks, free lists and
- fragmentation (see \ref theory_memory_notation), the allocators and the
- cost of their operations (see \ref theory_memory_real), and, for each
- family, the invariant on which it rests and the argument behind its cost
- and its waste (from \ref theory_memory_tags to \ref theory_memory_gc). The
- pseudocode of each operation is instead on the page of its header, in the
- comment of its function, together with the algorithm of Knuth, or the
- paper, that it follows.
+ and a heap of cells with a garbage collector. This page collects the
+ vocabulary of blocks, free lists and fragmentation that the headers share
+ (see \ref theory_memory_notation), the allocators with the cost of their
+ operations (see \ref theory_memory_real), and, for each family, the
+ invariant on which it rests and its cost and its waste (from
+ \ref theory_memory_tags to \ref theory_memory_gc); the proofs, the figures
+ and the discussion are in \manual{05-memory,ch-5,chapter 5} of the manual,
+ and the pseudocode of each operation is on the page of its header, in the
+ comment of its function.
 
  \tableofcontents
 
@@ -28,22 +28,18 @@
  operations: `allocate( n )` gives a <em>block</em> of at least \f$ n \f$
  contiguous words that no other block overlaps, and `free()` (or
  `deallocate()`) takes a block back; the blocks not given are
- <em>free</em>, and an allocator keeps them on one or more <em>free
- lists</em>, which the free blocks themselves hold, a word of a free block
- pointing to the next one (the list AVAIL of Knuth). A block may carry a
- <em>header</em>, words of its own that the allocator reads, e.g., its
- size; a <em>sized</em> deallocation, as that of `std::allocator`, gives the
- size back with the block, so that the block needs no header.
-
- The memory that an allocator holds and does not give for use is its
- <em>fragmentation</em>. It is <em>internal</em> when a block is larger
- than its request (the rounding to a class, to a power of 2, the header),
- and <em>external</em> when free memory exists in pieces too small for a
- request, so that a request fails, or takes new memory, although the free
- words would be enough. Merging adjacent free blocks (coalescing) fights the
- external fragmentation, and giving each request a block of one of a few
- sizes, a <em>size class</em>, removes it within a class at the price of an
- internal one; the allocators of the area are points between the two.
+ <em>free</em>, kept on one or more <em>free lists</em> that the free blocks
+ themselves hold (the list AVAIL of Knuth). A block may carry a
+ <em>header</em>, words that the allocator reads, e.g., its size; a
+ <em>sized</em> deallocation, as that of `std::allocator`, gives the size
+ back with the block, which then needs no header. The memory that an
+ allocator holds and does not give for use is its <em>fragmentation</em>:
+ <em>internal</em> when a block is larger than its request, and
+ <em>external</em> when the free memory is in pieces too small for a
+ request; merging adjacent free blocks fights the second, and serving each
+ request from one of a few <em>size classes</em> removes it within a class
+ at the price of the first (see \manual{05-memory,sec-5-1,section 5.1} of
+ the manual).
 
  <table>
  <caption>The symbols of the headers of the area</caption>
@@ -106,226 +102,155 @@
      <td>by the collector</td><td>none</td></tr>
  </table>
 
- The general allocators of section 2.5 serve any size and pay for it with a
- search of the free list and with the external fragmentation; the pools
- serve one size, or a few, and pay with the internal fragmentation and with
- memory that a class keeps when another needs it. The second kind is the
- one of the allocators of today, which add the locality: the blocks made one
- after another are next to each other, and a block just freed, still in the
- cache, is the next one given.
+ The general allocators of section 2.5 of Knuth serve any size and pay with
+ a search of the free list and with the external fragmentation, while the
+ pools serve one size, or a few, and pay with the internal fragmentation and
+ with the memory that a class keeps when another needs it; the allocators of
+ today are of the second kind, and add the locality of the blocks given one
+ after another (see \manual{05-memory,tab-5-1,table 5.1} and
+ \manual{05-memory,sec-5-11,section 5.11} of the manual).
 
  \section theory_memory_tags Boundary tags
 
- `BoundaryTagAllocator` keeps the free blocks on a doubly linked list and
- writes the size of each block, and whether it is free, in a tag at both of
- its ends (Algorithm 2.5C of Knuth).
-
- <em>Lemma 1 (the boundary tags).</em> After each operation the blocks tile
- the memory and
- \f[
-   \text{no two free blocks are adjacent.} \tag{1}
- \f]
-
- A freed block reads the tag just below it, which is the upper tag of the
- block below, and the tag just above it, the lower tag of the block above:
- two reads tell whether its neighbors are free and how large they are, and
- since the list is doubly linked each free neighbor leaves the list in
- \f$ O( 1 ) \f$, and merges; hence (1) is kept by every free in
- \f$ O( 1 ) \f$ time. An allocation splits a block only if the rest has
- room for the tags and the two links, and gives the upper part, so that the
- lower part keeps its place on the list and only its tags change. The search
- for a block is the cost of the method: the first fit stops at the first
- block large enough, the best fit reads the whole list, and the next fit
- starts where the last search stopped, so that the small pieces left by the
- splits do not gather at the head of the list. Knuth reports, as the
- fifty-percent rule, that in equilibrium the free blocks are about half as
- many as the blocks in use, whatever the fit.
+ `BoundaryTagAllocator` (Algorithm 2.5C of Knuth) keeps the free blocks on a
+ doubly linked list and writes the size of each block, and whether it is
+ free, in a tag at both of its ends; after each operation the blocks tile
+ the memory and no two free blocks are adjacent, since a freed block reads
+ the tags of its two neighbors and merges with those that are free in
+ \f$ O( 1 ) \f$ time, while an allocation searches the list in
+ \f$ O( f ) \f$ time by the first, the best or the next fit
+ (\manual{05-memory,lem-5-1,Lemma 5.1} of the manual, and
+ \manual{05-memory,sec-5-2,section 5.2} for the fifty-percent rule of
+ Knuth).
 
  \section theory_memory_buddy The buddy system
 
- `BuddyAllocator` (Knowlton; Algorithms 2.5R and 2.5S of Knuth) gives
- blocks of \f$ 2^k \f$ words only, each at an address multiple of its size.
-
- <em>Lemma 2 (the buddies).</em> The block of \f$ 2^k \f$ words at the
- address \f$ a \f$, \f$ k < m \f$, was split from the block of
- \f$ 2^{k+1} \f$ words at \f$ a \wedge \neg 2^k \f$, and its buddy, the other
- half, is at
+ `BuddyAllocator` (Knowlton; Algorithms 2.5R and 2.5S of Knuth) gives blocks
+ of \f$ 2^k \f$ words only, each at an address multiple of its size, so that
+ the block of \f$ 2^k \f$ words at the address \f$ a \f$, \f$ k < m \f$, has
+ its buddy, the other half of the block from which it was split, at
  \f[
-   a \oplus 2^k . \tag{2}
+   a \oplus 2^k \tag{1}
  \f]
-
- By induction on the splits: a block of \f$ 2^{k+1} \f$ words at an address
- multiple of \f$ 2^{k+1} \f$ has the bit \f$ k \f$ of its address 0, and its
- halves are at \f$ a \f$ and \f$ a + 2^k \f$, which differ in that bit
- only, and are multiples of \f$ 2^k \f$. A request of \f$ n \f$ words takes
- \f$ k = \lceil \log_2 n \rceil \f$, and splits the least free block not
- smaller, by halves, each upper half joining its free list; a freed block
- finds its buddy by (2) and, if it is free and whole, merges with it and
- goes on upwards. Both take at most \f$ m \f$ steps, each a search of an
- ordered set of the free blocks of one size in the code, i.e.,
- \f$ O( m \log N ) \f$ time; a block is less than twice its request, so
- that the internal waste is less than half of the block, and no two free
- buddies are ever both on the lists.
+ (\manual{05-memory,lem-5-2,Lemma 5.2} of the manual). A request of
+ \f$ n \f$ words splits the least free block of at least
+ \f$ 2^{\lceil \log_2 n \rceil} \f$ words by halves, and a freed block merges
+ with its buddy, found by (1), while the buddy is free and whole; no two free
+ buddies are ever both on the lists, a block is less than twice its
+ request, and each operation makes at most \f$ m \f$ steps, in
+ \f$ O( m \log N ) \f$ time (\manual{05-memory,lem-5-3,Lemma 5.3}).
 
  \section theory_memory_pools Arenas, pools and size classes
 
  An <em>arena</em> (Hanson) gives the objects of one type from blocks, by a
- pointer bump, and frees them all at once with the arena; an object costs no
+ pointer bump, and frees them all at once with the arena: an object costs no
  header and no search, the objects made one after another are next to each
- other, and their addresses never change, which the parents of the nodes of a
- search rely on; its iterators read a block through the vector of the blocks,
- not through the array of that vector, which an append may move, so that they
- too stay valid while the arena lives. A <em>pool</em> (`ObjectPool`) adds the
- free of one object: its slot goes at the head of a free list, the list AVAIL
- of section 2.2.3 of Knuth, and the next allocation takes it again, still in
- the cache. Its blocks double from 1 slot up to \f$ n \f$, so that a pool
- that has held at most \f$ k \f$ objects at once has at most
- \f$ 2 k + n \f$ slots, and the allocations of blocks are
- \f$ O( \log k ) \f$ while the blocks double. A pool that adopts the
- blocks of another one (`adopt()`) keeps them whatever it holds, and its
- limit becomes the larger of the two, whether it had blocks or not.
+ other, and their addresses, as its iterators, stay valid while the arena
+ lives (\manual{05-memory,lem-5-4,Lemma 5.4} and
+ \manual{05-memory,prop-5-1,Proposition 5.1} of the manual). A
+ <em>pool</em> (`ObjectPool`) adds the free of one object, whose slot goes
+ at the head of a free list and is given again first; its blocks double from
+ 1 slot up to \f$ n \f$, so that a pool that has held at most \f$ k \f$
+ objects at once has at most \f$ 2 k + n \f$ slots, and each operation takes
+ \f$ O( 1 ) \f$ time but for the allocation of a block
+ (\manual{05-memory,lem-5-5,Lemma 5.5}); a pool that adopts the blocks of
+ another one (`adopt()`) keeps them whatever it holds (see
+ \manual{05-memory,sec-5-5,section 5.5}).
 
  A <em>size class</em> serves all the requests between two sizes with
  blocks of the larger one. `SizeClassAllocator` has the class of 8 bytes,
  the multiples of 16 up to 128, and four classes for each power of 2 above,
  \f[
    s = 2^e + j \, 2^{e - 2} , \quad j = 1 , \ldots , 4 , \quad
-   7 \le e \le 14 . \tag{3}
+   7 \le e \le 14 , \tag{2}
  \f]
- A request between two consecutive sizes of (3) wastes less than
- \f$ 2^{e - 2} \f$ bytes of a block of at least \f$ 5 \cdot 2^{e - 2} \f$,
- i.e., less than 20% of it; the class is found from the position of the
- leading bit of \f$ n - 1 \f$ and two more bits below it, with no table and
- no loop. Each class has its free list and a page whose rest is cut a
- block at a time, so that both operations take \f$ O( 1 ) \f$ time (the
- scheme of TLSF and of the allocators of today, by size classes rather than
- by fits).
-
+ so that a request of more than 128 bytes wastes less than 20% of its
+ block, the class is computed from the leading bits of \f$ n - 1 \f$ with no
+ table and no loop, and both operations take \f$ O( 1 ) \f$ time
+ (\manual{05-memory,lem-5-7,Lemma 5.7} of the manual, after TLSF).
  `PoolResource` keeps the classes of 8 bytes up to \f$ M \f$ on the pages of
  `PageHeap`, with one free list per page instead of one per class (the
- sharding of mimalloc): a class allocates from its current page, the pop of
- the list of the page or the bump of its pointer, and moves to another page
- with free slots only when the current one is exhausted. A slot finds its
- page by masking the low 16 bits of its address, so that a free is a push on
- the list of that page. After frees in a scrambled order, a single free list
- gives the slots back in that order, scattered over all the memory, while
- the lists by page give them back a page at a time, so that the nodes of a
- container built again are close to each other. `ConcurrentPoolResource`
- gives each thread such a heap of its own, and a slot freed by a thread
- other than its owner goes back to the owner in a batch of up to 32, pushed
- whole on a stack of returns by one compare-and-swap, which the owner takes
- whole by an exchange (see the theory of concurrency for the argument that
- excludes the ABA problem); the frees of one thread to another thus cost one
- atomic operation per batch (snmalloc).
+ sharding of mimalloc), a slot finding its page by masking the low 16 bits
+ of its address; each operation takes \f$ O( 1 ) \f$ time but for the
+ allocation of a segment, and a slot wastes less than
+ \f$ \max( a , g ) \f$ bytes (\manual{05-memory,lem-5-8,Lemma 5.8} and
+ \manual{05-memory,lem-5-9,Lemma 5.9}). `ConcurrentPoolResource` gives each
+ thread such a heap, and a slot freed by another thread goes back to its
+ owner in a batch of up to 32, pushed by one compare-and-swap on a stack of
+ returns free of the ABA problem, each thread holding at most 31 slots per
+ class in transit (\manual{05-memory,lem-5-10,Lemma 5.10}, after snmalloc).
 
  \section theory_memory_epochs Epochs of the arenas and of the pools
 
- A search restarted many times (an incremental search that gives up the
- repair of its solution) drops all its nodes at each restart. Freeing them
- one by one costs a free per node, and giving the blocks back to the
- allocator costs their faults again in the next run; `clear()` of `Arena`
- and of `ObjectPool` ends instead an <em>epoch</em>, the time from the
- construction or from the last `clear()`, and keeps the blocks. The arena
- goes back to the first place of its first block, and moves to the next
- block kept when the block in use is full, appending a block only past the
- last one; the pool empties its free list, takes the slots of its last
- block, and then those of the blocks before it, one block at a time, from a
- pointer \f$ R \f$ to the first block not yet used again, taking a new
- block only when \f$ R \f$ is nil. Hence an epoch takes a block from the
- allocator only when every place of the blocks kept has been given in it,
- and the memory of a sequence of epochs is that of the largest one (for the
- pool, the bound \f$ 2 k + n \f$ above with \f$ k \f$ the most objects
- alive at once in any epoch). The call writes a few words, i.e.,
- \f$ O( 1 ) \f$ time, but for the destructors of the objects of an arena
- when they are not trivial; the allocation path is the same as without
- epochs, since the test of a block kept sits where a block was allocated.
-
- Nothing survives an epoch: the objects are destroyed or dropped, and the
- free slots forgotten. A pointer of an old epoch is stale, and using it is
- a violation of the contract, since its place may hold an object of the new
- epoch. `fresh( p )` tells, in time linear in the blocks, whether
- \f$ p \f$ is a place given in the current epoch, which a stale pointer is
- only once its place is given again; the frees of the pool check it at the
- level of the audits, and under the sanitizer of addresses the places of an
- epoch are forbidden at its end and allowed again one at a time as they are
- given. Each structure belongs to one thread, which alone calls `make()`,
- `free()` and `clear()`; another thread may read the objects, and gives
- back to the owner an object that it drops, by a message, but each of its
- accesses must happen before the `clear()` of the owner (e.g., through a
- barrier), and then every write of the owner in the next epochs follows it
- in the order of happens-before, so that no data race can occur.
+ `clear()` of `Arena` and of `ObjectPool` ends an <em>epoch</em>, the time
+ from the construction or from the last `clear()`, and keeps the blocks:
+ nothing survives the epoch, `fresh( p )` is false for every pointer given
+ before the call until its place is given again, the new epoch takes a block
+ from the allocator only when it has given all the places of the blocks
+ kept, so that the memory of a sequence of epochs is that of the largest one,
+ and the call takes \f$ O( 1 ) \f$ time, but for the destructors of the
+ objects of an arena when they are not trivial
+ (\manual{05-memory,lem-5-6,Lemma 5.6} of the manual). A pointer of an old
+ epoch is stale, and using it violates the contract; the frees of the pool
+ check `fresh()` at the level of the audits, and under the sanitizer of
+ addresses the places of an epoch are forbidden at its end and allowed again
+ as they are given. Each structure belongs to one thread, which alone calls
+ `make()`, `free()` and `clear()`, and another thread may read the objects
+ provided that each of its accesses happens before the `clear()` of the
+ owner (e.g., through a barrier), in which case no data race can occur
+ (part (iv) of the same lemma).
 
  \section theory_memory_huge Huge pages
 
- A structure whose nodes are reached in no useful order, e.g., the trees of
- a heap or the buckets of a hash table, misses the translation lookaside
- buffer (TLB) at nearly each step when its memory spans more pages than the
- TLB has entries: with \f$ E \f$ entries a TLB covers \f$ 4 E \f$ KB of
- pages of 4 KB, and \f$ 2 E \f$ MB of huge pages of 2 MB, 512 times more.
- `HugePageAllocator` aligns the blocks of at least 2 MB to 2 MB and rounds
- them up to whole huge pages, which the kernel backs by the transparent huge
- pages (Navarro et al.) where its policy gives them to every large region,
- at the price of at most one huge page of
- address space per block, which is never touched; the blocks of 8 MB or
- more given back are kept by their thread, up to 64 MB, for the next request
- of the same size, so that a structure that grows and shrinks through the
- same sizes pays the faults of its pages once.
+ A structure whose nodes are reached in no useful order misses the
+ translation lookaside buffer (TLB) at nearly each step once its memory spans
+ more pages than the TLB has entries, and huge pages of 2 MB make the TLB
+ cover 512 times more memory than pages of 4 KB. `HugePageAllocator` aligns
+ the blocks of at least 2 MB to 2 MB and rounds them up to whole huge pages,
+ which the kernel backs by the transparent huge pages (Navarro et al.), at
+ the price of less than one huge page of address space per block, never
+ touched; the blocks of 8 MB or more given back are kept by their thread, up
+ to 64 MB, for the next request of the same size
+ (\manual{05-memory,lem-5-11,Lemma 5.11}, in
+ \manual{05-memory,sec-5-9,section 5.9} of the manual).
 
  \section theory_memory_containers The allocators of the containers
 
  The containers that manage their memory take an allocator `A` with the
  rules of the allocator-aware containers of the standard
- ([container.reqmts]), written once in `AllocatorAware.h`: `A` is rebound
- to what the container allocates, a copy is made on the allocator that
- `select_on_container_copy_construction()` gives, and an assignment or a
- swap takes the allocator of the other container only when the
- corresponding trait `propagate_on_container_copy_assignment`,
- `propagate_on_container_move_assignment` or `propagate_on_container_swap`
- is true. A move assignment between unequal allocators that do not
- propagate moves the items one by one, in \f$ O( n ) \f$ time, since the
- memory of the source must go back to the allocator that gave it; it is
- the only operation that costs more than with `std::allocator`, whose
- instances are all equal. The default allocator of each container is the
- one it used before (`std::allocator`, or the `HugePageAllocator` of its
- `ObjectPool`); it is empty, held as an empty base or member, and the paths
- of a stateful allocator are discarded at compile time, so that the code
- and the layout are unchanged. `ArenaResource` [see `Arena.h`] is the arena
- of Hanson for the bytes of any type, a resource of `PoolAllocator`, so that
- the containers take their memory from a few blocks freed all at once. The
- join trees take only a stateless allocator, since their algorithms build
- and free nodes with no tree at hand, also from many threads.
+ ([container.reqmts]), written once in `AllocatorAware.h`: `A` is rebound to
+ what the container allocates, a copy uses
+ `select_on_container_copy_construction()`, and an assignment or a swap
+ takes the allocator of the other container only when the corresponding
+ trait `propagate_on_container_*` is true. A move assignment between unequal
+ allocators that do not propagate moves the items one by one, in
+ \f$ O( n ) \f$ time, the only operation that costs more than with
+ `std::allocator`; the default allocator of each container is the one it
+ used before, empty, so that the code and the layout are unchanged.
+ `ArenaResource` [see `Arena.h`] is the arena of Hanson for the bytes of any
+ type, a resource of `PoolAllocator`
+ (\manual{05-memory,lem-5-15,Lemma 5.15} of the manual), and the join trees
+ take only a stateless allocator
+ (see \manual{05-memory,sec-5-12,section 5.12}).
 
  \section theory_memory_gc Garbage collection
 
  In `CellHeap` the cells have two fields, each nil, an atom or the address
- of a cell, and the cells not reachable from the roots are garbage, which
- `collect()` finds by marking the reachable cells and sweeping the others
- onto the free list; a root is a cell in use (`addRoot()` refuses a free
- one, whose marking would walk the free list). A marking by a visit in depth
- needs a stack as deep as the longest path of cells, which a collector, run
- when the memory is exhausted, cannot allocate.
-
- <em>Lemma 3 (Deutsch, Schorr and Waite).</em> During the marking by
- pointer reversal (Algorithm 2.3.5E of Knuth), with \f$ c \f$ the current
- cell and \f$ p \f$ the previous one, the field of \f$ p \f$ that the visit
- followed holds the previous cell of \f$ p \f$, a bit of \f$ p \f$ telling
- which field it is, so that
- \f[
-   p , \; \mathrm{back}( p ) , \; \mathrm{back}( \mathrm{back}( p ) ) ,
-   \ldots \tag{4}
- \f]
- is the path of the visit from \f$ c \f$ back to the root, in reverse.
-
- Going down a field, the visit stores \f$ p \f$ in that field of \f$ c \f$
- and moves on; going back up, it reads the field of \f$ p \f$ that the bit
- names, restores in it the cell it comes from, and moves to \f$ p \f$. By
- (4) the path needs no stack, one bit per cell besides the mark, and every
- field is restored when the visit leaves its cell; each cell reached is
- entered once and left at most twice, and the marking costs time linear in
- the cells reached. The sweep reads every cell, and a collection costs
- \f$ O( n ) \f$ on a heap of \f$ n \f$ cells; a `cons()` costs
- \f$ O( 1 ) \f$ amortized over the cells freed by the collection that
- precedes it, when they are a constant fraction of the heap.
+ of a cell, and `collect()` marks the cells reachable from the roots and
+ sweeps the others onto the free list; a root is a cell in use. The marking
+ by pointer reversal of Deutsch, Schorr and Waite (Algorithm 2.3.5E of
+ Knuth) needs no stack, which a collector run when the memory is exhausted
+ could not allocate: with \f$ c \f$ the current cell and \f$ p \f$ the
+ previous one, the field of \f$ p \f$ that the visit followed holds the
+ previous cell of \f$ p \f$, named by one bit of \f$ p \f$, so that
+ \f$ p , \mathrm{back}( p ) , \mathrm{back}( \mathrm{back}( p ) ) , \ldots \f$
+ is the path back to the root (\manual{05-memory,lem-5-13,Lemma 5.13} of
+ the manual). `collect()` marks exactly the reachable cells, leaves their
+ fields as they were, and costs \f$ O( n + r ) \f$ time on a heap of
+ \f$ n \f$ cells with \f$ r \f$ occurrences of roots
+ (\manual{05-memory,thm-5-1,Theorem 5.1}), and a `cons()` costs
+ \f$ O( 1 ) \f$ amortized when each collection frees a constant fraction of
+ the heap (\manual{05-memory,lem-5-14,Lemma 5.14}).
 
  \section theory_memory_refs References
 

@@ -13,16 +13,17 @@
  algorithms on graphs by deterministic reservations and the shortest paths,
  and the runtime of the long-lived workers that talk by messages (their
  channels, the farm with feedback and the mailbox with the detection of the
- termination). Each runs on an executor, which is the only
- part that knows the threads, and gives the result of its sequential version.
- This page collects what the headers take for granted: the model of the cost
- and its notation (see \ref theory_parallel_notation), the executors and the
- way they schedule the calls (see \ref theory_parallel_exec), for each family
- of algorithms the property on which its correctness rests and the argument
- behind its bound (from \ref theory_parallel_patterns to
- \ref theory_parallel_sssp), and the runtime of the workers (from
- \ref theory_parallel_workers to \ref theory_parallel_quiescence). The
- pseudocode of each algorithm is instead on the page of its header, in the
+ termination). Each runs on an executor, which is the only part that knows
+ the threads, and gives the result of its sequential version. This page
+ collects the model of the cost and its notation (see
+ \ref theory_parallel_notation), the executors and the way they schedule
+ the calls (see \ref theory_parallel_exec), for each family of algorithms
+ the property on which it is correct and its bound (from
+ \ref theory_parallel_patterns to \ref theory_parallel_sssp), and the
+ runtime of the workers (from \ref theory_parallel_workers to
+ \ref theory_parallel_quiescence); the proofs, the figures and the
+ discussion are in \manual{25-parallel,ch-25,chapter 25} of the manual, and
+ the pseudocode of each algorithm is on the page of its header, in the
  comment of its function, together with the paper that it follows.
 
  \tableofcontents
@@ -34,14 +35,13 @@
  fork and join of two calls (`parallelInvoke()` of `Executor.h`) and the loop
  whose iterations are independent (`parallelFor()`) are the two ways in which
  the algorithms of the area build it. The <em>work</em> \f$ W \f$ is the time
- of all the tasks, i.e., the time of the computation on one thread, and the
- <em>depth</em> (or span) \f$ D \f$ is the time of a longest path of the
- graph, i.e., the time on infinitely many threads; their ratio
- \f$ W / D \f$ is the <em>parallelism</em>, the most threads that can be kept
- busy. An algorithm is <em>work-efficient</em> when its work is, up to a
- constant factor, the time of the best sequential algorithm: the ones of the
- area are, save the overheads stated in their headers, so that on one thread
- they lose only a constant.
+ of all the tasks, i.e., the time on one thread, and the <em>depth</em> (or
+ span) \f$ D \f$ is the time of a longest path of the graph, i.e., the time
+ on infinitely many threads; their ratio \f$ W / D \f$ is the
+ <em>parallelism</em>. An algorithm is <em>work-efficient</em> when its work
+ is, up to a constant factor, the time of the best sequential algorithm, as
+ the ones of the area are, save the overheads stated in their headers (see
+ \manual{25-parallel,sec-25-1,section 25.1} of the manual).
 
  <table>
  <caption>The symbols of the headers of the area</caption>
@@ -66,20 +66,13 @@
      <td>the items of the input, the nodes and the arcs of a graph</td></tr>
  </table>
 
- Two lower bounds hold for any schedule, since \f$ p \f$ threads do at most
- \f$ p \f$ units of work in a unit of time and the tasks of a path run one
- after the other:
- \f[
-   T_p \ge W / p , \qquad T_p \ge D . \tag{1}
- \f]
- The <em>speedup</em> is \f$ T_1 / T_p \f$, at most \f$ p \f$ by (1), and it is
- <em>linear</em> when it is \f$ \Theta( p ) \f$, which needs a parallelism
- \f$ W / D \f$ larger than \f$ p \f$. The model counts the operations and not
- the moves of the memory, while several algorithms of the area (the products
- of a sparse matrix by a vector, the distribution of the sort) are bound by
- the bandwidth of the memory, which the threads of a socket share; their
- headers state the number of passes over the memory, on which their speedup
- depends more than on (1).
+ Any schedule has \f$ T_p \ge W / p \f$ and \f$ T_p \ge D \f$, so that the
+ <em>speedup</em> \f$ T_1 / T_p \f$ is at most \f$ p \f$, and it is linear
+ only when the parallelism is larger than \f$ p \f$. The model counts the
+ operations and not the moves of the memory, while several algorithms of the
+ area (the products of a sparse matrix by a vector, the distribution of the
+ sort) are bound by the bandwidth of the memory; their headers state the
+ number of passes over the memory, on which their speedup depends more.
 
  \section theory_parallel_exec Executors and schedules
 
@@ -90,7 +83,9 @@
  first argument, so that the same algorithm runs on any of the five, and on
  the four over the runtimes that a program may already have (the parallel
  algorithms of the standard library, the senders of stdexec, Taskflow and
- Kokkos, in `ADS/interop/parallel`).
+ Kokkos, in `ADS/interop/parallel`; see
+ \manual{25-parallel,sec-25-2,section 25.2} and
+ \manual{25-parallel,sec-25-4,section 25.4} of the manual).
 
  <table>
  <caption>The executors and the way they schedule the calls</caption>
@@ -135,362 +130,187 @@
  </table>
 
  A call nested in a call that runs in order on its thread is correct on every
- executor, since a thread may run several calls of a job one after the other
- and the patterns never make a call wait for one that is not yet claimed (the
- first block not done of a scan has no block to wait for, and the barrier of
- the stepping admits the calls that come late). What is lost is the
- parallelism below the top level: a loop of \f$ B \f$ blocks still runs on
- \f$ \min\{ p , B \} \f$ threads, while a recursion by `parallelInvoke()`,
- whose top level is one call of `bulk()` on 2 indices, runs on at most 2,
- i.e., in time at least \f$ W / 2 \f$ in place of \f$ W / p + D \f$. It is
- the price that `SenderExecutor` and `KokkosExecutor` pay, since their wait
- holds the thread that waits and a nested wait would hold all of them.
+ executor, since the patterns never make a call wait for one that is not yet
+ claimed; what is lost is the parallelism below the top level, so that a
+ recursion by `parallelInvoke()` runs there on at most 2 threads, which is
+ the price that `SenderExecutor` and `KokkosExecutor` pay.
 
- <em>Lemma 1 (the greedy schedule).</em> A schedule that never leaves a thread
- idle while a task is ready runs in
- \f[
-   T_p \le W / p + D , \tag{2}
- \f]
- within a factor of 2 of the best, by (1) (Graham, and Brent for the
- computations of known depth).
-
- Indeed, at each unit of time either all the \f$ p \f$ threads work, which
- can happen at most \f$ W / p \f$ times, or some thread is idle; in the second
- case every ready task runs, and the first task of each longest path among the
- tasks left is ready, so that the depth of what is left decreases by 1, which
- can happen at most \f$ D \f$ times. The patterns of `Executor.h` approach the
- greedy schedule from the side of the data: a loop is cut into \f$ B \f$
- blocks, which the threads claim one at a time from a counter, so that a
- thread is idle only when no block is left, and the time is
- \f$ T_p \le W / p + \max_b w_b \f$ for blocks of work \f$ w_b \f$. With
- blocks of equal work \f$ W / B \f$ this is \f$ ( W / p ) ( 1 + p / B ) \f$,
- and the cut into at most \f$ \bar{B} \f$ blocks (`kBlocks` = 64 by
- default) of at least `kGrain` indices trades this loss against the cost of
- a claim, a fetch-and-add on a shared line.
-
- The pool of ADS (`ThreadPool`) schedules by work stealing: each thread keeps
- its tasks on a deque of Chase and Lev, takes them from the bottom, and, when
- it has none, steals the oldest of a random other thread. With work stealing
- the expected time is \f$ W / p + O( D ) \f$ (Blumofe and Leiserson): a thief
- that fails is charged to the depth, since each round of \f$ p \f$ steals
- makes progress on the critical path with constant probability, and the
- thread that works is charged to the work; the expected number of steals is
- \f$ O( p D ) \f$, and since a steal moves the oldest task, which in a fork
- and join is the largest, the steals are few when the parallelism is large.
- The job of `bulk()` pushes \f$ \min\{ p - 1 , n - 1 \} \f$ tokens that the
- thieves take one at a time and that claim the calls from a shared counter,
- so that its calls are balanced as in the dynamic schedule and no task is
- allocated; `invoke()` waits for a stolen call by running other tasks (the
- leapfrogging of Wagner and Calder), so that a thread that waits still works
- and the bound holds for the nested calls too.
-
- The bounds above count the units of work, not where they run: a thread
- that the system moves to another processor finds there cold caches, and on
- a machine of several sockets the memory it touched first stays on the
- node of the old one. `Affinity.h` gives the processors that the process
- may use, as `taskset` or `numactl` left them, and pins the calling thread
- to the \f$ i \f$-th of them (modulo their number), so that the workers of
- a pool that pin themselves at their start fill those processors in order
- and keep them; the executors do not pin their threads by themselves,
- since two programs pinned to the same processors would slow each other
- down, and the choice is left to the caller.
+ A greedy schedule, which never leaves a thread idle while a task is ready,
+ runs in \f$ T_p \le W / p + D \f$, within a factor of 2 of the best
+ (\manual{25-parallel,lem-25-1,Lemma 25.1} of the manual). The patterns of
+ `Executor.h` approach it from the side of the data: a loop is cut into
+ \f$ B \f$ blocks, at most \f$ \bar{B} \f$ (`kBlocks`) of at least `kGrain`
+ indices, which the threads claim one at a time from a counter, so that the
+ time is \f$ T_p \le W / p + \max_b w_b \f$ for blocks of work \f$ w_b \f$,
+ i.e., \f$ ( W / p ) ( 1 + p / B ) \f$ for blocks of equal work
+ (\manual{25-parallel,lem-25-2,Lemma 25.2}). `ThreadPool` schedules by work
+ stealing on deques of Chase and Lev, in expected time \f$ W / p + O( D ) \f$
+ (Blumofe and Leiserson); its `bulk()` pushes
+ \f$ \min\{ p - 1 , n - 1 \} \f$ tokens that claim the calls from a shared
+ counter, a deque holds only the tokens and the calls of jobs not yet ended
+ (\manual{25-parallel,lem-25-3,Lemma 25.3}), a job of \f$ n \f$ calls of
+ cost \f$ c \f$ ends by \f$ n c / p + c \f$ plus the delays of the steals
+ (\manual{25-parallel,lem-25-4,Lemma 25.4}), and `invoke()` waits for a
+ stolen call by running other tasks, the leapfrogging of Wagner and Calder
+ (\manual{25-parallel,sec-25-3,section 25.3}). `Affinity.h` pins a thread to
+ the \f$ i \f$-th of the processors that the process may use, modulo their
+ number, so that workers that pin themselves with their indices run on
+ distinct processors (\manual{25-parallel,lem-25-6,Lemma 25.6}); the
+ executors do not pin their threads by themselves, and the choice is left
+ to the caller.
 
  \section theory_parallel_patterns Loops, reductions and prefix sums
 
  The blocks of a loop (`blocksOf()` of `Executor.h`) depend only on the number
- of indices, on the grain and on the most blocks \f$ \bar{B} \f$:
+ of indices, on the grain and on \f$ \bar{B} \f$:
  \f$ s = \max\{ g , \lceil n / \bar{B} \rceil \} \f$ indices per block and
- \f$ \lceil n / s \rceil \f$ blocks.
- `parallelReduce()` reduces each block by a call `f( lo , hi )` into a partial
- result and combines the partial results by \f$ \oplus \f$ in the order of the
- blocks, so that its result is
- \f[
-   \mathit{id} \oplus r_0 \oplus r_1 \oplus \cdots \oplus r_{B - 1} ,
-   \qquad r_b = f( \mathit{lo}_b , \mathit{hi}_b ) , \tag{3}
- \f]
- whatever the executor and the number of its threads; (3) is the sum by blocks,
- which equals the sum from left to right when \f$ \oplus \f$ is associative,
- and is the same on every executor also when \f$ \oplus \f$ is associative
- only up to rounding, as the sum of floating point numbers is. The reduction
- has work \f$ O( n ) \f$ and depth \f$ O( n / B + B ) \f$, the blocks and then
- their combination.
+ \f$ \lceil n / s \rceil \f$ blocks. `parallelReduce()` reduces each block
+ into a partial result \f$ r_b \f$ and combines them by \f$ \oplus \f$ in
+ the order of the blocks, so that its result
+ \f$ \mathit{id} \oplus r_0 \oplus \cdots \oplus r_{B - 1} \f$ is the same
+ on every executor and for any number of threads, also when \f$ \oplus \f$
+ is associative only up to rounding, and is the reduction from left to
+ right when \f$ \oplus \f$ is associative; its work is \f$ O( n ) \f$ and
+ its depth \f$ O( n / B + B ) \f$
+ (\manual{25-parallel,lem-25-7,Lemma 25.7} of the manual).
 
  The prefix sums \f$ y_i = x_0 \oplus \cdots \oplus x_i \f$ (or up to
  \f$ x_{i-1} \f$, the exclusive ones) are the pattern of the counting sorts,
  of the compaction of a vector and of the distribution of the parallel sort.
- The scan of Blelloch reduces the blocks, scans the \f$ B \f$ partial results
- and then scans each block from its prefix, i.e., it reads the input twice and
- writes the output once, \f$ 3 n \f$ moves. `parallelInclusiveScan()` and
- `parallelExclusiveScan()` do it in one pass by the decoupled look-back of
- Merrill and Garland: the threads claim the tiles in increasing order, reduce
- each tile \f$ c \f$ into its aggregate \f$ a_c \f$, publish it, and add on
- the left the values published by the tiles before it until one has published
- its inclusive prefix \f$ P_{c'} \f$, so that
- \f[
-   P_c = P_{c'} \oplus a_{c' + 1} \oplus \cdots \oplus a_{c - 1} \oplus a_c ;
-   \tag{4}
- \f]
- then they publish \f$ P_c \f$ and scan the tile from the prefix before it,
- which is still in the cache: \f$ 2 n \f$ moves.
-
- <em>Lemma 2 (the look-back ends).</em> The scan by decoupled look-back ends on
- any executor, and its prefixes are those of the scan from left to right.
-
- In fact, a thread waits only for a tile before its own, and the tiles are
- claimed in increasing order: a tile before \f$ c \f$ is held by a thread that
- runs, since it claimed it before \f$ c \f$ was claimed, and the least tile
- not done waits for no tile, since all the tiles before it have published
- their prefix. Hence, by induction on the tiles, each tile is done, also when
- the threads of the executor are fewer than the tiles or when one runs all of
- them in order (`Sequential`). The prefixes are right by (4) and the
- associativity of \f$ \oplus \f$, since the tiles from \f$ c' + 1 \f$ to
- \f$ c - 1 \f$ added on the left are exactly those after the last prefix met.
- The look-back reads \f$ O( 1 ) \f$ tiles on average when the threads go at
- the same pace, since the tile before is then about to publish its prefix, and
- at most \f$ c \f$ tiles; an exception in a tile publishes it as failed, so
- that the tiles after it stop instead of waiting.
+ `parallelInclusiveScan()` and `parallelExclusiveScan()` compute them in one
+ pass, \f$ 2 n \f$ moves against the \f$ 3 n \f$ of the scan of Blelloch, by
+ the decoupled look-back of Merrill and Garland: the threads claim the tiles
+ in increasing order, publish the aggregate of each tile, and add on the left
+ the values published by the tiles before it until one has published its
+ inclusive prefix. Since a thread waits only for a tile before its own, the
+ scan ends on any executor, `Sequential` included, and its prefixes are those
+ of the scan from left to right
+ (\manual{25-parallel,lem-25-8,Lemma 25.8}). The packs, the histograms, the
+ counting and integer sorts, the semisort and the random shuffle built on
+ these patterns are in \manual{25-parallel,sec-25-6,section 25.6}.
 
  \section theory_parallel_sort Merging and sorting
 
  The merge of \f$ k \f$ sorted ranges of \f$ N \f$ items in all
  (`multiwayMerge()` of `ParallelMerge.h`) is cut into \f$ B \f$ parts of the
- output, each merged by the sequential merge on one thread; it rests on the
- following.
-
- <em>Lemma 3 (the multisequence selection).</em> Order the items by the
- triples \f$ ( \mathit{item} , \mathit{range} , \mathit{position} ) \f$.
- For each rank \f$ r \le N \f$ there is a unique split \f$ s( r ) \f$, with
- \f[
-   \sum_{i = 1}^{k} s_i( r ) = r , \tag{5}
- \f]
- such that the first \f$ s_i( r ) \f$ items of each range \f$ i \f$ are the
- \f$ r \f$ least items, and the merge writes them, in its order, before the
- others.
-
- Indeed, the order of the triples is total and, within a range, it is the
- order of the positions, since the range is sorted; hence the \f$ r \f$ least
- triples are a prefix of each range, and the order of the triples is the order
- of the stable merge, which on equal items takes the range of lower index
- first. The part \f$ q \f$ of the output is then the merge of the pieces
- \f$ [ s_i( r_q ) , s_i( r_{q+1} ) ) \f$ of the ranges, written from the rank
- \f$ r_q \f$, and the parts are independent. `multisequenceSplit()` finds
- \f$ s( r ) \f$ by narrowing a window on each range: the pivot is the middle
- of a window, chosen as the median of the middles weighted by the widths, and
- the binary searches that place it in the other windows tell whether it is
- among the \f$ r \f$ least. If it is, every window whose middle is not larger
- loses its left half, and these windows weigh at least half of the total width
- by the choice of the median; otherwise the same holds on the right. At least
- a quarter of the total width goes at each step, hence there are
- \f$ O( \log( k N ) ) \f$ steps, each of \f$ k \f$ binary searches and of a
- sort of \f$ k \f$ middles, i.e., \f$ O( k \log N \log( k N ) ) \f$
- comparisons per split, far fewer than the \f$ O( N \log k ) \f$ of the merge.
- With \f$ B = 4 p \f$ parts the merge takes \f$ O( ( N / p ) \log k ) \f$ time
- plus the splits, which run in parallel.
+ output, each merged by the sequential merge on one thread. Ordering the items
+ by the triples \f$ ( \mathit{item} , \mathit{range} , \mathit{position} ) \f$,
+ for each rank \f$ r \f$ there is a unique split \f$ s( r ) \f$, with
+ \f$ \sum_i s_i( r ) = r \f$, such that the first \f$ s_i( r ) \f$ items of
+ each range are the \f$ r \f$ least ones, so that the parts are independent
+ (\manual{25-parallel,lem-25-12,Lemma 25.12} of the manual);
+ `multisequenceSplit()` finds \f$ s( r ) \f$ by narrowing a window on each
+ range around a weighted median of their middles, which removes at least a
+ quarter of the total width at each step, i.e., \f$ O( \log N ) \f$ steps
+ (\manual{25-parallel,lem-25-13,Lemma 25.13}). With \f$ B = 4 p \f$ parts
+ the merge takes \f$ O( ( N / p ) \log k ) \f$ time plus the splits.
 
  The parallel sorts of `ParallelSort.h` (`sort( ex , A , less )` and
- `stableSort( ex , A , less )`) first look for the inputs that need no
- distribution: a reduction by blocks finds whether \f$ A \f$ is sorted or in
- decreasing order, and a second one whether it is made of a few runs per
- block, which are merged by the merge above. Otherwise they distribute the
- items into \f$ k \f$ buckets whose concatenation is sorted, as the samplesort
- does: \f$ k - 1 \f$ splitters taken from a sorted random sample of
- \f$ 16 k \f$ items (oversampling, so that every bucket holds
- \f$ O( n / k ) \f$ items with high probability), or the highest bits of the
- keys of the numbers in their natural order. The classification is a parallel
- loop on the blocks, each counting its items per bucket; a prefix sum of the
- counts in the order (bucket, block) gives each block the place of its items
- of each bucket, and a second loop moves them there, the blocks in their
- order, so that the distribution is stable. Last, the buckets are sorted by the
- sequential sort, claimed from the largest down (the schedule LPT of Graham,
- within \f$ 4 / 3 \f$ of the best), and a bucket larger than \f$ n / p \f$ is
- sorted by the parallel sort itself. With \f$ k \f$ buckets the time is
- \f$ O( n / p + k p ) \f$ for the classification and
- \f$ O( ( n / p ) \log( n / k ) ) \f$ for the buckets when they are balanced,
- and each item moves a constant number of times. The learned sorts of the same
- header (`learnedSort( ex , A )` and `learnedStableSort( ex , A )`) change the
- classifier only: on numbers of 32 or 64 bits, the bucket of a key is read from
- a model of the distribution function of a sample (see `LearnedSort.h`), a grid
- whose cell leaves a few comparisons with no branch instead of the
- \f$ \log_2 k \f$ dependent steps of the tree, and the sort falls back on the
- classifiers above when the sample shows a distribution that the model does
- not fit; the bound is the same, since the model keeps the buckets balanced
- with high probability by the same argument of the sample.
+ `stableSort( ex , A , less )`) first look, by reductions, for an input that
+ is sorted, in decreasing order or made of a few runs per block; otherwise
+ they distribute the items into \f$ k \f$ buckets by \f$ k - 1 \f$ splitters
+ taken from a random sample of \f$ 16 k \f$ items, or by the highest bits
+ of the keys of the numbers. A prefix sum of the counts in the order
+ (bucket, block) gives each block the places of its items, so that the
+ distribution is stable (\manual{25-parallel,lem-25-14,Lemma 25.14}), and
+ the buckets are sorted from the largest down (the schedule LPT of Graham),
+ a bucket larger than \f$ n / p \f$ by the parallel sort itself; with
+ balanced buckets the time is \f$ O( n / p + k p ) \f$ for the
+ classification and \f$ O( ( n / p ) \log( n / k ) ) \f$ for the buckets.
+ The learned sorts (`learnedSort( ex , A )` and `learnedStableSort( ex , A )`)
+ change the classifier only, reading the bucket of a key of 32 or 64 bits
+ from a model of the distribution function of a sample (see `LearnedSort.h`)
+ and falling back on the classifiers above when the model does not fit
+ (\manual{25-parallel,sec-25-7,section 25.7}).
 
  \section theory_parallel_numeric Matrix products
 
  The product of a sparse matrix of \f$ m \f$ rows and \f$ \mathit{nnz} \f$
- nonzeros by a vector (`multiply()` of `ParallelNumeric.h`) costs, for the
- row \f$ i \f$, its nonzeros plus the store of its sum, i.e., the rows up to
- \f$ i \f$ cost \f$ i + \mathit{start}( i ) \f$, which grows with \f$ i \f$.
- Hence the cut of this quantity into \f$ B \f$ equal parts, each found by a
- binary search, balances the parts (the diagonals of the merge path of
- Merrill and Garland, applied to whole rows), and each row is summed on one
- thread in the order of the sequential product, so that the result is the same
- bit for bit; only a row longer than a part makes the parts unequal. With
- `SpmvSplit::merge` the parts are instead the exact shares of the merge path
- of the ends of the rows with the nonzeros, each point found by a binary
- search on its diagonal, and a row longer than a share is split among the
- threads, each keeping the partial sum of the row where it stops, which is
- added to that row after all the threads; every part then costs at most
- \f$ \lceil ( m + \mathit{nnz} ) / B \rceil \f$ steps, and the rows split
- are summed in another order. The
- product moves \f$ 12 \mathit{nnz} + 8 ( m + n ) \f$ bytes for
- \f$ 2 \mathit{nnz} \f$ operations, i.e., it is bound by the bandwidth of the
- memory, and its speedup is at most the ratio of the bandwidth of the socket
- to that of one core. The product of dense matrices (`gemm()`) is instead bound
- by the operations, \f$ 2 m n k \f$: with the backend of a CBLAS it is one
- call of it, which runs on its own threads and packs its own panels (Smith
- et al. describe how the threads of such a library share them); without
- it, each thread takes a range of the rows of \f$ C \f$ and runs on it the
- loops of the sequential product by blocks of \f$ 256 \f$ columns and
- \f$ 256 \f$ rows of \f$ B \f$ (`kGemmBlock`), read in place from the
- matrix that all the threads share, with nothing packed, so that the sums
- of each entry run in the order of the common index and the result is that
- of the sequential product, bit for bit.
+ nonzeros by a vector (`multiply()` of `ParallelNumeric.h`) cuts the cost of
+ the rows, their nonzeros plus a store each, into \f$ B \f$ equal parts by
+ binary searches (the merge path of Merrill and Garland, applied to whole
+ rows), and sums each row on one thread in the order of the sequential
+ product, so that the result is the same bit for bit and each part costs
+ less than \f$ ( m + \mathit{nnz} ) / B + 1 + \ell \f$, \f$ \ell \f$ the
+ longest row; with `SpmvSplit::merge` the parts are the exact shares of the
+ merge path, at most \f$ \lceil ( m + \mathit{nnz} ) / B \rceil \f$ steps
+ each, and a row longer than a share is split among the threads, whose
+ partial sums are added to it afterwards
+ (\manual{25-parallel,lem-25-15,Lemma 25.15} of the manual). The product is
+ bound by the bandwidth of the memory, \f$ 12 \mathit{nnz} + 8 ( m + n ) \f$
+ bytes for \f$ 2 \mathit{nnz} \f$ operations. The product of dense matrices
+ (`gemm()`) is bound by its \f$ 2 m n k \f$ operations: with a CBLAS it is
+ one call of it, and otherwise each thread takes a range of the rows of
+ \f$ C \f$ and runs on it the sequential product by blocks, read in place,
+ so that the result is that of the sequential product, bit for bit
+ (\manual{25-parallel,sec-25-8,section 25.8}).
 
  \section theory_parallel_graph Visits of graphs and the LCP array
 
- The levels of a visit in breadth are
- \f[
-   L_0 = \{ s \} , \qquad L_{\ell + 1} = \{ v \notin L_0 \cup \cdots \cup
-   L_\ell : ( u , v ) \in E \text{ for some } u \in L_\ell \} , \tag{6}
- \f]
- and a node of \f$ L_\ell \f$ is at distance \f$ \ell \f$ from \f$ s \f$ (by
- Lemma 1, see \ref theory_graph_visits). `bfsDistances()` of `ParallelGraph.h`
- builds each level by (6) in either direction: from the top down, the nodes of
- \f$ L_\ell \f$ claim their neighbors not yet reached by a compare-and-swap
- of the distance, which succeeds for one claimant only and writes the same
- level whoever wins; from the bottom up, each node not yet reached looks for
- one neighbor in \f$ L_\ell \f$, and stops at the first. Both give the set
- (6), and hence the same distances; they differ in the arcs they read, the arcs
- out of the frontier \f$ m_f \f$ against those into the nodes not yet reached
- up to their first hit, at most \f$ m_u \f$. The visit goes from the bottom up
- when \f$ m_f > m_u / \alpha \f$, which happens on the few large levels of the
- graphs of small diameter, and back when the frontier is small again (Beamer,
- Asanovic and Patterson). The work is \f$ O( n + m ) \f$, and each level is
- one parallel loop, whose blocks append the nodes they claim to one queue of
- the frontiers by a fetch-and-add per buffer of nodes, so that the visit runs
- \f$ O( D ) \f$ loops for diameter \f$ D \f$. After the insertion of arcs
- (`bfsInsertArcs()`) the distances only fall: the heads that the arcs added
- lower are the seeds of a visit from the top down that lowers, level after
- level, the neighbors whose distances fall (the decreases of Ramalingam and
- Reps with unit weights), and a shortest path of the new graph that is
- shorter than the old distance is lowered from its first arc added on, since
- its part before that arc is a path of the old graph.
+ `bfsDistances()` of `ParallelGraph.h` builds each level of a visit in
+ breadth either from the top down, the nodes of the frontier claiming their
+ neighbors not yet reached by a compare-and-swap, or from the bottom up, each
+ node not yet reached looking for one neighbor in the frontier; both build
+ the same level whatever the order of the threads, hence the distances of the
+ sequential visit, and the visit switches direction by the arcs that each
+ would read (Beamer, Asanovic and Patterson), running \f$ O( D ) \f$
+ parallel loops for eccentricity \f$ D \f$. After the insertion of arcs,
+ `bfsInsertArcs()` lowers the distances from the heads that the arcs added
+ lower, with work proportional to the arcs of the nodes whose distance falls
+ (\manual{25-parallel,lem-25-16,Lemma 25.16} of the manual).
 
- The connected components (`connectedComponents()`) are those of a concurrent
- MFSET in which a merge hooks the larger of two roots under the smaller by a
- compare-and-swap, and tries again from the new roots if another thread moved
- first. The parent of a node is then never larger than the node, hence the
- parents form no cycle, the root of a set is its least node, and after the
- merges of all the arcs the sets are the components, whatever the order of the
- merges. The sampling of Afforest (Sutton, Ben-Nun and Barak) skips most of
- the merges: after the merges of the first two arcs of each node, a sample of
- nodes finds the largest set \f$ c \f$, and the nodes of \f$ c \f$ merge no
- more. On an unoriented graph this loses no arc between two components, since
- such an arc has an end out of \f$ c \f$, which merges it; the arcs within the
- giant component, usually most of them, are never read.
+ `connectedComponents()` merges the ends of each arc in a concurrent MFSET
+ that hooks the larger of two roots under the smaller by a compare-and-swap,
+ so that the parents form no cycle and the root of a set is its least node;
+ the sampling of Afforest (Sutton, Ben-Nun and Barak) finds the largest set
+ after the merges of two arcs per node and leaves its nodes out of the rest,
+ which on an unoriented graph loses no arc between two components
+ (\manual{25-parallel,lem-25-17,Lemma 25.17}). The Euler tours and the
+ biconnected components of \manual{25-parallel,sec-25-9,section 25.9} rest
+ on \manual{25-parallel,lem-25-18,Lemma 25.18} and
+ \manual{25-parallel,lem-25-19,Lemma 25.19}.
 
- The LCP array of a text \f$ T \f$ of \f$ n \f$ symbols and of its suffix
- array \f$ \mathit{SA} \f$ (`lcpArray()` of `ParallelText.h`) is read from the
- permuted array \f$ \mathit{PLCP}[ i ] = \mathrm{lcp}( i , \Phi[ i ] ) \f$,
- \f$ \Phi[ i ] \f$ the suffix before \f$ i \f$ in the order of
- \f$ \mathit{SA} \f$, which has
- \f[
-   \mathit{PLCP}[ i ] \ge \mathit{PLCP}[ i - 1 ] - 1 . \tag{7}
- \f]
- In fact, if the suffixes \f$ i - 1 \f$ and \f$ \Phi[ i - 1 ] \f$ share a
- prefix of \f$ h > 0 \f$ symbols, the suffix \f$ \Phi[ i - 1 ] + 1 \f$ comes
- before \f$ i \f$ and shares \f$ h - 1 \f$ symbols with it, and so does every
- suffix between them in the order, \f$ \Phi[ i ] \f$ included. By (7) a scan
- of \f$ i \f$ in the order of the text resumes each comparison at
- \f$ h - 1 \f$, and since \f$ h \f$ grows by at most \f$ n \f$ in all and
- decreases by 1 per suffix, it makes \f$ O( n ) \f$ comparisons (Kasai et
- al.). The parallel version cuts the text into \f$ 4 p \f$ parts, each
- scanned from \f$ h = 0 \f$: (7) is then not used across the borders, which
- costs at most \f$ \max_i \mathit{PLCP}[ i ] \f$ more per part and leaves the
- result the same.
+ The LCP array of a text of \f$ n \f$ symbols and of its suffix array
+ (`lcpArray()` of `ParallelText.h`) is read from the permuted array
+ \f$ \mathit{PLCP} \f$, which has
+ \f$ \mathit{PLCP}[ i ] \ge \mathit{PLCP}[ i - 1 ] - 1 \f$
+ (\manual{25-parallel,lem-25-20,Lemma 25.20}), so that a scan in the order
+ of the text makes \f$ O( n ) \f$ comparisons (Kasai et al.); the parallel
+ version scans \f$ 4 p \f$ parts each from 0, which leaves the result the
+ same.
 
  \section theory_parallel_reserve Deterministic reservations, greedy algorithms
 
- A greedy algorithm scans its items in a fixed order and decides each of them
- on the state that the earlier ones left, e.g., the algorithm of Kruskal keeps
- an edge if no earlier edge joined its ends (see \ref theory_graph_mst). The
- <em>deterministic reservations</em> of Blelloch, Fineman, Gibbons and Shun
- (`speculativeFor()` of `SpeculativeFor.h`) run such a loop of iterations
- \f$ s , s + 1 , \ldots , e - 1 \f$ on the threads of an executor, each
- iteration \f$ i \f$ split into two steps: \f$ \mathrm{reserve}( i ) \f$
- reads the state and either finds that \f$ i \f$ has nothing to do or writes
- \f$ i \f$ into a <em>reservation</em> of each place of the state that it
- would change, by a priority write that keeps the least index there; and
- \f$ \mathrm{commit}( i ) \f$ changes the state if \f$ i \f$ holds all its
- reservations, and otherwise leaves \f$ i \f$ to the next round. A round runs
- the reserves of a prefix of \f$ r \f$ iterations not yet done, in parallel,
- then their commits in parallel, and keeps the failed ones, in their order,
- at the head of the next prefix.
-
- <em>Lemma 4 (determinism of the reservations).</em> Assume that (i) each
- \f$ \mathrm{reserve}( i ) \f$ reserves every place that
- \f$ \mathrm{commit}( i ) \f$ may change, but for the places that no other
- iteration changes or reserves; (ii) for each place \f$ p \f$ that
- \f$ i \f$ reads and each other iteration \f$ j \f$ that may change
- \f$ p \f$, either \f$ i \f$ reserves \f$ p \f$, or \f$ j < i \f$;
- (iii) \f$ \mathrm{commit}( i ) \f$ changes the state and returns true if
- \f$ i \f$ holds all its reservations and every \f$ j < i \f$ of the
- second case of (ii) was done before the round of \f$ i \f$, and otherwise
- changes nothing. Then the least iteration of each round commits, and the
- state at the end is the one of the sequential loop, whatever the executor
- and the number of its threads.
-
- Indeed, a round takes the iterations not yet done in their order, so that
- every iteration before the least one of a round is done, and the least one
- wins every priority write and commits by (iii). If \f$ i \f$ commits and
- \f$ j \ne i \f$ may change a place \f$ p \f$ that \f$ i \f$ reads or
- changes, either \f$ i \f$ reserves \f$ p \f$, and then so does
- \f$ j \f$ by (i), so that an earlier \f$ j \f$ in the round of
- \f$ i \f$ would hold \f$ p \f$ and a later one in a round with
- \f$ i \f$ never holds it; or \f$ i \f$ only reads \f$ p \f$, and
- \f$ j < i \f$ was done before the round by (ii) and (iii). Hence
- \f$ i \f$ reads and writes the values of the sequential loop before
- \f$ i \f$. The failures depend only on the state and on the least index
- of each reservation, not on the timing of the threads; hence the sequence
- of the rounds, and the size \f$ r \f$ of their prefixes, which halves
- when more than a fifth of a round fails and doubles when less than a tenth
- does, are themselves deterministic. The maximal matching meets (ii) by its
- first case, the maximal independent set by its second, and the forests of
- Kruskal, whose commit needs one of its two reservations, have an argument
- of their own (below).
-
- With \f$ W \f$ the work of the sequential loop and \f$ R \f$ that of the
- iterations tried again, the work is \f$ O( W + R ) \f$ and the depth is that
- of the rounds, each of depth \f$ O( \log r ) \f$ for the pack of the
- failures. For the maximal independent set and the maximal matching in a
- random order the iterations that wait for each other form chains of length
- \f$ O( \log n ) \f$ with high probability (Blelloch, Fineman and Shun gave
- \f$ O( \log^2 n ) \f$, and Fischer and Noever the tight bound), so that few
- iterations fail and the rounds are few.
+ The <em>deterministic reservations</em> of Blelloch, Fineman, Gibbons and
+ Shun (`speculativeFor()` of `SpeculativeFor.h`) run a loop of iterations
+ \f$ s , \ldots , e - 1 \f$ whose iteration \f$ i \f$ is split into
+ \f$ \mathrm{reserve}( i ) \f$, which writes \f$ i \f$ by a priority write
+ into a reservation of each place that it would change, and
+ \f$ \mathrm{commit}( i ) \f$, which changes the state if \f$ i \f$ holds
+ all its reservations and otherwise leaves \f$ i \f$ to the next round; a
+ round runs the reserves and then the commits of a prefix of \f$ r \f$
+ iterations not yet done. When each iteration reserves what its commit may
+ change and what it reads that a later iteration may change, the least
+ iteration of each round commits and the state at the end is that of the
+ sequential loop, whatever the executor and the number of its threads, the
+ rounds and their sizes included
+ (\manual{25-parallel,lem-25-22,Lemma 25.22} of the manual, which states
+ the three conditions). The work is \f$ O( W + R ) \f$, \f$ R \f$ that of
+ the iterations tried again, and for the maximal independent set and the
+ maximal matching in a random order the rounds are few, the chains of
+ dependences being of length \f$ O( \log n ) \f$ with high probability
+ (Fischer and Noever; \manual{25-parallel,sec-25-10,section 25.10}).
 
  `ParallelGreedy.h` builds on the reservations the greedy algorithms of the
  table below, each with the result of its sequential version on the same
- order. In `parallelKruskal()` the edge \f$ i \f$, in the order of
- \f$ ( w( e ) , e ) \f$, reserves the roots of its ends in a union-find if
- they differ, and its commit hangs the root that it holds under the other.
- A root is held only by the least iteration that reserved it, and hence the
- links of a round form no cycle (around one, each iteration would precede
- the next), and an iteration that holds a root had no earlier iteration of
- its round on either root, so that the sequential algorithm takes its edge
- too. The finds run while no link happens, so that the halving of their paths
- writes values that a concurrent find reads either way. `filterKruskal()`
- (Osipov, Sanders and Singler) splits the edges by a pivot \f$ p \f$ into the
- light ones \f$ e < p \f$ and the heavy ones, solves the light ones first,
- and then drops, by a parallel filter, the heavy edges whose ends the forest
- already joins, before their recursion; a heavy edge dropped would be refused
- by Kruskal too, and the light edges come first in the order, so that the
- forest is the same, while the edges dropped are never sorted. In
- `maximalIndependentSet()` the reserve of a node looks at its neighbors of
- earlier places, one in the set leaving it out and one undecided making it
- wait, and in `maximalMatching()` an edge reserves its two ends if both are
- free and takes them if it holds both.
+ order: in `parallelKruskal()` an edge reserves the roots of its ends in a
+ union-find, the links of a round form no cycle and the edges taken are
+ those of the algorithm of Kruskal
+ (\manual{25-parallel,lem-25-23,Lemma 25.23}); `filterKruskal()` (Osipov,
+ Sanders and Singler) drops before their recursion the heavy edges whose
+ ends the forest of the light ones already joins, which Kruskal would
+ refuse too
+ (\manual{25-parallel,sec-25-11,section 25.11}).
 
  <table>
  <caption>The greedy algorithms of <tt>ParallelGreedy.h</tt>, on
@@ -513,129 +333,53 @@
 
  \section theory_parallel_sssp Shortest paths by steps
 
- The shortest paths from \f$ s \f$ with costs that are not negative (see
+ With costs that are not negative, the distances from \f$ s \f$ (see
  \ref theory_graph_sp) are the least solution of
- \f[
-   d( s ) = 0 , \qquad d( u ) = \min\bigl\{ d( u ) , \min_{( v , u ) \in E}
-   d( v ) \oplus w( v , u ) \bigr\} , \tag{8}
- \f]
- where \f$ \oplus \f$ is the sum of the computer, which for the integers is
- the sum and for the floating points is the sum rounded, in both cases
- monotone, \f$ a \le b \Rightarrow a \oplus w \le b \oplus w \f$, and not
- decreasing, \f$ a \oplus w \ge a \f$ for \f$ w \ge 0 \f$.
+ \f$ d( s ) = 0 \f$,
+ \f$ d( u ) = \min\{ d( u ) , \min_{( v , u ) \in E} d( v ) \oplus
+ w( v , u ) \} \f$, \f$ \oplus \f$ the sum of the computer, monotone and not
+ decreasing for \f$ w \ge 0 \f$. Any sequence of steps, in any order and on
+ any number of threads, that takes some active nodes and relaxes their arcs
+ atomically, making active each head whose distance falls, ends with this
+ least solution, i.e., with the distances of the algorithm of Dijkstra
+ (\manual{25-parallel,lem-25-24,Lemma 25.24} of the manual). The algorithms
+ differ in the nodes that each step takes: Dijkstra the least one, Bellman,
+ Ford and Moore all of them, and the \f$ \Delta \f$-stepping of Meyer and
+ Sanders (`deltaStepping()` of `ParallelShortestPaths.h`) those of the
+ least bucket \f$ \lfloor d / \Delta \rfloor \f$, again while the bucket is
+ not empty; for uniform random costs and \f$ \Delta \f$ of the order of the
+ inverse of the largest degree, its expected work is
+ \f$ O( n + m + d L ) \f$, \f$ L \f$ the largest distance.
 
- <em>Lemma 5 (the label-correcting steps).</em> Start from \f$ d( s ) = 0 \f$
- and \f$ d( v ) = \infty \f$ elsewhere, with \f$ s \f$ active, and repeat, in
- any order and with any number of threads, steps that take some active nodes,
- make them not active, and relax their arcs, each relaxation
- \f$ d( u ) \gets \min\{ d( u ) , d( v ) \oplus w( v , u ) \} \f$ atomic and
- making \f$ u \f$ active (adding it to a bucket, or setting its flag) if it
- lowers \f$ d( u ) \f$. When no node is active,
- \f$ d \f$ is the least solution of (8), the distances of the algorithm of
- Dijkstra.
-
- Indeed, each \f$ d( u ) \f$ is at every moment the value of a path from
- \f$ s \f$ summed by \f$ \oplus \f$ from \f$ s \f$, and hence at least the
- least solution, which is the least such value; and when no node is active,
- every arc was relaxed after the last decrease of its tail, which by the
- monotonicity left \f$ d( u ) \le d( v ) \oplus w( v , u ) \f$ on it, so that
- \f$ d \f$ solves (8), and being at least the least solution, it is the
- least. The algorithm of Dijkstra computes the same solution, since by the
- two properties of \f$ \oplus \f$ its order of extraction never lowers the
- distance of a node already extracted. A node made active while it is being
- relaxed is relaxed again: the flag that says whether it is active is cleared
- before its distance is read, and a relaxation that lowers the distance reads
- the flag after it, both sequentially consistent, so that one of the two sees
- the other.
-
- The algorithms differ in the nodes that each step takes. The algorithm of
- Dijkstra takes one, the least, and relaxes each arc once; that of Bellman,
- Ford and Moore by rounds takes all the active nodes, \f$ O( n ) \f$ steps
- of large frontiers, and relaxes an arc as many times as its tail improves.
- The \f$ \Delta \f$-stepping of Meyer and Sanders (`deltaStepping()` of
- `ParallelShortestPaths.h`) takes the active nodes in the bucket
- \f$ \lfloor d / \Delta \rfloor \f$ of the least active distance \f$ \mu \f$,
- again while the bucket is not empty: a node of a later bucket has a
- distance at least the end of the bucket, and since the costs are not
- negative it lowers no distance within it, so that the nodes of the bucket
- are at their final distances when it is empty, and the extra work is that
- of the nodes of the bucket relaxed before they reached them. For costs
- independent and uniform in \f$ [ 0 , 1 ] \f$ and \f$ \Delta \f$ of the
- order of the inverse of the largest degree \f$ d \f$, Meyer and Sanders
- bound the expected work by \f$ O( n + m + d L ) \f$ and the depth by
- \f$ O( d L \log n + \log^2 n ) \f$, \f$ L \f$ the largest distance.
-
- The steps of `deltaStepping()` are those of the GAP benchmark suite
- (Beamer, Asanović and Patterson; the code of Beamer and Zhang): each
- thread appends the nodes that it improves to buckets of its own, with no
- flag, so that a node is in a bucket once per improvement and is skipped,
- when its bucket comes, if its distance has meanwhile fallen below it
- (it was then relaxed in an earlier bucket, by Lemma 5 at its last
- distance); a step relaxes the frontier of the bucket \f$ c \f$, then each
- thread its own bucket \f$ c \f$ while it is small, and the threads meet at
- a barrier, vote the next bucket, copy their parts of it into the
- frontier, each at the places that the counts of the others give it, and
- meet at a second barrier. Two barriers a step, against the seven passes
- of a step that gathers its frontier by blocks, is what makes the steps of
- a graph of large diameter cheap, where most steps hold a few hundred
- nodes. The threads are those of the calls of one `bulk()` of the
- executor, which run the whole computation; a call that starts late joins
- it at a barrier, which counts the threads that joined at its release.
- Hence a barrier waits only for calls that are running, each of which
- reaches it, and the computation ends on any executor, also on one that
- runs the calls one after the other, where the first call does all the
- work and the others find it over. The buckets of a thread are a window
- of 1024 buckets from a base and an overflow past it, which the threads
- spread over the next window when the least bucket voted is past the
- current one (the open buckets of Julienne, of Dhulipala, Blelloch and
- Shun), so that the memory does not grow with \f$ L / \Delta \f$. With
- \f$ \Delta \f$ above the least costs a node improves many times within
- its bucket and is put back into it each time, and its entries would
- relax its arcs again at a distance already relaxed: from the step where
- the entries put back into the bucket of the step outnumber a quarter of
- those relaxed, each node keeps the distance at which it was last
- relaxed, and an entry that finds its node at that distance relaxes
- nothing. This is safe whatever the threads, since the arcs of a node at
- a distance are relaxed by whoever stored it, before the barrier that
- ends the step, and it costs a read and a write per entry, which is why
- it starts only when the entries put back show that it pays.
-
- The \f$ \rho \f$-stepping of Dong, Gu, Sun and Zhang (`rhoStepping()`) takes
- the \f$ \rho \f$ active nodes of least distance, or all of them when they
- are no more than \f$ \rho \f$, with the threshold estimated on a sample of
- 1024 of them, so that the steps have a frontier of the same size whatever
- the scale of the costs; on a graph whose frontier
- stays below \f$ \rho \f$, e.g., a grid or a road network, it is the
- algorithm of Bellman, Ford and Moore by rounds, and a smaller \f$ \rho \f$
- is needed there. Each of its steps costs \f$ O( \log n ) \f$ depth for
- the gathering of its frontier, so that the steps should be few; the nodes
- that
- a block of arcs makes active within the threshold of its step are relaxed
- by the same block at once, up to 1024 of them, as in the fusion of the
- buckets of Zhang et al., which saves the steps of the chains of light arcs.
+ The steps of `deltaStepping()` are those of the GAP benchmark suite: each
+ thread appends the nodes it improves to buckets of its own, a window of
+ 1024 buckets with an overflow (the open buckets of Julienne), and the
+ threads meet at two barriers per step, whose count admits a call that
+ starts late, so that the computation ends on any executor, also on one
+ that runs the calls one after the other
+ (\manual{25-parallel,lem-25-25,Lemma 25.25}). The \f$ \rho \f$-stepping of
+ Dong, Gu, Sun and Zhang (`rhoStepping()`) takes instead the \f$ \rho \f$
+ active nodes of least distance, with the threshold estimated on a sample,
+ so that the frontiers have the same size whatever the scale of the costs
+ (\manual{25-parallel,sec-25-12,section 25.12}).
 
  \section theory_parallel_workers Long-lived workers and their locks
 
- The calls of `bulk( n , f )` are tasks: an executor may run several of them
- on one thread, one after the other, and a call starts only when a thread is
- free to take it, so that a call that waits for another one (at a barrier,
- or for a message) may wait forever for a call that no thread will start
- before it returns. A computation of <em>workers</em>, each a loop that
- lives as long as the computation and talks to the others (the workers of a
- parallel search, each with its own queue of nodes and its inbox, or the
- master and the workers of a farm), needs instead that its \f$ p \f$ calls
- all begin, each on a thread that holds no other one, so that calls that
- wait for each other run at the same time on \f$ p \f$ distinct threads;
+ The calls of `bulk( n , f )` are tasks, which an executor may run one after
+ the other on one thread, so that a call that waits for another may wait
+ forever. A computation of <em>workers</em>, each a loop that lives as long
+ as the computation and talks to the others, needs instead that its
+ \f$ p \f$ calls run at the same time on \f$ p \f$ distinct threads, which
  `run( p , f )` of the executors with workers (the concept
- `WorkerExecutor` of `Executor.h`) gives this (a call that returns before
- the others have begun may leave its thread to one of them), together with
- `lock_type`, the mutex that the executor prefers for the
- short sections that the workers share. Every `lock_type` is Lockable in the
- sense of the standard, i.e., it has `try_lock()` besides `lock()` and
- `unlock()`, which takes the lock only if it is free and never waits: a
- worker that finds a shared section busy (the update of a common bound, the
- publication of a part of its work) may then skip it and come back later,
- instead of queueing behind the holder.
+ `WorkerExecutor` of `Executor.h`) gives, together with `lock_type`, a
+ mutex Lockable in the sense of the standard, whose `try_lock()` lets a
+ worker skip a busy section and come back later. On `ThreadPool`, with
+ \f$ p - 1 \f$ workers idle in their loop, no thread holds two calls of the
+ run, every call begins, and calls that wait for each other run at the same
+ time on \f$ p \f$ distinct threads, nested jobs included
+ (\manual{25-parallel,lem-25-5,Lemma 25.5} of the manual); on the other
+ executors the property rests on their runtimes, as the table shows
+ (\manual{25-parallel,sec-25-5,section 25.5}).
 
  <table>
  <caption>How each executor runs the \f$ p \f$ calls of <tt>run( p , f )
@@ -664,55 +408,22 @@
      <td><tt>FastFlowLock</tt>, i.e., <tt>ff::lock_t</tt></td></tr>
  </table>
 
- A worker that binds itself to a processor (to keep its caches, and its
- memory on its node) must not bind the thread of the caller, which goes on
- after the run with the placement the program gave it; `isRunCaller()` of
- `Executor.h` tells a call whether it runs on that thread. The caller makes
- \f$ f( 0 ) \f$ on `Sequential`, `ThreadPool` and `OpenMPExecutor` (the
- thread 0 of a region of OpenMP is the thread that opens it), none of the
- calls on `FastFlowExecutor` with \f$ p > 1 \f$, where it only waits, and
- on `TBBExecutor` any one of them or none, since it joins the arena as one
- more thread; since the calls run at the same time on distinct threads, the
- caller holds at most one of them, and the mark is a variable of the
- thread set for the time of the run, so that a worker that asks costs a
- load.
-
- <em>Lemma 6 (the calls of a run meet).</em> Let a pool of `ThreadPool` have
- \f$ p - 1 \f$ workers idle in their loop besides the thread that calls
- `run( p , f )`. Then the \f$ p \f$ calls run at the same time, each on its
- own thread, whatever the calls do, nested jobs included.
-
- Indeed, the caller makes \f$ f( 0 ) \f$, and the other calls are claimed
- one at a time from a counter under a mutex, only by a worker that is in its
- loop, i.e., that holds no call of any job; a worker that has claimed a call
- makes it and goes back to its loop only after it has returned, so that no
- thread holds two calls of the run. A thread that waits inside a call, for a
- job nested in it or for the end of the run, steals and runs only tasks,
- never a call of the run: were it to run one, it would hold it below its own
- call, which might wait for it forever. Hence the \f$ p - 1 \f$ idle workers
- claim the \f$ p - 1 \f$ calls, one each, as soon as they wake (the run wakes
- the sleeping ones through the event count of the pool), and all the calls
- run together. On the other executors the same property rests on the
- runtime: the team of a region of OpenMP has its \f$ p \f$ threads from the
- start; a thread of oneTBB inside `isolate()` takes only the tasks spawned
- within it, and the arena has \f$ p \f$ threads when the threads of oneTBB
- are not fewer, i.e., for \f$ p \f$ not larger than the hardware threads;
- the `ParallelFor` of FastFlow cuts \f$ [ 0 , p ) \f$ into \f$ p \f$ chunks of
- 1, one per worker, and a worker looks at the chunks of the others only
- after its own, so that a worker takes the call of another only when its own
- has returned, which leaves the calls that wait for each other on distinct
- workers.
+ `isRunCaller()` of `Executor.h` tells a call whether it runs on the thread
+ of the caller, which a worker that binds itself to a processor must not
+ bind; the caller makes \f$ f( 0 ) \f$ on `Sequential`, `ThreadPool` and
+ `OpenMPExecutor`, none of the calls on `FastFlowExecutor` with
+ \f$ p > 1 \f$, and any one or none on `TBBExecutor`.
 
  \section theory_parallel_channels Channels between workers
 
  Each of \f$ p \f$ workers has an <em>inbox</em>, into which the others
  push batches of messages and which only its owner drains; the messages of
  a sender to a receiver come out in the order in which they were pushed,
- while those of different senders interleave in any order. A batch of
- \f$ k \f$ messages is pushed by one operation of the channel, so that the
- cost of the synchronization (an atomic operation, a lock, a line of cache
- that moves between two cores) is paid once per batch and not per message;
- the four families of `Channels.h` differ in what they pay and when.
+ each passed once to the function of a drain, and a bounded family may push
+ a prefix of a batch only (\manual{25-parallel,lem-25-26,Lemma 25.26} of
+ the manual). A batch is pushed by one operation of the channel, so that the
+ cost of the synchronization is paid once per batch and not per message; the
+ four families of `Channels.h` differ in what they pay and when.
 
  <table>
  <caption>The families of channels: the cost of a push of a batch of
@@ -740,67 +451,32 @@
      pair</td><td>\f$ p^2 c \f$ places</td></tr>
  </table>
 
- The inboxes under a lock are the baseline that every executor can build with
- its own lock, and the only family whose memory does not depend on the pairs of
- workers; a sender and the owner meet on the lock, and senders meet among
- themselves. The inbox of `InboxChannels` makes the push of a batch wait-free
- in the common case, one store of a count whatever \f$ k \f$ in the lane that
- the inbox keeps for the sending thread, at the price of a vector per batch;
- a lane and its first block are made at the first push of a thread into an
- inbox, so that \f$ \ell \f$ such pairs take \f$ 2^{11} p + \ell ( 384 + 16
- + 64 s ) \f$ bytes, \f$ s \f$ the size of a vector of messages, besides the
- batches and a backlog, and \f$ \ell = p^2 \f$ only when all send to all.
- The lanes of `LaneChannels` and the mesh of `MeshChannels` give each ordered
- pair of workers a queue of its own, so that two senders never touch the same
- line and a push needs no read-modify-write, the queues of the farms and of the
- all-to-all of FastFlow; a drain then scans the \f$ p \f$ queues of its worker,
- \f$ O( p ) \f$ loads even when they are empty, and the memory grows as \f$ p^2
- \f$, which on the threads of one machine (tens of workers) is cheap. The mesh
- is bounded: a push that finds its queue full pushes what fits and returns the
- number, and the mailbox keeps the rest in its outbox (see \ref
- theory_parallel_quiescence), so that a worker is never blocked by a receiver
- that does not drain. On the benchmark (`bench/runtime.cpp`, 4 and 8 workers on
- the pool, on OpenMP and on FastFlow, one per core, messages of 8 bytes) the
- mesh is the fastest family whenever the workers exchange batches: with batches
- of 64 messages it takes 1.4 to 2.5 times less per message than the inboxes
- under a lock (whichever lock), 3 to 4.5 times less than the stacks of batches
- and the lanes, and 1.9 to 2.7 times less than the mesh of the queues of
- FastFlow, which pass a pointer per message with a store of a flag each; with
- batches of 1 message it takes 2 to 5 times less than the inboxes under a lock,
- while the mesh of FastFlow is then within 0.7 to 1.8 times of it. A round trip
- of one message between two workers costs the mesh 1.1 to 1.7 times less than
- the inboxes under a lock, and the lanes pay there the wait of their consumer
- for a batch; the exploration of a tree spread over the workers, whose work per
- message dominates, is a tie among the families within the noise of the
- machine, the lanes and the stacks last. Hence `DefaultChannels` is the mesh on
- every executor, the inboxes under the lock of the executor stay the portable
- choice whose memory does not grow with \f$ p^2 \f$, and the lanes and the
- stacks of batches remain for the senders that cannot bound what they push.
+ The inboxes under a lock are the baseline that every executor can build
+ with its own lock, and the only family whose memory does not depend on the
+ pairs of workers; the lanes and the mesh give each ordered pair a queue of
+ its own, so that a push needs no read-modify-write, while a drain scans
+ the \f$ p \f$ queues of its worker and the memory grows as \f$ p^2 \f$.
+ The mesh is bounded, and the mailbox keeps in its outbox what does not fit
+ (see \ref theory_parallel_quiescence). `DefaultChannels` is the mesh on
+ every executor, the fastest family on the measures of `bench/runtime.cpp`
+ when the workers exchange batches; the inboxes under the lock of the
+ executor stay the portable choice, and the lanes and the inboxes of
+ batches remain for the senders that cannot bound what they push
+ (\manual{25-parallel,sec-25-13,section 25.13}).
 
  \section theory_parallel_farm The farm with feedback
 
- A farm with feedback has a <em>master</em>, which emits tasks, and \f$ w \f$
- workers, which turn each task into a result that goes back to the master;
- the master may emit more tasks from each result, and decides when the farm
- ends. It is the master and workers of FastFlow (a farm whose emitter
- receives the results of its workers on the channel of feedback), and
- `feedbackFarm()` of `Farm.h` runs it on a farm of FastFlow on
+ A farm with feedback has a <em>master</em>, which emits tasks, and
+ \f$ w \f$ workers, which turn each task into a result that goes back to the
+ master, which may emit more tasks from each result and decides when the
+ farm ends; `feedbackFarm()` of `Farm.h` runs it on a farm of FastFlow on
  `FastFlowExecutor`, and on `run( w + 1 , f )` of the other executors, the
- master being the call 0. The tasks go to the workers on demand, i.e., a
- task waits in a queue of many consumers [see `MPMCQueue.h`] until a worker
- is free, which balances tasks of different costs; the results come back on
- a queue with a lane per worker [see `MPSCQueue.h`].
-
- The workers have the indices \f$ 0 , \ldots , w - 1 \f$ and the master
- the index \f$ w \f$, which `work( t , i )` and `start( emit , w )` receive
- when they take them, so that each may keep a state of its own (an
- evaluator, a buffer, the processor to which it binds itself) in a vector of
- \f$ w + 1 \f$ places without a lock. An index stays on one thread for the
- whole farm, and distinct indices on distinct threads: on FastFlow the
- master is the emitter and the worker \f$ i \f$ the \f$ i \f$-th node of the
- farm, each a thread of FastFlow; on the other executors the master is the
- call 0 of `run( w + 1 , f )` and the worker \f$ i \f$ the call
- \f$ i + 1 \f$, which Lemma 6 keeps on distinct threads for the whole run.
+ master being the call 0. The tasks go to the workers on demand through a
+ queue of many consumers [see `MPMCQueue.h`], and the results come back on
+ a queue with a lane per worker [see `MPSCQueue.h`]. The workers have the
+ indices \f$ 0 , \ldots , w - 1 \f$ and the master the index \f$ w \f$,
+ each on one thread for the whole farm, so that each may keep a state of
+ its own without a lock.
 
  <table>
  <caption>The thread of each index of the farm</caption>
@@ -818,264 +494,57 @@
      master and the worker 0</td></tr>
  </table>
 
- <em>Lemma 7 (the farm ends).</em> If `work()` returns on every task and the
- master emits finitely many tasks, the farm ends, and when it ends because no
- task is left the master has seen the result of every task it emitted.
-
- Indeed, the master counts in \f$ m \f$ the tasks emitted and not yet back:
- it adds 1 at each emission and subtracts 1 at each result, and a worker
- that takes a task always sends back a result (empty if the farm was stopped
- or the work threw), so that \f$ m \f$ is the number of the tasks in the
- queue, in the hands of a worker, or of their results in the queue back.
- While \f$ m > 0 \f$ some task or result exists, and since the free workers
- take the tasks and `work()` returns, the master receives a result in
- finite time; it emits finitely many tasks, so that \f$ m \f$ reaches 0, and
- then nothing is left to receive. When the master stops the farm instead,
- the workers end after the task they hold, whose result is dropped.
+ If `work()` returns on every task and the master emits finitely many tasks,
+ the farm ends, and when it ends because no task is left the master has seen
+ the result of every task it emitted, by the count of the tasks emitted and
+ not yet back (\manual{25-parallel,lem-25-27,Lemma 25.27} of the manual).
 
  \section theory_parallel_quiescence The detection of the termination
 
- In a computation by messages a worker is <em>active</em> while it has work,
- and <em>passive</em> otherwise; a passive worker becomes active only by
- receiving a message, and only an active worker sends. The computation has
- <em>terminated</em> when every worker is passive and no message is on its
- way, a state that lasts forever once reached (no worker can become active
- again), but that no worker sees by itself: a worker that has no work does
- not know whether a message for it is still on its way, or whether another
- worker is about to send one. The detection of the termination is the
- problem of Dijkstra and Scholten, who solved it for a computation that
- starts from one process with an acknowledgment of every message and a tree
- of the active processes, and of Mattern, who counted the messages sent and
- received with waves that read the counters of all the processes (see
- \ref theory_distributed_messages for the processes of MPI).
+ In a computation by messages a worker is <em>active</em> while it has work
+ and <em>passive</em> otherwise, becomes active only by receiving, and sends
+ only while active; the computation has <em>terminated</em> when every
+ worker is passive and no message is on its way, a state that no worker
+ sees by itself (the problem of Dijkstra and Scholten, and of Mattern; see
+ \ref theory_distributed_messages for the processes of MPI). The mailbox
+ of `Mailbox.h` keeps one counter \f$ C \f$ of the activities and of the
+ messages, which starts at \f$ p \f$: a sender adds \f$ k \f$ before it
+ pushes a batch of \f$ k \f$ messages, a passive worker adds 1 before it
+ handles what it drained, a receiver subtracts the messages once handled,
+ and a worker with no work and its outboxes pushed subtracts 1. Then
+ \f$ C \ge A + M \f$ at any time, \f$ A \f$ the active workers and
+ \f$ M \f$ the messages pushed and not yet handled, and \f$ C = 0 \f$ if
+ and only if the computation has terminated and every worker has seen it
+ (\manual{25-parallel,lem-25-28,Lemma 25.28} of the manual); the counter is
+ touched once per batch and not per message, the deficit counting of
+ Dijkstra and Scholten summed in one place.
 
- In shared memory the counters can be one: the mailbox of `Mailbox.h` keeps
- a counter \f$ C \f$ of the activities and of the messages, which starts at
- \f$ p \f$ (every worker active). A worker adds \f$ k \f$ to \f$ C \f$
- before it pushes a batch of \f$ k \f$ messages (and subtracts the messages
- that a bounded channel refused); a passive worker that drains messages adds
- 1 before it handles the first of them, and becomes active; a worker
- subtracts the \f$ k \f$ messages it drained once it has handled them; a
- worker that has no work and has pushed all its outboxes becomes passive and
- subtracts 1. The messages still in an outbox are not counted, but their
- sender is active, and it becomes passive only after it has pushed them.
+ No operation of the mailbox waits for another worker: what a bounded
+ channel refuses stays in the outbox, its owner stays active, and, if each
+ worker polls between two calls of `quiescent()`, every message retained
+ is pushed in finite time (\manual{25-parallel,lem-25-29,Lemma 25.29}).
+ `stop()` ends the computation before its termination, and whatever its
+ moment each message given to `send()` is handed to a function exactly
+ once, by a `poll()` before the stop or by `leftovers()` after the run
+ (\manual{25-parallel,lem-25-30,Lemma 25.30}). `rearm()`, called at a
+ barrier under its precondition, starts the next computation of a sequence
+ with the channels kept, in \f$ O( p ) \f$, and the two properties above
+ hold for it (\manual{25-parallel,lem-25-31,Lemma 25.31}).
 
- <em>Lemma 8 (the deficit counter).</em> At any time
- \f[
-   C \ge A + M , \tag{9}
- \f]
- \f$ A \f$ the number of the active workers and \f$ M \f$ that of the
- messages pushed and not yet handled; and \f$ C = 0 \f$ if and only if the
- computation has terminated and every worker has seen it, i.e., has
- subtracted its activity.
-
- Indeed, every change of \f$ A + M \f$ is preceded by the change of \f$ C \f$
- that covers it: a batch is added before it is pushed, an activity is added
- before the messages that bring it are handled, and the messages and the
- activities are subtracted only after they have ended; the operations on
- \f$ C \f$ are atomic, so that they follow each other in one order, and
- (9) holds after each of them. If \f$ C = 0 \f$, (9) gives \f$ A = 0 \f$
- and \f$ M = 0 \f$, and no outbox holds a message, since its owner would be
- active: the computation has terminated, and since every increase of
- \f$ C \f$ is made by an active worker or for a message, \f$ C \f$ stays at
- 0. Conversely, once the computation has terminated every message has been
- handled and subtracted, and each worker, finding no work, pushes its empty
- outboxes and subtracts its activity, which brings \f$ C \f$ to 0. A worker
- that sees \f$ C = 0 \f$ therefore knows that the computation is over, and
- a passive worker learns it by a load of \f$ C \f$; the detection costs one
- atomic addition per batch at its sender, one per drain at its receiver, and
- one per change of activity, so that the counter, which all the workers
- share, is touched once per batch and not per message. It is the deficit
- counting of Dijkstra and Scholten with the deficits of all the workers
- summed in one place, which the shared memory allows; across processes the
- sums need the waves of \ref theory_distributed_messages. The recovery of
- credits of Mattern, which splits a unit of weight among the messages and
- detects the end when the weight is back whole, also needs no wave, but
- pays an arithmetic of fractions per message where the counter pays one
- addition per batch.
-
- No operation of the mailbox waits for another worker. A bounded family
- (the mesh) may take only part of a batch, when the queue of the pair is
- full: the rest stays in the outbox, counted by nobody, while its owner
- stays active; `send()` tries it again only when a batch more has come for
- that destination, so that a full queue costs the sender one push, i.e.,
- two atomic additions on \f$ C \f$, per batch and not per message, and
- `flush()` tries every outbox and returns false while one is not empty.
-
- <em>Lemma 9 (the batches retained).</em> Let each worker whose
- `quiescent()` returns false poll its inbox before it calls `quiescent()`
- again. Then every message retained in an outbox is pushed in finite time,
- and Lemma 8 holds as it is.
-
- Indeed, a worker with a message in an outbox fails its `flush()`, stays
- active and holds its activity in \f$ C \f$, so that (9) and the argument
- of Lemma 8 do not change: the retained messages are not in \f$ M \f$, but
- their sender is in \f$ A \f$. A queue is full only of messages pushed and
- not yet drained, and its receiver drains all its queues at each poll; since
- every worker polls between two calls of `quiescent()`, each full queue is
- emptied in finite time, and the next `flush()` of the sender pushes into
- it. A cycle of workers each waiting to push into the queue of the next
- one cannot block, since none of them waits: each polls, which empties the
- queue that its predecessor waits for.
-
- A computation may also end before its termination, when one of its
- workers, or another thread, knows that the rest of the work is useless:
- a limit on the work done, or a bound that closes the search. `stop()` sets
- a flag that every operation reads: from then on `quiescent()` and
- `terminated()` return true, `poll()` drains nothing, `send()` only appends
- to its outbox and `flush()` pushes nothing. The messages on their way are
- not lost: once the workers have returned from `run()`, `leftovers()` hands
- to a function those of the outboxes and those of the inboxes, which a
- search puts back into its frontier, where they bound the optimum of what
- was not explored.
-
- <em>Lemma 10 (each message once).</em> Whatever the moment of `stop()`,
- also during the sends and the polls of the workers, each message given to
- `send()` is handed to a function exactly once, by a `poll()` before the
- stop or by `leftovers()` after the run.
-
- Indeed, a message is at any time in exactly one of three places: an
- outbox, which only its sender touches; a channel, between a push and a
- drain; or handed to a function. It moves from the first to the second only
- by a push of its sender, which copies it into the channel and removes it
- from the outbox in the same operation of that thread, and from the second
- to the third only by a drain of its receiver, which moves it out of the
- queue and calls the function on it; a push or a drain started before the
- flag is set runs to its end, and none starts after the flag is seen. Hence
- when the workers have returned no message is moving, each is in an outbox,
- in a channel or already handed, and `leftovers()`, which empties the
- outboxes and drains the channels on the thread that called `run()` (which
- the end of the run orders after every operation of the workers), hands
- each of the first two kinds once.
-
- A mailbox serves a sequence of computations separated by barriers (the
- phases of an episode of an incremental search, or its episodes):
- `rearm()`, called by one thread at the barrier, sets the activity of each
- worker as asked and \f$ C \f$ to the number of the active workers, and
- withdraws the stop, keeping the channels and the outboxes, so that a
- phase costs \f$ O( p ) \f$ instead of the construction of the
- \f$ p^2 \f$ queues of the mesh.
-
- <em>Lemma 11 (the rearm).</em> Let `rearm()` be called at a barrier, with
- the outboxes empty and either \f$ C = 0 \f$ or the mailbox stopped and
- emptied by `leftovers()`. Then Lemmas 8 and 10 hold for the computation
- that follows, with \f$ A \f$ the workers made active.
-
- Indeed, no message exists at the call: the outboxes are empty, and the
- channels too, since \f$ C = 0 \f$ gives \f$ M = 0 \f$ by (9), while after
- a stop `leftovers()` has drained them. After `rearm()`, \f$ M = 0 \f$ and
- \f$ C = A \f$, so that (9) holds with equality, as at the construction,
- and the barrier orders the writes of `rearm()` before every operation of
- the next computation; the arguments of Lemmas 8 and 10 do not depend on
- how many workers are active at the start, provided every worker with work
- from the start is among them.
-
- A worker of a search sends many messages for the same key between two
- pushes (the relaxations of one state by its neighbors, each with its own
- distance), of which the receiver keeps only one, the least; the mailbox
- of the policy `CoalesceBy` merges them in the outbox, before they cost a
- place in the channel and a call at the receiver. `send( me , to , x ,
- merge )` looks up the key of \f$ x \f$ in a map of the outbox, from a key
- to the place of the last message of that key sent with a merge since the
- last push; if there is one, `merge( pending , x )` merges \f$ x \f$ into
- it, or refuses, and \f$ x \f$ is then appended and becomes the last of
- its key, as it does when there is none. One probe of the map does both
- the search and the update. A plain `send( me , to , x )` closes the run of
- the key of \f$ x \f$: by one probe it marks the key \f$ \bot \f$ in the
- map, and the next send of that key with a merge finds \f$ \bot \f$,
- merges into nothing and is appended after \f$ x \f$; with `NoCoalescing`
- the plain send makes no probe. A push that the channel takes \f$ j > 0 \f$
- messages of removes the first \f$ j \f$ of the outbox and shifts the
- others by \f$ j \f$ places, so it empties the map; a push refused whole
- moves nothing, and keeps it.
-
- <em>Lemma 12 (the coalescing).</em> Let each merge be made by `send()`
- with a merge, with a function that does not throw and does not change
- the key of the message pending. Then (i) the map gives, for each key,
- either the place in the outbox of the last message of that key sent with
- a merge since the last push that took a message, if that message is still
- there and no message of that key was sent without a merge after it, or
- \f$ \bot \f$ if one was, and no other place, so that no message of a key
- is merged into one sent before a message of that key sent without a
- merge; (ii) Lemmas 8, 9 and 11 hold as they are, and Lemma
- 10 holds with each message given to `send()` either handed once or
- merged, by a merge counted by `merged()`, into a message handed once;
- (iii) a message \f$ x \f$ merged into a pending message \f$ y \f$ reaches
- the receiver with \f$ y \f$, in a batch pushed after the call that sent
- \f$ x \f$, so that every write of the sender before that call happens
- before the receiver handles \f$ y \f$.
-
- Indeed, (i) holds at the start, with the outbox and the map empty, and is
- kept by each operation of the owner, the only one to touch them: a send
- with a merge either merges into the place it finds, which removes the new
- message and changes neither the places nor the keys, or appends at the
- end and records that place for its key, the last one of that key; a send
- without a merge appends past every place recorded and marks its key
- \f$ \bot \f$, so that the next send of that key with a merge, finding
- \f$ \bot \f$, merges into nothing and records a place past it; a push
- that takes \f$ j > 0 \f$ messages empties the map, so that no place
- survives the shift, and one that takes none changes neither;
- `leftovers()` empties the outbox and the map together. For (ii), a merge acts only on the outbox of
- its caller, whose messages are not counted in \f$ C \f$, which counts a
- message only from the addition before its push (Lemma 8): the message
- merged is removed before it is ever counted, while \f$ y \f$ stays where
- it was, uncounted. Hence a merge changes neither \f$ C \f$, nor \f$ A \f$,
- nor \f$ M \f$, and (9) with the argument of Lemma 8 is unchanged; it
- does not lengthen an outbox, so that a `flush()` succeeds no later than
- without it, and Lemma 9 is unchanged too. After a stop the merges go on
- in the outboxes, which `leftovers()` hands as they are, and the three
- places of the proof of Lemma 10 receive every message once, but for
- those merged, which leave the computation inside the outbox of their
- sender and are counted there; the outboxes empty, the maps are empty by
- (i), so that `rearm()` leaves no place of a past computation and Lemma
- 11 holds. For (iii), \f$ y \f$ is in the outbox when \f$ x \f$ is sent,
- hence not yet pushed; the push that later takes it is made by the same
- thread after the call, and the release of the push with the acquire of
- the drain gives the order of the writes, as for a message not merged.
-
- The merged message keeps the place of \f$ y \f$, so that \f$ x \f$
- overtakes the messages of other keys sent between them, but by (i)
- never one of its own key sent without a merge. The order among the
- messages of one key is that of the runs that a refused merge or a plain
- send closes: a merge refused for \f$ x \f$ appends it as the last of its
- key, and the messages of that key sent later merge into it, or after it,
- never into one before it. Whether the receiver may see the merged message
- in place of the two is the consumer's to prove, e.g., for the relaxations
- of a search by the least distance (a dominated relaxation changes
- nothing), and for an invalidation between two relaxations of a state,
- which is sent without a merge, or refused by the merge, so that it stays
- between them.
-
- An incremental computation by messages (the repair of a search after the
- costs of some arcs changed) keeps a state that must equal what a
- computation from scratch would give, and an audit compares them; but the
- state of a worker changes while messages are on their way, so that the
- comparison is exact only where no message exists and no worker writes.
- `audit( pred )`, at the level of the audits of `Contract.h`, checks the
- predicate of the consumer at such a point: called by one thread where
- `rearm()` may be called, it asserts the precondition of `rearm()` (the
- outboxes empty, \f$ C = 0 \f$ or the mailbox stopped, the inboxes
- drained), then `pred( me )` for each worker, or `pred()`. The predicate is
- the consumer's (for the search, that each value equals the minimum over
- the predecessors, or a `Shadow` that compares the incremental state with
- one computed from scratch), so that the mailbox gives the point and not
- the property; below the level of the audits the call compiles to nothing.
-
- <em>Lemma 13 (the audit at a quiescent point).</em> Let `audit()` be
- called at a barrier, after every worker has returned from its last call
- of the computation and before any makes its first call of the next one.
- If its precondition holds, the predicate reads the state that the
- workers left, with no message on its way and none pending in an outbox,
- and no worker writes while it runs.
-
- Indeed, with the outboxes and the inboxes empty, no message exists: in a
- channel there is none when \f$ C = 0 \f$, by (9), and none after a stop
- once `leftovers()` has drained them, which the drain of the precondition
- checks. The barrier orders every operation of the workers before the
- call and the call before every operation of the next computation, so
- that the thread of the audit reads each write of every worker and none
- races with it; the predicate of the worker \f$ \mathit{me} \f$ may then
- read the state of the others, as the minimum over the predecessors does.
+ The mailbox of the policy `CoalesceBy` merges in the outbox the messages
+ of one key sent with a merge since the last push, while a plain `send()`
+ closes the run of its key; the merges change neither \f$ C \f$ nor the
+ properties above, each message is either handed once or merged into one
+ handed once, a message is never merged across one of its key sent
+ without a merge, and a message merged reaches the receiver in a batch
+ pushed after its call, so that the writes of the sender before it are
+ seen (\manual{25-parallel,lem-25-32,Lemma 25.32}); whether the receiver
+ may see the merged message in place of the two is the consumer's to prove.
+ `audit( pred )`, at the level of the audits of `Contract.h`, checks a
+ predicate of the consumer at a barrier between two computations, where
+ no message is in a channel or in an outbox and no worker writes
+ (\manual{25-parallel,lem-25-33,Lemma 25.33}), and below that level
+ compiles to nothing (\manual{25-parallel,sec-25-15,section 25.15}).
 
  \section theory_parallel_refs References
 

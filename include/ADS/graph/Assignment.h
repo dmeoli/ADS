@@ -181,10 +181,11 @@ class Assignment
 
  /// brings the assignment up to date
  ///
- /// In pseudocode (beyond the book; it is correct by Lemma 15 of
- /// \ref theory_graph_assign), with \f$ u \f$ and \f$ v \f$ the
- /// potentials of the rows and of the columns, \f$ D_r \f$ and \f$ D_c \f$
- /// the rows and the columns changed since the last query:
+ /// In pseudocode (beyond the book; it is correct by
+ /// \manual{14-graph,lem-14-52,Lemma 14.52} of the manual), with \f$ u \f$
+ /// and \f$ v \f$ the potentials of the rows and of the columns,
+ /// \f$ D_r \f$ and \f$ D_c \f$ the rows and the columns changed since the
+ /// last query:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{solve}() \cr

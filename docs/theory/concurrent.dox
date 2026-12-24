@@ -11,18 +11,19 @@
  work stealing, the union-find and the hash tables shared by threads, the
  relaxed priority queue, the event count on which a thread sleeps until a
  condition holds, the priority queues of the workers of a search that the
- idle workers steal from, an exact priority queue without locks, the
- table of one writer, the board of the least keys of the workers and an
- ordered map whose lookups take no lock. This
- page collects what the headers take for granted: the model of the threads
- and of the memory and the meaning of correct and of nonblocking (see
- \ref theory_concurrent_notation), the structures and the cost of their
- operations (see \ref theory_concurrent_real), and, for each family, the
- property on which its correctness rests and the argument behind its cost
- (from \ref theory_concurrent_queues to \ref theory_concurrent_omap). The
- pseudocode of each operation is instead on the page of its header, in the
- comment of its function, together with the paper that it follows, and with
- the order of memory of each access to a shared word written as a comment.
+ idle workers steal from, an exact priority queue without locks, the table
+ of one writer, the board of the least keys of the workers and an ordered
+ map whose lookups take no lock. This page collects the model of the
+ threads and of the memory and the meaning of correct and of nonblocking
+ (see \ref theory_concurrent_notation), the structures with the cost of
+ their operations (see \ref theory_concurrent_real), and, for each family,
+ the property on which its correctness rests and its cost (from
+ \ref theory_concurrent_queues to \ref theory_concurrent_omap); the
+ proofs, the figures and the discussion are in
+ \manual{24-concurrent,ch-24,chapter 24} of the manual, and the pseudocode
+ of each operation is on the page of its header, in the comment of its
+ function, together with the paper that it follows and with the order of
+ memory of each access to a shared word written as a comment.
 
  \tableofcontents
 
@@ -108,7 +109,8 @@
  thread from \f$ A \f$ to \f$ B \f$ succeeds and puts back on the stack a
  cell that is no longer there. The headers avoid it by construction rather
  than by counters: a stack whose cells are only pushed one at a time and
- taken all at once never compares a pointer read before a pop.
+ taken all at once never compares a pointer read before a pop (see
+ \manual{24-concurrent,sec-24-1,section 24.1} of the manual).
 
  \section theory_concurrent_real The structures and their costs
 
@@ -183,1084 +185,380 @@
  `MPSCQueue` are given one lane each, a queue of one producer and one
  consumer, so that they never contend, at the price of a consumer that
  visits the lanes in turn; `MPSCInbox` gives the lanes to the threads by
- itself, with no handle, and its consumer takes all of them at once.
+ itself, with no handle, and its consumer takes all of them at once
+ (\manual{24-concurrent,sec-24-2,section 24.2} of the manual).
 
  \section theory_concurrent_queues Queues of producers and consumers
 
- <em>Lemma 1 (the queue of Lamport).</em> Let the producer write the item of
- the index \f$ t \f$ and then store \f$ t + 1 \f$ in the tail with release,
- and let the consumer load the tail with acquire, read the items of the
- indices below it, and then store the new head with release, which the
- producer loads with acquire before it reuses a place. Then the consumer
- reads each item whole, after it was written, and the producer never
- overwrites an item not yet read:
- \f[
-   \mathrm{write}( A[ i ] ) \to \mathrm{read}( A[ i ] ) \to
-   \mathrm{write}( A[ i + c ] ) \quad \forall i , \tag{1}
- \f]
- \f$ \to \f$ being the order of happening before.
+ In the queue of Lamport (`SPSCQueue`) the producer writes an item and then
+ stores the tail with release, and the consumer loads the tail with acquire,
+ reads the items below it and stores the head with release, which the
+ producer loads with acquire before it reuses a place; hence the write of
+ each item happens before its read, and its read before the write of the
+ next item at its place, a stale copy \f$ \mathit{seen} \f$ only makes the
+ queue look fuller or emptier than it is, and each operation runs a
+ constant number of steps, the queue being wait-free with the points at the
+ stores of the tail and of the head
+ (\manual{24-concurrent,lem-24-1,Lemma 24.1} of the manual). `MPSCQueue`
+ gives each producer a lane of linked blocks on which the same argument
+ holds, with the count of a block in place of the tail; a lane that has held
+ at most \f$ m \f$ items at once keeps at most
+ \f$ \lceil m / B \rceil + 1 \f$ blocks, and a push costs one store but at
+ the end of a block (\manual{24-concurrent,lem-24-2,Lemma 24.2}), while
+ the consumer that finds only a few items behind a streaming producer waits
+ a few pauses and takes a batch at once, as in the B-Queue
+ (\manual{24-concurrent,sec-24-3,section 24.3}).
 
- Indeed, the write of \f$ A[ i ] \f$ precedes in the producer the release
- store of a tail \f$ > i \f$, which the consumer reads by an acquire load
- before it reads \f$ A[ i ] \f$; the store and the load synchronize, and the
- first arrow of (1) follows. The second arrow is the same argument on the
- head, since the producer writes \f$ A[ i + c ] \f$ only after it has read a
- head \f$ > i \f$, i.e., \f$ t - h < c \f$. The indices only grow and are
- reduced by the mask, so that the comparisons \f$ t - h = c \f$ (full) and
- \f$ h = t \f$ (empty) hold also when the integers wrap around. A stale copy
- \f$ \mathit{seen} \f$ of the index of the other thread is never ahead of
- it, and therefore only makes the queue look fuller or emptier than it is,
- never the converse; this is why the copy is read again before the queue is
- declared full or empty. Each operation runs a constant number of steps,
- whatever the other thread does, and the queue is wait-free. The
- linearization point of a push is its store of the tail, and that of a pop
- its store of the head (or, if it finds the queue empty, its load of the
- tail).
-
- `MPSCQueue` applies Lemma 1 to each lane, whose block holds the count of
- its items in place of the tail; the link to the next block is stored with
- release after the block is full, and a block goes back to its producer on a
- stack only after the consumer has read all its items, so that a block is
- reused only when (1) holds for all its places. In steady state a lane
- cycles over \f$ \lceil m / B \rceil + 1 \f$ blocks for at most \f$ m \f$
- items held at once, and an item costs one store of the count. The
- consumer of `SPSCQueue` and of `MPSCQueue` waits a few pauses when it is
- right behind a streaming producer and finds only a few items (B-Queue): it
- then takes a batch at once, and the lines of the count and of the items
- travel once per batch instead of once per item, which would slow the
- producer down several times over.
-
- <em>Lemma 2 (the sequences of Vyukov).</em> In `MPMCQueue` the place of the
- index \f$ i \f$ holds the sequence \f$ i \f$ when it waits for the push of
- \f$ i \f$, \f$ i + 1 \f$ when it holds that item, and \f$ i + c \f$ when it
- waits for the push of \f$ i + c \f$; a producer claims the index \f$ p \f$
- by \f$ \mathrm{CAS}( t , p , p + 1 ) \f$ only after it has read the
- sequence \f$ p \f$, and publishes by storing \f$ p + 1 \f$ with release, and
- a consumer does the same on the head with \f$ q + 1 \f$ and \f$ q + c \f$.
-
- The compare-and-swap gives each index to one producer and to one consumer,
- and the sequence, written with release and read with acquire, carries the
- order (1) from the producer to the consumer and back. A producer that reads
- a sequence below \f$ p \f$ finds the item of \f$ p - c \f$ not yet taken,
- i.e., the queue full, and one that reads a sequence above \f$ p \f$ lost the
- index to another producer, and reads the tail again. A failure of the
- compare-and-swap means that another thread claimed the index, hence the
- queue makes progress; but a thread stopped between its compare-and-swap and
- its publication holds up the threads that come round to its place, and the
- queue is lock-free only when no thread stops there.
-
- `MPSCInbox` gives each thread that pushes into it a lane of `MPSCQueue`
- (the implicit producers of the queue of Desrochers), found in a directory
- by a small index that the thread takes, under a lock, at its first push
- into any inbox and gives back when it ends; the lock orders the pushes of a
- thread before those of the next thread of the same index, so that each lane
- stays a queue of one producer and one consumer. The producer publishes the
- count \f$ s \f$ of the messages of its lane, and the consumer moves out
- those it has not taken yet, in the order of sending and of the memory,
- giving each block back once passed. A push wakes a sleeping consumer only
- when the consumer found the lane empty: the consumer raises a flag of the
- lane and reads \f$ s \f$ again, and the producer publishes \f$ s \f$
- and then reads the flag, lowering it and notifying when raised; both being
- sequentially consistent, either the consumer sees the message or the
- producer sees the flag. A stack of Treiber of the messages would make each
- push a compare-and-swap on a line shared by all the producers, and a take
- of a long backlog a walk of linked cells, newest first, through memory that
- cannot be reused before the walk ends. The lists of the lanes and of the
- blocks given back are stacks pushed by compare-and-swap and emptied only
- whole, whose only compare-and-swap is that of a push, with the top read by
- the pusher as expected value and a cell of its own as new value; hence a
- success always links the new cell above the true top, and the ABA problem
- cannot occur. The same argument holds for the returns of
- `ConcurrentPoolResource`.
+ In `MPMCQueue`, after Vyukov, the place of the index \f$ i \f$ holds a
+ sequence that tells whether it waits for the push of \f$ i \f$, holds that
+ item, or waits for the push of \f$ i + c \f$; a producer claims an index
+ by a compare-and-swap of the tail only after it has read the sequence that
+ frees it, and publishes by storing the next sequence with release, and a
+ consumer does the same on the head, so that each index goes to one
+ producer and one consumer and the order of the queue of Lamport holds
+ between them; a thread stopped between its claim and its publication holds
+ up those that come round to its place, and the queue is lock-free only
+ when no thread stops there (\manual{24-concurrent,lem-24-4,Lemma 24.4}).
+ `MPSCInbox` gives each thread that pushes into it a lane of `MPSCQueue`,
+ found in a directory by a small index that the thread takes at its first
+ push (the implicit producers of the queue of Desrochers), and wakes a
+ sleeping consumer only when the consumer found the lane empty, by a flag
+ and the count of the lane accessed with sequential consistency, so that
+ either the consumer sees the message or the producer sees the flag
+ (\manual{24-concurrent,sec-24-4,section 24.4}). The lists of the lanes and
+ of the blocks given back are stacks pushed by a compare-and-swap whose new
+ value is a cell of the pushing thread and emptied only whole, on which the
+ ABA problem cannot occur (\manual{24-concurrent,lem-24-3,Lemma 24.3}); the
+ same argument holds for the returns of `ConcurrentPoolResource`
+ (\manual{05-memory,sec-5-8,section 5.8}).
 
  \section theory_concurrent_steal Work stealing
 
- The deque of Chase and Lev serves the scheduling by work stealing: each
- worker pushes and takes its tasks at the bottom of its own deque, as on a
- stack, which keeps the tasks it made last, and their data, in its cache,
- and an idle worker steals the oldest task at the top of the deque of
- another, which is often the root of a large subtree of work. The owner
- writes the bottom \f$ b \f$ alone; the top \f$ t \f$ only grows, by a
- compare-and-swap of the thieves or of the owner, and the items are those of
- \f$ [ t , b ) \f$.
-
- <em>Lemma 3 (the last item).</em> Let `take()` store \f$ b - 1 \f$ in the
- bottom and then load the top, and `steal()` load the top and then the
- bottom, all four accesses sequentially consistent. Then, when one item is
- left, the owner and a thief do not both take it, and they do not both
- leave it.
-
- In fact, the four accesses lie in \f$ S \f$. If the load of the bottom of
- the thief follows in \f$ S \f$ the store of the owner, the thief sees
- \f$ t \ge b \f$ and gives up, or both race for the item by a
- compare-and-swap of \f$ t \f$ from the same value, which only one wins;
- otherwise the load of the top of the owner follows the load of the thief,
- and in either case the owner sees a top that tells it whether to race.
- With release and acquire alone both threads could read the old value of
- the word written by the other and both take the item; this is the reason
- of the two fences of Lê et al., written in the code as sequentially
- consistent accesses, which the sanitizer of threads models. All other
- items are taken by one side only, since a thief takes \f$ t \f$ and the
- owner \f$ b - 1 \f$, distinct when more than one item is left.
-
- A full vector is doubled by the owner, which copies the items of
- \f$ [ t , b ) \f$ to their indices in a vector of twice the places and
- publishes it with release; a thief that read the old vector reads from it
- an item that the copy did not change, and the old vectors are kept until
- the deque dies, so that no read is ever of freed memory. Their sizes form a
- geometric series, below the size of the last vector, and the doublings cost
- \f$ O( 1 ) \f$ amortized per push, as in the vector of section 4.3.
+ The deque of Chase and Lev (`WorkStealingDeque`) serves the scheduling by
+ work stealing: each worker pushes and takes its tasks at the bottom of its
+ own deque, as on a stack, and an idle worker steals the oldest task at the
+ top of the deque of another. The owner writes the bottom \f$ b \f$ alone,
+ and the top \f$ t \f$ only grows, by a compare-and-swap. When `take()`
+ stores \f$ b - 1 \f$ and then loads the top, and `steal()` loads the top
+ and then the bottom, the four accesses sequentially consistent (the two
+ fences of Lê et al.), the owner and a thief never both take the last item
+ nor both leave it, while with release and acquire alone both could take
+ it (\manual{24-concurrent,lem-24-5,Lemma 24.5} of the manual). A full
+ vector is doubled by the owner, the old vectors being kept until the deque
+ dies, so that no read is of freed memory, and the doublings cost
+ \f$ O( 1 ) \f$ amortized per push in less than twice the vector in use
+ (\manual{24-concurrent,lem-24-6,Lemma 24.6}); the deque is linearizable
+ with respect to a deque whose steal may abort
+ (\manual{24-concurrent,lem-24-7,Lemma 24.7}).
 
  \section theory_concurrent_uf Union-find
 
  `ConcurrentUnionFind` keeps a forest of parents, each an atomic word, and
- changes it only by compare-and-swap (Jayanti and Tarjan).
-
- <em>Lemma 4 (linking by index).</em> If a root \f$ x \f$ is hooked only
- under a root \f$ y < x \f$, by \f$ \mathrm{CAS}( p[ x ] , x , y ) \f$, and a
- parent \f$ p[ x ] \f$ is otherwise only replaced by an ancestor of
- \f$ x \f$, then at every moment
- \f[
-   p[ x ] \le x \quad \forall x , \tag{2}
- \f]
- the forest has no cycle, and the root of each tree is its least element.
-
- By induction on the steps: a hook succeeds only if \f$ x \f$ is still a
- root, and sets \f$ p[ x ] = y < x \f$; the splitting of `find()` replaces
- \f$ p[ x ] = u \f$ by \f$ p[ u ] \le u \f$, by a compare-and-swap that fails
- if \f$ p[ x ] \f$ changed meanwhile, so that the new parent is an ancestor
- and (2) still holds. Along a path the elements decrease strictly, which
- excludes a cycle and makes the root the least element; hence the label of a
- set does not depend on the order of the operations. A failed
- compare-and-swap of a splitting is harmless, since it only leaves a longer
- path, and a failed hook means that another thread hooked \f$ x \f$ first,
- which is progress; `unite()` then finds the roots again. The operations are
- linearizable: `unite()` at its successful hook, `find()` at the read that
- finds a root, and `sameSet()` at the second `find()` when the root of
- \f$ x \f$ is still a root then. On one thread the linking by index with the
- splitting costs \f$ O( \log_{2 + m / n} n ) \f$ amortized per operation on
- \f$ m \f$ operations and \f$ n \f$ elements (Tarjan and van Leeuwen); the
- randomized linking of Jayanti and Tarjan has a better bound on
- \f$ p \f$ threads, at the price of labels that are not the least
- elements.
+ changes it only by compare-and-swap (Jayanti and Tarjan). A root
+ \f$ x \f$ is hooked only under a root \f$ y < x \f$, and the splitting of
+ `find()` replaces a parent only by an ancestor, so that
+ \f$ p[ x ] \le x \f$ at every moment, the forest has no cycle and the root
+ of each tree is its least element, whatever the order of the operations
+ (\manual{24-concurrent,lem-24-8,Lemma 24.8} of the manual); a failed
+ compare-and-swap only leaves a longer path, or means that another thread
+ hooked first, and the structure is lock-free and linearizable, `unite()`
+ at its successful hook and `find()` at the read that finds a root
+ (\manual{24-concurrent,lem-24-9,Lemma 24.9}). On one thread the linking by
+ index with the splitting costs \f$ O( \log_{2 + m / n} n ) \f$ amortized
+ per operation on \f$ m \f$ operations and \f$ n \f$ elements (Tarjan and
+ van Leeuwen, \manual{24-concurrent,lem-24-10,Lemma 24.10}).
 
  \section theory_concurrent_hash The hash table shared by threads
 
  `ConcurrentCuckooTable` is the cuckoo hashing of `BucketCuckooTable` (see
  the theory of dictionaries), with a lock, a counter of versions, per region
- of buckets; both buckets of a key, and every bucket of the cuckoo path of an
- insertion, lie in the region of the key, so that an operation on one key
- takes one lock. Three arguments make it correct.
-
- First, no deadlock. The operations that take more than one lock (the
- doubling, `reserve()`, `clear()`, `forEach()`, `consistent()`) take all
- those in use in increasing order, and a thread that holds the lock
- \f$ i \f$ and waits for \f$ j \f$ has \f$ i < j \f$; a cycle of waits would
- give \f$ i_1 < i_2 < \cdots < i_k < i_1 \f$, which is impossible.
-
- Second, the lookups without locks (a seqlock). A reader loads the version
- \f$ v \f$ with acquire, gives up if it is odd (a writer holds the lock),
- reads the tags and the places with atomic loads that acquire, and loads
- the version again: if it is still \f$ v \f$, no writer held the lock in
- between, and what it read is a state of the region. A writer makes the
- version odd by a compare-and-swap and then stores with release, so that
- a reader that reads one of those stores synchronizes with it, the
- compare-and-swap happens before its second load of the version, which
- reads the odd version or a later one, and the reader tries again (Boehm,
- who places instead a release fence after the compare-and-swap and an
- acquire fence before the second load, with relaxed accesses between; the
- two forms give the same order, the sanitizer of threads models only the
- first, and on x86-64 both are plain loads and stores). No access is a
- data race, since all of them are atomic. A lookup of an absent key may
- return before the version: each bucket has bits of overflow, one of
- which is set before a key enters its other bucket, by an insertion or by
- a move that then clears its tag in the first bucket by a release (the
- remap entries of Breslow et al., as bits). A key whose tag is not among
- the tags of its first bucket, read with acquire, and whose bit is clear,
- read after them, is then in neither bucket at the moment of that read,
- if the table is still in use; the bits are cleared only in a table not
- yet in use or by `clear()`, after the tags.
-
- Third, the doubling. A region whose load would pass 0.98, or an insertion
- that finds no cuckoo path of at most 5 moves among 1024 buckets, doubles
- the table under all the locks, the threads that wait for a lock
- migrating parts of whole regions with the thread that doubles, since the
- pairs of the old buckets \f$ [ l , h ) \f$ go to the new buckets
- \f$ [ 2 l , 2 h ) \f$ and to no others (Maier, Sanders and Dementiev);
- the tables replaced stay alive while a
- reader may be on one, and with sizes that double they occupy less than the
- table in use. With 2 buckets of 4 places, \f$ n \f$ random keys fit with
- high probability while \f$ n < 0.9803 \cdot 4 B \f$, the threshold of the
- 4-orientability of the random graphs (Cain, Sanders and Wormald), and a
- search in breadth over \f$ M \f$ places finds a path of
- \f$ O( \log_4 M ) \f$ moves, against the \f$ M / 2 \f$ of a search in depth
- (Li et al.). A lookup touches two buckets, i.e., \f$ O( 1 ) \f$ lines, and
- an insertion \f$ O( 1 ) \f$ expected moves, the doublings adding
- \f$ O( 1 ) \f$ amortized; with uniform keys two operations contend for a
- lock with probability \f$ 1 / P \f$ for \f$ P \f$ regions.
+ of buckets, which holds both buckets of a key and every bucket of the
+ cuckoo path of an insertion, so that an operation on one key takes one
+ lock. The operations that take more than one lock take them in increasing
+ order, and no deadlock can occur
+ (\manual{24-concurrent,lem-24-11,Lemma 24.11} of the manual). A lookup
+ without locks (a seqlock) reads the version, the tags and the places by
+ loads that acquire, and the version again: if it reads the same even
+ version twice, it has read a state of the region, with no data race
+ (\manual{24-concurrent,lem-24-12,Lemma 24.12}); a lookup of an absent key
+ may return before that, from the bits of overflow of its first bucket
+ (the remap entries of Breslow et al., as bits). A region whose load would
+ pass 0.98, or an insertion with no short cuckoo path, doubles the table
+ under all the locks, the threads that wait migrating whole regions with
+ it (Maier, Sanders and Dementiev); with 2 buckets of 4 places, \f$ n \f$
+ random keys fit with high probability while
+ \f$ n < 0.9803 \cdot 4 B \f$ (Cain, Sanders and Wormald), and a search in
+ breadth over \f$ M \f$ places finds a path of \f$ O( \log_4 M ) \f$ moves
+ (Li et al., \manual{24-concurrent,lem-24-13,Lemma 24.13}). A lookup
+ touches \f$ O( 1 ) \f$ lines and an insertion makes \f$ O( 1 ) \f$
+ expected moves, the doublings adding \f$ O( 1 ) \f$ amortized, and the
+ operations on one key are linearizable
+ (\manual{24-concurrent,lem-24-14,Lemma 24.14}).
 
  \section theory_concurrent_flat Linear probing that grows
 
- `ConcurrentFlatTable` gives up what `ConcurrentCuckooTable` needs its
- versions for: a word, once written, never changes nor moves within its
- vector, since there are no removals and the keys are never displaced. The
- vector holds \f$ 2^l \f$ atomic words, each 0 or a pair (or the index of
- the node of a pair), and the key of hash \f$ h \f$ is looked for from the
- place \f$ \lfloor h / 2^{64 - l} \rfloor \f$ on, cyclically, up to its word
- or to a word 0; an insertion writes the first word 0 of that sequence by
- \f$ \mathrm{CAS}( W[ i ] , 0 , w ) \f$, and on a failure reads the word
- that another thread wrote there before it goes on. This is the folklore
- table that Maier, Sanders and Dementiev found the fastest of the tables
- shared by threads, with the growth and the nodes added.
-
- A lookup reads the places of a line of 64 bytes at once, from that of
- the key on: it loads their words, marks those that are 0 and those that
- may hold the key, and compares only the marked ones before the first 0.
- When the pairs lie in the words and the bytes of a key say all of it,
- with `Eq` the equality of `std::equal_to`, a word holds the key exactly
- when its bits of the key are those of the key, and the words are their
- own metadata, as the groups of tags of the tables of Swiss and F14 kind;
- the word of a node is marked when its 24 bits of the hash match. A key
- there or a free place, which ends most lookups within the first line,
- costs one miss and one branch, the line that the phase-concurrent table
- of Shun and Blelloch reads, with no second line of tags. When the pairs
- lie in the words but a word cannot tell its key by its bits (an `Eq` of
- the objects that the keys point to, or keys of floating point), each
- place has besides a tag, 0 or 7 bits of the hash of its key with the high
- bit set, in a vector of bytes apart, so that `Eq` reads only the keys of
- the tag of the key; a lookup then reads the tags of 8 places in one word,
- compares them with its own at once, and reads the word of a place only
- when its tag matches. A tag is written, with release, after the word it
- tags, and always with the same value, by the insertion that wrote the
- word or by any insertion that passes the place while it looks for its
- own; an insertion takes effect when the tag of its word is written, or
- at its compare-and-swap when the places have no tags.
-
- <em>Lemma 5 (the lookups without locks).</em> Let the words and the tags of
- a vector be written only from 0, once each, and only while it is in use,
- let an insertion write the tags of the places it passes before it writes
- its own, and let a lookup of \f$ k \f$ in the vector \f$ T \f$ read the tag
- 0 at the place \f$ j \f$, after tags at the places from that of \f$ k \f$
- to \f$ j - 1 \f$ whose words hold other keys, and then find \f$ T \f$
- still in use. Then no insertion of \f$ k \f$ had taken effect when the
- lookup read the tag of \f$ j \f$.
-
- Indeed, an insertion of \f$ k \f$ writes the first word 0 of the sequence
- of \f$ k \f$, and before its own tag the tags of all the places it passed;
- had it taken effect, the place \f$ j \f$, which comes before its word or
- is its word, would have had its tag when the lookup read it, since a tag
- written stays. A lookup that finds \f$ k \f$ returns a pair that stays,
- and is linearized at the read of its word; one that finds the vector
- replaced starts over on the new one, which happens once per growth. The
- lookups read with acquire, so that the word of a tag read, and the pair
- of a node, built before the compare-and-swap with release that published
- its index, are read whole; they write nothing, and \f$ p \f$ threads that
- only read scale as \f$ p \f$ independent sequential tables. An insertion
- that finds \f$ k \f$ in a word whose tag is still 0 writes the tag before
- it answers, so that its answer, the key there, comes after the insertion
- has taken effect. For the places without tags the lemma holds with the
- words in place of the tags, an insertion taking effect at its
- compare-and-swap: a key inserted before the read of the free place
- \f$ j \f$ lies at a place from that of \f$ k \f$ to \f$ j \f$, all
- read as other keys or free, whatever the order in which the loads of a
- line are performed.
-
- <em>Lemma 6 (no insertion into a vector being copied).</em> Let a writer
- raise its counter and then read the flag \f$ g \f$, and the thread that
- grows the table raise \f$ g \f$ and then read the counters, all these
- accesses sequentially consistent, and let a writer that reads \f$ g \f$
- raised lower its counter and retry after the growth. Then no word of a
- vector is written once its copy has begun.
-
- The four accesses lie in the single order \f$ S \f$: if the read of
- \f$ g \f$ by the writer follows the raise of \f$ g \f$, the writer backs
- off; otherwise its raise of the counter precedes the read of the counters
- by the grower, which waits for it to drop, i.e., for the writer to leave
- the vector (the mutual exclusion of Dekker, which Dijkstra published).
- The copy reads each word of the old vector once and writes it at the
- first free place of its sequence in the new one, which nobody else reads
- yet; the new vector is published, with release, after all its blocks of
- 4096 words are copied, and the threads that come to insert meanwhile
- copy blocks instead of waiting. With the load kept at most \f$ 1 / 2 \f$,
- a lookup reads on average \f$ \frac{1}{2} ( 1 + 1 / ( 1 - \alpha ) )
- \le 1.5 \f$ words when it succeeds and
- \f$ \frac{1}{2} ( 1 + 1 / ( 1 - \alpha )^2 ) \le 2.5 \f$ when it fails, at
- the load \f$ \alpha \f$ and with random hashes (Knuth), most of them on
- one line of 8 words; the copies of the growths cost \f$ O( 1 ) \f$
- amortized per insertion, since the sizes double. An insertion is
- blocking only during a growth, and the lookups never are.
-
- An `Inserter` is a session of one thread that raises its counter once,
- when it is made, and lowers it once, when it is destroyed, adding its
- pairs in the same read-modify-write, so that each of its insertions costs
- the probe and one compare-and-swap, as in the phase-concurrent table of
- Shun and Blelloch, while lookups and other insertions run at once; Lemma
- 6 holds for it with the raise and the lowering of the session in place
- of those of an insertion. The session adds its pairs to its counter once
- per period, and leaves, grows the table and raises its counter again when
- they pass half the places or when a probe is crowded. A growth waits for
- the sessions in course: a thread that holds one holds no other session
- of the table, waits for no other thread, and calls no other insertion of
- the table, so that a growth waits at most for a bounded batch of the
- insertions of each session.
-
- A key and a value of 8 bytes each do not fit one word, and the pair of a
- node costs a second miss of the cache on each lookup that finds its key.
- Where the processor writes 16 bytes by one compare-and-swap without
- locks, a place is instead two words, the key and the value, written from
- \f$ ( 0 , 0 ) \f$ by that instruction (the folklore table of Maier et
- al.), and Lemma 5 holds unchanged for the key: a lookup that reads the key
- with acquire and then the value reads a value written with that key, or
- a later one of `update()`, which changes the value by the same
- instruction and never the key. The copy of a growth moves the two words
- at once, and the places of a vector are twice as many words, all on the
- line of their key.
-
- A table cleared often and filled little in between (the restarts of an
- incremental search) pays at each `clear()` the capacity of its vector.
- With the policy `EpochClear` each group of 8 places has a stamp, and the
- group is in use only if its stamp is the epoch of the table, which
- `clear()` raises in \f$ O( 1 ) \f$: a lookup takes a group out of use as
- free, and an insertion that reaches one renews it, taking it by a
- compare-and-swap of its stamp to a mark, writing 0 to its words (and
- tags), and storing the epoch with release. The other insertions there wait for
- the store, while the lookups see the group free, which is right since no
- insertion of the new epoch has taken effect in it; once stamped, the group
- is that of a new vector, and Lemma 5 holds for it unchanged. The renewal
- runs within the critical section of an insertion, so that no growth runs
- with it (Lemma 6), and a growth copies only the groups in use. When the
- epoch would reach the mark, the largest stamp, `clear()` writes the whole
- vector and starts again from 1, once per \f$ 2^{|S|} - 2 \f$ clears for
- stamps of \f$ |S| \f$ bits, so that no old stamp equals a new epoch.
+ `ConcurrentFlatTable`, the folklore table that Maier, Sanders and
+ Dementiev found the fastest of the tables shared by threads, with the
+ growth and the nodes added, has no removals and never displaces a key, so
+ that a word, once written, never changes nor moves within its vector: an
+ insertion writes the first word 0 of the sequence of its key by a
+ compare-and-swap, and a lookup reads the places of a line of 64 bytes at
+ once, comparing only those whose bits (or, when a word cannot tell its
+ key by its bits, whose tag of 7 bits of the hash, in a vector of bytes
+ apart) may hold the key, as the tables of Swiss and F14 kind do
+ (\manual{24-concurrent,sec-24-8,section 24.8} of the manual). Since the
+ words and the tags are written only from 0, once each, and an insertion
+ writes the tags of the places it passes before its own, a lookup that
+ reads a free place after other keys, and then finds its vector still in
+ use, is linearized at that read, before any insertion of its key; the
+ lookups write nothing, and \f$ p \f$ threads that only read scale as
+ \f$ p \f$ sequential tables
+ (\manual{24-concurrent,lem-24-15,Lemma 24.15}). A writer raises its
+ counter and then reads the flag of a growth, and the thread that grows
+ raises the flag and then reads the counters,
+ with sequential consistency, the mutual exclusion of Dekker, so that no
+ word of a vector is written once its copy has begun
+ (\manual{24-concurrent,lem-24-16,Lemma 24.16}); with the load
+ \f$ \alpha \le 1 / 2 \f$ and random hashes a lookup reads on average at
+ most 1.5 words when it succeeds and 2.5 when it fails (Knuth,
+ \manual{24-concurrent,lem-24-17,Lemma 24.17}), the growths cost
+ \f$ O( 1 ) \f$ amortized per insertion, an insertion is blocking only
+ during a growth, and the lookups never are
+ (\manual{24-concurrent,lem-24-18,Lemma 24.18}). An `Inserter` is a session
+ of one thread that raises its counter once for all its insertions, as in
+ the phase-concurrent table of Shun and Blelloch; a pair of a key and a
+ value of 8 bytes each is written by one compare-and-swap of 16 bytes where
+ the processor has it; and with the policy `EpochClear` each group of 8
+ places has a stamp, so that `clear()` raises the epoch in \f$ O( 1 ) \f$
+ and an insertion renews a group out of use when it reaches it
+ (\manual{24-concurrent,sec-24-8,section 24.8}).
 
  \section theory_concurrent_mq Relaxed priority queues
 
- A priority queue shared by \f$ p \f$ threads under one lock serializes
- them, and even the exact queue with the best combining serves one
- operation at a time. A <em>relaxed</em> priority queue returns instead a
- pair that need not be the least: the <em>rank</em> of a popped pair is
- 1 plus the number of the pairs present with a smaller key, and its
- <em>rank error</em> the rank less 1, 0 for an exact queue. A search that
- takes its states from a relaxed OPEN expands a few states that an exact
- one would not, and in exchange its threads do not wait for one another.
-
- The MultiQueue keeps \f$ n \f$ sequential queues, each under its own lock:
- a push puts the pair in a random queue, and a pop takes the least pair of
- the better of two random queues. With \f$ n = c p \f$ queues, at most
- \f$ p - 1 \f$ held by other threads, a queue drawn at random is held with
- probability less than \f$ 1 / c \f$, and a lock is taken at the first try
- or after a new draw, in at most \f$ c / ( c - 1 ) \f$ draws on average, 2
- for the default \f$ c = 2 \f$, with no thread that waits for a lock.
-
- <em>Theorem 7 (Walzer and Williams).</em> Let the pairs be spread over
- \f$ n \f$ queues uniformly at random, and then popped one at a time, each
- from the queue whose least key is the \f$ j \f$-th of the \f$ n \f$ with
- a probability \f$ \sigma_j \f$, where the sums
- \f$ \sigma_{\le i} = \sigma_1 + \cdots + \sigma_i \f$ satisfy
- \f$ \sigma_{\le i} > i / n \f$ for \f$ i < n \f$. The rank error of a
- pop converges in distribution as the pops go on, and the mean of its
- limit is
+ A <em>relaxed</em> priority queue returns a pair that need not be the
+ least: the <em>rank</em> of a popped pair is 1 plus the number of the pairs
+ present with a smaller key, and its <em>rank error</em> the rank less 1, 0
+ for an exact queue. The MultiQueue keeps \f$ n = c p \f$ sequential queues,
+ each under its own lock: a push puts the pair in a random queue, and a pop
+ takes the least pair of the better of two random queues; a lock is taken
+ after \f$ c / ( c - 1 ) \f$ draws on average, 2 for the default
+ \f$ c = 2 \f$ (\manual{24-concurrent,lem-24-19,Lemma 24.19} of the
+ manual). When the pairs are spread over the queues at random and each pop
+ takes from the queue whose least key is the \f$ j \f$-th with a
+ probability whose partial sums \f$ \sigma_{\le i} \f$ exceed \f$ i / n \f$,
+ the rank error converges in distribution, with the mean
  \f[
    E[ R ] = \sum_{i=1}^{n-1} \frac{\sigma_{\le i} ( 1 - \sigma_{\le i} )}
-   {\sigma_{\le i} - i / n} ; \tag{3}
+   {\sigma_{\le i} - i / n} , \tag{1}
  \f]
- for the better of two queues drawn with replacement,
- \f$ \sigma_{\le i} = 1 - ( 1 - i / n )^2 \f$ and
- \f[
-   E[ R ] = \sum_{i=1}^{n-1} \left( 2 - \frac{i}{n} \right)
-   \left( 1 - \frac{i}{n} \right) = \frac{5}{6} n - 1 + \frac{1}{6 n} ,
-   \tag{4}
- \f]
- and the maximum over \f$ \mathrm{poly}( n ) \f$ pops is
- \f$ O( n \log n ) \f$ with high probability.
-
- The argument is about the queues ordered by their least keys. The
- \f$ i \f$ best queues hold, of the pairs that come next in the order of
- the keys, a share \f$ i / n \f$, since the pairs were spread at random,
- and a pop takes from them with the probability \f$ \sigma_{\le i} \f$;
- when \f$ \sigma_{\le i} > i / n \f$ they are emptied faster than their
- share, and the number of pairs that separate the \f$ i \f$-th least key
- from the \f$ ( i + 1 ) \f$-th is a geometric variable whose mean depends
- only on \f$ \sigma_{\le i} \f$ and \f$ i / n \f$; Walzer and Williams
- prove that the ranks of the least keys of the queues converge to sums of
- such independent variables, whence (3). With one draw,
- \f$ \sigma_{\le i} = i / n \f$, the best queues are emptied only as fast
- as they are filled, and the rank error grows without bound; two draws
- that fall on the same queue are such a draw, and `MultiQueue` draws two
- distinct queues instead, for which
- \f$ \sigma_{\le i} = 1 - ( n - i ) ( n - i - 1 ) / ( n ( n - 1 ) ) \f$ and
- \f$ \sigma_{\le i} - i / n = i ( n - i ) / ( n ( n - 1 ) ) \f$, so that (3)
- becomes
- \f[
-   E[ R ] = \sum_{i=1}^{n-1} \sigma_{\le i} \, \frac{n - i - 1}{i} ,
-   \tag{5}
- \f]
- a little less than (4): 4.63 against 5.69 for \f$ n = 8 \f$, 24.53
- against 25.67 for \f$ n = 32 \f$. The
- earlier bounds of Alistarh et al., \f$ O( n ) \f$ for the mean and
- \f$ O( n \log n ) \f$ for the maximum, hold for pushes and pops mixed as
- well, but for a comparison and a pop done atomically; as Williams,
- Sanders and Dementiev, `MultiQueue` reads the least keys of the two queues
- without their locks, possibly stale, and in a run of many threads its
- rank errors are measured rather than bounded.
-
- <em>Lemma 8 (the buffers).</em> In each queue, let the deletion buffer
- \f$ D \f$ be empty only if the queue is, and let no pair of the insertion
- buffer \f$ I \f$ or of the heap \f$ H \f$ be less than one of \f$ D \f$.
- Then the least pair of \f$ D \f$ is the least of the queue, and the push
- and the pop of `MultiQueue::Handle` keep both properties.
-
- The first statement is the second property. A push of a pair less than
- the greatest of \f$ D \f$ puts it into \f$ D \f$, moving the greatest of a
- full \f$ D \f$ into \f$ I \f$, which is not less than the rest of
- \f$ D \f$; a greater pair goes into \f$ I \f$, or into \f$ D \f$ when
- \f$ I \f$ and \f$ H \f$ are empty; and the pairs of a full \f$ I \f$ go
- into \f$ H \f$, which changes neither property. A pop takes the least of
- \f$ D \f$ and, if \f$ D \f$ becomes empty, moves \f$ I \f$ into \f$ H \f$
- and the least pairs of \f$ H \f$ into \f$ D \f$. Each queue is therefore
- exact, the relaxation is only in the choice of the queue, and Theorem 7
- applies unchanged; the heap is touched by batches of 16 pairs, which
- costs \f$ O( \log m ) \f$ amortized per operation on a queue of \f$ m \f$
- pairs and keeps the lines of \f$ D \f$ and \f$ I \f$ in the cache of the
- thread. The stickiness of Williams, Sanders and Dementiev, the two queues
- kept for \f$ s \f$ operations, saves more misses; it has no theory yet,
- and their measures show rank errors that grow about linearly in
- \f$ s \f$.
-
- The lemma asks of \f$ H \f$ only an exact queue, and `MultiQueue` takes it
- as a template: with the keys of `packFG()`, the pairs \f$ ( f , g ) \f$ of
- a best-first search with integer costs, \f$ H \f$ can be the bucket queue
- of `BucketHeap`, whose pushes and pops take \f$ O( 1 ) \f$ amortized time
- with bounded keys, so that the cost of an operation no longer grows with
- \f$ m \f$. The Multi Bucket Queue of Zhang, Posluns and Jeffrey shares
- the buckets among the threads, each bucket a MultiQueue of its own; here
- each queue keeps its buckets under its lock, and the choice of the queue
- is the one of Theorem 7.
-
- A pop that finds both queues empty scans all the queues, each under its
- lock: when no push runs at the same time, a scan that finds nothing
- proves the structure empty, which a parallel search needs to stop.
+ which is \f$ \frac{5}{6} n - 1 + \frac{1}{6 n} \f$ for the better of two
+ queues drawn with replacement and a little less for two distinct queues,
+ as `MultiQueue` draws them (4.63 against 5.69 for \f$ n = 8 \f$), with a
+ maximum of \f$ O( n \log n ) \f$ over \f$ \mathrm{poly}( n ) \f$ pops with
+ high probability (Walzer and Williams,
+ \manual{24-concurrent,thm-24-1,Theorem 24.1}); with one draw the rank
+ error grows without bound. `MultiQueue` reads the least keys of the two
+ queues without their locks, as Williams, Sanders and Dementiev, so that in
+ a run of many threads its rank errors are measured rather than bounded
+ (\manual{24-concurrent,sec-24-9,section 24.9}). Each queue keeps a
+ deletion buffer \f$ D \f$, an insertion buffer \f$ I \f$ and a heap
+ \f$ H \f$, with \f$ D \f$ empty only if the queue is and no pair of
+ \f$ I \f$ or \f$ H \f$ less than one of \f$ D \f$, which the push and the
+ pop keep, so that each queue is exact, the relaxation lies only in the
+ choice of the queue, and the heap is touched by batches of 16 pairs, in
+ \f$ O( \log m ) \f$ amortized per operation
+ (\manual{24-concurrent,lem-24-20,Lemma 24.20}); \f$ H \f$ may be any exact
+ queue, e.g., the bucket queue of `BucketHeap` for the keys of `packFG()`.
+ A pop that finds both queues empty scans all of them, which proves the
+ structure empty when no push runs at the same time.
 
  \section theory_concurrent_wait Sleeping until a condition holds
 
- A thread that waits for an item could look again and again, which wastes a
- core, or sleep for fixed lengths, which delays the item. The event count of
- Reed and Kanodia lets it sleep until another thread signals that the
- condition may have become true, with no lock and with nearly no cost for
- the signal when nobody sleeps. A waiter announces itself and reads the
- epoch \f$ e \f$ in one read-modify-write, looks at the condition once more,
- and sleeps while the epoch is \f$ e \f$; a notifier makes the condition
- true, issues a fence, reads the number of the waiters, and only if it is
- positive advances the epoch and wakes them.
-
- <em>Lemma 9 (no lost wake-up).</em> Let the read-modify-write of the
- waiter be followed by a full fence, and the write that makes the condition
- true be followed by a full fence before the notifier reads the waiters.
- Then a waiter does not sleep through a notification of a condition that is
- true.
-
- Indeed, the two fences lie in \f$ S \f$. If that of the notifier comes
- first, the waiter, looking at the condition after its own fence, sees it
- true and does not sleep; if that of the waiter comes first, the notifier
- reads its announcement and advances the epoch, and the waiter either has
- not yet compared the epoch, and sees the new one, or sleeps on \f$ e \f$
- and is woken. A notification with nobody waiting costs the fence and the
- read of a line that stays shared; with `ADS_EVENTCOUNT_RMW` the notifier
- reads the waiters by a read-modify-write instead of the two fences, which
- reads the last value in the order of the modifications of the word and so
- either sees the waiter or is seen by it through the release sequence; it
- is the form taken under the sanitizer of threads, which does not model
- the fences, when the build defines `ADS_SANITIZE_THREAD`.
-
- Before it sleeps, a waiter may spin for a while, since a condition that
- becomes true within a few microseconds costs no system call then; the
- spinning itself is not free, as the loads and the failed compare-and-swaps
- of the threads that spin on one line keep moving it between their caches.
- The exponential backoff of Anderson (`Backoff.h`) runs \f$ 2^k \f$ pauses
- of the processor before the look \f$ k + 1 \f$, up to a bound \f$ S \f$,
- and from then on yields the processor to the system at each look: after
- \f$ k \f$ looks a waiter has spun \f$ 2^{k+1} - 1 \f$ pauses, so that
- the looks of \f$ p \f$ threads at one line thin out geometrically while
- the delay added to a wait of length \f$ t \f$ is less than \f$ t \f$
- (the last doubling at most doubles it), and a wait longer than
- \f$ 2^{S+1} \f$ pauses gives the processor back. `spinning()` tells when
- the spinning is over, which is the time to move to the event count above.
+ The event count of Reed and Kanodia (`EventCount`) lets a thread sleep
+ until another one signals that a condition may have become true, with no
+ lock and nearly no cost for the signal when nobody sleeps: a waiter
+ announces itself and reads the epoch in one read-modify-write, looks at
+ the condition once more and sleeps while the epoch is unchanged, and a
+ notifier makes the condition true, issues a fence and wakes the waiters
+ only if there are any. With a full fence after the read-modify-write of
+ the waiter and one after the write of the notifier, the two fences are
+ ordered in \f$ S \f$, and a waiter does not sleep through a notification
+ of a condition that is true; with `ADS_EVENTCOUNT_RMW`, the form taken
+ under the sanitizer of threads, the notifier reads the waiters by a
+ read-modify-write instead (\manual{24-concurrent,lem-24-21,Lemma 24.21}
+ of the manual). Before it sleeps a waiter may spin, by the exponential
+ backoff of Anderson (`Backoff.h`), which doubles the pauses between two
+ looks up to a bound \f$ S \f$ and then yields the processor, so that the
+ delay added to a wait is less than the wait
+ (\manual{24-concurrent,lem-24-22,Lemma 24.22}).
 
  \section theory_concurrent_spq Priority queues that are stolen
 
- A best-first search on \f$ p \f$ workers (a branch-and-bound by bounds, an
- A* search) may keep its OPEN in one queue shared by all, exact under a
- lock or relaxed as the MultiQueue (see \ref theory_concurrent_mq), or in a
- queue per worker, from which the idle workers steal. The second keeps the
- order of each worker exact, which a search needs when it counts the nodes
- of each worker against a limit, or when it wants the same run from the
- same steals; it loses the global order, and a worker may expand a node
- worse than the best of another, a loss that the steals keep small when
- they move good nodes. `StealablePriorityQueue` is such a queue, and
- `StealingFrontier` the \f$ p \f$ of them with the termination; the choices
- are three: how many pairs a thief takes, which ones, and at what price for
- the owner.
+ A best-first search on \f$ p \f$ workers may keep a queue per worker,
+ from which the idle workers steal, which keeps the order of each worker
+ exact and loses the global order; `StealablePriorityQueue` is such a
+ queue, and `StealingFrontier` the \f$ p \f$ of them with the termination
+ (\manual{24-concurrent,sec-24-11,section 24.11} of the manual). A thief
+ takes half the pairs, as in the queues of Hendler and Shavit and of
+ Wimmer et al., which spreads the pairs of one worker over \f$ p \f$
+ workers in about \f$ \log_2 p \f$ rounds; the half is interleaved, the
+ queue dealing its pairs to two heaps so that either holds about half of
+ every range of keys, as the balancing of Tschöke, Lüling and Monien asks,
+ and a thief takes the heap whose least pair is not the least of the
+ queue. The heaps are read by their owner alone: a thief raises the flag
+ `hungry`, read with no order at the next operation of the owner, which
+ answers by publishing a heap in the <em>offer</em>, an atomic pointer that
+ a thief claims by an exchange with null (the receiver-initiated steals of
+ Acar, Charguéraud and Rainey), so that the common case of the owner costs
+ no read-modify-write and no fence, against the one that the laws of order
+ of Attiya et al. ask of a linearizable pop that races the thieves.
 
- <em>How many.</em> Half of them, as in the queues of Hendler and Shavit
- and in the priority queues stolen by Wimmer et al.: a steal of one pair
- sends the thief back at once, while a steal of half spreads the pairs made
- by one worker over \f$ p \f$ workers in about \f$ \log_2 p \f$ rounds of
- steals. The Stealing Multi-Queue of Postnikova et al. steals instead a
- batch of a few of the best tasks, which its owner sets apart in a buffer
- and skips in the meantime, so that the order of its owner is relaxed by
- that buffer.
-
- <em>Which ones.</em> The better half sends the victim, which made those
- pairs, to worse ones, and the next steal brings the good pairs back the
- other way; the worse half gives the thief the pairs that a best-first
- search expands last, and that a bound improved in the meantime is likely to
- prune. An interleaved half gives each worker a share of the best pairs as
- of the others: the balancing of Tschöke, Lüling and Monien is best when
- each of the \f$ p \f$ processors holds one of the \f$ p \f$ subproblems
- of least bound, and so balances the least bounds of the heaps besides
- their sizes, Karp and Zhang send each child to a random processor, and
- the randomized priority queue of Sanders spreads its items at random over
- the processors, for the same reason. The queue deals its pairs to two
- heaps \f$ H_0 \f$ and \f$ H_1 \f$ (a push into the smaller one, into each
- in turn when they are as large), so that the pairs pushed one after the
- other, e.g., the children of a node, go to both, and either heap holds,
- for every range of keys, about half of the pairs in it; a thief takes the
- heap whose least pair is not the least of the queue, so that the owner
- keeps its best pair and its next pop.
-
- <em>At what price.</em> A queue whose pairs a thief may take at any time
- makes its owner race the thieves at each pop, and by the laws of order of
- Attiya et al. a linearizable pop of such an object needs a
- read-modify-write or a fence, as the `take()` of the deque of Chase and Lev
- (Lemma 3). The heaps of `StealablePriorityQueue` are instead read by their
- owner alone: a thief raises the flag `hungry` of the queue, which the owner
- reads with no order at its next push or pop (or at `serve()`), and the
- owner answers by moving a heap into the <em>offer</em>, an atomic pointer
- published with release, which a thief claims by an exchange with null, the
- receiver-initiated steals of the private deques of Acar, Charguéraud and
- Rainey. The common case of the owner costs so no read-modify-write and no
- fence, and a thief waits for the next operation of the owner, a few
- microseconds of spinning at most before it tries another victim.
-
- <em>Lemma 10 (the order of the owner).</em> Let the owner take the offer
- back, by an exchange with null, before a pop whose two heaps are empty or
- whose least key is greater than the least key \f$ k_O \f$ of the offer.
- Then each pop of the owner returns a pair of least key among those that
- the owner holds at the moment of the pop, the pairs of an offer not yet
- claimed included.
-
- Indeed, the heaps of the owner change only by its own operations, and the
- offer, once published, does not change until one exchange takes it: a
- thief or the owner, never both, since the exchanges on one word are
- totally ordered and only the first finds the pointer. If the least local
- key is not greater than \f$ k_O \f$, the local pair is a least pair of
- all, whether a thief claims the offer before the pop or not; otherwise the
- owner exchanges, and either it gets the offer back and pops from the pairs
- joined, or a thief had claimed it before, and the pairs were no longer of
- the owner when it popped. Each pop is thus exact at the moment of its
- exchange, or of its last change of the heaps; the only pairs that leave
- the owner otherwise are those of an offer, which is a choice of the owner
- that keeps its least pair.
-
- <em>Lemma 11 (the end of the search).</em> In `StealingFrontier`, let the
- counter \f$ C \f$ start at \f$ p \f$, let a worker subtract 1 when its pop
- finds its heaps and its offer empty, and a thief add 1 before the exchange
- that claims an offer and subtract 1 if the exchange fails, and let only a
- worker that holds a pair (or the program before the run) push. Then no
- pair exists when \f$ C = 0 \f$, and none exists afterwards.
-
- Every pair is in the heaps or in the offer of a worker that has not left
- \f$ C \f$, since a worker leaves only with nothing, or in the offer claimed
- by a thief, which entered \f$ C \f$ before its exchange. The victim that
- finds its offer claimed has read the null of the exchange of the thief, an
- exchange with release read by one with acquire, so that the entry of the
- thief happens before the exit of the victim, and \f$ C \f$, totally ordered
- by its modifications, cannot reach 0 in between; a pair in transit is
- therefore always counted. When \f$ C = 0 \f$ no pair exists, and no pair
- can be created, since only a worker that holds one pushes; the thieves
- that still try enter and leave \f$ C \f$ with nothing to find, and see
- \f$ C = 0 \f$ again.
-
- <em>The idle workers.</em> A worker that finds nothing to steal backs off,
- and once its backoff yields, under `IdlePolicy::PARK` (the default), it
- announces itself to an event count of the frontier (see
- \ref theory_concurrent_wait), looks once more at the stop, at \f$ C \f$
- and at the other queues, and sleeps unless one of them is ready, i.e., it
- offers pairs or holds two of them with no thief hungry (one that is gets an
- offer at the next operation of the owner). The owner notifies the event
- count after each store that publishes an offer or raises the hint of two
- pairs, as do `stop()` and the step that brings \f$ C \f$ to 0. By the
- argument of the event count, the fence of the notifier after its store and
- that of the waiter after its announcement are ordered in \f$ S \f$:
- either the waiter sees the store, or a later write that undid it (a claim
- of the offer, a hint lowered, \f$ C \f$ raised again from 0 by a thief
- that leaves it again and notifies), or the notifier sees the waiter and
- wakes it, so that no wake-up is lost (Lemma 24.26 of the manual). The
- pushes and the pops that make no queue ready pay nothing for it, and those
- that do pay the fence and the read of the waiters when nobody sleeps; a
- worker that holds the only pairs for a long time thus leaves the
- processors of the others free, and `IdlePolicy::SPIN` makes the idle
- workers yield at each round instead. The thief that waits for an offer
- inside `steal()` does not sleep, its wait being bounded by its backoff.
-
- The costs, for \f$ m \f$ pairs: a push and a pop \f$ O( \log m ) \f$ on a
- 4-ary heap of about \f$ m / 2 \f$ pairs, half as deep in levels of the
- binary heap, plus a load of the flag; the answer to a thief
- \f$ O( 1 ) \f$, the store of a pointer, unless the two heaps differ by more
- than a factor of 4 (the heap left after a steal, before the pushes refill
- the other), when the owner deals all its pairs again to two heaps in
- \f$ O( m ) \f$; the steal one exchange for the thief and the deal of the
- \f$ s \f$ pairs taken to its own two heaps, \f$ O( s ) \f$, by the heap
- construction of Floyd. A pair is copied only by a deal; the pairs of an
- offer move with their heap, by its pointer.
-
- <em>The bounds.</em> A branch-and-bound selects its nodes by one key
- (the bound itself for best first, the depth for depth first, an estimate
- for best estimate, with the order of the pushes as the tie) and prunes by
- another one, the bound: when the least bound \f$ \beta \f$ of the nodes
- that a worker holds cannot improve the incumbent beyond the tolerance,
- the whole queue is dropped, and the choice to dive compares the children
- with \f$ \beta \f$. With a type of bounds, each pair of the queue carries
- its bound, and `minBound()` gives \f$ \beta \f$ over the pairs of the
- owner, as `IndexedHeapPair` does for the ids of one thread. Each heap
- keeps its least bound as long as no pop takes a pair of that bound (a push
- lowers it, if its bound is less), and finds it again by a scan of its
- pairs when one does. With bounds independent of the keys, a pop takes the
- least of \f$ m \f$ bounds with probability about \f$ 1 / m \f$, and the
- scans cost \f$ O( 1 ) \f$ expected per pop; with bounds that go with the
- keys, as in a search by best first, each pop takes it, and the scans
- \f$ \Theta( m ) \f$ each. When the pairs scanned exceed 16 times the pops
- and the pairs held, plus \f$ 2^{16} \f$ for the start, on a heap of 64
- pairs at least, the heap keeps instead, in a vector apart, the least bound
- \f$ \mu( i ) \f$ of the pairs of the subtree of each node \f$ i \f$:
- \f[
-   \mu( i ) = \min\{ b( i ) , \mu( 4 i + 1 ) , \ldots , \mu( 4 i + 4 ) \} ,
-   \tag{6}
- \f]
- \f$ b( i ) \f$ the bound of the pair of \f$ i \f$ and the children that do
- not exist left out, so that the least bound of the heap is
- \f$ \mu( 0 ) \f$. A push moves the hole of a new leaf up to the place
- \f$ i \f$ of the new pair: the nodes passed by the hole took the pair of
- their parent, and get (6) again from their children, the leaf up; the
- subtree of \f$ i \f$ and of each node above it gained the new bound
- \f$ b \f$ alone, and \f$ \mu \f$ is lowered to \f$ b \f$ from \f$ i \f$ up
- as long as \f$ b \f$ is less, since \f$ \mu \f$ does not increase toward
- the root. A pop moves the last pair \f$ z \f$ down from the root along a
- path \f$ P \f$; a node off \f$ P \f$ on the path of the old last leaf lost
- \f$ z \f$ alone, and keeps its \f$ \mu \f$, as all those above it off
- \f$ P \f$, if \f$ \mu \f$ is less than the bound of \f$ z \f$; the rest of
- that path, and then \f$ P \f$ from its end up, get (6) again. The cost is
- \f$ O( \log m ) \f$ per operation and \f$ O( 1 ) \f$ for \f$ \mu( 0 ) \f$.
- The two alternatives cost more on both kinds of bounds: the bounds of the
- pushes and those of the pops in two multisets, the least bound being the
- least of the first once their equal tops are taken out, add a push into
- one of them per operation, on heaps that grow with the pops until they
- are made again, and a heap by the bounds indexed by the places of the
- pairs adds a second sift per operation and an update of the index at each
- move of a pair.
-
- <em>Lemma 12 (the least bound of the owner).</em> Let the owner keep, when
- it makes an offer, the least bound \f$ b_O \f$ of the heap that it moves
- into the offer, and let `minBound()` return the least of the least bounds
- of its heaps that are not empty and, if the offer that it made is still
- there at an acquire load of the pointer, of \f$ b_O \f$. Then the value
- returned is the least bound of the pairs that the owner holds at the
- moment of that load.
-
- Indeed, the heaps of the owner change only by its own operations, and the
- least bound of each is exact: the one known stays the least while no pop
- takes a pair of that bound and a push lowers it when its bound is less, a
- scan computes it, and by (6) \f$ \mu( 0 ) \f$ is it. The pairs of
- an offer are fixed from its publication until an exchange takes it, and
- \f$ b_O \f$ is their least bound; at the load, the offer is either still
- there, and then its pairs are of the owner (Lemma 10: a thief that claims
- it afterwards takes pairs that the owner held at the load), or claimed,
- and then its pairs belong to the thief from its exchange on, and are not
- the owner's any more. The pairs stolen keep their keys and their bounds,
- since the thief adopts the heap as it is and deals its pairs to two heaps
- of its own, rebuilding (6) on them; `drain()` takes the offer back first,
- if no thief has claimed it, and empties both heaps, so that a queue
- pruned by its \f$ \beta \f$ holds nothing afterwards.
+ If the owner takes the offer back before a pop whose heaps are empty or
+ whose least key is greater than that of the offer, each pop of the owner
+ returns a pair of least key among those that it holds at the moment of
+ the pop (\manual{24-concurrent,lem-24-23,Lemma 24.23}). A push and a pop
+ cost \f$ O( \log m ) \f$ on a 4-ary heap and a load of the flag, the
+ answer to a thief \f$ O( 1 ) \f$, or \f$ O( m ) \f$ when the two heaps
+ differ by more than a factor of 4 and are dealt again, and a steal one
+ exchange and the construction of Floyd of the heaps of the thief
+ (\manual{24-concurrent,lem-24-24,Lemma 24.24}). In `StealingFrontier` a
+ counter \f$ C \f$ of the workers that may hold pairs, entered by a thief
+ before its exchange, reaches 0 only when no pair exists, and then none
+ can be created (\manual{24-concurrent,lem-24-25,Lemma 24.25}); under
+ `IdlePolicy::PARK` an idle worker sleeps on an event count, announced
+ before it looks once more at the stop, at \f$ C \f$ and at the other
+ queues, and the owners notify after each store that makes a queue ready,
+ so that no wake-up is lost (\manual{24-concurrent,lem-24-26,Lemma 24.26}).
+ With a type of bounds, each heap keeps its least bound, found by scans
+ when a pop takes a pair of that bound, \f$ O( 1 ) \f$ expected per pop
+ for bounds independent of the keys, or, when the scans grow, by the least
+ bound \f$ \mu( i ) \f$ of the subtree of each node, in
+ \f$ O( \log m ) \f$ per operation and \f$ O( 1 ) \f$ for the least bound
+ (\manual{24-concurrent,lem-24-27,Lemma 24.27}); `minBound()`, with the
+ least bound \f$ b_O \f$ of an offer still there at an acquire load of
+ the pointer, returns the least bound of the pairs that the owner holds at
+ that load (\manual{24-concurrent,lem-24-28,Lemma 24.28}).
 
  \section theory_concurrent_lfpq An exact priority queue without locks
 
- A search that wants one OPEN shared by all its threads in the exact order
- of the keys (e.g., SPA* of Burns et al.) cannot use the MultiQueue (see
- \ref theory_concurrent_mq), and a heap under one lock serializes its
- threads. The skiplist of Lindén and Jonsson is linearizable and
- lock-free, and its DeleteMin pays one read-modify-write in the common
- case: the pointer of level 0 of a node \f$ p \f$ carries in its lowest bit
- the mark \f$ d( p ) \f$, which tells that the node <em>after</em> \f$ p \f$
- is deleted, so that an insertion, which swings the pointer by a
- compare-and-swap from its value unmarked, never links a node in front of
- a deleted one, and the deleted nodes stay in the list as a prefix, to be
- cut off in batches by one compare-and-swap on the head when a DeleteMin
- walked more than \f$ b \f$ of them. The keys are made distinct by a stamp
- of the insertion, \f$ \kappa = ( k , s ) \f$, and \f$ x \prec y \f$ means
- that \f$ x \f$ comes before \f$ y \f$ in the list of level 0.
-
- <em>Lemma 13 (the list of level 0).</em> The words of level 0 change only
- by the compare-and-swap of an insertion, which links a node between two
- adjacent ones, by the fetch-and-or of a DeleteMin, which sets a mark, and
- by the cut, which moves the word of the head forward, marked. Hence
- \f$ \prec \f$ is fixed, the deleted nodes are a prefix of the list, the
- word of the head is marked after the first deletion, and the nodes not
- deleted have increasing \f$ \kappa \f$.
-
- Indeed, a fetch-and-or marks the word of the head or of a node reached by
- a marked word, and an insertion succeeds only on an unmarked word, whose
- node \f$ S_0 \f$ is then not deleted, with a greater key, while its
- predecessor is the head, a deleted node, or a node of smaller key.
-
- The upper lists are shortcuts, and need not hold every node, but every
- pointer must lead forward in \f$ \prec \f$. Lindén and Jonsson stop an
- insertion at the level \f$ i \f$ when the successor \f$ S_i \f$ is deleted,
- which they detect by \f$ d( S_i ) \f$ or, for the last deleted node, by
- comparing it with the last deleted node met by the walk of level 0; that
- walk, however, starts from \f$ P_1 \f$, and misses \f$ S_i \f$ when the
- list of level 1 has a branch past which \f$ P_1 \f$ lies (a node linked
- after a node already cut off), and the node would then be linked
- backwards. The queue tests instead the successor \f$ f \f$ of
- \f$ S_i \f$.
-
- <em>Lemma 14 (no pointer backwards).</em> Let \f$ n \f$ be linked at level
- 0 and \f$ c \f$ its successor found at an upper level. If the word of
- \f$ c \f$ is not marked, \f$ f \ne n \f$, and \f$ f \f$ is the tail or
- \f$ \kappa( f ) > \kappa( n ) \f$, then \f$ n \prec c \f$; hence every
- pointer of every level leads forward.
-
- Indeed, if \f$ c \prec n \f$, then \f$ c \f$ precedes the predecessor
- \f$ P_0 \f$ of \f$ n \f$ and has a key not less than \f$ \kappa( n ) \f$,
- and therefore it is deleted (a node not deleted before \f$ P_0 \f$ has a
- smaller key, by Lemma 13); if its word is not marked, \f$ c \f$ is the
- last deleted node, \f$ n \f$ is not deleted, and \f$ f \f$ is the first
- node not deleted, either \f$ n \f$ or a node before it of a smaller key.
- The other upper pointer written, that of \f$ P_i \f$ to \f$ n \f$, leads
- forward since the walk moves forward and \f$ P_i \preceq P_0 \prec n \f$.
-
- <em>Lemma 15 (linearizability).</em> With the abstract queue the pairs of
- the nodes not deleted in the order of level 0, `insert()` takes effect at
- the compare-and-swap that links its node at level 0, `tryDeleteMin()` at
- the fetch-and-or that finds unmarked the word of the node it returns, or
- at the read of a pointer to the tail from the head or from a deleted node
- when it returns nothing, and `tryMinKey()` at the read of the first
- unmarked word.
-
- Indeed, by Lemma 13 the node reached by the first unmarked word is the
- least of the abstract queue, only one fetch-and-or finds that word
- unmarked, and no word that does not reach the tail comes to reach it, so
- that no fetch-and-or marks the tail.
-
- <em>Lemma 16 (the reclamation).</em> Let a cut move the head from
- \f$ o \f$ to \f$ \nu \f$. The cuts and their restructures run one at a
- time (the bit 1 of the word of the head, held by the thread of the cut);
- no node being inserted lies before \f$ \nu \f$; after the restructure every
- word of the head reaches \f$ \nu \f$ or a node after it, ever after; and a
- node cut off, stamped with the epoch \f$ r \f$ read after the restructure,
- is freed only when no thread that may hold a pointer to it is inside an
- operation.
-
- Indeed, the DeleteMin of the cut visited each node from \f$ o \f$ to
- \f$ \nu \f$ and read its flag of insertion clear, but for \f$ \nu \f$;
- every node before \f$ \nu \f$ has its successor deleted, and the
- restructure, alone, writes each upper word of the head to a node whose
- successor is not deleted, read after the cut, or leaves it on such a node;
- the insertions write to the head only nodes being inserted. A thread that
- reaches a node cut off read a word older than the last compare-and-swap
- of the cut and of its restructure (otherwise its reads see their words,
- and by Lemma 14 lead to no node cut); the announce of its epoch is a
- sequentially consistent exchange and its reads of the words are
- sequentially consistent, so that the stale read precedes that
- compare-and-swap in the total order \f$ S \f$ of the sequentially
- consistent operations, being coherence-ordered before it, and the
- announce, sequenced before the read, precedes it too. Hence the thread
- announced an epoch \f$ a \le r \f$, which the scan that would raise the
- epoch from \f$ r + 1 \f$ to \f$ r + 2 \f$, later in \f$ S \f$, reads
- (or a later value of the record); the node waits for the epoch
- \f$ r + 2 \f$. A relaxed announce followed by a full fence, with reads
- that acquire, gives the same order through the fence, but the sanitizer
- of threads does not model the fences, and on x86-64 the exchange is one
- instruction where the store and the fence are two. The argument is that of
- Lemma 20 below, with the last compare-and-swap of the cut and of its
- restructure as the write that unlinks the nodes cut off.
-
- <em>Lemma 17 (lock-freedom and the prefix).</em> The operations are
- lock-free but for the allocation of a node, and in a run of one thread a
- DeleteMin walks at most \f$ b + 1 \f$ nodes and the list holds at most
- \f$ b \f$ deleted nodes between two operations.
-
- Indeed, each operation completes after at most \f$ L + 2 \f$ successful
- read-modify-writes of its own; if none completed after some moment, the
- finitely many operations running would make finitely many successful
- ones, after which no word changes, no compare-and-swap fails and no walk
- is longer than the list, a contradiction. With one thread, a DeleteMin
- that finds \f$ j \f$ deleted nodes walks \f$ j + 1 \f$ nodes and leaves
- \f$ j + 1 \f$, or 1 after a cut when \f$ j + 1 > b \f$. A thread stopped
- inside an insertion or inside a cut keeps the head where it is, and the
- prefix then grows with the deletions; the epochs are blocking in the same
- way, since a thread stopped inside an operation keeps the nodes cut off
- afterwards from being freed.
+ `LockFreePriorityQueue` is the skiplist of Lindén and Jonsson, which is
+ linearizable and lock-free and pays one read-modify-write per DeleteMin in
+ the common case: the pointer of level 0 of a node carries in its lowest
+ bit the mark that the node after it is deleted, so that an insertion never
+ links a node in front of a deleted one, the deleted nodes stay as a prefix
+ of the list, and a DeleteMin that walked more than \f$ b \f$ of them cuts
+ them off by one compare-and-swap on the head; the keys are made distinct
+ by a stamp, \f$ \kappa = ( k , s ) \f$, and \f$ x \prec y \f$ means that
+ \f$ x \f$ comes before \f$ y \f$ in the list of level 0. The words of
+ level 0 change only by the linking of an insertion, the mark of a
+ DeleteMin and the cut, so that \f$ \prec \f$ is fixed, the deleted nodes
+ are a prefix and the others have increasing keys
+ (\manual{24-concurrent,lem-24-29,Lemma 24.29} of the manual). The
+ insertion of the paper may link a node backwards at an upper level, when
+ the list of level 1 has a branch past a node already cut off; the queue
+ tests instead the successor of the node found at that level, and no
+ pointer of any level leads backwards
+ (\manual{24-concurrent,lem-24-30,Lemma 24.30} and
+ \manual{24-concurrent,lem-24-31,Lemma 24.31}). `insert()` takes effect at
+ the compare-and-swap that links its node at level 0 and `tryDeleteMin()`
+ at the fetch-and-or that finds unmarked the word of the node it returns
+ (\manual{24-concurrent,lem-24-32,Lemma 24.32}); the cuts run one at a
+ time, and a node cut off is freed by the epochs only when no thread that
+ may hold it is inside an operation
+ (\manual{24-concurrent,lem-24-33,Lemma 24.33}). The operations are
+ lock-free but for the allocation of a node
+ (\manual{24-concurrent,lem-24-34,Lemma 24.34}), and in a run of one
+ thread a DeleteMin walks at most \f$ b + 1 \f$ nodes, the list holding at
+ most \f$ b \f$ deleted nodes between two operations
+ (\manual{24-concurrent,lem-24-35,Lemma 24.35}); a thread stopped inside an
+ insertion or a cut lets the prefix grow, and one stopped inside an
+ operation keeps the nodes cut off afterwards from being freed.
 
  \section theory_concurrent_single One writer and many readers
 
- A table that only its owner fills, while the others read it (the CLOSED
- set of a worker of a search, read by the others to prune their states),
- needs none of the protocol of Lemma 6: `SingleWriterFlatTable` keeps the
- linear probing of `ConcurrentFlatTable` with the pairs in the words, one
- word for a set and two for a key and a value, and makes every write by
- the one writer, by loads and stores and no read-modify-write. An insertion
- reads the words from the place of its key, stores at the first free one
- the value (relaxed) and then the key with release; a growth fills a
- vector twice as large while no reader can see it and then stores it as
- the vector in use with release; a lookup reads the vector in use and the
- words with acquire, and, if it ends at a free place, reads the vector in
- use again, starting over on the new one if it changed.
-
- <em>Lemma 18 (one writer).</em> Let one thread make all the insertions,
- the updates and the growths of the table, the writes as above, and let
- any thread make lookups. Then (i) a lookup that reads a key word
- \f$ w \ne 0 \f$ reads with it the value stored at its insertion or a later
- one, and everything that the writer wrote before the insertion; (ii) a
- lookup of \f$ k \f$ that reads a free place in the vector \f$ T \f$ (or a
- group out of use, with `EpochClear`) and then \f$ T \f$ again as the
- vector in use is linearized at the read of that place, which no insertion
- of \f$ k \f$ happens before; (iii) a vector replaced is no longer written,
- and holds every pair inserted before it was replaced, so that a lookup on
- it reads a table that only lacks the later pairs.
-
- For (i), the store of the value and every write of the writer before the
- insertion are sequenced before the store of the key with release, which
- the read with acquire of the key synchronizes with; an update stores the
- value with release, so that the value read is that of the insertion or
- of an update, whole, since each is one atomic word. For (ii), let the
- insertion of \f$ k \f$ into \f$ T \f$ write the place \f$ j \f$: the writer
- found the places from that of \f$ k \f$ up to \f$ j - 1 \f$ full (renewing,
- with `EpochClear`, each group out of use among them, i.e., writing its
- words 0 and then its stamp with release), so that their writes are
- sequenced before the store of \f$ k \f$. Were that store to happen before
- the lookup's read of the place \f$ i < j \f$ of the sequence, the write of
- \f$ i \f$ (or of the stamp of its group) would happen before it too, and
- by the coherence of the reads the lookup would read it, not the free
- place; were \f$ k \f$ inserted instead into a later vector, its store would
- follow the publication of that vector, and if it happened before the read
- of \f$ i \f$ it would happen before the second read of the vector in use,
- which would then not read \f$ T \f$. For (iii), the writer writes only the
- vector in use, the new one before it is published, and the copy reads
- every pair of the old one; the vectors replaced are freed only by
- `clear()` or the destruction, with no reader. Hence the lookups never
- wait, start over at most once per growth, and are wait-free between two
- growths, while an insertion costs the loads of its probe, one or two
- stores and no read-modify-write, against the two sequentially consistent
- ones of the counter of a thread in `ConcurrentFlatTable`.
-
- The single writer may hand its role over to another thread by any
- synchronization (a join, a barrier, a release with an acquire), since
- the writes are then ordered as those of one thread; `clear()`, which
- frees the vectors replaced, needs every reader gone, as in
- `ConcurrentFlatTable`.
+ `SingleWriterFlatTable` keeps the linear probing of `ConcurrentFlatTable`
+ for a table that only its owner fills while the others read it (e.g., the
+ CLOSED set of a worker of a search), and makes every write by the one
+ writer by loads and stores: an insertion stores the value and then the
+ key with release, a growth fills a new vector and then publishes it with
+ release, and a lookup reads with acquire and, if it ends at a free place,
+ reads the vector in use again. A lookup that reads a key reads with it its
+ value, whole, and everything the writer wrote before the insertion; one
+ that reads a free place, and then the same vector in use, is linearized at
+ that read; and a vector replaced holds every pair inserted before, so that
+ the lookups never wait and an insertion costs no read-modify-write
+ (\manual{24-concurrent,lem-24-36,Lemma 24.36} of the manual). The role of
+ the writer may be handed over by any synchronization, and `clear()` needs
+ every reader gone.
 
  \section theory_concurrent_board A board of least keys
 
  `MinBoard` keeps \f$ p \f$ keys, one per thread, each in an atomic word on
- a line of cache of its own, written only by its owner by `publish( i , k )`
- and read by all by `min()`, the least of the slots; every access is
- relaxed. The board orders nothing but each slot by itself, and this is
- what it guarantees.
-
- <em>Lemma 19 (the coherence of the board).</em> Let each slot be written
- by its owner only. Then (i) a read of the slot \f$ i \f$ reads one of the
- keys published there (or the initial one), not older in the order of the
- publishes of \f$ i \f$ than any publish of \f$ i \f$ that happens before the
- read, and two reads of \f$ i \f$ by one thread read the second no older
- than the first; (ii) `min()` returns \f$ \min_i x_i \f$ of keys
- \f$ x_i \f$ so read, one per slot; (iii) if the keys published in each
- slot never increase, the value returned lies between the least key of
- the board after the last publish that happens before the call and the
- least of the keys that the slots hold at the end of the call, and the
- values returned to one thread never increase (and the converse if the
- keys never decrease).
-
- Indeed, (i) is the coherence of the atomic objects of C++ (the
- write-read, read-read and write-write coherence on one object), which
- holds for relaxed accesses, and the publishes of one slot, made by one
- thread, follow its program order; a publish that skips its store finds
- the key already there, so that the slot holds the same value as if it
- had stored it. (ii) is the code, which reads each slot once, at different
- times, so that no instant need exist at which the board held the value
- returned. For (iii), with the keys of a slot never increasing, a value
- read is at most the last one published before the call and at least the
- value of the slot at the end of the call; the minimum over the slots
- keeps both bounds, and two calls of one thread read each slot in the
- order of its publishes. Since the accesses are relaxed, a thread that
- reads \f$ k \f$ in a slot learns nothing of the writes that the owner made
- before publishing \f$ k \f$: a consumer that needs them (e.g., the node
- whose key is \f$ k \f$) synchronizes otherwise, and uses the board only as
- a bound, which is the use of a search that prunes by the least \f$ f \f$ of
- its workers. A publish costs a load of a line that the owner keeps, and a
- store only when the key changes, which leaves the line shared in the
- caches of the readers otherwise; `min()` costs \f$ p \f$ loads, of lines
- that only their owners write.
+ a line of its own, written only by its owner by `publish( i , k )` and
+ read by all by `min()`, every access relaxed. By the coherence of the
+ atomic objects of C++, a read of a slot reads a key published there, not
+ older than any publish that happens before it; `min()` returns the least
+ of keys so read, one per slot, at different times; and when the keys of
+ each slot never increase, the value returned lies between the least key of
+ the board after the last publish before the call and the least at its end,
+ and the values returned to one thread never increase
+ (\manual{24-concurrent,lem-24-37,Lemma 24.37} of the manual). The board
+ orders nothing else: a reader learns nothing of the writes made by the
+ owner before a publish, and uses the board only as a bound, as a search
+ that prunes by the least \f$ f \f$ of its workers does.
 
  \section theory_concurrent_reclaim Reclaiming the memory of the nodes
 
- In a structure of nodes that any thread may unlink (the stack of Treiber,
- the queue of Michael and Scott, the skiplist of \ref theory_concurrent_lfpq)
- the thread that unlinks a node cannot free it at once, since another thread
- may have reached it just before; it <em>retires</em> it, and a policy of
- reclamation frees it once no thread may still hold it [see `Reclaim.h`].
- We say that a sequentially consistent write \f$ u \f$ <em>unlinks</em> a
- node \f$ x \f$ when no thread reaches \f$ x \f$ by a read that follows
- \f$ u \f$ in the total order \f$ S \f$ of the sequentially consistent
- operations; the node is retired after \f$ u \f$ by the thread of
- \f$ u \f$, and the reads by which the threads reach the nodes are
- sequentially consistent. The lists of the records, of the slots and of
- the bins below are pushed by sequentially consistent compare-and-swaps and
- read from their first element with sequential consistency, so that a scan
- that follows a push in \f$ S \f$ reaches the element pushed.
-
- Under the epochs [see `EpochReclaim.h`] a domain keeps an epoch
- \f$ E \f$ and a record per thread, which announces \f$ 2 e + 1 \f$, by a
- sequentially consistent exchange made before any read of the structure,
- while its thread runs a guard of the epoch \f$ e \f$, and 0 otherwise; a
- node waits in the limbo of its label, and is freed by its thread once
- \f$ E \f$ is 2 past the label.
-
- <em>Lemma 20 (the epochs of Fraser).</em> Under `FraserEpochs`, where the
- label of a node is \f$ E \f$ read after its unlink and a guard raises
- \f$ E \f$ from \f$ e \f$ only after a scan of all the records finds none
- odd and other than \f$ 2 e + 1 \f$, a node is not freed before every
- guard that reaches it ends.
-
- Indeed, a guard \f$ g \f$ that reaches \f$ x \f$ announced before
- \f$ u \f$ in \f$ S \f$ (its reads follow its announce, and none that
- follows \f$ u \f$ reaches \f$ x \f$), and therefore an epoch
- \f$ a \le \ell \f$ for the label \f$ \ell \f$; the scan that would raise
- \f$ E \f$ from \f$ \ell + 1 \f$ follows \f$ u \f$ in \f$ S \f$, reaches
- the record of \f$ g \f$ and reads its announce or a later value, and
- \f$ 2 a + 1 \ne 2 ( \ell + 1 ) + 1 \f$.
-
- The epochs are blocking: a thread stopped inside a guard keeps every
- node retired afterwards from being freed.
-
- Under the hazard pointers [see `HazardPointer.h`] a thread protects the
- node of the atomic \f$ s \f$ by writing it in a slot of its own and
- reading \f$ s \f$ again until the two reads agree, the write and the read
- sequentially consistent; a node retired goes into the bin of its thread,
- and a bin of \f$ 2 H + 64 \f$ nodes, \f$ H \f$ the slots made, is scanned:
- its nodes held by no slot are freed.
-
- <em>Lemma 21 (the hazard pointers).</em> (i) If a thread writes \f$ x \f$
- in its slot \f$ h \f$ and then makes a read that precedes in \f$ S \f$ the
- write that unlinks \f$ x \f$, no scan frees \f$ x \f$ before \f$ h \f$ is
- written again. (ii) If no deleter retires and the vector of each scan
- fits in memory, each bin holds fewer than \f$ 2 H + 64 \f$ nodes between
- two operations of the thread that holds it, so that fewer than
+ In a structure of nodes that any thread may unlink, the thread that
+ unlinks a node <em>retires</em> it, and a policy of reclamation frees it
+ once no thread may still hold it [see `Reclaim.h`]; a sequentially
+ consistent write \f$ u \f$ <em>unlinks</em> a node when no read that
+ follows \f$ u \f$ in \f$ S \f$ reaches it
+ (\manual{24-concurrent,sec-24-14,section 24.14} of the manual). Under the
+ epochs [see `EpochReclaim.h`] a thread announces its epoch by a
+ sequentially consistent exchange before it reads the structure, a node
+ waits in the limbo of its label, and under `FraserEpochs` a node is not
+ freed before every guard that reaches it ends
+ (\manual{24-concurrent,lem-24-38,Lemma 24.38}); the epochs are blocking,
+ since a thread stopped inside a guard keeps every node retired afterwards
+ from being freed. Under the hazard pointers [see `HazardPointer.h`] a
+ thread protects a node by writing it in a slot of its own and reading its
+ source again until the two reads agree, and a node so protected before
+ its unlink is not freed before the slot is written again
+ (\manual{24-concurrent,lem-24-39,Lemma 24.39}); a bin is scanned at
+ \f$ 2 H + 64 \f$ nodes, \f$ H \f$ the slots, so that fewer than
  \f$ B ( 2 H + 64 ) \f$ nodes of \f$ B \f$ bins wait, whatever the threads
- do, a stopped one included; each scan frees at least \f$ H + 64 \f$ nodes
- in \f$ O( H \log H ) \f$ time.
-
- Indeed, for (i) the scan follows the retirement, and hence the unlink,
- the read and the write of \f$ h \f$, in \f$ S \f$; it reaches \f$ h \f$
- and reads there the value written or a later one. For (ii), a scan keeps
- at most one node per slot read, at most \f$ H \f$, and starts from at
- least \f$ 2 H' + 64 \f$ nodes for the count \f$ H' \le H \f$ read.
-
- <em>Lemma 22 (the stack and the queue).</em> Under any of the policies,
- a pop of `LockFreeStack` that swings the top from \f$ t \f$ writes the
- successor that \f$ t \f$ had at its push; in `LockFreeQueue` the head
- never passes the tail, and a node whose item a dequeue moves out is
- touched by no other dequeue; both structures are linearizable.
-
- Indeed, a node protected is not freed, hence not allocated again, and a
- push links only new nodes, so that a top equal to \f$ t \f$ at the
- compare-and-swap is the node \f$ t \f$ never popped; a dequeue swings the
- head from \f$ h \f$ only after reading the tail different from \f$ h \f$,
- and the tail only moves forward. In the dequeue the successor \f$ n \f$
- of the head \f$ h \f$ is protected by Lemma 21 (i) with the read of the
- head that returns \f$ h \f$ again, which precedes the unlink of
- \f$ n \f$.
+ do, and each scan frees at least \f$ H + 64 \f$ nodes in
+ \f$ O( H \log H ) \f$ time (\manual{24-concurrent,lem-24-40,Lemma 24.40}).
+ Under either policy `LockFreeStack` and `LockFreeQueue` have no ABA
+ problem and are linearizable, the head of the queue never passing its
+ tail (\manual{24-concurrent,lem-24-41,Lemma 24.41} and
+ \manual{24-concurrent,lem-24-42,Lemma 24.42}).
 
  \section theory_concurrent_omap An ordered map under optimistic locks
 
  `ConcurrentBTreeMap` is the B+-tree with optimistic lock coupling of Leis
  et al.: each node has a version, whose bit 1 is its lock and bit 0 marks
- it obsolete, and whose other bits count its unlocks; a reader reads the
- version (waiting while the lock is held), the fields it needs by loads
- with acquire, and the version again by a sequentially consistent load (a
- check), while a writer takes the lock by a compare-and-swap from the
- version it read (an upgrade), writes the fields by stores with release,
- and adds 2 to the version (3 when the node is now obsolete). The range of
- a node is the set of the keys that the path from the root gives it, and
- each leaf links to the leaf of the next range.
-
- <em>Lemma 23 (a check that passes).</em> If a thread reads the version
- \f$ v \f$ of a node with the lock clear, then some of its fields, then
- \f$ v \f$ again, the fields read are those of the state of the node from
- the write of \f$ v \f$ to its next upgrade.
-
- Indeed, the version only grows, so that \f$ v \f$ read again excludes an
- upgrade after \f$ v \f$; a field written under such an upgrade, read by a
- load with acquire, would make the upgrade happen before the second read
- of the version, which would not give \f$ v \f$ by coherence, and the
- stores before the unlock that wrote \f$ v \f$ are seen by the reader,
- whose first read of \f$ v \f$ synchronizes with that unlock.
-
- <em>Lemma 24 (the shape and the descent).</em> In every state with no node
- locked the keys of each node increase, the leaves are at one depth, each
- key lies in the range of its node, the ranges of the leaves partition the
- keys, and the link of each leaf is the leaf of the next range (nil for the
- last); the range and the link of a node change only by a split, a merge, a
- share or a replacement of the root, each under the lock of the node. A
- descent for
- \f$ x \f$ that reads the child of a node, checks the node, reads the
- version \f$ w \f$ of the child and checks the node again, reaching the
- leaf \f$ l \f$ of version \f$ w \f$, finds at a later check of \f$ l \f$
- that gives \f$ w \f$ a leaf in the tree whose range holds \f$ x \f$.
-
- The first part holds by induction on the changes, made under the locks of
- all the nodes they touch (a split links the new right leaf after the left
- one, a merge gives to the left leaf the link of the right one, which is
- its next leaf, both being children of one node); the second by induction
- on the levels, by Lemma 23 applied to each node between its two checks,
- since the range of the child cannot change while its version stays
- \f$ w \f$. The same argument on the link shows that a thread that reads
- the link \f$ l' \f$ of a leaf \f$ l \f$ of version \f$ w \f$, the
- version \f$ w' \f$ of \f$ l' \f$ and then \f$ w \f$ again finds, at a
- later check of \f$ l' \f$ that gives \f$ w' \f$, the leaf of the range
- next to that of \f$ l \f$ at the check of \f$ l \f$.
-
- <em>Lemma 25 (linearizability).</em> `insert()`, `assign()` and `erase()`
- are linearizable at the upgrade of their leaf (at the check of the leaf,
- when the key is found by `insert()` or missed by `erase()`), `find()` at
- the check of its leaf, and `lowerBound()` and `upperBound()` at the first
- of the checks of all the leaves they read, repeated at their end (the
- check of the leaf, when they read one); a scan reads each run of pairs in
- one state of its leaf, and reports every pair in the map during the whole
- scan within the range it visits.
-
- By Lemma 24 an operation works on the only leaf where its key may lie, in
- a state that no other thread changes before its point; the bounds read,
- by the links, leaves of consecutive ranges, each still in the state read
- at the first of the final checks. A scan passes from a leaf to the next
- one only when the check of the leaf confirms the link, and restarts from
- the last key reported otherwise, so that no pair of the range between two
- runs is skipped.
-
- <em>Lemma 26 (reclamation and progress).</em> No node is freed while a
- thread inside an operation may read it, and the operations do not
- deadlock.
-
- A node is reached through a check of its parent that precedes, in the
- total order of the sequentially consistent operations, the upgrade that
- unlinks it, made by the thread that retires it inside its guard (a leaf
- reached by a link through a check of the leaf before it, which precedes
- the upgrade of that leaf in a merge); Lemma 20 then applies, under
- `FraserEpochs< 64 >`, the default policy of the map, with the guard of
- a pin, which spans all the operations made under it. A thread waits
- only for
- the lock of a node while it holds none, and lets every lock go after a
- bounded number of its own steps. The modifications are blocking, and the
- restarts may in principle repeat, as in the paper.
+ it obsolete; a reader reads the version, the fields it needs with acquire
+ and the version again (a check), while a writer takes the lock by a
+ compare-and-swap from the version it read (an upgrade), writes with
+ release and raises the version. A check that passes proves that the fields
+ read are those of one state of the node
+ (\manual{24-concurrent,lem-24-43,Lemma 24.43} of the manual); in every
+ state with no node locked the tree has the shape of a B+-tree whose leaves
+ are linked in the order of their ranges, and a descent whose checks pass
+ reaches the leaf whose range holds its key
+ (\manual{24-concurrent,lem-24-44,Lemma 24.44} and
+ \manual{24-concurrent,lem-24-45,Lemma 24.45}). `insert()`, `assign()` and
+ `erase()` are linearizable at the upgrade of their leaf, `find()` at the
+ check of its leaf (\manual{24-concurrent,lem-24-46,Lemma 24.46}), and a
+ scan reports each pair in the map during the whole scan within its range,
+ in increasing order (\manual{24-concurrent,lem-24-47,Lemma 24.47}). No
+ node is freed while a thread inside an operation may read it, by the
+ epochs of Fraser with the guard of a pin, and the operations do not
+ deadlock; the modifications are blocking, and the restarts may in
+ principle repeat, as in the paper
+ (\manual{24-concurrent,lem-24-48,Lemma 24.48}).
 
  \section theory_concurrent_refs References
 

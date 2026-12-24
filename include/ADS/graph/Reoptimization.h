@@ -32,29 +32,31 @@
  * \f$, \f$ \rho \f$ of `setRecomputeRatio()`, \f$ 1 / 4 \f$ by default]
  * the solution is computed from scratch, else each event is tested against
  * the certificate in \f$ O( 1 ) \f$ (in \f$ O( \log n ) \f$ for the
- * forest), and by Lemma 13 of \ref theory_graph_dynamic the events all
- * harmless prove the solution still optimal. The statistics given to the
- * policy at a query hold the effects of the events queued, and
+ * forest), and by \manual{14-graph,lem-14-61,Lemma 14.61} of the manual
+ * the events all harmless prove the solution still optimal. The statistics
+ * given to the policy at a query hold the effects of the events queued, and
  * `EffectsPolicy< RatioPolicy >` decides by those of a batch at its close.
  * A repair may be abandoned by the policy for one from scratch, on its work
  * counted in nodes, edges or
  * extractions (never a time), and each observer counts its queries by
  * cause (`byCause()`, the causes of `Reopt`); the default policy decides
- * as the fixed thresholds of the observers did (Lemma 16 of
- * \ref theory_graph_policy), and a computation from scratch in place of a
- * repair is always correct (Lemma 17). An observer that gets `Rebuilt`
+ * as the fixed thresholds of the observers did
+ * (\manual{14-graph,lem-14-67,Lemma 14.67} of the manual), and a
+ * computation from scratch in place of a repair is always correct
+ * (\manual{14-graph,lem-14-68,Lemma 14.68}). An observer that gets `Rebuilt`
  * (which a graph of the library sends after an assignment, and a batch
  * instead of its events when the policy asks it at the close, with
  * `RatioPolicy::early`) forgets its queue, takes no event
  * until its next query, and computes the solution from scratch there. The
  * shortest paths are repaired after the raises and the deletions of the
  * edges of the tree as well as after the decreases, on the subtrees whose
- * distances are lost (Lemma 14 of \ref theory_graph_dynamic). The maximum
- * flow starts again from the flow there is when an edge of the minimum cut
- * grows, and when a capacity falls below the flow of its edge, after its
- * excess and its deficit are routed [see `FlowNetwork::setCapacity()`], by
- * the augmenting paths or by the push-relabel: a warm start that the
- * maximum flow of OR-Tools leaves to do.
+ * distances are lost (\manual{14-graph,lem-14-62,Lemma 14.62} of the
+ * manual). The maximum flow starts again from the flow there is when an
+ * edge of the minimum cut grows, and when a capacity falls below the flow
+ * of its edge, after its excess and its deficit are routed
+ * [see `FlowNetwork::setCapacity()`], by the augmenting paths or by the
+ * push-relabel: a warm start that the maximum flow of OR-Tools leaves to
+ * do.
  *
  * The contracts [see `Contract.h`]: the root, and the source and the sink,
  * stay nodes of the graph; the graph of `SpanningForestObserver` is
@@ -204,9 +206,11 @@ struct GraphKey
 /// their effects and their counts by effect for the policy
 /// (`mod::EffectSummary`)
 ///
-/// In pseudocode (beyond the book; Lemma 13 of \ref theory_graph_dynamic
-/// and Lemma 17 of \ref theory_graph_policy prove it correct), the query
-/// of every observer, with \f$ Q \f$ the queue and \f$ p \f$ the policy:
+/// In pseudocode (beyond the book;
+/// \manual{14-graph,lem-14-61,Lemma 14.61} and
+/// \manual{14-graph,lem-14-68,Lemma 14.68} of the manual prove it
+/// correct), the query of every observer, with \f$ Q \f$ the queue and
+/// \f$ p \f$ the policy:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{procedure}\ \mathrm{solve}() \cr
@@ -410,9 +414,9 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  ///
  /// In pseudocode (the algorithms of Ramalingam and Reps for the decreases
  /// and the increases, in the batch form of Bauer and Wagner, beyond the
- /// book; it is correct by Lemma 14 of \ref theory_graph_dynamic), the
- /// events \f$ P \f$ coalesced, \f$ T \f$ the tree and \f$ d \f$ the
- /// distances before them:
+ /// book; it is correct by \manual{14-graph,lem-14-62,Lemma 14.62} of the
+ /// manual), the events \f$ P \f$ coalesced, \f$ T \f$ the tree and
+ /// \f$ d \f$ the distances before them:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{solve}() \cr
@@ -558,7 +562,7 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
  ///
  /// In pseudocode (Sleator and Tarjan for the cycles, beyond the book),
  /// the events \f$ P \f$ coalesced applied one at a time to the forest
- /// \f$ F \f$ kept by a link-cut tree [see `LinkCutTree.h`], each by (10)
+ /// \f$ F \f$ kept by a link-cut tree [see `LinkCutTree.h`], each by (4)
  /// of \ref theory_graph_dynamic, as follows:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
