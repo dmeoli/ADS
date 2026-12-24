@@ -1627,7 +1627,11 @@ not smaller than $\ell$). `peekKey()` reads the least key from the first
 bucket in use without moving any bucket, and does not count as a read, so
 that the keys pushed next need only be not smaller than the keys
 extracted. Instead, `top()` and `topKey()` make the first bucket one of
-the row 0, and therefore raise $\ell$. Its
+the row 0, and therefore raise $\ell$; the heap remembers that bucket for
+the next read, and `extractBelow()`, which may move $\ell$ and refill the
+row 0, makes the next `top()` look for the first bucket again (since 0.2.0;
+before, a `top()` after it could return a key of the bucket of the last
+top that was not the least, and `topKey()` a key already extracted). Its
 digits of $B$ bits are the two-level heap of the paper, which trades fewer
 moves for more buckets; with $B = 1$ it is the radix heap of the paper.
 

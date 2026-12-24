@@ -1874,6 +1874,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tANS against the division) and `engineered_succinct.entropy-coders-sweep`
   (rANS, tANS, Huffman and the arithmetic code on sources of 2 to 5 symbols
   at p from 0.5 to 0.9999) check it
+- `RadixHeap::top()`, `topKey()` and `pop()` after `extractBelow()` return
+  the least key: the bucket of the last top was kept across the extraction,
+  which may move the base of the buckets and refill that bucket, so that
+  `top()` could return a key that is not the least and `topKey()` one
+  already extracted (and `DialQueue`, whose overflow is a `RadixHeap`, an
+  item out of order near the largest key); the bound of the bucket is tested
+  before it is read. Section 9.9 of the manual says so, the test
+  `heaps.radix-heap-extract-top` checks it
 - the visits of `bench/graphs.cpp` start at the least node of the largest
   component, instead of the tail of the first edge, which on the geometric
   graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches
