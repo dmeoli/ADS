@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ADS::malformed_input` and `ADS_REQUIRE_INPUT( c , what )` in
+  `Contract.h`: a third class of checks, on the bytes or the text that a
+  decoder or a reader takes from outside the program, evaluated at every
+  level of the contracts, `NDEBUG` included; `malformed_input` derives from
+  `contract_violation`, so that the code that caught the preconditions these
+  checks were still catches them. Section 1.7.1 of the manual (Table 1.2)
+  gives the rule that sorts a check into a class and its cost, Table 21.9
+  lists the checks of each decoder; the program `engineered_hostile`, at the
+  level 0 of the contracts, gives every decoder its codes cut at every
+  length, with bits flipped and replaced by random bytes, which must decode
+  or throw `malformed_input` (run under the sanitizers of addresses and of
+  undefined behaviour)
+
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX
@@ -1159,6 +1172,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the decoders check their inputs in a release build too: `ransDecompress()`,
+  `tansDecompress()`, `huffmanDecompress()`, `binaryUnpack()`,
+  `patchedUnpack()`, `alpDecompress()`, `fastLanesDecode()`,
+  `streamVByteDecode()`, the reads of `BitReader` and the codes of
+  `IntegerCodes.h` over it, `decodeVByte()` on a vector, `decodeDense()`,
+  `decodePForDelta()`, `lzBicriteriaDecode()`, the four decoders of
+  `LempelZiv.h`, `FSSTTable::deserialize()` and `decode()`, `ppmDecode()`,
+  `arithmeticDecodeExact()`, `CanonicalHuffman::decode()`,
+  `bzipDecompress()` and the inverse transforms of `BurrowsWheeler.h`,
+  `readGridMap()`, and the constructors of `EliasFano` on items not below
+  their universe, throw `malformed_input` on a malformed input instead of
+  reading or writing past their buffers, shifting by a negative count,
+  dividing by 0 or looping for ever, where the checks were preconditions
+  compiled out by `NDEBUG`. The checks cost the header, plus at most a
+  comparison per symbol where a symbol indexes a table or a buffer, or per
+  round of the states of rANS and tANS; the formats are unchanged. Section
+  1.7.1, Table 21.9 and appendix B (the instructions per symbol before and
+  after) of the manual say so
+
 - `FrontCodedDictionary::bytes()` gives the bytes that the dictionary
   holds, the characters and the shared prefixes, the places of the rests and
   those of the anchors in a `std::size_t` each, instead of the bytes of the
@@ -1865,6 +1897,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Table 22.2 of the manual, the theory page and the README say so
 
 ### Fixed
+
+- the decoders on malformed inputs, in a release build (before 0.2.0 the
+  checks were preconditions, compiled out by `NDEBUG`): `ransDecompress()`
+  wrote past its two stack arrays of 4096 slots on frequencies summing above
+  2^12; `tansDecompress()` took a length of a stream of 2^64 - 1 as 0 bytes,
+  its bytes rounded up wrapping, and read before its stream on a length too
+  short; `huffmanDecompress()` shifted by a negative count on a length above
+  11, and read past the input on bits that no stream holds;
+  `patchedUnpack()` wrote up to 127 words past a block on an exception at a
+  place above 127; the loop of 32 integers at a time of the Highway kernel of
+  `streamVByteDecode()` read up to 3 n bytes past the code on control bytes
+  that the bytes do not follow, and now runs while 144 bytes are left;
+  `BitReader::readUnary()`, hence `decodeUnary()`, `decodeGamma()`,
+  `decodeDelta()`, `decodeRice()` and `decodeGolomb()`, looped for ever at
+  the end of the bits, and `decodeGamma()` shifted by 64 on 64 zeros;
+  `lzBicriteriaDecode()` wrote past its output and read before it on a
+  phrase longer than the text or a distance beyond the bytes written, and a
+  distance of 2^64 - 1 wrapped to 0; `FSSTTable::deserialize()` shifted by
+  64 on a length of 9 and dropped a symbol twice, and `decode()` read past
+  the code after a final escape; `ppmDecode()` divided by 0 after an escape
+  past every symbol; `EliasFano` of a sequence ending at the largest value
+  of its type took the universe 0 and wrote its bits out of the array;
+  `readGridMap()` read a short row past its end and allocated 2^64 bytes on
+  a missing width. The tests of `engineered_hostile` check each case
+- the loaders of `LAVector` and `TritArray` check what their reads need: the
+  integers of a `LAVector` a width of at most 56 bits, its mask and the word
+  after the last integer, which one load of 8 bytes reaches, where a file
+  with fewer words was read past its end; `TritArray` the last byte as the
+  constructor from bytes does, and its table of digits holds 256 rows, so
+  that a byte of 243 or more in a file is read within it, as its value
+  modulo 243. Section 23.7 of the manual says so, the test
+  `engineered_hostile.hostile-archives` patches both archives with the
+  checksum made right
 
 - `ransCompress()` computes the quotient of a state by a frequency exactly:
   the reciprocal of 32 bits gave one more for 383 frequencies in [2964,
