@@ -17,7 +17,10 @@
  * algorithm [see Frontier]:
  *
  * - `LIST`, a priority queue on an unsorted list: Dijkstra (1959), each node
- *   extracted once if the costs are not negative, \f$ O( n^2 ) \f$;
+ *   extracted once if the costs are not negative, \f$ O( n^2 ) \f$, which
+ *   `dijkstraList()` runs, while `dijkstra()` runs the same algorithm on the
+ *   4-ary heap `IndexedDaryHeap< D , 4 >` [see `IndexedDaryHeap.h`],
+ *   \f$ O( m \log n ) \f$;
  * - `HEAP`, a priority queue on a binary heap: Johnson (1977),
  *   \f$ O( m \log n ) \f$;
  * - `FIBONACCI`, a priority queue on a Fibonacci heap: Fredman and Tarjan
@@ -106,6 +109,7 @@
 #include "ADS/graph/Visit.h"
 #include "ADS/priority/FibonacciHeapPriorityQueue.h"
 #include "ADS/priority/HeapPriorityQueue.h"
+#include "ADS/priority/IndexedDaryHeap.h"
 #include "ADS/priority/ListPriorityQueue.h"
 #include "ADS/priority/PriorityQueue.h"
 #include "ADS/queue/ArrayQueue.h"
@@ -503,18 +507,33 @@ ShortestPathTree< typename G::Weight >
 shortestPaths( const G & g , int r , S & frontier ,
 	       FrontierCounts * c = nullptr );
 
-/// Dijkstra: a priority queue on an unsorted list, \f$ O( n^2 ) \f$
+/// Dijkstra: a priority queue on the 4-ary heap of the nodes with
+/// decrease-key `IndexedDaryHeap< D , 4 >`, \f$ O( m \log n ) \f$
 ///
 /// The prototype with its structure S (section 11.2):
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{dijkstra}( G , r ) \cr
 /// 2 & \quad \textbf{return}\ \mathrm{shortestPaths}( G , r , \text{a }
-///     \text{priority queue on an unsorted list} )
+///     \text{priority queue on a 4-ary heap} )
 /// \end{array}}
 /// \f]
 template< Graph G >
 auto dijkstra( const G & g , int r );
+
+/// Dijkstra as in the book: a priority queue on an unsorted list,
+/// \f$ O( n^2 ) \f$
+///
+/// The prototype with its structure S (section 11.2):
+/// \f[
+/// \class{pseudocode}{\begin{array}{r@{\quad}l}
+/// 1 & \textbf{function}\ \mathrm{dijkstraList}( G , r ) \cr
+/// 2 & \quad \textbf{return}\ \mathrm{shortestPaths}( G , r , \text{a }
+///     \text{priority queue on an unsorted list} )
+/// \end{array}}
+/// \f]
+template< Graph G >
+auto dijkstraList( const G & g , int r );
 
 /// Johnson: a priority queue on a binary heap, \f$ O( m \log n ) \f$
 ///

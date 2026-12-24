@@ -73,10 +73,14 @@ foreach (line IN LISTS lines)
         list(APPEND programs ${program})
         add_executable(${program} ${program}.cpp)
         target_link_libraries(${program} PRIVATE ADS::ADS Threads::Threads)
-        # with abLEMON, the tests run on the solves that ADS delegates to it,
-        # and engineered_lemon on the interoperation
+        # with abLEMON, the tests run on the solves that ADS delegates to it
+        # when asked (the matchings and the assignment), and
+        # engineered_lemon on the interoperation
         if (ADS_USE_LEMON)
             target_link_libraries(${program} PRIVATE ADS::LEMON)
+            target_compile_definitions(${program} PRIVATE
+                                       ADS_MATCHING_LEMON=1
+                                       ADS_ASSIGNMENT_LEMON=1)
         endif ()
         # the tests check all the contracts, invariants included, unless
         # ADS_TEST_CONTRACTS is lower

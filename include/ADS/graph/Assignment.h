@@ -30,14 +30,15 @@
  * the assignment from scratch (abLEMON by its minimum cost flows, SciPy by
  * the algorithm of Crouse), and none keeps the duals for a warm start.
  *
- * With `ADS_WITH_LEMON` and a LEMON that has `MinCostAssignment` (abLEMON)
- * [see \ref theory_graph_lemon], the solve from scratch of a signed `W` is
- * delegated to it, on a copy of the finite costs in a `lemon::SmartBpGraph`,
- * and its matching and its potentials, \f$ u_i = -\pi( r_i ) \f$ and
+ * With `ADS_WITH_LEMON`, a LEMON that has `MinCostAssignment` (abLEMON)
+ * [see \ref theory_graph_lemon] and `ADS_ASSIGNMENT_LEMON` defined to 1, the
+ * solve from scratch of a signed `W` is delegated to it, on a copy of the
+ * finite costs in a `lemon::SmartBpGraph`, and its matching and its
+ * potentials, \f$ u_i = -\pi( r_i ) \f$ and
  * \f$ v_j = \pi( b_j ) \f$, become those of the assignment, from which the
  * warm repair of ADS goes on; when it finds no perfect matching, the code of
- * ADS solves again. `ADS_ASSIGNMENT_LEMON` defined to 0 keeps the code of
- * ADS.
+ * ADS solves again. By default the code of ADS solves, which the
+ * benchmarks measure faster than the `MinCostAssignment` of abLEMON.
  *
  * The contracts [see `Contract.h`]: \f$ n \ge 0 \f$, the rows and the
  * columns in \f$ [ 0 , n ) \f$, the costs finite or `infinity()`; at the
@@ -97,11 +98,13 @@
 #include <vector>
 
 // the solve from scratch on the MinCostAssignment of abLEMON with
-// ADS_WITH_LEMON, where LEMON has it (abLEMON), unless ADS_ASSIGNMENT_LEMON
-// is 0 (the benchmarks keep the code of ADS)
-#if defined( ADS_WITH_LEMON ) && ! defined( ADS_ASSIGNMENT_LEMON ) &&         \
-  __has_include( <lemon/bipartite_matching.h> )
- #define ADS_ASSIGNMENT_LEMON 1
+// ADS_WITH_LEMON, where LEMON has it (abLEMON), only if ADS_ASSIGNMENT_LEMON
+// is 1: by default the code of ADS
+#if defined( ADS_ASSIGNMENT_LEMON ) && ADS_ASSIGNMENT_LEMON &&                \
+  ! ( defined( ADS_WITH_LEMON ) &&                                            \
+      __has_include( <lemon/bipartite_matching.h> ) )
+ #undef ADS_ASSIGNMENT_LEMON
+ #define ADS_ASSIGNMENT_LEMON 0
 #endif
 #if defined( ADS_ASSIGNMENT_LEMON ) && ADS_ASSIGNMENT_LEMON
  #include <lemon/bipartite_matching.h>

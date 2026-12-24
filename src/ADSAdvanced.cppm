@@ -444,6 +444,7 @@ using ADS::twoEdgeConnectedComponents;
 // graph/BlossomMatching.h
 using ADS::maxCardinalityMatching;
 using ADS::maxWeightMatching;
+using ADS::maxWeightMatchingGalil;
 
 // graph/GraphBuilder.h
 using ADS::GraphBuilder;

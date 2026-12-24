@@ -643,6 +643,7 @@ using ADS::StackFrontier;
 using ADS::bellmanFordMoore;
 using ADS::dagShortestPaths;
 using ADS::dijkstra;
+using ADS::dijkstraList;
 using ADS::fredmanTarjan;
 using ADS::infinity;
 using ADS::isShortestPathTree;

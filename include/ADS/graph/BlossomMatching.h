@@ -30,15 +30,22 @@
  *   kept doubled. Among those of largest size it gives, e.g., a perfect
  *   matching of least cost with the costs negated.
  *
- * With `ADS_WITH_LEMON` [see \ref theory_graph_lemon],
- * `maxCardinalityMatching()` and `maxWeightMatching()` (without
- * `maxCardinality`) are delegated to the `MaxMatching` and to the
- * `MaxWeightedMatching` of abLEMON, on a copy of the graph in a
- * `lemon::SmartGraph`, in \f$ \Theta( n + m ) \f$ time and space more, with
- * the same contracts and audits, the matching given being one of the same
- * size or of the same weight, not necessarily the same edges;
- * `ADS_MATCHING_LEMON` defined to 0 keeps the code of ADS, which is
- * always there.
+ * `maxWeightMatching()` without `maxCardinality` and on integer weights
+ * runs the Blossom V of `PerfectMatching.h` on the graph doubled [see
+ * `PerfectMatching.h`], whose trees kept across the augmentations avoid
+ * the recomputation of every tree at each augmentation of the form of
+ * Galil, when \f$ 8 n \f$ times the largest weight fits in a `long long`;
+ * otherwise, and with `maxCardinality` or weights of a floating type, it
+ * runs the blossoms of Galil, which `maxWeightMatchingGalil()` runs always.
+ * With `ADS_WITH_LEMON` [see \ref theory_graph_lemon] and
+ * `ADS_MATCHING_LEMON` defined to 1, `maxCardinalityMatching()` and
+ * `maxWeightMatching()` (without `maxCardinality`) are delegated to the
+ * `MaxMatching` and to the `MaxWeightedMatching` of abLEMON, on a copy of
+ * the graph in a `lemon::SmartGraph`, in \f$ \Theta( n + m ) \f$ time and
+ * space more, with the same contracts and audits; by default they run the
+ * code of ADS, which the benchmarks measure faster than that of abLEMON on
+ * the cardinality. Either way the matching given is one of the same size
+ * or of the same weight, not necessarily the same edges.
  *
  * The contracts [see `Contract.h`]: an edge joins two distinct nodes of
  * the graph, the graph of `maxCardinalityMatching()` is unoriented; at the
@@ -91,19 +98,23 @@
 #include "ADS/Contract.h"
 #include "ADS/graph/Graph.h"
 #include "ADS/graph/Matching.h"
+#include "ADS/graph/PerfectMatching.h"
 #include "ADS/graph/Visit.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
-// the solves from scratch on the matchings of abLEMON with ADS_WITH_LEMON,
-// unless ADS_MATCHING_LEMON is 0 (the benchmarks keep the code of ADS)
-#if defined( ADS_WITH_LEMON ) && ! defined( ADS_MATCHING_LEMON )
- #define ADS_MATCHING_LEMON 1
+// the solves from scratch on the matchings of abLEMON with ADS_WITH_LEMON
+// only if ADS_MATCHING_LEMON is 1: by default the code of ADS
+#if defined( ADS_MATCHING_LEMON ) && ADS_MATCHING_LEMON &&                    \
+  ! defined( ADS_WITH_LEMON )
+ #undef ADS_MATCHING_LEMON
+ #define ADS_MATCHING_LEMON 0
 #endif
 #if defined( ADS_MATCHING_LEMON ) && ADS_MATCHING_LEMON
  #include <lemon/matching.h>
@@ -201,7 +212,11 @@ std::vector< int > maxCardinalityMatching( const G & g );
 /// the largest total weight of a matching of the graph of \f$ n \f$ nodes
 /// and of the edges \f$ E = ( u , v , w ) \f$, or, if `maxCardinality`,
 /// the largest weight of a matching of largest size, and the places in
-/// \f$ E \f$ of its edges, in increasing order
+/// \f$ E \f$ of its edges, in increasing order: on integer weights and
+/// without `maxCardinality`, by `maxWeightMatching( n , E ,
+/// BlossomVOptions() )` of `PerfectMatching.h` when \f$ 8 n \f$ times the
+/// largest weight fits in a `long long`, otherwise by the blossoms of
+/// Galil below, those of `maxWeightMatchingGalil()`
 ///
 /// In pseudocode (the primal-dual algorithm of Edmonds in the form of
 /// Galil, beyond the book; see \ref theory_graph_flow): \f$ y_v \f$ is the
@@ -257,6 +272,17 @@ std::pair< W , std::vector< std::size_t > >
 maxWeightMatching( int n ,
 		   const std::vector< std::tuple< int , int , W > > & E ,
 		   bool maxCardinality = false );
+
+/// the matching of `maxWeightMatching()` by the blossoms of Galil above,
+/// whatever the type of the weights and the size of the graph
+/// \pre as for `maxWeightMatching()`
+/// \post as for `maxWeightMatching()`
+template< class W >
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W >
+std::pair< W , std::vector< std::size_t > >
+maxWeightMatchingGalil( int n ,
+			const std::vector< std::tuple< int , int , W > > & E ,
+			bool maxCardinality = false );
 
 /*--------------------------------------------------------------------------*/
 

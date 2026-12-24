@@ -127,6 +127,16 @@ ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
 template< Graph G >
 auto dijkstra( const G & g , int r )
 {
+ ADS_PRE( g.hasNode( r ) );
+ const int n = g.bound();
+ IndexedDaryHeap< typename G::Weight , 4 > Q( std::max( n , 1 ) );
+ PriorityFrontier S( Q , n );
+ return( shortestPaths( g , r , S ) );
+ }
+
+template< Graph G >
+auto dijkstraList( const G & g , int r )
+{
  return( shortestPaths( g , r , Frontier::LIST ) );
  }
 

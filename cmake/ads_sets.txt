@@ -605,6 +605,8 @@ graph/Matching.h                      uses graph/BlossomMatching.h
                                            the matchings of Edmonds
 graph/MaxFlow.h                       uses graph/PushRelabel.h
                                            the way PUSH_RELABEL
+graph/ShortestPaths.h                 uses priority/IndexedDaryHeap.h
+                                           the 4-ary heap of dijkstra()
 graph/Visit.h                         uses graph/StrongComponents.h
                                            the components by one visit
 intractable/BranchAndBound.h          uses Modification.h

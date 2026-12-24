@@ -1874,8 +1874,9 @@ checkedMatching( int n , const std::vector< std::tuple< int , int , W > > & E ,
  }
 
 // the matching of largest weight, and of largest weight among those of
-// largest size, of a general graph by the primal-dual blossoms of Edmonds,
-// whose duals the audits check, against the dynamic programming on the
+// largest size, of a general graph by the primal-dual blossoms of Edmonds
+// (those of Blossom V by default, and those of Galil), whose duals the
+// audits check, against the dynamic programming on the
 // subsets on every graph of up to 5 nodes with random weights (negative
 // ones too) and on random graphs of up to 14 nodes with weights from
 // narrow (many ties) to wide ranges, against the branch and bound, against
@@ -1890,6 +1891,8 @@ ADS_TEST( "weighted-blossom" )
   const auto M = maxWeightMatching( n , E );
   CHECK( checkedMatching( n , E , M ).second ==
 	 bestMatching( n , E , false ).second );
+  CHECK( checkedMatching( n , E , maxWeightMatchingGalil( n , E ) ).second ==
+	 M.first );
   const auto C = maxWeightMatching( n , E , true );
   CHECK( checkedMatching( n , E , C ) == bestMatching( n , E , true ) );
   };
@@ -1951,6 +1954,8 @@ ADS_TEST( "weighted-blossom" )
      }
   CHECK( maxWeightMatching( n , D ).first ==
 	 bestMatching( n , D , false ).second );
+  CHECK( maxWeightMatching( n , I ).first ==
+	 maxWeightMatchingGalil( n , I ).first );
   CHECK( maxWeightMatching( n , I , true ).first ==
 	 bestMatching( n , I , true ).second );
   }
@@ -2012,6 +2017,8 @@ ADS_TEST( "weighted-blossom" )
  CHECK_THROWS( maxWeightMatching( 2 , WE{ { 0 , 2 , 1 } } ) ,
 	       contract_violation );
  CHECK_THROWS( maxWeightMatching( 2 , WE{ { 1 , 1 , 1 } } ) ,
+	       contract_violation );
+ CHECK_THROWS( maxWeightMatchingGalil( 2 , WE{ { 1 , 1 , 1 } } ) ,
 	       contract_violation );
  }
 
@@ -2355,7 +2362,7 @@ ADS_TEST( "perfect-matching" )
   }
 
  // the matching of largest weight on the graph doubled, against the
- // blossoms of maxWeightMatching()
+ // blossoms of Galil
  for( int it = 0 ; it < 300 ; ++it ) {
   const int n = 1 + it % 40;
   WE E;
@@ -2366,7 +2373,7 @@ ADS_TEST( "perfect-matching" )
    }
   const auto M = maxWeightMatching( n , E , BlossomVOptions() );
   CHECK( checkedMatching( n , E , M ).second ==
-	 maxWeightMatching( n , E ).first );
+	 maxWeightMatchingGalil( n , E ).first );
   }
  CHECK( maxWeightMatching( 0 , WE{} , BlossomVOptions() ).second.empty() );
 

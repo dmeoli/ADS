@@ -93,7 +93,11 @@ STACK    = $(eval STACK := $$(shell echo 'int main(){}' | $$(CXX) -x c++ - \
            >$$(ADSNULL) 2>&1 && \
            echo -Wl$$(ADScomma)--stack$$(ADScomma)8388608))$(STACK)
 ADS_TEST_CONTRACTS ?= 3
+# with abLEMON the tests run also on the solves that ADS delegates to it
+# when asked (the matchings and the assignment)
 INC      = $(ADSINC) $(ADSLEMONINC) -Itest \
+           $(if $(filter 1,$(ADSLEMONON)),-DADS_MATCHING_LEMON=1 \
+           -DADS_ASSIGNMENT_LEMON=1) \
            -DADS_CONTRACTS=$(ADS_TEST_CONTRACTS)
 LIBS     = $(ADSLIB) $(STACK)
 HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h test/RoaringChecks.h
