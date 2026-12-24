@@ -2396,6 +2396,22 @@ ods_trees  treap-path-attack                   path of a known seed, 10^4 deep
 ods_trees  treap-list-path                     TreapList on a path of 10^4
 ods_trees  ods-ex14.1.btree-one-pass           ex. 14.1 and 14.2 on BTree
 
+# the bounds of the manual checked by counts, beyond the book, one test per
+# chapter of the manual [see test/complexity.cpp]
+complexity  ch01  alberi, skip list, tabelle hash, vettore che raddoppia
+complexity  ch02  vettore piccolo, rootish array stack, ordine mantenuto
+complexity  ch06  ricerca binaria e per interpolazione, RMQ, albero cartesiano
+complexity  ch07  metodo di Brent, bit delle funzioni hash perfette
+complexity  ch08  costruzioni dello heap, unione e rimozioni per join
+complexity  ch09  loser tree, sequence heap, working-set heap
+complexity  ch11  union-find per rango con compressione
+complexity  ch12  sample sort, pdqsort, heapsort, insertion sort
+complexity  ch13  sottosequenza di catene, Omega(n^2)
+complexity  ch15  Manacher
+complexity  ch21  FM-index di Huffman, r-index, parse bicriterio
+complexity  ch22  directory di rank/select, Elias-Fano, B-tree a blocchi
+complexity  ch25  ordinamento parallelo
+
 # the persistence of the static structures, beyond the book [see
 # include/ADS/external/Persistence.h]
 engineered_persistence  persistence-format  il formato, i rifiuti e i messaggi

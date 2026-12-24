@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the label `complexity` of `ctest`: the program `complexity`, one test
+  per chapter of the manual, checks by counts the bounds that a count can
+  show (the comparisons of the search trees, the skip list, the heaps, the
+  sorts, the joins and the loser tree, the probes of the hash tables and of
+  Brent's method, the steps of the union-find, the relabelings of the
+  order-maintenance list, the blocks of `RootishArrayStack` and
+  `BlockBTree`, the bits of the perfect hashes and of the succinct
+  structures, the bytes of the bicriteria parse) at two or three sizes,
+  against the bound and a stated tolerance; section 1.10.2 of the manual
+  describes it
+- the label `exhaustive` of `ctest`, with the CMake option
+  `ADS_TEST_EXHAUSTIVE` and `make test-exhaustive`: `isPrime()` on every odd
+  number below 2^32 against a sieve, which checks its table of 1024 hashed
+  bases, and on windows of 2^22 odd numbers around the bounds of its sets of
+  64 bits, run by the weekly workflow `exhaustive.yml`; sections 1.10.2 and
+  17.8 of the manual describe it
 - the witness of the calls of `run()` on every executor, at the level 3 of
   the contracts: each call waits before its body until all have begun, and
   after `ADS_RUN_WITNESS_MS` milliseconds (10000 by default) the run makes
