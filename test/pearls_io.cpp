@@ -427,7 +427,12 @@ double subsetChiSquare( F f , std::size_t n , std::size_t N , long trials ,
 // the four samplings of positions: every subset of 3 of 6 positions equally
 // likely (20 subsets, the 99.9% quantile of chi-square with 19 degrees of
 // freedom is 43.8), and of 2 of 40 for the skips, which then run
-// Algorithm D (780 subsets, the quantile with 779 degrees is about 910)
+// Algorithm D (780 subsets, the quantile with 779 degrees is about 910);
+// the reals in ( 0 , 1 ) of generators that always give their max() or
+// their min(), of 64, 32, 48 and 60 bits and of a range that is no power
+// of 2, those of a range above 2^52 that is none, and the skips of 1 of 10
+// and of 1 of 10^6 (Algorithm D) on the max() of 64 bits, the last place
+// and no further
 ADS_TEST( "ch3.samplers-uniform" )
 {
  std::mt19937 g( 1 );
@@ -469,6 +474,39 @@ ADS_TEST( "ch3.samplers-uniform" )
    }
  CHECK_THROWS( sampleBySkips( 4 , 3 , g ) , contract_violation );
  CHECK_THROWS( sampleBySwaps( 4 , 3 , g ) , contract_violation );
+ auto ends = [ & ]< class R >( R ) {
+  struct Top : R
+  {
+   typename R::result_type operator()( void ) { return( R::max() ); }
+   } top;
+  struct Bottom : R
+  {
+   typename R::result_type operator()( void ) { return( R::min() ); }
+   } bottom;
+  const double u = detail::uniformOpen( top ) ,
+	       v = detail::uniformOpen( bottom );
+  return( ( u < 1 ) && ( u > 0.999 ) && ( v > 0 ) && ( v < 0.001 ) );
+  };
+ CHECK( ends( std::mt19937_64() ) && ends( std::mt19937() ) &&
+	ends( std::ranlux48_base() ) && ends( std::minstd_rand() ) &&
+	ends( std::independent_bits_engine< std::mt19937_64 , 60 ,
+					    std::uint64_t >() ) );
+ std::linear_congruential_engine< std::uint64_t , 3935559000370003845u , 1 ,
+				  ( std::uint64_t( 1 ) << 62 ) - 57 >
+   wide;  // a range above 2^52, no power of 2
+ bool open = true;
+ for( int t = 0 ; t < 1000 ; ++t ) {
+  const double u = detail::uniformOpen( wide );
+  open = open && ( u > 0 ) && ( u < 1 );
+  }
+ CHECK( open );
+ struct Top64 : std::mt19937_64
+ {
+  std::uint64_t operator()( void ) { return( max() ); }
+  } top;
+ CHECK( sampleBySkips( 1 , 10 , top ) == std::vector< std::size_t >{ 9 } );
+ const auto far = sampleBySkips( 1 , 1000000 , top );
+ CHECK( far.size() == 1 && far[ 0 ] < 1000000 );
  }
 
 // the random numbers of the skips against the N of the scan, and the

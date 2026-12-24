@@ -1355,7 +1355,9 @@ $j + q$, $q < 4$, are independent (the four lanes of the vectors of
 Highway, two vectors of two lanes on SSE2 and NEON, and without Highway
 four chains of operations that overlap in the processor).
 `levenshtein( a , b , k )` does the same with $k$ fixed, and gives $k + 1$ for
-any larger distance.
+any larger distance; a $k$ above `SIZE_MAX` $- 64$, which no distance of
+strings in memory reaches, is taken as `SIZE_MAX` $- 64$, so that $k + 1$
+and the $k + 64$ of the cut-off below do not wrap (since 0.2.0).
 
 <span id="alg-15-7"></span>**Algorithm 15.7.** The engineered edit
 distance, without and with a bound $k$.
@@ -1890,7 +1892,9 @@ group of at most 16 suffixes is sorted on its keys by insertion. A larger
 one is sorted by a radix sort, in passes of 8 bits, on the bits that are
 not the same in all its keys (gathered in their order, a run of 1s of their
 mask at a time, when they are at most 32 and no suffix ends inside the
-keys), or else by a sort of comparisons; the
+keys), each key in a word with the place of its suffix in the other 32 bits,
+or, beyond $2^{32}$ symbols, with the index of the place in its group, the
+places being kept aside, or else by a sort of comparisons; the
 parts still tied go to the next round. The rounds are at most 8 and read
 at most $2 m$ keys. Before them, a first round on the groups that hold the
 first eighth of the tied suffixes decides whether the method is worth its

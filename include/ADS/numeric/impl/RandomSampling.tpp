@@ -20,12 +20,32 @@ namespace ADS
 namespace detail
 {
 
-/// a real uniform in ( 0 , 1 ), from any generator
+/// a real uniform in ( 0 , 1 ), from any generator: the midpoint of one
+/// of \f$ r \le 2^{52} \f$ equal cells, \f$ ( k + 1/2 ) / r \f$, exact
+/// and at most \f$ 1 - 2^{-53} \f$; r the range of the generator if at
+/// most \f$ 2^{52} \f$, else \f$ 2^{52} \f$, k its top 52 bits if the range
+/// is a power of 2 (as on 64 bits), else an integer drawn below
+/// \f$ 2^{52} \f$
 template< class R >
 double uniformOpen( R & g )
 {
- const double span = double( R::max() - R::min() ) + 1.0;
- return( ( double( g() - R::min() ) + 0.5 ) / span );
+ using W = std::uint64_t;
+ constexpr W range = W( R::max() ) - W( R::min() );  // r - 1
+ constexpr W cells = W( 1 ) << 52;
+ if constexpr( range < cells ) {
+  constexpr double span = double( range ) + 1.0;
+  return( ( double( W( g() ) - W( R::min() ) ) + 0.5 ) / span );
+  }
+ else if constexpr( ( range & ( range + 1 ) ) == 0 ) {  // 2^b - 1
+  constexpr int drop = std::bit_width( range ) - 52;
+  return( ( double( ( W( g() ) - W( R::min() ) ) >> drop ) + 0.5 ) *
+	  0x1p-52 );
+  }
+ else
+  return( ( double( std::uniform_int_distribution< W >( 0 , cells - 1 )(
+	      g ) ) +
+	    0.5 ) *
+	  0x1p-52 );
  }
 
 /// an integer uniform in [ 0 , k )
@@ -145,6 +165,7 @@ std::vector< std::size_t > sampleBySkips( std::size_t n , std::size_t N ,
   return( detail::uniformOpen( g ) );
   };
  auto select = [ & ]( std::size_t S ) {  // skip S, take the next
+  ADS_PRE( S < N - cur );
   cur += S;
   out.push_back( cur++ );
   };

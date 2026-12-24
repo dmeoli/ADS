@@ -240,6 +240,8 @@ namespace ADS
 ///     \text{of } k \text{ (all the blocks if it is wide), or } k + 1
 /// \end{array}}
 /// \f]
+/// A k above `SIZE_MAX` \f$ - 64 \f$, which no distance reaches, is taken
+/// as `SIZE_MAX` \f$ - 64 \f$, so that \f$ k + 1 \f$ does not wrap.
 /// \post \f$ \min\{ \mathrm{editDistance}( a , b ) , k + 1 \} \f$ (an
 ///       audit)
 [[nodiscard]] inline std::size_t
@@ -295,6 +297,8 @@ levenshtein( std::string_view a , std::string_view b , std::size_t k );
 ///     \ \textbf{then}\ \text{report } ( j , D[ m ][ j ] )
 /// \end{array}}
 /// \f]
+/// A k above `SIZE_MAX` \f$ - 64 \f$ is taken as `SIZE_MAX` \f$ - 64 \f$,
+/// as in `levenshtein()`.
 /// \post the \f$ j \f$ with
 ///       \f$ \mathrm{matchingTable}( P , T )[ m ][ j ] \le k \f$ (an audit)
 [[nodiscard]] inline std::vector< std::pair< std::size_t , std::size_t > >

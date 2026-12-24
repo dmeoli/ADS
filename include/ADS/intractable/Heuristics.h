@@ -75,11 +75,14 @@
 #include "ADS/string/Alignment.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
+#include <limits>
 #include <numeric>
 #include <set>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -142,9 +145,13 @@ inline Nodes twoOptMove( Nodes pi , int i , int j );
 /// distances \f$ D \f$, taking the best circuit of the neighborhood while it
 /// improves; the costs of the circuits visited go to `*trace`, if given
 ///
-/// In pseudocode (section 19.4.2), the cost of a move computed in
-/// \f$ O( 1 ) \f$ from the four edges that change, a step in
-/// \f$ O( n^2 ) \f$:
+/// In pseudocode (section 19.4.2), the change of the cost by a move
+/// computed in \f$ O( 1 ) \f$ from the four edges that change, a step in
+/// \f$ O( n^2 ) \f$; on floating-point weights a move is taken only if
+/// its change is below \f$ -\tau \f$, \f$ \tau = 4 \epsilon \f$ times
+/// the sum of the four weights in magnitude, which exceeds the rounding of
+/// the change, so that the true cost decreases at each step and the search
+/// ends ( \f$ \tau = 0 \f$ on exact types):
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{twoOpt}( D , \pi )\quad \triangleright
@@ -154,13 +161,17 @@ inline Nodes twoOptMove( Nodes pi , int i , int j );
 /// 4 & \qquad \text{for each } i < j \text{ with } ( \pi[ i ] , \pi[ i + 1 ]
 ///     ) \text{ and } ( \pi[ j ] , \pi[ ( j + 1 ) \bmod n ] )
 ///     \text{ not adjacent,} \cr
-///   & \qquad\quad \text{let } c_{ij}
-///     \text{ be the cost after replacing them by } ( \pi[ i ] , \pi[ j ] )
-///     \text{ and } ( \pi[ i + 1 ] , \pi[ ( j + 1 ) \bmod n ] ) \cr
-/// 5 & \qquad ( b_i , b_j ) \gets \text{the first pair of least } c' =
-///     c_{b_i b_j} \cr
-/// 6 & \qquad \textbf{if}\ c \le c'\ \textbf{then return}\ \pi \cr
-/// 7 & \qquad \pi \gets \mathrm{twoOptMove}( \pi , b_i , b_j );\ c \gets c'
+///   & \qquad\quad \text{let } \delta_{ij}
+///     \text{ be the change of the cost replacing them by } ( \pi[ i ] ,
+///     \pi[ j ] ) \cr
+///   & \qquad\quad \text{and } ( \pi[ i + 1 ] , \pi[ ( j + 1 ) \bmod n ]
+///     ) \text{, if } \delta_{ij} < -\tau_{ij} \cr
+/// 5 & \qquad ( b_i , b_j ) \gets \text{the first such pair of least }
+///     \delta' = \delta_{b_i b_j} \cr
+/// 6 & \qquad \textbf{if}\ \text{there is none}\ \textbf{then return}
+///     \ \pi \cr
+/// 7 & \qquad \pi \gets \mathrm{twoOptMove}( \pi , b_i , b_j );\ c \gets
+///     c + \delta'
 /// \end{array}}
 /// \f]
 /// \pre \f$ D \f$ is square and symmetric, and \f$ \pi \f$ a permutation
