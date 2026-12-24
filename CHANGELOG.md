@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the test `engineered_lemon.lemon-warm-differential`, which checks every
+  warm path of the shim of abLEMON against a run from scratch on random
+  streams of changes, after each change the problem type, the total cost
+  and the certificate of the warm run (a feasible flow and optimal
+  potentials, a cut that proves infeasibility, a cycle of negative cost on
+  arcs of infinite bound): the four minimum cost flows on integers and on
+  doubles, with parallel arcs, arcs of infinite upper bound, bounds set to
+  and from infinity, supplies whose sum is not zero, runs that fail in
+  `init()` and `runWarm()` repeated with no change, `Preflow` on changes of
+  the capacities, and `MinCostFlowObserver` on `CostScaling` and on
+  `NetworkSimplex`; the tests of `engineered_lemon` have the ctest label
+  `lemon`, that one also `differential`, and the job `interop` of the CI
+  runs `ctest -L lemon` on abLEMON with its warm starts
+
 - the completeness and the order of the events of the event layer: (i) an
   observer that declares `static constexpr bool view = true` (the concept
   `mod::view`) hears each kind of event of its structure that it has no
@@ -1899,6 +1913,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Table 22.2 of the manual, the theory page and the README say so
 
 ### Fixed
+
+- the warm starts that the shim writes into abLEMON and the bridge to it:
+  `warmUpper()` of `CostScaling` and `CycleCanceling` cleared the record of
+  the arcs whose infinite upper bound `init()` had made finite, so that the
+  other arcs kept the finite bound of the old data and a feasible problem
+  whose supplies had grown beyond it was declared infeasible (by `runWarm()`
+  and by every later `run()`, also through `MinCostFlowObserver`); it now
+  puts those bounds back, as `init()` does, and so does `runWarm()`, which
+  went back to `run()` whenever the record was not empty, i.e., after every
+  change but one of an upper bound, since the arcs out of the root of the
+  residual network are always in it, and now takes the warm path after
+  changes of the costs and of the supplies as well
+  (`engineered_lemon.lemon-warm-infinite-upper`); `NetworkSimplex` kept a
+  basis for `runWarm()` after a run that failed in `init()` (supplies whose
+  sum has the wrong sign for the supply type), whose root it then read
+  unset, and now keeps one only from a run whose `init()` built it, a run
+  dropping as well the mark of a repair left by an older basis
+  (`lemon-warm-failed-init`); `Preflow::initWarm()` on floating point values
+  left a deficit made of flows each within the tolerance, which
+  `init( flow )` refused, so that the two phases ran on an elevator not
+  built: the deficit is now pushed along any positive flow, and the zero
+  flow is the start if the round-off still leaves one
+  (`lemon-warm-preflow-round-off`); `PreflowEngine::warm()` compared only
+  the nodes, the source and the sink of the network it was given with the
+  copy, and read another network of as many nodes as if it were the copied
+  one, past its end if it had fewer edges: it now goes from scratch when
+  the network has fewer edges, and its precondition that the edges copied
+  have the same ends is checked (`lemon-warm-preflow-network`); the vector
+  form of `add()` of `LemonTap`,
+  by which abLEMON notifies the two arcs of a new edge of an undirected
+  graph, opened a batch, whose close swallowed the exception of an
+  observer, so that abLEMON kept the edge and the guarantee was not the
+  strong one that the header states; it now emits the arcs one by one, an
+  exception at the second sending the erasure of the first to all the
+  observers and going on to abLEMON, which removes the edge
+  (`lemon-tap-edge`)
 
 - the event layer: a batch rolled back after a mute inside it spoiled the
   events collected (`quiet()`) kept the events that followed the spoil,
