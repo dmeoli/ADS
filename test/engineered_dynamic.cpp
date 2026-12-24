@@ -1635,6 +1635,81 @@ ADS_TEST( "offline-connectivity" )
   }
  }
 
+ADS_TEST( "reopt-forest-parallel" )
+{
+ // parallel edges: the forest takes the least weight of each pair, from
+ // scratch and through the changes of any copy
+ using SG = StaticGraph< long long >;
+ SG s( 3 , { { 0 , 1 , 5 } , { 0 , 1 , 1 } , { 1 , 2 , 4 } , { 0 , 2 , 6 } } ,
+       false );
+ SpanningForestObserver< SG > f( s );
+ f.setRecomputeRatio( 10 );
+ Observable< SG , SpanningForestObserver< SG > > os( s , f );
+ CHECK( ( f.weight() == 5 ) && f.inForest( 0 , 1 ) );
+ os.setWeight( 0 , 1 , 7 );  // the copy of weight 5: the least stays 1
+ CHECK( f.weight() == 5 );
+ os.setWeight( 0 , 1 , 0 );  // now the least
+ CHECK( f.weight() == 4 );
+ os.setWeight( 0 , 1 , 9 );  // the least back to 1
+ CHECK( ( f.weight() == 5 ) && f.inForest( 1 , 2 ) );
+ CHECK( f.weight() == total( kruskal( s ) ) );
+ // the lighter copy first: the least, not the last
+ const SG s2( 2 , { { 0 , 1 , 3 } , { 0 , 1 , 5 } } , false );
+ SpanningForestObserver< SG > f2( s2 );
+ CHECK( f2.weight() == 3 );
+ // the maximum flow on the total of the parallel arcs, the first of
+ // them changed by setWeight()
+ SG c( 2 , { { 0 , 1 , 2 } , { 0 , 1 , 3 } } , true );
+ MaxFlowObserver< SG > mf( c , 0 , 1 );
+ mf.setRecomputeRatio( 10 );
+ Observable< SG , MaxFlowObserver< SG > > oc( c , mf );
+ CHECK( mf.value() == 5 );
+ oc.setWeight( 0 , 1 , 10 );
+ CHECK( mf.value() == 13 );
+ oc.setWeight( 0 , 1 , 0 );
+ CHECK( mf.value() == 3 );
+ // the assignment on the least of the parallel arcs
+ SG a( 2 , { { 0 , 1 , 9 } , { 0 , 1 , 1 } } , false );
+ AssignmentObserver< SG > as( a , 1 );
+ as.setRecomputeRatio( 10 );
+ Observable< SG , AssignmentObserver< SG > > oa( a , as );
+ CHECK( as.total() == 1 );
+ oa.setWeight( 0 , 1 , 0 );  // the first copy, 9, now the least
+ CHECK( as.total() == 0 );
+ oa.setWeight( 0 , 1 , 20 );
+ CHECK( as.total() == 1 );
+ }
+
+ADS_TEST( "reopt-assignment-policy" )
+{
+ // one recompute policy for the observer and its Assignment: the events
+ // weighed against the k^2 costs by the ratio of the observer
+ LG g( 6 , false );
+ const long long W[ 3 ][ 3 ] = { { 4 , 1 , 3 } , { 2 , 0 , 5 } ,
+				 { 3 , 2 , 2 } };
+ for( int i = 0 ; i < 3 ; ++i )
+  for( int j = 0 ; j < 3 ; ++j )
+   g.insertEdge( i , 3 + j , W[ i ][ j ] );
+ AssignmentObserver< LG > a( g , 3 ) , b( g , 3 );
+ a.setRecomputeRatio( 0.1 );
+ b.setRecomputeRatio( 10 );
+ CHECK( a.policy().rho == 0.1 );
+ Observable< LG , AssignmentObserver< LG > , AssignmentObserver< LG > > og(
+   g , a , b );
+ CHECK( a.total() == b.total() );
+ {
+  auto t = og.batch();
+  og.setWeight( 0 , 4 , 9 );
+  og.setWeight( 1 , 4 , 7 );
+  og.setWeight( 2 , 5 , 8 );
+  }
+ const long long best = bruteAssignment< long long >(
+   3 , { 4 , 9 , 3 , 2 , 7 , 5 , 3 , 2 , 8 } );
+ CHECK( ( a.total() == best ) && ( b.total() == best ) );
+ CHECK( ( a.cause() == Reopt::SCRATCH_BY_SIZE ) &&
+	( b.cause() != Reopt::SCRATCH_BY_SIZE ) );
+ }
+
 /*--------------------------------------------------------------------------*/
 
 int main( int argc , char ** argv )

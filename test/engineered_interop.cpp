@@ -589,6 +589,32 @@ ADS_TEST( "bgl-from-bgl" )
 #endif
  }
 
+// a multigraph of Boost.Graph: the view declares its parallel arcs, and a
+// deletion through it removes the edge whose weight it tells, one copy
+ADS_TEST( "bgl-parallel" )
+{
+#if defined( ADS_WITH_BOOST )
+ AL al( 2 );
+ add_edge( 0 , 1 , 4. , al );
+ add_edge( 0 , 1 , 6. , al );
+ using WA = decltype( get( boost::edge_weight , al ) );
+ bgl::FromBGL< AL , WA > va( al , get( boost::edge_weight , al ) );
+ static_assert( decltype( va )::parallel_arcs );
+ struct Deleted
+ {
+  std::vector< double > w;
+  void on( const EdgeDeleted< double > & e ) noexcept {
+   w.push_back( e.key );
+   }
+  };
+ Deleted k;
+ ObservedGraph< decltype( va ) , Static< Deleted > > ov( va , k );
+ ov.deleteEdge( 0 , 1 );
+ CHECK( ( k.w == std::vector< double >{ 4. } ) &&
+	( out_degree( 0 , al ) == 1 ) && ( va.weight( 0 , 1 ) == 6. ) );
+#endif
+ }
+
 // the queues of ADS in the visit of Boost.Graph, native and lazy, against
 // dijkstra_shortest_paths() of Boost.Graph on its own heap
 ADS_TEST( "bgl-ads-queues" )

@@ -295,6 +295,8 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
 
  /// whether the arcs have a weight
  static constexpr bool weighted = ! std::is_same_v< W , std::monostate >;
+ /// whether two arcs may join the same nodes [see `Reoptimization.h`]
+ static constexpr bool parallel_arcs = true;
 
  /// the layout of the arcs
  static constexpr ArcLayout layout = L;

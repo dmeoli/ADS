@@ -9,6 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the completeness and the order of the events of the event layer: (i) an
+  observer that declares `static constexpr bool view = true` (the concept
+  `mod::view`) hears each kind of event of its structure that it has no
+  `on()` for as `Rebuilt` (but the kinds of no effect and those it lists in
+  `ignores_modifications`), and one that has no `on( Rebuilt )` does not
+  compile, so that it can no longer miss a change; `FenwickObserver`,
+  `LemonMirror` and `NetworKitMirror` are views; (ii) `mod::Linearization`,
+  by which a structure (`static constexpr mod::Linearization
+  linearization`) has the net events of each of its batches sent to every
+  observer the erasures first or the insertions first, a valid history when
+  the states that it allows are closed under subsets or supersets;
+  `LinkCutTree` declares `ErasuresFirst`; (iii) `mod::Timing`, by which an
+  emitter that tells an erasure before the item leaves declares
+  `erasure_timing = mod::Timing::Before` (`LemonTap`), and an observer that
+  reads the structure at an erasure declares the time it assumes by
+  `reads_erasures`, checked when it is attached. Section 1.13 of the manual
+  describes them, with a table of what each observer of the library does on
+  each event, and the tests `engineered_modification.mod-view`,
+  `mod-erasure-timing` and `engineered_emitters_forest.emit-linkcut-order`
+  check them
+- `parallel_arcs` of `StaticGraph` and of `FromBGL` (on a multigraph of
+  Boost.Graph), by which the observers of `Reoptimization.h` know that two
+  arcs may join the same nodes. Section 14.13 of the manual says so
+
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX
@@ -1157,6 +1181,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_modification.mod-faults` and `mod-slot-reuse` check them
 ### Changed
 
+- the run engine of the batches follows the commutation that a list
+  declares by `commute_traits` (`commute_listed`), as `Pending` and
+  `coalesceByKey()` do, instead of joining every event of a handle across
+  the events it does not commute with; the lists with no declaration are
+  coalesced as before. `engineered_blocks.mod-tree-run-commute` checks it
+- `LinkCutTree` sends the net events of a batch the erasures first, then
+  the changes, then the insertions, so that each step leaves a forest (in
+  the order of their first events a link could close a cycle)
+- `IndexedDaryHeap` tells every event of an operation after the whole of
+  it: `KeyChanged` and `Erased` after the sift, so that `top()` and `key()`
+  read in `on()` are those after the change, and the `Relocated` of a sift
+  after its item, in their order, so that an observer that throws leaves the
+  heap ordered. `engineered_emitters.emit-heap-after` checks it
+- `AssignmentObserver` has one recompute policy, which `policy()` gives and
+  its `Assignment` follows at each `solve()`: the ratio of
+  `setRecomputeRatio()` now weighs the events against the k^2 costs, from
+  scratch when they are too many (`Reopt::SCRATCH_BY_SIZE`), where before
+  the observer read the policy of the `Assignment` and ignored its own.
+  `engineered_dynamic.reopt-assignment-policy` checks it
+- `MaxFlowObserver` keeps one arc of the network for each pair, of the
+  total capacity of its parallel arcs, and moves it by the change of the arc
+  that an event names; `FromBGL::deleteEdge()` removes the edge that
+  `edge()` finds, one of the parallel ones, whose weight `ObservedGraph`
+  tells, instead of all of them
+
 - `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
   `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
   list of the book, in O(n^2); the new `dijkstraList()` keeps the list.
@@ -1850,6 +1899,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Table 22.2 of the manual, the theory page and the README say so
 
 ### Fixed
+
+- the event layer: a batch rolled back after a mute inside it spoiled the
+  events collected (`quiet()`) kept the events that followed the spoil,
+  and now keeps only its `Rebuilt` (`mod-spoil-rollback`); the observers of
+  a block (`attachAt()`) hear the `Rebuilt` of the structure, outside a
+  batch, in one and at the end of a mute, and are asked by `prepare()` and
+  `audit()` as those of the root (`mod-tree-block-rebuilt`), and attaching
+  one whose list has no `Rebuilt` to a structure that has it does not
+  compile; a static observer that leaves at an event is not told its
+  inverse when a later one throws (`mod-leave-rollback`); `inverse()` of
+  the shift by the least signed integer is itself modulo 2^w, with no
+  overflow (`mod-shift-inverse`); `Shadow` forwards to a view the kinds it
+  hears as `Rebuilt`
+- the observers that missed events: `FenwickObserver` ignored `BulkErased`
+  and kept the values erased (`engineered_emitters.fenwick-bulk`), and
+  `PositionIndex`, `LemonMirror` and `NetworKitMirror` had no
+  `on( Rebuilt )`; they forget their state at `Rebuilt` and build it again
+  from the structure at the next read
+- the emitters that inserted an item of their own read it after the
+  insertion, which may free it: `ObservableArray::push_back( a[ 0 ] )`,
+  and `push( q.top() , ... )` of `DialQueue`, `RadixHeap` and
+  `BucketQueue`, make the event before the change
+  (`engineered_emitters.emit-self-insert`)
+- the observers of `Reoptimization.h` on parallel arcs (`StaticGraph`, a
+  multigraph through `FromBGL`): `SpanningForestObserver` takes the least
+  weight of each pair, from scratch (it took the last) and through the
+  changes of any copy, `AssignmentObserver` the least cost (the last), and
+  `MaxFlowObserver` the total capacity, moved by the copy that changes (it
+  set the capacity of the last copy to that of the first);
+  `engineered_dynamic.reopt-forest-parallel` and
+  `engineered_interop.bgl-parallel` check them. The documentation of
+  `LemonMirror` no longer says that the graphs of ADS have no parallel
+  arcs, and the mirror maps a pair to its first arc, the one that
+  `StaticGraph::setWeight()` changes; that of `Reoptimization.h` says that
+  the test of an event of the forest is O(log n) amortized
 
 - the visits of `bench/graphs.cpp` start at the least node of the largest
   component, instead of the tail of the first edge, which on the geometric

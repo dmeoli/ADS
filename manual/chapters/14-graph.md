@@ -4792,7 +4792,16 @@ counts by effect (`effects()`, a `mod::EffectSummary`, since 0.2.0), which the
 statistics given to the policy carry. An observer is attached as it is to a
 graph of the library or to an `ObservedGraph`, through its `on()` of each event
 (since 0.2.0) and of `Rebuilt`, and to an `Observable` through `notify()` and
-`mask()` (the adapter `GraphNotify`). If the policy says so
+`mask()` (the adapter `GraphNotify`). On a graph with parallel arcs
+(`StaticGraph`, and `FromBGL` on a multigraph of Boost.Graph, which declare
+`parallel_arcs`, since 0.2.0) an event names a pair, and an observer keeps
+for each pair what the problem reads of its arcs: the least weight for the
+forest and the assignment, the total capacity for the flow, moved by the
+change of the arc that the event names (since 0.2.0; before, the forest and
+the assignment took the last arc read from the graph, and the flow set the
+capacity of the last arc to that of the first, which `setWeight()`
+changes); `engineered_dynamic.reopt-forest-parallel` checks the three
+against the algorithms on the graph. If the policy says so
 (by default, if $\lvert P \rvert > \rho \max( m , 1 )$, $\rho$ the ratio of
 `setRecomputeRatio()`, $1 / 4$ by default), the solution is computed from
 scratch, since a repair that touches a large part of the graph costs about as

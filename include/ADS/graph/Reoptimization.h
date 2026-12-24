@@ -31,10 +31,11 @@
  * `RatioPolicy`, i.e., when its net events exceed \f$ \rho \max( m , 1 )
  * \f$, \f$ \rho \f$ of `setRecomputeRatio()`, \f$ 1 / 4 \f$ by default]
  * the solution is computed from scratch, else each event is tested against
- * the certificate in \f$ O( 1 ) \f$ (in \f$ O( \log n ) \f$ for the
- * forest), and by Lemma 13 of \ref theory_graph_dynamic the events all
- * harmless prove the solution still optimal. The statistics given to the
- * policy at a query hold the effects of the events queued, and
+ * the certificate in \f$ O( 1 ) \f$ (in \f$ O( \log n ) \f$ amortized
+ * for the forest, by its link-cut tree), and by Lemma 13 of
+ * \ref theory_graph_dynamic the events all harmless prove the solution
+ * still optimal. The statistics given to the policy at a query hold the
+ * effects of the events queued, and
  * `EffectsPolicy< RatioPolicy >` decides by those of a batch at its close.
  * A repair may be abandoned by the policy for one from scratch, on its work
  * counted in nodes, edges or
@@ -137,7 +138,9 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <algorithm>
 #include <optional>
+#include <unordered_map>
 #include <set>
 #include <span>
 #include <type_traits>
@@ -174,6 +177,27 @@ concept Reoptimizable =
 /// \cond
 namespace detail
 {
+
+/// whether two arcs of the graph `G` may join the same nodes, as those of
+/// `StaticGraph`: the observers then keep, for each pair, the least weight
+/// of its arcs (the forest and the assignment) or their total (the flow)
+template< class G >
+concept multigraph =
+  requires { G::parallel_arcs; } && bool( G::parallel_arcs );
+
+/// the least weight of the arcs \f$ ( u , v ) \f$ of \f$ g \f$, infinite if
+/// none
+template< class G >
+typename G::Weight leastWeight( const G & g , int u , int v )
+{
+ using W = typename G::Weight;
+ W m = infinity< W >();
+ g.forEachEdge( u , [ & ]( int x , const W & w ) {
+  if( ( x == v ) && ( w < m ) )
+   m = w;
+  } );
+ return( m );
+ }
 
 /// the key of an event of a graph in the queue of an observer: its arc,
 /// \f$ 2^{32} u + v \f$, or its node, \f$ 2^{32} u + 2^{32} - 1 \f$, which
@@ -764,6 +788,27 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
  /// the edge \f$ [ a , b ] \f$ in the list of \f$ a \f$
  Inc & inc( int a , int b );
 
+ /// the change of an edge \f$ [ u , v ] \f$ from the weight \f$ w_0 \f$
+ /// to \f$ w_1 \f$ (none for an insertion and a deletion) made on the
+ /// weights of its pair when the pair has parallel edges, and turned into
+ /// the change of the least of them, which the forest sees: whether the
+ /// least changes (else nothing is left of it)
+ bool fold( int u , int v , std::optional< Weight > & w0 ,
+	    std::optional< Weight > & w1 );
+
+ /// the weights of the pairs with parallel edges, all of them, the least
+ /// being that of the copy
+ std::unordered_map< std::uint64_t , std::vector< Weight > > f_par;
+
+ /// the change of the edge \f$ [ u , v ] \f$ from \f$ w_0 \f$ to
+ /// \f$ w_1 \f$ (none for an insertion and a deletion)
+ struct Change
+ {
+  int u , v;                       ///< the ends
+  std::optional< Weight > w0 , w1;  ///< the weights before and after
+  };
+ std::vector< Change > f_edits;  ///< those of a query
+
  std::vector< std::vector< Inc > > f_inc;   ///< the edges of the copy
 					    ///< at each node
  std::vector< std::vector< int > > f_adjF;  ///< those of the forest
@@ -1002,11 +1047,14 @@ class AssignmentObserver : public EventQueue< typename G::Weight , P >
   return( f_A.total() );
   }
 
- /// the recompute policy, that of the `Assignment`, which weighs the
- /// events only through the rows and the columns that they touch
- [[nodiscard]] P & policy( void ) { return( f_A.policy() ); }
+ /// the recompute policy, one for the observer and the `Assignment`:
+ /// its `scratch()` (\f$ \rho \f$ of `setRecomputeRatio()` for a
+ /// `RatioPolicy`) weighs the events queued against the \f$ k^2 \f$
+ /// costs, and its `abandon()` the rows and the columns that they touch,
+ /// in the `Assignment`, which gets it at each `solve()`
+ [[nodiscard]] P & policy( void ) { return( this->f_policy ); }
  /// the recompute policy
- [[nodiscard]] const P & policy( void ) const { return( f_A.policy() ); }
+ [[nodiscard]] const P & policy( void ) const { return( this->f_policy ); }
 
  /// the statistics of a query after \f$ k \f$ more events, for the
  /// policy: the events queued and the \f$ k^2 \f$ costs
