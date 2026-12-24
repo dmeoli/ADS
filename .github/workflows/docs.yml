@@ -86,12 +86,13 @@ jobs:
       # then the site of the manual, as manual/build/Makefile makes it, from
       # its folder, to which the snippets of mkdocs.yml are relative (the
       # checks of the manual are in the job checks of ci.yml). On a pull
-      # request it is built alone; otherwise mike adds it to the versions
-      # kept in the branch gh-pages, under manual/: a tag vX.Y.Z publishes
-      # X.Y.Z and moves the alias latest to it, a push to main publishes
-      # dev (which is also latest until a release has been published by
-      # mike), and the site takes the folder manual of that branch, with all
-      # the versions and the redirection of manual/ to latest
+      # request, or on a branch other than main, it is built alone; on main and
+      # on a tag mike adds it to the versions kept in the branch gh-pages,
+      # under manual/: a tag vX.Y.Z publishes X.Y.Z and moves the alias latest
+      # to it, a push to main publishes dev (which is also latest until a
+      # release has been published by mike), and the site takes the folder
+      # manual of that branch, with all the versions and the redirection of
+      # manual/ to latest
       - name: the manual
         run: |
           pip install mkdocs-material pymdown-extensions mkdocs-glightbox \
@@ -102,7 +103,8 @@ jobs:
           done
           out="$GITHUB_WORKSPACE/build-docs/html"
           cd manual/build
-          if [ "${{ github.event_name }}" = pull_request ]; then
+          if [ "${{ github.ref }}" != refs/heads/main ] &&
+             [ "${{ github.ref_type }}" != tag ]; then
             mkdocs build -f mkdocs.yml -d "$out/manual"
             exit 0
           fi
