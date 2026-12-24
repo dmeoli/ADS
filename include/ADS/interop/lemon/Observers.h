@@ -23,10 +23,14 @@
  *   insertion is told with the strong guarantee of ADS [see `Modification.h`]:
  *   if an observer of ADS throws, those already told receive its erasure, and
  *   the exception reaches abLEMON, which removes the item again (LEMON 1.3
- *   leaves it in the graph). The vector forms of `add()` and `erase()` open a
- *   batch of ADS [see `ADS::batch()`], whose events are coalesced into their
- *   net effect per id. abLEMON calls its observers in an order that its header
- *   does not state, and that we read in the code of the notifier: the oldest
+ *   leaves it in the graph). The vector form of `add()`, which abLEMON calls
+ *   with the two arcs of a new edge of an undirected graph, tells its items
+ *   one by one with the strong guarantee of the whole (an exception at an
+ *   item sends the erasures of the items before it to all the observers),
+ *   and the vector form of `erase()` opens a batch of ADS [see
+ *   `ADS::batch()`], whose events are coalesced into their net effect per
+ *   id. abLEMON calls its observers in an order that its header does not
+ *   state, and that we read in the code of the notifier: the oldest
  *   first on `add()` and `build()`, the newest first on `erase()` and
  *   `clear()`; a tap that reads a map must therefore be constructed after that
  *   map, so that at `add()` the map has grown and at `erase()` the value is
@@ -245,13 +249,30 @@ class LemonTap
     f_sub.emit( inserted( x ) , []( void ) noexcept { } );
   }
 
- /// the insertions of \f$ X \f$, in a batch
+ /// `Inserted` after the insertion of each item of \f$ X \f$, in its
+ /// order, with the strong guarantee of the whole: if an observer throws at
+ /// the item \f$ X_i \f$, those already told of it receive its erasure, all
+ /// receive that of \f$ X_{i-1} , \ldots , X_0 \f$, and the exception goes
+ /// on to abLEMON, which removes the items again (an exception of an
+ /// erasure marks the tap `spoiled()`)
  void add( const std::vector< Item > & X ) override {
   if constexpr( Subject::template listened< Inserted > )
    if( f_sub.template live< Inserted >() ) {
-    auto b = ADS::batch( *this );
-    for( const Item & x : X )
-     add( x );
+    std::size_t i = 0;
+    try {
+     for( ; i < X.size() ; ++i )
+      add( X[ i ] );
+     }
+    catch( ... ) {
+     while( i-- > 0 )
+      try {
+       f_sub.emit( erased( X[ i ] ) );
+       }
+      catch( ... ) {
+       f_spoiled = true;
+       }
+     throw;
+     }
     }
   }
 
