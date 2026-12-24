@@ -345,6 +345,7 @@ ch19  sec19.2.ap-subset-sum sezione 19.2.3, apSubsetSum()
 ch19  sec19.3.bb-tsp     sezione 19.3.1, Figure 19.5 e 19.6
 ch19  sec19.4.greedy-tsp sezione 19.4.1, greedyTsp()
 ch19  sec19.4.local-search sezione 19.4.2, Figura 19.8
+ch19  sec19.4.local-search-doubles sezione 19.4.2, 2-opt su pesi reali
 ch19  sec19.4.bisection  sezione 19.4.1, min-max-greedy
 ch19  sec19.5.fifteen    sezione 19.5, Figura 19.9
 ch19  ex19.1             Esercizio 19.1, partizione
@@ -574,6 +575,7 @@ sketches  parallel-sketch        costruzione parallela per unione
 # the engineered algorithms on strings, beyond the book
 engineered_strings  string-search   filtro SIMD, q-grammi e Two-Way
 engineered_strings  suffix-sorting  SA-IS ingegnerizzato e LCP con Phi
+engineered_strings  suffix-sorting-wide-places  SA-IS, posti a 64 bit nei gruppi legati
 engineered_strings  lce             estensioni comuni: confronto diretto e RMQ a blocchi
 engineered_strings  edit-distance   distanza, LCS e ricerca bit-parallele
 engineered_strings  classic-matching  Boyer-Moore, Horspool, Shift-Or, Z

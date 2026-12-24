@@ -1159,6 +1159,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `sampleBySkips()` and the other samplings that draw reals in (0, 1) take
+  them as the midpoint of one of at most 2^52 equal cells, from the top 52
+  bits of a generator of 64 bits (unchanged on the generators of at most 52
+  bits), so that the samples of a seeded generator of 64 bits differ from
+  before; `twoOpt()` on floating-point weights takes a move only if it lowers
+  the cost by more than 4 epsilon times the sum of its four weights, and its
+  trace holds the cost of each circuit visited, computed again. The
+  introduction of chapter 17 and section 20.9 of the manual say so
 - `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
   `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
   list of the book, in O(n^2); the new `dijkstraList()` keeps the list.
@@ -1859,6 +1867,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- wrong results and hangs on valid input: the suffix array of SA-IS on
+  places of 64 bits beyond 2^32 symbols, whose radix sort of the tied groups
+  kept the places in 32 bits (it now keeps there the index in the group when
+  they do not fit; `detail::saisPackedPlacesUpTo` lowers the bound for the
+  test `engineered_strings.suffix-sorting-wide-places`);
+  `PartitionedEliasFano` of a sequence ending at 2^64 - 1, which wrote past
+  its codes (the range of a block computed as its last value, the universe
+  2^64 given and returned as 0); `InterleavedRankSelect( w , n )`, which
+  counted the 1s of w past n in the line of n; `twoOpt()` on floating-point
+  weights, which could move forever among circuits of equal cost;
+  `uniformOpen()`, which gave 1.0 on a generator of 64 bits, and
+  `sampleBySkips()` the place N with it; `levenshtein( a , b , k )` and
+  `approximateMatches()` with k near `SIZE_MAX`, where k + 1 and k + 64
+  wrapped. Chapters 15, 17, 20 and 22 of the manual say so, and the tests
+  `engineered_succinct.partitioned-elias-fano`,
+  `engineered_succinct.interleaved-rank-select`,
+  `ch19.sec19.4.local-search-doubles`, `pearls_io.ch3.samplers-uniform` and
+  `engineered_strings.edit-distance` check them
 - the visits of `bench/graphs.cpp` start at the least node of the largest
   component, instead of the tail of the first edge, which on the geometric
   graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches

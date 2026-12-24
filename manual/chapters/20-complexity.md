@@ -1261,7 +1261,14 @@ depends only on the four edges that change, a step of the search, which takes
 the best circuit of the neighborhood, costs $O( n^2 )$ ([Algorithm
 20.23](20-complexity.md#alg-20-23)). `twoOptMove( pi , i , j )` applies one
 move, reversing $\pi[ i + 1 .. j ]$, and the costs of the circuits visited go
-to `*trace`, if given.
+to `*trace`, if given. On floating-point weights the change of a move is
+computed from its four edges, never from a running cost of the circuit, and a
+move is taken only if it lowers the cost by more than $\tau = 4 \epsilon$
+times the sum of the four weights in magnitude, a bound on the rounding of
+the change; the true cost then decreases strictly at each step, and the
+search ends as on exact weights, while a test against the running cost may
+cycle among circuits of equal cost whose computed costs drift down by an ulp
+at a time (since 0.2.0).
 
 ![Figure 20.4. A move of `twoOpt()` on eight cities: the edges $( 2 , 3 )$ and $( 5 , 6 )$ of $\pi$ (dashed), which cross, are replaced by $( 2 , 5 )$ and $( 3 , 6 )$ (orange), and the stretch $3 , 4 , 5$ is reversed.](../figures/intractable-twoopt.svg){#fig-20-4}
 

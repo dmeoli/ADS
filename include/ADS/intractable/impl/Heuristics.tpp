@@ -128,11 +128,15 @@ Nodes twoOpt( const std::vector< std::vector< T > > & D , Nodes pi ,
 	  detail::permutation( pi , D.size() ) );
  const auto result = [ & ]( void ) -> Nodes {
   const int n = int( pi.size() );
-  T c = tourCost( D , pi );
   if( trace )
-   trace->push_back( c );
+   trace->push_back( tourCost( D , pi ) );
   for( ; ; ) {
-   T best = c;
+   // the change of a move from its four edges, not from a running cost,
+   // accepted below -tau: tau = 0 on exact types, else 4 epsilon times
+   // the sum of the four edges in magnitude, more than the rounding of
+   // the three operations, so that the true cost decreases and no circuit
+   // comes twice
+   T best = T( 0 );
    int bi = -1 , bj = -1;
    for( int i = 0 ; i < n ; ++i )
     for( int j = i + 2 ; j < n ; ++j ) {
@@ -140,19 +144,24 @@ Nodes twoOpt( const std::vector< std::vector< T > > & D , Nodes pi ,
       continue;  // consecutive
      const int a = pi[ i ] , b = pi[ i + 1 ] , x = pi[ j ] ,
 	       y = pi[ ( j + 1 ) % n ];
-     const T d = c - D[ a ][ b ] - D[ x ][ y ] + D[ a ][ x ] + D[ b ][ y ];
-     if( d < best ) {
-      best = d;
-      bi = i;
-      bj = j;
-      }
+     const T in = D[ a ][ x ] + D[ b ][ y ] , out = D[ a ][ b ] + D[ x ][ y ];
+     const T d = in - out;
+     if( d >= best )
+      continue;
+     if constexpr( std::is_floating_point_v< T > )
+      if( -d <= 4 * std::numeric_limits< T >::epsilon() *
+		    ( std::abs( D[ a ][ x ] ) + std::abs( D[ b ][ y ] ) +
+		      std::abs( D[ a ][ b ] ) + std::abs( D[ x ][ y ] ) ) )
+       continue;  // within the rounding: not surely better
+     best = d;
+     bi = i;
+     bj = j;
      }
    if( bi < 0 )
     return( pi );  // a local optimum
    pi = twoOptMove( pi , bi , bj );
-   c = best;
    if( trace )
-    trace->push_back( c );
+    trace->push_back( tourCost( D , pi ) );
    }
   }();
  ADS_POST( detail::permutation( result , D.size() ) );
