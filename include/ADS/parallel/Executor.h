@@ -30,10 +30,16 @@
  * (`try_lock()` as well, for a worker that skips a busy section):
  * `Sequential` runs one worker, the others as many as they have threads,
  * and `isRunCaller()` tells a worker whether it runs on the thread that
- * called `run()` (see \ref theory_parallel_workers). The channels between
- * the workers, the farm with feedback and the mailbox with the detection of
- * the termination are built on these [see `Channels.h`, `Farm.h` and
- * `Mailbox.h`].
+ * called `run()` (see \ref theory_parallel_workers). Every back-end keeps
+ * the promise of `run()`, oneTBB too, whose tasks do not run at the same
+ * time by themselves [see `TBBExecutor.h`], and at the level 3 of the
+ * contracts each call waits before its body until all \f$ p \f$ have
+ * begun, so that a run whose calls cannot all begin (e.g., on a pool whose
+ * workers are not idle) throws `contract_violation` after
+ * `ADS_RUN_WITNESS_MS` milliseconds instead of waiting forever. The
+ * channels between the workers, the farm with feedback and the mailbox with
+ * the detection of the termination are built on these [see `Channels.h`,
+ * `Farm.h` and `Mailbox.h`].
  *
  * On these the header builds the patterns that the algorithms share, each a
  * function of the executor:
@@ -189,6 +195,13 @@ inline constexpr std::size_t kReduceFan = 64;
 /// the least number of indices of a block of the loops, by default
 inline constexpr std::size_t kGrain = 1024;
 
+/// the most milliseconds that a call of `run( p , f )` waits, at the level
+/// 3 of the contracts, for the other \f$ p - 1 \f$ to begin, before the run
+/// throws `contract_violation` instead of waiting forever (since 0.2.0)
+#ifndef ADS_RUN_WITNESS_MS
+ #define ADS_RUN_WITNESS_MS 10000
+#endif
+
 /// the executors, whose `bulk( n , f )` runs
 /// \f$ f( 0 ) , \ldots , f( n - 1 ) \f$ on their threads and returns when
 /// they have returned, and whose `concurrency()` is the number of their
@@ -315,7 +328,7 @@ class InsideCall
 /// executor (or a `feedbackFarm()` [see `Farm.h`]) which has not returned
 /// yet: asked in the call \f$ f( i ) \f$ of a worker, it tells whether that
 /// worker runs on the caller, e.g., \f$ f( 0 ) \f$ on `ThreadPool`,
-/// `OpenMPExecutor` and `Sequential`, any index or none on `TBBExecutor`,
+/// `OpenMPExecutor`, `TBBExecutor` and `Sequential`,
 /// none on `FastFlowExecutor` with \f$ p > 1 \f$ (see
 /// \ref theory_parallel_workers), so that a worker that pins itself to a
 /// processor can leave the caller as it found it

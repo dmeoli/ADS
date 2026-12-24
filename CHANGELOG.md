@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the witness of the calls of `run()` on every executor, at the level 3 of
+  the contracts: each call waits before its body until all have begun, and
+  after `ADS_RUN_WITNESS_MS` milliseconds (10000 by default) the run makes
+  no more bodies and throws `contract_violation` instead of waiting forever
+  for calls that cannot begin (e.g., on a pool whose workers are not idle);
+  below the level 3 it costs nothing. Section 25.5 of the manual says so,
+  the test `engineered_runtime.run-witness` checks it
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX
@@ -1932,9 +1939,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
   returned), which could wait forever for the workers held by the enclosing
   call, violates the precondition `! runNestedInACallOfThisPool()` and
-  throws `contract_violation` before it takes the mutex of the runs; a run
-  of one call and a run on another pool stay allowed. Section 25.5 of the
-  manual says so, the test `engineered_runtime.worker-run-nested` checks it
+  throws `contract_violation` before it takes the mutex of the runs, at
+  every level of the contracts, `NDEBUG` included, and so does a run of
+  `FastFlowExecutor` nested in a call of one of its runs; a run of one call
+  and a run on another pool stay allowed. Section 25.5 of the manual says
+  so, the test `engineered_runtime.worker-run-nested` checks it under a
+  watchdog at every level
+- `TBBExecutor::run( p , f )` makes `f( 0 )` on the caller and each other
+  call on a thread of the executor, made the first time that too few are
+  idle and kept, instead of a `parallel_for` of oneTBB, which does not run
+  its tasks at the same time: `p` calls that met at a barrier, or
+  `feedbackFarm()`, whose master spins until its workers return results,
+  waited forever when oneTBB had fewer threads free than calls (more calls
+  than the hardware threads less one, another arena or a `global_control`
+  holding them, two runs at once). Two runs at once, or one nested in a call
+  of another, take distinct threads; the jobs of the calls still run in the
+  arena of the executor. Section 25.5 of the manual says so, the test
+  `engineered_runtime.tbb-run-together` checks 2 h calls at a barrier (h the
+  hardware threads), two runs of h at once, and a run and a farm with oneTBB
+  limited to one thread, each under a watchdog
+- `StealingFrontier::run()` calls the new `reset()` first, which sets the
+  counter of the termination back to the workers, clears the stop and
+  publishes again the bounds of the pairs held: a second run of a frontier,
+  e.g., an incremental search seeded again from `leftovers()`, began with
+  the counter at 0 and waited forever, and after a `stop()` it returned at
+  once. The precondition that a worker returns only after a `pop()` that
+  returned nothing is stated. Section 24.11 of the manual says so, the test
+  `engineered_runtime.stealing-frontier-rerun` checks two searches to the
+  end and a stopped one resumed from its leftovers, on every executor
 - CMake builds the benchmarks `succinct` and `compression`, with their
   competitors under the prefix `ADS_BENCH_OPT` and the bit vectors of pasta
   from `ADS_PASTA`, as the makefile does with `OPT` and `PASTA`

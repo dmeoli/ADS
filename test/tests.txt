@@ -2004,6 +2004,8 @@ interop_columnar  sdsl-cereal             archivi di cereal fra ADS e sdsl
 # the runtime of the long-lived workers, beyond the book
 engineered_runtime  worker-run           lavoratori insieme, annidati, eccezioni
 engineered_runtime  worker-run-nested    run annidata nel pool, rifiutata
+engineered_runtime  tbb-run-together     run di oneTBB insieme, oltre i suoi thread
+engineered_runtime  run-witness          testimone delle chiamate di run che non partono
 engineered_runtime  worker-locks         il lock di ogni esecutore, try_lock
 engineered_runtime  run-caller           il lavoratore che gira sul chiamante
 engineered_runtime  fastflow-loops       i due loop di FastFlow, bulk e run
@@ -2023,6 +2025,7 @@ engineered_runtime  mailbox-coalesce-paths cammini minimi con fusioni, più lavo
 engineered_runtime  mailbox-audit        audit a un punto di quiete, stato corrotto
 engineered_runtime  stealing-frontier    ricerca best-first con i furti
 engineered_runtime  stealing-frontier-stop arresto, eccezioni e coppie rimaste
+engineered_runtime  stealing-frontier-rerun più run, ripresa dalle coppie rimaste
 engineered_runtime  stealing-frontier-bound potatura per bound minimo e drain
 engineered_runtime  stealing-frontier-park  inattivi che dormono, fine e stop
 engineered_runtime  owner-of             proprietario di una chiave

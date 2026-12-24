@@ -15,6 +15,9 @@
 /*-------------------------- IMPLEMENTATION --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <chrono>
+#include <condition_variable>
+#include <deque>
 #include <thread>
 
 namespace ADS
@@ -61,6 +64,185 @@ inline void spinPause( unsigned & k ) noexcept
  else
   std::this_thread::yield();
  }
+
+/// the witness that the \f$ p \f$ calls of a `run()` begin together,
+/// checked at the level 3 of the contracts only (below it, `arrive()` is
+/// true and does nothing): each call arrives before its body and waits
+/// until all \f$ p \f$ have arrived, or until `ADS_RUN_WITNESS_MS`
+/// milliseconds have passed since its arrival; the first call whose wait
+/// ends so fails the run, and then no call makes its body, those that
+/// arrive later included, so that a run whose calls cannot all begin
+/// (e.g., \f$ p - 1 \f$ workers of a pool not idle) returns and its
+/// executor throws `contract_violation` by `check()`, instead of waiting
+/// forever for the calls that never begin
+class RunWitness
+{
+ public:
+ /// the witness of \f$ p \f$ calls
+ explicit RunWitness( std::size_t p ) noexcept : f_p( p ) { }
+
+ /// the arrival of a call, before its body; whether the body may run
+ [[nodiscard]] bool arrive( void ) noexcept {
+  if constexpr( ADS_CONTRACTS < 3 )
+   return( true );
+  else {
+   using clock = std::chrono::steady_clock;
+   if( f_in.fetch_add( 1 , std::memory_order_acq_rel ) + 1 == f_p )
+    decide( kGo );
+   const auto end = clock::now() +
+		    std::chrono::milliseconds( ADS_RUN_WITNESS_MS );
+   unsigned k = 0;
+   int s;
+   while( ( s = f_state.load( std::memory_order_acquire ) ) == kWait ) {
+    if( clock::now() >= end ) {
+     decide( kFail );
+     s = f_state.load( std::memory_order_acquire );
+     break;
+     }
+    detail::spinPause( k );
+    }
+   return( s == kGo );
+   }
+  }
+
+ /// true if the calls did not all begin within the wait
+ [[nodiscard]] bool failed( void ) const noexcept {
+  return( f_state.load( std::memory_order_acquire ) == kFail );
+  }
+
+ /// `contract_violation` if the calls did not all begin
+ void check( void ) const {
+  if( failed() )
+   detail::violated( "audit" , "the p calls of run() begin together" ,
+		     "run" , __FILE__ , __LINE__ );
+  }
+
+ private:
+ static constexpr int kWait = 0;  ///< not all arrived yet
+ static constexpr int kGo = 1;    ///< all arrived: the bodies run
+ static constexpr int kFail = 2;  ///< a wait ended first: no body runs
+
+ /// the state s, if none was decided yet
+ void decide( int s ) noexcept {
+  int w = kWait;
+  f_state.compare_exchange_strong( w , s , std::memory_order_acq_rel );
+  }
+
+ std::size_t f_p;                      ///< the calls
+ std::atomic< std::size_t > f_in{ 0 };  ///< the calls arrived
+ std::atomic< int > f_state{ kWait };   ///< kWait, kGo or kFail
+ };
+
+/// threads of an executor kept for the calls of its `run()`, for the
+/// runtimes that do not run the tasks of a job at the same time (oneTBB,
+/// whose `parallel_for` may run all its indices on fewer threads than
+/// they are): `run( p , call )` makes `call( 0 )` on the calling thread and
+/// each of `call( 1 )`, ..., `call( p - 1 )` on a thread of its own, idle
+/// before, made the first time that too few are idle and kept for the next
+/// runs, so that the \f$ p \f$ calls run at the same time whatever the
+/// load of the runtime, and returns when all have returned; two runs at
+/// once, from two threads or one nested in a call of another, take
+/// distinct threads, so that neither waits for the other
+class RunThreads
+{
+ public:
+ RunThreads( void ) = default;
+ /// no copy, since the threads refer to it
+ RunThreads( const RunThreads & ) = delete;
+ /// no copy, since the threads refer to it
+ RunThreads & operator=( const RunThreads & ) = delete;
+
+ /// the threads told to stop, and joined, once idle
+ ~RunThreads() {
+  {
+   std::lock_guard< std::mutex > g( f_lock );
+   f_stop = true;
+   }
+  f_work.notify_all();
+  for( std::thread & t : f_thread )
+   t.join();
+  }
+
+ /// the threads made so far
+ [[nodiscard]] std::size_t threads( void ) const {
+  std::lock_guard< std::mutex > g( f_lock );
+  return( f_thread.size() );
+  }
+
+ /// the calls `call( i )`, \f$ 0 \le i < p \f$, at the same time, the
+ /// first on the calling thread, each other on a thread of its own
+ /// \pre `call` does not throw
+ template< class C >
+ void run( std::size_t p , C & call ) {
+  if( p == 0 )
+   return;
+  std::size_t done = 0;
+  Job job{ []( void * c , std::size_t i ) {
+	     ( *static_cast< C * >( c ) )( i );
+	     } ,
+	   &call , &done , p - 1 };
+  {
+   std::lock_guard< std::mutex > g( f_lock );
+   // the threads first, so that a failure leaves no call queued
+   while( f_idle < f_queue.size() + p - 1 ) {
+    f_thread.emplace_back( [ this ] { loop(); } );
+    ++f_idle;
+    }
+   for( std::size_t i = 1 ; i < p ; ++i )
+    f_queue.push_back( Call{ &job , i } );
+   }
+  for( std::size_t i = 1 ; i < p ; ++i )
+   f_work.notify_one();
+  call( 0 );
+  std::unique_lock< std::mutex > l( f_lock );
+  f_done.wait( l , [ & ] { return( done == job.n ); } );
+  }
+
+ private:
+ /// the calls of a run on the threads: the function, its context, the
+ /// calls returned, counted under the lock, and their number
+ struct Job
+ {
+  void ( *fn )( void * , std::size_t );
+  void * ctx;
+  std::size_t * done;
+  std::size_t n;
+  };
+
+ /// a call of a run queued for a thread
+ struct Call
+ {
+  Job * job;
+  std::size_t i;
+  };
+
+ /// the loop of a thread: a call taken, made, counted, until the stop
+ void loop( void ) {
+  std::unique_lock< std::mutex > l( f_lock );
+  for( ; ; ) {
+   f_work.wait( l , [ this ] { return( f_stop || ! f_queue.empty() ); } );
+   if( f_queue.empty() )
+    return;  // stopped
+   const Call c = f_queue.front();
+   f_queue.pop_front();
+   --f_idle;
+   l.unlock();
+   c.job->fn( c.job->ctx , c.i );
+   l.lock();
+   ++f_idle;
+   if( ++*c.job->done == c.job->n )
+    f_done.notify_all();
+   }
+  }
+
+ mutable std::mutex f_lock;        ///< the queue, the counts, the stop
+ std::condition_variable f_work;   ///< where the idle threads wait
+ std::condition_variable f_done;   ///< where the callers wait
+ std::deque< Call > f_queue;       ///< the calls not yet taken
+ std::vector< std::thread > f_thread;  ///< the threads made
+ std::size_t f_idle = 0;           ///< the threads with no call
+ bool f_stop = false;              ///< set by the destructor
+ };
 
 /// the state of a tile of the scan, on a line of its own: 0 nothing, 1 its
 /// aggregate, 2 its inclusive prefix

@@ -2616,6 +2616,7 @@ class StealingFrontier
  std::size_t steals( void ) const;
  IdlePolicy idlePolicy( void ) const;
  std::size_t parks( void ) const;
+ void reset( void );
  template< class E , class F >
  void run( E & ex , F && f );
  template< class F >
@@ -2938,11 +2939,19 @@ heap as it is, deals its pairs to two heaps, and rebuilds (24.12) on them.
 Note that `drain()` takes the offer back first, if no thief has claimed it,
 and empties both heaps; a queue pruned by its $\beta$ holds no pair
 afterwards. `StealingFrontier::run()` calls the $p$ workers by
-`ex.run( p , f )`. An exception of a worker stops the others, through
-`stop()`, and the first one is thrown again once all the workers have
-returned; afterwards,
+`ex.run( p , f )`, after `reset()`, which sets $C$ back to $p$, clears the
+stop and publishes again the bounds of the pairs held (since 0.2.0; a
+second run began with $C = 0$ before, and waited forever). An
+exception of a worker stops the others, through `stop()`, and the first one
+is thrown again once all the workers have returned; afterwards,
 `leftovers()` hands to a function the pairs left in the queues, which bound
-the optimum of what was not explored.
+the optimum of what was not explored, and an incremental search seeds them
+back by `seed()` and runs the frontier again. A program that calls the
+workers by its own `run()` calls `reset()` first. A worker must return,
+unless it throws, only after a `pop( i )` that returned nothing: one that
+leaves its loop with pairs in its queue (e.g., at a limit of nodes of its
+own) keeps $C > 0$, and the others wait for it forever; a search that ends
+early calls `stop()`.
 
 ## 24.12 An exact priority queue without locks {#sec-24-12}
 
