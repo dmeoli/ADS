@@ -42,15 +42,19 @@
  * strips full of points far in \f$ y \f$: after \f$ 16 n \f$ comparisons
  * the sweep gives up and starts again along \f$ y \f$, and if that fails too
  * the randomized grid of Golin, Raman, Schwarz and Smid solves the problem:
- * the points in a random order (a shuffle by `Xoshiro256` seeded with
- * \f$ n \f$), the \f$ i \f$-th looked for in the 9 cells around its own of
+ * the points in a random order (a shuffle by `Xoshiro256` from a seed
+ * drawn by `instanceSeed()` [see `RandomHashing.h`], or given by the
+ * caller), the \f$ i \f$-th looked for in the 9 cells around its own of
  * a grid of side \f$ \lfloor \delta_i \rfloor + 1 \f$ hashed by the cells,
  * each cell with \f$ O( 1 ) \f$ points of the grid; the grid is built
  * again with the \f$ i \f$ points when \f$ \delta \f$ falls, which happens
  * with probability at most \f$ 2 / i \f$ over the random order, whence
  * \f$ \sum_i ( 1 + i \cdot 2 / i ) = O( n ) \f$ expected time on any
- * input. The time is thus that of the sort plus \f$ O( n ) \f$ when a sweep
- * succeeds, and \f$ O( n ) \f$ expected always beyond the sorts: with the
+ * input chosen without knowing the seed (the seed of the process,
+ * `ADS_SEED` or random, fixes the order of every run, so that a run is
+ * reproduced by giving its seed again). The time is thus that of the
+ * sort plus \f$ O( n ) \f$ when a sweep succeeds, and \f$ O( n ) \f$
+ * expected always beyond the sorts: with the
  * radix sort, below the \f$ \Omega( n \log n ) \f$ of the algebraic
  * decision trees, which the radix sort and the grid escape by reading bytes
  * and by the floor function.
@@ -94,6 +98,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/dictionary/RandomHashing.h"
 #include "ADS/geometry/ConvexHull.h"
 #include "ADS/numeric/RandomGenerators.h"
 #include "ADS/sort/Sort.h"
@@ -213,10 +218,13 @@ closestPair( const std::vector< Point > & P );
 ///     \text{, and } \delta^2
 /// \end{array}}
 /// \f]
+/// The order of the grid is drawn from `seed`, by default one of its own
+/// for each call [see `instanceSeed()`].
 /// \pre \f$ n \ge 2 \f$, \f$ |x| \le 10^9 \f$ and \f$ |y| \le 10^9 \f$
 /// \post the square of the distance of \f$ P[ i ] \f$ and \f$ P[ j ] \f$
 inline std::pair< std::pair< std::size_t , std::size_t > , std::int64_t >
-closestPairSweep( const std::vector< Point > & P );
+closestPairSweep( const std::vector< Point > & P ,
+		  std::uint64_t seed = instanceSeed() );
 
 /// a closest pair, the first of the least distance in the order of the
 /// loops (not always the one of `closestPair()`), by all the pairs;

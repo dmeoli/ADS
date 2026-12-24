@@ -611,6 +611,7 @@ engineered_numeric  csr-matrix-transpose-top trasposta, indici al massimo
 engineered_numeric  sell-matrix       matrici sparse SELL-C-sigma
 engineered_numeric  convex-hull       inviluppo con ottagono e catena monotona
 engineered_numeric  closest-pair-sweep coppia più vicina con la scansione
+engineered_numeric  closest-grid-seed  ordine della griglia da un seme
 
 # the engineered queues and stacks, beyond the book
 engineered_queues  ring-deque              coda doppia su vettore circolare

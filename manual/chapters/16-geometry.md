@@ -540,8 +540,13 @@ on any input.
 
 The grid takes the points in a random order, a shuffle by `shuffleFast()`
 with the generator `Xoshiro256` of [§17.9](17-numeric.md#sec-17-9) seeded
-with $n$; the order is thus the same for all the inputs of $n$ points, and
-it is random only as far as the generator is. Then the grid keeps the points
+by the last argument `seed` of `closestPairSweep()` (since 0.2.0), by
+default one of its own for each call drawn by `instanceSeed()` from the
+seed of the process ([§1.5.4](01-introduction.md#sec-1-5-4)). An input built
+against the order would need that seed, which is random unless the user
+fixes it (by `ADS_SEED` or `setProcessSeed()`, so that a run is
+reproduced); the order is random only as far as the generator is. Then the
+grid keeps the points
 seen so far, $P[ 1 .. i - 1 ]$, in the cells of side
 $s = \lfloor \sqrt{ \delta^2 } \rfloor + 1$, where $\delta$ is their
 least distance and the root is taken in `double`. A cell is the pair of
@@ -570,9 +575,9 @@ randomized grid of [Golin et al. 1995](Z-bibliography.md#ref-golin1995).
 <span id="lem-16-8"></span>**Lemma 16.8.** *`closestGrid()` returns a
 closest pair of $P$, a cell of the grid holds at most 9 of the points of
 the grid, and `closestGrid()` takes $O( n )$
-expected time on any input, the expectation being over the random order
-(which we assume to be uniform) and over the hashing of the cells (which we
-assume to behave as a random function).*
+expected time on any input chosen without knowing the seed, the expectation
+being over the random order (which we assume to be uniform) and over the
+hashing of the cells (which we assume to behave as a random function).*
 
 *Proof.* Let $\delta \ge 1$ be the least distance of the points of the
 grid (the loop stops at $\delta = 0$, and integer points at a positive

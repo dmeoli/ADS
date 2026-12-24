@@ -2026,6 +2026,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rotations, so that a path of $10^6$ nodes (which a seed known to an
   adversary can force) no longer overflows the stack; the tests
   `ods_trees.treap-path-attack` and `ods_trees.treap-list-path` check it
+- the randomized grid of `closestPairSweep()` takes its points in an order
+  drawn from a seed, by default one of its own for each call from the seed
+  of the process (`instanceSeed()`, reproduced under a fixed `ADS_SEED`),
+  or the new last argument `seed`: the order was drawn from n alone, so
+  that an input built against it forced its O(n) expected time to O(n^2);
+  the test `engineered_numeric.closest-grid-seed` checks it
 - `HandleHash` of `Modification.h` builds its hash once instead of at each
   call
 - `ransCompress()` computes the quotient of a state by a frequency exactly:

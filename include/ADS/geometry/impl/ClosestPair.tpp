@@ -162,17 +162,19 @@ sweep( const std::vector< Point > & P , std::vector< std::uint64_t > & K ,
  }
 
 /// the closest pair by the randomized grid of Golin, Raman, Schwarz and
-/// Smid: the points in a random order, each one looked for in the 9
-/// cells around its own of a grid of side at least the least distance of
-/// those before it, the grid built again when that distance falls
+/// Smid: the points in a random order, drawn from `seed`, each one looked
+/// for in the 9 cells around its own of a grid of side at least the least
+/// distance of those before it, the grid built again when that distance
+/// falls
 inline std::pair< std::pair< std::size_t , std::size_t > , std::int64_t >
-closestGrid( const std::vector< Point > & P )
+closestGrid( const std::vector< Point > & P ,
+	     std::uint64_t seed = instanceSeed() )
 {
  using U = std::uint64_t;
  const std::size_t n = P.size();
  std::vector< std::uint32_t > I( n );  // the order, random
  std::iota( I.begin() , I.end() , std::uint32_t( 0 ) );
- shuffleFast( I.begin() , I.end() , Xoshiro256( n ) );
+ shuffleFast( I.begin() , I.end() , Xoshiro256( seed ) );
  ClosestSoFar b;
  b.offer( P , I[ 0 ] , I[ 1 ] );
  // a table of 2^k places, each the last point of a cell, or -1, the cell
@@ -240,7 +242,7 @@ closestGrid( const std::vector< Point > & P )
 }  // end( namespace detail )
 
 inline std::pair< std::pair< std::size_t , std::size_t > , std::int64_t >
-closestPairSweep( const std::vector< Point > & P )
+closestPairSweep( const std::vector< Point > & P , std::uint64_t seed )
 {
  ADS_PRE( ( P.size() >= 2 ) && detail::closestPairInput( P ) );
  using U = std::uint64_t;
@@ -251,7 +253,7 @@ closestPairSweep( const std::vector< Point > & P )
  if( byY )
   r = detail::sweep( P , K , true , 16 * n );
  if( ! r )  // and along y: the grid
-  return( detail::closestGrid( P ) );
+  return( detail::closestGrid( P , seed ) );
  const auto [ best , ka , kb ] = *r;
  // the places of the two keys in P, two different ones if they are equal
  const std::int64_t B = std::int64_t( 1 ) << 31;
