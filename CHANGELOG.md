@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the limits of the widths, checked at every level of the contracts and not
+  only below `NDEBUG`: `ADS_REQUIRE_LIMIT( c , what )`,
+  `checkLimit( n , m , what )` and `narrow< U >( n , what )` of `Contract.h`
+  throw `std::length_error` when a size exceeds the bits in which a structure
+  stores it, and `detail::limitCap` lowers every such limit for the tests;
+  `orderedBits( x )` of `RadixSort.h`, the key of `radixKey()` with -0 as +0,
+  whose order is that of `<`. Section 1.7.1 of the manual describes them,
+  the program `widths` of the tests checks them
 - the witness of the calls of `run()` on every executor, at the level 3 of
   the contracts: each call waits before its body until all have begun, and
   after `ADS_RUN_WITNESS_MS` milliseconds (10000 by default) the run makes
@@ -1222,6 +1230,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the limits of the representations (the texts of at most 2^32 - 2 bytes of
+  the FM-indexes, of the LZ parsers and of the suffix sorts, the keys of at
+  most 2^32 of the perfect hash functions and of the filters, the vertices
+  and the arcs of the graphs in an `int`, the bits of a quotient and of a
+  fingerprint in 64, among others) throw `std::length_error` at every level
+  instead of being preconditions; `MementoFilter` on storage of 32 or 64
+  bits takes by default a fingerprint of at most 64 - l bits, l those of
+  the quotient; `orderKey()` and `learnedSort()` order -0 and +0 as `<`
+  does, i.e., as equal keys
 - `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
   `HashKey( s )` instead of the public constants, an integer as $g( x \oplus
   a , b )$, so that the families of keys that collide whatever the seed
@@ -2021,6 +2038,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- keys and orders that disagreed with `<`: the PGM indexes on floating keys
+  and the parallel sort put -0 after +0; `Trie` and `RadixTree` ordered the
+  bytes above 127 first, as signed `char`s; `TwoLevelDictionary` lost the
+  strings after a repeated anchor; `insertionSortSentinel()` was not stable;
+  `ConcurrentFlatTable` and `SingleWriterFlatTable` stored -0 apart from
+  the zero key
+- shifts and widths: `MementoFilter` on storage of 64 bits shifted by a
+  negative count; the counts of `CountingQuotientFilter` wrapped at 2^64;
+  `freivalds()` and `halfSatisfiable()` took the lowest bit of the
+  generator, constant for some of them, and the majority of the latter
+  could overflow; the stamps of the observer of the spanning forest
+  wrapped; `ConsensusRecSplit` with an overhead too large for its K stored
+  fragments of more than 63 bits; `scaleFrequencies()` took any number of
+  bits, and the files of `MinimalPerfectHash` and `GrafiteFilter` widths
+  that their shifts cannot take
 - `Treap` and `TreapList` insert, remove, split, join, check and free their
   nodes with no recursion on the depth, by a path on a small vector and by
   rotations, so that a path of $10^6$ nodes (which a seed known to an

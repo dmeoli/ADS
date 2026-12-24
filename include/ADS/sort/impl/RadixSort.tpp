@@ -37,6 +37,15 @@ auto radixKey( T x )
   return( U( x ) );
  }
 
+template< RadixKey T >
+auto orderedBits( T x )
+{
+ if constexpr( std::is_floating_point_v< T > )
+  return( radixKey( T( x + T( 0 ) ) ) );  // -0 + 0 = +0, one addition
+ else
+  return( radixKey( x ) );
+ }
+
 namespace detail
 {
 

@@ -7,7 +7,10 @@
  * arrays, the selection, the range minimum queries, the intersections of
  * sorted sets and the union of disjoint sets. Each one is checked against
  * a reference of the standard library on random operations and on the edge
- * cases, at the level 3 of the contracts.
+ * cases, at the level 3 of the contracts. An oracle of the order feeds the
+ * same keys of a hostile alphabet (high bytes, NUL, -0 and +0, the extreme
+ * integers, many duplicates) to every ordered dictionary and index, whose
+ * order must be that of `std::ranges::sort`.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -23,8 +26,13 @@
 #include "RoaringChecks.h"
 
 #include "ADS/dictionary/AdaptiveRadixTree.h"
+#include "ADS/dictionary/PatriciaTrie.h"
+#include "ADS/dictionary/Trie.h"
+#include "ADS/dictionary/TwoLevelDictionary.h"
 #include "ADS/mfset/MFSet.h"
 #include "ADS/mfset/RemUnionFind.h"
+#include "ADS/priority/MinMaxHeap.h"
+#include "ADS/priority/SequenceHeap.h"
 #include "ADS/search/CompressedPGMIndex.h"
 #include "ADS/search/CountLess.h"
 #include "ADS/search/DynamicPGMIndex.h"
@@ -36,8 +44,14 @@
 #include "ADS/set/BoolSet.h"
 #include "ADS/set/RoaringBitmap.h"
 #include "ADS/set/VectorIntersection.h"
+#include "ADS/sort/InsertionSort.h"
+#include "ADS/sort/LearnedSort.h"
 #include "ADS/sort/QuicksortAdversary.h"
 #include "ADS/tree/BTreeMap.h"
+#include "ADS/concurrent/ConcurrentFlatTable.h"
+#include "ADS/concurrent/SingleWriterFlatTable.h"
+#include "ADS/string/FrontCoding.h"
+#include "ADS/string/RearCoding.h"
 
 #include <algorithm>
 #include <bit>
@@ -1568,6 +1582,224 @@ ADS_TEST( "roaring-bitmap-events" )
  }
 
 }  // end( namespace )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ THE ORDER OF THE KEYS ---------------------------*/
+/*--------------------------------------------------------------------------*/
+
+// the cross-structure oracle of the order: the same keys of a hostile
+// alphabet (the bytes NUL, 0x7F, 0x80, 0xC3 and 0xFF among ASCII, many
+// duplicates) into every ordered dictionary of strings, whose order and
+// ranks must be those of std::ranges::sort, i.e., of std::string
+ADS_TEST( "order-oracle-strings" )
+{
+ std::mt19937_64 g( 324 );
+ const char sigma[] = { '\0' , 'a' , 'b' , '\x7F' , '\x80' , '\xC3' ,
+			'\xFF' };
+ auto word = [ & ]( void ) {
+  std::string w( std::size_t( g() % 5 ) , 'a' );
+  for( char & c : w )
+   c = sigma[ g() % std::size( sigma ) ];
+  return( w );
+  };
+ for( int t = 0 ; t < 20 ; ++t ) {
+  std::vector< std::string > S( 1 + g() % 300 );
+  for( auto & w : S )
+   w = word();
+  std::ranges::sort( S );
+  std::vector< std::string > D = S;
+  D.erase( std::unique( D.begin() , D.end() ) , D.end() );
+  // the tries iterate in the order of std::string, and list the keys
+  // with a prefix in it
+  Trie< int > T;
+  RadixTree< int > R;
+  for( const auto & w : S ) {
+   T.insert( w , 1 );
+   R.insert( w , 1 );
+   }
+  std::vector< std::string > KT , KR;
+  for( const auto & [ k , v ] : T )
+   KT.push_back( k );
+  for( const auto & [ k , v ] : R )
+   KR.push_back( k );
+  CHECK( KT == D && KR == D );
+  CHECK( T.keysWithPrefix( "" ) == D && R.keysWithPrefix( "" ) == D );
+  const std::string P( 1 , sigma[ g() % std::size( sigma ) ] );
+  std::vector< std::string > DP;
+  for( const auto & w : D )
+   if( w.starts_with( P ) )
+    DP.push_back( w );
+  CHECK( T.keysWithPrefix( P ) == DP && R.keysWithPrefix( P ) == DP );
+  // the static dictionaries rank every query as std::lower_bound, on the
+  // distinct strings and on the strings with their duplicates
+  const PatriciaTrie Q( D );
+  const auto F = FrontCodedDictionary::bucketed( S , 1 + g() % 4 );
+  const RearCodedDictionary E( S , 1 + g() % 4 );
+  const TwoLevelDictionary W( FrontCodedDictionary::bucketed( S , 1 ) );
+  for( int q = 0 ; q < 50 ; ++q ) {
+   const std::string x = word();
+   const auto rD = std::size_t(
+     std::lower_bound( D.begin() , D.end() , x ) - D.begin() );
+   const auto rS = std::size_t(
+     std::lower_bound( S.begin() , S.end() , x ) - S.begin() );
+   const auto pS = std::size_t(
+     std::partition_point( S.begin() , S.end() ,
+			   [ & ]( const std::string & w ) {
+			    return( ( w < x ) || w.starts_with( x ) );
+			    } ) -
+     S.begin() );
+   CHECK( Q.lexicographicPosition( x ) == rD );
+   CHECK( F.lexicographicPosition( x ) == rS );
+   CHECK( E.lexicographicPosition( x ) == rS );
+   CHECK( W.lexicographicPosition( x ) == rS && W.prefixEnd( x ) == pS );
+   }
+  for( std::size_t i = 0 ; i < S.size() ; ++i )
+   CHECK( F.access( i ) == S[ i ] && W.access( i ) == S[ i ] );
+  }
+ // equal anchors, which the trie of the upper level takes once
+ const std::vector< std::string > A = { "a" , "a" , "a" , "b" , "b" };
+ const TwoLevelDictionary W( FrontCodedDictionary::bucketed( A , 1 ) );
+ CHECK( W.upper().size() == 2 );
+ CHECK( W.lexicographicPosition( "a" ) == 0 &&
+	W.lexicographicPosition( "ab" ) == 3 &&
+	W.lexicographicPosition( "b" ) == 3 && W.prefixEnd( "a" ) == 3 &&
+	W.prefixEnd( "b" ) == 5 && W.prefixEnd( "c" ) == 5 );
+ }
+
+// the oracle on numbers: the keys of the extremes (INT_MIN, 2^64 - 1, the
+// infinities, -0 and +0 together), many duplicates, sorted by std::less,
+// into the PGM indexes and the learned sort, which must agree with the
+// order of <
+ADS_TEST( "order-oracle-numbers" )
+{
+ std::mt19937_64 g( 3241 );
+ constexpr double inf = std::numeric_limits< double >::infinity();
+ const double reals[] = { -inf , -1.5 , -0.0 , 0.0 , 1e-310 , 2.5 , inf };
+ const std::int64_t ints[] = { std::numeric_limits< std::int64_t >::min() ,
+			       -1 , 0 , 1 ,
+			       std::numeric_limits< std::int64_t >::max() };
+ const std::uint64_t words[] = { 0 , 1 , std::uint64_t( 1 ) << 63 ,
+				 ~std::uint64_t( 0 ) };
+ auto pgm = [ & ]< class K >( std::vector< K > A , const auto & alphabet ) {
+  std::ranges::sort( A );
+  const PGMIndex< K , 1 , 1 > P( A );
+  const CompressedPGMIndex< K > C( A );
+  for( const K q : alphabet ) {
+   const auto r = std::size_t(
+     std::lower_bound( A.begin() , A.end() , q ) - A.begin() );
+   CHECK( P.lowerBound( q ) == r && C.lowerBound( q ) == r );
+   }
+  };
+ for( std::size_t n : { std::size_t( 4 ) , std::size_t( 100 ) ,
+			std::size_t( 5000 ) } ) {
+  std::vector< double > R( n );
+  std::vector< std::int64_t > I( n );
+  std::vector< std::uint64_t > U( n );
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   R[ i ] = reals[ g() % std::size( reals ) ];
+   I[ i ] = ints[ g() % std::size( ints ) ];
+   U[ i ] = words[ g() % std::size( words ) ];
+   }
+  pgm( R , reals );
+  pgm( I , ints );
+  pgm( U , words );
+  }
+ // the zeros of D181, which std::is_sorted accepts in any order
+ const PGMIndex< double , 1 , 1 > Z( { 0.0 , -0.0 , 0.0 , -0.0 } );
+ CHECK( Z.lowerBound( -0.0 ) == 0 && Z.lowerBound( 1.0 ) == 4 &&
+	Z.lowerBound( -1.0 ) == 0 );
+ const PGMIndex< double , 1 , 1 > Y( { -1.0 , 0.0 , -0.0 , 1.0 } );
+ CHECK( Y.lowerBound( 0.0 ) == 1 && Y.lowerBound( 0.5 ) == 3 );
+ // the learned sort, on the model (many keys) and off it: sorted by <, the
+ // same bits
+ for( std::size_t n : { std::size_t( 1000 ) , std::size_t( 200000 ) } ) {
+  std::vector< double > A( n );
+  for( std::size_t i = 0 ; i < n ; ++i )
+   A[ i ] = i % 3 ? double( std::int64_t( g() % 2000 ) - 1000 )
+		  : ( g() % 2 ? -0.0 : 0.0 );
+  auto B = A;
+  learnedSort( A );
+  CHECK( std::is_sorted( A.begin() , A.end() ) );
+  auto bits = []( const std::vector< double > & V ) {
+   std::vector< std::uint64_t > W;
+   for( const double x : V )
+    W.push_back( std::bit_cast< std::uint64_t >( x ) );
+   std::ranges::sort( W );
+   return( W );
+   };
+  CHECK( bits( A ) == bits( B ) );
+  }
+ }
+
+// the keys of the queues on pairs with -0 and +0: the first items equal by
+// <, the second decides, as std::less on the pairs (D190)
+ADS_TEST( "order-key-zeros" )
+{
+ using P = std::pair< float , int >;
+ CHECK( detail::orderKey( P( -0.f , 5 ) ) > detail::orderKey( P( 0.f , 1 ) ) );
+ CHECK( detail::orderKey( -0.0 ) == detail::orderKey( 0.0 ) );
+ std::mt19937 g( 190 );
+ std::vector< P > V;
+ for( int i = 0 ; i < 2000 ; ++i )
+  V.emplace_back( g() % 3 == 0 ? ( g() % 2 ? -0.f : 0.f )
+			       : float( int( g() % 7 ) - 3 ) ,
+		  int( g() % 100 ) );
+ auto E = V;
+ std::ranges::sort( E );
+ SequenceHeap< P > S;
+ MinMaxHeap< P > M;
+ for( const P & p : V ) {
+  S.push( p );
+  M.push( p );
+  }
+ for( const P & e : E ) {
+  const P s = S.pop() , m = M.popMin();
+  CHECK( !( s < e ) && !( e < s ) && !( m < e ) && !( e < m ) );
+  }
+ SequenceHeap< P > T;
+ T.push( P( -0.f , 5 ) );
+ T.push( P( 0.f , 1 ) );
+ CHECK( T.top().second == 1 );
+ }
+
+// the sentinel of the insertion sort by a rotation: equal items keep their
+// order (D194)
+ADS_TEST( "insertion-sentinel-stable" )
+{
+ using P = std::pair< int , int >;
+ auto first = []( const P & a , const P & b ) {
+  return( a.first < b.first );
+  };
+ std::vector< P > A = { { 2 , 0 } , { 2 , 1 } , { 1 , 2 } };
+ insertionSortSentinel( A , first );
+ CHECK( A == std::vector< P >( { { 1 , 2 } , { 2 , 0 } , { 2 , 1 } } ) );
+ std::mt19937 g( 194 );
+ for( int t = 0 ; t < 200 ; ++t ) {
+  std::vector< P > B( g() % 40 );
+  for( std::size_t i = 0 ; i < B.size() ; ++i )
+   B[ i ] = P( int( g() % 5 ) , int( i ) );
+  auto C = B;
+  insertionSortSentinel( B , first );
+  std::ranges::stable_sort( C , first );
+  CHECK( B == C );
+  }
+ }
+
+// the flat tables of the threads on the floating point zeros: -0 and +0
+// one key, as by ==
+ADS_TEST( "flat-tables-zeros" )
+{
+ SingleWriterFlatTable< double , int > S;
+ CHECK( S.insert( 0.0 , 1 ) && ! S.insert( -0.0 , 2 ) );
+ CHECK( S.find( -0.0 ) == std::optional< int >( 1 ) && S.size() == 1 );
+ SingleWriterFlatTable< double , int > T;
+ CHECK( T.insert( -0.0 , 3 ) && T.contains( 0.0 ) && T.size() == 1 );
+ ConcurrentFlatTable< double , int > C;
+ CHECK( C.insert( 0.0 , 1 ) && ! C.insert( -0.0 , 2 ) );
+ CHECK( C.find( -0.0 ) == std::optional< int >( 1 ) && C.size() == 1 );
+ ConcurrentFlatTable< float , float > F;
+ CHECK( F.insert( -0.f , 1.f ) && F.contains( 0.f ) && F.size() == 1 );
+ }
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- MAIN ------------------------------------*/

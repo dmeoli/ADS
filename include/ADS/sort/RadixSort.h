@@ -137,6 +137,18 @@ concept RadixKey =
 template< RadixKey T >
 [[nodiscard]] auto radixKey( T x );
 
+/// the key of `radixKey()` in the order of `<`: the same, but \f$ -0 \f$
+/// mapped to \f$ +0 \f$, so that two numbers have the same key exactly when
+/// neither is less than the other (a NaN, which has no place in the order of
+/// `<`, keeps its own key at an end); the key of every structure that maps
+/// its numbers to words and must agree with `std::less` (the indexes and the
+/// learned sort of the floating point numbers, the keys of the queues), at
+/// the cost of one addition for a floating point number (\f$ x + 0 \f$,
+/// which is \f$ +0 \f$ for \f$ x = -0 \f$) and none for an integer (since
+/// 0.2.0)
+template< RadixKey T >
+[[nodiscard]] auto orderedBits( T x );
+
 /// the LSD radix sort of numbers
 ///
 /// In pseudocode (the LSD radix sort of Cormen, Leiserson, Rivest and Stein,

@@ -136,13 +136,13 @@ class CdfModel
  bool f_fit = false;                    ///< whether the model fits
  };
 
-/// the keys of `radixKey()` of a sample of \f$ s \f$ items of \f$ A \f$ at
+/// the keys of `orderedBits()` of a sample of \f$ s \f$ items of \f$ A \f$ at
 /// random places, sorted
 template< SortStore Store , VectorKey T = std::ranges::range_value_t<
 			     std::remove_cvref_t< Store > > >
 auto learnedSample( Store && A , std::size_t s )
 {
- using U = decltype( radixKey( T() ) );
+ using U = decltype( orderedBits( T() ) );
  const std::size_t n = A.size();
  std::vector< U > S( s );
  std::uint64_t r = 0x9E3779B97F4A7C15ull ^ n;
@@ -150,7 +150,7 @@ auto learnedSample( Store && A , std::size_t s )
   r ^= r << 13;
   r ^= r >> 7;
   r ^= r << 17;
-  S[ i ] = radixKey( A[ r % n ] );
+  S[ i ] = orderedBits( A[ r % n ] );
   }
  vectorQuickSort( S );
  return( S );
@@ -159,7 +159,7 @@ auto learnedSample( Store && A , std::size_t s )
 template< SortStore Store , VectorKey T >
 bool learnedSortIf( Store && A )
 {
- using U = decltype( radixKey( T() ) );
+ using U = decltype( orderedBits( T() ) );
  const std::size_t n = A.size();
  if( n < 4 * kLearnedBucket )
   return( false );
@@ -177,7 +177,7 @@ bool learnedSortIf( Store && A )
  const auto id = std::make_unique_for_overwrite< std::uint16_t[] >( n );
  std::vector< std::size_t > start( K + 1 , 0 );
  for( std::size_t i = 0 ; i < n ; ++i ) {
-  const std::size_t b = M( radixKey( a[ i ] ) );
+  const std::size_t b = M( orderedBits( a[ i ] ) );
   id[ i ] = std::uint16_t( b );
   ++start[ b + 1 ];
   }
@@ -213,7 +213,7 @@ bool learnedSortIf( Store && A )
   }
  ADS_AUDIT( sortedPermutation(
    A , before ,
-   []( T x , T y ) { return( radixKey( x ) < radixKey( y ) ); } ) );
+   []( T x , T y ) { return( orderedBits( x ) < orderedBits( y ) ); } ) );
  return( true );
  }
 
@@ -226,7 +226,7 @@ void learnedSort( Store && A )
 {
  if( ! detail::learnedSortIf( A ) )
   sampleSort( A , []( T x , T y ) {  // the total order of the
-   return( radixKey( x ) < radixKey( y ) );
+   return( orderedBits( x ) < orderedBits( y ) );
    } );  // keys, as the model's
  }
 

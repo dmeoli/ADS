@@ -370,8 +370,11 @@ swapping it with $A[ i ]$, whatever the input
 cards, moving one place to the right the items larger than it. Its overload
 on a range $[ \mathit{lo} , \mathit{hi} )$ is the base case of
 all the hybrid sorts of the area, and `insertionSortSentinel()` first moves
-the minimum to $A[ 0 ]$, and its inner loop then needs no test of the left
-end ([Knuth 1998, §5.2.1](Z-bibliography.md#ref-knuth1998v3)).
+the first minimum to $A[ 0 ]$, and its inner loop then needs no test of the
+left end ([Knuth 1998, §5.2.1](Z-bibliography.md#ref-knuth1998v3)); the
+minimum gets there by a rotation of the items before it, not by a swap, which
+would carry $A[ 0 ]$ past its equals, so that the sort stays stable (since
+0.2.0).
 
 In `ADS/sort/SelectionSort.h`, the functions are declared as
 
@@ -1683,12 +1686,14 @@ Odorisio 2025](Z-bibliography.md#ref-ferragina2025)), keeps the splitters of
 samplesort but replaces the search among them by a model of the cumulative
 distribution function (CDF) $F$ of the keys, $F( x )$ the fraction of the keys
 not larger than $x$ ([Algorithm 12.17](12-sort.md#alg-12-17)). It sorts the
-numbers of 32 or 64 bits in their natural order, the total order of IEEE 754
-for the floating point numbers, and gives bit for bit the result of `sort()`. A
-distribution into $k$ buckets is balanced when the bucket of $x$ is $\lfloor k
-F( x ) \rfloor$, and the splitters at the quantiles $i / k$ of a sample
-approximate it within the error of the empirical CDF $F_s$ of the sample, which
-is bounded whatever $F$ is.
+numbers of 32 or 64 bits in the order of `<`, by the keys of `orderedBits()`
+(the NaN at the ends), and gives the result of `sort()` up to the order of
+$-0$ and $+0$, which `<` finds equal and which the two place each in its own
+way (since 0.2.0: by the total order of IEEE 754 before, which no sort of
+`<` need agree with). A distribution into $k$ buckets is balanced when the
+bucket of $x$ is $\lfloor k F( x ) \rfloor$, and the splitters at the quantiles
+$i / k$ of a sample approximate it within the error of the empirical CDF $F_s$
+of the sample, which is bounded whatever $F$ is.
 
 <span id="lem-12-29"></span>**Lemma 12.29.** *(Dvoretzky, Kiefer and
 Wolfowitz, with the constant of Massart) For a sample of $s$ keys drawn

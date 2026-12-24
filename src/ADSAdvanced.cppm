@@ -103,7 +103,9 @@ using ADS::thread_safe_reads_t;
 using ADS::undoable;
 
 // Contract.h
+using ADS::checkLimit;
 using ADS::contract_violation;
+using ADS::narrow;
 
 // Iterators.h
 using ADS::CircularIterator;
@@ -906,6 +908,7 @@ using ADS::RadixKey;
 using ADS::americanFlagSort;
 using ADS::kFlagSmall;
 using ADS::msdRadixSort;
+using ADS::orderedBits;
 using ADS::radixKey;
 using ADS::radixSort;
 
