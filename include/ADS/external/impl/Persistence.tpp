@@ -517,9 +517,11 @@ inline void PersistReader::header( void )
  if( std::memcmp( h.data() , F::magic.data() , 8 ) != 0 )
   fail( "not a file of ADS (its first bytes are not those of one)" );
  const unsigned fv = unsigned( h[ 8 ] ) | ( unsigned( h[ 9 ] ) << 8 );
- if( fv != F::version )
+ if( ( fv < F::oldest ) || ( fv > F::version ) )
   fail( "version " + std::to_string( fv ) + " of the format, this build " +
-	"reads the version " + std::to_string( F::version ) );
+	"reads the versions " + std::to_string( F::oldest ) + " to " +
+	std::to_string( F::version ) );
+ f_format = std::uint16_t( fv );
  const auto o = ByteOrder( h[ 10 ] );
  if( ( o != ByteOrder::little ) && ( o != ByteOrder::big ) )
   fail( "corrupted: the byte order of the header" );

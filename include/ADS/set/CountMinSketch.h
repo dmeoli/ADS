@@ -126,8 +126,12 @@ class CountMinSketch
 
  /// the empty sketch of \f$ d \f$ rows of \f$ w \f$ counters
  /// \pre \f$ w \ge 1 \f$ and \f$ d \ge 1 \f$
+ ///
+ /// The hash is by default `fixed()` [see `FastHash`], the same in every
+ /// process, since two sketches merge only under the same hash.
  CountMinSketch( std::size_t w , std::size_t d ,
-		 CountMinUpdate u = CountMinUpdate::plain , H h = H() );
+		 CountMinUpdate u = CountMinUpdate::plain ,
+		 H h = detail::fixedHash< H >() );
 
  /// the empty sketch whose estimates exceed the frequencies by more than
  /// \f$ \varepsilon N \f$ with probability at most \f$ \delta \f$:
@@ -136,7 +140,8 @@ class CountMinSketch
  /// \pre \f$ \varepsilon > 0 \f$ and \f$ 0 < \delta < 1 \f$
  [[nodiscard]] static CountMinSketch
  forError( double epsilon , double delta ,
-	   CountMinUpdate u = CountMinUpdate::plain , H h = H() );
+	   CountMinUpdate u = CountMinUpdate::plain ,
+	   H h = detail::fixedHash< H >() );
 
  /// \f$ c \f$ occurrences of \f$ x \f$, by `insertHash()` of its hash
  void insert( const T & x , C c = 1 );
@@ -241,7 +246,11 @@ class CountSketch
 
  /// the empty sketch of \f$ d \f$ rows of \f$ w \f$ counters
  /// \pre \f$ w \ge 1 \f$ and \f$ d \ge 1 \f$
- CountSketch( std::size_t w , std::size_t d , H h = H() );
+ ///
+ /// The hash is by default `fixed()` [see `FastHash`], the same in every
+ /// process, since two sketches merge only under the same hash.
+ CountSketch( std::size_t w , std::size_t d ,
+	      H h = detail::fixedHash< H >() );
 
  /// \f$ c \f$ occurrences of \f$ x \f$ (removals if \f$ c < 0 \f$), by
  /// `insertHash()` of its hash

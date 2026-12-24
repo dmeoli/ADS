@@ -101,8 +101,10 @@ class HashedTreap
  using Key = K;    ///< the type of the keys
  using Value = V;  ///< the type of the values
 
- /// the empty treap, the tables of its hash drawn from the seed
- explicit HashedTreap( std::uint64_t seed = 1 ) : f_h( seed ) { }
+ /// the empty treap, the tables of its hash drawn from the seed, by
+ /// default one of its own [see `instanceSeed()`]
+ explicit HashedTreap( std::uint64_t seed = instanceSeed() )
+     : f_h( seed ) { }
 
  /// the value of \f$ k \f$, or nothing, in \f$ O( \log n ) \f$ expected time
  [[nodiscard]] std::optional< V > lookup( const K & k ) const;

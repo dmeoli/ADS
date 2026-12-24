@@ -541,6 +541,8 @@ engineered_combinatorial  book-structures  il libro su strutture std, Boost, ADS
 
 # the engineered hashing, beyond the book
 hashing  fast-hash             funzioni hash per prodotti ripiegati
+hashing  fast-hash-keyed       funzioni hash con chiave, semi per istanza
+hashing  fast-hash-multicollisions multicollisioni senza seme e chiave
 hashing  blocked-bloom         filtro di Bloom a blocchi
 hashing  binary-fuse           filtro binary fuse
 hashing  binary-fuse-32        filtro binary fuse su 32 bit
@@ -2380,6 +2382,8 @@ ods_trees  ods-ex9.3.red-black-remove-figure   ex. 9.3, the cases of the removal
 ods_trees  ods-ex9.10.red-black-join           ex. 9.10 and 9.11, join
 ods_trees  ods-ex9.12.avl-rebalancing          one rebalancing per insertion
 ods_trees  ods-ex9.13.avl                      AVLTree
+ods_trees  treap-path-attack                   path of a known seed, 10^4 deep
+ods_trees  treap-list-path                     TreapList on a path of 10^4
 ods_trees  ods-ex14.1.btree-one-pass           ex. 14.1 and 14.2 on BTree
 
 # the persistence of the static structures, beyond the book [see
@@ -2395,6 +2399,7 @@ engineered_persistence  persistence-learned  PGM-index, anche compresso
 engineered_persistence  persistence-succinct-graphs  k2-tree, BV e Elias-Fano, move structure
 engineered_persistence  persistence-filters  Bloom, cuckoo, ribbon, binary fuse, prefix, Grafite
 engineered_persistence  persistence-filters-version1  Ribbon e binary fuse dei file della versione 1
+engineered_persistence  persistence-hashes-version1  hash delle strutture su stringhe, formato 1
 engineered_persistence  persistence-sketches  gli sketch dei flussi
 engineered_persistence  persistence-perfect-hash  PTHash, PtrHash, RecSplit, Consensus, BBHash, FKS, CHM
 engineered_persistence  persistence-graphs  StaticGraph e CsrMatrix, viste allineate

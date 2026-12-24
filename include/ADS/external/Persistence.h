@@ -24,7 +24,7 @@
  * archives of cereal [see `interop/cereal/Cereal.h`, included by a program
  * that uses them].
  *
- * The format, version 1, is
+ * The format, version 2 (since 0.2.0), is
  * - a header of 128 bytes, little-endian: the magic number
  *   `\x89 ADS \r \n \x1a \n` (which a transfer as text or a truncation to 7
  *   bits breaks), the version of the format (16 bits), the byte order of
@@ -42,6 +42,12 @@
  * - a trailer of 32 bytes, little-endian: the bytes of the payload, the
  *   checksum of the header and of the payload, 8 bytes of 0s, and the magic
  *   number `ADS-END\n`.
+ * The version 1 differs only in the hashes of `FastHash` [see
+ * `FastHash.h`], which it holds as their seed alone, of the published
+ * key, while the version 2 holds the seed and whether the hash is keyed:
+ * a reader takes both, and `format()` tells a structure which of them it
+ * reads.
+ *
  * The payload is in the byte order of the machine that wrote it (or in the
  * one asked of `store()`), and a reader of the other order swaps the bytes
  * of each number; a file mapped on a machine of its order is read in
@@ -229,7 +235,8 @@ struct PersistFormat
 							       'S' ,
 							      '-' , 'E' , 'N' ,
 							      'D' , '\n' };
- static constexpr std::uint16_t version = 1;
+ static constexpr std::uint16_t version = 2;  ///< the one written
+ static constexpr std::uint16_t oldest = 1;   ///< the oldest one read
  static constexpr std::size_t header = 128 , trailer = 32 , name = 100 ,
 			      align = 64;
  };
@@ -370,6 +377,10 @@ class PersistReader
  /// `persistOldestVersion` and its `persistVersion`
  [[nodiscard]] std::uint32_t version( void ) const { return( f_version ); }
 
+ /// the version of the format of the file, between
+ /// `detail::PersistFormat::oldest` and `detail::PersistFormat::version`
+ [[nodiscard]] std::uint16_t format( void ) const { return( f_format ); }
+
 /*--------------------------------------------------------------------------*/
  private:
  friend struct detail::PersistIO;  // which reads the header and trailer
@@ -421,6 +432,7 @@ class PersistReader
  std::uint64_t f_off = 0;                    ///< the bytes read of the file
  std::uint64_t f_end = ~std::uint64_t( 0 );  ///< the end of the payload
  std::uint32_t f_version = 0;  ///< the version of the structure being read
+ std::uint16_t f_format = detail::PersistFormat::version;  ///< of the file
 
  };  // end( class PersistReader )
 

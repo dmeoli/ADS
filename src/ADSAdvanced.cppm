@@ -344,6 +344,7 @@ using ADS::DenseHashMap;
 // dictionary/FastHash.h
 using ADS::DefaultHash;
 using ADS::FastHash;
+using ADS::HashKey;
 using ADS::Product128;
 using ADS::foldedProduct;
 using ADS::hashBytes;
@@ -378,6 +379,10 @@ using ADS::SplitMix64;
 using ADS::TabulationHash;
 using ADS::ZobristTable;
 using ADS::fibonacciPlace;
+using ADS::instanceSeed;
+using ADS::processHashSeed;
+using ADS::processSeed;
+using ADS::setProcessSeed;
 using ADS::splitmix64;
 
 // dictionary/RecSplit.h

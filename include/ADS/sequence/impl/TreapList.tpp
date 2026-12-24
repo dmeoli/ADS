@@ -68,24 +68,41 @@ void TreapList< T >::set( std::size_t i , const T & v )
  }
 
 template< class T >
-void TreapList< T >::add( Ptr & t , std::size_t i , const T & v )
+void TreapList< T >::add( Ptr & root , std::size_t i , const T & v )
 {
- if( ! t ) {
-  t = std::make_unique< Node >( Node{ v , f_g() , 1 , nullptr , nullptr } );
-  return;
+ // down by the sizes to the leaf between the items i - 1 and i, the links
+ // of the path kept, then the new node rotated up: no recursion, so that a
+ // sequence of any shape is served
+ SmallVector< std::pair< Ptr * , bool > , kPath > P;  // the link, left
+ Ptr * t = &root;
+ while( *t ) {
+  Node * u = t->get();
+  const bool left = i <= sz( u->left );
+  P.emplace_back( t , left );
+  if( left )
+   t = &u->left;
+  else {
+   i -= sz( u->left ) + 1;
+   t = &u->right;
+   }
   }
- if( i <= sz( t->left ) ) {
-  add( t->left , i , v );
-  update( t );
-  if( t->left->priority > t->priority )
-   rotateRight( t );
+ *t = std::make_unique< Node >( Node{ v , f_g() , 1 , nullptr , nullptr } );
+ std::size_t j = P.size();
+ for( ; j > 0 ; --j ) {  // up the heap
+  Ptr & p = *P[ j - 1 ].first;
+  if( P[ j - 1 ].second ) {
+   if( p->left->priority <= p->priority )
+    break;
+   rotateRight( p );
+   }
+  else {
+   if( p->right->priority <= p->priority )
+    break;
+   rotateLeft( p );
+   }
   }
- else {
-  add( t->right , i - sz( t->left ) - 1 , v );
-  update( t );
-  if( t->right->priority > t->priority )
-   rotateLeft( t );
-  }
+ for( ; j > 0 ; --j )  // the nodes above, one more each
+  ++( *P[ j - 1 ].first )->s;
  }
 
 template< class T >
@@ -97,28 +114,45 @@ void TreapList< T >::add( std::size_t i , const T & v )
  }
 
 template< class T >
-T TreapList< T >::remove( Ptr & t , std::size_t i )
+T TreapList< T >::remove( Ptr & root , std::size_t i )
 {
- const std::size_t l = sz( t->left );
- if( ( i == l ) && ( ! t->left || ! t->right ) ) {  // one child at most
-  T v = std::move( t->item );
-  t = std::move( t->left ? t->left : t->right );
-  return( v );
-  }
- if( i == l ) {                                   // down, the child of larger
-  if( t->left->priority > t->right->priority ) {  // priority up
-   rotateRight( t );
-   T v = remove( t->right , sz( t->right->left ) );
-   update( t );
-   return( v );
+ // down by the sizes to the node of index i, then the node rotated down
+ // until it has a child at most; the sizes of the path recomputed from
+ // the bottom
+ SmallVector< Ptr * , kPath > P;
+ Ptr * t = &root;
+ for( std::size_t l ; i != ( l = sz( ( *t )->left ) ) ; ) {
+  P.push_back( t );
+  if( i < l )
+   t = &( *t )->left;
+  else {
+   i -= l + 1;
+   t = &( *t )->right;
    }
-  rotateLeft( t );
-  T v = remove( t->left , sz( t->left->left ) );
-  update( t );
-  return( v );
   }
- T v = ( i < l ) ? remove( t->left , i ) : remove( t->right , i - l - 1 );
- update( t );
+ T v = std::move( ( *t )->item );
+ for( ; ; ) {
+  Node * u = t->get();
+  if( ! u->left ) {  // one child at most: away
+   *t = std::move( u->right );
+   break;
+   }
+  if( ! u->right ) {
+   *t = std::move( u->left );
+   break;
+   }
+  P.push_back( t );
+  if( u->left->priority > u->right->priority ) {  // down, the child of
+   rotateRight( *t );                             // larger priority up
+   t = &( *t )->right;
+   }
+  else {
+   rotateLeft( *t );
+   t = &( *t )->left;
+   }
+  }
+ for( std::size_t j = P.size() ; j > 0 ; --j )
+  update( *P[ j - 1 ] );
  return( v );
  }
 
@@ -134,35 +168,62 @@ T TreapList< T >::remove( std::size_t i )
 template< class T >
 auto TreapList< T >::split( Ptr t , std::size_t i ) -> std::pair< Ptr , Ptr >
 {
- if( ! t )
-  return( std::pair< Ptr , Ptr >( nullptr , nullptr ) );
- if( i <= sz( t->left ) ) {
-  auto [ a , b ] = split( std::move( t->left ) , i );
-  t->left = std::move( b );
-  update( t );
-  return( std::pair< Ptr , Ptr >( std::move( a ) , std::move( t ) ) );
+ // down the path of the index i, each node to the first part (with its
+ // left subtree) or to the second (with its right one); the sizes of the
+ // path recomputed from the bottom
+ Ptr a , b;
+ Ptr * la = &a , * lb = &b;  // the free links of the two parts
+ SmallVector< Node * , kPath > P;
+ while( t ) {
+  Node * u = t.get();
+  P.push_back( u );
+  if( i <= sz( u->left ) ) {
+   Ptr n = std::move( u->left );
+   *lb = std::move( t );
+   lb = &u->left;
+   t = std::move( n );
+   }
+  else {
+   i -= sz( u->left ) + 1;
+   Ptr n = std::move( u->right );
+   *la = std::move( t );
+   la = &u->right;
+   t = std::move( n );
+   }
   }
- auto [ a , b ] = split( std::move( t->right ) , i - sz( t->left ) - 1 );
- t->right = std::move( a );
- update( t );
- return( std::pair< Ptr , Ptr >( std::move( t ) , std::move( b ) ) );
+ for( std::size_t j = P.size() ; j > 0 ; --j )
+  P[ j - 1 ]->s = 1 + sz( P[ j - 1 ]->left ) + sz( P[ j - 1 ]->right );
+ return( std::pair< Ptr , Ptr >( std::move( a ) , std::move( b ) ) );
  }
 
 template< class T >
 auto TreapList< T >::join( Ptr a , Ptr b ) -> Ptr
 {
- if( ! a )
-  return( b );
- if( ! b )
-  return( a );
- if( a->priority > b->priority ) {
-  a->right = join( std::move( a->right ) , std::move( b ) );
-  update( a );
-  return( a );
+ // down the right spine of a and the left one of b, the root of higher
+ // priority first; the sizes of the path recomputed from the bottom
+ Ptr r;
+ Ptr * t = &r;
+ SmallVector< Node * , kPath > P;
+ while( a && b ) {
+  if( a->priority > b->priority ) {
+   Ptr n = std::move( a->right );
+   *t = std::move( a );
+   a = std::move( n );
+   P.push_back( t->get() );
+   t = &( *t )->right;
+   }
+  else {
+   Ptr n = std::move( b->left );
+   *t = std::move( b );
+   b = std::move( n );
+   P.push_back( t->get() );
+   t = &( *t )->left;
+   }
   }
- b->left = join( std::move( a ) , std::move( b->left ) );
- update( b );
- return( b );
+ *t = a ? std::move( a ) : std::move( b );
+ for( std::size_t j = P.size() ; j > 0 ; --j )
+  P[ j - 1 ]->s = 1 + sz( P[ j - 1 ]->left ) + sz( P[ j - 1 ]->right );
+ return( r );
  }
 
 template< class T >
@@ -189,13 +250,54 @@ void TreapList< T >::absorb( TreapList & s )
 template< class T >
 bool TreapList< T >::valid( const Ptr & t )
 {
- if( ! t )
-  return( true );
- if( ( t->left && ( t->left->priority > t->priority ) ) ||
-     ( t->right && ( t->right->priority > t->priority ) ) ||
-     ( t->s != 1 + sz( t->left ) + sz( t->right ) ) )
-  return( false );
- return( valid( t->left ) && valid( t->right ) );
+ std::vector< const Node * > S;  // no recursion
+ if( t )
+  S.push_back( t.get() );
+ while( ! S.empty() ) {
+  const Node * u = S.back();
+  S.pop_back();
+  if( ( u->left && ( u->left->priority > u->priority ) ) ||
+      ( u->right && ( u->right->priority > u->priority ) ) ||
+      ( u->s != 1 + sz( u->left ) + sz( u->right ) ) )
+   return( false );
+  if( u->left )
+   S.push_back( u->left.get() );
+  if( u->right )
+   S.push_back( u->right.get() );
+  }
+ return( true );
+ }
+
+template< class T >
+void TreapList< T >::release( Ptr & t )
+{
+ while( t ) {  // by rotations, with no stack
+  if( t->left ) {
+   Ptr l = std::move( t->left );
+   t->left = std::move( l->right );
+   l->right = std::move( t );
+   t = std::move( l );
+   }
+  else
+   t = std::move( t->right );
+  }
+ }
+
+template< class T >
+TreapList< T >::~TreapList()
+{
+ release( f_root );
+ }
+
+template< class T >
+auto TreapList< T >::operator=( TreapList && o ) noexcept -> TreapList &
+{
+ if( this != &o ) {
+  release( f_root );
+  f_root = std::move( o.f_root );
+  f_g = o.f_g;
+  }
+ return( *this );
  }
 
 /*--------------------------------------------------------------------------*/

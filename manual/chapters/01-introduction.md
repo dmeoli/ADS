@@ -874,6 +874,43 @@ In ADS, the random choices come from the generators of
 by the caller, and a run can thus be repeated exactly; the tests fix their
 seeds.
 
+We remark that a bound over the random choices holds only if the input is
+chosen without knowing them: whoever knows the seed of a treap can insert
+its keys in the order of their priorities and make it a path, and whoever
+knows the key of a hash can write keys that all collide (cf.
+[§7.3.6](07-dictionary.md#sec-7-3-6) and [§8.6](08-tree.md#sec-8-6)). Hence,
+since 0.2.0, a structure constructed without a seed takes one of its own,
+`instanceSeed()` of `ADS/dictionary/RandomHashing.h`: the treaps, the skip
+lists and the other structures that draw their shape (`Treap`,
+`FingerTreap`, `HashedTreap`, `JoinTree` on its treaps,
+`RandomizedSearchTree`, `TreapList`, `SkipList`, `IndexedSkipList`,
+`SkipListSequence`). These seeds come from the *seed of the process*,
+`processSeed()`, drawn at random at its first use (from
+`std::random_device`, the clock and an address), and from the number of
+the seeds given before, so that two instances have different seeds and no
+input can be prepared against them. A `FastHash` constructed without a seed
+takes instead `processHashSeed()`, drawn from the seed of the process and
+the same for all the hashes of a process, since two hashes made by default
+must be the same function (a table that hashes a key by `H()( k )` in two
+places finds it only so). A run is repeated exactly by fixing
+the seed of the process, either in the variable `ADS_SEED` of the
+environment (e.g., `ADS_SEED=42 ./program`, a number in decimal or in
+hexadecimal with `0x`) or by `setProcessSeed( s )` before the structures
+are made: the instances made in the same order then have the same seeds,
+and hence the same hashes and shapes, in every run. The benchmarks set it
+to their option `-s` and write it to the standard error, and a structure
+that is given its seed (as the tests do) does not depend on it at all. The
+sketches that merge with one another keep instead the same hash in every
+process (cf. [§7.3.6](07-dictionary.md#sec-7-3-6)).
+
+```cpp
+// declarations of <ADS/dictionary/RandomHashing.h>
+[[nodiscard]] std::uint64_t processSeed( void );
+void setProcessSeed( std::uint64_t s );
+[[nodiscard]] std::uint64_t instanceSeed( void );
+[[nodiscard]] std::uint64_t processHashSeed( void );
+```
+
 ## 1.6 The model of computation {#sec-1-6}
 
 We count the costs in the *word-RAM* with words of $w$ bits ([Hagerup

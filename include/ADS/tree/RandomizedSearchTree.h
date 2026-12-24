@@ -99,8 +99,10 @@ class RandomizedSearchTree
  using Key = K;    ///< the type of the keys
  using Value = V;  ///< the type of the values
 
- /// the empty tree, its random choices drawn from the seed
- explicit RandomizedSearchTree( std::uint64_t seed = 1 ) : f_g( seed ) { }
+ /// the empty tree, its random choices drawn from the seed, by default
+ /// one of its own [see `instanceSeed()`]
+ explicit RandomizedSearchTree( std::uint64_t seed = instanceSeed() )
+     : f_g( seed ) { }
 
  /// the value of \f$ k \f$, or nothing, in \f$ O( \log n ) \f$ expected time
  [[nodiscard]] std::optional< V > lookup( const K & k ) const;

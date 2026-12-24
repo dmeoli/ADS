@@ -951,13 +951,59 @@ brings the first line of that memory into the cache, which the rebuilds of the
 tables use some keys ahead. We remark that a single product does not give the
 full avalanche that the statistical batteries require (one bit of a key flips
 each bit of the hash with probability near $1 / 2$, not exactly $1 / 2$), and
-that the functions are not cryptographic. Whoever knows the seed can make
-collisions, and hence a table that faces adversarial keys must use a seed
-drawn at random. A word is read in the byte order of the machine, so the
-hashes differ between little and big endian machines. We check each path of
-`hashBytes()` against known hashes in the test `hashing.fast-hash`, the same
-with and without Highway, whose kernel of the stripes gives the words of
-the scalar code.
+that the functions are not cryptographic. A word is read in the byte order
+of the machine, so the hashes differ between little and big endian
+machines. We check each path of `hashBytes()` against known hashes in the
+test `hashing.fast-hash`, the same with and without Highway, whose kernel of
+the stripes gives the words of the scalar code.
+
+The constants of the products (the 7 words $c_i$ of the strings up to 256
+bytes and the 32 words of the stripes) form the *key* of the hash, a
+`HashKey` (since 0.2.0). The free functions `hashWord()` and `hashBytes()`
+of three arguments take the *published key*, `HashKey::published()`, the
+digits of $\pi$ of the versions before 0.2.0, with which they give the same
+values as before; a seed alone does not protect them, since the folded
+product of two public words is a constant whatever the seed, and the words
+of a key that cancel those constants make families of strings of any length
+that all hash alike (for instance, the strings of 9 to 16 bytes whose last
+word is $c_1 \oplus n$). A `FastHash` constructed from a seed $s$ is
+instead *keyed*: its key is `HashKey( s )`, the 39 words that SplitMix64
+draws from $s$, and an integer is hashed as $g( x \oplus a , b )$ with $a$
+and $b$ the first two of them, so that no family of colliding keys can be
+written without the seed, at the cost of a few instructions to draw the key
+when the hash is constructed and none per hash. A `FastHash` constructed by
+default takes the seed `processHashSeed()` (cf.
+[§1.5.4](01-introduction.md#sec-1-5-4)), the same for all the hashes of a
+process and different in every process unless `ADS_SEED` fixes it, whose
+key each thread draws once; `FastHash::published( s )` gives the hash of the
+versions before 0.2.0 (that of the free functions), and `FastHash::fixed()`
+the keyed hash of the seed 0, the same in every process. The sketches that
+merge or unite (`BlockedBloomFilter`, `CountMinSketch`, `CountSketch`,
+`UltraLogLog`, `CountingQuotientFilter`, `MinHashSketch`) take `fixed()` by
+default, since two of them combine only under the same hash, and a table
+that faces keys chosen by an adversary keeps the default. The files of the
+filters and of the perfect hash functions hold the seed of their hash and,
+from the version 2 of the format, whether it is keyed; a file of the
+version 1 is read with the published key of its seed, and answers as it
+did ([§23.7](23-external.md#sec-23-7)). The test
+`hashing.fast-hash-multicollisions` builds the families above and checks that they collide under the published
+key, that a `FlatHashTable` of 300 of them then makes all the $\binom{300}{2}$
+comparisons, and that under 100 random keys they all hash differently.
+
+```cpp
+// declarations of <ADS/dictionary/FastHash.h>
+struct HashKey
+{
+ std::uint64_t k[ 7 ];
+ std::uint64_t t[ 32 ];
+ explicit constexpr HashKey( std::uint64_t s );
+ [[nodiscard]] static constexpr HashKey published( void );
+ constexpr bool operator==( const HashKey & ) const = default;
+ };
+[[nodiscard]] std::uint64_t
+hashBytes( const void * p , std::size_t n , std::uint64_t seed ,
+           const HashKey & K );
+```
 
 The guarantees of these functions that do not depend on the quality of the
 hash are the following.
@@ -3603,7 +3649,7 @@ class SkipList
  class const_iterator;
  using Key = K;
  using Value = V;
- explicit SkipList( std::uint64_t seed = 1 );
+ explicit SkipList( std::uint64_t seed = instanceSeed() );
  SkipList( SkipList && other ) noexcept;
  ~SkipList();
  std::optional< V > lookup( const K & k ) const;
@@ -3851,7 +3897,7 @@ class IndexedSkipList
  class const_iterator;
  using Key = K;
  using Value = V;
- explicit IndexedSkipList( std::uint64_t seed = 1 );
+ explicit IndexedSkipList( std::uint64_t seed = instanceSeed() );
  IndexedSkipList( IndexedSkipList && other ) noexcept;
  ~IndexedSkipList();
  std::optional< V > lookup( const K & k ) const;

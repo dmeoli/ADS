@@ -22,7 +22,24 @@
  *   64 bits is cut into 8 bytes and the hash is the XOR of a random word
  *   of a table per byte; it is 3-independent, and Pătrașcu and Thorup
  *   showed that it gives linear probing, cuckoo hashing and the minwise
- *   estimates the bounds of fully random hashing.
+ *   estimates the bounds of fully random hashing;
+ * - the seeds of the randomized structures (since 0.2.0): `processSeed()`,
+ *   a word drawn once per process from `std::random_device`, the clock and
+ *   an address, or read from the variable `ADS_SEED` of the environment
+ *   (a number in decimal, or in hexadecimal after `0x`), or set by
+ *   `setProcessSeed()`; `instanceSeed()`, the default seed of each treap,
+ *   skip list and randomized tree of ADS,
+ *   \f$ \mathrm{splitmix64}( s + c \lfloor 2^{64} / \phi \rfloor ) \f$ of the
+ *   seed \f$ s \f$ of the process and of the number \f$ c \f$ of the calls
+ *   before it; and `processHashSeed()`, the default seed of the hash
+ *   functions [see `FastHash`], one for all of them in a process, so that
+ *   two hashes made by default are the same function. An adversary who does not know the seed of the process
+ *   cannot foresee the hashes, the priorities or the levels of a
+ *   structure, so cannot choose keys that collide or that make a path;
+ *   a run is reproduced by giving the seed that it logged (the programs
+ *   of `bench/` print it) to `ADS_SEED` or to `setProcessSeed()`, the
+ *   instances then made in the same order having the same seeds. A
+ *   structure given an explicit seed has the same shape in every run.
  *
  * The contracts [see `Contract.h`]: \f$ 1 \le b \le 64 \f$ for
  * `fibonacciPlace()`, at least a feature and a value for `ZobristTable`,
@@ -66,9 +83,12 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
+#include <random>
 #include <ranges>
 #include <vector>
 
@@ -146,19 +166,59 @@ class SplitMix64
  std::uint64_t f_s;  ///< the state
  };
 
+/*--------------------------------------------------------------------------*/
+/*------------------------------- THE SEEDS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the seed of the process: the value of the variable `ADS_SEED` of the
+/// environment if it holds a number, a word drawn at random otherwise,
+/// read once at the first call; or the last one given to
+/// `setProcessSeed()`
+[[nodiscard]] std::uint64_t processSeed( void );
+
+/// \f$ s \f$ made the seed of the process, and the count of the calls of
+/// `instanceSeed()` restarted, so that the instances made from now on in
+/// the same order have the seeds of any other run that does the same
+void setProcessSeed( std::uint64_t s );
+
+/// a seed for each call, \f$ \mathrm{splitmix64}( s + c \lfloor 2^{64} /
+/// \phi \rfloor ) \f$ of the seed \f$ s \f$ of the process and of the number
+/// \f$ c \f$ of the calls before it: the default seed of the hash functions
+/// [see `FastHash`] and of the structures that draw their shape (`Treap`,
+/// `SkipList`, `TreapList` and the others), distinct for the instances
+/// made one after another, unknown to whoever does not know the seed of the
+/// process, and the same in every run of the same seed that makes them in
+/// the same order
+[[nodiscard]] std::uint64_t instanceSeed( void );
+
+/// the seed of the hashes of the process, \f$ \mathrm{splitmix64}( s
+/// \oplus c ) \f$ of the seed \f$ s \f$ of the process and of a constant
+/// \f$ c \f$: the default seed of `FastHash`, the same for all the hashes
+/// made by default in a process (as `H()( x )` in two places needs), and
+/// unknown to whoever does not know the seed of the process
+[[nodiscard]] std::uint64_t processHashSeed( void );
+
 namespace detail
 {
 
-/// a seed for each call, \f$ \mathrm{splitmix64}( c ) \f$ of the number
-/// \f$ c \f$ of the calls before it: the default seed of the sequences that
-/// draw their shape [see `TreapList` and `SkipListSequence`], distinct for
-/// the instances made one after another, so that one of them absorbing the
-/// others does not find their priorities or levels repeated, and the same
-/// in every run that makes them in the same order
-inline std::uint64_t instanceSeed( void )
+/// the seed of the process and the count of the calls of `instanceSeed()`
+struct SeedState
 {
- static std::atomic< std::uint64_t > c{ 0 };
- return( splitmix64( c.fetch_add( 1 , std::memory_order_relaxed ) ) );
+ std::atomic< std::uint64_t > seed;   ///< the seed of the process
+ std::atomic< std::uint64_t > count;  ///< the calls of instanceSeed()
+ };
+
+/// the seed of the process at its first use: `ADS_SEED`, or random
+[[nodiscard]] std::uint64_t drawProcessSeed( void );
+
+/// the state of the seeds, made at the first use
+[[nodiscard]] SeedState & seedState( void );
+
+/// `ADS::instanceSeed()`, under the name of the structures that have
+/// used it from the start
+[[nodiscard]] inline std::uint64_t instanceSeed( void )
+{
+ return( ADS::instanceSeed() );
  }
 
 }  // end( namespace detail )

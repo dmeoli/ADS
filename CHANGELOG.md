@@ -16,6 +16,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for calls that cannot begin (e.g., on a pool whose workers are not idle);
   below the level 3 it costs nothing. Section 25.5 of the manual says so,
   the test `engineered_runtime.run-witness` checks it
+- the seeds of the randomized structures, in `RandomHashing.h`:
+  `processSeed()`, the seed of the process, read from the variable `ADS_SEED`
+  of the environment or drawn at random at its first use,
+  `setProcessSeed( s )`, which fixes it, `instanceSeed()`, a distinct seed
+  for each call drawn from it, which is the default seed of the treaps and
+  the skip lists, and `processHashSeed()`, the default seed of `FastHash`
+  (see Changed); the benchmarks set the
+  seed of the process to their option `-s` and write it to the standard
+  error. Section 1.5.4 of the manual describes them, the test
+  `hashing.fast-hash-keyed` checks them
+- `HashKey`, the 39 words of the products of `hashBytes()`, drawn from a seed
+  by SplitMix64 or `HashKey::published()`, the constants of before; the
+  overload `hashBytes( p , n , seed , key )`; `FastHash( s )`,
+  `FastHash::published( s )`, `FastHash::fixed()`, `seed()`, `isPublished()`
+  and `operator==`; `PersistReader::format()`, the version of the format of
+  the file that is read. Sections 7.3.6 and 23.7 of the manual describe them
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX
@@ -1191,6 +1207,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
+  `HashKey( s )` instead of the public constants, an integer as $g( x \oplus
+  a , b )$, so that the families of keys that collide whatever the seed
+  under the public constants (e.g., the strings of 9 to 16 bytes that end
+  with $c_1 \oplus n$, the analogous ones of every length) collide no more;
+  constructed by default it takes the seed `processHashSeed()`, the same
+  for all the hashes of a process (so that two hashes made by default are
+  the same function) and different in every process unless `ADS_SEED`
+  fixes it. Hence its hash values change,
+  and differ from a run to the next; `FastHash::published( s )` gives those
+  of before, as the free `hashWord()` and `hashBytes()` still do. The
+  sketches that merge or unite (`BlockedBloomFilter`, `CountMinSketch`,
+  `CountSketch`, `UltraLogLog`, `CountingQuotientFilter`, `MinHashSketch`)
+  take `FastHash::fixed()` by default, the same in every process. The cost
+  per hash is that of before. Section 7.3.6 of the manual says so,
+  the test `hashing.fast-hash-multicollisions` checks it
+- the default seed of `Treap` (and `fromSorted()`), `FingerTreap`,
+  `HashedTreap`, `JoinTree`, `RandomizedSearchTree`, `SkipList` and
+  `IndexedSkipList` is `instanceSeed()` instead of 1, so that no order of
+  insertion known in advance makes them a path; a seed given explicitly
+  gives the shapes of before. Sections 1.5.4, 7 and 8 of the manual say so
+- the format of the files of `Persistence.h` is at version 2: a `FastHash`
+  writes whether it is keyed besides its seed. The files of version 1 are
+  still read, a `FastHash` of them being the published hash of its seed, so
+  that the filters and the perfect hash functions stored before answer as
+  they did; section 23.7 of the manual says so, the test
+  `engineered_persistence.persistence-hashes-version1` checks it
 - `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
   `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
   list of the book, in O(n^2); the new `dijkstraList()` keeps the list.
@@ -1916,6 +1959,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `Treap` and `TreapList` insert, remove, split, join, check and free their
+  nodes with no recursion on the depth, by a path on a small vector and by
+  rotations, so that a path of $10^6$ nodes (which a seed known to an
+  adversary can force) no longer overflows the stack; the tests
+  `ods_trees.treap-path-attack` and `ods_trees.treap-list-path` check it
+- `HandleHash` of `Modification.h` builds its hash once instead of at each
+  call
 - the visits of `bench/graphs.cpp` start at the least node of the largest
   component, instead of the tail of the first edge, which on the geometric
   graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches

@@ -50,29 +50,47 @@ void Treap< K , V >::rotateLeft( Ptr & t )
  }
 
 template< std::totally_ordered K , class V >
-bool Treap< K , V >::insert( Ptr & t , const K & k , const V & v )
+bool Treap< K , V >::insert( Ptr & root , const K & k , const V & v )
 {
- if( ! t ) {
-  t = std::make_unique< Node >( Node{ k , v , f_g() , 1 , nullptr ,
-				      nullptr } );
-  return( true );
+ // down to the place of k, the links of the path kept, then the new node
+ // rotated up while its priority beats its parent's: no recursion, so that
+ // a treap of any shape is served
+ SmallVector< Ptr * , kPath > P;
+ Ptr * t = &root;
+ while( *t ) {
+  Node * u = t->get();
+  if( k < u->key ) {
+   P.push_back( t );
+   t = &u->left;
+   }
+  else if( u->key < k ) {
+   P.push_back( t );
+   t = &u->right;
+   }
+  else {
+   u->value = v;
+   return( false );
+   }
   }
- if( k < t->key ) {
-  const bool fresh = insert( t->left , k , v );
-  update( t );
-  if( t->left->priority > t->priority )
-   rotateRight( t );  // up the heap
-  return( fresh );
+ *t =
+   std::make_unique< Node >( Node{ k , v , f_g() , 1 , nullptr , nullptr } );
+ std::size_t i = P.size();
+ for( ; i > 0 ; --i ) {  // up the heap
+  Ptr & p = *P[ i - 1 ];
+  if( k < p->key ) {
+   if( p->left->priority <= p->priority )
+    break;
+   rotateRight( p );
+   }
+  else {
+   if( p->right->priority <= p->priority )
+    break;
+   rotateLeft( p );
+   }
   }
- if( t->key < k ) {
-  const bool fresh = insert( t->right , k , v );
-  update( t );
-  if( t->right->priority > t->priority )
-   rotateLeft( t );
-  return( fresh );
-  }
- t->value = v;
- return( false );
+ for( ; i > 0 ; --i )  // the nodes above, one more each
+  ++( *P[ i - 1 ] )->s;
+ return( true );
  }
 
 template< std::totally_ordered K , class V >
@@ -85,39 +103,42 @@ void Treap< K , V >::insert( const K & k , const V & v )
  }
 
 template< std::totally_ordered K , class V >
-bool Treap< K , V >::remove( Ptr & t , const K & k )
+bool Treap< K , V >::remove( Ptr & root , const K & k )
 {
- if( ! t )
+ // down to the node of k, then the node rotated down, the child of higher
+ // priority up, until it has a child at most; the sizes of the path
+ // recomputed from the bottom
+ SmallVector< Ptr * , kPath > P;
+ Ptr * t = &root;
+ while( *t && ( k < ( *t )->key || ( *t )->key < k ) ) {
+  P.push_back( t );
+  t = k < ( *t )->key ? &( *t )->left : &( *t )->right;
+  }
+ if( ! *t )
   return( false );
- if( k < t->key ) {
-  const bool gone = remove( t->left , k );
-  update( t );
-  return( gone );
+ for( ; ; ) {
+  Node * u = t->get();
+  if( ! u->left ) {  // a leaf, or one child: away
+   *t = std::move( u->right );
+   break;
+   }
+  if( ! u->right ) {
+   *t = std::move( u->left );
+   break;
+   }
+  P.push_back( t );
+  if( u->left->priority > u->right->priority ) {  // down, the child of
+   rotateRight( *t );                             // higher priority up
+   t = &( *t )->right;
+   }
+  else {
+   rotateLeft( *t );
+   t = &( *t )->left;
+   }
   }
- if( t->key < k ) {
-  const bool gone = remove( t->right , k );
-  update( t );
-  return( gone );
-  }
- if( ! t->left ) {  // a leaf, or one child: away
-  t = std::move( t->right );
-  return( true );
-  }
- if( ! t->right ) {
-  t = std::move( t->left );
-  return( true );
-  }
- bool gone;
- if( t->left->priority > t->right->priority ) {  // down, the child of
-  rotateRight( t );                              // higher priority up
-  gone = remove( t->right , k );
-  }
- else {
-  rotateLeft( t );
-  gone = remove( t->left , k );
-  }
- update( t );
- return( gone );
+ for( std::size_t i = P.size() ; i > 0 ; --i )
+  update( *P[ i - 1 ] );
+ return( true );
  }
 
 template< std::totally_ordered K , class V >
@@ -127,6 +148,39 @@ void Treap< K , V >::remove( const K & k )
   --f_size;
  ADS_POST( ! contains( k ) );
  ADS_INVARIANT( valid( f_root , nullptr , nullptr ) );
+ }
+
+template< std::totally_ordered K , class V >
+void Treap< K , V >::release( Ptr & t )
+{
+ while( t ) {  // by rotations, with no stack
+  if( t->left ) {
+   Ptr l = std::move( t->left );
+   t->left = std::move( l->right );
+   l->right = std::move( t );
+   t = std::move( l );
+   }
+  else
+   t = std::move( t->right );
+  }
+ }
+
+template< std::totally_ordered K , class V >
+Treap< K , V >::~Treap()
+{
+ release( f_root );
+ }
+
+template< std::totally_ordered K , class V >
+auto Treap< K , V >::operator=( Treap && o ) noexcept -> Treap &
+{
+ if( this != &o ) {
+  release( f_root );
+  f_root = std::move( o.f_root );
+  f_size = std::exchange( o.f_size , 0 );
+  f_g = o.f_g;
+  }
+ return( *this );
  }
 
 template< std::totally_ordered K , class V >
@@ -144,7 +198,20 @@ std::size_t Treap< K , V >::size( void ) const
 template< std::totally_ordered K , class V >
 int Treap< K , V >::height( const Ptr & t )
 {
- return( t ? 1 + std::max( height( t->left ) , height( t->right ) ) : -1 );
+ int h = -1;
+ std::vector< std::pair< const Node * , int > > S;  // no recursion
+ if( t )
+  S.emplace_back( t.get() , 0 );
+ while( ! S.empty() ) {
+  const auto [ u , d ] = S.back();
+  S.pop_back();
+  h = std::max( h , d );
+  if( u->left )
+   S.emplace_back( u->left.get() , d + 1 );
+  if( u->right )
+   S.emplace_back( u->right.get() , d + 1 );
+  }
+ return( h );
  }
 
 template< std::totally_ordered K , class V >
@@ -164,25 +231,48 @@ template< std::totally_ordered K , class V >
 template< class F >
 void Treap< K , V >::visit( const Ptr & t , F & f )
 {
- if( ! t )
-  return;
- visit( t->left , f );
- f( t->key , t->value );
- visit( t->right , f );
+ std::vector< const Node * > S;  // the in-order visit, with no recursion
+ for( const Node * u = t.get() ; u || ! S.empty() ; ) {
+  if( u ) {
+   S.push_back( u );
+   u = u->left.get();
+   }
+  else {
+   u = S.back();
+   S.pop_back();
+   f( u->key , u->value );
+   u = u->right.get();
+   }
+  }
  }
 
 template< std::totally_ordered K , class V >
 bool Treap< K , V >::valid( const Ptr & t , const K * lo , const K * hi )
 {
- if( ! t )
-  return( true );
- if( ( lo && ! ( *lo < t->key ) ) || ( hi && ! ( t->key < *hi ) ) )
-  return( false );
- if( ( t->left && ( t->left->priority > t->priority ) ) ||
-     ( t->right && ( t->right->priority > t->priority ) ) ||
-     ( t->s != 1 + sz( t->left ) + sz( t->right ) ) )
-  return( false );
- return( valid( t->left , lo , &t->key ) && valid( t->right , &t->key , hi ) );
+ struct Item
+ {
+  const Node * u;
+  const K * lo , * hi;
+  };
+ std::vector< Item > S;  // no recursion
+ if( t )
+  S.push_back( Item{ t.get() , lo , hi } );
+ while( ! S.empty() ) {
+  const Item e = S.back();
+  S.pop_back();
+  const Node * u = e.u;
+  if( ( e.lo && ! ( *e.lo < u->key ) ) || ( e.hi && ! ( u->key < *e.hi ) ) )
+   return( false );
+  if( ( u->left && ( u->left->priority > u->priority ) ) ||
+      ( u->right && ( u->right->priority > u->priority ) ) ||
+      ( u->s != 1 + sz( u->left ) + sz( u->right ) ) )
+   return( false );
+  if( u->left )
+   S.push_back( Item{ u->left.get() , e.lo , &u->key } );
+  if( u->right )
+   S.push_back( Item{ u->right.get() , &u->key , e.hi } );
+  }
+ return( true );
  }
 
 template< std::totally_ordered K , class V >
@@ -301,6 +391,7 @@ struct TreapNodes
   return( t.f_root.release() );
   }
  static void put( T & t , Node * r ) {
+  T::release( t.f_root );
   t.f_root.reset( r );
   t.f_size = size( r );
   }
