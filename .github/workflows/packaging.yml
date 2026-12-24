@@ -13,7 +13,12 @@
 # extracted by docs/guideblocks.py, on a program that uses the package; the   #
 # jobs source, fetch, conan and xmake do the same for the channels that need  #
 # no recipe of the commit (the sources, FetchContent, CPM.cmake) or that      #
-# take the tarball of the release from their recipe (Conan, xmake).           #
+# take the tarball of the release from their recipe (Conan, xmake). The jobs  #
+# conda, debian, spack, nix and wrapdb run the commands of channels that do   #
+# not serve ADS yet, with the package of the commit where the command looks   #
+# for it: a local channel of conda, a local repository of apt in place of the #
+# PPA, a repository of Spack before the builtin one, the flake of the         #
+# checkout, the wrap of the repository in place of that of WrapDB.            #
 ###############################################################################
 
 name: Packaging
@@ -233,29 +238,188 @@ jobs:
           bazel run //:prog \
                 --registry="file://$reg" --registry=https://bcr.bazel.build
 
+  # the commands of the guide for Meson: meson wrap install puts the wrap of
+  # WrapDB in subprojects, or, while WrapDB has no ads, the wrap of the
+  # repository on the tarball of this commit, by a meson in front of that of
+  # pip that does it in place of the download
   wrapdb:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # the meson.build of the guide on the wrap, put where meson wrap
-      # install would put it, on the tarball of this commit
-      - name: the project of the guide, on the tarball of this commit
+      - name: the wrap of the repository, on the tarball of this commit
         run: |
           pip install meson ninja
+          wrap="$RUNNER_TEMP/wrap"
+          mkdir -p "$wrap/subprojects/packagecache"
+          git archive --format=tar --prefix=ADS-0.1.0/ HEAD |
+            gzip -n > "$wrap/subprojects/packagecache/ADS-0.1.0.tar.gz"
+          sha=$(sha256sum < "$wrap/subprojects/packagecache/ADS-0.1.0.tar.gz" |
+                cut -d' ' -f1)
+          cp -R packaging/wrapdb/subprojects "$wrap/"
+          sed -i "s|^source_hash = .*|source_hash = $sha|" \
+              "$wrap/subprojects/ads.wrap"
+          mkdir -p "$RUNNER_TEMP/shim"
+          cat > "$RUNNER_TEMP/shim/meson" <<EOF
+          #!/bin/sh
+          if [ "\$*" = "wrap install ads" ] &&
+             ! "$(command -v meson)" wrap info ads > /dev/null 2>&1; then
+            mkdir -p subprojects && cp -R "$wrap/subprojects/." subprojects/
+            exit
+          fi
+          exec "$(command -v meson)" "\$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/shim/meson"
+      - name: the commands of the guide
+        run: |
           use="$RUNNER_TEMP/use"
           python3 docs/guideblocks.py manual/guide/installing.md "$use" meson
-          mkdir -p "$use/subprojects/packagecache"
-          git archive --format=tar --prefix=ADS-0.1.0/ HEAD |
-            gzip -n > "$use/subprojects/packagecache/ADS-0.1.0.tar.gz"
-          sha=$(sha256sum < "$use/subprojects/packagecache/ADS-0.1.0.tar.gz" |
-                cut -d' ' -f1)
-          cp -R packaging/wrapdb/subprojects "$use/"
-          sed -i "s|^source_hash = .*|source_hash = $sha|" \
-              "$use/subprojects/ads.wrap"
           cp packaging/test/main.cpp "$use/"
           cd "$use"
-          meson setup build
-          meson compile -C build
+          PATH="$RUNNER_TEMP/shim:$PATH" bash -eux guide.sh
+          ./build/prog
+
+  # the commands of the guide for conda-forge, with the package that
+  # rattler-build makes from the recipe on the tarball of this commit in a
+  # local channel, which the conda install of the guide takes while
+  # conda-forge has no cpp-ads
+  conda:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      CONDA_ALWAYS_YES: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          activate-environment: use
+      - name: the recipe, by rattler-build, in a local channel
+        run: |
+          tgz="$RUNNER_TEMP/ADS-0.1.0.tar.gz"
+          git archive --format=tar --prefix=ADS-0.1.0/ HEAD | gzip -n > "$tgz"
+          sha=$(sha256sum < "$tgz" | cut -d' ' -f1)
+          mkdir -p "$RUNNER_TEMP/recipe"
+          sed -e "s|^  url: .*|  url: file://$tgz|" \
+              -e "s|^  sha256: .*|  sha256: $sha|" \
+              packaging/conda/recipe/recipe.yaml \
+              > "$RUNNER_TEMP/recipe/recipe.yaml"
+          conda install -c conda-forge rattler-build
+          rattler-build build -r "$RUNNER_TEMP/recipe" -c conda-forge \
+                        --output-dir "$RUNNER_TEMP/channel"
+          conda config --add channels "file://$RUNNER_TEMP/channel"
+      - name: the commands of the guide
+        run: |
+          use="$RUNNER_TEMP/use"
+          python3 docs/guideblocks.py manual/guide/installing.md "$use" \
+                  conda use build
+          cp packaging/test/main.cpp "$use/"
+          cd "$use"
+          bash -eux guide.sh
+          ./build/prog
+          conda list --show-channel-urls cpp-ads
+
+  # the commands of the guide for Ubuntu, on the libads-dev that deb.sh
+  # builds from the tarball of this commit (its tests are run by the job
+  # tests of ci.yml), in a local repository of apt, which the
+  # add-apt-repository of the guide adds in place of the PPA
+  debian:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: libads-dev by deb.sh, in a local repository of apt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends debhelper \
+               dpkg-dev cmake g++
+          git archive --format=tar --prefix=ADS-0.1.0/ HEAD |
+            gzip -n > "$RUNNER_TEMP/ADS-0.1.0.tar.gz"
+          repo="$RUNNER_TEMP/repo"
+          mkdir -p "$repo"
+          deb="$GITHUB_WORKSPACE/packaging/deb.sh"
+          (cd "$RUNNER_TEMP" &&
+           DEB_BUILD_OPTIONS=nocheck bash "$deb" ADS-0.1.0.tar.gz binary &&
+           cp build-deb/*.deb "$repo/")
+          (cd "$repo" && dpkg-scanpackages . /dev/null > Packages)
+          chmod -R a+rX "$RUNNER_TEMP"
+          sudo tee /usr/local/sbin/add-apt-repository > /dev/null <<EOF
+          #!/bin/sh
+          echo "deb [trusted=yes] file:$repo ./" \
+               > /etc/apt/sources.list.d/ads.list
+          apt-get update
+          EOF
+          sudo chmod +x /usr/local/sbin/add-apt-repository
+      - name: the commands of the guide, and the test project
+        run: |
+          use="$RUNNER_TEMP/use"
+          python3 docs/guideblocks.py manual/guide/installing.md "$use" \
+                  debian use build
+          cp packaging/test/main.cpp "$use/"
+          (cd "$use" && { yes || true; } | bash -eux guide.sh && ./build/prog)
+          cmake -S packaging/test -B build-use
+          cmake --build build-use
+          ctest --test-dir build-use --output-on-failure
+
+  # the commands of the guide for Spack, with the recipe of the repository
+  # on the tarball of this commit, in a repository of Spack added before the
+  # builtin one; the spack load of the guide holds in its own block, and
+  # hence the build of the program is given the prefix of the package
+  spack:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: spack-bash {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: spack/setup-spack@v2
+      - name: the recipe, in a repository of Spack before the builtin one
+        run: |
+          tgz="$RUNNER_TEMP/ADS-0.1.0.tar.gz"
+          git archive --format=tar --prefix=ADS-0.1.0/ HEAD | gzip -n > "$tgz"
+          sha=$(sha256sum < "$tgz" | cut -d' ' -f1)
+          spack compiler find
+          spack external find cmake gmake
+          spack repo create "$RUNNER_TEMP/adsrepo" adslocal
+          r=$(dirname "$(find "$RUNNER_TEMP/adsrepo" -name repo.yaml)")
+          mkdir -p "$r/packages"
+          cp -R packaging/spack/packages/ads "$r/packages/"
+          sed -i -e "s|^    url = .*|    url = \"file://$tgz\"|" \
+                 -e "s|sha256=\"[0-9a-f]*\"|sha256=\"$sha\"|" \
+                 "$r/packages/ads/package.py"
+          spack repo add "$r"
+          spack info ads | grep -q "file://$tgz"
+      - name: the commands of the guide
+        run: |
+          g=docs/guideblocks.py
+          python3 $g manual/guide/installing.md "$RUNNER_TEMP/spack" spack
+          env="$(spack location -r)/share/spack/setup-env.sh"
+          (cd "$RUNNER_TEMP/spack" &&
+           bash -c ". '$env' && set -eux && . ./guide.sh")
+          use="$RUNNER_TEMP/use"
+          python3 $g manual/guide/installing.md "$use" use build
+          cp packaging/test/main.cpp "$use/"
+          cd "$use"
+          CMAKE_PREFIX_PATH="$(spack location -i ads)" bash -eux guide.sh
+          ./build/prog
+
+  # the command of the guide for Nix, on the flake of this commit in place
+  # of that of GitHub, whose package also builds and runs the tests
+  nix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: the commands of the guide
+        run: |
+          use="$RUNNER_TEMP/use"
+          python3 docs/guideblocks.py manual/guide/installing.md "$use" \
+                  nix use build
+          sed -i "s|github:dmeoli/ADS|path:$GITHUB_WORKSPACE|" "$use/guide.sh"
+          cp packaging/test/main.cpp "$use/"
+          cd "$use"
+          CMAKE_PREFIX_PATH="$HOME/.nix-profile" bash -eux guide.sh
           ./build/prog
 
   # the commands of the guide that take ADS from its sources: the clone of
