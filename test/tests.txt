@@ -544,6 +544,7 @@ engineered_combinatorial  book-structures  il libro su strutture std, Boost, ADS
 hashing  fast-hash             funzioni hash per prodotti ripiegati
 hashing  fast-hash-keyed       funzioni hash con chiave, semi per istanza
 hashing  fast-hash-multicollisions multicollisioni senza seme e chiave
+hashing  fast-hash-quality     avalanche e celle uniformi su chiavi strutturate
 hashing  blocked-bloom         filtro di Bloom a blocchi
 hashing  binary-fuse           filtro binary fuse
 hashing  binary-fuse-32        filtro binary fuse su 32 bit
