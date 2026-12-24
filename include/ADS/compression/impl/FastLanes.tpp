@@ -258,6 +258,52 @@ void decodeDelta( std::span< const std::uint8_t > in , std::size_t & at ,
  at += 1 + L * sizeof( T ) + 128 * std::size_t( b );
  }
 
+/// the n values of the code, a vector at a time: the vector from the
+/// value a decoded at to( a ), room for kVector values, and then put( a ,
+/// m ), m its values, kVector but for the last vector
+template< FastLanesWord T , class To , class Put >
+void decodeVectors( std::span< const std::uint8_t > code , std::size_t n ,
+		    FastLanesScheme s , To to , Put put )
+{
+ std::size_t at = 0;
+ for( std::size_t a = 0 ; a < n ; a += kVector ) {
+  T * const v = to( a );
+  if( s == FastLanesScheme::FOR ) {
+   ADS_REQUIRE_INPUT( at < code.size() , "a vector of FastLanes FOR" );
+   const unsigned b = code[ at ];
+   ADS_REQUIRE_INPUT( ( b <= kW< T > ) &&
+			( at + 1 + sizeof( T ) + 128 * std::size_t( b ) <=
+			  code.size() ) ,
+		      "a vector of FastLanes FOR" );
+   const T base = detail::loadLE< T >( code.data() + at + 1 );
+   kUnpack< T >[ b ]( code.data() + at + 1 + sizeof( T ) , v , base );
+   at += 1 + sizeof( T ) + 128 * std::size_t( b );
+   }
+  else if( s == FastLanesScheme::DELTA )
+   decodeDelta< T >( code , at , v );
+  else {
+   ADS_REQUIRE_INPUT( at + 2 <= code.size() , "a vector of FastLanes RLE" );
+   const std::size_t runs =
+     detail::loadLE< std::uint16_t >( code.data() + at );
+   ADS_REQUIRE_INPUT( ( runs >= 1 ) && ( runs <= kVector ) &&
+			( at + 2 + runs * sizeof( T ) <= code.size() ) ,
+		      "the runs of FastLanes RLE" );
+   const std::uint8_t * const vals = code.data() + at + 2;
+   at += 2 + runs * sizeof( T );
+   alignas( 64 ) std::uint16_t run[ kVector ];
+   decodeDelta< std::uint16_t >( code , at , run );
+   // the runs below runs, by their largest one, a pass with no branch
+   std::uint16_t top = 0;
+   for( std::size_t i = 0 ; i < kVector ; ++i )
+    top = std::max( top , run[ i ] );
+   ADS_REQUIRE_INPUT( top < runs , "a run of FastLanes RLE" );
+   for( std::size_t i = 0 ; i < kVector ; ++i )
+    v[ i ] = detail::loadLE< T >( vals + sizeof( T ) * run[ i ] );
+   }
+  put( a , std::min( kVector , n - a ) );
+  }
+ }
+
 }  // end( namespace detail::fl )
 
 template< FastLanesWord T >
@@ -347,54 +393,34 @@ void fastLanesDecode( std::span< const std::uint8_t > code ,
 {
  using namespace detail::fl;
  const std::size_t n = out.size();
+ // the last vector, if not full, into a buffer of its own
  alignas( 64 ) T buf[ kVector ];
- std::size_t at = 0;
- for( std::size_t a = 0 ; a < n ; a += kVector ) {
-  // the last vector, if not full, into a buffer of its own
-  T * const v = a + kVector <= n ? out.data() + a : buf;
-  if( s == FastLanesScheme::FOR ) {
-   ADS_REQUIRE_INPUT( at < code.size() , "a vector of FastLanes FOR" );
-   const unsigned b = code[ at ];
-   ADS_REQUIRE_INPUT( ( b <= kW< T > ) &&
-			( at + 1 + sizeof( T ) + 128 * std::size_t( b ) <=
-			  code.size() ) ,
-		      "a vector of FastLanes FOR" );
-   const T base = detail::loadLE< T >( code.data() + at + 1 );
-   kUnpack< T >[ b ]( code.data() + at + 1 + sizeof( T ) , v , base );
-   at += 1 + sizeof( T ) + 128 * std::size_t( b );
-   }
-  else if( s == FastLanesScheme::DELTA )
-   decodeDelta< T >( code , at , v );
-  else {
-   ADS_REQUIRE_INPUT( at + 2 <= code.size() , "a vector of FastLanes RLE" );
-   const std::size_t runs =
-     detail::loadLE< std::uint16_t >( code.data() + at );
-   ADS_REQUIRE_INPUT( ( runs >= 1 ) && ( runs <= kVector ) &&
-			( at + 2 + runs * sizeof( T ) <= code.size() ) ,
-		      "the runs of FastLanes RLE" );
-   const std::uint8_t * const vals = code.data() + at + 2;
-   at += 2 + runs * sizeof( T );
-   alignas( 64 ) std::uint16_t run[ kVector ];
-   decodeDelta< std::uint16_t >( code , at , run );
-   // the runs below runs, by their largest one, a pass with no branch
-   std::uint16_t top = 0;
-   for( std::size_t i = 0 ; i < kVector ; ++i )
-    top = std::max( top , run[ i ] );
-   ADS_REQUIRE_INPUT( top < runs , "a run of FastLanes RLE" );
-   for( std::size_t i = 0 ; i < kVector ; ++i )
-    v[ i ] = detail::loadLE< T >( vals + sizeof( T ) * run[ i ] );
-   }
-  if( v == buf )
-   std::copy( buf , buf + ( n - a ) , out.data() + a );
-  }
+ decodeVectors< T >(
+   code , n , s ,
+   [ & ]( std::size_t a ) {
+    return( a + kVector <= n ? out.data() + a : buf );
+    } ,
+   [ & ]( std::size_t a , std::size_t m ) {
+    if( m < kVector )
+     std::copy( buf , buf + m , out.data() + a );
+    } );
  }
 
 template< FastLanesWord T >
 std::vector< T > fastLanesDecode( std::span< const std::uint8_t > code ,
 				  std::size_t n , FastLanesScheme s )
 {
- std::vector< T > out( n );
- fastLanesDecode< T >( code , std::span< T >( out ) , s );
+ using namespace detail::fl;
+ // each vector decoded into a buffer and appended, so that the values are
+ // written once, with no zeros written first
+ std::vector< T > out;
+ out.reserve( n );
+ alignas( 64 ) T buf[ kVector ];
+ decodeVectors< T >(
+   code , n , s , [ & ]( std::size_t ) { return( buf ); } ,
+   [ & ]( std::size_t , std::size_t m ) {
+    out.insert( out.end() , buf , buf + m );
+    } );
  return( out );
  }
 
