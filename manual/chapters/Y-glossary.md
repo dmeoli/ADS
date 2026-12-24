@@ -1419,6 +1419,13 @@ which the workers or the processes send batches of messages to the owners
 of the data, with a detection of the termination
 ([§25.15](25-parallel.md#sec-25-15)).
 
+**Malformed input.** Bytes, a text or an archive taken from outside the
+program that no writer of the format produces; the decoders and the readers
+of ADS check them at every contract level and throw `malformed_input`
+(since 0.2.0), the loaders of archives `PersistError`
+([§1.7.1](01-introduction.md#sec-1-7-1),
+[Table 21.9](21-compression.md#tab-21-9)).
+
 **Manacher algorithm.** The computation of the longest palindrome centered
 at each place of a string in linear time
 ([§15.7.1](15-string.md#sec-15-7-1)).
