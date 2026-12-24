@@ -55,6 +55,7 @@
 #include <cstdint>
 #include <limits>
 #include <list>
+#include <numeric>
 #include <random>
 #include <span>
 #include <string>
@@ -98,6 +99,18 @@ ADS_TEST( "compact-rank-select" )
   CHECK_THROWS( ( void )S.select1( ones + 1 ) , contract_violation );
   CHECK_THROWS( ( void )S.select0( zeros + 1 ) , contract_violation );
   CHECK_THROWS( ( void )S.rank1( R.size() + 1 ) , contract_violation );
+  // the same bits, those of the words past n set
+  std::vector< Word > dirty( b.words().begin() , b.words().end() );
+  dirty.resize( ( R.size() + 63 ) / 64 + 2 , ~Word( 0 ) );
+  if( R.size() % 64 )
+   dirty[ R.size() / 64 ] |= ~Word( 0 ) << ( R.size() % 64 );
+  const InterleavedRankSelect U( dirty , R.size() );
+  bool same = ( U.ones() == ones ) && ( U.zeros() == zeros );
+  for( std::size_t i = 0 ; same && ( i <= R.size() ) ; i += 1 + i / 64 )
+   same = U.rank1( i ) == S.rank1( i );
+  for( std::size_t r = 1 ; same && ( r <= zeros ) ; r += 1 + r / 64 )
+   same = U.select0( r ) == S.select0( r );
+  CHECK( same );
   };
  for( const std::size_t n : { 0 , 1 , 511 , 512 , 513 , 4095 , 4096 , 4097 ,
 			      70000 } )
@@ -594,7 +607,9 @@ ADS_TEST( "huffman-fm-index-edges" )
 // uniform (blocks by Elias-Fano), dense (blocks as vectors), of runs (full
 // blocks), of a constant gap, of clusters mixing the three, and of gaps of
 // about 2^40 and items near 2^64 (records of two words); fewer bits than
-// Elias-Fano on the clusters; the empty sequence and the bounds
+// Elias-Fano on the clusters; the empty sequence and the bounds; sequences
+// that end at 2^64 - 1, of universe 2^64 (0), one block of range 2^64
+// among them
 ADS_TEST( "partitioned-elias-fano" )
 {
  std::mt19937_64 g( 23 );
@@ -664,6 +679,25 @@ ADS_TEST( "partitioned-elias-fano" )
 	  EliasFano( mix ).sizeInBits() / 2 );
   }
  CHECK( seen[ 0 ] > 0 && seen[ 1 ] > 0 && seen[ 2 ] > 0 );
+ // ending at 2^64 - 1, the universe 2^64 (0): a block of range 2^64
+ const std::uint64_t last = ~std::uint64_t( 0 );
+ for( const std::vector< std::uint64_t > & x :
+      { std::vector< std::uint64_t >{ last } ,
+	std::vector< std::uint64_t >{ 0 , last } ,
+	std::vector< std::uint64_t >{ 1 , 2 , last - 1 , last } } ) {
+  const PartitionedEliasFano P( x ) , Q( x , 0 );
+  bool ok = ( P.universe() == 0 ) && ( P.size() == x.size() );
+  for( std::size_t i = 0 ; i < x.size() ; ++i )
+   ok = ok && ( P.access( i ) == x[ i ] ) && ( Q.access( i ) == x[ i ] ) &&
+	( P.nextGEQ( x[ i ] ) == i ) && P.contains( x[ i ] );
+  CHECK( ok && ! P.contains( last - 2 ) );
+  }
+ std::vector< std::uint64_t > tail( 300 );
+ std::iota( tail.begin() , tail.end() , last - 299 );  // full blocks
+ tail[ 0 ] = 7;
+ const PartitionedEliasFano T( tail );
+ CHECK( std::equal( tail.begin() , tail.end() , T.begin() ) &&
+	T.nextGEQ( 8 ) == 1 );
  }
 
 // the binary packing against the integers: the round trip of sequences of
@@ -884,7 +918,9 @@ ADS_TEST( "move-r-index" )
 // the counts inside the lines against a scan: every rank and every select
 // of both bits on vectors of many sizes, around the lines of 496 bits and
 // the superblocks of 63488, and densities (the guesses of select far off
-// on the long runs of one bit); the vector from its words; the bounds
+// on the long runs of one bit); the vector from its words, also with 1s
+// in the words past n, which count nowhere (the line of n among the fast
+// ones, n from 961 to 991); the bounds
 ADS_TEST( "interleaved-rank-select" )
 {
  std::mt19937_64 g( 43 );
@@ -914,8 +950,8 @@ ADS_TEST( "interleaved-rank-select" )
   CHECK_THROWS( ( void )S.select0( zeros + 1 ) , contract_violation );
   CHECK_THROWS( ( void )S.rank1( R.size() + 1 ) , contract_violation );
   };
- for( const std::size_t n :
-      { 0 , 1 , 495 , 496 , 497 , 4096 , 63487 , 63488 , 63489 , 140000 } )
+ for( const std::size_t n : { 0 , 1 , 495 , 496 , 497 , 970 , 991 , 992 ,
+			     4096 , 63487 , 63488 , 63489 , 140000 } )
   for( const double p : { 0.0 , 0.002 , 0.1 , 0.5 , 0.99 , 1.0 } ) {
    std::vector< bool > R( n );
    std::bernoulli_distribution B( p );

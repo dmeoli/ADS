@@ -484,7 +484,9 @@ selects of both values (at most 4.7% against about 50%).
 bits. A line of 512 bits holds 496 bits of $B$. In its first 16 bits it holds
 the 1s before it since its superblock of 128 lines (63488 bits, so that the
 count fits in 16 bits); a superblock keeps the 1s before it in 64 bits apart.
-Hence
+Built from words, it copies the lines by shifted words but reads the line of
+$n$ in pieces cut at $n$, so that 1s of the words past $n$ count nowhere, as
+in `RankSelect` and `CompactRankSelect` (since 0.2.0). Hence
 
 $$
 \mathrm{rank}_1( i ) = S[ \lfloor \ell / 128 \rfloor ] + h_\ell +
@@ -956,7 +958,10 @@ three codes ([Figure 22.8](22-succinct.md#fig-22-8)). It takes no bit if $u_j =
 m$ (all the values are there). It is a vector of $u_j$ bits, the bit $v$ for
 the value $v$, if $u_j$ is at most the bits of Elias-Fano. Otherwise it is
 Elias-Fano with $\ell = \lfloor \log_2( u_j / m ) \rfloor$, in $m \ell + m +
-\lfloor ( u_j - 1 ) / 2^\ell \rfloor + 1$ bits. The function `kinds()` counts
+\lfloor ( u_j - 1 ) / 2^\ell \rfloor + 1$ bits. Since $u_j$ may be $2^{64}$
+(a first block that ends at $2^{64} - 1$), we compute with $u_j - 1$, and
+$\ell$ is at most 63; the universe $2^{64}$ is given and returned as 0
+(since 0.2.0). The function `kinds()` counts
 the blocks of each of the three codes, and `contains( x )` is a `nextGEQ()`
 here too, as in `LAVector`.
 

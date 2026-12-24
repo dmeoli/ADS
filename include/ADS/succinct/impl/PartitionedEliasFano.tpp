@@ -18,15 +18,21 @@ namespace ADS
 {
 
 inline PartitionedEliasFano::Code
-PartitionedEliasFano::code( std::uint64_t m , std::uint64_t u )
+PartitionedEliasFano::code( std::uint64_t m , std::uint64_t top )
 {
- if( u == m )
+ // u = top + 1 may be 2^64: u / m is q, or q + 1 if top % m = m - 1 (at
+ // least 1, as u >= m), and ell at most 63 (for u = 2^64 and m = 1), which
+ // the code of Elias and Fano admits for any u
+ if( top == m - 1 )
   return( Code{ FULL , 0 , 0 } );
- const int ell = u > m ? std::bit_width( u / m ) - 1 : 0;
- const std::uint64_t ef =
-   m * std::uint64_t( ell ) + m + ( ( u - 1 ) >> ell ) + 1;
- if( u <= ef )
-  return( Code{ VECTOR , u , 0 } );
+ const std::uint64_t q = top / m;
+ const bool carry = top % m == m - 1;
+ const int ell = carry && ( q == ~std::uint64_t( 0 ) )
+		   ? 63
+		   : int( std::bit_width( q + ( carry ? 1 : 0 ) ) ) - 1;
+ const std::uint64_t ef = m * std::uint64_t( ell ) + m + ( top >> ell ) + 1;
+ if( top < ef )
+  return( Code{ VECTOR , top + 1 , 0 } );
  return( Code{ ELIAS , ef , ell } );
  }
 
@@ -39,7 +45,7 @@ inline PartitionedEliasFano::PartitionedEliasFano(
   std::span< const std::uint64_t > x , std::uint64_t u )
     : f_n( x.size() ) , f_u( u )
 {
- ADS_PRE( x.empty() || ( x.back() < u ) );
+ ADS_PRE( x.empty() || ( u == 0 ) || ( x.back() < u ) );  // 0: 2^64
  ADS_AUDIT( std::adjacent_find( x.begin() , x.end() ,
 				[]( std::uint64_t a , std::uint64_t b ) {
 				 return( a >= b );
@@ -54,22 +60,22 @@ inline PartitionedEliasFano::PartitionedEliasFano(
  // a BitVector go a word past its last bit)
  std::vector< std::uint64_t > at( nb + 1 , 0 );
  auto block = [ & ]( std::size_t j , std::uint64_t & b , std::uint64_t & m ,
-		     std::uint64_t & uj ) {
+		     std::uint64_t & tj ) {
   b = j == 0 ? 0 : x[ j * kB - 1 ] + 1;
   m = std::min( kB , f_n - j * kB );
-  uj = x[ j * kB + m - 1 ] - b + 1;
+  tj = x[ j * kB + m - 1 ] - b;  // the range of the block is tj + 1
   };
  for( std::size_t j = 0 ; j < nb ; ++j ) {
-  std::uint64_t b , m , uj;
-  block( j , b , m , uj );
-  at[ j + 1 ] = at[ j ] + code( m , uj ).bits;
+  std::uint64_t b , m , tj;
+  block( j , b , m , tj );
+  at[ j + 1 ] = at[ j ] + code( m , tj ).bits;
   }
  f_codes = BitVector( std::size_t( at[ nb ] ) + 128 );
  std::vector< std::uint64_t > sample( nb , 0 );
  for( std::size_t j = 0 ; j < nb ; ++j ) {
-  std::uint64_t b , m , uj;
-  block( j , b , m , uj );
-  const Code c = code( m , uj );
+  std::uint64_t b , m , tj;
+  block( j , b , m , tj );
+  const Code c = code( m , tj );
   const std::size_t p = std::size_t( at[ j ] );
   for( std::size_t k = 0 ; k < m ; ++k ) {
    const std::uint64_t v = x[ j * kB + k ] - b;
@@ -91,8 +97,8 @@ inline PartitionedEliasFano::PartitionedEliasFano(
  f_sup.assign( 2 * ns , 0 );
  std::uint64_t mb = 0 , mo = 0 , ms = 0;
  for( std::size_t j = 0 ; j < nb ; ++j ) {
-  std::uint64_t b , m , uj;
-  block( j , b , m , uj );
+  std::uint64_t b , m , tj;
+  block( j , b , m , tj );
   if( j % kS == 0 ) {
    f_sup[ 2 * ( j / kS ) ] = b;
    f_sup[ 2 * ( j / kS ) + 1 ] = at[ j ];
@@ -112,9 +118,9 @@ inline PartitionedEliasFano::PartitionedEliasFano(
  ADS_INVARIANT( f_wo + f_ws + 8 <= 64 );
  f_rec.assign( nb * f_s , 0 );
  for( std::size_t j = 0 ; j < nb ; ++j ) {
-  std::uint64_t b , m , uj;
-  block( j , b , m , uj );
-  const Code c = code( m , uj );
+  std::uint64_t b , m , tj;
+  block( j , b , m , tj );
+  const Code c = code( m , tj );
   f_rec[ j * f_s ] = b - f_sup[ 2 * ( j / kS ) ];
   f_rec[ j * f_s + f_s - 1 ] |=
     ( ( at[ j ] - f_sup[ 2 * ( j / kS ) + 1 ] ) | ( sample[ j ] << f_wo ) |
@@ -299,7 +305,7 @@ inline std::array< std::size_t , 3 > PartitionedEliasFano::kinds( void ) const
   const std::uint64_t m = std::min( kB , f_n - j * kB );
   const Record r = record( j );
   const std::uint64_t l = j + 1 < nb ? record( j + 1 ).b - 1 : f_last;
-  ADS_INVARIANT( ( r.form & 3 ) == unsigned( code( m , l - r.b + 1 ).kind ) );
+  ADS_INVARIANT( ( r.form & 3 ) == unsigned( code( m , l - r.b ).kind ) );
   ++c[ r.form & 3 ];
   }
  return( c );
@@ -332,7 +338,8 @@ inline void PartitionedEliasFano::persist( A & a )
 	      ( f_sh == ( f_s == 1 ? f_wb : 0 ) ) &&
 	      ( f_rec.size() == nb * f_s ) && ( f_sup.size() == 2 * ns ) &&
 	      ( ( f_n == 0 ) ||
-		( ( f_last < f_u ) && ( f_shift >= 0 ) && ( f_shift < 64 ) &&
+		( ( ( f_u == 0 ) || ( f_last < f_u ) ) && ( f_shift >= 0 ) &&
+		  ( f_shift < 64 ) &&
 		  ( f_codes.size() >= 128 ) &&
 		  ( f_bkt.size() == std::size_t( f_last >> f_shift ) + 2 ) &&
 		  ( f_bkt.back() < ns ) ) ) ,

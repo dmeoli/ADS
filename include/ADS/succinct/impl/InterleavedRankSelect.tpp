@@ -55,10 +55,11 @@ inline void InterleavedRankSelect::build( const Word * w , std::size_t n )
   for( std::size_t l = l0 ; l < l1 ; ++l ) {
    Word * W = f_L.data() + 8 * l;
    // the word k of the line is the 64 bits from t + 64 k of w, t the bit
-   // 16 before the line, the 16 of the count then cleared
+   // 16 before the line, the 16 of the count then cleared; the line of n
+   // read in pieces cut at n, as w may hold 1s past n
    const std::size_t t = l * kData - 16 , q = t / 64;
    const unsigned o = unsigned( t % 64 );
-   if( ( l > 0 ) && ( q + 8 < nw ) ) {
+   if( ( l > 0 ) && ( q + 8 < nw ) && ( ( l + 1 ) * kData <= n ) ) {
 #if ADS_SIMD  // a vector at a time [see SimdInline.h]
     detail::simd::here::shiftedWords8( w + q , o , W );
 #else
