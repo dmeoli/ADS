@@ -45,6 +45,21 @@ tansSpread( const std::array< std::uint32_t , 256 > & f )
  return( sym );
  }
 
+/// the delta of a symbol of frequency f in [ 1 , L ]: the bits that the
+/// encoder emits in a state X in [ L , 2 L ) are k = ( X + delta ) >> 16,
+/// the k that brings X >> k into [ f , 2 f ); with m = R + 1 -
+/// ceil( log2 f ), delta = 2^16 m - 2^m f, so that k is m - 1 below
+/// X = 2^m f and m from there on (and R for f = 1)
+inline std::uint32_t tansDelta( std::uint32_t f )
+{
+ ADS_PRE( ( f >= 1 ) && ( f <= kTansStates ) );
+ if( f == 1 )
+  return( ( std::uint32_t( kTansLog ) << 16 ) - kTansStates );
+ const std::uint32_t mb = std::uint32_t( kTansLog ) -
+			  std::uint32_t( std::bit_width( f - 1 ) - 1 );
+ return( ( mb << 16 ) - ( f << mb ) );
+ }
+
 }  // end( namespace detail )
 
 inline std::vector< std::uint8_t >
@@ -81,13 +96,7 @@ tansCompress( std::span< const std::uint8_t > in )
  for( int s = 0 ; s < 256 ; ++s ) {
   if( f[ s ] == 0 )
    continue;
-  if( f[ s ] == 1 )
-   Y[ s ].delta = ( std::uint32_t( kTansLog ) << 16 ) - L;
-  else {
-   const std::uint32_t mb = std::uint32_t( kTansLog ) -
-			    std::uint32_t( std::bit_width( f[ s ] - 1 ) - 1 );
-   Y[ s ].delta = ( mb << 16 ) - ( f[ s ] << mb );
-   }
+  Y[ s ].delta = tansDelta( f[ s ] );
   Y[ s ].find = std::int32_t( cum[ s ] ) - std::int32_t( f[ s ] );
   }
  // the string in 2 halves (the first one a multiple of 4), each in a

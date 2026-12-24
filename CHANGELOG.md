@@ -1248,6 +1248,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that the filters and the perfect hash functions stored before answer as
   they did; section 23.7 of the manual says so, the test
   `engineered_persistence.persistence-hashes-version1` checks it
+- `FrontCodedDictionary::bytes()` gives the bytes that the dictionary
+  holds, the characters and the shared prefixes, the places of the rests and
+  those of the anchors in a `std::size_t` each, instead of the bytes of the
+  coding as a stream, which understated the memory of a dictionary of short
+  strings by 16 bytes a string; the new `codeBytes()` gives the old value,
+  and `bench/stringdicts.cpp` reports `bytes()`. Section 15.6 of the manual
+  says so, the test `pearls_hashing.front-coding-iterator` checks it
 - `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
   `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
   list of the book, in O(n^2); the new `dijkstraList()` keeps the list.
@@ -2012,6 +2019,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ods_trees.treap-path-attack` and `ods_trees.treap-list-path` check it
 - `HandleHash` of `Modification.h` builds its hash once instead of at each
   call
+- `ransCompress()` computes the quotient of a state by a frequency exactly:
+  the reciprocal of 32 bits gave one more for 383 frequencies in [2964,
+  4095] near the top of the states divided, and the encoder then wrote a
+  state in the slot of the previous symbol, which the decoder returned in
+  silence (1946 wrong bytes of 10^6 on a source of two bytes, the first at
+  0.999); those frequencies take the reciprocal rounded down with the
+  numerator plus 1 (Robison 2005), exact on every state, at one addition a
+  symbol. Encodings written by 0.1.0 with those frequencies (a
+  byte of probability above 0.72) may be wrong and decode to other bytes;
+  the others are the same bytes, the format being unchanged, and decode as
+  before. Section 21.5 of the manual gives the bound and its proof, the tests
+  `engineered_succinct.coder-reciprocals` (every frequency of rANS and of
+  tANS against the division) and `engineered_succinct.entropy-coders-sweep`
+  (rANS, tANS, Huffman and the arithmetic code on sources of 2 to 5 symbols
+  at p from 0.5 to 0.9999) check it
+- `RadixHeap::top()`, `topKey()` and `pop()` after `extractBelow()` return
+  the least key: the bucket of the last top was kept across the extraction,
+  which may move the base of the buckets and refill that bucket, so that
+  `top()` could return a key that is not the least and `topKey()` one
+  already extracted (and `DialQueue`, whose overflow is a `RadixHeap`, an
+  item out of order near the largest key); the bound of the bucket is tested
+  before it is read. Section 9.9 of the manual says so, the test
+  `heaps.radix-heap-extract-top` checks it
+- a `FrontCodedDictionary::const_iterator` built at a rank decodes its
+  string from the anchor at or before it, as `access()` does, instead of its
+  rest alone (`"\0\0c"` for `"abc"` in a bucket of 16), and two iterators
+  are equal only on the same dictionary. Section 15.6 of the manual says so,
+  the test `pearls_hashing.front-coding-iterator` checks it
 - the visits of `bench/graphs.cpp` start at the least node of the largest
   component, instead of the tail of the first edge, which on the geometric
   graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches

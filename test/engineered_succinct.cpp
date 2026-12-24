@@ -22,6 +22,7 @@
 #include "ADSTest.h"
 
 #include "ADS/compression/ALP.h"
+#include "ADS/compression/ArithmeticCoding.h"
 #include "ADS/compression/BinaryPacking.h"
 #include "ADS/compression/DirectAccessCodes.h"
 #include "ADS/compression/Entropy.h"
@@ -55,6 +56,7 @@
 #include <cstdint>
 #include <limits>
 #include <list>
+#include <map>
 #include <random>
 #include <span>
 #include <string>
@@ -1331,6 +1333,79 @@ ADS_TEST( "tans-coder" )
  auto d = tansCompress( coderInputs().back() );
  d[ 8 + 512 ] ^= 0x40;  // a wrong length of the stream
  CHECK_THROWS( ( void )tansDecompress( d ) , contract_violation );
+ }
+
+// the reciprocals of the entropy coders against the divisions they replace:
+// C( s , y ) of rANS for every frequency f in [ 1 , 4096 ] (the cumulative
+// frequency 0 and M - f) on the lowest and the highest 2 f states that the
+// encoder divides, every residue at the top, where the reciprocal alone
+// failed for 383 frequencies; the bits of tANS for every frequency in
+// [ 1 , 2048 ] and every state in [ L , 2 L )
+ADS_TEST( "coder-reciprocals" )
+{
+ constexpr std::uint32_t M = 1u << 12 , L = 1u << 11;
+ std::size_t wrong = 0;
+ for( std::uint32_t f = 1 ; f <= M ; ++f )
+  for( const std::uint32_t c : { 0u , M - f } ) {
+   const auto z = detail::ransSymbol( f , c );
+   const std::uint32_t lo = 16 * f , hi = z.max;
+   auto check = [ & ]( std::uint32_t y ) {
+    const std::uint64_t want = std::uint64_t( M ) * ( y / f ) + c + y % f;
+    wrong += detail::ransEncodeStep( y , z ) != want;
+    };
+   for( std::uint32_t y = lo ; y < lo + 2 * f ; ++y )
+    check( y );
+   for( std::uint32_t y = hi - ( 2 * f - 1 ) ; ; ++y ) {
+    check( y );
+    if( y == hi )
+     break;
+    }
+   }
+ CHECK( wrong == 0 );
+ wrong = 0;
+ for( std::uint32_t f = 1 ; f <= L ; ++f ) {
+  const std::uint32_t delta = detail::tansDelta( f );
+  for( std::uint32_t x = L ; x < 2 * L ; ++x ) {
+   const std::uint32_t k = ( x + delta ) >> 16 , y = x >> k;
+   wrong += ( y < f ) || ( y >= 2 * f );
+   }
+  }
+ CHECK( wrong == 0 );
+ }
+
+// every entropy coder round-tripped on 10^6 bytes of sources of 2 to 5
+// symbols, the first of probability p and the others sharing 1 - p, from
+// p = 0.5 to 0.9999, the scaled frequencies near M of the reciprocals that
+// were not exact: rANS wrote wrong bytes on them at p = 0.999 (frequencies
+// 4092 and 4); the round trip is checked here, so that it fails at the
+// contract level 0 too, where no audit of the encoder decodes
+ADS_TEST( "entropy-coders-sweep" )
+{
+ std::mt19937_64 g( 65 );
+ std::uniform_real_distribution< double > u( 0 , 1 );
+ constexpr std::size_t n = 1000000;
+ for( const double p :
+      { 0.5 , 0.7 , 0.72 , 0.75 , 0.9 , 0.99 , 0.999 , 0.9999 } )
+  for( int m = 2 ; m <= 5 ; ++m ) {
+   std::vector< std::uint8_t > s( n );
+   for( auto & x : s ) {
+    const double r = u( g );
+    const int j = r < p ? 0
+			: std::min( m - 1 ,
+				    1 + int( ( r - p ) / ( 1 - p ) * ( m - 1 ) ) );
+    x = std::uint8_t( 3 + 61 * j );  // apart, with bytes between
+    }
+   CHECK( ransDecompress( ransCompress( s ) ) == s );
+   CHECK( tansDecompress( tansCompress( s ) ) == s );
+   CHECK( huffmanDecompress( huffmanCompress( s ) ) == s );
+   std::map< std::uint8_t , std::uint64_t > counts;
+   for( const auto x : s )
+    ++counts[ x ];
+   const std::span< const std::uint8_t > t( s );
+   const auto a = arithmeticEncode( t , counts );
+   CHECK( arithmeticDecode( std::span< const std::uint8_t >( a ) , n ,
+			    counts ) == s );
+   }
  }
 
 // the directly addressable codes: every item of sequences of geometric,

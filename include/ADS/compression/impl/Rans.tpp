@@ -16,6 +16,7 @@
 
 #include "ADS/compression/impl/Unaligned.h"
 
+#include <bit>
 #include <memory>
 
 namespace ADS
@@ -29,6 +30,69 @@ inline constexpr std::uint32_t kRansLow = 1u << 16;  ///< the least state
 inline constexpr std::size_t kRansWays = 4;          ///< the states
 inline constexpr std::size_t kRansHead =
   8 + 512 + 4 * kRansWays;  ///< the header
+
+/// a symbol of frequency f and cumulative frequency c for the encoder: the
+/// largest state that it takes before the renormalization, the reciprocal,
+/// its addend and the shift of the quotient, the bias and M - f of C( s , y )
+struct RansSymbol
+{
+ std::uint32_t max , rcp , add , shift , bias , cmpl;
+ };
+
+/// the symbol of frequency f in [ 1 , M ] and cumulative frequency c
+///
+/// The division of a state y < 2^32 by f is a multiplication by a
+/// reciprocal (Granlund and Montgomery), exact for every y: with
+/// t = ceil( log2 f ) >= 1 and k = 31 + t, so that 2^( t - 1 ) < f <= 2^t,
+/// the quotient is \f$ \lfloor ( y r + a ) / 2^k \rfloor \f$, the high
+/// word of y r + a shifted by t - 1, where either
+/// r = ceil( 2^k / f ) and a = 0, or r = floor( 2^k / f ) and a = r (the
+/// numerator y + 1, after Robison). Writing ceil( 2^k / f ) f = 2^k + e,
+/// the first
+/// gives \f$ y / f + y e / ( f 2^k ) \f$, exact if y e < 2^k, i.e., for all
+/// y < 2^32 if \f$ e \le 2^{t - 1} \f$; otherwise
+/// \f$ 2^k - r f = f - e < f - 2^{t - 1} \le 2^{t - 1} \f$ and the second
+/// gives \f$ ( y + 1 ) / f - ( y + 1 ) ( f - e ) / ( f 2^k ) \f$, exact for
+/// all y < 2^32 in the same way. The first alone, as in 0.1.0, gives one
+/// more near the top of the states, y close to 2^20 f, for 383 frequencies
+/// in [ 2964 , 4095 ]. f = 1 takes r = a = 2^32 - 1 and no shift, i.e.,
+/// \f$ \lfloor ( y + 1 ) ( 2^{32} - 1 ) / 2^{32} \rfloor = y \f$
+inline RansSymbol ransSymbol( std::uint32_t f , std::uint32_t c )
+{
+ ADS_PRE( ( f >= 1 ) && ( f <= ( 1u << kRansScale ) ) );
+ RansSymbol y;
+ y.max = ( ( kRansLow >> kRansScale ) << 16 ) * f - 1;
+ y.cmpl = ( 1u << kRansScale ) - f;
+ y.bias = c;
+ if( f == 1 ) {
+  y.rcp = ~0u;
+  y.add = ~0u;
+  y.shift = 0;
+  return( y );
+  }
+ const auto t = std::uint32_t( std::bit_width( f - 1 ) );
+ const std::uint64_t two = std::uint64_t( 1 ) << ( t + 31 );
+ const std::uint64_t up = ( two + f - 1 ) / f;
+ if( up * f - two <= ( std::uint64_t( 1 ) << ( t - 1 ) ) ) {
+  y.rcp = std::uint32_t( up );
+  y.add = 0;
+  }
+ else {
+  y.rcp = std::uint32_t( two / f );
+  y.add = y.rcp;
+  }
+ y.shift = t - 1;
+ return( y );
+ }
+
+/// C( s , y ) = M floor( y / f ) + c + y mod f = y + c + q ( M - f ), q the
+/// quotient of y by f
+inline std::uint32_t ransEncodeStep( std::uint32_t y , const RansSymbol & z )
+{
+ const std::uint32_t q =
+   std::uint32_t( ( std::uint64_t( y ) * z.rcp + z.add ) >> 32 ) >> z.shift;
+ return( y + z.bias + q * z.cmpl );
+ }
 
 }  // end( namespace detail )
 
@@ -85,50 +149,21 @@ ransCompress( std::span< const std::uint8_t > in )
   start[ s ] = start[ s - 1 ] + g[ s - 1 ];
  for( int s = 0 ; s < 256 ; ++s )
   storeLE< std::uint16_t >( out.data() + 8 + 2 * s , std::uint16_t( g[ s ] ) );
- // the division of the state by a frequency f as a multiplication by a
- // reciprocal: q = floor( x / f ) = ( x r ) >> ( 32 + t ), with
- // t = ceil( log2 f ) - 1 and r = ceil( 2^( 32 + t ) / f ) (exact for the
- // states below 2^32 and f < 2^12), and C( s , x ) = x + c + q ( M - f );
- // f = 1 has q = x, by r = 2^32 - 1, t = 0 and c + M - 1 in place of c
- struct Sym
- {
-  std::uint32_t max , rcp , shift , bias , cmpl;
-  };
- std::array< Sym , 256 > Y{};
+ std::array< RansSymbol , 256 > Y{};
  for( int s = 0 ; s < 256 ; ++s )
-  if( const std::uint32_t fs = g[ s ]; fs > 0 ) {
-   Sym & y = Y[ s ];
-   y.max = ( ( kRansLow >> kRansScale ) << 16 ) * fs - 1;
-   y.cmpl = ( 1u << kRansScale ) - fs;
-   if( fs == 1 ) {
-    y.rcp = ~0u;
-    y.shift = 0;
-    y.bias = start[ s ] + ( 1u << kRansScale ) - 1;
-    }
-   else {
-    std::uint32_t t = 0;
-    while( fs > ( 1u << t ) )
-     ++t;
-    y.rcp =
-      std::uint32_t( ( ( std::uint64_t( 1 ) << ( t + 31 ) ) + fs - 1 ) / fs );
-    y.shift = t - 1;
-    y.bias = start[ s ];
-    }
-   }
+  if( g[ s ] > 0 )
+   Y[ s ] = ransSymbol( g[ s ] , start[ s ] );
  // from the last symbol to the first, the words in the reverse order
  // a word a symbol at most
  const auto words = std::make_unique_for_overwrite< std::uint16_t[] >( n + 1 );
  std::size_t nw = 0;
  std::array< std::uint32_t , kRansWays > x;
  x.fill( kRansLow );
- auto put = [ & ]( std::uint32_t & y , const Sym & z ) {
+ auto put = [ & ]( std::uint32_t & y , const RansSymbol & z ) {
   const bool emit = y > z.max;  // with no branch
   words[ nw ] = std::uint16_t( y );
   nw += emit;
-  y = emit ? y >> 16 : y;
-  const std::uint32_t q =
-    std::uint32_t( ( std::uint64_t( y ) * z.rcp ) >> 32 ) >> z.shift;
-  y += z.bias + q * z.cmpl;
+  y = ransEncodeStep( emit ? y >> 16 : y , z );
   };
  std::size_t i = n;
  for( ; i % kRansWays ; --i )

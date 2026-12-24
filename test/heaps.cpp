@@ -50,6 +50,7 @@
 #include <stdexcept>
 #include <string>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -302,6 +303,97 @@ void radix( unsigned seed , std::uint64_t C , int steps )
   R.erase( R.begin() );
   }
  CHECK( H.empty() );
+ }
+
+/// pushes, pops, reads by top() and topKey() and extractBelow() mixed at
+/// random against a multiset, the items being the keys: the top is the
+/// least key, also after an extractBelow() that leaves the bucket of the
+/// last top refilled
+template< class K , unsigned B >
+void radixMixed( unsigned seed , std::uint64_t C , int steps )
+{
+ RadixHeap< K , K , B > H;
+ std::multiset< K > R;
+ std::mt19937_64 g( seed );
+ const K start =
+   std::is_signed_v< K > ? std::numeric_limits< K >::min() / 2 : 0;
+ K floor = start;  // the largest key extracted or read
+ auto above = [ & ]( void ) {  // a key not below floor, C at most above
+  return( K( floor + K( g() % ( C + 1 ) ) ) );
+  };
+ auto room = [ & ]( void ) {  // the keys above floor
+  using UK = std::make_unsigned_t< K >;
+  return( std::uint64_t(
+    UK( UK( std::numeric_limits< K >::max() ) - UK( floor ) ) ) );
+  };
+ for( int t = 0 ; t < steps ; ++t ) {
+  const auto op = g() % 8;
+  if( R.empty() || ( op < 4 ) ) {
+   if( room() <= C ) {
+    H.clear();  // near the largest key: once more from the start
+    R.clear();
+    floor = start;
+    }
+   const K k = above();
+   H.push( k , k );
+   R.insert( k );
+   }
+  else if( op == 4 ) {
+   CHECK( H.topKey() == *R.begin() && H.top() == *R.begin() );
+   floor = std::max( floor , *R.begin() );
+   }
+  else if( op == 5 ) {
+   CHECK( H.pop() == *R.begin() );
+   floor = std::max( floor , *R.begin() );
+   R.erase( R.begin() );
+   }
+  else if( room() > C ) {
+   const K limit = above();
+   std::multiset< K > out;
+   H.extractBelow( limit , [ & ]( K && x , K k ) {
+    CHECK( x == k );
+    out.insert( k );
+    } );
+   const auto end = R.lower_bound( limit );
+   CHECK( out == std::multiset< K >( R.begin() , end ) );
+   if( ! out.empty() )
+    floor = std::max( floor , *out.rbegin() );
+   R.erase( R.begin() , end );
+   }
+  CHECK( H.size() == R.size() );
+  }
+ while( ! R.empty() ) {
+  CHECK( H.topKey() == *R.begin() && H.pop() == *R.begin() );
+  R.erase( R.begin() );
+  }
+ CHECK( H.empty() );
+ }
+
+// the top after extractBelow(): the trace of a row-0 bucket of the last
+// top refilled by the extraction (B = 4: 5 pushed and popped, 34, 36 and
+// 37 pushed, the keys below 35 extracted), whose key 37 came out before
+// 36 with topKey() 34, already extracted; then the mix of all the
+// operations at random, with the keys of 8 bits in one row of 2^8 buckets
+ADS_TEST( "radix-heap-extract-top" )
+{
+ RadixHeap< unsigned , unsigned , 4 > D;
+ D.push( 5 , 5u );
+ CHECK( D.pop() == 5 );
+ for( const unsigned k : { 34u , 36u , 37u } )
+  D.push( k , k );
+ std::vector< unsigned > out;
+ D.extractBelow( 35u , [ & ]( unsigned && x , unsigned ) {
+  out.push_back( x );
+  } );
+ CHECK( out == std::vector< unsigned >{ 34 } );
+ CHECK( D.topKey() == 36u && D.top() == 36u );
+ CHECK( D.pop() == 36u && D.pop() == 37u && D.empty() );
+ radixMixed< std::uint32_t , 4 >( 1 , 40 , 20000 );
+ radixMixed< std::uint32_t , 1 >( 2 , 1000 , 20000 );
+ radixMixed< std::uint64_t , 8 >( 3 , 5000 , 20000 );
+ radixMixed< std::int32_t , 3 >( 4 , 300 , 20000 );
+ radixMixed< std::uint8_t , 8 >( 5 , 20 , 20000 );
+ radixMixed< std::uint8_t , 3 >( 6 , 20 , 20000 );
  }
 
 // the keys extracted by extractBelow() count for the precondition of

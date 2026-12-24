@@ -629,7 +629,21 @@ and four chains of dependences thus overlap in the pipeline (the interleaving
 of [Giesen 2014](Z-bibliography.md#ref-giesen2014)); the four states share one
 stream of words of 16 bits. In the encoder the division of (21.9) by $f_c$ is a
 multiplication by a reciprocal and a shift ([Granlund and Montgomery
-1994](Z-bibliography.md#ref-granlund1994)), exact on the states below $2^{32}$.
+1994](Z-bibliography.md#ref-granlund1994)), exact for every $f_c$ on the
+states below $2^{32}$. With $t = \lceil \log_2 f_c \rceil$ and $k = 31 + t$,
+the quotient is $\lfloor ( x r + a ) / 2^k \rfloor$, either with $r = \lceil
+2^k / f_c \rceil$ and $a = 0$, or with $r = \lfloor 2^k / f_c \rfloor$ and $a
+= r$, i.e., the numerator $x + 1$ ([Robison
+2005](Z-bibliography.md#ref-robison2005)). Writing $\lceil 2^k / f_c \rceil
+f_c = 2^k + e$, the first gives $x / f_c + x e / ( f_c 2^k )$, exact when $x e
+< 2^k$, hence for all $x < 2^{32}$ if $e \le 2^{t - 1}$; otherwise $f_c - e <
+2^{t - 1}$, and the second gives $( x + 1 ) / f_c - ( x + 1 ) ( f_c - e ) / (
+f_c 2^k )$, exact for all $x < 2^{32}$ in the same way, at one addition more
+(since 0.2.0). The rounding up alone, as in the version 0.1.0, gives one more
+near the top of the states divided, $x$ close to $2^{20} f_c$, for 383
+frequencies in $[ 2964 , 4095 ]$, i.e., for some bytes of probability above
+0.72, and the state then falls in the slot of the previous symbol, which the
+decoder returns in silence.
 Its decoder is a table of the $M$ slots, which gives for each slot $j$ its
 symbol, $f_c$ and $j - c_c$. We may thus write a step of it as a mask, a
 lookup, a multiplication and an addition, and the word of 16 bits is read with
