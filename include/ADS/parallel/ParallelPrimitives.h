@@ -474,7 +474,9 @@ template< Monoid G , Executor E >
 reduceOf( E & ex , const std::vector< typename G::Value > & A );
 
 /// the exclusive prefixes of \f$ A \f$ by the monoid \f$ G \f$ and the
-/// reduction of all of \f$ A \f$, by `parallelExclusiveScan()`
+/// reduction of all of \f$ A \f$, by `parallelExclusiveScan()`, whose
+/// tiles are chained unless the values of \f$ G \f$ are exact or \f$ G \f$
+/// is selective [see `exact_associative` in `Executor.h`]
 template< Monoid G , Executor E >
 [[nodiscard]] std::pair< std::vector< typename G::Value > , typename G::Value >
 scanOf( E & ex , const std::vector< typename G::Value > & A );

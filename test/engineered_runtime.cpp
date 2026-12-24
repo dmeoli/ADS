@@ -249,6 +249,45 @@ ADS_TEST( "worker-run" )
   } );
  }
 
+// a run of more than one call nested in a call of the pool, which could wait
+// forever for the workers that the enclosing call holds, refused by its
+// precondition: in a call of bulk() on any thread, in a worker of a run, in
+// invoke(); a nested run of one call, and a run of another pool, allowed;
+// the pool still runs afterwards
+ADS_TEST( "worker-run-nested" )
+{
+ if constexpr( ADS_CONTRACTS >= 1 ) {
+  ThreadPool pool( 4 ) , other( 2 );
+  std::atomic< int > refused{ 0 } , allowed{ 0 } , other_ran{ 0 };
+  auto nested = [ & ] {
+   try {
+    pool.run( 2 , []( std::size_t ) { } );
+    }
+   catch( const contract_violation & ) {
+    refused.fetch_add( 1 );
+    }
+   pool.run( 1 , [ & ]( std::size_t ) { allowed.fetch_add( 1 ); } );
+   };
+  pool.bulk( 8 , [ & ]( std::size_t ) { nested(); } );
+  CHECK( ( refused.load() == 8 ) && ( allowed.load() == 8 ) );
+  Meet meet( 2 );
+  pool.run( 2 , [ & ]( std::size_t ) {
+   meet.wait();
+   nested();
+   } );
+  CHECK( ( refused.load() == 10 ) && ( allowed.load() == 10 ) );
+  pool.invoke( nested , nested );
+  CHECK( ( refused.load() == 12 ) && ( allowed.load() == 12 ) );
+  pool.bulk( 4 , [ & ]( std::size_t ) {
+   other.run( 2 , [ & ]( std::size_t ) { other_ran.fetch_add( 1 ); } );
+   } );
+  CHECK( other_ran.load() == 8 );
+  std::atomic< int > calls{ 0 };
+  pool.run( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+  CHECK( calls.load() == 4 );
+  }
+ }
+
 // the lock of each executor: increments of a shared counter by all the
 // workers, none lost; try_lock() refused while another thread holds the
 // lock and taken once it is free; workers that skip the section when it

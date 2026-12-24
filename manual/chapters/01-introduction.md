@@ -2410,7 +2410,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `interop/parallel/SenderExecutor.h` | interop | `SenderExecutor` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/StdParExecutor.h` | interop | `StdParExecutor` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/TaskflowExecutor.h` | interop | `TaskflowExecutor` | [25](25-parallel.md#ch-25) |
-| `parallel/Executor.h` | core | `Sequential` | [25](25-parallel.md#ch-25) |
+| `parallel/Executor.h` | core | `exact_associative`, `Sequential` | [25](25-parallel.md#ch-25) |
 | `parallel/FastFlowExecutor.h` | advanced | `FastFlowLock`, `FastFlowExecutor` | [25](25-parallel.md#ch-25) |
 | `parallel/Mailbox.h` | advanced | `Mailbox`, `NoCoalescing`, `CoalesceBy` | [25](25-parallel.md#ch-25) |
 | `parallel/OpenMPExecutor.h` | advanced | `OpenMPLock`, `OpenMPExecutor` | [25](25-parallel.md#ch-25) |

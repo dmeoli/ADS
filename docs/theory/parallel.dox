@@ -160,13 +160,19 @@
  tasks left is ready, so that the depth of what is left decreases by 1, which
  can happen at most \f$ D \f$ times. The patterns of `Executor.h` approach the
  greedy schedule from the side of the data: a loop is cut into \f$ B \f$
- blocks, which the threads claim one at a time from a counter, so that a
- thread is idle only when no block is left, and the time is
+ blocks, which the threads claim from a counter, so that a thread is idle
+ only when no block is left, and the time is
  \f$ T_p \le W / p + \max_b w_b \f$ for blocks of work \f$ w_b \f$. With
  blocks of equal work \f$ W / B \f$ this is \f$ ( W / p ) ( 1 + p / B ) \f$,
- and the cut into at most \f$ \bar{B} \f$ blocks (`kBlocks` = 64 by
- default) of at least `kGrain` indices trades this loss against the cost of
- a claim, a fetch-and-add on a shared line.
+ and the cut into at most \f$ \bar{B} \f$ blocks (`kBlocks` = 4096 by
+ default) of at least `kGrain` indices leaves blocks to hundreds of threads;
+ the cost of a claim, a compare-and-swap on a shared line, is kept apart
+ from the partition, since the pool claims runs of
+ \f$ \max\{ 1 , \lfloor r / ( 2 p ) \rfloor \} \f$ consecutive blocks when
+ \f$ r \f$ are left (the guided self-scheduling of Polychronopoulos and
+ Kuck), \f$ O( p \log( B / p ) ) \f$ claims per loop, with the same bound on
+ the time, since a run of \f$ k > 1 \f$ blocks is claimed with at least
+ \f$ 2 p k \f$ blocks left.
 
  The pool of ADS (`ThreadPool`) schedules by work stealing: each thread keeps
  its tasks on a deque of Chase and Lev, takes them from the bottom, and, when
@@ -178,7 +184,8 @@
  \f$ O( p D ) \f$, and since a steal moves the oldest task, which in a fork
  and join is the largest, the steals are few when the parallelism is large.
  The job of `bulk()` pushes \f$ \min\{ p - 1 , n - 1 \} \f$ tokens that the
- thieves take one at a time and that claim the calls from a shared counter,
+ thieves take one at a time and that claim runs of calls from a shared
+ counter,
  so that its calls are balanced as in the dynamic schedule and no task is
  allocated; `invoke()` waits for a stolen call by running other tasks,
  stolen from any deque (not the leapfrogging of Wagner and Calder, which
@@ -204,16 +211,21 @@
  \f$ \lceil n / s \rceil \f$ blocks.
  `parallelReduce()` reduces each block by a call `f( lo , hi )` into a partial
  result and combines the partial results by \f$ \oplus \f$ in the order of the
- blocks, so that its result is
+ blocks, by a tree of two levels that depends only on \f$ B \f$: the groups
+ of \f$ F = 64 \f$ consecutive blocks (`kReduceFan`), each folded from its
+ first, in parallel, and then the groups folded from `id`, so that its result
+ is
  \f[
-   \mathit{id} \oplus r_0 \oplus r_1 \oplus \cdots \oplus r_{B - 1} ,
-   \qquad r_b = f( \mathit{lo}_b , \mathit{hi}_b ) , \tag{3}
+   \mathit{id} \oplus G_0 \oplus \cdots \oplus G_{\lceil B / F \rceil - 1} ,
+   \qquad G_k = r_{k F} \oplus \cdots \oplus r_{\min\{ B , k F + F \} - 1}
+   , \qquad r_b = f( \mathit{lo}_b , \mathit{hi}_b ) , \tag{3}
  \f]
- whatever the executor and the number of its threads; (3) is the sum by blocks,
- which equals the sum from left to right when \f$ \oplus \f$ is associative,
- and is the same on every executor also when \f$ \oplus \f$ is associative
- only up to rounding, as the sum of floating point numbers is. The reduction
- has work \f$ O( n ) \f$ and depth \f$ O( n / B + B ) \f$, the blocks and then
+ all the folds from the left, whatever the executor and the number of its
+ threads; (3) is the sum by blocks and groups, which equals the sum from left
+ to right when \f$ \oplus \f$ is associative, and is the same on every
+ executor also when \f$ \oplus \f$ is associative only up to rounding, as
+ the sum of floating point numbers is. The reduction has work \f$ O( n ) \f$
+ and depth \f$ O( n / B + F + B / F ) \f$, the blocks, the groups and then
  their combination.
 
  The prefix sums \f$ y_i = x_0 \oplus \cdots \oplus x_i \f$ (or up to
@@ -232,10 +244,20 @@
    \tag{4}
  \f]
  then they publish \f$ P_c \f$ and scan the tile from the prefix before it,
- which is still in the cache: \f$ 2 n \f$ moves.
+ which is still in the cache: \f$ 2 n \f$ moves. The grouping of (4) depends
+ on the timing of the threads, which changes nothing when \f$ \oplus \f$ is
+ exactly associative (`exact_associative`: the integral, enumeration and
+ pointer types, or an operation that declares it), but changes the last bits
+ of a sum of doubles from run to run; for those operations the scan is
+ chained, as the StreamScan of Yan, Long and Zhang: a tile waits for the
+ prefix of the tile before it alone, \f$ P_c = P_{c - 1} \oplus a_c \f$,
+ and on one thread the scan goes by the same tiles, so that the prefixes are
+ those of the sequential scan by tiles on every executor and in every run,
+ at the price of one transfer of a line per tile.
 
  <em>Lemma 2 (the look-back ends).</em> The scan by decoupled look-back ends on
- any executor, and its prefixes are those of the scan from left to right.
+ any executor, and its prefixes are those of the scan from left to right
+ (those of the scan by tiles for the chained scan).
 
  In fact, a thread waits only for a tile before its own, and the tiles are
  claimed in increasing order: a tile before \f$ c \f$ is held by a thread that
@@ -693,7 +715,11 @@
  call, which might wait for it forever. Hence the \f$ p - 1 \f$ idle workers
  claim the \f$ p - 1 \f$ calls, one each, as soon as they wake (the run wakes
  the sleeping ones through the event count of the pool), and all the calls
- run together. On the other executors the same property rests on the
+ run together. The hypothesis fails for a run of \f$ p > 1 \f$ calls made
+ inside a call of the same pool (on a worker, or in a call of `bulk()`,
+ `invoke()` or `run()` that has not returned), which may wait forever for
+ the workers that the enclosing call holds, and the precondition of `run()`
+ refuses it. On the other executors the same property rests on the
  runtime: the team of a region of OpenMP has its \f$ p \f$ threads from the
  start; a thread of oneTBB inside `isolate()` takes only the tasks spawned
  within it, and the arena has \f$ p \f$ threads when the threads of oneTBB
@@ -1108,6 +1134,14 @@
       Report CMU-CS-90-190, Carnegie Mellon University, 1990
  \see D. Merrill, M. Garland, Single-pass parallel prefix scan with
       decoupled look-back, Technical Report NVR-2016-002, NVIDIA, 2016
+ \see S. Yan, G. Long, Y. Zhang, StreamScan: fast scan algorithms for GPUs
+      without global barrier synchronization, ACM SIGPLAN Symposium on
+      Principles and Practice of Parallel Programming (PPoPP), 229-238,
+      2013, doi:10.1145/2442516.2442539
+ \see C. D. Polychronopoulos, D. J. Kuck, Guided self-scheduling: a
+      practical scheduling scheme for parallel supercomputers, IEEE
+      Transactions on Computers C-36(12), 1425-1439, 1987,
+      doi:10.1109/TC.1987.5009495
  \see P. J. Varman, S. D. Scheufler, B. R. Iyer, G. R. Ricard, Merging
       multiple lists on hierarchical-memory multiprocessors, Journal of
       Parallel and Distributed Computing 12(2), 171-177, 1991,

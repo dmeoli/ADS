@@ -42,10 +42,10 @@
  * - `parallelFor( ex , first , last , f )` and
  *   `parallelForBlocks( ex , first , last , f )`, the loop over
  *   \f$ [ \mathit{first} , \mathit{last} ) \f$ cut into blocks of at least
- *   \f$ g \f$ indices (the grain), which the threads claim one at a time
- *   from a counter, so that a faster thread takes more blocks (the dynamic
- *   schedule); the second gives \f$ f \f$ a whole block, `f( lo , hi )`,
- *   which lets the compiler vectorize its loop;
+ *   \f$ g \f$ indices (the grain), which the threads claim from a counter (one
+ *   at a time, or in runs on the pool), so that a faster thread takes more
+ *   blocks (the dynamic schedule); the second gives \f$ f \f$ a whole block,
+ *   `f( lo , hi )`, which lets the compiler vectorize its loop;
  * - `parallelReduce( ex , first , last , id , f , op )`, the reduction of
  *   the blocks by `f( lo , hi )` into partial results, combined by
  *   \f$ \oplus \f$ (`op`) in the order of the blocks, and
@@ -56,17 +56,22 @@
  *
  * The blocks depend only on the number of indices, on the grain and on the
  * most blocks \f$ \bar{B} \f$ of the call, never on the number of threads: at
- * most \f$ \bar{B} \f$ of them (`kBlocks` = 64 by default), each of at least
- * \f$ g \f$ indices. A block is a claim, a fetch-and-add on a shared line,
- * and a partial result of a reduction, on a line of its own: 64 blocks keep
- * the claims few (a sum of \f$ 10^6 \f$ integers of 64 bits takes blocks of
- * 125 KB) and still leave 8 blocks to each of 8 threads; a loop whose calls
- * cost very different times, e.g., one on the nodes of a frontier of a
- * graph, passes a larger \f$ \bar{B} \f$ (and a smaller grain) for a finer
- * balance. Hence a reduction gives the same result on every
+ * most \f$ \bar{B} \f$ of them (`kBlocks` = 4096 by default), each of at
+ * least \f$ g \f$ indices. The partition is fine, so that hundreds of
+ * threads find blocks to take, while the unit of claim is not the block:
+ * the pool [see `ThreadPool.h`] claims runs of consecutive calls, so that a
+ * loop of \f$ B \f$ blocks on \f$ p \f$ threads makes
+ * \f$ O( p \log( B / p ) ) \f$ claims rather than \f$ B \f$. A loop whose
+ * calls cost very different times, e.g., one on the nodes of a frontier of
+ * a graph, passes a smaller grain for a finer balance. The partial results
+ * of a reduction, one per block on a line of its own, are combined by a
+ * tree of two levels that depends only on their number \f$ B \f$: those of
+ * each group of `kReduceFan` = 64 consecutive blocks from the first, in
+ * parallel, and then the groups from `id`, in their order (a plain fold
+ * when \f$ B \le 64 \f$). Hence a reduction gives the same result on every
  * executor, `Sequential` included, also with an operation that is
  * associative only up to rounding, e.g., the sum of doubles; that result is
- * the sum by blocks, not the one of `std::accumulate()`.
+ * the sum by blocks and groups, not the one of `std::accumulate()`.
  *
  * The prefix sums are those of Merrill and Garland, written for the
  * processors instead of the graphics cards: the input is cut into tiles of
@@ -88,13 +93,26 @@
  * tiles claimed before it, which threads that are running hold; the first
  * tile not done has no tile to wait for, so that the scan always ends, on
  * any executor. The look-back reads \f$ O( 1 ) \f$ tiles on average when the
- * threads go at the same pace, and at most \f$ c \f$.
+ * threads go at the same pace, and at most \f$ c \f$. Its grouping of the
+ * aggregates depends on which tiles had published, which changes nothing
+ * when \f$ \oplus \f$ is exactly associative (`exact_associative`, e.g.,
+ * the sums of integers, the least and the largest value) but may change the
+ * last bits of a sum of doubles from run to run; for the other operations
+ * the scan is therefore chained (the StreamScan of Yan, Long and Zhang):
+ * tile \f$ c \f$ waits for the inclusive prefix of tile \f$ c - 1 \f$, so
+ * that always \f$ P_c = P_{c - 1} \oplus a_c \f$, and the scan gives on
+ * every executor, `Sequential` included, the values of the sequential scan
+ * by tiles. The chain costs one transfer of a line per tile, about
+ * \f$ 10^5 \f$ of them for \f$ 10^9 \f$ doubles, while the reduction of
+ * the tiles still runs in parallel.
  *
  * The algorithms take \f$ O( W / p + D ) \f$ time on \f$ p \f$ threads for
  * work \f$ W \f$ and depth \f$ D \f$, with the dynamic schedule within a
  * factor of 2 of the best when the blocks are many more than the threads
  * (the greedy schedule of Graham); the reduction and the scans have
- * \f$ W = O( n ) \f$ and \f$ D = O( n / B + B ) \f$ for \f$ B \f$ blocks.
+ * \f$ W = O( n ) \f$, and \f$ D = O( n / B + 64 + B / 64 ) \f$ for the
+ * reduction of \f$ B \f$ blocks, \f$ D = O( n / B + B ) \f$ for the scans
+ * of \f$ B \f$ tiles.
  *
  * The contracts [see `Contract.h`]: \f$ f \f$ may run on any thread, and its
  * calls on distinct indices must not race; an exception thrown by a call
@@ -112,6 +130,10 @@
  *      Report CMU-CS-90-190, Carnegie Mellon University, 1990
  * \see D. Merrill, M. Garland, Single-pass parallel prefix scan with
  *      decoupled look-back, Technical Report NVR-2016-002, NVIDIA, 2016
+ * \see S. Yan, G. Long, Y. Zhang, StreamScan: fast scan algorithms for GPUs
+ *      without global barrier synchronization, ACM SIGPLAN Symposium on
+ *      Principles and Practice of Parallel Programming (PPoPP), 229-238,
+ *      2013, doi:10.1145/2442516.2442539
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -157,8 +179,12 @@ namespace ADS
 {
 
 /// the largest number of blocks into which the loops and the reductions cut
-/// their indices, by default
-inline constexpr std::size_t kBlocks = 64;
+/// their indices, by default (since 0.2.0; 64 before)
+inline constexpr std::size_t kBlocks = 4096;
+
+/// the partial results of a reduction folded in each group of its tree of
+/// two levels (since 0.2.0)
+inline constexpr std::size_t kReduceFan = 64;
 
 /// the least number of indices of a block of the loops, by default
 inline constexpr std::size_t kGrain = 1024;
@@ -193,6 +219,46 @@ concept WorkerExecutor =
    l.unlock();
    { l.try_lock() } -> std::convertible_to< bool >;
    };
+
+namespace detail
+{
+
+/// the flag `Op::exact_associative`, if `Op` declares it
+template< class Op >
+constexpr int exactFlag( void )
+{
+ if constexpr( requires {
+		{ Op::exact_associative } -> std::convertible_to< bool >;
+	        } )
+  return( bool( Op::exact_associative ) ? 1 : 0 );
+ else
+  return( -1 );
+ }
+
+}  // end( namespace detail )
+
+/// whether \f$ \oplus \f$ (`Op`) is exactly associative on the values
+/// `T`, i.e., \f$ ( a \oplus b ) \oplus c \f$ and \f$ a \oplus ( b \oplus
+/// c ) \f$ are the same value, not only up to rounding: the flag
+/// `Op::exact_associative` when `Op` declares it, otherwise true for the
+/// integral, enumeration and pointer types and false for the others (the
+/// floating point types, and the classes, which a specialization may
+/// declare exact); the scans combine the aggregates of their tiles in any
+/// grouping only when it holds (since 0.2.0)
+template< class Op , class T >
+struct exact_associative
+    : std::bool_constant<
+	detail::exactFlag< Op >() >= 0
+	  ? detail::exactFlag< Op >() == 1
+	  : ( std::is_integral_v< T > || std::is_enum_v< T > ||
+	      std::is_pointer_v< T > ) >
+{ };
+
+/// the value of `exact_associative< Op , T >`
+template< class Op , class T >
+inline constexpr bool exact_associative_v =
+  exact_associative< std::remove_cvref_t< Op > ,
+		     std::remove_cvref_t< T > >::value;
 
 namespace detail
 {
@@ -407,10 +473,16 @@ void parallelFor( E & ex , std::size_t first , std::size_t last , F && f ,
 ///     \mathit{part}[ i ] \gets f( \mathit{lo}_i , \mathit{hi}_i ) , 1 ,
 ///     \bar{B} )\quad \triangleright\ \mathit{part}[ i ] \text{ on a line}
 ///     \text{ of its own} \cr
-/// 4 & \quad r \gets \mathit{id} \cr
-/// 5 & \quad \textbf{for}\ i \gets 0\ \textbf{to}\ b - 1\ \textbf{do}\ r
-///     \gets r \oplus \mathit{part}[ i ] \cr
-/// 6 & \quad \textbf{return}\ r
+/// 4 & \quad \textbf{if}\ b \le 64\ \textbf{then}\ \textbf{return}
+///     \ \mathit{id} \oplus \mathit{part}[ 0 ] \oplus \cdots \oplus
+///     \mathit{part}[ b - 1 ]\quad \triangleright\ \text{from the left}
+///     \cr
+/// 5 & \quad \mathrm{parallelFor}( \mathit{ex} , 0 , \lceil b / 64 \rceil ,
+///     k \mapsto G[ k ] \gets \mathit{part}[ 64 k ] \oplus \cdots \oplus
+///     \mathit{part}[ \min\{ b , 64 k + 64 \} - 1 ] , 1 ) \cr
+/// 6 & \quad \textbf{return}\ \mathit{id} \oplus G[ 0 ] \oplus \cdots
+///     \oplus G[ \lceil b / 64 \rceil - 1 ]\quad \triangleright\ \text{from}
+///     \text{ the left}
 /// \end{array}}
 /// \f]
 /// \pre \f$ \oplus \f$ is associative
@@ -494,6 +566,11 @@ parallelForMin( E & ex , std::size_t first , std::size_t last , T id , F && f ,
 /// 17 & \quad \textbf{return}\ P[ T - 1 ]
 /// \end{array}}
 /// \f]
+/// When \f$ \oplus \f$ is not exactly associative on \f$ T \f$ [see
+/// `exact_associative`], the lines 9-14 are instead the chain, \f$ e \gets
+/// P[ c - 1 ] \f$ once \f$ \mathit{flag}[ c - 1 ] = 2 \f$, and the scan
+/// on one thread of line 3 goes by the same tiles, so that the result is
+/// the same on every executor (since 0.2.0).
 /// \pre \f$ \oplus \f$ is associative
 template< Executor E , std::random_access_iterator I ,
 	  std::random_access_iterator O , class T , class Op = std::plus<> >

@@ -72,10 +72,12 @@ struct alignas( 64 ) ScanTile
  };
 
 /// the scan of the n items from in into out by decoupled look-back,
-/// inclusive or not; the total
+/// inclusive or not, or chained when \f$ \oplus \f$ is not exactly
+/// associative on T; the total
 template< bool Inclusive , class E , class I , class O , class T , class Op >
 T lookBackScan( E & ex , I in , std::size_t n , O out , T init , Op & op )
 {
+ constexpr bool exact = exact_associative_v< Op , T >;
  const std::size_t p = ex.concurrency();
  // tiles of about 64 KB, at least 256 items
  const std::size_t tile =
@@ -83,6 +85,30 @@ T lookBackScan( E & ex , I in , std::size_t n , O out , T init , Op & op )
 				   std::max< std::size_t >( sizeof( T ) ,
 							    1 ) );
  const std::size_t tiles = ( n + tile - 1 ) / tile;
+ // not exact: by tiles on one thread, grouped as the chain groups them
+ if constexpr( ! exact )
+  if( ( p == 1 ) || ( tiles <= 1 ) ) {
+   T P = init;
+   for( std::size_t lo = 0 ; lo < n ; lo += tile ) {
+    const std::size_t hi = std::min( n , lo + tile );
+    T run = P;
+    std::optional< T > a;
+    for( std::size_t i = lo ; i < hi ; ++i ) {
+     T x = in[ i ];
+     a = a ? op( *a , x ) : x;
+     if constexpr( Inclusive ) {
+      run = op( run , x );
+      out[ i ] = run;
+      }
+     else {
+      out[ i ] = run;
+      run = op( run , x );
+      }
+     }
+    P = op( P , *a );
+    }
+   return( P );
+   }
  if( ( p == 1 ) || ( tiles <= 1 ) ) {  // one pass on one thread
   T acc = init;
   for( std::size_t i = 0 ; i < n ; ++i ) {
@@ -115,7 +141,18 @@ T lookBackScan( E & ex , I in , std::size_t n , O out , T init , Op & op )
     for( std::size_t i = lo + 1 ; i < hi ; ++i )
      a = op( a , T( in[ i ] ) );
     T excl = init;
-    if( c > 0 ) {
+    if constexpr( ! exact ) {
+     if( c > 0 ) {  // the chain: the prefix of the tile before, always
+      unsigned k = 0;
+      std::uint8_t f;
+      while( ( f = S[ c - 1 ].flag.load( std::memory_order_acquire ) ) < 2 )
+       spinPause( k );
+      if( f == 3 )  // a tile that failed
+       throw( 0 );
+      excl = *S[ c - 1 ].prefix;
+      }
+     }
+    else if( c > 0 ) {
      S[ c ].aggregate.emplace( a );
      S[ c ].flag.store( 1 , std::memory_order_release );
      // the look-back: aggregates on the left, until a prefix
@@ -276,9 +313,26 @@ T parallelReduce( E & ex , std::size_t first , std::size_t last , T id ,
        f( first + i * size , std::min( last , first + ( i + 1 ) * size ) ) );
     } ,
    1 , b );
+ // the tree of two levels: the groups of kReduceFan consecutive blocks,
+ // each folded from its first, then the groups folded from id
+ const std::size_t groups = ( b + kReduceFan - 1 ) / kReduceFan;
+ if( groups > 1 )
+  parallelForBlocks(
+    ex , 0 , groups ,
+    [ & ]( std::size_t lo , std::size_t hi ) {
+     for( std::size_t k = lo ; k < hi ; ++k ) {
+      const std::size_t f = k * kReduceFan ,
+			l = std::min( b , f + kReduceFan );
+      T g = std::move( *part[ f ].v );
+      for( std::size_t i = f + 1 ; i < l ; ++i )
+       g = op( std::move( g ) , std::move( *part[ i ].v ) );
+      part[ f ].v.emplace( std::move( g ) );
+      }
+     } ,
+    1 , groups );
  T r = std::move( id );
- for( auto & x : part )
-  r = op( std::move( r ) , std::move( *x.v ) );
+ for( std::size_t i = 0 ; i < b ; i += ( groups > 1 ? kReduceFan : 1 ) )
+  r = op( std::move( r ) , std::move( *part[ i ].v ) );
  return( r );
  }
 

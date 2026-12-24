@@ -78,21 +78,34 @@
  * \f$ n c / p + c + ( p - 1 ) \sigma / 2 \f$ after the wake-up,
  * \f$ \sigma \f$ the time of a steal, since its \f$ h \f$ tokens are
  * stolen one at a time from the top of one deque and each thief claims
- * calls as soon as it holds one; a steal costs one compare-and-swap, a
- * claim one fetch-and-add on the line of the job.
+ * calls as soon as it holds one; a steal costs one compare-and-swap, and
+ * so does a claim, on the line of the job. A claim takes a run of
+ * \f$ \max\{ 1 , \lfloor r / ( 2 p ) \rfloor \} \f$ consecutive calls
+ * when \f$ r \f$ are left (the guided schedule of Polychronopoulos and
+ * Kuck, since 0.2.0; one call per claim before), so that a job makes
+ * \f$ O( p \log( n / p ) ) \f$ claims instead of \f$ n \f$, and the bound
+ * above still holds, since a run of \f$ k > 1 \f$ calls claimed with
+ * \f$ r \ge 2 p k \f$ left ends before the others run out of calls.
  *
  * The contracts [see `Contract.h`]: \f$ p \ge 1 \f$; the pool outlives the
  * calls; an exception thrown by \f$ f \f$ in `bulk()` stops the claims and
  * is thrown again by `bulk()` once the calls already started have returned,
  * the same for \f$ f \f$ and \f$ g \f$ in `invoke()`; `run( p , f )` needs
  * \f$ p - 1 \f$ workers idle besides the caller (all of them if it is called
- * from outside the pool with \f$ p \f$ its threads), and throws again the
+ * from outside the pool with \f$ p \f$ its threads) and, for \f$ p > 1
+ * \f$, a caller that is not inside a call of the pool (checked: a run
+ * nested in a call of `bulk()` or of another run could wait forever for
+ * the workers held by the enclosing call), and throws again the
  * first exception of its calls once all have returned. The operations are
  * defined in `ThreadPool.tpp`.
  *
  * \see D. Chase, Y. Lev, Dynamic circular work-stealing deque, ACM
  *      Symposium on Parallelism in Algorithms and Architectures (SPAA),
  *      21-28, 2005, doi:10.1145/1073970.1073974
+ * \see C. D. Polychronopoulos, D. J. Kuck, Guided self-scheduling: a
+ *      practical scheduling scheme for parallel supercomputers, IEEE
+ *      Transactions on Computers C-36(12), 1425-1439, 1987,
+ *      doi:10.1109/TC.1987.5009495
  * \see R. D. Blumofe, C. E. Leiserson, Scheduling multithreaded
  *      computations by work stealing, Journal of the ACM 46(5), 720-748,
  *      1999, doi:10.1145/324133.324234
@@ -205,10 +218,14 @@ class ThreadPool
  ///     \ \text{also run by a thief of a token, which then decrements }
  ///     J.\mathit{out} \cr
  /// 11 & \quad \textbf{loop} \cr
- /// 12 & \qquad i \gets \mathrm{fetchAndAdd}( J.\mathit{next} , 1 );
- ///     \ \textbf{if}\ i \ge n\ \textbf{then return} \cr
- /// 13 & \qquad f( i )\quad \triangleright\ \text{if it throws, keep the }
- ///     \text{exception and set } J.\mathit{next} \gets n
+ /// 12 & \qquad i \gets J.\mathit{next};\ \textbf{if}\ i \ge n
+ ///     \ \textbf{then return} \cr
+ /// 13 & \qquad k \gets \max\{ 1 , \lfloor ( n - i ) / ( 2 p ) \rfloor
+ ///     \};\ \textbf{if}\ \textbf{not}\ \mathrm{CAS}( J.\mathit{next} ,
+ ///     i , i + k )\ \textbf{then continue} \cr
+ /// 14 & \qquad \textbf{for}\ j \gets i\ \textbf{to}\ i + k - 1
+ ///     \ \textbf{do}\ f( j )\quad \triangleright\ \text{if it throws,}
+ ///     \text{ keep the exception and set } J.\mathit{next} \gets n
  /// \end{array}}
  /// \f]
  template< class F >
@@ -271,6 +288,9 @@ class ThreadPool
  /// \end{array}}
  /// \f]
  /// \pre \f$ p \le \f$ `concurrency()`, with \f$ p - 1 \f$ workers idle
+ /// \pre for \f$ p > 1 \f$, the caller is not inside a call of the pool
+ /// (a worker, or a call of `bulk()`, `invoke()` or `run()` not returned),
+ /// checked since 0.2.0: a run nested there may wait forever
  template< class F >
  void run( std::size_t p , F && f );
 
@@ -326,6 +346,14 @@ class ThreadPool
 
  /// claims a call of the open run and makes it; false if none was left
  bool claim( void );
+
+ /// true if the running thread is inside a call of the pool: one of its
+ /// workers, or a thread in a call of `bulk()`, `invoke()` or `run()` that
+ /// has not returned, where a run of \f$ p > 1 \f$ calls could wait
+ /// forever for the workers that it holds, or for the run that holds them
+ [[nodiscard]] bool runNestedInACallOfThisPool( void ) const noexcept {
+  return( tl_self.pool == this );
+  }
 
  /// the longest look, in ns, so that the windows fit their clock
  static constexpr std::int64_t kLongestSpin = std::int64_t( 1 ) << 58;

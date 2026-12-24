@@ -1134,6 +1134,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   thread and an inbox that communicated, $p^2$ of them when all the
   workers send to all, in section 25.13 of the manual, in section 24.4 for
   one inbox, in the theory page and in the comment of `Channels.h`
+- `exact_associative< Op , T >` and `exact_associative_v` of `Executor.h`,
+  whether an operation is exactly associative on its values: the flag
+  `Op::exact_associative` when declared, otherwise true for the integral,
+  enumeration and pointer types; `scanOf()` declares exact the monoids whose
+  values are exact or that are selective. `MeshChannels::queues()`, the
+  queues made so far, and `kReduceFan`, the groups of the tree of the
+  reductions. Sections 25.6 and 25.13 of the manual describe them
 - the benchmark `mpsc producers` of `bench-concurrent`, with
   `ADS_BENCH_PRODUCERS=k`: k threads send into one `MPSCInbox`,
   `MPSCQueue`, `boost::lockfree::queue` and `moodycamel::ConcurrentQueue`
@@ -1755,12 +1762,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   after a sequential step of more than 2 ms waited for their wake-up and
   ran on cores that the governor of the frequency had slowed down
 - the loops and the reductions of `Executor.h` cut their indices into at
-  most 64 blocks (`kBlocks`, 256 before), or into at most the blocks of the
-  new last parameter of `blocksOf()`, `parallelForBlocks()`,
+  most 4096 blocks (`kBlocks`, 256 before), or into at most the blocks of
+  the new last parameter of `blocksOf()`, `parallelForBlocks()`,
   `parallelFor()` and `parallelReduce()`, and the partial results of
-  `parallelReduce()` take a line of the cache each: a sum of 10^6 integers
-  of 64 bits claims 64 blocks of 125 KB instead of 256 of 31 KB, and its
-  threads no longer write to the same lines
+  `parallelReduce()` take a line of the cache each, so that its threads no
+  longer write to the same lines; a loop of at least 4096 grains gives work
+  to up to 4096 threads, instead of 256, and the claims stay few, since the
+  pool claims runs of blocks
+- the jobs of `ThreadPool::bulk()` claim runs of max(1, floor(r / (2 p)))
+  consecutive calls when r are left, by one compare-and-swap each (the
+  guided self-scheduling of Polychronopoulos and Kuck), instead of one call
+  per fetch-and-add: a job of n calls makes O(p log(n / p)) claims, and the
+  bound of Lemma 25.4 still holds. The test
+  `engineered_parallel.parallel-blocks-runs` checks the bound on the claims
+- `parallelReduce()` combines its partial results by a tree of two levels
+  that depends only on their number B: the groups of 64 consecutive blocks
+  (`kReduceFan`) folded from their first, in parallel, and then the groups
+  folded from `id`, so that its depth is O(n / B + 64 + B / 64) instead of
+  O(n / B + B); for B <= 64 it is the fold of before. The result is the same
+  on every executor, as before, but on floating point numbers it may differ
+  in the last bits from that of 0.1.0, whose blocks and grouping were
+  others. Section 25.6 of the manual describes the tree, and the test
+  `engineered_parallel.parallel-blocks-runs` checks the grouping on every
+  executor
 - `MeshChannels`, the default channels of every executor, makes the queue of
   a pair of workers at the first push of its sender, instead of the p^2
   queues at construction: the channels of p workers take a pointer per pair
@@ -1857,6 +1881,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   case are named `geometric` instead of `road`, so that a geometric graph is
   never reported as a road network. Appendix B of the manual says so, and
   `results/README.md` marks the cells of that run to be measured again
+- `parallelInclusiveScan()` and `parallelExclusiveScan()` with an operation
+  that is not exactly associative (`exact_associative`, e.g., the sum of
+  doubles) are chained: a tile waits for the prefix of the tile before it
+  alone, and on one thread the scan goes by the same tiles, so that the
+  prefixes are the same on every executor and in every run; before, the
+  grouping of the look-back depended on the timing of the threads, and two
+  scans of the same doubles could differ in the last bits. The scans of the
+  integers keep the look-back. Section 25.6 of the manual says so, the test
+  `engineered_parallel.parallel-scan-doubles` checks 100 scans against
+  `Sequential` bit for bit
+- `ThreadPool::run( p , f )` with p > 1 called inside a call of the same
+  pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
+  returned), which could wait forever for the workers held by the enclosing
+  call, violates the precondition `! runNestedInACallOfThisPool()` and
+  throws `contract_violation` before it takes the mutex of the runs; a run
+  of one call and a run on another pool stay allowed. Section 25.5 of the
+  manual says so, the test `engineered_runtime.worker-run-nested` checks it
 - CMake builds the benchmarks `succinct` and `compression`, with their
   competitors under the prefix `ADS_BENCH_OPT` and the bit vectors of pasta
   from `ADS_PASTA`, as the makefile does with `OPT` and `PASTA`
