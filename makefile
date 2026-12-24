@@ -100,7 +100,8 @@ INC      = $(ADSINC) $(ADSLEMONINC) -Itest \
            -DADS_ASSIGNMENT_LEMON=1) \
            -DADS_CONTRACTS=$(ADS_TEST_CONTRACTS)
 LIBS     = $(ADSLIB) $(STACK)
-HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h test/RoaringChecks.h
+HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h test/RoaringChecks.h \
+           test/CountedNew.h
 PROGRAMS = $(shell awk '/^[a-z]/{print $$1}' test/tests.txt | sort -u)
 BINS     = $(addprefix $(BUILD)/,$(addsuffix $(ADSEXE),$(PROGRAMS)))
 

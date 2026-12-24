@@ -30,15 +30,19 @@
  * \f$ i \f$, and the first item of each block before it to the back of the
  * block that precedes it, which costs \f$ O( 1 ) \f$ per block as above;
  * the first block gives or takes a place of its gap \f$ g \f$, and a block
- * is added at the front when \f$ g = 0 \f$ (removed when \f$ g = b \f$),
- * once every \f$ b \f$ insertions at most. Hence an operation at
+ * is added at the front when \f$ g = 0 \f$. A block that empties at
+ * either end is kept, and freed only when a second one empties beside it
+ * (\f$ g = 2 b \f$ at the front, two empty blocks at the back), so that
+ * \f$ b \f$ operations at least separate the making of a block from its
+ * freeing, and alternating insertions and removals at one end cost
+ * \f$ O( 1 ) \f$ amortized each. Hence an operation at
  * \f$ i \f$ moves \f$ O( 1 + \min\{ i , b , n - i \} + \min\{ i , n - i \}
  * / b ) \f$ items, i.e., \f$ O( 1 + \min\{ i , \sqrt{n} , n - i \} ) \f$
  * amortized, which is the bound of exercise 2.11 of Morin's book (that of
  * exercise 2.10, \f$ O( 1 + \min\{ \sqrt{n} , n - i \} ) \f$, holds already
  * for the shifts toward the back), with \f$ O( \sqrt{n} ) \f$ places wasted:
- * the gap, the free places of the last block and the directory of the
- * blocks.
+ * the gap, the free places of the last two blocks and the directory of
+ * the blocks.
  *
  * The blocks and the vector of the blocks come from the allocator `A`,
  * `std::allocator` by default (the blocks from `std::make_unique`), with
@@ -47,8 +51,8 @@
  * The contracts [see `Contract.h`]: an index is below `size()` (at most
  * `size()` for an insertion), and `pop_back()` needs a vector that is not
  * empty, as `pop_front()`; the invariant is that the blocks but the first
- * and the last are full, that the gap is below \f$ b \f$ and that they
- * count `size()` items. The operations are defined in `TieredVector.tpp`.
+ * and the last two are full, that the gap is below \f$ 2 b \f$ and that
+ * they count `size()` items. The operations are defined in `TieredVector.tpp`.
  *
  * \see M. T. Goodrich, J. G. Kloss II, Tiered vectors: efficient dynamic
  *      arrays for rank-based sequences, Algorithms and Data Structures
@@ -228,8 +232,8 @@ class TieredVector
  /// 5 & \qquad B_{j-1}[ B_{j-1}.\mathit{off} + b - 1 ] \gets B_j[
  ///     B_j.\mathit{off} ];\ B_j.\mathit{off} \gets B_j.\mathit{off} + 1 \cr
  /// 6 & \quad n \gets n - 1 \cr
- /// 7 & \quad \textbf{if}\ \text{the last block is empty}\ \textbf{then}
- ///     \ \text{remove it} \cr
+ /// 7 & \quad \textbf{if}\ \text{the last two blocks are empty}
+ ///     \ \textbf{then}\ \text{remove the last} \cr
  /// 8 & \quad \textbf{if}\ b > 64\ \textbf{and}\ 4 n < b^2\ \textbf{then}
  ///     \ \mathrm{rebuild}( n )
  /// \end{array}}
@@ -474,14 +478,15 @@ class TieredVector
  /// 1 & \textbf{procedure}\ \mathrm{insertFront}( i , x ) \cr
  /// 2 & \quad \textbf{if}\ g = 0\ \textbf{then}\ \text{add an empty}
  ///     \text{ block at the front};\ g \gets b \cr
- /// 3 & \quad w \gets g + i - 1;\ k \gets \lfloor w / b \rfloor \cr
- /// 4 & \quad \textbf{for}\ j \gets 0\ \textbf{to}\ k - 1\ \textbf{do}
+ /// 3 & \quad w \gets g + i - 1;\ k \gets \lfloor w / b \rfloor;
+ ///     \ h \gets \lfloor ( g - 1 ) / b \rfloor \cr
+ /// 4 & \quad \textbf{for}\ j \gets h\ \textbf{to}\ k - 1\ \textbf{do}
  ///     \quad \triangleright\ \text{the first item of } B_{j+1}
  ///     \text{ to the back of } B_j \cr
  /// 5 & \qquad B_j.\mathit{off} \gets B_j.\mathit{off} + 1;\ B_j[
  ///     B_j.\mathit{off} + b - 1 ] \gets B_{j+1}[ B_{j+1}.\mathit{off} ]
  ///     \cr
- /// 6 & \quad s \gets g \text{ if } k = 0 \text{, and 1 otherwise};
+ /// 6 & \quad s \gets g - k b \text{ if } k = h \text{, and 1 otherwise};
  ///     \ \text{move the items of } B_k \text{ at the places } s ..
  ///     w \bmod b \text{ one place back} \cr
  /// 7 & \quad B_k[ B_k.\mathit{off} + w \bmod b ] \gets x;\ g \gets g -
@@ -498,8 +503,8 @@ class TieredVector
  /// back
  void eraseBack( std::size_t i );
 
- /// the blocks but the first and the last full, the gap below \f$ b \f$,
- /// and size() items in them
+ /// the blocks but the first and the last two full, the gap below
+ /// \f$ 2 b \f$, and size() items in them
  [[nodiscard]] bool full( void ) const;
 
  Blocks f_blocks;       ///< the blocks

@@ -510,6 +510,61 @@ ADS_TEST( "tiered-vector" )
   } );
  }
 
+/// the allocations made through Allocs
+std::size_t allocs = 0;
+
+/// an allocator that counts its allocations, of std::allocator otherwise
+template< class T >
+struct Allocs
+{
+ using value_type = T;
+ Allocs( void ) = default;
+ template< class U >
+ Allocs( const Allocs< U > & ) noexcept { }
+ T * allocate( std::size_t n ) {
+  ++allocs;
+  return( std::allocator< T >().allocate( n ) );
+  }
+ void deallocate( T * p , std::size_t n ) noexcept {
+  std::allocator< T >().deallocate( p , n );
+  }
+ template< class U >
+ bool operator==( const Allocs< U > & ) const noexcept { return( true ); }
+ };
+
+// the ends of the tiered vector at three sizes, each a whole number of
+// blocks: 1000 pairs { push_front(); pop_front() } and 1000 pairs
+// { push_back(); pop_back() } allocate a block at each end at most (and
+// the directory of the blocks), where a block made and freed at each
+// pair took Theta( sqrt( n ) ) per pair
+ADS_TEST( "tiered-vector-ends" )
+{
+ for( int n : { 1 << 13 , 1 << 15 , 1 << 17 } ) {  // no rebuild at n + 1
+  TieredVector< int , Allocs< int > > v;
+  for( int i = 0 ; i < n ; ++i )
+   v.push_back( i );
+  allocs = 0;
+  for( int r = 0 ; r < 1000 ; ++r ) {
+   v.push_front( -r );
+   CHECK( v.front() == -r );
+   v.pop_front();
+   }
+  for( int r = 0 ; r < 1000 ; ++r ) {
+   v.push_back( r );
+   CHECK( v.back() == r );
+   v.pop_back();
+   }
+  CHECK( allocs <= 4 );
+  CHECK( ( v.size() == std::size_t( n ) ) && ( v.front() == 0 ) &&
+	 ( v.back() == n - 1 ) );
+  for( int i = 0 ; i < n ; i += 97 )
+   CHECK( v[ std::size_t( i ) ] == i );
+  for( int r = 0 ; r < 3 * int( v.block() ) ; ++r )  // the spare blocks
+   v.pop_front();                                     // freed in turn
+  CHECK( v.front() == 3 * int( v.block() ) );
+  }
+ }
+
 }  // end( namespace )
 
 /*--------------------------------------------------------------------------*/
