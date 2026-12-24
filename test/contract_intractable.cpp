@@ -31,7 +31,9 @@
 #include "ADS/intractable/Heuristics.h"
 #include "ADS/intractable/Pseudopolynomial.h"
 
+#include <algorithm>
 #include <limits>
+#include <numeric>
 #include <random>
 #include <string>
 #include <utility>
@@ -217,6 +219,45 @@ ADS_TEST( "branch-and-bound" )
   const auto a = knapsackBB( p , v , C ) , b = knapsackBacktrack( p , v , C );
   CHECK( a.first == b.first );
   CHECK( knapsackGreedy( p , v , C ).first <= a.first );
+  }
+ }
+
+// the bound of the text on negative distances: the ceiling of an even
+// negative half sum is the half itself, not the half plus 1, which pruned
+// the subtree of the optimum 0, 2, 1 of cost -2; random distances of any
+// sign against the enumeration, by both bounds
+ADS_TEST( "bbtsp-negative" )
+{
+ const std::vector< std::vector< long > > D = { { 0 , 0 , 0 } ,
+						 { -1 , 0 , 0 } ,
+						 { -1 , -1 , 0 } };
+ CHECK( bbTsp( D , {} , TspBound::BOOK ) == std::pair( -2L , Nodes{ 0 , 2 ,
+								       1 } ) );
+ std::mt19937 g( 154 );
+ for( int t = 0 ; t < 100 ; ++t ) {
+  const int n = 2 + int( g() % 6 );
+  std::vector< std::vector< long > > A( n , std::vector< long >( n , 0 ) ) ,
+    S = A;
+  for( int u = 0 ; u < n ; ++u )
+   for( int v = 0 ; v < n ; ++v )
+    if( u != v ) {
+     A[ u ][ v ] = long( g() % 21 ) - 10;
+     S[ u ][ v ] = S[ v ][ u ] = u < v ? A[ u ][ v ] : S[ u ][ v ];
+     }
+  auto best = [ & ]( const auto & M ) {
+   Nodes p( n );
+   std::iota( p.begin() , p.end() , 0 );
+   long b = std::numeric_limits< long >::max();
+   do {
+    long c = 0;
+    for( int i = 0 ; i < n ; ++i )
+     c += M[ p[ i ] ][ p[ ( i + 1 ) % n ] ];
+    b = std::min( b , c );
+    } while( std::next_permutation( p.begin() + 1 , p.end() ) );
+   return( b );
+   };
+  CHECK( bbTsp( A ).first == best( A ) );
+  CHECK( bbTsp( S , {} , TspBound::ONE_TREE ).first == best( S ) );
   }
  }
 

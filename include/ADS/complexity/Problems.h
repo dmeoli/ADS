@@ -97,8 +97,10 @@ using Nodes = std::vector< int >;                      ///< a set, a path
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{cliqueCertificate}( G , S , k )\quad
 ///     \triangleright\ O( |S|^2 ) \cr
-/// 2 & \quad \textbf{return}\ k \le |S| \text{ and every two places } a < b
-///     \text{ of } S \text{ hold distinct nodes with } G[ S[ a ] ][ S[ b ] ]
+/// 2 & \quad \textbf{return}\ k \le |S| \text{, every place of } S
+///     \text{ a node of } G \text{, and every two places } a < b \cr
+///   & \qquad \text{of } S \text{ hold distinct nodes with }
+///     G[ S[ a ] ][ S[ b ] ]
 /// \end{array}}
 /// \f]
 /// \pre \f$ G \f$ is square

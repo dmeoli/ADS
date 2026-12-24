@@ -92,8 +92,8 @@ T tspLowerBound( const std::vector< std::vector< T > > & D , const Nodes & S ,
      best = std::min( best , D[ p ][ h ] + D[ h ][ q ] );
   sum += best;
   }
- if constexpr( std::integral< T > )
-  return( C + ( sum + 1 ) / 2 );
+ if constexpr( std::integral< T > )  // the ceiling of the half, also of a
+  return( C + sum / 2 + T( sum % 2 > 0 ) );  // negative sum
  else
   return( C + sum / 2 );
  }

@@ -1903,6 +1903,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `maxFlow( 0 , 2 )` on 0 -> 1 -> 2 of capacity 1 gave 0). Sections 14.8.2,
   14.9 and 14.10.3 of the manual say so, with Hougardy (2010) in the
   bibliography
+- the bound `TspBound::BOOK` of `bbTsp()` takes the ceiling of a negative
+  half sum, which `( sum + 1 ) / 2` raised by 1 on an even sum, so that the
+  subtree of the optimum was pruned (cost -1 instead of -2 on
+  `{{0,0,0},{-1,0,0},{-1,-1,0}}`); `cliqueCertificate()` refuses a node of
+  S out of the graph, which it read out of bounds. Chapter 20 of the manual
+  says so
 - the visits of `bench/graphs.cpp` start at the least node of the largest
   component, instead of the tail of the first edge, which on the geometric
   graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches

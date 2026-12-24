@@ -179,7 +179,9 @@ renaming of the colors are not both tried; `bisection()` looks for the halves
 of $n / 2$ nodes that contain the node 0, so that each partition is tried once,
 and cut by at most $k$ edges. The certificate `cliqueCertificate()` (the
 `certificatoCricca()` of the book) checks in $O( \lvert S \rvert^2 )$ that the
-set $S$ has distinct nodes, at least $k$ of them, all adjacent.
+set $S$ has distinct nodes of the graph, at least $k$ of them, all adjacent
+(since 0.2.0; before, a place of $S$ out of the graph was read out of
+bounds, and $\{ 5 \}$ was a clique of one node on 2 nodes).
 
 <span id="alg-20-2"></span>**Algorithm 20.2.** The certificate of CLIQUE,
 and the enumerations of CLIQUE, INDEPENDENT SET, VERTEX COVER, GRAPH
@@ -1051,7 +1053,11 @@ city of $R$ is entered once and left once, which costs at least $D_h$; the
 sum of the $D_h$ counts each edge of the rest of the circuit between two
 cities of $R$ twice, and the first and the last edge once, which cost at
 least $B$ and $A$. Hence the rest costs at least half the sum, and the cost
-is an integer on integer distances. For the 1-tree, the rest is a path
+is an integer on integer distances. The ceiling holds for a sum of any sign,
+negative distances included, and the code takes it as the quotient $x / 2$
+of C++, which truncates towards zero, plus 1 if $x$ is odd and positive
+(since 0.2.0; before, $( x + 1 ) / 2$ raised an even negative sum by 1 over
+its half and pruned the optimum of the subtree). For the 1-tree, the rest is a path
 through the cities of $R$, i.e., a spanning tree of $R$, plus its first and
 last edge. $\square$
 

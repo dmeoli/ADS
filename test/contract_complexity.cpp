@@ -86,6 +86,17 @@ std::vector< Longs > random_distances( int n , long w , std::mt19937 & g )
 /*-------------------------------- TESTS -----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+// a certificate of the clique with a place out of the graph is refused,
+// and read nowhere outside it
+ADS_TEST( "clique-range" )
+{
+ const Adjacency G = { { false , true } , { true , false } };
+ CHECK( cliqueCertificate( G , { 0 , 1 } , 2 ) );
+ CHECK( ! cliqueCertificate( G , { 5 } , 1 ) );
+ CHECK( ! cliqueCertificate( G , { 0 , 2 } , 2 ) );
+ CHECK( ! cliqueCertificate( G , { -1 , 0 } , 1 ) );
+ }
+
 // the problems of NP: the preconditions violated, and random instances
 // whose certificates the postconditions check
 ADS_TEST( "problems" )

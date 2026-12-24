@@ -1662,6 +1662,7 @@ contract_backtrack    exact-cover          copertura esatta, dancing links
 contract_backtrack    sat                  DPLL e CDCL, contratti
 
 contract_complexity   domino-nondeterminism domino, scelta, capitolo 18
+contract_complexity   clique-range         cricca fuori dal grafo
 contract_complexity   easy-cases           casi facili, Conclusione
 contract_complexity   problems             certificati, capitolo 18
 contract_complexity   reductions           riduzioni, capitolo 18
@@ -1696,6 +1697,7 @@ contract_graph        visits               visite, capitolo 9
 contract_graph        other-graphs         griglie, flussi, abbinamenti
 
 contract_intractable  approximation        algoritmi approssimati, capitolo 19
+contract_intractable  bbtsp-negative       limite su distanze negative
 contract_intractable  branch-and-bound     branch-and-bound, capitolo 19
 contract_intractable  buckets              code a bucket, capitolo 19
 contract_intractable  fifteen-puzzle       gioco del quindici, capitolo 19

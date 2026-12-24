@@ -318,8 +318,11 @@ inline bool columns( const std::vector< std::vector< long > > & A , int n )
 inline bool cliqueCertificate( const Adjacency & G , const Nodes & S , int k )
 {
  ADS_PRE( detail::square( G ) );
- if( int( S.size() ) < k )
-  return( false );
+ if( ( int( S.size() ) < k ) ||
+     ! std::all_of( S.begin() , S.end() , [ & ]( int v ) {
+      return( ( v >= 0 ) && ( std::size_t( v ) < G.size() ) );
+      } ) )
+  return( false );  // a place out of the graph
  for( std::size_t a = 0 ; a < S.size() ; ++a )
   for( std::size_t b = a + 1 ; b < S.size() ; ++b )
    if( ( S[ a ] == S[ b ] ) || ! G[ S[ a ] ][ S[ b ] ] )
