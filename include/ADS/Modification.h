@@ -5702,7 +5702,8 @@ struct OpenChannel
 /// to its checkpoint when it is undoable, `Rebuilt` otherwise); if an
 /// observer throws at the close, the batches not yet closed are left in
 /// the same way, the group hooks begun are ended, and the exception goes
-/// on from `close()` (the destructor throws nothing). With `NoObservers` on every structure the channel holds nothing and
+/// on from `close()` (the destructor throws nothing). With `NoObservers` on
+/// every structure the channel holds nothing and
 /// does nothing (`silent`)
 ///
 /// In pseudocode (beyond the book), \f$ H \f$ the observers begun:

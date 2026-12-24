@@ -986,7 +986,8 @@ filters and of the perfect hash functions hold the seed of their hash and,
 from the version 2 of the format, whether it is keyed; a file of the
 version 1 is read with the published key of its seed, and answers as it
 did ([§23.7](23-external.md#sec-23-7)). The test
-`hashing.fast-hash-multicollisions` builds the families above and checks that they collide under the published
+`hashing.fast-hash-multicollisions` builds the families above and checks that
+they collide under the published
 key, that a `FlatHashTable` of 300 of them then makes all the $\binom{300}{2}$
 comparisons, and that under 100 random keys they all hash differently.
 

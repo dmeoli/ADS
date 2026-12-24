@@ -66,7 +66,8 @@
  * its seed \f$ s \f$ by SplitMix64, so that each factor of each product
  * holds a word that only the seed gives, and its default seed is
  * `processHashSeed()` [see `RandomHashing.h`], drawn from the seed of the
- * process and the same for all the hashes made by default in it. Whoever does not know the seed can neither make
+ * process and the same for all the hashes made by default in it. Whoever does
+ * not know the seed can neither make
  * a factor 0 nor two products equal, so that the strings that collide
  * under the published key spread as random strings do; whoever knows it
  * can still make collisions, since the functions are not cryptographic.

@@ -3448,7 +3448,8 @@ stars and kept from then on. The push-relabel keeps its work arrays in the
 network from a call to the next, and its visit of the side of $s$ marks the
 nodes by the number of the visit, so that a warm call that finds the flow
 maximum costs that side and not the $n$ nodes; likewise `DINIC` resets its
-levels and its cursors only on the nodes of its last visit of the levels. `clearFlow()` sets the flow
+levels and its cursors only on the nodes of its last visit of the levels.
+`clearFlow()` sets the flow
 of every edge to zero, as `assignFlow()` of the zero flow does with no
 vector to give. Finally, the other functions of the class are the
 obvious ones: `addNode()`, `n()`, `flow( e )` and `capacity( e )`. In all, we

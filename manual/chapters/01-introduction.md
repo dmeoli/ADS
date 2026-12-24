@@ -2969,7 +2969,8 @@ a queued design is kept, while an event told outside any delivery takes the
 synchronous path above, with no queue (one counter more, i.e., one
 instruction per event more or less, depending on the code that the compiler
 makes). We remark that the events of `now()` are told at once also inside a
-delivery, as they are inside a batch; an observer that leaves inside such a nested delivery
+delivery, as they are inside a batch; an observer that leaves inside such a
+nested delivery
 keeps its slot until the outermost delivery ends, so that no observer of the
 outer one is skipped or told twice, and `attach()`, `detach()` and
 `inhibitAt()` are refused until then. Furthermore,

@@ -1219,6 +1219,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `clearMissed()`, and `slotCapacity()`, the slots of the dynamic
   observers; section 1.13 of the manual describes them, the tests
   `engineered_modification.mod-faults` and `mod-slot-reuse` check them
+
 ### Changed
 
 - `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
