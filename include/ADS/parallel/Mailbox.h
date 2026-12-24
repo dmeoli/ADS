@@ -116,12 +116,21 @@
  * while active, i.e., before its first `quiescent()` or after a `poll()` that
  * found messages, and becomes active only by receiving (its own work comes
  * from the messages, or it was there from the start), or after `stop()`;
- * `leftovers()` is called when no worker calls the mailbox any more; `f`
- * does not throw; a mailbox serves one computation between two calls of
+ * `leftovers()` is called when no worker calls the mailbox any more; a
+ * mailbox serves one computation between two calls of
  * `rearm()`, which needs the last one ended or stopped, the outboxes
  * empty and, after a stop, the inboxes drained by `leftovers()` (an audit,
  * which drains them), and so does `audit()`; a merge does not throw, and
  * changes neither the key of the message pending nor the mailbox.
+ *
+ * The exception contract (since 0.2.0; see \ref theory_concurrent_exceptions):
+ * a call of `f` that throws in `poll()` or `leftovers()` lets the exception
+ * through after the message handed to it, and those before it, have been
+ * counted as received (the counter of the termination lowered by them), so
+ * that `quiescent()` still detects the end, and the messages after it stay
+ * for the next call, each handed once; a push that throws in `send()` or
+ * `flush()` (the copy of a message, an allocation) pushes nothing and
+ * leaves its messages, uncounted, in the outbox.
  *
  * \see E. W. Dijkstra, C. S. Scholten, Termination detection for diffusing
  *      computations, Information Processing Letters 11(1), 1-4, 1980,
@@ -152,6 +161,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Portable.h"
+#include "ADS/concurrent/impl/Spin.tpp"
 #include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/parallel/Channels.h"
 
@@ -370,9 +380,9 @@ class Mailbox
   Worker & w = *f_worker[ me ];
   ADS_PRE( w.active || stopped() );
   auto & o = w.out[ to ];
-  if( ! w.listed[ to ] ) {
-   w.listed[ to ] = 1;
+  if( ! w.listed[ to ] ) {  // listed once in dirty, also after a throw
    w.dirty.push_back( to );
+   w.listed[ to ] = 1;
    }
   o.push_back( std::move( x ) );
   if constexpr( coalescing )  // no merge into a place before x
@@ -422,9 +432,9 @@ class Mailbox
   Worker & w = *f_worker[ me ];
   ADS_PRE( w.active || stopped() );
   auto & o = w.out[ to ];
-  if( ! w.listed[ to ] ) {
-   w.listed[ to ] = 1;
+  if( ! w.listed[ to ] ) {  // listed once in dirty, also after a throw
    w.dirty.push_back( to );
+   w.listed[ to ] = 1;
    }
   o.push_back( std::move( x ) );
   const std::size_t i = o.size() - 1;
@@ -511,17 +521,23 @@ class Mailbox
   if( stopped() )
    return( 0 );
   Worker & w = *f_worker[ me ];
-  const std::size_t k = f_ch.drain( me , [ & ]( Msg && x ) {
+  // the messages handed to f uncounted also when a call of f throws, so
+  // that the counter cannot stay above 0 for messages no longer anywhere
+  std::size_t k = 0;
+  detail::CommitGuard uncount( [ & ] {
+   if( k > 0 ) {
+    w.received += k;
+    f_count.value.fetch_sub( std::int64_t( k ) , std::memory_order_acq_rel );
+    }
+   } );
+  f_ch.drain( me , [ & ]( Msg && x ) {
    if( ! w.active ) {  // back to work, counted
     f_count.value.fetch_add( 1 , std::memory_order_acq_rel );
     w.active = true;
     }
+   ++k;
    f( std::move( x ) );
    } );
-  if( k > 0 ) {
-   w.received += k;
-   f_count.value.fetch_sub( std::int64_t( k ) , std::memory_order_acq_rel );
-   }
   return( k );
   }
 
@@ -677,21 +693,34 @@ class Mailbox
  std::size_t leftovers( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
   Worker & w = *f_worker[ me ];
-  std::size_t n = 0;
-  for( const std::size_t to : w.dirty ) {
+  std::size_t n = 0 , d = 0;
+  // the messages handed to f out of their outboxes, and the outboxes
+  // emptied out of dirty, also when a call of f throws, so that no
+  // message is handed twice
+  detail::CommitGuard emptied( [ & ] {
+   w.dirty.erase( w.dirty.begin() , w.dirty.begin() + std::ptrdiff_t( d ) );
+   } );
+  for( ; d < w.dirty.size() ; ++d ) {
+   const std::size_t to = w.dirty[ d ];
    auto & o = w.out[ to ];
-   n += o.size();
-   for( auto & x : o )
-    f( std::move( x ) );
-   o.clear();
-   if constexpr( coalescing )
-    w.slots[ to ].clear();
+   std::size_t i = 0;
+   detail::CommitGuard handed( [ & ] {
+    o.erase( o.begin() , o.begin() + std::ptrdiff_t( i ) );
+    if constexpr( coalescing )  // the places have shifted
+     w.slots[ to ].clear();
+    } );
+   while( i < o.size() ) {
+    ++i;
+    ++n;
+    f( std::move( o[ i - 1 ] ) );
+    }
    w.listed[ to ] = 0;
-   w.refused[ to ] = 0;
+   if( w.refused[ to ] ) {
+    w.refused[ to ] = 0;
+    --w.held;
+    }
    w.next[ to ] = w.batch[ to ];
    }
-  w.dirty.clear();
-  w.held = 0;
   return( n + f_ch.drain( me , [ & ]( Msg && x ) { f( std::move( x ) ); } ) );
   }
 
@@ -875,7 +904,13 @@ class Mailbox
   if( k == 0 )
    return;
   f_count.value.fetch_add( std::int64_t( k ) , std::memory_order_acq_rel );
+  // a push that throws pushes nothing (the exception contract of the
+  // channels), and its messages, uncounted, stay in the outbox
+  detail::CommitGuard undo( [ & ] {
+   f_count.value.fetch_sub( std::int64_t( k ) , std::memory_order_acq_rel );
+   } );
   const std::size_t j = f_ch.tryPush( me , to , std::span< const Msg >( o ) );
+  undo.dismiss();
   if( j < k )
    f_count.value.fetch_sub( std::int64_t( k - j ) ,
 			    std::memory_order_acq_rel );

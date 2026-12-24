@@ -135,8 +135,10 @@ void MultiQueue< K , T , Less , H >::put( Queue & q , Entry && e ) const
     flush( q );
     q.heap.push( std::move( q.D[ 0 ] ) );
     }
-   else
-    q.I[ q.ni++ ] = std::move( q.D[ 0 ] );
+   else {  // counted once moved, also if the move throws
+    q.I[ q.ni ] = std::move( q.D[ 0 ] );
+    ++q.ni;
+    }
    std::move( q.D + 1 , q.D + j + 1 , q.D );
    q.D[ j ] = std::move( e );
    }
@@ -158,21 +160,36 @@ void MultiQueue< K , T , Less , H >::put( Queue & q , Entry && e ) const
   flush( q );
   q.heap.push( std::move( e ) );
   }
- else
-  q.I[ q.ni++ ] = std::move( e );
+ else {
+  q.I[ q.ni ] = std::move( e );
+  ++q.ni;
+  }
  }
 
 template< class K , class T , class Less , template< class , class > class H >
 auto MultiQueue< K , T , Less , H >::take( Queue & q ) const -> Entry
 {
- Entry e = std::move( q.D[ --q.nd ] );
- if( q.nd == 0 ) {  // D again with the least pairs
-  flush( q );
-  std::size_t m = std::min( kBuf , q.heap.size() );
-  q.nd = std::uint8_t( m );
-  while( m )
-   q.D[ --m ] = q.heap.pop();
+ if( q.nd > 1 ) {
+  Entry e = std::move( q.D[ --q.nd ] );
+  return( e );
   }
+ // D again with the least pairs, its last one kept until they are there:
+ // a refill that throws leaves it in D, with the pairs popped before
+ flush( q );
+ const std::size_t c = std::min( kBuf , q.heap.size() );
+ Entry e = std::move( q.D[ 0 ] );
+ std::size_t m = c;
+ detail::CommitGuard back( [ & ] {
+  std::move( q.D + m , q.D + c , q.D );  // the popped, greatest first,
+  q.D[ c - m ] = std::move( e );         // then e, the least
+  q.nd = std::uint8_t( c - m + 1 );
+  } );
+ while( m ) {
+  q.D[ m - 1 ] = q.heap.pop();
+  --m;
+  }
+ back.dismiss();
+ q.nd = std::uint8_t( c );
  return( e );
  }
 
@@ -203,14 +220,13 @@ auto MultiQueue< K , T , Less , H >::scan( std::size_t r )
  for( std::size_t c = 0 ; c < f_n ; ++c ) {
   Queue & q = f_q[ ( r + c ) % f_n ];
   lock( q );
+  Hold g( q );
   if( q.nd ) {
    Entry e = take( q );
    publish( q );
    ADS_INVARIANT( ordered( q ) );
-   unlock( q );
    return( std::optional< Entry >( std::move( e ) ) );
    }
-  unlock( q );
   }
  return( std::nullopt );
  }
@@ -222,8 +238,8 @@ std::size_t MultiQueue< K , T , Less , H >::size( void ) const
  for( std::size_t i = 0 ; i < f_n ; ++i ) {
   Queue & q = f_q[ i ];
   lock( q );
+  Hold g( q );
   n += std::size_t( q.nd ) + q.ni + q.heap.size();
-  unlock( q );
   }
  return( n );
  }
@@ -247,10 +263,13 @@ bool MultiQueue< K , T , Less , H >::consistent( void ) const
 {
  for( std::size_t i = 0 ; i < f_n ; ++i ) {
   Queue & q = f_q[ i ];
-  lock( q );
-  const bool ok = ordered( q ) && ( q.top.load( std::memory_order_relaxed ) ==
-				    ( q.nd ? q.D[ q.nd - 1 ].key : f_none ) );
-  unlock( q );
+  bool ok;
+  {
+   lock( q );
+   Hold g( q );
+   ok = ordered( q ) && ( q.top.load( std::memory_order_relaxed ) ==
+			  ( q.nd ? q.D[ q.nd - 1 ].key : f_none ) );
+   }
   if( ! ok )
    return( false );
   }
@@ -321,10 +340,11 @@ void MultiQueue< K , T , Less , H >::Handle::push( K k , T x )
   // outcome would be mispredicted half of the times
   Queue & q = m.f_q[ f_k[ bit() ] ];
   if( tryLock( q ) ) {
+   Hold g( q );
+   // the minimum published also when the put throws
+   detail::CommitGuard pub( [ & ] { m.publish( q ); } );
    m.put( q , Entry{ std::move( k ) , std::move( x ) } );
-   m.publish( q );
    ADS_INVARIANT( m.ordered( q ) );
-   unlock( q );
    return;
    }
   draw();
@@ -335,6 +355,16 @@ template< class K , class T , class Less , template< class , class > class H >
 template< class It >
 void MultiQueue< K , T , Less , H >::Handle::pushAll( It first , It last )
 {
+ std::size_t placed = 0;
+ pushAll( first , last , placed );
+ }
+
+template< class K , class T , class Less , template< class , class > class H >
+template< class It >
+void MultiQueue< K , T , Less , H >::Handle::pushAll( It first , It last ,
+						     std::size_t & placed )
+{
+ placed = 0;
  if( first == last )
   return;
  MultiQueue & m = *f_m;
@@ -342,11 +372,15 @@ void MultiQueue< K , T , Less , H >::Handle::pushAll( It first , It last )
   use();
   Queue & q = m.f_q[ f_k[ bit() ] ];
   if( tryLock( q ) ) {
-   for( ; first != last ; ++first )
+   Hold g( q );
+   std::size_t n = 0;
+   detail::CommitGuard pub( [ & ] {  // also when a pair throws
+    m.publish( q );
+    placed = n;
+    } );
+   for( ; first != last ; ++first , ++n )
     m.put( q , Entry( *first ) );
-   m.publish( q );
    ADS_INVARIANT( m.ordered( q ) );
-   unlock( q );
    return;
    }
   draw();
@@ -373,15 +407,16 @@ auto MultiQueue< K , T , Less , H >::Handle::tryPop( void )
   if( ! m.f_less.less( kq , m.f_none ) )
    return( m.scan( any() ) );  // both read empty
   if( tryLock( q ) ) {
-   if( q.nd == 0 ) {
-    unlock( q );
-    return( m.scan( any() ) );
+   {
+    Hold g( q );
+    if( q.nd > 0 ) {
+     detail::CommitGuard pub( [ & ] { m.publish( q ); } );
+     Entry e = m.take( q );
+     ADS_INVARIANT( m.ordered( q ) );
+     return( std::optional< Entry >( std::move( e ) ) );
+     }
     }
-   Entry e = m.take( q );
-   m.publish( q );
-   ADS_INVARIANT( m.ordered( q ) );
-   unlock( q );
-   return( std::optional< Entry >( std::move( e ) ) );
+   return( m.scan( any() ) );
    }
   draw();
   }

@@ -333,6 +333,9 @@ void ThreadPool::bulk( std::size_t n , F && f )
  j.p = p;
  const std::size_t h = std::min( p - 1 , n - 1 );
  j.out.store( h , std::memory_order_relaxed );
+ // the room of the h tokens made first: a doubling that throws then
+ // leaves no token of j, which lives in this frame, in the deque
+ d.reserve( h );
  for( std::size_t k = 0 ; k < h ; ++k )
   d.push( &j );
  f_event.notify();

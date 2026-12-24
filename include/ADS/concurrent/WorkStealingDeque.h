@@ -30,9 +30,12 @@
  * than the last one). The items are kept in atomics of relaxed order, so
  * `T` is trivially copyable, e.g., an index or a pointer to a task.
  *
+ * A push whose doubling cannot allocate throws and leaves the deque as it
+ * was (see \ref theory_concurrent_exceptions).
+ *
  * The contracts [see `Contract.h`]: only the owner, one thread at a time,
- * calls `push()` and `take()`; the initial capacity is a power of 2, at
- * least 2. The operations are defined in `WorkStealingDeque.tpp`.
+ * calls `push()`, `reserve()` and `take()`; the initial capacity is a power
+ * of 2, at least 2. The operations are defined in `WorkStealingDeque.tpp`.
  *
  * \see D. Chase, Y. Lev, Dynamic circular work-stealing deque, ACM
  *      Symposium on Parallelism in Algorithms and Architectures (SPAA),
@@ -143,6 +146,12 @@ class WorkStealingDeque
  /// \f]
  void push( T x );
 
+ /// the vector doubled, if needed, until the next \f$ m \f$ pushes fit
+ /// in it without a doubling, so that they cannot throw (since 0.2.0); an
+ /// allocation that throws leaves the deque as it was; only the owner
+ /// calls it
+ void reserve( std::size_t m );
+
  /// takes the item at the bottom, the last pushed, nothing if the deque is
  /// empty or a thief took the last item first; only the owner calls it
  ///
@@ -205,6 +214,11 @@ class WorkStealingDeque
 /*--------------------------------------------------------------------------*/
  private:
  static constexpr std::size_t line = 64;  ///< a line of cache
+
+ /// the vector \f$ a \f$ replaced by one of `places` places holding its
+ /// items of \f$ [ t , b ) \f$, published; the new one
+ Ring * grow( Ring * a , std::int64_t t , std::int64_t b ,
+	      std::int64_t places );
 
  alignas( 2 * line ) std::atomic< std::int64_t > f_top{ 0 };     ///< thieves
  alignas( 2 * line ) std::atomic< std::int64_t > f_bottom{ 0 };  ///< owner

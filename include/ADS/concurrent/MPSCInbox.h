@@ -64,8 +64,18 @@
  * consumers, where a lane per producer does not serve the consumers; with
  * one consumer the lanes need no read-modify-write on a shared line.
  *
+ * The exception contract (since 0.2.0; see
+ * \ref theory_concurrent_exceptions): a push whose copy or allocation
+ * throws sends nothing; a take whose move of a message throws, or a call
+ * of the function of `consume()` that throws, consumes that message and
+ * those before it, and leaves the others in the inbox for the next take,
+ * so that no message is destroyed twice nor read after it was destroyed;
+ * thus `take()` and `takeInto()` lose the message whose append to the
+ * vector throws, which `consume()` does not append.
+ *
  * The contracts [see `Contract.h`]: \f$ B \ge 2 \f$ is a power of 2; only
- * one thread calls `take()`, `takeInto()`, `waitTake()` and `empty()`; a
+ * one thread calls `take()`, `takeInto()`, `consume()`, `waitTake()` and
+ * `empty()`; a
  * thread does not push from the destructor of an object of its own storage
  * of threads after that of the index (it would then take an index that is
  * never given back). The operations are defined in `MPSCInbox.tpp`.
@@ -118,6 +128,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/concurrent/EventCount.h"
+#include "ADS/concurrent/impl/Spin.tpp"
 
 #include <algorithm>
 #include <atomic>
@@ -213,6 +224,14 @@ class MPSCInbox
  /// the messages of `take()` appended to `out`, which keeps its room from
  /// call to call, and their number; only the consumer calls it
  std::size_t takeInto( std::vector< T > & out );
+
+ /// the calls `f( x )` on the messages of `take()`, each moved, in the
+ /// same order and with no vector in between, and their number (since
+ /// 0.2.0); only the consumer calls it. A call of \f$ f \f$ that throws
+ /// consumes its message, as those before it, and leaves those after it
+ /// in the inbox, for the next take (see \ref theory_concurrent_exceptions)
+ template< class F >
+ std::size_t consume( F && f );
 
  /// the messages of `take()`, sleeping until at least one comes [see
  /// `EventCount.h`]; only the consumer calls it

@@ -192,7 +192,11 @@ class ThreadPool
   }
 
  /// the calls \f$ f( 0 ) , \ldots , f( n - 1 ) \f$ on the threads of the
- /// pool, returning when all have returned
+ /// pool, returning when all have returned; the room of the \f$ h \f$
+ /// tokens is made in the deque before the first is pushed, so that an
+ /// allocation that throws leaves no token of the job, which lives in the
+ /// frame of the call, behind it (since 0.2.0; see
+ /// \ref theory_concurrent_exceptions)
  ///
  /// In pseudocode (a job of tokens on the deques of Chase and Lev, beyond
  /// the book), \f$ D_s \f$ the deque of the slot \f$ s \f$ of the caller:
@@ -204,8 +208,9 @@ class ThreadPool
  ///     \ \textbf{return} \cr
  /// 3 & \quad J \gets \text{a job on the stack};\ J.\mathit{next} \gets 0;
  ///     \ h \gets \min\{ p - 1 , n - 1 \};\ J.\mathit{out} \gets h \cr
- /// 4 & \quad \text{push } h \text{ tokens of } J \text{ on } D_s;
- ///     \ \text{wake the threads that sleep} \cr
+ /// 4 & \quad \text{room for } h \text{ items in } D_s;\ \text{push } h
+ ///     \text{ tokens of } J \text{ on } D_s;\ \text{wake the threads}
+ ///     \text{ that sleep} \cr
  /// 5 & \quad \mathrm{work}( J ) \cr
  /// 6 & \quad \textbf{while}\ \text{the bottom of } D_s \text{ is a token }
  ///     \text{of } J\ \textbf{do} \cr

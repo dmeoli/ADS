@@ -68,6 +68,7 @@
 #include "ADS/concurrent/LockFreePriorityQueue.h"
 #include "ADS/concurrent/MultiQueue.h"
 #include "ADS/concurrent/StealablePriorityQueue.h"
+#include "ADS/concurrent/impl/Spin.tpp"
 
 #include <algorithm>
 #include <atomic>
@@ -211,11 +212,15 @@ class SharedWorkPool
  void push( std::size_t w , Key k , Item x ) {
   ADS_PRE( w <= workers() );
   Worker & h = f_w[ w ];
+  // counted before the push, so that `size()` never counts less than the
+  // pairs in the queue, and taken back if the push throws
+  count( h.pushed , 1 );
+  detail::CommitGuard back( [ & ] { uncount( h.pushed , 1 ); } );
   if constexpr( c_multi )
    h.h.push( std::move( k ) , std::move( x ) );
   else
    h.h.insert( std::move( k ) , std::move( x ) );
-  count( h.pushed , 1 );
+  back.dismiss();
   }
 
  /// pushes the pairs of \f$ [ \mathit{first} , \mathit{last} ) \f$,
@@ -228,15 +233,20 @@ class SharedWorkPool
  void pushAll( std::size_t w , It first , It last ) {
   ADS_PRE( w <= workers() );
   Worker & h = f_w[ w ];
-  const auto n = std::distance( first , last );
+  const auto n = std::uint64_t( std::distance( first , last ) );
+  // counted before the pushes, and those not made taken back if one
+  // throws, as in `push()`
+  count( h.pushed , n );
+  std::size_t placed = 0;
+  detail::CommitGuard back( [ & ] { uncount( h.pushed , n - placed ); } );
   if constexpr( c_multi )
-   h.h.pushAll( first , last );
+   h.h.pushAll( first , last , placed );
   else
-   for( ; first != last ; ++first ) {
+   for( ; first != last ; ++first , ++placed ) {
     Entry e( *first );
     h.h.insert( std::move( e.key ) , std::move( e.item ) );
     }
-  count( h.pushed , std::uint64_t( n ) );
+  back.dismiss();
   }
 
  /// pushes \f$ ( k , x ) \f$ by the handle of index \f$ p \f$, for a
@@ -278,7 +288,10 @@ class SharedWorkPool
   }
 
  /// the pushes less the pops of all the handles, each count read by a
- /// relaxed load, 0 if below; exact when no operation runs
+ /// relaxed load, 0 if below; exact when no operation runs, and, since a
+ /// push is counted before it is made and a pop after (since 0.2.0), not
+ /// less than the pairs in the queue when the counts of the operations
+ /// that ended are all seen (e.g., after a barrier)
  /// \pre \f$ w < p \f$
  [[nodiscard]] std::size_t size( std::size_t w ) const {
   ADS_PRE( w < workers() );
@@ -332,6 +345,12 @@ class SharedWorkPool
  /// c raised by n, by its owner alone, with relaxed accesses
  static void count( std::atomic< std::uint64_t > & c , std::uint64_t n ) {
   c.store( c.load( std::memory_order_relaxed ) + n ,
+	   std::memory_order_relaxed );
+  }
+
+ /// the count \f$ c \f$, of its handle only, lowered by \f$ n \f$
+ static void uncount( std::atomic< std::uint64_t > & c , std::uint64_t n ) {
+  c.store( c.load( std::memory_order_relaxed ) - n ,
 	   std::memory_order_relaxed );
   }
 

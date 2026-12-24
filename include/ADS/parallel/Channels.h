@@ -47,8 +47,16 @@
  *
  * The contracts [see `Contract.h`]: \f$ p \ge 1 \f$ workers, the indices of
  * the workers in \f$ [ 0 , p ) \f$; only the worker `from` pushes as
- * `from`, and only the worker `me` drains its inbox; `f` does not throw.
- * The messages are movable, and default constructible in `LaneChannels`.
+ * `from`, and only the worker `me` drains its inbox. The messages are
+ * movable.
+ *
+ * The exception contract of the family (since 0.2.0; before, `f` was
+ * not to throw; see \ref theory_concurrent_exceptions), that of
+ * `SPSCQueue::consume()`: a call of `f` that throws in `drain()` lets the
+ * exception through after the message handed to it, and those before it,
+ * have left the inbox, and the messages after it stay there, in their
+ * order, for the next drain, each handed once; a `tryPush()` that throws
+ * (the copy of a message, an allocation) pushes none of its messages.
  *
  * \see M. Aldinucci, M. Danelutto, P. Kilpatrick, M. Meneghin, M.
  *      Torquati, An efficient unbounded lock-free queue for multi-core
@@ -81,6 +89,7 @@
 #include "ADS/concurrent/MPSCInbox.h"
 #include "ADS/concurrent/MPSCQueue.h"
 #include "ADS/concurrent/SPSCQueue.h"
+#include "ADS/concurrent/impl/Spin.tpp"
 #include "ADS/parallel/Executor.h"
 
 #include <atomic>
@@ -218,17 +227,22 @@ class LockedChannels
  std::size_t drain( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
   Box & b = *f_box[ me ];
+  std::size_t n = 0;
+  if( ! b.taken.empty() ) {  // those that a call of f that threw left
+   n = deliver( b , f );
+   b.taken.clear();
+   b.at = 0;
+   }
   if( b.count.load( std::memory_order_acquire ) == 0 )
-   return( 0 );
+   return( n );
   {
    std::lock_guard< Lock > g( b.lock );
    std::swap( b.items , b.taken );
    b.count.store( 0 , std::memory_order_relaxed );
    }
-  const std::size_t n = b.taken.size();
-  for( auto & x : b.taken )
-   f( std::move( x ) );
+  n += deliver( b , f );
   b.taken.clear();
+  b.at = 0;
   return( n );
   }
 
@@ -246,7 +260,18 @@ class LockedChannels
   std::vector< Msg > items;               ///< the messages, under it
   std::atomic< std::size_t > count{ 0 };  ///< their number, published
   std::vector< Msg > taken;               ///< the owner's, drained
+  std::size_t at = 0;                     ///< the first not handed
   };
+
+ /// the calls f( x ) on the messages of `taken` from `at` on, `at` past
+ /// each before its call, so that a call that throws leaves the others
+ template< class F >
+ static std::size_t deliver( Box & b , F & f ) {
+  const std::size_t a = b.at;
+  while( b.at < b.taken.size() )
+   f( std::move( b.taken[ b.at++ ] ) );
+  return( b.at - a );
+  }
 
  std::vector< std::unique_ptr< Box > > f_box;  ///< one per worker
  };  // end( class LockedChannels )
@@ -319,15 +344,30 @@ class InboxChannels
  template< class F >
  std::size_t drain( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
-  auto & in = f_box[ me ]->inbox;
-  if( in.empty() )
-   return( 0 );
+  Box & b = *f_box[ me ];
   std::size_t n = 0;
-  for( auto & b : in.take() ) {
-   n += b.size();
-   for( auto & x : b )
-    f( std::move( x ) );
+  if( b.at < b.rest.size() ) {  // the batch that a call of f that threw left
+   while( b.at < b.rest.size() ) {
+    ++n;
+    f( std::move( b.rest[ b.at++ ] ) );
+    }
+   b.rest.clear();
    }
+  if( b.inbox.empty() )
+   return( n );
+  b.inbox.consume( [ & ]( std::vector< Msg > && v ) {
+   std::size_t i = 0;
+   detail::CommitGuard keep( [ & ] {  // the rest of v, after a throw
+    if( i < v.size() ) {
+     b.rest = std::move( v );
+     b.at = i;
+     }
+    } );
+   while( i < v.size() ) {
+    ++n;
+    f( std::move( v[ i++ ] ) );
+    }
+   } );
   return( n );
   }
 
@@ -350,6 +390,8 @@ class InboxChannels
  struct alignas( 128 ) Box
  {
   MPSCInbox< std::vector< Msg > > inbox;  ///< the batches
+  std::vector< Msg > rest;  ///< a batch left by a call that threw
+  std::size_t at = 0;       ///< its first message not handed
   };
 
  std::vector< std::unique_ptr< Box > > f_box;  ///< one per worker
@@ -392,9 +434,9 @@ class LaneChannels
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{tryPush}( \mathit{from} , \mathit{to} , m
  ///     ) \cr
- /// 2 & \quad \textbf{foreach}\ x \in m\ \textbf{do}\ \mathrm{emplace}(
- ///     \text{the lane of } \mathit{from} \text{ in } Q_{\mathit{to}} , x )
- ///     \cr
+ /// 2 & \quad \mathrm{pushMany}( \text{the lane of } \mathit{from}
+ ///     \text{ in } Q_{\mathit{to}} , m )\quad \triangleright\ \text{one}
+ ///     \text{ store per block filled} \cr
  /// 3 & \quad \textbf{return}\ |m|
  /// \end{array}}
  /// \f]
@@ -402,27 +444,24 @@ class LaneChannels
  std::size_t tryPush( std::size_t from , std::size_t to ,
 		      std::span< const Msg > m ) {
   ADS_PRE( ( from < size() ) && ( to < size() ) );
-  auto & l = f_lane[ from * size() + to ];
-  for( const auto & x : m )
-   l.push( x );
+  f_lane[ from * size() + to ].pushMany( m.begin() , m.size() );
   return( m.size() );
   }
 
  /// the calls `f( x )` on the messages of the inbox of `me`, lane by lane,
  /// and their number
  ///
- /// In pseudocode (beyond the book), \f$ W \f$ a buffer of `me`:
+ /// In pseudocode (beyond the book):
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{drain}( \mathit{me} , f ) \cr
  /// 2 & \quad n \gets 0 \cr
  /// 3 & \quad \textbf{repeat} \cr
- /// 4 & \qquad k \gets \mathrm{popInto}( Q_{\mathit{me}} , W , |W| );
- ///     \ n \gets n + k \cr
- /// 5 & \qquad \textbf{for}\ j \gets 0\ \textbf{to}\ k - 1\ \textbf{do}
- ///     \ f( W[ j ] ) \cr
- /// 6 & \quad \textbf{until}\ k = 0 \cr
- /// 7 & \quad \textbf{return}\ n
+ /// 4 & \qquad k \gets \mathrm{consume}( Q_{\mathit{me}} , f , B );
+ ///     \ n \gets n + k\quad \triangleright\ f \text{ on the items in}
+ ///     \text{ place} \cr
+ /// 5 & \quad \textbf{until}\ k = 0 \cr
+ /// 6 & \quad \textbf{return}\ n
  /// \end{array}}
  /// \f]
  /// \pre `me` is a worker
@@ -431,14 +470,9 @@ class LaneChannels
   ADS_PRE( me < size() );
   Box & b = *f_box[ me ];
   std::size_t n = 0;
-  for( ; ; ) {
-   const std::size_t k = b.queue.popInto( b.buffer , B );
-   if( k == 0 )
-    return( n );
+  while( const std::size_t k = b.queue.consume( f , B ) )
    n += k;
-   for( std::size_t j = 0 ; j < k ; ++j )
-    f( std::move( b.buffer[ j ] ) );
-   }
+  return( n );
   }
 
  /// the channels seen by the worker \f$ i \f$
@@ -448,11 +482,10 @@ class LaneChannels
 
 /*--------------------------------------------------------------------------*/
  private:
- /// an inbox and the buffer of its drains, on lines of their own
+ /// an inbox, on lines of its own
  struct alignas( 128 ) Box
  {
   MPSCQueue< Msg , B > queue;  ///< the lanes
-  Msg buffer[ B ];            ///< the owner's, drained
   };
 
  std::vector< std::unique_ptr< Box > > f_box;  ///< one per worker

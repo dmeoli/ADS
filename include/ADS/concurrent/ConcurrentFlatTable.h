@@ -183,6 +183,13 @@
  * otherwise; `hash()` gives it, and the hash passed to the operations must
  * be that one.
  *
+ * The exception contract (since 0.2.0; see
+ * \ref theory_concurrent_exceptions): an insertion or an `update()` whose
+ * claim of a node, copy of the key or of the value, equality or function
+ * throws leaves its critical section (by a guard, as a session does), so
+ * that a later growth does not wait for it, and inserts nothing; the place
+ * of a node it made is not reused.
+ *
  * The contracts [see `Contract.h`]: the hash passed is `hash( k )`
  * (audit); the invariant is that each key is reached from its place
  * without a free place in between, checked on the key of each operation,

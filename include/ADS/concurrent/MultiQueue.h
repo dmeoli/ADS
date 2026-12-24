@@ -79,6 +79,14 @@
  * The threads use the structure through a `Handle` each, which holds the
  * generator of their draws and their stickiness.
  *
+ * The exception contract (since 0.2.0; see
+ * \ref theory_concurrent_exceptions): every lock is taken and released by
+ * a guard, so that an exception (an allocation of the heap, the copy of a
+ * pair) never leaves a queue locked; with moves of the keys and of the
+ * items that do not throw, a push whose put throws leaves the queue with
+ * the pairs it had (in `pushAll()`, with those put before), and a pop
+ * whose refill of \f$ D \f$ throws keeps its pair in the queue.
+ *
  * The contracts [see `Contract.h`]: \f$ n \ge 1 \f$ and \f$ s \ge 1 \f$; the
  * invariant of a queue, checked under its lock after each operation, is
  * that of the buffers above, and `consistent()` checks it on all the
@@ -278,6 +286,24 @@ class MultiQueue
  /// the lock of q released
  static void unlock( Queue & q );
 
+ /// the lock of a queue, taken, released at the end of the scope, also
+ /// when the scope is left by an exception
+ class Hold
+ {
+  public:
+  /// the lock of \f$ q \f$, already taken
+  explicit Hold( Queue & q ) noexcept : f_q( q ) { }
+  /// no copy, since it releases its lock once
+  Hold( const Hold & ) = delete;
+  /// no copy, since it releases its lock once
+  Hold & operator=( const Hold & ) = delete;
+  /// releases the lock
+  ~Hold() { unlock( f_q ); }
+
+  private:
+  Queue & f_q;
+  };
+
  /// the pair e put into the locked queue q
  void put( Queue & q , Entry && e ) const;
 
@@ -366,6 +392,12 @@ class MultiQueue< K , T , Less , H >::Handle
  /// stickiness of the number of the pairs
  template< class It >
  void pushAll( It first , It last );
+
+ /// `pushAll( first , last )`, with `placed` the number of the pairs put,
+ /// also when the conversion of a pair or a put throws (since 0.2.0), so
+ /// that a caller that counts the pairs counts those in the queue
+ template< class It >
+ void pushAll( It first , It last , std::size_t & placed );
 
  /// the least pair of the better of the two queues kept, or of the first
  /// draw of two queues whose better one is free; nothing if a scan of all

@@ -2,9 +2,12 @@
 /*----------------------------- File Spin.tpp ------------------------------*/
 /*--------------------------------------------------------------------------*/
 /** @file
- * What the structures of the area shared by threads use while they wait
- * or before they read: the pause of the processor in a loop that spins,
- * and the line of cache of an address fetched ahead.
+ * What the structures of the area shared by threads use while they wait,
+ * before they read and when a call throws: the pause of the processor in a
+ * loop that spins, the line of cache of an address fetched ahead, and the
+ * guard that commits the state of a structure at the end of a scope, also
+ * when the scope is left by an exception (the exception contract of the
+ * structures of the area, section 24.2 of the manual).
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -21,6 +24,7 @@
 #include "ADS/memory/Prefetch.h"
 
 #include <atomic>
+#include <utility>
 
 // the pause of Boost.Core, which knows the instruction of each processor
 #if __has_include( <boost/core/yield_primitives.hpp> )
@@ -57,6 +61,36 @@ inline void prefetch( const void * p )
 {
  ADS::detail::prefetchLine( p );
  }
+
+/// the guard of a scope that calls \f$ f \f$ when the scope ends, by a
+/// return or by an exception, unless `dismiss()` was called: the commit
+/// of the state of a structure (the places taken, the counts, a section
+/// or a lock left) that the exception contract of the structures of the
+/// area asks for after a throwing callback, constructor, move, hash or
+/// allocation; \f$ f \f$ does not throw, and on the path that does not
+/// throw the guard costs what \f$ f \f$ costs, the stores it makes
+template< class F >
+class CommitGuard
+{
+ public:
+ /// the guard of \f$ f \f$, armed
+ explicit CommitGuard( F f ) noexcept : f_f( std::move( f ) ) { }
+ /// no copy, since it commits once
+ CommitGuard( const CommitGuard & ) = delete;
+ /// no copy, since it commits once
+ CommitGuard & operator=( const CommitGuard & ) = delete;
+ /// \f$ f \f$ called, if armed
+ ~CommitGuard() {
+  if( f_on )
+   f_f();
+  }
+ /// the guard disarmed: \f$ f \f$ is not called
+ void dismiss( void ) noexcept { f_on = false; }
+
+ private:
+ F f_f;              ///< the commit
+ bool f_on = true;  ///< whether it is armed
+ };
 
 }  // end( namespace detail )
 

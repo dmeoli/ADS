@@ -185,6 +185,32 @@
  visits the lanes in turn; `MPSCInbox` gives the lanes to the threads by
  itself, with no handle, and its consumer takes all of them at once.
 
+ \section theory_concurrent_exceptions The exception contract
+
+ The structures of the area, and the channels, the mailbox and the pool of
+ `include/ADS/parallel` built on them, give the basic guarantee of the
+ containers of the standard library when a function of the user (a
+ handler, a hash, an equality, the function of an update), a constructor,
+ a copy, a move or an allocation throws (since 0.2.0): the exception goes
+ through, and (i) no thread waits for ever for the thread that threw (a
+ lock, a critical section, a claimed place or a counter left behind), (ii)
+ no object is destroyed twice or used after its destruction, and (iii)
+ each item is either in the structure, once, or has been handed out once.
+ The last point is made precise by one rule for the two ends of a queue:
+ an item whose construction throws is not inserted, and a batch pushed at
+ once (`pushMany()`, `tryPush()` of the channels) is pushed whole or not at
+ all; an item handed to a function that throws counts as handed, as the
+ items before it, while those after it stay for the next call, in their
+ order. This is the contract of `SPSCQueue::consume()`, which commits the
+ head after each item. The implementations commit the state of the
+ consumer per item by a guard (`detail::CommitGuard`), give a block back
+ to its producer only once the consumer has left it, leave every lock and
+ every critical section through a guard, and, where an index is claimed
+ before its item exists (the queue of Vyukov), publish the place as a hole
+ that the consumers skip. On the path that does not throw a guard costs
+ the stores it makes, which the code made already; the instructions per
+ operation are those of before.
+
  \section theory_concurrent_queues Queues of producers and consumers
 
  <em>Lemma 1 (the queue of Lamport).</em> Let the producer write the item of
