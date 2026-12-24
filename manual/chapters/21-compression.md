@@ -1439,10 +1439,11 @@ value, and one that finds the stack empty has no previous one. By [Lemma
 21.12](21-compression.md#lem-21-12) the length of each phrase is then that of
 the longest earlier copy. Also, the scan costs $O( n )$, and so does the suffix
 array of SA-IS ([Nong, Zhang and Chan 2011](Z-bibliography.md#ref-nong2011)),
-which is freed before the parse. At the start $i$ of a phrase of length $\ell$
-the two longest common prefixes are found by comparing symbols, at most $\ell +
-1$ comparisons each; since the phrases cover the text, these sum to $O( n )$.
-$\square$
+which is freed before the parse (that of `SuffixSorting.h`, in entries of 32
+bits below $2^{31} - 1$ symbols, since 0.2.0). At the start $i$ of a phrase of
+length $\ell$ the two longest common prefixes are found by comparing symbols,
+at most $\ell + 1$ comparisons each; since the phrases cover the text, these
+sum to $O( n )$. $\square$
 
 <span id="alg-21-22"></span>**Algorithm 21.22.** The parse of LZ77 in linear
 time ([Kärkkäinen, Kempa and Puglisi
@@ -1714,13 +1715,15 @@ $$
 the symbol before the $i$-th smallest suffix ($\$$ for the suffix 0). Hence the
 transform costs the $O( n )$ time of the suffix array of SA-IS ([Nong, Zhang
 and Chan 2011](Z-bibliography.md#ref-nong2011)), with the suffix $\$$ put
-first. `bwt()`, `HuffmanFMIndex`, `RIndex` and `MoveRIndex` take it from the
-engineered SA-IS of `ADS/string/SuffixSorting.h`, with entries of 32 bits for
-the texts of fewer than $2^{31} - 1$ symbols and of 64 bits beyond (for
-`bwt()`, beyond its argument `wideFrom` (since 0.2.0), $2^{31} - 1$ by
+first. `bwt()`, `FMIndex`, `HuffmanFMIndex`, `RIndex` and `MoveRIndex` take
+it from the engineered SA-IS of `ADS/string/SuffixSorting.h`, with entries of
+32 bits for the texts of fewer than $2^{31} - 1$ symbols and of 64 bits beyond
+(for `bwt()`, beyond its argument `wideFrom` (since 0.2.0), $2^{31} - 1$ by
 default), and with the row of the $\$$ given by the arithmetic of the places
-instead of a shift of the array; `FMIndex` takes instead the SA-IS of
-`ADS/string/SuffixArray.h`, with entries of the width of `std::size_t`. The
+instead of a shift of the array (`FMIndex` since 0.2.0: it took before the
+SA-IS of `ADS/string/SuffixArray.h`, and its construction ran about 2.4 times
+the instructions, with 55 bytes of heap per symbol at the peak against 11, the
+text included). The
 column is then filled from the
 suffix array in its order, each $s[ \mathit{SA}[ i ] - 1 ]$ a read at random,
 with the text of the row 32 places ahead fetched before its use, so that the
@@ -1954,9 +1957,13 @@ $\square$
 In `FMIndex`, the rank of a symbol in $L$ is the count of the symbol stored
 each $b$ places for each symbol of the text, plus a scan of fewer than $b$
 symbols, 8 at a time by the zero bytes of a word. This is $O( b )$ time and
-$\sigma ( n / b )$ counts of 32 bits, with the defaults $b = 64$ and $\mu =
-32$. These counts are the simplest rank on a sequence, which a structure of
-rank and select on sequences can replace ([§22.9](22-succinct.md#sec-22-9)).
+$\sigma ( n / b )$ counts, with the defaults $b = 64$ and $\mu = 32$. The
+counts are integers of the parameter `Count` of the class template
+`BasicFMIndex` (since 0.2.0): of 32 bits in `FMIndex`, for the texts of
+fewer than $2^{32}$ symbols, and of 64 bits in `WideFMIndex`, for the
+texts of any length, at twice the bits of the counts. These counts are the
+simplest rank on a sequence, which a structure of rank and select on sequences
+can replace ([§22.9](22-succinct.md#sec-22-9)).
 The wavelet tree of [Grossi, Gupta and Vitter
 2003](Z-bibliography.md#ref-grossi2003) gives the rank in $O( \log \sigma )$
 time on $n H_0 + o( n \log \sigma )$ bits, and the compressed representations
@@ -2090,7 +2097,13 @@ $\lceil \log_2 n \rceil$ bits, and the heads, whose rank is that of
 21.29](21-compression.md#alg-21-29)). We build the transform from the suffix
 array, in $O( n )$ time and words, while in the literature the r-index is built
 in $O( r )$ words from the run-length transform, which `RIndex` does not
-attempt.
+attempt. Since every sequence takes the bits of its largest value, the text
+may have any length, $2^{32}$ symbols or more (since 0.2.0, before at most
+$2^{32} - 1$), and so may that of `MoveRIndex` below. The backward search of
+`locate()` finds, at each step, the run of $\mathit{last} - 1$ and the runs
+of $c$ up to it for the toehold, and the rank of $\mathit{last}$ reuses them
+(since 0.2.0), so that a step costs one search among the runs and one rank
+on the heads less than two independent ranks.
 
 <span id="alg-21-29"></span>**Algorithm 21.29.** The construction of the
 r-index, the backward search on the runs, and the location by the toehold
@@ -2722,11 +2735,12 @@ void fastLanesDecode( std::span< const std::uint8_t > code ,
 
 ```cpp
 // declarations of <ADS/compression/FMIndex.h>
-class FMIndex
+template< class Count = std::uint32_t >
+class BasicFMIndex
 {
  public:
- explicit FMIndex( std::string_view s , std::size_t b = 64 ,
-                   std::size_t mu = 32 );
+ explicit BasicFMIndex( std::string_view s , std::size_t b = 64 ,
+                        std::size_t mu = 32 );
  std::size_t size( void ) const;
  BWT transform( void ) const;
  std::size_t rank( char c , std::size_t k ) const;
@@ -2736,6 +2750,8 @@ class FMIndex
  std::string extract( std::size_t i , std::size_t j ) const;
  std::size_t sizeInBits( void ) const;
  };
+using FMIndex = BasicFMIndex<>;
+using WideFMIndex = BasicFMIndex< std::uint64_t >;
 ```
 
 `FSST.h` ([§21.12](21-compression.md#sec-21-12)).

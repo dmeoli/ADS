@@ -814,6 +814,7 @@ pearls_compression  mtf-rle                  move-to-front, RLE e RLE0
 pearls_compression  bzip                     BWT + MTF + RLE0 + Huffman
 pearls_compression  fm-index-notes           FM-index, figura 14.7
 pearls_compression  fm-index                 count, locate, extract, ricerca
+pearls_compression  wide-fm-index            FM-index a 64 bit contro 32
 
 pearls_hashing  universal-classes   sezione 8.3, Teoremi 8.4-8.5, universali
 pearls_hashing  universal-chaining  sezione 8.3, Teoremi 8.2-8.3, liste

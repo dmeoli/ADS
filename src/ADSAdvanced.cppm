@@ -956,6 +956,8 @@ using ADS::SuffixAutomaton;
 
 // string/SuffixSorting.h
 using ADS::plcpArray;
+using ADS::suffixArrayWideFrom;
+using ADS::withSuffixArray;
 
 // succinct/CompactRankSelect.h
 using ADS::CompactRankSelect;

@@ -296,6 +296,22 @@ inline void sais( const Symbols & s , std::size_t K ,
  induce( L2 );
  }
 
+/// the suffix array of the integer text T, its symbols below K, by the
+/// engineered SA-IS of SuffixSorting.h: on entries of 32 bits when the
+/// length and K fit them, on entries of 64 bits otherwise
+inline std::vector< std::size_t > engineeredSuffixArray( const Symbols & T ,
+							 std::size_t K )
+{
+ auto on = [ & ]< class I >( std::type_identity< I > ) {
+  const std::vector< I > SA =
+    suffixArray< I >( std::vector< I >( T.begin() , T.end() ) , K );
+  return( std::vector< std::size_t >( SA.begin() , SA.end() ) );
+  };
+ if( ( T.size() < suffixArrayWideFrom ) && ( K <= suffixArrayWideFrom ) )
+  return( on( std::type_identity< std::uint32_t >() ) );
+ return( on( std::type_identity< std::uint64_t >() ) );
+ }
+
 }  // end( namespace detail )
 
 inline Symbols toSymbols( std::string_view T )
@@ -574,7 +590,11 @@ lcpArray( std::string_view T , const std::vector< std::size_t > & SA )
 
 inline SuffixArray::SuffixArray( std::string_view T ) : f_T( toSymbols( T ) )
 {
- f_SA = suffixArraySais( f_T , 256 );
+ withSuffixArray( T , [ & ]( const auto & sa ) {
+  f_SA.assign( sa.begin() , sa.end() );
+  const auto lcp = lcpArrayPhi( T , sa );
+  f_lcp.assign( lcp.begin() , lcp.end() );
+  } );
  index();
  }
 
@@ -582,7 +602,8 @@ inline SuffixArray::SuffixArray( Symbols T , std::size_t K )
     : f_T( std::move( T ) )
 {
  ADS_PRE( detail::symbolsBelow( f_T , K ) );
- f_SA = suffixArraySais( f_T , K );
+ f_SA = detail::engineeredSuffixArray( f_T , K );
+ f_lcp = lcpArray( f_T , f_SA );
  index();
  }
 
@@ -590,7 +611,6 @@ inline void SuffixArray::index( void )
 {
  const std::size_t n = f_T.size();
  f_rank = inversePermutation( f_SA );
- f_lcp = lcpArray( f_T , f_SA );
  f_Llcp.assign( n , 0 );
  f_Rlcp.assign( n , 0 );
  if( n > 0 )

@@ -1161,6 +1161,34 @@ ADS_TEST( "fm-index" )
  CHECK_THROWS( FMIndex( "abc" , 0 ) , contract_violation );
  }
 
+// the index with counts of 64 bits against that of 32 bits on the same
+// texts: the transform, every rank, the counts, the places and the
+// extracts, the counts of twice the bits, and its own name in a file
+ADS_TEST( "wide-fm-index" )
+{
+ std::mt19937 g( 2 );
+ for( const auto & s : texts() ) {
+  if( s.size() > 2100 )
+   continue;
+  const FMIndex I( s , 8 , 5 );
+  const WideFMIndex W( s , 8 , 5 );
+  CHECK( W.size() == I.size() && W.transform() == I.transform() );
+  for( const char c : { '\0' , 'a' , 'b' , 'e' , 'z' } )
+   for( std::size_t k = 0 ; k <= s.size() + 1 ; k += 1 + k / 8 )
+    CHECK( W.rank( c , k ) == I.rank( c , k ) );
+  for( int q = 0 ; q < 20 ; ++q ) {
+   const std::string P = s.empty() || ( q % 2 )
+			   ? randomText( g , 1 + g() % 3 , 3 )
+			   : s.substr( g() % s.size() , 1 + g() % 6 );
+   CHECK( W.count( P ) == I.count( P ) && W.locate( P ) == I.locate( P ) );
+   }
+  CHECK( W.extract( 0 , s.size() ) == s );
+  CHECK( W.sizeInBits() > I.sizeInBits() || s.empty() );
+  }
+ static_assert( FMIndex::persistName == "FMIndex" &&
+		WideFMIndex::persistName == "WideFMIndex" );
+ }
+
 }  // end( namespace )
 
 /*--------------------------------------------------------------------------*/

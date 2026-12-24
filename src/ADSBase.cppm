@@ -323,7 +323,9 @@ using ADS::limitedLengths;
 using ADS::entropy;
 
 // compression/FMIndex.h
+using ADS::BasicFMIndex;
 using ADS::FMIndex;
+using ADS::WideFMIndex;
 
 // compression/IntegerCodes.h
 using ADS::PForDeltaBlock;

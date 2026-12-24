@@ -1755,6 +1755,16 @@ std::vector< I > suffixArray( const std::vector< I > & T , std::size_t K )
  return( SA );
  }
 
+template< class F >
+decltype( auto ) withSuffixArray( std::string_view T , F && f ,
+				  std::size_t wideFrom )
+{
+ ADS_PRE( wideFrom <= suffixArrayWideFrom );
+ if( T.size() < wideFrom )
+  return( std::forward< F >( f )( suffixArray< std::uint32_t >( T ) ) );
+ return( std::forward< F >( f )( suffixArray< std::uint64_t >( T ) ) );
+ }
+
 template< class I >
 std::vector< I > plcpArray( std::string_view T , const std::vector< I > & SA )
 {

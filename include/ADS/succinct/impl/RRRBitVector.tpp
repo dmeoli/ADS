@@ -75,7 +75,7 @@ inline RRRBitVector::RRRBitVector( const BitVector & b ) : f_m( b.size() )
 								  0 ) ) );
  }
 
-inline int RRRBitVector::below( std::uint64_t o , int c , int q )
+inline int RRRBitVector::below( std::uint64_t & o , int c , int q )
 {
  const auto & T = tables();
  int t = c;
@@ -115,9 +115,13 @@ inline bool RRRBitVector::operator[]( std::size_t i ) const
  ADS_PRE( i < f_m );
  int c;
  std::size_t ones;
- const std::uint64_t o = locate( i / kB , c , ones );
+ std::uint64_t o = locate( i / kB , c , ones );
+ // one walk down to q + 1, then the place q: a 1 if the offset left is
+ // at least C( q , t ), t the 1s at the places up to q
  const int q = int( i % kB );
- return( below( o , c , q ) != below( o , c , q + 1 ) );
+ const int t = below( o , c , q + 1 );
+ return( ( t > 0 ) && ( o >= tables().C[ std::size_t( q ) ]
+					      [ std::size_t( t ) ] ) );
  }
 
 inline std::size_t RRRBitVector::rank1( std::size_t i ) const
@@ -127,7 +131,7 @@ inline std::size_t RRRBitVector::rank1( std::size_t i ) const
   return( f_ones );
  int c;
  std::size_t ones;
- const std::uint64_t o = locate( i / kB , c , ones );
+ std::uint64_t o = locate( i / kB , c , ones );
  return( ones + std::size_t( below( o , c , int( i % kB ) ) ) );
  }
 

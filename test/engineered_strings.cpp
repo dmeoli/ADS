@@ -234,8 +234,10 @@ ADS_TEST( "string-search" )
  CHECK( E.pattern().empty() && S.pattern() == "lazy" );
  }
 
-// the engineered SA-IS on 32 and 64 bits against suffixArraySais() of the
-// textbook (and the audit of the suffix array in both): the empty text, one
+// the suffix arrays of withSuffixArray(), on 32 and 64 bits, against
+// suffixArraySais() on a few texts; the engineered SA-IS on 32 and 64 bits
+// against suffixArraySais() of the textbook (and the audit of the suffix
+// array in both): the empty text, one
 // and two bytes, one repeated byte, the bytes 0 and 255, random texts over 1,
 // 2, 4, 26 and 256 bytes, of 60000 bytes over 64, 128 and 256 bytes (whose few
 // repeated names are sorted by doubling), the Fibonacci word, a periodic text
@@ -250,6 +252,22 @@ ADS_TEST( "string-search" )
 // values beyond a byte
 ADS_TEST( "suffix-sorting" )
 {
+ // the one provider of the suffix arrays of bytes: 32 bits below the bound,
+ // 64 from it, the same array
+ for( const std::string & T : { std::string() , std::string( "banana" ) ,
+				std::string( 300 , 'a' ) ,
+				std::string( "mississippi$abracadabra" ) } ) {
+  const auto R = suffixArraySais( T );
+  for( const std::size_t from : { suffixArrayWideFrom , std::size_t( 0 ) } )
+   CHECK( withSuffixArray(
+     T ,
+     [ & ]( const auto & sa ) {
+      return( ( sizeof( sa[ 0 ] ) == ( from == 0 ? 8u : 4u ) ) &&
+	      std::equal( R.begin() , R.end() , sa.begin() , sa.end() ) );
+      } ,
+     from ) );
+  }
+
  auto check = [ & ]( const std::string & T ) {
   const auto R = suffixArraySais( T );
   const auto A = suffixArray( T );

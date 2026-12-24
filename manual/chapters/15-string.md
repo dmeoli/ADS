@@ -1503,8 +1503,14 @@ $\mathit{Llcp}$ and $\mathit{Rlcp}$.
 
 We build the class `SuffixArray` on the bytes of a `std::string_view`, which
 `toSymbols()` turns into the vector of integers `Symbols`, or on such a vector
-with its alphabet $[ 0 , K )$; in both cases $\mathit{SA}$ comes from
-`suffixArraySais()` and $\mathit{LCP}$ from `lcpArray()`. It keeps the text
+with its alphabet $[ 0 , K )$; in both cases $\mathit{SA}$ comes from the
+engineered `suffixArray()` of `SuffixSorting.h`
+([§15.5.2](15-string.md#sec-15-5-2)), and $\mathit{LCP}$ from `lcpArrayPhi()`
+on the bytes and from `lcpArray()` on the integers (since 0.2.0; before from
+`suffixArraySais()` and `lcpArray()`, which give the same arrays). The same
+holds for the suffix tree built by `Build::suffixArray`, for the FM-index and
+for the parses of Lempel and Ziv of [Chapter 21](21-compression.md#ch-21). It
+keeps the text
 (`text()`), $\mathit{SA}$ (`operator[]`, and the iterators of a constant
 random-access range of its entries, with the member types of a container), its
 inverse (`rank()`, built by `inversePermutation()`), $\mathit{LCP}$ (`lcp()`),
@@ -2014,10 +2020,19 @@ template< class I >
 template< class I >
 [[nodiscard]] std::vector< I > lcpArrayPhi( std::string_view T ,
                                             const std::vector< I > & SA );
+inline constexpr std::size_t suffixArrayWideFrom =
+  ( std::size_t( 1 ) << 31 ) - 1;
+template< class F >
+decltype( auto ) withSuffixArray( std::string_view T , F && f ,
+                                  std::size_t wideFrom = suffixArrayWideFrom );
 ```
 
 and, e.g., `ADS::suffixArray( T )` gives the array of
-`ADS::suffixArraySais( T )` in 32-bit integers.
+`ADS::suffixArraySais( T )` in 32-bit integers, while `withSuffixArray( T , f
+)` (since 0.2.0) hands to `f` the array of $T$ in 32-bit integers below
+`suffixArrayWideFrom` bytes and in 64-bit ones beyond, and returns what `f`
+returns: it is the one way by which the structures of ADS built on the suffix
+array of a text of bytes get it.
 
 **Parallel construction.** `suffixArray( ex , T )` (since 0.2.0) of
 `ParallelText.h` builds the same array on the threads of an executor, by the

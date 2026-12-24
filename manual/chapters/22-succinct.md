@@ -177,13 +177,19 @@ the 1 inside the byte is read in a table of $256 \cdot 8$ bytes, indexed by
 the byte and by the rank in it, as in [Vigna
 2008](Z-bibliography.md#ref-vigna2008). This select has thus neither a
 loop nor an instruction of a particular processor, while the deposit of the
-bit $2^k$ on the 1s of the word (the instruction `pdep` of BMI2) would need
-a branch on the processor. `selectInWord()` takes, however, another branch
-with `ADS_WITH_HIGHWAY` on the targets where the compress of the bytes is
-one instruction (AVX-512 with VBMI2): the 1 is then found by [Algorithm
-18.5](18-combinatorial.md#alg-18-5), which [Lemma
-18.8](18-combinatorial.md#lem-18-8) proves, and the broadword code above
-runs on the other targets and in the constant expressions.
+bit $2^k$ on the 1s of the word, $\mathrm{ctz}( \mathrm{pdep}( 2^k , x ) )$
+([Pandey et al. 2017](Z-bibliography.md#ref-pandey2017)), is not used:
+Highway has no portable operation for the deposit of bits (the instruction
+`pdep` of BMI2 is only on x86, and microcoded on the processors of AMD before
+Zen 3), and ADS reaches the instructions of a processor only through it. We
+remark that this limit has a cost: on a Zen 4, with the static target AVX2,
+a `select1()` of `RankSelect` by `pdep` runs about 56 instructions instead of
+about 96, and an access of `EliasFano` about 82 instead of about 121.
+`selectInWord()` takes, however, another branch with `ADS_WITH_HIGHWAY` on
+the targets where the compress of the bytes is one instruction (AVX-512 with
+VBMI2): the 1 is then found by [Algorithm 18.5](18-combinatorial.md#alg-18-5),
+which [Lemma 18.8](18-combinatorial.md#lem-18-8) proves, and the broadword
+code above runs on the other targets and in the constant expressions.
 
 We write the codes of the integers of [§21.7](21-compression.md#sec-21-7) on
 the streams of bits of `BitStream.h`. A `BitWriter` appends bits to a
@@ -761,6 +767,14 @@ the lengths, at most 31 of each, and rebuilds its block from the highest place
 down by [Lemma 22.9](22-succinct.md#lem-22-9), at most $b$ steps. Similarly,
 the select finds the superblock by a binary search on the counts, the block by
 the classes, and the 1 in the rebuilt block. $\square$
+
+The access to a bit $i$, `operator[]`, is the same walk of the offset from the
+place 62 down to $q + 1$, $q = i \bmod 63$, which leaves the 1s $t$ at the
+places up to $q$ and the remainder $o$ of the offset, followed by the test
+of the place $q$ by [Lemma 22.9](22-succinct.md#lem-22-9): the bit is 1 if
+and only if $t > 0$ and $\binom{q}{t} \le o$. It is one decode of the block
+(since 0.2.0), where the difference of the ranks of $i + 1$ and $i$ would
+walk it twice.
 
 <span id="alg-22-9"></span>**Algorithm 22.9.** The construction, the rank
 and the select of `RRRBitVector`

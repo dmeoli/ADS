@@ -92,8 +92,11 @@ struct LZBGraph
   }
  };
 
-/// the graph of the parses of s [see LZBicriteria.h]
-inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
+/// the graph of the parses of s [see LZBicriteria.h], on its suffix array
+/// sa [see withSuffixArray()]
+template< class SA >
+inline LZBGraph lzbGraphOn( std::string_view s , const LZBicriteriaModel & m ,
+			    const SA & sa )
 {
  constexpr std::uint32_t none = ~std::uint32_t( 0 );
  constexpr unsigned C = 5;  // the classes of the distances
@@ -103,8 +106,7 @@ inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
  G.first.assign( n + 1 , 0 );
  if( n == 0 )
   return( G );
- const auto sa = suffixArraySais( s );
- const auto lcp = lcpArray( s , sa );  // lcp[ r ] of the ranks r , r + 1
+ const auto lcp = lcpArrayPhi( s , sa );  // lcp[ r ] of the ranks r , r + 1
  // the longest previous factor of each place and its source (Crochemore
  // and Ilie): a scan of SA with a stack of ranks of increasing places, each
  // with its lcp with the one below it; a place popped by a smaller one has
@@ -140,7 +142,9 @@ inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
     st.push_back( Item{ r , st.empty() ? 0 : h } );
    }
   }
- const auto rank = inversePermutation( sa );
+ SA rank( n );  // the inverse of sa
+ for( std::size_t r = 0 ; r < n ; ++r )
+  rank[ sa[ r ] ] = typename SA::value_type( r );
  std::array< std::uint32_t , C > L{} , D{};  // of the place before
  G.sources.reserve( n + n / 2 );
  for( std::size_t i = 0 ; i < n ; ++i ) {
@@ -171,11 +175,11 @@ inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
    std::size_t j;
    if( hl >= hr ) {
     j = sa[ --a ];
-    hl = a > 0 ? std::min( hl , lcp[ a - 1 ] ) : 0;
+    hl = a > 0 ? std::min< std::size_t >( hl , lcp[ a - 1 ] ) : 0;
     }
    else {
     j = sa[ ++b ];
-    hr = b + 1 < n ? std::min( hr , lcp[ b ] ) : 0;
+    hr = b + 1 < n ? std::min< std::size_t >( hr , lcp[ b ] ) : 0;
     }
    if( j < i )
     raise( h , i - j );
@@ -194,6 +198,14 @@ inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
   G.first[ i + 1 ] = G.sources.size();
   }
  return( G );
+ }
+
+/// the graph of the parses of s [see LZBicriteria.h]
+inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
+{
+ return( withSuffixArray( s , [ & ]( const auto & sa ) {
+  return( lzbGraphOn( s , m , sa ) );
+  } ) );
  }
 
 /// a weight ordered lexicographically, ( a , b )
