@@ -67,8 +67,12 @@ inline void MinMaxHeap< T , Better >::up( std::size_t i )
 template< class T , class Better >
 inline void MinMaxHeap< T , Better >::push( const T & x )
 {
- if( f_sorted )
+ if( f_sorted ) [[unlikely]] {
+  const T y( x );  // x may be an item, which unsort() shifts or frees
   unsort();
+  push( y );
+  return;
+  }
  f_run = 0;
  f_A.push_back( x );
  const std::size_t i = f_A.size() - 1;
@@ -258,8 +262,12 @@ void IntervalHeap< T , Better >::unsort( void )
 template< class T , class Better >
 inline void IntervalHeap< T , Better >::push( const T & x )
 {
- if( f_sorted )
+ if( f_sorted ) [[unlikely]] {
+  const T y( x );  // x may be an item, which unsort() shifts or frees
   unsort();
+  push( y );
+  return;
+  }
  f_run = 0;
  f_A.push_back( x );
  const std::size_t i = f_A.size() - 1 , j = i / 2;
@@ -275,9 +283,9 @@ inline void IntervalHeap< T , Better >::push( const T & x )
    return;
    }
   const std::size_t q = ( j - 1 ) / 2;
-  if( f_better( x , f_A[ 2 * q ] ) )
+  if( f_better( f_A[ i ] , f_A[ 2 * q ] ) )
    low = true;
-  else if( f_better( f_A[ 2 * q + 1 ] , x ) )
+  else if( f_better( f_A[ 2 * q + 1 ] , f_A[ i ] ) )
    low = false;
   else {
    ADS_INVARIANT( ordered() );

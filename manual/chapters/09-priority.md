@@ -804,7 +804,11 @@ $O( \log_D s )$ time, while `pop()` and `top()` work as in `DaryHeap`.
 $O( D \log_D s )$, and `update( id , k )` takes either way as the new key
 requires. Finally, `erase( id )` puts the last item in the place of the id and
 moves it up or down by [Lemma 9.8](09-priority.md#lem-9-8) ([Figure
-9.9](09-priority.md#fig-9-9)).
+9.9](09-priority.md#fig-9-9)). The key of `push( id , k )` may be the key of
+another id, as in a shortest path along an arc of weight 0,
+`q.pushOrDecrease( v , q.key( u ) )`: the entry is built before the vector
+grows, and the sift moves the entry stored, so that $k$ is not read after the
+growth has freed it (since 0.2.0, [§1.7.1](01-introduction.md#sec-1-7-1)).
 
 The public members of `IndexedDaryHeap` are the following:
 
@@ -2005,6 +2009,12 @@ class IntervalHeap
 
 --8<-- "generated/MinMaxHeap-IntervalHeap-push.pseudo.md"
 
+The item of `push( x )` of both heaps may be one of the heap, e.g.,
+`h.push( h.min() )`: on a sorted run, whose undoing shifts or frees the
+items, the heap copies $x$ first, and `IntervalHeap` compares the item
+stored instead of $x$ after the vector grows (since 0.2.0,
+[§1.7.1](01-introduction.md#sec-1-7-1)).
+
 --8<-- "generated/MinMaxHeap-IntervalHeap-popMin.pseudo.md"
 
 --8<-- "generated/MinMaxHeap-IntervalHeap-popMax.pseudo.md"
@@ -2206,7 +2216,12 @@ all with the constant of a merge of two sequences, and the buffers take
 $4 ( k - 1 )$ KiB, which fit in the cache for the fan-ins of the external
 sorts. Items of more than 16 bytes in 3 or 4 ranges are merged by
 computing at each step the least head of each pair and the least of the
-two, with no jump, and an item is copied once. Two ranges are merged by
+two, with no jump, and an item is copied once. The input that gives the item
+advances by its address; on ranges that share items, whose addresses then
+match for two inputs at once, it advances by the outcomes of the
+comparisons instead, so that each range gives each of its items once (since
+0.2.0).
+Two ranges are merged by
 the step with no jump, one range is copied, and the other iterators and
 types go through `FlatLoserTree`, in $O( n \log k + k )$ time. Such a tree of
 losers with the keys in the nodes is that of [Knuth 1998,

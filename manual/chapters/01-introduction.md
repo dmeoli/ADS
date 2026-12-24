@@ -1157,6 +1157,25 @@ counting as equal, so that a postcondition on a stored NaN holds. The second,
 the level 3 (below it, `std::nullopt`), for the audits that compare a
 structure with its state before the operation.
 
+An argument of a mutator may be an item of the structure itself, as `std`
+allows for its containers (`v.push_back( v[ 0 ] )`, `s.erase( *s.begin() )`),
+and the rule of ADS for such *aliasing arguments* (since 0.2.0) is that a
+mutator reads an argument taken by reference only before the first step that
+can reallocate, destroy, move or overwrite an item, or else reads a copy of
+it taken before that step. The copy is made where the step is: before the
+growth of a vector (the entry of `IndexedDaryHeap::push()`), before the rare
+split, borrow or merge of a node (`BTree`), or before a sorted run of a heap is
+undone (`MinMaxHeap::push()`), so that the common path copies nothing. The
+postconditions and the invariants that read the argument after the change
+read it through a helper of the same namespace, `detail::Kept`, built at the
+start of the operation, `const detail::Kept k0( k )`, and read as `*k0`. It
+holds a copy of the argument from the level 2, where those checks are
+evaluated, and the argument itself below it, where it costs nothing. The
+program `aliasing` calls the mutators of the dictionaries (by `findKey()`),
+of the sets (by `find()`), of the containers with iterators (by their first
+item) and of the heaps (by `min()`, `max()` and `key()`) with an item of the
+structure, under the sanitizer of addresses.
+
 ### 1.7.2 Running times {#sec-1-7-2}
 
 We meet three kinds of bounds on the running time ([Morin 2013,

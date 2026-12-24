@@ -373,7 +373,12 @@ its value as a map does (a pair or an iterator), and the adaptor reads the
 address instead, which is the item of the interfaces of Morin. The dictionary
 is a `mutable` member of the adaptor; hence a splay tree, whose searches move
 its nodes, still splays in the constant `find()` of a `USet` and keeps the
-amortized bound of the tree.
+amortized bound of the tree. The item of `remove( x )` may be one of the set,
+`s.remove( *s.find( x ) )`, on every realization: the postcondition that $x$
+is gone reads a copy of $x$ taken before the removal destroyed, moved or
+overwrote it (since 0.2.0, [§1.7.1](01-introduction.md#sec-1-7-1)), and the
+test `aliasing.usets` runs it on the sets of Morin, on `Bag` and on the sets
+on dictionaries.
 
 Both concepts `USet` and `SSet` require `insert()` and `remove()` to return
 whether they changed the set. Hence the adaptor takes the answer of the

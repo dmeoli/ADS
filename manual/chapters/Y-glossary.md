@@ -80,6 +80,11 @@ options in turn; ADS runs it on the dancing links
 per draw, after a preprocessing that splits the probabilities into $n$
 columns of at most two outcomes each ([§17.9](17-numeric.md#sec-17-9)).
 
+**Aliasing argument.** An argument of a mutator, taken by reference, that is
+an item of the structure itself (`v.push_back( v[ 0 ] )`); a mutator of ADS
+reads it only before the first step that can move or free an item, or reads
+a copy (since 0.2.0, [§1.7.1](01-introduction.md#sec-1-7-1)).
+
 **Alignment.** A way of writing two strings one above the other with spaces
 inserted, scored column by column; it is global, semiglobal or local
 according to where the spaces are free and where the score is read
