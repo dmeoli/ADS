@@ -59,10 +59,10 @@ template< class T , class H >
 void LinkedHashSet< T , H >::remove( const T & x )
 {
  if( const auto p = f_index.lookup( x ) ) {
+  f_index.remove( x );  // x may be the item that the list frees below
+  ADS_POST( ! contains( x ) );
   f_order.remove( *p );
-  f_index.remove( x );
   }
- ADS_POST( ! contains( x ) );
  ADS_INVARIANT( indexed() );
  }
 

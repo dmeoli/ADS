@@ -343,7 +343,8 @@ bool FlatHashTable< K , V , H , Eq , A >::remove( const K & k )
     vacate( c , j );
     ++f_deleted;  // see drop()
     --f_size;
-    ADS_POST( locate( x , k ) == nullptr );
+    // unless k was the key destroyed, which the check would read
+    ADS_POST( ( &k == &p[ j ].kv.first ) || ( locate( x , k ) == nullptr ) );
     ADS_INVARIANT( consistent( x ) );
     return( true );
     }
@@ -357,7 +358,7 @@ bool FlatHashTable< K , V , H , Eq , A >::remove( const K & k )
   return( false );
  const std::size_t e = std::size_t( s - f_slot );  // the place of s
  drop( e + e / SLOTS );
- ADS_POST( locate( x , k ) == nullptr );
+ ADS_POST( ( &k == &s->kv.first ) || ( locate( x , k ) == nullptr ) );
  ADS_INVARIANT( consistent( x ) );
  return( true );
  }
@@ -408,6 +409,12 @@ bool FlatHashTable< K , V , H , Eq , A >::recount( void )
 {
  f_deleted = deleted();
  return( f_size + f_deleted + f_cap / 16 < f_max );
+ }
+
+template< class K , class V , class H , class Eq , class A >
+std::size_t FlatHashTable< K , V , H , Eq , A >::max_size( void ) const
+{
+ return( bound( mostGroups() * SLOTS ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
@@ -889,8 +896,12 @@ std::size_t FlatHashTable< K , V , H , Eq , A >::grow( std::uint64_t x ,
 						   Args &&... a )
 {
  const std::size_t G = f_cap ? f_mask + 1 : 0;
+ const bool twice = f_size + 1 > f_max / 2;
+ if( twice && ( G == mostGroups() ) ) [[unlikely]]
+  throw( std::length_error( "FlatHashTable::grow: more pairs than "
+			    "max_size()" ) );
  std::size_t i = 0;
- rebuild( f_size + 1 > f_max / 2 ? ( G ? 2 * G : 2 ) : G ,
+ rebuild( twice ? ( G ? 2 * G : 2 ) : G ,
 	  [ & ]( FlatHashTable & o , auto & place ) {
 	   i = place( x );
 	   std::construct_at(
@@ -940,12 +951,25 @@ void FlatHashTable< K , V , H , Eq , A >::rebuild( std::size_t G , F && first )
  // group: the first empty place of the group g is its place n[ g ], and the
  // control bytes are written and never read, where reading them would wait
  // for the byte just written in the same group; the counts of up to 256
- // groups on the stack, with no call to the allocator
+ // groups on the stack, with no call to the allocator, those of more from
+ // the allocator of the table
  constexpr std::size_t SMALL = 256;
  std::uint8_t local[ SMALL ];
- std::unique_ptr< std::uint8_t[] > big( G > SMALL ? new std::uint8_t[ G ]
-						  : nullptr );
- std::uint8_t * const n = big ? big.get() : local;
+ using Counts = detail::RebindAlloc< A , std::uint8_t >;
+ using Traits = std::allocator_traits< Counts >;
+ struct Big  // the counts from the allocator, freed at the end
+ {
+  Counts a;
+  std::size_t G;
+  std::uint8_t * p;
+  ~Big() {
+   if( p )
+    Traits::deallocate( a , p , G );
+   }
+  } big{ Counts( this->alloc() ) , G , nullptr };
+ if( G > SMALL )
+  big.p = Traits::allocate( big.a , G );
+ std::uint8_t * const n = big.p ? big.p : local;
  std::memset( n , 0 , G );
  auto place = [ & ]( std::uint64_t x ) {  // claim( x ) on o, by n
   std::size_t g = o.home( x );
@@ -955,45 +979,77 @@ void FlatHashTable< K , V , H , Eq , A >::rebuild( std::size_t G , F && first )
    }
   return( g * GROUP + n[ g ]++ );
   };
- first( o , place );
- // the full places, group by group; a copy or a hash that throws leaves
- // this table as it was, and a pair that moves with no exception, of a key
- // whose hash throws none, is destroyed at once, while its memory is in
- // the cache, instead of by a walk of the old places after
- constexpr bool MOVED =
-   std::is_nothrow_move_constructible_v< std::pair< K , V > > &&
+ // a pair that moves with no exception is destroyed at once, while its
+ // memory is in the cache, instead of by a walk of the old places after,
+ // and the new pair of `first` is built before, so that a key or a value
+ // that lives in the table is still there to copy; if the hash may throw,
+ // the hashes of all the keys are taken first, before any pair moves. A
+ // pair that may throw when it moves is copied, the new pair built after
+ // the copies, which leave the old places as they were. So a hash, a copy
+ // or an allocation that throws leaves this table as it was
+ constexpr bool MOVES =
+   std::is_nothrow_move_constructible_v< std::pair< K , V > >;
+ constexpr bool HASHES =
    noexcept( std::declval< const H & >()( std::declval< const K & >() ) );
+ constexpr bool FIRST = MOVES && ! HASHES;  // the hashes first
+ struct None
+ { };
+ auto X = [ & ]( void ) {  // the hashes taken first, if FIRST
+  if constexpr( FIRST )
+   return( detail::AllocVector< A , std::uint64_t >(
+     detail::RebindAlloc< A , std::uint64_t >( this->alloc() ) ) );
+  else
+   return( None() );
+  }();
+ std::size_t q = 0;
  auto move = [ & ]( std::size_t i ) {
   auto & kv = this->slot( i )->kv;
-  const std::uint64_t x = mix( kv.first );
+  std::uint64_t x;
+  if constexpr( FIRST )
+   x = X[ q++ ];
+  else
+   x = mix( kv.first );
   const std::size_t j = place( x );
   std::construct_at( &o.slot( j )->kv , std::move_if_noexcept( kv ) );
-  if constexpr( MOVED )
+  if constexpr( MOVES )
    std::destroy_at( &kv );
   o.ctrl( j ) = std::uint8_t( tag( x ) );
   ++o.f_size;
   };
- if constexpr( detail::kIndirectKey< K > ) {
-  // the hash of a key reads memory at a random place, a miss per key in
-  // the order of the places: the memory of a key is prefetched when the
-  // walk of the places reaches it, and the key is moved AHEAD places later,
-  // from a ring of the places in between on the stack, so that the misses
-  // overlap with no list of the places
-  constexpr std::size_t AHEAD = 8;
-  std::size_t ring[ AHEAD ];
-  std::size_t r = 0;
-  each( [ & ]( std::size_t i ) {
-   detail::prefetchKey( slot( i )->kv.first );
-   if( r >= AHEAD )
-    move( ring[ r % AHEAD ] );
-   ring[ r++ % AHEAD ] = i;
+ // when the hash of a key reads memory at a random place, a miss per key in
+ // the order of the places, the memory of a key is prefetched when the walk
+ // of the places reaches it, and f( i ) (the hash or the move of the key)
+ // runs AHEAD places later, from a ring of the places in between on the
+ // stack, so that the misses overlap with no list of the places
+ auto walk = [ & ]( auto && f ) {
+  if constexpr( detail::kIndirectKey< K > ) {
+   constexpr std::size_t AHEAD = 8;
+   std::size_t ring[ AHEAD ];
+   std::size_t r = 0;
+   each( [ & ]( std::size_t i ) {
+    detail::prefetchKey( slot( i )->kv.first );
+    if( r >= AHEAD )
+     f( ring[ r % AHEAD ] );
+    ring[ r++ % AHEAD ] = i;
+    } );
+   for( std::size_t p = r > AHEAD ? r - AHEAD : 0 ; p < r ; ++p )
+    f( ring[ p % AHEAD ] );
+   }
+  else
+   each( f );
+  };
+ if constexpr( FIRST ) {
+  X.reserve( f_size );
+  walk( [ & ]( std::size_t i ) {
+   X.push_back( mix( slot( i )->kv.first ) );
    } );
-  for( std::size_t q = r > AHEAD ? r - AHEAD : 0 ; q < r ; ++q )
-   move( ring[ q % AHEAD ] );
   }
- else
-  each( move );
- if constexpr( MOVED )
+ if constexpr( MOVES )
+  first( o , place );
+ walk( move );
+ if constexpr( ! MOVES )
+  first( o , place );
+ if constexpr( MOVES )
   release( false );  // the old places alone
  swap( o );
  }
@@ -1003,10 +1059,24 @@ std::size_t FlatHashTable< K , V , H , Eq , A >::groups( std::size_t n )
 {
  if( n == 0 )
   return( 0 );
+ if( n > bound( mostGroups() * SLOTS ) )  // else G * SLOTS would wrap
+  throw( std::length_error( "FlatHashTable::groups: more pairs than "
+			    "max_size()" ) );
  std::size_t G = 2;
  while( n > bound( G * SLOTS ) )
   G *= 2;
  return( G );
+ }
+
+template< class K , class V , class H , class Eq , class A >
+constexpr std::size_t FlatHashTable< K , V , H , Eq , A >::mostGroups( void )
+{
+ // the slots and the G + 1 groups of allocate( G ), with the padding of
+ // the slots to ALIGN and of the groups to a line
+ constexpr std::size_t most =
+   std::size_t( std::numeric_limits< std::ptrdiff_t >::max() );
+ constexpr std::size_t per = SLOTS * sizeof( Slot ) + sizeof( Group );
+ return( std::bit_floor( ( most - 2 * ALIGN - sizeof( Group ) ) / per ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
@@ -1317,8 +1387,17 @@ std::size_t FlatHashTable< K , V , H , Eq , A >::deleted( void ) const
  }
 
 template< class K , class V , class H , class Eq , class A >
+std::size_t FlatHashTable< K , V , H , Eq , A >::max_size( void ) const
+{
+ return( f_map.max_size() );
+ }
+
+template< class K , class V , class H , class Eq , class A >
 void FlatHashTable< K , V , H , Eq , A >::reserve( std::size_t n )
 {
+ if( n > f_map.max_size() )
+  throw( std::length_error( "FlatHashTable::reserve: more pairs than "
+			    "max_size()" ) );
  if( n > f_map.max_load() )  // never a shrink
   f_map.reserve( n );
  }

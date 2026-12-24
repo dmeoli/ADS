@@ -1875,9 +1875,15 @@ not pass it ([Intel Corporation](Z-bibliography.md#ref-intel)). A rebuild fills
 each new group in the order of its places, keeping the counts of the groups
 apart, so that it never reads a group it has just written. It also prefetches
 the memory of a key that its hash reads 8 places ahead ([Chen et al.
-2004](Z-bibliography.md#ref-chen2004)). Also, the new pair is built in the new
-places before the old ones move; hence, a key or a value that lives in the
-table is still there to copy. `find()` runs the entire inspection in line, as
+2004](Z-bibliography.md#ref-chen2004)). A pair whose move throws nothing is
+moved and destroyed at once, while its memory is in the cache, and the new pair
+is built in the new places before the old ones move, so that a key or a value
+that lives in the table is still there to copy; if the hash may throw (it is
+not `noexcept`), the hashes of all the keys are taken first, before any pair
+moves. A pair whose move may throw is copied instead, and the new pair is
+built after the copies, which leave the old places as they were. The counts of
+more than 256 groups come from the allocator of the table, as the places do
+(since 0.2.0). `find()` runs the entire inspection in line, as
 Boost does, while the groups after the first and the rebuild are out of line.
 
 Its iterators visit the pairs in the order of the places, a group at a time by
@@ -1887,7 +1893,10 @@ group after the last. Hence, a step tests no bound ([Algorithm
 iterator on the next one. A removal moves no other pair and keeps the
 iterators valid but the one on the removed pair. Instead, an insertion of a
 new key that rebuilds the table invalidates them all. `reserve( n )` makes
-room for $n$ pairs, `clear()` keeps the places, and `capacity()`, `load()`,
+room for $n$ pairs and throws `std::length_error` when $n$ exceeds
+`max_size()`, the pairs of the largest number of groups whose places have a
+size in bytes that a `std::ptrdiff_t` holds (since 0.2.0), as an insertion
+past it does, `clear()` keeps the places, and `capacity()`, `load()`,
 `forEach()` and `swap()` have their usual meaning. `try_emplace( k , a... )`
 is the search of `insert()` followed, when $k$ is not there, by the
 construction of its value from `a...` in the new place; it returns a pointer
@@ -2365,6 +2374,36 @@ class PositionIndex
  };
 ```
 
+**The guarantees under exceptions** (since 0.2.0). An operation that calls
+code of the user (the copy, the move or the destructor of a key or of a value,
+the hash, the equality, the allocator) may see it throw, and [Table
+7.3](07-dictionary.md#tab-7-3) gives what each operation promises then, in the
+terms of the standard library: the *strong* guarantee leaves the table as it
+was before the operation, the *basic* one leaves it consistent, with its size
+equal to the pairs it holds and nothing leaked, but with some pairs possibly
+lost, and *nothrow* means that the operation throws nothing, as the moves,
+`swap()` and `clear()` of `FlatHashTable` do. Throughout, the destructors
+throw nothing, and the searches change nothing whatever their hash or their
+equality throw. The tests
+of `engineered_exceptions` check each line with a copy, a move, a hash, a
+comparison or an allocation that throws at the $k$-th call, for every $k$ (the
+`throw_allocator` of the testsuite of libstdc++ follows the same idea).
+
+<span id="tab-7-3"></span>**Table 7.3.** The guarantees of the hash tables
+when an operation of a pair, of the hash, of the equality or of the allocator
+throws.
+
+| Table | Insertion | Removal | Rebuild, `reserve()` | Copy |
+|---|---|---|---|---|
+| `FlatHashTable` | strong | strong | strong; `std::length_error` past `max_size()` | strong |
+| `ChainedHashTable` | strong; basic if the rebuild that follows throws (the new pair is in) | strong; basic if the rebuild that follows throws | strong | strong |
+| `CuckooHashTable` | strong; basic if the rebuild with new functions throws (the new key is in) or the hash throws during the walk of the evictions (an evicted key may be lost) | strong; basic if the rebuild that follows throws | strong | strong |
+| `BucketCuckooTable` | strong; basic if a doubling needs a stash larger than the old one and cannot allocate it | strong | (in the insertion) | strong |
+
+A pair that cannot be copied and whose move may throw is moved anyway, and
+then no table promises more than nothing is leaked. A value assigned to a key
+that is already there has the guarantee of its assignment.
+
 ## 7.7 Cuckoo hashing {#sec-7-7}
 
 The cuckoo hashing of [Pagh and Rodler
@@ -2792,11 +2831,11 @@ member of the family needs at least the logarithm of its size in bits.
 $\square$
 
 Various schemes approach the bound at different costs, as
-[Table 7.3](07-dictionary.md#tab-7-3) summarizes; the bits per key are
+[Table 7.4](07-dictionary.md#tab-7-4) summarizes; the bits per key are
 those that the papers report, and those of the library are to be measured
 by the benchmarks.
 
-<span id="tab-7-3"></span>**Table 7.3.** The minimal perfect hash
+<span id="tab-7-4"></span>**Table 7.4.** The minimal perfect hash
 functions of the area; $\gamma$, $\lambda$, $b$ and $\ell$ are the
 parameters of the schemes described below, $\alpha$ the load of the
 slots of the schemes by pilots, $K$ and $\varepsilon$ the size of the
@@ -5197,14 +5236,14 @@ compared with the `ChainedHashTable` and the `LinearHashTable` of [Morin 2013,
 `SkiplistSSet` and the tries of [§7.11](07-dictionary.md#sec-7-11) with his
 `BinaryTrie`, `XFastTrie` and `YFastTrie` by `bench/ssets.cpp`
 ([§B.6](B-benchmarks.md#sec-B-6)); the ratios of the first go in [Table
-7.4](07-dictionary.md#tab-7-4), those of the skip list and of the tries in the
+7.5](07-dictionary.md#tab-7-5), those of the skip list and of the tries in the
 rows of [Table 8.11](08-tree.md#tab-8-11), and both are empty until the
 campaign. We remark that the table of open addressing is expected to be slower
 than that of Morin on the searches, since it chooses its inspection at run time
 and keeps a key, a value and a state in each place ([Table
 B.2](B-benchmarks.md#tab-B-2)); the table of ADS for speed is `FlatHashTable`.
 
-<span id="tab-7-4"></span>**Table 7.4.** The hash tables of ADS against
+<span id="tab-7-5"></span>**Table 7.5.** The hash tables of ADS against
 those of [Morin 2013](Z-bibliography.md#ref-morin-cpp) (the part `hash`
 of `bench/ods.cpp`, keys of 31 bits): each cell is the time of the class
 of Morin divided by that of the class of ADS (above 1 when ADS is faster),

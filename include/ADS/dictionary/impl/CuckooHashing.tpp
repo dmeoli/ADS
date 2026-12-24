@@ -109,33 +109,48 @@ bool CuckooHashTable< K , V , H , A >::settle( Cell & c )
 
 template< class K , class V , class H , class A >
 void CuckooHashTable< K , V , H , A >::rebuild( std::size_t m ,
-					     std::optional< Cell > extra )
+					     const Cell * extra )
 {
- auto items = detail::emptyLike( f_T );
- for( auto & c : f_T )
-  if( c.full )
-   items.push_back( std::move( c ) );
- if( extra )
-  items.push_back( std::move( *extra ) );
- // at most kReseeds pairs of functions: no function separates the keys
- // of equal hashes, which then go to new places at the end of the stash
- for( int r = 1 ; ; ++r ) {
-  f_m = m;
-  f_T.assign( m + f_s , Cell() );
-  draw();
-  bool ok = true;
-  for( std::size_t i = 0 ; ok && ( i < items.size() ) ; ++i ) {
-   Cell c = items[ i ];
-   if( settle( c ) )
-    continue;
-   if( r < kReseeds )
-    ok = false;
-   else
+ // the new places filled with copies of the pairs, the old ones and the
+ // functions kept until the end, so that a copy, a hash or an allocation
+ // that throws leaves the table as it was
+ auto old = detail::emptyLike( f_T );
+ old.swap( f_T );
+ const std::size_t m0 = f_m;
+ const TabulationHash g1 = f_g1 , g2 = f_g2;
+ try {
+  // at most kReseeds pairs of functions: no function separates the keys
+  // of equal hashes, which then go to new places at the end of the stash
+  for( int r = 1 ; ; ++r ) {
+   f_m = m;
+   f_T.assign( m + f_s , Cell() );
+   draw();
+   auto put = [ & ]( const Cell & o ) {
+    Cell c = o;
+    if( settle( c ) )
+     return( true );
+    if( r < kReseeds )
+     return( false );
     f_T.push_back( std::move( c ) );
+    return( true );
+    };
+   bool ok = true;
+   for( std::size_t i = 0 ; ok && ( i < old.size() ) ; ++i )
+    if( old[ i ].full )
+     ok = put( old[ i ] );
+   if( ok && extra )
+    ok = put( *extra );
+   if( ok )
+    break;
+   ++f_rehashes;
    }
-  if( ok )
-   break;
-  ++f_rehashes;
+  }
+ catch( ... ) {
+  f_T.swap( old );
+  f_m = m0;
+  f_g1 = g1;
+  f_g2 = g2;
+  throw;
   }
  }
 
@@ -154,14 +169,22 @@ void CuckooHashTable< K , V , H , A >::insert( const K & k , const V & v )
   f_T[ *p ].value = v;
  else {
   if( double( f_n + 1 ) > f_maxLoad * double( f_m ) )
-   rebuild( 2 * f_m , std::nullopt );  // the global rebuilding
+   rebuild( 2 * f_m , nullptr );  // the global rebuilding
   Cell c{ true , k , v };
   if( ! settle( c ) ) {          // c holds the homeless key
    if( f_T.size() > f_m + f_s )  // the functions have already failed
     f_T.push_back( std::move( c ) );
    else {
     ++f_rehashes;
-    rebuild( f_m , std::move( c ) );
+    f_T.reserve( f_T.size() + 1 );  // the stash takes c if it throws
+    try {
+     rebuild( f_m , &c );
+     }
+    catch( ... ) {  // the table as it was, c in its stash
+     f_T.push_back( std::move( c ) );
+     ++f_n;
+     throw;
+     }
     }
    }
   ++f_n;
@@ -177,7 +200,7 @@ void CuckooHashTable< K , V , H , A >::remove( const K & k )
   f_T[ *p ] = Cell();
   --f_n;
   if( ( f_m > f_m0 ) && ( double( f_n ) < f_maxLoad * double( f_m ) / 4 ) )
-   rebuild( std::max( f_m0 , f_m / 2 ) , std::nullopt );
+   rebuild( std::max( f_m0 , f_m / 2 ) , nullptr );
   }
  ADS_POST( ! contains( k ) );
  ADS_INVARIANT( placed( k ) );

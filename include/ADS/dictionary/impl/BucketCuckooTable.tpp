@@ -246,47 +246,78 @@ void BucketCuckooTable< K , V , H , Eq , A >::grow( void )
 {
  // the pairs moved from the old places and from the stash into a table
  // twice as large; one that finds no place goes to the new stash, so that
- // a doubling allocates the table once
+ // a doubling allocates the table once. All the memory and all the hashes
+ // are taken before any pair moves, so that an allocation or a hash that
+ // throws leaves the table as it was; then only a stash larger than the
+ // old one allocates, and if it throws (or a move does) the pairs not yet
+ // placed are lost and the count is that of the pairs left
  Tags T( f_T.get_allocator() ) , XT( f_XT.get_allocator() );
  Slots S( f_S.get_allocator() ) , X( f_X.get_allocator() );
  T.swap( f_T );
  S.swap( f_S );
  X.swap( f_X );
  XT.swap( f_XT );
- f_xn = 0;
- ++f_lg;
- f_T.assign( std::size_t( 1 ) << f_lg , 0 );
- f_S.assign( std::size_t( 4 ) << f_lg , Slot{} );
- ++f_rehashes;
+ auto full = [ & ]( std::size_t j ) {
+  return( ( ( T[ j >> 2 ] >> ( 8 * ( j & 3 ) ) ) & 0xFF ) != 0 );
+  };
  // two passes, so that the misses overlap: the hashes of the keys, the
  // memory of the key AHEAD places later prefetched if its hash reads it
  // [see detail::kIndirectKey]; then the placements, the first bucket of
  // the key AHEAD places later prefetched
  constexpr std::size_t AHEAD = 8;
- auto full = [ & ]( std::size_t j ) {
-  return( ( ( T[ j >> 2 ] >> ( 8 * ( j & 3 ) ) ) & 0xFF ) != 0 );
-  };
- detail::AllocVector< A , std::uint64_t > Y( S.size() , S.get_allocator() );
- for( std::size_t j = 0 ; j < S.size() ; ++j ) {
-  if( j + AHEAD < S.size() )
-   detail::prefetchKey( S[ j + AHEAD ].key );
-  if( full( j ) )
-   Y[ j ] = hash( S[ j ].key );
-  }
- for( std::size_t i = 0 ; i < S.size() ; ++i ) {
-  if( ( i + AHEAD < S.size() ) && full( i + AHEAD ) ) {
-   const std::size_t b = first( Y[ i + AHEAD ] );
-   ADS::detail::prefetchLine( &f_T[ b ] );
-   ADS::detail::prefetchLine( &f_S[ 4 * b ] );
+ detail::AllocVector< A , std::uint64_t > Y( S.get_allocator() ) ,
+   YX( S.get_allocator() );
+ try {
+  f_T.assign( std::size_t( 1 ) << ( f_lg + 1 ) , 0 );
+  f_S.assign( std::size_t( 4 ) << ( f_lg + 1 ) , Slot{} );
+  Y.resize( S.size() );
+  YX.resize( X.size() );
+  f_X.reserve( X.size() );  // the stash takes as many with no allocation
+  f_XT.reserve( X.size() );
+  for( std::size_t j = 0 ; j < S.size() ; ++j ) {
+   if( j + AHEAD < S.size() )
+    detail::prefetchKey( S[ j + AHEAD ].key );
+   if( full( j ) )
+    Y[ j ] = hash( S[ j ].key );
    }
-  if( full( i ) &&
-      ! place( Y[ i ] , std::move( S[ i ].key ) , std::move( S[ i ].value ) ) )
-   stash( std::move( S[ i ].key ) , std::move( S[ i ].value ) );
+  for( std::size_t j = 0 ; j < X.size() ; ++j )
+   if( XT[ j ] )
+    YX[ j ] = hash( X[ j ].key );
   }
- for( std::size_t j = 0 ; j < X.size() ; ++j )
-  if( XT[ j ] && ! place( hash( X[ j ].key ) , std::move( X[ j ].key ) ,
-			  std::move( X[ j ].value ) ) )
-   stash( std::move( X[ j ].key ) , std::move( X[ j ].value ) );
+ catch( ... ) {
+  T.swap( f_T );
+  S.swap( f_S );
+  X.swap( f_X );
+  XT.swap( f_XT );
+  throw;
+  }
+ f_xn = 0;
+ ++f_lg;
+ ++f_rehashes;
+ try {
+  for( std::size_t i = 0 ; i < S.size() ; ++i ) {
+   if( ( i + AHEAD < S.size() ) && full( i + AHEAD ) ) {
+    const std::size_t b = first( Y[ i + AHEAD ] );
+    ADS::detail::prefetchLine( &f_T[ b ] );
+    ADS::detail::prefetchLine( &f_S[ 4 * b ] );
+    }
+   if( full( i ) && ! place( Y[ i ] , std::move( S[ i ].key ) ,
+			     std::move( S[ i ].value ) ) )
+    stash( std::move( S[ i ].key ) , std::move( S[ i ].value ) );
+   }
+  for( std::size_t j = 0 ; j < X.size() ; ++j )
+   if( XT[ j ] && ! place( YX[ j ] , std::move( X[ j ].key ) ,
+			   std::move( X[ j ].value ) ) )
+    stash( std::move( X[ j ].key ) , std::move( X[ j ].value ) );
+  }
+ catch( ... ) {  // the pairs left counted
+  std::size_t n = f_xn;
+  for( const std::uint32_t w : f_T )
+   for( int i = 0 ; i < 4 ; ++i )
+    n += std::size_t( ( ( w >> ( 8 * i ) ) & 0xFF ) != 0 );
+  f_n = n;
+  throw;
+  }
  }
 
 /*--------------------------------------------------------------------------*/
