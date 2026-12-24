@@ -800,6 +800,12 @@ that use contexts ([§21.1](21-compression.md#sec-21-1)).
 instance, finding one of them or counting them ([Chapter
 19](19-backtrack.md#ch-19)).
 
+**Erasure timing.** When a structure tells the erasure of an item outside
+a batch: after the item is gone (the rule of ADS) or before it leaves (an
+emitter over abLEMON), declared by `erasure_timing` and checked against the
+`reads_erasures` of an observer (since 0.2.0,
+[§1.13](01-introduction.md#sec-1-13)).
+
 **Escape.** In the prediction by partial matching, the event coded when a
 context does not predict the next symbol, after which the shorter context
 is tried ([§21.6](21-compression.md#sec-21-6)).
@@ -1334,6 +1340,12 @@ random variables, independent or not
 seems to take effect at one instant between its invocation and its response
 (its linearization point), with the responses of the sequential object
 ([§24.1](24-concurrent.md#sec-24-1)).
+
+**Linearization.** The order in which a structure has the net events of a
+batch sent: that of their first events, the erasures first, or the
+insertions first, the last two a valid history when the allowed states are
+closed under subsets or supersets (since 0.2.0,
+[§1.13](01-introduction.md#sec-1-13)).
 
 **Linearization point.** The instant between the invocation and the
 response of an operation of a shared object at which it seems to take
@@ -2496,6 +2508,10 @@ node, $-1$ for the root, which answers only the parent in $O( 1 )$ time
 **Vectors of adjacency.** The representation of a static graph that packs
 all its lists of adjacency into one vector, with the start of the list of
 each node in another ([§14.4.1](14-graph.md#sec-14-4-1)).
+
+**View.** An observer that keeps a copy of its structure and declares
+`view = true`, so that it hears as `Rebuilt` every kind of event it has no
+`on()` for (since 0.2.0, [§1.13](01-introduction.md#sec-1-13)).
 
 **Virtual tree.** The splay trees of the preferred paths of a link-cut tree
 together with the path-parent pointers, which represent the forest

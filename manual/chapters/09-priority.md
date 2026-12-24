@@ -907,7 +907,13 @@ The events carry the keys as they are read, `shift_all( delta )` tells
 ids, the heap tells `Erased` for each of them, after the whole change; since
 the construction of Floyd moves the places of the items in no way that a
 sequence of exchanges would describe at a lower cost, an observer of
-`Relocated` gets `Rebuilt` after them, as it does after `rekey()`.
+`Relocated` gets `Rebuilt` after them, as it does after `rekey()`. Every
+event of an operation is told after the whole of it (since 0.2.0; before,
+`KeyChanged` and `Erased` came before the sift and the `Relocated` during
+it): `top()` and `key()` read in an `on()` are those after the change, the
+`Relocated` of a sift follow the event of its item in their order, and an
+observer that throws leaves the heap ordered (test
+`engineered_emitters.emit-heap-after`).
 
 --8<-- "generated/IndexedDaryHeap-drop_if.pseudo.md"
 

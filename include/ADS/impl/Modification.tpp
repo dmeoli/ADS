@@ -39,7 +39,7 @@ void visitKind( std::size_t k , F && f )
  }
 
 template< class L , class Var >
-void byRole( std::span< const Var > C , std::vector< Var > & out )
+void byRole( std::span< const Var > C , std::vector< Var > & out , bool up )
 {
  // 0 an erasure, 1 a change, 2 an insertion, 3 a global event (a boundary);
  // a run also ends before an event that does not commute with one in it
@@ -67,10 +67,12 @@ void byRole( std::span< const Var > C , std::vector< Var > & out )
   while( ( j < C.size() ) && ( rank( C[ j ] ) != 3 ) &&
 	 ( ( noncommuting< L >[ C[ j ].index() ] & kinds ) == 0 ) )
    kinds |= std::uint64_t( 1 ) << C[ j++ ].index();
-  for( int r = 0 ; r < 3 ; ++r )
+  for( int q = 0 ; q < 3 ; ++q ) {
+   const int r = up ? 2 - q : q;
    for( std::size_t k = i ; k < j ; ++k )
     if( rank( C[ k ] ) == r )
      out.push_back( C[ k ] );
+   }
   i = j;
   }
  }
@@ -105,6 +107,7 @@ template< class A , class D >
 int Slots< L , Obs >::attach( D & o )
 {
  check< A , D , L >();
+ checkTiming< Obs , D >();
  Slot s;
  s.o = &o;
  s.mask = kinds_of< A , D , L >::value;
@@ -495,8 +498,8 @@ bool Slots< L , Obs >::heal( void ) noexcept
 /*---------------------------- CLASS BlockSlots ----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class L >
-void BlockSlots< L >::deliverGroup( std::span< const variant_t< L > > C ,
+template< class L , class Obs >
+void BlockSlots< L , Obs >::deliverGroup( std::span< const variant_t< L > > C ,
 				    const Group & g , Trail & t )
 {
  // the runs of the events of one block, each to the slots of that block
@@ -506,7 +509,15 @@ void BlockSlots< L >::deliverGroup( std::span< const variant_t< L > > C ,
   std::size_t j = i + 1;
   while( ( j < C.size() ) && ( blockOf( C[ j ] ) == key ) )
    ++j;
-  if( key.first < Tags::size )
+  if( key.first == Tags::size ) {  // the structure itself
+   if constexpr( contains_v< Rebuilt , L > )
+    for( std::size_t k = i ; k < j ; ++k )
+     if( std::holds_alternative< Rebuilt >( C[ k ] ) ) {
+      rebuilt( t );  // every block may have changed
+      break;
+      }
+   }
+  else
    visitKind< Tags >( key.first , [ & ]< class T >() {
     auto & tab = std::get< index_v< T , Tags > >( f_t );
     const auto it = tab.find( key.second );
@@ -819,15 +830,33 @@ auto Subject< L , Obs , St , Dy >::net( std::span< const Event > B ) const
 {
  if constexpr( blocks && requires { typename coalesce_traits< L >::primary; } )
   return( coalesceBlocks< L >( B , f_derived ) );
- else
-  return( coalesce_traits< L >::coalesce( B ) );
+ else {
+  std::vector< Event > C = coalesce_traits< L >::coalesce( B );
+  constexpr Linearization linear = detail::linearization_of< Obs >();
+  if constexpr( linear != Linearization::First ) {
+   std::vector< Event > D;
+   byRole< L >( std::span< const Event >( C ) , D ,
+		linear == Linearization::InsertionsFirst );
+   return( D );
+   }
+  else
+   return( C );
+  }
  }
 
 template< class L , class Obs , class St , class Dy >
 void Subject< L , Obs , St , Dy >::netInto( std::span< const Event > B )
 {
- if constexpr( plain )
+ if constexpr( plain ) {
   coalescePlain< L >( B , f_net , f_run );
+  // the order of the structure [see Linearization], net() has it
+  constexpr Linearization linear = detail::linearization_of< Obs >();
+  if constexpr( linear != Linearization::First ) {
+   byRole< L >( std::span< const Event >( f_net ) , f_ord ,
+		linear == Linearization::InsertionsFirst );
+   f_net.swap( f_ord );
+   }
+  }
  else
   f_net = net( B );
  }
@@ -1102,8 +1131,11 @@ void Subject< L , Obs , St , Dy >::rebuilt( void )
   {
    const Telling telling( *this );
    f_st.template deliver< Rebuilt , false >( e , t );
-   if constexpr( dynamic )
+   if constexpr( dynamic ) {
     f_dy.template deliver< Rebuilt , false >( e , t );
+    if constexpr( blocks )
+     f_bl.rebuilt( t );
+    }
    }
   if( t.gone )
    gone();

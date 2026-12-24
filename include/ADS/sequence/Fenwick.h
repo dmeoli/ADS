@@ -261,6 +261,10 @@ class FenwickObserver
  using Insert [[deprecated( "use Inserted" )]] = Inserted;
  /// \deprecated use `Erased`, the name of the emitters
  using Erase [[deprecated( "use Erased" )]] = Erased;
+ /// a view of its array: a kind that it has no `on()` for, as
+ /// `BulkErased`, reaches it as `Rebuilt`, and the tree is built again at
+ /// the next query [see `mod::view`]
+ static constexpr bool view = true;
 
  /// an observer of no array, given one later by `rebuild()`
  FenwickObserver( void ) = default;

@@ -2237,6 +2237,107 @@ ADS_TEST( "mod-tree-engine" )
    }
  }
 
+ADS_TEST( "mod-tree-run-commute" )
+{
+ // the run engine of a batch follows the commutation of the list: an
+ // insertion that does not commute with an erasure between it and an
+ // erasure of its handle does not join that erasure
+ static_assert(
+   std::is_same_v< mod::detail::run_commutation< RoleListD > ,
+		   mod::commute_listed > &&
+   std::is_same_v< mod::detail::run_commutation< RoleEvents > ,
+		   mod::commute_all > );
+ Dynamic<>::bind< RoleListD > sub;
+ InOrder o;
+ sub.attach( o );
+ sub.open();
+ sub.emit( RErase{ 1 , 1 , 1 } );
+ sub.emit( RErase{ 3 , 3 , 3 } );
+ sub.emit( RIns{ 1 , 1 , 2 } );
+ sub.close( 0 );
+ CHECK( ( o.seen.size() == 3 ) && ( o.seen.back() == "ins 1" ) );
+ }
+
+namespace
+{
+
+/// an array of cells inside a structure whose subject is bound to its
+/// type, so that its observers are audited against it
+class Ledger
+{
+ public:
+ using modifications =
+   mod::concat_t< mod::list< mod::Rebuilt > ,
+		  mod::inner_t< Cells , ArrayEvents > >;
+ using Subject = Dynamic<>::bind< modifications , Ledger >;
+ using Array = ObservableArray< int , Relay< Subject , Cells > >;
+
+ explicit Ledger( std::size_t n ) : f_a( n , 0 , f_sub ) { }
+
+ Array & cells( void ) { return( f_a ); }
+ Subject & subject( void ) { return( f_sub ); }
+
+ private:
+ Subject f_sub;
+ Array f_a;
+ };
+
+/// an observer of the cells of a model: the values set, the Rebuilt
+/// heard, the value 13 refused, its audits
+struct CellWatch
+{
+ std::vector< std::string > seen;
+ int rebuilt = 0;
+ mutable int audits = 0;
+ void on( const Set & e ) { seen.push_back( show( e ) ); }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ bool prepare( const Set & e ) const { return( e.to != 13 ); }
+ template< class S >
+ bool audit( const S & ) const {
+  ++audits;
+  return( true );
+  }
+ };
+
+}  // end( namespace )
+
+ADS_TEST( "mod-tree-block-rebuilt" )
+{
+ // an observer of a block hears the Rebuilt of the structure, outside a
+ // batch, in one and at the end of a mute, and refuses and audits as
+ // those of the root
+ Model< Dynamic<> > m( 4 );
+ CellWatch c;
+ m.subject().attachAt< Cells >( 0 , c );
+ CHECK( m.subject().live< mod::Rebuilt >() );
+ m.cells().set( 0 , 5 );
+ m.rebuild();
+ CHECK( ( c.seen == Lines( { "set 0 0>5" } ) ) && ( c.rebuilt == 1 ) );
+ {
+  auto b = batch( m );
+  m.cells().set( 1 , 2 );
+  m.rebuild();
+  }
+ CHECK( c.rebuilt == 2 );
+ const std::size_t told = c.seen.size();
+ {
+  auto q = ADS::quiet( m );
+  m.cells().set( 2 , 3 );  // not told: Rebuilt at the end
+  }
+ CHECK( ( c.rebuilt == 3 ) && ( c.seen.size() == told ) );
+ CHECK_THROWS( m.cells().subject().prepare( Set{ 0 , 5 , 13 } ) , Refused );
+ m.cells().subject().prepare( Set{ 0 , 5 , 6 } );
+ // the audits, against a structure whose subject knows its type
+ Ledger l( 2 );
+ CellWatch d;
+ l.subject().attachAt< Cells >( 0 , d );
+ {
+  auto q = ADS::quiet( l , no_rebuild );
+  }
+ if constexpr( ADS_CONTRACTS >= 3 )
+  CHECK( d.audits > 0 );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*--------------------- End File engineered_blocks.cpp ---------------------*/
 /*--------------------------------------------------------------------------*/

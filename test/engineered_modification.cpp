@@ -43,6 +43,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <limits>
 #include <new>
 #include <optional>
 #include <random>
@@ -3047,6 +3048,163 @@ ADS_TEST( "mod-reentrant" )
   d.insert( 1 , 1 , 1 );
   CHECK( k.one.size() == 2 );
   }
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ THE COMPLETENESS OF EVENTS ----------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// a view: it reads the insertions, and is told every other change that
+/// it has no on() for as Rebuilt
+struct View
+{
+ static constexpr bool view = true;
+ int ins = 0 , rebuilt = 0;
+ void on( const Ins & ) { ++ins; }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// a view that ignores the shifts on purpose
+struct ShiftBlind
+{
+ static constexpr bool view = true;
+ using ignores_modifications = mod::list< Sh >;
+ int rebuilt = 0;
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// leaves at the insertions, and counts the erasures it hears
+struct LeavesAtInsertion
+{
+ int erased = 0;
+ Keep on( const Ins & ) { return( Keep::Detach ); }
+ void on( const Era & ) noexcept { ++erased; }
+ };
+
+/// reads the structure at an erasure after the item is gone
+struct ReadsAfter
+{
+ static constexpr mod::Timing reads_erasures = mod::Timing::After;
+ int erased = 0;
+ void on( const Era & ) noexcept { ++erased; }
+ };
+
+}  // end( namespace )
+
+ADS_TEST( "mod-view" )
+{
+ // a view hears every change: its own kinds by their on(), the others
+ // as Rebuilt, but those it ignores on purpose and those of no effect
+ KD d( 4 );
+ View v;
+ d.subject().attach( v );
+ d.insert( 0 , 1 , 1 );
+ d.setKey( 0 , 3 );
+ d.assign( 0 , 2 );
+ d.erase( 0 );
+ CHECK( ( v.ins == 1 ) && ( v.rebuilt == 3 ) );
+ d.insert( 1 , 1 , 1 );
+ {
+  auto b = ADS::batch( d );
+  d.setCost( 1 , 4 );
+  d.insert( 2 , 1 , 1 );
+  }
+ CHECK( ( v.ins == 3 ) && ( v.rebuilt == 4 ) );
+ ShiftBlind s;
+ d.subject().attach( s );
+ d.shift( 2 );
+ d.assign( 1 , 5 );
+ CHECK( s.rebuilt == 1 );
+ // static, the same
+ View w;
+ Keyed< Static< View > > p( 4 , w );
+ p.insert( 0 , 1 , 1 );
+ p.setKey( 0 , 2 );
+ CHECK( ( w.ins == 1 ) && ( w.rebuilt == 1 ) );
+ }
+
+ADS_TEST( "mod-leave-rollback" )
+{
+ // a static observer that leaves at the event is not told its inverse
+ // when a later one throws, as a dynamic one that leaves
+ LeavesAtInsertion q;
+ Thrower t;
+ t.armed = true;
+ Keyed< Static< LeavesAtInsertion , Thrower > > p( 4 , q , t );
+ CHECK_THROWS( p.insert( 0 , 1 , 1 ) , std::runtime_error );
+ CHECK( ! p.item( 0 ).live && ( q.erased == 0 ) );
+ t.armed = false;
+ p.insert( 0 , 1 , 1 );
+ p.erase( 0 );
+ CHECK( q.erased == 0 );  // gone
+ }
+
+ADS_TEST( "mod-spoil-rollback" )
+{
+ // an inner batch spoiled by a mute and rolled back: the outer batch
+ // keeps the Rebuilt of the spoil, and nothing that the inner one did
+ // after it
+ SpanRec sr;
+ Keyed< Static< SpanRec > , true > u( 4 , sr );
+ u.insert( 0 , 1 , 1 );
+ {
+  auto outer = ADS::batch( u );
+  u.assign( 0 , 7 );
+  u.setKey( 0 , 8 );
+  {
+   auto inner = ADS::batch( u );
+   {
+    auto q = ADS::quiet( u );
+    u.setKey( 0 , 9 );
+    }
+   u.setKey( 0 , 10 );
+   u.setKey( 0 , 11 );
+   inner.rollback();
+   }
+  CHECK( u.item( 0 ).key == 8 );
+  }
+ CHECK( sr.batches.size() == 1 &&
+	( sr.batches[ 0 ] == std::vector< Ev >{ mod::Rebuilt{} } ) );
+ // with no spoil, the events before the inner batch stay
+ sr.batches.clear();
+ {
+  auto outer = ADS::batch( u );
+  u.assign( 0 , 3 );
+  {
+   auto inner = ADS::batch( u );
+   u.setKey( 0 , 12 );
+   inner.rollback();
+   }
+  }
+ CHECK( sr.batches.size() == 1 && ( sr.batches[ 0 ].size() == 1 ) &&
+	( sr.batches[ 0 ][ 0 ] == Ev( As{ 0 , 7 , 3 } ) ) );
+ }
+
+ADS_TEST( "mod-shift-inverse" )
+{
+ // the inverse of the shift by the least integer is itself, modulo 2^w,
+ // with no overflow (a constant expression would reject one)
+ constexpr int least = std::numeric_limits< int >::min();
+ static_assert( mod::inverse( Sh{ least } ).delta == least );
+ static_assert( mod::inverse( Sh{ 5 } ).delta == -5 );
+ static_assert(
+   mod::inverse( mod::Shifted< mod::Key , double >{ 2.5 } ).delta == -2.5 );
+ }
+
+ADS_TEST( "mod-erasure-timing" )
+{
+ // the time of the erasures, After by default, checked at the attach of
+ // an observer that reads the structure at an erasure
+ static_assert( mod::detail::erasure_timing_of< KD >() == mod::Timing::After );
+ KD d( 2 );
+ ReadsAfter r;
+ d.subject().attach( r );
+ d.insert( 0 , 1 , 1 );
+ d.erase( 0 );
+ CHECK( r.erased == 1 );
  }
 
 /*--------------------------------------------------------------------------*/

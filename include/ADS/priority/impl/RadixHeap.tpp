@@ -248,9 +248,10 @@ void RadixHeap< T , K , B , A , P >::pushTold( const T & x , K k )
 {
  const U u = encode( k );
  ADS_PRE( ( u >= f_floor ) && ( u >= f_last ) );
+ const Ins e{ x , k };  // before: x may be an item of the heap
  place( bucket( u ) , Entry{ u , x } );
  ++f_size;
- f_sub.emit( Ins{ x , k } );
+ f_sub.emit( e );
  f_sub.audit( *this );
  ADS_INVARIANT( bucketed() );
  }
