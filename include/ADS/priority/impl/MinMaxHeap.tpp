@@ -263,13 +263,13 @@ template< class T , class Better >
 inline void IntervalHeap< T , Better >::push( const T & x )
 {
  if( f_sorted ) [[unlikely]] {
-  const T y( x );  // x may be an item, which unsort() shifts or frees
+  T y( x );  // x may be an item, which unsort() shifts or frees
   unsort();
-  push( y );
-  return;
+  f_A.push_back( std::move( y ) );
   }
+ else
+  f_A.push_back( x );
  f_run = 0;
- f_A.push_back( x );
  const std::size_t i = f_A.size() - 1 , j = i / 2;
  bool low;           // x is the lo of its node
  if( i % 2 == 1 ) {  // the second item of the node
