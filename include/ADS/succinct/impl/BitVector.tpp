@@ -47,11 +47,6 @@ constexpr int selectInWord( Word x , int k )
 {
  ADS_PRE( ( k >= 0 ) && ( k < sidewaysSum( x ) ) );
 #if ADS_SIMD
- // the deposit of 2^k at the 1s of x, where the processor runs it fast
- if constexpr( detail::simd::here::kBitDeposit )
-  if( ! std::is_constant_evaluated() && detail::simd::here::kFastBitDeposit )
-   return( std::countr_zero(
-     detail::simd::here::depositBits( Word( 1 ) << k , x ) ) );
  // the compress of the bytes of Highway, where it is one instruction: the
  // emulated one is slower than the broadword code [see SimdInline.h]
  if constexpr( detail::simd::here::kSelectInWord512 )

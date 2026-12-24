@@ -7,9 +7,8 @@
  * bytes of a group of a hash table with a fingerprint, the place of a byte
  * among the 16 keys of a node of a tree, a count of the keys below a key
  * in a block, the first slot of a range of a block of a filter equal to a
- * fingerprint, the deposit and the extraction of the bits of a word under
- * a mask, where a call through the table of the kernels of Simd.h would
- * cost more than the kernel. They are compiled for the set of vector
+ * fingerprint, where a call through the table of the kernels of Simd.h
+ * would cost more than the kernel. They are compiled for the set of vector
  * instructions that the flags of the compiler give (the static target of
  * Highway, SSE2 on x86-64 and NEON on AArch64 by default), in the
  * namespace `ADS::detail::simd::HWY_NAMESPACE` of that set, which enters
@@ -48,19 +47,6 @@
 #if ADS_SIMD
 
  #include <hwy/highway.h>
-
-// the deposit and the extraction of the bits of a word under a mask, the
-// PDEP and PEXT of BMI2, which the x86 targets of Highway have from AVX2 on,
-// and the identification of the processor that tells whether they are fast
-// [see kBitDeposit]
- #if ( HWY_TARGET <= HWY_AVX2 ) && ! defined( HWY_DISABLE_BMI2_FMA ) && \
-   ( ( HWY_MAJOR > 1 ) || ( HWY_MINOR >= 3 ) )
-  #define ADS_SIMD_BIT_DEPOSIT 1
-  #include <hwy/x86_cpuid.h>
-  #include <immintrin.h>
- #else
-  #define ADS_SIMD_BIT_DEPOSIT 0
- #endif
 
  #include <array>
  #include <cstddef>
@@ -402,65 +388,6 @@ HWY_INLINE int selectInWord512( std::uint64_t x , int k )
  const auto v = hn::Compress( hn::Iota( d , 0 ) , hn::LoadMaskBits( d , b ) );
  return( int( hn::GetLane( hn::TableLookupLanes(
    v , hn::IndicesFromVec( d , hn::Set( d , std::uint8_t( k ) ) ) ) ) ) );
- }
-
-/// whether the deposit and the extraction of the bits of a word under a
-/// mask (PDEP and PEXT) are instructions of the target: the x86 targets of
-/// Highway from AVX2 on, whose BMI2 has them; elsewhere `depositBits()` and
-/// `extractBits()` are not called. The static target AVX2 of Highway also
-/// needs AES and CLMUL, so that the flags of the compiler give it with
-/// `-march=native` on a processor with AVX2, or with
-/// `-march=x86-64-v3 -maes -mpclmul`, but not with `-march=x86-64-v3`
-/// alone, whose static target is SSSE3
-inline constexpr bool kBitDeposit = ADS_SIMD_BIT_DEPOSIT;
-
-/// whether the processor found when the program runs executes PDEP and
-/// PEXT in a few cycles, read once by CPUID when the program starts: true
-/// with `kBitDeposit` but on the processors of AMD and Hygon before the
-/// family 19h (Zen 3), where they are microcoded in a time that grows with
-/// the 1s of the mask, and the broadword code is faster; false before it
-/// is read, so that a use in the initialization of a static object takes
-/// the broadword code, which gives the same results
-inline const bool kFastBitDeposit = [] {
-#if ADS_SIMD_BIT_DEPOSIT
- std::uint32_t r[ 4 ];
- hwy::x86::Cpuid( 0 , 0 , r );
- // the ebx of the vendor: "Auth" of AuthenticAMD, "Hygo" of HygonGenuine
- if( ( ( r[ 1 ] != 0x68747541u ) && ( r[ 1 ] != 0x6F677948u ) ) ||
-     ( r[ 0 ] < 1 ) )
-  return( true );
- hwy::x86::Cpuid( 1 , 0 , r );
- const std::uint32_t base = ( r[ 0 ] >> 8 ) & 0xF;
- const std::uint32_t family =
-   base + ( base == 0xF ? ( r[ 0 ] >> 20 ) & 0xFF : 0 );
- return( family >= 0x19 );
-#else
- return( false );
-#endif
- }();
-
-/// the low bits of \f$ x \f$ deposited at the places of the 1s of
-/// \f$ m \f$, in order, by one PDEP; it needs `kBitDeposit`
-HWY_INLINE std::uint64_t depositBits( [[maybe_unused]] std::uint64_t x ,
-				      [[maybe_unused]] std::uint64_t m )
-{
-#if ADS_SIMD_BIT_DEPOSIT
- return( std::uint64_t( _pdep_u64( x , m ) ) );
-#else
- return( 0 );
-#endif
- }
-
-/// the bits of \f$ x \f$ at the places of the 1s of \f$ m \f$, packed
-/// low, by one PEXT; it needs `kBitDeposit`
-HWY_INLINE std::uint64_t extractBits( [[maybe_unused]] std::uint64_t x ,
-				      [[maybe_unused]] std::uint64_t m )
-{
-#if ADS_SIMD_BIT_DEPOSIT
- return( std::uint64_t( _pext_u64( x , m ) ) );
-#else
- return( 0 );
-#endif
  }
 
 /// a step of the \f$ K \f$ lanes of a strip of the edit distance: the lane

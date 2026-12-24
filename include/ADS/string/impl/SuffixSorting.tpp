@@ -511,15 +511,6 @@ bool saisTextTies( const C * T , S n , S * SA , S m ,
    w.resize( std::size_t( g ) );
    for( S i = 0 ; i < g ; ++i ) {
     std::uint64_t x = 0;
-#if ADS_SIMD
-    // the gather of the bits of the mask, by one PEXT where it is fast
-    if constexpr( detail::simd::here::kBitDeposit )
-     if( detail::simd::here::kFastBitDeposit ) {
-      u[ i ] = ( detail::simd::here::extractBits( a[ i ].key , mask ) << 32 ) |
-	       std::uint32_t( a[ i ].p );
-      continue;
-      }
-#endif
     for( int j = 0 , at = 0 ; j < runs ; at += len[ j++ ] )
      x |= ( ( a[ i ].key >> low[ j ] ) &
 	    ( ( std::uint64_t( 2 ) << ( len[ j ] - 1 ) ) - 1 ) )

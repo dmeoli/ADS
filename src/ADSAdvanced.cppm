@@ -153,7 +153,6 @@ using ADS::Word128;
 using ADS::FastExactCover;
 
 // combinatorial/FastBitwise.h
-using ADS::fastBitDeposit;
 using ADS::mortonDecode;
 using ADS::mortonEncode;
 using ADS::pdep;

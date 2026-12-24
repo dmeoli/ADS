@@ -207,7 +207,6 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Portable.h"
-#include "ADS/SimdInline.h"
 #include "ADS/memory/Prefetch.h"
 
 #include <concepts>

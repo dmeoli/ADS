@@ -842,9 +842,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `BasicFMIndex< Count >`, the FM-index on counts of 32 or 64 bits, with
   the aliases `FMIndex` (32 bits, as before) and `WideFMIndex` (64 bits,
   for texts of any length), and the test `pearls_compression.wide-fm-index`
-- `fastBitDeposit()` in `FastBitwise.h`, whether `pdep()` and `pext()` are
-  one instruction on the processor, and the kernels `depositBits()` and
-  `extractBits()` of `SimdInline.h`
 - `ParallelPrimitives.h`, the primitives on sequences of ParlayLib that the
   patterns of `Executor.h` and the parallel sorts did not give, each with
   the same result on every executor: `tabulate()`, the packs `pack()`,
@@ -1757,12 +1754,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `RIndex` and `MoveRIndex` take texts of any length, whose places they
   already kept in widths fitted to the text: the precondition of fewer
   than 2^32 bytes is gone
-- `selectInWord()`, `pdep()`, `pext()` and the gather of the bits of the
-  types in the SA-IS of `SuffixSorting.h` run the PDEP and PEXT of BMI2
-  on the x86 targets of Highway from AVX2 on, when the processor runs them
-  fast (not the AMD processors before Zen 3), which CPUID tells once at
-  the start: 1.7 times fewer instructions for `RankSelect::select1()` and
-  1.5 times for the access of `EliasFano`
 - `RRRBitVector::operator[]` decodes the offset of the block once, down to
   the place of the bit, instead of computing two ranks: 1.7 times fewer
   instructions and 1.3 times fewer mispredicted branches per access

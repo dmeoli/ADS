@@ -29,15 +29,15 @@
  * the trailing zeros, and the 1 inside it in a table of 2 KB indexed by
  * the byte and the rank, in \f$ O( 1 ) \f$ time, with no loop and no
  * instruction of a particular processor; with `ADS_WITH_HIGHWAY`, on the
- * targets that have the deposit of bits (PDEP of BMI2, the x86 targets of
- * Highway from AVX2 on) and on a processor that runs it fast, the place is
- * \f$ \mathrm{ctz}( \mathrm{pdep}( 2^k , x ) ) \f$, three instructions
- * (Pandey, Bender and Johnson), and otherwise, on the targets whose
- * compress of 64 bytes is one instruction (AVX-512 VBMI2), the places of
- * the 1s are the indices of the lanes compressed by the mask of the word,
- * and the \f$ k \f$-th is read by a permutation of the bytes. It is the
- * last step of every select in ADS, in place of the tables of the small
- * blocks of the classical analysis (Jacobson, Clark).
+ * targets whose compress of 64 bytes is one instruction (AVX-512 VBMI2),
+ * the places of the 1s are the indices of the lanes compressed by the mask
+ * of the word, and the \f$ k \f$-th is read by a permutation of the
+ * bytes. The deposit of \f$ 2^k \f$ on the 1s of the word (PDEP of BMI2,
+ * Pandey, Bender and Johnson) is not used, since Highway has no portable
+ * operation for it, at the cost of about 96 instructions per `select1()` of
+ * `RankSelect` instead of 56, measured on a Zen 4 with the target AVX2.
+ * It is the last step of every select in ADS, in place of the
+ * tables of the small blocks of the classical analysis (Jacobson, Clark).
  * The kernels that the directories of rank and select share are here too,
  * in `detail`: the 1s of a prefix of a line of 512 bits, one kernel with a
  * variant on the vectors of Highway and a scalar one;
@@ -303,13 +303,10 @@ using Words = std::vector< Word , detail::LineAllocator< Word > >;
 ///     \ T \text{ the places of the 1s of each byte by rank}
 /// \end{array}}
 /// \f]
-/// With `ADS_WITH_HIGHWAY` and out of a constant expression, the place is
-/// instead \f$ \mathrm{ctz}( \mathrm{pdep}( 2^k , x ) ) \f$ on a target
-/// with the deposit of bits run fast by the processor (since 0.2.0) [see
-/// `pdep()` of `FastBitwise.h`], or else, on a target whose compress of 64
-/// bytes is one instruction (AVX-512 VBMI2), the byte \f$ k \f$ of the
-/// bytes \f$ 0 , \ldots , 63 \f$ compressed by the bits of \f$ x \f$ [see
-/// `select()` of `FastBitwise.h`]
+/// With `ADS_WITH_HIGHWAY`, on a target whose compress of 64 bytes is one
+/// instruction (AVX-512 VBMI2), and out of a constant expression, the place
+/// is instead the byte \f$ k \f$ of the bytes \f$ 0 , \ldots , 63 \f$
+/// compressed by the bits of \f$ x \f$ [see `select()` of `FastBitwise.h`]
 /// \pre \f$ k < \f$ `sidewaysSum( x )`
 [[nodiscard]] constexpr int selectInWord( Word x , int k );
 
