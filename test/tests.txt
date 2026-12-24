@@ -2371,6 +2371,8 @@ ods_trees  ods-ex9.3.red-black-remove-figure   ex. 9.3, the cases of the removal
 ods_trees  ods-ex9.10.red-black-join           ex. 9.10 and 9.11, join
 ods_trees  ods-ex9.12.avl-rebalancing          one rebalancing per insertion
 ods_trees  ods-ex9.13.avl                      AVLTree
+ods_trees  treap-path-attack                   path of a known seed, 10^4 deep
+ods_trees  treap-list-path                     TreapList on a path of 10^4
 ods_trees  ods-ex14.1.btree-one-pass           ex. 14.1 and 14.2 on BTree
 
 # the persistence of the static structures, beyond the book [see

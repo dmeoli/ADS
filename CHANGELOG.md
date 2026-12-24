@@ -1875,6 +1875,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `Treap` and `TreapList` insert, remove, split, join, check and free their
+  nodes with no recursion on the depth, by a path on a small vector and by
+  rotations, so that a path of $10^6$ nodes (which a seed known to an
+  adversary can force) no longer overflows the stack; the tests
+  `ods_trees.treap-path-attack` and `ods_trees.treap-list-path` check it
 - `HandleHash` of `Modification.h` builds its hash once instead of at each
   call
 - the visits of `bench/graphs.cpp` start at the least node of the largest

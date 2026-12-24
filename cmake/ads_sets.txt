@@ -617,6 +617,8 @@ priority/PriorityQueue.h              uses priority/QueueCustomization.h
                                            the access to the queues
 queue/RealTimeMinQueue.h              uses queue/SlidingAggregate.h
                                            the real-time queue it shares
+sequence/TreapList.h                  uses sequence/SmallVector.h
+                                           the path of an insertion
 sequence/Treque.h                     uses queue/RingDeque.h
                                            the two halves
 set/Bag.h                             uses dictionary/FlatHashTable.h
@@ -651,6 +653,8 @@ tree/RandomizedSearchTree.h           uses numeric/RandomGenerators.h
                                            the uniform draws
 tree/SearchTree.h                     uses tree/JoinAlgorithms.h
                                            the operations based on join
+tree/Treap.h                          uses sequence/SmallVector.h
+                                           the path of an insertion
 tree/Treap.h                          uses tree/JoinAlgorithms.h
                                            the operations based on join
 

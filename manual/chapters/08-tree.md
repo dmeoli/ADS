@@ -2499,6 +2499,23 @@ from its stack only the nodes of strictly smaller priority. Since the rotations
 keep the order of the keys ([Lemma 8.27](08-tree.md#lem-8-27)) and leave above
 each node only nodes of priorities not smaller. $\square$
 
+The expected depth of a node is a bound over the priorities, and it holds
+only for keys chosen without knowing them: since the priorities of
+`Treap( seed )` are the outputs of `SplitMix64` from the seed, whoever knows
+the seed inserts the keys in the order of their priorities (the key of
+rank $r$ in the order of the priority of the insertion $r$) and makes the
+treap a path of $n$ nodes. Hence a `Treap` constructed with no seed (since
+0.2.0) takes one of its own, `instanceSeed()` (cf.
+[§1.5.4](01-introduction.md#sec-1-5-4)), as do `FingerTreap`,
+`HashedTreap`, `RandomizedSearchTree`, `JoinTree` and `TreapList`, while a
+seed given explicitly gives the same shapes in every run. In addition, the
+insertion, the removal, the destruction and the checks of `Treap` and of
+`TreapList` (and the split and the join of `TreapList`) keep the path from
+the root on a small vector instead of the stack of a recursion, and free
+the nodes by rotations, so that a path of $10^6$ nodes costs $O( n )$ time
+for each operation on it but never exhausts the stack (the test
+`ods_trees.treap-path-attack` builds the path of a known seed).
+
 Thus the probability $2^{-64}$ that two uniform words collide concerns only
 the nodes of different generators, e.g., those of a join and of a batch
 (cf. [§8.6.3](08-tree.md#sec-8-6-3)), among which some two of $n$ collide with
@@ -8029,7 +8046,7 @@ class Treap : public Joinable< Treap< K , V > , TreapNodes< K , V > , K , V >
  public:
  using Key = K;
  using Value = V;
- explicit Treap( std::uint64_t seed = 1 );
+ explicit Treap( std::uint64_t seed = instanceSeed() );
  [[nodiscard]] std::optional< V > lookup( const K & k ) const;
  void insert( const K & k , const V & v );
  void remove( const K & k );
@@ -8046,7 +8063,7 @@ class Treap : public Joinable< Treap< K , V > , TreapNodes< K , V > , K , V >
  [[nodiscard]] std::size_t rank( const K & k ) const;
  [[nodiscard]] static Treap
  fromSorted( const std::vector< std::pair< K , V > > & A ,
-             std::uint64_t seed = 1 );
+             std::uint64_t seed = instanceSeed() );
  using value_type = std::pair< K , V >;
  using key_type = K;
  using mapped_type = V;
@@ -8065,7 +8082,7 @@ class HashedTreap
  public:
  using Key = K;
  using Value = V;
- explicit HashedTreap( std::uint64_t seed = 1 );
+ explicit HashedTreap( std::uint64_t seed = instanceSeed() );
  [[nodiscard]] std::optional< V > lookup( const K & k ) const;
  void insert( const K & k , const V & v );
  void remove( const K & k );
@@ -8096,7 +8113,7 @@ class FingerTreap
  public:
  using Key = K;
  using Value = V;
- explicit FingerTreap( std::uint64_t seed = 1 );
+ explicit FingerTreap( std::uint64_t seed = instanceSeed() );
  FingerTreap( FingerTreap && other ) noexcept;
  [[nodiscard]] std::optional< V > lookup( const K & k ) const;
  [[nodiscard]] std::optional< V > fingerLookup( const K & k );
@@ -8133,7 +8150,7 @@ class RandomizedSearchTree
  public:
  using Key = K;
  using Value = V;
- explicit RandomizedSearchTree( std::uint64_t seed = 1 );
+ explicit RandomizedSearchTree( std::uint64_t seed = instanceSeed() );
  [[nodiscard]] std::optional< V > lookup( const K & k ) const;
  void insert( const K & k , const V & v );
  void remove( const K & k );
@@ -8686,7 +8703,7 @@ class JoinTree : public Joinable< JoinTree< K , V , B , G , Policy , A > ,
  using modifications =
    mod::list< Inserted , Erased , Assigned , mod::Cleared , mod::Rebuilt >;
  using Subject = typename Policy::template bind< modifications , JoinTree >;
- explicit JoinTree( std::uint64_t seed = 1 )
+ explicit JoinTree( std::uint64_t seed = instanceSeed() )
   requires detail::unbound_v< Policy >;
  template< class... O >
   requires( sizeof...( O ) > 0 )

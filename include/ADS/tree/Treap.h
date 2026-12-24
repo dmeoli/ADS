@@ -74,6 +74,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
 #include "ADS/dictionary/RandomHashing.h"
+#include "ADS/sequence/SmallVector.h"
 #include "ADS/tree/BinaryTreeAlgorithms.h"
 #include "ADS/tree/JoinAlgorithms.h"
 
@@ -117,8 +118,22 @@ class Treap : public Joinable< Treap< K , V > , TreapNodes< K , V > , K , V >
  using Key = K;    ///< the type of the keys
  using Value = V;  ///< the type of the values
 
- /// the empty treap, its priorities drawn from the seed
- explicit Treap( std::uint64_t seed = 1 );
+ /// the empty treap, its priorities drawn from the seed, by default
+ /// one of its own [see `instanceSeed()`]
+ explicit Treap( std::uint64_t seed = instanceSeed() );
+
+ /// the treap of the nodes of `o`, which is left empty
+ Treap( Treap && o ) noexcept
+     : f_root( std::move( o.f_root ) ) ,
+       f_size( std::exchange( o.f_size , 0 ) ) , f_g( o.f_g ) { }
+
+ /// the nodes of `o` in place of those of the treap, which are freed;
+ /// `o` is left empty
+ Treap & operator=( Treap && o ) noexcept;
+
+ /// the nodes freed by rotations, with no recursion, in \f$ O( n ) \f$
+ /// time whatever the shape
+ ~Treap();
 
  /// the value of \f$ k \f$, or nothing, by the descent of a binary search
  /// tree, in \f$ O( \log n ) \f$ expected time
@@ -255,7 +270,7 @@ class Treap : public Joinable< Treap< K , V > , TreapNodes< K , V > , K , V >
  /// \pre the keys of \f$ A \f$ strictly increasing
  [[nodiscard]] static Treap
  fromSorted( const std::vector< std::pair< K , V > > & A ,
-	     std::uint64_t seed = 1 );
+	     std::uint64_t seed = instanceSeed() );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -327,6 +342,10 @@ class Treap : public Joinable< Treap< K , V > , TreapNodes< K , V > , K , V >
  static void rotateLeft( Ptr & t );
  bool insert( Ptr & t , const K & k , const V & v );
  static bool remove( Ptr & t , const K & k );
+ static void release( Ptr & t );
+
+ /// the links of a path kept inside the stack of an operation
+ static constexpr std::size_t kPath = 64;
  static int height( const Ptr & t );
  template< class F >
  static void visit( const Ptr & t , F & f );
