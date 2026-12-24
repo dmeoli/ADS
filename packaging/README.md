@@ -56,14 +56,18 @@ which is filled once the tarball exists, as follows.
    the SRI hash of Nix); the recipes that keep all the versions (Conan,
    Spack, xmake) get a new entry, the others move to the new version with
    their release number back to 1, `debian/changelog` gets a new entry, and
-   the snippets of FetchContent and CPM.cmake in the README of the
-   repository take the new version; the Bazel Central Registry gets the
+   the commands of the guide to the installation (FetchContent, CPM.cmake,
+   Conan and Bazel) take the new version; the Bazel Central Registry gets the
    directory `bcr/modules/ads/X.Y.Z` with the `MODULE.bazel` of the
    tarball, and the wrap of WrapDB a new release `X.Y.Z-1`. The result is committed on `main`.
 3. Each channel below is then updated from the committed recipes; only the
    first release needs a submission to each channel, since several of them
    (conda-forge, Homebrew, Spack, Nix, vcpkg) have bots or reviewers that
    follow the later releases, possibly with a pull request to approve.
+
+The workflow `docs.yml` publishes at the same tag the site of the manual
+of the version, at `manual/X.Y.Z/`, and moves the alias `manual/latest/` to
+it, while each push to `main` publishes `manual/dev/` [see the workflow].
 
 Note that the tarball must not change after the release, since all the
 checksums depend on it; hence, a release that has to be redone takes a new
@@ -307,8 +311,12 @@ wrap install ads` and `dependency('ads')`, in C++20. A later version is a
 pull request with the new wrap and the new entry of `releases.json`, which
 `bump.sh` writes, and a fix of the port alone takes a new revision, `X.Y.Z-2`.
 
-## CMake without a package manager
+## The guide to the installation
 
-A CMake project can also take ADS from its sources at configure time, with
-FetchContent or CPM.cmake, as shown in the section Getting started of the
-README of the repository.
+The commands that a user types for each channel are not here but in the
+guide to the installation, `manual/guide/installing.md`, which is appendix D
+of the manual and is published with the site of each version
+(<https://dmeoli.github.io/ADS/manual/latest/chapters/D-installing.html>).
+Its blocks marked `<!-- ci: <channel> -->` are run by the job of their
+channel in `packaging.yml` [see `docs/guideblocks.py`], and hence a recipe
+whose name or command changes is changed there too.
