@@ -749,15 +749,31 @@ typename G::Value reduceOf( E & ex ,
    []( const V & a , const V & b ) { return( V( G::combine( a , b ) ) ); } ) );
  }
 
+namespace detail
+{
+
+/// the operation of the monoid G, exactly associative when its values are
+/// exact or it is selective [see `exact_associative`]
+template< Monoid G >
+struct CombineOf
+{
+ using V = typename G::Value;
+ static constexpr bool exact_associative = exact_v< G > || Selective< G >;
+ V operator()( const V & a , const V & b ) const {
+  return( V( G::combine( a , b ) ) );
+  }
+ };
+
+}  // end( namespace detail )
+
 template< Monoid G , Executor E >
 std::pair< std::vector< typename G::Value > , typename G::Value >
 scanOf( E & ex , const std::vector< typename G::Value > & A )
 {
  using V = typename G::Value;
  std::vector< V > R( A.size() );
- V t = parallelExclusiveScan(
-   ex , A.begin() , A.size() , R.begin() , V( G::identity() ) ,
-   []( const V & a , const V & b ) { return( V( G::combine( a , b ) ) ); } );
+ V t = parallelExclusiveScan( ex , A.begin() , A.size() , R.begin() ,
+			      V( G::identity() ) , detail::CombineOf< G >() );
  return( std::pair< std::vector< V > , V >( std::move( R ) ,
 					    std::move( t ) ) );
  }

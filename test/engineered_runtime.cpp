@@ -249,6 +249,45 @@ ADS_TEST( "worker-run" )
   } );
  }
 
+// a run of more than one call nested in a call of the pool, which could wait
+// forever for the workers that the enclosing call holds, refused by its
+// precondition: in a call of bulk() on any thread, in a worker of a run, in
+// invoke(); a nested run of one call, and a run of another pool, allowed;
+// the pool still runs afterwards
+ADS_TEST( "worker-run-nested" )
+{
+ if constexpr( ADS_CONTRACTS >= 1 ) {
+  ThreadPool pool( 4 ) , other( 2 );
+  std::atomic< int > refused{ 0 } , allowed{ 0 } , other_ran{ 0 };
+  auto nested = [ & ] {
+   try {
+    pool.run( 2 , []( std::size_t ) { } );
+    }
+   catch( const contract_violation & ) {
+    refused.fetch_add( 1 );
+    }
+   pool.run( 1 , [ & ]( std::size_t ) { allowed.fetch_add( 1 ); } );
+   };
+  pool.bulk( 8 , [ & ]( std::size_t ) { nested(); } );
+  CHECK( ( refused.load() == 8 ) && ( allowed.load() == 8 ) );
+  Meet meet( 2 );
+  pool.run( 2 , [ & ]( std::size_t ) {
+   meet.wait();
+   nested();
+   } );
+  CHECK( ( refused.load() == 10 ) && ( allowed.load() == 10 ) );
+  pool.invoke( nested , nested );
+  CHECK( ( refused.load() == 12 ) && ( allowed.load() == 12 ) );
+  pool.bulk( 4 , [ & ]( std::size_t ) {
+   other.run( 2 , [ & ]( std::size_t ) { other_ran.fetch_add( 1 ); } );
+   } );
+  CHECK( other_ran.load() == 8 );
+  std::atomic< int > calls{ 0 };
+  pool.run( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+  CHECK( calls.load() == 4 );
+  }
+ }
+
 // the lock of each executor: increments of a shared counter by all the
 // workers, none lost; try_lock() refused while another thread holds the
 // lock and taken once it is free; workers that skip the section when it
@@ -613,6 +652,55 @@ ADS_TEST( "channels-inbox-lazy" )
    CHECK( got[ i ] == N );
    CHECK( ( c.lanes( i ) >= 1 ) && ( c.lanes( i ) <= p ) );
    }
+  }
+ }
+
+// the queues of MeshChannels made only by the first push of a pair: none
+// before any push, one per pair that pushed, an empty push making none,
+// nothing lost by a drain that meets the places still empty; on a ring of
+// p workers, each sending to the next one only, p queues in all, with all
+// the batches received
+ADS_TEST( "channels-mesh-lazy" )
+{
+ const std::vector< Msg > one( 1 );
+ const std::span< const Msg > m( one );
+ {
+  MeshChannels< Msg > c( 4 , 2 );
+  CHECK( c.queues() == 0 );
+  CHECK( c.drain( 2 , []( Msg && ) { } ) == 0 );
+  CHECK( c.tryPush( 0 , 2 , std::span< const Msg >() ) == 0 );
+  CHECK( c.queues() == 0 );
+  CHECK( c.tryPush( 0 , 2 , m ) == 1 );
+  CHECK( c.tryPush( 0 , 2 , m ) == 1 );  // the same pair, the same queue
+  CHECK( c.tryPush( 1 , 2 , m ) == 1 );
+  CHECK( c.tryPush( 0 , 2 , m ) == 0 );  // full, of capacity 2
+  CHECK( c.queues() == 2 );
+  CHECK( c.drain( 2 , []( Msg && ) { } ) == 3 );
+  CHECK( c.queues() == 2 );  // a queue lives as long as the channels
+  }
+ for( const std::size_t p : { 2 , 3 , 6 } ) {
+  MeshChannels< Msg > c( p );
+  const std::size_t N =
+    ADS::test::scaled( std::size_t( 2000 ) , std::size_t( 200 ) );
+  std::vector< std::uint64_t > got( p , 0 );
+  ThreadPool pool( p );
+  pool.run( p , [ & ]( std::size_t me ) {
+   const std::size_t to = ( me + 1 ) % p;
+   for( std::size_t k = 0 ; k < N ; ++k ) {
+    const Msg x{ std::uint32_t( me ) , std::uint32_t( to ) , k };
+    while( c.tryPush( me , to , std::span< const Msg >( &x , 1 ) ) == 0 )
+     c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } );
+    c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } );
+    }
+   const auto end =
+     std::chrono::steady_clock::now() + std::chrono::seconds( 20 );
+   while( ( got[ me ] < N ) && ( std::chrono::steady_clock::now() < end ) )
+    if( c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } ) == 0 )
+     std::this_thread::yield();
+   } );
+  for( std::size_t i = 0 ; i < p ; ++i )
+   CHECK( got[ i ] == N );
+  CHECK( c.queues() == p );
   }
  }
 

@@ -617,6 +617,7 @@ engineered_queues  mpsc-queue              coda di molti produttori a corsie
 engineered_queues  event-count             attese con sonno, mai sveglie perse
 engineered_queues  event-count-notifiers   notifiche concorrenti, mai perse
 engineered_queues  mpsc-inbox-blocks       casella a blocchi, sveglie mai perse
+engineered_queues  mpsc-inbox-arm          segnali alzati solo prima di dormire
 engineered_queues  work-stealing-deque     deque di Chase e Lev, furti
 engineered_queues  mpmc-queue              coda limitata, molti a molti
 engineered_queues  multi-queue             MultiQueue, esatta con una coda
@@ -1913,6 +1914,8 @@ engineered_sparse  dynamic-csr-types          indici di 8, 16 e 64 bit
 engineered_sparse  row-fingerprint            impronte delle righe, zeri e NaN
 engineered_parallel  parallel-executors  esecutori: vuoti, annidati, eccezioni
 engineered_parallel  parallel-patterns   cicli, riduzioni, scansioni
+engineered_parallel  parallel-blocks-runs blocchi fini, prese a sequenze
+engineered_parallel  parallel-scan-doubles scansioni di double riproducibili
 engineered_parallel  parallel-sort       ordinamenti contro quelli di std
 engineered_parallel  learned-parallel-sort  splitter della CDF sul pool
 engineered_parallel  parallel-merge      fusione a più vie, selezione
@@ -2000,12 +2003,14 @@ interop_columnar  sdsl-cereal             archivi di cereal fra ADS e sdsl
 
 # the runtime of the long-lived workers, beyond the book
 engineered_runtime  worker-run           lavoratori insieme, annidati, eccezioni
+engineered_runtime  worker-run-nested    run annidata nel pool, rifiutata
 engineered_runtime  worker-locks         il lock di ogni esecutore, try_lock
 engineered_runtime  run-caller           il lavoratore che gira sul chiamante
 engineered_runtime  fastflow-loops       i due loop di FastFlow, bulk e run
 engineered_runtime  fastflow-bulk-sizes  bulk di FastFlow, meno indici che lavoratori
 engineered_runtime  channels             canali fra lavoratori, ogni famiglia
 engineered_runtime  channels-inbox-lazy  corsie create al primo invio
+engineered_runtime  channels-mesh-lazy   code della maglia create al primo invio
 engineered_runtime  channels-contracts   le 12 precondizioni delle famiglie
 engineered_runtime  feedback-farm        farm con retroazione, arresto
 engineered_runtime  farm-indices         indici dei lavoratori e del master
