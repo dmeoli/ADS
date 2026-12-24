@@ -43,15 +43,37 @@ matrixChain( const std::vector< long > & c )
  return( std::pair( n ? DP[ 0 ][ n - 1 ] : 0 , S ) );
  }
 
+namespace detail
+{
+
+/// the parenthesization of \f$ A_i \cdots A_j \f$ appended to `out`, so
+/// that no part is copied up the tree of the splits
+inline void
+parenthesizeInto( const std::vector< std::vector< std::size_t > > & S ,
+		  std::size_t i , std::size_t j , std::string & out )
+{
+ if( i == j ) {
+  out += 'A';
+  out += std::to_string( i );
+  return;
+  }
+ out += '(';
+ parenthesizeInto( S , i , S[ i ][ j ] , out );
+ out += "·";
+ parenthesizeInto( S , S[ i ][ j ] + 1 , j , out );
+ out += ')';
+ }
+
+}  // end( namespace detail )
+
 inline std::string
 parenthesization( const std::vector< std::vector< std::size_t > > & S ,
 		  std::size_t i , std::size_t j )
 {
  ADS_PRE( ( i <= j ) && ( j < S.size() ) );
- if( i == j )
-  return( "A" + std::to_string( i ) );
- return( "(" + parenthesization( S , i , S[ i ][ j ] ) + "·" +
-	  parenthesization( S , S[ i ][ j ] + 1 , j ) + ")" );
+ std::string out;
+ detail::parenthesizeInto( S , i , j , out );
+ return( out );
  }
 
 /*--------------------------------------------------------------------------*/

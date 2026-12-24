@@ -1222,6 +1222,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `TieredVector` keeps a block that empties at either end and frees it only
+  when a second one empties beside it (the gap may now reach $2 b - 1$, and
+  the last two blocks may be partly full), and `CubishArrayStack` keeps its
+  last middle block when it empties, with its directory of $2 b$ leaves, so
+  that {`push_front()`; `pop_front()`} (and the same at the back, also
+  through `TieredFlatMap`) cost $O( 1 )$ amortized instead of
+  $\Theta( \sqrt{n} )$, and {`push_back()`; `pop_back()`} of
+  `CubishArrayStack` $O( 1 )$ instead of $\Theta( n^{1/3} )$ at the
+  boundary of two middle blocks; `capacity()` counts the blocks kept. The
+  tests `sequences.tiered-vector-ends` and
+  `ods_lists.ods-ex2.12.cubish-boundary` count the allocations at three
+  sizes
+- `selection()` moves the items equal to its pivot to the front in one
+  sweep when the pivot equals the item before the part (the pivot of an
+  earlier round), as `nthElement()` does: $n$ equal items take at most
+  $2 n - 2$ comparisons whatever $k$, instead of $n ( n - 1 ) / 2$ for
+  $k = n$, at one comparison more per round on distinct items; the order
+  of the equal items that it leaves in the vector changes. The test
+  `ch17.sec17.1.selection-equal` counts the comparisons
+- the order of the keys given to `join()` and `join2()` of `Joinable`, and
+  the precondition of `LinkCutTree::link()` that its nodes lie in distinct
+  trees, are checked at the level 3 with the audits: they walk the spines
+  or the paths to the roots, more than the operation (Table 8.8 and Lemma
+  8.97 now hold at the default level 1, where $n$ calls `link( i , i - 1 )`
+  took $\Theta( n^2 )$)
+
 - `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
   `HashKey( s )` instead of the public constants, an integer as
   $\phi( g( x \oplus a , b ) )$ with $\phi( y ) = z \oplus ( z \gg 29 )$,
@@ -2035,6 +2061,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `std::basic_string` (`detail::persistKeySize()`), so that a file of
   libstdc++ is read under libc++, and a file of 0.1.0 written under libc++
   is no longer read
+- `Pending::take()` empties its table of hashes key by key when the run
+  touched fewer keys than its places over 8, instead of zeroing all its
+  control bytes at every run: a batch of one event after one of $K$ events
+  cost $\Theta( K )$ against Lemmas 1.15 and 1.21. The test
+  `engineered_modification.mod-pending-reuse` runs it
+- the invariants of `DirectTable`, `SortedArrayDictionary`, `SkipList`,
+  `IndexedSkipList` and `RadixTree`, which scan the whole structure, are
+  checked at the level 3 on 1024 places or keys at most
+  (`detail::auditFull` of `Contract.h`), and `placed()` of
+  `DLeftHashTable` on 1024 keys and 1024 lists at most, so that a long
+  sequence of operations at the level 3 stays linear as chapter 7 says
+  (`DirectTable( 0 , 2^24 - 1 )` with $2^{20}$ insertions made about
+  $1.8 \cdot 10^{13}$ steps); the test `contract_dictionary.audit-caps`
+  counts the comparisons at three sizes
+- `rotateArray()` builds the copy of its audit only at the level 3
+  (`detail::snapshotBy()` of `Contract.h`), and `DancingLinks::solve()`
+  copies its four arrays of links only then, so that Lemma 2.33 ($O( 1 )$
+  space) holds below it
+- the parallel primitives keep no sequential pass of $n$ on the caller
+  besides the result: the flags of `packIndex()` and `filter()`, the
+  offsets of `flatten()` and of the frontier of $\rho$-stepping are in
+  scratch room written by the parallel loops, `flatten()` and the suffix
+  array find their long vectors and segments by a pack, `fewRuns()` of the
+  parallel sort reverses the decreasing runs in parallel, and
+  `randomShuffle()` of items trivially copyable distributes them into
+  scratch room copied back by the loop that shuffles each chunk, instead
+  of a vector of $n$ items zeroed on the caller. The test
+  `engineered_parallel.parallel-shuffle-scratch` counts the items
+  constructed
+- `huffman()` walks the tree with the path in one buffer and copies each
+  code once, at its leaf, `huffmanLengths()` reads the depths of the
+  leaves with no codeword built ($O( \sigma \log \sigma )$, where it was
+  $\Theta( \sigma^2 )$ on the frequencies 1, 1, 2, 4, ...),
+  `CanonicalHuffman::encode()` finds the code of a byte in a table of 256
+  places in $O( 1 )$, and `parenthesization()` of `MatrixChain.h` appends
+  each part to one string instead of concatenating the parts up the tree
+  of the splits ($\Theta( n^2 \log n )$ characters on a right-deep tree);
+  the test `pearls_compression.huffman-lengths-path` counts the bytes
+  allocated
+- the union-find of `spanningForest()`, `parallelKruskal()` and
+  `filterKruskal()` links two roots by a random order of the nodes (Goel,
+  Khanna, Larkin and Tarjan 2014), which keeps $O( m \alpha( m , n ) )$
+  expected with the halving of the paths, where linking with no rank cost
+  $\Theta( m \log_{1 + m / n} n )$ in the worst case
+- the merge from the front of `powerSort()`, `stableSort()` and the sort of
+  strings gallops on the right run from its place, not from its far end, so
+  that a gallop that skips $k$ items makes $O( 1 + \log k )$ comparisons
+  as Table 12.1 says (on a run of the multiples of 10 and one of the other
+  numbers below $10^6$, about $3.7 \cdot 10^6$ comparisons against
+  $n H + 2 n \approx 2.47 \cdot 10^6$); the test
+  `sorting.run-sorts-gallop` counts them at three sizes
 - `Treap` and `TreapList` insert, remove, split, join, check and free their
   nodes with no recursion on the depth, by a path on a small vector and by
   rotations, so that a path of $10^6$ nodes (which a seed known to an

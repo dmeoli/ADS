@@ -2825,7 +2825,11 @@ lists are not a code of their own: they are the slots of the engine of the
 consolidation, a `Pending` keyed by the handle whose composition pushes each
 event on the list of its handle ([Lemma 1.21](01-introduction.md#lem-1-21)),
 which the subject keeps from one batch to
-the next ([§1.13.4](01-introduction.md#sec-1-13-4)). The cells of
+the next ([§1.13.4](01-introduction.md#sec-1-13-4)). Since the table is kept
+and only grows, the end of a run empties it key by key when the run touched
+fewer handles than its places over 8, and by a `clear()` that zeroes its
+control bytes otherwise, so that a batch of one event after a large one costs
+$O( 1 )$ expected and not the places of the large one (since 0.2.0). The cells of
 [§B.1](B-benchmarks.md#sec-B-1) in batches of 16 and of 256, on random handles
 and on 64 hot ones, measure this path.
 

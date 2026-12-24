@@ -10,8 +10,12 @@
  * frequency \f$ f_1 + f_2 \f$, whose children in a binary tree are
  * \f$ c_1 \f$ and \f$ c_2 \f$; after \f$ n - 1 \f$ steps the root is left,
  * and the code of a character is the path from the root to its leaf, 0 to
- * the left and 1 to the right, in \f$ O( n \log n ) \f$ time. The least
- * frequent characters get the longest codes.
+ * the left and 1 to the right, in \f$ O( n \log n + \sum_c \ell( c ) ) \f$
+ * time, \f$ \ell( c ) \f$ the length of the code of \f$ c \f$ (the size of
+ * the result, which is \f$ \Theta( n^2 ) \f$ on the frequencies 1, 1, 2, 4,
+ * ...): the path is kept in one buffer down the tree, and each code is
+ * copied once, at its leaf (since 0.2.0). The least frequent characters
+ * get the longest codes.
  *
  * The contracts [see `Contract.h`]: `huffman()` needs at least one
  * character and no negative frequency, and gives a prefix-free code of each
@@ -51,6 +55,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/

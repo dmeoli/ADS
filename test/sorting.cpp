@@ -591,6 +591,36 @@ ADS_TEST( "run-sorts" )
  CHECK( runs == 1 && B == Q && c < 100000 );
  }
 
+// the gallop of the merge from the front, which skips k items of the right
+// run in O( 1 + log k ) comparisons from its place: a run of the multiples
+// of 10 below 10 m and the run of the other numbers below 10 m, at three
+// sizes, sorted by an order that is not the natural one (so that the merge
+// gallops) within n H + 2 n comparisons, H the entropy of the lengths of
+// the runs, against about 37 m from the far end of the run
+ADS_TEST( "run-sorts-gallop" )
+{
+ long c = 0;
+ auto count = [ & ]( long a , long b ) {
+  c += ! checkingContract();
+  return( a < b );
+  };
+ for( long m : { 25000L , 50000L , 100000L } ) {
+  std::vector< long > A;
+  A.reserve( std::size_t( 10 * m ) );
+  for( long i = 0 ; i < m ; ++i )
+   A.push_back( 10 * i );
+  for( long i = 0 ; i < 10 * m ; ++i )
+   if( i % 10 )
+    A.push_back( i );
+  c = 0;
+  powerSort( A , count );
+  const double n = double( A.size() ) ,
+	       H = 0.1 * std::log2( 10.0 ) + 0.9 * std::log2( 10.0 / 9 );
+  CHECK( std::is_sorted( A.begin() , A.end() ) );
+  CHECK( double( c ) <= n * H + 2 * n );
+  }
+ }
+
 // the radix sorts: integers of every width and sign, of 0, 1, 2 items,
 // around the insertion threshold of the American flag sort, with the
 // extremes of the type and all equal to them; doubles with negatives,

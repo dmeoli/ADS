@@ -2163,7 +2163,11 @@ class Pending
  std::span< const Var > take( Order o = Order::First );
 
  /// the net events moved to the end of \f$ \mathit{out} \f$, in the order
- /// \f$ o \f$, and the holder emptied
+ /// \f$ o \f$, and the holder emptied, in time proportional to the events
+ /// since the last `take()` (sorted with `Order::Keys`): the table of the
+ /// hashes is emptied key by key when they are fewer than its places over
+ /// 8, so that a run of one event after a large one costs \f$ O( 1 ) \f$
+ /// expected, not the places the large one left (since 0.2.0)
  /// \pre with `Order::Keys`, the keys are totally ordered
  void take( std::vector< Var > & out , Order o = Order::First );
 

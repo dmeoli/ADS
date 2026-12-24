@@ -21,9 +21,10 @@ namespace ADS
 template< class C , class F >
 std::map< C , int > huffmanLengths( const std::map< C , F > & freq )
 {
- std::map< C , int > len;
- for( const auto & [ c , s ] : huffman( freq ) )
-  len[ c ] = int( s.size() );
+ std::map< C , int > len;  // the depths of the leaves, no codeword built
+ detail::huffmanWalk( freq , [ & ]( const C & c , std::string_view s ) {
+  len.emplace( c , std::max( int( s.size() ) , 1 ) );
+  } );
  return( len );
  }
 
@@ -72,6 +73,11 @@ CanonicalHuffman< C >::CanonicalHuffman( const std::map< C , int > & lengths )
  for( int l = 1 ; l <= f_max ; ++l )
   for( std::size_t i = 0 ; i < f_symb[ l ].size() ; ++i )
    f_code[ f_symb[ l ][ i ] ] = f_fc[ l ] + i;
+ if constexpr( kByte ) {
+  f_tab.assign( 256 , { 0 , 0 } );
+  for( const auto & [ c , v ] : f_code )
+   f_tab[ static_cast< unsigned char >( c ) ] = { v , f_len.at( c ) };
+  }
  }
 
 template< class C >
@@ -105,6 +111,12 @@ std::string CanonicalHuffman< C >::code( const C & c ) const
 template< class C >
 void CanonicalHuffman< C >::encode( const C & c , PackedBitWriter & w ) const
 {
+ if constexpr( kByte ) {  // a byte: its place in the table, O( 1 )
+  const auto & [ v , l ] = f_tab[ static_cast< unsigned char >( c ) ];
+  ADS_PRE( l > 0 );
+  w.put( v , l );
+  return;
+  }
  const auto it = f_code.find( c );
  ADS_PRE( it != f_code.end() );
  w.put( it->second , f_len.at( c ) );

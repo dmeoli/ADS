@@ -304,6 +304,7 @@ ch16  ex16.8             Esercizio 16.8, anagrammi
 ch17  sec17.monte-carlo  testa o croce, espressione polinomiale nulla
 ch17  sec17.monte-carlo-degree  espressione nulla, grado al limite del long
 ch17  sec17.1.selection  sezione 17.1, selezione
+ch17  sec17.1.selection-equal  selezione su chiavi uguali, confronti lineari
 ch17  sec17.2.primality  sezione 17.2, primalità, Miller-Rabin
 ch17  sec17.3.rsa        sezione 17.3, RSA
 ch17  ex17.1             Esercizio 17.1, potenze
@@ -443,6 +444,7 @@ sorting  engineered-quicksorts pdqsort, dual-pivot, 3-way
 sorting  sorts-adversary     le sort contro McIlroy
 sorting  sorts-nan           i NaN: le sort finiscono con una permutazione
 sorting  run-sorts           Powersort
+sorting  run-sorts-gallop    Powersort, il galoppo dal fronte della corsa
 sorting  pdq-edges           pdqsort, soglie e casi limite
 sorting  merge-paths         Powersort, i due merge
 sorting  radix-sorts         radix LSD, MSD, American flag, bucket
@@ -664,6 +666,7 @@ sequences  merge-sort-appender    merge sort naturale accodando in fondo
 sequences  list-sort              lista ordinata ricollegando le celle
 sequences  list-sort-comparisons  confronti del taglio in corse, n - 1
 sequences  tiered-vector          vettore a blocchi circolari
+sequences  tiered-vector-ends     vettore a blocchi, push e pop agli estremi in O(1)
 sequences  small-vector           vettore con posto per N elementi dentro
 
 # the engineered priority queues beyond the d-ary heap
@@ -798,6 +801,7 @@ lib_trees  deep-expression-tree        espressioni alte un milione di operatori
 pearls_compression  entropy                  entropie empiriche H0 e Hk
 pearls_compression  canonical-huffman-notes  Huffman canonico, figure 12.5-12.9
 pearls_compression  canonical-huffman        Huffman canonico, H0 <= L < H0 + 1
+pearls_compression  huffman-lengths-path     lunghezze di Huffman su un cammino, senza parole
 pearls_compression  limited-lengths          lunghezze limitate per scalatura
 pearls_compression  arithmetic-exact         codice aritmetico esatto, abac
 pearls_compression  range-coder-notes        coder intero con M = 16, 12.2.6
@@ -1676,6 +1680,7 @@ contract_complexity   reductions           riduzioni, capitolo 18
 
 contract_dictionary   chained-hash-table   liste di trabocco, sezione 7.3
 contract_dictionary   direct-table         accesso diretto, capitolo 7
+contract_dictionary   audit-caps           invarianti controllati fino a 1024 chiavi
 contract_dictionary   hash-functions       funzioni hash, capitolo 7
 contract_dictionary   open-hash-table      indirizzamento aperto, capitolo 7
 contract_dictionary   table-size           ristrutturazione, sezione 7.4
@@ -1950,6 +1955,7 @@ engineered_parallel  parallel-suffix-array  array dei suffissi per raddoppio dei
 engineered_parallel  parallel-pack-flatten  pack, filter, flatten, tokens e split
 engineered_parallel  parallel-integer-sort  istogrammi, counting sort e radix sort parallelo
 engineered_parallel  parallel-semisort-shuffle  semisort, group by, permutazioni, monoidi
+engineered_parallel  parallel-shuffle-scratch  permutazione casuale senza azzerare n elementi
 engineered_parallel  parallel-elias-fano        costruzione parallela di Elias-Fano
 engineered_parallel  parallel-radix-soa-min     radixSortBy, radixSortSoA e parallelForMin
 
@@ -2105,6 +2111,7 @@ engineered_modification  mod-observed-graph  grafo osservato, osservatori nuovi
 engineered_modification  mod-channel         lotto su più strutture, gruppi unici
 engineered_modification  mod-subject-member  il soggetto come membro di una struttura copiata
 engineered_modification  mod-coalesce-by-key coalescenza per chiave, ricomposta o annullata
+engineered_modification  mod-pending-reuse   Pending riusato, una corsa piccola dopo una grande
 engineered_modification  mod-directions      variazioni per direzione, effetti, riassunto
 engineered_modification  mod-engine          un motore di consolidamento, punti di ingresso equivalenti
 engineered_modification  mod-no-allocation   nessuna allocazione per lotto a regime, shrink
@@ -2278,6 +2285,7 @@ ods_lists  ods-ex2.9.rootish-deque      DualArrayDeque su RootishArrayStack
 ods_lists  ods-ex2.10.tiered-deque      tiered vector, spostamenti in coda
 ods_lists  ods-ex2.11.tiered-deque      tiered vector, spostamenti in testa
 ods_lists  ods-ex2.12.cubish            CubishArrayStack a tre livelli
+ods_lists  ods-ex2.12.cubish-boundary   CubishArrayStack, push e pop al bordo in O(1)
 ods_lists  ods-3.1.sllist               SLList come pila e coda
 ods_lists  ods-ex3.2-3.5.sllist         esercizi su SLList
 ods_lists  ods-3.2.dllist               DLList per rango

@@ -24,6 +24,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADSTest.h"
+#include "CountedNew.h"
 
 #include "ADS/compression/ArithmeticCoding.h"
 #include "ADS/compression/BurrowsWheeler.h"
@@ -322,6 +323,34 @@ ADS_TEST( "canonical-huffman" )
  CHECK( I.code( 7 ) == "01" && I.code( 9 ) == "000" );
  CHECK_THROWS( I.decode( std::vector< std::uint8_t >{ 0xFF } , 1 ) ,
 	       contract_violation );
+ }
+
+// the lengths of Huffman on the frequencies 1, 1, 2, 4, ..., whose tree is
+// a path, at three sizes: the lengths of a path, and O( sigma ) bytes
+// allocated besides the map of the lengths, where the codewords built
+// down the tree allocated Theta( sigma^2 ) bytes; the codes of huffman()
+// themselves, Theta( sigma^2 ) characters, each copied once
+ADS_TEST( "huffman-lengths-path" )
+{
+ for( int sigma : { 250 , 500 , 1000 } ) {
+  std::map< int , double > F;
+  F[ 0 ] = 1;
+  for( int i = 1 ; i < sigma ; ++i )
+   F[ i ] = std::ldexp( 1.0 , i - 1 );
+  test::CountedNew::start();
+  const auto L = huffmanLengths( F );
+  test::CountedNew::stop();
+  CHECK( ( L.at( 0 ) == sigma - 1 ) && ( L.at( 1 ) == sigma - 1 ) &&
+	 ( L.at( sigma - 1 ) == 1 ) );
+  CHECK( test::CountedNew::bytes.load() <= 256L * sigma );
+  test::CountedNew::start();
+  const auto C = huffman( F );
+  test::CountedNew::stop();
+  long chars = 0;
+  for( const auto & e : C )
+   chars += long( e.second.size() );
+  CHECK( test::CountedNew::bytes.load() <= 2 * chars + 256L * sigma );
+  }
  }
 
 // the codes of bounded length by iterative scaling: the frequencies of

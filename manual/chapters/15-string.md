@@ -3369,7 +3369,8 @@ and 1 to the right (a single character gets the code `0`):
 
 <span id="thm-15-5"></span>**Theorem 15.5.** *The code of Huffman has the
 least expected length among the prefix codes of the given frequencies, and
-`huffman()` computes it in $O( n \log n )$ time for $n$ characters.*
+`huffman()` computes it in $O( n \log n + \sum_c \ell( c ) )$ time for $n$
+characters, $\ell( c )$ the length of the code of $c$.*
 
 *Proof.* Some optimal tree has the two least frequent characters as sibling
 leaves at the largest depth, since exchanging them with the leaves there does
@@ -3377,7 +3378,15 @@ not increase the cost. Moreover, the cost of a tree in which they are siblings
 differs from the cost of the tree with the two merged into one leaf of
 frequency $f_1 + f_2$ by $f_1 + f_2$, a constant; hence, by induction on the
 number of characters, the greedy choice is optimal. Each of the $n - 1$ steps
-makes $O( 1 )$ operations on a heap of $O( n )$ items. $\square$
+makes $O( 1 )$ operations on a heap of $O( n )$ items, and the walk that
+writes the codes keeps the path in one buffer, a bit appended going down and
+removed going up, so that it visits each of the $2 n - 1$ nodes once and copies
+each code once, at its leaf. $\square$
+
+The term $\sum_c \ell( c )$ is the size of the result, $O( n \log n )$ on a
+balanced tree and $\Theta( n^2 )$ on the frequencies 1, 1, 2, 4, ..., whose
+tree is a path; before 0.2.0 the walk copied the path at every node, which
+cost the sum of the squares of the depths.
 
 `encode()` concatenates the codes of the characters of a text, and
 `decode()` follows the bits on the tree of the code, a character at each
