@@ -26,7 +26,7 @@
  *   of a count, and that a drain takes whole, lane after lane; a lane and
  *   its first block are made at the first push of its thread into that
  *   inbox, so that \f$ \ell \f$ pairs that communicate take
- *   \f$ \ell ( 384 + 16 + 64 \cdot \mathrm{sizeof}( \text{vector} ) ) \f$
+ *   \f$ \ell ( 512 + 16 + 64 \cdot \mathrm{sizeof}( \text{vector} ) ) \f$
  *   bytes on 64-bit machines besides the blocks of a backlog and the
  *   batches, \f$ p^2 \f$ of them when all the workers send to all;
  * - `LaneChannels`: an inbox is an `MPSCQueue` [see `MPSCQueue.h`], with a

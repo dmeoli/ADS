@@ -1766,6 +1766,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of allocating a cell per message for the consumer to free, and a push
   wakes the consumer only when it finds the inbox empty; `takeInto()`
   appends the messages taken to a vector that keeps its room
+- `MPSCInbox` raises the flag of a lane, by which a producer knows that the
+  consumer may sleep, only in the last take of `waitTake()` before the
+  sleep, after the consumer announced itself, instead of at each take that
+  found the lane empty, and the flag lies on a line of its own, apart from
+  the blocks given back: a consumer that keeps up with `take()` no longer
+  makes the next push of each producer pay a second sequentially consistent
+  store and the fence of `notify()`. Section 24.4 of the manual says so,
+  with the proof of the wake-ups, and the test
+  `engineered_queues.mpsc-inbox-arm` checks that no wake-up is lost
 - `ConcurrentCuckooTable` keeps 4 bits of overflow per bucket, one of which
   is set when a key goes into its other bucket, and a lookup reads the
   other bucket only when the bit of its key is set; a lookup of an absent

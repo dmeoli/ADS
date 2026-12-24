@@ -2909,14 +2909,14 @@ batch, and its drain reads the count of each lane that ever sent to it. A lane
 and its first block are made only at the first push of a thread into an inbox,
 and `lanes( me )` (since 0.2.0) counts those of the inbox of `me`. Hence, if
 $\ell$ pairs of a sending thread and an inbox have communicated, the channels
-take $2^{11} p + \ell ( 384 + 16 + 64 s )$ bytes on a machine of 64 bits,
+take $2^{11} p + \ell ( 512 + 16 + 64 s )$ bytes on a machine of 64 bits,
 besides a few lines per inbox, the batches and the blocks of a backlog
 ([§24.4](24-concurrent.md#sec-24-4)). Here $s$ is the size of a `std::vector<
-Msg >` (24 bytes in the usual libraries, i.e., 1936 bytes per lane), $2^{11} p$
-the directories of the $p$ inboxes, 384 the three pairs of lines of a lane and
+Msg >` (24 bytes in the usual libraries, i.e., 2064 bytes per lane), $2^{11} p$
+the directories of the $p$ inboxes, 512 the four pairs of lines of a lane and
 $16 + 64 s$ its first block; a chunk of $2^{11}$ bytes more is made for each
 256 indices of threads that push into an inbox. The worst case is that of $p$
-workers that all send to all, $\ell = p^2$, e.g., about 8 MB for $p = 64$,
+workers that all send to all, $\ell = p^2$, e.g., about 8.5 MB for $p = 64$,
 whereas a sparse pattern (each worker sending to a few others, as in a tree or
 in a ring) pays only for the pairs that it uses.
 Finally, the lanes of `LaneChannels` (an `MPSCQueue` with a lane per sender,

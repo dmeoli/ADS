@@ -510,15 +510,26 @@ index is the other known road, the one of the queues of [Morrison and Afek
 one consumer, however, the lanes need no read-modify-write on a shared line at
 all.
 
-![Figure 24.4. The lanes of an `MPSCInbox` of blocks of 4 places, found in its directory by the indices 0 and 3 of their threads: the first has sent 7 messages and the consumer has taken 5 of them, having passed and given back the first block; the second has been found empty by the consumer, which has raised its flag.](../figures/concurrent-inbox.svg){#fig-24-4}
+![Figure 24.4. The lanes of an `MPSCInbox` of blocks of 4 places, found in its directory by the indices 0 and 3 of their threads: the first has sent 7 messages and the consumer has taken 5 of them, having passed and given back the first block; the second is empty, and the consumer, about to sleep, has raised its flag.](../figures/concurrent-inbox.svg){#fig-24-4}
 
-A push wakes a sleeping consumer only when the consumer found its lane empty at
-its last look. The consumer, when it finds a lane empty and its flag
-$\mathit{idle}$ down, raises the flag and then reads $s$ once more. A producer,
-after publishing $s$, reads the flag and, only when it is raised, lowers it and
-calls `notify()` of the event count of [§24.10](24-concurrent.md#sec-24-10).
-Both $s$ and the flag are sequentially consistent, and therefore a burst of
-messages costs one notification (a fence) instead of one per message. Finally,
+A push wakes the consumer only when the consumer is about to sleep. The
+consumer in `waitTake()`, once its takes have found nothing for a while,
+announces itself to the event count of
+[§24.10](24-concurrent.md#sec-24-10) and takes once more before it sleeps;
+in that last take, when it finds a lane empty and its flag $\mathit{idle}$
+down, it raises the flag and then reads $s$ once more. A lane is born with
+its flag raised. A producer,
+after publishing $s$, reads the flag of its lane and, only when it is raised,
+lowers it and calls `notify()`. Both $s$ and the flag are sequentially
+consistent, and therefore a burst of messages costs one notification (a
+fence) instead of one per message. A consumer that only takes, without
+sleeping, raises no flag (since 0.2.0; before, each take raised the flag of
+every lane it found empty), so that its producers pay a sequentially
+consistent store and the read of a flag that stays down, on a line apart
+from the blocks given back, which the producer reads only when it needs a
+block; before, a consumer that kept up raised the flags at each take, and
+the next push of each producer paid a second sequentially consistent store
+and the fence of `notify()`. Finally,
 a take that follows one that found messages in a lane, and finds fewer than
 $\min( B , 64 )$ there, waits once for a batch, as `MPSCQueue` does. A consumer
 that looked again at once, right behind its producer, would take from it the
@@ -572,8 +583,8 @@ vector that keeps its room from call to call, and `waitTake()` is the
 Finally, `lanes()` (since 0.2.0) is the number of the
 lanes, which any thread may read. A lane and its first block are made at the
 first push of an index of threads into the inbox, and never before, so that
-an inbox that $\ell$ threads have reached holds $\ell$ lanes of 384 bytes
-(three pairs of lines) with $\ell$ blocks of $16 + B \cdot
+an inbox that $\ell$ threads have reached holds $\ell$ lanes of 512 bytes
+(four pairs of lines) with $\ell$ blocks of $16 + B \cdot
 \mathrm{sizeof}( T )$ bytes, besides its directory of $2^{11}$ bytes and the
 blocks of a backlog; [§25.13](25-parallel.md#sec-25-13) uses this bound for
 the channels among $p$ workers.
@@ -640,7 +651,7 @@ place is written while the consumer reads it.
 
 (iii) Let the consumer sleep in `waitTake()` while the message $x$ of the lane
 $\ell$ waits. Before sleeping it announced itself to the event count and then
-ran a take that missed $x$. All the reads and writes of $s$ and of
+ran the last take, which missed $x$. All the reads and writes of $s$ and of
 $\mathit{idle}$ are sequentially consistent, and they therefore lie in a single
 total order $S$ consistent with the order of each thread; the read of $s$ that
 missed $x$ precedes in $S$ the publication of $x$, and hence the read of the
@@ -648,12 +659,12 @@ flag by the producer of $x$. In that take the consumer either raised the flag
 and then read $s$, or read the flag after $s$ and found it raised. In the first
 case the raising follows the announcement and precedes the read of the
 producer. In the second, the last write of the flag before the read of the
-consumer is a raising (only the consumer raises it, in an earlier take), and a
-lowering that follows it in $S$ follows that read, and hence the announcement.
-In both cases the producer of $x$ reads the flag either raised, and then calls
-`notify()`, or lowered by a push of $\ell$ that follows the announcement and
-called `notify()` after lowering it. Hence a `notify()` follows the
-announcement of the consumer, and by the argument of
+consumer is a raising (by the consumer, in an earlier last take, or at the
+birth of the lane), and a lowering that follows it in $S$ follows that read,
+and hence the announcement. In both cases the producer of $x$ reads the flag
+either raised, and then calls `notify()`, or lowered by a push of $\ell$ that
+follows the announcement and called `notify()` after lowering it. Hence a
+`notify()` follows the announcement of the consumer, and by the argument of
 [§24.10](24-concurrent.md#sec-24-10) it wakes the consumer, whose next take
 sees $x$ or repeats the argument.
 
@@ -661,10 +672,10 @@ sees $x$ or repeats the argument.
 Its only read-modify-writes are the exchange that takes the blocks given back,
 when its block is full and its spare stack empty, and the loop that links a new
 lane, which fails only when another lane was linked in between, and is
-therefore lock-free. A take reads $s$ and the flag of each of the $\ell$ lanes,
-and moves out its $k$ messages. It gives each block passed back by a loop of
-compare-and-swap that fails only when the producer took the stack in between.
-$\square$
+therefore lock-free. A take reads $s$ of each of the $\ell$ lanes (and the
+flag, in the last take of `waitTake()`), and moves out its $k$ messages. It
+gives each block passed back by a loop of compare-and-swap that fails only when
+the producer took the stack in between. $\square$
 
 The same argument holds for the list of the lanes of `MPSCQueue` and for its
 stacks of blocks given back. A push of `MPSCInbox` is wait-free but for the
