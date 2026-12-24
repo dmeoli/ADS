@@ -176,14 +176,23 @@ In the implementation, the trailing zeros of the masked word give $b$, and
 the 1 inside the byte is read in a table of $256 \cdot 8$ bytes, indexed by
 the byte and by the rank in it, as in [Vigna
 2008](Z-bibliography.md#ref-vigna2008). This select has thus neither a
-loop nor an instruction of a particular processor, while the deposit of the
-bit $2^k$ on the 1s of the word (the instruction `pdep` of BMI2) would need
-a branch on the processor. `selectInWord()` takes, however, another branch
-with `ADS_WITH_HIGHWAY` on the targets where the compress of the bytes is
-one instruction (AVX-512 with VBMI2): the 1 is then found by [Algorithm
+loop nor an instruction of a particular processor. With `ADS_WITH_HIGHWAY`,
+`selectInWord()` takes two other branches out of the constant expressions. On
+the targets with the deposit of bits of BMI2 (the x86 targets of Highway from
+AVX2 on), and on a processor that runs it fast (not those of AMD before Zen 3,
+where it is microcoded), the place is
+$\mathrm{ctz}( \mathrm{pdep}( 2^k , x ) )$, the deposit of the bit $2^k$ on the
+1s of the word, three instructions instead of about 14 (since 0.2.0; [Pandey
+et al. 2017](Z-bibliography.md#ref-pandey2017)); the processor is identified
+once, by CPUID, when the program starts. The target is the static one, given
+by the flags of the compiler, and the target AVX2 of Highway also needs AES
+and CLMUL: `-march=native` on a processor with AVX2 gives it, and so does
+`-march=x86-64-v3 -maes -mpclmul`, while `-march=x86-64-v3` alone gives SSSE3
+and the broadword code. Elsewhere, on the targets where the compress of the
+bytes is one instruction (AVX-512 with VBMI2), the 1 is found by [Algorithm
 18.5](18-combinatorial.md#alg-18-5), which [Lemma
-18.8](18-combinatorial.md#lem-18-8) proves, and the broadword code above
-runs on the other targets and in the constant expressions.
+18.8](18-combinatorial.md#lem-18-8) proves, and the broadword code above runs
+on the other targets and in the constant expressions.
 
 We write the codes of the integers of [§21.7](21-compression.md#sec-21-7) on
 the streams of bits of `BitStream.h`. A `BitWriter` appends bits to a
@@ -761,6 +770,14 @@ the lengths, at most 31 of each, and rebuilds its block from the highest place
 down by [Lemma 22.9](22-succinct.md#lem-22-9), at most $b$ steps. Similarly,
 the select finds the superblock by a binary search on the counts, the block by
 the classes, and the 1 in the rebuilt block. $\square$
+
+The access to a bit $i$, `operator[]`, is the same walk of the offset from the
+place 62 down to $q + 1$, $q = i \bmod 63$, which leaves the 1s $t$ at the
+places up to $q$ and the remainder $o$ of the offset, followed by the test
+of the place $q$ by [Lemma 22.9](22-succinct.md#lem-22-9): the bit is 1 if
+and only if $t > 0$ and $\binom{q}{t} \le o$. It is one decode of the block
+(since 0.2.0), where the difference of the ranks of $i + 1$ and $i$ would
+walk it twice.
 
 <span id="alg-22-9"></span>**Algorithm 22.9.** The construction, the rank
 and the select of `RRRBitVector`

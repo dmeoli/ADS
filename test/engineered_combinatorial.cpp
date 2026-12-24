@@ -116,11 +116,17 @@ ADS_TEST( "fast-bitwise" )
 			   0x8000000000000001ULL };
  for( int i = 0 ; i < 2000 ; ++i )
   W.push_back( g() & g() );
+ // the instructions, where fastBitDeposit() takes them, against the
+ // loops over the bits of the mask
  for( Word x : W )
   for( Word m : { W[ 2 ] , W[ 3 ] , g() , g() & g() , Word( 0 ) } ) {
    CHECK( pdep( x , m ) == slowDep( x , m ) );
    CHECK( pext( x , m ) == slowExt( x , m ) );
+   CHECK( pdep( x , m ) == detail::pdepLoop( x , m ) );
+   CHECK( pext( x , m ) == detail::pextLoop( x , m ) );
    }
+ static_assert( selectInWord( 0b1011010 , 2 ) == 4 );  // broadword
+ ( void )fastBitDeposit();
  for( Word x : W )
   for( int r = 0 , p = 0 ; r < std::popcount( x ) ; ++r , ++p ) {
    while( ! ( ( x >> p ) & 1 ) )

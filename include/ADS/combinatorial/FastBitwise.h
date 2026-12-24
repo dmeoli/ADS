@@ -25,9 +25,13 @@
  * -  `popcountAnd( a , b , n )` the 1 bits of the intersection of two arrays
  *   in the same way, the size of the intersection of two sets of bits;
  * -  `pdep()` and `pext()` scatter the low bits of \f$ x \f$ to the 1 bits of
- *   a mask and gather them back, by a loop over the 1 bits of the mask;
+ *   a mask and gather them back, by one instruction (PDEP and PEXT of BMI2)
+ *   where the static target of Highway has it and the processor runs it
+ *   fast (since 0.2.0), which `fastBitDeposit()` tells [see SimdInline.h],
+ *   and otherwise by a loop over the 1 bits of the mask;
  * -  `select( x , r )`, the place of the 1 of rank \f$ r \f$ of \f$ x \f$, is
- *   `selectInWord()` [see `BitVector.h`];
+ *   `selectInWord()` [see `BitVector.h`], itself \f$ \mathrm{ctz}(
+ *   \mathrm{pdep}( 2^r , x ) ) \f$ where `fastBitDeposit()` holds;
  * -  `mortonEncode()` and `mortonDecode()` are `interleave()` and
  *   `deinterleave()` of `Bitwise.h`, by masks and shifts.
  *
@@ -131,9 +135,17 @@ namespace ADS
 						const Word * b ,
 						std::size_t n );
 
+/// whether `pdep()` and `pext()` are one instruction here: with
+/// `ADS_WITH_HIGHWAY`, on a static target of Highway with the deposit of
+/// bits (the x86 targets from AVX2 on) and on a processor that runs it in
+/// a few cycles, i.e., not one of AMD or Hygon before the family 19h, where
+/// it is microcoded (since 0.2.0)
+[[nodiscard]] inline bool fastBitDeposit( void );
+
 /// the low bits of \f$ x \f$ to the places of the 1 bits of `mask`, in order
 ///
-/// In pseudocode (beyond the book):
+/// In pseudocode (beyond the book), the loop that one PDEP replaces where
+/// `fastBitDeposit()` holds:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{pdep}( x , m ) \cr
@@ -149,7 +161,8 @@ namespace ADS
 
 /// the bits of \f$ x \f$ at the places of the 1 bits of `mask`, packed low
 ///
-/// In pseudocode (beyond the book):
+/// In pseudocode (beyond the book), the loop that one PEXT replaces where
+/// `fastBitDeposit()` holds:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{pext}( x , m ) \cr
@@ -165,25 +178,28 @@ namespace ADS
 
 /// the place of the 1 of rank \f$ r \f$ of \f$ x \f$, from 0
 ///
-/// In pseudocode (the compress of the bytes of Highway and the broadword
-/// select of Vigna of `selectInWord()`, beyond the book), \f$ \beta_j \f$
-/// the bit \f$ j \f$ of \f$ x \f$:
+/// In pseudocode (the deposit of Pandey, Bender and Johnson, the compress
+/// of the bytes of Highway and the broadword select of Vigna of
+/// `selectInWord()`, beyond the book), \f$ \beta_j \f$ the bit \f$ j \f$
+/// of \f$ x \f$:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{select}( x , r ) \cr
-/// 2 & \quad \textbf{if}\ \text{the compress of 64 bytes is one}
+/// 2 & \quad \textbf{if}\ \mathrm{fastBitDeposit}()\ \textbf{then return}
+///     \ \mathrm{ctz}( \mathrm{pdep}( 2^r , x ) ) \cr
+/// 3 & \quad \textbf{if}\ \text{the compress of 64 bytes is one}
 ///     \text{ instruction}\ \textbf{then} \cr
-/// 3 & \qquad v \gets \text{the bytes } 0 , \ldots , 63 \text{ compressed}
+/// 4 & \qquad v \gets \text{the bytes } 0 , \ldots , 63 \text{ compressed}
 ///     \text{ by the mask } ( \beta_0 , \ldots , \beta_{63} )\quad
 ///     \triangleright\ \text{the places of the 1s in order} \cr
-/// 4 & \qquad \textbf{return}\ \text{the byte } r \text{ of } v \cr
-/// 5 & \quad \textbf{return}\ \mathrm{selectInWord}( x , r )\quad
+/// 5 & \qquad \textbf{return}\ \text{the byte } r \text{ of } v \cr
+/// 6 & \quad \textbf{return}\ \mathrm{selectInWord}( x , r )\quad
 ///     \triangleright\ \text{the broadword select}
 /// \end{array}}
 /// \f]
-/// The test of line 2 is on the target of Highway at compile time (AVX-512
-/// VBMI2), and it fails without `ADS_WITH_HIGHWAY` and in a constant
-/// expression; both branches are those of `selectInWord()`
+/// The test of line 3 is on the target of Highway at compile time (AVX-512
+/// VBMI2), and both tests fail without `ADS_WITH_HIGHWAY` and in a
+/// constant expression; the three branches are those of `selectInWord()`
 /// \pre \f$ 0 \le r < \nu( x ) \f$, the number of 1 bits of \f$ x \f$
 [[nodiscard]] inline int select( Word x , int r );
 

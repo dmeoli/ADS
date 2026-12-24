@@ -64,7 +64,20 @@ inline std::uint64_t popcountAnd( const Word * a , const Word * b ,
    [ a , b ]( std::size_t i ) { return( a[ i ] & b[ i ] ); } , n ) );
  }
 
-inline Word pdep( Word x , Word mask )
+inline bool fastBitDeposit( void )
+{
+#if ADS_SIMD
+ if constexpr( detail::simd::here::kBitDeposit )
+  return( detail::simd::here::kFastBitDeposit );
+#endif
+ return( false );
+ }
+
+namespace detail
+{
+
+/// pdep() by the loop over the 1 bits of the mask
+inline Word pdepLoop( Word x , Word mask )
 {
  Word r = 0;
  for( Word b = 1 ; mask ; b += b ) {  // the 1 bits of mask in order
@@ -75,7 +88,8 @@ inline Word pdep( Word x , Word mask )
  return( r );
  }
 
-inline Word pext( Word x , Word mask )
+/// pext() by the loop over the 1 bits of the mask
+inline Word pextLoop( Word x , Word mask )
 {
  Word r = 0;
  for( Word b = 1 ; mask ; b += b ) {
@@ -84,6 +98,28 @@ inline Word pext( Word x , Word mask )
   mask &= mask - 1;
   }
  return( r );
+ }
+
+}  // end( namespace detail )
+
+inline Word pdep( Word x , Word mask )
+{
+#if ADS_SIMD
+ if constexpr( detail::simd::here::kBitDeposit )  // one PDEP
+  if( detail::simd::here::kFastBitDeposit )
+   return( detail::simd::here::depositBits( x , mask ) );
+#endif
+ return( detail::pdepLoop( x , mask ) );
+ }
+
+inline Word pext( Word x , Word mask )
+{
+#if ADS_SIMD
+ if constexpr( detail::simd::here::kBitDeposit )  // one PEXT
+  if( detail::simd::here::kFastBitDeposit )
+   return( detail::simd::here::extractBits( x , mask ) );
+#endif
+ return( detail::pextLoop( x , mask ) );
  }
 
 inline int select( Word x , int r )

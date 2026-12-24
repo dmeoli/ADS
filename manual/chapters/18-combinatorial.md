@@ -408,10 +408,14 @@ size of the intersection of two sets of bits with no array in between.
 **Scatter, gather and select.** The *scatter* `pdep( x , m )` puts the low bits
 of $x$, in order, in the places of the 1 bits of the mask $m$, and the *gather*
 `pext( x , m )` gathers the bits of $x$ in the places of the 1 bits of $m$ into
-the low places. Each is a loop of $\nu( m )$ iterations over the 1 bits of $m$:
-the two instructions of BMI2 would need a branch on the processor, and we
-remark that they are microcoded on the processors of AMD before Zen 3, with
-a time that grows with $\nu( m )$ as that of the loop.
+the low places. With Highway, on a static target that has the two instructions
+of BMI2 (the x86 targets from AVX2 on), each is one instruction (since 0.2.0),
+taken when the processor, identified once by CPUID when the program starts,
+runs it fast; `fastBitDeposit()` tells whether it does. We remark that they
+are microcoded on the processors of AMD (and Hygon) before Zen 3, the family
+19h, with a time that grows with $\nu( m )$, and there, as on the other
+targets and without Highway, each is a loop of $\nu( m )$ iterations over
+the 1 bits of $m$.
 
 --8<-- "generated/FastBitwise-pdep.pseudo.md"
 
@@ -421,9 +425,13 @@ Then `select( x , r )` returns the place of the 1 of rank $r$ of
 $x$ (from 0), i.e., the inverse of the rank $\nu( x \,\&\, ( 2^p - 1 ) )$
 of a place $p$, which the succinct structures of
 [Chapter 22](22-succinct.md#ch-22) need at each query. It is `selectInWord()`
-of [§22.2](22-succinct.md#sec-22-2), which takes one of two ways
-([Algorithm 18.5](18-combinatorial.md#alg-18-5)). With Highway, on a target
-whose compress of 64 bytes is one instruction (AVX-512 VBMI2), the bytes
+of [§22.2](22-succinct.md#sec-22-2), which takes one of three ways
+([Algorithm 18.5](18-combinatorial.md#alg-18-5)). Where `fastBitDeposit()`
+holds (since 0.2.0), the place is $\mathrm{ctz}( \mathrm{pdep}( 2^r , x ) )$,
+three instructions ([Pandey et al. 2017](Z-bibliography.md#ref-pandey2017)),
+since the bit $2^r$ is deposited on the 1 of rank $r$ of $x$. Otherwise, with
+Highway, on a target whose compress of 64 bytes is one instruction (AVX-512
+VBMI2), the bytes
 $0 , \ldots , 63$ are compressed by the mask of the bits of $x$, and the
 byte $r$ of the result, moved to the first lane by a permutation of the
 bytes, is the answer. Elsewhere (and in a constant expression) the
@@ -440,8 +448,9 @@ other targets is typically slower than this method, the test is on the target,
 besides the presence of Highway.
 
 <span id="alg-18-5"></span>**Algorithm 18.5.** Place of the 1 of rank $r$ of a
-word, by the compress of the bytes or by the broadword select
-([Vigna 2008](Z-bibliography.md#ref-vigna2008)).
+word, by the deposit of bits ([Pandey et al.
+2017](Z-bibliography.md#ref-pandey2017)), by the compress of the bytes or by
+the broadword select ([Vigna 2008](Z-bibliography.md#ref-vigna2008)).
 
 --8<-- "generated/FastBitwise-select.pseudo.md"
 
@@ -449,12 +458,16 @@ word, by the compress of the bytes or by the broadword select
 (the contract of `select()`), [Algorithm 18.5](18-combinatorial.md#alg-18-5)
 returns the place of the 1 of rank $r$ of $x$.*
 
-*Proof.* In line 3, the compress keeps, in their order, the bytes $j$ whose
-bit $\beta_j$ of the mask is 1, and packs them in the lowest lanes; since
-the byte $j$ holds $j$, the lanes $0 , \ldots , \nu( x ) - 1$ of $v$ hold the
-places of the 1s of $x$ in increasing order. Hence, for $r < \nu( x )$, the
-byte $r$ of $v$ is the place of the 1 of rank $r$, which line 4 returns.
-Line 5 is correct by [Lemma 22.2](22-succinct.md#lem-22-2). $\square$
+*Proof.* In line 2, $\mathrm{pdep}( 2^r , x )$ puts the bits of $2^r$, in
+order, in the places of the 1s of $x$: its only 1, the bit $r$, goes to the
+place of the 1 of rank $r$, which exists since $r < \nu( x )$, and the
+trailing zeros of the result are that place. In line 4, the compress keeps,
+in their order, the bytes $j$ whose bit $\beta_j$ of the mask is 1, and
+packs them in the lowest lanes; since the byte $j$ holds $j$, the lanes
+$0 , \ldots , \nu( x ) - 1$ of $v$ hold the places of the 1s of $x$ in
+increasing order. Hence, for $r < \nu( x )$, the byte $r$ of $v$ is the place
+of the 1 of rank $r$, which line 5 returns. Line 6 is correct by [Lemma
+22.2](22-succinct.md#lem-22-2). $\square$
 
 Finally, `mortonEncode()` and `mortonDecode()` are `interleave()` and
 `deinterleave()` of [§18.2](18-combinatorial.md#sec-18-2), i.e., the
@@ -1215,6 +1228,7 @@ constexpr bool hasZeroByte( Word x );
 // declarations of <ADS/combinatorial/FastBitwise.h>
 std::uint64_t popcount( const Word * w , std::size_t n );
 std::uint64_t popcountAnd( const Word * a , const Word * b , std::size_t n );
+bool fastBitDeposit( void );
 Word pdep( Word x , Word mask );
 Word pext( Word x , Word mask );
 int select( Word x , int r );
@@ -1298,7 +1312,7 @@ carry-save adders is due to Harley and Seal, and [Muła et al.
 2018](Z-bibliography.md#ref-mula2018) brought it to the vectors of AVX2,
 together with the count of a vector by a shuffle of bytes. The broadword
 select is that of [Vigna 2008](Z-bibliography.md#ref-vigna2008), and the
-select by `pdep`, which ADS does not use, that of [Pandey et al.
+select by `pdep` that of [Pandey et al.
 2017](Z-bibliography.md#ref-pandey2017). The generation of the tuples, the
 permutations, the combinations and the partitions follows the algorithms
 of [Knuth 2011, §7.2.1](Z-bibliography.md#ref-knuth2011), which also has
