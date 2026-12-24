@@ -1232,6 +1232,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `ChainedHashTable`, `CoalescedHashTable` and `BrentHashTable` take the
+  count of `probes()` as a policy, a last parameter: `std::size_t` by
+  default, as before, whose searches write the count and are thus writes for
+  the threads, as `lookup()` with `Chain::MOVE_TO_FRONT`; and `NoCount`,
+  with no count and no `probes()`, which concurrent const lookups need.
+  `NoCount` moves from `graph/Graph.h` to the new header `Count.h` of the
+  set core, and gains a no-op assignment; `HashMultiset`, `ChainedHashSet`
+  and the dynamic programming of `Knapsack.h` use their tables with
+  `NoCount`. Sections 7.4 and 7.5 of the manual say so, the test
+  `engineered.textbook-hash-readers` checks the lookups with `NoCount` under
+  ThreadSanitizer
 - `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
   `HashKey( s )` instead of the public constants, an integer as $g( x \oplus
   a , b )$, so that the families of keys that collide whatever the seed
@@ -2031,14 +2042,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- the const lookups of `ChainedHashTable`, `CoalescedHashTable` and
-  `BrentHashTable` from several threads at once no longer race: the count of
-  `probes()` is a relaxed atomic stored once per search, as in
-  `OpenHashTable`, whose pseudo-random inspection no longer draws its
-  permutation inside a const search; `Chain::MOVE_TO_FRONT` is documented as
-  making `lookup()` a write. Sections 7.4 and 7.5 of the manual say so, the
-  tests `engineered.textbook-hash-readers` and
-  `engineered.open-hash-random-readers` check it under ThreadSanitizer
+- the const lookups of `OpenHashTable` with the pseudo-random inspection
+  from several threads at once no longer race: the permutation is drawn when
+  the table takes a size, not inside a const search. Section 7.5 of the
+  manual says so, the test `engineered.open-hash-random-readers` checks it
+  under ThreadSanitizer
 - arguments that alias the structure: `IndexedDaryHeap::push( id , k )` (and
   `pushOrDecrease()` and the path of the events) with k a key of the heap
   read it after the vector grew; `MinMaxHeap::push( h.min() )` on a sorted

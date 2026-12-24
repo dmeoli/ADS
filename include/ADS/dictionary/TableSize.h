@@ -40,7 +40,6 @@
 #include "ADS/Contract.h"
 
 #include <algorithm>
-#include <atomic>
 #include <concepts>
 #include <cstddef>
 
@@ -98,42 +97,6 @@ concept PlaceHash = requires( const H & h , const K & k , std::size_t m )
 {
  { h.place( k , m ) } -> std::convertible_to< std::size_t >;
  };
-
-namespace detail
-{
-
-/// the count of the places that the last search of a hash table examined,
-/// which its const lookups write too: a relaxed atomic, so that lookups
-/// from several threads at once on a table that no one changes do not race,
-/// as `std` promises for its const members (the count is then that of one
-/// of them); a relaxed store is a plain store on the common processors,
-/// and a search counts in a local and stores once
-class ProbeCount
-{
- public:
- /// none
- ProbeCount( void ) = default;
- /// the count of `o`
- ProbeCount( const ProbeCount & o ) noexcept : f_n( o.get() ) { }
- /// the count of `o`
- ProbeCount & operator=( const ProbeCount & o ) noexcept {
-  set( o.get() );
-  return( *this );
-  }
- /// the count
- [[nodiscard]] std::size_t get( void ) const noexcept {
-  return( f_n.load( std::memory_order_relaxed ) );
-  }
- /// the count set to \f$ n \f$
- void set( std::size_t n ) noexcept {
-  f_n.store( n , std::memory_order_relaxed );
-  }
-
- private:
- std::atomic< std::size_t > f_n{ 0 };  ///< the places
- };
-
-}  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 

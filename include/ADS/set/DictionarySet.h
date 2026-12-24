@@ -192,7 +192,7 @@ class DictionarySet
 /// the set on a hash table with lists of overflow
 template< class T , class H = std::hash< T > >
 using ChainedHashSet =
-  DictionarySet< ChainedHashTable< T , bool , Chain::FRONT , H > >;
+  DictionarySet< ChainedHashTable< T , bool , Chain::FRONT , H , NoCount > >;
 
 /// the set on a hash table with open addressing
 template< class T , class H = std::hash< T > >

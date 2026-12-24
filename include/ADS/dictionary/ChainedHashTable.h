@@ -15,11 +15,13 @@
  * accesses \f$ 1 + \alpha \f$ cells on average and a successful one
  * \f$ 1 + \alpha / 2 \f$; `probes()` gives the cells that the last
  * operation examined, the nil that ends an unsuccessful search included.
- * Several threads may search a table that no one changes at once, as with
- * the const members of `std`, since the count of `probes()` is a relaxed
- * atomic and then gives the cells of one of them (since 0.2.0); but with
- * `Chain::MOVE_TO_FRONT` `lookup()` relinks its list, so that it is a
- * write and needs the table to itself.
+ * The count is a policy, the last parameter: `std::size_t` by default,
+ * which a search writes, so that for the threads a search is a write, as is
+ * `lookup()` with `Chain::MOVE_TO_FRONT`, which relinks its list; with
+ * `NoCount` [see `Count.h`] the table has neither the count nor `probes()`,
+ * and several threads may search a table that no one changes at once, as
+ * with the const members of `std`, unless its lists move to the front
+ * (since 0.2.0).
  * The table may restructure itself (section 7.4), doubling \f$ m \f$ when
  * \f$ \alpha > 2 \f$ and halving it, down to the initial size, when
  * \f$ \alpha < 1 / 2 \f$: the two thresholds are 4 times apart, so that
@@ -70,6 +72,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Count.h"
 #include "ADS/Portable.h"
 #include "ADS/dictionary/TableSize.h"
 #include "ADS/sequence/List.h"
@@ -100,12 +103,16 @@ enum class Chain {
  SORTED          ///< the keys of a list in increasing order
  };
 
-/// a hash table with lists of overflow
+/// a hash table with lists of overflow, which counts the cells of its
+/// searches in a `P`, `std::size_t` or `NoCount` for none
 template< class K , class V , Chain C = Chain::FRONT ,
-	  class H = std::hash< K > >
+	  class H = std::hash< K > , class P = std::size_t >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 class ChainedHashTable
 {
+ static_assert( std::same_as< P , std::size_t > ||
+		std::same_as< P , NoCount > ,
+		"ChainedHashTable: the count is std::size_t or NoCount" );
 
 /*--------------------------------------------------------------------------*/
  public:
@@ -209,8 +216,9 @@ class ChainedHashTable
  [[nodiscard]] std::vector< K > chain( std::size_t i ) const;
 
  /// the cells of the list examined by the last operation, plus one for
- /// the nil that ends an unsuccessful search
- [[nodiscard]] std::size_t probes( void ) const;
+ /// the nil that ends an unsuccessful search; none with `NoCount`
+ [[nodiscard]] std::size_t probes( void ) const
+  requires( ! std::same_as< P , NoCount > );
 
  /// the number of restructurings so far
  [[nodiscard]] std::size_t restructures( void ) const;
@@ -352,17 +360,17 @@ class ChainedHashTable
  /// every pair moved to a table of \f$ m \f$ lists
  void rebuild( std::size_t m );
 
- mutable std::vector< Bucket > f_T;    ///< the lists
- std::size_t f_m;                      ///< their number, kept by itself
- std::size_t f_m0;                     ///< the initial size
- bool f_restructure;                   ///< whether it restructures
- double f_grow = 2;                    ///< the load that doubles it
- double f_shrink = 0.5;                ///< the load that halves it
- H f_h;                                ///< the hash of the keys
- std::size_t f_size = 0;               ///< the number of keys
- mutable detail::ProbeCount f_probes;  ///< see `probes()`
- std::size_t f_rebuilds = 0;           ///< see `restructures()`
- std::size_t f_moved = 0;              ///< see `moved()`
+ mutable std::vector< Bucket > f_T;  ///< the lists
+ std::size_t f_m0;                   ///< the initial size
+ bool f_restructure;                 ///< whether it restructures
+ double f_grow = 2;                  ///< the load that doubles it
+ double f_shrink = 0.5;              ///< the load that halves it
+ H f_h;                              ///< the hash of the keys
+ std::size_t f_size = 0;             ///< the number of keys
+ /// see `probes()`, no storage with `NoCount`
+ ADS_NO_UNIQUE_ADDRESS mutable P f_probes{};
+ std::size_t f_rebuilds = 0;         ///< see `restructures()`
+ std::size_t f_moved = 0;            ///< see `moved()`
 
  };  // end( class ChainedHashTable )
 

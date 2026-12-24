@@ -507,7 +507,7 @@ engineered  pointer-table-options posti di 8 byte e pagine di zeri
 engineered  pointer-table-exact   posti quanti ne servono, crescita di metà
 engineered  pointer-table-clear-hashes clear() dei soli posti degli oggetti
 engineered  open-hash-readers    letture concorrenti di OpenHashTable
-engineered  textbook-hash-readers letture concorrenti delle tabelle a liste e di Knuth
+engineered  textbook-hash-readers letture concorrenti delle tabelle senza conteggio
 engineered  open-hash-random-readers ispezione pseudo-casuale letta da più thread
 engineered  arena                arena a blocchi
 engineered  arena-iterators      iteratori dell'arena dopo nuovi blocchi

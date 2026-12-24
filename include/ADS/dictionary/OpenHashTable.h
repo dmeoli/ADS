@@ -488,9 +488,25 @@ class OpenHashTable
  H f_h;                      ///< the hash of the keys
  std::size_t f_size = 0;     ///< the full places
  std::size_t f_deleted = 0;  ///< the deleted places
- mutable detail::ProbeCount f_probes;  ///< see `probes()`
- std::size_t f_rebuilds = 0;           ///< see `restructures()`
- std::size_t f_moved = 0;              ///< see `moved()`
+ /// the places of the last inspection, which the const lookups write too:
+ /// atomic, so that lookups from several threads at once do not race
+ struct Probes
+ {
+  std::atomic< std::size_t > n{ 0 };  ///< the places
+  /// none
+  Probes( void ) = default;
+  /// a copy of the count of `o`
+  Probes( const Probes & o ) : n( o.n.load( std::memory_order_relaxed ) ) { }
+  /// the count of `o`
+  Probes & operator=( const Probes & o ) {
+   n.store( o.n.load( std::memory_order_relaxed ) ,
+	    std::memory_order_relaxed );
+   return( *this );
+   }
+  };
+ mutable Probes f_probes;     ///< see `probes()`
+ std::size_t f_rebuilds = 0;  ///< see `restructures()`
+ std::size_t f_moved = 0;     ///< see `moved()`
 
  };  // end( class OpenHashTable )
 

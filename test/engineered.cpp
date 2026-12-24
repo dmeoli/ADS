@@ -1043,16 +1043,39 @@ ADS_TEST( "open-hash-readers" )
  CHECK( C.probes() >= 1 );
  }
 
+// the tables of the book count the probes of a search in their last
+// parameter: with the default count a search writes it, so that it has a
+// probes() and is a write for the threads; with NoCount it has neither
+template< class T >
+concept counts_probes = requires( const T & t ) { t.probes(); };
+static_assert( counts_probes< ChainedHashTable< long , long > > );
+static_assert( counts_probes< CoalescedHashTable< long , long > > );
+static_assert( counts_probes< BrentHashTable< long , long > > );
+static_assert( ! counts_probes< ChainedHashTable< long , long , Chain::FRONT ,
+						  std::hash< long > ,
+						  NoCount > > );
+static_assert( ! counts_probes< CoalescedHashTable< long , long ,
+						    std::hash< long > ,
+						    NoCount > > );
+static_assert( ! counts_probes< BrentHashTable< long , long ,
+						std::hash< long > ,
+						NoCount > > );
+static_assert( sizeof( BrentHashTable< long , long , std::hash< long > ,
+				       NoCount > ) <
+	       sizeof( BrentHashTable< long , long > ) );
+
 // the const lookups of the chained tables (FRONT and SORTED) and of the
-// tables of Knuth from 4 threads at once on 1000 keys: they write probes(),
-// a relaxed atomic, which must not race (a test for ThreadSanitizer)
+// tables of Knuth without a count, from 4 threads at once on 1000 keys:
+// they write nothing, so that they must not race (a test for
+// ThreadSanitizer)
 ADS_TEST( "textbook-hash-readers" )
 {
+ using Hash = std::hash< long >;
  const long n = 1000 , rounds = test::scaled< long >( 250 , 10 );
- ChainedHashTable< long , long > A( 64 );
- ChainedHashTable< long , long , Chain::SORTED > B( 64 );
- CoalescedHashTable< long , long > Co( 2000 , 300 );
- BrentHashTable< long , long > Br( 2003 );
+ ChainedHashTable< long , long , Chain::FRONT , Hash , NoCount > A( 64 );
+ ChainedHashTable< long , long , Chain::SORTED , Hash , NoCount > B( 64 );
+ CoalescedHashTable< long , long , Hash , NoCount > Co( 2000 , 300 );
+ BrentHashTable< long , long , Hash , NoCount > Br( 2003 );
  for( long k = 0 ; k < n ; ++k ) {
   A.insert( 2 * k , k );
   B.insert( 2 * k , k );
@@ -1074,7 +1097,7 @@ ADS_TEST( "textbook-hash-readers" )
   for( auto & w : W )
    w.join();
   CHECK( wrong == std::vector< int >( 4 , 0 ) );
-  CHECK( T.lookup( 0 ) && ( T.probes() >= 1 ) );
+  CHECK( T.size() == std::size_t( n ) );
   };
  readers( std::as_const( A ) );
  readers( std::as_const( B ) );

@@ -1175,13 +1175,17 @@ T.remove( "one" );
 Each scan of a list counts the cells it examines, the nil that ends an
 unsuccessful search included, which `probes()` returns for the last
 operation. Its code is the same for the three kinds of lists, but for the
-test that stops a sorted list at the first larger key. The scan counts in a
-local and stores the count once, in a relaxed atomic (since 0.2.0), as the
-`OpenHashTable` below does; hence the lookups of a table that no one changes
-may run from several threads at once, as the const members of `std` may,
-and `probes()` then gives the count of one of them. With `MOVE_TO_FRONT`,
-however, `lookup()` relinks its list, and is thus a write that needs the
-table to itself (`engineered.textbook-hash-readers`).
+test that stops a sorted list at the first larger key. The count is a
+policy, the last parameter of the class (since 0.2.0): `std::size_t` by
+default, which each search writes, so that for the threads a `lookup()` is
+a write, as it is with `MOVE_TO_FRONT`, which relinks its list; and
+`NoCount` of `Count.h`, an empty type whose assignments and increments are
+no operation, with which the table has neither the count nor `probes()`,
+and its lookups write nothing. Hence the lookups of a table with `NoCount`
+that no one changes may run from several threads at once, as the const
+members of `std` may (`engineered.textbook-hash-readers`), unless its lists
+move to the front; the default keeps the cost of the count, a store of a
+word kept in a register by the search, and its single-threaded meaning.
 
 `chain( i )` gives the keys of the list $i$ from its head, `forEach()` visits
 the pairs list after list in $O( m + n )$ time (the foreach of the book), and
@@ -1629,9 +1633,10 @@ of about 14 % of the table the searches are usually nearly as fast as with
 separate lists, with no memory out of the table ([Algorithm
 7.6](07-dictionary.md#alg-7-6), [Figure 7.7](07-dictionary.md#fig-7-7)). Its
 invariant, an audit, is that each key is on the list of its place, and
-`probes()` counts the places of the last `lookup()` or `insert()`, in a
-relaxed atomic as in the tables above (since 0.2.0), so that the lookups of
-a table that no one changes may run from several threads at once.
+`probes()` counts the places of the last `lookup()` or `insert()`, with the
+same policy as `ChainedHashTable` (since 0.2.0): with `NoCount` there is no
+count, and the lookups of a table that no one changes may run from several
+threads at once.
 
 ![Figure 7.7. A `CoalescedHashTable` of $m = 7$ places and a cellar of 2 (the places 7 and 8), after the insertion of `A`, `B`, `C`, `D`, `E` with the places 2, 4, 2, 4, 2, before and after `insert(F)` with the place 6: the place 6, which holds `E`, is used (in violet), so `F` takes the empty place 5 of largest index (in orange) at the end of the list of 6, which is also the tail of the list of 2; the pointer $r$ goes down from 6 to 5.](../figures/dictionary-coalesced.svg){#fig-7-7}
 
