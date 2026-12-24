@@ -1815,6 +1815,8 @@ engineered_succinct  lz77-linear      LZ77 senza finestra in tempo lineare
 engineered_succinct  lz-bicriteria    LZ77 bicriterio, tempo con limite di spazio
 engineered_succinct  stream-vbyte     Stream VByte, controllo a parte
 engineered_succinct  tans-coder       tANS di ordine 0, quattro stati
+engineered_succinct  coder-reciprocals  reciproci di rANS e tANS contro le divisioni
+engineered_succinct  entropy-coders-sweep  codificatori entropici su sorgenti sbilanciate
 engineered_succinct  la-vector        LA-vector, rank e select con le rette appresi
 engineered_succinct  fastlanes        FastLanes, FOR, DELTA e RLE sul layout trasposto
 engineered_succinct  alp              ALP e ALP-RD, double e float bit per bit

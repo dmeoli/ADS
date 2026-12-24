@@ -1859,6 +1859,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `ransCompress()` computes the quotient of a state by a frequency exactly:
+  the reciprocal of 32 bits gave one more for 383 frequencies in [2964,
+  4095] near the top of the states divided, and the encoder then wrote a
+  state in the slot of the previous symbol, which the decoder returned in
+  silence (1946 wrong bytes of 10^6 on a source of two bytes, the first at
+  0.999); those frequencies take the reciprocal rounded down with the
+  numerator plus 1 (Robison 2005), exact on every state, at one addition a
+  symbol. Encodings written by 0.1.0 with those frequencies (a
+  byte of probability above 0.72) may be wrong and decode to other bytes;
+  the others are the same bytes, the format being unchanged, and decode as
+  before. Section 21.5 of the manual gives the bound and its proof, the tests
+  `engineered_succinct.coder-reciprocals` (every frequency of rANS and of
+  tANS against the division) and `engineered_succinct.entropy-coders-sweep`
+  (rANS, tANS, Huffman and the arithmetic code on sources of 2 to 5 symbols
+  at p from 0.5 to 0.9999) check it
 - the visits of `bench/graphs.cpp` start at the least node of the largest
   component, instead of the tail of the first edge, which on the geometric
   graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches
