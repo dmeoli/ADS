@@ -18,12 +18,14 @@ the commands that install its optional backends. The packages of all the
 channels are built from the recipes of `packaging/` in the repository, with
 all the optional backends off, so that they depend on no library; a program
 that wants a backend installs it as in [§D.17](#sec-D-17) and turns it on in
-its own build ([§1.10.4](01-introduction.md#sec-1-10-4)). Note that a
-channel serves ADS only once its recipe has been accepted there, which may
-take some weeks after a release (`packaging/README.md` says how each recipe is
-submitted); in the meanwhile, the package of a channel is built from its
-recipe by the command of that section of `packaging/README.md`, or ADS is
-taken from its sources ([§D.14](#sec-D-14) and [§D.15](#sec-D-15)).
+its own build ([§1.10.4](01-introduction.md#sec-1-10-4)).
+
+Note that a channel serves ADS only once its recipe has been accepted
+there, which may take some weeks after a release (the submission of each
+recipe is described in `packaging/README.md`). In the meanwhile, one can
+build the package of a channel from its recipe, by the command of its
+section of `packaging/README.md`, or take ADS from its sources
+([§D.14](#sec-D-14) and [§D.15](#sec-D-15)).
 
 The commands of the channels, in [§D.1](#sec-D-1) to [§D.15](#sec-D-15), are
 also run by the continuous integration of ADS, each in the job of the
@@ -70,9 +72,9 @@ from the sources ([§1.10.5](01-introduction.md#sec-1-10-5)).
 
 ## D.2 vcpkg {#sec-D-2}
 
-The port is `ads`. In the classic mode of vcpkg, with `VCPKG_ROOT` the folder
-of vcpkg, the library is installed and the project of [§D.1](#sec-D-1) built
-by
+In vcpkg the port is `ads`. In the classic mode of vcpkg, with `VCPKG_ROOT`
+its folder, the library is installed and the project of [§D.1](#sec-D-1)
+built by
 
 <!-- ci: vcpkg -->
 
@@ -89,8 +91,8 @@ project is configured.
 
 ## D.3 conda-forge {#sec-D-3}
 
-The package is `cpp-ads`, since the name `ads` was already taken on
-conda-forge by a client of the NASA Astrophysics Data System. In an
+On conda-forge the package is `cpp-ads`, since the name `ads` was already
+taken there by a client of the NASA Astrophysics Data System. In an
 environment of conda (or of mamba, or of pixi by `pixi add cpp-ads`),
 
 <!-- ci: conda -->
@@ -105,8 +107,8 @@ continuous integration does not run this command yet.
 
 ## D.4 Homebrew {#sec-D-4}
 
-The formula is in the tap `dmeoli/ads`, until ADS is accepted by
-`homebrew-core`, and on macOS and on Linux
+Until ADS is accepted by `homebrew-core`, its formula is in the tap
+`dmeoli/ads`, and on macOS and on Linux
 
 <!-- ci: homebrew -->
 
@@ -118,7 +120,7 @@ installs it in the prefix of Homebrew, where CMake looks by default.
 
 ## D.5 Debian and Ubuntu {#sec-D-5}
 
-The package is `libads-dev`. On Ubuntu, from the PPA of ADS,
+On Ubuntu, the package `libads-dev` comes from the PPA of ADS,
 
 <!-- ci: debian -->
 
@@ -133,7 +135,7 @@ integration does not run this command, which needs Launchpad.
 
 ## D.6 Conan {#sec-D-6}
 
-The recipe is `ads` of Conan Center. A project lists it in its
+A project takes the recipe `ads` of Conan Center by listing it in its
 `conanfile.txt`,
 
 <!-- ci: conan conanfile.txt -->
@@ -147,8 +149,8 @@ CMakeDeps
 CMakeToolchain
 ```
 
-and, since the profile that `conan profile detect` writes usually asks for
-C++17, which the recipe refuses, the installation asks for C++20:
+and, since the profile that `conan profile detect` writes is usually in
+C++17, which the recipe refuses, the installation requires C++20:
 
 <!-- ci: conan -->
 
@@ -163,7 +165,7 @@ cmake --build build
 
 ## D.7 Spack {#sec-D-7}
 
-The package is `ads`, and
+In Spack the package is `ads`, and
 
 <!-- ci: spack -->
 
@@ -193,8 +195,8 @@ not run this command yet.
 
 ## D.9 Arch Linux (AUR) {#sec-D-9}
 
-The package is `ads` of the AUR, which an AUR helper installs (e.g., `yay -S
-ads`), or else
+On Arch Linux, an AUR helper installs the package `ads` of the AUR (e.g.,
+`yay -S ads`), or else
 
 <!-- ci: aur -->
 
@@ -209,7 +211,7 @@ and installs it.
 
 ## D.10 MSYS2 {#sec-D-10}
 
-The package is `ads` with the prefix of the environment (e.g.,
+In MSYS2 the package is `ads` with the prefix of the environment (e.g.,
 `mingw-w64-ucrt-x86_64-ads` for UCRT64), and in the shell of that environment
 
 <!-- ci: msys2 -->
@@ -222,8 +224,8 @@ installs it where the CMake of the same environment finds it.
 
 ## D.11 xmake {#sec-D-11}
 
-The package is `ads` of xmake-repo, which the `xmake.lua` of a project
-requires:
+In xmake, the `xmake.lua` of a project requires the package `ads` of
+xmake-repo:
 
 <!-- ci: xmake xmake.lua -->
 
@@ -252,8 +254,8 @@ question of the installation), and runs the program.
 
 ## D.12 Bazel {#sec-D-12}
 
-The module is `ads` of the Bazel Central Registry. The `MODULE.bazel` of a
-project depends on it,
+With Bazel, the `MODULE.bazel` of a project depends on the module `ads` of
+the Bazel Central Registry,
 
 <!-- ci: bazel MODULE.bazel -->
 
@@ -288,7 +290,7 @@ which `bazel build //:prog` builds.
 
 ## D.13 Meson {#sec-D-13}
 
-The wrap is `ads` of WrapDB, which `meson wrap install ads` puts in the
+With Meson, `meson wrap install ads` puts the wrap `ads` of WrapDB in the
 folder `subprojects` of a project, whose `meson.build` then takes it as a
 dependency:
 

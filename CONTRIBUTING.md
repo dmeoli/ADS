@@ -29,10 +29,10 @@ repository](https://github.com/dmeoli/ADS/issues).
 `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/):
 each change that a user of the library can see adds an entry under `##
 [Unreleased]`, in `### Added`, `### Changed`, `### Removed` or `### Fixed`,
-which names the header, the classes or functions and the tests, and says
-what the library does after the change. A commit that changes nothing of
-the library (the manual alone, the workflows, a benchmark) has no entry,
-and its subject ends with `[skip changelog]`.
+which names the header, the classes or functions and the tests, and describes
+the library as it is after the change. A commit that changes nothing of the
+library (the manual alone, the workflows, a benchmark) has no entry, and its
+subject ends with `[skip changelog]`.
 
 ## The versions
 
