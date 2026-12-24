@@ -1205,6 +1205,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does not throw when the vector has room for it and the moves and the order
   of the items do not throw
 
+- `missed( id )` and `missedStatic( i )` of the subjects, whether an
+  observer threw while the others were told and was not told `Rebuilt`
+  since (the structure has no `Rebuilt`, or the observer does not hear it),
+  with `clearMissed()`, and `slotCapacity()`, the slots of the dynamic
+  observers; section 1.13 of the manual describes them, the tests
+  `engineered_modification.mod-faults` and `mod-slot-reuse` check them
 ### Changed
 
 - `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
@@ -1932,6 +1938,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parameters, defaults and behaviours added or changed after the release
   0.1.0, where it introduces them
 
+- the destructors of `Batch`, `Quiet` and `Channel` throw nothing: an
+  exception of an observer at the close goes on from `close()` (`end()` of
+  a mute), and the destructor drops it after the observers have been told,
+  so that a batch and a mute that unwind together no longer call
+  `std::terminate`; the number of a detached dynamic observer is given to
+  the next one attached. Section 1.13 of the manual says so
 ### Deprecated
 
 - the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of
@@ -2285,6 +2297,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   relinked the nodes of the other heap, and the destructors freed one of
   them twice
 
+- an observer that throws at an event with no undo, or at the close of a
+  batch, no longer keeps the observers after it from hearing: they are told
+  all the same, the one that threw gets `Rebuilt` (or is marked as missed),
+  and the first exception goes on; an observer whose inverse throws, after
+  a failed `tell( e , undo )`, gets `Rebuilt` once the structure is undone,
+  instead of staying half updated with nobody told. The test of the case
+  attaches the thrower first
+- an event of a structure with dynamic observers costs the observers
+  attached, instead of every observer ever attached: the detached ones left
+  empty slots that each event visited, and the array of the slots grew
+  without bound; after 1000 observers attached and detached, an event of
+  `ObservableArray` with one observer costs 106 instructions instead of
+  15102 (102 with none detached before)
 ## [0.1.0] - 2026-11-18
 
 ### Added

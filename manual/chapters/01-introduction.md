@@ -2602,7 +2602,15 @@ references to the observers, which are called directly in the order of the
 arguments. `Dynamic<>` holds the observers attached at run time by `attach()`,
 each kept as a pointer together with the pointers to the functions that
 restore its type, while `Both< Static< O... > , Dynamic<> >` combines the two
-and calls the static ones first. Before a mutator builds the event, or reads
+and calls the static ones first. The number that `attach()` gives a dynamic
+observer is given again, after its `detach()` (or its `Keep::Detach`), to the
+next observer attached, and the subject tells the observers attached in the
+order of their attachment, through a list of their numbers (since 0.2.0;
+before, a detached observer left an empty slot that every later event
+visited). Hence, the slots are at most the observers attached at once, and an
+event costs the observers attached when it is told, however many came and
+went before (one per query or per node of a search, say). Before a mutator
+builds the event, or reads
 the old state that only the event needs, it tests `listened< E >`, a constant
 of the subject, and then `wants< E >()`, i.e., whether someone wants $E$ now
 and no mute is open, and it sends the event by `tell( e )` (since 0.2.0). The
@@ -2923,12 +2931,31 @@ made, and an erasure before it. If an `on()` throws, `tell( e , undo )` sends
 `inverse( e )` to the observers already informed, in the reverse order, then
 calls the undo of the structure and lets the exception go on. This is the
 strong guarantee of [Abrahams 2000](Z-bibliography.md#ref-abrahams2000),
-provided that the undo does not throw. `prepare()` gives the same guarantee
+provided that the undo does not throw; an observer whose `on()` of the
+inverse throws is marked as missed, and it gets `Rebuilt` once the structure
+is undone. `prepare()` gives the same guarantee
 with no undo, since it refuses (by `Refused`) before anything changes, as the
 indices of Boost.MultiIndex do. A batch sends its events only at its close;
 hence, a batch left by an exception is discarded. The structure then goes back
 to its checkpoint if it has `checkpoint()` and `rollback()` (also called by
-`Batch::rollback()`), and otherwise the observers get `Rebuilt`. Furthermore,
+`Batch::rollback()`), and otherwise the observers get `Rebuilt`. An event told
+by `tell( e )`, with no undo, and the net events of a batch at its close have
+no such guarantee, since the change is made; there, an observer that throws
+does not keep the others from hearing (since 0.2.0; before, the observers
+after it were told nothing, and nobody knew). The subject tells the next
+observers all the same, then sends `Rebuilt` to each observer that threw, if
+the structure has it, and lets the first exception go on; an observer that
+does not hear `Rebuilt`, or that throws at it too, is marked as missed
+(`missed( id )` of the subject for a dynamic observer, `missedStatic( i )`
+for the static one $i$), is not audited, and is up to its client, which can
+compare the versions (cf. (iii) below) and clear the mark by `clearMissed()`.
+Hence, the guarantees of a batch do not depend on the order in which the
+observers were attached. The destructors of `Batch`, `Quiet` and `Channel`
+throw nothing (since 0.2.0), so that a batch and a mute that unwind together
+do not end the program by `std::terminate`; an exception of an observer at
+the close goes on from `close()` (or `end()` of a mute), which a client calls
+when it wants to see it, and it is dropped by the destructor, after the
+observers have been told as above. Furthermore,
 `UndoLog< L >` records the events, which carry the old states, and brings any
 structure with `apply()` back to one of its checkpoints by the inverses in the
 reverse order, in one batch (a hole in the log at an event with no inverse,
@@ -3007,7 +3034,8 @@ If the scope of the channel exits by an exception, each batch is abandoned
 as a batch is: the structure goes back to its checkpoint if it can, and its
 observers get `Rebuilt` otherwise (within one group). If an observer throws
 while a batch sends its events, the batches not yet closed are abandoned in
-the same way, the group hooks begun are ended, and the exception goes on;
+the same way, the group hooks begun are ended, and the exception goes on
+from `close()` of the channel (its destructor drops it, as that of a batch);
 hence, the strong guarantee holds for the structures that can go back to a
 checkpoint, as it does for a single batch. The test
 `engineered_modification.mod-channel` checks each of these cases, and the

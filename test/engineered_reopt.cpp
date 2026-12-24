@@ -671,7 +671,8 @@ ADS_TEST( "reopt-undo-batch" )
   CHECK( sp.distance( x ) == R.d[ x ] );
  CHECK( sf.weight() == total( kruskal( g ) ) );
  CHECK( mf.value() == freshFlow( g , 0 , 1 ) );
- // a kind that nobody listens to is not collected: no rollback
+ // a kind that nobody listens to is kept in the trail all the same: the
+ // rollback undoes it
  {
   LG h( 3 , false );
   Recorder r;
@@ -684,7 +685,7 @@ ADS_TEST( "reopt-undo-batch" )
    }
   catch( const std::runtime_error & ) {
    }
-  CHECK( h.hasEdge( 0 , 1 ) && r.batches.empty() );
+  CHECK( ! h.hasEdge( 0 , 1 ) && r.batches.empty() );
   }
  }
 

@@ -1007,7 +1007,8 @@ ADS_TEST( "mod-tree-throw" )
   CHECK( leaf.seen == Lines( { "tick 0>3" , "tick 3>0" } ) );
   }
  // at the close of a batch of the root: the change stays (a batch sends
- // after the changes), the exception goes on, and the root is closed
+ // after the changes), the exception goes on from close(), and the root
+ // is closed
  {
   Thrower t;
   Holder< Static< Thrower > > h( std::tuple<>() , t );
@@ -1016,6 +1017,7 @@ ADS_TEST( "mod-tree-throw" )
    auto b = batch( h.counter() );
    h.counter().set( 4 );
    h.counter().set( 5 );
+   b.close();
    }
   catch( const std::runtime_error & ) {
    thrown = true;
