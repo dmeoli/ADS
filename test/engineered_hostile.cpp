@@ -541,7 +541,11 @@ ADS_TEST( "hostile-lz-bicriteria" )
 
 // FSST: the hostile variants of the serialized table and of the codes of
 // a table; the table { 1 , 12 , 'a' } of D128, a symbol of 12 bytes, and
-// a final escape, rejected
+// a final escape, rejected; tables of n symbols of 1 byte, the bytes 0 to
+// n - 1, for n on both sides of 128, where the test of 4 codes at a time
+// changes its form: each byte c at each place of the first two runs of 4
+// codes of 0, decoded as itself below n, as the escape of the byte after
+// it at 255, and rejected in between
 ADS_TEST( "hostile-fsst" )
 {
  std::vector< std::string > S;
@@ -561,6 +565,28 @@ ADS_TEST( "hostile-fsst" )
  CHECK( rejects( [ & ] { return( FSSTTable::deserialize( bad ) ); } ) );
  const std::vector< std::uint8_t > esc = { 0xFF };
  CHECK( rejects( [ & ] { return( T.decode( esc ) ); } ) );
+ for( const unsigned n : { 1u , 2u , 100u , 127u , 128u , 129u , 200u ,
+			   254u , 255u } ) {
+  std::vector< std::uint8_t > t( 1 + n , 1 );
+  t[ 0 ] = std::uint8_t( n );
+  for( unsigned c = 0 ; c < n ; ++c )
+   t.push_back( std::uint8_t( c ) );
+  const FSSTTable U = FSSTTable::deserialize( t );
+  for( unsigned c = 0 ; c < 256 ; ++c )
+   for( std::size_t i = 0 ; i < 8 ; ++i ) {
+    std::vector< std::uint8_t > y( 12 , 0 );
+    y[ i ] = std::uint8_t( c );
+    if( c < n ) {
+     std::string s( 12 , '\0' );
+     s[ i ] = char( c );
+     CHECK( U.decode( y ) == s );
+     }
+    else if( c == FSSTTable::ESCAPE )
+     CHECK( U.decode( y ) == std::string( 11 , '\0' ) );
+    else
+     CHECK( rejects( [ & ] { return( U.decode( y ) ); } ) );
+    }
+  }
  }
 
 // PPM, of n bytes given by the caller: the hostile variants; the code of

@@ -1187,9 +1187,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dividing by 0 or looping for ever, where the checks were preconditions
   compiled out by `NDEBUG`. The checks cost the header, plus at most a
   comparison per symbol where a symbol indexes a table or a buffer, or per
-  round of the states of rANS and tANS; the formats are unchanged. Section
-  1.7.1, Table 21.9 and appendix B (the instructions per symbol before and
-  after) of the manual say so
+  round of the states of rANS or run of rounds of tANS, and per 4 codes of
+  FSST, which on valid codes add at most about 2% of the instructions per
+  symbol decoded, but for the two comparisons per phrase of the bicriteria
+  LZ; `binaryUnpack()`, `patchedUnpack()` and `fastLanesDecode()` that
+  return a vector no longer zero it before they write it. The formats are
+  unchanged. Section 1.7.1 and Table 21.9 of the manual say so
 
 - `FrontCodedDictionary::bytes()` gives the bytes that the dictionary
   holds, the characters and the shared prefixes, the places of the rests and
