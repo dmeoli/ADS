@@ -19,12 +19,21 @@
 # theme shows on its light and on its dark scheme, after an empty span that   #
 # carries its id, so that a link to it scrolls there on both schemes;         #
 # x-dark.svg is written by svg-dark.py, from x.svg, before the site is built. #
+# And (iv) the name of a class, a struct or a concept of ADS written as code, #
+# e.g., `ArrayStack` or `ADS::ArrayStack`, becomes a link to its page on the  #
+# Doxygen site, read from the index of the XML of Doxygen that docs/build.sh  #
+# writes into build-docs/xml (no link when that index is missing); a class    #
+# nested in another one has no page of its own, and is not linked. `python3   #
+# hooks.py --names` prints the names of code of the chapters that are neither #
+# of ADS nor in EXTERNAL, and docs/linkcheck.py fails on them, so that a      #
+# class renamed in the headers and not in the manual stops the build.         #
 # --------------------------------------------------------------------------- #
 
 import os
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 REPO = 'https://github.com/dmeoli/ADS'  # the repository
 BRANCH = 'main'                         # the branch published
@@ -35,6 +44,37 @@ SPAN = re.compile(r'(?<![\[`])`([A-Za-z0-9_.][A-Za-z0-9_./-]*)`(?![`\]])')
 FILE = re.compile(r'\.(h|tpp|cpp|cppm|py|sh|tex|dox|md|txt|tsv|yml|lua|'
                   r'cmake|bazel|nix)$')
 PREFIXES = ('', 'include/', 'include/ADS/', 'manual/')
+DOXYGEN = 'https://dmeoli.github.io/ADS/doxygen/'  # the Doxygen site
+XML = os.path.join(ROOT, 'build-docs', 'xml', 'index.xml')
+NAMESPACE = 'ADS::'
+# a name of the code that may be that of a class: one capital, then at least
+# a second word with its capital, e.g., ArrayStack, not List nor INF
+CAMEL = re.compile(r'^(ADS::)?[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+$')
+API = re.compile(r'(?<![\[`])`((?:ADS::)?[A-Za-z_][A-Za-z0-9_]*)`(?![`\]])')
+
+# the names of the code that the chapters write and that are not of the C++
+# reference of ADS: those of other libraries (LEMON, Boost, the bridges of
+# appendix C), of Morin's book, of the tests and the benchmarks, of the
+# package of Python, and the parameters of the templates
+EXTERNAL = {
+    'AdjacencyLists', 'AdjacencyMatrix', 'ArcIndexMap', 'ArrayDeque',
+    'BinHeap', 'BinaryHeap', 'BinarySearchTree1', 'BinaryTrie1', 'BitRuns',
+    'BoostMPI', 'BottomUp', 'CapacityScaling', 'ConcurrentSkipList',
+    'ContractViolation', 'CostScaling', 'CycleCanceling', 'DancingLinks',
+    'FastArrayStack', 'FastBitwise', 'FibHeap', 'FromBGL', 'GraphBLAS',
+    'GraphNotify', 'IndexError', 'IsNumberPair', 'KaHIP',
+    'LinearHashTable', 'ListDigraph', 'ListWeightMap', 'MaskIterator',
+    'MaxMatching', 'MaxWeightedMatching', 'MeldableHeap1',
+    'MinCostAssignment', 'MontgomeryForm', 'MultiwayMerge', 'NetworKit',
+    'NetworkSimplex', 'NoSubject', 'OffBits', 'OrderKeyed', 'OutArcIt',
+    'PageHeap', 'ParallelFor', 'QuotientTable', 'RangePolicy',
+    'ReadWriteMap', 'RecSplitSequence', 'RecSplitTables', 'RedBlackTree1',
+    'ReferenceMap', 'RelayOff', 'RowWeightMap', 'ScapegoatTree1',
+    'ScratchRoom', 'SetDistMap', 'SetHeap', 'SetPredMap', 'SkiplistList',
+    'SkiplistSSet', 'SmartGraph', 'StdPar', 'StorageIndex', 'StoredSizes',
+    'TieredFlatMap', 'TrieIterator', 'TrieTables',
+    'UniformRandomBitGenerator', 'UpdatableQueue', 'ValueError',
+}
 
 # the names that more paths end with and that the area of the chapter does
 # not settle: (chapter, name) -> path
@@ -145,6 +185,73 @@ def link_sources(line, chapter):
     return SPAN.sub(repl, line)
 
 
+_api = None
+
+
+def api():
+    """the names of ADS in the index of the XML of Doxygen, each with the
+    URL of its page if it is that of a class, a struct or a concept of the
+    namespace ADS itself, and None for the others (members, nested classes,
+    which have no page of their own, and files); an empty map when Doxygen
+    has not run"""
+    global _api
+    if _api is None:
+        _api = {}
+        if not os.path.exists(XML):
+            return _api
+        pages = {}
+        for c in ET.parse(XML).getroot().findall('compound'):
+            name = c.find('name').text
+            _api.setdefault(name.split('::')[-1], None)
+            for m in c.findall('member'):
+                _api.setdefault(m.find('name').text, None)
+            if c.get('kind') not in ('class', 'struct', 'union', 'concept') \
+               or not name.startswith(NAMESPACE) or '<' in name or \
+               name.count('::') != 1:
+                continue
+            pages.setdefault(name.split('::')[-1], set()).add(
+                (name, c.get('refid')))
+        for short, where in pages.items():
+            if len(where) == 1:
+                name, refid = next(iter(where))
+                _api[short] = _api[name] = DOXYGEN + refid + '.html'
+    return _api
+
+
+def api_url(name):
+    """the page of the Doxygen site of the class written as code, or None"""
+    return api().get(name)
+
+
+def link_api(line):
+    def repl(m):
+        url = api_url(m.group(1))
+        return f'[`{m.group(1)}`]({url})' if url else m.group(0)
+    return API.sub(repl, line)
+
+
+def unknown_names():
+    """( chapter , name ) of each name of a class written as code in the
+    chapters that is neither a name of ADS nor in EXTERNAL"""
+    names = api()
+    out = []
+    for md in sorted(os.listdir(CHAPTERS)):
+        if not md.endswith('.md'):
+            continue
+        chapter = os.path.splitext(md)[0]
+        text = open(os.path.join(CHAPTERS, md), encoding='utf-8').read()
+        for line, free in lines_out_of_code(text):
+            if not free:
+                continue
+            for m in API.finditer(line):
+                n = m.group(1)
+                short = n[len(NAMESPACE):] if n.startswith(NAMESPACE) else n
+                if CAMEL.match(n) and short not in names and \
+                   short not in EXTERNAL and (chapter, n) not in out:
+                    out.append((chapter, n))
+    return out
+
+
 def lines_out_of_code(markdown):
     """the lines of a page with, for each, whether it is out of the fenced
     blocks and of the displays"""
@@ -196,7 +303,7 @@ def on_page_markdown(markdown, page=None, **kwargs):
                 out.append(ind)
             disp = not disp
             continue
-        out.append(link_sources(line, chapter) if free else line)
+        out.append(link_api(link_sources(line, chapter)) if free else line)
     return '\n'.join(out)
 
 
@@ -221,7 +328,15 @@ def tsv():
                 if path and m.group(1) not in seen:
                     seen.add(m.group(1))
                     print(f'{chapter}\t{m.group(1)}\t{source_url(path)}')
+            for m in API.finditer(line):
+                url = api_url(m.group(1))
+                if url and m.group(1) not in seen:
+                    seen.add(m.group(1))
+                    print(f'{chapter}\t{m.group(1)}\t{url}')
 
 
 if __name__ == '__main__' and sys.argv[1:] == ['--tsv']:
     tsv()
+elif __name__ == '__main__' and sys.argv[1:] == ['--names']:
+    for chapter, name in unknown_names():
+        print(f'{chapter}\t{name}')

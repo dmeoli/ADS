@@ -16,7 +16,16 @@
 # site, the groups of its Topics and the input filters that put each header   #
 # in its group; a second run with them writes the HTML and the XML that       #
 # Breathe reads. It prints the warnings of the three steps, and fails if one  #
-# of them gives a warning.                                                    #
+# of them gives a warning, or if a link between the theory pages, the         #
+# headers, the manual and the Doxygen site is broken [see docs/linkcheck.py]. #
+#                                                                             #
+#   bash docs/build.sh --xml     only the first run of Doxygen, whose XML     #
+#                                gives the links of the manual to the classes #
+#                                [see manual/build/hooks.py]                  #
+#   bash docs/build.sh --links   only the links of the site published, once   #
+#                                the manual is in build-docs/html/manual with #
+#                                its versions and the pages of its old        #
+#                                addresses [see docs/redirects.py]            #
 ###############################################################################
 
 set -eu -o pipefail
@@ -25,6 +34,11 @@ DOXYGEN=${DOXYGEN:-doxygen}
 SPHINX=${SPHINX:-sphinx-build}
 
 cd "$( dirname "$0" )/.."
+
+if [ "${1:-}" = --links ]; then
+ python3 docs/linkcheck.py --site build-docs/html
+ exit
+fi
 
 # no comment ends a line with a backslash: in a comment // it joins the
 # next line to the comment (g++ -Wcomment), and the rows of a pseudocode
@@ -44,6 +58,9 @@ mkdir -p build-docs
   echo "INPUT = include/ADS docs/theory"
   echo "USE_MDFILE_AS_MAINPAGE =" ) |
     "$DOXYGEN" - 2> build-docs/doxygen1.log
+if [ "${1:-}" = --xml ]; then
+ exit
+fi
 python3 docs/pages.py
 cat docs/Doxyfile build-docs/pass2.cfg |
     "$DOXYGEN" - 2> build-docs/doxygen2.log
@@ -82,6 +99,8 @@ for log in build-docs/doxygen1.log build-docs/doxygen2.log \
  n=$(( n + k ))
 done
 test "$n" = 0
+
+python3 docs/linkcheck.py --doxygen build-docs/html/doxygen
 
 ###############################################################################
 #                              End of build.sh                                #
