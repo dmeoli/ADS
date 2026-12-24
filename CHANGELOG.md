@@ -1944,6 +1944,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so that a batch and a mute that unwind together no longer call
   `std::terminate`; the number of a detached dynamic observer is given to
   the next one attached. Section 1.13 of the manual says so
+- a change that an observer makes from its `on()`, inside a delivery, is
+  collected as in a batch and sent, coalesced, right after the delivery,
+  instead of at once: every observer hears it after the event that caused
+  it, the order of a queued design, while an event told outside any
+  delivery takes the synchronous path as before; the events of `now()` are
+  still told at once. Section 1.13 of the manual states the rule, the test
+  `engineered_modification.mod-reentrant` checks it
 ### Deprecated
 
 - the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of
@@ -2310,6 +2317,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without bound; after 1000 observers attached and detached, an event of
   `ObservableArray` with one observer costs 106 instructions instead of
   15102 (102 with none detached before)
+- a delivery inside a delivery (a change made by an observer, or `now()`)
+  no longer clears the mark of the subject that a delivery is running, so
+  that `attach()` stays refused until the outermost delivery ends: with
+  the mark cleared, an `attach()` from an observer moved the slots under the
+  outer delivery, which wrote into the freed memory (with the contracts off
+  it did so with no nested change); the slots are now read again after each
+  call of an observer, and an observer that leaves inside a nested delivery
+  keeps its slot until the outermost one ends, instead of compacting the
+  list of the observers under it, which skipped the observer after it or
+  told it twice. Before, the observer after one that changed the structure
+  heard the change before the event that caused it
 ## [0.1.0] - 2026-11-18
 
 ### Added

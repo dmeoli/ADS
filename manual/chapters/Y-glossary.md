@@ -637,6 +637,11 @@ comparisons ([§6.1](06-search.md#sec-6-1)).
 **Degree property.** The property of a 2-4 tree that each internal node has
 2, 3 or 4 children ([§8.10.1](08-tree.md#sec-8-10-1)).
 
+**Delivery.** The calls by which a subject tells an event, or the net
+events of a batch, to its observers; a change that an observer makes during
+one is collected and told after it (since 0.2.0)
+([§1.13](01-introduction.md#sec-1-13)).
+
 **Delta-stepping.** The parallel shortest paths that relax at each step the
 active nodes whose distance lies in the current bucket of width $\Delta$
 ([§25.12](25-parallel.md#sec-25-12)).
