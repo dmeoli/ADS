@@ -160,7 +160,8 @@ class BasicFMIndex
  ///     \mathit{SA}[ i ];\ \mathit{row}[ \mathit{SA}[ i ] / \mu ] \gets i
  /// \end{array}}
  /// \f]
- /// \pre `b > 0`, `mu > 0`, \f$ |s| \f$ at most the largest `Count`
+ /// \pre `b > 0`, `mu > 0`
+ /// \throw std::length_error if \f$ |s| \f$ is above the largest `Count`
  explicit BasicFMIndex( std::string_view s , std::size_t b = 64 ,
 			std::size_t mu = 32 );
 

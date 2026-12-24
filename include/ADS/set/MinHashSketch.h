@@ -103,7 +103,8 @@ class MinHashSketch
 
  /// the sketch of the empty set, \f$ K \f$ bins, its densification from
  /// the seed
- /// \pre \f$ 1 \le K \le 2^{32} \f$
+ /// \pre \f$ K \ge 1 \f$
+ /// \throw std::length_error if \f$ K > 2^{32} \f$
  ///
  /// The hash is by default `fixed()` [see `FastHash`], the same in every
  /// process, since two sketches merge only under the same hash.

@@ -487,7 +487,8 @@ class AliasTable
  /// \end{array}}
  /// \f]
  /// \pre \f$ w \f$ not empty, its items finite and \f$ \ge 0 \f$ with a
- ///      positive sum, and at most \f$ 2^{32} - 1 \f$ of them
+ ///      positive sum
+ /// \throw std::length_error if it has more than \f$ 2^{32} - 1 \f$ items
  explicit AliasTable( const std::vector< double > & w );
 
  /// the number \f$ n \f$ of the items

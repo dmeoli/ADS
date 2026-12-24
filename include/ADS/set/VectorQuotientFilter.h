@@ -162,7 +162,7 @@ class VectorQuotientFilter
 
  /// the empty filter for \f$ n \f$ keys, at the load 0.9 (0.85 for
  /// \f$ f = 16 \f$) when they are in, at least one block
- /// \pre \f$ n < 2^{31} \f$
+ /// \throw std::length_error if \f$ n \ge 2^{31} \f$
  explicit VectorQuotientFilter( std::size_t n , H h = H() );
 
  /// \f$ x \f$ into the filter by `insertHash()` of its hash, false (and

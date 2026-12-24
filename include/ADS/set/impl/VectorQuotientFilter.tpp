@@ -24,7 +24,8 @@ template< class T , class F , class H >
 VectorQuotientFilter< T , F , H >::VectorQuotientFilter( std::size_t n , H h )
     : f_h( h )
 {
- ADS_PRE( n < ( std::size_t( 1 ) << 31 ) );
+ checkLimit( n , ( std::uint64_t( 1 ) << 31 ) - 1 ,
+	     "VectorQuotientFilter: 2^31 keys or more" );
  const auto nb = std::max< std::size_t >(
    1 , std::size_t( std::ceil( double( n ) / ( kLoad * kSlots ) ) ) );
  Block E;

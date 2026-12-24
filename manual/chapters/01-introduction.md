@@ -1128,6 +1128,25 @@ $t(
 n ) = O( 1 )$ and $g( n ) = \Theta( n )$, summed over the $k$ operations.
 $\square$
 
+A limit of a width is not a contract either (since 0.2.0). Several
+structures store their sizes in fewer bits than those of `std::size_t` (the
+positions of a text in 32 bits, the vertices of a graph in an `int`, the
+quotient and the fingerprint of a filter in the 64 bits of a hash), so that
+an input beyond that width would wrap without notice, and no caller can be
+asked to know each of these widths; the constructors thus check them at
+every level, as `std::vector::reserve` checks `max_size()`, and throw
+`std::length_error`, whose message names the structure and the limit. The
+helpers of `Contract.h` are `ADS_REQUIRE_LIMIT( c , what )`,
+`checkLimit( n , m , what )`, for a size $n$ at most $m$, and
+`narrow< U >( n , what )`, the conversion of $n$ to the narrower integer
+type `U` that throws instead of wrapping; each is a comparison done once
+per build, so that the bounds of
+[Lemma 1.10](01-introduction.md#lem-1-10) hold at the level 0 too. The
+tests meet the limits on a few items by lowering `detail::limitCap`, a cap
+of the sizes that `checkLimit()` and `narrow()` also apply. A condition on
+an argument of a single operation (an index, a probability, a number of
+bits asked for) stays a precondition.
+
 The level 3 is thus meant for the tests, which are all compiled at it (both
 the CMake files and the makefile define `ADS_CONTRACTS=3` for them, unless
 `ADS_TEST_CONTRACTS` (since 0.2.0) gives a lower level, at which the tests

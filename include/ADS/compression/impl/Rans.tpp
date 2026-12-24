@@ -105,6 +105,7 @@ scaleFrequencies( const std::array< std::uint64_t , 256 > & f , int b )
   total += x;
   used += x > 0;
   }
+ ADS_PRE( ( b >= 1 ) && ( b <= 31 ) );  // M in a frequency of 32 bits
  const std::uint64_t M = std::uint64_t( 1 ) << b;
  ADS_PRE( ( total > 0 ) && ( used <= M ) );
  std::array< std::uint32_t , 256 > g{};

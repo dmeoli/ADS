@@ -398,7 +398,7 @@ ADS_TEST( "other-dictionaries" )
  CHECK_THROWS( ( void )CW( 7 ) , contract_violation );
  CHECK_THROWS( DotProductHash( 1 , 2 ) , contract_violation );
  CHECK_THROWS( DotProductHash( ( std::uint64_t( 1 ) << 32 ) + 1 , 2 ) ,
-	       contract_violation );
+	       std::length_error );
  CHECK_THROWS( DotProductHash( 5 , 0 ) , contract_violation );
  CHECK_THROWS( DotProductHash( 5 , std::vector< std::uint64_t >{} ) ,
 	       contract_violation );

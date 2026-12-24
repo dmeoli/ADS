@@ -244,7 +244,7 @@ suffixArraySorting( std::string_view T );
 /// 10 & \quad \textbf{return}\ \mathit{SA}
 /// \end{array}}
 /// \f]
-/// \pre \f$ |T| < 2^{32} \f$
+/// \throw std::length_error if \f$ |T| \ge 2^{32} \f$
 /// \post a suffix array of \f$ T \f$ (an audit)
 [[nodiscard]] inline std::vector< std::size_t >
 suffixArrayDoubling( const Symbols & T );
@@ -257,7 +257,7 @@ suffixArrayDoubling( const Symbols & T );
 ///     \mathrm{toSymbols}( T ) )
 /// \end{array}}
 /// \f]
-/// \pre \f$ |T| < 2^{32} \f$
+/// \throw std::length_error if \f$ |T| \ge 2^{32} \f$
 [[nodiscard]] inline std::vector< std::size_t >
 suffixArrayDoubling( std::string_view T );
 

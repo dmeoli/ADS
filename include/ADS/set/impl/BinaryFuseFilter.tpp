@@ -27,7 +27,8 @@ BinaryFuseFilter< T , F ,
 					       std::uint64_t seed , H h )
     : f_seed( seed ) , f_h( h )
 {
- ADS_PRE( keys.size() < ( std::size_t( 1 ) << 31 ) );
+ checkLimit( keys.size() , ( std::uint64_t( 1 ) << 31 ) - 1 ,
+	     "BinaryFuseFilter: 2^31 keys or more" );
  std::vector< std::uint64_t > B;
  B.reserve( keys.size() );
  for( const T & k : keys )

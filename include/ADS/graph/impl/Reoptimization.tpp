@@ -587,10 +587,13 @@ template< Graph G , ReoptPolicy P >
 bool SpanningForestObserver< G , P >::replacement( int u , int v ,
 						  std::uint64_t & best )
 {
- if( ( ++f_stamp == 0 ) || ( 2 * f_stamp < 0 ) ) {  // the stamps wrapped
+ // the marks 2 s and 2 s + 1 of the next stamp s fit an int: the test
+ // before the increment, since an overflow is undefined
+ if( f_stamp >= std::numeric_limits< int >::max() / 2 - 1 ) {
   std::fill( f_mark.begin() , f_mark.end() , 0 );
-  f_stamp = 1;
+  f_stamp = 0;
   }
+ ++f_stamp;
  const int su = 2 * f_stamp , sv = su + 1;
  // the visits of the two sides, one node of each in turn, in the vectors
  // that the observer keeps with their room from one call to the next

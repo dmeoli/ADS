@@ -22,7 +22,8 @@ HuffmanFMIndex< RS >::HuffmanFMIndex( std::string_view s , std::size_t mu )
     : f_n( s.size() ) , f_mu( mu )
 {
  ADS_PRE( mu > 0 );
- ADS_PRE( std::uint64_t( s.size() ) < ( std::uint64_t( 1 ) << 32 ) );
+ checkLimit( s.size() , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "HuffmanFMIndex: a text of 2^32 bytes or more" );
  const detail::SentinelSuffixArray sa( s );
  const std::size_t rows = f_n + 1;
  f_w = std::max( 1 , int( std::bit_width( rows ) ) );

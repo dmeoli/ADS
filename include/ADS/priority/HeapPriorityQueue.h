@@ -101,7 +101,8 @@ class HeapPriorityQueue
  using Handle = PriorityItem *;  ///< what `insert()` gives
 
  /// the empty queue of capacity \f$ n \f$ (the `PriorityQueue( n )` of the
- /// book)
+ /// book); the capacity and the size are `int`, so that the queue holds at
+ /// most \f$ 2^{31} - 1 \f$ items
  /// \pre \f$ n \ge 0 \f$
  explicit HeapPriorityQueue( int n );
 

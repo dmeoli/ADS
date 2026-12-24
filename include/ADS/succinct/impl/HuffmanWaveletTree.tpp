@@ -30,7 +30,8 @@ void HuffmanWaveletTree< RS >::sequential( std::span< const std::uint32_t > x ,
 					   bool withSelect )
 {
  // a depth of the code of Huffman d needs a frequency of Fibonacci( d + 2 )
- ADS_PRE( std::uint64_t( f_n ) < ( std::uint64_t( 1 ) << 40 ) );
+ checkLimit( f_n , ( std::uint64_t( 1 ) << 40 ) - 1 ,
+	     "HuffmanWaveletTree: 2^40 symbols or more" );
  if( f_n == 0 )
   return;
  const std::uint32_t top = *std::max_element( x.begin() , x.end() );
@@ -66,7 +67,8 @@ HuffmanWaveletTree< RS >::HuffmanWaveletTree(
   E & ex , std::span< const std::uint32_t > x , bool withSelect )
     : f_n( x.size() )
 {
- ADS_PRE( std::uint64_t( f_n ) < ( std::uint64_t( 1 ) << 40 ) );
+ checkLimit( f_n , ( std::uint64_t( 1 ) << 40 ) - 1 ,
+	     "HuffmanWaveletTree: 2^40 symbols or more" );
  if( ex.concurrency() == 1 ) {  // the sequential pass, faster
   sequential( x , withSelect );
   return;

@@ -66,8 +66,9 @@ template< Executor E >
 void PtrHash< T , F , R , H >::make( E & ex , const std::vector< T > & keys ,
 				  double lambda , double alpha )
 {
- ADS_PRE( ( std::uint64_t( keys.size() ) < ( std::uint64_t( 1 ) << 32 ) ) &&
-	  ( lambda >= 1 ) && ( alpha >= 0.5 ) && ( alpha <= 1 ) );
+ checkLimit( keys.size() , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "PtrHash: 2^32 keys or more" );
+ ADS_PRE( ( lambda >= 1 ) && ( alpha >= 0.5 ) && ( alpha <= 1 ) );
  ADS_AUDIT( [ & ]( void ) {
   std::vector< T > S( keys );
   std::sort( S.begin() , S.end() );

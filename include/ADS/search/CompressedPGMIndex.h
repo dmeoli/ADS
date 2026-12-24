@@ -153,7 +153,8 @@ class CompressedPGMIndex
  ///     \text{first keys with a PGM-index}
  /// \end{array}}
  /// \f]
- /// \pre \f$ A \f$ is sorted (audit), \f$ n < 2^{32} \f$
+ /// \pre \f$ A \f$ is sorted (audit)
+ /// \throw std::length_error if \f$ n \ge 2^{32} \f$
  explicit CompressedPGMIndex( std::vector< K > A );
 
  /// the first place of an item not smaller than \f$ v \f$, `size()` if

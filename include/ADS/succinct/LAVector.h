@@ -154,8 +154,8 @@ class LAVector
  ///     \text{-th place and the table on the high bits of the first items}
  /// \end{array}}
  /// \f]
- /// \pre \f$ x \f$ is non-decreasing (an audit), \f$ n < 2^{32} \f$ and
- ///      \f$ 0 \le c \le 63 \f$
+ /// \pre \f$ x \f$ is non-decreasing (an audit) and \f$ 0 \le c \le 63 \f$
+ /// \throw std::length_error if \f$ n \ge 2^{32} \f$
  explicit LAVector( const std::vector< std::uint64_t > & x , int c = 7 );
 
  /// the sequence \f$ x \f$ with the \f$ c \f$ of the fewest bits, among

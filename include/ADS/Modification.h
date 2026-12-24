@@ -563,6 +563,8 @@ template< class... E >
 struct list
 {
  static constexpr std::size_t size = sizeof...( E );  ///< their number
+ // the masks of the kinds are words of 64 bits, one bit a kind
+ static_assert( size <= 64 , "a list of at most 64 events" );
  };
 
 /// \cond

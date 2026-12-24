@@ -20,7 +20,8 @@ namespace ADS
 inline std::vector< LZ77Phrase > lz77ParseLinear( std::string_view s )
 {
  const std::size_t n = s.size();
- ADS_PRE( std::uint64_t( n ) < ( std::uint64_t( 1 ) << 32 ) - 1 );
+ checkLimit( n , ( std::uint64_t( 1 ) << 32 ) - 2 ,
+	     "lz77ParseLinear: a text of 2^32 - 1 bytes or more" );
  std::vector< LZ77Phrase > P;
  if( n == 0 )
   return( P );

@@ -259,7 +259,8 @@ namespace ADS
 /// 13 & \quad \textbf{return}\ \mathit{SA}
 /// \end{array}}
 /// \f]
-/// \pre \f$ |T| < 2^{31} - 1 \f$ if `I` has 32 bits
+/// \throw std::length_error if \f$ |T| \ge 2^{31} - 1 \f$ and `I` has 32
+///        bits
 /// \post a suffix array of \f$ T \f$ (an audit)
 template< class I = std::uint32_t >
  requires( std::same_as< I , std::uint32_t > ||
@@ -279,8 +280,9 @@ template< class I = std::uint32_t >
 ///     \mathrm{suffixArray}( T ) \text{, on symbols in } [ 0 , K )
 /// \end{array}}
 /// \f]
-/// \pre every symbol of \f$ T \f$ is less than \f$ K \f$, and
-///      \f$ |T| < 2^{31} - 1 \f$ if `I` has 32 bits
+/// \pre every symbol of \f$ T \f$ is less than \f$ K \f$
+/// \throw std::length_error if \f$ |T| \ge 2^{31} - 1 \f$ and `I` has 32
+///        bits
 /// \post a suffix array of \f$ T \f$ (an audit)
 template< class I >
  requires( std::same_as< I , std::uint32_t > ||

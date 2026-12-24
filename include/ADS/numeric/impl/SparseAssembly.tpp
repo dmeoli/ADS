@@ -49,8 +49,10 @@ std::size_t compressTriplets( std::size_t nmajor , std::size_t nminor ,
 	  ( ( z == 0 ) || ( ( major != nullptr ) && ( minor != nullptr ) &&
 			    ( value != nullptr ) && ( ind != nullptr ) &&
 			    ( val != nullptr ) ) ) );
- ADS_PRE( ( z <= std::size_t( std::numeric_limits< I >::max() ) ) &&
-	  ( nminor <= std::size_t( std::numeric_limits< I >::max() ) ) );
+ checkLimit( z , std::uint64_t( std::numeric_limits< I >::max() ) ,
+	     "assembly: more entries than the largest index" );
+ checkLimit( nminor , std::uint64_t( std::numeric_limits< I >::max() ) ,
+	     "assembly: more columns than the largest index" );
  ADS_PRE( detail::indicesBelow( major , z , nmajor ) &&
 	  detail::indicesBelow( minor , z , nminor ) );
 
