@@ -2393,3 +2393,19 @@ engineered_persistence  persistence-sketches  gli sketch dei flussi
 engineered_persistence  persistence-perfect-hash  PTHash, PtrHash, RecSplit, Consensus, BBHash, FKS, CHM
 engineered_persistence  persistence-graphs  StaticGraph e CsrMatrix, viste allineate
 engineered_persistence  persistence-cereal  gli archivi di cereal e il bit_vector di sdsl
+
+# the guarantees of the containers under exceptions, beyond the book [see
+# test/Faults.h]
+engineered_exceptions  flat-hash-throwing-hash  hash che lancia nella ricostruzione
+engineered_exceptions  flat-hash-throwing-copies  copie e spostamenti che lanciano
+engineered_exceptions  flat-hash-allocator  allocatore che fallisce, conteggi dal suo
+engineered_exceptions  flat-hash-max-size  max_size() e std::length_error
+engineered_exceptions  flat-hash-no-default  chiavi e valori senza costruttore di default
+engineered_exceptions  btree-map-insert-faults  copie, confronti e allocazioni negli split
+engineered_exceptions  btree-map-insert-alias  chiave e valore che stanno nella foglia
+engineered_exceptions  copy-constructors-faults  costruttori di copia interrotti, niente perso
+engineered_exceptions  deque-relocation-faults  crescite e restringimenti con copie che lanciano
+engineered_exceptions  textbook-tables-rehash-faults  rehash delle tabelle del libro
+engineered_exceptions  cell-heap-temporary-roots  cons() tiene i suoi argomenti
+engineered_exceptions  linked-hash-set-remove-alias  rimozione per riferimento all'elemento
+engineered_exceptions  minor-guarantees  spostamento di List, cifre di Limbs
