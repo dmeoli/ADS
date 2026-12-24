@@ -122,8 +122,9 @@ bool RandomizedSearchTree< K , V >::remove( Ptr & t , const K & k )
 template< std::totally_ordered K , class V >
 void RandomizedSearchTree< K , V >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  remove( f_root , k );
- ADS_POST( ! contains( k ) );
+ ADS_POST( ! contains( *k0 ) );
  ADS_INVARIANT( valid( f_root , nullptr , nullptr ) );
  }
 

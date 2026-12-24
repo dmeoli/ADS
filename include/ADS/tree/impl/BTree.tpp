@@ -282,6 +282,7 @@ void BTree< K , V , P >::remove( const K & key )
 template< std::totally_ordered K , class V , class P >
 void BTree< K , V , P >::removePlain( const K & key )
 {
+ const detail::Kept key0( key );  // key may be the key removed
  if( f_root && remove( f_root.get() , key ) )
   --f_size;
  if( f_root && f_root->k.empty() ) {  // the root empties: a level less
@@ -290,7 +291,7 @@ void BTree< K , V , P >::removePlain( const K & key )
   else
    f_root = std::move( f_root->c[ 0 ] );
   }
- ADS_POST( ! contains( key ) );
+ ADS_POST( ! contains( *key0 ) );
  ADS_INVARIANT( [ & ]( void ) {
   int d = -1;
   return( valid( f_root.get() , nullptr , nullptr , 0 , d , true ) );

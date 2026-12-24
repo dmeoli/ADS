@@ -34,6 +34,7 @@ bool Bag< T , H , Eq >::insert( const T & x )
 template< class T , class H , class Eq >
 bool Bag< T , H , Eq >::remove( const T & x )
 {
+ const detail::Kept x0( x );  // x may be the item removed
  [[maybe_unused]] const std::size_t c = count( x );
  std::vector< T > * g = f_T.find( x );
  if( ! g )
@@ -43,7 +44,7 @@ bool Bag< T , H , Eq >::remove( const T & x )
  else
   f_T.remove( x );
  --f_n;
- ADS_POST( count( x ) == c - 1 );
+ ADS_POST( count( *x0 ) == c - 1 );
  ADS_INVARIANT( counted() );
  return( true );
  }

@@ -206,6 +206,7 @@ void LeftLeaningRedBlackTree< K , V >::removeFixup( Link * u )
 template< std::totally_ordered K , class V >
 void LeftLeaningRedBlackTree< K , V >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  Link * u = findLast( k );
  if( u && ! ( key( u ) < k ) && ! ( k < key( u ) ) ) {
   Link * w = u->right;  // w: the node spliced
@@ -236,7 +237,7 @@ void LeftLeaningRedBlackTree< K , V >::remove( const K & k )
   if( phantom.parent || ( f_root == &phantom ) )
    place( &phantom ) = nullptr;  // the phantom out
   }
- ADS_POST( ! contains( k ) );
+ ADS_POST( ! contains( *k0 ) );
  ADS_INVARIANT( valid() );
  }
 

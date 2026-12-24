@@ -79,6 +79,7 @@ void BPlusTree< K , V >::insert( const K & x , const V & v )
 template< std::totally_ordered K , class V >
 void BPlusTree< K , V >::remove( const K & x )
 {
+ const detail::Kept x0( x );  // x may be the item removed
  Node * f = leaf( x );
  const auto i = std::lower_bound( f->k.begin() , f->k.end() ,
 				  x ) - f->k.begin();
@@ -96,7 +97,7 @@ void BPlusTree< K , V >::remove( const K & x )
   r->p.clear();
   delete r;
   }
- ADS_POST( ! lookup( x ).has_value() );
+ ADS_POST( ! lookup( *x0 ).has_value() );
  ADS_INVARIANT( shaped() );
  }
 

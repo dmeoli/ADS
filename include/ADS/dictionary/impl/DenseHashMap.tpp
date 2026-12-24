@@ -429,6 +429,7 @@ DenseHashMap< K , V , H , Eq , A , P >::place( KK && k , Args &&... a )
 template< class K , class V , class H , class Eq , class A , class P >
 bool DenseHashMap< K , V , H , Eq , A , P >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  if constexpr( Subject::template listened< Erased > )
   if( f_sub.template live< Erased >() ) [[unlikely]] {
    if constexpr( Subject::dynamic )
@@ -446,7 +447,7 @@ bool DenseHashMap< K , V , H , Eq , A , P >::remove( const K & k )
   const std::size_t j = std::size_t( std::countr_zero( m ) ) , p = c.at[ j ];
   if( f_eq( f_kv[ p ].first , k ) ) [[likely]] {
    unlink( c , j , p );
-   ADS_POST( locate( x , k ) == ~std::size_t( 0 ) );
+   ADS_POST( locate( x , *k0 ) == ~std::size_t( 0 ) );
    ADS_INVARIANT( consistent( x ) );
    return( true );
    }
@@ -457,7 +458,7 @@ bool DenseHashMap< K , V , H , Eq , A , P >::remove( const K & k )
  if( h == ~std::size_t( 0 ) )
   return( false );
  unlink( f_ctrl[ h ] , j , f_ctrl[ h ].at[ j ] );
- ADS_POST( locate( x , k ) == ~std::size_t( 0 ) );
+ ADS_POST( locate( x , *k0 ) == ~std::size_t( 0 ) );
  ADS_INVARIANT( consistent( x ) );
  return( true );
  }
@@ -465,6 +466,7 @@ template< class K , class V , class H , class Eq , class A , class P >
 ADS_FLAT_INLINE bool
 DenseHashMap< K , V , H , Eq , A , P >::removePlain( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  // the first group alone, the common case [see FlatHashTable.tpp for why
  // the group is written whole]
  const std::uint64_t x = mix( k );
@@ -475,7 +477,7 @@ DenseHashMap< K , V , H , Eq , A , P >::removePlain( const K & k )
   const std::size_t j = std::size_t( std::countr_zero( m ) ) , p = c.at[ j ];
   if( f_eq( f_kv[ p ].first , k ) ) [[likely]] {
    unlink( c , j , p );
-   ADS_POST( locate( x , k ) == ~std::size_t( 0 ) );
+   ADS_POST( locate( x , *k0 ) == ~std::size_t( 0 ) );
    ADS_INVARIANT( consistent( x ) );
    return( true );
    }
@@ -486,7 +488,7 @@ DenseHashMap< K , V , H , Eq , A , P >::removePlain( const K & k )
  if( h == ~std::size_t( 0 ) )
   return( false );
  unlink( f_ctrl[ h ] , j , f_ctrl[ h ].at[ j ] );
- ADS_POST( locate( x , k ) == ~std::size_t( 0 ) );
+ ADS_POST( locate( x , *k0 ) == ~std::size_t( 0 ) );
  ADS_INVARIANT( consistent( x ) );
  return( true );
  }

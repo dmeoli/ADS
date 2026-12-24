@@ -68,12 +68,13 @@ void SortedListSet< T >::insertLast( const T & x )
 template< std::totally_ordered T >
 void SortedListSet< T >::remove( const T & x )
 {
+ const detail::Kept x0( x );  // x may be the item removed
  const auto p = lower( x );
  if( ! f_L.finished( p ) && ( f_L.read( p ) == x ) ) {
   f_L.remove( p );
   --f_size;
   }
- ADS_POST( ! contains( x ) );
+ ADS_POST( ! contains( *x0 ) );
  ADS_INVARIANT( sorted() );
  }
 

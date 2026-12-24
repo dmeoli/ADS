@@ -211,6 +211,7 @@ template< std::totally_ordered T >
  requires std::semiregular< T >
 bool SpaceEfficientSortedSet< T >::remove( const T & x )
 {
+ const detail::Kept x0( x );  // x may be the item removed
  Block * B = blockOf( x );
  bool gone = false;
  if( B ) {
@@ -269,7 +270,7 @@ bool SpaceEfficientSortedSet< T >::remove( const T & x )
     }
    }
   }
- ADS_POST( ! contains( x ) );
+ ADS_POST( ! contains( *x0 ) );
  ADS_INVARIANT( valid() );
  return( gone );
  }

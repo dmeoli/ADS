@@ -91,6 +91,7 @@ template< class K , class V , Chain C , class H >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 void ChainedHashTable< K , V , C , H >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  auto & L = f_T[ place( k ) ];
  auto p = find( L , k );
  if( L.finished( p ) || ! ( L.read( p ).first == k ) )
@@ -100,8 +101,8 @@ void ChainedHashTable< K , V , C , H >::remove( const K & k )
  if( f_restructure && ( f_T.size() > f_m0 ) &&
      ( double( f_size ) < f_shrink * double( f_T.size() ) ) )
   rebuild( resized( f_T.size() , false , f_m0 ) );
- ADS_POST( ! present( k ) );
- ADS_INVARIANT( consistent( k ) );
+ ADS_POST( ! present( *k0 ) );
+ ADS_INVARIANT( consistent( *k0 ) );
  }
 
 template< class K , class V , Chain C , class H >

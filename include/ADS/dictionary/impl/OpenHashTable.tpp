@@ -220,6 +220,7 @@ void OpenHashTable< K , V , H >::insert( const K & k , const V & v )
 template< class K , class V , class H >
 void OpenHashTable< K , V , H >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  const auto i = scan( k , false );
  if( ! is( i , k ) )
   return;
@@ -228,8 +229,8 @@ void OpenHashTable< K , V , H >::remove( const K & k )
  ++f_deleted;
  if( f_restructure && ( f_T.size() > f_m0 ) && ( 8 * f_size < f_T.size() ) )
   rebuild( resized( f_T.size() , false , f_m0 ) );
- ADS_POST( where( k ) == f_T.size() );
- ADS_INVARIANT( consistent( k ) );
+ ADS_POST( where( *k0 ) == f_T.size() );
+ ADS_INVARIANT( consistent( *k0 ) );
  }
 
 template< class K , class V , class H >

@@ -137,6 +137,7 @@ void SplayTree< K , V >::insert( const K & k , const V & v )
 template< std::totally_ordered K , class V >
 void SplayTree< K , V >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  f_root = splay( f_root , k );
  if( f_root && ! ( f_root->key < k ) && ! ( k < f_root->key ) ) {
   Node * t = f_root;
@@ -149,7 +150,7 @@ void SplayTree< K , V >::remove( const K & k )
   delete t;
   --f_size;
   }
- ADS_POST( ! f_root || ( f_root->key < k ) || ( k < f_root->key ) );
+ ADS_POST( ! f_root || ( f_root->key < *k0 ) || ( *k0 < f_root->key ) );
  ADS_INVARIANT( ordered( f_root , nullptr , nullptr ) );
  }
 
