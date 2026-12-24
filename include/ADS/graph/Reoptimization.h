@@ -344,6 +344,21 @@ class EventQueue
 
 /*--------------------------------------------------------------------------*/
  protected:
+ /// the query \f$ f \f$: if an exception leaves it (after `take()`
+ /// emptied the queue, while the solution is half repaired), the solution
+ /// is stale, as after `Rebuilt`, so that the next query computes it from
+ /// scratch instead of giving it as current; no cost when nothing throws
+ template< class F >
+ void guarded( F && f ) {
+  try {
+   f();
+   }
+  catch( ... ) {
+   f_stale = true;
+   throw;
+   }
+  }
+
  /// the net events of the queue, which is emptied; the summary of the
  /// events taken is kept until the next event, for `tooMany()`
  std::vector< Event > take( void ) {
@@ -497,6 +512,9 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
 
 /*--------------------------------------------------------------------------*/
  private:
+ /// the body of `solve()`, which marks the solution stale if it throws
+ void answer( void );
+
  using B = EventQueue< Weight , P >;
 
  /// the tree from scratch, by `how`
@@ -638,6 +656,9 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
 
 /*--------------------------------------------------------------------------*/
  private:
+ /// the body of `solve()`, which marks the solution stale if it throws
+ void answer( void );
+
  using B = EventQueue< Weight , P >;
  using Event = GraphEvent< Weight >;  ///< the type of the events
 
@@ -958,6 +979,9 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
 
 /*--------------------------------------------------------------------------*/
  private:
+ /// the body of `solve()`, which marks the solution stale if it throws
+ void answer( void );
+
  using B = EventQueue< Weight , P >;
 
  /// the key of \f$ ( u , v ) \f$
@@ -1062,6 +1086,9 @@ class AssignmentObserver : public EventQueue< typename G::Weight , P >
 
 /*--------------------------------------------------------------------------*/
  private:
+ /// the body of `solve()`, which marks the solution stale if it throws
+ void answer( void );
+
  using B = EventQueue< Weight , P >;
 
  /// every row of the costs again from the graph, after `Rebuilt`

@@ -2244,7 +2244,7 @@ ADS_TEST( "mod-tree-run-commute" )
  // erasure of its handle does not join that erasure
  static_assert(
    std::is_same_v< mod::detail::run_commutation< RoleListD > ,
-		   mod::commute_listed > &&
+		   mod::commute_items > &&
    std::is_same_v< mod::detail::run_commutation< RoleEvents > ,
 		   mod::commute_all > );
  Dynamic<>::bind< RoleListD > sub;
@@ -2336,6 +2336,70 @@ ADS_TEST( "mod-tree-block-rebuilt" )
   }
  if constexpr( ADS_CONTRACTS >= 3 )
   CHECK( d.audits > 0 );
+ }
+
+namespace
+{
+
+/// an observer of a row with the group hooks: the effects of each group,
+/// and the union of the effects of the events it hears in it
+struct RowEffects
+{
+ std::vector< unsigned > told , heard;
+ void group_begin( const mod::Group & g ) {
+  told.push_back( g.effects );
+  heard.push_back( 0 );
+  }
+ void group_end( void ) { }
+ template< class E >
+  requires mod::contains_v< E , ArrayEvents >
+ void on( const E & e ) noexcept {
+  if( ! heard.empty() )
+   heard.back() |= mod::effects( e );
+  }
+ };
+
+/// leaves at its first assignment
+struct RowLeaver
+{
+ int told = 0;
+ Keep on( const Set & ) {
+  ++told;
+  return( Keep::Detach );
+  }
+ };
+
+}  // end( namespace )
+
+// the observers of a block: the events of now() reach them, the Group of
+// a batch carries the effects of the events of their block alone, and the
+// kinds of one that leaves go out of the mask of the root
+ADS_TEST( "mod-tree-block-gaps" )
+{
+ Grid< Dynamic<> > g( 4 , 4 );
+ Log r1;
+ g.subject().attachAt< Rows >( 1 , r1 );
+ g.subject().now( mod::Inner< Rows , Set >{ Set{ 0 , 0 , 5 } , 1 } );
+ g.subject().now( mod::Inner< Rows , Set >{ Set{ 0 , 0 , 6 } , 2 } );
+ CHECK( r1.seen == Lines( { "set 0 0>5" } ) );
+ RowEffects fx;
+ g.subject().attachAt< Rows >( 0 , fx );
+ {
+  auto b = batch( g );
+  g.row( 0 ).set( 1 , 3 );
+  g.row( 2 ).push_back( 7 );
+  g.row( 3 ).pop_back();
+  }
+ CHECK( ( fx.told.size() == 1 ) && ( fx.told == fx.heard ) );
+ RowLeaver lv;
+ g.subject().attachAt< Rows >( 3 , lv );
+ constexpr std::size_t k =
+   mod::index_v< mod::Inner< Rows , Set > , Grid< Dynamic<> >::modifications >;
+ g.subject().detachAt< Rows >( 0 , 0 );
+ g.subject().detachAt< Rows >( 1 , 0 );
+ CHECK( ( g.subject().mask() >> k ) & 1u );
+ g.row( 3 ).set( 0 , 1 );
+ CHECK( ( lv.told == 1 ) && ( ( ( g.subject().mask() >> k ) & 1u ) == 0 ) );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -2071,6 +2071,7 @@ engineered_reopt  reopt-custom-policy   politiche proprie, ripiego da zero
 engineered_reopt  reopt-drift           deriva del totale in virgola mobile
 engineered_reopt  reopt-undo-batch      garanzia forte del lotto interrotto
 engineered_reopt  reopt-undo-log        modifiche speculative e UndoLog
+engineered_reopt  reopt-stale-on-throw  interrogazione fallita: da zero alla successiva
 
 # the typed modifications, their subjects and batches, beyond the book
 engineered_modification  mod-events          eventi, effetti, direzioni, inversi
@@ -2098,6 +2099,15 @@ engineered_modification  mod-leave-rollback  chi lascia all'evento non riceve il
 engineered_modification  mod-spoil-rollback  annullamento di un lotto dopo un silenzio interno
 engineered_modification  mod-shift-inverse   inverso dello spostamento minimo, senza overflow
 engineered_modification  mod-erasure-timing  tempo delle cancellazioni, controllato all'attacco
+engineered_modification  mod-undo-no-inverse un osservatore che non sente l'inverso riceve Rebuilt
+engineered_modification  mod-mute-in-batch   silenzio finito dentro un lotto aperto dopo
+engineered_modification  mod-undolog-throw   UndoLog il cui apply() lancia: il registro resta intero
+engineered_modification  mod-subject-gaps    group_end() dopo un lancio, maschera, guardia di as()
+engineered_modification  mod-model-finds     uscita poi lancio nello stesso lotto, ordine delle cancellazioni
+
+# the model-based tests of the subject, beyond the book (ctest -L model)
+engineered_model  model-array        sequenze a caso su un array contro il modello
+engineered_model  model-blocks       sequenze a caso su una griglia di blocchi interni
 
 # the tree of blocks of the typed modifications, beyond the book
 engineered_blocks  mod-tree-events     eventi dei blocchi, cammini, inversi
@@ -2123,6 +2133,7 @@ engineered_blocks  mod-tree-commute    commutazione per lista, barriere, tabelle
 engineered_blocks  mod-tree-engine     raggruppamento per blocco sul motore
 engineered_blocks  mod-tree-run-commute commutazione della lista nel motore dei lotti
 engineered_blocks  mod-tree-block-rebuilt Rebuilt, rifiuti e audit agli osservatori di un blocco
+engineered_blocks  mod-tree-block-gaps now(), effetti del gruppo per blocco, maschera dopo Keep::Detach
 
 # the structures that tell their changes and the aggregates they feed,
 # beyond the book

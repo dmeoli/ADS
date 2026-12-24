@@ -32,6 +32,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `parallel_arcs` of `StaticGraph` and of `FromBGL` (on a multigraph of
   Boost.Graph), by which the observers of `Reoptimization.h` know that two
   arcs may join the same nodes. Section 14.13 of the manual says so
+- the model-based tests of the subject of the event layer,
+  `engineered_model.model-array` and `model-blocks` (label `model` of
+  ctest, run longer under the sanitizers in CI): random sequences of
+  changes, batches, mutes, attachments, `Keep::Detach`, guards of `as()`,
+  observers that throw and rollbacks of `UndoLog`, checked after each step
+  against the structure itself; `Batch::reverts()`, whether
+  `rollback()` may be called; and `mod::commute_items`, the commutation
+  of a `Pending` of events of items alone, which the runs of the batches
+  follow, so that a kind that commutes with every event of items costs no
+  test there
 
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
@@ -1200,6 +1210,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scratch when they are too many (`Reopt::SCRATCH_BY_SIZE`), where before
   the observer read the policy of the `Assignment` and ignored its own.
   `engineered_dynamic.reopt-assignment-policy` checks it
+- `tell( e , undo )` calls the undo of the structure before it sends the
+  inverse of e to the observers already told, so that the inverse comes
+  after its change, as every event; `Unheard::end()` may throw
+  `std::bad_alloc`, the observer then still kept, instead of being
+  `noexcept` and ending the program
 - `MaxFlowObserver` keeps one arc of the network for each pair, of the
   total capacity of its parallel arcs, and moves it by the change of the arc
   that an event names; `FromBGL::deleteEdge()` removes the edge that
@@ -1912,6 +1927,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the shift by the least signed integer is itself modulo 2^w, with no
   overflow (`mod-shift-inverse`); `Shadow` forwards to a view the kinds it
   hears as `Rebuilt`
+- the event layer, round 10: an observer already told at `tell( e ,
+  undo )` that cannot hear the inverse (none, not in the list, or no
+  `on()` for it) gets `Rebuilt` instead of keeping the undone change
+  (`mod-undo-no-inverse`); the `Rebuilt` of a mute that ends inside a batch
+  opened after it began is collected by the batch, where it was lost
+  (`mod-mute-in-batch`); `UndoLog::rollback()` whose `apply()` throws keeps
+  the log exact, the batch back to its open on an undoable structure
+  (`mod-undolog-throw`); an observer whose `on()` throws in a group gets
+  its `group_end()` outside a channel too, the number of a dynamic
+  observer detached under a guard of `as()` is not given to another until
+  the guard ends, which no longer fails its precondition
+  (`mod-subject-gaps`); `now()` reaches the observers of the blocks, and
+  the `Group` of a block has the effects of its own events
+  (`engineered_blocks.mod-tree-block-gaps`); the observers of
+  `Reoptimization.h` compute from scratch at the query after one that
+  threw, which gave a half repaired solution as current
+  (`engineered_reopt.reopt-stale-on-throw`); found by the model-based
+  tests, an observer that asks to leave and throws later in the same batch
+  is gone, where it stayed attached and missed, and `ObservableArray`
+  declares the commutation of its events, so that the net events of a
+  batch no longer erase an index before a later one
+  (`mod-model-finds`)
 - the observers that missed events: `FenwickObserver` ignored `BulkErased`
   and kept the values erased (`engineered_emitters.fenwick-bulk`), and
   `PositionIndex`, `LemonMirror` and `NetworKitMirror` had no

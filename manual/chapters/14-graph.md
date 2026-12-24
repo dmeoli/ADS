@@ -5379,7 +5379,13 @@ by cause (`byCause( c )`): `CERTIFIED` and `WARM` as the outcomes,
 of `abandon()`, and `SCRATCH_BY_EVENT` with no solution yet, after a `Rebuilt`
 or on a negative cycle. A last cause, `PARTIAL`, is for a repair stopped by a
 budget, which none of these observers has (at least for now). Summed by
-`Reopt::outcomeOf()`, the causes give the counts of `count()`.
+`Reopt::outcomeOf()`, the causes give the counts of `count()`. A query that
+throws (e.g., `std::bad_alloc` while the repair grows its arrays) leaves the
+observer as after a `Rebuilt` (since 0.2.0): its events were already taken
+from the queue and its solution may be half repaired, so the next query
+computes it from scratch (before, it gave the broken solution as current);
+`engineered_reopt.reopt-stale-on-throw` fails each allocation of a query in
+turn and checks the next one against the algorithms of the book.
 
 <span id="lem-14-67"></span>**Lemma 14.67.** *With `RatioPolicy` and its
 default values, each observer computes from scratch at the same queries as

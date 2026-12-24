@@ -263,6 +263,12 @@ ReoptStats ShortestPathsObserver< G , P >::reoptStats( std::size_t k ) const
 template< Graph G , ReoptPolicy P >
 void ShortestPathsObserver< G , P >::solve( void )
 {
+ this->guarded( [ this ]( void ) { answer(); } );
+ }
+
+template< Graph G , ReoptPolicy P >
+void ShortestPathsObserver< G , P >::answer( void )
+{
  ADS_PRE( f_g.hasNode( f_r ) );
  if( this->fresh( f_ready ) ) {  // no tree yet, or Rebuilt
   scratch( f_how );
@@ -782,6 +788,12 @@ void SpanningForestObserver< G , P >::join( void )
 template< Graph G , ReoptPolicy P >
 void SpanningForestObserver< G , P >::solve( void )
 {
+ this->guarded( [ this ]( void ) { answer(); } );
+ }
+
+template< Graph G , ReoptPolicy P >
+void SpanningForestObserver< G , P >::answer( void )
+{
  if( this->fresh( f_ready ) ) {  // no forest yet, or Rebuilt
   scratch( true );
   this->done( Reopt::SCRATCH_BY_EVENT , double( f_E.size() ) );
@@ -1060,6 +1072,13 @@ template< Graph G , ReoptPolicy P , FlowEngine E >
  requires std::is_integral_v< typename G::Weight >
 void MaxFlowObserver< G , P , E >::solve( void )
 {
+ this->guarded( [ this ]( void ) { answer(); } );
+ }
+
+template< Graph G , ReoptPolicy P , FlowEngine E >
+ requires std::is_integral_v< typename G::Weight >
+void MaxFlowObserver< G , P , E >::answer( void )
+{
  ADS_PRE( f_g.hasNode( f_s ) && f_g.hasNode( f_t ) );
  if( this->fresh( f_ready ) ) {  // no flow yet, or Rebuilt
   scratch();
@@ -1180,6 +1199,13 @@ void AssignmentObserver< G , P >::reload( void )
 template< Graph G , ReoptPolicy P >
  requires std::is_arithmetic_v< typename G::Weight >
 void AssignmentObserver< G , P >::solve( void )
+{
+ this->guarded( [ this ]( void ) { answer(); } );
+ }
+
+template< Graph G , ReoptPolicy P >
+ requires std::is_arithmetic_v< typename G::Weight >
+void AssignmentObserver< G , P >::answer( void )
 {
  bool rebuilt = this->f_stale;
  if( rebuilt )

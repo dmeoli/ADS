@@ -97,6 +97,11 @@ foreach (line IN LISTS lines)
                          -P ${CMAKE_CURRENT_SOURCE_DIR}/registry.cmake)
     endif ()
     add_test(NAME ${program}.${name} COMMAND ${program} ${name})
+    # the model-based tests of the subject [see engineered_model.cpp], with
+    # a label of their own, run longer in CI by ctest -L model
+    if (program STREQUAL "engineered_model")
+        set_tests_properties(${program}.${name} PROPERTIES LABELS model)
+    endif ()
 endforeach ()
 
 # the sort and the runtime over the processes of MPI, not in tests.txt:

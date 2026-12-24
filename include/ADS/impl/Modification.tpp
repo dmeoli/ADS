@@ -78,9 +78,8 @@ void byRole( std::span< const Var > C , std::vector< Var > & out , bool up )
  }
 
 template< class A , class O , class E , class Var >
-bool giveRun( O & o , std::span< const Var > R )
+void giveRun( O & o , std::span< const Var > R , bool & leave )
 {
- bool leave = false;
  if constexpr( calls_span< A , O , E > ) {
   std::vector< E > v;
   v.reserve( R.size() );
@@ -90,12 +89,13 @@ bool giveRun( O & o , std::span< const Var > R )
   }
  else
   for( const auto & x : R ) {
-   if constexpr( calls_keep< A , O , E > )
-    leave = ( A::one( o , std::get< E >( x ) ) == Keep::Detach ) || leave;
+   if constexpr( calls_keep< A , O , E > ) {
+    if( A::one( o , std::get< E >( x ) ) == Keep::Detach )
+     leave = true;
+    }
    else
     A::one( o , std::get< E >( x ) );
    }
- return( leave );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -187,8 +187,8 @@ void Slots< L , Obs >::fill( Slot & s )
     return( Told::Threw );
     }
    };
-  s.run[ I ] = []( void * p , std::span< const Var > R ) -> bool {
-   return( giveRun< A , D , E >( *static_cast< D * >( p ) , R ) );
+  s.run[ I ] = []( void * p , std::span< const Var > R , bool & leave ) {
+   giveRun< A , D , E >( *static_cast< D * >( p ) , R , leave );
    };
   }
  if constexpr( calls_prepare< A , D , E > )
@@ -223,9 +223,14 @@ void Slots< L , Obs >::prune( void )
   Slot & s = f_s[ i ];
   if( s.o != nullptr )
    f_on[ w++ ] = i;
+  else if( s.as > 0 ) {
+   // gone under a guard: parked, not given to another observer, which
+   // the release of the guard would reach, until the last guard ends
+   --f_kept;
+   s.mask = s.held = 0;
+   s.parked = true;
+   }
   else {
-   if( s.as > 0 )
-    --f_kept;
    s = Slot();
    f_free.push_back( i );
    }
@@ -276,26 +281,31 @@ void Slots< L , Obs >::deliver( const E & e , Trail & t )
 
 template< class L , class Obs >
 template< class E , class Inv >
-void Slots< L , Obs >::undo( const Inv & inv , const Trail & t ) noexcept
+void Slots< L , Obs >::undo( [[maybe_unused]] const Inv & inv ,
+			    const Trail & t ) noexcept
 {
+ // one told that has no on() for the inverse, or an event with no inverse
+ // in the list, is marked as missed, and gets Rebuilt [see heal()]
  constexpr std::size_t k = index_v< E , L >;
  constexpr std::size_t j = index_v< Inv , L >;
- if constexpr( j < K ) {
-  for( std::size_t p = std::min( t.dy , f_on.size() ) ; p-- > 0 ; ) {
-   const std::uint32_t id = f_on[ p ];
-   Slot & s = f_s[ id ];
-   if( ( s.o == nullptr ) || ( ( ( s.mask >> k ) & 1u ) == 0 ) ||
-       ( s.one[ j ] == nullptr ) )
+ for( std::size_t p = std::min( t.dy , f_on.size() ) ; p-- > 0 ; ) {
+  const std::uint32_t id = f_on[ p ];
+  Slot & s = f_s[ id ];
+  if( ( s.o == nullptr ) || ( ( ( s.mask >> k ) & 1u ) == 0 ) )
+   continue;
+  if constexpr( j < K )
+   if( s.one[ j ] != nullptr ) {
+    std::exception_ptr x;  // the first exception wins
+    const Told r = s.one[ j ]( s.o , &inv , x );
+    if( r == Told::Detach ) {
+     f_s[ id ].o = nullptr;  // honored after the rollback
+     f_gone = true;
+     }
+    else if( r == Told::Threw )
+     f_s[ id ].missed = true;
     continue;
-   std::exception_ptr x;  // the first exception wins
-   const Told r = s.one[ j ]( s.o , &inv , x );
-   if( r == Told::Detach ) {
-    f_s[ id ].o = nullptr;  // honored after the rollback
-    f_gone = true;
     }
-   else if( r == Told::Threw )
-    f_s[ id ].missed = true;
-   }
+  s.missed = true;
   }
  // those gone at the event, before the one that threw, and at the
  // inverse are freed by the subject after the rollback
@@ -334,6 +344,14 @@ template< class L , class Obs >
 void Slots< L , Obs >::inhibit( int id , bool on )
 {
  Slot & s = f_s[ std::size_t( id ) ];
+ if( s.parked ) {  // the guard of an observer gone, the slot freed last
+  ADS_PRE( ! on && ( s.as > 0 ) );
+  if( --s.as == 0 ) {
+   s = Slot();
+   f_free.push_back( std::uint32_t( id ) );
+   }
+  return;
+  }
  if( on ) {
   if( s.as++ == 0 ) {
    s.held = s.mask;
@@ -384,7 +402,11 @@ bool Slots< L , Obs >::groupSlot( std::uint32_t id , std::uint64_t m ,
   bool ends = true;
   if( begin )
    ends = beginGroup( o , end , [ & ]( void ) { begin( o , g ); } );
-  rebuilt( o );
+  {
+   const EndOnThrow closing( ends ? end : nullptr , o );
+   rebuilt( o );
+   closing.dismiss();
+   }
   if( end && ends )
    end( o );
   return( false );
@@ -393,6 +415,8 @@ bool Slots< L , Obs >::groupSlot( std::uint32_t id , std::uint64_t m ,
  if( begin )
   ends = beginGroup( o , end , [ & ]( void ) { begin( o , g ); } );
  bool leave = false;
+ // group_end() also when an on() throws, outside a channel
+ const EndOnThrow closing( ends ? end : nullptr , o );
  if( all ) {
   if( ( kinds & ~m ) == 0 )
    all( o , C );
@@ -406,16 +430,26 @@ bool Slots< L , Obs >::groupSlot( std::uint32_t id , std::uint64_t m ,
   }
  else {
   std::size_t a = 0;
-  while( a < C.size() ) {
-   const std::size_t k = C[ a ].index();
-   std::size_t b = a + 1;
-   while( ( b < C.size() ) && ( C[ b ].index() == k ) )
-    ++b;
-   if( ( ( m >> k ) & 1u ) && run[ k ] )
-    leave = run[ k ]( o , C.subspan( a , b - a ) ) || leave;
-   a = b;
+  try {
+   while( a < C.size() ) {
+    const std::size_t k = C[ a ].index();
+    std::size_t b = a + 1;
+    while( ( b < C.size() ) && ( C[ b ].index() == k ) )
+     ++b;
+    if( ( ( m >> k ) & 1u ) && run[ k ] )
+     run[ k ]( o , C.subspan( a , b - a ) , leave );
+    a = b;
+    }
+   }
+  catch( ... ) {
+   if( leave ) {  // it asked to leave before it threw: it is gone
+    f_s[ id ].o = nullptr;
+    f_gone = true;
+    }
+   throw;
    }
   }
+ closing.dismiss();
  if( end && ends )
   end( o );
  if( leave ) {
@@ -440,7 +474,11 @@ void Slots< L , Obs >::deliverGroup( std::span< const Var > C0 ,
     t.gone = true;
    }
   catch( ... ) {
-   f_s[ id ].missed = true;  // the next observers are told all the same
+   // the next observers are told all the same; one that left is gone
+   if( f_s[ id ].o == nullptr )
+    t.gone = true;
+   else
+    f_s[ id ].missed = true;
    noteFault( f_fault , t );
    }
   }
@@ -459,7 +497,10 @@ void Slots< L , Obs >::deliverGroupTo( int id , std::span< const Var > C ,
    t.gone = true;
   }
  catch( ... ) {
-  f_s[ std::size_t( id ) ].missed = true;
+  if( f_s[ std::size_t( id ) ].o == nullptr )
+   t.gone = true;  // it left before it threw
+  else
+   f_s[ std::size_t( id ) ].missed = true;
   noteFault( f_fault , t );
   }
  }
@@ -492,6 +533,29 @@ bool Slots< L , Obs >::heal( void ) noexcept
    }
   }
  return( gone );
+ }
+
+/// the effects of the event \f$ e \f$ [see `mod::effects()`]
+template< class E >
+unsigned effectsOf( const E & e )
+{
+ return( mod::effects( e ) );
+ }
+
+/// the union of the effects of the events \f$ C \f$ and their counts per
+/// effect, in \f$ g \f$
+template< class Var >
+void summarize( std::span< const Var > C , Group & g )
+{
+ g.effects = 0;
+ g.byEffect = {};
+ for( const auto & x : C ) {
+  const unsigned f =
+    std::visit( []( const auto & e ) { return( effectsOf( e ) ); } , x );
+  g.effects |= f;
+  for( unsigned b = 0 ; b < 4 ; ++b )
+   g.byEffect[ b ] += ( f >> b ) & 1u;
+  }
  }
 
 /*--------------------------------------------------------------------------*/
@@ -538,8 +602,9 @@ void BlockSlots< L , Obs >::deliverGroup( std::span< const variant_t< L > > C ,
 	  }
         } ,
        C[ k ] );
-    Group h = g;
+    Group h = g;  // the versions of the batch, the effects of the block
     h.size = X.size();
+    summarize( std::span< const V >( X ) , h );
     std::vector< V > tmp , ord;
     it->second.deliverGroup( std::span< const V >( X ) , kinds , h , tmp ,
 			     ord , t );
@@ -579,18 +644,21 @@ void Subject< L , Obs , St , Dy >::emit( const E & e , U && undo )
    }
   }
  catch( ... ) {
-  if constexpr( invertible< E > ) {
-   const auto inv = inverse( e );
+  // the structure as it was, then the inverse to those already told, in
+  // reverse order, each event after its change; those told that cannot
+  // hear it (none, or no on() for it) are marked as missed
+  undo();
+  {
+   const auto inv = inverseOf( e );
    const Telling telling( *this );
    if constexpr( dynamic ) {
     if constexpr( blocks )
-     f_bl.template undo< E >( inv , u );
+     f_bl.template undo< E >( e , inv , u );
     f_dy.template undo< E >( inv , t );
     }
    f_st.template undo< E >( inv , t );
    }
-  undo();
-  heal();  // those whose inverse threw, on the structure as it was
+  heal();  // Rebuilt to those missed, on the structure as it was
   // the slots of those gone, and the changes made by the observers
   // meanwhile, which the structure keeps: the exception of the change
   // goes on
@@ -673,29 +741,6 @@ void Subject< L , Obs , St , Dy >::finish( void )
    }
  if( ! f_buf.empty() )
   flush();
- }
-
-/// the effects of the event \f$ e \f$ [see `mod::effects()`]
-template< class E >
-unsigned effectsOf( const E & e )
-{
- return( mod::effects( e ) );
- }
-
-/// the union of the effects of the events \f$ C \f$ and their counts per
-/// effect, in \f$ g \f$
-template< class Var >
-void summarize( std::span< const Var > C , Group & g )
-{
- g.effects = 0;
- g.byEffect = {};
- for( const auto & x : C ) {
-  const unsigned f =
-    std::visit( []( const auto & e ) { return( effectsOf( e ) ); } , x );
-  g.effects |= f;
-  for( unsigned b = 0 ; b < 4 ; ++b )
-   g.byEffect[ b ] += ( f >> b ) & 1u;
-  }
  }
 
 /// a copy of the span \f$ s \f$ of handles that a batch keeps: in the
@@ -970,12 +1015,15 @@ void Subject< L , Obs , St , Dy >::retag( void )
    f_kept.cur = 0;
    return;
    }
+  // the room first, so that nothing changes if it throws
+  auto & W = f_kept.who;
+  W.reserve( ( f_hold == 0 ? 0 : W.size() ) + 2 );
   if( f_hold == 0 )
-   f_kept.who.clear();  // no event collected refers to a set
-  if( f_kept.who.empty() )
-   f_kept.who.emplace_back();  // the set of the events heard by everyone
-  f_kept.who.push_back( std::move( w ) );
-  f_kept.cur = std::uint32_t( f_kept.who.size() - 1 );
+   W.clear();  // no event collected refers to a set
+  if( W.empty() )
+   W.emplace_back();  // the set of the events heard by everyone
+  W.push_back( std::move( w ) );
+  f_kept.cur = std::uint32_t( W.size() - 1 );
   }
  }
 
@@ -1164,8 +1212,14 @@ void Subject< L , Obs , St , Dy >::unmute( const S & s )
  if( --f_quiet > 0 )
   return;
  const bool rebuild = std::exchange( f_rebuild , false );
- if( f_hold != 0 )
-  return;  // the batch, or the delivery, has its Rebuilt
+ if( f_hold != 0 ) {
+  // a batch or a delivery open: Rebuilt collected now, in place of the
+  // events before, since one may have opened after the mute began, which
+  // then spoiled nothing; the changes made after are collected after it
+  if( rebuild )
+   spoil();
+  return;
+  }
  if( rebuild )
   rebuilt();
  audit( s );
@@ -1952,8 +2006,8 @@ bool Pending< L , KeyOf , Compose , Hash , Commute , Summary >::joins(
   return( f_bar.wall <= c );  // no slot with no key after c
  else {
   // a kind that k does not commute with, in a slot after c
-  for( std::uint64_t m = detail::noncommuting< L >[ k ] ; m != 0 ;
-       m &= m - 1 ) {
+  for( std::uint64_t m = detail::noncommuting_by< L , Commute >[ k ] ;
+       m != 0 ; m &= m - 1 ) {
    const auto j = std::size_t( std::countr_zero( m ) );
    if( ( f_bar.keyed[ j ] > c + 1 ) || ( f_bar.loose[ j ] > c + 1 ) )
     return( false );
@@ -1975,6 +2029,8 @@ void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::placed(
    f_bar.wall = c + 1;
   }
  else {
+  if( ( ( detail::barred< L , Commute > >> k ) & 1u ) == 0 )
+   return;  // none waits for this kind
   std::size_t & w = keyed ? f_bar.keyed[ k ] : f_bar.loose[ k ];
   if( w < c + 1 )
    w = c + 1;
@@ -2136,16 +2192,32 @@ void UndoLog< L >::rollback( S & s , std::size_t t )
   ~Done() { b = false; }
   } done{ f_replay };
  auto b = ADS::batch( s );
- while( checkpoint() > t ) {
-  const Event e = std::move( f_log.back() );
-  f_log.pop_back();
-  std::visit(
-    [ & ]( const auto & x ) {
-     if constexpr( mod::invertible< std::decay_t< decltype( x ) > > )
-      s.apply( inverse( x ) );
-     } ,
-    e );
+ // the events not yet undone are the first k, left in the log until the
+ // batch is past (apply() collects its events, which the log ignores)
+ std::size_t k = f_log.size();
+ try {
+  while( f_base + k > t ) {
+   std::visit(
+     [ & ]( const auto & x ) {
+      if constexpr( mod::invertible< std::decay_t< decltype( x ) > > )
+       s.apply( inverse( x ) );
+      } ,
+     f_log[ k - 1 ] );
+   --k;
+   }
   }
+ catch( ... ) {
+  // the structure back to the open of the batch if it can, the log
+  // whole; else the events undone leave the log
+  if constexpr( undoable< S > )
+   if( b.reverts() ) {
+    b.rollback();
+    throw;
+    }
+  forgetAfter( k );
+  throw;
+  }
+ forgetAfter( k );
  b.close();
  }
 

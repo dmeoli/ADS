@@ -3208,5 +3208,359 @@ ADS_TEST( "mod-erasure-timing" )
  }
 
 /*--------------------------------------------------------------------------*/
+/*------------------------ THE FAULTS OF THE SUBJECT -----------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// a counter bumped, an event with no inverse
+struct Bumped
+{
+ int by = 0;  ///< the bump
+ bool operator==( const Bumped & ) const = default;
+ };
+
+/// a counter that tells its bumps and its insertions with the strong
+/// guarantee, and has no erasure, the inverse of an insertion
+template< class Policy >
+class Bumper
+{
+ public:
+ using modifications = mod::list< Bumped , Ins , mod::Rebuilt >;
+ using Subject = typename Policy::template bind< modifications , Bumper >;
+
+ template< class... O >
+ explicit Bumper( O &... o ) : f_sub( o... ) { }
+
+ void bump( int d ) {
+  v += d;
+  f_sub.emit( Bumped{ d } , [ & , d ]() noexcept { v -= d; } );
+  }
+ void insert( int k ) {
+  ++n;
+  f_sub.emit( Ins{ 0 , k , 0 } , [ & ]() noexcept { --n; } );
+  }
+
+ Subject & subject( void ) { return( f_sub ); }
+
+ int v = 0;  ///< the counter
+ int n = 0;  ///< the insertions
+
+ private:
+ Subject f_sub;
+ };
+
+/// counts the bumps, the insertions and Rebuilt
+struct BumpRec
+{
+ int bumps = 0 , ins = 0 , rebuilt = 0;
+ void on( const Bumped & ) { ++bumps; }
+ void on( const Ins & ) { ++ins; }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// throws at every bump and insertion
+struct BumpThrower
+{
+ void on( const Bumped & ) { throw( std::runtime_error( "bump" ) ); }
+ void on( const Ins & ) { throw( std::runtime_error( "insertion" ) ); }
+ };
+
+/// hears the insertions and Rebuilt, not the erasures, their inverses
+struct InsOnly
+{
+ int ins = 0 , rebuilt = 0;
+ void on( const Ins & ) { ++ins; }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// reads the key of the item at each change of key: whether it is the key
+/// after the change, as for every event
+struct ReadsKey
+{
+ const KD * d = nullptr;
+ int told = 0;
+ bool after = true;
+ void on( const KC & e ) {
+  ++told;
+  after = after && ( d->item( e.h ).key == e.to );
+  }
+ };
+
+/// has group hooks, and throws at every change of key
+struct GroupThrower
+{
+ int begins = 0 , ends = 0;
+ void on( const KC & ) { throw( std::runtime_error( "group" ) ); }
+ void group_begin( void ) { ++begins; }
+ void group_end( void ) { ++ends; }
+ };
+
+}  // end( namespace )
+
+// the strong guarantee of tell( e , undo ) kept when an observer already
+// told cannot hear the inverse: the event has none, the inverse is not in
+// the list, or the observer has no on() for it; it gets Rebuilt, and the
+// inverse goes after the undo of the structure
+ADS_TEST( "mod-undo-no-inverse" )
+{
+ // no inverse, static and dynamic
+ {
+  BumpRec r;
+  BumpThrower t;
+  Bumper< Static< BumpRec , BumpThrower > > b( r , t );
+  CHECK_THROWS( b.bump( 2 ) , std::runtime_error );
+  CHECK( ( b.v == 0 ) && ( r.bumps == 1 ) && ( r.rebuilt == 1 ) );
+  CHECK( ! b.subject().missedStatic( 0 ) );
+  }
+ {
+  BumpRec r;
+  BumpThrower t;
+  Bumper< Dynamic<> > b;
+  const int id = b.subject().attach( r );
+  b.subject().attach( t );
+  CHECK_THROWS( b.bump( 2 ) , std::runtime_error );
+  CHECK( ( b.v == 0 ) && ( r.bumps == 1 ) && ( r.rebuilt == 1 ) );
+  CHECK( ! b.subject().missed( id ) );
+  // the inverse, Erased, not in the list
+  CHECK_THROWS( b.insert( 1 ) , std::runtime_error );
+  CHECK( ( b.n == 0 ) && ( r.ins == 1 ) && ( r.rebuilt == 2 ) );
+  }
+ // a static observer with no on() for the inverse
+ {
+  InsOnly io;
+  Thrower th;
+  Keyed< Static< InsOnly , Thrower > > s( 2 , io , th );
+  th.armed = true;
+  CHECK_THROWS( s.insert( 0 , 1 , 1 ) , std::runtime_error );
+  CHECK( ! s.item( 0 ).live && ( io.ins == 1 ) && ( io.rebuilt == 1 ) );
+  CHECK( ! s.subject().missedStatic( 0 ) );
+  }
+ // the inverse told after the undo, as every event after its change
+ {
+  KD d( 2 );
+  ReadsKey rk{ &d };
+  Thrower th;
+  d.subject().attach( rk );
+  d.subject().attach( th );
+  d.insert( 0 , 1 , 1 );
+  th.armed = true;
+  CHECK_THROWS( d.setKey( 0 , 5 ) , std::runtime_error );
+  CHECK( ( d.item( 0 ).key == 1 ) && ( rk.told == 2 ) && rk.after );
+  }
+ }
+
+// a mute that ends inside a batch opened after it began: its Rebuilt is
+// collected by the batch, and the changes after the mute follow it
+ADS_TEST( "mod-mute-in-batch" )
+{
+ KD d( 2 );
+ Rec r;
+ d.subject().attach( r );
+ {
+  auto q = ADS::quiet( d );
+  auto b = ADS::batch( d );
+  d.insert( 0 , 1 , 1 );
+  q.end();
+  b.close();
+  }
+ CHECK( r.one == std::vector< Ev >{ mod::Rebuilt{} } );
+ r.one.clear();
+ {
+  auto q = ADS::quiet( d );
+  auto b = ADS::batch( d );
+  d.setKey( 0 , 3 );
+  q.end();
+  d.assign( 0 , 4 );
+  }
+ CHECK( ( r.one.size() == 2 ) &&
+	std::holds_alternative< mod::Rebuilt >( r.one[ 0 ] ) &&
+	( r.one[ 1 ] == Ev( As{ 0 , 1 , 4 } ) ) );
+ }
+
+// a rollback of UndoLog whose apply() throws: on an undoable structure the
+// batch goes back to its open and the log stays whole, so that a later
+// rollback brings the structure to the checkpoint
+ADS_TEST( "mod-undolog-throw" )
+{
+ KU d( 2 );
+ UndoLog< Events > log;
+ d.subject().attach( log );
+ d.insert( 0 , 13 , 1 );
+ const std::size_t t0 = log.checkpoint();
+ d.setKey( 0 , 5 );
+ d.setKey( 0 , 6 );
+ Refuser rf;  // refuses the key 13, the inverse of the first change
+ const int ir = d.subject().attach( rf );
+ CHECK_THROWS( log.rollback( d , t0 ) , Refused );
+ CHECK( ( d.item( 0 ).key == 6 ) && ( log.checkpoint() == t0 + 2 ) );
+ d.subject().detach( ir );
+ log.rollback( d , t0 );
+ CHECK( ( d.item( 0 ).key == 13 ) && ( log.checkpoint() == t0 ) );
+ }
+
+// the small gaps of the subject: group_end() after an on() that throws
+// outside a channel, the mask after a Keep::Detach, an observer detached
+// under its guard of as(), and the end of a guard that may throw
+ADS_TEST( "mod-subject-gaps" )
+{
+ static_assert(
+   ! noexcept( std::declval< Unheard< KD , int > & >().end() ) );
+ // group_end() all the same, dynamic and static
+ {
+  KD d( 2 );
+  GroupThrower g;
+  d.subject().attach( g );
+  d.insert( 0 , 1 , 1 );
+  bool thrown = false;
+  try {
+   auto b = ADS::batch( d );
+   d.setKey( 0 , 2 );
+   b.close();
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  CHECK( thrown && ( g.begins == 1 ) && ( g.ends == 1 ) );
+  }
+ {
+  GroupThrower g;
+  Keyed< Static< GroupThrower > > s( 2 , g );
+  s.insert( 0 , 1 , 1 );
+  bool thrown = false;
+  try {
+   auto b = ADS::batch( s );
+   s.setKey( 0 , 2 );
+   b.close();
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  CHECK( thrown && ( g.begins == 1 ) && ( g.ends == 1 ) );
+  }
+ // the kind of an observer that left out of the mask
+ {
+  KD d( 2 );
+  Leaver lv;
+  d.subject().attach( lv );
+  constexpr std::size_t k = mod::index_v< As , Events >;
+  CHECK( ( d.subject().mask() >> k ) & 1u );
+  d.insert( 0 , 1 , 1 );
+  d.assign( 0 , 2 );
+  CHECK( ( lv.told == 1 ) && ( ( ( d.subject().mask() >> k ) & 1u ) == 0 ) );
+  }
+ // detached under its guard: its number is not given to another until
+ // the guard ends, which releases it, and the batches go on
+ {
+  KD d( 2 );
+  Rec k , z;
+  const int ik = d.subject().attach( k );
+  {
+   auto g = ADS::as( d , ik );
+   d.subject().detach( ik );
+   const int iz = d.subject().attach( z );
+   CHECK( iz != ik );
+   d.insert( 0 , 1 , 1 );
+   CHECK( k.one.empty() && ( z.one.size() == 1 ) );
+   d.subject().detach( iz );
+   }
+  CHECK( d.subject().attach( k ) == ik );
+  {
+   auto b = ADS::batch( d );
+   d.assign( 0 , 3 );
+   }
+  CHECK( k.one.size() == 1 );
+  }
+ }
+
+// found by engineered_model: an observer that asks to leave and then
+// throws in the same batch is gone, not missed; the net events of a batch
+// of an array never erase an index before a later one, which would be no
+// history of the array
+ADS_TEST( "mod-model-finds" )
+{
+ using AS = mod::Assigned< std::size_t , int >;
+ using AI = mod::Inserted< std::size_t , std::size_t , int >;
+ using AE = mod::Erased< std::size_t , std::size_t , int >;
+ // it leaves at its first write and throws at its first insertion
+ struct LeaveThrow
+ {
+  int sets = 0 , pushes = 0;
+  Keep on( const AS & ) {
+   ++sets;
+   return( Keep::Detach );
+   }
+  void on( const AI & ) {
+   ++pushes;
+   throw( std::runtime_error( "push" ) );
+   }
+  };
+ {
+  ObservableArray< int , Dynamic<> > a( 2 );
+  LeaveThrow o;
+  const int id = a.subject().attach( o );
+  bool thrown = false;
+  try {
+   auto b = ADS::batch( a );
+   a.set( 0 , 1 );
+   a.push_back( 2 );
+   b.close();
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  CHECK( thrown && ( o.sets == 1 ) && ( o.pushes == 1 ) );
+  CHECK( ! a.subject().attached( id ) );
+  a.set( 1 , 3 );
+  CHECK( o.sets == 1 );
+  }
+ {
+  LeaveThrow o;
+  ObservableArray< int , Static< LeaveThrow > > a( 2 , 0 , o );
+  bool thrown = false;
+  try {
+   auto b = ADS::batch( a );
+   a.set( 0 , 1 );
+   a.push_back( 2 );
+   b.close();
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  CHECK( thrown && ! a.subject().missedStatic( 0 ) );
+  a.set( 1 , 3 );
+  CHECK( o.sets == 1 );
+  }
+ // a write of the index 2, then the erasures of 3 and of 2: the net events
+ // erase 3 first, and apply() of each, in their order, makes the batch
+ struct Replay
+ {
+  std::vector< int > * m = nullptr;
+  std::vector< std::size_t > erased;
+  void on( const AS & e ) { ( *m )[ e.h ] = e.to; }
+  void on( const AI & e ) { m->push_back( e.value ); }
+  void on( const AE & e ) noexcept {
+   erased.push_back( e.h );
+   if( e.h + 1 == m->size() )
+    m->pop_back();
+   }
+  };
+ ObservableArray< int , Dynamic<> > a( { 0 , 1 , 2 , 3 } );
+ std::vector< int > m{ 0 , 1 , 2 , 3 };
+ Replay r;
+ r.m = &m;
+ a.subject().attach( r );
+ {
+  auto b = ADS::batch( a );
+  a.set( 2 , 9 );
+  a.pop_back();
+  a.pop_back();
+  }
+ CHECK( ( r.erased == std::vector< std::size_t >{ 3 , 2 } ) &&
+	( m == a.values() ) );
+ }
+
+/*--------------------------------------------------------------------------*/
 /*------------------ End File engineered_modification.cpp ------------------*/
 /*--------------------------------------------------------------------------*/

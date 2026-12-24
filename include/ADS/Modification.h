@@ -45,8 +45,9 @@
  * hearing the changes made while it lives, all the others hearing them;
  * `channel( s1 , s2 , ... )` is a batch over several structures, each
  * observer getting its group hooks once; `tell( e , undo )` gives the
- * strong guarantee against an observer that throws, by the inverse events
- * and the undo of the structure, while at `tell( e )` and at the close of
+ * strong guarantee against an observer that throws, by the undo of the
+ * structure and then the inverse events (`Rebuilt` to an observer that
+ * cannot hear the inverse), while at `tell( e )` and at the close of
  * a batch the observers after one that throws are told all the same, the
  * one that threw gets `Rebuilt` (or is marked as missed) and the first
  * exception goes on (the destructors of the groups of RAII throw nothing,
@@ -1087,6 +1088,29 @@ template< class T , class E >
  return( Inner< T , I >{ inverse( x.e ) , x.at } );
  }
 
+/// \cond
+namespace detail
+{
+
+/// what an event with no inverse gives in its place at a rollback: none
+/// of the lists has it, so that an observer already told of the event is
+/// marked as missed, and gets `Rebuilt` [see `Subject::emit()`]
+struct NoInverse
+{ };
+
+/// the inverse of \f$ e \f$, `NoInverse` if it has none
+template< class E >
+[[nodiscard]] constexpr auto inverseOf( const E & e )
+{
+ if constexpr( invertible< E > )
+  return( inverse( e ) );
+ else
+  return( NoInverse() );
+ }
+
+}  // end( namespace detail )
+/// \endcond
+
 /// the event `E` that a translator derives from the event `S` of a block,
 /// with its provenance: `S` is the event of the block as the outer
 /// structure tells it (`Inner< Tag , X >`, with the index of the block),
@@ -1465,7 +1489,9 @@ template< class O >
 concept inhibitable = requires { O::inhibitable; } && bool( O::inhibitable );
 
 /// an observer with a filter of the kinds at run time: the bit \f$ i \f$
-/// of `mask()` for the \f$ i \f$-th event of the structure
+/// of `mask()` for the \f$ i \f$-th event of the structure, read at each
+/// delivery for a static observer, once at its attach for a dynamic one
+/// (its slot keeps the mask: attach it again to change it)
 template< class O >
 concept masked = requires( const O & o )
 {
@@ -1871,10 +1897,18 @@ struct commute_listed
 struct commute_all
 { };
 
+/// the commutation of a `Pending` that holds only events of items, as a
+/// run of the rule (1.15) [see `run_commutation`]: that of the list, by
+/// `commute_traits`, among the events of items alone, so that the places
+/// of the kinds that commute with every event of items are not kept
+struct commute_items
+{ };
+
 /// a commutation of a `Pending` and of `coalesceByKey()`
 template< class C >
 concept commute_policy =
-  std::same_as< C , commute_listed > || std::same_as< C , commute_all >;
+  std::same_as< C , commute_listed > || std::same_as< C , commute_all > ||
+  std::same_as< C , commute_items >;
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- THE COMPOSITIONS ----------------------------*/
@@ -2047,6 +2081,13 @@ struct Barriers< L , commute_listed , D >
   }
  };
 
+/// the barriers of a `Pending` of events of items of a list that declares
+/// its commutation: as with `commute_listed`
+template< class L , bool D >
+ requires( D )
+struct Barriers< L , commute_items , D > : Barriers< L , commute_listed , D >
+{ };
+
 /// the kinds of `L` that the kind `k` does not commute with, as bits: by
 /// pairs when the list declares its commutation, by the events of items
 /// (which commute with each other and with nothing else) when it does not
@@ -2077,6 +2118,34 @@ inline constexpr auto noncommuting = [] {
    ( ( m[ i++ ] = item_role< E > ? all & ~items : all ) , ... );
    }( static_cast< L * >( nullptr ) );
  return( m );
+ }();
+
+/// the kinds of `L` that the kind `k` does not commute with under the
+/// commutation `C`: those of `noncommuting`, only the events of items
+/// with `commute_items`
+template< class L , class C >
+inline constexpr auto noncommuting_by = [] {
+ std::array< std::uint64_t , L::size > m = noncommuting< L >;
+ if constexpr( std::same_as< C , commute_items > ) {
+  std::uint64_t items = 0;
+  [ & ]< class... E >( list< E... > * ) {
+   std::size_t j = 0;
+   ( ( items |= std::uint64_t( item_role< E > ? 1 : 0 ) << j++ ) , ... );
+   }( static_cast< L * >( nullptr ) );
+  for( auto & x : m )
+   x &= items;
+  }
+ return( m );
+ }();
+
+/// the kinds of `L` that some kind does not commute with under `C`, as
+/// bits: the only ones whose places a `Pending` keeps
+template< class L , class C >
+inline constexpr std::uint64_t barred = [] {
+ std::uint64_t b = 0;
+ for( const std::uint64_t x : noncommuting_by< L , C > )
+  b |= x;
+ return( b );
  }();
 
 }  // end( namespace detail )
@@ -2236,7 +2305,7 @@ class Pending
 {
 
  static_assert( commute_policy< Commute > ,
-		"ADS: commute_listed or commute_all" );
+		"ADS: commute_listed, commute_all or commute_items" );
 
  using Var = variant_t< L >;              ///< an event
  using K = detail::key_of_t< L , KeyOf >;  ///< a key
@@ -2623,9 +2692,10 @@ template< class L , class F >
 void visitKind( std::size_t k , F && f );
 
 /// the events of the run R, all of kind E, given to o through A: as one
-/// span when it takes them, one by one otherwise; whether it asked to leave
+/// span when it takes them, one by one otherwise; \f$ \mathit{leave} \f$
+/// set as soon as it asks to leave, also if a later event throws
 template< class A , class O , class E , class Var >
-bool giveRun( O & o , std::span< const Var > R );
+void giveRun( O & o , std::span< const Var > R , bool & leave );
 
 /// the detached static observers, as bits, kept only if one may leave
 template< bool B >
@@ -2761,6 +2831,35 @@ bool beginGroup( void * o , void ( *end )( void * ) , B && begin )
   }
  return( false );
  }
+
+/// `group_end()` of an observer whose group began outside a channel,
+/// called if an exception leaves the scope before `dismiss()`, its own
+/// exception swallowed (the first one goes on): so that an observer that
+/// throws in a group gets its `group_end()` all the same, as in a channel
+class EndOnThrow
+{
+ public:
+ /// \f$ \mathit{end}( o ) \f$ on a throw, nothing if \f$ \mathit{end}
+ /// \f$ is null
+ EndOnThrow( void ( *end )( void * ) , void * o ) noexcept
+     : f_end( end ) , f_o( o ) { }
+ EndOnThrow( const EndOnThrow & ) = delete;
+ EndOnThrow & operator=( const EndOnThrow & ) = delete;
+ /// the group ended normally: nothing to do
+ void dismiss( void ) const noexcept { f_end = nullptr; }
+ ~EndOnThrow() {
+  if( f_end )
+   try {
+    f_end( f_o );
+    }
+   catch( ... ) {
+    }
+  }
+
+ private:
+ mutable void ( *f_end )( void * );
+ void * f_o;
+ };
 
 /// the address of the observer \f$ o \f$, the key of a channel
 template< class O >
@@ -3064,7 +3163,8 @@ class StaticSet
    f();
    }
   catch( ... ) {
-   f_miss |= std::uint64_t( 1 ) << I;
+   if( ! f_off.off( I ) )  // one that left is not missed
+    f_miss |= std::uint64_t( 1 ) << I;
    noteFault( f_fault , t );
    }
   }
@@ -3121,14 +3221,20 @@ class StaticSet
    }
   }
 
+ /// the inverse \f$ e \f$ to the observer I if it was told the event:
+ /// one that has no `on()` for it (or no inverse, `NoInverse`) is marked
+ /// as missed, so that it gets `Rebuilt` [see `heal()`]
  template< std::size_t I , class E , class Inv >
- void back( const Inv & e , const Trail & t ,
-	    std::uint64_t & leave ) noexcept {
-  if constexpr( calls< Ai< I > , Oi< I > , Inv > ) {
-   if( ( ( t.st >> I ) & 1u ) == 0 )
-    return;
-   if( f_off.off( I ) )
-    return;  // it left at the event, as a dynamic one that left
+ void back( [[maybe_unused]] const Inv & e , const Trail & t ,
+	    [[maybe_unused]] std::uint64_t & leave ) noexcept {
+  if( ( ( t.st >> I ) & 1u ) == 0 )
+   return;
+  if( f_off.off( I ) )
+   return;  // it left at the event, as a dynamic one that left
+  if constexpr( std::is_same_v< Inv , detail::NoInverse > ||
+		! calls< Ai< I > , Oi< I > , Inv > )
+   f_miss |= std::uint64_t( 1 ) << I;
+  else {
    try {
     if constexpr( calls_keep< Ai< I > , Oi< I > , Inv > ) {
      if( Ai< I >::one( std::get< I >( f_o ) , e ) == Keep::Detach )
@@ -3195,6 +3301,11 @@ class StaticSet
    ends = beginGroup( addressOf( o ) , &endOf< I > ,
 		      [ & ]( void ) { Ai< I >::begin( o , g ); } );
   bool leave = false;
+  // group_end() also when an on() throws, outside a channel (which ends
+  // the groups it began itself)
+  const EndOnThrow closing(
+    ( calls_group< Ai< I > , Oi< I > > && ends ) ? &endOf< I > : nullptr ,
+    addressOf( o ) );
   if constexpr( calls_span< Ai< I > , Oi< I > , Var > ) {
    if( ( kinds & ~m ) == 0 )
     Ai< I >::many( o , C );
@@ -3208,21 +3319,29 @@ class StaticSet
    }
   else {
    std::size_t i = 0;
-   while( i < C.size() ) {
-    const std::size_t k = C[ i ].index();
-    std::size_t j = i + 1;
-    while( ( j < C.size() ) && ( C[ j ].index() == k ) )
-     ++j;
-    if( ( m >> k ) & 1u )
-     visitKind< L >( k , [ & ]< class E >() {
-      if constexpr( calls< Ai< I > , Oi< I > , E > )
-       leave =
-	 giveRun< Ai< I > , Oi< I > , E >( o ,
-					   C.subspan( i , j - i ) ) || leave;
-      } );
-    i = j;
+   try {
+    while( i < C.size() ) {
+     const std::size_t k = C[ i ].index();
+     std::size_t j = i + 1;
+     while( ( j < C.size() ) && ( C[ j ].index() == k ) )
+      ++j;
+     if( ( m >> k ) & 1u )
+      visitKind< L >( k , [ & ]< class E >() {
+       if constexpr( calls< Ai< I > , Oi< I > , E > )
+	giveRun< Ai< I > , Oi< I > , E >( o , C.subspan( i , j - i ) ,
+					  leave );
+       } );
+     i = j;
+     }
+    }
+   catch( ... ) {
+    if constexpr( may_leave )
+     if( leave )
+      f_off.set( I );  // it asked to leave before it threw
+    throw;
     }
    }
+  closing.dismiss();
   if constexpr( calls_group< Ai< I > , Oi< I > > )
    if( ends )
     Ai< I >::end( o );
@@ -3239,7 +3358,13 @@ class StaticSet
   if constexpr( calls_group< Ai< I > , Oi< I > > )
    ends = beginGroup( addressOf( o ) , &endOf< I > ,
 		      [ & ]( void ) { Ai< I >::begin( o , g ); } );
-  Ai< I >::rebuilt( o );
+  {
+   const EndOnThrow closing(
+     ( calls_group< Ai< I > , Oi< I > > && ends ) ? &endOf< I > : nullptr ,
+     addressOf( o ) );
+   Ai< I >::rebuilt( o );
+   closing.dismiss();
+   }
   if constexpr( calls_group< Ai< I > , Oi< I > > )
    if( ends )
     Ai< I >::end( o );
@@ -3349,7 +3474,8 @@ class Slots
   /// its `prepare( e )` of each kind
   std::array< bool ( * )( const void * , const void * ) , K > prep{};
   /// a run of events of each kind
-  std::array< bool ( * )( void * , std::span< const Var > ) , K > run{};
+  std::array< void ( * )( void * , std::span< const Var > , bool & ) , K >
+    run{};
   /// its `on( s )` of the variant
   void ( *all )( void * , std::span< const Var > ) = nullptr;
   /// its group hooks
@@ -3367,6 +3493,9 @@ class Slots
   /// whether it missed events by an exception of its own, with no
   /// `Rebuilt` since
   bool missed = false;
+  /// whether it is the slot of an observer gone while guards kept it,
+  /// out of the observers and not yet free, until its last guard ends
+  bool parked = false;
   };
 
  public:
@@ -3531,7 +3660,7 @@ struct NoBlockSlots
   return( true );
   }
  template< class E , class Inv >
- constexpr void undo( const Inv & , const Trail & ) noexcept { }
+ constexpr void undo( const E & , const Inv & , const Trail & ) noexcept { }
  template< class Var >
  constexpr void deliverGroup( std::span< const Var > , const Group & ,
 			      Trail & ) { }
@@ -3727,15 +3856,22 @@ class BlockSlots
   return( x );
   }
 
- /// the inverse of \f$ x \f$ to the observers of its block already told
+ /// the inverse \f$ x \f$ of \f$ e \f$, an event of a block, to the
+ /// observers of that block already told; with no inverse (`NoInverse`)
+ /// they are marked as missed [see `Slots::undo()`]
  template< class E , class Inv >
- void undo( const Inv & x , const Trail & t ) noexcept {
-  if constexpr( inner_v< E > && inner_v< Inv > ) {
+ void undo( const E & e , const Inv & x , const Trail & t ) noexcept {
+  if constexpr( inner_v< E > ) {
    using T = typename E::tag;
    auto & tab = std::get< index_v< T , Tags > >( f_t );
-   const auto it = tab.find( keyOf( x ) );
-   if( it != tab.end() )
+   const auto it = tab.find( keyOf( e ) );
+   if( it == tab.end() )
+    return;
+   if constexpr( inner_v< Inv > )
     it->second.template undo< typename E::event >( x.e , t );
+   else
+    it->second.template undo< typename E::event >( detail::NoInverse() ,
+						   t );
    }
   }
 
@@ -3906,12 +4042,13 @@ template< class L >
 struct HandleHash;
 
 /// the commutation of the runs of events of items of the list `L`: that
-/// of the list when it declares one [see `commute_traits`], so that an
-/// event never joins the net event of its handle across one that it does
-/// not commute with, else every event of items commutes with every other
+/// of the list among its events of items when it declares one
+/// [`commute_items`, see `commute_traits`], so that an event never joins
+/// the net event of its handle across one that it does not commute with,
+/// else every event of items commutes with every other
 template< class L >
 using run_commutation = std::conditional_t< declares_commutation< L > ,
-					    commute_listed , commute_all >;
+					    commute_items , commute_all >;
 
 /// the engine of the runs of events of items of the rule (1.15): a
 /// `Pending` keyed by the handle, with the composition of `pushNet()`, in
@@ -4175,8 +4312,9 @@ class Subject
    after( t );
   }
 
- /// tells \f$ e \f$ at once to the observers that want it, also inside a
- /// batch or a mute, with no revision: an event of the progress of an
+ /// tells \f$ e \f$ at once to the observers that want it (those of the
+ /// inner blocks too, for an event of a block), also inside a batch or a
+ /// mute, with no revision: an event of the progress of an
  /// algorithm (e.g., a node expanded by a search), never a change of a
  /// structure, which batches and mutes are for; with static observers that
  /// have no mask and never leave, a direct call of each, with no test at
@@ -4192,18 +4330,24 @@ class Subject
    {
     const Telling telling( *this );
     f_st.template deliver< E , false >( e , t );
-    if constexpr( dynamic )
+    if constexpr( dynamic ) {
      f_dy.template deliver< E , false >( e , t );
+     if constexpr( blocks )
+      f_bl.template deliver< E , false >( e , t );
+     }
     }
    if( ( f_hold != 0 ) | t.failed | t.gone ) [[unlikely]]
     after( t );
    }
   }
 
- /// tells \f$ e \f$ with the strong guarantee: if an observer throws, the
- /// inverse of \f$ e \f$ goes to those already told, in reverse order,
+ /// tells \f$ e \f$ with the strong guarantee: if an observer throws,
  /// `undo()` (which must not throw) undoes the change of the structure,
- /// and the exception goes on
+ /// the inverse of \f$ e \f$ goes to those already told, in reverse
+ /// order, after it, and the exception goes on; one told that cannot hear
+ /// the inverse (\f$ e \f$ has none, or the observer has no `on()` for
+ /// it) gets `Rebuilt` instead, or is marked as missed if it does not
+ /// hear `Rebuilt` [see `missed()`]
  template< class E , class U >
  void emit( const E & e , U && undo );
 
@@ -4328,8 +4472,10 @@ class Subject
  /// suspends the events; with `rebuild`, `Rebuilt` at the end
  void mute( bool rebuild );
 
- /// ends a mute: `Rebuilt` if asked by one of the mutes nested, the audit
- /// against \f$ s \f$ otherwise
+ /// ends a mute: `Rebuilt` if asked by one of the mutes nested (collected
+ /// in place of the events before, if a batch or a delivery is open, also
+ /// one opened after the mute began), the audit against \f$ s \f$
+ /// otherwise
  template< class S >
  void unmute( const S & s );
 
@@ -4355,17 +4501,31 @@ class Subject
   if( ( f_st.inhibited() >> i ) & 1u )
    return( false );
   f_st.inhibit( i , true );
-  retag();
+  try {
+   retag();
+   }
+  catch( ... ) {  // nothing changed
+   f_st.inhibit( i , false );
+   throw;
+   }
   return( true );
   }
 
- /// hears again the changes from now on, after `inhibit( o )` gave true
+ /// hears again the changes from now on, after `inhibit( o )` gave true;
+ /// if it throws (`std::bad_alloc`), nothing changed
  template< class O >
  void release( O & o )
   requires( St::may_inhibit )
  {
-  f_st.inhibit( f_st.indexOf( addressOf( o ) ) , false );
-  retag();
+  const std::size_t i = f_st.indexOf( addressOf( o ) );
+  f_st.inhibit( i , false );
+  try {
+   retag();
+   }
+  catch( ... ) {
+   f_st.inhibit( i , true );
+   throw;
+   }
   }
 
  /// keeps the observer number \f$ \mathit{id} \f$ from hearing the
@@ -4376,19 +4536,43 @@ class Subject
  {
   ADS_PRE( f_dy.attached( id ) && ! telling() );
   f_dy.inhibit( id , true );
+  try {
+   retag();
+   }
+  catch( ... ) {  // nothing changed
+   f_dy.inhibit( id , false );
+   throw;
+   }
   reword();
-  retag();
   }
 
- /// releases one guard of `inhibitAt( id )`
+ /// releases one guard of `inhibitAt( id )`, also after the observer
+ /// detached (its slot, kept while a guard holds it, is then made free);
+ /// if it throws (`std::bad_alloc`), nothing changed
  /// \pre no observer is being told
  void releaseAt( int id )
   requires dynamic
  {
   ADS_PRE( ! telling() );
+  if( ! f_dy.attached( id ) ) {  // gone under the guard
+   f_dy.inhibit( id , false );
+   try {
+    retag();
+    }
+   catch( ... ) {
+    }  // a set that names one gone, which nobody hears: a cost only
+   reword();
+   return;
+   }
   f_dy.inhibit( id , false );
+  try {
+   retag();
+   }
+  catch( ... ) {
+   f_dy.inhibit( id , true );
+   throw;
+   }
   reword();
-  retag();
   }
 
 /*------------------------------- THE COUNTS -------------------------------*/
@@ -4931,9 +5115,9 @@ class RelaySubject
   }
 
  /// tells \f$ e \f$ with the strong guarantee: if a static observer of the
- /// block or an observer of the outer structure throws, the inverse of
- /// \f$ e \f$ goes to those of the block already told, `undo()` undoes the
- /// change, and the exception goes on
+ /// block or an observer of the outer structure throws, `undo()` undoes the
+ /// change, the inverse of \f$ e \f$ goes to those of the block already
+ /// told (`Rebuilt` to one that cannot hear it), and the exception goes on
  template< class E , class U >
  void emit( const E & e , U && undo ) {
   static_assert( contains_v< E , L > ,
@@ -4946,15 +5130,15 @@ class RelaySubject
    f_st.template deliver< E , true >( e , t );
    }
   catch( ... ) {
-   back< E >( e , t );
    undo();
-   f_st.heal();  // those whose inverse threw, on the block as it was
+   back< E >( e , t );
+   f_st.heal();  // Rebuilt to those missed, on the block as it was
    throw;
    }
   if constexpr( up< E > )
    f_out->emit( wrap( e ) , [ & ]( void ) noexcept {
-    back< E >( e , t );
     undo();
+    back< E >( e , t );
     f_st.heal();
     } );
   }
@@ -5164,11 +5348,11 @@ class RelaySubject
   std::rethrow_exception( f_st.fault() );
   }
 
- /// the inverse of \f$ e \f$ to the static observers already told
+ /// the inverse of \f$ e \f$ to the static observers already told,
+ /// those that cannot hear it marked as missed
  template< class E >
  void back( const E & e , const Trail & t ) noexcept {
-  if constexpr( invertible< E > )
-   f_st.template undo< E >( inverse( e ) , t );
+  f_st.template undo< E >( inverseOf( e ) , t );
   }
 
  /// the word of the root read, and the root told that the block has
@@ -5752,6 +5936,15 @@ class Batch
    }
   }
 
+ /// whether `rollback()` may be called: the batch is open, on a structure
+ /// that is undoable and can go back to the checkpoint of the batch
+ [[nodiscard]] bool reverts( void ) const {
+  if constexpr( undoable< S > )
+   return( ( f_s != nullptr ) && revertible( *f_s ) );
+  else
+   return( false );
+  }
+
  private:
  /// whether \f$ s \f$ can go back to the checkpoint of the batch: always,
  /// unless it tells otherwise by `revertible( t )`
@@ -5910,14 +6103,17 @@ class Unheard
  /// the observer hears again, if not yet
  ~Unheard() { end(); }
 
- /// the observer hears the changes from now on; idempotent
- void end( void ) noexcept {
+ /// the observer hears the changes from now on; idempotent; the set of
+ /// the observers kept may allocate: if it throws (`std::bad_alloc`), the
+ /// observer is still kept and `end()` may be called again (in the
+ /// destructor, which throws nothing, the program terminates)
+ void end( void ) {
   if( f_s ) {
-   S * s = std::exchange( f_s , nullptr );
    if constexpr( std::is_same_v< O , int > )
-    s->subject().releaseAt( f_id );
+    f_s->subject().releaseAt( f_id );
    else
-    s->subject().release( *f_o );
+    f_s->subject().release( *f_o );
+   f_s = nullptr;
    }
   }
 
@@ -6147,8 +6343,8 @@ template< class... S >
 /// 1 & \textbf{procedure}\ \mathrm{rollback}( s , t ) \cr
 /// 2 & \quad \text{open a batch on } s;\ \text{stop recording} \cr
 /// 3 & \quad \textbf{while}\ |R| > t\ \textbf{do} \cr
-/// 4 & \qquad e \gets \text{the last event of } R;\ \text{remove it};
-///     \ s.\mathrm{apply}( e^{-1} ) \cr
+/// 4 & \qquad e \gets \text{the last event of } R;
+///     \ s.\mathrm{apply}( e^{-1} );\ \text{remove it from } R \cr
 /// 5 & \quad \text{close the batch};\ \text{record again}
 /// \end{array}}
 /// \f]
@@ -6207,13 +6403,21 @@ class UndoLog
 
  /// \f$ s \f$ back to the checkpoint \f$ t \f$, by `s.apply()` of the
  /// inverses, in one batch, so that the other observers get their net
- /// effect
+ /// effect; if an `apply()` throws, the batch goes back to its open when
+ /// the structure is undoable, the log kept whole, else the events whose
+ /// inverses were applied leave it, so that a later rollback undoes the
+ /// others; the exception goes on
  /// \pre \f$ t \f$ is a checkpoint of this log, not older than its last
  ///      `Cleared`, `Rebuilt` or `Replaced`
  template< class S >
  void rollback( S & s , std::size_t t );
 
  private:
+ /// the events after the first \f$ k \f$, undone, out of the log
+ void forgetAfter( std::size_t k ) noexcept {
+  f_log.erase( f_log.begin() + std::ptrdiff_t( k ) , f_log.end() );
+  }
+
  void forget( void ) noexcept {
   f_base += f_log.size();
   f_log.clear();
