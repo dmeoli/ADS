@@ -2190,6 +2190,11 @@ is 0; hence $M x = 0$ with probability at most $1 / 2$. A run makes three
 products of a matrix by a vector. $\square$
 
 Hence, the test costs $O( K n^2 )$, against the product of two matrices.
+The signs of $x$, and the assignments of `halfSatisfiable()` below, are drawn
+by `std::bernoulli_distribution` (since 0.2.0), which takes fair bits from
+any uniform random bit generator, whereas the lowest bit of a draw is
+constant for some of them (a generator of even numbers, or a linear
+congruential one modulo a power of 2).
 Last, `halfSatisfiable()` (exercise 17.5) decides whether a boolean
 formula of $n$ variables is true on more than half of the assignments, by
 the fraction of the true ones among $K$ random assignments. If the true

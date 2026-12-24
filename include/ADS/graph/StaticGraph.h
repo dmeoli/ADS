@@ -361,16 +361,16 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  ///     \mathit{weight} )
  /// \end{array}}
  /// \f]
- /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes, fewer than
- ///      \f$ 2^{31} \f$ arcs
+ /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes
+ /// \throw std::length_error if there are \f$ 2^{31} - 1 \f$ arcs or more
  StaticGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
 	      bool directed = true );
 
  /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$ and of the given
  /// edges, with the static observers `o...` of `Policy`, which must outlive
  /// it
- /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes, fewer than
- ///      \f$ 2^{31} \f$ arcs
+ /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes
+ /// \throw std::length_error if there are \f$ 2^{31} - 1 \f$ arcs or more
  template< class... O >
   requires( sizeof...( O ) > 0 )
  StaticGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
@@ -378,8 +378,8 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
 
  /// the unweighted graph of the nodes \f$ 0 , \ldots , n - 1 \f$ and of the
  /// edges \f$ E \f$
- /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes, fewer than
- ///      \f$ 2^{31} \f$ arcs
+ /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes
+ /// \throw std::length_error if there are \f$ 2^{31} - 1 \f$ arcs or more
  StaticGraph( int n , const std::vector< std::pair< int , int > > & E ,
 	      bool directed = true )
   requires( ! weighted );

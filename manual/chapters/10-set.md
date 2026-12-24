@@ -1921,6 +1921,9 @@ order of their quotients. In particular, the run of $q$ starts at the slot $q$,
 or just after the runs before it if these reach that slot, as in the hashing of
 Robin Hood of [Celis et al. 1985](Z-bibliography.md#ref-celis1985) (cf. the
 linear probing of [§7.5](07-dictionary.md#sec-7-5)).
+A count, and the number of keys of the filter, saturate at $2^{64} - 1$
+instead of wrapping (since 0.2.0), so that a key inserted $2^{63}$ times twice
+is still there.
 We remark at once that, on the benchmark of the filters of `bench/hashing.cpp`,
 which times it against cqf, the implementation of its authors, at the same
 slots and remainders, this filter has not been faster than cqf in the
@@ -2594,7 +2597,10 @@ filter of [§10.9](10-set.md#sec-10-9), whose slots hold $f + r$ bits, a
 fingerprint and a memento. The high $\ell + f$ bits $y$ of the hash of $\pi( x
 )$ give the quotient $\lfloor y / 2^f \rfloor$ and the fingerprint $\phi = y
 \bmod 2^f$. The latter is replaced by 1 if it is 0, and hence no fingerprint
-is 0.
+is 0. Since $y$ comes from a hash of 64 bits, $\ell + f \le 64$; the default
+$f$ is the room of a slot, $8 s - r$ bits for slots of $s$ bytes, but at most
+$64 - \ell$ (since 0.2.0), and a larger $f$ asked for throws
+`std::length_error` ([§1.7.1](01-introduction.md#sec-1-7-1)).
 
 A run holds its *keepsake boxes*, one per fingerprint, in increasing order of
 the fingerprints. The box of $\phi$ holds the mementos $\mu_1 \le \cdots \le

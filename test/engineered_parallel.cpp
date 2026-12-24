@@ -1551,8 +1551,8 @@ ADS_TEST( "concurrent-union-find-edges" )
    }
   }
  CHECK_THROWS( ConcurrentUnionFind( std::size_t( 1 ) << 31 ) ,
-	       contract_violation );
- CHECK_THROWS( ConcurrentUnionFind( std::size_t( -1 ) ) , contract_violation );
+	       std::length_error );
+ CHECK_THROWS( ConcurrentUnionFind( std::size_t( -1 ) ) , std::length_error );
  // the parents written by the blocks of a parallel loop
  {
   ThreadPool pool( 4 );

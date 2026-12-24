@@ -62,7 +62,10 @@ V SingleWriterFlatTable< K , V , H , Eq , C >::valueOf( std::uint64_t w )
 template< class K , class V , class H , class Eq , class C >
 bool SingleWriterFlatTable< K , V , H , Eq , C >::zeroKey( const K & k )
 {
- return( bits( k ) == 0 );
+ if constexpr( std::is_floating_point_v< K > )
+  return( k == K( 0 ) );  // -0 too, equal to +0 by Eq
+ else
+  return( bits( k ) == 0 );
  }
 
 template< class K , class V , class H , class Eq , class C >

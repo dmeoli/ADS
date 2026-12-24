@@ -708,6 +708,24 @@ ordered  bool-set-words       vettore booleano a parole di 64 bit
 ordered  roaring-bitmap       bitmap compresse Roaring
 ordered  roaring-bitmap-events eventi della bitmap Roaring agli osservatori
 ordered  adaptive-radix-tree  albero radice adattivo su stringhe
+ordered  order-oracle-strings  ordine dei dizionari di stringhe, byte alti
+ordered  order-oracle-numbers  ordine degli indici PGM e del learned sort, ±0
+ordered  order-key-zeros      chiavi d'ordine delle code su coppie con ±0
+ordered  insertion-sentinel-stable  sentinella per rotazione, stabile
+ordered  flat-tables-zeros    tabelle piatte dei thread, -0 e +0 una chiave
+
+# the keys of the floating point numbers with -fno-signed-zeros
+fastmath ordered-bits-zeros   -0 e +0 una chiave, calcolata sui bit
+fastmath pgm-zeros            indice PGM su molti zeri, cercando -0
+fastmath sort-zeros           sort() su zeri dei due segni
+
+# the widths of the representations, beyond the book
+widths   narrow               narrow() e checkLimit() ai bordi dei tipi
+widths   limits-every-build   limiti delle larghezze in ogni build, al tetto
+widths   memento-wide-storage filtro Memento su 32 e 64 bit, posti in 64 bit
+widths   cqf-count-saturates  conteggi saturati del filtro a quozienti
+widths   consensus-epsilon-limit  frammenti di ConsensusRecSplit in 63 bit
+widths   monte-carlo-bits     bit equi dei Monte Carlo, overflow evitato
 
 # the standard interface of the containers, beyond the book
 interop  sequences            iteratori delle sequenze, std e Boost

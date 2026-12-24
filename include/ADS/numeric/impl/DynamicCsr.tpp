@@ -39,9 +39,10 @@ template< class I , class V >
 std::size_t DynamicCsr< I , V >::append( std::span< const I > ind ,
 					std::span< const V > val )
 {
- ADS_PRE( ( ind.size() == val.size() ) &&
-	  ( f_ind.size() + ind.size() <=
-	    std::size_t( std::numeric_limits< I >::max() ) ) );
+ ADS_PRE( ind.size() == val.size() );
+ checkLimit( f_ind.size() + ind.size() ,
+	     std::uint64_t( std::numeric_limits< I >::max() ) ,
+	     "DynamicCsr: more nonzeros than the largest index" );
  f_ind.insert( f_ind.end() , ind.begin() , ind.end() );
  f_val.insert( f_val.end() , val.begin() , val.end() );
  f_beg.push_back( I( f_ind.size() ) );
@@ -56,9 +57,10 @@ std::size_t DynamicCsr< I , V >::append( std::size_t r , const I * beg ,
  const std::size_t first = rows();
  if( r == 0 )
   return( first );
- ADS_PRE( ( beg != nullptr ) && std::is_sorted( beg , beg + r + 1 ) &&
-	  ( f_ind.size() + std::size_t( beg[ r ] - beg[ 0 ] ) <=
-	    std::size_t( std::numeric_limits< I >::max() ) ) );
+ ADS_PRE( ( beg != nullptr ) && std::is_sorted( beg , beg + r + 1 ) );
+ checkLimit( f_ind.size() + std::size_t( beg[ r ] - beg[ 0 ] ) ,
+	     std::uint64_t( std::numeric_limits< I >::max() ) ,
+	     "DynamicCsr: more nonzeros than the largest index" );
  const std::size_t s = std::size_t( beg[ 0 ] ) , e = std::size_t( beg[ r ] );
  const I shift = I( f_ind.size() ) - beg[ 0 ];
  f_ind.insert( f_ind.end() , ind + s , ind + e );

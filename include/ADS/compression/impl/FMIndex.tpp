@@ -23,8 +23,8 @@ inline BasicFMIndex< Count >::BasicFMIndex( std::string_view s ,
     : f_n( s.size() ) , f_b( b ) , f_mu( mu ) , f_dollar( 0 )
 {
  ADS_PRE( ( b > 0 ) && ( mu > 0 ) );
- ADS_PRE( std::uint64_t( s.size() ) <=
-	  std::uint64_t( std::numeric_limits< Count >::max() ) );
+ checkLimit( s.size() , std::uint64_t( std::numeric_limits< Count >::max() ) ,
+	     "FMIndex: a text longer than the largest count" );
  const detail::SentinelSuffixArray sa( s );
  const std::size_t rows = f_n + 1;
  f_L.assign( rows , '\0' );

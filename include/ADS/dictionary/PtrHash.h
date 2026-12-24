@@ -216,8 +216,9 @@ class PtrHash
  /// \f]
  /// Then the \f$ i \f$-th slot \f$ \ge n \f$ taken is remapped to the
  /// \f$ i \f$-th slot \f$ < n \f$ left free.
- /// \pre the keys are distinct (an audit) and fewer than \f$ 2^{32} \f$,
- ///      \f$ \lambda \ge 1 \f$ and \f$ 0.5 \le \alpha \le 1 \f$
+ /// \pre the keys are distinct (an audit), \f$ \lambda \ge 1 \f$ and
+ ///      \f$ 0.5 \le \alpha \le 1 \f$
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more
  /// \post the keys are mapped onto \f$ \{ 0 , \ldots , n - 1 \} \f$ (an
  ///       audit)
  explicit PtrHash( const std::vector< T > & keys , double lambda = 3 ,

@@ -154,7 +154,9 @@ std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C , P >::mark( void )
 template< class K , class V , class H , class Eq , class C , class P >
 bool ConcurrentFlatTable< K , V , H , Eq , C , P >::zeroKey( const K & k )
 {
- if constexpr( packed || inlined )
+ if constexpr( ( packed || inlined ) && std::is_floating_point_v< K > )
+  return( k == K( 0 ) );  // -0 too, equal to +0 by Eq
+ else if constexpr( packed || inlined )
   return( bits( k , 0 ) == 0 );
  else {
   ( void )k;

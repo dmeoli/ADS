@@ -172,7 +172,8 @@ ransDecompress( std::span< const std::uint8_t > in );
 /// 7 & \quad \textbf{return}\ g
 /// \end{array}}
 /// \f]
-/// \pre some frequency is positive, and at most \f$ 2^b \f$ are
+/// \pre \f$ 1 \le b \le 31 \f$, some frequency is positive, and at most
+///      \f$ 2^b \f$ are
 [[nodiscard]] inline std::array< std::uint32_t , 256 >
 scaleFrequencies( const std::array< std::uint64_t , 256 > & f , int b );
 

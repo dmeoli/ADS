@@ -146,7 +146,7 @@ class HuffmanWaveletTree
  /// 11 & \quad R_v \gets \mathrm{rank}_1( B , o_v ) \text{ for each node } v
  /// \end{array}}
  /// \f]
- /// \pre \f$ |x| < 2^{40} \f$
+ /// \throw std::length_error if \f$ |x| \ge 2^{40} \f$
  explicit HuffmanWaveletTree( std::span< const std::uint32_t > x ,
 			      bool withSelect = true );
 
@@ -177,7 +177,7 @@ class HuffmanWaveletTree
  ///     \gets \mathrm{rank}_1( B , o_v ) \text{ for each node } v
  /// \end{array}}
  /// \f]
- /// \pre \f$ |x| < 2^{40} \f$
+ /// \throw std::length_error if \f$ |x| \ge 2^{40} \f$
  template< Executor E >
  HuffmanWaveletTree( E & ex , std::span< const std::uint32_t > x ,
 		     bool withSelect = true );

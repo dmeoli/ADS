@@ -64,9 +64,13 @@
 /*--------------------------------------------------------------------------*/
 
 #include <concepts>
+#include <cstdint>
+#include <limits>
 #include <optional>
+#include <source_location>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/
@@ -169,6 +173,84 @@ namespace detail
 /// a precondition or a postcondition dearer than the operation, checked
 /// from level 3
 #define ADS_AUDIT( cond ) ADS_CONTRACT_CHECK( 3, "audit", cond )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- THE LIMITS OF THE WIDTHS -----------------------*/
+/*--------------------------------------------------------------------------*/
+
+// A condition that the caller of an operation must meet is a precondition,
+// checked by `ADS_PRE` and not in a release build: an index in its range, a
+// key in its universe, a vector sorted before a search. A limit of the width
+// that ADS chooses for a representation is not: a size that must fit in 32
+// bits (or in 31, or below 2^32 - 1, a value kept as a mark), the bits of a
+// quotient and of a fingerprint that must share a word of 64, an overhead
+// whose fragments must fit in a word. The caller does not see the width, a
+// release build would truncate the size or shift by a count out of the word,
+// with a wrong result and no message, and the check costs O( 1 ) per build;
+// hence a limit of a width is checked at every level, `NDEBUG` included, by
+// `ADS_REQUIRE_LIMIT( c , what )`, `checkLimit( n , m , what )` and
+// `narrow< U >( n , what )`, which throw `std::length_error`, as
+// `std::vector::reserve()` does beyond `max_size()`.
+
+namespace detail
+{
+
+/// a hook of the tests: every size checked by `checkLimit()` and `narrow()`
+/// is also compared with this cap, which a test lowers to meet the limit of
+/// a structure on a few items; the largest value otherwise
+inline std::uint64_t limitCap = std::numeric_limits< std::uint64_t >::max();
+
+[[noreturn]] inline void exceeded( const char * what ,
+				   const std::source_location & w )
+{
+ throw( std::length_error( std::string( "ADS: limit exceeded: " ) + what +
+			   " in " + w.function_name() + ", " + w.file_name() +
+			   ":" + std::to_string( w.line() ) ) );
+ }
+
+}  // end( namespace detail )
+
+/// a condition `cond` on a limit of a width, `what` the limit:
+/// `std::length_error` if it is false, at every level
+//! [limit]
+#define ADS_REQUIRE_LIMIT( cond, what )                                       \
+ do {                                                                         \
+  if( ! ( cond ) ) [[unlikely]]                                               \
+   ::ADS::detail::exceeded( what, std::source_location::current() );          \
+ } while( false )
+//! [limit]
+
+/// the size \f$ n \f$ against its largest value \f$ m \f$, `what` the limit:
+/// `std::length_error` if \f$ n > m \f$ (or \f$ n \f$ is above the cap of
+/// the tests), at every level; a negative \f$ n \f$ is left to the
+/// preconditions
+template< std::integral N >
+inline void checkLimit( N n , std::uint64_t m , const char * what ,
+			const std::source_location & w =
+			  std::source_location::current() )
+{
+ if constexpr( std::is_signed_v< N > )
+  if( n < 0 )
+   return;
+ if( ( std::uint64_t( n ) > m ) || ( std::uint64_t( n ) > detail::limitCap ) )
+  [[unlikely]] detail::exceeded( what , w );
+ }
+
+/// the size \f$ n \f$ as a `U`, `what` the limit: `std::length_error` if
+/// it is negative or above the largest `U` (or above the cap of the tests),
+/// at every level
+template< std::integral U , std::integral N >
+[[nodiscard]] inline U narrow( N n , const char * what ,
+			       const std::source_location & w =
+				 std::source_location::current() )
+{
+ if constexpr( std::is_signed_v< N > )
+  if( n < 0 ) [[unlikely]]
+   detail::exceeded( what , w );
+ checkLimit( n , std::uint64_t( std::numeric_limits< U >::max() ) , what ,
+	     w );
+ return( static_cast< U >( n ) );
+ }
 
 /*--------------------------------------------------------------------------*/
 /*----------------------- HELPERS OF THE CONDITIONS ------------------------*/

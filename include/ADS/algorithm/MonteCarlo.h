@@ -25,8 +25,9 @@
  *
  * The contracts [see `Contract.h`]: \f$ K \ge 0 \f$ repetitions,
  * `zeroPolynomial()` needs a degree \f$ d \f$ whose \f$ 2 d \f$ is a `long`,
- * and `freivalds()` needs three \f$ n \times n \f$ matrices. The functions are
- * defined in `MonteCarlo.tpp`.
+ * and `freivalds()` needs three \f$ n \times n \f$ matrices. The random signs
+ * and bits are drawn by `std::bernoulli_distribution`, fair whatever the low
+ * bit of the generator. The functions are defined in `MonteCarlo.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, chapter 17 and
  *      exercises 17.4 and 17.5,
@@ -91,6 +92,10 @@ namespace ADS
 /// 4 & \quad \textbf{return true}
 /// \end{array}}
 /// \f]
+/// The points have coordinates up to \f$ 2 d \f$, so that a term of degree
+/// \f$ d \f$ reaches \f$ ( 2 d )^d \f$, out of a `long` from \f$ d = 14 \f$
+/// on: \f$ p \f$ must then evaluate in a wider type, or modulo a prime
+/// larger than \f$ 2 d \f$, for the answer to keep its bound.
 /// \pre \f$ K \ge 0 \f$ and \f$ 2 d \f$ is a `long`, i.e.,
 ///      \f$ d \le \mathrm{LONG\_MAX} / 2 \f$
 template< class F , class R >

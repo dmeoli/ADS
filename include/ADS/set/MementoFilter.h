@@ -162,9 +162,13 @@ class MementoFilter
  /// the empty filter for \f$ n \f$ keys, at the load 0.95 when each takes
  /// a slot: \f$ m = 2^\ell \f$ quotients, the least power of 2 with
  /// \f$ 0.95 \, m \ge n \f$, at least 64; mementos of \f$ r \f$ bits and
- /// fingerprints of \f$ f \f$ (the bits of `S` left by \f$ r \f$, if 0)
+ /// fingerprints of \f$ f \f$ (if 0, the bits of `S` left by \f$ r \f$,
+ /// at most \f$ 64 - \ell \f$, so that a place takes \f$ \ell + f \le 64 \f$
+ /// bits of the hash)
  /// \pre \f$ r \ge 2 \f$, \f$ 2 \le f \f$, \f$ f + r \le \f$ the bits of
- /// `S`, \f$ r < w \f$ and \f$ m < 2^{40} \f$
+ /// `S` and \f$ r < w \f$
+ /// \throw std::length_error if \f$ m \ge 2^{40} \f$ or
+ ///        \f$ \ell + f > 64 \f$
  explicit MementoFilter( std::size_t n , int r = 8 , int f = 0 ,
 			 std::uint64_t seed = 1 );
 
@@ -233,7 +237,8 @@ class MementoFilter
  /// the table taken to \f$ m' \ge m \f$ quotients, a power of 2, the high
  /// bits of the fingerprints into the quotients, by the insertion of every
  /// box in order; false (and nothing changed) if they do not fit
- /// \pre \f$ m' \ge m \f$ a power of 2 with \f$ f - \log_2( m' / m ) \ge 2 \f$
+ /// \pre \f$ m' \ge m \f$ a power of 2
+ /// \throw std::length_error if \f$ f - \log_2( m' / m ) < 2 \f$
  bool resize( std::size_t m );
 
  /// the bound \f$ 2 n \rho / m \f$ of the false positive probability of an

@@ -222,11 +222,13 @@ class DotProductHash
 {
  public:
  /// a function with \f$ r \f$ random digits \f$ a_i \f$, from the seed
- /// \pre \f$ 2 \le m \le 2^{32} \f$ and \f$ r \ge 1 \f$
+ /// \pre \f$ m \ge 2 \f$ and \f$ r \ge 1 \f$
+ /// \throw std::length_error if \f$ m > 2^{32} \f$
  DotProductHash( std::uint64_t m , int r , std::uint64_t seed = 1 );
 
  /// the function of the digits \f$ a \f$
- /// \pre \f$ 2 \le m \le 2^{32} \f$, \f$ a \f$ not empty, each digit below
+ /// \throw std::length_error if \f$ m > 2^{32} \f$
+ /// \pre \f$ m \ge 2 \f$, \f$ a \f$ not empty, each digit below
  ///      \f$ m \f$
  DotProductHash( std::uint64_t m , std::vector< std::uint64_t > a );
 

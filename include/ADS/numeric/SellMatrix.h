@@ -113,7 +113,8 @@ class SellMatrix
  /// 8 & \qquad \text{the places left get the value 0}
  /// \end{array}}
  /// \f]
- /// \pre \f$ \sigma \ge 1 \f$ and \f$ m < 2^{32} \f$
+ /// \pre \f$ \sigma \ge 1 \f$
+ /// \throw std::length_error if \f$ m \ge 2^{32} \f$
  explicit SellMatrix( const CsrMatrix & A , std::size_t sigma = 256 );
 
  /// the number \f$ m \f$ of rows

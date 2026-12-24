@@ -83,18 +83,21 @@ template< class T , class C = std::less<> >
 void insertionSort( std::vector< T > & A , std::size_t lo , std::size_t hi ,
 		    C less = C() );
 
-/// the insertion sort with a sentinel: the minimum first goes to
-/// \f$ A[ 0 ] \f$, with \f$ n - 1 \f$ comparisons and one swap, so that the
-/// inner loop of each insertion needs no test on the index, since it stops at
-/// \f$ A[ 0 ] \f$ at the latest
+/// the insertion sort with a sentinel: the first minimum goes to
+/// \f$ A[ 0 ] \f$, with \f$ n - 1 \f$ comparisons and a rotation of the
+/// items before it, so that the inner loop of each insertion needs no test on
+/// the index, since it stops at \f$ A[ 0 ] \f$ at the latest; stable, as the
+/// rotation keeps the order of the items before the minimum, where a swap
+/// would carry \f$ A[ 0 ] \f$ past its equals (since 0.2.0)
 ///
 /// In pseudocode (section 2.7.2, with a sentinel):
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{procedure}\ \mathrm{insertionSortSentinel}( A , n ) \cr
 /// 2 & \quad \textbf{if}\ n < 2\ \textbf{then return} \cr
-/// 3 & \quad m \gets \mathrm{argmin}( A , 0 , n - 1 );\ A[ 0 ] \leftrightarrow
-///     A[ m ]\quad \triangleright\ \text{the sentinel} \cr
+/// 3 & \quad m \gets \text{the first } \mathrm{argmin}( A , 0 , n - 1 );
+///     \ A[ 0 .. m ] \gets ( A[ m ] , A[ 0 .. m - 1 ] )\quad \triangleright
+///     \ \text{the sentinel, by a rotation} \cr
 /// 4 & \quad \textbf{for}\ i \gets 2\ \textbf{to}\ n - 1\ \textbf{do} \cr
 /// 5 & \qquad x \gets A[ i ];\ j \gets i \cr
 /// 6 & \qquad \textbf{while}\ x < A[ j - 1 ]\ \textbf{do}\ A[ j ] \gets A[ j

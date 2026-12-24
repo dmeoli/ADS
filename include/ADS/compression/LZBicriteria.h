@@ -286,7 +286,7 @@ struct LZBicriteriaParse
 ///     \text{runs of 1 to 64 literals}
 /// \end{array}}
 /// \f]
-/// \pre \f$ |s| < 2^{32} - 1 \f$
+/// \throw std::length_error if \f$ |s| \ge 2^{32} - 1 \f$
 /// \post `lzBicriteriaDecode( lzBicriteriaEncode( s , result.phrases ) )
 ///       == s` (an audit), `result.space` the size of that code and
 ///       `result.time == lzBicriteriaTime( result.phrases , m )`; if

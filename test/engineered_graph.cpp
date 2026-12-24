@@ -1109,7 +1109,7 @@ ADS_TEST( "grid-graph-paths" )
 // the grids of 2^31 - 1 cells and nearly so, with no vector of the costs:
 // the names of the last cells and their moves, none of which overflows an
 // int (the sanitizers would tell), the four corners of the largest square,
-// and the contracts on a grid of 2^31 cells
+// and the limit on a grid of 2^31 cells
 ADS_TEST( "grid-graph-huge" )
 {
  using V = std::vector< int >;
@@ -1144,9 +1144,9 @@ ADS_TEST( "grid-graph-huge" )
    manhattan< long long >( GridCell( INT_MIN , 0 ) ,
 			   GridCell( INT_MAX , 0 ) ) ==
    1LL * INT_MAX - INT_MIN );
- CHECK_THROWS( GridGraph<>( 65536 , 32768 ) , contract_violation );
- CHECK_THROWS( GridGraph<>( k + 1 , k + 1 ) , contract_violation );
- CHECK_THROWS( GridGraph<>( INT_MAX , 2 ) , contract_violation );
+ CHECK_THROWS( GridGraph<>( 65536 , 32768 ) , std::length_error );
+ CHECK_THROWS( GridGraph<>( k + 1 , k + 1 ) , std::length_error );
+ CHECK_THROWS( GridGraph<>( INT_MAX , 2 ) , std::length_error );
  }
 
 // the two models of the cost of a move: the cell entered and the cell

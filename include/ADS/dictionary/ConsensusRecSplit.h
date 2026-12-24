@@ -81,9 +81,17 @@
  * `std::runtime_error` at once if two keys have the same hash, and
  * otherwise succeeds.
  *
- * The contracts [see `Contract.h`]: the keys distinct (an audit), fewer
- * than \f$ 2^{32} \f$, \f$ 0 < \varepsilon \le 1 \f$; \f$ K \f$ a power of 2
- * with \f$ 4 \le K \le 2^{16} \f$; after the build the keys are mapped onto
+ * The fragment of a task, the bits of a split of the largest nodes, must
+ * fit in a word of 63 bits, which bounds \f$ \varepsilon \f$ by
+ * \f$ \varepsilon_{\max}( K ) = 3.4 ( 63 - \log_2( 2^K / \binom{K}{K/2} ) )
+ * / K^{3/4} \f$: 1 up to \f$ K = 1024 \f$, then about 0.64, 0.38, 0.22,
+ * 0.13, 0.077 and 0.045 for \f$ K = 2^{11} , \ldots , 2^{16} \f$ (since
+ * 0.2.0); a larger \f$ \varepsilon \f$, like \f$ 2^{32} \f$ keys or more,
+ * throws `std::length_error` in every build.
+ *
+ * The contracts [see `Contract.h`]: the keys distinct (an audit),
+ * \f$ 0 < \varepsilon \le 1 \f$; \f$ K \f$ a power of 2 with
+ * \f$ 4 \le K \le 2^{16} \f$; after the build the keys are mapped onto
  * \f$ \{ 0 , \ldots , n - 1 \} \f$, an audit. The operations are defined in
  * `ConsensusRecSplit.tpp`.
  *
@@ -196,8 +204,9 @@ class ConsensusRecSplit
  /// \f]
  /// The levels are searched from the root down, the keys of each task
  /// grouped into its two halves before the next level.
- /// \pre the keys are distinct (an audit) and fewer than \f$ 2^{32} \f$,
- ///      \f$ 0 < \varepsilon \le 1 \f$
+ /// \pre the keys are distinct (an audit), \f$ 0 < \varepsilon \le 1 \f$
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more, or if
+ ///        \f$ \varepsilon \f$ is above \f$ \varepsilon_{\max}( K ) \f$
  /// \post the keys are mapped onto \f$ \{ 0 , \ldots , n - 1 \} \f$ (an
  ///       audit)
  explicit ConsensusRecSplit( const std::vector< T > & keys ,

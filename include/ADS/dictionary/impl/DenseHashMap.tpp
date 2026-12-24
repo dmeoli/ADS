@@ -402,7 +402,8 @@ DenseHashMap< K , V , H , Eq , A , P >::place( KK && k , Args &&... a )
   ADS_INVARIANT( consistent( x ) );
   return( std::pair< V * , bool >( &f_kv[ p ].second , false ) );
   }
- ADS_PRE( f_kv.size() < 0xFFFFFFFFULL );
+ ADS_REQUIRE_LIMIT( f_kv.size() < 0xFFFFFFFFULL ,
+		    "DenseHashMap: 2^32 - 1 pairs or more" );
  // the places full or counted, both known exactly [see unlink()]
  if( f_kv.size() + f_deleted >= f_max ) [[unlikely]]
   grow();
