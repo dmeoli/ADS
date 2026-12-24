@@ -73,6 +73,13 @@ plugins:
       draggable: false
       skip_classes: [no-zoom]
 
+# the menu of the versions of the site, which mike publishes one per folder
+# (latest, X.Y.Z, dev) [see .github/workflows/docs.yml]
+extra:
+  version:
+    provider: mike
+    default: latest
+
 # the displays set apart from their paragraphs and the names of the sources
 # made links, and the two variants of each figure [see hooks.py]
 hooks:
