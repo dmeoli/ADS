@@ -1790,7 +1790,7 @@ The optional libraries follow one convention. Each is turned on by an option
 `OFF` (`0`) to leave it out. All of these options are `AUTO` by default, except
 those of OpenMP, oneTBB, FastFlow and MPI, which are off
 ([§25.2](25-parallel.md#sec-25-2)), and the packages are built with all of them
-off ([§1.10.3](01-introduction.md#sec-1-10-3)).
+off ([appendix D](D-installing.md#app-D)).
 
 The makefile takes ADS from `lib/makefile-c`, which defines `ADSH` (the
 headers), `ADSINC` (the `-I`, the `-D` and the options of the backends turned
@@ -1822,20 +1822,18 @@ looks elsewhere, the CBLAS of Accelerate on macOS, and FastFlow in
 
 ### 1.10.3 Installing and using the library {#sec-1-10-3}
 
-An installation, by `cmake --install build --prefix <dir>` (or `make install
-PREFIX=<dir>`), also writes `ADS/ADSConfig.h`, whose `ADS_VERSION` (and
-`ADS_VERSION_MAJOR`, `ADS_VERSION_MINOR`, `ADS_VERSION_PATCH`) is the version
-of git, i.e., the last tag `vX.Y.Z` (that of `MODULE.bazel` in a clone without
-the tags). Another CMake project then uses it by
-
-```cmake
-find_package(ADS REQUIRED)
-target_link_libraries(<target> PRIVATE ADS::ADS)
-```
-
-or, with pkg-config, by `pkg-config --cflags ads`. Without CMake, the makefile
-of a program takes ADS from its sources, with the backends requested on its
-command line:
+The channels that distribute ADS (the package managers, the registries of
+Bazel and Meson, FetchContent and CPM.cmake), the command that installs it
+from each of them, the line of the build of a program that takes it, and
+the compilers and the backends of each system are given in [appendix
+D](D-installing.md#app-D), which is also the guide to the installation on
+the site of the manual. An installation, by any of them or by `cmake
+--install build --prefix <dir>` (or `make install PREFIX=<dir>`), also
+writes `ADS/ADSConfig.h`, whose `ADS_VERSION` (and `ADS_VERSION_MAJOR`,
+`ADS_VERSION_MINOR`, `ADS_VERSION_PATCH`) is the version of git, i.e., the
+last tag `vX.Y.Z` (that of `MODULE.bazel` in a clone without the tags).
+Without CMake, the makefile of a program takes ADS from its sources, with
+the backends requested on its command line:
 
 ```make
 ADSSDR = <the directory of ADS>
@@ -1845,17 +1843,6 @@ include $(ADSSDR)/lib/makefile-c
 prog: prog.cpp $(ADSH) $(ADSOBJ)
 	$(CXX) $(CXXFLAGS) $(ADSINC) -o $@ prog.cpp $(ADSOBJ) $(ADSLIB)
 ```
-
-The packages of vcpkg (`ads`), conda-forge (`cpp-ads`), Homebrew, Debian and
-Ubuntu (`libads-dev`), Conan, Spack, Nix, the AUR, MSYS2 and xmake install the
-same files, from the recipes of `packaging/`. Without installing anything, a
-CMake project can also take ADS at configure time, with FetchContent (CMake
-3.24 or later) or with CPM.cmake, as the README of the repository shows; as a
-subproject, ADS builds neither its tests nor its benchmarks. With Bazel,
-`bazel_dep(name = "ads", version = ...)` in `MODULE.bazel` and `deps =
-["@ads"]` take it from the Bazel Central Registry, and with Meson `meson wrap
-install ads` and `dependency('ads')` from WrapDB; in both, the targets compile
-in C++20.
 
 ### 1.10.4 The optional backends {#sec-1-10-4}
 
@@ -2015,11 +2002,12 @@ structures (chapter [22](22-succinct.md#ch-22)), the external memory
 (chapter [23](23-external.md#ch-23)), the concurrency (chapter
 [24](24-concurrent.md#ch-24)), the parallelism (chapter
 [25](25-parallel.md#ch-25)) and the distributed computations (chapter
-[26](26-distributed.md#ch-26)). Then three appendices describe how to write
+[26](26-distributed.md#ch-26)). Then four appendices describe how to write
 a new structure ([appendix A](A-writing-structure.md#app-A)), the
-benchmarks ([appendix B](B-benchmarks.md#app-B)) and, by examples, the use
-of ADS with other libraries ([appendix C](C-libraries.md#app-C)), and the
-bibliography closes the manual.
+benchmarks ([appendix B](B-benchmarks.md#app-B)), the use of ADS with
+other libraries, by examples ([appendix C](C-libraries.md#app-C)), and its
+installation from each channel that distributes it ([appendix
+D](D-installing.md#app-D)); the bibliography closes the manual.
 
 Part I is needed by all the others, and Part II by most of Part III. In turn,
 the chapters of Part IV need the structures that they compress, store or

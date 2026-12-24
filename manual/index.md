@@ -112,5 +112,6 @@ library; the API reference generated from them; this manual.
     * [Appendix A](chapters/A-writing-structure.md#app-A). Writing a new structure.
     * [Appendix B](chapters/B-benchmarks.md#app-B). The benchmarks.
     * [Appendix C](chapters/C-libraries.md#app-C). Working with other libraries.
+    * [Appendix D](chapters/D-installing.md#app-D). Installing ADS.
 
 Glossary and bibliography follow.
