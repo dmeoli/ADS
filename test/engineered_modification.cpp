@@ -2571,5 +2571,264 @@ ADS_TEST( "mod-no-allocation" )
  }
 
 /*--------------------------------------------------------------------------*/
+/*--------------------------- THE FAULTS OF THE OBSERVERS ------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// throws at every event when armed, and counts the Rebuilt it gets
+struct Faulty
+{
+ bool armed = true;
+ int told = 0 , rebuilt = 0;
+ void on( const Ins & ) { hit(); }
+ void on( const KC & ) { hit(); }
+ void on( const CC & ) { hit(); }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ void hit( void ) {
+  if( armed )
+   throw( std::runtime_error( "faulty" ) );
+  ++told;
+  }
+ };
+
+
+/// told the changes of key, which throws at the second (the inverse of
+/// the first, when the observer after it throws)
+struct ThrowsAtInverse
+{
+ int told = 0 , rebuilt = 0;
+ void on( const KC & ) {
+  if( ++told == 2 )
+   throw( std::runtime_error( "inverse" ) );
+  }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// appends its number to a log at each event
+struct Logger
+{
+ std::vector< int > * log = nullptr;
+ int me = 0;
+ void on( const As & ) { log->push_back( me ); }
+ };
+
+}  // end( namespace )
+
+// an observer that throws, attached before the others: the others are
+// told all the same, in a batch and out of one, the one that threw gets
+// Rebuilt (or is marked as missed if it does not hear it), the first
+// exception goes on from close(), and the destructors of a batch, of a
+// mute and of a channel throw nothing, so that they unwind together
+ADS_TEST( "mod-faults" )
+{
+ static_assert( std::is_nothrow_destructible_v< Batch< KD > > );
+ static_assert( std::is_nothrow_destructible_v< Quiet< KD > > );
+ // dynamic, the thrower first, in a batch closed by close()
+ {
+  Faulty f;
+  Rec r;
+  KD d( 4 );
+  const int idf = d.subject().attach( f );
+  d.subject().attach( r );
+  bool thrown = false;
+  try {
+   auto b = ADS::batch( d );
+   d.insert( 0 , 1 , 1 );
+   d.insert( 1 , 2 , 2 );
+   b.close();
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  CHECK( thrown && ( r.one.size() == 2 ) );
+  CHECK( ( f.rebuilt == 1 ) && ! d.subject().missed( idf ) );
+  CHECK( d.subject().depth() == 0 );
+  // the destructor: nothing goes on, the others told all the same
+  {
+   auto b = ADS::batch( d );
+   d.setKey( 0 , 5 );
+   }
+  CHECK( ( r.one.size() == 3 ) && ( f.rebuilt == 2 ) );
+  // out of a batch, a change with no undo: the others told, then the
+  // exception
+  CHECK_THROWS( d.setCost( 0 , 6 ) , std::runtime_error );
+  CHECK( ( r.one.size() == 4 ) && ( f.rebuilt == 3 ) );
+  CHECK( d.item( 0 ).cost == 6 );
+  // a change with its undo: the strong guarantee, nobody after it told
+  CHECK_THROWS( d.setKey( 0 , 7 ) , std::runtime_error );
+  CHECK( ( r.one.size() == 4 ) && ( d.item( 0 ).key == 5 ) );
+  }
+ // static, the thrower first
+ {
+  Faulty f;
+  Rec r;
+  Keyed< Static< Faulty , Rec > > s( 4 , f , r );
+  {
+   auto b = ADS::batch( s );
+   s.insert( 0 , 1 , 1 );
+   }
+  CHECK( ( r.one.size() == 1 ) && ( f.rebuilt == 1 ) );
+  CHECK( ! s.subject().missedStatic( 0 ) );
+  CHECK_THROWS( s.setCost( 0 , 3 ) , std::runtime_error );
+  CHECK( ( r.one.size() == 2 ) && ( f.rebuilt == 2 ) );
+  }
+ // a thrower that does not hear Rebuilt stays missed, until cleared
+ {
+  Thrower t;
+  Rec r;
+  KD d( 4 );
+  const int id = d.subject().attach( t );
+  d.subject().attach( r );
+  t.armed = true;
+  {
+   auto b = ADS::batch( d );
+   d.insert( 0 , 1 , 1 );
+   }
+  CHECK( ( r.one.size() == 1 ) && d.subject().missed( id ) );
+  d.subject().clearMissed( id );
+  CHECK( ! d.subject().missed( id ) );
+  }
+ // the inverse that throws: the observer gets Rebuilt on the structure as
+ // it was before the change
+ {
+  ThrowsAtInverse a;
+  Thrower t;
+  KD d( 2 );
+  const int ida = d.subject().attach( a );
+  d.subject().attach( t );
+  d.insert( 0 , 1 , 1 );
+  t.armed = true;
+  CHECK_THROWS( d.setKey( 0 , 4 ) , std::runtime_error );
+  CHECK( ( d.item( 0 ).key == 1 ) && ( a.rebuilt == 1 ) );
+  CHECK( ! d.subject().missed( ida ) );
+  }
+ // a batch whose close throws inside a mute of another structure, and
+ // an exception of the scope through a mute and a batch: nothing escapes
+ // the destructors, and the exception of the scope goes on
+ {
+  Faulty f;
+  KD d( 2 ) , e( 2 );
+  d.subject().attach( f );
+  {
+   auto q = ADS::quiet( e );
+   auto b = ADS::batch( d );
+   d.insert( 0 , 1 , 1 );
+   }
+  CHECK( ( f.rebuilt == 1 ) && ! e.subject().muted() );
+  std::string what;
+  try {
+   auto q = ADS::quiet( d );
+   auto b = ADS::batch( d );
+   d.insert( 1 , 2 , 2 );
+   throw( std::runtime_error( "scope" ) );
+   }
+  catch( const std::runtime_error & x ) {
+   what = x.what();
+   }
+  CHECK( ( what == "scope" ) && ( d.subject().depth() == 0 ) );
+  CHECK( ! d.subject().muted() );
+  }
+ }
+
+// the numbers of the observers detached are given again: the slots are at
+// most the observers attached at once, and the observers are told in the
+// order of their attachment
+ADS_TEST( "mod-slot-reuse" )
+{
+ KD d( 2 );
+ d.insert( 0 , 1 , 1 );
+ std::vector< int > log;
+ Logger a{ &log , 0 } , b{ &log , 1 } , c{ &log , 2 } , e{ &log , 3 };
+ for( int i = 0 ; i < 1000 ; ++i )
+  d.subject().detach( d.subject().attach( a ) );
+ CHECK( d.subject().slotCapacity() == 1 );
+ const int ia = d.subject().attach( a );
+ const int ib = d.subject().attach( b );
+ d.subject().attach( c );
+ d.subject().detach( ib );
+ const int ie = d.subject().attach( e );
+ CHECK( ( ie == ib ) && ( d.subject().slotCapacity() == 3 ) );
+ d.assign( 0 , 2 );
+ CHECK( log == std::vector< int >( { 0 , 2 , 3 } ) );
+ // the same in a batch
+ log.clear();
+ {
+  auto bt = ADS::batch( d );
+  d.assign( 0 , 3 );
+  }
+ CHECK( log == std::vector< int >( { 0 , 2 , 3 } ) );
+ d.subject().detach( ia );
+ CHECK( ! d.subject().attached( ia ) );
+ // a Keep::Detach frees the slot as well
+ Leaver lv;
+ const int il = d.subject().attach( lv );
+ d.assign( 0 , 4 );
+ CHECK( ( lv.told == 1 ) && ! d.subject().attached( il ) );
+ CHECK( d.subject().attach( a ) == il );
+ }
+
+// the rollback of a batch on the graph whatever the masks: an observer
+// that wants only the weights, or none at all, and the graph goes back to
+// where it was
+ADS_TEST( "mod-graph-trail" )
+{
+ using LG = ListGraph< long long >;
+ struct Weights
+ {
+  int n = 0;
+  [[nodiscard]] unsigned mask( void ) const {
+   return( GraphEvents::WEIGHT );
+   }
+  void notify( const GraphEvent< long long > & ) { ++n; }
+  void notify( std::span< const GraphEvent< long long > > s ) {
+   n += int( s.size() );
+   }
+  };
+ LG g( 4 );
+ g.insertEdge( 0 , 1 , 5 );
+ Weights w;
+ ObservedGraph< LG , Dynamic<> > og( g );
+ og.attach( w );
+ CHECK( og.mask() == GraphEvents::WEIGHT );
+ try {
+  auto b = og.batch();
+  og.insertEdge( 1 , 2 , 7 );
+  og.setWeight( 0 , 1 , 9 );
+  og.deleteEdge( 0 , 1 );
+  throw( std::runtime_error( "abort" ) );
+  }
+ catch( const std::runtime_error & ) {
+  }
+ CHECK( ( g.weight( 0 , 1 ) == 5 ) && ! g.weight( 1 , 2 ) );
+ CHECK( ( w.n == 0 ) && ( og.depth() == 0 ) );
+ // the trail of a batch closed is dropped at the next one
+ {
+  auto b = og.batch();
+  og.setWeight( 0 , 1 , 6 );
+  }
+ CHECK( ( w.n == 1 ) && ( g.weight( 0 , 1 ) == 6 ) );
+ try {
+  auto b = og.batch();
+  og.insertEdge( 2 , 3 , 1 );
+  throw( std::runtime_error( "abort" ) );
+  }
+ catch( const std::runtime_error & ) {
+  }
+ CHECK( ( g.weight( 0 , 1 ) == 6 ) && ! g.weight( 2 , 3 ) );
+ // a node inserted: the batch cannot be undone, its events are sent
+ try {
+  auto b = og.batch();
+  og.setWeight( 0 , 1 , 8 );
+  og.insertNode();
+  throw( std::runtime_error( "abort" ) );
+  }
+ catch( const std::runtime_error & ) {
+  }
+ CHECK( g.weight( 0 , 1 ) == 8 );
+ }
+
+/*--------------------------------------------------------------------------*/
 /*------------------ End File engineered_modification.cpp ------------------*/
 /*--------------------------------------------------------------------------*/

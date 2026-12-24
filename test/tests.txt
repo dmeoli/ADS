@@ -2088,6 +2088,9 @@ engineered_modification  mod-coalesce-by-key coalescenza per chiave, ricomposta 
 engineered_modification  mod-directions      variazioni per direzione, effetti, riassunto
 engineered_modification  mod-engine          un motore di consolidamento, punti di ingresso equivalenti
 engineered_modification  mod-no-allocation   nessuna allocazione per lotto a regime, shrink
+engineered_modification  mod-faults          osservatori che lanciano: gli altri serviti, Rebuilt o persi
+engineered_modification  mod-slot-reuse      numeri degli osservatori riusati, ordine di attacco
+engineered_modification  mod-graph-trail     annullamento del grafo qualunque maschera
 
 # the tree of blocks of the typed modifications, beyond the book
 engineered_blocks  mod-tree-events     eventi dei blocchi, cammini, inversi
