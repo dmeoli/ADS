@@ -416,13 +416,19 @@ void ThreadPool::run( std::size_t p , F && f )
    f( 0 );
   return;
   }
- ADS_PRE( ! runNestedInACallOfThisPool() );
+ // checked at every level of the contracts, since the run would wait
+ // forever for the workers that the enclosing call holds
+ if( runNestedInACallOfThisPool() )
+  detail::violated( "precondition" , "! runNestedInACallOfThisPool()" ,
+		    __func__ , __FILE__ , __LINE__ );
  std::lock_guard< std::mutex > one( f_runOne );
  Enter e( *this );
  detail::FirstError error;
+ detail::RunWitness witness( p );
  auto call = [ & ]( std::size_t i ) noexcept {
   try {
-   f( i );
+   if( witness.arrive() )
+    f( i );
    }
   catch( ... ) {
    error.keep();
@@ -442,10 +448,18 @@ void ThreadPool::run( std::size_t p , F && f )
   }
  f_event.notify();
  call( 0 );
+ // the witness failed: the calls not claimed yet are not made
+ std::size_t n = p;
+ if( witness.failed() ) {
+  std::lock_guard< std::mutex > g( f_runLock );
+  f_runOpen.store( false , std::memory_order_relaxed );
+  n = f_runNext;
+  }
  unsigned k = 0;
- while( f_runDone.load( std::memory_order_acquire ) != p - 1 )
+ while( f_runDone.load( std::memory_order_acquire ) != n - 1 )
   if( ! help( e.slot() ) )
    detail::spinPause( k );
+ witness.check();
  error.rethrow();
  }
 

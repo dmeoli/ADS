@@ -2545,6 +2545,13 @@ violates the condition that every base satisfies when $n$ is prime, or
 shares a factor with $n$; the test of Miller and Rabin looks for one among
 $K$ random bases ([§17.8](17-numeric.md#sec-17-8)).
 
+**Witness of a run.** The counter of the calls of a `run( p , f )` that
+have begun, at the level 3 of the contracts: each call waits before its
+body until all $p$ have arrived, and a run whose calls do not all begin
+within `ADS_RUN_WITNESS_MS` milliseconds makes no body and throws
+`contract_violation` instead of waiting forever (since 0.2.0;
+[§25.5](25-parallel.md#sec-25-5)).
+
 **Word.** An unsigned integer of 64 bits treated as a set of the places of
 its 1 bits, with the bit $x_k$ in the place $k$
 ([§18.1](18-combinatorial.md#sec-18-1)).

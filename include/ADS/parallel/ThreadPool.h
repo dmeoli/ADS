@@ -92,12 +92,13 @@
  * is thrown again by `bulk()` once the calls already started have returned,
  * the same for \f$ f \f$ and \f$ g \f$ in `invoke()`; `run( p , f )` needs
  * \f$ p - 1 \f$ workers idle besides the caller (all of them if it is called
- * from outside the pool with \f$ p \f$ its threads) and, for \f$ p > 1
- * \f$, a caller that is not inside a call of the pool (checked: a run
- * nested in a call of `bulk()` or of another run could wait forever for
- * the workers held by the enclosing call), and throws again the
- * first exception of its calls once all have returned. The operations are
- * defined in `ThreadPool.tpp`.
+ * from outside the pool with \f$ p \f$ its threads), checked at the level 3
+ * [see `ADS_RUN_WITNESS_MS` in `Executor.h`], and, for \f$ p > 1 \f$, a
+ * caller that is not inside a call of the pool (checked at every level,
+ * `NDEBUG` included: a run nested in a call of `bulk()` or of another run
+ * could wait forever for the workers held by the enclosing call), and
+ * throws again the first exception of its calls once all have returned.
+ * The operations are defined in `ThreadPool.tpp`.
  *
  * \see D. Chase, Y. Lev, Dynamic circular work-stealing deque, ACM
  *      Symposium on Parallelism in Algorithms and Architectures (SPAA),
@@ -287,10 +288,13 @@ class ThreadPool
  /// 9 & \quad f( i );\ \mathrm{fetchAndAdd}( d , 1 )
  /// \end{array}}
  /// \f]
- /// \pre \f$ p \le \f$ `concurrency()`, with \f$ p - 1 \f$ workers idle
+ /// \pre \f$ p \le \f$ `concurrency()`, with \f$ p - 1 \f$ workers idle,
+ /// checked at the level 3 of the contracts by the calls, which wait for
+ /// each other before their bodies [see `ADS_RUN_WITNESS_MS`] (since 0.2.0)
  /// \pre for \f$ p > 1 \f$, the caller is not inside a call of the pool
  /// (a worker, or a call of `bulk()`, `invoke()` or `run()` not returned),
- /// checked since 0.2.0: a run nested there may wait forever
+ /// checked at every level of the contracts, `NDEBUG` included (since
+ /// 0.2.0): a run nested there may wait forever
  template< class F >
  void run( std::size_t p , F && f );
 

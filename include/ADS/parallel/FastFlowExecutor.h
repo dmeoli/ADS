@@ -299,34 +299,44 @@ class FastFlowExecutor
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{run}( p , f ) \cr
- /// 2 & \quad \textbf{if}\ p \le 1\ \textbf{or}\ \text{inside a call of }
- ///     f\ \textbf{then}\ \textbf{for}\ i \gets 0\ \textbf{to}\ p - 1
- ///     \ \textbf{do}\ f( i );\ \textbf{return} \cr
- /// 3 & \quad \text{the } \mathrm{parallel\_for} \text{ of FastFlow on }
+ /// 2 & \quad \textbf{if}\ p \le 1\ \textbf{then}\ \textbf{for}
+ ///     \ i \gets 0\ \textbf{to}\ p - 1\ \textbf{do}\ f( i );
+ ///     \ \textbf{return} \cr
+ /// 3 & \quad \textbf{if}\ \text{inside a call of a run}\ \textbf{then}
+ ///     \ \text{throw } \mathtt{contract\_violation} \cr
+ /// 4 & \quad \text{the } \mathrm{parallel\_for} \text{ of FastFlow on }
  ///     [ 0 , p ) \text{ in chunks of 1, on } p \text{ workers, the worker }
  ///     i \text{ first given } i \cr
- /// 4 & \quad \text{throw again the first exception of the calls, if any}
+ /// 5 & \quad \text{throw again the first exception of the calls, if any}
  /// \end{array}}
  /// \f]
  /// \pre \f$ p \le \f$ `concurrency()`; \f$ p \le 1 \f$ inside a call
+ /// of a run, checked at every level of the contracts, since the run would
+ /// wait forever for the one that holds the workers
  template< class F >
  void run( std::size_t p , F && f ) {
   ADS_PRE( p <= f_p );
-  ADS_PRE( ( p <= 1 ) || ! tl_inside );
   detail::RunCaller caller;
   if( p <= 1 ) {
    if( p == 1 )
     f( 0 );
    return;
    }
+  // checked at every level of the contracts, since the run would wait
+  // forever for the lock that the enclosing run holds
+  if( tl_inside )
+   detail::violated( "precondition" , "( p <= 1 ) || ! tl_inside" ,
+		     __func__ , __FILE__ , __LINE__ );
   std::lock_guard< std::mutex > g( f_lock );
   detail::FirstError error;
+  detail::RunWitness witness( p );
   workers().parallel_for(
     0 , long( p ) , 1 , 1 ,
     [ & ]( const long i ) {
      tl_inside = true;
      try {
-      f( std::size_t( i ) );
+      if( witness.arrive() )
+       f( std::size_t( i ) );
       }
      catch( ... ) {
       error.keep();
@@ -334,6 +344,7 @@ class FastFlowExecutor
      tl_inside = false;
      } ,
     long( p ) );
+  witness.check();
   error.rethrow();
   }
 

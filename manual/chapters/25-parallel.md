@@ -660,7 +660,7 @@ calls of `run( p , f )`, why they run together, and its lock.
 | `Sequential` | $f( 0 )$ on the caller, $p \le 1$ | one worker | `std::mutex` |
 | `ThreadPool` | $f( 0 )$ on the caller, the others claimed one each under a mutex by the workers idle in their loop | a thread that waits inside a call never claims one ([Lemma 25.5](25-parallel.md#lem-25-5)) | `std::mutex` |
 | `OpenMPExecutor` | a region `omp parallel` of $p$ threads, $f( i )$ on its thread $i$ | the team has $p$ threads, or nothing runs and `run()` throws | `OpenMPLock` (`omp_lock_t`) |
-| `TBBExecutor` | a `parallel_for` of the arena, a task per call, each inside `isolate()` | a thread that waits inside a call takes only the tasks of the jobs nested in it | `tbb::spin_mutex` |
+| `TBBExecutor` | $f( 0 )$ on the caller, each of the others on a thread of the executor, made when too few are idle and kept | each call holds a thread of its own, whatever the threads of oneTBB (since 0.2.0) | `tbb::spin_mutex` |
 | `FastFlowExecutor` | a `parallel_for` of a second `ParallelFor` on $p$ workers, chunks of 1 | each worker is given its own index first | `FastFlowLock` (`ff::lock_t`) |
 
 <span id="alg-25-5"></span>**Algorithm 25.5.** The `run()` of `ThreadPool`;
@@ -723,19 +723,44 @@ of the same pool, i.e., on one of its workers, or on a thread in a call of
 its `bulk()`, `invoke()` or `run()` that has not returned, violates the
 precondition `! runNestedInACallOfThisPool()` and throws
 `contract_violation` [see `Contract.h`] before it takes the mutex of the
-runs (at the levels of the contracts from 1, the default without
-`NDEBUG`), while a run of one call, which is made inline, and a run on another
-pool stay allowed. Such jobs need an executor each: a `TBBExecutor` on an
-arena of its own, whose workers oneTBB moves among the arenas by their
-demand, or a `ThreadPool` each, with a fixed share of the threads.
+runs, at every level of the contracts, `NDEBUG` included (a test of a
+variable of the thread, against a wait that never ends), while a run of one
+call, which is made inline, and a run on another pool stay allowed;
+`FastFlowExecutor` refuses in the same way a run nested in a call of one of
+its runs. Such jobs need an executor each: a `ThreadPool` each, with a fixed
+share of the threads, or one `TBBExecutor`, whose runs take threads of their
+own and may be nested or run at once.
+
+The other precondition of [Lemma 25.5](25-parallel.md#lem-25-5), $p - 1$
+workers idle, cannot be tested at the call without a count of the idle
+workers on the path of every task. At the level 3 of the contracts, that of
+the tests, every executor checks it after the fact instead, by a witness of
+the arrivals (since 0.2.0): each call adds one to a counter before its body
+and waits until all the $p$ calls have arrived; the first call that has
+waited for `ADS_RUN_WITNESS_MS` milliseconds (10000 by default) fails the
+run, no call makes its body from then on, the calls not yet claimed are
+dropped, and `run()` throws `contract_violation` once the calls begun have
+returned. A run whose calls would meet at a barrier on fewer threads than
+calls thus ends with a diagnosis instead of a wait without end. Below the
+level 3 the witness costs nothing, since its arrival is a constant.
 
 On the other executors the same property rests on the runtime. Thus, the team
 of a region of OpenMP has its $p$ threads from the start; a runtime that gives
 the region fewer threads (a run nested in a region, or a limit on the threads)
 makes `run()` throw before any call, since the workers could not all run
-together. A thread of oneTBB inside `isolate()` takes only the tasks spawned
-within it, and the arena has $p$ threads when the threads of oneTBB are not
-fewer, i.e., for $p$ not larger than the hardware threads. The `ParallelFor` of
+together. oneTBB, instead, promises no concurrency to the tasks of a job: a
+`parallel_for` on the $p$ calls runs them on the threads that the arena has
+free, at most the hardware threads less one (fewer if other arenas, or a
+`global_control`, hold them), so that $p$ calls at a barrier, or the master
+of a farm that spins until its workers return results, wait forever for
+calls that never begin. Hence `TBBExecutor` does not give the calls of a run
+to oneTBB (since 0.2.0): it makes $f( 0 )$ on the caller and each other call
+on a thread of its own, taken from those of the executor that are idle and
+made when too few are, which stay for the next runs. Two runs at once, or a
+run nested in a call of another, take distinct threads, so that neither
+waits for the other, and the jobs that a call makes on the executor run in
+its arena, which the thread of the call joins as any thread does. The
+`ParallelFor` of
 FastFlow cuts $[ 0 , p )$ into $p$ chunks of 1, one per worker. A worker looks
 at the chunks of the others only after the chunk of its index, and thus takes
 the call of another only when the call of its index has returned. Moreover, the
@@ -812,11 +837,11 @@ thread as it was.
 A worker that pins its thread must not pin the thread of the caller, which
 goes on after the run with the placement that the program gave it, and
 `isRunCaller()`, called in a call, returns whether it runs on that thread.
-On `Sequential`, `ThreadPool` and `OpenMPExecutor` the caller makes $f( 0 )$
-(the thread 0 of a region of OpenMP is the thread that opens it). It makes
-none of the calls on `FastFlowExecutor` with $p > 1$, where it only waits,
-and any one of them or none on `TBBExecutor`, where it joins the arena as
-one more thread. Since the calls run on distinct threads, the caller holds
+On `Sequential`, `ThreadPool`, `OpenMPExecutor` and `TBBExecutor` (on the
+last since 0.2.0) the caller makes $f( 0 )$ (the thread 0 of a region of
+OpenMP is the thread that opens it). It makes none of the calls on
+`FastFlowExecutor` with $p > 1$, where it only waits. Since the calls run on
+distinct threads, the caller holds
 at most one of them; the mark is a variable of the thread, set for the time
 of the run, which a call reads by one load.
 
@@ -3101,8 +3126,7 @@ farm.
 | Executor | Master, index $w$ | Worker $i$ |
 |---|---|---|
 | `FastFlowExecutor` | the emitter, a thread of FastFlow | the node $i$, a thread of FastFlow |
-| `ThreadPool`, `OpenMPExecutor` | the caller | the call $i + 1$ of the run, a thread of the executor |
-| `TBBExecutor` | the call 0 of the run, on a thread of the arena (the caller or not) | the call $i + 1$, on a thread of the arena |
+| `ThreadPool`, `OpenMPExecutor`, `TBBExecutor` | the caller | the call $i + 1$ of the run, a thread of the executor |
 | any, $w = 0$ | the caller, which is the master and the worker 0 | the caller |
 
 <span id="lem-25-27"></span>**Lemma 25.27.** *If `work()` returns on each
