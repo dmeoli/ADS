@@ -1159,6 +1159,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `FrontCodedDictionary::bytes()` gives the bytes that the dictionary
+  holds, the characters and the shared prefixes, the places of the rests and
+  those of the anchors in a `std::size_t` each, instead of the bytes of the
+  coding as a stream, which understated the memory of a dictionary of short
+  strings by 16 bytes a string; the new `codeBytes()` gives the old value,
+  and `bench/stringdicts.cpp` reports `bytes()`. Section 15.6 of the manual
+  says so, the test `pearls_hashing.front-coding-iterator` checks it
 - `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
   `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
   list of the book, in O(n^2); the new `dijkstraList()` keeps the list.
@@ -1882,6 +1889,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   item out of order near the largest key); the bound of the bucket is tested
   before it is read. Section 9.9 of the manual says so, the test
   `heaps.radix-heap-extract-top` checks it
+- a `FrontCodedDictionary::const_iterator` built at a rank decodes its
+  string from the anchor at or before it, as `access()` does, instead of its
+  rest alone (`"\0\0c"` for `"abc"` in a bucket of 16), and two iterators
+  are equal only on the same dictionary. Section 15.6 of the manual says so,
+  the test `pearls_hashing.front-coding-iterator` checks it
 - the visits of `bench/graphs.cpp` start at the least node of the largest
   component, instead of the tail of the first edge, which on the geometric
   graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches

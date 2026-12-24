@@ -830,6 +830,7 @@ pearls_hashing  bloom-intersection  sezione 8.7.4, intersezione
 pearls_hashing  prefix-search       sezione 9.1, Figura 9.1, per prefisso
 pearls_hashing  binned-search       sezione 9.2, Figura 9.3, interpolazione
 pearls_hashing  front-coding        sezione 9.1.2, Figura 9.2, front coding
+pearls_hashing  front-coding-iterator  iteratori a ogni rango e byte del front coding
 pearls_hashing  lpfc                sezione 9.3, Teorema 9.5, LPFC
 pearls_hashing  patricia            sezione 9.5, Figure 9.7-9.8, blind search
 pearls_hashing  two-level           sezione 9.6, dizionario a due livelli

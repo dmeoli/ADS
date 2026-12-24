@@ -2658,8 +2658,14 @@ the previous anchor and $s_i$. Our dictionary gives `access()` (a string,
 decoded from the anchor before it), `decodeCost()` (the symbols of the coding
 that `access()` reads), `size()`, `anchors()`, `anchor()` (the place of an
 anchor), `anchorString()`, `characters()` (those of the rests and of the
-anchors), `bytes()` (with the codes of the lengths), and a forward iterator
-that decodes the strings one after the other, each from the one before.
+anchors), `codeBytes()` (the bytes of the coding as a stream, with the codes
+of the lengths; since 0.2.0), `bytes()` (the bytes that the dictionary
+holds: the characters, and a shared prefix and a place of `std::size_t` per
+string and per anchor; since 0.2.0, before the bytes of the coding), and a
+forward iterator that decodes the strings one after the other, each from the
+one before, the first from the anchor at or before it, whatever its rank
+(since 0.2.0; before, an iterator built at a rank that is not an anchor
+decoded its rest alone).
 
 --8<-- "generated/FrontCoding-FrontCodedDictionary-localityPreserving.pseudo.md"
 
@@ -2853,6 +2859,7 @@ class FrontCodedDictionary
  [[nodiscard]] std::size_t anchor( std::size_t k ) const;
  [[nodiscard]] std::string_view anchorString( std::size_t k ) const;
  [[nodiscard]] std::size_t characters( void ) const;
+ [[nodiscard]] std::size_t codeBytes( void ) const;
  [[nodiscard]] std::size_t bytes( void ) const;
  };
 
