@@ -752,7 +752,11 @@ in `RingDeque`. When it needs a place beyond an end of the vector,
 with at least $n + 4$ places free on each side ([Algorithm
 2.9](02-sequence.md#alg-2-9) and [Figure 2.7](02-sequence.md#fig-2-7)). A
 removal that leaves more than $9 n + 24$ places rebuilds too (which keeps
-the space linear).
+the space linear). The rebuild moves each item and destroys it at once if its
+move throws nothing, and otherwise copies all the items before it destroys the
+old ones, so that a copy that throws leaves the deque as it was (since 0.2.0);
+the copies of `ContiguousDeque`, `RootishArrayStack`, `SinglyList` and
+`XorList` free what they built when a copy of an item throws.
 
 <span id="alg-2-9"></span>**Algorithm 2.9.** The insertion, the removal
 and the rebuild of `ContiguousDeque` ([Morin 2013, exercise

@@ -5709,7 +5709,12 @@ exchanges two trees, and the copy loads the pairs of the other tree by
 i.e., the object and the blocks of the two pools of its nodes, the slots freed
 included. Keys and values must be default
 constructible, since the places of a node are built with it, and an insertion
-or a removal invalidates all the iterators. Its invariant, checked at the
+or a removal invalidates all the iterators. An insertion copies the key and the
+value, and takes the new nodes of a split (a leaf and one per full parent on
+the way, up to a new root), before it changes anything, and a key or a value
+that lives in the leaf of the insertion is copied before the leaf shifts, so
+that an insertion that throws leaves the tree as it was ([Table
+8.12](08-tree.md#tab-8-12), since 0.2.0). Its invariant, checked at the
 contract level 3 on the trees of up to 4096 pairs, is the order of the keys and
 their bounds, the depth of the leaves, the list of the leaves, the counts and
 the padding of the unused places.
@@ -7290,6 +7295,23 @@ the range over the sizes $10^5$ and $10^6$ of the campaign, written by
 | `YFastTrie` | `YFastTrie` |  |  |  |  |  |  |  |
 | `BTree` | `BTree` |  |  |  |  |  |  |  |
 | `BlockBTree` | `BTree` |  |  |  |  |  |  |  |
+
+The guarantees of the trees when the code of the user throws (a copy, a move,
+a comparison, an allocation) are given in [Table
+8.12](08-tree.md#tab-8-12), in the terms of [Table
+7.3](07-dictionary.md#tab-7-3) (since 0.2.0); the moves and the default
+constructors of the keys and of the values throw nothing, as those of the
+strings, and a comparison that throws during a search changes nothing. The
+tests of `engineered_exceptions` check them at every call of a fault.
+
+<span id="tab-8-12"></span>**Table 8.12.** The guarantees of the trees
+when an operation of a key, of a value, of the order or of the allocator
+throws.
+
+| Tree | Insertion | Removal | `build()` | Copy | `clear()`, `swap()`, moves |
+|---|---|---|---|---|---|
+| `BTreeMap` | strong, the splits up to a new root included | strong | basic, the tree empty | strong | nothrow |
+| `JoinTree` | — | — | — | strong | nothrow |
 
 ## 8.15 Discussion and references {#sec-8-15}
 

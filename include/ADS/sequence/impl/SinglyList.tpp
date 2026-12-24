@@ -22,7 +22,7 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 template< class T >
-SinglyList< T >::SinglyList( std::initializer_list< T > items )
+SinglyList< T >::SinglyList( std::initializer_list< T > items ) : SinglyList()
 {
  Pos p = nullptr;
  for( const auto & v : items ) {
@@ -32,7 +32,7 @@ SinglyList< T >::SinglyList( std::initializer_list< T > items )
  }
 
 template< class T >
-SinglyList< T >::SinglyList( const SinglyList & other )
+SinglyList< T >::SinglyList( const SinglyList & other ) : SinglyList()
 {
  Pos p = nullptr;
  for( Cell * c = other.f_first ; c ; c = c->next ) {
@@ -180,7 +180,7 @@ void SinglyList< T >::write( Pos p , const T & v )
 
 template< class T >
 template< std::input_iterator I , std::sentinel_for< I > S >
-SinglyList< T >::SinglyList( I first , S last )
+SinglyList< T >::SinglyList( I first , S last ) : SinglyList()
 {
  Pos p = head();  // the place after the last
  for( ; first != last ; ++first )

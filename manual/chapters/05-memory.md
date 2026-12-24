@@ -1326,7 +1326,10 @@ address of a cell (an index $\ge 0$). A set of *roots* names the cells that
 the program holds; it is a multiset, since a cell may be a root more than
 once, and the cells not reachable from the roots are *garbage*.
 `cons( a , d )` takes a cell from the free list, which is linked through the
-fields `car`, and calls `collect()` when the list is empty. In turn,
+fields `car`, and calls `collect()` when the list is empty; that collection
+keeps $a$ and $d$, and the cells reachable from them, as if they were roots,
+since the caller holds them and is about to link them into the new cell
+(the `GCPRO` of Emacs does the same, by hand; since 0.2.0). In turn,
 `collect()` marks the cells reachable from the roots and sweeps the others
 onto the free list ([Algorithm 5.10](05-memory.md#alg-5-10)).
 

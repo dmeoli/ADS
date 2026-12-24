@@ -470,10 +470,28 @@ auto ADS_BTM::select( std::size_t i ) const -> const_iterator
 ADS_BTM_T
 bool ADS_BTM::insert( const K & k , const V & v )
 {
+ if constexpr( SMALL ) {  // copies in registers, which the shift spares
+  const K a = k;
+  const V b = v;
+  return( add( a , b ) );
+  }
+ else
+  return( add( k , v ) );
+ }
+
+ADS_BTM_T
+bool ADS_BTM::add( const K & k , const V & v )
+{
  if( ! f_root ) {
   Leaf * x = make< Leaf >();
-  x->k[ 0 ] = k;
-  x->v[ 0 ] = v;
+  try {
+   x->k[ 0 ] = k;
+   x->v[ 0 ] = v;
+   }
+  catch( ... ) {
+   free( x );
+   throw;
+   }
   x->n = 1;
   f_root = f_first = f_last = x;
   f_height = 1;
@@ -484,9 +502,17 @@ bool ADS_BTM::insert( const K & k , const V & v )
  if constexpr( ! R )        // past the largest key, in a
   if( ( f_last->n < L ) &&  // leaf with room: no descent,
       f_less( f_last->k[ f_last->n - 1 ] , k ) ) {  // no bound to change
-   f_last->k[ f_last->n ] = k;
-   f_last->v[ f_last->n ] = v;
-   ++f_last->n;
+   Leaf * const x = f_last;
+   try {
+    x->k[ x->n ] = k;
+    x->v[ x->n ] = v;
+    }
+   catch( ... ) {  // the place unused again
+    clean( x->k , x->n , x->n + 1 );
+    x->v[ x->n ] = V();
+    throw;
+    }
+   ++x->n;
    ++f_size;
    ADS_POST( contains( k ) );
    ADS_INVARIANT( ( f_size > 4096 ) || valid() );
@@ -499,28 +525,27 @@ bool ADS_BTM::insert( const K & k , const V & v )
   x->v[ p ] = v;
   return( false );
   }
- if constexpr( R )  // one pair more below the way
-  for( int d = 0 ; d + 1 < f_height ; ++d )
-   ++path[ d ].u->cnt[ path[ d ].i ];
+ if constexpr( ! SMALL )
+  if( inside( x , &k ) || inside( x , &v ) ) [[unlikely]]
+   return( add( K( k ) , V( v ) ) );  // copies that the shift spares
  if( x->n < L ) [[likely]] {
-  if constexpr( std::is_trivially_copyable_v< V > ) {
-   const V w = v;  // v may live in x
-   std::move_backward( x->k + p , x->k + x->n , x->k + x->n + 1 );
-   std::move_backward( x->v + p , x->v + x->n , x->v + x->n + 1 );
+  std::move_backward( x->k + p , x->k + x->n , x->k + x->n + 1 );
+  std::move_backward( x->v + p , x->v + x->n , x->v + x->n + 1 );
+  try {
    x->k[ p ] = k;
-   x->v[ p ] = w;
+   x->v[ p ] = v;
    }
-  else {
-   const bool in = ( &v >= x->v ) && ( &v < x->v + L );
-   V w;
-   if( in )
-    w = v;
-   std::move_backward( x->k + p , x->k + x->n , x->k + x->n + 1 );
-   std::move_backward( x->v + p , x->v + x->n , x->v + x->n + 1 );
-   x->k[ p ] = k;
-   x->v[ p ] = in ? std::move( w ) : v;
+  catch( ... ) {  // the shift undone
+   std::move( x->k + p + 1 , x->k + x->n + 1 , x->k + p );
+   std::move( x->v + p + 1 , x->v + x->n + 1 , x->v + p );
+   clean( x->k , x->n , x->n + 1 );
+   x->v[ x->n ] = V();
+   throw;
    }
   ++x->n;
+  if constexpr( R )  // one pair more below the way
+   for( int d = 0 ; d + 1 < f_height ; ++d )
+    ++path[ d ].u->cnt[ path[ d ].i ];
   }
  else
   split( x , p , k , v , path , f_height - 2 );
@@ -531,41 +556,78 @@ bool ADS_BTM::insert( const K & k , const V & v )
  }
 
 ADS_BTM_T
+inline bool ADS_BTM::inside( const Leaf * x , const void * a )
+{
+ const std::less< const void * > lt;
+ return( ! lt( a , x ) && lt( a , x + 1 ) );
+ }
+
+ADS_BTM_T
 void ADS_BTM::split( Leaf * x , std::uint32_t p , const K & k , const V & v ,
 		     Step * path , int d )
 {
- V w = v;                         // v may live in x
- if( ( p == L ) && ! x->next ) {  // past the largest key
-  Leaf * r = make< Leaf >();
-  r->k[ 0 ] = k;
+ // all that may throw first, so that a throw leaves the tree as it was:
+ // the copies of the pair and of the bound that goes up into the parent,
+ // and the new nodes, a leaf and one for each full parent on the way, up
+ // to a new root; then only moves
+ constexpr std::uint32_t m = ( L + 1 ) / 2;  // L + 1 pairs, m of them in x
+ const bool last = ( p == L ) && ! x->next;   // past the largest key
+ const bool first = ( p == 0 ) && ! x->prev;  // before the smallest key
+ K j = k;
+ V w = v;
+ K s = last ? x->k[ L - 1 ]
+      : first ? k
+      : p < m ? ( p + 1 == m ? k : x->k[ m - 2 ] )
+	      : x->k[ m - 1 ];
+ int e = d;  // the full parents on the way, which split
+ while( ( e >= 0 ) && ( path[ e ].u->n == I ) )
+  --e;
+ const int need = d - e + ( e < 0 ? 1 : 0 );  // and a new root if all
+ Spare spare;
+ Leaf * r = make< Leaf >();
+ try {
+  while( spare.n < need ) {
+   spare.u[ spare.n ] = make< Inner >();
+   ++spare.n;
+   }
+  }
+ catch( ... ) {
+  while( spare.n )
+   free( spare.take() );
+  free( r );
+  throw;
+  }
+ if constexpr( R )  // one pair more below the way
+  for( int e = 0 ; e <= d ; ++e )
+   ++path[ e ].u->cnt[ path[ e ].i ];
+ if( last ) {
+  r->k[ 0 ] = std::move( j );
   r->v[ 0 ] = std::move( w );
   r->n = 1;
   r->prev = x;
   x->next = r;
   f_last = r;
-  climb( x->k[ L - 1 ] , r , path , d , 1 );
+  climb( std::move( s ) , r , path , d , 1 , spare );
   return;
   }
- if( ( p == 0 ) && ! x->prev ) {  // before the smallest key
-  Leaf * l = make< Leaf >();
-  l->k[ 0 ] = k;
+ if( first ) {
+  Leaf * l = r;
+  l->k[ 0 ] = std::move( j );
   l->v[ 0 ] = std::move( w );
   l->n = 1;
   l->next = x;
   x->prev = l;
   f_first = l;
-  climb( k , l , path , d , -1 );
+  climb( std::move( s ) , l , path , d , -1 , spare );
   return;
   }
- Leaf * r = make< Leaf >();  // L + 1 pairs, m of them in x
- constexpr std::uint32_t m = ( L + 1 ) / 2;
  if( p < m ) {
   std::move( x->k + m - 1 , x->k + L , r->k );
   std::move( x->v + m - 1 , x->v + L , r->v );
   r->n = L - m + 1;
   std::move_backward( x->k + p , x->k + m - 1 , x->k + m );
   std::move_backward( x->v + p , x->v + m - 1 , x->v + m );
-  x->k[ p ] = k;
+  x->k[ p ] = std::move( j );
   x->v[ p ] = std::move( w );
   }
  else {
@@ -574,7 +636,7 @@ void ADS_BTM::split( Leaf * x , std::uint32_t p , const K & k , const V & v ,
   const std::uint32_t q = p - m;
   std::move_backward( r->k + q , r->k + L - m , r->k + L - m + 1 );
   std::move_backward( r->v + q , r->v + L - m , r->v + L - m + 1 );
-  r->k[ q ] = k;
+  r->k[ q ] = std::move( j );
   r->v[ q ] = std::move( w );
   r->n = L - m + 1;
   }
@@ -587,11 +649,12 @@ void ADS_BTM::split( Leaf * x , std::uint32_t p , const K & k , const V & v ,
  else
   f_last = r;
  x->next = r;
- climb( x->k[ m - 1 ] , r , path , d , 0 );
+ climb( std::move( s ) , r , path , d , 0 , spare );
  }
 
 ADS_BTM_T
-void ADS_BTM::climb( K s , void * r , Step * path , int d , int edge )
+void ADS_BTM::climb( K s , void * r , Step * path , int d , int edge ,
+		     Spare & spare )
 {
  // the child c[ i ] of path[ d ] split, s is the bound of the left part
  // and r the new node, on the right of c[ i ] or, on the left edge of the
@@ -599,7 +662,7 @@ void ADS_BTM::climb( K s , void * r , Step * path , int d , int edge )
  bool before = ( edge < 0 );
  for( ; ; --d ) {
   if( d < 0 ) {  // a new root
-   Inner * u = make< Inner >();
+   Inner * u = spare.take();
    u->k[ 0 ] = std::move( s );
    u->c[ 0 ] = before ? r : f_root;
    u->c[ 1 ] = before ? f_root : r;
@@ -649,7 +712,7 @@ void ADS_BTM::climb( K s , void * r , Step * path , int d , int edge )
   const std::uint32_t m = edge > 0   ? std::uint32_t( I - 1 )
 			  : edge < 0 ? 1
 				     : std::uint32_t( ( I + 1 ) / 2 );
-  Inner * w = make< Inner >();
+  Inner * w = spare.take();
   w->prev = u;  // w after u on its level
   w->next = u->next;
   if( u->next )
@@ -888,61 +951,91 @@ void ADS_BTM::build( It first , It last )
  const std::size_t n = P.size();
  if( n == 0 )
   return;
- // the leaves, as full and as even as they can be
- std::vector< void * > level;
- std::vector< K > top;  // the largest key below each
- std::size_t g = ( n + L - 1 ) / L;
- Leaf * prev = nullptr;
- for( std::size_t j = 0 , s = 0 ; j < g ; ++j ) {
-  const std::size_t c = n / g + ( j < n % g ? 1 : 0 );
-  Leaf * x = make< Leaf >();
-  for( std::size_t q = 0 ; q < c ; ++q ) {
-   x->k[ q ] = std::move( P[ s + q ].first );
-   x->v[ q ] = std::move( P[ s + q ].second );
-   }
-  x->n = std::uint32_t( c );
-  s += c;
-  x->prev = prev;
-  if( prev )
-   prev->next = x;
-  else
-   f_first = x;
-  prev = x;
-  level.push_back( x );
-  top.push_back( x->k[ c - 1 ] );
-  }
- f_last = prev;
- f_height = 1;
- while( level.size() > 1 ) {  // a level of internal nodes
-  const std::size_t m = level.size();
-  g = ( m + I ) / ( I + 1 );
-  std::vector< void * > up;
-  std::vector< K > ut;
+ // the nodes made, linked on their levels as soon as they are made, so
+ // that a throw (of the allocator, or of a copy of a key) frees them all
+ // and leaves the tree empty
+ Inner * heads[ DEPTH ];
+ int levels = 0;
+ try {
+  // the leaves, as full and as even as they can be
+  std::vector< void * > level;
+  std::vector< K > top;  // the largest key below each
+  std::size_t g = ( n + L - 1 ) / L;
+  level.reserve( g );
+  top.reserve( g );
+  Leaf * prev = nullptr;
   for( std::size_t j = 0 , s = 0 ; j < g ; ++j ) {
-   const std::size_t c = m / g + ( j < m % g ? 1 : 0 );  // children
-   Inner * u = make< Inner >();
-   // the children, and then the c - 1 bounds between them, in two loops:
-   // with the bound under a test of q in the same loop, the code that the
-   // loop vectorizer of g++ 15 makes at -O3 built nodes that fail valid()
-   for( std::size_t q = 0 ; q < c ; ++q )
-    u->c[ q ] = level[ s + q ];
-   for( std::size_t q = 0 ; q + 1 < c ; ++q )
-    u->k[ q ] = top[ s + q ];
-   u->n = std::uint32_t( c - 1 );
-   recount( u , f_height + 1 );
-   if( ! up.empty() ) {
-    u->prev = static_cast< Inner * >( up.back() );
-    u->prev->next = u;
+   const std::size_t c = n / g + ( j < n % g ? 1 : 0 );
+   Leaf * x = make< Leaf >();
+   x->prev = prev;
+   if( prev )
+    prev->next = x;
+   else
+    f_first = x;
+   prev = x;
+   for( std::size_t q = 0 ; q < c ; ++q ) {
+    x->k[ q ] = std::move( P[ s + q ].first );
+    x->v[ q ] = std::move( P[ s + q ].second );
     }
-   up.push_back( u );
-   ut.push_back( top[ s + c - 1 ] );
+   x->n = std::uint32_t( c );
    s += c;
+   level.push_back( x );
+   top.push_back( x->k[ c - 1 ] );
    }
-  level.swap( up );
-  top.swap( ut );
-  ++f_height;
+  f_last = prev;
+  f_height = 1;
+  while( level.size() > 1 ) {  // a level of internal nodes
+   const std::size_t m = level.size();
+   g = ( m + I ) / ( I + 1 );
+   std::vector< void * > up;
+   std::vector< K > ut;
+   up.reserve( g );
+   ut.reserve( g );
+   for( std::size_t j = 0 , s = 0 ; j < g ; ++j ) {
+    const std::size_t c = m / g + ( j < m % g ? 1 : 0 );  // children
+    Inner * u = make< Inner >();
+    if( up.empty() )
+     heads[ levels++ ] = u;
+    else {
+     u->prev = static_cast< Inner * >( up.back() );
+     u->prev->next = u;
+     }
+    up.push_back( u );
+    // the children, and then the c - 1 bounds between them, in two loops:
+    // with the bound under a test of q in the same loop, the code that the
+    // loop vectorizer of g++ 15 makes at -O3 built nodes that fail valid()
+    for( std::size_t q = 0 ; q < c ; ++q )
+     u->c[ q ] = level[ s + q ];
+    for( std::size_t q = 0 ; q + 1 < c ; ++q )
+     u->k[ q ] = top[ s + q ];
+    u->n = std::uint32_t( c - 1 );
+    recount( u , f_height + 1 );
+    ut.push_back( top[ s + c - 1 ] );
+    s += c;
+    }
+   level.swap( up );
+   top.swap( ut );
+   ++f_height;
+   }
+  f_root = level[ 0 ];
   }
- f_root = level[ 0 ];
+ catch( ... ) {
+  for( int h = 0 ; h < levels ; ++h )
+   for( Inner * u = heads[ h ] ; u ; ) {
+    Inner * const t = u->next;
+    free( u );
+    u = t;
+    }
+  for( Leaf * x = f_first ; x ; ) {
+   Leaf * const t = x->next;
+   free( x );
+   x = t;
+   }
+  f_root = nullptr;
+  f_first = f_last = nullptr;
+  f_height = 0;
+  throw;
+  }
  f_size = n;
  ADS_INVARIANT( ( f_size > 4096 ) || valid() );
  }

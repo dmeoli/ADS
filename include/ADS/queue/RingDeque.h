@@ -42,6 +42,12 @@
  * the invariant is that the capacity is 0 or a power of 2 at least
  * `size()`. The operations are defined in `RingDeque.tpp`.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): a growth
+ * and `shrink_to_fit()` move each item and destroy it at once if its move
+ * throws nothing, and otherwise copy all the items before they destroy the
+ * old ones, so that a copy that throws leaves the deque as it was; a copy of
+ * the deque frees what it built.
+ *
  * \see D. E. Knuth, The Art of Computer Programming, vol. 1, 3rd ed.,
  *      Addison-Wesley, 1997, section 2.2.2 (the circular queue)
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
@@ -477,6 +483,15 @@ class RingDeque
  /// can then keep in registers, its address never given away
  ADS_RING_NOINLINE static T * relocate( T * A , std::size_t m , std::size_t h ,
 					std::size_t n );
+
+ /// the \f$ n \f$ items of \f$ A \f$ from the place \f$ h \f$, its
+ /// places taken modulo \f$ \mathit{mask} + 1 \f$, moved to the front of
+ /// the \f$ M \f$ places \f$ B \f$ and destroyed in \f$ A \f$; with a
+ /// move that may throw, copied and destroyed in \f$ A \f$ after all the
+ /// copies, so that a copy that throws destroys the copies, frees
+ /// \f$ B \f$ and leaves \f$ A \f$ as it was
+ static void transfer( T * A , std::size_t mask , std::size_t h ,
+		       std::size_t n , T * B , std::size_t M );
 
  /// the vector of twice the places, the items moved to its front in order
  void grow( void );

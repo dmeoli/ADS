@@ -233,7 +233,7 @@ void DaryHeap< T , Better , D , BottomUp , A , Sh >::assign( I first , S last )
  detail::AllocVector< A , T > B( f_A.get_allocator() );
  for( ; first != last ; ++first )
   B.push_back( *first );
- f_A.swap( B );  // nothing thrown from here on
+ f_A.swap( B );  // nothing thrown from here on, if the order throws none
  f_off.reset();  // the keys stored as they are
  heapify();
  ADS_INVARIANT( ordered() );
