@@ -84,7 +84,8 @@ jobs:
             echo "VCPKG_ROOT=$VCPKG_INSTALLATION_ROOT"
           } >> "$GITHUB_ENV"
           echo "$VCPKG_INSTALLATION_ROOT" >> "$GITHUB_PATH"
-      # vcpkg install ads takes the overlay port, by VCPKG_OVERLAY_PORTS
+      # vcpkg install ads takes the overlay port, by VCPKG_OVERLAY_PORTS, and
+      # the build of the guide is in Debug, the default of CMake with MSVC
       - name: the commands of the guide
         shell: bash
         run: |
@@ -94,7 +95,7 @@ jobs:
           cp packaging/test/main.cpp "$use/"
           cd "$use"
           bash -eux guide.sh
-          ./build/Release/prog.exe
+          ./build/Debug/prog.exe
       - name: the test project, on the installed port
         shell: bash
         run: |
@@ -270,11 +271,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: the commands of the guide
         run: |
-          git config --global url."file://$PWD".insteadOf \
-              https://github.com/dmeoli/ADS.git
           use="$RUNNER_TEMP/use"
           ch=${{ matrix.channel }}
-          if [ "$ch" = source ]; then ch="source use"; fi
+          if [ "$ch" = source ]; then
+            git config --global url."file://$PWD".insteadOf \
+                https://github.com/dmeoli/ADS.git
+            ch="source use"
+          fi
           # shellcheck disable=SC2086
           python3 docs/guideblocks.py manual/guide/installing.md "$use" \
                   $ch build
