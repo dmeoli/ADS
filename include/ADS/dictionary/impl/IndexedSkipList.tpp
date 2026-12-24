@@ -191,7 +191,7 @@ void IndexedSkipList< K , V >::insert( const K & k , const V & v )
   ++f_size;
   }
  ADS_POST( contains( k ) );
- ADS_INVARIANT( valid() );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) || valid() );
  }
 
 template< std::totally_ordered K , class V >
@@ -215,7 +215,7 @@ void IndexedSkipList< K , V >::remove( const K & k )
    --f_levels;
   }
  ADS_POST( ! contains( k ) );
- ADS_INVARIANT( valid() );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) || valid() );
  }
 
 template< std::totally_ordered K , class V >

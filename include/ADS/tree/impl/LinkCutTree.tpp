@@ -385,8 +385,8 @@ bool LinkCutTree< T , Op , P >::connected( int u , int v )
 template< class T , class Op , class P >
 void LinkCutTree< T , Op , P >::link( int u , int v )
 {
- ADS_PRE( ( u >= 0 ) && ( u < n() ) && ( v >= 0 ) && ( v < n() ) &&
-	  ! joined( u , v ) );
+ ADS_PRE( ( u >= 0 ) && ( u < n() ) && ( v >= 0 ) && ( v < n() ) );
+ ADS_AUDIT( ! joined( u , v ) );  // walks: no cheaper than the link
  if constexpr( Subject::template listened< EdgeInserted > )
   if( f_sub.template live< EdgeInserted >() ) [[unlikely]] {
    if constexpr( Subject::dynamic )

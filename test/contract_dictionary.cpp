@@ -29,6 +29,7 @@
 #include "ADS/dictionary/CuckooHashing.h"
 #include "ADS/dictionary/DirectTable.h"
 #include "ADS/dictionary/HashFunctions.h"
+#include "ADS/dictionary/IndexedSkipList.h"
 #include "ADS/dictionary/KnuthHashing.h"
 #include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/dictionary/OpenHashTable.h"
@@ -47,6 +48,8 @@
 #include "ADS/tree/SplayTree.h"
 #include "ADS/tree/Treap.h"
 
+#include <bit>
+#include <compare>
 #include <cstdint>
 #include <map>
 #include <random>
@@ -96,6 +99,37 @@ void against_map( D & d , long K , int ops , unsigned seed )
    }
   CHECK( d.size() == ref.size() );
   }
+ }
+
+/// an int whose comparisons are counted
+struct Counted
+{
+ int v = 0;
+ static inline long comparisons = 0;
+ friend std::strong_ordering operator<=>( const Counted & a ,
+					  const Counted & b ) {
+  ++comparisons;
+  return( a.v <=> b.v );
+  }
+ friend bool operator==( const Counted & a , const Counted & b ) {
+  ++comparisons;
+  return( a.v == b.v );
+  }
+ };
+
+/// the comparisons of 256 insertions and 256 removals of keys above the
+/// n keys 0 .. n - 1 already in d, in increasing order
+template< class D >
+long lastComparisons( D & d , int n )
+{
+ for( int i = 0 ; i < n ; ++i )
+  d.insert( Counted{ i } , i );
+ Counted::comparisons = 0;
+ for( int i = n ; i < n + 256 ; ++i )
+  d.insert( Counted{ i } , i );
+ for( int i = n ; i < n + 256 ; ++i )
+  d.remove( Counted{ i } );
+ return( Counted::comparisons );
  }
 
 // the hash functions: the ranges of p, the length of a key for int_bin(),
@@ -156,6 +190,28 @@ ADS_TEST( "direct-table" )
  CHECK( D.lookup( -10 ) == 3 && D.size() == 1 && D.capacity() == 100 );
  DirectTable< long > E( 0 , 99 );
  against_map( E , 100 , 5000 , 2 );
+ }
+
+// the invariants that scan the whole structure, checked in full on 1024
+// keys at most [see detail::auditFull]: the comparisons of 512 operations
+// past n keys, at three sizes, O( log n ) each, against the n of a scan of
+// the keys at each of them; and a table of 2^22 places with 2048 keys,
+// whose audits would visit 2^33 places
+ADS_TEST( "audit-caps" )
+{
+ for( int n : { 4096 , 8192 , 16384 } ) {
+  const long lg = long( std::bit_width( unsigned( n ) ) );
+  SortedArrayDictionary< Counted , int > A;
+  CHECK( lastComparisons( A , n ) <= 512L * 8 * lg );
+  SkipList< Counted , int > S( 1 );
+  CHECK( lastComparisons( S , n ) <= 512L * 32 * lg );
+  IndexedSkipList< Counted , int > I( 1 );
+  CHECK( lastComparisons( I , n ) <= 512L * 32 * lg );
+  }
+ DirectTable< int > D( 0 , ( 1L << 22 ) - 1 );
+ for( long k = 0 ; k < 2048 ; ++k )
+  D.insert( k << 11 , int( k ) );
+ CHECK( D.size() == 2048 );
  }
 
 // the hash table with lists of overflow, its three kinds of list, with

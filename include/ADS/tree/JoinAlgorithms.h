@@ -100,9 +100,11 @@
  * operations or split; Boost.Intrusive has AVL, Red-Black, scapegoat, splay
  * and treap trees with no split nor join of trees.
  *
- * The contracts [see `Contract.h`]: the preconditions of `join()` and
- * `join2()` on the order of the keys, the batches sorted with no repeated
- * key (an audit), and after every operation the invariant of the tree,
+ * The contracts [see `Contract.h`]: the order of the keys given to
+ * `join()` and `join2()` of `Joinable` and the batches sorted with no
+ * repeated key, audits (the order of the keys reads the spines of the two
+ * trees, \f$ O( \log n ) \f$, more than a join of trees of close heights,
+ * since 0.2.0), and after every operation the invariant of the tree,
  * which the class checks at the level 3: the order of the keys, the sizes,
  * the augmented values and the balance of its scheme (the heights of AVL,
  * the colors and the black heights of Red-Black, the weights, the heap

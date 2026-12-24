@@ -163,7 +163,7 @@ void SkipList< K , V >::insert( const K & k , const V & v )
   std::fill( f_finger , f_finger + kMax , nullptr );
   }
  ADS_POST( contains( k ) );
- ADS_INVARIANT( sorted() );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) || sorted() );
  }
 
 template< std::totally_ordered K , class V >
@@ -181,7 +181,7 @@ void SkipList< K , V >::remove( const K & k )
   std::fill( f_finger , f_finger + kMax , nullptr );
   }
  ADS_POST( ! contains( k ) );
- ADS_INVARIANT( sorted() );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) || sorted() );
  }
 
 template< std::totally_ordered K , class V >

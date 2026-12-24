@@ -24,7 +24,9 @@ void rotateArray( std::span< T > a , std::size_t r )
  if( n == 0 )
   return;
  r %= n;
- const auto old = detail::snapshot( std::vector< T >( a.begin() , a.end() ) );
+ const auto old = detail::snapshotBy( [ & ]( void ) {
+  return( std::vector< T >( a.begin() , a.end() ) );
+  } );
  auto reverse = [ & ]( std::size_t i , std::size_t j ) {  // a[ i .. j )
   for( ; ( i + 1 < j ) ; ++i , --j )
    std::swap( a[ i ] , a[ j - 1 ] );

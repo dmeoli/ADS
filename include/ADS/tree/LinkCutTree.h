@@ -60,10 +60,12 @@
  * `JoinAlgorithms.h` answer batches of links and cuts instead.
  *
  * The contracts [see `Contract.h`]: the nodes are in \f$ [ 0 , n ) \f$;
- * `link()` joins two nodes of two distinct trees, `cut()` removes an edge
- * that is there, `aggregate()` and `lca()` need two nodes of the same tree,
- * checks left out of the count of the walks [see `joined()`]; at the level
- * of the audits each operation checks the parents, the children and the
+ * `cut()` removes an edge that is there, `aggregate()` and `lca()` need
+ * two nodes of the same tree, checks left out of the count of the walks
+ * [see `joined()`]; at the level of the audits, `link()` joins two nodes
+ * of two distinct trees (a walk to the roots, which would make \f$ n \f$
+ * links of a path \f$ \Theta( n^2 ) \f$ at the level 1, since 0.2.0), and
+ * each operation checks the parents, the children and the
  * aggregates of the splay trees it touched. The operations are defined in
  * `LinkCutTree.tpp`.
  *

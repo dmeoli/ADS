@@ -51,9 +51,11 @@
 /*--------------------------------------------------------------------------*/
 
 #include <concepts>
+#include <cstddef>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/
@@ -150,6 +152,13 @@ bool equal( const T & a , const T & b )
   return( true );
  }
 
+/// the places (the keys, for the structures that have no places) up to
+/// which an invariant that scans the whole structure is checked in full;
+/// beyond, only on what the operation touches, so that a sequence of
+/// operations at the level 3 costs \f$ O( 1024 ) \f$ more per operation
+/// and stays linear
+inline constexpr std::size_t auditFull = 1024;
+
 /// a copy of `x` for the audits that compare a structure with itself before
 /// the operation (e.g., the frame of a write), made only at the level 3
 /// (`std::nullopt` below it)
@@ -158,6 +167,18 @@ std::optional< X > snapshot( const X & x )
 {
  if constexpr( ADS_CONTRACTS >= 3 )
   return( x );
+ else
+  return( std::nullopt );
+ }
+
+/// the same, the copy made by `make()`, which is called only at the level
+/// 3 (e.g., a vector of the items of a view), so that below it nothing is
+/// built
+template< std::invocable F >
+auto snapshotBy( F make ) -> std::optional< std::invoke_result_t< F > >
+{
+ if constexpr( ADS_CONTRACTS >= 3 )
+  return( make() );
  else
   return( std::nullopt );
  }
