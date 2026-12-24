@@ -326,8 +326,14 @@ class LAVector
   template< class A >
   void persist( A & a ) {
    a( words , width , mask , bits );
-   a.require( ( width >= 0 ) && ( width <= 64 ) &&
-		( words.size() * 64 >= bits ) ,
+   // what the reads assume: a width of at most 56 bits, which one load
+   // of 8 bytes from the first byte of an integer holds, its mask, and
+   // the word after the last integer that the load reaches (none for
+   // the empty integers of an empty LAVector, never read)
+   a.require( ( width >= 0 ) && ( width <= 56 ) &&
+		( mask == ( std::uint64_t( 1 ) << width ) - 1 ) &&
+		( ( words.empty() && ( bits == 0 ) ) ||
+		  ( bits / 64 + 2 <= words.size() ) ) ,
 	      "the integers of a LAVector" );
    }
 

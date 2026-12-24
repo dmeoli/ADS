@@ -139,7 +139,7 @@ inline void encodeGamma( BitWriter & w , std::uint64_t x )
 inline std::uint64_t decodeGamma( BitReader & r )
 {
  const std::uint64_t L = r.readUnary();
- ADS_PRE( L < 64 );
+ ADS_REQUIRE_INPUT( L < 64 , "a gamma code of 64 zeros or more" );
  return( ( std::uint64_t( 1 ) << L ) | r.readBinary( int( L ) ) );
  }
 
@@ -162,7 +162,7 @@ inline void encodeDelta( BitWriter & w , std::uint64_t x )
 inline std::uint64_t decodeDelta( BitReader & r )
 {
  const std::uint64_t L = decodeGamma( r );
- ADS_PRE( L <= 64 );
+ ADS_REQUIRE_INPUT( L <= 64 , "the length of a delta code" );
  return( r.readBinary( int( L ) ) );
  }
 
@@ -291,14 +291,25 @@ inline PForDeltaBlock encodePForDelta( const std::vector< std::uint64_t > & x ,
 inline std::vector< std::uint64_t >
 decodePForDelta( const PForDeltaBlock & p )
 {
+ ADS_REQUIRE_INPUT( ( p.b >= 1 ) && ( p.b <= 63 ) &&
+		      ( p.slots.size() % std::size_t( p.b ) == 0 ) ,
+		    "the width of a PForDelta block" );
  const std::size_t n = p.size();
  const std::uint64_t esc = ( std::uint64_t( 1 ) << p.b ) - 1;
  std::vector< std::uint64_t > x( n );
  std::size_t e = 0;
  for( std::size_t i = 0 ; i < n ; ++i ) {
   const std::uint64_t s = p.slots.get( i * std::size_t( p.b ) , p.b );
-  x[ i ] = s == esc ? p.exceptions[ e++ ] : s + p.base;
+  if( s == esc ) {
+   ADS_REQUIRE_INPUT( e < p.exceptions.size() ,
+		      "the exceptions of a PForDelta block" );
+   x[ i ] = p.exceptions[ e++ ];
+   }
+  else
+   x[ i ] = s + p.base;
   }
+ ADS_REQUIRE_INPUT( e == p.exceptions.size() ,
+		    "the exceptions of a PForDelta block" );
  return( x );
  }
 
@@ -336,11 +347,13 @@ inline std::uint64_t decodeVByte( const std::vector< std::uint8_t > & in ,
 {
  std::uint64_t x = 0;
  for( ; ; ) {
-  ADS_PRE( p < in.size() );
+  ADS_REQUIRE_INPUT( p < in.size() , "a variable-byte code past the end" );
   const std::uint8_t b = in[ p++ ];
-  x = ( x << 7 ) | ( b & 0x7F );
   if( b < 0x80 )
-   return( x );  // a stopper
+   return( ( x << 7 ) | b );  // a stopper
+  // the group of a continuation, its bit 7 taken off by a difference, not
+  // by a mask, so that the shift, the sum and the difference fold together
+  x = ( x << 7 ) + b - 0x80;
   }
  }
 
@@ -370,7 +383,8 @@ inline std::uint64_t decodeDense( const std::vector< std::uint32_t > & in ,
  ADS_PRE( ( s >= 1 ) && ( c >= 1 ) );
  std::uint64_t y = 0;
  for( ; ; ) {
-  ADS_PRE( ( p < in.size() ) && ( in[ p ] < s + c ) );
+  ADS_REQUIRE_INPUT( ( p < in.size() ) && ( in[ p ] < s + c ) ,
+		     "an (s,c)-dense code" );
   const std::uint32_t d = in[ p++ ];
   if( d < s )
    return( y * s + d );  // the stopper
@@ -422,7 +436,9 @@ inline std::uint64_t decodeBounded( BitReader & r , std::uint64_t a ,
 				    std::uint64_t b )
 {
  ADS_PRE( a <= b );
- return( a + r.readBinary( detail::bitsFor( b - a + 1 ) ) );
+ const std::uint64_t v = r.readBinary( detail::bitsFor( b - a + 1 ) );
+ ADS_REQUIRE_INPUT( v <= b - a , "a value of a bounded code" );
+ return( a + v );
  }
 
 inline void encodeInterpolative( BitWriter & w ,

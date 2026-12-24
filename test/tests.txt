@@ -1830,6 +1830,27 @@ engineered_succinct  alp              ALP e ALP-RD, double e float bit per bit
 engineered_succinct  fsst             FSST, tabella di 255 simboli e accesso alle stringhe
 engineered_succinct  elias-fano-cursor  cursore in avanti, span e iteratori
 engineered_succinct  elias-fano-wide  Elias-Fano su 128 bit
+
+# the decoders and the readers on hostile inputs, at the level 0 of the
+# contracts, beyond the book
+engineered_hostile  malformed-input  il tipo degli input malformati
+engineered_hostile  hostile-rans     rANS su codici tagliati, alterati e casuali
+engineered_hostile  hostile-tans     tANS su codici tagliati, alterati e casuali
+engineered_hostile  hostile-huffman  Huffman su codici tagliati, alterati e casuali
+engineered_hostile  hostile-binary-packing  binary packing e patched packing ostili
+engineered_hostile  hostile-alp      ALP su codici ostili
+engineered_hostile  hostile-fastlanes  FastLanes su codici ostili
+engineered_hostile  hostile-stream-vbyte  Stream VByte su codici ostili
+engineered_hostile  hostile-integer-codes  codici interi su bit ostili, fine del codice unario
+engineered_hostile  hostile-lz-bicriteria  LZ bicriterio su codici ostili
+engineered_hostile  hostile-fsst     tabella e codici di FSST ostili
+engineered_hostile  hostile-ppm      PPM su codici ostili, escape oltre ogni simbolo
+engineered_hostile  hostile-arithmetic  codici aritmetici ostili
+engineered_hostile  hostile-bzip     Huffman canonico, bzip e trasformate inverse ostili
+engineered_hostile  hostile-lempel-ziv  frasi di Lempel-Ziv ostili
+engineered_hostile  hostile-elias-fano  Elias-Fano con universo che non sta nel tipo
+engineered_hostile  hostile-archives  archivi di LAVector e TritArray alterati
+engineered_hostile  hostile-grid-map  mappe a griglia malformate
 # the engineered structures of the notes of Ferragina, beyond the book
 engineered_pearls  flat-loser-tree      albero dei perdenti con le chiavi
 engineered_pearls  multiway-merge       fusione a k vie, stabile

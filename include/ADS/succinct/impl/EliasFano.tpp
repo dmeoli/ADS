@@ -148,6 +148,11 @@ inline BasicEliasFano< Lazy , U >::BasicEliasFano( std::span< const U > x )
 template< bool Lazy , class U >
 inline BitVector BasicEliasFano< Lazy , U >::shape( std::size_t n , U u )
 {
+ // a universe of 0 holds no item: that of a sequence ending at the largest
+ // value of U, x_{n-1} + 1 wrapped, rejected before the bits of H are
+ // counted from it
+ ADS_REQUIRE_INPUT( ( n == 0 ) || ( u > U( 0 ) ) ,
+		    "an item at the largest value of the universe type" );
  f_n = n;
  f_u = u;
  f_l = n > 0 ? Item::ell( n , u ) : 0;  // ell = ceil( log2( u / n ) )
@@ -177,7 +182,7 @@ inline BasicEliasFano< Lazy , U >::BasicEliasFano( I first , S last , U u )
  std::size_t i = 0;
  for( I it = first ; it != last ; ++it , ++i ) {
   const U y = *it;
-  ADS_PRE( y < u );
+  ADS_REQUIRE_INPUT( y < u , "an item not below the universe" );
   Item::append( L , Item::low( y , l ) , l );
   H.set( std::size_t( Item::high( y , l ) ) + i );
   }
@@ -220,11 +225,13 @@ BasicEliasFano< Lazy , U >::BasicEliasFano( E & ex , std::span< const U > x ,
    ex , 0 , chunks ,
    [ & ]( std::size_t c ) {
     const std::size_t a = c * C , b = std::min( n , a + C );
+    ADS_REQUIRE_INPUT( ( x[ a ] < u ) && ( x[ b - 1 ] < u ) ,
+		       "an item not below the universe" );
     Edge & g = edge[ c ];
     g.fw = ( std::size_t( Item::high( x[ a ] , l ) ) + a ) / 64;
     g.lw = ( std::size_t( Item::high( x[ b - 1 ] , l ) ) + b - 1 ) / 64;
     for( std::size_t i = a ; i < b ; ++i ) {
-     ADS_PRE( x[ i ] < u );
+     ADS_REQUIRE_INPUT( x[ i ] < u , "an item not below the universe" );
      Item::put( LW.data() , i * std::size_t( l ) , Item::low( x[ i ] , l ) ,
 		l );
      const std::size_t q = std::size_t( Item::high( x[ i ] , l ) ) + i;

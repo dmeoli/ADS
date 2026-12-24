@@ -66,6 +66,9 @@ std::uint32_t PPMModel::walk( Choose choose ) const
    sym.push_back( s );
    cum.push_back( cum.back() + 1 );
    }
+ // no symbol left, only after an escape that the encoder never writes,
+ // since it escapes from a context only to a symbol not in it
+ ADS_REQUIRE_INPUT( ! sym.empty() , "an escape of PPM past every symbol" );
  const std::size_t j = choose( sym , cum , cum.back() );
  ADS_PRE( j < sym.size() );
  return( sym[ j ] );

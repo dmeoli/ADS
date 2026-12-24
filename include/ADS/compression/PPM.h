@@ -251,6 +251,8 @@ class PPMModel
 /// \end{array}}
 /// \f]
 /// \pre \f$ K \ge 0 \f$
+/// \throws malformed_input on an escape past every symbol, which no
+///         output of `ppmEncode()` holds (since 0.2.0)
 [[nodiscard]] inline std::string
 ppmDecode( std::span< const std::uint8_t > code , std::size_t n , int K );
 

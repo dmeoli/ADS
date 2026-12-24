@@ -176,7 +176,9 @@ template< std::ranges::contiguous_range R >
 /// 6 & \quad \textbf{return}\ \text{the first } n \text{ values}
 /// \end{array}}
 /// \f]
-/// \pre `code` is the ALP code of \f$ n \f$ values of type `F`
+/// \throws malformed_input if `code` is not the ALP code of \f$ n \f$
+///         values of type `F`: cut, or with a scheme, an exponent, a
+///         width, an index or an exception out of range (since 0.2.0)
 template< ALPFloat F >
 [[nodiscard]] std::vector< F >
 alpDecompress( std::span< const std::uint8_t > code , std::size_t n );
@@ -188,7 +190,7 @@ template< std::ranges::contiguous_range R >
 void alpCompress( const R & x , std::vector< std::uint8_t > & out );
 
 /// the values of `alpDecompress< F >( code , out.size() )` written in `out`
-/// \pre `code` is the ALP code of `out.size()` values of type `F`
+/// \throws malformed_input as `alpDecompress()` above (since 0.2.0)
 template< ALPFloat F >
 void alpDecompress( std::span< const std::uint8_t > code ,
 		    std::span< F > out );

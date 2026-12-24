@@ -150,7 +150,9 @@ tansCompress( std::span< const std::uint8_t > in );
 /// 10 & \quad \textbf{return}\ s_0 \cdots s_{n-1}
 /// \end{array}}
 /// \f]
-/// \pre `in` is an output of `tansCompress()`
+/// \throws malformed_input if `in` is not an output of `tansCompress()`:
+///         a header cut, frequencies not summing to \f$ 2^{11} \f$, or
+///         streams cut, too long or not read to their start (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint8_t >
 tansDecompress( std::span< const std::uint8_t > in );
 

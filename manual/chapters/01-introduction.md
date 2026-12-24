@@ -1103,7 +1103,9 @@ to the operation, and the macro `ADS_CONTRACTS` chooses which are evaluated
 
 <span id="tab-1-2"></span>**Table 1.2.** The contracts of `Contract.h` and
 the level of `ADS_CONTRACTS` from which each is evaluated; the default level
-is 1, and 0 when `NDEBUG` is defined (as for `assert`).
+is 1, and 0 when `NDEBUG` is defined (as for `assert`). The last row is the
+check of an input from outside the program, which is not a contract and is
+evaluated at every level.
 
 | Macro | Contract | Its cost | Level |
 |---|---|---|---|
@@ -1111,6 +1113,7 @@ is 1, and 0 when `NDEBUG` is defined (as for `assert`).
 | `ADS_POST` | a postcondition | at most that of the operation | 2 |
 | `ADS_INVARIANT` | the invariant of a structure | usually $\Theta( n )$ | 3 |
 | `ADS_AUDIT` | a precondition or a postcondition | more than the operation | 3 |
+| `ADS_REQUIRE_INPUT` | a condition on an input (since 0.2.0) | the header, and at most a comparison per symbol | 0 |
 
 <span id="lem-1-10"></span>**Lemma 1.10.** *A check of cost $g( n )$ added to
 an operation of cost $t( n )$ makes it cost $O( t( n ) + g( n ) )$, which is
@@ -1156,6 +1159,35 @@ counting as equal, so that a postcondition on a stored NaN holds. The second,
 `snapshot( x )`, is a copy of `x`, wrapped in a `std::optional`, made only at
 the level 3 (below it, `std::nullopt`), for the audits that compare a
 structure with its state before the operation.
+
+A third class of checks is not a contract (since 0.2.0). A decoder, or a
+reader of a format of text, takes bytes or lines that come from outside the
+program (a file, a socket, the buffer of another process), which the caller
+cannot tell from a right input without decoding them; a malformed input is
+then not a defect of the caller but a value that the operation must reject,
+as the safe decoder of LZ4 and the readers of the headers of Zstandard
+([Collet and Kucherawy 2021](Z-bibliography.md#ref-collet2021)) do in their
+release builds. The macro `ADS_REQUIRE_INPUT( c , what )` of `Contract.h`
+tests such a condition at every level, `NDEBUG` included, and throws
+`ADS::malformed_input`, whose message names the part of the input tested;
+it derives from `contract_violation`, so that a program that caught the
+preconditions that these checks were before 0.2.0 still catches them. The
+class of a check follows from the source of the value it tests: a condition
+on a value that the caller computes or chooses (an index, a parameter of a
+constructor, the length of the output it asks for, the room of a buffer it
+passes, the model of an arithmetic code) stays a precondition, while one on
+the bytes of a code, the lines of a text or the items of a sequence whose
+universe derives from them is a check of the input. The files of the
+structures, read by `restore()` and `restoreMapped()`, reject a malformed
+payload by `PersistError` ([section 23.7](23-external.md#sec-23-7)) for the
+same reason. Lemma 1.10 does not bound these checks, since they are
+evaluated at every level; their cost is that of reading the header of the
+code, plus at most one comparison per symbol where a symbol of the code
+indexes a table or a buffer (an exception of a patched block, a code of
+FSST, the length and the distance of a phrase), which the decoder reads
+anyway, so that the bounds of the decoders hold as stated at the level 0
+too. The decoders of chapters 21 and 22 say which of their conditions are
+checks of the input.
 
 ### 1.7.2 Running times {#sec-1-7-2}
 

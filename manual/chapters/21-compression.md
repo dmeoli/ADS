@@ -742,9 +742,16 @@ dependences thus overlap. At the end of the stream of each half are its four
 final states, $R$ bits each. Against rANS, tANS needs no multiplication (cf.
 (21.11)), but it needs a table per alphabet, which the encoder builds too. Both
 keep the static model of the frequencies in the header (2 bytes for each of the
-256 bytes), and both check the header in the decoder: the frequencies sum to
-the total and the stream fits in the input, so that a "corrupted" input stops
-the decoder instead of making it read out of bounds.
+256 bytes), and both check the header in the decoder, at every level of the
+contracts (since 0.2.0, [Table 21.9](21-compression.md#tab-21-9)): the
+frequencies sum to the total and the stream fits in the input. The loop over
+the rounds of the states stops where the stream ends (rANS), at one comparison
+a round, or where the place of a reader passes the start of its stream (tANS).
+Since a round of tANS reads at most 44 bits of each stream, from places $p_0$
+and $p_1$ the next $\lfloor \min( p_0 , p_1 ) / 44 \rfloor + 1$ rounds all
+start within their streams, and the places are compared once for that run of
+rounds. A malformed input thus throws `malformed_input` instead of making the
+decoder read out of bounds.
 
 ## 21.6 Prediction by partial matching {#sec-21-6}
 
@@ -2426,19 +2433,20 @@ escape, is followed by a byte that no symbol covers. A string is coded by
 itself, and any one of them is therefore decoded alone, which the general
 compressors (e.g., LZ4 and Zstandard), whose unit is a block of many strings,
 do not allow. Its decoder copies 8 bytes of the symbol of each code and moves
-by its length, from two tables of 255 entries, with no test but that of the
-escape (made on 4 codes at a time). The encoder takes at each place the longest
-symbol that it finds by two lookups: the symbols of 3 bytes or more are in a
-hash table of 1024 slots by their first 3 bytes, one symbol per slot, and a
-table of $2^{16}$ entries gives, for the next 2 bytes, the code of the symbol
+by its length, from two tables of 255 entries, with no test but one of 4 codes
+at a time, that their bytes are below the number of symbols, which stops both
+at the escape and at a code of no symbol. The encoder takes at each place the
+longest symbol that it finds by two lookups: the symbols of 3 bytes or more are
+in a hash table of 1024 slots by their first 3 bytes, one symbol per slot, and
+a table of $2^{16}$ entries gives, for the next 2 bytes, the code of the symbol
 of 2 bytes, or else of the symbol of 1 byte, or else the escape. The greedy
 choice is not necessarily the longest match, since two symbols of 3 bytes or
 more with the same slot do not both enter the table; however, the construction
 takes this into account. As in the encoder of the authors, the byte least
 frequent in the sample, the terminator, enters no symbol of 2 bytes or more, so
 that the last 7 bytes of a string are read as one word followed by the
-terminator, which no symbol can run past, and are coded by the same step as
-the others, with no test of the bytes left.
+terminator, which no symbol can run past, and are coded by the same step as the
+others, with no test of the bytes left.
 
 We build the table in 5 generations on a sample of about 16 KB of the strings
 (pieces of 512 bytes of strings drawn at random, or all the strings if they are
@@ -2514,6 +2522,46 @@ and the members that only the implementation uses; each block points to the
 section that describes its functions, and the two examples at the end show the
 main structures at work. The examples compile against the headers as they
 stand, and their assertions hold.
+
+The decoders take their codes from outside the program, and since 0.2.0 they
+check them at every level of the contracts, `NDEBUG` included, by the third
+class of checks of [section 1.7.1](01-introduction.md#sec-1-7-1): a code that
+is cut, has a field out of range or reads past its buffers throws
+`malformed_input` ([Table 21.9](21-compression.md#tab-21-9)), while what the
+caller chooses (the number of values of the codes that do not hold it, the room
+of a buffer, the model of an arithmetic code, the parameters of the codes of
+the integers) stays a precondition. The checks cost the reading of the header,
+plus at most a comparison per symbol where a symbol of the code indexes a table
+or a buffer (one per 4 codes of FSST), or per round of the interleaved states
+of rANS (per run of rounds of tANS), whose loops stop where the stream ends. A
+code that holds the length of its text (rANS, tANS, Huffman, bzip and the
+bicriteria LZ) makes the decoder allocate that length, which a short code may
+give for a long text (a run of one byte costs rANS no bits), so that a caller
+of untrusted codes bounds it first, e.g., by `lzBicriteriaSize()` or the first
+8 bytes of rANS; a length above the memory throws `std::bad_alloc`.
+
+<span id="tab-21-9"></span>**Table 21.9.** The checks of the inputs of the
+decoders, evaluated at every level (since 0.2.0), and what stays a
+precondition of the caller.
+
+| Decoder | Rejected as `malformed_input` | Preconditions |
+|---|---|---|
+| `ransDecompress()` | header cut, frequencies above or below $2^{12}$ in sum, a state below $2^{16}$, words cut or left over | none |
+| `tansDecompress()` | header cut, frequencies not summing to $2^{11}$, a stream length past the input (before its bytes are rounded up), a stream not read to its start | none |
+| `huffmanDecompress()` | header cut, a length above 11, the inequality of Kraft broken, a stream past the input | none |
+| `binaryUnpack()`, `patchedUnpack()` | widths cut or above 32, widths out of order, an exception outside its block of 128 | the number $n$ of integers |
+| `alpDecompress()` | a scheme, exponent, factor, width, dictionary index or exception out of range, a vector cut | the number of values |
+| `fastLanesDecode()` | a width above $W$, a number of runs out of $[ 1 , 1024 ]$, a run past them, a vector cut | the number of values and the scheme |
+| `streamVByteDecode()` | fewer bytes than the control bytes and the lengths they give, bytes left over | the number of integers |
+| `decodeUnary()` to `decodeGolomb()`, `BitReader` | the end of the bits inside a codeword, a $\gamma$ of 64 zeros or more, a $\delta$ of more than 64 bits, a bounded value above its bound | the parameters $k$ and $b$ |
+| `decodeVByte()`, `decodeDense()`, `decodePForDelta()` | the end inside a codeword, a digit not below $s + c$, a width out of $[ 1 , 63 ]$, escapes and exceptions in different numbers | $s$ and $c$; the pointer `decodeVByte()` tests no end |
+| `lzBicriteriaDecode()` | a phrase longer than the text left or than the code, a distance beyond the bytes written, bytes after the last phrase | the room of `out` |
+| `lz77Decode()`, `lzssDecode()`, `lz78Decode()`, `lzwDecode()` | a copy before the text, an identifier past the dictionary | `maxPhrases > 0` |
+| `FSSTTable::deserialize()`, `decode()` | a count past the bytes, a length out of 1 to 8, a symbol twice, a code of no symbol, a final escape | the room of 8 bytes per code |
+| `ppmDecode()` | an escape past every symbol | $K \ge 0$, the length |
+| `arithmeticDecodeExact()` | a bit that is not `'0'` or `'1'` | the model; `RangeDecoder` and the other arithmetic decoders read zeros past the end, by design |
+| `CanonicalHuffman::decode()` | bits that are no code of an incomplete code, bits past the end | the lengths of the constructor |
+| `bzipDecompress()`, `inverseBwt()`, `inverseMoveToFront()`, `zeroRunDecode()`, `runLengthDecode()` | a block past the text or the code, lengths of no prefix code, a primary index out of range, a mapping LF of more than one cycle, a place past the alphabet, a symbol above 256, a zero run of 64 digits or past its block, a run of length 0 | the alphabet of distinct symbols |
 
 `ALP.h` ([§21.12](21-compression.md#sec-21-12)).
 
@@ -3269,8 +3317,9 @@ Each exercise names the test of the library that solves it (run it with
    `pearls_compression.arithmetic-adaptive`.
 7. Realize rANS with four interleaved states and the renormalization of
    [Lemma 21.5](21-compression.md#lem-21-5), and make the decoder stop on
-   a corrupted input instead of reading out of bounds. Tests:
-   `engineered_succinct.rans-coder`, `engineered_succinct.rans-corrupted`.
+   a corrupted input instead of reading out of bounds, also when the
+   contracts are off. Tests: `engineered_succinct.rans-coder`,
+   `engineered_succinct.rans-corrupted`, `engineered_hostile.hostile-rans`.
 8. Realize tANS with the spread of the states by the step
    $L / 2 + L / 8 + 3$ and two halves of four states each. Test:
    `engineered_succinct.tans-coder`.

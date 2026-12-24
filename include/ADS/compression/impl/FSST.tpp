@@ -48,11 +48,64 @@ inline std::uint64_t load( const char * p , std::size_t r )
  return( loadLE< std::uint64_t >( b ) );
  }
 
-/// whether one of the 4 bytes of w is 255, the escape
-constexpr bool hasEscape( std::uint32_t w )
+/// the addend of `atLeast()` for the bound t, in each of 4 bytes: 128 - t
+/// for t up to 128, 256 - t above
+constexpr std::uint32_t atLeastAddend( unsigned t )
 {
- const std::uint32_t v = ~w;
- return( ( ( v - 0x01010101u ) & ~v & 0x80808080u ) != 0 );
+ return( 0x01010101u * ( t <= 128 ? 128 - t : 256 - t ) );
+ }
+
+/// whether one of the 4 bytes of w is at least t, given
+/// a = atLeastAddend( t ) and high = ( t > 128 ): the 7 low bits of a byte
+/// plus the addend reach its bit 7 when they are at least t (t - 128 if
+/// high), and that bit or'ed with the bit 7 of the byte (and'ed if high) is
+/// the comparison; the sum is at most 254, so that no carry crosses a byte
+template< bool high >
+constexpr bool atLeast( std::uint32_t w , std::uint32_t a )
+{
+ const std::uint32_t l = ( w & 0x7F7F7F7Fu ) + a;
+ return( ( ( high ? w & l : w | l ) & 0x80808080u ) != 0 );
+ }
+
+/// the decoding of `FSSTTable::decode()` by the table of the n symbols
+/// sym and len, high = ( n > 128 ): 4 codes at a time while all of them
+/// are below n, i.e., codes of symbols, by one test of their bytes, which
+/// also stops at the escape (255, not below n); the others one at a time,
+/// each tested
+template< bool high >
+std::size_t decode( std::span< const std::uint8_t > code , std::uint8_t * o ,
+		    const std::uint64_t * sym , const std::uint8_t * len ,
+		    std::size_t n )
+{
+ const std::uint8_t * const y = code.data();
+ const std::size_t m = code.size();
+ const std::uint32_t a = atLeastAddend( unsigned( n ) );
+ std::size_t i = 0 , j = 0;
+ for( ; ; ) {
+  while( i + 4 <= m ) {
+   const std::uint32_t w = loadLE< std::uint32_t >( y + i );
+   if( atLeast< high >( w , a ) )
+    break;
+   for( unsigned k = 0 ; k < 4 ; ++k ) {
+    const std::uint8_t c = std::uint8_t( w >> ( 8 * k ) );
+    storeLE< std::uint64_t >( o + j , sym[ c ] );
+    j += len[ c ];
+    }
+   i += 4;
+   }
+  if( i == m )
+   return( j );
+  const std::uint8_t c = y[ i++ ];
+  if( c != FSSTTable::ESCAPE ) {
+   ADS_REQUIRE_INPUT( c < n , "a code of no symbol of FSST" );
+   storeLE< std::uint64_t >( o + j , sym[ c ] );
+   j += len[ c ];
+   }
+  else {
+   ADS_REQUIRE_INPUT( i < m , "a final escape of FSST" );
+   o[ j++ ] = y[ i++ ];
+   }
+  }
  }
 
 }  // end( namespace detail::fsst )
@@ -419,49 +472,12 @@ FSSTTable::encode( std::string_view s ) const
 inline std::size_t FSSTTable::decode( std::span< const std::uint8_t > code ,
 				      char * out ) const
 {
- const std::uint8_t * y = code.data();
- const std::size_t m = code.size();
- std::uint8_t * o = reinterpret_cast< std::uint8_t * >( out );
- std::size_t i = 0 , j = 0;
- // 4 codes at a time while none of them is an escape
- while( i + 4 <= m ) {
-  const std::uint32_t w = detail::loadLE< std::uint32_t >( y + i );
-  if( detail::fsst::hasEscape( w ) )
-   break;
-  for( unsigned k = 0 ; k < 4 ; ++k ) {
-   const std::uint8_t c = std::uint8_t( w >> ( 8 * k ) );
-   ADS_PRE( c < f_n );
-   detail::storeLE< std::uint64_t >( o + j , f_sym[ c ] );
-   j += f_len[ c ];
-   }
-  i += 4;
-  }
- while( i < m ) {
-  const std::uint8_t c = y[ i++ ];
-  if( c != ESCAPE ) {
-   ADS_PRE( c < f_n );
-   detail::storeLE< std::uint64_t >( o + j , f_sym[ c ] );
-   j += f_len[ c ];
-   }
-  else {
-   ADS_PRE( i < m );
-   o[ j++ ] = y[ i++ ];
-   }
-  // past an escape, 4 codes at a time again
-  while( i + 4 <= m ) {
-   const std::uint32_t w = detail::loadLE< std::uint32_t >( y + i );
-   if( detail::fsst::hasEscape( w ) )
-    break;
-   for( unsigned k = 0 ; k < 4 ; ++k ) {
-    const std::uint8_t d = std::uint8_t( w >> ( 8 * k ) );
-    ADS_PRE( d < f_n );
-    detail::storeLE< std::uint64_t >( o + j , f_sym[ d ] );
-    j += f_len[ d ];
-    }
-   i += 4;
-   }
-  }
- return( j );
+ return( f_n > 128 ? detail::fsst::decode< true >(
+			 code , reinterpret_cast< std::uint8_t * >( out ) ,
+			 f_sym.data() , f_len.data() , f_n )
+		   : detail::fsst::decode< false >(
+			 code , reinterpret_cast< std::uint8_t * >( out ) ,
+			 f_sym.data() , f_len.data() , f_n ) );
  }
 
 inline std::string
@@ -487,20 +503,23 @@ inline std::vector< std::uint8_t > FSSTTable::serialize( void ) const
 inline FSSTTable
 FSSTTable::deserialize( std::span< const std::uint8_t > bytes )
 {
- ADS_PRE( ! bytes.empty() );
+ ADS_REQUIRE_INPUT( ! bytes.empty() , "the table of FSST" );
  const std::size_t n = bytes[ 0 ];
- ADS_PRE( ( n <= 255 ) && ( bytes.size() >= 1 + n ) );
+ ADS_REQUIRE_INPUT( ( n <= 255 ) && ( bytes.size() >= 1 + n ) ,
+		    "the table of FSST" );
  FSSTTable T( nullptr );
  std::size_t at = 1 + n;
  for( std::size_t c = 0 ; c < n ; ++c ) {
   const unsigned len = bytes[ 1 + c ];
-  ADS_PRE( ( len >= 1 ) && ( len <= 8 ) && ( at + len <= bytes.size() ) );
+  ADS_REQUIRE_INPUT( ( len >= 1 ) && ( len <= 8 ) &&
+		       ( at + len <= bytes.size() ) ,
+		     "a symbol of the table of FSST" );
   std::uint64_t sym = 0;
   for( unsigned k = 0 ; k < len ; ++k )
    sym |= std::uint64_t( bytes[ at + k ] ) << ( 8 * k );
   at += len;
-  [[maybe_unused]] const bool added = T.add( sym , len );
-  ADS_PRE( added );
+  const bool added = T.add( sym , len );  // not a duplicate, and room
+  ADS_REQUIRE_INPUT( added , "a symbol of the table of FSST" );
   }
  T.finish();
  return( T );

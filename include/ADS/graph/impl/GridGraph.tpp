@@ -507,28 +507,32 @@ GridGraph< W , C > readGridMap( std::istream & in , GridMoves moves ,
 {
  std::string key , type;
  int h = -1 , w = -1;
- // the header: type, height, width, in this order, and the word map
+ // the header: type, height, width, each once, in this order or with the
+ // last two swapped, and the word map
  in >> key >> type;
- ADS_PRE( in && ( key == "type" ) );
+ ADS_REQUIRE_INPUT( in && ( key == "type" ) , "the type of a grid map" );
  for( int i = 0 ; i < 2 ; ++i ) {
   int x = -1;
   in >> key >> x;
-  ADS_PRE( in && ( ( key == "height" ) || ( key == "width" ) ) );
+  ADS_REQUIRE_INPUT( in && ( ( ( key == "height" ) && ( h < 0 ) ) ||
+			     ( ( key == "width" ) && ( w < 0 ) ) ) &&
+		       ( x >= 0 ) ,
+		     "the height or the width of a grid map" );
   ( key == "height" ? h : w ) = x;
   }
  in >> key;
- ADS_PRE( in && ( key == "map" ) && ( h >= 0 ) && ( w >= 0 ) &&
-	  ( 1LL * h * w <= INT_MAX ) );
- std::vector< C > cost( std::size_t( h ) * std::size_t( w ) );
+ ADS_REQUIRE_INPUT( in && ( key == "map" ) && ( 1LL * h * w <= INT_MAX ) ,
+		    "the header of a grid map" );
+ // the costs a row at a time, so that a header of a large map on a short
+ // file takes no more memory than the file
+ std::vector< C > cost;
  std::string line;
  for( int r = 0 ; r < h ; ++r ) {
   in >> line;
-  ADS_PRE( in && ( int( line.size() ) == w ) );
-  for( int c = 0 ; c < w ; ++c ) {
-   const char x = line[ c ];
-   cost[ std::size_t( r ) * w + c ] =
-     C( ( x == '.' ) || ( x == 'G' ) || ( x == 'S' ) ? 1 : 0 );
-   }
+  ADS_REQUIRE_INPUT( in && ( line.size() == std::size_t( w ) ) ,
+		     "a row of a grid map" );
+  for( const char x : line )
+   cost.push_back( C( ( x == '.' ) || ( x == 'G' ) || ( x == 'S' ) ? 1 : 0 ) );
   }
  return( GridGraph< W , C >( h , w , std::move( cost ) , moves , corners ) );
  }

@@ -562,10 +562,12 @@ inline std::size_t lzBicriteriaDecode( const std::vector< std::uint8_t > & C ,
  const std::size_t cn = C.size();
  while( o < oe ) {
   const std::uint64_t x = decodeVByte( C , p );
+  ADS_REQUIRE_INPUT( ( x >> 1 ) < std::uint64_t( oe - o ) ,
+		     "the length of a phrase of the bicriteria LZ" );
   const std::size_t l = std::size_t( x >> 1 ) + 1;
-  ADS_PRE( l <= std::size_t( oe - o ) );
   if( ( x & 1 ) == 0 ) {  // a run of l literals
-   ADS_PRE( l <= cn - p );
+   ADS_REQUIRE_INPUT( l <= cn - p ,
+		      "the literals of a phrase of the bicriteria LZ" );
    if( ( cn - p >= l + 16 ) && ( std::size_t( room - o ) >= l + 16 ) )
     for( std::size_t k = 0 ; k < l ; k += 16 )
      std::memcpy( o + k , c0 + p + k , 16 );
@@ -574,8 +576,11 @@ inline std::size_t lzBicriteriaDecode( const std::vector< std::uint8_t > & C ,
    p += l;
    }
   else {
-   const std::size_t d = std::size_t( decodeVByte( C , p ) ) + 1;
-   ADS_PRE( d <= std::size_t( o - o0 ) );
+   // the distance less 1 below the bytes written, so that d cannot wrap
+   const std::uint64_t d1 = decodeVByte( C , p );
+   ADS_REQUIRE_INPUT( d1 < std::uint64_t( o - o0 ) ,
+		      "the distance of a phrase of the bicriteria LZ" );
+   const std::size_t d = std::size_t( d1 ) + 1;
    const char * const from = o - d;
    if( d >= 16 ) {
     // a block of 16 bytes ends at least d >= 16 bytes before it is
@@ -598,7 +603,7 @@ inline std::size_t lzBicriteriaDecode( const std::vector< std::uint8_t > & C ,
    }
   o += l;
   }
- ADS_PRE( p == cn );
+ ADS_REQUIRE_INPUT( p == cn , "the end of the bicriteria LZ" );
  return( n );
  }
 
@@ -606,10 +611,12 @@ inline std::string
 lzBicriteriaDecode( const std::vector< std::uint8_t > & C )
 {
  // 32 bytes of room past the text, so that the last phrases are copied by
- // blocks too
- std::string s( lzBicriteriaSize( C ) + 32 , '\0' );
- const std::size_t n = lzBicriteriaDecode( C , std::span< char >( s ) );
- s.resize( n );
+ // blocks too, of a size that does not wrap
+ const std::size_t n = lzBicriteriaSize( C );
+ ADS_REQUIRE_INPUT( n <= std::string().max_size() - 32 ,
+		    "the length of the bicriteria LZ" );
+ std::string s( n + 32 , '\0' );
+ s.resize( lzBicriteriaDecode( C , std::span< char >( s ) ) );
  return( s );
  }
 

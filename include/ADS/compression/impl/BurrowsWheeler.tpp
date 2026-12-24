@@ -173,8 +173,9 @@ inline BWT bwt( std::string_view s , std::size_t wideFrom )
 inline std::vector< std::size_t > lfMapping( const BWT & b )
 {
  const std::size_t n = b.last.size();
- ADS_PRE( ( n == 0 ) ? ( b.primary == 0 )
-		     : ( ( b.primary >= 1 ) && ( b.primary <= n ) ) );
+ ADS_REQUIRE_INPUT( ( n == 0 ) ? ( b.primary == 0 )
+			       : ( ( b.primary >= 1 ) && ( b.primary <= n ) ) ,
+		    "the primary index of a BWT" );
  // the symbol of row i of L, 0 for the $ and the byte + 1 otherwise
  auto sym = [ & ]( std::size_t i ) -> std::size_t {
   if( i == b.primary )
@@ -200,11 +201,11 @@ inline std::string inverseBwt( const BWT & b )
  std::string s( n , '\0' );
  std::size_t k = 0;  // the row $s
  for( std::size_t i = n ; i-- > 0 ; ) {
-  ADS_PRE( k != b.primary );  // the $ only at the end
+  ADS_REQUIRE_INPUT( k != b.primary , "a BWT of more than one cycle" );
   s[ i ] = b.last[ k < b.primary ? k : k - 1 ];
   k = LF[ k ];
   }
- ADS_PRE( k == b.primary );
+ ADS_REQUIRE_INPUT( k == b.primary , "a BWT of more than one cycle" );
  return( s );
  }
 
@@ -238,7 +239,7 @@ inline std::string inverseMoveToFront( const std::vector< std::uint8_t > & x ,
  std::string L( alphabet ) , s;
  s.reserve( x.size() );
  for( std::uint8_t p : x ) {
-  ADS_PRE( p < L.size() );
+  ADS_REQUIRE_INPUT( p < L.size() , "a place of move-to-front" );
   s += L[ p ];
   std::rotate( L.begin() , L.begin() + p , L.begin() + p + 1 );
   }
@@ -271,7 +272,7 @@ runLengthDecode( const std::vector< std::pair< std::size_t , char > > & R )
 {
  std::string s;
  for( const auto & [ l , c ] : R ) {
-  ADS_PRE( l > 0 );
+  ADS_REQUIRE_INPUT( l > 0 , "a run of length 0" );
   s.append( l , c );
   }
  return( s );
@@ -298,22 +299,41 @@ zeroRunEncode( const std::vector< std::uint8_t > & x )
  return( y );
  }
 
+namespace detail
+{
+
+/// zeroRunDecode() of y, of at most m bytes
 inline std::vector< std::uint8_t >
-zeroRunDecode( const std::vector< std::uint32_t > & y )
+zeroRunDecode( const std::vector< std::uint32_t > & y , std::size_t m )
 {
  std::vector< std::uint8_t > x;
  for( std::size_t i = 0 ; i < y.size() ; ) {
-  ADS_PRE( y[ i ] <= 256 );
+  ADS_REQUIRE_INPUT( y[ i ] <= 256 , "a symbol of the zero runs" );
   if( y[ i ] >= 2 ) {
+   ADS_REQUIRE_INPUT( x.size() < m , "the zero runs past their length" );
    x.push_back( std::uint8_t( y[ i++ ] - 1 ) );
    continue;
    }
-  std::uint64_t v = 1;  // the leading 1
-  for( ; ( i < y.size() ) && ( y[ i ] < 2 ) ; ++i )
+  // the leading 1 and at most 63 digits, so that v does not wrap
+  std::uint64_t v = 1;
+  for( int k = 0 ; ( i < y.size() ) && ( y[ i ] < 2 ) ; ++i , ++k ) {
+   ADS_REQUIRE_INPUT( k < 63 , "a zero run of 64 digits" );
    v = 2 * v + y[ i ];
+   }
+  ADS_REQUIRE_INPUT( v - 1 <= m - x.size() ,
+		     "the zero runs past their length" );
   x.insert( x.end() , std::size_t( v - 1 ) , std::uint8_t( 0 ) );
   }
  return( x );
+ }
+
+}  // end( namespace detail )
+
+inline std::vector< std::uint8_t >
+zeroRunDecode( const std::vector< std::uint32_t > & y )
+{
+ return( detail::zeroRunDecode( y ,
+				std::vector< std::uint8_t >().max_size() ) );
  }
 
 inline std::vector< std::uint8_t > bzipCompress( std::string_view s ,
@@ -358,20 +378,30 @@ inline std::string bzipDecompress( std::span< const std::uint8_t > code )
   const std::size_t primary = std::size_t( R.get( 64 ) );
   const std::size_t k = std::size_t( R.get( 64 ) );
   std::map< std::uint32_t , int > len;
+  std::uint64_t kraft = 0;  // the sum of 2^( 31 - l ), l < 2^5
   for( std::uint32_t c = 0 ; c <= 256 ; ++c )
-   if( const int l = int( R.get( lengthBits ) ); l > 0 )
+   if( const int l = int( R.get( lengthBits ) ); l > 0 ) {
     len[ c ] = l;
-  ADS_PRE( ( m > 0 ) && ( m <= n - s.size() ) && ! len.empty() );
+    kraft += std::uint64_t( 1 ) << ( 31 - l );
+    }
+  // a block within the text and the code, every symbol of a bit at least,
+  // and lengths of a prefix code
+  ADS_REQUIRE_INPUT( ( R.position() <= R.size() ) && ( m > 0 ) &&
+		       ( m <= n - s.size() ) &&
+		       ( k <= R.size() - R.position() ) && ! len.empty() &&
+		       ( kraft <= ( std::uint64_t( 1 ) << 31 ) ) ,
+		     "a block of bzip" );
   const CanonicalHuffman< std::uint32_t > H( len );
   std::vector< std::uint32_t > y;
   y.reserve( k );
   for( std::size_t i = 0 ; i < k ; ++i )
    y.push_back( H.decode( R ) );
-  const BWT b{ inverseMoveToFront( zeroRunDecode( y ) ) , primary };
-  ADS_PRE( b.last.size() == m );
+  const BWT b{ inverseMoveToFront( detail::zeroRunDecode( y , m ) ) ,
+	       primary };
+  ADS_REQUIRE_INPUT( b.last.size() == m , "a block of bzip" );
   s += inverseBwt( b );
   }
- ADS_PRE( R.position() <= R.size() );
+ ADS_REQUIRE_INPUT( R.position() <= R.size() , "the end of bzip" );
  return( s );
  }
 
