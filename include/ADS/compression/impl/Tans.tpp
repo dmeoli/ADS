@@ -201,7 +201,7 @@ tansDecompress( std::span< const std::uint8_t > in )
  // a round of 4 symbols of each in turn, so that their chains overlap,
  // while the places of both are not below the start of their streams: a
  // malformed stream stops there, past which a round reads at most 44 bits,
- // within the header, at one comparison a round
+ // within the header
  struct Reader
  {
   const std::uint8_t * s0;
@@ -245,14 +245,25 @@ tansDecompress( std::span< const std::uint8_t > in )
  const std::size_t len[ 2 ] = { h , n - h };
  const std::size_t common = std::min( len[ 0 ] ,
 				      len[ 1 ] ) & ~std::size_t( 3 );
+ // the places tested once for a run of rounds: a round reads at most
+ // kTansWays kTansLog bits of each stream, so that from places p_0 and p_1
+ // the next min( p_0 , p_1 ) / ( kTansWays kTansLog ) + 1 rounds all start
+ // at places not below 0
  std::size_t i = 0;
- for( ; ( i < common ) && ( R[ 0 ].place() >= 0 ) && ( R[ 1 ].place() >= 0 ) ;
-      i += kTansWays ) {
-  for( std::size_t g = 0 ; g < kTansStreams ; ++g ) {
-   std::uint8_t * o = out.data() + ( g == 0 ? 0 : h ) + i;
-   for( std::size_t k = 0 ; k < kTansWays ; ++k )
-    o[ k ] = step( R[ g ] , x[ g ][ k ] );
-   R[ g ].refill();
+ while( i < common ) {
+  const std::ptrdiff_t p = std::min( R[ 0 ].place() , R[ 1 ].place() );
+  if( p < 0 )
+   break;
+  const std::size_t e = std::min(
+    common , i + kTansWays * ( std::size_t( p ) / ( kTansWays * kTansLog ) +
+			       1 ) );
+  for( ; i < e ; i += kTansWays ) {
+   for( std::size_t g = 0 ; g < kTansStreams ; ++g ) {
+    std::uint8_t * o = out.data() + ( g == 0 ? 0 : h ) + i;
+    for( std::size_t k = 0 ; k < kTansWays ; ++k )
+     o[ k ] = step( R[ g ] , x[ g ][ k ] );
+    R[ g ].refill();
+    }
    }
   }
  ADS_REQUIRE_INPUT( i == common , "the bits of tANS" );

@@ -10,21 +10,22 @@
  * any one of them is decoded alone, with no block around it to decode.
  *
  * The decoder is a loop over the codes that copies 8 bytes of the symbol of
- * each code and moves by its length, from two tables of 255 entries, with
- * no branch but the test of the escape (made on 4 codes at a time). The
- * encoder takes at each place the longest symbol it finds, by two lookups:
- * the symbols of 3 bytes or more are in a hash table of 1024 slots by
- * their first 3 bytes, one symbol per slot [see `hashWord()` of
- * `FastHash.h`], and a table of \f$ 2^{16} \f$ entries gives for the next 2
- * bytes the code of the symbol of 2 bytes, or else of the symbol of 1 byte,
- * or else the escape. The greedy choice is therefore not always the longest
- * match (two symbols of 3 bytes or more with the same first 3 bytes, or in
- * the same slot, do not both enter the table), which the construction takes
- * into account. As in the encoder of the authors, the byte least frequent
- * in the sample, the terminator, enters no symbol of 2 bytes or more, so
- * that the last 7 bytes of a string are read as one word followed by the
- * terminator, with no symbol able to run past its end, and coded by the
- * same step as the others, with no test of the bytes left.
+ * each code and moves by its length, from two tables of 255 entries, with no
+ * branch but one test of 4 codes at a time, that their bytes are below the
+ * number of symbols, which stops both at the escape and at a code of no
+ * symbol. The encoder takes at each place the longest symbol it finds, by two
+ * lookups: the symbols of 3 bytes or more are in a hash table of 1024 slots by
+ * their first 3 bytes, one symbol per slot [see `hashWord()` of `FastHash.h`],
+ * and a table of \f$ 2^{16} \f$ entries gives for the next 2 bytes the code of
+ * the symbol of 2 bytes, or else of the symbol of 1 byte, or else the escape.
+ * The greedy choice is therefore not always the longest match (two symbols of
+ * 3 bytes or more with the same first 3 bytes, or in the same slot, do not
+ * both enter the table), which the construction takes into account. As in the
+ * encoder of the authors, the byte least frequent in the sample, the
+ * terminator, enters no symbol of 2 bytes or more, so that the last 7 bytes of
+ * a string are read as one word followed by the terminator, with no symbol
+ * able to run past its end, and coded by the same step as the others, with no
+ * test of the bytes left.
  *
  * The table is built by 5 generations on a sample of about 16 KB of the
  * strings (pieces of 512 bytes of strings drawn at random, or all the

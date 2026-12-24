@@ -745,9 +745,12 @@ keep the static model of the frequencies in the header (2 bytes for each of the
 256 bytes), and both check the header in the decoder, at every level of the
 contracts (since 0.2.0, [Table 21.9](21-compression.md#tab-21-9)): the
 frequencies sum to the total and the stream fits in the input. The loop over
-the rounds of the states stops where the stream ends (rANS) or where the place
-of a reader passes the start of its stream (tANS), at one comparison a round,
-so that a malformed input throws `malformed_input` instead of making the
+the rounds of the states stops where the stream ends (rANS), at one comparison
+a round, or where the place of a reader passes the start of its stream (tANS).
+Since a round of tANS reads at most 44 bits of each stream, from places $p_0$
+and $p_1$ the next $\lfloor \min( p_0 , p_1 ) / 44 \rfloor + 1$ rounds all
+start within their streams, and the places are compared once for that run of
+rounds. A malformed input thus throws `malformed_input` instead of making the
 decoder read out of bounds.
 
 ## 21.6 Prediction by partial matching {#sec-21-6}
@@ -2430,19 +2433,20 @@ escape, is followed by a byte that no symbol covers. A string is coded by
 itself, and any one of them is therefore decoded alone, which the general
 compressors (e.g., LZ4 and Zstandard), whose unit is a block of many strings,
 do not allow. Its decoder copies 8 bytes of the symbol of each code and moves
-by its length, from two tables of 255 entries, with no test but that of the
-escape (made on 4 codes at a time). The encoder takes at each place the longest
-symbol that it finds by two lookups: the symbols of 3 bytes or more are in a
-hash table of 1024 slots by their first 3 bytes, one symbol per slot, and a
-table of $2^{16}$ entries gives, for the next 2 bytes, the code of the symbol
+by its length, from two tables of 255 entries, with no test but one of 4 codes
+at a time, that their bytes are below the number of symbols, which stops both
+at the escape and at a code of no symbol. The encoder takes at each place the
+longest symbol that it finds by two lookups: the symbols of 3 bytes or more are
+in a hash table of 1024 slots by their first 3 bytes, one symbol per slot, and
+a table of $2^{16}$ entries gives, for the next 2 bytes, the code of the symbol
 of 2 bytes, or else of the symbol of 1 byte, or else the escape. The greedy
 choice is not necessarily the longest match, since two symbols of 3 bytes or
 more with the same slot do not both enter the table; however, the construction
 takes this into account. As in the encoder of the authors, the byte least
 frequent in the sample, the terminator, enters no symbol of 2 bytes or more, so
 that the last 7 bytes of a string are read as one word followed by the
-terminator, which no symbol can run past, and are coded by the same step as
-the others, with no test of the bytes left.
+terminator, which no symbol can run past, and are coded by the same step as the
+others, with no test of the bytes left.
 
 We build the table in 5 generations on a sample of about 16 KB of the strings
 (pieces of 512 bytes of strings drawn at random, or all the strings if they are
@@ -2524,17 +2528,16 @@ check them at every level of the contracts, `NDEBUG` included, by the third
 class of checks of [section 1.7.1](01-introduction.md#sec-1-7-1): a code that
 is cut, has a field out of range or reads past its buffers throws
 `malformed_input` ([Table 21.9](21-compression.md#tab-21-9)), while what the
-caller chooses (the number of values of the codes that do not hold it, the
-room of a buffer, the model of an arithmetic code, the parameters of the
-codes of the integers) stays a precondition. The checks cost the reading of
-the header, plus at most a comparison per symbol where a symbol of the code
-indexes a table or a buffer, or per round of the interleaved states of rANS
-and tANS, whose loops stop where the stream ends; the instructions per
-symbol decoded that they add are measured in appendix B. A code that holds
-the length of its text (rANS, tANS, Huffman, bzip and the bicriteria LZ)
-makes the decoder allocate that length, which a short code may give for a
-long text (a run of one byte costs rANS no bits), so that a caller of
-untrusted codes bounds it first, e.g., by `lzBicriteriaSize()` or the first
+caller chooses (the number of values of the codes that do not hold it, the room
+of a buffer, the model of an arithmetic code, the parameters of the codes of
+the integers) stays a precondition. The checks cost the reading of the header,
+plus at most a comparison per symbol where a symbol of the code indexes a table
+or a buffer (one per 4 codes of FSST), or per round of the interleaved states
+of rANS (per run of rounds of tANS), whose loops stop where the stream ends. A
+code that holds the length of its text (rANS, tANS, Huffman, bzip and the
+bicriteria LZ) makes the decoder allocate that length, which a short code may
+give for a long text (a run of one byte costs rANS no bits), so that a caller
+of untrusted codes bounds it first, e.g., by `lzBicriteriaSize()` or the first
 8 bytes of rANS; a length above the memory throws `std::bad_alloc`.
 
 <span id="tab-21-9"></span>**Table 21.9.** The checks of the inputs of the
