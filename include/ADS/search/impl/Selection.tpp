@@ -54,6 +54,23 @@ T selection( std::vector< T > & A , std::size_t k , R * rng )
    std::uniform_int_distribution< std::size_t > pick( start , end );
    std::swap( A[ pick( *rng ) ] , A[ start ] );
    }
+  if( ( start > 0 ) && ! ( A[ start - 1 ] < A[ start ] ) ) {
+   // the pivot equals the one before the part, which is not larger than
+   // any item of it: the items equal to it to the front, in one sweep,
+   // and the search goes on after them, if not among them
+   const std::size_t j = partition( A , start , end ,
+				    []( const T & a , const T & x ) {
+				     return( ! ( x < a ) );
+				     } );
+   const std::size_t q = j - start + 1;
+   if( k <= q ) {
+    ADS_AUDIT( ranked( A[ j ] ) );
+    return( A[ j ] );
+    }
+   start = j + 1;
+   k -= q;
+   continue;
+   }
   const std::size_t j = partition( A , start , end );
   const std::size_t q = j - start + 1;
   if( k == q ) {

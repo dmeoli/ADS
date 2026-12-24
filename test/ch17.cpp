@@ -48,6 +48,18 @@ namespace
 using Ints = std::vector< int >;
 using Longs = std::vector< long >;
 
+/// an int whose comparisons are counted
+struct Counted
+{
+ int v;
+ static inline long comparisons = 0;
+ bool operator<( const Counted & o ) const {
+  ++comparisons;
+  return( v < o.v );
+  }
+ bool operator==( const Counted & o ) const { return( v == o.v ); }
+ };
+
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- TESTS -----------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -187,6 +199,42 @@ ADS_TEST( "sec17.1.selection" )
 // composite n < 3000 at least 3/4 of the bases are witnesses; n below 5,
 // 2^64 - 1, squares of primes, the bases 1 and n - 1, K = 0, the sieve,
 // and the preconditions
+// the comparisons of selection() on equal items, counted at three sizes:
+// at most 8 n with the audits on n equal items, whatever k, and at most
+// 24 n on four values, against n ( n - 1 ) / 2 when the items equal to the
+// pivot go on its right round after round
+ADS_TEST( "sec17.1.selection-equal" )
+{
+ std::mt19937 g( 3 );
+ for( int n : { 2000 , 4000 , 8000 } ) {
+  for( std::size_t k : { std::size_t( 1 ) , std::size_t( n / 2 ) ,
+			 std::size_t( n ) } ) {
+   std::vector< Counted > A( std::size_t( n ) , Counted{ 7 } );
+   std::vector< Counted > B = A;
+   Counted::comparisons = 0;
+   CHECK( selection( A , k , &g ).v == 7 );
+   CHECK( Counted::comparisons <= 8L * n );
+   Counted::comparisons = 0;
+   CHECK( selection< Counted >( B , k ).v == 7 );
+   CHECK( Counted::comparisons <= 8L * n );
+   }
+  std::vector< Counted > F( static_cast< std::size_t >( n ) );
+  for( int i = 0 ; i < n ; ++i )
+   F[ std::size_t( i ) ] = Counted{ int( g() % 4 ) };
+  std::vector< int > S( static_cast< std::size_t >( n ) );
+  for( int i = 0 ; i < n ; ++i )
+   S[ std::size_t( i ) ] = F[ std::size_t( i ) ].v;
+  std::sort( S.begin() , S.end() );
+  for( std::size_t k : { std::size_t( 1 ) , std::size_t( n / 3 ) ,
+			 std::size_t( n ) } ) {
+   std::vector< Counted > A = F;
+   Counted::comparisons = 0;
+   CHECK( selection( A , k , &g ).v == S[ k - 1 ] );
+   CHECK( Counted::comparisons <= 24L * n );
+   }
+  }
+ }
+
 ADS_TEST( "sec17.2.primality" )
 {
  std::mt19937_64 g( 3 );

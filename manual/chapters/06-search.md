@@ -1268,7 +1268,16 @@ loses one item per round, and the rounds cost $( n - 1 ) + ( n - 2 ) +
 \cdots + 1$. $\square$
 
 The selection is thus linear in expectation on every input (cf. (6.10)), while
-a pivot that is always the smallest item gives $\Theta( n^2 )$.
+a pivot that is always the smallest item gives $\Theta( n^2 )$. The lemma
+counts distinct items; with equal ones, the partition sends the items equal to
+the pivot to its right, and on $n$ equal items the part would lose one item
+per round. Hence (since 0.2.0), when the pivot equals the item just before the
+part, which is the pivot of an earlier round and is not larger than any item of
+the part, the items equal to it are moved to the front in one sweep, and the
+search either ends among them or goes on after them, as in `nthElement()`
+([Algorithm 6.16](06-search.md#alg-6-16)); this costs one comparison per round
+on distinct items, and $n$ equal items take at most $2 n - 2$ comparisons,
+whatever $k$.
 
 <span id="alg-6-15"></span>**Algorithm 6.15.** The selection of [Hoare
 1961](Z-bibliography.md#ref-hoare1961) ([Montresor 2025,
