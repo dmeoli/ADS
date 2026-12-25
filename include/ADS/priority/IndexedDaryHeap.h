@@ -62,7 +62,11 @@
  * the vector of the heap keeps it equal to the vector. The event of the item
  * comes first (the new item at the place \f$ s \f$, the last one, before its
  * moves; the key changed in its place; the place of the item erased left
- * empty, the last item moved into it by the first `Relocated`). The ids are
+ * empty, the last item moved into it by the first `Relocated`), and every
+ * event of an operation is told after the whole of it, the heap ordered
+ * again (`top()`, `key()` and the places read in an `on()` are those after
+ * the change), so that an observer that throws leaves the heap as the
+ * operation left it. The ids are
  * the handles of the events, stable while an id is in the heap, and the places
  * of the vector, which are internal maintenance, travel only on `Relocated`.
  * `drop_if( pred )` removes the ids that a predicate selects in \f$ O( s )
@@ -483,6 +487,9 @@ class IndexedDaryHeap
  using Chg = mod::KeyChanged< int , K >;      ///< a change of key
  using Rel = mod::Relocated< std::size_t >;  ///< a move of an item
 
+ struct NoMoves
+ { };  ///< the moves kept when nobody may want them: none
+
  /// whether someone may want one of the events `E...`, at compile time
  template< class... E >
  static constexpr bool heard = ( Subject::template listened< E > || ... );
@@ -532,6 +539,10 @@ class IndexedDaryHeap
  /// of the ids with it
  void heapify( void );
 
+ /// the moves of the last sift told, in their order, after the event of
+ /// its item [see `Relocated`]
+ void tellMoves( void );
+
  /// the item \f$ e \f$ as it is read: itself, or a copy with its key
  /// raised by the offset when the keys shift
  [[nodiscard]] Read out( const Entry & e ) const {
@@ -544,6 +555,10 @@ class IndexedDaryHeap
  detail::AllocVector< A , Entry > f_A;  ///< the heap, the root in f_A[ 0 ]
  detail::AllocVector< A , int > f_pos;  ///< the place of each id, -1 if none
  ADS_NO_UNIQUE_ADDRESS Off f_off;      ///< the offset of the keys, if any
+ /// the moves of a sift when someone wants `Relocated`, told after it
+ /// (no storage when nobody may want them)
+ ADS_NO_UNIQUE_ADDRESS
+ std::conditional_t< heard< Rel > , std::vector< Rel > , NoMoves > f_moves;
  friend class mod::Observed< IndexedDaryHeap< K , D , Policy , A , Sh > >;
  ADS_NO_UNIQUE_ADDRESS
  mod::SubjectMember< Policy , modifications , IndexedDaryHeap >

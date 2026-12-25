@@ -50,6 +50,7 @@
 #include <deque>
 #include <random>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -1140,6 +1141,161 @@ ADS_TEST( "sliding-minqueue" )
 int main( int argc , char ** argv )
 {
  return( ADS::test::main( argc , argv ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ THE TIME OF THE EVENTS --------------------------*/
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "emit-self-insert" )
+{
+ // an item of the structure inserted again, with an observer: the event
+ // carries its value, also when the insertion moves the items
+ const std::string s( 64 , 'a' );  // longer than any small string
+ using SA = ObservableArray< std::string , Dynamic<> >;
+ struct Last
+ {
+  std::string v;
+  void on( const SA::Inserted & e ) { v = e.value; }
+  };
+ SA a;
+ Last l;
+ a.attach( l );
+ a.push_back( s );
+ for( int t = 0 ; t < 40 ; ++t ) {
+  a.push_back( a[ 0 ] );
+  CHECK( l.v == s );
+  }
+ // the same for the queues, whose top is an item of a bucket
+ using SIns = mod::Inserted< std::string , std::uint32_t >;
+ struct LastQ
+ {
+  std::string v;
+  void on( const SIns & e ) { v = e.h; }
+  };
+ {
+  DialQueue< std::string , std::uint32_t , Dynamic<> > q( 15 );
+  LastQ o;
+  q.attach( o );
+  q.push( s , 3 );
+  for( int t = 0 ; t < 40 ; ++t ) {
+   q.push( q.top() , q.topKey() );
+   CHECK( o.v == s );
+   }
+  }
+ {
+  RadixHeap< std::string , std::uint32_t , 4 , std::allocator< std::string > ,
+	     Dynamic<> >
+    q;
+  LastQ o;
+  q.attach( o );
+  q.push( s , 3 );
+  for( int t = 0 ; t < 40 ; ++t ) {
+   q.push( q.top() , q.topKey() );
+   CHECK( o.v == s );
+   }
+  }
+ {
+  using SB = BucketQueue< std::string , int , LargestSecondKey , Dynamic<> >;
+  struct LastB
+  {
+   std::string v;
+   void on( const mod::Inserted< std::string , int , int > & e ) {
+    v = e.h;
+    }
+   };
+  SB q;
+  LastB o;
+  q.attach( o );
+  q.push( s , 3 , 1 );
+  for( int t = 0 ; t < 40 ; ++t ) {
+   q.push( q.top() , q.topF() , 1 );
+   CHECK( o.v == s );
+   }
+  }
+ }
+
+ADS_TEST( "emit-heap-after" )
+{
+ // every event of the heap told after the whole operation: the top and
+ // the keys read in on() are those after it
+ using H = IndexedDaryHeap< int , 4 , Dynamic<> >;
+ struct Reader
+ {
+  const H * h = nullptr;
+  int top = -1 , key = -1;
+  void on( const HEra & ) noexcept {
+   top = h->empty() ? -1 : h->min();
+   }
+  void on( const HChg & e ) {
+   key = h->key( e.h );
+   top = h->min();
+   }
+  };
+ H h( 4 );
+ Reader r;
+ r.h = &h;
+ h.attach( r );
+ h.push( 0 , 10 );
+ h.push( 1 , 20 );
+ h.push( 2 , 30 );
+ const auto x = h.pop();
+ CHECK( ( x.id == 0 ) && ( r.top == 1 ) );
+ h.decrease( 2 , 5 );
+ CHECK( ( r.key == 5 ) && ( r.top == 2 ) );
+ h.increase( 2 , 40 );
+ CHECK( ( r.key == 40 ) && ( r.top == 1 ) );
+ h.erase( 1 );
+ CHECK( r.top == 2 );
+ // an observer of the moves that throws leaves the heap ordered, as the
+ // operation left it
+ struct Throws
+ {
+  bool armed = true;
+  void on( const HRel & ) {
+   if( std::exchange( armed , false ) )
+    throw( std::runtime_error( "moves" ) );
+   }
+  };
+ H g( 8 );
+ for( int i = 0 ; i < 6 ; ++i )
+  g.push( i , 10 * ( i + 1 ) );
+ Throws t;
+ g.attach( t );
+ try {
+  g.decrease( 5 , 1 );  // up to the root
+  }
+ catch( const std::runtime_error & ) {
+  }
+ CHECK( g.min() == 5 );
+ int last = -1 , n = 0;
+ bool ordered = true;
+ while( ! g.empty() ) {
+  const auto e = g.pop();
+  ordered = ordered && ( e.key >= last );
+  last = e.key;
+  ++n;
+  }
+ CHECK( ordered && ( n == 6 ) );
+ }
+
+ADS_TEST( "fenwick-bulk" )
+{
+ // the observer of the prefix sums after a bulk erasure, which it hears
+ // as Rebuilt: rebuilt from the array at the next query
+ using FO = FenwickObserver< SumOf< long long > >;
+ Arr a( 5 , 0 );
+ for( std::size_t i = 0 ; i < 5 ; ++i )
+  a.set( i , static_cast< long long >( i + 1 ) );
+ FO f( a );
+ a.attach( f );
+ CHECK( f.prefix( 5 ) == 15 );
+ const std::vector< std::size_t > I{ 0 , 2 };
+ a.erase_bulk( I );
+ CHECK( ( f.size() == 3 ) && ( f.prefix( 3 ) == 11 ) &&
+	( f.prefix( 1 ) == 2 ) );
+ a.set( 0 , 7 );  // incremental again
+ CHECK( f.prefix( 3 ) == 16 );
  }
 
 /*--------------------------------------------------------------------------*/

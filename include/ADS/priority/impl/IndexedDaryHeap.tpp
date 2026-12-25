@@ -308,17 +308,17 @@ inline void
 IndexedDaryHeap< K , D , P , A , Sh >::up( std::size_t i , Entry x ,
 				       [[maybe_unused]] std::size_t from )
 {
- if constexpr( T )
+ if constexpr( T && heard< Rel > )
   if( from != i )
-   f_sub.emit( Rel{ from , i } );  // x into the hole
+   f_moves.push_back( Rel{ from , i } );  // x into the hole
  while( i > 0 ) {
   const std::size_t p = ( i - 1 ) / D;
   if( ! ( x.key < f_A[ p ].key ) )
    break;
   f_A[ i ] = f_A[ p ];
   f_pos[ f_A[ i ].id ] = int( i );
-  if constexpr( T )
-   f_sub.emit( Rel{ i , p } );  // x and its parent exchanged
+  if constexpr( T && heard< Rel > )
+   f_moves.push_back( Rel{ i , p } );  // x and its parent exchanged
   i = p;
   }
  f_A[ i ] = x;
@@ -331,9 +331,9 @@ inline void
 IndexedDaryHeap< K , D , P , A , Sh >::down( std::size_t i , Entry x ,
 					 [[maybe_unused]] std::size_t from )
 {
- if constexpr( T )
+ if constexpr( T && heard< Rel > )
   if( from != i )
-   f_sub.emit( Rel{ from , i } );  // x into the hole
+   f_moves.push_back( Rel{ from , i } );  // x into the hole
  const std::size_t n = f_A.size();
  for( ; ; ) {
   const std::size_t c = D * i + 1;
@@ -350,8 +350,8 @@ IndexedDaryHeap< K , D , P , A , Sh >::down( std::size_t i , Entry x ,
    break;
   f_A[ i ] = f_A[ b ];
   f_pos[ f_A[ i ].id ] = int( i );
-  if constexpr( T )
-   f_sub.emit( Rel{ i , b } );  // x and its child exchanged
+  if constexpr( T && heard< Rel > )
+   f_moves.push_back( Rel{ i , b } );  // x and its child exchanged
   i = b;
   }
  f_A[ i ] = x;
@@ -370,12 +370,15 @@ void IndexedDaryHeap< K , D , P , A , Sh >::pushTold( int id ,
  const std::size_t s = f_A.size();  // the place of the new item
  f_A.push_back( Entry{ k , id } );
  f_pos[ id ] = int( s );
- if( alive< Ins >() )
-  f_sub.emit( Ins{ id , f_off.raised( k ) } );
- if( alive< Rel >() )
+ const bool rel = alive< Rel >();
+ if( rel )
   up< true >( s , Entry{ k , id } , s );
  else
   up( s , Entry{ k , id } );
+ if( alive< Ins >() )  // after the sift, with its moves after it
+  f_sub.emit( Ins{ id , f_off.raised( k ) } );
+ if( rel )
+  tellMoves();
  f_sub.audit( *this );
  ADS_INVARIANT( ordered() );
  }
@@ -385,12 +388,16 @@ void IndexedDaryHeap< K , D , P , A , Sh >::decreaseTold( int id ,
 							  const K & k )
 {
  const std::size_t i = std::size_t( f_pos[ id ] );
- if( alive< Chg >() )
-  f_sub.emit( Chg{ id , f_off.raised( f_A[ i ].key ) , f_off.raised( k ) } );
- if( alive< Rel >() )
+ const Chg e{ id , f_off.raised( f_A[ i ].key ) , f_off.raised( k ) };
+ const bool rel = alive< Rel >();
+ if( rel )
   up< true >( i , Entry{ k , id } , i );
  else
   up( i , Entry{ k , id } );
+ if( alive< Chg >() )  // after the sift, with its moves after it
+  f_sub.emit( e );
+ if( rel )
+  tellMoves();
  f_sub.audit( *this );
  ADS_INVARIANT( ordered() );
  }
@@ -400,12 +407,16 @@ void IndexedDaryHeap< K , D , P , A , Sh >::increaseTold( int id ,
 							  const K & k )
 {
  const std::size_t i = std::size_t( f_pos[ id ] );
- if( alive< Chg >() )
-  f_sub.emit( Chg{ id , f_off.raised( f_A[ i ].key ) , f_off.raised( k ) } );
- if( alive< Rel >() )
+ const Chg e{ id , f_off.raised( f_A[ i ].key ) , f_off.raised( k ) };
+ const bool rel = alive< Rel >();
+ if( rel )
   down< true >( i , Entry{ k , id } , i );
  else
   down( i , Entry{ k , id } );
+ if( alive< Chg >() )  // after the sift, with its moves after it
+  f_sub.emit( e );
+ if( rel )
+  tellMoves();
  f_sub.audit( *this );
  ADS_INVARIANT( ordered() );
  }
@@ -418,11 +429,9 @@ void IndexedDaryHeap< K , D , P , A , Sh >::eraseTold( int id )
  f_pos[ id ] = -1;
  const Entry x = f_A.back();
  f_A.pop_back();
- if( alive< Era >() )  // after the removal, before the moves that fill i
-  f_sub.emit( Era{ id , f_off.raised( k ) } );
  const std::size_t s = f_A.size();  // the place of x before
+ const bool rel = alive< Rel >();
  if( i < s ) {
-  const bool rel = alive< Rel >();
   if( ( i > 0 ) && ( x.key < f_A[ ( i - 1 ) / D ].key ) ) {
    if( rel )
     up< true >( i , x , s );
@@ -434,6 +443,10 @@ void IndexedDaryHeap< K , D , P , A , Sh >::eraseTold( int id )
   else
    down( i , x );
   }
+ if( alive< Era >() )  // after the moves that fill i, told after it
+  f_sub.emit( Era{ id , f_off.raised( k ) } );
+ if( rel )
+  tellMoves();
  f_sub.audit( *this );
  ADS_POST( ! contains( id ) );
  ADS_INVARIANT( ordered() );
@@ -447,17 +460,36 @@ IndexedDaryHeap< K , D , P , A , Sh >::popTold( void )
  f_pos[ x.id ] = -1;
  const Entry y = f_A.back();
  f_A.pop_back();
- if( alive< Era >() )  // after the removal, before the moves that fill 0
-  f_sub.emit( Era{ x.id , f_off.raised( x.key ) } );
+ const bool rel = alive< Rel >();
  if( ! f_A.empty() ) {
-  if( alive< Rel >() )
+  if( rel )
    down< true >( 0 , y , f_A.size() );  // y from the last place
   else
    down( 0 , y );
   }
+ if( alive< Era >() )  // after the moves that fill 0, told after it
+  f_sub.emit( Era{ x.id , f_off.raised( x.key ) } );
+ if( rel )
+  tellMoves();
  f_sub.audit( *this );
  ADS_INVARIANT( ordered() );
  return( x );
+ }
+
+template< class K , unsigned D , class P , class A , class Sh >
+void IndexedDaryHeap< K , D , P , A , Sh >::tellMoves( void )
+{
+ // the moves taken out, since an observer may change the heap, whose
+ // sifts collect their own moves
+ if constexpr( heard< Rel > ) {
+  std::vector< Rel > M;
+  M.swap( f_moves );
+  for( const Rel & r : M )
+   f_sub.emit( r );
+  M.clear();
+  if( f_moves.empty() )
+   f_moves.swap( M );  // the room kept for the next operation
+  }
  }
 
 template< class K , unsigned D , class P , class A , class Sh >

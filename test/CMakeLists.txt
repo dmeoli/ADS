@@ -102,6 +102,11 @@ foreach (line IN LISTS lines)
     if (name MATCHES "^exceptions-")
         set_tests_properties(${program}.${name} PROPERTIES LABELS exceptions)
     endif ()
+    # the model-based tests of the subject [see engineered_model.cpp], with
+    # a label of their own, run longer in CI by ctest -L model
+    if (program STREQUAL "engineered_model")
+        set_tests_properties(${program}.${name} PROPERTIES LABELS model)
+    endif ()
 endforeach ()
 
 # fastmath under the options that let the compiler ignore the sign of a

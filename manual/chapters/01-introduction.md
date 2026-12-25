@@ -1549,7 +1549,11 @@ components of ADS on it. On
 a `boost::adjacency_list` on `vecS` the view is also a dynamic graph, and
 an `ObservedGraph` on it changes the graph of Boost while it sends its
 events; a deleted node keeps its vertex, isolated, since `remove_vertex()`
-on `vecS` would rename the vertices after it. In `Dijkstra.h`,
+on `vecS` would rename the vertices after it. On a multigraph the view
+declares `parallel_arcs`, and `deleteEdge()` removes the edge that `edge()`
+finds, whose weight the wrapper tells (since 0.2.0; before, all the
+parallel edges, of which one was told; test
+`engineered_interop.bgl-parallel`). In `Dijkstra.h`,
 `UpdatableQueue` makes any queue of the frontier of the shortest paths
 ([§14.8](14-graph.md#sec-14-8)) the buffer of
 `boost::breadth_first_visit()`. Since `boost::dijkstra_shortest_paths()`
@@ -2954,7 +2958,12 @@ events instead of the edge before the goal. We find the keys by a
 `FlatHashTable` from their hash of 64 bits, as above, and compare them by
 `==`; the test of the barriers is one comparison with no declaration, and
 one per kind that does not commute with the event with a declaration
-(at most 64). The coalescing of the graphs
+(at most 64), while the place of an event is kept only if some kind does
+not commute with its own. A third commutation, `commute_items` (since
+0.2.0), is that of the list among its events of items alone, for a
+`Pending` that holds nothing else, as the runs of the batches do; there a
+write of an array, which commutes with every event of items of another
+index, costs no test and keeps no place. The coalescing of the graphs
 ([§14.13.1](14-graph.md#sec-14-13-1)) is written on it with `commute_all`,
 the events of an edge being composed by the weight before the first and the
 weight after the last, while those of the nodes have no key and are put in
@@ -3014,13 +3023,27 @@ keys to one chain.
 The events have three further uses, i.e., (i) the safety under exceptions,
 (ii) the suppression of the events, and (iii) the versions and the audits. As
 for (i), outside a batch an insertion and a change are sent after they are
-made, and an erasure before it. If an `on()` throws, `tell( e , undo )` sends
-`inverse( e )` to the observers already informed, in the reverse order, then
-calls the undo of the structure and lets the exception go on. This is the
-strong guarantee of [Abrahams 2000](Z-bibliography.md#ref-abrahams2000),
-provided that the undo does not throw; an observer whose `on()` of the
-inverse throws is marked as missed, and it gets `Rebuilt` once the structure
-is undone. `prepare()` gives the same guarantee
+made, and an erasure after the item is gone by the structures of ADS, before
+it leaves by an emitter that declares `static constexpr mod::Timing
+erasure_timing = mod::Timing::Before` (since 0.2.0), e.g., `LemonTap`, whose
+notifiers of abLEMON tell an erasure before it; an observer that reads the
+structure in its `on()` of an erasure declares the time it assumes by
+`reads_erasures`, and attaching it to a structure that tells at the other
+time does not compile (cf. `engineered_modification.mod-erasure-timing`).
+Inside a batch every event is sent after its change. If an `on()` throws,
+`tell( e , undo )` calls
+the undo of the structure, then sends `inverse( e )` to the observers already
+informed, in the reverse order (since 0.2.0 after the undo, as every event
+after its change; before, the inverse came first), and lets the exception go
+on. This is the strong guarantee of [Abrahams
+2000](Z-bibliography.md#ref-abrahams2000), provided that the undo does not
+throw; an observer whose `on()` of the inverse throws is marked as missed,
+and it gets `Rebuilt` once the structure is undone, and so does (since 0.2.0)
+an observer already informed that cannot hear the inverse, i.e., when the
+event has none (`BulkInserted`, `Permuted`, an event of the user with no
+`inverse()`), when the inverse is not an event of the list, or when the
+observer has no `on()` for it (before, such an observer kept a change that
+the undo had reverted, and nobody knew). `prepare()` gives the same guarantee
 with no undo, since it refuses (by `Refused`) before anything changes, as the
 indices of Boost.MultiIndex do. A batch sends its events only at its close;
 hence, a batch left by an exception is discarded. The structure then goes back
@@ -3042,7 +3065,10 @@ throw nothing (since 0.2.0), so that a batch and a mute that unwind together
 do not end the program by `std::terminate`; an exception of an observer at
 the close goes on from `close()` (or `end()` of a mute), which a client calls
 when it wants to see it, and it is dropped by the destructor, after the
-observers have been told as above. A change made by an observer from its
+observers have been told as above; an observer whose `on()` throws inside a
+group gets its `group_end()` all the same (since 0.2.0; before, only inside a
+channel), so that a group begun is always ended. A change made by an observer
+from its
 `on()`, i.e., inside a delivery, is not told at once (since 0.2.0; before, it
 reached the observers not yet told before the event that caused it, and an
 `attach()` after it could move the slots under the delivery): while a
@@ -3065,11 +3091,19 @@ outer one is skipped or told twice, and `attach()`, `detach()` and
 structure with `apply()` back to one of its checkpoints by the inverses in the
 reverse order, in one batch (a hole in the log at an event with no inverse,
 such as the deletion of a node of a graph); the graph wrapper is undoable in
-this way within its batches ([§14.13.4](14-graph.md#sec-14-13-4)). As for
+this way within its batches ([§14.13.4](14-graph.md#sec-14-13-4)). If an
+`apply()` throws during a rollback, the exception goes on and the log stays
+exact (since 0.2.0; before, the event being undone had already left the log,
+and a later rollback kept its change): on an undoable structure the batch of
+the rollback goes back to its open and the log keeps every event, otherwise
+only the events whose inverses were applied leave it. As for
 (ii), `quiet( s )` suspends the events while it lives and sends `Rebuilt` at
 its end, while `quiet( s , no_rebuild )` is the promise that nobody needs to
 know, checked by the audits of the observers at its end. Inside a batch, the
-events collected before a mute are replaced by `Rebuilt`. As for (iii), the
+events collected before a mute are replaced by `Rebuilt`, also when the mute
+ends inside a batch opened after it began (since 0.2.0; before, that
+`Rebuilt` was lost, and nobody heard of the changes made under the mute). As
+for (iii), the
 subject keeps a revision per kind of event (the events of that kind sent to
 someone) and `version()`, their sum, as a counter of its own that each revision
 increases with it (one addition per event, or per kind at the close of a
@@ -3081,6 +3115,20 @@ it depends on changed. At the level 3 of the contracts (cf.
 [§1.7.1](01-introduction.md#sec-1-7-1)), the subject calls `audit()` of each
 observer after each event outside a batch and after each batch, and it counts
 the events, the batches and the rebuildings that each observer receives.
+The protocol as a whole is checked by the model-based tests of
+`engineered_model.cpp` (since 0.2.0, label `model` of ctest), which run random
+sequences of changes, nested batches closed or left by an exception, mutes,
+attachments, `Keep::Detach`, guards of `as()`, observers that throw and
+rollbacks of `UndoLog` on an `ObservableArray` and on a grid of inner blocks,
+and compare after each step the copy that every observer keeps by the events
+alone with the structure itself. They found two defects, which
+`engineered_modification.mod-model-finds` keeps: an observer that asked to
+leave by `Keep::Detach` and threw at a later event of the same batch stayed
+attached and marked as missed, and is now gone; and the net events of a batch
+of `ObservableArray` could erase an index before a later one, which is no
+history of the array, since its insertions and erasures, all at its end, did
+not declare that they do not commute (`commute_traits` of its list, since
+0.2.0).
 Finally, `Shadow< Inc , Scratch >` sends every event to an incremental observer
 and to one that computes from scratch, and compares their answers at each
 query, i.e., the audit by recomputation of [Frangioni and Manca
@@ -3162,7 +3210,12 @@ and must declare `static constexpr bool inhibitable = true` (the concept
 is named by the number that `attach()` gave it, and every dynamic observer may
 be kept so, since the guard sets its mask aside and restores it at its end (the
 guards of one observer nest, and an inner guard of a static observer does
-nothing). An observer kept from hearing is not audited, since it is behind its
+nothing). A dynamic observer detached while a guard keeps it leaves at once,
+but its number is given to no other observer until its last guard ends
+(since 0.2.0; before, the end of the guard reached the observer that had
+taken the number); `end()` of a guard may throw `std::bad_alloc`, the
+observer still kept then, so that it may be called again. An observer kept from
+hearing is not audited, since it is behind its
 subject on purpose, while a `Rebuilt` sent by a mute in a batch goes to every
 observer, since the events before the mute are gone.
 
@@ -3392,6 +3445,12 @@ each observer its events between its group hooks, as for a batch of one
 structure. The events of each block are contiguous in $C$, and
 `BlockSlots::deliverGroup()` gives each run to the slots of its block.
 $\square$
+
+The `Group` that an observer of a block receives at `group_begin()` has the
+versions of the batch, while its size and its effects are those of the events
+of its block alone (since 0.2.0; before, the effects were those of the whole
+batch, which could make a policy ask `Rebuilt` for nothing). The events of
+`now()` reach the observers of a block as well (since 0.2.0).
 
 <span id="lem-1-19"></span>**Lemma 1.19.** *Let the state of a structure be
 that of its items together with those of its blocks, let each event change only
@@ -3751,6 +3810,64 @@ above), the erasures first, then the changes and then the insertions,
 which is the order in which the batch-dynamic algorithms take their updates
 (e.g., the deletions of a dynamic connectivity before its insertions, as in
 [Acar et al. 2019](Z-bibliography.md#ref-acar2019)).
+A structure may impose the same order on every observer (since 0.2.0): one
+that declares `static constexpr mod::Linearization linearization =
+mod::Linearization::ErasuresFirst` (or `InsertionsFirst`, the insertions,
+then the changes, then the erasures) has the net events of each of its
+batches sent in that order, since the order of their first events need not
+be a valid history of the structure. On the forest $\{ [ 1 , 2 ] \}$ of
+`LinkCutTree` the batch `link( 0 , 2 )`, `cut( 0 , 2 )`, `link( 0 , 1 )`,
+`cut( 1 , 2 )`, `link( 0 , 2 )` has the net events $+[ 0 , 2 ]$,
+$+[ 0 , 1 ]$, $-[ 1 , 2 ]$ in that order, whose second closes a cycle on a
+copy of the forest; `LinkCutTree` declares `ErasuresFirst`, and
+`engineered_emitters_forest.emit-linkcut-order` replays random batches on a
+second link-cut tree with no cycle. The run engine of the batches follows
+the commutation that the list declares by `commute_traits` (since 0.2.0;
+before, it joined every event of a handle across the events it does not
+commute with, as `commute_all` does), as `Pending` does.
+
+An observer that wants only some kinds misses the others by design; one
+that keeps a copy of its structure must hear them all. An observer that
+declares `static constexpr bool view = true` (the concept `mod::view`, since
+0.2.0) hears each kind of event of its structure that it has no `on()` for
+as `Rebuilt`, but the kinds of no effect and those it lists in
+`ignores_modifications`, and a view with no `on( Rebuilt )` does not
+compile; hence, a new kind of event added to a structure reaches a view as
+a rebuilding instead of being dropped. The observers of a block attached by
+`attachAt()` hear the `Rebuilt` of the structure itself, outside a batch,
+in one and at the end of a mute, since every block may have changed, and
+are asked by `prepare()` and `audit()` as those of the root (since 0.2.0;
+before, they heard none of the three); attaching one whose list has no
+`Rebuilt` to a structure that has it does not compile. [Table 1.8](01-introduction.md#tab-1-8) gives what
+each observer of the library does on each event of its structure.
+
+<span id="tab-1-8"></span>**Table 1.8.** The observers of the library and
+the events of their structures: ins., era., chg. an insertion, an erasure,
+a change of an item, bulk the erasure of a set of places, view one that
+hears as `Rebuilt` the kinds it has no `on()` for; a reoptimizing observer
+queues every event of the graph and works at its next query.
+
+| observer | structure | ins. | era. | chg. | bulk | `Cleared` | `Rebuilt` |
+|----------|-----------|------|------|------|------|-----------|-----------|
+| `FenwickObserver` (view) | `ObservableArray` | appended | the last removed | the value set | as `Rebuilt` | emptied | stale, built again from the array at the next query |
+| `PositionIndex` | `ObservableArray` of pointers | indexed | removed | moved | places renumbered | emptied | emptied and stale until `assign()` |
+| `TableHeap` | `ObservableArray` or a table | `update()` | removed from the heap | `update()` | not heard | emptied | the keys read again |
+| `MaterializedAggregate` | `JoinTree`, `BTree`, `BTreeMap`, `DenseHashMap` | combined | inverted, or stale (monoid) | both, or stale (monoid) | | identity | stale, recomputed at `value()` |
+| `LemonMirror` (view) | `ObservedGraph` | node or arc added | node or arc erased | weight set | | | dirty, built again at the next read |
+| `NetworKitMirror` (view) | `ObservedGraph` | applied, and told to the dynamic algorithms | applied, told | applied, told | | | dirty, built again at `graph()` |
+| `MinCostFlowObserver` | `ObservedMaps`, `LemonTap` | reset at the next solve | reset | warm cost, capacity or supply | | reset | reset |
+| `ShortestPathsObserver` | a graph | queued: a lighter arc a seed | queued: the subtree of a tree arc repaired | queued: raised tree arc repaired, lowered a seed | | | from scratch at the query |
+| `SpanningForestObserver` | a graph | queued: a link or a swap on its cycle | queued: a replacement edge | queued: the cycle or cut rule | | | from scratch at the query |
+| `MaxFlowObserver` | a graph | queued: capacity of the pair moved | queued, as ins. | queued: warm flow if the cut grows or the flow is cut | | | from scratch at the query |
+| `AssignmentObserver` | a bipartite graph | queued: the cost set | queued: infinite cost | queued: the cost set | | | all the rows again |
+| `UndoLog` | any with `apply()` | recorded | recorded | recorded | a hole | a hole | a hole |
+| `Shadow` | any | forwarded to both | forwarded | forwarded | forwarded | forwarded | forwarded |
+
+An empty cell is an event that the structure does not emit. On a graph with
+parallel arcs (`StaticGraph`, a multigraph of Boost.Graph through `FromBGL`)
+the reoptimizing observers keep for each pair the least weight of its arcs
+(the forest and the assignment) or their total (the flow), as
+[§14.13.2](14-graph.md#sec-14-13-2) says.
 
 <span id="lem-1-22"></span>**Lemma 1.22.** *(i) The `effects` of the `Group` of
 a batch contains the effects of every event that an observer of the batch
@@ -3758,7 +3875,11 @@ receives, and `byEffect` counts the events of the batch with each effect.
 Hence, a decision of `EffectsPolicy` that the batch needs no computation from
 scratch holds for the events of any observer. (ii) The events that an observer
 with `erasures_first` receives form a history from the state before the batch
-to the state after it, under the hypothesis of Lemma 1.15.*
+to the state after it, under the hypothesis of Lemma 1.15. (iii) If the
+states that a structure allows are closed under subsets (e.g., the forests,
+the matchings), every prefix of its net events in the order of
+`ErasuresFirst` leaves an allowed state; dually for `InsertionsFirst` and
+the states closed under supersets.*
 
 *Proof.* (i) `summarize()` computes the union and the counts on the net events
 $C$ of the batch, of which each observer receives a part (the kinds that it
@@ -3772,7 +3893,14 @@ chain in the engine ([Lemma 1.21](01-introduction.md#lem-1-21) (b)), are, by
 (1.15), at most an erasure followed by an
 insertion, a change per attribute, or an insertion, whose order the partition
 (erasures, changes, insertions) keeps, since it is stable within each part.
-$\square$
+(iii) Let $S_0$ and $S_1$ be the allowed states before and after the batch,
+$E$ the items erased and $I$ those inserted by its net events, so that
+$S_1 = ( S_0 \setminus E ) \cup I$. After a prefix of the erasures the state
+lies between $S_0 \setminus E$ and $S_0$, a subset of $S_0$; after the
+erasures and a prefix of the insertions it is a subset of $S_1$; both are
+allowed, since the allowed states are closed under subsets (the changes of
+an item leave the set of items as it is). The dual statement follows by
+exchanging the two roles. $\square$
 
 We remark that the summary is an over-approximation for an observer that wants
 only some kinds: its decisions are then conservative, i.e., it may compute from
@@ -3917,12 +4045,12 @@ copies before it are skipped and not counted; the additions and the
 decreases are the calls of the prototype, which are the same in both.
 $\square$
 
-[Table 1.8](01-introduction.md#tab-1-8) lists all the names of
+[Table 1.9](01-introduction.md#tab-1-9) lists all the names of
 `Capabilities.h`, with what each one requires or answers; the
 customization points `reserve`, `prefetch` and `insert_bulk`, and the
 object `query`, are in the namespace `ADS`, as the concepts are.
 
-<span id="tab-1-8"></span>**Table 1.8.** The names of `Capabilities.h`:
+<span id="tab-1-9"></span>**Table 1.9.** The names of `Capabilities.h`:
 S marks a syntactic capability (a concept on members), O an opt-in, Q a
 query or its tools, T a type or a customization point; $S$ is a
 structure, $Q$ a queue, $T$ a table of nodes and $G$ a graph.
@@ -4489,7 +4617,7 @@ static_assert( ADS::SlidingAggregate< ADS::SumOf< int > >::kind ==
 ### 1.15.5 The other structures that tell their changes {#sec-1-15-5}
 
 We now list the structures that emit (since 0.2.0) beyond the heap and the
-array ([Table 1.9](01-introduction.md#tab-1-9)). Each follows the pattern of
+array ([Table 1.10](01-introduction.md#tab-1-10)). Each follows the pattern of
 [§1.13](01-introduction.md#sec-1-13), i.e., it takes a subject policy as the
 last parameter of its type, `NoObservers` by default (hence, a spelling of the
 type written before keeps its meaning), and it builds an event only after the
@@ -4506,7 +4634,7 @@ the arcs `mod::Arc` (whose key is the cost) in the graphs; the queues of
 Dial, the radix heap and the bucket queue have no handles, and the item serves
 as one.
 
-<span id="tab-1-9"></span>**Table 1.9.** The structures that emit, besides
+<span id="tab-1-10"></span>**Table 1.10.** The structures that emit, besides
 `IndexedDaryHeap`, `ObservableArray`, `JoinTree`, `GridGraph` and the graph
 wrapper: the events and the operations that send them ($k$ a key, $v$ a
 value, $x$ an item, $h$ a hash, $f$ and $g$ the two keys of the bucket

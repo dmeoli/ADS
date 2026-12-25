@@ -456,6 +456,21 @@
  a constant; a hash table on the handles finds the list of each event in
  \f$ O( 1 ) \f$ expected time. \f$ \square \f$
 
+ We remark that \f$ C \f$ is a history of the map \f$ \sigma \f$ from the
+ handles to their states, whose every state is allowed; a structure whose
+ allowed states are constrained across handles (e.g., the forests of a
+ link-cut tree) need not allow every state that \f$ C \f$ goes through in
+ the order of the first events. When its allowed states are closed under
+ subsets (a forest, a matching), the order of the erasures, then the
+ changes, then the insertions is a history of allowed states: with
+ \f$ E \f$ and \f$ I \f$ the items erased and inserted, every state after a
+ prefix of the erasures is a subset of \f$ \sigma_0 \f$, and every state
+ after them and a prefix of the insertions a subset of the final one; dually
+ for the insertions first and the states closed under supersets. A
+ structure declares the order of its batches (`Linearization`), which the
+ subject applies to every observer, and a list that declares its
+ commutation (`commute_traits`) has its runs coalesced by it.
+
  The global events cannot be moved past the events of the items, since an
  item inserted with an absolute key after a shift would be shifted twice;
  they bound the runs instead of going last. A relocation and a permutation
@@ -478,8 +493,11 @@
  with `NoObservers` is that of the plain structure byte for byte, and with a
  static observer that does not want the kind that of `NoObservers`.
 
- Outside a batch an insertion and a change are told after the change, an
- erasure before it; `on()` of the erasures and of the global events that
+ Outside a batch an insertion and a change are told after the change, and
+ an erasure after it by the structures of ADS, before it by an emitter that
+ declares so (`Timing`, e.g., the tap of the notifiers of abLEMON), checked
+ against the time that an observer which reads the structure at an erasure
+ declares; `on()` of the erasures and of the global events that
  lose information must not throw. When an `on()` of an insertion or a change
  throws, the observers already told get the inverse event in the reverse
  order, the structure undoes its own change and the exception goes on; this
@@ -567,8 +585,12 @@
  each run of events of items first and the insertions last, which keeps a
  history since the events of distinct handles commute. The observers of
  one block are attached through the root by the tag and the index of the
- block, and an event of the block reaches them alone; the liveness of a
- block is one load of a word of the root at any depth.
+ block, and an event of the block reaches them alone, while the
+ \f$ \mathrm{Rebuilt} \f$ of the structure, which may change every block,
+ reaches them all; the liveness of a block is one load of a word of the
+ root at any depth. An observer that keeps a copy of its structure (a
+ <em>view</em>) hears every kind of event that it has no `on()` for as
+ \f$ \mathrm{Rebuilt} \f$, so that no change escapes it.
 
  \section theory_ADS_capabilities Capabilities
 

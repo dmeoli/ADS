@@ -50,9 +50,15 @@
  * first, and `cut( u , v )` and `cutParent( v )` send the `Erased` of the
  * edge, that of \f$ v \f$ and of its parent before the cut for
  * `cutParent()`; every event is told after the change, the insertions
- * and the changes undone if an observer throws. An
- * observer that applies these events to a graph keeps the edges and the
- * values of the forest, and thus its trees.
+ * and the changes undone if an observer throws, and the net events of a
+ * batch go to every observer the erasures first, then the changes, then
+ * the insertions, an order in which each step leaves a forest (on the
+ * forest \f$ \{ [ 1 , 2 ] \} \f$ the batch `link( 0 , 2 )`, `cut( 0 , 2 )`,
+ * `link( 0 , 1 )`, `cut( 1 , 2 )`, `link( 0 , 2 )` has the net events
+ * \f$ +[ 0 , 2 ] \f$, \f$ +[ 0 , 1 ] \f$, \f$ -[ 1 , 2 ] \f$ in the order of
+ * their first events, whose second closes a cycle). An observer that
+ * applies these events to a graph keeps the edges and the values of the
+ * forest, and thus its trees.
  *
  * The libraries of graphs do not have the dynamic trees (neither the Boost
  * Graph Library nor abLEMON), and those of competitive programming have them
@@ -142,6 +148,11 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
 				  EdgeErased , mod::Rebuilt >;
  /// the subject
  using Subject = typename Policy::template bind< modifications , LinkCutTree >;
+ /// the net events of a batch sent the erasures first, then the changes,
+ /// then the insertions, so that each step of them leaves a forest (the
+ /// subsets of a forest are forests) [see `mod::Linearization`]
+ static constexpr mod::Linearization linearization =
+   mod::Linearization::ErasuresFirst;
 
  /// the handle of the edge \f$ [ u , v ] \f$, the same for
  /// \f$ [ v , u ] \f$: the least end in the high 32 bits, the other in the

@@ -1656,7 +1656,8 @@ jobs:
 
   sanitizers:
     # the programs built and run four at a time, the cases there for their
-    # scale alone made smaller by ADS_TEST_SMALL [see ADSTest.h]
+    # scale alone made smaller by ADS_TEST_SMALL [see ADSTest.h]; then the
+    # model-based tests of the subject, by their label, on longer sequences
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -1666,6 +1667,17 @@ jobs:
         run: |
           make -j4 test \
                CXXFLAGS="-std=c++20 -O1 -g $SAN -Wall -Wextra -DADS_TEST_SMALL"
+      - name: the model-based tests of the subject, longer, by their label
+        env:
+          SAN: -fsanitize=address,undefined -fno-omit-frame-pointer
+          ADS_MODEL_SEQUENCES: 400
+          ADS_MODEL_STEPS: 600
+        run: |
+          cmake -S . -B build-model -DCMAKE_BUILD_TYPE=Debug \
+                -DCMAKE_CXX_FLAGS="-O1 $SAN"
+          cmake --build build-model --target engineered_model --parallel 4
+          ctest --test-dir build-model -L model --no-tests=error \
+                --output-on-failure
 
   # the module by CMake: a build where it was turned off fails, as does one
   # where ctest finds no test module; GCC 15, which the runners lack, from

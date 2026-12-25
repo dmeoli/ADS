@@ -57,6 +57,7 @@ void PositionIndex< T , H >::assign( const R & v )
  f_table.reserve( n );
  for( std::size_t i = 0 ; i < n ; ++i )
   insert( std::ranges::begin( v )[ i ] , Position( i ) );
+ f_stale = false;
  }
 
 template< class T , class H >
@@ -103,6 +104,8 @@ template< class T , class H >
 template< std::integral P >
 void PositionIndex< T , H >::on( const mod::BulkErased< P > & e ) noexcept
 {
+ if( f_stale )
+  return;
  const auto & E = e.hs;
  bool increasing = true;
  for( std::size_t k = 1 ; increasing && ( k < E.size() ) ; ++k )

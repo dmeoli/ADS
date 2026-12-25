@@ -4855,7 +4855,16 @@ counts by effect (`effects()`, a `mod::EffectSummary`, since 0.2.0), which the
 statistics given to the policy carry. An observer is attached as it is to a
 graph of the library or to an `ObservedGraph`, through its `on()` of each event
 (since 0.2.0) and of `Rebuilt`, and to an `Observable` through `notify()` and
-`mask()` (the adapter `GraphNotify`). If the policy says so
+`mask()` (the adapter `GraphNotify`). On a graph with parallel arcs
+(`StaticGraph`, and `FromBGL` on a multigraph of Boost.Graph, which declare
+`parallel_arcs`, since 0.2.0) an event names a pair, and an observer keeps
+for each pair what the problem reads of its arcs: the least weight for the
+forest and the assignment, the total capacity for the flow, moved by the
+change of the arc that the event names (since 0.2.0; before, the forest and
+the assignment took the last arc read from the graph, and the flow set the
+capacity of the last arc to that of the first, which `setWeight()`
+changes); `engineered_dynamic.reopt-forest-parallel` checks the three
+against the algorithms on the graph. If the policy says so
 (by default, if $\lvert P \rvert > \rho \max( m , 1 )$, $\rho$ the ratio of
 `setRecomputeRatio()`, $1 / 4$ by default), the solution is computed from
 scratch, since a repair that touches a large part of the graph costs about as
@@ -5440,7 +5449,13 @@ by cause (`byCause( c )`): `CERTIFIED` and `WARM` as the outcomes,
 of `abandon()`, and `SCRATCH_BY_EVENT` with no solution yet, after a `Rebuilt`
 or on a negative cycle. A last cause, `PARTIAL`, is for a repair stopped by a
 budget, which none of these observers has (at least for now). Summed by
-`Reopt::outcomeOf()`, the causes give the counts of `count()`.
+`Reopt::outcomeOf()`, the causes give the counts of `count()`. A query that
+throws (e.g., `std::bad_alloc` while the repair grows its arrays) leaves the
+observer as after a `Rebuilt` (since 0.2.0): its events were already taken
+from the queue and its solution may be half repaired, so the next query
+computes it from scratch (before, it gave the broken solution as current);
+`engineered_reopt.reopt-stale-on-throw` fails each allocation of a query in
+turn and checks the next one against the algorithms of the book.
 
 <span id="lem-14-67"></span>**Lemma 14.67.** *With `RatioPolicy` and its
 default values, each observer computes from scratch at the same queries as

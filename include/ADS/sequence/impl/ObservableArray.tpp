@@ -76,8 +76,11 @@ void ObservableArray< T , P >::setTold( std::size_t i , const T & v )
 template< class T , class P >
 void ObservableArray< T , P >::pushTold( const T & v )
 {
+ // the event before the change: v may be an item of the array, which the
+ // growth of the vector frees
+ const Inserted e{ f_a.size() , f_a.size() , v };
  f_a.push_back( v );
- f_sub.emit( Inserted{ f_a.size() - 1 , f_a.size() - 1 , v } );
+ f_sub.emit( e );
  f_sub.audit( *this );
  }
 
