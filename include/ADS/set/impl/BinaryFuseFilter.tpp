@@ -266,9 +266,16 @@ inline void BinaryFuseFilter< T , F , H >::persist( A & a )
   }
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
+ // no key, or segments of a power of 2 places, h_0 in whole segments and
+ // the 3 places of 32 bits
  a.require( f_F.empty() ||
-	      ( f_F.size() == std::size_t( f_CL ) + 2 * std::size_t( f_L ) ) ,
-	    "the fingerprints of a BinaryFuseFilter" );
+	      ( std::has_single_bit( f_L ) && ( f_CL % f_L == 0 ) &&
+		( std::uint64_t( f_F.size() ) <= std::uint64_t( 1 ) << 32 ) ) ,
+	    "the segments of a BinaryFuseFilter" );
+ a.requireSize( f_F.size() ,
+		f_F.empty() ? persistCount( 0 )
+			    : persistCount( f_L , 2 , 1 , f_CL ) ,
+		"the fingerprints of a BinaryFuseFilter" );
  }
 
 /*--------------------------------------------------------------------------*/

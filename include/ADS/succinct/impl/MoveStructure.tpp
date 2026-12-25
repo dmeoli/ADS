@@ -156,6 +156,35 @@ inline void MoveStructure::persist( A & a )
  a.require( ( f_wp >= 1 ) && ( f_wp <= 64 ) && ( f_wd >= 1 ) &&
 	      ( f_wd <= 64 ) && ( f_wt >= 1 ) && ( f_wt <= 64 ) ,
 	    "the sizes of a MoveStructure" );
+ // f_m fields of each width
+ a.requireSize( f_P.size() , persistCount( f_m , std::uint64_t( f_wp ) ) ,
+		"the starts of a MoveStructure" );
+ a.requireSize( f_Q.size() , persistCount( f_m , std::uint64_t( f_wp ) ) ,
+		"the images of a MoveStructure" );
+ a.requireSize( f_D.size() , persistCount( f_m , std::uint64_t( f_wd ) ) ,
+		"the intervals of a MoveStructure" );
+ a.requireSize( f_tag.size() , persistCount( f_m , std::uint64_t( f_wt ) ) ,
+		"the tags of a MoveStructure" );
+ }
+
+inline bool MoveStructure::persistAudit( void ) const
+{
+ if( ( f_m > 0 ) && ( start( 0 ) != 0 ) )
+  return( false );
+ for( std::size_t i = 0 ; i < f_m ; ++i )  // so that start( f_m ) = n
+  if( start( i ) >= start( i + 1 ) )
+   return( false );
+ for( std::size_t i = 0 ; i < f_m ; ++i ) {
+  const std::uint64_t q = f_Q.get( i * std::size_t( f_wp ) , f_wp ) ,
+		      len = start( i + 1 ) - start( i );
+  const std::uint64_t d = f_D.get( i * std::size_t( f_wd ) , f_wd );
+  // move() walks from the interval d to that of each image below q + len
+  if( ( q >= f_n ) || ( len > f_n - q ) || ( d >= f_m ) ||
+      ( start( std::size_t( d ) ) > q ) ||
+      ( start( std::size_t( d ) + 1 ) <= q ) )
+   return( false );
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

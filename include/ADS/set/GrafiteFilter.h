@@ -164,6 +164,7 @@
 #include "ADS/Contract.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/sort/RadixSort.h"
 #include "ADS/succinct/EliasFano.h"
 
@@ -287,6 +288,11 @@ class GrafiteFilter
  template< class A >
  void persist( A & a );
 
+ /// whether the codes meet the invariants that the queries need, the
+ /// smallest of them \f$ f \f$ included, in \f$ O( n ) \f$ time, the
+ /// audit of a file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  /// the code \f$ h( x ) \f$ of the word \f$ x \f$
@@ -382,6 +388,11 @@ class BucketingFilter
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the buckets meet the invariants that the queries need, in
+ /// \f$ O( n ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

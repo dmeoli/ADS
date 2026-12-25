@@ -363,11 +363,36 @@ template< class A >
 inline void PerfectHashTable::persist( A & a )
 {
  a( f_h , f_B , f_T , f_n , f_trials );
- a.require( std::all_of( f_B.begin() , f_B.end() ,
-			 [ & ]( const Bucket & b ) {
-			  return( b.offset + b.size <= f_T.size() );
-			  } ) ,
-	    "the tables of a PerfectHashTable" );
+ a.require( ( f_h.p() == kMersenne61 ) &&
+	      ( f_h.m() == std::max< std::size_t >( f_n , 1 ) ) ,
+	    "the first level of a PerfectHashTable" );
+ a.requireSize( f_B.size() , persistCount( f_h.m() ) ,
+		"the lists of a PerfectHashTable" );
+ // the tables one after another, O( 1 ) per list beyond its reading
+ std::uint64_t at = 0;
+ bool ok = true;
+ for( std::size_t j = 0 ; ok && ( j < f_B.size() ) ; ++j ) {
+  ok = ( f_B[ j ].offset == at ) && ( f_B[ j ].size <= f_T.size() - at );
+  at += f_B[ j ].size;
+  }
+ a.require( ok && ( at == f_T.size() ) , "the tables of a PerfectHashTable" );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+inline bool PerfectHashTable::persistAudit( void ) const
+{
+ std::size_t n = 0;
+ for( std::size_t j = 0 ; j < f_B.size() ; ++j )
+  for( std::size_t i = 0 ; i < f_B[ j ].size ; ++i ) {
+   const std::uint64_t k = f_T[ f_B[ j ].offset + i ];
+   if( k == kEmpty )
+    continue;
+   if( ( k >= kMersenne61 ) || ( f_h( k ) != j ) || ( f_B[ j ].h( k ) != i ) )
+    return( false );
+   ++n;
+   }
+ return( n == f_n );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -379,9 +404,29 @@ template< class A >
 inline void OrderedMinimalPerfectHash< K >::persist( A & a )
 {
  a( f_r , f_n , f_m , f_block , f_trials , f_seed , f_h , f_g );
- a.require( ( f_r >= 2 ) && ( f_h.size() == std::size_t( f_r ) ) &&
-	      ( f_g.size() == f_m ) ,
+ a.require( ( f_r == 2 ) || ( f_r == 3 ) ,
 	    "the graph of an OrderedMinimalPerfectHash" );
+ if( f_n == 0 ) {  // as built with no key
+  a.require( ( f_m == 0 ) && ( f_block == 0 ) && f_seed.empty() &&
+	       f_h.empty() && f_g.empty() ,
+	     "the graph of an OrderedMinimalPerfectHash" );
+  return;
+  }
+ // r functions into blocks of f_block vertices, one for all if r = 2
+ a.require( ( f_n < ( std::uint64_t( 1 ) << 32 ) ) &&
+	      ( f_r == 2 ? ( f_block >= 3 ) && ( f_m == f_block )
+			 : ( f_block >= 2 ) && ( f_block <= f_m / 3 ) &&
+			     ( f_m == 3 * f_block ) ) &&
+	      ( f_seed.size() == std::size_t( f_r ) ) &&
+	      ( f_h.size() == std::size_t( f_r ) ) &&
+	      std::all_of( f_h.begin() , f_h.end() ,
+			   [ & ]( const CarterWegmanHash & h ) {
+			    return( ( h.p() == kMersenne61 ) &&
+				    ( h.m() == f_block ) );
+			    } ) ,
+	    "the functions of an OrderedMinimalPerfectHash" );
+ a.requireSize( f_g.size() , persistCount( f_m ) ,
+		"the graph of an OrderedMinimalPerfectHash" );
  }
 
 /*--------------------------------------------------------------------------*/

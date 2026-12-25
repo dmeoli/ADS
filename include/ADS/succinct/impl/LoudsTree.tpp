@@ -127,6 +127,16 @@ template< class A >
 inline void LoudsTree::persist( A & a )
 {
  a( f_b );
+ // 2 n + 1 bits with n 0s and the last one 1: the 1 after each node and
+ // the bit after the 0 of each node exist, which the queries read
+ a.requireSize( f_b.size() , persistCount( f_b.zeros() , 2 , 1 , 1 ) ,
+		"the code of a LoudsTree" );
+ a.require( f_b[ f_b.size() - 1 ] , "the code of a LoudsTree" );
+ }
+
+inline bool LoudsTree::persistAudit( void ) const
+{
+ return( ADS::persistAudit( f_b ) && valid() );
  }
 
 /*--------------------------------------------------------------------------*/

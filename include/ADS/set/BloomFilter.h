@@ -49,6 +49,7 @@
 #include "ADS/Contract.h"
 #include "ADS/dictionary/RandomHashing.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 
 #include <cmath>
 #include <cstddef>

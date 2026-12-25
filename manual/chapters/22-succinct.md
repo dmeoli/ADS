@@ -2778,7 +2778,18 @@ top counts and the places of the groups of select) are copied instead,
 which usually costs a fraction of a percent of the bits. In the archives of
 cereal a `BitVector` is written as the `bit_vector` of sdsl-lite
 ([Gog et al. 2014](Z-bibliography.md#ref-gog2014b)), and each of the two
-libraries may read the vectors of bits of the other.
+libraries may read the vectors of bits of the other. On a reading, each
+structure checks the sizes of its arrays against its counts exactly (the
+words against the bits, the samples of select against the ones, the levels
+of a `K2Tree` against its side, which is a power of its arity at least as
+large as its nodes), in $O( 1 )$ time per member, and its audit
+`persistAudit()` checks its items in $O( n )$ time (the directories against
+a scan of the bits, the items of an Elias-Fano sequence in order, the
+references of a `BVGraph` back to an earlier node), which `restoreMapped(
+p , Verify::deep )` runs (since 0.2.0, see
+[§23.7](23-external.md#sec-23-7)). The directory of select of a
+`RankSelect` is built on demand, and `selects( b )` says whether that of
+$b$ is.
 
 ## 22.14 Exercises {#sec-22-14}
 

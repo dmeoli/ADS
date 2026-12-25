@@ -98,6 +98,7 @@
 #include "ADS/Contract.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 
 #include <algorithm>
 #include <array>
@@ -214,6 +215,11 @@ class FingerprintPerfectHash
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the count before each block is that of the 1s of the levels
+ /// and there are \f$ n \f$ 1s, in \f$ O( n ) \f$ time, the audit of a
+ /// file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

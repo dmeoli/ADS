@@ -291,9 +291,59 @@ template< class A >
 inline void BalancedParentheses::persist( A & a )
 {
  a( f_b , f_nleaf , f_groups , f_lexc , f_lmin , f_exc , f_min );
- a.require( ( f_lexc.size() == f_lmin.size() ) &&
-	      ( f_exc.size() == f_min.size() ) ,
-	    "the tree of the excesses of a BalancedParentheses" );
+ // a leaf for each kLeaf parentheses, the fewest groups of kGroup leaves
+ // as a power of 2, and the nodes of the tree of the groups
+ a.requireSize( f_nleaf , persistCount( f_b.size() , 1 , kLeaf ) ,
+		"the leaves of a BalancedParentheses" );
+ a.requireSize( f_lexc.size() , persistCount( f_nleaf ) ,
+		"the leaves of a BalancedParentheses" );
+ a.requireSize( f_lmin.size() , persistCount( f_nleaf ) ,
+		"the leaves of a BalancedParentheses" );
+ const auto ng = persistCount( f_nleaf , 1 , kGroup );
+ a.require( ng && std::has_single_bit( f_groups ) && ( f_groups >= *ng ) &&
+	      ( ( f_groups == 1 ) || ( f_groups / 2 < *ng ) ) ,
+	    "the groups of a BalancedParentheses" );
+ a.requireSize( f_exc.size() , persistCount( f_groups , 2 ) ,
+		"the tree of the excesses of a BalancedParentheses" );
+ a.requireSize( f_min.size() , persistCount( f_groups , 2 ) ,
+		"the tree of the excesses of a BalancedParentheses" );
+ }
+
+inline bool BalancedParentheses::persistAudit( void ) const
+{
+ if( ! ADS::persistAudit( f_b ) || ! balanced() )
+  return( false );
+ // the excess and the least excess of each leaf, and of each group of
+ // leaves, by a scan of the parentheses
+ std::int64_t ge = 0 , gm = 0;  // those of the group, up to the leaf
+ for( std::size_t l = 0 ; l < f_nleaf ; ++l ) {
+  std::int64_t e = 0 , mn = 0;
+  for( std::size_t i = l * kLeaf ; i < leafEnd( l ) ; ++i ) {
+   e += f_b[ i ] ? 1 : -1;
+   mn = std::min( mn , e );
+   }
+  if( ( f_lexc[ l ] != e ) || ( f_lmin[ l ] != mn ) )
+   return( false );
+  gm = std::min( gm , ge + mn );
+  ge += e;
+  if( ( l + 1 == f_nleaf ) || ( ( l + 1 ) % kGroup == 0 ) ) {
+   const std::size_t g = f_groups + l / kGroup;
+   if( ( f_exc[ g ] != ge ) || ( f_min[ g ] != gm ) )
+    return( false );
+   ge = gm = 0;
+   }
+  }
+ for( std::size_t g = ( f_nleaf + kGroup - 1 ) / kGroup ; g < f_groups ;
+      ++g )  // the groups with no leaf
+  if( ( f_exc[ f_groups + g ] != 0 ) || ( f_min[ f_groups + g ] != 0 ) )
+   return( false );
+ // the nodes above, each after its children, whose sums cannot overflow
+ for( std::size_t v = f_groups - 1 ; v >= 1 ; --v )
+  if( ( f_exc[ v ] != f_exc[ 2 * v ] + f_exc[ 2 * v + 1 ] ) ||
+      ( f_min[ v ] != std::min( f_min[ 2 * v ] ,
+				f_exc[ 2 * v ] + f_min[ 2 * v + 1 ] ) ) )
+   return( false );
+ return( ( f_exc[ 0 ] == 0 ) && ( f_min[ 0 ] == 0 ) );
  }
 
 /*--------------------------------------------------------------------------*/

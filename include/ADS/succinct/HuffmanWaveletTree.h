@@ -78,6 +78,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/CompactRankSelect.h"
@@ -299,6 +300,15 @@ class HuffmanWaveletTree
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, each node
+ /// reached once from the root, after its parent, its bits inside those of
+ /// the tree with the 1s before them, its missing children with no item,
+ /// and the code of each symbol the path to its leaf, in
+ /// \f$ O( V + \sigma \ell ) \f$ time and \f$ O( V ) \f$ memory for
+ /// \f$ V \f$ nodes, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

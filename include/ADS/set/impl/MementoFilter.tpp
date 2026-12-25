@@ -415,9 +415,71 @@ template< class A >
 inline void MementoFilter< T , S >::persist( A & a )
 {
  a( f_Q , f_n , f_boxes , f_seed , f_r , f_f , f_w );
- a.require( ( f_r >= 2 ) && ( f_f >= 2 ) && ( f_w >= f_f + f_r ) &&
-	      ( f_w <= int( 8 * sizeof( S ) ) ) ,
+ constexpr int w =
+   int( 8 * sizeof( decltype( radixKey( std::declval< T >() ) ) ) );
+ // the place of a key, a quotient and a fingerprint, in the 64 bits of a
+ // hash, and the memento in the bits of a key
+ a.require( ( f_r >= 2 ) && ( f_r < w ) && ( f_f >= 2 ) &&
+	      ( f_w >= f_f + f_r ) && ( f_w <= int( 8 * sizeof( S ) ) ) &&
+	      ( f_Q.quotientBits() + f_f <= 64 ) ,
 	    "the slots of a MementoFilter" );
+ }
+
+template< RadixKey T , class S >
+bool MementoFilter< T , S >::persistAudit( void ) const
+{
+ if( ! ADS::persistAudit( f_Q ) )
+  return( false );
+ // every box in its run, read as box() does with no slot past the run:
+ // the chunk at the bit t of the list from L lies in its slots up to
+ // L + ( t + r - 1 ) / w
+ const std::uint64_t mr = ( std::uint64_t( 1 ) << f_r ) - 1;
+ const std::size_t r = std::size_t( f_r ) , w = std::size_t( f_w );
+ bool ok = true;
+ f_Q.forEachRun( [ & ]( std::size_t , std::size_t s , std::size_t e ) {
+  for( std::size_t i = s ; ok && ( i <= e ) ; ) {
+   const std::uint64_t f0 = std::uint64_t( f_Q.get( i ) ) >> f_r;
+   if( ( i == e ) || ( ( std::uint64_t( f_Q.get( i + 1 ) ) >> f_r ) > f0 ) ) {
+    ++i;  // one memento
+    continue;
+    }
+   if( ( std::uint64_t( f_Q.get( i + 1 ) ) >> f_r ) == f0 ) {
+    i += 2;  // two
+    continue;
+    }
+   const std::size_t L = i + 2;
+   if( L > e ) {
+    ok = false;
+    break;
+    }
+   const std::size_t room = ( e - L + 1 ) * w;  // the bits of the list
+   auto in = [ & ]( std::size_t t ) { return( t + r <= room ); };
+   std::size_t t = r;
+   if( ! in( 0 ) ) {
+    ok = false;
+    break;
+    }
+   std::uint64_t v = chunk( L , 0 );
+   if( v == mr ) {
+    std::size_t c = 1;
+    for( ; ok && in( t ) && ( ( v = chunk( L , t ) ) == mr ) ; t += r )
+     ++c;
+    ok = ok && in( t );
+    t += r;
+    // c more digits, the length no more than the chunks that fit
+    for( ; ok && ( c > 0 ) ; --c , t += r ) {
+     ok = in( t ) && ( v <= ( room / r ) / mr );
+     if( ok )
+      v = v * mr + chunk( L , t );
+     }
+    }
+   // the v mementos of the list after the length, then the next box
+   ok = ok && ( v <= ( room - t ) / r );
+   if( ok )
+    i = L + ( t + r * std::size_t( v ) + w - 1 ) / w;
+   }
+  } );
+ return( ok );
  }
 
 /*--------------------------------------------------------------------------*/

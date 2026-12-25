@@ -147,9 +147,57 @@ template< class A >
 inline void HuffmanFMIndex< RS >::persist( A & a )
 {
  a( f_n , f_mu , f_w , f_L , f_C , f_mark , f_place , f_row );
- a.require( ( f_mu >= 1 ) && ( f_w >= 1 ) && ( f_w <= 64 ) &&
-	      ( f_L.size() == f_n + 1 ) ,
+ // the n + 1 rows, a sample at each of the suffixes 0 , mu , 2 mu , ...,
+ // the width that of the construction, and one $
+ a.require( ( f_n < ( std::uint64_t( 1 ) << 32 ) ) && ( f_mu >= 1 ) &&
+	      ( f_w == std::max( 1 , int( std::bit_width( f_n + 1 ) ) ) ) ,
 	    "the sizes of a HuffmanFMIndex" );
+ a.requireSize( f_L.size() , persistCount( f_n , 1 , 1 , 1 ) ,
+		"the transform of a HuffmanFMIndex" );
+ a.requireSize( f_mark.size() , persistCount( f_n , 1 , 1 , 1 ) ,
+		"the marks of a HuffmanFMIndex" );
+ a.requireSize( f_mark.ones() , persistCount( f_n / f_mu , 1 , 1 , 1 ) ,
+		"the samples of a HuffmanFMIndex" );
+ a.requireSize( f_place.size() ,
+		persistCount( f_mark.ones() , std::uint64_t( f_w ) ) ,
+		"the places of the samples of a HuffmanFMIndex" );
+ a.requireSize( f_row.size() ,
+		persistCount( f_n / f_mu + 1 , std::uint64_t( f_w ) ) ,
+		"the rows of the samples of a HuffmanFMIndex" );
+ a.require( ( f_C.front() == 0 ) && ( f_C[ 1 ] == 1 ) &&
+	      ( f_C.back() == f_n + 1 ) &&
+	      std::is_sorted( f_C.begin() , f_C.end() ) ,
+	    "the counts of a HuffmanFMIndex" );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class RS >
+bool HuffmanFMIndex< RS >::persistAudit( void ) const
+{
+ const std::size_t rows = f_n + 1 , w = std::size_t( f_w );
+ if( ( ! ADS::persistAudit( f_L ) ) || ( ! ADS::persistAudit( f_mark ) ) )
+  return( false );
+ for( std::uint32_t c = 0 ; c <= 256 ; ++c )  // L has the counts of C
+  if( f_L.rank( c , rows ) != f_C[ c + 1 ] - f_C[ c ] )
+   return( false );
+ // the text read backwards by LF from the row of the suffix $, a cycle
+ // through all the rows since $ is met only after n steps: the marks, the
+ // places and the rows of the samples are those of the suffix array
+ std::size_t r = 0;
+ for( std::size_t p = f_n ; ; --p ) {  // the row r of the suffix p
+  const auto [ c , k ] = f_L.accessRank( r );
+  const bool m = f_mark[ r ];
+  if( ( c > 256 ) || ( ( c == 0 ) != ( p == 0 ) ) ||
+      ( m != ( p % f_mu == 0 ) ) )
+   return( false );
+  if( m && ( ( f_place.get( w * f_mark.rank1( r ) , f_w ) != p ) ||
+	     ( f_row.get( w * ( p / f_mu ) , f_w ) != r ) ) )
+   return( false );
+  if( p == 0 )
+   return( true );
+  r = f_C[ c ] + k;
+  }
  }
 
 /*--------------------------------------------------------------------------*/

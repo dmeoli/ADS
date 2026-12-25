@@ -88,6 +88,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <algorithm>
@@ -264,6 +265,14 @@ class PartitionedEliasFano
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, each
+ /// record naming the code that the constructor chooses for its block, in
+ /// its place, with its \f$ m \f$ 1s and its sample, the items strictly
+ /// increasing to the last one and the buckets those of the superblocks,
+ /// in \f$ O( n + \mathrm{bits} ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

@@ -363,8 +363,98 @@ inline void LAVector::persist( A & a )
  a( f_n , f_c , f_C , f_seg , f_p , f_J , f_t , f_V , f_l , f_x0 , f_last );
  a.require( ( f_t >= 0 ) && ( f_t < 64 ) && ( f_l >= 0 ) && ( f_l <= 64 ) ,
 	    "the sizes of a LAVector" );
+ a.require( ( f_c >= 0 ) && ( f_c <= 63 ) &&
+	      ( f_n < ( std::size_t( 1 ) << 32 ) ) ,
+	    "the sizes of a LAVector" );
+ const std::size_t m = f_seg.size();
+ if( f_n == 0 )
+  a.require( ( m == 0 ) && f_C.empty() && ( f_p.bits == 0 ) &&
+	       ( f_J.bits == 0 ) && ( f_V.bits == 0 ) ,
+	     "the segments of a LAVector" );
+ else {
+  // between 1 and n segments, the shift of the table of the places that
+  // the constructor takes for them, and the least one of the buckets
+  // below m, of the items less x_0
+  const std::uint64_t R = f_last - f_x0;
+  a.require( ( m >= 1 ) && ( m <= f_n ) &&
+	       ( f_t == ( f_n / m <= 1 ? 0 : lambda( f_n / m ) ) ) &&
+	       ( f_x0 <= f_last ) &&
+	       ( ( f_l == 64 ) || ( ( R >> f_l ) < m ) ) &&
+	       ( ( f_l == 0 ) || ( ( R >> ( f_l - 1 ) ) >= m ) ) ,
+	     "the segments of a LAVector" );
+  // the first place of each segment and n, the segment of each 2^t-th
+  // place, and the segments before each bucket and m, each with the word
+  // after its last integer
+  const std::uint64_t h = f_l >= 64 ? 0 : R >> f_l;  // the last bucket
+  const auto wp = std::uint64_t( f_p.width ) ,
+	     wj = std::uint64_t( f_J.width ) ,
+	     wv = std::uint64_t( f_V.width );
+  a.require( ( f_p.width == lambda( f_n ) + 1 ) &&
+	       ( f_V.width == lambda( m ) + 1 ) ,
+	     "the integers of a LAVector" );
+  a.requireSize( f_p.bits , persistCount( m , wp , 1 , wp ) ,
+		 "the integers of a LAVector" );
+  a.requireSize( f_J.bits , persistCount( ( f_n - 1 ) >> f_t , wj , 1 , wj ) ,
+		 "the integers of a LAVector" );
+  a.requireSize( f_V.bits , persistCount( h , wv , 1 , 2 * wv ) ,
+		 "the integers of a LAVector" );
+  a.require( ( f_p.words.size() >= f_p.bits / 64 + 2 ) &&
+	       ( f_J.words.size() >= f_J.bits / 64 + 2 ) &&
+	       ( f_V.words.size() >= f_V.bits / 64 + 2 ) ,
+	     "the integers of a LAVector" );
+  }
  if constexpr( A::loading )
   f_first.clear();
+ }
+
+inline bool LAVector::persistAudit( void ) const
+{
+ if( ! ADS::persistAudit( f_C ) )
+  return( false );
+ if( f_n == 0 )
+  return( true );
+ const std::size_t m = f_seg.size();
+ if( ( f_p[ 0 ] != 0 ) || ( f_p[ m ] != f_n ) )
+  return( false );
+ // the segments one after the other, their corrections in C, and their
+ // items not decreasing from x_0
+ std::uint64_t o = 0 , prev = f_x0;
+ for( std::size_t j = 0 ; j < m ; ++j ) {
+  const std::size_t a = f_p[ j ] , b = f_p[ j + 1 ];
+  const Segment & s = f_seg[ j ];
+  const std::uint64_t w = s.ow & 127;
+  // b - a < 2^32 and w <= 64: their product does not overflow
+  if( ( b <= a ) || ( w > 64 ) || ( ( s.ow >> 7 ) != o ) ||
+      ! ( s.slope >= 0 ) || ( ( b - a ) * w > f_C.size() - o ) )
+   return( false );
+  o += ( b - a ) * w;
+  for( std::size_t d = 0 ; d < b - a ; ++d ) {
+   const std::uint64_t y = item( j , d );
+   if( ( y < prev ) || ( ( j == 0 ) && ( d == 0 ) && ( y != f_x0 ) ) )
+    return( false );
+   prev = y;
+   }
+  }
+ if( ( o != f_C.size() ) || ( prev != f_last ) )
+  return( false );
+ // the segment of each 2^t-th place
+ for( std::size_t b = 0 , j = 0 ; ( b << f_t ) < f_n ; ++b ) {
+  while( f_p[ j + 1 ] <= ( b << f_t ) )
+   ++j;
+  if( f_J[ b ] != j )
+   return( false );
+  }
+ // the segments whose first item is in a bucket before each one
+ const std::uint64_t R = f_last - f_x0;
+ const std::size_t H = std::size_t( f_l >= 64 ? 0 : R >> f_l ) + 1;
+ for( std::size_t h = 0 , j = 0 ; h <= H ; ++h ) {
+  while( ( j < m ) &&
+	 ( ( f_l >= 64 ? 0 : ( item( j , 0 ) - f_x0 ) >> f_l ) < h ) )
+   ++j;
+  if( f_V[ h ] != j )
+   return( false );
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

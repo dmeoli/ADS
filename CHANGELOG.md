@@ -200,6 +200,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of a `Pending` of events of items alone, which the runs of the batches
   follow, so that a kind that commutes with every event of items costs no
   test there
+- `persistCount( n , per , unit , plus )` in `Persistence.h`, the count
+  $\lceil n \cdot per / unit \rceil + plus$ in exact arithmetic, none if it
+  does not fit in 64 bits, and `requireSize( s , c , what )` on every
+  archive of `persist()` (the reader, the writer and those of cereal), which
+  rejects a file unless the size $s$ of a member equals the count $c$; the
+  depth `Verify` of the checks of a mapped file, `restoreMapped( p , v )`
+  with `Verify::sizes`, `Verify::checksum` or `Verify::deep`, the last of
+  which also checks the items by `persistAudit( x )`, the audit of the
+  structure in $O( n )$ time; the members `persistAudit()` of `RankSelect`,
+  `CompactRankSelect`, `InterleavedRankSelect`, `TinyRankSelect`,
+  `RRRBitVector`, `EliasFano`, `PartitionedEliasFano`, `LAVector`,
+  `TritArray`, `WaveletMatrix`, `HuffmanWaveletTree`, `LoudsTree`, `BPTree`,
+  `BalancedParentheses`, `JacobsonTree`, `K2Tree`, `BVGraph`,
+  `EliasFanoGraph`, `MoveStructure`, `FMIndex`, `HuffmanFMIndex`, `RIndex`,
+  `MoveRIndex`, `PGMIndex`, `CompressedPGMIndex`, `StaticGraph`,
+  `CsrMatrix`, the quotient filters, `GrafiteFilter`, `BucketingFilter`,
+  `MementoFilter`, `MinHashSketch` and the perfect hash functions; and
+  `RankSelect::selects( b )`, whether the select of $b$ is built. Sections
+  21, 22 and 23.7 of the manual describe them, the tests
+  `engineered_hostile.hostile-files-*` check every persisted structure on
+  its files cut, with words set to the counts that wrap and with bits
+  flipped, under the sanitizers of addresses and of undefined behaviour
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX
@@ -1422,6 +1444,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whatever the seed under the public constants (e.g., the strings of 9 to
   16 bytes that end with $c_1 \oplus n$, the analogous ones of every
   length) collide no more;
+- `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
+  `HashKey( s )` instead of the public constants, an integer as $g( x \oplus
+  a , b )$, so that the families of keys that collide whatever the seed
+  under the public constants (e.g., the strings of 9 to 16 bytes that end
+  with $c_1 \oplus n$, the analogous ones of every length) collide no more;
   constructed by default it takes the seed `processHashSeed()`, the same
   for all the hashes of a process (so that two hashes made by default are
   the same function) and different in every process unless `ADS_SEED`
@@ -1440,6 +1467,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Section 7.3.6 of the manual says so, the tests
   `hashing.fast-hash-multicollisions` and `hashing.fast-hash-quality` check
   it
+  take `FastHash::fixed()` by default, the same in every process. The cost
+  per hash is that of before. Section 7.3.6 of the manual says so,
+  the test `hashing.fast-hash-multicollisions` checks it
 - the default seed of `Treap` (and `fromSorted()`), `FingerTreap`,
   `HashedTreap`, `JoinTree`, `RandomizedSearchTree`, `SkipList` and
   `IndexedSkipList` is `instanceSeed()` instead of 1, so that no order of
@@ -2514,6 +2544,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_hostile.hostile-archives` patches both archives with the
   checksum made right
 
+- the readings of `Persistence.h` and of its bridge to cereal on files that
+  are not trusted: a size of a string, of an array or of a vector of bits
+  allocates no more than the file holds (a stream that can seek bounds it
+  by its bytes left, one that cannot is read by blocks of 4 KB, and the
+  bridge to cereal grows its arrays as it reads them), where a corrupted
+  size gave `std::bad_alloc` or `std::length_error` instead of
+  `PersistError`; and every relation between the sizes of the members and
+  their counts is checked in exact arithmetic, where the loaders wrapped
+  (e.g., $( n + 63 ) / 64$ of a `BloomFilter`, of a vector of bits and of
+  the `BitVector` of cereal, $n + 1$ of `FMIndex`, `HuffmanFMIndex`,
+  `CsrMatrix`, `BVGraph` and `EliasFanoGraph`, the products of `PtrHash`,
+  `PartitionedBloomFilter`, `CountingQuotientFilter`, `ConsensusRecSplit`,
+  `MinimalPerfectHash` and `CompressedPGMIndex`), so that a huge count and
+  a small array passed and the first query, or the check itself (in
+  `PackedArray` and `CsrMatrix`), read out of the array. The loaders also
+  check the sizes that they did not tie to their counts: `PGMIndex` and
+  `RecSplit` checked none, `RibbonFilter` took a number of slots from 1 to
+  62, `GrafiteFilter` a reduction of 1 bit, `K2Tree` a side below its
+  arity, `MinimalPerfectHash` a width of 64, `CompactRankSelect`,
+  `BalancedParentheses`, `RRRBitVector`, `LAVector`, `MoveStructure`,
+  `RIndex`, `MoveRIndex` and `StaticGraph` (its offsets, its arcs) sizes
+  below or above those of their construction. Each check costs
+  $O( 1 )$ per member; a file with a right checksum may still hold wrong
+  items, which `Verify::deep` refuses. A `ConsensusRecSplit` of more than
+  one chunk read from a file answers as the one written, where it took 0
+  bits for its chunks. Section 23.7 of the manual says so
 - `ransCompress()` computes the quotient of a state by a frequency exactly:
   the reciprocal of 32 bits gave one more for 383 frequencies in [2964,
   4095] near the top of the states divided, and the encoder then wrote a

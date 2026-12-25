@@ -362,6 +362,84 @@ bool BasicTinyRankSelect< L0 >::consistent( void ) const
 /*--------------------------------------------------------------------------*/
 
 template< unsigned L0 >
+bool BasicTinyRankSelect< L0 >::shaped( bool b ) const
+{
+ const Tree & T = f_t[ b ];
+ const std::size_t c = b ? f_ones : zeros();
+ if( c == 0 )
+  return( true );  // no tree [see persist()]
+ const BitVector &top = f_top[ b ] , &mid = f_mid[ b ] , &bot = f_bot[ b ];
+ const auto & head = f_head[ b ];
+ const std::size_t nr = f_b.size() / kSuper + 1 , G = head.size() / 3 ,
+		   a = std::size_t( 1 ) << T.A , bb = std::size_t( 1 ) << T.Bb;
+ const std::size_t m = a >> T.Bb , t = ( c - 1 ) / a + 1;
+ const int w = int( T.wo + T.wg );
+ // sigma( x ) on increasing ranks x, as in tree()
+ auto cursor = [ & , s = std::size_t( 0 ) ]( std::size_t x ) mutable {
+  x = std::min( x , c - 1 );
+  while( ( s + 1 < nr ) && ( before( s + 1 , b ) <= x ) )
+   ++s;
+  return( s );
+  };
+ auto sTop = cursor , sMid = cursor , sBot = cursor;
+ // each field of the top, and each group of M and its groups of D, with
+ // the bits of mid and of bot that they take
+ std::size_t g = 0 , at = 0 , bat = 0 , o0 = sTop( 0 );
+ for( std::size_t j = 0 ; j <= t ; ++j ) {
+  const std::size_t o1 = j < t ? sTop( ( j + 1 ) * a ) : o0;
+  const bool large = ( j < t ) && ( o1 - o0 >= kAlpha );
+  if( top.get( std::size_t( w ) * j , w ) !=
+      ( ( Word( o0 ) | ( Word( large ? g : 0 ) << T.wo ) ) &
+	detail::lowMask( w ) ) )
+   return( false );
+  if( large ) {
+   if( g >= G )
+    return( false );
+   const std::uint64_t * h = head.data() + 3 * g;
+   const unsigned rho = unsigned( h[ 2 ] & 0xFF ) ,
+		  kappa = unsigned( ( h[ 2 ] >> 8 ) & 0xFF ) ,
+		  hat = unsigned( ( h[ 2 ] >> 16 ) & 0xFF );
+   const std::size_t u = rho + kappa;
+   if( ( ( h[ 2 ] >> 24 ) != 0 ) ||
+       ( rho != unsigned( std::bit_width( o1 - o0 ) ) ) || ( u > 64 ) ||
+       ( hat > 64 ) || ( h[ 0 ] != at ) || ( h[ 1 ] != bat ) ||
+       ( u * ( m + 1 ) > mid.size() - at ) )
+    return( false );
+   std::size_t prior = 0 , Mp = 0;  // the long ranges before i, M[ i - 1 ]
+   unsigned most = 0;               // the bits of the longest one
+   for( std::size_t i = 0 ; i <= m ; ++i ) {
+    const std::size_t Mi = sMid( j * a + i * bb ) - o0;
+    if( ( i > 0 ) && ( Mi - Mp >= kAlpha ) ) {  // the range i - 1 is long
+     if( bb * hat > bot.size() - bat )
+      return( false );
+     for( std::size_t q = 0 ; q < bb ; ++q )
+      if( bot.get( bat + hat * q , int( hat ) ) !=
+	  ( Word( sBot( j * a + ( i - 1 ) * bb + q ) - o0 - Mp ) &
+	    detail::lowMask( int( hat ) ) ) )
+       return( false );
+     bat += bb * hat;
+     ++prior;
+     most = std::max( most , unsigned( std::bit_width( Mi - Mp ) ) );
+     }
+    if( mid.get( at + u * i , int( u ) ) !=
+	( ( Word( Mi ) | ( Word( prior ) << rho ) ) &
+	  detail::lowMask( int( u ) ) ) )
+     return( false );
+    Mp = Mi;
+    }
+   if( ( kappa != unsigned( std::bit_width( prior ) ) ) || ( hat != most ) )
+    return( false );
+   at += u * ( m + 1 );
+   ++g;
+   }
+  o0 = o1;
+  }
+ return( ( g == G ) && ( at == mid.size() ) && ( bat == bot.size() ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< unsigned L0 >
 template< class A >
 void BasicTinyRankSelect< L0 >::persist( A & a )
 {
@@ -369,28 +447,47 @@ void BasicTinyRankSelect< L0 >::persist( A & a )
  for( auto & T : f_t )
   a( T.A , T.Bb , T.wo , T.wg );
  const std::size_t n = f_b.size() , nr = n / kSuper + 1;
- bool ok = ( f_e.size() == 8 * ( nr + 1 ) ) && ( f_ones <= n );
+ a.require( f_ones <= n , "the directory of a TinyRankSelect" );
+ // 8 words for each superblock, the one of the size and one more
+ a.requireSize( f_e.size() , persistCount( n / kSuper , 8 , 1 , 16 ) ,
+		"the directory of a TinyRankSelect" );
  for( const bool b : { false , true } ) {
   const Tree & T = f_t[ b ];
   const std::size_t c = b ? f_ones : n - f_ones;
-  ok = ok && ( T.A < 64 ) && ( T.Bb <= T.A ) && ( T.wo >= 1 ) &&
-       ( T.wo + T.wg <= 64 ) && ( f_head[ b ].size() % 3 == 0 );
-  if( ok && ( c > 0 ) )
-   ok = f_top[ b ].size() == std::size_t( T.wo + T.wg ) *
-			       ( ( c - 1 ) / ( std::size_t( 1 ) << T.A ) + 2 );
-  // each group of M and its groups of D inside their vectors
-  const std::size_t m = std::size_t( 1 ) << ( T.A - T.Bb );
-  for( std::size_t g = 0 ; ok && 3 * g < f_head[ b ].size() ; ++g ) {
-   const std::uint64_t * h = f_head[ b ].data() + 3 * g;
-   const std::size_t rho = h[ 2 ] & 0xFF , kappa = ( h[ 2 ] >> 8 ) & 0xFF ,
-		     hat = ( h[ 2 ] >> 16 ) & 0xFF;
-   ok = ( rho + kappa <= 64 ) && ( hat <= 64 ) &&
-	( h[ 0 ] <= f_mid[ b ].size() ) &&
-	( ( m + 1 ) * ( rho + kappa ) <= f_mid[ b ].size() - h[ 0 ] ) &&
-	( h[ 1 ] <= f_bot[ b ].size() );
+  if( c == 0 ) {
+   a.require( f_top[ b ].empty() && f_mid[ b ].empty() &&
+		f_bot[ b ].empty() && f_head[ b ].empty() ,
+	      "the trees of a TinyRankSelect" );
+   continue;
    }
+  // the shape that tree() gives: 2^A about twice the bits b of a
+  // superblock, 2^Bb about its square root, the bits of a superblock and
+  // of the number of a group of M, three words for each group
+  const std::size_t mu = std::max< std::size_t >( 1 , c / nr ) ,
+		    ra = std::bit_floor(
+		      std::max< std::size_t >( 1 , kAlpha * mu / 8 ) ) ,
+		    G = f_head[ b ].size() / 3 ,
+		    t = ( c - 1 ) / ra + 1;  // the ranges of the top
+  a.require( ( T.A == unsigned( std::countr_zero( ra ) ) ) &&
+	       ( T.Bb == ( T.A + 1 ) / 2 ) &&
+	       ( T.wo == unsigned( std::max(
+			   1 , int( std::bit_width( nr - 1 ) ) ) ) ) &&
+	       ( f_head[ b ].size() % 3 == 0 ) && ( G <= t ) &&
+	       ( T.wg == ( G ? unsigned( std::bit_width( G - 1 ) ) : 0u ) ) &&
+	       ( T.wo + T.wg <= 64 ) ,
+	     "the trees of a TinyRankSelect" );
+  // a field of the top for each range and one more
+  const std::uint64_t w = T.wo + T.wg;
+  a.requireSize( f_top[ b ].size() , persistCount( t , w , 1 , w ) ,
+		 "the trees of a TinyRankSelect" );
   }
- a.require( ok , "the directory of a TinyRankSelect" );
+ }
+
+template< unsigned L0 >
+bool BasicTinyRankSelect< L0 >::persistAudit( void ) const
+{
+ return( ADS::persistAudit( f_b ) && shaped( false ) && shaped( true ) &&
+	  consistent() );
  }
 
 /*--------------------------------------------------------------------------*/

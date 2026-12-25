@@ -21,6 +21,7 @@
 #include <istream>
 #include <limits>
 #include <ostream>
+#include <system_error>
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- IMPLEMENTATION --------------------------------*/
@@ -237,6 +238,12 @@ struct PersistIO
   x.persist( r );
   r.ended();
   return( x );
+  }
+
+ /// the file \f$ p \f$ of the stream of \f$ r \f$, read from its first
+ /// byte, whose length bounds the sizes that \f$ r \f$ reads
+ static void file( PersistReader & r , const std::filesystem::path & p ) {
+  r.f_file = &p;
   }
 
  /// a \f$ T \f$ read by \f$ r \f$ from a stream: header, payload, trailer
@@ -469,6 +476,34 @@ inline std::uint64_t PersistReader::left( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+inline bool PersistReader::fits( std::uint64_t n , std::uint64_t per )
+{
+ if( f_s && ( ! f_sought ) && ( n > 4096 / per ) ) {
+  // the bytes left in a file, or in a stream that can seek, learned once
+  f_sought = true;
+  if( f_file ) {
+   std::error_code e;
+   const std::uintmax_t m = std::filesystem::file_size( *f_file , e );
+   if( ! e )
+    f_end = std::uint64_t( m );
+   return( n <= left() / per );
+   }
+  const std::istream::pos_type at = f_s->tellg();
+  if( at != std::istream::pos_type( -1 ) ) {
+   if( f_s->seekg( 0 , std::ios::end ) ) {
+    const std::istream::pos_type end = f_s->tellg();
+    if( ( end != std::istream::pos_type( -1 ) ) && ( end >= at ) )
+     f_end = f_off + std::uint64_t( end - at );
+    }
+   f_s->clear();
+   f_s->seekg( at );
+   }
+  }
+ return( n <= left() / per );
+ }
+
+/*--------------------------------------------------------------------------*/
+
 inline void PersistReader::bytes( void * p , std::size_t m , bool sum )
 {
  if( m == 0 )
@@ -610,7 +645,7 @@ inline void PersistReader::numbers( std::vector< E , A > & v )
   fail( "corrupted: an array of items of " + std::to_string( w ) + " bytes, " +
 	std::to_string( sizeof( E ) ) + " expected" );
  skip( detail::PersistFormat::align );
- if( n > left() / sizeof( E ) )
+ if( ! fits( n , sizeof( E ) ) )
   fail( "truncated: an array of " + std::to_string( n ) + " items of " +
 	std::to_string( sizeof( E ) ) + " bytes at the byte " +
 	std::to_string( f_off ) );
@@ -642,7 +677,7 @@ inline void PersistReader::numbers( std::vector< E , A > & v )
  constexpr std::size_t B = 4096 / sizeof( E );
  alignas( 64 ) std::byte buf[ 4096 ];
  v.clear();
- if( ! f_s )
+ if( bounded() )  // n is backed by the bytes left
   v.reserve( std::size_t( n ) );
  for( std::size_t i = 0 ; i < n ; ) {
   const std::size_t k = std::min< std::size_t >( B , std::size_t( n ) - i );
@@ -699,14 +734,15 @@ inline void PersistReader::item( T & x )
    const std::uint64_t n = word();
    std::vector< std::uint64_t > w;
    item( w );
-   require( w.size() == ( n + 63 ) / 64 , "the words of the bits" );
+   requireSize( w.size() , persistCount( n , 1 , 64 ) ,
+		"the words of the bits" );
    x.assign( std::size_t( n ) , false );
    for( std::size_t i = 0 ; i < n ; ++i )
     x[ i ] = ( w[ i / 64 ] >> ( i % 64 ) ) & 1;
    }
   else {
    const std::uint64_t n = word();
-   require( n <= left() / 8 , "the size of an array" );  // 8 bytes an item
+   require( fits( n , 8 ) , "the size of an array" );  // 8 bytes an item
    x.clear();
    for( std::uint64_t i = 0 ; i < n ; ++i ) {
     E e{};
@@ -717,9 +753,17 @@ inline void PersistReader::item( T & x )
   }
  else if constexpr( detail::IsString< U >::value ) {
   const std::uint64_t n = word();
-  require( n <= left() , "the size of a string" );
-  x.resize( std::size_t( n ) );
-  bytes( x.data() , x.size() );
+  require( fits( n , 1 ) , "the size of a string" );
+  // by blocks of 4 KB from a stream whose bytes left are unknown, so that
+  // a size that it does not back allocates no more than it holds
+  const std::size_t B = bounded() ? std::size_t( n ) : std::size_t( 4096 );
+  x.clear();
+  for( std::size_t i = 0 ; i < n ; ) {
+   const std::size_t k = std::min< std::size_t >( B , std::size_t( n ) - i );
+   x.resize( i + k );
+   bytes( x.data() + i , k );
+   i += k;
+   }
   skip( 8 );
   }
  else if constexpr( detail::IsStdArray< U >::value || std::is_array_v< U > ) {
@@ -816,6 +860,7 @@ inline T restore( const std::filesystem::path & p )
  if( ! s )
   throw( PersistError( "ADS: " + p.string() + ": cannot open the file" ) );
  PersistReader r( s , p.string() );
+ detail::PersistIO::file( r , p );
  T x = detail::PersistIO::readStream< T >( r );
  if( s.peek() != std::ifstream::traits_type::eof() )
   throw( PersistError( "ADS: " + p.string() +
@@ -828,10 +873,23 @@ inline T restore( const std::filesystem::path & p )
 template< Persistent T >
 inline T restoreMapped( const std::filesystem::path & p , bool verify )
 {
+ return( restoreMapped< T >( p , verify ? Verify::checksum : Verify::sizes ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< Persistent T >
+inline T restoreMapped( const std::filesystem::path & p , Verify v )
+{
  MappedFile m( p );
  const std::span< const std::byte > b = m.bytes();
  PersistReader r( b , p.string() , std::move( m ) );
- return( detail::PersistIO::readBytes< T >( r , verify ) );
+ T x = detail::PersistIO::readBytes< T >( r , v != Verify::sizes );
+ if( ( v == Verify::deep ) && ( ! persistAudit( x ) ) )
+  throw( PersistError( "ADS: " + p.string() + ": corrupted: the items " +
+		       "break an invariant of the " +
+		       std::string( T::persistName ) ) );
+ return( x );
  }
 
 /*--------------------------------------------------------------------------*/

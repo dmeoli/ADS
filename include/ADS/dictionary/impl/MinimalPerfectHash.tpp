@@ -276,11 +276,26 @@ inline void MinimalPerfectHash< T , H >::persist( A & a )
  a( f_seed , f_n , f_m , f_dense , f_sparse , f_w , f_P , f_free , f_trials );
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
- a.require(
-   ( f_w >= 0 ) && ( f_w <= 25 ) && ( f_m >= f_n ) &&  // pilots < 2^24
-     ( f_free.size() <= f_m ) &&
-     ( f_P.size() * 64 >= ( f_dense + f_sparse ) * std::size_t( f_w ) ) ,
-   "the pilots of a MinimalPerfectHash" );
+ a.require( ( f_w >= 0 ) && ( f_w <= 24 ) &&  // pilots < 2^24
+	      ( f_m >= f_n ) && ( f_dense >= 1 ) && ( f_sparse >= 1 ) ,
+	    "the sizes of a MinimalPerfectHash" );
+ a.requireSize( f_free.size() , persistCount( f_m - f_n ) ,
+		"the free places of a MinimalPerfectHash" );
+ // ( f_dense + f_sparse ) f_w bits in floor( . / 64 ) + 2 words
+ const auto nb = persistCount( f_dense , 1 , 1 , f_sparse );
+ const auto wb = nb ? persistCount( *nb , std::uint64_t( f_w ) ) : nb;
+ a.requireSize( f_P.size() ,
+		wb ? persistCount( *wb / 64 , 1 , 1 , 2 ) : wb ,
+		"the pilots of a MinimalPerfectHash" );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class T , class H >
+bool MinimalPerfectHash< T , H >::persistAudit( void ) const
+{
+ return( std::all_of( f_free.begin() , f_free.end() ,
+		      [ & ]( std::uint32_t f ) { return( f < f_n ); } ) );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -76,6 +76,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <array>
@@ -228,6 +229,14 @@ class RRRBitVector
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// class of each block at most its bits, its offset below
+ /// \f$ \binom{\mathit{len}}{c} \f$, and the counts and the places of
+ /// the superblocks the sums of the classes and of the offsets before
+ /// them, in \f$ O( n / 63 ) \f$ time, the audit of a file not trusted
+ /// [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

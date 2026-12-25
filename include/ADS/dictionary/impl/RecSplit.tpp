@@ -105,6 +105,23 @@ inline std::size_t detail::RecSplitSequence::sizeInBits( void ) const
  return( 64 * ( f_low.size() + f_high.size() + f_inv.size() ) );
  }
 
+inline bool detail::RecSplitSequence::valid( std::size_t n ) const
+{
+ if( n == 0 )
+  return( f_high.empty() );
+ std::size_t c = 0 , p = 0;  // the 1s seen, the place of the last
+ for( std::size_t w = 0 ; w < f_high.size() ; ++w )
+  for( std::uint64_t b = f_high[ w ] ; b != 0 ; b &= b - 1 ) {
+   if( c == n )
+    return( false );
+   p = 64 * w + std::size_t( std::countr_zero( b ) );
+   if( ( ( c & 63 ) == 0 ) && ( f_inv[ c >> 6 ] != p ) )
+    return( false );
+   ++c;
+   }
+ return( ( c == n ) && ( f_high.size() == ( p + 2 ) / 64 + 2 ) );
+ }
+
 namespace detail
 {
 
@@ -265,6 +282,19 @@ std::uint64_t RecSplit< T , L , H >::window( std::uint64_t at ) const
  const std::size_t i = std::size_t( at >> 6 );
  const unsigned s = unsigned( at & 63 );
  return( ( f_code[ i ] >> s ) | ( ( f_code[ i + 1 ] << 1 ) << ( 63 - s ) ) );
+ }
+
+template< class T , unsigned L , class H >
+std::size_t RecSplit< T , L , H >::ones( std::uint64_t a ,
+				       std::uint64_t b ) const
+{
+ std::size_t c = 0;
+ for( ; b - a >= 64 ; a += 64 )
+  c += std::size_t( std::popcount( window( a ) ) );
+ if( a < b )
+  c += std::size_t( std::popcount(
+    window( a ) & ( ( std::uint64_t( 1 ) << ( b - a ) ) - 1 ) ) );
+ return( c );
  }
 
 template< class T , unsigned L , class H >
@@ -462,9 +492,9 @@ std::size_t RecSplit< T , L , H >::operator()( const T & k ) const
  if( m <= 1 )
   return( out );
  const auto & t = *f_t;
- std::uint64_t fp = std::uint64_t( std::int64_t( f_place.access( b ) ) +
-				   std::int64_t( b ) * f_dp ) +
-		    ( ( s0 * f_beta ) >> 16 );
+ std::uint64_t fp = f_place.access( b ) +
+		    std::uint64_t( b ) * std::uint64_t( f_dp ) +
+		    ( ( s0 * f_beta ) >> 16 );  // modulo 2^64
  std::uint64_t up = fp + t.low[ m ];
  for( unsigned d = 0 ; ; ++d ) {
   // the seed of the node: its low part, then its unary part
@@ -556,6 +586,56 @@ inline void RecSplit< T , L , H >::persist( A & a )
   a( f_h );
  if constexpr( A::loading )
   f_t = &tables();  // those of L
+ a.require( ( f_n < ( std::uint64_t( 1 ) << 32 ) ) && ( f_nb <= f_n ) &&
+	      ( ( f_nb == 0 ) == ( f_n == 0 ) ) ,
+	    "the buckets of a RecSplit" );
+ const auto dk = persistCount( f_nb , f_dk );  // f_dk the least bucket
+ a.require( dk && ( *dk <= f_n ) , "the buckets of a RecSplit" );
+ const std::uint64_t items = f_nb == 0 ? 0 : f_nb + 1;
+ f_keys.requireItems( a , items );
+ f_place.requireItems( a , items );
+ a.require( f_n == 0 ? f_code.empty() : f_code.size() >= 3 ,
+	    "the codes of a RecSplit" );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class T , unsigned L , class H >
+bool RecSplit< T , L , H >::persistAudit( void ) const
+{
+ if( f_n == 0 )
+  return( true );
+ if( ! ( f_keys.valid( f_nb + 1 ) && f_place.valid( f_nb + 1 ) ) )
+  return( false );
+ // the keys before the bucket j and the place of its codes, as found by
+ // operator(), modulo 2^64
+ auto keys = [ & ]( std::size_t j ) {
+  return( f_keys.access( j ) + j * f_dk );
+  };
+ auto place = [ & ]( std::size_t j , std::uint64_t k ) {
+  return( f_place.access( j ) + std::uint64_t( j ) * std::uint64_t( f_dp ) +
+	  ( ( k * f_beta ) >> 16 ) );
+  };
+ const auto & t = *f_t;
+ if( ( keys( 0 ) != 0 ) || ( keys( f_nb ) != f_n ) )
+  return( false );
+ for( std::size_t j = 0 ; j < f_nb ; ++j ) {  // the sizes before the codes
+  const std::uint64_t k0 = keys( j ) , k1 = keys( j + 1 );
+  if( ( k1 < k0 ) || ( k1 - k0 >= kMaxBucket ) )
+   return( false );
+  const std::uint64_t p0 = place( j , k0 ) , p1 = place( j + 1 , k1 );
+  if( ( p1 < p0 ) || ( p1 - p0 < t.low[ k1 - k0 ] ) )
+   return( false );
+  }
+ if( f_code.size() != place( f_nb , f_n ) / 64 + 3 )
+  return( false );
+ for( std::size_t j = 0 ; j < f_nb ; ++j ) {  // the 1s of the unary parts
+  const std::uint64_t k0 = keys( j ) , m = keys( j + 1 ) - k0;
+  if( ones( place( j , k0 ) + t.low[ m ] , place( j + 1 , k0 + m ) ) !=
+      t.nodes[ m ] )
+   return( false );
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

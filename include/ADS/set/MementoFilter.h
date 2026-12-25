@@ -288,6 +288,12 @@ class MementoFilter
  template< class A >
  void persist( A & a );
 
+ /// whether the table meets the invariants that the queries need [see
+ /// `QuotientTable::consistent()`] and each box lies in its run, in
+ /// \f$ O( m ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  /// a box read from its first slot: the fingerprint, the smallest and the

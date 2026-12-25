@@ -88,6 +88,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/succinct/BitVector.h"
 
@@ -290,6 +291,12 @@ class CompactRankSelect
  template< class A >
  void persist( A & a );
 
+ /// whether the items meet the invariants that the queries need, the
+ /// entries and the samples against a scan of the bits [see
+ /// `consistent()`], in \f$ O( n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  static constexpr std::size_t kSuper = 4096;   ///< the bits of a superblock
@@ -364,7 +371,9 @@ class CompactRankSelect
  /// the place of the k-th bit b
  [[nodiscard]] std::size_t select( std::size_t k , bool b ) const;
 
- /// the directory agrees with a scan of the bits
+ /// the directory agrees with a scan of the bits: each entry and each top
+ /// count as the pass of the directory makes them, each sample at the
+ /// superblock of its bit, and the rank of every place
  [[nodiscard]] bool consistent( void ) const;
 
  BitVector f_b;

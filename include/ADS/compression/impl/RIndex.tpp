@@ -184,13 +184,92 @@ inline void RIndex::persist( A & a )
 {
  a( f_n , f_w , f_start , f_head , f_F , f_R , f_C , f_end , f_key , f_phi ,
     f_wr );
- a.require( ( f_w >= 1 ) && ( f_w <= 64 ) && ( f_wr >= 1 ) && ( f_wr <= 64 ) &&
-	      ( f_start.size() == f_head.size() ) ,
+ // the n + 1 rows in r >= 1 runs, the widths those of the construction
+ const std::optional< std::uint64_t > rows = persistCount( f_n , 1 , 1 , 1 );
+ const std::size_t r = f_start.size();
+ a.require( rows.has_value() && ( r >= 1 ) &&
+	      ( f_w == std::max( 1 , int( std::bit_width( *rows ) ) ) ) &&
+	      ( f_wr == std::max( 1 , int( std::bit_width( r ) ) ) ) ,
 	    "the sizes of an RIndex" );
+ a.require( ( f_start.universe() == *rows ) &&
+	      ( f_key.universe() == *rows ) &&
+	      ( f_F.universe() == persistCount( f_n , 1 , 1 , 2 ) ) ,
+	    "the universes of an RIndex" );
+ a.requireSize( f_head.size() , persistCount( r ) ,
+		"the heads of the runs of an RIndex" );
+ a.requireSize( f_F.size() , persistCount( r , 1 , 1 , 1 ) ,
+		"the starts in F of an RIndex" );
+ a.requireSize( f_end.size() , persistCount( r , std::uint64_t( f_w ) ) ,
+		"the samples of an RIndex" );
+ a.requireSize( f_key.size() , persistCount( r - 1 ) ,
+		"the keys of phi of an RIndex" );
+ a.requireSize( f_phi.size() , persistCount( r - 1 , std::uint64_t( f_wr ) ) ,
+		"the runs of phi of an RIndex" );
+ // the counts of the runs and of the symbols below each symbol, one $
+ a.require( ( f_R.front() == 0 ) && ( f_R.back() == r ) &&
+	      std::is_sorted( f_R.begin() , f_R.end() ) &&
+	      ( f_C.front() == 0 ) && ( f_C[ 1 ] == 1 ) &&
+	      ( f_C.back() == *rows ) &&
+	      std::is_sorted( f_C.begin() , f_C.end() ) ,
+	    "the counts of an RIndex" );
 #if ADS_CONTRACTS >= 3
  if constexpr( A::loading )
   f_text.clear();  // no audit of the text
 #endif
+ }
+
+/*--------------------------------------------------------------------------*/
+
+inline bool RIndex::persistAudit( void ) const
+{
+ const std::size_t r = runs() , rows = f_n + 1;
+ if( ( ! ADS::persistAudit( f_start ) ) || ( ! ADS::persistAudit( f_head ) ) ||
+     ( ! ADS::persistAudit( f_F ) ) || ( ! ADS::persistAudit( f_key ) ) ||
+     ( f_start.access( 0 ) != 0 ) || ( f_F.access( r ) != rows ) )
+  return( false );
+ for( std::uint32_t c = 0 ; c <= 256 ; ++c )  // the runs of each symbol
+  if( f_head.rank( c , r ) != f_R[ c + 1 ] - f_R[ c ] )
+   return( false );
+ // each run, the k-th of its head c, as long as its stretch of F, the
+ // first of c at C[ c ] and the last ending at C[ c + 1 ]: L has the
+ // counts of C, and the rank of the queries is that of L
+ for( std::size_t j = 0 ; j < r ; ++j ) {
+  const std::uint32_t c = f_head.access( j );
+  if( c > 256 )
+   return( false );
+  const std::size_t k = f_head.rank( c , j ) , q = f_R[ c ] + k ,
+    b = std::size_t( f_start.access( j ) ) ,
+    e = j + 1 < r ? std::size_t( f_start.access( j + 1 ) ) : rows ,
+    s = std::size_t( f_F.access( q ) ) ,
+    t = q + 1 < f_R[ c + 1 ] ? std::size_t( f_F.access( q + 1 ) )
+			     : f_C[ c + 1 ];
+  if( ( b >= e ) || ( ( k == 0 ) && ( s != f_C[ c ] ) ) || ( s > t ) ||
+      ( t - s != e - b ) )
+   return( false );
+  }
+ // the text read backwards by LF from the row of the suffix $, a cycle
+ // through all the rows since $ is met only after n steps: the sample at
+ // the end of each run and the key and phi at the start of each run but
+ // the first are those of the suffix array
+ std::size_t i = 0;
+ for( std::size_t p = f_n ; ; --p ) {  // the row i of the suffix p
+  const std::size_t j = f_start.nextGEQ( i + 1 ) - 1;  // the run of i
+  const std::uint32_t c = f_head.access( j );
+  const std::size_t b = std::size_t( f_start.access( j ) ) ,
+    e = j + 1 < r ? std::size_t( f_start.access( j + 1 ) ) : rows;
+  if( ( ( c == 0 ) != ( p == 0 ) ) ||
+      ( ( i + 1 == e ) && ( get( f_end , f_w , j ) != p ) ) )
+   return( false );
+  if( ( i == b ) && ( j > 0 ) ) {
+   const std::size_t k = f_key.nextGEQ( p );
+   if( ( k + 1 >= r ) || ( std::size_t( f_key.access( k ) ) != p ) ||
+       ( get( f_phi , f_wr , k ) != j ) )
+    return( false );
+   }
+  if( p == 0 )
+   return( true );
+  i = f_C[ c ] + rank( c , i );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

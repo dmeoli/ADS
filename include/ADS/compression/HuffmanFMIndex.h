@@ -78,6 +78,7 @@
 #include "ADS/Contract.h"
 #include "ADS/compression/BurrowsWheeler.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
 
@@ -241,6 +242,13 @@ class HuffmanFMIndex
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the index is that of a text: \f$ L \f$ has the counts of
+ /// \f$ C \f$, and the text read backwards by \f$ \mathrm{LF} \f$ meets
+ /// \f$ \$ \f$ after \f$ n \f$ steps with the samples of its suffix
+ /// array, in \f$ O( n \log \sigma ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

@@ -343,8 +343,26 @@ inline void VectorQuotientFilter< T , F , H >::persist( A & a )
  a( f_B , f_R , f_n );
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
- a.require( ( f_B.size() >= 1 ) && ( f_R == kBuckets * f_B.size() ) ,
+ a.require( ( f_B.size() >= 1 ) && ( f_R % kBuckets == 0 ) ,
 	    "the blocks of a VectorQuotientFilter" );
+ a.requireSize( f_B.size() , persistCount( f_R , 1 , kBuckets ) ,
+		"the blocks of a VectorQuotientFilter" );
+ }
+
+template< class T , class F , class H >
+bool VectorQuotientFilter< T , F , H >::persistAudit( void ) const
+{
+ // c ends of buckets among the bits of each block, and above the last of
+ // them only free slots, so that the slots in use are those below it
+ for( const Block & B : f_B ) {
+  const Meta M = meta( B );
+  if( unsigned( std::popcount( M.w[ 0 ] ) + std::popcount( M.w[ 1 ] ) ) <
+      kBuckets )
+   return( false );
+  if( select( M , kBuckets - 1 ) - ( kBuckets - 1 ) != used( M ) )
+   return( false );
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

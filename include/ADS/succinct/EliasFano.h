@@ -99,6 +99,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Wide.h"
 #include "ADS/combinatorial/Bitwise.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/RankSelect.h"
 
@@ -414,6 +415,12 @@ class BasicEliasFano
  template< class A >
   requires std::same_as< U , std::uint64_t >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// items sorted and below the universe, with the audit of \f$ H \f$, in
+ /// \f$ O( n ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

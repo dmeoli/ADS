@@ -127,6 +127,7 @@
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/dictionary/RandomHashing.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/memory/Prefetch.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/sort/RadixSort.h"
@@ -315,6 +316,11 @@ class PtrHash
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the slots remapped go below \f$ n \f$, in \f$ O( n ) \f$
+ /// time, the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

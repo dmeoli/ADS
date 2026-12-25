@@ -243,7 +243,102 @@ template< class A >
 inline void BVGraph::persist( A & a )
 {
  a( f_n , f_m , f_lmin , f_bits , f_start );
- a.require( f_start.size() == f_n + 1 , "the lists of a BVGraph" );
+ // the place of each list and the end, and the least length of an
+ // interval of the constructor
+ a.requireSize( f_start.size() , persistCount( f_n , 1 , 1 , 1 ) ,
+		"the lists of a BVGraph" );
+ a.require( f_lmin >= 2 , "the intervals of a BVGraph" );
+ }
+
+inline bool BVGraph::persistAudit( void ) const
+{
+ if( ! ( ADS::persistAudit( f_bits ) && ADS::persistAudit( f_start ) ) )
+  return( false );
+ // the node x + y, if it is in [ 0 , n ), in v
+ auto node = [ & ]( std::size_t x , std::int64_t y , std::uint64_t & v ) {
+  if( y < 0 ) {
+   if( std::uint64_t( -y ) > x )
+    return( false );
+   v = x - std::uint64_t( -y );
+   }
+  else {
+   if( std::uint64_t( y ) >= f_n - x )
+    return( false );
+   v = x + std::uint64_t( y );
+   }
+  return( true );
+  };
+ try {  // a code past the bits is malformed
+  std::uint64_t m = 0;
+  for( std::size_t x = 0 ; x < f_n ; ++x ) {
+   if( f_start[ x ] > f_bits.size() )
+    return( false );
+   BitReader rd( f_bits , std::size_t( f_start[ x ] ) );
+   const std::uint64_t d = decodeGamma( rd ) - 1;
+   if( d > f_n )
+    return( false );
+   m += d;
+   if( d == 0 )
+    continue;
+   std::uint64_t c = 0;  // the successors read
+   const std::uint64_t r = decodeGamma( rd ) - 1;
+   if( r > x )
+    return( false );
+   if( r > 0 ) {  // the copy blocks, within the list of x - r
+    BitReader rt( f_bits , std::size_t( f_start[ x - r ] ) );
+    const std::uint64_t t = decodeGamma( rt ) - 1;
+    const std::uint64_t nb = decodeGamma( rd ) - 1;
+    bool bit = rd.readBit();
+    std::uint64_t p = 0;
+    for( std::uint64_t b = 0 ; b <= nb ; ++b , bit = ! bit ) {
+     const std::uint64_t len = b < nb ? decodeGamma( rd ) : t - p;
+     if( len > t - p )
+      return( false );
+     p += len;
+     c += bit ? len : 0;
+     }
+    if( c > d )
+     return( false );
+    }
+   const std::uint64_t ni = decodeGamma( rd ) - 1;
+   std::uint64_t right = 0 , left = 0;
+   for( std::uint64_t i = 0 ; i < ni ; ++i ) {  // the intervals
+    const std::uint64_t g = decodeGamma( rd ) - 1;
+    if( i == 0 ) {
+     if( ! node( x , naturalToSigned( g ) , left ) )
+      return( false );
+     }
+    else {
+     if( ( right + 2 >= f_n ) || ( g >= f_n - right - 2 ) )
+      return( false );
+     left = right + 2 + g;
+     }
+    const std::uint64_t e = decodeGamma( rd ) - 1;
+    if( ( f_lmin > f_n - left ) || ( e > f_n - left - f_lmin ) ||
+	( e + f_lmin > d - c ) )
+     return( false );
+    c += e + f_lmin;
+    right = left + e + f_lmin - 1;
+    }
+   std::uint64_t v = 0;
+   for( std::uint64_t i = 0 , k = d - c ; i < k ; ++i ) {  // the residuals
+    const std::uint64_t g = decodeDelta( rd ) - 1;
+    if( i == 0 ) {
+     if( ! node( x , naturalToSigned( g ) , v ) )
+      return( false );
+     }
+    else {
+     if( ( v + 1 >= f_n ) || ( g >= f_n - v - 1 ) )
+      return( false );
+     v += g + 1;
+     }
+    }
+   }
+  return( m == f_m );
+  }
+ catch( const malformed_input & ) {
+  return( false );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

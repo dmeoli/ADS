@@ -169,7 +169,39 @@ template< class A >
 inline void K2Tree::persist( A & a )
 {
  a( f_n , f_k , f_side , f_m , f_t , f_l );
- a.require( ( f_k >= 2 ) && ( f_side >= 1 ) , "the sizes of a K2Tree" );
+ a.require( ( f_k >= 2 ) && ( f_k < ( std::size_t( 1 ) << 32 ) ) &&
+	      ( f_side >= 1 ) , "the sizes of a K2Tree" );
+ if( f_m == 0 ) {  // no query reads the levels
+  a.require( ( f_t.size() == 0 ) && ( f_l.size() == 0 ) ,
+	     "the levels of a K2Tree" );
+  return;
+  }
+ // N = k^h >= max( k , n ), each step down dividing by k
+ std::size_t h = 0 , s = f_side;
+ for( ; s % f_k == 0 ; s /= f_k )
+  ++h;
+ a.require( ( s == 1 ) && ( h >= 1 ) && ( f_side >= f_n ) ,
+	    "the sizes of a K2Tree" );
+ // the levels of T, k^2 marks a node, each 1 of a level a node of the next,
+ // and those of the last level the nodes of L: h rank1() in all, so that
+ // the children of a 1 always lie in T followed by L
+ const std::size_t k2 = f_k * f_k;
+ std::size_t at = 0;
+ std::optional< std::uint64_t > len = k2;  // the marks of the level
+ for( std::size_t d = 1 ; d < h ; ++d ) {
+  a.require( len.has_value() && ( *len <= f_t.size() - at ) ,
+	     "the levels of a K2Tree" );
+  const std::size_t e = at + std::size_t( *len );
+  len = persistCount( f_t.rank1( e ) - f_t.rank1( at ) , k2 );
+  at = e;
+  }
+ a.require( at == f_t.size() , "the levels of a K2Tree" );
+ a.requireSize( f_l.size() , len , "the leaves of a K2Tree" );
+ }
+
+inline bool K2Tree::persistAudit( void ) const
+{
+ return( ADS::persistAudit( f_t ) && ( f_l.count() == f_m ) );
  }
 
 /*--------------------------------------------------------------------------*/

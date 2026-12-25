@@ -375,6 +375,56 @@ inline void HuffmanWaveletTree< RS >::persist( A & a )
 			    in( v.child[ 1 ] ) );
 		   } ) ,
    "the nodes of a HuffmanWaveletTree" );
+ // a root for the items, whose bits are the first f_n
+ a.require( ( f_node.empty() == ( f_n == 0 ) ) &&
+	      ( ! f_node.empty() || f_len.empty() ) && ( f_n <= f_B.size() ) ,
+	    "the nodes of a HuffmanWaveletTree" );
+ }
+
+template< class RS >
+bool HuffmanWaveletTree< RS >::persistAudit( void ) const
+{
+ if( ! ADS::persistAudit( f_B ) )
+  return( false );
+ const std::size_t V = f_node.size();
+ constexpr std::uint64_t none = ~std::uint64_t( 0 );
+ std::vector< std::uint64_t > cnt( V , none );  // the items of each node
+ if( V > 0 )
+  cnt[ 0 ] = f_n;
+ for( std::size_t v = 0 ; v < V ; ++v ) {
+  const Node & x = f_node[ v ];
+  if( ( cnt[ v ] == none ) || ( cnt[ v ] > f_B.size() - x.off ) ||
+      ( x.ones != f_B.rank1( std::size_t( x.off ) ) ) )
+   return( false );
+  const std::uint64_t o1 =
+    f_B.rank1( std::size_t( x.off + cnt[ v ] ) ) - x.ones;
+  const std::uint64_t c[ 2 ] = { cnt[ v ] - o1 , o1 };
+  for( const bool b : { false , true } ) {
+   const std::int32_t ch = x.child[ b ];
+   if( ch == 0 ) {  // no child, so no item that way
+    if( c[ b ] != 0 )
+     return( false );
+    }
+   else
+    if( ch > 0 ) {
+     if( ( std::size_t( ch ) <= v ) || ( cnt[ std::size_t( ch ) ] != none ) )
+      return( false );
+     cnt[ std::size_t( ch ) ] = c[ b ];
+     }
+   }
+  }
+ for( std::size_t c = 0 ; c < f_len.size() ; ++c ) {  // the code, a path
+  if( ( f_len[ c ] > 0 ) && ( V == 0 ) )
+   return( false );
+  std::size_t v = 0;
+  for( int d = 0 ; d < f_len[ c ] ; ++d ) {
+   const std::int32_t ch = f_node[ v ].child[ bit( std::uint32_t( c ) , d ) ];
+   if( d + 1 == f_len[ c ] ? ch != -1 - std::int64_t( c ) : ch <= 0 )
+    return( false );
+   v = std::size_t( std::max( ch , 0 ) );
+   }
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

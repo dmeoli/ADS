@@ -318,6 +318,51 @@ inline std::size_t CompactRankSelect::directoryBits( void ) const
 
 inline bool CompactRankSelect::consistent( void ) const
 {
+ // each entry, and each count of a top region, as the pass of the
+ // directory makes them, the words past those of the vector read as 0s
+ const std::size_t n = f_b.size() , ns = n / kSuper + 1;
+ constexpr std::size_t kTopSupers = std::size_t(
+   std::min< std::uint64_t >( ( std::uint64_t( 1 ) << kTop ) / kSuper ,
+			      std::numeric_limits< std::size_t >::max() ) );
+ constexpr std::size_t kW = kSuper / 64;  // the words of a superblock
+ const auto & W = f_b.words();
+ const std::size_t nw = W.size();
+ std::uint64_t c = 0;
+ for( std::size_t s = 0 ; s <= ns ; ++s ) {
+  if( ( s % kTopSupers == 0 ) && ( f_top[ s / kTopSupers ] != c ) )
+   return( false );
+  const std::uint64_t top = f_top[ s / kTopSupers ];
+  std::uint64_t v[ 9 ];  // the 1s before each block
+  v[ 0 ] = 0;
+  for( std::size_t k = 0 ; k < 8 ; ++k ) {
+   std::uint64_t in = 0;
+   for( std::size_t j = 0 ; j < 8 ; ++j )
+    if( const std::size_t i = kW * s + 8 * k + j ; i < nw )
+     in += std::uint64_t( std::popcount( W[ i ] ) );
+   v[ k + 1 ] = v[ k ] + in;
+   }
+  const Entry e = entry( v , c - top );
+  if( ( e.lo != f_e[ s ].lo ) || ( e.hi != f_e[ s ].hi ) )
+   return( false );
+  c += v[ 8 ];
+  }
+ if( c != f_ones )
+  return( false );
+ // each sample at the last superblock, before the one of the size, with
+ // fewer bits b before it than its rank: 1 , 1 + kSample , ... , and the
+ // last bit b for the one that closes them
+ for( const bool b : { false , true } ) {
+  const auto & S = f_s[ b ];
+  const std::size_t total = b ? f_ones : zeros();
+  std::size_t s = 0;
+  for( std::size_t j = 0 ; j < S.size() ; ++j ) {
+   const std::size_t k = j + 1 < S.size() ? 1 + j * kSample : total;
+   while( ( s + 1 < ns ) && ( before( s + 1 , b ) < k ) )
+    ++s;
+   if( S[ j ] != s )
+    return( false );
+   }
+  }
  return( detail::rankConsistent( *this ) );
  }
 
@@ -327,14 +372,30 @@ template< class A >
 inline void CompactRankSelect::persist( A & a )
 {
  a( f_b , f_e , f_top , f_s , f_ones );
- const std::size_t n = f_b.size() , ns = n / kSuper + 1;
- a.require(
-   ( f_e.size() == ns + 1 ) &&
-     ( f_top.size() ==
-       std::size_t( ( std::uint64_t( ns + 1 ) * kSuper ) >> kTop ) + 1 ) &&
-     ( f_ones <= n ) && ( f_s[ 0 ].size() <= n / kSample + 2 ) &&
-     ( f_s[ 1 ].size() <= n / kSample + 2 ) ,
-   "the directory of a CompactRankSelect" );
+ const std::size_t n = f_b.size();
+ a.require( f_ones <= n , "the directory of a CompactRankSelect" );
+ // an entry for each superblock, the one of the size and one more, and a
+ // count for each top region of their bits
+ a.requireSize( f_e.size() , persistCount( n / kSuper , 1 , 1 , 2 ) ,
+		"the directory of a CompactRankSelect" );
+ const auto bits = persistCount( n / kSuper , kSuper , 1 , 2 * kSuper );
+ a.requireSize( f_top.size() ,
+		bits ? persistCount( *bits >> kTop , 1 , 1 , 1 ) : bits ,
+		"the directory of a CompactRankSelect" );
+ // a sample every kSample bits b, from the first, and one that closes
+ // them, none without bits b
+ for( const bool b : { false , true } ) {
+  const std::size_t total = b ? f_ones : n - f_ones;
+  a.requireSize( f_s[ b ].size() ,
+		 total == 0 ? persistCount( 0 )
+			    : persistCount( total , 1 , kSample , 1 ) ,
+		 "the samples of a CompactRankSelect" );
+  }
+ }
+
+inline bool CompactRankSelect::persistAudit( void ) const
+{
+ return( ADS::persistAudit( f_b ) && consistent() );
  }
 
 /*--------------------------------------------------------------------------*/

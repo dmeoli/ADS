@@ -60,6 +60,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/EliasFano.h"
 
 #include <algorithm>
@@ -149,6 +150,13 @@ class EliasFanoGraph
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// starts from 0 to the edges, not decreasing, and each edge \f$ u n + v
+ /// \f$ in the list of \f$ u \f$ with \f$ v < n \f$, in \f$ O( n + m )
+ /// \f$ time, the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
