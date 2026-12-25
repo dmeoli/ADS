@@ -483,6 +483,60 @@ ADS_TEST( "edit-distance" )
  CHECK( approximateMatches( "" , "abc" , 5 ).empty() );
  }
 
+// levenshtein() against editDistance() across the limit of its diagonal
+// transitions, n - m against n / 48 + 128 after the common prefix and
+// suffix are stripped (from 3 below to 3 above): m of 0, 1, 63, 64, 65,
+// 129, 300 and 600 bytes (the last of 10 blocks, the bands on the vectors
+// with Highway), over 2, 4, 26 and 256 bytes, unrelated strings and b
+// from a by n - m insertions and a few more edits; the bound k around the
+// distance and around the limit
+ADS_TEST( "edit-distance-threshold" )
+{
+ std::mt19937_64 g( 17 );
+ auto check = [ & ]( const std::string & a , const std::string & b ) {
+  const std::size_t d = std::size_t( editDistance( a , b ) ) ,
+		    n = std::max( a.size() , b.size() );
+  CHECK( levenshtein( a , b ) == d );
+  CHECK( levenshtein( b , a ) == d );
+  for( std::size_t k : { std::size_t( 0 ) , d / 2 , d - ( d > 0 ) , d ,
+			 d + 1 , 2 * d , n / 48 + 127 , n / 48 + 128 ,
+			 n / 48 + 129 } )
+   CHECK( levenshtein( a , b , k ) == std::min( d , k + 1 ) );
+  };
+ CHECK( levenshtein( "" , "" ) == 0 );
+ for( const std::size_t m : { 0 , 1 , 63 , 64 , 65 , 129 , 300 , 600 } )
+  for( const unsigned sigma : { 2u , 4u , 26u , 256u } ) {
+   const unsigned base = sigma == 256 ? 0 : 'a';
+   // the lengths n of b, with its first and last bytes apart from those
+   // of a, so that nothing is stripped, near the limit
+   for( std::size_t n = m ; n < m + 400 ; ++n ) {
+    const long gap = long( n - m ) - long( n / 48 + 128 );
+    if( ( gap < -3 ) || ( gap > 3 ) || ( n < 2 ) )
+     continue;
+    for( int r = 0 ; r < 2 ; ++r ) {
+     std::string a = randomString( g , m , sigma , base ) , b;
+     if( r == 0 )
+      b = randomString( g , n , sigma , base );
+     else {  // n - m insertions, then a few substitutions
+      b = a;
+      while( b.size() < n )
+       b.insert( b.begin() + std::ptrdiff_t( g() % ( b.size() + 1 ) ) ,
+		 char( base + g() % sigma ) );
+      for( int e = 0 ; e < 3 && ! b.empty() ; ++e )
+       b[ g() % b.size() ] = char( base + g() % sigma );
+      }
+     if( m >= 2 ) {
+      a.front() = 'X';
+      a.back() = 'Y';
+      }
+     b.front() = 'Z';
+     b.back() = 'W';
+     check( a , b );
+     }
+    }
+   }
+ }
+
 // the matchers of the textbooks against naiveMatching() (and their
 // audits): Boyer-Moore, Horspool, Shift-Or, the Z-function and Two-Way, on
 // the empty pattern and text, a pattern longer than the text, patterns of
