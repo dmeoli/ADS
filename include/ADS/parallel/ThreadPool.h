@@ -106,7 +106,13 @@
  * threads; a call that returns earlier may leave its worker to claim another
  * call after it. A run is the only one of the pool for its time; while it
  * lasts the workers that are not among its \f$ p - 1 \f$ keep running the
- * tasks, the nested jobs of the calls among them.
+ * tasks, the nested jobs of the calls among them. The mark of the caller
+ * belongs to the frame of the call (since 0.2.0): a task that a thread
+ * steals while it waits inside a call, the caller of a run included, runs
+ * with `isRunCaller()` false, and the mark is back when it returns, while
+ * the stack of the pools and the marks of the runtimes that do not nest
+ * [see `detail::InsideCall` in `Executor.h`] are kept, since the thread
+ * still holds what they describe.
  *
  * With work \f$ W \f$ and depth \f$ D \f$, the work stealing runs in
  * expected time \f$ W / p + O( D ) \f$ (Blumofe and Leiserson), and a job of
@@ -401,7 +407,8 @@ class ThreadPool
  /// a task for the thread s: from its deque, or stolen from another
  Task * find( std::size_t s );
 
- /// steals a task for the thread s and runs it; false if none was found
+ /// steals a task for the thread s and runs it with the mark of the caller
+ /// of a run cleared [see `isRunCaller()`]; false if none was found
  bool help( std::size_t s );
 
  /// the refusal of a run whose caller, inside a call of another pool,

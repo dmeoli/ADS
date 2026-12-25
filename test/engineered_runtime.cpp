@@ -9,8 +9,9 @@
  * no worker, one worker, an exception; on oneTBB, more calls than its
  * threads and two runs at once; the witness of the calls that do not
  * begin, at the level 3; the order of the locks of the pool, with calls of
- * a pool nested below those of another and crossed between two threads),
- * the families of channels (one
+ * a pool nested below those of another and crossed between two threads;
+ * a task stolen by a caller that waits, in a frame of its own), the
+ * families of channels (one
  * worker sending to itself, empty batches, a mesh of capacity 2 that takes
  * part of a batch, the order of the messages of each pair of workers, the
  * counts of random traffic), the farm with feedback (no task, a tree of
@@ -427,6 +428,91 @@ ADS_TEST( "pool-lock-order" )
   a.run( 2 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
   b.bulk( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
   CHECK( calls.load() == 26 );
+  } );
+ }
+
+// a task stolen by a thread that waits inside a call runs in a frame of its
+// own: on a pool of 3, the call 0 of a run of 2, marked inside a call of a
+// runtime that does not nest, waits in invoke() for a call that opens a
+// bulk() of 64 calls, which wait until one of them runs on the caller; the
+// caller steals them and sees isRunCaller() false and the mark of the
+// runtime kept, and isRunCaller() true again after the invoke(); in a
+// stolen call a bulk() of the pool runs its calls, a bulk() of a pool whose
+// slot of the caller is taken runs them on the caller, a run() of the pool
+// is refused
+ADS_TEST( "stolen-task-frame" )
+{
+ within( 60 , [] {
+  struct Tag;
+  using Inside = detail::InsideCall< Tag >;
+  ThreadPool a( 3 ) , b( 2 );
+  const auto me = std::this_thread::get_id();
+  std::atomic< bool > started{ false } , stolen{ false } , first{ true };
+  std::atomic< bool > held{ false } , release{ false };
+  std::atomic< int > caller{ 0 } , inside{ 0 } , mine{ 0 } , calls{ 0 };
+  std::atomic< int > onMe{ 0 } , refused{ 0 };
+  bool before = false , after = false;
+  auto none = [] { };
+  std::thread h( [ & ] {  // holds the slot of the caller of b
+   b.invoke( [ & ] {
+    held.store( true );
+    while( ! release.load() )
+     std::this_thread::yield();
+    } , none );
+   } );
+  while( ! held.load() )
+   std::this_thread::yield();
+  auto nested = [ & ] {
+   a.bulk( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+   b.bulk( 4 , [ & ]( std::size_t ) {
+    if( std::this_thread::get_id() == me )
+     onMe.fetch_add( 1 );
+    } );
+   try {
+    a.run( 2 , []( std::size_t ) { } );
+    }
+   catch( const contract_violation & ) {
+    refused.fetch_add( 1 );
+    }
+   };
+  auto spawn = [ & ] {
+   started.store( true );
+   a.bulk( 64 , [ & ]( std::size_t ) {
+    if( std::this_thread::get_id() != me ) {
+     while( ! stolen.load() )
+      std::this_thread::yield();
+     return;
+     }
+    mine.fetch_add( 1 );
+    if( isRunCaller() )
+     caller.fetch_add( 1 );
+    if( Inside::active() )
+     inside.fetch_add( 1 );
+    if( first.exchange( false ) )
+     nested();
+    stolen.store( true );
+    } );
+   };
+  a.run( 2 , [ & ]( std::size_t i ) {
+   if( i != 0 )
+    return;
+   Inside mark;
+   before = isRunCaller();
+   a.invoke( [ & ] {
+    while( ! started.load() )  // the call below taken by a worker
+     std::this_thread::yield();
+    } , spawn );
+   after = isRunCaller();
+   } );
+  release.store( true );
+  h.join();
+  CHECK( before && after && ! isRunCaller() );
+  CHECK( mine.load() > 0 );
+  CHECK( caller.load() == 0 );
+  CHECK( inside.load() == mine.load() );
+  CHECK( ( calls.load() == 4 ) && ( onMe.load() == 4 ) );
+  CHECK( refused.load() == 1 );
+  CHECK( ! Inside::active() );
   } );
  }
 

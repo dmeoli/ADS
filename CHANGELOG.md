@@ -2125,7 +2125,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   while it waited, is thus refused when that pool has a run open). Section
   25.3 of the manual states the two
   rules of the locks, the test `engineered_runtime.pool-lock-order` checks
-  the four cases under a watchdog
+  the four cases under a watchdog. The mark of the caller of a run belongs
+  to the frame of the call: a task that a thread of `ThreadPool` steals
+  while it waits inside a call, the caller of a run included, runs with
+  `isRunCaller()` false, and the mark is back when it returns, while the
+  stack of the pools and the mark of a runtime that does not nest
+  (`detail::InsideCall`) are kept, since the thread still holds what they
+  describe; before, such a task saw `isRunCaller()` true. Sections 25.3 and
+  25.5 of the manual say so, the test
+  `engineered_runtime.stolen-task-frame` checks it, with a `bulk()` of the
+  pool, a `bulk()` of a pool whose slot is taken and a refused `run()`
+  nested in a stolen task
 - `ThreadPool::run( p , f )` with p > 1 called inside a call of the same
   pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
   returned), which could wait forever for the workers held by the enclosing

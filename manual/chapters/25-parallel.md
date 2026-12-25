@@ -448,7 +448,13 @@ deque in turn. It is not the leapfrogging of [Wagner and Calder
 only from the thief of $g$. If
 the take finds a task other than $g$, the task belongs to an enclosing call
 (cf. [Lemma 25.3](25-parallel.md#lem-25-3)), and it is pushed back for that
-call.
+call. A stolen task runs in a frame of its own (since 0.2.0): the mark of
+the caller of a run, which `isRunCaller()` reads
+([§25.5](25-parallel.md#sec-25-5)), is cleared for it and put back when it
+returns, since the task is not a call of that run; the stack of the pools of the thread is kept, since the thread
+still holds their slots, so that a `bulk()` nested in the task follows the
+rules of the locks above, and so is the mark of a runtime that does not nest
+([§25.4](25-parallel.md#sec-25-4)), since the thread is still held by it.
 
 <span id="alg-25-3"></span>**Algorithm 25.3.** The `invoke()` of
 `ThreadPool` ([Wagner and Calder 1993](Z-bibliography.md#ref-wagner1993)).
@@ -887,7 +893,12 @@ OpenMP is the thread that opens it). It makes none of the calls on
 `FastFlowExecutor` with $p > 1$, where it only waits. Since the calls run on
 distinct threads, the caller holds
 at most one of them; the mark is a variable of the thread, set for the time
-of the run, which a call reads by one load.
+of the run, which a call reads by one load. It describes the frame, not the
+thread (since 0.2.0): a task that the caller steals while it waits, in the
+run or in a call nested in $f( 0 )$, is not a call of the run, and the pool
+clears the mark for it and puts it back after it
+([§25.3](25-parallel.md#sec-25-3)), so that a worker that pins its thread
+in a task of a job of another call does not see itself as the caller.
 
 ## 25.6 Loops, reductions and prefix sums {#sec-25-6}
 

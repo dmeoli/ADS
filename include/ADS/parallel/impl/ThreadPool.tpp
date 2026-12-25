@@ -241,6 +241,10 @@ inline bool ThreadPool::help( std::size_t s )
    continue;
   Task * t;
   if( f_slot[ v ]->deque.steal( t ) ) {
+   // not a call of the run whose caller the thread may be: the mark of
+   // the caller cleared for the task, and put back after it; the stack of
+   // the pools is kept, since the thread still holds their places
+   detail::RunCaller frame( false );
    t->run( t );
    return( true );
    }

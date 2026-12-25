@@ -2014,6 +2014,7 @@ interop_columnar  sdsl-cereal             archivi di cereal fra ADS e sdsl
 engineered_runtime  worker-run           lavoratori insieme, annidati, eccezioni
 engineered_runtime  worker-run-nested    run annidata nel pool, rifiutata
 engineered_runtime  pool-lock-order      i lock del pool, annidamenti A-B-A, incroci
+engineered_runtime  stolen-task-frame    task rubato in attesa, isRunCaller nel suo frame
 engineered_runtime  tbb-run-together     run di oneTBB insieme, oltre i suoi thread
 engineered_runtime  run-witness          testimone delle chiamate di run che non partono
 engineered_runtime  worker-locks         il lock di ogni esecutore, try_lock

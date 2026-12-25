@@ -276,15 +276,21 @@ inline constexpr bool exact_associative_v =
 namespace detail
 {
 
-/// whether the running thread is the caller of a run that has not returned
+/// whether the frame that runs on the thread is in the call of a caller of
+/// a run that has not returned
 inline thread_local bool tl_runCaller = false;
 
-/// marks the running thread as the caller of a run for its scope
+/// sets, for its scope, the mark of the caller of a run: true for the
+/// caller, false for a task that a thread runs while it waits inside a call
+/// (a task stolen by `ThreadPool`, which is not a call of the run whose
+/// caller the thread may be), so that the mark is that of the frame
 class RunCaller
 {
  public:
- /// the mark set, the previous one kept
- RunCaller( void ) : f_old( tl_runCaller ) { tl_runCaller = true; }
+ /// the mark set to `b`, the previous one kept
+ explicit RunCaller( bool b = true ) : f_old( tl_runCaller ) {
+  tl_runCaller = b;
+  }
  /// no copy
  RunCaller( const RunCaller & ) = delete;
  /// no copy
@@ -300,7 +306,10 @@ class RunCaller
 /// executor of the tag \f$ T \f$, so that a call of `bulk()` nested in it
 /// runs inline: for the runtimes whose wait for a job holds the thread
 /// that waits (a `sync_wait` of the senders, a dispatch of Kokkos), where a
-/// nested job would hold all the threads of the runtime
+/// nested job would hold all the threads of the runtime. Unlike the mark of
+/// the caller of a run, it describes the thread and not the frame: a task
+/// that the thread runs while it waits (a task stolen by `ThreadPool`)
+/// keeps it, since the thread is still held by the runtime
 template< class T >
 class InsideCall
 {
@@ -326,10 +335,12 @@ class InsideCall
 
 /// true if the running thread is the thread that called a `run()` of an
 /// executor (or a `feedbackFarm()` [see `Farm.h`]) which has not returned
-/// yet: asked in the call \f$ f( i ) \f$ of a worker, it tells whether that
-/// worker runs on the caller, e.g., \f$ f( 0 ) \f$ on `ThreadPool`,
-/// `OpenMPExecutor`, `TBBExecutor` and `Sequential`,
-/// none on `FastFlowExecutor` with \f$ p > 1 \f$ (see
+/// yet, and the running code is in that call, not in a task that the
+/// thread runs while it waits (a task stolen by `ThreadPool`, which sees
+/// false; since 0.2.0): asked in the call \f$ f( i ) \f$ of a worker, it
+/// tells whether that worker runs on the caller, e.g., \f$ f( 0 ) \f$ on
+/// `ThreadPool`, `OpenMPExecutor`, `TBBExecutor` and `Sequential`, none on
+/// `FastFlowExecutor` with \f$ p > 1 \f$ (see
 /// \ref theory_parallel_workers), so that a worker that pins itself to a
 /// processor can leave the caller as it found it
 [[nodiscard]] inline bool isRunCaller( void )
