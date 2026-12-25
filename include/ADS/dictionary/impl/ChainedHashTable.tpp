@@ -22,10 +22,10 @@ namespace ADS
 /*---------------------------- THE DICTIONARY ------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-ChainedHashTable< K , V , C , H >::ChainedHashTable( std::size_t m ,
-						  bool restructure , H h )
+ChainedHashTable< K , V , C , H , P >::ChainedHashTable( std::size_t m ,
+							 bool restructure , H h )
     : f_T( m ) , f_m0( m ) , f_restructure( restructure ) , f_h( h )
 {
  ADS_PRE( m > 0 );
@@ -33,10 +33,10 @@ ChainedHashTable< K , V , C , H >::ChainedHashTable( std::size_t m ,
   ADS_PRE( is_pow2( m ) );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-ChainedHashTable< K , V , C , H >::ChainedHashTable( std::size_t m , double g ,
-						  double s , H h )
+ChainedHashTable< K , V , C , H , P >::ChainedHashTable( std::size_t m ,
+							 double g , double s , H h )
     : f_T( m ) , f_m0( m ) , f_restructure( true ) , f_grow( g ) ,
       f_shrink( s ) ,
       f_h( h )
@@ -46,10 +46,10 @@ ChainedHashTable< K , V , C , H >::ChainedHashTable( std::size_t m , double g ,
   ADS_PRE( is_pow2( m ) );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 std::optional< V >
-ChainedHashTable< K , V , C , H >::lookup( const K & k ) const
+ChainedHashTable< K , V , C , H , P >::lookup( const K & k ) const
 {
  auto & L = f_T[ place( k ) ];
  auto p = find( L , k );
@@ -66,9 +66,9 @@ ChainedHashTable< K , V , C , H >::lookup( const K & k ) const
  return( v );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-void ChainedHashTable< K , V , C , H >::insert( const K & k , const V & v )
+void ChainedHashTable< K , V , C , H , P >::insert( const K & k , const V & v )
 {
  auto & L = f_T[ place( k ) ];
  auto p = find( L , k );
@@ -87,10 +87,11 @@ void ChainedHashTable< K , V , C , H >::insert( const K & k , const V & v )
  ADS_INVARIANT( consistent( k ) );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-void ChainedHashTable< K , V , C , H >::remove( const K & k )
+void ChainedHashTable< K , V , C , H , P >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  auto & L = f_T[ place( k ) ];
  auto p = find( L , k );
  if( L.finished( p ) || ! ( L.read( p ).first == k ) )
@@ -100,61 +101,61 @@ void ChainedHashTable< K , V , C , H >::remove( const K & k )
  if( f_restructure && ( f_T.size() > f_m0 ) &&
      ( double( f_size ) < f_shrink * double( f_T.size() ) ) )
   rebuild( resized( f_T.size() , false , f_m0 ) );
- ADS_POST( ! present( k ) );
- ADS_INVARIANT( consistent( k ) );
+ ADS_POST( ! present( *k0 ) );
+ ADS_INVARIANT( consistent( *k0 ) );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-bool ChainedHashTable< K , V , C , H >::contains( const K & k ) const
+bool ChainedHashTable< K , V , C , H , P >::contains( const K & k ) const
 {
  auto & L = f_T[ place( k ) ];
  auto p = find( L , k );
  return( ! L.finished( p ) && ( L.read( p ).first == k ) );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-std::size_t ChainedHashTable< K , V , C , H >::size( void ) const
+std::size_t ChainedHashTable< K , V , C , H , P >::size( void ) const
 {
  return( f_size );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-bool ChainedHashTable< K , V , C , H >::empty( void ) const
+bool ChainedHashTable< K , V , C , H , P >::empty( void ) const
 {
  return( f_size == 0 );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-std::size_t ChainedHashTable< K , V , C , H >::capacity( void ) const
+std::size_t ChainedHashTable< K , V , C , H , P >::capacity( void ) const
 {
  return( f_T.size() );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-double ChainedHashTable< K , V , C , H >::load( void ) const
+double ChainedHashTable< K , V , C , H , P >::load( void ) const
 {
  return( double( f_size ) / f_T.size() );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 template< class F >
-void ChainedHashTable< K , V , C , H >::forEach( F && f ) const
+void ChainedHashTable< K , V , C , H , P >::forEach( F && f ) const
 {
  for( const auto & L : f_T )
   for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) )
    f( L.read( p ).first , L.read( p ).second );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-std::vector< K > ChainedHashTable< K , V , C ,
-				   H >::chain( std::size_t i ) const
+std::vector< K >
+ChainedHashTable< K , V , C , H , P >::chain( std::size_t i ) const
 {
  ADS_PRE( i < f_T.size() );
  std::vector< K > out;
@@ -164,23 +165,24 @@ std::vector< K > ChainedHashTable< K , V , C ,
  return( out );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-std::size_t ChainedHashTable< K , V , C , H >::probes( void ) const
+std::size_t ChainedHashTable< K , V , C , H , P >::probes( void ) const
+ requires( ! std::same_as< P , NoCount > )
 {
  return( f_probes );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-std::size_t ChainedHashTable< K , V , C , H >::restructures( void ) const
+std::size_t ChainedHashTable< K , V , C , H , P >::restructures( void ) const
 {
  return( f_rebuilds );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-std::size_t ChainedHashTable< K , V , C , H >::moved( void ) const
+std::size_t ChainedHashTable< K , V , C , H , P >::moved( void ) const
 {
  return( f_moved );
  }
@@ -189,9 +191,9 @@ std::size_t ChainedHashTable< K , V , C , H >::moved( void ) const
 /*------------------------------ THE LISTS ---------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-std::size_t ChainedHashTable< K , V , C , H >::place( const K & k ) const
+std::size_t ChainedHashTable< K , V , C , H , P >::place( const K & k ) const
 {
  if constexpr( PlaceHash< H , K > )
   return( f_h.place( k , f_T.size() ) );
@@ -199,12 +201,13 @@ std::size_t ChainedHashTable< K , V , C , H >::place( const K & k ) const
   return( f_h( k ) % f_T.size() );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-typename ChainedHashTable< K , V , C , H >::Pos
-ChainedHashTable< K , V , C , H >::find( const Bucket & L , const K & k ) const
+typename ChainedHashTable< K , V , C , H , P >::Pos
+ChainedHashTable< K , V , C , H , P >::find( const Bucket & L ,
+					     const K & k ) const
 {
- f_probes = 1;
+ f_probes = 1;  // no operation with NoCount
  auto p = L.head();
  for( ; ! L.finished( p ) ; p = L.next( p ) , ++f_probes ) {
   if( L.read( p ).first == k )
@@ -216,9 +219,9 @@ ChainedHashTable< K , V , C , H >::find( const Bucket & L , const K & k ) const
  return( p );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-bool ChainedHashTable< K , V , C , H >::present( const K & k ) const
+bool ChainedHashTable< K , V , C , H , P >::present( const K & k ) const
 {
  const auto & L = f_T[ place( k ) ];
  for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) )
@@ -227,10 +230,11 @@ bool ChainedHashTable< K , V , C , H >::present( const K & k ) const
  return( false );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-bool ChainedHashTable< K , V , C , H >::listOk( std::size_t i , const K & k ,
-					     std::size_t & n ) const
+bool ChainedHashTable< K , V , C , H , P >::listOk( std::size_t i ,
+						    const K & k ,
+						    std::size_t & n ) const
 {
  const auto & L = f_T[ i ];
  int copies = 0;
@@ -248,9 +252,9 @@ bool ChainedHashTable< K , V , C , H >::listOk( std::size_t i , const K & k ,
  return( copies <= 1 );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-bool ChainedHashTable< K , V , C , H >::consistent( const K & k ) const
+bool ChainedHashTable< K , V , C , H , P >::consistent( const K & k ) const
 {
  std::size_t n = 0;
  if( f_T.size() > 1024 )
@@ -261,9 +265,9 @@ bool ChainedHashTable< K , V , C , H >::consistent( const K & k ) const
  return( n == f_size );
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-void ChainedHashTable< K , V , C , H >::rebuild( std::size_t m )
+void ChainedHashTable< K , V , C , H , P >::rebuild( std::size_t m )
 {
  // copies of the pairs in the new lists, the old ones kept until the end,
  // so that a copy, a hash or an allocation that throws leaves the table
@@ -289,9 +293,9 @@ void ChainedHashTable< K , V , C , H >::rebuild( std::size_t m )
  f_moved += f_size;
  }
 
-template< class K , class V , Chain C , class H >
+template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
-const K * ChainedHashTable< K , V , C , H >::findKey( const K & k ) const
+const K * ChainedHashTable< K , V , C , H , P >::findKey( const K & k ) const
 {
  auto & L = f_T[ place( k ) ];
  auto p = find( L , k );

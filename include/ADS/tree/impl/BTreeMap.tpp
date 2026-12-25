@@ -742,6 +742,7 @@ void ADS_BTM::climb( K s , void * r , Step * path , int d , int edge ,
 ADS_BTM_T
 bool ADS_BTM::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  if( ! f_root )
   return( false );
  Step path[ DEPTH ];
@@ -768,7 +769,7 @@ bool ADS_BTM::remove( const K & k )
   }
  else if( x->n < L / 2 )
   shrink( x , path , f_height - 2 );
- ADS_POST( f_root == nullptr || ! contains( k ) );
+ ADS_POST( f_root == nullptr || ! contains( *k0 ) );
  ADS_INVARIANT( ( f_size > 4096 ) || valid() );
  return( true );
  }

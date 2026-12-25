@@ -1205,7 +1205,17 @@ T.remove( "one" );
 Each scan of a list counts the cells it examines, the nil that ends an
 unsuccessful search included, which `probes()` returns for the last
 operation. Its code is the same for the three kinds of lists, but for the
-test that stops a sorted list at the first larger key.
+test that stops a sorted list at the first larger key. The count is a
+policy, the last parameter of the class (since 0.2.0): `std::size_t` by
+default, which each search writes, so that for the threads a `lookup()` is
+a write, as it is with `MOVE_TO_FRONT`, which relinks its list; and
+`NoCount` of `Count.h`, an empty type whose assignments and increments are
+no operation, with which the table has neither the count nor `probes()`,
+and its lookups write nothing. Hence the lookups of a table with `NoCount`
+that no one changes may run from several threads at once, as the const
+members of `std` may (`engineered.textbook-hash-readers`), unless its lists
+move to the front; the default keeps the cost of the count, a store of a
+word kept in a register by the search, and its single-threaded meaning.
 
 `chain( i )` gives the keys of the list $i$ from its head, `forEach()` visits
 the pairs list after list in $O( m + n )$ time (the foreach of the book), and
@@ -1442,7 +1452,11 @@ inspection has one (the linear inspection and the double hashing), instead
 of computing $H( k , i )$ from scratch, and it records the places examined
 for `probes()`. This count is atomic, and hence the lookups of a constant
 table from several threads at once do not race
-(`engineered.open-hash-readers`).
+(`engineered.open-hash-readers`). For the same reason the permutation of the
+pseudo-random inspection below is drawn when the table takes its size, by
+its constructor and by each rebuild (`Probing::prepare( m )`, since 0.2.0),
+and not by the first search that meets the size; a search then only reads
+it (`engineered.open-hash-random-readers`).
 
 An insertion whose inspection finds no place, which the quadratic inspection
 allows while some place is free, is not a fault of the caller and throws
@@ -1649,7 +1663,10 @@ of about 14 % of the table the searches are usually nearly as fast as with
 separate lists, with no memory out of the table ([Algorithm
 7.6](07-dictionary.md#alg-7-6), [Figure 7.7](07-dictionary.md#fig-7-7)). Its
 invariant, an audit, is that each key is on the list of its place, and
-`probes()` counts the places of the last `lookup()` or `insert()`.
+`probes()` counts the places of the last `lookup()` or `insert()`, with the
+same policy as `ChainedHashTable` (since 0.2.0): with `NoCount` there is no
+count, and the lookups of a table that no one changes may run from several
+threads at once.
 
 ![Figure 7.7. A `CoalescedHashTable` of $m = 7$ places and a cellar of 2 (the places 7 and 8), after the insertion of `A`, `B`, `C`, `D`, `E` with the places 2, 4, 2, 4, 2, before and after `insert(F)` with the place 6: the place 6, which holds `E`, is used (in violet), so `F` takes the empty place 5 of largest index (in orange) at the end of the list of 6, which is also the tail of the list of 2; the pointer $r$ goes down from 6 to 5.](../figures/dictionary-coalesced.svg){#fig-7-7}
 
@@ -1672,7 +1689,8 @@ below 2.5 even in a full table ([Knuth 1998, exercise
 6.4-49](Z-bibliography.md#ref-knuth1998v3)), against
 $- \ln( 1 - \alpha ) / \alpha$ of the plain double hashing, at no cost for the
 searches. `at( k , i )` gives the place $i$ of the inspection of $k$, and
-`probes()` the places of the last `lookup()`. We check the bound at a load of
+`probes()` the places of the last `lookup()`, counted as in
+`CoalescedHashTable`. We check the bound at a load of
 95 % in the test `taocp.knuth-hashing`.
 
 ![Figure 7.8. The insertion of Brent in a `BrentHashTable` of $m = 7$ places: the inspection of `K` is 1, 6, 4, 2, 0 (the step 5) and that of `A` is 1, 2, 3 (the step 1), and the plain double hashing would put `K` in 0 after 5 probes; no move of one place is possible, since the place 2 after `A` and the place 6 of `K` are full, but the inspection of `A` goes on from its place 1 past 2 (in violet) to the empty 3, so that `A` moves to 3 and `K` takes 1 (in orange), found by one probe.](../figures/dictionary-brent.svg){#fig-7-8}

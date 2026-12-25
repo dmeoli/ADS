@@ -59,6 +59,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Count.h"
 #include "ADS/Iterators.h"
 #include "ADS/sequence/List.h"
 
@@ -200,19 +201,10 @@ class GraphNodes
 /*------------------------------- THE COUNTS -------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// a counter that counts nothing: an empty type whose increments are no
-/// operation, so that an algorithm written once on its counters costs
-/// nothing for them by construction and not by the inliner
-struct NoCount
-{
- constexpr NoCount & operator++( void ) noexcept { return( *this ); }
- constexpr NoCount & operator+=( long long ) noexcept { return( *this ); }
- };
-
 /// the counts of a run that asks for none: the fields of `VisitCounts` and
-/// of `FrontierCounts` [see `Visit.h`, `ShortestPaths.h`] as `NoCount`, the
-/// policy of the counts of `distance()`, `shortestPaths()` and `prim()` when
-/// they are given no counts
+/// of `FrontierCounts` [see `Visit.h`, `ShortestPaths.h`] as `NoCount` [see
+/// `Count.h`], the policy of the counts of `distance()`, `shortestPaths()`
+/// and `prim()` when they are given no counts
 struct NoCounts
 {
  NoCount nodes ,  ///< the nodes taken out of a visit

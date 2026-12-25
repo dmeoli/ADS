@@ -54,7 +54,12 @@
  *   \end{array}
  * \f]
  * and `probes()` gives the number of places that the last operation
- * examined, the nil that ends an unsuccessful search included.
+ * examined, the nil that ends an unsuccessful search included. Several
+ * threads may search a table that no one changes at once, as with the
+ * const members of `std`: the count of `probes()` is a relaxed atomic,
+ * which then gives the places of one of them, and the permutation of the
+ * pseudo-random inspection is drawn when the table takes its size, not by
+ * the first search (since 0.2.0).
  *
  * The table may restructure itself (section 7.4): it doubles \f$ m \f$ when
  * the full and deleted places are more than \f$ m / 2 \f$, so that
@@ -226,6 +231,13 @@ class Probing
  /// checks that the sequence works with \f$ m \f$
  /// \pre `works( m )`
  void check( std::size_t m ) const;
+
+ /// the permutation of the pseudo-random inspection drawn for the size
+ /// \f$ m \f$, nothing for the other inspections: `at()` draws it the
+ /// first time it meets a size, a write, so that an `OpenHashTable` draws
+ /// it when it takes a size and its const lookups only read it (since
+ /// 0.2.0)
+ void prepare( std::size_t m );
 
 /*--------------------------------------------------------------------------*/
  private:

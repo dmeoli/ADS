@@ -35,6 +35,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the key of +0), made on the bits, so that `-ffast-math` keeps it. Section
   1.7.1 of the manual describes them, the programs `widths` and `fastmath`
   of the tests check them
+- `Probing::prepare( m )`, which draws the permutation of the pseudo-random
+  inspection for the size $m$ ahead of the searches, called by
+  `OpenHashTable` when it takes a size; the rule of ADS for the arguments
+  that alias the structure (a mutator reads an argument only before the
+  first step that can move or free an item, or reads a copy), with the
+  helper `detail::Kept` of `Contract.h` for the postconditions that read the
+  argument after the change, and the program `aliasing`, which calls the
+  mutators of the dictionaries, the sets, the containers with iterators and
+  the heaps with an item of the structure under the sanitizer of addresses.
+  Sections 1.7.1 and 7.5 of the manual describe them
 - the witness of the calls of `run()` on every executor, at the level 3 of
   the contracts: each call waits before its body until all have begun, and
   after `ADS_RUN_WITNESS_MS` milliseconds (10000 by default) the run makes
@@ -1301,6 +1311,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   constructor of `T` is, since it builds a sentinel; a `T` whose default
   constructor throws no longer ends the program in a move
 
+- `ChainedHashTable`, `CoalescedHashTable` and `BrentHashTable` take the
+  count of `probes()` as a policy, a last parameter: `std::size_t` by
+  default, as before, whose searches write the count and are thus writes for
+  the threads, as `lookup()` with `Chain::MOVE_TO_FRONT`; and `NoCount`,
+  with no count and no `probes()`, which concurrent const lookups need.
+  `NoCount` moves from `graph/Graph.h` to the new header `Count.h` of the
+  set core, and gains a no-op assignment; `HashMultiset`, `ChainedHashSet`
+  and the dynamic programming of `Knapsack.h` use their tables with
+  `NoCount`. Sections 7.4 and 7.5 of the manual say so, the test
+  `engineered.textbook-hash-readers` checks the lookups with `NoCount` under
+  ThreadSanitizer
 - `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
   `HashKey( s )` instead of the public constants, an integer as $m( x \oplus
   k_0 , k_1 , k_5 , k_6 )$, $m$ the mixed product of wyhash (the product of
@@ -2223,6 +2244,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `FlatHashTable::remove()`; `Limbs::assign()` keeps the digits when the
   allocation throws. The tests of `engineered_exceptions` check each of them
 
+- the const lookups of `OpenHashTable` with the pseudo-random inspection
+  from several threads at once no longer race: the permutation is drawn when
+  the table takes a size, not inside a const search. Section 7.5 of the
+  manual says so, the test `engineered.open-hash-random-readers` checks it
+  under ThreadSanitizer
+- arguments that alias the structure: `IndexedDaryHeap::push( id , k )` (and
+  `pushOrDecrease()` and the path of the events) with k a key of the heap
+  read it after the vector grew; `MinMaxHeap::push( h.min() )` on a sorted
+  run inserted the next item, and `IntervalHeap::push()` read the item
+  after the vector grew or was swapped; `BTree::insert()` and `remove()`
+  with a key of the tree read it after a split, a borrow or a merge moved
+  it, which could remove another key; `mergeFew()` of `multiwayMerge()`
+  advanced aliased inputs together and dropped items; and the
+  postconditions and invariants of `remove( x )` of the sets, hash tables,
+  skip lists and search trees read x after the removal destroyed or
+  overwrote it, which failed them (`s.remove( *s.find( 1 ) )` on an
+  `ArrayUSet`). Sections 1.7.1, 9.5,
+  9.10, 9.11 and 10.4 of the manual say so, the tests of the program
+  `aliasing` check it
 - `Treap` and `TreapList` insert, remove, split, join, check and free their
   nodes with no recursion on the depth, by a path on a small vector and by
   rotations, so that a path of $10^6$ nodes (which a seed known to an

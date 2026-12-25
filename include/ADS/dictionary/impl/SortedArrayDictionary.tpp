@@ -42,10 +42,11 @@ void SortedArrayDictionary< K , V >::insert( const K & k , const V & v )
 template< std::totally_ordered K , class V >
 void SortedArrayDictionary< K , V >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  const std::size_t i = place( k );
  if( ( i < f_A.size() ) && ( f_A[ i ].first == k ) )
   f_A.erase( f_A.begin() + i );
- ADS_POST( ! lookup( k ).has_value() );
+ ADS_POST( ! lookup( *k0 ).has_value() );
  ADS_INVARIANT( sorted() );
  }
 

@@ -402,11 +402,12 @@ template< std::totally_ordered K , class V , class B , class G , class Policy ,
  requires Augmentation< G , K , V >
 void JoinTree< K , V , B , G , Policy , A >::removePlain( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  using J = JoinAlgorithms< Nodes >;
  bool gone = false;
  f_root = J::remove( J::whole( f_root ) , k , gone ).t;
  Nodes::settle( *this );
- ADS_POST( ! contains( k ) );
+ ADS_POST( ! contains( *k0 ) );
  ADS_INVARIANT( valid() );
  }
 

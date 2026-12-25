@@ -35,9 +35,10 @@ void AVLTree< K , V >::insert( const K & k , const V & v )
 template< std::totally_ordered K , class V >
 void AVLTree< K , V >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  if( remove( f_root , k ) )
   --f_size;
- ADS_POST( ! contains( k ) );
+ ADS_POST( ! contains( *k0 ) );
  ADS_INVARIANT( valid( f_root , nullptr , nullptr ) );
  }
 

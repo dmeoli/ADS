@@ -196,14 +196,15 @@ void CuckooHashTable< K , V , H , A >::insert( const K & k , const V & v )
 template< class K , class V , class H , class A >
 void CuckooHashTable< K , V , H , A >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  if( const auto p = find( k ) ) {
   f_T[ *p ] = Cell();
   --f_n;
   if( ( f_m > f_m0 ) && ( double( f_n ) < f_maxLoad * double( f_m ) / 4 ) )
    rebuild( std::max( f_m0 , f_m / 2 ) , nullptr );
   }
- ADS_POST( ! contains( k ) );
- ADS_INVARIANT( placed( k ) );
+ ADS_POST( ! contains( *k0 ) );
+ ADS_INVARIANT( placed( *k0 ) );
  }
 
 template< class K , class V , class H , class A >

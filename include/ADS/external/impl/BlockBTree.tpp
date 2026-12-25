@@ -262,6 +262,7 @@ bool BlockBTree< K >::insert( const K & x )
 template< std::totally_ordered K >
 bool BlockBTree< K >::remove( const K & x )
 {
+ const detail::Kept x0( x );  // x may be the item removed
  constexpr std::size_t NONE = std::numeric_limits< std::size_t >::max();
  std::vector< std::pair< std::size_t , std::size_t > > P;
  std::size_t u = f_root , target = NONE , tIdx = 0 , leafIdx = 0;
@@ -334,7 +335,7 @@ bool BlockBTree< K >::remove( const K & x )
   f_root = cur.node.kids.front();  // the root left with one child
   f_bs.freeBlock( u );
   }
- ADS_POST( ! contains( x ) );
+ ADS_POST( ! contains( *x0 ) );
  ADS_INVARIANT( consistent() );
  return( true );
  }

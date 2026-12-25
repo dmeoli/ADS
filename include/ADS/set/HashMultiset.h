@@ -128,8 +128,8 @@ class HashMultiset
  using value_type = std::pair< T , std::size_t >;
  /// the iterator of the table of the counters, constant
  using const_iterator =
-   typename ChainedHashTable< T , std::size_t , Chain::FRONT ,
-			      H >::const_iterator;
+   typename ChainedHashTable< T , std::size_t , Chain::FRONT , H ,
+			      NoCount >::const_iterator;
  using iterator = const_iterator;  ///< the same, constant
 
  /// the iterator on the first pair
@@ -149,7 +149,7 @@ class HashMultiset
  [[nodiscard]] bool counted( void ) const;
 
  /// the counters of the items
- ChainedHashTable< T , std::size_t , Chain::FRONT , H > f_count;
+ ChainedHashTable< T , std::size_t , Chain::FRONT , H , NoCount > f_count;
  std::size_t f_size = 0;  ///< the sum of the counters
 
  };  // end( class HashMultiset )

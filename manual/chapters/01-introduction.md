@@ -1207,6 +1207,24 @@ FSST, the length and the distance of a phrase), which the decoder reads
 anyway, so that the bounds of the decoders hold as stated at the level 0
 too. The decoders of chapters 21 and 22 say which of their conditions are
 checks of the input.
+An argument of a mutator may be an item of the structure itself, as `std`
+allows for its containers (`v.push_back( v[ 0 ] )`, `s.erase( *s.begin() )`),
+and the rule of ADS for such *aliasing arguments* (since 0.2.0) is that a
+mutator reads an argument taken by reference only before the first step that
+can reallocate, destroy, move or overwrite an item, or else reads a copy of
+it taken before that step. The copy is made where the step is: before the
+growth of a vector (the entry of `IndexedDaryHeap::push()`), before the rare
+split, borrow or merge of a node (`BTree`), or before a sorted run of a heap is
+undone (`MinMaxHeap::push()`), so that the common path copies nothing. The
+postconditions and the invariants that read the argument after the change
+read it through a helper of the same namespace, `detail::Kept`, built at the
+start of the operation, `const detail::Kept k0( k )`, and read as `*k0`. It
+holds a copy of the argument from the level 2, where those checks are
+evaluated, and the argument itself below it, where it costs nothing. The
+program `aliasing` calls the mutators of the dictionaries (by `findKey()`),
+of the sets (by `find()`), of the containers with iterators (by their first
+item) and of the heaps (by `min()`, `max()` and `key()`) with an item of the
+structure, under the sanitizer of addresses.
 
 ### 1.7.2 Running times {#sec-1-7-2}
 
@@ -2212,6 +2230,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation` | [1](01-introduction.md#ch-1) |
+| `Count.h` | core | `NoCount` | [7](07-dictionary.md#ch-7), [14](14-graph.md#ch-14) |
 | `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `key_attribute`, `Arc`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `Chain`, `NoSummary`, `EffectSummary`, `ClassSummary`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
@@ -2387,7 +2406,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `graph/ArrayGraph.h` | base | `ArrayGraph` | [14](14-graph.md#ch-14) |
 | `graph/Assignment.h` | advanced | `Assignment` | [14](14-graph.md#ch-14) |
 | `graph/Biconnectivity.h` | advanced | `BiconnectedComponents`, `BlockCutTree` | [14](14-graph.md#ch-14) |
-| `graph/Graph.h` | base | `GraphNodes`, `NoCount`, `NoCounts` | [14](14-graph.md#ch-14) |
+| `graph/Graph.h` | base | `GraphNodes`, `NoCounts` | [14](14-graph.md#ch-14) |
 | `graph/GraphBuilder.h` | advanced | `GraphBuilder` | [14](14-graph.md#ch-14) |
 | `graph/GridGraph.h` | advanced | `GridGraph` | [14](14-graph.md#ch-14) |
 | `graph/IncidenceGraph.h` | base | `IncidenceGraph` | [14](14-graph.md#ch-14) |

@@ -92,6 +92,9 @@ using ADS::checkLimit;
 using ADS::contract_violation;
 using ADS::narrow;
 
+// Count.h
+using ADS::NoCount;
+
 // Iterators.h
 using ADS::CircularIterator;
 using ADS::IndexIterator;

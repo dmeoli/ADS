@@ -24,7 +24,12 @@
  * The contracts [see `Contract.h`]: the table is not full on `insert()`;
  * `insert()` ensures that the key is there; the invariant of
  * `CoalescedHashTable` is that each key is on the list of its place, an
- * audit. The operations are defined in `KnuthHashing.tpp`.
+ * audit. The count of `probes()` is a policy, the last parameter:
+ * `std::size_t` by default, which a search writes, so that for the threads
+ * a search is a write; with `NoCount` [see `Count.h`] the table has neither
+ * the count nor `probes()`, and several threads may search a table that no
+ * one changes at once, as with the const members of `std` (since 0.2.0).
+ * The operations are defined in `KnuthHashing.tpp`.
  *
  * \see D. E. Knuth, The Art of Computer Programming, vol. 3, 2nd ed.,
  *      Addison-Wesley, 1998, section 6.4 (Algorithm C and
@@ -54,8 +59,11 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Count.h"
 #include "ADS/Iterators.h"
+#include "ADS/Portable.h"
 
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <optional>
@@ -73,10 +81,15 @@ namespace ADS
 /*------------------------ CLASS CoalescedHashTable ------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// a hash table with coalesced lists in the table and a cellar
-template< class K , class V , class H = std::hash< K > >
+/// a hash table with coalesced lists in the table and a cellar, which counts
+/// the places of its searches in a `P`, `std::size_t` or `NoCount` for none
+template< class K , class V , class H = std::hash< K > ,
+	  class P = std::size_t >
 class CoalescedHashTable
 {
+ static_assert( std::same_as< P , std::size_t > ||
+		std::same_as< P , NoCount > ,
+		"CoalescedHashTable: the count is std::size_t or NoCount" );
 
 /*--------------------------------------------------------------------------*/
  public:
@@ -119,8 +132,10 @@ class CoalescedHashTable
  /// the number of keys
  [[nodiscard]] std::size_t size( void ) const;
 
- /// the places examined by the last `lookup()` or `insert()`
- [[nodiscard]] std::size_t probes( void ) const;
+ /// the places examined by the last `lookup()` or `insert()`; none with
+ /// `NoCount`
+ [[nodiscard]] std::size_t probes( void ) const
+  requires( ! std::same_as< P , NoCount > );
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -192,7 +207,8 @@ class CoalescedHashTable
  std::size_t f_m;                   ///< the places addressed by the hash
  long f_free;                       ///< the empty places are below it
  std::size_t f_size = 0;            ///< the number of keys
- mutable std::size_t f_probes = 0;  ///< the places of the last operation
+ /// see `probes()`, no storage with `NoCount`
+ ADS_NO_UNIQUE_ADDRESS mutable P f_probes{};
  H f_h;                             ///< the hash function
 
  };  // end( class CoalescedHashTable )
@@ -201,10 +217,15 @@ class CoalescedHashTable
 /*-------------------------- CLASS BrentHashTable --------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// a hash table with double hashing and the insertion of Brent
-template< class K , class V , class H = std::hash< K > >
+/// a hash table with double hashing and the insertion of Brent, which counts
+/// the places of its searches in a `P`, `std::size_t` or `NoCount` for none
+template< class K , class V , class H = std::hash< K > ,
+	  class P = std::size_t >
 class BrentHashTable
 {
+ static_assert( std::same_as< P , std::size_t > ||
+		std::same_as< P , NoCount > ,
+		"BrentHashTable: the count is std::size_t or NoCount" );
 
 /*--------------------------------------------------------------------------*/
  public:
@@ -249,8 +270,10 @@ class BrentHashTable
  /// the number of keys
  [[nodiscard]] std::size_t size( void ) const;
 
- /// the places examined by the last `lookup()`
- [[nodiscard]] std::size_t probes( void ) const;
+ /// the places examined by the last `lookup()`; none with
+ /// `NoCount`
+ [[nodiscard]] std::size_t probes( void ) const
+  requires( ! std::same_as< P , NoCount > );
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -312,7 +335,8 @@ class BrentHashTable
  /// the places
  std::vector< std::optional< std::pair< K , V > > > f_T;
  std::size_t f_size = 0;            ///< the number of keys
- mutable std::size_t f_probes = 0;  ///< the places of the last operation
+ /// see `probes()`, no storage with `NoCount`
+ ADS_NO_UNIQUE_ADDRESS mutable P f_probes{};
  H f_h;                             ///< the hash function
 
  };  // end( class BrentHashTable )

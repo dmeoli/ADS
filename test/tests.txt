@@ -507,6 +507,8 @@ engineered  pointer-table-options posti di 8 byte e pagine di zeri
 engineered  pointer-table-exact   posti quanti ne servono, crescita di metà
 engineered  pointer-table-clear-hashes clear() dei soli posti degli oggetti
 engineered  open-hash-readers    letture concorrenti di OpenHashTable
+engineered  textbook-hash-readers letture concorrenti delle tabelle senza conteggio
+engineered  open-hash-random-readers ispezione pseudo-casuale letta da più thread
 engineered  arena                arena a blocchi
 engineered  arena-iterators      iteratori dell'arena dopo nuovi blocchi
 engineered  pool                 pool con lista dei liberi
@@ -1813,6 +1815,14 @@ contract_tree         search-tree-invariant  invariante di ABR e Red-Black, viol
 contract_tree         tree                 albero ordinato, capitolo 5
 contract_tree         tree-realizations    realizzazioni degli alberi
 contract_tree         other-trees          B-albero, espressioni, cursori
+
+# the arguments that alias the container, under the sanitizer of addresses
+aliasing  keyed-dictionaries      chiavi dei dizionari per indirizzo
+aliasing  usets                   insiemi di Morin, Bag, insiemi su dizionari
+aliasing  front-removals          rimozione del primo elemento per riferimento
+aliasing  indexed-heap-push-key   push con la chiave di un altro id
+aliasing  minmax-heap-push-extreme push di min() e max() nei mucchi min-max
+aliasing  merge-aliased-ranges    fusione di intervalli che coincidono
 
 # the paths of rank and select that practical sizes do not take
 succinct_top  rank-select-top   rank e select col livello alto e gruppi radi

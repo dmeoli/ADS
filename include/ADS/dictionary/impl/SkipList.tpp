@@ -169,6 +169,7 @@ void SkipList< K , V >::insert( const K & k , const V & v )
 template< std::totally_ordered K , class V >
 void SkipList< K , V >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  Node * update[ kMax ];
  if( Node * n = before( k , update ) ) {
   Node ** t = tower( n );
@@ -180,7 +181,7 @@ void SkipList< K , V >::remove( const K & k )
    --f_levels;
   std::fill( f_finger , f_finger + kMax , nullptr );
   }
- ADS_POST( ! contains( k ) );
+ ADS_POST( ! contains( *k0 ) );
  ADS_INVARIANT( sorted() );
  }
 

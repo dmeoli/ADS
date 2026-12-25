@@ -39,6 +39,7 @@ bool ArrayUSet< T , Eq >::insert( const T & x )
 template< class T , class Eq >
 bool ArrayUSet< T , Eq >::remove( const T & x )
 {
+ const detail::Kept x0( x );  // x may be the item removed
  const T * p = find( x );
  if( ! p )
   return( false );
@@ -46,7 +47,7 @@ bool ArrayUSet< T , Eq >::remove( const T & x )
  if( &y != &f_A.back() )
   y = std::move( f_A.back() );
  f_A.pop_back();
- ADS_POST( find( x ) == nullptr );
+ ADS_POST( find( *x0 ) == nullptr );
  return( true );
  }
 
@@ -79,11 +80,12 @@ bool ArraySSet< T , C >::insert( const T & x )
 template< class T , class C >
 bool ArraySSet< T , C >::remove( const T & x )
 {
+ const detail::Kept x0( x );  // x may be the item removed
  const auto it = std::lower_bound( f_A.begin() , f_A.end() , x , f_less );
  if( ( it == f_A.end() ) || f_less( x , *it ) )
   return( false );
  f_A.erase( it );
- ADS_POST( find( x ) == nullptr );
+ ADS_POST( find( *x0 ) == nullptr );
  ADS_INVARIANT( sorted() );
  return( true );
  }

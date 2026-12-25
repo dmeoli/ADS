@@ -141,6 +141,12 @@ inline void Probing::check( std::size_t m ) const
  ADS_PRE( works( m ) );
  }
 
+inline void Probing::prepare( std::size_t m )
+{
+ if( f_kind == Kind::RANDOM )
+  static_cast< void >( permutation( m ) );
+ }
+
 inline const std::vector< std::size_t > &
 Probing::permutation( std::size_t m ) const
 {
@@ -177,6 +183,7 @@ OpenHashTable< K , V , H >::OpenHashTable( std::size_t m , Probing probe ,
   ADS_PRE( is_pow2( m ) );
  if( f_probe.kind() == Probing::Kind::LINEAR )
   f_linear = f_probe.stride( 0 , m );
+ f_probe.prepare( m );  // the const lookups only read it
  }
 
 template< class K , class V , class H >
@@ -213,6 +220,7 @@ void OpenHashTable< K , V , H >::insert( const K & k , const V & v )
 template< class K , class V , class H >
 void OpenHashTable< K , V , H >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  const auto i = scan( k , false );
  if( ! is( i , k ) )
   return;
@@ -221,8 +229,8 @@ void OpenHashTable< K , V , H >::remove( const K & k )
  ++f_deleted;
  if( f_restructure && ( f_T.size() > f_m0 ) && ( 8 * f_size < f_T.size() ) )
   rebuild( resized( f_T.size() , false , f_m0 ) );
- ADS_POST( where( k ) == f_T.size() );
- ADS_INVARIANT( consistent( k ) );
+ ADS_POST( where( *k0 ) == f_T.size() );
+ ADS_INVARIANT( consistent( *k0 ) );
  }
 
 template< class K , class V , class H >
@@ -396,6 +404,7 @@ void OpenHashTable< K , V , H >::rebuild( std::size_t m )
  f_probe.check( m );
  if( f_probe.kind() == Probing::Kind::LINEAR )
   f_linear = f_probe.stride( 0 , m );
+ f_probe.prepare( m );  // the const lookups only read it
  std::vector< Cell > T( m );
  std::swap( f_T , T );
  f_size = f_deleted = 0;

@@ -1336,8 +1336,9 @@ auto FlatHashTable< K , V , H , Eq , A >::try_emplace( K && k , Args &&... a )
 template< class K , class V , class H , class Eq , class A >
 bool FlatHashTable< K , V , H , Eq , A >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  const bool was = f_map.erase( k ) > 0;
- ADS_POST( ! f_map.contains( k ) );
+ ADS_POST( ! f_map.contains( *k0 ) );
  return( was );
  }
 

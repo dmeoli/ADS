@@ -373,6 +373,7 @@ bool BucketCuckooTable< K , V , H , Eq , A >::insert( const K & k ,
 template< class K , class V , class H , class Eq , class A >
 bool BucketCuckooTable< K , V , H , Eq , A >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  const std::size_t i = locate( k , hash( k ) );
  if( i == ~std::size_t( 0 ) )
   return( false );
@@ -386,8 +387,8 @@ bool BucketCuckooTable< K , V , H , Eq , A >::remove( const K & k )
   --f_xn;
   }
  --f_n;
- ADS_POST( ! contains( k ) );
- ADS_INVARIANT( placed( k ) );
+ ADS_POST( ! contains( *k0 ) );
+ ADS_INVARIANT( placed( *k0 ) );
  return( true );
  }
 

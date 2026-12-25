@@ -284,6 +284,27 @@ std::optional< X > snapshot( const X & x )
   return( std::nullopt );
  }
 
+/// the argument `x` of a mutator, as its postcondition reads it after the
+/// change: a copy from the level 2, since `x` may be an item of the
+/// structure that the change destroys, moves or overwrites (e.g.,
+/// `s.remove( *s.begin() )`, as `std` allows), and the argument itself below
+/// it, where the postcondition is not evaluated, or when `X` has no copy;
+/// built in place, `const Kept k0( k );`, and read by `*k0`
+template< class X >
+class Kept
+{
+ public:
+ explicit Kept( const X & x ) : f_x( x ) {}
+ Kept( const Kept & ) = delete;
+ Kept & operator=( const Kept & ) = delete;
+ [[nodiscard]] const X & operator*( void ) const noexcept { return( f_x ); }
+
+ private:
+ static constexpr bool kCopy = ( ADS_CONTRACTS >= 2 ) &&
+				 std::copy_constructible< X >;
+ std::conditional_t< kCopy , const X , const X & > f_x;
+ };
+
 }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/

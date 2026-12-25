@@ -1215,8 +1215,8 @@ counts are a policy (since 0.2.0): the overload that takes them by reference
 accepts any type with the fields `nodes` and `edges` (the concept
 `VisitCounters`) and adds the work of the run to them, kept in a local while
 the visit runs, and `NoCounts` of `Graph.h`, whose fields are of the empty
-type `NoCount`, counts nothing; `distance()` without counts runs on
-`NoCounts`, so that a visit that asks for no counts carries none by
+type `NoCount` of `Count.h`, counts nothing; `distance()` without counts
+runs on `NoCounts`, so that a visit that asks for no counts carries none by
 construction and not by the inliner. `forEachAdj()` and `forEachEdge()` of
 the graphs of this chapter are always inlined, so that the visitor of a
 visit costs no call per arc.

@@ -316,14 +316,15 @@ void DLeftHashTable< K , V , H >::insert( const K & k , const V & v )
 template< class K , class V , class H >
 void DLeftHashTable< K , V , H >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  if( const auto f = find( k ) ) {
   auto & B = f_T[ f->first ];
   B[ f->second ] = std::move( B.back() );
   B.pop_back();
   --f_n;
   }
- ADS_POST( ! contains( k ) );
- ADS_INVARIANT( placed( k ) );
+ ADS_POST( ! contains( *k0 ) );
+ ADS_INVARIANT( placed( *k0 ) );
  }
 
 template< class K , class V , class H >
