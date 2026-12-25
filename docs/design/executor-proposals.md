@@ -7,7 +7,7 @@
 what is proposed
 
 Read on ADS `main` at `f134e38b`. Paths are relative to
-`~/GDrive/ADS/include/ADS`.
+`include/ADS` of the repository.
 Anything not in the code is marked "proposed". Proposed ADS code names no
 client.
 
@@ -163,13 +163,17 @@ wait_any()`: spawned tasks from an `ObjectPool` [`memory/ObjectPool.h`], pushed
 on the caller's deque, a pending counter, completions written to an `MPSCInbox<
 std::size_t >` that `wait_any()` drains while helping. TBB: `tbb::task_group`;
 OpenMP: `omp task` plus `taskwait`; FastFlow: a farm.
-3. Cancellation (proposed): `bulk( n , f , std::stop_token )` and
-`task_group::cancel()`, checked at each claim, as the exception path already
-does.
+3. Cancellation (proposed): `bulk( n , f , std::stop_token )`,
+`task_group::cancel()` and `try_run( p , f , std::stop_token )`, checked at
+each claim, as the exception path already does; in a run the token is also
+passed to the calls, since a call that waits for the others (a barrier) must
+see it to return.
 4. Gangs (proposed): `bool try_run( p , f )`, which opens the run only if p - 1
 workers are idle; runs per team (one run per `Team`, so disjoint gangs
-coexist); a documented, checked refusal (`ADS_PRE`) of a run nested in a run
-instead of the silent deadlock.
+coexist); a documented, checked refusal (`ADS_PRE`) of a run nested in a run of
+the same team (pool) instead of the silent deadlock; a run on another team
+from inside a call is admitted when that team has no run open, refused
+otherwise (as on feature/wp88-pool-lock-order, section 25.3).
 
 ### Status
 
