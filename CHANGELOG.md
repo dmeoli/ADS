@@ -2145,6 +2145,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pool, a `bulk()` of a pool whose slot is taken and a refused `run()`
   nested in a stolen task, and `stolen-task-frame-executors` on every
   executor
+- the witness of the calls of `run()`, whose arrival was made only at the
+  level 3 of the contracts: in a program whose units have different levels,
+  a caller compiled at the level 3 whose workers ran the code that the
+  linker kept from a unit at the level 0 saw no arrival, failed the run
+  after `ADS_RUN_WITNESS_MS` and dropped its own call while the others had
+  run. Each call now adds one to the counter at every level and makes its
+  body unless the run has failed, while the wait and the failure, a bit of
+  the same counter set only from a count below p, stay at the level 3, and
+  `check()` throws at every level. Section 25.5 of the manual
+  says so, the test `contract-units` (two units at the levels 3 and 0, `make
+  test-contracts`) checks it
 - `ThreadPool::run( p , f )` with p > 1 called inside a call of the same
   pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
   returned), which could wait forever for the workers held by the enclosing

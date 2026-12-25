@@ -510,7 +510,9 @@ void ThreadPool::run( std::size_t p , F && f )
   }
  f_event.notify();
  call( 0 );
- // the witness failed: the calls not claimed yet are not made
+ // the witness failed: the calls not claimed yet are not made (below the
+ // level 3 a call of a unit at the level 3 may fail it later, and then the
+ // calls are claimed by the workers once idle and make no body)
  std::size_t n = p;
  if( witness.failed() ) {
   std::lock_guard< std::mutex > g( f_runLock );

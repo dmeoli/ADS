@@ -786,7 +786,13 @@ run, no call makes its body from then on, the calls not yet claimed are
 dropped, and `run()` throws `contract_violation` once the calls begun have
 returned. A run whose calls would meet at a barrier on fewer threads than
 calls thus ends with a diagnosis instead of a wait without end. Below the
-level 3 the witness costs nothing, since its arrival is a constant. The witness
+level 3 a call still adds one to the counter, and makes its body unless the
+run has failed, but does not wait: the arrival is the same at every level,
+and only the wait and the failure belong to the level 3, so that the calls of
+one run compiled at different levels (the caller in a unit at the level 3,
+the workers in the code that the linker kept from a unit at the level 0) see
+the same count; the failure is a bit of the counter, set only from a count
+below $p$. The cost is one atomic increment per call. The witness
 of a `ThreadPool` never fails while its workers are idle: when a run opens the
 pool holds no task, since every job of the pool is nested in a call of
 `bulk()`, `invoke()` or `run()` from outside it, which holds the place of the

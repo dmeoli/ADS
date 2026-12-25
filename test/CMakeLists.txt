@@ -287,6 +287,25 @@ foreach (t abi_unit_a abi_unit_b abi_units)
 endforeach ()
 add_test(NAME abi-units COMMAND abi_units)
 
+# the levels of the contracts mixed in a program [see contract_units.cpp]:
+# one program from two units of contract_unit.cpp, B at the level 0 linked
+# before A at the level 3, whose witness of the runs waits 2 s
+add_library(contract_unit_a OBJECT contract_unit.cpp)
+target_compile_definitions(contract_unit_a PRIVATE ADS_CONTRACT_UNIT=A
+                           ADS_CONTRACTS=3 ADS_RUN_WITNESS_MS=2000)
+add_library(contract_unit_b OBJECT contract_unit.cpp)
+target_compile_definitions(contract_unit_b PRIVATE ADS_CONTRACT_UNIT=B
+                           ADS_CONTRACTS=0)
+add_executable(contract_units contract_units.cpp
+               $<TARGET_OBJECTS:contract_unit_b>
+               $<TARGET_OBJECTS:contract_unit_a>)
+foreach (t contract_unit_a contract_unit_b contract_units)
+    target_link_libraries(${t} PRIVATE ADS::ADS Threads::Threads)
+    target_compile_options(${t} PRIVATE ${ADS_TEST_WARNINGS})
+endforeach ()
+add_test(NAME contract-units COMMAND contract_units)
+set_tests_properties(contract-units PROPERTIES LABELS hangs TIMEOUT 600)
+
 # the order of the includes of FastFlowExecutor.h, a test of the compiler
 # [see fastflow_order.cpp]: the build of a program that includes a header of
 # FastFlow first must fail with the error of the header; this and the tests
