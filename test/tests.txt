@@ -582,7 +582,7 @@ engineered_strings  suffix-sorting  SA-IS ingegnerizzato e LCP con Phi
 engineered_strings  suffix-sorting-wide-places  SA-IS, posti a 64 bit nei gruppi legati
 engineered_strings  lce             estensioni comuni: confronto diretto e RMQ a blocchi
 engineered_strings  edit-distance   distanza, LCS e ricerca bit-parallele
-engineered_strings  edit-distance-threshold  levenshtein() attorno al limite delle diagonali
+engineered_strings  edit-distance-threshold  levenshtein() al limite delle diagonali
 engineered_strings  classic-matching  Boyer-Moore, Horspool, Shift-Or, Z
 engineered_strings  aho-corasick    automa di Aho e Corasick
 engineered_strings  multi-search    filtro SIMD a bucket per molti pattern
