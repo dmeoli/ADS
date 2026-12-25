@@ -44,7 +44,10 @@ inline void RadixHeap< T , K , B , A , P >::pull( void )
  if( ( f_cur < R ) && ! f_B[ f_cur ].empty() )
   return;  // still the top
  unsigned i = first();
- if( i >= R ) {           // its least key is the new
+ bool up = false;  // a bucket above the row 0, which one row has not
+ if constexpr( NB > R )
+  up = ( i >= R );
+ if( up ) {               // its least key is the new
   Bucket & b = f_B[ i ];  // last, and its items go
   f_last = f_min[ i ];    // down to the rows below
   f_min[ i ] = std::numeric_limits< U >::max();
@@ -154,7 +157,10 @@ void RadixHeap< T , K , B , A , P >::extractPlain( K limit , F && f )
    f_mask[ i >> 6 ] &= ~( std::uint64_t( 1 ) << ( i & 63 ) );
    continue;
    }
-  if( i >= R ) {         // a bucket across the limit,
+  bool up = false;  // a bucket above the row 0, which one row has not
+  if constexpr( NB > R )
+   up = ( i >= R );
+  if( up ) {             // a bucket across the limit,
    f_last = f_min[ i ];  // above the row 0: down to the
    f_min[ i ] = std::numeric_limits< U >::max();  // rows below, for its
    f_mask[ i >> 6 ] &= ~( std::uint64_t( 1 ) << ( i & 63 ) );  // least
