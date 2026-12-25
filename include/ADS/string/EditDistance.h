@@ -58,7 +58,10 @@
  *   \f$ O( d ) \f$ space (the code allocates the rounds for the largest
  *   distance it tries, \f$ O( \min( k , n / 48 + 128 ) ) \f$ words). They
  *   are used for \f$ d \f$ up to
- *   \f$ n / 48 + 128 \f$ (if \f$ m > 128 \f$), where they cost about as
+ *   \f$ n / 48 + 128 \f$ (if \f$ m > 128 \f$, and not when
+ *   \f$ n - m \f$, a lower bound of \f$ d \f$, already exceeds it, so
+ *   that their \f$ O( ( n / 48 + 128 )^2 ) \f$ steps stay within
+ *   \f$ O( n \lceil m / 64 \rceil ) \f$), where they cost about as
  *   much as the blocks, and give up once the rows \f$ r \f$ reached by
  *   \f$ h = 32 , 64 , 128 , \ldots \f$ edits suggest a distance
  *   \f$ h m / r \f$ above twice as much. Then the blocks, restricted to the
@@ -194,7 +197,8 @@ namespace ADS
 /// 3 & \quad \textbf{if}\ m = 0\ \textbf{then return}\ n \cr
 /// 4 & \quad \textbf{if}\ m \le 64\ \textbf{then return}\ \text{the distance }
 ///     \text{by one word of Myers per column} \cr
-/// 5 & \quad \textbf{if}\ m > 128\ \textbf{then} \cr
+/// 5 & \quad \textbf{if}\ m > 128 \text{ and } n - m \le n / 48 + 128
+///     \ \textbf{then} \cr
 /// 6 & \qquad \textbf{for}\ h \gets 0 , 1 , \ldots \text{ up to } n / 48 +
 ///     128\ \textbf{do} \cr
 /// 7 & \qquad\quad \textbf{foreach}\ \text{diagonal } k\ \textbf{do}

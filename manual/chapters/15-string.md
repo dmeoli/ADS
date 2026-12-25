@@ -1348,21 +1348,23 @@ suffix, puts the shorter string, of $m$ bytes, in the column, and chooses by
 size ([Algorithm 15.7](15-string.md#alg-15-7)). One word suffices when
 $m \le 64$, i.e., $O( n )$ time. For $m > 128$ the diagonal transitions run
 first, up to $d \le n / 48 + 128$ (where they cost about as much as the
-blocks), and give up once the rows reached by $h = 32 , 64 , 128 , \ldots$
-edits suggest a distance more than twice as large. Then the band, from the
-guess of the diagonals and a quarter more, doubles until the distance is at
-most its width; once the bands have computed a quarter of the
-$n \lceil m / 64 \rceil$ blocks of the table, or span half of the column, all
-the blocks are computed instead, four columns at a time; indeed, the block $b$
-of the column $j + q$ needs only the block $b - 1$ of the same column and the
-block $b$ of the column before; hence the blocks $i - q$ of the columns
-$j + q$, $q < 4$, are independent (the four lanes of the vectors of
-Highway, two vectors of two lanes on SSE2 and NEON, and without Highway
-four chains of operations that overlap in the processor).
+blocks), unless $n - m$, a lower bound of the distance, already exceeds this
+limit (since 0.2.0; before, a string of 129 bytes against one of $10^7$ made
+some $2 \cdot 10^{10}$ steps of the diagonals before the blocks), and give up
+once the rows reached by $h = 32 , 64 , 128 , \ldots$ edits suggest a distance
+more than twice as large. Then the band, from the guess of the diagonals and a
+quarter more, doubles until the distance is at most its width; once the bands
+have computed a quarter of the $n \lceil m / 64 \rceil$ blocks of the table, or
+span half of the column, all the blocks are computed instead, four columns at a
+time; indeed, the block $b$ of the column $j + q$ needs only the block $b - 1$
+of the same column and the block $b$ of the column before; hence the blocks
+$i - q$ of the columns $j + q$, $q < 4$, are independent (the four lanes of the
+vectors of Highway, two vectors of two lanes on SSE2 and NEON, and without
+Highway four chains of operations that overlap in the processor).
 `levenshtein( a , b , k )` does the same with $k$ fixed, and gives $k + 1$ for
 any larger distance; a $k$ above `SIZE_MAX` $- 64$, which no distance of
-strings in memory reaches, is taken as `SIZE_MAX` $- 64$, so that $k + 1$
-and the $k + 64$ of the cut-off below do not wrap (since 0.2.0).
+strings in memory reaches, is taken as `SIZE_MAX` $- 64$, so that $k + 1$ and
+the $k + 64$ of the cut-off below do not wrap (since 0.2.0).
 
 <span id="alg-15-7"></span>**Algorithm 15.7.** The engineered edit
 distance, without and with a bound $k$.
@@ -1757,20 +1759,24 @@ std::size_t e = S.lce( 1 , 3 );                    // e is 3, "ana"
 
 ### 15.5.2 The engineered suffix sorting {#sec-15-5-2}
 
-`suffixArray()` of `SuffixSorting.h` is SA-IS on the integers `I` of 32
-bits, or of 64 bits, which a text of $2^{31} - 1$ symbols or more
-requires. It takes the bytes of a `std::string_view` ($K = 256$), or a
-vector of integers in $[ 0 , K )$ (the second overload, which lacks the
-steps that need bytes). We build the array in the signed integers of the
-same width, whose top bit the steps below use as a mark, and
-`lcpArrayPhi()` is the engineered LCP array. A level of the recursion
-takes $T$, the $n$ words of $\mathit{SA}$, $n / 32$ words for two bit
-vectors (the types and the LMS places), and at most $15 K$ words: the
-counts of the kinds take $4 K$, the sizes and the heads of the buckets
-$2 K$, the seeds $K$ and the parts of the partial induction $8 K$. The
-levels together take $O( n )$ words, since a level has at most half the
-symbols of the one above. We describe the steps in the order in which
-they run ([Algorithm 15.10](15-string.md#alg-15-10)).
+`suffixArray()` of `SuffixSorting.h` is SA-IS on the integers `I` of 32 bits,
+or of 64 bits, which a text of $2^{31} - 1$ symbols or more requires. It takes
+the bytes of a `std::string_view` ($K = 256$), or a vector of integers in
+$[ 0 , K )$ (the second overload, which lacks the steps that need bytes). We
+build the array in the signed integers of the same width, whose top bit the
+steps below use as a mark, and `lcpArrayPhi()` is the engineered LCP array. A
+level of the recursion takes $T$, the $n$ words of $\mathit{SA}$, $n / 32$
+words for two bit vectors (the types and the LMS places), and at most $15 K$
+words: the counts of the kinds take $4 K$, the sizes and the heads of the
+buckets $2 K$, the seeds $K$ and the parts of the partial induction $8 K$.
+Besides, the stages below take work arrays of $O( m )$ words, for the $m$ LMS
+places of the level: the items of a bucket of the direct sort (and the packed
+text, $\lceil \beta n / 8 \rceil$ bytes), the keys and the groups of the
+suffixes still tied, the $m / 64$ words of their ends, and the count of each
+name, which stays while the level below runs. The levels together take $O( n )$
+words, since a level has at most half the symbols of the one above. We describe
+the steps in the order in which they run ([Algorithm
+15.10](15-string.md#alg-15-10)).
 
 **Types by the carries.** The types are computed 64 places a word, from
 the last word to the first. In a word, let $G$ have the bit of the place

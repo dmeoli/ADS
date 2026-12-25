@@ -28,7 +28,8 @@
  * A list is decoded from its place in the stream, kept for every node in an
  * Elias-Fano sequence [see `EliasFano.h`], after the list of its reference;
  * the chains of references are at most \f$ R \f$ long, so that a list is
- * decoded in \f$ O( R d ) \f$ time for outdegrees up to \f$ d \f$. With the
+ * decoded in \f$ O( R d ) \f$ time for outdegrees up to \f$ d \f$ (its
+ * three parts, each increasing, are merged, not sorted). With the
  * window \f$ W = 7 \f$, the chains \f$ R = 3 \f$ and \f$ L_{\min} = 4 \f$
  * (the defaults of the WebGraph framework) the Web graphs take about 3 bits
  * per edge, against the \f$ \log_2 n \f$ bits of a plain list and the
@@ -87,6 +88,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -195,7 +197,8 @@ class BVGraph
  ///     \ \text{append its integers to } S \cr
  /// 10 & \quad \textbf{while}\ |S| < d\ \textbf{do}\ \text{append the next }
  ///     \text{residual, from its gap, to } S \cr
- /// 11 & \quad \textbf{return}\ S \text{ sorted}
+ /// 11 & \quad \textbf{return}\ \text{the merge of the three increasing }
+ ///     \text{parts of } S \text{ (copied, intervals, residuals)}
  /// \end{array}}
  /// \f]
  /// \pre \f$ x < \mathrm{order}() \f$

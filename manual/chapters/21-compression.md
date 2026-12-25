@@ -401,7 +401,7 @@ area on a text of $n$ symbols, and their costs.
 | `huffmanCompress()` | as above, lengths at most 11 | up to 3 symbols per lookup to decode | static, bytes, four streams |
 | `arithmeticEncode()` | $\le 2 + n H_0$ (exact), about $10^{-4} n$ more on 32 bits | $O( \log \sigma )$, amortized when adaptive (a tree of Fenwick, built in $O( \sigma )$) | static or adaptive |
 | `ransCompress()`, `tansCompress()` | $n H_0$ plus a fraction of a percent | $O( 1 )$, a multiplication or a lookup | static, bytes |
-| `ppmEncode()` | approaches $n H_K$ plus the escapes | $O( K ( K + \sigma_K ) \log n )$ | contexts of up to $K$ symbols |
+| `ppmEncode()` | approaches $n H_K$ plus the escapes | $O( K ( K + \sigma_K ) \log n )$, and $O( \sigma )$ more for a symbol never seen | contexts of up to $K$ symbols |
 
 ## 21.4 The arithmetic code {#sec-21-4}
 
@@ -843,7 +843,12 @@ on the text; beyond that, the escapes cost more than the longer contexts gain,
 as chapter 12 of [Ferragina 2023](Z-bibliography.md#ref-ferragina2023)
 observes. Coding a symbol takes $O( K ( K + \sigma_K ) \log n )$ time, with
 $\sigma_K$ the largest number of symbols seen in a context, since the contexts
-are kept in a balanced tree keyed by their strings. In practice they are kept
+are kept in a balanced tree keyed by their strings; the symbols excluded are
+kept in a sorted list, walked together with the counts of each context (all
+of them were seen in the shorter contexts too), and only a symbol never seen
+before, at most $\sigma$ times in a text, costs $O( \sigma )$ more for the
+context of order $-1$ (since 0.2.0; before, a table of the $\sigma$ symbols,
+up to $2^{16}$, was cleared for every symbol). In practice they are kept
 in a trie of the contexts with links to the suffixes ([Moffat
 1990](Z-bibliography.md#ref-moffat1990)), where the next shorter context is a
 step away. Among the escape methods of the literature are A, $1 / ( m + 1 )$,

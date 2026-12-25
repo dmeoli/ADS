@@ -27,17 +27,19 @@
  *
  * Coding \f$ S[ i ] \f$ takes \f$ O( K ( K + \sigma_K ) \log n ) \f$ time,
  * with \f$ \sigma_K \f$ the largest number of symbols seen in a context, the
- * contexts being in a balanced tree keyed by their strings; the practice keeps
- * them in a trie of the contexts with links to the suffixes (Moffat), where
- * the next context is a step away. The compression approaches the entropy of
- * order \f$ K \f$ [see `Entropy.h`], and that of the text grows with \f$ K \f$
- * up to 4 or 5 symbols, beyond which the escapes cost more than the longer
- * contexts gain, as the same chapter observes. The escape methods of the
- * literature are A, \f$ 1 / ( n + 1 ) \f$, and B, \f$ q / n \f$, of Cleary and
- * Witten; C, here; D, \f$ q / 2 n \f$; P, X and XC of Witten and Bell, from
- * the symbols seen once; the PPMd of Shkarin estimates it from the statistics
- * of similar contexts, and PPM* of Cleary, Teahan and Witten uses contexts of
- * unbounded length.
+ * contexts being in a balanced tree keyed by their strings and the symbols
+ * excluded in a sorted list, and \f$ O( |\Sigma| ) \f$ more for a symbol never
+ * seen, which reaches the context of order \f$ -1 \f$; the practice keeps them
+ * in a trie of the contexts with links to the suffixes (Moffat), where the
+ * next context is a step away. The compression approaches the entropy of order
+ * \f$ K \f$ [see `Entropy.h`], and that of the text grows with \f$ K \f$ up to
+ * 4 or 5 symbols, beyond which the escapes cost more than the longer contexts
+ * gain, as the same chapter observes. The escape methods of the literature are
+ * A, \f$ 1 / ( n + 1 ) \f$, and B, \f$ q / n \f$, of Cleary and Witten; C,
+ * here; D, \f$ q / 2 n \f$; P, X and XC of Witten and Bell, from the symbols
+ * seen once; the PPMd of Shkarin estimates it from the statistics of similar
+ * contexts, and PPM* of Cleary, Teahan and Witten uses contexts of unbounded
+ * length.
  *
  * The contracts [see `Contract.h`]: \f$ K \ge 0 \f$,
  * \f$ 1 \le |\Sigma| \le 2^{16} \f$, a symbol in \f$ [ 0 , |\Sigma| ) \f$;

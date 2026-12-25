@@ -1156,12 +1156,20 @@ In the code the slope $\alpha$ is kept in a `double`, whose rounding may spread
 the $d_i$ by a few units on items of 64 bits. `LAVector` therefore computes the
 corrections with the rounded slope and gives each segment the width $w_j$ of
 the range of the corrections of the segment, so that (22.14) holds with $w_j$
-in place of $c$ ($c$, or one bit more). One can count the space as follows. A
-segment takes 24 bytes (the base, the slope, and the place of its corrections
-with their width; its first item is its base plus its first correction). Its
-first place takes a field of $\lceil \log_2 n \rceil$ bits, and the two tables
-that find a segment by a place and by a value about two fields of $\lceil
-\log_2 m \rceil$ bits per segment. Hence the sequence takes about
+in place of $c$ ($c$, or one bit more). The corrections are differences modulo
+$2^{64}$, so that a range wider than $2^{63}$ (at $c = 63$, or near the ends of
+$[ 0 , 2^{64} )$) takes a field of 64 bits and is still exact. Decoding
+recomputes $\lfloor \alpha ( i - p_j ) \rfloor$ in `double` as the construction
+did; hence a sequence written to a file is read back right only by code that
+evaluates the products of `double` in `double` (as on SSE2 and NEON,
+`FLT_EVAL_METHOD` 0) and is not compiled with `-ffast-math`, which the library
+assumes (the x87 evaluation in 80 bits may round a product otherwise). One can
+count the space as follows. A segment takes 24 bytes (the base, the slope, and
+the place of its corrections with their width; its first item is its base plus
+its first correction). Its first place takes a field of
+$\lceil \log_2 n \rceil$ bits, and the two tables that find a segment by a
+place and by a value about two fields of $\lceil \log_2 m \rceil$ bits per
+segment. Hence the sequence takes about
 
 $$
 \sum_j w_j ( p_{j+1} - p_j ) + m \big( 192 + \lceil \log_2 n \rceil +
@@ -1843,17 +1851,19 @@ decoding of a list of `BVGraph`, and two of its steps
 A list is decoded from its place in the stream, kept for each node in an
 Elias-Fano sequence, after the list of its reference. Since the chains of
 references are at most $R$ long, a list is decoded in $O( R d )$ time for
-outdegrees up to $d$. With the window $W = 7$, the chains $R = 3$ and $L_{\min}
-= 4$ (the defaults of the WebGraph framework), the Web graphs usually take
-about 3 bits per edge, as Boldi and Vigna measure, against the $\log_2 n$ bits
-of a plain list and the $2 + \log_2( n^2 / m )$ of Elias-Fano. Also, the
-WebGraph framework codes the gaps by the $\zeta$ codes, tuned to their
-power-law distribution, and reorders the nodes (e.g., by the layered label
-propagation of [Boldi et al. 2011](Z-bibliography.md#ref-boldi2011)) to make
-the locality stronger; neither is in chapter 15 of Ferragina, nor in the
-library. The functions `copyList()`, `copyBlocks()`, `intervals()` and
-`residualGaps()` are the steps of the coding, given for the examples of that
-chapter.
+outdegrees up to $d$: the items copied, the intervals and the residuals are
+three increasing sequences, which are merged in one pass at each list of the
+chain (since 0.2.0; before, a sort made it $O( R d \log d )$). With the window
+$W = 7$, the chains $R = 3$ and $L_{\min} = 4$ (the defaults of the WebGraph
+framework), the Web graphs usually take about 3 bits per edge, as Boldi and
+Vigna measure, against the $\log_2 n$ bits of a plain list and the
+$2 + \log_2( n^2 / m )$ of Elias-Fano. Also, the WebGraph framework codes the
+gaps by the $\zeta$ codes, tuned to their power-law distribution, and reorders
+the nodes (e.g., by the layered label propagation of [Boldi et al.
+2011](Z-bibliography.md#ref-boldi2011)) to make the locality stronger; neither
+is in chapter 15 of Ferragina, nor in the library. The functions `copyList()`,
+`copyBlocks()`, `intervals()` and `residualGaps()` are the steps of the coding,
+given for the examples of that chapter.
 
 The $k^2$-tree of [Brisaboa, Ladra and Navarro
 2014](Z-bibliography.md#ref-brisaboa2014) (`K2Tree`) splits the adjacency
