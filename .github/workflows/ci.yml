@@ -1681,9 +1681,9 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest , cxx: clang++ }
-          # GCC rejects the static functions of Highway in the module
-          - { os: ubuntu-latest , cxx: g++ , image: "gcc:15" ,
-              flags: "-DADS_WITH_HIGHWAY=OFF" }
+          # GCC on the Highway that CMake fetches, whose headers it copies
+          # with no static for the module [see cmake/ADSHighwayModule.cmake]
+          - { os: ubuntu-latest , cxx: g++ , image: "gcc:15" }
           - { os: macos-latest , cxx: llvm }
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}

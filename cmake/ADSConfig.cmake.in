@@ -119,6 +119,32 @@ if (NOT TARGET ADS::ADS)
     include("${ADS_CMAKE_DIR}/ADSTargets.cmake")
 endif ()
 
+# the modules, which the importer compiles again, with GCC on the copies of
+# the headers of Highway with no static, written from the Highway found
+# here and first on their include path [see ADSHighwayModule.cmake]
+if (ADS_WITH_HIGHWAY AND TARGET ADS::ADS_module
+    AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    include("${ADS_CMAKE_DIR}/ADSHighwayModule.cmake")
+    set(_ads_dir ${CMAKE_BINARY_DIR}/ads-hwy-module)
+    ads_hwy_module(${_ads_dir} "${HWY_INCLUDE_DIR}" _ads_ok)
+    if (_ads_ok)
+        foreach (_ads_t ADS_module_core ADS_module_base ADS_module_advanced
+                        ADS_module)
+            get_target_property(_ads_inc ADS::${_ads_t}
+                                IMPORTED_CXX_MODULES_INCLUDE_DIRECTORIES)
+            if (NOT _ads_inc)
+                set(_ads_inc "")
+            endif ()
+            set_target_properties(ADS::${_ads_t} PROPERTIES
+                    IMPORTED_CXX_MODULES_INCLUDE_DIRECTORIES
+                    "${_ads_dir};${_ads_inc}")
+        endforeach ()
+    endif ()
+    unset(_ads_dir)
+    unset(_ads_ok)
+    unset(_ads_inc)
+endif ()
+
 # the component LEMON, if ADS was built with it and LEMON is found again
 set(ADS_LEMON_FOUND FALSE)
 if (@ADS_USE_LEMON@)

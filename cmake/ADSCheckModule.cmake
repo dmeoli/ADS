@@ -13,7 +13,11 @@
 #        the templates of the module use only in their instantiations.        #
 #    GCC (15 and 16) also stops on the functions of Highway, which are        #
 #    static and so exposed by the module as entities local to a unit: with    #
-#    GCC the module is built only with ADS_WITH_HIGHWAY=OFF.                  #
+#    GCC and Highway the module is built on the copies of its headers with    #
+#    no static (ADS_HWY_MODULE_DIR, see ADSHighwayModule.cmake), and turned   #
+#    off where they cannot be written. GCC rejects as well the entities of    #
+#    Boost local to a unit (e.g., in Boost.Unordered and Boost.Interprocess   #
+#    1.83): with GCC the module is built only with ADS_WITH_BOOST=OFF.        #
 #                                                                             #
 #      include(cmake/ADSCheckModule.cmake)                                    #
 #      ads_check_module()                                                     #
@@ -48,9 +52,15 @@ function(ads_check_module)
                  OR (_id STREQUAL "GNU" AND _ver VERSION_GREATER_EQUAL 15)))
             set(_why "the compiler ${_id} ${_ver} does not build the module \
 (Clang 16 or GCC 15 or later is needed)")
-        elseif (_id STREQUAL "GNU" AND ADS_USE_HIGHWAY)
+        elseif (_id STREQUAL "GNU" AND ADS_USE_BOOST)
+            set(_why "GCC rejects in the module the entities of Boost local \
+to a unit (build the module with ADS_WITH_BOOST=OFF)")
+        elseif (_id STREQUAL "GNU" AND ADS_USE_HIGHWAY
+                AND NOT ADS_HWY_MODULE_DIR)
             set(_why "GCC rejects in the module the functions of Highway, \
-which are static (build the module with ADS_WITH_HIGHWAY=OFF)")
+which are static, and its hwy/base.h has no line \"#define HWY_API static\" \
+to rewrite [see ADSHighwayModule.cmake] (build the module with \
+ADS_WITH_HIGHWAY=OFF)")
         elseif (_id STREQUAL "Clang"
                 AND NOT CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS)
             set(_why "clang-scan-deps, which scans the module dependencies \

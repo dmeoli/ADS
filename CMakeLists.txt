@@ -563,8 +563,23 @@ message(STATUS "ADS: runtimes of the program found: ${ADS_INTEROP_BUILT}")
 # they are built when ADS_BUILD_MODULE is ON, which needs CMake 3.28, a
 # generator that scans the module dependencies and a compiler that builds
 # modules. Where one is missing, the option is turned off with a warning
-# [see ADSCheckModule.cmake].
+# [see ADSCheckModule.cmake]. GCC compiles them on Highway with no static
+# [see ADSHighwayModule.cmake], the copies of its headers in hwy-module.
 option(ADS_BUILD_MODULE "build the C++20 module ads [see src/ADS.cppm]" OFF)
+set(ADS_HWY_MODULE_DIR "")
+if (ADS_BUILD_MODULE AND ADS_USE_HIGHWAY
+    AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ADSHighwayModule.cmake)
+    set(ADS_HWY_MODULE_INC "${HWY_INCLUDE_DIR}")
+    if (NOT ADS_HWY_FOUND)
+        set(ADS_HWY_MODULE_INC "${hwy_SOURCE_DIR}")
+    endif ()
+    ads_hwy_module(${CMAKE_CURRENT_BINARY_DIR}/hwy-module
+                   "${ADS_HWY_MODULE_INC}" ADS_HWY_MODULE_OK)
+    if (ADS_HWY_MODULE_OK)
+        set(ADS_HWY_MODULE_DIR ${CMAKE_CURRENT_BINARY_DIR}/hwy-module)
+    endif ()
+endif ()
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ADSCheckModule.cmake)
 ads_check_module()
 if (ADS_BUILD_MODULE)
@@ -588,6 +603,12 @@ if (ADS_BUILD_MODULE)
         target_include_directories(${target} PRIVATE
                 $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
                 $<INSTALL_INTERFACE:include>)
+        # the copies of Highway first, written again for the importer of
+        # the installed module [see ADSConfig.cmake]
+        if (ADS_HWY_MODULE_DIR)
+            target_include_directories(${target} BEFORE PRIVATE
+                    $<BUILD_INTERFACE:${ADS_HWY_MODULE_DIR}>)
+        endif ()
         if (ADS_DEFINITIONS)
             target_compile_definitions(${target} PRIVATE ${ADS_DEFINITIONS})
         endif ()
@@ -1196,8 +1217,8 @@ write_basic_package_version_file(
 
 # Install the package version and configuration files, with the modules of
 # GMP, of the CBLAS, of Boost, of Hurchalla, of hwloc, of libsais, of
-# Highway, of abLEMON and of the runtimes of a program that the configuration
-# file includes.
+# Highway (and of its copies for the module), of abLEMON and of the runtimes
+# of a program that the configuration file includes.
 install(FILES
         ${CMAKE_CURRENT_BINARY_DIR}/ADSConfig.cmake
         ${CMAKE_CURRENT_BINARY_DIR}/ADSConfigVersion.cmake
@@ -1208,6 +1229,7 @@ install(FILES
         cmake/ADSHwloc.cmake
         cmake/ADSLibsais.cmake
         cmake/ADSHighway.cmake
+        cmake/ADSHighwayModule.cmake
         cmake/ADSLemon.cmake
         cmake/ADSLemonShim.cmake
         cmake/ADSInterop.cmake

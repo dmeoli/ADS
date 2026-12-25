@@ -21,8 +21,12 @@
 #   not with the other options of $(ADSINC) (e.g., -fopenmp, which no header  #
 #   needs), since a module file is only imported with the options it was      #
 #   made with: the importers have to be compiled with the same $(CXXFLAGS)    #
-#   and -pthread, and with $(ADSMODSW). The makefile is included by           #
-#   makefile, after $(ADSH), on which the interface depends.                  #
+#   and -pthread, and with $(ADSMODSW). With g++ and Highway, the             #
+#   interfaces are compiled on the copies of the headers of Highway with no   #
+#   static, which g++ rejects in a module, written into                       #
+#   $(ADSODR)/hwy-module by the rules of cmake/ADSHighwayModule.cmake. The    #
+#   makefile is included by makefile, after $(ADSH), on which the interface   #
+#   depends.                                                                  #
 #                                                                             #
 #   Input:  $(CXX)         = compiler command                                 #
 #           $(CXXFLAGS)    = compiler options                                 #
@@ -35,6 +39,11 @@
 #           $(ADSMODFLAGS) = further options of the interface (e.g., the -D   #
 #                            of the contracts), the same for the importers    #
 #           $(ADSCLANG)    = not empty if $(CXX) is clang++ [see makefile-OS] #
+#           $(ADSHWYON)    = 1 if ADS is built on Highway, whose prefix is    #
+#                            $(HWY_ROOT) [see makefile-c]                     #
+#           $(ADSBOOSTON)  = 1 if ADS is built on Boost, whose entities local #
+#                            to a unit g++ rejects in the module, which is    #
+#                            then not built                                   #
 #                                                                             #
 #   Output: $(ADSMODOBJ)   = the objects of the module ads and of those of    #
 #                            the sets, empty if they are not built            #
@@ -61,6 +70,11 @@ ifneq ($(filter-out 0,$(ADSMOD)),)
     ifeq ($(ADSMODkind),)
         $(warning ADSMOD is turned off: $(CXX) $(ADSMODver) does not \
 	build the modules (clang++ 16 or g++ 15 or later is needed))
+    endif
+    ifeq ($(ADSMODkind)$(ADSBOOSTON),gcc1)
+        $(warning ADSMOD is turned off: g++ rejects in the module the \
+	entities of Boost local to a unit (build it with ADS_WITH_BOOST=0))
+        ADSMODkind =
     endif
 endif
 
@@ -94,6 +108,17 @@ endif
 # the -I, -isystem, -D and -U of ADS, those of the interface
 ADSMODINC = $(filter -I% -isystem% -D% -U%,$(ADSINC))
 
+# with g++ and Highway, the copies of its headers with no static, first on
+# the include path of the interfaces, from the prefix of Highway or from
+# where the compiler finds hwy/base.h
+ifeq ($(ADSMODkind)$(ADSHWYON),gcc1)
+    ADSMODhwy = $(or $(if $(libHighwayBSCDIR),$(libHighwayBSCDIR)/include),\
+	$(patsubst %/hwy/base.h,%,$(filter %/hwy/base.h,$(shell echo \
+	'$(ADShash)include <hwy/base.h>' | $(CXX) -x c++ -M - 2>$(ADSNULL)))))
+    ADSMODHWY = $(ADSODR)/hwy-module/.written
+    ADSMODINC := -I$(ADSODR)/hwy-module $(ADSMODINC)
+endif
+
 # the rules of the modules- - - - - - - - - - - - - - - - - - - - - - - - - -
 # $(call ADSMODrule,<module>): the object and the module file of <module>,
 # after those of the modules it imports
@@ -112,7 +137,7 @@ ifeq ($(ADSMODkind),gcc)
 define ADSMODrule
 $$(ADSODR)/$(1).o: $$(ADSSDR)/src/$$(ADSMODsrc_$(1)).cppm $$(ADSH) \
                    $$(foreach m,$$(ADSMODimp_$(1)),$$(ADSODR)/$$(m).o) \
-                   | $$(ADSODR)/ads.map
+                   $$(ADSMODHWY) | $$(ADSODR)/ads.map
 	$$(CXX) $$(CXXFLAGS) $$(ADSMODINC) $$(ADSMODFLAGS) \
 	$$(ADSMODSW) -x c++ -c $$< -o $$@ -pthread
 endef
@@ -121,6 +146,18 @@ $(ADSODR)/ads.map:
 	@mkdir -p $(ADSODR)
 	for m in $(ADSMODSETS) ads; do \
 	  echo "$$m $(abspath $(ADSODR))/$$m.gcm"; done > $@
+
+# each header of Highway that the rules change, written with them
+$(ADSODR)/hwy-module/.written:
+	@mkdir -p $(ADSODR)/hwy-module
+	cd "$(ADSMODhwy)" && for f in $$(find hwy -name '*.h'); do \
+	  o="$(abspath $(ADSODR))/hwy-module/$$f"; mkdir -p "$${o%/*}"; \
+	  sed -E -e 's/^#define HWY_API static /#define HWY_API /' \
+	  -e 's/^static //' \
+	  -e '/\\$$/s/^( *)static (HWY_INLINE|HWY_API|constexpr)/\1\2/' \
+	  "$$f" > "$$o"; \
+	  cmp -s "$$f" "$$o" && rm -f "$$o"; done; true
+	@touch $@
 endif
 
 ifneq ($(ADSMODkind),)
@@ -134,5 +171,6 @@ endif
 clean::
 	rm -f $(foreach m,ads.core ads.base ads.advanced ads,$(ADSODR)/$(m).o \
 	$(ADSODR)/$(m).pcm $(ADSODR)/$(m).gcm) $(ADSODR)/ads.map
+	rm -rf $(ADSODR)/hwy-module
 
 ############################# End of makefile-mod #############################

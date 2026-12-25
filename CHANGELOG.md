@@ -1293,9 +1293,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which has no Highway, on that of the system. The installed ADS links the
   targets of the package of CMake of Highway where it has one, with their
   macros (`HWY_STATIC_DEFINE` of a static Highway, which MSVC needs), and
-  GCC builds the module only with `ADS_WITH_HIGHWAY=OFF`, rejecting the
-  static functions of Highway in a module. Sections 1.10.3, 1.10.4 and
-  5.9 of the manual say so
+  GCC, which rejects the static functions of Highway in a module, compiles
+  the interfaces of the modules on copies of the headers of Highway with no
+  such static (`cmake/ADSHighwayModule.cmake`, written again by
+  `find_package(ADS)` and by `lib/makefile-mod`), while the units that
+  include the headers compile on Highway as it is; with GCC the module is
+  turned off on Boost, whose entities local to a unit GCC rejects as well.
+  Sections 1.10.3, 1.10.4, 1.10.5 and 5.9 of the manual say so
 - the kernels of `Simd.h` are compiled by default for the set of vector
   instructions that the flags of the compiler give (`HWY_COMPILE_ONLY_STATIC`),
   as those of `SimdInline.h`, each translation unit at about half the time
