@@ -170,8 +170,10 @@ inline Word128 dotProduct( Int128 u1 , Int128 v1 , Int128 u2 , Int128 v2 ,
  std::uint64_t h1 , h2;
  const std::uint64_t a = magnitude( u1 , s1 ) , b = magnitude( u2 , s2 ) ,
 		     c = magnitude( v1 , s3 ) , d = magnitude( v2 , s4 );
- const Word128 p( h1 , wideProduct( a , b , h1 ) );
- const Word128 q( h2 , wideProduct( c , d , h2 ) );
+ // the low words first: the order of the arguments of a call is not fixed
+ const std::uint64_t l1 = wideProduct( a , b , h1 ) ,
+		     l2 = wideProduct( c , d , h2 );
+ const Word128 p( h1 , l1 ) , q( h2 , l2 );
  const bool np = s1 != s2 , nq = s3 != s4;
  if( np == nq ) {
   neg = np;
@@ -240,10 +242,12 @@ inline double spectralTest2( std::uint64_t a , std::uint64_t m )
  // / ( a^2 + 1 ) ]; from then on the components are below 2^64 and the
  // squared norms below 2^128, since the area of the basis is m, so that
  // integers of 128 bits make every step exact
- std::uint64_t h;
- const Word128 am =
-   m ? Word128( h , detail::wideProduct( a , m , h ) ) : Word128( a , 0 );
- const Word128 a2( h , detail::wideProduct( a , a , h ) );
+ // the low words first: the order of the arguments of a call is not fixed
+ std::uint64_t h = 0;
+ const std::uint64_t lm = m ? detail::wideProduct( a , m , h ) : 0;
+ const Word128 am = m ? Word128( h , lm ) : Word128( a , 0 );
+ const std::uint64_t la = detail::wideProduct( a , a , h );
+ const Word128 a2( h , la );
  const std::uint64_t q0 = detail::roundedQuotient( am , a2 + Word128( 1 ) );
  Int128 M;  // m as an integer of 128 bits
  M.lo = m;
