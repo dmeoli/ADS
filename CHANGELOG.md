@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ADS::core`, the headers with the threads and libatomic alone, none of
+  the optional backends (GMP, the CBLAS, Boost, Hurchalla, hwloc, libsais,
+  Highway) that `ADS::ADS` links when they are found: installed and
+  exported with the package, as its component `core`, which asked alone
+  looks for no backend, and as `ads-core.pc`, `@ads//:core` of Bazel and
+  `dependency('ads-core')` of Meson; through it the headers of
+  `ADS/interop/boost/` stop with an error that names `ADS::ADS`, by the
+  macro `ADS_CORE_ONLY`. `ADS::ADS` is unchanged. Section 1.10.3 of the
+  manual describes it, the tests `core-target`, `core-target.libraries` and
+  `core-boost`, and `use-core` of `packaging/test`, check it
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX

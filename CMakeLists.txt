@@ -50,12 +50,23 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildType.cmake)
 # generating the target import file (ADSTargets.cmake): a target that finds
 # ADS in its build directory looks into the BUILD_INTERFACE path for the
 # headers, one that finds it installed into the INSTALL_INTERFACE path.
+# ADS_core, exported as ADS::core (since 0.2.0), has the same headers, the
+# threads and libatomic alone: none of the optional backends below, which
+# ADS::ADS links when they are found, and ADS_CORE_ONLY, by which the
+# headers that need one of them stop with the name of the target to link
+# [see include/ADS/interop/boost]. It is for a program that wants the
+# executors and the containers without the libraries of the backends.
 add_library(ADS INTERFACE)
-target_include_directories(ADS INTERFACE
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
-        $<INSTALL_INTERFACE:include>)
-target_compile_features(ADS INTERFACE cxx_std_20)
+add_library(ADS_core INTERFACE)
+set_target_properties(ADS_core PROPERTIES EXPORT_NAME core)
+foreach (t IN ITEMS ADS ADS_core)
+    target_include_directories(${t} INTERFACE
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
+            $<INSTALL_INTERFACE:include>)
+    target_compile_features(${t} INTERFACE cxx_std_20)
+endforeach ()
+target_compile_definitions(ADS_core INTERFACE ADS_CORE_ONLY)
 
 # ----- Sanitizers ---------------------------------------------------------- #
 # The sanitizers of this build, read from the options of the compiler
@@ -82,8 +93,10 @@ foreach (s IN LISTS _ads_san)
 endforeach ()
 foreach (s ADDRESS THREAD)
     if (ADS_SANITIZE_${s})
-        target_compile_definitions(ADS INTERFACE
-                                   $<BUILD_INTERFACE:ADS_SANITIZE_${s}>)
+        foreach (t IN ITEMS ADS ADS_core)
+            target_compile_definitions(${t} INTERFACE
+                                       $<BUILD_INTERFACE:ADS_SANITIZE_${s}>)
+        endforeach ()
     endif ()
 endforeach ()
 message(STATUS "ADS: sanitizers: address ${ADS_SANITIZE_ADDRESS}, "
@@ -93,6 +106,7 @@ message(STATUS "ADS: sanitizers: address ${ADS_SANITIZE_ADDRESS}, "
 # projects that take ADS as a subproject, can use the library with the same
 # notation as the installed one.
 add_library(ADS::ADS ALIAS ADS)
+add_library(ADS::core ALIAS ADS_core)
 
 # ----- Configuration header ------------------------------------------------ #
 # This generates ADS/ADSConfig.h, with the version, in the build directory;
@@ -125,6 +139,7 @@ endif ()
 # The pool of threads of ADS [see include/ADS/parallel].
 find_package(Threads REQUIRED)
 target_link_libraries(ADS INTERFACE Threads::Threads)
+target_link_libraries(ADS_core INTERFACE Threads::Threads)
 
 # libatomic for the atomics wider than two words, which std::atomic_ref
 # reads and writes under a lock [see ConcurrentCuckooTable.h]: linked only
@@ -151,6 +166,7 @@ endif ()
 cmake_pop_check_state()
 if (ADS_ATOMIC_LIBATOMIC)
     target_link_libraries(ADS INTERFACE atomic)
+    target_link_libraries(ADS_core INTERFACE atomic)
 endif ()
 
 # BigInteger and Rational on GMP [see BigInteger.h and Rational.h], gemm()
@@ -1061,8 +1077,8 @@ set(ADS_INSTALL_CMAKEDIR ${CMAKE_INSTALL_DATADIR}/cmake/ADS
 set(ADS_INSTALL_PKGCONFIGDIR ${CMAKE_INSTALL_DATADIR}/pkgconfig
     CACHE STRING "where to install ads.pc")
 
-# Install the library
-install(TARGETS ADS EXPORT ADSTargets)
+# Install the library, and ADS::core
+install(TARGETS ADS ADS_core EXPORT ADSTargets)
 
 # Install the target of the interoperation with abLEMON, in a file of its own
 # that ADSConfig.cmake includes when abLEMON is found again
@@ -1187,6 +1203,21 @@ if (ADS_USE_HIGHWAY)
 endif ()
 configure_file(cmake/ads.pc.in ${CMAKE_CURRENT_BINARY_DIR}/ads.pc @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ads.pc
+        DESTINATION ${ADS_INSTALL_PKGCONFIGDIR})
+
+# Generate and install ads-core.pc, the flags of ADS::core: the headers,
+# ADS_CORE_ONLY, the option of the threads that FindThreads found and
+# libatomic where the targets link it, no backend.
+set(ADS_CORE_PC_LIBS "")
+if (CMAKE_THREAD_LIBS_INIT)
+    set(ADS_CORE_PC_LIBS " ${CMAKE_THREAD_LIBS_INIT}")
+endif ()
+if (ADS_ATOMIC_LIBATOMIC)
+    string(APPEND ADS_CORE_PC_LIBS " -latomic")
+endif ()
+configure_file(cmake/ads-core.pc.in ${CMAKE_CURRENT_BINARY_DIR}/ads-core.pc
+               @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ads-core.pc
         DESTINATION ${ADS_INSTALL_PKGCONFIGDIR})
 
 # Generate and install ads-lemon.pc, ads.pc with the define and the flags of

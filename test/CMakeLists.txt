@@ -286,6 +286,31 @@ set_tests_properties(fastflow-order PROPERTIES
         PASS_REGULAR_EXPRESSION "included after a header of FastFlow"
         RESOURCE_LOCK ads_build_tree)
 
+# ADS::core, the headers with the threads alone [see
+# packaging/test/core.cpp]: a program on its executors and containers that
+# links no library of a backend, and a header that needs Boost, whose build
+# must stop with the error that names ADS::ADS
+set(ADS_CORE_TEST ${PROJECT_SOURCE_DIR}/packaging/test)
+add_executable(core_target ${ADS_CORE_TEST}/core.cpp)
+target_link_libraries(core_target PRIVATE ADS::core)
+target_compile_options(core_target PRIVATE ${ADS_TEST_WARNINGS})
+add_test(NAME core-target COMMAND core_target)
+find_program(ADS_LDD NAMES ldd otool)
+if (ADS_LDD)
+    add_test(NAME core-target.libraries
+             COMMAND ${CMAKE_COMMAND} -DLDD=${ADS_LDD}
+                     -DPROGRAM=$<TARGET_FILE:core_target>
+                     -P ${ADS_CORE_TEST}/core_libraries.cmake)
+endif ()
+add_executable(core_boost EXCLUDE_FROM_ALL ${ADS_CORE_TEST}/core_boost.cpp)
+target_link_libraries(core_boost PRIVATE ADS::core)
+add_test(NAME core-boost
+         COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
+                 --target core_boost --config $<CONFIG>)
+set_tests_properties(core-boost PROPERTIES
+        PASS_REGULAR_EXPRESSION "link ADS::ADS, not ADS::core"
+        RESOURCE_LOCK ads_build_tree)
+
 # the wrong attachments of an observer, a test of the compiler [see
 # modification_attach.cpp]: each case must fail with the error of the
 # subject

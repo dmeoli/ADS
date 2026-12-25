@@ -40,6 +40,12 @@
  #define __ADS_interop_boost_FromBGL
 /* self-identification: #endif constant */
 
+// through ADS::core, which has no backend, a clear stop in place of a
+// header that declares nothing
+#if defined( ADS_CORE_ONLY ) && ! defined( ADS_WITH_BOOST )
+ #error "interop/boost/FromBGL.h needs Boost: link ADS::ADS, not ADS::core"
+#endif
+
 #if defined( ADS_WITH_BOOST )
 
 /*--------------------------------------------------------------------------*/

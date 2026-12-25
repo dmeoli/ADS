@@ -1846,6 +1846,34 @@ prog: prog.cpp $(ADSH) $(ADSOBJ)
 	$(CXX) $(CXXFLAGS) $(ADSINC) -o $@ prog.cpp $(ADSOBJ) $(ADSLIB)
 ```
 
+The package also defines `ADS::core` (since 0.2.0), with the same headers, the
+threads and libatomic (where the compiler needs it for the wide atomics), but
+none of the optional backends of [§1.10.4](01-introduction.md#sec-1-10-4) that
+`ADS::ADS` links whenever they are found (GMP, the CBLAS, Boost, Hurchalla,
+hwloc, libsais and Highway), so that a program that needs only the executors
+and the containers does not take their libraries, e.g., the threads of the
+server of OpenBLAS. Such a program writes
+
+```cmake
+find_package(ADS REQUIRED COMPONENTS core)
+target_link_libraries(<target> PRIVATE ADS::core)
+```
+
+where the component `core`, asked alone, looks for none of the backends, and
+the package is thus found also where they are missing; `ads-core.pc` gives the
+same flags to pkg-config, `@ads//:core` to Bazel and `dependency('ads-core')`
+to Meson. The name is that of the link, not of the set core of
+[§1.9](01-introduction.md#sec-1-9), since `ADS::core` has all the headers.
+Through it, each header that `ADS::ADS` would delegate to a backend runs the
+code of ADS, with the same results (e.g., `BigInteger` without GMP, and
+`pinThread()` of `parallel/Affinity.h`, which without hwloc pins nothing),
+whereas the headers of `ADS/interop/boost/`, which have no code without Boost,
+stop with an error that names `ADS::ADS` (both checked by the tests
+`core-target` and `core-boost`). We remark that the macros of the backends must
+be the same in all the translation units of a program (cf. `Abi.h`), and thus a
+program links either `ADS::core` or `ADS::ADS` in all of them; the modules of
+[§1.10.5](01-introduction.md#sec-1-10-5) are compiled on `ADS::ADS`.
+
 The packages of vcpkg (`ads`), conda-forge (`cpp-ads`), Homebrew, Debian and
 Ubuntu (`libads-dev`), Conan, Spack, Nix, the AUR, MSYS2 and xmake install the
 same files, from the recipes of `packaging/`. Without installing anything, a
