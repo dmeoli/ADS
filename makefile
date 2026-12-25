@@ -30,6 +30,9 @@
 #     make sets        writes the entry points of the sets of the headers     #
 #                      [see cmake/ads_sets.txt], as each make does            #
 #     make test-sets   compiles each alone, which make test also does         #
+#     make test-exhaustive                                                    #
+#                      the exhaustive tests, minutes long, not in make test   #
+#                      [see test/exhaustive.cpp]                              #
 #     make backends    tells whether GMP, a CBLAS, Boost, Highway, abLEMON,   #
 #                      MPI and the runtimes of a program were found           #
 #     make bench       builds the benchmarks in $(BUILD)                      #
@@ -206,6 +209,15 @@ test-abi: | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $(BUILD)/abi_units$(ADSEXE) test/abi_units.cpp \
 	 $(BUILD)/abi_unit_a.o $(BUILD)/abi_unit_b.o $(LIBS)
 	$(BUILD)/abi_units$(ADSEXE)
+
+# the exhaustive tests, not in tests.txt [see test/exhaustive.cpp]: minutes
+# on a runner, so not in make test
+test-exhaustive: | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(INC) -o $(BUILD)/exhaustive$(ADSEXE) \
+	 test/exhaustive.cpp $(LIBS)
+	for t in miller-rabin-32 miller-rabin-64; do \
+	  $(BUILD)/exhaustive$(ADSEXE) $$t || exit 1; \
+	done
 
 # the sort and the runtime over the processes of MPI, and the examples of
 # MPI of appendix C of the manual [see test/interop_examples_mpi.cpp], not in
@@ -897,6 +909,6 @@ clean::
 	rm -rf $(BUILD)
 
 .PHONY: all test test-mpi test-boost-mpi test-abi bench install clean \
-        backends sets test-sets
+        backends sets test-sets test-exhaustive
 
 ############################### End of makefile ###############################

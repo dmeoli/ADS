@@ -1,0 +1,34 @@
+###############################################################################
+#                              exhaustive.yml                                 #
+#                                                                             #
+# Runs the exhaustive tests of ADS [see test/exhaustive.cpp], the label       #
+# exhaustive of ctest, built with ADS_TEST_EXHAUSTIVE: isPrime() on every odd #
+# number below 2^32 against a sieve, which checks the table of the hashed     #
+# bases of Miller and Rabin, and on windows around the bounds of the sets of  #
+# 64 bits. They take about 4 minutes of a processor (1 minute on the 4 of a   #
+# runner), so they run once a week, at each push to main and by hand, not     #
+# on every push.                                                              #
+###############################################################################
+
+name: Exhaustive
+
+on:
+  push:
+    branches: [ main ]
+  schedule:
+    - cron: '17 3 * * 0'
+  workflow_dispatch:
+
+jobs:
+  exhaustive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the exhaustive tests, by CMake
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+                -DADS_TEST_EXHAUSTIVE=ON
+          cmake --build build --parallel 4 --target exhaustive
+          ctest --test-dir build -L exhaustive --no-tests=error \
+                --output-on-failure
+

@@ -107,6 +107,33 @@ set_tests_properties(engineered_runtime.worker-run-nested
                      engineered_runtime.stealing-frontier-rerun
                      PROPERTIES LABELS hangs)
 
+# the bounds of the manual checked by counts [see complexity.cpp]: the
+# label complexity, for ctest -L complexity
+get_property(_ads_tests DIRECTORY PROPERTY TESTS)
+foreach (t IN LISTS _ads_tests)
+    if (t MATCHES "^complexity\\.")
+        set_tests_properties(${t} PROPERTIES LABELS complexity)
+    endif ()
+endforeach ()
+
+# the exhaustive tests [see exhaustive.cpp], not in tests.txt: minutes on a
+# runner and hours under the sanitizers, so built only with
+# ADS_TEST_EXHAUSTIVE, under the label exhaustive, which the scheduled job
+# of .github/workflows/exhaustive.yml runs
+option(ADS_TEST_EXHAUSTIVE "the exhaustive tests, label exhaustive" OFF)
+if (ADS_TEST_EXHAUSTIVE)
+    add_executable(exhaustive exhaustive.cpp)
+    target_link_libraries(exhaustive PRIVATE ADS::ADS Threads::Threads)
+    target_compile_definitions(exhaustive PRIVATE
+                               ADS_CONTRACTS=${ADS_TEST_CONTRACTS})
+    target_compile_options(exhaustive PRIVATE ${ADS_TEST_OPTIONS})
+    foreach (t miller-rabin-32 miller-rabin-64)
+        add_test(NAME exhaustive.${t} COMMAND exhaustive ${t})
+        set_tests_properties(exhaustive.${t} PROPERTIES LABELS exhaustive
+                             TIMEOUT 7200)
+    endforeach ()
+endif ()
+
 # the sort and the runtime over the processes of MPI, not in tests.txt:
 # on 1 to 4 processes
 if (ADS_USE_MPI)

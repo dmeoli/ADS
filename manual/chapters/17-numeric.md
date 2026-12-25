@@ -1983,7 +1983,12 @@ from 3 to 7 bases, according to the thresholds of the sets of bases found
 by computation and collected by [Sinclair and
 others](Z-bibliography.md#ref-sinclair), in the line of the bounds of
 [Jaeschke 1993](Z-bibliography.md#ref-jaeschke1993) for the first prime
-bases.
+bases. The test `exhaustive.miller-rabin-32` checks the table on every odd
+$n < 2^{32}$ against a sieve, and `exhaustive.miller-rabin-64` the sets of 64
+bits on windows of $2^{22}$ odd numbers around each threshold and on the least
+strong pseudoprimes $\psi_k$ of Jaeschke (since 0.2.0,
+[§1.10.2](01-introduction.md#sec-1-10-2)); the sets themselves were checked by
+their authors against the strong pseudoprimes to the base 2 below $2^{64}$.
 
 <span id="alg-17-27"></span>**Algorithm 17.27.** Exact test of
 primality on 64 bits, and the trial divisions that the audits compare
