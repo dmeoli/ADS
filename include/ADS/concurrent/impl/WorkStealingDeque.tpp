@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 WorkStealingDeque< T >::WorkStealingDeque( std::size_t capacity )
@@ -94,7 +93,6 @@ std::size_t WorkStealingDeque< T >::size( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

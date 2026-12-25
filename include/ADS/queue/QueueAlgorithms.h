@@ -48,7 +48,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// moves the positive items of \f$ q \f$, in their order, to the back of
 /// `out`, leaving \f$ q \f$ empty
@@ -94,7 +93,6 @@ void copyPositive( Q & q , Q & out );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

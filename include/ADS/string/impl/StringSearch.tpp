@@ -21,7 +21,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -611,7 +610,6 @@ inline std::vector< std::size_t > findAll( std::string_view T ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

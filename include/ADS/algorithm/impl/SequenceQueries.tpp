@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -144,7 +143,6 @@ W lineAssignment( std::vector< T > H , std::vector< T > L )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

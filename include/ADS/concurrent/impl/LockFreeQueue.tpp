@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , reclamation_policy R >
 LockFreeQueue< T , R >::LockFreeQueue( void )
@@ -106,7 +105,6 @@ auto LockFreeQueue< T , R >::Handle::tryDequeue( void ) -> std::optional< T >
   }
  }
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

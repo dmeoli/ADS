@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class I , class V >
 void DynamicCsr< I , V >::reserve( std::size_t r , std::size_t z )
@@ -164,7 +163,6 @@ bool DynamicCsr< I , V >::consistent( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

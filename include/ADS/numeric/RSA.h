@@ -62,7 +62,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a key \f$ ( N , e ) \f$
 struct RsaKey
@@ -126,7 +125,6 @@ inline U64 rsa( U64 M , const RsaKey & k );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

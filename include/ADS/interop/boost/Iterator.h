@@ -50,8 +50,6 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-#include "ADS/Namespace.h"
-
 #include <boost/iterator/iterator_categories.hpp>
 
 #include <iterator>
@@ -64,7 +62,6 @@
 /// \cond
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the probe of the namespace of ADS, declared and never defined: a call
 /// of it by argument-dependent lookup is valid only on a type of ADS
@@ -104,7 +101,6 @@ concept built_reference_iterator =
 
 }  // end( namespace bgl )
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 namespace boost::iterators

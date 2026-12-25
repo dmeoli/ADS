@@ -61,7 +61,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the place of the first minimum of the range
 /// \f$ A[ \mathit{start} .. \mathit{end} ] \f$
@@ -166,7 +165,6 @@ std::pair< T , T > minMaxDivide( const std::vector< T > & A , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

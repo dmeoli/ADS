@@ -69,7 +69,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the number of ways of writing \f$ X \f$ as a sequence of the words,
 /// modulo \f$ 2^{64} \f$; a word repeated in the list counts once for each
@@ -127,7 +126,6 @@ countDecodings( const std::vector< int > & digits );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

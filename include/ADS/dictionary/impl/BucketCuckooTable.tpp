@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -458,7 +457,6 @@ bool BucketCuckooTable< K , V , H , Eq , A >::placed( const K & k ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

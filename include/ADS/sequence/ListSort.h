@@ -69,7 +69,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the list \f$ L \f$ sorted by relinking its cells, stable
 ///
@@ -108,7 +107,6 @@ ADS_CONFIG_BEGIN
 template< class T , bool P , class C = std::less<> >
 void listSort( List< T , P > & L , C less = C() );
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

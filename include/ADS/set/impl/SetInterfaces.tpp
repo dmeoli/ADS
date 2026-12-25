@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class Eq >
 const T * ArrayUSet< T , Eq >::find( const T & x ) const
@@ -100,7 +99,6 @@ bool ArraySSet< T , C >::sorted( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -469,7 +468,6 @@ void permuteDirect( const DiskFile< T > & in ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

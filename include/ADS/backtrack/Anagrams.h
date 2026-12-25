@@ -49,7 +49,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the anagrams of \f$ s \f$ made of words for which `word( w )` is true,
 /// `prefix( w )` being true if \f$ w \f$ begins some word (a word included);
@@ -87,7 +86,6 @@ std::set< std::string > anagrams( const std::string & s , W && word ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

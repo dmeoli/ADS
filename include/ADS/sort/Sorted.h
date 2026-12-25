@@ -72,7 +72,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// true while a contract of ADS is evaluated: a comparator that counts its
 /// calls skips those made by the contracts
@@ -197,7 +196,6 @@ concept StringStore =
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

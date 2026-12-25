@@ -98,7 +98,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the tANS code of order 0 of the bytes of `in`, with the frequencies and
 /// the size
@@ -157,7 +156,6 @@ tansDecompress( std::span< const std::uint8_t > in );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

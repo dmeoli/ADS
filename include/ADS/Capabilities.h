@@ -99,7 +99,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace mod
 {
@@ -764,7 +763,6 @@ template< class G >
 concept batch_updatable = requires( G & g )
 { g.batch(); };
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

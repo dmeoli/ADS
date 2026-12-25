@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 // the head of the row i is the node i, that of the column j the node m + j;
 // a head has row = m (or col = n) so that it closes the sorted lists
@@ -253,7 +252,6 @@ SparseMatrix::colEntries( std::size_t j ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

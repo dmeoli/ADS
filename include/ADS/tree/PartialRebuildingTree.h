@@ -110,7 +110,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the rules that select the subtree to rebuild
 enum class RebuildPolicy {
@@ -330,7 +329,6 @@ using DynamiteTree = PartialRebuildingTree< K , V , RebuildPolicy::DYNAMITE >;
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

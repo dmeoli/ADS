@@ -49,7 +49,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the pairs sorted by key, the values of a key in their first order
 ///
@@ -77,7 +76,6 @@ pigeonholeSort( const std::vector< std::pair< int , V > > & A , int k );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

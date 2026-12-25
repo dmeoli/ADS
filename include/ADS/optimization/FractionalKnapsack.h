@@ -52,7 +52,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the fractions \f$ x \f$ of the objects, by decreasing \f$ p_i / v_i \f$
 /// (the `zaino()` of the book)
@@ -79,7 +78,6 @@ fractionalKnapsack( const std::vector< double > & p ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

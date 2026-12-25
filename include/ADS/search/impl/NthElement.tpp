@@ -20,7 +20,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -335,7 +334,6 @@ T nthElement( std::vector< T > & A , std::size_t k , C less )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

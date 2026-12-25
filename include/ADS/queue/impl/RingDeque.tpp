@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 RingDeque< T >::RingDeque( std::initializer_list< T > l )
@@ -375,7 +374,6 @@ bool RingDeque< T >::fits( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

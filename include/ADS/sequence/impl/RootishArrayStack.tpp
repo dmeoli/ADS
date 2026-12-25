@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class A >
 RootishArrayStack< T , A >::RootishArrayStack( std::initializer_list< T > l )
@@ -244,7 +243,6 @@ bool RootishArrayStack< T , A >::fits( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

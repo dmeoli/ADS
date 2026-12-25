@@ -50,7 +50,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the insertion sort of \f$ A[ \mathit{lo} .. \mathit{hi} - 1 ] \f$
 ///
@@ -172,7 +171,6 @@ decltype( auto ) insertionSortSentinel( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

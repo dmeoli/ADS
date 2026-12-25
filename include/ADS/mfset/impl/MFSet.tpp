@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline MFSet::MFSet( int n , Union u , bool compress )
     : f_union( u ) , f_compress( compress ) , f_count( n )
@@ -169,7 +168,6 @@ MFSet components( const G & g )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

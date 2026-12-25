@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , std::totally_ordered P , bool L >
 LinkedHeapPriorityQueue< T , P , L >::LinkedHeapPriorityQueue(
@@ -234,7 +233,6 @@ bool LinkedHeapPriorityQueue< T , P , L >::isHeap( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

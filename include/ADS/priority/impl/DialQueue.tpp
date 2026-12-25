@@ -18,7 +18,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , std::integral K , class P >
 DialQueue< T , K , P >::DialQueue( std::size_t c )
@@ -275,7 +274,6 @@ bool DialQueue< T , K , P >::counted( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

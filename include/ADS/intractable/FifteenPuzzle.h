@@ -76,7 +76,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a configuration: the tile of each square by rows, 0 the hole
 using Board = std::vector< int >;
@@ -222,7 +221,6 @@ std::optional< std::vector< Board > > solvePuzzle( const Board & B , int n ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

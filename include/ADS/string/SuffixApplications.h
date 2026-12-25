@@ -123,7 +123,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a phrase of the parsing of Ziv and Lempel: copy `length` symbols from
 /// `distance` places back, then append `next`, if any
@@ -316,7 +315,6 @@ decodeCopyPhrases( const std::vector< CopyPhrase > & Z );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -76,7 +76,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -212,7 +211,6 @@ class StdParExecutor
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 #endif /* __cpp_lib_parallel_algorithm */

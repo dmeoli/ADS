@@ -19,7 +19,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline bool isLyndon( std::string_view S )
 {
@@ -100,7 +99,6 @@ inline std::size_t leastRotation( std::string_view S )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

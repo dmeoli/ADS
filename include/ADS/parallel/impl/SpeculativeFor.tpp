@@ -18,7 +18,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -87,7 +86,6 @@ void speculativeFor( E & ex , S & step , std::size_t s , std::size_t e ,
   }
  }
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

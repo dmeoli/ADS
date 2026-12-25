@@ -53,7 +53,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a tour of the knight from \f$ ( x , y ) \f$ on an \f$ n \times n \f$
 /// board, by backtrack, the moves in the order of the book or by the rule of
@@ -91,7 +90,6 @@ knightTour( int n , int x , int y , bool warnsdorff = true );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

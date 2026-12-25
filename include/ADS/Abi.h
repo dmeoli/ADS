@@ -31,10 +31,9 @@
  * rule, whose outcome is the layout of a unit applied to the objects of the
  * other, or the instructions of AVX2 run on a processor without them); a
  * function of one unit that takes such a class from another fails to link
- * instead of running on the wrong layout. The backends do the same by the
- * inline namespace of `Namespace.h`, around this one; the other macros of
- * the configuration (e.g., the contracts) must still be the same in all the
- * units of a program.
+ * instead of running on the wrong layout. The other macros of the
+ * configuration (the contracts, the backends) must still be the same in all
+ * the units of a program.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n

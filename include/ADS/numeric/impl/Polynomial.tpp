@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 std::vector< T > multiplyNaive( const std::vector< T > & p ,
@@ -129,7 +128,6 @@ std::vector< T > multiplyKaratsuba( const std::vector< T > & p ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

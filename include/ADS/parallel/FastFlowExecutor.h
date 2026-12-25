@@ -115,10 +115,7 @@
 #include <algorithm>
 #include <thread>
 
-namespace ADS
-{
-ADS_CONFIG_BEGIN
-namespace detail
+namespace ADS::detail
 {
 
 /// the logical processors of the machine, once, for `ff_numCores()` of
@@ -156,9 +153,7 @@ inline long fastFlowRealCores( void )
  return( n );
  }
 
-}  // end( namespace detail )
-ADS_CONFIG_END
-}  // end( namespace ADS )
+}  // end( namespace ADS::detail )
 
 #if ! defined( NUM_CORES )
  #define NUM_CORES ::ADS::detail::fastFlowCores()
@@ -189,7 +184,6 @@ ADS_CONFIG_END
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS FastFlowLock ---------------------------*/
@@ -378,7 +372,6 @@ class FastFlowExecutor
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 #endif /* ADS_WITH_FASTFLOW */

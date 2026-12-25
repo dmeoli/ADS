@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 ArrayQueue< T >::ArrayQueue( std::size_t dim )
@@ -133,7 +132,6 @@ bool ArrayQueue< T >::fits( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

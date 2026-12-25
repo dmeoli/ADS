@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline ListMFSet::ListMFSet( int n )
 {
@@ -86,7 +85,6 @@ inline const std::vector< int > & ListMFSet::members( int x ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

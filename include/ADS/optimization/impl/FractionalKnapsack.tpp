@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline std::vector< double >
 fractionalKnapsack( const std::vector< double > & p ,
@@ -53,7 +52,6 @@ fractionalKnapsack( const std::vector< double > & p ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

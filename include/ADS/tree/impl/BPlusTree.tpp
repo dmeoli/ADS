@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V >
 BPlusTree< K , V >::BPlusTree( int m ) : f_m( m )
@@ -375,7 +374,6 @@ const K * BPlusTree< K , V >::lowerBoundKey( const K & k ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

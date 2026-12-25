@@ -21,7 +21,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline std::vector< RearPair >
 rearCode( const std::vector< std::string > & D )
@@ -476,7 +475,6 @@ inline std::size_t RearCodedDictionary::bytes( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

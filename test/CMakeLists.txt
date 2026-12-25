@@ -272,24 +272,6 @@ foreach (t abi_unit_a abi_unit_b abi_units)
 endforeach ()
 add_test(NAME abi-units COMMAND abi_units)
 
-# the units of one program on ADS::core and on ADS::ADS [see Namespace.h
-# and config_units.cpp]: two classes where the backends differ, the same
-# hashes and the same files
-add_library(config_unit_core OBJECT config_unit.cpp)
-target_compile_definitions(config_unit_core PRIVATE ADS_CONFIG_UNIT=Core)
-target_link_libraries(config_unit_core PRIVATE ADS::core)
-add_library(config_unit_full OBJECT config_unit.cpp)
-target_compile_definitions(config_unit_full PRIVATE ADS_CONFIG_UNIT=Full)
-target_link_libraries(config_unit_full PRIVATE ADS::ADS)
-add_executable(config_units config_units.cpp
-               $<TARGET_OBJECTS:config_unit_core>
-               $<TARGET_OBJECTS:config_unit_full>)
-target_link_libraries(config_units PRIVATE ADS::ADS)
-foreach (t config_unit_core config_unit_full config_units)
-    target_compile_options(${t} PRIVATE ${ADS_TEST_WARNINGS})
-endforeach ()
-add_test(NAME config-units COMMAND config_units)
-
 # the order of the includes of FastFlowExecutor.h, a test of the compiler
 # [see fastflow_order.cpp]: the build of a program that includes a header of
 # FastFlow first must fail with the error of the header; this and the tests

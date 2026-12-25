@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class A >
 ObjectPool< T , A >::ObjectPool( std::size_t n , const A & alloc )
@@ -254,7 +253,6 @@ std::size_t ObjectPool< T , A >::bytes( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

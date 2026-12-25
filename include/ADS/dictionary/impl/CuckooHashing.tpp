@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class K , class V , class H , class A >
 CuckooHashTable< K , V , H , A >::CuckooHashTable( std::size_t m ,
@@ -250,7 +249,6 @@ bool CuckooHashTable< K , V , H , A >::placed( const K & k ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

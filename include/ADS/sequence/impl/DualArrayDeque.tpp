@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class S >
 DualArrayDeque< T , S >::DualArrayDeque( std::initializer_list< T > l )
@@ -176,7 +175,6 @@ bool DualArrayDeque< T , S >::operator==( const DualArrayDeque & o ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

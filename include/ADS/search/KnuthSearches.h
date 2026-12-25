@@ -67,7 +67,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the Fibonacci search of \f$ v \f$ in the sorted \f$ A \f$: its place, or
 /// -1; the comparisons go to `*cmp`, if given, the test of the line 9
@@ -131,7 +130,6 @@ long uniformBinarySearch( const std::vector< T > & A , const T & v ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

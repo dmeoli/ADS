@@ -67,7 +67,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the runs of the input made by replacement selection with \f$ M \f$ items in
 /// memory
@@ -145,7 +144,6 @@ std::vector< T > externalSort( const std::vector< T > & input , std::size_t M ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

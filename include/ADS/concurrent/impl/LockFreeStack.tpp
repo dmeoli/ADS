@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , reclamation_policy R >
 LockFreeStack< T , R >::~LockFreeStack()
@@ -72,7 +71,6 @@ auto LockFreeStack< T , R >::Handle::tryPop( void ) -> std::optional< T >
   }
  }
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

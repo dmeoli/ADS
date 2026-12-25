@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline PPMModel::PPMModel( int order , std::uint32_t sigma )
     : f_order( order ) , f_sigma( sigma )
@@ -163,7 +162,6 @@ inline std::string ppmDecode( std::span< const std::uint8_t > code ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

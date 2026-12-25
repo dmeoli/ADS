@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< Graph G >
 std::vector< int > sccTarjan( const G & g )
@@ -133,7 +132,6 @@ std::vector< int > sccPearce( const G & g )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -22,7 +22,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline std::uint64_t LAVector::whole( double v )
 {
@@ -369,7 +368,6 @@ inline void LAVector::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

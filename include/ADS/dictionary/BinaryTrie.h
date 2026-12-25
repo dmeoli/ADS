@@ -96,7 +96,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the number of bits of the keys of a trie on `U`: \f$ w \f$, if it is
 /// between 1 and the bits of `U`
@@ -598,7 +597,6 @@ class SimpleBinaryTrie
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

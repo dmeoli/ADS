@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class RS >
 HuffmanWaveletTree< RS >::HuffmanWaveletTree(
@@ -378,7 +377,6 @@ inline void HuffmanWaveletTree< RS >::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

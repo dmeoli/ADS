@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K >
 BlockBTree< K >::Held::Held( const BlockBTree * tree , Node n )
@@ -491,7 +490,6 @@ bool BlockBTree< K >::consistent( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

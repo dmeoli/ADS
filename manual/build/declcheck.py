@@ -584,11 +584,9 @@ def file_text(inc, name):
 _file_cache = {}
 
 
-# the macros that open and close the inline namespaces of the configuration
-# of the layouts and of the backends [see Abi.h and Namespace.h], read as
-# the braces they expand to
-ABI_MACROS = {'ADS_ABI_BEGIN': '{', 'ADS_ABI_END': '}',
-              'ADS_CONFIG_BEGIN': '{', 'ADS_CONFIG_END': '}'}
+# the macros that open and close the inline namespace of the configuration
+# of the layouts [see Abi.h], read as the braces they expand to
+ABI_MACROS = {'ADS_ABI_BEGIN': '{', 'ADS_ABI_END': '}'}
 
 
 def file_tokens(inc, name):

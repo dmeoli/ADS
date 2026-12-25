@@ -22,7 +22,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*------------------------ CLASS RollbackUnionFind -------------------------*/
@@ -220,7 +219,6 @@ offlineConnectivity( int n , const std::vector< ConnectivityOp > & ops )
  return( out );
  }
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -14,10 +14,7 @@
 /*-------------------------- IMPLEMENTATION --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-namespace ADS
-{
-ADS_CONFIG_BEGIN
-namespace detail
+namespace ADS::detail
 {
 
 template< unsigned L0 >
@@ -398,9 +395,7 @@ void BasicTinyRankSelect< L0 >::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-}  // end( namespace detail )
-ADS_CONFIG_END
-}  // end( namespace ADS )
+}  // end( namespace ADS::detail )
 
 /*--------------------------------------------------------------------------*/
 /*---------------------- End File TinyRankSelect.tpp -----------------------*/

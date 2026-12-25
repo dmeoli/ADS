@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline RIndex::RIndex( std::string_view s ) : f_n( s.size() )
 {
@@ -190,7 +189,6 @@ inline void RIndex::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

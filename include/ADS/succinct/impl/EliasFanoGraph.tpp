@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline EliasFanoGraph::EliasFanoGraph(
   const std::vector< std::vector< std::size_t > > & a )
@@ -96,7 +95,6 @@ inline void EliasFanoGraph::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -108,7 +108,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a cell \f$ ( r , c ) \f$ of a grid, or a move as the difference of two
 /// cells
@@ -259,7 +258,6 @@ inline int knightDistance( int n , GridCell s , GridCell t );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -131,7 +131,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// \f$ n \f$ of the positions \f$ 0 , \ldots , N - 1 \f$, sorted, by
 /// \f$ n \f$ swaps in an array of the \f$ N \f$ positions
@@ -291,7 +290,6 @@ std::vector< std::iter_value_t< I > > reservoirSampleL( I first , S last ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

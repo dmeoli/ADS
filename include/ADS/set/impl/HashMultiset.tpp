@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class H >
 HashMultiset< T , H >::HashMultiset( void ) : f_count( 7 , true )
@@ -98,7 +97,6 @@ void HashMultiset< T , H >::forEach( F && f ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

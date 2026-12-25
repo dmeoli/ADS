@@ -68,7 +68,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// whether \f$ S \f$ is a Lyndon word, i.e., nonempty and smaller than all
 /// its proper suffixes, in \f$ O( n^2 ) \f$ by the definition
@@ -122,7 +121,6 @@ lyndonFactorization( std::string_view S );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

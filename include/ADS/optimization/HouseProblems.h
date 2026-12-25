@@ -70,7 +70,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the largest sum of items of \f$ A \f$ no two of them adjacent, 0 for none
 ///
@@ -153,7 +152,6 @@ paintHouses( const std::vector< std::vector< T > > & cost );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

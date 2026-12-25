@@ -97,7 +97,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// how an `Incumbent` holds its value: an atomic free of locks, a seqlock
 /// written under the lock, or a value under the lock
@@ -371,7 +370,6 @@ class Incumbent
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

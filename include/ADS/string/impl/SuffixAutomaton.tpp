@@ -19,7 +19,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline SuffixAutomaton::SuffixAutomaton( void )
     : f_len( 1 , 0 ) , f_link( 1 , none ) , f_next( 1 ) , f_prefix( 1 , 0 )
@@ -153,7 +152,6 @@ SuffixAutomaton::longestCommonSubstring( std::string_view T ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

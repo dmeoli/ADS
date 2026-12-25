@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< Queue Q >
 void extractPositive( Q & q , Q & out )
@@ -59,7 +58,6 @@ void copyPositive( Q & q , Q & out )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

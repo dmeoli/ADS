@@ -51,10 +51,7 @@
 /*--------------------------- NAMESPACE ------------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-namespace ADS
-{
-ADS_CONFIG_BEGIN
-namespace detail
+namespace ADS::detail
 {
 
 /// the number of the items of \f$ a[ 0 .. N ) \f$ smaller than \f$ x \f$
@@ -116,9 +113,7 @@ template< std::size_t N , class T >
  return( r );
  }
 
-}  // end( namespace detail )
-ADS_CONFIG_END
-}  // end( namespace ADS )
+}  // end( namespace ADS::detail )
 
 /*--------------------------------------------------------------------------*/
 

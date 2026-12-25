@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class C >
 void maxHeapSiftUp( std::vector< T > & A , std::size_t i , C less )
@@ -42,7 +41,6 @@ void heapBuildByInsertion( std::vector< T > & A , C less )
  ADS_POST( isMaxHeap( A , A.size() , less ) );
  }
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

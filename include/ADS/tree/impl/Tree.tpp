@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 Tree< T >::Tree( const T & v ) : f_value( v )
@@ -404,7 +403,6 @@ void bfs( Tree< T > * t , F && f )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

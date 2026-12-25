@@ -153,7 +153,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the items from which the numbers go to `radixSort()`
 inline constexpr std::size_t kRadix = 512;
@@ -289,7 +288,6 @@ decltype( auto ) stableSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

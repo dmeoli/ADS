@@ -114,7 +114,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the infinite distance
 inline constexpr int INF = std::numeric_limits< int >::max();
@@ -571,7 +570,6 @@ bool unilaterallyConnected( const G & g );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

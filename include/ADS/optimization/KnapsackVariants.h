@@ -101,7 +101,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the largest gain of a rod of length \f$ L \f$ cut in pieces of lengths
 /// \f$ 1 , \ldots , m \f$, \f$ m = |\mathit{price}| \f$,
@@ -256,7 +255,6 @@ inline int minimumSquares( std::int64_t n );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

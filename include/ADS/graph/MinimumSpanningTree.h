@@ -87,7 +87,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// an edge \f$ [ u , v ] \f$ of weight \f$ w \f$
 template< class W >
@@ -285,7 +284,6 @@ bool isMinimumSpanningForest( int n ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

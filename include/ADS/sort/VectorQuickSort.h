@@ -167,7 +167,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// true if `vectorQuickSort()` runs in the vectors of the processor, by
 /// the quicksort of Highway, false if in the arrays of the portable code
@@ -255,7 +254,6 @@ decltype( auto ) vectorQuickSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

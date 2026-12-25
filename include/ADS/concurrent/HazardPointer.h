@@ -110,7 +110,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 class hazard_pointer;
 
@@ -550,7 +549,6 @@ struct HazardPointers
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class F >
 long binarySearch( const std::vector< T > & A , const T & v , F && trace )
@@ -145,7 +144,6 @@ std::size_t gallopSearch( const std::vector< T > & A , const T & v , C less )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -78,7 +78,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the least largest sum of a part over the splits of \f$ A \f$ in \f$ k \f$
 /// nonempty contiguous parts, and the starts of the parts after the first one
@@ -142,7 +141,6 @@ T painterPartition( const std::vector< T > & A , std::size_t k );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

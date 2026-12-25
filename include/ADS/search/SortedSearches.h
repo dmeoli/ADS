@@ -96,7 +96,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the place of the minimum of \f$ A \f$, a strictly increasing vector
 /// rotated right by that number of places; \f$ O( \log n ) \f$
@@ -204,7 +203,6 @@ T kthOfTwoSorted( const std::vector< T > & X , const std::vector< T > & Y ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

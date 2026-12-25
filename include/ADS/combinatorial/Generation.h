@@ -82,7 +82,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 using Tuple = std::vector< int >;  ///< a tuple, a permutation, a string
 
@@ -371,7 +370,6 @@ long nestedParentheses( int n , F && visit );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

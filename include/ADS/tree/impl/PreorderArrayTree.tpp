@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 PreorderArrayTree< T >::PreorderArrayTree( const T & v )
@@ -170,7 +169,6 @@ auto PreorderArrayTree< T >::values( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

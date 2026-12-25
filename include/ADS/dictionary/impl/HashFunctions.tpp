@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline unsigned bin_bit( std::string_view k , std::size_t j )
 {
@@ -100,7 +99,6 @@ inline std::uint64_t hash_midsquare( std::uint64_t i , int p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

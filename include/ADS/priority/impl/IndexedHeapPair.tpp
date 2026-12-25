@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class K , class Bd , unsigned D , class Sh >
 inline void IndexedHeapPair< K , Bd , D , Sh >::push( int id , const K & k ,
@@ -68,7 +67,6 @@ inline int IndexedHeapPair< K , Bd , D , Sh >::popMinBound( void )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

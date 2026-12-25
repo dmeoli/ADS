@@ -23,7 +23,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /*------------------------------- THE DOMAIN -------------------------------*/
 
@@ -232,7 +231,6 @@ HazardDomain::Local< K >::~Local()
  f_d->releaseBin( f_b );
  }
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

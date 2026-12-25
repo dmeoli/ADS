@@ -30,7 +30,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -1451,7 +1450,6 @@ bool ConcurrentFlatTable< K , V , H , Eq , C , P >::consistent( void ) const
 
 ADS_ABI_END
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

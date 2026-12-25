@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class C >
 std::size_t findPeak( const std::vector< T > & A , C less )
@@ -73,7 +72,6 @@ BinaryTree< T > * localMinimum( BinaryTree< T > * t , C less )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

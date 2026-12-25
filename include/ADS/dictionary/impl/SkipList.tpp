@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V >
 SkipList< K , V >::SkipList( std::uint64_t seed ) : f_g( seed )
@@ -255,7 +254,6 @@ const K * SkipList< K , V >::lowerBoundKey( const K & k ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -50,8 +50,6 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-#include "ADS/Namespace.h"
-
 #include <concepts>
 #include <optional>
 #include <stdexcept>
@@ -63,7 +61,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the level of the contracts checked: 0 none, 1 preconditions,
 /// 2 postconditions, 3 invariants and audits; 1 by default, 0 with `NDEBUG`
@@ -169,7 +166,6 @@ std::optional< X > snapshot( const X & x )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

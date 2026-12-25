@@ -52,10 +52,7 @@
 
 HWY_BEFORE_NAMESPACE();
 
-namespace ADS
-{
-ADS_CONFIG_BEGIN
-namespace detail::simd::HWY_NAMESPACE
+namespace ADS::detail::simd::HWY_NAMESPACE
 {
 
 namespace hn = hwy::HWY_NAMESPACE;
@@ -372,9 +369,7 @@ inline std::size_t unionBlocks16( const std::uint16_t * HWY_RESTRICT a ,
  return( k );
  }
 
-}  // end( namespace detail::simd::HWY_NAMESPACE )
-ADS_CONFIG_END
-}  // end( namespace ADS )
+}  // end( namespace ADS::detail::simd::HWY_NAMESPACE )
 
 HWY_AFTER_NAMESPACE();
 

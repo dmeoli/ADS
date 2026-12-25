@@ -86,7 +86,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a model of the formula \f$ F \f$ of \f$ n \f$ variables by DPLL, the
 /// variables left free false, or nothing if \f$ F \f$ is unsatisfiable
@@ -276,7 +275,6 @@ using Cdcl = BasicCdcl<>;
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

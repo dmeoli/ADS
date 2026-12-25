@@ -17,10 +17,7 @@
 
 #include <optional>
 
-namespace ADS
-{
-ADS_CONFIG_BEGIN
-namespace mod
+namespace ADS::mod
 {
 
 /// \cond
@@ -1852,13 +1849,10 @@ Pending< L , KeyOf , Compose , Hash , Commute , Summary >::take( Order o )
  return( std::span< const Var >( f_out ) );
  }
 
-}  // end( namespace mod )
-ADS_CONFIG_END
-}  // end( namespace ADS )
+}  // end( namespace ADS::mod )
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS UndoLog -----------------------------*/
@@ -1889,7 +1883,6 @@ void UndoLog< L >::rollback( S & s , std::size_t t )
  b.close();
  }
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

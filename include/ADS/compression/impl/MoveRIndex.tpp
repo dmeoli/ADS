@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline MoveRIndex::MoveRIndex( std::string_view s ) : f_n( s.size() )
 {
@@ -186,7 +185,6 @@ inline void MoveRIndex::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

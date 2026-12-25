@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline CompactRankSelect::CompactRankSelect( BitVector b )
     : f_b( std::move( b ) )
@@ -340,7 +339,6 @@ inline void CompactRankSelect::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

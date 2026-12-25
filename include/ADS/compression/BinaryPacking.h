@@ -136,7 +136,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the binary packing of \f$ x \f$ in blocks of 128 integers, of their
 /// differences at a distance of 4 if `sorted`
@@ -252,7 +251,6 @@ patchedUnpack( std::span< const std::uint8_t > in , std::size_t n ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

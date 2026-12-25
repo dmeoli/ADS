@@ -51,7 +51,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the strand sort of a list; the number of strands goes to `*strands`, if
 /// given
@@ -79,7 +78,6 @@ void strandSort( List< T > & L , C less = C() ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

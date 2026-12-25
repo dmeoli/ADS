@@ -54,7 +54,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the tree sort on a Red-Black tree, or on a search tree with no balance if
 /// `balanced` is false
@@ -106,7 +105,6 @@ decltype( auto ) treeSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

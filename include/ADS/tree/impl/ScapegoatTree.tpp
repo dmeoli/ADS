@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V , bool StoredSizes >
 ScapegoatTree< K , V , StoredSizes >::ScapegoatTree( double b , Sizes sizes ,
@@ -256,7 +255,6 @@ bool ScapegoatTree< K , V , StoredSizes >::valid( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

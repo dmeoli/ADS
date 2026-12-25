@@ -171,7 +171,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// what the bicriteria parse minimizes, the other quantity being bounded:
 /// the time within a bound on the bytes of the code, or the bytes within a
@@ -372,7 +371,6 @@ lzBicriteriaDecode( const std::vector< std::uint8_t > & C );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

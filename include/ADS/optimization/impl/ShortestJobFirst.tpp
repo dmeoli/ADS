@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 std::vector< std::size_t > shortestJobFirst( const std::vector< T > & t )
@@ -86,7 +85,6 @@ auto weightedCompletion( const std::vector< T > & t ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

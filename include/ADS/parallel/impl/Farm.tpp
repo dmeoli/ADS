@@ -18,7 +18,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -283,7 +282,6 @@ void feedbackFarm( FastFlowExecutor & ex , std::size_t w , S && start ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

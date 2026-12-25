@@ -79,7 +79,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// an optimal binary search tree on the keys \f$ 0 , \ldots , n - 1 \f$: its
 /// cost, its root and the children of each key, \f$ -1 \f$ for none (and for
@@ -139,7 +138,6 @@ OptimalSearchTree< T > optimalSearchTree( const std::vector< T > & p );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

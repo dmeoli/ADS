@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 long fibonacciSearch( const std::vector< T > & A , const T & v , long * cmp )
@@ -102,7 +101,6 @@ long uniformBinarySearch( const std::vector< T > & A , const T & v ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

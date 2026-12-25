@@ -63,7 +63,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a tile: the colors of its four sides
 struct Tile
@@ -160,7 +159,6 @@ inline bool linearTiling( const std::vector< Tile > & D , long n );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -49,7 +49,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the words of \f$ s \f$, if it is a sequence of words, by the
 /// `lookup( word )` of a dictionary; the lookups made go to `*lookups`, if
@@ -83,7 +82,6 @@ wordBreak( const std::string & s , F && lookup ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

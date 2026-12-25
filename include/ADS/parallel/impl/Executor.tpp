@@ -19,7 +19,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -329,7 +328,6 @@ T parallelExclusiveScan( E & ex , I in , std::size_t n , O out , T init ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -123,7 +123,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a segment \f$ D[ f .. f + \ell - 1 ] \f$ of the array and its sum, with
 /// \f$ f \f$ the place `first` and \f$ \ell \f$ the `length`
@@ -341,7 +340,6 @@ Segment< T > maxDensitySegment( const std::vector< T > & D , std::size_t L );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

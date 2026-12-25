@@ -76,7 +76,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// \cond
 namespace detail
@@ -305,7 +304,6 @@ class MaterializedAggregate
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

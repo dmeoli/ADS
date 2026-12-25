@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class V >
 BitmapTrie< V >::BitmapTrie( void ) : f_root( new Node ) , f_dummy( new Cell )
@@ -307,7 +306,6 @@ bool BitmapTrie< V >::consistent( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

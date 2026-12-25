@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< std::random_access_iterator I , class C >
 std::vector< std::size_t >
@@ -146,7 +145,6 @@ O multiwayMerge( E & ex , const std::vector< std::pair< I , I > > & R , O out ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

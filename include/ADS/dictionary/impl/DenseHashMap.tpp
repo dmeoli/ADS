@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 ADS_ABI_BEGIN
 
@@ -775,7 +774,6 @@ void DenseHashMap< K , V , H , Eq , A , P >::tellRebuilt( void ) noexcept
 
 ADS_ABI_END
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

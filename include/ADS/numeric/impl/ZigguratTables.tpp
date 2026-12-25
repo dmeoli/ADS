@@ -23,10 +23,7 @@
 /*-------------------------- IMPLEMENTATION --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-namespace ADS
-{
-ADS_CONFIG_BEGIN
-namespace detail
+namespace ADS::detail
 {
 
 /// the ziggurat of the normal density exp( -x^2 / 2 ), r = 3.6541528853610088
@@ -991,9 +988,7 @@ struct ExponentialZiggurat
   };
  };
 
-}  // end( namespace detail )
-ADS_CONFIG_END
-}  // end( namespace ADS )
+}  // end( namespace ADS::detail )
 
 /*--------------------------------------------------------------------------*/
 /*---------------------- End File ZigguratTables.tpp -----------------------*/

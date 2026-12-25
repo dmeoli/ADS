@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline QuicksortAdversary::QuicksortAdversary( std::size_t n )
     : f_val( n , n ) , f_candidate( n )
@@ -59,7 +58,6 @@ inline std::vector< std::size_t > QuicksortAdversary::input( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

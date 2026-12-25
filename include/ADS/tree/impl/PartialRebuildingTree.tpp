@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V , RebuildPolicy P >
 PartialRebuildingTree< K , V , P >::PartialRebuildingTree(
@@ -198,7 +197,6 @@ bool PartialRebuildingTree< K , V , P >::valid( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

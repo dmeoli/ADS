@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< std::equality_comparable T , Duplicate D >
 bool UniqueQueue< T , D >::empty( void ) const
@@ -94,7 +93,6 @@ bool UniqueQueue< T , D >::unique( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

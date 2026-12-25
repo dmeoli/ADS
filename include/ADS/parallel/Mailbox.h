@@ -172,7 +172,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the owner of the key \f$ k \f$ among \f$ p \f$ workers or processes,
 /// \f$ h( k ) \bmod p \f$ for the hash function \f$ h \f$
@@ -908,7 +907,6 @@ class Mailbox
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

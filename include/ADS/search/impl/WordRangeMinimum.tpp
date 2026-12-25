@@ -20,7 +20,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class Compare >
 void WordRangeMinimum< T , Compare >::stacks( std::size_t b , std::size_t n )
@@ -134,7 +133,6 @@ const T & WordRangeMinimum< T , Compare >::operator[]( std::size_t i ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

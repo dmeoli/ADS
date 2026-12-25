@@ -201,7 +201,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a `std::uniform_random_bit_generator` of 64 full bits, from 0 to
 /// \f$ 2^{64} - 1 \f$
@@ -629,7 +628,6 @@ void shuffleFast( I first , I last , G && g );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

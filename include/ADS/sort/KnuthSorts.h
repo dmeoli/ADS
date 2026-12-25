@@ -89,7 +89,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the binary insertion sort
 ///
@@ -397,7 +396,6 @@ decltype( auto ) mergeInsertionSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

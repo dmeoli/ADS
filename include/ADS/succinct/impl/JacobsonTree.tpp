@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline JacobsonTree::JacobsonTree( void )
     : f_b( BitVector( 1 , false ) , RankSelect::Selects::ONES )
@@ -122,7 +121,6 @@ inline void JacobsonTree::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

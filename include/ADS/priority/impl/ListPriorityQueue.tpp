@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , std::totally_ordered P , bool Sorted >
 bool ListPriorityQueue< T , P , Sorted >::empty( void ) const
@@ -128,7 +127,6 @@ bool ListPriorityQueue< T , P , Sorted >::consistent( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

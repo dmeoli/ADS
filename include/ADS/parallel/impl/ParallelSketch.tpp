@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< Executor E , std::random_access_iterator I , class S >
  requires MergeableSketch< S , I >
@@ -42,7 +41,6 @@ S parallelSketch( E & ex , I first , I last , const S & s , std::size_t grain )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

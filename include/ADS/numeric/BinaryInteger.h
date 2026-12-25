@@ -64,7 +64,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 using Bits = std::vector< int >;  ///< the bits, the least significant first
 
@@ -210,7 +209,6 @@ inline std::uint64_t ahmes( std::uint64_t a , std::uint64_t b ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

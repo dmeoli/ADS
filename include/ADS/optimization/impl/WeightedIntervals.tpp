@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class W >
 std::pair< std::vector< std::size_t > , W >
@@ -75,7 +74,6 @@ maxinterval( const std::vector< WeightedInterval< W > > & I )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

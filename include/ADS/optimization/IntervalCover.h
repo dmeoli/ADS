@@ -66,7 +66,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the places of the fewest closed intervals \f$ I \f$ whose union contains
 /// \f$ [ \mathit{lo} , \mathit{hi} ] \f$, by increasing left end; nothing if
@@ -99,7 +98,6 @@ minimumIntervalCover( const std::vector< std::pair< T , T > > & I , T lo ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

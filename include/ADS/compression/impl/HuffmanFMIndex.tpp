@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class RS >
 HuffmanFMIndex< RS >::HuffmanFMIndex( std::string_view s , std::size_t mu )
@@ -154,7 +153,6 @@ inline void HuffmanFMIndex< RS >::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

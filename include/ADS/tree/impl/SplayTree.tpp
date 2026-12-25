@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V >
 SplayTree< K , V >::SplayTree( SplayTree && other ) noexcept
@@ -258,7 +257,6 @@ bool SplayTree< K , V >::ordered( const Node * t , const K * lo ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

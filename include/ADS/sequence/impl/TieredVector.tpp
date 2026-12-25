@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class A >
 void TieredVector< T , A >::rebuild( std::size_t n )
@@ -199,7 +198,6 @@ bool TieredVector< T , A >::full( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

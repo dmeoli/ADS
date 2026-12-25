@@ -21,7 +21,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 #define ADS_BTM_T                                                             \
  template< class K, class V, class Less, std::size_t B, bool R, class A >     \
@@ -1039,7 +1038,6 @@ const K * ADS_BTM::lowerBoundKey( const K & k ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

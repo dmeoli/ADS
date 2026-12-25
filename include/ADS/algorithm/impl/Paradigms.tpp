@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class Z , class Next , class Last , class A , class O >
 auto enumerateSearch( Z z , Next && next , Last && last , A && a , O && o )
@@ -105,7 +104,6 @@ std::vector< T > maximal( const std::vector< T > & X , B && better )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

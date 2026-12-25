@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< IterableSet S >
 S setUnion( const S & A , const S & B )
@@ -93,7 +92,6 @@ bool isSetOperation( const C & c , const A & a , const B & b , char op )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

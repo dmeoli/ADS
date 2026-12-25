@@ -87,7 +87,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the water held by the columns of heights \f$ h \f$, no walls outside
 ///
@@ -218,7 +217,6 @@ longestDistinctSegment( const std::vector< T > & A );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

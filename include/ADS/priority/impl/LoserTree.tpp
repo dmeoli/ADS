@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class C >
 LoserTree< T , C >::LoserTree( std::vector< std::optional< T > > keys ,
@@ -150,7 +149,6 @@ std::vector< T > kWayMerge( const std::vector< std::vector< T > > & R ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

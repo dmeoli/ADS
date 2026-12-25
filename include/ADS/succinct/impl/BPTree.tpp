@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline BPTree::BPTree( const std::vector< std::vector< std::size_t > > & c )
 {
@@ -135,7 +134,6 @@ inline void BPTree::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

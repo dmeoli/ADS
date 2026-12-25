@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline FastExactCover::FastExactCover( int primary , int secondary )
     : f_primary( primary ) , f_items( primary + secondary )
@@ -291,7 +290,6 @@ long FastExactCover::solve( F && visit )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

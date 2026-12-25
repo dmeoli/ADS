@@ -69,7 +69,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 using Word = std::uint64_t;  ///< a word of 64 bits
 
@@ -271,7 +270,6 @@ deinterleave( Word z );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

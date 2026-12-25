@@ -84,7 +84,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// what `decreaseCapacity()` did
 enum class CapacityDecrease {
@@ -169,7 +168,6 @@ CapacityDecrease decreaseCapacity( std::vector< std::vector< T > > & c ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

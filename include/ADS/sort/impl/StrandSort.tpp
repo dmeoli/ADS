@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class C >
 void strandSort( List< T > & L , C less , std::size_t * strands )
@@ -57,7 +56,6 @@ void strandSort( List< T > & L , C less , std::size_t * strands )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

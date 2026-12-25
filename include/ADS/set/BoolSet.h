@@ -74,7 +74,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -325,7 +324,6 @@ inline BoolSet setDifference( const BoolSet & A , const BoolSet & B );
 /// \f]
 inline BoolSet setSymmetricDifference( const BoolSet & A , const BoolSet & B );
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

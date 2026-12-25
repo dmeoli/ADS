@@ -140,7 +140,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the distances from \f$ s \f$ by a visit in breadth that optimizes its
 /// direction, \f$ -1 \f$ for the nodes not reached; `gt` the transpose of
@@ -262,7 +261,6 @@ connectedComponents( E & ex , const StaticGraph< W , AL > & g );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

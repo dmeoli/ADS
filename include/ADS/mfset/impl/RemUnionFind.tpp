@@ -18,7 +18,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline RemUnionFind::RemUnionFind( std::size_t n ) : f_p( n ) , f_count( n )
 {
@@ -105,7 +104,6 @@ inline bool RemUnionFind::forest( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

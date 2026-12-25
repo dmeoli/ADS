@@ -93,7 +93,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// whether \f$ Z \f$ interleaves \f$ X \f$ and \f$ Y \f$ keeping the order
 /// of the items of each
@@ -240,7 +239,6 @@ lcs3( const std::string & X , const std::string & Y , const std::string & Z );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class G , std::size_t Period >
  requires CommutativeMonoid< G >
@@ -169,7 +168,6 @@ auto MaterializedAggregate< G , Period >::fold( const S & s ) -> Value
  return( a );
  }
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

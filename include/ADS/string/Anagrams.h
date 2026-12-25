@@ -61,7 +61,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the classes of anagrams among the words, in the order of their first
 /// word, each in the order of the words
@@ -95,7 +94,6 @@ anagramGroups( const std::vector< std::string > & words );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

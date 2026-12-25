@@ -133,7 +133,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the learned sort of \f$ A \f$ in the natural order (the total order of
 /// IEEE 754 for the floating point numbers): the buckets of a model of the
@@ -227,7 +226,6 @@ decltype( auto ) learnedSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

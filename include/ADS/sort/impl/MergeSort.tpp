@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< RankStore Store , class T , class C >
 void mergeParts( Store && A , std::vector< T > & B , std::size_t start ,
@@ -177,7 +176,6 @@ ADS_SORT_FORWARD long long countInversions( std::vector< T > & A , C less )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -67,7 +67,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the table of the lengths of the LCS of the prefixes of \f$ P \f$ and
 /// \f$ T \f$
@@ -200,7 +199,6 @@ longestCommonSubstring( const S & P , const S & T );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

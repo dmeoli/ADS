@@ -32,10 +32,7 @@
 
 #include <cstdint>
 
-namespace ADS
-{
-ADS_CONFIG_BEGIN
-namespace detail
+namespace ADS::detail
 {
 
 /// the hash of \f$ x \f$ by \f$ h \f$ for a sketch, `splitmix64()` of its
@@ -46,9 +43,7 @@ template< class H , class T >
  return( splitmix64( hash64( h , x ) ) );
  }
 
-}  // end( namespace detail )
-ADS_CONFIG_END
-}  // end( namespace ADS )
+}  // end( namespace ADS::detail )
 
 /*--------------------------------------------------------------------------*/
 

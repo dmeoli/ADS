@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline double bloomFalsePositive( double m , double n , int r )
 {
@@ -249,7 +248,6 @@ inline void PartitionedBloomFilter< T , H >::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

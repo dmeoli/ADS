@@ -54,7 +54,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS SequenceRange ----------------------------*/
@@ -166,7 +165,6 @@ SequenceRange< S > range( const S & s );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 // the iterators point into the sequence, not into the view; out of the

@@ -109,7 +109,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the in-place super scalar samplesort of \f$ A \f$ by `less`
 ///
@@ -170,7 +169,6 @@ decltype( auto ) sampleSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -58,7 +58,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- GENERIC OPERATIONS ---------------------------*/
@@ -150,7 +149,6 @@ bool isSetOperation( const C & c , const A & a , const B & b , char op );
 
 }  // end( namespace detail )
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

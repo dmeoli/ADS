@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< Union L , Compression C , class P >
 inline DisjointSets< L , C , P >::DisjointSets( int n )
@@ -172,7 +171,6 @@ bool DisjointSets< L , C , P >::forest( void ) const
  return( roots == f_count );
  }
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

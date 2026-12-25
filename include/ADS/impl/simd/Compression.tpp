@@ -49,10 +49,7 @@
 
 HWY_BEFORE_NAMESPACE();
 
-namespace ADS
-{
-ADS_CONFIG_BEGIN
-namespace detail::simd::HWY_NAMESPACE
+namespace ADS::detail::simd::HWY_NAMESPACE
 {
 
 namespace hn = hwy::HWY_NAMESPACE;
@@ -268,9 +265,7 @@ inline void bpUnpack( const std::uint8_t * in , std::uint32_t * out , int b ,
  ( sorted ? S : U )[ std::size_t( b ) ]( in , out , prev );
  }
 
-}  // end( namespace detail::simd::HWY_NAMESPACE )
-ADS_CONFIG_END
-}  // end( namespace ADS )
+}  // end( namespace ADS::detail::simd::HWY_NAMESPACE )
 
 HWY_AFTER_NAMESPACE();
 

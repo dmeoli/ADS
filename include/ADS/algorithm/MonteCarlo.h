@@ -74,7 +74,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// whether \f$ p \f$, of \f$ n \f$ variables and total degree \f$ d \f$, is
 /// identically 0, by \f$ K \f$ random points
@@ -138,7 +137,6 @@ bool halfSatisfiable( F && f , std::size_t n , int K , R & rng );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -34,7 +34,6 @@
 #include "ADS/Capabilities.h"
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
-#include "ADS/Namespace.h"
 #include "ADS/Portable.h"
 #include "ADS/Simd.h"
 #include "ADS/SimdInline.h"

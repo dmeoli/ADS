@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline bool legalTiling( const std::vector< Tile > & D , int n ,
 			 const Tiling & T )
@@ -104,7 +103,6 @@ inline bool linearTiling( const std::vector< Tile > & D , long n )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

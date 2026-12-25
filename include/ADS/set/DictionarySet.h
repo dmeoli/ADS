@@ -75,7 +75,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS DictionarySet ---------------------------*/
@@ -203,7 +202,6 @@ using OpenHashSet = DictionarySet< OpenHashTable< T , bool , H > >;
 template< std::totally_ordered T >
 using TreeSet = DictionarySet< RedBlackTree< T , bool > >;
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

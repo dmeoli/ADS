@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 GridSquare largestSquare( const std::vector< std::vector< T > > & A )
@@ -81,7 +80,6 @@ C countLatticePaths( const std::vector< std::vector< T > > & B )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

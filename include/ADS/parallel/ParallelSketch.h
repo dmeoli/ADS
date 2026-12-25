@@ -60,7 +60,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a sketch that takes the items of `I` by `insert()` and the sketch of
 /// another stream by `merge()`
@@ -101,7 +100,6 @@ template< Executor E , std::random_access_iterator I , class S >
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

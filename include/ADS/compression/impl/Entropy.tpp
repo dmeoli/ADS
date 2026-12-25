@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class C , class F >
 double entropy( const std::map< C , F > & freq )
@@ -67,7 +66,6 @@ inline double entropy( std::string_view s , std::size_t k )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

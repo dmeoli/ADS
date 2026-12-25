@@ -100,7 +100,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the stable sort of strings by integer keys of their prefixes
 ///
@@ -161,7 +160,6 @@ decltype( auto ) prefixKeySort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

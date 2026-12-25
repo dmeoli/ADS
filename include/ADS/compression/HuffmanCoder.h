@@ -109,7 +109,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the code of Huffman of the bytes of `in`, with the lengths and the size
 ///
@@ -210,7 +209,6 @@ limitedHuffmanLengths( const std::array< std::uint64_t , 256 > & f , int L );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

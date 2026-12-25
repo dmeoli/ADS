@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline PartitionedEliasFano::Code
 PartitionedEliasFano::code( std::uint64_t m , std::uint64_t u )
@@ -342,7 +341,6 @@ inline void PartitionedEliasFano::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

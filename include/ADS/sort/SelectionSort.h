@@ -48,7 +48,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// \f$ A \f$ in increasing order by `less`, by selection of the minimum
 ///
@@ -97,7 +96,6 @@ decltype( auto ) selectionSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

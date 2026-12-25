@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class A >
 Arena< T , A >::Arena( std::size_t n , const A & alloc )
@@ -213,7 +212,6 @@ void ArenaResource< A >::release( void ) noexcept
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

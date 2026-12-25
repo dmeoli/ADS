@@ -64,7 +64,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the order of the programs, by increasing duration
 ///
@@ -119,7 +118,6 @@ auto weightedCompletion( const std::vector< T > & t ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

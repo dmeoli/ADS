@@ -155,7 +155,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the largest number of blocks into which the loops and the reductions cut
 /// their indices, by default
@@ -523,7 +522,6 @@ T parallelExclusiveScan( E & ex , I in , std::size_t n , O out , T init ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

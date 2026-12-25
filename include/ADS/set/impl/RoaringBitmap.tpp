@@ -24,7 +24,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -1197,7 +1196,6 @@ setSymmetricDifference( const BasicRoaringBitmap< E , P > & A ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -124,7 +124,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a phrase of LZ77: copy `length` symbols from `distance` back, then
 /// `next` (none at the end of the text); `distance` is 0 when `length` is 0
@@ -409,7 +408,6 @@ lzwDecode( const std::vector< std::uint32_t > & I );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -77,7 +77,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the nodes of an Eulerian cycle of the graph, the first node repeated at
 /// the end, or nothing if there is none; empty with no edge
@@ -199,7 +198,6 @@ bool isEulerianTrail( const G & g , const std::vector< int > & c );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

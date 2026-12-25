@@ -59,7 +59,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the codes of Huffman of the characters with the given frequencies, at
 /// least one; a single character gets the code `0`
@@ -119,7 +118,6 @@ std::basic_string< C > decode( const std::string & bits ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -191,7 +191,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -583,7 +582,6 @@ class RoaringContainers
 
 }  // end( namespace detail )
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 // the engine of CRoaring, where its library is found
@@ -593,7 +591,6 @@ ADS_CONFIG_END
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -945,7 +942,6 @@ setSymmetricDifference( const BasicRoaringBitmap< E , P > & A ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

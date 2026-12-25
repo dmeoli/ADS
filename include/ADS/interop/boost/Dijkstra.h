@@ -71,10 +71,7 @@
 /*--------------------------- NAMESPACE ------------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-namespace ADS
-{
-ADS_CONFIG_BEGIN
-namespace bgl
+namespace ADS::bgl
 {
 
 /*--------------------------------------------------------------------------*/
@@ -247,9 +244,7 @@ void dijkstraShortestPaths( const G & g , int s , Q & q , PredecessorMap p ,
 
 /*--------------------------------------------------------------------------*/
 
-}  // end( namespace bgl )
-ADS_CONFIG_END
-}  // end( namespace ADS )
+}  // end( namespace ADS::bgl )
 
 #endif /* ADS_WITH_BOOST */
 

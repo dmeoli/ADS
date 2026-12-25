@@ -193,7 +193,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the default equality of `PointerTable`: `p->state == key`
 struct StateEqual
@@ -918,7 +917,6 @@ class PointerTable< T , Eq , A , Policy >::const_iterator
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

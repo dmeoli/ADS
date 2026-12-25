@@ -123,7 +123,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// where a longest palindromic substring of \f$ s \f$ starts and its
 /// length, the leftmost one among the longest; \f$ ( 0 , 0 ) \f$ for the
@@ -382,7 +381,6 @@ palindromicFactorization( std::string_view s );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

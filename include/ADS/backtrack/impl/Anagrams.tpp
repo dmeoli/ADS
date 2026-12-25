@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class W , class P >
 std::set< std::string > anagrams( const std::string & s , W && word ,
@@ -66,7 +65,6 @@ std::set< std::string > anagrams( const std::string & s , W && word ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

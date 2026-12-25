@@ -18,7 +18,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 DenseMatrix< T >::DenseMatrix( const Matrix< T > & A )
@@ -282,7 +281,6 @@ DenseMatrix< T > transpose( const DenseMatrix< T > & A )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

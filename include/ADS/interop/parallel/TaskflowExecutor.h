@@ -65,7 +65,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*------------------------ CLASS TaskflowExecutor --------------------------*/
@@ -140,7 +139,6 @@ class TaskflowExecutor
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 #endif /* ADS_WITH_TASKFLOW */

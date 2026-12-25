@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 ArrayStack< T >::ArrayStack( std::size_t dim )
@@ -112,7 +111,6 @@ bool ArrayStack< T >::operator==( const ArrayStack & o ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -116,7 +116,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a pair \f$ ( r , \hat s ) \f$ of the rear coding, the characters taken
 /// off the end of the string before and the rest
@@ -376,7 +375,6 @@ class RearCodedDictionary
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

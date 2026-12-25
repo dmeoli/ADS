@@ -7,9 +7,9 @@
 # the allocator of ArrayMap and of ListPath (compat_allocator.inc), whose
 # construct() and destroy() go through std::allocator_traits
 bits/array_map.h|namespace lemon {|<compat_allocator.inc
-bits/array_map.h|    typedef std::allocator<Value> Allocator;|=    typedef ADS::lemon_compat::CompatAllocator<Value> Allocator;
+bits/array_map.h|    typedef std::allocator<Value> Allocator;|=    typedef ADS::lemon_interop::CompatAllocator<Value> Allocator;
 path.h|namespace lemon {|<compat_allocator.inc
-path.h|    std::allocator<Node> alloc;|=    ADS::lemon_compat::CompatAllocator<Node> alloc;
+path.h|    std::allocator<Node> alloc;|=    ADS::lemon_interop::CompatAllocator<Node> alloc;
 # the storage class register, which C++17 removed, in the generator of
 # Random
 random.h|        register Word *curr = state + length - 1;|=        Word *curr = state + length - 1;

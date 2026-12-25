@@ -74,7 +74,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the order \f$ c^n n^p \log^q n ( \log \log n )^r \f$, and whether it
 /// is only an upper bound
@@ -156,7 +155,6 @@ inline Growth linear( double a , double beta );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

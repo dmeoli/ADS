@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline void PackedBitWriter::put( bool b )
 {
@@ -64,7 +63,6 @@ inline std::uint64_t PackedBitReader::get( int k )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

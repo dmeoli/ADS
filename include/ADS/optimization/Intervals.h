@@ -61,7 +61,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the places of a largest set of disjoint intervals \f$ [ a , b ) \f$, in
 /// increasing order
@@ -136,7 +135,6 @@ inline std::vector< double > towers( std::vector< double > k , double d );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -80,7 +80,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the Stream VByte code of \f$ x \f$: the control bytes, then the data
 ///
@@ -131,7 +130,6 @@ streamVByteDecode( std::span< const std::uint8_t > code , std::size_t n );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< RadixKey T >
 auto radixKey( T x )
@@ -645,7 +644,6 @@ ADS_SORT_FORWARD void msdRadixSort( std::vector< std::string > & A )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

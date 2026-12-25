@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class H >
 MinHashSketch< T , H >::MinHashSketch( std::size_t K , std::uint64_t seed ,
@@ -157,7 +156,6 @@ inline void MinHashSketch< T , H >::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

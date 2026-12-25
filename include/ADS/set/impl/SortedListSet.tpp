@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< std::totally_ordered T >
 SortedListSet< T >::SortedListSet( std::initializer_list< T > items )
@@ -203,7 +202,6 @@ SortedListSet< T > setSymmetricDifference( const SortedListSet< T > & A ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

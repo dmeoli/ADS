@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline IncidenceGraph::IncidenceGraph( int n ) : f_n( n )
 {
@@ -134,7 +133,6 @@ inline std::vector< int > IncidenceGraph::inAdj( int i ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

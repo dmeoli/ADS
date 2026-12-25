@@ -60,7 +60,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the subsets of \f$ k \f$ of the items \f$ 0 , \ldots , n - 1 \f$, as
 /// vectors of \f$ n \f$ booleans, `f( S )` on each and true from it to stop;
@@ -173,7 +172,6 @@ long subsetSum( const std::vector< T > & A , T k , F && f );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

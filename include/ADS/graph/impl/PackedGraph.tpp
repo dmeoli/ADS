@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 PackedGraph< T >::PackedGraph( int n , bool directed ) : B( n , directed )
@@ -183,7 +182,6 @@ bool PackedGraph< T >::consistent( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline MoveStructure::MoveStructure( std::span< const std::uint64_t > p ,
 				     std::span< const std::uint64_t > q ,
@@ -161,7 +160,6 @@ inline void MoveStructure::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

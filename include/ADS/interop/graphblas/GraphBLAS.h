@@ -104,10 +104,7 @@
 /*--------------------------- NAMESPACE ------------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-namespace ADS
-{
-ADS_CONFIG_BEGIN
-namespace graphblas
+namespace ADS::graphblas
 {
 
 static_assert( GxB_IMPLEMENTATION_MAJOR >= 10 ,
@@ -525,9 +522,7 @@ template< class T , class I = std::uint32_t ,
 
 /*--------------------------------------------------------------------------*/
 
-}  // end( namespace graphblas )
-ADS_CONFIG_END
-}  // end( namespace ADS )
+}  // end( namespace ADS::graphblas )
 
 /*--------------------------------------------------------------------------*/
 

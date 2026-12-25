@@ -35,10 +35,7 @@
 
 HWY_BEFORE_NAMESPACE();
 
-namespace ADS
-{
-ADS_CONFIG_BEGIN
-namespace detail::simd::HWY_NAMESPACE
+namespace ADS::detail::simd::HWY_NAMESPACE
 {
 
 namespace hn = hwy::HWY_NAMESPACE;
@@ -96,9 +93,7 @@ inline void hashStripes( const unsigned char * HWY_RESTRICT s , std::size_t n ,
   out[ i ] = a[ i ];
  }
 
-}  // end( namespace detail::simd::HWY_NAMESPACE )
-ADS_CONFIG_END
-}  // end( namespace ADS )
+}  // end( namespace ADS::detail::simd::HWY_NAMESPACE )
 
 HWY_AFTER_NAMESPACE();
 

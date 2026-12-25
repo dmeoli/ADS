@@ -18,7 +18,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 #if ! ADS_SMALLVECTOR_BOOST
 
@@ -374,7 +373,6 @@ void SmallVector< T , N , A >::clear( void )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

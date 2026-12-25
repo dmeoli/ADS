@@ -65,7 +65,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a comparator \f$ ( i , j ) \f$ of a network: the smaller of \f$ A[ i ] \f$
 /// and \f$ A[ j ] \f$ goes to \f$ A[ i ] \f$
@@ -165,7 +164,6 @@ decltype( auto ) applyNetwork( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

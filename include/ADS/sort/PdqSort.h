@@ -95,7 +95,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the pattern-defeating quicksort
 ///
@@ -164,7 +163,6 @@ decltype( auto ) pdqSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

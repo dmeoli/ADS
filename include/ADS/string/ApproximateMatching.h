@@ -75,7 +75,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the table \f$ \mathit{DP}[ i ][ j ] \f$ of the costs
 using Table = std::vector< std::vector< int > >;
@@ -202,7 +201,6 @@ int editDistance( const S & P , const S & T );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

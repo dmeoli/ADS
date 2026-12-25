@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline DirectAccessCodes::DirectAccessCodes(
   std::span< const std::uint64_t > x , Levels L )
@@ -181,7 +180,6 @@ inline std::size_t DirectAccessCodes::sizeInBits( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

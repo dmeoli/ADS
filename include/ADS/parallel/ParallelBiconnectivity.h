@@ -103,7 +103,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the blocks, the cut nodes and the bridges of an unoriented graph, those
 /// of `biconnectedComponents( g )`
@@ -212,7 +211,6 @@ template< Executor E , Graph G >
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

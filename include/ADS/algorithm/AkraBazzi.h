@@ -73,7 +73,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the exponent \f$ p \f$ of Akra and Bazzi of
 /// \f$ T( n ) = \sum_i a_i T( b_i n ) + g( n ) \f$, the root of
@@ -129,7 +128,6 @@ inline Growth akraBazzi( const std::vector< std::pair< double ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

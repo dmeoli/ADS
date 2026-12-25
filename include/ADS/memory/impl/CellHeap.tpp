@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline CellHeap::Value CellHeap::atom( long k )
 {
@@ -195,7 +194,6 @@ inline std::size_t CellHeap::freeCells( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

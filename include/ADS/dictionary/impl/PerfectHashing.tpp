@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline PerfectHashTable::PerfectHashTable(
   const std::vector< std::uint64_t > & S , std::uint64_t seed )
@@ -386,7 +385,6 @@ inline void OrderedMinimalPerfectHash< K >::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

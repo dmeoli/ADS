@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 Treque< T >::Treque( std::initializer_list< T > l )
@@ -86,7 +85,6 @@ bool Treque< T >::operator==( const Treque & o ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

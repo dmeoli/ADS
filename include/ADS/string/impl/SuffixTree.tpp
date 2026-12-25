@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 inline SuffixTree::SuffixTree( std::string_view T , Build b )
 {
@@ -391,7 +390,6 @@ SuffixTree::toSuffixArray( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -86,7 +86,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// a random permutation of \f$ [ 0 , n ) \f$ from the seed, the same on
 /// every machine (the shuffle of Fisher and Yates on a SplitMix64
@@ -240,7 +239,6 @@ maximalMatching( E & ex , int n ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

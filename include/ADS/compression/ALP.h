@@ -113,7 +113,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the floating-point types of ALP, `double` and `float`
 template< class F >
@@ -196,7 +195,6 @@ void alpDecompress( std::span< const std::uint8_t > code ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

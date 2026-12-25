@@ -72,7 +72,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -393,7 +392,6 @@ class CRoaringContainers
 
 }  // end( namespace detail )
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

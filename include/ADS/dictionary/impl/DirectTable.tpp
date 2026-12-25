@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class V >
 DirectTable< V >::DirectTable( long a , long b ) : f_a( a )
@@ -91,7 +90,6 @@ bool DirectTable< V >::counted( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class Less , class A >
 MeldableHeap< T , Less , A >::MeldableHeap( Less less , std::uint64_t seed ,
@@ -273,7 +272,6 @@ bool MeldableHeap< T , Less , A >::consistent( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

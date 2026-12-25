@@ -82,7 +82,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the dual-pivot quicksort
 ///
@@ -216,7 +215,6 @@ decltype( auto ) threeWayQuickSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -176,7 +176,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the items from which the parallel sorts use more than one thread,
 /// \f$ 2^{15} \f$
@@ -411,7 +410,6 @@ decltype( auto ) learnedStableSort( E & ex , R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

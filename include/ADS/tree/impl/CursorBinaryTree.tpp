@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T >
 CursorBinaryTree< T >::CursorBinaryTree( const T & v )
@@ -274,7 +273,6 @@ int CursorBinaryTree< T >::copy( const CursorBinaryTree & t , int s , int p )
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

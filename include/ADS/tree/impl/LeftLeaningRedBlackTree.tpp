@@ -17,7 +17,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V >
 LeftLeaningRedBlackTree< K , V >::~LeftLeaningRedBlackTree()
@@ -428,7 +427,6 @@ bool LeftLeaningRedBlackTree< K , V >::valid( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

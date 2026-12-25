@@ -63,7 +63,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the best profit and a set of objects, by places, of the 0-1 knapsack
 ///
@@ -129,7 +128,6 @@ inline long zaino( const std::vector< long > & p ,
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -155,7 +155,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the vector of \f$ f( 0 ) , \ldots , f( n - 1 ) \f$, computed in parallel
 template< Executor E , class F >
@@ -482,7 +481,6 @@ scanOf( E & ex , const std::vector< typename G::Value > & A );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

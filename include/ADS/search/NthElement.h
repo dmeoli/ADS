@@ -126,7 +126,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 /// the item of its rank put in `nth`, in
 /// \f$ [ \mathit{first} , \mathit{last} ) \f$ by `less()`, the items before
@@ -202,7 +201,6 @@ T nthElement( std::vector< T > & A , std::size_t k , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

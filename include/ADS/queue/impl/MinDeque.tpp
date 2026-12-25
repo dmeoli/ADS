@@ -16,7 +16,6 @@
 
 namespace ADS
 {
-ADS_CONFIG_BEGIN
 
 template< class T , class C >
 void MinDeque< T , C >::deal( MinStack< T , C > & s , MinStack< T , C > & t )
@@ -84,7 +83,6 @@ const T & MinDeque< T , C >::min( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/
