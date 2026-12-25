@@ -1869,6 +1869,14 @@ engineered_hostile  hostile-lempel-ziv  frasi di Lempel-Ziv ostili
 engineered_hostile  hostile-elias-fano  Elias-Fano con universo che non sta nel tipo
 engineered_hostile  hostile-archives  archivi di LAVector e TritArray alterati
 engineered_hostile  hostile-grid-map  mappe a griglia malformate
+engineered_hostile  hostile-files-counts  conteggi delle taglie in aritmetica esatta
+engineered_hostile  hostile-files-reader  stringhe e bit ostili, flussi che non cercano
+engineered_hostile  hostile-files-succinct  file di bit, rank e select, Elias-Fano alterati
+engineered_hostile  hostile-files-trees  file di wavelet, alberi e grafi succinti alterati
+engineered_hostile  hostile-files-indexes  file di FM-index, r-index, PGM, grafi, CSR alterati
+engineered_hostile  hostile-files-filters  file di filtri e sketch alterati
+engineered_hostile  hostile-files-hashes  file di funzioni hash perfette alterati
+engineered_hostile  hostile-files-deep  verifica profonda dei file mappati
 # the engineered structures of the notes of Ferragina, beyond the book
 engineered_pearls  flat-loser-tree      albero dei perdenti con le chiavi
 engineered_pearls  multiway-merge       fusione a k vie, stabile

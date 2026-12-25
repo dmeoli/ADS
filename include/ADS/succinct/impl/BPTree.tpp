@@ -130,6 +130,27 @@ template< class A >
 inline void BPTree::persist( A & a )
 {
  a( f_p );
+ // as many ( as ), the first one ( and the last one ), so that the ( of
+ // each node exists and the bit after it too
+ const std::size_t n = f_p.size();
+ a.require( ( n % 2 == 0 ) && ( f_p.bits().ones() == n / 2 ) &&
+	      ( ( n == 0 ) || ( f_p[ 0 ] && ! f_p[ n - 1 ] ) ) ,
+	    "the parentheses of a BPTree" );
+ }
+
+inline bool BPTree::persistAudit( void ) const
+{
+ if( ! ADS::persistAudit( f_p ) )
+  return( false );
+ const std::size_t n = f_p.size();
+ std::size_t e = 0;  // the excess, 0 only at the end
+ for( std::size_t i = 0 ; i < n ; ++i )
+  if( f_p[ i ] )
+   ++e;
+  else
+   if( ( e == 0 ) || ( ( --e == 0 ) && ( i + 1 < n ) ) )
+    return( false );
+ return( e == 0 );
  }
 
 /*--------------------------------------------------------------------------*/

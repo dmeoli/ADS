@@ -98,6 +98,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/compression/BurrowsWheeler.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/RankSelect.h"
 
 #include <algorithm>
@@ -287,6 +288,14 @@ class BasicFMIndex
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the index is that of a text: the counts every \f$ b \f$ rows
+ /// and \f$ C \f$ are those of \f$ L \f$, and the text read backwards
+ /// by \f$ \mathrm{LF} \f$ meets the row of the suffix 0 after \f$ n
+ /// \f$ steps with the samples of its suffix array, in \f$ O( n +
+ /// \sigma n / b ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

@@ -191,6 +191,11 @@ class MinHashSketch
  template< class A >
  void persist( A & a );
 
+ /// whether every bin holds 63 bits or is empty, in \f$ O( K ) \f$ time,
+ /// the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  std::vector< std::uint64_t > f_B;  ///< the bins

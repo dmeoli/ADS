@@ -170,15 +170,9 @@ void ConsensusRecSplit< T , K , H >::make( E & ex ,
  // the seeds of the levels, from the root down, by chunks of buckets,
  // each chunk after its root of 64 bits and on whole words
  if( nb > 0 ) {
-  const std::size_t g = std::min( nb , std::size_t( 1 ) << kChunkLog ) ,
-		    chunks = ( nb + ( std::size_t( 1 ) << kChunkLog ) - 1 ) >>
-			     kChunkLog;
-  for( std::size_t l = 0 ; l < kLevels ; ++l ) {
-   f_chunk[ l ] = end( l , ( g << l ) - 1 ) + 64;
-   if( chunks > 1 )  // on whole words, written by one thread each
-    f_chunk[ l ] = ( f_chunk[ l ] + 63 ) / 64 * 64;
+  const std::size_t chunks = chunkBits();
+  for( std::size_t l = 0 ; l < kLevels ; ++l )
    f_off[ l + 1 ] = f_off[ l ] + chunks * f_chunk[ l ];
-   }
   f_seeds = BitVector( f_off[ kLevels ] , false );
   [ & ]< std::size_t... l >( std::index_sequence< l... > ) {
    ( level< l >( ex , B ) , ... );
@@ -227,6 +221,23 @@ std::uint64_t ConsensusRecSplit< T , K , H >::end( std::size_t l ,
 						 std::size_t i ) const
 {
  return( ( f_micro[ l ] * std::uint64_t( i + 1 ) ) >> 20 );
+ }
+
+template< class T , std::size_t K , class H >
+std::size_t ConsensusRecSplit< T , K , H >::chunkBits( void )
+{
+ f_chunk.fill( 0 );
+ if( f_nb == 0 )
+  return( 0 );
+ const std::size_t g = std::min( f_nb , std::size_t( 1 ) << kChunkLog ) ,
+		   chunks = ( f_nb + ( std::size_t( 1 ) << kChunkLog ) - 1 ) >>
+			    kChunkLog;
+ for( std::size_t l = 0 ; l < kLevels ; ++l ) {
+  f_chunk[ l ] = end( l , ( g << l ) - 1 ) + 64;
+  if( chunks > 1 )  // on whole words, written by one thread each
+   f_chunk[ l ] = ( f_chunk[ l ] + 63 ) / 64 * 64;
+  }
+ return( chunks );
  }
 
 template< class T , std::size_t K , class H >
@@ -427,10 +438,57 @@ inline void ConsensusRecSplit< T , K , H >::persist( A & a )
     f_micro , f_off , f_seeds );
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
- a.require( ( f_nb == f_n / K ) && ( f_layers <= 2 ) &&
-	      ( f_seeds.size() == f_off[ kLevels ] ) &&
-	      ( f_thr.size() == f_nb * kThresholdBits ) ,
-	    "the seeds of a ConsensusRecSplit" );
+ // fragments of at most 63 bits, as make() requires, so that the ends
+ // of the fragments of a chunk stay below 2^48
+ a.require( ( f_n < ( std::uint64_t( 1 ) << 32 ) ) && ( f_nb == f_n / K ) &&
+	      std::all_of( f_micro.begin() , f_micro.end() ,
+			   []( std::uint64_t m ) {
+			    return( m < ( std::uint64_t( 63 ) << 20 ) );
+			    } ) ,
+	    "the sizes of a ConsensusRecSplit" );
+ // the layers: buckets [ f_lbase[ y ] , f_lbase[ y + 1 ] ) of the layer y,
+ // not empty, within the buckets; thresholds below 2^32
+ a.require( ( f_layers <= 2 ) && ( f_lbase[ 0 ] == 0 ) &&
+	      ( ( f_layers < 1 ) || ( f_lbase[ 0 ] < f_lbase[ 1 ] ) ) &&
+	      ( ( f_layers < 2 ) || ( f_lbase[ 1 ] < f_lbase[ 2 ] ) ) &&
+	      ( f_lbase[ f_layers ] <= f_nb ) &&
+	      ( ( f_layers >= 2 ) || ( f_lbase[ 2 ] == 0 ) ) &&
+	      ( ( f_layers >= 1 ) || ( f_lbase[ 1 ] == 0 ) ) &&
+	      ( f_expect[ 0 ] <= 0xFFFFFFFFULL ) &&
+	      ( f_expect[ 1 ] <= 0xFFFFFFFFULL ) ,
+	    "the layers of a ConsensusRecSplit" );
+ a.requireSize( f_thr.size() , persistCount( f_nb , kThresholdBits ) ,
+		"the thresholds of a ConsensusRecSplit" );
+ a.requireSize( f_free.size() , persistCount( f_fallback.size() ) ,
+		"the free places of a ConsensusRecSplit" );
+ // the bits of a chunk of each level, not in the file, and the levels one
+ // after another, kLevels of them
+ std::size_t chunks = 0;
+ if constexpr( A::loading )
+  chunks = chunkBits();
+ else
+  chunks = ( f_nb + ( std::size_t( 1 ) << kChunkLog ) - 1 ) >> kChunkLog;
+ bool ok = f_off[ 0 ] == 0;
+ for( std::size_t l = 0 ; ok && ( l < kLevels ) ; ++l ) {
+  const auto o = persistCount( chunks , f_chunk[ l ] , 1 , f_off[ l ] );
+  ok = o && ( *o == f_off[ l + 1 ] );
+  }
+ a.require( ok , "the levels of a ConsensusRecSplit" );
+ a.requireSize( f_seeds.size() , persistCount( f_off[ kLevels ] ) ,
+		"the seeds of a ConsensusRecSplit" );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class T , std::size_t K , class H >
+bool ConsensusRecSplit< T , K , H >::persistAudit( void ) const
+{
+ // the bucket of the last free place below that of the last of the n
+ // mod K values, the free places not decreasing
+ return( ADS::persistAudit( f_fallback ) && ADS::persistAudit( f_free ) &&
+	 ADS::persistAudit( f_thr ) && ADS::persistAudit( f_seeds ) &&
+	 ( ( f_free.size() == 0 ) ||
+	   ( f_free.access( f_free.size() - 1 ) < f_n - ( K - 1 ) * f_nb ) ) );
  }
 
 /*--------------------------------------------------------------------------*/

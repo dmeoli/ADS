@@ -241,9 +241,10 @@ inline void PartitionedBloomFilter< T , H >::persist( A & a )
  a( f_B , f_w , f_r );
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
- a.require( ( f_w >= 1 ) && ( f_r >= 1 ) &&
-	      ( f_B.size() == f_w * std::size_t( f_r ) ) ,
-	    "the bits of a PartitionedBloomFilter" );
+ a.require( ( f_w >= 1 ) && ( f_r >= 1 ) ,
+	    "the sizes of a PartitionedBloomFilter" );
+ a.requireSize( f_B.size() , persistCount( f_w , std::uint64_t( f_r ) ) ,
+		"the bits of a PartitionedBloomFilter" );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -152,6 +152,7 @@
 #include "ADS/SimdInline.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/memory/Prefetch.h"
 
 #include <algorithm>

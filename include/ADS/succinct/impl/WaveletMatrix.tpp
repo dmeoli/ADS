@@ -460,6 +460,18 @@ inline void WaveletMatrix::persist( A & a )
 			    return( r.size() == f_n );
 			    } ) ,
 	    "the levels of a WaveletMatrix" );
+ // the 0s of each level its own, so that a place moved down stays below n
+ for( std::size_t l = 0 ; l < f_lev.size() ; ++l )
+  a.require( f_zeros[ l ] == f_lev[ l ].zeros() ,
+	     "the 0s of a WaveletMatrix" );
+ }
+
+inline bool WaveletMatrix::persistAudit( void ) const
+{
+ return( std::all_of( f_lev.begin() , f_lev.end() ,
+		      []( const RankSelect & r ) {
+		       return( ADS::persistAudit( r ) );
+		       } ) );
  }
 
 /*--------------------------------------------------------------------------*/

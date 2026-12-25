@@ -174,12 +174,81 @@ template< class A >
 inline void MoveRIndex::persist( A & a )
 {
  a( f_n , f_w , f_wi , f_lf , f_tag , f_cnt , f_phi , f_end , f_endPhi );
- a.require( ( f_w >= 1 ) && ( f_w <= 64 ) && ( f_wi >= 1 ) && ( f_wi <= 64 ) ,
+ // LF and phi on the n + 1 rows, at least one interval each, the widths
+ // those of the construction
+ const std::optional< std::uint64_t > rows = persistCount( f_n , 1 , 1 , 1 );
+ const std::size_t m = f_lf.intervals();
+ a.require( rows.has_value() && ( f_lf.size() == *rows ) &&
+	      ( f_phi.size() == *rows ) && ( m >= 1 ) &&
+	      ( f_phi.intervals() >= 1 ) &&
+	      ( f_w == std::max( 1 , int( std::bit_width( *rows ) ) ) ) &&
+	      ( f_wi == std::max( 1 , int( std::bit_width(
+					f_phi.intervals() ) ) ) ) ,
 	    "the sizes of a MoveRIndex" );
+ a.requireSize( f_tag.size() , persistCount( m ) ,
+		"the tags of a MoveRIndex" );
+ a.requireSize( f_end.size() , persistCount( m , std::uint64_t( f_w ) ) ,
+		"the samples of a MoveRIndex" );
+ a.requireSize( f_endPhi.size() , persistCount( m , std::uint64_t( f_wi ) ) ,
+		"the intervals of the samples of a MoveRIndex" );
 #if ADS_CONTRACTS >= 3
  if constexpr( A::loading )
   f_text.clear();  // no audit of the text
 #endif
+ }
+
+/*--------------------------------------------------------------------------*/
+
+inline bool MoveRIndex::persistAudit( void ) const
+{
+ if( ( ! ADS::persistAudit( f_lf ) ) || ( ! ADS::persistAudit( f_tag ) ) ||
+     ( ! ADS::persistAudit( f_phi ) ) )
+  return( false );
+ const std::size_t m = f_lf.intervals();
+ // the tags of the intervals in 0 , ... , 256, ranked by f_tag and
+ // counted by f_cnt, and C from the lengths of the intervals, one $
+ std::array< std::uint64_t , 258 > C{};
+ for( std::size_t i = 0 ; i < m ; ++i ) {
+  const std::uint32_t c = f_lf.tag( i );
+  if( ( c > 256 ) || ( f_tag.access( i ) != c ) )
+   return( false );
+  C[ c + 1 ] += f_lf.start( i + 1 ) - f_lf.start( i );
+  }
+ for( std::uint32_t c = 0 ; c <= 256 ; ++c )
+  if( f_tag.rank( c , m ) != f_cnt[ c ] )
+   return( false );
+ for( std::size_t c = 1 ; c < C.size() ; ++c )
+  C[ c ] += C[ c - 1 ];
+ if( C[ 1 ] != 1 )
+  return( false );
+ // the image of each interval of tag c that of LF, C[ c ] plus the rows
+ // of c before it: LF is a permutation of the rows
+ std::array< std::uint64_t , 257 > seen{};
+ for( std::size_t i = 0 ; i < m ; ++i ) {
+  const std::uint32_t c = f_lf.tag( i );
+  if( f_lf.move( f_lf.start( i ) , i ).first != C[ c ] + seen[ c ] )
+   return( false );
+  seen[ c ] += f_lf.start( i + 1 ) - f_lf.start( i );
+  }
+ // the text read backwards by LF from the row of the suffix $, a cycle
+ // through all the rows since $ is met only after n steps: the sample at
+ // the end of each interval, and its interval of phi less 1, are those
+ // of the suffix array
+ std::uint64_t x = 0;
+ std::size_t ix = 0;
+ for( std::uint64_t p = f_n ; ; --p ) {  // the row x of the suffix p
+  const std::uint32_t c = f_lf.tag( ix );
+  if( ( c == 0 ) != ( p == 0 ) )
+   return( false );
+  if( ( x + 1 == f_lf.start( ix + 1 ) ) &&
+      ( ( f_end.get( ix * std::size_t( f_w ) , f_w ) != p ) ||
+	( f_endPhi.get( ix * std::size_t( f_wi ) , f_wi ) !=
+	  ( p == 0 ? 0 : f_phi.interval( p - 1 ) ) ) ) )
+   return( false );
+  if( p == 0 )
+   return( true );
+  std::tie( x , ix ) = f_lf.move( x , ix );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

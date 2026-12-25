@@ -94,6 +94,7 @@
 #include "ADS/Portable.h"
 #include "ADS/Wide.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/memory/HugePageAllocator.h"
 #include "ADS/memory/Prefetch.h"
 
@@ -241,6 +242,13 @@ class PGMIndex
  template< class A >
  void persist( A & a );
 
+ /// whether the items are sorted and the levels a chain of segments, the
+ /// first places of each level increasing, the first keys those of the
+ /// level below at those places (of the items, for the last level), and
+ /// the lines finite, in \f$ O( n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  /// the line of a segment: the predicted place of its first key and the
@@ -265,9 +273,11 @@ class PGMIndex
   template< class A >
   void persist( A & a ) {
    a( key , line , start );
-   a.require( ( line.size() == key.size() ) &&
-		( start.size() == key.size() + 1 ) ,
-	      "a level of a PGMIndex" );
+   a.require( ! key.empty() , "a level of a PGMIndex" );
+   a.requireSize( line.size() , persistCount( key.size() ) ,
+		  "the lines of a level of a PGMIndex" );
+   a.requireSize( start.size() , persistCount( key.size() , 1 , 1 , 1 ) ,
+		  "the places of a level of a PGMIndex" );
    }
   };
 

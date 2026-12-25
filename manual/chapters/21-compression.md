@@ -3282,7 +3282,15 @@ genomes, whose construction costs a suffix array, may thus be written once
 and then opened in place by `restoreMapped()`, with its vectors of bits and
 its wavelet trees as views over the mapping. We remark that an r-index read
 from a file has no copy of its text; under the contracts of level 3, the
-audit of `locate()` against the text is then skipped.
+audit of `locate()` against the text is then skipped. On a reading, an index
+checks the invariants of its sizes against its counts in exact arithmetic
+(the marks and the samples of an `FMIndex` against $n + 1$ rows and its
+step $\mu$, the runs of an r-index against the heads, the ends and the
+samples of $\phi$), in $O( 1 )$ time per member; its items, i.e., the
+counts of its blocks, its samples and the walk of LF from the first row to
+the end of the text, are checked only by its audit `persistAudit()`, in
+$O( n )$ time, which `restoreMapped( p , Verify::deep )` runs (since
+0.2.0).
 
 ## 21.15 Exercises {#sec-21-15}
 

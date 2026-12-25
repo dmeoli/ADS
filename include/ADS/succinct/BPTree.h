@@ -69,6 +69,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BalancedParentheses.h"
 #include "ADS/succinct/BitVector.h"
 
@@ -207,6 +208,12 @@ class BPTree
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// parentheses of one tree (the excess positive but at the end), in
+ /// \f$ O( n ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

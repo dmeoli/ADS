@@ -99,6 +99,7 @@
 #include "ADS/Modification.h"
 #include "ADS/Portable.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/graph/Graph.h"
 #include "ADS/graph/Observable.h"
 
@@ -577,7 +578,19 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  template< class A >
  void persist( A & a );
 
+ /// whether the offsets do not decrease and the heads of each row are
+ /// nodes in increasing order, in \f$ O( n + m ) \f$ time, the audit of
+ /// a file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
  private:
+ /// the rows of a file read by \f$ a \f$ with \f$ \mathit{na} \f$ arcs
+ /// checked in \f$ O( 1 ) \f$: \f$ \mathit{na} \f$ is \f$ m \f$, or
+ /// \f$ 2 m \f$ if unoriented, the offsets are \f$ n + 1 \f$ from
+ /// \f$ 0 \f$ to \f$ \mathit{na} \f$, and all fit `int`
+ template< class A >
+ void persistRows( A & a , std::size_t na ) const;
+
  /// the rows of the arcs \f$ ( u , \mathit{head} , \mathit{weight} ) \f$ of
  /// \f$ E \f$, both ways if unoriented, by counting sort on the head and then
  /// on the tail

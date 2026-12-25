@@ -129,6 +129,7 @@
 #include "ADS/Portable.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <algorithm>
@@ -291,13 +292,17 @@ class QuotientTable
  [[nodiscard]] std::size_t bits( void ) const { return( 8 * f_T.size() ); }
 
  /// true if the offsets and the bits agree with the runs, in time linear in
- /// the slots
+ /// the slots, with no slot read past the table whatever its bytes
  [[nodiscard]] bool consistent( void ) const;
 
  /// the members written to, or read from, the archive \f$ a \f$ [see
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// `consistent()`, the audit of a file not trusted [see `persistAudit()`
+ /// of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -570,6 +575,11 @@ class CountingQuotientFilter
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the table meets the invariants that the queries need [see
+ /// `QuotientTable::consistent()`], in \f$ O( m ) \f$ time, the audit of a
+ /// file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

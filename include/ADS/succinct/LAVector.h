@@ -100,6 +100,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/combinatorial/Bitwise.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/search/PGMIndex.h"
 #include "ADS/succinct/BitVector.h"
 
@@ -269,6 +270,15 @@ class LAVector
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// first places of the segments increasing from 0 to \f$ n \f$, their
+ /// corrections one after the other in \f$ C \f$ and of at most 64 bits,
+ /// the items not decreasing from \f$ x_0 \f$ to the last one, and the
+ /// tables of the searches those of the constructor, in \f$ O( n ) \f$
+ /// time, the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

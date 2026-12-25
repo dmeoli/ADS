@@ -134,7 +134,7 @@ void PackedArray< B , Saturate >::push_back( Word v )
 template< unsigned B , bool Saturate >
 bool PackedArray< B , Saturate >::clean( void ) const
 {
- if( f_w.size() != ( f_n + PER - 1 ) / PER )
+ if( f_w.size() != f_n / PER + ( f_n % PER != 0 ) )  // no wrap at 2^64
   return( false );
  if( f_n % PER == 0 )
   return( true );
@@ -193,7 +193,7 @@ inline TritArray::TritArray( std::span< const std::uint8_t > y ,
 			     std::size_t n )
     : f_y( y.begin() , y.end() ) , f_n( n )
 {
- if( f_y.size() != ( n + 4 ) / 5 )
+ if( f_y.size() != n / 5 + ( n % 5 != 0 ) )
   throw( std::invalid_argument( "TritArray::TritArray: not n / 5 bytes" ) );
  for( const std::uint8_t x : f_y )
   if( x >= 243 )
@@ -231,7 +231,7 @@ inline void TritArray::push_back( unsigned v )
 
 inline bool TritArray::clean( void ) const
 {
- if( f_y.size() != ( f_n + 4 ) / 5 )
+ if( f_y.size() != f_n / 5 + ( f_n % 5 != 0 ) )  // no wrap at 2^64
   return( false );
  for( std::size_t k = f_y.size() > 1024 ? f_y.size() - 1 : 0 ; k < f_y.size() ;
       ++k )  // all, or the last one alone
@@ -249,6 +249,8 @@ template< class A >
 inline void PackedArray< B , Saturate >::persist( A & a )
 {
  a( f_w , f_n , f_clamped );
+ a.requireSize( f_w.size() , persistCount( f_n , 1 , PER ) ,
+		"the words of a PackedArray" );
  a.require( clean() , "the words of a PackedArray" );
  }
 
@@ -261,10 +263,17 @@ inline void TritArray::persist( A & a )
  // the size, and the last byte as the constructor from bytes checks it,
  // in O( 1 ) time: a byte of 243 or more before it, which DIGITS reads in
  // bounds, gives the digits of its value modulo 243
- a.require( ( f_y.size() == ( f_n + 4 ) / 5 ) &&
-	      ( f_y.empty() || ( f_y.back() < 243 ) ) &&
+ a.requireSize( f_y.size() , persistCount( f_n , 1 , 5 ) ,
+		"the bytes of a TritArray" );
+ a.require( ( f_y.empty() || ( f_y.back() < 243 ) ) &&
 	      ( ( f_n % 5 == 0 ) || ( f_y.back() / POW3[ f_n % 5 ] == 0 ) ) ,
 	    "the bytes of a TritArray" );
+ }
+
+inline bool TritArray::persistAudit( void ) const
+{
+ return( std::all_of( f_y.begin() , f_y.end() ,
+		      []( std::uint8_t x ) { return( x < 243 ); } ) );
  }
 
 /*--------------------------------------------------------------------------*/

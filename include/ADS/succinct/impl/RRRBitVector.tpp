@@ -235,9 +235,48 @@ inline void RRRBitVector::persist( A & a )
 {
  a( f_m , f_ones , f_cls , f_off , f_rank , f_ptr , f_wr , f_wp );
  a.require( ( f_ones <= f_m ) && ( f_wr >= 1 ) && ( f_wr <= 64 ) &&
-	      ( f_wp >= 1 ) && ( f_wp <= 64 ) &&
-	      ( f_cls.size() == 6 * ( ( f_m + kB - 1 ) / kB ) ) ,
+	      ( f_wp >= 1 ) && ( f_wp <= 64 ) ,
 	    "the blocks of an RRRBitVector" );
+ // 6 bits a block, a count and a place a superblock and one at the end,
+ // which holds the 1s and the bits of the offsets
+ const std::size_t nb = f_m / kB + ( f_m % kB != 0 ) ,
+		   ns = nb / kSuper + ( nb % kSuper != 0 ) + 1;
+ a.requireSize( f_cls.size() , persistCount( nb , 6 ) ,
+		"the blocks of an RRRBitVector" );
+ a.requireSize( f_rank.size() , persistCount( ns , std::uint64_t( f_wr ) ) ,
+		"the superblocks of an RRRBitVector" );
+ a.requireSize( f_ptr.size() , persistCount( ns , std::uint64_t( f_wp ) ) ,
+		"the superblocks of an RRRBitVector" );
+ a.require( ( f_rank.get( ( ns - 1 ) * std::size_t( f_wr ) , f_wr ) ==
+	      f_ones ) &&
+	      ( f_ptr.get( ( ns - 1 ) * std::size_t( f_wp ) , f_wp ) ==
+		f_off.size() ) ,
+	    "the superblocks of an RRRBitVector" );
+ }
+
+inline bool RRRBitVector::persistAudit( void ) const
+{
+ const auto & T = tables();
+ const std::size_t nb = f_m / kB + ( f_m % kB != 0 );
+ std::size_t ones = 0 , ptr = 0;
+ for( std::size_t j = 0 ; j <= nb ; ++j ) {
+  if( ( j % kSuper == 0 ) || ( j == nb ) ) {
+   const std::size_t s = j / kSuper + ( j % kSuper != 0 );
+   if( ( f_rank.get( s * std::size_t( f_wr ) , f_wr ) != ones ) ||
+       ( f_ptr.get( s * std::size_t( f_wp ) , f_wp ) != ptr ) )
+    return( false );
+   }
+  if( j == nb )
+   break;
+  const int len = int( std::min< std::size_t >( kB , f_m - kB * j ) ) ,
+	    c = cls( j );
+  if( ( c > len ) || ( T.len[ c ] > f_off.size() - ptr ) ||
+      ( f_off.get( ptr , T.len[ c ] ) >= T.C[ len ][ c ] ) )
+   return( false );
+  ones += std::size_t( c );
+  ptr += T.len[ c ];
+  }
+ return( ( ones == f_ones ) && ( ptr == f_off.size() ) );
  }
 
 /*--------------------------------------------------------------------------*/

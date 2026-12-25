@@ -91,7 +91,30 @@ template< class A >
 inline void EliasFanoGraph::persist( A & a )
 {
  a( f_n , f_edges , f_start );
- a.require( f_start.size() == f_n + 1 , "the lists of an EliasFanoGraph" );
+ // u n + v below 2^64, as the constructor bounds n
+ a.require( f_n < ( std::size_t( 1 ) << 32 ) ,
+	    "the nodes of an EliasFanoGraph" );
+ a.requireSize( f_start.size() , persistCount( f_n , 1 , 1 , 1 ) ,
+		"the lists of an EliasFanoGraph" );
+ }
+
+inline bool EliasFanoGraph::persistAudit( void ) const
+{
+ if( ! ADS::persistAudit( f_edges ) || ! ADS::persistAudit( f_start ) ||
+     ( f_start[ 0 ] != 0 ) || ( f_start[ f_n ] != f_edges.size() ) )
+  return( false );
+ for( std::size_t u = 0 ; u < f_n ; ++u )  // so all within the edges
+  if( f_start[ u + 1 ] < f_start[ u ] )
+   return( false );
+ const std::uint64_t n = f_n;
+ for( std::size_t u = 0 ; u < f_n ; ++u ) {
+  const std::uint64_t s = f_start[ u ] , e = f_start[ u + 1 ];
+  for( std::uint64_t i = s ; i < e ; ++i )
+   if( ( f_edges[ std::size_t( i ) ] < u * n ) ||
+       ( f_edges[ std::size_t( i ) ] >= u * n + n ) )
+    return( false );
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

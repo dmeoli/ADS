@@ -339,10 +339,11 @@ bool StaticGraph< W , L , Policy >::consistent( void ) const
      ( f_w.size() != ( weighted && ! interleaved ? a : 0u ) ) ||
      ( interleaved ? ! f_head.empty() : ! f_arc.empty() ) )
   return( false );
- const HeadArray h = arcHeads();
- for( int u = 0 ; u < n() ; ++u ) {
+ for( int u = 0 ; u < n() ; ++u )  // all the offsets, before any head
   if( f_off[ u ] > f_off[ u + 1 ] )
    return( false );
+ const HeadArray h = arcHeads();
+ for( int u = 0 ; u < n() ; ++u ) {
   for( int k = f_off[ u ] ; k < f_off[ u + 1 ] ; ++k ) {
    const int v = h[ k ];
    if( ! hasNode( v ) || ( ( k > f_off[ u ] ) && ( h[ k - 1 ] > v ) ) )
@@ -389,6 +390,33 @@ std::vector< int > bfsOrder( const StaticGraph< W , L , P > & g , int r )
 
 template< class W , ArcLayout L , class Policy >
 template< class A >
+void StaticGraph< W , L , Policy >::persistRows( A & a ,
+						std::size_t na ) const
+{
+ a.require( ( ! f_off.empty() ) &&
+	      ( f_off.size() <= std::size_t( INT_MAX ) ) &&
+	      ( na <= std::size_t( INT_MAX ) - 1 ) && ( f_m >= 0 ) ,
+	    "the sizes of a StaticGraph" );
+ a.requireSize( na , persistCount( std::uint64_t( f_m ) ,
+				   f_directed ? 1 : 2 ) ,
+		"the arcs of a StaticGraph" );
+ a.require( ( ! f_off.empty() ) && ( f_off.front() == 0 ) &&
+	      ( std::cmp_equal( f_off.back() , na ) ) ,
+	    "the rows of a StaticGraph" );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class W , ArcLayout L , class Policy >
+bool StaticGraph< W , L , Policy >::persistAudit( void ) const
+{
+ return( consistent() );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class W , ArcLayout L , class Policy >
+template< class A >
 inline void StaticGraph< W , L , Policy >::persist( A & a )
 {
  if constexpr( interleaved ) {
@@ -405,10 +433,9 @@ inline void StaticGraph< W , L , Policy >::persist( A & a )
     }
    }
   a( f_directed , f_off , h , w , f_m );
-  a.require( ( ! f_off.empty() ) && ( f_off.front() == 0 ) &&
-	       ( std::size_t( f_off.back() ) == h.size() ) &&
-	       ( w.size() == h.size() ) && ( f_m >= 0 ) ,
-	     "the rows of a StaticGraph" );
+  persistRows( a , h.size() );
+  a.requireSize( w.size() , persistCount( h.size() ) ,
+		 "the weights of a StaticGraph" );
   if constexpr( A::loading ) {
    f_arc.resize( h.size() );
    for( std::size_t k = 0 ; k < h.size() ; ++k )
@@ -420,11 +447,9 @@ inline void StaticGraph< W , L , Policy >::persist( A & a )
   if constexpr( weighted )
    a( f_w );
   a( f_m );
-  a.require( ( ! f_off.empty() ) && ( f_off.front() == 0 ) &&
-	       ( std::size_t( f_off.back() ) == f_head.size() ) &&
-	       ( f_w.size() == ( weighted ? f_head.size() : 0 ) ) &&
-	       ( f_m >= 0 ) ,
-	     "the rows of a StaticGraph" );
+  persistRows( a , f_head.size() );
+  a.requireSize( f_w.size() , persistCount( weighted ? f_head.size() : 0 ) ,
+		 "the weights of a StaticGraph" );
   }
  if constexpr( A::loading && Subject::template listened< mod::Rebuilt > )
   if( f_sub.template wants< mod::Rebuilt >() )

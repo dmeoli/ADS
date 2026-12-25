@@ -326,25 +326,87 @@ inline void PartitionedEliasFano::persist( A & a )
  a( f_n , f_u , f_last , f_codes , f_rec , f_sup , f_bkt , f_shift , f_s ,
     f_wb , f_wo ,
     f_ws , f_sh );
- const std::size_t nb = ( f_n + kB - 1 ) / kB , ns = ( nb + kS - 1 ) / kS;
+ // the widths first, as the masks and the records shift by them
+ a.require( ( f_wb >= 1 ) && ( f_wb <= 64 ) && ( f_wo >= 1 ) &&
+	      ( f_wo <= 64 ) && ( f_ws >= 1 ) && ( f_ws <= 16 ) &&
+	      ( f_wo + f_ws + 8 <= 64 ) &&
+	      ( f_s == ( f_wb + f_wo + f_ws + 8 <= 64 ? 1u : 2u ) ) &&
+	      ( f_sh == ( f_s == 1 ? f_wb : 0 ) ) ,
+	    "the records of a PartitionedEliasFano" );
  if constexpr( A::loading ) {
   f_mb = detail::lowMask( f_wb );
   f_mo = detail::lowMask( f_wo );
   f_ms = detail::lowMask( f_ws );
   }
- a.require( ( f_wb >= 1 ) && ( f_wb <= 64 ) && ( f_wo >= 1 ) &&
-	      ( f_wo <= 64 ) && ( f_ws >= 1 ) && ( f_ws <= 16 ) &&
-	      ( f_wo + f_ws + 8 <= 64 ) &&
-	      ( f_s == ( f_wb + f_wo + f_ws + 8 <= 64 ? 1u : 2u ) ) &&
-	      ( f_sh == ( f_s == 1 ? f_wb : 0 ) ) &&
-	      ( f_rec.size() == nb * f_s ) && ( f_sup.size() == 2 * ns ) &&
-	      ( ( f_n == 0 ) ||
-		( ( ( f_u == 0 ) || ( f_last < f_u ) ) && ( f_shift >= 0 ) &&
-		  ( f_shift < 64 ) &&
-		  ( f_codes.size() >= 128 ) &&
-		  ( f_bkt.size() == std::size_t( f_last >> f_shift ) + 2 ) &&
-		  ( f_bkt.back() < ns ) ) ) ,
-	    "the records of a PartitionedEliasFano" );
+ const std::size_t nb = f_n / kB + ( f_n % kB != 0 ) ,
+		   ns = nb / kS + ( nb % kS != 0 );
+ a.require( ns <= UINT32_MAX , "the records of a PartitionedEliasFano" );
+ a.requireSize( f_rec.size() , persistCount( nb , f_s ) ,
+		"the records of a PartitionedEliasFano" );
+ a.requireSize( f_sup.size() , persistCount( ns , 2 ) ,
+		"the records of a PartitionedEliasFano" );
+ if( f_n > 0 ) {
+  a.require( ( ( f_u == 0 ) || ( f_last < f_u ) ) && ( f_shift >= 0 ) &&
+	       ( f_shift < 64 ) && ( f_codes.size() >= 128 ) ,
+	     "the records of a PartitionedEliasFano" );
+  a.requireSize( f_bkt.size() , persistCount( f_last >> f_shift , 1 , 1 , 2 ) ,
+		 "the buckets of a PartitionedEliasFano" );
+  a.require( f_bkt.back() < ns , "the buckets of a PartitionedEliasFano" );
+  }
+ }
+
+inline bool PartitionedEliasFano::persistAudit( void ) const
+{
+ if( f_n == 0 )
+  return( true );
+ const std::size_t nb = ( f_n - 1 ) / kB + 1 , ns = ( nb - 1 ) / kS + 1;
+ std::size_t at = 0;  // the place of the code of block j
+ for( std::size_t j = 0 ; j < nb ; ++j ) {
+  const std::uint64_t m = std::min( kB , f_n - j * kB );
+  const Record r = record( j );
+  // its top, the base of the next block less 1, or the last item
+  const std::uint64_t l = j + 1 < nb ? record( j + 1 ).b - 1 : f_last;
+  // m increasing items from the base to the top need l - b >= m - 1
+  if( ( ( j == 0 ) && ( r.b != 0 ) ) ||
+      ( ( j + 1 < nb ) && ( record( j + 1 ).b <= r.b ) ) || ( l < r.b ) ||
+      ( l - r.b < m - 1 ) ||
+      ( ( j % kS == 0 ) &&
+	( ( relBase( j ) != 0 ) || ( r.p != f_sup[ 2 * ( j / kS ) + 1 ] ) ) ) )
+   return( false );
+  const Code c = code( m , l - r.b );
+  if( ( r.form != ( ( unsigned( c.ell ) << 2 ) | unsigned( c.kind ) ) ) ||
+      ( r.p != at ) || ( c.bits > f_codes.size() - 128 - at ) )
+   return( false );
+  if( c.kind != FULL ) {  // m 1s in the high part, and the one sampled
+   const std::size_t hp = at + std::size_t( m ) * std::size_t( c.ell ) ,
+		     he = at + std::size_t( c.bits );
+   if( ( ones( hp , he ) != m ) ||
+       ( ( m > kSample ) && ( r.sample != select< true >( hp , kSample ) -
+					   hp ) ) )
+    return( false );
+   }
+  at += std::size_t( c.bits );
+  // the items, strictly increasing to the top
+  std::uint64_t prev = 0;
+  for( std::size_t k = 0 ; k < m ; ++k ) {
+   const std::uint64_t v = access( j * kB + k );
+   if( ( ( k > 0 ) && ( v <= prev ) ) || ( v > l ) )
+    return( false );
+   prev = v;
+   }
+  if( prev != l )
+   return( false );
+  }
+ if( ( at + 128 != f_codes.size() ) || ( ones( at , at + 128 ) != 0 ) )
+  return( false );
+ // the buckets, as the constructor fills them
+ for( std::size_t t = 0 , q = 0 ; t < f_bkt.size() ; ++t ) {
+  while( ( q + 1 < ns ) && ( ( f_sup[ 2 * ( q + 1 ) ] >> f_shift ) < t ) )
+   ++q;
+  if( f_bkt[ t ] != q )
+   return( false );
+  }
+ return( ADS::persistAudit( f_codes ) );
  }
 
 /*--------------------------------------------------------------------------*/

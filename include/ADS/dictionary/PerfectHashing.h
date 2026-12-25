@@ -116,6 +116,7 @@
 #include "ADS/dictionary/RandomHashing.h"
 #include "ADS/dictionary/UniversalHashing.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 
 #include <algorithm>
 #include <cmath>
@@ -221,6 +222,9 @@ class PerfectHashTable
   template< class A >
   void persist( A & a ) {
    a( offset , size , h );
+   a.require( ( h.p() == kMersenne61 ) &&
+		( h.m() == std::max< std::size_t >( size , 1 ) ) ,
+	      "a table of a PerfectHashTable" );
    }
   };
 
@@ -234,6 +238,12 @@ class PerfectHashTable
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether each key of the tables is below \f$ 2^{61} - 1 \f$ and in the
+ /// place of its two functions, and there are \f$ n \f$ of them, in
+ /// \f$ O( n ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

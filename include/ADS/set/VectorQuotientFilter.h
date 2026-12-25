@@ -115,6 +115,7 @@
 #include "ADS/SimdInline.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/memory/Prefetch.h"
 #include "ADS/succinct/BitVector.h"
 
@@ -277,6 +278,12 @@ class VectorQuotientFilter
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the metadata of each block holds its \f$ c \f$ ends of
+ /// buckets with the slots in use below the last, in \f$ O( R / c ) \f$
+ /// time, the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

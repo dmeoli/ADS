@@ -74,6 +74,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/compression/BurrowsWheeler.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/RankSelect.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
@@ -84,6 +85,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -222,6 +224,14 @@ class MoveRIndex
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the index is that of a text: the images of the intervals are
+ /// those of \f$ \mathrm{LF} \f$ for the counts of their tags, the tags
+ /// ranked and counted, and the text read backwards by \f$ \mathrm{LF}
+ /// \f$ meets \f$ \$ \f$ after \f$ n \f$ steps with the samples of its
+ /// suffix array, in \f$ O( n \log n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

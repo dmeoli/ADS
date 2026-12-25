@@ -95,6 +95,7 @@
 #include "ADS/Contract.h"
 #include "ADS/dictionary/RandomHashing.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/set/BloomFilter.h"
 
 #include <algorithm>

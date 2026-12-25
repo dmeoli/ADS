@@ -237,8 +237,23 @@ template< class A >
 inline void GrafiteFilter< T >::persist( A & a )
 {
  a( f_codes , f_r , f_alo , f_ahi , f_blo , f_bhi , f_first , f_n , f_B );
- a.require( ( f_r >= 1 ) && ( f_B >= 2 ) && ( f_B <= 40 ) ,
+ a.require( ( f_B >= 2 ) && ( f_B <= 40 ) &&
+	      ( std::bit_width( std::uint64_t( f_n ) ) + f_B - 2 <= 63 ) ,
 	    "the parameters of a GrafiteFilter" );
+ // r = max( 1 , n 2^( B - 2 ) ), the universe of the codes, of the n
+ // distinct keys at most
+ a.require( ( f_r == std::max< std::uint64_t >(
+			1 , std::uint64_t( f_n ) << ( f_B - 2 ) ) ) &&
+	      ( std::uint64_t( f_codes.universe() ) == f_r ) &&
+	      ( f_codes.size() <= f_n ) ,
+	    "the codes of a GrafiteFilter" );
+ }
+
+template< RadixKey T >
+bool GrafiteFilter< T >::persistAudit( void ) const
+{
+ return( ADS::persistAudit( f_codes ) &&
+	  ( f_codes.empty() || ( f_codes.access( 0 ) == f_first ) ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -249,6 +264,12 @@ inline void BucketingFilter< T >::persist( A & a )
 {
  a( f_buckets , f_s );
  a.require( f_s >= 1 , "the buckets of a BucketingFilter" );
+ }
+
+template< RadixKey T >
+bool BucketingFilter< T >::persistAudit( void ) const
+{
+ return( ADS::persistAudit( f_buckets ) );
  }
 
 /*--------------------------------------------------------------------------*/

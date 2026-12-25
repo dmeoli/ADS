@@ -241,11 +241,21 @@ template< class A >
 inline void BasicCsrMatrix< T , I , P >::persist( A & a )
 {
  a( f_m , f_n , f_row , f_col , f_val );
- a.require( ( f_row.size() == f_m + 1 ) && ( f_row.front() == 0 ) &&
-	      ( std::size_t( f_row.back() ) == f_col.size() ) &&
+ a.requireSize( f_row.size() , persistCount( f_m , 1 , 1 , 1 ) ,
+		"the rows of a CsrMatrix" );
+ a.require( ( f_row.front() == 0 ) &&
+	      std::cmp_equal( f_row.back() , f_col.size() ) &&
 	      ( f_val.size() == f_col.size() ) && fits< I >( f_n ) &&
 	      fits< P >( f_col.size() + 1 ) ,
 	    "the rows of a CsrMatrix" );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class T , std::integral I , std::integral P >
+bool BasicCsrMatrix< T , I , P >::persistAudit( void ) const
+{
+ return( sorted() );
  }
 
 /*--------------------------------------------------------------------------*/

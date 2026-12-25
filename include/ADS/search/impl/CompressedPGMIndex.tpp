@@ -233,10 +233,60 @@ template< class A >
 inline void CompressedPGMIndex< K , E >::persist( A & a )
 {
  a( f_A , f_m , f_key , f_start , f_slope , f_code , f_ws , f_wd , f_dmin );
- a.require( ( f_ws >= 0 ) && ( f_ws <= 64 ) && ( f_wd >= 0 ) &&
-	      ( f_wd <= 64 ) &&
-	      ( f_code.size() == f_m * std::size_t( f_ws + f_wd ) ) ,
+ // the segments, at most the items and at least one if there are any,
+ // the widths of the fields of their codes those of the construction,
+ // and an intercept f_dmin plus a field that does not overflow
+ constexpr std::int64_t D = std::int64_t( 1 ) << 61;
+ const std::size_t n = f_A.size();
+ a.require( ( n < ( std::uint64_t( 1 ) << 32 ) ) && ( f_m <= n ) &&
+	      ( ( n == 0 ) == ( f_m == 0 ) ) &&
+	      ( ( f_m == 0 ) || ! f_slope.empty() ) &&
+	      ( f_ws == ( f_slope.size() <= 1
+			  ? 0 : lambda( f_slope.size() - 1 ) + 1 ) ) &&
+	      ( f_wd >= 0 ) && ( f_wd <= 61 ) && ( f_ws + f_wd <= 64 ) &&
+	      ( f_dmin >= -D ) &&
+	      ( f_dmin <= D ) ,
 	    "the segments of a CompressedPGMIndex" );
+ a.requireSize( f_code.size() ,
+		persistCount( f_m , std::uint64_t( f_ws + f_wd ) ) ,
+		"the codes of a CompressedPGMIndex" );
+ a.requireSize( f_key.size() , persistCount( f_m ) ,
+		"the first keys of a CompressedPGMIndex" );
+ a.requireSize( f_start.size() , persistCount( f_m , 1 , 1 , 1 ) ,
+		"the first places of a CompressedPGMIndex" );
+ a.require( ( n == 0 ) || ( f_start.universe() == n + 1 ) ,
+	    "the first places of a CompressedPGMIndex" );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class K , std::size_t E >
+ requires std::is_arithmetic_v< K >
+bool CompressedPGMIndex< K , E >::persistAudit( void ) const
+{
+ const std::size_t n = f_A.size();
+ if( ( ! ADS::persistAudit( f_key ) ) || ( ! ADS::persistAudit( f_start ) ) ||
+     ( f_key.size() != f_m ) || ( f_start.size() != f_m + 1 ) ||
+     ! std::is_sorted( f_A.begin() , f_A.end() ) )
+  return( false );
+ if( n == 0 )
+  return( f_m == 0 );
+ if( ( f_start.access( 0 ) != 0 ) || ( f_start.access( f_m ) != n ) ||
+     ( f_code.size() != f_m * std::size_t( f_ws + f_wd ) ) )
+  return( false );
+ for( const float sl : f_slope )
+  if( ! std::isfinite( sl ) )
+   return( false );
+ // each first key that of the item at its first place, each index of a
+ // slope in the table
+ for( std::size_t s = 0 ; s < f_m ; ++s ) {
+  const std::size_t p = std::size_t( f_start.access( s ) );
+  if( ( p >= n ) || ( detail::pgmOrd( f_A[ p ] ) != f_key[ s ] ) ||
+      ( ( f_code.get( s * std::size_t( f_ws + f_wd ) , f_ws + f_wd ) &
+	  detail::lowMask( f_ws ) ) >= f_slope.size() ) )
+   return( false );
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

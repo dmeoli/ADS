@@ -79,6 +79,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/compression/IntegerCodes.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitStream.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/EliasFano.h"
@@ -273,6 +274,16 @@ class BVGraph
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, read
+ /// from the code of each list as `successors()` reads it: each list
+ /// inside the bits, each reference \f$ r \le x \f$, the copy blocks
+ /// within the list referred to, the intervals and the residuals
+ /// increasing and below \f$ n \f$, \f$ d \f$ successors in all and
+ /// \f$ m \f$ in the graph, in \f$ O( n ) \f$ time beyond the bits read,
+ /// the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

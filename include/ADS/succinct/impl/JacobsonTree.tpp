@@ -117,6 +117,16 @@ template< class A >
 inline void JacobsonTree::persist( A & a )
 {
  a( f_b );
+ // 2 n + 1 bits for n nodes, which the children of each node read, and
+ // the select of the 1s, which the parent reads
+ a.requireSize( f_b.size() , persistCount( f_b.ones() , 2 , 1 , 1 ) ,
+		"the code of a JacobsonTree" );
+ a.require( f_b.selects( true ) , "the select of a JacobsonTree" );
+ }
+
+inline bool JacobsonTree::persistAudit( void ) const
+{
+ return( ADS::persistAudit( f_b ) && valid() );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -429,13 +429,36 @@ template< class A >
 inline void BasicEliasFano< Lazy , U >::persist( A & a )
 {
  a( f_n , f_u , f_l , f_low , f_high );
- a.require(
-   ( f_l >= 0 ) && ( f_l <= 64 ) &&
-     ( f_low.size() == f_n * std::size_t( f_l ) ) &&
-     ( f_high.ones() == f_n ) &&
-     ( f_high.size() ==
-       ( f_n == 0 ? 0 : f_n + std::size_t( bucket( f_u - 1 ) ) + 1 ) ) ,
-   "the sizes of an EliasFano" );
+ // the width of the constructor, l low bits for each item, and a 1 of H
+ // for each item and a 0 for each bucket of the universe, with the selects
+ // of both, which access() and nextGEQ() read
+ a.require( ( f_n == 0 ) ? ( f_l == 0 )
+			 : ( f_u > 0 ) && ( f_l == Item::ell( f_n , f_u ) ) ,
+	    "the sizes of an EliasFano" );
+ a.requireSize( f_low.size() , persistCount( f_n , std::uint64_t( f_l ) ) ,
+		"the sizes of an EliasFano" );
+ const auto hb = f_n == 0 ? persistCount( 0 )
+			  : persistCount( bucket( f_u - 1 ) , 1 , 1 , 1 );
+ a.requireSize( f_high.size() , hb ? persistCount( f_n , 1 , 1 , *hb ) : hb ,
+		"the sizes of an EliasFano" );
+ a.require( ( f_high.ones() == f_n ) && f_high.selects( false ) &&
+	      f_high.selects( true ) ,
+	    "the sizes of an EliasFano" );
+ }
+
+template< bool Lazy , class U >
+inline bool BasicEliasFano< Lazy , U >::persistAudit( void ) const
+{
+ if( ! ( ADS::persistAudit( f_low ) && ADS::persistAudit( f_high ) ) )
+  return( false );
+ // the items by the cursor, not decreasing and below the universe
+ U p{};
+ for( Cursor c = cursor() ; c.valid() ; c.next() ) {
+  if( ( c.value() < p ) || ! ( c.value() < f_u ) )
+   return( false );
+  p = c.value();
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -96,6 +96,7 @@
 #include "ADS/Contract.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 
 #include <algorithm>
 #include <bit>
@@ -210,6 +211,11 @@ class MinimalPerfectHash
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the free places are below \f$ n \f$, in \f$ O( m - n ) \f$
+ /// time, the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
