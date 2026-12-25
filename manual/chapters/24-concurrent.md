@@ -436,7 +436,8 @@ class MPSCQueue
  bool tryPop( T & x );
  std::size_t popInto( T * out , std::size_t n );
  template< class F >
- std::size_t consume( F && f , std::size_t n = SIZE_MAX );
+ std::size_t
+ consume( F && f , std::size_t n = std::numeric_limits< std::size_t >::max() );
  void waitPop( T & x );
  std::size_t waitPopInto( T * out , std::size_t n );
  bool empty( void );

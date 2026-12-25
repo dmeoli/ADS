@@ -484,7 +484,7 @@ class DictionarySet
  };
 template< class T , class H = std::hash< T > >
 using ChainedHashSet =
-  DictionarySet< ChainedHashTable< T , bool , Chain::FRONT , H > >;
+  DictionarySet< ChainedHashTable< T , bool , Chain::FRONT , H , NoCount > >;
 template< class T , class H = std::hash< T > >
 using OpenHashSet = DictionarySet< OpenHashTable< T , bool , H > >;
 template< std::totally_ordered T >

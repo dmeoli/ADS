@@ -1176,7 +1176,7 @@ We declare `ChainedHashTable` as follows, followed by an example of use.
 ```cpp
 // declarations of <ADS/dictionary/ChainedHashTable.h>
 template< class K , class V , Chain C = Chain::FRONT ,
-          class H = std::hash< K > >
+          class H = std::hash< K > , class P = std::size_t >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 class ChainedHashTable
 {
@@ -1199,7 +1199,8 @@ class ChainedHashTable
  template< class F >
  void forEach( F && f ) const;
  std::vector< K > chain( std::size_t i ) const;
- std::size_t probes( void ) const;
+ std::size_t probes( void ) const
+  requires( ! std::same_as< P , NoCount > );
  std::size_t restructures( void ) const;
  std::size_t moved( void ) const;
  };
@@ -1761,7 +1762,8 @@ In C++, the two tables of Knuth are declared as follows.
 
 ```cpp
 // declarations of <ADS/dictionary/KnuthHashing.h>
-template< class K , class V , class H = std::hash< K > >
+template< class K , class V , class H = std::hash< K > ,
+          class P = std::size_t >
 class CoalescedHashTable
 {
  public:
@@ -1770,10 +1772,12 @@ class CoalescedHashTable
  std::optional< V > lookup( const K & k ) const;
  void insert( const K & k , const V & v );
  std::size_t size( void ) const;
- std::size_t probes( void ) const;
+ std::size_t probes( void ) const
+  requires( ! std::same_as< P , NoCount > );
  using const_iterator = SlotIterator< CoalescedHashTable , Places >;
  };
-template< class K , class V , class H = std::hash< K > >
+template< class K , class V , class H = std::hash< K > ,
+          class P = std::size_t >
 class BrentHashTable
 {
  public:
@@ -1781,7 +1785,8 @@ class BrentHashTable
  std::optional< V > lookup( const K & k ) const;
  void insert( const K & k , const V & v );
  std::size_t size( void ) const;
- std::size_t probes( void ) const;
+ std::size_t probes( void ) const
+  requires( ! std::same_as< P , NoCount > );
  using const_iterator = SlotIterator< BrentHashTable , Places >;
  };
 ```
