@@ -1685,6 +1685,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   GCC builds the module only with `ADS_WITH_HIGHWAY=OFF`, rejecting the
   static functions of Highway in a module. Sections 1.10.3, 1.10.4 and
   5.9 of the manual say so
+- the kernels of `Simd.h` are compiled by default for the set of vector
+  instructions that the flags of the compiler give (`HWY_COMPILE_ONLY_STATIC`),
+  as those of `SimdInline.h`, each translation unit at about half the time
+  and the memory of the compiler of the dispatch; the option
+  `ADS_SIMD_DISPATCH` (`ON` in CMake, which the targets of ADS and the file
+  of pkg-config carry to every unit of a client, `ADS_SIMD_DISPATCH=1` in the
+  makefile) compiles them for every set that Highway knows and chooses one
+  when the program runs, as before. The hashes and the files written are
+  the same either way. Sections 1.9 and 1.10.4 of the manual say so, and
+  the jobs `highway` and `sanitizers` of the CI test the dispatch
 - the product of two words of 64 bits of `Wide.h` is `hwy::Mul128()` of
   Highway with `ADS_WITH_HIGHWAY`, one instruction of the processor, instead
   of `multiply()` of Boost.Multiprecision with `ADS_WITH_BOOST`, about 5

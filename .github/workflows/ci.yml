@@ -1503,10 +1503,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { cxx: g++ , flags: default }
-          - { cxx: clang++ , flags: default }
-          - { cxx: g++ , flags: native }
-          - { cxx: clang++ , flags: scalar }
+          # the dispatch on every set of instructions where no flag of the
+          # machine is given, and the default, the kernels at the flags of
+          # the compiler, with those of the machine of the runner
+          - { cxx: g++ , flags: default , dispatch: ON }
+          - { cxx: clang++ , flags: default , dispatch: ON }
+          - { cxx: g++ , flags: native , dispatch: OFF }
+          - { cxx: clang++ , flags: scalar , dispatch: OFF }
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -1533,7 +1536,8 @@ jobs:
         run: |
           set -o pipefail
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-                -DADS_WITH_HIGHWAY=ON -DCMAKE_CXX_FLAGS="$FLAGS" |
+                -DADS_WITH_HIGHWAY=ON -DCMAKE_CXX_FLAGS="$FLAGS" \
+                -DADS_SIMD_DISPATCH=${{ matrix.dispatch }} |
             tee cmake.log
           grep -q 'ADS: Highway ON' cmake.log
           cmake --build build --parallel 4
@@ -1661,7 +1665,8 @@ jobs:
 
   sanitizers:
     # the programs built and run four at a time, the cases there for their
-    # scale alone made smaller by ADS_TEST_SMALL [see ADSTest.h]; then the
+    # scale alone made smaller by ADS_TEST_SMALL [see ADSTest.h], with the
+    # kernels of Highway on every set of instructions [see Simd.h]; then the
     # model-based tests of the subject, by their label, on longer sequences
     runs-on: ubuntu-latest
     steps:
@@ -1670,7 +1675,7 @@ jobs:
         env:
           SAN: -fsanitize=address,undefined -fno-omit-frame-pointer
         run: |
-          make -j4 test \
+          make -j4 test ADS_SIMD_DISPATCH=1 \
                CXXFLAGS="-std=c++20 -O1 -g $SAN -Wall -Wextra -DADS_TEST_SMALL"
       - name: the model-based tests of the subject, longer, by their label
         env:

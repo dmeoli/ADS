@@ -1728,28 +1728,34 @@ same program fails).
 The vector kernels of ADS are written once on the portable operations of
 Highway, with `ADS_WITH_HIGHWAY`, and the code of ADS has no branch on the
 processor, the compiler or the system. The kernels that run on whole arrays
-(the population counts, the intersections, the containers of
-`RoaringBitmap`, the hash of the long strings, Stream VByte, the binary
-packing and the sort, which is the quicksort of Highway) are those of
-`ADS/Simd.h`. Highway compiles them for every set of instructions it knows
-and chooses one when the program starts, at the cost of one call through a
-table, and a program built without any flag of the machine thus runs the
-vectors of the processor it finds. The kernels that run on a few bytes in
-the middle of a search (the groups of the hash tables, the nodes of
-`AdaptiveRadixTree` and of the B-trees, the blocks and the bins of the
-filters, the rank in a line of a bit vector, the comparisons of `lce()` and
-of `StringSearcher`) are inlined from `ADS/SimdInline.h` at the set given
-to the compiler, which is why that set enters the name of the namespace
-above. Without Highway every structure runs its scalar code, with the same
-results, and so it does on Highway with `ADS_SIMD_SCALAR` (since 0.2.0) set to
-1, which turns off every vector branch at once (each is taken on `ADS_SIMD`,
-which `Simd.h` defines), so that one build tests both codes. No kernel of ADS
-is written on the intrinsics of a target, and also the strips of the edit
-distance, the filter of the search of many patterns, the vector parts of the
-suffix sorting and the back substitution of `RibbonFilter` are inlined from
-`ADS/SimdInline.h`; the times of the kernels of Highway against those of
-the intrinsics of each target are left to the campaign of `bench/simd.py` on
-an idle machine, which also counts their instructions.
+(the population counts, the intersections, the containers of `RoaringBitmap`,
+the hash of the long strings, Stream VByte, the binary packing and the sort,
+which is the quicksort of Highway) are those of `ADS/Simd.h`. By default (since
+0.2.0) they are compiled, as all the others, for the set of instructions that
+the flags of the compiler give, so that a program built with `-march=native`
+(or `-march=x86-64-v3`) runs the wide vectors and one built with no flag runs
+SSE2 on x86-64. With `ADS_SIMD_DISPATCH` Highway compiles them for every set of
+instructions it knows and chooses one when the program starts, at the cost of
+one call through a table, and a program built without any flag of the machine
+thus runs the vectors of the processor it finds; each translation unit that
+includes `Simd.h` then takes about twice the time and the memory of the
+compiler (on GCC 15 at `-O2`, 1.88 GB and 63 s against 0.76 GB and 38 s for the
+test `ods_trees`), which is why it is not the default. The kernels that run on
+a few bytes in the middle of a search (the groups of the hash tables, the nodes
+of `AdaptiveRadixTree` and of the B-trees, the blocks and the bins of the
+filters, the rank in a line of a bit vector, the comparisons of `lce()` and of
+`StringSearcher`) are inlined from `ADS/SimdInline.h` at the set given to the
+compiler, which is why that set enters the name of the namespace above. Without
+Highway every structure runs its scalar code, with the same results, and so it
+does on Highway with `ADS_SIMD_SCALAR` (since 0.2.0) set to 1, which turns off
+every vector branch at once (each is taken on `ADS_SIMD`, which `Simd.h`
+defines), so that one build tests both codes. No kernel of ADS is written on
+the intrinsics of a target, and also the strips of the edit distance, the
+filter of the search of many patterns, the vector parts of the suffix sorting
+and the back substitution of `RibbonFilter` are inlined from
+`ADS/SimdInline.h`; the times of the kernels of Highway against those of the
+intrinsics of each target are left to the campaign of `bench/simd.py` on an
+idle machine, which also counts their instructions.
 
 The two levels are also two sets of headers, which a program may take
 apart; we divide them by the origin of the code, whatever its speed. In the
@@ -2034,11 +2040,17 @@ the vector kernels of ADS are compiled for each set of vector instructions that
 Highway knows. These kernels are the population counts, the intersections of
 sorted arrays, the containers of `RoaringBitmap`, the hash of the long strings,
 Stream VByte and the binary packing, and `vectorQuickSort()` on the quicksort
-of Highway. Highway chooses the best one of the processor when the program
-starts, and ADS therefore needs no flag of the machine and tests no processor,
-compiler or system. Without Highway, each structure runs its scalar code, with
-the same results, and `ADS::prefetch( p )` does nothing. With CMake, Highway
-is required (since 0.2.0; before, it was used where it was found):
+of Highway. The option `ADS_SIMD_DISPATCH` (since 0.2.0, `OFF` by default,
+`ADS_SIMD_DISPATCH=1` for the makefile) chooses how: `OFF` compiles them for
+the set of instructions that the flags of the compiler give, each translation
+unit at the cost of one with no vectors, and `ON` compiles them for every set
+that Highway knows, of which Highway chooses the best one of the processor when
+the program starts, for one binary shipped to many machines. The targets of ADS
+carry the option to every unit of a client, which must not mix the two, and the
+results (the hashes, the files written) are the same either way; ADS tests no
+processor, compiler or system. Without Highway, each structure runs its scalar
+code, with the same results, and `ADS::prefetch( p )` does nothing. With CMake,
+Highway is required (since 0.2.0; before, it was used where it was found):
 `ADS_WITH_HIGHWAY` is `ON` by default (`AUTO` means the same), and where no
 Highway is found CMake fetches the release 1.4.0, builds it with ADS and
 installs it beside ADS, while `OFF` leaves it out, for the builds that cannot

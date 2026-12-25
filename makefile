@@ -53,7 +53,7 @@
 #                                   the contracts are not run [see ADSTest.h] #
 #           optional: the macros of the backends, ADS_WITH_GMP,               #
 #                     ADS_WITH_BLAS, ADS_WITH_BOOST, ADS_WITH_HIGHWAY,        #
-#                     ADS_WITH_LEMON,                                         #
+#                     ADS_SIMD_DISPATCH, ADS_WITH_LEMON,                      #
 #                     ADS_WITH_STDPAR, ADS_WITH_STDEXEC, ADS_WITH_TASKFLOW,   #
 #                     ADS_WITH_CEREAL, ADS_WITH_CROARING, ADS_WITH_SDSL,      #
 #                     ADS_WITH_NANOARROW, ADS_WITH_EIGEN, ADS_WITH_METIS,     #
@@ -447,7 +447,8 @@ JCCFLAGS := $(shell echo 'int main(){}' | $(CXX) -x c++ -c -o /dev/null \
 # where a structure would delegate to Boost or to abLEMON, since the
 # benchmarks compare it with them (the same as the targets of CMake)
 BOOSTON   = $(if $(filter 1,$(ADSBOOSTON)),-DADS_WITH_BOOST $(libBoostINC))
-HWYON     = $(if $(filter 1,$(ADSHWYON)),-DADS_WITH_HIGHWAY $(libHighwayINC))
+HWYON     = $(if $(filter 1,$(ADSHWYON)),-DADS_WITH_HIGHWAY $(libHighwayINC) \
+            $(if $(filter 1,$(ADS_SIMD_DISPATCH)),-DADS_SIMD_DISPATCH=1))
 BENCHFLAGS = -std=c++20 -O3 -march=native -DNDEBUG -DADS_CONTRACTS=0 \
              -I$(ADSSDR)/include $(JCCFLAGS) $(BOOSTON) $(HWYON) \
              $(if $(filter 1,$(ADSHWLOCON)),-DADS_WITH_HWLOC $(libHwlocINC)) \
