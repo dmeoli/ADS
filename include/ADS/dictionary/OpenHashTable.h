@@ -85,7 +85,9 @@
  * and the restructuring is the `LinearHashTable` of the book; the other
  * places of the inspection come from \f$ H_0( k ) \f$ alone, so that the
  * double hashing degenerates into the linear inspection with such a
- * hash.
+ * hash. The places of an inspection are computed with exact products
+ * modulo \f$ m \f$ (by `mulMod()` past \f$ 2^{32} \f$), so that they do
+ * not wrap on a table of \f$ 2^{32} \f$ places or more.
  *
  * The contracts [see `Contract.h`]: \f$ m > 0 \f$ and an inspection that
  * works with \f$ m \f$ (a linear step coprime with \f$ m \f$, a prime
@@ -133,6 +135,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
 #include "ADS/dictionary/TableSize.h"
+#include "ADS/numeric/NumberTheory.h"
 #include "ADS/numeric/RandomNumbers.h"
 
 #include <algorithm>
@@ -235,6 +238,17 @@ class Probing
 
  /// \f$ c \bmod m \f$, in \f$ [ 0 , m ) \f$ also for \f$ c < 0 \f$
  static std::size_t mod( long c , std::size_t m );
+
+ /// \f$ a b \bmod m \f$, by one product of a word when \f$ a \f$ and
+ /// \f$ b \f$ are below \f$ 2^{32} \f$ and by `mulMod()` otherwise
+ static std::size_t product( std::size_t a , std::size_t b ,
+			     std::size_t m ) {
+  const std::uint64_t x = a , y = b;
+  if( ( ( x | y ) >> 32 ) != 0 ) [[unlikely]]
+   return( std::size_t( mulMod( x , y , m ) ) );
+  return( std::size_t( x * y % m ) );
+  }
+
 
  /// the permutation \f$ p \f$ of the pseudo-random inspection for the size
  /// \f$ m \f$

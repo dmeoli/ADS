@@ -124,6 +124,10 @@
  * set. A copy or a move of a set has no observer, and a set of static
  * observers is not copied.
  *
+ * The guarantees when an allocation throws (since 0.2.0): an insertion
+ * gives the strong guarantee, the room for a new container taken before it
+ * is made.
+ *
  * \see S. Chambi, D. Lemire, O. Kaser, R. Godin, Better bitmap performance
  *      with Roaring bitmaps, Software: Practice and Experience 46(5),
  *      709-719, 2016, doi:10.1002/spe.2325

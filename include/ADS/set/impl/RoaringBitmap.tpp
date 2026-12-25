@@ -508,6 +508,10 @@ inline bool RoaringContainers::insert( std::uint32_t x )
   b.key = key;
   b.card = 1;
   b.a.push_back( v );
+  // the room of the key made first, doubling, so that nothing throws once
+  // the block is in
+  if( f_K.size() == f_K.capacity() )
+   f_K.reserve( 2 * f_K.size() + 1 );
   f_B.insert( f_B.begin() + long( i ) , std::move( b ) );
   f_K.insert( f_K.begin() + long( i ) , key );
   ++f_size;

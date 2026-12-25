@@ -7313,6 +7313,11 @@ throws.
 | `BTreeMap` | strong, the splits up to a new root included | strong | basic, the tree empty | strong | nothrow |
 | `JoinTree` | — | — | — | strong | nothrow |
 
+The functions that build a `BinaryTree` (`copy()`, `join()`,
+`minimumHeightSearchTree()`, `cartesianBinaryTree()`, `expressionTree()` and
+the readers of the codes) free the nodes they made when an allocation or a
+copy throws (since 0.2.0), so that nothing leaks.
+
 ## 8.15 Discussion and references {#sec-8-15}
 
 The trees of this chapter follow, for the representations and the visits,

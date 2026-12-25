@@ -83,8 +83,11 @@ void PositionIndex< T , H >::renumber( std::span< const Position > E )
 
  // the new positions, in the order of the places, with no branch but on
  // the keys of the positions erased; a position p >= N moves by m, as
- // N - 1 is erased
+ // N - 1 is erased. The keys to drop, at most one per position erased, go
+ // in room reserved before any position changes, so that nothing throws
+ // once the first one has
  f_drop.clear();
+ f_drop.reserve( E.size() );
  f_table.forEach( [ & ]( const T * const & k , Position & p ) {
   const bool high = p >= N;
   const Position q = high ? N - 1 : p;

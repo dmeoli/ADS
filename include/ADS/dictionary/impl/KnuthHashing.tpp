@@ -120,19 +120,39 @@ BrentHashTable< K , V , H >::BrentHashTable( std::size_t m , H h )
  }
 
 template< class K , class V , class H >
-std::size_t BrentHashTable< K , V , H >::at( const K & k ,
-					     std::size_t i ) const
+auto BrentHashTable< K , V , H >::probe( const K & k ) const -> Probe
 {
  const std::size_t m = f_T.size() , h = f_h( k );
- return( ( h % m + i * ( 1 + h % ( m - 1 ) ) ) % m );  // double hashing
+ return( Probe{ h % m , 1 + h % ( m - 1 ) } );
+ }
+
+template< class K , class V , class H >
+std::size_t BrentHashTable< K , V , H >::at( Probe P , std::size_t i ) const
+{
+ const std::uint64_t m = f_T.size();
+ ADS_PRE( i < 2 * m );
+ // up to 2^31 places h0 + i s < 2^31 + 2^32 2^31 < 2^64, past them the
+ // product is exact modulo m
+ if( m > ( std::uint64_t( 1 ) << 31 ) ) [[unlikely]]
+  return( std::size_t( ( P.h0 + ADS::mulMod( i , P.s , m ) ) % m ) );
+ return( std::size_t( ( P.h0 + std::uint64_t( i ) * P.s ) % m ) );
+ }
+
+template< class K , class V , class H >
+std::size_t BrentHashTable< K , V , H >::next( Probe P , std::size_t r ) const
+{
+ r += P.s;  // r , s < m < 2^63
+ return( r >= f_T.size() ? r - f_T.size() : r );
  }
 
 template< class K , class V , class H >
 std::optional< V > BrentHashTable< K , V , H >::lookup( const K & k ) const
 {
  f_probes = 0;
- for( std::size_t i = 0 ; i < f_T.size() ; ++i ) {
-  const auto & s = f_T[ at( k , i ) ];
+ const Probe P = probe( k );
+ std::size_t r = P.h0;  // the place i
+ for( std::size_t i = 0 ; i < f_T.size() ; ++i , r = next( P , r ) ) {
+  const auto & s = f_T[ r ];
   ++f_probes;
   if( ! s )
    return( std::nullopt );
@@ -146,8 +166,11 @@ template< class K , class V , class H >
 void BrentHashTable< K , V , H >::insert( const K & k , const V & v )
 {
  const std::size_t m = f_T.size();
- for( std::size_t i = 0 ; i < m ; ++i ) {  // already there: a new value
-  auto & s = f_T[ at( k , i ) ];
+ const Probe P = probe( k );
+ std::size_t r = P.h0;  // the place i
+ // already there: a new value
+ for( std::size_t i = 0 ; i < m ; ++i , r = next( P , r ) ) {
+  auto & s = f_T[ r ];
   if( ! s )
    break;
   if( s->first == k ) {
@@ -157,8 +180,7 @@ void BrentHashTable< K , V , H >::insert( const K & k , const V & v )
   }
  ADS_PRE( f_size < m );
  for( std::size_t s = 0 ; s < m ; ++s )  // the least s , then j
-  for( std::size_t j = 0 ; j <= s ; ++j ) {
-   const std::size_t p = at( k , j );
+  for( std::size_t j = 0 , p = P.h0 ; j <= s ; ++j , p = next( P , p ) ) {
    if( j == s ) {
     if( ! f_T[ p ] ) {  // K at its s-th place
      f_T[ p ] = std::pair( k , v );
@@ -168,11 +190,12 @@ void BrentHashTable< K , V , H >::insert( const K & k , const V & v )
      }
     continue;
     }
-   const K & o = f_T[ p ]->first;  // the key in the j-th place
-   std::size_t i0 = 0;             // of K: its own index there
-   while( at( o , i0 ) != p )
+   const Probe Q = probe( f_T[ p ]->first );  // the key in the j-th
+   std::size_t i0 = 0;                         // place of K: its own
+   for( std::size_t r0 = Q.h0 ; r0 != p ;      // index there
+	r0 = next( Q , r0 ) )
     ++i0;
-   const std::size_t q = at( o , i0 + ( s - j ) );
+   const std::size_t q = at( Q , i0 + ( s - j ) );
    if( ! f_T[ q ] ) {  // o moves s - j places on
     f_T[ q ] = std::move( f_T[ p ] );
     f_T[ p ] = std::pair( k , v );

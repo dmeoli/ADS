@@ -42,6 +42,10 @@
  * level 3 while there are at most 256 strings. The operations are defined
  * in `BitmapTrie.tpp`.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): an
+ * insertion gives the strong guarantee, the new path made and linked last,
+ * and taken away if it cannot be.
+ *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, section 13.1 and exercise
  *      13.3
@@ -70,11 +74,13 @@
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>

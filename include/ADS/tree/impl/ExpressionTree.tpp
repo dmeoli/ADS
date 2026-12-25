@@ -50,7 +50,14 @@ inline BinaryTree< std::string > * expressionTree( std::string_view e )
    delete S.pop();
   };
  for( const auto & t : T ) {
-  auto * u = new B( t );
+  B * u = nullptr;
+  try {  // the trees on S freed if an allocation throws
+   u = new B( t );
+   }
+  catch( ... ) {
+   clear();
+   throw;
+   }
   if( detail::isBinaryOperator( t ) ) {
    if( S.size() < 2 ) {  // not well formed
     delete u;

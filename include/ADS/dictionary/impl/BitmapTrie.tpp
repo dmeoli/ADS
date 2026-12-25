@@ -171,25 +171,52 @@ bool BitmapTrie< V >::insert( std::string_view s , const V & v )
   e->term->value = v;
   return( false );
   }
+ // the cell and the path of s made first, the nodes of the path new from
+ // the depth f on taken back if an allocation throws, and only then the
+ // cell linked: a throw changes nothing
  Cell * succ = successor( s );
- Cell * it = new Cell{ std::string( s ) , v , succ->prev , succ };
- succ->prev->next = it;
- succ->prev = it;
-
+ std::unique_ptr< Cell > cell( new Cell{ std::string( s ) , v , nullptr ,
+					 nullptr } );
  std::vector< Node * > P( s.size() + 1 );  // the path of s
  P[ 0 ] = f_root;
- for( std::size_t i = 0 ; i < s.size() ; ++i ) {
-  const unsigned c = static_cast< unsigned char >( s[ i ] );
-  Node * u = P[ i ];
-  Node * v = child( u , c );
-  if( ! v ) {
-   v = new Node;
-   u->kids.insert( u->kids.begin() + std::ptrdiff_t( rank( u , c ) ) , v );
-   u->bits[ c >> 6 ] |= std::uint64_t( 1 ) << ( c & 63 );
-   ++f_nodes;
+ std::size_t f = s.size() + 1;  // the depth of the first new node
+ try {
+  for( std::size_t i = 0 ; i < s.size() ; ++i ) {
+   const unsigned c = static_cast< unsigned char >( s[ i ] );
+   Node * u = P[ i ];
+   Node * v = child( u , c );
+   if( ! v ) {
+    std::unique_ptr< Node > w( new Node );
+    u->kids.insert( u->kids.begin() + std::ptrdiff_t( rank( u , c ) ) ,
+		    w.get() );
+    v = w.release();
+    u->bits[ c >> 6 ] |= std::uint64_t( 1 ) << ( c & 63 );
+    ++f_nodes;
+    f = std::min( f , i + 1 );
+    }
+   P[ i + 1 ] = v;
    }
-  P[ i + 1 ] = v;
   }
+ catch( ... ) {
+  if( f <= s.size() ) {  // the new nodes, a chain below P[ f - 1 ]
+   Node * u = P[ f - 1 ];
+   const unsigned c = static_cast< unsigned char >( s[ f - 1 ] );
+   u->kids.erase( u->kids.begin() + std::ptrdiff_t( rank( u , c ) ) );
+   u->bits[ c >> 6 ] &= ~( std::uint64_t( 1 ) << ( c & 63 ) );
+   for( Node * x = P[ f ] ; x ; ) {
+    Node * y = x->kids.empty() ? nullptr : x->kids.front();
+    delete x;
+    --f_nodes;
+    x = y;
+    }
+   }
+  throw;
+  }
+ Cell * it = cell.release();
+ it->prev = succ->prev;
+ it->next = succ;
+ succ->prev->next = it;
+ succ->prev = it;
  Node * e = P[ s.size() ];
  e->term = it;
  ++f_n;

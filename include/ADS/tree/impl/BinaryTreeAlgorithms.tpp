@@ -399,17 +399,45 @@ template< class T , class Compare >
 BinaryTree< T > * minimumHeightSearchTree( const std::vector< T > & A ,
 					   Compare less )
 {
- return( minimumHeightSearchTree(
-   A ,
-   []( const T & v , BinaryTree< T > * l , BinaryTree< T > * r ) {
-    auto * t = new BinaryTree< T >( v );
-    if( l )
-     t->insertLeft( l );
-    if( r )
-     t->insertRight( r );
-    return( t );
-    } ,
-   less ) );
+ // the nodes made first, each owned until the links, which do not throw,
+ // so that an allocation that throws frees those made before it; the
+ // ranges [ i , j ) wait on a stack, each with the node above it
+ for( std::size_t i = 1 ; i < A.size() ; ++i )
+  ADS_PRE( less( A[ i - 1 ] , A[ i ] ) );
+ const std::size_t n = A.size();
+ if( n == 0 )
+  return( nullptr );
+ std::vector< std::unique_ptr< BinaryTree< T > > > N( n );
+ for( std::size_t i = 0 ; i < n ; ++i )
+  N[ i ] = std::make_unique< BinaryTree< T > >( A[ i ] );
+ struct Range
+ {
+  std::size_t i , j , up;
+  bool left;
+  };
+ std::vector< Range > S;  // at most two ranges per level, reserved, so
+ S.reserve( 2 * std::bit_width( n ) + 2 );  // that no push throws
+ S.push_back( Range{ 0 , n , n , false } );
+ while( ! S.empty() ) {
+  const Range g = S.back();
+  S.pop_back();
+  if( g.i >= g.j )
+   continue;
+  const std::size_t m = g.i + ( g.j - g.i - 1 ) / 2;
+  if( g.up < n ) {
+   if( g.left )
+    N[ g.up ]->insertLeft( N[ m ].get() );
+   else
+    N[ g.up ]->insertRight( N[ m ].get() );
+   }
+  S.push_back( Range{ g.i , m , m , true } );
+  S.push_back( Range{ m + 1 , g.j , m , false } );
+  }
+ BinaryTree< T > * const root = N[ ( n - 1 ) / 2 ].get();
+ for( auto & u : N )  // now owned by the root
+  ( void ) u.release();
+ ADS_AUDIT( treeHeight( root ) == long( std::bit_width( n ) ) - 1 );
+ return( root );
  }
 
 template< class T >
@@ -456,9 +484,14 @@ BinaryTree< T > * cartesianBinaryTree( const std::vector< T > & A ,
  if( n == 0 )
   return( nullptr );
  const std::vector< std::size_t > P = cartesianTree( A , less );
+ // the nodes owned until the links, which do not throw, so that an
+ // allocation that throws frees those made before it
+ std::vector< std::unique_ptr< BinaryTree< T > > > O( n );
+ for( std::size_t i = 0 ; i < n ; ++i )
+  O[ i ] = std::make_unique< BinaryTree< T > >( A[ i ] );
  std::vector< BinaryTree< T > * > N( n );
  for( std::size_t i = 0 ; i < n ; ++i )
-  N[ i ] = new BinaryTree< T >( A[ i ] );
+  N[ i ] = O[ i ].release();
  BinaryTree< T > * root = nullptr;
  for( std::size_t i = 0 ; i < n ; ++i )
   if( P[ i ] == n )

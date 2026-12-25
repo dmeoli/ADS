@@ -38,6 +38,11 @@
  * the count of the keys) is checked in \f$ O( n ) \f$ time at the level 3
  * while \f$ n \le 256 \f$. The operations are defined in `YFastTrie.tpp`.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): an
+ * insertion gives the strong guarantee, the split group joined again and
+ * the key taken out of it if its new representative cannot be added to the
+ * top trie.
+ *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, section 13.3
  * \see D. E. Willard, Log-logarithmic worst-case range queries are possible

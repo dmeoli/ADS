@@ -29,6 +29,18 @@
  * out of a node begin with distinct characters. The operations are defined
  * in `Trie.tpp`.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0):
+ * `insert()` gives the strong guarantee, the first of its new nodes taken
+ * out again if a later one or the copy of its value throws (`RadixTree`
+ * makes its nodes apart and links them at the end), and `remove()` does
+ * nothing that may throw after its first change. No operation recurses on
+ * the length of a key: the removals and the visits follow explicit stacks
+ * or loops, and the destructors do as well once a key longer than 256
+ * characters has been inserted (below, the recursion of the destructors of
+ * the nodes is shallow and cheaper), so that a key of millions of
+ * characters does not overflow the stack of a thread; a trie moved from is
+ * empty.
+ *
  * \see E. Fredkin, Trie memory, Communications of the ACM 3(9), 490-499,
  *      1960, doi:10.1145/367390.367400
  * \see D. R. Morrison, PATRICIA: practical algorithm to retrieve
@@ -58,6 +70,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <iterator>
 #include <map>
@@ -65,6 +78,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -182,6 +196,16 @@ class TrieIterator
 
  };  // end( class TrieIterator )
 
+/// the nodes below \f$ x \f$ freed with no recursion: the children taken
+/// out of their maps onto a stack, so that each node is freed with no
+/// child; if the stack cannot grow, the destructors free the rest
+template< class Node >
+void freeBelow( Node & x ) noexcept;
+
+/// the height up to which a trie is freed by the destructors of its nodes,
+/// a recursion of as many levels, and past which by `freeBelow()`
+inline constexpr std::size_t kTrieRecursion = 256;
+
 }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
@@ -197,6 +221,39 @@ class Trie
  public:
  using Key = std::string;  ///< the type of the keys
  using Value = V;          ///< the type of the values
+
+ /// the empty trie
+ Trie( void ) = default;
+
+ /// the keys of `o`, which is left empty
+ Trie( Trie && o ) noexcept(
+  std::is_nothrow_swappable_v< std::optional< V > > ) {
+  swap( o );
+  }
+
+ /// the keys of `o`, which is left empty, these freed
+ Trie & operator=( Trie && o ) noexcept(
+  std::is_nothrow_swappable_v< std::optional< V > > ) {
+  Trie t( std::move( o ) );
+  swap( t );
+  return( *this );
+  }
+
+ /// frees the nodes with no recursion past `detail::kTrieRecursion`
+ /// levels, so that a key of any length does not exhaust the stack
+ ~Trie() {
+  if( f_deep > detail::kTrieRecursion )
+   detail::freeBelow( f_root );
+  }
+
+ /// exchanges the keys with `o`
+ void swap( Trie & o ) noexcept(
+  std::is_nothrow_swappable_v< std::optional< V > > ) {
+  f_root.next.swap( o.f_root.next );
+  f_root.value.swap( o.f_root.value );
+  std::swap( f_size , o.f_size );
+  std::swap( f_deep , o.f_deep );
+  }
 
  /// the value of the key \f$ k \f$, or nothing, in
  /// \f$ O( |k| \log \sigma ) \f$ time
@@ -290,10 +347,6 @@ class Trie
  /// the node of the prefix \f$ p \f$, nil if none
  [[nodiscard]] const Node * find( std::string_view p ) const;
 
- /// removes \f$ k \f$ below \f$ x \f$ from its character \f$ d \f$; true if
- /// \f$ x \f$ became useless
- bool remove( Node * x , std::string_view k , std::size_t d );
-
  static void collect( const Node * x , std::string & s ,
 		      std::vector< std::string > & out );
 
@@ -301,6 +354,8 @@ class Trie
 
  Node f_root;             ///< the root, the empty prefix
  std::size_t f_size = 0;  ///< the number of keys
+ /// the longest key inserted, a bound on the height
+ std::size_t f_deep = 0;
 
  };  // end( class Trie )
 
@@ -317,6 +372,40 @@ class RadixTree
  public:
  using Key = std::string;  ///< the type of the keys
  using Value = V;          ///< the type of the values
+
+ /// the empty tree
+ RadixTree( void ) = default;
+
+ /// the keys of `o`, which is left empty
+ RadixTree( RadixTree && o ) noexcept(
+  std::is_nothrow_swappable_v< std::optional< V > > ) {
+  swap( o );
+  }
+
+ /// the keys of `o`, which is left empty, these freed
+ RadixTree & operator=( RadixTree && o ) noexcept(
+  std::is_nothrow_swappable_v< std::optional< V > > ) {
+  RadixTree t( std::move( o ) );
+  swap( t );
+  return( *this );
+  }
+
+ /// frees the nodes with no recursion past `detail::kTrieRecursion`
+ /// levels, so that a key of any length does not exhaust the stack
+ ~RadixTree() {
+  if( f_deep > detail::kTrieRecursion )
+   detail::freeBelow( f_root );
+  }
+
+ /// exchanges the keys with `o`
+ void swap( RadixTree & o ) noexcept(
+  std::is_nothrow_swappable_v< std::optional< V > > ) {
+  f_root.next.swap( o.f_root.next );
+  f_root.label.swap( o.f_root.label );
+  f_root.value.swap( o.f_root.value );
+  std::swap( f_size , o.f_size );
+  std::swap( f_deep , o.f_deep );
+  }
 
  /// the value of the key \f$ k \f$, or nothing, along the edges whose labels
  /// are pieces of \f$ k \f$
@@ -417,10 +506,6 @@ class RadixTree
  [[nodiscard]] const_iterator cend( void ) const { return( end() ); }
 
  private:
- /// removes \f$ k \f$ below \f$ x \f$; true if \f$ x \f$ is left with no
- /// value and no child
- bool remove( Node * x , std::string_view k );
-
  /// merges \f$ x \f$ with its only child, if it has no value
  static void compress( Node * x );
 
@@ -434,6 +519,8 @@ class RadixTree
 
  Node f_root;             ///< the root, with the empty label
  std::size_t f_size = 0;  ///< the number of keys
+ /// the longest key inserted, a bound on the height
+ std::size_t f_deep = 0;
 
  };  // end( class RadixTree )
 

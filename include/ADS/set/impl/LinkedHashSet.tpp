@@ -49,8 +49,18 @@ bool LinkedHashSet< T , H >::contains( const T & x ) const
 template< class T , class H >
 void LinkedHashSet< T , H >::insert( const T & x )
 {
- if( ! f_index.contains( x ) )
-  f_index.insert( x , f_order.insert( f_order.next( f_order.tail() ) , x ) );
+ if( ! f_index.contains( x ) ) {
+  const auto p = f_order.insert( f_order.next( f_order.tail() ) , x );
+  const std::size_t n = f_index.size();
+  try {
+   f_index.insert( x , p );
+   }
+  catch( ... ) {  // the item out of the list again, unless the index took
+   if( f_index.size() == n )  // it and then failed to grow
+    f_order.remove( p );
+   throw;
+   }
+  }
  ADS_POST( contains( x ) );
  ADS_INVARIANT( indexed() );
  }

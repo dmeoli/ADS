@@ -555,6 +555,21 @@ bool AdaptiveRadixTree< V >::empty( void ) const
  }
 
 template< class V >
+void AdaptiveRadixTree< V >::addLeaf( void ** ref , Node * n ,
+				      unsigned char b , std::string_view k ,
+				      const V & v )
+{
+ Leaf * w = newLeaf( k , v );
+ try {
+  addChild( ref , n , b , tag( w ) );
+  }
+ catch( ... ) {  // a node that grows and cannot: no change
+  freeLeaf( w );
+  throw;
+  }
+ }
+
+template< class V >
 void AdaptiveRadixTree< V >::split( void ** ref , std::size_t d ,
 				    std::string_view k , const V & v )
 {
@@ -565,11 +580,18 @@ void AdaptiveRadixTree< V >::split( void ** ref , std::size_t d ,
  const std::size_t m = std::min( ok.size() , k.size() );
  while( ( i < m ) && ( ok[ i ] == k[ i ] ) )
   ++i;
- Node4 * n = make< Node4 >();
+ Leaf * w = newLeaf( k , v );  // made before any change
+ Node4 * n;
+ try {
+  n = make< Node4 >();
+  }
+ catch( ... ) {
+  freeLeaf( w );
+  throw;
+  }
  n->plen = std::uint32_t( i - d );
  std::memcpy( n->prefix , k.data() + d ,
 	      std::min< std::uint32_t >( n->plen , MAXP ) );
- Leaf * w = newLeaf( k , v );
  if( i == ok.size() )
   n->term = o;
  else
@@ -584,6 +606,8 @@ void AdaptiveRadixTree< V >::split( void ** ref , std::size_t d ,
 template< class V >
 bool AdaptiveRadixTree< V >::insert( std::string_view k , const V & v )
 {
+ checkLimit( k.size() , std::numeric_limits< std::uint32_t >::max() ,
+	     "the bytes of a key of AdaptiveRadixTree, 2^32" );
  if( ! f_root ) {
   f_root = tag( newLeaf( k , v ) );
   ++f_size;
@@ -644,7 +668,7 @@ bool AdaptiveRadixTree< V >::insert( std::string_view k , const V & v )
      l = minimum( n );
      break;
      }
-    addChild( ref , n , ( unsigned char )k[ d ] , tag( newLeaf( k , v ) ) );
+    addLeaf( ref , n , ( unsigned char )k[ d ] , k , v );
     ++f_size;
     ADS_POST( contains( k ) );
     ADS_INVARIANT( ( f_size > 2048 ) || valid() );
@@ -678,7 +702,15 @@ bool AdaptiveRadixTree< V >::insert( std::string_view k , const V & v )
   Node * n = static_cast< Node * >( p );
   if( d + n->plen > c ) {  // the prefix splits at c - d
    const std::uint32_t m = std::uint32_t( c - d );
-   Node4 * top = make< Node4 >();
+   Leaf * w = newLeaf( k , v );  // the leaf and the node made before any
+   Node4 * top;                  // change, so that a throw changes nothing
+   try {
+    top = make< Node4 >();
+    }
+   catch( ... ) {
+    freeLeaf( w );
+    throw;
+    }
    top->plen = m;
    std::memcpy( top->prefix , n->prefix ,
 		std::min< std::uint32_t >( m , MAXP ) );
@@ -687,8 +719,7 @@ bool AdaptiveRadixTree< V >::insert( std::string_view k , const V & v )
    std::memcpy( n->prefix , lk.data() + c + 1 ,
 		std::min< std::uint32_t >( n->plen , MAXP ) );
    void * up = top;
-   addChild( &up , top , e , n );
-   Leaf * w = newLeaf( k , v );
+   addChild( &up , top , e , n );  // a Node4 with room: no allocation
    if( c == k.size() )
     top->term = w;
    else
@@ -703,7 +734,7 @@ bool AdaptiveRadixTree< V >::insert( std::string_view k , const V & v )
    }
   void ** s = child( n , ( unsigned char )k[ d ] );
   if( ! s ) {
-   addChild( ref , n , ( unsigned char )k[ d ] , tag( newLeaf( k , v ) ) );
+   addLeaf( ref , n , ( unsigned char )k[ d ] , k , v );
    break;
    }
   ref = s;
@@ -827,16 +858,26 @@ template< class V >
 template< class F >
 void AdaptiveRadixTree< V >::visit( const void * p , F & f )
 {
- if( isLeaf( p ) ) {
-  const Leaf * l = asLeaf( p );
-  f( l->view() , l->value );
-  return;
+ // in the order of the keys by an explicit stack, the children of a node
+ // pushed in reverse, so that the depth of the stack of calls does not
+ // grow with the length of the keys
+ std::vector< const void * > S( 1 , p );
+ while( ! S.empty() ) {
+  p = S.back();
+  S.pop_back();
+  if( isLeaf( p ) ) {
+   const Leaf * l = asLeaf( p );
+   f( l->view() , l->value );
+   continue;
+   }
+  const Node * n = static_cast< const Node * >( p );
+  children( n );
+  if( n->term )
+   f( n->term->view() , n->term->value );
+  const std::size_t b = S.size();
+  each( n , [ & ]( const void * c ) { S.push_back( c ); } );
+  std::reverse( S.begin() + std::ptrdiff_t( b ) , S.end() );
   }
- const Node * n = static_cast< const Node * >( p );
- children( n );
- if( n->term )
-  f( n->term->view() , n->term->value );
- each( n , [ & ]( const void * c ) { visit( c , f ); } );
  }
 
 template< class V >
@@ -1014,15 +1055,27 @@ void AdaptiveRadixTree< V >::swap( AdaptiveRadixTree & o ) noexcept
 template< class V >
 void AdaptiveRadixTree< V >::destroy( void * p ) noexcept
 {
- if( isLeaf( p ) ) {
-  freeLeaf( asLeaf( p ) );
-  return;
+ // no recursion and no memory: the leaves freed at once, the nodes on a
+ // stack linked through their `dead`, which takes the place of their term
+ Node * S = nullptr;
+ auto push = [ & ]( void * c ) {
+  if( isLeaf( c ) ) {
+   freeLeaf( asLeaf( c ) );
+   return;
+   }
+  Node * m = static_cast< Node * >( c );
+  if( m->term )
+   freeLeaf( m->term );
+  m->dead = S;
+  S = m;
+  };
+ push( p );
+ while( S ) {
+  Node * n = S;
+  S = n->dead;
+  each( n , push );
+  freeNode( n );
   }
- Node * n = static_cast< Node * >( p );
- if( n->term )
-  freeLeaf( n->term );
- each( n , [ & ]( void * c ) { destroy( c ); } );
- freeNode( n );
  }
 
 template< class V >

@@ -12,6 +12,12 @@
  * is indexed at its own position and the table has no other item. The
  * operations are defined in `LinkedHashSet.tpp`.
  *
+ * The guarantees when a copy, a hash or an allocation throws (since 0.2.0):
+ * an insertion gives the strong guarantee, the cell of the list taken away
+ * if the index cannot take it, but for the rebuild of the index that may
+ * follow, after which the item stays, in the list and in the index [see
+ * `ChainedHashTable.h`].
+ *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, exercise 8.9,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap08.pdf
  *

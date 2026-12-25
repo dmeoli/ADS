@@ -271,19 +271,45 @@ bool JumpTrie< U , V , W , Hashed >::insert( U x , const V & v )
  if( f_n > 0 )
   pred = trieBit< U , W >( x , i ) == 0 ? u->jump->child[ 0 ] : u->jump;
 
- // the rest of the path of x
- for( ; i < W ; ++i ) {
-  Node * c = f_pool.make();
-  c->parent = u;
-  u->child[ trieBit< U , W >( x , i ) ] = c;
-  if constexpr( Hashed )
-   f_t.t[ i + 1 ].insert( triePrefix< U , W >( x , i + 1 ) , c );
-  ++f_nodes;
-  u = c;
+ // the rest of the path of x, made apart from u with its leaf and linked
+ // to u at the end, its nodes and their entries in the tables taken back
+ // if an allocation, a hash or a copy of v throws: a throw changes nothing
+ const int i0 = i;
+ Node * top = nullptr;  // the first new node, the child of u
+ Node * b = u;
+ int hashed = 0;        // the levels whose tables have the new node
+ try {
+  for( ; i < W ; ++i ) {
+   Node * c = f_pool.make();
+   c->parent = b;
+   if( b == u )
+    top = c;
+   else
+    b->child[ trieBit< U , W >( x , i ) ] = c;
+   b = c;
+   if constexpr( Hashed ) {
+    f_t.t[ i + 1 ].insert( triePrefix< U , W >( x , i + 1 ) , c );
+    ++hashed;
+    }
+   }
+  b->key = x;
+  b->value = v;
   }
- Node * l = u;
- l->key = x;
- l->value = v;
+ catch( ... ) {
+  if constexpr( Hashed )
+   for( int j = 0 ; j < hashed ; ++j )
+    f_t.t[ i0 + j + 1 ].remove( triePrefix< U , W >( x , i0 + j + 1 ) );
+  int j = i0;
+  for( Node * c = top ; c ; ) {
+   Node * d = c == b ? nullptr : c->child[ trieBit< U , W >( x , ++j ) ];
+   f_pool.free( c );
+   c = d;
+   }
+  throw;
+  }
+ u->child[ trieBit< U , W >( x , i0 ) ] = top;
+ f_nodes += std::size_t( W - i0 );
+ Node * l = b;
  l->child[ 0 ] = pred;
  l->child[ 1 ] = pred->child[ 1 ];
  pred->child[ 1 ]->child[ 0 ] = l;
