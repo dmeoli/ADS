@@ -61,11 +61,16 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include "ADS/Namespace.h"
+
 #include <thread>
 #include <vector>
 
 #if defined( ADS_WITH_HWLOC )
  #include <hwloc.h>
+ #define ADS_AFFINITY_HWLOC 1
+#else
+ #define ADS_AFFINITY_HWLOC 0
 #endif
 
 /*--------------------------------------------------------------------------*/
@@ -119,6 +124,10 @@ struct HwlocSet
 
 }  // end( namespace detail )
 /// \endcond
+
+// the functions, on hwloc or without it, in the inline namespace of
+// ADS_AFFINITY_HWLOC [see Namespace.h]
+ADS_CONFIG_BEGIN( affinity_hwloc , ADS_AFFINITY_HWLOC )
 
 /// the processors on which the process may run, in increasing order, as
 /// the first call found them: those of its binding, or those that the
@@ -200,6 +209,8 @@ inline int currentCpu( void )
 #endif
  return( -1 );
  }
+
+ADS_CONFIG_END
 
 /*--------------------------------------------------------------------------*/
 

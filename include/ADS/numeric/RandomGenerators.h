@@ -159,6 +159,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Namespace.h"
 #include "ADS/Portable.h"
 #include "ADS/dictionary/RandomHashing.h"
 #include "ADS/numeric/NumberTheory.h"
@@ -216,6 +217,10 @@ concept FullWordGenerator =
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS Xoshiro256 -----------------------------*/
 /*--------------------------------------------------------------------------*/
+
+// the class, of ADS or of Boost, in the inline namespace of
+// ADS_RANDOM_BOOST [see Namespace.h]
+ADS_CONFIG_BEGIN( random_boost , ADS_RANDOM_BOOST )
 
 #if ! ADS_RANDOM_BOOST
 /// xoshiro256++ (or xoshiro256** if `StarStar`), a
@@ -316,6 +321,8 @@ class Xoshiro256T
  G f_g;  ///< the generator of Boost
  };  // end( class Xoshiro256T )
 #endif
+
+ADS_CONFIG_END
 
 using Xoshiro256 = Xoshiro256T< false >;         ///< xoshiro256++
 using Xoshiro256StarStar = Xoshiro256T< true >;  ///< xoshiro256**

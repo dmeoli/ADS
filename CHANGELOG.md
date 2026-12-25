@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ADS/interop/boost/` stop with an error that names `ADS::ADS`, by the
   macro `ADS_CORE_ONLY`. `ADS::ADS` is unchanged. Section 1.10.3 of the
   manual describes it, the tests `core-target`, `core-target.libraries` and
-  `core-boost`, and `use-core` of `packaging/test`, check it
+  `core-boost`, and `use-core` of `packaging/test`, check it; the modules
+  stay on `ADS::ADS` only
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX
@@ -1161,6 +1162,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `SmallVector` runs on `boost::container::small_vector` only with
+  `ADS_SMALLVECTOR_BOOST` defined to 1, no longer by default with
+  `ADS_WITH_BOOST`, so that it and the structures that hold one (the chains
+  of the events of `Modification.h`, held by every observed structure) keep
+  one layout with and without Boost, and a unit on `ADS::core` and one on
+  `ADS::ADS` share them
+- `PointerTable`, `Xoshiro256` and `Xoshiro256StarStar`, whose layout
+  changes with Boost, the functions of `parallel/Affinity.h`, which change
+  with hwloc, and the mapping of `MappedFile` (whose class stays one), which
+  changes with Boost (`ADS_MAPPEDFILE_BOOST`), are declared in an inline
+  namespace named after the macro that chooses their code (`Namespace.h`,
+  e.g., `cfg_pointertable_boost1`), so that a unit on `ADS::core` and one on
+  `ADS::ADS` get distinct classes instead of an ODR violation that the
+  linker hides; the names in the source are unchanged, those given to the
+  linker change. The tests `config-units` and `config-link` check that the
+  other classes (e.g., `ThreadPool`) cross between the two units, that
+  these do not, and that the hashes of `FastHash` and the files of
+  `store()` are the same in both
 - the workflow CI also builds and tests the library with the MSVC of Visual
   Studio 2022 (the runner `windows-2022`), besides that of 2026
 - the README is short: what ADS is, a selection of the benchmarks against

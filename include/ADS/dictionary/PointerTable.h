@@ -159,6 +159,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
 #include "ADS/Modification.h"
+#include "ADS/Namespace.h"
 #include "ADS/Portable.h"
 #include "ADS/dictionary/RandomHashing.h"
 #include "ADS/memory/Prefetch.h"
@@ -316,6 +317,10 @@ concept BoostPointerPlaces =
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS PointerTable ----------------------------*/
 /*--------------------------------------------------------------------------*/
+
+// the class, on the places of ADS or of Boost, in the inline namespace of
+// ADS_POINTERTABLE_BOOST [see Namespace.h]
+ADS_CONFIG_BEGIN( pointertable_boost , ADS_POINTERTABLE_BOOST )
 
 /// a hash table of pointers to objects found by their keys, on the places
 /// of ADS (the inspection above), its insertions told through `Policy`
@@ -914,6 +919,8 @@ class PointerTable< T , Eq , A , Policy >::const_iterator
  typename Set::const_iterator f_i;  ///< the place
  };  // end( class PointerTable::const_iterator )
 #endif
+
+ADS_CONFIG_END
 
 /*--------------------------------------------------------------------------*/
 

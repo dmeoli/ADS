@@ -9,10 +9,15 @@
  * from the disk at its first access and a page that a structure writes is
  * copied for the process and never reaches the file; without Boost, the
  * file is read whole into a block aligned to a page, on which the views
- * are made in the same way. The copies of a `MappedFile` share the mapping, which
- * is released with the last of them, as a `std::shared_ptr` does, but in a
- * single pointer, since the allocators of the words of the succinct
- * structures hold one [see `BitVector.h`].
+ * are made in the same way (`ADS_MAPPEDFILE_BOOST` defined to 0 reads it also
+ * with Boost). The class is the same with and without Boost, its region
+ * carrying the function that releases it, and only the mapping is in the
+ * inline namespace of the macro [see `Namespace.h`], so that a unit on
+ * `ADS::core` and one on `ADS::ADS` share the files they open. The copies of
+ * a `MappedFile` share the mapping, which is released with the last of
+ * them, as a `std::shared_ptr` does, but in a single pointer, since the
+ * allocators of the words of the succinct structures hold one [see
+ * `BitVector.h`].
  *
  * An allocator that holds a mapping takes the bytes that the reader of a
  * file offers it, `offer()`, at its next allocation of that size, `take()`,

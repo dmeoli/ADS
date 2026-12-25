@@ -1869,10 +1869,25 @@ code of ADS, with the same results (e.g., `BigInteger` without GMP, and
 `pinThread()` of `parallel/Affinity.h`, which without hwloc pins nothing),
 whereas the headers of `ADS/interop/boost/`, which have no code without Boost,
 stop with an error that names `ADS::ADS` (both checked by the tests
-`core-target` and `core-boost`). We remark that the macros of the backends must
-be the same in all the translation units of a program (cf. `Abi.h`), and thus a
-program links either `ADS::core` or `ADS::ADS` in all of them; the modules of
-[§1.10.5](01-introduction.md#sec-1-10-5) are compiled on `ADS::ADS`.
+`core-target` and `core-boost`). A program may hold units of both, e.g., a
+library on `ADS::core` that hands a `ThreadPool` and its containers to modules
+on `ADS::ADS`: the classes keep one layout whatever the backends, and are the
+same class in both, but for those whose layout a backend changes, which are
+declared in an inline namespace named after it (cf. `Namespace.h`), i.e.,
+`PointerTable` on the places of Boost (`cfg_pointertable_boost1`), `Xoshiro256`
+and `Xoshiro256StarStar` on Boost.Random (`cfg_random_boost1`), and the
+functions of `parallel/Affinity.h` on hwloc (`cfg_affinity_hwloc1`); a class
+whose code alone changes keeps its layout and the same results, and where that
+code holds a function of its own, as the mapping of `MappedFile` on Boost, only
+that code is in such a namespace (`cfg_mappedfile_boost1`). These are
+then distinct classes in the two units, and a function of one unit that takes
+one from the other fails to link instead of running on the wrong layout; the
+four classes of `Abi.h` are shared exactly when their name of `Abi.h` is the
+same in both (e.g., without Highway in either). The hashes of `FastHash` and
+the files of `store()` are the same on both, and the tests `config-units` and
+`config-link` check all of this on a unit of each linked into one program. The
+modules of
+[§1.10.5](01-introduction.md#sec-1-10-5) are compiled on `ADS::ADS` only.
 
 The packages of vcpkg (`ads`), conda-forge (`cpp-ads`), Homebrew, Debian and
 Ubuntu (`libads-dev`), Conan, Spack, Nix, the AUR, MSYS2 and xmake install the
@@ -1919,16 +1934,19 @@ Mozilla Public License 2.0), with the same results as the code of ADS, which
 remains the default ([chapter 17](17-numeric.md#ch-17)).
 
 With the headers of Boost 1.83 or later, `PointerTable` runs on
-`boost::unordered_flat_set` and `SmallVector` on
-`boost::container::small_vector`, and from Boost 1.86 `Xoshiro256` and
+`boost::unordered_flat_set`, and from Boost 1.86 `Xoshiro256` and
 `Xoshiro256StarStar` run on Boost.Random; `FlatHashTable` runs on
 `boost::unordered_flat_map` only with `ADS_FLATHASH_BOOST` defined to 1, since
-its own code is on a par with it. They keep the same names and members (the
-differences, e.g., the forward iterators of the tables, are in the comments of
-the headers), and without Boost each runs the code of ADS. `ADS_WITH_BOOST`
+its own code is on a par with it, and `SmallVector` on
+`boost::container::small_vector` only with `ADS_SMALLVECTOR_BOOST` defined to
+1 (since 0.2.0), so that the many structures that hold one keep their layout
+with and without Boost ([§1.10.3](01-introduction.md#sec-1-10-3)). They keep
+the same names and members (the differences, e.g., the forward iterators of the
+tables, are in the comments of the headers), and without Boost each runs the
+code of ADS. `ADS_WITH_BOOST`
 (with `BOOST=<prefix>` for the makefile) links no library, and
-`ADS_POINTERTABLE_BOOST`, `ADS_SMALLVECTOR_BOOST` or `ADS_RANDOM_BOOST` defined
-to 0 keeps the code of ADS for one structure (the benchmarks do so for all of
+`ADS_POINTERTABLE_BOOST` or `ADS_RANDOM_BOOST` defined to 0 keeps the code of
+ADS for one structure (the benchmarks do so for all of
 them, since they compare it with Boost). The headers of `include/ADS/interop/`
 that join ADS to Boost, to abLEMON and to the other libraries are found as
 components of the package, e.g., `find_package(ADS REQUIRED COMPONENTS Boost)`

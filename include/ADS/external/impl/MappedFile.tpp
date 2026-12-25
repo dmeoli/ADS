@@ -21,7 +21,16 @@
 #include <system_error>
 #include <utility>
 
-#ifdef ADS_WITH_BOOST
+#include "ADS/Namespace.h"
+
+// the mapping by Boost.Interprocess, with ADS_WITH_BOOST
+#if defined( ADS_WITH_BOOST ) && ! defined( ADS_MAPPEDFILE_BOOST )
+ #define ADS_MAPPEDFILE_BOOST 1
+#endif
+#ifndef ADS_MAPPEDFILE_BOOST
+ #define ADS_MAPPEDFILE_BOOST 0
+#endif
+#if ADS_MAPPEDFILE_BOOST
  #include <boost/interprocess/file_mapping.hpp>
  #include <boost/interprocess/mapped_region.hpp>
 #endif
@@ -32,6 +41,64 @@
 
 namespace ADS
 {
+
+/*--------------------------------------------------------------------------*/
+/*---------------------- THE MAPPING, ON BOOST OR NOT ----------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace detail
+{
+
+// the mapping of a file, whose code changes with Boost, in the inline
+// namespace of ADS_MAPPEDFILE_BOOST [see Namespace.h], so that a unit with
+// Boost and one without get two functions, each with its own release, and
+// MappedFile stays one class for both
+ADS_CONFIG_BEGIN( mappedfile_boost , ADS_MAPPEDFILE_BOOST )
+
+/// gives the region \f$ r \f$ of `MappedFile`, of `r->size` bytes, the bytes
+/// of the file \f$ p \f$, mapped by Boost where it is there and otherwise
+/// read into a block aligned to `Page`, and the function that releases
+/// them; on a failure it deletes \f$ r \f$ and throws by `fail`
+template< std::size_t Page , class R , class F >
+void mapRegion( R * r , const std::filesystem::path & p , const F & fail )
+{
+#if ADS_MAPPEDFILE_BOOST
+ namespace bi = boost::interprocess;
+ try {  // the mapping outlives the handle of the file
+  const bi::file_mapping f( p.string().c_str() , bi::read_only );
+  auto * m = new bi::mapped_region( f , bi::copy_on_write );
+  r->base = static_cast< std::byte * >( m->get_address() );
+  r->system = true;
+  r->handle = m;
+  r->drop = []( R & q ) {
+   delete static_cast< bi::mapped_region * >( q.handle );
+   };
+  }
+ catch( const bi::interprocess_exception & e ) {
+  delete r;
+  throw( PersistError( "ADS: " + p.string() +
+		       ": cannot map the file: " + e.what() ) );
+  }
+ ( void )fail;
+#else
+ std::ifstream in( p , std::ios::binary );
+ r->base = static_cast< std::byte * >(
+   ::operator new( r->size , std::align_val_t( Page ) ) );
+ r->drop = []( R & q ) {
+  ::operator delete( q.base , std::align_val_t( Page ) );
+  };
+ if( ! in.read( reinterpret_cast< char * >( r->base ) ,
+		std::streamsize( r->size ) ) ) {
+  r->drop( *r );
+  delete r;
+  fail( "cannot read the file" , EIO );
+  }
+#endif
+ }
+
+ADS_CONFIG_END
+
+}  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS MappedFile ----------------------------*/
@@ -49,39 +116,8 @@ inline MappedFile::MappedFile( const std::filesystem::path & p )
   fail( "cannot open the file" , ec.value() );
  auto * r = new Region;
  r->size = std::size_t( n );
- if( r->size > 0 ) {
-#ifdef ADS_WITH_BOOST
-  namespace bi = boost::interprocess;
-  try {  // the mapping outlives the handle of the file
-   const bi::file_mapping f( p.string().c_str() , bi::read_only );
-   auto * m = new bi::mapped_region( f , bi::copy_on_write );
-   r->base = static_cast< std::byte * >( m->get_address() );
-   r->system = true;
-   r->handle = m;
-   r->drop = []( Region & q ) {
-    delete static_cast< bi::mapped_region * >( q.handle );
-    };
-   }
-  catch( const bi::interprocess_exception & e ) {
-   delete r;
-   throw( PersistError( "ADS: " + p.string() +
-			": cannot map the file: " + e.what() ) );
-   }
-#else
-  std::ifstream in( p , std::ios::binary );
-  r->base = static_cast< std::byte * >(
-    ::operator new( r->size , std::align_val_t( kPage ) ) );
-  r->drop = []( Region & q ) {
-   ::operator delete( q.base , std::align_val_t( kPage ) );
-   };
-  if( ! in.read( reinterpret_cast< char * >( r->base ) ,
-		 std::streamsize( r->size ) ) ) {
-   r->drop( *r );
-   delete r;
-   fail( "cannot read the file" , EIO );
-   }
-#endif
-  }
+ if( r->size > 0 )
+  detail::mapRegion< kPage >( r , p , fail );
  f_r = r;
  }
 

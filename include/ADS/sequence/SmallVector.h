@@ -16,14 +16,18 @@
  * items are on the allocator, and moves the items one by one, at most
  * \f$ N \f$, when they are inside it; the vector moved from is left empty.
  *
- * With `ADS_WITH_BOOST` defined (by the option of CMake of the same name,
- * which defines it whenever the headers of Boost 1.83 or later are found, by
- * the makefile, which does the same, or by hand), the items are those of
+ * With `ADS_SMALLVECTOR_BOOST` defined to 1 (and the headers of Boost 1.83
+ * or later, e.g., by `ADS_WITH_BOOST`), the items are those of
  * `boost::container::small_vector` with the growth factor 2 of its options,
- * the same vector with the same doubling, and `ADS_SMALLVECTOR_BOOST`
- * defined to 0 keeps the code of ADS; the interface, the iterators (the
+ * the same vector with the same doubling; the interface, the iterators (the
  * pointers to the items), the costs and the contracts stay those above,
- * `small()` telling whether the room is still the inner one of Boost.
+ * `small()` telling whether the room is still the inner one of Boost. By
+ * default the code of ADS runs also with `ADS_WITH_BOOST`, so that the
+ * layout of the vector, and of every structure that holds one (the chains
+ * of the events of `Modification.h`, which each observed structure holds),
+ * is the same with and without Boost, e.g., in a unit on `ADS::core` and in
+ * one on `ADS::ADS` [see `Namespace.h`]; the macro must then be the same in
+ * all the units of a program.
  *
  * The items beyond the inner room come from the allocator `A`,
  * `std::allocator` by default, with the rules of the standard [see
@@ -72,10 +76,8 @@
 #include <type_traits>
 #include <utility>
 
-// the items of boost::container::small_vector, with ADS_WITH_BOOST
-#if defined( ADS_WITH_BOOST ) && ! defined( ADS_SMALLVECTOR_BOOST )
- #define ADS_SMALLVECTOR_BOOST 1
-#endif
+// the items of boost::container::small_vector, only when asked, so that
+// the layout does not change with ADS_WITH_BOOST [see the file]
 #ifndef ADS_SMALLVECTOR_BOOST
  #define ADS_SMALLVECTOR_BOOST 0
 #endif

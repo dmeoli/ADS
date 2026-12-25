@@ -45,6 +45,8 @@ Capabilities.h                        core     the vocabulary of the
 Contract.h                            core     the contracts of every header
 Iterators.h                           core     the iterators of the containers
 Modification.h                        advanced
+Namespace.h                           core     the inline namespaces of the
+                                               backends
 Portable.h                            core     the primitives of the processor
 Simd.h                                core     the vector kernels of the
                                                structures, on Highway

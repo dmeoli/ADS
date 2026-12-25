@@ -586,13 +586,25 @@ _file_cache = {}
 
 # the macros that open and close the inline namespace of the configuration
 # of the layouts [see Abi.h], read as the braces they expand to
-ABI_MACROS = {'ADS_ABI_BEGIN': '{', 'ADS_ABI_END': '}'}
+ABI_MACROS = {'ADS_ABI_BEGIN': '{', 'ADS_ABI_END': '}', 'ADS_CONFIG_END': '}'}
 
 
 def file_tokens(inc, name):
     if name not in _file_cache:
-        _file_cache[name] = [ABI_MACROS.get(t, t)
-                             for t in tokenize(file_text(inc, name))]
+        out, args, depth = [], False, 0
+        for t in tokenize(file_text(inc, name)):
+            # ADS_CONFIG_BEGIN( tag , b ), the inline namespace of a
+            # backend [see Namespace.h], read as the brace it opens
+            if args:
+                depth += (t == '(') - (t == ')')
+                args = depth > 0
+                continue
+            if t == 'ADS_CONFIG_BEGIN':
+                out.append('{')
+                args, depth = True, 0
+                continue
+            out.append(ABI_MACROS.get(t, t))
+        _file_cache[name] = out
     return _file_cache[name]
 
 
