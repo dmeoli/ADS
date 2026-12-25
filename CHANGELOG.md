@@ -1803,6 +1803,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `detail::violated()`, the throw of a violated contract, is `ADS_COLD_PATH`
+  (cold and never inlined) instead of a plain inline function, so that a
+  caller marked `[[gnu::flatten]]` no longer inlines the building of the
+  message and the throw at each contract it reaches: with GCC, under the
+  sanitizers of addresses and of undefined behavior, such a caller took
+  gigabytes of memory and hours to compile. The hot path is the same, the
+  test of the condition staying inline. Section 1.7.1 of the manual says
+  so, the test `contract_flatten.flattened-caller` compiles a flattened
+  caller of a hash table, a heap, a deque and the searches of a graph
 - the figures of the site of the manual read on its dark theme, where their
   ink in dark grey on a transparent ground vanished: the build writes a
   variant of each of them for that theme, with its text and its lines
