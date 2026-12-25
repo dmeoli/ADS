@@ -67,12 +67,11 @@
  * batch that exits by an exception undoes its changes of the edges, and
  * the graph and the observers are as before it, whoever listens, when no
  * node was inserted or deleted (otherwise its events are sent, as on a
- * structure that cannot be undone); with static observers that have no
- * on() for the changes of the edges there is no trail, and no undo. A
- * change sent at once costs \f$ O( 1 ) \f$ per observer that wants it, and
- * a batch of \f$ k \f$ events costs \f$ O( k ) \f$ expected time to
- * coalesce, plus \f$ O( k ) \f$ for each observer that does not want all
- * its kinds (a filtered copy).
+ * structure that cannot be undone). A change sent at once costs
+ * \f$ O( 1 ) \f$ per observer that wants it, and a batch of \f$ k \f$
+ * events costs \f$ O( k ) \f$ expected time to coalesce, plus
+ * \f$ O( k ) \f$ for each observer that does not want all its kinds (a
+ * filtered copy).
  *
  * The dynamic algorithms of the literature take a sequence of updates (see
  * the survey of Hanauer, Henzinger and Schulz), and a library that has them
@@ -449,18 +448,6 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// the channel of a batch, open while it lives [see batch()]
  using Batch = ADS::Batch< ObservedGraph >;
 
- /// whether the wrapper keeps the trail of its batches: when the subject
- /// collects the events of its batches itself, i.e., not for an inner
- /// block [see `Relay`], and some observer may listen to a change of the
- /// edges; with a static policy whose observers have no on() for them, a
- /// change costs what it costs with no observer, and a batch cannot be
- /// undone (its observers get `Rebuilt` if it exits by an exception)
- static constexpr bool trailed =
-   Subject::collects &&
-   ( Subject::template listened< EdgeInserted< Weight > > ||
-     Subject::template listened< EdgeDeleted< Weight > > ||
-     Subject::template listened< WeightChanged< Weight > > );
-
  /// the wrapper of \f$ g \f$, the static observers `o...`; \f$ g \f$
  /// must stay alive, and change only through the wrapper
  template< class... O >
@@ -553,7 +540,8 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
   requires DynamicGraph< G >
  {
   if constexpr( Subject::template listened< EdgeInserted< Weight > > ||
-		Subject::template listened< WeightChanged< Weight > > || trailed )
+		Subject::template listened< WeightChanged< Weight > > ||
+		Subject::collects )
    if( f_sub.template live< EdgeInserted< Weight > >() ||
        f_sub.template live< WeightChanged< Weight > >() || recording() )
      [[unlikely]] {
@@ -572,7 +560,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
   requires DynamicGraph< G >
  {
   if constexpr( Subject::template listened< EdgeDeleted< Weight > > ||
-		trailed )
+		Subject::collects )
    if( f_sub.template live< EdgeDeleted< Weight > >() || recording() )
      [[unlikely]] {
     if constexpr( Subject::dynamic )
@@ -617,7 +605,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  bool setWeight( int u , int v , const Weight & w ) {
   ADS_PRE( f_g.hasNode( u ) && f_g.hasNode( v ) );
   if constexpr( Subject::template listened< WeightChanged< Weight > > ||
-		trailed )
+		Subject::collects )
    if( f_sub.template live< WeightChanged< Weight > >() || recording() )
      [[unlikely]] {
     if constexpr( Subject::dynamic )
@@ -660,9 +648,10 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// batches dropped when no batch is open): with `rollback()` it makes the
  /// wrapper undoable, so that a batch that exits by an exception leaves the
  /// graph and the observers as they were, whoever listens [see `Batch`];
- /// only when the wrapper keeps the trail [see `trailed`]
+ /// only when the subject collects the events of its batches itself, i.e.,
+ /// not for an inner block [see `Relay`]
  [[nodiscard]] std::size_t checkpoint( void ) const
-  requires( trailed )
+  requires( Subject::collects )
  {
   if( f_sub.depth() == 0 )
    f_undo.clear();
@@ -672,7 +661,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// whether the changes since the checkpoint \f$ t \f$ can be undone: all
  /// on edges (a node has no inverse)
  [[nodiscard]] bool revertible( std::size_t t ) const
-  requires( trailed );
+  requires( Subject::collects );
 
  /// back to the checkpoint \f$ t \f$ of the batches open: the changes of
  /// the trail since undone by their inverses, the last first (under the
@@ -680,7 +669,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// \f$ t \f$, up to the order of the edges in its lists
  /// \pre `revertible( t )`
  void rollback( std::size_t t )
-  requires( trailed );
+  requires( Subject::collects );
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
@@ -718,7 +707,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
 
  /// whether a batch is open, whose changes the trail keeps
  [[nodiscard]] bool recording( void ) const {
-  if constexpr( trailed )
+  if constexpr( Subject::collects )
    return( f_sub.depth() > 0 );
   else
    return( false );
@@ -727,7 +716,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// the change \f$ e \f$ in the trail, if a batch is open
  template< class E >
  void record( const E & e ) {
-  if constexpr( trailed )
+  if constexpr( Subject::collects )
    if( f_sub.depth() > 0 ) [[unlikely]]
     f_undo.push_back( Event( e ) );
   }
@@ -758,7 +747,8 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
 
  G & f_g;  ///< the graph
  /// the changes of the batches open, whatever the masks [see checkpoint()]
- mutable std::conditional_t< trailed , std::vector< Event > , NoTrail >
+ mutable std::conditional_t< Subject::collects , std::vector< Event > ,
+			     NoTrail >
    f_undo;
  friend class mod::Observed< ObservedGraph< G , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , G >

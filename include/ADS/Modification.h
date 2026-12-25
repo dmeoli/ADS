@@ -3914,8 +3914,7 @@ class Subject
  /// algorithm (e.g., a node expanded by a search), never a change of a
  /// structure, which batches and mutes are for; with static observers that
  /// have no mask and never leave, a direct call of each, with no test at
- /// run time, and with no count of the delivery, so that a change that one
- /// of them makes from its on() is told at once, inside the call
+ /// run time
  template< class E >
  void now( const E & e ) {
   static_assert( contains_v< E , L > ,
@@ -3924,20 +3923,14 @@ class Subject
    if( ! live< E >() )
     return;
    Trail t;
-   if constexpr( dynamic ) {
-    {
-     const Telling telling( *this );
-     f_st.template deliver< E , false >( e , t );
-     f_dy.template deliver< E , false >( e , t );
-     }
-    if( ( f_hold != 0 ) | t.failed | t.gone ) [[unlikely]]
-     after( t );
-    }
-   else {
+   {
+    const Telling telling( *this );
     f_st.template deliver< E , false >( e , t );
-    if( t.failed ) [[unlikely]]
-     after( t );
+    if constexpr( dynamic )
+     f_dy.template deliver< E , false >( e , t );
     }
+   if( ( f_hold != 0 ) | t.failed | t.gone ) [[unlikely]]
+    after( t );
    }
   }
 
