@@ -265,17 +265,26 @@ template< class K , class V , Chain C , class H >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 void ChainedHashTable< K , V , C , H >::rebuild( std::size_t m )
 {
+ // copies of the pairs in the new lists, the old ones kept until the end,
+ // so that a copy, a hash or an allocation that throws leaves the table
+ // as it was
  std::vector< Bucket > T( m );
  std::swap( f_T , T );
- for( auto & L : T )
-  for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) ) {
-   const auto & kv = L.read( p );
-   auto & M = f_T[ place( kv.first ) ];
-   if constexpr( C == Chain::SORTED )
-    M.insert( find( M , kv.first ) , kv );
-   else
-    M.insert( M.head() , kv );
-   }
+ try {
+  for( auto & L : T )
+   for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) ) {
+    const auto & kv = L.read( p );
+    auto & M = f_T[ place( kv.first ) ];
+    if constexpr( C == Chain::SORTED )
+     M.insert( find( M , kv.first ) , kv );
+    else
+     M.insert( M.head() , kv );
+    }
+  }
+ catch( ... ) {
+  std::swap( f_T , T );
+  throw;
+  }
  ++f_rebuilds;
  f_moved += f_size;
  }

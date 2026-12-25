@@ -51,7 +51,9 @@ List< T , Pooled >::List( const List & other ) : List()
  }
 
 template< class T , bool Pooled >
-List< T , Pooled >::List( List && other ) noexcept : List()
+List< T , Pooled >::List( List && other ) noexcept(
+  std::is_nothrow_default_constructible_v< T > )
+    : List()
 {
  f_pool.swap( other.f_pool );
  adopt( other );

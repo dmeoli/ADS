@@ -974,6 +974,7 @@ auto AdaptiveRadixTree< V >::end( void ) const -> const_iterator
 
 template< class V >
 AdaptiveRadixTree< V >::AdaptiveRadixTree( const AdaptiveRadixTree & o )
+    : AdaptiveRadixTree()
 {
  o.forEach( [ & ]( std::string_view k , const V & v ) { insert( k , v ); } );
  }

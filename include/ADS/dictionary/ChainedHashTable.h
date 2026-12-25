@@ -38,6 +38,13 @@
  * stays linear; the checks do not change `probes()`. The operations are
  * defined in `ChainedHashTable.tpp`.
  *
+ * The guarantees when a copy, a hash or an allocation throws (since 0.2.0):
+ * an insertion and a removal give the strong guarantee, but for the rebuild
+ * of a restructuring table that may follow them, after which the change
+ * stays and the table is consistent; the rebuild copies the pairs into the
+ * new lists and keeps the old ones until the end, so that it leaves the
+ * table as it was.
+ *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, sections 7.2-7.4,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap07.pdf
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,

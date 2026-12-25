@@ -680,7 +680,7 @@ the measured ratios go in the tables of the chapters named in
 
 The measured ratios go in the chapters of the structures, one table per part.
 These are [Table 2.4](02-sequence.md#tab-2-4) for the lists (with the deques of
-chapter 4), [Table 7.4](07-dictionary.md#tab-7-4) for the hash tables, [Table
+chapter 4), [Table 7.5](07-dictionary.md#tab-7-5) for the hash tables, [Table
 8.11](08-tree.md#tab-8-11) for the sorted sets (with the tries of chapter 7 and
 the B-tree of chapter 23), [Table 9.2](09-priority.md#tab-9-2) for the heaps,
 [Table 12.6](12-sort.md#tab-12-6) for the sorts and [Table

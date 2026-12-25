@@ -255,8 +255,14 @@ JoinTree< K , V , B , G , Policy , A >::JoinTree( const JoinTree & o )
   else
    c = Nodes::build( *u );
   c->left = c->right = nullptr;
-  c->left = self( self , u->left );
-  c->right = self( self , u->right );
+  try {
+   c->left = self( self , u->left );
+   c->right = self( self , u->right );
+   }
+  catch( ... ) {  // the part copied, not yet under f_root, freed
+   Nodes::dispose( c );
+   throw;
+   }
   return( c );
   };
  f_root = copy( copy , o.f_root );

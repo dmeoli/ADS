@@ -42,6 +42,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for calls that cannot begin (e.g., on a pool whose workers are not idle);
   below the level 3 it costs nothing. Section 25.5 of the manual says so,
   the test `engineered_runtime.run-witness` checks it
+- `FlatHashTable::max_size()`, the most pairs of a table, past which
+  `reserve()`, the constructor and an insertion throw `std::length_error`;
+  the guarantees under exceptions of the hash tables and of the trees,
+  stated in their headers and in Tables 7.3 and 8.12 of the manual; and the
+  harness of the faults of the tests, `test/Faults.h` (items whose copies or
+  moves throw at the k-th call, a hash, an equality and an order that do,
+  an item with no default constructor, an allocator that fails at the k-th
+  allocation and counts them, and `sweep()`, which runs an operation for
+  every k), with the program `engineered_exceptions` that runs it on the
+  containers below
+
 - the seeds of the randomized structures, in `RandomHashing.h`:
   `processSeed()`, the seed of the process, read from the variable `ADS_SEED`
   of the environment or drawn at random at its first use,
@@ -1257,6 +1268,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bits takes by default a fingerprint of at most 64 - l bits, l those of
   the quotient; `orderKey()` gives the first item of a pair the key of
   `orderedBits()`, so that -0 and +0 are equal there as by `<`
+- the move constructor of `List< T >` is `noexcept` only if the default
+  constructor of `T` is, since it builds a sentinel; a `T` whose default
+  constructor throws no longer ends the program in a move
+
 - `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
   `HashKey( s )` instead of the public constants, an integer as $m( x \oplus
   k_0 , k_1 , k_5 , k_6 )$, $m$ the mixed product of wyhash (the product of
@@ -2122,6 +2137,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fragments of more than 63 bits; `scaleFrequencies()` took any number of
   bits, and the files of `MinimalPerfectHash` and `GrafiteFilter` widths
   that their shifts cannot take
+- the exceptions of the containers: the rebuild of `FlatHashTable` takes
+  the hashes of all the keys first when its hash is not `noexcept` and the
+  pairs move, and copies the pairs whose move may throw, so that a hash that
+  throws no longer loses the keys already moved; its counts of more than
+  256 groups come from its allocator instead of `operator new`;
+  `reserve( SIZE_MAX )` throws `std::length_error` instead of looping
+  forever; `BTreeMap::insert()` copies the key and the value, and takes the
+  nodes of a split, before any change, so that a copy, a comparison or an
+  allocation that throws leaves the tree as it was (the counts of the ranks
+  included), reads a key or a value that lives in its leaf before the shift
+  (an insertion of a key taken from a value broke the order), and
+  `build()` frees its nodes when it throws; `CellHeap::cons( a , d )` keeps
+  `a` and `d` through the collection it triggers, which freed them under the
+  caller; the growths of `RingDeque` and of `ContiguousDeque` copy all the
+  items before they destroy the old ones when the moves may throw (a copy
+  that threw left destroyed items counted, destroyed again later); the copy
+  constructors of `RingDeque`, `ContiguousDeque`, `RootishArrayStack`,
+  `SinglyList`, `XorList`, `AdaptiveRadixTree` and `JoinTree` free what they
+  built when a copy throws; the rebuilds of `ChainedHashTable` and
+  `CuckooHashTable` and the doubling of `BucketCuckooTable` keep the old
+  pairs until the end, so that a throw no longer loses them all and leaves
+  a wrong size; `LinkedHashSet::remove()` of a reference to the item itself
+  no longer reads it after freeing it, nor do the postconditions of
+  `FlatHashTable::remove()`; `Limbs::assign()` keeps the digits when the
+  allocation throws. The tests of `engineered_exceptions` check each of them
+
 - `Treap` and `TreapList` insert, remove, split, join, check and free their
   nodes with no recursion on the depth, by a path on a small vector and by
   rotations, so that a path of $10^6$ nodes (which a seed known to an

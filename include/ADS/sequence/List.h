@@ -147,7 +147,8 @@ class List
  List( const List & other );
 
  /// the cells of `other`, which is left empty, in \f$ O( 1 ) \f$ time
- List( List && other ) noexcept;
+ List( List && other ) noexcept(
+  std::is_nothrow_default_constructible_v< T > );
 
  /// the items of `other`, by copy and swap
  List & operator=( List other ) noexcept;

@@ -34,6 +34,12 @@
  * \f$ h + n \le c \f$. The operations are defined in
  * `ContiguousDeque.tpp`.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): a
+ * rebuild moves each item and destroys it at once if its move throws
+ * nothing, and otherwise copies all the items before it destroys the old
+ * ones, so that a copy that throws leaves the deque as it was; a copy of the
+ * deque frees what it built.
+ *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, exercise 2.8
  *

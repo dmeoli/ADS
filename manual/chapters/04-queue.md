@@ -443,8 +443,13 @@ ranks from the place 0, and frees the old one
 at most two contiguous pieces, $A[ h \mathbin{\&} ( m - 1 ) .. m - 1 ]$ and
 the part that wrapped around to $A[ 0 .. ]$. We move each piece by one
 `memcpy()` when the items can be copied bit by bit; otherwise each item is
-built in the new vector by its move constructor (by its copy constructor
-if moving could throw) and destroyed in the old one. After the move $h = 0$
+built in the new vector by its move constructor and destroyed in the old one,
+or, if moving could throw, built by its copy constructor, the items of the old
+vector being destroyed only once all are copied, so that a copy that throws
+destroys the copies, frees the new vector and leaves the deque as it was (the
+strong guarantee of [§7.6](07-dictionary.md#sec-7-6), as `shrink_to_fit()`
+and the copies of the deque, which free what they built, since 0.2.0). After
+the move $h = 0$
 and $t = n$, and an insertion at the back writes the place $n$. An
 insertion at the front of a full deque puts the new item at the last place
 of the new vector, which (4.3) makes the place before 0. With $M = \max\{ 2 m

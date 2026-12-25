@@ -20,6 +20,7 @@ namespace ADS
 
 template< class T , class A >
 RootishArrayStack< T , A >::RootishArrayStack( std::initializer_list< T > l )
+    : RootishArrayStack()
 {
  for( const T & x : l )
   emplace_back( x );
@@ -27,7 +28,7 @@ RootishArrayStack< T , A >::RootishArrayStack( std::initializer_list< T > l )
 
 template< class T , class A >
 RootishArrayStack< T , A >::RootishArrayStack( const RootishArrayStack & o )
-    : f_blocks( detail::emptyCopy( o.f_blocks ) )
+    : RootishArrayStack( detail::copyAlloc( o.get_allocator() ) )
 {
  for( const T & x : o )
   emplace_back( x );
@@ -36,7 +37,7 @@ RootishArrayStack< T , A >::RootishArrayStack( const RootishArrayStack & o )
 template< class T , class A >
 RootishArrayStack< T , A >::RootishArrayStack( const RootishArrayStack & o ,
 					      const A & alloc )
-    : f_blocks( alloc )
+    : RootishArrayStack( alloc )
 {
  for( const T & x : o )
   emplace_back( x );
@@ -53,7 +54,7 @@ RootishArrayStack< T ,
 template< class T , class A >
 RootishArrayStack< T , A >::RootishArrayStack( RootishArrayStack && o ,
 					      const A & alloc )
-    : f_blocks( alloc )
+    : RootishArrayStack( alloc )
 {
  if( f_blocks.get_allocator() == o.f_blocks.get_allocator() )
   swap( o );
