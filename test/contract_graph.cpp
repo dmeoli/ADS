@@ -32,29 +32,36 @@
 #include "ADS/graph/AllPairsShortestPaths.h"
 #include "ADS/graph/ArrayGraph.h"
 #include "ADS/graph/Assignment.h"
+#include "ADS/graph/BlossomMatching.h"
 #include "ADS/graph/EulerianCycle.h"
 #include "ADS/graph/FlowApplications.h"
 #include "ADS/graph/Grid.h"
+#include "ADS/graph/IncidenceGraph.h"
 #include "ADS/graph/ListGraph.h"
 #include "ADS/graph/Matching.h"
 #include "ADS/graph/MatrixGraph.h"
 #include "ADS/graph/MaxFlow.h"
 #include "ADS/graph/MinimumSpanningTree.h"
 #include "ADS/graph/Observable.h"
+#include "ADS/graph/PackedGraph.h"
 #include "ADS/graph/Paths.h"
+#include "ADS/graph/PerfectMatching.h"
 #include "ADS/graph/PointerGraph.h"
 #include "ADS/graph/Properties.h"
 #include "ADS/graph/Reoptimization.h"
 #include "ADS/graph/ShortestPaths.h"
 #include "ADS/graph/StaticGraph.h"
 #include "ADS/graph/Visit.h"
+#include "ADS/tree/BinaryTree.h"
 
 #include <algorithm>
 #include <limits>
 #include <map>
 #include <numeric>
 #include <random>
+#include <ranges>
 #include <set>
+#include <stdexcept>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -190,6 +197,17 @@ ADS_TEST( "array-graph" )
    }
   CHECK_THROWS( ( void )a.adj( 30 ) , contract_violation );
   }
+ // the copies of the graphs with no weights, which have no forEachEdge()
+ PackedGraph<> p( 4 , false );
+ p.insertEdge( 0 , 1 );
+ p.insertEdge( 1 , 3 );
+ IncidenceGraph q( 3 );
+ q.insertEdge( 0 , 2 );
+ const ArrayGraph<> ap( p ) , aq( q );
+ CHECK( ( ap.n() == 4 ) && ( ap.m() == 2 ) && ! ap.directed() &&
+	ap.weight( 3 , 1 ).has_value() );
+ CHECK( ( aq.n() == 3 ) && ( aq.m() == q.m() ) &&
+	( aq.directed() == q.directed() ) && aq.weight( 0 , 2 ).has_value() );
  }
 
 // the visits: from a node, dfs() from one not visited with a vector large
@@ -1029,6 +1047,213 @@ ADS_TEST( "assignment-signed" )
  A.setCost( 0 , 1 , 0 );
  A.setCost( 1 , 0 , 0 );
  CHECK( A.total() == 0 && A.column( 0 ) == 1 && A.column( 1 ) == 0 );
+ }
+
+// the routing of what setCapacity() leaves by phases of Dinic: random
+// networks whose capacities are cut and raised between the solves, the
+// value that of a fresh network, the flow conserved, and at most n + 1
+// visits in breadth per solve; a chain cut at its middle, whose excess
+// and deficit go back to the ends
+ADS_TEST( "max-flow-rebalance" )
+{
+ std::mt19937 g( 63 );
+ for( int t = 0 ; t < 30 ; ++t ) {
+  const int n = 4 + int( g() % 12 );
+  std::vector< std::tuple< int , int , long long > > A;
+  for( int k = 0 ; k < 4 * n ; ++k )
+   A.push_back( { int( g() % unsigned( n ) ) , int( g() % unsigned( n ) ) ,
+		  ( long long )( g() % 20 ) } );
+  FlowNetwork N( n );
+  std::vector< int > num;
+  for( auto [ u , v , c ] : A )
+   num.push_back( N.addEdge( u , v , c ) );
+  N.maxFlow( 0 , n - 1 );
+  for( int r = 0 ; r < 20 ; ++r ) {
+   const std::size_t k = g() % A.size();
+   std::get< 2 >( A[ k ] ) = ( long long )( g() % 20 );
+   N.setCapacity( num[ k ] , std::get< 2 >( A[ k ] ) );
+   const std::size_t before = N.rebalanceVisits();
+   N.maxFlow( 0 , n - 1 );
+   // k = 2 nodes listed, two routings of at most 4 k + n visits
+   CHECK( N.rebalanceVisits() - before <= 2 * std::size_t( n + 8 ) );
+   FlowNetwork M( n );
+   for( auto [ u , v , c ] : A )
+    M.addEdge( u , v , c );
+   const auto [ ok , in ] = flowOf( N , 0 , n - 1 );
+   CHECK( ok && ( in[ std::size_t( n - 1 ) ] == M.maxFlow( 0 , n - 1 ) ) );
+   }
+  }
+ const int n = 1000;  // the chain 0 -> ... -> n - 1 of capacity 10^6
+ FlowNetwork C( n );
+ std::vector< int > num;
+ for( int v = 0 ; v + 1 < n ; ++v )
+  num.push_back( C.addEdge( v , v + 1 , 1000000 ) );
+ CHECK( C.maxFlow( 0 , n - 1 ) == 1000000 );
+ C.setCapacity( num[ n / 2 ] , 1 );
+ C.maxFlow( 0 , n - 1 );
+ const auto [ ok , in ] = flowOf( C , 0 , n - 1 );
+ CHECK( ok && ( in[ std::size_t( n - 1 ) ] == 1 ) &&
+	( C.rebalanceVisits() <= 2 * std::size_t( n + 8 ) ) );
+ }
+
+// the overflows refused by the contracts: the bounds of
+// feasibleCirculation() whose difference or whose sum at a node leaves
+// long long; the weights of the matchings beyond the range of the duals;
+// the NaN weights of the spanning trees and of the shortest paths; the
+// outcome and the node out of range of the observers of the paths
+ADS_TEST( "graph-overflows" )
+{
+ constexpr long long MAX = std::numeric_limits< long long >::max() ,
+		     MIN = std::numeric_limits< long long >::min();
+ CHECK_THROWS( ( void )feasibleCirculation( 2 , { { 0 , 1 , MIN , MAX } } ) ,
+	       contract_violation );
+ CHECK_THROWS( ( void )feasibleCirculation(
+		 3 , { { 0 , 1 , MAX / 2 + 1 , MAX } ,
+		       { 2 , 1 , MAX / 2 + 1 , MAX } } ) ,
+	       contract_violation );
+ CHECK( feasibleCirculation( 2 , { { 0 , 1 , 0 , MAX } ,
+				   { 1 , 0 , 0 , MAX } } ) );
+ using WE = std::vector< std::tuple< int , int , long long > >;
+ using WI = std::vector< std::tuple< int , int , int > >;
+ CHECK_THROWS(
+   ( void )minCostPerfectMatching( 2 , WE{ { 0 , 1 , MAX / 4 } } ) ,
+   contract_violation );
+ constexpr int IMAX = std::numeric_limits< int >::max();
+ CHECK_THROWS(
+   ( void )minCostPerfectMatching( 2 , WI{ { 0 , 1 , IMAX / 2 } } ) ,
+   contract_violation );
+ CHECK( minCostPerfectMatching( 2 , WI{ { 0 , 1 , 1000 } } ).cost == 1000 );
+ CHECK_THROWS(
+   ( void )maxWeightMatchingGalil( 2 , WE{ { 0 , 1 , MAX / 2 } } ) ,
+   contract_violation );
+ CHECK( maxWeightMatchingGalil( 2 , WE{ { 0 , 1 , MAX / 8 } } ).first ==
+	MAX / 8 );
+ const double nan = std::numeric_limits< double >::quiet_NaN();
+ // a StaticGraph, since the invariant of ListGraph compares the weights
+ // of the two arcs of an edge, and refuses a NaN first
+ const StaticGraph< double > u( 3 , { { 0 , 1 , 1.0 } , { 1 , 2 , nan } } ,
+				false );
+ CHECK_THROWS( ( void )kruskal( u ) , contract_violation );
+ CHECK_THROWS( ( void )prim( u , 0 ) , contract_violation );
+ CHECK_THROWS( ( void )shortestPaths( u , 0 , Frontier::HEAP ) ,
+	       contract_violation );
+ using LG = ListGraph< long long >;
+ LG p( 3 );
+ p.insertEdge( 0 , 1 , 1 );
+ ShortestPathsObserver< LG > sp( p , 0 );
+ CHECK( sp.distance( 1 ) == 1 );
+ CHECK_THROWS( ( void )sp.distance( 3 ) , contract_violation );
+ CHECK_THROWS( ( void )sp.distance( -1 ) , contract_violation );
+ CHECK_THROWS( ( void )sp.count( 3 ) , contract_violation );
+ }
+
+// the capacities that a long long does not hold, refused by the observer
+// of the flows with std::invalid_argument at every level of the contracts:
+// a negative one, an unsigned one beyond LLONG_MAX, parallel arcs whose
+// total is beyond it; the query after the change that makes them right
+// computes from scratch
+ADS_TEST( "max-flow-observer-capacities" )
+{
+ using LG = ListGraph< long long >;
+ LG g( 2 );
+ g.insertEdge( 0 , 1 , -1 );
+ MaxFlowObserver< LG > mf( g , 0 , 1 );
+ CHECK_THROWS( ( void )mf.value() , std::invalid_argument );
+ using LU = ListGraph< unsigned long long >;
+ LU h( 2 );
+ h.insertEdge( 0 , 1 , std::numeric_limits< unsigned long long >::max() );
+ MaxFlowObserver< LU > mu( h , 0 , 1 );
+ CHECK_THROWS( ( void )mu.value() , std::invalid_argument );
+ LU k( 2 );
+ k.insertEdge( 0 , 1 , 5 );
+ MaxFlowObserver< LU > mk( k , 0 , 1 );
+ Observable< LU , MaxFlowObserver< LU > > ok( k , mk );
+ CHECK( mk.value() == 5 );
+ ok.setWeight( 0 , 1 , std::numeric_limits< unsigned long long >::max() );
+ CHECK_THROWS( ( void )mk.value() , std::invalid_argument );
+ ok.setWeight( 0 , 1 , 7 );
+ CHECK( mk.value() == 7 );
+ }
+
+// the visits that were quadratic on a star of 2 * 10^5 nodes: the
+// transpose of a star into 0, a star out of 0, and the components of the
+// star; the check of a tree of the shortest paths on the star out of 0,
+// right and wrong
+ADS_TEST( "graph-stars" )
+{
+ // 2 10^5 below the level 3, whose audits of the visits and of the lists
+ // take minutes on it (the CI runs the levels 0 and 1 too)
+ const int n = ADS::test::kAllContracts
+		 ? 20000 : ADS::test::scaled( 200000 , 2000 );
+ std::vector< std::tuple< int , int , int > > In , Out;
+ for( int v = 1 ; v < n ; ++v ) {
+  In.emplace_back( v , 0 , v % 7 + 1 );
+  Out.emplace_back( 0 , v , v % 7 + 1 );
+  }
+ const StaticGraph< int > si( n , In , true ) , so( n , Out , true );
+ const ListGraph<> t = transpose( si );
+ std::vector< int > hit( std::size_t( n ) , 0 );
+ t.forEachAdj( 0 , [ & ]( int v ) { ++hit[ std::size_t( v ) ]; } );
+ bool in = ( t.n() == n ) && ( t.m() == n - 1 ) && ( hit[ 0 ] == 0 );
+ for( int v = 1 ; v < n ; ++v )  // the lists of the leaves are empty
+  in = in && ( hit[ std::size_t( v ) ] == 1 ) && ! t.hasEdge( v , 0 );
+ CHECK( in );
+ CHECK( ! unilaterallyConnected( si ) && ! unilaterallyConnected( so ) );
+ auto R = shortestPaths( so , 0 , Frontier::HEAP );
+ CHECK( isShortestPathTree( so , 0 , R ) );
+ R.d[ std::size_t( n / 2 ) ] += 1;
+ CHECK( ! isShortestPathTree( so , 0 , R ) );
+ }
+
+// the visits made iterative, on long chains: the diameter of a binary tree
+// that is a path, the simple cycles of a cycle; and on small graphs
+// against their answers: the depth-first visit of a pointer graph
+ADS_TEST( "graph-deep-chains" )
+{
+ // 10^6 below the level 3, where the audit of each insertion climbs to
+ // the root, in Theta( n ) (the CI runs the levels 0 and 1 too)
+ const int n = ADS::test::kAllContracts
+		 ? 20000 : ADS::test::scaled( 1000000 , 2000 );
+ auto * root = new BinaryTree< int >( 0 );
+ BinaryTree< int > * x = root;
+ for( int i = 1 ; i < n ; ++i ) {
+  auto * y = new BinaryTree< int >( i );
+  if( i % 2 )
+   x->insertLeft( y );
+  else
+   x->insertRight( y );
+  x = y;
+  }
+ CHECK( treeDiameter( root ) == std::pair( n - 1 , n - 1 ) );
+ delete root;
+ std::vector< std::tuple< int , int , int > > E;
+ for( int v = 0 ; v < n ; ++v )
+  E.emplace_back( v , ( v + 1 ) % n , 1 );
+ const StaticGraph< int > c( n , E );
+ long cycles = 0;
+ std::size_t length = 0;
+ simpleCycles( c , 0 , [ & ]( const auto & C ) {
+  ++cycles;
+  length = std::size_t( std::ranges::distance( C ) );
+  } );
+ // the n nodes, s again at the end or not
+ CHECK( ( cycles == 1 ) && ( length >= std::size_t( n ) ) &&
+	( length <= std::size_t( n + 1 ) ) );
+ PointerGraph< int > G;
+ std::vector< PointerGraph< int >::Node * > V;
+ const int m = 300;
+ for( int i = 0 ; i < m ; ++i )
+  V.push_back( G.insertNode( i ) );
+ for( int i = 0 ; i + 1 < m ; ++i )
+  G.insertEdge( V[ i ] , V[ i + 1 ] );
+ G.insertEdge( V[ 0 ] , V[ m - 1 ] );  // visited last from 0
+ std::vector< int > order;
+ G.dfs( V[ 0 ] , [ & ]( PointerGraph< int >::Node * u ) {
+  order.push_back( u->label );
+  } );
+ std::vector< int > chain( m );
+ std::iota( chain.begin() , chain.end() , 0 );
+ CHECK( order == chain );
  }
 
 }  // end( namespace )

@@ -219,7 +219,11 @@ concept FrontierQueue =
 /// a node is then the one of its distance, which comes out first, and the
 /// others, which come out after it, are skipped. The queue is reached only
 /// by the customization points of `PriorityQueue.h`, so that a queue of
-/// another library needs no wrapper
+/// another library needs no wrapper. A frontier over a lazy queue that is
+/// reused after a search ended early may find the stale copies of that
+/// search in it, which `empty()` skips: the results stay right, while the
+/// counts of the extractions, and the bound of Lemma 14.31 on them, then
+/// include those copies; a queue emptied before the reuse avoids it
 template< FrontierQueue Q >
 class PriorityFrontier
 {
@@ -462,7 +466,7 @@ class DequeFrontier
 ///     \text{structure of kind } \mathit{how} )
 /// \end{array}}
 /// \f]
-/// \pre \f$ r \f$ is a node
+/// \pre \f$ r \f$ is a node, no weight is a NaN (audit)
 /// \post the conditions of Bellman, unless a negative cycle was found
 ///       (audit)
 template< Graph G >
@@ -501,7 +505,7 @@ ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
 /// 11 & \quad \textbf{return}\ ( d , T )
 /// \end{array}}
 /// \f]
-/// \pre \f$ r \f$ is a node, \f$ S \f$ is empty
+/// \pre \f$ r \f$ is a node, \f$ S \f$ is empty, no weight is a NaN (audit)
 /// \post the conditions of Bellman, unless a negative cycle was found
 ///       (audit)
 template< Graph G , class S >
@@ -640,7 +644,9 @@ ShortestPathTree< typename G::Weight > dagShortestPaths( const G & g , int r );
 /// whether \f$ R \f$ is a tree of shortest paths from \f$ r \f$: d[ r ] = 0,
 /// the unreachable nodes at `infinity()` with no parent, d[ v ] = d[ T[ v ] ]
 /// + w( T[ v ] , v ) on the others, and d[ u ] + w( u , v ) >= d[ v ] on each
-/// edge from a reached node (Theorem 11.1), \f$ O( n + m ) \f$ on lists
+/// edge from a reached node (Theorem 11.1), \f$ O( n + m ) \f$ on lists,
+/// by one pass over the arcs that also marks each node whose arc from its
+/// parent is tight
 ///
 /// In pseudocode (the conditions of Bellman, Theorem 11.1):
 /// \f[

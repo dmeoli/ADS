@@ -530,7 +530,9 @@ std::vector< int > topsort( const G & g );
 template< Graph G >
 std::vector< int > topsortKahn( const G & g );
 
-/// the transposed graph, with the edges reversed
+/// the transposed graph, with the edges reversed, in
+/// \f$ O( \mathit{bound} + m ) \f$ time (the copies of a parallel arc
+/// become one edge, as a `ListGraph` holds them)
 ///
 /// In pseudocode (section 9.5):
 /// \f[

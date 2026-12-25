@@ -8,7 +8,10 @@
  * the oriented one with both ( u , v ) and ( v , u ) (section 9.2), and so
  * adj( u ) gives v for each edge [ u , v ]. The edges may have a weight of
  * type W and the nodes a label of type T, both std::monostate if absent;
- * there are no loops ( u , u ), so \f$ 0 \leq m \leq n ( n - 1 ) \f$.
+ * there are no loops ( u , u ), so \f$ 0 \leq m \leq n ( n - 1 ) \f$ on
+ * the graphs with no parallel arcs (`ArrayGraph`, `StaticGraph` and
+ * `GraphBuilder` keep the parallel arcs they are given, and there m has
+ * no bound in n).
  *
  * The nodes of a graph are the integers in [ 0 , `bound()` ): `insertNode()`
  * gives the next one and `deleteNode()` leaves its name unused, so that the
@@ -358,6 +361,31 @@ class Rows
  std::vector< int > f_head;         ///< the heads of the copy
 
  };  // end( class Rows )
+
+/// whether the weight \f$ w \f$ is ordered, i.e., not a NaN, which breaks
+/// the strict weak order of \f$ < \f$ that the algorithms of minimum
+/// spanning trees and of shortest paths compare by (true for a type with no
+/// equality)
+template< class W >
+[[nodiscard]] bool ordered( const W & w )
+{
+ if constexpr( std::equality_comparable< W > )
+  return( w == w );
+ else
+  return( true );
+ }
+
+/// whether no weight of \f$ g \f$ is a NaN, in \f$ O( n + m ) \f$ time
+template< Graph G >
+[[nodiscard]] bool orderedWeights( const G & g )
+{
+ bool ok = true;
+ for( const int u : g.V() )
+  g.forEachEdge( u , [ & ]( int , const typename G::Weight & w ) {
+   ok = ok && ordered( w );
+   } );
+ return( ok );
+ }
 
 }  // end( namespace detail )
 

@@ -36,6 +36,10 @@ void ArrayGraph< W , Policy >::build(
 {
  const bool directed = f_directed;
  ADS_PRE( n >= 0 );
+ // the arcs, two for an unoriented edge, counted and placed by int
+ if( E.size() > std::size_t( std::numeric_limits< int >::max() - 1 ) /
+		  ( directed ? 1 : 2 ) )
+  throw( std::length_error( "ArrayGraph: INT_MAX arcs or more" ) );
  f_off.assign( n + 1 , 0 );
  for( const auto & [ u , v , w ] : E ) {
   ADS_PRE( ( u >= 0 ) && ( u < n ) && ( v >= 0 ) && ( v < n ) && ( u != v ) );
@@ -162,10 +166,17 @@ ArrayGraph< W , Policy >::edges( const G & g )
 {
  std::vector< std::tuple< int , int , W > > E;
  for( int u : g.V() )
-  g.forEachEdge( u , [ & ]( int v , const auto & w ) {
-   if( g.directed() || ( u < v ) )
-    E.emplace_back( u , v , W( w ) );
-   } );
+  if constexpr( requires {
+		  g.forEachEdge( u , []( int , const auto & ) { } ); } )
+   g.forEachEdge( u , [ & ]( int v , const auto & w ) {
+    if( g.directed() || ( u < v ) )
+     E.emplace_back( u , v , W( w ) );
+    } );
+  else  // a graph with no weights, as PackedGraph and IncidenceGraph
+   g.forEachAdj( u , [ & ]( int v ) {
+    if( g.directed() || ( u < v ) )
+     E.emplace_back( u , v , W() );
+    } );
  return( E );
  }
 

@@ -31,8 +31,16 @@
  * `RatioPolicy`, i.e., when its net events exceed \f$ \rho \max( m , 1 )
  * \f$, \f$ \rho \f$ of `setRecomputeRatio()`, \f$ 1 / 4 \f$ by default]
  * the solution is computed from scratch, else each event is tested against
- * the certificate in \f$ O( 1 ) \f$ (in \f$ O( \log n ) \f$ amortized
- * for the forest, by its link-cut tree), and by Lemma 13 of
+ * the certificate in \f$ O( 1 ) \f$ expected, the arcs being found in hash
+ * tables (in \f$ O( \log n ) \f$ amortized for the forest, by its
+ * link-cut tree), besides the upkeep of the lists of the observers: the
+ * list of the arcs into \f$ v \f$ of the shortest paths, \f$ O(
+ * \mathrm{indeg}( v ) ) \f$ for a change of an arc into \f$ v \f$ once it is
+ * kept, and the incidences of the forest, \f$ O( \deg u + \deg v ) \f$
+ * for a change or a deletion of the edge \f$ [ u , v ] \f$ and
+ * \f$ O( \deg_F u + \deg_F v ) \f$ for one of the forest; a graph with
+ * no `m()` costs \f$ O( n + m ) \f$ more per query, to count its edges
+ * for the policy. By Lemma 13 of
  * \ref theory_graph_dynamic the events all harmless prove the solution
  * still optimal. The statistics given to the policy at a query hold the
  * effects of the events queued, and
@@ -139,10 +147,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <algorithm>
+#include <limits>
 #include <optional>
 #include <unordered_map>
 #include <set>
 #include <span>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -316,7 +326,9 @@ class EventQueue
  [[nodiscard]] int cause( void ) const { return( f_cause ); }
 
  /// the solves of each outcome so far
+ /// \pre \f$ \mathit{outcome} \in \{ 0 , 1 , 2 \} \f$
  [[nodiscard]] long long count( int outcome ) const {
+  ADS_PRE( ( outcome >= 0 ) && ( outcome < 3 ) );
   return( f_count[ outcome ] );
   }
 
@@ -493,16 +505,19 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// \f]
  void solve( void );
 
- /// the tree, up to date; its order is that of the last computation from
- /// scratch
+ /// the tree, up to date; its order is that of extraction of the last
+ /// computation from scratch, and empty after a repair, which extracts
+ /// only the nodes whose distance changes
  [[nodiscard]] const ShortestPathTree< Weight > & tree( void ) {
   solve();
   return( f_R );
   }
 
  /// the distance of \f$ v \f$, `infinity()` if not reachable
+ /// \pre \f$ 0 \le v < \f$ the bound of the names of the graph
  [[nodiscard]] Weight distance( int v ) {
   solve();
+  ADS_PRE( ( v >= 0 ) && ( v < int( f_R.d.size() ) ) );
   return( f_R.d[ v ] );
   }
 
@@ -569,7 +584,8 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// the 4-ary heap of the pairs \f$ ( d , u ) \f$ of a repair, with its
  /// stale pairs, kept from one repair to the next with its room
  DaryHeap< std::pair< Weight , int > > f_heap;
- std::vector< char > f_inA;  ///< the nodes whose distance is lost
+ std::vector< char > f_inA;  ///< the nodes whose distance is lost, then
+			     ///< the seeds, cleared after each use
  bool f_inOk = false;        ///< whether `f_in` is up to date
  /// the arcs \f$ ( u , x ) \f$ that enter each node \f$ x \f$ with their
  /// weights, kept for an oriented graph from the first increase on
@@ -932,7 +948,10 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
 
  /// the flow from \f$ s \f$ to \f$ t \f$ in \f$ g \f$, computed at the
  /// first query; the repairs from the flow there is by `how`, the solves
- /// from scratch by `cold`
+ /// from scratch by `cold`; a query throws `std::invalid_argument` on a
+ /// capacity below 0 or beyond `LLONG_MAX` (an unsigned weight that a
+ /// `long long` does not hold), or on parallel arcs whose total is beyond
+ /// it, and the next query computes from scratch
  /// \pre \f$ s \f$ and \f$ t \f$ are distinct nodes of \f$ g \f$
  MaxFlowObserver( const G & g , int s , int t , Augment how = Augment::DINIC ,
 		  Augment cold = Augment::PUSH_RELABEL );
@@ -962,7 +981,7 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  /// \end{array}}
  /// \f]
  /// With more events than the policy repairs, the network is kept: the
- /// capacities of \f$ P \f$ set by the numbers of their arcs, the flow
+ /// capacities of \f$ P \f$ moved by the numbers of their arcs, the flow
  /// set to zero, and a solve from scratch by `cold` on it, in
  /// \f$ O( k + n + m ) \f$ besides the solve, instead of a network and
  /// a table of its arcs built again from \f$ g \f$, which happens only at
@@ -999,6 +1018,27 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
 
  /// the network built from \f$ g \f$, and the flow from scratch on it
  void scratch( void );
+
+ /// the capacity \f$ w \f$ as a `long long`
+ /// \throw std::invalid_argument if \f$ w < 0 \f$ or \f$ w \f$ is beyond
+ ///        `LLONG_MAX`
+ static long long capacity( const Weight & w ) {
+  if( std::cmp_less( w , 0 ) )
+   throw( std::invalid_argument( "MaxFlowObserver: a negative capacity" ) );
+  if( std::cmp_greater( w , std::numeric_limits< long long >::max() ) )
+   throw( std::invalid_argument(
+     "MaxFlowObserver: a capacity beyond LLONG_MAX" ) );
+  return( static_cast< long long >( w ) );
+  }
+
+ /// the capacity \f$ a + b \f$ of parallel arcs, \f$ a , b \ge 0 \f$
+ /// \throw std::invalid_argument if it is beyond `LLONG_MAX`
+ static long long total( long long a , long long b ) {
+  if( a > std::numeric_limits< long long >::max() - b )
+   throw( std::invalid_argument(
+     "MaxFlowObserver: parallel capacities beyond LLONG_MAX" ) );
+  return( a + b );
+  }
 
  /// the capacity of the cut `f_S` in the graph
  [[nodiscard]] long long cutCapacity( void ) const;

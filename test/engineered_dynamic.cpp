@@ -47,6 +47,7 @@
 #include <limits>
 #include <random>
 #include <span>
+#include <stdexcept>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -997,7 +998,7 @@ ADS_TEST( "reopt-max-flow" )
  ( void )S;
  og.insertEdge( 0 , 1 ,
 		-1 );                             // a negative capacity, seen
- CHECK_THROWS( mf.solve() , contract_violation );  // at the query
+ CHECK_THROWS( mf.solve() , std::invalid_argument );  // at the query
  // a graph with no path from s to t
  {
   LG h( 2 );

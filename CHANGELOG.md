@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `FlowNetwork::rebalanceVisits()`, the visits in breadth made by the
+  routings of what `setCapacity()` leaves, which section 14.10.3 of the
+  manual describes and `contract_graph.max-flow-rebalance` checks
+
 - the completeness and the order of the events of the event layer: (i) an
   observer that declares `static constexpr bool view = true` (the concept
   `mod::view`) hears each kind of event of its structure that it has no
@@ -42,7 +46,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of a `Pending` of events of items alone, which the runs of the batches
   follow, so that a kind that commutes with every event of items costs no
   test there
-
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX
@@ -1215,8 +1218,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `clearMissed()`, and `slotCapacity()`, the slots of the dynamic
   observers; section 1.13 of the manual describes them, the tests
   `engineered_modification.mod-faults` and `mod-slot-reuse` check them
+
 ### Changed
 
+- `FlowNetwork` routes the excesses and the deficits that `setCapacity()`
+  leaves by shortest paths, one visit each, up to 4 k for the k ends of the
+  arcs changed, and then by phases of Dinic, one visit in breadth from all
+  of them per phase, stopped at the level of the first end, and a blocking
+  flow, at most 4 k + n visits and O(k m + n^2 m) time per routing, instead
+  of a visit per path with no bound. Section 14.10.3 of the manual says so
+- `MaxFlowObserver` refuses by `std::invalid_argument`, at every level of
+  the contracts, a capacity below 0 or beyond `LLONG_MAX` (an unsigned
+  weight), or parallel arcs whose total is beyond it, which were cast or
+  summed in silence, and the next query computes from scratch;
+  `contract_graph.max-flow-observer-capacities` checks it
+- `unilaterallyConnected()` counts the arcs of the condensation with
+  their multiplicity, in O(n + m) instead of a `std::set`, and
+  `transpose()` takes O(bound + m) where a star took quadratic time;
+  `isShortestPathTree()` checks a tree in one pass, also O(n + m) on a
+  star. `contract_graph.graph-stars` checks them
+- `maxWeightMatching()` goes to Blossom V only when 16 n times the largest
+  weight fits a `long long` and max(4, 2 n) times it fits the type of the
+  weights, the ranges of the duals of Blossom V on the graph doubled,
+  where it checked 8 n times against `long long` alone
 - `Assignment< W >` requires a signed type of the costs, integral or
   floating (`std::is_signed_v< W >`): on an unsigned W the potentials of the
   columns wrapped below zero and the warm repair, which frees a row only for
@@ -1966,6 +1990,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Table 22.2 of the manual, the theory page and the README say so
 
 ### Fixed
+
+- the overflows and the NaN that gave a wrong answer instead of a violated
+  contract: `feasibleCirculation()` on bounds whose difference or whose
+  sum at a node leaves `long long`; `minCostPerfectMatching()` and
+  `maxWeightMatchingGalil()` on weights beyond the range of their duals;
+  `FlowNetwork::addEdge()` past 2^30 - 1 edges; `kruskal()`, `prim()` and
+  the prototype of the shortest paths on a NaN weight, by an audit;
+  `ShortestPathsObserver::count()` and `distance()` out of range;
+  `ArrayGraph` throws `std::length_error` on more arcs than an `int`
+  numbers. `contract_graph.graph-overflows` checks them
+- the recursions as deep as a path made iterative: the simple cycles of
+  Johnson (`simpleCycles()`), the depth-first visit of `PointerGraph` and
+  `treeDiameter()` of a binary tree, which overflowed the stack on a chain
+  of 10^6 nodes (`contract_graph.graph-deep-chains`)
+- `MatrixGraph::insertNode()` leaves the graph as it was if it throws;
+  `ArrayGraph` copies a graph with no weights, as `PackedGraph` and
+  `IncidenceGraph`, which did not compile (`contract_graph.array-graph`); the
+  observer of the shortest paths repairs each seed once and tells
+  `SCRATCH_BY_ABORT`, not `SCRATCH_BY_EVENT`, when a repair stops at a
+  cycle that the solve from scratch finds not negative
+- the claims of the headers and of the manual: the bound of Dinic with
+  unit capacities, the moves of the matchings (`PerfectMatching.h`,
+  `BlossomMatching.h`), the costs of the graph observers and of
+  `ListGraph`, and the lemma of the labels of push-relabel (plain
+  Goldberg-Tarjan)
 
 - `floydWarshall()` starts from the lightest of parallel edges, which a
   `StaticGraph` allows, instead of the last one read ({(0,1,1), (0,1,5)}

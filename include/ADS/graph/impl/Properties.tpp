@@ -21,8 +21,8 @@ namespace ADS
 namespace detail
 {
 
-/// the nodes in the order of a visit in breadth from r, the distances
-/// (INF if not reached) and the node farthest from r, the first met
+/// the distances from r of a visit in breadth (INF if not reached) and a
+/// node farthest from r, the last met
 template< Graph G >
 std::pair< std::vector< int > , int > farthest( const G & g , int r )
 {
@@ -87,13 +87,32 @@ int treeDiameter( const G & g )
 template< class T >
 std::pair< int , int > treeDiameter( const BinaryTree< T > * t )
 {
- if( ! t )
-  return( std::pair( -1 , 0 ) );
- const auto [ hl , dl ] = treeDiameter( t->left() );
- const auto [ hr , dr ] = treeDiameter( t->right() );
- return(
-   std::pair( std::max( hl , hr ) + 1 ,
-	      std::max( { dl , dr , hl + hr + 2 } ) ) );
+ // the recursion in postorder on stacks of its own, the height being
+ // as large as n: each node pushed twice, the second time once the
+ // heights and the diameters of its children are on the stack of the
+ // results, an empty child giving ( -1 , 0 )
+ std::vector< std::pair< const BinaryTree< T > * , bool > > S = {
+   { t , false } };
+ std::vector< std::pair< int , int > > R;
+ while( ! S.empty() ) {
+  const auto [ x , done ] = S.back();
+  S.pop_back();
+  if( ! x )
+   R.emplace_back( -1 , 0 );
+  else if( done ) {
+   const auto [ hr , dr ] = R.back();
+   R.pop_back();
+   const auto [ hl , dl ] = R.back();
+   R.back() = std::pair( std::max( hl , hr ) + 1 ,
+			 std::max( { dl , dr , hl + hr + 2 } ) );
+   }
+  else {
+   S.emplace_back( x , true );
+   S.emplace_back( x->right() , false );
+   S.emplace_back( x->left() , false );
+   }
+  }
+ return( R.back() );
  }
 
 template< Graph G >

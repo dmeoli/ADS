@@ -42,6 +42,7 @@ shortestPaths( const G & g , int r , S & frontier , K & counts )
 {
  constexpr bool fifo = requires { requires S::fifo; };
  ADS_PRE( g.hasNode( r ) && frontier.empty() );
+ ADS_AUDIT( detail::orderedWeights( g ) );  // no NaN
  using D = typename G::Weight;
  const D INF = infinity< D >();
  const int n = g.bound();
@@ -229,29 +230,28 @@ bool isShortestPathTree( const G & g , int r ,
      ( int( R.T.size() ) != g.bound() ) || ( R.d[ r ] != D( 0 ) ) ||
      ( R.T[ r ] != NIL ) )
   return( false );
+ // one pass over the arcs: no arc violates the condition, and each node
+ // v reached but r has an arc ( T[ v ] , v ) that is tight, which marks it
+ std::vector< char > tight( std::size_t( g.bound() ) , 0 );
  bool ok = true;
- for( int v : g.V() ) {
-  if( v == r )
-   continue;
-  if( R.d[ v ] == INF ) {
-   ok = ok && ( R.T[ v ] == NIL );
-   continue;
-   }
-  const int u = R.T[ v ];
-  if( ! g.hasNode( u ) || ( R.d[ u ] == INF ) )
-   return( false );
-  bool found = false;  // d[ v ] = d[ u ] + w( u , v )
-  g.forEachEdge( u , [ & ]( int x , const D & w ) {
-   if( ( x == v ) && ( R.d[ u ] + w == R.d[ v ] ) )
-    found = true;
-   } );
-  ok = ok && found;
-  }
- for( int u : g.V() )  // no edge violates the condition
+ for( int u : g.V() )
   if( R.d[ u ] != INF )
    g.forEachEdge( u , [ & ]( int v , const D & w ) {
     ok = ok && ! ( R.d[ u ] + w < R.d[ v ] );
+    if( ( R.T[ v ] == u ) && ( R.d[ u ] + w == R.d[ v ] ) )
+     tight[ v ] = 1;
     } );
+ for( int v : g.V() ) {
+  if( v == r )
+   continue;
+  if( R.d[ v ] == INF )
+   ok = ok && ( R.T[ v ] == NIL );
+  else {
+   const int u = R.T[ v ];
+   ok = ok && ( u >= 0 ) && ( u < g.bound() ) && g.hasNode( u ) &&
+	( R.d[ u ] != INF ) && tight[ v ];
+   }
+  }
  return( ok );
  }
 

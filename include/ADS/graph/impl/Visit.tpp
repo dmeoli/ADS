@@ -426,11 +426,7 @@ template< Graph G >
 ListGraph<> transpose( const G & g )
 {
  ListGraph<> t( g.bound() , g.directed() );
- for( int u = 0 ; u < g.bound() ; ++u )
-  if( ! g.hasNode( u ) )
-   t.deleteNode( u );
- for( int u : g.V() )
-  g.forEachAdj( u , [ & ]( int v ) { t.insertEdge( v , u ); } );
+ t.reverseOf( g );
  ADS_AUDIT( detail::reversed( g , t ) );
  return( t );
  }
@@ -501,12 +497,17 @@ bool unilaterallyConnected( const G & g )
  int k = 0;
  for( int u : g.V() )
   k = std::max( k , C[ u ] );
- std::vector< std::set< int > > E( k + 1 );  // the graph of components
+ // the graph of the components, an arc for each arc between two of them
+ // (the copies counted as many times in the degrees, which leaves the
+ // order of Kahn as it is), in O( n + m )
+ std::vector< std::vector< int > > E( k + 1 );
  std::vector< int > in( k + 1 , 0 );
  for( int u : g.V() )
   g.forEachAdj( u , [ & ]( int v ) {
-   if( ( C[ u ] != C[ v ] ) && E[ C[ u ] ].insert( C[ v ] ).second )
+   if( C[ u ] != C[ v ] ) {
+    E[ C[ u ] ].push_back( C[ v ] );
     ++in[ C[ v ] ];
+    }
    } );
  std::vector< int > S;  // the sources
  for( int c = 1 ; c <= k ; ++c )

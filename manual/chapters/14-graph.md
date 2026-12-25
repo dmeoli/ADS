@@ -1538,7 +1538,12 @@ Kosaraju ([Sharir 1981](Z-bibliography.md#ref-sharir1981); [Montresor 2025,
 by decreasing finish time; then the visits of `cc()` on the transposed graph
 start from them in that order ([Algorithm 14.10](14-graph.md#alg-14-10)),
 where `transpose( g )` builds that graph as a `ListGraph` with each edge
-reversed.
+reversed, in $O( \mathit{bound} + m )$ (since 0.2.0): the names that are
+not nodes are dropped at once, and each arc $( u , v )$, taken by
+increasing $u$, is appended to the list of $v$, whose last entry tells a
+parallel arc apart, instead of an insertion that scans the list and a
+deletion of each name that scans them all, which cost $\Theta( \sum_v
+\mathrm{indeg}( v )^2 )$ on a star into a node.
 
 <span id="alg-14-10"></span>**Algorithm 14.10.** The transposed graph and
 the strongly connected components (Kosaraju's algorithm).
@@ -1587,7 +1592,7 @@ having two sources at once.
 <span id="lem-14-13"></span>**Lemma 14.13.** *An oriented graph $G$ is
 unilaterally connected if and only if the graph $H$ of its strongly connected
 components has a unique topological order; hence `unilaterallyConnected( g )`
-is correct, and it takes $O( n + m \log n )$ time.*
+is correct, and it takes $O( n + m )$ time.*
 
 *Proof.* Two nodes of one component reach each other, and a node of $C$
 reaches a node of $C'$ if and only if $C$ reaches $C'$ in $H$. If $H$ has a
@@ -1603,10 +1608,12 @@ edge $( x , b )$ of the path would come from a component taken before
 path each component would be taken, $a$ included, which is false; by
 symmetry neither reaches the other, and $G$ is not unilaterally connected.
 The components cost $\Theta( n + m )$ ([Lemma 14.12](14-graph.md#lem-14-12)).
-The function keeps the edges of $H$ out of each component in an ordered
-set, to drop the repeated ones, i.e., $O( \log n )$ per edge of $G$, and
-the algorithm of Kahn then costs $O( n + m )$ on the at most $m$ edges of
-$H$. $\square$
+The function keeps an edge of $H$ for each edge of $G$ between two
+components, the repeated ones included (since 0.2.0; before, an ordered set
+dropped them in $O( \log n )$ per edge): each copy counts once more in the
+degree that it lowers once more, which leaves the sources of each step as
+they are, and the algorithm of Kahn costs $O( n + m )$ on these at most $m$
+edges. $\square$
 
 One visit in depth suffices, if the components are recognized as the visit
 finishes them ([Tarjan 1972](Z-bibliography.md#ref-tarjan1972); beyond the
@@ -3376,8 +3383,9 @@ either pushes it on an edge with $c_f( u , v ) > 0$ and $d( v ) = d( u ) -
 residual edges, which keeps the labels valid ([Algorithm
 14.16](14-graph.md#alg-14-16)).
 
-<span id="lem-14-40"></span>**Lemma 14.40.** *A label never decreases and
-stays below $2 n$; hence there are $O( n^2 )$ relabelings and $O( n m )$
+<span id="lem-14-40"></span>**Lemma 14.40.** *In the algorithm of
+Goldberg and Tarjan, without the heuristics below, a label never decreases
+and stays below $2 n$; hence there are $O( n^2 )$ relabelings and $O( n m )$
 pushes that saturate their edge, and taking the node of the highest label
 bounds the other pushes by $O( n^2 \sqrt{m} )$. When no node with an excess
 has a label below $n$, the preflow is maximum.*
@@ -3414,7 +3422,12 @@ an excess, we run the algorithm in two phases (the first finds the minimum cut,
 the second returns the excesses left to $s$), and a node that pushes finds its
 new label in the same scan of its edges, reading the edges before its current
 arc only when it is relabeled. Each global relabeling, which may lower a
-label, sets the current arcs back to the first edge.
+label (one stopped early puts an inactive node it did not reach at the
+last label plus 2), sets the current arcs back to the first edge. The
+labels stay valid, so that the preflow found is maximum as in [Lemma
+14.40](14-graph.md#lem-14-40), but its bounds, which rest on labels that
+never decrease, are not claimed for the heuristics; as Cherkassky and
+Goldberg observe, they are what makes the algorithm fast in practice.
 
 <span id="alg-14-16"></span>**Algorithm 14.16.** The push-relabel, the
 highest label first, with the global relabelings and the gaps (beyond the
@@ -3435,10 +3448,22 @@ All the ways of `maxFlow()` start from the flow there is. When a capacity
 falls below the flow of its edge $( u , v )$, `setCapacity( e , c )` cuts the
 flow to the new capacity, and leaves an excess at $u$ and a deficit at $v$ of
 the difference (the reparametrization of the dynamic cuts of [Kohli and Torr
-2007](Z-bibliography.md#ref-kohli2007)). The next `maxFlow()` first sends each
-excess along a residual path to $s$, to $t$ or to a deficit. Then it fills
-each deficit from $s$ or $t$, both of which give and take any amount
-(`rebalance()`, [Algorithm 14.17](14-graph.md#alg-14-17)).
+2007](Z-bibliography.md#ref-kohli2007)). The next `maxFlow()` first sends the
+excesses along residual paths to $s$, to $t$ or to the deficits. Then it fills
+the deficits from $s$ or $t$, both of which give and take any amount
+(`rebalance()`, [Algorithm 14.17](14-graph.md#alg-14-17)). Each of the two
+routings is a maximum flow from a source joined to the nodes to route, by
+arcs of capacity their excesses (or deficits), to a sink joined from the
+ends that take them (since 0.2.0). We find it first by shortest paths, a
+visit in breadth for each, stopped at the first end, up to $4 k$ of them for
+the $k$ nodes listed by the changes (the two ends of each arc changed), which
+on a few changes is all that is needed; then by the phases of Dinic, one visit
+in breadth from all the nodes still to route, stopped at the level of the
+first end that it meets, and a blocking flow on its levels. The level of
+the ends grows at each phase, so that there are fewer than $n$ phases, and
+a routing makes at most $4 k + n$ visits and costs $O( k m + n^2 m )$ time
+whatever the change, where a visit for each path, as before, had no bound
+on their number; `rebalanceVisits()` counts the visits.
 
 <span id="alg-14-17"></span>**Algorithm 14.17.** The routing of the
 excesses and of the deficits left by `setCapacity()` (beyond the book).
@@ -3467,34 +3492,38 @@ Here the two ways of increasing the flow differ. The augmenting paths of
 $t$, which explores the side of $s$ alone. Similarly, the push-relabel makes
 the same visit first when there is a flow, and stops too if $t$ is not
 reached. Otherwise, however, it labels the network by a visit from $t$ before
-it pushes the excesses, which it takes where `setCapacity()` left them. Both
-repair a change for less than a computation from scratch, and on a large
-network with few paths to find `DINIC` is usually, though perhaps not always,
-the cheaper; the observer of [§14.13](14-graph.md#sec-14-13) takes it unless
-instructed otherwise. The network counts the net flow into the sink and the
-residual capacity out of the source of the last `maxFlow()` (since 0.2.0):
-each path pushed, each change of a capacity, each edge added and each run of
-the push-relabel updates them in $O( 1 )$, so that `maxFlow()`, which gives
-the change of the value, and the push-relabel, which checks that its
-excesses fit a `long long`, read neither the star of $t$ nor that of $s$;
-with other terminals, or after `assignFlow()`, the sums are made once on the
-stars and kept from then on. The push-relabel keeps its work arrays in the
-network from a call to the next, and its visit of the side of $s$ marks the
-nodes by the number of the visit, so that a warm call that finds the flow
-maximum costs that side and not the $n$ nodes; likewise `DINIC` resets its
-levels and its cursors only on the nodes of its last visit of the levels. `clearFlow()` sets the flow
-of every edge to zero, as `assignFlow()` of the zero flow does with no
-vector to give. The network also keeps the ends of the flow there is (since
-0.2.0): a `maxFlow( s' , t' )` after a flow for other ends, or after
-`assignFlow()`, first takes the net flow into each node other than $s'$ and
-$t'$ as its excess (or, if negative, its deficit), in $O( n + m )$, and
-routes them by [Algorithm 14.17](14-graph.md#alg-14-17) before it
-augments, so that it starts from a flow from $s'$ to $t'$, and it returns
-the change of the net flow into $t'$ (before, it augmented a flow conserved
-at the old ends, and on $0 \to 1 \to 2$ of capacity 1 `maxFlow( 0 , 2 )`
-after `maxFlow( 0 , 1 )` returned 0). Finally, the other functions of the class are the
-obvious ones: `addNode()`, `n()`, `flow( e )` and `capacity( e )`. In all, we
-list the declarations of `MaxFlow.h`:
+it pushes the excesses, which it takes where `setCapacity()` left them. We
+remark that neither repair has a better bound than a computation from
+scratch: the routing above has the bound of Dinic, and the augmentations
+that follow that of their way. In practice a repair costs less when the
+changes leave few units to route and few paths to find, as on a large
+network with a few changes of capacity, and there `DINIC` is usually,
+though perhaps not always, the cheaper; the observer of
+[§14.13](14-graph.md#sec-14-13) takes it unless instructed otherwise. The
+network counts the net flow into the sink and the residual capacity out of the
+source of the last `maxFlow()` (since 0.2.0): each path pushed, each change of
+a capacity, each edge added and each run of the push-relabel updates them in
+$O( 1 )$, so that `maxFlow()`, which gives the change of the value, and the
+push-relabel, which checks that its excesses fit a `long long`, read neither
+the star of $t$ nor that of $s$; with other terminals, or after `assignFlow()`,
+the sums are made once on the stars and kept from then on. The push-relabel
+keeps its work arrays in the network from a call to the next, and its visit of
+the side of $s$ marks the nodes by the number of the visit, so that a warm call
+that finds the flow maximum costs that side and not the $n$ nodes; likewise
+`DINIC` resets its levels and its cursors only on the nodes of its last visit
+of the levels. `clearFlow()` sets the flow of every edge to zero, as
+`assignFlow()` of the zero flow does with no vector to give. The network also
+keeps the ends of the flow there is (since 0.2.0): a `maxFlow( s' , t' )` after
+a flow for other ends, or after `assignFlow()`, first takes the net flow into
+each node other than $s'$ and $t'$ as its excess (or, if negative, its
+deficit), in $O( n + m )$, and routes them by [Algorithm
+14.17](14-graph.md#alg-14-17) before it augments, so that it starts from a flow
+from $s'$ to $t'$, and it returns the change of the net flow into $t'$ (before,
+it augmented a flow conserved at the old ends, and on $0 \to 1 \to 2$ of
+capacity 1 `maxFlow( 0 , 2 )` after `maxFlow( 0 , 1 )` returned 0). Finally,
+the other functions of the class are the obvious ones: `addNode()`, `n()`,
+`flow( e )` and `capacity( e )`. In all, we list the declarations of
+`MaxFlow.h`:
 
 ```cpp
 // declarations of <ADS/graph/MaxFlow.h>
@@ -3557,7 +3586,10 @@ node with $\mathit{low} \le f( e ) \le \mathit{high}$.
 bounds first, which leaves each node an excess, positive or negative. Then a
 maximum flow from a new source to a new sink must balance all of them within
 the capacities $\mathit{high} - \mathit{low}$; the flows go to `*flows` when
-given.
+given. Its preconditions ask that $\mathit{high} - \mathit{low}$, the sums
+of the lower bounds at each node and the total of the excesses fit a
+`long long` (since 0.2.0), which a violated contract reports instead of an
+overflow.
 
 <span id="lem-14-42"></span>**Lemma 14.42.** *Let
 $b( v ) = \sum_{( u , v )} \mathit{low} - \sum_{( v , x )} \mathit{low}$,
@@ -3825,8 +3857,10 @@ which costs at most twice the cycle it shrinks and is paid by the merges
 of its nodes. At most $n / 2$ searches succeed, and each node is the root
 of at most one search that fails, which gives the bound. $\square$
 
-The bound is $O( n m )$ for any practical $n$, and within the $O( n^3 )$
-of the implementation of Gabow. [Gabow and Tarjan
+The bound is $O( n m )$ for any practical $n$, which is within the
+$O( n^3 )$ of the implementation of Gabow on sparse graphs, $m = O( n^2 /
+\alpha( m , n ) )$, and exceeds it by the factor $\alpha$ on the dense
+ones. [Gabow and Tarjan
 1985](Z-bibliography.md#ref-gabow1985) remove the factor $\alpha$ with a
 union-find for the trees of the search, and [Micali and Vazirani
 1980](Z-bibliography.md#ref-micali1980) reach $O( m \sqrt{n} )$ by
@@ -4097,18 +4131,19 @@ at the next query (`solve()`, or any read: `column( i )`, `row( j )`,
 `perfect()`, `total()`, `rowPotential( i )`, `columnPotential( j )`), as the
 observers of [§14.13](14-graph.md#sec-14-13) do. A change of a single cost
 $c( i , j )$ off $M$ that leaves $\bar{c}( i , j ) \ge 0$ (a raise, or a fall
-that the potentials allow) requires no work beyond $O( 1 )$, and any other
-frees the row $i$. With $k$ rows and columns changed the repair costs
-$O( k n^2 )$ against the $O( n^3 )$ of a solution from scratch, which
-`solve()` chooses when $2 k > n$. `outcome()` records how the last query did
-it (0 from scratch, 1 by the augmentations of the rows freed, 2 with no work),
-and `count( o )` gives the queries of each outcome. Also, `augmentations()`
-gives the augmentations so far, while `cost( i , j )` and `n()` read the
-problem. In [Figure 14.14](14-graph.md#fig-14-14) we show the reduced costs
-before and after the change of a row. Other libraries of graphs solve the
-assignment from scratch (abLEMON by its minimum cost flows, SciPy by the
-algorithm of Crouse), and, as far as we know, none keeps the potentials for a
-warm start. The class is
+that the potentials allow) requires $O( 1 )$ work at the change and no
+augmentation, the next query only scanning the $n$ rows for a free one in
+$O( n )$, and any other frees the row $i$. With $k$ rows and columns changed
+the repair costs $O( k n^2 )$ against the $O( n^3 )$ of a solution from
+scratch, which `solve()` chooses when $2 k > n$. `outcome()` records how the
+last query did it (0 from scratch, 1 by the augmentations of the rows freed, 2
+with no work), and `count( o )` gives the queries of each outcome. Also,
+`augmentations()` gives the augmentations so far, while `cost( i , j )` and
+`n()` read the problem. In [Figure 14.14](14-graph.md#fig-14-14) we show the
+reduced costs before and after the change of a row. Other libraries of graphs
+solve the assignment from scratch (abLEMON by its minimum cost flows, SciPy by
+the algorithm of Crouse), and, as far as we know, none keeps the potentials for
+a warm start. The class is
 
 ```cpp
 // declarations of <ADS/graph/Assignment.h>
@@ -5140,7 +5175,10 @@ the flow is set to zero by `clearFlow()` and the maximum is computed from
 scratch on it, by `PUSH_RELABEL` unless the last argument of the
 constructor (`cold`) names another way, while the repairs stay by `how`.
 The network and the table of its arcs are built from the graph only at the
-first query and after `Rebuilt`.
+first query and after `Rebuilt`. A capacity below 0 or beyond `LLONG_MAX`
+(of an unsigned weight), or parallel arcs whose total is beyond it, make
+the query throw `std::invalid_argument` at every level of the contracts
+(since 0.2.0), and the next query computes from scratch.
 
 <span id="lem-14-64"></span>**Lemma 14.64.** *Let $f$ be a maximum flow
 and $S$ the side of a minimum cut with $\lvert f \rvert = c( S , V
@@ -5305,9 +5343,9 @@ change of the edge $( u , v )$, and the work of each outcome.
 
 | Observer | Harmless | Repairable | Fatal |
 |---|---|---|---|
-| `ShortestPathsObserver` | off $T$ with $d[ u ] + w' \ge d[ v ]$, $O( 1 )$ | an improving edge, the prototype from its tail; an edge of $T$ raised or deleted, (14.13) on its subtree and the prototype | a subtree of more than $n / 2$ nodes |
-| `SpanningForestObserver` | (14.14) still true, $O( \log n )$ | a swap on a cycle, $O( \log n )$; an edge of $F$ raised or deleted, the lightest edge out of the smaller part | more than $\rho m$ events |
-| `MaxFlowObserver` | $c' \ge f( u , v )$ off the cut, $O( 1 )$ | an edge of the cut raised, the maximum from $f$; $c' < f( u , v )$, the excess and the deficit routed first | more than $\rho m$ events |
+| `ShortestPathsObserver` | off $T$ with $d[ u ] + w' \ge d[ v ]$, $O( 1 )$, and $O( \mathrm{indeg}( v ) )$ for its list of the arcs into $v$ once kept | an improving edge, the prototype from its tail; an edge of $T$ raised or deleted, (14.13) on its subtree and the prototype | a subtree of more than $n / 2$ nodes |
+| `SpanningForestObserver` | (14.14) still true, $O( \log n )$ amortized, and $O( \deg u + \deg v )$ for the incidences | a swap on a cycle, $O( \log n )$; an edge of $F$ raised or deleted, the lightest edge out of the smaller part | more than $\rho m$ events |
+| `MaxFlowObserver` | $c' \ge f( u , v )$ off the cut, $O( 1 )$ expected | an edge of the cut raised, the maximum from $f$; $c' < f( u , v )$, the excess and the deficit routed first | more than $\rho m$ events |
 | `AssignmentObserver` | a cost off the assignment with reduced cost still $\ge 0$, $O( 1 )$ | a row or a column changed, one augmentation | more than $n / 2$ rows and columns changed |
 
 ### 14.13.3 A grid map that tells its changes {#sec-14-13-3}

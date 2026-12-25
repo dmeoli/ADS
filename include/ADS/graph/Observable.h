@@ -22,8 +22,11 @@
  *   whose direction is that of the weights (`ArcRaised` and `ArcLowered`
  *   are the changes with one direction, for a list that tells them apart).
  *
- * `deleteNode( u )` first sends the deletion of each edge of \f$ u \f$, so
- * that an observer never sees an edge whose end is gone, and in an
+ * `deleteNode( u )` sends the deletion of each edge of \f$ u \f$ before
+ * that of \f$ u \f$, so that an observer is never told of an edge whose end
+ * it was told gone; all of them go out after the node and its edges are
+ * removed from the graph, so that a graph read in `on()` no longer has
+ * them (the timing of the erasures of section 1.13), and in an
  * unoriented graph the ends of an edge in an event are in increasing order,
  * \f$ u < v \f$. The graph classes of ADS (`ArrayGraph`, `StaticGraph`,
  * `ListGraph`) tell the same events themselves, through a subject policy of

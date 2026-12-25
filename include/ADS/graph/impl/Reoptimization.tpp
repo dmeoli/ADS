@@ -371,9 +371,18 @@ void ShortestPathsObserver< G , P >::answer( void )
    seeds.push_back( x );
    }
   }
+ // the tails of the lighter arcs, each once: a tail seeded again would be
+ // extracted again, and counted as a reinsertion by the policy
+ for( const int x : seeds )
+  f_inA[ x ] = 1;
  for( const auto & c : lighter )
-  if( ( f_R.d[ c.a ] != INF ) && ( f_R.d[ c.a ] + c.w < f_R.d[ c.b ] ) )
+  if( ! f_inA[ c.a ] && ( f_R.d[ c.a ] != INF ) &&
+      ( f_R.d[ c.a ] + c.w < f_R.d[ c.b ] ) ) {
+   f_inA[ c.a ] = 1;
    seeds.push_back( c.a );
+   }
+ for( const int x : seeds )
+  f_inA[ x ] = 0;
  for( const auto & e : C )  // the nodes gone, unreached
   if( const auto * x = std::get_if< NodeDeleted >( &e ) ) {
    setParent( x->h , NIL );
@@ -389,7 +398,12 @@ void ShortestPathsObserver< G , P >::answer( void )
    this->done( Reopt::WARM , st.work + double( seeds.size() ) );
   else {  // a negative cycle, or given up
    scratch( r == CYCLE ? Frontier::QUEUE : f_how );
-   this->done( r == CYCLE ? Reopt::SCRATCH_BY_EVENT : Reopt::SCRATCH_BY_ABORT ,
+   // a node extracted more than n times with no negative cycle (the
+   // example of Johnson, on a heap with negative weights) is a repair
+   // given up, not an event that the scratch confirms
+   this->done( ( r == CYCLE ) && f_R.negativeCycle
+		 ? Reopt::SCRATCH_BY_EVENT
+		 : Reopt::SCRATCH_BY_ABORT ,
 	       st.lastScratch );
    }
   }
@@ -1029,17 +1043,17 @@ void MaxFlowObserver< G , P , E >::scratch( void )
  // parallel arcs, the same maximum flow
  auto put = [ & ]( int a , int b , long long w ) {
   if( const int * const it = f_arc.find( key( a , b ) ) )
-   f_net.setCapacity( *it , f_net.capacity( *it ) + w );
+   f_net.setCapacity( *it , total( f_net.capacity( *it ) , w ) );
   else
    f_arc.insert( key( a , b ) , f_net.addEdge( a , b , w ) );
   };
  for( int u : f_g.V() )
   f_g.forEachEdge( u , [ & ]( int v , const Weight & w ) {
-   ADS_PRE( w >= 0 );
    if( f_g.directed() || ( u < v ) ) {
-    put( u , v , w );
+    const long long c = capacity( w );
+    put( u , v , c );
     if( ! f_g.directed() )
-     put( v , u , w );
+     put( v , u , c );
     }
    } );
  f_value = f_engine.scratch( f_net , f_s , f_t , f_cold );
@@ -1104,10 +1118,10 @@ void MaxFlowObserver< G , P , E >::answer( void )
  std::size_t changed = 0;
  bool warm = false;
  auto test = [ & ]( int a , int b , long long c0 , long long c1 ) {
-  ADS_PRE( c1 >= 0 );
   const int * const it = f_arc.find( key( a , b ) );
   const long long p0 = it ? f_net.capacity( *it ) : 0;
-  const long long p1 = p0 + ( c1 - c0 );
+  // c0 and c1 in [ 0 , LLONG_MAX ], p0 at least c0
+  const long long p1 = c1 >= c0 ? total( p0 , c1 - c0 ) : p0 - ( c0 - c1 );
   if( ! cold ) {  // cold: no test, the flow is computed again
    if( p1 < ( it ? f_net.flow( *it ) : 0 ) )
     warm = true;  // f no longer feasible
@@ -1125,7 +1139,8 @@ void MaxFlowObserver< G , P , E >::answer( void )
   std::optional< Weight > w0 , w1;
   if( ! detail::edgeChange( e , u , v , w0 , w1 ) )
    continue;
-  const long long c0 = w0 ? *w0 : 0 , c1 = w1 ? *w1 : 0;
+  const long long c0 = w0 ? capacity( *w0 ) : 0 ,
+		  c1 = w1 ? capacity( *w1 ) : 0;
   test( u , v , c0 , c1 );
   if( ! f_g.directed() )
    test( v , u , c0 , c1 );

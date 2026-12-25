@@ -239,6 +239,15 @@ CapacityDecrease decreaseCapacity( std::vector< std::vector< T > > & c ,
 	  ( u >= 0 ) && ( u < n ) && ( v >= 0 ) && ( v < n ) && ( u != v ) &&
 	  ( c[ u ][ v ] > T( 0 ) ) );
  ADS_AUDIT( detail::maximumFlow( c , f , s , t ) );
+ // the units of the paths and of the cycles: an integral flow
+ ADS_AUDIT( std::all_of( f.begin() , f.end() , []( const auto & r ) {
+  return( std::all_of( r.begin() , r.end() , []( const T & x ) {
+   if constexpr( std::is_floating_point_v< T > )
+    return( std::trunc( x ) == x );
+   else
+    return( true );
+   } ) );
+  } ) );
  const CapacityDecrease result = [ & ]( void ) {
   --c[ u ][ v ];
   if( f[ u ][ v ] <= c[ u ][ v ] )
