@@ -26,9 +26,10 @@
 # --asm the code alone, with no callgrind, and with --strict the exit status  #
 # is 1 when a function that must cost nothing differs from its reference: a   #
 # function of every variant but those that count the changes or keep a list   #
-# of observers (static-count, dynamic, observable), and of JoinTree those of  #
+# of observers (static-count, dynamic, observable), of JoinTree those of      #
 # static-excl but for the operations that tell the Cleared its observer wants #
-# (clear, union, multi_remove), as the job checks of the CI runs it.          #
+# (clear, union, multi_remove), and those that pay a test that the semantics  #
+# needs (PAYING), as the job checks of the CI runs it.                        #
 #                                                                             #
 #   python3 bench/zerocost.py [ --cxx g++ clang++ ] [ -n 100000 ]             #
 #                             [ --out build-zerocost ] [ --before REV ]       #
@@ -74,6 +75,13 @@ TREE = [ "none" , "static-excl" , "static-count" , "dynamic" ]
 # the variants whose functions do work when nobody listens (they count the
 # changes or walk a list of observers), which --strict leaves out
 COUNTING = ( "static_count" , "dynamic" , "observable" )
+# the functions that pay a test that the semantics needs, which --strict
+# leaves out: the wrapper of a graph whose static observer excludes the
+# change tests whether a batch is open (the trail of its rollback, whoever
+# listens), and now() with a static observer counts the delivery (a change
+# made from on() is told after it)
+PAYING = ( "zc_static_excl_array_weight_ref" , "zc_static_excl_list_edge_ref" ,
+           "zc_hook_static1" )
 # the operations of JoinTree in zerocost_asm.cpp, compared by policy
 TREE_OPS = [ "insert" , "remove" , "lookup" , "lower_bound" , "clear" ,
              "range" , "union" , "multi_insert" , "multi_remove" , "assign" ]
@@ -448,7 +456,8 @@ def code( a , built , tags , policies ):
             differ += [ "%s (%s)" % ( f , os.path.basename( c ) )
                         for c , x in zip( a.cxx , cells )
                         if not x.startswith( "identical" ) and
-                        not any( "_%s_" % v in f for v in COUNTING ) ]
+                        not any( "_%s_" % v in f for v in COUNTING ) and
+                        f not in PAYING ]
             print( "| %s | %s | %s | %s |" % ( work , f , ref ,
                                                " | ".join( cells ) ) )
     if policies and not ( a.only and "graphs" not in a.only ):

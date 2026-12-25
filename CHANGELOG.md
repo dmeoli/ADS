@@ -344,9 +344,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `mod::Derived< E , S >`, `mod::derive()` and `mod::provenance_t`, an
   event of a translator with its source; `now( e )` of `Subject`,
   `SubjectMember` and the empty subject, the immediate path of the events
-  of the progress of an algorithm, outside batches and mutes, a direct
-  call of a static monitor with no mask, whose code `bench/zerocost.py`
-  compares with that of the call by hand; the tests
+  of the progress of an algorithm, outside batches and mutes, a call of a
+  static monitor with no mask counted as a delivery, whose code
+  `bench/zerocost.py` shows next to that of the call by hand; the tests
   `engineered_blocks.mod-tree-provenance`, `mod-tree-pending`,
   `mod-tree-effects` and `mod-tree-roles`, section 1.13.4, Algorithm 1.10
   and Lemmas 1.21 and 1.22 of the manual (the later lemmas and algorithms
@@ -1999,7 +1999,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of at once: every observer hears it after the event that caused
   it, the order of a queued design, while an event told outside any
   delivery takes the synchronous path as before; the events of `now()` are
-  still told at once. Section 1.13 of the manual states the rule, the test
+  still told at once. `bench/zerocost.py --strict` leaves out the count of
+  the delivery of `now()` and the test of the open batch of `ObservedGraph`
+  (its list `PAYING`), which the order of the changes and the rollback of
+  the graph need. Section 1.13 of the manual states the rule, the test
   `engineered_modification.mod-reentrant` checks it
 ### Deprecated
 

@@ -545,7 +545,9 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
    if( f_sub.template live< EdgeInserted< Weight > >() ||
        f_sub.template live< WeightChanged< Weight > >() || recording() )
      [[unlikely]] {
-    if constexpr( Subject::dynamic )
+    if constexpr( Subject::dynamic ||
+		  ! ( Subject::template listened< EdgeInserted< Weight > > ||
+		      Subject::template listened< WeightChanged< Weight > > ) )
      insertEdgeCold( u , v , w );
     else
      insertEdgeTold( u , v , w );
@@ -563,7 +565,8 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
 		Subject::collects )
    if( f_sub.template live< EdgeDeleted< Weight > >() || recording() )
      [[unlikely]] {
-    if constexpr( Subject::dynamic )
+    if constexpr( Subject::dynamic ||
+		  ! Subject::template listened< EdgeDeleted< Weight > > )
      deleteEdgeCold( u , v );
     else
      deleteEdgeTold( u , v );
@@ -599,8 +602,10 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// \end{array}}
  /// \f]
  /// The test of line 2 is false at compile time when nobody may listen
- /// (`NoObservers`, or static observers that do not want \f$ k \f$), and
- /// the change is then the code of the graph.
+ /// and no batch may open (`NoObservers`, or an inner block), and the
+ /// change is then the code of the graph; with static observers that do
+ /// not want \f$ k \f$ it is the test of an open batch, whose trail the
+ /// rollback needs, and the rest is out of the hot code.
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes
  bool setWeight( int u , int v , const Weight & w ) {
   ADS_PRE( f_g.hasNode( u ) && f_g.hasNode( v ) );
@@ -608,7 +613,8 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
 		Subject::collects )
    if( f_sub.template live< WeightChanged< Weight > >() || recording() )
      [[unlikely]] {
-    if constexpr( Subject::dynamic )
+    if constexpr( Subject::dynamic ||
+		  ! Subject::template listened< WeightChanged< Weight > > )
      return( setWeightCold( u , v , w ) );
     else
      return( setWeightTold( u , v , w ) );

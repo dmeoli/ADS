@@ -491,7 +491,10 @@ check` of the manual ([§A.11](A-writing-structure.md#sec-A-11)) and `python3
 bench/zerocost.py --asm --strict`, which fails when the code of a change with
 no observer, or with a static observer that excludes its event, differs from
 that of the plain structure, by g++ or by clang++ at `-O2`
-([§1.13](01-introduction.md#sec-1-13)). Then the documentation must build with
+([§1.13](01-introduction.md#sec-1-13)), but for the changes that pay a test
+that their semantics needs (the list `PAYING` of the script: the open batch
+of `ObservedGraph`, [§14.13](14-graph.md#sec-14-13), and the count of the
+delivery of `now()`). Then the documentation must build with
 no warning by `bash docs/build.sh` (with Doxygen 1.17, after `pip install -r
 docs/requirements.txt`), which writes to `build-docs/html` the site of Sphinx,
 whose pages come from the README and the CHANGELOG and whose API reference

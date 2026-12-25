@@ -3429,13 +3429,15 @@ of an algorithm is not one. With `NoObservers`, and with `Static<>` (whose
 subject is that of `NoObservers`, since no observer may listen), the member is
 empty and `now()` is empty at compile time; hence, the step compiles to its
 code with no event. With `Static< M >`, where the monitor $M$ has no mask and
-never leaves, `now()` is a direct call of `on()` of $M$, with no test at run
-time (the test of liveness is a constant), and the kinds that $M$ does not
-observe vanish at compile time. The script `bench/zerocost.py` checks both
-claims byte for byte (workload `hook`, run also by the CI), the first against
-the step with no event and the second against the step that calls the monitor
-by hand. The test `engineered_blocks.mod-tree-steps` checks that a batch does
-not hold these events. The cells `modifications steps` of
+never leaves, `now()` is a call of `on()` of $M$ with no test of liveness (a
+constant), and the kinds that $M$ does not observe vanish at compile time;
+the call is counted as a delivery (one counter, and a test after it), so
+that a change that $M$ makes from its `on()` is told after the event, as
+below. The script `bench/zerocost.py` checks the first claim byte for byte
+against the step with no event (workload `hook`, run also by the CI), and
+shows the second against the step that calls the monitor by hand. The test
+`engineered_blocks.mod-tree-steps` checks that a batch does not hold these
+events. The cells `modifications steps` of
 [§B.1](B-benchmarks.md#sec-B-1) time an emission per call with `NoObservers`,
 `Static<>` and one static observer against the step with no event.
 
