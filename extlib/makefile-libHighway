@@ -11,7 +11,9 @@
 #   Output: accordingly, there is no *H and *OBJ in output, since there is    #
 #           no need to check for changes in the .h and rebuild the .o / .a    #
 #                                                                             #
-#           $(libHighwayINC)   = the -I$(include directories) for Highway     #
+#           $(libHighwayINC)   = the -isystem $(include directories) for      #
+#                                Highway, whose headers are then system       #
+#                                headers, out of the warnings                 #
 #           $(libHighwayLIB)   = external libraries + -L< libdirs > for       #
 #                                Highway                                      #
 #           $(libHighwayFOUND) = 1 if a program that compares lanes and       #
@@ -28,7 +30,8 @@ libHighwayBSCDIR = $(subst $\",,$(HWY_ROOT))
 
 # macros to be exported - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-libHighwayINC = $(if $(libHighwayBSCDIR),-I"$(libHighwayBSCDIR)/include")
+libHighwayINC = $(if $(libHighwayBSCDIR),\
+	-isystem "$(libHighwayBSCDIR)/include")
 libHighwayLIB = $(if $(libHighwayBSCDIR),-L"$(libHighwayBSCDIR)/lib" \
 	-Wl$(ADScomma)-rpath$(ADScomma)"$(libHighwayBSCDIR)/lib") \
 	-lhwy_contrib -lhwy

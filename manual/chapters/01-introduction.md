@@ -1974,8 +1974,13 @@ Highway is required (since 0.2.0; before, it was used where it was found):
 Highway is found CMake fetches the release 1.4.0, builds it with ADS and
 installs it beside ADS, while `OFF` leaves it out, for the builds that cannot
 have it. The makefile uses it wherever it is found, and `ADS_WITH_HIGHWAY`
-takes `HWY=<prefix>` there, where Highway is not where the compiler looks. A
-translation unit that includes ADS with Highway may neither include
+takes `HWY=<prefix>` there, where Highway is not where the compiler looks.
+The headers of Highway reach a client as system headers (since 0.2.0), by the
+targets of CMake whether Highway is found or fetched, and by `-isystem` in
+`ads.pc` and in the makefile, so that the warnings of the client (e.g.,
+`-Wpedantic` on the `__int128` of `hwy/base.h`) are not raised in them; the
+test `highway-pedantic` compiles the headers of ADS that include Highway with
+`-Wpedantic -Werror`. A translation unit that includes ADS with Highway may neither include
 `hwy/highway.h` before it nor run a separate dispatch of Highway, since Highway
 runs one per unit.
 

@@ -341,10 +341,19 @@ if (ADS_HWY_MODE STREQUAL "AUTO" OR ADS_WITH_HIGHWAY)
                 URL ${ADS_HWY_URL}/${ADS_HWY_VERSION}.tar.gz
                 URL_HASH SHA256=${ADS_HWY_SHA256})
         FetchContent_MakeAvailable(hwy)
+        # the headers of Highway are system headers for the units that
+        # include them through ADS, as those of an installed Highway are,
+        # so that its warnings (e.g., -Wpedantic on __int128) stay out of
+        # them; the property, and not SYSTEM of FetchContent_Declare(),
+        # since that needs CMake 3.25
         if (NOT TARGET ADS::Highway)
+            get_target_property(ADS_HWY_INCLUDES hwy
+                    INTERFACE_INCLUDE_DIRECTORIES)
             add_library(ADS::Highway INTERFACE IMPORTED GLOBAL)
             set_target_properties(ADS::Highway PROPERTIES
-                    INTERFACE_LINK_LIBRARIES "hwy_contrib;hwy")
+                    INTERFACE_LINK_LIBRARIES "hwy_contrib;hwy"
+                    INTERFACE_SYSTEM_INCLUDE_DIRECTORIES
+                    "${ADS_HWY_INCLUDES}")
         endif ()
         # the installed ADS finds the Highway installed beside it
         set(ADS_HWY_HINTS
@@ -1212,7 +1221,11 @@ install(FILES
 # gmp.pc, with a CBLAS its define, its headers and its library, with Boost
 # its define and its headers, with hwloc its define and hwloc.pc, and with
 # Highway its define and its two libraries, by libhwy-contrib.pc and
-# libhwy.pc, and libatomic where the targets link it.
+# libhwy.pc, with its headers after -isystem, as system headers, unless
+# the compiler searches their directory by default (with the fetched
+# Highway, installed beside ADS, also the headers of ADS, as they are for
+# the targets of the installed ADS), and libatomic where the targets link
+# it.
 if (IS_ABSOLUTE "${ADS_INSTALL_PKGCONFIGDIR}")
     set(ADS_PC_PREFIX "${CMAKE_INSTALL_PREFIX}")
 else ()
@@ -1258,6 +1271,16 @@ endif ()
 if (ADS_USE_HIGHWAY)
     string(APPEND ADS_PC_REQUIRES " libhwy-contrib libhwy")
     string(APPEND ADS_PC_CFLAGS " -DADS_WITH_HIGHWAY")
+    # the Highway found, or the one fetched and installed beside ADS
+    set(ADS_PC_HWY_DIR "${HWY_INCLUDE_DIR}")
+    set(ADS_PC_HWY_FLAG " -isystem ${HWY_INCLUDE_DIR}")
+    if (NOT ADS_HWY_FOUND)
+        set(ADS_PC_HWY_DIR "${CMAKE_INSTALL_FULL_INCLUDEDIR}")
+        set(ADS_PC_HWY_FLAG " -isystem \${includedir}")
+    endif ()
+    if (NOT ADS_PC_HWY_DIR IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
+        string(APPEND ADS_PC_CFLAGS "${ADS_PC_HWY_FLAG}")
+    endif ()
     if (ADS_SIMD_DISPATCH)
         string(APPEND ADS_PC_CFLAGS " -DADS_SIMD_DISPATCH=1")
     endif ()
