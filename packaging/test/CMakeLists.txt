@@ -6,7 +6,7 @@
 #    module ads when the package has it: the recipes of packaging/ build it   #
 #    against the package they made and run it. It also builds a program on    #
 #    ADS::core alone (and on ads-core.pc), and checks that it carries no      #
-#    backend [see core.cpp].                                                  #
+#    backend but Highway [see core.cpp].                                      #
 #                                                                             #
 #      cmake -S packaging/test -B build-use -DCMAKE_PREFIX_PATH=<prefix>      #
 #      cmake --build build-use && ctest --test-dir build-use                  #
@@ -25,19 +25,21 @@ target_link_libraries(use-cmake PRIVATE ADS::ADS)
 enable_testing()
 add_test(NAME use-cmake COMMAND use-cmake)
 
-# ADS::core: the threads and libatomic, and none of the macros and of the
-# libraries of the backends, also in the program that links it (by ldd, or
-# by otool on macOS, where there is one)
+# ADS::core: the threads, libatomic and Highway (where ADS::ADS has it),
+# and none of the macros and of the libraries of the other backends, also
+# in the program that links it (by ldd, or by otool on macOS, where there
+# is one)
 add_executable(use-core core.cpp)
 target_link_libraries(use-core PRIVATE ADS::core)
 add_test(NAME use-core COMMAND use-core)
 get_target_property(_ads_libs ADS::core INTERFACE_LINK_LIBRARIES)
 foreach (l IN LISTS _ads_libs)
-    if (NOT l MATCHES "^(Threads::Threads|atomic)$")
+    if (NOT l MATCHES "^(Threads::Threads|atomic|ADS::Highway)$")
         message(FATAL_ERROR "ADS::core links ${l}")
     endif ()
 endforeach ()
 get_target_property(_ads_defs ADS::core INTERFACE_COMPILE_DEFINITIONS)
+list(REMOVE_ITEM _ads_defs ADS_WITH_HIGHWAY)
 if (_ads_defs MATCHES "ADS_WITH_")
     message(FATAL_ERROR "ADS::core defines ${_ads_defs}")
 endif ()

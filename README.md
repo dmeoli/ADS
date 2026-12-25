@@ -116,8 +116,8 @@ target_link_libraries(<target> PRIVATE ADS::ADS)
 ```
 
 (`ADS::core`, with `COMPONENTS core`, has the same headers with the threads
-alone, none of the optional backends), or takes it at configure time, with no
-installation, by FetchContent (CMake 3.24 or later)
+and Highway alone, none of the optional backends), or takes it at configure
+time, with no installation, by FetchContent (CMake 3.24 or later)
 
 ```cmake
 include(FetchContent)

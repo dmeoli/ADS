@@ -51,11 +51,14 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildType.cmake)
 # ADS in its build directory looks into the BUILD_INTERFACE path for the
 # headers, one that finds it installed into the INSTALL_INTERFACE path.
 # ADS_core, exported as ADS::core (since 0.2.0), has the same headers, the
-# threads and libatomic alone: none of the optional backends below, which
-# ADS::ADS links when they are found, and ADS_CORE_ONLY, by which the
-# headers that need one of them stop with the name of the target to link
-# [see include/ADS/interop/boost]. It is for a program that wants the
-# executors and the containers without the libraries of the backends.
+# threads, libatomic and Highway alone: none of the optional backends below
+# (GMP, BLAS, Boost, hwloc, Hurchalla, libsais), which ADS::ADS links when
+# they are found, and ADS_CORE_ONLY, by which the headers that need one of
+# them stop with the name of the target to link [see
+# include/ADS/interop/boost]. It is for a program that wants the executors
+# and the containers without the libraries of the backends; Highway, which
+# ADS::ADS has whenever it is on, is linked in the same way, so that the
+# classes of Abi.h are the same in a unit of each [see Namespace.h].
 add_library(ADS INTERFACE)
 add_library(ADS_core INTERFACE)
 set_target_properties(ADS_core PROPERTIES EXPORT_NAME core)
@@ -344,8 +347,10 @@ if (ADS_HWY_MODE STREQUAL "AUTO" OR ADS_WITH_HIGHWAY)
     endif ()
 endif ()
 if (ADS_USE_HIGHWAY)
-    target_compile_definitions(ADS INTERFACE ADS_WITH_HIGHWAY)
-    target_link_libraries(ADS INTERFACE ADS::Highway)
+    foreach (t IN ITEMS ADS ADS_core)
+        target_compile_definitions(${t} INTERFACE ADS_WITH_HIGHWAY)
+        target_link_libraries(${t} INTERFACE ADS::Highway)
+    endforeach ()
     get_filename_component(ADS_HWY_LIBDIR "${HWY_LIBRARY}" DIRECTORY)
     set(ADS_HWY_HINTS "${HWY_INCLUDE_DIR};${ADS_HWY_LIBDIR}")
 endif ()
@@ -1206,8 +1211,14 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ads.pc
         DESTINATION ${ADS_INSTALL_PKGCONFIGDIR})
 
 # Generate and install ads-core.pc, the flags of ADS::core: the headers,
-# ADS_CORE_ONLY, the option of the threads that FindThreads found and
-# libatomic where the targets link it, no backend.
+# ADS_CORE_ONLY, the option of the threads that FindThreads found,
+# libatomic where the targets link it, and Highway where ADS::ADS has it.
+set(ADS_CORE_PC_REQUIRES "")
+set(ADS_CORE_PC_CFLAGS "")
+if (ADS_USE_HIGHWAY)
+    set(ADS_CORE_PC_REQUIRES " libhwy-contrib libhwy")
+    set(ADS_CORE_PC_CFLAGS " -DADS_WITH_HIGHWAY")
+endif ()
 set(ADS_CORE_PC_LIBS "")
 if (CMAKE_THREAD_LIBS_INIT)
     set(ADS_CORE_PC_LIBS " ${CMAKE_THREAD_LIBS_INIT}")

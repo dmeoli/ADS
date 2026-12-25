@@ -3,8 +3,8 @@
 #                                                                             #
 #    The shared libraries of the program PROGRAM, listed by LDD (ldd, or      #
 #    otool -L): none may be one of the backends of ADS (GMP, a BLAS or        #
-#    Accelerate, Boost, hwloc, Highway, libsais), which ADS::core does not    #
-#    link.                                                                    #
+#    Accelerate, Boost, hwloc, libsais), which ADS::core does not link        #
+#    (Highway it links where ADS::ADS has it).                                #
 #                                                                             #
 #      cmake -DLDD=<ldd> -DPROGRAM=<program> -P core_libraries.cmake          #
 # --------------------------------------------------------------------------- #
@@ -20,7 +20,7 @@ if (NOT _res EQUAL 0)
 endif ()
 string(TOLOWER "${_out}" _out)
 string(REGEX MATCHALL
-       "lib[a-z0-9_+-]*(gmp|blas|boost|hwloc|hwy|sais)|accelerate[.]framework"
+       "lib[a-z0-9_+-]*(gmp|blas|boost|hwloc|sais)|accelerate[.]framework"
        _bad "${_out}")
 if (_bad)
     message(FATAL_ERROR "${PROGRAM} links ${_bad}")

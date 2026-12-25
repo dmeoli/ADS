@@ -124,12 +124,18 @@ bool ADS_CONFIG_FN( configRead )( const std::string & p )
  }
 
 /// the names of the types of the unit: its table, its PointerTable and its
-/// Xoshiro256, with the macros that choose the code of the last two
+/// Xoshiro256, with the macros that choose the code of the last two, and
+/// whether the unit has Highway
 std::string ADS_CONFIG_FN( configTypes )( std::string & pointer ,
 					  std::string & random ,
 					  int & pointerBoost ,
-					  int & randomBoost )
+					  int & randomBoost , int & highway )
 {
+#ifdef ADS_WITH_HIGHWAY
+ highway = 1;
+#else
+ highway = 0;
+#endif
  pointer = typeid( ADS::PointerTable< int > ).name();
  random = typeid( ADS::Xoshiro256 ).name();
  pointerBoost = ADS_POINTERTABLE_BOOST;

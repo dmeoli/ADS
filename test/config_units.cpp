@@ -8,11 +8,12 @@
  * `ThreadPool` of each unit must run the work of the other; a
  * `FlatHashTable< int , int >` made by the core must be filled by the full
  * unit and read back by the core exactly when it is the same class in both
- * (its name of `Abi.h` being the same); a `PointerTable` and a `Xoshiro256`
- * must be distinct classes exactly when the macros that choose their code
- * differ; the hashes of `FastHash` must be the same in both, and a file
- * written by `store()` in one must be read by `restoreMapped()` in the
- * other.
+ * (its name of `Abi.h` being the same), which it must be when the two
+ * agree on Highway, as `ADS::core` and `ADS::ADS` do; a `PointerTable`
+ * and a `Xoshiro256` must be distinct classes exactly when the macros that
+ * choose their code differ; the hashes of `FastHash` must be the same in
+ * both, and a file written by `store()` in one must be read by
+ * `restoreMapped()` in the other.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -49,9 +50,11 @@ void configStoreFull( const std::string & p );
 bool configReadCore( const std::string & p );
 bool configReadFull( const std::string & p );
 std::string configTypesCore( std::string & pointer , std::string & random ,
-			     int & pointerBoost , int & randomBoost );
+			     int & pointerBoost , int & randomBoost ,
+			     int & highway );
 std::string configTypesFull( std::string & pointer , std::string & random ,
-			     int & pointerBoost , int & randomBoost );
+			     int & pointerBoost , int & randomBoost ,
+			     int & highway );
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- MAIN ------------------------------------*/
@@ -68,15 +71,15 @@ int main( void )
 
  // the types of each unit
  std::string pC , pF , rC , rF;
- int pbC , pbF , rbC , rbF;
- const std::string tC = configTypesCore( pC , rC , pbC , rbC );
- const std::string tF = configTypesFull( pF , rF , pbF , rbF );
+ int pbC , pbF , rbC , rbF , hC , hF;
+ const std::string tC = configTypesCore( pC , rC , pbC , rbC , hC );
+ const std::string tF = configTypesFull( pF , rF , pbF , rbF , hF );
 
  // the table of the core, filled by the full unit if it is its class
  void * t = configTableMakeCore();
  const bool filled = configTableFillFull( t , tC );
- const bool table =
-   ( filled == ( tC == tF ) ) && ( ! filled || configTableCheckCore( t ) );
+ const bool table = ( filled == ( tC == tF ) ) && ( filled || ( hC != hF ) ) &&
+		    ( ! filled || configTableCheckCore( t ) );
  configTableFreeCore( t );
 
  // the classes of a backend, distinct exactly when their code differs
@@ -95,7 +98,8 @@ int main( void )
  std::filesystem::remove( ff );
 
  const bool ok = shared && table && distinct && hash && files;
- std::cout << "PointerTable on Boost: core " << pbC << ", full " << pbF
+ std::cout << "Highway: core " << hC << ", full " << hF
+	   << "; PointerTable on Boost: core " << pbC << ", full " << pbF
 	   << "; Xoshiro256 on Boost: core " << rbC << ", full " << rbF
 	   << "; FlatHashTable shared: " << filled << '\n'
 	   << ( ok ? "PASSED" : "FAILED" ) << " config-units (pool " << shared

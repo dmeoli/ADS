@@ -1847,10 +1847,11 @@ prog: prog.cpp $(ADSH) $(ADSOBJ)
 ```
 
 The package also defines `ADS::core` (since 0.2.0), with the same headers, the
-threads and libatomic (where the compiler needs it for the wide atomics), but
-none of the optional backends of [§1.10.4](01-introduction.md#sec-1-10-4) that
-`ADS::ADS` links whenever they are found (GMP, the CBLAS, Boost, Hurchalla,
-hwloc, libsais and Highway), so that a program that needs only the executors
+threads, libatomic (where the compiler needs it for the wide atomics) and
+Highway, linked as by `ADS::ADS` whenever it is on, but none of the optional
+backends of [§1.10.4](01-introduction.md#sec-1-10-4) that `ADS::ADS` links
+whenever they are found (GMP, the CBLAS, Boost, Hurchalla, hwloc and libsais),
+so that a program that needs only the executors
 and the containers does not take their libraries, e.g., the threads of the
 server of OpenBLAS. Such a program writes
 
@@ -1859,11 +1860,12 @@ find_package(ADS REQUIRED COMPONENTS core)
 target_link_libraries(<target> PRIVATE ADS::core)
 ```
 
-where the component `core`, asked alone, looks for none of the backends, and
-the package is thus found also where they are missing; `ads-core.pc` gives the
-same flags to pkg-config, `@ads//:core` to Bazel and `dependency('ads-core')`
-to Meson. The name is that of the link, not of the set core of
-[§1.9](01-introduction.md#sec-1-9), since `ADS::core` has all the headers.
+where the component `core`, asked alone, looks for none of the backends but
+Highway, and the package is thus found also where they are missing;
+`ads-core.pc` gives the same flags to pkg-config, `@ads//:core` to Bazel and
+`dependency('ads-core')` to Meson. The name is that of the link, not of the
+set core of [§1.9](01-introduction.md#sec-1-9), since `ADS::core` has all the
+headers.
 Through it, each header that `ADS::ADS` would delegate to a backend runs the
 code of ADS, with the same results (e.g., `BigInteger` without GMP, and
 `pinThread()` of `parallel/Affinity.h`, which without hwloc pins nothing),
@@ -1881,12 +1883,14 @@ whose code alone changes keeps its layout and the same results, and where that
 code holds a function of its own, as the mapping of `MappedFile` on Boost, only
 that code is in such a namespace (`cfg_mappedfile_boost1`). These are
 then distinct classes in the two units, and a function of one unit that takes
-one from the other fails to link instead of running on the wrong layout; the
-four classes of `Abi.h` are shared exactly when their name of `Abi.h` is the
-same in both (e.g., without Highway in either). The hashes of `FastHash` and
-the files of `store()` are the same on both, and the tests `config-units` and
-`config-link` check all of this on a unit of each linked into one program. The
-modules of
+one from the other fails to link instead of running on the wrong layout. The
+four classes of `Abi.h` (`FlatHashTable`, `DenseHashMap`, `ConcurrentFlatTable`
+and `FastHash`) are shared exactly when their name of `Abi.h` is the same in
+both, i.e., when the two units agree on Highway (which `ADS::core` takes for
+this reason) and on the flags of the compiler that the name records. The
+hashes of `FastHash` and the files of `store()` are the same on both, and the
+tests `config-units` and `config-link` check all of this on a unit of each
+linked into one program. The modules of
 [§1.10.5](01-introduction.md#sec-1-10-5) are compiled on `ADS::ADS` only.
 
 The packages of vcpkg (`ads`), conda-forge (`cpp-ads`), Homebrew, Debian and

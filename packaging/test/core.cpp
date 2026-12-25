@@ -5,8 +5,8 @@
  * The program built against ADS::core alone: a parallelFor() on a
  * ThreadPool whose calls send their squares to an MPSCInbox, which are then
  * put in a FlatHashTable and in a DaryHeap and checked. It must compile
- * with no macro of a backend, and link none of their libraries [see
- * CMakeLists.txt].
+ * with no macro of a backend but Highway, and link none of their libraries
+ * [see CMakeLists.txt].
  */
 /*--------------------------------------------------------------------------*/
 
@@ -15,8 +15,7 @@
 #endif
 #if defined( ADS_WITH_GMP ) || defined( ADS_WITH_BLAS ) ||                    \
   defined( ADS_WITH_BOOST ) || defined( ADS_WITH_HWLOC ) ||                   \
-  defined( ADS_WITH_HIGHWAY ) || defined( ADS_WITH_HURCHALLA ) ||             \
-  defined( ADS_WITH_LIBSAIS )
+  defined( ADS_WITH_HURCHALLA ) || defined( ADS_WITH_LIBSAIS )
  #error "ADS::core carries the macro of a backend"
 #endif
 

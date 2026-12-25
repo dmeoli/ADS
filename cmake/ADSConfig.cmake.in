@@ -16,8 +16,8 @@
 #    is found again (find_package(ADS COMPONENTS LEMON) requires it), and the #
 #    runtimes of the components ADS::StdPar, ADS::stdexec, ADS::Taskflow,     #
 #    ADS::Kokkos and ADS::BoostMPI [see ADSInterop.cmake]. It also defines    #
-#    ADS::core, the headers with the threads alone, which the component core  #
-#    asked alone finds without the backends.                                  #
+#    ADS::core, the headers with the threads and Highway alone, which the     #
+#    component core asked alone finds without the other backends.             #
 #                                                                             #
 #    ADSTargets.cmake (to be found alongside this file) is the target import  #
 #    file that tells where the headers are.                                   #
@@ -28,9 +28,9 @@ get_filename_component(ADS_CMAKE_DIR "${CMAKE_CURRENT_LIST_FILE}" PATH)
 include(CMakeFindDependencyMacro)
 
 # find_package(ADS COMPONENTS core), the component core alone: ADS::core
-# needs only the threads, so that the backends, the executors and the
-# components below are not looked for, and a backend missing here does not
-# fail the package (ADS::ADS then cannot be linked)
+# needs only the threads and Highway, so that the other backends, the
+# executors and the components below are not looked for, and one of them
+# missing here does not fail the package (ADS::ADS then cannot be linked)
 set(_ads_core_only FALSE)
 if ("${ADS_FIND_COMPONENTS}" STREQUAL "core")
     set(_ads_core_only TRUE)
@@ -115,7 +115,7 @@ if (ADS_WITH_HURCHALLA AND NOT _ads_core_only)
 endif ()
 
 set(ADS_WITH_HIGHWAY @ADS_USE_HIGHWAY@)
-if (ADS_WITH_HIGHWAY AND NOT _ads_core_only)
+if (ADS_WITH_HIGHWAY)
     set(ADS_HWY_HINTS "@ADS_HWY_HINTS@")
     include("${ADS_CMAKE_DIR}/ADSHighway.cmake")
     if (NOT ADS_HWY_FOUND)
