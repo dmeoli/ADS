@@ -102,6 +102,7 @@ endforeach ()
 # the tests of the runs that would hang, each under a watchdog that ends
 # the program instead: the label hangs, for ctest -L hangs
 set_tests_properties(engineered_runtime.worker-run-nested
+                     engineered_runtime.pool-lock-order
                      engineered_runtime.tbb-run-together
                      engineered_runtime.run-witness
                      engineered_runtime.stealing-frontier-rerun

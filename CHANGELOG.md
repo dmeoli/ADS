@@ -2107,6 +2107,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   integers keep the look-back. Section 25.6 of the manual says so, the test
   `engineered_parallel.parallel-scan-doubles` checks 100 scans against
   `Sequential` bit for bit
+- the locks of `ThreadPool`, which could wait for each other forever: a
+  thread in a call of a pool A that opened a run of A while another thread
+  waited in a run of A for the slot of the caller, and calls of A nested
+  below a call of another pool B (A, then B, then A), which waited for the
+  slot of A held by the same thread and let a nested run of A pass its
+  precondition. Each thread keeps a stack of the pools whose calls it is in,
+  so that a call of A finds its slot anywhere below and a run nested there
+  is refused; `bulk()` and `invoke()` wait for the slot of the caller only
+  on a thread in no call of any pool, and on a thread in a call of another
+  pool take it if free and otherwise make their calls on the caller, so
+  that two threads crossing two pools no longer wait for each other.
+  Section 25.3 of the manual states the two rules of the locks, the test
+  `engineered_runtime.pool-lock-order` checks the three cases under a
+  watchdog
 - `ThreadPool::run( p , f )` with p > 1 called inside a call of the same
   pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
   returned), which could wait forever for the workers held by the enclosing

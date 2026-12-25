@@ -8,7 +8,9 @@
  * run at the same time fails instead of hanging; a job nested in a worker;
  * no worker, one worker, an exception; on oneTBB, more calls than its
  * threads and two runs at once; the witness of the calls that do not
- * begin, at the level 3), the families of channels (one
+ * begin, at the level 3; the order of the locks of the pool, with calls of
+ * a pool nested below those of another and crossed between two threads),
+ * the families of channels (one
  * worker sending to itself, empty batches, a mesh of capacity 2 that takes
  * part of a batch, the order of the messages of each pair of workers, the
  * counts of random traffic), the farm with feedback (no task, a tree of
@@ -71,6 +73,7 @@
 #include <functional>
 #include <future>
 #include <iostream>
+#include <latch>
 #include <mutex>
 #include <optional>
 #include <queue>
@@ -312,6 +315,84 @@ ADS_TEST( "worker-run-nested" )
   std::atomic< int > calls{ 0 };
   pool.run( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
   CHECK( calls.load() == 4 );
+  } );
+ }
+
+// the two rules of the locks of the pool, under a watchdog, since each case
+// hung before: (i) a thread in a call of a pool A that runs A.run() while
+// another thread waits in A.run() for the slot of the caller, refused; (ii)
+// A, then B, then A on one thread, where the inner call of A keeps the slot
+// of the outer one, a bulk() made and a run refused while another thread
+// waits in A.run(); (iii) two threads, one in A then in B, the other in B
+// then in A, each holding the slot of the caller of its first pool, whose
+// inner calls are made on the caller; the pools still run afterwards
+ADS_TEST( "pool-lock-order" )
+{
+ within( 60 , [] {
+  using namespace std::chrono_literals;
+  ThreadPool a( 2 ) , b( 2 );
+  std::atomic< int > refused{ 0 } , calls{ 0 };
+  auto none = [] { };
+  auto noCall = []( std::size_t ) { };
+  // a thread waiting in a.run() for the slot, once go() has been called
+  std::atomic< bool > in{ false } , waits{ false };
+  auto other = [ & ] {
+   return( std::thread( [ & ] {
+    while( ! in.load() )
+     std::this_thread::yield();
+    waits.store( true );
+    a.run( 2 , noCall );
+    } ) );
+   };
+  auto go = [ & ] {
+   in.store( true );
+   while( ! waits.load() )
+    std::this_thread::yield();
+   std::this_thread::sleep_for( 100ms );  // the run of other() waits
+   };
+  auto refuse = [ & ] {
+   try {
+    a.run( 2 , noCall );
+    }
+   catch( const contract_violation & ) {
+    refused.fetch_add( 1 );
+    }
+   };
+  std::thread x = other();
+  a.invoke( [ & ] {
+   go();
+   refuse();
+   } , none );
+  x.join();
+  CHECK( refused.load() == 1 );
+  in.store( false );
+  waits.store( false );
+  x = other();
+  a.invoke( [ & ] {
+   b.invoke( [ & ] {
+    a.bulk( 8 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+    go();
+    refuse();
+    } , none );
+   } , none );
+  x.join();
+  CHECK( ( refused.load() == 2 ) && ( calls.load() == 8 ) );
+  std::latch both( 2 );
+  auto cross = [ & ]( ThreadPool & first , ThreadPool & second ) {
+   first.invoke( [ & ] {
+    both.arrive_and_wait();  // both slots of the callers held
+    second.bulk( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+    second.invoke( [ & ] { calls.fetch_add( 1 ); } ,
+		   [ & ] { calls.fetch_add( 1 ); } );
+    } , none );
+   };
+  std::thread z( [ & ] { cross( b , a ); } );
+  cross( a , b );
+  z.join();
+  CHECK( calls.load() == 20 );
+  a.run( 2 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+  b.bulk( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+  CHECK( calls.load() == 26 );
   } );
  }
 

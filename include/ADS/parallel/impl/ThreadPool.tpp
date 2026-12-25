@@ -18,27 +18,38 @@
 namespace ADS
 {
 
-/// the slot of the caller for the time of a call
+/// the slot of the caller for the time of a call: that of the pool on its
+/// stack, else the p-th, waited for only by a thread in no call of any pool
+/// and taken if free by the others; none if not taken, the calls are then
+/// made by the caller (the two rules of the locks, see ThreadPool.h)
 class ThreadPool::Enter
 {
  public:
- explicit Enter( ThreadPool & p ) : f_pool( p ) {
-  if( tl_self.pool == &p ) {  // a thread of the pool
+ explicit Enter( ThreadPool & p , bool wait = false ) : f_pool( p ) {
+  if( tl_self.pool == &p ) {  // the pool on top, the usual case
    f_slot = tl_self.slot;
    return;
    }
-  p.f_master.lock();  // the p-th, one at a time
-  f_saved = tl_self;
-  f_outside = true;
-  tl_self = Self{ &p , 0 };
-  f_slot = 0;
+  if( tl_self.pool == nullptr ) {  // in no call of any pool
+   p.f_master.lock();  // the p-th, one at a time
+   f_how = kFirst;
+   tl_self.pool = &p;  // the empty stack has slot 0 and nothing below
+   return;
+   }
+  inside( wait );
   }
 
  ~Enter() {
-  if( f_outside ) {
-   tl_self = f_saved;
+  if( f_how == kFirst ) {
+   tl_self.pool = nullptr;
    f_pool.f_master.unlock();
    }
+  else
+   if( ( f_how == kBelow ) || ( f_how == kAbove ) ) {
+    tl_self = f_saved;
+    if( f_how == kAbove )
+     f_pool.f_master.unlock();
+    }
   }
 
  Enter( const Enter & ) = delete;
@@ -46,11 +57,39 @@ class ThreadPool::Enter
 
  [[nodiscard]] std::size_t slot( void ) const { return( f_slot ); }
 
+ /// true if the caller has no slot, and makes the calls by itself
+ [[nodiscard]] bool none( void ) const { return( f_how == kNone ); }
+
  private:
+ /// the entry of a thread inside a call of another pool, a rare path
+ ADS_COLD_PATH void inside( bool wait ) {
+  if( const Self * s = f_pool.onStack() ) {  // below that call
+   f_slot = s->slot;
+   f_how = kBelow;
+   }
+  else {
+   if( wait )
+    f_pool.f_master.lock();
+   else
+    if( ! f_pool.f_master.try_lock() ) {  // held: the calls here
+     f_how = kNone;
+     return;
+     }
+   f_how = kAbove;
+   }
+  f_saved = tl_self;
+  tl_self = Self{ &f_pool , f_slot , &f_saved };
+  }
+
+ /// how the caller entered: the pool on top of its stack, the p-th taken
+ /// on an empty stack, the pool found below, the p-th taken above another
+ /// pool, or no slot
+ enum How : unsigned char { kTop , kFirst , kBelow , kAbove , kNone };
+
  ThreadPool & f_pool;
- Self f_saved{ nullptr , 0 };
+ Self f_saved;  ///< the top before, for kBelow and kAbove
  std::size_t f_slot = 0;
- bool f_outside = false;
+ How f_how = kTop;
  };
 
 /*--------------------------------------------------------------------------*/
@@ -263,7 +302,8 @@ bool ThreadPool::lookFor( P & ready ,
 inline void ThreadPool::loop( std::size_t s )
 {
  using clock = std::chrono::steady_clock;
- tl_self = Self{ this , s };
+ const Self below = tl_self;
+ tl_self = Self{ this , s , &below };
  // the longest gaps of the current window and of the one before
  const auto window = std::chrono::nanoseconds( 5 * f_maxSpin );
  std::int64_t cur = 0 , prev = 0;
@@ -324,6 +364,11 @@ void ThreadPool::bulk( std::size_t n , F && f )
   return;
   }
  Enter e( *this );
+ if( e.none() ) {
+  for( std::size_t i = 0 ; i < n ; ++i )
+   f( i );
+  return;
+  }
  auto & d = f_slot[ e.slot() ]->deque;
  using Job = BulkJob< std::remove_reference_t< F > >;
  Job j;
@@ -371,6 +416,11 @@ void ThreadPool::invoke( F && f , G && g )
   return;
   }
  Enter e( *this );
+ if( e.none() ) {
+  f();
+  g();
+  return;
+  }
  auto & d = f_slot[ e.slot() ]->deque;
  using Inv = InvokeTask< std::remove_reference_t< G > >;
  Inv k;
@@ -423,7 +473,7 @@ void ThreadPool::run( std::size_t p , F && f )
 		    __func__ ,
 		    __FILE__ , __LINE__ );
  std::lock_guard< std::mutex > one( f_runOne );
- Enter e( *this );
+ Enter e( *this , true );
  detail::FirstError error;
  detail::RunWitness witness( p );
  auto call = [ & ]( std::size_t i ) noexcept {

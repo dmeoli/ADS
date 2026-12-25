@@ -250,7 +250,23 @@ threads starts $p - 1$ of them, the *workers*. In addition, the thread that
 calls one of its operations is the $p$-th, which works as the others do until
 its call returns. Threads outside the pool take the place of the $p$-th one at
 a time (the others wait on a mutex), while a thread of the pool keeps its
-place, which it finds in a variable of the thread. Each of the $p$ places, a
+place, which it finds in a variable of the thread: a stack of the pools whose
+calls the thread is in, each with its place there, on which a worker has its
+pool at the bottom and a call of a pool not on the stack pushes it until it
+returns (since 0.2.0). A thread inside a call of a pool $A$ that calls a pool
+$B$, whose call calls $A$ again, thus finds $A$ below $B$ and keeps its place
+in $A$, instead of waiting for the place of the $p$-th that it holds itself.
+The locks of the pool obey two rules (since 0.2.0), which keep any two threads
+from waiting for each other on them, except two runs each nested in a call of
+the pool of the other: (i) `bulk()` and `invoke()` wait for the place of the
+$p$-th only on a thread whose stack is empty, i.e., that holds no place of any
+pool, while on a thread inside a call of another pool they take it if it is
+free and otherwise make their calls on the caller, one after the other (two
+threads, each in a call of one of two pools that calls the other, would
+otherwise wait for each other forever); (ii) `run()` takes the mutex of the
+runs before the place of the $p$-th, never while it holds the place of its
+own pool, since a run nested in a call of the pool is refused
+([§25.5](25-parallel.md#sec-25-5)). Each of the $p$ places, a
 *slot*, is a deque of work stealing of [Chase and Lev
 2005](Z-bibliography.md#ref-chase2005) (`WorkStealingDeque`, cf.
 [§24.5](24-concurrent.md#sec-24-5)) together with the state of a generator of
@@ -721,7 +737,8 @@ may wait for each other forever. Since 0.2.0 the pool checks this case
 instead of letting it hang: `run( p , f )` with $p > 1$ called inside a call
 of the same pool, i.e., on one of its workers, or on a thread in a call of
 its `bulk()`, `invoke()` or `run()` that has not returned, violates the
-precondition `! runNestedInACallOfThisPool()` and throws
+precondition `! runNestedInACallOfThisPool()` (the pool on the stack of the
+thread, also below a call of another pool) and throws
 `contract_violation` [see `Contract.h`] before it takes the mutex of the
 runs, at every level of the contracts, `NDEBUG` included (a test of a
 variable of the thread, against a wait that never ends), while a run of one
