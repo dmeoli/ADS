@@ -187,7 +187,8 @@ inline constexpr std::size_t bwtWideFrom = ( std::size_t( 1 ) << 31 ) - 1;
 ///
 /// The suffix array is of entries of 64 bits for \f$ n \ge \f$ `wideFrom`
 /// [see bwtWideFrom] and of 32 bits below; a smaller `wideFrom` takes the
-/// path of 64 bits on a short text, with the same result.
+/// path of 64 bits on a short text, with the same result, and a larger one
+/// is read as `bwtWideFrom`, past which 32 bits do not hold the indices.
 [[nodiscard]] inline BWT bwt( std::string_view s ,
 			      std::size_t wideFrom = bwtWideFrom );
 

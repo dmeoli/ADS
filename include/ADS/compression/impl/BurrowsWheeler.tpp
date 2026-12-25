@@ -33,7 +33,7 @@ class SentinelSuffixArray
  explicit SentinelSuffixArray( std::string_view s ,
 			       std::size_t wideFrom = bwtWideFrom )
      : f_n( s.size() ) {
-  if( f_n < wideFrom )
+  if( f_n < std::min( wideFrom , bwtWideFrom ) )  // 32 bits fit
    f_narrow = suffixArray< std::uint32_t >( s );
   else
    f_wide = suffixArray< std::uint64_t >( s );
@@ -126,7 +126,7 @@ inline BWT bwt( std::string_view s , std::size_t wideFrom )
  b.last.resize( n );
  const auto * const t = reinterpret_cast< const std::uint8_t * >( s.data() );
  auto * const U = reinterpret_cast< std::uint8_t * >( b.last.data() );
- if( n < wideFrom ) {
+ if( n < std::min( wideFrom , bwtWideFrom ) ) {  // 32 bits fit
   const auto A = std::make_unique_for_overwrite< std::int32_t[] >( n );
   const std::int32_t r =
     libsais_bwt( t , U , A.get() , std::int32_t( n ) , 0 , nullptr );
@@ -161,7 +161,7 @@ inline BWT bwt( std::string_view s , std::size_t wideFrom )
     L[ k++ ] = s[ j - 1 ];
    }
   };
- if( n < wideFrom )
+ if( n < std::min( wideFrom , bwtWideFrom ) )  // 32 bits fit
   fill( suffixArray< std::uint32_t >( s ) );
  else
   fill( suffixArray< std::uint64_t >( s ) );

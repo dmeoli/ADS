@@ -2276,6 +2276,10 @@ members, and it is *cloned* at the length $\mathit{len}( p ) + 1$, the
 transitions on $c$ that led to $q$ along the suffix path being redirected to
 the clone.
 
+The states are numbered in 32 bits, and `extend()` throws `std::length_error`
+past $2^{32} - 2$ states, i.e., on a text of about $2^{31}$ characters (since
+0.2.0); so does `Eertree::add()` past $2^{32}$ nodes.
+
 <span id="alg-15-11"></span>**Algorithm 15.11.** The online construction of
 the suffix automaton ([Blumer et al. 1985](Z-bibliography.md#ref-blumer1985);
 [Crochemore 1986](Z-bibliography.md#ref-crochemore1986)).

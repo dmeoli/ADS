@@ -88,7 +88,10 @@ FrontCodedDictionary::build( const std::vector< std::string > & D , A anchor )
  std::string code;
  for( std::size_t i = 0 ; i < n ; ++i ) {
   std::size_t l = i ? commonPrefixLength( D[ i - 1 ] , D[ i ] ) : 0;
-  if( anchor( i , l , F.f_chars.size() - last , D[ i ].size() ) ) {
+  // a prefix too long for the code of the lengths, 2^30 characters or
+  // more, makes the string an anchor, so that no length is cut to 32 bits
+  if( ( l >= ( std::size_t( 1 ) << 30 ) ) ||
+      anchor( i , l , F.f_chars.size() - last , D[ i ].size() ) ) {
    l = 0;
    F.f_a.push_back( i );
    last = F.f_chars.size();

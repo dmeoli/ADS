@@ -41,6 +41,11 @@
  *   \f$ c | s_i | \f$ characters coded since the anchor before it, as
  *   Bender, Farach-Colton and Kuszmaul prove): the time controls the space.
  *
+ * In both, a string that shares \f$ 2^{30} \f$ characters or more with the
+ * one before it, a length beyond the code, is an anchor too, so that no
+ * length is cut (the bound of space above then holds on the strings of
+ * fewer characters).
+ *
  * Both search by prefix as the two-level scheme of chapter 9, Searching
  * Strings by Prefix, of Ferragina's book: a binary search on the anchors,
  * which are whole, and the scan of the one bucket where the pattern falls,

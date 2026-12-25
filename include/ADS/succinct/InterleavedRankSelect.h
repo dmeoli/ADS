@@ -23,7 +23,9 @@
  * line.
  *
  * The select keeps the line of every 8192-th bit \f$ b \f$ with the bits
- * \f$ b \f$ before that line (96 bits each, at most
+ * \f$ b \f$ before that line (96 bits each, the line in 32 bits, so that
+ * \f$ m < 2^{32} \cdot 496 \f$, about \f$ 2^{41} \f$, a limit checked
+ * in every build [see `checkLimit()`]; at most
  * \f$ 96 / 8192 < 1.2 \% \f$ of \f$ m \f$ bits for each value) and guesses
  * the line of the \f$ k \f$-th bit \f$ b \f$ between two samples by
  * interpolation, as SPIDER does,
@@ -79,6 +81,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <string_view>
 #include <vector>
