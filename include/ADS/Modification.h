@@ -2478,25 +2478,26 @@ struct OffBits< true >
  [[nodiscard]] std::uint64_t word( void ) const { return( bits ); }
  };
 
-/// the counts of the static observers, kept only at the level of the
-/// audits
-template< std::size_t N , bool B = ( ADS_CONTRACTS >= 3 ) >
-struct StaticCounts
-{
- [[nodiscard]] static Counts at( std::size_t ) { return( Counts() ); }
- static void event( std::size_t ) { }
- static void group( std::size_t ) { }
- static void rebuild( std::size_t ) { }
- };
-
+/// the counts of the static observers, counted only at the level of the
+/// audits but there at every level, so that the layout of a subject does
+/// not change with the level [see `Abi.h`]
 template< std::size_t N >
-struct StaticCounts< N , true >
+struct StaticCounts
 {
  std::array< Counts , N > c{};
  [[nodiscard]] Counts at( std::size_t i ) const { return( c[ i ] ); }
- void event( std::size_t i ) { ++c[ i ].events; }
- void group( std::size_t i ) { ++c[ i ].groups; }
- void rebuild( std::size_t i ) { ++c[ i ].rebuilds; }
+ void event( std::size_t i ) {
+  if constexpr( ADS_CONTRACTS >= 3 )
+   ++c[ i ].events;
+  }
+ void group( std::size_t i ) {
+  if constexpr( ADS_CONTRACTS >= 3 )
+   ++c[ i ].groups;
+  }
+ void rebuild( std::size_t i ) {
+  if constexpr( ADS_CONTRACTS >= 3 )
+   ++c[ i ].rebuilds;
+  }
  };
 
 /// where an event outside a batch got to: the static observers told, as
@@ -2985,7 +2986,7 @@ class StaticSet
 
  Objects f_o;
  ADS_NO_UNIQUE_ADDRESS OffBits< may_leave > f_off;
- ADS_NO_UNIQUE_ADDRESS StaticCounts< N > f_counts;
+ StaticCounts< N > f_counts;
  /// the observers kept from hearing, kept only if one may be
  ADS_NO_UNIQUE_ADDRESS OffBits< may_inhibit > f_as;
 

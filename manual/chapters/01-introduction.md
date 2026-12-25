@@ -1119,6 +1119,18 @@ counting as equal, so that a postcondition on a stored NaN holds. The second,
 the level 3 (below it, `std::nullopt`), for the audits that compare a
 structure with its state before the operation.
 
+The level changes no layout, no base and no virtual function of a class, only
+the checks that its inline code makes (a member kept for the audits, e.g., the
+counts of the static observers or the text of `RIndex`, is there at every
+level, and filled only at the level 3). The units of a program may therefore
+have different levels, e.g., a library built with `NDEBUG` and a module of it
+built without, sharing a `ThreadPool` and its containers: as with the modes of
+hardening of libc++, each call then makes the checks of the level of one of
+the units, which one being left to the linker, and the test `contract-units`
+(since 0.2.0) links a unit at the level 0 with one at the level 3, under the
+sanitizers of the addresses and of the undefined behavior where the compiler
+has them.
+
 ### 1.7.2 Running times {#sec-1-7-2}
 
 We meet three kinds of bounds on the running time ([Morin 2013,
@@ -1890,7 +1902,8 @@ both, i.e., when the two units agree on Highway (which `ADS::core` takes for
 this reason) and on the flags of the compiler that the name records. The
 hashes of `FastHash` and the files of `store()` are the same on both, and the
 tests `config-units` and `config-link` check all of this on a unit of each
-linked into one program. The modules of
+linked into one program. The level of the contracts, instead, may differ
+between the units ([§1.7.1](01-introduction.md#sec-1-7-1)). The modules of
 [§1.10.5](01-introduction.md#sec-1-10-5) are compiled on `ADS::ADS` only.
 
 The packages of vcpkg (`ads`), conda-forge (`cpp-ads`), Homebrew, Debian and

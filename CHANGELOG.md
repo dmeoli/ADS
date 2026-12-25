@@ -1164,6 +1164,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The level of the contracts changes no layout: the counts of the static
+  observers of a subject and the text that `RIndex` and `MoveRIndex` keep
+  for the audits are there at every level, and filled only at the level 3,
+  so that units at different levels (e.g., a library built with `NDEBUG`
+  and a module built without) share the same classes, each call making
+  the checks of the level of one of them; the test `contract-units` links
+  a unit at the level 0 with one at the level 3 under the sanitizers
 - `SmallVector` runs on `boost::container::small_vector` only with
   `ADS_SMALLVECTOR_BOOST` defined to 1, no longer by default with
   `ADS_WITH_BOOST`, so that it and the structures that hold one (the chains

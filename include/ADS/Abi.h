@@ -32,9 +32,14 @@
  * other, or the instructions of AVX2 run on a processor without them); a
  * function of one unit that takes such a class from another fails to link
  * instead of running on the wrong layout. The backends that change a
- * layout do the same by the inline namespaces of `Namespace.h`; the other
- * macros of the configuration (e.g., the contracts) must still be the same
- * in all the units of a program.
+ * layout do the same by the inline namespaces of `Namespace.h`. The level
+ * of the contracts (`ADS_CONTRACTS`, and with it `ADS_RUN_WITNESS_MS`) is
+ * not in the name: it changes no layout, no base and no virtual function
+ * of any class, only the checks that inline code makes, so that the units
+ * of a program may have different levels (e.g., a library built with
+ * `NDEBUG` and a module of it built without), as with the modes of
+ * hardening of libc++; each call then makes the checks of the level of one
+ * of the units, which one is left to the linker.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n

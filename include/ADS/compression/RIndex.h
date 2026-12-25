@@ -284,9 +284,7 @@ class RIndex
  EliasFano f_key;                       ///< \f$ \mathit{SA} \f$ at the starts
  BitVector f_phi;                       ///< the run of each of them
  int f_wr = 1;                          ///< the bits of a run
-#if ADS_CONTRACTS >= 3
- std::string f_text;  ///< the text, for the audits
-#endif
+ std::string f_text;                    ///< the text, for the audits
 
  };  // end( class RIndex )
 

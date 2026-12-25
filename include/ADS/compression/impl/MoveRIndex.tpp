@@ -20,9 +20,8 @@ namespace ADS
 inline MoveRIndex::MoveRIndex( std::string_view s ) : f_n( s.size() )
 {
  ADS_PRE( std::uint64_t( s.size() ) < ( std::uint64_t( 1 ) << 32 ) );
-#if ADS_CONTRACTS >= 3
- f_text.assign( s );
-#endif
+ if constexpr( ADS_CONTRACTS >= 3 )
+  f_text.assign( s );
  const detail::SentinelSuffixArray sa( s );
  const std::size_t rows = f_n + 1;
  f_w = std::max( 1 , int( std::bit_width( rows ) ) );
@@ -155,11 +154,9 @@ MoveRIndex::locate( std::string_view P ) const
   R.push_back( std::size_t( v ) );
   }
  std::sort( R.begin() , R.end() );
-#if ADS_CONTRACTS >= 3
  ADS_AUDIT( std::all_of( R.begin() , R.end() , [ & ]( std::size_t x ) {
   return( f_text.empty() || ( f_text.compare( x , P.size() , P ) == 0 ) );
   } ) );
-#endif
  return( R );
  }
 
@@ -177,10 +174,8 @@ inline void MoveRIndex::persist( A & a )
  a( f_n , f_w , f_wi , f_lf , f_tag , f_cnt , f_phi , f_end , f_endPhi );
  a.require( ( f_w >= 1 ) && ( f_w <= 64 ) && ( f_wi >= 1 ) && ( f_wi <= 64 ) ,
 	    "the sizes of a MoveRIndex" );
-#if ADS_CONTRACTS >= 3
  if constexpr( A::loading )
   f_text.clear();  // no audit of the text
-#endif
  }
 
 /*--------------------------------------------------------------------------*/

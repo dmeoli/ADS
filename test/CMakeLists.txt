@@ -291,6 +291,42 @@ foreach (t config_unit_core config_unit_full config_units)
     target_compile_options(${t} PRIVATE ${ADS_TEST_WARNINGS})
 endforeach ()
 add_test(NAME config-units COMMAND config_units)
+
+# the units of one program at the levels 0 and 3 of the contracts [see
+# Abi.h and contract_units.cpp], under the sanitizers of the addresses and
+# of the undefined behavior where the compiler links them
+include(CheckCXXSourceCompiles)
+include(CMakePushCheckState)
+cmake_push_check_state(RESET)
+set(CMAKE_REQUIRED_FLAGS "-fsanitize=address,undefined")
+set(CMAKE_REQUIRED_LINK_OPTIONS "-fsanitize=address,undefined")
+check_cxx_source_compiles("int main() { return 0; }" ADS_HAS_ASAN_UBSAN)
+cmake_pop_check_state()
+set(ADS_CONTRACT_SAN "")
+if (ADS_HAS_ASAN_UBSAN AND NOT ADS_SANITIZE_THREAD)
+    set(ADS_CONTRACT_SAN -fsanitize=address,undefined
+                         -fno-sanitize-recover=undefined
+                         -fno-omit-frame-pointer)
+endif ()
+add_library(contract_unit_off OBJECT contract_unit.cpp)
+target_compile_definitions(contract_unit_off PRIVATE ADS_CONTRACT_UNIT=Off
+                           ADS_CONTRACTS=0)
+add_library(contract_unit_on OBJECT contract_unit.cpp)
+target_compile_definitions(contract_unit_on PRIVATE ADS_CONTRACT_UNIT=On
+                           ADS_CONTRACTS=3)
+add_executable(contract_units contract_units.cpp
+               $<TARGET_OBJECTS:contract_unit_off>
+               $<TARGET_OBJECTS:contract_unit_on>)
+target_compile_definitions(contract_units PRIVATE ADS_CONTRACTS=1)
+foreach (t contract_unit_off contract_unit_on contract_units)
+    target_link_libraries(${t} PRIVATE ADS::ADS)
+    target_compile_options(${t} PRIVATE ${ADS_TEST_WARNINGS}
+                           ${ADS_CONTRACT_SAN})
+endforeach ()
+target_link_options(contract_units PRIVATE ${ADS_CONTRACT_SAN})
+add_test(NAME contract-units COMMAND contract_units)
+set_tests_properties(contract-units PROPERTIES ENVIRONMENT
+        "ASAN_OPTIONS=detect_leaks=1;UBSAN_OPTIONS=print_stacktrace=1")
 if (ADS_USE_BOOST)
     add_library(config_link_core OBJECT EXCLUDE_FROM_ALL config_link.cpp)
     target_link_libraries(config_link_core PRIVATE ADS::core)

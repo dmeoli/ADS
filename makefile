@@ -217,6 +217,27 @@ test-config: | $(BUILD)
 	 $(BUILD)/config_unit_full.o $(LIBS)
 	$(BUILD)/config_units$(ADSEXE)
 
+# the units of one program at the levels 0 and 3 of the contracts, not in
+# tests.txt [see ADS/Abi.h and test/contract_units.cpp], under the
+# sanitizers of the addresses and of the undefined behavior where the
+# compiler links them
+CONTRACTSAN = $(shell echo 'int main(){}' | $(CXX) -x c++ - \
+              -fsanitize=address,undefined -o $(ADSTRY) >$(ADSNULL) 2>&1 \
+              && echo -fsanitize=address,undefined \
+              -fno-sanitize-recover=undefined)
+test-contract: | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(ADSINC) $(CONTRACTSAN) -DADS_CONTRACTS=0 \
+	 -DADS_CONTRACT_UNIT=Off -c -o $(BUILD)/contract_unit_off.o \
+	 test/contract_unit.cpp
+	$(CXX) $(CXXFLAGS) $(ADSINC) $(CONTRACTSAN) -DADS_CONTRACTS=3 \
+	 -DADS_CONTRACT_UNIT=On -c -o $(BUILD)/contract_unit_on.o \
+	 test/contract_unit.cpp
+	$(CXX) $(CXXFLAGS) $(ADSINC) $(CONTRACTSAN) \
+	 -o $(BUILD)/contract_units$(ADSEXE) test/contract_units.cpp \
+	 $(BUILD)/contract_unit_off.o $(BUILD)/contract_unit_on.o \
+	 $(ADSLIB) $(CONTRACTSAN)
+	$(BUILD)/contract_units$(ADSEXE)
+
 # the sort and the runtime over the processes of MPI, and the examples of
 # MPI of appendix C of the manual [see test/interop_examples_mpi.cpp], not in
 # tests.txt: make test-mpi [MPICXX=mpicxx] [MPIRUN=mpirun], on 1 to 4
@@ -315,7 +336,7 @@ test-modification-attach: | $(BUILD)
 	@echo "PASSED modification-attach"
 
 test: $(addprefix test-,$(PROGRAMS)) $(MODBIN) test-fastflow-order \
-      test-modification-attach test-abi test-config \
+      test-modification-attach test-abi test-config test-contract \
       $(if $(HASPY),test-sets)
 	@failed=$$(cat $(addprefix $(BUILD)/,$(addsuffix .failed,$(PROGRAMS))) \
 	| awk '{s += $$1} END {print s + 0}'); \
@@ -907,7 +928,7 @@ install:
 clean::
 	rm -rf $(BUILD)
 
-.PHONY: all test test-mpi test-boost-mpi test-abi test-config bench \
-        install clean backends sets test-sets
+.PHONY: all test test-mpi test-boost-mpi test-abi test-config \
+        test-contract bench install clean backends sets test-sets
 
 ############################### End of makefile ###############################

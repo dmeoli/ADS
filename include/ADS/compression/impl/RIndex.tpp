@@ -20,9 +20,8 @@ namespace ADS
 inline RIndex::RIndex( std::string_view s ) : f_n( s.size() )
 {
  ADS_PRE( std::uint64_t( s.size() ) < ( std::uint64_t( 1 ) << 32 ) );
-#if ADS_CONTRACTS >= 3
- f_text.assign( s );
-#endif
+ if constexpr( ADS_CONTRACTS >= 3 )
+  f_text.assign( s );
  const detail::SentinelSuffixArray sa( s );
  const std::size_t rows = f_n + 1;
  f_w = std::max( 1 , int( std::bit_width( rows ) ) );
@@ -156,11 +155,9 @@ inline std::vector< std::size_t > RIndex::locate( std::string_view P ) const
  for( std::size_t k = first + 1 ; k < last ; ++k )
   R.push_back( v = phi( v ) );
  std::sort( R.begin() , R.end() );
-#if ADS_CONTRACTS >= 3
  ADS_AUDIT( std::all_of( R.begin() , R.end() , [ & ]( std::size_t p ) {
   return( f_text.empty() || ( f_text.compare( p , P.size() , P ) == 0 ) );
   } ) );
-#endif
  return( R );
  }
 
@@ -181,10 +178,8 @@ inline void RIndex::persist( A & a )
  a.require( ( f_w >= 1 ) && ( f_w <= 64 ) && ( f_wr >= 1 ) && ( f_wr <= 64 ) &&
 	      ( f_start.size() == f_head.size() ) ,
 	    "the sizes of an RIndex" );
-#if ADS_CONTRACTS >= 3
  if constexpr( A::loading )
   f_text.clear();  // no audit of the text
-#endif
  }
 
 /*--------------------------------------------------------------------------*/

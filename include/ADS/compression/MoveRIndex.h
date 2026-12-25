@@ -240,9 +240,7 @@ class MoveRIndex
  MoveStructure f_phi;                     ///< \f$ \phi \f$ on the places
  BitVector f_end;                         ///< the samples at the interval ends
  BitVector f_endPhi;                      ///< the interval of each sample - 1
-#if ADS_CONTRACTS >= 3
- std::string f_text;  ///< the text, for the audits
-#endif
+ std::string f_text;                      ///< the text, for the audits
 
  };  // end( class MoveRIndex )
 
