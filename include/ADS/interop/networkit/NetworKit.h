@@ -36,7 +36,11 @@
  * kinds. A dynamic algorithm of NetworKit is told of the changes by its
  * caller, who must change the graph and call `update()` in the same order;
  * here the observer of ADS does both, for every change that goes through
- * the wrapper.
+ * the wrapper. `Rebuilt` (which a graph of ADS sends after an assignment)
+ * has no event of NetworKit: the graph of NetworKit is built again from the
+ * graph of ADS at its next read, the events before it ignored, and
+ * `rebuilds()` counts it, since the algorithms attached must then be run
+ * again by their caller.
  *
  * NetworKit has its own graphs and many more algorithms of network
  * analysis, and ADS does not replace them: the copy lets them run on a
@@ -189,14 +193,22 @@ class NetworKitMirror
  using Weight = typename G::Weight;   ///< the type of the weights
  using Event = GraphEvent< Weight >;  ///< the events of ADS
 
+ /// a view of the graph [see `mod::view`]
+ static constexpr bool view = true;
+
  /// the mirror of \f$ g \f$ as it is now, by `toNetworKit()`
- explicit NetworKitMirror( const G & g ) : f_nk( toNetworKit( g ) ) { }
+ explicit NetworKitMirror( const G & g )
+     : f_g( &g ) , f_nk( toNetworKit( g ) ) { }
 
  NetworKitMirror( const NetworKitMirror & ) = delete;
  NetworKitMirror & operator=( const NetworKitMirror & ) = delete;
 
  /// the graph of NetworKit, on which the algorithms are built
  [[nodiscard]] const NetworKit::Graph & graph( void ) const {
+  if( f_dirty ) [[unlikely]] {
+   f_nk = toNetworKit( *f_g );
+   f_dirty = false;
+   }
   return( f_nk );
   }
 
@@ -224,6 +236,16 @@ class NetworKitMirror
  /// the number of the events told to the algorithms, one per algorithm
  [[nodiscard]] std::size_t told( void ) const { return( f_told ); }
 
+ /// the `Rebuilt` of the graph so far, after each of which the graph of
+ /// NetworKit is built again and the algorithms attached must be run again
+ [[nodiscard]] std::size_t rebuilds( void ) const { return( f_rebuilds ); }
+
+ /// anything changed: the graph of NetworKit built again at its next read
+ void on( const mod::Rebuilt & ) noexcept {
+  f_dirty = true;
+  ++f_rebuilds;
+  }
+
  /// the node inserted
  void on( const NodeInserted & e ) { one( Event( e ) ); }
  /// the node deleted, after its edges
@@ -238,6 +260,8 @@ class NetworKitMirror
  /// the events of a batch, coalesced: the graph changed by all of them,
  /// then one `updateBatch()` for each algorithm, with those of its kinds
  void on( std::span< const Event > s ) {
+  if( f_dirty )
+   return;  // in the graph of ADS, read at the rebuild
   std::vector< NetworKit::GraphEvent > E;
   std::vector< unsigned > K;
   E.reserve( s.size() );
@@ -305,6 +329,8 @@ class NetworKitMirror
 
  /// the event \f$ e \f$ made, and told to the algorithms of its kind
  void one( const Event & e ) {
+  if( f_dirty )
+   return;  // in the graph of ADS, read at the rebuild
   const NetworKit::GraphEvent x = apply( e );
   const unsigned k = kindOf< Weight >( e );
   for( const Slot & s : f_algo )
@@ -314,9 +340,12 @@ class NetworKitMirror
     }
   }
 
- NetworKit::Graph f_nk;       ///< the graph of NetworKit
- std::vector< Slot > f_algo;  ///< the algorithms attached
- std::size_t f_told = 0;      ///< the events told
+ const G * f_g;                     ///< the graph of ADS
+ mutable bool f_dirty = false;      ///< whether `Rebuilt` came
+ std::size_t f_rebuilds = 0;        ///< the `Rebuilt` so far
+ mutable NetworKit::Graph f_nk;     ///< the graph of NetworKit
+ std::vector< Slot > f_algo;        ///< the algorithms attached
+ std::size_t f_told = 0;            ///< the events told
 
  };  // end( class NetworKitMirror )
 

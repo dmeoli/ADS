@@ -30,7 +30,8 @@
  * leave. The subject policy is a parameter of the structure: `NoObservers`
  * (no member and no code), `Static< O... >` (references called directly,
  * in the order of the arguments), `Dynamic<>` (observers attached at run
- * time, a slot of erased type each and a union of their masks) and
+ * time, a slot of erased type each, whose number is given again after a
+ * detach, and a union of their masks) and
  * `Both< Static< O... > , Dynamic<> >`, the static ones first. A mutator
  * tests `listened< E >` at compile time and `wants< E >()` at run time
  * before it builds an event, which it sends by `tell( e )` (`live< E >()`,
@@ -44,8 +45,14 @@
  * hearing the changes made while it lives, all the others hearing them;
  * `channel( s1 , s2 , ... )` is a batch over several structures, each
  * observer getting its group hooks once; `tell( e , undo )` gives the
- * strong guarantee against an observer that throws, by the inverse events
- * and the undo of the structure; each kind has a revision counter. A
+ * strong guarantee against an observer that throws, by the undo of the
+ * structure and then the inverse events (`Rebuilt` to an observer that
+ * cannot hear the inverse), while at `tell( e )` and at the close of
+ * a batch the observers after one that throws are told all the same, the
+ * one that threw gets `Rebuilt` (or is marked as missed) and the first
+ * exception goes on (the destructors of the groups of RAII throw nothing,
+ * `close()` is the call that propagates it); each kind has a revision
+ * counter. A
  * structure that owns other structures (inner blocks, each named by a tag,
  * a type, and by an index when the tag names an array of blocks) tells
  * their events as
@@ -84,12 +91,17 @@
  * subject sends it `Rebuilt` instead of the events.
  *
  * Every event is delivered after its change, in a batch and out of one (an
- * erasure finds the item gone), with the state before in the event itself;
- * an observer that must read the structure before a change does so in
- * `prepare( e )`. A list may declare which of its kinds commute
- * (`commute_traits`), so that `Pending`, `coalesceByKey()` and the order
- * of `erasures_first` never move an event across one with which it does
- * not commute. A structure holds its subject as a `SubjectMember`, whose
+ * erasure finds the item gone), with the state before in the event itself,
+ * but by an emitter that declares that it tells an erasure before it
+ * (`Timing`); an observer that must read the structure before a change
+ * does so in `prepare( e )`. A list may declare which of its kinds commute
+ * (`commute_traits`), so that `Pending`, `coalesceByKey()`, the run engine
+ * of the batches and the order of `erasures_first` never move an event
+ * across one with which it does not commute; a structure may have the net
+ * events of its batches sent to every observer the erasures first or the
+ * insertions first (`Linearization`), and an observer that keeps a copy of
+ * the structure declares itself a `view`, which hears every kind that it
+ * has no `on()` for as `Rebuilt`. A structure holds its subject as a `SubjectMember`, whose
  * copy and move have no observers and whose assignment keeps those of the
  * target, told `Rebuilt`.
  *
@@ -882,11 +894,19 @@ template< class H >
  return( Relocated< H >{ e.to , e.from } );
  }
 
-/// the shift back
+/// the shift back: \f$ -\delta \f$, for a signed integer \f$ D \f$ by the
+/// negation in its unsigned type, so that the least delta, whose opposite
+/// \f$ D \f$ cannot hold, is its own inverse modulo \f$ 2^w \f$ (as the
+/// shift of the keys by it is) instead of an overflow
 template< class A , class D >
 [[nodiscard]] constexpr Shifted< A , D > inverse( const Shifted< A , D > & e )
 {
- return( Shifted< A , D >{ D() - e.delta } );
+ if constexpr( std::is_integral_v< D > && std::is_signed_v< D > ) {
+  using U = std::make_unsigned_t< D >;
+  return( Shifted< A , D >{ D( U( 0 ) - U( e.delta ) ) } );
+  }
+ else
+  return( Shifted< A , D >{ D() - e.delta } );
  }
 
 /// an event that has an inverse
@@ -1067,6 +1087,29 @@ template< class T , class E >
  using I = decltype( inverse( x.e ) );
  return( Inner< T , I >{ inverse( x.e ) , x.at } );
  }
+
+/// \cond
+namespace detail
+{
+
+/// what an event with no inverse gives in its place at a rollback: none
+/// of the lists has it, so that an observer already told of the event is
+/// marked as missed, and gets `Rebuilt` [see `Subject::emit()`]
+struct NoInverse
+{ };
+
+/// the inverse of \f$ e \f$, `NoInverse` if it has none
+template< class E >
+[[nodiscard]] constexpr auto inverseOf( const E & e )
+{
+ if constexpr( invertible< E > )
+  return( inverse( e ) );
+ else
+  return( NoInverse() );
+ }
+
+}  // end( namespace detail )
+/// \endcond
 
 /// the event `E` that a translator derives from the event `S` of a block,
 /// with its provenance: `S` is the event of the block as the outer
@@ -1316,6 +1359,126 @@ template< class O >
 concept erasing_first =
   requires { O::erasures_first; } && bool( O::erasures_first );
 
+/// an observer that keeps a view of its structure, `static constexpr bool
+/// view = true`: it hears every kind of the structure that changes it
+/// (with effects), by its own `on()` or, for a kind that it has no `on()`
+/// for, by its `on( Rebuilt )`, which it then receives in place of the
+/// event (a map at compile time, with no cost at run time); a kind that it
+/// names in `ignores_modifications`, a `list`, it does not hear at all,
+/// and a view with no `on( Rebuilt )` that misses a kind does not compile
+template< class O >
+concept view = requires { O::view; } && bool( O::view );
+
+/// \cond
+namespace detail
+{
+
+/// whether the observer `O` ignores the kind `E` on purpose, by its list
+/// `ignores_modifications`
+template< class O , class E >
+constexpr bool ignores( void )
+{
+ if constexpr( requires { typename O::ignores_modifications; } )
+  return( contains_v< E , typename O::ignores_modifications > );
+ else
+  return( false );
+ }
+
+/// whether `T` is a span, the events of a batch, not an event
+template< class T >
+inline constexpr bool is_span = false;
+
+template< class T , std::size_t N >
+inline constexpr bool is_span< std::span< T , N > > = true;
+
+/// whether the view `O` hears `E` by its `on( Rebuilt )` [see `view`]: an
+/// event, not the span of a batch, which it hears one by one
+template< class O , class E >
+concept rebuilt_for = view< O > && ( ! is_span< E > ) &&
+		      ( ! observes< O , E > ) &&
+		      ( ! std::is_same_v< E , Rebuilt > ) &&
+		      ( effects_of< E > != 0 ) && ( ! ignores< O , E >() ) &&
+		      observes< O , Rebuilt >;
+
+}  // end( namespace detail )
+/// \endcond
+
+/// when a structure tells the erasure of an item outside a batch: after
+/// the item is gone (`After`, the rule of ADS and the default), or before
+/// it leaves (`Before`, an emitter over a library whose notifiers tell an
+/// erasure before it, e.g., those of abLEMON); a structure that tells
+/// before declares `static constexpr mod::Timing erasure_timing =
+/// mod::Timing::Before`, and an observer that reads the structure in its
+/// `on()` of an erasure declares the time that it assumes by `static
+/// constexpr mod::Timing reads_erasures`, which must be that of the
+/// structure (a check at compile time, when it is attached); in a batch
+/// every event is told after its change
+enum class Timing {
+ After ,  ///< the item gone
+ Before   ///< the item still there
+ };
+
+/// \cond
+namespace detail
+{
+
+/// when the structure `S` tells an erasure [see `Timing`]
+template< class S >
+constexpr Timing erasure_timing_of( void )
+{
+ if constexpr( requires { S::erasure_timing; } )
+  return( Timing( S::erasure_timing ) );
+ else
+  return( Timing::After );
+ }
+
+/// the check that the observer `O`, if it reads the structure `S` at an
+/// erasure, assumes the time at which `S` tells it
+template< class S , class O >
+constexpr void checkTiming( void )
+{
+ if constexpr( ! std::is_void_v< S > &&
+	       requires { O::reads_erasures; } )
+  static_assert( Timing( O::reads_erasures ) == erasure_timing_of< S >() ,
+		 "ADS: the observer reads the structure at an erasure at "
+		 "another time than the structure tells it [see Timing]" );
+ }
+
+}  // end( namespace detail )
+/// \endcond
+
+/// the order in which a structure has the net events of a batch sent to
+/// every observer, within each run of events of items (between two global
+/// events): that of the first event of each (the default), the erasures
+/// first, then the changes, then the insertions (`ErasuresFirst`, a valid
+/// history whenever the states that the structure allows are closed under
+/// subsets, e.g., a forest, a matching), or the insertions first, then
+/// the changes, then the erasures (`InsertionsFirst`, whenever they are
+/// closed under supersets, e.g., a connected graph); a structure declares
+/// it by `static constexpr mod::Linearization linearization`
+enum class Linearization {
+ First ,          ///< the order of the first event of each net event
+ ErasuresFirst ,  ///< erasures, changes, insertions
+ InsertionsFirst  ///< insertions, changes, erasures
+ };
+
+/// \cond
+namespace detail
+{
+
+/// the order of the net events of the structure `S` [see `Linearization`]
+template< class S >
+constexpr Linearization linearization_of( void )
+{
+ if constexpr( requires { S::linearization; } )
+  return( Linearization( S::linearization ) );
+ else
+  return( Linearization::First );
+ }
+
+}  // end( namespace detail )
+/// \endcond
+
 /// an observer that a client may keep from hearing the changes that it
 /// makes itself, `static constexpr bool inhibitable = true`: as a static
 /// observer it has a bit of its subject, tested at each delivery, which
@@ -1326,7 +1489,9 @@ template< class O >
 concept inhibitable = requires { O::inhibitable; } && bool( O::inhibitable );
 
 /// an observer with a filter of the kinds at run time: the bit \f$ i \f$
-/// of `mask()` for the \f$ i \f$-th event of the structure
+/// of `mask()` for the \f$ i \f$-th event of the structure, read at each
+/// delivery for a static observer, once at its attach for a dynamic one
+/// (its slot keeps the mask: attach it again to change it)
 template< class O >
 concept masked = requires( const O & o )
 {
@@ -1368,6 +1533,14 @@ struct Direct
  static decltype( auto ) one( O & o ,
 			      const E & e ) noexcept( noexcept( o.on( e ) ) ) {
   return( o.on( e ) );
+  }
+ /// `o.on( Rebuilt{} )` in place of \f$ e \f$, of a kind that the view
+ /// \f$ o \f$ has no `on()` for [see `view`]
+ template< class O , class E >
+  requires detail::rebuilt_for< O , E >
+ static decltype( auto ) one( O & o , const E & ) noexcept(
+   noexcept( o.on( Rebuilt{} ) ) ) {
+  return( o.on( Rebuilt{} ) );
   }
  /// `o.on( s )`
  template< class O , class E >
@@ -1496,6 +1669,12 @@ struct Unwrap
  static bool prepare( const O & o , const Inner< Tag , E > & x ) {
   return( A::prepare( o , x.e ) );
   }
+ /// `A::audit( o , s )`, against the outer structure \f$ s \f$
+ template< class O , class S >
+  requires requires( const O & o , const S & s ) { A::audit( o , s ); }
+ static bool audit( const O & o , const S & s ) {
+  return( bool( A::audit( o , s ) ) );
+  }
  /// `A::begin( o , g )`
  template< class O >
   requires detail::adapts_group< A , O >
@@ -1536,6 +1715,12 @@ struct UnwrapAt
  static decltype( auto ) one( O & o , const Inner< Tag , E > & x ) noexcept(
    noexcept( o.on( x.e , std::size_t( x.at ) ) ) ) {
   return( o.on( x.e , std::size_t( x.at ) ) );
+  }
+ /// `Direct::audit( o , s )`, against the outer structure \f$ s \f$
+ template< class O , class S >
+  requires requires( const O & o , const S & s ) { Direct::audit( o , s ); }
+ static bool audit( const O & o , const S & s ) {
+  return( Direct::audit( o , s ) );
   }
  /// `Direct::begin( o , g )`
  template< class O >
@@ -1712,10 +1897,18 @@ struct commute_listed
 struct commute_all
 { };
 
+/// the commutation of a `Pending` that holds only events of items, as a
+/// run of the rule (1.15) [see `run_commutation`]: that of the list, by
+/// `commute_traits`, among the events of items alone, so that the places
+/// of the kinds that commute with every event of items are not kept
+struct commute_items
+{ };
+
 /// a commutation of a `Pending` and of `coalesceByKey()`
 template< class C >
 concept commute_policy =
-  std::same_as< C , commute_listed > || std::same_as< C , commute_all >;
+  std::same_as< C , commute_listed > || std::same_as< C , commute_all > ||
+  std::same_as< C , commute_items >;
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- THE COMPOSITIONS ----------------------------*/
@@ -1888,6 +2081,13 @@ struct Barriers< L , commute_listed , D >
   }
  };
 
+/// the barriers of a `Pending` of events of items of a list that declares
+/// its commutation: as with `commute_listed`
+template< class L , bool D >
+ requires( D )
+struct Barriers< L , commute_items , D > : Barriers< L , commute_listed , D >
+{ };
+
 /// the kinds of `L` that the kind `k` does not commute with, as bits: by
 /// pairs when the list declares its commutation, by the events of items
 /// (which commute with each other and with nothing else) when it does not
@@ -1918,6 +2118,34 @@ inline constexpr auto noncommuting = [] {
    ( ( m[ i++ ] = item_role< E > ? all & ~items : all ) , ... );
    }( static_cast< L * >( nullptr ) );
  return( m );
+ }();
+
+/// the kinds of `L` that the kind `k` does not commute with under the
+/// commutation `C`: those of `noncommuting`, only the events of items
+/// with `commute_items`
+template< class L , class C >
+inline constexpr auto noncommuting_by = [] {
+ std::array< std::uint64_t , L::size > m = noncommuting< L >;
+ if constexpr( std::same_as< C , commute_items > ) {
+  std::uint64_t items = 0;
+  [ & ]< class... E >( list< E... > * ) {
+   std::size_t j = 0;
+   ( ( items |= std::uint64_t( item_role< E > ? 1 : 0 ) << j++ ) , ... );
+   }( static_cast< L * >( nullptr ) );
+  for( auto & x : m )
+   x &= items;
+  }
+ return( m );
+ }();
+
+/// the kinds of `L` that some kind does not commute with under `C`, as
+/// bits: the only ones whose places a `Pending` keeps
+template< class L , class C >
+inline constexpr std::uint64_t barred = [] {
+ std::uint64_t b = 0;
+ for( const std::uint64_t x : noncommuting_by< L , C > )
+  b |= x;
+ return( b );
  }();
 
 }  // end( namespace detail )
@@ -2077,7 +2305,7 @@ class Pending
 {
 
  static_assert( commute_policy< Commute > ,
-		"ADS: commute_listed or commute_all" );
+		"ADS: commute_listed, commute_all or commute_items" );
 
  using Var = variant_t< L >;              ///< an event
  using K = detail::key_of_t< L , KeyOf >;  ///< a key
@@ -2399,6 +2627,11 @@ struct kinds_of< A , O , list< E... > >
  static constexpr bool keep = ( calls_keep< A , O , E > || ... );
  static constexpr bool nothrow_ok =
    ( ( ! must_not_throw< E > || calls_nothrow< A , O , E > ) && ... );
+ /// whether `O` hears every kind with effects that it does not ignore
+ static constexpr bool complete =
+   ( ( calls< A , O , E > || ( effects_of< E > == 0 ) ||
+       ignores< O , E >() ) &&
+     ... );
  };
 
 /// whether every type of the list `R` is in the list `L`
@@ -2439,22 +2672,30 @@ constexpr void check( void )
  static_assert( kinds_of< A , O , L >::nothrow_ok ,
 		"ADS: on() of Erased, BulkErased, Cleared, Rebuilt and "
 		"Replaced must be noexcept" );
+ static_assert( ! view< O > || kinds_of< A , O , L >::complete ,
+		"ADS: a view has an on() for every kind of the structure "
+		"with effects, or an on( Rebuilt ), or names the kind in "
+		"ignores_modifications" );
  }
 
 /// the events \f$ C \f$ in \f$ \mathit{out} \f$, within each run of events
 /// of items the erasures first, then the changes, then the insertions, each
-/// part in its order [see `erasing_first`]
+/// part in its order [see `erasing_first`], or, with \f$ \mathit{up} \f$,
+/// the insertions first, then the changes, then the erasures [see
+/// `Linearization`]
 template< class L , class Var >
-void byRole( std::span< const Var > C , std::vector< Var > & out );
+void byRole( std::span< const Var > C , std::vector< Var > & out ,
+	     bool up = false );
 
 /// calls f.template operator()< E >() for the event E of index k of L
 template< class L , class F >
 void visitKind( std::size_t k , F && f );
 
 /// the events of the run R, all of kind E, given to o through A: as one
-/// span when it takes them, one by one otherwise; whether it asked to leave
+/// span when it takes them, one by one otherwise; \f$ \mathit{leave} \f$
+/// set as soon as it asks to leave, also if a later event throws
 template< class A , class O , class E , class Var >
-bool giveRun( O & o , std::span< const Var > R );
+void giveRun( O & o , std::span< const Var > R , bool & leave );
 
 /// the detached static observers, as bits, kept only if one may leave
 template< bool B >
@@ -2499,13 +2740,43 @@ struct StaticCounts< N , true >
  void rebuild( std::size_t i ) { ++c[ i ].rebuilds; }
  };
 
+/// where a batch opens in the events that its subject collects: the spoils
+/// of the buffer so far and the events collected, so that a rollback after
+/// a spoil, which empties the buffer, keeps only its `Rebuilt` [see
+/// `Subject::since()`]
+struct BatchMark
+{
+ std::size_t spoils = 0;  ///< the spoils of the buffer before the open
+ std::size_t at = 0;      ///< the events collected before the open
+ };
+
 /// where an event outside a batch got to: the static observers told, as
-/// bits, and the dynamic slot that threw (the size if none)
+/// bits, the position of the dynamic slot that threw (the number of the
+/// slots if none), whether an observer threw while the others were told
+/// all the same (its set keeps the first exception [see `fault()`]), and
+/// whether a dynamic observer left, its slot to be made free after the
+/// outermost delivery [see `Slots::tidy()`]
 struct Trail
 {
  std::uint64_t st = 0;
  std::size_t dy = 0;
+ bool failed = false;
+ bool gone = false;
  };
+
+/// what the call of an observer in a slot gave: nothing, `Keep::Detach`,
+/// or an exception, which the slot keeps [see `Slots`]
+enum class Told : unsigned char { Yes , Detach , Threw };
+
+/// the first exception of the observers of a set, kept while the others
+/// are told: the current one noted in \f$ x \f$ unless \f$ x \f$ has one,
+/// and \f$ t \f$ marked as failed
+inline void noteFault( std::exception_ptr & x , Trail & t ) noexcept
+{
+ if( ! x )
+  x = std::current_exception();
+ t.failed = true;
+ }
 
 /// the group hooks of the batches that a channel closes: the observers
 /// whose `group_begin()` was called, in their order, each with its
@@ -2561,6 +2832,35 @@ bool beginGroup( void * o , void ( *end )( void * ) , B && begin )
  return( false );
  }
 
+/// `group_end()` of an observer whose group began outside a channel,
+/// called if an exception leaves the scope before `dismiss()`, its own
+/// exception swallowed (the first one goes on): so that an observer that
+/// throws in a group gets its `group_end()` all the same, as in a channel
+class EndOnThrow
+{
+ public:
+ /// \f$ \mathit{end}( o ) \f$ on a throw, nothing if \f$ \mathit{end}
+ /// \f$ is null
+ EndOnThrow( void ( *end )( void * ) , void * o ) noexcept
+     : f_end( end ) , f_o( o ) { }
+ EndOnThrow( const EndOnThrow & ) = delete;
+ EndOnThrow & operator=( const EndOnThrow & ) = delete;
+ /// the group ended normally: nothing to do
+ void dismiss( void ) const noexcept { f_end = nullptr; }
+ ~EndOnThrow() {
+  if( f_end )
+   try {
+    f_end( f_o );
+    }
+   catch( ... ) {
+    }
+  }
+
+ private:
+ mutable void ( *f_end )( void * );
+ void * f_o;
+ };
+
 /// the address of the observer \f$ o \f$, the key of a channel
 template< class O >
 void * addressOf( O & o )
@@ -2602,7 +2902,11 @@ struct NoStatic
  template< class Var >
  constexpr void deliverGroup( std::span< const Var > , std::uint64_t ,
 			      const Group & , std::vector< Var > & ,
-			      std::vector< Var > & ) { }
+			      std::vector< Var > & , Trail & ) { }
+ constexpr void heal( void ) noexcept { }
+ [[nodiscard]] std::exception_ptr fault( void ) noexcept {
+  return( std::exception_ptr() );
+  }
  };
 
 /// the static observers `X...` of a structure of the events `L` and of
@@ -2664,6 +2968,7 @@ class StaticSet
   static_assert( N <= 64 , "ADS: at most 64 static observers" );
   ( check< typename held< X >::adapter , typename held< X >::object , L >() ,
     ... );
+  ( checkTiming< Obs , typename held< X >::object >() , ... );
   checkOrder( std::make_index_sequence< N >() );
   }
 
@@ -2733,14 +3038,44 @@ class StaticSet
 
  /// the net events \f$ C \f$ of a batch to every observer, with the
  /// scratch \f$ \mathit{tmp} \f$ and \f$ \mathit{ord} \f$ of the
- /// subject [see `groupOne()`]
+ /// subject [see `groupOne()`]; an observer that throws is marked as
+ /// missed, the others are told all the same, and \f$ t \f$ is failed
  template< class Var >
  void deliverGroup( std::span< const Var > C , std::uint64_t kinds ,
 		    const Group & g , std::vector< Var > & tmp ,
-		    std::vector< Var > & ord ) {
+		    std::vector< Var > & ord , Trail & t ) {
   [ & ]< std::size_t... I >( std::index_sequence< I... > ) {
-   ( groupOne< I >( C , kinds , g , tmp , ord ) , ... );
+   ( guardOne< I >( t , [ & ]( void ) {
+      groupOne< I >( C , kinds , g , tmp , ord );
+      } ) ,
+     ... );
    }( std::make_index_sequence< N >() );
+  }
+
+ /// `Rebuilt` to each observer marked as missed that hears it, which is
+ /// then no longer missed; one that throws again stays missed
+ void heal( void ) noexcept {
+  if( f_miss != 0 ) [[unlikely]]
+   [ & ]< std::size_t... I >( std::index_sequence< I... > ) {
+    ( healOne< I >() , ... );
+    }( std::make_index_sequence< N >() );
+  }
+
+ /// the first exception of an observer since the last call, if any
+ [[nodiscard]] std::exception_ptr fault( void ) noexcept {
+  return( std::exchange( f_fault , nullptr ) );
+  }
+
+ /// whether the observer \f$ i \f$ missed events, by an exception of its
+ /// own, with no `Rebuilt` since
+ [[nodiscard]] bool missed( std::size_t i ) const {
+  return( ( f_miss >> i ) & 1u );
+  }
+
+ /// the observer \f$ i \f$ no longer missed, e.g., brought up to date by
+ /// the caller
+ void clearMissed( std::size_t i ) {
+  f_miss &= ~( std::uint64_t( 1 ) << i );
   }
 
  [[nodiscard]] Counts counts( std::size_t i ) const {
@@ -2789,10 +3124,15 @@ class StaticSet
  template< class Var >
  void deliverGroupTo( std::size_t i , std::span< const Var > C ,
 		      std::uint64_t kinds , const Group & g ,
-		      std::vector< Var > & tmp ) {
+		      std::vector< Var > & tmp , Trail & t ) {
   std::vector< Var > ord;
   [ & ]< std::size_t... I >( std::index_sequence< I... > ) {
-   ( ( I == i ? groupOne< I , true >( C , kinds , g , tmp , ord ) : void() ) ,
+   ( ( I == i ? guardOne< I >( t ,
+			       [ & ]( void ) {
+				groupOne< I , true >( C , kinds , g , tmp ,
+						      ord );
+				} )
+	      : void() ) ,
      ... );
    }( std::make_index_sequence< N >() );
   }
@@ -2814,6 +3154,24 @@ class StaticSet
   return( m );
   }
 
+ /// \f$ f() \f$, the delivery to the observer I: if it throws, the
+ /// observer is marked as missed, the first exception kept and \f$ t \f$
+ /// failed, so that the next observers are told all the same
+ template< std::size_t I , class F >
+ void guardOne( Trail & t , F && f ) {
+  try {
+   f();
+   }
+  catch( ... ) {
+   if( ! f_off.off( I ) )  // one that left is not missed
+    f_miss |= std::uint64_t( 1 ) << I;
+   noteFault( f_fault , t );
+   }
+  }
+
+ /// \f$ e \f$ to the observer I, if it wants it: with \f$ T \f$ (the
+ /// strong guarantee) its exception goes on at once, else it is kept
+ /// [see `guardOne()`] and the next observers are told
  template< std::size_t I , bool T , class E >
  void step( const E & e , Trail & t ) {
   if constexpr( calls< Ai< I > , Oi< I > , E > ) {
@@ -2822,23 +3180,61 @@ class StaticSet
    f_counts.event( I );
    if constexpr( std::is_same_v< E , Rebuilt > )
     f_counts.rebuild( I );
-   if constexpr( calls_keep< Ai< I > , Oi< I > , E > ) {
-    if( Ai< I >::one( std::get< I >( f_o ) , e ) == Keep::Detach )
-     f_off.set( I );
+   const auto one = [ & ]( void ) {
+    if constexpr( calls_keep< Ai< I > , Oi< I > , E > ) {
+     if( Ai< I >::one( std::get< I >( f_o ) , e ) == Keep::Detach )
+      f_off.set( I );
+     }
+    else
+     Ai< I >::one( std::get< I >( f_o ) , e );
+    };
+   if constexpr( T ) {
+    one();
+    t.st |= std::uint64_t( 1 ) << I;
     }
    else
-    Ai< I >::one( std::get< I >( f_o ) , e );
-   if constexpr( T )
-    t.st |= std::uint64_t( 1 ) << I;
+    guardOne< I >( t , one );
    }
   }
 
- template< std::size_t I , class E , class Inv >
- void back( const Inv & e , const Trail & t ,
-	    std::uint64_t & leave ) noexcept {
-  if constexpr( calls< Ai< I > , Oi< I > , Inv > ) {
-   if( ( ( t.st >> I ) & 1u ) == 0 )
+ /// `Rebuilt` to the observer I if it is missed and hears it
+ template< std::size_t I >
+ void healOne( void ) noexcept {
+  if constexpr( calls< Ai< I > , Oi< I > , Rebuilt > ) {
+   if( ( ( f_miss >> I ) & 1u ) == 0 )
     return;
+   if( ! wants< I , Rebuilt >() )
+    return;
+   try {
+    f_counts.event( I );
+    f_counts.rebuild( I );
+    if constexpr( calls_keep< Ai< I > , Oi< I > , Rebuilt > ) {
+     if( Ai< I >::one( std::get< I >( f_o ) , Rebuilt{} ) == Keep::Detach )
+      f_off.set( I );
+     }
+    else
+     Ai< I >::one( std::get< I >( f_o ) , Rebuilt{} );
+    f_miss &= ~( std::uint64_t( 1 ) << I );
+    }
+   catch( ... ) {
+    }  // still missed
+   }
+  }
+
+ /// the inverse \f$ e \f$ to the observer I if it was told the event:
+ /// one that has no `on()` for it (or no inverse, `NoInverse`) is marked
+ /// as missed, so that it gets `Rebuilt` [see `heal()`]
+ template< std::size_t I , class E , class Inv >
+ void back( [[maybe_unused]] const Inv & e , const Trail & t ,
+	    [[maybe_unused]] std::uint64_t & leave ) noexcept {
+  if( ( ( t.st >> I ) & 1u ) == 0 )
+   return;
+  if( f_off.off( I ) )
+   return;  // it left at the event, as a dynamic one that left
+  if constexpr( std::is_same_v< Inv , detail::NoInverse > ||
+		! calls< Ai< I > , Oi< I > , Inv > )
+   f_miss |= std::uint64_t( 1 ) << I;
+  else {
    try {
     if constexpr( calls_keep< Ai< I > , Oi< I > , Inv > ) {
      if( Ai< I >::one( std::get< I >( f_o ) , e ) == Keep::Detach )
@@ -2848,7 +3244,8 @@ class StaticSet
      Ai< I >::one( std::get< I >( f_o ) , e );
     }
    catch( ... ) {
-    }  // the first exception wins
+    f_miss |= std::uint64_t( 1 ) << I;  // the first exception wins
+    }
    }
   }
 
@@ -2868,6 +3265,8 @@ class StaticSet
   if constexpr( inh< I > )
    if( f_as.off( I ) )
     return( true );  // kept from hearing: behind on purpose
+  if( ( f_miss >> I ) & 1u )
+   return( true );  // missed events: behind, and known to be
   if constexpr( calls_audit< Ai< I > , Oi< I > , S > )
    return( Ai< I >::audit( std::get< I >( f_o ) , s ) );
   else
@@ -2902,6 +3301,11 @@ class StaticSet
    ends = beginGroup( addressOf( o ) , &endOf< I > ,
 		      [ & ]( void ) { Ai< I >::begin( o , g ); } );
   bool leave = false;
+  // group_end() also when an on() throws, outside a channel (which ends
+  // the groups it began itself)
+  const EndOnThrow closing(
+    ( calls_group< Ai< I > , Oi< I > > && ends ) ? &endOf< I > : nullptr ,
+    addressOf( o ) );
   if constexpr( calls_span< Ai< I > , Oi< I > , Var > ) {
    if( ( kinds & ~m ) == 0 )
     Ai< I >::many( o , C );
@@ -2915,21 +3319,29 @@ class StaticSet
    }
   else {
    std::size_t i = 0;
-   while( i < C.size() ) {
-    const std::size_t k = C[ i ].index();
-    std::size_t j = i + 1;
-    while( ( j < C.size() ) && ( C[ j ].index() == k ) )
-     ++j;
-    if( ( m >> k ) & 1u )
-     visitKind< L >( k , [ & ]< class E >() {
-      if constexpr( calls< Ai< I > , Oi< I > , E > )
-       leave =
-	 giveRun< Ai< I > , Oi< I > , E >( o ,
-					   C.subspan( i , j - i ) ) || leave;
-      } );
-    i = j;
+   try {
+    while( i < C.size() ) {
+     const std::size_t k = C[ i ].index();
+     std::size_t j = i + 1;
+     while( ( j < C.size() ) && ( C[ j ].index() == k ) )
+      ++j;
+     if( ( m >> k ) & 1u )
+      visitKind< L >( k , [ & ]< class E >() {
+       if constexpr( calls< Ai< I > , Oi< I > , E > )
+	giveRun< Ai< I > , Oi< I > , E >( o , C.subspan( i , j - i ) ,
+					  leave );
+       } );
+     i = j;
+     }
+    }
+   catch( ... ) {
+    if constexpr( may_leave )
+     if( leave )
+      f_off.set( I );  // it asked to leave before it threw
+    throw;
     }
    }
+  closing.dismiss();
   if constexpr( calls_group< Ai< I > , Oi< I > > )
    if( ends )
     Ai< I >::end( o );
@@ -2946,7 +3358,13 @@ class StaticSet
   if constexpr( calls_group< Ai< I > , Oi< I > > )
    ends = beginGroup( addressOf( o ) , &endOf< I > ,
 		      [ & ]( void ) { Ai< I >::begin( o , g ); } );
-  Ai< I >::rebuilt( o );
+  {
+   const EndOnThrow closing(
+     ( calls_group< Ai< I > , Oi< I > > && ends ) ? &endOf< I > : nullptr ,
+     addressOf( o ) );
+   Ai< I >::rebuilt( o );
+   closing.dismiss();
+   }
   if constexpr( calls_group< Ai< I > , Oi< I > > )
    if( ends )
     Ai< I >::end( o );
@@ -2988,6 +3406,10 @@ class StaticSet
  ADS_NO_UNIQUE_ADDRESS StaticCounts< N > f_counts;
  /// the observers kept from hearing, kept only if one may be
  ADS_NO_UNIQUE_ADDRESS OffBits< may_inhibit > f_as;
+ /// the observers that missed events by an exception of their own, with
+ /// no `Rebuilt` since, as bits
+ std::uint64_t f_miss = 0;
+ std::exception_ptr f_fault;  ///< the first exception not yet taken
 
  };  // end( class StaticSet )
 
@@ -3018,12 +3440,20 @@ struct NoSlots
  template< class Var >
  constexpr void deliverGroup( std::span< const Var > , std::uint64_t ,
 			      const Group & , std::vector< Var > & ,
-			      std::vector< Var > & ) { }
+			      std::vector< Var > & , Trail & ) { }
+ constexpr bool heal( void ) noexcept { return( false ); }
+ constexpr void tidy( void ) { }
+ [[nodiscard]] std::exception_ptr fault( void ) noexcept {
+  return( std::exception_ptr() );
+  }
  };
 
 /// the dynamic observers of a structure of the events `L` and of the
-/// observed object `Obs`, each in a slot of erased type, in the order of
-/// their attachment
+/// observed object `Obs`, each in a slot of erased type, told in the order
+/// of their attachment; the number of a detached observer is given again
+/// to the next one attached, so that the slots are at most the observers
+/// attached at once, and an event costs the observers attached now, not
+/// all those ever attached
 template< class L , class Obs >
 class Slots
 {
@@ -3036,12 +3466,16 @@ class Slots
  {
   void * o = nullptr;      ///< the observer, null if gone
   std::uint64_t mask = 0;  ///< the kinds it wants
-  /// its `on( e )` of each kind
-  std::array< Keep ( * )( void * , const void * ) , K > one{};
+  /// its `on( e )` of each kind, which keeps its exception in the third
+  /// argument, if empty, and throws nothing
+  std::array< Told ( * )( void * , const void * , std::exception_ptr & ) ,
+	      K >
+    one{};
   /// its `prepare( e )` of each kind
   std::array< bool ( * )( const void * , const void * ) , K > prep{};
   /// a run of events of each kind
-  std::array< bool ( * )( void * , std::span< const Var > ) , K > run{};
+  std::array< void ( * )( void * , std::span< const Var > , bool & ) , K >
+    run{};
   /// its `on( s )` of the variant
   void ( *all )( void * , std::span< const Var > ) = nullptr;
   /// its group hooks
@@ -3056,6 +3490,12 @@ class Slots
   Counts counts;           ///< its counts
   int as = 0;              ///< the guards that keep it from hearing
   std::uint64_t held = 0;  ///< its mask, set aside while it is kept
+  /// whether it missed events by an exception of its own, with no
+  /// `Rebuilt` since
+  bool missed = false;
+  /// whether it is the slot of an observer gone while guards kept it,
+  /// out of the observers and not yet free, until its last guard ends
+  bool parked = false;
   };
 
  public:
@@ -3074,7 +3514,18 @@ class Slots
  template< class A , class D >
  int attach( D & o );
 
- void detach( int id );
+ /// detaches the observer number \f$ \mathit{id} \f$: its slot made free
+ /// at once with \f$ \mathit{now} \f$, else left to `tidy()`, e.g.,
+ /// while a delivery reads the slots
+ void detach( int id , bool now = true );
+
+ /// the slots of the observers gone since the last `prune()` made free:
+ /// none of them is freed while a delivery runs, since the delivery reads
+ /// the list of the observers by position
+ void tidy( void ) {
+  if( f_gone ) [[unlikely]]
+   prune();
+  }
 
  [[nodiscard]] bool attached( int id ) const {
   return( ( id >= 0 ) && ( id < int( f_s.size() ) ) &&
@@ -3095,11 +3546,35 @@ class Slots
 
  void deliverGroup( std::span< const Var > C , std::uint64_t kinds ,
 		    const Group & g , std::vector< Var > & tmp ,
-		    std::vector< Var > & ord );
+		    std::vector< Var > & ord , Trail & t );
 
  [[nodiscard]] Counts counts( int id ) const {
   return( f_s[ std::size_t( id ) ].counts );
   }
+
+ /// `Rebuilt` to each observer marked as missed that hears it, which is
+ /// then no longer missed; one that throws again stays missed; whether
+ /// one left, its slot left to `tidy()`
+ bool heal( void ) noexcept;
+
+ /// the first exception of an observer since the last call, if any
+ [[nodiscard]] std::exception_ptr fault( void ) noexcept {
+  return( std::exchange( f_fault , nullptr ) );
+  }
+
+ /// whether the observer number \f$ \mathit{id} \f$ missed events, by
+ /// an exception of its own, with no `Rebuilt` since
+ [[nodiscard]] bool missed( int id ) const {
+  return( attached( id ) && f_s[ std::size_t( id ) ].missed );
+  }
+
+ /// the observer number \f$ \mathit{id} \f$ no longer missed, e.g.,
+ /// brought up to date by the caller
+ void clearMissed( int id ) { f_s[ std::size_t( id ) ].missed = false; }
+
+ /// the slots, those of the observers attached and the free ones: at most
+ /// the observers attached at once
+ [[nodiscard]] std::size_t capacity( void ) const { return( f_s.size() ); }
 
  /// the observer number \f$ \mathit{id} \f$ kept from hearing
  /// (\f$ \mathit{on} \f$), its mask set aside, or a guard of it
@@ -3110,7 +3585,7 @@ class Slots
  /// \f$
  void inhibited( std::vector< int > & out ) const {
   if( f_kept > 0 )
-   for( std::size_t i = 0 ; i < f_s.size() ; ++i )
+   for( const auto i : f_on )
     if( f_s[ i ].as > 0 )
      out.push_back( int( i ) );
   }
@@ -3125,19 +3600,17 @@ class Slots
  /// the net events \f$ C \f$ of a batch to the observer number
  /// \f$ \mathit{id} \f$ alone, were it not kept
  void deliverGroupTo( int id , std::span< const Var > C , std::uint64_t kinds ,
-		      const Group & g , std::vector< Var > & tmp );
-
- /// whether a slot is being called, when attach() and detach() are not
- /// allowed
- bool f_busy = false;
+		      const Group & g , std::vector< Var > & tmp , Trail & t );
 
  private:
- /// the net events \f$ C_0 \f$ to the slot \f$ s \f$, with its mask
- /// \f$ m \f$ (\f$ \mathit{ord} \f$ the erasures first, made once if
- /// asked); whether it left
- bool groupSlot( Slot & s , std::uint64_t m , std::span< const Var > C0 ,
-		 std::vector< Var > & ord , std::uint64_t kinds ,
-		 const Group & g , std::vector< Var > & tmp );
+ /// the net events \f$ C_0 \f$ to the slot number \f$ \mathit{id} \f$,
+ /// with its mask \f$ m \f$ (\f$ \mathit{ord} \f$ the erasures first,
+ /// made once if asked), the slot read again after each call of the
+ /// observer, which may attach another one; whether it left
+ bool groupSlot( std::uint32_t id , std::uint64_t m ,
+		 std::span< const Var > C0 , std::vector< Var > & ord ,
+		 std::uint64_t kinds , const Group & g ,
+		 std::vector< Var > & tmp );
 
  /// the functions of the kind I of the observer D called through A
  template< class A , class D , std::size_t I >
@@ -3146,9 +3619,18 @@ class Slots
  /// the union of the masks
  void remask( void );
 
- std::vector< Slot > f_s;   ///< the slots
- std::uint64_t f_mask = 0;  ///< the union of their masks
- std::size_t f_kept = 0;    ///< the slots kept from hearing
+ /// the slots of the observers gone (by `Keep::Detach`) made free, and the
+ /// union of the masks
+ void prune( void );
+
+ std::vector< Slot > f_s;   ///< the slots, by number
+ /// the numbers of the observers attached, in the order of attachment
+ std::vector< std::uint32_t > f_on;
+ std::vector< std::uint32_t > f_free;  ///< the numbers of the free slots
+ std::uint64_t f_mask = 0;             ///< the union of their masks
+ std::size_t f_kept = 0;               ///< the slots kept from hearing
+ std::exception_ptr f_fault;           ///< the first exception not taken
+ bool f_gone = false;                  ///< whether some slot awaits prune()
 
  };  // end( class Slots )
 
@@ -3166,12 +3648,27 @@ struct NoBlockSlots
  [[nodiscard]] constexpr bool live( void ) const {
   return( false );
   }
- template< class E >
+ template< class E , bool T >
  constexpr void deliver( const E & , Trail & ) { }
+ constexpr void rebuilt( Trail & ) { }
+ template< class E >
+ [[nodiscard]] constexpr bool prepare( const E & ) const {
+  return( true );
+  }
+ template< class S >
+ [[nodiscard]] constexpr bool audit( const S & ) const {
+  return( true );
+  }
  template< class E , class Inv >
- constexpr void undo( const Inv & , const Trail & ) noexcept { }
+ constexpr void undo( const E & , const Inv & , const Trail & ) noexcept { }
  template< class Var >
- constexpr void deliverGroup( std::span< const Var > , const Group & ) { }
+ constexpr void deliverGroup( std::span< const Var > , const Group & ,
+			      Trail & ) { }
+ constexpr bool heal( void ) noexcept { return( false ); }
+ constexpr void tidy( void ) { }
+ [[nodiscard]] std::exception_ptr fault( void ) noexcept {
+  return( std::exception_ptr() );
+  }
  };
 
 /// the observers of the inner blocks of a structure of the events `L`
@@ -3179,7 +3676,7 @@ struct NoBlockSlots
 /// index: a table of the slots of each tag by index, so that an event of a
 /// block reaches the observers of that block alone, by one probe, as the
 /// events of its list (the tag and the index left out)
-template< class L >
+template< class L , class Obs = void >
 class BlockSlots
 {
 
@@ -3187,7 +3684,7 @@ class BlockSlots
  template< class T >
  using BL = typename block< T , L >::type;
  template< class T >
- using Table = std::unordered_map< std::size_t , Slots< BL< T > , void > >;
+ using Table = std::unordered_map< std::size_t , Slots< BL< T > , Obs > >;
 
  template< class T >
  struct tables;
@@ -3260,13 +3757,23 @@ class BlockSlots
   }
 
  /// detaches the observer number \f$ \mathit{id} \f$ of the block of tag
- /// `T` and index \f$ \mathit{at} \f$
+ /// `T` and index \f$ \mathit{at} \f$, its slot made free at once with
+ /// \f$ \mathit{now} \f$ [see `Slots::detach()`]
  template< class T >
- void detach( std::size_t at , int id ) {
+ void detach( std::size_t at , int id , bool now = true ) {
   auto & t = std::get< index_v< T , Tags > >( f_t );
   const auto it = t.find( at );
   ADS_PRE( ( it != t.end() ) && it->second.attached( id ) );
-  it->second.detach( id );
+  it->second.detach( id , now );
+  remask();
+  }
+
+ /// the slots of the observers gone made free in every block [see
+ /// `Slots::tidy()`]
+ void tidy( void ) {
+  [ & ]< class... T >( list< T... > * ) {
+   ( tidyTag< T >() , ... );
+   }( static_cast< Tags * >( nullptr ) );
   remask();
   }
 
@@ -3280,36 +3787,122 @@ class BlockSlots
   }
 
  /// \f$ x \f$, an event of a block, to the observers of that block that
- /// want it, as its event
- template< class E >
+ /// want it, as its event, with the strong guarantee if \f$ S \f$ [see
+ /// `Slots::deliver()`]
+ template< class E , bool S >
  void deliver( const E & x , Trail & t ) {
   if constexpr( inner_v< E > ) {
    using T = typename E::tag;
    auto & tab = std::get< index_v< T , Tags > >( f_t );
    const auto it = tab.find( keyOf( x ) );
    if( it != tab.end() )
-    it->second.template deliver< typename E::event , true >( x.e , t );
+    it->second.template deliver< typename E::event , S >( x.e , t );
    }
+  else if constexpr( std::is_same_v< E , Rebuilt > )
+   rebuilt( t );
   }
 
- /// the inverse of \f$ x \f$ to the observers of its block already told
+ /// `Rebuilt` of the structure itself, which may have changed every
+ /// block: to each observer of a block that hears the `Rebuilt` of its
+ /// list, as that event
+ void rebuilt( Trail & t ) {
+  [ & ]< class... T >( list< T... > * ) {
+   ( rebuiltTag< T >( t ) , ... );
+   }( static_cast< Tags * >( nullptr ) );
+  }
+
+ /// the `prepare( x.e )` of the observers of the block of \f$ x \f$, an
+ /// event of a block: whether none refuses it
+ template< class E >
+ [[nodiscard]] bool prepare( const E & x ) const {
+  if constexpr( inner_v< E > ) {
+   using T = typename E::tag;
+   const auto & tab = std::get< index_v< T , Tags > >( f_t );
+   const auto it = tab.find( keyOf( x ) );
+   return( ( it == tab.end() ) ||
+	    it->second.template prepare< typename E::event >( x.e ) );
+   }
+  else
+   return( true );
+  }
+
+ /// the `audit( s )` of the observers of every block that have one for
+ /// the structure \f$ s \f$: whether each holds
+ template< class S >
+ [[nodiscard]] bool audit( const S & s ) const {
+  bool ok = true;
+  [ & ]< class... T >( list< T... > * ) {
+   ( ( ok = ok && auditTag< T >( s ) ) , ... );
+   }( static_cast< Tags * >( nullptr ) );
+  return( ok );
+  }
+
+ /// `Rebuilt` of its block to each observer marked as missed [see
+ /// `Slots::heal()`]; whether one left
+ bool heal( void ) noexcept {
+  bool gone = false;
+  [ & ]< class... T >( list< T... > * ) {
+   ( ( gone = healTag< T >() || gone ) , ... );
+   }( static_cast< Tags * >( nullptr ) );
+  return( gone );
+  }
+
+ /// the first exception of an observer of a block since the last call
+ [[nodiscard]] std::exception_ptr fault( void ) noexcept {
+  std::exception_ptr x;
+  [ & ]< class... T >( list< T... > * ) {
+   ( faultTag< T >( x ) , ... );
+   }( static_cast< Tags * >( nullptr ) );
+  return( x );
+  }
+
+ /// the inverse \f$ x \f$ of \f$ e \f$, an event of a block, to the
+ /// observers of that block already told; with no inverse (`NoInverse`)
+ /// they are marked as missed [see `Slots::undo()`]
  template< class E , class Inv >
- void undo( const Inv & x , const Trail & t ) noexcept {
-  if constexpr( inner_v< E > && inner_v< Inv > ) {
+ void undo( const E & e , const Inv & x , const Trail & t ) noexcept {
+  if constexpr( inner_v< E > ) {
    using T = typename E::tag;
    auto & tab = std::get< index_v< T , Tags > >( f_t );
-   const auto it = tab.find( keyOf( x ) );
-   if( it != tab.end() )
+   const auto it = tab.find( keyOf( e ) );
+   if( it == tab.end() )
+    return;
+   if constexpr( inner_v< Inv > )
     it->second.template undo< typename E::event >( x.e , t );
+   else
+    it->second.template undo< typename E::event >( detail::NoInverse() ,
+						   t );
    }
   }
 
  /// the net events \f$ C \f$ of a batch, in which the events of each block
  /// are contiguous, to the observers of each block, as one group of the
  /// events of its list
- void deliverGroup( std::span< const variant_t< L > > C , const Group & g );
+ void deliverGroup( std::span< const variant_t< L > > C , const Group & g ,
+		    Trail & t );
 
  private:
+ template< class T >
+ bool healTag( void ) noexcept {
+  bool gone = false;
+  for( auto & x : std::get< index_v< T , Tags > >( f_t ) )
+   gone = x.second.heal() || gone;
+  return( gone );
+  }
+
+ template< class T >
+ void tidyTag( void ) {
+  for( auto & x : std::get< index_v< T , Tags > >( f_t ) )
+   x.second.tidy();
+  }
+
+ template< class T >
+ void faultTag( std::exception_ptr & e ) noexcept {
+  for( auto & x : std::get< index_v< T , Tags > >( f_t ) )
+   if( auto y = x.second.fault() ; y && ! e )
+    e = std::move( y );
+  }
+
  /// the union of the masks of the blocks, as kinds of L
  void remask( void ) {
   f_mask = 0;
@@ -3320,8 +3913,30 @@ class BlockSlots
 
  template< class T >
  void remaskTag( void ) {
+  for( const auto & x : std::get< index_v< T , Tags > >( f_t ) ) {
+   const std::uint64_t m = x.second.wanted();
+   f_mask |= outer< T >( m );
+   // the Rebuilt of the structure itself, which reaches the block
+   if constexpr( contains_v< Rebuilt , L > &&
+		 contains_v< Rebuilt , BL< T > > )
+    if( ( m >> index_v< Rebuilt , BL< T > > ) & 1u )
+     f_mask |= std::uint64_t( 1 ) << index_v< Rebuilt , L >;
+   }
+  }
+
+ template< class T >
+ void rebuiltTag( Trail & t ) {
+  if constexpr( contains_v< Rebuilt , BL< T > > )
+   for( auto & x : std::get< index_v< T , Tags > >( f_t ) )
+    x.second.template deliver< Rebuilt , false >( Rebuilt() , t );
+  }
+
+ template< class T , class S >
+ [[nodiscard]] bool auditTag( const S & s ) const {
   for( const auto & x : std::get< index_v< T , Tags > >( f_t ) )
-   f_mask |= outer< T >( x.second.wanted() );
+   if( ! x.second.audit( s ) )
+    return( false );
+  return( true );
   }
 
  typename tables< Tags >::type f_t;  ///< the slots of each tag by index
@@ -3383,6 +3998,12 @@ struct NoSubject
  template< class S >
  constexpr void close( const S & ) { }
  [[nodiscard]] constexpr std::size_t buffered( void ) const { return( 0 ); }
+ [[nodiscard]] constexpr BatchMark mark( void ) const {
+  return( BatchMark() );
+  }
+ [[nodiscard]] constexpr std::size_t since( const BatchMark & ) const {
+  return( 0 );
+  }
  constexpr void discard( std::size_t ) { }
  template< class P >
  constexpr void discard( std::size_t , P && ) { }
@@ -3420,13 +4041,23 @@ struct PushNet;
 template< class L >
 struct HandleHash;
 
+/// the commutation of the runs of events of items of the list `L`: that
+/// of the list among its events of items when it declares one
+/// [`commute_items`, see `commute_traits`], so that an event never joins
+/// the net event of its handle across one that it does not commute with,
+/// else every event of items commutes with every other
+template< class L >
+using run_commutation = std::conditional_t< declares_commutation< L > ,
+					    commute_items , commute_all >;
+
 /// the engine of the runs of events of items of the rule (1.15): a
 /// `Pending` keyed by the handle, with the composition of `pushNet()`, in
-/// which every event joins the chain of its handle (in a run, the events
-/// of distinct handles commute)
+/// which every event joins the chain of its handle, by the commutation of
+/// the list [see `run_commutation`]
 template< class L >
 using RunEngine =
-  Pending< L , HandleKey< L > , PushNet< L > , HandleHash< L > , commute_all >;
+  Pending< L , HandleKey< L > , PushNet< L > , HandleHash< L > ,
+	   run_commutation< L > >;
 
 /// the copies of the handles of the bulk events of a batch, when they are
 /// trivially copyable, in chunks of bytes that the subject keeps from one
@@ -3535,7 +4166,8 @@ class Subject
  /// whether the events have blocks, and the observers of the blocks
  static constexpr bool blocks = nested< L >::value;
  using Bl =
-   std::conditional_t< Dy::slots && blocks , BlockSlots< L > , NoBlockSlots >;
+   std::conditional_t< Dy::slots && blocks , BlockSlots< L , Obs > ,
+		      NoBlockSlots >;
 
  /// whether an observer may be kept from hearing [see `ADS::as()`]
  static constexpr bool inhibits = St::may_inhibit || Dy::slots;
@@ -3647,13 +4279,17 @@ class Subject
  /// of the structure from its own [see `Relay`]
  void derived( void ) { f_derived = true; }
 
- /// tells \f$ e \f$, or collects it in a batch; nothing when muted
+ /// tells \f$ e \f$, or collects it in a batch; nothing when muted.
+ /// Inside a delivery (an observer that changes the structure from its
+ /// `on()`) \f$ e \f$ is collected as in a batch, which is sent coalesced
+ /// right after the delivery, so that every observer hears it after the
+ /// event that caused it
  template< class E >
  void emit( const E & e ) {
   static_assert( contains_v< E , L > ,
 		 "ADS: an event that the structure does not declare" );
   ++f_built;
-  if( ( f_depth | f_quiet ) != 0 ) [[unlikely]] {
+  if( ( f_hold | f_quiet ) != 0 ) [[unlikely]] {
    if( live< E >() )
     defer( e );
    return;
@@ -3663,29 +4299,22 @@ class Subject
   ++f_rev[ index_v< E , L > ];
   ++f_ver;
   Trail t;
-  if constexpr( dynamic ) {
+  {
+   const Telling telling( *this );
    f_st.template deliver< E , false >( e , t );
-   f_dy.f_busy = true;
-   struct Done
-   {
-    Subject & s;
-    ~Done() {
-     s.f_dy.f_busy = false;
-     s.reword();
-     }
-    } done{ *this };
-   f_dy.template deliver< E , false >( e , t );
-   if constexpr( blocks ) {
-    Trail u;
-    f_bl.deliver( e , u );
+   if constexpr( dynamic ) {
+    f_dy.template deliver< E , false >( e , t );
+    if constexpr( blocks )
+     f_bl.template deliver< E , false >( e , t );
     }
    }
-  else
-   f_st.template deliver< E , false >( e , t );
+  if( ( f_hold != 0 ) | t.failed | t.gone ) [[unlikely]]
+   after( t );
   }
 
- /// tells \f$ e \f$ at once to the observers that want it, also inside a
- /// batch or a mute, with no revision: an event of the progress of an
+ /// tells \f$ e \f$ at once to the observers that want it (those of the
+ /// inner blocks too, for an event of a block), also inside a batch or a
+ /// mute, with no revision: an event of the progress of an
  /// algorithm (e.g., a node expanded by a search), never a change of a
  /// structure, which batches and mutes are for; with static observers that
  /// have no mask and never leave, a direct call of each, with no test at
@@ -3698,26 +4327,27 @@ class Subject
    if( ! live< E >() )
     return;
    Trail t;
-   f_st.template deliver< E , false >( e , t );
-   if constexpr( dynamic ) {
-    f_dy.f_busy = true;
-    struct Done
-    {
-     Subject & s;
-     ~Done() {
-      s.f_dy.f_busy = false;
-      s.reword();
-      }
-     } done{ *this };
-    f_dy.template deliver< E , false >( e , t );
+   {
+    const Telling telling( *this );
+    f_st.template deliver< E , false >( e , t );
+    if constexpr( dynamic ) {
+     f_dy.template deliver< E , false >( e , t );
+     if constexpr( blocks )
+      f_bl.template deliver< E , false >( e , t );
+     }
     }
+   if( ( f_hold != 0 ) | t.failed | t.gone ) [[unlikely]]
+    after( t );
    }
   }
 
- /// tells \f$ e \f$ with the strong guarantee: if an observer throws, the
- /// inverse of \f$ e \f$ goes to those already told, in reverse order,
+ /// tells \f$ e \f$ with the strong guarantee: if an observer throws,
  /// `undo()` (which must not throw) undoes the change of the structure,
- /// and the exception goes on
+ /// the inverse of \f$ e \f$ goes to those already told, in reverse
+ /// order, after it, and the exception goes on; one told that cannot hear
+ /// the inverse (\f$ e \f$ has none, or the observer has no `on()` for
+ /// it) gets `Rebuilt` instead, or is marked as missed if it does not
+ /// hear `Rebuilt` [see `missed()`]
  template< class E , class U >
  void emit( const E & e , U && undo );
 
@@ -3739,7 +4369,7 @@ class Subject
  template< class E >
  void prepare( const E & e ) const {
   if constexpr( listened< E > )
-   if( ! ( f_st.prepare( e ) && f_dy.prepare( e ) ) )
+   if( ! ( f_st.prepare( e ) && f_dy.prepare( e ) && f_bl.prepare( e ) ) )
     throw( Refused( "ADS: a change refused by an observer" ) );
   }
 
@@ -3748,9 +4378,9 @@ class Subject
  template< class S >
  void audit( [[maybe_unused]] const S & s ) const {
   if constexpr( ADS_CONTRACTS >= 3 ) {
-   if( ( f_depth | f_quiet ) != 0 )
+   if( ( f_hold | f_quiet ) != 0 )
     return;
-   const bool ok = f_st.audit( s ) && f_dy.audit( s );
+   const bool ok = f_st.audit( s ) && f_dy.audit( s ) && f_bl.audit( s );
    ADS_AUDIT( ok );
    }
   }
@@ -3758,7 +4388,10 @@ class Subject
 /*-------------------------------- BATCHES ---------------------------------*/
 
  /// opens a batch: the events are collected until it is closed
- void open( void ) { ++f_depth; }
+ void open( void ) {
+  ++f_depth;
+  ++f_hold;
+  }
 
  /// closes a batch: the outermost one sends the events, coalesced, and
  /// audits the observers against \f$ s \f$
@@ -3788,12 +4421,31 @@ class Subject
  /// events before it are gone)
  void spoil( void ) {
   f_buf.clear();
-  f_keep.clear();
-  f_arena.reset();
+  if( ! f_sending ) {  // else the events being sent refer to the copies
+   f_keep.clear();
+   f_arena.reset();
+   }
   if constexpr( inhibits )
    f_kept.tag.clear();
   if constexpr( contains_v< Rebuilt , L > )
    f_buf.emplace_back( Rebuilt{} );
+  ++f_spoils;
+  f_spoiled = f_buf.size();
+  if( f_hold != 0 )
+   f_hold |= leftover;  // sent at the close, or after the delivery
+  }
+
+ /// where a batch opens in the events collected: the spoils so far and the
+ /// events collected [see `since()`]
+ [[nodiscard]] BatchMark mark( void ) const {
+  return( BatchMark{ f_spoils , f_buf.size() } );
+  }
+
+ /// the events collected before the mark \f$ m \f$ that are still there:
+ /// those before it, unless a spoil emptied the buffer since, when only
+ /// its `Rebuilt` is left of them
+ [[nodiscard]] std::size_t since( const BatchMark & m ) const {
+  return( m.spoils == f_spoils ? m.at : f_spoiled );
   }
 
  /// the depth of the batches open, \f$ 0 \f$ if none
@@ -3805,7 +4457,7 @@ class Subject
  /// engine of the coalescing; the next batch allocates them again
  /// \pre no batch is open
  void shrink( void ) {
-  ADS_PRE( f_depth == 0 );
+  ADS_PRE( f_hold == 0 );
   f_buf = std::vector< Event >();
   f_keep = std::vector< std::shared_ptr< const void > >();
   f_net = std::vector< Event >();
@@ -3820,8 +4472,10 @@ class Subject
  /// suspends the events; with `rebuild`, `Rebuilt` at the end
  void mute( bool rebuild );
 
- /// ends a mute: `Rebuilt` if asked by one of the mutes nested, the audit
- /// against \f$ s \f$ otherwise
+ /// ends a mute: `Rebuilt` if asked by one of the mutes nested (collected
+ /// in place of the events before, if a batch or a delivery is open, also
+ /// one opened after the mute began), the audit against \f$ s \f$
+ /// otherwise
  template< class S >
  void unmute( const S & s );
 
@@ -3847,17 +4501,31 @@ class Subject
   if( ( f_st.inhibited() >> i ) & 1u )
    return( false );
   f_st.inhibit( i , true );
-  retag();
+  try {
+   retag();
+   }
+  catch( ... ) {  // nothing changed
+   f_st.inhibit( i , false );
+   throw;
+   }
   return( true );
   }
 
- /// hears again the changes from now on, after `inhibit( o )` gave true
+ /// hears again the changes from now on, after `inhibit( o )` gave true;
+ /// if it throws (`std::bad_alloc`), nothing changed
  template< class O >
  void release( O & o )
   requires( St::may_inhibit )
  {
-  f_st.inhibit( f_st.indexOf( addressOf( o ) ) , false );
-  retag();
+  const std::size_t i = f_st.indexOf( addressOf( o ) );
+  f_st.inhibit( i , false );
+  try {
+   retag();
+   }
+  catch( ... ) {
+   f_st.inhibit( i , true );
+   throw;
+   }
   }
 
  /// keeps the observer number \f$ \mathit{id} \f$ from hearing the
@@ -3866,21 +4534,45 @@ class Subject
  void inhibitAt( int id )
   requires dynamic
  {
-  ADS_PRE( f_dy.attached( id ) && ! f_dy.f_busy );
+  ADS_PRE( f_dy.attached( id ) && ! telling() );
   f_dy.inhibit( id , true );
+  try {
+   retag();
+   }
+  catch( ... ) {  // nothing changed
+   f_dy.inhibit( id , false );
+   throw;
+   }
   reword();
-  retag();
   }
 
- /// releases one guard of `inhibitAt( id )`
+ /// releases one guard of `inhibitAt( id )`, also after the observer
+ /// detached (its slot, kept while a guard holds it, is then made free);
+ /// if it throws (`std::bad_alloc`), nothing changed
  /// \pre no observer is being told
  void releaseAt( int id )
   requires dynamic
  {
-  ADS_PRE( ! f_dy.f_busy );
+  ADS_PRE( ! telling() );
+  if( ! f_dy.attached( id ) ) {  // gone under the guard
+   f_dy.inhibit( id , false );
+   try {
+    retag();
+    }
+   catch( ... ) {
+    }  // a set that names one gone, which nobody hears: a cost only
+   reword();
+   return;
+   }
   f_dy.inhibit( id , false );
+  try {
+   retag();
+   }
+  catch( ... ) {
+   f_dy.inhibit( id , true );
+   throw;
+   }
   reword();
-  retag();
   }
 
 /*------------------------------- THE COUNTS -------------------------------*/
@@ -3917,6 +4609,43 @@ class Subject
   return( f_st.counts( i ) );
   }
 
+/*---------------------------- THE OBSERVERS MISSED ------------------------*/
+
+ /// whether the static observer \f$ i \f$ missed events: it threw, while
+ /// the others were told, and was not told `Rebuilt` since (the structure
+ /// has no `Rebuilt`, or the observer threw at it too); it is the caller
+ /// that brings it up to date then, e.g., from the structure at
+ /// `version()`
+ [[nodiscard]] bool missedStatic( std::size_t i ) const
+  requires( ! std::is_same_v< St , NoStatic< L > > )
+ {
+  return( f_st.missed( i ) );
+  }
+
+ /// the static observer \f$ i \f$ no longer missed
+ void clearMissedStatic( std::size_t i )
+  requires( ! std::is_same_v< St , NoStatic< L > > )
+ {
+  f_st.clearMissed( i );
+  }
+
+ /// whether the observer number \f$ \mathit{id} \f$ missed events [see
+ /// `missedStatic()`]
+ [[nodiscard]] bool missed( int id ) const
+  requires dynamic
+ {
+  return( f_dy.missed( id ) );
+  }
+
+ /// the observer number \f$ \mathit{id} \f$ no longer missed
+ /// \pre it is attached
+ void clearMissed( int id )
+  requires dynamic
+ {
+  ADS_PRE( f_dy.attached( id ) );
+  f_dy.clearMissed( id );
+  }
+
 /*--------------------------- THE DYNAMIC OBSERVERS ------------------------*/
 
  /// attaches the observer \f$ o \f$ and gives its number
@@ -3925,7 +4654,7 @@ class Subject
  int attach( D & o )
   requires dynamic
  {
-  ADS_PRE( ( f_depth == 0 ) && ! f_dy.f_busy );
+  ADS_PRE( f_hold == 0 );
   const int id = f_dy.template attach< Direct >( o );
   reword();
   return( id );
@@ -3936,7 +4665,7 @@ class Subject
  int attachVia( D & o )
   requires dynamic
  {
-  ADS_PRE( ( f_depth == 0 ) && ! f_dy.f_busy );
+  ADS_PRE( f_hold == 0 );
   const int id = f_dy.template attach< A >( o );
   reword();
   return( id );
@@ -3947,8 +4676,10 @@ class Subject
  void detach( int id )
   requires dynamic
  {
-  ADS_PRE( ( f_depth == 0 ) && ! f_dy.f_busy && f_dy.attached( id ) );
-  f_dy.detach( id );
+  ADS_PRE( ( f_hold == 0 ) && f_dy.attached( id ) );
+  f_dy.detach( id , f_hold == 0 );  // else freed after the delivery
+  if( f_hold != 0 ) [[unlikely]]
+   gone();
   reword();
   }
 
@@ -3971,7 +4702,11 @@ class Subject
  int attachAtVia( std::size_t at , D & o )
   requires( dynamic && blocks )
  {
-  ADS_PRE( ( f_depth == 0 ) && ! f_dy.f_busy );
+  static_assert( ! contains_v< Rebuilt , L > ||
+		   contains_v< Rebuilt , typename block< T , L >::type > ,
+		 "ADS: an observer of a block whose list has no Rebuilt "
+		 "cannot be told that the structure was rebuilt" );
+  ADS_PRE( f_hold == 0 );
   const int id = f_bl.template attach< T , A >( at , o );
   reword();
   return( id );
@@ -3984,8 +4719,10 @@ class Subject
  void detachAt( std::size_t at , int id )
   requires( dynamic && blocks )
  {
-  ADS_PRE( ( f_depth == 0 ) && ! f_dy.f_busy );
-  f_bl.template detach< T >( at , id );
+  ADS_PRE( f_hold == 0 );
+  f_bl.template detach< T >( at , id , f_hold == 0 );
+  if( f_hold != 0 ) [[unlikely]]
+   gone();
   reword();
   }
 
@@ -4012,6 +4749,15 @@ class Subject
   return( f_dy.counts( id ) );
   }
 
+ /// the slots of the dynamic observers, those attached and the free ones:
+ /// at most the observers attached at once, since the number of a
+ /// detached observer is given to the next one attached
+ [[nodiscard]] std::size_t slotCapacity( void ) const
+  requires dynamic
+ {
+  return( f_dy.capacity() );
+  }
+
 /*--------------------------------------------------------------------------*/
  private:
  /// collects \f$ e \f$ in the batch, unless muted, out of the hot code
@@ -4033,24 +4779,68 @@ class Subject
  /// them (none: those of the observers that want them), with the scratch
  /// \f$ \mathit{tmp} \f$ and \f$ \mathit{ord} \f$
  void send( std::span< const Event > C , std::uint64_t rev , Group & g ,
-	    std::vector< Event > & tmp , std::vector< Event > & ord );
+	    std::vector< Event > & tmp , std::vector< Event > & ord ,
+	    Trail & t );
+
+ /// a delivery running, while it lives: the events emitted meanwhile are
+ /// collected, as in a batch [see `emit()`]
+ struct Telling
+ {
+  Subject & s;
+  explicit Telling( Subject & x ) : s( x ) { ++s.f_hold; }
+  Telling( const Telling & ) = delete;
+  Telling & operator=( const Telling & ) = delete;
+  ~Telling() {
+   --s.f_hold;
+   s.reword();
+   }
+  };
+
+ /// whether a delivery is running
+ [[nodiscard]] bool telling( void ) const {
+  return( ( f_hold & ~leftover ) != f_depth );
+  }
+
+ /// a slot of an observer gone, to be made free after the outermost
+ /// delivery
+ void gone( void ) {
+  f_gone = true;
+  f_hold |= leftover;
+  }
+
+ /// after a delivery that left something to do: the slots of the
+ /// observers gone and the events collected meanwhile, by the outermost
+ /// delivery [see `finish()`], then, if an observer threw, `settle()`
+ ADS_COLD_PATH void after( const Trail & t );
+
+ /// at the end of the outermost delivery or batch, with `leftover`
+ /// set: the slots of the observers gone made free, and the events
+ /// collected sent coalesced
+ void finish( void );
+
+ /// after an observer threw while the others were told: `Rebuilt` to
+ /// every observer marked as missed that hears it [see `heal()`], then the
+ /// first exception goes on
+ ADS_COLD_PATH void settle( void );
+
+ /// `Rebuilt` to every observer marked as missed that hears it, as a
+ /// delivery
+ void heal( void ) noexcept;
+
+ /// the first exception of the observers goes on, if any
+ void raise( void );
 
  /// sends the batch coalesced when some observer was kept from hearing
  /// some of its events, or is kept now: to each such observer the net
  /// effect of the events it may hear, to the others that of all
- void flushKept( void );
+ void flushKept( Trail & t );
 
  /// the set of the observers kept now, as the set of the next events
  void retag( void );
 
- /// the end of the sets of a batch: only the set kept now is left
- void untag( void ) {
-  if constexpr( inhibits ) {
-   f_kept.tag.clear();
-   f_kept.who.clear();
-   retag();
-   }
-  }
+ /// the end of the sets of a batch: only the set kept now is left, and
+ /// those of the events collected meanwhile by a delivery
+ void untag( void );
 
  /// sends `Rebuilt` to everyone who wants it
  void rebuilt( void );
@@ -4068,9 +4858,18 @@ class Subject
  std::uint64_t f_word = 0;       ///< the kinds of f_dy and f_bl
  bool f_derived = false;         ///< whether blocks derive events
  int f_depth = 0;                ///< the batches open
+ /// the batches open and the deliveries running: while it is not 0 the
+ /// events are collected; with the bit `leftover`, the outermost delivery
+ /// or batch has something left to do: events collected, or slots of
+ /// observers gone [see `finish()`]
+ int f_hold = 0;
+ static constexpr int leftover = 1 << 30;  ///< the bit of f_hold
+ bool f_gone = false;  ///< whether a slot of an observer gone awaits
  int f_quiet = 0;                ///< the mutes open
  bool f_rebuild = false;         ///< whether a mute asked Rebuilt
  std::size_t f_built = 0;        ///< the events built
+ std::size_t f_spoils = 0;       ///< the spoils of the buffer so far
+ std::size_t f_spoiled = 0;      ///< the events left by the last spoil
  std::vector< Event > f_buf;     ///< the events collected
  /// the copies of the handles of the bulk events collected
  std::vector< std::shared_ptr< const void > > f_keep;
@@ -4307,14 +5106,18 @@ class RelaySubject
    return;
   Trail t;
   f_st.template deliver< E , false >( e , t );
+  if( t.failed ) [[unlikely]] {
+   relayFailed( e );
+   return;
+   }
   if constexpr( up< E > )
    f_out->emit( wrap( e ) );
   }
 
  /// tells \f$ e \f$ with the strong guarantee: if a static observer of the
- /// block or an observer of the outer structure throws, the inverse of
- /// \f$ e \f$ goes to those of the block already told, `undo()` undoes the
- /// change, and the exception goes on
+ /// block or an observer of the outer structure throws, `undo()` undoes the
+ /// change, the inverse of \f$ e \f$ goes to those of the block already
+ /// told (`Rebuilt` to one that cannot hear it), and the exception goes on
  template< class E , class U >
  void emit( const E & e , U && undo ) {
   static_assert( contains_v< E , L > ,
@@ -4327,14 +5130,16 @@ class RelaySubject
    f_st.template deliver< E , true >( e , t );
    }
   catch( ... ) {
-   back< E >( e , t );
    undo();
+   back< E >( e , t );
+   f_st.heal();  // Rebuilt to those missed, on the block as it was
    throw;
    }
   if constexpr( up< E > )
    f_out->emit( wrap( e ) , [ & ]( void ) noexcept {
-    back< E >( e , t );
     undo();
+    back< E >( e , t );
+    f_st.heal();
     } );
   }
 
@@ -4391,6 +5196,15 @@ class RelaySubject
   return( f_out->buffered() );
   }
 
+ /// where a batch opens in the events of the root [see `Subject::mark()`]
+ [[nodiscard]] BatchMark mark( void ) const { return( f_out->mark() ); }
+
+ /// the events of the root collected before the mark \f$ m \f$ that are
+ /// still there [see `Subject::since()`]
+ [[nodiscard]] std::size_t since( const BatchMark & m ) const {
+  return( f_out->since( m ) );
+  }
+
  /// closes a batch, dropping the events of the block collected after the
  /// first \f$ m \f$
  void discard( std::size_t m ) {
@@ -4411,8 +5225,18 @@ class RelaySubject
   if constexpr( contains_v< Rebuilt , L > ) {
    Trail t;
    f_st.template deliver< Rebuilt , false >( Rebuilt() , t );
-   if constexpr( up< Rebuilt > )
-    f_out->emit( wrap( Rebuilt() ) );
+   if constexpr( up< Rebuilt > ) {
+    if( t.failed ) [[unlikely]]
+     try {
+      f_out->emit( wrap( Rebuilt() ) );
+      }
+     catch( ... ) {
+      }  // the first exception wins
+    else
+     f_out->emit( wrap( Rebuilt() ) );
+    }
+   if( t.failed ) [[unlikely]]
+    std::rethrow_exception( f_st.fault() );  // those that threw stay missed
    }
   }
 
@@ -4486,6 +5310,21 @@ class RelaySubject
   return( f_st.counts( i ) );
   }
 
+ /// whether the static observer \f$ i \f$ of the block missed events
+ /// [see `Subject::missedStatic()`]
+ [[nodiscard]] bool missedStatic( std::size_t i ) const
+  requires( ! std::is_same_v< St , NoStatic< L > > )
+ {
+  return( f_st.missed( i ) );
+  }
+
+ /// the static observer \f$ i \f$ of the block no longer missed
+ void clearMissedStatic( std::size_t i )
+  requires( ! std::is_same_v< St , NoStatic< L > > )
+ {
+  f_st.clearMissed( i );
+  }
+
 /*--------------------------------------------------------------------------*/
  private:
  /// the event \f$ e \f$ of the block, as the outer structure tells it
@@ -4494,11 +5333,26 @@ class RelaySubject
   return( Inner< Tag , E >{ e , f_at } );
   }
 
- /// the inverse of \f$ e \f$ to the static observers already told
+ /// after a static observer of the block threw at \f$ e \f$, the others
+ /// told all the same: `Rebuilt` to those missed, \f$ e \f$ to the outer
+ /// subject, then the first exception goes on
+ template< class E >
+ ADS_COLD_PATH void relayFailed( const E & e ) {
+  f_st.heal();
+  if constexpr( up< E > )
+   try {
+    f_out->emit( wrap( e ) );
+    }
+   catch( ... ) {
+    }  // the first exception wins
+  std::rethrow_exception( f_st.fault() );
+  }
+
+ /// the inverse of \f$ e \f$ to the static observers already told,
+ /// those that cannot hear it marked as missed
  template< class E >
  void back( const E & e , const Trail & t ) noexcept {
-  if constexpr( invertible< E > )
-   f_st.template undo< E >( inverse( e ) , t );
+  f_st.template undo< E >( inverseOf( e ) , t );
   }
 
  /// the word of the root read, and the root told that the block has
@@ -4995,7 +5849,7 @@ class Batch
  /// opens a batch on \f$ s \f$
  explicit Batch( S & s )
      : f_s( &s ) , f_ex( std::uncaught_exceptions() ) ,
-       f_mark( s.subject().buffered() ) {
+       f_mark( s.subject().mark() ) {
   if constexpr( undoable< S > )
    f_t = s.checkpoint();
   s.subject().open();
@@ -5016,18 +5870,29 @@ class Batch
  /// closes the batch, if still open; if its scope exits by an exception,
  /// the structure goes back to the checkpoint when it is undoable and the
  /// events are dropped, else the observers get `Rebuilt` (or the events,
- /// if the structure has no `Rebuilt`)
- ~Batch() noexcept( false ) {
+ /// if the structure has no `Rebuilt`). It throws nothing: an exception of
+ /// an observer at the close is not propagated (the observers are told all
+ /// the same, and the one that threw gets `Rebuilt` or is marked as
+ /// missed), so that a batch and a mute or another batch can unwind
+ /// together; `close()` is the call that propagates it
+ ~Batch() {
   if( ! f_s )
    return;
   if( std::uncaught_exceptions() > f_ex )
    abandon();
   else
-   close();
+   try {
+    close();
+    }
+   catch( ... ) {
+    }  // close() is the call that propagates it
   }
 
  /// closes the batch: the outermost one sends the events, coalesced;
- /// idempotent
+ /// idempotent. If an observer throws, the observers after it are told all
+ /// the same, each that threw gets `Rebuilt` (if the structure has it,
+ /// else it is marked as missed [see `missed()` of the subject]), and the
+ /// first exception goes on
  ///
  /// In pseudocode (beyond the book), with \f$ d \f$ the depth of the
  /// batches, \f$ B \f$ the events collected and \f$ M_o \f$ the kinds that
@@ -5071,6 +5936,15 @@ class Batch
    }
   }
 
+ /// whether `rollback()` may be called: the batch is open, on a structure
+ /// that is undoable and can go back to the checkpoint of the batch
+ [[nodiscard]] bool reverts( void ) const {
+  if constexpr( undoable< S > )
+   return( ( f_s != nullptr ) && revertible( *f_s ) );
+  else
+   return( false );
+  }
+
  private:
  /// whether \f$ s \f$ can go back to the checkpoint of the batch: always,
  /// unless it tells otherwise by `revertible( t )`
@@ -5112,12 +5986,13 @@ class Batch
    }
   catch( ... ) {
    }
-  sub.discard( f_mark );
+  sub.discard( sub.since( f_mark ) );
   }
 
  S * f_s;             ///< the structure, if open
  int f_ex;            ///< the exceptions in flight at the open
- std::size_t f_mark;  ///< the events collected before the open
+ /// the events collected before the open, and the spoils of the buffer
+ mod::detail::BatchMark f_mark;
  T f_t{};             ///< the checkpoint, if undoable
 
  };  // end( class Batch )
@@ -5143,10 +6018,18 @@ class Quiet
  /// not assigned
  Quiet & operator=( const Quiet & ) = delete;
 
- /// ends the mute, if not yet ended
- ~Quiet() noexcept( false ) { end(); }
+ /// ends the mute, if not yet ended; it throws nothing, as `~Batch()`
+ /// [see `end()`]
+ ~Quiet() {
+  try {
+   end();
+   }
+  catch( ... ) {
+   }  // end() is the call that propagates it
+  }
 
- /// ends the mute: `Rebuilt`, or the audit; idempotent
+ /// ends the mute: `Rebuilt`, or the audit; idempotent; an exception of
+ /// an observer goes on, the others told all the same
  void end( void ) {
   if( f_s ) {
    S * s = std::exchange( f_s , nullptr );
@@ -5220,14 +6103,17 @@ class Unheard
  /// the observer hears again, if not yet
  ~Unheard() { end(); }
 
- /// the observer hears the changes from now on; idempotent
- void end( void ) noexcept {
+ /// the observer hears the changes from now on; idempotent; the set of
+ /// the observers kept may allocate: if it throws (`std::bad_alloc`), the
+ /// observer is still kept and `end()` may be called again (in the
+ /// destructor, which throws nothing, the program terminates)
+ void end( void ) {
   if( f_s ) {
-   S * s = std::exchange( f_s , nullptr );
    if constexpr( std::is_same_v< O , int > )
-    s->subject().releaseAt( f_id );
+    f_s->subject().releaseAt( f_id );
    else
-    s->subject().release( *f_o );
+    f_s->subject().release( *f_o );
+   f_s = nullptr;
    }
   }
 
@@ -5305,7 +6191,7 @@ struct OpenChannel
 /// to its checkpoint when it is undoable, `Rebuilt` otherwise); if an
 /// observer throws at the close, the batches not yet closed are left in
 /// the same way, the group hooks begun are ended, and the exception goes
-/// on. With `NoObservers` on every structure the channel holds nothing and
+/// on from `close()` (the destructor throws nothing). With `NoObservers` on every structure the channel holds nothing and
 /// does nothing (`silent`)
 ///
 /// In pseudocode (beyond the book), \f$ H \f$ the observers begun:
@@ -5354,11 +6240,17 @@ class Channel
  Channel & operator=( const Channel & ) = delete;
 
  /// closes the channel, if still open; if its scope exits by an
- /// exception, each batch is abandoned [see `Batch`]
- ~Channel() noexcept( false ) {
+ /// exception, each batch is abandoned [see `Batch`]; it throws nothing,
+ /// as `~Batch()`, and `close()` is the call that propagates an exception
+ /// of an observer
+ ~Channel() {
   if constexpr( ! none )
    if( std::exchange( f_hooks.live , false ) )
-    finish( std::uncaught_exceptions() > f_hooks.ex );
+    try {
+     finish( std::uncaught_exceptions() > f_hooks.ex );
+     }
+    catch( ... ) {
+     }  // close() is the call that propagates it
   }
 
  /// closes the channel: each outermost batch sends its net effect, and
@@ -5451,8 +6343,8 @@ template< class... S >
 /// 1 & \textbf{procedure}\ \mathrm{rollback}( s , t ) \cr
 /// 2 & \quad \text{open a batch on } s;\ \text{stop recording} \cr
 /// 3 & \quad \textbf{while}\ |R| > t\ \textbf{do} \cr
-/// 4 & \qquad e \gets \text{the last event of } R;\ \text{remove it};
-///     \ s.\mathrm{apply}( e^{-1} ) \cr
+/// 4 & \qquad e \gets \text{the last event of } R;
+///     \ s.\mathrm{apply}( e^{-1} );\ \text{remove it from } R \cr
 /// 5 & \quad \text{close the batch};\ \text{record again}
 /// \end{array}}
 /// \f]
@@ -5511,13 +6403,21 @@ class UndoLog
 
  /// \f$ s \f$ back to the checkpoint \f$ t \f$, by `s.apply()` of the
  /// inverses, in one batch, so that the other observers get their net
- /// effect
+ /// effect; if an `apply()` throws, the batch goes back to its open when
+ /// the structure is undoable, the log kept whole, else the events whose
+ /// inverses were applied leave it, so that a later rollback undoes the
+ /// others; the exception goes on
  /// \pre \f$ t \f$ is a checkpoint of this log, not older than its last
  ///      `Cleared`, `Rebuilt` or `Replaced`
  template< class S >
  void rollback( S & s , std::size_t t );
 
  private:
+ /// the events after the first \f$ k \f$, undone, out of the log
+ void forgetAfter( std::size_t k ) noexcept {
+  f_log.erase( f_log.begin() + std::ptrdiff_t( k ) , f_log.end() );
+  }
+
  void forget( void ) noexcept {
   f_base += f_log.size();
   f_log.clear();
@@ -5543,17 +6443,20 @@ template< class Inc , class Scratch , class Eq = std::equal_to<> >
 class Shadow
 {
 
+ /// whether \f$ O \f$ hears `E`, by its `on()` or, if a view, by its
+ /// `on( Rebuilt )` [see `mod::view`]
+ template< class O , class E >
+ static constexpr bool hears = mod::detail::calls< mod::Direct , O , E >;
+
  template< class E >
- static constexpr bool forwarded =
-   mod::observes< Inc , E > || mod::observes< Scratch , E >;
+ static constexpr bool forwarded = hears< Inc , E > || hears< Scratch , E >;
 
  template< class E >
  static constexpr bool nothrow_for =
-   ( ! mod::observes< Inc , E > ||
-     noexcept( std::declval< Inc & >().on( std::declval< const E & >() ) ) ) &&
-   ( ! mod::observes< Scratch ,
-		      E > || noexcept( std::declval< Scratch & >().on(
-					std::declval< const E & >() ) ) );
+   ( ! hears< Inc , E > ||
+     mod::detail::calls_nothrow< mod::Direct , Inc , E > ) &&
+   ( ! hears< Scratch , E > ||
+     mod::detail::calls_nothrow< mod::Direct , Scratch , E > );
 
  public:
  /// what a shadow counts
@@ -5573,10 +6476,10 @@ class Shadow
   requires( forwarded< E > )
  void on( const E & e ) noexcept( nothrow_for< E > ) {
   ++f_counts.events;
-  if constexpr( mod::observes< Inc , E > )
-   f_inc.on( e );
-  if constexpr( mod::observes< Scratch , E > )
-   f_scr.on( e );
+  if constexpr( hears< Inc , E > )
+   mod::Direct::one( f_inc , e );
+  if constexpr( hears< Scratch , E > )
+   mod::Direct::one( f_scr , e );
   }
 
  /// the group hooks of both, where they have them

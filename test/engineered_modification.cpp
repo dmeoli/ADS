@@ -42,6 +42,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
+#include <limits>
 #include <new>
 #include <optional>
 #include <random>
@@ -2568,6 +2570,995 @@ ADS_TEST( "mod-no-allocation" )
  CHECK( p.take().size() == 1 );
  p.shrink();
  CHECK( p.empty() );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- THE FAULTS OF THE OBSERVERS ------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// throws at every event when armed, and counts the Rebuilt it gets
+struct Faulty
+{
+ bool armed = true;
+ int told = 0 , rebuilt = 0;
+ void on( const Ins & ) { hit(); }
+ void on( const KC & ) { hit(); }
+ void on( const CC & ) { hit(); }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ void hit( void ) {
+  if( armed )
+   throw( std::runtime_error( "faulty" ) );
+  ++told;
+  }
+ };
+
+
+/// told the changes of key, which throws at the second (the inverse of
+/// the first, when the observer after it throws)
+struct ThrowsAtInverse
+{
+ int told = 0 , rebuilt = 0;
+ void on( const KC & ) {
+  if( ++told == 2 )
+   throw( std::runtime_error( "inverse" ) );
+  }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// appends its number to a log at each event
+struct Logger
+{
+ std::vector< int > * log = nullptr;
+ int me = 0;
+ void on( const As & ) { log->push_back( me ); }
+ };
+
+}  // end( namespace )
+
+// an observer that throws, attached before the others: the others are
+// told all the same, in a batch and out of one, the one that threw gets
+// Rebuilt (or is marked as missed if it does not hear it), the first
+// exception goes on from close(), and the destructors of a batch, of a
+// mute and of a channel throw nothing, so that they unwind together
+ADS_TEST( "mod-faults" )
+{
+ static_assert( std::is_nothrow_destructible_v< Batch< KD > > );
+ static_assert( std::is_nothrow_destructible_v< Quiet< KD > > );
+ // dynamic, the thrower first, in a batch closed by close()
+ {
+  Faulty f;
+  Rec r;
+  KD d( 4 );
+  const int idf = d.subject().attach( f );
+  d.subject().attach( r );
+  bool thrown = false;
+  try {
+   auto b = ADS::batch( d );
+   d.insert( 0 , 1 , 1 );
+   d.insert( 1 , 2 , 2 );
+   b.close();
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  CHECK( thrown && ( r.one.size() == 2 ) );
+  CHECK( ( f.rebuilt == 1 ) && ! d.subject().missed( idf ) );
+  CHECK( d.subject().depth() == 0 );
+  // the destructor: nothing goes on, the others told all the same
+  {
+   auto b = ADS::batch( d );
+   d.setKey( 0 , 5 );
+   }
+  CHECK( ( r.one.size() == 3 ) && ( f.rebuilt == 2 ) );
+  // out of a batch, a change with no undo: the others told, then the
+  // exception
+  CHECK_THROWS( d.setCost( 0 , 6 ) , std::runtime_error );
+  CHECK( ( r.one.size() == 4 ) && ( f.rebuilt == 3 ) );
+  CHECK( d.item( 0 ).cost == 6 );
+  // a change with its undo: the strong guarantee, nobody after it told
+  CHECK_THROWS( d.setKey( 0 , 7 ) , std::runtime_error );
+  CHECK( ( r.one.size() == 4 ) && ( d.item( 0 ).key == 5 ) );
+  }
+ // static, the thrower first
+ {
+  Faulty f;
+  Rec r;
+  Keyed< Static< Faulty , Rec > > s( 4 , f , r );
+  {
+   auto b = ADS::batch( s );
+   s.insert( 0 , 1 , 1 );
+   }
+  CHECK( ( r.one.size() == 1 ) && ( f.rebuilt == 1 ) );
+  CHECK( ! s.subject().missedStatic( 0 ) );
+  CHECK_THROWS( s.setCost( 0 , 3 ) , std::runtime_error );
+  CHECK( ( r.one.size() == 2 ) && ( f.rebuilt == 2 ) );
+  }
+ // a thrower that does not hear Rebuilt stays missed, until cleared
+ {
+  Thrower t;
+  Rec r;
+  KD d( 4 );
+  const int id = d.subject().attach( t );
+  d.subject().attach( r );
+  t.armed = true;
+  {
+   auto b = ADS::batch( d );
+   d.insert( 0 , 1 , 1 );
+   }
+  CHECK( ( r.one.size() == 1 ) && d.subject().missed( id ) );
+  d.subject().clearMissed( id );
+  CHECK( ! d.subject().missed( id ) );
+  }
+ // the inverse that throws: the observer gets Rebuilt on the structure as
+ // it was before the change
+ {
+  ThrowsAtInverse a;
+  Thrower t;
+  KD d( 2 );
+  const int ida = d.subject().attach( a );
+  d.subject().attach( t );
+  d.insert( 0 , 1 , 1 );
+  t.armed = true;
+  CHECK_THROWS( d.setKey( 0 , 4 ) , std::runtime_error );
+  CHECK( ( d.item( 0 ).key == 1 ) && ( a.rebuilt == 1 ) );
+  CHECK( ! d.subject().missed( ida ) );
+  }
+ // a batch whose close throws inside a mute of another structure, and
+ // an exception of the scope through a mute and a batch: nothing escapes
+ // the destructors, and the exception of the scope goes on
+ {
+  Faulty f;
+  KD d( 2 ) , e( 2 );
+  d.subject().attach( f );
+  {
+   auto q = ADS::quiet( e );
+   auto b = ADS::batch( d );
+   d.insert( 0 , 1 , 1 );
+   }
+  CHECK( ( f.rebuilt == 1 ) && ! e.subject().muted() );
+  std::string what;
+  try {
+   auto q = ADS::quiet( d );
+   auto b = ADS::batch( d );
+   d.insert( 1 , 2 , 2 );
+   throw( std::runtime_error( "scope" ) );
+   }
+  catch( const std::runtime_error & x ) {
+   what = x.what();
+   }
+  CHECK( ( what == "scope" ) && ( d.subject().depth() == 0 ) );
+  CHECK( ! d.subject().muted() );
+  }
+ }
+
+// the numbers of the observers detached are given again: the slots are at
+// most the observers attached at once, and the observers are told in the
+// order of their attachment
+ADS_TEST( "mod-slot-reuse" )
+{
+ KD d( 2 );
+ d.insert( 0 , 1 , 1 );
+ std::vector< int > log;
+ Logger a{ &log , 0 } , b{ &log , 1 } , c{ &log , 2 } , e{ &log , 3 };
+ for( int i = 0 ; i < 1000 ; ++i )
+  d.subject().detach( d.subject().attach( a ) );
+ CHECK( d.subject().slotCapacity() == 1 );
+ const int ia = d.subject().attach( a );
+ const int ib = d.subject().attach( b );
+ d.subject().attach( c );
+ d.subject().detach( ib );
+ const int ie = d.subject().attach( e );
+ CHECK( ( ie == ib ) && ( d.subject().slotCapacity() == 3 ) );
+ d.assign( 0 , 2 );
+ CHECK( log == std::vector< int >( { 0 , 2 , 3 } ) );
+ // the same in a batch
+ log.clear();
+ {
+  auto bt = ADS::batch( d );
+  d.assign( 0 , 3 );
+  }
+ CHECK( log == std::vector< int >( { 0 , 2 , 3 } ) );
+ d.subject().detach( ia );
+ CHECK( ! d.subject().attached( ia ) );
+ // a Keep::Detach frees the slot as well
+ Leaver lv;
+ const int il = d.subject().attach( lv );
+ d.assign( 0 , 4 );
+ CHECK( ( lv.told == 1 ) && ! d.subject().attached( il ) );
+ CHECK( d.subject().attach( a ) == il );
+ }
+
+namespace
+{
+
+/// records every event, and at the insertion of the item 2 erases it
+/// through \f$ \mathit{erase} \f$, once
+struct Eraser
+{
+ std::function< void( int ) > erase;
+ std::vector< Ev > one;
+ template< class E >
+  requires mod::contains_v< E , Events >
+ void on( const E & e ) noexcept( ! std::is_same_v< E , Ins > ) {
+  one.push_back( Ev( e ) );
+  if constexpr( std::is_same_v< E , Ins > )
+   if( e.h == 2 )
+    erase( 2 );
+  }
+ };
+
+/// at its first group, changes the structure and attaches another
+/// observer, against the precondition of attach()
+struct Attacher
+{
+ KD * d = nullptr;
+ Rec * b = nullptr;
+ int groups = 0 , rebuilt = 0 , id = -1;
+ void group_begin( const mod::Group & ) { ++groups; }
+ void group_end( void ) { }
+ void on( const As & ) { act(); }
+ void on( std::span< const Ev > ) { act(); }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ void act( void ) {
+  if( id != -1 )
+   return;
+  id = -2;
+  d->assign( 1 , 5 );
+  id = d->subject().attach( *b );
+  }
+ };
+
+/// logs the assignments, and leaves at the first change of a cost
+struct Quitter
+{
+ std::vector< int > * log = nullptr;
+ int me = 0;
+ Keep on( const As & ) {
+  log->push_back( me );
+  return( Keep::Yes );
+  }
+ Keep on( const CC & ) { return( Keep::Detach ); }
+ };
+
+/// logs the assignments, and at the first one tells a change of a cost at
+/// once, a delivery inside the delivery
+struct Teller
+{
+ KD * d = nullptr;
+ std::vector< int > * log = nullptr;
+ int me = 0;
+ bool done = false;
+ void on( const As & ) {
+  log->push_back( me );
+  if( ! std::exchange( done , true ) )
+   d->subject().now( CC{ 0 , 0 , 1 } );
+  }
+ };
+
+/// throws at a change of a cost
+struct CostThrower
+{
+ int rebuilt = 0;
+ void on( const CC & ) { throw( std::runtime_error( "nested" ) ); }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// at a change of a cost assigns the item 1, once
+struct CostChanger
+{
+ KD * d = nullptr;
+ bool done = false;
+ void on( const CC & ) {
+  if( ! std::exchange( done , true ) )
+   d->assign( 1 , 7 );
+  }
+ };
+
+using KU = Keyed< Dynamic<> , true >;
+
+/// at the insertion of the item 3 changes its cost, then assigns it in a
+/// batch that it rolls back
+struct Undoer
+{
+ KU * d = nullptr;
+ void on( const Ins & e ) {
+  if( e.h != 3 )
+   return;
+  d->setCost( 3 , 9 );
+  auto b = ADS::batch( *d );
+  d->assign( 3 , 7 );
+  b.rollback();
+  }
+ };
+
+/// the kinds of the events \f$ v \f$, in their order
+std::vector< std::size_t > kindsOf( const std::vector< Ev > & v )
+{
+ std::vector< std::size_t > k;
+ for( const auto & e : v )
+  k.push_back( e.index() );
+ return( k );
+ }
+
+}  // end( namespace )
+
+// a change made by an observer inside a delivery is collected as in a
+// batch and sent coalesced right after it, so that every observer hears
+// it after the event that caused it; the deliveries inside a delivery
+// (now()) free no slot and move no observer of the outer one; attach()
+// stays refused until the outermost delivery ends
+ADS_TEST( "mod-reentrant" )
+{
+ const std::vector< std::size_t > insErase{ mod::index_v< Ins , Events > ,
+					    mod::index_v< Era , Events > };
+ // the observer after the one that erases hears the insertion first, out
+ // of a batch and in one, dynamic and static
+ {
+  KD d( 4 );
+  Eraser x{ [ & ]( int h ) { d.erase( h ); } };
+  Rec r;
+  d.subject().attach( x );
+  d.subject().attach( r );
+  d.insert( 2 , 1 , 1 );
+  CHECK( kindsOf( r.one ) == insErase );
+  CHECK( kindsOf( x.one ) == insErase );
+  CHECK( ! d.item( 2 ).live && ( d.subject().buffered() == 0 ) );
+  CHECK( ( d.subject().depth() == 0 ) && ( d.subject().version() == 2 ) );
+  r.one.clear();
+  {
+   auto b = ADS::batch( d );
+   d.insert( 2 , 3 , 3 );
+   }
+  CHECK( kindsOf( r.one ) == insErase );
+  }
+ {
+  Eraser x;
+  Rec r;
+  Keyed< Static< Eraser , Rec > > s( 4 , x , r );
+  x.erase = [ & ]( int h ) { s.erase( h ); };
+  s.insert( 2 , 1 , 1 );
+  CHECK( ( kindsOf( r.one ) == insErase ) && ! s.item( 2 ).live );
+  }
+ // a nested change, then attach() in a batch and out of one: refused when
+ // the contracts are checked, else the observer attached with no slot
+ // moved under the delivery, which reads the slots again after each call
+ for( const bool inBatch : { true , false } ) {
+  KD d( 4 );
+  Rec r , b;
+  Attacher a{ &d , &b };
+  d.subject().attach( a );
+  d.subject().attach( r );  // the slots full: one more moves them
+  bool refused = false;
+  try {
+   if( inBatch ) {
+    auto bt = ADS::batch( d );
+    d.assign( 0 , 1 );
+    bt.close();
+    }
+   else
+    d.assign( 0 , 1 );
+   }
+  catch( const contract_violation & ) {
+   refused = true;
+   }
+  CHECK( refused == ( ADS_CONTRACTS >= 1 ) );
+  // the change, then the nested one; out of a batch, a refusal undoes the
+  // change (the strong guarantee), and the nested one, which the
+  // structure keeps, is told all the same
+  const bool undone = refused && ! inBatch;
+  CHECK( r.one.size() == ( undone ? 1u : 2u ) );
+  if( ! undone )
+   CHECK( std::get< As >( r.one[ 0 ] ).h == 0 );
+  CHECK( std::get< As >( r.one.back() ).h == 1 );
+  CHECK( ( d.item( 0 ).value == ( undone ? 0 : 1 ) ) &&
+	 ( d.item( 1 ).value == 5 ) );
+  if( refused )
+   CHECK( ( a.id == -2 ) && ( a.rebuilt == ( inBatch ? 1 : 0 ) ) &&
+	  b.one.empty() );
+  else
+   CHECK( d.subject().attached( a.id ) && ( b.one.size() == 1 ) );
+  }
+ // an observer that leaves inside a delivery inside the delivery: the
+ // observers after it in the outer one are told all the same, once
+ {
+  KD d( 2 );
+  std::vector< int > log;
+  Quitter q{ &log , 0 };
+  Teller t{ &d , &log , 1 };
+  Logger z{ &log , 2 };
+  const int iq = d.subject().attach( q );
+  d.subject().attach( t );
+  d.subject().attach( z );
+  d.assign( 0 , 1 );
+  CHECK( log == std::vector< int >( { 0 , 1 , 2 } ) );
+  CHECK( ! d.subject().attached( iq ) && ( d.subject().attach( q ) == iq ) );
+  }
+ // an observer that throws inside the delivery inside the delivery: the
+ // thrower gets Rebuilt there, and its exception goes on through the
+ // observer of the outer change, which has its undo (the strong
+ // guarantee: undone, nobody after it told)
+ {
+  KD d( 2 );
+  std::vector< int > log;
+  Teller t{ &d , &log , 0 };
+  CostThrower c;
+  Logger z{ &log , 1 };
+  d.subject().attach( t );
+  d.subject().attach( c );
+  d.subject().attach( z );
+  CHECK_THROWS( d.assign( 0 , 1 ) , std::runtime_error );
+  CHECK( ( log == std::vector< int >( { 0 } ) ) && ( c.rebuilt == 1 ) );
+  CHECK( ( d.item( 0 ).value == 0 ) && ( d.subject().buffered() == 0 ) );
+  }
+ // an observer that changes the structure inside the delivery inside the
+ // delivery: the change heard after the outer event, by everyone (the
+ // event of now() itself is told at once)
+ {
+  KD d( 2 );
+  std::vector< int > log;
+  Teller t{ &d , &log , 0 };
+  CostChanger c{ &d };
+  Rec r;
+  d.subject().attach( t );
+  d.subject().attach( c );
+  d.subject().attach( r );
+  d.assign( 0 , 1 );
+  CHECK( r.one.size() == 3 );  // the cost, the assignment, the nested one
+  CHECK( std::holds_alternative< CC >( r.one[ 0 ] ) );
+  CHECK( std::get< As >( r.one[ 1 ] ).h == 0 );
+  CHECK( std::get< As >( r.one[ 2 ] ).h == 1 );
+  CHECK( ( d.item( 1 ).value == 7 ) && ( d.subject().buffered() == 0 ) );
+  }
+ // a batch rolled back by an observer inside a delivery: its events
+ // dropped, those collected before it kept and sent after the delivery
+ {
+  KU d( 4 );
+  Undoer u{ &d };
+  Rec r;
+  d.subject().attach( u );
+  d.subject().attach( r );
+  d.insert( 3 , 1 , 1 );
+  CHECK( kindsOf( r.one ) ==
+	 std::vector< std::size_t >( { mod::index_v< Ins , Events > ,
+				       mod::index_v< CC , Events > } ) );
+  CHECK( ( d.item( 3 ).value == 1 ) && ( d.item( 3 ).cost == 9 ) );
+  CHECK( d.subject().depth() == 0 );
+  }
+ // with an observer kept from hearing: the change made at the close of
+ // the batch keeps the set of the observers kept, which does not hear it
+ {
+  KD d( 4 );
+  Eraser x{ [ & ]( int h ) { d.erase( h ); } };
+  Rec r , k;
+  d.subject().attach( x );
+  d.subject().attach( r );
+  const int ik = d.subject().attach( k );
+  {
+   auto b = ADS::batch( d );
+   d.insert( 2 , 1 , 1 );
+   d.subject().inhibitAt( ik );
+   }
+  CHECK( kindsOf( r.one ) == insErase );
+  CHECK( kindsOf( k.one ) ==
+	 std::vector< std::size_t >( { mod::index_v< Ins , Events > } ) );
+  d.subject().releaseAt( ik );
+  d.insert( 1 , 1 , 1 );
+  CHECK( k.one.size() == 2 );
+  }
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ THE COMPLETENESS OF EVENTS ----------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// a view: it reads the insertions, and is told every other change that
+/// it has no on() for as Rebuilt
+struct View
+{
+ static constexpr bool view = true;
+ int ins = 0 , rebuilt = 0;
+ void on( const Ins & ) { ++ins; }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// a view that ignores the shifts on purpose
+struct ShiftBlind
+{
+ static constexpr bool view = true;
+ using ignores_modifications = mod::list< Sh >;
+ int rebuilt = 0;
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// leaves at the insertions, and counts the erasures it hears
+struct LeavesAtInsertion
+{
+ int erased = 0;
+ Keep on( const Ins & ) { return( Keep::Detach ); }
+ void on( const Era & ) noexcept { ++erased; }
+ };
+
+/// reads the structure at an erasure after the item is gone
+struct ReadsAfter
+{
+ static constexpr mod::Timing reads_erasures = mod::Timing::After;
+ int erased = 0;
+ void on( const Era & ) noexcept { ++erased; }
+ };
+
+}  // end( namespace )
+
+ADS_TEST( "mod-view" )
+{
+ // a view hears every change: its own kinds by their on(), the others
+ // as Rebuilt, but those it ignores on purpose and those of no effect
+ KD d( 4 );
+ View v;
+ d.subject().attach( v );
+ d.insert( 0 , 1 , 1 );
+ d.setKey( 0 , 3 );
+ d.assign( 0 , 2 );
+ d.erase( 0 );
+ CHECK( ( v.ins == 1 ) && ( v.rebuilt == 3 ) );
+ d.insert( 1 , 1 , 1 );
+ {
+  auto b = ADS::batch( d );
+  d.setCost( 1 , 4 );
+  d.insert( 2 , 1 , 1 );
+  }
+ CHECK( ( v.ins == 3 ) && ( v.rebuilt == 4 ) );
+ ShiftBlind s;
+ d.subject().attach( s );
+ d.shift( 2 );
+ d.assign( 1 , 5 );
+ CHECK( s.rebuilt == 1 );
+ // static, the same
+ View w;
+ Keyed< Static< View > > p( 4 , w );
+ p.insert( 0 , 1 , 1 );
+ p.setKey( 0 , 2 );
+ CHECK( ( w.ins == 1 ) && ( w.rebuilt == 1 ) );
+ }
+
+ADS_TEST( "mod-leave-rollback" )
+{
+ // a static observer that leaves at the event is not told its inverse
+ // when a later one throws, as a dynamic one that leaves
+ LeavesAtInsertion q;
+ Thrower t;
+ t.armed = true;
+ Keyed< Static< LeavesAtInsertion , Thrower > > p( 4 , q , t );
+ CHECK_THROWS( p.insert( 0 , 1 , 1 ) , std::runtime_error );
+ CHECK( ! p.item( 0 ).live && ( q.erased == 0 ) );
+ t.armed = false;
+ p.insert( 0 , 1 , 1 );
+ p.erase( 0 );
+ CHECK( q.erased == 0 );  // gone
+ }
+
+ADS_TEST( "mod-spoil-rollback" )
+{
+ // an inner batch spoiled by a mute and rolled back: the outer batch
+ // keeps the Rebuilt of the spoil, and nothing that the inner one did
+ // after it
+ SpanRec sr;
+ Keyed< Static< SpanRec > , true > u( 4 , sr );
+ u.insert( 0 , 1 , 1 );
+ {
+  auto outer = ADS::batch( u );
+  u.assign( 0 , 7 );
+  u.setKey( 0 , 8 );
+  {
+   auto inner = ADS::batch( u );
+   {
+    auto q = ADS::quiet( u );
+    u.setKey( 0 , 9 );
+    }
+   u.setKey( 0 , 10 );
+   u.setKey( 0 , 11 );
+   inner.rollback();
+   }
+  CHECK( u.item( 0 ).key == 8 );
+  }
+ CHECK( sr.batches.size() == 1 &&
+	( sr.batches[ 0 ] == std::vector< Ev >{ mod::Rebuilt{} } ) );
+ // with no spoil, the events before the inner batch stay
+ sr.batches.clear();
+ {
+  auto outer = ADS::batch( u );
+  u.assign( 0 , 3 );
+  {
+   auto inner = ADS::batch( u );
+   u.setKey( 0 , 12 );
+   inner.rollback();
+   }
+  }
+ CHECK( sr.batches.size() == 1 && ( sr.batches[ 0 ].size() == 1 ) &&
+	( sr.batches[ 0 ][ 0 ] == Ev( As{ 0 , 7 , 3 } ) ) );
+ }
+
+ADS_TEST( "mod-shift-inverse" )
+{
+ // the inverse of the shift by the least integer is itself, modulo 2^w,
+ // with no overflow (a constant expression would reject one)
+ constexpr int least = std::numeric_limits< int >::min();
+ static_assert( mod::inverse( Sh{ least } ).delta == least );
+ static_assert( mod::inverse( Sh{ 5 } ).delta == -5 );
+ static_assert(
+   mod::inverse( mod::Shifted< mod::Key , double >{ 2.5 } ).delta == -2.5 );
+ }
+
+ADS_TEST( "mod-erasure-timing" )
+{
+ // the time of the erasures, After by default, checked at the attach of
+ // an observer that reads the structure at an erasure
+ static_assert( mod::detail::erasure_timing_of< KD >() == mod::Timing::After );
+ KD d( 2 );
+ ReadsAfter r;
+ d.subject().attach( r );
+ d.insert( 0 , 1 , 1 );
+ d.erase( 0 );
+ CHECK( r.erased == 1 );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ THE FAULTS OF THE SUBJECT -----------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// a counter bumped, an event with no inverse
+struct Bumped
+{
+ int by = 0;  ///< the bump
+ bool operator==( const Bumped & ) const = default;
+ };
+
+/// a counter that tells its bumps and its insertions with the strong
+/// guarantee, and has no erasure, the inverse of an insertion
+template< class Policy >
+class Bumper
+{
+ public:
+ using modifications = mod::list< Bumped , Ins , mod::Rebuilt >;
+ using Subject = typename Policy::template bind< modifications , Bumper >;
+
+ template< class... O >
+ explicit Bumper( O &... o ) : f_sub( o... ) { }
+
+ void bump( int d ) {
+  v += d;
+  f_sub.emit( Bumped{ d } , [ & , d ]() noexcept { v -= d; } );
+  }
+ void insert( int k ) {
+  ++n;
+  f_sub.emit( Ins{ 0 , k , 0 } , [ & ]() noexcept { --n; } );
+  }
+
+ Subject & subject( void ) { return( f_sub ); }
+
+ int v = 0;  ///< the counter
+ int n = 0;  ///< the insertions
+
+ private:
+ Subject f_sub;
+ };
+
+/// counts the bumps, the insertions and Rebuilt
+struct BumpRec
+{
+ int bumps = 0 , ins = 0 , rebuilt = 0;
+ void on( const Bumped & ) { ++bumps; }
+ void on( const Ins & ) { ++ins; }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// throws at every bump and insertion
+struct BumpThrower
+{
+ void on( const Bumped & ) { throw( std::runtime_error( "bump" ) ); }
+ void on( const Ins & ) { throw( std::runtime_error( "insertion" ) ); }
+ };
+
+/// hears the insertions and Rebuilt, not the erasures, their inverses
+struct InsOnly
+{
+ int ins = 0 , rebuilt = 0;
+ void on( const Ins & ) { ++ins; }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// reads the key of the item at each change of key: whether it is the key
+/// after the change, as for every event
+struct ReadsKey
+{
+ const KD * d = nullptr;
+ int told = 0;
+ bool after = true;
+ void on( const KC & e ) {
+  ++told;
+  after = after && ( d->item( e.h ).key == e.to );
+  }
+ };
+
+/// has group hooks, and throws at every change of key
+struct GroupThrower
+{
+ int begins = 0 , ends = 0;
+ void on( const KC & ) { throw( std::runtime_error( "group" ) ); }
+ void group_begin( void ) { ++begins; }
+ void group_end( void ) { ++ends; }
+ };
+
+}  // end( namespace )
+
+// the strong guarantee of tell( e , undo ) kept when an observer already
+// told cannot hear the inverse: the event has none, the inverse is not in
+// the list, or the observer has no on() for it; it gets Rebuilt, and the
+// inverse goes after the undo of the structure
+ADS_TEST( "mod-undo-no-inverse" )
+{
+ // no inverse, static and dynamic
+ {
+  BumpRec r;
+  BumpThrower t;
+  Bumper< Static< BumpRec , BumpThrower > > b( r , t );
+  CHECK_THROWS( b.bump( 2 ) , std::runtime_error );
+  CHECK( ( b.v == 0 ) && ( r.bumps == 1 ) && ( r.rebuilt == 1 ) );
+  CHECK( ! b.subject().missedStatic( 0 ) );
+  }
+ {
+  BumpRec r;
+  BumpThrower t;
+  Bumper< Dynamic<> > b;
+  const int id = b.subject().attach( r );
+  b.subject().attach( t );
+  CHECK_THROWS( b.bump( 2 ) , std::runtime_error );
+  CHECK( ( b.v == 0 ) && ( r.bumps == 1 ) && ( r.rebuilt == 1 ) );
+  CHECK( ! b.subject().missed( id ) );
+  // the inverse, Erased, not in the list
+  CHECK_THROWS( b.insert( 1 ) , std::runtime_error );
+  CHECK( ( b.n == 0 ) && ( r.ins == 1 ) && ( r.rebuilt == 2 ) );
+  }
+ // a static observer with no on() for the inverse
+ {
+  InsOnly io;
+  Thrower th;
+  Keyed< Static< InsOnly , Thrower > > s( 2 , io , th );
+  th.armed = true;
+  CHECK_THROWS( s.insert( 0 , 1 , 1 ) , std::runtime_error );
+  CHECK( ! s.item( 0 ).live && ( io.ins == 1 ) && ( io.rebuilt == 1 ) );
+  CHECK( ! s.subject().missedStatic( 0 ) );
+  }
+ // the inverse told after the undo, as every event after its change
+ {
+  KD d( 2 );
+  ReadsKey rk{ &d };
+  Thrower th;
+  d.subject().attach( rk );
+  d.subject().attach( th );
+  d.insert( 0 , 1 , 1 );
+  th.armed = true;
+  CHECK_THROWS( d.setKey( 0 , 5 ) , std::runtime_error );
+  CHECK( ( d.item( 0 ).key == 1 ) && ( rk.told == 2 ) && rk.after );
+  }
+ }
+
+// a mute that ends inside a batch opened after it began: its Rebuilt is
+// collected by the batch, and the changes after the mute follow it
+ADS_TEST( "mod-mute-in-batch" )
+{
+ KD d( 2 );
+ Rec r;
+ d.subject().attach( r );
+ {
+  auto q = ADS::quiet( d );
+  auto b = ADS::batch( d );
+  d.insert( 0 , 1 , 1 );
+  q.end();
+  b.close();
+  }
+ CHECK( r.one == std::vector< Ev >{ mod::Rebuilt{} } );
+ r.one.clear();
+ {
+  auto q = ADS::quiet( d );
+  auto b = ADS::batch( d );
+  d.setKey( 0 , 3 );
+  q.end();
+  d.assign( 0 , 4 );
+  }
+ CHECK( ( r.one.size() == 2 ) &&
+	std::holds_alternative< mod::Rebuilt >( r.one[ 0 ] ) &&
+	( r.one[ 1 ] == Ev( As{ 0 , 1 , 4 } ) ) );
+ }
+
+// a rollback of UndoLog whose apply() throws: on an undoable structure the
+// batch goes back to its open and the log stays whole, so that a later
+// rollback brings the structure to the checkpoint
+ADS_TEST( "mod-undolog-throw" )
+{
+ KU d( 2 );
+ UndoLog< Events > log;
+ d.subject().attach( log );
+ d.insert( 0 , 13 , 1 );
+ const std::size_t t0 = log.checkpoint();
+ d.setKey( 0 , 5 );
+ d.setKey( 0 , 6 );
+ Refuser rf;  // refuses the key 13, the inverse of the first change
+ const int ir = d.subject().attach( rf );
+ CHECK_THROWS( log.rollback( d , t0 ) , Refused );
+ CHECK( ( d.item( 0 ).key == 6 ) && ( log.checkpoint() == t0 + 2 ) );
+ d.subject().detach( ir );
+ log.rollback( d , t0 );
+ CHECK( ( d.item( 0 ).key == 13 ) && ( log.checkpoint() == t0 ) );
+ }
+
+// the small gaps of the subject: group_end() after an on() that throws
+// outside a channel, the mask after a Keep::Detach, an observer detached
+// under its guard of as(), and the end of a guard that may throw
+ADS_TEST( "mod-subject-gaps" )
+{
+ static_assert(
+   ! noexcept( std::declval< Unheard< KD , int > & >().end() ) );
+ // group_end() all the same, dynamic and static
+ {
+  KD d( 2 );
+  GroupThrower g;
+  d.subject().attach( g );
+  d.insert( 0 , 1 , 1 );
+  bool thrown = false;
+  try {
+   auto b = ADS::batch( d );
+   d.setKey( 0 , 2 );
+   b.close();
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  CHECK( thrown && ( g.begins == 1 ) && ( g.ends == 1 ) );
+  }
+ {
+  GroupThrower g;
+  Keyed< Static< GroupThrower > > s( 2 , g );
+  s.insert( 0 , 1 , 1 );
+  bool thrown = false;
+  try {
+   auto b = ADS::batch( s );
+   s.setKey( 0 , 2 );
+   b.close();
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  CHECK( thrown && ( g.begins == 1 ) && ( g.ends == 1 ) );
+  }
+ // the kind of an observer that left out of the mask
+ {
+  KD d( 2 );
+  Leaver lv;
+  d.subject().attach( lv );
+  constexpr std::size_t k = mod::index_v< As , Events >;
+  CHECK( ( d.subject().mask() >> k ) & 1u );
+  d.insert( 0 , 1 , 1 );
+  d.assign( 0 , 2 );
+  CHECK( ( lv.told == 1 ) && ( ( ( d.subject().mask() >> k ) & 1u ) == 0 ) );
+  }
+ // detached under its guard: its number is not given to another until
+ // the guard ends, which releases it, and the batches go on
+ {
+  KD d( 2 );
+  Rec k , z;
+  const int ik = d.subject().attach( k );
+  {
+   auto g = ADS::as( d , ik );
+   d.subject().detach( ik );
+   const int iz = d.subject().attach( z );
+   CHECK( iz != ik );
+   d.insert( 0 , 1 , 1 );
+   CHECK( k.one.empty() && ( z.one.size() == 1 ) );
+   d.subject().detach( iz );
+   }
+  CHECK( d.subject().attach( k ) == ik );
+  {
+   auto b = ADS::batch( d );
+   d.assign( 0 , 3 );
+   }
+  CHECK( k.one.size() == 1 );
+  }
+ }
+
+// found by engineered_model: an observer that asks to leave and then
+// throws in the same batch is gone, not missed; the net events of a batch
+// of an array never erase an index before a later one, which would be no
+// history of the array
+ADS_TEST( "mod-model-finds" )
+{
+ using AS = mod::Assigned< std::size_t , int >;
+ using AI = mod::Inserted< std::size_t , std::size_t , int >;
+ using AE = mod::Erased< std::size_t , std::size_t , int >;
+ // it leaves at its first write and throws at its first insertion
+ struct LeaveThrow
+ {
+  int sets = 0 , pushes = 0;
+  Keep on( const AS & ) {
+   ++sets;
+   return( Keep::Detach );
+   }
+  void on( const AI & ) {
+   ++pushes;
+   throw( std::runtime_error( "push" ) );
+   }
+  };
+ {
+  ObservableArray< int , Dynamic<> > a( 2 );
+  LeaveThrow o;
+  const int id = a.subject().attach( o );
+  bool thrown = false;
+  try {
+   auto b = ADS::batch( a );
+   a.set( 0 , 1 );
+   a.push_back( 2 );
+   b.close();
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  CHECK( thrown && ( o.sets == 1 ) && ( o.pushes == 1 ) );
+  CHECK( ! a.subject().attached( id ) );
+  a.set( 1 , 3 );
+  CHECK( o.sets == 1 );
+  }
+ {
+  LeaveThrow o;
+  ObservableArray< int , Static< LeaveThrow > > a( 2 , 0 , o );
+  bool thrown = false;
+  try {
+   auto b = ADS::batch( a );
+   a.set( 0 , 1 );
+   a.push_back( 2 );
+   b.close();
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  CHECK( thrown && ! a.subject().missedStatic( 0 ) );
+  a.set( 1 , 3 );
+  CHECK( o.sets == 1 );
+  }
+ // a write of the index 2, then the erasures of 3 and of 2: the net events
+ // erase 3 first, and apply() of each, in their order, makes the batch
+ struct Replay
+ {
+  std::vector< int > * m = nullptr;
+  std::vector< std::size_t > erased;
+  void on( const AS & e ) { ( *m )[ e.h ] = e.to; }
+  void on( const AI & e ) { m->push_back( e.value ); }
+  void on( const AE & e ) noexcept {
+   erased.push_back( e.h );
+   if( e.h + 1 == m->size() )
+    m->pop_back();
+   }
+  };
+ ObservableArray< int , Dynamic<> > a( { 0 , 1 , 2 , 3 } );
+ std::vector< int > m{ 0 , 1 , 2 , 3 };
+ Replay r;
+ r.m = &m;
+ a.subject().attach( r );
+ {
+  auto b = ADS::batch( a );
+  a.set( 2 , 9 );
+  a.pop_back();
+  a.pop_back();
+  }
+ CHECK( ( r.erased == std::vector< std::size_t >{ 3 , 2 } ) &&
+	( m == a.values() ) );
  }
 
 /*--------------------------------------------------------------------------*/

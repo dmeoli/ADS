@@ -488,8 +488,10 @@ ADS_TEST( "emit-linkcut-batch" )
   t.setValue( 8 , 1 );  // into the insertion
   CHECK( L.ev.empty() );
   }
- const std::vector< LEvent > want{ EIns{ D::edgeOf( 2 , 3 ) , { 2 , 3 } } ,
-				   VChg{ 2 , 0 , 4 } , NIns{ 8 , 8 , 1 } };
+ // the erasures first, then the changes, then the insertions
+ const std::vector< LEvent > want{ VChg{ 2 , 0 , 4 } ,
+				   EIns{ D::edgeOf( 2 , 3 ) , { 2 , 3 } } ,
+				   NIns{ 8 , 8 , 1 } };
  CHECK( L.ev == want );
  CHECK( m.audit( t ) && ( m.edges == 1 ) && t.connected( 2 , 3 ) &&
 	! t.connected( 0 , 1 ) && ! t.connected( 4 , 5 ) );
@@ -568,6 +570,78 @@ ADS_TEST( "emit-bnb" )
 int main( int argc , char ** argv )
 {
  return( ADS::test::main( argc , argv ) );
+ }
+
+ADS_TEST( "emit-linkcut-order" )
+{
+ // the net events of a batch in an order in which each step leaves a
+ // forest: replayed on a second link-cut tree, no link joins two nodes
+ // already joined
+ using D = LinkCutTree< long long , std::plus< long long > , Dynamic<> >;
+ struct Replay
+ {
+  LCT f;
+  int cycles = 0;
+  explicit Replay( int n ) : f( n ) { }
+  void on( const EIns & e ) {
+   if( f.connected( e.key.first , e.key.second ) )
+    ++cycles;
+   else
+    f.link( e.key.first , e.key.second );
+   }
+  void on( const EEra & e ) noexcept {
+   f.cut( e.key.first , e.key.second );
+   }
+  };
+ {
+  // the forest { [ 1 , 2 ] }: in the order of the first events the
+  // second link closes the cycle 0 - 1 - 2
+  D t( 3 );
+  t.link( 1 , 2 );
+  Replay r( 3 );
+  r.f.link( 1 , 2 );
+  t.attach( r );
+  {
+   auto b = batch( t );
+   t.link( 0 , 2 );
+   t.cut( 0 , 2 );
+   t.link( 0 , 1 );
+   t.cut( 1 , 2 );
+   t.link( 0 , 2 );
+   }
+  CHECK( ( r.cycles == 0 ) && r.f.connected( 0 , 1 ) &&
+	 r.f.connected( 1 , 2 ) );
+  }
+ // random batches of links and cuts on a mirror that checks each link
+ const int n = 12;
+ D t( n );
+ Replay r( n );
+ t.attach( r );
+ std::vector< std::pair< int , int > > E;  // the edges of t
+ std::mt19937 g( 5 );
+ for( int round = 0 ; round < 300 ; ++round ) {
+  auto b = batch( t );
+  for( int k = 0 ; k < 8 ; ++k )
+   if( ! E.empty() && ( g() % 2 == 0 ) ) {
+    const std::size_t i = g() % E.size();
+    t.cut( E[ i ].first , E[ i ].second );
+    E[ i ] = E.back();
+    E.pop_back();
+    }
+   else {
+    const int u = int( g() % n ) , v = int( g() % n );
+    if( ( u != v ) && ! t.connected( u , v ) ) {
+     t.link( u , v );
+     E.emplace_back( u , v );
+     }
+    }
+  }
+ CHECK( r.cycles == 0 );
+ bool same = true;
+ for( int u = 0 ; u < n ; ++u )
+  for( int v = 0 ; v < n ; ++v )
+   same = same && ( t.connected( u , v ) == r.f.connected( u , v ) );
+ CHECK( same );
  }
 
 /*--------------------------------------------------------------------------*/

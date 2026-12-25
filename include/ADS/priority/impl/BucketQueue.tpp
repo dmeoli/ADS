@@ -27,8 +27,9 @@ inline void BucketQueue< T , K , Tie , P , Sh >::push( const T & x , K f ,
    if constexpr( Subject::dynamic )
     pushCold( x , f , g );
    else {
+    const Ins e{ x , f , g };  // before: x may be an item of the queue
     pushPlain( x , f_off.lowered( f ) , g );
-    f_sub.emit( Ins{ x , f , g } );
+    f_sub.emit( e );
     f_sub.audit( *this );
     }
    return;
@@ -396,8 +397,9 @@ void BucketQueue< T , K , Tie , P , Sh >::extract( K theta ,
 template< class T , std::integral K , BucketTie Tie , class P , class Sh >
 void BucketQueue< T , K , Tie , P , Sh >::pushCold( const T & x , K f , K g )
 {
+ const Ins e{ x , f , g };  // before: x may be an item of the queue
  pushPlain( x , f_off.lowered( f ) , g );
- f_sub.emit( Ins{ x , f , g } );
+ f_sub.emit( e );
  f_sub.audit( *this );
  }
 

@@ -11,8 +11,10 @@
  * caught by the audit and cured by the periodic sum or by the compensated
  * one, the strong guarantee of a batch that exits by an exception (the
  * graph and every observer as before), and the speculative changes undone
- * by UndoLog. Every solution is checked against the algorithms of the
- * book run from scratch, at the level 3 of the contracts.
+ * by UndoLog, and a query that fails on an allocation (the solution then
+ * computed from scratch at the next one). Every solution is checked
+ * against the algorithms of the book run from scratch, at the level 3 of
+ * the contracts.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -36,13 +38,58 @@
 #include "ADS/graph/ShortestPaths.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
+#include <cstdlib>
+#include <new>
 #include <random>
 #include <span>
 #include <stdexcept>
 #include <tuple>
 #include <utility>
 #include <vector>
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- THE OPERATOR NEW -------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// the allocations left before one fails, none fails if negative
+std::atomic< long > failIn{ -1 };
+
+}  // end( namespace )
+
+// the plain operator new on malloc(), which fails when the count of
+// failIn runs out, its nothrow form and the two deletes that go with
+// them, none of them inlined [see engineered_modification.cpp]
+
+ADS_NOINLINE void * operator new( std::size_t n )
+{
+ if( failIn.load( std::memory_order_relaxed ) >= 0 &&
+     failIn.fetch_sub( 1 , std::memory_order_relaxed ) == 0 )
+  throw( std::bad_alloc() );
+ if( void * p = std::malloc( n ? n : 1 ) )
+  return( p );
+ throw( std::bad_alloc() );
+ }
+
+ADS_NOINLINE void * operator new( std::size_t n ,
+				  const std::nothrow_t & ) noexcept
+{
+ return( std::malloc( n ? n : 1 ) );
+ }
+
+ADS_NOINLINE void operator delete( void * p ) noexcept
+{
+ std::free( p );
+ }
+
+ADS_NOINLINE void operator delete( void * p , std::size_t ) noexcept
+{
+ std::free( p );
+ }
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- USING ------------------------------------*/
@@ -671,7 +718,8 @@ ADS_TEST( "reopt-undo-batch" )
   CHECK( sp.distance( x ) == R.d[ x ] );
  CHECK( sf.weight() == total( kruskal( g ) ) );
  CHECK( mf.value() == freshFlow( g , 0 , 1 ) );
- // a kind that nobody listens to is not collected: no rollback
+ // a kind that nobody listens to is kept in the trail all the same: the
+ // rollback undoes it
  {
   LG h( 3 , false );
   Recorder r;
@@ -684,7 +732,7 @@ ADS_TEST( "reopt-undo-batch" )
    }
   catch( const std::runtime_error & ) {
    }
-  CHECK( h.hasEdge( 0 , 1 ) && r.batches.empty() );
+  CHECK( ! h.hasEdge( 0 , 1 ) && r.batches.empty() );
   }
  }
 
@@ -745,6 +793,99 @@ ADS_TEST( "reopt-undo-log" )
  og.insertNode();
  CHECK( log.size() == 0 );
  CHECK_THROWS( log.rollback( og , t ) , contract_violation );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*----------------------------- A FAILED QUERY -----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+// a query that fails on its k-th allocation, after it took the events: the
+// next query computes the solution from scratch, and gives that of the
+// algorithms of the book, for every k until the query passes
+ADS_TEST( "reopt-stale-on-throw" )
+{
+ std::mt19937 rng( 23 );
+ LG g = randomGraph( 24 , rng );
+ const int k = 4;
+ LG h( 2 * k , false );
+ for( int i = 0 ; i < k ; ++i )
+  for( int j = 0 ; j < k ; ++j )
+   h.insertEdge( i , k + j , 1 + static_cast< long long >( rng() % 9 ) );
+ ShortestPathsObserver< LG > sp( g , 0 );
+ SpanningForestObserver< LG > sf( g );
+ MaxFlowObserver< LG > mf( g , 0 , 1 );
+ AssignmentObserver< LG > ao( h , k );
+ Observable< LG , ShortestPathsObserver< LG > , SpanningForestObserver< LG > ,
+	     MaxFlowObserver< LG > >
+   og( g , sp , sf , mf );
+ Observable< LG , AssignmentObserver< LG > > oh( h , ao );
+ const auto right = [ & ]( int which ) {
+  switch( which ) {
+   case 0: {
+    const auto R = shortestPaths( g , 0 , Frontier::HEAP );
+    for( int x : g.V() )
+     if( sp.distance( x ) != R.d[ x ] )
+      return( false );
+    return( true );
+    }
+   case 1:
+    return( sf.weight() == total( kruskal( g ) ) );
+   case 2:
+    return( mf.value() == freshFlow( g , 0 , 1 ) );
+   default: {
+    std::vector< long long > C( std::size_t( k * k ) );
+    for( int i = 0 ; i < k ; ++i )
+     for( int j = 0 ; j < k ; ++j )
+      C[ std::size_t( i * k + j ) ] = *h.weight( i , k + j );
+    return( ao.total() == Assignment<>( k , C ).total() );
+    }
+   }
+  };
+ const auto ask = [ & ]( int which ) {
+  switch( which ) {
+   case 0:
+    static_cast< void >( sp.distance( 1 ) );
+    break;
+   case 1:
+    static_cast< void >( sf.weight() );
+    break;
+   case 2:
+    static_cast< void >( mf.value() );
+    break;
+   default:
+    static_cast< void >( ao.total() );
+   }
+  };
+ for( int which = 0 ; which < 4 ; ++which ) {
+  CHECK( right( which ) );
+  int failed = 0;
+  for( long f = 0 ; ; ++f ) {
+   // a few changes, which the next query repairs
+   for( int j = 0 ; j < 3 ; ++j ) {
+    const auto E = edgesOf( which == 3 ? h : g );
+    const auto & e = E[ rng() % E.size() ];
+    const long long w = 1 + static_cast< long long >( rng() % 30 );
+    if( which == 3 )
+     oh.setWeight( std::get< 0 >( e ) , std::get< 1 >( e ) , w );
+    else
+     og.setWeight( std::get< 0 >( e ) , std::get< 1 >( e ) , w );
+    }
+   bool thrown = false;
+   failIn.store( f , std::memory_order_relaxed );
+   try {
+    ask( which );
+    }
+   catch( const std::bad_alloc & ) {
+    thrown = true;
+    }
+   failIn.store( -1 , std::memory_order_relaxed );
+   CHECK( right( which ) );
+   if( ! thrown )
+    break;
+   ++failed;
+   }
+  CHECK( failed > 0 );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

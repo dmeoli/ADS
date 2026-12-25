@@ -24,7 +24,11 @@
  * The contracts [see `Contract.h`] are those of the graphs of ADS [see
  * `Graph.h`]: `insertEdge()` of an edge already there replaces its weight,
  * `deleteEdge()` of one not there does nothing; the graph must change only
- * through the view while the view lives.
+ * through the view while the view lives. On a multigraph of Boost.Graph
+ * (`allow_parallel_edge_tag`, declared by `parallel_arcs`) `weight()`,
+ * `insertEdge()` and `deleteEdge()` act on the edge that `edge()` finds,
+ * one of the parallel ones, as `StaticGraph` does on the first of its
+ * arcs, and `forEachEdge()` gives them all.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -93,6 +97,12 @@ class FromBGL
 
 /*--------------------------------------------------------------------------*/
  public:
+ /// whether two edges may join the same nodes, as the graph of Boost.Graph
+ /// allows [see `Reoptimization.h`]
+ static constexpr bool parallel_arcs =
+   std::is_same_v< typename Traits::edge_parallel_category ,
+		   boost::allow_parallel_edge_tag >;
+
  /// the type of the weights, `std::monostate` if none
  using Weight = typename decltype( []() {
   if constexpr( std::is_void_v< WeightMap > )
@@ -219,14 +229,18 @@ class FromBGL
    ( void )w;
   }
 
- /// the edge \f$ ( u , v ) \f$ removed by `remove_edge()`; nothing if it is
- /// not there
+ /// the edge \f$ ( u , v ) \f$ that `edge()` finds removed by
+ /// `remove_edge()`, one of its parallel edges if any (that of `weight()`);
+ /// nothing if it is not there
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes
  void deleteEdge( int u , int v )
   requires indexed
  {
   ADS_PRE( hasNode( u ) && hasNode( v ) );
-  remove_edge( f_v[ std::size_t( u ) ] , f_v[ std::size_t( v ) ] , *f_g );
+  const auto [ e , there ] =
+    edge( f_v[ std::size_t( u ) ] , f_v[ std::size_t( v ) ] , *f_g );
+  if( there )
+   remove_edge( e , *f_g );
   }
 
  /// the node \f$ u \f$ removed: its edges by `clear_vertex()`, its vertex

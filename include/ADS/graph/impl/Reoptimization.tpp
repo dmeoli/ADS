@@ -263,6 +263,12 @@ ReoptStats ShortestPathsObserver< G , P >::reoptStats( std::size_t k ) const
 template< Graph G , ReoptPolicy P >
 void ShortestPathsObserver< G , P >::solve( void )
 {
+ this->guarded( [ this ]( void ) { answer(); } );
+ }
+
+template< Graph G , ReoptPolicy P >
+void ShortestPathsObserver< G , P >::answer( void )
+{
  ADS_PRE( f_g.hasNode( f_r ) );
  if( this->fresh( f_ready ) ) {  // no tree yet, or Rebuilt
   scratch( f_how );
@@ -541,6 +547,7 @@ void SpanningForestObserver< G , P >::scratch( bool fromGraph )
  std::vector< WeightedEdge< Weight > > A;
  if( fromGraph ) {
   f_E.clear();
+  f_par.clear();
   f_inc.clear();
   f_adjF.clear();
   f_mark.clear();
@@ -549,11 +556,22 @@ void SpanningForestObserver< G , P >::scratch( bool fromGraph )
   grow( f_g.bound() );
   for( int u : f_g.V() )
    f_g.forEachEdge( u , [ & ]( int v , const Weight & w ) {
-    if( u < v ) {
-     f_E.insert( key( u , v ) , Rec{ w , NIL , -1 } );
-     f_inc[ u ].push_back( Inc{ v , false , w } );
-     f_inc[ v ].push_back( Inc{ u , false , w } );
-     }
+    if( u >= v )
+     return;
+    const std::uint64_t k = key( u , v );
+    if constexpr( detail::multigraph< G > )
+     if( Rec * const r = f_E.find( k ) ) {  // a parallel edge: the least
+      auto & W = f_par[ k ];
+      if( W.empty() )
+       W.push_back( r->w );
+      W.push_back( w );
+      if( w < r->w )
+       r->w = inc( u , v ).w = inc( v , u ).w = w;
+      return;
+      }
+    f_E.insert( k , Rec{ w , NIL , -1 } );
+    f_inc[ u ].push_back( Inc{ v , false , w } );
+    f_inc[ v ].push_back( Inc{ u , false , w } );
     } );
   }
  A.reserve( f_E.size() );
@@ -581,6 +599,53 @@ void SpanningForestObserver< G , P >::scratch( bool fromGraph )
  for( const auto & e : kruskal( f_n , std::move( A ) ) )
   addTree( key( e.u , e.v ) );
  f_ready = true;
+ }
+
+template< Graph G , ReoptPolicy P >
+bool SpanningForestObserver< G , P >::fold( int u , int v ,
+					   std::optional< Weight > & w0 ,
+					   std::optional< Weight > & w1 )
+{
+ if constexpr( ! detail::multigraph< G > )
+  return( true );  // no parallel edge
+ const std::uint64_t k = key( u , v );
+ auto p = f_par.find( k );
+ if( p == f_par.end() ) {
+  if( w0 || ! w1 )
+   return( true );  // a pair of one edge
+  const Rec * const r = f_E.find( k );
+  if( r == nullptr )
+   return( true );
+  p = f_par.emplace( k , std::vector< Weight >{ r->w } ).first;  // a second
+  }
+ auto & W = p->second;
+ const auto least = [ & ]( void ) {
+  return( *std::min_element( W.begin() , W.end() ) );
+  };
+ const Weight before = least();
+ if( w0 ) {  // one edge of the weight w0 deleted or changed
+  const auto it =
+    std::find_if( W.begin() , W.end() , [ & ]( const Weight & x ) {
+     return( ! ( x < *w0 ) && ! ( *w0 < x ) );
+     } );
+  ADS_PRE( it != W.end() );
+  if( w1 )
+   *it = *w1;
+  else {
+   *it = W.back();
+   W.pop_back();
+   }
+  }
+ else
+  W.push_back( *w1 );  // one more edge
+ const Weight after = least();
+ if( W.size() < 2 )
+  f_par.erase( p );  // a pair of one edge again
+ if( ! ( before < after ) && ! ( after < before ) )
+  return( false );  // the least weight of the pair is the same
+ w0 = before;
+ w1 = after;
+ return( true );
  }
 
 template< Graph G , ReoptPolicy P >
@@ -723,6 +788,12 @@ void SpanningForestObserver< G , P >::join( void )
 template< Graph G , ReoptPolicy P >
 void SpanningForestObserver< G , P >::solve( void )
 {
+ this->guarded( [ this ]( void ) { answer(); } );
+ }
+
+template< Graph G , ReoptPolicy P >
+void SpanningForestObserver< G , P >::answer( void )
+{
  if( this->fresh( f_ready ) ) {  // no forest yet, or Rebuilt
   scratch( true );
   this->done( Reopt::SCRATCH_BY_EVENT , double( f_E.size() ) );
@@ -735,16 +806,27 @@ void SpanningForestObserver< G , P >::solve( void )
  const bool many = this->tooMany( C.size() , m );
  grow( f_g.bound() );
 
+ // the changes of the edges, those of a pair with parallel edges as the
+ // change of its least weight (none if it stays), in a vector kept from
+ // one query to the next
+ auto & X = f_edits;
+ X.clear();
+ for( const auto & e : C ) {
+  Change c;
+  if( detail::edgeChange( e , c.u , c.v , c.w0 , c.w1 ) &&
+      fold( c.u , c.v , c.w0 , c.w1 ) )
+   X.push_back( std::move( c ) );
+  }
+
  // the edges of F raised or deleted, each a cut to join again: one at a
  // time by replacement(), or all together by a scan of the edges off F
  // when that costs less, as the work of the replacements so far tells
  std::size_t cuts = 0;
  if( ! many )
-  for( const auto & e : C ) {
-   int u , v;
-   std::optional< Weight > w0 , w1;
-   if( ! detail::edgeChange( e , u , v , w0 , w1 ) )
-    continue;
+  for( const Change & c : X ) {
+   const int u = c.u , v = c.v;
+   const auto & w0 = c.w0;
+   const auto & w1 = c.w1;
    const Rec * const r = f_E.find( key( u , v ) );
    if( r && ( r->node != NIL ) && ( ! w1 || ( *w0 < *w1 ) ) )
     ++cuts;
@@ -759,11 +841,10 @@ void SpanningForestObserver< G , P >::solve( void )
 
  // each event in turn: the copy, and the forest unless there are many
  bool changed = false;  // another edge entered F
- for( const auto & e : C ) {
-  int u , v;
-  std::optional< Weight > w0 , w1;
-  if( ! detail::edgeChange( e , u , v , w0 , w1 ) )
-   continue;  // a node: grow() did it
+ for( const Change & c : X ) {  // a node: grow() did it
+  const int u = c.u , v = c.v;
+  const auto & w0 = c.w0;
+  const auto & w1 = c.w1;
   const std::uint64_t k = key( u , v );
   Rec * it = f_E.find( k );  // valid until the next insertion
   const bool tree = it && ( it->node != NIL );
@@ -944,13 +1025,21 @@ void MaxFlowObserver< G , P , E >::scratch( void )
 {
  f_net = FlowNetwork( f_g.bound() );
  f_arc.clear();
+ // one arc of the network for each pair, of the capacity of all its
+ // parallel arcs, the same maximum flow
+ auto put = [ & ]( int a , int b , long long w ) {
+  if( const int * const it = f_arc.find( key( a , b ) ) )
+   f_net.setCapacity( *it , f_net.capacity( *it ) + w );
+  else
+   f_arc.insert( key( a , b ) , f_net.addEdge( a , b , w ) );
+  };
  for( int u : f_g.V() )
   f_g.forEachEdge( u , [ & ]( int v , const Weight & w ) {
    ADS_PRE( w >= 0 );
    if( f_g.directed() || ( u < v ) ) {
-    f_arc.insert( key( u , v ) , f_net.addEdge( u , v , w ) );
+    put( u , v , w );
     if( ! f_g.directed() )
-     f_arc.insert( key( v , u ) , f_net.addEdge( v , u , w ) );
+     put( v , u , w );
     }
    } );
  f_value = f_engine.scratch( f_net , f_s , f_t , f_cold );
@@ -983,6 +1072,13 @@ template< Graph G , ReoptPolicy P , FlowEngine E >
  requires std::is_integral_v< typename G::Weight >
 void MaxFlowObserver< G , P , E >::solve( void )
 {
+ this->guarded( [ this ]( void ) { answer(); } );
+ }
+
+template< Graph G , ReoptPolicy P , FlowEngine E >
+ requires std::is_integral_v< typename G::Weight >
+void MaxFlowObserver< G , P , E >::answer( void )
+{
  ADS_PRE( f_g.hasNode( f_s ) && f_g.hasNode( f_t ) );
  if( this->fresh( f_ready ) ) {  // no flow yet, or Rebuilt
   scratch();
@@ -992,37 +1088,37 @@ void MaxFlowObserver< G , P , E >::solve( void )
  if( this->pending() == 0 )
   return;  // nothing to do
  const auto C = this->take();
- // too many events: the network kept, its capacities set by the numbers
- // of the arcs and its flow back to zero, and a solve from scratch on it
- // instead of a network built again
+ // too many events: the network kept, its capacities moved by the events
+ // and its flow back to zero, and a solve from scratch on it instead of a
+ // network built again
  const bool cold = this->tooMany( C.size() , detail::edgesOf( f_g ) );
  while( f_net.n() < f_g.bound() ) {
   f_net.addNode();
   f_S.push_back( false );
   }
 
- // the arcs changed: ( u , v , new capacity ), and the tests; a capacity
- // below the flow of its arc leaves an excess and a deficit to route
- struct Arc
- {
-  int u , v;
-  long long c;
-  };
- std::vector< Arc > A;
+ // each arc changed, in turn: the capacity of its pair moved by the
+ // change of the arc (that of the arc itself with no parallel arc), and
+ // the tests; a capacity below the flow of its arc leaves an excess and
+ // a deficit to route
+ std::size_t changed = 0;
  bool warm = false;
  auto test = [ & ]( int a , int b , long long c0 , long long c1 ) {
   ADS_PRE( c1 >= 0 );
-  if( cold ) {
-   A.push_back( { a , b , c1 } );
-   return;
-   }
   const int * const it = f_arc.find( key( a , b ) );
-  const long long f = it ? f_net.flow( *it ) : 0;
-  if( c1 < f )
-   warm = true;  // f no longer feasible
-  else if( f_S[ a ] && ! f_S[ b ] && ( c1 > c0 ) )
-   warm = true;  // the cut grows
-  A.push_back( { a , b , c1 } );
+  const long long p0 = it ? f_net.capacity( *it ) : 0;
+  const long long p1 = p0 + ( c1 - c0 );
+  if( ! cold ) {  // cold: no test, the flow is computed again
+   if( p1 < ( it ? f_net.flow( *it ) : 0 ) )
+    warm = true;  // f no longer feasible
+   else if( f_S[ a ] && ! f_S[ b ] && ( p1 > p0 ) )
+    warm = true;  // the cut grows
+   }
+  if( it )
+   f_net.setCapacity( *it , p1 );
+  else
+   f_arc.insert( key( a , b ) , f_net.addEdge( a , b , p1 ) );
+  ++changed;
   };
  for( const auto & e : C ) {
   int u , v;
@@ -1034,13 +1130,7 @@ void MaxFlowObserver< G , P , E >::solve( void )
   if( ! f_g.directed() )
    test( v , u , c0 , c1 );
   }
- for( const auto & a : A ) {
-  if( const int * const it = f_arc.find( key( a.u , a.v ) ) )
-   f_net.setCapacity( *it , a.c );
-  else
-   f_arc.insert( key( a.u , a.v ) , f_net.addEdge( a.u , a.v , a.c ) );
-  }
- if( cold ) {
+ if( cold ) {  // the capacities set, a solve from scratch on them
   f_net.clearFlow();
   f_value = f_engine.scratch( f_net , f_s , f_t , f_cold );
   f_S = f_net.minCut( f_s );
@@ -1049,10 +1139,10 @@ void MaxFlowObserver< G , P , E >::solve( void )
  else if( warm ) {  // from the flow there is
   f_value = f_engine.warm( f_net , f_s , f_t , f_how , f_value );
   f_S = f_net.minCut( f_s );
-  this->done( Reopt::WARM , double( A.size() ) );
+  this->done( Reopt::WARM , double( changed ) );
   }
  else
-  this->done( Reopt::CERTIFIED , double( A.size() ) );
+  this->done( Reopt::CERTIFIED , double( changed ) );
  ADS_AUDIT( cutCapacity() == f_value );
  }
 
@@ -1073,8 +1163,10 @@ std::vector< typename G::Weight > assignmentCosts( const G & g , int k )
  std::vector< W > C( std::size_t( k ) * std::size_t( k ) , infinity< W >() );
  for( int u : g.V() )
   g.forEachEdge( u , [ & ]( int v , const W & w ) {
-   if( ( u < k ) && ( v >= k ) )
-    C[ std::size_t( u ) * std::size_t( k ) + std::size_t( v - k ) ] = w;
+   if( ( u < k ) && ( v >= k ) ) {  // the least of parallel arcs
+    W & c = C[ std::size_t( u ) * std::size_t( k ) + std::size_t( v - k ) ];
+    c = w < c ? w : c;
+    }
    else
     ADS_PRE( ( u >= k ) && ( v < k ) && ! g.directed() );
    } );
@@ -1114,10 +1206,22 @@ template< Graph G , ReoptPolicy P >
  requires std::is_arithmetic_v< typename G::Weight >
 void AssignmentObserver< G , P >::solve( void )
 {
- const bool rebuilt = this->f_stale;
+ this->guarded( [ this ]( void ) { answer(); } );
+ }
+
+template< Graph G , ReoptPolicy P >
+ requires std::is_arithmetic_v< typename G::Weight >
+void AssignmentObserver< G , P >::answer( void )
+{
+ bool rebuilt = this->f_stale;
  if( rebuilt )
   reload();
  const auto E = this->take();
+ // the policy of the observer, which the Assignment follows; from scratch
+ // when it says that the events are too many for the k^2 costs
+ f_A.policy() = this->f_policy;
+ const long long k2 = static_cast< long long >( f_k ) * f_k;
+ const bool many = ! rebuilt && this->tooMany( E.size() , k2 );
  for( const auto & e : E ) {
   int u , v;
   std::optional< Weight > w0 , w1;
@@ -1128,12 +1232,23 @@ void AssignmentObserver< G , P >::solve( void )
   if( u > v )
    std::swap( u , v );
   ADS_PRE( ( u < f_k ) && ( v >= f_k ) && ( v < 2 * f_k ) );
-  f_A.setCost( u , v - f_k , w1 ? *w1 : infinity< Weight >() );
+  if( many )
+   continue;
+  if constexpr( detail::multigraph< G > )  // the least of parallel arcs
+   f_A.setCost( u , v - f_k , detail::leastWeight( f_g , u , v ) );
+  else
+   f_A.setCost( u , v - f_k , w1 ? *w1 : infinity< Weight >() );
+  }
+ if( many ) {  // every row again, from the graph
+  reload();
+  rebuilt = true;
   }
  const long long before = f_A.count( 0 ) + f_A.count( 1 ) + f_A.count( 2 );
- f_A.solve();  // the policy is its own
+ f_A.solve();
  if( f_A.count( 0 ) + f_A.count( 1 ) + f_A.count( 2 ) > before )
-  this->tally( rebuilt ? Reopt::SCRATCH_BY_EVENT : f_A.cause() );
+  this->tally( many      ? Reopt::SCRATCH_BY_SIZE
+	       : rebuilt ? Reopt::SCRATCH_BY_EVENT
+			 : f_A.cause() );
  else if( ! E.empty() || rebuilt )
   this->tally( Reopt::CERTIFIED );
  }

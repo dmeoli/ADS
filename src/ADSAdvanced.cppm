@@ -1088,6 +1088,7 @@ using ADS::mod::chain_composition;
 using ADS::mod::coalesceByKey;
 using ADS::mod::coalesce_traits;
 using ADS::mod::commute_all;
+using ADS::mod::commute_items;
 using ADS::mod::commute_listed;
 using ADS::mod::commute_policy;
 using ADS::mod::commute_traits;
