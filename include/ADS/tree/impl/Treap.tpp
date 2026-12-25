@@ -254,7 +254,9 @@ bool Treap< K , V >::valid( const Ptr & t , const K * lo , const K * hi )
   const Node * u;
   const K * lo , * hi;
   };
- std::vector< Item > S;  // no recursion
+ // no recursion, and no allocation below a depth of kPath: the check of
+ // an operation does not throw where the operation itself would not
+ SmallVector< Item , kPath > S;
  if( t )
   S.push_back( Item{ t.get() , lo , hi } );
  while( ! S.empty() ) {

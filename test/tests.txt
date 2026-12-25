@@ -726,6 +726,10 @@ widths   memento-wide-storage filtro Memento su 32 e 64 bit, posti in 64 bit
 widths   cqf-count-saturates  conteggi saturati del filtro a quozienti
 widths   consensus-epsilon-limit  frammenti di ConsensusRecSplit in 63 bit
 widths   monte-carlo-bits     bit equi dei Monte Carlo, overflow evitato
+widths   limits-sequential    limiti di rank/select, rear coding, ART, automi, Huffman
+widths   spectral-test-exact  test spettrale esatto, moduli oltre 2^53 e m = 0
+widths   bwt-wide-from        bwt() con wideFrom oltre 2^31 - 1
+widths   probe-products-past-2-32  prodotti delle ispezioni oltre 2^32 posti
 
 # the standard interface of the containers, beyond the book
 interop  sequences            iteratori delle sequenze, std e Boost
@@ -2448,3 +2452,11 @@ engineered_exceptions  textbook-tables-rehash-faults  rehash delle tabelle del l
 engineered_exceptions  cell-heap-temporary-roots  cons() tiene i suoi argomenti
 engineered_exceptions  linked-hash-set-remove-alias  rimozione per riferimento all'elemento
 engineered_exceptions  minor-guarantees  spostamento di List, cifre di Limbs
+engineered_exceptions  stacks-queues-faults  pile e code dei capitoli 3 e 4, garanzia forte
+engineered_exceptions  no-default-items  elementi senza costruttore di default, sort() e mergeSort()
+engineered_exceptions  tries-allocate-then-link  trie e insiemi: alloca, poi collega
+engineered_exceptions  dictionaries-allocate-then-link  code con priorità, PGM dinamico, liste d'ordine
+engineered_exceptions  art-throwing-value-copy  copia del valore che lancia dopo lo split
+engineered_exceptions  exact-cover-visit-throws  link ripristinati se visit lancia
+engineered_exceptions  moved-from-objects  oggetti spostati: membri const, copia, distruzione
+engineered_exceptions  deep-keys-iterative  ordinamenti e trie su chiavi lunghe, senza ricorsione

@@ -9,8 +9,10 @@
  * bits, whose places must take at most the 64 bits of a hash; the counts
  * of the counting quotient filter, which saturate instead of wrapping; the
  * overhead of `ConsensusRecSplit`, whose fragments must fit in a word; the
- * random bits of the Monte Carlo algorithms. They pass at every level of
- * the contracts, since a limit is not one.
+ * random bits of the Monte Carlo algorithms; the spectral test, exact past
+ * \f$ 2^{53} \f$, the BWT with its bound of 32 bits, and the products of the
+ * inspections of the open tables past \f$ 2^{32} \f$ places. They pass at
+ * every level of the contracts, since a limit is not one.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -25,14 +27,19 @@
 #include "ADSTest.h"
 
 #include "ADS/algorithm/MonteCarlo.h"
+#include "ADS/compression/BurrowsWheeler.h"
 #include "ADS/compression/FMIndex.h"
+#include "ADS/compression/HuffmanCoder.h"
 #include "ADS/compression/HuffmanFMIndex.h"
 #include "ADS/compression/LZ77Linear.h"
 #include "ADS/compression/LZBicriteria.h"
 #include "ADS/concurrent/ConcurrentUnionFind.h"
+#include "ADS/dictionary/AdaptiveRadixTree.h"
 #include "ADS/dictionary/ConsensusRecSplit.h"
 #include "ADS/dictionary/FingerprintPerfectHash.h"
+#include "ADS/dictionary/KnuthHashing.h"
 #include "ADS/dictionary/MinimalPerfectHash.h"
+#include "ADS/dictionary/OpenHashTable.h"
 #include "ADS/dictionary/PerfectHashing.h"
 #include "ADS/dictionary/PtrHash.h"
 #include "ADS/dictionary/RecSplit.h"
@@ -43,7 +50,9 @@
 #include "ADS/graph/StaticGraph.h"
 #include "ADS/mfset/RemUnionFind.h"
 #include "ADS/numeric/DynamicCsr.h"
+#include "ADS/numeric/NumberTheory.h"
 #include "ADS/numeric/RandomGenerators.h"
+#include "ADS/numeric/RandomNumbers.h"
 #include "ADS/search/CompressedPGMIndex.h"
 #include "ADS/search/PGMIndex.h"
 #include "ADS/search/WordRangeMinimum.h"
@@ -52,14 +61,20 @@
 #include "ADS/set/MementoFilter.h"
 #include "ADS/set/MinHashSketch.h"
 #include "ADS/set/VectorQuotientFilter.h"
+#include "ADS/string/Palindromes.h"
+#include "ADS/string/RearCoding.h"
 #include "ADS/string/SuffixArray.h"
+#include "ADS/string/SuffixAutomaton.h"
 #include "ADS/string/SuffixSorting.h"
+#include "ADS/succinct/CompactRankSelect.h"
 #include "ADS/succinct/EliasFanoGraph.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
+#include "ADS/succinct/InterleavedRankSelect.h"
 #include "ADS/succinct/LAVector.h"
 #include "ADS/succinct/PartitionedEliasFano.h"
 
 #include <climits>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <numeric>
@@ -311,6 +326,88 @@ ADS_TEST( "monte-carlo-bits" )
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- MAIN ------------------------------------*/
+// the limits of the sequential structures (the superblocks and the lines
+// of the rank and select directories, the strings of the rear coding, the
+// keys of ART, the states of the suffix automaton, the nodes of the
+// eertree, the streams of Huffman), met through the cap of the tests
+ADS_TEST( "limits-sequential" )
+{
+ const BitVector b( 10000 , true );
+ CHECK( atLimit( 0 , [ & ] { CompactRankSelect r( b ); } ) );
+ CHECK( atLimit( 0 , [ & ] { InterleavedRankSelect r( b ); } ) );
+ const std::vector< std::string > D = { "abc" , "abcdefgh" , "abd" };
+ CHECK( atLimit( 7 , [ & ] { RearCodedDictionary r( D ); } ) );
+ CHECK( atLimit( 7 , [] {
+  AdaptiveRadixTree< int > t;
+  t.insert( "abcdefgh" , 1 );
+  } ) );
+ CHECK( atLimit( 8 , [] { SuffixAutomaton a( "abracadabra" ); } ) );
+ CHECK( atLimit( 8 , [] { Eertree e( "abracadabra" ); } ) );
+ std::vector< std::uint8_t > T( 4000 );
+ for( std::size_t i = 0 ; i < T.size() ; ++i )
+  T[ i ] = std::uint8_t( i * i % 7 );
+ CHECK( atLimit( 100 , [ & ] { ( void )huffmanCompress( T ); } ) );
+ }
+
+// the spectral test against the exact values of nu_2^2, computed apart:
+// moduli past 2^53, where a reduction in floating point rounds, and m = 0
+// as 2^64
+ADS_TEST( "spectral-test-exact" )
+{
+ // nu^2 within the rounding of the square root and of its square
+ const auto near = []( std::uint64_t a , std::uint64_t m , double v ) {
+  const double s = double( spectralTest2( a , m ) );
+  return( std::abs( s * s / v - 1 ) < 1e-15 );
+  };
+ const std::uint64_t p53 = std::uint64_t( 1 ) << 53;
+ const std::uint64_t m61 = ( std::uint64_t( 1 ) << 61 ) - 1;
+ CHECK( near( p53 , p53 + 1 , 2 ) );
+ CHECK( near( ( std::uint64_t( 1 ) << 32 ) + 1 , m61 ,
+	      576460753377165313.0 ) );
+ CHECK( near( ( std::uint64_t( 1 ) << 60 ) + 12345 , m61 , 609645485 ) );
+ CHECK( near( 16807 , 2147483647 , 282475250 ) );
+ CHECK( near( ( std::uint64_t( 1 ) << 31 ) - 1 , std::uint64_t( 1 ) << 31 ,
+	      2 ) );  // the largest modulus of the reduction in 64 bits
+ CHECK( near( std::uint64_t( 1 ) << 31 , ( std::uint64_t( 1 ) << 31 ) + 1 ,
+	      2 ) );  // the least of the one in 128 bits
+ CHECK( near( ~std::uint64_t( 0 ) , 0 , 2 ) );
+ CHECK( near( 6364136223846793005ull , 0 , 8810664174654508192.0 ) );
+ CHECK( near( ( std::uint64_t( 1 ) << 32 ) + 1 , 0 ,
+	      18446744065119617026.0 ) );
+ }
+
+// bwt() with wideFrom past 2^31 - 1 takes the suffix array of 32 bits up
+// to bwtWideFrom, whose indices would wrap beyond it: the same transform
+// as with the default and with 64 bits from the first byte
+ADS_TEST( "bwt-wide-from" )
+{
+ std::string s;
+ std::mt19937_64 g( 3 );
+ for( int i = 0 ; i < 5000 ; ++i )
+  s += char( 'a' + g() % 4 );
+ const BWT d = bwt( s );
+ CHECK( bwt( s , std::size_t( 1 ) << 40 ) == d );
+ CHECK( bwt( s , std::size_t( INT_MAX ) + 1 ) == d );
+ CHECK( bwt( s , 0 ) == d );
+ }
+
+// the places of the inspections of OpenHashTable and BrentHashTable on a
+// table of more than 2^32 places: the products modulo m exact, as mulMod()
+ADS_TEST( "probe-products-past-2-32" )
+{
+ const std::size_t m = ( std::size_t( 1 ) << 40 ) + 15;  // odd
+ const std::size_t h = 0x123456789ABCDEFull;
+ const std::size_t i = ( std::size_t( 1 ) << 35 ) + 7;
+ const Probing L = Probing::linear( long( 1 ) << 30 );
+ CHECK( L.at( h , i , m ) ==
+	( h % m + mulMod( std::size_t( 1 ) << 30 , i , m ) ) % m );
+ const std::size_t p = std::size_t( 1 ) << 40;  // a power of 2
+ const Probing T = Probing::triangular();
+ const std::size_t j = i % ( 2 * p );  // odd: ( j + 1 ) / 2 halved
+ CHECK( T.at( h , i , p ) ==
+	( h % p + mulMod( j , ( j + 1 ) / 2 , p ) ) % p );
+ }
+
 /*--------------------------------------------------------------------------*/
 
 int main( int argc , char ** argv )

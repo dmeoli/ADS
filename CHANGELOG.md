@@ -1240,11 +1240,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   observers; section 1.13 of the manual describes them, the tests
   `engineered_modification.mod-faults` and `mod-slot-reuse` check them
 
+- the guarantees under exceptions of the stacks, the queues and the lists
+  of chapters 3 and 4, of the tries and of the sequential dictionaries,
+  stated in their headers and in the manual; the move of
+  `OrderMaintenanceList`; the limits of `CompactRankSelect` (2^32
+  superblocks), `InterleavedRankSelect` (2^32 lines), `RearCodedDictionary`
+  (strings below 2^30 bytes), `AdaptiveRadixTree` (keys below 2^32 bytes),
+  `SuffixAutomaton` (2^32 - 2 states) and `Eertree` (2^32 nodes), and of
+  the streams of `huffmanCompress()` (2^32 bytes), checked at every level
+  by `std::length_error`; and the tests of these guarantees and limits,
+  with the strings a^i b, i up to 4096, sorted by the string sorts on a
+  stack of 256 KiB
+
 ### Changed
 
-- the move constructor of `List< T >` is `noexcept` only if the default
-  constructor of `T` is, since it builds a sentinel; a `T` whose default
-  constructor throws no longer ends the program in a move
+- `List< T >`, `MultiStack< T >` and `ArrayQueue< T >` no longer build a `T`
+  that holds no item (the sentinel of the list, the free cells of the stacks,
+  the empty places of the queue), so that they take a `T` with no default
+  constructor and the move constructor of `List< T >` is `noexcept` for every
+  `T`; `ADS::sort()` sorts a `T` with no default constructor by `pdqSort()`
+  at any size and `mergeSort()` builds its buffer of such a `T` by moves, so
+  that both ask of the items only what `std::sort()` asks; `spectralTest2()`
+  is exact for every modulus of 64 bits (its reduction in 64 bits up to m =
+  2^31 and in 128 bits above, m = 0 read as 2^64), where it rounded past
+  2^53; a `RealTimeRotation` and a `RealTimeMinDeque` allocate at their first
+  push, not when built; a shared prefix of 2^30 characters or more makes a
+  string of `FrontCodedDictionary` an anchor
 - the limits of the representations (the texts of at most 2^32 - 2 bytes of
   the FM-indexes, of the LZ parsers and of the suffix sorts, the keys of at
   most 2^32 of the perfect hash functions and of the filters, the vertices
@@ -2053,6 +2074,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the exceptions of the sequential structures: `MinStack::push()`,
+  `MinQueue`, `MinDeque::deal()`, `ArrayStack::push()` (counted after the
+  assignment) and `CubishArrayStack` (a leaf kept for each middle block of
+  its cascade before an item moves) leave the structure as it was when a
+  copy, a comparison or an allocation throws; the tries (`Trie`, `RadixTree`,
+  `AdaptiveRadixTree`, `BitmapTrie`, `JumpTrie`, `YFastTrie`),
+  `RoaringBitmap`, `LinkedHashSet` (but for the growth of its index), the
+  linked heaps, `IndexedHeapPair` and `DynamicPGMIndex::put()` make what they
+  allocate before they link it, or take it away again, so that a throw no
+  longer loses keys or leaves a node half linked; `ExactCover::solve()`
+  restores its links when `visit` throws; `PositionIndex::renumber()`
+  reserves the keys to drop before any position changes; `join()`,
+  `minimumHeightSearchTree()`, `cartesianBinaryTree()` and `expressionTree()`
+  free their nodes when an allocation throws; `RootishArrayStack::insert()`
+  grows before the last item moves; `DualArrayDeque` pushes no reference to
+  its own item into a storage that may reallocate; `OrderMaintenanceList`
+  takes its bucket before the node, so that a throwing first insertion leaves
+  no node with a null bucket; a self-move of `DiskFile` keeps the file; the
+  check of the invariant of `Treap`, at the level 3 of the contracts,
+  allocates nothing up to a depth of 64, so that it does not throw where the
+  operation would not
+- the moved-from objects: `SPlusTree`, `PackedMemoryArray`, `Trie` and
+  `RadixTree` are empty after a move (stale counters read past their
+  arrays)
+- the recursion on the input: `Trie` and `RadixTree` (insertion, removal,
+  visits and destruction), the destruction and the visit of
+  `AdaptiveRadixTree`, `msdRadixSort()` (an explicit stack of buckets) and
+  `multikeyQuickSort()` (the largest part iterated, at most log2 n calls
+  nested) no longer overflow the stack on long keys
+- the silent wraps past 2^31 and 2^32: `bwt()` with `wideFrom` above
+  2^31 - 1 (the suffix array of 32 bits up to `bwtWideFrom`), the inspection
+  of `OpenHashTable` and `BrentHashTable` (exact products modulo m), the
+  stream sizes of `huffmanCompress()` and the limits above
+- the claims of `sort/` and `search/`: the pivot of `multikeyQuickSort()`
+  (the middle string), the grid of the learned sort (the coarsest that
+  fits), the worst-case bounds of the Knuth sorts (O, not Theta), the
+  comparisons of `minMaxDivide()` (3n/2 - 2 only for n a power of 2), the
+  requirements of `nthElement()` (copyable items)
 - the exceptions of the containers: the rebuild of `FlatHashTable` takes
   the hashes of all the keys first when its hash is not `noexcept` and the
   pairs move, and copies the pairs whose move may throw, so that a hash that
