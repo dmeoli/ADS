@@ -202,6 +202,21 @@ test-abi: | $(BUILD)
 	 $(BUILD)/abi_unit_a.o $(BUILD)/abi_unit_b.o $(LIBS)
 	$(BUILD)/abi_units$(ADSEXE)
 
+# the units of one program on ADS::core and on ADS::ADS, not in tests.txt
+# [see ADS/Namespace.h and test/config_units.cpp]: test/config_unit.cpp
+# compiled with the headers alone and with the backends found, the classes
+# shared, those of a backend distinct, the same hashes and the same files
+test-config: | $(BUILD)
+	$(CXX) $(CXXFLAGS) -I$(ADSSDR)/include -DADS_CORE_ONLY \
+	 -DADS_CONFIG_UNIT=Core -c -o $(BUILD)/config_unit_core.o \
+	 test/config_unit.cpp
+	$(CXX) $(CXXFLAGS) $(INC) -DADS_CONFIG_UNIT=Full \
+	 -c -o $(BUILD)/config_unit_full.o test/config_unit.cpp
+	$(CXX) $(CXXFLAGS) $(INC) -o $(BUILD)/config_units$(ADSEXE) \
+	 test/config_units.cpp $(BUILD)/config_unit_core.o \
+	 $(BUILD)/config_unit_full.o $(LIBS)
+	$(BUILD)/config_units$(ADSEXE)
+
 # the sort and the runtime over the processes of MPI, and the examples of
 # MPI of appendix C of the manual [see test/interop_examples_mpi.cpp], not in
 # tests.txt: make test-mpi [MPICXX=mpicxx] [MPIRUN=mpirun], on 1 to 4
@@ -300,7 +315,8 @@ test-modification-attach: | $(BUILD)
 	@echo "PASSED modification-attach"
 
 test: $(addprefix test-,$(PROGRAMS)) $(MODBIN) test-fastflow-order \
-      test-modification-attach test-abi $(if $(HASPY),test-sets)
+      test-modification-attach test-abi test-config \
+      $(if $(HASPY),test-sets)
 	@failed=$$(cat $(addprefix $(BUILD)/,$(addsuffix .failed,$(PROGRAMS))) \
 	| awk '{s += $$1} END {print s + 0}'); \
 	$(foreach m,$(MODBIN),$(m) || failed=$$((failed + 1));) \
@@ -891,7 +907,7 @@ install:
 clean::
 	rm -rf $(BUILD)
 
-.PHONY: all test test-mpi test-boost-mpi test-abi bench install clean \
-        backends sets test-sets
+.PHONY: all test test-mpi test-boost-mpi test-abi test-config bench \
+        install clean backends sets test-sets
 
 ############################### End of makefile ###############################
