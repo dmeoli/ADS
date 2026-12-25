@@ -67,7 +67,9 @@
  * The guarantees when a copy, a comparison or an allocation throws (since
  * 0.2.0): `put()` gives the strong guarantee for the pairs, the merged run,
  * its index and its filter made apart and put in place by moves (the filter
- * of the level may keep a few keys more, which only adds false positives).
+ * of the level may keep a few keys more, which only adds false positives);
+ * the levels merged are kept until the new one is in place, so that a merge
+ * holds the old levels and the new one together.
  *
  * \see P. Ferragina, G. Vinciguerra, The PGM-index: a fully-dynamic
  *      compressed learned index with provable worst-case bounds, Proceedings

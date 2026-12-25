@@ -2081,20 +2081,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   copy, a comparison or an allocation throws; the tries (`Trie`, `RadixTree`,
   `AdaptiveRadixTree`, `BitmapTrie`, `JumpTrie`, `YFastTrie`),
   `RoaringBitmap`, `LinkedHashSet` (but for the growth of its index), the
-  linked heaps, `IndexedHeapPair` and `DynamicPGMIndex::put()` make what they
-  allocate before they link it, or take it away again, so that a throw no
-  longer loses keys or leaves a node half linked; `ExactCover::solve()`
-  restores its links when `visit` throws; `PositionIndex::renumber()`
-  reserves the keys to drop before any position changes; `join()`,
-  `minimumHeightSearchTree()`, `cartesianBinaryTree()` and `expressionTree()`
-  free their nodes when an allocation throws; `RootishArrayStack::insert()`
-  grows before the last item moves; `DualArrayDeque` pushes no reference to
-  its own item into a storage that may reallocate; `OrderMaintenanceList`
-  takes its bucket before the node, so that a throwing first insertion leaves
-  no node with a null bucket; a self-move of `DiskFile` keeps the file; the
-  check of the invariant of `Treap`, at the level 3 of the contracts,
-  allocates nothing up to a depth of 64, so that it does not throw where the
-  operation would not
+  linked heaps, `IndexedHeapPair` (for a copy that throws, `IndexedDaryHeap`
+  moving the items it sifts) and `DynamicPGMIndex::put()` (which keeps the
+  levels it merges until the new one is in place, 17% more memory at the peak
+  of a merge) make what they allocate before they link it, or take it away
+  again, so that a throw no longer loses keys or leaves a node half linked;
+  `ExactCover::solve()` restores its links when `visit` throws;
+  `PositionIndex::renumber()` reserves the keys to drop before any position
+  changes; `join()`, `minimumHeightSearchTree()`, `cartesianBinaryTree()` and
+  `expressionTree()` free their nodes when an allocation throws;
+  `RootishArrayStack::insert()` grows before the last item moves;
+  `DualArrayDeque` pushes no reference to its own item into a storage that
+  may reallocate; `OrderMaintenanceList` takes its bucket before the node, so
+  that a throwing first insertion leaves no node with a null bucket; a
+  self-move of `DiskFile` keeps the file; the check of the invariant of
+  `Treap`, at the level 3 of the contracts, allocates nothing up to a depth
+  of 64, so that it does not throw where the operation would not
 - the moved-from objects: `SPlusTree`, `PackedMemoryArray`, `Trie` and
   `RadixTree` are empty after a move (stale counters read past their
   arrays)
