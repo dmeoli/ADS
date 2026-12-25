@@ -188,8 +188,8 @@
  *      allocation, Proceedings of SODA 2007, 469-476, 2007,
  *      https://publikationen.bibliothek.kit.edu/1000009500
  * \see M. Dietzfelbinger, M. Mitzenmacher, M. Rink, Cuckoo hashing with
- *      pages, Proceedings of ESA 2011, 615-627, 2011,
- *      https://arxiv.org/abs/1104.5111
+ *      pages, Proceedings of ESA 2011, LNCS 6942, 615-627, 2011,
+ *      doi:10.1007/978-3-642-23719-5_52, arXiv:1104.5111
  * \see A. D. Breslow, D. P. Zhang, J. L. Greathouse, N. Jayasena,
  *      D. M. Tullsen, Horton tables: fast hash tables for in-memory
  *      data-intensive computing, Proceedings of USENIX ATC 2016, 281-294,

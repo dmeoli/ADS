@@ -81,7 +81,9 @@
  * \see I. Carvalho, Towards parallel learned sorting, 2022,
  *      doi:10.48550/arXiv.2208.06902
  * \see A. Sato, Y. Matsui, PCF learned sort: a learning augmented sort
- *      algorithm with \f$ O( n \log \log n ) \f$ expected complexity, 2024,
+ *      algorithm with \f$ O( n \log \log n ) \f$ expected complexity,
+ *      Transactions on Machine Learning Research, 2025,
+ *      https://openreview.net/forum?id=wVkb8WHbvR, arXiv:2405.07122,
  *      doi:10.48550/arXiv.2405.07122
  * \see P. Massart, The tight constant in the Dvoretzky-Kiefer-Wolfowitz
  *      inequality, The Annals of Probability 18(3), 1269-1283, 1990,

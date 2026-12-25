@@ -1517,7 +1517,8 @@ its DOI when it has one.
 
 316. <span id="ref-fischer2017"></span>J. Fischer, F. Kurpicz. *Dismantling
      DivSufSort.* Proceedings of the Prague Stringology Conference (PSC),
-     2017, 62–76, <https://arxiv.org/abs/1710.01896>.
+     2017, 62–76, <http://www.stringology.org/event/2017/p07.html>;
+     arXiv:1710.01896.
 
 317. <span id="ref-fischer2018"></span>M. Fischer, A. Noever. *Tight
      analysis of parallel randomized greedy MIS.* ACM-SIAM Symposium on
@@ -2612,7 +2613,8 @@ its DOI when it has one.
 552. <span id="ref-kurpicz2025"></span>F. Kurpicz, N. Rigi-Luperti, P.
      Sanders. *Theory meets practice for bit vectors supporting rank and
      select.* arXiv:2509.17819, 2025,
-     <https://doi.org/10.48550/arXiv.2509.17819>.
+     <https://doi.org/10.48550/arXiv.2509.17819>; its revised version, in
+     the proceedings of ESA 2026, is the next entry.
 
 553. <span id="ref-kurpicz2026"></span>F. Kurpicz, N. Rigi-Luperti, P.
      Sanders. *Practical bit vectors supporting constant time rank and select
@@ -3714,7 +3716,8 @@ its DOI when it has one.
 
 785. <span id="ref-sato2024"></span>A. Sato, Y. Matsui. *PCF learned sort:
      a learning augmented sort algorithm with $O( n \log \log n )$ expected
-     complexity.* arXiv:2405.07122 (2024),
+     complexity.* Transactions on Machine Learning Research (2025),
+     <https://openreview.net/forum?id=wVkb8WHbvR>; arXiv:2405.07122,
      <https://doi.org/10.48550/arXiv.2405.07122>.
 
 786. <span id="ref-schaffer1993"></span>R. Schaffer, R. Sedgewick. *The
