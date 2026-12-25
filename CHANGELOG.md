@@ -2131,11 +2131,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `isRunCaller()` false, and the mark is back when it returns, while the
   stack of the pools and the mark of a runtime that does not nest
   (`detail::InsideCall`) are kept, since the thread still holds what they
-  describe; before, such a task saw `isRunCaller()` true. Sections 25.3 and
+  describe; before, such a task saw `isRunCaller()` true. The same on
+  `OpenMPExecutor`, whose tasks of `bulk()` inside a region (a call of a
+  run) ran at a point of scheduling of the caller, e.g., the barrier that
+  ends the run, with `isRunCaller()` true, and on `TBBExecutor`, whose
+  threads take any task of the arena while they wait for a job (a caller
+  of a run in a `bulk()` took the calls of a job of another thread with
+  `isRunCaller()` true): each task of
+  `bulk()` and `invoke()` takes the mark of the frame that made it on its
+  thread, and false on any other (`detail::TaskMark`). Sections 25.3 and
   25.5 of the manual say so, the test
   `engineered_runtime.stolen-task-frame` checks it, with a `bulk()` of the
   pool, a `bulk()` of a pool whose slot is taken and a refused `run()`
-  nested in a stolen task
+  nested in a stolen task, and `stolen-task-frame-executors` on every
+  executor
 - `ThreadPool::run( p , f )` with p > 1 called inside a call of the same
   pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
   returned), which could wait forever for the workers held by the enclosing

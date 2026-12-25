@@ -104,6 +104,7 @@ endforeach ()
 set_tests_properties(engineered_runtime.worker-run-nested
                      engineered_runtime.pool-lock-order
                      engineered_runtime.stolen-task-frame
+                     engineered_runtime.stolen-task-frame-executors
                      engineered_runtime.tbb-run-together
                      engineered_runtime.run-witness
                      engineered_runtime.stealing-frontier-rerun

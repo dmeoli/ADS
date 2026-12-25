@@ -894,11 +894,19 @@ OpenMP is the thread that opens it). It makes none of the calls on
 distinct threads, the caller holds
 at most one of them; the mark is a variable of the thread, set for the time
 of the run, which a call reads by one load. It describes the frame, not the
-thread (since 0.2.0): a task that the caller steals while it waits, in the
-run or in a call nested in $f( 0 )$, is not a call of the run, and the pool
-clears the mark for it and puts it back after it
-([§25.3](25-parallel.md#sec-25-3)), so that a worker that pins its thread
-in a task of a job of another call does not see itself as the caller.
+thread (since 0.2.0): a task that the caller runs while it waits, in the
+run or in a call nested in $f( 0 )$, is not a call of the run, so that a
+worker that pins its thread in a task of a job of another call must not see
+itself as the caller. `ThreadPool` clears the mark for a task that it steals
+and puts it back after it ([§25.3](25-parallel.md#sec-25-3)); on
+`OpenMPExecutor`, whose threads run the tasks of the team at a point of
+scheduling (e.g., the barrier that ends the region of a run), and on
+`TBBExecutor`, whose threads take any task of the arena while they wait for
+a job, each task of `bulk()` and `invoke()` takes the mark of the frame that
+made it if it runs on its thread, and false on any other (`detail::TaskMark`
+and `detail::TaskFrame`). `FastFlowExecutor`
+makes no call on the caller, and the executors of
+[§25.4](25-parallel.md#sec-25-4) have no `run()`.
 
 ## 25.6 Loops, reductions and prefix sums {#sec-25-6}
 

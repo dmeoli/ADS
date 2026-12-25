@@ -516,6 +516,102 @@ ADS_TEST( "stolen-task-frame" )
   } );
  }
 
+// the same on every executor: in a run of 2 calls, the call 0 waits in a
+// bulk() of its own while the call 1 opens a bulk() of 64 calls, which
+// wait (at most 3 s) until one of them runs on the thread of the call 0;
+// a call of the job of the call 1 that runs there (stolen by the pool, run
+// by OpenMP at a point of scheduling; FastFlow makes no call on the
+// caller) sees isRunCaller() false, and the call 0 sees the mark it had
+// once its bulk() has returned; on oneTBB, an arena of 4 threads, a caller
+// of a run that waits in a bulk() whose other call a thread of the arena
+// holds, while another thread opens a bulk() of 64 calls in the arena
+ADS_TEST( "stolen-task-frame-executors" )
+{
+ within( 120 , [] {
+  onEach( []( auto & ex ) {
+   if( ex.concurrency() < 2 )
+    return;
+   using clock = std::chrono::steady_clock;
+   const auto end = clock::now() + std::chrono::seconds( 3 );
+   std::atomic< std::thread::id > zero{};
+   std::atomic< bool > stolen{ false } , ready{ false };
+   std::atomic< int > caller{ 0 } , kept{ 0 };
+   auto wait = [ & ] {
+    while( ( ! stolen.load() ) && ( clock::now() < end ) )
+     std::this_thread::yield();
+    };
+   ex.run( 2 , [ & ]( std::size_t i ) {
+    if( i == 0 ) {
+     zero.store( std::this_thread::get_id() );
+     ready.store( true );
+     const bool before = isRunCaller();
+     ex.bulk( 2 , [ & ]( std::size_t ) {
+      if( std::this_thread::get_id() != zero.load() )
+       wait();
+      } );
+     if( isRunCaller() == before )
+      kept.fetch_add( 1 );
+     return;
+     }
+    while( ( ! ready.load() ) && ( clock::now() < end ) )
+     std::this_thread::yield();
+    ex.bulk( 64 , [ & ]( std::size_t ) {
+     if( std::this_thread::get_id() != zero.load() ) {
+      wait();
+      return;
+      }
+     if( isRunCaller() )
+      caller.fetch_add( 1 );
+     stolen.store( true );
+     } );
+    } );
+   CHECK( caller.load() == 0 );
+   CHECK( kept.load() == 1 );
+   CHECK( ! isRunCaller() );
+   } );
+#if defined( ADS_WITH_TBB )
+  TBBExecutor ex( 4 );
+  using clock = std::chrono::steady_clock;
+  const auto end = clock::now() + std::chrono::seconds( 3 );
+  const auto zero = std::this_thread::get_id();
+  std::atomic< bool > stolen{ false } , held{ false };
+  std::atomic< int > caller{ 0 };
+  auto wait = [ & ] {
+   while( ( ! stolen.load() ) && ( clock::now() < end ) )
+    std::this_thread::yield();
+   };
+  std::thread y( [ & ] {
+   while( ( ! held.load() ) && ( clock::now() < end ) )
+    std::this_thread::yield();
+   ex.bulk( 64 , [ & ]( std::size_t ) {
+    if( std::this_thread::get_id() != zero ) {
+     wait();
+     return;
+     }
+    if( isRunCaller() )
+     caller.fetch_add( 1 );
+    stolen.store( true );
+    } );
+   } );
+  Sequential s;
+  s.run( 1 , [ & ]( std::size_t ) {
+   ex.bulk( 2 , [ & ]( std::size_t ) {
+    if( std::this_thread::get_id() != zero ) {
+     held.store( true );
+     wait();
+     }
+    else  // until a thread of the arena holds the other call
+     while( ( ! held.load() ) && ( clock::now() < end ) )
+      std::this_thread::yield();
+    } );
+   CHECK( isRunCaller() );
+   } );
+  y.join();
+  CHECK( caller.load() == 0 );
+#endif
+  } );
+ }
+
 // the calls of run() on oneTBB at the same time, under a watchdog: 2 h
 // calls meeting at a barrier on an arena of 2 h threads, h the hardware
 // threads, more than oneTBB has; two runs of h calls at once from two

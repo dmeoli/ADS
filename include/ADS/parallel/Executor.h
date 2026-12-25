@@ -302,6 +302,60 @@ class RunCaller
  bool f_old;  ///< the mark before
  };
 
+/// the mark of the caller of a run that a task takes from the frame that
+/// made it: the mark of that frame if the task runs on its thread, false on
+/// any other, so that a task that a runtime runs on a thread while it waits
+/// (oneTBB in the wait of a job, OpenMP at a point of scheduling) does not
+/// see the mark of a call of a run in which that thread waits; the body of
+/// the task runs under a `TaskFrame` of it, and a thread is told by the
+/// address of its mark, which is of the thread
+class TaskMark
+{
+ public:
+ /// the mark of the running frame: the mark of its thread if it is set
+ TaskMark( void ) : f_where( tl_runCaller ? &tl_runCaller : nullptr ) { }
+
+ /// the mark of a task made in that frame on the thread whose mark is at
+ /// `where`
+ [[nodiscard]] bool here( const bool * where ) const {
+  return( f_where == where );
+  }
+
+ private:
+ const bool * f_where;  ///< the mark of the thread of the frame, if set
+ };
+
+/// the mark of a `TaskMark` set for the scope of a task, and that of the
+/// thread put back after it; both stores are skipped when the two are the
+/// same, as they are for a task that runs on a thread that is not the
+/// caller of a run
+class TaskFrame
+{
+ public:
+ /// the mark of the task set, if it is not that of the thread
+ explicit TaskFrame( const TaskMark & m )
+     : f_mark( &tl_runCaller ) , f_old( *f_mark ) {
+  const bool b = m.here( f_mark );
+  f_set = b != f_old;
+  if( f_set )
+   *f_mark = b;
+  }
+ /// no copy
+ TaskFrame( const TaskFrame & ) = delete;
+ /// no copy
+ TaskFrame & operator=( const TaskFrame & ) = delete;
+ /// the mark of the thread back
+ ~TaskFrame() {
+  if( f_set )
+   *f_mark = f_old;
+  }
+
+ private:
+ bool * f_mark;  ///< the mark of the thread
+ bool f_old;     ///< its value before the task
+ bool f_set;     ///< whether the mark of the task differs from it
+ };
+
 /// marks the running thread, for its scope, as inside a call made by an
 /// executor of the tag \f$ T \f$, so that a call of `bulk()` nested in it
 /// runs inline: for the runtimes whose wait for a job holds the thread
@@ -336,7 +390,8 @@ class InsideCall
 /// true if the running thread is the thread that called a `run()` of an
 /// executor (or a `feedbackFarm()` [see `Farm.h`]) which has not returned
 /// yet, and the running code is in that call, not in a task that the
-/// thread runs while it waits (a task stolen by `ThreadPool`, which sees
+/// thread runs while it waits (a task stolen by `ThreadPool`, taken by
+/// oneTBB in a wait, run by OpenMP at a point of scheduling, which sees
 /// false; since 0.2.0): asked in the call \f$ f( i ) \f$ of a worker, it
 /// tells whether that worker runs on the caller, e.g., \f$ f( 0 ) \f$ on
 /// `ThreadPool`, `OpenMPExecutor`, `TBBExecutor` and `Sequential`, none on
