@@ -560,6 +560,19 @@ ADS_TEST( "run-witness" )
    CHECK_THROWS( ex.run( 4 ,
 			 [ & ]( std::size_t ) { sync.arrive_and_wait(); } ) ,
 		 contract_violation );
+   // on a pool, the body of the call 0 begins only once every call has
+   // been claimed, so that its nested jobs cannot keep a worker from its
+   // call: a call 0 that opens a job at once, 200 times, never fails
+   ThreadPool pool( 4 );
+   for( int r = 0 ; r < 200 ; ++r ) {
+    std::atomic< int > begun{ 0 } , sum{ 0 };
+    pool.run( 4 , [ & ]( std::size_t i ) {
+     begun.fetch_add( 1 );
+     if( i == 0 )
+      pool.bulk( 4096 , [ & ]( std::size_t ) { sum.fetch_add( 1 ); } );
+     } );
+    CHECK( ( begun.load() == 4 ) && ( sum.load() == 4096 ) );
+    }
    } );
   }
  }

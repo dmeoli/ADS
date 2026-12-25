@@ -78,6 +78,22 @@
  * caller. Hence a thread that holds a place of a pool never waits for a
  * mutex of a pool, and no two threads wait for each other on them.
  *
+ * The entry of a call is thus one ordered protocol: `run()` takes the mutex
+ * of the runs and then the slot of the \f$ p \f$-th, `bulk()` and
+ * `invoke()` the slot alone, and each releases them on return. The mutex of
+ * the runs is held only by the caller of a run, from its entry to its
+ * return; the slot, by the caller of a call from outside the pool, for the
+ * time of the call. A thread that waits for the slot holds at most the
+ * mutex of the runs of the same pool (its stack is empty), and a thread that
+ * holds the slot waits for no mutex at all (its stack is not empty), so that
+ * a chain of waits has at most two links (a caller of `run()` waiting for
+ * the mutex of the runs, held by another caller waiting for the slot, held
+ * by a call that waits for nothing) and no cycle; every holder therefore
+ * returns as soon as its calls do, and releases what it holds. The callers
+ * waiting on one mutex are served in the order of the mutex, with no
+ * fairness promised: a caller of `run()` that holds the mutex of the runs
+ * may wait while further calls of `bulk()` take the slot before it.
+ *
  * `run( p , f )` runs the \f$ p \f$ calls of long-lived workers (see
  * \ref theory_parallel_workers): the caller runs \f$ f( 0 ) \f$ (the call in
  * which `isRunCaller()` holds), and the other calls are claimed one at a time,

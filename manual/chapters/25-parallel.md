@@ -272,7 +272,20 @@ are free, and otherwise violates its precondition and throws
 `contract_violation`, at every level of the contracts, rather than make its
 calls one after the other on the caller, since the calls of a run may wait for
 each other (two runs of two pools, each in a call of the other, would otherwise
-wait for each other forever). Each of the $p$ places, a
+wait for each other forever). The entry of a call is thus one ordered protocol:
+`run()` takes the mutex of the runs and then the place of the $p$-th, `bulk()`
+and `invoke()` the place alone, and each releases them on return. The mutex of
+the runs is held only by the caller of a run, from its entry to its return, and
+the place of the $p$-th by a caller from outside the pool for the time of its
+call. A thread that waits for the place holds at most the mutex of the runs of
+the same pool, since its stack is empty, and a thread that holds the place
+waits for no mutex at all, since its stack is not; a chain of waits has
+therefore at most two links (a caller of `run()` waiting for the mutex of the
+runs, held by another caller that waits for the place, held by a call that waits
+for nothing) and no cycle, and each holder releases what it holds as soon as its
+calls return. The mutex promises no fairness: a caller of `run()` that holds the
+mutex of the runs may wait while later calls of `bulk()` take the place before
+it. Each of the $p$ places, a
 *slot*, is a deque of work stealing of [Chase and Lev
 2005](Z-bibliography.md#ref-chase2005) (`WorkStealingDeque`, cf.
 [§24.5](24-concurrent.md#sec-24-5)) together with the state of a generator of
@@ -767,7 +780,13 @@ run, no call makes its body from then on, the calls not yet claimed are
 dropped, and `run()` throws `contract_violation` once the calls begun have
 returned. A run whose calls would meet at a barrier on fewer threads than
 calls thus ends with a diagnosis instead of a wait without end. Below the
-level 3 the witness costs nothing, since its arrival is a constant.
+level 3 the witness costs nothing, since its arrival is a constant. The witness
+of a `ThreadPool` never fails while its workers are idle: when a run opens the
+pool holds no task, since every job of the pool is nested in a call of
+`bulk()`, `invoke()` or `run()` from outside it, which holds the place of the
+$p$-th or the mutex of the runs, both held by the run; and no call makes its
+body, hence no nested job, before all the $p$ calls have arrived, so that an
+idle worker finds no task but the calls of the run until all are claimed.
 
 On the other executors the same property rests on the runtime. Thus, the team
 of a region of OpenMP has its $p$ threads from the start; a runtime that gives
