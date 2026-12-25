@@ -48,11 +48,27 @@
  *   and filters.
  *
  * Every bit of a hash depends on every bit of the key, the high half of a
- * product carrying the bits that its low half loses, which is what a hash
- * table needs; a single product does not give the full avalanche that the
- * statistical batteries ask (one bit of a key flips each bit of the hash
- * with probability near \f$ 1 / 2 \f$, not exactly \f$ 1 / 2 \f$), as for
- * the hashes of the short strings of Abseil.
+ * product carrying the bits that its low half loses; but one folded
+ * product of a key XOR a word and of a fixed factor is close to linear in
+ * the key: on keys that differ only in some bits, e.g., the words
+ * \f$ k 2^{32} \f$ or strings that differ in 4 bytes, its hashes lie on a
+ * lattice, so that the bins and the fingerprints that a table or a filter
+ * takes from their high and low bits are not uniform for a positive
+ * fraction of the seeds (the false positives of a prefix filter up to 169
+ * times the analysis), and one bit of a key flips some bits of the hash
+ * always or never. The keyed hashes (since 0.2.0) therefore end with the
+ * mixed product of wyhash and rapidhash [see `FastHash< T >`]: the product
+ * on 128 bits of the key XOR a word and of another word, its halves XORed
+ * with two more words and folded by a second product; then each bit of a
+ * key flips each bit of the hash with probability \f$ 1 / 2 \f$ within the
+ * noise of the measure, and the sets
+ * \f$ k 2^c \f$, \f$ k s \f$, the codes of Gray and the counters in any 4
+ * bytes of a string fill the bins as random keys do, under every seed
+ * measured. The same holds for the strings: the paths whose last product
+ * takes words of the string (up to 32 bytes, and the last 16 bytes from 65
+ * to 256) mix it, those from 33 to 64 bytes and past 256 already end in a
+ * product of products. The published functions keep the single product,
+ * and the values of 0.1.0.
  *
  * The words XORed with those of a string, in the factors of the products
  * that the seed does not enter, are those of a `HashKey` (since 0.2.0):
@@ -73,9 +89,10 @@
  * can still make collisions, since the functions are not cryptographic.
  * `FastHash::published( s )` is the hash of the versions before 0.2.0,
  * that of the published key, which the files of the version 1 of the
- * format of `Persistence.h` hold and are read with. A word is read in the
- * byte order of the machine, so the hashes differ between little and big
- * endian machines.
+ * format of `Persistence.h` hold and are read with. A word is read
+ * little-endian on every machine (the vectors of the stripes only on a
+ * little-endian one, the scalar code on the others), so the hashes are the
+ * same on little and big endian machines.
  *
  * The contracts [see `Contract.h`]: a string of \f$ n \f$ bytes from a
  * pointer that is not nil when \f$ n > 0 \f$. The functions are defined in
@@ -196,6 +213,12 @@ ADS_ABI_BEGIN
 /// the key of the hashes made by default [see `processHashSeed()`]
 [[nodiscard]] const HashKey & processHashKey( std::uint64_t s );
 
+/// the mixed product of \f$ a \f$ and \f$ b \f$ under \f$ c \f$ and
+/// \f$ d \f$, the last step of the keyed hashes [see `FastHash.tpp`]
+[[nodiscard]] ADS_ALWAYS_INLINE constexpr std::uint64_t
+mixedProduct( std::uint64_t a , std::uint64_t b , std::uint64_t c ,
+	      std::uint64_t d );
+
 ADS_ABI_END
 }  // end( namespace detail )
 
@@ -237,7 +260,10 @@ hashBytes( const void * p , std::size_t n , std::uint64_t seed = 0 );
 
 /// the hash of the \f$ n \f$ bytes from \f$ p \f$ under the seed and the
 /// key \f$ K \f$, the same functions with the words of \f$ K \f$ in place
-/// of the published constants (since 0.2.0)
+/// of the published constants, whose last product, where it takes words of
+/// the string (up to 32 bytes and from 65 to 256), is mixed by the words 5
+/// and 6 of \f$ K \f$ [see `FastHash.h`] (since 0.2.0): under
+/// `HashKey::published()` it is not the hash of the published key
 /// \pre \f$ p \f$ is not nil if \f$ n > 0 \f$
 [[nodiscard]] ADS_ALWAYS_INLINE std::uint64_t hashBytes( const void * p ,
 							 std::size_t n ,
@@ -271,14 +297,15 @@ struct FastHash< T >
  FastHash( void ) : FastHash( processHashSeed() ) { }
 
  /// the hash of the seed \f$ s \f$, the same in every run:
- /// \f$ h( x ) = \phi( g( x \oplus a , b ) ) \f$, \f$ g \f$ the folded
- /// product, \f$ \phi( y ) = z \oplus ( z \gg 29 ) \f$ with
- /// \f$ z = c\, ( y \oplus ( y \gg 32 ) ) \bmod 2^{64} \f$, and \f$ a \f$,
- /// \f$ b \f$, \f$ c \f$ (made odd) the first three words of
- /// `HashKey( s )`; the folded product alone leaves, for some keys, the
- /// consecutive words and the multiples of \f$ 2^{32} \f$ on few patterns
- /// of bits
- explicit FastHash( std::uint64_t s ) : f_seed( s ) , f_keyed( 1 ) { rekey(); }
+ /// \f$ h( x ) = m( x \oplus a , b , c , d ) \f$, \f$ m \f$ the mixed
+ /// product of wyhash, \f$ ( p \bmod 2^{64} ) \oplus c \f$ and
+ /// \f$ \lfloor p / 2^{64} \rfloor \oplus d \f$ folded, \f$ p \f$ the
+ /// product of its first two arguments on 128 bits, and \f$ a \f$,
+ /// \f$ b \f$, \f$ c \f$, \f$ d \f$ the words 0, 1, 5 and 6 of
+ /// `HashKey( s )`
+ explicit FastHash( std::uint64_t s ) : f_seed( s ) , f_keyed( 1 ) {
+  rekey();
+  }
 
  /// the hash of the versions before 0.2.0 under the seed \f$ s \f$,
  /// `hashWord( x , s )`
@@ -355,17 +382,17 @@ struct FastHash< T >
 
  /// the hash of the word \f$ w \f$
  [[nodiscard]] std::uint64_t word( std::uint64_t w ) const noexcept {
-  std::uint64_t h = foldedProduct( w ^ f_a , f_b );
-  h = ( h ^ ( ( h >> 32 ) & f_m ) ) * f_c;
-  return( h ^ ( ( h >> 29 ) & f_m ) );
+  if( f_keyed ) [[likely]]
+   return( detail::mixedProduct( w ^ f_a , f_b , f_c , f_d ) );
+  return( foldedProduct( w ^ f_a , f_b ) );
   }
 
- std::uint64_t f_a = 0;      ///< the word XORed with the key
- std::uint64_t f_b = 0;      ///< the other factor
- std::uint64_t f_c = 1;      ///< the factor of the scrambling, odd
- std::uint64_t f_m = 0;      ///< all ones if keyed, 0 if published
- std::uint64_t f_seed = 0;   ///< the seed
- std::uint64_t f_keyed = 1;  ///< 1 if keyed, 0 if published
+ std::uint64_t f_a = 0;       ///< the word XORed with the key
+ std::uint64_t f_b = 0;       ///< the other factor
+ std::uint64_t f_c = 0;       ///< the word XORed with the low half
+ std::uint64_t f_d = 0;       ///< the word XORed with the high half
+ std::uint64_t f_seed = 0;    ///< the seed
+ std::uint64_t f_keyed = 1;   ///< 1 if keyed, 0 if published
  };
 
 /// \endcond
@@ -433,7 +460,9 @@ struct FastHash< std::string_view >
  /// `hashBytes()` of the characters of \f$ s \f$ under the seed and the
  /// key, on 64 bits
  [[nodiscard]] std::uint64_t hash64( std::string_view s ) const noexcept {
-  return( hashBytes( s.data() , s.size() , f_seed , f_key ) );
+  if( f_keyed ) [[likely]]
+   return( hashBytes( s.data() , s.size() , f_seed , f_key ) );
+  return( hashBytes( s.data() , s.size() , f_seed ) );
   }
 
  /// the low bits of `hash64()` that a `std::size_t` holds

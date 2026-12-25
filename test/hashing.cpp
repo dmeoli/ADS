@@ -450,6 +450,97 @@ ADS_TEST( "fast-hash-multicollisions" )
   }
  }
 
+/// the z of chi^2 of the counts of the cells, \f$ ( \chi^2 - d ) /
+/// \sqrt{ 2 d } \f$ with \f$ d \f$ the cells minus one, about a standard
+/// normal for a random hash
+double chiZ( const std::vector< unsigned > & C , double n )
+{
+ const double e = n / double( C.size() ) , d = double( C.size() - 1 );
+ double c = 0;
+ for( const unsigned v : C )
+  c += ( v - e ) * ( v - e ) / e;
+ return( ( c - d ) / std::sqrt( 2 * d ) );
+ }
+
+/// the largest z of chi^2 of the hashes of the 2^16 keys f( 0 ), f( 1 ),
+/// ... in 4096 cells by their low 12 bits, by their high 12 bits and by
+/// their high 6 and low 6 bits together (the bins and the fingerprints of
+/// a filter)
+template< class F >
+double cellsZ( F && f )
+{
+ constexpr std::uint64_t n = 1 << 16;
+ std::vector< unsigned > L( 4096 ) , H( 4096 ) , J( 4096 );
+ for( std::uint64_t i = 0 ; i < n ; ++i ) {
+  const std::uint64_t h = f( i );
+  ++L[ h & 4095 ];
+  ++H[ h >> 52 ];
+  ++J[ ( ( h >> 58 ) << 6 ) | ( h & 63 ) ];
+  }
+ return( std::max( { chiZ( L , n ) , chiZ( H , n ) , chiZ( J , n ) } ) );
+ }
+
+// the quality of the keyed hashes, under 8 seeds drawn from the seed of the
+// process: the words k 2^c for c = 0, 8, ..., 48, 3 k, ( 2^20 + 1 ) k, the
+// codes of Gray k XOR k / 2 and their multiples by 2^32 and the counters
+// with their bytes reversed, and the strings of 4 to 300 bytes with a
+// counter in 4 of their bytes, at the start, in the middle or at the end,
+// fill the cells of their hashes as random keys do (z of chi^2 below 6;
+// a random hash exceeds it with probability below 10^{-7} per check, 10^{-4}
+// over the test); a flip of any bit of a random word flips each bit of its
+// hash with frequency within 0.1 of 1 / 2 (12 standard deviations of
+// 4096 words). One folded product, the hash of the integers before 0.2.0,
+// fails both for about one seed in three
+ADS_TEST( "fast-hash-quality" )
+{
+ std::mt19937_64 g( processSeed() );
+ for( int t = 0 ; t < 8 ; ++t ) {
+  const std::uint64_t seed = g();
+  const FastHash< std::uint64_t > h( seed );
+  const auto words = [ & ]( auto key ) {
+   return( cellsZ( [ & ]( std::uint64_t k ) {
+	    return( h.hash64( key( k ) ) );
+	    } ) );
+   };
+  for( int c = 0 ; c <= 48 ; c += 8 )
+   CHECK( words( [ c ]( std::uint64_t k ) { return( k << c ); } ) < 6 );
+  CHECK( words( []( std::uint64_t k ) { return( 3 * k ); } ) < 6 );
+  CHECK( words( []( std::uint64_t k ) {
+	  return( k * ( ( std::uint64_t( 1 ) << 20 ) + 1 ) ); } ) < 6 );
+  CHECK( words( []( std::uint64_t k ) { return( k ^ ( k >> 1 ) ); } ) < 6 );
+  CHECK( words( []( std::uint64_t k ) {
+	  return( ( k ^ ( k >> 1 ) ) << 32 ); } ) < 6 );
+  CHECK( words( []( std::uint64_t k ) {
+	  return( detail::byteSwap( k ) ); } ) < 6 );
+  const FastHash< std::string_view > H( seed );
+  for( const auto [ n , i ] : { std::pair{ 4 , 0 } , { 8 , 0 } , { 8 , 4 } ,
+				{ 12 , 8 } , { 16 , 4 } , { 16 , 12 } ,
+				{ 24 , 4 } , { 32 , 28 } , { 48 , 44 } ,
+				{ 64 , 4 } , { 100 , 4 } , { 100 , 92 } ,
+				{ 200 , 196 } , { 300 , 296 } } ) {
+   std::string s( std::size_t( n ) , 'x' );
+   CHECK( cellsZ( [ & ]( std::uint64_t k ) {
+	   const auto w = std::uint32_t( k );
+	   std::memcpy( s.data() + i , &w , 4 );
+	   return( H.hash64( s ) );
+	   } ) < 6 );
+   }
+  // the avalanche
+  std::vector< unsigned > M( 64 * 64 );
+  constexpr unsigned N = 4096;
+  for( unsigned j = 0 ; j < N ; ++j ) {
+   const std::uint64_t x = g() , y = h.hash64( x );
+   for( int b = 0 ; b < 64 ; ++b ) {
+    const std::uint64_t d = y ^ h.hash64( x ^ ( std::uint64_t( 1 ) << b ) );
+    for( int o = 0 ; o < 64 ; ++o )
+     M[ std::size_t( 64 * b + o ) ] += unsigned( ( d >> o ) & 1 );
+    }
+   }
+  for( const unsigned m : M )
+   CHECK( std::fabs( double( m ) / N - 0.5 ) < 0.1 );
+  }
+ }
+
 // the blocked filter: no false negative on 10^5 random words, on 10^5
 // consecutive words by the identity of std::hash (mixed by the filter) and
 // on strings; the false positives on 10^5 absent words near the estimate
@@ -738,19 +829,16 @@ struct OneBin
 // their low 32 bits and strings, against the analysis too; a key
 // inserted 100 times, the copies past 25 in the spare; all the keys in one
 // bin by a hash, the keys past 25 in the spare and every one found; a
-// filter for no key. The default hashes are those of the seed 1 of the
-// process [see setProcessSeed()], so that every run gives the same
-// answers: under a random hash the false positives are binomial, and the
+// filter for no key. The default hashes are those of the seed of the
+// process: under a random hash the false positives are binomial, and the
 // bands below (0.9 to 1.1 times the analysis at 10^6 keys, below 1.15
 // times at 2 * 10^5) fail with probability below e^{-delta^2 mu / 3} <
 // 0.4 % each (about 2 * 10^{-5} by the normal approximation) [see
-// falsePositiveRate()]; the keys k 2^32 under the default hash of the
-// integers, one folded product, are not spread as by a random hash, and
-// under 49 of the seeds 1 to 400 their false positives exceed 1.15 times
-// the analysis (up to 16 times), which the seed fixed here does not show
+// falsePositiveRate()]; the keys k 2^32 too, which the keyed hash of the
+// integers spreads as random keys (their false positives 0.99 to 1.08
+// times the analysis under the seeds 1 to 400)
 ADS_TEST( "prefix-filter" )
 {
- setProcessSeed( 1 );
  // the class itself, not the alias ADS::PrefixFilter, deprecated
  using detail::PrefixFilter;
  for( std::size_t n : { 0 , 1 , 2 , 24 , 25 , 26 , 100 , 1000 , 100000 } ) {
