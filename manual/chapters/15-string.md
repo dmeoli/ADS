@@ -2101,7 +2101,8 @@ The engineered suffix trees of the literature take some 10 to 20 $n$ bytes
 `std::map` in each node, i.e., 88 bytes, and 48 more per child in the map
 of libstdc++, about $270 n$ bytes for the nodes, and the text, the leaf of
 each suffix and the Euler tour of the lowest common ancestors add some $70 n$
-bytes more, which is why we treat the suffix array first. All three constructions give the same tree.
+bytes more, which is why we treat the suffix array first. All three
+constructions give the same tree.
 
 **Naive construction.** `Build::naive` inserts the suffixes from the
 longest one, each by a walk down from the root that compares all its
@@ -2724,7 +2725,8 @@ We remark that the proof gives the tighter factor $c / ( c - 1 )$ for any
 $c > 1$; the contracts check the bound of the statement, that of [Bender,
 Farach-Colton and Kuszmaul 2006](Z-bibliography.md#ref-bender2006).
 
-Thus the symbols that a decoding reads control the space, and reading $( c + 1 )
+Thus the symbols that a decoding reads control the space, and reading $( c + 1
+)
 | s_i |$ consecutive symbols costs the optimal $O( | s_i | / B )$ transfers of
 blocks. The time of `access()` is that, plus a binary search among the anchors
 and a step for each string between the anchor and $s_i$, which the bound

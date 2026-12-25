@@ -1245,17 +1245,17 @@ then the entries), linked by indices, `right` along the row and `down`
 along the column; the nodes of the entries removed go to a free list, from
 which the new entries are taken (the vector never shrinks, and $\mathit{nnz}$
 is thus the largest number of nonzeros that the matrix has held). In space
-$\Theta( m + n + \mathit{nnz} )$, an entry is found by walking its row, in time linear
-in the nonzeros before it. In [Algorithm 17.17](17-numeric.md#alg-17-17),
-`set()` writes a value in place, or unlinks from its row and its column
-the node of an entry that becomes 0, or links a new node into both (after
-the node $p$ that precedes it on the row and the node $u$ that precedes
-it on the column). An audit checks the invariant, i.e., that the lists are
-sorted and that each node is on the lists of its row and of its column.
-Besides `get()`, `set()` and `pivot()`, the class has `rows()`, `cols()`
-and `nonzeros()`, and it gives the nonzeros of a row or of a column either
-as a vector of pairs (column or row, value), by `row()` and `col()`, or as
-a range that walks the list with no copy, by `rowEntries()` and
+$\Theta( m + n + \mathit{nnz} )$, an entry is found by walking its row, in time
+linear in the nonzeros before it. In [Algorithm
+17.17](17-numeric.md#alg-17-17), `set()` writes a value in place, or unlinks
+from its row and its column the node of an entry that becomes 0, or links a new
+node into both (after the node $p$ that precedes it on the row and the node $u$
+that precedes it on the column). An audit checks the invariant, i.e., that the
+lists are sorted and that each node is on the lists of its row and of its
+column. Besides `get()`, `set()` and `pivot()`, the class has `rows()`,
+`cols()` and `nonzeros()`, and it gives the nonzeros of a row or of a column
+either as a vector of pairs (column or row, value), by `row()` and `col()`, or
+as a range that walks the list with no copy, by `rowEntries()` and
 `colEntries()`, whose `const_iterator` is a forward iterator.
 
 ![Figure 17.4. Orthogonal lists of a $3 \times 3$ matrix after the pivot step on the entry $( 0 , 0 )$, which has read the pivot $a$, its row and its column (violet) and has created the entry $( 2 , 2 )$ (the fill-in, orange) on the lists of the row 2 and of the column 2; the last node of each list points back to its head, which the figure does not draw.](../figures/numeric-orthogonal.svg){#fig-17-4}

@@ -256,19 +256,19 @@ pool at the bottom and a call of a pool not on the stack pushes it until it
 returns (since 0.2.0). A thread inside a call of a pool $A$ that calls a pool
 $B$, whose call calls $A$ again, thus finds $A$ below $B$ and keeps its place
 in $A$, instead of waiting for the place of the $p$-th that it holds itself.
-The locks of the pool obey two rules (since 0.2.0), by which a thread that holds
-a place of a pool never waits for a mutex of a pool, and hence no two threads
-wait for each other on them: (i) `bulk()` and `invoke()` wait for the place of
-the $p$-th only on a thread whose stack is empty, i.e., that holds no place of
-any pool, while on a thread inside a call of another pool they take it if it is
-free and otherwise make their calls on the caller, one after the other (two
-threads, each in a call of one of two pools that calls the other, would
-otherwise wait for each other forever); (ii) `run()` takes the mutex of the runs
-before the place of the $p$-th, never while it holds the place of its own pool,
-since a run nested in a call of the pool is refused
-([§25.5](25-parallel.md#sec-25-5)), and waits for the two only on a thread whose
-stack is empty; on a thread inside a call of another pool it takes them if they
-are free, and otherwise violates its precondition and throws
+The locks of the pool obey two rules (since 0.2.0), by which a thread that
+holds a place of a pool never waits for a mutex of a pool, and hence no two
+threads wait for each other on them: (i) `bulk()` and `invoke()` wait for the
+place of the $p$-th only on a thread whose stack is empty, i.e., that holds no
+place of any pool, while on a thread inside a call of another pool they take it
+if it is free and otherwise make their calls on the caller, one after the other
+(two threads, each in a call of one of two pools that calls the other, would
+otherwise wait for each other forever); (ii) `run()` takes the mutex of the
+runs before the place of the $p$-th, never while it holds the place of its own
+pool, since a run nested in a call of the pool is refused
+([§25.5](25-parallel.md#sec-25-5)), and waits for the two only on a thread
+whose stack is empty; on a thread inside a call of another pool it takes them
+if they are free, and otherwise violates its precondition and throws
 `contract_violation`, at every level of the contracts, rather than make its
 calls one after the other on the caller, since the calls of a run may wait for
 each other (two runs of two pools, each in a call of the other, would otherwise
@@ -281,11 +281,11 @@ call. A thread that waits for the place holds at most the mutex of the runs of
 the same pool, since its stack is empty, and a thread that holds the place
 waits for no mutex at all, since its stack is not; a chain of waits has
 therefore at most two links (a caller of `run()` waiting for the mutex of the
-runs, held by another caller that waits for the place, held by a call that waits
-for nothing) and no cycle, and each holder releases what it holds as soon as its
-calls return. The mutex promises no fairness: a caller of `run()` that holds the
-mutex of the runs may wait while later calls of `bulk()` take the place before
-it. Each of the $p$ places, a
+runs, held by another caller that waits for the place, held by a call that
+waits for nothing) and no cycle, and each holder releases what it holds as soon
+as its calls return. The mutex promises no fairness: a caller of `run()` that
+holds the mutex of the runs may wait while later calls of `bulk()` take the
+place before it. Each of the $p$ places, a
 *slot*, is a deque of work stealing of [Chase and Lev
 2005](Z-bibliography.md#ref-chase2005) (`WorkStealingDeque`, cf.
 [§24.5](24-concurrent.md#sec-24-5)) together with the state of a generator of
@@ -459,10 +459,11 @@ the take finds a task other than $g$, the task belongs to an enclosing call
 call. A stolen task runs in a frame of its own (since 0.2.0): the mark of
 the caller of a run, which `isRunCaller()` reads
 ([§25.5](25-parallel.md#sec-25-5)), is cleared for it and put back when it
-returns, since the task is not a call of that run; the stack of the pools of the thread is kept, since the thread
-still holds their slots, so that a `bulk()` nested in the task follows the
-rules of the locks above, and so is the mark of a runtime that does not nest
-([§25.4](25-parallel.md#sec-25-4)), since the thread is still held by it.
+returns, since the task is not a call of that run; the stack of the pools of
+the thread is kept, since the thread still holds their slots, so that a
+`bulk()` nested in the task follows the rules of the locks above, and so is the
+mark of a runtime that does not nest ([§25.4](25-parallel.md#sec-25-4)), since
+the thread is still held by it.
 
 <span id="alg-25-3"></span>**Algorithm 25.3.** The `invoke()` of
 `ThreadPool` ([Wagner and Calder 1993](Z-bibliography.md#ref-wagner1993)).

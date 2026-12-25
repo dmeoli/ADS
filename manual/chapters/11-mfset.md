@@ -536,8 +536,8 @@ and the rank of the other root. It pushes on a stack $R$ a record with the
 root hung, the other root and whether the rank grew. `undo()` pops a record
 and puts the words back, in $O( 1 )$ time (and `undo( k )` pops $k$ of
 them in $O( k )$), and `rollback( t )` undoes the merges back to the
-checkpoint $t$, in $O( \mathrm{checkpoint}() - t )$, the number of merges done when
-`checkpoint()` gave it ([Algorithm 11.6](11-mfset.md#alg-11-6) and [Figure
+checkpoint $t$, in $O( \mathrm{checkpoint}() - t )$, the number of merges done
+when `checkpoint()` gave it ([Algorithm 11.6](11-mfset.md#alg-11-6) and [Figure
 11.4](11-mfset.md#fig-11-4)). A merge of two elements already together pushes
 an empty record, and the checkpoints thus count the calls. Its space is $12 n$
 bytes (the parents, the ranks and the sizes), plus 12 bytes per record. The

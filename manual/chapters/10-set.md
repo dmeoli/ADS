@@ -341,8 +341,9 @@ and of both.
 
 <span id="lem-10-3"></span>**Lemma 10.3.** *The merge makes at most
 $n + m$ steps of one or two comparisons each (at most $2 ( n + m )$
-comparisons, $n + m$ if a three-way comparison counts as one), writes the result in increasing order in $O( n + m )$
-time, and is optimal on lists, which allow no access but a scan.*
+comparisons, $n + m$ if a three-way comparison counts as one), writes the
+result in increasing order in $O( n + m )$ time, and is optimal on lists, which
+allow no access but a scan.*
 
 *Proof.* Each step passes at least one item, and the result is
 written in increasing order since each item written is the smallest of
@@ -1287,8 +1288,8 @@ switches at 4 times. The bounds stay those of
 [Table 10.2](10-set.md#tab-10-2) (but the window of Highway, used on the
 integers of 32 bits when $n > 4 m$, takes $O( m + n / 1024 )$ steps
 in all, against the $O( m \log( n / m ) )$ of the galloping), and one can
-only expect the time to fall by a constant factor (the comparison belongs to the campaign of
-[Appendix B](B-benchmarks.md#app-B)).
+only expect the time to fall by a constant factor (the comparison belongs to
+the campaign of [Appendix B](B-benchmarks.md#app-B)).
 
 ## 10.7 Filters and the filter of Bloom {#sec-10-7}
 

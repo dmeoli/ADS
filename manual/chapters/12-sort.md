@@ -422,9 +422,10 @@ inversions.
 
 <span id="lem-12-6"></span>**Lemma 12.6.** *Insertion Sort makes exactly
 $I( A )$ moves of an item to the right (besides the $2 ( n - 1 )$ moves of
-the item inserted into and out of a temporary) and at most $I( A ) + n - 1$ comparisons; any sort that only
-swaps adjacent items makes at least $I( A )$ swaps, and hence
-$n ( n - 1 ) / 4$ on average over the permutations of distinct items.*
+the item inserted into and out of a temporary) and at most $I( A ) + n - 1$
+comparisons; any sort that only swaps adjacent items makes at least $I( A )$
+swaps, and hence $n ( n - 1 ) / 4$ on average over the permutations of distinct
+items.*
 
 *Proof.* The item $A[ i ]$ moves past exactly the items of the prefix
 larger than it, i.e., the inversions $( j , i )$ with $j < i$, and each
@@ -468,9 +469,9 @@ of the prefix larger than $A[ i ]$, i.e., $I( A )$ in all, whose average is
 $n ( n - 1 ) / 4$ by [Lemma 12.6](12-sort.md#lem-12-6). The list insertion
 of the item $j$ walks at most the $n - 1 - j$ items already in the list, and
 the final pass moves each item once into a new vector, which replaces a
-`std::vector` and is moved back into the places of any other store. Since the binary search
-stops after the items equal to $A[ i ]$, and the list insertion, from the
-right, puts the item $j$ before the equal items that follow it in the
+`std::vector` and is moved back into the places of any other store. Since the
+binary search stops after the items equal to $A[ i ]$, and the list insertion,
+from the right, puts the item $j$ before the equal items that follow it in the
 input; both keep thus the order of the equal items. $\square$
 
 The sorts by adjacent exchanges of `ExchangeSorts.h` are all bound by [Lemma
@@ -1668,8 +1669,8 @@ sample gives) is sorted by `pdqSort()`.
 <span id="lem-12-28"></span>**Lemma 12.28.** *`sampleSort()` makes $O( n
 \log n )$ comparisons in the worst case, with $O( k b )$ extra items for the
 buffers (and $O( k )$ words of counts and bounds of the buckets on the stack,
-per level of the recursion). On distinct keys, with the sample drawn at random, it makes $n
-\log_2 n + O( n )$ comparisons in expectation.*
+per level of the recursion). On distinct keys, with the sample drawn at random,
+it makes $n \log_2 n + O( n )$ comparisons in expectation.*
 
 *Proof.* A level classifies each item of a part with $\log_2 k \le 8$
 comparisons, and the sample costs $O( \alpha k \log ( \alpha k ) )$ (i.e., $O(
@@ -2213,10 +2214,10 @@ another). A sort of the records as a vector would then first gather them and
 then scatter them back. Instead, `radixSortSoA( k , v... )` (since 0.2.0) sorts
 the unsigned keys $k$ and applies the same permutation to each array of $v$.
 The bytes in which some keys differ are found in a first sweep and counted
-in a second, as above. Each pass then scatters the keys and each array into separate buffers by
-the byte of the key; hence a pass moves the $n$ keys and $n$ items of each
-array, and never a record of all of them. Its parallel form, on an executor, is
-that of [§25.6](25-parallel.md#sec-25-6).
+in a second, as above. Each pass then scatters the keys and each array into
+separate buffers by the byte of the key; hence a pass moves the $n$ keys and
+$n$ items of each array, and never a record of all of them. Its parallel form,
+on an executor, is that of [§25.6](25-parallel.md#sec-25-6).
 
 --8<-- "generated/RadixSort-radixSortSoA.pseudo.md"
 

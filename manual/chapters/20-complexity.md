@@ -1061,9 +1061,9 @@ is an integer on integer distances. The ceiling holds for a sum of any sign,
 negative distances included, and the code takes it as the quotient $x / 2$
 of C++, which truncates towards zero, plus 1 if $x$ is odd and positive
 (since 0.2.0; before, $( x + 1 ) / 2$ raised an even negative sum by 1 over
-its half and pruned the optimum of the subtree). For the 1-tree, the rest is a path
-through the cities of $R$, i.e., a spanning tree of $R$, plus its first and
-last edge. $\square$
+its half and pruned the optimum of the subtree). For the 1-tree, the rest is a
+path through the cities of $R$, i.e., a spanning tree of $R$, plus its first
+and last edge. $\square$
 
 Our first bound is that of the text (`TspBound::BOOK`), which uses the least
 distances into and out of each city over all the cities, as in its example

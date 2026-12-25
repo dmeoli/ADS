@@ -796,8 +796,8 @@ The `RandomQueue` of [Morin 2013, exercise
 2.2](Z-bibliography.md#ref-morin-cpp) is a bag: `push( x )` puts an item in,
 and `pop()` takes out one chosen uniformly at random among those inside, the
 first in $O( 1 )$ amortized time and the second in $O( 1 )$ expected time
-(cf. [Lemma 4.10](04-queue.md#lem-4-10)). We keep its items in the first $n$ places of a
-`std::vector`, which grows by a constant factor (cf. [Lemma
+(cf. [Lemma 4.10](04-queue.md#lem-4-10)). We keep its items in the first $n$
+places of a `std::vector`, which grows by a constant factor (cf. [Lemma
 3.3](03-stack.md#lem-3-3)), in no order. To remove one, `pop()` draws a place
 $j$ uniformly in $\{ 0 , \ldots , n - 1 \}$, exchanges its item with the last
 one and removes the last place ([Algorithm 4.8](04-queue.md#alg-4-8) and

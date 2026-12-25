@@ -509,11 +509,11 @@ items come from an `ObjectPool` of the queue (cf. [chapter
 5](05-memory.md#ch-5)), which takes back the item of `deleteMin()` for the next
 `insert()`, so that an item costs no call to the allocator once the pool has
 grown to the largest size of the queue (it takes its blocks, of doubling
-sizes, as it grows), and the items in use stay close in memory. As in the book, the capacity $c$ is fixed when the queue
-is built, and an `insert()` into a full queue violates its precondition. Its
-template takes the item, the priority and $d$, 2 by default; `priorities()`
-gives the priorities in the order of the vector, against which the tests
-compare the figures of the book.
+sizes, as it grows), and the items in use stay close in memory. As in the book,
+the capacity $c$ is fixed when the queue is built, and an `insert()` into a
+full queue violates its precondition. Its template takes the item, the priority
+and $d$, 2 by default; `priorities()` gives the priorities in the order of the
+vector, against which the tests compare the figures of the book.
 
 We can now summarize the binary heap in the form of [Morin 2013, Theorem
 10.1](Z-bibliography.md#ref-morin-cpp).

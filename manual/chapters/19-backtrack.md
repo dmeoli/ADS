@@ -478,15 +478,15 @@ Each removal and each reinsertion costs $O( 1 )$, and the work of a node
 of the tree is the number of links updated (the measure of Knuth that
 `updates()` returns, which counts the nodes hidden in the other items and
 leaves out the unlinking of the item covered), plus the scan of the
-primary items still active that chooses the item below. At each level the search branches on the primary item with
-the fewest options left (the "minimum remaining values" heuristic, MRV): an
-item with none ends the branch at once, and an item with one forces its
-option without branching, which usually keeps the tree small. Note that an
-option made of secondary items only is refused by the contract, since it
-would never be chosen. Our test `taocp.dancing-links` counts the $n$ queens as
-exact covers against `nQueens()`, solves the Sudoku of `sudoku()`, and
-compares random small instances with the enumeration of all the subsets of
-options.
+primary items still active that chooses the item below. At each level the
+search branches on the primary item with the fewest options left (the "minimum
+remaining values" heuristic, MRV): an item with none ends the branch at once,
+and an item with one forces its option without branching, which usually keeps
+the tree small. Note that an option made of secondary items only is refused by
+the contract, since it would never be chosen. Our test `taocp.dancing-links`
+counts the $n$ queens as exact covers against `nQueens()`, solves the Sudoku of
+`sudoku()`, and compares random small instances with the enumeration of all the
+subsets of options.
 
 ## 19.6 Exact cover with colors on sparse sets {#sec-19-6}
 

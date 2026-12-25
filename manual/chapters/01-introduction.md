@@ -2919,9 +2919,9 @@ the next ([§1.13.4](01-introduction.md#sec-1-13-4)). Since the table is kept
 and only grows, the end of a run empties it key by key when the run touched
 fewer handles than its places over 8, and by a `clear()` that zeroes its
 control bytes otherwise, so that a batch of one event after a large one costs
-$O( 1 )$ expected and not the places of the large one (since 0.2.0). The cells of
-[§B.1](B-benchmarks.md#sec-B-1) in batches of 16 and of 256, on random handles
-and on 64 hot ones, measure this path.
+$O( 1 )$ expected and not the places of the large one (since 0.2.0). The cells
+of [§B.1](B-benchmarks.md#sec-B-1) in batches of 16 and of 256, on random
+handles and on 64 hot ones, measure this path.
 
 The global events stay in place, instead of going last, since an item
 inserted with an absolute key after a shift would otherwise be shifted
@@ -3850,8 +3850,9 @@ a rebuilding instead of being dropped. The observers of a block attached by
 in one and at the end of a mute, since every block may have changed, and
 are asked by `prepare()` and `audit()` as those of the root (since 0.2.0;
 before, they heard none of the three); attaching one whose list has no
-`Rebuilt` to a structure that has it does not compile. [Table 1.8](01-introduction.md#tab-1-8) gives what
-each observer of the library does on each event of its structure.
+`Rebuilt` to a structure that has it does not compile. [Table
+1.8](01-introduction.md#tab-1-8) gives what each observer of the library does
+on each event of its structure.
 
 <span id="tab-1-8"></span>**Table 1.8.** The observers of the library and
 the events of their structures: ins., era., chg. an insertion, an erasure,

@@ -2227,9 +2227,9 @@ number $K$ of the runs or of the samples. The signs of `freivalds()` and
 the values of `halfSatisfiable()` are the lowest bit of `rng()`, which is
 fair when the range of the generator holds a power of 2 of values (as
 `std::mt19937` and the generators of [§17.9](17-numeric.md#sec-17-9) do);
-[Lemma 13.32](13-algorithm.md#lem-13-32), (13.21) and Table 13.7 assume it, and on a generator with an odd
-number of values (e.g., 0, 1 and 2) a run of `freivalds()` may err with
-probability up to $2 / 3$:
+[Lemma 13.32](13-algorithm.md#lem-13-32), (13.21) and Table 13.7 assume it, and
+on a generator with an odd number of values (e.g., 0, 1 and 2) a run of
+`freivalds()` may err with probability up to $2 / 3$:
 
 ```cpp
 // declarations of <ADS/algorithm/MonteCarlo.h>

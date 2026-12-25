@@ -3002,14 +3002,15 @@ root, along a path of ancestors whose expected length is $O( \log n )$ by
 The same argument bounds the search of an absent key between the smallest and
 the largest key, on the treap of the keys and of the key searched; a key
 outside that range lies in the interval of no node but the root, and its
-climb goes to the root, at $O( \log n )$ expected cost. `lookupFrom( k , f )` searches from a finger $f$, an
-object of the nested class `Finger` that `finger( k )` returns (the node of
-$k$, or the last node of its search from the root); a default `Finger` holds no
-node, and the search from it starts at the root. `fingerLookup( k )` starts
-from the node where the previous `fingerLookup()` ended and keeps the new one
-(the third part of the exercise). A sequence of searches of keys near each
-other (and within the range of the keys) then costs $O( 1 + \log r )$ each, $r$
-the keys between consecutive ones, instead of $O( \log n )$. A removal sets the finger back to the root, since it
+climb goes to the root, at $O( \log n )$ expected cost. `lookupFrom( k , f )`
+searches from a finger $f$, an object of the nested class `Finger` that
+`finger( k )` returns (the node of $k$, or the last node of its search from the
+root); a default `Finger` holds no node, and the search from it starts at the
+root. `fingerLookup( k )` starts from the node where the previous
+`fingerLookup()` ended and keeps the new one (the third part of the exercise).
+A sequence of searches of keys near each other (and within the range of the
+keys) then costs $O( 1 + \log r )$ each, $r$ the keys between consecutive ones,
+instead of $O( \log n )$. A removal sets the finger back to the root, since it
 may remove the node of the finger. A finger stays valid until its node is
 removed.
 
@@ -3657,14 +3658,14 @@ Morris), which threads the rightmost node of each left subtree to its
 successor and removes the thread on its way back. This vector is a member of
 the tree, kept from one rebuild to the next instead of an array allocated
 at each rebuild (it grows only when a rebuild or a count is larger than every
-earlier one, hence $O( \log n )$ times on a growing tree). Our second way, which [Morin 2013, exercise
-8.7](Z-bibliography.md#ref-morin-cpp) requires, needs no vector at all.
-`toList()` threads the subtree into a list linked by the right links, in
-symmetric order, by a loop down the left spine and a recursion into the
-right subtrees, prepending each node to the list built so far. Then
-`fromList()` builds the tree of the first $s$ nodes of the list as the tree
-of its first $\lfloor ( s - 1 ) / 2 \rfloor$ nodes, the next node as the
-root, and the tree of the remaining ones, advancing along the list
+earlier one, hence $O( \log n )$ times on a growing tree). Our second way,
+which [Morin 2013, exercise 8.7](Z-bibliography.md#ref-morin-cpp) requires,
+needs no vector at all. `toList()` threads the subtree into a list linked by
+the right links, in symmetric order, by a loop down the left spine and a
+recursion into the right subtrees, prepending each node to the list built so
+far. Then `fromList()` builds the tree of the first $s$ nodes of the list as
+the tree of its first $\lfloor ( s - 1 ) / 2 \rfloor$ nodes, the next node as
+the root, and the tree of the remaining ones, advancing along the list
 ([Algorithm 8.46](08-tree.md#alg-8-46)). Finally, `count()`
 returns the size of a subtree by a stack of its nodes, for the trees that do
 not store the sizes.
@@ -4117,8 +4118,8 @@ the class differs where it is meant to be faster, for the benchmarks to
 check. Here the climb follows the path of the descent kept in a vector, and a
 node has two links instead of three (Morin's nodes keep their parent); the
 test of the depth compares with the table of the powers of $b$; the sizes
-are reused; and the vector of the rebuilds is kept, and reallocated only when it
-must grow beyond its largest size so far. Otherwise,
+are reused; and the vector of the rebuilds is kept, and reallocated only when
+it must grow beyond its largest size so far. Otherwise,
 the interface is that of the other dictionaries of the chapter:
 `lookup()` returns the value of a key or nothing, `contains()`, `size()`,
 `forEach()` and the constant iterators `begin()`, `end()`, `cbegin()` and
@@ -6500,8 +6501,8 @@ constructor (with 1 by default), one draw per insertion and one salt per batch,
 and a run is thus reproducible. As in a binary search tree, `lookup()`,
 `contains()` and `lowerBound()` take $O( \log n )$ time (in expectation for
 `JoinTreap`, as all the bounds of this section in $\log n$), by a descent
-from the root. Of these, `lowerBound()` gives the smallest key not smaller than the one
-given, with its value (the `find( x )` of a sorted set of Morin), by
+from the root. Of these, `lowerBound()` gives the smallest key not smaller than
+the one given, with its value (the `find( x )` of a sorted set of Morin), by
 `searchTreeLowerBound()` of [§8.4.7](08-tree.md#sec-8-4-7). Likewise,
 `findKey()` and `lowerBoundKey()` give the addresses of the key and of that
 smallest key. Through them `DictionarySet` makes the tree a `USet` and an

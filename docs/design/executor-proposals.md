@@ -20,21 +20,26 @@ client.
 ```cpp
 template< class E > concept Executor =                     // l. 170
   requires( E & e , std::size_t n , void ( &f )( std::size_t ) )
-  { { e.concurrency() } -> std::convertible_to< std::size_t >; e.bulk( n , f ); };
+  { { e.concurrency() } -> std::convertible_to< std::size_t >;
+    e.bulk( n , f ); };
 template< class E > concept WorkerExecutor = Executor< E > && requires( ... )
-  { e.run( p , f ); l.lock(); l.unlock(); { l.try_lock() } -> ... ; };   // l. 185
+  // l. 185
+  { e.run( p , f ); l.lock(); l.unlock(); { l.try_lock() } -> ... ; };
 template< Executor E , class F , class G >
-void parallelInvoke( E & ex , F && f , G && g );                         // l. 322
+void parallelInvoke( E & ex , F && f , G && g );  // l. 322
 template< Executor E , class F >
 void parallelFor( E & ex , std::size_t first , std::size_t last , F && f ,
-                  std::size_t grain = kGrain , std::size_t blocks = kBlocks ); // l. 390
+                  std::size_t grain = kGrain ,
+                  std::size_t blocks = kBlocks );                   // l. 390
 template< Executor E , class F >
-void parallelForBlocks( E & ex , std::size_t first , std::size_t last , F && f ,
-                        std::size_t grain = kGrain , std::size_t blocks = kBlocks ); // l. 369
+void parallelForBlocks( E & ex , std::size_t first , std::size_t last ,
+                        F && f , std::size_t grain = kGrain ,
+                        std::size_t blocks = kBlocks );             // l. 369
 template< Executor E , class T , class F , class Op >
-T parallelReduce( E & ex , std::size_t first , std::size_t last , T id , F && f ,
-                  Op op , std::size_t grain = kGrain , std::size_t blocks = kBlocks ); // l. 417
-[[nodiscard]] inline bool isRunCaller( void );                           // l. 256
+T parallelReduce( E & ex , std::size_t first , std::size_t last , T id ,
+                  F && f , Op op , std::size_t grain = kGrain ,
+                  std::size_t blocks = kBlocks );                   // l. 417
+[[nodiscard]] inline bool isRunCaller( void );  // l. 256
 ```
 
 plus `parallelForMin` (l. 447), the scans (l. 498, 518) and `class Sequential`
@@ -46,12 +51,12 @@ plus `parallelForMin` (l. 447), the scans (l. 498, 518) and `class Sequential`
 
 ```cpp
 explicit ThreadPool( std::size_t p = 0 , std::int64_t spin = 2000000 ,
-                     std::int64_t maxSpin = 200000000 );                 // l. 163
-[[nodiscard]] std::size_t concurrency( void ) const;                     // l. 174
-template< class F > void bulk( std::size_t n , F && f );                 // l. 212
-template< class F , class G > void invoke( F && f , G && g );            // l. 238
-using lock_type = std::mutex;                                            // l. 241
-template< class F > void run( std::size_t p , F && f );                  // l. 272
+                     std::int64_t maxSpin = 200000000 );  // l. 163
+[[nodiscard]] std::size_t concurrency( void ) const;  // l. 174
+template< class F > void bulk( std::size_t n , F && f );  // l. 212
+template< class F , class G > void invoke( F && f , G && g );  // l. 238
+using lock_type = std::mutex;  // l. 241
+template< class F > void run( std::size_t p , F && f );  // l. 272
 ```
 
 `parallel/Affinity.h`: `affinityCpus()` (l. 127), `availableCpus()` (l. 150),
@@ -118,7 +123,8 @@ A thin adapter for the parts that exist:
 template< ADS::WorkerExecutor E > struct AdsExec {        // client side
   E & ex;
   std::size_t concurrency() const { return ex.concurrency(); }
-  template< class F > void parallel_for( std::size_t a , std::size_t b , F && f )
+  template< class F >
+  void parallel_for( std::size_t a , std::size_t b , F && f )
   { ADS::parallelFor( ex , a , b , std::forward< F >( f ) ); }
   template< class F > void run_gang( std::size_t k , F && f )
   { ex.run( k , std::forward< F >( f ) ); }   // k <= concurrency(), not nested
@@ -142,7 +148,8 @@ template< class E > concept QuotaExecutor = Executor< E > &&
   requires( E & e , std::size_t q ) { { e.split( q ) } -> Executor; };
 template< class E > concept TaskExecutor = Executor< E > &&
   requires( E & e , typename E::task_group & g , void ( &f )() )
-  { g.spawn( f ); g.wait(); { g.wait_any() } -> std::convertible_to< std::size_t >; };
+  { g.spawn( f ); g.wait();
+    { g.wait_any() } -> std::convertible_to< std::size_t >; };
 template< class E > concept GangExecutor = WorkerExecutor< E > &&
   requires( E & e , std::size_t k , void ( &f )( std::size_t ) )
   { { e.try_run( k , f ) } -> std::convertible_to< bool >; };
@@ -170,8 +177,8 @@ passed to the calls, since a call that waits for the others (a barrier) must
 see it to return.
 4. Gangs (proposed): `bool try_run( p , f )`, which opens the run only if p - 1
 workers are idle; runs per team (one run per `Team`, so disjoint gangs
-coexist); a documented refusal, at every contract level (not an `ADS_PRE`, which
-vanishes at level 0), of a run nested in a run of
+coexist); a documented refusal, at every contract level (not an `ADS_PRE`,
+which vanishes at level 0), of a run nested in a run of
 the same team (pool) instead of the silent deadlock; a run on another team
 from inside a call is admitted when that team has no run open, refused
 otherwise (as on feature/wp88-pool-lock-order, section 25.3).
@@ -192,10 +199,11 @@ their models in the TBB, OpenMP and FastFlow executors.
 class T , std::size_t B = 64 > class MPSCInbox` (l. 137):
 
 ```cpp
-void push( T v );                                        // l. 183, any thread, no handle
-[[nodiscard]] std::vector< T > take( void );             // l. 209, consumer only
+void push( T v );  // l. 183, any thread, no handle
+[[nodiscard]] std::vector< T > take( void );  // l. 209, consumer only
 std::size_t takeInto( std::vector< T > & out );          // l. 213
-[[nodiscard]] std::vector< T > waitTake( void );         // l. 217, sleeps on EventCount
+// l. 217, sleeps on EventCount
+[[nodiscard]] std::vector< T > waitTake( void );
 [[nodiscard]] bool empty( void ) const;                  // l. 228
 [[nodiscard]] std::size_t lanes( void ) const;           // l. 233
 ```
@@ -274,14 +282,16 @@ synchronization, and its semantics already exist in `Pending`:
 ```cpp
 // proposed, concurrent/MPSCInbox.h
 template< class P >                          // P has push( const T & )
-std::size_t takeInto( P & sink );            // consumer: every message, per-lane FIFO
+std::size_t takeInto( P & sink );  // consumer: every message, per-lane FIFO
 // proposed, concurrent/CoalescingInbox.h
 template< class T , class KeyOf , class Merge , std::size_t B = 64 >
 class CoalescingInbox {
  public:
-  void push( T v );      // stage in this thread's lane; Merge( staged , v ) -> bool
+  // stage in this thread's lane; Merge( staged , v ) -> bool
+  void push( T v );
   void flush( void );    // publish this thread's staged items, one count store
-  template< class F > std::size_t drain( F && f );   // consumer, merged form only
+  // consumer, merged form only
+  template< class F > std::size_t drain( F && f );
   [[nodiscard]] std::uint64_t merged( void ) const;
 };
 ```
@@ -365,7 +375,8 @@ class RankedList {
   using iterator = /* bidirectional, valid until its element is erased */;
   iterator push_back( T v );  iterator insert( const_iterator pos , T v );
   iterator erase( const_iterator pos );            // O(1) amortized
-  void splice( const_iterator pos , RankedList & o , const_iterator it ); // relink, address kept
+  // relink, address kept
+  void splice( const_iterator pos , RankedList & o , const_iterator it );
   [[nodiscard]] std::size_t rankOf( const_iterator it ) const;  // O(log n)
   [[nodiscard]] iterator at( std::size_t i );                    // O(log n)
   static iterator iteratorOf( T * p );            // from an element address

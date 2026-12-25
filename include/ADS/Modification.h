@@ -101,9 +101,9 @@
  * events of its batches sent to every observer the erasures first or the
  * insertions first (`Linearization`), and an observer that keeps a copy of
  * the structure declares itself a `view`, which hears every kind that it
- * has no `on()` for as `Rebuilt`. A structure holds its subject as a `SubjectMember`, whose
- * copy and move have no observers and whose assignment keeps those of the
- * target, told `Rebuilt`.
+ * has no `on()` for as `Rebuilt`. A structure holds its subject as a
+ * `SubjectMember`, whose copy and move have no observers and whose
+ * assignment keeps those of the target, told `Rebuilt`.
  *
  * The contracts [see `Contract.h`]: `on()` of `Erased`, `BulkErased`,
  * `Cleared`, `Rebuilt` and `Replaced` is `noexcept` (checked at compile
