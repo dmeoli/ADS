@@ -146,9 +146,8 @@ typename List< T , Pooled >::Pos List< T , Pooled >::insert( Pos p ,
 {
  ADS_PRE( p != nullptr );
  ADS_AUDIT( owns( p ) );
- const Pos q = p->pred;
- Pos t = f_pool.make( q , p , v );
- q->succ = t;
+ Pos t = f_pool.make( p->pred , p , v );
+ t->pred->succ = t;
  p->pred = t;
  ++f_size;
  ADS_POST( ! empty() && ( t->succ == p ) && ( p->pred == t ) &&
