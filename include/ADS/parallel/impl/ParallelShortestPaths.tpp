@@ -53,16 +53,12 @@ std::size_t arcsOf( const G & g , int u )
 /// start), a hook of the tests
 inline std::atomic< std::size_t > keepFrom{ 4096 };
 
-/// x set to v if v is smaller, atomically; whether it was
+/// x set to v if v is smaller, atomically; whether it was [see
+/// `atomicMin()`]
 template< class D >
 bool writeMin( D & x , D v )
 {
- std::atomic_ref< D > a( x );
- D c = a.load( std::memory_order_relaxed );
- while( v < c )
-  if( a.compare_exchange_weak( c , v ) )
-   return( true );
- return( false );
+ return( atomicMin( std::atomic_ref< D >( x ) , v ) );
  }
 
 /// the vectors that f( b ) gives for the blocks b = 0 , ... , B - 1,
@@ -467,11 +463,7 @@ std::vector< typename G::Weight > bucketStepping( E & ex , const G & g ,
      b = std::min( b , i );
      break;
      }
-   std::size_t v = vote.v.load( std::memory_order_relaxed );
-   while( ( b < v ) &&
-	  ! vote.v.compare_exchange_weak( v , b ,
-					  std::memory_order_relaxed ) ) {
-    }
+   atomicMin( vote.v , b , std::memory_order_relaxed );
    };
   std::vector< int > tmp;
   for( ; ; ) {

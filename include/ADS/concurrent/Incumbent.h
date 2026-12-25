@@ -82,7 +82,9 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Portable.h"
+#include "ADS/concurrent/AtomicMinMax.h"
 #include "ADS/concurrent/impl/PublishedValue.tpp"
+#include "ADS/memory/Prefetch.h"
 
 #include <atomic>
 #include <cstddef>
@@ -176,7 +178,7 @@ class Incumbent
  static constexpr bool carries = ! std::is_void_v< Payload >;
 
  /// the bytes of a line of cache
- static constexpr std::size_t kLine = 64;
+ static constexpr std::size_t kLine = kCacheLine;
 
  /// the incumbent of the value \f$ v \f$ (the worst of the search, e.g.,
  /// the infinity of a minimization), with the payload built by default
@@ -252,15 +254,9 @@ class Incumbent
  /// lock alone
  template< class F >
  bool offer( const V & v , F && f ) {
-  if constexpr( ( kind == incumbent_kind::atomic ) && ! carries ) {
-   V c = f_line.v.load( std::memory_order_relaxed );
-   do
-    if( ! f_line.better( v , c ) )
-     return( false );
-   while( ! f_line.v.compare_exchange_weak( c , v , std::memory_order_relaxed ,
-					    std::memory_order_relaxed ) );
-   return( true );
-   }
+  if constexpr( ( kind == incumbent_kind::atomic ) && ! carries )
+   return( atomicMin( f_line.v , v , std::memory_order_relaxed ,
+		      f_line.better ) );
   else {
    if constexpr( kind != incumbent_kind::locked )
     if( ! f_line.better( v , value() ) )

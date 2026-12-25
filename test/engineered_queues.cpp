@@ -1800,6 +1800,99 @@ ADS_TEST( "stealable-pq-bound" )
   }
  }
 
+// the least bounds of the subtrees of the halves of a StealablePriorityQueue
+// whose bounds go with the keys: a heap of 200 pairs moves to them within
+// 300 pops, each after a minBound(), and keeps them through a steal, the
+// deal of the thief and the deal of the owner, the bound exact all along
+ADS_TEST( "stealable-pq-subtrees" )
+{
+ struct E
+ {
+  std::uint64_t key;
+  std::uint64_t bound;
+  std::uint64_t item;
+  };
+ struct By
+ {
+  bool operator()( const E & a , const E & b ) const {
+   return( a.key < b.key );
+   }
+  };
+ std::mt19937_64 g( 101 );
+ {
+  detail::SpqHalf< E , By , std::uint64_t , std::less<> > h( By{} ,
+							  std::less<>{} );
+  std::multiset< std::uint64_t > B;
+  for( std::uint64_t i = 0 ; i < 200 ; ++i ) {
+   const std::uint64_t k = g() % 100000;
+   h.push( E{ k , k / 2 , i } );
+   B.insert( k / 2 );
+   }
+  bool right = true;
+  for( int r = 0 ; r < 300 ; ++r ) {
+   right = right && ( h.minBound() == *B.begin() );
+   B.erase( B.find( h.pop().bound ) );
+   const std::uint64_t k = g() % 100000;
+   h.push( E{ k , k / 2 , 0 } );
+   B.insert( k / 2 );
+   }
+  CHECK( right && h.subtrees() && h.consistent() );
+  }
+ using Q = StealablePriorityQueue< std::uint64_t , std::uint64_t ,
+				   std::less<> , std::uint64_t >;
+ Q a , b;
+ std::multiset< std::uint64_t > A , T;  // the bounds of a and of b
+ for( std::uint64_t i = 0 ; i < 4000 ; ++i ) {
+  const std::uint64_t k = g() % 100000;
+  a.push( k , k / 2 , i );
+  A.insert( k / 2 );
+  }
+ bool right = true;
+ for( int r = 0 ;
+      ( r < 4000 ) && ! ( a.subtrees().first && a.subtrees().second ) ;
+      ++r ) {
+  right = right && ( a.minBound() == *A.begin() );
+  A.erase( A.find( a.pop()->bound ) );
+  const std::uint64_t k = g() % 100000;
+  a.push( k , k / 2 , 0 );
+  A.insert( k / 2 );
+  }
+ CHECK( right && a.subtrees().first && a.subtrees().second );
+ CHECK( b.steal( a ) == 0 );  // the request
+ a.serve();                   // the offer
+ const std::size_t s = b.steal( a );
+ CHECK( ( s > 0 ) && ( s + a.size() == A.size() ) );
+ b.drain( [ & ]( Q::Entry && e ) { T.insert( e.bound ); } );
+ for( const std::uint64_t x : T )
+  A.erase( A.find( x ) );
+ CHECK( A.size() == a.size() );
+ // the thief again, now with the halves that the deal built
+ const std::size_t m = a.size();
+ CHECK( b.steal( a ) == 0 );
+ a.serve();
+ const std::size_t s2 = b.steal( a );
+ CHECK( ( s2 > 0 ) && ( s2 + a.size() == m ) );
+ CHECK( a.subtrees().first && a.subtrees().second );
+ CHECK( b.subtrees().first && b.subtrees().second );
+ CHECK( a.consistent() && b.consistent() );
+ T.clear();
+ for( std::size_t k = 0 ; k < s2 ; ++k ) {
+  const auto e = b.pop();
+  T.insert( e->bound );
+  }
+ for( const std::uint64_t x : T )
+  A.erase( A.find( x ) );
+ right = true;
+ for( int r = 0 ; r < 2000 ; ++r ) {
+  right = right && ( a.minBound() == *A.begin() );
+  A.erase( A.find( a.pop()->bound ) );
+  const std::uint64_t k = g() % 100000;
+  a.push( k , k / 2 , 0 );
+  A.insert( k / 2 );
+  }
+ CHECK( right && a.consistent() );
+ }
+
 // StealablePriorityQueue with bounds on threads: an owner that only pops,
 // whose minBound() before each pop is never greater than the bound of the
 // pair popped, while 3 thieves steal, and nothing only when it holds no

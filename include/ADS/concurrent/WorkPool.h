@@ -42,7 +42,11 @@
  * pushes into the queue of the worker 0 and is called while no worker
  * runs (its queues have one owner each), while `seed()` of a shared queue
  * goes through a handle of its own, the index \f$ p \f$, and one thread
- * that is not a worker may call it at any time. The concept is checked
+ * that is not a worker may call it at any time. A `SharedWorkPool` refers
+ * to a queue made by the program, or owns one that it builds from the
+ * arguments of its constructor, and takes the handles of the workers and
+ * that of `seed()` in the order that `HandleOrder` says, which fixes the
+ * random draws of each handle of a `MultiQueue`. The concept is checked
  * at compile time and costs nothing: a scheme that takes its pool by a
  * template parameter calls its members directly, with no virtual call.
  *
@@ -69,6 +73,7 @@
 #include "ADS/concurrent/MultiQueue.h"
 #include "ADS/concurrent/StealablePriorityQueue.h"
 #include "ADS/concurrent/impl/Spin.tpp"
+#include "ADS/memory/Prefetch.h"
 
 #include <algorithm>
 #include <atomic>
@@ -76,6 +81,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <type_traits>
 #include <utility>
@@ -167,11 +173,21 @@ concept BatchWorkPool =
 /*------------------------- CLASS SharedWorkPool ---------------------------*/
 /*--------------------------------------------------------------------------*/
 
+/// the order in which a `SharedWorkPool` takes the handles of its queue,
+/// which draw their random numbers in that order (those of a `MultiQueue`
+/// are seeded one after the other from the seed of the queue):
+/// `WORKERS_FIRST` the workers \f$ 0 , \ldots , p - 1 \f$ and then the
+/// handle of `seed()`, `SEED_FIRST` the handle of `seed()` and then the
+/// workers, so that the first worker gets the second handle (e.g., the
+/// draws of a run with one worker repeat those of a pool that gave the
+/// caller the first handle)
+enum class HandleOrder { WORKERS_FIRST , SEED_FIRST };
+
 /// the `WorkPool` of a priority queue Q shared by \f$ p \f$ workers through
 /// a handle each, a `MultiQueue` or a `LockFreePriorityQueue`, which it
-/// refers to: the handle of each worker, and its counts of the pushes and
-/// of the pops, on a line of their own, and one more handle, of index
-/// \f$ p \f$, for `seed()`
+/// refers to or owns: the handle of each worker, and its counts of the
+/// pushes and of the pops, on a line of their own, and one more handle, of
+/// index \f$ p \f$, for `seed()`
 template< class Q >
 class SharedWorkPool
 {
@@ -190,10 +206,33 @@ class SharedWorkPool
  /// \pre \f$ p \ge 1 \f$
  SharedWorkPool( Q & q , std::size_t p ) : f_q( &q ) {
   ADS_PRE( p >= 1 );
-  f_w.reserve( p + 1 );
-  for( std::size_t i = 0 ; i <= p ; ++i )
-   f_w.emplace_back( q.handle() );
+  take( p , HandleOrder::WORKERS_FIRST );
   }
+
+ /// the pool of \f$ p \f$ workers on the queue q, which must outlive it,
+ /// with the handles taken in the order o
+ /// \pre \f$ p \ge 1 \f$
+ SharedWorkPool( Q & q , std::size_t p , HandleOrder o ) : f_q( &q ) {
+  ADS_PRE( p >= 1 );
+  take( p , o );
+  }
+
+ /// the pool of \f$ p \f$ workers on a queue of its own, built from
+ /// `args` (e.g., \f$ 2 p \f$ queues, the stickiness and the seed of a
+ /// `MultiQueue`) and destroyed with the pool, with the handles taken in
+ /// the order o
+ /// \pre \f$ p \ge 1 \f$
+ template< class... Args >
+ SharedWorkPool( std::in_place_t , std::size_t p , HandleOrder o ,
+		 Args &&... args )
+     : f_own( std::make_unique< Q >( std::forward< Args >( args )... ) ) ,
+       f_q( f_own.get() ) {
+  ADS_PRE( p >= 1 );
+  take( p , o );
+  }
+
+ /// whether the pool owns its queue
+ [[nodiscard]] bool owns( void ) const { return( f_own != nullptr ); }
 
  /// no copy, since the workers share it by its address
  SharedWorkPool( const SharedWorkPool & ) = delete;
@@ -342,6 +381,21 @@ class SharedWorkPool
  static constexpr bool c_multi =
    requires( typename Q::Handle & h ) { h.tryPop(); };
 
+ /// the handles of the \f$ p \f$ workers and that of `seed()`, taken from
+ /// the queue in the order o
+ void take( std::size_t p , HandleOrder o ) {
+  f_w.reserve( p + 1 );
+  if( o == HandleOrder::SEED_FIRST ) {
+   typename Q::Handle s = f_q->handle();
+   for( std::size_t i = 0 ; i < p ; ++i )
+    f_w.emplace_back( f_q->handle() );
+   f_w.emplace_back( std::move( s ) );
+   }
+  else
+   for( std::size_t i = 0 ; i <= p ; ++i )
+    f_w.emplace_back( f_q->handle() );
+  }
+
  /// c raised by n, by its owner alone, with relaxed accesses
  static void count( std::atomic< std::uint64_t > & c , std::uint64_t n ) {
   c.store( c.load( std::memory_order_relaxed ) + n ,
@@ -355,7 +409,7 @@ class SharedWorkPool
   }
 
  /// a worker: its handle and its counts, on lines of their own
- struct alignas( 64 ) Worker
+ struct alignas( kCacheLine ) Worker
  {
   typename Q::Handle h;                      ///< the handle
   std::atomic< std::uint64_t > pushed{ 0 };  ///< the pushes, its own
@@ -369,8 +423,9 @@ class SharedWorkPool
 	popped( o.popped.load( std::memory_order_relaxed ) ) { }
   };
 
- Q * f_q;                    ///< the queue
- std::vector< Worker > f_w;  ///< the workers
+ std::unique_ptr< Q > f_own;  ///< the queue, if the pool owns it
+ Q * f_q;                     ///< the queue
+ std::vector< Worker > f_w;   ///< the workers, after the queue
 
  };  // end( class SharedWorkPool )
 

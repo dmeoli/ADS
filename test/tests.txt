@@ -636,6 +636,7 @@ engineered_queues  multi-queue-threads     MultiQueue su più thread
 engineered_queues  stealable-pq            coda di priorità da cui si ruba metà
 engineered_queues  stealable-pq-threads    furti, ordine esatto e ultima coppia
 engineered_queues  stealable-pq-bound      bound minimo esatto, offerte e potature
+engineered_queues  stealable-pq-subtrees   minimi dei sottoalberi tenuti dopo i furti
 engineered_queues  stealable-pq-bound-threads bound minimo con i ladri
 engineered_queues  lockfree-pq             coda di priorità esatta senza lock
 engineered_queues  lockfree-pq-threads     più thread, ogni coppia una volta, in ordine
@@ -717,6 +718,7 @@ ordered  vector-intersection  intersezione a blocchi di 8 e a galoppo
 ordered  rem-union-find       algoritmo di Rem con lo splicing
 ordered  rem-union-find-contracts  contratti di merge() senza compressione
 ordered  bool-set-words       vettore booleano a parole di 64 bit
+ordered  bool-set-fixed       vettore booleano di W parole nell'oggetto
 ordered  roaring-bitmap       bitmap compresse Roaring
 ordered  roaring-bitmap-events eventi della bitmap Roaring agli osservatori
 ordered  adaptive-radix-tree  albero radice adattivo su stringhe
@@ -2122,6 +2124,10 @@ engineered_runtime  exceptions-channels  canali dopo un'eccezione, ogni messaggi
 engineered_runtime  exceptions-mailbox-poll  terminazione dopo un gestore o un push che lancia
 engineered_runtime  incumbent            incumbente di ogni tipo, offerte da più lavoratori
 engineered_runtime  work-pool            un concetto per i pool, la stessa ricerca su ognuno
+engineered_runtime  work-pool-owning     pool che possiede la sua MultiQueue, ordine delle maniglie
+engineered_runtime  atomic-min-max       minimo e massimo atomici su atomic e atomic_ref
+engineered_runtime  spin-barrier         barriera che gira, completamento una volta per fase
+engineered_runtime  stopwatch            cronometro sull'orologio stabile
 
 # the balanced trees based on join and the augmented maps, beyond the book
 join_trees  split-join-edges      split e join ai bordi, lati vuoti, altezze

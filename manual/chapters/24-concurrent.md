@@ -2428,6 +2428,36 @@ wait longer than $2^{S + 1}$ pauses gives the processor back to the system.
 The test `engineered_search.backoff-threads` checks the steps and four
 threads that wait with it for a flag.
 
+The same backoff makes the waits of `SpinBarrier< F >` (since 0.2.0), the
+barrier of $n$ threads by the sense reversal of [Mellor-Crummey and Scott
+1991](Z-bibliography.md#ref-mellorcrummey1991): `arriveAndWait()` reads the
+generation $g$ of the barrier and adds one to a counter of the arrivals; the
+arrival that brings it to $n$ runs the completion $f$, sets the counter to 0
+and stores $g + 1$ with release, while the others back off until they read a
+new generation with acquire. Hence what a thread wrote before its arrival, and
+what $f$ wrote, is seen by every thread once it returns, and $f$ runs once per
+phase, before any thread of the phase returns (e.g., the next threshold of an
+iterative deepening, computed once from what the threads found), as with
+`std::barrier`, whose waiters may instead sleep in the system. The counter and
+the generation lie on lines of their own, and the barrier serves the next phase
+at once, since a thread reads the generation before it arrives (test
+`engineered_runtime.spin-barrier`). It suits phases that are short and threads
+that are no more than the processors, since each waiter keeps one busy for the
+$2^{S + 1} - 1$ pauses of its backoff before it yields.
+
+```cpp
+// declarations of <ADS/concurrent/SpinBarrier.h>
+template< class F = NoCompletion >
+class SpinBarrier
+{
+ public:
+ explicit SpinBarrier( std::size_t n , F f = F() );
+ void arriveAndWait( void );
+ std::size_t threads( void ) const;
+ std::uint64_t phases( void ) const;
+ };
+```
+
 ## 24.11 Priority queues that are stolen {#sec-24-11}
 
 A best-first search on $p$ workers (e.g., a branch-and-bound by bounds, or an
@@ -2927,9 +2957,14 @@ when one does. With bounds independent of the keys, a pop takes the least of
 $m$ bounds with probability about $1 / m$, and the scans cost $O( 1 )$ expected
 per pop. With bounds that go with the keys, as in a search by best first, each
 pop takes it, and each scan costs $\Theta( m )$. Hence, when the pairs scanned
-exceed 16 times the pops and the pairs held, plus $2^{16}$ for the start, on a
-heap of 64 pairs at least, the heap keeps instead, in a vector apart, the least
-bound $\mu( i )$ of the pairs of the subtree of each node $i$:
+exceed twice the pops and the pairs held, on a heap of 64 pairs at least, the
+heap keeps instead, in a vector apart, the least bound $\mu( i )$ of the pairs
+of the subtree of each node $i$ (since 0.2.0 the factor is 2, where it was 16
+plus $2^{16}$ pairs for the start, so that the scans before the change cost at
+most twice the pops and the pairs, and a heap built again from the pairs of
+others, by the deal of the two halves, the merge of an offer taken back or a
+steal, keeps $\mu$ if one of them kept it, so that the scans do not start
+again at each steal; test `engineered_queues.stealable-pq-subtrees`):
 
 $$
 \mu( i ) = \min\{ b( i ) , \mu( 4 i + 1 ) , \ldots , \mu( 4 i + 4 ) \} ,
@@ -2946,8 +2981,9 @@ $b$ from $i$ up as long as $b$ is less, since $\mu$ does not increase
 toward the root. A pop moves the last pair $z$ down from the root along a
 path $P$. A node off $P$ on the path of the old last leaf lost $z$ only; it
 keeps its $\mu$ if $\mu$ is less than the bound of $z$, and so do all those
-above it off $P$. The rest of that path, and then $P$ from its end up, get
-(24.12) again.
+above it off $P$. The rest of that path and $P$ get (24.12) again, the
+two walked up together by decreasing index, so that the children of a node are
+right before it and a node of both is recomputed once.
 
 <span id="lem-24-27"></span>**Lemma 24.27.** *A heap of $m$ pairs that keeps
 its least bound by scans spends $O( c )$ expected time on the scans per pop
@@ -4737,7 +4773,8 @@ returns nothing only when no worker holds a pair ([Lemma
 24.25](24-concurrent.md#lem-24-25)). The `MultiQueue` and the
 `LockFreePriorityQueue` are used through handles, one per thread, and model
 the concepts through the adapter `SharedWorkPool< Q >` (since 0.2.0), which
-keeps the
+refers to a queue made by the program or owns one that it builds from the
+arguments of its constructor, and keeps the
 handle of each worker, with its counts of the pushes and of the pops, on a
 line of its own, and one more handle, of index $p$, through which `seed()`
 (or `push( p , k , x )`) lets one thread that is not a worker push at any
@@ -4750,7 +4787,13 @@ which has no push of a batch. Their pairs are shared: `minBound( w )` and
 returns nothing when the queue looks empty at that moment. The scheme then
 decides by a counter of its own whether the search is over, as the test
 `work-pool` does with the count of the pairs pending, in the search that it
-runs on the four pools. Its public members are
+runs on the four pools. The handles of a `MultiQueue` draw their queues from
+generators seeded one after the other from the seed of the queue, and hence
+the order in which the pool takes them, `HandleOrder::WORKERS_FIRST` (the
+default) or `SEED_FIRST`, fixes the draws of each worker; with the handle of
+`seed()` taken first, a run with one worker repeats pop by pop the one of a
+program that took the first handle for itself and the second for its worker
+(test `work-pool-owning`). Its public members are
 
 ```cpp
 // declarations of <ADS/concurrent/WorkPool.h>
@@ -4759,6 +4802,11 @@ class SharedWorkPool
 {
  public:
  SharedWorkPool( Q & q , std::size_t p );
+ SharedWorkPool( Q & q , std::size_t p , HandleOrder o );
+ template< class... Args >
+ SharedWorkPool( std::in_place_t , std::size_t p , HandleOrder o ,
+                 Args &&... args );
+ bool owns( void ) const;
  Q & queue( void );
  std::size_t workers( void ) const;
  void push( std::size_t w , Key k , Item x );
@@ -4788,6 +4836,46 @@ item types, `bounded`, `minBound( w )` of a frontier without bounds (its
 least key, by `StealablePriorityQueue::minKey()`), `size( w )`, `empty( w
 )`, `pushAll()` and `seed()`, add to its interface and change none of its
 members.
+
+**Smaller pieces.** The workers of a search also share words that only go one
+way, e.g., the least bound of a phase or the largest depth reached, and
+`atomicMin( a , v )` and `atomicMax( a , v )` of `concurrent/AtomicMinMax.h`
+(since 0.2.0) store $v$ into the atomic $a$, a `std::atomic< T >` or a
+`std::atomic_ref< T >` on a word of a vector, if it is below (above) the value
+of $a$, under `std::less<>` or an order given, and return whether they stored.
+Their loop of compare-and-swap ends as soon as the value read is not above
+(below) $v$, so that a value that does not improve costs one load and no write
+to the line; the loads have the part of the order given that a load may have,
+the store the order itself, and the value of $a$ never moves the other way, so
+that it is at most (at least) $v$ once the call returns. They are the
+`fetch_min()` and `fetch_max()` of C++26 with the answer that a search wants,
+whether the value changed, and on any type with an order; the incumbent of
+`atomic` kind with no payload offers its values by `atomicMin()` under its
+order, and the shortest paths by steps of
+[§25.12](25-parallel.md#sec-25-12) lower their distances by it (test
+`engineered_runtime.atomic-min-max`). `Stopwatch` of `Stopwatch.h` (since
+0.2.0) measures the time of the wall since it was made or since `restart()`,
+by `elapsed()` as a duration and by `seconds()`, on
+`std::chrono::steady_clock`, which never goes back (e.g., the limit of time of
+a search, or the time of a phase that a program reports).
+
+```cpp
+// declarations of <ADS/concurrent/AtomicMinMax.h> <ADS/Stopwatch.h>
+template< class A , class T , class Less = std::less<> >
+ requires detail::AtomicOf< std::remove_reference_t< A > ,
+                            typename std::remove_reference_t< A >::value_type >
+bool atomicMin( A && a , const T & v ,
+                std::memory_order order = std::memory_order_seq_cst ,
+                Less less = Less() );
+class Stopwatch
+{
+ public:
+ Stopwatch( void );
+ void restart( void );
+ Duration elapsed( void ) const;
+ double seconds( void ) const;
+ };
+```
 
 ## 24.17 Discussion and references {#sec-24-17}
 

@@ -19,7 +19,13 @@
  * the vectors of the processor [see `Simd.h`] (the count of the lanes of
  * Highway, a table of half bytes as in the method of Muła, Kurz and Lemire
  * where the processor has no count of its own), and the words of a result
- * are written once, not filled with zeros before.
+ * are written once, not filled with zeros before. Beyond the book,
+ * `intersects( B )` and `intersectionSize( B )` tell whether two sets meet
+ * and how many items they share, with no set made, and `FixedBoolSet< W >`
+ * is the same vector in \f$ W \f$ words held in the object, a value with
+ * no memory of the heap and no size kept, combined in place by the
+ * operators `&=`, `|=`, `-=` and `^=` (e.g., the sets of candidates of the
+ * nodes of a search on a graph of at most \f$ 64 W \f$ vertices).
  *
  * The contracts [see `Contract.h`]: \f$ N \ge 0 \f$, an item inserted is in
  * \f$ [ 0 , N ) \f$, and each operation of two sets gives, item by item,
@@ -55,6 +61,7 @@
 #include "ADS/Simd.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <concepts>
 #include <cstddef>
@@ -190,6 +197,16 @@ class BoolSet
  template< class F >
  void forEach( F && f ) const;
 
+ /// whether the set and \f$ B \f$ have an item in common, a word of each
+ /// at a time until the first common bit, \f$ O( \min( N , N_B ) ) \f$ time
+ /// and no set made (e.g., whether a vertex is adjacent to a clique)
+ [[nodiscard]] bool intersects( const BoolSet & B ) const;
+
+ /// the number of the items in common with \f$ B \f$, the size of
+ /// `setIntersection()` with no set made, the bits of the conjunction of
+ /// each pair of words counted, \f$ O( \min( N , N_B ) ) \f$ time
+ [[nodiscard]] std::size_t intersectionSize( const BoolSet & B ) const;
+
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
  // a constant view of the items in increasing order, bidirectional; an
@@ -259,6 +276,187 @@ class BoolSet
  std::size_t f_size = 0;  ///< the number of items
 
  };  // end( class BoolSet )
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- CLASS FixedBoolSet ----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a set of integers in \f$ [ 0 , 64 W ) \f$ as a boolean vector of
+/// \f$ W \f$ words held in the object, the fixed form of `BoolSet`: a
+/// value of \f$ 8 W \f$ bytes, trivially copyable, with no memory of the
+/// heap and no size kept, so that the sets of a search (e.g., the
+/// candidates of a clique, one per node) are copied as their words and
+/// combined in place; `size()` counts the bits, \f$ O( W ) \f$, and every
+/// operation is the one of `BoolSet` on \f$ W \f$ words
+template< std::size_t W >
+class FixedBoolSet
+{
+
+ static_assert( W >= 1 , "a set of one word at least" );
+
+/*--------------------------------------------------------------------------*/
+ public:
+ using Item = long;  ///< the type of the items
+
+ /// the dimension, \f$ N = 64 W \f$
+ static constexpr long N = long( 64 * W );
+
+ /// the empty set
+ constexpr FixedBoolSet( void ) = default;
+
+ /// the size \f$ N \f$ of the vector
+ [[nodiscard]] static constexpr long dim( void ) { return( N ); }
+
+ /// the number of items, the bits counted, \f$ O( W ) \f$
+ [[nodiscard]] constexpr std::size_t size( void ) const {
+  std::size_t c = 0;
+  for( const std::uint64_t w : f_W )
+   c += std::size_t( std::popcount( w ) );
+  return( c );
+  }
+
+ /// whether the set has no item, \f$ O( W ) \f$
+ [[nodiscard]] constexpr bool empty( void ) const {
+  for( const std::uint64_t w : f_W )
+   if( w )
+    return( false );
+  return( true );
+  }
+
+ /// whether \f$ x \f$ is in the set, false for an \f$ x \f$ out of
+ /// \f$ [ 0 , N ) \f$
+ [[nodiscard]] constexpr bool contains( long x ) const {
+  return( ( std::size_t( x ) < std::size_t( N ) ) &&
+	   ( ( f_W[ std::size_t( x ) / 64 ] >> ( x % 64 ) ) & 1 ) );
+  }
+
+ /// \f$ x \f$ into the set
+ /// \pre \f$ x \in [ 0 , N ) \f$
+ constexpr void insert( long x ) {
+  ADS_PRE( ( x >= 0 ) && ( x < N ) );
+  f_W[ std::size_t( x ) / 64 ] |= std::uint64_t( 1 ) << ( x % 64 );
+  }
+
+ /// \f$ x \f$ out of the set
+ constexpr void remove( long x ) {
+  if( std::size_t( x ) < std::size_t( N ) )
+   f_W[ std::size_t( x ) / 64 ] &= ~( std::uint64_t( 1 ) << ( x % 64 ) );
+  }
+
+ /// all the items out
+ constexpr void clear( void ) { f_W.fill( 0 ); }
+
+ /// the smallest item, none if the set is empty, \f$ O( W ) \f$
+ [[nodiscard]] constexpr std::optional< long > min( void ) const {
+  for( std::size_t k = 0 ; k < W ; ++k )
+   if( f_W[ k ] )
+    return( long( k * 64 + std::size_t( std::countr_zero( f_W[ k ] ) ) ) );
+  return( std::nullopt );
+  }
+
+ /// the largest item, none if the set is empty, \f$ O( W ) \f$
+ [[nodiscard]] constexpr std::optional< long > max( void ) const {
+  for( std::size_t k = W ; k-- > 0 ; )
+   if( f_W[ k ] )
+    return(
+      long( k * 64 + 63 - std::size_t( std::countl_zero( f_W[ k ] ) ) ) );
+  return( std::nullopt );
+  }
+
+ /// `f( x )` on the items in increasing order, \f$ O( W ) \f$ plus the
+ /// calls
+ template< class F >
+ constexpr void forEach( F && f ) const {
+  for( std::size_t k = 0 ; k < W ; ++k )
+   for( std::uint64_t w = f_W[ k ] ; w ; w &= w - 1 )
+    f( long( k * 64 + std::size_t( std::countr_zero( w ) ) ) );
+  }
+
+ /// whether the set and \f$ B \f$ have an item in common
+ [[nodiscard]] constexpr bool intersects( const FixedBoolSet & B ) const {
+  for( std::size_t k = 0 ; k < W ; ++k )
+   if( f_W[ k ] & B.f_W[ k ] )
+    return( true );
+  return( false );
+  }
+
+ /// the number of the items in common with \f$ B \f$
+ [[nodiscard]] constexpr std::size_t intersectionSize(
+   const FixedBoolSet & B ) const {
+  std::size_t c = 0;
+  for( std::size_t k = 0 ; k < W ; ++k )
+   c += std::size_t( std::popcount( f_W[ k ] & B.f_W[ k ] ) );
+  return( c );
+  }
+
+ /// the union with \f$ B \f$, in place
+ constexpr FixedBoolSet & operator|=( const FixedBoolSet & B ) {
+  for( std::size_t k = 0 ; k < W ; ++k )
+   f_W[ k ] |= B.f_W[ k ];
+  return( *this );
+  }
+
+ /// the intersection with \f$ B \f$, in place
+ constexpr FixedBoolSet & operator&=( const FixedBoolSet & B ) {
+  for( std::size_t k = 0 ; k < W ; ++k )
+   f_W[ k ] &= B.f_W[ k ];
+  return( *this );
+  }
+
+ /// the difference with \f$ B \f$, in place
+ constexpr FixedBoolSet & operator-=( const FixedBoolSet & B ) {
+  for( std::size_t k = 0 ; k < W ; ++k )
+   f_W[ k ] &= ~B.f_W[ k ];
+  return( *this );
+  }
+
+ /// the symmetric difference with \f$ B \f$, in place
+ constexpr FixedBoolSet & operator^=( const FixedBoolSet & B ) {
+  for( std::size_t k = 0 ; k < W ; ++k )
+   f_W[ k ] ^= B.f_W[ k ];
+  return( *this );
+  }
+
+ /// the union
+ friend constexpr FixedBoolSet operator|( FixedBoolSet A ,
+					   const FixedBoolSet & B ) {
+  return( A |= B );
+  }
+
+ /// the intersection
+ friend constexpr FixedBoolSet operator&( FixedBoolSet A ,
+					   const FixedBoolSet & B ) {
+  return( A &= B );
+  }
+
+ /// the difference
+ friend constexpr FixedBoolSet operator-( FixedBoolSet A ,
+					   const FixedBoolSet & B ) {
+  return( A -= B );
+  }
+
+ /// the symmetric difference
+ friend constexpr FixedBoolSet operator^( FixedBoolSet A ,
+					   const FixedBoolSet & B ) {
+  return( A ^= B );
+  }
+
+ /// whether the two sets have the same items
+ friend constexpr bool operator==( const FixedBoolSet & ,
+				   const FixedBoolSet & ) = default;
+
+ /// the words, \f$ W \f$ of them, the item \f$ x \f$ the bit
+ /// \f$ x \bmod 64 \f$ of the word \f$ \lfloor x / 64 \rfloor \f$
+ [[nodiscard]] constexpr const std::array< std::uint64_t , W > &
+ words( void ) const {
+  return( f_W );
+  }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ std::array< std::uint64_t , W > f_W{};  ///< the bits, 64 per word
+
+ };  // end( class FixedBoolSet )
 
 /// the union, a set of dimension
 /// \f$ \max( \mathrm{dim}( A ) , \mathrm{dim}( B ) ) \f$
