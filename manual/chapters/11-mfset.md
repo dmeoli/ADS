@@ -59,7 +59,7 @@ in `ADS/mfset` and the cost of their operations, for $m \ge n$ operations.
 | `MFSet`, union by rank or size | as above | $O( \log n )$ | that of two finds | $O( m \log n )$ |
 | `MFSet` by rank or size with compression, `UnionFind` | as above, or one vector with the sizes at the roots | $O( \log n )$ | that of two finds | $O( m \, \alpha( m , n ) )$ |
 | `RemUnionFind` | a forest with $p[ x ] \ge x$ | $O( n )$ | one interleaved climb | $O( m \log_{1 + m / n} n )$ |
-| `RollbackUnionFind` | a forest by rank, no compression, a stack of the merges | $O( \log n )$ | that of two finds; `undo()` in $O( 1 )$ | $O( m \log n )$ |
+| `RollbackUnionFind` | a forest by rank, no compression, a stack of the merges | $O( \log n )$ | that of two finds; `undo()` in $O( 1 )$ per merge undone | $O( m \log n )$ |
 
 ## 11.2 Lists {#sec-11-2}
 
@@ -514,9 +514,11 @@ link of the union by rank thus become a single interleaved walk (cf. lines
 3 to 6 of [Algorithm 11.5](11-mfset.md#alg-11-5)).
 
 Yet, the link by index does not give the bound (11.2) in the worst case:
-with the splicing or the halving it gives $O( m \log_{1 + m / n} n )$
-time for $m$ operations ([Tarjan and van Leeuwen
-1984](Z-bibliography.md#ref-tarjan1984)). When the elements are numbered
+with the halving it gives $O( m \log_{1 + m / n} n )$ time for $m$
+operations ([Tarjan and van Leeuwen 1984](Z-bibliography.md#ref-tarjan1984)),
+whose analysis links roots to roots, while the splicing of Rem hangs a root
+under a node that may not be one (and we know of no worst-case bound proved
+for it). When the elements are numbered
 in a random order, however, the expected time is $O( m \, \alpha( m , n ) )$,
 the bound of the union by rank ([Goel et al.
 2014](Z-bibliography.md#ref-goel2014)). After a merge, the contracts check
@@ -532,8 +534,9 @@ and Ukkonen 1986](Z-bibliography.md#ref-mannila1986)). Each `merge()` changes
 at most three words, i.e., the parent of the root that it hangs and the size
 and the rank of the other root. It pushes on a stack $R$ a record with the
 root hung, the other root and whether the rank grew. `undo()` pops a record
-and puts the words back, in $O( 1 )$ time, and `rollback( t )` undoes the
-merges back to the checkpoint $t$, the number of merges done when
+and puts the words back, in $O( 1 )$ time (and `undo( k )` pops $k$ of
+them in $O( k )$), and `rollback( t )` undoes the merges back to the
+checkpoint $t$, in $O( \mathrm{checkpoint}() - t )$, the number of merges done when
 `checkpoint()` gave it ([Algorithm 11.6](11-mfset.md#alg-11-6) and [Figure
 11.4](11-mfset.md#fig-11-4)). A merge of two elements already together pushes
 an empty record, and the checkpoints thus count the calls. Its space is $12 n$

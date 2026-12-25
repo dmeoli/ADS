@@ -8,8 +8,9 @@
  * increasing, \f$ m \leq n \f$ (the roles are swapped otherwise).
  *
  * - `intersectMerge()` is the scan of the two lists, at most
- *   \f$ n + m \f$ comparisons, \f$ O( ( n + m ) / B ) \f$ I/Os whatever
- *   \f$ B \f$, optimal when \f$ m \f$ and \f$ n \f$ are close; it is the
+ *   \f$ n + m \f$ steps of one or two comparisons each,
+ *   \f$ O( ( n + m ) / B ) \f$ I/Os whatever \f$ B \f$, optimal when
+ *   \f$ m \f$ and \f$ n \f$ are close; it is the
  *   procedure of section 8.3 of the book that `setIntersection()` of
  *   `SortedListSet.h` applies to its lists.
  * - `intersectBinarySearch()` searches each item of \f$ B \f$ in \f$ A \f$,
@@ -49,7 +50,10 @@
  *   sorted and addressed by a table of offsets; each image of the shorter
  *   list is looked for in the bucket of the longer one named by its own top
  *   bits, so that a bucket of \f$ A \f$ is never looked at unless \f$ B \f$
- *   has items in it: \f$ O( m + \min\{ n , m L \} ) \f$ expected time, and
+ *   has items in it: \f$ O( m + \min\{ n , m L \} + k \log k ) \f$ time,
+ *   \f$ k \f$ the size of the result, in expectation over images of the
+ *   keys that are uniform and independent (\f$ \pi \f$ is fixed by the
+ *   \f$ a \f$ and \f$ c \f$ of the caller), and
  *   the lists need not be sorted beforehand, only their images are.
  *
  * Compared with the literature: the experiments of Sanders and Transier,

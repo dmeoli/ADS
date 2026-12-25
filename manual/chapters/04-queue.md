@@ -113,21 +113,25 @@ follows the place $m - 1$.
 
 <span id="tab-4-1"></span>**Table 4.1.** The realizations of the QUEUE
 and of the DEQUE in `ADS/queue` and the cost of their operations
-(A: amortized; W: in the worst case); $n$ is the number of items, $m$ the
-capacity.
+(A: amortized; E: expected; W: in the worst case); $n$ is the number of
+items, $N$ the most items held at once, and $m$ the capacity. The space of
+the classes on a list or on vectors is that of the largest size reached,
+since the pool of the list and the vectors keep the places freed (cf.
+[Lemma 4.2](04-queue.md#lem-4-2)), while the arrays of the real-time classes
+are sized at each rotation or rebuild on the items held then.
 
 | Realization | Representation | Space | Operations at the ends | Capacity |
 |---|---|---|---|---|
 | `ArrayQueue` | a circular vector | $\Theta( m )$ | $O( 1 )$ W | $m$, fixed |
-| `LinkedQueue` | a singly linked list, with its first and last cells | $\Theta( n )$ | $O( 1 )$ W | none |
-| `Dequeue` | a bidirectional list with a sentinel | $\Theta( n )$ | $O( 1 )$ W, at both ends | none |
-| `RingDeque` | a circular vector of $2^j$ places that doubles | fewer than $2 N + 8$ places, $N$ the most items held | $O( 1 )$ A at both ends, reads by rank $O( 1 )$ W | none |
-| `UniqueQueue` | a bidirectional list with no duplicates, and a hash table of the cells with `Hash` | $\Theta( n )$ | $O( n )$ to enqueue, $O( 1 )$ to dequeue; $O( 1 )$ expected for both with `Hash` | none |
-| `RandomQueue` | a vector, the item out drawn uniformly | $\Theta( n )$ | $O( 1 )$ A | none |
-| `MinQueue` | two stacks with their minima | $\Theta( n )$ | $O( 1 )$ A, `min()` $O( 1 )$ W | none |
-| `MinDeque` | two stacks with their minima, back to back | $\Theta( n )$ | $O( 1 )$ A at both ends, `min()` $O( 1 )$ W | none |
-| `RealTimeMinQueue` | arrays with their minima, rotated by parts | $\Theta( n )$ | $O( 1 )$ W, `min()` $O( 1 )$ W | none |
-| `RealTimeMinDeque` | arrays with their minima, rebuilt by parts | $\Theta( n )$ | $O( 1 )$ W at both ends, `min()` $O( 1 )$ W | none |
+| `LinkedQueue` | a singly linked list, with its first and last cells | $\Theta( N )$ | $O( 1 )$ W | none |
+| `Dequeue` | a bidirectional list with a sentinel | $\Theta( N )$ | $O( 1 )$ W, at both ends | none |
+| `RingDeque` | a circular vector of $2^j$ places that doubles | fewer than $2 N + 8$ places, with no `reserve()` | $O( 1 )$ A at both ends, reads by rank $O( 1 )$ W | none |
+| `UniqueQueue` | a bidirectional list with no duplicates, and a hash table of the cells with `Hash` | $\Theta( N )$ | $O( n )$ to enqueue, $O( 1 )$ to dequeue; $O( 1 )$ expected for both with `Hash` | none |
+| `RandomQueue` | a vector, the item out drawn uniformly | $\Theta( N )$ | $O( 1 )$ A to insert, $O( 1 )$ E to remove | none |
+| `MinQueue` | two stacks with their minima | $\Theta( N )$ | $O( 1 )$ A, `min()` $O( 1 )$ W | none |
+| `MinDeque` | two stacks with their minima, back to back | $\Theta( N )$ | $O( 1 )$ A at both ends, `min()` $O( 1 )$ W | none |
+| `RealTimeMinQueue` | arrays with their minima, rotated by parts | $O( N )$ | $O( 1 )$ W, `min()` $O( 1 )$ W | none |
+| `RealTimeMinDeque` | arrays with their minima, rebuilt by parts | $O( N )$ | $O( 1 )$ W at both ends, `min()` $O( 1 )$ W | none |
 
 The insertions and the removals of `ArrayQueue`, `MinQueue` and `MinDeque`
 give the strong guarantee when a copy, a comparison or an allocation throws
@@ -356,7 +360,8 @@ operations are those of the list at its head and before its sentinel
 and remove at the two ends of the sequence of its items, i.e.,
 `insertHead( v )` makes $v$ its first item and `insertTail( v )` its last one,
 while `removeHead()` and `removeTail()` remove and return the first and the
-last item; each takes $O( 1 )$ time, and the space is $\Theta( n )$ cells.*
+last item; each takes $O( 1 )$ time, and the space is $\Theta( n )$ cells
+besides those kept free by the pool of the list.*
 
 *Proof.* With $p = \mathrm{head}()$, i.e., $\mathit{pos}_0$, the insertion
 of (1.4) puts $v$ at the index 0, and with $p = \mathrm{next}(
@@ -789,8 +794,9 @@ class UniqueQueue
 
 The `RandomQueue` of [Morin 2013, exercise
 2.2](Z-bibliography.md#ref-morin-cpp) is a bag: `push( x )` puts an item in,
-and `pop()` takes out one chosen uniformly at random among those inside, both
-in $O( 1 )$ amortized time. We keep its items in the first $n$ places of a
+and `pop()` takes out one chosen uniformly at random among those inside, the
+first in $O( 1 )$ amortized time and the second in $O( 1 )$ expected time
+(cf. [Lemma 4.10](04-queue.md#lem-4-10)). We keep its items in the first $n$ places of a
 `std::vector`, which grows by a constant factor (cf. [Lemma
 3.3](03-stack.md#lem-3-3)), in no order. To remove one, `pop()` draws a place
 $j$ uniformly in $\{ 0 , \ldots , n - 1 \}$, exchanges its item with the last
@@ -1446,7 +1452,8 @@ pieces. Unlike `boost::circular_buffer`, its vector grows when full; unlike
 `boost::container::devector`, the places freed at one end serve the
 insertions at the other, and a queue used as a FIFO never moves its items.
 Its price is the space of the largest size, at most $2 N + 8$ places for $N$
-items ([Lemma 4.5](04-queue.md#lem-4-5)), until `shrink_to_fit()`. We leave
+items ([Lemma 4.5](04-queue.md#lem-4-5)), when `reserve()` asks for no
+more, until `shrink_to_fit()`. We leave
 the running times against these libraries to the campaign of [Appendix
 B](B-benchmarks.md#app-B), and we give no number here.
 

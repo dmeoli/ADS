@@ -52,12 +52,12 @@
  * \f$ \sum_i ( 1 + i \cdot 2 / i ) = O( n ) \f$ expected time on any
  * input chosen without knowing the seed (the seed of the process,
  * `ADS_SEED` or random, fixes the order of every run, so that a run is
- * reproduced by giving its seed again). The time is thus that of the
- * sort plus \f$ O( n ) \f$ when a sweep succeeds, and \f$ O( n ) \f$
- * expected always beyond the sorts: with the
- * radix sort, below the \f$ \Omega( n \log n ) \f$ of the algebraic
- * decision trees, which the radix sort and the grid escape by reading bytes
- * and by the floor function.
+ * reproduced by giving its seed again), as far as the hash of the cells
+ * behaves as a random function. The time is thus that of the sort plus
+ * \f$ O( n ) \f$ when a sweep succeeds, and \f$ O( n ) \f$ expected
+ * always beyond the sorts: with the radix sort, below the
+ * \f$ \Omega( n \log n ) \f$ of the algebraic decision trees, which the radix
+ * sort and the grid escape by reading bytes and by the floor function.
  *
  * The contracts [see `Contract.h`]: at least two points, coordinates of
  * absolute value at most \f$ 10^9 \f$, so that the square of a distance

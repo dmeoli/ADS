@@ -77,11 +77,11 @@ operands).
 
 | Representation | Space | Main operations |
 |---|---|---|
-| `Bits` of `BinaryInteger.h` | $\Theta( n )$ | sum $\Theta( n )$, product $\Theta( n^2 )$ or $\Theta( n^{\log_2 3} )$ |
+| `Bits` of `BinaryInteger.h` | $\Theta( n )$ | sum $\Theta( n )$, product $\Theta( n^2 )$ or $\Theta( n^{\log_2 3} )$, $n$ the longer length |
 | `BigInteger` | $\Theta( n )$ words | sum $\Theta( n )$, product from $\Theta( n^2 )$ to $O( n \log n )$, quotient, conversion and gcd $O( n^2 )$ |
 | `Rational` | two `BigInteger` in lowest terms | a few products and gcds of the terms |
 | `Matrix`, `DenseMatrix` | $\Theta( m n )$ | product $\Theta( n^3 )$, or $O( n^{\log_2 7} )$ by Strassen |
-| `SparseMatrix` | $\Theta( m + n + \mathit{nnz} )$ | entry $O( \text{its row} )$, insertion and deletion $O( \text{its row and column} )$ |
+| `SparseMatrix` | $\Theta( m + n + \mathit{nnz} )$, $\mathit{nnz}$ the most it has held | entry $O( \text{its row} )$, insertion and deletion $O( \text{its row and column} )$ |
 | `CsrMatrix`, `SellMatrix` | $\Theta( m + \mathit{nnz} )$, plus the padding of SELL | product by a vector $\Theta( m + \mathit{nnz} )$, transpose $\Theta( m + n + \mathit{nnz} )$ |
 | `DynamicCsr` | $\Theta( m + \mathit{nnz} )$ | append of a row linear in its entries, removal of rows in one pass |
 
@@ -157,7 +157,11 @@ recursion tree has $3^k$ calls of size $n / 2^k$, whose total work $( 3 / 2 )^k
 n$ grows geometrically with $k$; thus the $3^{\log_2 n} = n^{\log_2 3}$ leaves
 dominate the sum. $\square$
 
-We obtain by the same argument the cost of any split of this kind: a product
+`multiplyFour()` and `multiplyKaratsuba()` pad the shorter operand with zeros
+to the length $n$ of the longer one, and thus cost $\Theta( n^2 )$ and
+$\Theta( n^{\log_2 3} )$ also when the other operand is short, where
+`multiplyNaive()` takes the product of the two lengths. We obtain by the same
+argument the cost of any split of this kind: a product
 cut in $k$ pieces and rebuilt from $r$ products of the pieces costs $\Theta(
 n^{\log_k r} )$ when $r > k$. Hence Toom-3, which rebuilds the product from
 five products of a third (the values of the polynomials at $0 , \pm 1 , 2 ,
@@ -278,8 +282,11 @@ i.e., (17.1). Its invariant is the normal form: no leading zero digit, and 0
 not negative. Each integer then has one representation, and two magnitudes
 compare by their lengths first and by their digits from the most significant
 one next. We keep the digits in `detail::Limbs`, a vector of words whose first
-two places are in the object. A number of one or two digits, and the result of
-an operation that fits there, are made with no allocation, while a longer one
+two places are in the object. A number of one or two digits is made with no
+allocation, and so is the result of an operation whose working buffer fits
+there (the buffer is sized for the worst case before the result is trimmed,
+$a + 1$ digits for a sum on $a$ digits and $a + b$ for a product, and thus a
+sum or a product of two digits may take one allocation), while a longer one
 takes a block of the heap whose capacity at least doubles when it grows
 ([Figure 17.2](17-numeric.md#fig-17-2)). In many uses the small numbers are
 perhaps the majority (e.g., the counters, the terms of a small fraction, the
@@ -1236,8 +1243,9 @@ of its column, sorted by row, and each list has a head node
 vector (the heads of the $m$ rows first, then those of the $n$ columns,
 then the entries), linked by indices, `right` along the row and `down`
 along the column; the nodes of the entries removed go to a free list, from
-which the new entries are taken. In space $\Theta( m + n + \mathit{nnz}
-)$, an entry is found by walking its row, in time linear
+which the new entries are taken (the vector never shrinks, and $\mathit{nnz}$
+is thus the largest number of nonzeros that the matrix has held). In space
+$\Theta( m + n + \mathit{nnz} )$, an entry is found by walking its row, in time linear
 in the nonzeros before it. In [Algorithm 17.17](17-numeric.md#alg-17-17),
 `set()` writes a value in place, or unlinks from its row and its column
 the node of an entry that becomes 0, or links a new node into both (after
@@ -1339,8 +1347,11 @@ $\mathit{col}$, the rows one after the other. A vector $\mathit{row}$ of
 $m + 1$ offsets holds the place where each row begins, the last one being
 $\mathit{nnz}$ ([Saad 2003, §3.4](Z-bibliography.md#ref-saad2003); [Figure
 17.5](17-numeric.md#fig-17-5)). With doubles, columns of 32 bits and offsets
-of 64, the matrix takes $12 \, \mathit{nnz} + 8 ( m + 1 )$ bytes, read in
-order by a product with a vector; by contrast, the nodes of the orthogonal
+of 64, the matrix takes $12 \, \mathit{nnz} + 8 ( m + 1 )$ bytes (the
+sizes of its vectors: built from $z$ triplets they keep the capacity of $z
+\ge \mathit{nnz}$ entries when some are summed, and built from a
+`SparseMatrix` up to twice $\mathit{nnz}$), read in order by a product with
+a vector; by contrast, the nodes of the orthogonal
 lists are scattered, and more than three times as large (40 bytes each). We
 build the matrix either from a `SparseMatrix` or from triplets $( i , j , v )$
 in any order (each a `Triplet`, the tuple of two `std::size_t` and a
@@ -1508,9 +1519,12 @@ on the chunks from $\mathit{first}$ to $\mathit{last} - 1$.
 
 --8<-- "generated/SellMatrix-multiply.pseudo.md"
 
-Building the format costs $O( \mathit{nnz} + m \log \sigma )$ time: the
-stable sort of each window (the rows of equal length keep their order),
-the widths of the chunks, and the placement of the nonzeros. In memory,
+Building the format costs $O( \mathit{nnz} + \mathit{pad} + m \log \sigma
+)$ time, i.e., $O( \mathit{nnz} + m \log \sigma )$ for a constant $C$, since
+$\mathit{pad} \le ( C - 1 ) \, \mathit{nnz}$: the stable sort of each window
+(the rows of equal length keep their order, and the sort takes $O( \sigma
+\log^2 \sigma )$ when it gets no buffer), the widths of the chunks, and the
+placement of the nonzeros and of the padding. In memory,
 the matrix takes $12 ( \mathit{nnz} + \mathit{pad} ) + 8 m / C + 4 m$
 bytes, for the values and the columns, the offset of each chunk, and the
 permutation of the rows. Its product makes $2 ( \mathit{nnz} +
@@ -2719,11 +2733,15 @@ most $\min\{ n , \lceil N / B \rceil \}$ transfers of blocks of $B$ items.
 
 **$N$ known.** By swaps, `sampleBySwaps()` makes the first $n$ steps of
 the shuffle of [Lemma 17.23](17-numeric.md#lem-17-23) on an array of the
-$N$ positions: $n$ random numbers, but $\Theta( N )$ space. Alternatively,
+$N$ positions: $n$ random numbers, but $\Theta( N )$ space (and $O( N + n \log
+n )$ time with the sort of the $n$ positions returned). Alternatively,
 `sampleByDictionary()` keeps the positions drawn in a hash table, and
 draws again those already there. With $n \le N / 2$, a draw repeats with
-probability below $1 / 2$, hence $O( n )$ expected time and space; for $n
-> N / 2$, the $N - n$ positions left out are drawn instead. Finally,
+probability below $1 / 2$, hence $O( n )$ expected draws and space, and $O( n
+\log n )$ time with the final sort of the positions, which come out of the
+table in no order; for $n > N / 2$, the $N - n$ positions left out are drawn
+instead, and a scan of the $N$ positions, $O( N ) = O( n )$, gives the others
+in order. Finally,
 `sampleBySorting()` draws at each round as many positions $k$ as are
 still missing (the $N - n$ left out when $n > N / 2$, as above) and
 sorts them by a

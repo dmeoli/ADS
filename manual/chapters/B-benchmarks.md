@@ -711,18 +711,20 @@ comparison thus enters the summary of the campaign as well
 The program `hashattack` is the experiment of exercise 5.11 of Morin's book:
 $n$ integer keys chosen so that a hash table puts most of them in one place,
 against $n$ random keys. It searches them in `std::unordered_map`, whose hash
-of an integer is the integer itself taken modulo a prime number $P$ of buckets;
-hence the multiples of $P$ collide after `reserve( n )`. Then it searches them
-in `ChainedHashTable` and `OpenHashTable` with `std::hash` on $2^d$ places,
-where the multiples of $2^{20}$ collide while $2^d \le 2^{20}$. Finally, it
-searches them in the same two tables with the multiplicative and the tabulation
-hashing of [Morin 2013, §5.1.1 and §5.2.3](Z-bibliography.md#ref-morin-cpp).
-This attack makes each search in the first two kinds of tables cost $\Theta( n
-)$, and therefore the cells of the case `find-attack` should grow linearly with
-$n$ (at the sizes 1000, 4000 and 16000 by default). In the randomized tables,
-instead, a search should stay at $O( 1 )$ expected, as in the case
-`find-random`. We expect the campaign to confirm the shape of this growth,
-which the chapter of the dictionaries reports.
+of an integer is the integer itself (in libstdc++ and libc++, not in the
+library of MSVC, which hashes it by FNV-1a) taken modulo a prime number $P$ of
+buckets; hence the multiples of $P$ collide after `reserve( n )`. Then it
+searches them in `ChainedHashTable` and `OpenHashTable` with `std::hash` on
+$2^d$ places, where the multiples of $2^{20}$ collide while $2^d \le 2^{20}$
+(as at the default sizes). Finally, it searches them in the same two tables
+with the multiplicative and the tabulation hashing of [Morin 2013, §5.1.1 and
+§5.2.3](Z-bibliography.md#ref-morin-cpp). With these two libraries, this attack
+makes each search in the first two kinds of tables cost $\Theta( n )$, and
+therefore the cells of the case `find-attack` should grow linearly with $n$ (at
+the sizes 1000, 4000 and 16000 by default). In the randomized tables, instead,
+a search should stay at $O( 1 )$ expected, as in the case `find-random`. We
+expect the campaign to confirm the shape of this growth, which the chapter of
+the dictionaries reports.
 
 ## B.7 Where the numbers go {#sec-B-7}
 

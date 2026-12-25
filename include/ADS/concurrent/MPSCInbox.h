@@ -57,8 +57,9 @@
  * inbox; the indices are at most \f$ 2^{16} \f$ threads alive at once.
  * A lane and its first block are made at the first push of an index into
  * the inbox, never before, and `lanes()` counts them; the inbox itself
- * holds only the directory of 256 chunks, each of 256 places made at the
- * first push of an index in its range.
+ * holds only the directory of 256 chunks (\f$ 2^{11} \f$ bytes), each of
+ * 256 places (\f$ 2^{11} \f$ bytes more) made at the first push of an
+ * index in its range.
  * The queues on a shared fetch-and-add of Morrison and Afek and of Yang and
  * Mellor-Crummey are the alternative for many producers and many
  * consumers, where a lane per producer does not serve the consumers; with

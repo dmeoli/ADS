@@ -40,7 +40,8 @@
  *   search with no branch [see `branchlessLowerBound()` in
  *   `StaticSearch.h`], \f$ 2 \lceil \log_2 ( g + 1 ) \rceil + 1 \f$
  *   comparisons, \f$ O( m \log( n / m ) ) \f$ for all [see
- *   `intersectDoubling()` in `SortedIntersection.h`].
+ *   `intersectDoubling()` in `SortedIntersection.h`], while the window
+ *   takes \f$ O( m + n / 1024 ) \f$ steps for all.
  *
  * Compared with the literature: the blocks compared all against all are
  * the method of Schlegel, Willhalm and Lehner on SSE (with the instruction

@@ -52,13 +52,13 @@ m[ "apple" ] = 5;
 m.erase( "pear" );
 ```
 
-A key is still found by the binary search of a flat map, but each access to
-a key goes through the index of its tier. A lookup may therefore
-be somewhat slower than on a `std::vector` (we have not measured it),
-whereas an insertion or an erasure moves $O( \sqrt{n} )$ keys instead of
-$O( n )$. Of course, the alias exists only where the standard library has
-`<flat_map>` (e.g., GCC 15), and the test is compiled as C++23 where the
-compiler takes it.
+A key is still found by the binary search of a flat map, but each access to a
+key goes through the index of its tier. A lookup may therefore be somewhat
+slower than on a `std::vector` (we have not measured it), whereas an insertion
+or an erasure moves $O( \sqrt{n} )$ keys amortized (the rebuilds of the tiers
+when $n$ changes by a factor of 4 included) instead of $O( n )$. Of course, the
+alias exists only where the standard library has `<flat_map>` (e.g., GCC 15),
+and the test is compiled as C++23 where the compiler takes it.
 
 The costs above rest on two facts: the members by iterator of the
 sequences make one operation by rank each, and the single insertions of
@@ -74,8 +74,9 @@ range forms on $k$ items make $k$ such calls at consecutive ranks (at the
 rank of `first`, for the erasure). In a `TieredFlatMap` of $n$ keys, an
 insertion of a new key, or an erasure, takes therefore $O( \log n )$
 comparisons and moves $O( 1 + \min\{ i , \sqrt{n} , n - i \} )$ keys and
-as many values, plus $O( 1 )$ amortized for the blocks, where $i$ is the
-rank of the key.*
+as many values, plus $O( 1 )$ amortized for the blocks and for the
+rebuilds when the size of the blocks changes, where $i$ is the rank of the
+key.*
 
 *Proof.* Each member computes the rank as the difference of $p$ and
 `cbegin()`, in $O( 1 )$ time since the iterators are random-access, and
@@ -86,7 +87,7 @@ erasure); the iterator returned is `begin()` plus that rank. A
 in the same way, and its iterators are random-access in $O( 1 )$ time;
 hence the binary search of the keys makes $O( \log n )$ comparisons, and
 the one insertion (or erasure) by rank on each of the two `TieredVector`s
-moves the items of (2.7) by [Lemma 2.14](02-sequence.md#lem-2-14).
+moves the items of (2.7) by [Lemma 2.15](02-sequence.md#lem-2-15).
 $\square$
 
 The lemma holds for the containers of the standard library that follow the
@@ -1054,7 +1055,8 @@ t.release( &t );
 A `BitVector` becomes a column of booleans with no copy, since Arrow numbers
 the bit $i$ as the bit $i \bmod 8$ of the byte $\lfloor i / 8 \rfloor$, which
 is the layout of its words on a little-endian processor. A `PackedArray` of
-8, 16 or 32 bits becomes a column of unsigned integers of that width, and a
+8, 16 or 32 bits becomes a column of unsigned integers of that width (and
+one of 1 bit a column of booleans, as a `BitVector`), and a
 contiguous sequence of numbers (a `std::vector`, a `std::array`, a
 `std::span`) a column of their type. We copy the values only where
 the layouts differ: for a `PackedArray` of 2 or 4 bits (decoded into
@@ -1070,25 +1072,27 @@ exports, and imports into ADS those that nanoarrow builds.
 <span id="lem-C-4"></span>**Lemma C.4 (the columns of Arrow).** *Let
 `exportArrow()` be called on a structure $x$ of $n$ items. (i) If $x$ is a
 `BitVector`, or a `PackedArray` of 1, 8, 16 or 32 bits, on a little-endian
-processor, or a contiguous range of numbers, the buffer of the values of
-the array is the memory of $x$ (of the object into which $x$ is moved, for
-the form that takes it by value), and no value is copied; otherwise the
-values are copied, in $O( n )$ time. (ii) The buffers stay valid until
-the consumer calls `release` of the array, which frees them once and sets
-`release` to null, and the same holds for the name and `release` of the
-schema. (iii) An `ArrowColumn` built on an array leaves the source
-released, without calling its callback, and calls the callback exactly
-once, when it is destroyed or assigned.*
+processor, or a contiguous range of numbers, the buffer of the values of the
+array is the memory of $x$ (of the object into which $x$ is moved, for the form
+that takes it by value), and no value is copied, unless that form is called on
+an lvalue, which is copied into its parameter in $O( n )$ time; otherwise the
+values are copied, in $O( n )$ time. (ii) The buffers stay valid until the
+consumer calls `release` of the array, which frees them once and sets `release`
+to null, and the same holds for the name and `release` of the schema. (iii) An
+`ArrowColumn` built on an array leaves the source released, without calling its
+callback, and calls the callback exactly once, when it is destroyed or
+assigned.*
 
 *Proof.* (i) The branches of `exportArrow()` take the words, or
-`std::ranges::data()` of $x$, in exactly these cases, and otherwise fill the
-copy of the private data, by one pass over the items. (ii) The private data of
-the array holds $x$ by a `std::shared_ptr` and the copy, if any, and the
-callback of the array deletes it and clears `release`, as that of the schema
-does with its name; the consumer, as the specification prescribes, calls each
-callback once. (iii) The constructor moves the structure into the object and
-sets `release` of the source to null, the move constructor and the move
-assignment do the same with the object moved from, and `reset()` calls the
+`std::ranges::data()` of $x$ (the parameter, for the form by value, built by a
+move from an rvalue and by a copy from an lvalue), in exactly these cases, and
+otherwise fill the copy of the private data, by one pass over the items. (ii)
+The private data of the array holds $x$ by a `std::shared_ptr` and the copy, if
+any, and the callback of the array deletes it and clears `release`, as that of
+the schema does with its name; the consumer, as the specification prescribes,
+calls each callback once. (iii) The constructor moves the structure into the
+object and sets `release` of the source to null, the move constructor and the
+move assignment do the same with the object moved from, and `reset()` calls the
 callback only if `release` is not null, and then clears it. $\square$
 
 The structure exported must not change until the array is released, which
@@ -1283,24 +1287,31 @@ which `heapq` cannot do, and `DynamicGraph` is a `ListGraph` behind the
 read as tuples. We have left out what NumPy, SciPy and NetworkX already do
 as well (e.g., the sorts, the hash tables and the dense matrices).
 
-A graph or a matrix is built from arrays of NumPy by one copy of each, and
-its rows are sorted only where they are not. Its arrays are then exposed as
+A graph or a matrix is built from arrays of NumPy by one copy of each, and its
+rows are sorted only where they are not. Its arrays are then exposed as
 read-only views of NumPy over the memory of the structure, which each view
-keeps alive; in the interleaved layout, the heads and the weights are two
-views with a stride of 16 bytes over the array of the pairs. We remark that
-a graph cannot adopt an array of NumPy without the copy, since its arrays
-are vectors that hold their memory. When a structure is opened by
-`restore_mapped()`, i.e., by the `restoreMapped()` of [chapter
-23](23-external.md#ch-23), the views lie instead in the file; hence a
-structure that is stored once is opened by any later run in $O( 1 )$ time,
-with no copy and no parsing. Each static structure has `store()`,
+keeps alive; in the interleaved layout, the heads and the weights are two views
+with a stride of 16 bytes over the array of the pairs. We remark that a graph
+cannot adopt an array of NumPy without the copy, since its arrays are vectors
+that hold their memory. When a structure is opened by `restore_mapped()`, i.e.,
+by the `restoreMapped()` of [chapter 23](23-external.md#ch-23), the arrays that
+a structure keeps on the mappable allocators of ADS (e.g., the offsets, the
+heads and the weights of a `StaticGraph` with separate arrays, or the words of
+a `BitVector`) are views of the file instead, opened with no copy and no
+parsing, whereas the others are copied by blocks of 4 KB, in time linear in
+their size (e.g., the pairs of an interleaved graph, or the bits of a
+`BloomFilter`), and the invariants that a structure requires are checked on
+reading, by a pass over an array for some of them (e.g., the buckets of a
+`PerfectHashTable`); hence a structure that is stored once is opened by any
+later run in $O( 1 )$ time only when all its large arrays are of the first kind
+and its checks are of constant cost. Each static structure has `store()`,
 `restore()`, `restore_mapped()`, `to_bytes()` and `from_bytes()`, and pickle
-writes the same format. A `RoaringBitmap` is written in the portable format
-of [§C.19](C-libraries.md#sec-C-19) instead, which pyroaring reads by
-`BitMap.deserialize()` and writes by `BitMap.serialize()`. Each call that
-takes time releases the GIL, and the parallel ones run on a `ThreadPool`
-given to them or on a pool of the module. Furthermore, the preconditions of
-ADS are checked at the level 1 of the contracts (cf.
+writes the same format. A `RoaringBitmap` is written in the portable format of
+[§C.19](C-libraries.md#sec-C-19) instead, which pyroaring reads by
+`BitMap.deserialize()` and writes by `BitMap.serialize()`. Each call that takes
+time releases the GIL, and the parallel ones run on a `ThreadPool` given to
+them or on a pool of the module. Furthermore, the preconditions of ADS are
+checked at the level 1 of the contracts (cf.
 [§1.7.1](01-introduction.md#sec-1-7-1)), and thus a wrong argument raises
 `ContractViolation`, or a `ValueError` or an `IndexError` of the binding,
 before it can break a structure. In the example, a graph is built from its
@@ -1316,7 +1327,7 @@ heads = np.array([1, 2, 3, 3], dtype=np.int32)
 weights = np.array([1.0, 4.0, 2.0, 1.0])
 g = ads.static_graph(offsets, heads, weights, layout="interleaved")
 g.store(path)                                     # once
-h = ads.InterleavedStaticGraph.restore_mapped(path)  # O(1), no copy
+h = ads.InterleavedStaticGraph.restore_mapped(path)  # pairs copied, O(m)
 d, parent = ads.shortest_paths(h, 0)              # [0, 1, 4, 3]
 r = ads.RoaringBitmap(np.arange(0, 1 << 20, 3, dtype=np.uint32))
 data = r.serialize()                              # read by pyroaring

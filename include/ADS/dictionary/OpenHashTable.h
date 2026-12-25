@@ -367,9 +367,11 @@ class OpenHashTable
  [[nodiscard]] bool contains( const K & k ) const;
 
  /// the address of the key \f$ k \f$, nil if absent, in \f$ O( 1 ) \f$
- /// expected time: the `find( x )` of a USet of Morin, which makes
- /// `DictionarySet` a `USet` [see `SetInterfaces.h`]; valid until the next
- /// change of the table
+ /// expected time under uniform or tabulation hashing (\f$ \Theta( n ) \f$
+ /// for keys that a weak `H` sends to one run, e.g., the multiples of
+ /// \f$ m \f$ under `std::hash`): the `find( x )` of a USet of Morin,
+ /// which makes `DictionarySet` a `USet` [see `SetInterfaces.h`]; valid
+ /// until the next change of the table
  [[nodiscard]] const K * findKey( const K & k ) const;
 
  /// the number \f$ n \f$ of keys

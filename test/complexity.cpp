@@ -37,6 +37,7 @@
 #include "ADS/compression/LZBicriteria.h"
 #include "ADS/compression/RIndex.h"
 #include "ADS/dictionary/ChainedHashTable.h"
+#include "ADS/dictionary/CuckooHashing.h"
 #include "ADS/dictionary/KnuthHashing.h"
 #include "ADS/dictionary/MinimalPerfectHash.h"
 #include "ADS/dictionary/OpenHashTable.h"
@@ -54,8 +55,11 @@
 #include "ADS/search/InterpolationSearch.h"
 #include "ADS/search/RangeMinimum.h"
 #include "ADS/sequence/ArraySequence.h"
+#include "ADS/sequence/List.h"
+#include "ADS/sequence/ListSort.h"
 #include "ADS/sequence/OrderMaintenanceList.h"
 #include "ADS/sequence/RootishArrayStack.h"
+#include "ADS/sequence/SequenceAlgorithms.h"
 #include "ADS/sequence/SmallVector.h"
 #include "ADS/sort/Heapsort.h"
 #include "ADS/sort/InsertionSort.h"
@@ -376,9 +380,29 @@ ADS_TEST( "ch01" )
 // places of the buffer; the rootish
 // array stack in O( sqrt n ) blocks; the order-maintenance list, O( log n )
 // amortized labels written per insertion, all of them after the first
-// element (its worst place)
+// element (its worst place); the natural merge sort of a list, n - 1
+// comparisons on a sorted or reversed list (Lemma 2.21); lowerBound(), at
+// most n + 1 comparisons, n + 1 on the last item (Lemma 2.31)
 ADS_TEST( "ch02" )
 {
+ for( const std::size_t n : { std::size_t( 1 ) , std::size_t( 2 ) ,
+			      std::size_t( 1000 ) } )
+  for( const bool reversed : { false , true } ) {
+   List< Key > L;
+   for( std::size_t i = 0 ; i < n ; ++i )
+    L.push_back( Key{ reversed ? n - i : i } );
+   const auto c = comparisons( [ & ] { listSort( L ); } );
+   CHECK( c == n - 1 );
+   }
+ for( const std::size_t n : { std::size_t( 1 ) , std::size_t( 1000 ) } ) {
+  ArraySequence< Key > S;
+  for( std::size_t i = 0 ; i < n ; ++i )
+   S.push_back( Key{ i } );
+  CHECK( comparisons( [ & ] { ( void )lowerBound( S , Key{ n - 1 } ); } )
+	 == n + 1 );
+  CHECK( comparisons( [ & ] { ( void )lowerBound( S , Key{ n } ); } ) <=
+	 n + 1 );
+  }
  grows(
    "SmallVector growths" , { 1024 , 1 << 20 } ,
    []( std::size_t n ) {
@@ -469,9 +493,32 @@ ADS_TEST( "ch06" )
 
 // chapter 7: Brent's method below 2.5 probes per lookup in a full table
 // (Knuth), under a random hash; the minimal perfect hash of about 3 bits
-// per key and RecSplit of about 1.8 bits per key for l = 8 and b = 100
+// per key and RecSplit of about 1.8 bits per key for l = 8 and b = 100;
+// the cuckoo table after removals (section 7.7)
 ADS_TEST( "ch07" )
 {
+ // the cuckoo table after removals: at most max{ m_0 , 4 ( n + 1 ) /
+ // maxLoad } places, and the places moved by its halvings O( 1 ) amortized
+ // per removal
+ grows(
+   "CuckooHashTable places moved by the removals" , { 1024 , 16384 } ,
+   []( std::size_t n ) {
+    CuckooHashTable< std::uint64_t , int > T( 16 , 0.4 );
+    const auto K = words( n , unsigned( n ) + 5 );
+    for( const auto k : K )
+     T.insert( k , 0 );
+    std::size_t moved = 0 , m = T.capacity();
+    for( const auto k : K ) {
+     T.remove( k );
+     CHECK( double( T.capacity() ) <=
+	    std::max( 16.0 , 4.0 * double( T.size() + 1 ) / 0.4 ) );
+     if( T.capacity() != m )
+      moved += m;
+     m = T.capacity();
+     }
+    return( moved + n );
+    } ,
+   []( std::size_t n ) { return( double( n ) ); } );
  for( const std::size_t m : { std::size_t( 1021 ) , std::size_t( 65521 ) } ) {
   const auto K = words( m - 1 , unsigned( m ) );
   BrentHashTable< std::uint64_t , int > T( m );
@@ -641,8 +688,8 @@ ADS_TEST( "ch11" )
 
 // chapter 12: sampleSort in n log2 n + O( n ) expected comparisons on
 // distinct keys (Lemma 12.28); pdqSort in O( n log k ) on k distinct keys;
-// heapsort in at most 2 n log2 n; the insertion sort in about n^2 / 4 on a
-// random permutation
+// heapsort in at most 2 n log2 n; the insertion sort in about n^2 / 4
+// comparisons on a random permutation, and its moves (Lemma 12.6)
 ADS_TEST( "ch12" )
 {
  std::vector< double > extra;
@@ -678,6 +725,39 @@ ADS_TEST( "ch12" )
    double( comparisons( [ & ] { insertionSort( A , Less() ); } ) );
  std::cout << "COUNT insertionSort / n^2 " << c / double( n * n ) << std::endl;
  CHECK( std::abs( c / double( n * n ) - 0.25 ) < 0.02 );
+ // and in exactly I( A ) + 2 ( n - 1 ) moves (Lemma 12.6), I( A ) the
+ // inversions
+ struct Moved
+ {
+  std::uint64_t k = 0;
+  std::uint64_t * moves = nullptr;
+  Moved( std::uint64_t x , std::uint64_t * m ) : k( x ) , moves( m ) {}
+  Moved( Moved && o ) noexcept : k( o.k ) , moves( o.moves ) { ++*moves; }
+  Moved & operator=( Moved && o ) noexcept {
+   k = o.k;
+   moves = o.moves;
+   ++*moves;
+   return( *this );
+   }
+  Moved( const Moved & ) = default;
+  Moved & operator=( const Moved & ) = default;
+  bool operator<( const Moved & o ) const { return( k < o.k ); }
+  };
+ for( const unsigned s : { 1u , 2u } ) {
+  const std::size_t m = 1000;
+  const auto P = permutation( m , s );
+  std::uint64_t moves = 0 , inversions = 0;
+  std::vector< Moved > B;
+  B.reserve( m );
+  for( const auto p : P )
+   B.emplace_back( p , &moves );
+  for( std::size_t i = 0 ; i < m ; ++i )
+   for( std::size_t j = i + 1 ; j < m ; ++j )
+    inversions += P[ i ] > P[ j ];
+  moves = 0;
+  insertionSort( B );
+  CHECK( moves == inversions + 2 * ( m - 1 ) );
+  }
  }
 
 // chapter 13: longestChainSubsequence in Omega( n^2 ) comparisons, its

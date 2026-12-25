@@ -182,7 +182,8 @@ Nodes twoOpt( const std::vector< std::vector< T > > & D , Nodes pi ,
 
 /// the size of \f$ I_k( \pi ) \f$ on \f$ n \ge 3 \f$ nodes: the circuits that
 /// share exactly \f$ n - k \f$ edges with \f$ \pi \f$, by enumeration of all
-/// the circuits, \f$ O( n! ) \f$
+/// the circuits, \f$ O( n! \log n ) \f$ (\f$ ( n - 1 )! \f$ permutations, the
+/// \f$ n \f$ edges of each looked up in a set)
 ///
 /// In pseudocode (exercise 19.15), each circuit met twice, once per
 /// direction:
@@ -244,7 +245,9 @@ inline std::vector< int > partitionLocalSearch( const std::vector< long > & A ,
 /// nodes by the number \f$ h \f$ of their edges to \f$ V_k \f$,
 /// `bucket( k , h )`, its size `dim( k , h )`, and the least and largest
 /// bucket not empty; a node leaves a bucket in \f$ O( 1 ) \f$ by its place
-/// in it
+/// in it, but the bounds move by a scan when its bucket empties, which costs
+/// \f$ O( 1 ) \f$ amortized in `minMaxGreedy()` (all the nodes inserted
+/// first, the counts only growing) and \f$ O( n ) \f$ in the worst case
 class Buckets
 {
 

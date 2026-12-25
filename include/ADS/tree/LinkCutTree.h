@@ -34,7 +34,8 @@
  * the edges are kept by a node in the middle of each edge, as the dynamic
  * minimum spanning forest of `SpanningForestObserver` does [see
  * `Reoptimization.h`]. The nodes are kept in vectors indexed by their
- * numbers, with no allocation per operation.
+ * numbers, and an operation allocates only when a vector grows beyond its
+ * largest size so far (the nodes, or a path longer than every earlier one).
  *
  * The forest tells its changes through the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, with which every operation

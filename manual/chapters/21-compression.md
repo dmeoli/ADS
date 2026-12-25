@@ -99,8 +99,10 @@ increase the entropy, and $n H_k$ is the measure of the compressors of
 order $k$. In `Entropy.h`, three functions `entropy()` compute (21.1)
 on a map of frequencies and on a string, and (21.2) on a string
 ([Algorithm 21.1](21-compression.md#alg-21-1)). They take $O( n \log n )$
-time, with the counts in ordered maps, and their contract checks that
-$H_k \le H_0$ on the result, up to the rounding.
+time for $H_0$ and $O( k n \log n )$ for $H_k$, with the counts in ordered maps
+(whose keys, for $H_k$, are contexts of $k$ symbols, compared in up to $k$
+steps), and their contract checks that $H_k \le H_0$ on the result, up to the
+rounding.
 
 <span id="alg-21-1"></span>**Algorithm 21.1.** The empirical entropies of
 order 0 and of order $k$.
@@ -400,7 +402,7 @@ area on a text of $n$ symbols, and their costs.
 |---|---|---|---|
 | `CanonicalHuffman` | $n \bar\ell_H < n ( H_0 + 1 )$ | $O( \ell( c ) )$ to decode, a bit at a time | static, any alphabet, the lengths as preamble |
 | `huffmanCompress()` | as above, lengths at most 11 | up to 3 symbols per lookup to decode | static, bytes, four streams |
-| `arithmeticEncode()` | $\le 2 + n H_0$ (exact), about $10^{-4} n$ more on 32 bits | $O( \log \sigma )$ adaptive (a tree of Fenwick) | static or adaptive |
+| `arithmeticEncode()` | $\le 2 + n H_0$ (exact), about $10^{-4} n$ more on 32 bits | $O( \log \sigma )$, amortized when adaptive (a tree of Fenwick, built in $O( \sigma )$) | static or adaptive |
 | `ransCompress()`, `tansCompress()` | $n H_0$ plus a fraction of a percent | $O( 1 )$, a multiplication or a lookup | static, bytes |
 | `ppmEncode()` | approaches $n H_K$ plus the escapes | $O( K ( K + \sigma_K ) \log n )$ | contexts of up to $K$ symbols |
 
@@ -540,8 +542,10 @@ $l$ with $l_c$ occurrences of $c$, takes $P[ c ] = ( l_c + 1 ) / ( l + \sigma
 text whose statistics change. Furthermore, the cumulative counts are in a tree
 of [Fenwick 1994](Z-bibliography.md#ref-fenwick1994), where an increment, a
 prefix sum and the search of the symbol of a cumulative count take $O( \log
-\sigma )$ time; hence a symbol costs $O( \log \sigma )$ time, for alphabets of
-up to $2^{20}$ symbols. In practice the coders typically emit bytes instead of
+\sigma )$ time; hence a symbol costs $O( \log \sigma )$ amortized time, for
+alphabets of up to $2^{20}$ symbols (a halving rebuilds the tree in $O( \sigma
+)$, after at least $\sigma$ symbols, and the tree is built at the start in
+$O( \sigma )$). In practice the coders typically emit bytes instead of
 bits (the range coder of [Martin 1979](Z-bibliography.md#ref-martin1979)), or
 use the asymmetric numeral systems of the next section, which reach the same
 compression with a multiplication or a lookup per symbol. [Howard and Vitter
@@ -1447,8 +1451,9 @@ once.
 
 <span id="thm-21-3"></span>**Theorem 21.3.** *`lz77ParseLinear()` gives
 the phrases of LZ77 with no window, with the lengths of `lz77Parse()`, in
-$O( n )$ time and two arrays of $n$ integers of 32 bits besides the text
-and the suffix array.*
+$O( n )$ time and three arrays of up to $n$ integers of 32 bits besides the
+text and the suffix array (the third is the stack, which reaches $n$ places
+when the suffix array increases, e.g., on $a^{n-1} b$).*
 
 *Proof.* We first show that lines 3 to 6 of [Algorithm
 21.22](21-compression.md#alg-21-22) compute (21.18). After the scan of
@@ -1712,8 +1717,10 @@ result also allows one to compute a posteriori. In all, the parse costs $O( n
 )$ time for the suffix array and the LCP array, $O( n K )$ for the walk with
 $K$ candidates, and $O( n )$ for each of the shortest paths (two for the
 extremes, and at most the limit of the iterations for the cutting planes). Its
-memory is about four arrays of $n$ words while the graph is built, and the
-sources of the graph afterwards. The decoder moves a copy of distance at least
+memory is $O( n )$ words, with a peak of about 8 words (64 bytes) per
+character of the text while the graph is built (the parse returned included,
+on random texts of 4 symbols), and the sources of the graph afterwards. The
+decoder moves a copy of distance at least
 16 by blocks of 16 bytes, each of which ends at least 16 bytes before the place
 it is written to, and a copy of shorter distance one byte at a time, which is
 right on an overlap too (cf. (i) of [Lemma
@@ -2223,9 +2230,10 @@ sdsl-lite nor to the r-index of its authors.
 
 <span id="tab-21-8"></span>**Table 21.8.** The indexes of the area on a text
 of $n$ bytes, for a pattern of $p$ symbols with $\mathit{occ}$
-occurrences.
+occurrences; `locate( P )` sorts the places it returns, in $O( \mathit{occ}
+\log \mathit{occ} )$ time more.
 
-| Index | Space | `count( P )` | `locate( P )`, beyond the count |
+| Index | Space | `count( P )` | `locate( P )`, beyond the count and the sort |
 |---|---|---|---|
 | `FMIndex` | $8 n + 32 \sigma n / b$ bits, and the samples | $O( p b )$, a count each $b$ places and a scan | $O( \mathit{occ} \, \mu b )$ |
 | `HuffmanFMIndex` | $n ( H_0 + 1 ) ( 1 + o( 1 ) )$ bits, and the samples | $O( p ( H_0 + 1 ) )$ on average, a descent of the tree per step | $O( \mathit{occ} \, \mu ( H_0 + 1 ) )$ on average |
@@ -2471,8 +2479,11 @@ the symbol that tends to follow it, while one that it no longer uses leaves the
 table. `FSSTColumn` keeps the codes of all the strings one after the other,
 with the place where each one begins; it writes them into one buffer of $2$
 bytes per byte of the strings (the most that they take, by Lemma 21.25), so
-that its construction takes time linear in the bytes of the strings besides
-that of the table, and `assign()` rebuilds it in the room that it already has.
+that its construction takes time linear in the number of the strings and in
+their bytes besides that of the table (whose sample of 16 KB takes about
+$16384 / \bar b$ draws of a string at random, $\bar b$ the average bytes of a
+string cut at 512, and hence many draws when most strings are empty), and
+`assign()` rebuilds it in the room that it already has.
 Finally, `serialize()` writes the table as the number of its symbols, their
 lengths and their bytes.
 

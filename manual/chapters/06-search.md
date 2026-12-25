@@ -66,8 +66,8 @@ answer.
 | `lowerBound()`, `upperBound()` | $\lceil \log_2 ( n + 1 ) \rceil$, as (6.1) | Montresor 2025, exercise 12.13 |
 | `gallopSearch()`, `exponentialSearch()` | $2 \lceil \log_2 ( h + 1 ) \rceil + O( 1 )$, as (6.3) | Bentley and Yao 1976 |
 | `interpolationSearch()` | $O( \log \log n )$ expected on uniform keys, $O( n )$ in the worst case | Montresor 2025, §12.1; Perl et al. 1978 |
-| `fibonacciSearch()` | about $1.44 \log_2 n$ | Ferguson 1960; Knuth 1998 |
-| `uniformBinarySearch()` | $\lfloor \log_2 n \rfloor + 1$ at most | Knuth 1998 |
+| `fibonacciSearch()` | about $1.44 \log_2 n$ three-way probes, each of one or two comparisons | Ferguson 1960; Knuth 1998 |
+| `uniformBinarySearch()` | $\lfloor \log_2 n \rfloor + 1$ three-way probes at most, each of one or two comparisons | Knuth 1998 |
 | `branchlessLowerBound()` | $\lceil \log_2 n \rceil + 1$, none mispredicted | Khuong and Morin 2017 |
 | `SPlusTree::lowerBound()` | $H$ lines of (6.5) | Slotin 2022 |
 | `PGMIndex::lowerBound()` | (6.6) | Ferragina and Vinciguerra 2020 |
@@ -339,7 +339,8 @@ Algorithm 6.2.1F and [Ferguson 1960](Z-bibliography.md#ref-ferguson1960))
 splits a part of length $F_{k+1} - 1$ at its $F_{k-1}$-th item, into parts of
 lengths $F_{k-1} - 1$ on the left and $F_k - 1$ on the right. This is the
 mirror image of Algorithm F, which compares the $F_k$-th item, with the same
-lengths and at most about $\log_\phi n \approx 1.44 \log_2 n$ comparisons,
+lengths and at most about $\log_\phi n \approx 1.44 \log_2 n$ three-way
+probes (each of one or two comparisons, cf. [Lemma 6.7](06-search.md#lem-6-7)),
 $\phi$ the golden ratio. When $n$ is not a Fibonacci number, we move a probe
 past the end to the last item, as if items larger than all the others filled
 the vector up to the next Fibonacci number. Second, the uniform binary search
@@ -347,7 +348,7 @@ the vector up to the next Fibonacci number. Second, the uniform binary search
 the width $\delta_j = \lfloor ( n + 2^{j-1} ) / 2^j \rfloor$ of the step $j$,
 taken from a table computed at the start of the call. A step adds or subtracts
 the next width, and the search thus moves on a fixed tree of differences (with
-no endpoint to update), in at most $\lfloor \log_2 n \rfloor + 1$ comparisons;
+no endpoint to update), in at most $\lfloor \log_2 n \rfloor + 1$ probes;
 its places 0 and $n + 1$ stand for the keys $-\infty$ and $+\infty$ of the
 book, and are compared without reading the vector.
 
@@ -365,7 +366,9 @@ $v$ if $v$ occurs and $-1$ otherwise. The former makes at most $k - 1$
 probes, where $F_k$ is the least Fibonacci number not below $n$ ($F_1 =
 F_2 = 1$), i.e., fewer than $2 + \log_\phi n$; the second makes at most
 $\lfloor \log_2 n \rfloor + 1$ probes. A probe compares $v$ with one item,
-by a three-way comparison.*
+by a three-way comparison, i.e., by one or two evaluations of the order;
+hence the comparisons are at most twice the probes, and the counter `cmp`
+counts the probes.*
 
 *Proof.* In `fibonacciSearch()`, let $f = F_j$, $f_1 = F_{j-1}$ and $f_2 =
 F_{j-2}$; the places $\mathit{offset} + 1 , \ldots , \mathit{offset} + f$
@@ -1013,11 +1016,14 @@ pairs of a level and $c_i = b_0 B^i$ the capacity of $L_i$.
 --8<-- "generated/DynamicPGMIndex-lowerBound.pseudo.md"
 
 <span id="lem-6-13"></span>**Lemma 6.13.** *An insertion or a removal costs
-$O( B \log_B( n / b_0 ) )$ amortized time, $n$ the pairs inserted, and a
-lookup searches $O( \log_B( n / b_0 ) )$ levels; the filters of the levels
+$O( b_0 + B \log_B( n / b_0 ) )$ amortized time, $n$ the pairs inserted
+(the logarithm counted as 0 for $n \le b_0$), and a lookup searches the
+buffer and $O( 1 + \log_B( n / b_0 ) )$ levels; the filters of the levels
 add $O( 1 )$ amortized insertions into a filter per pair and level.*
 
-*Proof.* $L_t$ is chosen because the pairs of the buffer and of the levels
+*Proof.* The insertion into the sorted buffer shifts at most $b_0$ pairs
+and the list of its tombstones, in $O( b_0 )$ time. $L_t$ is chosen because
+the pairs of the buffer and of the levels
 before $L_{t-1}$ do not fit in the room left in $L_{t-1}$; with those of
 $L_{t-1}$, they are thus more than $c_{t-1} = c_t / B$ (more than $b_0$ for $t
 = 1$, since the buffer holds $b_0 + 1$ pairs with the new one). Merging and
@@ -1328,14 +1334,17 @@ the pivot comes from the sampling of [Floyd and Rivest
 $s = n^{2/3} / 2$ items around the place $k$ is selected recursively for
 the rank $k$, and the item that lands in the place $k$ then falls, with
 high probability, just on the side of $k$ that leaves the smaller part.
-The expected number of comparisons is
+The sample is taken from fixed places, with no random numbers; hence the
+expectation below is over a random order of the input (the bound of [Kiwiel
+2005](Z-bibliography.md#ref-kiwiel2005), whose sample is random), not over
+the choices of the algorithm on a given input, which the worst case of
+$O( n )$ covers instead. The expected number of comparisons is
 
 $$
 n + \min( k , n - k ) + O( n^{2/3} ( \ln n )^{1/3} ) \tag{6.12}
 $$
 
-([Kiwiel 2005](Z-bibliography.md#ref-kiwiel2005)), which is optimal up to
-the last term, against the
+which is optimal up to the last term, against the
 $2 n + 2 k \ln( n / k ) + 2 ( n - k ) \ln( n / ( n - k ) ) + o( n )$ of a
 pivot at random (up to $2 ( 1 + \ln 2 ) n \approx 3.39 n$ for the median).
 Below 600 items the pivot is the median of three, and a range of at most
@@ -1466,7 +1475,7 @@ rank $k$ in `ADS/search`.
 |---|---|---|
 | `selection()` | at random, or the first item | $O( n )$ expected by (6.10), $\Theta( n^2 )$ in the worst case |
 | `medianOfMedians()` | the median of the medians of the groups of 5 | $O( n )$ in the worst case, by (6.11) |
-| `nthElement()` | the sample of Floyd and Rivest, the median of three on short parts | (6.12) expected, $O( n )$ in the worst case |
+| `nthElement()` | the sample of Floyd and Rivest, the median of three on short parts | (6.12) expected on a random order, $O( n )$ in the worst case |
 
 In `ADS/search/Selection.h`, the functions are declared as
 
@@ -1705,8 +1714,10 @@ minima of the blocks, as in `SparseTable`.
 All the masks are built by the stacks in $O( n )$ time or, on the integers and
 the floating types under `std::less`, by one comparison of vectors of the block
 per item (`greaterBits()`), by the update of [Lemma
-6.25](06-search.md#lem-6-25), with no branch. On fewer than $2^{32}$ items, the
-space is
+6.25](06-search.md#lem-6-25), with no branch, while the table of the blocks
+takes $O( ( n / 64 ) \log n )$ time, which is below $n$ steps only since
+fewer than $2^{32}$ items are allowed (its rows are then at most 27). On
+fewer than $2^{32}$ items, the space is
 
 $$
 n ( 8 + p ) + \Big\lceil \frac{n}{64} \Big\rceil \Big( \Big\lfloor \log_2
@@ -1730,7 +1741,7 @@ minima in `ADS/search`.
 | `SparseTable` | $O( n \log n )$ time and space | $O( 1 )$ | Bender and Farach-Colton 2000 |
 | `PlusMinusOneRangeMinimum` | $O( n )$ | $O( 1 )$, on steps of $\pm 1$ | Bender and Farach-Colton 2000 |
 | `RangeMinimum` | $O( n )$ | $O( 1 )$ | Bender and Farach-Colton 2000 |
-| `WordRangeMinimum` | $O( n )$, about 22 bytes per item of 32 bits | $O( 1 )$, five reads at most | Baumstark et al. 2017 |
+| `WordRangeMinimum` | $O( n + ( n / 64 ) \log n )$, i.e., $O( n )$ for $n < 2^{32}$, about 22 bytes per item of 32 bits | $O( 1 )$, five reads at most | Baumstark et al. 2017 |
 
 In `ADS/search/RangeMinimum.h`, the function is declared as
 
@@ -1952,8 +1963,10 @@ spread by a climb takes $\Omega( 2^h C / H )$ updates before a child of it
 is out of its threshold again. This charges $O( H )$ moves of units per
 level to each update, i.e., an update costs $O( \log^2 n )$ amortized moves
 of units (or $O( \log^2 n / B )$ transfers of lines of $B$ units) besides its
-search, and a building is paid for by the $\Omega( n )$ updates since the
-previous one.
+search. A building, of $O( n )$ moves, is paid for by the $\Omega( n / H )$
+updates since the previous one (the root may be left by a building just above
+its threshold $\rho_H = 1 / 4$, which the removals then cross after only so
+many updates), i.e., by $O( H )$ moves per update, within the same bound.
 
 *The search.* By Lemma 6.28, a search of the key $x$ finds the last leaf whose
 head is at most $x$ (the first leaf if none), and then reads that leaf only.
@@ -2045,7 +2058,11 @@ span of $O( \log k \log n )$. Ours cuts the batch into at most 256 blocks of
 at least 64 keys, and moves the border of each block back to the first key
 of the leaf of its first key (line 6), so that each block owns the leaves of
 its keys; the blocks are then merged in parallel, for the same work and a
-span of $O( ( k / p ) \log n )$ on $p$ blocks, with fewer and larger tasks.
+span of $O( ( k / p ) \log n )$ on $p$ blocks when the keys of the batch are
+spread over the leaves, with fewer and larger tasks. When they fall in a few
+leaves, instead, the borders move back to the same key, the blocks before the
+last one are left empty, and the span grows up to $\Theta( k )$ (e.g., when
+all the batch goes into one leaf).
 The counting climbs one level at a time from the leaves touched, and keeps
 the units of the nodes of the level just counted. A node is counted from
 its children when they were counted, else from the counts of the units of

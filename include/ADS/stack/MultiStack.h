@@ -220,7 +220,8 @@ class MultiStack
   }
 
  private:
- /// each cell in one stack or free, the sizes right, \f$ O( n ) \f$
+ /// each cell in one stack or free, the sizes right, in
+ /// \f$ O( | C | + k ) \f$, \f$ | C | \f$ the most items held so far
  [[nodiscard]] bool partitioned( void ) const;
 
  std::vector< Cell > f_C;    ///< the cells of all the stacks

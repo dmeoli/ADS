@@ -146,12 +146,12 @@ equal items cannot be told apart, as integers or strings).
 |---|---|---|---|---|
 | `selectionSort()` | $\Theta( n^2 )$ | $\Theta( n^2 )$ | $O( 1 )$ | no |
 | `insertionSort()` | $\Theta( n^2 )$ | $\Theta( n + I( A ) )$ | $O( 1 )$ | yes |
-| `shellSort()` | $O( n^{3/2} )$ (the gaps of the book) | depends on the gaps | $O( 1 )$ | no |
+| `shellSort()` | $O( n^{3/2} )$ (the gaps of the book) | depends on the gaps | $O( 1 )$, besides the gaps ($O( \log^2 n )$ words for `prattGaps()`, $O( \log n )$ for the others) | no |
 | `mergeSort()` | $n \lceil \log_2 n \rceil$ | $\Theta( n \log n )$ | $\Theta( n )$ | yes |
 | `powerSort()` | $n H + O( n )$ | $n H + O( n )$ | $O( n )$ | yes |
 | `quickSort()` | $n ( n - 1 ) / 2$ | $1.386 \, n \log_2 n$ | $O( n )$ stack | no |
 | `pdqSort()`, `vectorQuickSort()` | $O( n \log n )$ | $O( n \log n )$ | $O( \log n )$ stack | no |
-| `sampleSort()` | $O( n \log n )$ | $n \log_2 n + O( n )$ | $O( k b )$ items | no |
+| `sampleSort()` | $O( n \log n )$ | $n \log_2 n + O( n )$ | $O( k b )$ items, and $O( k )$ words per level of the recursion | no |
 | `learnedSort()` | $O( n \log n )$ | $O( n \log ( n / k ) )$ when the model fits | $\Theta( n )$ | no |
 | `heapsort()` | $2 n \log_2 n + O( n )$ | $\Theta( n \log n )$ | $O( 1 )$ | no |
 | `countingSort()` | $\Theta( n + k )$ | $\Theta( n + k )$ | $\Theta( k )$ | n.a. |
@@ -421,7 +421,8 @@ The cost of Insertion Sort, instead, depends on the input through its
 inversions.
 
 <span id="lem-12-6"></span>**Lemma 12.6.** *Insertion Sort makes exactly
-$I( A )$ moves and at most $I( A ) + n - 1$ comparisons; any sort that only
+$I( A )$ moves of an item to the right (besides the $2 ( n - 1 )$ moves of
+the item inserted into and out of a temporary) and at most $I( A ) + n - 1$ comparisons; any sort that only
 swaps adjacent items makes at least $I( A )$ swaps, and hence
 $n ( n - 1 ) / 4$ on average over the permutations of distinct items.*
 
@@ -455,8 +456,9 @@ insertion sorts ([Knuth 1998, §5.2.1](Z-bibliography.md#ref-knuth1998v3)).
 <span id="lem-12-7"></span>**Lemma 12.7.** *`binaryInsertionSort()` makes
 at most $\sum_{k=1}^{n} \lceil \log_2 k \rceil \le \log_2 n! + n$
 comparisons and $\Theta( n^2 )$ moves on average; `listInsertionSort()`
-makes at most $n ( n - 1 ) / 2$ comparisons and $n$ moves. Both are
-stable.*
+makes at most $n ( n - 1 ) / 2$ comparisons and $n$ moves on a
+`std::vector` ($2 n$ on any other store, which gets the items back from the
+new vector). Both are stable.*
 
 *Proof.* A binary search in a prefix of $i$ items halves an interval of
 $i + 1$ places, and hence it makes at most $\lceil \log_2 ( i + 1 ) \rceil$
@@ -465,7 +467,8 @@ $\lceil \log_2 k \rceil < \log_2 k + 1$. The insertion then moves the items
 of the prefix larger than $A[ i ]$, i.e., $I( A )$ in all, whose average is
 $n ( n - 1 ) / 4$ by [Lemma 12.6](12-sort.md#lem-12-6). The list insertion
 of the item $j$ walks at most the $n - 1 - j$ items already in the list, and
-the final pass moves each item once into a new vector. Since the binary search
+the final pass moves each item once into a new vector, which replaces a
+`std::vector` and is moved back into the places of any other store. Since the binary search
 stops after the items equal to $A[ i ]$, and the list insertion, from the
 right, puts the item $j$ before the equal items that follow it in the
 input; both keep thus the order of the equal items. $\square$
@@ -1664,7 +1667,8 @@ sample gives) is sorted by `pdqSort()`.
 
 <span id="lem-12-28"></span>**Lemma 12.28.** *`sampleSort()` makes $O( n
 \log n )$ comparisons in the worst case, with $O( k b )$ extra items for the
-buffers. On distinct keys, with the sample drawn at random, it makes $n
+buffers (and $O( k )$ words of counts and bounds of the buckets on the stack,
+per level of the recursion). On distinct keys, with the sample drawn at random, it makes $n
 \log_2 n + O( n )$ comparisons in expectation.*
 
 *Proof.* A level classifies each item of a part with $\log_2 k \le 8$
@@ -2208,8 +2212,8 @@ the states of a search in one array, and the operators that made them in
 another). A sort of the records as a vector would then first gather them and
 then scatter them back. Instead, `radixSortSoA( k , v... )` (since 0.2.0) sorts
 the unsigned keys $k$ and applies the same permutation to each array of $v$.
-The bytes in which some keys differ are found and counted in one sweep, as
-above. Each pass then scatters the keys and each array into separate buffers by
+The bytes in which some keys differ are found in a first sweep and counted
+in a second, as above. Each pass then scatters the keys and each array into separate buffers by
 the byte of the key; hence a pass moves the $n$ keys and $n$ items of each
 array, and never a record of all of them. Its parallel form, on an executor, is
 that of [§25.6](25-parallel.md#sec-25-6).
@@ -2733,7 +2737,8 @@ hold a $-0$, which `std::less` finds equal to $+0$: these go to
 $+0$ as one key from there. For the items copied as bytes it merges few
 runs, and it counts by their keys the vectors whose sample of 64 shows at
 most 16 distinct keys that all the items have (each item found among the
-keys by a binary search with no branch, through a buffer of $n / 2$ items).
+keys by a binary search with no branch, through a buffer of $n / 2$ items
+and $n$ bytes of key numbers).
 It sorts the others by a merge sort through a buffer of $n / 2$ items, as
 the spinsort of Boost does ([Tapia 2018](Z-bibliography.md#ref-tapia2018)):
 the halves are sorted with the other array as their room and merged back

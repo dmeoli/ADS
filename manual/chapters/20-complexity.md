@@ -181,7 +181,9 @@ and cut by at most $k$ edges. The certificate `cliqueCertificate()` (the
 `certificatoCricca()` of the book) checks in $O( \lvert S \rvert^2 )$ that the
 set $S$ has distinct nodes of the graph, at least $k$ of them, all adjacent
 (since 0.2.0; before, a place of $S$ out of the graph was read out of
-bounds, and $\{ 5 \}$ was a clique of one node on 2 nodes).
+bounds, and $\{ 5 \}$ was a clique of one node on 2 nodes), plus the $O( n
+)$ of its precondition that $G$ be square, which is evaluated unless
+`ADS_CONTRACTS` is 0.
 
 <span id="alg-20-2"></span>**Algorithm 20.2.** The certificate of CLIQUE,
 and the enumerations of CLIQUE, INDEPENDENT SET, VERTEX COVER, GRAPH
@@ -369,7 +371,8 @@ tiles of [Wang 1961](Z-bibliography.md#ref-wang1961)), and reduces it to the
 other problems, as [Karp 1972](Z-bibliography.md#ref-karp1972) did from
 SATISFIABILITY. Altogether, the functions of `Reductions.h`, and those of
 `Problems.h` that delegate to one another, realize the chain of [Table
-20.2](20-complexity.md#tab-20-2), each in the time needed to write its output.
+20.2](20-complexity.md#tab-20-2), each in the time needed to write its output
+(but `halfSum()`, which reads the $n$ numbers to write one, in $O( n )$).
 
 <span id="tab-20-2"></span>**Table 20.2.** The reductions realized in
 `ADS/complexity` ([Montresor 2025, §18.5 and
@@ -470,7 +473,7 @@ circuit to the paths.
 [Algorithm 20.8](20-complexity.md#alg-20-8), and the complement of the set
 with $k' = n - k$, satisfies (20.3) for the pair of problems of its row of
 [Table 20.2](20-complexity.md#tab-20-2), in time linear in the size of its
-output.*
+output (in $O( n )$ for `halfSum()`, which reads $n$ numbers and writes one).*
 
 *Proof.* A set $S$ is independent in $G$ if and only if any two of its
 nodes are joined in the complement graph, i.e., $S$ is a clique there.
@@ -504,7 +507,8 @@ the graph of `cycleToPath()` (or to the final pendant node, if $u = 0$),
 and from $v_{in}$ along the chain of $v$ to $v_{out}$. By induction the
 chains are crossed in the order of a directed Hamiltonian path from $n$
 to 0. Each function writes each entry of its output a constant number of
-times. $\square$
+times, and `halfSum()` adds the $n$ numbers (twice, when the postconditions
+are evaluated). $\square$
 
 The same tool proves lower bounds within P. Sorting reduces to the convex
 hull (`sortToHull()`, [Algorithm 20.9](20-complexity.md#alg-20-9)), which
@@ -856,7 +860,7 @@ used and the fewest possible.
 |---|---|---|---|
 | BIN PACKING | `firstFit()` | $N < 2 N^*$ | $O( n^2 )$ |
 | TRAVELING SALESMAN, triangular | `deltaTsp()` | $c( x' ) \le 2 \, \mathit{OPT}$ | $O( n^2 \log n )$ |
-| SUBSET SUM | `apSubsetSum()` | $e < 1 / ( h + 1 )$ | $O( h n^{h+1} )$ |
+| SUBSET SUM | `apSubsetSum()` | $e < 1 / ( h + 1 )$ | $O( h n^{h+1} + n \log n )$ |
 | VERTEX COVER | `vertexCoverApprox()` | $\lvert S \rvert \le 2 \, \mathit{OPT}$ | $O( n^2 )$ |
 | KNAPSACK | `knapsackApprox()` | $c( x' ) \ge ( 1 - \epsilon ) \mathit{OPT}$ | $O( n^3 / \epsilon )$ |
 
@@ -939,15 +943,15 @@ $$
 z > z^* \Bigl( 1 - \frac{1}{h + 1} \Bigr) ; \tag{20.8}
 $$
 
-*the time is $O( h n^{h+1} )$.*
+*the time is $O( h n^{h+1} + n \log n )$.*
 
 *Proof.* Let $S^*$ be optimal. If $\lvert S^* \rvert \le h$, the algorithm
 tries $S^*$ itself. Otherwise it tries the $h$ largest elements of $S^*$, and
 the greedy completion either takes all of $S^*$ or leaves out an element $a$ of
 $S^*$, not larger than those $h$, with $z + a > k \ge z^*$. Since $( h + 1 ) a
 \le z^*$, one has $z > z^* - a \ge z^* ( 1 - 1 / ( h + 1 ) )$. As for the time,
-the $O( n^h )$ sets of at most $h$ elements are each built in $O( h )$ and
-completed in $O( n )$. $\square$
+the elements are sorted in $O( n \log n )$, and the $O( n^h )$ sets of at most
+$h$ elements are each built in $O( h )$ and completed in $O( n )$. $\square$
 
 <span id="alg-20-17"></span>**Algorithm 20.17.** The approximation of
 SUBSET SUM, the cover by the ends of a matching, and the approximation
@@ -1224,9 +1228,12 @@ between the two sides, is `cutSize( G , side )`.
 
 ![Figure 20.3. The buckets of the side 0 of a `Buckets` before and after `inc(0,2)`: the node 2 leaves the bucket 1, where the last node 3 takes its place, and is appended to the bucket 2, and the largest bucket not empty becomes 2.](../figures/intractable-buckets.svg){#fig-20-3}
 
-<span id="lem-20-18"></span>**Lemma 20.18.** *`insert()`, `remove()` and
-`inc()` cost $O( 1 )$ amortized time, and `minMaxGreedy()` takes $O( n^2 )$
-time on the adjacency matrix, $O( n )$ choices of $O( n )$ time each.*
+<span id="lem-20-18"></span>**Lemma 20.18.** *In `minMaxGreedy()`, which
+inserts all the nodes first and then only increases their counts, `insert()`,
+`remove()` and `inc()` cost $O( 1 )$ amortized time (on other sequences of
+operations, each `remove()` or `inc()` that empties a bucket may scan $O( n )$
+buckets), and `minMaxGreedy()` takes $O( n^2 )$ time on the adjacency matrix,
+$O( n )$ choices of $O( n )$ time each.*
 
 *Proof.* A node leaves a bucket in $O( 1 )$ by its place, which the node moved
 into it inherits (line 5 of `remove()` in [Algorithm
@@ -1292,7 +1299,8 @@ $I_2$, the size of $I_k$, and the local search for PARTITION
 `kOptNeighbors()` (exercise 19.15; `kOptNeighbours()` is deprecated since
 0.2.0 in favour of it) counts $\lvert I_k( \pi ) \rvert$, the
 circuits that share $n - k$ edges with $\pi$, by enumerating all the
-circuits in $O( n! )$, which checks (20.11) for $k = 2$.
+circuits in $O( n! \log n )$ (each of the $( n - 1 )!$ permutations looks up
+its $n$ edges in a balanced tree), which checks (20.11) for $k = 2$.
 `partitionLocalSearch()` (exercise 19.16) does the same for PARTITION, with
 the moves of one element and the swaps of two, each changing the
 difference of the sums by twice the elements moved, the best move first,

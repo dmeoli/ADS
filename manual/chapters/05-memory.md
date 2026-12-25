@@ -62,20 +62,22 @@ class $c$), and $g = 8$ bytes is the step of the size classes of the
 pools.
 
 <span id="tab-5-1"></span>**Table 5.1.** The allocators of `ADS/memory`
-and the cost of their operations; $f$ is the number of free blocks, $m$
-the logarithm of the memory of the buddy system, $k$ the largest number of
-objects that a pool has held at once.
+and the cost of their operations; $f$ is the number of free blocks, $u$
+the number of blocks in use, $m$ the logarithm of the memory of the buddy
+system, $k$ the largest number of objects that a pool has held at once; the
+costs of `clear()` leave out the sanitizer of addresses, which adds one call
+per block.
 
 | Allocator | Blocks | Allocate | Free | Waste |
 |---------------------------|---------------|-------------|----------------|-------------------|
-| `BoundaryTagAllocator` | any size | $O( f )$ | $O( 1 )$, merging both neighbors | 2 words of tags, external fragmentation |
+| `BoundaryTagAllocator` | any size | $O( f + \log u )$ | $O( \log u )$, merging both neighbors in $O( 1 )$ | 2 words of tags, external fragmentation |
 | `BuddyAllocator` | powers of 2 | $O( m )$ splits | $O( m )$ merges | less than half of each block |
 | `Arena` | objects of one type | $O( 1 )$, a pointer bump | only all at once, by `clear()` in $O( 1 )$ for a trivial destructor | part of the last block |
 | `ArenaResource` | bytes of any type and alignment | $O( 1 )$, a pointer bump | only all at once, by `release()` | part of each block, and the padding of the alignments |
 | `ObjectPool` | objects of one type | $O( 1 )$, but for a new block | $O( 1 )$, and all at once by `clear()` in $O( 1 )$ | at most $2 k + n$ slots |
 | `SizeClassAllocator` | 41 classes up to 32768 bytes | $O( 1 )$ | $O( 1 )$, sized | below 20% of a block past 128 bytes |
 | `PoolResource` | classes of 8 bytes up to $M$ | $O( 1 )$ | $O( 1 )$ | below $\max( a , g )$ bytes a slot |
-| `ConcurrentPoolResource` | as above, any thread | $O( 1 )$ amortized | $O( 1 )$, a CAS per batch of remote frees | as above, and 31 slots per class and thread in transit |
+| `ConcurrentPoolResource` | as above, any thread | $O( 1 )$ amortized | $O( 1 )$ for the owner, lock-free with one successful CAS per batch of remote frees, besides the search of the heap of [Lemma 5.10](05-memory.md#lem-5-10) | as above, and 31 slots per class and thread in transit |
 | `HugePageAllocator` | any, aligned to 2 MB from 2 MB | that of the system | that of the system, or kept from 8 MB | address space below a huge page |
 | `CellHeap` | cells of two fields | $O( 1 )$, a collection when none is free | by the collector | none |
 
@@ -139,8 +141,8 @@ at $p$, read in its tags.
 `BoundaryTagAllocator` the blocks tile the memory $[ 0 , N )$, the free
 list holds exactly the free blocks, and no two free blocks are adjacent.
 Hence `free()` costs $O( 1 )$ time, and `allocate()` costs $O( f )$ time
-on a list of $f$ free blocks, besides $O( \log u )$ time for the ordered
-set of the $u$ blocks in use; `freeWords()` and `freeBlocks()` take
+on a list of $f$ free blocks, both besides $O( \log u )$ time for the
+ordered set of the $u$ blocks in use; `freeWords()` and `freeBlocks()` take
 $O( f )$ time.*
 
 *Proof.* Initially, the three properties hold for the single free block of the
@@ -163,7 +165,9 @@ The audit `tiled()` checks the three properties of [Lemma
 contracts are at their highest level. Besides, the class keeps the set of the
 blocks in use, for the precondition that `free()` receives an address given by
 `allocate()` and still in use; its $O( \log u )$ time is the price of the
-contract, since the method does not need it. Two queries, `freeWords()` and
+contract, since the method does not need it, and it is paid at every level
+of the contracts, the set being kept even when the precondition is not
+checked. Two queries, `freeWords()` and
 `freeBlocks()`, give the words in free blocks (tags included) and the number of
 the free blocks. Apart from the contracts, the code of `free()` follows
 [Algorithm 5.1](05-memory.md#alg-5-1) line by line.
@@ -398,7 +402,8 @@ epoch and keeps the blocks, so that the next objects take the same places in
 the same order. A search restarted many times needs this (e.g., an incremental
 search that gives up the repair of its solution and starts again from
 scratch). It drops its nodes in $O( 1 )$ time when they have a trivial
-destructor, instead of giving the blocks back to `A` and taking them again
+destructor (besides the marks of the sanitizer of addresses, see below),
+instead of giving the blocks back to `A` and taking them again
 (cf. [Lemma 5.6](05-memory.md#lem-5-6)). Nothing of an epoch survives the next
 one; a pointer to an object of an old epoch is *stale*, and its use violates
 the contract, since its place may already hold an object of the new epoch. In
@@ -582,7 +587,8 @@ objects alive, and `bytes()` the memory of the blocks, headers included,
 computed by a walk of the chain.
 
 As the arena, the pool has epochs: `clear()` drops all the objects and the
-free slots in $O( 1 )$ time, with no destructor called (as at the death of the
+free slots in $O( 1 )$ time (besides one mark per block under the sanitizer
+of addresses), with no destructor called (as at the death of the
 pool), and keeps the blocks. The next epoch takes the slots of the last block
 first and then those of the blocks before it, one block at a time, from the
 block $R$ that `clear()` sets to the block before the last one. Only when $R$
@@ -619,8 +625,9 @@ pool the bound of [Lemma 5.5](05-memory.md#lem-5-5) holds with $k$ the largest
 number of objects held at once in any epoch, and a slot never holds two
 objects alive. (iii) The call costs $O( 1 )$ time for the pool, and for the
 arena $O( 1 )$ when the destructor of `T` is trivial and $O( z )$ otherwise,
-$z$ the objects of the epoch, besides one call of the sanitizer per block when
-it is on. (iv) If each access of another thread to the objects happens before
+$z$ the objects of the epoch, in both cases besides one call of the sanitizer
+per block when it is on. (iv) If each access of another thread to the
+objects happens before
 the call, no write of the call or of the next epochs races with those
 accesses.*
 
@@ -1081,9 +1088,10 @@ frees by the other threads make one successful CAS per batch; (ii) each
 thread holds at most 31 slots per class that it has freed and that are
 not yet back to their owner; (iii) the stacks of the returns are free of
 the ABA problem; (iv) an allocation costs $O( 1 )$ amortized time. In
-(iv), we leave out the allocation of a segment and the search of the heap
-on the list, which a thread makes at its first call and after each call to
-another resource of the same $M$.*
+(i) and (iv), we leave out the search of the heap on the list (a walk of
+the heaps, with an atomic load of its head), which a thread makes, in a free
+as in an allocation, at its first call and after each call to another
+resource of the same $M$, and in (iv) also the allocation of a segment.*
 
 *Proof.* (i) and (ii): a batch is sent when it reaches 32 slots, and otherwise
 holds at most 31. (iii): a CAS of a sender replaces the top $t$ that it has
@@ -1494,7 +1502,7 @@ fits, the fifty-percent rule, the buddies) more than for serving a program; the
 `CellHeap` of [§5.10](05-memory.md#sec-5-10) is in the same position for the
 garbage collection. Among the others, the choice depends on how the objects
 die. If they die all together, an `Arena` costs no header and no work per free.
-If they die one at a time and are all of one type, an `ObjectPool` costs six
+If they die one at a time and are all of one type, an `ObjectPool` costs seven
 words, with no header in its slots. If they are of a few sizes and die one at a
 time in the thread that made them, `SizeClassAllocator` serves them, and
 `PoolResource` (through `PoolAllocator`) serves the containers of the standard

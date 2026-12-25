@@ -22,9 +22,10 @@
  * (the sign of \f$ \delta \f$ toward the median) is selected recursively
  * for the rank \f$ k \f$, so that the item that lands in the place \f$ k \f$
  * falls just on the side of \f$ k \f$ that leaves the smaller part to recur
- * on; the expected number of comparisons is
- * \f$ n + \min( k , n - k ) + O( n^{2/3} ( \ln n )^{1/3} ) \f$ (Kiwiel),
- * against the
+ * on; the expected number of comparisons, over a random order of the
+ * range (the sample is taken from fixed places, with no random numbers),
+ * is \f$ n + \min( k , n - k ) + O( n^{2/3} ( \ln n )^{1/3} ) \f$
+ * (Kiwiel), against the
  * \f$ 2 n + 2 k \ln( n / k ) + 2 ( n - k ) \ln( n / ( n - k ) ) + o( n ) \f$
  * of a pivot at random (up to \f$ 2 ( 1 + \ln 2 ) n \approx 3.39 n \f$ for
  * the median). Below 600 items the pivot is the median of three.

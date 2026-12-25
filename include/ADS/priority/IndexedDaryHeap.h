@@ -22,8 +22,11 @@
  * \f$ D = m / n \f$ (Johnson). With \f$ D = 4 \f$ a `pop()` reads the four
  * children of a node in half a line of cache when the keys are 32-bit
  * integers, the choice that Larkin, Sen and Tarjan found the fastest in
- * practice; the space is \f$ ( 4 + k ) s + 4 n \f$ bytes, \f$ k \f$ the size
- * of a key. It is a PRIORITYQUEUE of section 10.1 [see `PriorityQueue.h`],
+ * practice; the space is \f$ e s' + 4 n' \f$ bytes, \f$ e \f$ the size of
+ * an `Entry`, i.e., \f$ 4 + k \f$ rounded up to the alignment of a key of
+ * \f$ k \f$ bytes (16 for a `double`), and \f$ s' \ge s \f$,
+ * \f$ n' \ge n \f$ the capacities of the two vectors, which `reset()`
+ * keeps. It is a PRIORITYQUEUE of section 10.1 [see `PriorityQueue.h`],
  * the ids its items and their own handles, so that the algorithms of the
  * book that take a priority queue run on it [see `ShortestPaths.h`,
  * `MinimumSpanningTree.h`].
@@ -245,7 +248,8 @@ class IndexedDaryHeap
  /// \pre the id is in the heap
  [[nodiscard]] KeyRead key( int id ) const;
 
- /// inserts the id with the key \f$ k \f$, in \f$ O( \log_D s ) \f$ time
+ /// inserts the id with the key \f$ k \f$, in \f$ O( \log_D s ) \f$ time,
+ /// amortized over the growth of the vector
  ///
  /// In pseudocode (the heap of section 10.1.3 with \f$ D \f$ children and
  /// the places of the ids, beyond the book), \f$ \mathit{pos} \f$ the place
@@ -579,8 +583,9 @@ class IndexedDaryHeap
 /// `std::vector`, an `ObservableArray` [see `ObservableArray.h`]); the queue
 /// copies the key of an id when it reads it, and `update( id )` makes the id
 /// enter the queue with its present key, or move to it, in
-/// \f$ O( D \log_D s ) \f$ time, so that a search that writes the table
-/// calls `update()` on the ids it wrote, or attaches the queue to an
+/// \f$ O( D \log_D s ) \f$ time (plus \f$ O( 1 ) \f$ amortized per id by
+/// which it extends the range of the ids), so that a search that writes the
+/// table calls `update()` on the ids it wrote, or attaches the queue to an
 /// observable table, whose `Assigned` and `Inserted` call it, `Erased`
 /// takes the id out, `Cleared` empties the queue and `Rebuilt` reads the
 /// keys of all its ids again. `extract( theta , out )` takes every id of key

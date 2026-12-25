@@ -475,8 +475,10 @@ hence it lies below one child only of each node on its path; by [Lemma
 as an audit. $\square$
 
 Each removal and each reinsertion costs $O( 1 )$, and the work of a node
-of the tree is the number of links updated, the measure of Knuth that
-`updates()` returns. At each level the search branches on the primary item with
+of the tree is the number of links updated (the measure of Knuth that
+`updates()` returns, which counts the nodes hidden in the other items and
+leaves out the unlinking of the item covered), plus the scan of the
+primary items still active that chooses the item below. At each level the search branches on the primary item with
 the fewest options left (the "minimum remaining values" heuristic, MRV): an
 item with none ends the branch at once, and an item with one forces its
 option without branching, which usually keeps the tree small. Note that an

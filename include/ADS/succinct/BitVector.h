@@ -12,13 +12,15 @@
  * \f$ O( 1 ) \f$ amortized time, and reads a field of
  * \f$ \mathit{len} \f$ bits, `get()`, in \f$ O( 1 ) \f$ time; the space is
  * \f$ n + O( 512 ) \f$ bits for \f$ n \f$ bits, the vector of words
- * growing as `std::vector` does. The words are whole lines of the cache of
- * 64 bytes, with one word at least past the last bit, and they start on a
- * line (on a huge page from 2 MB on, which spares the misses of the TLB of
- * a random access); the bits past the size are 0 (the invariant). Hence
- * `count()` and the rank of a word [see `RankSelect.h`] need no mask at the
- * end, a field is read with no test of the end, and a directory may read
- * the words of a line of its own. Unlike `std::vector< bool >`, whose
+ * growing as `std::vector` does (its capacity, after appends, may reach
+ * about \f$ 2 n \f$ bits, unless it is built of its size or reserved). The
+ * words are whole lines of the cache of 64 bytes, with one word at least
+ * past the last bit, and they start on a line (on a huge page from 2 MB on,
+ * which spares the misses of the TLB of a random access); the bits past
+ * the size are 0 (the invariant). Hence `count()` and the rank of a word
+ * [see `RankSelect.h`] need no mask at the end, a field is read with no
+ * test of the end, and a directory may read the words of a line of its
+ * own. Unlike `std::vector< bool >`, whose
  * layout is left to the implementation, `BitVector` exposes its words,
  * which is what a rank directory or a code reading a word at a time needs.
  *

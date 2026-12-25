@@ -64,16 +64,23 @@
  *   an implicit binary tree that a search descends with no branch, as in the
  *   super scalar samplesort of Sanders and Winkel; if the sample repeats a
  *   splitter, the items equal to each splitter go to a bucket of their own,
- *   which needs no sort (the buckets of equality of IPS4o), so that
- *   \f$ k \f$ distinct keys cost \f$ O( n \log k ) \f$.
+ *   which needs no sort (the buckets of equality of IPS4o); a search costs
+ *   \f$ \log_2 k + 1 \f$ comparisons whatever the distinct keys, so that
+ *   \f$ k' \f$ distinct keys cost \f$ O( n \log k' ) \f$ only from
+ *   \f$ n \ge 2^{20} \f$, where \f$ k = 256 \f$ and the tree has its
+ *   constant depth 8 (below, the comparisons per item grow with
+ *   \f$ n \f$: 5 at \f$ 2^{16} \f$ and 9 at \f$ 2^{20} \f$ for 4 distinct
+ *   keys on 4 threads).
  *
- * \f$ k \f$ is 256, or \f$ 4 p \f$ rounded up to a power of 2 when \f$ n \f$
- * is small, with \f$ p \f$ the threads. The classification is a parallel
- * loop on blocks of \f$ A \f$, each of which counts its items per bucket (and
- * keeps the bucket of each item when the classifier compares, so that the
- * items are classified once); the counts give, by a prefix sum in the order
- * (bucket, block), where each block puts its items of each bucket in a buffer
- * of \f$ n \f$ items, and a second parallel loop moves them there. Items
+ * \f$ k \f$ is 256 for \f$ n \ge 2^{20} \f$, and otherwise the larger of
+ * \f$ 4 p \f$ rounded up to a power of 2 and \f$ n / 4096 \f$ rounded down
+ * to one, with \f$ p \f$ the threads (at most 256 for the comparisons).
+ * The classification is a parallel loop on blocks of \f$ A \f$, each of
+ * which counts its items per bucket (and keeps the bucket of each item
+ * when the classifier compares, so that the items are classified once);
+ * the counts give, by a prefix sum in the order (bucket, block), where
+ * each block puts its items of each bucket in a buffer of \f$ n \f$
+ * items, and a second parallel loop moves them there. Items
  * copied as bytes, several to a line of the cache, go first to a line of 64
  * bytes per bucket on the stack of the thread, which is copied to the buffer
  * when full (the software write-combining of the radix sorts): the
@@ -105,8 +112,12 @@
  * the moves of the sequential sort) and makes \f$ O( n \log k ) \f$
  * comparisons to classify, in \f$ O( n / p + k p ) \f$ time for the
  * classification and \f$ O( ( n / p ) \log( n / k ) ) \f$ for the buckets
- * when they are balanced; the buffer takes \f$ n \f$ items and the counts
- * \f$ k B \f$ words for \f$ B \f$ blocks.
+ * when they are balanced and none exceeds \f$ n / p \f$, which needs
+ * \f$ p \f$ somewhat below \f$ k \le 256 \f$ (with more threads the
+ * buckets beyond \f$ n / p \f$ are sorted one after the other, each moved
+ * into a vector that the calling thread initializes, \f$ O( n ) \f$
+ * sequential time over all of them); the buffer takes \f$ n \f$ items
+ * and the counts \f$ k B \f$ words for \f$ B \f$ blocks.
  *
  * `learnedSort( ex , A )` and `learnedStableSort( ex , A )` distribute the
  * numbers of 32 or 64 bits by the model of the CDF of `LearnedSort.h`

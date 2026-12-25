@@ -1029,7 +1029,7 @@ called as $\mathrm{knapsackMemo}( n , C )$.
 <span id="lem-13-12"></span>**Lemma 13.12.** *`knapsack()` returns a set of
 largest profit among those of volume at most $C$, in $\Theta( n C )$ time and
 space; `knapsackMemo()` returns its profit in $O( \min\{ n C , 2^n \} )$
-expected time and space.*
+expected time and space, under simple uniform hashing of the capacities.*
 
 *Proof.* The correctness of (13.9) is [Lemma 13.11](13-algorithm.md#lem-13-11)
 with the two choices for the last object, and the reading back retraces a
@@ -1037,7 +1037,9 @@ choice that attains each optimum. Also, the table has $( n + 1 ) ( C + 1 )$
 entries, each computed in $O( 1 )$. `knapsackMemo()` solves each pair $( i , c
 )$ once, and the pairs reached are at most $n ( C + 1 )$ and at most $2^{n+1}$,
 since the recursion branches in two; each costs $O( 1 )$ expected time of the
-hash table. $\square$
+hash table, if the capacities hash uniformly (the default `std::hash< long >`
+is not random, and capacities all multiples of a large power of 2 may share
+one chain). $\square$
 
 We remark that the bound $\Theta( n C )$ is *pseudopolynomial*: it is
 polynomial in the value $C$, but $C$ takes only $\log C$ bits of the input, and
@@ -1055,13 +1057,14 @@ decides the size of the table and therefore the cost.
 <span id="tab-13-4"></span>**Table 13.4.** The dynamic programmings of
 `ADS/optimization` and `ADS/algorithm`, by the shape of the subproblems;
 $C$ is a capacity or an amount, $k$ a number of parts, of colors or of
-transactions, and $m \times n$ the size of a grid.
+transactions, and $m \times n$ the size of a grid (the bounds take $n , C ,
+k \ge 1$; at 0 the loops over the other parameter still run).
 
 | Subproblems | Functions | Table kept | Time |
 |---|---|---|---|
-| a prefix and a capacity | `knapsack()`, `knapsackMemo()`, `subsetSumCount()` | $n \times C$, or one row | $\Theta( n C )$ |
-| a capacity, items in unlimited supply | `unboundedKnapsack()`, `rodCutting()`, `minValueExactWeight()`, `coinChangeWays()`, `optimalChange()` | one row of $C + 1$ | $\Theta( n C )$ |
-| a prefix of a sequence | `maxinterval()`, `maxNonAdjacentSum()`, `paintHouses()`, `maxProfit()` | $n$ (times the states) | $O( n )$ to $O( n k )$ |
+| a prefix and a capacity | `knapsack()`, `knapsackMemo()`, `subsetSumCount()` | $n \times C$, or one row | $\Theta( n C )$; $O( \min\{ n C , 2^n \} )$ expected for `knapsackMemo()`, $O( n C )$ for `subsetSumCount()` |
+| a capacity, items in unlimited supply | `unboundedKnapsack()`, `rodCutting()`, `minValueExactWeight()`, `coinChangeWays()`, `optimalChange()` | one row of $C + 1$ | $\Theta( n C )$; $O( n C )$ for `rodCutting()` and `coinChangeWays()` |
+| a prefix of a sequence | `maxinterval()`, `maxNonAdjacentSum()`, `paintHouses()`, `maxProfit()` | $n$ (times the states) | $O( n )$ to $O( n k )$; $O( n \log n )$ for `maxinterval()`, which sorts |
 | a prefix, the best predecessor among all | `lis()`, `largestDivisibleSubset()`, `longestChainSubsequence()` | $n$ | $\Theta( n^2 )$ |
 | a range $[ i , j )$ | `coinsInALine()`, `optimalSearchTree()` | $n \times n$, or one row | $\Theta( n^2 )$ |
 | a prefix and a number of parts | `linearPartition()` | $k \times n$ | $O( k n^2 )$ |
@@ -2215,12 +2218,18 @@ of `MonteCarlo.h` and their errors after $K$ runs or samples.
 
 | Function | Error | Probability of error | Time |
 |---|---|---|---|
-| `zeroPolynomial()` | one-sided, on "zero" | $2^{-K}$ | $K$ evaluations of $p$ |
+| `zeroPolynomial()` | one-sided, on "zero" | $2^{-K}$ | $K$ evaluations of $p$, plus $O( K n )$ draws |
 | `freivalds()` | one-sided, on "equal" | $2^{-K}$ | $O( K n^2 )$ |
-| `halfSatisfiable()` | two-sided | $e^{-2 K \epsilon^2}$ | $K$ evaluations of the formula |
+| `halfSatisfiable()` | two-sided | $e^{-2 K \epsilon^2}$ | $K$ evaluations of the formula, plus $O( K n )$ draws |
 
 The three algorithms take the generator `rng` of the caller and the
-number $K$ of the runs or of the samples:
+number $K$ of the runs or of the samples. The signs of `freivalds()` and
+the values of `halfSatisfiable()` are the lowest bit of `rng()`, which is
+fair when the range of the generator holds a power of 2 of values (as
+`std::mt19937` and the generators of [§17.9](17-numeric.md#sec-17-9) do);
+[Lemma 13.32](13-algorithm.md#lem-13-32), (13.21) and Table 13.7 assume it, and on a generator with an odd
+number of values (e.g., 0, 1 and 2) a run of `freivalds()` may err with
+probability up to $2 / 3$:
 
 ```cpp
 // declarations of <ADS/algorithm/MonteCarlo.h>

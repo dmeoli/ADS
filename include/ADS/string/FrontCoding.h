@@ -39,7 +39,9 @@
  *   characters for \f$ c > 2 \f$, \f$ \mathit{FC}( D ) \f$ being those of
  *   the front coding (each string stored whole is paid for by the
  *   \f$ c | s_i | \f$ characters coded since the anchor before it, as
- *   Bender, Farach-Colton and Kuszmaul prove): the time controls the space.
+ *   Bender, Farach-Colton and Kuszmaul prove): the characters read control
+ *   the space (`access()` also steps over each string since the anchor,
+ *   which repeated strings, of empty rests, can make many more).
  *
  * In both, a string that shares \f$ 2^{30} \f$ characters or more with the
  * one before it, a length beyond the code, is an anchor too, so that no

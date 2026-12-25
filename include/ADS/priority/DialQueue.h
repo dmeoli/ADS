@@ -142,8 +142,8 @@ class DialQueue : public mod::Observed< DialQueue< T , K , Policy > >
   requires( sizeof...( O ) > 0 )
  DialQueue( std::size_t c , O &... o );
 
- /// pushes \f$ x \f$ with the key \f$ k \f$, in \f$ O( 1 ) \f$ time if
- /// \f$ k < \ell + W \f$
+ /// pushes \f$ x \f$ with the key \f$ k \f$, in \f$ O( 1 ) \f$ time
+ /// (amortized over the growth of the bucket) if \f$ k < \ell + W \f$
  ///
  /// In pseudocode (the queue of Dial, beyond the book), \f$ \ell \f$ the
  /// last key extracted and \f$ \mathit{used} \f$ the bits of the buckets:

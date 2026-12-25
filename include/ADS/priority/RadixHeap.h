@@ -180,7 +180,8 @@ class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
   return( allocator_type( f_B[ 0 ].get_allocator() ) );
   }
 
- /// pushes \f$ x \f$ with the key \f$ k \f$, in \f$ O( 1 ) \f$ time
+ /// pushes \f$ x \f$ with the key \f$ k \f$, in \f$ O( 1 ) \f$ time, amortized
+ /// over the growth of the bucket
  ///
  /// In pseudocode (Ahuja, Mehlhorn, Orlin and Tarjan, beyond the book),
  /// \f$ \mathit{lo}[ b ] \f$ the least key of the bucket \f$ b \f$:

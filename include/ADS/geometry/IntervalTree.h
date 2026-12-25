@@ -218,7 +218,8 @@ class IntervalTree
  void stab( const T & x , F && f ) const;
 
  /// the intervals that contain \f$ x \f$, with their copies, by `stab()`;
- /// \f$ O( \min( n , ( k + 1 ) \log n ) ) \f$
+ /// \f$ O( \min( n , ( k + 1 ) \log n ) ) \f$ plus the copies counted,
+ /// one at a time
  ///
  /// In pseudocode:
  /// \f[

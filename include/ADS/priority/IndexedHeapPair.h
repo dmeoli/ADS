@@ -149,7 +149,7 @@ class IndexedHeapPair
   }
 
  /// inserts the id with the key \f$ k \f$ and the bound \f$ b \f$, in
- /// \f$ O( \log_D s ) \f$ time
+ /// \f$ O( \log_D s ) \f$ time, amortized over the growth of the vectors
  ///
  /// In pseudocode (beyond the book), \f$ H_K \f$ and \f$ H_B \f$ the heaps
  /// by the keys and by the bounds:

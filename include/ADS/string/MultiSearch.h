@@ -43,25 +43,27 @@
  * or 32 in a vector of 32 bytes, so that a block of 32 places costs
  * \f$ q \f$ loads, \f$ 2 q \f$ lookups a vector and a few logical
  * operations, with no branch but the one on a candidate; without Highway
- * the places are looked up one at a time. A candidate is checked against
- * the patterns of its buckets, by their first 8 bytes in one comparison of
- * words and then by the rest. Every occurrence makes its place a candidate for its bucket, so
- * that nothing is missed; when the bytes compared with the patterns exceed
- * 16 a place on average (\f$ 16 s + 4096 \f$ after the block at \f$ s \f$,
- * a word of 8 bytes for each pattern checked and the bytes past it that
- * `memcmp()` compares: patterns everywhere, long patterns whose first bytes
- * are everywhere, or a text whose bytes the filter cannot tell apart), the
- * automaton goes on from the first place not tested, as `StringSearcher`
+ * the places are looked up one at a time. A candidate is checked against the
+ * patterns of its buckets, by their first 8 bytes in one comparison of words
+ * and then by the rest. Every occurrence makes its place a candidate for its
+ * bucket, so that nothing is missed; when the bytes compared with the patterns
+ * exceed 16 a place on average (\f$ 16 s + 4096 \f$ after the block at
+ * \f$ s \f$, a word of 8 bytes for each pattern checked and the bytes past it
+ * that `memcmp()` compares: patterns everywhere, long patterns whose first
+ * bytes are everywhere, or a text whose bytes the filter cannot tell apart),
+ * the automaton goes on from the first place not tested, as `StringSearcher`
  * does from its own count of the bytes compared, its occurrences that start
  * before it left out (and `count()` takes the count of the automaton from a
- * little before that place, less the occurrences before it in a window of
- * the length of the longest pattern). Since the bytes compared before the
- * switch are at most \f$ 16 n + 4096 \f$ plus those of one block, and the
+ * little before that place, less the occurrences before it in a window of the
+ * length of the longest pattern). Since the bytes compared before the switch
+ * are at most \f$ 16 n + 4096 \f$ plus those of one block (at most
+ * \f$ 64 ( M + 8 k ) \f$, \f$ M \f$ the total length of the patterns), and the
  * automaton is linear, `findAll()` takes
- * \f$ O( n + \mathit{occ} \log \mathit{occ} ) \f$ time in the worst case,
+ * \f$ O( n + M + \mathit{occ} \log \mathit{occ} ) \f$ time in the worst case,
  * \f$ \mathit{occ} \f$ the occurrences (the logarithm for their sort), and
- * `count()` \f$ O( n ) \f$; `automatonFrom()` tells where the switch
- * happens.
+ * `count()` \f$ O( n + M + \mathit{occ} ) \f$, since the filter and the
+ * automaton meet the occurrences one at a time; `automatonFrom()` tells where
+ * the switch happens.
  *
  * Above 64 patterns the halves of the bytes of a bucket cover them all,
  * and the filter of shift-or of FDR takes over, on the first

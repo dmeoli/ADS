@@ -141,6 +141,8 @@ class ExactCover
  long solve( F && visit );
 
  /// the nodes updated by the last `solve()`, Knuth's measure of the work
+ /// (the nodes hidden; the scans of the active items that choose the item
+ /// of each node are not counted)
  [[nodiscard]] long updates( void ) const { return( f_updates ); }
 
 /*--------------------------------------------------------------------------*/

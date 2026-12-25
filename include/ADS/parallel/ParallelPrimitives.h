@@ -57,19 +57,32 @@
  * threads, the work \f$ W \f$ and the depth \f$ D \f$ are those of the
  * patterns they are made of: \f$ W = O( n ) \f$ and
  * \f$ D = O( n / B + B ) \f$ for `tabulate()`, the packs, `tokens()` and
- * `split()`, \f$ W = O( n + m ) \f$ and \f$ D = O( n / B + m ) \f$ for
- * `histogram()` (by blocks; \f$ D = O( n / B ) \f$ by atomics, against the
- * \f$ O( \log n ) \f$ of the PRAM bounds of ParlayLib, which assume
- * \f$ B = n / \log n \f$ blocks), \f$ W = O( n + m B ) \f$ and
+ * `split()` (with \f$ n + |L| \f$ in place of \f$ n \f$ for `flatten()`
+ * of \f$ n \f$ items in \f$ |L| \f$ vectors), \f$ W = O( n + m ) \f$ and
+ * \f$ D = O( n / B + m ) \f$ for `histogram()` (by blocks;
+ * \f$ D = O( n / B ) \f$ by atomics, against the \f$ O( \log n ) \f$ of
+ * the PRAM bounds of ParlayLib, which assume \f$ B = n / \log n \f$
+ * blocks), \f$ W = O( n + m B ) \f$ and
  * \f$ D = O( n / B + m B / p ) \f$ for `countingSort()`,
  * \f$ W = O( n \lceil b / 8 \rceil ) \f$ for `integerSort()`, whose depth is
- * that of \f$ \lceil b / 8 \rceil \f$ counting sorts plus
- * \f$ O( \max\{ 2^{14} , n / p \} ) \f$ for the buckets sorted on one
- * thread, and \f$ W = O( n ) \f$ expected for `semisort()` and
+ * that of \f$ \lceil b / 8 \rceil \f$ levels of counting sorts, where the
+ * buckets of a level larger than \f$ \max\{ 2^{14} , n / p \} \f$ (at
+ * most \f$ p \f$) are sorted one after the other, each adding a loop of
+ * \f$ O( 2^8 ) \f$ over its own buckets, plus
+ * \f$ O( \max\{ 2^{14} , n / p \} \lceil b / 8 \rceil ) \f$ for a bucket
+ * sorted on one thread, by up to \f$ \lceil b / 8 \rceil - 1 \f$
+ * passes, and \f$ W = O( n ) \f$ expected for `semisort()` and
  * `randomShuffle()`, with the depth of `integerSort()` on the hashes and
- * \f$ O( n / B + 4096 ) \f$ respectively. A vector of \f$ n \f$
- * items takes a buffer of \f$ n \f$ items in the sorts, the semisort and the
- * shuffle, and \f$ n \f$ bytes of flags in `filter()` and `packIndex()`.
+ * \f$ O( n / B + 4096 ) \f$ respectively. To these depths one adds the
+ * \f$ O( n ) \f$ initialization, on the calling thread, of the
+ * `std::vector` that `tabulate()`, the packs, `flatten()`, `tokens()` and
+ * `split()` return, and of the buffer of \f$ n \f$ items of
+ * `countingSort()`, `semisort()` and `randomShuffle()` of items not
+ * trivially copyable, which the `std::vector` value-initializes; the
+ * buffers of `integerSort()` and of `randomShuffle()` of items trivially
+ * copyable are left uninitialized. A vector of \f$ n \f$ items takes a
+ * buffer of \f$ n \f$ items in the sorts, the semisort and the shuffle,
+ * and \f$ n \f$ bytes of flags in `filter()` and `packIndex()`.
  *
  * The semisort sorts the pairs \f$ ( h( k ) , i ) \f$ of the hash of the key
  * of each item and of its place by `integerSort()` on the top

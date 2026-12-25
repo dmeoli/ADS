@@ -20,8 +20,9 @@
  *   \f$ T( n ) = \Theta( n^{\log_2 3} ) = O( n^{1.59} ) \f$.
  *
  * The recursive ones split at \f$ h = \lfloor n / 2 \rfloor \f$, so that
- * \f$ n \f$ need not be a power of two, and count in `*mults`, if given, the
- * products of two coefficients.
+ * \f$ n \f$ need not be a power of two (the shorter operand is padded to the
+ * length \f$ n \f$ of the longer one, which the bounds refer to), and count
+ * in `*mults`, if given, the products of two coefficients.
  *
  * The contracts [see `Contract.h`]: the recursion needs two polynomials of
  * the same degree, and the products of the four and of the three halves equal

@@ -3,8 +3,10 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * The `SkiplistList` of Morin, beyond the book: a sequence with access,
- * insertion and removal at any index in \f$ O( \log n ) \f$ expected time,
- * on a skip list [see `SkipList.h`] whose links carry their <em>width</em>,
+ * insertion and removal at any index in \f$ O( \log n ) \f$ expected time
+ * for \f$ n \le 2^{32} \f$ (the levels are at most 32, so that beyond a
+ * search adds \f$ O( n / 2^{31} ) \f$), on a skip list [see `SkipList.h`]
+ * whose links carry their <em>width</em>,
  * the number of items they jump over. The items are in the order of the
  * sequence on the bottom level, each node is in the levels 0 to
  * \f$ \ell - 1 \f$ with probability \f$ 2^{-\ell} \f$, and a link from the

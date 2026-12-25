@@ -16,9 +16,9 @@
  * pointer). `TieredFlatSet` and `TieredFlatMap` are the flat containers on
  * `TieredVector`: a binary search on blocks of \f$ O( \sqrt{n} ) \f$ items
  * as on a vector, and an insertion or an erasure in \f$ O( \sqrt{n} ) \f$
- * time instead of the \f$ O( n ) \f$ of `std::vector`, so that changing
- * one template argument of a `std::flat_map` with many insertions brings
- * it close to a search tree while it keeps the scans of an array.
+ * amortized time instead of the \f$ O( n ) \f$ of `std::vector`, so that
+ * changing one template argument of a `std::flat_map` with many insertions
+ * brings it close to a search tree while it keeps the scans of an array.
  *
  * \see M. T. Goodrich, J. G. Kloss II, Tiered vectors: efficient dynamic
  *      arrays for rank-based sequences, WADS 1999, LNCS 1663, 205-216,

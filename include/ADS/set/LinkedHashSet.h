@@ -5,7 +5,7 @@
  * The SET on a hash table whose foreach follows the order of insertion
  * (exercise 8.9): a LIST keeps the items in that order and the table maps
  * each item to its position, so `insert()`, `remove()` and `contains()` take
- * \f$ O( 1 ) \f$ expected time and `forEach()` \f$ O( n ) \f$.
+ * \f$ O( 1 ) \f$ expected amortized time and `forEach()` \f$ O( n ) \f$.
  *
  * The contracts [see `Contract.h`]: after `insert()` the item is there and
  * after `remove()` it is not; the invariant is that each item of the list
@@ -67,7 +67,7 @@ namespace ADS
 /// a set on a hash table whose foreach follows the order of insertion: a
 /// LIST keeps the items in that order and the table maps each item to its
 /// position, so `insert()`, `remove()` and `contains()` take \f$ O( 1 ) \f$
-/// expected time and `forEach()` \f$ O( n ) \f$ (exercise 8.9)
+/// expected amortized time and `forEach()` \f$ O( n ) \f$ (exercise 8.9)
 template< class T , class H = std::hash< T > >
 class LinkedHashSet
 {

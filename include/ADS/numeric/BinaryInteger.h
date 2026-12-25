@@ -12,8 +12,9 @@
  * - `multiplyBinaryFour()` and `multiplyBinaryKaratsuba()`, with
  *   \f$ X = a 2^{n/2} + b \f$ and \f$ Y = c 2^{n/2} + d \f$, by four products
  *   of half size or by the three of Karatsuba, \f$ \Theta( n^2 ) \f$ and
- *   \f$ \Theta( n^{\log_2 3} ) \f$: the products of the polynomials of the
- *   bits [see `Polynomial.h`] followed by the carries;
+ *   \f$ \Theta( n^{\log_2 3} ) \f$, \f$ n \f$ the longer length: the products
+ *   of the polynomials of the bits [see `Polynomial.h`] followed by the
+ *   carries;
  * - `ahmes()`, the multiplication of the papyrus of Ahmes (1650 BC), which
  *   adds \f$ b \f$ to \f$ p \f$ when \f$ a \f$ is odd, halves \f$ a \f$ and
  *   doubles \f$ b \f$, until \f$ a = 0 \f$: from

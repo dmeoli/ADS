@@ -22,7 +22,9 @@
  * - a pair is merged into a level at most once per level, \f$ B \f$ times
  *   at most before the level overflows into the next one, and the merge and
  *   the construction of a PGM-index are linear: an insertion or a removal
- *   costs \f$ O( B \log_B( n / b_0 ) ) \f$ amortized time;
+ *   costs \f$ O( b_0 + B \log_B( n / b_0 ) ) \f$ amortized time, the
+ *   \f$ b_0 \f$ for the shift of the sorted buffer (the logarithm counted
+ *   as 0 for \f$ n \le b_0 \f$);
  * - a lookup searches the buffer and then the levels from the newest, and
  *   stops at the first one that has the key;
  * - `lowerBound()` and `forEach()` merge the levels from their places of
@@ -53,8 +55,11 @@
  *   constant number of times, instead of at each merge into it;
  * - a merge copies the pair of the smaller key with a branch, which the
  *   merges of a short run into a long one, the most, predict well, and the
- *   tails as blocks; its two runs are kept for the next merge, so that it
- *   allocates no memory once the levels have grown.
+ *   tails as blocks; its two runs are kept for the next merge, with the
+ *   arrays that the level gives up, but the merges keep allocating: a level
+ *   emptied by a merge gives back its arrays and its filter, which the next
+ *   merge into it allocates again, and the PGM-index of an indexed level
+ *   copies its keys at each merge.
  *
  * The number of distinct keys is not kept: it would cost a lookup per
  * insertion; `entries()` counts the pairs stored, tombstones and older

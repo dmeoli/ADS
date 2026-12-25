@@ -431,7 +431,8 @@ that `twoWay()` calls, is computed only when a search comes to it.
 
 <span id="lem-15-8"></span>**Lemma 15.8.** *`StringSearcher::findAll()`
 takes $O( n + m )$ time on any text, after a preparation of
-$O( 256 + m )$ time and 4 KB of space.*
+$O( 256 + m )$ time and 4 KB of space, besides its own copy of $P$ (and
+a transient buffer of $m + 8$ bytes when $m > 512$).*
 
 *Proof.* Before the switch the filters cost $O( 1 )$ per window and the
 comparisons at most $16 n + 4096 + m$ bytes; after it the Two-Way algorithm
@@ -1034,7 +1035,9 @@ shorter prefixes. $\square$
 `lcsTable()` fills (15.11) in $\Theta( m n )$ time, and `lcs()` reads a
 solution back from the last entry in $O( m + n )$ steps, taking an equal
 pair of symbols whenever it meets one; `lcsMemo()` is the memoized version
-of the book, which solves only the subproblems it reaches:
+of the book, which solves only the subproblems it reaches (it still
+allocates and marks the whole table of $( m + 1 ) ( n + 1 )$ entries, and
+thus takes $\Theta( m n )$ time and space on any input):
 
 --8<-- "generated/LongestCommonSubsequence-lcsTable.pseudo.md"
 
@@ -1308,7 +1311,9 @@ With a longest common extension in $O( 1 )$ for each slide
 ([§15.5.6](15-string.md#sec-15-5-6)) the bound becomes $O( n + d^2 )$ in
 the worst case; the library uses the direct comparison instead, which is
 likely to be the faster one on the usual strings, whose slides are
-usually short.
+usually short. Also, it allocates the two rounds for the largest distance it
+tries, $2 E + 3$ words each with $E = \min\{ e , n + m \}$ and $e$ the cap
+of the search, and therefore $O( e )$ space whatever $d$ is.
 
 **Band of Ukkonen.** A path of cost at most $t$ crosses only the
 diagonals $i - j \in [ -t , t - ( n - m ) ]$, since each step off the main
@@ -1448,7 +1453,10 @@ of $0 , \ldots , n - 1$ such that $T[ \mathit{SA}[ r ] .. ]$ is the
 $r$-th smallest suffix in the lexicographic order ([Manber and Myers
 1993](Z-bibliography.md#ref-manber1993); [Gonnet, Baeza-Yates and Snider
 1992](Z-bibliography.md#ref-gonnet1992)). It takes $n$ integers besides
-$T$, against the 10 to 20 $n$ bytes of a suffix tree. No terminator is
+$T$ (the array that the free functions return; the class `SuffixArray`
+also keeps the text as words, the ranks, the LCP and the structures of its
+searches, at least $48 n$ bytes), against the 10 to 20 $n$ bytes of an
+engineered suffix tree. No terminator is
 stored: [Ferragina 2023](Z-bibliography.md#ref-ferragina2023) writes
 $T \$$, whose suffix $\$$ would be the first of $\mathit{SA}$
 ([Figure 15.3](15-string.md#fig-15-3)). A text is a `std::string_view`,
@@ -1599,8 +1607,10 @@ T( n ) = T( 2 n / 3 ) + O( n ) = O( n ) \tag{15.17}
 $$
 
 on an integer alphabet of $O( n )$ symbols. Since the algorithm reduces
-the problem to sorting, it takes the optimal number of transfers of
-sorting on disk (cf. chapter 23).
+the problem to sorting, run on external sorts it takes the optimal number
+of transfers of sorting on disk (cf. chapter 23); `suffixArraySkew()` runs in
+memory, and its radix passes read the text and $\mathit{SA}$ at arbitrary
+places.
 
 --8<-- "generated/SuffixArray-skew.pseudo.md"
 
@@ -1667,8 +1677,9 @@ that start in a block are sorted by comparisons, each earlier suffix is
 placed among them by binary search, and the counts of the earlier suffixes
 that fall between two consecutive suffixes of the block merge the two
 arrays in one scan of the older one. It makes $O( ( n^2 / b ) \log b )$
-comparisons of suffixes, i.e., cubic time in the worst case, but all its
-passes are sequential, and on disk it thus reads and writes only by scans.
+comparisons of suffixes, i.e., cubic time in the worst case, but its merges
+are sequential, and on disk it thus writes the arrays only by scans (each
+comparison of two suffixes still reads the text at two arbitrary places).
 [Table 15.6](15-string.md#tab-15-6) summarizes the constructions.
 
 --8<-- "generated/SuffixArray-suffixArrayScan.pseudo.md"
@@ -1682,9 +1693,9 @@ the length of a block.
 | `suffixArraySorting()` | $O( n^2 \log n )$, near $O( n \log^2 n )$ on random texts | a sort of comparisons, each as long as an lcp |
 | `suffixArrayDoubling()` | $O( n \log L ) \subseteq O( n \log n )$ | Manber and Myers, a radix sort of pairs of ranks per round |
 | `suffixArrayLarssonSadakane()` | $O( n \log^2 n )$ here | only the groups still tied are sorted |
-| `suffixArraySkew()` | $O( n )$ | (15.17); optimal transfers on disk |
+| `suffixArraySkew()` | $O( n )$ | (15.17); optimal transfers on disk for the algorithm on external sorts, not for this code in memory |
 | `suffixArraySais()` | $O( n )$ | (15.18); engineered as `suffixArray()` of `SuffixSorting.h` ([§15.5.2](15-string.md#sec-15-5-2)) |
-| `suffixArrayScan()` | $O( ( n^2 / b ) \log b )$ comparisons of suffixes | all its passes sequential |
+| `suffixArrayScan()` | $O( ( n^2 / b ) \log b )$ comparisons of suffixes | its merges sequential, the comparisons not |
 
 Each construction has an overload on the bytes and one on `Symbols` (with
 the alphabet $K$ for Skew and SA-IS, and the block $b$, named `m` in the
@@ -2082,8 +2093,9 @@ The engineered suffix trees of the literature take some 10 to 20 $n$ bytes
 ([Abouelhoda, Kurtz and Ohlebusch
 2004](Z-bibliography.md#ref-abouelhoda2004)). Ours keeps 5 words and a
 `std::map` in each node, i.e., 88 bytes, and 48 more per child in the map
-of libstdc++, about $270 n$ bytes in all, which is why we treat the suffix
-array first. All three constructions give the same tree.
+of libstdc++, about $270 n$ bytes for the nodes, and the text, the leaf of
+each suffix and the Euler tour of the lowest common ancestors add some $70 n$
+bytes more, which is why we treat the suffix array first. All three constructions give the same tree.
 
 **Naive construction.** `Build::naive` inserts the suffixes from the
 longest one, each by a walk down from the root that compares all its
@@ -2129,14 +2141,16 @@ that depth is smaller (the procedure fromSuffixArray of the
 same pseudocode).
 
 <span id="lem-15-27"></span>**Lemma 15.27.** *The construction from
-$\mathit{SA}$ and $\mathit{LCP}$ takes $O( n )$ time besides the two
-arrays.*
+$\mathit{SA}$ and $\mathit{LCP}$ makes $O( n )$ steps, and takes $O( n \log
+\sigma )$ time besides the two arrays.*
 
 *Proof.* By construction, the tree is built in the lexicographic order of the
 leaves, so that the new leaf hangs from the rightmost path. Each edge climbed
 leaves the rightmost path for good, since the new leaf hangs to its right; each
 step thus climbs over an edge that is never climbed again, and the edges are
-$O( n )$. $\square$
+$O( n )$. Each leaf attached and each edge split writes a child in the
+`std::map` of a node, of at most $\sigma + 1$ children, in $O( \log \sigma )$
+time. $\square$
 
 [Weiner 1973](Z-bibliography.md#ref-weiner1973) gave the first linear
 construction, inserting the suffixes from the shortest one; the online
@@ -2379,7 +2393,8 @@ before their occurrences are not all equal, or one occurrence starts the text),
 by one visit of the tree from the leaves up. `proximity()` decides whether an
 occurrence of $P$ and one of $Q$ lie within $k$ places, which happens exactly
 when two adjacent ones of different patterns do in their merged sorted list, in
-$O( | P | + | Q | + \mathit{occ} \log \mathit{occ} )$.
+$O( | P | + | Q | + \log n + \mathit{occ} \log \mathit{occ} )$ (the $\log n$
+for the two ranges of $\mathit{SA}$, also when neither pattern occurs).
 
 <span id="lem-15-30"></span>**Lemma 15.30.** *Some occurrence of $P$
 and some of $Q$ lie within $k$ places if and only if two consecutive items
@@ -2522,7 +2537,9 @@ waits for two reads of the memory in a row: the ranks, then all the rest.
 Building the index costs $O( n )$, but for the table of the groups,
 $O( ( n / 1024 ) \log ( n / 1024 ) )$; a query costs $O( 1 )$. In all, we use
 $4 n$ bytes for each of $\mathit{SA}^{-1}$ and $\mathit{LCP}$ (on 32
-bits), $2 n$ for the words and $1.75 n$ for the tables inside the groups,
+bits), $2 n$ for the words and $1.75 n$ for the tables inside the groups
+(besides the copy of $T$, $n + 32$ bytes, and the $8 n$ bytes of
+$\mathit{SA}$ and $\mathit{LCP}$ that the construction holds for a while),
 against the $2 n + o( n )$ bits of the succinct range minima of [Fischer
 and Heun 2011](Z-bibliography.md#ref-fischer2011), whose practical form
 ([Baumstark et al. 2017](Z-bibliography.md#ref-baumstark2017)) pays for
@@ -2701,8 +2718,13 @@ We remark that the proof gives the tighter factor $c / ( c - 1 )$ for any
 $c > 1$; the contracts check the bound of the statement, that of [Bender,
 Farach-Colton and Kuszmaul 2006](Z-bibliography.md#ref-bender2006).
 
-Thus the time of a decoding controls the space, and reading $( c + 1 ) | s_i |$
-consecutive symbols costs the optimal $O( | s_i | / B )$ transfers of blocks.
+Thus the symbols that a decoding reads control the space, and reading $( c + 1 )
+| s_i |$ consecutive symbols costs the optimal $O( | s_i | / B )$ transfers of
+blocks. The time of `access()` is that, plus a binary search among the anchors
+and a step for each string between the anchor and $s_i$, which the bound
+covers only when the strings are distinct (each then has a nonempty rest);
+$N$ copies of one string have empty rests, a single anchor, and a last
+string decoded in $N - 1$ steps.
 Both policies search by prefix as the two-level scheme of [Ferragina 2023,
 chapter 9](Z-bibliography.md#ref-ferragina2023): a binary search on the
 anchors, which are stored in full, and the scan of the one bucket where the
@@ -3389,8 +3411,7 @@ each code once, at its leaf. $\square$
 
 The term $\sum_c \ell( c )$ is the size of the result, $O( n \log n )$ on a
 balanced tree and $\Theta( n^2 )$ on the frequencies 1, 1, 2, 4, ..., whose
-tree is a path; before 0.2.0 the walk copied the path at every node, which
-cost the sum of the squares of the depths.
+tree is a path.
 
 `encode()` concatenates the codes of the characters of a text, and
 `decode()` follows the bits on the tree of the code, a character at each
