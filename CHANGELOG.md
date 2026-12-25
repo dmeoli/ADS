@@ -1501,7 +1501,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`Subject::collects`, true for the subjects of the policies and false for
   `NoObservers` and for an inner block, whose root holds the buffer), in
   place of the test `! Subject::none`, which is the same on every policy
-  but `Relay`
+  but `Relay`, and when some observer may listen to a change of the edges
+  (`ObservedGraph::trailed`): with static observers that have no `on()`
+  for them the wrapper keeps no trail of its batches, so that a change
+  costs what it costs with no observer, and a batch is not undoable
 - the walk down of `DaryHeap` (by `pop()`, `erase()`, `assign()` and the
   walk from the bottom up) takes the best of the $D$ children of a node
   that has them all by a fixed sequence of $D - 1$ selects, with no loop
@@ -1999,7 +2002,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of at once: every observer hears it after the event that caused
   it, the order of a queued design, while an event told outside any
   delivery takes the synchronous path as before; the events of `now()` are
-  still told at once. Section 1.13 of the manual states the rule, the test
+  still told at once, and with static observers alone `now()` counts no
+  delivery, so that it stays a direct call of each observer. Section 1.13
+  of the manual states the rule, the test
   `engineered_modification.mod-reentrant` checks it
 ### Deprecated
 

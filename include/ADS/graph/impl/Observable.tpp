@@ -158,7 +158,7 @@ bool ObservedGraph< G , Policy >::setWeightTold( int u , int v ,
 
 template< Graph G , class Policy >
 bool ObservedGraph< G , Policy >::revertible( std::size_t t ) const
- requires( Subject::collects )
+ requires( trailed )
 {
  if( t > f_undo.size() )
   return( false );
@@ -170,7 +170,7 @@ bool ObservedGraph< G , Policy >::revertible( std::size_t t ) const
 
 template< Graph G , class Policy >
 void ObservedGraph< G , Policy >::rollback( std::size_t t )
- requires( Subject::collects )
+ requires( trailed )
 {
  ADS_PRE( revertible( t ) );
  const std::vector< Event > R( f_undo.begin() + std::ptrdiff_t( t ) ,

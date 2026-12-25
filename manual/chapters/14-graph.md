@@ -5531,7 +5531,10 @@ collected for the observers, so that an observer that wanted only the
 weights, or one kept from hearing by `as()`, turned the rollback into
 sending the events, with no diagnostic). The trail costs a test of the depth
 of the batches at a change that nobody listens to, and is dropped at the
-checkpoint of the next outermost batch.
+checkpoint of the next outermost batch. A wrapper whose static observers
+have no `on()` for any change of the edges keeps no trail: its changes cost
+what they cost with no observer, as `bench/zerocost.py` checks, and its
+batches are not undoable (one that exits by an exception sends `Rebuilt`).
 
 <span id="lem-14-69"></span>**Lemma 14.69.** *Let a batch make the
 changes of edges $e_1 , \ldots , e_k$ only, whoever listens. Applying the

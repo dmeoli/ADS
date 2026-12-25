@@ -2971,11 +2971,13 @@ a queued design is kept, while an event told outside any delivery takes the
 synchronous path above, with no queue (one counter more, i.e., one
 instruction per event more or less, depending on the code that the compiler
 makes). We remark that the events of `now()` are told at once also inside a
-delivery, as they are inside a batch; an observer that leaves inside such a
-nested delivery
-keeps its slot until the outermost delivery ends, so that no observer of the
-outer one is skipped or told twice, and `attach()`, `detach()` and
-`inhibitAt()` are refused until then. Furthermore,
+delivery, as they are inside a batch, and that with static observers alone
+`now()` counts no delivery (it is the direct call below), so that a change
+that one of them makes from its `on()` is told at once, inside the call; an
+observer that leaves inside such a nested delivery keeps its slot until the
+outermost delivery ends, so that no observer of the outer one is skipped or
+told twice, and `attach()`, `detach()` and `inhibitAt()` are refused until
+then. Furthermore,
 `UndoLog< L >` records the events, which carry the old states, and brings any
 structure with `apply()` back to one of its checkpoints by the inverses in the
 reverse order, in one batch (a hole in the log at an event with no inverse,
