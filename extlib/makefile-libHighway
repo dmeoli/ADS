@@ -30,8 +30,7 @@ libHighwayBSCDIR = $(subst $\",,$(HWY_ROOT))
 
 # macros to be exported - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-libHighwayINC = $(if $(libHighwayBSCDIR),\
-	-isystem "$(libHighwayBSCDIR)/include")
+libHighwayINC = $(if $(libHighwayBSCDIR),-isystem"$(libHighwayBSCDIR)/include")
 libHighwayLIB = $(if $(libHighwayBSCDIR),-L"$(libHighwayBSCDIR)/lib" \
 	-Wl$(ADScomma)-rpath$(ADScomma)"$(libHighwayBSCDIR)/lib") \
 	-lhwy_contrib -lhwy
