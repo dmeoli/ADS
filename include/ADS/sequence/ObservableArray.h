@@ -22,7 +22,7 @@
  * view of the array (its prefix sums [see `Fenwick.h`], a segment tree, an
  * index) without reading it, and a batch [see `batch()`] sends the net
  * effect of its writes per index, the changes of one index composed into
- * one by (1.15) of \ref theory_ADS_modifications. `apply( e )` makes the
+ * one by (8) of \ref theory_ADS_modifications. `apply( e )` makes the
  * change of an event, so that an `UndoLog` of the array brings it back to a
  * checkpoint.
  *

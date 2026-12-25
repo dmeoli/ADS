@@ -113,5 +113,7 @@ library; the API reference generated from them; this manual.
     * [Appendix B](chapters/B-benchmarks.md#app-B). The benchmarks.
     * [Appendix C](chapters/C-libraries.md#app-C). Working with other libraries.
     * [Appendix D](chapters/D-installing.md#app-D). Installing ADS.
+    * [Appendix E](chapters/E-building.md#app-E). Customizing the build.
+    * [Appendix F](chapters/F-troubleshooting.md#app-F). Troubleshooting.
 
 Glossary and bibliography follow.

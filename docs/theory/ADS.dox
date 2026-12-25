@@ -9,55 +9,39 @@
  for granted: the abstract data types of chapters 3 and 4 of the book as
  concepts of C++20 (`ADT.h`), the preconditions, the postconditions and the
  invariants that the operations check at run time (`Contract.h`), the
- iterators that the containers share (`Iterators.h`), and the primitives of
- the processor in one portable form (`Portable.h`). This page collects the
- definitions behind them, i.e., what a specification of an abstract data type
- is and what its axioms say (see \ref theory_ADS_notation and
- \ref theory_ADS_adt), what a contract is and why each kind of contract is
- checked at its own level (see \ref theory_ADS_contracts), and the categories
- of the iterators with the cost of their steps (see
- \ref theory_ADS_iterators), while the arithmetic of the portable primitives
- (see \ref theory_ADS_portable) and the typed modifications by which a
- structure tells its observers what changed (see
- \ref theory_ADS_modifications) and the capabilities that an algorithm may ask
- of a structure (see \ref theory_ADS_capabilities), and the algebra by which
- an aggregate chooses its update rule (see \ref theory_ADS_algebra) close the
- page. The algorithms of the iterators have their pseudocode on the page of
- `Iterators.h`, in the comment of their function.
+ iterators that the containers share (`Iterators.h`), the primitives of the
+ processor in one portable form (`Portable.h`), the typed modifications by
+ which a structure tells its observers what changed (`Modification.h`), the
+ capabilities that an algorithm may ask of a structure (`Capabilities.h`)
+ and the algebra by which an aggregate chooses its update rule
+ (`Algebra.h`). This page collects the notation that the headers share (see
+ \ref theory_ADS_notation), the axioms of the abstract data types (see
+ \ref theory_ADS_adt), the levels of the contracts (see
+ \ref theory_ADS_contracts), the iterators with the cost of their steps (see
+ \ref theory_ADS_iterators), and, for each of the other headers, the
+ property on which it rests (from \ref theory_ADS_portable to
+ \ref theory_ADS_algebra); the proofs, the figures and the discussion are in
+ \manual{01-introduction,ch-1,chapter 1} of the manual, and the pseudocode of
+ the algorithms of the iterators is on the page of `Iterators.h`, in the
+ comment of their function.
 
  \tableofcontents
 
  \section theory_ADS_notation Definitions and notation
 
  A <em>specification</em> of an abstract data type is a triple
- \f$ ( D , F , A ) \f$ (section 3.2 of the book): \f$ D \f$ is a set of
- domains, one of which is the <em>designated</em> domain, i.e., the type being
- defined (e.g., the stacks), and the others are the auxiliary ones (e.g., the
- items and the booleans); \f$ F \f$ is a set of operations, each a function
- among the domains of \f$ D \f$; \f$ A \f$ is a set of axioms, which give the
- semantics of \f$ F \f$. The pair \f$ ( D , F ) \f$ is the <em>syntactic</em>
- specification, which a concept of C++20 states as the names of the
- operations and the types of their arguments and results, and \f$ A \f$ is the
- <em>semantic</em> one, which no compiler checks. The semantics may be given
- in two ways: (i) <em>algebraic</em>, by equations among the operations, those
- that observe or remove written on those that construct, as in
- \f$ \mathrm{top}( \mathrm{push}( S , v ) ) = v \f$; (ii)
- <em>constructive</em>, by the precondition and the postcondition of each
- operation, written in terms of a type already known (e.g., the finite
- sequences of items). The library states (i) in the comments of `ADT.h` and
- checks (ii) in the code, by the macros of `Contract.h`, and its tests check
- both on every realization.
-
- The operations are of four kinds: the <em>constructors</em>, which make a
- value of the type (`create()`, `insert()`, `push()`); the
- <em>modifiers</em>, which change it; the <em>observers</em>, which return a
- property of it (`empty()`, `top()`, `read()`); the <em>iterators</em>, which
- visit its items. A realization meets the requirement of
- <em>abstraction</em>, i.e., a program that uses the type does not depend on
- how it is realized, and that of <em>protection</em>, i.e., only the
- operations of the type act on its values; hence each realization is a class
- whose data are private, and one realization can replace another under the
- same concept (Liskov and Zilles, Parnas).
+ \f$ ( D , F , A ) \f$ (section 3.2 of the book) of the domains, among which
+ the <em>designated</em> one is the type being defined, the operations among
+ them, and the axioms that give their semantics: the pair
+ \f$ ( D , F ) \f$ is the <em>syntactic</em> specification, which a concept
+ of C++20 states, and \f$ A \f$ the <em>semantic</em> one, which no compiler
+ checks, and which is given either by equations among the operations
+ (<em>algebraic</em>) or by the precondition and the postcondition of each
+ operation (<em>constructive</em>). The library states the first in the
+ comments of `ADT.h` and checks the second by the macros of `Contract.h`;
+ each realization is a class whose data are private, so that one can replace
+ another under the same concept (Liskov and Zilles, Parnas; see
+ \manual{01-introduction,sec-1-2,section 1.2} of the manual).
 
  <table>
  <caption>The symbols of the headers of the area</caption>
@@ -91,10 +75,9 @@
  \section theory_ADS_adt Abstract data types and their axioms
 
  The concepts of `ADT.h` are the five abstract data types of chapters 3 and 4
- of the book, and the headers of the areas realize them, each in several
- ways; the concepts state the syntactic specification, so that a function
- template written on `Stack` takes any of the stacks of `include/ADS/stack`,
- and the axioms below are their semantics.
+ of the book, which they state as syntactic specifications, so that a
+ function template written on `Stack` takes any of the stacks of
+ `include/ADS/stack`; the axioms below are their semantics.
 
  <table>
  <caption>The concepts of <tt>ADT.h</tt>, their operations and the areas that
@@ -133,104 +116,64 @@
    \mathrm{pop}( \mathrm{push}( S , v ) ) = S ,
    \end{array} \tag{1}
  \f]
- while \f$ \mathrm{top}( \mathrm{create} ) \f$ and
- \f$ \mathrm{pop}( \mathrm{create} ) \f$ are undefined, i.e., `top()` and
- `pop()` are partial, with the precondition that the stack is not empty. Those
- of the QUEUE, for \f$ Q \f$ not empty, are
+ with `top()` and `pop()` partial, under the precondition that the stack is
+ not empty; those of the QUEUE, for \f$ Q \f$ not empty, are
  \f[
    \mathrm{top}( \mathrm{enqueue}( Q , v ) ) = \mathrm{top}( Q ) , \qquad
    \mathrm{dequeue}( \mathrm{enqueue}( Q , v ) ) =
    \mathrm{enqueue}( \mathrm{dequeue}( Q ) , v ) , \tag{2}
  \f]
- with \f$ \mathrm{empty}( \mathrm{create} ) = \mathbf{true} \f$,
- \f$ \mathrm{empty}( \mathrm{enqueue}( Q , v ) ) = \mathbf{false} \f$ for
- any \f$ Q \f$, \f$ \mathrm{top}( \mathrm{enqueue}( \mathrm{create} , v ) )
- = v \f$ and \f$ \mathrm{dequeue}( \mathrm{enqueue}( \mathrm{create} , v ) )
- = \mathrm{create} \f$; the difference between (1) and (2) is the whole
- difference between the two types, since their syntactic specifications are
- the same up to the names. Those of the SET and of the DICTIONARY define the
- observer on each constructor, e.g., for the SET
+ with \f$ \mathrm{top}( \mathrm{enqueue}( \mathrm{create} , v ) ) = v \f$
+ and \f$ \mathrm{dequeue}( \mathrm{enqueue}( \mathrm{create} , v ) ) =
+ \mathrm{create} \f$, the difference between (1) and (2) being the whole
+ difference between the two types; those of the SET define the observer on
+ each constructor,
  \f[
    \mathrm{contains}( x , \mathrm{insert}( y , A ) ) =
    ( x = y ) \lor \mathrm{contains}( x , A ) , \qquad
    \mathrm{contains}( x , \mathrm{remove}( y , A ) ) =
    ( x \ne y ) \land \mathrm{contains}( x , A ) , \tag{3}
  \f]
- with \f$ \mathrm{contains}( x , \mathrm{create} ) = \mathbf{false} \f$, so
- that inserting an item already there, or removing one that is not, leaves
- the set as it is (the library relaxes in this way the preconditions
- \f$ x \notin A \f$ and \f$ x \in A \f$ that some specifications state).
-
- <em>Lemma 1 (the normal form of the stacks).</em> By (1), every stack built
- by \f$ \mathrm{create} \f$, \f$ \mathrm{push} \f$ and \f$ \mathrm{pop} \f$,
- each \f$ \mathrm{pop} \f$ applied to a stack not empty, is equal to a term
+ so that inserting an item already there, or removing one that is not,
+ leaves the set as it is. By (1), every stack built by
+ \f$ \mathrm{create} \f$, \f$ \mathrm{push} \f$ and \f$ \mathrm{pop} \f$ is
+ equal to a term
  \f[
    \mathrm{push}( \cdots \mathrm{push}( \mathrm{push}( \mathrm{create} ,
    v_1 ) , v_2 ) \cdots , v_k ) , \quad k \ge 0 , \tag{4}
  \f]
- and the observers of a term (4) are known: it is empty if and only if
- \f$ k = 0 \f$, and its top is \f$ v_k \f$.
-
- Indeed, by induction on the number of operations of the term, a
- \f$ \mathrm{push} \f$ applied to a term (4) is a term (4), and a
- \f$ \mathrm{pop} \f$ applied to a term (4) with \f$ k \ge 1 \f$ is, by the
- last axiom of (1), the term (4) of \f$ v_1 , \ldots , v_{k-1} \f$. The axioms
- are therefore <em>sufficiently complete</em>: they decide the value of every
- observer on every stack, which is what makes them a specification rather
- than a list of properties (Guttag and Horning). The same holds for the queues
- by (2), the normal form being made of \f$ \mathrm{enqueue} \f$ alone (a
- \f$ \mathrm{dequeue} \f$ of a normal form of \f$ k \ge 1 \f$ items is, by
- induction on \f$ k \f$, the normal form of its last \f$ k - 1 \f$ items).
- For the sets, (3) decides \f$ \mathrm{contains}( x , A ) \f$ for every
- \f$ x \f$ and every term \f$ A \f$, by induction on \f$ A \f$; hence, if
- two sets are taken as equal when they contain the same items, every term is
- equal to a term made of \f$ \mathrm{insert} \f$ alone, on the distinct
- items that it contains, in any order.
-
- The SEQUENCE is specified in the constructive way, by its positions. As in
- the book, \f$ \mathrm{insert}( p , v ) \f$ with \f$ p = \mathit{pos}_i \f$
- puts \f$ v \f$ at the index \f$ i \f$, the old items from the index \f$ i \f$
- moving one place on, and returns the position of the new item, while
- \f$ \mathrm{remove}( p ) \f$ with \f$ p = \mathit{pos}_i \f$ removes the item
- of index \f$ i \f$ and returns the position of the new item of index
- \f$ i \f$; hence the axioms
+ whose observers are known, i.e., the axioms are sufficiently complete in
+ the sense of Guttag and Horning, and the same holds for the queues and the
+ sets (\manual{01-introduction,lem-1-1,Lemma 1.1} of the manual). The
+ SEQUENCE is specified in the constructive way, by its positions:
+ \f$ \mathrm{insert}( p , v ) \f$ with \f$ p = \mathit{pos}_i \f$ puts
+ \f$ v \f$ at the index \f$ i \f$ and returns its position, and
+ \f$ \mathrm{remove}( p ) \f$ returns the position of the new item of index
+ \f$ i \f$, hence the axioms
  \f[
    \mathrm{read}( \mathrm{insert}( p , v ) ) = v , \qquad
    \mathrm{remove}( \mathrm{insert}( p , v ) ) = s , \qquad
    \mathrm{read}( \mathrm{write}( p , v ) ) = v , \tag{5}
  \f]
- the last with the other items unchanged, and
- \f$ \mathrm{empty}( s ) = \mathrm{finished}( \mathrm{head}( s ) ) \f$, which
- makes `empty()` redundant. What a position is depends on the realization
- (an index, the address of a cell, a cursor, see \ref theory_sequence), and so
- does the cost of each operation, while (5) holds on all of them.
+ which hold on every realization, while what a position is, and the cost of
+ each operation, depend on it (see \ref theory_sequence, and
+ \manual{01-introduction,sec-1-3-2,section 1.3.2} of the manual).
 
  \section theory_ADS_contracts Contracts
 
- A <em>contract</em> of an operation is a pair of a precondition \f$ P \f$
- and a postcondition \f$ Q \f$, written \f$ \{ P \}\ \mathit{op}\ \{ Q \} \f$
- after Hoare: the caller ensures \f$ P \f$, and the operation, under
- \f$ P \f$, ensures \f$ Q \f$; a structure has also an <em>invariant</em>
- \f$ I \f$, which each operation that changes it may assume at its start and
- must restore at its end, i.e., \f$ \{ P \land I \}\ \mathit{op}\ \{ Q \land I
- \} \f$. A violated precondition is a bug of the caller, a violated
- postcondition or invariant a bug of the operation (Meyer); in either case
- `Contract.h` throws `contract_violation`, a `std::logic_error` whose message
- names the kind of contract, the condition, the function and the place in the
- source.
-
- Checking a contract costs time, and the costs differ by orders of magnitude:
- \f$ \mathrm{empty}() \f$ before a \f$ \mathrm{pop}() \f$ costs \f$ O( 1 ) \f$,
- the order of a heap after an insertion costs \f$ \Theta( n ) \f$, and that a
- vector is sorted before a binary search costs \f$ \Theta( n ) \f$ against
- the \f$ O( \log n ) \f$ of the search. A check of cost \f$ g( n ) \f$ added
- to an operation of cost \f$ t( n ) \f$ makes it cost
- \f$ O( t( n ) + g( n ) ) \f$, which is the same bound only if
- \f$ g( n ) = O( t( n ) ) \f$; an invariant of \f$ \Theta( n ) \f$ checked
- after each of \f$ k \f$ operations of \f$ O( 1 ) \f$ makes them cost
- \f$ \Theta( k n ) \f$, i.e., a linear algorithm quadratic. The library
- therefore sorts its checks by their cost with respect to the operation, and
- the level `ADS_CONTRACTS` chooses which are evaluated.
+ A <em>contract</em> \f$ \{ P \}\ \mathit{op}\ \{ Q \} \f$ (Hoare) binds the
+ caller to the precondition \f$ P \f$ and the operation to the postcondition
+ \f$ Q \f$, and an invariant \f$ I \f$ of the structure is assumed at the
+ start of each operation and restored at its end; a violated precondition
+ is a bug of the caller, a violated postcondition or invariant one of the
+ operation (Meyer), and in either case `Contract.h` throws
+ `contract_violation`, a `std::logic_error` whose message names the kind of
+ contract, the condition, the function and the place in the source. A check
+ of cost \f$ g( n ) \f$ keeps the bound \f$ O( t( n ) ) \f$ of an operation
+ if and only if \f$ g( n ) = O( t( n ) ) \f$
+ (\manual{01-introduction,lem-1-10,Lemma 1.10} of the manual); hence the
+ checks are sorted by their cost, and the level `ADS_CONTRACTS` chooses
+ which are evaluated.
 
  <table>
  <caption>The contracts of <tt>Contract.h</tt> and the level from which each is
@@ -247,25 +190,19 @@
      <td>more than the operation</td><td>3</td></tr>
  </table>
 
- At the level 1 the bounds of the operations hold as stated, since every
- precondition checked costs no more than its operation; at the level 3 they
- do not, and the level is meant for the tests. A condition is compiled at
- every level, so that it stays correct C++, but it is evaluated only from its
- own level; hence it must have no side effects, since a program must behave
- in the same way at every level. The macros mirror the `pre`, `post` and
- `contract_assert` of the contracts of C++26, by which they can be replaced
- when the compilers have them.
+ Up to the level 2 the bounds of the operations hold as stated, while the
+ level 3 is meant for the tests; a condition is compiled at every level and
+ evaluated only from its own, so that it must have no side effects, and the
+ macros mirror the `pre`, `post` and `contract_assert` of the contracts of
+ C++26 (see \manual{01-introduction,sec-1-7-1,section 1.7.1} of the manual).
 
  \section theory_ADS_iterators Iterators
 
- An <em>iterator</em> is a position in a container that can be read and moved
- to the next one, and the standard library sorts the iterators into
- <em>categories</em> by the moves they allow in \f$ O( 1 ) \f$ time; an
- algorithm states the category it needs (`std::sort()` a random-access
- iterator, `std::reverse()` a bidirectional one), and the iterators of
- `Iterators.h` give the containers of the library the category that their
- representation allows, so that the range-for, the algorithms of `std` and
- of `std::ranges`, and those of Boost visit them.
+ The iterators of `Iterators.h` give the containers of the library the
+ category of the standard library that their representation allows, i.e.,
+ the moves made in \f$ O( 1 ) \f$ time, so that the range-for, the
+ algorithms of `std` and of `std::ranges`, and those of Boost visit them
+ (see \manual{01-introduction,sec-1-8,section 1.8} of the manual).
 
  <table>
  <caption>The iterators of <tt>Iterators.h</tt> and their categories</caption>
@@ -297,107 +234,69 @@
  </table>
 
  A circular vector of capacity \f$ c \f$ whose first item is at the place
- \f$ \mathit{head} \f$ holds its item of index \f$ i \f$, counted from the
- head, at the place
+ \f$ \mathit{head} \f$ holds its item of index \f$ i \f$ at the place
  \f[
    ( \mathit{head} + i ) \bmod c , \quad 0 \le i < n \le c , \tag{6}
  \f]
  so that `CircularIterator` keeps the index \f$ i \f$ rather than the place,
- its moves and its differences are those of the integers, and the order of
- the items is that of the queue rather than that of the places.
-
- A table of \f$ m \f$ places of which \f$ n \f$ are occupied is visited by
- `SlotIterator` in \f$ \Theta( m ) \f$ time, since each place is examined
- once, i.e., in \f$ O( m / n ) \f$ amortized time per item, which is
- \f$ O( 1 ) \f$ when the load \f$ n / m \f$ is bounded from below by a
- constant, as in the hash tables that halve their table when they get too
- empty; a single step may examine
- \f$ \Theta( m ) \f$ places.
-
- <em>Lemma 2 (the visit in symmetric order by the path).</em> Let
- `PathIterator` keep the path \f$ \pi \f$ from the root to the current node
- \f$ x \f$. The next node in symmetric order is the leftmost node of the right
- subtree of \f$ x \f$ if \f$ x \f$ has a right child, and otherwise the lowest
- ancestor of \f$ x \f$ whose left subtree contains \f$ x \f$; a whole visit of
- a tree of \f$ n \f$ nodes costs \f$ \Theta( n ) \f$, i.e., \f$ O( 1 ) \f$
- amortized per step, and a single step costs \f$ O( h ) \f$.
-
- Indeed, the nodes of the right subtree of \f$ x \f$ come right after
- \f$ x \f$, the leftmost first; if there is no right subtree, all the nodes
- below the ancestor \f$ y \f$ described come before \f$ y \f$ and \f$ x \f$
- is the last of its left subtree, so that \f$ y \f$ follows \f$ x \f$. The
- path \f$ \pi \f$ gives the ancestors without links to the parents, and a step
- that goes down pushes the nodes it meets on \f$ \pi \f$, a step that goes up
- pops them. Each node is pushed once, when the visit first reaches it from its
- parent, and popped once, when the visit leaves its subtree; hence a whole
- visit makes \f$ n \f$ pushes and \f$ n \f$ pops, and since a step moves
- along one path from the root, it makes at most \f$ h \f$ of them. The path
- takes \f$ O( h ) \f$ space, against the link to the parent in every node
- that an iterator with no path needs, i.e., \f$ \Theta( n ) \f$ space; on a
- balanced tree \f$ h = O( \log n ) \f$.
+ and its moves and differences are those of the integers. `SlotIterator`
+ visits a table of \f$ m \f$ places, \f$ n \f$ of them occupied, in
+ \f$ \Theta( m ) \f$ time, i.e., \f$ O( m / n ) \f$ amortized per item and
+ \f$ O( 1 ) \f$ when the load is bounded from below, while a single step may
+ test \f$ \Theta( m ) \f$ places
+ (\manual{01-introduction,lem-1-12,Lemma 1.12} of the manual).
+ `PathIterator` keeps the path from the root to the current node instead of
+ the links to the parents, and steps to the leftmost node of the right
+ subtree, or else to the lowest ancestor whose left subtree holds the node;
+ a whole visit costs \f$ \Theta( n ) \f$, a step \f$ O( h ) \f$, and the
+ path \f$ O( h ) \f$ space (\manual{01-introduction,lem-1-13,Lemma 1.13}).
 
  \section theory_ADS_portable Portable primitives
 
- The product of two words of 64 bits is a number of 128 bits, which the
- processors give in one instruction and the languages do not; `Wide.h`
- takes it from `hwy::Mul128()` of Google Highway, which uses that
- instruction, with `ADS_WITH_HIGHWAY`, and otherwise computes it on the
- halves of 32 bits of the factors (`wideProductHalves()` of `Portable.h`). With
+ The product of two words of 64 bits is a number of 128 bits, which `Wide.h`
+ takes from `hwy::Mul128()` of Google Highway with `ADS_WITH_HIGHWAY`, and
+ otherwise computes on the halves of 32 bits of the factors
+ (`wideProductHalves()` of `Portable.h`): with
  \f$ a = a_1 2^{32} + a_0 \f$ and \f$ b = b_1 2^{32} + b_0 \f$,
- \f$ 0 \le a_0 , a_1 , b_0 , b_1 < 2^{32} \f$, one has
  \f[
    a b = a_1 b_1 2^{64} + ( a_0 b_1 + a_1 b_0 ) 2^{32} + a_0 b_0 , \tag{7}
  \f]
- four products of 32 bits, each of which fits in 64 bits. The sum of the
- middle terms with the high half of \f$ a_0 b_0 \f$ is computed on the low
- halves of the middle products, i.e., as three numbers below \f$ 2^{32} \f$,
- whose sum is below \f$ 3 \cdot 2^{32} \f$ and fits in a word with no
- overflow; its high half is the carry into the high word of the product.
- The integers of any length of `BigInteger.h` call `wideProductHalves()`
- in place of the product of Boost when `ADS_BIGINT_PORTABLE` is defined, so
- that the library has one product of two words. The quotient of a number of
- two words by one (`wideDivide()`) is that of two digits of 32 bits by one,
- twice, after the divisor is shifted to its top bit, each estimate being
- corrected at most twice (Hacker's Delight, figure 9-3). In the same way,
- the signed integers of 128 bits are two words in two's complement, and the
- sum carries 1 into the high word exactly when the sum of the low words,
- modulo \f$ 2^{64} \f$, is smaller than either of them. These are details of the
- implementation, out of the API reference.
+ four products that each fit in 64 bits, summed with no overflow of an
+ intermediate word (\manual{01-introduction,lem-1-8,Lemma 1.8} of the
+ manual). The integers of `BigInteger.h` use the same product when
+ `ADS_BIGINT_PORTABLE` is defined, the quotient of two words by one
+ (`wideDivide()`) follows figure 9-3 of Hacker's Delight, and the signed
+ integers of 128 bits are two words in two's complement, whose sum carries
+ into the high word exactly when the low sum, modulo \f$ 2^{64} \f$, is
+ smaller than either low word (\manual{01-introduction,lem-1-9,Lemma 1.9};
+ see \manual{01-introduction,sec-1-6,section 1.6} of the manual).
 
  \section theory_ADS_modifications Typed modifications
 
  A structure whose items have stable handles is, for the observers, a
- partial map \f$ \sigma \f$ from the handles to the states of the items,
- where the state of an item is the tuple of its attributes (its key, its
- value, and any other attribute \f$ A \f$, e.g., the cost of an arc), and
- \f$ \sigma( h ) = \bot \f$ when no item has the handle \f$ h \f$. An event of
- an item is a step of \f$ \sigma \f$ at one handle that carries both its
- ends: \f$ \mathrm{Inserted}( h , s ) \f$ takes \f$ \sigma( h ) \f$ from
- \f$ \bot \f$ to \f$ s \f$, \f$ \mathrm{Erased}( h , s ) \f$ from \f$ s \f$ to
- \f$ \bot \f$, and \f$ \mathrm{Changed}_A( h , a , b ) \f$ changes the
- attribute \f$ A \f$ of \f$ \sigma( h ) \f$ from \f$ a \f$ to \f$ b \f$; the
- events of the whole structure (\f$ \mathrm{Cleared} \f$, which makes
- \f$ \sigma \f$ empty, \f$ \mathrm{Rebuilt} \f$, after which any \f$ \sigma \f$
- is possible, \f$ \mathrm{Shifted}_A( \delta ) \f$, which adds \f$ \delta \f$
- to the attribute \f$ A \f$ of every item, \f$ \mathrm{Replaced}_A \f$ and
- the relocations) are not of one item. A sequence of events is a
- <em>history</em> of \f$ \sigma_0 \f$ when each event starts from the state
- that the previous ones leave. Since an event carries the old state as well
- as the new one, an observer that reads the events only, and not the
- structure, is correct whatever happened after them, and every event of an
- item has an inverse, the step back, which `inverse()` gives.
+ partial map \f$ \sigma \f$ from the handles to the states of the items, the
+ state being the tuple of the attributes (the key, the value, any other
+ attribute \f$ A \f$), and \f$ \sigma( h ) = \bot \f$ when no item has the
+ handle \f$ h \f$. An event of an item is a step of \f$ \sigma \f$ at one
+ handle that carries both its ends:
+ \f$ \mathrm{Inserted}( h , s ) \f$, \f$ \mathrm{Erased}( h , s ) \f$ and
+ \f$ \mathrm{Changed}_A( h , a , b ) \f$; the events of the whole structure
+ (\f$ \mathrm{Cleared} \f$, \f$ \mathrm{Rebuilt} \f$,
+ \f$ \mathrm{Shifted}_A( \delta ) \f$, \f$ \mathrm{Replaced}_A \f$ and the
+ relocations) are not of one item. A sequence of events is a
+ <em>history</em> when each event starts from the state that the previous
+ ones leave; since an event carries the old state too, an observer that
+ reads the events alone is correct whatever happened after them, and each
+ event of an item has an inverse, which `inverse()` gives.
 
- The <em>net effect</em> of a batch \f$ B \f$ is a sequence \f$ C \f$ that
- leads from \f$ \sigma_0 \f$ to the state to which \f$ B \f$ leads. The
- coalescing of `Modification.h` builds it in three steps: (i) everything
- before the last \f$ \mathrm{Cleared} \f$ or \f$ \mathrm{Rebuilt} \f$ is
- dropped, since the state after them does not depend on it; (ii) the events
- that are not of one item split what remains into runs, and they are kept in
- place, consecutive shifts of one attribute added into one (dropped if the
- sum is zero) and consecutive replacements of one attribute made one; (iii)
- within a run the events of each handle are reduced, in the order of their
- first event, by pushing them one by one on a list \f$ N \f$ of net events of
- the handle with the rules
+ The <em>net effect</em> \f$ C \f$ of a batch \f$ B \f$ leads to the state
+ to which \f$ B \f$ leads, and `Modification.h` builds it in three steps:
+ (i) everything before the last \f$ \mathrm{Cleared} \f$ or
+ \f$ \mathrm{Rebuilt} \f$ is dropped; (ii) the events that are not of one
+ item split the rest into runs, and stay in place, consecutive shifts and
+ replacements of one attribute merged into one; (iii) within a run the events
+ of each handle are pushed one by one on a list \f$ N \f$ of its net events
+ with the rules
  \f[
  \begin{array}{rcl}
  N \cdot \mathrm{Inserted}( h , s ) \cdot \mathrm{Erased}( h , s ) & \to &
@@ -414,311 +313,136 @@
    \prod_{A : s_A \ne t_A} \mathrm{Changed}_A( h , s_A , t_A ) ,
  \end{array} \tag{8}
  \f]
- where a change of an attribute moves past the changes of the other
- attributes of the handle (they commute, since they write disjoint parts of
- the state), a change with \f$ a = b \f$ (a touch) is dropped, and the last
- rule applies only when the structure emits the changes that it needs (a
- structure with no \f$ \mathrm{KeyChanged} \f$ keeps the erasure and the
- insertion of an item whose key differs). The attribute of the key is
- \f$ \mathrm{Key} \f$ unless the handle names another one
- (`mod::key_attribute`): the key of an arc of a graph is its cost, so that
- for an arc \f$ \mathrm{Key} \f$ reads \f$ \mathrm{Cost} \f$ in the
- rules above. In the third rule
- \f$ c \f$ is the value of the reduction of \f$ A \f$: the last value by
- default, the least or the largest of \f$ b \f$ and \f$ c \f$ for an
- attribute whose changes are merged by a minimum or a maximum (the absolute
- values of a relaxation, which need not be a history), and
- \f$ b + ( c - b' ) \f$ for one whose changes add up, \f$ b' \f$ being the
- old value of the second change.
+ which are (1.15) of the manual. A change of an attribute moves past the
+ changes of the others, a touch (\f$ a = b \f$) is dropped, and the last rule
+ applies only when the structure emits the changes it needs; the attribute
+ of the key is \f$ \mathrm{Key} \f$ unless the handle names another one
+ (`mod::key_attribute`, the cost of an arc of a graph), and in the third rule
+ \f$ c \f$ is the result of the reduction of \f$ A \f$: the last value by
+ default, the least or the largest for an attribute merged by a minimum or a
+ maximum, and \f$ b + ( c - b' ) \f$ for one whose changes add up,
+ \f$ b' \f$ being the old value of the second change. On a history with the
+ reduction `last`, \f$ C \f$ is a history to the same state,
+ \f$ |C| \le |B| \f$, built in \f$ O( |B| ) \f$ expected time
+ (\manual{01-introduction,lem-1-15,Lemma 1.15} of the manual); the global
+ events bound the runs instead of going last, since an item inserted with an
+ absolute key after a shift would be shifted twice.
 
- <b>Lemma 1.</b> <em>Let \f$ B \f$ be a history of \f$ \sigma_0 \f$ whose
- attributes have the reduction `last`, and \f$ C \f$ its net effect by (i),
- (ii) and (iii). Then \f$ C \f$ is a history of \f$ \sigma_0 \f$ that leads
- to the state to which \f$ B \f$ leads, \f$ |C| \le |B| \f$, and \f$ C \f$ is
- built in \f$ O( |B| ) \f$ expected time when the number of kinds of event is
- a constant.</em>
+ A mutator tests `listened< E >`, a constant of the subject by which the
+ event, the read of the old state and the test vanish at compile time for
+ `NoObservers` and for static observers with no `on()` of \f$ E \f$, and
+ `wants< E >()`, true when some observer wants \f$ E \f$ and no mute is open
+ (`live< E >()`, the same test with the mutes disregarded, and `emit( e )`
+ are kept as synonyms of `wants< E >()` and `tell( e )`);
+ `bench/zerocost.py` checks by callgrind and by the code that with
+ `NoObservers` a change is that of the plain structure byte for byte (see
+ \manual{01-introduction,sec-1-13,section 1.13} of the manual). Outside a
+ batch an insertion and a change are told after the change, an erasure
+ before it; an `on()` that throws makes the observers already told get the
+ inverse events and the structure undo its change, the strong guarantee of
+ Abrahams when the undo does not throw, and a batch left by an exception is
+ discarded. `UndoLog` keeps the events of a history, whose inverses in the
+ reverse order lead back to any checkpoint.
 
- <em>Proof.</em> Step (i) is correct because \f$ \mathrm{Cleared} \f$ and
- \f$ \mathrm{Rebuilt} \f$ start from any state. The events of different
- handles within a run commute, since each reads and writes the state of its
- own handle only; hence a run can be replayed handle by handle, and it
- suffices that each rule of (8) replaces two steps at one handle by steps
- that lead from the same state to the same state. The first rule takes
- \f$ \bot \f$ to \f$ s \f$ and back; the second inserts directly the state
- after the change; the third composes two changes of one attribute, and
- vanishes when the attribute returns to its value; the fourth erases from
- the state before the change, which is the state that the erasure of the
- history takes away, the attribute restored; the fifth goes from \f$ s \f$ to
- \f$ t \f$ by one change per attribute that differs. Each rule leaves at most
- as many events as it takes, so that \f$ |C| \le |B| \f$, and a list
- \f$ N \f$ holds at most one insertion or erasure and one change per
- attribute (plus an erasure and an insertion when the changes are missing),
- a constant; a hash table on the handles finds the list of each event in
- \f$ O( 1 ) \f$ expected time. \f$ \square \f$
+ A <em>channel</em> (`Channel`) is a batch on each of several structures
+ \f$ s_1 , \ldots , s_k \f$ that one observer follows, closed in this order;
+ each observer gets one `group_begin()` before its first events of the
+ channel and one `group_end()` after the last, and between them a history of
+ each \f$ s_i \f$ that it observes from its state before the channel to its
+ state after it (\manual{01-introduction,lem-1-16,Lemma 1.16} of the
+ manual). A structure that owns inner blocks, each named by a tag and an
+ index, forms with them a tree, whose observers receive the event \f$ e \f$
+ of type \f$ E \f$ of the block of tag \f$ T \f$ as
+ \f$ \mathrm{Inner}\langle T , E \rangle \f$; the policy `Relay` sends
+ \f$ e \f$ up exactly when the outer structure declares that type and
+ someone may listen, and a block that sends nothing compiles to its plain
+ code. The batches of a block are those of the root, which coalesces its own
+ events and those of each block apart, so that, when each event changes its
+ block alone, the result is a history of the tree of at most as many events
+ (from \manual{01-introduction,lem-1-17,Lemma 1.17} to
+ \manual{01-introduction,lem-1-19,Lemma 1.19}, in
+ \manual{01-introduction,sec-1-13-1,section 1.13.1} of the manual).
 
- We remark that \f$ C \f$ is a history of the map \f$ \sigma \f$ from the
- handles to their states, whose every state is allowed; a structure whose
- allowed states are constrained across handles (e.g., the forests of a
- link-cut tree) need not allow every state that \f$ C \f$ goes through in
- the order of the first events. When its allowed states are closed under
- subsets (a forest, a matching), the order of the erasures, then the
- changes, then the insertions is a history of allowed states: with
- \f$ E \f$ and \f$ I \f$ the items erased and inserted, every state after a
- prefix of the erasures is a subset of \f$ \sigma_0 \f$, and every state
- after them and a prefix of the insertions a subset of the final one; dually
- for the insertions first and the states closed under supersets. A
- structure declares the order of its batches (`Linearization`), which the
- subject applies to every observer, and a list that declares its
- commutation (`commute_traits`) has its runs coalesced by it.
+ The events of the progress of an algorithm are global events of a
+ `SubjectMember`, which compiles to nothing with `NoObservers`
+ (\manual{01-introduction,sec-1-13-2,section 1.13.2}); `DynamicTranslator`
+ gives each object of a hierarchy of classes the event of the first rule
+ that classifies it, and \f$ \mathrm{Rebuilt} \f$ when none does
+ (\manual{01-introduction,lem-1-20,Lemma 1.20}); `mod::Pending` consolidates
+ the events of an observer that works at its next query into the net event
+ of each key, and the `Group` of a batch carries the union of the effects of
+ its net events, an over-approximation on which `EffectsPolicy` decides
+ between a repair and a computation from scratch
+ (\manual{01-introduction,lem-1-21,Lemma 1.21} and
+ \manual{01-introduction,lem-1-22,Lemma 1.22} of the manual).
 
- The global events cannot be moved past the events of the items, since an
- item inserted with an absolute key after a shift would be shifted twice;
- they bound the runs instead of going last. A relocation and a permutation
- change the meaning of the handles, and bound the runs for the same
- reason.
-
- A mutator tests two predicates before it builds an event of the kind
- \f$ E \f$: `listened< E >`, a constant of the subject, false for
- `NoObservers` and for static observers with no `on()` of \f$ E \f$, in which
- case the event, the read of the old state and the test vanish at compile
- time; and `wants< E >()`, true when some observer wants \f$ E \f$ now and
- no mute is open (a constant for a static observer with no mask, a test of
- the bit of \f$ E \f$ in the union of the masks for the dynamic ones);
- `live< E >()`, the same test with the mutes disregarded, and `emit( e )`
- are kept as synonyms of `wants< E >()` and `tell( e )`. The path that
- builds and sends the event is a cold function out of line when the subject
- is dynamic, so that the change with nobody attached costs the load and the
- test of the mask; `bench/zerocost.py` checks both claims by the
- instructions that callgrind counts and by the code of the changes, which
- with `NoObservers` is that of the plain structure byte for byte, and with a
- static observer that does not want the kind that of `NoObservers`.
-
- Outside a batch an insertion and a change are told after the change, and
- an erasure after it by the structures of ADS, before it by an emitter that
- declares so (`Timing`, e.g., the tap of the notifiers of abLEMON), checked
- against the time that an observer which reads the structure at an erasure
- declares; `on()` of the erasures and of the global events that
- lose information must not throw. When an `on()` of an insertion or a change
- throws, the observers already told get the inverse event in the reverse
- order, the structure undoes its own change and the exception goes on; this
- is the strong guarantee of Abrahams whenever the undo of the structure does
- not throw, and `prepare()` gives it with no undo, since it refuses before
- anything changes. A batch tells nothing before its close, so that a batch
- left by an exception is discarded: the structure goes back to its
- checkpoint if it has one, and the observers get \f$ \mathrm{Rebuilt} \f$
- otherwise. `UndoLog` keeps the events of a history, from which the inverses
- in the reverse order give a history back to any of its checkpoints.
-
- A change of several structures that one observer follows (e.g., the
- costs, the upper bounds and the supplies of a network, each in a map of
- its own) is made under a <em>channel</em>, a batch on each of the
- structures \f$ s_1 , \ldots , s_k \f$ whose close (`Channel`) closes the
- batches in this order and calls the group hooks of each observer once:
- its `group_begin()` before the first events that it receives from the
- channel, and its `group_end()` after the last batch has sent its events,
- the observers being told apart by their addresses, so that a static
- observer of one structure and a dynamic one of another are the same
- observer when they are the same object. By Lemma 1 applied to each
- structure, an observer receives, between its two hooks, for each
- \f$ s_i \f$ that it observes, a history that leads from the state of
- \f$ s_i \f$ before the channel to its state after it, and nothing else;
- its hooks are called once each, since the channel records each observer
- whose `group_begin()` it called and suppresses its later ones and all its
- `group_end()` until the end. A channel or a batch opened on a structure
- inside a channel only counts, as a batch inside a batch does, and a
- structure that a batch holds before the channel opens sends its events at
- the close of that batch. If the scope of the channel exits by an
- exception, every batch is abandoned as above; if an observer throws while
- a batch sends its events, the batches not yet closed are abandoned, the
- group hooks begun are ended, and the exception goes on. A channel over
- structures with `NoObservers` only holds nothing and does nothing.
-
- A structure that owns other structures (its <em>inner blocks</em>, each
- named by a tag, a type fixed at compile time, and by an index at run time
- when the tag names an array of blocks) forms with them a tree, and its
- observers receive the event \f$ e \f$ of type \f$ E \f$ of the block of tag
- \f$ T \f$ as \f$ \mathrm{Inner}\langle T , E \rangle \f$, whose role and
- effects are those of \f$ E \f$ and whose concern is the list of the tags
- from the outer structure to the block where \f$ e \f$ happened. The subject
- policy of the block, `Relay`, sends \f$ e \f$ to the outer subject exactly
- when the outer structure declares
- \f$ \mathrm{Inner}\langle T , E \rangle \f$ and someone may listen to it
- there, a constant of the type; when this holds for no event of the block
- and the block has no observers of its own, its subject is that of
- `NoObservers`, and the block compiles to its plain code. A block keeps no
- buffer: its batches are those of the root of the tree, which collects every
- event of the tree while a batch is open at any level and, at the close of
- the outermost one, drops everything before its own last
- \f$ \mathrm{Cleared} \f$ or \f$ \mathrm{Rebuilt} \f$ and coalesces its own
- events and those of each block apart (by its tag and its index, with the
- traits of the list of the block), the blocks in the order of their first
- events. If each event changes the state of its block alone, the events of
- two blocks commute, and by Lemma 1 on each block the result is a history of
- the tree from the state before the batch to the state after it, of at most
- as many events; outside a batch, every event goes up at once, wrapped once
- per level, after the observers of each level. The observers of a block are
- told at once (an outer structure translates the events of a block into its
- own in this way), an observer of the inner structure is attached to the
- outer one through `mod::Unwrap`, and `tell( e , undo )` gives the strong
- guarantee across the levels.
-
- The events of the progress of an algorithm (one per step, e.g., the nodes
- that a search expands) are global events of a subject held in a
- `SubjectMember`, empty with `NoObservers` and with `Static<>`, so that the
- step compiles to its code with no event. A hierarchy of classes with a
- virtual base (the changes of a client) is translated into events by
- `DynamicTranslator`, whose table of rules gives each object the event of
- the first rule that classifies it, and \f$ \mathrm{Rebuilt} \f$ when none
- does; an observer correct under the events of the rules, and that
- recomputes at \f$ \mathrm{Rebuilt} \f$, is thus correct after each object,
- and the groups of the client are batches of the subject.
-
- An observer that works at its next query keeps its events in a
- `mod::Pending`, which consolidates each of them online into the net event
- of its key, as `coalesceByKey()` does at once on a history, a key whose
- events compose into nothing vanishing until its next event; a batch whose
- events net to nothing sends nothing at all. The `Group` of a batch carries
- the union of the effects of its net events and their counts per effect, an
- over-approximation for an observer that wants only some kinds, on which
- `EffectsPolicy` decides between a repair and a computation from scratch
- before any event is read; an observer may also ask for the erasures of
- each run of events of items first and the insertions last, which keeps a
- history since the events of distinct handles commute. The observers of
- one block are attached through the root by the tag and the index of the
- block, and an event of the block reaches them alone, while the
- \f$ \mathrm{Rebuilt} \f$ of the structure, which may change every block,
- reaches them all; the liveness of a block is one load of a word of the
- root at any depth. An observer that keeps a copy of its structure (a
- <em>view</em>) hears every kind of event that it has no `on()` for as
- \f$ \mathrm{Rebuilt} \f$, so that no change escapes it.
+ A structure whose allowed states are constrained across handles (a forest,
+ a matching) declares the order of the net events of its batches
+ (`Linearization`, the erasures or the insertions first), which the subject
+ applies to every observer, the run engine follows the commutation that a
+ list declares (`commute_traits`), and an observer that keeps a copy of its
+ structure hears every kind of event that it has no `on()` for as
+ \f$ \mathrm{Rebuilt} \f$ (\manual{01-introduction,sec-1-13-4,section 1.13.4}
+ of the manual).
 
  \section theory_ADS_capabilities Capabilities
 
- An algorithm that takes a structure as a type may ask what the structure
- can do, and choose its faster path at compile time; `Capabilities.h`
- gives the vocabulary of these questions, which is of three kinds because
- the answers are of three kinds. A concept of C++20 decides a question of
- syntax (whether `split()` exists and what it takes), but not one of
- meaning: a structure whose `rank()` scans its items satisfies the same
- concept as one whose `rank()` reads a counter, and the items of a heap
- that moves them satisfy the same requirements as those of a heap of
- nodes. The second kind is therefore an explicit opt-in of the structure,
- a variable template that it specializes (`enable_stable_references< S >`,
- as `std::ranges::enable_borrowed_range` of the standard) or a static
- member that it declares (`Q::decrease_key`, `S::monotone`); a structure
- that says nothing gets the conservative answer. The third kind is a
- property that a wrapper must pass on without knowing it, since a wrapper
- written today cannot list the properties of tomorrow: a query
- `s.query( tag )`, answered by the structure if it has a static member for
- the tag and by the default of the tag otherwise, which `ObservedGraph`
- forwards to its graph and `Shadow` composes from its two observers by the
- meet of the tag (the conjunction for the stable references and for the
- reads that may run with writes, the worse of the two classes of time for
- `rank()`), as the environments of P2300 forward their queries.
+ `Capabilities.h` gives the vocabulary of the questions that an algorithm
+ may ask of a structure to choose its faster path at compile time, of three
+ kinds: a concept of C++20 for a question of syntax; an explicit opt-in of
+ the structure for one of meaning, a variable template that it specializes
+ (`enable_stable_references< S >`) or a static member that it declares
+ (`Q::decrease_key`, `S::monotone`), with the conservative answer when it
+ says nothing; and a query `s.query( tag )` for a property that a wrapper
+ must pass on without knowing it, which `ObservedGraph` forwards and
+ `Shadow` composes by the meet of the tag, as the environments of P2300 do.
+ The customization point objects of Niebler (`reserve()`, `prefetch()`,
+ `insert_bulk()`, and the three of `QueueCustomization.h`) call the member,
+ else a free function found by argument-dependent lookup, else a default
+ (see \manual{01-introduction,sec-1-14,section 1.14} of the manual).
 
- The customization point objects of Niebler are used only where a type
- that ADS does not own may lack an operation that has a sensible default:
- `reserve( s , n )` does nothing for a `std::list`, `prefetch( s , k )`
- does nothing where no prefetch is known, and `insert_bulk( s , r )`
- inserts the items one by one; each calls the member if there is one, else
- a free function found by argument-dependent lookup, else the default. The
- three of the priority queues in `QueueCustomization.h` read the members
- of the book first and the spelling of the standard last, so that
- `std::priority_queue` models the base `PriorityQueue` as it is.
-
- A priority queue lowers the key of an item in one of two ways, and
- `decrease_key_of< Q >()` tells them apart: natively, by `decrease()` on
- the handle that the insertion gave, or lazily, by a new insertion of the
- item with the lower key, the older copies left in the queue and skipped
- when they come out. Neither is better in general: the lazy form needs no
- handles and no table of positions, at the price of a queue that holds one
- copy per decrease instead of one per item, and on sparse graphs it is
- often the faster of the two (Chen et al.). The shortest paths of
- `ShortestPaths.h` and Prim's algorithm of `MinimumSpanningTree.h` take
- either; in the lazy case the frontier keeps, for each node, whether it is
- in \f$ S \f$, and skips a copy whose node is not. The native form is read
- through `queue_decrease( q , h , p )`, the member `decrease()` of a queue
- with the handles of the book or a free function found by
- argument-dependent lookup, so that a mutable heap of another library (the
- heaps of Boost.Heap, by `ADS/interop/boost/Heap.h`, where a decrease in
- the sense of ADS is the `increase()` of Boost, toward the top) lowers its
- keys natively with no wrapper.
-
- <b>Lemma 2.</b> <em>Let the priorities of the copies be the pairs
- \f$ ( d , v ) \f$ of a distance and a node, inserted at each fall of the
- distance of \f$ v \f$. Then the lazy frontier extracts the same nodes, in
- the same order and with the same counts, as a native one on the same
- graph.</em>
-
- <em>Proof.</em> The distance of a node only falls, so that the last copy
- of \f$ v \f$ inserted has the least priority among the copies of
- \f$ v \f$ in the queue; while \f$ v \f$ is in \f$ S \f$, that copy is the
- one with the priority \f$ ( d_v , v ) \f$ which the native queue holds.
- When \f$ v \f$ leaves \f$ S \f$ its other copies have larger priorities and
- are skipped, and if \f$ v \f$ enters \f$ S \f$ again (with negative weights)
- its new copy is again the least of its copies. Hence at each extraction
- the least copy of a node in \f$ S \f$ is the least entry of the native
- queue, the pairs being distinct, and the stale copies before it are
- skipped without counting; the additions and the decreases are the calls
- of the prototype, the same in both. \f$ \square \f$
+ `decrease_key_of< Q >()` tells apart a priority queue that lowers a key
+ natively, by `decrease()` on a handle (read through
+ `queue_decrease( q , h , p )`, also for the heaps of Boost.Heap), from one
+ that does it lazily, by a new insertion, the older copies skipped when they
+ come out (Chen et al.); `ShortestPaths.h` and Prim's algorithm of
+ `MinimumSpanningTree.h` take either. With the priorities \f$ ( d , v ) \f$
+ of a distance and a node, the lazy frontier extracts the same nodes, in the
+ same order and with the same counts, as a native one
+ (\manual{01-introduction,lem-1-23,Lemma 1.23} of the manual).
 
  \section theory_ADS_algebra The algebra of the aggregates
 
- A structure that keeps an aggregate, i.e., the combination
- \f$ a_1 \oplus \cdots \oplus a_n \f$ of some values by an associative
- operation with an identity \f$ e \f$ (the prefix sums of an array, the
- aggregate of a window, the augmentation of a tree), must update it when a
- value enters, leaves or changes, and the cheapest rule depends on the
- algebra of \f$ \oplus \f$, not on the structure. `Algebra.h` names the
- algebras by concepts on static members of the type `G` that defines
- \f$ \oplus \f$: a `Monoid` has `identity()` and `combine()`; a
- `CommutativeMonoid` declares `commutative`; a `Group` has `inverse()`; a
- `Selective` monoid declares `selective`, the promise that
- \f$ a \oplus b \in \{ a , b \} \f$; an `Action` of maps on a monoid has the
- identity map, the composition and the application of a map to the
- aggregate of \f$ n \f$ values, the ingredients of the lazy updates of a
- range. The flags are opt-ins, since no syntax shows that an operation
- commutes or selects, and the existing augmentations of `JoinTree`, which
- have `identity()`, `from()` and `combine()`, are monoids as they are. The
- concepts do not prove the laws, which the tests check on the algebras of
- ADS (the sums, the minima, the maxima) and on an operation that does not
- commute for each concept that does not require it.
+ A structure that keeps an aggregate
+ \f$ a_1 \oplus \cdots \oplus a_n \f$ of some values, by an associative
+ operation with an identity \f$ e \f$, updates it by the cheapest rule that
+ the algebra of \f$ \oplus \f$ allows, and `Algebra.h` names the algebras by
+ concepts on the static members of the type `G`: a `Monoid` has
+ `identity()` and `combine()`, a `CommutativeMonoid` declares
+ `commutative`, a `Group` has `inverse()`, a `Selective` monoid declares
+ `selective` (\f$ a \oplus b \in \{ a , b \} \f$), and an `Action` of maps
+ on a monoid has what the lazy updates of a range need; the flags are
+ opt-ins, and the tests check the laws (see
+ \manual{01-introduction,sec-1-15-2,section 1.15.2} of the manual).
 
- <b>Lemma 3.</b> <em>Let \f$ c = x \oplus a \oplus y \f$ be an aggregate in
- which the value \f$ a \f$ is replaced by \f$ b \f$, and
- \f$ c' = x \oplus b \oplus y \f$. (i) In an abelian group,
- \f$ c' = c \oplus a^{-1} \oplus b \f$. (ii) In a commutative monoid, if
- \f$ b = a \oplus d \f$ then \f$ c' = c \oplus d \f$. (iii) In a group, if
- \f$ x = e \f$ then \f$ c' = b \oplus a^{-1} \oplus c \f$; if \f$ y = e \f$,
- \f$ c' = c \oplus a^{-1} \oplus b \f$. (iv) In a selective monoid, the
- aggregate of any values is one of them, or \f$ e \f$ if there is
- none.</em>
-
- <em>Proof.</em> (i) By commutativity \f$ c = a \oplus x \oplus y \f$, so
- that \f$ c \oplus a^{-1} \oplus b = a \oplus a^{-1} \oplus x \oplus y
- \oplus b = x \oplus b \oplus y \f$. (ii) \f$ c \oplus d = x \oplus y \oplus
- a \oplus d = x \oplus ( a \oplus d ) \oplus y \f$. (iii) With
- \f$ x = e \f$, \f$ b \oplus a^{-1} \oplus c = b \oplus a^{-1} \oplus a
- \oplus y = b \oplus y \f$, and symmetrically with \f$ y = e \f$, by
- associativity alone. (iv) By induction on the number of operands, each
- combination being one of its two operands. \f$ \square \f$
-
- Lemma 3 is the dispatch of the structures: (i) is the update of a prefix
- sum by its difference (`Fenwick`, see \ref theory_sequence_fenwick) and
- the free partial retroactivity of an abelian group, (ii) the `add()` of a
- commutative monoid (a maximum raised), (iii) the removal of the first
- value of a window and the insertion of the last (subtract-on-evict, see
- \ref theory_queue_sliding), which needs no commutativity, and (iv) the
- monotone deque of a window of minima. A monoid with none of these
- properties can only recombine the parts that the change touched, which
- the structures do in \f$ O( \log n ) \f$ combinations (a tree) or in
- \f$ O( 1 ) \f$ amortized (two stacks). When the values are not exact
- (`exact_v` false, i.e., floating point) the inverse of (i) and (iii)
- does not undo the rounding of the combination, and a group aggregate
- drifts; the structures then recompute it from the values every
- `period()` updates, at \f$ O( 1 ) \f$ amortized cost when the period is at
- least the number of values, and their audits catch a drift beyond the
- tolerance of a test.
+ When the operand \f$ a \f$ of \f$ c = x \oplus a \oplus y \f$ becomes
+ \f$ b \f$, the new aggregate is (i) \f$ c \oplus a^{-1} \oplus b \f$ in an
+ abelian group, (ii) \f$ c \oplus d \f$ in a commutative monoid when
+ \f$ b = a \oplus d \f$, (iii) \f$ b \oplus a^{-1} \oplus c \f$ in a group
+ when \f$ x = e \f$, and \f$ c \oplus a^{-1} \oplus b \f$ when
+ \f$ y = e \f$, while (iv) in a selective monoid an aggregate is one of its
+ values, or \f$ e \f$ (\manual{01-introduction,lem-1-25,Lemma 1.25} of the
+ manual). This is the dispatch of the structures: (i) is the update of a
+ prefix sum by its difference (`Fenwick`, see \ref theory_sequence_fenwick),
+ (ii) the `add()` of a commutative monoid, (iii) the subtract-on-evict of a
+ window (see \ref theory_queue_sliding), and (iv) the monotone deque of a
+ window of minima; a monoid with none of these properties recombines the
+ parts that the change touched, in \f$ O( \log n ) \f$ combinations (a tree)
+ or in \f$ O( 1 ) \f$ amortized (two stacks). When the values are not exact
+ (`exact_v` false), the inverse does not undo the rounding, and the
+ structures recompute a group aggregate from the values every `period()`
+ updates, at \f$ O( 1 ) \f$ amortized cost when the period is at least the
+ number of values.
 
  \section theory_ADS_refs References
 

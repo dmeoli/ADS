@@ -64,51 +64,54 @@ page of each of its headers.
 
 ### What it says
 
-Model: `docs/theory/graph.dox`. The sections, each with `\section
-theory_<folder>_<name> <Title in sentence case>`, are:
+The page is what a reader of the API reference needs next to the classes,
+and no more: the arguments are in the chapter of the manual that documents
+the area, which the page links section by section, so that a proof is
+written once. The sections, each with `\section theory_<folder>_<name>
+<Title in sentence case>`, are:
 
 1. an opening paragraph, before `\tableofcontents`: what the headers of the
-   area realize, which chapters of the book they follow, and what the page
-   collects, with `\ref` to its sections;
+   area realize, which chapters of the book they follow, what the page
+   collects, with `\ref` to its sections, and the chapter of the manual
+   that has the proofs, the figures and the discussion;
 2. "Definitions and notation": the objects and the symbols shared by the
    headers, with an HTML table of the symbols (`<caption>`, then rows of
    `<th>` and `<td>`), each symbol in `\f$ ... \f$`; a caption may hold
    formulae and code, which the Sphinx site shows as text, since a caption
    of Breathe holds text only [see `caption_text()` in `docs/conf.py`];
 3. for an area of data structures, the realizations and the costs of their
-   operations, as a table, followed by the reason of each cost that is not
-   obvious and by the case in which each realization is preferable;
-4. one section per family of algorithms: the property on which the
-   correctness rests, as a statement, and the argument behind each bound
-   (the argument, not the bound alone: why each node enters the queue once,
-   why each node leaves it at most n times, and so on); the variants and
-   how they compare, as a table when there are more than two;
+   operations, as a table, followed by at most one short paragraph on the
+   case in which each realization is preferable;
+4. one section per family of algorithms, with one paragraph per algorithm:
+   what it computes, the property on which its correctness rests and its
+   bound, stated and not argued, and the link to the section or the lemma
+   of the manual that proves them; the variants and how they compare, as a
+   table when there are more than two;
 5. "References": a `\see` per source, as in the headers, with the doi
    whenever the source has one (checked, never guessed), and the chapters
    of the book with the link to their PDF.
 
-The statements are paragraphs that open with their label in italics,
-numbered on the page, and the argument is the paragraph after them:
+A link to the manual is written with the alias `\manual{<chapter>,<anchor>,
+<text>}` of `docs/Doxyfile`, e.g., "(proved as \manual{03-stack,lem-3-1,Lemma
+3.1} of the manual)" or "(see \manual{14-graph,sec-14-5,section 14.5} of the
+manual)", whose chapter is the name of its file without `.md` and whose
+anchor is that of a heading (`sec-3-2`), a lemma (`lem-3-1`) or a figure of
+the chapter; it goes to the version `latest` of the site of the manual, and
+`docs/build.sh` fails if the anchor is not in the chapter. The alias is
+written on one line, and its text holds no comma, which would split its
+arguments. The headers link the
+manual in the same way, and cite a lemma by its number in the manual.
 
-```
- <em>Lemma 1 (the visit in breadth).</em> With \f$ Q \f$ a queue, ...,
- one has at the end
- \f[
-   d[ v ] = \delta( r , v ) \quad \forall v \in V . \tag{1}
- \f]
-
- Indeed, the values of \f$ d \f$ in the queue never decrease ...
-```
-
-Do not use `\par` for them: Breathe moves the paragraphs of a `\par` after
-the other paragraphs of the description, out of their place on the Sphinx
-site.
+The page has no statements of its own and no proofs: a property that a
+header relies on is stated in the paragraph of its algorithm and linked to
+the lemma of the manual. The anchors of the sections stay as they are when
+a section is shortened, since the headers refer to them.
 
 The equations are numbered with `\tag{k}`, in the order of the page, and
 cited as "(k)" in the text, never as "Eq." or "Equation". A display with
 `\tag` must not contain `\\`: Sphinx wraps such a display in a `split`
 environment, where MathJax refuses the tag. The rows of an array end with
-`\cr` instead, in every display (see (2) of `graph.dox`).
+`\cr` instead, in every display.
 
 The prose follows the style of the rest of ADS: impersonal (no "we", no
 "I"), sentences long by subordination rather than by tails added with

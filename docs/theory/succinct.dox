@@ -6,24 +6,23 @@
  \ingroup area_succinct
 
  \details The headers of `include/ADS/succinct` realize the compressed data
- structures of chapter 15, Compressed Data Structures, of Ferragina's book, and
- the representation of Elias and Fano of its chapter 11, Integer Coding, beyond
- the book of Montresor, which does not treat them: the vectors of bits with
- rank and select, the sequences of integers and of symbols searched in their
- compressed form, and the trees and the graphs that take a few bits per node or
- per edge and are navigated without being decoded. This page collects what the
- headers take for granted: the definitions and the notation shared by all of
- them, with the lower bounds against which their space is measured (see
- \ref theory_succinct_notation), the realizations and the costs of their
- operations (see \ref theory_succinct_repr), and, for each family, the property
- on which its correctness rests and the argument behind its bounds (from
- \ref theory_succinct_rank to \ref theory_succinct_learned), the arrays of
- small fields packed in words and in bytes (see \ref theory_succinct_packed),
- and the parallel construction of the directories and of the wavelet matrix
- and tree (see \ref theory_succinct_parallel). The pseudocode of
- each algorithm is instead on the page of its header, in the comment of its
- function, together with the chapter of Ferragina's book, or the paper, that it
- follows.
+ structures of chapter 15, Compressed Data Structures, of Ferragina's book,
+ and the representation of Elias and Fano of its chapter 11, Integer Coding,
+ beyond the book of Montresor, which does not treat them: the vectors of
+ bits with rank and select, the sequences of integers and of symbols
+ searched in their compressed form, and the trees and the graphs that take
+ a few bits per node or per edge and are navigated without being decoded.
+ This page collects the notation that the headers share, with the lower
+ bounds against which their space is measured (see
+ \ref theory_succinct_notation), the realizations with the costs of their
+ operations (see \ref theory_succinct_repr), and, for each family, the
+ property on which its correctness rests and its bounds (from
+ \ref theory_succinct_rank to \ref theory_succinct_parallel); the proofs,
+ the figures and the discussion are in
+ \manual{22-succinct,ch-22,chapter 22} of the manual, and the pseudocode of
+ each algorithm is on the page of its header, in the comment of its
+ function, together with the chapter of Ferragina's book, or the paper,
+ that it follows.
 
  \tableofcontents
 
@@ -44,28 +43,22 @@
  from 0 in the library, while Ferragina's book counts them from 1, so that
  its \f$ \mathrm{Rank}_1 \f$ and \f$ \mathrm{Select}_1 \f$ are the
  \f$ \mathrm{rank}_1 \f$ and \f$ \mathrm{select}_1 \f$ here with the places
- shifted by one. The
- two operations are the primitives of every other structure of the area:
- a structure that encodes its objects as bits uses \f$ \mathrm{select} \f$
- to go from the number of an object to its place in the bits, and
- \f$ \mathrm{rank} \f$ to go back.
+ shifted by one (\manual{22-succinct,sec-22-1,section 22.1} of the manual).
 
  A representation of the objects of a class of \f$ N \f$ elements needs
  \f$ Z = \lceil \log_2 N \rceil \f$ bits for some of them, the
  <em>information-theoretic lower bound</em>; it is <em>succinct</em> if it
  takes \f$ Z + o( Z ) \f$ bits, <em>compact</em> if it takes \f$ O( Z ) \f$
  bits, and in both cases it is asked to answer its queries in about the time
- of the plain representation. The bounds of the area are the following
- three. The vectors of \f$ m \f$ bits are \f$ 2^m \f$, and those with
- \f$ n \f$ 1s are \f$ \binom{m}{n} \f$, with
+ of the plain representation. The vectors of \f$ m \f$ bits with \f$ n \f$
+ 1s are \f$ \binom{m}{n} \f$, with
  \f[
    \log_2 \binom{m}{n} \le m H_0( B ) , \qquad
    H_0( B ) = \frac{n}{m} \log_2 \frac{m}{n} + \frac{m - n}{m} \log_2
    \frac{m}{m - n} , \tag{2}
  \f]
- since \f$ \binom{m}{n} p^n ( 1 - p )^{m - n} \le 1 \f$ for
- \f$ p = n / m \f$; the sets of \f$ n \f$ integers of \f$ [ 0 , u ) \f$
- are \f$ \binom{u}{n} \f$, i.e., about
+ (\manual{22-succinct,lem-22-1,Lemma 22.1}); the sets of \f$ n \f$
+ integers of \f$ [ 0 , u ) \f$ are \f$ \binom{u}{n} \f$, i.e., about
  \f$ n \log_2( u / n ) + n \log_2 e \f$ bits when \f$ n \f$ is much smaller
  than \f$ u \f$; the ordered trees of \f$ n \f$ nodes (and the binary trees
  of \f$ n \f$ nodes) are the Catalan number
@@ -105,12 +98,11 @@
  </table>
 
  The bits are packed in words of 64 bits by `BitVector`, the bit \f$ i \f$
- in the bit \f$ i \bmod 64 \f$ of the word \f$ \lfloor i / 64 \rfloor \f$,
- and the analysis is in the model of the word RAM with words of
- \f$ \Theta( \log m ) \f$ bits, in which the sideways sum of a word and the
- place of its \f$ k \f$-th 1 cost \f$ O( 1 ) \f$ time (one instruction for
- the first, a few broadword operations for the second, as
- \ref theory_succinct_rank shows).
+ in the bit \f$ i \bmod 64 \f$ of the word \f$ \lfloor i / 64 \rfloor \f$
+ (\manual{22-succinct,lem-22-3,Lemma 22.3}), and the analysis is in the
+ model of the word RAM with words of \f$ \Theta( \log m ) \f$ bits, in
+ which the sideways sum of a word and the place of its \f$ k \f$-th 1 cost
+ \f$ O( 1 ) \f$ time (see \ref theory_succinct_rank).
 
  \section theory_succinct_repr Realizations and their costs
 
@@ -143,7 +135,7 @@
      <td>0.78125% for the rank, and a few hundredths of a percent for the
          select of each value when the bits are spread evenly</td>
      <td>\f$ O( 1 ) \f$, one entry and up to the 4 lines of a block</td>
-     <td>\f$ O( 1 ) \f$, at most 3 fields of the tree and a binary search
+     <td>\f$ O( 1 ) \f$, at most 5 fields of the tree and a binary search
          of 4 steps on the entries</td></tr>
  <tr><td><tt>RRRBitVector</tt></td>
      <td>the whole vector in \f$ m H_0( B ) + 0.175 m \f$ bits</td>
@@ -152,15 +144,15 @@
  </table>
 
  `RankSelect` is usually preferable when the queries dominate, since its
- rank reads one entry and one word and its select one sample and a few
- words; `CompactRankSelect` and `InterleavedRankSelect` cost about seven
- times fewer bits and a sum of up to 8 words per rank, the second one with
- the counts in the line of the bits, so that a rank misses the cache once
- instead of twice; `RRRBitVector` is the one to choose when the 1s (or the
- 0s) are rare, since its space follows (2) instead of \f$ m \f$, at the
- price of the decoding of a block at each query. The lazy form of
- `RankSelect` builds the inventories of the select at the first select of
- each value, for a structure that may only rank.
+ rank reads one entry and one word; `CompactRankSelect` and
+ `InterleavedRankSelect` cost about seven times fewer bits and a sum of up
+ to 8 words per rank, the second with one miss of the cache instead of two;
+ `RRRBitVector` is the one to choose when the 1s (or the 0s) are rare,
+ since its space follows (2) instead of \f$ m \f$, at the price of the
+ decoding of a block at each query
+ (\manual{22-succinct,sec-22-4,section 22.4} of the manual). The lazy
+ form of `RankSelect` builds the inventories of the select at the first
+ select of each value.
 
  <table>
  <caption>The sequences and their costs</caption>
@@ -229,544 +221,219 @@
  </table>
 
  Among the trees, LOUDS is usually preferable for the navigation from the
- root down (e.g., in the tries of an index), since its operations are a
- rank and a select each, while the parentheses answer the size of a subtree,
- the depth and the ancestors, which the order by levels does not keep, at the
- price of the searches of the range min-max tree. Among the graphs, the
- codes of Boldi and Vigna exploit the locality and the similarity of the
- lists of the Web, the \f$ k^2 \f$-tree the clustering of the adjacency
- matrix, and give the predecessors too, and Elias-Fano exploits neither and
- gives the fastest random access.
+ root down, since its operations are a rank and a select each, while the
+ parentheses also answer the size of a subtree, the depth and the
+ ancestors, at the price of the searches of the range min-max tree; among
+ the graphs, the codes of Boldi and Vigna exploit the locality and the
+ similarity of the lists of the Web, the \f$ k^2 \f$-tree the clustering of
+ the adjacency matrix, and gives the predecessors too, and Elias-Fano
+ neither, with the fastest random access
+ (\manual{22-succinct,tab-22-3,table 22.3} of the manual).
 
  \section theory_succinct_rank Rank and select
 
- <em>Lemma 1 (the directory of Jacobson).</em> With superblocks of
- \f$ Z \f$ bits, each with the 1s before it in \f$ \log_2 m \f$ bits, and
- blocks of \f$ z \f$ bits, each with the 1s before it since its superblock
- in \f$ \log_2 Z \f$ bits, one has
- \f[
-   \mathrm{rank}_1( i ) = R_S[ \lfloor i / Z \rfloor ] +
-   R_b[ \lfloor i / z \rfloor ] + \mathrm{rank}_1 \text{ of }
-   B[ z \lfloor i / z \rfloor , i ) , \tag{3}
- \f]
- and with \f$ Z = \log_2^2 m \f$ and \f$ z = \log_2 m / 2 \f$ the counts take
- \f$ o( m ) \f$ bits, with the rank in \f$ O( 1 ) \f$ time.
-
- Indeed, the 1s before \f$ i \f$ are those before its superblock, those of
- its superblock before its block, and those of its block before \f$ i \f$,
- which gives (3). The superblocks take
- \f$ ( m / \log_2^2 m ) \log_2 m = m / \log_2 m \f$ bits and the blocks
- \f$ ( 2 m / \log_2 m ) \log_2 \log_2^2 m = O( m \log \log m / \log m ) \f$,
- both \f$ o( m ) \f$; the last term of (3) is read in a table of the
- \f$ 2^z = \sqrt{m} \f$ blocks of \f$ z \f$ bits and of their
- \f$ z \f$ prefixes, \f$ O( \sqrt{m} \log m \log \log m ) \f$ bits. The
- library replaces the table by the sideways sum of a word, an instruction of
- the processor, which lets \f$ z \f$ be the word itself and \f$ Z \f$ a
- constant: `RankSelect` keeps one word per 256 bits, the 40 bits of the
- count of the block and the three counts of its words in 8 bits each, so
- that (3) is one read of the directory and one of the bits, with 25% of
- space more instead of \f$ o( m ) \f$, a fraction that is constant but
- small at every practical size, since \f$ m / \log_2 m \f$ is still 2.5% of
- \f$ m \f$ for \f$ m = 2^{40} \f$. `CompactRankSelect` keeps one entry of
- 128 bits per 4096 bits and sums up to 8 words, 3.125%, and
- `InterleavedRankSelect` writes the count of each line of 512 bits in its
- first 16 bits, so that (3) reads the line alone.
-
- The select is not reduced to the rank by a binary search, which costs
- \f$ O( \log m ) \f$ steps: Clark cuts the 1s in groups of
- \f$ \log_2^2 m \f$ and writes down the places of all the 1s of a group
- that spans more than \f$ \log_2^4 m \f$ bits, which take
- \f$ O( m / \log m ) \f$ bits in all since such groups are at most
- \f$ m / \log_2^4 m \f$; the other groups are cut again, and the last level
- is solved by a table, which gives \f$ O( 1 ) \f$ time in \f$ o( m ) \f$
- bits, as Clark shows. The library follows the
- inventories of Vigna, with groups of constant size: a group of
- \f$ 2^\ell \f$ 1s spans 3072 to 6144 bits on average, its first place is
- written in 64 bits and the places of its 1s of rank multiple of
- \f$ 2^{\max\{ \ell - 5 , 0 \}} \f$ in 16 bits from it, so that the select
- reads one place and scans the words from it to the bit asked for. A group
- that spans \f$ 2^{16} \f$ bits or more has offsets that do not fit in 16
- bits, and is searched by a binary search of the directory of rank between
- its ends instead; a group that spans less is scanned over less than
- \f$ 2^{16} / 64 = 1024 \f$ words, and over a few words when the 1s are
- spread evenly. The search ends in a word, where the place of the
- \f$ k \f$-th 1 is found by the broadword select of Vigna: the sideways
- sums of the 8 bytes are multiplied by \f$ \sum_{j < 8} 2^{8 j} \f$, which
- leaves in the byte \f$ j \f$ the 1s of the bytes up to \f$ j \f$; the bytes
- whose sum exceeds \f$ k \f$ are marked all at once by an addition of
- \f$ 127 - k \f$ to each, and the first marked byte, found by the trailing
- zeros, holds the bit, which is found inside it by clearing its lower 1s.
-
+ The directory of Jacobson writes the 1s before each superblock and, in
+ fewer bits, those before each block since its superblock, so that
+ \f$ \mathrm{rank}_1( i ) \f$ is the sum of two entries and of the 1s of a
+ block before \f$ i \f$, in \f$ O( 1 ) \f$ time and \f$ o( m ) \f$ bits
+ (\manual{22-succinct,lem-22-4,Lemma 22.4} of the manual); the library
+ replaces the table of the blocks by the sideways sum of a word, which lets
+ the block be the word and the superblock a constant, at the price of a
+ constant fraction of space instead of \f$ o( m ) \f$. `RankSelect` keeps
+ one word per 256 bits, with the 1s before the block and the counts of its
+ words, so that a rank reads one entry and one word, and its select follows
+ the inventories of Vigna, a place per group of \f$ 2^\ell \f$ 1s and the
+ offsets of some of its 1s in 16 bits, with a binary search of the
+ directory of rank in a group too sparse for the offsets
+ (\manual{22-succinct,lem-22-5,Lemma 22.5}); the select of Clark, with
+ \f$ O( 1 ) \f$ time in \f$ o( m ) \f$ bits, is discussed in
+ \manual{22-succinct,sec-22-3,section 22.3}. The search ends in a word,
+ where the broadword select of Vigna finds the \f$ k \f$-th 1 from the
+ sideways sums of the bytes, marked all at once by an addition
+ (\manual{22-succinct,lem-22-2,Lemma 22.2}). `CompactRankSelect` keeps one
+ entry of 128 bits per 4096 bits and `InterleavedRankSelect` the count of
+ each line of 512 bits in its first 16 bits, so that a rank sums up to 8
+ words, or reads one line (\manual{22-succinct,lem-22-6,Lemma 22.6}).
  `TinyRankSelect` follows the 3\f$ \star \f$ of Kurpicz, Rigi-Luperti and
- Sanders, which closes most of the gap between the bounds above and
- practice: superblocks of \f$ L = 32 L_0 \f$ bits with an entry of 512
- bits each (the count of the superblock and the counts of its 32 blocks),
- \f$ 512 / L \f$ of the bits, and a select through a tree of samples of
- three levels. <em>Lemma 2 (the tree of samples).</em> Let \f$ T[ j ] \f$
- be the superblock of the bit \f$ b \f$ of rank \f$ j a \f$ (of the last
- one for the last \f$ j \f$), \f$ N \f$ the number of the last superblock,
- and call long a range \f$ [ T[ j ] , T[ j + 1 ] ] \f$, or a range of the
- middle level inside it, of \f$ \alpha \f$ or more superblocks; then there
- are at most \f$ N / \alpha \f$ long ranges at the top level and at most
- \f$ N / \alpha \f$ at the middle level, and the range that the select
- reaches spans fewer than \f$ \alpha \f$ superblocks.
- Indeed, \f$ T \f$ is nondecreasing, so that the lengths of its ranges sum
- to \f$ T[ t ] - T[ 0 ] \le N \f$, and the ranges of the middle level of a
- long range sum to its length; a long range of either level is split by
- the level below it, and the bottom level gives the superblock itself.
- Hence the middle level takes at most \f$ N / \alpha \f$ groups of
- \f$ a / b' + 1 \f$ fields and the bottom one at most \f$ N / \alpha \f$
- groups of \f$ b' \f$ fields, each field of at most
- \f$ \lceil \log_2( N + 1 ) \rceil \f$ bits plus the count of the long
- ranges before it, and the select reads at most 3 fields of the tree and
- ends by a binary search of at most \f$ \lceil \log_2 \alpha \rceil = 4 \f$
- steps on the entries, which is \f$ O( 1 ) \f$ time in the worst case.
+ Sanders, with an entry of 512 bits per superblock of 32 blocks
+ (\manual{22-succinct,lem-22-7,Lemma 22.7}) and a select through a tree of
+ samples of three levels, whose long ranges are at most
+ \f$ N / \alpha \f$ per level, so that the select reads at most 5 fields of
+ the tree and ends by a binary search of at most 4 steps, \f$ O( 1 ) \f$
+ time in the worst case (\manual{22-succinct,lem-22-8,Lemma 22.8}).
 
  \section theory_succinct_compressed Compressed vectors and Elias-Fano
 
- <em>Lemma 3 (the combinatorial number system).</em> The vectors of
- \f$ b \f$ bits with \f$ c \f$ 1s at the places
- \f$ p_1 < \cdots < p_c \f$ are numbered from 0 to
- \f$ \binom{b}{c} - 1 \f$ by
- \f[
-   o = \sum_{t=1}^{c} \binom{p_t}{t} , \tag{4}
- \f]
- their rank in the colexicographic order, and the place \f$ p \f$, scanned
- from \f$ b - 1 \f$ down, holds the \f$ t \f$-th 1, \f$ t \f$ the 1s not yet
- met, if and only if \f$ \binom{p}{t} \le o \f$, the remainder of
- \f$ o \f$ after the 1s above.
-
- Indeed, the vectors that precede a given one in the colexicographic order
- are, for each \f$ t \f$, those that agree with it above \f$ p_t \f$ and
- have their \f$ t \f$ lowest 1s below \f$ p_t \f$, \f$ \binom{p_t}{t} \f$
- of them; and since
- \f$ \sum_{t' < t} \binom{p_{t'}}{t'} < \binom{p_t}{t} \f$, the highest term
- of (4) is the largest \f$ \binom{p}{c} \le o \f$, which gives the decoding.
- `RRRBitVector` writes each block of \f$ b = 63 \f$ bits as its class
- \f$ c \f$ and its offset (4) in \f$ \lceil \log_2 \binom{b}{c} \rceil \f$
- bits. The product of the \f$ \binom{b}{c_j} \f$ of the blocks counts some
- of the vectors of \f$ m \f$ bits with \f$ n \f$ 1s, and hence by (2) the
- offsets take at most \f$ m H_0( B ) \f$ bits and one more per block,
- i.e., \f$ m H_0( B ) + m / 63 \f$; the classes take \f$ 6 m / 63 \f$, and
- the counts of the superblocks of 32 blocks at most \f$ 128 / 2016 \f$ of
- the bits, which gives the \f$ m H_0( B ) + 0.175 m \f$ bits of the
- table (see \ref theory_succinct_repr).
-
- <em>Theorem 3 (Elias and Fano).</em> A non-decreasing sequence of
- \f$ n \f$ integers of \f$ [ 0 , u ) \f$, each split into its
+ The vectors of \f$ b \f$ bits with \f$ c \f$ 1s are numbered from 0 to
+ \f$ \binom{b}{c} - 1 \f$ by the combinatorial number system, their rank
+ in the colexicographic order, which is decoded from the highest 1 down
+ (\manual{22-succinct,lem-22-9,Lemma 22.9} of the manual); `RRRBitVector`
+ writes each block of \f$ b = 63 \f$ bits as its class \f$ c \f$ and this
+ offset, and by (2) takes at most \f$ m H_0( B ) + 0.175 m \f$ bits
+ (\manual{22-succinct,thm-22-1,Theorem 22.1}). `EliasFano` splits each of
+ \f$ n \f$ non-decreasing integers of \f$ [ 0 , u ) \f$ into its
  \f$ \ell = \lceil \log_2( u / n ) \rceil \f$ low bits, written in
- \f$ L \f$, and its bucket \f$ \lfloor x_i / 2^\ell \rfloor \f$, written by
- setting the bit
- \f[
-   H[ \lfloor x_i / 2^\ell \rfloor + i ] = 1 , \tag{5}
- \f]
- takes at most \f$ 2 n + n \lceil \log_2( u / n ) \rceil \f$ bits, and
- \f$ x_i = 2^\ell ( \mathrm{select}_1( H , i + 1 ) - i ) + L[ i ] \f$.
-
- In fact, the places (5) are strictly increasing, since the buckets do not
- decrease and \f$ i \f$ grows, and the \f$ i \f$-th 1 of \f$ H \f$ is
- therefore the one of \f$ x_i \f$, from which its bucket is read back by
- subtracting \f$ i \f$. The 0s of \f$ H \f$ before that 1 are the bucket
- itself, so that \f$ H \f$ has \f$ n \f$ 1s and
- \f$ \lfloor ( u - 1 ) / 2^\ell \rfloor + 1 \le n \f$ 0s, since
- \f$ 2^\ell \ge u / n \f$, and \f$ L \f$ has \f$ n \ell \f$ bits. Against
- the \f$ n \log_2( u / n ) + n \log_2 e \f$ bits of the lower bound (see
- \ref theory_succinct_notation), this is less than 2 bits per item more
- when \f$ n \f$ is much smaller than \f$ u \f$. The first item
- \f$ \ge x \f$ (`nextGEQ()`) lies in the bucket
- \f$ h = \lfloor x / 2^\ell \rfloor \f$ or after it: the items of the bucket
- start after the \f$ h \f$-th 0 of \f$ H \f$, which
- \f$ \mathrm{select}_0( H , h ) \f$ finds, and they share the high bits of
- \f$ x \f$, so that their low bits, which are sorted, decide. A bucket holds
- \f$ n 2^\ell / u \le 2 \f$ items on average when the items are spread
- evenly, and the search is \f$ O( 1 ) \f$ expected, and a binary search past
- 8 items keeps it \f$ O( \log c ) \f$ in a cluster of \f$ c \f$ items.
-
- Elias-Fano depends on \f$ n \f$ and \f$ u \f$ alone, and ignores the
- clusters of a sequence. The partitioned form of Ottaviano and Venturini
- (`PartitionedEliasFano`) codes each block of 128 items relative to the end
- of the block before, in the universe \f$ u_j \f$ of the block, and in the
- cheapest of three ways: no bit at all if the block holds every value of
- its range, a vector of \f$ u_j \f$ bits if it is not longer, Elias-Fano
- otherwise. The cost of a block is never above that of Elias-Fano on its
- own universe, and the sum of these costs, about
- \f$ \sum_j m_j ( 2 + \log_2( u_j / m_j ) ) \f$, is at most the cost of
- Elias-Fano on the whole sequence, since \f$ \sum_j u_j \le u \f$ and the
- logarithm is concave (as in (10) below), plus the records of the blocks;
- it is far smaller on the dense runs of an inverted index.
+ \f$ L \f$, and its bucket, written in unary in \f$ H \f$ by setting the
+ bit \f$ \lfloor x_i / 2^\ell \rfloor + i \f$, in at most
+ \f$ 2 n + n \lceil \log_2( u / n ) \rceil \f$ bits, less than 2 bits per
+ item above the lower bound when \f$ n \f$ is much smaller than \f$ u \f$,
+ with \f$ x_i = 2^\ell ( \mathrm{select}_1( H , i + 1 ) - i ) + L[ i ] \f$
+ (\manual{22-succinct,thm-22-2,Theorem 22.2}). `nextGEQ()` finds by a
+ \f$ \mathrm{select}_0 \f$ the start of the bucket of \f$ x \f$, among
+ whose items the low bits decide, in \f$ O( 1 ) \f$ expected time and
+ \f$ O( \log c ) \f$ in a cluster of \f$ c \f$ items
+ (\manual{22-succinct,lem-22-10,Lemma 22.10}). `PartitionedEliasFano`, the
+ form of Ottaviano and Venturini, codes each block of 128 items in its own
+ universe in the cheapest of three ways (no bit, a vector of bits or
+ Elias-Fano), never above Elias-Fano on the block, hence at most Elias-Fano
+ on the whole sequence plus the records of the blocks, and far below it on
+ the dense runs of an inverted index
+ (\manual{22-succinct,lem-22-11,Lemma 22.11} and
+ \manual{22-succinct,lem-22-12,Lemma 22.12} for its access and search).
 
  \section theory_succinct_trees Trees
 
- A tree is coded by the shape alone, in about the \f$ 2 n \f$ bits of the
- lower bound (see \ref theory_succinct_notation), and its nodes are
- numbered by the places of their bits, so that the data of a node go in a
- vector indexed by its number.
-
- <em>Lemma 4 (the binary tree of Jacobson).</em> Complete a binary tree of
- \f$ n \f$ nodes with a leaf in place of each missing child, and write by
- levels a 1 for a node and a 0 for a leaf added, in \f$ B[ 1 , 2 n + 1 ] \f$.
- Then the children of the \f$ x \f$-th node are at the places \f$ 2 x \f$
- and \f$ 2 x + 1 \f$, and the item at the place \f$ p \f$ is the
- \f$ \mathrm{Rank}_1( p ) \f$-th node if \f$ B[ p ] = 1 \f$.
-
- Indeed, the visit by levels lists the root at the place 1 and then the
- children of the nodes in the order of the nodes, two per node, so that the
- children of the first \f$ x - 1 \f$ nodes take the places
- \f$ 2 , \ldots , 2 x - 1 \f$ and those of the \f$ x \f$-th one the next
- two. With rank and select in \f$ O( 1 ) \f$ time, the left child of the
- \f$ x \f$-th node is the \f$ \mathrm{Rank}_1( 2 x ) \f$-th node, if
- \f$ B[ 2 x ] = 1 \f$, and its parent the
- \f$ \lfloor \mathrm{Select}_1( x ) / 2 \rfloor \f$-th (with a node named
- by its place \f$ p \f$, as in Ferragina's book, the left child is at
- \f$ 2 \, \mathrm{Rank}_1( p ) \f$ and the parent at
- \f$ \mathrm{Select}_1( \lfloor p / 2 \rfloor ) \f$); hence
- `JacobsonTree` takes \f$ 2 n + 1 + o( n ) \f$ bits, within
- \f$ O( \log n ) \f$ of the lower bound.
-
- For a tree of any degree, LOUDS (`LoudsTree`) writes the degree \f$ d \f$
- of each node by levels as \f$ 0^d 1 \f$, after a dummy root of degree 1:
- each node is the 0 that its parent writes for it, so that the \f$ k \f$-th
- 0 is the \f$ k \f$-th node by levels, and the children of the
- \f$ k \f$-th node are the 0s after the \f$ ( k + 1 ) \f$-th 1. In the
- notation of Ferragina's book, with the nodes and the places from 1,
- \f[
-   \mathrm{parent}( x ) = \mathrm{Select}_0( x ) - x , \qquad
-   \mathrm{firstChild}( x ) = \mathrm{Select}_1( x ) + 1 - x , \tag{6}
- \f]
- and the degree is the distance of two consecutive 1s less 1, all in
- \f$ O( 1 ) \f$ time and \f$ 2 n + 1 + o( n ) \f$ bits, since the code has
- \f$ n \f$ 0s and \f$ n + 1 \f$ 1s.
- The order by levels keeps the children of a node consecutive, which gives
- the \f$ i \f$-th child at once, but scatters a subtree.
-
- The balanced parentheses (`BPTree`) write <tt>'('</tt> when a visit in
- depth enters a node and <tt>')'</tt> when it leaves it, so that the nodes
- of a subtree are consecutive in preorder and a node is the pair of its
- parentheses. With the excess \f$ E \f$ of the notation,
- \f[
-   \mathrm{findClose}( i ) = \min\{ j > i : E( j ) = E( i ) - 1 \} , \tag{7}
- \f]
- since the parentheses strictly inside the pair of \f$ i \f$ are balanced
- and keep the excess at least \f$ E( i ) \f$; the size of the subtree is
- half the distance of the pair, the depth is \f$ E( i ) - 1 \f$, and the
- parent is the pair that encloses \f$ i \f$, the last \f$ k < i \f$ with
- \f$ E( k ) = E( i ) - 2 \f$, plus 1. Since the excess moves by
- \f$ \pm 1 \f$, the first place with an excess at most a target has exactly
- that excess, and every operation is a search for the first place, forward
- or backward, whose excess reaches a target. The range min-max tree of
- Navarro and Sadakane (`BalancedParentheses`) keeps, for each block of 512
- bits, for each group of 16 blocks and for each node of a complete binary
- tree over the groups, the total excess of its range and its minimum prefix
- excess; a search scans the block of \f$ i \f$, then climbs to the first
- range on its side whose minimum reaches the target and goes down to its
- block, in \f$ O( \log( n / 8192 ) + 16 + 512 / 8 ) \f$ time, since a range
- whose minimum stays above the target holds no answer and is skipped
- whole.
+ A tree is coded by its shape alone, in about the \f$ 2 n \f$ bits of the
+ lower bound, and its nodes are numbered by the places of their bits, so
+ that the data of a node go in a vector indexed by its number
+ (\manual{22-succinct,sec-22-8,section 22.8} of the manual).
+ `JacobsonTree` completes a binary tree with leaves and writes by levels a
+ 1 for each node and a 0 for each leaf added: the children of the
+ \f$ x \f$-th node are at the places \f$ 2 x \f$ and \f$ 2 x + 1 \f$, so
+ that a rank and a select give the children and the parent in
+ \f$ O( 1 ) \f$ time and \f$ 2 n + 1 + o( n ) \f$ bits
+ (\manual{22-succinct,lem-22-14,Lemma 22.14}). `LoudsTree` writes the
+ degree \f$ d \f$ of each node by levels as \f$ 0^d 1 \f$: the
+ \f$ k \f$-th 0 is the \f$ k \f$-th node, its children the 0s after the
+ \f$ ( k + 1 ) \f$-th 1, and the parent, the degree and the
+ \f$ i \f$-th child cost a rank and a select each
+ (\manual{22-succinct,lem-22-15,Lemma 22.15}). `BPTree` writes the
+ balanced parentheses of a visit in depth, so that a subtree is
+ consecutive in preorder: the match of a parenthesis is the first place
+ after it whose excess falls by one, and every operation (the size of a
+ subtree, the depth, the parent, the ancestors) is a search of the first
+ place whose excess reaches a target
+ (\manual{22-succinct,lem-22-16,Lemma 22.16} and
+ \manual{22-succinct,lem-22-17,Lemma 22.17}), which the range min-max tree
+ of Navarro and Sadakane (`BalancedParentheses`) answers by skipping the
+ ranges whose minimum stays above the target, in
+ \f$ O( \log( n / 8192 ) + 16 + 512 / 8 ) \f$ time.
 
  \section theory_succinct_sequences Sequences of symbols and permutations
 
- <em>Lemma 5 (the wavelet matrix).</em> Let the level \f$ \ell \f$ of a
- sequence \f$ S \f$ of \f$ w \f$-bit integers hold the bit
+ The level \f$ \ell \f$ of a `WaveletMatrix` holds the bit
  \f$ w - 1 - \ell \f$ of each item, the items passing to the next level
- stably sorted by that bit, the \f$ Z_\ell \f$ with a 0 first. Then the item
- at the place \f$ i \f$ of a level is at the place
- \f[
-   \mathrm{rank}_0( B_\ell , i ) \text{ if its bit is 0}, \qquad
-   Z_\ell + \mathrm{rank}_1( B_\ell , i ) \text{ if it is 1} , \tag{8}
- \f]
- of the next one, and the items equal to \f$ c \f$ end consecutive and in
- the order of \f$ S \f$ at the last level.
-
- Indeed, a stable partition by a bit sends the item to the place given by
- the items with its bit before it, which is (8), and keeps the order among
- the items with the same bit; by induction on the levels the items that
- share the first \f$ \ell \f$ bits stay consecutive, in the order of
- \f$ S \f$, and the place of the range of \f$ c \f$ at the last level
- depends on the bits of \f$ c \f$ alone. Hence `access()`, `rank()` and
- `select()` of `WaveletMatrix` follow a place, or the two ends of a range,
- down the \f$ w \f$ levels by (8) (or up by the select), in
- \f$ O( w ) \f$ time with rank and select in \f$ O( 1 ) \f$; the
- \f$ k \f$-th smallest item of a range goes down to the 0s or the 1s
- according to how many 0s the range holds at each level. The wavelet tree
- of Grossi, Gupta and Vitter splits the alphabet in halves at each node
- instead, with the same costs and a pointer per node; shaped by the code of
- Huffman (`HuffmanWaveletTree`, after Mäkinen and Navarro), the symbol
- \f$ c \f$ of frequency \f$ f_c \f$ goes down \f$ \ell_c \f$ levels, and
- the bits of all the nodes are \f$ \sum_c f_c \ell_c < n ( H_0 + 1 ) \f$ by
- the bound of the code of Huffman.
-
- The move structure of Nishimoto and Tabei (`MoveStructure`) represents a
- permutation \f$ \pi \f$ of \f$ [ 0 , n ) \f$ that shifts each of
- \f$ r \f$ intervals \f$ [ p_i , p_{i+1} ) \f$ by the same amount, such as
- the LF-mapping of a transform of Burrows and Wheeler on its runs, by the
- starts \f$ p_i \f$, their images \f$ q_i \f$ and the interval \f$ d_i \f$
- of each image:
- \f[
-   \pi( x ) = q_i + ( x - p_i ) , \qquad x \in [ p_i , p_{i+1} ) . \tag{9}
- \f]
- The interval of \f$ \pi( x ) \f$ is found from \f$ d_i \f$ forward, past
- the starts that the image of the interval \f$ i \f$ holds; the structure is
- balanced when no image holds 4 starts, which the construction obtains by
- cutting at its third start the interval whose image holds 4, at most
- doubling the intervals (Nishimoto and Tabei). Hence each step of a walk
- costs \f$ O( 1 ) \f$ time, in \f$ O( r ) \f$ words instead of the
- \f$ n \f$ of the permutation written in full.
+ stably sorted by that bit: an item moves from the place \f$ i \f$ to
+ \f$ \mathrm{rank}_0( B_\ell , i ) \f$ or to
+ \f$ Z_\ell + \mathrm{rank}_1( B_\ell , i ) \f$, and the items equal to
+ \f$ c \f$ end consecutive at the last level, so that `access()`, `rank()`
+ and `select()` follow a place, or the two ends of a range, across the
+ \f$ w \f$ levels in \f$ O( w ) \f$ time
+ (\manual{22-succinct,lem-22-18,Lemma 22.18} of the manual), as do the
+ quantiles and the range counts, with \f$ 2 w \f$ ranks
+ (\manual{22-succinct,lem-22-19,Lemma 22.19}). `HuffmanWaveletTree`, the
+ wavelet tree of Grossi, Gupta and Vitter shaped by the code of Huffman
+ after Mäkinen and Navarro, sends the symbol \f$ c \f$ down \f$ \ell_c \f$
+ levels, and its nodes take \f$ \sum_c f_c \ell_c < n ( H_0 + 1 ) \f$ bits
+ (\manual{22-succinct,lem-22-20,Lemma 22.20}). `MoveStructure`, after
+ Nishimoto and Tabei, represents a permutation that shifts each of
+ \f$ r \f$ intervals by the same amount, e.g., the LF-mapping of a
+ transform of Burrows and Wheeler on its runs, by the starts of the
+ intervals, their images and the interval of each image; once balanced,
+ with no image holding 4 starts, which at most doubles the intervals, each
+ step of a walk costs \f$ O( 1 ) \f$ time in \f$ O( r ) \f$ words
+ (\manual{22-succinct,lem-22-21,Lemma 22.21}).
 
  \section theory_succinct_graphs Graphs
 
- A graph of \f$ n \f$ nodes and \f$ m \f$ edges, as sorted adjacency lists,
- is a set of \f$ m \f$ pairs among \f$ n^2 \f$, i.e., \f$ \log_2
- \binom{n^2}{m} \approx m \log_2( n^2 / m ) \f$ bits for a graph with no
- regularity. `EliasFanoGraph` writes the edge \f$ ( u , v ) \f$ as the
- integer \f$ u n + v \f$, so that the lists are one increasing sequence of
- \f$ [ 0 , n^2 ) \f$ coded by Theorem 3, plus a second sequence of the
- prefix sums of the outdegrees that tells where each list starts: the
- \f$ i \f$-th successor is an access, and an edge a `nextGEQ()`. Coding each
- list on its own, in its own universe, takes
- \f[
-   \sum_u d_u \log_2 \frac{n}{d_u} \le m \log_2 \frac{n^2}{m} , \tag{10}
- \f]
- by the concavity of the logarithm (the inequality of Jensen on the weights
- \f$ d_u / m \f$), i.e., fewer bits when the degrees are skewed, at the
- price of a directory and an offset per list, the form that
- Ferragina's book describes.
-
- The graphs of the Web have more structure than (10) sees. With the pages
- sorted by URL, most links stay in the host (locality) and the pages of a
- host link to the same pages (similarity): `BVGraph` codes the list of
- \f$ x \f$ as a copy of the list of one of the previous \f$ W \f$ lists, by
- a sequence of runs of bits, then as intervals of consecutive successors
- and as gaps between the rest, in the codes \f$ \gamma \f$ and
- \f$ \delta \f$, about 3 bits per edge on the Web graphs, as Boldi and
- Vigna measure. A list is decoded after its reference, and the chains
- of references are bounded by \f$ R \f$, so that a list of up to \f$ d \f$
- successors is decoded in \f$ O( R d ) \f$ time. The \f$ k^2 \f$-tree of
- Brisaboa, Ladra and Navarro (`K2Tree`) splits the adjacency matrix, padded
- to the side \f$ k^h \ge n \f$, into \f$ k^2 \f$ submatrices recursively,
- marking with 1 those with an edge, and stores the marks by levels: the
- children of the mark at the place \f$ p \f$ start at
- \f$ k^2 \mathrm{rank}_1( p + 1 ) \f$, as in LOUDS, so that an edge is
- tested on a path of \f$ h \f$ marks, and a row or a column in
- \f$ O( \sqrt{m} ) \f$ time on average for edges spread uniformly
- (\f$ O( n ) \f$ in the worst case). Each edge sets at most \f$ k^2 \f$
- marks per level; below the level where the submatrices outnumber the
- edges these marks are distinct, which gives the bound
- \f$ k^2 m ( \log_{k^2}( n^2 / m ) + O( 1 ) ) \f$ in the worst case (see
- \ref theory_succinct_repr), as Brisaboa, Ladra and Navarro prove, and far
- fewer bits when the edges cluster and the empty submatrices are large.
+ A graph of \f$ n \f$ nodes and \f$ m \f$ edges with no regularity needs
+ about \f$ m \log_2( n^2 / m ) \f$ bits. `EliasFanoGraph` writes the edge
+ \f$ ( u , v ) \f$ as \f$ u n + v \f$, so that the lists are one increasing
+ sequence of \f$ [ 0 , n^2 ) \f$ coded by Elias-Fano, with a second
+ sequence of the starts of the lists: the \f$ i \f$-th successor is an
+ access and an edge a `nextGEQ()`; coding each list in its own universe
+ takes fewer bits when the degrees are skewed
+ (\manual{22-succinct,lem-22-22,Lemma 22.22} of the manual). `BVGraph`
+ codes the lists of the Web, with the pages sorted by URL, by reference to
+ one of the previous \f$ W \f$ lists, then as intervals and gaps, in about
+ 3 bits per edge as Boldi and Vigna measure, and decodes a list of
+ \f$ d \f$ successors in \f$ O( R d ) \f$ time, \f$ R \f$ the longest
+ chain of references (\manual{22-succinct,sec-22-10,section 22.10}).
+ `K2Tree`, after Brisaboa, Ladra and Navarro, splits the adjacency matrix
+ into \f$ k^2 \f$ submatrices recursively and marks by levels those with
+ an edge, the children of the mark at \f$ p \f$ starting at
+ \f$ k^2 \mathrm{rank}_1( p + 1 ) \f$
+ (\manual{22-succinct,lem-22-23,Lemma 22.23}): an edge is tested on a path
+ of \f$ h \f$ marks, a row or a column takes \f$ O( \sqrt{m} ) \f$ time on
+ average for edges spread uniformly, and the marks are at most
+ \f$ k^2 m ( \log_{k^2}( n^2 / m ) + O( 1 ) ) \f$, far fewer when the
+ edges cluster.
 
  \section theory_succinct_learned Sequences compressed by a model of lines
 
- Elias-Fano spends on each item of a sequence the same bits, whatever the
- regularity of the gaps; the LA-vector of Boffa, Ferragina and Vinciguerra
- (`LAVector`) spends them on the distance of each item from a line instead.
- The points \f$ ( i , x_i ) \f$ of a non-decreasing sequence are covered by
- the fewest segments whose lines are within \f$ \epsilon \f$ of each of
- their points, the optimal piecewise linear approximation of the PGM-index
- (see \ref theory_search_memory), and each item is stored as its
- correction with respect to the line of its segment.
-
- <em>Lemma 6 (the corrections).</em> Let the segment \f$ j \f$, over the
- places \f$ [ p_j , p_{j+1} ) \f$, have a line
- \f$ f( i ) = x_{p_j} + \gamma + \alpha ( i - p_j ) \f$ with
- \f$ | f( i ) - x_i | \le \epsilon \f$ for each of its places, and let
- \f$ d_i = x_i - x_{p_j} - \lfloor \alpha ( i - p_j ) \rfloor \f$. Then
- the \f$ d_i \f$ take at most \f$ 2 \epsilon + 2 \f$ values, and with
- \f$ \beta_j = x_{p_j} + \min_i d_i \f$
- \f[
-   x_i = \beta_j + \lfloor \alpha ( i - p_j ) \rfloor + C[ i ] , \quad
-   0 \le C[ i ] < 2^c \text{ for } \epsilon = 2^{c-1} - 1 . \tag{11}
- \f]
-
- Indeed, \f$ x_i - x_{p_j} - \alpha ( i - p_j ) \f$ lies in
- \f$ [ \gamma - \epsilon , \gamma + \epsilon ] \f$, and taking off the
- integer part of \f$ \alpha ( i - p_j ) \f$ instead of the whole of it
- adds less than 1; hence the \f$ d_i \f$ are integers in an interval of
- length less than \f$ 2 \epsilon + 2 \f$, at most \f$ 2 \epsilon + 2 =
- 2^c \f$ of them, and \f$ C[ i ] = d_i - \min_i d_i \f$ takes \f$ c \f$
- bits. The slope \f$ \alpha \f$ is kept in a `double`, whose rounding may
- spread the \f$ d_i \f$ by a few units on items of 64 bits; `LAVector`
- computes the corrections with the rounded slope and gives each segment the
- width \f$ w_j \f$ of the range of its own corrections, so that (11) holds
- exactly, with \f$ w_j \f$ in place of \f$ c \f$ (\f$ c \f$, or one bit
- more). A segment takes 24 bytes (the base, the slope, the place of its
- corrections and their width; its first item is its base plus its first
- correction), its first place a field of \f$ \lceil \log_2 n \rceil \f$
- bits, and the two tables that find a segment by a place and by a value
- about two fields of \f$ \lceil \log_2 m \rceil \f$ bits per segment;
- hence the sequence takes about
- \f$ \sum_j w_j ( p_{j+1} - p_j ) + m ( 192 + \lceil \log_2 n \rceil +
- 2 \lceil \log_2 m \rceil ) \f$ bits for \f$ m \f$ segments.
-
- The access to \f$ x_i \f$ is (11) once the segment of \f$ i \f$ is known,
- which the table of the segment of every \f$ 2^t \f$-th place gives in
- \f$ O( 1 ) \f$ expected time for \f$ 2^t \approx n / m \f$. The rank of
- \f$ x \f$ (the place of the first item \f$ \ge x \f$) first finds the
- last segment whose first item is below \f$ x \f$, through a table of the
- first segment of each bucket of the high bits of the items, as the
- buckets of Elias-Fano; then, since by (11)
- \f$ \beta_j + \lfloor \alpha ( i - p_j ) \rfloor \le x_i <
- \beta_j + \lfloor \alpha ( i - p_j ) \rfloor + 2^{w_j} \f$, the answer is
- among the places where the line goes from \f$ x - 2^{w_j} \f$ to
- \f$ x + 1 \f$, about \f$ 2^{w_j} / \alpha \f$ of them, which a binary
- search on the corrections settles in \f$ O( w_j - \log_2 \alpha ) \f$
- steps (the whole segment when the floating point misplaces the window,
- which the search checks on the two items at its ends).
-
- Against Elias-Fano, which takes \f$ 2 + \lceil \log_2( u / n ) \rceil \f$
- bits per item, the LA-vector wins when the items follow lines closely: on
- the places of a pattern repeated with some noise, on the keys of a process
- that grows at a steady rate, on the dense runs of an inverted index, where
- \f$ m \f$ is small and \f$ c \f$ is the logarithm of the noise rather
- than of the average gap. On gaps drawn at random no line follows the items
- better than the average gap does, the corrections need about
- \f$ \log_2( u / n ) \f$ bits as the low bits of Elias-Fano, and the
- segments are an overhead; `tuned()` tries the widths up to six bits above
- the logarithm of the average gap (or half the bits of the items, if more)
- and keeps the one of the fewest bits. The LA-vector of the paper chooses
- the width segment by segment, by a shortest path over the segments of all
- the widths, a segment of width \f$ c \f$ being an edge of length
- \f$ c \f$ bits per item plus those of a segment (a prefix and a suffix of
- a segment within the error are within it, which gives the edges from and
- to every place); its gain comes from segments of different widths, which
- the width \f$ w_j \f$ that each segment of `LAVector` takes from its own
- corrections already gives in part, and on the sequences of the benchmark
- the shortest path was within a few hundredths of the bits of `tuned()`,
- with a slower construction, so that it is not kept.
+ The LA-vector of Boffa, Ferragina and Vinciguerra (`LAVector`) covers the
+ points \f$ ( i , x_i ) \f$ of a non-decreasing sequence by the fewest
+ segments whose lines are within \f$ \epsilon \f$ of their points, the
+ optimal piecewise linear approximation of the PGM-index (see
+ \ref theory_search_memory), and stores each item as its correction with
+ respect to the line of its segment: with \f$ \epsilon = 2^{c-1} - 1 \f$
+ the corrections take at most \f$ 2^c \f$ values, i.e., \f$ c \f$ bits, or
+ the width \f$ w_j \f$ of the range of its own corrections that each
+ segment takes to absorb the rounding of its slope
+ (\manual{22-succinct,lem-22-13,Lemma 22.13} of the manual). An access is a
+ correction added to the line once the segment is known, which a table of
+ every \f$ 2^t \f$-th place gives in \f$ O( 1 ) \f$ expected time, and the
+ rank of \f$ x \f$ a binary search over the places where the line enters
+ the window of \f$ x \f$, \f$ O( w_j - \log_2 \alpha ) \f$ steps. The
+ LA-vector wins over Elias-Fano when the items follow lines closely, not
+ on gaps drawn at random, where the segments are an overhead and `tuned()`
+ keeps the width of the fewest bits among those it tries; the choice of
+ the width segment by segment by a shortest path is not implemented
+ (\manual{22-succinct,sec-22-6,section 22.6}).
 
  \section theory_succinct_packed Arrays of packed fields
 
- An array of \f$ n \f$ values below \f$ 2^B \f$ takes \f$ n B \f$ bits
- when its fields are packed in words, against the \f$ 8 n \f$ of a byte
- per value; the tables of the searches in large spaces of states, e.g.,
- the pattern databases of the heuristic search, have \f$ 10^9 \f$ entries
- and more, and fit in the memory only so packed (Felner, Korf and Hanan).
- `PackedArray< B >` (`PackedArray.h`) takes the widths that divide 64,
- \f$ B \in \{ 1 , 2 , 4 , 8 , 16 , 32 \} \f$: then a word holds
- \f$ 64 / B \f$ whole fields, the field \f$ i \f$ is the bits
- \f$ ( i \bmod 64 / B ) B \f$ on of the word \f$ \lfloor i B / 64
- \rfloor \f$, and a read is one load, one shift and one mask, with no test
- of a field that crosses two words, which `BitVector::get( i , len )` pays
- for the other widths. A write clears the field by a mask and puts the
- value by an or, in the same word. The <em>saturated</em> array stores a
- value above \f$ 2^B - 1 \f$ as \f$ 2^B - 1 \f$: when the values are
- lower bounds, e.g., the distances of a pattern database, a value cut down
- is still a lower bound, and \f$ B \f$ is chosen for the most of the
- values rather than for the largest one.
-
- A value of three states takes \f$ \log_2 3 \approx 1.585 \f$ bits of
- information, but 2 bits in a field of `PackedArray< 2 >`. Five such values
- (<em>trits</em>) \f$ t_0 , \ldots , t_4 \f$ fit in one byte as the
- number
- \f[
-   y = \sum_{j = 0}^{4} t_j 3^j \le 3^5 - 1 = 242 , \tag{12}
- \f]
- i.e., \f$ 1.6 \f$ bits per value, \f$ 0.015 \f$ above the entropy, and
- one fifth less than the fields of 2 bits (Breyer and Korf, whose tables
- keep the distances modulo 3, from which the distance of a state is
- recovered along a path to the goal). `TritArray` reads the digit
- \f$ j = i \bmod 5 \f$ of the byte \f$ \lfloor i / 5 \rfloor \f$ from a
- table of the five digits of each of the 243 bytes (1215 bytes, in the
- cache of the first level), and writes it by adding
- \f$ ( v - t_j ) 3^j \f$ to the byte, which by (12) changes that digit
- alone. Six values would need \f$ 3^6 = 729 > 256 \f$ codes, and
- \f$ 3^{40} < 2^{64} < 3^{41} \f$ would put 40 values in a word, 1.6 bits
- each again, at the price of a division by a power of 3 per read; the byte
- is the unit with the same density and a read by a table.
-
- Both arrays are built from a function \f$ f \f$ of the place by blocks of
- whole words (of whole bytes for the trits) on the threads of an executor
- (see \ref theory_parallel_patterns): a word is written by the one thread
- that owns its block, so that no write needs an atomic and the array is
- the same as the sequential one, and the work is \f$ O( n ) \f$ calls of
- \f$ f \f$ with the depth of one block.
+ `PackedArray< B >` packs \f$ n \f$ values below \f$ 2^B \f$ in
+ \f$ n B \f$ bits, for the widths \f$ B \in \{ 1 , 2 , 4 , 8 , 16 , 32 \}
+ \f$ that divide 64, so that no field crosses two words and a read is one
+ load, one shift and one mask; its saturated form stores a value above
+ \f$ 2^B - 1 \f$ as \f$ 2^B - 1 \f$, which keeps a lower bound a lower
+ bound, e.g., the distances of a pattern database (Felner, Korf and
+ Hanan). `TritArray` puts five values of three states in a byte as the
+ number \f$ \sum_{j < 5} t_j 3^j \le 242 \f$, 1.6 bits per value (Breyer
+ and Korf), reads a digit from a table of 1215 bytes and writes it by an
+ addition. Both are built from a function of the place by blocks of whole
+ words (or bytes) on the threads of an executor (see
+ \ref theory_parallel_patterns), each word written by one thread, with no
+ atomic and the same array as the sequential construction
+ (\manual{22-succinct,sec-22-7,section 22.7} of the manual).
 
  \section theory_succinct_parallel Parallel construction
 
- The structures built by a scan of their input are also built on the threads
- of an executor (see \ref theory_parallel_exec), with the same entries, bits
- and inventories as the sequential construction, so that a query gives the
- same answer whichever built it. The directories of rank (`RankSelect`,
- `CompactRankSelect`) cut their blocks into chunks of consecutive blocks; a
- first pass counts the 1s of each chunk, the prefix sums of the counts give
- the 1s before each chunk, \f$ c_k \f$, and a second pass writes the entries
- of each chunk from \f$ c_k \f$ on, which are those of the sequential scan
- since the entry of a block depends only on the 1s before it. The counts of
- the top level are the \f$ c_k \f$ of the chunks that start a top block; the
- chunks are a power of 2 of blocks below the size of a top block, which then
- holds whole chunks, or a multiple of it above, so that a top block that
- does not start a chunk lies in one, which writes its count. The
- inventories of select are built in two passes over the chunks: the places
- of the first bit of each group, then the offsets of the sampled bits from
- the place of their group, each sample found from the entry of its block by
- a select in a word, as the sequential construction does. The work is
- \f$ O( m / 64 ) \f$ words, as in the sequential scan, plus the samples, and
- the depth is that of a chunk and of the prefix sums of the counts.
-
- <em>Lemma 7 (the levels by the reversed prefixes).</em> In the wavelet
- matrix of Lemma 5, let \f$ b_j( c ) \f$ be the bit at the level
- \f$ \ell + j \f$ of the item \f$ c \f$, and
- \f[
-   \kappa_j( c ) = \sum_{i < j} 2^i \, b_i( c ) , \qquad 0 \le j \le k ,
-   \tag{13}
- \f]
- the bits of the levels \f$ \ell , \ldots , \ell + j - 1 \f$ read from the
- last one. Then the order of the items at the level \f$ \ell + j \f$ is the
- stable sort of their order at the level \f$ \ell \f$ by \f$ \kappa_j \f$.
-
- Indeed, the level \f$ \ell + j \f$ is reached by \f$ j \f$ stable partitions
- by the bits \f$ b_0 , \ldots , b_{j-1} \f$, the last by \f$ b_{j-1} \f$,
- which is the radix sort of the least significant digit first by the key
- whose most significant bit is \f$ b_{j-1} \f$, i.e., \f$ \kappa_j \f$; the
- same key orders the stable sort, and both keep the order of the level
- \f$ \ell \f$ among the items of equal key. Hence the place of an item
- \f$ c \f$ at the level \f$ \ell + j \f$ is
- \f[
-   P_j[ \kappa_j( c ) ] + | \{ c' \text{ before } c \text{ at the level }
-   \ell : \kappa_j( c' ) = \kappa_j( c ) \} | , \tag{14}
- \f]
- with \f$ P_j[ a ] \f$ the items whose key is below \f$ a \f$, and
- \f$ Z_{\ell + j} \f$ is the number of items with \f$ b_j = 0 \f$, both
- sums of the counts of the \f$ 2^k \f$ values of \f$ \kappa_k \f$, from which
- each \f$ \kappa_j = \kappa_k \bmod 2^j \f$ follows.
-
- By Lemma 7 one scan of the items in the order of the level \f$ \ell \f$
- writes the bits of the \f$ k \f$ levels \f$ \ell , \ldots , \ell + k - 1 \f$
- at the places (14) and moves the items to their order at the level
- \f$ \ell + k \f$, where the construction by the partitions of Lemma 5
- moves them \f$ k \f$ times, once per level: \f$ \lceil w / 8 \rceil \f$
- passes over the items for \f$ k \le 8 \f$ instead of \f$ w \f$, the bits
- written into \f$ 2^k - 1 \f$ streams, one per value of \f$ \kappa_j \f$
- for each \f$ j < k \f$, whose next places are consecutive (the bits of the
- level \f$ \ell \f$ itself, in the order of the items, 64 at a time in a
- word). This is the sort by the prefixes of the bits of Dinklage, Ellert,
- Fischer, Kurpicz and Löbel, applied to \f$ k \f$ levels at a time. The
- items are cut into slices of at most \f$ 2^{18} \f$ items, about four per
- thread, whose \f$ k \f$ levels, of 256 KB at most, stay in the second
- level of the cache while the slice writes them: each slice writes the
- levels of its own items, at the places that the counts of its keys give
- by (14) within the slice, and the levels are then gathered from the
- slices, each block of words of a level copying the runs of bits of the
- slices that fall in it, in the order (14) of the runs, so that no two
- threads write a word (the domain decomposition of Fuentes-Sepúlveda,
- Elejalde, Ferres and Seco and of Labeit, Shun and Blelloch, with the
- merge of Dinklage et al.). The items move to the places (14) of the
- level \f$ \ell + k \f$ directly, since those of two slices never meet.
- The wavelet tree of Huffman is built in slices too: the counts of the
- symbols of each slice give the place of each slice in each node of the
- trie of the codes, and each slice writes the bits of its items along
- their codes into a stream per node, with no item moved; a stream gathers
- its bits into a word and stores the word when it is full, with a plain
- store when the word is inside its range and an atomic or when it is at
- one of its ends, which it may share with the stream of another slice (the
- words are 0 at first, and only the 1s are written). On one thread the
- tree is built by the sequential scan, which writes each bit at its place.
- The work is \f$ O( n w ) \f$ bits, \f$ O( n w / 64 ) \f$ words copied
- and \f$ O( n \lceil w / 8 \rceil ) \f$ moves of items, or
- \f$ O( \sum_c f_c \ell_c ) \f$ bits for the tree, plus
- \f$ O( q 2^k ) \f$ counts for \f$ q \f$ slices (\f$ O( q \sigma ) \f$ for
- the tree, whose slices therefore hold at least \f$ \sigma \f$ items each),
- and the depth is that of a slice.
+ The structures built by a scan of their input are also built on the
+ threads of an executor (see \ref theory_parallel_exec), with the same
+ bits as the sequential construction. The directories of rank
+ (`RankSelect`, `CompactRankSelect`) count the 1s of chunks of blocks,
+ take the prefix sums of the counts and then write the entries of each
+ chunk from its count, the same entries as the sequential scan since the
+ entry of a block depends only on the 1s before it, in \f$ O( m / 64 ) \f$
+ words of work besides the samples of select
+ (\manual{22-succinct,lem-22-24,Lemma 22.24} of the manual). In the
+ wavelet matrix, the order of the items at the level \f$ \ell + j \f$ is
+ their stable sort at the level \f$ \ell \f$ by the bits of the levels
+ \f$ \ell , \ldots , \ell + j - 1 \f$ read from the last one
+ (\manual{22-succinct,lem-22-25,Lemma 22.25}), so that one scan writes
+ \f$ k \f$ levels at a time, \f$ \lceil w / 8 \rceil \f$ passes over the
+ items for \f$ k \le 8 \f$ instead of \f$ w \f$, the sort by the prefixes
+ of the bits of Dinklage, Ellert, Fischer, Kurpicz and Löbel; the items
+ are cut into slices of at most \f$ 2^{18} \f$ items whose levels stay in
+ the cache, and the levels are then gathered from the slices, so that no
+ two threads write a word. The wavelet tree of Huffman is built in slices
+ too, each slice writing the bits of its items into a stream per node,
+ with an atomic or only on the words at the ends of a stream
+ (\manual{22-succinct,sec-22-11,section 22.11}). The work is
+ \f$ O( n w ) \f$ bits, or \f$ O( \sum_c f_c \ell_c ) \f$ for the tree,
+ plus the counts of the slices, and the depth is that of a slice.
 
  \section theory_succinct_refs References
 

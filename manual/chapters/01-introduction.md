@@ -1974,16 +1974,10 @@ writes `ADS/ADSConfig.h`, whose `ADS_VERSION` (and `ADS_VERSION_MAJOR`,
 `ADS_VERSION_MINOR`, `ADS_VERSION_PATCH`) is the version of git, i.e., the
 last tag `vX.Y.Z` (that of `MODULE.bazel` in a clone without the tags).
 Without CMake, the makefile of a program takes ADS from its sources, with
-the backends requested on its command line:
-
-```make
-ADSSDR = <the directory of ADS>
-ADSODR = <the directory of the objects>
-include $(ADSSDR)/lib/makefile-c
-
-prog: prog.cpp $(ADSH) $(ADSOBJ)
-	$(CXX) $(CXXFLAGS) $(ADSINC) -o $@ prog.cpp $(ADSOBJ) $(ADSLIB)
-```
+the backends requested on its command line
+([§E.5](E-building.md#sec-E-5)); the options of the build are collected in
+[appendix E](E-building.md#app-E), and the errors of the build, with their
+cures, in [appendix F](F-troubleshooting.md#app-F).
 
 ### 1.10.4 The optional backends {#sec-1-10-4}
 
@@ -2150,12 +2144,15 @@ structures (chapter [22](22-succinct.md#ch-22)), the external memory
 (chapter [23](23-external.md#ch-23)), the concurrency (chapter
 [24](24-concurrent.md#ch-24)), the parallelism (chapter
 [25](25-parallel.md#ch-25)) and the distributed computations (chapter
-[26](26-distributed.md#ch-26)). Then four appendices describe how to write
+[26](26-distributed.md#ch-26)). Then six appendices describe how to write
 a new structure ([appendix A](A-writing-structure.md#app-A)), the
 benchmarks ([appendix B](B-benchmarks.md#app-B)), the use of ADS with
-other libraries, by examples ([appendix C](C-libraries.md#app-C)), and its
+other libraries, by examples ([appendix C](C-libraries.md#app-C)), its
 installation from each channel that distributes it ([appendix
-D](D-installing.md#app-D)); the bibliography closes the manual.
+D](D-installing.md#app-D)), the options of its build ([appendix
+E](E-building.md#app-E)) and the errors of the build and of the run, with
+their cures ([appendix F](F-troubleshooting.md#app-F)); the bibliography
+closes the manual.
 
 Part I is needed by all the others, and Part II by most of Part III. In turn,
 the chapters of Part IV need the structures that they compress, store or

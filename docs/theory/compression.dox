@@ -14,16 +14,16 @@
  (Huffman, arithmetic, asymmetric numeral systems, prediction by partial
  matching), the codes of the integers, the compressors of Lempel and Ziv, the
  transform of Burrows and Wheeler and the indexes built on it. This page
- collects what the headers take for granted: the definitions and the notation
- shared by all of them (see \ref theory_compression_notation), the limit that
- no code can beat and the codes that reach it (see
- \ref theory_compression_stat), the codes of the integers and their costs
- (see \ref theory_compression_int), and, for the dictionary compressors, the
- transform and the indexes, the property on which each one rests and the
- argument behind its bound (from \ref theory_compression_lz to
- \ref theory_compression_index). The pseudocode of each algorithm is instead
- on the page of its header, in the comment of its function, together with the
- chapter of Ferragina's book, or the paper, that it follows.
+ collects the notation that the headers share (see
+ \ref theory_compression_notation), the limit that no code can beat and the
+ codes that reach it (see \ref theory_compression_stat), the codes of the
+ integers and their costs (see \ref theory_compression_int), and, for the
+ dictionary compressors, the transform and the indexes, the property on
+ which each one rests and its bound (from \ref theory_compression_lz to
+ \ref theory_compression_index); the proofs, the figures and the discussion
+ are in \manual{21-compression,ch-21,chapter 21} of the manual, and the
+ pseudocode of each algorithm is on the page of its header, in the comment
+ of its function.
 
  \tableofcontents
 
@@ -37,10 +37,9 @@
  <em>codeword</em> \f$ c( \sigma ) \f$ of length \f$ \ell( \sigma ) \f$,
  and a text to the concatenation of the codewords of its symbols; the code
  is <em>prefix-free</em> if no codeword is a prefix of another one, so that
- the concatenation is decoded from left to right with no separator, each
- codeword being recognized when its last bit is read. A compressor is
- <em>lossless</em> when its decoder gives back the text exactly, which is the
- audit of every encoder of the area.
+ the concatenation is decoded from left to right with no separator. A
+ compressor is <em>lossless</em> when its decoder gives back the text
+ exactly, which is the audit of every encoder of the area.
 
  <table>
  <caption>The symbols of the headers of the area</caption>
@@ -85,145 +84,62 @@
  \f[
    H_0 = \sum_{c \in \Sigma} P[ c ] \log_2 \frac{1}{P[ c ]} , \tag{1}
  \f]
- the term of a symbol of probability 0 being 0; \f$ 0 \le H_0 \le \log_2
- \sigma \f$, with 0 when one symbol has all the probability and
- \f$ \log_2 \sigma \f$ when they are equally likely. A compressor that codes
- each symbol alone, whatever comes before it, cannot do better than
- \f$ n H_0 \f$ bits (see \ref theory_compression_stat), and the compressors
- that look at the context do better on the texts of a language, where a
- symbol is often all but fixed by the few before it. With \f$ w_s \f$ the
- string of the symbols that follow the occurrences of \f$ w \f$ in
- \f$ s \f$, in their order, the <em>entropy of order \f$ k \f$</em> of
- \f$ s \f$ is
+ the term of a symbol of probability 0 being 0, so that
+ \f$ 0 \le H_0 \le \log_2 \sigma \f$. With \f$ w_s \f$ the string of the
+ symbols that follow the occurrences of \f$ w \f$ in \f$ s \f$, in their
+ order, the <em>entropy of order \f$ k \f$</em> of \f$ s \f$ is
  \f[
    H_k( s ) = \frac{1}{n} \sum_{w \in \Sigma^k} |w_s| \, H_0( w_s ) , \tag{2}
  \f]
- the average entropy of the symbols in their contexts of \f$ k \f$ symbols;
- \f$ H_{k+1} \le H_k \le H_0 \f$, since conditioning on a longer context
- does not increase the entropy, and \f$ n H_k \f$ is the measure of the
- compressors of order \f$ k \f$ (`entropy()` of `Entropy.h` computes both).
+ the average entropy of the symbols in their contexts of \f$ k \f$ symbols,
+ with \f$ H_{k+1} \le H_k \le H_0 \f$; \f$ n H_k \f$ is the measure of the
+ compressors of order \f$ k \f$ (`entropy()` of `Entropy.h` computes both;
+ see \manual{21-compression,sec-21-1,section 21.1} of the manual).
 
  \section theory_compression_stat Statistical codes
 
- <em>Lemma 1 (Kraft and Shannon).</em> The lengths of a prefix-free code
- satisfy
- \f[
-   \sum_{c \in \Sigma} 2^{-\ell( c )} \le 1 , \tag{3}
- \f]
- conversely any lengths that satisfy (3) are those of a prefix-free code,
- and the average length of a prefix-free code is at least \f$ H_0 \f$.
-
- Indeed, a codeword \f$ c( \sigma ) \f$ is a node of the complete binary tree
- of depth \f$ \max \ell \f$, and since no codeword is the ancestor of another
- one the \f$ 2^{\max \ell - \ell( \sigma )} \f$ leaves below the codewords are
- disjoint, which is (3) multiplied by \f$ 2^{\max \ell} \f$. Conversely, the
- canonical code below gives the codewords of given lengths in order, each
- the first free node of its level. Finally,
- \f$ H_0 - \bar\ell = \sum_c P[ c ] \log_2( 2^{-\ell( c )} / P[ c ] ) \le
- \log_2 \sum_c 2^{-\ell( c )} \le 0 \f$ by the concavity of the logarithm
- (the inequality of Jensen) and by (3); hence no code of the symbols one by
- one beats \f$ H_0 \f$ bits per symbol, and a code of lengths
- \f$ \ell( c ) = \log_2( 1 / P[ c ] ) \f$ would reach it, when these are
- integers.
-
- <em>Theorem 2 (Huffman).</em> The code of Huffman has the least average
- length among the prefix-free codes of the symbols, and
- \f[
-   H_0 \le \bar\ell_H < H_0 + 1 . \tag{4}
- \f]
-
- The code is built by merging the two least probable symbols into one of
- their total probability, \f$ \sigma - 1 \f$ times, the codewords of the two
- being those of the merged symbol followed by 0 and by 1 (`huffman()` of
- `Huffman.h`, by a heap in \f$ O( \sigma \log \sigma ) \f$ time). An optimal
- code has the two least probable symbols as siblings at its deepest level,
- since swapping them with the deepest pair does not lengthen it; the merge
- then turns an optimal code of \f$ \sigma \f$ symbols into one of
- \f$ \sigma - 1 \f$ symbols whose average is less by the probability of the
- pair, which does not depend on the code, and by induction the code built
- is optimal. The lower bound of (4) is Lemma 1, and the upper one holds since
- the lengths \f$ \lceil \log_2( 1 / P[ c ] ) \rceil \f$ satisfy (3), give an
- average below \f$ H_0 + 1 \f$, and are no better than the optimum.
-
- Only the lengths matter: a <em>canonical</em> code assigns to the symbols
- of each length consecutive codewords, the first of length \f$ l \f$ being
- \f$ \mathit{fc}[ l ] = \lceil ( \mathit{fc}[ l + 1 ] + \mathit{num}[ l + 1 ]
- ) / 2 \rceil \f$ on \f$ l \f$ bits, with \f$ \mathit{fc}[ \max ] = 0 \f$
- (`CanonicalHuffman.h`). The codewords of length \f$ l \f$ are the values from
- \f$ \mathit{fc}[ l ] \f$ on, and the \f$ l \f$ first bits of a longer one are
- below \f$ \mathit{fc}[ l ] \f$; hence the decoder reads bits until the value
- \f$ v \f$ of the \f$ l \f$ bits read reaches \f$ \mathit{fc}[ l ] \f$, and
- the symbol is the \f$ ( v - \mathit{fc}[ l ] ) \f$-th of length \f$ l \f$,
- with the lengths alone as preamble. The fast decoders read \f$ W \f$ bits at
- once and find in a table of \f$ 2^W \f$ entries the symbols whose codewords
- fit in them, which needs codewords of at most \f$ W \f$ bits: the optimal
- code of lengths at most \f$ L \f$ is found by the package-merge of Larmore
- and Hirschberg in \f$ O( \sigma L ) \f$ time (`limitedHuffmanLengths()` of
- `HuffmanCoder.h`), and more simply, but not optimally, by halving the
- frequencies until the code of Huffman fits (`limitedLengths()`).
+ The lengths of a prefix-free code satisfy the inequality of Kraft,
+ \f$ \sum_c 2^{-\ell( c )} \le 1 \f$, any lengths that satisfy it are those of
+ a prefix-free code, and the average length of a prefix-free code is at least
+ \f$ H_0 \f$ (\manual{21-compression,lem-21-1,Lemma 21.1} of the manual). The
+ code of Huffman (`huffman()` of `Huffman.h`), built by merging the two least
+ probable symbols \f$ \sigma - 1 \f$ times, has the least average length among
+ the prefix-free codes of the symbols, and \f$ H_0 \le \bar\ell_H < H_0 + 1 \f$
+ (\manual{21-compression,thm-21-1,Theorem 21.1}). Only the lengths matter: a
+ <em>canonical</em> code (`CanonicalHuffman.h`) assigns consecutive codewords
+ to the symbols of each length, and is decoded with the lengths alone as
+ preamble (\manual{21-compression,lem-21-2,Lemma 21.2}); the fast decoders read
+ \f$ W \f$ bits at once from a table, which needs codewords of at most
+ \f$ W \f$ bits, given optimally by the package-merge of Larmore and Hirschberg
+ in \f$ O( \sigma L ) \f$ time (`limitedHuffmanLengths()` of `HuffmanCoder.h`)
+ and, not optimally, by halving the frequencies until the code fits
+ (`limitedLengths()`; \manual{21-compression,lem-21-3,Lemma 21.3} and
+ \manual{21-compression,sec-21-3,section 21.3}).
 
  A code of the symbols one by one loses up to one bit per symbol against
- \f$ H_0 \f$, which is much on a skewed distribution (\f$ H_0 \f$ near 0
- costs 1 bit per symbol anyway). The <em>arithmetic code</em> codes the whole
- text as one number: the symbols narrow an interval of \f$ [ 0 , 1 ) \f$ in
- turn, each to the part of its probability, and the code is a short binary
- fraction inside the last interval.
-
- <em>Theorem 3 (the arithmetic code).</em> With \f$ s_n = \prod_i P[ s[ i ]
- ] \f$ the size of the last interval \f$ [ l , l + s_n ) \f$, the first
- \f$ d = \lceil \log_2( 2 / s_n ) \rceil \f$ bits of \f$ l + s_n / 2 \f$ are
- a prefix-free code of \f$ s \f$ (among the texts of \f$ n \f$ symbols), and
- with the empirical probabilities
- \f[
-   d \le 2 + \sum_{i} \log_2 \frac{1}{P[ s[ i ] ]} = 2 + n H_0 . \tag{5}
- \f]
-
- Truncating \f$ x = l + s_n / 2 \f$ to \f$ d \f$ bits loses less than
- \f$ 2^{-d} \le s_n / 2 \f$, so the fraction \f$ x' \f$ written and every
- fraction that begins with its bits lie in
- \f$ [ x' , x' + 2^{-d} ) \subseteq [ l , l + s_n ) \f$; since the intervals
- of two texts of \f$ n \f$ symbols are disjoint, no code is a prefix of
- another one. The sum in (5) is \f$ \sum_c n_c \log_2( n / n_c ) = n H_0 \f$.
- Hence the arithmetic code is within 2 bits of \f$ n H_0 \f$ for the whole
- text, against the \f$ n \f$ bits of (4), and it codes as well the
- probabilities that change at each symbol, as long as the decoder changes
- them in the same way (the adaptive model of `ArithmeticCoding.h`, and the
- contexts of `PPM.h`).
-
- The exact code needs numbers of \f$ d \f$ bits; the coder of Witten, Neal
- and Cleary (`RangeEncoder`) keeps the interval on \f$ w \f$ bits,
- \f$ [ L , H ) \subseteq [ 0 , M ) \f$, \f$ M = 2^w \f$, and emits a bit
- whenever the interval falls in one half of \f$ [ 0 , M ) \f$, doubling it.
- The interval of a symbol of counts \f$ [ a , b ) \f$ out of a total
- \f$ T \f$ is
- \f[
-   [ L + \lfloor ( H - L ) a / T \rfloor , L + \lfloor ( H - L ) b / T
-   \rfloor ) , \tag{6}
- \f]
- and an interval that straddles the middle within
- \f$ [ M / 4 , 3 M / 4 ) \f$ is doubled around the middle, the bit it owes
- being emitted after the next one, opposite to it. After these expansions
- \f$ H - L > M / 4 \f$, and with \f$ T \le M / 4 \f$ every interval of (6) is
- nonempty, since \f$ ( H - L ) ( b - a ) / T > 1 \f$; the rounding of (6)
- costs about \f$ 10^{-4} \f$ bits per symbol for \f$ w = 32 \f$.
-
- The <em>asymmetric numeral systems</em> of Duda reach the same compression
- with an integer state \f$ x \f$ in place of the interval. With the
- frequencies \f$ f_c \f$ scaled to a total \f$ M = 2^{12} \f$ and
- \f$ c_c \f$ their prefix sums, the symbol \f$ c \f$ moves the state to
- \f[
-   C( c , x ) = M \lfloor x / f_c \rfloor + c_c + x \bmod f_c , \tag{7}
- \f]
- a bijection between the pairs \f$ ( c , x ) \f$ and the states, whose
- inverse reads \f$ c \f$ off \f$ x \bmod M \f$, which lies in
- \f$ [ c_c , c_c + f_c ) \f$. The state grows by the factor
- \f$ M / f_c \f$, i.e., by \f$ \log_2( M / f_c ) \f$ bits, the information
- of \f$ c \f$ under the scaled frequencies; the encoder keeps it in
- \f$ [ 2^{16} , 2^{32} ) \f$ by moving 16 bits to the stream before
- \f$ C \f$ whenever \f$ x \ge 2^{20} f_c \f$, so that \f$ C( c , x ) <
- 2^{32} \f$. The decoder reads the stream backward, and the encoder therefore
- takes the symbols from the last; `Rans.h` computes (7) with a multiplication,
- and `Tans.h` tabulates it on \f$ 2^{11} \f$ states, a lookup per symbol.
+ \f$ H_0 \f$. The <em>arithmetic code</em> codes the whole text as a binary
+ fraction inside the interval of \f$ [ 0 , 1 ) \f$ that the symbols narrow
+ in turn, in at most \f$ 2 + n H_0 \f$ bits with the empirical
+ probabilities (\manual{21-compression,thm-21-2,Theorem 21.2}), and it
+ codes as well the probabilities that change at each symbol, as long as the
+ decoder changes them in the same way (the adaptive model of
+ `ArithmeticCoding.h`, and the contexts of `PPM.h`). The coder of Witten,
+ Neal and Cleary (`RangeEncoder`) keeps the interval on \f$ w \f$ bits, and
+ its expansions keep every interval of a symbol nonempty when the total of
+ the counts is at most a quarter of the range
+ (\manual{21-compression,lem-21-4,Lemma 21.4}). The <em>asymmetric numeral
+ systems</em> of Duda reach the same compression with an integer state
+ \f$ x \f$, which the symbol \f$ c \f$ moves to
+ \f$ C( c , x ) = M \lfloor x / f_c \rfloor + c_c + x \bmod f_c \f$, a
+ bijection that grows the state by \f$ \log_2( M / f_c ) \f$ bits
+ (\manual{21-compression,lem-21-5,Lemma 21.5}); `Rans.h` computes it with a
+ multiplication, and `Tans.h` tabulates it on \f$ 2^{11} \f$ states
+ (\manual{21-compression,lem-21-6,Lemma 21.6}). Prediction by partial
+ matching (`PPM.h`) codes each symbol arithmetically in the longest context
+ of at most \f$ K \f$ symbols that has seen it, escaping to the shorter
+ contexts with the escape of the version C and the exclusions
+ (\manual{21-compression,lem-21-7,Lemma 21.7} and
+ \manual{21-compression,sec-21-6,section 21.6}).
 
  <table>
  <caption>The statistical coders of the area, on a text of \f$ n \f$
@@ -253,24 +169,14 @@
      <td>contexts of up to \f$ K \f$ symbols</td></tr>
  </table>
 
- Prediction by partial matching (`PPM.h`) codes each symbol arithmetically in
- the longest context of at most \f$ K \f$ symbols that has seen it, escaping
- to the shorter contexts on the way. With the escape of the version C, a
- context seen \f$ m \f$ times with \f$ q \f$ distinct symbols gives
- \f$ c( \sigma ) / ( m + q ) \f$ to the symbol \f$ \sigma \f$ of count
- \f$ c( \sigma ) \f$ and \f$ q / ( m + q ) \f$ to the escape, and the
- symbols excluded by the longer contexts are left out of the shorter ones,
- since the decoder knows that the symbol is none of them. The compression
- grows with \f$ K \f$ up to 4 or 5 symbols on the texts of a language, beyond
- which the escapes cost more than the longer contexts gain.
-
  \section theory_compression_int Codes of the integers
 
- A code of the positive integers is optimal, by Lemma 1, for the
- distribution \f$ P[ x ] = 2^{-\ell( x )} \f$, and choosing a code is
+ A code of the positive integers is optimal, by the inequality of Kraft, for
+ the distribution \f$ P[ x ] = 2^{-\ell( x )} \f$, and choosing a code is
  choosing the distribution of the data: the d-gaps of a sorted list (the
  differences of consecutive items, `dGaps()`) are small and skewed, and a
- code with short codewords for the small integers takes few bits on them.
+ code with short codewords for the small integers takes few bits on them
+ (\manual{21-compression,sec-21-7,section 21.7} of the manual).
 
  <table>
  <caption>The codes of <tt>IntegerCodes.h</tt> (chapter 11, Integer Coding,
@@ -300,192 +206,106 @@
      <td>the \f$ s \f$ of <tt>denseOptimalS()</tt></td></tr>
  </table>
 
- Two codes adapt to the data rather than assume a distribution. The
- <em>interpolative</em> code of Moffat and Stuiver writes the middle item of
- a strictly increasing sequence in \f$ [ \mathit{low} , \mathit{hi} ] \f$
- between the bounds that the items around it leave, i.e., with
- \f$ x[ l .. r ] \f$ the items and \f$ m \f$ the middle one, in
- \f[
-   \lceil \log_2( \mathit{hi} - \mathit{low} - r + l + 1 ) \rceil \tag{8}
- \f]
- bits, and then the two halves recursively; a run of consecutive integers
- leaves a single value to each item and costs no bit, which is why the code
- can beat any code of the items one by one on a clustered list. PForDelta
- codes a block in \f$ b \f$ bits per item, the few that do not fit being
- exceptions written apart, so that the decoder unpacks the block with no
- branch per item (`encodePForDelta()`); its engineered forms
- (`BinaryPacking.h`) pack 128 items in the 4 lanes of a register of 128 bits,
- 4 items per shift and mask, and the patched one chooses the width of least
- cost from the counts of the widths of the block. The Stream VByte of
- Lemire, Kurz and Rupp moves the lengths of the variable-byte code out of the
- data, 2 bits per integer in control bytes, so that one shuffle of bytes
- decodes 4 integers (`StreamVByte.h`).
-
- The light-weight codes of the columns of a database choose a code for each
- vector of 1024 values. FastLanes packs a vector in the lanes of a virtual
- register of 1024 bits, with the differences on a layout in which each lane
- holds consecutive values (`FastLanes.h`); ALP turns the decimals among the
- floating-point numbers into integers by a power of 10 per vector, and
- splits the other values into a high part, coded by a small dictionary, and
- a low part (`ALP.h`); FSST replaces up to 8 bytes of a string by the code of
- one byte of a static table, so that each string of a column is decoded alone
- (`FSST.h`).
-
- None of these codes reads the \f$ i \f$-th item without decoding the ones
- before it. The directly addressable codes of Brisaboa, Ladra and Navarro
- (`DirectAccessCodes.h`) cut each integer into chunks, the level
- \f$ \ell \f$ holding the chunk \f$ \ell \f$ of the integers that reach it
- and a bit telling whether each one continues. The item \f$ i \f$ of a level
- is the item \f$ \mathrm{rank}_1( B_\ell , i ) \f$ of the next one, so that
- an access costs \f$ O( 1 ) \f$ per level of its integer; the widths of the
- levels that minimize the space, with \f$ n_s \f$ the integers of more than
- \f$ s \f$ bits and \f$ w \f$ the bits of the largest, satisfy
- \f[
-   C( s ) = \min_{s < t \le w} \big( n_s ( t - s ) + [ t < w ] \, 1.25 \,
-   n_s + C( t ) \big) , \qquad C( w ) = 0 , \tag{9}
- \f]
- since a level that starts at \f$ s \f$ costs \f$ t - s \f$ bits for each of
- the \f$ n_s \f$ integers that reach it, and one more (with a quarter for
- its rank) unless it is the last; (9) is solved from \f$ s = w - 1 \f$ down
- in \f$ O( w^2 ) \f$ time. The code of Elias and Fano, which also searches a
- sorted sequence in place, is in the area of the succinct structures [see
- `EliasFano.h`].
+ The <em>interpolative</em> code of Moffat and Stuiver writes the middle item
+ of a strictly increasing sequence between the bounds that the items around
+ it leave, and then the two halves recursively, so that a run of
+ consecutive integers costs no bit
+ (\manual{21-compression,lem-21-8,Lemma 21.8}). PForDelta
+ (`encodePForDelta()`) codes a block in \f$ b \f$ bits per item, the few
+ that do not fit being exceptions written apart, and its engineered forms
+ (`BinaryPacking.h`) pack 128 items in the 4 lanes of a register of 128
+ bits (\manual{21-compression,lem-21-9,Lemma 21.9}); the Stream VByte of
+ Lemire, Kurz and Rupp (`StreamVByte.h`) moves the lengths of the
+ variable-byte code into control bytes, so that one shuffle of bytes
+ decodes 4 integers (\manual{21-compression,sec-21-8,section 21.8}). The
+ light-weight codes of the columns of a database choose a code for each
+ vector of 1024 values: FastLanes packs a vector in the lanes of a virtual
+ register of 1024 bits (`FastLanes.h`,
+ \manual{21-compression,lem-21-23,Lemma 21.23}), ALP turns the decimals
+ among the floating-point numbers into integers by a power of 10 per vector
+ (`ALP.h`, \manual{21-compression,lem-21-24,Lemma 21.24}), and FSST
+ replaces up to 8 bytes of a string by the code of one byte of a static
+ table (`FSST.h`, \manual{21-compression,lem-21-25,Lemma 21.25}; see
+ \manual{21-compression,sec-21-12,section 21.12}). The directly addressable
+ codes of Brisaboa, Ladra and Navarro (`DirectAccessCodes.h`) cut each
+ integer into chunks on levels linked by ranks, so that an access costs
+ \f$ O( 1 ) \f$ per level of its integer, and choose the widths of the
+ levels of least space by a dynamic program in \f$ O( w^2 ) \f$ time,
+ \f$ w \f$ the bits of the largest integer
+ (\manual{21-compression,lem-21-10,Lemma 21.10}); the code of Elias and
+ Fano is in the area of the succinct structures (see `EliasFano.h`).
 
  \section theory_compression_lz Compressors of Lempel and Ziv
 
- The compressors of Lempel and Ziv need no model: they replace a substring with
- a reference to an earlier occurrence of it (`LempelZiv.h`, chapter 13,
- Dictionary-Based Compressors, of Ferragina's book). LZ77 parses the text into
- <em>phrases</em>, each the longest prefix of the rest of the text that starts
- in the window of the last \f$ w \f$ symbols, written as the triple of its
- distance, its length and the symbol after it; a copy may overlap the phrase
- itself, which the decoder handles by copying one symbol at a time. LZSS writes
- a copy or a literal, and finds the copies as gzip does, by chains of the
- places with the same hash of the next 3 symbols. LZ78 and LZW keep an explicit
- dictionary of phrases in a trie, each new phrase being an old one extended by
- one symbol. All of them are universal: on the texts of an ergodic source their
- bits per symbol tend to its entropy, and the code of the \f$ z \f$ phrases of
- LZ78 takes at most \f$ n H_k + O( n \log \log n / \log n ) \f$ bits for every
- fixed \f$ k \f$ (Kosaraju and Manzini), a term that vanishes slowly.
-
- The search of the window costs \f$ O( w \ell ) \f$ for a phrase of length
- \f$ \ell \f$, and \f$ O( n w ) \f$ in all; with no window the parse is found
- in \f$ O( n ) \f$ time (`lz77ParseLinear()` of `LZ77Linear.h`) by the
- following property.
-
- <em>Lemma 4 (Kärkkäinen, Kempa and Puglisi).</em> Let \f$ r \f$ be the rank
- of the suffix \f$ i \f$ in \f$ \mathit{SA} \f$, and \f$ \mathit{PSV}( i ) \f$
- and \f$ \mathit{NSV}( i ) \f$ the suffixes of the closest ranks before and
- after \f$ r \f$ that start before \f$ i \f$. The longest prefix of
- \f$ s[ i .. ] \f$ that starts at an earlier place has the length
- \f[
-   \ell( i ) = \max\{ \mathrm{lcp}( i , \mathit{PSV}( i ) ) ,
-   \mathrm{lcp}( i , \mathit{NSV}( i ) ) \} . \tag{10}
- \f]
-
- Indeed, the longest common prefix of two suffixes is the least of the
- longest common prefixes of the suffixes adjacent in \f$ \mathit{SA} \f$
- between them, and it can therefore only decrease as the rank moves away
- from \f$ r \f$; among the suffixes that start before \f$ i \f$, the closest
- on each side share the longest prefix with \f$ i \f$. The two values of
- every \f$ i \f$ come from one scan of \f$ \mathit{SA} \f$ with a stack, each
- place pushed and popped once, and the lengths of (10) are found by
- comparing symbols, at most \f$ \ell( i ) + 1 \f$ comparisons per candidate;
- since the phrases cover the text, these sum to \f$ O( n ) \f$, and the parse
- costs \f$ O( n ) \f$ with the suffix array of SA-IS.
-
- The bicriteria parse of Farruggia, Ferragina, Frangioni and Venturini
- (`lzBicriteriaParse()` of `LZBicriteria.h`) chooses among the parses into
- copies and runs of literals the one of least decompression time within a
- bound on the size of the code, or vice versa, a shortest path with a
- constraint on a second weight in the graph whose nodes are the places of the
- text and whose arcs are the phrases. Since the suffix of an arc is an arc of
- no greater weights, and the weights of a copy do not decrease with its
- length, the Lagrangian relaxation of the bound is a shortest path on the
- maximal arcs alone, at most nine for each place, and the cutting planes of
- Handler and Zang end with two paths that are both optimal for the
- multiplier \f$ \lambda^* \f$, one above the bound and one within it. The
- best path swap of the two, the prefix of the first up to a place and the
- suffix of the second from it, is within the bound \f$ R \f$ plus a slack
- \f$ \sigma \f$ and costs at most
- \f[
-   \varphi( \lambda^* ) + c_{\max} + \lambda^* \max\{ 0 , 2 r_{\max} -
-   \sigma \} ,
- \f]
- with \f$ \varphi( \lambda^* ) \f$ a lower bound on the optimum and
- \f$ c_{\max} \f$ and \f$ r_{\max} \f$ the largest weights of an arc,
- since consecutive swaps differ by at most the largest weights, and each swap
- is within \f$ c_{\max} + \lambda^* r_{\max} \f$ of the Lagrangian
- function.
+ The compressors of Lempel and Ziv (`LempelZiv.h`, chapter 13 of Ferragina's
+ book) replace a substring with a reference to an earlier occurrence of it:
+ LZ77 parses the text into <em>phrases</em>, each the longest prefix of the
+ rest that starts in the window of the last \f$ w \f$ symbols, possibly
+ overlapping the phrase itself; LZSS writes a copy or a literal, found by
+ chains of hashes as gzip does; LZ78 and LZW keep a dictionary of phrases in a
+ trie (\manual{21-compression,lem-21-11,Lemma 21.11} of the manual). All of
+ them are universal, and the code of the \f$ z \f$ phrases of LZ78 takes at
+ most \f$ n H_k + O( n \log \log n / \log n ) \f$ bits for every fixed
+ \f$ k \f$ (Kosaraju and Manzini;
+ \manual{21-compression,sec-21-9,section 21.9}). With no window the parse is
+ found in \f$ O( n ) \f$ time (`lz77ParseLinear()` of `LZ77Linear.h`;
+ \manual{21-compression,thm-21-3,Theorem 21.3}), since the longest earlier
+ prefix of the suffix \f$ i \f$ is shared with one of the two suffixes of the
+ closest ranks in \f$ \mathit{SA} \f$ that start before \f$ i \f$ (Kärkkäinen,
+ Kempa and Puglisi; \manual{21-compression,lem-21-12,Lemma 21.12}). The
+ bicriteria parse of Farruggia, Ferragina, Frangioni and Venturini
+ (`lzBicriteriaParse()` of `LZBicriteria.h`) is a shortest path with a
+ constraint on a second weight in the graph of the phrases, solved on the
+ maximal arcs alone, at most nine for each place
+ (\manual{21-compression,lem-21-13,Lemma 21.13}), by the Lagrangian relaxation
+ and the cutting planes of Handler and Zang, whose last two paths give by a
+ path swap a parse within the bound \f$ R \f$ plus a slack \f$ \sigma \f$
+ and of cost at most \f$ \varphi( \lambda^* ) + c_{\max} + \lambda^* \max\{
+ 0 , 2 r_{\max} - \sigma \} \f$, \f$ \varphi( \lambda^* ) \f$ a lower bound on
+ the optimum and \f$ c_{\max} \f$ and \f$ r_{\max} \f$ the largest weights
+ of an arc (\manual{21-compression,lem-21-14,Lemma 21.14} and
+ \manual{21-compression,thm-21-4,Theorem 21.4}).
 
  \section theory_compression_bwt The transform of Burrows and Wheeler
 
  The rows of the matrix \f$ M' \f$ are the \f$ n + 1 \f$ rotations of
  \f$ s \$ \f$ in sorted order, \f$ F \f$ its first column and \f$ L \f$ its
- last (`bwt()` of `BurrowsWheeler.h`, chapter 14, Block-Sorting Compression, of
- Ferragina's book). Since \f$ \$ \f$ is the smallest symbol and occurs once,
- sorting the rotations is sorting the suffixes, and
- \f[
-   L[ i ] = s[ \mathit{SA}[ i ] - 1 ] , \tag{11}
- \f]
- the symbol before the \f$ i \f$-th smallest suffix (\f$ \$ \f$ for the
- suffix 0); hence the transform costs the \f$ O( n ) \f$ of the suffix array.
- The rows that start with a string \f$ w \f$ are contiguous, so the symbols
- that precede the occurrences of \f$ w \f$ are a substring of \f$ L \f$: on
- a text whose symbols depend on their context, \f$ L \f$ is made of long runs
- of few distinct symbols, which the move-to-front turns into small integers
- and the run-length code shortens. Coding \f$ L \f$ in this way takes at most
- \f$ ( 5 + \epsilon ) n H_k^* \f$ bits plus lower terms (Manzini), with
- \f$ H_k^* \f$ a variant of (2), and coding the pieces of \f$ L \f$ of each
- context of \f$ k \f$ symbols by a code of order 0 reaches \f$ n H_k \f$
- plus lower terms for every \f$ k \f$ at once (the boosting of Ferragina,
- Giancarlo, Manzini and Sciortino).
-
- <em>Lemma 5 (the LF-mapping).</em> The \f$ k \f$-th occurrence of a symbol
- \f$ c \f$ in \f$ L \f$ and the \f$ k \f$-th occurrence of \f$ c \f$ in
- \f$ F \f$ are the same symbol of \f$ s \f$; hence the row
- \f[
-   \mathit{LF}( i ) = C[ L[ i ] ] + \mathrm{rank}_{L[ i ]}( L , i ) \tag{12}
- \f]
- is the one that starts with the symbol \f$ L[ i ] \f$, i.e., the rotation of
- the row \f$ i \f$ by one place to the right.
-
- Indeed, two rows \f$ i < j \f$ with \f$ L[ i ] = L[ j ] = c \f$, rotated by
- one place to the right, become \f$ c \f$ followed by the row \f$ i \f$ and
- \f$ c \f$ followed by the row \f$ j \f$, which compare as the rows did;
- hence the rows that start with \f$ c \f$ are in the order of the
- occurrences of \f$ c \f$ in \f$ L \f$, and they begin at the row
- \f$ C[ c ] \f$ of \f$ F \f$. Since \f$ L[ \mathit{LF}( i ) ] \f$ is the
- symbol before \f$ L[ i ] \f$ in \f$ s \f$, the inverse transform
- (`inverseBwt()`) starts from the row of \f$ \$ s \f$ and spells \f$ s \f$
- backward by \f$ n \f$ steps of (12), in \f$ O( n + \sigma ) \f$ time with
- the counts of \f$ L \f$ taken in one scan.
+ last (`bwt()` of `BurrowsWheeler.h`, chapter 14 of Ferragina's book); since
+ \f$ \$ \f$ is the smallest symbol and occurs once, \f$ L[ i ] = s[
+ \mathit{SA}[ i ] - 1 ] \f$, and the transform costs the \f$ O( n ) \f$ of the
+ suffix array. The symbols that precede the occurrences of a string are a
+ substring of \f$ L \f$, so that on a text whose symbols depend on their
+ context \f$ L \f$ has long runs, which the move-to-front and the run-length
+ code shorten (\manual{21-compression,lem-21-17,Lemma 21.17} of the manual), to
+ at most \f$ ( 5 + \epsilon ) n H_k^* \f$ bits plus lower terms (Manzini), and
+ the boosting of Ferragina, Giancarlo, Manzini and Sciortino reaches
+ \f$ n H_k \f$ plus lower terms for every \f$ k \f$ at once
+ (\manual{21-compression,sec-21-10,section 21.10}). The \f$ k \f$-th occurrence
+ of a symbol \f$ c \f$ in \f$ L \f$ and the \f$ k \f$-th in \f$ F \f$ are the
+ same symbol of \f$ s \f$, which gives the LF-mapping \f[ \mathit{LF}( i ) = C[
+ L[ i ] ] + \mathrm{rank}_{L[ i ]}( L , i ) , \tag{3} \f] the rotation of the
+ row \f$ i \f$ by one place to the right
+ (\manual{21-compression,lem-21-15,Lemma 21.15}); the inverse transform
+ (`inverseBwt()`) spells \f$ s \f$ backward by \f$ n \f$ steps of (3), in
+ \f$ O( n + \sigma ) \f$ time (\manual{21-compression,lem-21-16,Lemma 21.16}).
 
  \section theory_compression_index Compressed indexes
 
  The transform is also an index of the substrings of \f$ s \f$, which
- replaces both the text and its suffix array (Ferragina and Manzini).
-
- <em>Lemma 6 (the backward search).</em> If the rows prefixed by a string
- \f$ Q \f$ are \f$ [ \mathit{first} , \mathit{last} ) \f$, those prefixed by
- \f$ c Q \f$ are
+ replaces both the text and its suffix array (Ferragina and Manzini): if
+ the rows prefixed by \f$ Q \f$ are \f$ [ \mathit{first} , \mathit{last} )
+ \f$, those prefixed by \f$ c Q \f$ are
  \f[
    [ C[ c ] + \mathrm{rank}_c( L , \mathit{first} ) ,
-   C[ c ] + \mathrm{rank}_c( L , \mathit{last} ) ) . \tag{13}
+   C[ c ] + \mathrm{rank}_c( L , \mathit{last} ) ) \tag{4}
  \f]
-
- In fact, a row is prefixed by \f$ c Q \f$ if and only if it is the image by
- (12) of a row prefixed by \f$ Q \f$ whose last symbol is \f$ c \f$, and the
- images of the occurrences of \f$ c \f$ in
- \f$ L[ \mathit{first} .. \mathit{last} - 1 ] \f$ are consecutive by
- Lemma 5. Hence `count( P )` applies (13) from the last symbol of \f$ P \f$
- to the first, \f$ p \f$ steps of two ranks each, and the occurrences are
- \f$ \mathit{last} - \mathit{first} \f$, with no access to the text. To
- locate them, the rows of the suffixes that start at a multiple of
- \f$ \mu \f$ keep their places: from any row, fewer than \f$ \mu \f$ steps
- of (12) reach a marked row, each step moving one place to the left in
- \f$ s \f$, and the place is that of the marked row plus the steps. The
- indexes of the area differ in how they compute the ranks of (13) and where
+ (\manual{21-compression,lem-21-18,Lemma 21.18} of the manual), so that
+ `count( P )` applies (4) from the last symbol of \f$ P \f$ to the first,
+ \f$ p \f$ steps of two ranks each, with no access to the text; to locate
+ the occurrences, the rows of the suffixes that start at a multiple of
+ \f$ \mu \f$ keep their places, which fewer than \f$ \mu \f$ steps of (3)
+ reach from any row (\manual{21-compression,lem-21-19,Lemma 21.19}). The
+ indexes of the area differ in how they compute the ranks of (4) and where
  they keep the samples.
 
  <table>
@@ -517,36 +337,23 @@
  </table>
 
  The samples every \f$ \mu \f$ places cost \f$ O( ( n / \mu ) \log n ) \f$
- bits, which is far more than \f$ L \f$ on a repetitive text (the versions
- of a document, the genomes of a species), where the number \f$ r \f$ of the
- runs of \f$ L \f$ is far smaller than \f$ n \f$. The r-index of Gagie,
- Navarro and Prezza keeps instead \f$ O( r ) \f$ words, by two properties.
- First, along the backward search the place \f$ \mathit{SA}[ e - 1 ] \f$ of
- the last row of the range (the <em>toehold</em>) is kept: if
- \f$ L[ e - 1 ] = c \f$ the row moves by (12) and the place decreases by 1,
- and otherwise the new last row comes from the last \f$ c \f$ before
- \f$ e - 1 \f$, which ends a run, whose place is sampled. Second, the
- function \f$ \phi( \mathit{SA}[ i ] ) = \mathit{SA}[ i - 1 ] \f$, which
- lists the other occurrences from the toehold, shifts alike every stretch of
- places between two places of the starts of the runs:
- \f[
-   \phi( x ) = \phi( y ) + ( x - y ) , \qquad
-   y = \max\{ \mathit{SA}[ p_j ] : \mathit{SA}[ p_j ] \le x \} , \tag{14}
- \f]
- \f$ p_j \f$ the start of the run \f$ j \f$. Indeed, if the row \f$ i \f$
- of \f$ x = \mathit{SA}[ i ] \f$ starts no run, then
- \f$ L[ i - 1 ] = L[ i ] \f$, Lemma 5 maps the rows \f$ i - 1 \f$ and
- \f$ i \f$ to adjacent rows, those of \f$ \phi( x ) - 1 \f$ and of
- \f$ x - 1 \f$, and hence \f$ \phi( x - 1 ) = \phi( x ) - 1 \f$; the
- places \f$ x \f$ whose row starts a run are the \f$ \mathit{SA}[ p_j ] \f$,
- and (14) follows by induction on \f$ x - y \f$. Hence one
- predecessor search among the \f$ r \f$ places \f$ \mathit{SA}[ p_j ] \f$ in
- an Elias-Fano sequence gives each step of \f$ \phi \f$ (`RIndex.h`). Both
- (12) on the runs and (14) map each interval of a partition alike, and the
- move structures of Nishimoto and Tabei split the intervals so that the
- interval of the image is found from that of the argument in \f$ O( 1 ) \f$
- steps, which removes the predecessor searches at the price of a few words
- per run (`MoveRIndex.h`, after the move-r of Bertram, Fischer and Nalbach).
+ bits, far more than \f$ L \f$ on a repetitive text, where the number \f$ r \f$
+ of the runs of \f$ L \f$ is far smaller than \f$ n \f$. The r-index of Gagie,
+ Navarro and Prezza (`RIndex.h`) keeps \f$ O( r ) \f$ words by two properties:
+ along the backward search the place of the last row of the range (the
+ <em>toehold</em>) is either the previous one less 1 or a sample at the end of
+ a run (\manual{21-compression,lem-21-20,Lemma 21.20}), and the function \f$
+ \phi( \mathit{SA}[ i ] ) = \mathit{SA}[ i - 1 ] \f$, which lists the other
+ occurrences from the toehold, shifts alike every stretch of places between two
+ places of the starts of the runs, so that one predecessor search among
+ \f$ r \f$ places in an Elias-Fano sequence gives each of its steps
+ (\manual{21-compression,lem-21-21,Lemma 21.21} and
+ \manual{21-compression,lem-21-22,Lemma 21.22}). The move structures of
+ Nishimoto and Tabei split the intervals of the runs so that the interval of an
+ image is found in \f$ O( 1 ) \f$ steps, which removes the predecessor searches
+ at the price of a few words per run (`MoveRIndex.h`, after the move-r of
+ Bertram, Fischer and Nalbach;
+ \manual{21-compression,sec-21-11,section 21.11}).
 
  \section theory_compression_refs References
 

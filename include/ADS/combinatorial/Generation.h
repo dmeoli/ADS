@@ -308,8 +308,8 @@ long revolvingDoor( int n , int t , F && visit );
 /// \end{array}}
 /// \f]
 /// The work between two visits is the number of parts written, fewer than
-/// 3 per partition over the whole run (Lemma 3 of
-/// \ref theory_combinatorial_generation).
+/// 3 per partition over the whole run
+/// (\manual{18-combinatorial,lem-18-15,Lemma 18.15} of the manual).
 /// \pre \f$ n \ge 0 \f$
 template< class F >
 long integerPartitions( int n , F && visit );

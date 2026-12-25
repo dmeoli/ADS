@@ -7,10 +7,10 @@
 # theme of doxygen-awesome-css, which the Sphinx site holds in its directory  #
 # doxygen/. docs/build.sh runs it twice from the root of the repository: a    #
 # first time for the XML of the headers and of the theory pages, which the    #
-# headers may \ref, from which docs/pages.py writes the main page, the        #
-# Topics and the input filters that put each header in its group into         #
-# build-docs, and a second time with them for the HTML and for the XML that   #
-# Breathe reads; build the sites with it, never with these runs by hand.      #
+# headers may \ref, from which docs/pages.py writes the Topics and the input  #
+# filters that put each header in its group into build-docs, and a second     #
+# time with them for the HTML and for the XML that Breathe reads; build the   #
+# sites with it, never with these runs by hand.                               #
 ###############################################################################
 
 #------------------------------------------------------------------------------
@@ -46,12 +46,15 @@ QUIET                  = YES
 
 EXTRACT_ALL            = YES
 EXTRACT_STATIC         = YES
-# the main page, which docs/pages.py writes from the README, the headers
-# and the theory pages of the areas
-INPUT                  = build-docs/mainpage.md \
+# the main page, the headers and the theory pages of the areas
+INPUT                  = docs/doxygen/mainpage.dox \
                          include/ADS \
                          docs/theory
-USE_MDFILE_AS_MAINPAGE = build-docs/mainpage.md
+# \manual{<chapter>,<anchor>,<text>}, a link to a section, a lemma or a
+# figure of the manual, e.g., \manual{03-stack,lem-3-1,Lemma 3.1}, in the
+# version latest of its site; docs/build.sh checks that the anchor is in
+# the chapter
+ALIASES                = "manual{3}=<a href=\"https://dmeoli.github.io/ADS/manual/latest/chapters/\1.html#\2\">\3</a>"
 FILE_PATTERNS          = *.h \
                          *.dox
 RECURSIVE              = YES

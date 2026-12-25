@@ -114,8 +114,12 @@ also take it at configure time by FetchContent or CPM.cmake. The [installation
 guide](https://dmeoli.github.io/ADS/manual/latest/chapters/D-installing.html)
 (appendix D of the manual, also in the PDF of each release) gives the command
 of each channel, the line of the build that takes the package, the compilers of
-each system and the optional backends. Since the library is header-only, any
-other build needs only `-I include` and C++20:
+each system and the optional backends; appendix E gives the [options of the
+build](https://dmeoli.github.io/ADS/manual/latest/chapters/E-building.html),
+and appendix F the [errors and their
+cures](https://dmeoli.github.io/ADS/manual/latest/chapters/F-troubleshooting.html).
+Since the library is header-only, any other build needs only `-I include` and
+C++20:
 
 ```cpp
 #include "ADS/parallel/ParallelSort.h"
@@ -188,8 +192,10 @@ A question on the use of ADS, a defect or a request goes to the [issues of the
 repository](https://github.com/dmeoli/ADS/issues), with the version of ADS
 (`ADS_VERSION` of `ADS/ADSConfig.h`, or the tag), the compiler and the system,
 and, for a defect, the shortest program that shows it. Before that, the
-manual and the [installation
+manual, the [installation
 guide](https://dmeoli.github.io/ADS/manual/latest/chapters/D-installing.html)
+and the
+[troubleshooting](https://dmeoli.github.io/ADS/manual/latest/chapters/F-troubleshooting.html)
 may already have the answer. A contribution is welcome as a pull request,
 as [`CONTRIBUTING.md`](CONTRIBUTING.md) describes.
 

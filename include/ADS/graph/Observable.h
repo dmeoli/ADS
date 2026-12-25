@@ -59,7 +59,7 @@
  * (iii) `batch()` opens a channel of RAII, and the events of the channels,
  * which nest, are collected and sent as one span, coalesced by the rule of
  * the batches of every structure, keyed by the node or by the arc, into
- * their net effect per edge, (8) of \ref theory_graph_dynamic, when the
+ * their net effect per edge, (3) of \ref theory_graph_dynamic, when the
  * outermost one closes; (iv) an observer may defer its work to the next
  * query, as those of `Reoptimization.h` do, and an observer with a recompute
  * policy may get `Rebuilt` instead of a batch [see `mod::with_policy`]. The
@@ -282,16 +282,16 @@ template< class W >
 
 /// the net effect of the events \f$ E \f$ by the rule of the batches of
 /// every structure [see `mod::coalesce_traits`], keyed by the node or by
-/// the arc of each event: the events of an arc compose into the event (8)
+/// the arc of each event: the events of an arc compose into the event (3)
 /// of \ref theory_graph_dynamic, from its state before the first to its
 /// state after the last, the insertion and the deletion of a node cancel,
 /// and the net events follow the order of their first events, in
 /// \f$ O( |E| ) \f$ expected time
 ///
-/// In pseudocode (beyond the book; it is correct by Lemma 12 of
-/// \ref theory_graph_dynamic), \f$ N \f$ the chains of the net events of
-/// the handles in the order of their first events and \f$ P \f$ a hash
-/// table from a handle to its chain:
+/// In pseudocode (beyond the book; it is correct by
+/// \manual{14-graph,lem-14-60,Lemma 14.60} of the manual), \f$ N \f$ the
+/// chains of the net events of the handles in the order of their first
+/// events and \f$ P \f$ a hash table from a handle to its chain:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{coalesce}( E ) \cr

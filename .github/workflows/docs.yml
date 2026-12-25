@@ -17,7 +17,10 @@
 # pdf builds the figures of the manual from their TikZ sources (on lamalunga) #
 # and the PDF of the manual by Pandoc and pdflatex, as manual/build/Makefile  #
 # does, and leaves both as an artifact of the run; the site of the manual     #
-# takes from it the figures whose SVG is not committed.                       #
+# takes from it the figures whose SVG is not committed. The pages of the      #
+# manual published before its versions keep their addresses, which send to    #
+# latest [see docs/redirects.py], and docs/build.sh --links checks them with  #
+# the links of the manual to the Doxygen site.                                #
 ###############################################################################
 
 name: Docs
@@ -130,6 +133,11 @@ jobs:
           mkdir -p "$out"
           git -C "$GITHUB_WORKSPACE" archive gh-pages manual |
             tar -x -C "$out"
+          # the old addresses of the pages, from before the versions, sent
+          # to latest, then the links of the site checked
+          cd "$GITHUB_WORKSPACE"
+          python3 docs/redirects.py "$out/manual" latest
+          bash docs/build.sh --links
       # the site with the version of the tag is deployed by a run on main
       - if: github.ref_type == 'tag'
         env:
@@ -168,8 +176,19 @@ jobs:
           sudo dpkg -i pandoc.deb
           git clone --quiet --depth 1 https://github.com/dmeoli/lamalunga.git \
               "$RUNNER_TEMP/lamalunga"
+      # the XML of Doxygen, from which the PDF links the classes that the
+      # chapters name to the Doxygen site [see manual/build/hooks.py]
+      - name: Doxygen
+        run: |
+          v=$DOXYGEN_VERSION
+          url=https://github.com/doxygen/doxygen/releases/download
+          curl -sSfL -o doxygen.tar.gz \
+               "$url/Release_${v//./_}/doxygen-$v.linux.bin.tar.gz"
+          tar xzf doxygen.tar.gz
+          echo "$PWD/doxygen-$v/bin" >> "$GITHUB_PATH"
       - name: the figures and the PDF
         run: |
+          bash docs/build.sh --xml
           make -C manual/build figures pdf LAMALUNGA="$RUNNER_TEMP/lamalunga"
       - uses: actions/upload-artifact@v4
         if: always()

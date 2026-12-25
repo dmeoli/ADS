@@ -49,9 +49,10 @@
  * meets at most two blocks, whose images are at most two cyclic ranges of
  * \f$ [ 0 , r ) \f$ of \f$ \ell \f$ codes in all: the answer is whether a
  * code lies in them, one `nextGEQ()` and one `access()` each, in
- * \f$ O( 1 ) \f$ time for a constant \f$ B \f$. By the argument on the
- * theory page of the area (Theorem 3.4 and Corollary 3.5 of the paper,
- * which generalize the construction of Goswami, Grønlund, Larsen and Pagh),
+ * \f$ O( 1 ) \f$ time for a constant \f$ B \f$. By
+ * \manual{10-set,lem-10-25,Lemma 10.25} of the manual (Theorem 3.4 and
+ * Corollary 3.5 of the paper, which generalize the construction of
+ * Goswami, Grønlund, Larsen and Pagh),
  * \f[
  *   \varepsilon( \ell ) \le \min\Bigl( 1 , \frac{ n \ell }{ r } \Bigr) =
  *   \min\Bigl( 1 , \frac{ \ell }{ 2^{B-2} } \Bigr) ,

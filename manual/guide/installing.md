@@ -36,8 +36,10 @@ also run by the continuous integration of ADS, each in the job of the
 workflow `packaging.yml` that builds the recipe of its channel and points the
 channel to the package of the commit under test (or, for FetchContent,
 CPM.cmake and Conan, to the tarball of the release); hence a command that
-stops working fails the build of the library. The few that are not run are
-said in their sections.
+stops working fails the build of the library. Where the channel does not
+serve ADS yet, the job puts the package of the commit where the command
+looks for it, as said in the sections of conda-forge, Debian, Spack, Nix and
+Meson.
 
 ## D.1 Using the installed package {#sec-D-1}
 
@@ -107,7 +109,8 @@ conda install -c conda-forge cpp-ads
 
 puts the package in the prefix of the environment, where CMake finds it when
 the environment is active (`CMAKE_PREFIX_PATH` is then `$CONDA_PREFIX`). The
-continuous integration does not run this command yet.
+continuous integration runs this command with a local channel that holds the
+package built by the recipe from the commit.
 
 ## D.4 Homebrew {#sec-D-4}
 
@@ -135,7 +138,9 @@ sudo apt install libads-dev
 
 whereas on Debian the package is not yet in the archive, and
 `packaging/deb.sh` builds it from the tarball of a release. The continuous
-integration does not run this command, which needs Launchpad.
+integration runs these commands on the package that `packaging/deb.sh`
+builds from the commit, in a local repository of apt that takes the place
+of the PPA.
 
 ## D.6 Conan {#sec-D-6}
 
@@ -180,7 +185,9 @@ spack load ads
 
 installs it and puts its prefix in `CMAKE_PREFIX_PATH`; `spack install
 --test=root ads` also runs the tests of the library. The continuous
-integration does not run these commands yet.
+integration runs these commands with the recipe of the repository, on the
+tarball of the commit, in a repository of Spack that comes before the
+builtin one.
 
 ## D.8 Nix {#sec-D-8}
 
@@ -194,8 +201,9 @@ nix profile install github:dmeoli/ADS
 ```
 
 or by `github:dmeoli/ADS` among the inputs of the flake of a project; once
-the package is in nixpkgs, it is `pkgs.ads`. The continuous integration does
-not run this command yet.
+the package is in nixpkgs, it is `pkgs.ads`. The continuous integration runs
+this command on the flake of the commit in place of that of GitHub, which
+also builds and runs the tests of the library.
 
 ## D.9 Arch Linux (AUR) {#sec-D-9}
 
@@ -294,9 +302,16 @@ which `bazel build //:prog` builds.
 
 ## D.13 Meson {#sec-D-13}
 
-With Meson, `meson wrap install ads` puts the wrap `ads` of WrapDB in the
-folder `subprojects` of a project, whose `meson.build` then takes it as a
-dependency:
+With Meson, the wrap `ads` of WrapDB goes in the folder `subprojects` of a
+project by
+
+<!-- ci: meson -->
+
+```sh
+meson wrap install ads
+```
+
+after which its `meson.build` takes it as a dependency,
 
 <!-- ci: meson meson.build -->
 
@@ -306,9 +321,18 @@ ads = dependency('ads')
 executable('prog', 'main.cpp', dependencies: ads)
 ```
 
-and `meson setup build && meson compile -C build` builds it. The continuous
-integration runs this `meson.build` on the wrap of the commit, while `meson
-wrap install`, which reads WrapDB, is not run.
+and
+
+<!-- ci: meson -->
+
+```sh
+meson setup build
+meson compile -C build
+```
+
+builds it. Until WrapDB has the wrap, the continuous integration runs these
+commands with the wrap of the repository, on the tarball of the commit, put
+by `meson wrap install` where WrapDB would put it.
 
 ## D.14 FetchContent and CPM.cmake {#sec-D-14}
 
