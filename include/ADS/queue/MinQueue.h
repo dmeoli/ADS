@@ -18,6 +18,11 @@
  * queue that is not empty; `enqueue()` ensures one item more, `dequeue()`
  * one less. The operations are defined in `MinQueue.tpp`.
  *
+ * The guarantees when a copy, a comparison or an allocation throws (since
+ * 0.2.0): `enqueue()` and `dequeue()` give the strong guarantee, the queue
+ * as it was; the transfer of the items copies them into the outgoing
+ * stack, empty, and empties it again if a copy throws.
+ *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, exercise 3.15
  * \see R. Hood, R. Melville, Real-time queue operations in pure LISP,
@@ -49,6 +54,7 @@
 #include <cstddef>
 #include <functional>
 #include <utility>
+#include <vector>
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/

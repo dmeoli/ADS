@@ -1172,9 +1172,14 @@ one rebuild for shrinking that may follow it after two removals is charged to
 the same insertions. $\square$
 
 Thus, the deque of leaves inside each middle block makes the two operations at
-its ends cost $O( 1 )$, which the cascade needs. We keep a few leaves freed for
+its ends cost $O( 1 )$, which the cascade needs. We keep the leaves freed for
 the next ones, since an insertion frees a leaf at the back of a middle block
-and takes one at the front of the next. Also, the removal is the mirror of the
+and takes one at the front of the next; before the cascade, an insertion or a
+removal makes sure that one leaf is kept for each middle block that it
+crosses, so that an allocation that throws does so before any item moves, and
+the two give the strong guarantee (since 0.2.0). These leaves are $O( n / b^2
+)$, i.e., $O( n / b ) = O( n^{2/3} )$ places more, within the bound of
+[Lemma 2.16](02-sequence.md#lem-2-16). Also, the removal is the mirror of the
 insertion (`erase()` in [Algorithm 2.12](02-sequence.md#alg-2-12)), and
 `pop_back()`, `push_back()`, `size()`, `capacity()` and `clear()` complete the
 class.
@@ -1391,7 +1396,12 @@ unlinks the cell $p$ in two assignments.
 In ADS we make the sentinel a member of the list rather than a cell of the
 heap. Moving a list thus relinks its first and last cells to the new sentinel
 in $O( 1 )$ time and allocates nothing, and it leaves the list moved from empty
-and still usable. As in `SinglyList`, the cells come from an `ObjectPool`.
+and still usable. The sentinel holds no item (its item is the member of a union
+that is never built), so that the type of the items needs no default
+constructor and the move constructor is `noexcept` for every type (since
+0.2.0); an insertion makes its cell before it links it, and hence gives the
+strong guarantee when a copy or the allocation throws. As in `SinglyList`,
+the cells come from an `ObjectPool`.
 However, a pool is usually no gain for a list of a few cells, which still takes
 a block and a header per block, and a structure of many short lists (e.g., the
 chains of `ChainedHashTable`, chapter [7](07-dictionary.md#ch-7)) takes `List<

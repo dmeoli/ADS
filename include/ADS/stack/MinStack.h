@@ -22,6 +22,11 @@
  * their top is the least item, an \f$ O( n ) \f$ check. The operations are
  * defined in `MinStack.tpp`.
  *
+ * The guarantees when a copy, a comparison or an allocation throws (since
+ * 0.2.0): `push()` gives the strong guarantee, the stack as it was, since
+ * the minimum is found before any item is stored and the item is taken back
+ * if the minimum cannot be.
+ *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, exercise 3.14
  *

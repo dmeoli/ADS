@@ -185,6 +185,8 @@ void RootishArrayStack< T , A >::insert( std::size_t i , const T & x )
   }
  [[maybe_unused]] const std::size_t n = f_n;
  T y = x;  // x may be an item
+ if( capacity() == f_n )  // the block made before the last item moves,
+  grow();                 // so that a throw leaves it as it was
  emplace_back( std::move( ( *this )[ f_n - 1 ] ) );
  for( std::size_t k = f_n - 2 ; k > i ; --k )
   *place( k ) = std::move( *place( k - 1 ) );

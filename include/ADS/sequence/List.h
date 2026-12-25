@@ -61,6 +61,12 @@
  * `mergeSort()` and `reverse()` relink the cells of one list in both
  * cases.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): an
+ * insertion gives the strong guarantee, the cell made before it is linked;
+ * the moves, `swap()` and the removals throw nothing. The sentinel holds no
+ * item, so that `T` need not have a default constructor and the move
+ * constructor is `noexcept` for every `T`.
+ *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 4.1,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap04.pdf
  * \see B. Stroustrup, The C++ Programming Language, 4th ed., Addison-Wesley,
@@ -95,6 +101,7 @@
 #include <functional>
 #include <initializer_list>
 #include <iterator>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -121,12 +128,29 @@ class List
  public:
  using Item = T;  ///< the type of the items
 
- /// a cell of the list: the sentinel is a `Cell` with no meaningful value
+ /// a cell of the list; the sentinel is a `Cell` whose item is never
+ /// built, so that `T` needs no default constructor
  struct Cell
  {
   Cell * pred;  ///< the predecessor
   Cell * succ;  ///< the successor
-  T value;      ///< the item
+  union {
+   T value;  ///< the item, none in the sentinel
+   };
+
+  /// the cell of the item made from `a`, between `p` and `s`
+  template< class... A >
+  Cell( Cell * p , Cell * s , A &&... a )
+      : pred( p ) , succ( s ) , value( std::forward< A >( a )... ) { }
+
+  /// the sentinel, with no item, its own predecessor and successor
+  Cell( void ) noexcept : pred( this ) , succ( this ) { }
+
+  /// the item destroyed (never called on the sentinel)
+  ~Cell() { std::destroy_at( &value ); }
+
+  /// nothing to destroy, for an item with a trivial destructor
+  ~Cell() requires std::is_trivially_destructible_v< T > = default;
   };
 
  using Pos = Cell *;  ///< a position is the address of a cell
@@ -147,8 +171,7 @@ class List
  List( const List & other );
 
  /// the cells of `other`, which is left empty, in \f$ O( 1 ) \f$ time
- List( List && other ) noexcept(
-  std::is_nothrow_default_constructible_v< T > );
+ List( List && other ) noexcept;
 
  /// the items of `other`, by copy and swap
  List & operator=( List other ) noexcept;
@@ -594,7 +617,19 @@ class List
  template< class C >
  static Cell * sortChain( Cell * a , std::size_t k , C & less );
 
- mutable Cell f_sentinel;  ///< the sentinel, i.e., the list
+ /// the place of the sentinel, which is never destroyed as a `Cell`
+ struct End
+ {
+  union {
+   Cell c;  ///< the sentinel
+   };
+  /// the sentinel built, its own predecessor and successor
+  End( void ) noexcept : c() { }
+  /// nothing destroyed: the sentinel has no item
+  ~End() { }
+  };
+
+ mutable End f_end;        ///< the sentinel, i.e., the list
  std::size_t f_size = 0;   ///< the number of items
  /// the cells
  ADS_NO_UNIQUE_ADDRESS

@@ -57,13 +57,15 @@ void MultiStack< T >::push( int i , const T & v )
 {
  ADS_PRE( ( i >= 0 ) && ( i < stacks() ) );
  int c = f_free;
- if( c < 0 ) {                         // v copied before f_C moves, as
-  f_C.push_back( { v , f_top[ i ] } );  // it may be one of its items
-  c = int( f_C.size() ) - 1;
+ if( c < 0 ) {                             // v copied before f_C moves,
+  f_C.push_back( Cell( v , f_top[ i ] ) );  // as it may be one of its
+  c = int( f_C.size() ) - 1;                // items
   }
- else {
-  f_free = f_C[ c ].below;
-  f_C[ c ] = { v , f_top[ i ] };
+ else {  // v built in the free cell, which is linked after
+  const int next = link( f_C[ c ].below );
+  std::construct_at( &f_C[ c ].value , v );
+  f_C[ c ].below = f_top[ i ];
+  f_free = next;
   }
  f_top[ i ] = c;
  ++f_size[ i ];
@@ -78,8 +80,9 @@ T MultiStack< T >::pop( int i )
  [[maybe_unused]] const int n = f_size[ i ];
  const int c = f_top[ i ];
  T v = std::move( f_C[ c ].value );
+ std::destroy_at( &f_C[ c ].value );  // a free cell holds no item
  f_top[ i ] = f_C[ c ].below;
- f_C[ c ].below = f_free;
+ f_C[ c ].below = link( f_free );
  f_free = c;
  --f_size[ i ];
  ADS_POST( f_size[ i ] == n - 1 );
@@ -91,11 +94,13 @@ template< class T >
 bool MultiStack< T >::partitioned( void ) const
 {
  std::vector< bool > seen( f_C.size() , false );
- auto walk = [ & ]( int c , int count ) {
-  for( ; c >= 0 ; c = f_C[ c ].below , --count ) {
-   if( ( c >= int( f_C.size() ) ) || seen[ c ] )
+ auto walk = [ & ]( int c , int count , bool free ) {
+  for( ; c >= 0 ; --count ) {
+   if( ( c >= int( f_C.size() ) ) || seen[ c ] ||
+       ( free != ( f_C[ c ].below < -1 ) ) )
     return( false );
    seen[ c ] = true;
+   c = free ? link( f_C[ c ].below ) : f_C[ c ].below;
    }
   return( count <= 0 );
   };
@@ -104,10 +109,10 @@ bool MultiStack< T >::partitioned( void ) const
   for( int c = f_top[ i ] ; ( c >= 0 ) && ( n <= int( f_C.size() ) ) ;
        c = f_C[ c ].below )
    ++n;
-  if( ( n != f_size[ i ] ) || ! walk( f_top[ i ] , n ) )
+  if( ( n != f_size[ i ] ) || ! walk( f_top[ i ] , n , false ) )
    return( false );
   }
- if( ! walk( f_free , 0 ) )
+ if( ! walk( f_free , 0 , true ) )
   return( false );
  for( bool s : seen )
   if( ! s )

@@ -90,10 +90,21 @@ std::unique_ptr< T[] > CubishArrayStack< T >::newLeaf( void )
  }
 
 template< class T >
-void CubishArrayStack< T >::freeLeaf( std::unique_ptr< T[] > a )
+void CubishArrayStack< T >::freeLeaf( std::unique_ptr< T[] > a ) noexcept
 {
- if( f_spare.size() < 4 )  // enough for the cascades of one operation
+ // kept in the room made by spareLeaves(), so that nothing is allocated
+ if( f_spare.size() < f_spare.capacity() )
   f_spare.push_back( std::move( a ) );
+ }
+
+template< class T >
+void CubishArrayStack< T >::spareLeaves( std::size_t k )
+{
+ if( f_spare.size() >= k )
+  return;
+ f_spare.reserve( k + 4 );
+ while( f_spare.size() < k )
+  f_spare.push_back( std::make_unique< T[] >( f_b ) );
  }
 
 template< class T >
@@ -228,7 +239,8 @@ void CubishArrayStack< T >::rebuild( std::size_t n )
  for( std::size_t i = 0 ; i < f_n ; ++i ) {
   if( o.f_mids.empty() || ( o.f_mids.back().n == C ) )
    o.f_mids.push_back( o.newMid() );
-  o.pushBack( o.f_mids.back() , std::move( ( *this )[ i ] ) );
+  o.pushBack( o.f_mids.back() ,
+	      T( std::move_if_noexcept( ( *this )[ i ] ) ) );
   }
  o.f_n = f_n;
  swap( o );
@@ -243,9 +255,13 @@ void CubishArrayStack< T >::insert( std::size_t i , const T & x )
  if( f_n + 1 > 8 * f_b * f_b * f_b )
   rebuild( f_n + 1 );
  const std::size_t C = f_b * f_b;
- if( f_mids.empty() || ( f_mids.back().n == C ) )
-  f_mids.push_back( newMid() );
+ const bool grow = f_mids.empty() || ( f_mids.back().n == C );
  const std::size_t k = i >> ( 2 * f_lg );
+ // a leaf for each step of the cascade and one for the last insertion,
+ // then the new middle block, before any item moves
+ spareLeaves( f_mids.size() + ( grow ? 1 : 0 ) - k );
+ if( grow )
+  f_mids.push_back( newMid() );
  for( std::size_t j = f_mids.size() - 1 ; j > k ; --j )
   pushFront( f_mids[ j ] , popBack( f_mids[ j - 1 ] ) );
  insert( f_mids[ k ] , i & ( C - 1 ) , std::move( y ) );
@@ -261,6 +277,7 @@ void CubishArrayStack< T >::erase( std::size_t i )
  [[maybe_unused]] const std::size_t n = f_n;
  const std::size_t C = f_b * f_b;
  const std::size_t k = i >> ( 2 * f_lg );
+ spareLeaves( f_mids.size() - k );  // a leaf for each step
  erase( f_mids[ k ] , i & ( C - 1 ) );
  for( std::size_t j = k + 1 ; j < f_mids.size() ; ++j )
   pushBack( f_mids[ j - 1 ] , popFront( f_mids[ j ] ) );

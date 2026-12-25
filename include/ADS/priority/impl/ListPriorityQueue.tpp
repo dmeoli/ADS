@@ -55,12 +55,12 @@ template< class T , std::totally_ordered P , bool Sorted >
 typename ListPriorityQueue< T , P , Sorted >::Handle
 ListPriorityQueue< T , P , Sorted >::insert( const T & x , const P & p )
 {
- ++f_size;
  Handle h;
  if constexpr( Sorted )
   h = f_L.insert( after( p ) , { p , x } );
  else
   h = f_L.insert( f_L.head() , { p , x } );
+ ++f_size;  // counted once in the list, which may throw
  ADS_INVARIANT( consistent() );
  return( h );
  }
@@ -71,9 +71,10 @@ void ListPriorityQueue< T , P , Sorted >::decrease( Handle & y , const P & p )
  ADS_AUDIT( owns( y ) );
  ADS_PRE( ! ( f_L.read( y ).first < p ) );
  if constexpr( Sorted ) {
-  const T x = f_L.read( y ).second;
-  f_L.remove( y );
-  y = f_L.insert( after( p ) , { p , x } );
+  const T x = f_L.read( y ).second;  // the new cell first, then the old
+  const Handle z = f_L.insert( after( p ) , { p , x } );  // one out: a
+  f_L.remove( y );                                         // throw changes
+  y = z;                                                   // nothing
   }
  else
   f_L.write( y , { p , f_L.read( y ).second } );

@@ -59,6 +59,14 @@ shrink).
 | `MultiStack` | $k$ linked stacks in one vector | $\Theta( N + k )$ | $O( 1 )$ amortized | none |
 | `MinStack` | two vectors, the items and the minima | $\Theta( N )$ | $O( 1 )$ amortized, `min()` too | none |
 
+All four give the strong guarantee on `push()` when a copy, an assignment,
+a comparison or an allocation throws (since 0.2.0): `ArrayStack` counts the
+item only after it is stored, `MinStack` finds whether the item is a new
+minimum before it stores anything and takes the item back if the minimum
+cannot be stored, and `MultiStack` builds the item in its cell. The free
+cells of `MultiStack` hold no item, so that, as for the sequence stack on a
+list, its items need no default constructor.
+
 ## 3.2 A stack on a vector {#sec-3-2}
 
 `ArrayStack` keeps the $n$ items in the places $0 , \ldots , n - 1$ of a

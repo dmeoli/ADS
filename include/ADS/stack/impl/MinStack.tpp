@@ -23,8 +23,14 @@ void MinStack< T , C >::push( const T & x )
  [[maybe_unused]] const std::size_t n = f_A.size();
  //! [push]
  f_A.push_back( x );
- if( f_M.empty() || ! f_less( f_M.back() , f_A.back() ) )
-  f_M.push_back( f_A.back() );
+ try {
+  if( f_M.empty() || ! f_less( f_M.back() , f_A.back() ) )
+   f_M.push_back( f_A.back() );
+  }
+ catch( ... ) {  // the strong guarantee: x out again
+  f_A.pop_back();
+  throw;
+  }
  //! [push]
  ADS_POST( f_A.size() == n + 1 );
  ADS_INVARIANT( ordered() );
@@ -36,9 +42,10 @@ T MinStack< T , C >::pop( void )
  ADS_PRE( ! f_A.empty() );
  [[maybe_unused]] const std::size_t n = f_A.size();
  //! [pop]
+ const bool least = ! f_less( f_M.back() , f_A.back() );  // it leaves too
  T x = std::move( f_A.back() );
  f_A.pop_back();
- if( ! f_less( f_M.back() , x ) )  // x is the least: it leaves
+ if( least )
   f_M.pop_back();
  //! [pop]
  ADS_POST( f_A.size() == n - 1 );

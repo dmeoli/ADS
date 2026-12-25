@@ -22,11 +22,7 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 template< class T , bool Pooled >
-List< T , Pooled >::List( void ) : f_sentinel
-{ nullptr , nullptr , T() } {
- f_sentinel.pred = &f_sentinel;
- f_sentinel.succ = &f_sentinel;
- }
+List< T , Pooled >::List( void ) { }
 
 template< class T , bool Pooled >
 List< T , Pooled >::List( std::initializer_list< T > items ) : List()
@@ -51,9 +47,7 @@ List< T , Pooled >::List( const List & other ) : List()
  }
 
 template< class T , bool Pooled >
-List< T , Pooled >::List( List && other ) noexcept(
-  std::is_nothrow_default_constructible_v< T > )
-    : List()
+List< T , Pooled >::List( List && other ) noexcept : List()
 {
  f_pool.swap( other.f_pool );
  adopt( other );
@@ -89,19 +83,19 @@ void List< T , Pooled >::adopt( List & o ) noexcept
 {
  if( o.empty() )
   return;
- f_sentinel.succ = o.f_sentinel.succ;
- f_sentinel.pred = o.f_sentinel.pred;
- f_sentinel.succ->pred = &f_sentinel;
- f_sentinel.pred->succ = &f_sentinel;
- o.f_sentinel.succ = &o.f_sentinel;
- o.f_sentinel.pred = &o.f_sentinel;
+ f_end.c.succ = o.f_end.c.succ;
+ f_end.c.pred = o.f_end.c.pred;
+ f_end.c.succ->pred = &f_end.c;
+ f_end.c.pred->succ = &f_end.c;
+ o.f_end.c.succ = &o.f_end.c;
+ o.f_end.c.pred = &o.f_end.c;
  f_size = std::exchange( o.f_size , 0 );
  }
 
 template< class T , bool Pooled >
 typename List< T , Pooled >::Cell * List< T , Pooled >::sentinel( void ) const
 {
- return( &f_sentinel );
+ return( &f_end.c );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -111,25 +105,25 @@ typename List< T , Pooled >::Cell * List< T , Pooled >::sentinel( void ) const
 template< class T , bool Pooled >
 bool List< T , Pooled >::empty( void ) const
 {
- return( f_sentinel.succ == &f_sentinel );
+ return( f_end.c.succ == &f_end.c );
  }
 
 template< class T , bool Pooled >
 bool List< T , Pooled >::finished( Pos p ) const
 {
- return( p == &f_sentinel );
+ return( p == &f_end.c );
  }
 
 template< class T , bool Pooled >
 typename List< T , Pooled >::Pos List< T , Pooled >::head( void ) const
 {
- return( f_sentinel.succ );
+ return( f_end.c.succ );
  }
 
 template< class T , bool Pooled >
 typename List< T , Pooled >::Pos List< T , Pooled >::tail( void ) const
 {
- return( f_sentinel.pred );
+ return( f_end.c.pred );
  }
 
 template< class T , bool Pooled >
@@ -152,8 +146,9 @@ typename List< T , Pooled >::Pos List< T , Pooled >::insert( Pos p ,
 {
  ADS_PRE( p != nullptr );
  ADS_AUDIT( owns( p ) );
- Pos t = f_pool.make( p->pred , p , v );
- p->pred->succ = t;
+ const Pos q = p->pred;
+ Pos t = f_pool.make( q , p , v );
+ q->succ = t;
  p->pred = t;
  ++f_size;
  ADS_POST( ! empty() && ( t->succ == p ) && ( p->pred == t ) &&
@@ -221,7 +216,7 @@ List< T , Pooled >::position( std::size_t i ) const
  ADS_PRE( i <= f_size );
  Pos p;
  if( i < f_size / 2 )  // from the front
-  for( p = f_sentinel.succ ; i > 0 ; --i )
+  for( p = f_end.c.succ ; i > 0 ; --i )
    p = p->succ;
  else  // from the back
   for( p = sentinel() , i = f_size - i ; i > 0 ; --i )
@@ -267,7 +262,7 @@ template< class T , bool Pooled >
 void List< T , Pooled >::checkSize( void ) const
 {
  std::size_t c = 0;
- for( Pos p = f_sentinel.succ ; p != sentinel() ; p = p->succ )
+ for( Pos p = f_end.c.succ ; p != sentinel() ; p = p->succ )
   ++c;
  if( c != f_size )
   throw( std::logic_error( "List::checkSize: " + std::to_string( c ) +
@@ -278,7 +273,7 @@ void List< T , Pooled >::checkSize( void ) const
 template< class T , bool Pooled >
 bool List< T , Pooled >::isPalindrome( void ) const
 {
- Pos p = f_sentinel.succ , q = f_sentinel.pred;
+ Pos p = f_end.c.succ , q = f_end.c.pred;
  for( std::size_t k = f_size / 2 ; k > 0 ; --k , p = p->succ , q = q->pred )
   if( ! ( p->value == q->value ) )
    return( false );
@@ -322,12 +317,12 @@ List< T , Pooled > List< T , Pooled >::truncate( std::size_t i )
    u = remove( u );
    }
  else {
-  Pos last = f_sentinel.pred;
+  Pos last = f_end.c.pred;
   u->pred->succ = sentinel();  // this list ends before u
-  f_sentinel.pred = u->pred;
-  L.f_sentinel.succ = u;  // and L is u .. last
+  f_end.c.pred = u->pred;
+  L.f_end.c.succ = u;  // and L is u .. last
   u->pred = L.sentinel();
-  L.f_sentinel.pred = last;
+  L.f_end.c.pred = last;
   last->succ = L.sentinel();
   L.f_size = f_size - i;
   f_size = i;
@@ -345,12 +340,12 @@ void List< T , Pooled >::absorb( List & l2 )
   return;
  if constexpr( Pooled )
   f_pool.adopt( l2.f_pool );  // the cells change pool
- Pos a = l2.f_sentinel.succ , b = l2.f_sentinel.pred;
- a->pred = f_sentinel.pred;
- f_sentinel.pred->succ = a;
+ Pos a = l2.f_end.c.succ , b = l2.f_end.c.pred;
+ a->pred = f_end.c.pred;
+ f_end.c.pred->succ = a;
  b->succ = sentinel();
- f_sentinel.pred = b;
- l2.f_sentinel.succ = l2.f_sentinel.pred = l2.sentinel();
+ f_end.c.pred = b;
+ l2.f_end.c.succ = l2.f_end.c.pred = l2.sentinel();
  f_size += std::exchange( l2.f_size , 0 );
  ADS_INVARIANT( linked() && l2.linked() );
  }
@@ -360,7 +355,7 @@ List< T , Pooled > List< T , Pooled >::deal( void )
 {
  [[maybe_unused]] const std::size_t n = f_size;
  List L;
- for( Pos p = f_sentinel.succ ;
+ for( Pos p = f_end.c.succ ;
       ( p != sentinel() ) && ( p->succ != sentinel() ) ; p = p->succ ) {
   Pos q = p->succ;  // of odd rank
   if constexpr( Pooled ) {
@@ -388,7 +383,7 @@ void List< T , Pooled >::reverse( void )
   p = p->pred;                    // the old successor
   } while( p != sentinel() );
  ADS_AUDIT( ( [ & ] {
-  Pos a = f_sentinel.succ , b = old->f_sentinel.pred;
+  Pos a = f_end.c.succ , b = old->f_end.c.pred;
   for( ; a != sentinel() ; a = a->succ , b = b->pred )
    if( ! detail::equal( a->value , b->value ) )
     return( false );
@@ -402,11 +397,11 @@ void List< T , Pooled >::takeFirst( List & l2 )
 {
  ADS_PRE( ( &l2 != this ) && ! l2.empty() );
  if constexpr( Pooled ) {
-  push_back( std::move( l2.f_sentinel.succ->value ) );
-  l2.remove( l2.f_sentinel.succ );
+  push_back( std::move( l2.f_end.c.succ->value ) );
+  l2.remove( l2.f_end.c.succ );
   }
  else {
-  relink( l2.f_sentinel.succ , sentinel() );
+  relink( l2.f_end.c.succ , sentinel() );
   --l2.f_size;
   ++f_size;
   }
@@ -421,7 +416,7 @@ List< T , Pooled > List< T , Pooled >::merge( List & l1 , List & l2 , C less )
  if constexpr( Pooled ) {  // the cells of both, relinked
   L.absorb( l1 );
   L.f_pool.adopt( l2.f_pool );
-  Pos a = L.f_sentinel.succ , b = l2.f_sentinel.succ;  // b into L
+  Pos a = L.f_end.c.succ , b = l2.f_end.c.succ;  // b into L
   while( b != l2.sentinel() ) {
    while( ( a != L.sentinel() ) && ! less( b->value , a->value ) )
     a = a->succ;
@@ -430,11 +425,11 @@ List< T , Pooled > List< T , Pooled >::merge( List & l1 , List & l2 , C less )
    relink( c , a );
    }
   L.f_size += std::exchange( l2.f_size , 0 );
-  l2.f_sentinel.succ = l2.f_sentinel.pred = l2.sentinel();
+  l2.f_end.c.succ = l2.f_end.c.pred = l2.sentinel();
   }
  else {
   while( ! l1.empty() && ! l2.empty() )
-   if( less( l2.f_sentinel.succ->value , l1.f_sentinel.succ->value ) )
+   if( less( l2.f_end.c.succ->value , l1.f_end.c.succ->value ) )
     L.takeFirst( l2 );
    else
     L.takeFirst( l1 );
@@ -442,7 +437,7 @@ List< T , Pooled > List< T , Pooled >::merge( List & l1 , List & l2 , C less )
   L.absorb( l2 );
   }
  ADS_AUDIT( ( [ & ] {
-  for( Pos p = L.f_sentinel.succ ;
+  for( Pos p = L.f_end.c.succ ;
        ( p != L.sentinel() ) && ( p->succ != L.sentinel() ) ; p = p->succ )
    if( less( p->succ->value , p->value ) )
     return( false );
@@ -467,21 +462,21 @@ List< T , Pooled >::sortChain( Cell * a , std::size_t k , C & less )
   b = b->succ;
  b = sortChain( b , k - k / 2 , less );  // b first: a still reaches it
  a = sortChain( a , k / 2 , less );
- Cell head{ nullptr , nullptr , T() };  // the merge, stable
- Cell * t = &head;
+ Cell * head = nullptr;  // the merge, stable
+ Cell ** t = &head;
  while( a && b )
   if( less( b->value , a->value ) ) {
-   t->succ = b;
-   t = b;
+   *t = b;
+   t = &b->succ;
    b = b->succ;
    }
   else {
-   t->succ = a;
-   t = a;
+   *t = a;
+   t = &a->succ;
    a = a->succ;
    }
- t->succ = a ? a : b;
- return( head.succ );
+ *t = a ? a : b;
+ return( head );
  }
 
 template< class T , bool Pooled >
@@ -491,17 +486,17 @@ void List< T , Pooled >::mergeSort( C less )
  [[maybe_unused]] const std::size_t n = f_size;
  if( f_size <= 1 )
   return;
- Cell * a = sortChain( f_sentinel.succ , f_size , less );
+ Cell * a = sortChain( f_end.c.succ , f_size , less );
  Cell * p = sentinel();  // the predecessors again
  for( ; a ; p = a , a = a->succ ) {
   p->succ = a;
   a->pred = p;
   }
  p->succ = sentinel();
- f_sentinel.pred = p;
+ f_end.c.pred = p;
  ADS_AUDIT( ( [ & ] {
   std::size_t c = 0;
-  for( Pos q = f_sentinel.succ ; q != sentinel() ; q = q->succ ) {
+  for( Pos q = f_end.c.succ ; q != sentinel() ; q = q->succ ) {
    ++c;
    if( ( q->succ != sentinel() ) && less( q->succ->value , q->value ) )
     return( false );
