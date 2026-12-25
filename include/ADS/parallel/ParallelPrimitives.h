@@ -87,15 +87,20 @@
  * The semisort sorts the pairs \f$ ( h( k ) , i ) \f$ of the hash of the key
  * of each item and of its place by `integerSort()` on the top
  * \f$ t = \min\{ 64 , \lceil \log_2 ( n + 1 ) \rceil + 8 \} \f$ bits of the
- * hash, so that equal keys fall into one run of equal top bits; two distinct
- * keys share their top bits with probability \f$ 2^{-t} \f$, and the runs
- * that hold distinct keys, about \f$ n / 512 \f$ on average and found by a
- * pack of the places where a key differs from the one before in the same
- * run, are regrouped by a sequential scan; the items are moved once, into
- * the order of the pairs. The algorithm of Gu et al. samples the heavy keys
- * and sends each to a bucket of its own; here a heavy key makes one run of
- * equal hashes, which the radix sort moves once per level and never
- * compares, so that the samples are not needed.
+ * hash, so that equal keys fall into one run of equal top bits; the hash is
+ * mixed by `hashWord()` unless it declares `is_avalanching` (as in the hash
+ * tables, since `std::hash` of an integer is the identity, whose top bits
+ * would put all the keys below \f$ 2^{64 - t} \f$ in one run). Two distinct
+ * keys share their top bits with probability about \f$ 2^{-t} \f$, and the
+ * runs that hold distinct keys, about \f$ n / 512 \f$ on average and found
+ * by a pack of the places where a key differs from the one before in the
+ * same run, are regrouped each on one thread, by a sort on the whole hashes
+ * and the places, \f$ O( r \log r ) \f$ for a run of \f$ r \f$ items,
+ * and then by the keys only among the items of equal hashes; the items are
+ * moved once, into the order of the pairs. The algorithm of Gu et al.
+ * samples the heavy keys and sends each to a bucket of its own; here a
+ * heavy key makes one run of equal hashes, which the radix sort moves once
+ * per level and never compares, so that the samples are not needed.
  *
  * The contracts [see `Contract.h`]: the keys of `histogram()` and
  * `countingSort()` are less than \f$ m \f$ (a precondition, checked on each
@@ -386,8 +391,9 @@ void radixSortSoA( E & ex , std::span< K > k , std::span< V >... v );
 /// 1 & \textbf{procedure}\ \mathrm{semisort}( \mathit{ex} , A ,
 ///     \mathit{key} , h ) \cr
 /// 2 & \quad t \gets \min\{ 64 , \lceil \log_2 ( n + 1 ) \rceil + 8 \} \cr
-/// 3 & \quad P \gets \mathrm{tabulate}( n , i \mapsto ( h( \mathit{key}( A[
-///     i ] ) ) , i ) ) \cr
+/// 3 & \quad P \gets \mathrm{tabulate}( n , i \mapsto ( h'( \mathit{key}(
+///     A[ i ] ) ) , i ) )\quad \triangleright\ h' = \mathrm{hashWord} \circ
+///     h \text{ unless } h \text{ avalanches} \cr
 /// 4 & \quad \mathrm{integerSort}( \mathit{ex} , P , \mathit{top} , t ) \cr
 /// 5 & \quad D \gets \mathrm{packIndex}( n , j \mapsto j > 0\ \textbf{and}
 ///     \ \mathit{top}( j ) = \mathit{top}( j - 1 )\ \textbf{and}
@@ -395,7 +401,8 @@ void radixSortSoA( E & ex , std::span< K > k , std::span< V >... v );
 ///     ) \cr
 /// 6 & \quad \textbf{for each}\ \text{run of equal } \mathit{top}
 ///     \text{ that holds a place of } D\ \textbf{do in parallel} \cr
-/// 7 & \qquad \text{regroup the run by the keys, stably, on one thread} \cr
+/// 7 & \qquad \text{sort the run by } ( h , i ) \text{, then regroup by the }
+///     \text{keys its items of equal } h \text{, on one thread} \cr
 /// 8 & \quad A \gets \mathrm{tabulate}( n , j \mapsto A[ P[ j ].i ] )
 /// \end{array}}
 /// \f]

@@ -138,19 +138,93 @@ RootedForest rootForest( E & ex , int n ,
      size[ v ] = 1;
     } ,
    4096 );
+ // the arcs before each ruler in its list, by pointer jumping on the
+ // rulers (Wyllie): rbase[ j ] counts the arcs of the rulers from up[ j ]
+ // (the head of the list if up[ j ] is -1) to j, j excluded, and a round
+ // adds to it the count of up[ j ] and moves up[ j ] to up[ up[ j ] ], on
+ // the rulers whose up[ j ] is not yet -1 only, which a pack by blocks
+ // keeps: O( log n ) rounds, and O( n_r log n ) work for n_r rulers, at
+ // most n for the about n / 32 rulers of n < 2^31 nodes
+ RawVector< int > up = filledVector( ex , nr , -1 );
  parallelFor(
    ex , 0 , nr ,
-   [ & ]( std::size_t j0 ) {
-    if( ! first( std::size_t( R[ j0 ] ) ) )
-     return;
-    int s = 0;
-    for( int j = int( j0 ) ; j >= 0 ; j = rnext[ j ] ) {
-     rbase[ j ] = s;
-     s += rlen[ j ];
-     }
-    size[ head[ twin[ R[ j0 ] ] ] ] = s / 2 + 1;
+   [ & ]( std::size_t j ) {
+    if( rnext[ j ] >= 0 )
+     up[ std::size_t( rnext[ j ] ) ] = int( j );
     } ,
-   1 );
+   4096 );
+ parallelFor(
+   ex , 0 , nr ,
+   [ & ]( std::size_t j ) {
+    rbase[ j ] = up[ j ] < 0 ? 0 : rlen[ std::size_t( up[ j ] ) ];
+    } ,
+   4096 );
+ {
+  RawVector< int > act = rawVector< int >( nr ) ,
+		   out = rawVector< int >( nr ) ,
+		   sum = rawVector< int >( nr ) ,
+		   jump = rawVector< int >( nr );
+  // the items id( i ), i < m, whose up is not -1, into to; their number
+  auto keep = [ & ]( std::size_t m , auto && id , RawVector< int > & to ) {
+   const auto cut = blocksOf( 0 , m , 4096 );
+   RawVector< int > c = rawVector< int >( cut.first ) ,
+		    o = rawVector< int >( cut.first );
+   parallelFor(
+     ex , 0 , cut.first ,
+     [ & ]( std::size_t b ) {
+      const std::size_t i1 = std::min( m , ( b + 1 ) * cut.second );
+      int t = 0;
+      for( std::size_t i = b * cut.second ; i < i1 ; ++i )
+       t += up[ std::size_t( id( i ) ) ] >= 0;
+      c[ b ] = t;
+      } ,
+     1 );
+   const int total = parallelExclusiveScan( ex , c.begin() , cut.first ,
+					    o.begin() , 0 );
+   parallelFor(
+     ex , 0 , cut.first ,
+     [ & ]( std::size_t b ) {
+      const std::size_t i1 = std::min( m , ( b + 1 ) * cut.second );
+      int t = o[ b ];
+      for( std::size_t i = b * cut.second ; i < i1 ; ++i )
+       if( up[ std::size_t( id( i ) ) ] >= 0 )
+	to[ std::size_t( t++ ) ] = id( i );
+      } ,
+     1 );
+   return( std::size_t( total ) );
+   };
+  std::size_t na = keep( nr , []( std::size_t i ) { return( int( i ) ); } ,
+			 act );
+  while( na > 0 ) {
+   parallelFor(
+     ex , 0 , na ,
+     [ & ]( std::size_t i ) {
+      const std::size_t j = std::size_t( act[ i ] ) ,
+			u = std::size_t( up[ j ] );
+      sum[ i ] = rbase[ j ] + rbase[ u ];
+      jump[ i ] = up[ u ];
+      } ,
+     4096 );
+   parallelFor(
+     ex , 0 , na ,
+     [ & ]( std::size_t i ) {
+      const std::size_t j = std::size_t( act[ i ] );
+      rbase[ j ] = sum[ i ];
+      up[ j ] = jump[ i ];
+      } ,
+     4096 );
+   na = keep( na , [ & ]( std::size_t i ) { return( act[ i ] ); } , out );
+   act.swap( out );
+   }
+ }
+ // the nodes of each tree, from the arcs of its list at its last ruler
+ parallelFor(
+   ex , 0 , nr ,
+   [ & ]( std::size_t j ) {
+    if( rnext[ j ] < 0 )
+     size[ root[ head[ R[ j ] ] ] ] = ( rbase[ j ] + rlen[ j ] ) / 2 + 1;
+    } ,
+   4096 );
  parallelFor(
    ex , 0 , a , [ & ]( std::size_t x ) { rank[ x ] += rbase[ own[ x ] ]; } ,
    4096 );
