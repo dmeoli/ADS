@@ -83,6 +83,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <new>
 #include <optional>
@@ -120,6 +121,10 @@ class SkipList
 
  /// the nodes of `other`, which is left empty
  SkipList( SkipList && other ) noexcept;
+
+ /// the nodes of this list freed, those of `other` taken, which is left
+ /// empty (since 0.2.0)
+ SkipList & operator=( SkipList && other ) noexcept;
 
  /// frees the memory of the structure
  ~SkipList();
@@ -216,7 +221,9 @@ class SkipList
 
 /*--------------------------------------------------------------------------*/
  private:
- static constexpr int kMax = 32;  ///< the largest number of levels
+ /// the largest number of levels, one per bit of a size, so that the top
+ /// list stays short whatever the number of keys
+ static constexpr int kMax = std::numeric_limits< std::size_t >::digits;
 
  /// a node, followed in its block by the tower of its \f$ \ell \f$
  /// successors [see `tower()`]
@@ -381,6 +388,9 @@ class SkipList
 
  /// frees the node \f$ x \f$
  static void dispose( Node * x ) noexcept;
+
+ /// frees all the nodes, the fields left to the caller
+ void release( void ) noexcept;
 
  /// each level sorted and a sublist of the one below, \f$ O( n \log n ) \f$
  [[nodiscard]] bool sorted( void ) const;

@@ -15,7 +15,13 @@
  *   Bloom with the same \f$ m \f$, \f$ n \f$ and \f$ r \f$. With counters of
  *   a few bits it is the counting filter of Fan, Cao, Almeida and Broder,
  *   which removes keys; a counter that reaches its largest value sticks
- *   there, as they do, so that a removal never makes a false negative;
+ *   there, as they do, so that the removal of an inserted key never makes
+ *   a false negative. The removal of a key that was not inserted, which
+ *   the precondition `count( x )` \f$ \ge f \f$ cannot tell from an
+ *   inserted one when \f$ x \f$ is a false positive, subtracts from the
+ *   counters of other keys and may make them false negatives, so that only
+ *   the inserted keys, with at most the multiplicity inserted, may be
+ *   removed;
  * - `PartitionedBloomFilter`, whose \f$ m \f$ bits are cut into \f$ r \f$
  *   parts of \f$ m / r \f$ bits, each hash setting one bit of its own part,
  *   so that the \f$ r \f$ bits of a key are distinct: the expected bits set
@@ -245,7 +251,9 @@ class SpectralBloomFilter
  ///     \gets C[ j ] - f
  /// \end{array}}
  /// \f]
- /// \pre `count( x )` \f$ \ge f \f$
+ /// \pre `count( x )` \f$ \ge f \f$, and \f$ x \f$ inserted with at least
+ ///      that multiplicity: a false positive passes the check, and its
+ ///      removal may make false negatives of the keys sharing its counters
  void remove( const T & x , C f = 1 );
 
  /// the least counter of \f$ x \f$ (the minimum selection), never below

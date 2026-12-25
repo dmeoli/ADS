@@ -10,8 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `FlowNetwork::rebalanceVisits()`, the visits in breadth made by the
-  routings of what `setCapacity()` leaves, which section 14.10.3 of the
-  manual describes and `contract_graph.max-flow-rebalance` checks
+  routings of what `setCapacity()` leaves; `DisjointSets::add()` and
+  `grow( k )`, which append singletons to the union-find (an online Kruskal
+  over a growing graph, the closed set of a search), and `Union::REM`, the
+  splicing of Rem as a policy of `DisjointSets` on its `int` elements, with
+  `add()` and `grow()`; the hashed `UniqueQueue< T , D , Hash >`, which
+  keeps the position of each item in a `FlatHashTable`, so that
+  `enqueue()`, `contains()` and `dequeue()` take O(1) expected time instead
+  of a scan; the move assignment of `SkipList`. Sections 4.6, 7.9.1, 11.4
+  and 14.10.3 of the manual describe them, the tests
+  `engineered_graph.union-find-grows`, `beyond.unique-queue-hashed`,
+  `ods_trees.ods4.2.skiplist-sset` and `contract_graph.max-flow-rebalance`
+  check them
+- the correctness arguments of the second pass of the insertion of
+  `AdaptiveRadixTree` and of the window update of `multisequenceSplit()`,
+  in sections 7.10.3 and 25.7 of the manual (Lemma 25.13 (i))
 
 - the completeness and the order of the events of the event layer: (i) an
   observer that declares `static constexpr bool view = true` (the concept
@@ -1241,6 +1254,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   weight fits a `long long` and max(4, 2 n) times it fits the type of the
   weights, the ranges of the duals of Blossom V on the graph doubled,
   where it checked 8 n times against `long long` alone
+- `DisjointSets` takes its size from any integer type and throws
+  `std::length_error` beyond 2^31 - 1 elements, where a `std::size_t`
+  narrowed in silence; `SkipList` has one level per bit of a size (64 on a
+  64-bit target, it was 32); the move assignment of `PointerTable` is
+  `noexcept` only for an allocator that propagates on it or is always
+  equal, as for the containers of the standard; the push of `DialQueue`
+  needs a key not smaller than the last read, by `top()` and `topKey()`
+  too, as its code required; `CursorTree::invisit()` and
+  `ChildListTree::invisit()` need an index not below 0, as `Tree` does
+
 - `Assignment< W >` requires a signed type of the costs, integral or
   floating (`std::is_signed_v< W >`): on an unsigned W the potentials of the
   columns wrapped below zero and the warm repair, which frees a row only for
@@ -2010,11 +2033,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   observer of the shortest paths repairs each seed once and tells
   `SCRATCH_BY_ABORT`, not `SCRATCH_BY_EVENT`, when a repair stops at a
   cycle that the solve from scratch finds not negative
-- the claims of the headers and of the manual: the bound of Dinic with
-  unit capacities, the moves of the matchings (`PerfectMatching.h`,
-  `BlossomMatching.h`), the costs of the graph observers and of
-  `ListGraph`, and the lemma of the labels of push-relabel (plain
-  Goldberg-Tarjan)
+- `UniqueQueue::enqueue()` with `FORGET_OLD` leaves the queue as it was if
+  the copy of the item throws, and its move leaves the source empty, size
+  included; `ExpressionTree::evaluate()` reads a number whole by
+  `std::from_chars`, so that "2x" and "." violate the contract instead of
+  being 2 and throwing `std::invalid_argument`; `AhoCorasick` throws
+  `std::logic_error` on a search after `add()` without `build()` also with
+  the contracts off, where it read out of its table; the prefetch of the
+  intersection of sorted sets by vectors is no longer formed past the end
+  of the array; `WorkingSetHeap` no longer shifts by the width of
+  `std::size_t` on a 32-bit target
+- the claims of the headers and of the manual: the transparent lookups of
+  `FastHash` (those of Boost and of the standard containers only), the
+  bounds of `BTreeMap` in Table 8.6, the merge of `MeldableHeap` (the only
+  one of ADS, not the only one of logarithmic cost), the bounds of the
+  smooth, slim and multipass pairing heaps (Hartmann, Kozma, Sinnamon and
+  Tarjan 2021; Sinnamon and Tarjan 2023) in `PairingHeap.h` and section
+  9.15, the removals of `SpectralBloomFilter` (an inserted key only), the
+  places of the double hashing of `BloomFilter` on an m not a power of 2,
+  the blocks of `BlockedBloomFilter` (at most 2^32), the space of
+  `BinaryFuseFilter` below 10^6 keys, the blocks examined and indexed again
+  by `SpaceEfficientSortedSet`, the iterators of `RoaringBitmap` after a
+  swap, the unsigned keys of `ShiftKeys`, the rotation of a `List`, the
+  space of `SmallVector`, the default-constructible items of
+  `CubishArrayStack`, `TieredVector` and `ThreadedTree`, the cost of
+  `RangeTree::count()`, the recursion of `ArrayBinaryTree`, the equal
+  hashes of `PtrHash`, the probes of `StringSearch`, the empty row of
+  `RowFingerprint`, the bound of Dinic with unit capacities, the moves of
+  the matchings (`PerfectMatching.h`, `BlossomMatching.h`), the costs of
+  the graph observers and of `ListGraph`, and the lemma of the labels of
+  push-relabel (plain Goldberg-Tarjan)
 
 - `floydWarshall()` starts from the lightest of parallel edges, which a
   `StaticGraph` allows, instead of the last one read ({(0,1,1), (0,1,5)}

@@ -207,6 +207,7 @@ class CursorTree
  /// 6 & \quad \textbf{if}\ k \le i\ \textbf{then}\ \text{append } n
  /// \end{array}}
  /// \f]
+ /// \pre \f$ i \ge 0 \f$, as for `Tree`
  [[nodiscard]] std::vector< int > invisit( int i ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/

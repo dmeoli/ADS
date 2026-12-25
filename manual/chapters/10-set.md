@@ -1515,8 +1515,9 @@ bits: 1.26 per cent against 0.82 (with 7 hashes) at 10 bits per key, and
 0.31 against 0.15 per cent at 13.5 bits, the price of one miss of the cache
 per query. Splitting the 8 bits into 8 words is that of the filters of
 Impala and of the format Parquet ([Apache Parquet
-2019](Z-bibliography.md#ref-parquet2019)); the number of blocks is any,
-not a power of 2, so that the bits per key are those asked. The filter
+2019](Z-bibliography.md#ref-parquet2019)); the number of blocks is any up
+to $2^{32}$ (the block of a hash comes from its high 32 bits), not a power
+of 2, so that the bits per key are those asked. The filter
 also takes the union with a filter of the same number of blocks, by an or
 of the blocks (`unite()`), and serves as the spare of the prefix filter of
 [§10.9](10-set.md#sec-10-9).
@@ -2442,7 +2443,7 @@ at about 8 bits of fingerprint.
 | `SpectralBloomFilter` | insertions, removals, multiplicities | a counter per bit | $r$ |
 | `CuckooFilter` | insertions, removals | $f / \alpha$, $\varepsilon$ by (10.8) | 2 |
 | `PrefixFilter` (deprecated) | insertions, up to $n$ keys | about 11.55, $\varepsilon \approx 0.39$ % | 1, rarely 2 |
-| `BinaryFuseFilter` | static | $1.125 b$, $\varepsilon = 2^{-b}$ | 3 |
+| `BinaryFuseFilter` | static | $1.125 b$ for $n \ge 10^6$, $\max( 1.125 , 0.875 + 0.25 \ln 10^6 / \ln n ) \, b$ in general, $\varepsilon = 2^{-b}$ | 3 |
 | `RibbonFilter` | static | $r ( 1 + \delta )$, $\varepsilon = 2^{-r}$ | 2 for a key out of $S$ |
 
 ## 10.11 Range filters {#sec-10-11}

@@ -76,8 +76,8 @@
  * The keys are hashed by `h( k )`, taken as it is if `H` declares
  * `is_avalanching` [see `FastHash.h`] and mixed by `hashWord()` otherwise;
  * the hash of the build is `splitmix64()` of that hash XOR the seed, a
- * bijection, so that two keys have the same \f$ h \f$ for no seed if they
- * have the same hash and for every seed otherwise: the build throws
+ * bijection, so that two keys have the same \f$ h \f$ for every seed if
+ * they have the same hash and for no seed otherwise: the build throws
  * `std::runtime_error` at once if two keys have the same hash.
  *
  * The contracts [see `Contract.h`]: the keys distinct (an audit), fewer

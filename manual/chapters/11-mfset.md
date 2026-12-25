@@ -357,8 +357,14 @@ since a tree of height $h$ has at least $2^h$ nodes ([Algorithm
 alternative `C` equal to `Compression::FULL` (the two enumerations `Union` and
 `Compression` of the namespace are distinct from the `MFSet::Union` of
 [§11.3](11-mfset.md#sec-11-3)). Besides `find()`, `merge()` and `same()`, the
-class has `reset( n )`, which returns to the $n$ singletons in $O( n )$ time.
-It also has `n()`, `count()` and, with the union by size only (a constraint
+class has `reset( n )`, which returns to the $n$ singletons in $O( n )$ time,
+and `add()` and `grow( k )` (since 0.2.0), which append one singleton or $k$
+of them and return the first new element, in $O( 1 )$ amortized time per
+element, as an online Kruskal over a growing graph or the closed set of a
+search needs. The constructor, `reset()` and `grow()` take a size of any
+integer type and throw `std::length_error` beyond $2^{31} - 1$ elements,
+the elements being of type `int`, with the forest left as it was. It also
+has `n()`, `count()` and, with the union by size only (a constraint
 `requires` of the member), `size( x )`, the number of the elements of the
 component of $x$. At the highest level, its contracts check that the parents
 make a forest of `count()` trees whose roots hold their sizes, or ranks that
@@ -368,15 +374,21 @@ Its declarations are the following.
 
 ```cpp
 // declarations of <ADS/mfset/UnionFind.h>
-enum class Union { SIZE , RANK };
+enum class Union { SIZE , RANK , REM };
 enum class Compression { HALVING , FULL };
 template< Union L = Union::SIZE , Compression C = Compression::HALVING ,
           class Policy = NoObservers >
 class DisjointSets
 {
  public:
- explicit DisjointSets( int n = 0 );
- void reset( int n );
+ DisjointSets( void );
+ template< std::integral I >
+ explicit DisjointSets( I n );
+ template< std::integral I >
+ void reset( I n );
+ template< std::integral I >
+ int grow( I k );
+ int add( void );
  int n( void ) const;
  int count( void ) const;
  int find( int x );
@@ -422,7 +434,13 @@ climbs reach the same parent, $x$ and $y$ were already in the same set
 ([Algorithm 11.5](11-mfset.md#alg-11-5) and [Table
 11.2](11-mfset.md#tab-11-2)). Its `find()` halves the path, and the class also
 has `same()`, `n()`, `count()` and `parent( x )`; the elements are of type
-`std::uint32_t`, and the constructor requires $n < 2^{32}$.
+`std::uint32_t`, and the constructor requires $n < 2^{32}$. The same
+splicing is the policy `Union::REM` of `DisjointSets` (since 0.2.0), on the
+`int` elements of the other forests and with `add()` and `grow()`: a root
+then holds itself, as in `RemUnionFind`, the shortening `C` applies to
+`find()`, and the policy takes no observers, since a merge moves many
+parents of both trees before the last link; `RemUnionFind` stays for the
+sets of more than $2^{31} - 1$ elements.
 
 Its declarations are the following.
 

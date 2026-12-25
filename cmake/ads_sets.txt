@@ -617,6 +617,8 @@ priority/PriorityQueue.h              uses priority/QueueCustomization.h
                                            the access to the queues
 queue/RealTimeMinQueue.h              uses queue/SlidingAggregate.h
                                            the real-time queue it shares
+queue/UniqueQueue.h                   uses dictionary/FlatHashTable.h
+                                           the index of the hashed queue
 sequence/Treque.h                     uses queue/RingDeque.h
                                            the two halves
 set/Bag.h                             uses dictionary/FlatHashTable.h

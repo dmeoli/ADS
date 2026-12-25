@@ -122,7 +122,7 @@ capacity.
 | `LinkedQueue` | a singly linked list, with its first and last cells | $\Theta( n )$ | $O( 1 )$ W | none |
 | `Dequeue` | a bidirectional list with a sentinel | $\Theta( n )$ | $O( 1 )$ W, at both ends | none |
 | `RingDeque` | a circular vector of $2^j$ places that doubles | fewer than $2 N + 8$ places, $N$ the most items held | $O( 1 )$ A at both ends, reads by rank $O( 1 )$ W | none |
-| `UniqueQueue` | a bidirectional list with no duplicates | $\Theta( n )$ | $O( n )$ to enqueue, $O( 1 )$ to dequeue | none |
+| `UniqueQueue` | a bidirectional list with no duplicates, and a hash table of the cells with `Hash` | $\Theta( n )$ | $O( n )$ to enqueue, $O( 1 )$ to dequeue; $O( 1 )$ expected for both with `Hash` | none |
 | `RandomQueue` | a vector, the item out drawn uniformly | $\Theta( n )$ | $O( 1 )$ A | none |
 | `MinQueue` | two stacks with their minima | $\Theta( n )$ | $O( 1 )$ A, `min()` $O( 1 )$ W | none |
 | `MinDeque` | two stacks with their minima, back to back | $\Theta( n )$ | $O( 1 )$ A at both ends, `min()` $O( 1 )$ W | none |
@@ -732,21 +732,28 @@ invariant that no item occurs twice (an $O( n^2 )$ check of the contracts)
 requires the equality of the items to be an equivalence. An item unequal to
 itself, such as a NaN, would be enqueued again at each `enqueue()`; the
 postcondition, which checks that $v$ is in the queue, refuses it. With
-`FORGET_OLD`, the item $v$ is copied before the old copy is removed, since $v$
-may refer to that copy (as in `q.enqueue( q.top() )`). Also, the view of the
+`FORGET_OLD`, the item $v$ is appended before the old copy is removed, since
+$v$ may refer to that copy (as in `q.enqueue( q.top() )`), and a copy that
+throws then leaves the queue as it was. Also, the view of the
 items from the front to the back is read-only, since a change through it could
-create a duplicate. A dictionary from the items to their cells would bring
-`enqueue()` to $O( 1 )$ expected time (cf. [chapter 7](07-dictionary.md#ch-7)),
-at the price of a hash of the items and of a second structure. We kept the
-specification of [Montresor 2025, §4.3](Z-bibliography.md#ref-montresor2025),
-in which the items need only an equality.
+create a duplicate. By default we keep the specification of [Montresor
+2025, §4.3](Z-bibliography.md#ref-montresor2025), in which the items need
+only an equality. A hash function `Hash` in place of the default `void`
+(since 0.2.0) adds a dictionary from the items to their cells, a
+`FlatHashTable` ([chapter 7](07-dictionary.md#ch-7)), which brings
+`enqueue()`, `contains()` and `dequeue()` to $O( 1 )$ expected time, at the
+price of a slot of the table per item, as the index of a cache of the least
+recently used items; the scan of line 2 becomes a lookup, and the rest of
+[Algorithm 4.7](04-queue.md#alg-4-7) and of [Lemma 4.8](04-queue.md#lem-4-8)
+is unchanged. A copy of a hashed queue builds its own index.
 
 In `ADS/queue/UniqueQueue.h`, the declarations of `UniqueQueue` that a user
 calls are
 
 ```cpp
 // declarations of <ADS/queue/UniqueQueue.h>
-template< std::equality_comparable T , Duplicate D = Duplicate::IGNORE_NEW >
+template< std::equality_comparable T , Duplicate D = Duplicate::IGNORE_NEW ,
+          class Hash = void >
 class UniqueQueue
 {
  public:

@@ -45,6 +45,7 @@
 #include <functional>
 #include <set>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -504,8 +505,8 @@ ADS_TEST( "classic-matching" )
 // (and its audit): no pattern, one pattern, equal patterns, patterns that
 // are prefixes, suffixes and substrings of one another, of 1 to 30 bytes
 // over 2 and 4 letters, random texts; the order of the occurrences (by end,
-// the longer first); a pattern added after a search, which builds again;
-// the empty pattern refused
+// the longer first); a pattern added after a search, which builds again,
+// with no search in between; the empty pattern refused
 ADS_TEST( "aho-corasick" )
 {
  AhoCorasick E;
@@ -517,6 +518,9 @@ ADS_TEST( "aho-corasick" )
   };
  CHECK( R == X && A.count( "ushers" ) == 4 );
  CHECK( A.add( "us" ) == 5 );
+ // a search before the build again is refused, also with the contracts off
+ CHECK_THROWS( ( void )A.count( "ushers" ) , std::logic_error );
+ CHECK_THROWS( ( void )A.findAll( "ushers" ) , std::logic_error );
  A.build();
  CHECK( A.count( "ushers" ) == 5 );
  CHECK_THROWS( A.add( "" ) , contract_violation );

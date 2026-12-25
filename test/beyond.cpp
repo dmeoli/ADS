@@ -2063,7 +2063,8 @@ ADS_TEST( "list-forms" )
 // forms, the value with the variables given, against the value computed
 // directly; the edge cases: a single leaf, the signed numbers, a variable
 // twice, the malformed expressions (empty, too many operands or
-// operators), a division by 0, the nil tree, 10^4 operators in a chain
+// operators), the numbers not whole ("2x", ".", out of range), a division
+// by 0, the nil tree, 10^4 operators in a chain
 ADS_TEST( "expression-tree" )
 {
  std::unique_ptr< BinaryTree< std::string > > E(
@@ -2087,6 +2088,12 @@ ADS_TEST( "expression-tree" )
  const U neg( expressionTree( "-3 +2.5 * .5 -" ) );  // signed numbers
  CHECK( infixForm( neg.get() ) == "( ( -3 * +2.5 ) - .5 )" &&
 	evaluate( neg.get() ) == -8 );
+ // a number not whole, read by a prefix before, and a lone point, which
+ // threw outside the contracts
+ for( const char * e : { "2x 1 +" , ". 1 +" , "1e999 1 +" } ) {
+  const U w( expressionTree( e ) );
+  CHECK_THROWS( evaluate( w.get() ) , contract_violation );
+  }
  const U v( expressionTree( "x x -" ) );  // the same variable twice
  CHECK( evaluate( v.get() , { { "x" , 1e300 } } ) == 0 );
  for( const char * e : { "" , "   " , "1 2" , "+" , "+ 1 2" , "1 2 + +" } )
@@ -3515,6 +3522,54 @@ ADS_TEST( "unique-queue-one-scan" )
     out.push_back( Q.dequeue().x );
    CHECK( out.back() == int( i ) );
    }
+ }
+
+// the queue with no duplicates hashed against the one that scans, on
+// random enqueues and dequeues of 64 values under both policies: the same
+// items in the same order; the copy, whose index is rebuilt and is
+// independent of the original, the assignment, the move, and an item
+// moved to the back by enqueue( top() )
+ADS_TEST( "unique-queue-hashed" )
+{
+ auto run = []< Duplicate D >( void ) {
+  UniqueQueue< int , D > L;
+  UniqueQueue< int , D , DefaultHash< int > > H;
+  std::mt19937 g( 12 );
+  for( int t = 0 ; t < 5000 ; ++t ) {
+   if( ( g() % 3 ) || L.empty() ) {
+    const int x = int( g() % 64 );
+    L.enqueue( x );
+    H.enqueue( x );
+    }
+   else
+    CHECK( L.dequeue() == H.dequeue() );
+   CHECK( ( L.size() == H.size() ) &&
+	  std::equal( L.begin() , L.end() , H.begin() , H.end() ) );
+   const int y = int( g() % 64 );
+   CHECK( L.contains( y ) == H.contains( y ) );
+   }
+  auto C = H;  // the copy: an index of its own
+  while( ! H.empty() )
+   ( void )H.dequeue();
+  CHECK( ( C.size() == L.size() ) &&
+	 std::equal( L.begin() , L.end() , C.begin() , C.end() ) );
+  for( const int x : L )
+   CHECK( C.contains( x ) && ! H.contains( x ) );
+  H = C;
+  C.enqueue( 1000 );
+  CHECK( H.contains( L.top() ) && ! H.contains( 1000 ) );
+  auto M = std::move( C );
+  CHECK( M.contains( 1000 ) && ( M.size() == L.size() + 1 ) );
+  M.enqueue( M.top() );  // the top again: at the back with FORGET_OLD
+  L.enqueue( L.top() );
+  Ints a( L.begin() , L.end() ) , b;
+  for( const int x : M )
+   if( x != 1000 )
+    b.push_back( x );
+  CHECK( ( a == b ) && M.contains( 1000 ) && ( M.size() == L.size() + 1 ) );
+  };
+ run.operator()< Duplicate::IGNORE_NEW >();
+ run.operator()< Duplicate::FORGET_OLD >();
  }
 
 // the positive items of a queue, the queue emptied or kept, and the queue

@@ -24,7 +24,12 @@
  * (Pettie; \f$ O( 1 ) \f$ for `insert()`, Iacono), while Fredman proved that
  * \f$ \Omega( \log \log n ) \f$ is needed by `decrease()` in this family of
  * heaps, against the \f$ O( 1 ) \f$ of the Fibonacci heap [see
- * `FibonacciHeapPriorityQueue.h`], whose constants are larger.
+ * `FibonacciHeapPriorityQueue.h`], whose constants are larger. In the same
+ * family, the smooth and the slim heaps of Hartmann, Kozma, Sinnamon and
+ * Tarjan reach \f$ O( \log \log n ) \f$ for `decrease()`, which matches
+ * Fredman's bound, and Sinnamon and Tarjan bound the multipass pairing by
+ * \f$ O( \log n ) \f$ for `deleteMin()` and
+ * \f$ O( \log \log n \cdot \log \log \log n ) \f$ for `decrease()`.
  *
  * With `Aux` true the heap is the auxiliary two-pass variant of Stasko and
  * Vitter: the trees of `insert()` and `decrease()` go to a list beside the
@@ -82,6 +87,12 @@
  * \see S. Pettie, Towards a final analysis of pairing heaps, 46th Annual
  *      IEEE Symposium on Foundations of Computer Science (FOCS), 174-183,
  *      2005, doi:10.1109/SFCS.2005.75
+ * \see M. Hartmann, L. Kozma, C. Sinnamon, R. E. Tarjan, Analysis of smooth
+ *      heaps and slim heaps, 48th International Colloquium on Automata,
+ *      Languages, and Programming (ICALP), LIPIcs 198, 79:1-79:20, 2021,
+ *      doi:10.4230/LIPIcs.ICALP.2021.79
+ * \see C. Sinnamon, R. E. Tarjan, Efficiency of self-adjusting heaps,
+ *      arXiv:2307.02772, 2023, https://arxiv.org/abs/2307.02772
  * \see D. H. Larkin, S. Sen, R. E. Tarjan, A back-to-basics empirical
  *      study of priority queues, Proceedings of the 16th Workshop on
  *      Algorithm Engineering and Experiments (ALENEX), 61-72, 2014,

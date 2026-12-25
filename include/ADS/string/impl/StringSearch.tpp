@@ -187,8 +187,9 @@ inline StringSearcher::StringSearcher( std::string_view P ) : f_P( P )
  int distinct = 0;
  for( unsigned c = 0 ; c < 256 ; ++c )
   distinct += int( last[ c ] < m );
- // 4 probes on the patterns of few bytes (a small alphabet, likely), 2
- // else: a pattern shorter than 8 with no repeated byte is no sign of one
+ // 4 probes on the patterns of 4 bytes or more with a repeated byte (a
+ // small alphabet, likely; fewer than 8 distinct bytes in 8 or more is one
+ // such case), 2 else
  f_probes = ( m >= 4 ) && ( ( ( distinct < 8 ) && ( m >= 8 ) ) ||
 			    ( std::size_t( distinct ) < m ) )
 	      ? 4

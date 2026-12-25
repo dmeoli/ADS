@@ -111,6 +111,9 @@ template< class F >
 void AhoCorasick::scan( std::string_view T , F && report ) const
 {
  ADS_PRE( f_built );
+ if( ! f_built )  // also with the contracts off: the trie was reset
+  throw( std::logic_error( "AhoCorasick::scan: add() after build(), and "
+			   "no build() since" ) );
  std::uint32_t s = 0;
  for( std::size_t j = 0 ; j < T.size() ; ++j ) {
   s = f_go[ s ][ static_cast< unsigned char >( T[ j ] ) ];

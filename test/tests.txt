@@ -430,6 +430,7 @@ beyond  lifo-fifo-traces    tracce di una pila e di una coda
 beyond  stack-bottom-up     visita di una pila dal fondo
 beyond  queue-algorithms    positivi di una coda, coda senza doppi
 beyond  unique-queue-one-scan coda senza doppi, una sola scansione
+beyond  unique-queue-hashed  coda senza doppi con indice hash
 beyond  sieve               crivello di Eratostene su un insieme
 beyond  sorted-array-dictionary dizionario su vettore ordinato
 
@@ -1848,6 +1849,7 @@ engineered_graph  packed-graph        grafo in un CPMA (F-Graph) contro ListGrap
 engineered_graph  indexed-dary-heap   heap d-ario indicizzato con decrease
 engineered_graph  working-set-dijkstra Dijkstra universale, distanze e Prim uguali
 engineered_graph  union-find          union-find per dimensione o rango
+engineered_graph  union-find-grows    union-find che cresce, splicing di Rem
 engineered_graph  book-on-structures  algoritmi del libro su ogni struttura
 engineered_graph  grid-graph          griglia implicita, casi limite e mosse
 engineered_graph  grid-graph-paths    visite e cammini su griglia contro CSR

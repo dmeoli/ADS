@@ -61,7 +61,8 @@ namespace ADS
 /*-------------------------- CLASS ThreadedTree ----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// a binary search tree with threads in symmetric order
+/// a binary search tree with threads in symmetric order; `K` is
+/// default-constructible, for the key of the head node, which holds none
 template< std::totally_ordered K >
 class ThreadedTree
 {

@@ -90,7 +90,8 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 /// a LIST by rank in three levels, \f$ O( 1 ) \f$ access and
-/// \f$ O( n^{1/3} ) \f$ amortized insertions and removals
+/// \f$ O( n^{1/3} ) \f$ amortized insertions and removals; `T` is
+/// default-constructible, since a leaf is an array of constructed items
 template< class T >
 class CubishArrayStack
 {
