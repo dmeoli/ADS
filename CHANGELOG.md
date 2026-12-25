@@ -2035,6 +2035,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `std::basic_string` (`detail::persistKeySize()`), so that a file of
   libstdc++ is read under libc++, and a file of 0.1.0 written under libc++
   is no longer read
+- `semisort()` finds the runs of equal top bits before regrouping them in
+  parallel, so that the thread of a run reads no place of the next run,
+  which another thread may be rewriting (a data race under TSan, seen once
+  the keys are hashed with a random key)
 - `Treap` and `TreapList` insert, remove, split, join, check and free their
   nodes with no recursion on the depth, by a path on a small vector and by
   rotations, so that a path of $10^6$ nodes (which a seed known to an

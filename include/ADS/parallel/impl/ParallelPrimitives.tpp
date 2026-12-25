@@ -553,21 +553,24 @@ void semisort( E & ex , std::vector< T > & A , K && key , H hash )
 	   ! ( key( A[ P[ j ].i ] ) == key( A[ P[ j - 1 ].i ] ) ) );
   } );
  if( ! D.empty() ) {
-  std::vector< std::size_t > S;
+  // the runs [ s , e ), found here, so that the thread of a run reads no
+  // place of the next one, which another thread may be rewriting
+  std::vector< std::pair< std::size_t , std::size_t > > S;
   for( std::size_t d : D ) {
    std::size_t s = d;
    while( ( s > 0 ) && ( top( P[ s - 1 ] ) == top( P[ d ] ) ) )
     --s;
-   if( S.empty() || ( S.back() != s ) )
-    S.push_back( s );
+   if( S.empty() || ( S.back().first != s ) ) {
+    std::size_t e = d;
+    while( ( e < n ) && ( top( P[ e ] ) == top( P[ s ] ) ) )
+     ++e;
+    S.emplace_back( s , e );
+    }
    }
   parallelFor(
     ex , 0 , S.size() ,
     [ & ]( std::size_t r ) {
-     const std::size_t s = S[ r ];
-     std::size_t e = s;
-     while( ( e < n ) && ( top( P[ e ] ) == top( P[ s ] ) ) )
-      ++e;
+     const auto [ s , e ] = S[ r ];
      std::vector< Pair > G;
      std::vector< char > done( e - s , 0 );
      for( std::size_t a = s ; a < e ; ++a )
