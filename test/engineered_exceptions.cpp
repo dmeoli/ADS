@@ -798,6 +798,39 @@ ADS_TEST( "stacks-queues-faults" )
  CHECK( Faults::live == live );
  }
 
+// IndexedHeapPair::update() with a copy that throws at the k-th call, also
+// in the second heap: both the key and the bound of the id as they were,
+// or both new, the order of the two heaps kept and no item leaked
+ADS_TEST( "indexed-heap-pair-update-faults" )
+{
+ const auto I = items( 40 );
+ const long live = Faults::live;
+ const int n = 20;
+ for( const int id : { 0 , 7 , 19 } )
+  sweep( Faults::copy ,
+	 [ & ] {
+	  auto h = std::make_unique< IndexedHeapPair< CopyItem > >( n );
+	  for( int i = 0 ; i < n ; ++i )
+	   h->push( i , I[ 10 + i ] , I[ 39 - i ] );
+	  return( h );
+	  } ,
+	 [ & ]( auto & h ) { h->update( id , I[ 0 ] , I[ 1 ] ); } ,
+	 [ & ]( auto & h , bool thrown ) {
+	  const bool done = h->key( id ) == I[ 0 ];
+	  CHECK( done || thrown );
+	  CHECK( h->bound( id ) == ( done ? I[ 1 ] : I[ 39 - id ] ) );
+	  CHECK( h->size() == std::size_t( n ) );
+	  CHECK( h->minBound() == ( done ? I[ 1 ] : I[ 20 ] ) );
+	  if( done )
+	   CHECK( h->pop() == id );
+	  for( int i = 0 ; i < n ; ++i )
+	   if( ! done || ( i != id ) )
+	    CHECK( h->pop() == i );
+	  CHECK( h->empty() );
+	  } );
+ CHECK( Faults::live == live );
+ }
+
 namespace
 {
 

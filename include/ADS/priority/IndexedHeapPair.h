@@ -34,9 +34,11 @@
  * heaps, with the same ids in both. The operations are defined in
  * `IndexedHeapPair.tpp`.
  *
- * The guarantees when a copy, a comparison or an allocation throws (since
- * 0.2.0): `push()` and `update()` give the strong guarantee, the key put
- * back if the bound cannot take it.
+ * The guarantees when a copy or an allocation throws (since 0.2.0):
+ * `push()` and `update()` give the strong guarantee, the key put back if
+ * the bound cannot take it, since the two heaps copy an item before they
+ * change and move it after; a comparison that throws may leave a heap out
+ * of order.
  *
  * \see J. Pearl, J. H. Kim, Studies in semi-admissible heuristics, IEEE
  *      Transactions on Pattern Analysis and Machine Intelligence 4(4),

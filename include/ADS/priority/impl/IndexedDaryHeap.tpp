@@ -315,14 +315,14 @@ IndexedDaryHeap< K , D , P , A , Sh >::up( std::size_t i , Entry x ,
   const std::size_t p = ( i - 1 ) / D;
   if( ! ( x.key < f_A[ p ].key ) )
    break;
-  f_A[ i ] = f_A[ p ];
+  f_A[ i ] = std::move( f_A[ p ] );
   f_pos[ f_A[ i ].id ] = int( i );
   if constexpr( T )
    f_sub.emit( Rel{ i , p } );  // x and its parent exchanged
   i = p;
   }
- f_A[ i ] = x;
  f_pos[ x.id ] = int( i );
+ f_A[ i ] = std::move( x );
  }
 
 template< class K , unsigned D , class P , class A , class Sh >
@@ -348,14 +348,14 @@ IndexedDaryHeap< K , D , P , A , Sh >::down( std::size_t i , Entry x ,
     b = f_A[ k ].key < f_A[ b ].key ? k : b;
   if( ! ( f_A[ b ].key < x.key ) )
    break;
-  f_A[ i ] = f_A[ b ];
+  f_A[ i ] = std::move( f_A[ b ] );
   f_pos[ f_A[ i ].id ] = int( i );
   if constexpr( T )
    f_sub.emit( Rel{ i , b } );  // x and its child exchanged
   i = b;
   }
- f_A[ i ] = x;
  f_pos[ x.id ] = int( i );
+ f_A[ i ] = std::move( x );
  }
 
 /*--------------------------------------------------------------------------*/

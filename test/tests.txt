@@ -2453,6 +2453,7 @@ engineered_exceptions  cell-heap-temporary-roots  cons() tiene i suoi argomenti
 engineered_exceptions  linked-hash-set-remove-alias  rimozione per riferimento all'elemento
 engineered_exceptions  minor-guarantees  spostamento di List, cifre di Limbs
 engineered_exceptions  stacks-queues-faults  pile e code dei capitoli 3 e 4, garanzia forte
+engineered_exceptions  indexed-heap-pair-update-faults  update() di IndexedHeapPair, chiave e limite insieme
 engineered_exceptions  no-default-items  elementi senza costruttore di default, sort() e mergeSort()
 engineered_exceptions  tries-allocate-then-link  trie e insiemi: alloca, poi collega
 engineered_exceptions  dictionaries-allocate-then-link  code con priorità, PGM dinamico, liste d'ordine
