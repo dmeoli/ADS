@@ -39,6 +39,7 @@ input-files:
   - ../chapters/A-writing-structure.md
   - ../chapters/B-benchmarks.md
   - ../chapters/C-libraries.md
+  - ../chapters/D-installing.md
   - ../chapters/Y-glossary.md
   - ../chapters/Z-bibliography.md
 

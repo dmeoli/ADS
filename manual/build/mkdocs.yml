@@ -20,7 +20,8 @@ use_directory_urls: false
 # pages; keep them out of the generated site. NOTE: build/katex-init.js IS
 # needed at runtime (math rendering), so exclude build/ selectively rather
 # than wholesale (the same holds for build/figcaption.js). generated/ holds
-# the snippets that the chapters include.
+# the snippets that the chapters include, and guide/ the guides that an
+# appendix includes whole (appendix D, guide/installing.md).
 exclude_docs: |
   build/Makefile
   build/*.yml
@@ -30,6 +31,7 @@ exclude_docs: |
   build/*.py
   build/fonts/README.md
   generated/
+  guide/
   figures/*.tex
   OUTLINE.md
   MAINTENANCE.md
@@ -70,6 +72,13 @@ plugins:
       zoomable: false
       draggable: false
       skip_classes: [no-zoom]
+
+# the menu of the versions of the site, which mike publishes one per folder
+# (latest, X.Y.Z, dev) [see .github/workflows/docs.yml]
+extra:
+  version:
+    provider: mike
+    default: latest
 
 # the displays set apart from their paragraphs and the names of the sources
 # made links, and the two variants of each figure [see hooks.py]
@@ -142,6 +151,7 @@ nav:
       - Appendix A Writing a new structure: chapters/A-writing-structure.md
       - Appendix B The benchmarks: chapters/B-benchmarks.md
       - Appendix C Working with other libraries: chapters/C-libraries.md
+      - Appendix D Installing ADS: chapters/D-installing.md
   - Back matter:
       - Glossary: chapters/Y-glossary.md
       - Bibliography: chapters/Z-bibliography.md
