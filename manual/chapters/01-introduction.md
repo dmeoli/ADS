@@ -1821,6 +1821,21 @@ The continuous integration tests both with g++ and clang++ on Linux, macOS (the
 clang++ of Xcode and the g++ of Homebrew) and Windows (those of MinGW-w64 in
 MSYS2), and CMake also with MSVC ([§A.10](A-writing-structure.md#sec-A-10)).
 
+Two groups of tests carry a label of `ctest` (since 0.2.0). The program
+`complexity` checks by counts the bounds of the manual that a count can show,
+one test per chapter (e.g., `complexity.ch08`): the comparisons, counted by a
+key or a comparator that counts them, the probes, steps and relabelings that
+the structures count, and the bytes that the program allocates are taken at two
+or three sizes, and their ratio to the bound must not grow by more than a
+stated tolerance, which `ctest -L complexity` runs on every build, since a
+count does not depend on the load of the machine. The program `exhaustive` runs
+`isPrime()` on every odd number below $2^{32}$ against a sieve, and on windows
+around the bounds of its sets of bases of 64 bits
+([§17.8](17-numeric.md#sec-17-8)); it takes about 4 minutes of a processor, so
+it is built only with the CMake option `ADS_TEST_EXHAUSTIVE` (`make
+test-exhaustive` with the makefile) and runs under `ctest -L exhaustive` in a
+weekly job of the continuous integration.
+
 The optional libraries follow one convention. Each is turned on by an option
 `ADS_WITH_<X>`, of the same name for CMake and for the makefile, which is
 `AUTO` (`auto` for the makefile) to turn the library on where it is found, `ON`
