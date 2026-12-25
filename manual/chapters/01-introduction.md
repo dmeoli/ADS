@@ -884,7 +884,8 @@ since 0.2.0, a structure constructed without a seed takes one of its own,
 lists and the other structures that draw their shape (`Treap`,
 `FingerTreap`, `HashedTreap`, `JoinTree` on its treaps,
 `RandomizedSearchTree`, `TreapList`, `SkipList`, `IndexedSkipList`,
-`SkipListSequence`). These seeds come from the *seed of the process*,
+`SkipListSequence`), and the randomized grid of `closestPairSweep()`, at
+each call. These seeds come from the *seed of the process*,
 `processSeed()`, drawn at random at its first use (from
 `std::random_device`, the clock and an address), and from the number of
 the seeds given before, so that two instances have different seeds and no

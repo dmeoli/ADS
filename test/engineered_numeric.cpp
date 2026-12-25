@@ -23,6 +23,7 @@
 
 #include "ADSTest.h"
 
+#include "ADS/dictionary/RandomHashing.h"
 #include "ADS/geometry/ClosestPair.h"
 #include "ADS/geometry/ConvexHull.h"
 
@@ -1052,6 +1053,35 @@ ADS_TEST( "closest-pair-sweep" )
   p = Point{ a / 2 , a / 2 + long( g() % 2000 ) };
   }
  CHECK( check( D ) );
+ }
+
+// the order of the grid of closestPairSweep() drawn from a seed: on a
+// lattice of 32 x 32 points, whose pairs at the least distance 1 are 1984,
+// the pair found first is that of the order, so that some of 16 seeds give
+// different pairs and each seed the same one again; the default seed comes
+// from the seed of the process, and a run is reproduced by setting it again
+// (as ADS_SEED does for a whole process)
+ADS_TEST( "closest-grid-seed" )
+{
+ std::vector< Point > P;
+ for( long x = 0 ; x < 32 ; ++x )
+  for( long y = 0 ; y < 32 ; ++y )
+   P.push_back( Point{ x , y } );
+ std::set< std::pair< std::size_t , std::size_t > > found;
+ for( std::uint64_t s = 1 ; s <= 16 ; ++s ) {
+  const auto r = detail::closestGrid( P , s );
+  CHECK( ( r.second == 1 ) && ( detail::closestGrid( P , s ) == r ) &&
+	 ( closestPairSweep( P , s ).second == 1 ) );
+  found.insert( r.first );
+  }
+ CHECK( found.size() > 1 );
+ const std::uint64_t s0 = processSeed();
+ setProcessSeed( 42 );
+ const auto a = detail::closestGrid( P ) , b = detail::closestGrid( P );
+ setProcessSeed( 42 );
+ CHECK( ( detail::closestGrid( P ) == a ) &&
+	( detail::closestGrid( P ) == b ) );
+ setProcessSeed( s0 );
  }
 
 // gemm() against the naive product on every shape from 0 to beyond the

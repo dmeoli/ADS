@@ -26,8 +26,8 @@ ChildListTree< T >::ChildListTree( const T & v )
 
 template< class T >
 ChildListTree< T >::ChildListTree( const ChildListTree & o )
-    : f_N( o.f_N ) , f_root( o.f_root ) , f_free( o.f_free ) ,
-      f_size( o.f_size )
+    : f_N( o.f_N ) , f_V( o.f_V ) , f_root( o.f_root ) ,
+      f_free( o.f_free ) , f_size( o.f_size )
 {
  for( Node & u : f_N )  // the cells of the new lists
   for( auto q = u.children.head() ; ! u.children.finished( q ) ;
@@ -100,13 +100,15 @@ const List< int > & ChildListTree< T >::children( int n ) const
 template< class T >
 const T & ChildListTree< T >::read( int n ) const
 {
- return( node( n ).value );
+ ( void )node( n );  // n is a node
+ return( value( n ) );
  }
 
 template< class T >
 void ChildListTree< T >::write( int n , const T & v )
 {
- node( n ).value = v;
+ ( void )node( n );  // n is a node
+ value( n ) = v;
  }
 
 template< class T >
@@ -223,16 +225,45 @@ typename ChildListTree< T >::Node & ChildListTree< T >::node( int n )
  }
 
 template< class T >
+const T & ChildListTree< T >::value( int n ) const
+{
+ if constexpr( kInline )
+  return( f_N[ n ].value );
+ else
+  return( f_V[ n ].value );
+ }
+
+template< class T >
+T & ChildListTree< T >::value( int n )
+{
+ if constexpr( kInline )
+  return( f_N[ n ].value );
+ else
+  return( f_V[ n ].value );
+ }
+
+template< class T >
 int ChildListTree< T >::make( const T & v , int p )
 {
  int c = f_free;
  if( c == NIL ) {
   c = int( f_N.size() );
-  f_N.push_back( Node{ v , p , List< int >() , nullptr , true } );
+  if constexpr( kInline )
+   f_N.push_back( Node{ v , p , List< int >() , nullptr , true } );
+  else {
+   f_V.push_back( Value{ v } );  // v may be a value of this tree
+   try {
+    f_N.push_back( Node{ Apart() , p , List< int >() , nullptr , true } );
+    }
+   catch( ... ) {
+    f_V.pop_back();
+    throw;
+    }
+   }
   }
  else {
+  value( c ) = v;
   f_free = f_N[ c ].parent;
-  f_N[ c ].value = v;
   f_N[ c ].parent = p;
   f_N[ c ].used = true;
   }
@@ -243,7 +274,7 @@ int ChildListTree< T >::make( const T & v , int p )
 template< class T >
 int ChildListTree< T >::copy( const ChildListTree & t , int s , int p )
 {
- const int r = make( t.node( s ).value , p );
+ const int r = make( t.read( s ) , p );
  // a previsit with a stack of its own, as the height may be n: each node
  // of t with its copy, which gets the copies of its children in order;
  // places only, as make() may move the nodes, and t may be this tree
@@ -257,7 +288,7 @@ int ChildListTree< T >::copy( const ChildListTree & t , int s , int p )
   for( auto q = U.head() ; ! U.finished( q ) ; q = U.next( q ) )
    X.push_back( U.read( q ) );
   for( int x : X ) {
-   const int y = make( t.f_N[ x ].value , c );
+   const int y = make( t.value( x ) , c );
    auto & D = f_N[ c ].children;
    f_N[ y ].where = D.insert( D.next( D.tail() ) , y );
    S.emplace_back( x , y );
