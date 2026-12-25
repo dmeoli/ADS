@@ -197,6 +197,32 @@ class GraphNodes
  };  // end( class GraphNodes )
 
 /*--------------------------------------------------------------------------*/
+/*------------------------------- THE COUNTS -------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a counter that counts nothing: an empty type whose increments are no
+/// operation, so that an algorithm written once on its counters costs
+/// nothing for them by construction and not by the inliner
+struct NoCount
+{
+ constexpr NoCount & operator++( void ) noexcept { return( *this ); }
+ constexpr NoCount & operator+=( long long ) noexcept { return( *this ); }
+ };
+
+/// the counts of a run that asks for none: the fields of `VisitCounts` and
+/// of `FrontierCounts` [see `Visit.h`, `ShortestPaths.h`] as `NoCount`, the
+/// policy of the counts of `distance()`, `shortestPaths()` and `prim()` when
+/// they are given no counts
+struct NoCounts
+{
+ NoCount nodes ,  ///< the nodes taken out of a visit
+   edges ,        ///< the edges examined
+   adds ,         ///< the nodes added to a frontier
+   extracts ,     ///< the extractions
+   decreases;     ///< the decreases of a priority
+ };
+
+/*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
 /*--------------------------------------------------------------------------*/
 

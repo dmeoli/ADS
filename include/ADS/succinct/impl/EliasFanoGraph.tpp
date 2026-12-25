@@ -22,7 +22,8 @@ inline EliasFanoGraph::EliasFanoGraph(
     : f_n( a.size() )
 {
  const std::uint64_t n = f_n;
- ADS_PRE( ( n < ( std::uint64_t( 1 ) << 32 ) ) );
+ checkLimit( n , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "EliasFanoGraph: 2^32 nodes or more" );
  std::vector< std::uint64_t > E , S;
  S.reserve( f_n + 1 );
  for( std::uint64_t u = 0 ; u < n ; ++u ) {

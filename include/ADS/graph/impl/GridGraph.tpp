@@ -75,7 +75,8 @@ void GridGraph< W , C , P >::init( std::optional< W > diagonal )
  ADS_PRE( ( f_rows >= 0 ) && ( f_cols >= 0 ) );
  // the product in 64 bits: rows * cols may not fit an int
  const long long cells = 1LL * f_rows * f_cols;
- ADS_PRE( cells <= INT_MAX );
+ checkLimit( cells , std::uint64_t( INT_MAX ) ,
+	     "GridGraph: more than INT_MAX cells" );
  ADS_PRE( f_cost.empty() || ( f_cost.size() == std::size_t( cells ) ) );
  ADS_PRE( f_straight > W( 0 ) );
  if( diagonal )
@@ -339,7 +340,8 @@ void GridGraph< W , C , P >::scan( int u , G && g ) const
 
 template< class W , class C , class P >
 template< class F >
-void GridGraph< W , C , P >::forEachAdj( int u , F && f ) const
+ADS_ALWAYS_INLINE void
+GridGraph< W , C , P >::forEachAdj( int u , F && f ) const
 {
  ADS_PRE( hasNode( u ) );
  scan( u , [ & ]( int v , bool ) { f( v ); } );
@@ -347,7 +349,8 @@ void GridGraph< W , C , P >::forEachAdj( int u , F && f ) const
 
 template< class W , class C , class P >
 template< class F >
-void GridGraph< W , C , P >::forEachEdge( int u , F && f ) const
+ADS_ALWAYS_INLINE void
+GridGraph< W , C , P >::forEachEdge( int u , F && f ) const
 {
  ADS_PRE( hasNode( u ) );
  if( f_cost.empty() || ! f_directed || ( f_model == MoveCost::LEFT ) ) {

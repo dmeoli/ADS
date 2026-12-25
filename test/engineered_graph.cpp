@@ -1109,7 +1109,7 @@ ADS_TEST( "grid-graph-paths" )
 // the grids of 2^31 - 1 cells and nearly so, with no vector of the costs:
 // the names of the last cells and their moves, none of which overflows an
 // int (the sanitizers would tell), the four corners of the largest square,
-// and the contracts on a grid of 2^31 cells
+// and the limit on a grid of 2^31 cells
 ADS_TEST( "grid-graph-huge" )
 {
  using V = std::vector< int >;
@@ -1144,9 +1144,9 @@ ADS_TEST( "grid-graph-huge" )
    manhattan< long long >( GridCell( INT_MIN , 0 ) ,
 			   GridCell( INT_MAX , 0 ) ) ==
    1LL * INT_MAX - INT_MIN );
- CHECK_THROWS( GridGraph<>( 65536 , 32768 ) , contract_violation );
- CHECK_THROWS( GridGraph<>( k + 1 , k + 1 ) , contract_violation );
- CHECK_THROWS( GridGraph<>( INT_MAX , 2 ) , contract_violation );
+ CHECK_THROWS( GridGraph<>( 65536 , 32768 ) , std::length_error );
+ CHECK_THROWS( GridGraph<>( k + 1 , k + 1 ) , std::length_error );
+ CHECK_THROWS( GridGraph<>( INT_MAX , 2 ) , std::length_error );
  }
 
 // the two models of the cost of a move: the cell entered and the cell
@@ -2570,6 +2570,66 @@ ADS_TEST( "grid-graph-affected" )
  GridGraph< int , int > F( 2 , 2 );
  CHECK_THROWS( F.forEachAffected( 4 , 1 , 0 , []( int ) { } ) ,
 	       contract_violation );
+ }
+
+// the counts as a policy: distance(), shortestPaths() and prim() with no
+// counts, with the counts by a pointer and with a type of counts give the
+// same results, the counts by a pointer equal to those of the type, and
+// NoCounts empty, so that a run without counts carries none
+ADS_TEST( "counts-policy" )
+{
+ static_assert( std::is_empty_v< NoCount > );
+ static_assert( VisitCounters< VisitCounts > &&
+		VisitCounters< NoCounts > );
+ static_assert( FrontierCounters< FrontierCounts > &&
+		FrontierCounters< NoCounts > );
+ static_assert( ! VisitCounters< VisitCounts * > );
+ std::mt19937 g( 77 );
+ for( int round = 0 ; round < ADS::test::scaled( 20 , 5 ) ; ++round ) {
+  const int n = 5 + int( g() % 60u );
+  const Edges E = randomEdges( n , 4 * n , 1 , 9 , g );
+  const StaticGraph< int > S( n , E , true );
+  ArrayQueue< int > q1( n + 1 ) , q2( n + 1 ) , q3( n + 1 );
+  VisitCounts vp , vt;
+  const auto D0 = distance( S , 0 , q1 );
+  const auto D1 = distance( S , 0 , q2 , &vp );
+  const auto D2 = distance( S , 0 , q3 , vt );
+  CHECK( ( D0 == D1 ) && ( D0 == D2 ) );
+  CHECK( ( vp.nodes == vt.nodes ) && ( vp.edges == vt.edges ) &&
+	 ( vp.nodes > 0 ) );
+  NoCounts none;
+  ArrayQueue< int > q4( n + 1 );
+  CHECK( distance( S , 0 , q4 , none ) == D0 );
+  // the counts of a type are added to, those by a pointer set
+  ArrayQueue< int > q5( n + 1 ) , q6( n + 1 );
+  distance( S , 0 , q5 , vt );
+  distance( S , 0 , q6 , &vp );
+  CHECK( ( vt.edges == 2 * vp.edges ) && ( vt.nodes == 2 * vp.nodes ) );
+  using P = std::pair< int , int >;
+  HeapPriorityQueue< int , P , 4 > h1( n ) , h2( n ) , h3( n );
+  PriorityFrontier F1( h1 , n ) , F2( h2 , n ) , F3( h3 , n );
+  FrontierCounts fp , ft;
+  const auto T0 = shortestPaths( S , 0 , F1 );
+  const auto T1 = shortestPaths( S , 0 , F2 , &fp );
+  const auto T2 = shortestPaths( S , 0 , F3 , ft );
+  CHECK( ( T0.d == T1.d ) && ( T0.d == T2.d ) && ( T0.T == T2.T ) );
+  CHECK( ( fp.adds == ft.adds ) && ( fp.extracts == ft.extracts ) &&
+	 ( fp.decreases == ft.decreases ) && ( fp.edges == ft.edges ) );
+  Edges SE;
+  std::set< std::pair< int , int > > seen;
+  for( const auto & [ u , v , w ] : E )
+   if( seen.emplace( std::min( u , v ) , std::max( u , v ) ).second )
+    SE.emplace_back( u , v , w );
+  const StaticGraph< int > U( n , SE , false );
+  HeapPriorityQueue< int , P , 4 > p1( n ) , p2( n ) , p3( n );
+  FrontierCounts pp , pt;
+  const auto R0 = prim( U , 0 , p1 );
+  const auto R1 = prim( U , 0 , p2 , &pp );
+  const auto R2 = prim( U , 0 , p3 , pt );
+  CHECK( ( R0 == R1 ) && ( R0 == R2 ) );
+  CHECK( ( pp.extracts == pt.extracts ) && ( pp.edges == pt.edges ) &&
+	 ( pp.decreases == pt.decreases ) );
+  }
  }
 
 }  // end( namespace )

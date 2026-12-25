@@ -1210,7 +1210,16 @@ the base of the induction. $\square$
 In `distance()` the queue is an `ArrayQueue` of [chapter 4](04-queue.md#ch-4)
 by default, and one can give any queue with `enqueue()` and `dequeue()` in its
 place. One may also give a `VisitCounts`, which records the nodes taken out of
-the queue and the edges examined (these are the same on all queues).
+the queue and the edges examined (these are the same on all queues). The
+counts are a policy (since 0.2.0): the overload that takes them by reference
+accepts any type with the fields `nodes` and `edges` (the concept
+`VisitCounters`) and adds the work of the run to them, kept in a local while
+the visit runs, and `NoCounts` of `Graph.h`, whose fields are of the empty
+type `NoCount`, counts nothing; `distance()` without counts runs on
+`NoCounts`, so that a visit that asks for no counts carries none by
+construction and not by the inliner. `forEachAdj()` and `forEachEdge()` of
+the graphs of this chapter are always inlined, so that the visitor of a
+visit costs no call per arc.
 `path( r , s , p )` reads the path from $r$ to $s$ backwards on the tree of
 the parents, as the procedure printPath of [Montresor 2025,
 §9.5](Z-bibliography.md#ref-montresor2025) does. It returns the path from $r$
@@ -1239,6 +1248,22 @@ template< Graph G , class Q >
   }
 std::pair< std::vector< int > , std::vector< int > >
 distance( const G & g , int r , Q & S , VisitCounts * c = nullptr );
+
+template< class K >
+concept VisitCounters = std::copyable< K > && requires( K k )
+{
+ ++k.nodes;
+ ++k.edges;
+ };
+
+template< Graph G , class Q , VisitCounters K >
+ requires requires( Q q , int v )
+{
+  q.enqueue( v );
+  { q.dequeue() } -> std::convertible_to< int >;
+  }
+std::pair< std::vector< int > , std::vector< int > >
+distance( const G & g , int r , Q & S , K & k );
 
 inline std::vector< int > path( int r , int s , const std::vector< int > & p );
 ```
@@ -2724,7 +2749,11 @@ queue of another library needs no wrapper, and the queues it takes are
 those of the concept `FrontierQueue`, which Prim's algorithm takes as well.
 Thus all the priority queues extract the same nodes in the same order,
 and a `FrontierCounts` (the additions, the extractions, the decreases and the
-edges examined) measures the same work on any of them. `QueueFrontier`,
+edges examined) measures the same work on any of them. As for the visits
+(section 14.5.2), the counts are a policy (since 0.2.0): an overload takes
+them by reference, of any type of the concept `FrontierCounters`, and
+without counts the prototype and Prim's algorithm run on `NoCounts`, which
+counts nothing at no cost. `QueueFrontier`,
 `StackFrontier` and `DequeFrontier` adapt a queue, a stack and a deque, whose
 order does not depend on the distances. `DequeFrontier` follows the rule of
 Pape and D'Esopo: a node goes to the tail of $S$ the first time and to its
@@ -2781,6 +2810,10 @@ template< Graph G , class S >
 ShortestPathTree< typename G::Weight >
 shortestPaths( const G & g , int r , S & frontier ,
                FrontierCounts * c = nullptr );
+template< Graph G , class S , FrontierCounters K >
+ requires PrototypeFrontier< S , typename G::Weight >
+ShortestPathTree< typename G::Weight >
+shortestPaths( const G & g , int r , S & frontier , K & k );
 template< Graph G >
 auto dijkstra( const G & g , int r );
 template< Graph G >
@@ -3192,6 +3225,8 @@ std::vector< int > prim( const G & g , int r , Frontier how = Frontier::HEAP );
 template< Graph G , FrontierQueue Q >
 std::vector< int > prim( const G & g , int r , Q & q ,
                          FrontierCounts * c = nullptr );
+template< Graph G , FrontierQueue Q , FrontierCounters K >
+std::vector< int > prim( const G & g , int r , Q & q , K & k );
 template< class W >
 bool isMinimumSpanningForest( int n ,
                               const std::vector< WeightedEdge< W > > & A ,
@@ -3325,7 +3360,13 @@ edges, along which the labels fall by at most 1 per edge from $d( s ) = n$;
 hence its label is below $2 n$. Between two saturating pushes on the same edge
 both its ends are relabeled, which gives the second bound. Also, the bound of
 the non-saturating pushes with the highest label first is that of [Cheriyan and
-Maheshwari 1989](Z-bibliography.md#ref-cheriyan1989). A residual path from $s$
+Maheshwari 1989](Z-bibliography.md#ref-cheriyan1989), whose proof charges the
+scans of the edges of a node to its pushes and relabelings through a *current
+arc*: a node is discharged from its current arc, which stays at the arc that
+empties its excess and goes back to the first edge when the node is relabeled
+(since 0.2.0; the edges before it cannot become admissible while the label of
+the node stays, since a push into the node needs a neighbor above it). A
+residual path from $s$
 to $t$ would descend from $d( s ) = n$ to $d( t ) = 0$ by at most 1 per edge in
 fewer than $n$ edges, which is impossible. Hence no augmenting path exists.
 Finally, the excesses left at the nodes of label $n$ or more are sent back to
@@ -3343,7 +3384,9 @@ $k$, it puts out of the game all the nodes of label above $k$, since none of
 them reaches $t$ any more. We stop each global relabeling at the last node with
 an excess, we run the algorithm in two phases (the first finds the minimum cut,
 the second returns the excesses left to $s$), and a node that pushes finds its
-new label in the same scan of its edges.
+new label in the same scan of its edges, reading the edges before its current
+arc only when it is relabeled. Each global relabeling, which may lower a
+label, sets the current arcs back to the first edge.
 
 <span id="alg-14-16"></span>**Algorithm 14.16.** The push-relabel, the
 highest label first, with the global relabelings and the gaps (beyond the
@@ -3394,7 +3437,21 @@ it pushes the excesses, which it takes where `setCapacity()` left them. Both
 repair a change for less than a computation from scratch, and on a large
 network with few paths to find `DINIC` is usually, though perhaps not always,
 the cheaper; the observer of [§14.13](14-graph.md#sec-14-13) takes it unless
-instructed otherwise. Finally, the other functions of the class are the
+instructed otherwise. The network counts the net flow into the sink and the
+residual capacity out of the source of the last `maxFlow()` (since 0.2.0):
+each path pushed, each change of a capacity, each edge added and each run of
+the push-relabel updates them in $O( 1 )$, so that `maxFlow()`, which gives
+the change of the value, and the push-relabel, which checks that its
+excesses fit a `long long`, read neither the star of $t$ nor that of $s$;
+with other terminals, or after `assignFlow()`, the sums are made once on the
+stars and kept from then on. The push-relabel keeps its work arrays in the
+network from a call to the next, and its visit of the side of $s$ marks the
+nodes by the number of the visit, so that a warm call that finds the flow
+maximum costs that side and not the $n$ nodes; likewise `DINIC` resets its
+levels and its cursors only on the nodes of its last visit of the levels.
+`clearFlow()` sets the flow
+of every edge to zero, as `assignFlow()` of the zero flow does with no
+vector to give. Finally, the other functions of the class are the
 obvious ones: `addNode()`, `n()`, `flow( e )` and `capacity( e )`. In all, we
 list the declarations of `MaxFlow.h`:
 
@@ -3416,6 +3473,7 @@ class FlowNetwork
  [[nodiscard]] int tail( int e ) const;
  [[nodiscard]] int head( int e ) const;
  void assignFlow( const std::vector< long long > & F );
+ void clearFlow( void );
  long long maxFlow( int s , int t , Augment how = Augment::DINIC ,
                     long long * paths = nullptr );
  [[nodiscard]] std::vector< bool > minCut( int s ) const;
@@ -5020,7 +5078,13 @@ $c'$, its excess and its deficit are routed as in
 [§14.10.3](14-graph.md#sec-14-10-3), and the maximum is sought from the flow
 so obtained ([Kumar and Gupta 2003](Z-bibliography.md#ref-kumar2003);
 [Goldberg et al. 2015](Z-bibliography.md#ref-goldberg2015)). Only the
-threshold of the events is fatal.
+threshold of the events is fatal, and even then the network is kept (since
+0.2.0): the capacities of the events are set by the numbers of their arcs,
+the flow is set to zero by `clearFlow()` and the maximum is computed from
+scratch on it, by `PUSH_RELABEL` unless the last argument of the
+constructor (`cold`) names another way, while the repairs stay by `how`.
+The network and the table of its arcs are built from the graph only at the
+first query and after `Rebuilt`.
 
 <span id="lem-14-64"></span>**Lemma 14.64.** *Let $f$ be a maximum flow
 and $S$ the side of a minimum cut with $\lvert f \rvert = c( S , V
@@ -5133,7 +5197,8 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
 {
  public:
  using Weight = typename G::Weight;
- MaxFlowObserver( const G & g , int s , int t , Augment how = Augment::DINIC );
+ MaxFlowObserver( const G & g , int s , int t , Augment how = Augment::DINIC ,
+                  Augment cold = Augment::PUSH_RELABEL );
  void solve( void );
  [[nodiscard]] long long value( void );
  [[nodiscard]] const std::vector< bool > & minCut( void );
@@ -5459,20 +5524,27 @@ since the events after the batch might cancel enough of it to fall below the
 threshold at the query, and for this reason it is not the default. We also
 made the wrapper undoable within its batches (`checkpoint()` and
 `rollback()`), which gives the strong guarantee to a batch that exits by
-an exception, as follows.
+an exception, as follows. While a batch is open, the wrapper keeps a trail
+of its changes, each with the old value, whatever the masks of the
+observers (since 0.2.0; before, the undo replayed the events that the batch
+collected for the observers, so that an observer that wanted only the
+weights, or one kept from hearing by `as()`, turned the rollback into
+sending the events, with no diagnostic). The trail costs a test of the depth
+of the batches at a change that nobody listens to, and is dropped at the
+checkpoint of the next outermost batch.
 
-<span id="lem-14-69"></span>**Lemma 14.69.** *Let a batch collect the
-events $e_1 , \ldots , e_k$ of changes of edges only, with every kind
-listened to. Applying the inverses $e_k^{-1} , \ldots , e_1^{-1}$ under a
-mute gives back the weight of each edge (or its absence), and the
-observers, which receive nothing, are as before the batch.*
+<span id="lem-14-69"></span>**Lemma 14.69.** *Let a batch make the
+changes of edges $e_1 , \ldots , e_k$ only, whoever listens. Applying the
+inverses $e_k^{-1} , \ldots , e_1^{-1}$ under a mute gives back the weight of
+each edge (or its absence), and the observers, which receive nothing, are as
+before the batch.*
 
-*Proof.* A change of an edge through the wrapper emits its event, since
-all the kinds are wanted, and the batch collects it with the old value. The
-inverse $e_i^{-1}$ restores the state of the edge of $e_i$ before $e_i$;
-hence, by induction from $i = k$ down to $1$, each edge gets back its state
-before the batch. The inverses emit no event under the mute, and the events
-of the batch are dropped. $\square$
+*Proof.* A change of an edge through the wrapper inside a batch appends its
+event, with the old value, to the trail, whether or not someone wants its
+kind. The inverse $e_i^{-1}$ restores the state of the edge of $e_i$ before
+$e_i$; hence, by induction from $i = k$ down to $1$, each edge gets back its
+state before the batch. The inverses emit no event under the mute, and the
+events of the batch are dropped. $\square$
 
 The graph is then the same up to the order of the edges in its lists,
 which the observers read only to break ties. A node inserted or deleted has

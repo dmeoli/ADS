@@ -43,8 +43,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
-#include <set>
+#include <limits>
 #include <random>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -234,8 +235,10 @@ ADS_TEST( "string-search" )
  CHECK( E.pattern().empty() && S.pattern() == "lazy" );
  }
 
-// the engineered SA-IS on 32 and 64 bits against suffixArraySais() of the
-// textbook (and the audit of the suffix array in both): the empty text, one
+// the suffix arrays of withSuffixArray(), on 32 and 64 bits, against
+// suffixArraySais() on a few texts; the engineered SA-IS on 32 and 64 bits
+// against suffixArraySais() of the textbook (and the audit of the suffix
+// array in both): the empty text, one
 // and two bytes, one repeated byte, the bytes 0 and 255, random texts over 1,
 // 2, 4, 26 and 256 bytes, of 60000 bytes over 64, 128 and 256 bytes (whose few
 // repeated names are sorted by doubling), the Fibonacci word, a periodic text
@@ -250,6 +253,22 @@ ADS_TEST( "string-search" )
 // values beyond a byte
 ADS_TEST( "suffix-sorting" )
 {
+ // the one provider of the suffix arrays of bytes: 32 bits below the bound,
+ // 64 from it, the same array
+ for( const std::string & T : { std::string() , std::string( "banana" ) ,
+				std::string( 300 , 'a' ) ,
+				std::string( "mississippi$abracadabra" ) } ) {
+  const auto R = suffixArraySais( T );
+  for( const std::size_t from : { suffixArrayWideFrom , std::size_t( 0 ) } )
+   CHECK( withSuffixArray(
+     T ,
+     [ & ]( const auto & sa ) {
+      return( ( sizeof( sa[ 0 ] ) == ( from == 0 ? 8u : 4u ) ) &&
+	      std::equal( R.begin() , R.end() , sa.begin() , sa.end() ) );
+      } ,
+     from ) );
+  }
+
  auto check = [ & ]( const std::string & T ) {
   const auto R = suffixArraySais( T );
   const auto A = suffixArray( T );
@@ -403,6 +422,15 @@ ADS_TEST( "edit-distance" )
    CHECK( levenshtein( a , b , k ) == std::min( d , k + 1 ) );
   CHECK( lcsLength( a , b ) == lcs( a , b ).size() );
   };
+ // a bound at the top of size_t, where k + 1 and k + 64 would wrap
+ const std::size_t top = std::numeric_limits< std::size_t >::max();
+ for( const std::size_t k : { top , top - 1 , top - 63 , top - 64 } ) {
+  CHECK( levenshtein( "a" , "b" , k ) == 1 );
+  CHECK( levenshtein( std::string( 200 , 'a' ) , std::string( 300 , 'b' ) ,
+		      k ) == 300 );
+  CHECK( approximateMatches( std::string( 300 , 'b' ) ,
+			     std::string( 100 , 'a' ) , k ).size() == 300 );
+  }
  check( "" , "" );
  check( "" , "abc" );
  check( "kitten" , "sitting" );
@@ -691,6 +719,39 @@ ADS_TEST( "suffix-automaton" )
    if( len > 0 )
     CHECK( sub.count( T.substr( end - len , len ) ) );
    }
+ }
+
+// the radix sort of the tied groups of SA-IS on 64-bit places beyond
+// 2^32 symbols, where a place does not fit in the 32 bits beside its key
+// and the index in the group goes there instead: met on short texts by
+// the hook that lowers the length from which the places are not packed
+// (0, so every text takes that branch), on texts of 2^17 bytes whose
+// LMS-substrings repeat in groups (a random prefix of 6 bytes out of 16,
+// then 4 random bytes over 16, at most 32 bits that differ in the 8 bytes
+// after the group), the same suffix array as on 32 bits (an audit too)
+ADS_TEST( "suffix-sorting-wide-places" )
+{
+ std::mt19937_64 g( 5 );
+ for( const int P : { 4 , 16 , 256 } ) {
+  std::vector< std::string > prefix( static_cast< std::size_t >( P ) );
+  for( auto & p : prefix ) {
+   p = "\x7f";
+   for( int i = 0 ; i < ( P == 256 ? 12 : 6 ) ; ++i )
+    p += char( 0x70 + g() % 15 );
+   }
+  std::string T;
+  while( T.size() < ( std::size_t( 1 ) << 17 ) ) {
+   T += prefix[ g() % std::size_t( P ) ];
+   for( int i = 0 ; i < 4 ; ++i )
+    T += char( 0x60 + g() % 16 );
+   }
+  const auto A = suffixArray< std::uint32_t >( T );
+  const std::uint64_t keep = detail::saisPackedPlacesUpTo;
+  detail::saisPackedPlacesUpTo = 0;
+  const auto B = suffixArray< std::uint64_t >( T );
+  detail::saisPackedPlacesUpTo = keep;
+  CHECK( std::equal( A.begin() , A.end() , B.begin() , B.end() ) );
+  }
  }
 
 // the eertree and the palindromic factorization in O( n log n ) against

@@ -44,6 +44,13 @@ inline constexpr std::ptrdiff_t saisSmall = 1024;
 /// in the cache, have them prefetched in the scans of the induction
 inline constexpr std::ptrdiff_t saisCached = 65536;
 
+/// the longest text whose places the radix sort of the tied groups of
+/// saisTextTies() packs into the low 32 bits of a word beside their key,
+/// \f$ 2^{32} \f$; beyond it the word holds the index of the place in its
+/// group, and the places are kept whole aside. A test lowers it to meet
+/// that branch on a short text, and nothing else writes it
+inline std::uint64_t saisPackedPlacesUpTo = std::uint64_t( 1 ) << 32;
+
 /// x if not negative, 0 otherwise, with no branch
 template< class S >
 inline S saisClamp( S x )
@@ -470,6 +477,7 @@ bool saisTextTies( const C * T , S n , S * SA , S m ,
   }
  std::vector< Key > key;
  std::vector< std::uint64_t > u , w;  // the radix sort of large groups
+ std::vector< S > place;  // its places, if they do not fit in 32 bits
  std::size_t spent = 0;
  // a group sorted by its keys: by insertion if small, else by a radix
  // sort on the bits that are not the same in all its keys (gathered in
@@ -495,7 +503,12 @@ bool saisTextTies( const C * T , S n , S * SA , S m ,
    }
   const std::uint64_t mask = one ^ any;
   const int b = std::popcount( mask );
-  if( ( full == 8 ) && ( b <= 32 ) ) {
+  // the places in the 32 bits beside the key if they fit, else the index
+  // in the group, which does unless the group has 2^32 places
+  const bool whole = ( sizeof( S ) <= 4 ) ||
+		     ( std::uint64_t( n ) <= saisPackedPlacesUpTo );
+  if( ( full == 8 ) && ( b <= 32 ) &&
+      ( whole || ( std::uint64_t( g ) <= ( std::uint64_t( 1 ) << 32 ) ) ) ) {
    if( b == 0 )
     return;  // all equal
    // the runs of 1s of the mask, each moved down to its place in the
@@ -509,13 +522,18 @@ bool saisTextTies( const C * T , S n , S * SA , S m ,
     }
    u.resize( std::size_t( g ) );
    w.resize( std::size_t( g ) );
+   if( ! whole ) {
+    place.resize( std::size_t( g ) );
+    for( S i = 0 ; i < g ; ++i )
+     place[ std::size_t( i ) ] = a[ i ].p;
+    }
    for( S i = 0 ; i < g ; ++i ) {
     std::uint64_t x = 0;
     for( int j = 0 , at = 0 ; j < runs ; at += len[ j++ ] )
      x |= ( ( a[ i ].key >> low[ j ] ) &
 	    ( ( std::uint64_t( 2 ) << ( len[ j ] - 1 ) ) - 1 ) )
 	  << at;
-    u[ i ] = ( x << 32 ) | std::uint32_t( a[ i ].p );
+    u[ i ] = ( x << 32 ) | std::uint32_t( whole ? a[ i ].p : i );
     }
    for( int shift = 32 ; shift < 32 + b ; shift += 8 ) {
     S count[ 257 ] = {};
@@ -528,7 +546,9 @@ bool saisTextTies( const C * T , S n , S * SA , S m ,
     u.swap( w );
     }
    for( S i = 0 ; i < g ; ++i )  // the key only for its equalities
-    a[ i ] = { u[ i ] >> 32 , 8 , S( std::uint32_t( u[ i ] ) ) };
+    a[ i ] = { u[ i ] >> 32 , 8 ,
+	       whole ? S( std::uint32_t( u[ i ] ) )
+		     : place[ std::uint32_t( u[ i ] ) ] };
    return;
    }
   std::sort( a , a + g );
@@ -1726,7 +1746,8 @@ template< class I >
 std::vector< I > suffixArray( std::string_view T )
 {
  using S = std::make_signed_t< I >;
- ADS_PRE( T.size() < std::size_t( std::numeric_limits< S >::max() ) );
+ checkLimit( T.size() , std::uint64_t( std::numeric_limits< S >::max() ) - 1 ,
+	     "suffixArray: a text too long for the signed entries" );
  auto SA = detail::saisVector< I >( T.size() );
  detail::sais( reinterpret_cast< const unsigned char * >( T.data() ) ,
 	       reinterpret_cast< S * >( SA.data() ) , S( T.size() ) ,
@@ -1743,8 +1764,10 @@ template< class I >
 std::vector< I > suffixArray( const std::vector< I > & T , std::size_t K )
 {
  using S = std::make_signed_t< I >;
- ADS_PRE( T.size() < std::size_t( std::numeric_limits< S >::max() ) );
- ADS_PRE( K <= std::size_t( std::numeric_limits< S >::max() ) );
+ checkLimit( T.size() , std::uint64_t( std::numeric_limits< S >::max() ) - 1 ,
+	     "suffixArray: a text too long for the signed entries" );
+ checkLimit( K , std::uint64_t( std::numeric_limits< S >::max() ) ,
+	     "suffixArray: an alphabet too large for the signed entries" );
  ADS_PRE(
    std::all_of( T.begin() , T.end() , [ K ]( I c ) { return( c < K ); } ) );
  auto SA = detail::saisVector< I >( T.size() );
@@ -1753,6 +1776,16 @@ std::vector< I > suffixArray( const std::vector< I > & T , std::size_t K )
 	       S( std::max< std::size_t >( K , 1 ) ) );
  ADS_AUDIT( detail::isSuffixArrayOf( T.data() , T.size() , SA.data() ) );
  return( SA );
+ }
+
+template< class F >
+decltype( auto ) withSuffixArray( std::string_view T , F && f ,
+				  std::size_t wideFrom )
+{
+ ADS_PRE( wideFrom <= suffixArrayWideFrom );
+ if( T.size() < wideFrom )
+  return( std::forward< F >( f )( suffixArray< std::uint32_t >( T ) ) );
+ return( std::forward< F >( f )( suffixArray< std::uint64_t >( T ) ) );
  }
 
 template< class I >

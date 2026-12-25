@@ -99,6 +99,20 @@ foreach (line IN LISTS lines)
     add_test(NAME ${program}.${name} COMMAND ${program} ${name})
 endforeach ()
 
+# fastmath under the options that let the compiler ignore the sign of a
+# zero, on which the keys of the floating point numbers must not depend
+set(ADS_NO_SIGNED_ZEROS
+    $<IF:$<CXX_COMPILER_ID:MSVC>,/fp:fast,-fno-signed-zeros>)
+target_compile_options(fastmath PRIVATE ${ADS_NO_SIGNED_ZEROS})
+
+# the tests of the runs that would hang, each under a watchdog that ends
+# the program instead: the label hangs, for ctest -L hangs
+set_tests_properties(engineered_runtime.worker-run-nested
+                     engineered_runtime.tbb-run-together
+                     engineered_runtime.run-witness
+                     engineered_runtime.stealing-frontier-rerun
+                     PROPERTIES LABELS hangs)
+
 # the sort and the runtime over the processes of MPI, not in tests.txt:
 # on 1 to 4 processes
 if (ADS_USE_MPI)

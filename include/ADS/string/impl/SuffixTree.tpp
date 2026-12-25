@@ -165,7 +165,7 @@ inline void SuffixTree::buildFromSuffixArray( const Symbols & T ,
 					      std::size_t K )
 {
  const std::size_t n = T.size();
- const std::vector< std::size_t > SA = suffixArraySais( T , K ) ,
+ const std::vector< std::size_t > SA = detail::engineeredSuffixArray( T , K ) ,
 				  LCP = lcpArray( T , SA );
  std::size_t last = attachLeaf( 0 , n );  // the terminator first
  for( std::size_t r = 0 ; r < n ; ++r ) {

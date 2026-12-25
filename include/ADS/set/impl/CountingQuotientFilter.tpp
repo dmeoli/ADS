@@ -21,6 +21,13 @@ namespace ADS
 namespace detail
 {
 
+/// \f$ a + b \f$, saturated at \f$ 2^{64} - 1 \f$: a count of a key never
+/// wraps to 0, which would encode no slot and lose the key
+inline std::uint64_t countSum( std::uint64_t a , std::uint64_t b )
+{
+ return( a > ~std::uint64_t( 0 ) - b ? ~std::uint64_t( 0 ) : a + b );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS QuotientTable ---------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -320,7 +327,8 @@ CountingQuotientFilter< T , F , H >::CountingQuotientFilter( std::size_t n ,
 {
  const std::size_t m = std::max< std::size_t >(
    64 , std::bit_ceil( std::size_t( std::ceil( double( n ) / 0.95 ) ) ) );
- ADS_PRE( std::uint64_t( m ) < ( std::uint64_t( 1 ) << 40 ) );
+ checkLimit( m , ( std::uint64_t( 1 ) << 40 ) - 1 ,
+	     "CountingQuotientFilter: 2^40 slots or more" );
  f_Q = detail::QuotientTable< F >( std::countr_zero( m ) );
  }
 
@@ -473,12 +481,13 @@ bool CountingQuotientFilter< T , F , H >::add( std::uint64_t y ,
  const bool f = find( y , i , j , c0 );
  Code C;
  const std::size_t k =
-   code( y & ( ( std::uint64_t( 1 ) << f_r ) - 1 ) , ( f ? c0 : 0 ) + c , C );
+   code( y & ( ( std::uint64_t( 1 ) << f_r ) - 1 ) ,
+	 detail::countSum( f ? c0 : 0 , c ) , C );
  if( ! f_Q.replace( std::size_t( y >> f_r ) , i , f ? j - i + 1 : 0 ,
 		    C.data() ,
 		    k ) )
   return( false );
- f_n += c;
+ f_n = detail::countSum( f_n , c );
  f_d += ! f;
  return( true );
  }
@@ -506,7 +515,7 @@ bool CountingQuotientFilter< T , F , H >::removeHash( std::uint64_t h ,
  const std::size_t k =
    code( y & ( ( std::uint64_t( 1 ) << f_r ) - 1 ) , c0 - c , C );
  f_Q.replace( std::size_t( y >> f_r ) , i , j - i + 1 , C.data() , k );
- f_n -= c;
+ f_n -= std::min( f_n , c );  // f_n may have saturated
  f_d -= ( c0 == c );
  return( true );
  }
@@ -628,7 +637,7 @@ bool CountingQuotientFilter< T , F , H >::merge(
    C.push_back( CA[ a ] );
    }
   if( ( a < YA.size() ) && ( YA[ a ] == y ) )
-   c += CA[ a++ ];
+   c = detail::countSum( c , CA[ a++ ] );
   Y.push_back( y );
   C.push_back( c );
   } );

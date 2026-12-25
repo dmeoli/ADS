@@ -27,6 +27,19 @@ template< Graph G , class S >
 ShortestPathTree< typename G::Weight >
 shortestPaths( const G & g , int r , S & frontier , FrontierCounts * c )
 {
+ if( c ) {
+  *c = FrontierCounts();
+  return( shortestPaths( g , r , frontier , *c ) );
+  }
+ NoCounts none;
+ return( shortestPaths( g , r , frontier , none ) );
+ }
+
+template< Graph G , class S , FrontierCounters K >
+ requires PrototypeFrontier< S , typename G::Weight >
+ShortestPathTree< typename G::Weight >
+shortestPaths( const G & g , int r , S & frontier , K & counts )
+{
  constexpr bool fifo = requires { requires S::fifo; };
  ADS_PRE( g.hasNode( r ) && frontier.empty() );
  ADS_AUDIT( fifo || ! reachesNegativeCycle( g , r ) );
@@ -38,7 +51,7 @@ shortestPaths( const G & g , int r , S & frontier , FrontierCounts * c )
  R.T.assign( n , NIL );
  std::vector< bool > b( n , false );
  std::vector< int > count( fifo ? n : 0 , 0 );
- FrontierCounts k;
+ K k = counts;  // in a local, not behind the closure
 
  R.d[ r ] = D( 0 );
  b[ r ] = true;
@@ -54,8 +67,7 @@ shortestPaths( const G & g , int r , S & frontier , FrontierCounts * c )
     // a node is extracted at most n times by a queue, unless there is a
     // negative cycle; the other frontiers have no such bound
     R.negativeCycle = true;
-    if( c )
-     *c = k;
+    counts = k;
     return( R );
     }
   g.forEachEdge( u , [ & ]( int v , const D & w ) {
@@ -77,8 +89,7 @@ shortestPaths( const G & g , int r , S & frontier , FrontierCounts * c )
     }
    } );
   }
- if( c )
-  *c = k;
+ counts = k;
  ADS_AUDIT( isShortestPathTree( g , r , R ) );
  return( R );
  }

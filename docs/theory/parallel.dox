@@ -160,13 +160,19 @@
  tasks left is ready, so that the depth of what is left decreases by 1, which
  can happen at most \f$ D \f$ times. The patterns of `Executor.h` approach the
  greedy schedule from the side of the data: a loop is cut into \f$ B \f$
- blocks, which the threads claim one at a time from a counter, so that a
- thread is idle only when no block is left, and the time is
+ blocks, which the threads claim from a counter, so that a thread is idle
+ only when no block is left, and the time is
  \f$ T_p \le W / p + \max_b w_b \f$ for blocks of work \f$ w_b \f$. With
  blocks of equal work \f$ W / B \f$ this is \f$ ( W / p ) ( 1 + p / B ) \f$,
- and the cut into at most \f$ \bar{B} \f$ blocks (`kBlocks` = 64 by
- default) of at least `kGrain` indices trades this loss against the cost of
- a claim, a fetch-and-add on a shared line.
+ and the cut into at most \f$ \bar{B} \f$ blocks (`kBlocks` = 4096 by
+ default) of at least `kGrain` indices leaves blocks to hundreds of threads;
+ the cost of a claim, a compare-and-swap on a shared line, is kept apart
+ from the partition, since the pool claims runs of
+ \f$ \max\{ 1 , \lfloor r / ( 2 p ) \rfloor \} \f$ consecutive blocks when
+ \f$ r \f$ are left (the guided self-scheduling of Polychronopoulos and
+ Kuck), \f$ O( p \log( B / p ) ) \f$ claims per loop, with the same bound on
+ the time, since a run of \f$ k > 1 \f$ blocks is claimed with at least
+ \f$ 2 p k \f$ blocks left.
 
  The pool of ADS (`ThreadPool`) schedules by work stealing: each thread keeps
  its tasks on a deque of Chase and Lev, takes them from the bottom, and, when
@@ -178,7 +184,8 @@
  \f$ O( p D ) \f$, and since a steal moves the oldest task, which in a fork
  and join is the largest, the steals are few when the parallelism is large.
  The job of `bulk()` pushes \f$ \min\{ p - 1 , n - 1 \} \f$ tokens that the
- thieves take one at a time and that claim the calls from a shared counter,
+ thieves take one at a time and that claim runs of calls from a shared
+ counter,
  so that its calls are balanced as in the dynamic schedule and no task is
  allocated; `invoke()` waits for a stolen call by running other tasks,
  stolen from any deque (not the leapfrogging of Wagner and Calder, which
@@ -204,16 +211,21 @@
  \f$ \lceil n / s \rceil \f$ blocks.
  `parallelReduce()` reduces each block by a call `f( lo , hi )` into a partial
  result and combines the partial results by \f$ \oplus \f$ in the order of the
- blocks, so that its result is
+ blocks, by a tree of two levels that depends only on \f$ B \f$: the groups
+ of \f$ F = 64 \f$ consecutive blocks (`kReduceFan`), each folded from its
+ first, in parallel, and then the groups folded from `id`, so that its result
+ is
  \f[
-   \mathit{id} \oplus r_0 \oplus r_1 \oplus \cdots \oplus r_{B - 1} ,
-   \qquad r_b = f( \mathit{lo}_b , \mathit{hi}_b ) , \tag{3}
+   \mathit{id} \oplus G_0 \oplus \cdots \oplus G_{\lceil B / F \rceil - 1} ,
+   \qquad G_k = r_{k F} \oplus \cdots \oplus r_{\min\{ B , k F + F \} - 1}
+   , \qquad r_b = f( \mathit{lo}_b , \mathit{hi}_b ) , \tag{3}
  \f]
- whatever the executor and the number of its threads; (3) is the sum by blocks,
- which equals the sum from left to right when \f$ \oplus \f$ is associative,
- and is the same on every executor also when \f$ \oplus \f$ is associative
- only up to rounding, as the sum of floating point numbers is. The reduction
- has work \f$ O( n ) \f$ and depth \f$ O( n / B + B ) \f$, the blocks and then
+ all the folds from the left, whatever the executor and the number of its
+ threads; (3) is the sum by blocks and groups, which equals the sum from left
+ to right when \f$ \oplus \f$ is associative, and is the same on every
+ executor also when \f$ \oplus \f$ is associative only up to rounding, as
+ the sum of floating point numbers is. The reduction has work \f$ O( n ) \f$
+ and depth \f$ O( n / B + F + B / F ) \f$, the blocks, the groups and then
  their combination.
 
  The prefix sums \f$ y_i = x_0 \oplus \cdots \oplus x_i \f$ (or up to
@@ -232,10 +244,20 @@
    \tag{4}
  \f]
  then they publish \f$ P_c \f$ and scan the tile from the prefix before it,
- which is still in the cache: \f$ 2 n \f$ moves.
+ which is still in the cache: \f$ 2 n \f$ moves. The grouping of (4) depends
+ on the timing of the threads, which changes nothing when \f$ \oplus \f$ is
+ exactly associative (`exact_associative`: the integral, enumeration and
+ pointer types, or an operation that declares it), but changes the last bits
+ of a sum of doubles from run to run; for those operations the scan is
+ chained, as the StreamScan of Yan, Long and Zhang: a tile waits for the
+ prefix of the tile before it alone, \f$ P_c = P_{c - 1} \oplus a_c \f$,
+ and on one thread the scan goes by the same tiles, so that the prefixes are
+ those of the sequential scan by tiles on every executor and in every run,
+ at the price of one transfer of a line per tile.
 
  <em>Lemma 2 (the look-back ends).</em> The scan by decoupled look-back ends on
- any executor, and its prefixes are those of the scan from left to right.
+ any executor, and its prefixes are those of the scan from left to right
+ (those of the scan by tiles for the chained scan).
 
  In fact, a thread waits only for a tile before its own, and the tiles are
  claimed in increasing order: a tile before \f$ c \f$ is held by a thread that
@@ -693,7 +715,11 @@
  call, which might wait for it forever. Hence the \f$ p - 1 \f$ idle workers
  claim the \f$ p - 1 \f$ calls, one each, as soon as they wake (the run wakes
  the sleeping ones through the event count of the pool), and all the calls
- run together. On the other executors the same property rests on the
+ run together. The hypothesis fails for a run of \f$ p > 1 \f$ calls made
+ inside a call of the same pool (on a worker, or in a call of `bulk()`,
+ `invoke()` or `run()` that has not returned), which may wait forever for
+ the workers that the enclosing call holds, and the precondition of `run()`
+ refuses it. On the other executors the same property rests on the
  runtime: the team of a region of OpenMP has its \f$ p \f$ threads from the
  start; a thread of oneTBB inside `isolate()` takes only the tasks spawned
  within it, and the arena has \f$ p \f$ threads when the threads of oneTBB
@@ -738,7 +764,8 @@
  <tr><td><tt>MeshChannels</tt></td><td>\f$ k \f$ copies, one store of a
      tail</td><td>the \f$ p \f$ queues of the worker, a load of a tail and a
      store of a head each, \f$ k \f$ calls</td><td>yes, \f$ c \f$ per
-     pair</td><td>\f$ p^2 c \f$ places</td></tr>
+     pair</td><td>a pointer per pair, \f$ c \f$ places per pair that
+     communicated</td></tr>
  </table>
 
  The inboxes under a lock are the baseline that every executor can build with
@@ -748,7 +775,7 @@
  in the common case, one store of a count whatever \f$ k \f$ in the lane that
  the inbox keeps for the sending thread, at the price of a vector per batch;
  a lane and its first block are made at the first push of a thread into an
- inbox, so that \f$ \ell \f$ such pairs take \f$ 2^{11} p + \ell ( 384 + 16
+ inbox, so that \f$ \ell \f$ such pairs take \f$ 2^{11} p + \ell ( 512 + 16
  + 64 s ) \f$ bytes, \f$ s \f$ the size of a vector of messages, besides the
  batches and a backlog, and \f$ \ell = p^2 \f$ only when all send to all.
  The lanes of `LaneChannels` and the mesh of `MeshChannels` give each ordered
@@ -756,27 +783,31 @@
  line and a push needs no read-modify-write, the queues of the farms and of the
  all-to-all of FastFlow; a drain then scans the \f$ p \f$ queues of its worker,
  \f$ O( p ) \f$ loads even when they are empty, and the memory grows as \f$ p^2
- \f$, which on the threads of one machine (tens of workers) is cheap. The mesh
- is bounded: a push that finds its queue full pushes what fits and returns the
- number, and the mailbox keeps the rest in its outbox (see \ref
- theory_parallel_quiescence), so that a worker is never blocked by a receiver
- that does not drain. On the benchmark (`bench/runtime.cpp`, 4 and 8 workers on
- the pool, on OpenMP and on FastFlow, one per core, messages of 8 bytes) the
- mesh is the fastest family whenever the workers exchange batches: with batches
- of 64 messages it takes 1.4 to 2.5 times less per message than the inboxes
- under a lock (whichever lock), 3 to 4.5 times less than the stacks of batches
- and the lanes, and 1.9 to 2.7 times less than the mesh of the queues of
- FastFlow, which pass a pointer per message with a store of a flag each; with
- batches of 1 message it takes 2 to 5 times less than the inboxes under a lock,
- while the mesh of FastFlow is then within 0.7 to 1.8 times of it. A round trip
- of one message between two workers costs the mesh 1.1 to 1.7 times less than
- the inboxes under a lock, and the lanes pay there the wait of their consumer
- for a batch; the exploration of a tree spread over the workers, whose work per
- message dominates, is a tie among the families within the noise of the
- machine, the lanes and the stacks last. Hence `DefaultChannels` is the mesh on
- every executor, the inboxes under the lock of the executor stay the portable
- choice whose memory does not grow with \f$ p^2 \f$, and the lanes and the
- stacks of batches remain for the senders that cannot bound what they push.
+ \f$, which on the threads of one machine (tens of workers) is cheap; the mesh
+ makes the queue of a pair at the first push of its sender, so that the \f$ p^2
+ \f$ places cost a pointer each and only the pairs that communicate hold a
+ queue (1.2 MB at \f$ p = 384 \f$ instead of the 2.4 GB of all the queues of
+ 1024 messages of 16 bytes). The mesh is bounded: a push that finds its queue
+ full pushes what fits and returns the number, and the mailbox keeps the rest
+ in its outbox (see \ref theory_parallel_quiescence), so that a worker is never
+ blocked by a receiver that does not drain. On the benchmark
+ (`bench/runtime.cpp`, 4 and 8 workers on the pool, on OpenMP and on FastFlow,
+ one per core, messages of 8 bytes) the mesh is the fastest family whenever the
+ workers exchange batches: with batches of 64 messages it takes 1.4 to 2.5
+ times less per message than the inboxes under a lock (whichever lock), 3 to
+ 4.5 times less than the stacks of batches and the lanes, and 1.9 to 2.7 times
+ less than the mesh of the queues of FastFlow, which pass a pointer per message
+ with a store of a flag each; with batches of 1 message it takes 2 to 5 times
+ less than the inboxes under a lock, while the mesh of FastFlow is then within
+ 0.7 to 1.8 times of it. A round trip of one message between two workers costs
+ the mesh 1.1 to 1.7 times less than the inboxes under a lock, and the lanes
+ pay there the wait of their consumer for a batch; the exploration of a tree
+ spread over the workers, whose work per message dominates, is a tie among the
+ families within the noise of the machine, the lanes and the stacks last. Hence
+ `DefaultChannels` is the mesh on every executor, the inboxes under the lock of
+ the executor stay the portable choice whose memory does not grow with \f$ p^2
+ \f$, and the lanes and the stacks of batches remain for the senders that
+ cannot bound what they push.
 
  \section theory_parallel_farm The farm with feedback
 
@@ -1103,6 +1134,14 @@
       Report CMU-CS-90-190, Carnegie Mellon University, 1990
  \see D. Merrill, M. Garland, Single-pass parallel prefix scan with
       decoupled look-back, Technical Report NVR-2016-002, NVIDIA, 2016
+ \see S. Yan, G. Long, Y. Zhang, StreamScan: fast scan algorithms for GPUs
+      without global barrier synchronization, ACM SIGPLAN Symposium on
+      Principles and Practice of Parallel Programming (PPoPP), 229-238,
+      2013, doi:10.1145/2442516.2442539
+ \see C. D. Polychronopoulos, D. J. Kuck, Guided self-scheduling: a
+      practical scheduling scheme for parallel supercomputers, IEEE
+      Transactions on Computers C-36(12), 1425-1439, 1987,
+      doi:10.1109/TC.1987.5009495
  \see P. J. Varman, S. D. Scheufler, B. R. Iyer, G. R. Ricard, Merging
       multiple lists on hierarchical-memory multiprocessors, Journal of
       Parallel and Distributed Computing 12(2), 171-177, 1991,

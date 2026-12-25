@@ -1246,10 +1246,23 @@ class StealingFrontier
  /// under `IdlePolicy::SPIN`; exact when no worker runs
  [[nodiscard]] std::size_t parks( void ) const;
 
- /// the calls \f$ f( i ) \f$ of the \f$ p \f$ workers by `ex.run( p , f )`;
- /// the first exception of a call stops the others, through `stop()`, and
- /// is thrown again once all have returned
+ /// the frontier ready for a run: \f$ C \f$ back to \f$ p \f$, the stop
+ /// cleared and the bounds of `peekBound()` and `lastBound()` those of the
+ /// pairs held now, so that a frontier serves a run after another, e.g.,
+ /// an incremental search that seeds the next run with the pairs of
+ /// `leftovers()`; `run()` calls it first, and so must a program that
+ /// calls `pop()` from a run of its own (since 0.2.0)
+ /// \pre no worker runs
+ void reset( void );
+
+ /// the calls \f$ f( i ) \f$ of the \f$ p \f$ workers by `ex.run( p , f )`,
+ /// after `reset()`; the first exception of a call stops the others,
+ /// through `stop()`, and is thrown again once all have returned
  /// \pre the executor runs \f$ p \f$ workers at the same time
+ /// \pre a call returns, unless it throws, only after a `pop( i )` that
+ /// returned nothing: a call that leaves with pairs in its queue (e.g., at
+ /// a limit of nodes of its own) keeps \f$ C > 0 \f$, and the others wait
+ /// forever; to stop early, a call calls `stop()`
  template< class E , class F >
  void run( E & ex , F && f );
 

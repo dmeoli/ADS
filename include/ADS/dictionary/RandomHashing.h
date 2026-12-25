@@ -33,7 +33,8 @@
  *   seed \f$ s \f$ of the process and of the number \f$ c \f$ of the calls
  *   before it; and `processHashSeed()`, the default seed of the hash
  *   functions [see `FastHash`], one for all of them in a process, so that
- *   two hashes made by default are the same function. An adversary who does not know the seed of the process
+ *   two hashes made by default are the same function. An adversary who does
+ *   not know the seed of the process
  *   cannot foresee the hashes, the priorities or the levels of a
  *   structure, so cannot choose keys that collide or that make a path;
  *   a run is reproduced by giving the seed that it logged (the programs

@@ -232,6 +232,29 @@ template< Graph G , class Q >
 std::pair< std::vector< int > , std::vector< int > >
 distance( const G & g , int r , Q & S , VisitCounts * c = nullptr );
 
+/// the counts of a visit as a type: those of `VisitCounts`, or none by
+/// `NoCounts` [see `Graph.h`]
+template< class K >
+concept VisitCounters = std::copyable< K > && requires( K k )
+{
+ ++k.nodes;
+ ++k.edges;
+ };
+
+/// the distances of `distance()` above, the work added to \f$ k \f$, whose
+/// type is the policy of the counts: with `NoCounts` the visit counts
+/// nothing at no cost, which is what `distance()` does when given no counts
+/// \pre \f$ r \f$ is a node, \f$ S \f$ is empty
+/// \post as `distance()`
+template< Graph G , class Q , VisitCounters K >
+ requires requires( Q q , int v )
+{
+  q.enqueue( v );
+  { q.dequeue() } -> std::convertible_to< int >;
+  }
+std::pair< std::vector< int > , std::vector< int > >
+distance( const G & g , int r , Q & S , K & k );
+
 /// the path from \f$ r \f$ to \f$ s \f$ in the tree of the parents \f$ p \f$,
 /// empty if there is none (the procedure printPath of the book)
 ///

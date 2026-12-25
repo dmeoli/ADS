@@ -19,7 +19,6 @@ namespace ADS
 
 inline RIndex::RIndex( std::string_view s ) : f_n( s.size() )
 {
- ADS_PRE( std::uint64_t( s.size() ) < ( std::uint64_t( 1 ) << 32 ) );
 #if ADS_CONTRACTS >= 3
  f_text.assign( s );
 #endif
@@ -92,6 +91,13 @@ inline std::size_t RIndex::rank( std::uint32_t c , std::size_t i ) const
   return( 0 );
  const std::size_t j = f_start.nextGEQ( i ) - 1;  // the run of i - 1
  const auto [ k0 , k1 ] = f_head.rank( c , j , j + 1 );
+ return( rank( c , i , j , k0 , k1 ) );
+ }
+
+inline std::size_t RIndex::rank( std::uint32_t c , std::size_t i ,
+				 std::size_t j , std::size_t k0 ,
+				 std::size_t k1 ) const
+{
  std::size_t r = std::size_t( f_F.access( f_R[ c ] + k0 ) ) - f_C[ c ];
  if( k1 > k0 )
   r += i - std::size_t( f_start.access( j ) );
@@ -147,7 +153,7 @@ inline std::vector< std::size_t > RIndex::locate( std::string_view P ) const
   else if( k0 > 0 )  // the end of the last run of c
    v = get( f_end , f_w , f_head.select( c , k0 ) ) - 1;
   first = f_C[ c ] + rank( c , first );
-  last = f_C[ c ] + rank( c , last );
+  last = f_C[ c ] + rank( c , last , j , k0 , k1 );  // the run of the toehold
   if( first >= last )
    return( R );
   }

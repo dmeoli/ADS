@@ -639,6 +639,78 @@ ADS_TEST( "mpsc-inbox-blocks" )
   }
  }
 
+// MPSCInbox whose consumer raises the flags of the lanes only before it
+// sleeps: a consumer that alternates runs of take(), which raise none, with
+// waitTake(), while 4 producers send bursts with pauses, the last two
+// starting only once the consumer may sleep (their lanes born raised); every
+// message taken, those of each producer in order, and a consumer that takes
+// nothing for 5 s taken as stuck (and woken by a message of the test)
+ADS_TEST( "mpsc-inbox-arm" )
+{
+ MPSCInbox< int > I;
+ const int p = 4 , n = int( ADS::test::scaled( 20000 , 2000 ) );
+ std::atomic< bool > done{ false } , stuck{ false };
+ std::atomic< long > got{ 0 };
+ std::vector< std::thread > T;
+ for( int k = 0 ; k < p ; ++k )
+  T.emplace_back( [ & , k ] {
+   if( k >= 2 )  // a lane made while the consumer may sleep
+    std::this_thread::sleep_for( std::chrono::milliseconds( 20 * k ) );
+   std::mt19937 g( k );
+   for( int i = 0 ; i < n ; ++i ) {
+    I.push( k * n + i );
+    const unsigned c = g() % 128;
+    if( c == 0 )
+     std::this_thread::sleep_for( std::chrono::microseconds( 200 ) );
+    else if( c < 8 )
+     std::this_thread::yield();
+    }
+   } );
+ std::thread watch( [ & ] {
+  long seen = -1;
+  auto last = std::chrono::steady_clock::now();
+  while( ! done.load() ) {
+   std::this_thread::sleep_for( std::chrono::milliseconds( 5 ) );
+   const auto now = std::chrono::steady_clock::now();
+   if( got.load() != seen ) {
+    seen = got.load();
+    last = now;
+    }
+   else if( now - last > std::chrono::seconds( 5 ) ) {
+    stuck.store( true );
+    I.push( -1 );
+    return;
+    }
+   }
+  } );
+ std::vector< int > next( p , 0 );
+ bool ordered = true;
+ std::mt19937 g( 99 );
+ std::vector< int > B;
+ auto use = [ & ]( const std::vector< int > & v ) {
+  for( const int x : v ) {
+   if( x < 0 )
+    continue;
+   ordered = ordered && ( x % n == next[ x / n ]++ );
+   got.fetch_add( 1 );
+   }
+  };
+ while( ( got.load() < long( p ) * n ) && ! stuck.load() ) {
+  for( unsigned k = g() % 16 ; k > 0 ; --k ) {  // polls that raise nothing
+   B.clear();
+   I.takeInto( B );
+   use( B );
+   }
+  if( got.load() < long( p ) * n )
+   use( I.waitTake() );
+  }
+ done.store( true );
+ for( auto & t : T )
+  t.join();
+ watch.join();
+ CHECK( ordered && ! stuck.load() && I.empty() );
+ }
+
 // EventCount with one waiter and 8 notifiers at once, which yield between
 // the notifications so that the waiter sleeps often: a notifier late on
 // the copy of the epoch on which the waiter sleeps must not put back the

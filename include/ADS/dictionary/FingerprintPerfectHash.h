@@ -159,8 +159,8 @@ class FingerprintPerfectHash
  /// 10 & \quad \text{the count of the 1s before each block of 512 bits}
  /// \end{array}}
  /// \f]
- /// \pre the keys are distinct (an audit) and fewer than \f$ 2^{32} \f$,
- ///      \f$ \gamma \ge 1 \f$
+ /// \pre the keys are distinct (an audit), \f$ \gamma \ge 1 \f$
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more
  /// \post the keys are mapped onto \f$ \{ 0 , \ldots , n - 1 \} \f$ (an
  ///       audit)
  explicit FingerprintPerfectHash( const std::vector< T > & keys ,

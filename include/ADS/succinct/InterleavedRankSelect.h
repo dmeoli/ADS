@@ -108,7 +108,7 @@ class InterleavedRankSelect
  explicit InterleavedRankSelect( const BitVector & b );
 
  /// the directory of the \f$ n \f$ bits of the words \f$ w \f$, laid out
- /// with them
+ /// with them (the bits of w past n are ignored)
  /// \pre `w.size()` \f$ \ge \lceil n / 64 \rceil \f$
  InterleavedRankSelect( std::span< const Word > w , std::size_t n );
 

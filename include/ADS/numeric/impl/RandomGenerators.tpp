@@ -105,7 +105,9 @@ std::uint64_t uniformBelow( G && g , std::uint64_t s )
 inline AliasTable::AliasTable( const std::vector< double > & w )
     : f_T( w.size() )
 {
- ADS_PRE( ! w.empty() && ( w.size() <= std::size_t( UINT32_MAX ) ) );
+ ADS_PRE( ! w.empty() );
+ checkLimit( w.size() , std::uint64_t( UINT32_MAX ) ,
+	     "AliasTable: more than 2^32 - 1 weights" );
  const std::size_t n = w.size();
  double sum = 0;
  for( const double x : w ) {

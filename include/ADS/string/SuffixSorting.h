@@ -146,6 +146,13 @@
  * entries, as in `lcpArray()`; \f$ \Phi \f$ and \f$ \mathit{PLCP} \f$ share
  * one array of \f$ n \f$ integers.
  *
+ * `withSuffixArray()` hands the suffix array of a text of bytes, of 32 bits
+ * or of 64 by its length, to the code that uses it, so that every structure
+ * of ADS built on the suffix array of bytes (the indexes of the transform of
+ * Burrows and Wheeler, the parses of Lempel and Ziv, the suffix array and the
+ * suffix tree of the book) builds it by the algorithm above; the textbook
+ * `suffixArraySais()` of `SuffixArray.h` stays the one of the book.
+ *
  * The contracts [see `Contract.h`]: the symbols of an integer text are less
  * than \f$ K \f$ and \f$ n \f$ fits the integers; the arrays built are a
  * suffix array and its LCP array (audits, \f$ O( n ) \f$ and
@@ -206,6 +213,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -251,7 +259,8 @@ namespace ADS
 /// 13 & \quad \textbf{return}\ \mathit{SA}
 /// \end{array}}
 /// \f]
-/// \pre \f$ |T| < 2^{31} - 1 \f$ if `I` has 32 bits
+/// \throw std::length_error if \f$ |T| \ge 2^{31} - 1 \f$ and `I` has 32
+///        bits
 /// \post a suffix array of \f$ T \f$ (an audit)
 template< class I = std::uint32_t >
  requires( std::same_as< I , std::uint32_t > ||
@@ -271,14 +280,42 @@ template< class I = std::uint32_t >
 ///     \mathrm{suffixArray}( T ) \text{, on symbols in } [ 0 , K )
 /// \end{array}}
 /// \f]
-/// \pre every symbol of \f$ T \f$ is less than \f$ K \f$, and
-///      \f$ |T| < 2^{31} - 1 \f$ if `I` has 32 bits
+/// \pre every symbol of \f$ T \f$ is less than \f$ K \f$
+/// \throw std::length_error if \f$ |T| \ge 2^{31} - 1 \f$ and `I` has 32
+///        bits
 /// \post a suffix array of \f$ T \f$ (an audit)
 template< class I >
  requires( std::same_as< I , std::uint32_t > ||
 	   std::same_as< I , std::uint64_t > )
 [[nodiscard]] std::vector< I > suffixArray( const std::vector< I > & T ,
 					    std::size_t K );
+
+/// the length of the text from which `withSuffixArray()` builds the suffix
+/// array in entries of 64 bits, \f$ 2^{31} - 1 \f$, below which those of 32
+/// bits hold every place (since 0.2.0)
+inline constexpr std::size_t suffixArrayWideFrom =
+  ( std::size_t( 1 ) << 31 ) - 1;
+
+/// the result of \f$ f( \mathit{SA} ) \f$, \f$ \mathit{SA} \f$ the suffix
+/// array of the bytes of \f$ T \f$ by `suffixArray()` above, a
+/// `std::vector< std::uint32_t >` below `wideFrom` bytes and a
+/// `std::vector< std::uint64_t >` beyond: the one suffix array of the
+/// structures built on that of a text of bytes, at the narrowest entries
+/// that hold it (since 0.2.0)
+///
+/// \f[
+/// \class{pseudocode}{\begin{array}{r@{\quad}l}
+/// 1 & \textbf{function}\ \mathrm{withSuffixArray}( T , f ) \cr
+/// 2 & \quad \textbf{if}\ n < \mathit{wideFrom}\ \textbf{then return}
+///     \ f( \mathrm{suffixArray}_{32}( T ) ) \cr
+/// 3 & \quad \textbf{return}\ f( \mathrm{suffixArray}_{64}( T ) )
+/// \end{array}}
+/// \f]
+/// \pre `wideFrom` \f$ \le \f$ `suffixArrayWideFrom`; \f$ f \f$ takes both
+///      vectors, and gives the same type on both
+template< class F >
+decltype( auto ) withSuffixArray( std::string_view T , F && f ,
+				  std::size_t wideFrom = suffixArrayWideFrom );
 
 /// the permuted LCP array: \f$ \mathit{PLCP}[ i ] \f$ is the lcp of the
 /// suffix \f$ i \f$ and the one before it in \f$ \mathit{SA} \f$ (0 for the

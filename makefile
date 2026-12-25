@@ -166,6 +166,9 @@ CXX23 = $(shell $(CXX) -std=c++23 -x c++ -fsyntax-only /dev/null \
         2>/dev/null && echo -std=c++23)
 $(BUILD)/interop_examples$(ADSEXE): CXXFLAGS += $(CXX23)
 
+# fastmath with no sign of the zeros, which the keys must not need
+$(BUILD)/fastmath$(ADSEXE): CXXFLAGS += -fno-signed-zeros
+
 # the archives of cereal under the persistence, where they are found
 $(BUILD)/engineered_persistence$(ADSEXE): INC += $(ADSCEREALINC) \
 	$(if $(ADSCEREALINC),$(ADSSDSLINC))

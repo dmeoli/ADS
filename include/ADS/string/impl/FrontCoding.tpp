@@ -254,9 +254,15 @@ inline std::size_t FrontCodedDictionary::characters( void ) const
  return( f_chars.size() );
  }
 
-inline std::size_t FrontCodedDictionary::bytes( void ) const
+inline std::size_t FrontCodedDictionary::codeBytes( void ) const
 {
  return( f_bytes );
+ }
+
+inline std::size_t FrontCodedDictionary::bytes( void ) const
+{
+ return( f_chars.size() +
+	 ( f_l.size() + f_off.size() + f_a.size() ) * sizeof( std::size_t ) );
  }
 
 /*--------------------------------------------------------------------------*/

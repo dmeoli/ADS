@@ -53,11 +53,16 @@ void insertionSortSentinel( Store && A , C less )
  const std::size_t n = A.size();
  if( n < 2 )
   return;
- std::size_t m = 0;  // the sentinel
+ std::size_t m = 0;  // the sentinel, the first minimum
  for( std::size_t i = 1 ; i < n ; ++i )
   if( less( A[ i ] , A[ m ] ) )
    m = i;
- std::swap( A[ 0 ] , A[ m ] );
+ if( m > 0 ) {  // rotated to A[ 0 ], the items before it kept in order
+  T x = std::move( A[ m ] );
+  for( std::size_t j = m ; j > 0 ; --j )
+   A[ j ] = std::move( A[ j - 1 ] );
+  A[ 0 ] = std::move( x );
+  }
  for( std::size_t i = 2 ; i < n ; ++i ) {
   T x = std::move( A[ i ] );
   std::size_t j = i;

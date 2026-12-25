@@ -9,7 +9,7 @@ package("ads")
     add_versions("0.1.0", "3a95aa39198f4ef81d891cdee34e4310d6d9c0ea7e752e58a12a522c9ac43b87")
 
     add_deps("cmake")
-    add_deps("highway")
+    add_deps("highway", {configs = {contrib = true}})
 
     on_install(function (package)
         import("package.tools.cmake").install(package,

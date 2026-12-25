@@ -177,7 +177,7 @@ void MPSCInbox< T , B >::drain( Lane & l , std::size_t s , F && f )
  }
 
 template< class T , std::size_t B >
-template< class F >
+template< bool Arm , class F >
 void MPSCInbox< T , B >::takeAll( F && f )
 {
  bool waited = false;  // at most one wait for a batch per take
@@ -195,13 +195,49 @@ void MPSCInbox< T , B >::takeAll( F && f )
    }
   const std::size_t before = l->got;
   drain( *l , s , f );
-  if( ! l->idle.load( std::memory_order_seq_cst ) ) {
-   // found empty: the flag first, then a last look, so that a message
-   // sent meanwhile is either seen here or makes its producer notify
-   l->idle.store( true , std::memory_order_seq_cst );
-   drain( *l , l->sent.load( std::memory_order_seq_cst ) , f );
-   }
+  if constexpr( Arm )
+   if( ! l->idle.load( std::memory_order_seq_cst ) ) {
+    // found empty by a consumer about to sleep: the flag first, then a
+    // last look, so that a message sent meanwhile is either seen here or
+    // makes its producer notify
+    l->idle.store( true , std::memory_order_seq_cst );
+    drain( *l , l->sent.load( std::memory_order_seq_cst ) , f );
+    }
   l->streaming = l->got > before;
+  }
+ }
+
+template< class T , std::size_t B >
+std::vector< T > MPSCInbox< T , B >::waitTake( void )
+{
+ std::vector< T > v;
+ auto look = [ & ] {
+  takeInto( v );
+  return( ! v.empty() );
+  };
+ // the looks of EventCount::await(), the flags raised only by the last
+ // look before the sleep, after the announcement [see EventCount.h]
+ if( look() )
+  return( v );
+ const auto end =
+   std::chrono::steady_clock::now() + std::chrono::nanoseconds( kWaitSpin );
+ for( unsigned i = 1 ; ; ++i ) {  // the clock every 64 looks
+  detail::spinPause();
+  if( look() )
+   return( v );
+  if( ( ( i & 63 ) == 0 ) && ( std::chrono::steady_clock::now() >= end ) )
+   break;
+  }
+ for( ; ; ) {
+  const EventCount::Key k = f_wait.prepareWait();
+  takeAll< true >( [ & ]( T & x ) { v.push_back( std::move( x ) ); } );
+  if( ! v.empty() ) {
+   f_wait.cancelWait( k );
+   return( v );
+   }
+  f_wait.commitWait( k );
+  if( look() )
+   return( v );
   }
  }
 
@@ -259,7 +295,7 @@ template< class T , std::size_t B >
 std::size_t MPSCInbox< T , B >::takeInto( std::vector< T > & out )
 {
  const std::size_t before = out.size();
- takeAll( [ & ]( T & v ) { out.push_back( std::move( v ) ); } );
+ takeAll< false >( [ & ]( T & v ) { out.push_back( std::move( v ) ); } );
  return( out.size() - before );
  }
 

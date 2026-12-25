@@ -259,6 +259,7 @@ class OpenMPExecutor
    return;
    }
   detail::FirstError error;
+  detail::RunWitness witness( p );
   bool smaller = false;
   #pragma omp parallel num_threads( int( p ) )
   {
@@ -268,7 +269,8 @@ class OpenMPExecutor
     }
    else
     try {
-     f( std::size_t( omp_get_thread_num() ) );
+     if( witness.arrive() )
+      f( std::size_t( omp_get_thread_num() ) );
      }
     catch( ... ) {
      error.keep();
@@ -277,6 +279,7 @@ class OpenMPExecutor
   if( smaller )
    throw( std::runtime_error( "OpenMPExecutor::run: a team smaller than "
 			      "the workers" ) );
+  witness.check();
   error.rethrow();
   }
 

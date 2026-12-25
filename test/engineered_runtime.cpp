@@ -6,7 +6,9 @@
  * level 3 of the contracts: run() and the locks of every executor compiled
  * in (the workers meet at a barrier, so that a run whose calls did not all
  * run at the same time fails instead of hanging; a job nested in a worker;
- * no worker, one worker, an exception), the families of channels (one
+ * no worker, one worker, an exception; on oneTBB, more calls than its
+ * threads and two runs at once; the witness of the calls that do not
+ * begin, at the level 3), the families of channels (one
  * worker sending to itself, empty batches, a mesh of capacity 2 that takes
  * part of a batch, the order of the messages of each pair of workers, the
  * counts of random traffic), the farm with feedback (no task, a tree of
@@ -24,7 +26,10 @@
  * and kept by one that takes nothing, the merges after a stop) and the
  * shortest paths by many workers with merges on every family, against
  * Dijkstra's; the audit at a quiescent point by a Shadow and by a
- * predicate of the consumer, which catch a corrupted state.
+ * predicate of the consumer, which catch a corrupted state; several runs
+ * of one stealing frontier, the second resumed from the leftovers of the
+ * first. The tests of a run that would hang end the program after a
+ * watchdog (the label `hangs` of ctest).
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -53,12 +58,19 @@
 #include "ADS/parallel/TBBExecutor.h"
 #include "ADS/parallel/ThreadPool.h"
 
+#if defined( ADS_WITH_TBB )
+ #include <tbb/global_control.h>
+#endif
+
 #include <algorithm>
 #include <atomic>
 #include <barrier>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
+#include <future>
+#include <iostream>
 #include <mutex>
 #include <optional>
 #include <queue>
@@ -143,6 +155,20 @@ class Meet
  std::size_t f_p;
  std::atomic< std::size_t > f_in{ 0 };
  };
+
+/// f() on a thread of its own, the test failed if it has not returned
+/// within s seconds: the program then ends at once, since the threads that
+/// hang cannot be joined
+template< class F >
+void within( int s , F && f )
+{
+ auto r = std::async( std::launch::async , std::forward< F >( f ) );
+ if( r.wait_for( std::chrono::seconds( s ) ) != std::future_status::ready ) {
+  std::cout << "FAILED: no return within " << s << " s" << std::endl;
+  std::_Exit( 1 );
+  }
+ r.get();
+ }
 
 /// the mixing of 64 bits of SplitMix64
 std::uint64_t mix( std::uint64_t x )
@@ -247,6 +273,183 @@ ADS_TEST( "worker-run" )
    CHECK( done.load() == P - 1 );
    }
   } );
+ }
+
+// a run of more than one call nested in a call of the pool, which could wait
+// forever for the workers that the enclosing call holds, refused by its
+// precondition at every level of the contracts, 0 included: in a call of
+// bulk() on any thread, in a worker of a run, in invoke(); a nested run of
+// one call, and a run of another pool, allowed; the pool still runs
+// afterwards; under a watchdog, since the run refused would hang
+ADS_TEST( "worker-run-nested" )
+{
+ within( 60 , [] {
+  ThreadPool pool( 4 ) , other( 2 );
+  std::atomic< int > refused{ 0 } , allowed{ 0 } , other_ran{ 0 };
+  auto nested = [ & ] {
+   try {
+    pool.run( 2 , []( std::size_t ) { } );
+    }
+   catch( const contract_violation & ) {
+    refused.fetch_add( 1 );
+    }
+   pool.run( 1 , [ & ]( std::size_t ) { allowed.fetch_add( 1 ); } );
+   };
+  pool.bulk( 8 , [ & ]( std::size_t ) { nested(); } );
+  CHECK( ( refused.load() == 8 ) && ( allowed.load() == 8 ) );
+  Meet meet( 2 );
+  pool.run( 2 , [ & ]( std::size_t ) {
+   meet.wait();
+   nested();
+   } );
+  CHECK( ( refused.load() == 10 ) && ( allowed.load() == 10 ) );
+  pool.invoke( nested , nested );
+  CHECK( ( refused.load() == 12 ) && ( allowed.load() == 12 ) );
+  pool.bulk( 4 , [ & ]( std::size_t ) {
+   other.run( 2 , [ & ]( std::size_t ) { other_ran.fetch_add( 1 ); } );
+   } );
+  CHECK( other_ran.load() == 8 );
+  std::atomic< int > calls{ 0 };
+  pool.run( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+  CHECK( calls.load() == 4 );
+  } );
+ }
+
+// the calls of run() on oneTBB at the same time, under a watchdog: 2 h
+// calls meeting at a barrier on an arena of 2 h threads, h the hardware
+// threads, more than oneTBB has; two runs of h calls at once from two
+// threads, on an arena of h; with oneTBB limited to 1 thread, a run of 4
+// calls at a barrier, a farm of 3 workers, whose master waits for their
+// results, and a run nested in each call of a run
+ADS_TEST( "tbb-run-together" )
+{
+#if defined( ADS_WITH_TBB )
+ const std::size_t h =
+   std::max< std::size_t >( std::thread::hardware_concurrency() , 1 );
+ within( 10 , [ h ] {
+  TBBExecutor ex( 2 * h );
+  std::barrier sync( std::ptrdiff_t( 2 * h ) );
+  std::atomic< std::size_t > after{ 0 };
+  ex.run( 2 * h , [ & ]( std::size_t ) {
+   sync.arrive_and_wait();
+   after.fetch_add( 1 );
+   } );
+  CHECK( after.load() == 2 * h );
+  } );
+ within( 10 , [ h ] {
+  TBBExecutor ex( h );
+  std::barrier a{ std::ptrdiff_t( h ) } , b{ std::ptrdiff_t( h ) };
+  std::thread t( [ & ] {
+   ex.run( h , [ & ]( std::size_t ) { a.arrive_and_wait(); } );
+   } );
+  ex.run( h , [ & ]( std::size_t ) { b.arrive_and_wait(); } );
+  t.join();
+  } );
+ within( 10 , [] {
+  tbb::global_control one( tbb::global_control::max_allowed_parallelism ,
+			   1 );
+  TBBExecutor ex( 4 );
+  std::barrier sync( 4 );
+  std::atomic< int > met{ 0 };
+  ex.run( 4 , [ & ]( std::size_t ) {
+   sync.arrive_and_wait();
+   met.fetch_add( 1 );
+   } );
+  CHECK( met.load() == 4 );
+  long sum = 0;
+  feedbackFarm< long , long >(
+    ex , 3 ,
+    []( auto emit ) {
+     for( long k = 1 ; k <= 100 ; ++k )
+      emit( k );
+     } ,
+    [ & ]( long r , auto ) {
+     sum += r;
+     return( true );
+     } ,
+    []( long t ) { return( 2 * t ); } );
+  CHECK( sum == 10100 );
+  std::atomic< int > inner{ 0 };
+  ex.run( 2 , [ & ]( std::size_t ) {
+   std::barrier mine( 2 );
+   ex.run( 2 , [ & ]( std::size_t ) {
+    mine.arrive_and_wait();
+    inner.fetch_add( 1 );
+    } );
+   } );
+  CHECK( inner.load() == 4 );
+  } );
+#else
+ std::cout << "  (oneTBB not compiled in: nothing to check)" << std::endl;
+#endif
+ }
+
+namespace
+{
+
+/// an executor whose run() makes its calls on 2 threads, which claim them
+/// from a counter (as a loop of tasks may do), with the witness of the
+/// executors [see detail::RunWitness]
+struct TwoThreads
+{
+ template< class F >
+ void run( std::size_t p , F && f ) {
+  detail::RunWitness witness( p );
+  std::atomic< std::size_t > next{ 0 };
+  auto loop = [ & ] {
+   for( std::size_t i ; ( i = next.fetch_add( 1 ) ) < p ; )
+    if( witness.arrive() )
+     f( i );
+   };
+  std::thread t( loop );
+  loop();
+  t.join();
+  witness.check();
+  }
+ };
+
+}  // end( namespace )
+
+// the witness of run() at the level 3 of the contracts: 2 of 3 calls
+// begun, which do not make their bodies, and a call arrived later, which
+// does not either, the run failed; 3 of 3, which make them; a run of 4
+// calls on 2 threads that meet at a barrier, which throws instead of
+// hanging
+ADS_TEST( "run-witness" )
+{
+ if constexpr( test::kAllContracts ) {
+  within( 60 , [] {
+   detail::RunWitness w( 3 );
+   std::atomic< int > ran{ 0 };
+   std::thread t( [ & ] {
+    if( w.arrive() )
+     ran.fetch_add( 1 );
+    } );
+   if( w.arrive() )
+    ran.fetch_add( 1 );
+   t.join();
+   CHECK( ( ran.load() == 0 ) && w.failed() );
+   CHECK( ! w.arrive() );
+   CHECK_THROWS( w.check() , contract_violation );
+   detail::RunWitness all( 3 );
+   std::vector< std::thread > three;
+   for( int k = 0 ; k < 3 ; ++k )
+    three.emplace_back( [ & ] {
+     if( all.arrive() )
+      ran.fetch_add( 1 );
+     } );
+   for( std::thread & x : three )
+    x.join();
+   CHECK( ( ran.load() == 3 ) && ! all.failed() );
+   all.check();
+   TwoThreads ex;
+   std::barrier sync( 4 );
+   CHECK_THROWS( ex.run( 4 , [ & ]( std::size_t ) {
+		  sync.arrive_and_wait();
+		  } ) ,
+		 contract_violation );
+   } );
+  }
  }
 
 // the lock of each executor: increments of a shared counter by all the
@@ -357,8 +560,8 @@ ADS_TEST( "fastflow-bulk-sizes" )
  }
 
 // isRunCaller(): false outside a run; true in the calls that run on the
-// caller, i.e., f( 0 ) on Sequential, the pool and OpenMP, none on
-// FastFlow with more than one worker, at most one on oneTBB; true again in
+// caller, i.e., f( 0 ) on Sequential, the pool, OpenMP and oneTBB, none
+// on FastFlow with more than one worker; true again in
 // a run nested in a worker, and false once it has returned
 ADS_TEST( "run-caller" )
 {
@@ -388,12 +591,6 @@ ADS_TEST( "run-caller" )
 #if defined( ADS_WITH_FASTFLOW )
    if constexpr( std::is_same_v< E , FastFlowExecutor > ) {
     CHECK( n == ( p == 1 ? 1u : 0u ) );
-    continue;
-    }
-#endif
-#if defined( ADS_WITH_TBB )
-   if constexpr( std::is_same_v< E , TBBExecutor > ) {
-    CHECK( n <= 1 );
     continue;
     }
 #endif
@@ -616,6 +813,55 @@ ADS_TEST( "channels-inbox-lazy" )
   }
  }
 
+// the queues of MeshChannels made only by the first push of a pair: none
+// before any push, one per pair that pushed, an empty push making none,
+// nothing lost by a drain that meets the places still empty; on a ring of
+// p workers, each sending to the next one only, p queues in all, with all
+// the batches received
+ADS_TEST( "channels-mesh-lazy" )
+{
+ const std::vector< Msg > one( 1 );
+ const std::span< const Msg > m( one );
+ {
+  MeshChannels< Msg > c( 4 , 2 );
+  CHECK( c.queues() == 0 );
+  CHECK( c.drain( 2 , []( Msg && ) { } ) == 0 );
+  CHECK( c.tryPush( 0 , 2 , std::span< const Msg >() ) == 0 );
+  CHECK( c.queues() == 0 );
+  CHECK( c.tryPush( 0 , 2 , m ) == 1 );
+  CHECK( c.tryPush( 0 , 2 , m ) == 1 );  // the same pair, the same queue
+  CHECK( c.tryPush( 1 , 2 , m ) == 1 );
+  CHECK( c.tryPush( 0 , 2 , m ) == 0 );  // full, of capacity 2
+  CHECK( c.queues() == 2 );
+  CHECK( c.drain( 2 , []( Msg && ) { } ) == 3 );
+  CHECK( c.queues() == 2 );  // a queue lives as long as the channels
+  }
+ for( const std::size_t p : { 2 , 3 , 6 } ) {
+  MeshChannels< Msg > c( p );
+  const std::size_t N =
+    ADS::test::scaled( std::size_t( 2000 ) , std::size_t( 200 ) );
+  std::vector< std::uint64_t > got( p , 0 );
+  ThreadPool pool( p );
+  pool.run( p , [ & ]( std::size_t me ) {
+   const std::size_t to = ( me + 1 ) % p;
+   for( std::size_t k = 0 ; k < N ; ++k ) {
+    const Msg x{ std::uint32_t( me ) , std::uint32_t( to ) , k };
+    while( c.tryPush( me , to , std::span< const Msg >( &x , 1 ) ) == 0 )
+     c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } );
+    c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } );
+    }
+   const auto end =
+     std::chrono::steady_clock::now() + std::chrono::seconds( 20 );
+   while( ( got[ me ] < N ) && ( std::chrono::steady_clock::now() < end ) )
+    if( c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } ) == 0 )
+     std::this_thread::yield();
+   } );
+  for( std::size_t i = 0 ; i < p ; ++i )
+   CHECK( got[ i ] == N );
+  CHECK( c.queues() == p );
+  }
+ }
+
 // the 12 preconditions of the 4 families, and the capacity of the queues
 // of the mesh, a power of 2 of at least 2
 ADS_TEST( "channels-contracts" )
@@ -712,11 +958,6 @@ ADS_TEST( "farm-indices" )
 #else
   constexpr bool ff = false;
 #endif
-#if defined( ADS_WITH_TBB )
-  constexpr bool tbb = std::is_same_v< E , TBBExecutor >;
-#else
-  constexpr bool tbb = false;
-#endif
   const std::size_t P = ex.concurrency();
   for( std::size_t w : { std::size_t( 0 ) , ff ? P : P - 1 } ) {
    const std::size_t slots = std::max< std::size_t >( w , 1 );
@@ -773,7 +1014,7 @@ ADS_TEST( "farm-indices" )
     CHECK( all.count( master ) == 0 );
     if( ff )
      CHECK( ! masterCaller );
-    else if( ! tbb )
+    else
      CHECK( masterCaller && ( master == std::this_thread::get_id() ) );
     }
    }
@@ -1838,6 +2079,41 @@ ADS_TEST( "stealing-frontier-stop" )
      CHECK( c.pushed.load() == c.popped.load() + left );
      CHECK( F.leftovers( []( Frontier::Entry && ) { } ) == 0 );
      }
+  } );
+ }
+
+// two runs of a frontier, and more, on every executor, under a watchdog:
+// two searches to the end, each from its own root; a search stopped after
+// 50 nodes, then resumed from its leftovers seeded back, every node once
+// over the two runs
+ADS_TEST( "stealing-frontier-rerun" )
+{
+ onEach( []( auto & ex ) {
+  const std::size_t p = workersOf( ex );
+  within( 60 , [ & ] {
+   const std::uint32_t d = 12;
+   Frontier F( p , 3 );
+   for( std::uint64_t seed : { 1 , 2 } ) {
+    Counts c;
+    search( ex , F , d , seed , true , c );
+    CHECK( F.terminated() && ! F.stopped() );
+    CHECK( c.popped.load() == treeSize( d , seed ) );
+    CHECK( c.sum.load() == treeSum( d , seed ) );
+    }
+   Counts c1 , c2;
+   search( ex , F , d , 4 , true , c1 , 50 );
+   CHECK( F.stopped() );
+   std::vector< Frontier::Entry > left;
+   F.leftovers( [ & ]( Frontier::Entry && e ) {
+    left.push_back( std::move( e ) );
+    } );
+   for( Frontier::Entry & e : left )
+    F.seed( e.key , e.item );
+   search( ex , F , d , 4 , false , c2 );
+   CHECK( F.terminated() && ! F.stopped() );
+   CHECK( c1.popped.load() + c2.popped.load() == treeSize( d , 4 ) );
+   CHECK( c1.sum.load() + c2.sum.load() == treeSum( d , 4 ) );
+   } );
   } );
  }
 

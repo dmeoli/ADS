@@ -53,6 +53,8 @@
  * \see T. Granlund, P. L. Montgomery, Division by invariant integers using
  *      multiplication, Proc. ACM PLDI 1994, 61-72, 1994,
  *      doi:10.1145/178243.178249
+ * \see A. D. Robison, N-bit unsigned division via N-bit multiply-add, Proc.
+ *      17th IEEE Symposium on Computer Arithmetic, 131-139, 2005
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -114,7 +116,9 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// The division by \f$ f_s \f$ is a multiplication by a reciprocal (Granlund
-/// and Montgomery), exact on the states below \f$ 2^{32} \f$.
+/// and Montgomery), rounded up or, where that is not exact, rounded down
+/// with the numerator plus 1 (Robison), exact on the states below
+/// \f$ 2^{32} \f$ for every \f$ f_s \f$ [see `detail::ransSymbol()`].
 /// \post the output decompresses to the input (audit)
 [[nodiscard]] inline std::vector< std::uint8_t >
 ransCompress( std::span< const std::uint8_t > in );
@@ -165,7 +169,8 @@ ransDecompress( std::span< const std::uint8_t > in );
 /// 7 & \quad \textbf{return}\ g
 /// \end{array}}
 /// \f]
-/// \pre some frequency is positive, and at most \f$ 2^b \f$ are
+/// \pre \f$ 1 \le b \le 31 \f$, some frequency is positive, and at most
+///      \f$ 2^b \f$ are
 [[nodiscard]] inline std::array< std::uint32_t , 256 >
 scaleFrequencies( const std::array< std::uint64_t , 256 > & f , int b );
 

@@ -61,28 +61,39 @@ struct ThreadPool::BulkJob : Task
 {
  F * f;
  std::size_t n;
+ std::size_t p;  ///< the threads of the pool
  alignas( 64 ) std::atomic< std::size_t > next{ 0 };
  alignas( 64 ) std::atomic< std::size_t > out{ 0 };
  std::atomic< bool > failed{ false };
  std::exception_ptr error;
  std::mutex lock;
 
- /// claims calls until none is left
+ /// claims runs of calls until none is left: of
+ /// \f$ \max\{ 1 , \lfloor r / ( 2 p ) \rfloor \} \f$ calls when
+ /// \f$ r \f$ are left (the guided schedule)
  void work( void ) noexcept {
+  std::size_t i = next.load( std::memory_order_relaxed );
   for( ; ; ) {
-   const std::size_t i = next.fetch_add( 1 , std::memory_order_relaxed );
    if( i >= n )
     return;
-   try {
-    ( *f )( i );
-    }
-   catch( ... ) {
-    std::lock_guard< std::mutex > g( lock );
-    if( ! error )
-     error = std::current_exception();
-    failed.store( true , std::memory_order_relaxed );
-    next.store( n , std::memory_order_relaxed );
-    }
+   const std::size_t k = std::max< std::size_t >( 1 , ( n - i ) / ( 2 * p ) );
+   if( ! next.compare_exchange_weak( i , i + k , std::memory_order_relaxed ,
+				     std::memory_order_relaxed ) )
+    continue;
+   for( const std::size_t e = i + k ;
+	( i < e ) && ! failed.load( std::memory_order_relaxed ) ; ++i )
+    try {
+     ( *f )( i );
+     }
+    catch( ... ) {
+     std::lock_guard< std::mutex > g( lock );
+     if( ! error )
+      error = std::current_exception();
+     failed.store( true , std::memory_order_relaxed );
+     next.store( n , std::memory_order_relaxed );
+     break;
+     }
+   i = next.load( std::memory_order_relaxed );
    }
   }
 
@@ -319,6 +330,7 @@ void ThreadPool::bulk( std::size_t n , F && f )
  j.run = &Job::entry;
  j.f = &f;
  j.n = n;
+ j.p = p;
  const std::size_t h = std::min( p - 1 , n - 1 );
  j.out.store( h , std::memory_order_relaxed );
  for( std::size_t k = 0 ; k < h ; ++k )
@@ -404,12 +416,19 @@ void ThreadPool::run( std::size_t p , F && f )
    f( 0 );
   return;
   }
+ // checked at every level of the contracts, since the run would wait
+ // forever for the workers that the enclosing call holds
+ if( runNestedInACallOfThisPool() )
+  detail::violated( "precondition" , "! runNestedInACallOfThisPool()" ,
+		    __func__ , __FILE__ , __LINE__ );
  std::lock_guard< std::mutex > one( f_runOne );
  Enter e( *this );
  detail::FirstError error;
+ detail::RunWitness witness( p );
  auto call = [ & ]( std::size_t i ) noexcept {
   try {
-   f( i );
+   if( witness.arrive() )
+    f( i );
    }
   catch( ... ) {
    error.keep();
@@ -429,10 +448,18 @@ void ThreadPool::run( std::size_t p , F && f )
   }
  f_event.notify();
  call( 0 );
+ // the witness failed: the calls not claimed yet are not made
+ std::size_t n = p;
+ if( witness.failed() ) {
+  std::lock_guard< std::mutex > g( f_runLock );
+  f_runOpen.store( false , std::memory_order_relaxed );
+  n = f_runNext;
+  }
  unsigned k = 0;
- while( f_runDone.load( std::memory_order_acquire ) != p - 1 )
+ while( f_runDone.load( std::memory_order_acquire ) != n - 1 )
   if( ! help( e.slot() ) )
    detail::spinPause( k );
+ witness.check();
  error.rethrow();
  }
 

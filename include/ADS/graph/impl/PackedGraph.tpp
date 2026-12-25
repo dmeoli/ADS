@@ -20,7 +20,8 @@ namespace ADS
 template< class T >
 PackedGraph< T >::PackedGraph( int n , bool directed ) : B( n , directed )
 {
- ADS_PRE( std::int64_t( n ) < ( std::int64_t( 1 ) << 31 ) );
+ checkLimit( n , ( std::uint64_t( 1 ) << 31 ) - 1 ,
+	     "PackedGraph: 2^31 nodes or more" );
  }
 
 template< class T >
@@ -97,7 +98,8 @@ std::vector< int > PackedGraph< T >::adj( int u ) const
 
 template< class T >
 template< class F >
-void PackedGraph< T >::forEachAdj( int u , F && f ) const
+ADS_ALWAYS_INLINE void
+PackedGraph< T >::forEachAdj( int u , F && f ) const
 {
  B::check( u );
  f_arcs.forEach( key( u , 0 ) , key( u + 1 , 0 ) , [ & ]( std::uint64_t a ) {

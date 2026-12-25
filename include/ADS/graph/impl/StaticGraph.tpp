@@ -30,7 +30,8 @@ void StaticGraph< W , L , Policy >::build( int n , const Edges & E ,
 {
  ADS_PRE( n >= 0 );
  const std::size_t na = ( f_directed ? 1 : 2 ) * E.size();
- ADS_PRE( na < std::size_t( INT_MAX ) );
+ checkLimit( na , std::uint64_t( INT_MAX ) - 1 ,
+	     "StaticGraph: INT_MAX arcs or more" );
  // the arcs by head, then stably by tail: the rows come out sorted
  std::vector< int > cnt( std::size_t( n ) + 1 , 0 );
  for( const auto & e : E ) {
@@ -168,7 +169,8 @@ std::vector< int > StaticGraph< W , L , Policy >::adj( int u ) const
 
 template< class W , ArcLayout L , class Policy >
 template< class F >
-void StaticGraph< W , L , Policy >::forEachAdj( int u , F && f ) const
+ADS_ALWAYS_INLINE void
+StaticGraph< W , L , Policy >::forEachAdj( int u , F && f ) const
 {
  ADS_PRE( hasNode( u ) );
  // the row read once: f may write anywhere, and the compiler could not
@@ -189,7 +191,8 @@ void StaticGraph< W , L , Policy >::forEachAdj( int u , F && f ) const
 
 template< class W , ArcLayout L , class Policy >
 template< class F >
-void StaticGraph< W , L , Policy >::forEachEdge( int u , F && f ) const
+ADS_ALWAYS_INLINE void
+StaticGraph< W , L , Policy >::forEachEdge( int u , F && f ) const
  requires( weighted )
 {
  ADS_PRE( hasNode( u ) );

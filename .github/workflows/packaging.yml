@@ -112,7 +112,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pacman -Syu --noconfirm git cmake namcap pacman-contrib
+          pacman -Syu --noconfirm git cmake highway namcap pacman-contrib
           useradd -m builder
           mkdir -p /tmp/pkg /tmp/src
           # the checkout ran with no git in the container, hence it has no
@@ -174,6 +174,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: a project using the wrap, on the tarball of this commit
         run: |
+          # WrapDB has no Highway: the port takes that of the system
+          sudo apt-get update
+          sudo apt-get install -y libhwy-dev
           pip install meson ninja
           use="$RUNNER_TEMP/use"
           mkdir -p "$use/subprojects/packagecache"

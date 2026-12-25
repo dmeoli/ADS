@@ -653,9 +653,22 @@ std::size_t StealingFrontier< K , T , Less , Bd , BdLess >::parks( void ) const
  }
 
 template< class K , class T , class Less , class Bd , class BdLess >
+void StealingFrontier< K , T , Less , Bd , BdLess >::reset( void )
+{
+ f_active.store( std::int64_t( f_p ) , std::memory_order_relaxed );
+ f_stop.store( false , std::memory_order_relaxed );
+ for( std::size_t i = 0 ; i < f_p ; ++i ) {
+  publish( i );
+  if constexpr( std::is_trivially_copyable_v< Peek > )
+   f_w[ i ].hint.set.store( false , std::memory_order_relaxed );
+  }
+ }
+
+template< class K , class T , class Less , class Bd , class BdLess >
 template< class E , class F >
 void StealingFrontier< K , T , Less , Bd , BdLess >::run( E & ex , F && f )
 {
+ reset();
  ex.run( workers() , [ this , &f ]( std::size_t i ) {
   try {
    f( i );

@@ -530,12 +530,18 @@ std::size_t lcsBlocks( const PeqBlocks & Peq , std::string_view b ,
  return( r );
  }
 
+/// the largest bound k of the edit distances, so that k + 64 does not wrap:
+/// no distance of strings in memory exceeds it
+inline constexpr std::size_t editBoundMax =
+  std::numeric_limits< std::size_t >::max() - 64;
+
 /// the edit distance of a and b if at most k, k + 1 otherwise; with
 /// doubling, k doubled from max( 64 , n - m ) until the distance is found,
 /// or all the blocks computed once the band of k spans half the column
 inline std::size_t levenshteinUpTo( std::string_view a , std::string_view b ,
 				    std::size_t k , bool doubling )
 {
+ k = std::min( k , editBoundMax );
  stripAffixes( a , b );
  if( a.size() > b.size() )
   std::swap( a , b );  // a is the column
@@ -600,6 +606,7 @@ inline std::size_t levenshtein( std::string_view a , std::string_view b )
 inline std::size_t levenshtein( std::string_view a , std::string_view b ,
 				std::size_t k )
 {
+ k = std::min( k , detail::editBoundMax );
  const std::size_t r = detail::levenshteinUpTo( a , b , k , false );
  ADS_AUDIT( r == std::min( std::size_t( editDistance( std::string( a ) ,
 						      std::string( b ) ) ) ,
@@ -642,6 +649,7 @@ inline std::size_t lcsLength( std::string_view a , std::string_view b )
 inline std::vector< std::pair< std::size_t , std::size_t > >
 approximateMatches( std::string_view T , std::string_view P , std::size_t k )
 {
+ k = std::min( k , detail::editBoundMax );
  std::vector< std::pair< std::size_t , std::size_t > > R;
  const std::size_t m = P.size() , n = T.size();
  if( m == 0 ) {  // the empty substring at every end

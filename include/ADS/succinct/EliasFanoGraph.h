@@ -106,8 +106,9 @@ class EliasFanoGraph
  ///     n^2 ) , \text{Elias-Fano of } S \text{ in } [ 0 , |E| ] )
  /// \end{array}}
  /// \f]
- /// \pre each \f$ a[ u ] \f$ is strictly increasing in \f$ [ 0 , n ) \f$,
- ///      \f$ n^2 < 2^{64} \f$
+ /// \pre each \f$ a[ u ] \f$ is strictly increasing in \f$ [ 0 , n ) \f$
+ /// \throw std::length_error if \f$ n \ge 2^{32} \f$ (\f$ n^2 \f$ out of
+ ///        64 bits)
  explicit EliasFanoGraph(
    const std::vector< std::vector< std::size_t > > & a );
 

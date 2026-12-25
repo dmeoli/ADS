@@ -1128,6 +1128,25 @@ $t(
 n ) = O( 1 )$ and $g( n ) = \Theta( n )$, summed over the $k$ operations.
 $\square$
 
+A limit of a width is not a contract either (since 0.2.0). Several
+structures store their sizes in fewer bits than those of `std::size_t` (the
+positions of a text in 32 bits, the vertices of a graph in an `int`, the
+quotient and the fingerprint of a filter in the 64 bits of a hash), so that
+an input beyond that width would wrap without notice, and no caller can be
+asked to know each of these widths; the constructors thus check them at
+every level, as `std::vector::reserve` checks `max_size()`, and throw
+`std::length_error`, whose message names the structure and the limit. The
+helpers of `Contract.h` are `ADS_REQUIRE_LIMIT( c , what )`,
+`checkLimit( n , m , what )`, for a size $n$ at most $m$, and
+`narrow< U >( n , what )`, the conversion of $n$ to the narrower integer
+type `U` that throws instead of wrapping; each is a comparison done once
+per build, so that the bounds of
+[Lemma 1.10](01-introduction.md#lem-1-10) hold at the level 0 too. The
+tests meet the limits on a few items by lowering `detail::limitCap`, a cap
+of the sizes that `checkLimit()` and `narrow()` also apply. A condition on
+an argument of a single operation (an index, a probability, a number of
+bits asked for) stays a precondition.
+
 The level 3 is thus meant for the tests, which are all compiled at it (both
 the CMake files and the makefile define `ADS_CONTRACTS=3` for them, unless
 `ADS_TEST_CONTRACTS` (since 0.2.0) gives a lower level, at which the tests
@@ -1893,7 +1912,10 @@ subproject, ADS builds neither its tests nor its benchmarks. With Bazel,
 `bazel_dep(name = "ads", version = ...)` in `MODULE.bazel` and `deps =
 ["@ads"]` take it from the Bazel Central Registry, and with Meson `meson wrap
 install ads` and `dependency('ads')` from WrapDB; in both, the targets compile
-in C++20.
+in C++20. Every package depends on Highway with its contrib (cf. section
+1.10.4), the package of Highway of its channel, and Bazel on the module
+`highway` of the registry; WrapDB has no Highway, hence there `libhwy` and
+`libhwy-contrib` are those of the system, found by pkg-config.
 
 ### 1.10.4 The optional backends {#sec-1-10-4}
 
@@ -2212,7 +2234,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `dictionary/CuckooHashing.h` | base | `CuckooHashTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/DenseHashMap.h` | advanced | `DenseHashMap` | [7](07-dictionary.md#ch-7) |
 | `dictionary/DirectTable.h` | base | `DirectTable` | [7](07-dictionary.md#ch-7) |
-| `dictionary/FastHash.h` | advanced | `Product128`, `FastHash` | [7](07-dictionary.md#ch-7) |
+| `dictionary/FastHash.h` | advanced | `Product128`, `HashKey`, `FastHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/FingerprintPerfectHash.h` | advanced | `FingerprintPerfectHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/FlatHashTable.h` | advanced | `FlatHashTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/IndexedSkipList.h` | base | `IndexedSkipList` | [7](07-dictionary.md#ch-7) |
@@ -2316,7 +2338,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `graph/ArrayGraph.h` | base | `ArrayGraph` | [14](14-graph.md#ch-14) |
 | `graph/Assignment.h` | advanced | `Assignment` | [14](14-graph.md#ch-14) |
 | `graph/Biconnectivity.h` | advanced | `BiconnectedComponents`, `BlockCutTree` | [14](14-graph.md#ch-14) |
-| `graph/Graph.h` | base | `GraphNodes` | [14](14-graph.md#ch-14) |
+| `graph/Graph.h` | base | `GraphNodes`, `NoCount`, `NoCounts` | [14](14-graph.md#ch-14) |
 | `graph/GraphBuilder.h` | advanced | `GraphBuilder` | [14](14-graph.md#ch-14) |
 | `graph/GridGraph.h` | advanced | `GridGraph` | [14](14-graph.md#ch-14) |
 | `graph/IncidenceGraph.h` | base | `IncidenceGraph` | [14](14-graph.md#ch-14) |
@@ -2381,7 +2403,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `compression/BurrowsWheeler.h` | base | `BWT` | [21](21-compression.md#ch-21) |
 | `compression/CanonicalHuffman.h` | base | `CanonicalHuffman` | [21](21-compression.md#ch-21) |
 | `compression/DirectAccessCodes.h` | advanced | `DirectAccessCodes` | [21](21-compression.md#ch-21) |
-| `compression/FMIndex.h` | base | `FMIndex` | [21](21-compression.md#ch-21) |
+| `compression/FMIndex.h` | base | `BasicFMIndex`, `FMIndex`, `WideFMIndex` | [21](21-compression.md#ch-21) |
 | `compression/FSST.h` | advanced | `FSSTTable`, `FSSTColumn` | [21](21-compression.md#ch-21) |
 | `compression/HuffmanFMIndex.h` | advanced | `HuffmanFMIndex` | [21](21-compression.md#ch-21) |
 | `compression/IntegerCodes.h` | base | `PForDeltaBlock` | [21](21-compression.md#ch-21) |
@@ -2447,7 +2469,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `interop/parallel/SenderExecutor.h` | interop | `SenderExecutor` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/StdParExecutor.h` | interop | `StdParExecutor` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/TaskflowExecutor.h` | interop | `TaskflowExecutor` | [25](25-parallel.md#ch-25) |
-| `parallel/Executor.h` | core | `Sequential` | [25](25-parallel.md#ch-25) |
+| `parallel/Executor.h` | core | `exact_associative`, `Sequential` | [25](25-parallel.md#ch-25) |
 | `parallel/FastFlowExecutor.h` | advanced | `FastFlowLock`, `FastFlowExecutor` | [25](25-parallel.md#ch-25) |
 | `parallel/Mailbox.h` | advanced | `Mailbox`, `NoCoalescing`, `CoalesceBy` | [25](25-parallel.md#ch-25) |
 | `parallel/OpenMPExecutor.h` | advanced | `OpenMPLock`, `OpenMPExecutor` | [25](25-parallel.md#ch-25) |
@@ -2599,7 +2621,15 @@ references to the observers, which are called directly in the order of the
 arguments. `Dynamic<>` holds the observers attached at run time by `attach()`,
 each kept as a pointer together with the pointers to the functions that
 restore its type, while `Both< Static< O... > , Dynamic<> >` combines the two
-and calls the static ones first. Before a mutator builds the event, or reads
+and calls the static ones first. The number that `attach()` gives a dynamic
+observer is given again, after its `detach()` (or its `Keep::Detach`), to the
+next observer attached, and the subject tells the observers attached in the
+order of their attachment, through a list of their numbers (since 0.2.0;
+before, a detached observer left an empty slot that every later event
+visited). Hence, the slots are at most the observers attached at once, and an
+event costs the observers attached when it is told, however many came and
+went before (one per query or per node of a search, say). Before a mutator
+builds the event, or reads
 the old state that only the event needs, it tests `listened< E >`, a constant
 of the subject, and then `wants< E >()`, i.e., whether someone wants $E$ now
 and no mute is open, and it sends the event by `tell( e )` (since 0.2.0). The
@@ -2920,12 +2950,49 @@ made, and an erasure before it. If an `on()` throws, `tell( e , undo )` sends
 `inverse( e )` to the observers already informed, in the reverse order, then
 calls the undo of the structure and lets the exception go on. This is the
 strong guarantee of [Abrahams 2000](Z-bibliography.md#ref-abrahams2000),
-provided that the undo does not throw. `prepare()` gives the same guarantee
+provided that the undo does not throw; an observer whose `on()` of the
+inverse throws is marked as missed, and it gets `Rebuilt` once the structure
+is undone. `prepare()` gives the same guarantee
 with no undo, since it refuses (by `Refused`) before anything changes, as the
 indices of Boost.MultiIndex do. A batch sends its events only at its close;
 hence, a batch left by an exception is discarded. The structure then goes back
 to its checkpoint if it has `checkpoint()` and `rollback()` (also called by
-`Batch::rollback()`), and otherwise the observers get `Rebuilt`. Furthermore,
+`Batch::rollback()`), and otherwise the observers get `Rebuilt`. An event told
+by `tell( e )`, with no undo, and the net events of a batch at its close have
+no such guarantee, since the change is made; there, an observer that throws
+does not keep the others from hearing (since 0.2.0; before, the observers
+after it were told nothing, and nobody knew). The subject tells the next
+observers all the same, then sends `Rebuilt` to each observer that threw, if
+the structure has it, and lets the first exception go on; an observer that
+does not hear `Rebuilt`, or that throws at it too, is marked as missed
+(`missed( id )` of the subject for a dynamic observer, `missedStatic( i )`
+for the static one $i$), is not audited, and is up to its client, which can
+compare the versions (cf. (iii) below) and clear the mark by `clearMissed()`.
+Hence, the guarantees of a batch do not depend on the order in which the
+observers were attached. The destructors of `Batch`, `Quiet` and `Channel`
+throw nothing (since 0.2.0), so that a batch and a mute that unwind together
+do not end the program by `std::terminate`; an exception of an observer at
+the close goes on from `close()` (or `end()` of a mute), which a client calls
+when it wants to see it, and it is dropped by the destructor, after the
+observers have been told as above. A change made by an observer from its
+`on()`, i.e., inside a delivery, is not told at once (since 0.2.0; before, it
+reached the observers not yet told before the event that caused it, and an
+`attach()` after it could move the slots under the delivery): while a
+delivery runs the subject collects the events as in a batch, and right after
+it sends them, coalesced, to every observer, so that each observer hears a
+change after the event that caused it, and the changes made while these are
+sent follow in the same way. A batch that an observer opens and closes, or
+rolls back, is part of this collection, and a change with its undo made
+there has the guarantees of a batch, not the strong one. Hence, the order of
+a queued design is kept, while an event told outside any delivery takes the
+synchronous path above, with no queue (one counter more, i.e., one
+instruction per event more or less, depending on the code that the compiler
+makes). We remark that the events of `now()` are told at once also inside a
+delivery, as they are inside a batch; an observer that leaves inside such a
+nested delivery
+keeps its slot until the outermost delivery ends, so that no observer of the
+outer one is skipped or told twice, and `attach()`, `detach()` and
+`inhibitAt()` are refused until then. Furthermore,
 `UndoLog< L >` records the events, which carry the old states, and brings any
 structure with `apply()` back to one of its checkpoints by the inverses in the
 reverse order, in one batch (a hole in the log at an event with no inverse,
@@ -3004,7 +3071,8 @@ If the scope of the channel exits by an exception, each batch is abandoned
 as a batch is: the structure goes back to its checkpoint if it can, and its
 observers get `Rebuilt` otherwise (within one group). If an observer throws
 while a batch sends its events, the batches not yet closed are abandoned in
-the same way, the group hooks begun are ended, and the exception goes on;
+the same way, the group hooks begun are ended, and the exception goes on
+from `close()` of the channel (its destructor drops it, as that of a batch);
 hence, the strong guarantee holds for the structures that can go back to a
 checkpoint, as it does for a single batch. The test
 `engineered_modification.mod-channel` checks each of these cases, and the

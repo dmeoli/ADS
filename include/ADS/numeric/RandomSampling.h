@@ -115,8 +115,10 @@
 #include "ADS/sort/InsertionSort.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <iterator>
 #include <numeric>

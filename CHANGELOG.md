@@ -19,7 +19,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   allocation and counts them, and `sweep()`, which runs an operation for
   every k), with the program `engineered_exceptions` that runs it on the
   containers below
-
+- the limits of the widths, checked at every level of the contracts and not
+  only below `NDEBUG`: `ADS_REQUIRE_LIMIT( c , what )`,
+  `checkLimit( n , m , what )` and `narrow< U >( n , what )` of `Contract.h`
+  throw `std::length_error` when a size exceeds the bits in which a structure
+  stores it, and `detail::limitCap` lowers every such limit for the tests;
+  `orderedBits( x )` of `RadixSort.h`, a key whose order is that of `<`
+  (the key of `radixKey()`, one more for a negative number, so that -0 has
+  the key of +0), made on the bits, so that `-ffast-math` keeps it. Section
+  1.7.1 of the manual describes them, the programs `widths` and `fastmath`
+  of the tests check them
+- the witness of the calls of `run()` on every executor, at the level 3 of
+  the contracts: each call waits before its body until all have begun, and
+  after `ADS_RUN_WITNESS_MS` milliseconds (10000 by default) the run makes
+  no more bodies and throws `contract_violation` instead of waiting forever
+  for calls that cannot begin (e.g., on a pool whose workers are not idle);
+  below the level 3 it costs nothing. Section 25.5 of the manual says so,
+  the test `engineered_runtime.run-witness` checks it
 - the seeds of the randomized structures, in `RandomHashing.h`:
   `processSeed()`, the seed of the process, read from the variable `ADS_SEED`
   of the environment or drawn at random at its first use,
@@ -658,6 +674,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reoptimization stops paying next to the outcomes of its policy, and the
   pairs of `reopt` in its summary; the programs in appendix B of the
   manual, and their use in sections 1.13 and 14.13.4
+- the counts of `distance()`, `shortestPaths()` and `prim()` as a policy:
+  an overload of each takes the counts by reference, of a type with the
+  fields of `VisitCounts` or of `FrontierCounts` (the concepts
+  `VisitCounters` and `FrontierCounters`), and adds the work of the run to
+  them, kept in a local during the run; `NoCounts` of `Graph.h`, whose
+  fields are the empty `NoCount`, counts nothing at no cost, and is what
+  the three use when given no counts, so that a run without counts
+  carries none by construction; `forEachAdj()` and `forEachEdge()` of the
+  eight graphs are always inlined, so that the visitor of a visit is not
+  a call per arc. Sections 14.5.2 and 14.8.1 of the manual describe it,
+  the test `engineered_graph.counts-policy` checks it
+- `FlowNetwork::clearFlow()`, the zero flow on every edge with no vector
+  to give, and the counters of the network: the net flow into the sink
+  and the residual capacity out of the source of the last `maxFlow()`,
+  updated in O(1) by each path pushed, each change of a capacity, each
+  edge added and each run of the push-relabel, so that `maxFlow()` and the
+  check of the excesses of the push-relabel read neither the star of the
+  sink nor that of the source; the push-relabel keeps its work arrays in
+  the network from a call to the next, and its warm visit of the side of
+  the source marks the nodes by the number of the visit, so that a warm
+  call that finds the flow maximum costs that side instead of the nodes;
+  the levels and the cursors of `DINIC` are reset only on the nodes of the
+  last visit of the levels, so that a warm call costs the side of the
+  source too.
+  Section 14.10.3 of the manual describes it, the test
+  `engineered_dynamic.max-flow-counters` checks it
 - `ADS::LEMON` and `$(ADSLEMONINC)` also build against LEMON 1.3, whose
   maps call members of `std::allocator` that C++20 removed: where the
   check of the configuration does not compile, CMake, the makefile and an
@@ -861,6 +903,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_parallel.parallel-suffix-array`, and the suffix array in
   section 25.9 of the manual (Algorithm 25.26, Lemma 25.21) and in section
   15.5.2
+- `withSuffixArray( T , f )` and `suffixArrayWideFrom` in
+  `SuffixSorting.h`, the one provider of the suffix arrays of bytes: `f`
+  receives the suffix array of `T` on entries of 32 bits below the bound
+  and of 64 bits from it, and the test
+  `engineered_strings.suffix-sorting`
+- `BasicFMIndex< Count >`, the FM-index on counts of 32 or 64 bits, with
+  the aliases `FMIndex` (32 bits, as before) and `WideFMIndex` (64 bits,
+  for texts of any length), and the test `pearls_compression.wide-fm-index`
 - `ParallelPrimitives.h`, the primitives on sequences of ParlayLib that the
   patterns of `Executor.h` and the parallel sorts did not give, each with
   the same result on every executor: `tabulate()`, the packs `pack()`,
@@ -1161,6 +1211,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   thread and an inbox that communicated, $p^2$ of them when all the
   workers send to all, in section 25.13 of the manual, in section 24.4 for
   one inbox, in the theory page and in the comment of `Channels.h`
+- `exact_associative< Op , T >` and `exact_associative_v` of `Executor.h`,
+  whether an operation is exactly associative on its values: the flag
+  `Op::exact_associative` when declared, otherwise true for the integral,
+  enumeration and pointer types; `scanOf()` declares exact the monoids whose
+  values are exact or that are selective. `MeshChannels::queues()`, the
+  queues made so far, and `kReduceFan`, the groups of the tree of the
+  reductions. Sections 25.6 and 25.13 of the manual describe them
 - the benchmark `mpsc producers` of `bench-concurrent`, with
   `ADS_BENCH_PRODUCERS=k`: k threads send into one `MPSCInbox`,
   `MPSCQueue`, `boost::lockfree::queue` and `moodycamel::ConcurrentQueue`
@@ -1176,12 +1233,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does not throw when the vector has room for it and the moves and the order
   of the items do not throw
 
+- `missed( id )` and `missedStatic( i )` of the subjects, whether an
+  observer threw while the others were told and was not told `Rebuilt`
+  since (the structure has no `Rebuilt`, or the observer does not hear it),
+  with `clearMissed()`, and `slotCapacity()`, the slots of the dynamic
+  observers; section 1.13 of the manual describes them, the tests
+  `engineered_modification.mod-faults` and `mod-slot-reuse` check them
+
 ### Changed
 
 - the move constructor of `List< T >` is `noexcept` only if the default
   constructor of `T` is, since it builds a sentinel; a `T` whose default
   constructor throws no longer ends the program in a move
-
+- the limits of the representations (the texts of at most 2^32 - 2 bytes of
+  the FM-indexes, of the LZ parsers and of the suffix sorts, the keys of at
+  most 2^32 of the perfect hash functions and of the filters, the vertices
+  and the arcs of the graphs in an `int`, the bits of a quotient and of a
+  fingerprint in 64, among others) throw `std::length_error` at every level
+  instead of being preconditions; `MementoFilter` on storage of 32 or 64
+  bits takes by default a fingerprint of at most 64 - l bits, l those of
+  the quotient; `orderKey()` gives the first item of a pair the key of
+  `orderedBits()`, so that -0 and +0 are equal there as by `<`
 - `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
   `HashKey( s )` instead of the public constants, an integer as $g( x \oplus
   a , b )$, so that the families of keys that collide whatever the seed
@@ -1209,6 +1281,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that the filters and the perfect hash functions stored before answer as
   they did; section 23.7 of the manual says so, the test
   `engineered_persistence.persistence-hashes-version1` checks it
+- `FrontCodedDictionary::bytes()` gives the bytes that the dictionary
+  holds, the characters and the shared prefixes, the places of the rests and
+  those of the anchors in a `std::size_t` each, instead of the bytes of the
+  coding as a stream, which understated the memory of a dictionary of short
+  strings by 16 bytes a string; the new `codeBytes()` gives the old value,
+  and `bench/stringdicts.cpp` reports `bytes()`. Section 15.6 of the manual
+  says so, the test `pearls_hashing.front-coding-iterator` checks it
+- `sampleBySkips()` and the other samplings that draw reals in (0, 1) take
+  them as the midpoint of one of at most 2^52 equal cells, from the top 52
+  bits of a generator of 64 bits (unchanged on the generators of at most 52
+  bits), so that the samples of a seeded generator of 64 bits differ from
+  before; `twoOpt()` on floating-point weights takes a move only if it lowers
+  the cost by more than 4 epsilon times the sum of its four weights, and its
+  trace holds the cost of each circuit visited, computed again. The
+  introduction of chapter 17 and section 20.9 of the manual say so
 - `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
   `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
   list of the book, in O(n^2); the new `dijkstraList()` keeps the list.
@@ -1229,9 +1316,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   release 1.4.0, builds it with ADS and installs it beside ADS, so that the
   prefetch of the structures, the vector kernels and the product of two
   words run on it; `OFF` still leaves it out. The target of Bazel depends on
-  the module `highway`, and the recipes of the package managers on the
-  package of Highway of their channel. Sections 1.10.4 and 5.9 of the manual
-  say so
+  the module `highway`, the recipes of the package managers on the package
+  of Highway of their channel, with its contrib (the feature `contrib` of
+  vcpkg and of xmake, the output `contrib` of Nix), and the port of WrapDB,
+  which has no Highway, on that of the system. Sections 1.10.3, 1.10.4 and
+  5.9 of the manual say so
 - the product of two words of 64 bits of `Wide.h` is `hwy::Mul128()` of
   Highway with `ADS_WITH_HIGHWAY`, one instruction of the processor, instead
   of `multiply()` of Boost.Multiprecision with `ADS_WITH_BOOST`, about 5
@@ -1632,6 +1721,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   few observers allocates nothing at its close; the default map of
   `CoalesceBy` of `Mailbox` is a `FlatHashTable`; sections 14.14.2 and 25.15
   of the manual say so
+- `MaxFlowObserver` solves from scratch by `PUSH_RELABEL` by default, the
+  way given by the new last argument of its constructor (`cold`), the
+  repairs staying by `how`; with more events than its policy repairs it
+  keeps its network, sets the capacities of the events by the numbers of
+  their arcs, sets the flow to zero and solves on it, instead of building
+  a network and the table of its arcs again from the graph, which it does
+  only at the first query and after `Rebuilt`. Section 14.13.2 of the
+  manual says so, the test `engineered_dynamic.reopt-max-flow-cold`
+  checks it
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS
@@ -1786,11 +1884,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `radixSort()` and `radixSortBy()` take the buffer of trivial items from
   the block that `ScratchRoom` keeps between the calls, so that a sort
   does not pay the faults of fresh pages
-- `bwt()`, `HuffmanFMIndex`, `RIndex` and `MoveRIndex` build the suffix
-  array of the text by the `suffixArray()` of `SuffixSorting.h`, on
-  entries of 32 bits below 2^31 - 1 bytes, with the row of the
-  sentinel by the arithmetic of the indices instead of an insertion at the
-  front; `FMIndex` keeps the suffix array of `SuffixArray.h`
+- `bwt()`, `HuffmanFMIndex`, `RIndex`, `MoveRIndex` and `FMIndex` build
+  the suffix array of the text by the `suffixArray()` of
+  `SuffixSorting.h`, on entries of 32 bits below 2^31 - 1 bytes, with the
+  row of the sentinel by the arithmetic of the indices instead of an
+  insertion at the front; the construction of `FMIndex` runs 2.4 times
+  fewer instructions, with 11 bytes of heap per symbol at the peak instead
+  of 55
+- `lz77ParseLinear()`, `lzBicriteriaParse()`, `SuffixArray` and the
+  `SuffixTree` of `Build::suffixArray` take the suffix array of
+  `withSuffixArray()` or of the engineered `suffixArray()`, and the LCP
+  array of the bytes from `lcpArrayPhi()`, instead of `suffixArraySais()`,
+  which stays as the algorithm of the book: 2.4 times fewer instructions
+  for the parse of LZ77, 1.5 times for `SuffixArray`, 1.2 times for the
+  suffix tree and 1.1 times for the bicriteria parse, and 3.4 and 1.4
+  times fewer bytes at the peak of the two parses; the arrays are the same
+- `RIndex` and `MoveRIndex` take texts of any length, whose places they
+  already kept in widths fitted to the text: the precondition of fewer
+  than 2^32 bytes is gone
+- `RRRBitVector::operator[]` decodes the offset of the block once, down to
+  the place of the bit, instead of computing two ranks: 1.7 times fewer
+  instructions and 1.3 times fewer mispredicted branches per access
+- `RIndex::locate()` takes the rank of the step of the toehold from the run
+  that the search of the step already found, instead of a second
+  predecessor search: 1.15 times fewer instructions per occurrence
 - `intersect()` searches the items of the shorter list in the longer one
   when the longer has more than 4 times the items of the shorter, instead
   of 32, where the search beats the merge with Highway and without
@@ -1813,17 +1930,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   after a sequential step of more than 2 ms waited for their wake-up and
   ran on cores that the governor of the frequency had slowed down
 - the loops and the reductions of `Executor.h` cut their indices into at
-  most 64 blocks (`kBlocks`, 256 before), or into at most the blocks of the
-  new last parameter of `blocksOf()`, `parallelForBlocks()`,
+  most 4096 blocks (`kBlocks`, 256 before), or into at most the blocks of
+  the new last parameter of `blocksOf()`, `parallelForBlocks()`,
   `parallelFor()` and `parallelReduce()`, and the partial results of
-  `parallelReduce()` take a line of the cache each: a sum of 10^6 integers
-  of 64 bits claims 64 blocks of 125 KB instead of 256 of 31 KB, and its
-  threads no longer write to the same lines
+  `parallelReduce()` take a line of the cache each, so that its threads no
+  longer write to the same lines; a loop of at least 4096 grains gives work
+  to up to 4096 threads, instead of 256, and the claims stay few, since the
+  pool claims runs of blocks
+- the jobs of `ThreadPool::bulk()` claim runs of max(1, floor(r / (2 p)))
+  consecutive calls when r are left, by one compare-and-swap each (the
+  guided self-scheduling of Polychronopoulos and Kuck), instead of one call
+  per fetch-and-add: a job of n calls makes O(p log(n / p)) claims, and the
+  bound of Lemma 25.4 still holds. The test
+  `engineered_parallel.parallel-blocks-runs` checks the bound on the claims
+- `parallelReduce()` combines its partial results by a tree of two levels
+  that depends only on their number B: the groups of 64 consecutive blocks
+  (`kReduceFan`) folded from their first, in parallel, and then the groups
+  folded from `id`, so that its depth is O(n / B + 64 + B / 64) instead of
+  O(n / B + B); for B <= 64 it is the fold of before. The result is the same
+  on every executor, as before, but on floating point numbers it may differ
+  in the last bits from that of 0.1.0, whose blocks and grouping were
+  others. Section 25.6 of the manual describes the tree, and the test
+  `engineered_parallel.parallel-blocks-runs` checks the grouping on every
+  executor
+- `MeshChannels`, the default channels of every executor, makes the queue of
+  a pair of workers at the first push of its sender, instead of the p^2
+  queues at construction: the channels of p workers take a pointer per pair
+  and a queue per pair that communicated, 1.2 MB at p = 384 where the p^2
+  queues of 1024 messages of 16 bytes took about 2.4 GB, and a drain skips
+  the pairs with no queue. Section 25.13 of the manual says so, the test
+  `engineered_runtime.channels-mesh-lazy` checks it
 - `MPSCInbox` takes its cells from blocks of 64 of each producing thread,
   which the consumers give back once they took all their messages, instead
   of allocating a cell per message for the consumer to free, and a push
   wakes the consumer only when it finds the inbox empty; `takeInto()`
   appends the messages taken to a vector that keeps its room
+- `MPSCInbox` raises the flag of a lane, by which a producer knows that the
+  consumer may sleep, only in the last take of `waitTake()` before the
+  sleep, after the consumer announced itself, instead of at each take that
+  found the lane empty, and the flag lies on a line of its own, apart from
+  the blocks given back: a consumer that keeps up with `take()` no longer
+  makes the next push of each producer pay a second sequentially consistent
+  store and the fence of `notify()`. Section 24.4 of the manual says so,
+  with the proof of the wake-ups, and the test
+  `engineered_queues.mpsc-inbox-arm` checks that no wake-up is lost
 - `ConcurrentCuckooTable` keeps 4 bits of overflow per bucket, one of which
   is set when a key goes into its other bucket, and a lookup reads the
   other bucket only when the bit of its key is set; a lookup of an absent
@@ -1863,6 +2013,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parameters, defaults and behaviours added or changed after the release
   0.1.0, where it introduces them
 
+- the destructors of `Batch`, `Quiet` and `Channel` throw nothing: an
+  exception of an observer at the close goes on from `close()` (`end()` of
+  a mute), and the destructor drops it after the observers have been told,
+  so that a batch and a mute that unwind together no longer call
+  `std::terminate`; the number of a detached dynamic observer is given to
+  the next one attached. Section 1.13 of the manual says so
+- a change that an observer makes from its `on()`, inside a delivery, is
+  collected as in a batch and sent, coalesced, right after the delivery,
+  instead of at once: every observer hears it after the event that caused
+  it, the order of a queued design, while an event told outside any
+  delivery takes the synchronous path as before; the events of `now()` are
+  still told at once. Section 1.13 of the manual states the rule, the test
+  `engineered_modification.mod-reentrant` checks it
 ### Deprecated
 
 - the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of
@@ -1915,7 +2078,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no longer reads it after freeing it, nor do the postconditions of
   `FlatHashTable::remove()`; `Limbs::assign()` keeps the digits when the
   allocation throws. The tests of `engineered_exceptions` check each of them
-
+- keys and orders that disagreed with `<`: the PGM indexes on floating keys
+  and the parallel sort put -0 after +0; `Trie` and `RadixTree` ordered the
+  bytes above 127 first, as signed `char`s; `TwoLevelDictionary` lost the
+  strings after a repeated anchor; `insertionSortSentinel()` was not stable;
+  `ConcurrentFlatTable` and `SingleWriterFlatTable` stored -0 apart from
+  the zero key; `learnedSort()` claimed the result of `sort()` bit for bit,
+  which holds up to the order of -0 and +0
+- shifts and widths: `MementoFilter` on storage of 64 bits shifted by a
+  negative count; the counts of `CountingQuotientFilter` wrapped at 2^64;
+  `freivalds()` and `halfSatisfiable()` took the lowest bit of the
+  generator, constant for some of them, and the majority of the latter
+  could overflow; the stamps of the observer of the spanning forest
+  wrapped; `ConsensusRecSplit` with an overhead too large for its K stored
+  fragments of more than 63 bits; `scaleFrequencies()` took any number of
+  bits, and the files of `MinimalPerfectHash` and `GrafiteFilter` widths
+  that their shifts cannot take
 - `Treap` and `TreapList` insert, remove, split, join, check and free their
   nodes with no recursion on the depth, by a path on a small vector and by
   rotations, so that a path of $10^6$ nodes (which a seed known to an
@@ -1923,6 +2101,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ods_trees.treap-path-attack` and `ods_trees.treap-list-path` check it
 - `HandleHash` of `Modification.h` builds its hash once instead of at each
   call
+- `ransCompress()` computes the quotient of a state by a frequency exactly:
+  the reciprocal of 32 bits gave one more for 383 frequencies in [2964,
+  4095] near the top of the states divided, and the encoder then wrote a
+  state in the slot of the previous symbol, which the decoder returned in
+  silence (1946 wrong bytes of 10^6 on a source of two bytes, the first at
+  0.999); those frequencies take the reciprocal rounded down with the
+  numerator plus 1 (Robison 2005), exact on every state, at one addition a
+  symbol. Encodings written by 0.1.0 with those frequencies (a
+  byte of probability above 0.72) may be wrong and decode to other bytes;
+  the others are the same bytes, the format being unchanged, and decode as
+  before. Section 21.5 of the manual gives the bound and its proof, the tests
+  `engineered_succinct.coder-reciprocals` (every frequency of rANS and of
+  tANS against the division) and `engineered_succinct.entropy-coders-sweep`
+  (rANS, tANS, Huffman and the arithmetic code on sources of 2 to 5 symbols
+  at p from 0.5 to 0.9999) check it
+- `RadixHeap::top()`, `topKey()` and `pop()` after `extractBelow()` return
+  the least key: the bucket of the last top was kept across the extraction,
+  which may move the base of the buckets and refill that bucket, so that
+  `top()` could return a key that is not the least and `topKey()` one
+  already extracted (and `DialQueue`, whose overflow is a `RadixHeap`, an
+  item out of order near the largest key); the bound of the bucket is tested
+  before it is read. Section 9.9 of the manual says so, the test
+  `heaps.radix-heap-extract-top` checks it
+- a `FrontCodedDictionary::const_iterator` built at a rank decodes its
+  string from the anchor at or before it, as `access()` does, instead of its
+  rest alone (`"\0\0c"` for `"abc"` in a bucket of 16), and two iterators
+  are equal only on the same dictionary. Section 15.6 of the manual says so,
+  the test `pearls_hashing.front-coding-iterator` checks it
+- wrong results and hangs on valid input: the suffix array of SA-IS on
+  places of 64 bits beyond 2^32 symbols, whose radix sort of the tied groups
+  kept the places in 32 bits (it now keeps there the index in the group when
+  they do not fit; `detail::saisPackedPlacesUpTo` lowers the bound for the
+  test `engineered_strings.suffix-sorting-wide-places`);
+  `PartitionedEliasFano` of a sequence ending at 2^64 - 1, which wrote past
+  its codes (the range of a block computed as its last value, the universe
+  2^64 given and returned as 0); `InterleavedRankSelect( w , n )`, which
+  counted the 1s of w past n in the line of n; `twoOpt()` on floating-point
+  weights, which could move forever among circuits of equal cost;
+  `uniformOpen()`, which gave 1.0 on a generator of 64 bits, and
+  `sampleBySkips()` the place N with it; `levenshtein( a , b , k )` and
+  `approximateMatches()` with k near `SIZE_MAX`, where k + 1 and k + 64
+  wrapped. Chapters 15, 17, 20 and 22 of the manual say so, and the tests
+  `engineered_succinct.partitioned-elias-fano`,
+  `engineered_succinct.interleaved-rank-select`,
+  `ch19.sec19.4.local-search-doubles`, `pearls_io.ch3.samplers-uniform` and
+  `engineered_strings.edit-distance` check them
 - the visits of `bench/graphs.cpp` start at the least node of the largest
   component, instead of the tail of the first edge, which on the geometric
   graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches
@@ -1932,6 +2156,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   case are named `geometric` instead of `road`, so that a geometric graph is
   never reported as a road network. Appendix B of the manual says so, and
   `results/README.md` marks the cells of that run to be measured again
+- `parallelInclusiveScan()` and `parallelExclusiveScan()` with an operation
+  that is not exactly associative (`exact_associative`, e.g., the sum of
+  doubles) are chained: a tile waits for the prefix of the tile before it
+  alone, and on one thread the scan goes by the same tiles, so that the
+  prefixes are the same on every executor and in every run; before, the
+  grouping of the look-back depended on the timing of the threads, and two
+  scans of the same doubles could differ in the last bits. The scans of the
+  integers keep the look-back. Section 25.6 of the manual says so, the test
+  `engineered_parallel.parallel-scan-doubles` checks 100 scans against
+  `Sequential` bit for bit
+- `ThreadPool::run( p , f )` with p > 1 called inside a call of the same
+  pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
+  returned), which could wait forever for the workers held by the enclosing
+  call, violates the precondition `! runNestedInACallOfThisPool()` and
+  throws `contract_violation` before it takes the mutex of the runs, at
+  every level of the contracts, `NDEBUG` included, and so does a run of
+  `FastFlowExecutor` nested in a call of one of its runs; a run of one call
+  and a run on another pool stay allowed. Section 25.5 of the manual says
+  so, the test `engineered_runtime.worker-run-nested` checks it under a
+  watchdog at every level
+- `TBBExecutor::run( p , f )` makes `f( 0 )` on the caller and each other
+  call on a thread of the executor, made the first time that too few are
+  idle and kept, instead of a `parallel_for` of oneTBB, which does not run
+  its tasks at the same time: `p` calls that met at a barrier, or
+  `feedbackFarm()`, whose master spins until its workers return results,
+  waited forever when oneTBB had fewer threads free than calls (more calls
+  than the hardware threads less one, another arena or a `global_control`
+  holding them, two runs at once). Two runs at once, or one nested in a call
+  of another, take distinct threads; the jobs of the calls still run in the
+  arena of the executor. Section 25.5 of the manual says so, the test
+  `engineered_runtime.tbb-run-together` checks 2 h calls at a barrier (h the
+  hardware threads), two runs of h at once, and a run and a farm with oneTBB
+  limited to one thread, each under a watchdog
+- `StealingFrontier::run()` calls the new `reset()` first, which sets the
+  counter of the termination back to the workers, clears the stop and
+  publishes again the bounds of the pairs held: a second run of a frontier,
+  e.g., an incremental search seeded again from `leftovers()`, began with
+  the counter at 0 and waited forever, and after a `stop()` it returned at
+  once. The precondition that a worker returns only after a `pop()` that
+  returned nothing is stated. Section 24.11 of the manual says so, the test
+  `engineered_runtime.stealing-frontier-rerun` checks two searches to the
+  end and a stopped one resumed from its leftovers, on every executor
 - CMake builds the benchmarks `succinct` and `compression`, with their
   competitors under the prefix `ADS_BENCH_OPT` and the bit vectors of pasta
   from `ADS_PASTA`, as the makefile does with `OPT` and `PASTA`
@@ -2125,6 +2391,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them all at once and its excesses overflowed a `long long` on networks
   whose maximum flow fits one (e.g., two edges of `LLONG_MAX` out of the
   source into a node)
+- the push-relabel of `FlowNetwork::maxFlow()` discharges each node from
+  its current arc, which stays at the arc that empties the excess and goes
+  back to the first at a relabeling (the arcs before it then give the new
+  label) and at each global labeling, so that the bound
+  O(n^2 sqrt(m)) of Cheriyan and Maheshwari stated in `PushRelabel.h`
+  holds: before, a node activated again at the same label scanned its
+  saturated arcs again from the first. Section 14.10.2 of the manual and
+  its glossary (current arc) say so
 - `maxDensitySegment()` multiplies the sums of the segments by their
   lengths, in the turns of its hull and in the comparison of the averages,
   on the integers of 64 bits for an integer `T` of at most 32 and on those
@@ -2192,6 +2466,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   relinked the nodes of the other heap, and the destructors freed one of
   them twice
 
+- an observer that throws at an event with no undo, or at the close of a
+  batch, no longer keeps the observers after it from hearing: they are told
+  all the same, the one that threw gets `Rebuilt` (or is marked as missed),
+  and the first exception goes on; an observer whose inverse throws, after
+  a failed `tell( e , undo )`, gets `Rebuilt` once the structure is undone,
+  instead of staying half updated with nobody told. The test of the case
+  attaches the thrower first
+- an event of a structure with dynamic observers costs the observers
+  attached, instead of every observer ever attached: the detached ones left
+  empty slots that each event visited, and the array of the slots grew
+  without bound; after 1000 observers attached and detached, an event of
+  `ObservableArray` with one observer costs 106 instructions instead of
+  15102 (102 with none detached before)
+- a delivery inside a delivery (a change made by an observer, or `now()`)
+  no longer clears the mark of the subject that a delivery is running, so
+  that `attach()` stays refused until the outermost delivery ends: with
+  the mark cleared, an `attach()` from an observer moved the slots under the
+  outer delivery, which wrote into the freed memory (with the contracts off
+  it did so with no nested change); the slots are now read again after each
+  call of an observer, and an observer that leaves inside a nested delivery
+  keeps its slot until the outermost one ends, instead of compacting the
+  list of the observers under it, which skipped the observer after it or
+  told it twice. Before, the observer after one that changed the structure
+  heard the change before the event that caused it
 ## [0.1.0] - 2026-11-18
 
 ### Added

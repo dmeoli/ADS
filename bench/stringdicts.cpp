@@ -267,12 +267,7 @@ int main( int argc , char ** argv )
       const auto [ a , b ] = d.prefixRange( p );
       return( b - a );
       } ,
-     []( const FC & d ) {
-      // its memory: the characters, a length and a place per string and a
-      // place per anchor (bytes() is the size of the coding alone)
-      return( d.characters() + d.size() * 2 * sizeof( std::size_t ) +
-	       d.anchors() * sizeof( std::size_t ) );
-      } );
+     []( const FC & d ) { return( d.bytes() ); } );
 
    using PT = ADS::PatriciaTrie;
    run(

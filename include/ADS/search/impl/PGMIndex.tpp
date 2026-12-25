@@ -257,13 +257,17 @@ inline std::size_t pgmLastMile( const T * a , std::size_t n , std::size_t p ,
  }
 
 /// the key k in an order of integers of 64 bits: the signed by flipping
-/// the top bit, the floating by their bits
+/// the top bit, the floating by their bits in the order of `<`, -0 as +0,
+/// so that the keys equal by `<` have one abscissa (the key of
+/// `orderedBits()` of RadixSort.h, which this set of headers does not see)
 template< class K >
 inline std::uint64_t pgmOrd( const K & k )
 {
  if constexpr( std::is_floating_point_v< K > ) {
-  const std::uint64_t b = std::bit_cast< std::uint64_t >( double( k ) );
-  return( b >> 63 ? ~b : b | ( std::uint64_t( 1 ) << 63 ) );
+  constexpr std::uint64_t sign = std::uint64_t( 1 ) << 63;
+  const std::uint64_t b = std::bit_cast< std::uint64_t >( double( k ) ) ,
+    m = std::uint64_t( std::int64_t( b ) >> 63 );  // all 1 if negative
+  return( ( b ^ ( m | sign ) ) - m );  // -b if negative: -0 as +0
   }
  else if constexpr( std::is_signed_v< K > )
   return( std::uint64_t( std::int64_t( k ) ) ^ ( std::uint64_t( 1 ) << 63 ) );
@@ -306,7 +310,8 @@ auto ADS_PGM::approximate( const std::vector< std::uint64_t > & x ,
 ADS_PGM_T
 ADS_PGM::PGMIndex( const std::vector< K > & A ) : f_A( A.begin() , A.end() )
 {
- ADS_PRE( std::uint64_t( f_A.size() ) < ( std::uint64_t( 1 ) << 32 ) );
+ checkLimit( f_A.size() , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "PGMIndex: 2^32 keys or more" );
  ADS_AUDIT( std::is_sorted( f_A.begin() , f_A.end() ) );
  if( f_A.empty() )
   return;

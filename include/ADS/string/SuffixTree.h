@@ -36,13 +36,13 @@
  *   rescan that compares only the first symbol of each edge, whose total is
  *   \f$ O( n ) \f$ since the depth of the tree drops by at most 2 per link.
  *   It takes \f$ O( n \log \sigma ) \f$ time;
- * - `Build::suffixArray` builds the suffix array by SA-IS and the LCP array
- *   by Kasai et al., then inserts the leaves in the order of
- *   \f$ \mathit{SA} \f$, each one climbing from the previous leaf, along
- *   the rightmost path, to the deepest node of string depth at most
- *   \f$ \mathit{LCP}[ r - 1 ] \f$, and splitting the edge below it when its
- *   depth is larger; each edge climbed is left to the left for good, hence
- *   \f$ O( n ) \f$ steps.
+ * - `Build::suffixArray` builds the suffix array by the engineered SA-IS
+ *   of `SuffixSorting.h` and the LCP array by Kasai et al., then inserts the
+ *   leaves in the order of \f$ \mathit{SA} \f$, each one climbing from the
+ *   previous leaf, along the rightmost path, to the deepest node of string
+ *   depth at most \f$ \mathit{LCP}[ r - 1 ] \f$, and splitting the edge below
+ *   it when its depth is larger; each edge climbed is left to the left for
+ *   good, hence \f$ O( n ) \f$ steps.
  *
  * Weiner gave the first linear construction (1973), inserting the suffixes
  * from the shortest one; Ukkonen's algorithm is the online form of
@@ -204,7 +204,7 @@ class SuffixTree
  ///     \ \mathrm{leaf}( h , i ) \cr
  /// 9 & \textbf{procedure}\ \mathrm{fromSuffixArray}( T ) \cr
  /// 10 & \quad ( \mathit{SA} , \mathit{LCP} ) \gets \text{the arrays of }
- ///     \mathrm{suffixArraySais}() \text{ and } \mathrm{lcpArray}() \cr
+ ///     \mathrm{suffixArray}() \text{ and } \mathrm{lcpArray}() \cr
  /// 11 & \quad x \gets \mathrm{leaf}( \mathit{root} , n )\quad
  ///     \triangleright\ \text{the terminator, the smallest suffix} \cr
  /// 12 & \quad \textbf{for}\ r \gets 0\ \textbf{to}\ n - 1\ \textbf{do} \cr

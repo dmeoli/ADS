@@ -286,16 +286,21 @@ holds the files of the port with the layout of that repository: the wrap
 `subprojects/ads.wrap` (the tarball, its sha256, the overlay and the
 dependency `ads` it provides), the overlay
 `subprojects/packagefiles/ads/meson.build` (the dependency `ads` with the
-headers and the threads, the installation of the headers and of `ads.pc`,
-and `packaging/test/main.cpp` as its test) and the entry of `releases.json`,
-whose versions are `X.Y.Z-N`, N the revision of the port. In a clone of a
-fork of WrapDB,
+headers, the threads and Highway, the installation of the headers and of
+`ads.pc`, and `packaging/test/main.cpp` as its test), the entry of
+`releases.json`, whose versions are `X.Y.Z-N`, N the revision of the port,
+and that of `ci_config.json`. WrapDB has no Highway, hence the port takes
+`libhwy` and `libhwy-contrib` of the system by pkg-config, and the entry of
+`ci_config.json` names the packages of Highway that its CI installs (none
+on Windows with MSVC, where it does not build). In a clone of a fork of
+WrapDB,
 
     cp <ADS>/packaging/wrapdb/subprojects/ads.wrap subprojects/
     cp -R <ADS>/packaging/wrapdb/subprojects/packagefiles/ads \
           subprojects/packagefiles/
     # the entry "ads" of <ADS>/packaging/wrapdb/releases.json goes into
-    # releases.json, in the order of the names
+    # releases.json, in the order of the names, and the entry "ads" of
+    # <ADS>/packaging/wrapdb/ci_config.json into ci_config.json
     ./tools/format.py
     git add -A && git commit -m "ads: add X.Y.Z"
     ./tools/sanity_checks.py

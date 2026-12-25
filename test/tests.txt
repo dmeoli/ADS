@@ -345,6 +345,7 @@ ch19  sec19.2.ap-subset-sum sezione 19.2.3, apSubsetSum()
 ch19  sec19.3.bb-tsp     sezione 19.3.1, Figure 19.5 e 19.6
 ch19  sec19.4.greedy-tsp sezione 19.4.1, greedyTsp()
 ch19  sec19.4.local-search sezione 19.4.2, Figura 19.8
+ch19  sec19.4.local-search-doubles sezione 19.4.2, 2-opt su pesi reali
 ch19  sec19.4.bisection  sezione 19.4.1, min-max-greedy
 ch19  sec19.5.fifteen    sezione 19.5, Figura 19.9
 ch19  ex19.1             Esercizio 19.1, partizione
@@ -576,6 +577,7 @@ sketches  parallel-sketch        costruzione parallela per unione
 # the engineered algorithms on strings, beyond the book
 engineered_strings  string-search   filtro SIMD, q-grammi e Two-Way
 engineered_strings  suffix-sorting  SA-IS ingegnerizzato e LCP con Phi
+engineered_strings  suffix-sorting-wide-places  SA-IS, posti a 64 bit nei gruppi legati
 engineered_strings  lce             estensioni comuni: confronto diretto e RMQ a blocchi
 engineered_strings  edit-distance   distanza, LCS e ricerca bit-parallele
 engineered_strings  classic-matching  Boyer-Moore, Horspool, Shift-Or, Z
@@ -619,6 +621,7 @@ engineered_queues  mpsc-queue              coda di molti produttori a corsie
 engineered_queues  event-count             attese con sonno, mai sveglie perse
 engineered_queues  event-count-notifiers   notifiche concorrenti, mai perse
 engineered_queues  mpsc-inbox-blocks       casella a blocchi, sveglie mai perse
+engineered_queues  mpsc-inbox-arm          segnali alzati solo prima di dormire
 engineered_queues  work-stealing-deque     deque di Chase e Lev, furti
 engineered_queues  mpmc-queue              coda limitata, molti a molti
 engineered_queues  multi-queue             MultiQueue, esatta con una coda
@@ -673,6 +676,7 @@ heaps  large-heap-audits     audit degli heap grandi sui soli estremi
 heaps  dial-queue            coda di Dial su una finestra circolare
 heaps  radix-heap            heap radix monotono a cifre di B bit
 heaps  radix-heap-floor      push dopo extractBelow: non sotto le chiavi estratte
+heaps  radix-heap-extract-top  la cima dopo extractBelow, a caso con top e pop
 heaps  heap-priority-queue-pool  heap del libro con gli elementi in un pool
 heaps  linked-heap-pool      heap con puntatori, nodi in un pool
 heaps  pairing-heap          pairing heap a due passate e ausiliario
@@ -704,6 +708,24 @@ ordered  bool-set-words       vettore booleano a parole di 64 bit
 ordered  roaring-bitmap       bitmap compresse Roaring
 ordered  roaring-bitmap-events eventi della bitmap Roaring agli osservatori
 ordered  adaptive-radix-tree  albero radice adattivo su stringhe
+ordered  order-oracle-strings  ordine dei dizionari di stringhe, byte alti
+ordered  order-oracle-numbers  ordine degli indici PGM e del learned sort, ±0
+ordered  order-key-zeros      chiavi d'ordine delle code su coppie con ±0
+ordered  insertion-sentinel-stable  sentinella per rotazione, stabile
+ordered  flat-tables-zeros    tabelle piatte dei thread, -0 e +0 una chiave
+
+# the keys of the floating point numbers with -fno-signed-zeros
+fastmath ordered-bits-zeros   -0 e +0 una chiave, calcolata sui bit
+fastmath pgm-zeros            indice PGM su molti zeri, cercando -0
+fastmath sort-zeros           sort() su zeri dei due segni
+
+# the widths of the representations, beyond the book
+widths   narrow               narrow() e checkLimit() ai bordi dei tipi
+widths   limits-every-build   limiti delle larghezze in ogni build, al tetto
+widths   memento-wide-storage filtro Memento su 32 e 64 bit, posti in 64 bit
+widths   cqf-count-saturates  conteggi saturati del filtro a quozienti
+widths   consensus-epsilon-limit  frammenti di ConsensusRecSplit in 63 bit
+widths   monte-carlo-bits     bit equi dei Monte Carlo, overflow evitato
 
 # the standard interface of the containers, beyond the book
 interop  sequences            iteratori delle sequenze, std e Boost
@@ -813,6 +835,7 @@ pearls_compression  mtf-rle                  move-to-front, RLE e RLE0
 pearls_compression  bzip                     BWT + MTF + RLE0 + Huffman
 pearls_compression  fm-index-notes           FM-index, figura 14.7
 pearls_compression  fm-index                 count, locate, extract, ricerca
+pearls_compression  wide-fm-index            FM-index a 64 bit contro 32
 
 pearls_hashing  universal-classes   sezione 8.3, Teoremi 8.4-8.5, universali
 pearls_hashing  universal-chaining  sezione 8.3, Teoremi 8.2-8.3, liste
@@ -830,6 +853,7 @@ pearls_hashing  bloom-intersection  sezione 8.7.4, intersezione
 pearls_hashing  prefix-search       sezione 9.1, Figura 9.1, per prefisso
 pearls_hashing  binned-search       sezione 9.2, Figura 9.3, interpolazione
 pearls_hashing  front-coding        sezione 9.1.2, Figura 9.2, front coding
+pearls_hashing  front-coding-iterator  iteratori a ogni rango e byte del front coding
 pearls_hashing  lpfc                sezione 9.3, Teorema 9.5, LPFC
 pearls_hashing  patricia            sezione 9.5, Figure 9.7-9.8, blind search
 pearls_hashing  two-level           sezione 9.6, dizionario a due livelli
@@ -1816,6 +1840,8 @@ engineered_succinct  lz77-linear      LZ77 senza finestra in tempo lineare
 engineered_succinct  lz-bicriteria    LZ77 bicriterio, tempo con limite di spazio
 engineered_succinct  stream-vbyte     Stream VByte, controllo a parte
 engineered_succinct  tans-coder       tANS di ordine 0, quattro stati
+engineered_succinct  coder-reciprocals  reciproci di rANS e tANS contro le divisioni
+engineered_succinct  entropy-coders-sweep  codificatori entropici su sorgenti sbilanciate
 engineered_succinct  la-vector        LA-vector, rank e select con le rette appresi
 engineered_succinct  fastlanes        FastLanes, FOR, DELTA e RLE sul layout trasposto
 engineered_succinct  alp              ALP e ALP-RD, double e float bit per bit
@@ -1852,6 +1878,7 @@ engineered_graph  euler-trails        cammini e cicli euleriani, orientati e no
 engineered_graph  blossom-matching    abbinamento massimo, fiori di Edmonds
 engineered_graph  weighted-blossom    abbinamento di peso massimo, fiori pesati
 engineered_graph  perfect-matching    abbinamento perfetto di costo minimo, Blossom V
+engineered_graph  counts-policy       conteggi come politica, NoCounts senza costo
 
 # the blocks, the cut nodes, the bridges and the 2-edge-connected
 # components, sequential and parallel
@@ -1914,6 +1941,8 @@ engineered_sparse  dynamic-csr-types          indici di 8, 16 e 64 bit
 engineered_sparse  row-fingerprint            impronte delle righe, zeri e NaN
 engineered_parallel  parallel-executors  esecutori: vuoti, annidati, eccezioni
 engineered_parallel  parallel-patterns   cicli, riduzioni, scansioni
+engineered_parallel  parallel-blocks-runs blocchi fini, prese a sequenze
+engineered_parallel  parallel-scan-doubles scansioni di double riproducibili
 engineered_parallel  parallel-sort       ordinamenti contro quelli di std
 engineered_parallel  learned-parallel-sort  splitter della CDF sul pool
 engineered_parallel  parallel-merge      fusione a più vie, selezione
@@ -2001,12 +2030,16 @@ interop_columnar  sdsl-cereal             archivi di cereal fra ADS e sdsl
 
 # the runtime of the long-lived workers, beyond the book
 engineered_runtime  worker-run           lavoratori insieme, annidati, eccezioni
+engineered_runtime  worker-run-nested    run annidata nel pool, rifiutata
+engineered_runtime  tbb-run-together     run di oneTBB insieme, oltre i suoi thread
+engineered_runtime  run-witness          testimone delle chiamate di run che non partono
 engineered_runtime  worker-locks         il lock di ogni esecutore, try_lock
 engineered_runtime  run-caller           il lavoratore che gira sul chiamante
 engineered_runtime  fastflow-loops       i due loop di FastFlow, bulk e run
 engineered_runtime  fastflow-bulk-sizes  bulk di FastFlow, meno indici che lavoratori
 engineered_runtime  channels             canali fra lavoratori, ogni famiglia
 engineered_runtime  channels-inbox-lazy  corsie create al primo invio
+engineered_runtime  channels-mesh-lazy   code della maglia create al primo invio
 engineered_runtime  channels-contracts   le 12 precondizioni delle famiglie
 engineered_runtime  feedback-farm        farm con retroazione, arresto
 engineered_runtime  farm-indices         indici dei lavoratori e del master
@@ -2019,6 +2052,7 @@ engineered_runtime  mailbox-coalesce-paths cammini minimi con fusioni, più lavo
 engineered_runtime  mailbox-audit        audit a un punto di quiete, stato corrotto
 engineered_runtime  stealing-frontier    ricerca best-first con i furti
 engineered_runtime  stealing-frontier-stop arresto, eccezioni e coppie rimaste
+engineered_runtime  stealing-frontier-rerun più run, ripresa dalle coppie rimaste
 engineered_runtime  stealing-frontier-bound potatura per bound minimo e drain
 engineered_runtime  stealing-frontier-park  inattivi che dormono, fine e stop
 engineered_runtime  owner-of             proprietario di una chiave
@@ -2058,6 +2092,8 @@ engineered_dynamic  reopt-shortest-paths-increase  aumenti e cancellazioni ripar
 engineered_dynamic  reopt-spanning-forest  foresta minima, condizioni di ciclo e taglio
 engineered_dynamic  reopt-max-flow         flusso massimo, taglio minimo
 engineered_dynamic  max-flow-warm          push-relabel, capacità sotto il flusso
+engineered_dynamic  max-flow-counters      contatori del valore e dello spazio da s
+engineered_dynamic  reopt-max-flow-cold    ricalcolo da zero sulla rete tenuta
 engineered_dynamic  reopt-lazy             coda pigra, soglia del ricalcolo
 engineered_dynamic  assignment             ungherese, riottimizzazione per righe
 engineered_dynamic  reopt-assignment       assegnamento sul grafo osservabile
@@ -2090,6 +2126,9 @@ engineered_modification  mod-coalesce-by-key coalescenza per chiave, ricomposta 
 engineered_modification  mod-directions      variazioni per direzione, effetti, riassunto
 engineered_modification  mod-engine          un motore di consolidamento, punti di ingresso equivalenti
 engineered_modification  mod-no-allocation   nessuna allocazione per lotto a regime, shrink
+engineered_modification  mod-faults          osservatori che lanciano: gli altri serviti, Rebuilt o persi
+engineered_modification  mod-slot-reuse      numeri degli osservatori riusati, ordine di attacco
+engineered_modification  mod-reentrant       modifiche dentro una consegna: dopo di essa, nell'ordine
 
 # the tree of blocks of the typed modifications, beyond the book
 engineered_blocks  mod-tree-events     eventi dei blocchi, cammini, inversi

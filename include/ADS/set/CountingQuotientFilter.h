@@ -82,13 +82,14 @@
  * `is_avalanching` [see `FastHash.h`], and mixed by `hashWord()` otherwise.
  *
  * The contracts [see `Contract.h`]: fewer than \f$ 2^{40} \f$ slots;
- * \f$ p \le 64 \f$; an insertion of \f$ c \ge 1 \f$ copies, true, leaves
- * the key maybe there, and its count at least \f$ c \f$, a postcondition;
- * `QuotientTable::consistent()` checks the offsets and the bits of the
- * table against its runs, in time linear in the slots, for the tests. A
- * removal of \f$ c \f$ copies of a key whose count is below \f$ c \f$ is
- * rejected (false, nothing changed). The operations are defined in
- * `CountingQuotientFilter.tpp`.
+ * \f$ p \le 64 \f$; an insertion of \f$ c \ge 1 \f$ copies, true, leaves the
+ * key maybe there, and its count at least \f$ c \f$, a postcondition;
+ * `QuotientTable::consistent()` checks the offsets and the bits of the table
+ * against its runs, in time linear in the slots, for the tests. A removal of
+ * \f$ c \f$ copies of a key whose count is below \f$ c \f$ is rejected (false,
+ * nothing changed). A count, and the sum of the counts, saturate at
+ * \f$ 2^{64} - 1 \f$ instead of wrapping (since 0.2.0). The operations are
+ * defined in `CountingQuotientFilter.tpp`.
  *
  * \see P. Pandey, M. A. Bender, R. Johnson, R. Patro, A general-purpose
  *      counting filter: making every bit count, Proceedings of the 2017 ACM
@@ -396,7 +397,7 @@ class CountingQuotientFilter
  /// the empty filter for \f$ n \f$ distinct keys, at the load 0.95 when
  /// they are in: \f$ m = 2^\ell \f$ slots, the least power of 2 with
  /// \f$ 0.95 \, m \ge n \f$, at least 64, and remainders of the bits of `F`
- /// \pre \f$ m < 2^{40} \f$
+ /// \throw std::length_error if \f$ m \ge 2^{40} \f$
  ///
  /// The hash is by default `fixed()` [see `FastHash`], the same in every
  /// process, since two filters merge only under the same hash.

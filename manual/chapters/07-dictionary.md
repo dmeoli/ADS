@@ -986,7 +986,8 @@ filters and of the perfect hash functions hold the seed of their hash and,
 from the version 2 of the format, whether it is keyed; a file of the
 version 1 is read with the published key of its seed, and answers as it
 did ([§23.7](23-external.md#sec-23-7)). The test
-`hashing.fast-hash-multicollisions` builds the families above and checks that they collide under the published
+`hashing.fast-hash-multicollisions` builds the families above and checks that
+they collide under the published
 key, that a `FlatHashTable` of 300 of them then makes all the $\binom{300}{2}$
 comparisons, and that under 100 random keys they all hash differently.
 
@@ -4050,7 +4051,10 @@ coding are in [§15.6](15-string.md#sec-15-6).
 
 ### 7.10.1 The trie and the compact trie {#sec-7-10-1}
 
-`Trie` keeps the children of a node in a sorted map (`std::map` by character),
+`Trie` keeps the children of a node in a sorted map (`std::map` by character,
+in the order of the characters of `std::string`, i.e., of `unsigned char`,
+whatever the sign of `char` on the platform, so that the keys come out in the
+order of `std::string` and of the other dictionaries of strings, since 0.2.0),
 and hence a search, an insertion and a removal take $O( | k | \log \sigma )$
 time for a key of $| k |$ characters on an alphabet of $\sigma$ ([Algorithm
 7.26](07-dictionary.md#alg-7-26)). An insertion makes the nodes missing on the
@@ -4241,7 +4245,10 @@ the example of [Ferragina 2023, Figures 9.7 and
 strings with anchors (`FrontCodedDictionary` of `ADS/string/FrontCoding.h`,
 [§15.6.2](15-string.md#sec-15-6-2)). Anchors are the strings stored whole, one
 every $b$ (the bucketing) or as the locality-preserving coding decides, and the
-trie holds the anchors alone ([Figure 7.29](07-dictionary.md#fig-7-29)). A
+trie holds the anchors alone ([Figure 7.29](07-dictionary.md#fig-7-29)), each
+once: the strings may repeat, and two anchors be equal, so that the trie,
+which takes distinct strings, keeps one, and the count of the distinct anchors
+below a pattern is mapped to that of all of them (since 0.2.0). A
 search by prefix is the blind search of the pattern among the anchors, which
 reads one anchor, and the scan of the one bucket where the pattern falls,
 decoded on the fly ([Algorithm 7.28](07-dictionary.md#alg-7-28)). With the trie

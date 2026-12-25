@@ -18,21 +18,30 @@
  * (`TBBExecutor( TBBExecutor::current )`), so that an algorithm of ADS
  * called from inside a loop of oneTBB of the program runs in the arena of
  * that loop, whatever it is. Since the arenas of a process share the
- * workers of oneTBB, none of the three starts threads of its own; the last
- * two add nothing to the calls of oneTBB but `execute()`. The thread that
- * calls joins the arena and works. `run( p , f )` is the
- * same `parallel_for` on the \f$ p \f$ calls of long-lived workers, each
- * made inside `this_task_arena::isolate()`, so that a thread that waits
- * inside a call (for a job nested in it) takes only the tasks of that job,
- * never the call of another worker, which it would hold under its own; the
- * \f$ p \f$ calls then run at the same time as soon as the arena has
- * \f$ p \f$ threads free, i.e., when the threads of oneTBB are not fewer,
- * which \f$ p \f$ not larger than the hardware threads ensures for an arena
- * of its own (an arena of the program must have them free as well). The
- * caller joins the arena and may make any of the calls or none of them, so
- * that `isRunCaller()` holds in at most one call, whose index is not known
- * in advance. Its lock is the spin mutex of oneTBB (`tbb::spin_mutex`), for
- * the short sections of the workers.
+ * workers of oneTBB, none of the three starts threads of its own for
+ * `bulk()` and `invoke()`; the last two add nothing to the calls of oneTBB
+ * but `execute()`. The thread that calls joins the arena and works.
+ *
+ * `run( p , f )` cannot be a `parallel_for` on the \f$ p \f$ calls of
+ * long-lived workers: oneTBB does not promise that the tasks of a job run
+ * at the same time, and gives an arena at most as many threads as it has
+ * free (at most the hardware threads less one, which other arenas may hold),
+ * so that \f$ p \f$ calls that meet at a barrier, or a master that spins
+ * until its workers return results (the farm with feedback [see
+ * `Farm.h`]), would wait forever for calls that never begin. The executor
+ * makes \f$ f( 0 ) \f$ on the calling thread, as `ThreadPool` does, so that
+ * `isRunCaller()` holds in it, and each of the other \f$ p - 1 \f$ calls on
+ * a thread of its own, made the first time that too few are idle and kept
+ * for the next runs [see `detail::RunThreads`]: the \f$ p \f$ calls run at
+ * the same time whatever the load of the arena and whatever \f$ p \f$, two
+ * runs at once (from two threads, or one nested in a call of another) take
+ * distinct threads, and none waits for the other. The jobs that a call
+ * makes on the executor (a `bulk()`, a parallel algorithm of ADS) run in
+ * its arena, which the thread of the call joins as any thread does (for
+ * `TBBExecutor( current )`, the arena of the thread that called `run()`),
+ * so that the constraints of the arena hold for them, while the calls
+ * themselves run outside it. Its lock is the spin mutex of oneTBB
+ * (`tbb::spin_mutex`), for the short sections of the workers.
  *
  * The contracts [see `Contract.h`]: \f$ p \ge 1 \f$; an exception thrown by
  * \f$ f \f$ is thrown again by `bulk()`, as oneTBB does, and by `run()`
@@ -76,6 +85,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <thread>
 #include <utility>
@@ -126,13 +137,19 @@ class TBBExecutor
  /// arena of the process elsewhere); its threads are those of that arena
  explicit TBBExecutor( Current ) : f_p( 0 ) { }
 
+ /// a copy, on a copy of its own arena (one of the same settings) or on
+ /// the same arena of the program, with no thread of `run()` yet
+ TBBExecutor( const TBBExecutor & o )
+     : f_p( o.f_p ) , f_own( o.f_own ) , f_user( o.f_user ) { }
+
  /// the number of threads of the arena: \f$ p \f$ for its own, the
  /// concurrency of the arena of the program, or of the current one
  [[nodiscard]] std::size_t concurrency( void ) const {
   if( f_p )
    return( f_p );
-  const int c = f_user ? f_user->max_concurrency()
-		       : tbb::this_task_arena::max_concurrency();
+  const int c = f_user     ? f_user->max_concurrency()
+		: tl_arena ? tl_arena->max_concurrency()
+			   : tbb::this_task_arena::max_concurrency();
   return( std::size_t( c > 0 ? c : 1 ) );
   }
 
@@ -183,7 +200,8 @@ class TBBExecutor
  using lock_type = tbb::spin_mutex;
 
  /// the calls \f$ f( 0 ) , \ldots , f( p - 1 ) \f$ of long-lived workers,
- /// at the same time on \f$ p \f$ threads of the arena
+ /// at the same time on \f$ p \f$ distinct threads: \f$ f( 0 ) \f$ on the
+ /// caller, the others on threads of the executor
  ///
  /// In pseudocode (beyond the book):
  /// \f[
@@ -191,15 +209,14 @@ class TBBExecutor
  /// 1 & \textbf{procedure}\ \mathrm{run}( p , f ) \cr
  /// 2 & \quad \textbf{if}\ p \le 1\ \textbf{then}\ \textbf{for}\ i \gets 0
  ///     \ \textbf{to}\ p - 1\ \textbf{do}\ f( i );\ \textbf{return} \cr
- /// 3 & \quad \text{in the arena, the } \mathrm{parallel\_for} \text{ of }
- ///     \text{oneTBB on } [ 0 , p ) \text{, a task per index } i
- ///     \text{ making } f( i ) \cr
- /// & \qquad \text{inside } \mathrm{isolate}() \cr
- /// 4 & \quad \text{throw again the first exception of the calls, if any}
+ /// 3 & \quad \text{make threads until } p - 1 \text{ are idle, and give }
+ ///     f( i ) \text{ to the } i \text{-th},\ 1 \le i < p \cr
+ /// 4 & \quad f( 0 );\ \text{wait until the } p - 1 \text{ calls have}
+ ///     \text{ returned} \cr
+ /// 5 & \quad \text{throw again the first exception of the calls, if any}
  /// \end{array}}
  /// \f]
- /// \pre \f$ p \le \f$ `concurrency()`, and not more than the hardware
- ///       threads
+ /// \pre \f$ p \le \f$ `concurrency()`
  template< class F >
  void run( std::size_t p , F && f ) {
   ADS_PRE( p <= concurrency() );
@@ -209,42 +226,65 @@ class TBBExecutor
     f( 0 );
    return;
    }
+  // the arena of the jobs of the calls: that of the caller for current
+  tbb::task_arena * arena = f_user ? f_user : f_own ? &*f_own : tl_arena;
+  std::optional< tbb::task_arena > here;
+  if( ! arena ) {
+   here.emplace( tbb::task_arena::attach() );
+   arena = &*here;
+   }
   detail::FirstError error;
-  execute( [ & ] {
-   tbb::parallel_for(
-     tbb::blocked_range< std::size_t >( 0 , p , 1 ) ,
-     [ & ]( const tbb::blocked_range< std::size_t > & r ) {
-      for( std::size_t i = r.begin() ; i < r.end() ; ++i )
-       tbb::this_task_arena::isolate( [ & ] {
-	try {
-	 f( i );
-	 }
-	catch( ... ) {
-	 error.keep();
-	 }
-        } );
-      } ,
-     tbb::simple_partitioner() );
-   } );
+  detail::RunWitness witness( p );
+  auto call = [ & ]( std::size_t i ) noexcept {
+   tbb::task_arena * const old = tl_arena;
+   tl_arena = arena;
+   try {
+    if( witness.arrive() )
+     f( i );
+    }
+   catch( ... ) {
+    error.keep();
+    }
+   tl_arena = old;
+   };
+  threads().run( p , call );
+  witness.check();
   error.rethrow();
   }
 
 /*--------------------------------------------------------------------------*/
  private:
- /// the call `body()` in the arena of the executor
+ /// the call `body()` in the arena of the executor: its own, that of the
+ /// program, or, for `current`, that of the caller of the run whose call
+ /// makes it, else that of the calling thread
  template< class B >
  void execute( B && body ) {
   if( f_user )
    f_user->execute( body );
   else if( f_own )
    f_own->execute( body );
+  else if( tl_arena )
+   tl_arena->execute( body );
   else
    body();
   }
 
+ /// the threads of the calls of `run()`, made at its first call
+ detail::RunThreads & threads( void ) {
+  std::call_once( f_once , [ this ] {
+   f_run = std::make_unique< detail::RunThreads >();
+   } );
+  return( *f_run );
+  }
+
+ /// the arena of the run whose call the running thread makes, if any
+ static inline thread_local tbb::task_arena * tl_arena = nullptr;
+
  std::size_t f_p;                         ///< the threads of its own arena
  std::optional< tbb::task_arena > f_own;  ///< its own arena, if any
  tbb::task_arena * f_user = nullptr;      ///< the arena of the program
+ std::once_flag f_once;                   ///< makes f_run once
+ std::unique_ptr< detail::RunThreads > f_run;  ///< the threads of run()
  };  // end( class TBBExecutor )
 
 /*--------------------------------------------------------------------------*/

@@ -136,9 +136,26 @@ template< Graph G , class Q >
 std::pair< std::vector< int > , std::vector< int > >
 distance( const G & g , int r , Q & S , VisitCounts * c )
 {
+ if( c ) {
+  *c = VisitCounts();
+  return( distance( g , r , S , *c ) );
+  }
+ NoCounts none;
+ return( distance( g , r , S , none ) );
+ }
+
+template< Graph G , class Q , VisitCounters K >
+ requires requires( Q q , int v )
+{
+  q.enqueue( v );
+  { q.dequeue() } -> std::convertible_to< int >;
+  }
+std::pair< std::vector< int > , std::vector< int > >
+distance( const G & g , int r , Q & S , K & counts )
+{
  ADS_PRE( g.hasNode( r ) && S.empty() );
  std::vector< int > d( g.bound() , INF ) , p( g.bound() , NIL );
- VisitCounts k;
+ K k = counts;  // in a local, not behind the closure
  S.enqueue( r );
  d[ r ] = 0;
  while( ! S.empty() ) {
@@ -153,8 +170,7 @@ distance( const G & g , int r , Q & S , VisitCounts * c )
     }
    } );
   }
- if( c )
-  *c = k;
+ counts = k;
  ADS_AUDIT( detail::bfsTree( g , r , d , p ) );
  return( std::pair( std::move( d ) , std::move( p ) ) );
  }

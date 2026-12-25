@@ -30,9 +30,9 @@
  * FastFlow the master and each worker are nodes of the farm, each with a
  * thread of FastFlow of its own, none of them the caller, which waits; on
  * the others the master is the call 0 of `run()`, i.e., the caller on
- * `ThreadPool` and on `OpenMPExecutor`, and the worker \f$ i \f$ the call
- * \f$ i + 1 \f$; `isRunCaller()` [see `Executor.h`] tells each of them
- * whether it is the caller.
+ * `ThreadPool`, on `OpenMPExecutor` and on `TBBExecutor`, and the worker
+ * \f$ i \f$ the call \f$ i + 1 \f$; `isRunCaller()` [see `Executor.h`]
+ * tells each of them whether it is the caller.
  *
  * On `FastFlowExecutor` the farm is a farm of FastFlow (`ff_Farm`) with an
  * emitter, \f$ w \f$ workers, no collector, the scheduling on demand and the

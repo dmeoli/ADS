@@ -36,7 +36,11 @@
 #include "ADS/optimization/Knapsack.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <future>
 #include <map>
 #include <numbers>
 #include <numeric>
@@ -523,6 +527,50 @@ ADS_TEST( "sec19.4.local-search" )
    for( int j = i + 2 ; j < n ; ++j )
     if( ( i > 0 ) || ( j < n - 1 ) )
      CHECK( tourCost( D , twoOptMove( L , i , j ) ) >= trace.back() );
+  }
+ }
+
+// the local search on doubles: on the distances of 4 cities of cost 1.5
+// on every circuit, where the cost of a move from the running cost of the
+// circuit came out below it by an ulp, and the moves went on forever, it
+// returns the first circuit (no move improves); on 300 random matrices of
+// tenths, it ends at a local optimum of the same integers (no move
+// improves them by a tenth or more). Each run under a watchdog of 30 s
+// that ends the program
+ADS_TEST( "sec19.4.local-search-doubles" )
+{
+ using Reals = std::vector< double >;
+ using RMatrix = std::vector< Reals >;
+ auto run = [ & ]( const RMatrix & D , const Nodes & s ) {
+  auto f = std::async( std::launch::async ,
+		       [ & ]( void ) { return( twoOpt( D , s ) ); } );
+  if( f.wait_for( std::chrono::seconds( 30 ) ) !=
+      std::future_status::ready ) {
+   std::fputs( "twoOpt() does not return\n" , stderr );
+   std::_Exit( 3 );
+   }
+  return( f.get() );
+  };
+ const RMatrix D4 = { { 0 , .6 , .2 , .7 } ,
+		      { .6 , 0 , .1 , .6 } ,
+		      { .2 , .1 , 0 , .1 } ,
+		      { .7 , .6 , .1 , 0 } };
+ CHECK( run( D4 , nodes( 4 ) ) == nodes( 4 ) );
+ std::mt19937 g( 12 );
+ for( int t = 0 ; t < 300 ; ++t ) {
+  const int n = 4 + int( g() % 6 );
+  const auto K = random_distances( n , 9 , true , g );
+  RMatrix D( n , Reals( n ) );
+  for( int i = 0 ; i < n ; ++i )
+   for( int j = 0 ; j < n ; ++j )
+    D[ i ][ j ] = double( K[ i ][ j ] ) / 10;
+  Nodes s = nodes( n );
+  std::shuffle( s.begin() , s.end() , g );
+  const Nodes L = run( D , s );
+  for( int i = 0 ; i < n ; ++i )
+   for( int j = i + 2 ; j < n ; ++j )
+    if( ( i > 0 ) || ( j < n - 1 ) )
+     CHECK( tourCost( K , twoOptMove( L , i , j ) ) >= tourCost( K , L ) );
   }
  }
 

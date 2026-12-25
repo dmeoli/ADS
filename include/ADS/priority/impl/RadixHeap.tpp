@@ -41,7 +41,7 @@ template< class T , std::integral K , unsigned B , class A , class P >
 inline void RadixHeap< T , K , B , A , P >::pull( void )
 {
  ADS_PRE( f_size > 0 );
- if( ! f_B[ f_cur ].empty() && ( f_cur < R ) )
+ if( ( f_cur < R ) && ! f_B[ f_cur ].empty() )
   return;  // still the top
  unsigned i = first();
  if( i >= R ) {           // its least key is the new
@@ -186,6 +186,7 @@ void RadixHeap< T , K , B , A , P >::extractPlain( K limit , F && f )
    }
   break;
   }
+ f_cur = R;  // f_last and the row 0 may have changed: no top pulled
  ADS_INVARIANT( bucketed() );
  }
 
@@ -198,7 +199,7 @@ void RadixHeap< T , K , B , A , P >::clear( void )
  f_mask = {};
  f_last = 0;
  f_floor = 0;
- f_cur = 0;
+ f_cur = R;
  f_size = 0;
  if constexpr( heard< mod::Cleared > )
   if( f_sub.template live< mod::Cleared >() ) {
@@ -224,7 +225,7 @@ void RadixHeap< T , K , B , A , P >::rebase( K k )
  f_mask = {};
  f_last = u;
  f_floor = u;
- f_cur = 0;
+ f_cur = R;
  for( Entry & e : E )
   place( bucket( e.key ) , std::move( e ) );
  ADS_INVARIANT( bucketed() );

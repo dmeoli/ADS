@@ -19,7 +19,6 @@ namespace ADS
 
 inline MoveRIndex::MoveRIndex( std::string_view s ) : f_n( s.size() )
 {
- ADS_PRE( std::uint64_t( s.size() ) < ( std::uint64_t( 1 ) << 32 ) );
 #if ADS_CONTRACTS >= 3
  f_text.assign( s );
 #endif

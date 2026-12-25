@@ -1627,7 +1627,11 @@ not smaller than $\ell$). `peekKey()` reads the least key from the first
 bucket in use without moving any bucket, and does not count as a read, so
 that the keys pushed next need only be not smaller than the keys
 extracted. Instead, `top()` and `topKey()` make the first bucket one of
-the row 0, and therefore raise $\ell$. Its
+the row 0, and therefore raise $\ell$; the heap remembers that bucket for
+the next read, and `extractBelow()`, which may move $\ell$ and refill the
+row 0, makes the next `top()` look for the first bucket again (since 0.2.0;
+before, a `top()` after it could return a key of the bucket of the last
+top that was not the least, and `topKey()` a key already extracted). Its
 digits of $B$ bits are the two-level heap of the paper, which trades fewer
 moves for more buckets; with $B = 1$ it is the radix heap of the paper.
 
@@ -2057,10 +2061,13 @@ header tell, at compile time, whether an order is one of the two and has
 keys). A comparison of two keys is then a comparison of two words, which the
 compiler usually makes with no jump (a comparison of two pairs takes two),
 and the keys give the radix sort its digits. Two items equal in the order have
-the
-same key, but for the floating point zeros, $-0$ coming before $+0$, which
-only breaks a tie; a NaN, which has no place in the order, has one among the
-keys.
+the same key, but for the floating point zeros, $-0$ before $+0$, which only
+breaks a tie and refines the order. The first item of a pair is the exception:
+it takes the key of `orderedBits()` of `RadixSort.h`, where $-0$ has the key
+of $+0$ (since 0.2.0), since a key that put $-0$ first would let the first item
+of a pair override the second, and a `SequenceHeap`, which compares some items
+by their keys and others by the comparator, would then follow two orders; a
+NaN, which has no place in the order, has one among the keys.
 
 ## 9.11 Merging sorted sequences {#sec-9-11}
 

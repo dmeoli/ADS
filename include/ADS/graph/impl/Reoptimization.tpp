@@ -587,10 +587,13 @@ template< Graph G , ReoptPolicy P >
 bool SpanningForestObserver< G , P >::replacement( int u , int v ,
 						  std::uint64_t & best )
 {
- if( ( ++f_stamp == 0 ) || ( 2 * f_stamp < 0 ) ) {  // the stamps wrapped
+ // the marks 2 s and 2 s + 1 of the next stamp s fit an int: the test
+ // before the increment, since an overflow is undefined
+ if( f_stamp >= std::numeric_limits< int >::max() / 2 - 1 ) {
   std::fill( f_mark.begin() , f_mark.end() , 0 );
-  f_stamp = 1;
+  f_stamp = 0;
   }
+ ++f_stamp;
  const int su = 2 * f_stamp , sv = su + 1;
  // the visits of the two sides, one node of each in turn, in the vectors
  // that the observer keeps with their room from one call to the next
@@ -932,8 +935,8 @@ bool SpanningForestObserver< G , P >::inForest( int u , int v )
 template< Graph G , ReoptPolicy P , FlowEngine E >
  requires std::is_integral_v< typename G::Weight >
 MaxFlowObserver< G , P , E >::MaxFlowObserver( const G & g , int s , int t ,
-					     Augment how )
-    : f_g( g ) , f_s( s ) , f_t( t ) , f_how( how )
+					     Augment how , Augment cold )
+    : f_g( g ) , f_s( s ) , f_t( t ) , f_how( how ) , f_cold( cold )
 {
  ADS_PRE( g.hasNode( s ) && g.hasNode( t ) && ( s != t ) );
  }
@@ -953,7 +956,7 @@ void MaxFlowObserver< G , P , E >::scratch( void )
      f_arc.insert( key( v , u ) , f_net.addEdge( v , u , w ) );
     }
    } );
- f_value = f_engine.scratch( f_net , f_s , f_t , f_how );
+ f_value = f_engine.scratch( f_net , f_s , f_t , f_cold );
  f_S = f_net.minCut( f_s );
  f_ready = true;
  }
@@ -992,11 +995,10 @@ void MaxFlowObserver< G , P , E >::solve( void )
  if( this->pending() == 0 )
   return;  // nothing to do
  const auto C = this->take();
- if( this->tooMany( C.size() , detail::edgesOf( f_g ) ) ) {
-  scratch();
-  this->done( Reopt::SCRATCH_BY_SIZE , double( f_arc.size() ) );
-  return;
-  }
+ // too many events: the network kept, its capacities set by the numbers
+ // of the arcs and its flow back to zero, and a solve from scratch on it
+ // instead of a network built again
+ const bool cold = this->tooMany( C.size() , detail::edgesOf( f_g ) );
  while( f_net.n() < f_g.bound() ) {
   f_net.addNode();
   f_S.push_back( false );
@@ -1013,6 +1015,10 @@ void MaxFlowObserver< G , P , E >::solve( void )
  bool warm = false;
  auto test = [ & ]( int a , int b , long long c0 , long long c1 ) {
   ADS_PRE( c1 >= 0 );
+  if( cold ) {
+   A.push_back( { a , b , c1 } );
+   return;
+   }
   const int * const it = f_arc.find( key( a , b ) );
   const long long f = it ? f_net.flow( *it ) : 0;
   if( c1 < f )
@@ -1037,7 +1043,13 @@ void MaxFlowObserver< G , P , E >::solve( void )
   else
    f_arc.insert( key( a.u , a.v ) , f_net.addEdge( a.u , a.v , a.c ) );
   }
- if( warm ) {  // from the flow there is
+ if( cold ) {
+  f_net.clearFlow();
+  f_value = f_engine.scratch( f_net , f_s , f_t , f_cold );
+  f_S = f_net.minCut( f_s );
+  this->done( Reopt::SCRATCH_BY_SIZE , double( f_arc.size() ) );
+  }
+ else if( warm ) {  // from the flow there is
   f_value = f_engine.warm( f_net , f_s , f_t , f_how , f_value );
   f_S = f_net.minCut( f_s );
   this->done( Reopt::WARM , double( A.size() ) );

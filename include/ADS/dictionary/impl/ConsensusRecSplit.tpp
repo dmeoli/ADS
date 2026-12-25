@@ -48,8 +48,9 @@ void ConsensusRecSplit< T , K , H >::make( E & ex ,
 					   const std::vector< T > & keys ,
 					 double epsilon )
 {
- ADS_PRE( ( std::uint64_t( keys.size() ) < ( std::uint64_t( 1 ) << 32 ) ) &&
-	  ( epsilon > 0 ) && ( epsilon <= 1 ) );
+ checkLimit( keys.size() , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "ConsensusRecSplit: 2^32 keys or more" );
+ ADS_PRE( ( epsilon > 0 ) && ( epsilon <= 1 ) );
  ADS_AUDIT( [ & ]( void ) {
   std::vector< T > S( keys );
   std::sort( S.begin() , S.end() );
@@ -65,6 +66,11 @@ void ConsensusRecSplit< T , K , H >::make( E & ex ,
 		   epsilon / 3.4 * std::pow( s , 0.75 );
   f_micro[ l ] = std::uint64_t( std::ceil( b * double( 1 << 20 ) ) );
   }
+ // a fragment of a task, at most floor( f_micro / 2^20 ) + 1 bits at the
+ // largest nodes, is shifted within a word [see search()]: at most 63 bits
+ ADS_REQUIRE_LIMIT( f_micro[ 0 ] < ( std::uint64_t( 63 ) << 20 ) ,
+		    "ConsensusRecSplit: fragments of more than 63 bits, an "
+		    "epsilon too large for K" );
  if( f_n == 0 )
   return;
  std::vector< std::uint64_t > Y( f_n );  // the hashes of the keys to place

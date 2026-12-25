@@ -1355,7 +1355,9 @@ $j + q$, $q < 4$, are independent (the four lanes of the vectors of
 Highway, two vectors of two lanes on SSE2 and NEON, and without Highway
 four chains of operations that overlap in the processor).
 `levenshtein( a , b , k )` does the same with $k$ fixed, and gives $k + 1$ for
-any larger distance.
+any larger distance; a $k$ above `SIZE_MAX` $- 64$, which no distance of
+strings in memory reaches, is taken as `SIZE_MAX` $- 64$, so that $k + 1$
+and the $k + 64$ of the cut-off below do not wrap (since 0.2.0).
 
 <span id="alg-15-7"></span>**Algorithm 15.7.** The engineered edit
 distance, without and with a bound $k$.
@@ -1503,8 +1505,14 @@ $\mathit{Llcp}$ and $\mathit{Rlcp}$.
 
 We build the class `SuffixArray` on the bytes of a `std::string_view`, which
 `toSymbols()` turns into the vector of integers `Symbols`, or on such a vector
-with its alphabet $[ 0 , K )$; in both cases $\mathit{SA}$ comes from
-`suffixArraySais()` and $\mathit{LCP}$ from `lcpArray()`. It keeps the text
+with its alphabet $[ 0 , K )$; in both cases $\mathit{SA}$ comes from the
+engineered `suffixArray()` of `SuffixSorting.h`
+([§15.5.2](15-string.md#sec-15-5-2)), and $\mathit{LCP}$ from `lcpArrayPhi()`
+on the bytes and from `lcpArray()` on the integers (since 0.2.0; before from
+`suffixArraySais()` and `lcpArray()`, which give the same arrays). The same
+holds for the suffix tree built by `Build::suffixArray`, for the FM-index and
+for the parses of Lempel and Ziv of [Chapter 21](21-compression.md#ch-21). It
+keeps the text
 (`text()`), $\mathit{SA}$ (`operator[]`, and the iterators of a constant
 random-access range of its entries, with the member types of a container), its
 inverse (`rank()`, built by `inversePermutation()`), $\mathit{LCP}$ (`lcp()`),
@@ -1884,7 +1892,9 @@ group of at most 16 suffixes is sorted on its keys by insertion. A larger
 one is sorted by a radix sort, in passes of 8 bits, on the bits that are
 not the same in all its keys (gathered in their order, a run of 1s of their
 mask at a time, when they are at most 32 and no suffix ends inside the
-keys), or else by a sort of comparisons; the
+keys), each key in a word with the place of its suffix in the other 32 bits,
+or, beyond $2^{32}$ symbols, with the index of the place in its group, the
+places being kept aside, or else by a sort of comparisons; the
 parts still tied go to the next round. The rounds are at most 8 and read
 at most $2 m$ keys. Before them, a first round on the groups that hold the
 first eighth of the tied suffixes decides whether the method is worth its
@@ -2014,10 +2024,19 @@ template< class I >
 template< class I >
 [[nodiscard]] std::vector< I > lcpArrayPhi( std::string_view T ,
                                             const std::vector< I > & SA );
+inline constexpr std::size_t suffixArrayWideFrom =
+  ( std::size_t( 1 ) << 31 ) - 1;
+template< class F >
+decltype( auto ) withSuffixArray( std::string_view T , F && f ,
+                                  std::size_t wideFrom = suffixArrayWideFrom );
 ```
 
 and, e.g., `ADS::suffixArray( T )` gives the array of
-`ADS::suffixArraySais( T )` in 32-bit integers.
+`ADS::suffixArraySais( T )` in 32-bit integers, while `withSuffixArray( T , f
+)` (since 0.2.0) hands to `f` the array of $T$ in 32-bit integers below
+`suffixArrayWideFrom` bytes and in 64-bit ones beyond, and returns what `f`
+returns: it is the one way by which the structures of ADS built on the suffix
+array of a text of bytes get it.
 
 **Parallel construction.** `suffixArray( ex , T )` (since 0.2.0) of
 `ParallelText.h` builds the same array on the threads of an executor, by the
@@ -2643,8 +2662,14 @@ the previous anchor and $s_i$. Our dictionary gives `access()` (a string,
 decoded from the anchor before it), `decodeCost()` (the symbols of the coding
 that `access()` reads), `size()`, `anchors()`, `anchor()` (the place of an
 anchor), `anchorString()`, `characters()` (those of the rests and of the
-anchors), `bytes()` (with the codes of the lengths), and a forward iterator
-that decodes the strings one after the other, each from the one before.
+anchors), `codeBytes()` (the bytes of the coding as a stream, with the codes
+of the lengths; since 0.2.0), `bytes()` (the bytes that the dictionary
+holds: the characters, and a shared prefix and a place of `std::size_t` per
+string and per anchor; since 0.2.0, before the bytes of the coding), and a
+forward iterator that decodes the strings one after the other, each from the
+one before, the first from the anchor at or before it, whatever its rank
+(since 0.2.0; before, an iterator built at a rank that is not an anchor
+decoded its rest alone).
 
 --8<-- "generated/FrontCoding-FrontCodedDictionary-localityPreserving.pseudo.md"
 
@@ -2838,6 +2863,7 @@ class FrontCodedDictionary
  [[nodiscard]] std::size_t anchor( std::size_t k ) const;
  [[nodiscard]] std::string_view anchorString( std::size_t k ) const;
  [[nodiscard]] std::size_t characters( void ) const;
+ [[nodiscard]] std::size_t codeBytes( void ) const;
  [[nodiscard]] std::size_t bytes( void ) const;
  };
 

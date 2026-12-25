@@ -91,7 +91,8 @@ std::vector< int > ArrayGraph< W , Policy >::adj( int u ) const
 
 template< class W , class Policy >
 template< class F >
-void ArrayGraph< W , Policy >::forEachAdj( int u , F && f ) const
+ADS_ALWAYS_INLINE void
+ArrayGraph< W , Policy >::forEachAdj( int u , F && f ) const
 {
  ADS_PRE( hasNode( u ) );
  for( int k = f_off[ u ] ; k < f_off[ u + 1 ] ; ++k )
@@ -100,7 +101,8 @@ void ArrayGraph< W , Policy >::forEachAdj( int u , F && f ) const
 
 template< class W , class Policy >
 template< class F >
-void ArrayGraph< W , Policy >::forEachEdge( int u , F && f ) const
+ADS_ALWAYS_INLINE void
+ArrayGraph< W , Policy >::forEachEdge( int u , F && f ) const
 {
  ADS_PRE( hasNode( u ) );
  for( int k = f_off[ u ] ; k < f_off[ u + 1 ] ; ++k )

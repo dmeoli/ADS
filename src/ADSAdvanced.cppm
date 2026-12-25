@@ -103,7 +103,9 @@ using ADS::thread_safe_reads_t;
 using ADS::undoable;
 
 // Contract.h
+using ADS::checkLimit;
 using ADS::contract_violation;
+using ADS::narrow;
 
 // Iterators.h
 using ADS::CircularIterator;
@@ -620,9 +622,12 @@ using ADS::Executor;
 using ADS::Sequential;
 using ADS::WorkerExecutor;
 using ADS::blocksOf;
+using ADS::exact_associative;
+using ADS::exact_associative_v;
 using ADS::isRunCaller;
 using ADS::kBlocks;
 using ADS::kGrain;
+using ADS::kReduceFan;
 using ADS::parallelExclusiveScan;
 using ADS::parallelFor;
 using ADS::parallelForBlocks;
@@ -903,6 +908,7 @@ using ADS::RadixKey;
 using ADS::americanFlagSort;
 using ADS::kFlagSmall;
 using ADS::msdRadixSort;
+using ADS::orderedBits;
 using ADS::radixKey;
 using ADS::radixSort;
 
@@ -956,6 +962,8 @@ using ADS::SuffixAutomaton;
 
 // string/SuffixSorting.h
 using ADS::plcpArray;
+using ADS::suffixArrayWideFrom;
+using ADS::withSuffixArray;
 
 // succinct/CompactRankSelect.h
 using ADS::CompactRankSelect;

@@ -591,8 +591,7 @@ void vectorNumbers( Store && A , C & less , bool stable )
  else if( ! zeros() )
   vectorQuickSort( A );
  else if constexpr( std::is_floating_point_v< T > )  // -0 and +0 equal
-  radixSortBy(
-    A , []( T x ) { return( radixKey( x == T( 0 ) ? T( 0 ) : x ) ); } );
+  radixSortBy( A , []( T x ) { return( orderedBits( x ) ); } );
  }
 
 }  // end( namespace detail )

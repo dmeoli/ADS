@@ -9,10 +9,13 @@
  * `sampleSort()` [see `SampleSort.h`] when the sample shows a distribution
  * that the model does not fit. The parallel sorts of `ParallelSort.h` have
  * the same model as the classifier of their distribution, in
- * `learnedSort( ex , A )` and `learnedStableSort( ex , A )`. The order is the
- * natural one, the total order of IEEE 754 for the floating point numbers
- * (\f$ -0 \f$ before \f$ +0 \f$, the NaN at the ends), as in `sort()` [see
- * `Sort.h`], whose result `learnedSort()` gives bit for bit.
+ * `learnedSort( ex , A )` and `learnedStableSort( ex , A )`. The order is
+ * that of `<`, refined by the keys of `radixKey()` [see `RadixSort.h`]
+ * (\f$ -0 \f$ before \f$ +0 \f$, the NaN at the ends), so that the result
+ * of `learnedSort()` is that of `sort()` [see `Sort.h`] up to the order of
+ * \f$ -0 \f$ and \f$ +0 \f$, which `<` finds equal and which the two place
+ * each in its own way (the stable sorts of `ParallelSort.h` give the two
+ * zeros one key, as stability asks).
  *
  * A distribution into \f$ k \f$ buckets is balanced when the bucket of
  * \f$ x \f$ is \f$ \lfloor k F( x ) \rfloor \f$, \f$ F \f$ the CDF of the

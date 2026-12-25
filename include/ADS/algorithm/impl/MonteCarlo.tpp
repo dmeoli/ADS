@@ -46,6 +46,7 @@ bool freivalds( const std::vector< std::vector< T > > & A ,
   };
  ADS_PRE( square( A ) && square( B ) && square( C ) && ( K >= 0 ) );
  std::vector< T > x( n ) , y( n ) , z( n ) , w( n );
+ std::bernoulli_distribution coin;  // a fair bit, whatever the low bits
  auto mul = [ n ]( const auto & M , const std::vector< T > & v ,
 		   std::vector< T > & r ) {
   for( std::size_t i = 0 ; i < n ; ++i ) {
@@ -56,7 +57,7 @@ bool freivalds( const std::vector< std::vector< T > > & A ,
   };
  for( int k = 0 ; k < K ; ++k ) {
   for( auto & xi : x )
-   xi = ( rng() & 1 ) ? T( 1 ) : T( -1 );
+   xi = coin( rng ) ? T( 1 ) : T( -1 );
   mul( B , x , y );
   mul( A , y , z );
   mul( C , x , w );
@@ -71,13 +72,14 @@ bool halfSatisfiable( F && f , std::size_t n , int K , R & rng )
 {
  ADS_PRE( K >= 0 );
  std::vector< bool > x( n );
+ std::bernoulli_distribution coin;  // a fair bit, whatever the low bits
  int yes = 0;
  for( int k = 0 ; k < K ; ++k ) {
   for( std::size_t i = 0 ; i < n ; ++i )
-   x[ i ] = rng() & 1;
+   x[ i ] = coin( rng );
   yes += f( x ) ? 1 : 0;
   }
- return( 2 * yes > K );
+ return( yes > K - yes );  // 2 yes > K, with no overflow
  }
 
 /*--------------------------------------------------------------------------*/

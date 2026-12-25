@@ -339,6 +339,156 @@ ADS_TEST( "parallel-patterns" )
   } );
  }
 
+// the fine partition of the default loops: up to 4096 blocks of at least
+// the grain, never depending on the threads; the calls of a job of the pool
+// claimed by runs of consecutive calls, at most 4 p ( ln( n / ( 4 p ) ) + 2
+// ) of them for n calls on p threads, each call made once, an exception
+// still stopping the claims; the tree of two levels of the reduction,
+// whose grouping a non-associative operation shows: the groups of 64
+// blocks folded from their first, then the groups folded from id, the same
+// on every executor
+ADS_TEST( "parallel-blocks-runs" )
+{
+ CHECK( kBlocks == 4096 );
+ CHECK( blocksOf( 0 , 10000000 ).first == 4096 );
+ CHECK( blocksOf( 0 , 4096 * kGrain ) ==
+	std::make_pair( std::size_t( 4096 ) , kGrain ) );
+ CHECK( blocksOf( 0 , 100 * kGrain + 1 ).first == 101 );
+ for( const std::size_t p : { 2 , 8 } ) {
+  ThreadPool pool( p );
+  const std::size_t n = 100000;
+  std::vector< std::thread::id > who( n );
+  std::vector< std::atomic< int > > made( n );
+  pool.bulk( n , [ & ]( std::size_t i ) {
+   who[ i ] = std::this_thread::get_id();
+   made[ i ].fetch_add( 1 , std::memory_order_relaxed );
+   } );
+  std::size_t runs = 1;
+  for( std::size_t i = 1 ; i < n ; ++i )
+   runs += who[ i ] != who[ i - 1 ];
+  const double bound = 4.0 * double( p ) *
+		       ( std::log( double( n ) / ( 4.0 * double( p ) ) ) + 2 );
+  CHECK( double( runs ) <= bound );
+  CHECK( std::all_of( made.begin() , made.end() ,
+		      []( auto & h ) { return( h.load() == 1 ); } ) );
+  std::atomic< std::size_t > after{ 0 };
+  CHECK_THROWS( pool.bulk( n ,
+			   [ & ]( std::size_t i ) {
+			    if( i == 0 )
+			     throw( std::runtime_error( "call" ) );
+			    after.fetch_add( 1 , std::memory_order_relaxed );
+			    } ) ,
+		std::runtime_error );
+  CHECK( after.load() < n - 1 );
+  }
+ // the grouping of the reduction of b blocks of one index each
+ auto grouped = []( std::size_t b ) {
+  auto cat = []( const std::string & a , const std::string & c ) {
+   return( "(" + a + c + ")" );
+   };
+  std::vector< std::string > part( b );
+  for( std::size_t i = 0 ; i < b ; ++i )
+   part[ i ] = std::to_string( i ) + ",";
+  std::string r = "id,";
+  if( b <= 64 ) {
+   for( auto & x : part )
+    r = cat( r , x );
+   return( r );
+   }
+  for( std::size_t f = 0 ; f < b ; f += 64 ) {
+   std::string g = part[ f ];
+   for( std::size_t i = f + 1 ; i < std::min( b , f + 64 ) ; ++i )
+    g = cat( g , part[ i ] );
+   r = cat( r , g );
+   }
+  return( r );
+  };
+ onEach( [ & ]( auto & ex ) {
+  for( const std::size_t b : { std::size_t( 1 ) , std::size_t( 64 ) ,
+			       std::size_t( 65 ) , std::size_t( 200 ) } ) {
+   const std::string r = parallelReduce(
+     ex , 0 , b , std::string( "id," ) ,
+     []( std::size_t lo , std::size_t ) {
+      return( std::to_string( lo ) + "," );
+      } ,
+     []( const std::string & a , const std::string & c ) {
+      return( "(" + a + c + ")" );
+      } ,
+     1 , b );
+   CHECK( r == grouped( b ) );
+   }
+  } );
+ }
+
+/// a sum of doubles declared exactly associative
+struct DeclaredExact
+{
+ static constexpr bool exact_associative = true;
+ double operator()( double a , double b ) const { return( a + b ); }
+ };
+
+/// a sum of integers declared not exactly associative
+struct DeclaredInexact
+{
+ static constexpr bool exact_associative = false;
+ int operator()( int a , int b ) const { return( a + b ); }
+ };
+
+// the scans of doubles, an operation associative only up to rounding,
+// chained: 100 scans of 300000 doubles of very different magnitudes, inclusive
+// and exclusive, in place and not, give on each executor the values of
+// Sequential bit for bit; the scans of integers and of the affine maps keep
+// the look-back; the trait of the exactness
+ADS_TEST( "parallel-scan-doubles" )
+{
+ static_assert( exact_associative_v< std::plus<> , std::uint64_t > );
+ static_assert( exact_associative_v< std::plus<> , int > );
+ static_assert( ! exact_associative_v< std::plus<> , double > );
+ static_assert( ! exact_associative_v< std::plus<> , float > );
+ static_assert(
+   ! exact_associative_v< std::plus<> , std::pair< int , int > > );
+ static_assert( exact_associative_v< DeclaredExact , double > );
+ static_assert( ! exact_associative_v< DeclaredInexact , int > );
+ const std::size_t n = ADS::test::scaled( std::size_t( 300000 ) ,
+					   std::size_t( 40000 ) );
+ std::mt19937_64 g( 11 );
+ std::vector< double > D( n );
+ for( auto & x : D )
+  x = std::ldexp( double( g() >> 11 ) , int( g() % 60 ) - 30 ) *
+      ( ( g() & 1 ) ? 1.0 : -1.0 );
+ Sequential seq;
+ std::vector< double > refIn( n ) , refEx( n );
+ const double tIn =
+   parallelInclusiveScan( seq , D.begin() , n , refIn.begin() , 0.5 );
+ const double tEx =
+   parallelExclusiveScan( seq , D.begin() , n , refEx.begin() , 0.5 );
+ CHECK( std::memcmp( &tIn , &tEx , sizeof( double ) ) == 0 );
+ auto same = []( const std::vector< double > & a ,
+		 const std::vector< double > & b ) {
+  return( std::memcmp( a.data() , b.data() , a.size() * sizeof( double ) ) ==
+	  0 );
+  };
+ onEach( [ & ]( auto & ex ) {
+  const int rounds = ex.concurrency() > 1
+		       ? int( ADS::test::scaled( 100 , 10 ) )
+		       : 1;
+  bool ok = true;
+  std::vector< double > Y( n ) , Z;
+  for( int r = 0 ; r < rounds ; ++r ) {
+   const double t =
+     parallelInclusiveScan( ex , D.begin() , n , Y.begin() , 0.5 );
+   ok = ok && same( Y , refIn ) &&
+	( std::memcmp( &t , &tIn , sizeof( double ) ) == 0 );
+   Z = D;
+   const double u =
+     parallelExclusiveScan( ex , Z.begin() , n , Z.begin() , 0.5 );
+   ok = ok && same( Z , refEx ) &&
+	( std::memcmp( &u , &tEx , sizeof( double ) ) == 0 );
+   }
+  CHECK( ok );
+  } );
+ }
+
 // the parallel sorts against std::sort and std::stable_sort: sizes below,
 // at and above kParallelSort; integers, doubles with -0 and +0, strings,
 // records by key (stability); random keys, all equal, two values, few
@@ -1401,8 +1551,8 @@ ADS_TEST( "concurrent-union-find-edges" )
    }
   }
  CHECK_THROWS( ConcurrentUnionFind( std::size_t( 1 ) << 31 ) ,
-	       contract_violation );
- CHECK_THROWS( ConcurrentUnionFind( std::size_t( -1 ) ) , contract_violation );
+	       std::length_error );
+ CHECK_THROWS( ConcurrentUnionFind( std::size_t( -1 ) ) , std::length_error );
  // the parents written by the blocks of a parallel loop
  {
   ThreadPool pool( 4 );

@@ -27,11 +27,12 @@
  * of \f$ \mathit{SA} \f$ with a stack, each place pushed and popped once, and
  * the two prefixes of a phrase are compared symbol by symbol, at most
  * \f$ \ell + 1 \f$ comparisons each, which sum to \f$ O( n ) \f$ over the
- * phrases. Hence \f$ O( n ) \f$ time with the suffix array of SA-IS, and two
- * arrays of \f$ n \f$ integers of 32 bits besides the text and the suffix
- * array, which is freed before the parse; the source found is the previous
- * or the next smaller value, not the closest one of the same chapter, with
- * the same lengths.
+ * phrases. Hence \f$ O( n ) \f$ time with the suffix array of the engineered
+ * SA-IS [see `SuffixSorting.h`], of 32 bits a place below \f$ 2^{31} - 1 \f$
+ * bytes, and two arrays of \f$ n \f$ integers of 32 bits besides the text and
+ * the suffix array, which is freed before the parse; the source found is the
+ * previous or the next smaller value, not the closest one of the same chapter,
+ * with the same lengths.
  *
  * The contracts [see `Contract.h`]: \f$ n < 2^{32} - 1 \f$, since
  * \f$ 2^{32} - 1 \f$ marks a missing value; the audit is that the phrases
@@ -69,6 +70,7 @@
 #include "ADS/Contract.h"
 #include "ADS/compression/LempelZiv.h"
 #include "ADS/string/SuffixArray.h"
+#include "ADS/string/SuffixSorting.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -119,7 +121,7 @@ namespace ADS
 /// 14 & \quad \textbf{return}\ P
 /// \end{array}}
 /// \f]
-/// \pre \f$ |s| < 2^{32} - 1 \f$
+/// \throw std::length_error if \f$ |s| \ge 2^{32} - 1 \f$
 /// \post `lz77Decode( result ) == s` (an audit)
 [[nodiscard]] inline std::vector< LZ77Phrase >
 lz77ParseLinear( std::string_view s );

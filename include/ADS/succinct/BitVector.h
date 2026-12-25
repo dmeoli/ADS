@@ -32,7 +32,11 @@
  * targets whose compress of 64 bytes is one instruction (AVX-512 VBMI2),
  * the places of the 1s are the indices of the lanes compressed by the mask
  * of the word, and the \f$ k \f$-th is read by a permutation of the
- * bytes. It is the last step of every select in ADS, in place of the
+ * bytes. The deposit of \f$ 2^k \f$ on the 1s of the word (PDEP of BMI2,
+ * Pandey, Bender and Johnson) is not used, since Highway has no portable
+ * operation for it, at the cost of about 96 instructions per `select1()` of
+ * `RankSelect` instead of 56, measured on a Zen 4 with the target AVX2.
+ * It is the last step of every select in ADS, in place of the
  * tables of the small blocks of the classical analysis (Jacobson, Clark).
  * The kernels that the directories of rank and select share are here too,
  * in `detail`: the 1s of a prefix of a line of 512 bits, one kernel with a
@@ -62,6 +66,8 @@
  * \see S. Gog, M. Petri, Optimized succinct data structures for massive
  *      data, Software: Practice and Experience 44(11), 1287-1314, 2014,
  *      doi:10.1002/spe.2198
+ * \see P. Pandey, M. A. Bender, R. Johnson, A fast x86 implementation of
+ *      select, arXiv:1706.00990, 2017
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n

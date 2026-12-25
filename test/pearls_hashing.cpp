@@ -212,7 +212,7 @@ ADS_TEST( "universal-classes" )
 	DotProductHash( 2 , 63 ).universe() == ( 1ULL << 63 ) );
  CHECK_THROWS( DotProductHash( 1 , 1 ) , contract_violation );
  CHECK_THROWS( DotProductHash( 5 , 0 ) , contract_violation );
- CHECK_THROWS( DotProductHash( ( 1ULL << 32 ) + 1 , 1 ) , contract_violation );
+ CHECK_THROWS( DotProductHash( ( 1ULL << 32 ) + 1 , 1 ) , std::length_error );
  CHECK_THROWS( DotProductHash( 5 , std::vector< std::uint64_t >() ) ,
 	       contract_violation );
  CHECK_THROWS( DotProductHash( 5 , std::vector< std::uint64_t >( { 5 } ) ) ,
@@ -987,6 +987,35 @@ ADS_TEST( "front-coding" )
 	       contract_violation );
  CHECK_THROWS( E.access( 0 ) , contract_violation );
  CHECK_THROWS( FrontCodedDictionary::bucketed( D , 0 ) , contract_violation );
+ }
+
+// the iterators of a front coding built at any rank, decoded from the
+// anchor before it (from a rank of a bucket with no string before them they
+// gave the rest alone, "\0\0c" for "abc"), equal only on the same
+// dictionary; the bytes held, the characters, a shared prefix and a place
+// per string, the place of the end and one per anchor, beside the bytes of
+// the coding
+ADS_TEST( "front-coding-iterator" )
+{
+ const std::vector< std::string > D = { "a" , "ab" , "abc" };
+ const auto F = FrontCodedDictionary::bucketed( D , 16 ) ,
+	    G = FrontCodedDictionary::bucketed( D , 16 );
+ using It = FrontCodedDictionary::const_iterator;
+ CHECK( *It( &F , 2 ) == "abc" && *It( &F , 1 ) == "ab" );
+ auto it = It( &F , 1 );
+ CHECK( *++it == "abc" && ++it == F.end() );
+ CHECK( It( &F , 1 ) == It( &F , 1 ) && ! ( It( &F , 1 ) == It( &G , 1 ) ) &&
+	! ( F.end() == G.end() ) );
+ std::mt19937 g( 65 );
+ for( const std::size_t b : { 1u , 3u , 8u } ) {
+  const auto R = randomDictionary( g , 40 , 3 , 6 );
+  const auto T = FrontCodedDictionary::bucketed( R , b );
+  for( std::size_t i = 0 ; i < R.size() ; ++i )
+   CHECK( std::equal( It( &T , i ) , T.end() ,
+		      R.begin() + std::ptrdiff_t( i ) , R.end() ) );
+  }
+ CHECK( F.codeBytes() == 3 * 2 &&  // a code of a length and a rest each
+	F.bytes() == F.characters() + ( 3 + 4 + 1 ) * sizeof( std::size_t ) );
  }
 
 // the locality-preserving front coding: at most ( 1 + 2 / ( c - 2 ) )

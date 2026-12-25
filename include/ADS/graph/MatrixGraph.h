@@ -41,6 +41,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
+#include "ADS/Portable.h"
 #include "ADS/graph/Graph.h"
 
 #include <cstddef>

@@ -599,6 +599,12 @@ an orientation of the edges in which each vertex receives at most one edge
 in one of them, evicting the key that occupies it to its other place; a
 lookup reads at most two places ([§7.7](07-dictionary.md#sec-7-7)).
 
+**Current arc.** In the push-relabel, the edge of a node from which its
+next discharge starts: it stays at the edge that emptied the excess and goes
+back to the first when the node is relabeled, which bounds the scans of the
+edges by the pushes and the relabelings
+([§14.10.2](14-graph.md#sec-14-10-2)).
+
 **Cursor.** A link given as the index of a place of a vector rather than as
 a pointer, so that the cells of linked structures lie in one block of
 memory ([§2.11](02-sequence.md#sec-2-11)).
@@ -630,6 +636,11 @@ comparisons ([§6.1](06-search.md#sec-6-1)).
 
 **Degree property.** The property of a 2-4 tree that each internal node has
 2, 3 or 4 children ([§8.10.1](08-tree.md#sec-8-10-1)).
+
+**Delivery.** The calls by which a subject tells an event, or the net
+events of a batch, to its observers; a change that an observer makes during
+one is collected and told after it (since 0.2.0)
+([§1.13](01-introduction.md#sec-1-13)).
 
 **Delta-stepping.** The parallel shortest paths that relax at each step the
 active nodes whose distance lies in the current bucket of width $\Delta$
@@ -2544,6 +2555,13 @@ least $1 - n^{-c}$ for a constant $c > 0$
 violates the condition that every base satisfies when $n$ is prime, or
 shares a factor with $n$; the test of Miller and Rabin looks for one among
 $K$ random bases ([§17.8](17-numeric.md#sec-17-8)).
+
+**Witness of a run.** The counter of the calls of a `run( p , f )` that
+have begun, at the level 3 of the contracts: each call waits before its
+body until all $p$ have arrived, and a run whose calls do not all begin
+within `ADS_RUN_WITNESS_MS` milliseconds makes no body and throws
+`contract_violation` instead of waiting forever (since 0.2.0;
+[§25.5](25-parallel.md#sec-25-5)).
 
 **Word.** An unsigned integer of 64 bits treated as a set of the places of
 its 1 bits, with the bit $x_k$ in the place $k$

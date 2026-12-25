@@ -61,7 +61,11 @@ and $a \bmod m \in [ 0 , m )$ the remainder. A matrix is $m \times n$,
 and a sparse one has $\mathit{nnz}$ nonzero entries, the others being 0,
 which are not stored. In the sections on the random numbers, $g$ is a generator
 of words of 64 bits, uniform and independent by assumption, and $U$ a
-real uniform in $[ 0 , 1 )$ or in $( 0 , 1 )$.
+real uniform in $[ 0 , 1 )$ or in $( 0 , 1 )$; the samplings take the latter
+as the midpoint $( k + 1/2 ) / r$ of one of $r \le 2^{52}$ equal cells, which
+is exact and at most $1 - 2^{-53}$ (on 64 bits, $k$ the top 52 bits of a
+word), so that $\lfloor V U \rfloor < V$ for every count $V$ below
+$2^{53}$ (since 0.2.0).
 [Table 17.1](17-numeric.md#tab-17-1) lists the representations of the
 area with the cost of their main operations.
 

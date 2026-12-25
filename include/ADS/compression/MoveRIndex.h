@@ -37,10 +37,13 @@
  * the transform comes from the suffix array of SA-IS [see
  * `BurrowsWheeler.h`].
  *
- * The contracts [see `Contract.h`]: \f$ n < 2^{32} \f$, a pattern is not
- * empty; each place found by `locate()` is an occurrence, an audit against
- * the text kept for it only at the level of the audits. The functions are
- * defined in `MoveRIndex.tpp`.
+ * The places, the rows and the intervals are kept in as many bits as they
+ * need, so that the text may have any length, \f$ 2^{32} \f$ bytes or more
+ * included (since 0.2.0).
+ *
+ * The contracts [see `Contract.h`]: a pattern is not empty; each place found
+ * by `locate()` is an occurrence, an audit against the text kept for it only
+ * at the level of the audits. The functions are defined in `MoveRIndex.tpp`.
  *
  * \see N. Bertram, J. Fischer, L. Nalbach, Move-r: optimizing the r-index,
  *      Proc. 22nd SEA, LIPIcs 301, 1, 2024, doi:10.4230/LIPIcs.SEA.2024.1
@@ -134,7 +137,6 @@ class MoveRIndex
  ///     \text{ of } x - 1
  /// \end{array}}
  /// \f]
- /// \pre \f$ |s| < 2^{32} \f$
  explicit MoveRIndex( std::string_view s );
 
  /// the length \f$ n \f$ of the text

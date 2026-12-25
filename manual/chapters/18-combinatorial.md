@@ -409,9 +409,10 @@ size of the intersection of two sets of bits with no array in between.
 of $x$, in order, in the places of the 1 bits of the mask $m$, and the *gather*
 `pext( x , m )` gathers the bits of $x$ in the places of the 1 bits of $m$ into
 the low places. Each is a loop of $\nu( m )$ iterations over the 1 bits of $m$:
-the two instructions of BMI2 would need a branch on the processor, and we
-remark that they are microcoded on the processors of AMD before Zen 3, with
-a time that grows with $\nu( m )$ as that of the loop.
+the two instructions of BMI2 would need a branch on the processor, Highway
+has no portable operation for them, and we remark that they are microcoded on
+the processors of AMD before Zen 3, with a time that grows with $\nu( m )$ as
+that of the loop.
 
 --8<-- "generated/FastBitwise-pdep.pseudo.md"
 
