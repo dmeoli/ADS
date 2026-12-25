@@ -312,9 +312,9 @@ message(STATUS "ADS: libsais ${ADS_USE_LIBSAIS}")
 # Highway compiles and links with it, and otherwise fetch the release
 # ADS_HWY_VERSION and build it with ADS, installed beside it; OFF, for the
 # builds that cannot have it (and the jobs that test the scalar code),
-# leaves the scalar code of ADS and a prefetch that does nothing. Highway
-# chooses the instructions of the processor when the program runs, so that
-# no flag of the compiler is needed.
+# leaves the scalar code of ADS and a prefetch that does nothing. The
+# kernels are compiled for the instructions that the flags of the compiler
+# give, or for all of them with ADS_SIMD_DISPATCH (below).
 set(ADS_WITH_HIGHWAY ON CACHE STRING
     "the vector kernels on Google Highway: ON (found or fetched) or OFF")
 set_property(CACHE ADS_WITH_HIGHWAY PROPERTY STRINGS ON AUTO OFF)
@@ -356,6 +356,20 @@ if (ADS_HWY_MODE STREQUAL "AUTO" OR ADS_WITH_HIGHWAY)
     target_link_libraries(ADS INTERFACE ADS::Highway)
 endif ()
 message(STATUS "ADS: Highway ${ADS_USE_HIGHWAY}")
+
+# The kernels of Simd.h (since 0.2.0): OFF, the default, compiles them only
+# for the vector instructions that the flags of the compiler give, each
+# unit at the cost of one with no vectors; ON compiles them for every set
+# that Highway knows and chooses among them when the program runs, for one
+# binary shipped to many machines, at about twice the time and the memory
+# of the compiler per unit. The setting reaches every unit of the clients
+# through the targets of ADS, so that it is the same in all of them
+option(ADS_SIMD_DISPATCH
+       "the kernels of Highway for every set of instructions, chosen at run"
+       OFF)
+if (ADS_USE_HIGHWAY AND ADS_SIMD_DISPATCH)
+    target_compile_definitions(ADS INTERFACE ADS_SIMD_DISPATCH=1)
+endif ()
 
 # The interoperation with abLEMON [see include/ADS/interop/lemon] and the
 # solves from scratch that ADS delegates to it [see Matching.h and
@@ -1244,6 +1258,9 @@ endif ()
 if (ADS_USE_HIGHWAY)
     string(APPEND ADS_PC_REQUIRES " libhwy-contrib libhwy")
     string(APPEND ADS_PC_CFLAGS " -DADS_WITH_HIGHWAY")
+    if (ADS_SIMD_DISPATCH)
+        string(APPEND ADS_PC_CFLAGS " -DADS_SIMD_DISPATCH=1")
+    endif ()
 endif ()
 configure_file(cmake/ads.pc.in ${CMAKE_CURRENT_BINARY_DIR}/ads.pc @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ads.pc

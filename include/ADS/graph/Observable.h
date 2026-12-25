@@ -547,7 +547,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
      [[unlikely]] {
     if constexpr( Subject::dynamic ||
 		  ! ( Subject::template listened< EdgeInserted< Weight > > ||
-		      Subject::template listened< WeightChanged< Weight > > ) )
+		      Subject::template listened< WeightChanged< Weight > > ))
      insertEdgeCold( u , v , w );
     else
      insertEdgeTold( u , v , w );

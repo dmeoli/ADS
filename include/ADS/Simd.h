@@ -5,15 +5,21 @@
  * The vector kernels of ADS on Google Highway, with `ADS_WITH_HIGHWAY`: the
  * loops over arrays that a structure of ADS hands over whole (the 1 bits
  * of an array of words, the intersection of two sorted arrays, the hash of
- * a long key), written once on the portable operations of Highway and
- * compiled for every set of vector instructions that Highway knows on the
- * machine of the compiler (SSE2 to AVX-512 on x86-64, NEON and SVE on
- * ARM, and the others), of which Highway calls, when the program runs, the
- * best that the processor has. The code of ADS then tests no processor,
- * compiler or system, and a program built without any flag of the machine
- * runs the instructions of the processor it finds. A kernel is reached by
- * one call through a table of pointers, which costs as much as a call that
- * is not inlined; the kernels that run on a few bytes in the middle of a
+ * a long key), written once on the portable operations of Highway. By
+ * default (since 0.2.0) they are compiled for the set of vector
+ * instructions that the flags of the compiler give (SSE2 on x86-64 and NEON
+ * on AArch64 without flags, AVX2 with `-march=x86-64-v3`, the machine of
+ * the build with `-march=native`), at the cost of a unit with no vectors;
+ * with `ADS_SIMD_DISPATCH` 1 they are compiled for every set that Highway
+ * knows on the machine of the compiler (SSE2 to AVX-512 on x86-64, NEON
+ * and SVE on ARM, and the others), of which Highway calls, when the
+ * program runs, the best that the processor has, so that one binary runs
+ * the instructions of each processor it finds, at about twice the time and
+ * the memory of the compiler for each unit that includes this header. The
+ * code of ADS tests no processor, compiler or system either way, and the
+ * results are the same. With the dispatch, a kernel is reached by one call
+ * through a table of pointers, which costs as much as a call that is not
+ * inlined; the kernels that run on a few bytes in the middle of a
  * search (a group of control bytes of a hash table, a node of a tree) are
  * instead inlined at the instructions given to the compiler [see
  * SimdInline.h], where a call would cost more than the kernel.
@@ -65,6 +71,19 @@
 /// too, 0 (the default) to run its vector code [see the file]
 #ifndef ADS_SIMD_SCALAR
  #define ADS_SIMD_SCALAR 0
+#endif
+
+/// 1 to compile the kernels of this header for every set of vector
+/// instructions that Highway knows and to choose among them when the
+/// program runs, 0 (the default, since 0.2.0) to compile them only for the
+/// set that the flags of the compiler give, as the kernels of SimdInline.h
+/// (`HWY_COMPILE_ONLY_STATIC`); it must be the same in all the units of a
+/// program
+#ifndef ADS_SIMD_DISPATCH
+ #define ADS_SIMD_DISPATCH 0
+#endif
+#if ! ADS_SIMD_DISPATCH && ! defined( HWY_COMPILE_ONLY_STATIC )
+ #define HWY_COMPILE_ONLY_STATIC 1
 #endif
 
 /// 1 if the vector branches of ADS are compiled, i.e., with
