@@ -170,7 +170,8 @@ passed to the calls, since a call that waits for the others (a barrier) must
 see it to return.
 4. Gangs (proposed): `bool try_run( p , f )`, which opens the run only if p - 1
 workers are idle; runs per team (one run per `Team`, so disjoint gangs
-coexist); a documented, checked refusal (`ADS_PRE`) of a run nested in a run of
+coexist); a documented refusal, at every contract level (not an `ADS_PRE`, which
+vanishes at level 0), of a run nested in a run of
 the same team (pool) instead of the silent deadlock; a run on another team
 from inside a call is admitted when that team has no run open, refused
 otherwise (as on feature/wp88-pool-lock-order, section 25.3).
