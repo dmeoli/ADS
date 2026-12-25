@@ -68,8 +68,12 @@
  *
  * The contracts [see `Contract.h`]: `nth` in
  * \f$ [ \mathit{first} , \mathit{last} ) \f$; the items before `nth` are not
- * larger than it and those after it not smaller, an audit. The function is
- * defined in `NthElement.tpp`.
+ * larger than it and those after it not smaller, an audit. Unlike
+ * `std::nth_element`, the items must be copyable, since each round keeps a
+ * copy of its pivot, and their move assignment must accept an item moved
+ * from itself, as that of the types of `std` does, since the partition of
+ * Lomuto moves with no branch on the place. The function is defined in
+ * `NthElement.tpp`.
  *
  * \see R. W. Floyd, R. L. Rivest, Expected time bounds for selection,
  *      Communications of the ACM 18(3), 165-172, 1975,

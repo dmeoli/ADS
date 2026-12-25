@@ -53,10 +53,26 @@ void mkqs( Store && A , std::size_t lo , std::size_t hi , std::size_t d )
    else
     ++i;
    }
-  mkqs( A , lo , lt , d );  // smaller: the same character
-  if( v >= 0 )
-   mkqs( A , lt , gt , d + 1 );  // equal: the next character
-  lo = gt;                    // larger: the same, iterated
+  // the smaller ones and the larger ones by the same character, the equal
+  // ones by the next (none if the strings ended there): the largest part
+  // iterated, the others by a call, so that the depth of the calls is at
+  // most log2 n, whatever the length of the strings
+  struct Part
+  {
+   std::size_t lo , hi , d;
+   };
+  const Part P[ 3 ] = { { lo , lt , d } , { gt , hi , d } ,
+			{ lt , v >= 0 ? gt : lt , d + 1 } };
+  std::size_t m = 0;
+  for( std::size_t j = 1 ; j < 3 ; ++j )
+   if( P[ j ].hi - P[ j ].lo > P[ m ].hi - P[ m ].lo )
+    m = j;
+  for( std::size_t j = 0 ; j < 3 ; ++j )
+   if( j != m )
+    mkqs( A , P[ j ].lo , P[ j ].hi , P[ j ].d );
+  lo = P[ m ].lo;
+  hi = P[ m ].hi;
+  d = P[ m ].d;
   }
  }
 

@@ -402,46 +402,66 @@ inline std::size_t sharedPrefix( const std::string * s , std::size_t n ,
 /// strings go back and forth between s and t, one move per pass, and end
 /// in the array sorted, s if home and t otherwise; the prefix that all of
 /// them share from d is skipped [see sharedPrefix()], so that equal keys
-/// and long shared prefixes make no pass of their own
+/// and long shared prefixes make no pass of their own. The buckets wait on
+/// an explicit stack, as in Kärkkäinen and Rantala, so that the depth of
+/// the calls does not grow with the length of the strings
 inline void msd( std::string * s , std::string * t , std::uint16_t * k ,
 		 std::size_t n , std::size_t d , bool home )
 {
- if( n <= 16 ) {  // the rest of the strings
-  for( std::size_t i = 1 ; i < n ; ++i )
-   for( std::size_t j = i ;
-	( j > 0 ) && ( s[ j ].compare( d , std::string::npos , s[ j - 1 ] , d ,
-				       std::string::npos ) < 0 ) ;
-	--j )
-    std::swap( s[ j ] , s[ j - 1 ] );
-  if( ! home )
-   std::move( s , s + n , t );
-  return;
-  }
- bool equal;
- d += sharedPrefix( s , n , d , equal );
- std::array< std::size_t , 258 > c{};
- if( ! equal )
-  for( std::size_t i = 0 ; i < n ; ++i ) {
-   k[ i ] = charAt( s[ i ] , d );
-   ++c[ k[ i ] + 1 ];
+ struct Bucket  // a bucket to sort, as the arguments of a call
+ {
+  std::string * s , * t;
+  std::uint16_t * k;
+  std::size_t n , d;
+  bool home;
+  };
+ std::vector< Bucket > S( 1 , Bucket{ s , t , k , n , d , home } );
+ while( ! S.empty() ) {
+  const Bucket B = S.back();
+  S.pop_back();
+  s = B.s;
+  t = B.t;
+  k = B.k;
+  n = B.n;
+  d = B.d;
+  home = B.home;
+  if( n <= 16 ) {  // the rest of the strings
+   for( std::size_t i = 1 ; i < n ; ++i )
+    for( std::size_t j = i ;
+	 ( j > 0 ) && ( s[ j ].compare( d , std::string::npos , s[ j - 1 ] ,
+					d , std::string::npos ) < 0 ) ;
+	 --j )
+     std::swap( s[ j ] , s[ j - 1 ] );
+   if( ! home )
+    std::move( s , s + n , t );
+   continue;
    }
- if( equal || ( c[ 1 ] == n ) ) {  // all equal
-  if( ! home )
-   std::move( s , s + n , t );
-  return;
-  }
- for( std::size_t r = 0 ; r + 1 < c.size() ; ++r )
-  c[ r + 1 ] += c[ r ];
- for( std::size_t i = 0 ; i < n ; ++i )
-  t[ c[ k[ i ] ]++ ] = std::move( s[ i ] );
- for( std::size_t r = 0 ; r < 257 ; ++r ) {  // bucket r: [ b , e )
-  const std::size_t b = r == 0 ? 0 : c[ r - 1 ] , e = c[ r ];
-  if( ( r == 0 ) || ( e - b < 2 ) ) {  // sorted: back home
-   if( home )
-    std::move( t + b , t + e , s + b );
+  bool equal;
+  d += sharedPrefix( s , n , d , equal );
+  std::array< std::size_t , 258 > c{};
+  if( ! equal )
+   for( std::size_t i = 0 ; i < n ; ++i ) {
+    k[ i ] = charAt( s[ i ] , d );
+    ++c[ k[ i ] + 1 ];
+    }
+  if( equal || ( c[ 1 ] == n ) ) {  // all equal
+   if( ! home )
+    std::move( s , s + n , t );
+   continue;
    }
-  else
-   msd( t + b , s + b , k + b , e - b , d + 1 , ! home );
+  for( std::size_t r = 0 ; r + 1 < c.size() ; ++r )
+   c[ r + 1 ] += c[ r ];
+  for( std::size_t i = 0 ; i < n ; ++i )
+   t[ c[ k[ i ] ]++ ] = std::move( s[ i ] );
+  for( std::size_t r = 0 ; r < 257 ; ++r ) {  // bucket r: [ b , e )
+   const std::size_t b = r == 0 ? 0 : c[ r - 1 ] , e = c[ r ];
+   if( ( r == 0 ) || ( e - b < 2 ) ) {  // sorted: back home
+    if( home )
+     std::move( t + b , t + e , s + b );
+    }
+   else
+    S.push_back( Bucket{ t + b , s + b , k + b , e - b , d + 1 , ! home } );
+   }
   }
  }
 

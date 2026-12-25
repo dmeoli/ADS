@@ -10,8 +10,11 @@
  * \f$ A[ \mathit{start} .. \mathit{end} ] \f$, the first one if it occurs
  * more than once, as the selection sort of section 2.7.1 asks; `minMax()`
  * and `minMaxDivide()`, beyond the book, give the minimum and the maximum
- * together with \f$ \lceil 3 n / 2 \rceil - 2 \f$ comparisons, by pairs and
- * by halves, which Pohl proved optimal.
+ * together, by pairs and by halves: `minMax()` with \f$ \lceil 3 n / 2
+ * \rceil - 2 \f$ comparisons, which Pohl proved optimal, `minMaxDivide()`
+ * with \f$ C( n ) = C( \lceil n / 2 \rceil ) + C( \lfloor n / 2 \rfloor )
+ * + 2 \f$, \f$ C( 2 ) = 1 \f$, as many when \f$ n \f$ is a power of 2
+ * and up to \f$ n / 6 \f$ more otherwise (e.g., 8 for \f$ n = 6 \f$).
  *
  * The contracts [see `Contract.h`]: `argmin()` needs
  * \f$ \mathit{start} \le \mathit{end} < n \f$ and `min()` a vector that is

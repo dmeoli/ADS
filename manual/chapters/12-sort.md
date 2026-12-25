@@ -1784,7 +1784,7 @@ size of a block and $c_{\max}$ the most splitters in a cell.
 
 The grid fails where the keys are dense with respect to their mean on the range
 (the laws with a heavy tail, such as those of Zipf and Pareto, and the clusters
-far apart), where some cell of the finest grid allowed holds more than
+far apart), where some cell of the finest grid tried holds more than
 $c_{\max}$ splitters, or where the sample repeats its quantiles (few distinct
 keys). One can see both on the sample before any key
 moves, and the sort then
@@ -2349,7 +2349,10 @@ group of equal strings, or of strings with a long common prefix, costs one
 comparison instead of one pass per character, and the groups of at most 16
 strings are sorted by insertion ([McIlroy et al.
 1993](Z-bibliography.md#ref-mcilroy1993r); [Kärkkäinen and Rantala
-2008](Z-bibliography.md#ref-karkkainen2008)).
+2008](Z-bibliography.md#ref-karkkainen2008)). The buckets still to sort wait on
+an explicit stack instead of in nested calls, so that a long common prefix
+(e.g., the strings $a^i b$ for $i$ up to some thousands) cannot overflow the
+stack of the thread (since 0.2.0).
 
 <span id="lem-12-39"></span>**Lemma 12.39.** *`msdRadixSort()` sorts $n$
 strings in $O( ( 1 + \sigma / 16 ) D + n )$ time.*
@@ -2376,8 +2379,10 @@ strings by one character at a time ([Algorithm 12.25](12-sort.md#alg-12-25)): a
 partition into three parts, the strings whose character $d$ is smaller, equal
 and larger than that of the pivot, the equal part going on with the character
 $d + 1$ and the others with $d$. It is the sort that corresponds to the ternary
-search tree of the same paper, and its pivot is (simply) the first string of
-the part. It sorts in place and is not stable.
+search tree of the same paper, and its pivot is the middle string of the part;
+of the three parts the largest is iterated and the others are sorted by a
+call, so that the calls nest at most $\log_2 n$ deep whatever the length of
+the strings (since 0.2.0). It sorts in place and is not stable.
 
 <span id="lem-12-40"></span>**Lemma 12.40.** *`multikeyQuickSort()` makes at
 most $( \sigma + 2 ) ( D + n )$ comparisons of characters on $n$ strings
@@ -2714,7 +2719,12 @@ registers are there (unless a sample shows at most 16 distinct strings) and
 to `msdRadixSort()` otherwise. With any other order, items copied as bytes
 go to `pdqSort()` below `kRadix` items, to the merges if they have few runs,
 and otherwise to `sampleSort()`. Any other item goes to `pdqSort()` or, from
-`kRadix` items, to `sampleSort()`.
+`kRadix` items, to `sampleSort()`, whose buckets are built by the default
+constructor of the items; an item with no default constructor (e.g.,
+`struct K { explicit K( int ); }`) goes to `pdqSort()` at any size, so that
+`sort()` asks of the items only what `std::sort()` asks, and so does
+`mergeSort()`, whose buffer is then built by moves out of the vector and back
+(since 0.2.0).
 
 `stableSort()` makes the same choices where two equal items cannot be told
 apart (the numbers and the strings), but for the floating point numbers that

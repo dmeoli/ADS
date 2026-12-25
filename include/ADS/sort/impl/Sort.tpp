@@ -643,6 +643,8 @@ void sort( Store && A , C less )
   else
    sampleSort( A , less );  // its buckets of equal keys
   }
+ else if constexpr( ! std::default_initializable< T > )
+  pdqSort( A , less );  // the buckets of sampleSort() need T()
  else if( A.size() < kRadix )
   pdqSort( A , less );
  else
