@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 CubishArrayStack< T >::CubishArrayStack( std::initializer_list< T > l )
@@ -313,6 +314,7 @@ bool CubishArrayStack< T >::full( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

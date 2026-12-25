@@ -124,6 +124,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the customization point of the messages that are not trivially copyable
 /// for `MPIMailbox`: a specialization `MPICodec< Msg >` has
@@ -990,6 +991,7 @@ class MPIMailbox< Msg , false >
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 #endif /* ADS_WITH_MPI */

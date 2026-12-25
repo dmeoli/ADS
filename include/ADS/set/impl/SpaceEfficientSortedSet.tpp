@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::totally_ordered T >
  requires std::semiregular< T >
@@ -310,6 +311,7 @@ bool SpaceEfficientSortedSet< T >::valid( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

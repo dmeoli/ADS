@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -283,6 +284,7 @@ bool MPSCInbox< T , B >::empty( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

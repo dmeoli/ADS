@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline BoolSet::BoolSet( long N )
 {
@@ -215,6 +216,7 @@ inline BoolSet setSymmetricDifference( const BoolSet & A , const BoolSet & B )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

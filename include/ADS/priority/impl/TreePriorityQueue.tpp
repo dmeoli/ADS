@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , std::totally_ordered P >
 bool TreePriorityQueue< T , P >::empty( void ) const
@@ -86,6 +87,7 @@ bool TreePriorityQueue< T , P >::consistent( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

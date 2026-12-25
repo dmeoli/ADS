@@ -19,6 +19,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 #define ADS_DPGM_T                                                            \
  template< class K, class V, std::size_t E, std::size_t B, std::size_t I >    \
@@ -424,6 +425,7 @@ std::size_t ADS_DPGM::levels( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

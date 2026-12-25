@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , class F >
 long interpolationSearch( const std::vector< T > & A , const T & v ,
@@ -57,6 +58,7 @@ long interpolationSearch( const std::vector< T > & A , const T & v )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

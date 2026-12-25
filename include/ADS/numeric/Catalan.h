@@ -63,6 +63,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the number \f$ C_n \f$ of Catalan, the binary trees of \f$ n \f$ nodes
 ///
@@ -86,6 +87,7 @@ T catalan( int n );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

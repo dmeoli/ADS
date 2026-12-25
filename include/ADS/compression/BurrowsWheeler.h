@@ -150,6 +150,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the transform of Burrows and Wheeler: the last column of \f$ M' \f$
 /// without the \f$ \$ \f$, and the row of the \f$ \$ \f$
@@ -434,6 +435,7 @@ bzipDecompress( std::span< const std::uint8_t > code );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

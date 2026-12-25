@@ -36,6 +36,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -60,6 +61,7 @@ inline void prefetch( const void * p )
 
 }  // end( namespace detail )
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 #endif /* Spin.tpp included */

@@ -119,6 +119,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// whether \f$ \mathit{succ} \f$ is a list: one tail \f$ t \f$ with
 /// \f$ \mathit{succ}[ t ] = t \f$, and every item reached from the only item
@@ -385,6 +386,7 @@ void externalListRank( const DiskFile< std::size_t > & succ ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

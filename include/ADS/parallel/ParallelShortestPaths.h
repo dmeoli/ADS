@@ -124,6 +124,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the distances from \f$ s \f$ by the \f$ \Delta \f$-stepping of Meyer and
 /// Sanders, `infinity()` for the nodes not reached and for the unused names,
@@ -232,6 +233,7 @@ rhoStepping( E & ex , const G & g , int s ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

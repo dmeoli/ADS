@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 std::pair< T , std::vector< std::size_t > >
@@ -105,6 +106,7 @@ T painterPartition( const std::vector< T > & A , std::size_t k )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

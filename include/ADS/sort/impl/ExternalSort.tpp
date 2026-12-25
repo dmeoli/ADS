@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , class C >
 std::vector< std::vector< T > >
@@ -152,6 +153,7 @@ std::vector< T > externalSort( const std::vector< T > & input , std::size_t M ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

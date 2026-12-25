@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::size_t C >
 SellMatrix< C >::SellMatrix( const CsrMatrix & A , std::size_t sigma )
@@ -108,6 +109,7 @@ SellMatrix< C >::multiply( const std::vector< double > & x ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

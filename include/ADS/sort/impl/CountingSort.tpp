@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< RankStore Store , class T >
 void countingSort( Store && A , std::size_t k )
@@ -43,6 +44,7 @@ ADS_SORT_FORWARD void countingSort( std::vector< T > & A , std::size_t k )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

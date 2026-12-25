@@ -83,7 +83,10 @@
 /*--------------------------- NAMESPACE ------------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-namespace ADS::lemon_interop
+namespace ADS
+{
+ADS_CONFIG_BEGIN
+namespace lemon_interop
 {
 
 /*--------------------------------------------------------------------------*/
@@ -274,7 +277,9 @@ class ObservedMap : public mod::Observed< ObservedMap< GR , Map , A ,
 
 /*--------------------------------------------------------------------------*/
 
-}  // end( namespace ADS::lemon_interop )
+}  // end( namespace lemon_interop )
+ADS_CONFIG_END
+}  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/
 

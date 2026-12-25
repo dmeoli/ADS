@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline BitVector BVGraph::copyList( const List & s , const List & ref )
 {
@@ -248,6 +249,7 @@ inline void BVGraph::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

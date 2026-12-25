@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline std::vector< LZ77Phrase > lz77ParseLinear( std::string_view s )
 {
@@ -67,6 +68,7 @@ inline std::vector< LZ77Phrase > lz77ParseLinear( std::string_view s )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

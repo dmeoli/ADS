@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 void TreapList< T >::rotateRight( Ptr & t )
@@ -200,6 +201,7 @@ bool TreapList< T >::valid( const Ptr & t )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

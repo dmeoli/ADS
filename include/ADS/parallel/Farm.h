@@ -98,6 +98,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the farm of a master and \f$ w \f$ workers with feedback: `start( emit )`
 /// (or `start( emit , w )`), then `onResult( r , emit )` on each result of
@@ -163,6 +164,7 @@ void feedbackFarm( FastFlowExecutor & ex , std::size_t w , S && start ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

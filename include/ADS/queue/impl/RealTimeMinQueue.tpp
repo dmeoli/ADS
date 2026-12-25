@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , class C >
 void RealTimeMinQueue< T , C >::enqueue( const T & x )
@@ -83,6 +84,7 @@ void RealTimeMinQueue< T , C >::clear( void )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , std::size_t B >
 MPSCQueue< T , B >::~MPSCQueue()
@@ -178,6 +179,7 @@ bool MPSCQueue< T , B >::empty( void )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

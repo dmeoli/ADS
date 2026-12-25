@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 T trappingRainWater( const std::vector< T > & h )
@@ -163,6 +164,7 @@ longestDistinctSegment( const std::vector< T > & A )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

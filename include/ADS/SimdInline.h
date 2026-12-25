@@ -61,7 +61,10 @@
 
 HWY_BEFORE_NAMESPACE();
 
-namespace ADS::detail::simd::HWY_NAMESPACE
+namespace ADS
+{
+ADS_CONFIG_BEGIN
+namespace detail::simd::HWY_NAMESPACE
 {
 
 namespace hn = hwy::HWY_NAMESPACE;
@@ -631,17 +634,24 @@ nibbleFilter32( const std::uint8_t * t ,
   }
  }
 
-}  // end( namespace ADS::detail::simd::HWY_NAMESPACE )
+}  // end( namespace detail::simd::HWY_NAMESPACE )
+ADS_CONFIG_END
+}  // end( namespace ADS )
 
 HWY_AFTER_NAMESPACE();
 
-namespace ADS::detail::simd
+namespace ADS
+{
+ADS_CONFIG_BEGIN
+namespace detail::simd
 {
 
 /// the kernels inlined at the set of the flags of the compiler
 namespace here = HWY_NAMESPACE;
 
-}  // end( namespace ADS::detail::simd )
+}  // end( namespace detail::simd )
+ADS_CONFIG_END
+}  // end( namespace ADS )
 
 #endif
 

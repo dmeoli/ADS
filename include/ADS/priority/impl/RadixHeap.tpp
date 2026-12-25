@@ -18,6 +18,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , std::integral K , unsigned B , class A , class P >
 inline void RadixHeap< T , K , B , A , P >::push( const T & x , K k )
@@ -291,6 +292,7 @@ bool RadixHeap< T , K , B , A , P >::bucketed( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

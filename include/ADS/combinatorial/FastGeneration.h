@@ -95,6 +95,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the \f$ n! \f$ arrangements of \f$ a \f$ by Heap's method, `visit( a )` on
 /// each
@@ -225,6 +226,7 @@ long forEachCombinationMask( int n , int t , F && visit );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -103,7 +103,10 @@
 /*--------------------------- NAMESPACE ------------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-namespace ADS::distributed
+namespace ADS
+{
+ADS_CONFIG_BEGIN
+namespace distributed
 {
 
 /// the items of \f$ A \f$ of all the processes of `comm` sorted by
@@ -343,7 +346,9 @@ void sort( E & ex , MPI_Comm comm , std::vector< T > & A , C less )
 
 /*--------------------------------------------------------------------------*/
 
-}  // end( namespace ADS::distributed )
+}  // end( namespace distributed )
+ADS_CONFIG_END
+}  // end( namespace ADS )
 
 #endif /* ADS_WITH_MPI */
 

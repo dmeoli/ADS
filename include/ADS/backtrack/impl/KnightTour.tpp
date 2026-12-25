@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline std::optional< std::vector< std::vector< int > > >
 knightTour( int n , int x , int y , bool warnsdorff )
@@ -76,6 +77,7 @@ knightTour( int n , int x , int y , bool warnsdorff )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

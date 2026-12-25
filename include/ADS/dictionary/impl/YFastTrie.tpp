@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::unsigned_integral U , class V , int W >
  requires TrieWidth< U , W >
@@ -180,6 +181,7 @@ bool YFastTrie< U , V , W >::consistent( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

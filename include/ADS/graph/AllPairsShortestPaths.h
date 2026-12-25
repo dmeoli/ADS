@@ -71,6 +71,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the distances, the predecessors and whether there is a negative cycle
 template< class D >
@@ -137,6 +138,7 @@ void addEdge( AllPairs< D > & R , int a , int b , const D & w );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

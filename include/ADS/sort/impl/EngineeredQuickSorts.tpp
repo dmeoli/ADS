@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -180,6 +181,7 @@ ADS_SORT_FORWARD void threeWayQuickSort( std::vector< T > & A , C less )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

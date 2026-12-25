@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V >
 std::optional< V > HashedTreap< K , V >::lookup( const K & k ) const
@@ -171,6 +172,7 @@ bool HashedTreap< K , V >::valid( const Ptr & t , const K * lo ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

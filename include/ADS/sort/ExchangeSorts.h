@@ -71,6 +71,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the bubble sort, each pass ending at the last swap of the previous one
 ///
@@ -292,6 +293,7 @@ decltype( auto ) gnomeSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

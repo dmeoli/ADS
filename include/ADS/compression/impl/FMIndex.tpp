@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline FMIndex::FMIndex( std::string_view s , std::size_t b , std::size_t mu )
     : f_n( s.size() ) , f_b( b ) , f_mu( mu ) , f_dollar( 0 )
@@ -187,6 +188,7 @@ inline void FMIndex::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

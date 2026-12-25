@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V >
 auto RandomizedSearchTree< K , V >::find( const K & k ) const -> Node *
@@ -193,6 +194,7 @@ bool RandomizedSearchTree< K , V >::valid( const Ptr & t , const K * lo ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

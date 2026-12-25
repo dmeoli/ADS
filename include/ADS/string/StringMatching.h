@@ -111,6 +111,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the places of all the occurrences of \f$ P \f$ in \f$ T \f$, by trying
 /// every shift
@@ -383,6 +384,7 @@ inline std::vector< std::size_t > twoWay( std::string_view T ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

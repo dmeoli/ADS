@@ -21,6 +21,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 #define ADS_PMA_T                                                             \
  template< class K, bool Z >                                                  \
@@ -990,6 +991,7 @@ bool ADS_PMA::wellFormed( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

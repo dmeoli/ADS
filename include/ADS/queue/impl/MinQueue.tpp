@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , class C >
 void MinQueue< T , C >::enqueue( const T & x )
@@ -64,6 +65,7 @@ const T & MinQueue< T , C >::min( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

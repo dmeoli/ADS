@@ -64,6 +64,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// a square of a matrix: its side and its upper left cell
 struct GridSquare
@@ -131,6 +132,7 @@ C countLatticePaths( const std::vector< std::vector< T > > & B );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::size_t M >
 ConcurrentPoolResource< M >::ConcurrentPoolResource( void )
@@ -215,6 +216,7 @@ std::size_t ConcurrentPoolResource< M >::bytes( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

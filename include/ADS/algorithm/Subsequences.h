@@ -61,6 +61,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// a longest increasing subsequence, \f$ O( n^2 ) \f$
 ///
@@ -130,6 +131,7 @@ T maxSubarraySum( const std::vector< T > & A );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K >
 ThreadedTree< K >::ThreadedTree( void )
@@ -162,6 +163,7 @@ bool ThreadedTree< K >::threaded( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /*------------------------------- THE DOMAIN -------------------------------*/
 
@@ -161,6 +162,7 @@ EpochDomain< R >::Local::Guard::~Guard()
  r.local.store( 0 , std::memory_order_release );
  }
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

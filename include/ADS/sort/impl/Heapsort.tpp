@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< RankStore Store , class T , class C >
 void maxHeapRestore( Store && A , std::size_t i , std::size_t dim , C less )
@@ -96,6 +97,7 @@ ADS_SORT_FORWARD bool isMaxHeap( const std::vector< T > & A , std::size_t dim ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

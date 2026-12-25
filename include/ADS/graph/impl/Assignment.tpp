@@ -18,6 +18,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class W , ReoptPolicy P , class E >
  requires std::is_arithmetic_v< W > &&
@@ -453,6 +454,7 @@ W Assignment< W , P , E >::columnPotential( int j )
  return( f_v[ j ] );
  }
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

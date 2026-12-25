@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 // the nodes 1 .. N are the heads of the items, the node 0 the head of the
 // list of the primary items; the secondary ones are on lists of their own
@@ -187,6 +188,7 @@ long ExactCover::solve( F && visit )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

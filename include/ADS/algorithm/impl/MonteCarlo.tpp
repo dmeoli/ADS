@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class F , class R >
 bool zeroPolynomial( F && p , std::size_t n , long d , int K , R & rng )
@@ -82,6 +83,7 @@ bool halfSatisfiable( F && f , std::size_t n , int K , R & rng )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

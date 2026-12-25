@@ -6,7 +6,7 @@
 #define ADS_LEMON_COMPAT_ALLOCATOR
 #include <memory>
 #include <utility>
-namespace ADS::lemon_interop {
+namespace ADS::lemon_compat {
 template< typename T >
 struct CompatAllocator : std::allocator< T > {
  template< typename U , typename... A >

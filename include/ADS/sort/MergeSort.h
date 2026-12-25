@@ -73,6 +73,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// \f$ A[ \mathit{start} .. \mathit{mid} ] \f$ and
 /// \f$ A[ \mathit{mid} + 1 .. \mathit{end} ] \f$, sorted, merged through
@@ -318,6 +319,7 @@ decltype( auto ) countInversions( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

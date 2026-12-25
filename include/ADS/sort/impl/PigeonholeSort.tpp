@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class V >
 std::vector< std::pair< int , V > >
@@ -41,6 +42,7 @@ pigeonholeSort( const std::vector< std::pair< int , V > > & A , int k )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::copy_constructible T , class C >
 RealTimeMinDeque< T , C >::RealTimeMinDeque( const RealTimeMinDeque & o )
@@ -217,6 +218,7 @@ void RealTimeMinDeque< T , C >::clear( void )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

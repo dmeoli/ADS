@@ -23,6 +23,8 @@
  #define __ADS_Unaligned
 /* self-identification: #endif constant */
 
+#include "ADS/Namespace.h"
+
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -31,7 +33,10 @@
 #include <cstring>
 #include <span>
 
-namespace ADS::detail
+namespace ADS
+{
+ADS_CONFIG_BEGIN
+namespace detail
 {
 
 /// x with its bytes turned around on a big-endian machine
@@ -91,7 +96,9 @@ byteHistogram( std::span< const std::uint8_t > s )
  return( f );
  }
 
-}  // end( namespace ADS::detail )
+}  // end( namespace detail )
+ADS_CONFIG_END
+}  // end( namespace ADS )
 
 #endif /* Unaligned.h included */
 

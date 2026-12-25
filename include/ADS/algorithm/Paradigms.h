@@ -74,6 +74,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the enumerative search from the first object \f$ z \f$: the answer
 /// \f$ o( z ) \f$ of the first \f$ z \f$ with \f$ a( z ) \f$, `next( z )`
@@ -200,6 +201,7 @@ std::vector< T > maximal( const std::vector< T > & X , B && better );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -69,6 +69,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS BoostMPICodec ----------------------------*/
@@ -106,6 +107,7 @@ struct BoostMPICodec
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 #endif /* ADS_WITH_MPI and Boost.MPI */

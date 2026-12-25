@@ -130,6 +130,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the first place of an item not smaller than \f$ v \f$ in the sorted
 /// \f$ A \f$, \f$ n \f$ if none, by the binary search with no branch
@@ -304,6 +305,7 @@ class SPlusTree
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

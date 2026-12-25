@@ -79,6 +79,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 using Adjacency = std::vector< std::vector< bool > >;  ///< an adjacency
 using Clause = std::vector< int >;                     ///< some literals
@@ -656,6 +657,7 @@ bribes( std::vector< long > M , const std::vector< bool > & ps );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

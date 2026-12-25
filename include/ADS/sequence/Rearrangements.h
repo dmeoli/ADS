@@ -95,6 +95,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the items of \f$ A \f$ by `color( x )`, 0 then 1 then 2, with \f$ n \f$
 /// reads of the colors and at most \f$ n \f$ swaps, counted in `*swaps` if
@@ -204,6 +205,7 @@ std::pair< std::size_t , W > minimumSwapSort( const std::vector< T > & A );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

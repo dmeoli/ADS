@@ -87,6 +87,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the rANS code of order 0 of the bytes of `in`, with the frequencies and
 /// the size
@@ -171,6 +172,7 @@ scaleFrequencies( const std::array< std::uint64_t , 256 > & f , int b );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

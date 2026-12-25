@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class C , class F >
 std::map< C , int > huffmanLengths( const std::map< C , F > & freq )
@@ -151,6 +152,7 @@ CanonicalHuffman< C >::decode( const std::vector< std::uint8_t > & bits ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

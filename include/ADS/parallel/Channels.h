@@ -94,6 +94,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the families of channels among \f$ p \f$ workers: `tryPush( from , to ,
 /// m )` pushes a span of messages and returns how many, `drain( me , f )`
@@ -576,6 +577,7 @@ using DefaultChannels = typename ChannelsOf< E >::template type< Msg >;
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

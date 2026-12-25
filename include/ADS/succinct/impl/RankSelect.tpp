@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< bool Lazy >
 inline BasicRankSelect< Lazy >::BasicRankSelect( void )
@@ -804,6 +805,7 @@ inline void BasicRankSelect< Lazy >::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

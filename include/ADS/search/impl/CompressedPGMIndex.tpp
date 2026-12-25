@@ -23,6 +23,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 #define ADS_CPGM_T                                                            \
  template< class K, std::size_t E >                                           \
@@ -240,6 +241,7 @@ inline void CompressedPGMIndex< K , E >::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

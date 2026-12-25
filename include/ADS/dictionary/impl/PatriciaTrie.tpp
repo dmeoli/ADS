@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline int PatriciaTrie::at( std::string_view s , std::size_t i )
 {
@@ -231,6 +232,7 @@ inline bool PatriciaTrie::wellFormed( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

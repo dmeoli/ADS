@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 LinkedQueue< T >::LinkedQueue( const LinkedQueue & other )
@@ -111,6 +112,7 @@ bool LinkedQueue< T >::operator==( const LinkedQueue & o ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

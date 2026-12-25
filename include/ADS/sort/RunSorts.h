@@ -92,6 +92,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// Powersort; the number of runs found goes to `*runs`, if given
 ///
@@ -167,6 +168,7 @@ decltype( auto ) powerSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

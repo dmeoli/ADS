@@ -59,6 +59,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the length of a longest subsequence of \f$ s \f$ that is a balanced
 /// string of the parentheses `open` and `close`
@@ -127,6 +128,7 @@ longestBalancedSubstring( std::string_view s , char open = '(' ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

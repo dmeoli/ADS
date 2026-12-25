@@ -18,6 +18,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 constexpr std::size_t fastLanesTransposed( std::size_t p ) noexcept
 {
@@ -390,6 +391,7 @@ std::vector< T > fastLanesDecode( std::span< const std::uint8_t > code ,
  return( out );
  }
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline double
 akraBazziExponent( const std::vector< std::pair< double , double > > & ab )
@@ -67,6 +68,7 @@ inline Growth akraBazzi( const std::vector< std::pair< double ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

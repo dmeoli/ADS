@@ -178,6 +178,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the edit distance of Levenshtein of \f$ a \f$ and \f$ b \f$
 ///
@@ -302,6 +303,7 @@ approximateMatches( std::string_view T , std::string_view P , std::size_t k );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

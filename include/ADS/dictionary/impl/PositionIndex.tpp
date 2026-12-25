@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , class H >
 inline typename PositionIndex< T , H >::Position
@@ -123,6 +124,7 @@ void PositionIndex< T , H >::on( const mod::BulkErased< P > & e ) noexcept
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

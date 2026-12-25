@@ -77,6 +77,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the node of the literal \f$ \pm( v + 1 ) \f$ in the graph of the
 /// implications, \f$ 2 v \f$ for \f$ v \f$ and \f$ 2 v + 1 \f$ for its
@@ -209,6 +210,7 @@ inline int intervalClique( const std::vector< std::pair< long , long > > & I );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

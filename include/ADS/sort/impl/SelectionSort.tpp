@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< RankStore Store , class T , class C >
 void selectionSort( Store && A , C less )
@@ -38,6 +39,7 @@ ADS_SORT_FORWARD void selectionSort( std::vector< T > & A , C less )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

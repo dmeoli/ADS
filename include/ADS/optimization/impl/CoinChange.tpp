@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline std::optional< std::vector< long > >
 greedyChange( std::vector< long > coins , long c )
@@ -57,6 +58,7 @@ inline std::optional< long > optimalChange( const std::vector< long > & coins ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 XorList< T >::XorList( std::initializer_list< T > l )
@@ -173,6 +174,7 @@ constexpr void xorSwap( U & a , U & b )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -137,6 +137,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the LCP array of \f$ T \f$ and of its suffix array \f$ \mathit{SA} \f$
 /// on the threads of `ex`, \f$ n - 1 \f$ entries (none if \f$ n < 2 \f$)
@@ -599,6 +600,7 @@ std::vector< I > suffixArray( E & ex , std::string_view T )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

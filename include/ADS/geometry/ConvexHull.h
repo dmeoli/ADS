@@ -95,6 +95,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// a point of the plane, of integer coordinates
 struct Point
@@ -246,6 +247,7 @@ inline std::vector< Point > convexHull( const std::vector< Point > & P );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -103,6 +103,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// how the parallel products by a vector cut the work among the threads
 enum class SpmvSplit {
@@ -285,6 +286,7 @@ template< Executor E , class T >
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

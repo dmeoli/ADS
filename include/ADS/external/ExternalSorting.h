@@ -148,6 +148,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the I/Os of a mergesort of fan-in at most \f$ k \f$,
 /// \f$ 2 \lceil n / B \rceil ( 1 + \lceil \log_k \lceil n / R \rceil \rceil )
@@ -324,6 +325,7 @@ void permuteDirect( const DiskFile< T > & in ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

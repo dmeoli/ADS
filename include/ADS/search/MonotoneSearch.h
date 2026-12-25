@@ -79,6 +79,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the least \f$ i \ge \mathit{lo} \f$ with \f$ p( i ) \f$, \f$ p \f$ false
 /// and then true from \f$ \mathit{lo} \f$;
@@ -158,6 +159,7 @@ bool isPerfectSquare( U n );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 Matrix< T > multiplyNaive( const Matrix< T > & A , const Matrix< T > & B ,
@@ -170,6 +171,7 @@ Matrix< T > strassen( const Matrix< T > & A , const Matrix< T > & B ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

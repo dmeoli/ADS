@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< Sequence S >
 SequenceRange< S > range( const S & s )
@@ -25,6 +26,7 @@ SequenceRange< S > range( const S & s )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

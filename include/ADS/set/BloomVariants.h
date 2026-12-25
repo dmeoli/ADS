@@ -114,6 +114,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the probability \f$ ( 1 - ( 1 - 1 / m )^{r n} )^r \f$ of a false
 /// positive of a filter of \f$ m \f$ bits and \f$ r \f$ hashes after
@@ -373,6 +374,7 @@ class PartitionedBloomFilter
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

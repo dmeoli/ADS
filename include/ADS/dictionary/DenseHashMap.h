@@ -155,6 +155,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 ADS_ABI_BEGIN
 
@@ -611,6 +612,7 @@ class DenseHashMap
 
 ADS_ABI_END
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -20,6 +20,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline SuccinctPatriciaTrie::SuccinctPatriciaTrie( void )
     : SuccinctPatriciaTrie( std::vector< std::string >() )
@@ -302,6 +303,7 @@ inline std::size_t SuccinctPatriciaTrie::bytes( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

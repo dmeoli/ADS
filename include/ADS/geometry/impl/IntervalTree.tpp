@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::totally_ordered T >
 auto IntervalTree< T >::counted( std::vector< Interval > & I )
@@ -120,6 +121,7 @@ std::size_t IntervalTree< T >::count( const T & x ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

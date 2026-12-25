@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< RankStore Store , std::totally_ordered T >
 void treeSort( Store && A , bool balanced )
@@ -53,6 +54,7 @@ ADS_SORT_FORWARD void treeSort( std::vector< T > & A , bool balanced )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -181,6 +181,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// a text on an integer alphabet
 using Symbols = std::vector< std::size_t >;
@@ -717,6 +718,7 @@ class SuffixArray
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

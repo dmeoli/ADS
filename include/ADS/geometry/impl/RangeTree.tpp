@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::totally_ordered T >
  requires std::numeric_limits< T >::is_specialized
@@ -101,6 +102,7 @@ std::size_t RangeTree< T >::count( const T & x1 , const T & x2 , const T & y1 ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

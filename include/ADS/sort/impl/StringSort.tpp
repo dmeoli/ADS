@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 namespace detail::pks
 {
@@ -168,6 +169,7 @@ ADS_SORT_FORWARD void prefixKeySort( std::vector< std::string > & A )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

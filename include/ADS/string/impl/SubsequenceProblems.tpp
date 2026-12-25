@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class S >
  requires std::is_class_v< S >
@@ -192,6 +193,7 @@ inline std::string lcs3( const std::string & X , const std::string & Y ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

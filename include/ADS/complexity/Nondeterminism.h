@@ -50,6 +50,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the simulation of `choice()`, success and failure
 class Chooser
@@ -113,6 +114,7 @@ class Chooser
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -47,6 +47,8 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include "ADS/Namespace.h"
+
 #include <concepts>
 #include <type_traits>
 #include <utility>
@@ -57,6 +59,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- THE ITEMS --------------------------------*/
@@ -300,6 +303,7 @@ inline constexpr detail::QueueInsert queue_insert{};
 ///      not below \f$ p \f$
 inline constexpr detail::QueueDecrease queue_decrease{};
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

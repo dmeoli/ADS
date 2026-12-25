@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 ArrayBinaryTree< T >::ArrayBinaryTree( const T & v ) : f_A( 1 , v )
@@ -204,6 +205,7 @@ void ArrayBinaryTree< T >::graft( long i , long c , const ArrayBinaryTree & t )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

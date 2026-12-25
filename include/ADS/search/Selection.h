@@ -73,6 +73,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the item of rank \f$ k \f$, \f$ 1 \le k \le n \f$, of \f$ A \f$ (the
 /// selezione() of the book); with a generator the pivots are random,
@@ -139,6 +140,7 @@ T medianOfMedians( std::vector< T > & A , std::size_t k );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

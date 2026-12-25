@@ -77,6 +77,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the 1 bits of the \f$ n \f$ words from \f$ w \f$
 ///
@@ -217,6 +218,7 @@ mortonDecode( Word z );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

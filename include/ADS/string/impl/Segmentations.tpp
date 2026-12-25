@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class S >
  requires std::is_class_v< S >
@@ -73,6 +74,7 @@ inline std::uint64_t countDecodings( const std::vector< int > & digits )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

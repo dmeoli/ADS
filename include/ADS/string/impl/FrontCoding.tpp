@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline std::vector< std::string >
 frontDecode( const std::vector< FrontPair > & F )
@@ -261,6 +262,7 @@ inline std::size_t FrontCodedDictionary::bytes( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

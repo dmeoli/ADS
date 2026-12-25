@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 constexpr std::uint64_t splitmix64( std::uint64_t x )
 {
@@ -102,6 +103,7 @@ inline std::size_t TabulationHash::place( std::uint64_t x ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

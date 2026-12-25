@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline std::vector< std::string >
 TwoLevelDictionary::anchorsOf( const FrontCodedDictionary & F )
@@ -79,6 +80,7 @@ inline const FrontCodedDictionary & TwoLevelDictionary::lower( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

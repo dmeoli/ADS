@@ -111,6 +111,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// a pair \f$ ( \ell , \hat s ) \f$ of the front coding, the length of the
 /// prefix shared with the string before and the rest
@@ -465,6 +466,7 @@ class FrontCodedDictionary
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

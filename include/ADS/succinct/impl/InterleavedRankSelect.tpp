@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline InterleavedRankSelect::InterleavedRankSelect( const BitVector & b )
 {
@@ -210,6 +211,7 @@ inline void InterleavedRankSelect::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

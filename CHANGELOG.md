@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ADS/interop/boost/` stop with an error that names `ADS::ADS`, by the
   macro `ADS_CORE_ONLY`. `ADS::ADS` is unchanged. Section 1.10.3 of the
   manual describes it, the tests `core-target`, `core-target.libraries` and
-  `core-boost`, and `use-core` of `packaging/test`, check it
+  `core-boost`, and `use-core` of `packaging/test`, check it; the modules
+  stay on `ADS::ADS` only
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX
@@ -1161,6 +1162,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- every header declares its names in the inline namespace
+  `ADS_CONFIG_NAME` of `ADS` (`Namespace.h`, e.g., `cfg_g0b1o1h1y0r0s0`),
+  named after the backends on which it is compiled (GMP, a CBLAS, Boost,
+  hwloc, Highway, Hurchalla, libsais), so that the units of a program on
+  `ADS::core` and on `ADS::ADS` get distinct classes where a layout changes
+  with a backend instead of an ODR violation that the linker hides; the
+  names in the source are unchanged, those given to the linker change, and
+  a library built on a previous version must be rebuilt. The hashes of
+  `FastHash` and the files of `store()` do not change (the test
+  `config-units`)
 - the workflow CI also builds and tests the library with the MSVC of Visual
   Studio 2022 (the runner `windows-2022`), besides that of 2026
 - the README is short: what ADS is, a selection of the benchmarks against

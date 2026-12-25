@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< RankStore Store , class T , class C >
 void insertionSort( Store && A , std::size_t lo , std::size_t hi , C less )
@@ -93,6 +94,7 @@ ADS_SORT_FORWARD void insertionSort( std::vector< T > & A , C less )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

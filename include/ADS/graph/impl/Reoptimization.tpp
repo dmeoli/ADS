@@ -22,6 +22,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -1129,6 +1130,7 @@ void AssignmentObserver< G , P >::solve( void )
   this->tally( Reopt::CERTIFIED );
  }
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

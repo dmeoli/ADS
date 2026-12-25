@@ -67,6 +67,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the entropy of order 0, in bits per symbol, of the distribution
 /// proportional to the frequencies \f$ f \f$ of `freq`
@@ -124,6 +125,7 @@ template< class C , class F >
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

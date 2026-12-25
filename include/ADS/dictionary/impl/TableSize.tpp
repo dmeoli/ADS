@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline bool is_prime( std::size_t n )
 {
@@ -54,6 +55,7 @@ inline std::size_t resized( std::size_t m , bool grow , std::size_t m0 )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

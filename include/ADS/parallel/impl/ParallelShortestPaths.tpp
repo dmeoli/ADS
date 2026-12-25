@@ -22,6 +22,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -607,6 +608,7 @@ std::vector< typename G::Weight > rhoStepping( E & ex , const G & g , int s ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

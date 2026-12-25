@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 ContiguousDeque< T >::ContiguousDeque( std::initializer_list< T > l )
@@ -189,6 +190,7 @@ void ContiguousDeque< T >::clear( void )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -215,6 +215,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -459,6 +460,7 @@ using PrefixFilter [[deprecated( "PrefixFilter will be removed in the next "
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

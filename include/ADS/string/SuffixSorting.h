@@ -214,6 +214,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the suffix array of the bytes of \f$ T \f$, by SA-IS on integers `I`
 /// (32 or 64 bits, unsigned)
@@ -334,6 +335,7 @@ template< class I >
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

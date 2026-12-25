@@ -110,6 +110,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the parent of each item of \f$ A \f$ in its Cartesian tree, the root (the
 /// leftmost minimum) having \f$ n \f$; equal items go to the right
@@ -409,6 +410,7 @@ class RangeMinimum
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

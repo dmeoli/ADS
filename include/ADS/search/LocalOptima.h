@@ -79,6 +79,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the place \f$ r \f$ of an item of \f$ A \f$ not smaller than its
 /// neighbors, by a binary search; \f$ \lceil \log_2 n \rceil \f$
@@ -155,6 +156,7 @@ BinaryTree< T > * localMinimum( BinaryTree< T > * t , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -110,6 +110,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the values of a vector of FastLanes
 inline constexpr std::size_t fastLanesVector = 1024;
@@ -259,6 +260,7 @@ void fastLanesDecode( std::span< const std::uint8_t > code ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

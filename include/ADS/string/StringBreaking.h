@@ -72,6 +72,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the least total cost of the cuts of a string of the given length at
 /// the places `cuts`
@@ -146,6 +147,7 @@ stringBreakingOrder( const std::vector< std::int64_t > & cuts ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

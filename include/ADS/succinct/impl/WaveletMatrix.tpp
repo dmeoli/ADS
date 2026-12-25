@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline WaveletMatrix::WaveletMatrix( std::span< const std::uint64_t > x ,
 				     int w )
@@ -464,6 +465,7 @@ inline void WaveletMatrix::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

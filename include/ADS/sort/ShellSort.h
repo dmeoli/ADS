@@ -72,6 +72,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the gaps \f$ h_1 = 1 \f$, \f$ h_{i+1} = 3 h_i + 1 \f$ below \f$ n \f$
 /// (\f$ 1 , 4 , 13 , 40 , \ldots \f$), increasing
@@ -166,6 +167,7 @@ decltype( auto ) shellSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -101,6 +101,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the update of the counters of a `CountMinSketch`
 enum class CountMinUpdate : std::uint8_t {
@@ -318,6 +319,7 @@ class CountSketch
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

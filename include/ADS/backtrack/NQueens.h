@@ -55,6 +55,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the placements of \f$ n \le 32 \f$ queens, `f( Q )` on each, \f$ Q[ r ] \f$
 /// the column of the queen of the row \f$ r \f$, and true from `f` to stop;
@@ -137,6 +138,7 @@ inline std::string board( const std::vector< int > & Q );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

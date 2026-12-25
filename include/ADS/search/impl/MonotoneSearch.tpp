@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::integral I , class P >
 I exponentialSearch( P && p , I lo )
@@ -95,6 +96,7 @@ bool isPerfectSquare( U n )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

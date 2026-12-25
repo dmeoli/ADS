@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 CursorTree< T >::CursorTree( const T & v )
@@ -322,6 +323,7 @@ void CursorTree< T >::visit( int n , int i , std::vector< int > & P ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

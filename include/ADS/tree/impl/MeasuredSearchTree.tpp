@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V >
 MeasuredSearchTree< K , V >::~MeasuredSearchTree()
@@ -203,6 +204,7 @@ bool MeasuredSearchTree< K , V >::valid( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

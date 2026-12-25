@@ -75,6 +75,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the value of the postfix expression \f$ e \f$
 ///
@@ -160,6 +161,7 @@ std::string toPostfix( std::string_view e );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

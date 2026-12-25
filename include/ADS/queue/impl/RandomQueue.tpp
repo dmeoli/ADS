@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 std::size_t RandomQueue< T >::uniform( std::size_t n )
@@ -55,6 +56,7 @@ const T & RandomQueue< T >::sample( void )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

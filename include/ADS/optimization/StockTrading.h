@@ -68,6 +68,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the largest gain of at most \f$ k \f$ transactions on the prices
 ///
@@ -114,6 +115,7 @@ std::optional< T > maxProfitExactly( const std::vector< T > & prices ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

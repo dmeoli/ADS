@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline LinearCongruential::LinearCongruential( std::uint64_t a ,
 					       std::uint64_t c ,
@@ -247,6 +248,7 @@ std::vector< T > reservoirSampling( const std::vector< T > & S ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

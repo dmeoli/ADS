@@ -84,6 +84,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// whether \f$ s \f$ reads the same from both ends
 ///
@@ -228,6 +229,7 @@ void reverseWithQueue( S & s );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

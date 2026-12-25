@@ -22,6 +22,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline std::vector< std::size_t > naiveMatching( std::string_view T ,
 						 std::string_view P )
@@ -427,6 +428,7 @@ inline std::vector< std::size_t > twoWay( std::string_view T ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

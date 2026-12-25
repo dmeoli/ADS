@@ -61,6 +61,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the least cost \f$ \mathit{DP}[ 0 ][ n - 1 ] \f$ and the table \f$ S \f$
 /// of the splits, for the \f$ n \f$ matrices of sizes \f$ c[ 0 .. n ] \f$ (the
@@ -108,6 +109,7 @@ parenthesization( const std::vector< std::vector< std::size_t > > & S ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

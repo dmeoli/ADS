@@ -83,6 +83,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the phrases of LZ77 of \f$ s \f$ with no window, in \f$ O( |s| ) \f$ time
 ///
@@ -126,6 +127,7 @@ lz77ParseLinear( std::string_view s );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

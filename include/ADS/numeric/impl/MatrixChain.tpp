@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline std::pair< long , std::vector< std::vector< std::size_t > > >
 matrixChain( const std::vector< long > & c )
@@ -56,6 +57,7 @@ parenthesization( const std::vector< std::vector< std::size_t > > & S ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

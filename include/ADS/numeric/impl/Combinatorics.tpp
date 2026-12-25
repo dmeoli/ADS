@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline std::uint64_t binomial( int n , int k , long * calls )
 {
@@ -98,6 +99,7 @@ inline std::uint64_t binomialByFactorials( int n , int k )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

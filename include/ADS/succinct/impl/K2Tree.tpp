@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline K2Tree::K2Tree( std::size_t n , const std::vector< Edge > & e ,
 		       std::size_t k )
@@ -174,6 +175,7 @@ inline void K2Tree::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

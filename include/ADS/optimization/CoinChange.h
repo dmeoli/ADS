@@ -51,6 +51,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the coins taken by the greedy choice, the coins given in any order;
 /// nothing if it cannot pay
@@ -98,6 +99,7 @@ inline std::optional< long > optimalChange( const std::vector< long > & coins ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

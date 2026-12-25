@@ -46,7 +46,10 @@
 /*--------------------------- NAMESPACE ------------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-namespace ADS::detail
+namespace ADS
+{
+ADS_CONFIG_BEGIN
+namespace detail
 {
 
 /// the room of the parallel algorithms, kept between their calls: the
@@ -156,7 +159,9 @@ class ScratchBuffer
  T * f_p;
  };
 
-}  // end( namespace ADS::detail )
+}  // end( namespace detail )
+ADS_CONFIG_END
+}  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/
 

@@ -108,6 +108,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the way of increasing the flow
 enum class Augment {
@@ -425,6 +426,7 @@ inline bool feasibleCirculation( int n , const std::vector< BoundedEdge > & E ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

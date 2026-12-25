@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class F >
 void hanoi_recursive( int n , int source , int dest , int middle , F && f )
@@ -94,6 +95,7 @@ void hanoi_iterative_labels( int n , int source , int dest , int middle ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

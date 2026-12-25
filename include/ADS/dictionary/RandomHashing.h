@@ -78,6 +78,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the mix of SplitMix64: a bijection of the words of 64 bits
 ///
@@ -254,6 +255,7 @@ class TabulationHash
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

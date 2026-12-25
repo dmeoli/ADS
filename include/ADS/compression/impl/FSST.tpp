@@ -21,6 +21,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 namespace detail::fsst
 {
@@ -582,6 +583,7 @@ inline std::size_t FSSTColumn::sizeInBytes( void ) const
  return( f_code.size() + f_at.size() * sizeof( std::size_t ) + t );
  }
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

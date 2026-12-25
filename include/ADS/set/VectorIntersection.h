@@ -96,6 +96,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the items common to \f$ a[ 0 .. n ) \f$ and \f$ b[ 0 .. m ) \f$,
 /// written to `out`, and their number
@@ -145,6 +146,7 @@ std::vector< T > intersect( const std::vector< T > & A ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

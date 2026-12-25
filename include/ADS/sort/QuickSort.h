@@ -80,6 +80,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the pivot \f$ A[ \mathit{start} ] \f$ moved to its place \f$ j \f$, the
 /// smaller items before it, the others after it (the perno() of the book);
@@ -323,6 +324,7 @@ decltype( auto ) quickSortTuned( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

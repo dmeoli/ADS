@@ -114,6 +114,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the byte order of the payload of a file
 enum class ByteOrder : std::uint8_t {
@@ -473,6 +474,7 @@ template< Persistent T >
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

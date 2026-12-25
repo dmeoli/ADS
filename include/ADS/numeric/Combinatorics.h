@@ -63,6 +63,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the binomial coefficient \f$ \binom{n}{k} \f$ by the recursion; the calls
 /// added to `*calls`, if given
@@ -206,6 +207,7 @@ inline std::uint64_t binomialByFactorials( int n , int k );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

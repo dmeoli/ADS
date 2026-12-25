@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class F >
 std::optional< std::vector< std::string > >
@@ -50,6 +51,7 @@ wordBreak( const std::string & s , F && lookup , std::size_t longest ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

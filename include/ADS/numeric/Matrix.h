@@ -69,6 +69,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 using Matrix = std::vector< std::vector< T > >;  ///< by rows
@@ -180,6 +181,7 @@ Matrix< T > strassen( const Matrix< T > & A , const Matrix< T > & B ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

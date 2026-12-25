@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V >
 std::optional< V > SortedArrayDictionary< K , V >::lookup( const K & k ) const
@@ -123,6 +124,7 @@ const K * SortedArrayDictionary< K , V >::lowerBoundKey( const K & k ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

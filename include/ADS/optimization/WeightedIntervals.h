@@ -56,6 +56,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// an interval \f$ [ a , b ) \f$ of weight \f$ w \f$
 template< class W >
@@ -103,6 +104,7 @@ maxinterval( const std::vector< WeightedInterval< W > > & I );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

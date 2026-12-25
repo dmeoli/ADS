@@ -62,6 +62,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the expression tree of the postfix expression \f$ e \f$, whose tokens
 /// are separated by spaces; the caller owns it
@@ -131,6 +132,7 @@ std::string infixForm( const BinaryTree< std::string > * t );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , class H >
 LinkedHashSet< T , H >::LinkedHashSet( void ) : f_index( 7 , true )
@@ -88,6 +89,7 @@ void LinkedHashSet< T , H >::forEach( F && f ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

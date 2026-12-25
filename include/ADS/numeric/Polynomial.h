@@ -63,6 +63,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the product \f$ p q \f$ by all the products of two coefficients,
 /// \f$ \Theta( n^2 ) \f$ (the moltiplicaPolinomi() of the book); their
@@ -159,6 +160,7 @@ std::vector< T > multiplyKaratsuba( const std::vector< T > & p ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

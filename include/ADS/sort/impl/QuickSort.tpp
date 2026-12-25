@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< RankStore Store , class T , class C >
 std::size_t partition( Store && A , std::size_t start , std::size_t end ,
@@ -225,6 +226,7 @@ ADS_SORT_FORWARD void quickSortTuned( std::vector< T > & A ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

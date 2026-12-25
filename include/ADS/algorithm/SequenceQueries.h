@@ -94,6 +94,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the counts \f$ c[ i ] \f$ of the places \f$ j > i \f$ with
 /// \f$ A[ j ] < A[ i ] \f$, by mergesort on the places; \f$ O( n \log n ) \f$
@@ -202,6 +203,7 @@ W lineAssignment( std::vector< T > H , std::vector< T > L );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

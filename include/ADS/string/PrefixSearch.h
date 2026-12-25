@@ -88,6 +88,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the number of strings of the sorted \f$ A \f$ smaller than \f$ Q \f$
 ///
@@ -333,6 +334,7 @@ class BinnedStringSearch
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

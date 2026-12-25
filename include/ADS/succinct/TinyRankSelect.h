@@ -142,6 +142,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -452,6 +453,7 @@ using TinyRankSelect [[deprecated( "TinyRankSelect will be removed in the "
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

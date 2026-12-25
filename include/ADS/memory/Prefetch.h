@@ -47,6 +47,8 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include "ADS/Namespace.h"
+
 #ifdef ADS_WITH_HIGHWAY
  #include <hwy/cache_control.h>
 #endif
@@ -57,6 +59,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// how soon and how often a prefetched line is read again: `None` once
 /// (keep it out of the caches it would pollute), `Low` once more soon,
@@ -85,6 +88,7 @@ inline void prefetchLine( const void * p ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

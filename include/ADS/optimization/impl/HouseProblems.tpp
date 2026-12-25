@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 T maxNonAdjacentSum( const std::vector< T > & A )
@@ -121,6 +122,7 @@ paintHouses( const std::vector< std::vector< T > > & cost )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 constexpr int sidewaysSum( Word x )
 {
@@ -128,6 +129,7 @@ constexpr bool hasZeroByte( Word x )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 SPSCQueue< T >::SPSCQueue( std::size_t capacity )
@@ -163,6 +164,7 @@ std::size_t SPSCQueue< T >::size( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

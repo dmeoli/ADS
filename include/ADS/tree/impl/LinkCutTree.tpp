@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , class Op , class P >
 LinkCutTree< T , Op , P >::LinkCutTree( int n , const T & id , Op op )
@@ -670,6 +671,7 @@ bool LinkCutTree< T , Op , P >::cutParentTold( int v )
  return( true );
  }
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

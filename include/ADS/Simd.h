@@ -61,6 +61,8 @@
  #define __ADS_Simd
 /* self-identification: #endif constant */
 
+#include "ADS/Namespace.h"
+
 /// 1 to run the scalar code of every structure with `ADS_WITH_HIGHWAY`
 /// too, 0 (the default) to run its vector code [see the file]
 #ifndef ADS_SIMD_SCALAR
@@ -91,11 +93,13 @@
 // before hwy/foreach_target.h
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 enum class Locality : int;
 namespace detail
 {
 inline void prefetchLine( const void * p , Locality l ) noexcept;
 }  // end( namespace detail )
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
  #undef HWY_TARGET_INCLUDE
@@ -110,7 +114,10 @@ inline void prefetchLine( const void * p , Locality l ) noexcept;
 /*--------------------------- NAMESPACE ------------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-namespace ADS::detail::simd
+namespace ADS
+{
+ADS_CONFIG_BEGIN
+namespace detail::simd
 {
 
 HWY_EXPORT( popcountWords );
@@ -295,7 +302,9 @@ inline void bpUnpack( const std::uint8_t * in , std::uint32_t * out , int b ,
 
 /*--------------------------------------------------------------------------*/
 
-}  // end( namespace ADS::detail::simd )
+}  // end( namespace detail::simd )
+ADS_CONFIG_END
+}  // end( namespace ADS )
 
  #include "ADS/memory/Prefetch.h"  // the prefetch of the kernels
 

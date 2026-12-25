@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V >
 Treap< K , V >::Treap( std::uint64_t seed ) : f_g( seed )
@@ -321,6 +322,7 @@ struct TreapNodes
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

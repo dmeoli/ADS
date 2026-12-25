@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 #if ! ADS_RANDOM_BOOST
 template< bool StarStar >
@@ -307,12 +308,14 @@ constexpr void PhiloxT< W >::discard( unsigned long long z )
   ( void )( *this )();
  }
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 #include "ADS/numeric/impl/ZigguratTables.tpp"
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< FullWordGenerator G >
 ADS_RNG_INLINE double normalZiggurat( G && g )
@@ -407,6 +410,7 @@ void shuffleFast( I first , I last , G && g )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

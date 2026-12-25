@@ -51,6 +51,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// \f$ A \f$, of integers in \f$ [ 0 , k ) \f$, in increasing order, by
 /// counting the occurrences of each key
@@ -103,6 +104,7 @@ decltype( auto ) countingSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

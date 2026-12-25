@@ -116,6 +116,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the square \f$ ( x_p - x_q )^2 + ( y_p - y_q )^2 \f$ of the distance of
 /// \f$ p \f$ and \f$ q \f$
@@ -241,6 +242,7 @@ closestPairBrute( const std::vector< Point > & P );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

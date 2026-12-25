@@ -128,6 +128,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the items common to \f$ A \f$ and \f$ B \f$, by merging
 ///
@@ -416,6 +417,7 @@ class PermutedBuckets
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

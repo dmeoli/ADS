@@ -19,6 +19,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , class Better , unsigned D , bool BottomUp , class A ,
 	  class Sh >
@@ -353,6 +354,7 @@ bool DaryHeap< T , Better , D , BottomUp , A , Sh >::ordered( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

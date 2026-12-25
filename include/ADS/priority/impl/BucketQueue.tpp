@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , std::integral K , BucketTie Tie , class P , class Sh >
 inline void BucketQueue< T , K , Tie , P , Sh >::push( const T & x , K f ,
@@ -451,6 +452,7 @@ bool BucketQueue< T , K , Tie , P , Sh >::ordered( const Layer & l ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

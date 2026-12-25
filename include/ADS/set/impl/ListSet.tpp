@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::equality_comparable T >
 ListSet< T >::ListSet( std::initializer_list< T > items )
@@ -163,6 +164,7 @@ ListSet< T > setSymmetricDifference( const ListSet< T > & A ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

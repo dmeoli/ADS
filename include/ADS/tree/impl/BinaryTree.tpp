@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 BinaryTree< T >::BinaryTree( const T & v ) : f_value( v )
@@ -405,6 +406,7 @@ inline long dary_parent( long i , long d )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

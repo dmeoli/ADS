@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class K , unsigned D , class P , class A , class Sh >
 template< class... O >
@@ -547,6 +548,7 @@ bool IndexedDaryHeap< K , D , P , A , Sh >::ordered( void ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

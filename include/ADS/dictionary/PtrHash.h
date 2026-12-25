@@ -152,6 +152,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the bucket function of a PtrHash: the identity, or the cubic one that
 /// makes the first buckets large and the last ones small
@@ -382,6 +383,7 @@ class PtrHash
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

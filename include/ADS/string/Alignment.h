@@ -69,6 +69,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the kind of alignment
 enum class Alignment {
@@ -140,6 +141,7 @@ std::pair< S , S > globalAlignment( const S & P , const S & T ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

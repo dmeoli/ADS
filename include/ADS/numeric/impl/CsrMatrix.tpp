@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , std::integral I , std::integral P >
 BasicCsrMatrix< T , I , P >::BasicCsrMatrix( std::size_t m , std::size_t n )
@@ -250,6 +251,7 @@ inline void BasicCsrMatrix< T , I , P >::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

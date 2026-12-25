@@ -90,7 +90,10 @@
 /*--------------------------- NAMESPACE ------------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-namespace ADS::bgl
+namespace ADS
+{
+ADS_CONFIG_BEGIN
+namespace bgl
 {
 
 /*--------------------------------------------------------------------------*/
@@ -484,7 +487,9 @@ struct ListTraits
  };
 /// \endcond
 
-}  // end( namespace ADS::bgl )
+}  // end( namespace bgl )
+ADS_CONFIG_END
+}  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/
 /*------------------------ THE TRAITS OF BOOST.GRAPH -----------------------*/
@@ -561,6 +566,7 @@ struct property_map< G , edge_index_t >
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// \cond
 // the graphs in compressed rows
@@ -817,6 +823,7 @@ int get( boost::vertex_index_t , const G & , int u )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 #endif /* ADS_WITH_BOOST */

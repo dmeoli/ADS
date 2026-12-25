@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 OrderMaintenanceList< T >::~OrderMaintenanceList()
@@ -215,6 +216,7 @@ bool OrderMaintenanceList< T >::valid( const Bucket * b ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

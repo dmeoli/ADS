@@ -54,6 +54,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS ListSet ------------------------------*/
@@ -232,6 +233,7 @@ template< class T >
 ListSet< T > setSymmetricDifference( const ListSet< T > & A ,
 				     const ListSet< T > & B );
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

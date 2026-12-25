@@ -49,6 +49,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 using Grid = std::vector< std::vector< int > >;  ///< the squares, 0 empty
 
@@ -103,6 +104,7 @@ inline bool sudoku( Grid & S , std::size_t i = 0 );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

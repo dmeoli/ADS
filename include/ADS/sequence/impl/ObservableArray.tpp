@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , class P >
 void ObservableArray< T , P >::erase_bulk( std::span< const std::size_t > I )
@@ -93,6 +94,7 @@ void ObservableArray< T , P >::popTold( void )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

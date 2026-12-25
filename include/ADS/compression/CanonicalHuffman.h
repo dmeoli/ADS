@@ -114,6 +114,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the lengths of the codes of Huffman [see `Huffman.h`] of the symbols with
 /// the frequencies `freq`
@@ -274,6 +275,7 @@ class CanonicalHuffman
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

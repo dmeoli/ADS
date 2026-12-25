@@ -86,6 +86,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the place \f$ ( h n + i ) n + j \f$ of the variable or node of the tile
 /// \f$ h \f$ in the square \f$ ( i , j ) \f$
@@ -293,6 +294,7 @@ inline std::vector< Point > sortToHull( const std::vector< long > & a );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

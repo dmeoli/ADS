@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class R >
 U64 randomPrime( int bits , R & rng )
@@ -58,6 +59,7 @@ inline U64 rsa( U64 M , const RsaKey & k )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

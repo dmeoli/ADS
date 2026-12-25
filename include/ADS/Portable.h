@@ -49,6 +49,8 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include "ADS/Namespace.h"
+
 #include <bit>
 #include <compare>
 #include <concepts>
@@ -126,6 +128,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// \cond
 namespace detail
@@ -201,6 +204,7 @@ constexpr std::uint64_t byteSwap( std::uint64_t x )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

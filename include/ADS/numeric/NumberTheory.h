@@ -286,6 +286,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 using U64 = std::uint64_t;  ///< the unsigned integers of 64 bits
 
@@ -703,6 +704,7 @@ inline std::vector< U64 > factorize( U64 n );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

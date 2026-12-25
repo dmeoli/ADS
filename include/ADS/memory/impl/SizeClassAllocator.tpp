@@ -18,6 +18,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline unsigned SizeClassAllocator::sizeClass( std::size_t n )
 {
@@ -130,6 +131,7 @@ inline void SizeClassAllocator::release( void ) noexcept
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

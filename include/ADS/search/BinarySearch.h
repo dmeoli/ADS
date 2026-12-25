@@ -78,6 +78,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the place of \f$ v \f$ in the sorted \f$ A \f$, or -1; `trace( i , j , m )`
 /// on each call that examines \f$ A[ m ] \f$
@@ -215,6 +216,7 @@ std::size_t gallopSearch( const std::vector< T > & A , const T & v ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

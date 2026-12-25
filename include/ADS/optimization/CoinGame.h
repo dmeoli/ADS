@@ -64,6 +64,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the most the first player can be sure of in the game of the coins in a
 /// line \f$ V \f$, both players taking in turn the first or the last coin
@@ -91,6 +92,7 @@ T coinsInALine( const std::vector< T > & V );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

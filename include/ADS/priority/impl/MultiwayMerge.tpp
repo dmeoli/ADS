@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T , class C >
 FlatLoserTree< T , C >::FlatLoserTree( std::size_t k , C less )
@@ -561,6 +562,7 @@ O multiwayMerge( const std::vector< std::pair< I , I > > & R , O out , C less )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

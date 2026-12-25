@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class S >
 Table matchingTable( const S & P , const S & T , bool edit )
@@ -110,6 +111,7 @@ int editDistance( const S & P , const S & T )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

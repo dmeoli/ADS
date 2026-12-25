@@ -59,6 +59,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the place of \f$ v \f$ in the sorted \f$ A \f$, or -1; `trace( i , j , m )`
 /// on each probe (the ricercaInterpolata() of the book)
@@ -92,6 +93,7 @@ long interpolationSearch( const std::vector< T > & A , const T & v );
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline LoudsTree::LoudsTree( void ) : f_b( BitVector( 1 , true ) )
 { }
@@ -131,6 +132,7 @@ inline void LoudsTree::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

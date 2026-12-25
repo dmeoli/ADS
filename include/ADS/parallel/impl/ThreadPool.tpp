@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the slot of the caller for the time of a call
 class ThreadPool::Enter
@@ -438,6 +439,7 @@ void ThreadPool::run( std::size_t p , F && f )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

@@ -59,6 +59,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS SortedListSet ---------------------------*/
@@ -272,6 +273,7 @@ template< class T >
 SortedListSet< T > setSymmetricDifference( const SortedListSet< T > & A ,
 					   const SortedListSet< T > & B );
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

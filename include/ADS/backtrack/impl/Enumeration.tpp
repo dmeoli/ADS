@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class F >
 long subsets( int n , int k , F && f )
@@ -118,6 +119,7 @@ long subsetSum( const std::vector< T > & A , T k , F && f )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

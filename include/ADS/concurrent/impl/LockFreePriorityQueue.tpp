@@ -26,6 +26,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /*-------------------------------- THE NODES -------------------------------*/
 
@@ -482,6 +483,7 @@ auto LockFreePriorityQueue< K , T , Less , R >::Handle::tryMinKey( void )
  return( r );
  }
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

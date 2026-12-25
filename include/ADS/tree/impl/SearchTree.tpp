@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< std::totally_ordered K , class V , bool RB >
 typename SearchTree< K , V , RB >::Link SearchTree< K , V , RB >::s_nil{
@@ -708,6 +709,7 @@ struct SearchTreeNodes
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

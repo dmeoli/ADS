@@ -1869,10 +1869,19 @@ code of ADS, with the same results (e.g., `BigInteger` without GMP, and
 `pinThread()` of `parallel/Affinity.h`, which without hwloc pins nothing),
 whereas the headers of `ADS/interop/boost/`, which have no code without Boost,
 stop with an error that names `ADS::ADS` (both checked by the tests
-`core-target` and `core-boost`). We remark that the macros of the backends must
-be the same in all the translation units of a program (cf. `Abi.h`), and thus a
-program links either `ADS::core` or `ADS::ADS` in all of them; the modules of
-[§1.10.5](01-introduction.md#sec-1-10-5) are compiled on `ADS::ADS`.
+`core-target` and `core-boost`). A program may hold units of both, e.g., a
+library on `ADS::core` and another on `ADS::ADS`: every header declares its
+names in an inline namespace of `ADS` named after the backends on which it is
+compiled (cf. `Namespace.h`, e.g., `ADS::cfg_g0b1o1h1y0r0s0` for a CBLAS, Boost
+and hwloc), so that a class whose layout changes with a backend (e.g.,
+`SmallVector` on Boost, `BigInteger` on GMP) is two distinct classes in the two
+units, instead of two definitions of one class that the linker would merge,
+and a function of one unit that takes such a class from the other fails to
+link. The
+hashes of `FastHash` and the files of `store()` are the same on both, as the
+test `config-units` checks by linking a unit of each into one program. The
+modules of [§1.10.5](01-introduction.md#sec-1-10-5) are compiled on `ADS::ADS`
+only, and there is no module on `ADS::core`.
 
 The packages of vcpkg (`ads`), conda-forge (`cpp-ads`), Homebrew, Debian and
 Ubuntu (`libads-dev`), Conan, Spack, Nix, the AUR, MSYS2 and xmake install the

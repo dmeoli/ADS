@@ -84,6 +84,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// the split of the sorted ranges \f$ R_1 , \ldots , R_k \f$ at the rank
 /// \f$ r \f$ of the stable merge, i.e., the number of items that each range
@@ -162,6 +163,7 @@ O multiwayMerge( E & ex , const std::vector< std::pair< I , I > > & R , O out ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

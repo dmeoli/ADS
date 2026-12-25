@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 inline ParentTree::ParentTree( int n ) : f_p( n >= 0 ? n : 0 , -1 )
 {
@@ -52,6 +53,7 @@ inline bool ParentTree::below( int j , int i ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

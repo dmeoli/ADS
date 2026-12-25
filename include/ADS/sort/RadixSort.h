@@ -123,6 +123,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 /// an integer or a floating point number of at most 8 bytes
 template< class T >
@@ -396,6 +397,7 @@ decltype( auto ) msdRadixSort( R && A , P &&... p )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

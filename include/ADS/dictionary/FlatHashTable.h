@@ -226,6 +226,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -886,6 +887,7 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
 
 ADS_ABI_END
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

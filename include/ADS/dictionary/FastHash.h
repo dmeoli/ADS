@@ -117,6 +117,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 ADS_ABI_BEGIN
 
@@ -362,6 +363,7 @@ using DefaultHash = typename detail::DefaultHashOf< K >::type;
 
 ADS_ABI_END
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

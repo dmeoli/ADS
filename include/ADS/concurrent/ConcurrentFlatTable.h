@@ -250,6 +250,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 ADS_ABI_BEGIN
 
@@ -1080,6 +1081,7 @@ class ConcurrentFlatTable< K , V , H , Eq , C , P >::Inserter
 
 ADS_ABI_END
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

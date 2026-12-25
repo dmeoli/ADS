@@ -147,6 +147,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 namespace detail
 {
@@ -377,6 +378,7 @@ DenseMatrix< T > multiplyStrassen( const DenseMatrix< T > & A ,
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

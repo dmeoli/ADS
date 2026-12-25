@@ -16,6 +16,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< class T >
 T BlockStore< T >::readBlock( std::size_t i ) const
@@ -76,6 +77,7 @@ const T & BlockStore< T >::peek( std::size_t i ) const
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/

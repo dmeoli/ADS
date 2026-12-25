@@ -17,6 +17,7 @@
 
 namespace ADS
 {
+ADS_CONFIG_BEGIN
 
 template< Sequence S >
 bool SequenceStack< S >::empty( void ) const
@@ -50,6 +51,7 @@ void SequenceStack< S >::push( const Item & v )
 
 /*--------------------------------------------------------------------------*/
 
+ADS_CONFIG_END
 }  // end( namespace ADS )
 
 /*--------------------------------------------------------------------------*/
