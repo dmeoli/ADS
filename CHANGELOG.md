@@ -120,6 +120,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `NetworkSimplex`; the tests of `engineered_lemon` have the ctest label
   `lemon`, that one also `differential`, and the job `interop` of the CI
   runs `ctest -L lemon` on abLEMON with its warm starts
+- `FlowNetwork::rebalanceVisits()`, the visits in breadth made by the
+  routings of what `setCapacity()` leaves; `DisjointSets::add()` and
+  `grow( k )`, which append singletons to the union-find (an online Kruskal
+  over a growing graph, the closed set of a search), and `Union::REM`, the
+  splicing of Rem as a policy of `DisjointSets` on its `int` elements, with
+  `add()` and `grow()`; the hashed `UniqueQueue< T , D , Hash >`, which
+  keeps the position of each item in a `FlatHashTable`, so that
+  `enqueue()`, `contains()` and `dequeue()` take O(1) expected time instead
+  of a scan; the move assignment of `SkipList`. Sections 4.6, 7.9.1, 11.4
+  and 14.10.3 of the manual describe them, the tests
+  `engineered_graph.union-find-grows`, `beyond.unique-queue-hashed`,
+  `ods_trees.ods4.2.skiplist-sset` and `contract_graph.max-flow-rebalance`
+  check them
+- the correctness arguments of the second pass of the insertion of
+  `AdaptiveRadixTree` and of the window update of `multisequenceSplit()`,
+  in sections 7.10.3 and 25.7 of the manual (Lemma 25.13 (i))
 
 - the completeness and the order of the events of the event layer: (i) an
   observer that declares `static constexpr bool view = true` (the concept
@@ -154,7 +170,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of a `Pending` of events of items alone, which the runs of the batches
   follow, so that a kind that commutes with every event of items costs no
   test there
-
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX
@@ -1451,6 +1466,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (e.g., strings) instead of moving them, so that a hash or a copy that throws
   in it leaves the old table whole. Sections 24.2, 24.7, 25.13 and 25.15 of
   the manual say so
+- `FlowNetwork` routes the excesses and the deficits that `setCapacity()`
+  leaves by shortest paths, one visit each, up to 4 k for the k ends of the
+  arcs changed, and then by phases of Dinic, one visit in breadth from all
+  of them per phase, stopped at the level of the first end, and a blocking
+  flow, at most 4 k + n visits and O(k m + n^2 m) time per routing, instead
+  of a visit per path with no bound. Section 14.10.3 of the manual says so
+- `MaxFlowObserver` refuses by `std::invalid_argument`, at every level of
+  the contracts, a capacity below 0 or beyond `LLONG_MAX` (an unsigned
+  weight), or parallel arcs whose total is beyond it, which were cast or
+  summed in silence, and the next query computes from scratch;
+  `contract_graph.max-flow-observer-capacities` checks it
+- `unilaterallyConnected()` counts the arcs of the condensation with
+  their multiplicity, in O(n + m) instead of a `std::set`, and
+  `transpose()` takes O(bound + m) where a star took quadratic time;
+  `isShortestPathTree()` checks a tree in one pass, also O(n + m) on a
+  star. `contract_graph.graph-stars` checks them
+- `maxWeightMatching()` goes to Blossom V only when 16 n times the largest
+  weight fits a `long long` and max(4, 2 n) times it fits the type of the
+  weights, the ranges of the duals of Blossom V on the graph doubled,
+  where it checked 8 n times against `long long` alone
+- `DisjointSets` takes its size from any integer type and throws
+  `std::length_error` beyond 2^31 - 1 elements, where a `std::size_t`
+  narrowed in silence; `SkipList` has one level per bit of a size (64 on a
+  64-bit target, it was 32); the move assignment of `PointerTable` is
+  `noexcept` only for an allocator that propagates on it or is always
+  equal, as for the containers of the standard; the push of `DialQueue`
+  needs a key not smaller than the last read, by `top()` and `topKey()`
+  too, as its code required; `CursorTree::invisit()` and
+  `ChildListTree::invisit()` need an index not below 0, as `Tree` does
+
+- `Assignment< W >` requires a signed type of the costs, integral or
+  floating (`std::is_signed_v< W >`): on an unsigned W the potentials of the
+  columns wrapped below zero and the warm repair, which frees a row only for
+  a reduced cost below zero, missed a cost lowered off the matching
+  (`Assignment< unsigned >( 2 , { 3 , 5 , 5 , 3 } )` with the costs 5 set to
+  0 gave 6 instead of 0), which the audit, in the same arithmetic, could not
+  see. Section 14.11.3 of the manual says so
+- the prototype of the shortest paths finds a negative cycle reachable from
+  r on every frontier, not only on a queue: it counts the edges of the walk
+  that gave each distance and stops with `negativeCycle` set at n of them,
+  so that a negative cycle is no longer a precondition of the other
+  frontiers (checked at the level of the audits by Bellman-Ford), and a
+  solve from scratch of `ShortestPathsObserver` on a negative cycle, by its
+  default heap after too many events or an abandon, ends instead of running
+  on while the distances overflowed (a path 0 -> 1 -> 2 of unit costs and
+  the arc 2 -> 1 of cost -5). Section 14.8.1 of the manual and its table of
+  the frontiers say so
 - the run engine of the batches follows the commutation that a list
   declares by `commute_traits` (`commute_listed`), as `Pending` and
   `coalesceByKey()` do, instead of joining every event of a handle across
@@ -2493,6 +2555,81 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   observers and going on to abLEMON, which removes the edge
   (`lemon-tap-edge`)
 
+- the overflows and the NaN that gave a wrong answer instead of a violated
+  contract: `feasibleCirculation()` on bounds whose difference or whose
+  sum at a node leaves `long long`; `minCostPerfectMatching()` and
+  `maxWeightMatchingGalil()` on weights beyond the range of their duals;
+  `FlowNetwork::addEdge()` past 2^30 - 1 edges; `kruskal()`, `prim()` and
+  the prototype of the shortest paths on a NaN weight, by an audit;
+  `ShortestPathsObserver::count()` and `distance()` out of range;
+  `ArrayGraph` throws `std::length_error` on more arcs than an `int`
+  numbers. `contract_graph.graph-overflows` checks them
+- the recursions as deep as a path made iterative: the simple cycles of
+  Johnson (`simpleCycles()`), the depth-first visit of `PointerGraph` and
+  `treeDiameter()` of a binary tree, which overflowed the stack on a chain
+  of 10^6 nodes (`contract_graph.graph-deep-chains`)
+- `MatrixGraph::insertNode()` leaves the graph as it was if it throws;
+  `ArrayGraph` copies a graph with no weights, as `PackedGraph` and
+  `IncidenceGraph`, which did not compile (`contract_graph.array-graph`); the
+  observer of the shortest paths repairs each seed once and tells
+  `SCRATCH_BY_ABORT`, not `SCRATCH_BY_EVENT`, when a repair stops at a
+  cycle that the solve from scratch finds not negative
+- `UniqueQueue::enqueue()` with `FORGET_OLD` leaves the queue as it was if
+  the copy of the item throws, and its move leaves the source empty, size
+  included; `ExpressionTree::evaluate()` reads a number whole by
+  `std::from_chars`, so that "2x" and "." violate the contract instead of
+  being 2 and throwing `std::invalid_argument`; `AhoCorasick` throws
+  `std::logic_error` on a search after `add()` without `build()` also with
+  the contracts off, where it read out of its table; the prefetch of the
+  intersection of sorted sets by vectors is no longer formed past the end
+  of the array; `WorkingSetHeap` no longer shifts by the width of
+  `std::size_t` on a 32-bit target
+- the claims of the headers and of the manual: the transparent lookups of
+  `FastHash` (those of Boost and of the standard containers only), the
+  bounds of `BTreeMap` in Table 8.6, the merge of `MeldableHeap` (the only
+  one of ADS, not the only one of logarithmic cost), the bounds of the
+  smooth, slim and multipass pairing heaps (Hartmann, Kozma, Sinnamon and
+  Tarjan 2021; Sinnamon and Tarjan 2023) in `PairingHeap.h` and section
+  9.15, the removals of `SpectralBloomFilter` (an inserted key only), the
+  places of the double hashing of `BloomFilter` on an m not a power of 2,
+  the blocks of `BlockedBloomFilter` (at most 2^32), the space of
+  `BinaryFuseFilter` below 10^6 keys, the blocks examined and indexed again
+  by `SpaceEfficientSortedSet`, the iterators of `RoaringBitmap` after a
+  swap, the unsigned keys of `ShiftKeys`, the rotation of a `List`, the
+  space of `SmallVector`, the default-constructible items of
+  `CubishArrayStack`, `TieredVector` and `ThreadedTree`, the cost of
+  `RangeTree::count()`, the recursion of `ArrayBinaryTree`, the equal
+  hashes of `PtrHash`, the probes of `StringSearch`, the empty row of
+  `RowFingerprint`, the bound of Dinic with unit capacities, the moves of
+  the matchings (`PerfectMatching.h`, `BlossomMatching.h`), the costs of
+  the graph observers and of `ListGraph`, and the lemma of the labels of
+  push-relabel (plain Goldberg-Tarjan)
+
+- `floydWarshall()` starts from the lightest of parallel edges, which a
+  `StaticGraph` allows, instead of the last one read ({(0,1,1), (0,1,5)}
+  gave a distance 5), and stops at the end of the first round that closes a
+  negative cycle, before the entries, which can fall exponentially in n,
+  overflow an integer type (about -2^33 on the complete digraph of 34 nodes
+  and costs -1, in `int`); its audit checks each row on the edges of the
+  graph, every copy included, by the conditions of Bellman and the
+  predecessors back to the source, instead of a matrix built as the
+  algorithm builds its own, which agreed with the wrong answer.
+  `kruskal( n , A , k )` with k > 0 on weights that are not integers sorts
+  each bucket of the counting sort within it, which kept the order of the
+  input (0.9 and 0.5 gave the heavier edge). `FlowNetwork` keeps the ends
+  of its flow: a `maxFlow( s , t )` for other ends, or after `assignFlow()`,
+  takes first the net flow into every other node as an excess or a deficit
+  and routes it as those of `setCapacity()`, in O(n + m), instead of
+  augmenting a flow conserved at the old ends (`maxFlow( 0 , 1 )` then
+  `maxFlow( 0 , 2 )` on 0 -> 1 -> 2 of capacity 1 gave 0). Sections 14.8.2,
+  14.9 and 14.10.3 of the manual say so, with Hougardy (2010) in the
+  bibliography
+- the bound `TspBound::BOOK` of `bbTsp()` takes the ceiling of a negative
+  half sum, which `( sum + 1 ) / 2` raised by 1 on an even sum, so that the
+  subtree of the optimum was pruned (cost -1 instead of -2 on
+  `{{0,0,0},{-1,0,0},{-1,-1,0}}`); `cliqueCertificate()` refuses a node of
+  S out of the graph, which it read out of bounds. Chapter 20 of the manual
+  says so
 - the event layer: a batch rolled back after a mute inside it spoiled the
   events collected (`quiet()`) kept the events that followed the spoil,
   and now keeps only its `Rebuilt` (`mod-spoil-rollback`); the observers of

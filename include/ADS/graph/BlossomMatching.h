@@ -14,7 +14,9 @@
  *   the sets of a union-find whose representative knows the base, as in the
  *   labels of Gabow, so that a search costs \f$ O( m \alpha( m , n ) ) \f$
  *   and the n searches at most \f$ O( n m \alpha( m , n ) ) \f$, within the
- *   \f$ O( n^3 ) \f$ of Gabow's implementation; a search that fails leaves
+ *   \f$ O( n^3 ) \f$ of Gabow's implementation when
+ *   \f$ m = O( n^2 / \alpha( m , n ) ) \f$ (a factor \f$ \alpha \f$ more
+ *   on the dense graphs); a search that fails leaves
  *   its tree out of every later one, and a greedy matching starts them;
  * - `maxWeightMatching()`, a matching of largest total weight of a general
  *   graph, or of largest weight among those of largest size, by the
@@ -34,18 +36,19 @@
  * runs the Blossom V of `PerfectMatching.h` on the graph doubled [see
  * `PerfectMatching.h`], whose trees kept across the augmentations avoid
  * the recomputation of every tree at each augmentation of the form of
- * Galil, when \f$ 8 n \f$ times the largest weight fits in a `long long`;
- * otherwise, and with `maxCardinality` or weights of a floating type, it
- * runs the blossoms of Galil, which `maxWeightMatchingGalil()` runs always.
- * With `ADS_WITH_LEMON` [see \ref theory_graph_lemon] and
- * `ADS_MATCHING_LEMON` defined to 1, `maxCardinalityMatching()` and
- * `maxWeightMatching()` (without `maxCardinality`) are delegated to the
- * `MaxMatching` and to the `MaxWeightedMatching` of abLEMON, on a copy of
- * the graph in a `lemon::SmartGraph`, in \f$ \Theta( n + m ) \f$ time and
- * space more, with the same contracts and audits; by default they run the
- * code of ADS, which the benchmarks measure faster than that of abLEMON on
- * the cardinality. Either way the matching given is one of the same size
- * or of the same weight, not necessarily the same edges.
+ * Galil, when the largest weight is within the contracts of that algorithm
+ * on \f$ 2 n \f$ nodes; otherwise, and with `maxCardinality` or weights of a
+ * floating type, it runs the blossoms of Galil, which
+ * `maxWeightMatchingGalil()` runs always. With `ADS_WITH_LEMON` [see \ref
+ * theory_graph_lemon] and `ADS_MATCHING_LEMON` defined to 1,
+ * `maxCardinalityMatching()` and `maxWeightMatching()` (without
+ * `maxCardinality`) are delegated to the `MaxMatching` and to the
+ * `MaxWeightedMatching` of abLEMON, on a copy of the graph in a
+ * `lemon::SmartGraph`, in \f$ \Theta( n + m ) \f$ time and space more, with
+ * the same contracts and audits; by default they run the code of ADS, which
+ * the benchmarks measure faster than that of abLEMON on the cardinality.
+ * Either way the matching given is one of the same size or of the same weight,
+ * not necessarily the same edges.
  *
  * The contracts [see `Contract.h`]: an edge joins two distinct nodes of
  * the graph, the graph of `maxCardinalityMatching()` is unoriented; at the
@@ -214,9 +217,10 @@ std::vector< int > maxCardinalityMatching( const G & g );
 /// the largest weight of a matching of largest size, and the places in
 /// \f$ E \f$ of its edges, in increasing order: on integer weights and
 /// without `maxCardinality`, by `maxWeightMatching( n , E ,
-/// BlossomVOptions() )` of `PerfectMatching.h` when \f$ 8 n \f$ times the
-/// largest weight fits in a `long long`, otherwise by the blossoms of
-/// Galil below, those of `maxWeightMatchingGalil()`
+/// BlossomVOptions() )` of `PerfectMatching.h` when the largest weight is
+/// within its contracts on \f$ 2 n \f$ nodes (\f$ 16 n \f$ times it in a
+/// `long long`, \f$ \max( 4 , 2 n ) \f$ times it in `W`), otherwise by the
+/// blossoms of Galil below, those of `maxWeightMatchingGalil()`
 ///
 /// In pseudocode (the primal-dual algorithm of Edmonds in the form of
 /// Galil, beyond the book; see \ref theory_graph_flow): \f$ y_v \f$ is the
@@ -261,7 +265,9 @@ std::vector< int > maxCardinalityMatching( const G & g );
 /// weight at most 0 are left out of the matching of largest weight, which
 /// they cannot make heavier.
 /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes in
-///      \f$ [ 0 , n ) \f$, twice a weight in the range of `W`
+///      \f$ [ 0 , n ) \f$, and for an integral `W` \f$ \max( 4 , n ) \f$
+///      times the largest magnitude of a weight in the range of `W` (the
+///      slacks, up to four times it, and the total)
 /// \post no two edges given have an end in common (audit), and, with
 ///       integer weights, the duals certify the optimum: every slack and
 ///       dual of a blossom nonnegative, the matched edges tight, the

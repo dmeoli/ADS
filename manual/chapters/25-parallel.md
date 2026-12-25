@@ -1470,12 +1470,33 @@ and the parallel merge ([Varman et al.
 
 --8<-- "generated/ParallelMerge-multiwayMerge.pseudo.md"
 
-<span id="lem-25-13"></span>**Lemma 25.13.** *Each step of
-`multisequenceSplit()` removes at least a quarter of the total width of the
-windows; hence a split takes $O( \log N )$ steps, i.e., $O( k ( \log N +
-\log k ) \log N )$ comparisons.*
+<span id="lem-25-13"></span>**Lemma 25.13.** *(i) Each step of
+`multisequenceSplit()` keeps its invariant, and the windows end empty at
+$s( r )$. (ii) Each step removes at least a quarter of the total width of
+the windows; hence a split takes $O( \log N )$ steps, i.e., $O( k ( \log N
++ \log k ) \log N )$ comparisons.*
 
-*Proof.* Let $w$ be the total width, and order the windows by their middles $(
+*Proof.* (i) Let $S$ be the set of the $r$ least triples ( item , range ,
+position ), a prefix of their order, $t = ( x , j , m )$ the pivot, and
+$c_i^*$ the number of the triples of the range $i$ before $t$, a prefix
+of the range. The binary search on the window returns $c_i = \max\{
+\mathit{lo}_i , \min\{ c_i^* , \mathit{hi}_i \} \}$ (and $c_j = m$), and we
+show that $\sum_i c_i < r$ if and only if $t \in S$. If $t \in S$, every
+triple before $t$ is in $S$, so that the $c_i$ positions below $c_i$ of
+each range are in $S$, either below $\mathit{lo}_i$ or before $t$; they
+exclude $t$, and $\sum_i c_i \le r - 1$. If $t \notin S$, no triple from
+$t$ on is in $S$, and no position from $\mathit{hi}_i$ on is; hence $S$
+lies in the positions below $\min\{ c_i^* , \mathit{hi}_i \} \le c_i$, and
+$r \le \sum_i c_i$. Thus the step sends $t$ to the left exactly when
+$t \in S$, and then the positions below $c_i$, and $m$ itself, are in
+$S$, which is the new $\mathit{lo}$; otherwise each position from $c_i$ on
+lies from $c_i^*$ or from $\mathit{hi}_i$ on, out of $S$, which is the new
+$\mathit{hi}$. Since $c_i \in [ \mathit{lo}_i , \mathit{hi}_i ]$, the
+windows only shrink; when they are empty, $\mathit{lo}_i$ counts the
+positions of the range $i$ in $S$, i.e., $\mathit{lo} = s( r )$. The
+range index breaks the ties of equal items, as the stable merge does.
+
+(ii) Let $w$ be the total width, and order the windows by their middles $(
 R_i[ m_i ] , i )$. By definition, the median $j$ is the first window at which
 the widths summed in this order reach $w / 2$; hence, the windows up to $j$
 weigh at least $w / 2$, and so do those from $j$ on. Let $x$ go to the left. A

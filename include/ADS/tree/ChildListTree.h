@@ -200,6 +200,7 @@ class ChildListTree
 
  /// the nodes in invisit with index \f$ i \f$, as
  /// `CursorTree::invisit()` on the lists of the children
+ /// \pre \f$ i \ge 0 \f$, as for `Tree`
  [[nodiscard]] std::vector< int > invisit( int i ) const;
 
 /*--------------------------------------------------------------------------*/

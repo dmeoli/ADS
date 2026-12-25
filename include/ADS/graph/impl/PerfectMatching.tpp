@@ -21,6 +21,38 @@ namespace ADS
 namespace detail
 {
 
+/// whether \f$ k \f$ times the largest absolute value of the \f$ m \f$
+/// weights \f$ w( i ) \f$ is at most \f$ L \f$, for an integral `W`
+/// (true for a floating one, which reaches an infinity at worst): the range
+/// in which the duals, the slacks and the sums of the matchings do not
+/// overflow
+/// the largest value of an integral `W` as a `long long`, `LLONG_MAX` for
+/// any other type
+template< class W >
+[[nodiscard]] constexpr long long maxOf( void )
+{
+ if constexpr( std::is_integral_v< W > )
+  return( std::cmp_less( std::numeric_limits< W >::max() ,
+			 std::numeric_limits< long long >::max() )
+	  ? ( long long )std::numeric_limits< W >::max()
+	  : std::numeric_limits< long long >::max() );
+ else
+  return( std::numeric_limits< long long >::max() );
+ }
+
+template< class W , class F >
+[[nodiscard]] bool weightsFit( std::size_t m , F && w , long long k ,
+			       long long L )
+{
+ if constexpr( std::is_integral_v< W > ) {
+  const long long cap = L / std::max( k , 1LL );
+  for( std::size_t i = 0 ; i < m ; ++i )
+   if( std::cmp_less( w( i ) , -cap ) || std::cmp_greater( w( i ) , cap ) )
+    return( false );
+  }
+ return( true );
+ }
+
 /// the primal-dual algorithm of minCostPerfectMatching(): the trees, each
 /// with its own change of the duals, the queues of the slacks per tree and
 /// per pair of trees, the blossoms as the cycles of their children; each
@@ -1183,6 +1215,15 @@ perfectMatching( int n , const std::vector< int > & U ,
 		 const std::vector< int > & V , const std::vector< W > & C ,
 		 const BlossomVOptions & o )
 {
+ // the doubled costs and the slacks, up to 4 max |c|, compared with
+ // LLONG_MAX / 8 in the duals, and the duals, up to 3 max |c|, and the
+ // cost, up to n max |c| / 2, kept in W
+ auto c = [ & ]( std::size_t e ) { return( C[ e ] ); };
+ ADS_PRE( weightsFit< W >( C.size() , c ,
+			   8 * ( long long )std::max( n , 1 ) ,
+			   std::numeric_limits< long long >::max() ) &&
+	  weightsFit< W >( C.size() , c , std::max( 4LL , ( long long )n ) ,
+			   maxOf< W >() ) );
  std::vector< long long > C2( C.size() );
  for( std::size_t e = 0 ; e < C.size() ; ++e )
   C2[ e ] = 2 * ( long long )C[ e ];

@@ -200,6 +200,7 @@ std::vector< int > ChildListTree< T >::postvisit( void ) const
 template< class T >
 std::vector< int > ChildListTree< T >::invisit( int i ) const
 {
+ ADS_PRE( i >= 0 );
  std::vector< int > P;
  if( f_root != NIL )
   visit( f_root , i , P , 2 );

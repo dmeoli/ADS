@@ -50,7 +50,9 @@
  * as well [see `RadixHeap.h`].
  *
  * The contracts [see `Contract.h`]: a key pushed is not smaller than the
- * last one extracted (any key before the first and after `clear()`),
+ * last key read, i.e., extracted by `pop()` or `extract()` or read by
+ * `top()` and `topKey()`, which move \f$ \ell \f$ to the least key, unlike
+ * `peekKey()` (any key before the first of them and after `clear()`),
  * `top()`, `topKey()` and `pop()` need a queue that is not empty; the
  * invariant, checked on queues of at most 1024 items, is that the bits tell
  * the buckets in use and that the buckets and the overflow count `size()`
@@ -156,8 +158,10 @@ class DialQueue : public mod::Observed< DialQueue< T , K , Policy > >
  /// 4 & \quad n \gets n + 1
  /// \end{array}}
  /// \f]
- /// \pre \f$ k \f$ is not smaller than the last key extracted (any key
- ///      before the first extraction and after `clear()`)
+ /// \pre \f$ k \f$ is not smaller than the last key read, extracted by
+ ///      `pop()` or `extract()` or read by `top()` and `topKey()` (any key
+ ///      before the first of them and after `clear()`); `peekKey()` reads
+ ///      none
  void push( const T & x , K k );
 
  /// an item of least key, the last pushed among those of its bucket that
@@ -291,7 +295,7 @@ class DialQueue : public mod::Observed< DialQueue< T , K , Policy > >
 
  std::vector< std::vector< T > > f_B;  ///< the buckets, LIFO
  std::vector< std::uint64_t > f_bits;  ///< the buckets in use
- U f_cur = 0;                          ///< the last key extracted
+ U f_cur = 0;                          ///< the last key read
  std::size_t f_in = 0;                 ///< the items in the buckets
  std::size_t f_n = 0;                  ///< the number of items
  RadixHeap< T , U > f_over;             ///< the keys beyond the window

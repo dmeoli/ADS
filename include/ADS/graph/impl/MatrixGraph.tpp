@@ -31,10 +31,16 @@ MatrixGraph< W , T >::MatrixGraph( int n , bool directed )
 template< class W , class T >
 int MatrixGraph< W , T >::insertNode( const T & t )
 {
+ // the allocations first, then the node, then the growths that cannot
+ // throw: a bad_alloc leaves the graph as it was (no row of n + 1 places)
+ auto row = typename decltype( f_M )::value_type( f_M.size() + 1 );
+ f_M.reserve( f_M.size() + 1 );
+ for( auto & r : f_M )
+  r.reserve( r.size() + 1 );
+ const int u = B::addNode( t );
  for( auto & r : f_M )
   r.emplace_back();
- f_M.emplace_back( f_M.size() + 1 );
- const int u = B::addNode( t );
+ f_M.push_back( std::move( row ) );
  ADS_INVARIANT( consistentAt( u ) );
  return( u );
  }

@@ -2638,7 +2638,10 @@ bound of [Theorem 9.3](09-priority.md#thm-9-3). When most of the items
 extracted were inserted shortly before, `WorkingSetHeap` bounds each extraction
 by the logarithm of its working set ([Theorem 9.5](09-priority.md#thm-9-5)), at
 the price of larger constants. A merge of two queues calls for `MeldableHeap`,
-the only realization whose merge is logarithmic, and the extraction of both
+the only realization of ADS with a merge, in $O( \log n )$ expected time (the
+pairing and the Fibonacci heaps have a merge in $O( 1 )$ in the literature,
+which `PairingHeap` and `FibonacciHeapPriorityQueue` do not provide), and the
+extraction of both
 ends for `IntervalHeap`, usually faster than `MinMaxHeap` in practice, since
 its tree is half as deep and the two items of a node share a line of the cache.
 When the keys are small integers and the queue is monotone, `DialQueue` and
@@ -2713,7 +2716,15 @@ the variants and the experiments of [Stasko and Vitter
 1999](Z-bibliography.md#ref-fredman1999) and the upper bounds of [Iacono
 2000](Z-bibliography.md#ref-iacono2000), [Pettie
 2005](Z-bibliography.md#ref-pettie2005) and [Elmasry
-2009](Z-bibliography.md#ref-elmasry2009). The working-set bound of a heap
+2009](Z-bibliography.md#ref-elmasry2009). The smooth and the slim heaps of
+[Hartmann, Kozma, Sinnamon and Tarjan
+2021](Z-bibliography.md#ref-hartmann2021), in the same family, reach
+$O( \log \log n )$ amortized for a decrease, which matches the lower bound
+of Fredman, with $O( 1 )$ for an insertion and a merge and $O( \log n )$
+for an extraction, and the multipass pairing of [Sinnamon and Tarjan
+2023](Z-bibliography.md#ref-sinnamon2023) has $O( \log n )$ for an
+extraction and $O( \log \log n \cdot \log \log \log n )$ for a
+decrease. The working-set bound of a heap
 with decrease-key, and the universal optimality of the algorithm of Dijkstra
 that it gives, are due to [Haeupler, Hladík, Rozhoň, Tarjan and Tětek
 2024](Z-bibliography.md#ref-haeupler2024), whose inner heaps may be the

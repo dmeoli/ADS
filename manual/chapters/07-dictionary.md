@@ -936,7 +936,10 @@ equal) and the strings (`std::string`, `std::string_view` and the C strings,
 which hash alike for the same characters), by `hashWord()` and `hashBytes()`.
 It declares the member type `is_avalanching` (the convention of Boost); hence,
 `FlatHashTable` and the tables of Boost take its hash as it is, and the one of
-the strings declares `is_transparent`, for the lookups by any string. Its
+the strings declares `is_transparent`, for the lookups by any string in the
+tables that have them (those of Boost and the unordered containers of the
+standard library of C++20; `FlatHashTable`, `DenseHashMap` and `BTreeMap` of
+ADS look up by the key type alone). Its
 member `hash64( x )` (since 0.2.0) gives the 64 bits of the hash also where a
 `std::size_t` has 32, and `operator()` the low bits of them that a
 `std::size_t` holds; the tables, the filters and the perfect hash functions of
@@ -3647,10 +3650,11 @@ whose expectation is 1, and the height of the list is that of its tallest key.
 In memory, a node of `SkipList` is one block holding its key, its value, its
 number of levels $\ell$ and the tower of its $\ell$ successors, one per level;
 hence, the key is stored once however many lists it is in. The *head* is a
-tower with no key of $32$ successors (`kMax`), the first node of each level, of
-which the first $L$ (`levels()`) are in use. A step of a search thus reads one
-line and tests no special case; Morin's node has $\ell + 1$ links where ours
-has $\ell$ ([Figure 7.20](07-dictionary.md#fig-7-20)).
+tower with no key of $64$ successors (`kMax`, one per bit of a size), the
+first node of each level, of which the first $L$ (`levels()`) are in use. A
+step of a search thus reads one line and tests no special case; Morin's node
+has $\ell + 1$ links where ours has $\ell$ ([Figure
+7.20](07-dictionary.md#fig-7-20)).
 
 The *search path* of a key $x$ goes from the head on the top level. At a
 node $u$ of the level $r$, it goes right if the next key on that level is
@@ -3704,9 +3708,12 @@ comparison, moves to 5, and stops before 6.
 
 The number of levels of a new node is drawn as the number of trailing 1s of a
 random word plus one, i.e., $\ell$ with probability $2^{-\ell}$, cut at `kMax`
-= 32. This cut changes nothing unless the list holds far more than $2^{32}$
-keys (Morin's code counts the trailing 1s of a word of 32 bits, with the same
-limit). An insertion of a new key draws $\ell$, extends the levels in use if
+= 64 on a 64-bit target (since 0.2.0; it was 32, which lengthened the top
+list above $2^{32}$ keys, the limit of Morin's code, which counts the
+trailing 1s of a word of 32 bits). This cut changes nothing for any number
+of keys that fits in memory. A list is moved, by construction or by
+assignment (since 0.2.0), but not copied, since its nodes are linked by
+pointers. An insertion of a new key draws $\ell$, extends the levels in use if
 $\ell > L$ (the new levels start at the head), and splices the node after
 $U[ l ]$ on each of its levels. An insertion of a key already there replaces
 its value ([Algorithm 7.23](07-dictionary.md#alg-7-23)). A removal unlinks the
@@ -4403,7 +4410,17 @@ way is the one of the key, and the key goes where the search stopped, in one
 pass. Otherwise the search ends at a leaf $l$ below the last node that the key
 reaches. A second pass then goes down again to the node or the leaf whose
 prefix parts from the key at the first byte where the key and $l$ differ, the
-full prefixes of the nodes on the way being those of $l$. A removal shrinks the
+full prefixes of the nodes on the way being those of $l$. The second pass
+is correct, as follows. Let $c$ be the length of the common prefix of the
+key $k$ and of $l$. Each node on the way from the root to $l$ holds, at its
+depth $d$ and in its full prefix, bytes of $l$, and the pass goes past the
+node only if all of them agree with $k$, i.e., only if they lie within the
+first $c$ bytes; hence the node where the pass stops has $d \le c$, the
+place $c - d$ of the parting byte in its prefix never underflows, and the
+nodes above it are those that the key shares with $l$. A key that ends at
+a node at which an existing key (its term) ends is caught by the first
+pass, whose search returns that term as the least key below the node, so
+that the second pass never meets it. A removal shrinks the
 node of its key below a quarter of its places and merges a node left with a
 single child into its prefix.
 

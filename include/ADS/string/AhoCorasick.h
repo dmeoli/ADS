@@ -70,6 +70,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -170,6 +171,7 @@ class AhoCorasick
  /// \end{array}}
  /// \f]
  /// \pre built
+ /// \throw std::logic_error if not built, also with the contracts off
  /// \post the occurrences of `naiveMatching()` for each pattern (audit)
  [[nodiscard]] std::vector< std::pair< std::size_t , std::size_t > >
  findAll( std::string_view T ) const;
@@ -177,12 +179,14 @@ class AhoCorasick
  /// the number of the occurrences of the patterns in \f$ T \f$, by the
  /// scan of `findAll()`
  /// \pre built
+ /// \throw std::logic_error if not built, also with the contracts off
  [[nodiscard]] std::size_t count( std::string_view T ) const;
 
  /// each occurrence \f$ ( \mathit{start} , \mathit{number} ) \f$ of the
  /// patterns in \f$ T \f$ given to `report()`, by increasing end, the
  /// longer pattern first for one end
  /// \pre built
+ /// \throw std::logic_error if not built, also with the contracts off
  template< class F >
  void forEach( std::string_view T , F && report ) const {
   scan( T , [ & ]( std::size_t j , std::uint32_t id ) {

@@ -18,8 +18,11 @@
  * - `EDMONDS_KARP`, a shortest path, by a breadth first visit:
  *   \f$ O( n m^2 ) \f$;
  * - `DINIC`, the blocking flows of the levels of a breadth first visit:
- *   \f$ O( n^2 m ) \f$, and \f$ O( m \sqrt{n} ) \f$ with unit capacities,
- *   e.g., the bipartite matching (the bound that the book gives for the
+ *   \f$ O( n^2 m ) \f$, \f$ O( m \sqrt{n} ) \f$ on the unit networks
+ *   (unit capacities, and each node but \f$ s \f$ and \f$ t \f$ with a
+ *   single edge in or a single edge out), e.g., the bipartite matching,
+ *   and \f$ O( m \min( \sqrt{m} , n^{2/3} ) ) \f$ with unit capacities
+ *   alone (Even and Tarjan, 1975) (the bound that the book gives for the
  *   algorithm of the three Indians, Karzanov, Malhotra, Kumar and
  *   Maheshwari, of which this is the forerunner);
  * - `PUSH_RELABEL`, beyond the book, the push-relabel of Goldberg and
@@ -71,6 +74,9 @@
  *      algorithm for finding maximum flows in networks, Information
  *      Processing Letters 7(6), 277-278, 1978,
  *      doi:10.1016/0020-0190(78)90016-9
+ * \see S. Even, R. E. Tarjan, Network flow and testing graph
+ *      connectivity, SIAM Journal on Computing 4(4), 507-518, 1975,
+ *      doi:10.1137/0204043
  * \see N. Karmarkar, A new polynomial-time algorithm for linear
  *      programming, Combinatorica 4(4), 373-395, 1984,
  *      doi:10.1007/BF02579150
@@ -140,7 +146,9 @@ class FlowNetwork
  [[nodiscard]] int n( void ) const { return( int( f_adj.size() ) ); }
 
  /// the edge \f$ ( u , v ) \f$ of capacity \f$ c \f$, and its number
- /// \pre \f$ u \f$ and \f$ v \f$ are nodes, \f$ c \ge 0 \f$
+ /// \pre \f$ u \f$ and \f$ v \f$ are nodes, \f$ c \ge 0 \f$, at most
+ ///      \f$ 2^{30} - 1 \f$ edges in all, since the edges and their twins
+ ///      are numbered by `int`
  int addEdge( int u , int v , long long c );
 
  /// a new node, with no edge, and its number
@@ -252,6 +260,13 @@ class FlowNetwork
  long long maxFlow( int s , int t , Augment how = Augment::DINIC ,
 		    long long * paths = nullptr );
 
+ /// the visits in breadth made so far by the routings of the excesses and
+ /// of the deficits that `setCapacity()` leaves, one per shortest path and
+ /// one per phase of Dinic of `rebalance()` (since 0.2.0)
+ [[nodiscard]] std::size_t rebalanceVisits( void ) const {
+  return( f_visits );
+  }
+
  /// the side \f$ S \f$ of a minimum cut, the nodes reached from \f$ s \f$ in
  /// the residual network, after `maxFlow()`
  ///
@@ -322,28 +337,41 @@ class FlowNetwork
  /// \f$ e( x ) \f$ the excess of \f$ x \f$, negative for a deficit;
  /// \f$ s \f$ and \f$ t \f$ give and take any amount, and a path always
  /// exists, by the decomposition of the flow before the cut into paths and
- /// cycles:
+ /// cycles. Each of the two routings is a maximum flow from a source
+ /// \f$ \sigma \f$ joined to the nodes to route by arcs of capacity
+ /// \f$ | e( x ) | \f$ to a sink \f$ \tau \f$ joined from the ends that
+ /// take them: first by shortest paths, one visit in breadth each, up to
+ /// \f$ 4 k \f$ of them for the \f$ k \f$ nodes listed by the changes (the
+ /// two ends of each arc changed), which on a few changes is all that is
+ /// needed, then by the phases of Dinic, so that it makes at most
+ /// \f$ 4 k + n \f$ visits in breadth and costs \f$ O( k m + n^2 m ) \f$
+ /// time whatever the change:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{rebalance}( s , t ,
  ///     \mathit{excesses} ) \quad
- ///     \triangleright\ \text{lines 2 to 5 only if } \mathit{excesses}
+ ///     \triangleright\ \text{the excesses only if } \mathit{excesses}
  ///     \cr
- /// 2 & \quad \textbf{foreach}\ x \notin \{ s , t \}\ \textbf{with}
- ///     \ e( x ) > 0\ \textbf{do} \cr
- /// 3 & \qquad \textbf{while}\ e( x ) > 0\ \textbf{do} \cr
- /// 4 & \qquad\quad P \gets \text{a path of } c_f > 0 \text{ from } x
- ///     \text{ to } s \text{, to } t \text{ or to a } y \text{ with }
- ///     e( y ) < 0 \text{, by a visit in breadth} \cr
- /// 5 & \qquad\quad \text{push along } P \text{ the least of } e( x ) ,
- ///     \ \min_P c_f \text{ and } - e( y ) \cr
- /// 6 & \quad \textbf{foreach}\ x \notin \{ s , t \}\ \textbf{with}
- ///     \ e( x ) < 0\ \textbf{do} \cr
- /// 7 & \qquad \textbf{while}\ e( x ) < 0\ \textbf{do}\ \text{push the}
- ///     \text{ least of } - e( x ) \text{ and } \min_P c_f \text{ along a}
- ///     \text{ path } P \cr
- /// & \qquad\quad \text{of } c_f > 0 \text{ from } s \text{, } t
- ///     \text{ or a } y \text{ with } e( y ) > 0 \text{ to } x
+ /// 2 & \quad \textbf{foreach}\ \mathit{sign} \in \{ + , - \}
+ ///     \ \textbf{do}\quad \triangleright\ X \text{ the nodes }
+ ///     x \notin \{ s , t \} \text{ with } e( x ) \text{ of that sign}
+ ///     \cr
+ /// 3 & \qquad \textbf{for}\ 4 k \text{ times, while } X \ne \emptyset
+ ///     \ \textbf{do}\ \text{push along a shortest path } P \text{
+ ///     from an } x \in X \text{ to an end } y \cr
+ /// 4 & \qquad \textbf{while}\ X \ne \emptyset\ \textbf{do} \cr
+ /// 5 & \qquad\quad \ell \gets \text{the levels of a visit in breadth
+ ///     from all of } X \text{ along } c_f > 0 \text{ (backwards for }
+ ///     - \text{),} \cr
+ ///   & \qquad\qquad \text{stopped at the level } h \text{ of the first
+ ///     end met: } s \text{, } t \text{ or a node of the other sign} \cr
+ /// 6 & \qquad\quad \textbf{foreach}\ x \in X\ \textbf{do}
+ ///     \ \textbf{while}\ e( x ) \ne 0 \text{ and a path } P
+ ///     \text{ of the levels from } x \text{ to an end } y \text{ of
+ ///     level } h \text{ is left} \cr
+ /// 7 & \qquad\qquad \text{push along } P \text{ the least of }
+ ///     | e( x ) | ,\ \min_P c_f \text{ and } | e( y ) |
+ ///     \text{ (} \infty \text{ for } s \text{ and } t \text{)}
  /// \end{array}}
  /// \f]
  void rebalance( int s , int t , bool excesses = true );
@@ -434,15 +462,16 @@ class FlowNetwork
  /// \f$ s \f$, updated by each path pushed, each change of a capacity and
  /// each run of the push-relabel in \f$ O( 1 ) \f$; a node \f$ -1 \f$ if a
  /// counter is not kept, as after `assignFlow()`
- int f_es = -1;         ///< the ends of the flow there is, -1 if
- int f_et = -1;         ///< it is zero
- bool f_ends = true;    ///< whether the flow is conserved at every
-			///< node but f_es and f_et, false after
-			///< `assignFlow()`
- int f_vt = -1;         ///< the node whose net inflow is counted
- long long f_vin = 0;   ///< its net inflow
- int f_rs = -1;         ///< the node whose room out is counted
- long long f_room = 0;  ///< its residual capacity out, the loops apart
+ int f_es = -1;              ///< the ends of the flow there is, -1 if
+ int f_et = -1;              ///< it is zero
+ bool f_ends = true;         ///< whether the flow is conserved at every
+			     ///< node but f_es and f_et, false after
+			     ///< `assignFlow()`
+ int f_vt = -1;              ///< the node whose net inflow is counted
+ long long f_vin = 0;        ///< its net inflow
+ std::size_t f_visits = 0;   ///< the visits of `rebalance()`
+ int f_rs = -1;              ///< the node whose room out is counted
+ long long f_room = 0;       ///< its residual capacity out, the loops apart
 
  /// the work arrays of `pushRelabel()`, kept from a call to the next so
  /// that a call allocates nothing once the network has stopped growing
@@ -504,7 +533,10 @@ struct BoundedEdge
 ///     \mathit{low} + f
 /// \end{array}}
 /// \f]
-/// \pre \f$ n \ge 0 \f$, the ends of the edges in \f$ [ 0 , n ) \f$
+/// \pre \f$ n \ge 0 \f$, the ends of the edges in \f$ [ 0 , n ) \f$, and
+///      no overflow of a `long long` in \f$ \mathit{high} - \mathit{low}
+///      \f$, in the sums of the lower bounds into and out of each node, and
+///      in the total of the excesses
 /// \post the flows given are within the bounds and conserved (audit)
 inline bool feasibleCirculation( int n , const std::vector< BoundedEdge > & E ,
 				 std::vector< long long > * flows = nullptr );

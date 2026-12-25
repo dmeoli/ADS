@@ -14,20 +14,24 @@
  * empty. The blocks are indexed by a `SkipList` [see `SkipList.h`] ordered by
  * their largest items: since the blocks partition the sorted items into
  * intervals, their order never changes when items move between neighbors, so
- * that the skip list sees only the creation and the removal of a block, and a
- * search compares the item sought with the largest item of a block. A search
- * finds the first block whose largest item is not smaller than \f$ x \f$ and
- * then \f$ x \f$ in it by binary search, \f$ O( \log n ) \f$ expected time.
+ * that the skip list sees the creation and the removal of a block, and the
+ * block indexed again (a removal and an insertion in the skip list) when
+ * an insertion or a removal at its end changes its largest item in place,
+ * and a search compares the item sought with the largest item of a block.
+ * A search finds the first block whose largest item is not smaller than
+ * \f$ x \f$ and then \f$ x \f$ in it by binary search, \f$ O( \log n ) \f$
+ * expected time.
  *
  * An insertion into a full block looks for a block that is not full among the
- * next \f$ b \f$ ones and moves one item from the end of each block to the
- * front of the next one up to it, \f$ O( 1 ) \f$ per block in a circular
- * buffer; if the \f$ b \f$ blocks are full a new block follows them and the
- * \f$ b ( b + 1 ) \f$ items are spread over the \f$ b + 1 \f$ blocks,
- * \f$ b \f$ each. A removal that leaves a block with \f$ b - 2 \f$ items
- * borrows one item from the next ones in the same way, or, if the next
- * \f$ b - 1 \f$ blocks hold \f$ b - 1 \f$ items each, gathers the items of the
- * \f$ b \f$ blocks into \f$ b - 1 \f$ of them and frees the last. A spread or
+ * next \f$ b - 1 \f$ ones (\f$ b \f$ blocks with its own) and moves one item
+ * from the end of each block to the front of the next one up to it,
+ * \f$ O( 1 ) \f$ per block in a circular buffer; if the \f$ b \f$ blocks are
+ * full a new block follows them and the \f$ b ( b + 1 ) \f$ items are
+ * spread over the \f$ b + 1 \f$ blocks, \f$ b \f$ each. A removal that leaves
+ * a block with \f$ b - 2 \f$ items borrows one item from the next ones in the
+ * same way, or, if the next \f$ b - 1 \f$ blocks hold \f$ b - 1 \f$ items
+ * each, gathers the items of the \f$ b \f$ blocks into \f$ b - 1 \f$ of
+ * them and frees the last. A spread or
  * a gather costs \f$ O( b^2 ) \f$ and leaves the \f$ b \f$ blocks
  * \f$ \Omega( b ) \f$ operations away from the next one, hence an insertion or
  * a removal costs \f$ O( \log n + b ) \f$ amortized time, the argument of

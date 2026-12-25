@@ -10,7 +10,10 @@
  * holds them, at the price of \f$ N \f$ items of room in every vector. Past
  * \f$ N \f$ items the vector moves to the allocator and doubles there, as
  * `std::vector` does: \f$ n \f$ pushes cost fewer than \f$ 2 n \f$ moves of
- * items, and the space is at most \f$ 2 n + N \f$ items.
+ * items, and the space is at most \f$ 2 n_{\max} + N \f$ items,
+ * \f$ n_{\max} \f$ the most items held so far, since the vector never
+ * shrinks its memory, which goes back to the allocator with the vector or
+ * by a `swap()` with a vector that holds less.
  *
  * A move takes the memory of the other vector in \f$ O( 1 ) \f$ time when its
  * items are on the allocator, and moves the items one by one, at most

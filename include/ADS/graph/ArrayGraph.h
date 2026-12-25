@@ -45,9 +45,11 @@
 #include "ADS/graph/Graph.h"
 #include "ADS/graph/Observable.h"
 
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <span>
+#include <stdexcept>
 #include <tuple>
 #include <type_traits>
 #include <variant>
@@ -105,6 +107,8 @@ class ArrayGraph : public mod::Observed< ArrayGraph< W , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ n \ge 0 \f$, and each edge joins two distinct nodes
+ /// \throw std::length_error if the arcs, two for each unoriented edge,
+ ///        are \f$ 2^{31} - 1 \f$ or more
  ArrayGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
 	     bool directed = true );
 
@@ -112,6 +116,7 @@ class ArrayGraph : public mod::Observed< ArrayGraph< W , Policy > >
  /// edges, with the static observers `o...` of `Policy`, which must outlive
  /// it
  /// \pre \f$ n \ge 0 \f$, and each edge joins two distinct nodes
+ /// \throw std::length_error as the constructor above
  template< class... O >
   requires( sizeof...( O ) > 0 )
  ArrayGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
@@ -122,7 +127,9 @@ class ArrayGraph : public mod::Observed< ArrayGraph< W , Policy > >
 
  /// the copy of any graph, with the nodes 0 , ... , g.bound() - 1: the
  /// names that are not nodes of g, deleted ones, become isolated nodes, so
- /// that each node keeps its name
+ /// that each node keeps its name; the edges of a graph with no
+ /// `forEachEdge()`, i.e., no weights (as `PackedGraph` and
+ /// `IncidenceGraph`), weigh `W()`, as in `StaticGraph`
  template< Graph G >
  explicit ArrayGraph( const G & g );
 

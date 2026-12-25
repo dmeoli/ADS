@@ -5,7 +5,8 @@
  * The GRAPH with an adjacency matrix of section 9.3 [see `Graph.h`]: the
  * weight of \f$ ( u , v ) \f$, or nothing, the infinity of the book, in place
  * \f$ ( u , v ) \f$; \f$ \Theta( n^2 ) \f$ space, `hasEdge()` in
- * \f$ O( 1 ) \f$, adj( u ) in \f$ \Theta( n ) \f$, `insertNode()` and
+ * \f$ O( 1 ) \f$, adj( u ) in \f$ \Theta( n ) \f$, `insertNode()` in
+ * \f$ \Theta( n ) \f$ amortized (a row that grows may reallocate) and
  * `deleteNode()` in \f$ \Theta( n ) \f$.
  *
  * The contracts [see `Contract.h`]: `insertEdge()` and `deleteEdge()` need two
@@ -77,7 +78,9 @@ class MatrixGraph : public GraphNodes< T >
  /// \pre \f$ n \ge 0 \f$
  explicit MatrixGraph( int n = 0 , bool directed = true );
 
- /// a new node, a new row and a new column, \f$ O( n ) \f$ time
+ /// a new node, a new row and a new column, \f$ O( n ) \f$ amortized
+ /// time; the iterators and the references of `neighbors()` are no longer
+ /// valid after it
  int insertNode( const T & t = T() );
 
  /// the edge \f$ ( u , v ) \f$, or \f$ [ u , v ] \f$, of weight \f$ w \f$,

@@ -121,7 +121,9 @@ HWY_INLINE std::size_t windowsCommon( const T * HWY_RESTRICT s ,
   while( ( at + 16 * W <= n ) && ( l[ at + 16 * W - 1 ] < x ) )
    at += 16 * W;
   while( ( at + W <= n ) && ( l[ at + W - 1 ] < x ) ) {
-   ADS::detail::prefetchLine( P + at + 8 * W ,  // the strides ahead
+   // the strides ahead, the address clamped to the last item: one past
+   // the end of the array is the farthest pointer that may be formed
+   ADS::detail::prefetchLine( P + ( at + 8 * W < n ? at + 8 * W : n - 1 ) ,
 			      ADS::Locality( 3 ) );
    at += W;
    }

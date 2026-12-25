@@ -7,7 +7,9 @@
  * \f$ \Theta( n + m ) \f$ space, adj( u ) in
  * \f$ \Theta( |\mathrm{adj}( u )| ) \f$, hasEdge( u , v ) in
  * \f$ O( |\mathrm{adj}( u )| ) \f$, all the edges in \f$ \Theta( n + m ) \f$,
- * `deleteNode()` in \f$ O( n + m ) \f$.
+ * `deleteNode()` in \f$ O( \mathit{bound} + m ) \f$. `insertNode()` may move
+ * the lists, so that the iterators and the references of `neighbors()`
+ * and those that `forEachAdj()` passes are no longer valid after it.
  *
  * The contracts [see `Contract.h`]: `insertEdge()` and `deleteEdge()` need two
  * distinct nodes, `deleteNode()`, `adj()`, `forEachAdj()` and `forEachEdge()`
@@ -154,7 +156,8 @@ class ListGraph : public GraphNodes< T > ,
   cut( u , v );
   }
 
- /// removes the node \f$ u \f$ and its edges, \f$ O( n + m ) \f$ time
+ /// removes the node \f$ u \f$ and its edges, \f$ O( \mathit{bound} + m )
+ /// \f$ time
  ///
  /// In pseudocode:
  /// \f[
@@ -267,6 +270,18 @@ class ListGraph : public GraphNodes< T > ,
 
  /// deleteNode() when someone listens, out of the hot code
  ADS_COLD_PATH void deleteNodeCold( int u );
+
+ /// this graph, with no edge, the nodes and the edges of \f$ g \f$ with
+ /// the arcs reversed, of weight `W()`, in \f$ O( \mathit{bound} + m ) \f$
+ /// time: the names that are not nodes of \f$ g \f$ dropped at once, and
+ /// each arc \f$ ( u , v ) \f$, taken by increasing \f$ u \f$, appended to the
+ /// list of \f$ v \f$ unless its tail already holds \f$ u \f$ (a parallel
+ /// arc), so that no list is scanned
+ template< Graph G >
+ void reverseOf( const G & g );
+
+ template< Graph G >
+ friend ListGraph<> transpose( const G & g );
 
  std::vector< List< std::pair< int , W > > > f_adj;  ///< the lists
 

@@ -21,8 +21,9 @@
  *   \f$ k \f$ probes (the packed filters of Faro and Kulekci and of Mula):
  *   the places \f$ o_1 , \ldots , o_k \f$ of the rarest bytes
  *   \f$ b_i = P[ o_i ] \f$ of \f$ P \f$, \f$ k = 2 \f$, or \f$ k = 4 \f$ if
- *   \f$ P \f$ hints at a small alphabet (fewer than 8 distinct bytes in 8
- *   or more, or a repeated byte in fewer, as on DNA), and the start
+ *   \f$ P \f$ has 4 bytes or more and a repeated byte, the hint of a small
+ *   alphabet, as on DNA (a choice for the speed only, since any
+ *   \f$ k \f$ finds the same matches), and the start
  *   \f$ s \f$ is compared with \f$ P \f$ by `memcmp()` only if
  *   \f$ T[ s + o_i ] = b_i \f$ for every \f$ i \f$. The test is made for
  *   \f$ W \f$ consecutive starts at once by \f$ k \f$ vector comparisons of

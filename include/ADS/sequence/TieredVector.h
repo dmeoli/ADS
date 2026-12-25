@@ -101,7 +101,9 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 /// a sequence with access in \f$ O( 1 ) \f$ and insertion and removal
-/// anywhere in \f$ O( \sqrt{n} ) \f$, in circular blocks of \f$ b \f$ items
+/// anywhere in \f$ O( \sqrt{n} ) \f$, in circular blocks of \f$ b \f$ items;
+/// `T` is default-constructible, since a block is an array of constructed
+/// items
 template< class T , class A = std::allocator< T > >
 class TieredVector
 {

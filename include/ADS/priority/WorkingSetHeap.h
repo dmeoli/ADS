@@ -435,8 +435,12 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
 
  /// the bound \f$ 2^{2^i} \f$ of the size of H_i, saturated
  [[nodiscard]] static constexpr std::size_t cap( int i ) {
-  return( i >= 6 ? std::numeric_limits< std::size_t >::max()
-		  : std::size_t( 1 ) << ( 1u << unsigned( i ) ) );
+  // saturated once 2^i reaches the bits of a size: 2^32 on a 32-bit
+  // target would shift by the width of the type
+  constexpr unsigned w = std::numeric_limits< std::size_t >::digits;
+  return( ( i >= 6 ) || ( ( 1u << unsigned( i ) ) >= w )
+	   ? std::numeric_limits< std::size_t >::max()
+	   : std::size_t( 1 ) << ( 1u << unsigned( i ) ) );
   }
 
  /// the rank of v, -1 if v is missing

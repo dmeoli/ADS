@@ -236,22 +236,24 @@ in a place below $2^{d+1} - 1$ ([Lemma 8.10](08-tree.md#lem-8-10)) the
 vector of a tree of height $h$ has at most $2^{h+1} - 1$ places.
 
 A removal of the subtree of $u$ visits that subtree once, with a stack of
-its own, and frees (or, in the vectors, returns to the free list or empties)
-each of its $n_u$ nodes in $O( 1 )$. It unlinks $u$ from its parent in
-$O( 1 )$ in the representations whose parent reaches its child directly, by
-a field of the node, by the position `where` of its cell, or by the place
-$2 i + 1$ or $2 i + 2$. In `CursorTree` the parent reaches only its first
-child, and $u$ is unlinked by a scan of the $c$ siblings before it; in
-`PreorderArrayTree` the removal erases the stretch of the subtree and
-renumbers the parents after it, in $O( n )$ ([Lemma
-8.7](08-tree.md#lem-8-7)). As for the checks, `linked()` of `Tree` and
-of `BinaryTree` scans the children of the node, `top()` climbs from $u$ to
-its root, the audit of `ParentTree` climbs from $j$ to its root, and the
-invariants of the other classes scan the vector of the nodes or visit the
-tree from the root, in time linear in the size of the vector. Finally, a
-cycle of the vector of `ParentTree` after `setParent( i , j )` must use the
-new link from $i$ to $j$ and then the links from $j$ up to $i$. These exist
-if and only if $j$ was below $i$ (and never for $j = -1$). $\square$
+its own (in `ArrayBinaryTree` by a recursion as deep as the subtree, below
+$\log_2$ of the places of the vector, hence below 64 levels, as its
+`preorder()`), and frees (or, in the vectors, returns to the free list or
+empties) each of its $n_u$ nodes in $O( 1 )$. It unlinks $u$ from its parent in
+$O( 1 )$ in the representations whose parent reaches its child directly, by a
+field of the node, by the position `where` of its cell, or by the place $2 i +
+1$ or $2 i + 2$. In `CursorTree` the parent reaches only its first child, and
+$u$ is unlinked by a scan of the $c$ siblings before it; in `PreorderArrayTree`
+the removal erases the stretch of the subtree and renumbers the parents after
+it, in $O( n )$ ([Lemma 8.7](08-tree.md#lem-8-7)). As for the checks,
+`linked()` of `Tree` and of `BinaryTree` scans the children of the node,
+`top()` climbs from $u$ to its root, the audit of `ParentTree` climbs from $j$
+to its root, and the invariants of the other classes scan the vector of the
+nodes or visit the tree from the root, in time linear in the size of the
+vector. Finally, a cycle of the vector of `ParentTree` after `setParent( i , j
+)` must use the new link from $i$ to $j$ and then the links from $j$ up to $i$.
+These exist if and only if $j$ was below $i$ (and never for $j = -1$).
+$\square$
 
 ### 8.2.1 Pointers to the first child and to the next sibling {#sec-8-2-1}
 
@@ -5066,13 +5068,17 @@ of the library, a B+-tree whose nodes are a few lines of cache
 <span id="tab-8-6"></span>**Table 8.6.** The B-trees of
 `ADS/tree` and the cost of their operations, for $n$ keys, $t$ the minimum
 degree, $m$ the order, $L$ and $I$ the pairs of a leaf and the keys of an
-internal node of `BTreeMap`, and $k$ the pairs of an interval.
+internal node of `BTreeMap`, $W$ the keys of a comparison of vectors (8 on
+AVX-512 for keys of 64 bits), and $k$ the pairs of an interval. The height of
+`BTreeMap` is $O( \log_{I / 2} n )$, and in a node it counts the smaller
+keys on all the places by comparisons of vectors on the arithmetic keys, by
+a binary search on the others.
 
 | Header | Values | Search | Insertion, removal | Interval | Node |
 |---|---|---|---|---|---|
 | `BTree.h` | in every node | $O( \log_t n )$ nodes, $O( \log n + \log t )$ comparisons | $O( t \log_t n )$ | $O( i + k + \log_t n )$ from `begin()`, $i$ the pairs before it | a block |
 | `BPlusTree.h` | in the leaves, linked | $O( \log_m n )$ nodes | $O( m \log_m n )$ | $O( \log_m n + k / m )$ nodes, $O( \log n + m + k )$ time | a page |
-| `BTreeMap.h` | in the leaves, linked | $O( ( L + I ) \log n )$ | $O( ( L + I ) \log n )$ | $O( ( L + I ) \log n + k )$ | a few lines of cache |
+| `BTreeMap.h` | in the leaves, linked | $O( ( L + I ) / W \cdot \log_{I / 2} n )$ operations of vectors on arithmetic keys, $O( \log n )$ comparisons on the others | $O( ( L + I ) \log_{I / 2} n )$, the shifts of the places | as a search, and $O( k )$ | a few lines of cache |
 
 ### 8.11.1 The B-tree of minimum degree $t$ {#sec-8-11-1}
 

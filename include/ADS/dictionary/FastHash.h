@@ -403,7 +403,10 @@ template<>
 struct FastHash< std::string_view >
 {
  using is_avalanching = void;  ///< the hash needs no further mixing
- using is_transparent = void;  ///< for the lookups by any string
+ /// for the lookups by any string, in the tables that have them (Boost,
+ /// the unordered containers of C++20); the tables of ADS look up by the
+ /// key type alone
+ using is_transparent = void;
 
  /// the hash of the seed of the hashes of the process, `processHashSeed()`
  /// [see `RandomHashing.h`], whose key is drawn once per thread

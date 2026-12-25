@@ -895,21 +895,21 @@ bool disjointEnds( int n ,
  }
 
 /// whether the edges E on n nodes are within the contracts of the Blossom V
-/// of `PerfectMatching.h` on the graph doubled, i.e., \f$ 8 n \f$ times the
-/// largest weight in a `long long`, each edge checked against those of
-/// `maxWeightMatching()`
+/// of `PerfectMatching.h` on the graph doubled, i.e., \f$ 16 n \f$ times
+/// the largest weight in a `long long` and \f$ \max( 4 , 2 n ) \f$ times
+/// it in `W`, each edge checked against those of `maxWeightMatching()`
 template< class W >
 bool fitsBlossomV( int n ,
 		   const std::vector< std::tuple< int , int , W > > & E )
 {
- const long long cap = std::numeric_limits< long long >::max() /
-		       ( 8 * ( long long )std::max( n , 1 ) );
- for( const auto & [ u , v , w ] : E ) {
+ for( const auto & [ u , v , w ] : E )
   ADS_PRE( ( u >= 0 ) && ( u < n ) && ( v >= 0 ) && ( v < n ) && ( u != v ) );
-  if( std::cmp_greater( w , cap ) )
-   return( false );
-  }
- return( true );
+ auto w = [ & ]( std::size_t e ) { return( std::get< 2 >( E[ e ] ) ); };
+ const long long n2 = 2 * ( long long )std::max( n , 1 );
+ return( weightsFit< W >( E.size() , w , 8 * n2 ,
+			  std::numeric_limits< long long >::max() ) &&
+	 weightsFit< W >( E.size() , w , std::max( 4LL , n2 ) ,
+			  maxOf< W >() ) );
  }
 
 }  // end( namespace detail )
@@ -922,6 +922,11 @@ maxWeightMatchingGalil( int n ,
 			bool maxCardinality )
 {
  ADS_PRE( n >= 0 );
+ // the duals, up to max |w|, the slacks, up to 4 max |w|, and the total,
+ // up to n max |w| / 2, in W
+ ADS_PRE( detail::weightsFit< W >(
+   E.size() , [ & ]( std::size_t e ) { return( std::get< 2 >( E[ e ] ) ); } ,
+   std::max( 4LL , ( long long )n ) , detail::maxOf< W >() ) );
  std::vector< std::size_t > M;
  W total( 0 );
  detail::WeightedBlossom< W > B( n , E , maxCardinality );

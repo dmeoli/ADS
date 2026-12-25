@@ -144,7 +144,9 @@ AllPairs< typename G::Weight > floydWarshall( const G & g );
 ///     ] \gets a \text{ if } v = b \text{, else } p'[ b ][ v ]
 /// \end{array}}
 /// \f]
-/// \pre \f$ a \f$ and \f$ b \f$ are distinct places of \f$ R \f$, and
+/// \pre \f$ a \f$ and \f$ b \f$ are distinct places of \f$ R \f$ that
+///      are nodes of its graph (\f$ R \f$ does not know which places are
+///      deleted names, and takes an edge on them as on any other), and
 ///      \f$ w + d[ b ][ a ] \ge 0 \f$
 /// \post \f$ d[ a ][ b ] \le w \f$, and the distances are closed under the
 ///       triangle inequality (audit)

@@ -146,7 +146,8 @@ std::vector< WeightedEdge< typename G::Weight > > edges( const G & g );
 /// \end{array}}
 /// \f]
 /// \pre \f$ n \ge 0 \f$, the ends of the edges in \f$ [ 0 , n ) \f$, the
-///      weights in \f$ [ 0 , k ) \f$ if \f$ k > 0 \f$
+///      weights in \f$ [ 0 , k ) \f$ if \f$ k > 0 \f$, no weight a NaN
+///      (audit)
 /// \post a minimum spanning forest (audit)
 template< class W >
 std::vector< WeightedEdge< W > >
@@ -214,7 +215,7 @@ auto kruskal( const G & g , long k = 0 );
 /// \end{array}}
 /// \f]
 /// \pre the graph is unoriented, \f$ r \f$ is a node, `how` is a priority
-///      queue
+///      queue, no weight is a NaN (audit)
 /// \post a minimum spanning tree of the component of \f$ r \f$ (audit)
 template< Graph G >
 std::vector< int > prim( const G & g , int r , Frontier how = Frontier::HEAP );
@@ -256,7 +257,11 @@ std::vector< int > prim( const G & g , int r , Frontier how = Frontier::HEAP );
 /// 9 & \quad \textbf{return}\ p
 /// \end{array}}
 /// \f]
-/// \pre the graph is unoriented, \f$ r \f$ is a node, \f$ q \f$ is empty
+/// An edge of weight `infinity()` never lowers a key, and so is taken as
+/// absent (the component of \f$ r \f$ is that of the edges of finite
+/// weight), while `kruskal()` takes it as any other.
+/// \pre the graph is unoriented, \f$ r \f$ is a node, \f$ q \f$ is empty,
+///      no weight is a NaN (audit)
 /// \post a minimum spanning tree of the component of \f$ r \f$ (audit)
 template< Graph G , FrontierQueue Q >
 std::vector< int > prim( const G & g , int r , Q & q ,

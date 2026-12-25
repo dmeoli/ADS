@@ -115,39 +115,67 @@ struct CycleSearch
  std::vector< std::set< int > > B;
  int s;
 
- /// u and the nodes waiting on it, recursively, are unblocked
+ /// u and the nodes waiting on it, recursively, are unblocked, on a stack
+ /// of their own instead of the calls, a chain of waits being as long as
+ /// n
  void unblock( int u ) {
   blocked[ u ] = false;
-  while( ! B[ u ].empty() ) {
-   const int w = *B[ u ].begin();
-   B[ u ].erase( B[ u ].begin() );
-   if( blocked[ w ] )
-    unblock( w );
+  std::vector< int > W = { u };
+  while( ! W.empty() ) {
+   const int x = W.back();
+   W.pop_back();
+   for( const int w : B[ x ] )
+    if( blocked[ w ] ) {
+     blocked[ w ] = false;
+     W.push_back( w );
+     }
+   B[ x ].clear();
    }
   }
 
- /// the cycles through s that extend the stack by v; true if any
+ /// the cycles through s that extend the stack by v; true if any: the
+ /// recursion of Johnson on a stack of frames, a path being as long as n
  template< class F >
  bool circuit( int v , F & f ) {
-  bool found = false;
+  struct Frame
+  {
+   int v;              ///< the node
+   std::size_t i;      ///< the next of its adjacent nodes
+   bool found;         ///< whether a cycle was found through it
+   };
+  std::vector< Frame > S = { { v , 0 , false } };
   stack.push_back( v );
   blocked[ v ] = true;
-  for( int w : A[ v ] )
-   if( w == s ) {
-    std::vector< int > C( stack );
-    C.push_back( s );
-    f( std::as_const( C ) );
-    found = true;
+  bool last = false;  // the result of the frame just left
+  while( ! S.empty() ) {
+   Frame & T = S.back();
+   if( T.i < A[ T.v ].size() ) {
+    const int w = A[ T.v ][ T.i++ ];
+    if( w == s ) {
+     std::vector< int > C( stack );
+     C.push_back( s );
+     f( std::as_const( C ) );
+     T.found = true;
+     }
+    else if( ! blocked[ w ] ) {  // the call on w
+     stack.push_back( w );
+     blocked[ w ] = true;
+     S.push_back( { w , 0 , false } );
+     }
+    continue;
     }
-   else if( ! blocked[ w ] && circuit( w , f ) )
-    found = true;
-  if( found )
-   unblock( v );
-  else
-   for( int w : A[ v ] )
-    B[ w ].insert( v );  // v waits until w is unblocked
-  stack.pop_back();
-  return( found );
+   if( T.found )
+    unblock( T.v );
+   else
+    for( int w : A[ T.v ] )
+     B[ w ].insert( T.v );  // v waits until w is unblocked
+   stack.pop_back();
+   last = T.found;
+   S.pop_back();
+   if( ! S.empty() && last )
+    S.back().found = true;
+   }
+  return( last );
   }
  };
 

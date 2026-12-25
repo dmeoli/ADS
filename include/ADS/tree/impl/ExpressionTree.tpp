@@ -91,8 +91,15 @@ inline double evaluate( const BinaryTree< std::string > * t ,
      ( ( v[ 0 ] == '-' ) || ( v[ 0 ] == '+' ) ) && ( v.size() > 1 )
        ? 1
        : 0;  // a sign, then a number
-   if( ( ( v[ s ] >= '0' ) && ( v[ s ] <= '9' ) ) || ( v[ s ] == '.' ) )
-    V.push_back( std::stod( v ) );
+   if( ( ( v[ s ] >= '0' ) && ( v[ s ] <= '9' ) ) || ( v[ s ] == '.' ) ) {
+    // the number read whole, never by a throw: from_chars takes no '+'
+    const char * b = v.data() + ( v[ 0 ] == '+' ? 1 : 0 ) ,
+	       * e = v.data() + v.size();
+    double x = 0;
+    const auto [ p , ec ] = std::from_chars( b , e , x );
+    ADS_PRE( ( ec == std::errc() ) && ( p == e ) );
+    V.push_back( x );
+    }
    else {
     const auto it = env.find( v );
     ADS_PRE( it != env.end() );  // a value for the variable

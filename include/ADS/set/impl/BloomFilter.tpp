@@ -25,7 +25,10 @@ namespace detail
 /// b, each from the one before by an addition and a subtraction, with no
 /// remainder past the first two; a step h_2 = 0, which would make all the
 /// places one, is 1 instead (b is odd, so that on m a power of 2 the step
-/// is odd and the first m places are distinct)
+/// is odd and the first m places are distinct); on another m a step d
+/// with g = gcd( d , m ) > 1 repeats the places after m / g of them (e.g.,
+/// m = 6 and d = 3), so that a key of r > m / g hashes sets fewer than r
+/// bits, as the parts of PartitionedBloomFilter, of any width, may
 class BloomProbe
 {
  public:
