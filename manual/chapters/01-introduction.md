@@ -1166,7 +1166,11 @@ still pass but leave out the checks of the contracts themselves), since a
 linear algorithm may become quadratic there. Each macro expands to one check,
 `ADS_CONTRACT_CHECK( level , kind , cond )`, which calls `detail::violated()`
 when the condition is false
-([Algorithm 1.5](01-introduction.md#alg-1-5)).
+([Algorithm 1.5](01-introduction.md#alg-1-5)). The function is a rare path
+that is never inlined (`ADS_COLD_PATH`, since 0.2.0), not even into a caller
+that the compiler flattens (`[[gnu::flatten]]`), so that a contract adds to
+its site only the test and a call, not the building of the message and the
+throw; the test `contract_flatten.flattened-caller` compiles such a caller.
 
 <span id="alg-1-5"></span>**Algorithm 1.5.** The check of a contract, the
 body of the macro `ADS_CONTRACT_CHECK`.

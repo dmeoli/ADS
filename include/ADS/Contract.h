@@ -73,6 +73,8 @@
 #include <string>
 #include <type_traits>
 
+#include "ADS/Portable.h"
+
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -108,9 +110,14 @@ class malformed_input : public contract_violation
 namespace detail
 {
 
-[[noreturn]] inline void violated( const char * kind , const char * cond ,
-				   const char * func , const char * file ,
-				   int line )
+/// the throw of a violated contract: a rare path, never inlined (also into
+/// a caller that the compiler flattens), so that a contract adds to its
+/// site only the test and a call
+[[noreturn]] ADS_COLD_PATH inline void violated( const char * kind ,
+						 const char * cond ,
+						 const char * func ,
+						 const char * file ,
+						 int line )
 {
  throw( contract_violation( std::string( "ADS: " ) + kind + " ( " + cond +
 			    " ) violated in " + func + ", " + file + ":" +

@@ -1726,6 +1726,9 @@ contract_dictionary   table-size           ristrutturazione, sezione 7.4
 contract_dictionary   dictionary-axioms    assiomi di DICTIONARY, sezione 3.2.3
 contract_dictionary   other-dictionaries   cuckoo, Patricia, hash perfetti
 
+contract_flatten      flattened-caller     contratti in un chiamante appiattito
+contract_flatten      flattened-violation  violazione in un chiamante appiattito
+
 contract_geometry     hull                 inviluppo convesso, capitolo 12
 contract_geometry     closest-pair         coppia più vicina, contratti
 
