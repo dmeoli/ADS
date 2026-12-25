@@ -817,8 +817,8 @@ figures and the competitors in its complementary ochre and in grays, as
 ratio of the time of the fastest competitor to that of ADS at the largest
 number of threads of each panel, which fills the tables of the sections that
 the entries name ([Table 10.4](10-set.md#tab-10-4), [Table
-24.2](24-concurrent.md#tab-24-2), [Table 24.3](24-concurrent.md#tab-24-3),
-[Table 24.6](24-concurrent.md#tab-24-6), [Table
+24.3](24-concurrent.md#tab-24-3), [Table 24.4](24-concurrent.md#tab-24-4),
+[Table 24.7](24-concurrent.md#tab-24-7), [Table
 25.4](25-parallel.md#tab-25-4) and [Table 25.5](25-parallel.md#tab-25-5));
 these tables are empty until the campaign, and the figures enter the sections
 with its numbers.

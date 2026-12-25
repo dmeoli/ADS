@@ -42,6 +42,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADSTest.h"
+#include "ThrowingTypes.h"
 
 #include "ADS/Modification.h"
 #include "ADS/concurrent/Incumbent.h"
@@ -1372,6 +1373,148 @@ ADS_TEST( "mailbox-full" )
   CHECK( got[ i ] == i );
  CHECK( mb.received( 1 ) == 8 );
  CHECK( mb.leftovers( []( std::uint64_t && ) { } ) == 0 );
+ }
+
+namespace
+{
+
+// the exception contract of the channels, on every family: a drain whose
+// call of f throws at the n-th message, of 5 pushed in two batches, leaves
+// the others, which the next drain hands in their order, each once; a push
+// whose copy of a message throws pushes none of them; no message is used
+// after it was destroyed nor destroyed twice (the canary of Probe)
+template< class C , class... A >
+void channelsThrow( A... args )
+{
+ using test::Probe;
+ const long base = Probe::alive().load();
+ for( long n = 0 ; n < 6 ; ++n ) {
+  C c( 2 , args... );
+  const std::vector< Probe > m{ 0 , 1 , 2 , 3 , 4 };
+  CHECK( c.tryPush( 1 , 0 , std::span< const Probe >( m ).first( 2 ) ) == 2 );
+  CHECK( c.tryPush( 1 , 0 , std::span< const Probe >( m ).last( 3 ) ) == 3 );
+  std::vector< int > got;
+  long calls = 0;
+  try {
+   c.drain( 0 , [ & ]( Probe && x ) {
+    got.push_back( x.id );
+    if( calls++ == n )
+     throw( std::runtime_error( "handler" ) );
+    } );
+   }
+  catch( const std::runtime_error & ) {
+   }
+  c.drain( 0 , [ & ]( Probe && x ) { got.push_back( x.id ); } );
+  CHECK( got == ( std::vector< int >{ 0 , 1 , 2 , 3 , 4 } ) );
+  Probe::arm( n );
+  bool thrown = false;
+  try {
+   c.tryPush( 1 , 0 , std::span< const Probe >( m ) );
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  Probe::disarm();
+  got.clear();
+  c.drain( 0 , [ & ]( Probe && x ) { got.push_back( x.id ); } );
+  CHECK( got.size() == ( thrown ? 0u : 5u ) );
+  }
+ CHECK( Probe::alive().load() == base );
+ }
+
+// a handler of poll() that throws at the n-th of 3 messages, on one thread
+// driving 2 workers: the messages handed are uncounted, so that the next
+// poll hands the others and the termination is detected; a flush whose
+// push throws leaves its messages, uncounted, in the outbox, which a later
+// flush pushes; then the same on a pool of 2 threads under a watchdog
+template< class C , class... A >
+void mailboxThrow( A... args )
+{
+ using test::Probe;
+ for( long n = 0 ; n < 3 ; ++n ) {
+  Mailbox< Probe , C > mb( 2 , 8 , args... );
+  for( int i = 0 ; i < 3 ; ++i )
+   mb.send( 1 , 0 , Probe( i ) );
+  CHECK( ! mb.quiescent( 1 ) );  // pushed, passive
+  std::vector< int > got;
+  long calls = 0;
+  try {
+   mb.poll( 0 , [ & ]( Probe && x ) {
+    got.push_back( x.id );
+    if( calls++ == n )
+     throw( std::runtime_error( "handler" ) );
+    } );
+   }
+  catch( const std::runtime_error & ) {
+   }
+  mb.poll( 0 , [ & ]( Probe && x ) { got.push_back( x.id ); } );
+  CHECK( got == ( std::vector< int >{ 0 , 1 , 2 } ) );
+  CHECK( ( mb.received( 0 ) == 3 ) && mb.quiescent( 0 ) && mb.terminated() );
+  }
+ for( long n = 0 ; n < 4 ; ++n ) {
+  Mailbox< Probe , C > mb( 2 , 8 , args... );
+  for( int i = 0 ; i < 4 ; ++i )
+   mb.send( 0 , 1 , Probe( i ) );
+  Probe::arm( n );
+  bool thrown = false;
+  try {
+   mb.flush( 0 );
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  Probe::disarm();
+  CHECK( mb.pending( 0 ) == ( thrown ? 4u : 0u ) );
+  CHECK( ! mb.quiescent( 0 ) );
+  std::vector< int > got;
+  mb.poll( 1 , [ & ]( Probe && x ) { got.push_back( x.id ); } );
+  CHECK( got == ( std::vector< int >{ 0 , 1 , 2 , 3 } ) );
+  CHECK( mb.quiescent( 1 ) && mb.quiescent( 0 ) && mb.terminated() );
+  }
+ test::withinSeconds( 60 , [ & ] {
+  ThreadPool pool( 2 );
+  Mailbox< Probe , C > mb( 2 , 2 , args... );
+  std::vector< int > got;
+  pool.run( 2 , [ & ]( std::size_t me ) {
+   if( me == 1 )
+    for( int i = 0 ; i < 3 ; ++i )
+     mb.send( 1 , 0 , Probe( i ) );
+   long calls = 0;
+   while( ! mb.quiescent( me ) )
+    try {
+     mb.poll( me , [ & ]( Probe && x ) {
+      got.push_back( x.id );
+      if( calls++ == 1 )
+       throw( std::runtime_error( "handler" ) );
+      } );
+     }
+    catch( const std::runtime_error & ) {
+     }
+   } );
+  CHECK( got == ( std::vector< int >{ 0 , 1 , 2 } ) );
+  } );
+ }
+
+}  // end( namespace )
+
+// the exception contract of the channels on every family, the mesh also
+// of capacity 2 (the queue of a pair full after the second message)
+ADS_TEST( "exceptions-channels" )
+{
+ channelsThrow< LockedChannels< test::Probe > >();
+ channelsThrow< InboxChannels< test::Probe > >();
+ channelsThrow< LaneChannels< test::Probe , 2 > >();
+ channelsThrow< MeshChannels< test::Probe > >();
+ }
+
+// the termination of the mailbox after a handler or a push that throws, on
+// every family
+ADS_TEST( "exceptions-mailbox-poll" )
+{
+ mailboxThrow< LockedChannels< test::Probe > >();
+ mailboxThrow< InboxChannels< test::Probe > >();
+ mailboxThrow< LaneChannels< test::Probe , 2 > >();
+ mailboxThrow< MeshChannels< test::Probe > >();
  }
 
 // one mailbox for a sequence of computations: the phases of mailboxPhases

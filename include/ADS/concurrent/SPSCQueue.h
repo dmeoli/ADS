@@ -27,6 +27,13 @@
  * capacity is a power of 2 and the indices, which only grow, are reduced
  * by a mask.
  *
+ * The exception contract (since 0.2.0; see
+ * \ref theory_concurrent_exceptions): an item whose construction throws
+ * is not pushed, and `pushMany()` pushes all the items that fit or none; a
+ * pop whose move of the item throws leaves the item in the queue; a call
+ * of the function of `consume()` that throws dequeues its item, as those
+ * before it, and leaves the others.
+ *
  * The contracts [see `Contract.h`]: the capacity is a power of 2, at least
  * 2; only one thread calls `push()` and only one calls `pop()`. The
  * operations are defined in `SPSCQueue.tpp`.
@@ -69,6 +76,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/concurrent/EventCount.h"
+#include "ADS/concurrent/impl/Spin.tpp"
 #include "ADS/memory/Prefetch.h"
 
 #include <algorithm>

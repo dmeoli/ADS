@@ -975,7 +975,19 @@ ConcurrentFlatTable< K , V , H , Eq , C , P >::placeWord( const K & k ,
  for( ; ; ) {
   Table * T = enter( s );
   std::uint64_t w = 0;
-  const Probe p = probeWord( *T , k , h , v , w , nd , idx );
+  Probe p;
+  {
+   // the section left, and the node made destroyed, if the claim of a
+   // node, a copy or the equality throws, so that no growth waits for ever
+   detail::CommitGuard out( [ & ] {
+    s.w.fetch_sub( 1 , std::memory_order_release );
+    if constexpr( ! packed )
+     if( nd )
+      nd->~Node();
+    } );
+   p = probeWord( *T , k , h , v , w , nd , idx );
+   out.dismiss();
+   }
   if( p == Probe::inserted ) {
    leave( s , T , 1 );
    return( std::pair< std::uint64_t , bool >( w , true ) );
@@ -1009,8 +1021,16 @@ auto ConcurrentFlatTable< K , V , H , Eq , C , P >::placeInline( const K & k ,
   }
  for( ; ; ) {
   Table * T = enter( s );
+  Probe p;
   V x = v;
-  const Probe p = probeInline( *T , k , h , v , x );
+  {
+   // the section left if the equality throws
+   detail::CommitGuard out( [ & ] {
+    s.w.fetch_sub( 1 , std::memory_order_release );
+    } );
+   p = probeInline( *T , k , h , v , x );
+   out.dismiss();
+   }
   if( p == Probe::inserted ) {
    leave( s , T , 1 );
    return( std::pair< Ref , bool >( v , true ) );
@@ -1066,6 +1086,10 @@ bool ConcurrentFlatTable< K , V , H , Eq , C , P >::update( const K & k ,
  // a writer, so that no growth copies the word while it changes
  Stripe & s = stripe();
  Table * T = enter( s );
+ // the section left also when f or the equality throws
+ detail::CommitGuard out( [ & ] {
+  s.w.fetch_sub( 1 , std::memory_order_release );
+  } );
  const std::size_t m = T->places() - 1;
  bool found = false;
  for( std::size_t i = home( h , *T ) , r = 0 ; r <= m ; i = ( i + 1 ) & m ,
@@ -1088,7 +1112,6 @@ bool ConcurrentFlatTable< K , V , H , Eq , C , P >::update( const K & k ,
    break;
    }
   }
- s.w.fetch_sub( 1 , std::memory_order_release );
  return( found );
  }
 

@@ -28,10 +28,12 @@
 
 #include "ADSTest.h"
 #include "InteropExecutors.h"
+#include "ThrowingTypes.h"
 
 #include "ADS/parallel/Executor.h"
 #include "ADS/parallel/FastFlowExecutor.h"
 #include "ADS/concurrent/ConcurrentUnionFind.h"
+#include "ADS/concurrent/WorkStealingDeque.h"
 #include "ADS/graph/ArrayGraph.h"
 #include "ADS/graph/ListGraph.h"
 #include "ADS/graph/ShortestPaths.h"
@@ -65,12 +67,14 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <span>
 #include <tuple>
 #include <limits>
 #include <map>
+#include <new>
 #include <numeric>
 #include <queue>
 #include <random>
@@ -86,6 +90,33 @@
 /*--------------------------------------------------------------------------*/
 
 using namespace ADS;
+
+/*--------------------------------------------------------------------------*/
+/*---------------------- THE ALLOCATIONS THAT FAIL -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the allocations of this thread left before the one that fails with
+/// `std::bad_alloc`, none if negative: the failures injected by the tests
+/// of the exception contract, in the replaceable `operator new` below
+static thread_local int tl_failNew = -1;
+
+/// the allocation of \f$ n \f$ bytes by malloc(), or the failure that
+/// `tl_failNew` asks for
+static void * allocate( std::size_t n )
+{
+ if( ( tl_failNew >= 0 ) && ( tl_failNew-- == 0 ) )
+  throw( std::bad_alloc() );
+ if( void * p = std::malloc( n ? n : 1 ) )
+  return( p );
+ throw( std::bad_alloc() );
+ }
+
+void * operator new( std::size_t n ) { return( allocate( n ) ); }
+void * operator new[]( std::size_t n ) { return( allocate( n ) ); }
+void operator delete( void * p ) noexcept { std::free( p ); }
+void operator delete[]( void * p ) noexcept { std::free( p ); }
+void operator delete( void * p , std::size_t ) noexcept { std::free( p ); }
+void operator delete[]( void * p , std::size_t ) noexcept { std::free( p ); }
 
 namespace
 {
@@ -1454,6 +1485,73 @@ ADS_TEST( "thread-pool-scratch" )
    W.back()->data()[ n - 1 ].b[ 255 ] = 1;
    }
   }
+ }
+
+// the room of the deque of work stealing made before its pushes: reserve()
+// doubles it once for the pushes to come, which then leave it as it is,
+// and an allocation that fails in it leaves the deque with its items
+ADS_TEST( "exceptions-deque-reserve" )
+{
+ WorkStealingDeque< int > d( 4 );
+ for( int i = 0 ; i < 3 ; ++i )
+  d.push( i );
+ d.reserve( 10 );
+ const std::size_t c = d.capacity();
+ CHECK( c == 16 );
+ for( int i = 3 ; i < 13 ; ++i )
+  d.push( i );
+ CHECK( ( d.capacity() == c ) && ( d.size() == 13 ) );
+ tl_failNew = 0;  // the next allocation of this thread fails
+ CHECK_THROWS( d.reserve( 100 ) , std::bad_alloc );
+ tl_failNew = -1;
+ CHECK( ( d.capacity() == c ) && ( d.size() == 13 ) );
+ for( int i = 12 ; i >= 0 ; --i )
+  CHECK( d.take() == i );
+ }
+
+// the tokens of bulk() after an allocation that fails: bulk() nested 100
+// deep in the call 0 of a run of 4, whose other calls hold the workers so
+// that no token is stolen, the deque of 256 places filled by 3 tokens per
+// level, and the first allocation of the thread failing, that of the
+// doubling of the deque at the level 85; the bad_alloc goes up through the
+// levels, no token of a call that returned is left behind (a thief would
+// run its dead frame, and the level below would wait for it for ever),
+// and the pool then runs another bulk(), all under a watchdog
+ADS_TEST( "exceptions-bulk-tokens" )
+{
+ test::withinSeconds( 60 , [] {
+  ThreadPool pool( 4 );
+  std::atomic< bool > done{ false };
+  std::atomic< int > deepest{ 0 };
+  bool caught = false;
+  std::function< void( int ) > level = [ & ]( int d ) {
+   deepest = std::max( deepest.load() , d );
+   tl_failNew = 0;  // the first allocation of a bulk below fails
+   pool.bulk( 4 , [ & ]( std::size_t i ) {
+    if( ( i == 0 ) && ( d < 100 ) )
+     level( d + 1 );
+    } );
+   };
+  pool.run( 4 , [ & ]( std::size_t i ) {
+   if( i > 0 ) {  // held, so that no worker steals
+    while( ! done.load() )
+     std::this_thread::yield();
+    return;
+    }
+   try {
+    level( 0 );
+    }
+   catch( const std::bad_alloc & ) {
+    caught = true;
+    }
+   tl_failNew = -1;
+   done = true;
+   } );
+  CHECK( caught && ( deepest.load() < 100 ) );
+  std::atomic< std::size_t > calls{ 0 };
+  pool.bulk( 10000 , [ & ]( std::size_t ) { ++calls; } );
+  CHECK( calls.load() == 10000 );
+  } );
  }
 
 // the concurrent union-find: 8 threads unite random pairs of 100000

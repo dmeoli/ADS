@@ -20,7 +20,10 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADSTest.h"
+#include "ThrowingTypes.h"
 
+#include "ADS/concurrent/ConcurrentCuckooTable.h"
+#include "ADS/concurrent/ConcurrentFlatTable.h"
 #include "ADS/concurrent/EpochReclaim.h"
 #include "ADS/concurrent/EventCount.h"
 #include "ADS/concurrent/HazardPointer.h"
@@ -34,6 +37,7 @@
 #include "ADS/concurrent/MultiQueue.h"
 #include "ADS/concurrent/SPSCQueue.h"
 #include "ADS/concurrent/StealablePriorityQueue.h"
+#include "ADS/concurrent/WorkPool.h"
 #include "ADS/concurrent/WorkStealingDeque.h"
 #include "ADS/priority/BucketQueue.h"
 #include "ADS/queue/ArrayQueue.h"
@@ -2962,7 +2966,7 @@ struct Fragile
 {
  int id = 0;  ///< the identity of the pair
 
- Fragile( int i ) : id( i ) { }
+ Fragile( int i = 0 ) : id( i ) { }
 
  Fragile( const Fragile & o ) : id( o.id ) {
   if( ( copiesLeft() >= 0 ) && ( copiesLeft()-- == 0 ) )
@@ -3045,6 +3049,441 @@ ADS_TEST( "stealable-pq-pop-best-throws" )
  run( b ,
       []( auto & h , int key ,
 	  int i ) { h.push( key , i % 7 , Fragile( i ) ); } );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ THE EXCEPTION CONTRACT --------------------------*/
+/*--------------------------------------------------------------------------*/
+
+// the inbox of blocks of 2 places after a throw, for each n: 5 messages
+// whose n-th move throws in takeInto(), whose n-th call throws in
+// consume(); afterwards the next take hands each message left once, no
+// message is used after it was destroyed nor destroyed twice (the canary of
+// Probe), and with a producer that pushes meanwhile the messages taken and
+// those lost (one per throw) are all those pushed
+ADS_TEST( "exceptions-mpsc-inbox" )
+{
+ using test::Probe;
+ const long base = Probe::alive().load();
+ for( long n = 0 ; n < 6 ; ++n ) {
+  {  // the move of the n-th message throws
+   MPSCInbox< Probe , 2 > in;
+   for( int i = 0 ; i < 5 ; ++i )
+    in.push( Probe( i ) );
+   std::vector< Probe > out;
+   out.reserve( 8 );  // no copy of the vector, only the moves of the take
+   Probe::arm( n );
+   bool thrown = false;
+   try {
+    in.takeInto( out );
+    }
+   catch( const std::runtime_error & ) {
+    thrown = true;
+    }
+   Probe::disarm();
+   in.takeInto( out );
+   std::set< int > ids;
+   for( const Probe & x : out )
+    ids.insert( x.id );
+   CHECK( ( ids.size() == out.size() ) &&
+	  ( out.size() == ( thrown ? 4u : 5u ) ) && in.empty() );
+   }
+  {  // the n-th call of the function of consume() throws
+   MPSCInbox< Probe , 2 > in;
+   for( int i = 0 ; i < 5 ; ++i )
+    in.push( Probe( i ) );
+   std::vector< int > got;
+   long calls = 0;
+   try {
+    in.consume( [ & ]( Probe && x ) {
+     got.push_back( x.id );
+     if( calls++ == n )
+      throw( std::runtime_error( "handler" ) );
+     } );
+    }
+   catch( const std::runtime_error & ) {
+    }
+   in.consume( [ & ]( Probe && x ) { got.push_back( x.id ); } );
+   CHECK( got == ( std::vector< int >{ 0 , 1 , 2 , 3 , 4 } ) );
+   }
+  CHECK( Probe::alive().load() == base );
+  }
+ // a producer that pushes on while the consumer takes, a take in 7 throwing
+ MPSCInbox< Probe , 2 > in;
+ constexpr int N = test::scaled( 20000 , 2000 );
+ std::atomic< bool > done{ false };
+ std::thread prod( [ & ] {
+  for( int i = 0 ; i < N ; ++i )
+   in.push( Probe( i ) );
+  done = true;
+  } );
+ std::vector< char > seen( N , 0 );
+ std::size_t taken = 0 , lost = 0;
+ for( unsigned r = 0 ; ! done.load() || ! in.empty() ; ++r ) {
+  long calls = 0;
+  try {
+   in.consume( [ & ]( Probe && x ) {
+    CHECK( ! seen[ std::size_t( x.id ) ] );
+    seen[ std::size_t( x.id ) ] = 1;
+    ++taken;
+    if( ( r % 7 == 0 ) && ( calls++ == 1 ) )
+     throw( std::runtime_error( "handler" ) );
+    } );
+   }
+  catch( const std::runtime_error & ) {
+   ++lost;
+   }
+  }
+ prod.join();
+ CHECK( taken == std::size_t( N ) && lost > 0 );
+ }
+
+// the queue of lanes after a throw: popInto() whose n-th move throws, and
+// consume() whose n-th call throws, on blocks of 2 places and 5 items;
+// pushMany() whose n-th copy throws enqueues nothing
+ADS_TEST( "exceptions-mpsc-queue" )
+{
+ using test::Probe;
+ const long base = Probe::alive().load();
+ for( long n = 0 ; n < 6 ; ++n ) {
+  {
+   MPSCQueue< Probe , 2 > q;
+   auto pr = q.producer();
+   for( int i = 0 ; i < 5 ; ++i )
+    pr.push( Probe( i ) );
+   Probe out[ 8 ];
+   Probe::arm( n );
+   std::size_t k = 0;
+   bool thrown = false;
+   try {
+    k = q.popInto( out , 8 );
+    }
+   catch( const std::runtime_error & ) {
+    thrown = true;
+    }
+   Probe::disarm();
+   // the items moved out before the throw, in their order, then the
+   // others, each once; the one whose move threw lost
+   std::set< int > ids;
+   for( std::size_t j = 0 , e = thrown ? std::size_t( n ) : k ; j < e ; ++j )
+    CHECK( ids.insert( out[ j ].id ).second );
+   for( std::size_t m ; ( m = q.popInto( out , 8 ) ) > 0 ; )
+    for( std::size_t j = 0 ; j < m ; ++j )
+     CHECK( ids.insert( out[ j ].id ).second );
+   CHECK( q.empty() && ( ids.size() == ( thrown ? 4u : 5u ) ) );
+   }
+  {
+   MPSCQueue< Probe , 2 > q;
+   auto pr = q.producer();
+   for( int i = 0 ; i < 5 ; ++i )
+    pr.push( Probe( i ) );
+   std::vector< int > got;
+   long calls = 0;
+   try {
+    while( q.consume( [ & ]( Probe && x ) {
+     got.push_back( x.id );
+     if( calls++ == n )
+      throw( std::runtime_error( "handler" ) );
+     } ) ) {
+     }
+    }
+   catch( const std::runtime_error & ) {
+    }
+   while( q.consume( [ & ]( Probe && x ) { got.push_back( x.id ); } ) ) {
+    }
+   CHECK( got == ( std::vector< int >{ 0 , 1 , 2 , 3 , 4 } ) );
+   }
+  {
+   MPSCQueue< Probe , 2 > q;
+   auto pr = q.producer();
+   pr.push( Probe( 9 ) );
+   std::vector< Probe > v;
+   for( int i = 0 ; i < 5 ; ++i )
+    v.emplace_back( i );
+   Probe::arm( n );
+   bool thrown = false;
+   try {
+    pr.pushMany( v.begin() , v.size() );
+    }
+   catch( const std::runtime_error & ) {
+    thrown = true;
+    }
+   Probe::disarm();
+   pr.pushMany( v.begin() + 3 , 2 );
+   std::vector< int > got;
+   while( q.consume( [ & ]( Probe && x ) { got.push_back( x.id ); } ) ) {
+    }
+   CHECK( got == ( thrown ? std::vector< int >{ 9 , 3 , 4 } :
+		   std::vector< int >{ 9 , 0 , 1 , 2 , 3 , 4 , 3 , 4 } ) );
+   }
+  CHECK( Probe::alive().load() == base );
+  }
+ }
+
+// the queue of one producer: pushMany() whose n-th copy throws pushes
+// nothing and leaves no object made, consume() whose n-th call throws
+// dequeues the items called
+ADS_TEST( "exceptions-spsc-queue" )
+{
+ using test::Probe;
+ const long base = Probe::alive().load();
+ for( long n = 0 ; n < 6 ; ++n ) {
+  SPSCQueue< Probe > q( 8 );
+  std::vector< Probe > v;
+  for( int i = 0 ; i < 5 ; ++i )
+   v.emplace_back( i );
+  Probe::arm( n );
+  bool thrown = false;
+  try {
+   CHECK( q.pushMany( v.begin() , v.size() ) == 5 );
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  Probe::disarm();
+  CHECK( q.size() == ( thrown ? 0u : 5u ) );
+  CHECK( Probe::alive().load() == base + 5 + long( q.size() ) );
+  q.pushMany( v.begin() , v.size() );
+  std::vector< int > got;
+  long calls = 0;
+  try {
+   q.consume( [ & ]( Probe && x ) {
+    got.push_back( x.id );
+    if( calls++ == n )
+     throw( std::runtime_error( "handler" ) );
+    } );
+   }
+  catch( const std::runtime_error & ) {
+   }
+  q.consume( [ & ]( Probe && x ) { got.push_back( x.id ); } );
+  CHECK( ( got.size() == ( thrown ? 5u : 8u ) ) && ( q.size() == 0 ) );
+  }
+ CHECK( Probe::alive().load() == base );
+ }
+
+// the bounded queue of many producers and consumers after a throwing copy:
+// an item whose move does not throw is built before its index is claimed,
+// so that the copy that throws leaves no trace; then
+// 2 producers and 2 consumers on 64 places, one copy or move in 97
+// throwing; every item whose push did not throw comes out once, but those
+// lost by a pop that threw, with no index held for ever (a watchdog of
+// 60 s)
+ADS_TEST( "exceptions-mpmc-queue" )
+{
+ {  // an item that moves without throwing, built before the claim
+  struct CopyThrows
+  {
+   int id;
+   explicit CopyThrows( int i ) : id( i ) { }
+   CopyThrows( const CopyThrows & o ) : id( o.id ) {
+    if( o.id < 0 )
+     throw( std::runtime_error( "copy" ) );
+    }
+   CopyThrows( CopyThrows && ) noexcept = default;
+   CopyThrows & operator=( CopyThrows && ) noexcept = default;
+   };
+  MPMCQueue< CopyThrows > q( 4 );
+  const CopyThrows a( 1 ) , bad( -1 ) , c( 3 );
+  CHECK( q.push( a ) );
+  CHECK_THROWS( q.push( bad ) , std::runtime_error );
+  CHECK( q.push( c ) && ( q.size() == 2 ) );
+  CopyThrows x( 0 );
+  CHECK( q.tryPop( x ) && ( x.id == 1 ) && q.tryPop( x ) && ( x.id == 3 ) );
+  CHECK( ! q.tryPop( x ) && q.empty() );
+  }
+ using test::Probe;
+ const long base = Probe::alive().load();
+ constexpr int N = test::scaled( 20000 , 2000 );
+ test::withinSeconds( 60 , [ & ] {
+  MPMCQueue< Probe > q( 64 );
+  std::atomic< long > refused{ 0 } , lost{ 0 } , out{ 0 } , twice{ 0 };
+  std::atomic< bool > stop{ false };
+  std::vector< std::atomic< char > > seen( N );
+  std::vector< std::thread > T;
+  for( int t = 0 ; t < 2 ; ++t )
+   T.emplace_back( [ & , t ] {
+    for( int i = t ; i < N ; i += 2 ) {
+     if( i % 97 == 13 )
+      Probe::arm( 0 );  // this copy throws, if no other thread spends it
+     const Probe x( i );
+     for( ; ; )
+      try {
+       if( q.push( x ) )
+	break;
+       }
+      catch( const std::runtime_error & ) {
+       ++refused;
+       break;
+       }
+     }
+    } );
+  for( int t = 0 ; t < 2 ; ++t )
+   T.emplace_back( [ & ] {
+    Probe x( -1 );
+    while( ! stop.load() )
+     try {
+      if( q.tryPop( x ) ) {
+       twice += seen[ std::size_t( x.id ) ].exchange( 1 );
+       ++out;
+       }
+      }
+     catch( const std::runtime_error & ) {
+      ++lost;
+      }
+    } );
+  T[ 0 ].join();
+  T[ 1 ].join();
+  while( out.load() + lost.load() + refused.load() < N )
+   std::this_thread::yield();
+  stop = true;
+  T[ 2 ].join();
+  T[ 3 ].join();
+  Probe::disarm();
+  CHECK( q.empty() && ( twice.load() == 0 ) &&
+	 ( refused.load() + lost.load() > 0 ) );
+  } );
+ CHECK( Probe::alive().load() == base );
+ }
+
+// the MultiQueue after a throw inside its lock: pushAll() whose copy of
+// the n-th item throws (its moves do not) leaves the pairs before it in the
+// queue and the lock free, so that size() and the pops (under a watchdog)
+// see them all; the counts of a SharedWorkPool count them, before and
+// after the pops
+ADS_TEST( "exceptions-multi-queue" )
+{
+ using Q = MultiQueue< int , Fragile >;
+ for( long n = 0 ; n < 40 ; n += 3 ) {
+  test::withinSeconds( 60 , [ & ] {
+   Q q( 1 );  // one queue, which the throw would leave locked
+   SharedWorkPool< Q > pool( q , 1 );
+   std::vector< Q::Entry > v;
+   for( int i = 0 ; i < 36 ; ++i )
+    v.push_back( Q::Entry{ i , Fragile( i ) } );
+   copiesLeft() = n;
+   bool thrown = false;
+   try {
+    pool.pushAll( 0 , v.begin() , v.end() );
+    }
+   catch( const std::runtime_error & ) {
+    thrown = true;
+    }
+   copiesLeft() = -1;
+   const std::size_t in = q.size();
+   CHECK( ( thrown ? ( in == std::size_t( n ) ) : ( in == 36 ) ) &&
+	  q.consistent() );
+   CHECK( pool.size( 0 ) == in );
+   pool.push( 0 , 100 , Fragile( 100 ) );
+   std::size_t popped = 0;
+   int last = -1;
+   while( auto e = pool.pop( 0 ) ) {
+    CHECK( ( e->key >= last ) && ( e->key == e->item.id ) );
+    last = e->key;
+    ++popped;
+    }
+   CHECK( ( popped == in + 1 ) && ( pool.size( 0 ) == 0 ) );
+   } );
+  }
+ }
+
+// the table of linear probing after a function of update() that throws:
+// the critical section left, so that 2 threads then insert past half the
+// capacity, through growths, under a watchdog, and find all their keys
+ADS_TEST( "exceptions-flat-table" )
+{
+ test::withinSeconds( 60 , [] {
+  ConcurrentFlatTable< std::uint32_t , std::uint32_t > T( 64 );
+  CHECK( T.insert( 7 , 1 ) );
+  CHECK_THROWS( T.update( 7 , []( std::uint32_t ) -> std::uint32_t {
+		 throw( std::runtime_error( "update" ) );
+		 } ) ,
+		std::runtime_error );
+  CHECK( T.find( 7 ) == 1u );
+  constexpr std::uint32_t N = 4096;
+  std::vector< std::thread > W;
+  for( std::uint32_t t = 0 ; t < 2 ; ++t )
+   W.emplace_back( [ & , t ] {
+    for( std::uint32_t k = 100 + t ; k < 100 + N ; k += 2 )
+     T.insert( k , k + 1 );
+    } );
+  for( auto & w : W )
+   w.join();
+  CHECK( ( T.size() == N + 1 ) && ( T.rehashes() > 0 ) && T.consistent() );
+  for( std::uint32_t k = 100 ; k < 100 + N ; ++k )
+   CHECK( T.find( k ) == k + 1 );
+  } );
+ }
+
+// the hash of the strings, which throws at the call that runs out a budget
+// shared by all the threads, or never
+struct ThrowingStringHash
+{
+ static std::atomic< long > & budget( void ) {
+  static std::atomic< long > b{ -1 };
+  return( b );
+  }
+ std::size_t operator()( const std::string & s ) const {
+  long b = budget().load();
+  while( ( b >= 0 ) && ! budget().compare_exchange_weak( b , b - 1 ) ) {
+   }
+  if( b == 0 )
+   throw( std::runtime_error( "hash" ) );
+  return( std::hash< std::string >()( s ) );
+  }
+ };
+
+// the cuckoo table of strings after a hash that throws while it doubles:
+// a reserve() whose doubling meets the j-th call of the hash, for 6 values
+// of j, throws and leaves the table as it was, with every pair; then 2
+// threads insert through doublings while one call in 500 throws, each
+// insertion tried again until it holds, under a watchdog, and every pair
+// is found
+ADS_TEST( "exceptions-cuckoo-table" )
+{
+ using H = ThrowingStringHash;
+ const auto key = []( int i ) { return( "key-" + std::to_string( i ) ); };
+ for( const long j : { 0L , 1L , 37L , 150L , 400L , 899L } ) {
+  ConcurrentCuckooTable< std::string , int , H > T;
+  for( int i = 0 ; i < 900 ; ++i )
+   CHECK( T.insert( key( i ) , i ) );
+  const std::size_t cap = T.capacity();
+  H::budget() = j;
+  CHECK_THROWS( T.reserve( 4 * cap ) , std::runtime_error );
+  H::budget() = -1;
+  CHECK( ( T.capacity() == cap ) && ( T.size() == 900 ) && T.consistent() );
+  for( int i = 0 ; i < 900 ; ++i )
+   CHECK( T.find( key( i ) ) == i );
+  T.reserve( 4 * cap );
+  CHECK( ( T.capacity() > cap ) && ( T.size() == 900 ) && T.consistent() );
+  }
+ test::withinSeconds( 120 , [ & ] {
+  ConcurrentCuckooTable< std::string , int , H > T;
+  constexpr int N = test::scaled( 40000 , 6000 );
+  std::atomic< long > thrown{ 0 };
+  std::vector< std::thread > W;
+  for( int t = 0 ; t < 2 ; ++t )
+   W.emplace_back( [ & , t ] {
+    for( int i = t ; i < N ; i += 2 ) {
+     if( i % 500 == 7 )
+      H::budget() = 3;
+     for( ; ; )
+      try {
+       T.insert( key( i ) , i );
+       break;
+       }
+      catch( const std::runtime_error & ) {
+       ++thrown;
+       }
+     }
+    } );
+  for( auto & w : W )
+   w.join();
+  H::budget() = -1;
+  CHECK( ( T.size() == std::size_t( N ) ) && T.consistent() &&
+	 ( thrown.load() > 0 ) );
+  for( int i = 0 ; i < N ; ++i )
+   CHECK( T.find( key( i ) ) == i );
+  } );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -650,6 +650,13 @@ engineered_queues  min-board              lavagna dei minimi, un thread
 engineered_queues  min-board-threads      lavagna dei minimi, più scrittori e lettori
 engineered_queues  stealable-pq-pop-best  popBest fra le prime k coppie
 engineered_queues  stealable-pq-pop-best-throws popBest che lancia, nessuna coppia persa
+engineered_queues  exceptions-mpsc-inbox   casella dopo un'eccezione, ogni messaggio una volta
+engineered_queues  exceptions-mpsc-queue   coda a corsie dopo un'eccezione, pushMany tutto o niente
+engineered_queues  exceptions-spsc-queue   coda di un produttore, pushMany tutto o niente
+engineered_queues  exceptions-mpmc-queue   costruttore che lancia, buchi saltati, nessun indice fermo
+engineered_queues  exceptions-multi-queue  MultiQueue, lock rilasciato dopo una copia che lancia
+engineered_queues  exceptions-flat-table   update che lancia, sezione lasciata, crescite libere
+engineered_queues  exceptions-cuckoo-table hash che lancia nel raddoppio, nessuna coppia persa
 
 # the engineered memory beyond the arena and the pool
 memory  huge-page-cache       blocchi grandi tenuti per la stessa misura
@@ -1971,6 +1978,8 @@ engineered_parallel  parallel-integer-sort  istogrammi, counting sort e radix so
 engineered_parallel  parallel-semisort-shuffle  semisort, group by, permutazioni, monoidi
 engineered_parallel  parallel-elias-fano        costruzione parallela di Elias-Fano
 engineered_parallel  parallel-radix-soa-min     radixSortBy, radixSortSoA e parallelForMin
+engineered_parallel  exceptions-deque-reserve   spazio del deque prima dei push, allocazione che fallisce
+engineered_parallel  exceptions-bulk-tokens     bulk annidato, nessun gettone di un job morto
 
 # the executors on the runtimes of a program, beyond the book
 interop_parallel  tbb-arena               arena di oneTBB del programma e corrente
@@ -2062,6 +2071,8 @@ engineered_runtime  stealing-frontier-choose  pop con la scelta della vittima e 
 engineered_runtime  stealing-frontier-peek  peekBound senza lock
 engineered_runtime  stealing-frontier-wide-bound  bound di 16 byte
 engineered_runtime  mailbox-flush-at-held  flushAt e i messaggi trattenuti
+engineered_runtime  exceptions-channels  canali dopo un'eccezione, ogni messaggio una volta
+engineered_runtime  exceptions-mailbox-poll  terminazione dopo un gestore o un push che lancia
 engineered_runtime  incumbent            incumbente di ogni tipo, offerte da più lavoratori
 engineered_runtime  work-pool            un concetto per i pool, la stessa ricerca su ognuno
 

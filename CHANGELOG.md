@@ -69,6 +69,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `FastHash::published( s )`, `FastHash::fixed()`, `seed()`, `isPublished()`
   and `operator==`; `PersistReader::format()`, the version of the format of
   the file that is read. Sections 7.3.6 and 23.7 of the manual describe them
+- one exception contract for the concurrent structures, the channels, the
+  mailbox and the pool: when a function of the user, a constructor, a copy, a
+  move or an allocation throws, no thread waits for ever, no object is
+  destroyed twice or used after its destruction, and an item handed to a
+  function that throws counts as handed, as those before it, while the others
+  stay in their order; a batch is pushed whole or not at all. Section 24.2 of
+  the manual states it with the table of what each structure does, each
+  header and the section `theory_concurrent_exceptions` of the theory too;
+  the tests `exceptions-*` (the label `exceptions` of ctest) make each case
+  throw on an item that aborts at a second destructor. With it come
+  `MPSCQueue::consume( f , n )` and `MPSCInbox::consume( f )`, which call f
+  on the items in place, `MPSCQueue::Producer::pushMany( first , n )`, all
+  the items or none by one store, `WorkStealingDeque::reserve( m )`, the room
+  of m pushes at once, and `MultiQueue::Handle::pushAll( first , last ,
+  placed )`, which tells how many pairs it put also when a copy throws
+  (sections 24.3, 24.4, 24.5 and 24.9)
+
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX
@@ -1324,6 +1341,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the cost by more than 4 epsilon times the sum of its four weights, and its
   trace holds the cost of each circuit visited, computed again. The
   introduction of chapter 17 and section 20.9 of the manual say so
+- the function of `drain()` of the channels and of `poll()` and
+  `leftovers()` of `Mailbox` may throw, and `LaneChannels` no longer
+  requires messages with a default constructor, since it pushes a batch by
+  `pushMany()` and drains by `consume()`; a doubling of
+  `ConcurrentCuckooTable` copies the pairs that are not trivially copyable
+  (e.g., strings) instead of moving them, so that a hash or a copy that throws
+  in it leaves the old table whole. Sections 24.2, 24.7, 25.13 and 25.15 of
+  the manual say so
+
 - `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
   `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
   list of the book, in O(n^2); the new `dijkstraList()` keeps the list.
@@ -2216,6 +2242,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_succinct.interleaved-rank-select`,
   `ch19.sec19.4.local-search-doubles`, `pearls_io.ch3.samplers-uniform` and
   `engineered_strings.edit-distance` check them
+- a handler of `Mailbox::poll()` that throws no longer leaves in the counter
+  of the termination the messages taken, at which the other workers waited
+  for ever; the drains of the four families of channels, of `MPSCInbox` and
+  of `MPSCQueue` commit per item, so that a throw neither loses nor repeats
+  the messages after it; a constructor of `MPMCQueue` that throws after the
+  claim publishes a hole that the consumers skip, instead of an index held
+  for ever; `bulk()` makes the room of its tokens before it pushes them, so
+  that a failed doubling leaves no token of a frame unwound; the critical
+  sections of `ConcurrentFlatTable` are left by a guard, also when a node,
+  a copy or the function of `update()` throws; a doubling of
+  `ConcurrentCuckooTable` that meets a throwing hash keeps the old table and
+  releases its locks; the locks of `MultiQueue` are released by a guard, and
+  `SharedWorkPool` uncounts a push that throws. The tests
+  `engineered_queues.exceptions-*`, `engineered_runtime.exceptions-*` and
+  `engineered_parallel.exceptions-*` check them
+
 - the visits of `bench/graphs.cpp` start at the least node of the largest
   component, instead of the tail of the first edge, which on the geometric
   graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches

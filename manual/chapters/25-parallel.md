@@ -363,6 +363,14 @@ that has not returned, in the order in which their calls were entered; hence
 the take-back of [Algorithm 25.2](25-parallel.md#alg-25-2) takes only tokens
 of the job it serves, and a job never outlives the frame that holds it.*
 
+The lemma holds also when an allocation throws: `bulk()` makes the room of
+all its tokens in the deque (`WorkStealingDeque::reserve()`,
+[§24.5](24-concurrent.md#sec-24-5)) before it pushes the first, and the
+pushes after it cannot throw, so that a doubling that fails throws before
+any token of the job is on the deque (since 0.2.0; before, it could throw
+after some of them, which a thief could then run on a frame already
+unwound).
+
 *Proof.* By induction on the calls of one thread, which nest. A call of
 `bulk()` pushes its tokens above what the enclosing calls left on the deque.
 A call nested in it (in $\mathrm{work}( J )$, or in a task that it runs
@@ -2978,7 +2986,7 @@ per sender, and on the mesh.
 
 <span id="lem-25-26"></span>**Lemma 25.26.** *Let a family of channels be
 used under the contracts of `Channels.h`, i.e., only the worker `from` pushes
-as `from`, only the worker `me` drains the inbox of `me`, and $f$ does not
+as `from` and only the worker `me` drains the inbox of `me`, and let $f$ not
 throw. Then (i) `tryPush( from , to , m )` pushes a prefix of $m$, the whole
 of it unless the family is bounded, and returns its length; (ii) each message
 pushed is passed to $f$ by exactly one call of `drain( to , f )`, moved, and
@@ -3007,6 +3015,13 @@ tail. $\square$
 
 The lemma does not say when a message pushed is seen by a drain that runs at
 the same time: a drain may return before it, and the next drain gets it.
+Since 0.2.0 the four families keep (ii) and (iii) also when $f$ throws
+([§24.2](24-concurrent.md#sec-24-2-exceptions)): the message handed to the
+call that throws counts as drained, as do those before it, and the others
+are handed by the next drain, in their order; a push whose copy of a message
+throws pushes none of the batch. `LaneChannels` no longer requires a default
+constructor of the messages, since it pushes the batch by
+`MPSCQueue::Producer::pushMany()` and drains by `MPSCQueue::consume()`.
 
 Of the four, the inboxes under a lock are the baseline that any executor can
 build with its `lock_type`, and the only family whose memory does not depend on
@@ -3426,6 +3441,17 @@ returned, no message is moving. Then `leftovers()` empties the outboxes and
 drains the channels on the thread that called `run()`, which the end of the
 run orders after the operations of the workers, and hands each message of
 the first two places once. $\square$
+
+The termination survives an exception too (since 0.2.0). A handler of
+`poll()` that throws leaves the messages handed so far counted as received,
+and taken out of $C$, as when `poll()` returns, while the others stay in the
+channel for the next `poll()`; a push of `flush()` or of `send()` whose copy
+of a message throws leaves the batch in the outbox and $C$ as it was before
+the push, and `leftovers()` that meets a function that throws removes the
+messages handed so far. Hence a worker that catches the exception of its
+handler and polls again ends the computation as if the handler had
+returned; before 0.2.0 the throw left in $C$ the messages that the drain had
+taken, and the other workers waited for ever.
 
 A mailbox also serves a sequence of computations separated by barriers, e.g.,
 the phases of an episode of an incremental search, each of which ends by

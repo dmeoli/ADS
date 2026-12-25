@@ -213,7 +213,8 @@ ConcurrentCuckooTable< K , V , H , Eq >::Table::Table( int l , bool init )
 template< class K , class V , class H , class Eq >
 ConcurrentCuckooTable< K , V , H , Eq >::Table::~Table()
 {
- std::destroy_n( B , buckets() );
+ if( whole )
+  std::destroy_n( B , buckets() );
  HugePageAllocator< Bucket >().deallocate( B , buckets() );
  HugePageAllocator< std::uint64_t >().deallocate( O , overflowWords() );
  HugePageAllocator< std::uint32_t >().deallocate( T , buckets() );
@@ -694,14 +695,15 @@ bool ConcurrentCuckooTable< K , V , H , Eq >::add( const K & k , const V & v ,
  }
 
 template< class K , class V , class H , class Eq >
+template< class S >
 bool ConcurrentCuckooTable< K , V , H , Eq >::placeInto( Table & N ,
 						      std::uint64_t h ,
-						      Slot && x ) const
+						      S && x ) const
 {
  const std::size_t r = room( N , h , 0 );
  if( r == ~std::size_t( 0 ) )
   return( false );
- N.S( r ) = std::move( x );  // N is not yet seen by others
+ N.S( r ) = std::forward< S >( x );  // N is not yet seen by others
  N.T[ r >> 2 ] |= tag( h ) << ( 8 * ( r & 3 ) );
  return( true );
  }
@@ -745,24 +747,54 @@ void ConcurrentCuckooTable< K , V , H , Eq >::migrate( std::size_t c ) const
  // hold their new regions whole and receive no other key, since the first
  // bucket of a key is the top bits of its hash
  const std::size_t lo = c * S , hi = lo + S , nlo = lo << d , nhi = hi << d;
- std::uninitialized_value_construct_n( N.T + nlo , nhi - nlo );
- const std::size_t olo = ( nlo * kOverflow ) >> 6;
- const std::size_t ohi =
-   ( hi == O.buckets() ) ? N.overflowWords() : ( ( nhi * kOverflow ) >> 6 );
- std::uninitialized_value_construct_n( N.O + olo , ohi - olo );
- std::uninitialized_value_construct_n( N.B + nlo , nhi - nlo );
- for( std::size_t i = lo << 2 ; i < ( hi << 2 ) ; ++i )
-  if( ( ( O.T[ i >> 2 ] >> ( 8 * ( i & 3 ) ) ) & 0xFF ) &&
-      ! placeInto( N , hash( O.S( i ).key ) , std::move( O.S( i ) ) ) ) {
-   // rare: kept apart, for the table twice as large
-   while( f_leftLock.exchange( true , std::memory_order_acquire ) )
-    detail::spinPause();
-   f_left.push_back( std::move( O.S( i ) ) );
-   f_leftLock.store( false , std::memory_order_release );
+ // the part counted as migrated also when it throws, its exception kept
+ // for the thread that doubles, which then keeps the old table
+ detail::CommitGuard done( [ & ] {
+  f_done.fetch_add( 1 , std::memory_order_release );
+  } );
+ const auto lockLeft = [ & ] {
+  while( f_leftLock.exchange( true , std::memory_order_acquire ) )
+   detail::spinPause();
+  };
+ try {
+  std::uninitialized_value_construct_n( N.T + nlo , nhi - nlo );
+  const std::size_t olo = ( nlo * kOverflow ) >> 6;
+  const std::size_t ohi =
+    ( hi == O.buckets() ) ? N.overflowWords() : ( ( nhi * kOverflow ) >> 6 );
+  std::uninitialized_value_construct_n( N.O + olo , ohi - olo );
+  std::uninitialized_value_construct_n( N.B + nlo , nhi - nlo );
+  f_built[ c ].store( true , std::memory_order_relaxed );
+  // the pairs copied, so that the old table stays whole until the new
+  // one replaces it; moved only if they cannot be copied
+  for( std::size_t i = lo << 2 ; i < ( hi << 2 ) ; ++i ) {
+   if( ! ( ( O.T[ i >> 2 ] >> ( 8 * ( i & 3 ) ) ) & 0xFF ) )
+    continue;
+   const std::uint64_t h = hash( O.S( i ).key );
+   bool placed;
+   if constexpr( std::is_copy_assignable_v< Slot > )
+    placed = placeInto( N , h , std::as_const( O.S( i ) ) );
+   else
+    placed = placeInto( N , h , std::move( O.S( i ) ) );
+   if( ! placed ) {  // rare: kept apart, for the table twice as large
+    lockLeft();
+    detail::CommitGuard unlock( [ & ] {
+     f_leftLock.store( false , std::memory_order_release );
+     } );
+    if constexpr( std::is_copy_constructible_v< Slot > )
+     f_left.push_back( std::as_const( O.S( i ) ) );
+    else
+     f_left.push_back( std::move( O.S( i ) ) );
+    }
    }
- for( std::size_t b = nlo ; b < nhi ; ++b )  // the pairs of each region
-  C[ b >> N.rg ] += 4 - std::popcount( detail::zeroBytes( N.T[ b ] ) );
- f_done.fetch_add( 1 , std::memory_order_release );
+  for( std::size_t b = nlo ; b < nhi ; ++b )  // the pairs of each region
+   C[ b >> N.rg ] += 4 - std::popcount( detail::zeroBytes( N.T[ b ] ) );
+  }
+ catch( ... ) {
+  lockLeft();
+  if( ! f_error )
+   f_error = std::current_exception();
+  f_leftLock.store( false , std::memory_order_release );
+  }
  }
 
 template< class K , class V , class H , class Eq >
@@ -780,7 +812,9 @@ void ConcurrentCuckooTable< K , V , H , Eq >::rehash( int lg , HoldAll & g )
    O.buckets() , std::max( std::size_t( 1 ) << O.rg , std::size_t( 4096 ) ) );
  const std::size_t parts = O.buckets() / S;
  std::vector< std::int64_t > C( N->buckets() >> N->rg , 0 );
+ f_built = std::make_unique< std::atomic< bool >[] >( parts );
  f_left.clear();
+ f_error = nullptr;
  f_from.store( &O , std::memory_order_relaxed );
  f_to.store( N.get() , std::memory_order_relaxed );
  f_count.store( C.data() , std::memory_order_relaxed );
@@ -796,18 +830,34 @@ void ConcurrentCuckooTable< K , V , H , Eq >::rehash( int lg , HoldAll & g )
    detail::spinPause();
   else
    std::this_thread::yield();
- // the pairs left by the parts and those of the stash placed again; those
- // that find no place go to the new stash, with the bit of overflow of
- // their first bucket set
+ // the new table given up, the old one in use as it was, if a part or
+ // the stash below throws
+ detail::CommitGuard undo( [ & ] {
+  const int d = N->lg - O.lg;
+  N->whole = false;
+  for( std::size_t c = 0 ; c < parts ; ++c )
+   if( f_built[ c ].load( std::memory_order_relaxed ) )
+    std::destroy_n( N->B + ( ( c * S ) << d ) , S << d );
+  f_left.clear();
+  } );
+ if( f_error )
+  std::rethrow_exception( std::exchange( f_error , nullptr ) );
+ // the pairs left by the parts and copies of those of the stash placed
+ // again; those that find no place go to the new stash, with the bit of
+ // overflow of their first bucket set
  std::vector< Slot > P , R;
  P.swap( f_left );
  {
   std::lock_guard< std::mutex > l( f_xm );
-  for( Slot & x : f_X )
-   P.push_back( std::move( x ) );
-  f_X.clear();
+  P.reserve( P.size() + f_X.size() );
+  for( Slot & x : f_X )  // f_X whole until R replaces it
+   if constexpr( std::is_copy_constructible_v< Slot > )
+    P.push_back( std::as_const( x ) );
+   else
+    P.push_back( std::move( x ) );
   }
  const bool counted = P.empty();
+ R.reserve( P.size() );
  for( Slot & x : P ) {
   const std::uint64_t hx = hash( x.key );
   if( ! placeInto( *N , hx , std::move( x ) ) ) {
@@ -815,6 +865,7 @@ void ConcurrentCuckooTable< K , V , H , Eq >::rehash( int lg , HoldAll & g )
    R.push_back( std::move( x ) );
    }
   }
+ undo.dismiss();
  {
   std::lock_guard< std::mutex > l( f_xm );
   f_X.swap( R );

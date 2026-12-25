@@ -25,6 +25,20 @@
  * round to that place: the queue is lock-free in the common case, not in
  * the strict sense.
  *
+ * The exception contract (since 0.2.0; see
+ * \ref theory_concurrent_exceptions): an item whose construction throws
+ * after its producer has claimed an index is not enqueued, and the place
+ * is published as a <em>hole</em>, its sequence \f$ p + 1 \f$ with the top
+ * bit set, which the consumer that claims it frees and skips, so that the
+ * index is never held for ever (folly's queue publishes a failed slot in
+ * the same way); a hole counts in `size()` until it is skipped. A pop
+ * whose move of the item throws frees the place and loses the item. When
+ * `T` moves without throwing no hole is ever made: an `emplace()` whose
+ * arguments may throw builds the item before it claims an index and moves
+ * it into the place (if the queue is full, the item is built and dropped,
+ * and arguments passed as rvalues may be left moved from), and the pops
+ * run the code of a queue with no exceptions.
+ *
  * The contracts [see `Contract.h`]: the capacity is a power of 2, at least
  * 2. The operations are defined in `MPMCQueue.tpp`.
  *
@@ -53,6 +67,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/concurrent/impl/Spin.tpp"
 
 #include <algorithm>
 #include <atomic>
@@ -60,6 +75,7 @@
 #include <cstddef>
 #include <memory>
 #include <new>
+#include <type_traits>
 #include <utility>
 
 /*--------------------------------------------------------------------------*/
@@ -182,6 +198,13 @@ class MPMCQueue
 /*--------------------------------------------------------------------------*/
  private:
  static constexpr std::size_t line = 64;  ///< a line of cache
+ /// the bit of the sequence of a hole, a place claimed whose item could
+ /// not be built
+ static constexpr std::size_t kHole =
+   std::size_t( 1 ) << ( 8 * sizeof( std::size_t ) - 1 );
+
+ /// whether a hole may be made: only by an item whose move throws
+ static constexpr bool holes = ! std::is_nothrow_move_constructible_v< T >;
 
  alignas( 2 * line ) Cell * f_cell;                           ///< the places
  std::size_t f_mask;                                          ///< capacity - 1

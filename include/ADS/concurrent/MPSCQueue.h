@@ -34,6 +34,15 @@
  * draining the one it is on before the next. The lanes live as long as the
  * queue, also when their producer is gone, its items still to be taken.
  *
+ * The exception contract (since 0.2.0; see
+ * \ref theory_concurrent_exceptions): an item whose construction throws
+ * is not enqueued, and `pushMany()` enqueues all of its items or none; a
+ * pop whose move of an item throws, or a call of the function of
+ * `consume()` that throws, dequeues that item and those before it (in
+ * `popInto()`, those before it are in `out`, uncounted), and leaves the
+ * others, so that no item is destroyed twice nor read after it was
+ * destroyed.
+ *
  * The contracts [see `Contract.h`]: \f$ B \ge 2 \f$ is a power of 2; only
  * one thread at a time calls the operations of the consumer, and only one
  * at a time pushes through a producer. The operations are defined in
@@ -74,6 +83,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/concurrent/EventCount.h"
+#include "ADS/concurrent/impl/Spin.tpp"
 
 #include <algorithm>
 #include <atomic>
@@ -190,6 +200,14 @@ class MPSCQueue
   /// \pre the handle comes from `producer()`
   template< class... Args >
   void emplace( Args &&... args );
+
+  /// enqueues copies of the \f$ n \f$ items from `first`, in their
+  /// order, published at once by one store of the count of each block
+  /// they fill, the blocks past the last taken before any copy (since
+  /// 0.2.0); a copy or an allocation that throws enqueues none of them
+  /// \pre the handle comes from `producer()`
+  template< class It >
+  void pushMany( It first , std::size_t n );
 
   /// enqueues a copy of \f$ v \f$, as `emplace()`
   void push( const T & v ) { emplace( v ); }
@@ -309,14 +327,28 @@ class MPSCQueue
   return( k );
   }
 
+ /// the calls `f( x )` on up to \f$ n \f$ items, moved, those that
+ /// `popInto( out , n )` would dequeue, in place and with no array in
+ /// between, and their number (since 0.2.0); only the consumer calls it. A
+ /// call of \f$ f \f$ that throws dequeues its item, as those before it,
+ /// and leaves the others (see \ref theory_concurrent_exceptions)
+ template< class F >
+ std::size_t consume( F && f ,
+		      std::size_t n = std::numeric_limits< std::size_t >::max() );
+
  /// true if no item was found in a turn of the lanes; only the consumer
  /// calls it
  [[nodiscard]] bool empty( void );
 
 /*--------------------------------------------------------------------------*/
  private:
- /// the items of the lane l, up to n, into out; their number
- std::size_t drain( Lane * l , T * out , std::size_t n );
+ /// the calls f( x ) on the items of the lane l, up to n; their number
+ template< class F >
+ std::size_t drain( Lane * l , std::size_t n , F & f );
+
+ /// a block for the lane l to fill, empty and unlinked: one of its own,
+ /// one given back, or a new one
+ static Block * fresh( Lane * l );
 
  /// gives the block b, all taken, back to the lane l
  static void giveBack( Lane * l , Block * b );

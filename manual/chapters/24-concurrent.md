@@ -189,6 +189,52 @@ pair kept and `Bound` for its bound, see
 [§24.11](24-concurrent.md#sec-24-11)), and `Key` and `Value` for the
 tables; we name them in the following sections only where they matter.
 
+<span id="sec-24-2-exceptions"></span>**The exception contract** (since
+0.2.0). Every structure of the area, and the channels, the mailbox and the
+pool of [Chapter 25](25-parallel.md#ch-25) built on them, gives the basic
+guarantee of the containers of the standard library when a function of the
+user (a handler, a hash, an equality, the function of an update), a
+constructor, a copy, a move or an allocation throws: the exception goes
+through, no thread waits for ever for the one that threw (a lock, a critical
+section, a claimed place or a counter left behind), no object is destroyed
+twice or used after its destruction, and each item is either in the
+structure, once, or has been handed out, once. The last point rests on one
+rule for the two ends of a queue, the rule of `SPSCQueue::consume()`: an item
+whose construction throws is not inserted, and a batch pushed at once is
+pushed whole or not at all; an item handed to a function that throws counts
+as handed, as do the items before it, while those after it stay for the next
+call, in their order. We list in [Table 24.2](24-concurrent.md#tab-24-2) what
+each structure does when it meets an exception; the tests
+`exceptions-*` (the label `exceptions` of ctest) make each case throw, with
+an item that aborts on a second destructor, and run the structure on under a
+watchdog of 60 seconds.
+
+<span id="tab-24-2"></span>**Table 24.2.** What the structures do when an
+operation throws.
+
+| Structure | Throws in | Guarantee |
+|---|---|---|
+| `SPSCQueue` | a construction, a move out, the function of `consume()` | the item not pushed, and `pushMany()` all or none; a pop keeps its item; `consume()` dequeues the items called |
+| `MPSCQueue` | the same, an allocation of a block | the item not pushed, and `pushMany()` (since 0.2.0) all or none; a pop and `consume()` (since 0.2.0) dequeue the item whose move or call threw, and those before it |
+| `MPSCInbox` | the same | as `MPSCQueue`; `takeInto()` loses the message whose append throws, `consume()` (since 0.2.0) appends nothing |
+| `MPMCQueue` | a construction after the claim, a move out | the place published as a hole, which the consumer that claims it skips; a pop frees its place, the item lost |
+| `WorkStealingDeque` | the allocation of a doubling | the deque as it was; `reserve( m )` (since 0.2.0) makes the room of $m$ pushes first |
+| `ConcurrentFlatTable` | a node, a copy, the equality, the function of `update()` | the critical section left by a guard, nothing inserted |
+| `ConcurrentCuckooTable` | the hash, the equality, a copy, an allocation | the locks released, the table with its pairs; a doubling copies the pairs and keeps the old table until the new one replaces it, so that a throw in any part of the migration leaves the old one in use |
+| `MultiQueue` | the copy of an item, an allocation of the heap | every lock released by a guard; with moves that do not throw, the queue with its pairs (in `pushAll()`, those before the one that threw) |
+| `SharedWorkPool` | a push | the count taken back, so that `size()` counts the pairs in the queue |
+
+The implementations commit the state of the consumer per item by a guard
+(`detail::CommitGuard`), give a block back to its producer only once the
+consumer has left it, leave every lock and every critical section through a
+guard, and, where an index is claimed before its item exists (the queue of
+Vyukov), publish the place as a hole that the consumers skip, as the queue
+of folly does with a failed slot. On the path that does not throw a guard
+costs the stores it makes, which the code made already; a doubling of the
+cuckoo table, instead, copies the pairs that are not trivially copyable
+(e.g., strings) where it moved them, which is the price of a table that a
+throwing hash cannot leave without pairs.
+
 ## 24.3 Queues of one producer {#sec-24-3}
 
 `SPSCQueue` is the circular vector of the queue of [chapter
@@ -378,11 +424,15 @@ class MPSCQueue
   void emplace( Args &&... args );
   void push( const T & v );
   void push( T && v );
+  template< class It >
+  void pushMany( It first , std::size_t n );
   void notify( void );
   };
  Producer producer( void );
  bool tryPop( T & x );
  std::size_t popInto( T * out , std::size_t n );
+ template< class F >
+ std::size_t consume( F && f , std::size_t n = SIZE_MAX );
  void waitPop( T & x );
  std::size_t waitPopInto( T * out , std::size_t n );
  bool empty( void );
@@ -409,6 +459,11 @@ while( got < 4000 ) {
 for( auto & t : T )
  t.join();
 ```
+
+where `pushMany( first , n )` (since 0.2.0) writes $n$ items into the lane
+and publishes them by one store, all of them or none if a copy throws, and
+`consume( f , n )` (since 0.2.0) calls $f$ on at most $n$ items of one lane
+in place, which `popInto()` does with the moves into its array.
 
 <span id="alg-24-2"></span>**Algorithm 24.2.** The operations of
 `MPSCQueue` (the list of bounded buffers of [Aldinucci et al.
@@ -539,7 +594,7 @@ $10^6$ and $10^7$ messages from one producer, sizes at which a backlog no
 longer fits the caches. It compares the inbox with `MPSCQueue`,
 `boost::lockfree::queue` and the queue of [Desrochers
 2014](Z-bibliography.md#ref-desrochers2014) (`moodycamel::ConcurrentQueue`);
-the ratios of the last two go in [Table 24.2](24-concurrent.md#tab-24-2), empty
+the ratios of the last two go in [Table 24.3](24-concurrent.md#tab-24-3), empty
 until the campaign. The benchmark `mpsc producers` (`ADS_BENCH_PRODUCERS=k`,
 4 producers in `bench/run.sh`) sends the same numbers of messages from $k$
 threads into one inbox. There the producers of the lanes write no common
@@ -548,7 +603,7 @@ its tail; built with `ADS_BENCH_OLD` on the headers of the release 0.1.0, whose
 inbox is a stack of Treiber with one top shared by all the producers, the same
 cells measure what the lanes save.
 
-<span id="tab-24-2"></span>**Table 24.2.** The time of each competitor divided
+<span id="tab-24-3"></span>**Table 24.3.** The time of each competitor divided
 by that of `MPSCInbox` in the case `mpsc` of `concurrent` (above 1 when the
 inbox is faster). The ratios are those of each size of the campaign, as
 `bench/plots.py` writes them.
@@ -569,6 +624,8 @@ class MPSCInbox
  void push( T v );
  std::vector< T > take( void );
  std::size_t takeInto( std::vector< T > & out );
+ template< class F >
+ std::size_t consume( F && f );
  std::vector< T > waitTake( void );
  bool empty( void ) const;
  std::size_t lanes( void ) const;
@@ -576,7 +633,8 @@ class MPSCInbox
 ```
 
 where `takeInto()` (since 0.2.0) appends the messages of `take()` to a
-vector that keeps its room from call to call, and `waitTake()` is the
+vector that keeps its room from call to call, `consume( f )` (since 0.2.0)
+calls $f$ on each of them in place, with no vector, and `waitTake()` is the
 `take()` that sleeps until a message comes, on the event count of
 [§24.10](24-concurrent.md#sec-24-10); only the consumer calls `empty()`
 (since 0.2.0; before, any thread could), which reads the counts of the lanes.
@@ -799,6 +857,7 @@ class WorkStealingDeque
  public:
  explicit WorkStealingDeque( std::size_t capacity = 1024 );
  void push( T x );                 // the owner
+ void reserve( std::size_t m );    // the owner
  std::optional< T > take( void );  // the owner
  bool steal( T & x );              // any thief
  std::size_t size( void ) const;
@@ -808,7 +867,11 @@ class WorkStealingDeque
 ```
 
 in which `push()` doubles the vector when it is full, so that only `take()`
-and `steal()` may fail, the latter also when it loses a race.
+and `steal()` may fail, the latter also when it loses a race, and
+`reserve( m )` (since 0.2.0) makes the room of $m$ more pushes at once, so
+that the pushes after it allocate nothing and cannot throw (the pool of
+[§25.3](25-parallel.md#sec-25-3) reserves the room of the tokens of a call
+of `bulk()` before it pushes the first).
 
 <span id="alg-24-5"></span>**Algorithm 24.5.** The operations of
 `WorkStealingDeque` ([Chase and Lev 2005](Z-bibliography.md#ref-chase2005),
@@ -1796,12 +1859,12 @@ The case `hash` of the benchmark `parallel` measures the table, with and
 without an `Inserter`, against `boost::concurrent_flat_map`, the tables of
 oneTBB and the phase-concurrent table of ParlayLib (whose insertions and
 lookups run in separate phases), on the operations of [Table
-24.3](24-concurrent.md#tab-24-3) ([§B.7](B-benchmarks.md#sec-B-7)). By (24.7)
+24.4](24-concurrent.md#tab-24-4) ([§B.7](B-benchmarks.md#sec-B-7)). By (24.7)
 we expect the sessions to gain on the insertions as the threads grow, since the
 read-modify-writes of the counters wait for the stores of their thread. The
 lookups, which the sessions do not touch, should be within the noise.
 
-<span id="tab-24-3"></span>**Table 24.3.** The time of each competitor divided
+<span id="tab-24-4"></span>**Table 24.4.** The time of each competitor divided
 by that of `ConcurrentFlatTable` in the case `hash` of `parallel` (with an
 `Inserter` on the insertions; above 1 when the table of ADS is faster). The
 ratios are those at the largest number of threads and the largest size of the
@@ -1917,6 +1980,8 @@ class MultiQueue
   void push( K k , T x );
   template< class It >
   void pushAll( It first , It last );
+  template< class It >
+  void pushAll( It first , It last , std::size_t & placed );
   std::optional< Entry > tryPop( void );
   };
  explicit MultiQueue( std::size_t n , unsigned s = 16 ,
@@ -2012,9 +2077,9 @@ E[ R ] = \sum_{i = 1}^{n - 1} \sigma_{\le i} \, \frac{n - i - 1}{i} ,
 \tag{24.10}
 $$
 
-somewhat less than (24.9) ([Table 24.4](24-concurrent.md#tab-24-4)).
+somewhat less than (24.9) ([Table 24.5](24-concurrent.md#tab-24-5)).
 
-<span id="tab-24-4"></span>**Table 24.4.** The expected rank error of the
+<span id="tab-24-5"></span>**Table 24.5.** The expected rank error of the
 limit of the sequential model, for two queues drawn with replacement, by
 (24.9), and for two distinct queues, by (24.10).
 
@@ -2060,9 +2125,9 @@ keeps the pairs present and gives $R_t$ by its `rank()`. A quantile $q$ of the
 $d$ errors is the error of place $\lfloor q ( d - 1 ) \rfloor$ of their sorted
 sequence. The job `rank-error` of the CI runs all the combinations at these
 sizes, since the counts do not depend on the machine, and keeps their table as
-an artifact ([Table 24.5](24-concurrent.md#tab-24-5)).
+an artifact ([Table 24.6](24-concurrent.md#tab-24-6)).
 
-<span id="tab-24-5"></span>**Table 24.5.** The quartiles of the rank errors
+<span id="tab-24-6"></span>**Table 24.6.** The quartiles of the rank errors
 (24.11) of the sequential simulation above (seed 1), for $c = 2$ and $c = 4$
 queues per thread and $p = 56$ and $p = 256$, over $10^7$ operations ("ops")
 or $10^7$ pops ("pops"), for the `MultiQueue` of ADS and for the sequential
@@ -2173,7 +2238,10 @@ default, given by `stickiness()`); the bounds above are those of $s = 1$.
 Furthermore, `pushAll()` puts a range of pairs into one queue under one lock. A
 thread that makes several pairs at once (e.g., the successors of a node) thus
 takes one lock instead of one per pair, at the price of a relaxation like that
-of a stickiness of the number of the pairs. A pop that finds both queues empty
+of a stickiness of the number of the pairs; its overload with `placed`
+(since 0.2.0) tells how many pairs it put also when the copy of a pair
+throws, so that a pool that counts its pairs counts those in the queue. A pop
+that finds both queues empty
 scans all the queues, each under its lock. When no push runs at the same time,
 a scan that finds no pair proves the structure empty, which a parallel search
 needs in order to stop. Its locks are test-and-test-and-set on a byte, taken by
@@ -4356,7 +4424,7 @@ links of the leaves follow the order of their ranges. Each handle counts in
 compared on a busy machine without timing them. The case `omap` of the
 benchmark `parallel` sets the map against `tbb::concurrent_map` and the B+-tree
 of [Leis et al. 2016](Z-bibliography.md#ref-leis2016) on the mixes of [Table
-24.6](24-concurrent.md#tab-24-6), from 1 to all the threads of the machine
+24.7](24-concurrent.md#tab-24-7), from 1 to all the threads of the machine
 ([§B.7](B-benchmarks.md#sec-B-7)). By (24.15), and since a lookup of the map
 pays the fence of its announce, we expect the map to be within the noise of the
 code of Leis et al. on the lookups of uniform keys. We also expect it to be
@@ -4364,7 +4432,7 @@ ahead of the skiplist of oneTBB by a factor that grows with the size, and its
 scans to report more pairs than those of the code of Leis et al., which stop at
 the end of a leaf.
 
-<span id="tab-24-6"></span>**Table 24.6.** The time of each competitor divided
+<span id="tab-24-7"></span>**Table 24.7.** The time of each competitor divided
 by that of `ConcurrentBTreeMap` in the case `omap` of `parallel` (above 1 when
 the map of ADS is faster). The ratios are those at the largest number of
 threads and the largest size of the campaign, as `bench/plots.py` writes them;

@@ -159,6 +159,18 @@
  * `is_avalanching` [see `FastHash.h`] and mixed by `hashWord()` otherwise.
  * The keys and the values must be default constructible and movable.
  *
+ * The exception contract (since 0.2.0; see
+ * \ref theory_concurrent_exceptions): an operation whose hash, equality,
+ * copy or allocation throws releases its locks and leaves the table with
+ * the pairs it had (an insertion inserts nothing). A doubling copies the
+ * pairs into the new table, the old one staying whole until the new one
+ * replaces it, so that a hash or an allocation that throws in a part of
+ * the migration, on the thread that doubles or on one that helps it, is
+ * recorded, the other parts are still counted, and the thread that
+ * doubles throws it again with the old table in use; the pairs that are
+ * not trivially copyable thus cost a copy at a doubling instead of a move
+ * (those that cannot be copied are moved, and a throw then loses them).
+ *
  * The contracts [see `Contract.h`]: the invariant is that each key is in
  * one of its two buckets with its tag, and in the second only with its
  * bit of overflow set in the first, or in the stash with that bit set,
@@ -231,6 +243,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -551,6 +564,9 @@ class ConcurrentCuckooTable
   std::uint64_t * O;
   /// the buckets
   Bucket * B;
+  /// whether the destructor destroys the buckets, false for a table
+  /// whose migration failed, whose parts made it destroys by itself
+  bool whole = true;
   /// the empty table of \f$ 2^l \f$ buckets, or its memory only, whose
   /// parts are made empty by the migration [see migrate()], if not init
   explicit Table( int l , bool init = true );
@@ -739,9 +755,10 @@ class ConcurrentCuckooTable
  std::size_t room( Table & T , std::uint64_t h , std::int64_t n ) const;
 
  /// the pair x with the hash h placed in the table N, not yet seen by
- /// other threads, and taken from x; false if it found no place, x
- /// unchanged
- bool placeInto( Table & N , std::uint64_t h , Slot && x ) const;
+ /// other threads, copied from x or moved from it; false if it found no
+ /// place, x unchanged
+ template< class S >
+ bool placeInto( Table & N , std::uint64_t h , S && x ) const;
 
  /// the insertion of k with the value v, assigning it if k is there and
  /// assign; true if k was not there
@@ -794,6 +811,10 @@ class ConcurrentCuckooTable
  mutable std::vector< Slot > f_left;               ///< the pairs that found
 						   ///< no place
  mutable std::atomic< bool > f_leftLock{ false };  ///< the lock of f_left
+						   ///< and of f_error
+ mutable std::exception_ptr f_error;  ///< the first exception of a part
+ /// whether the buckets of each part of the new table were made
+ mutable std::unique_ptr< std::atomic< bool >[] > f_built;
  mutable std::mutex f_xm;                          ///< the lock of the stash
  std::vector< Slot > f_X;                          ///< the stash
  std::atomic< std::size_t > f_xn{ 0 };             ///< the pairs in f_X

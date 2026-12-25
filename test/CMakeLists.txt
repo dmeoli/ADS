@@ -97,6 +97,11 @@ foreach (line IN LISTS lines)
                          -P ${CMAKE_CURRENT_SOURCE_DIR}/registry.cmake)
     endif ()
     add_test(NAME ${program}.${name} COMMAND ${program} ${name})
+    # the tests of the exception contract of the concurrent structures,
+    # run alone by ctest -L exceptions
+    if (name MATCHES "^exceptions-")
+        set_tests_properties(${program}.${name} PROPERTIES LABELS exceptions)
+    endif ()
 endforeach ()
 
 # fastmath under the options that let the compiler ignore the sign of a
