@@ -100,6 +100,34 @@ inline void unpackBlock( const std::uint8_t * in , std::uint32_t * out ,
  unpack( in , out , b , sorted , prev );
  }
 
+/// the n integers of the binary packing in, a block at a time: the block k
+/// unpacked at to( k ), room for kBlock integers, and then put( k , m ),
+/// m its integers, kBlock but for the last block
+template< class To , class Put >
+void unpackBlocks( std::span< const std::uint8_t > in , std::size_t n ,
+		   bool sorted , To to , Put put )
+{
+ const std::size_t blocks = ( n + kBlock - 1 ) / kBlock;
+ std::uint32_t prev[ 4 ] = { 0 , 0 , 0 , 0 };
+ std::size_t at = 0;
+ const std::uint8_t * width = nullptr;
+ for( std::size_t k = 0 ; k < blocks ; ++k ) {
+  if( k % kGroup == 0 ) {
+   ADS_REQUIRE_INPUT( at + kGroup <= in.size() ,
+		      "the widths of a binary packing" );
+   width = in.data() + at;
+   at += kGroup;
+   }
+  const int b = width[ k % kGroup ];
+  ADS_REQUIRE_INPUT( ( b <= 32 ) &&
+		       ( at + 16 * std::size_t( b ) <= in.size() ) ,
+		     "a block of a binary packing" );
+  unpackBlock( in.data() + at , to( k ) , b , sorted , prev );
+  put( k , std::min( kBlock , n - k * kBlock ) );
+  at += 16 * std::size_t( b );
+  }
+ }
+
 }  // end( namespace detail::bp )
 
 inline std::vector< std::uint8_t >
@@ -198,8 +226,17 @@ inline std::vector< std::uint32_t >
 binaryUnpack( std::span< const std::uint8_t > in , std::size_t n ,
 	      bool sorted )
 {
- std::vector< std::uint32_t > out( n );
- binaryUnpack( in , std::span< std::uint32_t >( out ) , sorted );
+ using namespace detail::bp;
+ // each block unpacked into a buffer and appended, so that the integers
+ // are written once, with no zeros written first
+ std::vector< std::uint32_t > out;
+ out.reserve( n );
+ alignas( 16 ) std::uint32_t buf[ kBlock ];
+ unpackBlocks(
+   in , n , sorted , [ & ]( std::size_t ) { return( buf ); } ,
+   [ & ]( std::size_t , std::size_t m ) {
+    out.insert( out.end() , buf , buf + m );
+    } );
  return( out );
  }
 
@@ -208,27 +245,17 @@ inline void binaryUnpack( std::span< const std::uint8_t > in ,
 {
  using namespace detail::bp;
  const std::size_t n = out.size();
- const std::size_t blocks = ( n + kBlock - 1 ) / kBlock;
+ // the last block, if not full, into a buffer of its own
  alignas( 16 ) std::uint32_t last[ kBlock ];
- std::uint32_t prev[ 4 ] = { 0 , 0 , 0 , 0 };
- std::size_t at = 0;
- const std::uint8_t * width = nullptr;
- for( std::size_t k = 0 ; k < blocks ; ++k ) {
-  if( k % kGroup == 0 ) {
-   ADS_PRE( at + kGroup <= in.size() );
-   width = in.data() + at;
-   at += kGroup;
-   }
-  const int b = width[ k % kGroup ];
-  ADS_PRE( ( b <= 32 ) && ( at + 16 * std::size_t( b ) <= in.size() ) );
-  // the last block, if not full, into a buffer of its own
-  const bool full = ( k + 1 ) * kBlock <= n;
-  unpackBlock( in.data() + at , full ? out.data() + k * kBlock : last , b ,
-	       sorted , prev );
-  if( ! full )
-   std::copy( last , last + ( n - k * kBlock ) , out.data() + k * kBlock );
-  at += 16 * std::size_t( b );
-  }
+ unpackBlocks(
+   in , n , sorted ,
+   [ & ]( std::size_t k ) {
+    return( ( k + 1 ) * kBlock <= n ? out.data() + k * kBlock : last );
+    } ,
+   [ & ]( std::size_t k , std::size_t m ) {
+    if( m < kBlock )
+     std::copy( last , last + m , out.data() + k * kBlock );
+    } );
  }
 
 inline std::vector< std::uint8_t >
@@ -313,24 +340,31 @@ patchedUnpack( std::span< const std::uint8_t > in , std::size_t n ,
 {
  using namespace detail::bp;
  const std::size_t blocks = ( n + kBlock - 1 ) / kBlock;
- std::vector< std::uint32_t > out( blocks * kBlock );
- ADS_PRE( in.size() >= 8 );
+ // each block unpacked and patched in a buffer and appended, so that the
+ // integers are written once, with no zeros written first
+ std::vector< std::uint32_t > out;
+ out.reserve( n );
+ alignas( 16 ) std::uint32_t o[ kBlock ];
+ ADS_REQUIRE_INPUT( in.size() >= 8 , "the end of a patched packing" );
  const std::size_t end = in.size() - 8;  // the 8 bytes of 0 after
  std::size_t at = 0;
  for( std::size_t k = 0 ; k < blocks ; ++k ) {
-  ADS_PRE( at + 2 <= end );
+  ADS_REQUIRE_INPUT( at + 2 <= end , "a block of a patched packing" );
   const int b = in[ at ] , c = in[ at + 1 ];
   at += 2;
   int beta = b;
   if( c > 0 ) {
-   ADS_PRE( at < end );
+   ADS_REQUIRE_INPUT( at < end , "a block of a patched packing" );
    beta = in[ at++ ];
    }
+  ADS_REQUIRE_INPUT( ( b <= beta ) && ( beta <= 32 ) &&
+		       ( c <= int( kBlock ) ) ,
+		     "the widths of a patched packing" );
   const std::size_t hb =
     ( std::size_t( c ) * std::size_t( beta - b ) + 7 ) / 8;
-  ADS_PRE( ( b <= beta ) && ( beta <= 32 ) && ( c <= int( kBlock ) ) &&
-	   ( at + 16 * std::size_t( b ) + std::size_t( c ) + hb <= end ) );
-  std::uint32_t * o = out.data() + k * kBlock;
+  ADS_REQUIRE_INPUT( at + 16 * std::size_t( b ) + std::size_t( c ) + hb <=
+		       end ,
+		     "a block of a patched packing" );
   unpackBlock( in.data() + at , o , b , false , nullptr );
   at += 16 * std::size_t( b );
   // the high bits of each exception from a load of 8 bytes, which the 8
@@ -340,6 +374,8 @@ patchedUnpack( std::span< const std::uint8_t > in , std::size_t n ,
   const int w = beta - b;
   const std::uint64_t mask = ( std::uint64_t( 1 ) << w ) - 1;
   for( int e = 0 ; e < c ; ++e ) {
+   ADS_REQUIRE_INPUT( pos[ e ] < kBlock ,
+		      "an exception of a patched packing" );
    const std::size_t bit = std::size_t( e ) * std::size_t( w );
    std::uint64_t h;
    std::memcpy( &h , high + bit / 8 , 8 );
@@ -347,6 +383,7 @@ patchedUnpack( std::span< const std::uint8_t > in , std::size_t n ,
      std::uint32_t( ( ( littleEndian64( h ) >> ( bit % 8 ) ) & mask ) << b );
    }
   at += std::size_t( c ) + hb;
+  out.insert( out.end() , o , o + std::min( kBlock , n - k * kBlock ) );
   }
  // the sums at a distance of 4 in a pass of their own, once the
  // exceptions are set: 4 integers an addition
@@ -355,7 +392,6 @@ patchedUnpack( std::span< const std::uint8_t > in , std::size_t n ,
   for( ; i < out.size() ; ++i )
    out[ i ] += out[ i - 4 ];
   }
- out.resize( n );
  return( out );
  }
 

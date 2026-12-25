@@ -258,7 +258,13 @@ template< class A >
 inline void TritArray::persist( A & a )
 {
  a( f_y , f_n );
- a.require( f_y.size() == ( f_n + 4 ) / 5 , "the bytes of a TritArray" );
+ // the size, and the last byte as the constructor from bytes checks it,
+ // in O( 1 ) time: a byte of 243 or more before it, which DIGITS reads in
+ // bounds, gives the digits of its value modulo 243
+ a.require( ( f_y.size() == ( f_n + 4 ) / 5 ) &&
+	      ( f_y.empty() || ( f_y.back() < 243 ) ) &&
+	      ( ( f_n % 5 == 0 ) || ( f_y.back() / POW3[ f_n % 5 ] == 0 ) ) ,
+	    "the bytes of a TritArray" );
  }
 
 /*--------------------------------------------------------------------------*/

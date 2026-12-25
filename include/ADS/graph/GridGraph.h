@@ -546,7 +546,10 @@ W gridHeuristic( const GridGraph< W , C , P > & g , int u , int t );
 /// 5 & \quad \textbf{return}\ \mathrm{GridGraph}( h , w , \mathit{cost} )
 /// \end{array}}
 /// \f]
-/// \pre the stream holds a map of that format
+/// \throws malformed_input if the stream does not hold a map of that
+///         format: a key missing, repeated or out of order, a size below 0
+///         or of more than `INT_MAX` cells, a row of another width, or
+///         fewer rows (since 0.2.0)
 template< class W = double , class C = unsigned char >
 GridGraph< W , C > readGridMap( std::istream & in ,
 			       GridMoves moves = GridMoves::EIGHT ,

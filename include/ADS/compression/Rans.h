@@ -143,7 +143,10 @@ ransCompress( std::span< const std::uint8_t > in );
 /// 8 & \quad \textbf{return}\ s_0 \cdots s_{n-1}
 /// \end{array}}
 /// \f]
-/// \pre `in` is an output of `ransCompress()`
+/// \throws malformed_input if `in` is not an output of `ransCompress()`:
+///         a header cut, frequencies not summing to \f$ 2^{12} \f$, a
+///         state below \f$ 2^{16} \f$, or words cut or left over
+///         (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint8_t >
 ransDecompress( std::span< const std::uint8_t > in );
 

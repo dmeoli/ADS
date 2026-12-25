@@ -270,7 +270,9 @@ inline void huffmanDecodeStreams( std::span< const std::uint8_t > in ,
  p[ 0 ] = in.data() + kHuffHead;
  for( std::size_t k = 1 ; k < 4 ; ++k ) {
   const auto sz = loadLE< std::uint32_t >( in.data() + 137 + 4 * ( k - 1 ) );
-  ADS_PRE( std::size_t( p[ k - 1 ] - in.data() ) + sz + 8 <= in.size() );
+  ADS_REQUIRE_INPUT( std::size_t( p[ k - 1 ] - in.data() ) + sz + 8 <=
+		       in.size() ,
+		     "the length of a stream of Huffman" );
   p[ k ] = p[ k - 1 ] + sz;
   }
  const std::size_t q = ( n + 3 ) / 4;
@@ -287,13 +289,18 @@ inline void huffmanDecodeStreams( std::span< const std::uint8_t > in ,
  // all four at once, 4 lookups of each between two loads of its word
  // (48 bits at most), as long as the 12 symbols that they may give, and
  // the 4 bytes that each lookup stores, stay in the stream (the bytes past
- // its symbols are overwritten by the next lookup); the rounds that
- // surely fit, counted again when they are over
+ // its symbols are overwritten by the next lookup), and the 6 bytes that
+ // they may read, with the load of 8 after them, stay in the input; the
+ // rounds that surely fit, counted again when they are over
+ const std::uint8_t * const last = in.data() + in.size() - 8;
  auto rounds = [ & ]( void ) {
   std::ptrdiff_t m = end[ 0 ] - o[ 0 ];
   for( std::size_t k = 1 ; k < 4 ; ++k )
    m = std::min( m , end[ k ] - o[ k ] );
-  return( m >= 3 ? std::size_t( ( m - 3 ) / 12 ) : std::size_t( 0 ) );
+  std::size_t R = m >= 3 ? std::size_t( ( m - 3 ) / 12 ) : 0;
+  for( std::size_t k = 0 ; k < 4 ; ++k )
+   R = std::min( R , std::size_t( last - p[ k ] ) / 6 );
+  return( R );
   };
  for( std::size_t R = rounds() ; R > 0 ; R = rounds() )
   for( ; R > 0 ; --R ) {
@@ -317,6 +324,7 @@ inline void huffmanDecodeStreams( std::span< const std::uint8_t > in ,
    used[ k ] += e & 0xFF;
    p[ k ] += used[ k ] >> 3;
    used[ k ] &= 7;
+   ADS_REQUIRE_INPUT( p[ k ] <= last , "the bits of Huffman" );
    w[ k ] = loadLE< std::uint64_t >( p[ k ] );
    }
  }
@@ -327,19 +335,24 @@ inline std::vector< std::uint8_t >
 huffmanDecompress( std::span< const std::uint8_t > in )
 {
  using namespace detail;
- ADS_PRE( in.size() >= 9 );
+ ADS_REQUIRE_INPUT( in.size() >= 9 , "the header of Huffman" );
  const std::size_t n = std::size_t( loadLE< std::uint64_t >( in.data() ) );
  const int L = in[ 8 ];
  if( L == 0 ) {  // one distinct byte, or none
-  ADS_PRE( in.size() == ( n > 0 ? 10u : 9u ) );
+  ADS_REQUIRE_INPUT( in.size() == ( n > 0 ? 10u : 9u ) ,
+		     "the header of Huffman" );
   return( std::vector< std::uint8_t >( n , n > 0 ? in[ 9 ] : 0 ) );
   }
- ADS_PRE( ( L <= kHuffMax ) && ( in.size() >= kHuffHead + 8 ) );
+ ADS_REQUIRE_INPUT( ( L <= kHuffMax ) && ( in.size() >= kHuffHead + 8 ) ,
+		    "the header of Huffman" );
  std::array< std::uint8_t , 256 > len{};
  for( int s = 0 ; s < 256 ; ++s )
   len[ s ] = std::uint8_t( ( in[ 9 + s / 2 ] >> ( 4 * ( s % 2 ) ) ) & 15 );
- ADS_PRE( ( huffmanKraft( len ) <= ( std::uint64_t( 1 ) << kHuffMax ) ) &&
-	  ( *std::max_element( len.begin() , len.end() ) == L ) );
+ // the longest length first, so that the Kraft sum shifts by no negative
+ ADS_REQUIRE_INPUT( ( *std::max_element( len.begin() , len.end() ) == L ) &&
+		      ( huffmanKraft( len ) <=
+			( std::uint64_t( 1 ) << kHuffMax ) ) ,
+		    "the lengths of Huffman" );
  // a window of 12 bits on a long input, where the table of 16 KB pays
  // for itself (more symbols a lookup), of 11 bits on a short one
  std::vector< std::uint8_t > out( n + 8 );  // room for the triples

@@ -426,18 +426,20 @@ void alpDecompress( std::span< const std::uint8_t > code ,
  alignas( 64 ) U d[ kVector ];
  alignas( 64 ) std::uint16_t idx[ kVector ];
  for( std::size_t g = 0 ; g < vectors ; g += kGroup ) {
-  ADS_PRE( at < code.size() );
+  ADS_REQUIRE_INPUT( at < code.size() , "a row group of ALP" );
   const std::uint8_t scheme = code[ at++ ];
-  ADS_PRE( scheme <= 1 );
+  ADS_REQUIRE_INPUT( scheme <= 1 , "the scheme of ALP" );
   unsigned r = 0 , ib = 0;
   std::size_t q = 0;
   std::array< U , kDict > dict{};
   if( scheme == 1 ) {
-   ADS_PRE( at + 2 <= code.size() );
+   ADS_REQUIRE_INPUT( at + 2 <= code.size() , "the dictionary of ALP-RD" );
    const unsigned lambda = code[ at ];
    q = code[ at + 1 ];
-   ADS_PRE( ( lambda >= 1 ) && ( lambda <= kMaxCut ) && ( q >= 1 ) &&
-	    ( q <= kDict ) && ( at + 2 + 2 * q <= code.size() ) );
+   ADS_REQUIRE_INPUT( ( lambda >= 1 ) && ( lambda <= kMaxCut ) &&
+			( q >= 1 ) && ( q <= kDict ) &&
+			( at + 2 + 2 * q <= code.size() ) ,
+		      "the dictionary of ALP-RD" );
    r = W - lambda;
    ib = q > 1 ? unsigned( std::bit_width( q - 1 ) ) : 0;
    for( std::size_t k = 0 ; k < q ; ++k )
@@ -450,16 +452,18 @@ void alpDecompress( std::span< const std::uint8_t > code ,
    // the last vector, if not full, into a buffer of its own
    F * const v = ( k + 1 ) * kVector <= n ? out.data() + k * kVector : last;
    if( scheme == 0 ) {
-    ADS_PRE( at + 5 + sizeof( U ) <= code.size() );
+    ADS_REQUIRE_INPUT( at + 5 + sizeof( U ) <= code.size() ,
+		       "a vector of ALP" );
     const int e = code[ at ] , f = code[ at + 1 ];
     const unsigned b = code[ at + 2 ];
     const std::size_t c =
       detail::loadLE< std::uint16_t >( code.data() + at + 3 );
-    ADS_PRE( ( e <= T::kMaxE ) && ( f <= e ) && ( b <= W ) &&
-	     ( c <= kVector ) &&
-	     ( at + 5 + sizeof( U ) + 128 * std::size_t( b ) +
-		 c * ( 2 + sizeof( U ) ) <=
-	       code.size() ) );
+    ADS_REQUIRE_INPUT( ( e <= T::kMaxE ) && ( f <= e ) && ( b <= W ) &&
+			 ( c <= kVector ) &&
+			 ( at + 5 + sizeof( U ) + 128 * std::size_t( b ) +
+			     c * ( 2 + sizeof( U ) ) <=
+			   code.size() ) ,
+		       "a vector of ALP" );
     const U base = detail::loadLE< U >( code.data() + at + 5 );
     const std::uint8_t * p = code.data() + at + 5 + sizeof( U );
     fastLanesUnpack< U >( p , d , b , base );
@@ -469,29 +473,35 @@ void alpDecompress( std::span< const std::uint8_t > code ,
     p += 128 * std::size_t( b );
     for( std::size_t j = 0 ; j < c ; ++j ) {
      const std::size_t i = detail::loadLE< std::uint16_t >( p + 2 * j );
-     ADS_PRE( i < kVector );
+     ADS_REQUIRE_INPUT( i < kVector , "an exception of ALP" );
      v[ i ] =
        valueOf< F >( detail::loadLE< U >( p + 2 * c + sizeof( U ) * j ) );
      }
     at += 5 + sizeof( U ) + 128 * std::size_t( b ) + c * ( 2 + sizeof( U ) );
     }
    else {
-    ADS_PRE( at + 2 <= code.size() );
+    ADS_REQUIRE_INPUT( at + 2 <= code.size() , "a vector of ALP-RD" );
     const std::size_t c = detail::loadLE< std::uint16_t >( code.data() + at );
-    ADS_PRE( ( c <= kVector ) &&
-	     ( at + 2 + 128 * std::size_t( ib + r ) + 4 * c <= code.size() ) );
+    ADS_REQUIRE_INPUT( ( c <= kVector ) &&
+			 ( at + 2 + 128 * std::size_t( ib + r ) + 4 * c <=
+			   code.size() ) ,
+		       "a vector of ALP-RD" );
     const std::uint8_t * p = code.data() + at + 2;
     fastLanesUnpack< std::uint16_t >( p , idx , ib );
     p += 128 * std::size_t( ib );
     fastLanesUnpack< U >( p , d , r );
     p += 128 * std::size_t( r );
-    for( std::size_t i = 0 ; i < kVector ; ++i ) {
-     ADS_PRE( idx[ i ] < q );
+    // the indices below q, by their largest one, a pass with no branch,
+    // before any of them is used
+    std::uint16_t top = 0;
+    for( std::size_t i = 0 ; i < kVector ; ++i )
+     top = std::max( top , idx[ i ] );
+    ADS_REQUIRE_INPUT( top < q , "an index of the dictionary of ALP-RD" );
+    for( std::size_t i = 0 ; i < kVector ; ++i )
      v[ i ] = valueOf< F >( dict[ idx[ i ] ] | d[ i ] );
-     }
     for( std::size_t j = 0 ; j < c ; ++j ) {
      const std::size_t i = detail::loadLE< std::uint16_t >( p + 2 * j );
-     ADS_PRE( i < kVector );
+     ADS_REQUIRE_INPUT( i < kVector , "an exception of ALP-RD" );
      v[ i ] = valueOf< F >(
        ( U( detail::loadLE< std::uint16_t >( p + 2 * c + 2 * j ) ) << r ) |
        d[ i ] );

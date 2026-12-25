@@ -208,8 +208,8 @@ inline constexpr std::size_t bwtWideFrom = ( std::size_t( 1 ) << 31 ) - 1;
 /// 6 & \quad \textbf{return}\ \mathit{LF}
 /// \end{array}}
 /// \f]
-/// \pre `b.primary` is 0 if `b.last` is empty, in \f$ [ 1 , n ] \f$
-///      otherwise
+/// \throws malformed_input unless `b.primary` is 0 if `b.last` is
+///         empty, in \f$ [ 1 , n ] \f$ otherwise (since 0.2.0)
 [[nodiscard]] inline std::vector< std::size_t > lfMapping( const BWT & b );
 
 /// the text of the transform \f$ b \f$
@@ -227,7 +227,9 @@ inline constexpr std::size_t bwtWideFrom = ( std::size_t( 1 ) << 31 ) - 1;
 /// 6 & \quad \textbf{return}\ s
 /// \end{array}}
 /// \f]
-/// \pre as `lfMapping()`
+/// \throws malformed_input as `lfMapping()`, and if the mapping LF of
+///         `b` has more than one cycle, as no transform of a string has
+///         (since 0.2.0)
 [[nodiscard]] inline std::string inverseBwt( const BWT & b );
 
 /// the places of the symbols of \f$ s \f$ in the list `alphabet`, each moved
@@ -280,7 +282,8 @@ moveToFront( std::string_view s );
 /// 6 & \quad \textbf{return}\ s
 /// \end{array}}
 /// \f]
-/// \pre `alphabet` has distinct symbols, each place below its size
+/// \pre `alphabet` has distinct symbols
+/// \throws malformed_input if a place is not below its size (since 0.2.0)
 [[nodiscard]] inline std::string
 inverseMoveToFront( const std::vector< std::uint8_t > & x ,
 		    std::string_view alphabet );
@@ -330,7 +333,7 @@ runLengthEncode( std::string_view s );
 /// 4 & \quad \textbf{return}\ s
 /// \end{array}}
 /// \f]
-/// \pre each length positive
+/// \throws malformed_input if a length is 0 (since 0.2.0)
 [[nodiscard]] inline std::string
 runLengthDecode( const std::vector< std::pair< std::size_t , char > > & R );
 
@@ -380,7 +383,8 @@ zeroRunEncode( const std::vector< std::uint8_t > & x );
 /// 9 & \quad \textbf{return}\ x
 /// \end{array}}
 /// \f]
-/// \pre each integer at most 256
+/// \throws malformed_input if an integer is above 256, or a run has 64
+///         digits or more (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint8_t >
 zeroRunDecode( const std::vector< std::uint32_t > & y );
 
@@ -428,7 +432,8 @@ bzipCompress( std::string_view s , std::size_t block = 900000 );
 /// 8 & \quad \textbf{return}\ s
 /// \end{array}}
 /// \f]
-/// \pre `code` is a bzip
+/// \throws malformed_input if `code` is not an output of
+///         `bzipCompress()` (since 0.2.0)
 [[nodiscard]] inline std::string
 bzipDecompress( std::span< const std::uint8_t > code );
 

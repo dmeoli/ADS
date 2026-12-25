@@ -27,10 +27,23 @@
  * that they stay correct C++, but they are not evaluated above the level
  * chosen; hence they must have no side effects.
  *
+ * A third class of checks is not a contract: `ADS_REQUIRE_INPUT( c , what )`
+ * tests the bytes or the text that a decoder or a reader takes from outside
+ * the program (a file, a stream, a buffer of another process), which the
+ * caller cannot check without decoding them. It is evaluated at every level,
+ * `NDEBUG` included, and throws `ADS::malformed_input`, a
+ * `contract_violation` (so that the code that caught the preconditions these
+ * checks once were still catches them), on the header fields of a code, its
+ * lengths, its distances and its end; its cost is that of reading the header,
+ * plus at most a comparison per symbol where a symbol of the code indexes a
+ * table or a buffer.
+ *
  * \see J. Berne, T. Doumler, A. Krzemienski et al., Contracts for C++,
  *      P2900R14, ISO/IEC JTC1/SC22/WG21, 2025
  * \see B. Meyer, Applying "design by contract", Computer 25(10), 40-51,
  *      1992, doi:10.1109/2.161279
+ * \see Y. Collet, M. Kucherawy, Zstandard compression and the
+ *      'application/zstd' media type, RFC 8878, 2021
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -83,6 +96,14 @@ class contract_violation : public std::logic_error
  using std::logic_error::logic_error;
  };
 
+/// a malformed input: bytes or text from outside the program that a decoder
+/// or a reader rejects at every level of the contracts, `NDEBUG` included
+class malformed_input : public contract_violation
+{
+ public:
+ using contract_violation::contract_violation;
+ };
+
 namespace detail
 {
 
@@ -93,6 +114,14 @@ namespace detail
  throw( contract_violation( std::string( "ADS: " ) + kind + " ( " + cond +
 			    " ) violated in " + func + ", " + file + ":" +
 			    std::to_string( line ) ) );
+ }
+
+[[noreturn]] inline void malformed( const char * what , const char * func ,
+				    const char * file , int line )
+{
+ throw( malformed_input( std::string( "ADS: malformed input: " ) + what +
+			 " in " + func + ", " + file + ":" +
+			 std::to_string( line ) ) );
  }
 
 }  // end( namespace detail )
@@ -120,6 +149,17 @@ namespace detail
     ::ADS::detail::violated( kind, #cond, __func__, __FILE__, __LINE__ );     \
  } while( false )
 //! [check]
+
+/// a condition `cond` on an input from outside the program, `what` the
+/// part of it that is tested: `malformed_input` if it is false, at every
+/// level
+//! [input]
+#define ADS_REQUIRE_INPUT( cond, what )                                       \
+ do {                                                                         \
+  if( ! ( cond ) ) [[unlikely]]                                               \
+   ::ADS::detail::malformed( what, __func__, __FILE__, __LINE__ );            \
+ } while( false )
+//! [input]
 
 /// a precondition, checked from level 1
 #define ADS_PRE( cond ) ADS_CONTRACT_CHECK( 1, "precondition", cond )

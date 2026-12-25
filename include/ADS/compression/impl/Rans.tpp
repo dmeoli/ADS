@@ -186,7 +186,7 @@ inline std::vector< std::uint8_t >
 ransDecompress( std::span< const std::uint8_t > in )
 {
  using namespace detail;
- ADS_PRE( in.size() >= kRansHead + 8 );
+ ADS_REQUIRE_INPUT( in.size() >= kRansHead + 8 , "the header of rANS" );
  const std::size_t n = std::size_t( loadLE< std::uint64_t >( in.data() ) );
  std::vector< std::uint8_t > out( n );
  if( n == 0 )
@@ -199,18 +199,20 @@ ransDecompress( std::span< const std::uint8_t > in )
  std::uint32_t c = 0;
  for( std::uint32_t s = 0 ; s < 256 ; ++s ) {
   const std::uint32_t g = loadLE< std::uint16_t >( in.data() + 8 + 2 * s );
-  ADS_PRE( c + g <= ( 1u << kRansScale ) );
+  ADS_REQUIRE_INPUT( c + g <= ( 1u << kRansScale ) ,
+		     "the frequencies of rANS" );
   for( std::uint32_t j = 0 ; j < g ; ++j ) {
    T[ c + j ] = g | ( j << 16 );
    Z[ c + j ] = std::uint8_t( s );
    }
   c += g;
   }
- ADS_PRE( c == ( 1u << kRansScale ) );
+ ADS_REQUIRE_INPUT( c == ( 1u << kRansScale ) ,
+		    "the sum of the frequencies of rANS" );
  std::array< std::uint32_t , kRansWays > x;
  for( std::size_t k = 0 ; k < kRansWays ; ++k ) {
   x[ k ] = loadLE< std::uint32_t >( in.data() + 8 + 512 + 4 * k );
-  ADS_PRE( x[ k ] >= kRansLow );
+  ADS_REQUIRE_INPUT( x[ k ] >= kRansLow , "a state of rANS" );
   }
  const std::uint8_t * p = in.data() + kRansHead;
  const std::uint8_t * const end = in.data() + in.size() - 8;
@@ -232,7 +234,7 @@ ransDecompress( std::span< const std::uint8_t > in )
    out[ i + k ] = step( x[ k ] );
  for( ; ( i < n ) && ( p <= end ) ; ++i )
   out[ i ] = step( x[ i % kRansWays ] );
- ADS_PRE( ( i == n ) && ( p <= end ) );
+ ADS_REQUIRE_INPUT( ( i == n ) && ( p <= end ) , "the words of rANS" );
  return( out );
  }
 

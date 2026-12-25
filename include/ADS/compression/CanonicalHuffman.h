@@ -254,11 +254,13 @@ class CanonicalHuffman
  /// 4 & \quad \textbf{return}\ \mathit{symb}[ l ][ v - \mathit{fc}[ l ] ]
  /// \end{array}}
  /// \f]
- /// \pre the next bits of \f$ r \f$ are a code
+ /// \throws malformed_input on bits that are no code, when the lengths
+ ///         are those of an incomplete code (since 0.2.0)
  [[nodiscard]] C decode( PackedBitReader & r ) const;
 
  /// the first \f$ n \f$ symbols encoded in `bits`, each by `decode()` above
- /// \pre `bits` begins with \f$ n \f$ codes
+ /// \throws malformed_input if `bits` does not begin with \f$ n \f$
+ ///         codes (since 0.2.0)
  [[nodiscard]] std::vector< C >
  decode( const std::vector< std::uint8_t > & bits , std::size_t n ) const;
 

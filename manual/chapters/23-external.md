@@ -1143,7 +1143,12 @@ version 1 written by that release. It lists its members once, in a
 member template `persist( a )`, which writes them when `a` is the writer
 and reads them when `a` is the reader. On a reading, `a.require( c , what
 )` rejects a file whose members break an invariant of the structure (e.g.,
-the number of the words of a `BitVector` against its number of bits). These
+the number of the words of a `BitVector` against its number of bits). The
+invariants are those that the reads of the structure need, so that a file
+that passes them is not read out of its arrays: since 0.2.0, the integers of
+a `LAVector` require a width of at most 56 bits, its mask and the word past
+the last integer, which a load of 8 bytes from its first byte reaches, and a
+`TritArray` its last byte, the table of its digits covering every byte. These
 checks look at sizes and at single numbers, and their time grows with the
 number of the arrays (not with their length). The format itself has a
 version, 2 since 0.2.0, which `a.format()` of the reader gives to

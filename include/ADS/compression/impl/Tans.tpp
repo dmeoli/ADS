@@ -158,7 +158,7 @@ tansDecompress( std::span< const std::uint8_t > in )
 {
  using namespace detail;
  constexpr std::uint32_t L = kTansStates;
- ADS_PRE( in.size() >= kTansHead + 8 );
+ ADS_REQUIRE_INPUT( in.size() >= kTansHead + 8 , "the header of tANS" );
  const std::size_t n = std::size_t( loadLE< std::uint64_t >( in.data() ) );
  std::vector< std::uint8_t > out( n );
  if( n == 0 )
@@ -169,16 +169,21 @@ tansDecompress( std::span< const std::uint8_t > in )
   f[ s ] = loadLE< std::uint16_t >( in.data() + 8 + 2 * s );
   sum += f[ s ];
   }
- ADS_PRE( sum == L );
+ ADS_REQUIRE_INPUT( sum == L , "the sum of the frequencies of tANS" );
  std::array< std::size_t , kTansStreams > total;
  std::size_t bytes = 0;
  for( std::size_t g = 0 ; g < kTansStreams ; ++g ) {
+  // each length below the bits of the input first, so that the bytes
+  // of the streams, rounded up, cannot wrap
   total[ g ] =
     std::size_t( loadLE< std::uint64_t >( in.data() + 8 + 512 + 8 * g ) );
+  ADS_REQUIRE_INPUT( ( total[ g ] >= kTansWays * kTansLog ) &&
+		       ( total[ g ] / 8 <= in.size() ) ,
+		     "the length of a stream of tANS" );
   bytes += ( total[ g ] + 7 ) / 8;
-  ADS_PRE( total[ g ] >= kTansWays * kTansLog );
   }
- ADS_PRE( kTansHead + bytes + 8 <= in.size() );
+ ADS_REQUIRE_INPUT( kTansHead + bytes + 8 <= in.size() ,
+		    "the streams of tANS" );
  // the table of the states: the symbol, the bits to read and the base of
  // the next state, in 8 , 8 and 16 bits
  const auto sym = tansSpread( f );
@@ -193,7 +198,10 @@ tansDecompress( std::span< const std::uint8_t > in )
  // each stream read backward from its last bit: a word holds the 57 bits
  // or more below the place, refilled every 4 symbols (the bytes before the
  // stream pad the loads near its start); the two halves decoded together,
- // a round of 4 symbols of each in turn, so that their chains overlap
+ // a round of 4 symbols of each in turn, so that their chains overlap,
+ // while the places of both are not below the start of their streams: a
+ // malformed stream stops there, past which a round reads at most 44 bits,
+ // within the header
  struct Reader
  {
   const std::uint8_t * s0;
@@ -237,22 +245,36 @@ tansDecompress( std::span< const std::uint8_t > in )
  const std::size_t len[ 2 ] = { h , n - h };
  const std::size_t common = std::min( len[ 0 ] ,
 				      len[ 1 ] ) & ~std::size_t( 3 );
+ // the places tested once for a run of rounds: a round reads at most
+ // kTansWays kTansLog bits of each stream, so that from places p_0 and p_1
+ // the next min( p_0 , p_1 ) / ( kTansWays kTansLog ) + 1 rounds all start
+ // at places not below 0
  std::size_t i = 0;
- for( ; i < common ; i += kTansWays ) {
-  for( std::size_t g = 0 ; g < kTansStreams ; ++g ) {
-   std::uint8_t * o = out.data() + ( g == 0 ? 0 : h ) + i;
-   for( std::size_t k = 0 ; k < kTansWays ; ++k )
-    o[ k ] = step( R[ g ] , x[ g ][ k ] );
-   R[ g ].refill();
+ while( i < common ) {
+  const std::ptrdiff_t p = std::min( R[ 0 ].place() , R[ 1 ].place() );
+  if( p < 0 )
+   break;
+  const std::size_t e = std::min(
+    common , i + kTansWays * ( std::size_t( p ) / ( kTansWays * kTansLog ) +
+			       1 ) );
+  for( ; i < e ; i += kTansWays ) {
+   for( std::size_t g = 0 ; g < kTansStreams ; ++g ) {
+    std::uint8_t * o = out.data() + ( g == 0 ? 0 : h ) + i;
+    for( std::size_t k = 0 ; k < kTansWays ; ++k )
+     o[ k ] = step( R[ g ] , x[ g ][ k ] );
+    R[ g ].refill();
+    }
    }
   }
+ ADS_REQUIRE_INPUT( i == common , "the bits of tANS" );
  for( std::size_t g = 0 ; g < kTansStreams ; ++g )  // the rest of each
-  for( std::size_t j = i ; j < len[ g ] ; ++j ) {
+  for( std::size_t j = i ; ( j < len[ g ] ) && ( R[ g ].place() >= 0 ) ;
+       ++j ) {
    out[ ( g == 0 ? 0 : h ) + j ] = step( R[ g ] , x[ g ][ j % kTansWays ] );
    R[ g ].refill();
    }
  for( std::size_t g = 0 ; g < kTansStreams ; ++g )
-  ADS_PRE( R[ g ].place() == 0 );
+  ADS_REQUIRE_INPUT( R[ g ].place() == 0 , "the bits of tANS" );
  return( out );
  }
 

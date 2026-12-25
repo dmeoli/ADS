@@ -63,8 +63,9 @@ inline std::string lz77Decode( const std::vector< LZ77Phrase > & P )
 {
  std::string s;
  for( const auto & f : P ) {
-  ADS_PRE( ( f.distance <= s.size() ) &&
-	   ( ( f.distance > 0 ) == ( f.length > 0 ) ) );
+  ADS_REQUIRE_INPUT( ( f.distance <= s.size() ) &&
+		       ( ( f.distance > 0 ) == ( f.length > 0 ) ) ,
+		     "a phrase of LZ77" );
   const std::size_t start = s.size() - f.distance;
   for( std::size_t i = 0 ; i < f.length ; ++i )  // the overlap included
    s += s[ start + i ];
@@ -155,7 +156,7 @@ inline std::string lzssDecode( const std::vector< LZSSPhrase > & P )
    s += f.literal;
    continue;
    }
-  ADS_PRE( f.distance <= s.size() );
+  ADS_REQUIRE_INPUT( f.distance <= s.size() , "a phrase of LZSS" );
   const std::size_t start = s.size() - f.distance;
   for( std::size_t i = 0 ; i < f.length ; ++i )
    s += s[ start + i ];
@@ -205,7 +206,7 @@ inline std::string lz78Decode( const std::vector< LZ78Phrase > & P ,
  std::vector< std::string > D( 1 );
  std::string s;
  for( const auto & f : P ) {
-  ADS_PRE( f.id < D.size() );
+  ADS_REQUIRE_INPUT( f.id < D.size() , "a phrase of LZ78" );
   D.push_back( D[ f.id ] + f.next );
   s += D.back();
   if( D.size() - 1 == maxPhrases )
@@ -246,11 +247,11 @@ inline std::string lzwDecode( const std::vector< std::uint32_t > & I )
  std::vector< std::string > D( 256 );
  for( std::size_t c = 0 ; c < 256 ; ++c )
   D[ c ] = std::string( 1 , static_cast< char >( c ) );
- ADS_PRE( I[ 0 ] < 256 );
+ ADS_REQUIRE_INPUT( I[ 0 ] < 256 , "the first code of LZW" );
  std::string f = D[ I[ 0 ] ];
  s = f;
  for( std::size_t k = 1 ; k < I.size() ; ++k ) {
-  ADS_PRE( I[ k ] <= D.size() );
+  ADS_REQUIRE_INPUT( I[ k ] <= D.size() , "a code of LZW" );
   const std::string g =
     I[ k ] < D.size() ? D[ I[ k ] ] : f + f[ 0 ];  // the late phrase
   s += g;
