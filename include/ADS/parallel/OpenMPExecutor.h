@@ -27,7 +27,10 @@
  * nested regions). `run( p , f )` is a region
  * `omp parallel` of \f$ p \f$ threads, the thread \f$ i \f$ of the team
  * making the call \f$ f( i ) \f$ of a long-lived worker (the caller is the
- * thread 0, so that `isRunCaller()` holds in \f$ f( 0 ) \f$), and its lock is
+ * thread 0, so that `isRunCaller()` holds in \f$ f( 0 ) \f$, and not in a
+ * task of another call that the thread 0 runs at a point of scheduling, which
+ * takes the mark of the frame that made it [see `detail::TaskMark`]; since
+ * 0.2.0), and its lock is
  * the lock of OpenMP (`omp_lock_t`, `OpenMPLock`); a runtime that gives the
  * region fewer threads (a run nested in a region, or a limit of the
  * threads) makes no call and throws, since the workers could not all run at
@@ -186,10 +189,13 @@ class OpenMPExecutor
   detail::FirstError error;
 #if _OPENMP >= 201511
   if( omp_in_parallel() ) {
-   #pragma omp taskloop grainsize( 1 ) shared( error, f )
+   // a task run at a point of scheduling of a call of a run
+   const detail::TaskMark mark;
+   #pragma omp taskloop grainsize( 1 ) shared( error, f, mark )
    for( std::size_t i = 0 ; i < n ; ++i ) {
     if( error.failed() )
      continue;
+    const detail::TaskFrame frame( mark );
     try {
      f( i );
      }

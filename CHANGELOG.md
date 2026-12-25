@@ -3050,6 +3050,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   integers keep the look-back. Section 25.6 of the manual says so, the test
   `engineered_parallel.parallel-scan-doubles` checks 100 scans against
   `Sequential` bit for bit
+- the locks of `ThreadPool`, which could wait for each other forever: a
+  thread in a call of a pool A that opened a run of A while another thread
+  waited in a run of A for the slot of the caller, and calls of A nested
+  below a call of another pool B (A, then B, then A), which waited for the
+  slot of A held by the same thread and let a nested run of A pass its
+  precondition. Each thread keeps a stack of the pools whose calls it is in,
+  so that a call of A finds its slot anywhere below and a run nested there
+  is refused; `bulk()` and `invoke()` wait for the slot of the caller only
+  on a thread in no call of any pool, and on a thread in a call of another
+  pool take it if free and otherwise make their calls on the caller, so
+  that two threads crossing two pools no longer wait for each other, and
+  `run()` on such a thread takes the mutex of the runs and the slot if free
+  and otherwise throws `contract_violation`, at every level of the
+  contracts, so that two runs of two pools, each in a call of the other,
+  no longer wait for each other (a run on another pool, allowed before
+  while it waited, is thus refused when that pool has a run open). Section
+  25.3 of the manual states the two
+  rules of the locks, the test `engineered_runtime.pool-lock-order` checks
+  the four cases under a watchdog. The mark of the caller of a run belongs
+  to the frame of the call: a task that a thread of `ThreadPool` steals
+  while it waits inside a call, the caller of a run included, runs with
+  `isRunCaller()` false, and the mark is back when it returns, while the
+  stack of the pools and the mark of a runtime that does not nest
+  (`detail::InsideCall`) are kept, since the thread still holds what they
+  describe; before, such a task saw `isRunCaller()` true. The same on
+  `OpenMPExecutor`, whose tasks of `bulk()` inside a region (a call of a
+  run) ran at a point of scheduling of the caller, e.g., the barrier that
+  ends the run, with `isRunCaller()` true, and on `TBBExecutor`, whose
+  threads take any task of the arena while they wait for a job (a caller
+  of a run in a `bulk()` took the calls of a job of another thread with
+  `isRunCaller()` true): each task of
+  `bulk()` and `invoke()` takes the mark of the frame that made it on its
+  thread, and false on any other (`detail::TaskMark`). Sections 25.3 and
+  25.5 of the manual say so, the test
+  `engineered_runtime.stolen-task-frame` checks it, with a `bulk()` of the
+  pool, a `bulk()` of a pool whose slot is taken and a refused `run()`
+  nested in a stolen task, and `stolen-task-frame-executors` on every
+  executor
+- the witness of the calls of `run()`, whose arrival was made only at the
+  level 3 of the contracts: in a program whose units have different levels,
+  a caller compiled at the level 3 whose workers ran the code that the
+  linker kept from a unit at the level 0 saw no arrival, failed the run
+  after `ADS_RUN_WITNESS_MS` and dropped its own call while the others had
+  run. Each call now adds one to the counter at every level and makes its
+  body unless the run has failed, while the wait and the failure, a bit of
+  the same counter set only from a count below p, stay at the level 3, and
+  `check()` throws at every level. Section 25.5 of the manual
+  says so, the test `contract-units` (two units at the levels 3 and 0, `make
+  test-contracts`) checks it
 - `ThreadPool::run( p , f )` with p > 1 called inside a call of the same
   pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
   returned), which could wait forever for the workers held by the enclosing

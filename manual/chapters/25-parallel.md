@@ -250,7 +250,42 @@ threads starts $p - 1$ of them, the *workers*. In addition, the thread that
 calls one of its operations is the $p$-th, which works as the others do until
 its call returns. Threads outside the pool take the place of the $p$-th one at
 a time (the others wait on a mutex), while a thread of the pool keeps its
-place, which it finds in a variable of the thread. Each of the $p$ places, a
+place, which it finds in a variable of the thread: a stack of the pools whose
+calls the thread is in, each with its place there, on which a worker has its
+pool at the bottom and a call of a pool not on the stack pushes it until it
+returns (since 0.2.0). A thread inside a call of a pool $A$ that calls a pool
+$B$, whose call calls $A$ again, thus finds $A$ below $B$ and keeps its place
+in $A$, instead of waiting for the place of the $p$-th that it holds itself.
+The locks of the pool obey two rules (since 0.2.0), by which a thread that holds
+a place of a pool never waits for a mutex of a pool, and hence no two threads
+wait for each other on them: (i) `bulk()` and `invoke()` wait for the place of
+the $p$-th only on a thread whose stack is empty, i.e., that holds no place of
+any pool, while on a thread inside a call of another pool they take it if it is
+free and otherwise make their calls on the caller, one after the other (two
+threads, each in a call of one of two pools that calls the other, would
+otherwise wait for each other forever); (ii) `run()` takes the mutex of the runs
+before the place of the $p$-th, never while it holds the place of its own pool,
+since a run nested in a call of the pool is refused
+([§25.5](25-parallel.md#sec-25-5)), and waits for the two only on a thread whose
+stack is empty; on a thread inside a call of another pool it takes them if they
+are free, and otherwise violates its precondition and throws
+`contract_violation`, at every level of the contracts, rather than make its
+calls one after the other on the caller, since the calls of a run may wait for
+each other (two runs of two pools, each in a call of the other, would otherwise
+wait for each other forever). The entry of a call is thus one ordered protocol:
+`run()` takes the mutex of the runs and then the place of the $p$-th, `bulk()`
+and `invoke()` the place alone, and each releases them on return. The mutex of
+the runs is held only by the caller of a run, from its entry to its return, and
+the place of the $p$-th by a caller from outside the pool for the time of its
+call. A thread that waits for the place holds at most the mutex of the runs of
+the same pool, since its stack is empty, and a thread that holds the place
+waits for no mutex at all, since its stack is not; a chain of waits has
+therefore at most two links (a caller of `run()` waiting for the mutex of the
+runs, held by another caller that waits for the place, held by a call that waits
+for nothing) and no cycle, and each holder releases what it holds as soon as its
+calls return. The mutex promises no fairness: a caller of `run()` that holds the
+mutex of the runs may wait while later calls of `bulk()` take the place before
+it. Each of the $p$ places, a
 *slot*, is a deque of work stealing of [Chase and Lev
 2005](Z-bibliography.md#ref-chase2005) (`WorkStealingDeque`, cf.
 [§24.5](24-concurrent.md#sec-24-5)) together with the state of a generator of
@@ -421,7 +456,13 @@ deque in turn. It is not the leapfrogging of [Wagner and Calder
 only from the thief of $g$. If
 the take finds a task other than $g$, the task belongs to an enclosing call
 (cf. [Lemma 25.3](25-parallel.md#lem-25-3)), and it is pushed back for that
-call.
+call. A stolen task runs in a frame of its own (since 0.2.0): the mark of
+the caller of a run, which `isRunCaller()` reads
+([§25.5](25-parallel.md#sec-25-5)), is cleared for it and put back when it
+returns, since the task is not a call of that run; the stack of the pools of the thread is kept, since the thread
+still holds their slots, so that a `bulk()` nested in the task follows the
+rules of the locks above, and so is the mark of a runtime that does not nest
+([§25.4](25-parallel.md#sec-25-4)), since the thread is still held by it.
 
 <span id="alg-25-3"></span>**Algorithm 25.3.** The `invoke()` of
 `ThreadPool` ([Wagner and Calder 1993](Z-bibliography.md#ref-wagner1993)).
@@ -730,11 +771,14 @@ may wait for each other forever. Since 0.2.0 the pool checks this case
 instead of letting it hang: `run( p , f )` with $p > 1$ called inside a call
 of the same pool, i.e., on one of its workers, or on a thread in a call of
 its `bulk()`, `invoke()` or `run()` that has not returned, violates the
-precondition `! runNestedInACallOfThisPool()` and throws
+precondition `! runNestedInACallOfThisPool()` (the pool on the stack of the
+thread, also below a call of another pool) and throws
 `contract_violation` [see `Contract.h`] before it takes the mutex of the
 runs, at every level of the contracts, `NDEBUG` included (a test of a
 variable of the thread, against a wait that never ends), while a run of one
-call, which is made inline, and a run on another pool stay allowed;
+call, which is made inline, and a run on another pool stay allowed (the
+latter refused, by the rule (ii) of [§25.3](25-parallel.md#sec-25-3), when
+that pool has a run open or its place of the $p$-th taken);
 `FastFlowExecutor` refuses in the same way a run nested in a call of one of
 its runs. Such jobs need an executor each: a `ThreadPool` each, with a fixed
 share of the threads, or one `TBBExecutor`, whose runs take threads of their
@@ -751,7 +795,19 @@ run, no call makes its body from then on, the calls not yet claimed are
 dropped, and `run()` throws `contract_violation` once the calls begun have
 returned. A run whose calls would meet at a barrier on fewer threads than
 calls thus ends with a diagnosis instead of a wait without end. Below the
-level 3 the witness costs nothing, since its arrival is a constant.
+level 3 a call still adds one to the counter, and makes its body unless the
+run has failed, but does not wait: the arrival is the same at every level,
+and only the wait and the failure belong to the level 3, so that the calls of
+one run compiled at different levels (the caller in a unit at the level 3,
+the workers in the code that the linker kept from a unit at the level 0) see
+the same count; the failure is a bit of the counter, set only from a count
+below $p$. The cost is one atomic increment per call. The witness
+of a `ThreadPool` never fails while its workers are idle: when a run opens the
+pool holds no task, since every job of the pool is nested in a call of
+`bulk()`, `invoke()` or `run()` from outside it, which holds the place of the
+$p$-th or the mutex of the runs, both held by the run; and no call makes its
+body, hence no nested job, before all the $p$ calls have arrived, so that an
+idle worker finds no task but the calls of the run until all are claimed.
 
 On the other executors the same property rests on the runtime. Thus, the team
 of a region of OpenMP has its $p$ threads from the start; a runtime that gives
@@ -852,7 +908,20 @@ OpenMP is the thread that opens it). It makes none of the calls on
 `FastFlowExecutor` with $p > 1$, where it only waits. Since the calls run on
 distinct threads, the caller holds
 at most one of them; the mark is a variable of the thread, set for the time
-of the run, which a call reads by one load.
+of the run, which a call reads by one load. It describes the frame, not the
+thread (since 0.2.0): a task that the caller runs while it waits, in the
+run or in a call nested in $f( 0 )$, is not a call of the run, so that a
+worker that pins its thread in a task of a job of another call must not see
+itself as the caller. `ThreadPool` clears the mark for a task that it steals
+and puts it back after it ([§25.3](25-parallel.md#sec-25-3)); on
+`OpenMPExecutor`, whose threads run the tasks of the team at a point of
+scheduling (e.g., the barrier that ends the region of a run), and on
+`TBBExecutor`, whose threads take any task of the arena while they wait for
+a job, each task of `bulk()` and `invoke()` takes the mark of the frame that
+made it if it runs on its thread, and false on any other (`detail::TaskMark`
+and `detail::TaskFrame`). `FastFlowExecutor`
+makes no call on the caller, and the executors of
+[§25.4](25-parallel.md#sec-25-4) have no `run()`.
 
 ## 25.6 Loops, reductions and prefix sums {#sec-25-6}
 

@@ -18,6 +18,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <limits>
 #include <thread>
 
 namespace ADS
@@ -65,16 +66,22 @@ inline void spinPause( unsigned & k ) noexcept
   std::this_thread::yield();
  }
 
-/// the witness that the \f$ p \f$ calls of a `run()` begin together,
-/// checked at the level 3 of the contracts only (below it, `arrive()` is
-/// true and does nothing): each call arrives before its body and waits
-/// until all \f$ p \f$ have arrived, or until `ADS_RUN_WITNESS_MS`
-/// milliseconds have passed since its arrival; the first call whose wait
-/// ends so fails the run, and then no call makes its body, those that
-/// arrive later included, so that a run whose calls cannot all begin
-/// (e.g., \f$ p - 1 \f$ workers of a pool not idle) returns and its
-/// executor throws `contract_violation` by `check()`, instead of waiting
-/// forever for the calls that never begin
+/// the witness that the \f$ p \f$ calls of a `run()` begin together: each
+/// call arrives before its body, at every level of the contracts, by one
+/// increment of a counter, and makes its body unless the run has failed;
+/// at the level 3 it then waits until all \f$ p \f$ have arrived, or until
+/// `ADS_RUN_WITNESS_MS` milliseconds have passed since its arrival, when it
+/// fails the run if the calls arrived are still fewer than \f$ p \f$. The
+/// failure is a bit of the same counter, set by a compare-and-swap from a
+/// count below \f$ p \f$, so that every call sees either all the arrivals
+/// or the failure, whatever the level of the unit that made it: where the
+/// units of a program have different levels, the calls of a run may come
+/// from two of them (the caller from one, the workers from the code of
+/// another, which the linker kept). After a failure no call
+/// makes its body, those that arrive later included, so that a run whose
+/// calls cannot all begin (e.g., \f$ p - 1 \f$ workers of a pool not idle)
+/// returns and its executor throws `contract_violation` by `check()`,
+/// instead of waiting forever for the calls that never begin
 class RunWitness
 {
  public:
@@ -83,34 +90,21 @@ class RunWitness
 
  /// the arrival of a call, before its body; whether the body may run
  [[nodiscard]] bool arrive( void ) noexcept {
+  if( f_in.fetch_add( 1 , std::memory_order_acq_rel ) & kFail )
+   return( false );
   if constexpr( ADS_CONTRACTS < 3 )
    return( true );
-  else {
-   using clock = std::chrono::steady_clock;
-   if( f_in.fetch_add( 1 , std::memory_order_acq_rel ) + 1 == f_p )
-    decide( kGo );
-   const auto end =
-     clock::now() + std::chrono::milliseconds( ADS_RUN_WITNESS_MS );
-   unsigned k = 0;
-   int s;
-   while( ( s = f_state.load( std::memory_order_acquire ) ) == kWait ) {
-    if( clock::now() >= end ) {
-     decide( kFail );
-     s = f_state.load( std::memory_order_acquire );
-     break;
-     }
-    detail::spinPause( k );
-    }
-   return( s == kGo );
-   }
+  else
+   return( wait() );
   }
 
  /// true if the calls did not all begin within the wait
  [[nodiscard]] bool failed( void ) const noexcept {
-  return( f_state.load( std::memory_order_acquire ) == kFail );
+  return( ( f_in.load( std::memory_order_acquire ) & kFail ) != 0 );
   }
 
- /// `contract_violation` if the calls did not all begin
+ /// `contract_violation` if the calls did not all begin, at every level,
+ /// since a failure leaves calls without their body
  void check( void ) const {
   if( failed() )
    detail::violated( "audit" , "the p calls of run() begin together" , "run" ,
@@ -118,19 +112,36 @@ class RunWitness
   }
 
  private:
- static constexpr int kWait = 0;  ///< not all arrived yet
- static constexpr int kGo = 1;    ///< all arrived: the bodies run
- static constexpr int kFail = 2;  ///< a wait ended first: no body runs
+ /// the bit of the failure, above any count of calls
+ static constexpr std::size_t kFail =
+   std::size_t( 1 ) << ( std::numeric_limits< std::size_t >::digits - 1 );
 
- /// the state s, if none was decided yet
- void decide( int s ) noexcept {
-  int w = kWait;
-  f_state.compare_exchange_strong( w , s , std::memory_order_acq_rel );
+ /// the wait of the level 3 for the other arrivals; whether the body may run
+ bool wait( void ) noexcept {
+  using clock = std::chrono::steady_clock;
+  const auto end =
+    clock::now() + std::chrono::milliseconds( ADS_RUN_WITNESS_MS );
+  unsigned k = 0;
+  std::size_t c = f_in.load( std::memory_order_acquire );
+  for( ; ; ) {
+   if( c & kFail )
+    return( false );
+   if( c >= f_p )
+    return( true );
+   if( clock::now() >= end ) {  // c below p: the failure, unless it moved
+    if( f_in.compare_exchange_weak( c , c | kFail ,
+				    std::memory_order_acq_rel ,
+				    std::memory_order_acquire ) )
+     return( false );
+    continue;
+    }
+   detail::spinPause( k );
+   c = f_in.load( std::memory_order_acquire );
+   }
   }
 
  std::size_t f_p;                       ///< the calls
- std::atomic< std::size_t > f_in{ 0 };  ///< the calls arrived
- std::atomic< int > f_state{ kWait };   ///< kWait, kGo or kFail
+ std::atomic< std::size_t > f_in{ 0 };  ///< the calls arrived, and kFail
  };
 
 /// threads of an executor kept for the calls of its `run()`, for the

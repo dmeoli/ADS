@@ -222,6 +222,21 @@ test-exhaustive: | $(BUILD)
 	  $(BUILD)/exhaustive$(ADSEXE) $$t || exit 1; \
 	done
 
+# the levels of the contracts mixed in a program, not in tests.txt [see
+# test/contract_units.cpp]: one program from two units of
+# test/contract_unit.cpp, B at the level 0 linked before A at the level 3,
+# whose witness of the runs waits 2 s
+test-contracts: | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(ADSINC) -DADS_CONTRACT_UNIT=A -DADS_CONTRACTS=3 \
+	 -DADS_RUN_WITNESS_MS=2000 -c -o $(BUILD)/contract_unit_a.o \
+	 test/contract_unit.cpp
+	$(CXX) $(CXXFLAGS) $(ADSINC) -DADS_CONTRACT_UNIT=B -DADS_CONTRACTS=0 \
+	 -c -o $(BUILD)/contract_unit_b.o test/contract_unit.cpp
+	$(CXX) $(CXXFLAGS) $(ADSINC) -o $(BUILD)/contract_units$(ADSEXE) \
+	 test/contract_units.cpp $(BUILD)/contract_unit_b.o \
+	 $(BUILD)/contract_unit_a.o $(LIBS)
+	$(BUILD)/contract_units$(ADSEXE)
+
 # the sort and the runtime over the processes of MPI, and the examples of
 # MPI of appendix C of the manual [see test/interop_examples_mpi.cpp], not in
 # tests.txt: make test-mpi [MPICXX=mpicxx] [MPIRUN=mpirun], on 1 to 4
@@ -320,7 +335,8 @@ test-modification-attach: | $(BUILD)
 	@echo "PASSED modification-attach"
 
 test: $(addprefix test-,$(PROGRAMS)) $(MODBIN) test-fastflow-order \
-      test-modification-attach test-abi $(if $(HASPY),test-sets)
+      test-modification-attach test-abi test-contracts \
+      $(if $(HASPY),test-sets)
 	@failed=$$(cat $(addprefix $(BUILD)/,$(addsuffix .failed,$(PROGRAMS))) \
 	| awk '{s += $$1} END {print s + 0}'); \
 	$(foreach m,$(MODBIN),$(m) || failed=$$((failed + 1));) \
@@ -911,7 +927,7 @@ install:
 clean::
 	rm -rf $(BUILD)
 
-.PHONY: all test test-mpi test-boost-mpi test-abi bench install clean \
-        backends sets test-sets test-exhaustive
+.PHONY: all test test-mpi test-boost-mpi test-abi test-contracts bench \
+        install clean backends sets test-sets test-exhaustive
 
 ############################### End of makefile ###############################
