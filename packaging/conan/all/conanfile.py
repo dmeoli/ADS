@@ -46,4 +46,6 @@ class AdsConan(ConanFile):
         self.cpp_info.libdirs = []
         self.cpp_info.set_property("cmake_file_name", "ADS")
         self.cpp_info.set_property("cmake_target_name", "ADS::ADS")
+        # the package has no backend: ADS::core is the same target
+        self.cpp_info.set_property("cmake_target_aliases", ["ADS::core"])
         self.cpp_info.set_property("pkg_config_name", "ads")

@@ -2,7 +2,8 @@
 #                                BUILD.bazel                                  #
 #                                                                             #
 # The library of headers, @ads//:ads, with include/ on the path of the        #
-# includes and the threads of the concurrent structures. The copts in C++20   #
+# includes and the threads of the concurrent structures, and @ads//:core      #
+# (since 0.2.0), as ADS::core of CMake. The copts in C++20                    #
 # hold for the library alone, as Bazel does not pass them on: a target using  #
 # it compiles in C++20 by its own copts or by --cxxopt=-std=c++20 (or         #
 # /std:c++20 with MSVC) [see packaging/test/BUILD.bazel].                     #
@@ -28,6 +29,15 @@ cc_library(
     }),
     textual_hdrs = glob(["include/ADS/**/*.tpp"]),
     visibility = ["//visibility:public"],
+)
+
+# @ads//:core, the same headers with ADS_CORE_ONLY, by which a header that
+# needs a backend stops with the name of the target to link
+cc_library(
+    name = "core",
+    defines = ["ADS_CORE_ONLY"],
+    visibility = ["//visibility:public"],
+    deps = [":ads"],
 )
 
 ###############################################################################
