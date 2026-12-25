@@ -256,17 +256,23 @@ pool at the bottom and a call of a pool not on the stack pushes it until it
 returns (since 0.2.0). A thread inside a call of a pool $A$ that calls a pool
 $B$, whose call calls $A$ again, thus finds $A$ below $B$ and keeps its place
 in $A$, instead of waiting for the place of the $p$-th that it holds itself.
-The locks of the pool obey two rules (since 0.2.0), which keep any two threads
-from waiting for each other on them, except two runs each nested in a call of
-the pool of the other: (i) `bulk()` and `invoke()` wait for the place of the
-$p$-th only on a thread whose stack is empty, i.e., that holds no place of any
-pool, while on a thread inside a call of another pool they take it if it is
+The locks of the pool obey two rules (since 0.2.0), by which a thread that holds
+a place of a pool never waits for a mutex of a pool, and hence no two threads
+wait for each other on them: (i) `bulk()` and `invoke()` wait for the place of
+the $p$-th only on a thread whose stack is empty, i.e., that holds no place of
+any pool, while on a thread inside a call of another pool they take it if it is
 free and otherwise make their calls on the caller, one after the other (two
 threads, each in a call of one of two pools that calls the other, would
-otherwise wait for each other forever); (ii) `run()` takes the mutex of the
-runs before the place of the $p$-th, never while it holds the place of its
-own pool, since a run nested in a call of the pool is refused
-([§25.5](25-parallel.md#sec-25-5)). Each of the $p$ places, a
+otherwise wait for each other forever); (ii) `run()` takes the mutex of the runs
+before the place of the $p$-th, never while it holds the place of its own pool,
+since a run nested in a call of the pool is refused
+([§25.5](25-parallel.md#sec-25-5)), and waits for the two only on a thread whose
+stack is empty; on a thread inside a call of another pool it takes them if they
+are free, and otherwise violates its precondition and throws
+`contract_violation`, at every level of the contracts, rather than make its
+calls one after the other on the caller, since the calls of a run may wait for
+each other (two runs of two pools, each in a call of the other, would otherwise
+wait for each other forever). Each of the $p$ places, a
 *slot*, is a deque of work stealing of [Chase and Lev
 2005](Z-bibliography.md#ref-chase2005) (`WorkStealingDeque`, cf.
 [§24.5](24-concurrent.md#sec-24-5)) together with the state of a generator of
@@ -742,7 +748,9 @@ thread, also below a call of another pool) and throws
 `contract_violation` [see `Contract.h`] before it takes the mutex of the
 runs, at every level of the contracts, `NDEBUG` included (a test of a
 variable of the thread, against a wait that never ends), while a run of one
-call, which is made inline, and a run on another pool stay allowed;
+call, which is made inline, and a run on another pool stay allowed (the
+latter refused, by the rule (ii) of [§25.3](25-parallel.md#sec-25-3), when
+that pool has a run open or its place of the $p$-th taken);
 `FastFlowExecutor` refuses in the same way a run nested in a call of one of
 its runs. Such jobs need an executor each: a `ThreadPool` each, with a fixed
 share of the threads, or one `TBBExecutor`, whose runs take threads of their

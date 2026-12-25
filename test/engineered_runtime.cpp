@@ -282,8 +282,10 @@ ADS_TEST( "worker-run" )
 // forever for the workers that the enclosing call holds, refused by its
 // precondition at every level of the contracts, 0 included: in a call of
 // bulk() on any thread, in a worker of a run, in invoke(); a nested run of
-// one call, and a run of another pool, allowed; the pool still runs
-// afterwards; under a watchdog, since the run refused would hang
+// one call, and a run of another pool, allowed, the latter refused when a
+// run of that pool is open (calls of bulk() that open runs at once); the
+// pool still runs afterwards; under a watchdog, since the run refused would
+// hang
 ADS_TEST( "worker-run-nested" )
 {
  within( 60 , [] {
@@ -308,10 +310,21 @@ ADS_TEST( "worker-run-nested" )
   CHECK( ( refused.load() == 10 ) && ( allowed.load() == 10 ) );
   pool.invoke( nested , nested );
   CHECK( ( refused.load() == 12 ) && ( allowed.load() == 12 ) );
-  pool.bulk( 4 , [ & ]( std::size_t ) {
+  pool.invoke( [ & ] {
    other.run( 2 , [ & ]( std::size_t ) { other_ran.fetch_add( 1 ); } );
+   } , [] { } );
+  CHECK( other_ran.load() == 2 );
+  std::atomic< int > other_refused{ 0 };
+  pool.bulk( 4 , [ & ]( std::size_t ) {
+   try {
+    other.run( 2 , [ & ]( std::size_t ) { other_ran.fetch_add( 1 ); } );
+    }
+   catch( const contract_violation & ) {
+    other_refused.fetch_add( 1 );
+    }
    } );
-  CHECK( other_ran.load() == 8 );
+  CHECK( ( other_ran.load() >= 4 ) &&
+	 ( other_ran.load() + 2 * other_refused.load() == 10 ) );
   std::atomic< int > calls{ 0 };
   pool.run( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
   CHECK( calls.load() == 4 );
@@ -325,7 +338,9 @@ ADS_TEST( "worker-run-nested" )
 // of the outer one, a bulk() made and a run refused while another thread
 // waits in A.run(); (iii) two threads, one in A then in B, the other in B
 // then in A, each holding the slot of the caller of its first pool, whose
-// inner calls are made on the caller; the pools still run afterwards
+// inner calls are made on the caller; (iv) two threads, each in a call of
+// a run of A or of B, that open a run of the other pool, both refused; the
+// pools still run afterwards
 ADS_TEST( "pool-lock-order" )
 {
  within( 60 , [] {
@@ -390,6 +405,25 @@ ADS_TEST( "pool-lock-order" )
   cross( a , b );
   z.join();
   CHECK( calls.load() == 20 );
+  std::latch runs( 2 ) , tried( 2 );
+  auto crossRun = [ & ]( ThreadPool & first , ThreadPool & second ) {
+   first.run( 2 , [ & ]( std::size_t i ) {
+    if( i != 0 )
+     return;
+    runs.arrive_and_wait();  // both runs open
+    try {
+     second.run( 2 , noCall );
+     }
+    catch( const contract_violation & ) {
+     refused.fetch_add( 1 );
+     }
+    tried.arrive_and_wait();  // neither run closed before both tried
+    } );
+   };
+  std::thread w( [ & ] { crossRun( b , a ); } );
+  crossRun( a , b );
+  w.join();
+  CHECK( refused.load() == 4 );
   a.run( 2 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
   b.bulk( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
   CHECK( calls.load() == 26 );

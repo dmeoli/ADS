@@ -20,12 +20,13 @@ namespace ADS
 
 /// the slot of the caller for the time of a call: that of the pool on its
 /// stack, else the p-th, waited for only by a thread in no call of any pool
-/// and taken if free by the others; none if not taken, the calls are then
-/// made by the caller (the two rules of the locks, see ThreadPool.h)
+/// and taken if free by the others; none if not taken, and then bulk() and
+/// invoke() make their calls on the caller while run() is refused (the
+/// rules of the locks, see ThreadPool.h)
 class ThreadPool::Enter
 {
  public:
- explicit Enter( ThreadPool & p , bool wait = false ) : f_pool( p ) {
+ explicit Enter( ThreadPool & p ) : f_pool( p ) {
   if( tl_self.pool == &p ) {  // the pool on top, the usual case
    f_slot = tl_self.slot;
    return;
@@ -36,7 +37,7 @@ class ThreadPool::Enter
    tl_self.pool = &p;  // the empty stack has slot 0 and nothing below
    return;
    }
-  inside( wait );
+  inside();
   }
 
  ~Enter() {
@@ -62,19 +63,16 @@ class ThreadPool::Enter
 
  private:
  /// the entry of a thread inside a call of another pool, a rare path
- ADS_COLD_PATH void inside( bool wait ) {
+ ADS_COLD_PATH void inside( void ) {
   if( const Self * s = f_pool.onStack() ) {  // below that call
    f_slot = s->slot;
    f_how = kBelow;
    }
   else {
-   if( wait )
-    f_pool.f_master.lock();
-   else
-    if( ! f_pool.f_master.try_lock() ) {  // held: the calls here
-     f_how = kNone;
-     return;
-     }
+   if( ! f_pool.f_master.try_lock() ) {  // held: no slot
+    f_how = kNone;
+    return;
+    }
    f_how = kAbove;
    }
   f_saved = tl_self;
@@ -472,8 +470,17 @@ void ThreadPool::run( std::size_t p , F && f )
   detail::violated( "precondition" , "! runNestedInACallOfThisPool()" ,
 		    __func__ ,
 		    __FILE__ , __LINE__ );
- std::lock_guard< std::mutex > one( f_runOne );
- Enter e( *this , true );
+ // a thread inside a call of another pool waits for no mutex: the calls
+ // of a run may wait for each other, so that they cannot be made on it
+ if( tl_self.pool == nullptr )
+  f_runOne.lock();
+ else
+  if( ! f_runOne.try_lock() )
+   busy( __FILE__ , __LINE__ );
+ std::lock_guard< std::mutex > one( f_runOne , std::adopt_lock );
+ Enter e( *this );
+ if( e.none() )
+  busy( __FILE__ , __LINE__ );
  detail::FirstError error;
  detail::RunWitness witness( p );
  auto call = [ & ]( std::size_t i ) noexcept {

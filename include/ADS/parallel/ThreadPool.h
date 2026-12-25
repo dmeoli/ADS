@@ -70,12 +70,13 @@
  * place of any pool, while on a thread inside a call of another pool they
  * take it if it is free and otherwise make their calls on the caller, one
  * after the other; (ii) `run()` takes the mutex of the runs before that of
- * the slot, and never while it holds the slot of its own pool, since a run
- * inside a call of the pool is refused. Hence no thread waits for a mutex
- * that it holds, and two calls wait for each other on these mutexes only
- * if both are runs, each inside a call of the pool of the other, which
- * holds one run at a time; such runs need an executor whose runs take
- * threads of their own [see `TBBExecutor.h`].
+ * the slot, never while it holds the slot of its own pool, since a run
+ * inside a call of the pool is refused, and waits for the two only on a
+ * thread whose stack is empty: on a thread inside a call of another pool it
+ * takes them if they are free and is refused otherwise, since its calls,
+ * which may wait for each other, cannot be made one after the other on the
+ * caller. Hence a thread that holds a place of a pool never waits for a
+ * mutex of a pool, and no two threads wait for each other on them.
  *
  * `run( p , f )` runs the \f$ p \f$ calls of long-lived workers (see
  * \ref theory_parallel_workers): the caller runs \f$ f( 0 ) \f$ (the call in
@@ -319,6 +320,10 @@ class ThreadPool
  /// (a worker, or a call of `bulk()`, `invoke()` or `run()` not returned),
  /// checked at every level of the contracts, `NDEBUG` included (since
  /// 0.2.0): a run nested there may wait forever
+ /// \pre for \f$ p > 1 \f$, a caller inside a call of another pool finds
+ /// no run of this pool open and the slot of the \f$ p \f$-th free,
+ /// checked at every level of the contracts (since 0.2.0): two runs of two
+ /// pools, each in a call of the other, would wait for each other forever
  template< class F >
  void run( std::size_t p , F && f );
 
@@ -382,6 +387,15 @@ class ThreadPool
 
  /// steals a task for the thread s and runs it; false if none was found
  bool help( std::size_t s );
+
+ /// the refusal of a run whose caller, inside a call of another pool,
+ /// finds a run of this pool open or the slot of the p-th taken
+ ADS_COLD_PATH [[noreturn]] static void busy( const char * file ,
+					     int line ) {
+  detail::violated( "precondition" ,
+		    "no run open and the slot free, for a caller inside a "
+		    "call of another pool" , "run" , file , line );
+  }
 
  /// claims a call of the open run and makes it; false if none was left
  bool claim( void );

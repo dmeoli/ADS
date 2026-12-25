@@ -2117,10 +2117,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is refused; `bulk()` and `invoke()` wait for the slot of the caller only
   on a thread in no call of any pool, and on a thread in a call of another
   pool take it if free and otherwise make their calls on the caller, so
-  that two threads crossing two pools no longer wait for each other.
-  Section 25.3 of the manual states the two rules of the locks, the test
-  `engineered_runtime.pool-lock-order` checks the three cases under a
-  watchdog
+  that two threads crossing two pools no longer wait for each other, and
+  `run()` on such a thread takes the mutex of the runs and the slot if free
+  and otherwise throws `contract_violation`, at every level of the
+  contracts, so that two runs of two pools, each in a call of the other,
+  no longer wait for each other (a run on another pool, allowed before
+  while it waited, is thus refused when that pool has a run open). Section
+  25.3 of the manual states the two
+  rules of the locks, the test `engineered_runtime.pool-lock-order` checks
+  the four cases under a watchdog
 - `ThreadPool::run( p , f )` with p > 1 called inside a call of the same
   pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
   returned), which could wait forever for the workers held by the enclosing
