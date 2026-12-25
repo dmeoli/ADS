@@ -40,8 +40,11 @@
  * ADS solves again. By default the code of ADS solves, which the
  * benchmarks measure faster than the `MinCostAssignment` of abLEMON.
  *
- * The contracts [see `Contract.h`]: \f$ n \ge 0 \f$, the rows and the
- * columns in \f$ [ 0 , n ) \f$, the costs finite or `infinity()`; at the
+ * The contracts [see `Contract.h`]: the costs are of a signed type, since
+ * the potentials of the columns go below zero and the reduced costs
+ * compared with zero are differences (an unsigned type is refused when
+ * the class is named); \f$ n \ge 0 \f$, the rows and the columns in
+ * \f$ [ 0 , n ) \f$, the costs finite or `infinity()`; at the
  * level of the audits each `solve()` checks the duals: every reduced cost
  * \f$ c( i , j ) - u_i - v_j \f$ of a finite cost nonnegative, and zero on
  * the pairs of the assignment. The operations are defined in
@@ -150,9 +153,10 @@ concept AssignmentEngine =
 
 /// an assignment of least cost of \f$ n \f$ rows to \f$ n \f$ columns, kept
 /// optimal after the changes of the costs, by the code of ADS or, if `E` is
-/// not `void`, by the engine `E`
+/// not `void`, by the engine `E`; the costs of a signed type, integral or
+/// floating
 template< class W = long long , ReoptPolicy P = RatioPolicy , class E = void >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 class Assignment
 {

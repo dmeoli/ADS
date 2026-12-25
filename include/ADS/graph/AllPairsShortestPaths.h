@@ -14,11 +14,16 @@
  * \f$ +\infty \f$ elsewhere, with p[ u ][ v ] the predecessor of v on the path
  * from u. `floydWarshall()` overwrites d and p for k = 1 , ... , n,
  * \f$ \Theta( n^3 ) \f$ time and \f$ \Theta( n^2 ) \f$ space, with costs of
- * any sign; there is a negative cycle through u if and only if d[ u ][ u ] <
- * 0, and then negativeCycle is true. The row u of p is the tree of the
- * shortest paths from u, as a vector of parents. The matrices have `bound()`
- * rows, and those of a deleted node, its column and its place on the diagonal
- * too, stay at \f$ +\infty \f$ and `NIL`.
+ * any sign; of parallel edges \f$ d^0 \f$ takes the lightest, and of a loop
+ * only a negative cost. There is a negative cycle through u if and only if
+ * d[ u ][ u ] < 0 after the rounds of its nodes: then negativeCycle is true
+ * and the rounds stop there, since beyond it the entries may fall
+ * exponentially in n (Hougardy, 2010) and overflow D, while up to it each
+ * entry is the cost of a path or the sum of two, which must stay strictly
+ * between -infinity< D >() and infinity< D >(). The row u of p is the tree
+ * of the shortest paths from u, as a vector of parents. The matrices have
+ * `bound()` rows, and those of a deleted node, its column and its place on
+ * the diagonal too, stay at \f$ +\infty \f$ and `NIL`.
  *
  * `addEdge()` updates d and p after the insertion of an edge ( a , b ) of
  * cost w in \f$ O( n^2 ) \f$, since a path that improves goes through it once:
@@ -29,9 +34,11 @@
  *
  * The contracts [see `Contract.h`]: `addEdge()` needs two distinct nodes of
  * the matrix and an edge that closes no negative cycle; at the level of
- * the audits, the distances found are closed under the triangle
- * inequality, bounded by the costs of the edges, and their predecessors
- * realize them, unless there is a negative cycle. The functions are
+ * the audits, unless there is a negative cycle, each row of the distances
+ * found meets the conditions of Bellman on the edges of the graph, every
+ * parallel copy included, and its predecessors lead back to the source
+ * along edges that realize the distances, and `addEdge()` leaves the
+ * distances closed under the triangle inequality. The functions are
  * defined in `AllPairsShortestPaths.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 13.5,
@@ -40,6 +47,9 @@
  *      5(6), 345, 1962, doi:10.1145/367766.368168
  * \see S. Warshall, A theorem on Boolean matrices, Journal of the ACM 9(1),
  *      11-12, 1962, doi:10.1145/321105.321107
+ * \see S. Hougardy, The Floyd-Warshall algorithm on graphs with negative
+ *      cycles, Information Processing Letters 110(8-9), 279-281, 2010,
+ *      doi:10.1016/j.ipl.2010.02.001
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -63,6 +73,7 @@
 #include "ADS/graph/Graph.h"
 #include "ADS/graph/ShortestPaths.h"
 
+#include <algorithm>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -91,20 +102,25 @@ struct AllPairs
 /// 2 & \quad \textbf{foreach}\ u , v \in V\ \textbf{do}\quad \triangleright
 ///     \ \text{the paths with no intermediate node} \cr
 /// 3 & \qquad ( d[ u ][ v ] , p[ u ][ v ] ) \gets ( 0 , \textbf{nil} )
-///     \text{ if } u = v \text{, } ( w( u , v ) , u ) \text{ if } ( u , v )
-///     \in E \text{, else } ( \infty , \textbf{nil} ) \cr
+///     \text{ if } u = v \text{, } ( \min w( u , v ) , u ) \text{ if }
+///     ( u , v ) \in E \text{, else } ( \infty , \textbf{nil} )\quad
+///     \triangleright\ \text{the least of } 0 \text{ and a loop} \cr
 /// 4 & \quad \textbf{foreach}\ k \in V\ \textbf{do}\quad \triangleright
 ///     \ \text{now also through } k \cr
-/// 5 & \qquad \textbf{foreach}\ u , v \in V\ \textbf{do} \cr
-/// 6 & \qquad\quad \textbf{if}\ d[ u ][ k ] + d[ k ][ v ] < d[ u ][ v ]
+/// 5 & \qquad \textbf{if}\ d[ u ][ u ] < 0 \text{ for some } u
+///     \ \textbf{then return}\ ( d , p , \textbf{true} )\quad
+///     \triangleright\ \text{a negative cycle} \cr
+/// 6 & \qquad \textbf{foreach}\ u , v \in V\ \textbf{do} \cr
+/// 7 & \qquad\quad \textbf{if}\ d[ u ][ k ] + d[ k ][ v ] < d[ u ][ v ]
 ///     \ \textbf{then}\ ( d[ u ][ v ] , p[ u ][ v ] ) \gets ( d[ u ][ k ] +
 ///     d[ k ][ v ] , p[ k ][ v ] ) \cr
-/// 7 & \quad \textbf{return}\ ( d , p , \text{whether } d[ u ][ u ] < 0
+/// 8 & \quad \textbf{return}\ ( d , p , \text{whether } d[ u ][ u ] < 0
 ///     \text{ for some } u )
 /// \end{array}}
 /// \f]
-/// \post the distances are closed under the triangle inequality, bounded by
-///       the edges and realized by \f$ p \f$, unless `negativeCycle` (audit)
+/// \post the distances meet the conditions of Bellman on every edge of
+///       \f$ G \f$ and are realized by \f$ p \f$, unless `negativeCycle`
+///       (audit)
 template< Graph G >
 AllPairs< typename G::Weight > floydWarshall( const G & g );
 

@@ -31,6 +31,7 @@
 
 #include "ADS/graph/AllPairsShortestPaths.h"
 #include "ADS/graph/ArrayGraph.h"
+#include "ADS/graph/Assignment.h"
 #include "ADS/graph/EulerianCycle.h"
 #include "ADS/graph/FlowApplications.h"
 #include "ADS/graph/Grid.h"
@@ -39,10 +40,13 @@
 #include "ADS/graph/MatrixGraph.h"
 #include "ADS/graph/MaxFlow.h"
 #include "ADS/graph/MinimumSpanningTree.h"
+#include "ADS/graph/Observable.h"
 #include "ADS/graph/Paths.h"
 #include "ADS/graph/PointerGraph.h"
 #include "ADS/graph/Properties.h"
+#include "ADS/graph/Reoptimization.h"
 #include "ADS/graph/ShortestPaths.h"
+#include "ADS/graph/StaticGraph.h"
 #include "ADS/graph/Visit.h"
 
 #include <algorithm>
@@ -237,8 +241,8 @@ ADS_TEST( "visits" )
  }
 
 // the shortest paths: every frontier gives a tree that satisfies the
-// conditions of Bellman; a negative cycle is found by the queue and
-// refused by the others; dagShortestPaths() needs an acyclic graph
+// conditions of Bellman; a negative cycle is found by every frontier;
+// dagShortestPaths() needs an acyclic graph
 ADS_TEST( "shortest-paths" )
 {
  std::mt19937 g( 4 );
@@ -264,9 +268,8 @@ ADS_TEST( "shortest-paths" )
  const auto c = negative_cycle();
  CHECK( reachesNegativeCycle( c , 0 ) && ! reachesNegativeCycle( c , 3 ) );
  CHECK( shortestPaths( c , 0 , Frontier::QUEUE ).negativeCycle );
- for( Frontier f :
-      { Frontier::LIST , Frontier::HEAP , Frontier::STACK , Frontier::DEQUE } )
-  CHECK_THROWS( shortestPaths( c , 0 , f ) , contract_violation );
+ for( Frontier f : all )  // every frontier finds it
+  CHECK( shortestPaths( c , 0 , f ).negativeCycle );
  CHECK_THROWS( shortestPaths( c , 4 , Frontier::QUEUE ) , contract_violation );
  CHECK_THROWS( dagShortestPaths( c , 0 ) , contract_violation );  // a cycle
  ListGraph< long > a( 4 );  // negative costs, no cycle
@@ -821,6 +824,211 @@ ADS_TEST( "other-graphs" )
  CHECK_THROWS( ( void )uniqueTopologicalOrder( u ) , contract_violation );
  CHECK( uniqueTopologicalOrder( d ) && ! uniqueTopologicalOrder( cyc ) &&
 	uniqueTopologicalOrder( none ) );
+ }
+
+
+// Floyd-Warshall on parallel arcs, which a StaticGraph allows: the
+// lightest copy in either order, against the prototype on every source of
+// random multigraphs; the audit refuses a matrix that took the heavier
+// copy, which it read from the graph and not from a matrix of its own; on
+// the complete digraph of 34 nodes and costs -1 the rounds stop at the
+// negative cycle with every entry the cost of a path or of two, while the
+// n rounds would reach about -2^33 and overflow an int
+ADS_TEST( "all-pairs-parallel" )
+{
+ using E = std::vector< std::tuple< int , int , long long > >;
+ for( const E & A : { E{ { 0 , 1 , 5 } , { 0 , 1 , 1 } } ,
+		      E{ { 0 , 1 , 1 } , { 0 , 1 , 5 } } } ) {
+  const StaticGraph< long long > g( 2 , A , true );
+  const auto R = floydWarshall( g );
+  CHECK( ! R.negativeCycle && R.d[ 0 ][ 1 ] == 1 && R.p[ 0 ][ 1 ] == 0 );
+  auto bad = R;
+  bad.d[ 0 ][ 1 ] = 5;  // the heavier copy
+  CHECK( ! detail::allPairsOk( g , bad ) );
+  bad = R;
+  bad.d[ 0 ][ 1 ] = 0;  // below every copy: no edge realizes it
+  CHECK( ! detail::allPairsOk( g , bad ) );
+  }
+ std::mt19937 g( 62 );
+ for( int t = 0 ; t < 20 ; ++t ) {
+  const int n = 2 + int( g() % 10 );
+  E A;
+  for( int k = 0 ; k < 4 * n ; ++k ) {
+   const int u = int( g() % unsigned( n ) ) , v = int( g() % unsigned( n ) );
+   if( u != v )
+    A.push_back( { u , v , 1 + ( long long )( g() % 20 ) } );
+   }
+  const StaticGraph< long long > h( n , A , true );
+  const auto R = floydWarshall( h );
+  for( int u = 0 ; u < n ; ++u )
+   CHECK( shortestPaths( h , u , Frontier::QUEUE ).d == R.d[ u ] );
+  }
+ const int n = 34;
+ ListGraph< int > K( n );
+ for( int u = 0 ; u < n ; ++u )
+  for( int v = 0 ; v < n ; ++v )
+   if( u != v )
+    K.insertEdge( u , v , -1 );
+ const auto C = floydWarshall( K );
+ CHECK( C.negativeCycle );
+ for( int u = 0 ; u < n ; ++u )
+  for( int v = 0 ; v < n ; ++v )
+   CHECK( C.d[ u ][ v ] >= -2 * n );
+ }
+
+// Kruskal by counting on weights that are not integers: 0.9 and 0.5 in the
+// bucket [ 0 , 1 ) give the lighter edge, and random weights in [ 0 , k )
+// give the forest of the sort
+ADS_TEST( "kruskal-buckets" )
+{
+ using WE = std::vector< WeightedEdge< double > >;
+ const auto T = kruskal( 2 , WE{ { 0 , 1 , 0.9 } , { 0 , 1 , 0.5 } } , 1 );
+ CHECK( T.size() == 1 && T[ 0 ].w == 0.5 );
+ std::mt19937 g( 85 );
+ std::uniform_real_distribution< double > w( 0 , 4 );
+ for( int t = 0 ; t < 50 ; ++t ) {
+  const int n = 2 + int( g() % 30 );
+  WE A;
+  for( int k = 0 ; k < 3 * n ; ++k )
+   A.push_back( { int( g() % unsigned( n ) ) , int( g() % unsigned( n ) ) ,
+		  w( g ) } );
+  double a = 0 , b = 0;
+  for( const auto & e : kruskal( n , A , 4 ) )
+   a += e.w;
+  for( const auto & e : kruskal( n , A ) )
+   b += e.w;
+  CHECK( a == b );
+  }
+ }
+
+/// whether the flow of N is conserved at every node but s and t, and the
+/// net flow into each node
+std::pair< bool , std::vector< long long > > flowOf( const FlowNetwork & N ,
+						     int s , int t )
+{
+ std::vector< long long > in( std::size_t( N.n() ) , 0 );
+ for( int e = 0 ; e < N.places() ; e += 2 ) {
+  in[ std::size_t( N.head( e ) ) ] += N.flow( e );
+  in[ std::size_t( N.tail( e ) ) ] -= N.flow( e );
+  }
+ for( int v = 0 ; v < N.n() ; ++v )
+  if( ( v != s ) && ( v != t ) && ( in[ std::size_t( v ) ] != 0 ) )
+   return( std::pair( false , in ) );
+ return( std::pair( true , in ) );
+ }
+
+// a maximum flow for other ends than those of the flow there is: 0 -> 1 ->
+// 2 of capacity 1, the flow to 1 and then to 2; random networks solved for
+// ( 0 , 3 ) and then for ( 1 , 2 ), by every way, against a fresh network,
+// the flow conserved but at the new ends; a flow given by assignFlow()
+// that is not conserved, made a maximum one
+ADS_TEST( "max-flow-terminals" )
+{
+ const Augment all[] = { Augment::FORD_FULKERSON , Augment::EDMONDS_KARP ,
+			 Augment::DINIC , Augment::PUSH_RELABEL };
+ for( Augment how : all ) {
+  FlowNetwork F( 3 );
+  F.addEdge( 0 , 1 , 1 );
+  F.addEdge( 1 , 2 , 1 );
+  CHECK( F.maxFlow( 0 , 1 , how ) == 1 );
+  CHECK( F.maxFlow( 0 , 2 , how ) == 1 );
+  const auto [ ok , in ] = flowOf( F , 0 , 2 );
+  CHECK( ok && ( in[ 2 ] == 1 ) );
+  }
+ std::mt19937 g( 87 );
+ for( int t = 0 ; t < 40 ; ++t ) {
+  const int n = 4 + int( g() % 8 );
+  std::vector< std::tuple< int , int , long long > > A;
+  for( int k = 0 ; k < 4 * n ; ++k )
+   A.push_back( { int( g() % unsigned( n ) ) , int( g() % unsigned( n ) ) ,
+		  ( long long )( g() % 10 ) } );
+  for( Augment how : all ) {
+   FlowNetwork N( n ) , M( n );
+   for( auto [ u , v , c ] : A ) {
+    N.addEdge( u , v , c );
+    M.addEdge( u , v , c );
+    }
+   N.maxFlow( 0 , 3 , how );
+   const long long before = flowOf( N , 0 , 3 ).second[ 2 ];
+   const long long d = N.maxFlow( 1 , 2 , how );
+   const auto [ ok , in ] = flowOf( N , 1 , 2 );
+   CHECK( ok && ( in[ 2 ] == M.maxFlow( 1 , 2 , how ) ) );
+   CHECK( d == in[ 2 ] - before );  // the change of the net flow into 2
+   }
+  }
+ FlowNetwork F( 4 );  // 0 -> 1 -> 3, 0 -> 2 -> 3, the flow only on 0 -> 1
+ F.addEdge( 0 , 1 , 2 );
+ F.addEdge( 1 , 3 , 2 );
+ F.addEdge( 0 , 2 , 2 );
+ F.addEdge( 2 , 3 , 2 );
+ F.assignFlow( { 2 , 0 , 0 , 0 } );
+ CHECK( F.maxFlow( 0 , 3 ) == 4 );
+ const auto [ ok , in ] = flowOf( F , 0 , 3 );
+ CHECK( ok && ( in[ 3 ] == 4 ) );
+ }
+
+// a negative cycle on every frontier of the prototype, without the audit
+// that refused it, and none found where the costs are negative but every
+// cycle is not, by potentials; the observer of the shortest paths on a
+// path 0 -> 1 -> 2 of unit costs, at the default ratio, after the arc
+// 2 -> 1 of cost -5, whose solve from scratch by the heap of its default
+// ran on forever
+ADS_TEST( "shortest-paths-negative-cycle" )
+{
+ const Frontier all[] = { Frontier::LIST ,      Frontier::HEAP ,
+			  Frontier::FIBONACCI , Frontier::QUEUE ,
+			  Frontier::STACK ,     Frontier::DEQUE };
+ std::mt19937 g( 156 );
+ for( int t = 0 ; t < 20 ; ++t ) {
+  const int n = 3 + int( g() % 20 );
+  std::vector< long > pi( n );
+  for( auto & x : pi )
+   x = long( g() % 50 );
+  ListGraph< long > h( n );
+  for( int u = 0 ; u < n ; ++u )
+   for( int v = 0 ; v < n ; ++v )
+    if( ( u != v ) && ( g() % 100 < 30 ) )  // w + pi( u ) - pi( v ), w >= 0
+     h.insertEdge( u , v , long( g() % 10 ) + pi[ u ] - pi[ v ] );
+  const auto ref = shortestPaths( h , 0 , Frontier::QUEUE );
+  CHECK( ! ref.negativeCycle );
+  for( Frontier f : all ) {
+   const auto R = shortestPaths( h , 0 , f );
+   CHECK( ! R.negativeCycle && R.d == ref.d );
+   }
+  const int a = 1 + int( g() % unsigned( n - 1 ) );
+  if( ( ref.d[ a ] == infinity< long >() ) || h.hasEdge( a , 0 ) )
+   continue;
+  h.insertEdge( a , 0 , -ref.d[ a ] - 1 );  // a cycle of cost -1 through 0
+  for( Frontier f : all )
+   CHECK( shortestPaths( h , 0 , f ).negativeCycle );
+  }
+ using LG = ListGraph< long long >;
+ LG p( 3 );
+ p.insertEdge( 0 , 1 , 1 );
+ p.insertEdge( 1 , 2 , 1 );
+ ShortestPathsObserver< LG > sp( p , 0 );
+ Observable< LG , ShortestPathsObserver< LG > > op( p , sp );
+ CHECK( sp.distance( 2 ) == 2 );
+ op.insertEdge( 2 , 1 , -5 );  // 1 event > 0.25 * 3: from scratch
+ CHECK( sp.tree().negativeCycle );
+ }
+
+// the costs of an Assignment are of a signed type: an unsigned one, whose
+// potentials wrap and whose repair missed the costs lowered below the
+// reduced cost 0, is refused; the instance on which it did, signed
+template< class W >
+concept AssignmentOf = requires { typename Assignment< W >; };
+
+ADS_TEST( "assignment-signed" )
+{
+ CHECK( AssignmentOf< long long > && AssignmentOf< int > &&
+	AssignmentOf< double > && ! AssignmentOf< unsigned > &&
+	! AssignmentOf< std::size_t > );
+ Assignment< long long > A( 2 , { 3 , 5 , 5 , 3 } );
+ CHECK( A.total() == 6 );
+ A.setCost( 0 , 1 , 0 );
+ A.setCost( 1 , 0 , 0 );
+ CHECK( A.total() == 0 && A.column( 0 ) == 1 && A.column( 1 ) == 0 );
  }
 
 }  // end( namespace )

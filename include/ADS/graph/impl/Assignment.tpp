@@ -20,7 +20,7 @@ namespace ADS
 {
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	    ( std::is_void_v< E > || AssignmentEngine< E , W > )
 Assignment< W , P , E >::Assignment( int n , std::vector< W > C )
     : f_n( n ) , f_C( std::move( C ) )
@@ -39,7 +39,7 @@ Assignment< W , P , E >::Assignment( int n , std::vector< W > C )
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 W Assignment< W , P , E >::cost( int i , int j ) const
 {
@@ -48,7 +48,7 @@ W Assignment< W , P , E >::cost( int i , int j ) const
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 void Assignment< W , P , E >::setCost( int i , int j , W c )
 {
@@ -64,7 +64,7 @@ void Assignment< W , P , E >::setCost( int i , int j , W c )
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 void Assignment< W , P , E >::setRow( int i , const std::vector< W > & R )
 {
@@ -78,7 +78,7 @@ void Assignment< W , P , E >::setRow( int i , const std::vector< W > & R )
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 void Assignment< W , P , E >::setColumn( int j , const std::vector< W > & K )
 {
@@ -93,7 +93,7 @@ void Assignment< W , P , E >::setColumn( int j , const std::vector< W > & K )
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 void Assignment< W , P , E >::freeRow( int i )
 {
@@ -106,7 +106,7 @@ void Assignment< W , P , E >::freeRow( int i )
 /*--------------------------------------------------------------------------*/
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 bool Assignment< W , P , E >::augment( int i0 )
 {
@@ -169,7 +169,7 @@ bool Assignment< W , P , E >::augment( int i0 )
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 bool Assignment< W , P , E >::optimal( void ) const
 {
@@ -198,7 +198,7 @@ bool Assignment< W , P , E >::optimal( void ) const
 
 #if defined( ADS_ASSIGNMENT_LEMON ) && ADS_ASSIGNMENT_LEMON
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 bool Assignment< W , P , E >::lemonScratch( void )
 {
@@ -234,7 +234,7 @@ bool Assignment< W , P , E >::lemonScratch( void )
 #endif
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 bool Assignment< W , P , E >::engineSolve( void )
 {
@@ -284,7 +284,7 @@ bool Assignment< W , P , E >::engineSolve( void )
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 void Assignment< W , P , E >::solve( void )
 {
@@ -389,7 +389,7 @@ void Assignment< W , P , E >::solve( void )
 /*--------------------------------------------------------------------------*/
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 int Assignment< W , P , E >::column( int i )
 {
@@ -399,7 +399,7 @@ int Assignment< W , P , E >::column( int i )
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 int Assignment< W , P , E >::row( int j )
 {
@@ -409,7 +409,7 @@ int Assignment< W , P , E >::row( int j )
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 bool Assignment< W , P , E >::perfect( void )
 {
@@ -421,7 +421,7 @@ bool Assignment< W , P , E >::perfect( void )
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 W Assignment< W , P , E >::total( void )
 {
@@ -434,7 +434,7 @@ W Assignment< W , P , E >::total( void )
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 W Assignment< W , P , E >::rowPotential( int i )
 {
@@ -444,7 +444,7 @@ W Assignment< W , P , E >::rowPotential( int i )
  }
 
 template< class W , ReoptPolicy P , class E >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 W Assignment< W , P , E >::columnPotential( int j )
 {

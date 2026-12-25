@@ -339,8 +339,8 @@
  <tr><td>queue</td><td>Bellman, Ford and Moore</td>
      <td>\f$ O( n m ) \f$</td><td>a negative cycle detected</td></tr>
  <tr><td>stack, deque</td><td>Pape and D'Esopo (deque)</td>
-     <td>exponential in the worst case</td><td>no negative cycle
-     allowed</td></tr>
+     <td>exponential in the worst case</td><td>a negative cycle detected
+     by the edges of the walks</td></tr>
  </table>
 
  With nonnegative costs and \f$ S \f$ a priority queue on \f$ d \f$, the
@@ -358,7 +358,12 @@
  shortest path has at most \f$ n - 1 \f$ edges; hence each node leaves the
  queue at most \f$ n \f$ times, the time is \f$ O( n m ) \f$, and a node
  extracted more than \f$ n \f$ times proves that a negative cycle is
- reachable (exercise 11.2). On an acyclic graph one can do better, whatever
+ reachable (exercise 11.2). The other frontiers have no such bound, and
+ count instead the edges of the walk that gave each distance, one more than
+ the node that relaxed it: a walk of \f$ n \f$ edges repeats a node, whose
+ distance fell between its two visits, so that the closed walk between them
+ is negative, while with no negative cycle every such walk is a path. On an
+ acyclic graph one can do better, whatever
  the signs of the costs: the scan of the nodes in topological order relaxes
  the edges of each node once, after all the edges that enter it, and (4)
  holds in \f$ O( n + m ) \f$ (`dagShortestPaths()`; the longest paths of
@@ -375,8 +380,11 @@
  since such a path either avoids the node \f$ k \f$ or passes through it
  once (no cycle being negative); `floydWarshall()` of `AllPairsShortestPaths.h`
  fills (5) in place, in \f$ \Theta( n^3 ) \f$ time and
- \f$ \Theta( n^2 ) \f$ space, and a negative cycle shows as
- \f$ d[ u ][ u ] < 0 \f$. After the insertion of an edge \f$ ( a , b ) \f$
+ \f$ \Theta( n^2 ) \f$ space, from the lightest of parallel edges, and a
+ negative cycle shows as \f$ d[ u ][ u ] < 0 \f$, at the end of whose round
+ it stops: up to it each entry is the cost of a path or of two, beyond it
+ the entries can fall exponentially in \f$ n \f$ (Hougardy, 2010). After
+ the insertion of an edge \f$ ( a , b ) \f$
  a path that improves uses it once, and the update
  \f$ d[ u ][ v ] \gets \min\{ d[ u ][ v ] , d[ u ][ a ] + w + d[ b ][ v ] \}
  \f$ costs \f$ O( n^2 ) \f$ (`addEdge()`); a deletion has no such update.

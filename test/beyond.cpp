@@ -2236,8 +2236,8 @@ ADS_TEST( "dijkstra-example" )
  k.insertEdge( 2 , 1 , -4 );
  CHECK( dijkstra( k , 0 ).d == std::vector< int >( { 0 , -2 , 2 } ) &&
 	dijkstra( k , 0 ).T[ 1 ] == 2 );
- k.insertEdge( 1 , 2 , 1 );  // a negative cycle
- CHECK_THROWS( dijkstra( k , 0 ) , contract_violation );
+ k.insertEdge( 1 , 2 , 1 );  // a negative cycle, found
+ CHECK( dijkstra( k , 0 ).negativeCycle );
  const int big = std::numeric_limits< int >::max() / 2 - 1;
  ListGraph< int > b( 3 , true );  // sums just below INF
  b.insertEdge( 0 , 1 , big );
