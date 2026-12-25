@@ -2071,6 +2071,33 @@ ADS_TEST( "mod-coalesce-by-key" )
   }
  }
 
+// a Pending reused: a run of 2^16 keys, then 3000 runs of one event, each
+// of which empties the table key by key (fewer slots than its places over
+// 8), new keys and keys of the large run alike, then a large run again;
+// the net event of each run, the one pushed, and the large ones complete
+ADS_TEST( "mod-pending-reuse" )
+{
+ mod::Pending< Net , NetKeyOf , NetComposeOf , DefaultHash< std::uint64_t > >
+   p;
+ for( int round = 0 ; round < 2 ; ++round ) {
+  for( int i = 0 ; i < 65536 ; ++i )
+   p.push( NetEv( Raise{ i , i + 1 , 0 , 1 } ) );
+  std::vector< NetEv > big;
+  p.take( big );
+  CHECK( big.size() == 65536 );
+  bool one = true;
+  for( int r = 0 ; r < 3000 ; ++r ) {
+   const int u = r % 2 ? r : 100000 + r;
+   p.push( NetEv( Fall{ u , u + 1 , 1 , 0 } ) );
+   std::vector< NetEv > out;
+   p.take( out );
+   one = one && ( out.size() == 1 ) &&
+	 ( out[ 0 ] == NetEv( Fall{ u , u + 1 , 1 , 0 } ) );
+   }
+  CHECK( one && p.empty() );
+  }
+ }
+
 namespace
 {
 

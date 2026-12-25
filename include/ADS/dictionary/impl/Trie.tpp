@@ -237,7 +237,8 @@ void RadixTree< V >::insert( std::string_view k , const V & v )
    n->value = v;
    x->next.emplace( k[ 0 ] , std::move( n ) );
    ++f_size;
-   ADS_INVARIANT( compact( &f_root , true ) );
+   ADS_INVARIANT( ( f_size > detail::auditFull ) ||
+		 compact( &f_root , true ) );
    return;
    }
   Node * y = it->second.get();
@@ -275,7 +276,8 @@ void RadixTree< V >::insert( std::string_view k , const V & v )
  x->value = v;
  f_size += added ? 1 : 0;
  ADS_POST( contains( key ) );
- ADS_INVARIANT( compact( &f_root , true ) );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) ||
+		 compact( &f_root , true ) );
  }
 
 template< class V >
@@ -324,7 +326,8 @@ void RadixTree< V >::remove( std::string_view k )
    compress( y );  // one child left: merged
   }
  ADS_POST( ! contains( key ) );
- ADS_INVARIANT( compact( &f_root , true ) );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) ||
+		 compact( &f_root , true ) );
  }
 
 template< class V >

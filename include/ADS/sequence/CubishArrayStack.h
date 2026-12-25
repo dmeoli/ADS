@@ -34,7 +34,12 @@
  * blocks, i.e., \f$ O( n / b ) = O( n^{2/3} ) \f$, and the leaves kept for
  * the next ones, at most one for each middle block and 4 more, as many
  * \f$ O( n^{2/3} ) \f$ places (an insertion frees a leaf at the back of a
- * middle block and takes one at the front of the next).
+ * middle block and takes one at the front of the next); likewise the last
+ * middle block, when it empties, is kept with its directory of \f$ 2 b \f$
+ * leaves for the next one, so that alternating `push_back()` and
+ * `pop_back()` at the boundary of two middle blocks cost \f$ O( 1 ) \f$
+ * each, not the \f$ \Theta( b ) = \Theta( n^{1/3} ) \f$ of a directory
+ * made and freed (since 0.2.0).
  *
  * The contracts [see `Contract.h`]: a rank is below `size()` (at most
  * `size()` for an insertion), and `pop_back()` needs a list that is not
@@ -316,8 +321,8 @@ class CubishArrayStack
   return( f.a[ ( f.off + v ) & ( f_b - 1 ) ] );
   }
 
- /// a new middle block, with no leaf
- [[nodiscard]] Mid newMid( void ) const;
+ /// a new middle block, with no leaf: the one kept, if any
+ [[nodiscard]] Mid newMid( void );
 
  /// the places of a leaf, kept or new
  std::unique_ptr< T[] > newLeaf( void );
@@ -362,6 +367,7 @@ class CubishArrayStack
 
  std::vector< Mid > f_mids;                      ///< the middle blocks
  std::vector< std::unique_ptr< T[] > > f_spare;  ///< leaves kept
+ Mid f_spareMid;  ///< a middle block kept, with no leaf, or none
  std::size_t f_n = 0;                            ///< the number of items
  std::size_t f_b = 16;                           ///< the places of a leaf
  unsigned f_lg = 4;                              ///< \f$ \log_2 b \f$

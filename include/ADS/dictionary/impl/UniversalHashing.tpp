@@ -363,7 +363,8 @@ bool DLeftHashTable< K , V , H >::placed( const K & k ) const
    c += e.first == k;
  if( c > 1 )
   return( false );
- if( f_n > 1024 )  // a long sequence stays linear
+ if( ( f_n > detail::auditFull ) ||  // a long sequence stays linear
+     ( f_T.size() > detail::auditFull ) )
   return( true );
  std::size_t n = 0;
  for( std::size_t b = 0 ; b < f_T.size() ; ++b )

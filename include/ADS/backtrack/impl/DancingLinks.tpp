@@ -140,8 +140,9 @@ template< class F >
 long ExactCover::solve( F && visit )
 {
  f_updates = 0;
- const auto U0 = f_U , D0 = f_D , L0 = f_L , R0 = f_R;  // for the audit
- std::vector< int > chosen;
+ const auto U0 = detail::snapshot( f_U ) , D0 = detail::snapshot( f_D ) ,
+	    L0 = detail::snapshot( f_L ) , R0 = detail::snapshot( f_R );
+ std::vector< int > chosen , nodes;
  long count = 0;
  bool stop = false;
  auto rec = [ & ]( auto & self ) -> void {
@@ -200,7 +201,8 @@ long ExactCover::solve( F && visit )
   uncover( i );  // X8
   };
  rec( rec );
- ADS_AUDIT( ( f_U == U0 ) && ( f_D == D0 ) && ( f_L == L0 ) && ( f_R == R0 ) );
+ ADS_AUDIT( ( f_U == *U0 ) && ( f_D == *D0 ) && ( f_L == *L0 ) &&
+	    ( f_R == *R0 ) );
  return( count );
  }
 

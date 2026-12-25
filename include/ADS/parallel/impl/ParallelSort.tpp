@@ -582,17 +582,24 @@ bool fewRuns( E & ex , Store && A , C & less )
    1 );
  if( many.load() )
   return( false );
+ // the end of the run q of the block b
+ const auto endOf = [ & ]( std::size_t b , std::size_t q ) {
+  return( q + 1 < R[ b ].size() ? R[ b ][ q + 1 ].first : n * ( b + 1 ) / B );
+  };
+ parallelFor(  // the decreasing runs reversed, each block by its thread
+   ex , 0 , B ,
+   [ & ]( std::size_t b ) {
+    for( std::size_t q = 0 ; q < R[ b ].size() ; ++q )
+     if( R[ b ][ q ].second )
+      std::reverse( A.begin() + std::ptrdiff_t( R[ b ][ q ].first ) ,
+		    A.begin() + std::ptrdiff_t( endOf( b , q ) ) );
+    } ,
+   1 );
  std::vector< std::pair< T * , T * > > runs;
  for( std::size_t b = 0 ; b < B ; ++b )
-  for( std::size_t q = 0 ; q < R[ b ].size() ; ++q ) {
-   const std::size_t s = R[ b ][ q ].first , e = q + 1 < R[ b ].size()
-						  ? R[ b ][ q + 1 ].first
-						  : n * ( b + 1 ) / B;
-   if( R[ b ][ q ].second )
-    std::reverse( A.begin() + std::ptrdiff_t( s ) ,
-		  A.begin() + std::ptrdiff_t( e ) );
-   runs.emplace_back( A.data() + s , A.data() + e );
-   }
+  for( std::size_t q = 0 ; q < R[ b ].size() ; ++q )
+   runs.emplace_back( A.data() + R[ b ][ q ].first ,
+		      A.data() + endOf( b , q ) );
  if constexpr( std::is_trivially_copyable_v< T > ) {
   ScratchBuffer< T > buf( n );
   multiwayMerge( ex , runs , buf.data() , less );

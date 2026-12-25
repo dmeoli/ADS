@@ -152,8 +152,10 @@ integer lengths can come. This is answered by the code of [Huffman
 symbols into one of their total probability, $\sigma - 1$ times, and the
 codewords of the two are those of the merged symbol followed by 0 and by 1. In
 ADS we make the merges by `huffman()` of `ADS/string/Huffman.h`, with a heap,
-in $O( \sigma \log \sigma )$ time, and `huffmanLengths()` of
-`CanonicalHuffman.h` reads the lengths off its codewords.
+in $O( \sigma \log \sigma )$ time plus the total length of the codewords, and
+`huffmanLengths()` of `CanonicalHuffman.h` reads the lengths as the depths of
+the leaves of the same tree, in $O( \sigma \log \sigma )$ time, with no
+codeword built (since 0.2.0).
 
 <span id="thm-21-1"></span>**Theorem 21.1 (Huffman).** *The code of Huffman
 has the least average length among the prefix-free codes of the symbols,
@@ -247,8 +249,10 @@ cache, instead of $l$ steps along the pointers of a tree, each a possible miss.
 The implementation follows the pseudocode, with $\mathit{fc}[ 1 .. \ell_{\max}
 ]$ and the symbols by length in vectors.
 
-Encoding a symbol is a lookup of its codeword and its length in $O( 1 )$ time
-([Algorithm 21.3](21-compression.md#alg-21-3)), and the construction takes $O(
+Encoding a symbol is a lookup of its codeword and its length
+([Algorithm 21.3](21-compression.md#alg-21-3)), in $O( 1 )$ time for the bytes,
+by a table of 256 places (since 0.2.0), and in $O( \log \sigma )$ time for the
+other symbols, by the maps of the codes; and the construction takes $O(
 \sigma \log \sigma )$ time. The class (whose symbols are of the type
 `symbol_type`) is built from the lengths or, by `fromFrequencies()`, from the
 frequencies through `huffmanLengths()`; `maxLength()` gives the longest length

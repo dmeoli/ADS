@@ -6392,7 +6392,7 @@ expectation for the treaps.
 
 | Operation | Method of `Joinable` | Work | Span |
 |---|---|---|---|
-| `join()` | `join( l , k , v , r )` | $O( \lvert r( L ) - r( R ) \rvert + 1 )$ | the same |
+| `join()` | `join( l , k , v , r )` | $O( \lvert r( L ) - r( R ) \rvert + 1 )$ (the order of $k$ checked at the contract level 3, since 0.2.0) | the same |
 | `split()` | `split( k )` | $O( \log n )$ | the same |
 | `join2()` | `join2( l , r )` | $O( \log n )$ | the same |
 | `extract()` | `extractRange( lo , hi )` | $O( \log n )$ | the same |
@@ -7209,6 +7209,12 @@ time, and the change $O( n )$. After it, the virtual tree of single nodes has
 the potential $\Phi = \sum_x \log_2 s( x ) \le n \log_2 n$ of the proof of
 [Lemma 8.96](08-tree.md#lem-8-96) and no preferred child, and that lemma bounds
 the rest by $O( ( m + n ) \log n )$. $\square$
+
+The lemma counts the operations, not their contracts. The precondition of
+`link( u , v )` that $u$ and $v$ lie in distinct trees walks to the two roots
+on the vector, a walk that is not counted, so that $n$ calls `link( i , i - 1
+)` would cost $\Theta( n^2 )$; since 0.2.0 it is checked at the contract level
+3 with the audits, and the lemma holds at the default level 1.
 
 Its test `engineered_dynamic.link-cut-tree` runs the same random links,
 cuts, everts and queries on the vector of parents, on the splay trees from

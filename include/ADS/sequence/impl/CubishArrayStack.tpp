@@ -36,11 +36,13 @@ CubishArrayStack< T >::CubishArrayStack( const CubishArrayStack & o )
 template< class T >
 CubishArrayStack< T >::CubishArrayStack( CubishArrayStack && o ) noexcept
     : f_mids( std::move( o.f_mids ) ) , f_spare( std::move( o.f_spare ) ) ,
+      f_spareMid( std::move( o.f_spareMid ) ) ,
       f_n( std::exchange( o.f_n , 0 ) ) , f_b( std::exchange( o.f_b , 16 ) ) ,
       f_lg( std::exchange( o.f_lg , 4 ) )
 {
  o.f_mids.clear();
  o.f_spare.clear();
+ o.f_spareMid = Mid();
  }
 
 template< class T >
@@ -56,6 +58,7 @@ void CubishArrayStack< T >::swap( CubishArrayStack & o ) noexcept
 {
  f_mids.swap( o.f_mids );
  f_spare.swap( o.f_spare );
+ std::swap( f_spareMid , o.f_spareMid );
  std::swap( f_n , o.f_n );
  std::swap( f_b , o.f_b );
  std::swap( f_lg , o.f_lg );
@@ -72,8 +75,10 @@ std::size_t CubishArrayStack< T >::capacity( void ) const
 
 template< class T >
 typename CubishArrayStack< T >::Mid
-CubishArrayStack< T >::newMid( void ) const
+CubishArrayStack< T >::newMid( void )
 {
+ if( f_spareMid.L )  // the one kept, with no leaf
+  return( std::exchange( f_spareMid , Mid() ) );
  Mid M;
  M.L = std::make_unique< Leaf[] >( 2 * f_b );
  return( M );
@@ -281,8 +286,11 @@ void CubishArrayStack< T >::erase( std::size_t i )
  erase( f_mids[ k ] , i & ( C - 1 ) );
  for( std::size_t j = k + 1 ; j < f_mids.size() ; ++j )
   pushBack( f_mids[ j - 1 ] , popFront( f_mids[ j ] ) );
- if( f_mids.back().n == 0 )
+ if( f_mids.back().n == 0 ) {  // kept for the next push, if none is
+  if( ! f_spareMid.L )
+   f_spareMid = std::move( f_mids.back() );
   f_mids.pop_back();
+  }
  --f_n;
  if( ( f_b > 16 ) && ( 8 * f_n < f_b * f_b * f_b ) )
   rebuild( f_n );
@@ -295,6 +303,7 @@ void CubishArrayStack< T >::clear( void )
 {
  f_mids.clear();
  f_spare.clear();
+ f_spareMid = Mid();
  f_n = 0;
  f_b = 16;
  f_lg = 4;

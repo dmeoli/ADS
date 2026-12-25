@@ -46,14 +46,21 @@ inline std::vector< int > randomOrder( int n , unsigned long long seed )
 namespace detail
 {
 
-/// the union-find of the parallel greedy algorithms: the roots linked by
-/// the commits, with no rank, and the paths halved by the finds, which run
-/// only while no link does; the parents read and written as atomics
+/// the union-find of the parallel greedy algorithms: two roots joined by
+/// `unite()`, the one of lower priority linked under the other, the
+/// priorities a random order of the nodes drawn by a hash of a seed (the
+/// randomized linking of Goel, Khanna, Larkin and Tarjan, which keeps
+/// \f$ O( m \alpha( m , n ) ) \f$ expected with the halving of the
+/// paths), or a root reserved by one commit linked by `link()` under the
+/// other; the paths halved by the finds, which run only while no link
+/// does; the parents read and written as atomics
 class GreedyUnionFind
 {
  public:
- /// the \f$ n \f$ singletons \f$ \{ 0 \} , \ldots , \{ n - 1 \} \f$
- explicit GreedyUnionFind( int n ) {
+ /// the \f$ n \f$ singletons \f$ \{ 0 \} , \ldots , \{ n - 1 \} \f$,
+ /// the priorities drawn from `seed`
+ explicit GreedyUnionFind( int n , std::uint64_t seed = instanceSeed() )
+     : f_seed( seed ) {
   ADS_PRE( n >= 0 );
   f_p.resize( std::size_t( n ) );
   for( int x = 0 ; x < n ; ++x )
@@ -79,7 +86,26 @@ class GreedyUnionFind
   std::atomic_ref< int >( f_p[ r ] ).store( p , std::memory_order_relaxed );
   }
 
+ /// the distinct roots \f$ a \f$ and \f$ b \f$ joined, the one of lower
+ /// priority linked under the other
+ void unite( int a , int b ) {
+  if( priority( a ) < priority( b ) )
+   link( a , b );
+  else
+   link( b , a );
+  }
+
  private:
+ /// the priority of \f$ x \f$, the finalizer of SplitMix64 on
+ /// \f$ x \f$ and the seed: distinct nodes have distinct priorities
+ [[nodiscard]] std::uint64_t priority( int x ) const {
+  std::uint64_t z = ( std::uint64_t( x ) + 1 ) * 0x9e3779b97f4a7c15ULL +
+		    f_seed;
+  z = ( z ^ ( z >> 30 ) ) * 0xbf58476d1ce4e5b9ULL;
+  z = ( z ^ ( z >> 27 ) ) * 0x94d049bb133111ebULL;
+  return( z ^ ( z >> 31 ) );
+  }
+
  /// the parent of \f$ x \f$
  int load( int x ) {
   return(
@@ -87,6 +113,7 @@ class GreedyUnionFind
   }
 
  std::vector< int > f_p;  ///< the parents
+ std::uint64_t f_seed;    ///< the seed of the priorities
  };
 
 /// the greedy algorithm on the edges \f$ A[ \mathit{ids}[ i ] ] \f$ in the
@@ -102,7 +129,7 @@ void greedyForest( X & ex , const std::vector< int > & ids , GetEnds && ends ,
    const auto [ u , v ] = ends( id );
    const int ru = U.find( u ) , rv = U.find( v );
    if( ru != rv ) {
-    U.link( ru , rv );
+    U.unite( ru , rv );
     out.push_back( id );
     }
    }
@@ -137,9 +164,15 @@ void greedyForest( X & ex , const std::vector< int > & ids , GetEnds && ends ,
    }
 
   bool commit( std::size_t i ) {
+   if( R[ ru[ i ] ].check( i ) && R[ rv[ i ] ].check( i ) ) {
+    R[ ru[ i ] ].reset();  // both roots reserved: the link by priority
+    R[ rv[ i ] ].reset();
+    U.unite( ru[ i ] , rv[ i ] );
+    taken[ i ] = 1;
+    return( true );
+    }
    if( R[ ru[ i ] ].check( i ) ) {
     R[ ru[ i ] ].reset();
-    R[ rv[ i ] ].checkReset( i );
     U.link( ru[ i ] , rv[ i ] );
     taken[ i ] = 1;
     return( true );
@@ -180,7 +213,7 @@ bool sameGreedy( int n , const std::vector< int > & ids , GetEnds && ends ,
   const auto [ u , v ] = ends( id );
   const int a = U.find( u ) , b = U.find( v );
   if( a != b ) {
-   U.link( a , b );
+   U.unite( a , b );
    seq.push_back( id );
    }
   }

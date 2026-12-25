@@ -1010,8 +1010,9 @@ The tiered vector of [Goodrich and Kloss
 of a vector for one of $O( \sqrt{n} )$, while it keeps the access by index
 in $O( 1 )$ time. `TieredVector` keeps its items in blocks of $b$ places,
 $b$ a power of 2, each a circular buffer with the offset of its first item.
-All the blocks are full but the first, with $g < b$ places free at its front
-(the *gap*), and the last; the item of index $i$ is thus the item $( g + i )
+All the blocks are full but the first, with $g$ places free at its front (the
+*gap*), and the last; an empty block is kept at either end, so that $g < 2 b$
+and the last two blocks may be partly full; the item of index $i$ is thus the item $( g + i )
 \bmod b$ of the block $\lfloor ( g + i ) / b \rfloor$, an addition, a shift,
 a mask and two reads. An insertion at $i \ge n / 2$ moves by one place the
 items of its block after $i$, fewer than $b$. Then, from the last block back
@@ -1020,8 +1021,10 @@ front of the next one, in $O( 1 )$ per block, since the front of a circular
 buffer moves by decreasing its offset ([Algorithm
 2.11](02-sequence.md#alg-2-11)). An insertion at $i < n / 2$ moves instead
 toward the front, the gap of the first block playing the part of the free
-places of the last one. A block is added at the front when $g = 0$, and
-removed when it empties. [Figure 2.10](02-sequence.md#fig-2-10) shows both
+places of the last one. A block is added at the front when $g = 0$; a block
+that empties at either end is kept, and freed only when a second one empties
+beside it (since 0.2.0), so that alternating insertions and removals at one end
+do not make and free a block each. [Figure 2.10](02-sequence.md#fig-2-10) shows both
 directions with $b = 4$, while the code keeps $b \ge 64$: $b$ is the least
 power of 2 not below $\sqrt{n}$, and 64 at least, and the items are moved
 into the blocks of the new $b$ when $n$ leaves $[ b^2 / 4 , 4 b^2 ]$.
@@ -1043,7 +1046,7 @@ two (with a gap, the indices are those of $g + i$).
 
 <span id="lem-2-15"></span>**Lemma 2.15.** *Let a `TieredVector` keep its
 items in blocks of $b$ places with $b^2 / 4 \le n \le 4 b^2$ (or $b = 64$),
-all full but the first, with a gap $g < b$, and the last, and let an
+all full but the first, with a gap $g < 2 b$, and the last two, and let an
 insertion or a removal at the rank $i$ shift toward the back when $i \ge n
 / 2$ and toward the front otherwise. Then it moves*
 
@@ -1062,10 +1065,12 @@ consecutive blocks after it, at most $( n - i ) / b + 1$ of them; the shift
 toward the front is the mirror, with $\min\{ b , i \} + i / b + 1$ items. With
 $b = \Theta( \sqrt{n} )$, one has $\mu / b = O( \sqrt{n} )$ and $\min\{ \mu , b
 \} + \mu / b = O( \min\{ \mu , \sqrt{n} \} )$. A block is added at the front
-only when the gap is 0, after which $b$ insertions at the front come before the
-next one; inserting the pointer to it in front of the $n / b$ others costs $O(
-n / b ) = O( b )$, i.e., $O( 1 )$ amortized, and the blocks at the back are the
-same. A rebuild for $n$ items takes the least power of 2 whose square is not
+only when the gap is 0, after which the gap is $b$, and it is removed only when
+the gap reaches $2 b$, after which the gap is $b$ again; hence $b$ operations at
+the front at least separate two changes of the blocks there, whatever their
+order. Inserting or removing the pointer in front of the $n / b$ others costs
+$O( n / b ) = O( b )$, i.e., $O( 1 )$ amortized, and the blocks at the back are
+the same, a block being removed only when two are empty there. A rebuild for $n$ items takes the least power of 2 whose square is not
 below $n$ (64 at least), and hence it leaves $b^2 / 4 < n \le b^2$ (or $b =
 64$). A rebuild for growth thus comes after more than $3 b^2$ insertions since
 the previous one, i.e., $\Omega( n )$, which pay for its $O( n )$ moves. It
@@ -1075,7 +1080,8 @@ which takes the block $2 b$ with $n = ( 2 b )^2 - 1$, and which we charge to
 the same insertions. Any other rebuild for shrinking follows one for shrinking,
 which left $n = b^2 - 1$ for its block $b$, and hence it comes after more than
 $3 b^2 / 4$ removals (or the rebuild of a copy, whose $O( n )$ time pays
-for it). Finally, the waste is the gap, the free places of the last block and
+for it). Finally, the waste is the gap, the free places of the last two blocks
+and
 the $O( n / b )$ pointers of the directory, i.e., $O( b + n / b ) = O( \sqrt{n}
 )$. $\square$
 
@@ -1174,12 +1180,16 @@ the same insertions. $\square$
 Thus, the deque of leaves inside each middle block makes the two operations at
 its ends cost $O( 1 )$, which the cascade needs. We keep the leaves freed for
 the next ones, since an insertion frees a leaf at the back of a middle block
-and takes one at the front of the next; before the cascade, an insertion or a
-removal makes sure that one leaf is kept for each middle block that it
-crosses, so that an allocation that throws does so before any item moves, and
-the two give the strong guarantee (since 0.2.0). These leaves are $O( n / b^2
-)$, i.e., $O( n / b ) = O( n^{2/3} )$ places more, within the bound of
-[Lemma 2.16](02-sequence.md#lem-2-16). Also, the removal is the mirror of the
+and takes one at the front of the next, and the last middle block that empties
+with its directory of $2 b$ leaves (since 0.2.0): otherwise `push_back()` and
+`pop_back()` in turn at the boundary of two middle blocks would make and free a
+directory each, $\Theta( n^{1/3} )$ per operation. Before the cascade, an
+insertion or a removal makes sure that one leaf is kept for each middle block
+that it crosses, so that an allocation that throws does so before any item
+moves, and the two give the strong guarantee (since 0.2.0). These leaves are
+$O( n / b^2 )$ of $b$ places each, and the directory kept has $2 b$ places,
+i.e., $O( n / b ) = O( n^{2/3} )$ places more, within the bound of [Lemma
+2.16](02-sequence.md#lem-2-16). Also, the removal is the mirror of the
 insertion (`erase()` in [Algorithm 2.12](02-sequence.md#alg-2-12)), and
 `pop_back()`, `push_back()`, `size()`, `capacity()` and `clear()` complete the
 class.
@@ -2508,8 +2518,9 @@ reversals and the rotation by cycles ([Bentley 2000,
 --8<-- "generated/IndexedList-rotate.pseudo.md"
 
 <span id="lem-2-33"></span>**Lemma 2.33.** *`rotateArray()` makes at most $n$
-swaps and uses $O( 1 )$ space; the rotation by cycles makes $n + \gcd( n ,
-r )$ moves.*
+swaps and uses $O( 1 )$ space (below the contract level 3, whose audit
+compares the result with a copy of the items, built only at that level since
+0.2.0); the rotation by cycles makes $n + \gcd( n , r )$ moves.*
 
 *Proof.* With $a = X Y$ and $|Y| = r$, the reversal of the whole gives $Y^R
 X^R$, and reversing each part gives $Y X$, i.e., each item $r$ places on;

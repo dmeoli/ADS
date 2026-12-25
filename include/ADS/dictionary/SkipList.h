@@ -41,7 +41,9 @@
  * The contracts [see `Contract.h`]: `insert()` ensures that the key is there
  * and `remove()` that it is not; the invariant is that each level is sorted
  * and a sublist of the level below, an \f$ O( n \log n ) \f$ check at the
- * level 3. The operations are defined in `SkipList.tpp`.
+ * level 3 made on at most 1024 keys only, so that a long sequence of
+ * operations stays linear (since 0.2.0). The operations are defined in
+ * `SkipList.tpp`.
  *
  * \see W. Pugh, Skip lists: a probabilistic alternative to balanced trees,
  *      Communications of the ACM 33(6), 668-676, 1990,

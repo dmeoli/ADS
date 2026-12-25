@@ -2699,8 +2699,16 @@ nor that of an iteration after $i$, which the sequential algorithm decides
 after $i$ as well. An iteration that finds $r_u = r_v$ is refused by the
 sequential algorithm too, since the trees only merge. $\square$
 
-The union-find of the forests links the roots with no rank, and its `find()`
-halves the paths by writing a node to its grandparent. Its finds run only in
+The union-find of the forests links two roots by a random order of the nodes,
+the one of lower priority under the other, the priorities a hash of the node
+and of a seed ([Goel et al. 2014](Z-bibliography.md#ref-goel2014), since
+0.2.0); a commit that reserved one of its roots only links that root under
+the other, as the proof above requires. Its `find()` halves the paths by
+writing a node to its grandparent, which with the randomized linking keeps
+the $O( m \, \alpha( m , n ) )$ expected of
+[Table 25.7](25-parallel.md#tab-25-7) on one thread, where linking with no
+rank costs $\Theta( m \log_{1 + m / n} n )$ in the worst case ([Tarjan and
+van Leeuwen 1984](Z-bibliography.md#ref-tarjan1984)). Its finds run only in
 the reserves, while no link happens; a concurrent `find()` thus reads either
 value of a halved parent, and reaches the same root. `spanningForest()` runs
 the same steps on the edges in their given order, with no sort.

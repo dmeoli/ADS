@@ -151,7 +151,7 @@ class RunMerger
     a[ k++ ] = std::move( a[ j++ ] );
     if( ( done = j == e2 ) )
      break;
-    const std::size_t tR = gallopLeft( b[ i ] , j , e2 );
+    const std::size_t tR = gallopLeftFrom( b[ i ] , j , e2 );
     winsR = tR - j;  // the right items < B[ i ]
     while( j < tR )
      a[ k++ ] = std::move( a[ j++ ] );
@@ -326,6 +326,28 @@ class RunMerger
 
  std::size_t gallopLeft( const T & x , std::size_t lo , std::size_t hi ) {
   return( gallopLeftIn( f_A , x , lo , hi ) );
+  }
+
+ /// the first place in [ lo , hi ) of A whose item is not smaller than x,
+ /// by galloping from lo: \f$ O( 1 + \log k ) \f$ comparisons, \f$ k \f$
+ /// the items skipped, as the merge from the front needs
+ std::size_t gallopLeftFrom( const T & x , std::size_t lo ,
+			     std::size_t hi ) {
+  std::size_t a = lo , step = 1 , b = lo;  // A[ a .. b ) < x
+  while( ( b < hi ) && f_less( f_A[ b ] , x ) ) {
+   a = b + 1;
+   b = lo + step;
+   step *= 2;
+   }
+  b = std::min( b , hi );
+  while( a < b ) {
+   const std::size_t m = a + ( b - a ) / 2;
+   if( f_less( f_A[ m ] , x ) )
+    a = m + 1;
+   else
+    b = m;
+   }
+  return( a );
   }
 
  S & f_A;                   ///< the items

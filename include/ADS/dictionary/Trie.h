@@ -26,7 +26,9 @@
  * contracts [see `Contract.h`]: `insert()` ensures that the key is there and
  * `remove()` that it is not; the invariant of `RadixTree` is that no node but
  * the root has a single child and no mark, and that the labels of the edges
- * out of a node begin with distinct characters. The operations are defined
+ * out of a node begin with distinct characters, checked on at most 1024
+ * keys only, so that a long sequence of operations at the level 3 stays
+ * linear (since 0.2.0). The operations are defined
  * in `Trie.tpp`.
  *
  * The guarantees when a copy or an allocation throws (since 0.2.0):

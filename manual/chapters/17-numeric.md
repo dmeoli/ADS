@@ -896,7 +896,9 @@ with optimal orders. The minimum over $k$ is (17.8). $\square$
 $O( n^3 )$ time and $\Theta( n^2 )$ space, and thus both sides are known
 when a chain is solved. In $S[ i ][ j ]$ we keep the best $k$, from
 which `parenthesization()` (the stampaPar() of the book) writes the order
-in $O( n )$ ([Algorithm 17.13](17-numeric.md#alg-17-13) and
+in $O( n )$ appends to one string, $O( n \log n )$ characters with the digits
+of the indices, each part written in place and not copied up the tree of
+the splits (since 0.2.0) ([Algorithm 17.13](17-numeric.md#alg-17-13) and
 [Table 17.3](17-numeric.md#tab-17-3)).
 
 <span id="alg-17-13"></span>**Algorithm 17.13.** Chain of matrices

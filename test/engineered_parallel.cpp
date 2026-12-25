@@ -2516,6 +2516,44 @@ int main( int argc , char ** argv )
  return( ADS::test::main( argc , argv ) );
  }
 
+/// a word whose default constructions are counted, still trivially
+/// copyable
+struct Made
+{
+ static inline std::atomic< long > count{ 0 };
+ std::uint64_t v;
+ Made( void ) : v( 0 ) { count.fetch_add( 1 , std::memory_order_relaxed ); }
+ explicit Made( std::uint64_t x ) : v( x ) { }
+ };
+
+// randomShuffle() on items trivially copyable at three sizes: no item
+// default-constructed (the buffer of the chunks is not a vector of n
+// items zeroed on the caller), and a permutation of the items
+ADS_TEST( "parallel-shuffle-scratch" )
+{
+ static_assert( std::is_trivially_copyable_v< Made > );
+ onPools( [ & ]( auto & ex ) {
+  for( std::size_t n : { std::size_t( 1 ) << 14 , std::size_t( 1 ) << 16 ,
+			 std::size_t( 1 ) << 18 } ) {
+   std::vector< Made > A;
+   A.reserve( n );
+   for( std::size_t i = 0 ; i < n ; ++i )
+    A.emplace_back( std::uint64_t( i ) );
+   Made::count = 0;
+   randomShuffle( ex , A , 7 );
+   CHECK( Made::count.load() == 0 );
+   std::vector< char > seen( n , 0 );
+   bool perm = true;
+   for( const Made & x : A ) {
+    perm = perm && ( x.v < n ) && ! seen[ x.v ];
+    if( x.v < n )
+     seen[ x.v ] = 1;
+    }
+   CHECK( perm );
+   }
+  } );
+ }
+
 // the parallel construction of Elias-Fano on every executor, against the
 // sequential one: sizes around 64 and around the chunks of 2^14 items,
 // dense universes with many repeats and sparse ones, both kinds of

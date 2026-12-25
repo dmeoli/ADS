@@ -2152,8 +2152,17 @@ void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::take(
   else
    ADS_PRE( false );
   }
+ // the table emptied in time proportional to the slots of this run: key
+ // by key when they are few against its places, which a run of one event
+ // after a large one leaves, else by the clear() that zeroes them all
+ if( 8 * f_slots.size() < f_at.capacity() ) {
+  for( const Slot & s : f_slots )
+   if( s.keyed )
+    f_at.remove( ADS::detail::hash64( f_hash , keyOf( s ) ) );
+  }
+ else
+  f_at.clear();
  f_slots.clear();
- f_at.clear();
  f_bar.clear();
  f_sum.reset();
  f_live = 0;

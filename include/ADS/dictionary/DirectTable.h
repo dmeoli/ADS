@@ -11,7 +11,9 @@
  * The contracts [see `Contract.h`]: \f$ a \le b \f$ with \f$ b - a + 1 \f$
  * places that fit in a `std::size_t`, and every key in \f$ [ a , b ] \f$,
  * checked without overflow for any `long`; the invariant is that `size()`
- * counts the places that are not empty. The operations are defined in
+ * counts the places that are not empty, checked on tables of at most 1024
+ * places only, so that a long sequence of operations at the level 3 stays
+ * linear (since 0.2.0). The operations are defined in
  * `DirectTable.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, chapter 7,

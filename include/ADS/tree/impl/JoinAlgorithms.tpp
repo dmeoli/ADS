@@ -696,9 +696,12 @@ T Joinable< T , A , Key , Value >::join( T && l , const Key & k ,
 {
  using J = JoinAlgorithms< A >;
  using Node = typename A::Node;
- ADS_PRE( ( A::peek( l ) == A::nil() ) || ( J::lastKey( A::peek( l ) ) < k ) );
- ADS_PRE( ( A::peek( r ) == A::nil() ) ||
-	  ( k < J::firstKey( A::peek( r ) ) ) );
+ // the order of the keys by the spines, O( log n ), more than the join of
+ // trees of close heights: an audit
+ ADS_AUDIT( ( A::peek( l ) == A::nil() ) ||
+	    ( J::lastKey( A::peek( l ) ) < k ) );
+ ADS_AUDIT( ( A::peek( r ) == A::nil() ) ||
+	    ( k < J::firstKey( A::peek( r ) ) ) );
  Node * m = A::make( k , v , A::salt( l ) , 0 );
  const typename J::Tree tl = J::whole( A::take( l ) ) ,
 			tr = J::whole( A::take( r ) );
@@ -711,8 +714,8 @@ template< class T , class A , class Key , class Value >
 T Joinable< T , A , Key , Value >::join2( T && l , T && r )
 {
  using J = JoinAlgorithms< A >;
- ADS_PRE( ( A::peek( l ) == A::nil() ) || ( A::peek( r ) == A::nil() ) ||
-	  ( J::lastKey( A::peek( l ) ) < J::firstKey( A::peek( r ) ) ) );
+ ADS_AUDIT( ( A::peek( l ) == A::nil() ) || ( A::peek( r ) == A::nil() ) ||
+	    ( J::lastKey( A::peek( l ) ) < J::firstKey( A::peek( r ) ) ) );
  const typename J::Tree tl = J::whole( A::take( l ) ) ,
 			tr = J::whole( A::take( r ) );
  A::put( l , J::join2( tl , tr ).t );

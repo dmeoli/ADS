@@ -102,14 +102,15 @@ void TieredVector< T , A >::insertFront( std::size_t i , T && x )
   }
  const std::size_t w = f_g + i - 1;  // the virtual place of x
  const std::size_t k = w >> f_lg;
- for( std::size_t j = 0 ; j < k ; ++j ) {  // the first item of each block
+ const std::size_t h = ( f_g - 1 ) >> f_lg;  // the block of the new first
+ for( std::size_t j = h ; j < k ; ++j ) {  // the first item of each block
   Block & p = f_blocks[ j ];             // to the back of the one before
   Block & q = f_blocks[ j + 1 ];
   p.off = ( p.off + 1 ) & m;
   p.a[ ( p.off + m ) & m ] = std::move( q.a[ q.off ] );
   }
- Block & c = f_blocks[ k ];               // and the items of the block
- const std::size_t s = k == 0 ? f_g : 1;  // before x one place back
+ Block & c = f_blocks[ k ];  // and the items of the block before x one
+ const std::size_t s = k == h ? f_g - ( k << f_lg ) : 1;  // place back
  for( std::size_t q = s ; q <= ( w & m ) ; ++q )
   c.a[ ( c.off + q - 1 ) & m ] = std::move( c.a[ ( c.off + q ) & m ] );
  c.a[ ( c.off + w ) & m ] = std::move( x );
@@ -122,11 +123,12 @@ void TieredVector< T , A >::eraseFront( std::size_t i )
 {
  const std::size_t m = f_b - 1;
  const std::size_t v = f_g + i , k = v >> f_lg;
- Block & c = f_blocks[ k ];               // the items of the block before
- const std::size_t s = k == 0 ? f_g : 0;  // i one place on
+ const std::size_t h = f_g >> f_lg;  // the block of the first item
+ Block & c = f_blocks[ k ];  // the items of the block before i one place on
+ const std::size_t s = k == h ? f_g - ( k << f_lg ) : 0;
  for( std::size_t q = v & m ; q > s ; --q )
   c.a[ ( c.off + q ) & m ] = std::move( c.a[ ( c.off + q - 1 ) & m ] );
- for( std::size_t j = k ; j > 0 ; --j ) {  // the last item of each block
+ for( std::size_t j = k ; j > h ; --j ) {  // the last item of each block
   Block & p = f_blocks[ j - 1 ];         // before to the front of the
   Block & q = f_blocks[ j ];             // next one
   q.a[ q.off ] = std::move( p.a[ ( p.off + m ) & m ] );
@@ -134,9 +136,9 @@ void TieredVector< T , A >::eraseFront( std::size_t i )
   }
  ++f_g;
  --f_n;
- if( f_g == f_b ) {  // the first block empty
-  f_blocks.erase( f_blocks.begin() );
-  f_g = 0;
+ if( f_g == 2 * f_b ) {  // a second block empty at the front: the first
+  f_blocks.erase( f_blocks.begin() );  // freed, the other kept
+  f_g = f_b;
   }
  }
 
@@ -174,8 +176,8 @@ void TieredVector< T , A >::eraseBack( std::size_t i )
   q.off = ( q.off + 1 ) & m;
   }
  --f_n;
- if( f_g + f_n <= ( f_blocks.size() - 1 ) * f_b )  // the last block empty
-  f_blocks.pop_back();
+ if( f_g + f_n + 2 * f_b <= f_blocks.size() * f_b )  // a second block
+  f_blocks.pop_back();   // empty at the back: the last freed, the other kept
  }
 
 template< class T , class A >
@@ -191,8 +193,10 @@ void TieredVector< T , A >::clear( void )
 template< class T , class A >
 bool TieredVector< T , A >::full( void ) const
 {
- return( ( f_blocks.size() == ( f_g + f_n + f_b - 1 ) / f_b ) &&
-	  ( f_g < f_b ) && ( ( f_n > 0 ) || ( f_g == 0 ) ) &&
+ const std::size_t u = ( f_g + f_n + f_b - 1 ) / f_b;  // the blocks used
+ return( ( f_blocks.size() >= u ) && ( f_blocks.size() <= u + 1 ) &&
+	  ( f_g < 2 * f_b ) && ( ( f_n > 0 ) || ( f_g == 0 ) ) &&
+	  ( ( f_n > 0 ) || f_blocks.empty() ) &&
 	  ( f_b == ( std::size_t( 1 ) << f_lg ) ) );
  }
 
