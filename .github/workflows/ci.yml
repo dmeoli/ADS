@@ -682,7 +682,9 @@ jobs:
   # found again by an installed package; the senders and Taskflow also under
   # ThreadSanitizer (OpenMP and oneTBB are not instrumented); the examples of
   # appendix C of the manual on all of them, with Boost, GMP, OpenBLAS and
-  # abLEMON besides; and the adapters of all the other libraries of
+  # abLEMON besides; the tests of the label lemon on abLEMON with its warm
+  # starts, the differential one of the warm engines among them; and the
+  # adapters of all the other libraries of
   # include/ADS/interop, required, by CMake and by the makefile: cereal,
   # Eigen and METIS of apt, sdsl-lite 3, CRoaring, nanoarrow, GraphBLAS 10,
   # KaHIP and NetworKit built from their sources by .github/interop-libs.sh
@@ -761,12 +763,15 @@ jobs:
           cmake --build build --parallel 2 --target engineered_parallel \
                 engineered_speculative interop_parallel interop_examples \
                 interop_graphs interop_columnar engineered_persistence \
-                abi_units
+                abi_units engineered_lemon
           tests='^(engineered_parallel|engineered_speculative'
           tests="$tests|interop_parallel|interop_examples|interop_graphs"
           tests="$tests|interop_columnar|engineered_persistence)[.]"
           tests="$tests|^abi-units$"
           ctest --test-dir build --output-on-failure -R "$tests"
+          grep -q 'its warm start ON' cmake.log
+          ctest --test-dir build --output-on-failure -L '^lemon$' \
+                --no-tests=error
           cmake --install build
           grep -q 'Taskflow;Kokkos' inst/share/cmake/ADS/ADSConfig.cmake
           grep -q 'GraphBLAS;NetworKit;CRoaring;sdsl' \

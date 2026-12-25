@@ -39,14 +39,17 @@
 #include "ADS/graph/ShortestPaths.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <numeric>
 #include <optional>
 #include <random>
 #include <set>
 #include <stdexcept>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -1355,6 +1358,558 @@ ADS_TEST( "lemon-warm-observers" )
    }
   CHECK( ( o.warms > 60 ) && ( o.scratches >= 1 ) );
   }
+#endif
+ }
+
+// the tap of the arcs of an undirected graph: abLEMON tells the two arcs of
+// a new edge by the vector form of add(), and an observer that refuses the
+// second one leaves the other observers, told of both, with neither, and
+// the exception reaching abLEMON, which removes the edge
+ADS_TEST( "lemon-tap-edge" )
+{
+ checkBackends();
+#if defined( ADS_WITH_LEMON )
+ using UG = lemon::ListGraph;
+ using Tap = LI::LemonTap< UG , UG::Arc >;
+ UG g;
+ Tap tap( g );
+ struct Arcs
+ {
+  std::set< int > live;  ///< the ids of the arcs told and not erased
+  int accept = -1;       ///< the insertions accepted before a refusal
+  void on( const Tap::Inserted & e ) {
+   if( accept == 0 )
+    throw( std::runtime_error( "refused" ) );
+   if( accept > 0 )
+    --accept;
+   live.insert( e.h );
+   }
+  void on( const Tap::Erased & e ) noexcept { live.erase( e.h ); }
+  void on( const mod::Cleared & ) noexcept { live.clear(); }
+  } other , sh;
+ tap.attach( other );
+ tap.attach( sh );
+ const UG::Node u = g.addNode() , v = g.addNode() , w = g.addNode();
+ g.addEdge( u , v );
+ auto same = [ & ]( const Arcs & x ) {
+  std::set< int > arcs;
+  for( UG::ArcIt a( g ) ; a != lemon::INVALID ; ++a )
+   arcs.insert( g.id( a ) );
+  return( arcs == x.live );
+  };
+ CHECK( same( other ) && same( sh ) && ( other.live.size() == 2 ) );
+ sh.accept = 1;  // the first arc of the next edge, not the second
+ bool thrown = false;
+ try {
+  g.addEdge( v , w );
+  }
+ catch( const std::runtime_error & ) {
+  thrown = true;
+  }
+ CHECK( thrown && ! tap.spoiled() );
+ // abLEMON (from 1.9.0-37) removes the edge, and both observers then hold
+ // the graph; LEMON 1.3 keeps it
+ if( lemon::countEdges( g ) == 1 )
+  CHECK( same( other ) && same( sh ) );
+ else
+  CHECK( lemon::countEdges( g ) == 2 );
+ sh.accept = -1;
+ g.addEdge( v , w );
+ if( lemon::countEdges( g ) == 2 )
+  CHECK( same( other ) && same( sh ) );
+#endif
+ }
+
+// the record of the infinite upper bounds of CostScaling and CycleCanceling
+// kept by warmUpper() of another arc: the instance of an arc of infinite
+// bound beside a capacitated parallel one, whose supplies then grow beyond
+// the finite bound that the first run gave the former, solved by
+// runWarm() and run() by the four algorithms
+ADS_TEST( "lemon-warm-infinite-upper" )
+{
+ checkBackends();
+#if defined( ADS_LEMON_SHIM )
+ using G = lemon::SmartDigraph;
+ using VM = G::ArcMap< long long >;
+ using SM = G::NodeMap< long long >;
+ auto check = [ & ]< class A >( void ) {
+  G g;
+  const G::Node x = g.addNode() , y = g.addNode();
+  const G::Arc a = g.addArc( x , y ) , b = g.addArc( x , y );
+  VM c( g ) , u( g );
+  SM s( g , 0 );
+  c.set( a , 1 );
+  c.set( b , 2 );
+  u.set( a , std::numeric_limits< long long >::max() );
+  u.set( b , 5 );
+  s.set( x , 1 );
+  s.set( y , -1 );
+  A w( g );
+  w.costMap( c ).upperMap( u ).supplyMap( s );
+  CHECK( w.run() == A::OPTIMAL );
+  w.warmUpper( b , 4 ).warmSupply( x , 100 ).warmSupply( y , -100 );
+  CHECK( ( w.runWarm() == A::OPTIMAL ) && ( w.flow( a ) == 100 ) &&
+	 ( w.totalCost() == 100 ) );
+  CHECK( ( w.run() == A::OPTIMAL ) && ( w.flow( a ) == 100 ) );
+  };
+ check.template operator()< lemon::CostScaling< G , long long ,
+						long long > >();
+ check.template operator()< lemon::CycleCanceling< G , long long ,
+						   long long > >();
+ check.template operator()< lemon::NetworkSimplex< G , long long ,
+						   long long > >();
+ check.template operator()< lemon::CapacityScaling< G , long long ,
+						    long long > >();
+#endif
+ }
+
+// a run of NetworkSimplex that fails in init(), on supplies of the wrong
+// sign for the supply type, builds no basis: runWarm() after it is run(),
+// on a new object and after an optimal run
+ADS_TEST( "lemon-warm-failed-init" )
+{
+ checkBackends();
+#if defined( ADS_LEMON_SHIM )
+ using G = lemon::SmartDigraph;
+ using A = lemon::NetworkSimplex< G , long long , long long >;
+ G g;
+ const G::Node x = g.addNode() , y = g.addNode();
+ const G::Arc a = g.addArc( x , y );
+ G::NodeMap< long long > s( g , 0 );
+ s.set( x , 1 );  // a sum of 1 > 0 under GEQ
+ A w( g );
+ w.supplyMap( s );
+ CHECK( ( w.run() == A::INFEASIBLE ) && ! w.warmReady() );
+ w.warmCost( a , 2 );
+ CHECK( ( w.runWarm() == A::INFEASIBLE ) && ! w.warmReady() );
+ s.set( y , -1 );
+ w.supplyMap( s );
+ CHECK( ( w.run() == A::OPTIMAL ) && w.warmReady() );
+ w.supplyType( A::LEQ );
+ s.set( y , 0 );
+ s.set( x , -1 );  // a sum of -1 < 0 under LEQ
+ w.supplyMap( s );
+ CHECK( ( w.run() == A::INFEASIBLE ) && ! w.warmReady() );
+ w.warmCost( a , 3 );
+ CHECK( w.runWarm() == A::INFEASIBLE );
+#endif
+ }
+
+// PreflowEngine given another network of as many nodes, with the same
+// source and sink: a violated precondition when its edges have other ends
+// than the copied ones, from scratch when they are fewer, warm when edges
+// were only appended
+ADS_TEST( "lemon-warm-preflow-network" )
+{
+ checkBackends();
+#if defined( ADS_LEMON_SHIM )
+ LI::PreflowEngine e;
+ FlowNetwork n1( 3 );
+ n1.addEdge( 0 , 1 , 5 );
+ n1.addEdge( 1 , 2 , 5 );
+ CHECK( e.scratch( n1 , 0 , 2 , Augment::PUSH_RELABEL ) == 5 );
+ FlowNetwork n2( 3 );  // the same number of edges, other ends
+ n2.addEdge( 0 , 2 , 7 );
+ n2.addEdge( 2 , 1 , 1 );
+ CHECK_THROWS( e.warm( n2 , 0 , 2 , Augment::PUSH_RELABEL , 0 ) ,
+	       contract_violation );
+ FlowNetwork n3( 3 );  // fewer edges
+ n3.addEdge( 0 , 2 , 4 );
+ CHECK( ( e.warm( n3 , 0 , 2 , Augment::PUSH_RELABEL , 0 ) == 4 ) &&
+	( e.scratches == 2 ) );
+ n3.addEdge( 0 , 1 , 3 );  // edges appended: warm
+ n3.addEdge( 1 , 2 , 2 );
+ CHECK( ( e.warm( n3 , 0 , 2 , Augment::PUSH_RELABEL , 4 ) == 6 ) &&
+	( e.scratches == 2 ) && ( e.warms == 1 ) );
+#endif
+ }
+
+// initWarm() of Preflow on doubles, from a flow whose deficit at a node is
+// the sum of many flows each within the tolerance: the deficit pushed on
+// along them, and the maximum flow that of a run from scratch
+ADS_TEST( "lemon-warm-preflow-round-off" )
+{
+ checkBackends();
+#if defined( ADS_LEMON_SHIM )
+ using G = lemon::SmartDigraph;
+ using VM = G::ArcMap< double >;
+ G g;
+ const G::Node s = g.addNode() , m = g.addNode() , t = g.addNode();
+ VM cap( g ) , f( g );
+ const G::Arc in = g.addArc( s , m );
+ cap.set( in , 1 );
+ f.set( in , 0 );
+ for( int k = 0 ; k < 1000 ; ++k ) {
+  const G::Arc a = g.addArc( m , t );
+  cap.set( a , 1 );
+  f.set( a , 0.5e-10 );  // within the tolerance of 1e-10, 5e-8 in all
+  }
+ using PF = lemon::Preflow< G , VM >;
+ PF p( g , cap , s , t );
+ p.initWarm( f );
+ p.startFirstPhase();
+ p.startSecondPhase();
+ CHECK( std::fabs( p.flowValue() - 1 ) < 1e-9 );
+ for( G::ArcIt a( g ) ; a != lemon::INVALID ; ++a )
+  CHECK( ( p.flow( a ) >= 0 ) && ( p.flow( a ) <= cap[ a ] ) );
+#endif
+ }
+
+#if defined( ADS_LEMON_SHIM )
+/// the problem types of the four minimum cost flows of abLEMON, which
+/// share their values
+enum class Outcome { INFEASIBLE , OPTIMAL , UNBOUNDED };
+
+/// the outcome of a run of \f$ a \f$
+template< class A >
+Outcome outcome( typename A::ProblemType r )
+{
+ return( r == A::OPTIMAL ? Outcome::OPTIMAL
+			  : ( r == A::UNBOUNDED ? Outcome::UNBOUNDED
+						: Outcome::INFEASIBLE ) );
+ }
+
+/// whether the last run of \f$ w \f$, of outcome \f$ r \f$, holds its
+/// certificate on the costs \f$ c \f$, the upper bounds \f$ u \f$ and the
+/// supplies \f$ s \f$ of \f$ g \f$ under GEQ, within \f$ \epsilon \f$: a
+/// feasible flow, and with supplies that sum to zero potentials whose
+/// reduced costs \f$ c( uv ) + \pi( u ) - \pi( v ) \f$ are nonnegative on
+/// the arcs below their bound and nonpositive on those with flow; a set of
+/// nodes whose supply exceeds the bounds of the arcs out of it, none of
+/// them infinite; a cycle of negative cost on arcs of infinite bound
+template< class A , class G , class CM , class UM , class SM >
+bool certified( const A & w , Outcome r , const G & g , const CM & c ,
+		const UM & u , const SM & s , double eps )
+{
+ using V = typename A::Value;
+ const V inf = std::numeric_limits< V >::has_infinity
+		 ? std::numeric_limits< V >::infinity()
+		 : ( std::numeric_limits< V >::max )();
+ if( r == Outcome::OPTIMAL ) {
+  typename G::template NodeMap< double > net( g , 0 );
+  for( typename G::ArcIt a( g ) ; a != lemon::INVALID ; ++a ) {
+   const double f = double( w.flow( a ) );
+   if( ( f < -eps ) || ( ( u[ a ] < inf ) && ( f > double( u[ a ] ) + eps ) ) )
+    return( false );
+   net[ g.source( a ) ] += f;
+   net[ g.target( a ) ] -= f;
+   }
+  double sum = 0;
+  for( typename G::NodeIt n( g ) ; n != lemon::INVALID ; ++n ) {
+   sum += double( s[ n ] );
+   if( net[ n ] < double( s[ n ] ) - eps )
+    return( false );
+   }
+  if( std::fabs( sum ) > eps )
+   return( true );
+  for( typename G::ArcIt a( g ) ; a != lemon::INVALID ; ++a ) {
+   const double f = double( w.flow( a ) ) ,
+		rc = double( c[ a ] ) + double( w.potential( g.source( a ) ) )
+		     - double( w.potential( g.target( a ) ) );
+   if( ( ( u[ a ] >= inf ) || ( f < double( u[ a ] ) - eps ) ) &&
+       ( rc < -eps ) )
+    return( false );
+   if( ( f > eps ) && ( rc > eps ) )
+    return( false );
+   }
+  return( true );
+  }
+ if( r == Outcome::INFEASIBLE ) {
+  const auto S = w.infeasibleCut();
+  if( S.empty() )
+   return( false );
+  typename G::template NodeMap< bool > in( g , false );
+  double sup = 0;
+  for( const auto & n : S ) {
+   in[ n ] = true;
+   sup += double( s[ n ] );
+   }
+  double out = 0;
+  for( typename G::ArcIt a( g ) ; a != lemon::INVALID ; ++a )
+   if( in[ g.source( a ) ] && ! in[ g.target( a ) ] ) {
+    if( u[ a ] >= inf )
+     return( false );
+    out += double( u[ a ] );
+    }
+  return( sup > out + eps );
+  }
+ const auto C = w.unboundedCycle();
+ if( C.empty() )
+  return( false );
+ double cost = 0;
+ for( std::size_t k = 0 ; k < C.size() ; ++k ) {
+  if( ( u[ C[ k ] ] < inf ) ||
+      ( g.target( C[ k ] ) != g.source( C[ ( k + 1 ) % C.size() ] ) ) )
+   return( false );
+  cost += double( c[ C[ k ] ] );
+  }
+ return( cost < -eps );
+ }
+#endif
+
+// U338: every warm path of the shim against a run from scratch on random
+// streams of changes, after each of them the outcome, the total cost and
+// the certificate of the warm one: the four minimum cost flows on integers
+// and on doubles, on parallel arcs and arcs of infinite upper bound,
+// supplies that sum to zero or not (the runs that fail in init()), the
+// bounds set to and from infinity, and runWarm() repeated with no change;
+// Preflow on random changes of the capacities, on integers and doubles;
+// MinCostFlowObserver on CostScaling through its maps and the tap of a
+// digraph with an uncapacitated arc, and on NetworkSimplex from a first
+// solve that fails in init()
+ADS_TEST( "lemon-warm-differential" )
+{
+ checkBackends();
+#if defined( ADS_LEMON_SHIM )
+ using G = lemon::SmartDigraph;
+ auto mcf = [ & ]< class A >( unsigned seed ) {
+  using V = typename A::Value;
+  using C = typename A::Cost;
+  const V inf = std::numeric_limits< V >::has_infinity
+		  ? std::numeric_limits< V >::infinity()
+		  : ( std::numeric_limits< V >::max )();
+  // the data in halves, exact in floating point
+  const double h = std::is_integral_v< V > ? 1 : 0.5;
+  const double eps = 1e-7;
+  std::mt19937 rng( seed );
+  int changes = 0 , warmed = 0;
+  int seen[ 3 ] = { 0 , 0 , 0 };  // the outcomes met, by kind
+  for( int rep = 0 ; rep < 12 ; ++rep ) {
+   G g;
+   const int n = 3 + int( rng() % 10 );
+   for( int i = 0 ; i < n ; ++i )
+    g.addNode();
+   typename G::template ArcMap< C > c( g );
+   typename G::template ArcMap< V > u( g );
+   typename G::template NodeMap< V > s( g , 0 );
+   std::vector< G::Arc > arcs;
+   for( int i = 0 ; i < n ; ++i )  // a ring, mostly feasible
+    arcs.push_back( g.addArc( g.nodeFromId( i ) ,
+			      g.nodeFromId( ( i + 1 ) % n ) ) );
+   const int m = n + int( rng() % unsigned( 3 * n ) );
+   auto bound = [ & ]( void ) {
+    return( rng() % 4 == 0 ? inf : V( double( rng() % 30 ) * h ) );
+    };
+   for( int k = 0 ; k < m ; ++k ) {
+    const int x = int( rng() % unsigned( n ) ) ,
+	      y = int( rng() % unsigned( n ) );
+    if( x == y )
+     continue;
+    arcs.push_back( g.addArc( g.nodeFromId( x ) , g.nodeFromId( y ) ) );
+    if( rng() % 4 == 0 )  // a parallel arc
+     arcs.push_back( g.addArc( g.nodeFromId( x ) , g.nodeFromId( y ) ) );
+    }
+   for( const G::Arc & a : arcs ) {
+    c.set( a , C( ( -3 + double( rng() % 40 ) ) * h ) );
+    u.set( a , g.id( a ) < n ? V( double( 20 + rng() % 20 ) * h )
+			     : bound() );
+    }
+   if( rep % 4 == 3 ) {  // a cycle of negative cost and infinite bounds
+    const G::Node x = g.nodeFromId( 0 ) , y = g.nodeFromId( 1 );
+    for( const G::Arc a : { g.addArc( x , y ) , g.addArc( y , x ) } ) {
+     arcs.push_back( a );
+     c.set( a , C( ( g.source( a ) == x ? -2 : 1 ) * h ) );
+     u.set( a , inf );
+     }
+    }
+   for( int k = 0 ; k < 3 ; ++k ) {
+    const G::Node x = g.nodeFromId( int( rng() % unsigned( n ) ) ) ,
+		  y = g.nodeFromId( int( rng() % unsigned( n ) ) );
+    const V d = V( double( 1 + rng() % 5 ) * h );
+    s.set( x , s[ x ] + d );
+    s.set( y , s[ y ] - d );
+    }
+   V off = 0;  // the sum of the supplies
+   if( rep % 3 == 1 ) {  // a first run that fails in init()
+    const G::Node x = g.nodeFromId( 0 );
+    s.set( x , s[ x ] + V( h ) );
+    off = V( h );
+    }
+   A w( g );
+   w.costMap( c ).upperMap( u ).supplyMap( s );
+   const Outcome r0 = outcome< A >( w.run() );
+   CHECK( certified( w , r0 , g , c , u , s , eps ) );
+   for( int step = 0 ; step < 25 ; ++step ) {
+    const G::Arc a = arcs[ rng() % arcs.size() ];
+    const int kind = int( rng() % 5 );
+    if( kind == 0 ) {
+     c.set( a , C( ( -3 + double( rng() % 40 ) ) * h ) );
+     w.warmCost( a , c[ a ] );
+     }
+    else if( kind == 1 ) {  // to or from infinity, or finite
+     u.set( a , bound() );
+     w.warmUpper( a , u[ a ] );
+     }
+    else if( kind == 2 ) {  // supply moved, the sum kept
+     const G::Node x = g.nodeFromId( int( rng() % unsigned( n ) ) ) ,
+		   y = g.nodeFromId( int( rng() % unsigned( n ) ) );
+     const V d = V( double( 1 + rng() % 5 ) * h );
+     s.set( x , s[ x ] + d );
+     s.set( y , s[ y ] - d );
+     w.warmSupply( x , s[ x ] ).warmSupply( y , s[ y ] );
+     }
+    else if( kind == 3 ) {  // the sum away from zero by one unit, or back
+     const G::Node x = g.nodeFromId( int( rng() % unsigned( n ) ) );
+     const V d = off != 0 ? -off : ( rng() % 2 ? V( h ) : V( -h ) );
+     s.set( x , s[ x ] + d );
+     off += d;
+     w.warmSupply( x , s[ x ] );
+     }
+    // else no change: runWarm() again
+    ++changes;
+    warmed += w.warmReady() ? 1 : 0;
+    const Outcome rw = outcome< A >( w.runWarm() );
+    A cold( g );
+    cold.costMap( c ).upperMap( u ).supplyMap( s );
+    const Outcome rc = outcome< A >( cold.run() );
+    CHECK( rw == rc );
+    ++seen[ int( rc ) ];
+    if( rw != rc )
+     continue;
+    if( rc == Outcome::OPTIMAL ) {
+     const double tw = double( w.totalCost() ) ,
+		  tc = double( cold.totalCost() );
+     CHECK( std::fabs( tw - tc ) <= eps * ( 1 + std::fabs( tc ) ) );
+     }
+    CHECK( certified( w , rw , g , c , u , s , eps ) );
+    }
+   }
+  CHECK( ( changes > 200 ) && ( warmed > 50 ) && ( seen[ 0 ] > 0 ) &&
+	 ( 3 * seen[ 1 ] > changes ) && ( seen[ 2 ] > 0 ) );
+  };
+ mcf.template operator()< lemon::NetworkSimplex< G , long long ,
+						 long long > >( 31 );
+ mcf.template operator()< lemon::CostScaling< G , long long ,
+					       long long > >( 32 );
+ mcf.template operator()< lemon::CycleCanceling< G , long long ,
+						 long long > >( 33 );
+ mcf.template operator()< lemon::CapacityScaling< G , long long ,
+						  long long > >( 34 );
+ mcf.template operator()< lemon::NetworkSimplex< G , double , double > >( 35 );
+ mcf.template operator()< lemon::CostScaling< G , double , double > >( 36 );
+ mcf.template operator()< lemon::CycleCanceling< G , double , double > >( 37 );
+ mcf.template operator()< lemon::CapacityScaling< G , double , double > >(
+   38 );
+
+ // Preflow: runWarm() against a run from scratch on random changes of the
+ // capacities, raises and cuts below the flow
+ auto preflow = [ & ]< class V >( unsigned seed ) {
+  using VM = typename G::template ArcMap< V >;
+  using PF = lemon::Preflow< G , VM >;
+  const double h = std::is_integral_v< V > ? 1 : 0.5;
+  std::mt19937 rng( seed );
+  G g;
+  const int n = 30;
+  for( int i = 0 ; i < n ; ++i )
+   g.addNode();
+  VM cap( g );
+  for( int k = 0 ; k < 150 ; ++k ) {
+   const int a = int( rng() % n ) , b = int( rng() % n );
+   if( a != b )
+    cap.set( g.addArc( g.nodeFromId( a ) , g.nodeFromId( b ) ) ,
+	     V( double( rng() % 20 ) * h ) );
+   }
+  const typename G::Node s = g.nodeFromId( 0 ) , t = g.nodeFromId( n - 1 );
+  PF w( g , cap , s , t );
+  w.run();
+  for( int step = 0 ; step < 150 ; ++step ) {
+   const typename G::Arc a =
+     g.arcFromId( int( rng() % unsigned( g.arcNum() ) ) );
+   cap.set( a , V( double( rng() % 20 ) * h ) );
+   w.runWarm();
+   PF p( g , cap , s , t );
+   p.run();
+   CHECK( std::fabs( double( w.flowValue() ) - double( p.flowValue() ) ) <=
+	  1e-7 );
+   }
+  };
+ preflow.template operator()< long long >( 39 );
+ preflow.template operator()< double >( 40 );
+
+ // MinCostFlowObserver on CostScaling, a digraph with an uncapacitated arc
+ // and its upper bounds changed through the map; on NetworkSimplex, a
+ // first solve that fails in init(), then changes of the costs; each
+ // against NetworkSimplex from scratch
+ auto observer = [ & ]< class A >( unsigned seed , bool fail ) {
+  using LG = lemon::ListDigraph;
+  using VM = LG::ArcMap< long long >;
+  using SM = LG::NodeMap< long long >;
+  using N = lemon::NetworkSimplex< LG , long long , long long >;
+  using O = LI::MinCostFlowObserver< LG , A , VM , VM , SM >;
+  const long long inf = std::numeric_limits< long long >::max();
+  std::mt19937 rng( seed );
+  LG g;
+  VM c( g ) , u( g );
+  SM s( g , 0 );
+  const int n = 12;
+  std::vector< LG::Node > V;
+  for( int i = 0 ; i < n ; ++i )
+   V.push_back( g.addNode() );
+  for( int k = 0 ; k < 40 ; ++k ) {
+   const int a = int( rng() % n ) , b = int( rng() % n );
+   if( a != b ) {
+    const LG::Arc x = g.addArc( V[ a ] , V[ b ] );
+    c.set( x , 1 + rng() % 30 );
+    u.set( x , k == 0 ? inf : 1 + static_cast< long long >( rng() % 10 ) );
+    }
+   }
+  s.set( V[ 0 ] , fail ? 4 : 3 );
+  s.set( V[ n - 1 ] , -3 );
+  O o( g , c , u , s );
+  LI::ObservedMap< LG , VM , mod::Cost > oc( g , c );
+  LI::ObservedMap< LG , VM , mod::Upper > ou( g , u );
+  LI::ObservedMap< LG , SM , mod::Supply > os( g , s );
+  LI::LemonTap< LG > tap( g );
+  oc.attach( o );
+  ou.attach( o );
+  os.attach( o );
+  tap.attach( o );
+  auto cold = [ & ]( void ) {
+   N x( g );
+   x.costMap( c ).upperMap( u ).supplyMap( s );
+   const auto r = x.run();
+   return( std::pair( outcome< N >( r ) ,
+		      r == N::OPTIMAL ? x.totalCost() : 0LL ) );
+   };
+  for( int step = 0 ; step < 60 ; ++step ) {
+   if( fail && ( step == 3 ) )  // the supplies balanced again
+    os.set( V[ n - 1 ] , s[ V[ n - 1 ] ] - 1 );
+   const auto r = outcome< A >( o.solve() );
+   const auto [ rc , tc ] = cold();
+   CHECK( r == rc );
+   if( ( r == rc ) && ( r == Outcome::OPTIMAL ) )
+    CHECK( o.algorithm().totalCost() == tc );
+   LG::ArcIt a( g );
+   for( unsigned k = rng() % 30 ; k > 0 && ( a != lemon::INVALID ) ; --k )
+    ++a;
+   if( a == lemon::INVALID )
+    a = LG::ArcIt( g );
+   const int kind = fail && ( step < 3 ) ? 0 : int( rng() % 4 );
+   if( kind == 0 )
+    oc.set( a , 1 + rng() % 30 );
+   else if( kind == 1 )
+    ou.set( a , rng() % 8 == 0 ? inf
+			       : static_cast< long long >( rng() % 10 ) );
+   else if( kind == 2 ) {
+    const LG::Node x = V[ rng() % V.size() ] , y = V[ rng() % V.size() ];
+    os.set( x , s[ x ] + 1 );
+    os.set( y , s[ y ] - 1 );
+    }
+   else {
+    const LG::Node x = V[ rng() % V.size() ] , y = V[ rng() % V.size() ];
+    const LG::Arc e = g.addArc( x , y );
+    oc.set( e , 1 + rng() % 30 );
+    ou.set( e , 1 + rng() % 10 );
+    }
+   }
+  CHECK( o.warms > 10 );
+  };
+ using LG = lemon::ListDigraph;
+ observer.template
+ operator()< lemon::CostScaling< LG , long long , long long > >( 41 , false );
+ observer.template
+ operator()< lemon::NetworkSimplex< LG , long long , long long > >( 42 ,
+								     true );
 #endif
  }
 

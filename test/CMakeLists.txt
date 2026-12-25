@@ -107,6 +107,16 @@ foreach (line IN LISTS lines)
     if (program STREQUAL "engineered_model")
         set_tests_properties(${program}.${name} PROPERTIES LABELS model)
     endif ()
+    # the label lemon on the interoperation with abLEMON, and differential
+    # on the tests that check a warm solve against one from scratch on random
+    # changes, so that a job of CI with abLEMON runs them by ctest -L
+    if (program STREQUAL "engineered_lemon")
+        set(labels lemon)
+        if (name MATCHES "-differential$")
+            list(APPEND labels differential)
+        endif ()
+        set_tests_properties(${program}.${name} PROPERTIES LABELS "${labels}")
+    endif ()
 endforeach ()
 
 # fastmath under the options that let the compiler ignore the sign of a

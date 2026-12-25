@@ -153,11 +153,18 @@ class PreflowEngine
   }
 
  /// the value of a maximum flow of `net` from its flow, by `runWarm()` of
- /// the `Preflow`, or from scratch if the nodes or the ends changed
+ /// the `Preflow`, or from scratch if the nodes, the source or the sink
+ /// changed or `net` has fewer edges than the copy
+ /// \pre if `net` has as many nodes and at least as many edges as the
+ ///      copy, it is the network copied with edges appended, the edges
+ ///      copied having the same ends (checked in \f$ O( m ) \f$ time, as
+ ///      much as the copy of the capacities takes)
  long long warm( FlowNetwork & net , int s , int t , Augment how ,
 		 long long ) {
-  if( ! f_pf || ( net.n() != f_n ) || ( s != f_s ) || ( t != f_t ) )
+  if( ! f_pf || ( net.n() != f_n ) || ( s != f_s ) || ( t != f_t ) ||
+      ( net.places() < 2 * int( f_arc.size() ) ) )
    return( scratch( net , s , t , how ) );
+  ADS_PRE( copied( net ) );
   for( int e = 2 * int( f_arc.size() ) ; e < net.places() ; e += 2 )
    f_arc.push_back( f_g.addArc( f_g.nodeFromId( net.tail( e ) ) ,
 				f_g.nodeFromId( net.head( e ) ) ) );
@@ -198,6 +205,16 @@ class PreflowEngine
   f_pf = std::make_unique< PF >( f_g , f_cap , f_g.nodeFromId( s ) ,
 				 f_g.nodeFromId( t ) );
   f_pf->flowMap( f_flow );
+  }
+
+ /// whether the edges of the copy have the ends of the first edges of
+ /// `net`
+ [[nodiscard]] bool copied( const FlowNetwork & net ) const {
+  for( std::size_t k = 0 ; k < f_arc.size() ; ++k )
+   if( ( f_g.id( f_g.source( f_arc[ k ] ) ) != net.tail( int( 2 * k ) ) ) ||
+       ( f_g.id( f_g.target( f_arc[ k ] ) ) != net.head( int( 2 * k ) ) ) )
+    return( false );
+  return( true );
   }
 
  /// the flow of abLEMON written into `net`, and its value

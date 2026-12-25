@@ -13,9 +13,9 @@
  /// times the scaling do not fit in an integer LargeCost or violate the
  /// optimality conditions by more than the largest cost.
  ProblemType runWarm( Method method = PARTIAL_AUGMENT , int factor = 16 ) {
-  if( ! _warm || _node_num == 0 || _has_lower || _sum_supply != 0 ||
-      ! _inf_upper.empty() )
+  if( ! _warm || _node_num == 0 || _has_lower || _sum_supply != 0 )
    return( run( method , factor ) );
+  restoreInfiniteUpper();  // then an arc of the digraph with one: run()
   LEMON_ASSERT( factor >= 2 , "The scaling factor must be at least 2" );
   const Value MAX = ( std::numeric_limits< Value >::max )();
   const Value feps =
@@ -104,6 +104,16 @@
   }
 
  private:
+ // the infinite upper bounds that the last init() replaced by finite ones
+ // put back, and the record of their arcs cleared, as init() does first:
+ // the bounds of the arcs out of the root, which the warm run does not
+ // read, and those of the arcs of the digraph, which make it run()
+ void restoreInfiniteUpper() {
+  for( std::size_t k = 0 ; k != _inf_upper.size() ; ++k )
+   _upper[ _inf_upper[ k ] ] = INF;
+  _inf_upper.clear();
+  }
+
  // the flow and the potentials of the last run are there for runWarm(),
  // and feasibleFlow() starts from that flow while _warm_flow
  bool _warm = false , _warm_flow = false;

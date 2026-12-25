@@ -5810,7 +5810,12 @@ after inserting the arc, and the insertion thus carries the default cost; the
 write that follows reaches the observers only through an `ObservedMap`.
 An insertion is emitted with the strong guarantee of `emit()`, i.e., if an
 observer of ADS throws, those that received the insertion receive the
-erasure, and abLEMON removes the arc again. abLEMON forbids an exception
+erasure, and abLEMON removes the arc again. The two arcs of a new edge of an
+undirected graph, which abLEMON notifies together by the vector form of
+`add()`, are emitted one after the other with the same guarantee for the
+pair (since 0.2.0): if an observer refuses the second arc, all the observers
+receive the erasure of the first, and abLEMON removes the edge. abLEMON
+forbids an exception
 within an erasure, and the tap catches it and becomes `spoiled()`. We remark
 that the tap does not see what the notifier does not notify, i.e.,
 `changeTarget()`, `changeSource()`, `reverseArc()`, the moves of
@@ -5876,16 +5881,37 @@ of the last run, put within the new bounds and made feasible again, and
 `CapacityScaling` from the last flow and potentials. The rules also give the
 setters of one arc or of one node, `warmCost()`, `warmUpper()` and
 `warmSupply()`, in $O( 1 )$ time instead of the $\Theta( m )$ of the setters
-of a map. Finally, `Preflow` gets `initWarm( flow )`, which repairs a flow
+of a map. The `init()` of `CostScaling` and `CycleCanceling` replaces
+each infinite upper bound, those of the arcs out of the root of the
+residual network included, by a finite one and records the arc, so as to
+put the infinite bound back at the next run; `runWarm()` and the first
+`warmUpper()` after a run put them back, in time linear in their number,
+and `runWarm()` then does what `run()` does if an arc of the digraph has
+one, since the warm path excludes infinite bounds (since 0.2.0; before,
+`warmUpper()` cleared the record and left the finite bounds of the old
+data, so that a feasible problem whose supplies had grown beyond them was
+declared infeasible, and `runWarm()` went back to `run()` whenever the
+record was not empty, i.e., after every change but one of an upper bound,
+the arcs out of the root being always in it). A basis of
+`NetworkSimplex` is kept only from a run whose `init()` built it (since
+0.2.0): a run that finds supplies whose sum has the wrong sign for the
+supply type returns `INFEASIBLE` with no basis, and `warmReady()` is false
+after it. Finally, `Preflow` gets `initWarm( flow )`, which repairs a flow
 with deficits by moving each deficit forward along the arcs that carry flow
-out of its node, and `runWarm()`, which does so from the last flow.
+out of its node, however small that flow, and `runWarm()`, which does so
+from the last flow; with floating point values, a deficit that the
+round-off of the repair leaves beyond the tolerance of `init( flow )` makes
+it start from the zero flow (since 0.2.0).
 
 `Warm.h` builds three solvers on them. `MaxFlowObserver` of
 [§14.13.2](14-graph.md#sec-14-13-2) takes its solves from an engine, the
 concept `FlowEngine`, whose default `AugmentEngine` runs the augmentations
 of ADS from scratch and from the flow that the network keeps.
 `PreflowEngine` is the engine on the `Preflow` of abLEMON, on a copy of the
-network of ADS whose flow is given back by `FlowNetwork::assignFlow()`, and
+network of ADS whose flow is given back by `FlowNetwork::assignFlow()`; its
+warm solve goes from scratch when the network it is given has fewer edges
+than the copy, and otherwise requires the network copied with edges
+appended, a precondition checked in $O( m )$ time (since 0.2.0), and
 the default stays that of ADS until the measures decide (we have not taken
 them). `NetworkSimplexAssignment< W >` is an engine of `Assignment`, the
 third template argument, which after changes of finite costs gives one
@@ -5894,7 +5920,15 @@ third template argument, which after changes of finite costs gives one
 a digraph of abLEMON by any of the four algorithms. It observes the
 `ObservedMap`s of the costs, of the upper bounds and of the supplies and a
 `LemonTap`, and it runs `runWarm()` or, after a change of the digraph,
-`run()`.
+`run()`. The test `engineered_lemon.lemon-warm-differential` (of the ctest
+labels `lemon` and `differential`, run by the CI on abLEMON) checks every
+warm path against a run from scratch on random streams of changes, after
+each change the problem type, the total cost and the certificate of the
+warm run: the four minimum cost flows on integers and on doubles, with
+parallel arcs, arcs of infinite upper bound, bounds set to and from
+infinity, supplies whose sum is not zero and runs that fail in `init()`,
+`Preflow` on changes of the capacities, and `MinCostFlowObserver` on
+`CostScaling` and on `NetworkSimplex` (since 0.2.0).
 
 The one constraint is on the build of a program. A program must see one
 rewritten copy of each of these headers, i.e., it may not compile some

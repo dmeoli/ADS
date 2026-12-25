@@ -6,10 +6,12 @@
  /// tree is computed anew, and the subtree below an arc whose flow falls
  /// outside its bounds is hung from the root by an artificial arc, so that
  /// the basis is primal feasible again [see repairBasis()]. A basis is kept
- /// from a run that ended with OPTIMAL or, without lower bounds, with
- /// INFEASIBLE; a change of the digraph, of the lower bounds, of the supply
- /// type, stSupply(), resetParams(), reset(), or supplies that do not sum
- /// to zero drop it, and then this does what run() does.
+ /// from a run that built one and ended with OPTIMAL or, without lower
+ /// bounds, with INFEASIBLE (not from a run that found the supplies of the
+ /// wrong sign for the supply type, which builds none); a change of the
+ /// digraph, of the lower bounds, of the supply type, stSupply(),
+ /// resetParams(), reset(), or supplies that do not sum to zero drop it,
+ /// and then this does what run() does.
  ProblemType runWarm( PivotRule pivot_rule = BLOCK_SEARCH ) {
   if( ! _warm || _node_num == 0 )
    return( run( pivot_rule ) );
@@ -218,7 +220,10 @@
  // a basis is there to reuse after a run that ended at an optimal one, or
  // at one that proves the problem infeasible, which is optimal for the
  // problem with the artificial arcs; not with lower bounds, whose flow
- // start() puts back in the original form only when it is optimal
+ // start() puts back in the original form only when it is optimal. Called
+ // only on a basis that init() has built: solve() drops the basis and the
+ // mark of its repair first, so that a run whose init() fails (supplies
+ // whose sum has the wrong sign for the supply type) leaves none
  ProblemType finish( ProblemType pt ) {
   _warm = pt == OPTIMAL || ( pt == INFEASIBLE && ! _has_lower );
   return( pt );

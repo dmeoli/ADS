@@ -2325,6 +2325,12 @@ engineered_lemon  lemon-flow-engine      motore dei flussi di MaxFlowObserver
 engineered_lemon  lemon-warm-mcf         flussi di costo minimo a caldo
 engineered_lemon  lemon-warm-preflow     Preflow da un flusso con deficit
 engineered_lemon  lemon-warm-observers   osservatori sui riavvii a caldo
+engineered_lemon  lemon-tap-edge         i due archi di un lato, rifiutati
+engineered_lemon  lemon-warm-infinite-upper limiti infiniti tenuti da warmUpper
+engineered_lemon  lemon-warm-failed-init init fallito: nessuna base a caldo
+engineered_lemon  lemon-warm-preflow-network PreflowEngine su un'altra rete
+engineered_lemon  lemon-warm-preflow-round-off deficit di arrotondamento
+engineered_lemon  lemon-warm-differential motori a caldo contro quelli da zero
 
 # the headers of both sets split into the part of the book and the
 # engineered one: the header of the book alone gives both, and the new
