@@ -289,7 +289,8 @@ ADS_TEST( "fast-hash-keyed" )
  for( std::uint64_t s = 1 ; s <= 40 ; ++s )
   for( const int shift : { 0 , 32 } ) {
    const std::size_t n = 20000;
-   PrefixFilter< std::uint64_t > F( n , FastHash< std::uint64_t >( s ) );
+   detail::PrefixFilter< std::uint64_t > F( n ,
+					    FastHash< std::uint64_t >( s ) );
    for( std::uint64_t k = 0 ; k < n ; ++k )
     F.insert( k << shift );
    std::size_t f = 0;
