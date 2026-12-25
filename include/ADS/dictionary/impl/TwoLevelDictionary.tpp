@@ -27,7 +27,7 @@ TwoLevelDictionary::anchorsOf( const FrontCodedDictionary & F ,
  for( std::size_t k = 0 ; k < F.anchors() ; ++k ) {
   const std::string_view a = F.anchorString( k );
   if( ! A.empty() && ( A.back() == a ) ) {  // a repeated anchor: one
-   if( first.empty() )                       // place, its first
+   if( first.empty() )                      // place, its first
     for( std::size_t j = 0 ; j < k ; ++j )
      first.push_back( j );
    continue;

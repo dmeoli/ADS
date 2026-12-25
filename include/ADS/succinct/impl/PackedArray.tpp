@@ -273,7 +273,7 @@ inline void TritArray::persist( A & a )
 inline bool TritArray::persistAudit( void ) const
 {
  return( std::all_of( f_y.begin() , f_y.end() ,
-		      []( std::uint8_t x ) { return( x < 243 ); } ) );
+		       []( std::uint8_t x ) { return( x < 243 ); } ) );
  }
 
 /*--------------------------------------------------------------------------*/

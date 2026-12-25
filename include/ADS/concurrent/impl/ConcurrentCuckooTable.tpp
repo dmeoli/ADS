@@ -749,9 +749,8 @@ void ConcurrentCuckooTable< K , V , H , Eq >::migrate( std::size_t c ) const
  const std::size_t lo = c * S , hi = lo + S , nlo = lo << d , nhi = hi << d;
  // the part counted as migrated also when it throws, its exception kept
  // for the thread that doubles, which then keeps the old table
- detail::CommitGuard done( [ & ] {
-  f_done.fetch_add( 1 , std::memory_order_release );
-  } );
+ detail::CommitGuard done(
+   [ & ] { f_done.fetch_add( 1 , std::memory_order_release ); } );
  const auto lockLeft = [ & ] {
   while( f_leftLock.exchange( true , std::memory_order_acquire ) )
    detail::spinPause();
@@ -777,9 +776,8 @@ void ConcurrentCuckooTable< K , V , H , Eq >::migrate( std::size_t c ) const
     placed = placeInto( N , h , std::move( O.S( i ) ) );
    if( ! placed ) {  // rare: kept apart, for the table twice as large
     lockLeft();
-    detail::CommitGuard unlock( [ & ] {
-     f_leftLock.store( false , std::memory_order_release );
-     } );
+    detail::CommitGuard unlock(
+      [ & ] { f_leftLock.store( false , std::memory_order_release ); } );
     if constexpr( std::is_copy_constructible_v< Slot > )
      f_left.push_back( std::as_const( O.S( i ) ) );
     else

@@ -589,9 +589,7 @@ ADS_TEST( "emit-linkcut-order" )
    else
     f.link( e.key.first , e.key.second );
    }
-  void on( const EEra & e ) noexcept {
-   f.cut( e.key.first , e.key.second );
-   }
+  void on( const EEra & e ) noexcept { f.cut( e.key.first , e.key.second ); }
   };
  {
   // the forest { [ 1 , 2 ] }: in the order of the first events the
@@ -609,8 +607,8 @@ ADS_TEST( "emit-linkcut-order" )
    t.cut( 1 , 2 );
    t.link( 0 , 2 );
    }
-  CHECK( ( r.cycles == 0 ) && r.f.connected( 0 , 1 ) &&
-	 r.f.connected( 1 , 2 ) );
+  CHECK( ( r.cycles == 0 ) && r.f.connected( 0 , 1 ) && r.f.connected( 1 ,
+								       2 ) );
   }
  // random batches of links and cuts on a mirror that checks each link
  const int n = 12;

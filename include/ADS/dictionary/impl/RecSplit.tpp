@@ -614,7 +614,7 @@ bool RecSplit< T , L , H >::persistAudit( void ) const
   };
  auto place = [ & ]( std::size_t j , std::uint64_t k ) {
   return( f_place.access( j ) + std::uint64_t( j ) * std::uint64_t( f_dp ) +
-	  ( ( k * f_beta ) >> 16 ) );
+	   ( ( k * f_beta ) >> 16 ) );
   };
  const auto & t = *f_t;
  if( ( keys( 0 ) != 0 ) || ( keys( f_nb ) != f_n ) )

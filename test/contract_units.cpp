@@ -62,16 +62,16 @@ int main( void )
  std::thread t( [ & ] { goA = contractArriveA( go ); } );
  const bool goB = contractArriveB( go );
  t.join();
- const bool together = goA && goB && contractCheckA( go ) &&
-		       contractCheckB( go );
+ const bool together =
+   goA && goB && contractCheckA( go ) && contractCheckB( go );
  // a call of A alone fails the witness after its wait, and the call of B
  // that arrives later makes no body; then the caller throws at either
  // level, so that no run returns with a body skipped
  ADS::detail::RunWitness fail( 2 );
  const bool skipA = ! contractArriveA( fail );
  const bool skipB = ! contractArriveB( fail );
- const bool thrown = ( ! contractCheckA( fail ) ) &&
-		     ( ! contractCheckB( fail ) );
+ const bool thrown =
+   ( ! contractCheckA( fail ) ) && ( ! contractCheckB( fail ) );
  const bool ok = ( refused == 0 ) && ( a.load() == 200 ) &&
 		 ( b.load() == 200 ) && together && skipA && skipB && thrown;
  std::cout << "unit A " << a.load() << " calls, unit B " << b.load()

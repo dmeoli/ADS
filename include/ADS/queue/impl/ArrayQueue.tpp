@@ -20,7 +20,8 @@ namespace ADS
 template< class T >
 ArrayQueue< T >::ArrayQueue( std::size_t dim )
     : f_A( dim ? std::allocator< T >().allocate( dim ) : nullptr ,
-	   Free{ dim } ) ,
+	   Free
+{ dim } ) ,
       f_size( 0 ) , f_head( 0 ) , f_capacity( dim )
 { }
 

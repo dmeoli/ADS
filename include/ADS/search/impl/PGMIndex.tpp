@@ -266,8 +266,9 @@ inline std::uint64_t pgmOrd( const K & k )
  if constexpr( std::is_floating_point_v< K > ) {
   constexpr std::uint64_t sign = std::uint64_t( 1 ) << 63;
   const std::uint64_t b = std::bit_cast< std::uint64_t >( double( k ) ) ,
-    m = std::uint64_t( std::int64_t( b ) >> 63 );  // all 1 if negative
-  return( ( b ^ ( m | sign ) ) - m );  // -b if negative: -0 as +0
+		      m = std::uint64_t( std::int64_t( b ) >>
+					 63 );  // all 1 if negative
+  return( ( b ^ ( m | sign ) ) - m );          // -b if negative: -0 as +0
   }
  else if constexpr( std::is_signed_v< K > )
   return( std::uint64_t( std::int64_t( k ) ) ^ ( std::uint64_t( 1 ) << 63 ) );
@@ -468,8 +469,7 @@ inline void PGMIndex< K , E , R >::persist( A & a )
 	    "the levels of a PGMIndex" );
  // the places of each level from 0 to the size of the level below
  for( std::size_t l = 0 ; l < f_L.size() ; ++l )
-  a.require( ( ! f_L[ l ].start.empty() ) &&
-	       ( f_L[ l ].start.front() == 0 ) &&
+  a.require( ( ! f_L[ l ].start.empty() ) && ( f_L[ l ].start.front() == 0 ) &&
 	       ( f_L[ l ].start.back() ==
 		 ( l == 0 ? f_A.size() : f_L[ l - 1 ].key.size() ) ) ,
 	     "the places of a level of a PGMIndex" );
@@ -498,8 +498,8 @@ bool PGMIndex< K , E , R >::persistAudit( void ) const
        ! std::isfinite( L.line[ i ].icpt ) ||
        ! std::isfinite( L.line[ i ].slope ) )
     return( false );
-   const std::uint64_t k = l == 0 ? ord( f_A[ L.start[ i ] ] )
-				  : f_L[ l - 1 ].key[ L.start[ i ] ];
+   const std::uint64_t k =
+     l == 0 ? ord( f_A[ L.start[ i ] ] ) : f_L[ l - 1 ].key[ L.start[ i ] ];
    if( k != L.key[ i ] )
     return( false );
    }

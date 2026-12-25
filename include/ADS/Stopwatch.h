@@ -52,7 +52,7 @@ class Stopwatch
 /*--------------------------------------------------------------------------*/
  public:
  using Clock = std::chrono::steady_clock;  ///< the clock read
- using Duration = Clock::duration;          ///< a time measured
+ using Duration = Clock::duration;         ///< a time measured
 
  /// the stopwatch, started
  Stopwatch( void ) : f_start( Clock::now() ) { }

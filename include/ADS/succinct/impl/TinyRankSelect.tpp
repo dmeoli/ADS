@@ -406,7 +406,7 @@ bool BasicTinyRankSelect< L0 >::shaped( bool b ) const
        ( u * ( m + 1 ) > mid.size() - at ) )
     return( false );
    std::size_t prior = 0 , Mp = 0;  // the long ranges before i, M[ i - 1 ]
-   unsigned most = 0;               // the bits of the longest one
+   unsigned most = 0;              // the bits of the longest one
    for( std::size_t i = 0 ; i <= m ; ++i ) {
     const std::size_t Mi = sMid( j * a + i * bb ) - o0;
     if( ( i > 0 ) && ( Mi - Mp >= kAlpha ) ) {  // the range i - 1 is long
@@ -455,8 +455,8 @@ void BasicTinyRankSelect< L0 >::persist( A & a )
   const Tree & T = f_t[ b ];
   const std::size_t c = b ? f_ones : n - f_ones;
   if( c == 0 ) {
-   a.require( f_top[ b ].empty() && f_mid[ b ].empty() &&
-		f_bot[ b ].empty() && f_head[ b ].empty() ,
+   a.require( f_top[ b ].empty() && f_mid[ b ].empty() && f_bot[ b ].empty() &&
+		f_head[ b ].empty() ,
 	      "the trees of a TinyRankSelect" );
    continue;
    }
@@ -468,14 +468,15 @@ void BasicTinyRankSelect< L0 >::persist( A & a )
 		      std::max< std::size_t >( 1 , kAlpha * mu / 8 ) ) ,
 		    G = f_head[ b ].size() / 3 ,
 		    t = ( c - 1 ) / ra + 1;  // the ranges of the top
-  a.require( ( T.A == unsigned( std::countr_zero( ra ) ) ) &&
-	       ( T.Bb == ( T.A + 1 ) / 2 ) &&
-	       ( T.wo == unsigned( std::max(
-			   1 , int( std::bit_width( nr - 1 ) ) ) ) ) &&
-	       ( f_head[ b ].size() % 3 == 0 ) && ( G <= t ) &&
-	       ( T.wg == ( G ? unsigned( std::bit_width( G - 1 ) ) : 0u ) ) &&
-	       ( T.wo + T.wg <= 64 ) ,
-	     "the trees of a TinyRankSelect" );
+  a.require(
+    ( T.A == unsigned( std::countr_zero( ra ) ) ) &&
+      ( T.Bb == ( T.A + 1 ) / 2 ) &&
+      ( T.wo == unsigned( std::max( 1 ,
+				    int( std::bit_width( nr - 1 ) ) ) ) ) &&
+      ( f_head[ b ].size() % 3 == 0 ) && ( G <= t ) &&
+      ( T.wg == ( G ? unsigned( std::bit_width( G - 1 ) ) : 0u ) ) &&
+      ( T.wo + T.wg <= 64 ) ,
+    "the trees of a TinyRankSelect" );
   // a field of the top for each range and one more
   const std::uint64_t w = T.wo + T.wg;
   a.requireSize( f_top[ b ].size() , persistCount( t , w , 1 , w ) ,

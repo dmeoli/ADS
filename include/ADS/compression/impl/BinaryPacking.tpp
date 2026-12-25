@@ -357,13 +357,11 @@ patchedUnpack( std::span< const std::uint8_t > in , std::size_t n ,
    ADS_REQUIRE_INPUT( at < end , "a block of a patched packing" );
    beta = in[ at++ ];
    }
-  ADS_REQUIRE_INPUT( ( b <= beta ) && ( beta <= 32 ) &&
-		       ( c <= int( kBlock ) ) ,
+  ADS_REQUIRE_INPUT( ( b <= beta ) && ( beta <= 32 ) && ( c <= int( kBlock ) ) ,
 		     "the widths of a patched packing" );
   const std::size_t hb =
     ( std::size_t( c ) * std::size_t( beta - b ) + 7 ) / 8;
-  ADS_REQUIRE_INPUT( at + 16 * std::size_t( b ) + std::size_t( c ) + hb <=
-		       end ,
+  ADS_REQUIRE_INPUT( at + 16 * std::size_t( b ) + std::size_t( c ) + hb <= end ,
 		     "a block of a patched packing" );
   unpackBlock( in.data() + at , o , b , false , nullptr );
   at += 16 * std::size_t( b );

@@ -385,8 +385,8 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  /// \throw what an allocation throws, only for an allocator that neither
  /// propagates on a move assignment nor is always equal, whose unequal
  /// instances make the places move one by one
- PointerTable & operator=( PointerTable && o ) noexcept(
-   detail::moveAssignNoexcept< A > );
+ PointerTable &
+ operator=( PointerTable && o ) noexcept( detail::moveAssignNoexcept< A > );
 
  /// no object, the places kept; the objects are not touched
  void clear( void );
@@ -691,8 +691,8 @@ class PointerTable< T , Eq , A , Policy >
  /// \throw what an allocation throws, only for an allocator that neither
  /// propagates on a move assignment nor is always equal, whose unequal
  /// instances make the places move one by one
- PointerTable & operator=( PointerTable && o ) noexcept(
-   detail::moveAssignNoexcept< A > );
+ PointerTable &
+ operator=( PointerTable && o ) noexcept( detail::moveAssignNoexcept< A > );
 
  /// no object, the places kept; the objects are not touched
  void clear( void );

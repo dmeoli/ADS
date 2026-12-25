@@ -255,8 +255,8 @@ tansDecompress( std::span< const std::uint8_t > in )
   if( p < 0 )
    break;
   const std::size_t e = std::min(
-    common , i + kTansWays * ( std::size_t( p ) / ( kTansWays * kTansLog ) +
-			       1 ) );
+    common ,
+    i + kTansWays * ( std::size_t( p ) / ( kTansWays * kTansLog ) + 1 ) );
   for( ; i < e ; i += kTansWays ) {
    for( std::size_t g = 0 ; g < kTansStreams ; ++g ) {
     std::uint8_t * o = out.data() + ( g == 0 ? 0 : h ) + i;

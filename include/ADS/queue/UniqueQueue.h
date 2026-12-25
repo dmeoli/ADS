@@ -185,8 +185,8 @@ class UniqueQueue
 		  std::conditional_t< hashed , Hash , DefaultHash< T > > > ,
    NoIndex >;
 
- List< T > f_L;           ///< the items, the front first
- std::size_t f_size = 0;  ///< the number of items
+ List< T > f_L;                        ///< the items, the front first
+ std::size_t f_size = 0;               ///< the number of items
  ADS_NO_UNIQUE_ADDRESS Index f_index;  ///< the positions, if hashed
 
  };  // end( class UniqueQueue )

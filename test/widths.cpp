@@ -114,14 +114,13 @@ ADS_TEST( "narrow" )
 {
  CHECK( narrow< std::uint32_t >( std::uint64_t( UINT32_MAX ) , "" ) ==
 	UINT32_MAX );
- CHECK_THROWS( ( void )narrow< std::uint32_t >(
-		 std::uint64_t( UINT32_MAX ) + 1 , "" ) ,
-	       std::length_error );
+ CHECK_THROWS(
+   ( void )narrow< std::uint32_t >( std::uint64_t( UINT32_MAX ) + 1 , "" ) ,
+   std::length_error );
  CHECK( narrow< int >( std::size_t( INT_MAX ) , "" ) == INT_MAX );
  CHECK_THROWS( ( void )narrow< int >( std::size_t( INT_MAX ) + 1 , "" ) ,
 	       std::length_error );
- CHECK_THROWS( ( void )narrow< std::size_t >( -1 , "" ) ,
-	       std::length_error );
+ CHECK_THROWS( ( void )narrow< std::size_t >( -1 , "" ) , std::length_error );
  CHECK( narrow< std::uint8_t >( 255 , "" ) == 255 );
  CHECK_THROWS( ( void )narrow< std::uint8_t >( 256 , "" ) ,
 	       std::length_error );
@@ -152,8 +151,7 @@ ADS_TEST( "limits-every-build" )
  // the texts
  CHECK( atLimit( s.size() - 1 , [ & ] { FMIndex f( s ); } ) );
  CHECK( atLimit( s.size() - 1 , [ & ] { HuffmanFMIndex f( s ); } ) );
- CHECK( atLimit( s.size() - 1 ,
-		 [ & ] { ( void )lz77ParseLinear( s ); } ) );
+ CHECK( atLimit( s.size() - 1 , [ & ] { ( void )lz77ParseLinear( s ); } ) );
  CHECK( atLimit( s.size() - 1 , [ & ] {
   ( void )lzBicriteriaParse( s , LZBicriteriaGoal::time , 1000 );
   } ) );
@@ -162,24 +160,22 @@ ADS_TEST( "limits-every-build" )
  CHECK( atLimit( s.size() - 1 ,
 		 [ & ] { ( void )suffixArray< std::uint32_t >( s ); } ) );
  // the functions of the keys
- CHECK( atLimit( n - 1 ,
-		 [ & ] { MinimalPerfectHash< std::uint64_t > h( K ); } ) );
+ CHECK(
+   atLimit( n - 1 , [ & ] { MinimalPerfectHash< std::uint64_t > h( K ); } ) );
  CHECK( atLimit( n - 1 , [ & ] { PtrHash< std::uint64_t > h( K ); } ) );
  CHECK( atLimit( n - 1 , [ & ] { RecSplit< std::uint64_t > h( K ); } ) );
- CHECK( atLimit( n - 1 , [ & ] {
-  ConsensusRecSplit< std::uint64_t , 64 > h( K , 0.5 );
-  } ) );
+ CHECK( atLimit(
+   n - 1 , [ & ] { ConsensusRecSplit< std::uint64_t , 64 > h( K , 0.5 ); } ) );
  CHECK( atLimit( n - 1 ,
 		 [ & ] { FingerprintPerfectHash< std::uint64_t > h( K ); } ) );
- CHECK( atLimit( n - 1 , [ & ] {
-  OrderedMinimalPerfectHash< std::uint64_t > h( K );
-  } ) );
+ CHECK( atLimit(
+   n - 1 , [ & ] { OrderedMinimalPerfectHash< std::uint64_t > h( K ); } ) );
  CHECK( atLimit( 15 , [] { DotProductHash h( 16 , 2 ); } ) );
  // the filters and the sketches
- CHECK( atLimit( n - 1 ,
-		 [ & ] { BinaryFuseFilter< std::uint64_t > f( K ); } ) );
- CHECK( atLimit( 63 ,
-		 [] { CountingQuotientFilter< std::uint64_t > f( 10 ); } ) );
+ CHECK(
+   atLimit( n - 1 , [ & ] { BinaryFuseFilter< std::uint64_t > f( K ); } ) );
+ CHECK(
+   atLimit( 63 , [] { CountingQuotientFilter< std::uint64_t > f( 10 ); } ) );
  CHECK( atLimit( 63 , [] { MementoFilter<> f( 10 ); } ) );
  CHECK( atLimit( 63 , [] { MinHashSketch< std::uint64_t > m( 64 ); } ) );
  CHECK( atLimit( 9 , [] { VectorQuotientFilter< std::uint64_t > f( 10 ); } ) );
@@ -187,10 +183,10 @@ ADS_TEST( "limits-every-build" )
  CHECK( atLimit( n - 1 , [ & ] { LAVector v( K ); } ) );
  CHECK( atLimit( 0 , [ & ] { PartitionedEliasFano p( K ); } ) );
  CHECK( atLimit( n - 1 , [ & ] { PGMIndex< std::uint64_t > p( K ); } ) );
- CHECK( atLimit( n - 1 ,
-		 [ & ] { CompressedPGMIndex< std::uint64_t > p( K ); } ) );
- CHECK( atLimit( n - 1 ,
-		 [ & ] { WordRangeMinimum< std::uint64_t > w( K ); } ) );
+ CHECK(
+   atLimit( n - 1 , [ & ] { CompressedPGMIndex< std::uint64_t > p( K ); } ) );
+ CHECK(
+   atLimit( n - 1 , [ & ] { WordRangeMinimum< std::uint64_t > w( K ); } ) );
  {
   std::vector< std::uint32_t > X( 40 );
   for( std::size_t i = 0 ; i < X.size() ; ++i )
@@ -201,7 +197,7 @@ ADS_TEST( "limits-every-build" )
   }
  {
   const std::vector< std::vector< std::size_t > > A = { { 1 } , { 2 } ,
-							 { 0 } };
+							{ 0 } };
   CHECK( atLimit( 2 , [ & ] { EliasFanoGraph e( A ); } ) );
   }
  // the graphs, the sets and the samplers
@@ -249,9 +245,9 @@ ADS_TEST( "memento-wide-storage" )
  check.template operator()< std::uint32_t >( 1000 );
  check.template operator()< std::uint64_t >( 1000 );
  check.template operator()< std::uint64_t >( 100000 );
- CHECK_THROWS( ( MementoFilter< std::uint64_t , std::uint64_t >( 1000 , 8 ,
-								  56 ) ) ,
-	       std::length_error );
+ CHECK_THROWS(
+   ( MementoFilter< std::uint64_t , std::uint64_t >( 1000 , 8 , 56 ) ) ,
+   std::length_error );
  }
 
 // the counts of CountingQuotientFilter saturate: two insertions of 2^63
@@ -312,8 +308,8 @@ ADS_TEST( "monte-carlo-bits" )
  ( void )halfSatisfiable( f , 1 , 200 , e );
  CHECK( ( seen > 50 ) && ( seen < 150 ) );
  const std::vector< std::vector< int > > I = { { 1 , 0 } , { 0 , 1 } } ,
-					   B = { { 1 , 2 } , { 3 , 4 } } ,
-					   C = { { 1 , 2 } , { 3 , 5 } };
+					 B = { { 1 , 2 } , { 3 , 4 } } ,
+					 C = { { 1 , 2 } , { 3 , 5 } };
  CHECK( freivalds( I , B , B , 20 , e ) );
  CHECK( ! freivalds( I , B , C , 20 , e ) );
  // the majority with no overflow, on every outcome of a few draws
@@ -404,8 +400,7 @@ ADS_TEST( "probe-products-past-2-32" )
  const std::size_t p = std::size_t( 1 ) << 40;  // a power of 2
  const Probing T = Probing::triangular();
  const std::size_t j = i % ( 2 * p );  // odd: ( j + 1 ) / 2 halved
- CHECK( T.at( h , i , p ) ==
-	( h % p + mulMod( j , ( j + 1 ) / 2 , p ) ) % p );
+ CHECK( T.at( h , i , p ) == ( h % p + mulMod( j , ( j + 1 ) / 2 , p ) ) % p );
  }
 
 /*--------------------------------------------------------------------------*/

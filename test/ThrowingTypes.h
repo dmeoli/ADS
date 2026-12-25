@@ -60,7 +60,7 @@ struct Probe
  static constexpr std::uint64_t kAlive = 0xA11CE5ULL;  ///< the canary
  static constexpr std::uint64_t kDead = 0xDEADULL;     ///< after destruction
 
- int id = 0;                    ///< the identity of the item
+ int id = 0;                     ///< the identity of the item
  std::uint64_t canary = kAlive;  ///< kAlive while alive
 
  /// the objects alive

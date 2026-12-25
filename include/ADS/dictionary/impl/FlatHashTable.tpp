@@ -901,16 +901,15 @@ std::size_t FlatHashTable< K , V , H , Eq , A >::grow( std::uint64_t x ,
   throw( std::length_error( "FlatHashTable::grow: more pairs than "
 			    "max_size()" ) );
  std::size_t i = 0;
- rebuild( twice ? ( G ? 2 * G : 2 ) : G ,
-	  [ & ]( FlatHashTable & o , auto & place ) {
-	   i = place( x );
-	   std::construct_at(
-	     &o.slot( i )->kv , std::piecewise_construct ,
-	     std::forward_as_tuple( std::forward< KK >( k ) ) ,
-	     std::forward_as_tuple( std::forward< Args >( a )... ) );
-	   o.ctrl( i ) = std::uint8_t( tag( x ) );
-	   ++o.f_size;
-	   } );
+ rebuild(
+   twice ? ( G ? 2 * G : 2 ) : G , [ & ]( FlatHashTable & o , auto & place ) {
+    i = place( x );
+    std::construct_at( &o.slot( i )->kv , std::piecewise_construct ,
+		       std::forward_as_tuple( std::forward< KK >( k ) ) ,
+		       std::forward_as_tuple( std::forward< Args >( a )... ) );
+    o.ctrl( i ) = std::uint8_t( tag( x ) );
+    ++o.f_size;
+    } );
  return( i );
  }
 
@@ -1040,9 +1039,8 @@ void FlatHashTable< K , V , H , Eq , A >::rebuild( std::size_t G , F && first )
   };
  if constexpr( FIRST ) {
   X.reserve( f_size );
-  walk( [ & ]( std::size_t i ) {
-   X.push_back( mix( slot( i )->kv.first ) );
-   } );
+  walk(
+    [ & ]( std::size_t i ) { X.push_back( mix( slot( i )->kv.first ) ); } );
   }
  if constexpr( MOVES )
   first( o , place );

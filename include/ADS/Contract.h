@@ -113,11 +113,9 @@ namespace detail
 /// the throw of a violated contract: a rare path, never inlined (also into
 /// a caller that the compiler flattens), so that a contract adds to its
 /// site only the test and a call
-[[noreturn]] ADS_COLD_PATH inline void violated( const char * kind ,
-						 const char * cond ,
-						 const char * func ,
-						 const char * file ,
-						 int line )
+[[noreturn]] ADS_COLD_PATH inline void
+violated( const char * kind , const char * cond , const char * func ,
+	  const char * file , int line )
 {
  throw( contract_violation( std::string( "ADS: " ) + kind + " ( " + cond +
 			    " ) violated in " + func + ", " + file + ":" +
@@ -233,30 +231,29 @@ inline std::uint64_t limitCap = std::numeric_limits< std::uint64_t >::max();
 /// the tests), at every level; a negative \f$ n \f$ is left to the
 /// preconditions
 template< std::integral N >
-inline void checkLimit( N n , std::uint64_t m , const char * what ,
-			const std::source_location & w =
-			  std::source_location::current() )
-{
+inline void checkLimit(
+  N n , std::uint64_t m , const char * what ,
+  const std::source_location & w = std::source_location::current() ) {
  if constexpr( std::is_signed_v< N > )
   if( n < 0 )
    return;
  if( ( std::uint64_t( n ) > m ) || ( std::uint64_t( n ) > detail::limitCap ) )
-  [[unlikely]] detail::exceeded( what , w );
+   [[unlikely]]
+  detail::exceeded( what , w );
  }
 
 /// the size \f$ n \f$ as a `U`, `what` the limit: `std::length_error` if
 /// it is negative or above the largest `U` (or above the cap of the tests),
 /// at every level
 template< std::integral U , std::integral N >
-[[nodiscard]] inline U narrow( N n , const char * what ,
-			       const std::source_location & w =
-				 std::source_location::current() )
+[[nodiscard]] inline U
+narrow( N n , const char * what ,
+	const std::source_location & w = std::source_location::current() )
 {
  if constexpr( std::is_signed_v< N > )
   if( n < 0 ) [[unlikely]]
    detail::exceeded( what , w );
- checkLimit( n , std::uint64_t( std::numeric_limits< U >::max() ) , what ,
-	     w );
+ checkLimit( n , std::uint64_t( std::numeric_limits< U >::max() ) , what , w );
  return( static_cast< U >( n ) );
  }
 
@@ -321,14 +318,14 @@ template< class X >
 class Kept
 {
  public:
- explicit Kept( const X & x ) : f_x( x ) {}
+ explicit Kept( const X & x ) : f_x( x ) { }
  Kept( const Kept & ) = delete;
  Kept & operator=( const Kept & ) = delete;
  [[nodiscard]] const X & operator*( void ) const noexcept { return( f_x ); }
 
  private:
- static constexpr bool kCopy = ( ADS_CONTRACTS >= 2 ) &&
-				 std::copy_constructible< X >;
+ static constexpr bool kCopy =
+   ( ADS_CONTRACTS >= 2 ) && std::copy_constructible< X >;
  std::conditional_t< kCopy , const X , const X & > f_x;
  };
 

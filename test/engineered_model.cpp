@@ -106,13 +106,13 @@ struct Copy
 {
  const std::vector< int > * src = nullptr;  ///< the array, for Rebuilt
  std::vector< int > v;                      ///< the copy
- int fuse = -1;        ///< the events before the throw, none if negative
- int leave = -1;       ///< the assignments before it leaves, likewise
- bool left = false;    ///< whether it left
- bool stale = false;   ///< whether Rebuilt came since the last read
- int open = 0;         ///< the groups begun and not ended
- bool threw = false;   ///< whether it threw in the group open
- std::size_t size = 0 , got = 0;  ///< the events of the group, and heard
+ int fuse = -1;       ///< the events before the throw, none if negative
+ int leave = -1;      ///< the assignments before it leaves, likewise
+ bool left = false;   ///< whether it left
+ bool stale = false;  ///< whether Rebuilt came since the last read
+ int open = 0;        ///< the groups begun and not ended
+ bool threw = false;  ///< whether it threw in the group open
+ std::size_t size = 0 , got = 0;   ///< the events of the group, and heard
  unsigned effects = 0 , seen = 0;  ///< their effects, and heard
  int wrong = 0;  ///< the events that do not start from the copy, the
 		 ///< groups that do not hold what they say
@@ -277,14 +277,14 @@ struct GridCopy
  };
 
 /// a check that tells the sequence and the step where it fails
-#define MODEL_CHECK( c , what )                                             \
- do {                                                                       \
-  if( ! ( c ) )                                                             \
-   throw( test::Failure( std::string( __FILE__ ) + ":" +                    \
-			 std::to_string( __LINE__ ) + ": " + ( what ) +     \
-			 " (seed " + std::to_string( seed ) + ", step " +   \
-			 std::to_string( step ) + ")" ) );                  \
-  } while( false )
+#define MODEL_CHECK( c, what )                                                \
+ do {                                                                         \
+  if( ! ( c ) )                                                               \
+   throw( test::Failure( std::string( __FILE__ ) + ":" +                      \
+			 std::to_string( __LINE__ ) + ": " + ( what ) +       \
+			 " (seed " + std::to_string( seed ) + ", step " +     \
+			 std::to_string( step ) + ")" ) );                    \
+ } while( false )
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ THE ARRAY ---------------------------------*/
@@ -337,7 +337,9 @@ void arraySequence( unsigned seed )
    return;
    }
   switch( pick( 12 ) ) {
-   case 0: case 1: case 2:
+   case 0:
+   case 1:
+   case 2:
     if( n > 0 )
      a.set( std::size_t( pick( int( n ) ) ) , pick( 50 ) );
     break;
@@ -345,11 +347,14 @@ void arraySequence( unsigned seed )
     if( n > 0 )
      a.add( std::size_t( pick( int( n ) ) ) , 1 + pick( 3 ) );
     break;
-   case 4: case 5: case 6:
+   case 4:
+   case 5:
+   case 6:
     if( n < 12 )
      a.push_back( pick( 50 ) );
     break;
-   case 7: case 8:
+   case 7:
+   case 8:
     if( n > 0 )
      a.pop_back();
     break;
@@ -384,14 +389,20 @@ void arraySequence( unsigned seed )
  for( ; step < steps() ; ++step ) {
   const bool quiet = bs.empty() && qs.empty();
   switch( pick( 20 ) ) {
-   case 0: case 1: case 2: case 3: case 4: case 5:
+   case 0:
+   case 1:
+   case 2:
+   case 3:
+   case 4:
+   case 5:
     guarded( change );
     break;
    case 6:
     if( bs.size() < 3 )
      bs.push_back( ADS::batch( a ) );
     break;
-   case 7: case 8:
+   case 7:
+   case 8:
     if( ! bs.empty() )
      guarded( [ & ]( void ) {
       Batch< Arr > b = std::move( bs.back() );
@@ -467,11 +478,13 @@ void arraySequence( unsigned seed )
      g.end();
      }
     break;
-   case 15: case 16:  // a checkpoint of the log
+   case 15:
+   case 16:  // a checkpoint of the log
     if( quiet )
      snaps[ log.checkpoint() ] = a.values();
     break;
-   case 17: case 18:  // a rollback of the log, to a checkpoint still valid
+   case 17:
+   case 18:  // a rollback of the log, to a checkpoint still valid
     if( quiet ) {
      const std::size_t lo = log.checkpoint() - log.size();
      std::vector< std::size_t > T;
@@ -586,11 +599,14 @@ void gridSequence( unsigned seed )
   auto & a = g.row( std::size_t( pick( int( g.rows() ) ) ) );
   const std::size_t n = a.size();
   switch( pick( 8 ) ) {
-   case 0: case 1: case 2:
+   case 0:
+   case 1:
+   case 2:
     if( n > 0 )
      a.set( std::size_t( pick( int( n ) ) ) , pick( 50 ) );
     break;
-   case 3: case 4:
+   case 3:
+   case 4:
     if( n < 8 )
      a.push_back( pick( 50 ) );
     break;
@@ -623,7 +639,12 @@ void gridSequence( unsigned seed )
   };
  for( ; step < steps() ; ++step ) {
   switch( pick( 16 ) ) {
-   case 0: case 1: case 2: case 3: case 4: case 5:
+   case 0:
+   case 1:
+   case 2:
+   case 3:
+   case 4:
+   case 5:
     guarded( change );
     break;
    case 6:
@@ -635,7 +656,8 @@ void gridSequence( unsigned seed )
 	ADS::batch( g.row( std::size_t( pick( int( g.rows() ) ) ) ) ) );
      }
     break;
-   case 7: case 8:  // the innermost batch closed
+   case 7:
+   case 8:  // the innermost batch closed
     guarded( [ & ]( void ) {
      if( ! rbs.empty() ) {
       Batch< Grid::Row > b = std::move( rbs.back() );

@@ -844,7 +844,7 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
  /// \f$ w_1 \f$ (none for an insertion and a deletion)
  struct Change
  {
-  int u , v;                       ///< the ends
+  int u , v;                        ///< the ends
   std::optional< Weight > w0 , w1;  ///< the weights before and after
   };
  std::vector< Change > f_edits;  ///< those of a query
@@ -1029,8 +1029,8 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
   if( std::cmp_less( w , 0 ) )
    throw( std::invalid_argument( "MaxFlowObserver: a negative capacity" ) );
   if( std::cmp_greater( w , std::numeric_limits< long long >::max() ) )
-   throw( std::invalid_argument(
-     "MaxFlowObserver: a capacity beyond LLONG_MAX" ) );
+   throw(
+     std::invalid_argument( "MaxFlowObserver: a capacity beyond LLONG_MAX" ) );
   return( static_cast< long long >( w ) );
   }
 

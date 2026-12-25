@@ -556,8 +556,8 @@ bool AdaptiveRadixTree< V >::empty( void ) const
 
 template< class V >
 void AdaptiveRadixTree< V >::addLeaf( void ** ref , Node * n ,
-				      unsigned char b , std::string_view k ,
-				      const V & v )
+				      unsigned char b ,
+				      std::string_view k , const V & v )
 {
  Leaf * w = newLeaf( k , v );
  try {
@@ -703,7 +703,7 @@ bool AdaptiveRadixTree< V >::insert( std::string_view k , const V & v )
   if( d + n->plen > c ) {  // the prefix splits at c - d
    const std::uint32_t m = std::uint32_t( c - d );
    Leaf * w = newLeaf( k , v );  // the leaf and the node made before any
-   Node4 * top;                  // change, so that a throw changes nothing
+   Node4 * top;                 // change, so that a throw changes nothing
    try {
     top = make< Node4 >();
     }

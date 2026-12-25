@@ -255,8 +255,8 @@ class Incumbent
  template< class F >
  bool offer( const V & v , F && f ) {
   if constexpr( ( kind == incumbent_kind::atomic ) && ! carries )
-   return( atomicMin( f_line.v , v , std::memory_order_relaxed ,
-		      f_line.better ) );
+   return(
+     atomicMin( f_line.v , v , std::memory_order_relaxed , f_line.better ) );
   else {
    if constexpr( kind != incumbent_kind::locked )
     if( ! f_line.better( v , value() ) )

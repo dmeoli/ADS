@@ -2077,8 +2077,8 @@ ADS_TEST( "mod-coalesce-by-key" )
 // the net event of each run, the one pushed, and the large ones complete
 ADS_TEST( "mod-pending-reuse" )
 {
- mod::Pending< Net , NetKeyOf , NetComposeOf , DefaultHash< std::uint64_t > >
-   p;
+ mod::Pending< Net , NetKeyOf , NetComposeOf ,
+	       DefaultHash< std::uint64_t > > p;
  for( int round = 0 ; round < 2 ; ++round ) {
   for( int i = 0 ; i < 65536 ; ++i )
    p.push( NetEv( Raise{ i , i + 1 , 0 , 1 } ) );
@@ -3432,8 +3432,7 @@ ADS_TEST( "mod-undolog-throw" )
 // under its guard of as(), and the end of a guard that may throw
 ADS_TEST( "mod-subject-gaps" )
 {
- static_assert(
-   ! noexcept( std::declval< Unheard< KD , int > & >().end() ) );
+ static_assert( ! noexcept( std::declval< Unheard< KD , int > & >().end() ) );
  // group_end() all the same, dynamic and static
  {
   KD d( 2 );

@@ -175,10 +175,8 @@ class CerealArchive
    if( n > v.max_size() )
     throw( PersistError( std::string( "ADS: an archive of cereal: " ) +
 			 "corrupted: the size of an array" ) );
-   constexpr std::size_t B = PersistBlock< E >
-			       ? std::max< std::size_t >( 4096 / sizeof( E ) ,
-							   1 )
-			       : 1;
+   constexpr std::size_t B =
+     PersistBlock< E > ? std::max< std::size_t >( 4096 / sizeof( E ) , 1 ) : 1;
    v.clear();
    for( std::size_t i = 0 ; i < n ; ) {
     const std::size_t k = std::min< std::size_t >( B , std::size_t( n ) - i );
@@ -323,7 +321,7 @@ void load( Ar & a , BitVector & b )
   std::vector< Word > W;
   for( std::size_t i = 0 ; i < nw ; ) {
    const std::size_t k = std::min< std::size_t >( 512 ,
-						   std::size_t( nw ) - i );
+						  std::size_t( nw ) - i );
    W.resize( i + k );
    a( cereal::binary_data( W.data() + i , k * sizeof( Word ) ) );
    i += k;

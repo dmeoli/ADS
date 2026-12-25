@@ -603,9 +603,7 @@ ADS_TEST( "bgl-parallel" )
  struct Deleted
  {
   std::vector< double > w;
-  void on( const EdgeDeleted< double > & e ) noexcept {
-   w.push_back( e.key );
-   }
+  void on( const EdgeDeleted< double > & e ) noexcept { w.push_back( e.key ); }
   };
  Deleted k;
  ObservedGraph< decltype( va ) , Static< Deleted > > ov( va , k );

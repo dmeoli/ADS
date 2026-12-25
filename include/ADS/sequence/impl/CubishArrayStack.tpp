@@ -74,8 +74,7 @@ std::size_t CubishArrayStack< T >::capacity( void ) const
  }
 
 template< class T >
-typename CubishArrayStack< T >::Mid
-CubishArrayStack< T >::newMid( void )
+typename CubishArrayStack< T >::Mid CubishArrayStack< T >::newMid( void )
 {
  if( f_spareMid.L )  // the one kept, with no leaf
   return( std::exchange( f_spareMid , Mid() ) );
@@ -244,8 +243,7 @@ void CubishArrayStack< T >::rebuild( std::size_t n )
  for( std::size_t i = 0 ; i < f_n ; ++i ) {
   if( o.f_mids.empty() || ( o.f_mids.back().n == C ) )
    o.f_mids.push_back( o.newMid() );
-  o.pushBack( o.f_mids.back() ,
-	      T( std::move_if_noexcept( ( *this )[ i ] ) ) );
+  o.pushBack( o.f_mids.back() , T( std::move_if_noexcept( ( *this )[ i ] ) ) );
   }
  o.f_n = f_n;
  swap( o );

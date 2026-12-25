@@ -67,9 +67,9 @@ namespace detail
 /// relaxed for `release`, o itself otherwise
 constexpr std::memory_order loadOrder( std::memory_order o ) noexcept
 {
- return( o == std::memory_order_acq_rel ? std::memory_order_acquire
-	 : o == std::memory_order_release ? std::memory_order_relaxed
-					  : o );
+ return( o == std::memory_order_acq_rel   ? std::memory_order_acquire
+	  : o == std::memory_order_release ? std::memory_order_relaxed
+					   : o );
  }
 
 /// the atomics a of value type T: `std::atomic< T >` and
@@ -78,9 +78,9 @@ template< class A , class T >
 concept AtomicOf = requires( A & a , T & c , const T & v ,
 			     std::memory_order o )
 {
-   { a.load( o ) } -> std::convertible_to< T >;
-   { a.compare_exchange_weak( c , v , o , o ) } -> std::same_as< bool >;
-   };
+ { a.load( o ) } -> std::convertible_to< T >;
+ { a.compare_exchange_weak( c , v , o , o ) } -> std::same_as< bool >;
+ };
 
 }  // end( namespace detail )
 
@@ -130,10 +130,9 @@ bool atomicMax( A && a , const T & v ,
 		std::memory_order order = std::memory_order_seq_cst ,
 		Less less = Less() )
 {
- return( atomicMin( std::forward< A >( a ) , v , order ,
-		    [ & ]( const auto & x , const auto & y ) {
-		     return( less( y , x ) );
-		     } ) );
+ return( atomicMin(
+   std::forward< A >( a ) , v , order ,
+   [ & ]( const auto & x , const auto & y ) { return( less( y , x ) ); } ) );
  }
 
 /*--------------------------------------------------------------------------*/

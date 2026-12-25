@@ -277,7 +277,7 @@ bool JumpTrie< U , V , W , Hashed >::insert( U x , const V & v )
  const int i0 = i;
  Node * top = nullptr;  // the first new node, the child of u
  Node * b = u;
- int hashed = 0;        // the levels whose tables have the new node
+ int hashed = 0;  // the levels whose tables have the new node
  try {
   for( ; i < W ; ++i ) {
    Node * c = f_pool.make();

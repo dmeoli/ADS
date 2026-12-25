@@ -103,8 +103,8 @@ void TieredVector< T , A >::insertFront( std::size_t i , T && x )
  const std::size_t w = f_g + i - 1;  // the virtual place of x
  const std::size_t k = w >> f_lg;
  const std::size_t h = ( f_g - 1 ) >> f_lg;  // the block of the new first
- for( std::size_t j = h ; j < k ; ++j ) {  // the first item of each block
-  Block & p = f_blocks[ j ];             // to the back of the one before
+ for( std::size_t j = h ; j < k ; ++j ) {      // the first item of each block
+  Block & p = f_blocks[ j ];                 // to the back of the one before
   Block & q = f_blocks[ j + 1 ];
   p.off = ( p.off + 1 ) & m;
   p.a[ ( p.off + m ) & m ] = std::move( q.a[ q.off ] );
@@ -177,7 +177,7 @@ void TieredVector< T , A >::eraseBack( std::size_t i )
   }
  --f_n;
  if( f_g + f_n + 2 * f_b <= f_blocks.size() * f_b )  // a second block
-  f_blocks.pop_back();   // empty at the back: the last freed, the other kept
+  f_blocks.pop_back();  // empty at the back: the last freed, the other kept
  }
 
 template< class T , class A >

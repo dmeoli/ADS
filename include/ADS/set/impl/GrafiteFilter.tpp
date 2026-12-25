@@ -242,8 +242,8 @@ inline void GrafiteFilter< T >::persist( A & a )
 	    "the parameters of a GrafiteFilter" );
  // r = max( 1 , n 2^( B - 2 ) ), the universe of the codes, of the n
  // distinct keys at most
- a.require( ( f_r == std::max< std::uint64_t >(
-			1 , std::uint64_t( f_n ) << ( f_B - 2 ) ) ) &&
+ a.require( ( f_r == std::max< std::uint64_t >( 1 , std::uint64_t( f_n )
+						     << ( f_B - 2 ) ) ) &&
 	      ( std::uint64_t( f_codes.universe() ) == f_r ) &&
 	      ( f_codes.size() <= f_n ) ,
 	    "the codes of a GrafiteFilter" );

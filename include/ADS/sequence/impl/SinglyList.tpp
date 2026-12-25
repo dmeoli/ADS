@@ -22,7 +22,8 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 template< class T >
-SinglyList< T >::SinglyList( std::initializer_list< T > items ) : SinglyList()
+SinglyList< T >::SinglyList( std::initializer_list< T > items )
+    : SinglyList()
 {
  Pos p = nullptr;
  for( const auto & v : items ) {

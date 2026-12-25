@@ -151,7 +151,8 @@ class MultiStack
  /// that `T` needs no default constructor and no item outlives its `pop()`
  struct Cell
  {
-  union {
+  union
+  {
    T value;  ///< the item, built in the cells of the stacks only
    };
   /// the cell below in its stack, -1 at the bottom; in a free cell, the
@@ -163,10 +164,13 @@ class MultiStack
 
   /// a free cell, for an item that is trivial, so that the cells are
   /// trivial too and moved as bytes when the vector grows
-  Cell( void ) requires std::is_trivial_v< T > = default;
+  Cell( void )
+   requires std::is_trivial_v< T >
+  = default;
 
   /// a copy of the bytes, for an item that is trivially copyable
-  Cell( const Cell & o ) requires std::is_trivially_copyable_v< T >
+  Cell( const Cell & o )
+   requires std::is_trivially_copyable_v< T >
   = default;
 
   /// a copy, with the item if the cell has one
@@ -176,7 +180,9 @@ class MultiStack
    }
 
   /// a copy of the bytes, for an item that is trivially copyable
-  Cell( Cell && o ) requires std::is_trivially_copyable_v< T > = default;
+  Cell( Cell && o )
+   requires std::is_trivially_copyable_v< T >
+  = default;
 
   /// the item of `o`, if it has one, moved
   Cell( Cell && o ) noexcept( std::is_nothrow_move_constructible_v< T > )
@@ -194,7 +200,9 @@ class MultiStack
    }
 
   /// nothing to destroy, for an item with a trivial destructor
-  ~Cell() requires std::is_trivially_destructible_v< T > = default;
+  ~Cell()
+   requires std::is_trivially_destructible_v< T >
+  = default;
   };
 
  /// the link of a free cell to the next one, \f$ c \mapsto -3 - c \f$,

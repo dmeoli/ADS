@@ -84,16 +84,16 @@ inline std::size_t Probing::at( std::size_t h , std::size_t i ,
    }
   case( Kind::TRIANGULAR ): {  // j ( j + 1 ) / 2, the even factor halved
    const std::size_t j = i % ( 2 * m );
-   r = ( h0 + ( j % 2 ? product( j , ( j + 1 ) / 2 , m ) :
-		product( j / 2 , j + 1 , m ) ) ) % m;
+   r = ( h0 + ( j % 2 ? product( j , ( j + 1 ) / 2 , m )
+		      : product( j / 2 , j + 1 , m ) ) ) %
+       m;
    break;
    }
   case( Kind::RANDOM ):
    r = ( h0 + permutation( m )[ i % m ] ) % m;
    break;
   default:
-   r = ( h0 + product( step( f_g ? f_g( h ) : h , m ) % m , i % m ,
-		       m ) ) % m;
+   r = ( h0 + product( step( f_g ? f_g( h ) : h , m ) % m , i % m , m ) ) % m;
   }
  ADS_POST( r < m );
  return( r );

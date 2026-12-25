@@ -512,11 +512,11 @@ bool PtrHash< T , F , R , H >::persistAudit( void ) const
 {
  if constexpr( R == PtrHashRemap::EliasFano )  // non-decreasing
   return( ADS::persistAudit( f_remap ) &&
-	  ( ( f_remap.size() == 0 ) ||
-	    ( f_remap.access( f_remap.size() - 1 ) < f_n ) ) );
+	   ( ( f_remap.size() == 0 ) ||
+	     ( f_remap.access( f_remap.size() - 1 ) < f_n ) ) );
  else
   return( std::all_of( f_remap.begin() , f_remap.end() ,
-		       [ & ]( std::uint32_t v ) { return( v < f_n ); } ) );
+			[ & ]( std::uint32_t v ) { return( v < f_n ); } ) );
  }
 
 /*--------------------------------------------------------------------------*/

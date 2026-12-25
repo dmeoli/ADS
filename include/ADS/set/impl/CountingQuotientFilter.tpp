@@ -319,10 +319,11 @@ template< class A >
 inline void QuotientTable< S >::persist( A & a )
 {
  a( f_T , f_nb , f_used , f_l );
- a.require( ( f_l >= 6 ) && ( f_l < 40 ) &&
-	      ( std::uint64_t( f_nb ) >= ( std::uint64_t( 1 ) << f_l ) / 64 ) &&
-	      ( std::uint64_t( f_used ) <= ( std::uint64_t( 1 ) << f_l ) ) ,
-	    "the blocks of a QuotientTable" );
+ a.require(
+   ( f_l >= 6 ) && ( f_l < 40 ) &&
+     ( std::uint64_t( f_nb ) >= ( std::uint64_t( 1 ) << f_l ) / 64 ) &&
+     ( std::uint64_t( f_used ) <= ( std::uint64_t( 1 ) << f_l ) ) ,
+   "the blocks of a QuotientTable" );
  a.requireSize( f_T.size() , persistCount( f_nb , kBlock ) ,
 		"the bytes of a QuotientTable" );
  }
@@ -499,9 +500,8 @@ bool CountingQuotientFilter< T , F , H >::add( std::uint64_t y ,
  std::uint64_t c0 = 0;
  const bool f = find( y , i , j , c0 );
  Code C;
- const std::size_t k =
-   code( y & ( ( std::uint64_t( 1 ) << f_r ) - 1 ) ,
-	 detail::countSum( f ? c0 : 0 , c ) , C );
+ const std::size_t k = code( y & ( ( std::uint64_t( 1 ) << f_r ) - 1 ) ,
+			     detail::countSum( f ? c0 : 0 , c ) , C );
  if( ! f_Q.replace( std::size_t( y >> f_r ) , i , f ? j - i + 1 : 0 ,
 		    C.data() ,
 		    k ) )

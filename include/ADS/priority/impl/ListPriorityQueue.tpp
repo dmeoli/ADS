@@ -73,8 +73,8 @@ void ListPriorityQueue< T , P , Sorted >::decrease( Handle & y , const P & p )
  if constexpr( Sorted ) {
   const T x = f_L.read( y ).second;  // the new cell first, then the old
   const Handle z = f_L.insert( after( p ) , { p , x } );  // one out: a
-  f_L.remove( y );                                         // throw changes
-  y = z;                                                   // nothing
+  f_L.remove( y );                                      // throw changes
+  y = z;                                                // nothing
   }
  else
   f_L.write( y , { p , f_L.read( y ).second } );

@@ -191,8 +191,7 @@ inline void RIndex::persist( A & a )
 	      ( f_w == std::max( 1 , int( std::bit_width( *rows ) ) ) ) &&
 	      ( f_wr == std::max( 1 , int( std::bit_width( r ) ) ) ) ,
 	    "the sizes of an RIndex" );
- a.require( ( f_start.universe() == *rows ) &&
-	      ( f_key.universe() == *rows ) &&
+ a.require( ( f_start.universe() == *rows ) && ( f_key.universe() == *rows ) &&
 	      ( f_F.universe() == persistCount( f_n , 1 , 1 , 2 ) ) ,
 	    "the universes of an RIndex" );
  a.requireSize( f_head.size() , persistCount( r ) ,
@@ -238,11 +237,13 @@ inline bool RIndex::persistAudit( void ) const
   if( c > 256 )
    return( false );
   const std::size_t k = f_head.rank( c , j ) , q = f_R[ c ] + k ,
-    b = std::size_t( f_start.access( j ) ) ,
-    e = j + 1 < r ? std::size_t( f_start.access( j + 1 ) ) : rows ,
-    s = std::size_t( f_F.access( q ) ) ,
-    t = q + 1 < f_R[ c + 1 ] ? std::size_t( f_F.access( q + 1 ) )
-			     : f_C[ c + 1 ];
+		    b = std::size_t( f_start.access( j ) ) ,
+		    e = j + 1 < r ? std::size_t( f_start.access( j + 1 ) )
+				  : rows ,
+		    s = std::size_t( f_F.access( q ) ) ,
+		    t = q + 1 < f_R[ c + 1 ]
+			  ? std::size_t( f_F.access( q + 1 ) )
+			  : f_C[ c + 1 ];
   if( ( b >= e ) || ( ( k == 0 ) && ( s != f_C[ c ] ) ) || ( s > t ) ||
       ( t - s != e - b ) )
    return( false );
@@ -256,7 +257,8 @@ inline bool RIndex::persistAudit( void ) const
   const std::size_t j = f_start.nextGEQ( i + 1 ) - 1;  // the run of i
   const std::uint32_t c = f_head.access( j );
   const std::size_t b = std::size_t( f_start.access( j ) ) ,
-    e = j + 1 < r ? std::size_t( f_start.access( j + 1 ) ) : rows;
+		    e = j + 1 < r ? std::size_t( f_start.access( j + 1 ) )
+				  : rows;
   if( ( ( c == 0 ) != ( p == 0 ) ) ||
       ( ( i + 1 == e ) && ( get( f_end , f_w , j ) != p ) ) )
    return( false );

@@ -716,8 +716,7 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  /// depth \f$ d \f$ of `path`, splitting it if full, on the right edge
  /// of the tree if `edge` is positive and on the left one if negative,
  /// the new internal nodes from `spare`
- void climb( K s , void * r , Step * path , int d , int edge ,
-	     Spare & spare );
+ void climb( K s , void * r , Step * path , int d , int edge , Spare & spare );
 
  /// the leaf \f$ x \f$, less than half full, merged with a sibling or
  /// balanced with it

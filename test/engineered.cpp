@@ -1047,22 +1047,22 @@ ADS_TEST( "open-hash-readers" )
 // parameter: with the default count a search writes it, so that it has a
 // probes() and is a write for the threads; with NoCount it has neither
 template< class T >
-concept counts_probes = requires( const T & t ) { t.probes(); };
+concept counts_probes = requires( const T & t )
+{ t.probes(); };
 static_assert( counts_probes< ChainedHashTable< long , long > > );
 static_assert( counts_probes< CoalescedHashTable< long , long > > );
 static_assert( counts_probes< BrentHashTable< long , long > > );
-static_assert( ! counts_probes< ChainedHashTable< long , long , Chain::FRONT ,
-						  std::hash< long > ,
-						  NoCount > > );
-static_assert( ! counts_probes< CoalescedHashTable< long , long ,
-						    std::hash< long > ,
-						    NoCount > > );
-static_assert( ! counts_probes< BrentHashTable< long , long ,
-						std::hash< long > ,
-						NoCount > > );
-static_assert( sizeof( BrentHashTable< long , long , std::hash< long > ,
-				       NoCount > ) <
-	       sizeof( BrentHashTable< long , long > ) );
+static_assert( ! counts_probes< ChainedHashTable<
+		 long , long , Chain::FRONT , std::hash< long > ,
+		   NoCount > > );
+static_assert(
+  ! counts_probes<
+    CoalescedHashTable< long , long , std::hash< long > , NoCount > > );
+static_assert( ! counts_probes<
+	       BrentHashTable< long , long , std::hash< long > , NoCount > > );
+static_assert(
+  sizeof( BrentHashTable< long , long , std::hash< long > , NoCount > ) <
+  sizeof( BrentHashTable< long , long > ) );
 
 // the const lookups of the chained tables (FRONT and SORTED) and of the
 // tables of Knuth without a count, from 4 threads at once on 1000 keys:

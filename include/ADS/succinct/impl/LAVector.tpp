@@ -387,7 +387,7 @@ inline void LAVector::persist( A & a )
   // after its last integer
   const std::uint64_t h = f_l >= 64 ? 0 : R >> f_l;  // the last bucket
   const auto wp = std::uint64_t( f_p.width ) ,
-	     wj = std::uint64_t( f_J.width ) ,
+    wj = std::uint64_t( f_J.width ) ,
 	     wv = std::uint64_t( f_V.width );
   a.require( ( f_p.width == lambda( f_n ) + 1 ) &&
 	       ( f_V.width == lambda( m ) + 1 ) ,

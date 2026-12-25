@@ -22,8 +22,8 @@ inline InterleavedRankSelect::InterleavedRankSelect( const BitVector & b )
  build( b.words().data() , b.size() );
  }
 
-inline InterleavedRankSelect::InterleavedRankSelect(
-  std::span< const Word > w , std::size_t n )
+inline InterleavedRankSelect::InterleavedRankSelect( std::span< const Word > w ,
+						     std::size_t n )
 {
  ADS_PRE( w.size() >= ( n + 63 ) / 64 );
  build( w.data() , n );
@@ -236,8 +236,9 @@ inline bool InterleavedRankSelect::persistAudit( void ) const
    const std::size_t l = f_sl[ b ][ j ];
    if( ( l >= lines ) || ( f_sc[ b ][ j ] != beforeB( l ) ) )
     return( false );
-   if( j == m ? l != lines - 1 :
-       ( beforeB( l ) > j * kSample ) || ( beforeB( l + 1 ) <= j * kSample ) )
+   if( j == m ? l != lines - 1
+	      : ( beforeB( l ) > j * kSample ) ||
+		  ( beforeB( l + 1 ) <= j * kSample ) )
     return( false );
    }
   }

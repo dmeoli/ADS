@@ -284,8 +284,7 @@ inline void MinimalPerfectHash< T , H >::persist( A & a )
  // ( f_dense + f_sparse ) f_w bits in floor( . / 64 ) + 2 words
  const auto nb = persistCount( f_dense , 1 , 1 , f_sparse );
  const auto wb = nb ? persistCount( *nb , std::uint64_t( f_w ) ) : nb;
- a.requireSize( f_P.size() ,
-		wb ? persistCount( *wb / 64 , 1 , 1 , 2 ) : wb ,
+ a.requireSize( f_P.size() , wb ? persistCount( *wb / 64 , 1 , 1 , 2 ) : wb ,
 		"the pilots of a MinimalPerfectHash" );
  }
 
@@ -295,7 +294,7 @@ template< class T , class H >
 bool MinimalPerfectHash< T , H >::persistAudit( void ) const
 {
  return( std::all_of( f_free.begin() , f_free.end() ,
-		      [ & ]( std::uint32_t f ) { return( f < f_n ); } ) );
+		       [ & ]( std::uint32_t f ) { return( f < f_n ); } ) );
  }
 
 /*--------------------------------------------------------------------------*/

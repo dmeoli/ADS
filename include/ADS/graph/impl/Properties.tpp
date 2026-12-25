@@ -91,8 +91,8 @@ std::pair< int , int > treeDiameter( const BinaryTree< T > * t )
  // as large as n: each node pushed twice, the second time once the
  // heights and the diameters of its children are on the stack of the
  // results, an empty child giving ( -1 , 0 )
- std::vector< std::pair< const BinaryTree< T > * , bool > > S = {
-   { t , false } };
+ std::vector< std::pair< const BinaryTree< T > * , bool > > S = { { t ,
+								   false } };
  std::vector< std::pair< int , int > > R;
  while( ! S.empty() ) {
   const auto [ x , done ] = S.back();
@@ -103,8 +103,9 @@ std::pair< int , int > treeDiameter( const BinaryTree< T > * t )
    const auto [ hr , dr ] = R.back();
    R.pop_back();
    const auto [ hl , dl ] = R.back();
-   R.back() = std::pair( std::max( hl , hr ) + 1 ,
-			 std::max( { dl , dr , hl + hr + 2 } ) );
+   R.back() =
+     std::pair( std::max( hl , hr ) + 1 ,
+		std::max( { dl , dr , hl + hr + 2 } ) );
    }
   else {
    S.emplace_back( x , true );

@@ -113,12 +113,13 @@ enum class Chain {
 /// a hash table with lists of overflow, which counts the cells of its
 /// searches in a `P`, `std::size_t` or `NoCount` for none
 template< class K , class V , Chain C = Chain::FRONT ,
-	  class H = std::hash< K > , class P = std::size_t >
+	  class H = std::hash< K > ,
+	  class P = std::size_t >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 class ChainedHashTable
 {
- static_assert( std::same_as< P , std::size_t > ||
-		std::same_as< P , NoCount > ,
+ static_assert( std::same_as< P , std::size_t > || std::same_as< P ,
+								 NoCount > ,
 		"ChainedHashTable: the count is std::size_t or NoCount" );
 
 /*--------------------------------------------------------------------------*/
@@ -376,8 +377,8 @@ class ChainedHashTable
  std::size_t f_size = 0;             ///< the number of keys
  /// see `probes()`, no storage with `NoCount`
  ADS_NO_UNIQUE_ADDRESS mutable P f_probes{};
- std::size_t f_rebuilds = 0;         ///< see `restructures()`
- std::size_t f_moved = 0;            ///< see `moved()`
+ std::size_t f_rebuilds = 0;  ///< see `restructures()`
+ std::size_t f_moved = 0;     ///< see `moved()`
 
  };  // end( class ChainedHashTable )
 

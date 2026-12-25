@@ -111,12 +111,30 @@ static void * allocate( std::size_t n )
  throw( std::bad_alloc() );
  }
 
-void * operator new( std::size_t n ) { return( allocate( n ) ); }
-void * operator new[]( std::size_t n ) { return( allocate( n ) ); }
-void operator delete( void * p ) noexcept { std::free( p ); }
-void operator delete[]( void * p ) noexcept { std::free( p ); }
-void operator delete( void * p , std::size_t ) noexcept { std::free( p ); }
-void operator delete[]( void * p , std::size_t ) noexcept { std::free( p ); }
+void * operator new( std::size_t n )
+{
+ return( allocate( n ) );
+ }
+void * operator new[]( std::size_t n )
+{
+ return( allocate( n ) );
+ }
+void operator delete( void * p ) noexcept
+{
+ std::free( p );
+ }
+void operator delete[]( void * p ) noexcept
+{
+ std::free( p );
+ }
+void operator delete( void * p , std::size_t ) noexcept
+{
+ std::free( p );
+ }
+void operator delete[]( void * p , std::size_t ) noexcept
+{
+ std::free( p );
+ }
 
 namespace
 {
@@ -578,7 +596,7 @@ ADS_TEST( "parallel-sort" )
      break;
     case( 11 ):  // few keys, and a rare one
      k[ i ] = ( i % 50000 == 49999 ) ? 1000 : g() % 16;
-     break;     // far off
+     break;      // far off
     case( 13 ):  // a heavy key, a large bucket at the end of the range of
 		 // the sample, and a rare key below it
      k[ i ] = i % 50000 == 777 ? 0

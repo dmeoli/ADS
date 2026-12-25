@@ -22,7 +22,8 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 template< class T , bool Pooled >
-List< T , Pooled >::List( void ) { }
+List< T , Pooled >::List( void )
+{ }
 
 template< class T , bool Pooled >
 List< T , Pooled >::List( std::initializer_list< T > items ) : List()
@@ -354,8 +355,8 @@ List< T , Pooled > List< T , Pooled >::deal( void )
 {
  [[maybe_unused]] const std::size_t n = f_size;
  List L;
- for( Pos p = f_end.c.succ ;
-      ( p != sentinel() ) && ( p->succ != sentinel() ) ; p = p->succ ) {
+ for( Pos p = f_end.c.succ ; ( p != sentinel() ) && ( p->succ != sentinel() ) ;
+      p = p->succ ) {
   Pos q = p->succ;  // of odd rank
   if constexpr( Pooled ) {
    L.push_back( std::move( q->value ) );

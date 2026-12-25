@@ -340,8 +340,8 @@ inline bool BalancedParentheses::persistAudit( void ) const
  // the nodes above, each after its children, whose sums cannot overflow
  for( std::size_t v = f_groups - 1 ; v >= 1 ; --v )
   if( ( f_exc[ v ] != f_exc[ 2 * v ] + f_exc[ 2 * v + 1 ] ) ||
-      ( f_min[ v ] != std::min( f_min[ 2 * v ] ,
-				f_exc[ 2 * v ] + f_min[ 2 * v + 1 ] ) ) )
+      ( f_min[ v ] !=
+	std::min( f_min[ 2 * v ] , f_exc[ 2 * v ] + f_min[ 2 * v + 1 ] ) ) )
    return( false );
  return( ( f_exc[ 0 ] == 0 ) && ( f_min[ 0 ] == 0 ) );
  }

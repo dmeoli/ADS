@@ -855,8 +855,9 @@ ADS_TEST( "other-graphs" )
 ADS_TEST( "all-pairs-parallel" )
 {
  using E = std::vector< std::tuple< int , int , long long > >;
- for( const E & A : { E{ { 0 , 1 , 5 } , { 0 , 1 , 1 } } ,
-		      E{ { 0 , 1 , 1 } , { 0 , 1 , 5 } } } ) {
+ for( const E & A :
+      { E{ { 0 , 1 , 5 } , { 0 , 1 , 1 } } ,
+	E{ { 0 , 1 , 1 } , { 0 , 1 , 5 } } } ) {
   const StaticGraph< long long > g( 2 , A , true );
   const auto R = floydWarshall( g );
   CHECK( ! R.negativeCycle && R.d[ 0 ][ 1 ] == 1 && R.p[ 0 ][ 1 ] == 0 );
@@ -908,8 +909,8 @@ ADS_TEST( "kruskal-buckets" )
   const int n = 2 + int( g() % 30 );
   WE A;
   for( int k = 0 ; k < 3 * n ; ++k )
-   A.push_back( { int( g() % unsigned( n ) ) , int( g() % unsigned( n ) ) ,
-		  w( g ) } );
+   A.push_back(
+     { int( g() % unsigned( n ) ) , int( g() % unsigned( n ) ) , w( g ) } );
   double a = 0 , b = 0;
   for( const auto & e : kruskal( n , A , 4 ) )
    a += e.w;
@@ -922,7 +923,7 @@ ADS_TEST( "kruskal-buckets" )
 /// whether the flow of N is conserved at every node but s and t, and the
 /// net flow into each node
 std::pair< bool , std::vector< long long > > flowOf( const FlowNetwork & N ,
-						     int s , int t )
+						    int s , int t )
 {
  std::vector< long long > in( std::size_t( N.n() ) , 0 );
  for( int e = 0 ; e < N.places() ; e += 2 ) {
@@ -1107,25 +1108,25 @@ ADS_TEST( "graph-overflows" )
 		     MIN = std::numeric_limits< long long >::min();
  CHECK_THROWS( ( void )feasibleCirculation( 2 , { { 0 , 1 , MIN , MAX } } ) ,
 	       contract_violation );
- CHECK_THROWS( ( void )feasibleCirculation(
-		 3 , { { 0 , 1 , MAX / 2 + 1 , MAX } ,
-		       { 2 , 1 , MAX / 2 + 1 , MAX } } ) ,
-	       contract_violation );
- CHECK( feasibleCirculation( 2 , { { 0 , 1 , 0 , MAX } ,
-				   { 1 , 0 , 0 , MAX } } ) );
+ CHECK_THROWS(
+   ( void )feasibleCirculation(
+     3 , { { 0 , 1 , MAX / 2 + 1 , MAX } , { 2 , 1 , MAX / 2 + 1 , MAX } } ) ,
+   contract_violation );
+ CHECK( feasibleCirculation( 2 ,
+			     { { 0 , 1 , 0 , MAX } , { 1 , 0 , 0 , MAX } } ) );
  using WE = std::vector< std::tuple< int , int , long long > >;
  using WI = std::vector< std::tuple< int , int , int > >;
- CHECK_THROWS(
-   ( void )minCostPerfectMatching( 2 , WE{ { 0 , 1 , MAX / 4 } } ) ,
-   contract_violation );
+ CHECK_THROWS( ( void )minCostPerfectMatching( 2 ,
+					       WE{ { 0 , 1 , MAX / 4 } } ) ,
+	       contract_violation );
  constexpr int IMAX = std::numeric_limits< int >::max();
- CHECK_THROWS(
-   ( void )minCostPerfectMatching( 2 , WI{ { 0 , 1 , IMAX / 2 } } ) ,
-   contract_violation );
+ CHECK_THROWS( ( void )minCostPerfectMatching( 2 ,
+					       WI{ { 0 , 1 , IMAX / 2 } } ) ,
+	       contract_violation );
  CHECK( minCostPerfectMatching( 2 , WI{ { 0 , 1 , 1000 } } ).cost == 1000 );
- CHECK_THROWS(
-   ( void )maxWeightMatchingGalil( 2 , WE{ { 0 , 1 , MAX / 2 } } ) ,
-   contract_violation );
+ CHECK_THROWS( ( void )maxWeightMatchingGalil( 2 ,
+					       WE{ { 0 , 1 , MAX / 2 } } ) ,
+	       contract_violation );
  CHECK( maxWeightMatchingGalil( 2 , WE{ { 0 , 1 , MAX / 8 } } ).first ==
 	MAX / 8 );
  const double nan = std::numeric_limits< double >::quiet_NaN();
@@ -1183,8 +1184,8 @@ ADS_TEST( "graph-stars" )
 {
  // 2 10^5 below the level 3, whose audits of the visits and of the lists
  // take minutes on it (the CI runs the levels 0 and 1 too)
- const int n = ADS::test::kAllContracts
-		 ? 20000 : ADS::test::scaled( 200000 , 2000 );
+ const int n =
+   ADS::test::kAllContracts ? 20000 : ADS::test::scaled( 200000 , 2000 );
  std::vector< std::tuple< int , int , int > > In , Out;
  for( int v = 1 ; v < n ; ++v ) {
   In.emplace_back( v , 0 , v % 7 + 1 );
@@ -1212,8 +1213,8 @@ ADS_TEST( "graph-deep-chains" )
 {
  // 10^6 below the level 3, where the audit of each insertion climbs to
  // the root, in Theta( n ) (the CI runs the levels 0 and 1 too)
- const int n = ADS::test::kAllContracts
-		 ? 20000 : ADS::test::scaled( 1000000 , 2000 );
+ const int n =
+   ADS::test::kAllContracts ? 20000 : ADS::test::scaled( 1000000 , 2000 );
  auto * root = new BinaryTree< int >( 0 );
  BinaryTree< int > * x = root;
  for( int i = 1 ; i < n ; ++i ) {

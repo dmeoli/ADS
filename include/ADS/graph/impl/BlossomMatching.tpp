@@ -907,9 +907,9 @@ bool fitsBlossomV( int n ,
  auto w = [ & ]( std::size_t e ) { return( std::get< 2 >( E[ e ] ) ); };
  const long long n2 = 2 * ( long long )std::max( n , 1 );
  return( weightsFit< W >( E.size() , w , 8 * n2 ,
-			  std::numeric_limits< long long >::max() ) &&
-	 weightsFit< W >( E.size() , w , std::max( 4LL , n2 ) ,
-			  maxOf< W >() ) );
+			   std::numeric_limits< long long >::max() ) &&
+	  weightsFit< W >( E.size() , w , std::max( 4LL , n2 ) ,
+			   maxOf< W >() ) );
  }
 
 }  // end( namespace detail )

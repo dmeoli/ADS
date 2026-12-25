@@ -499,9 +499,8 @@ ADS_TEST( "edit-distance-threshold" )
 		    n = std::max( a.size() , b.size() );
   CHECK( levenshtein( a , b ) == d );
   CHECK( levenshtein( b , a ) == d );
-  for( std::size_t k : { std::size_t( 0 ) , d / 2 , d - ( d > 0 ) , d ,
-			 d + 1 , 2 * d , n / 48 + 127 , n / 48 + 128 ,
-			 n / 48 + 129 } )
+  for( std::size_t k : { std::size_t( 0 ) , d / 2 , d - ( d > 0 ) , d , d + 1 ,
+			 2 * d , n / 48 + 127 , n / 48 + 128 , n / 48 + 129 } )
    CHECK( levenshtein( a , b , k ) == std::min( d , k + 1 ) );
   };
  CHECK( levenshtein( "" , "" ) == 0 );

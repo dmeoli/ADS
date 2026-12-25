@@ -1059,9 +1059,12 @@ ADS_TEST( "child-list-tree-growth" )
  struct V
  {
   int x;
-  V( int y ) : x( y ) {}
-  V( const V & o ) : x( o.x ) {}
-  V & operator=( const V & o ) { x = o.x; return( *this ); }
+  V( int y ) : x( y ) { }
+  V( const V & o ) : x( o.x ) { }
+  V & operator=( const V & o ) {
+   x = o.x;
+   return( *this );
+   }
   };
  static_assert( ! std::is_nothrow_move_constructible_v< V > );
  ChildListTree< V > L( 0 );
@@ -1084,8 +1087,8 @@ ADS_TEST( "child-list-tree-growth" )
     read.push_back( D.read( q ) );
    for( int u = L.leftmostChild( n ) ; u != L.NIL ; u = L.rightSibling( u ) )
     walk.push_back( u );
-   if( ( read != C[ n ] ) || ( walk != C[ n ] ) || ( L.parent( n ) != up[ n ] )
-       || ( L.read( n ).x != n ) )
+   if( ( read != C[ n ] ) || ( walk != C[ n ] ) ||
+       ( L.parent( n ) != up[ n ] ) || ( L.read( n ).x != n ) )
     return( false );
    }
   return( true );
@@ -1107,7 +1110,9 @@ ADS_TEST( "child-list-tree-growth" )
   if( ( g() % 3 == 0 ) && ( n != L.root() ) ) {  // a sibling
    const int p = L.parent( n );
    const auto at = std::size_t( std::find( C[ p ].begin() , C[ p ].end() ,
-					   n ) - C[ p ].begin() ) + 1;
+					   n ) -
+				C[ p ].begin() ) +
+		   1;
    add( L.insertSibling( n , V( L.size() ) ) , p , at );
    }
   else
@@ -1131,8 +1136,8 @@ ADS_TEST( "child-list-tree-growth" )
   }
  CHECK( ( L.parent( s ) == a ) && ( L.leftmostChild( a ) == s ) && same() );
  L.remove( b );  // by the cell of b, in the list of the root
- C[ L.root() ].erase( std::find( C[ L.root() ].begin() ,
-				 C[ L.root() ].end() , b ) );
+ C[ L.root() ].erase(
+   std::find( C[ L.root() ].begin() , C[ L.root() ].end() , b ) );
  CHECK( ( L.size() == int( L.previsit().size() ) ) && same() );
  ChildListTree< V > M( L );  // the copy, with cells of its own
  CHECK( M.size() == L.size() && ( M.previsit() == L.previsit() ) );

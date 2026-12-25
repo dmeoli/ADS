@@ -436,9 +436,8 @@ void alpDecompress( std::span< const std::uint8_t > code ,
    ADS_REQUIRE_INPUT( at + 2 <= code.size() , "the dictionary of ALP-RD" );
    const unsigned lambda = code[ at ];
    q = code[ at + 1 ];
-   ADS_REQUIRE_INPUT( ( lambda >= 1 ) && ( lambda <= kMaxCut ) &&
-			( q >= 1 ) && ( q <= kDict ) &&
-			( at + 2 + 2 * q <= code.size() ) ,
+   ADS_REQUIRE_INPUT( ( lambda >= 1 ) && ( lambda <= kMaxCut ) && ( q >= 1 ) &&
+			( q <= kDict ) && ( at + 2 + 2 * q <= code.size() ) ,
 		      "the dictionary of ALP-RD" );
    r = W - lambda;
    ib = q > 1 ? unsigned( std::bit_width( q - 1 ) ) : 0;
@@ -482,10 +481,10 @@ void alpDecompress( std::span< const std::uint8_t > code ,
    else {
     ADS_REQUIRE_INPUT( at + 2 <= code.size() , "a vector of ALP-RD" );
     const std::size_t c = detail::loadLE< std::uint16_t >( code.data() + at );
-    ADS_REQUIRE_INPUT( ( c <= kVector ) &&
-			 ( at + 2 + 128 * std::size_t( ib + r ) + 4 * c <=
-			   code.size() ) ,
-		       "a vector of ALP-RD" );
+    ADS_REQUIRE_INPUT(
+      ( c <= kVector ) &&
+	( at + 2 + 128 * std::size_t( ib + r ) + 4 * c <= code.size() ) ,
+      "a vector of ALP-RD" );
     const std::uint8_t * p = code.data() + at + 2;
     fastLanesUnpack< std::uint16_t >( p , idx , ib );
     p += 128 * std::size_t( ib );

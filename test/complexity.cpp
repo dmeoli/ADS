@@ -398,8 +398,8 @@ ADS_TEST( "ch01" )
 // most n + 1 comparisons, n + 1 on the last item (Lemma 2.31)
 ADS_TEST( "ch02" )
 {
- for( const std::size_t n : { std::size_t( 1 ) , std::size_t( 2 ) ,
-			      std::size_t( 1000 ) } )
+ for( const std::size_t n :
+      { std::size_t( 1 ) , std::size_t( 2 ) , std::size_t( 1000 ) } )
   for( const bool reversed : { false , true } ) {
    List< Key > L;
    for( std::size_t i = 0 ; i < n ; ++i )
@@ -411,8 +411,8 @@ ADS_TEST( "ch02" )
   ArraySequence< Key > S;
   for( std::size_t i = 0 ; i < n ; ++i )
    S.push_back( Key{ i } );
-  CHECK( comparisons( [ & ] { ( void )lowerBound( S , Key{ n - 1 } ); } )
-	 == n + 1 );
+  CHECK( comparisons( [ & ] { ( void )lowerBound( S , Key{ n - 1 } ); } ) ==
+	 n + 1 );
   CHECK( comparisons( [ & ] { ( void )lowerBound( S , Key{ n } ); } ) <=
 	 n + 1 );
   }
@@ -744,7 +744,7 @@ ADS_TEST( "ch12" )
  {
   std::uint64_t k = 0;
   std::uint64_t * moves = nullptr;
-  Moved( std::uint64_t x , std::uint64_t * m ) : k( x ) , moves( m ) {}
+  Moved( std::uint64_t x , std::uint64_t * m ) : k( x ) , moves( m ) { }
   Moved( Moved && o ) noexcept : k( o.k ) , moves( o.moves ) { ++*moves; }
   Moved & operator=( Moved && o ) noexcept {
    k = o.k;

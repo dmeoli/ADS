@@ -1025,9 +1025,8 @@ auto ConcurrentFlatTable< K , V , H , Eq , C , P >::placeInline( const K & k ,
   V x = v;
   {
    // the section left if the equality throws
-   detail::CommitGuard out( [ & ] {
-    s.w.fetch_sub( 1 , std::memory_order_release );
-    } );
+   detail::CommitGuard out(
+     [ & ] { s.w.fetch_sub( 1 , std::memory_order_release ); } );
    p = probeInline( *T , k , h , v , x );
    out.dismiss();
    }
@@ -1087,9 +1086,8 @@ bool ConcurrentFlatTable< K , V , H , Eq , C , P >::update( const K & k ,
  Stripe & s = stripe();
  Table * T = enter( s );
  // the section left also when f or the equality throws
- detail::CommitGuard out( [ & ] {
-  s.w.fetch_sub( 1 , std::memory_order_release );
-  } );
+ detail::CommitGuard out(
+   [ & ] { s.w.fetch_sub( 1 , std::memory_order_release ); } );
  const std::size_t m = T->places() - 1;
  bool found = false;
  for( std::size_t i = home( h , *T ) , r = 0 ; r <= m ; i = ( i + 1 ) & m ,

@@ -367,10 +367,10 @@ class CubishArrayStack
 
  std::vector< Mid > f_mids;                      ///< the middle blocks
  std::vector< std::unique_ptr< T[] > > f_spare;  ///< leaves kept
- Mid f_spareMid;  ///< a middle block kept, with no leaf, or none
- std::size_t f_n = 0;                            ///< the number of items
- std::size_t f_b = 16;                           ///< the places of a leaf
- unsigned f_lg = 4;                              ///< \f$ \log_2 b \f$
+ Mid f_spareMid;        ///< a middle block kept, with no leaf, or none
+ std::size_t f_n = 0;   ///< the number of items
+ std::size_t f_b = 16;  ///< the places of a leaf
+ unsigned f_lg = 4;     ///< \f$ \log_2 b \f$
 
  };  // end( class CubishArrayStack )
 

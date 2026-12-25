@@ -99,7 +99,7 @@ bool MPMCQueue< T >::tryPop( T & x )
      }
     else {
      // the place freed also when the move throws, the item then lost
-     detail::CommitGuard freed( [ & c , g = h + f_mask + 1 ] {
+     detail::CommitGuard freed( [ &c , g = h + f_mask + 1 ] {
       c.seq.store( g , std::memory_order_release );
       } );
      if( holes && ( s & kHole ) ) [[unlikely]] {  // no item: the next one

@@ -515,8 +515,9 @@ GridGraph< W , C > readGridMap( std::istream & in , GridMoves moves ,
  for( int i = 0 ; i < 2 ; ++i ) {
   int x = -1;
   in >> key >> x;
-  ADS_REQUIRE_INPUT( in && ( ( ( key == "height" ) && ( h < 0 ) ) ||
-			     ( ( key == "width" ) && ( w < 0 ) ) ) &&
+  ADS_REQUIRE_INPUT( in &&
+		       ( ( ( key == "height" ) && ( h < 0 ) ) ||
+			 ( ( key == "width" ) && ( w < 0 ) ) ) &&
 		       ( x >= 0 ) ,
 		     "the height or the width of a grid map" );
   ( key == "height" ? h : w ) = x;

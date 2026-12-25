@@ -555,14 +555,13 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
      } ,
     1 , cut.first );
   // the long segments found by a pack, not by a pass on the caller
-  const std::vector< std::size_t > longs = packIndex(
-    ex , S , [ & ]( std::size_t q ) {
+  const std::vector< std::size_t > longs =
+    packIndex( ex , S , [ & ]( std::size_t q ) {
      return( std::size_t( segs[ q ].r - segs[ q ].l ) >= big );
      } );
   for( const std::size_t q : longs ) {
    const std::size_t l = segs[ q ].l , r = segs[ q ].r;
-   parallelFor( ex , l , r ,
-		[ & ]( std::size_t j ) { K[ j ] = keyOf( j ); } );
+   parallelFor( ex , l , r , [ & ]( std::size_t j ) { K[ j ] = keyOf( j ); } );
    integerSort( ex , std::span< Key >( K.get() + l , r - l ) , key , kbits );
    parallelFor( ex , l , r , [ & ]( std::size_t j ) { SA[ j ] = K[ j ].i; } );
    }

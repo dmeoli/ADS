@@ -300,10 +300,11 @@ namespace mod
 /// hence, a batch never sends the erasure of an index before that of a
 /// later one, which is no history of the array (`apply()` refuses it)
 template< class T >
-struct commute_traits< list< Assigned< std::size_t , T > ,
-			     Inserted< std::size_t , std::size_t , T > ,
-			     Erased< std::size_t , std::size_t , T > ,
-			     BulkErased< std::size_t > , Cleared , Rebuilt > >
+struct commute_traits<
+  list< Assigned< std::size_t , T > ,
+	Inserted< std::size_t , std::size_t , T > ,
+	Erased< std::size_t , std::size_t , T > , BulkErased< std::size_t > ,
+	Cleared , Rebuilt > >
 {
  /// whether `X` commutes with `Y` of another index
  template< class X , class Y >

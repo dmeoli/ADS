@@ -303,9 +303,7 @@ struct FastHash< T >
  /// product of its first two arguments on 128 bits, and \f$ a \f$,
  /// \f$ b \f$, \f$ c \f$, \f$ d \f$ the words 0, 1, 5 and 6 of
  /// `HashKey( s )`
- explicit FastHash( std::uint64_t s ) : f_seed( s ) , f_keyed( 1 ) {
-  rekey();
-  }
+ explicit FastHash( std::uint64_t s ) : f_seed( s ) , f_keyed( 1 ) { rekey(); }
 
  /// the hash of the versions before 0.2.0 under the seed \f$ s \f$,
  /// `hashWord( x , s )`
@@ -387,12 +385,12 @@ struct FastHash< T >
   return( foldedProduct( w ^ f_a , f_b ) );
   }
 
- std::uint64_t f_a = 0;       ///< the word XORed with the key
- std::uint64_t f_b = 0;       ///< the other factor
- std::uint64_t f_c = 0;       ///< the word XORed with the low half
- std::uint64_t f_d = 0;       ///< the word XORed with the high half
- std::uint64_t f_seed = 0;    ///< the seed
- std::uint64_t f_keyed = 1;   ///< 1 if keyed, 0 if published
+ std::uint64_t f_a = 0;      ///< the word XORed with the key
+ std::uint64_t f_b = 0;      ///< the other factor
+ std::uint64_t f_c = 0;      ///< the word XORed with the low half
+ std::uint64_t f_d = 0;      ///< the word XORed with the high half
+ std::uint64_t f_seed = 0;   ///< the seed
+ std::uint64_t f_keyed = 1;  ///< 1 if keyed, 0 if published
  };
 
 /// \endcond

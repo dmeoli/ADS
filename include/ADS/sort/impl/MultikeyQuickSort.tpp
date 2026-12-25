@@ -61,7 +61,8 @@ void mkqs( Store && A , std::size_t lo , std::size_t hi , std::size_t d )
   {
    std::size_t lo , hi , d;
    };
-  const Part P[ 3 ] = { { lo , lt , d } , { gt , hi , d } ,
+  const Part P[ 3 ] = { { lo , lt , d } ,
+			{ gt , hi , d } ,
 			{ lt , v >= 0 ? gt : lt , d + 1 } };
   std::size_t m = 0;
   for( std::size_t j = 1 ; j < 3 ; ++j )

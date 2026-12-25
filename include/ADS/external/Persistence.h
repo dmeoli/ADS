@@ -310,9 +310,10 @@ concept Persistent = detail::PersistMakeable< T > &&
 /// say, plus \f$ \mathit{plus} \f$ more, against which a reading checks
 /// the size of the array, so that no count of a file wraps to the size of
 /// a small array [see `requireSize()` of the archives]
-[[nodiscard]] constexpr std::optional< std::uint64_t > persistCount(
-  std::uint64_t n , std::uint64_t per = 1 , std::uint64_t unit = 1 ,
-  std::uint64_t plus = 0 ) noexcept
+[[nodiscard]] constexpr std::optional< std::uint64_t >
+persistCount( std::uint64_t n , std::uint64_t per = 1 ,
+	      std::uint64_t unit = 1 ,
+	      std::uint64_t plus = 0 ) noexcept
 {
  constexpr std::uint64_t M = std::numeric_limits< std::uint64_t >::max() ,
 			 H = std::uint64_t( 1 ) << 32;
@@ -339,7 +340,7 @@ concept Persistent = detail::PersistMakeable< T > &&
 enum class Verify : std::uint8_t {
  sizes ,     ///< the header, the trailer and the sizes, in O( 1 ) per member
  checksum ,  ///< also the checksum, reading the whole file
- deep        ///< also the items, by the audit of the structure
+ deep       ///< also the items, by the audit of the structure
  };
 
 /// whether the items of \f$ x \f$ meet the invariants of its structure:
@@ -350,8 +351,9 @@ enum class Verify : std::uint8_t {
 template< class T >
 [[nodiscard]] bool persistAudit( const T & x )
 {
- if constexpr( requires { { x.persistAudit() } -> std::convertible_to<
-				bool >; } )
+ if constexpr( requires {
+		{ x.persistAudit() } -> std::convertible_to< bool >;
+	        } )
   return( x.persistAudit() );
  else
   return( true );
@@ -538,7 +540,7 @@ class PersistReader
  bool f_swap = false;               ///< whether the order is foreign
  bool f_sumOn = true;               ///< whether the checksum is computed
  detail::PersistChecksum f_sum;
- std::uint64_t f_off = 0;                    ///< the bytes read of the file
+ std::uint64_t f_off = 0;  ///< the bytes read of the file
  /// the end of the payload (of a stream, the end of the stream once it is
  /// learned, if it can seek, else none)
  std::uint64_t f_end = ~std::uint64_t( 0 );

@@ -462,16 +462,16 @@ class FlowNetwork
  /// \f$ s \f$, updated by each path pushed, each change of a capacity and
  /// each run of the push-relabel in \f$ O( 1 ) \f$; a node \f$ -1 \f$ if a
  /// counter is not kept, as after `assignFlow()`
- int f_es = -1;              ///< the ends of the flow there is, -1 if
- int f_et = -1;              ///< it is zero
- bool f_ends = true;         ///< whether the flow is conserved at every
-			     ///< node but f_es and f_et, false after
-			     ///< `assignFlow()`
- int f_vt = -1;              ///< the node whose net inflow is counted
- long long f_vin = 0;        ///< its net inflow
- std::size_t f_visits = 0;   ///< the visits of `rebalance()`
- int f_rs = -1;              ///< the node whose room out is counted
- long long f_room = 0;       ///< its residual capacity out, the loops apart
+ int f_es = -1;             ///< the ends of the flow there is, -1 if
+ int f_et = -1;             ///< it is zero
+ bool f_ends = true;        ///< whether the flow is conserved at every
+			    ///< node but f_es and f_et, false after
+			    ///< `assignFlow()`
+ int f_vt = -1;             ///< the node whose net inflow is counted
+ long long f_vin = 0;       ///< its net inflow
+ std::size_t f_visits = 0;  ///< the visits of `rebalance()`
+ int f_rs = -1;             ///< the node whose room out is counted
+ long long f_room = 0;      ///< its residual capacity out, the loops apart
 
  /// the work arrays of `pushRelabel()`, kept from a call to the next so
  /// that a call allocates nothing once the network has stopped growing

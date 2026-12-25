@@ -340,12 +340,12 @@ class NetworKitMirror
     }
   }
 
- const G * f_g;                     ///< the graph of ADS
- mutable bool f_dirty = false;      ///< whether `Rebuilt` came
- std::size_t f_rebuilds = 0;        ///< the `Rebuilt` so far
- mutable NetworKit::Graph f_nk;     ///< the graph of NetworKit
- std::vector< Slot > f_algo;        ///< the algorithms attached
- std::size_t f_told = 0;            ///< the events told
+ const G * f_g;                  ///< the graph of ADS
+ mutable bool f_dirty = false;   ///< whether `Rebuilt` came
+ std::size_t f_rebuilds = 0;     ///< the `Rebuilt` so far
+ mutable NetworKit::Graph f_nk;  ///< the graph of NetworKit
+ std::vector< Slot > f_algo;     ///< the algorithms attached
+ std::size_t f_told = 0;         ///< the events told
 
  };  // end( class NetworKitMirror )
 

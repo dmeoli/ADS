@@ -717,8 +717,7 @@ void randomShuffle( E & ex , std::vector< T > & A , std::uint64_t seed )
    parallelFor(
      ex , 0 , m ,
      [ & ]( std::size_t c ) {
-      std::copy( X + start[ c ] , X + start[ c + 1 ] ,
-		 A.data() + start[ c ] );
+      std::copy( X + start[ c ] , X + start[ c + 1 ] , A.data() + start[ c ] );
       detail::SplitMix g(
 	hashWord( std::uint64_t( c ) , seed ^ 0x5851f42d4c957f2dULL ) );
       for( std::size_t i = start[ c + 1 ] ; i > start[ c ] + 1 ; ) {

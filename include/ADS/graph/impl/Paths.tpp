@@ -139,9 +139,9 @@ struct CycleSearch
  bool circuit( int v , F & f ) {
   struct Frame
   {
-   int v;              ///< the node
-   std::size_t i;      ///< the next of its adjacent nodes
-   bool found;         ///< whether a cycle was found through it
+   int v;          ///< the node
+   std::size_t i;  ///< the next of its adjacent nodes
+   bool found;     ///< whether a cycle was found through it
    };
   std::vector< Frame > S = { { v , 0 , false } };
   stack.push_back( v );

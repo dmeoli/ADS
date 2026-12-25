@@ -263,7 +263,7 @@ struct LongHash
    s += 16;
    }
   return( lastProduct< kMixed >( read64( e - 16 ) ^ k[ 1 ] ,
-				 read64( e - 8 ) ^ n ^ g , K ) );
+				  read64( e - 8 ) ^ n ^ g , K ) );
   }
 
  /// the hash of more than 256 bytes by stripes of 64 bytes
@@ -293,8 +293,8 @@ struct LongHash
  /// the 8 lanes of the stripes of the n > 64 bytes from s into a, by the
  /// scalar operations
  static void lanes( const unsigned char * s , std::size_t n ,
-		    std::uint64_t seed , const std::uint64_t * t ,
-		    std::uint64_t * a ) {
+		    std::uint64_t seed ,
+		    const std::uint64_t * t , std::uint64_t * a ) {
   Lanes L( seed , t );
   const std::size_t m = ( n - 1 ) / 64;  // the stripes, the last apart
   std::size_t j = 0;
@@ -361,7 +361,7 @@ hashBytesOf( const unsigned char * s , std::size_t n , std::uint64_t seed ,
   }
  if( n <= 16 )
   return( lastProduct< kMixed >( read64( s ) ^ h ,
-				 read64( s + n - 8 ) ^ k[ 1 ] ^ n , K ) );
+				  read64( s + n - 8 ) ^ k[ 1 ] ^ n , K ) );
  if( n <= 32 ) {
   if constexpr( kMixed )  // the first 16 bytes into the last product
    return( mixedProduct(
@@ -371,8 +371,8 @@ hashBytesOf( const unsigned char * s , std::size_t n , std::uint64_t seed ,
      k[ 5 ] , k[ 6 ] ) );
   else  // two products at once
    return( foldedProduct( read64( s ) ^ k[ 2 ] , read64( s + 8 ) ^ h ) ^
-	   foldedProduct( read64( s + n - 16 ) ^ k[ 3 ] ,
-			  read64( s + n - 8 ) ^ h ^ n ) );
+	    foldedProduct( read64( s + n - 16 ) ^ k[ 3 ] ,
+			   read64( s + n - 8 ) ^ h ^ n ) );
   }
  if( n <= 64 ) {  // four products at once
   const unsigned char * e = s + n;
@@ -407,9 +407,10 @@ inline std::uint64_t hashBytes( const void * p , std::size_t n ,
 				std::uint64_t seed )
 {
  ADS_PRE( ( p != nullptr ) || ( n == 0 ) );
- return( detail::hashBytesOf< false >(
-   static_cast< const unsigned char * >( p ) , n , seed ,
-   detail::kPublishedKey ) );
+ return(
+   detail::hashBytesOf< false >( static_cast< const unsigned char * >( p ) ,
+				 n ,
+				 seed , detail::kPublishedKey ) );
  }
 
 /*--------------------------------------------------------------------------*/

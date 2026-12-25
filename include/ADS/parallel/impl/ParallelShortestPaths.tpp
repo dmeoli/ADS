@@ -128,8 +128,8 @@ std::vector< typename G::Weight > stepping( E & ex , const G & g , int s ,
     ex , 0 , F.size() ,
     [ & ]( std::size_t i ) { P[ i ] = arcsOf( g , F[ i ] ); } ,
     kGrain );
-  const std::size_t M = parallelExclusiveScan( ex , P , F.size() , P ,
-					       std::size_t( 0 ) );
+  const std::size_t M =
+    parallelExclusiveScan( ex , P , F.size() , P , std::size_t( 0 ) );
   P[ F.size() ] = M;
   const auto acut =
     blocksOf( 0 , M ,

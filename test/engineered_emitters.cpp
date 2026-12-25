@@ -1200,9 +1200,7 @@ ADS_TEST( "emit-self-insert" )
   struct LastB
   {
    std::string v;
-   void on( const mod::Inserted< std::string , int , int > & e ) {
-    v = e.h;
-    }
+   void on( const mod::Inserted< std::string , int , int > & e ) { v = e.h; }
    };
   SB q;
   LastB o;
@@ -1224,9 +1222,7 @@ ADS_TEST( "emit-heap-after" )
  {
   const H * h = nullptr;
   int top = -1 , key = -1;
-  void on( const HEra & ) noexcept {
-   top = h->empty() ? -1 : h->min();
-   }
+  void on( const HEra & ) noexcept { top = h->empty() ? -1 : h->min(); }
   void on( const HChg & e ) {
    key = h->key( e.h );
    top = h->min();

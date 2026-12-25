@@ -188,9 +188,8 @@ inline std::uint64_t roundedQuotient( Word128 n , Word128 d )
 {
  ADS_PRE( d != Word128( 0 ) );
  std::uint64_t q = 0;
- for( int i = std::min( bitWidth( n ) - bitWidth( d ) , 63 ) ; i >= 0 ;
-      --i )
-  if( const Word128 t = d << i ; t <= n ) {
+ for( int i = std::min( bitWidth( n ) - bitWidth( d ) , 63 ) ; i >= 0 ; --i )
+  if( const Word128 t = d << i; t <= n ) {
    n = n - t;
    q |= std::uint64_t( 1 ) << i;
    }
@@ -215,7 +214,7 @@ inline double spectralTest2( std::uint64_t a , std::uint64_t m )
   // vector longer, so the squared norms and the dot products stay within
   // m^2 <= 2^62
   std::int64_t u1 = std::int64_t( m ) , v1 = 0 , u2 = -std::int64_t( a ) ,
-	       v2 = 1;
+    v2 = 1;
   auto norm = []( std::int64_t u , std::int64_t v ) {
    return( u * u + v * v );
    };
@@ -226,7 +225,7 @@ inline double spectralTest2( std::uint64_t a , std::uint64_t m )
     }
    const std::int64_t d = u1 * u2 + v1 * v2 , n = norm( u2 , v2 );
    std::int64_t q = d / n;  // rounded half away from 0
-   if( const std::int64_t r = d % n ; r < 0 ? -r >= n + r : r >= n - r )
+   if( const std::int64_t r = d % n; r < 0 ? -r >= n + r : r >= n - r )
     q += r < 0 ? -1 : 1;
    u1 -= q * u2;
    v1 -= q * v2;
@@ -242,8 +241,8 @@ inline double spectralTest2( std::uint64_t a , std::uint64_t m )
  // squared norms below 2^128, since the area of the basis is m, so that
  // integers of 128 bits make every step exact
  std::uint64_t h;
- const Word128 am = m ? Word128( h , detail::wideProduct( a , m , h ) )
-		      : Word128( a , 0 );
+ const Word128 am =
+   m ? Word128( h , detail::wideProduct( a , m , h ) ) : Word128( a , 0 );
  const Word128 a2( h , detail::wideProduct( a , a , h ) );
  const std::uint64_t q0 = detail::roundedQuotient( am , a2 + Word128( 1 ) );
  Int128 M;  // m as an integer of 128 bits
@@ -262,8 +261,9 @@ inline double spectralTest2( std::uint64_t a , std::uint64_t m )
   v1 = v1 - q * v2;
   }
  const Word128 n = detail::squaredNorm( u2 , v2 );  // the shortest
- return( double( std::sqrt( ( long double )( n.hi ) * 18446744073709551616.0L +
-			    ( long double )( n.lo ) ) ) );
+ return(
+   double( std::sqrt( ( long double )( n.hi ) * 18446744073709551616.0L +
+		      ( long double )( n.lo ) ) ) );
  }
 
 namespace detail

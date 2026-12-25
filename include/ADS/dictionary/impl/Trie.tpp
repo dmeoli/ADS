@@ -35,7 +35,8 @@ void detail::freeBelow( Node & x ) noexcept
    take( *n );
    }  // n freed with no child
   }
- catch( ... ) { }  // the rest freed by the destructors
+ catch( ... ) {
+  }  // the rest freed by the destructors
  }
 
 /*--------------------------------------------------------------------------*/
@@ -88,12 +89,14 @@ void Trie< V >::insert( std::string_view k , const V & v )
  Node * y = x;
  try {
   for( std::size_t i = d ; i < k.size() ; ++i )  // past x, y has no child
-   y = y->next.emplace_hint( i == d ? at : y->next.end() , k[ i ] ,
-			     std::make_unique< Node >() )->second.get();
+   y = y->next
+	 .emplace_hint( i == d ? at : y->next.end() , k[ i ] ,
+			std::make_unique< Node >() )
+	 ->second.get();
   y->value = v;
   }
  catch( ... ) {
-  if( auto h = x->next.extract( k[ d ] ) ; ! h.empty() )
+  if( auto h = x->next.extract( k[ d ] ); ! h.empty() )
    detail::freeBelow( *h.mapped() );
   throw;
   }
@@ -237,8 +240,8 @@ void RadixTree< V >::insert( std::string_view k , const V & v )
    n->value = v;
    x->next.emplace( k[ 0 ] , std::move( n ) );
    ++f_size;
-   ADS_INVARIANT( ( f_size > detail::auditFull ) ||
-		 compact( &f_root , true ) );
+   ADS_INVARIANT( ( f_size > detail::auditFull ) || compact( &f_root ,
+							     true ) );
    return;
    }
   Node * y = it->second.get();
@@ -276,8 +279,7 @@ void RadixTree< V >::insert( std::string_view k , const V & v )
  x->value = v;
  f_size += added ? 1 : 0;
  ADS_POST( contains( key ) );
- ADS_INVARIANT( ( f_size > detail::auditFull ) ||
-		 compact( &f_root , true ) );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) || compact( &f_root , true ) );
  }
 
 template< class V >
@@ -326,8 +328,7 @@ void RadixTree< V >::remove( std::string_view k )
    compress( y );  // one child left: merged
   }
  ADS_POST( ! contains( key ) );
- ADS_INVARIANT( ( f_size > detail::auditFull ) ||
-		 compact( &f_root , true ) );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) || compact( &f_root , true ) );
  }
 
 template< class V >
@@ -420,8 +421,7 @@ bool RadixTree< V >::compact( const Node * x , bool root )
  while( ! S.empty() ) {
   const auto [ y , r ] = S.back();
   S.pop_back();
-  if( ! r &&
-      ( y->label.empty() || ( ! y->value && ( y->next.size() < 2 ) ) ) )
+  if( ! r && ( y->label.empty() || ( ! y->value && ( y->next.size() < 2 ) ) ) )
    return( false );
   for( const auto & [ c , n ] : y->next ) {
    if( n->label[ 0 ] != c )

@@ -220,8 +220,7 @@ class ChildListTree
 
  /// nothing, the value of a node when it is kept apart
  struct Apart
- {
-  };
+ { };
 
  /// a node: its value if `kInline`, its parent, its children and its own
  /// cell, moved with no copy when the vector of the nodes grows

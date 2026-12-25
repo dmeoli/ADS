@@ -200,8 +200,8 @@ class MPMCQueue
  static constexpr std::size_t line = 64;  ///< a line of cache
  /// the bit of the sequence of a hole, a place claimed whose item could
  /// not be built
- static constexpr std::size_t kHole =
-   std::size_t( 1 ) << ( 8 * sizeof( std::size_t ) - 1 );
+ static constexpr std::size_t kHole = std::size_t( 1 )
+				      << ( 8 * sizeof( std::size_t ) - 1 );
 
  /// whether a hole may be made: only by an item whose move throws
  static constexpr bool holes = ! std::is_nothrow_move_constructible_v< T >;

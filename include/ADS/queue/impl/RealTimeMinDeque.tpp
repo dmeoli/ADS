@@ -58,7 +58,7 @@ void RealTimeMinDeque< T , C >::push( int s , const T & x )
 {
  [[maybe_unused]] const std::size_t n = f_n;
  if( f_A[ s ].capacity() == 0 ) {  // the first push of an empty deque
-  Array a( 16 ) , b( 16 );        // both, before any change
+  Array a( 16 ) , b( 16 );          // both, before any change
   f_A[ 0 ] = std::move( a );
   f_A[ 1 ] = std::move( b );
   }

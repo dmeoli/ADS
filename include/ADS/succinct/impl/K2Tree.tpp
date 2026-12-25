@@ -170,7 +170,8 @@ inline void K2Tree::persist( A & a )
 {
  a( f_n , f_k , f_side , f_m , f_t , f_l );
  a.require( ( f_k >= 2 ) && ( f_k < ( std::size_t( 1 ) << 32 ) ) &&
-	      ( f_side >= 1 ) , "the sizes of a K2Tree" );
+	      ( f_side >= 1 ) ,
+	    "the sizes of a K2Tree" );
  if( f_m == 0 ) {  // no query reads the levels
   a.require( ( f_t.size() == 0 ) && ( f_l.size() == 0 ) ,
 	     "the levels of a K2Tree" );

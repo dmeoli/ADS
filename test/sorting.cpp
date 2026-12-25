@@ -2113,10 +2113,9 @@ void learnedCheck( std::vector< T > A )
 {
  auto R = A , S = A;
  learnedSort( A );
- std::sort( R.begin() , R.end() ,
-	    []( T x , T y ) {
-	     return( orderedBits( x ) < orderedBits( y ) );
-	     } );
+ std::sort( R.begin() , R.end() , []( T x , T y ) {
+  return( orderedBits( x ) < orderedBits( y ) );
+  } );
  bool same = A.size() == R.size();
  for( std::size_t i = 0 ; same && ( i < A.size() ) ; ++i )
   same = orderedBits( A[ i ] ) == orderedBits( R[ i ] );

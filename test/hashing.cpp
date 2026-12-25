@@ -498,26 +498,36 @@ ADS_TEST( "fast-hash-quality" )
   const std::uint64_t seed = g();
   const FastHash< std::uint64_t > h( seed );
   const auto words = [ & ]( auto key ) {
-   return( cellsZ( [ & ]( std::uint64_t k ) {
-	    return( h.hash64( key( k ) ) );
-	    } ) );
+   return(
+     cellsZ( [ & ]( std::uint64_t k ) { return( h.hash64( key( k ) ) ); } ) );
    };
   for( int c = 0 ; c <= 48 ; c += 8 )
    CHECK( words( [ c ]( std::uint64_t k ) { return( k << c ); } ) < 6 );
   CHECK( words( []( std::uint64_t k ) { return( 3 * k ); } ) < 6 );
   CHECK( words( []( std::uint64_t k ) {
-	  return( k * ( ( std::uint64_t( 1 ) << 20 ) + 1 ) ); } ) < 6 );
+	  return( k * ( ( std::uint64_t( 1 ) << 20 ) + 1 ) );
+	  } ) < 6 );
   CHECK( words( []( std::uint64_t k ) { return( k ^ ( k >> 1 ) ); } ) < 6 );
   CHECK( words( []( std::uint64_t k ) {
-	  return( ( k ^ ( k >> 1 ) ) << 32 ); } ) < 6 );
-  CHECK( words( []( std::uint64_t k ) {
-	  return( detail::byteSwap( k ) ); } ) < 6 );
+	  return( ( k ^ ( k >> 1 ) ) << 32 );
+	  } ) < 6 );
+  CHECK( words( []( std::uint64_t k ) { return( detail::byteSwap( k ) ); } ) <
+	 6 );
   const FastHash< std::string_view > H( seed );
-  for( const auto [ n , i ] : { std::pair{ 4 , 0 } , { 8 , 0 } , { 8 , 4 } ,
-				{ 12 , 8 } , { 16 , 4 } , { 16 , 12 } ,
-				{ 24 , 4 } , { 32 , 28 } , { 48 , 44 } ,
-				{ 64 , 4 } , { 100 , 4 } , { 100 , 92 } ,
-				{ 200 , 196 } , { 300 , 296 } } ) {
+  for( const auto [ n , i ] : { std::pair{ 4 , 0 } ,
+			       { 8 , 0 } ,
+			       { 8 , 4 } ,
+			       { 12 , 8 } ,
+			       { 16 , 4 } ,
+			       { 16 , 12 } ,
+			       { 24 , 4 } ,
+			       { 32 , 28 } ,
+			       { 48 , 44 } ,
+			       { 64 , 4 } ,
+			       { 100 , 4 } ,
+			       { 100 , 92 } ,
+			       { 200 , 196 } ,
+			       { 300 , 296 } } ) {
    std::string s( std::size_t( n ) , 'x' );
    CHECK( cellsZ( [ & ]( std::uint64_t k ) {
 	   const auto w = std::uint32_t( k );

@@ -486,9 +486,9 @@ bool ConsensusRecSplit< T , K , H >::persistAudit( void ) const
  // the bucket of the last free place below that of the last of the n
  // mod K values, the free places not decreasing
  return( ADS::persistAudit( f_fallback ) && ADS::persistAudit( f_free ) &&
-	 ADS::persistAudit( f_thr ) && ADS::persistAudit( f_seeds ) &&
-	 ( ( f_free.size() == 0 ) ||
-	   ( f_free.access( f_free.size() - 1 ) < f_n - ( K - 1 ) * f_nb ) ) );
+	  ADS::persistAudit( f_thr ) && ADS::persistAudit( f_seeds ) &&
+	  ( ( f_free.size() == 0 ) || ( f_free.access( f_free.size() - 1 ) <
+					f_n - ( K - 1 ) * f_nb ) ) );
  }
 
 /*--------------------------------------------------------------------------*/

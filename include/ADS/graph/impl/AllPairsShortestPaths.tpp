@@ -112,7 +112,7 @@ AllPairs< typename G::Weight > floydWarshall( const G & g )
   R.d[ u ][ u ] = D( 0 );
   g.forEachEdge( u , [ & ]( int v , const D & w ) {
    if( w < R.d[ u ][ v ] ) {  // the lightest of the parallel edges, and a
-    R.d[ u ][ v ] = w;         // loop only if negative
+    R.d[ u ][ v ] = w;        // loop only if negative
     R.p[ u ][ v ] = u;
     }
    } );

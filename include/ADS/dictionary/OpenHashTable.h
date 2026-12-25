@@ -253,8 +253,7 @@ class Probing
 
  /// \f$ a b \bmod m \f$, by one product of a word when \f$ a \f$ and
  /// \f$ b \f$ are below \f$ 2^{32} \f$ and by `mulMod()` otherwise
- static std::size_t product( std::size_t a , std::size_t b ,
-			     std::size_t m ) {
+ static std::size_t product( std::size_t a , std::size_t b , std::size_t m ) {
   const std::uint64_t x = a , y = b;
   if( ( ( x | y ) >> 32 ) != 0 ) [[unlikely]]
    return( std::size_t( mulMod( x , y , m ) ) );

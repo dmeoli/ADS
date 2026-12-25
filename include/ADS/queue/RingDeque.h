@@ -491,7 +491,8 @@ class RingDeque
  /// copies, so that a copy that throws destroys the copies, frees
  /// \f$ B \f$ and leaves \f$ A \f$ as it was
  static void transfer( T * A , std::size_t mask , std::size_t h ,
-		       std::size_t n , T * B , std::size_t M );
+		       std::size_t n ,
+		       T * B , std::size_t M );
 
  /// the vector of twice the places, the items moved to its front in order
  void grow( void );

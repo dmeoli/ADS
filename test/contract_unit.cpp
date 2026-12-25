@@ -39,8 +39,9 @@
 /// compiler can, so that the run of the unit is its own code while the
 /// call of a worker, whose address the run takes, may be that of the other
 /// unit
-[[gnu::flatten]] bool ADS_CONTRACT_FN( contractRun )(
-  ADS::ThreadPool & pool , std::atomic< int > & calls )
+[[gnu::flatten]] bool
+ADS_CONTRACT_FN( contractRun )( ADS::ThreadPool & pool ,
+				std::atomic< int > & calls )
 {
  std::function< void( std::size_t ) > f = [ & ]( std::size_t ) {
   calls.fetch_add( 1 );
@@ -56,8 +57,8 @@
 
 /// the arrival of a call at the witness `w` of a run, at the level of the
 /// unit: whether its body may run
-[[gnu::flatten]] bool ADS_CONTRACT_FN( contractArrive )(
-  ADS::detail::RunWitness & w )
+[[gnu::flatten]] bool
+ADS_CONTRACT_FN( contractArrive )( ADS::detail::RunWitness & w )
 {
  return( w.arrive() );
  }
@@ -65,8 +66,8 @@
 /// the check of the witness `w` that the caller of a run makes once all
 /// its calls have returned, at the level of the unit: false if it threw
 /// `contract_violation`
-[[gnu::flatten]] bool ADS_CONTRACT_FN( contractCheck )(
-  const ADS::detail::RunWitness & w )
+[[gnu::flatten]] bool
+ADS_CONTRACT_FN( contractCheck )( const ADS::detail::RunWitness & w )
 {
  try {
   w.check();

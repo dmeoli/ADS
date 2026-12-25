@@ -331,8 +331,7 @@ class RunMerger
  /// the first place in [ lo , hi ) of A whose item is not smaller than x,
  /// by galloping from lo: \f$ O( 1 + \log k ) \f$ comparisons, \f$ k \f$
  /// the items skipped, as the merge from the front needs
- std::size_t gallopLeftFrom( const T & x , std::size_t lo ,
-			     std::size_t hi ) {
+ std::size_t gallopLeftFrom( const T & x , std::size_t lo , std::size_t hi ) {
   std::size_t a = lo , step = 1 , b = lo;  // A[ a .. b ) < x
   while( ( b < hi ) && f_less( f_A[ b ] , x ) ) {
    a = b + 1;

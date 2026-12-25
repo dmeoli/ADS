@@ -98,7 +98,7 @@ void MPSCQueue< T , B >::Producer::pushMany( It first , std::size_t n )
  const std::size_t p = b->filled.load( std::memory_order_relaxed );
  // the blocks past b, linked to it only once the items are made, and
  // back to the spares of the lane if a copy or an allocation throws
- Block * head = nullptr , * tail = nullptr;
+ Block *head = nullptr , *tail = nullptr;
  detail::CommitGuard spare( [ & ] {
   for( Block * x = head ; x ; ) {
    Block * y = x->next.load( std::memory_order_relaxed );

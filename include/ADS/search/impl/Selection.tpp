@@ -58,10 +58,9 @@ T selection( std::vector< T > & A , std::size_t k , R * rng )
    // the pivot equals the one before the part, which is not larger than
    // any item of it: the items equal to it to the front, in one sweep,
    // and the search goes on after them, if not among them
-   const std::size_t j = partition( A , start , end ,
-				    []( const T & a , const T & x ) {
-				     return( ! ( x < a ) );
-				     } );
+   const std::size_t j =
+     partition( A , start , end ,
+		[]( const T & a , const T & x ) { return( ! ( x < a ) ); } );
    const std::size_t q = j - start + 1;
    if( k <= q ) {
     ADS_AUDIT( ranked( A[ j ] ) );

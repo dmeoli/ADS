@@ -1839,7 +1839,8 @@ ADS_TEST( "stealable-pq-subtrees" )
   CHECK( right && h.subtrees() && h.consistent() );
   }
  using Q = StealablePriorityQueue< std::uint64_t , std::uint64_t ,
-				   std::less<> , std::uint64_t >;
+				   std::less<> ,
+				   std::uint64_t >;
  Q a , b;
  std::multiset< std::uint64_t > A , T;  // the bounds of a and of b
  for( std::uint64_t i = 0 ; i < 4000 ; ++i ) {
@@ -1849,8 +1850,7 @@ ADS_TEST( "stealable-pq-subtrees" )
   }
  bool right = true;
  for( int r = 0 ;
-      ( r < 4000 ) && ! ( a.subtrees().first && a.subtrees().second ) ;
-      ++r ) {
+      ( r < 4000 ) && ! ( a.subtrees().first && a.subtrees().second ) ; ++r ) {
   right = right && ( a.minBound() == *A.begin() );
   A.erase( A.find( a.pop()->bound ) );
   const std::uint64_t k = g() % 100000;
@@ -3306,8 +3306,9 @@ ADS_TEST( "exceptions-mpsc-queue" )
    std::vector< int > got;
    while( q.consume( [ & ]( Probe && x ) { got.push_back( x.id ); } ) ) {
     }
-   CHECK( got == ( thrown ? std::vector< int >{ 9 , 3 , 4 } :
-		   std::vector< int >{ 9 , 0 , 1 , 2 , 3 , 4 , 3 , 4 } ) );
+   CHECK( got == ( thrown ? std::vector< int >{ 9 , 3 , 4 }
+			  : std::vector< int >{ 9 , 0 , 1 , 2 , 3 , 4 , 3 ,
+						4 } ) );
    }
   CHECK( Probe::alive().load() == base );
   }
@@ -3487,9 +3488,10 @@ ADS_TEST( "exceptions-flat-table" )
  test::withinSeconds( 60 , [] {
   ConcurrentFlatTable< std::uint32_t , std::uint32_t > T( 64 );
   CHECK( T.insert( 7 , 1 ) );
-  CHECK_THROWS( T.update( 7 , []( std::uint32_t ) -> std::uint32_t {
-		 throw( std::runtime_error( "update" ) );
-		 } ) ,
+  CHECK_THROWS( T.update( 7 ,
+			  []( std::uint32_t ) -> std::uint32_t {
+			   throw( std::runtime_error( "update" ) );
+			   } ) ,
 		std::runtime_error );
   CHECK( T.find( 7 ) == 1u );
   constexpr std::uint32_t N = 4096;

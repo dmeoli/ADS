@@ -147,9 +147,8 @@ inline bool BPTree::persistAudit( void ) const
  for( std::size_t i = 0 ; i < n ; ++i )
   if( f_p[ i ] )
    ++e;
-  else
-   if( ( e == 0 ) || ( ( --e == 0 ) && ( i + 1 < n ) ) )
-    return( false );
+  else if( ( e == 0 ) || ( ( --e == 0 ) && ( i + 1 < n ) ) )
+   return( false );
  return( e == 0 );
  }
 

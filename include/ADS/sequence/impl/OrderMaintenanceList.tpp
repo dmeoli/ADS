@@ -68,7 +68,7 @@ auto OrderMaintenanceList< T >::addAfter( Element e , const T & v ) -> Element
  std::unique_ptr< Node > nu( new Node{ v } );
  const Bucket * b0 = e ? e->bucket : ( f_first ? f_first->bucket : nullptr );
  std::unique_ptr< Bucket > nb( ( ! b0 || ( b0->size >= B ) ) ? new Bucket
-							      : nullptr );
+							     : nullptr );
  Node * u = nu.release();
  Bucket * b;
  if( e ) {  // after e, in its bucket

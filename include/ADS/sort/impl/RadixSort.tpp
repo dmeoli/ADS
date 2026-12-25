@@ -49,7 +49,7 @@ auto orderedBits( T x )
   using S = std::make_signed_t< U >;
   constexpr U sign = U( U( 1 ) << ( 8 * sizeof( U ) - 1 ) );
   const U u = std::bit_cast< U >( x ) ,
-    m = U( S( u ) >> ( 8 * sizeof( U ) - 1 ) );  // all 1 if negative
+	  m = U( S( u ) >> ( 8 * sizeof( U ) - 1 ) );  // all 1 if negative
   return( U( ( u ^ ( m | sign ) ) - m ) );
   }
  else
@@ -410,7 +410,7 @@ inline void msd( std::string * s , std::string * t , std::uint16_t * k ,
 {
  struct Bucket  // a bucket to sort, as the arguments of a call
  {
-  std::string * s , * t;
+  std::string *s , *t;
   std::uint16_t * k;
   std::size_t n , d;
   bool home;
@@ -429,7 +429,8 @@ inline void msd( std::string * s , std::string * t , std::uint16_t * k ,
    for( std::size_t i = 1 ; i < n ; ++i )
     for( std::size_t j = i ;
 	 ( j > 0 ) && ( s[ j ].compare( d , std::string::npos , s[ j - 1 ] ,
-					d , std::string::npos ) < 0 ) ;
+					d ,
+					std::string::npos ) < 0 ) ;
 	 --j )
      std::swap( s[ j ] , s[ j - 1 ] );
    if( ! home )

@@ -100,15 +100,21 @@
 
 namespace
 {
-long g_news = 0;         ///< the calls of the global operator new
-long g_newBudget = -1;   ///< the budget of the global operator new
+long g_news = 0;        ///< the calls of the global operator new
+long g_newBudget = -1;  ///< the budget of the global operator new
 
 /// the memory of the global operator new, out of line so that the compiler
 /// does not pair the call of std::free() with the operator new it inlined
-ADS_NOINLINE void * take( std::size_t n ) { return( std::malloc( n ) ); }
+ADS_NOINLINE void * take( std::size_t n )
+{
+ return( std::malloc( n ) );
+ }
 
 /// the memory of take() freed, out of line as take()
-ADS_NOINLINE void give( void * p ) { std::free( p ); }
+ADS_NOINLINE void give( void * p )
+{
+ std::free( p );
+ }
 
 }  // end( namespace )
 
@@ -122,9 +128,15 @@ void * operator new( std::size_t n )
  throw( std::bad_alloc() );
  }
 
-void operator delete( void * p ) noexcept { give( p ); }
+void operator delete( void * p ) noexcept
+{
+ give( p );
+ }
 
-void operator delete( void * p , std::size_t ) noexcept { give( p ); }
+void operator delete( void * p , std::size_t ) noexcept
+{
+ give( p );
+ }
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- TESTS -----------------------------------*/
@@ -140,18 +152,17 @@ namespace
 std::string key( long i )
 {
  return( "a key long enough to own its memory, number " +
-	 std::to_string( i ) );
+	  std::to_string( i ) );
  }
 
 /// the pairs of a map, in its order
 template< class M >
-std::vector< std::pair< typename M::Key , typename M::Value > > pairs(
-  const M & m )
+std::vector< std::pair< typename M::Key , typename M::Value > >
+pairs( const M & m )
 {
  std::vector< std::pair< typename M::Key , typename M::Value > > r;
- m.forEach( [ & ]( const auto & k , const auto & v ) {
-  r.emplace_back( k , v );
-  } );
+ m.forEach(
+   [ & ]( const auto & k , const auto & v ) { r.emplace_back( k , v ); } );
  return( r );
  }
 
@@ -202,16 +213,17 @@ ADS_TEST( "flat-hash-throwing-copies" )
    return( t );
    };
   const long before = Faults::live;
-  sweep( *b , make ,
-	 []( FT & t ) { t.insert( std::uint64_t( 99 ) , FussyItem( 99 ) ); } ,
-	 [ & ]( FT & t , bool thrown ) {
-	  CHECK( t.size() == ( thrown ? 27u : 28u ) );
-	  CHECK( t.contains( 99 ) == ! thrown );
-	  for( long i = 0 ; i < 27 ; ++i )
-	   CHECK( t.find( std::uint64_t( i ) ) &&
-		  *t.find( std::uint64_t( i ) ) == FussyItem( i ) );
-	  CHECK( Faults::live == before + long( t.size() ) );
-	  } );
+  sweep(
+    *b , make ,
+    []( FT & t ) { t.insert( std::uint64_t( 99 ) , FussyItem( 99 ) ); } ,
+    [ & ]( FT & t , bool thrown ) {
+     CHECK( t.size() == ( thrown ? 27u : 28u ) );
+     CHECK( t.contains( 99 ) == ! thrown );
+     for( long i = 0 ; i < 27 ; ++i )
+      CHECK( t.find( std::uint64_t( i ) ) &&
+	     *t.find( std::uint64_t( i ) ) == FussyItem( i ) );
+     CHECK( Faults::live == before + long( t.size() ) );
+     } );
   CHECK( Faults::live == before );
   }
  }
@@ -246,15 +258,16 @@ ADS_TEST( "flat-hash-allocator" )
   FT t = make();
   const long news = g_news , allocs = Faults::allocated;
   t.insert( n , long( n ) );
-  CHECK( g_news == news );               // nothing from operator new
-  CHECK( Faults::allocated > allocs );   // the places and the counts
+  CHECK( g_news == news );              // nothing from operator new
+  CHECK( Faults::allocated > allocs );  // the places and the counts
   }
- sweep( Faults::alloc , make , [ & ]( FT & t ) { t.insert( n , long( n ) ); } ,
-	[ & ]( FT & t , bool thrown ) {
-	 CHECK( t.size() == n + ( thrown ? 0 : 1 ) );
-	 for( std::uint64_t i = 0 ; i < n ; i += 97 )
-	  CHECK( t.find( i ) && *t.find( i ) == long( i ) );
-	 } );
+ sweep(
+   Faults::alloc , make , [ & ]( FT & t ) { t.insert( n , long( n ) ); } ,
+   [ & ]( FT & t , bool thrown ) {
+    CHECK( t.size() == n + ( thrown ? 0 : 1 ) );
+    for( std::uint64_t i = 0 ; i < n ; i += 97 )
+     CHECK( t.find( i ) && *t.find( i ) == long( i ) );
+    } );
  CHECK( Faults::allocated == Faults::freed );
  }
 
@@ -278,15 +291,16 @@ ADS_TEST( "flat-hash-max-size" )
 ADS_TEST( "flat-hash-no-default" )
 {
  FlatHashTable< NoDefault , NoDefault , Hash< NoDefault > ,
-		Equal< NoDefault > > t;
+		Equal< NoDefault > >
+   t;
  for( long i = 0 ; i < 1000 ; ++i )
   t.insert( NoDefault( i ) , NoDefault( -i ) );
  for( long i = 0 ; i < 1000 ; i += 2 )
   CHECK( t.remove( NoDefault( i ) ) );
  CHECK( t.size() == 500 );
  for( long i = 1 ; i < 1000 ; i += 2 )
-  CHECK( t.find( NoDefault( i ) ) && *t.find( NoDefault( i ) ) ==
-	 NoDefault( -i ) );
+  CHECK( t.find( NoDefault( i ) ) &&
+	 *t.find( NoDefault( i ) ) == NoDefault( -i ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -315,28 +329,27 @@ void btreeStrong( long & b , long n , std::vector< long > news )
    return( t );
    };
   const long live = Faults::live;
-  sweep( b , make ,
-	 [ & ]( BT & t ) { t.insert( CopyItem( x ) , CopyItem( x ) ); } ,
-	 [ & ]( BT & t , bool thrown ) {
-	  auto r = ref;
-	  if( ! thrown || ( kAllContracts && t.size() == ref.size() + 1 ) )
-	   r.emplace( CopyItem( x ) , CopyItem( x ) );
-	  const auto p = pairs( t );
-	  CHECK( p.size() == r.size() );
-	  CHECK( std::equal( p.begin() , p.end() , r.begin() ,
-			     []( const auto & a , const auto & c ) {
-			      return( a.first == c.first &&
-				      a.second == c.second );
-			      } ) );
-	  t.insert( CopyItem( -1 ) , CopyItem( 0 ) );  // checks the invariant
-	  if constexpr( R ) {
-	   const auto below = std::distance( r.begin() ,
-					     r.lower_bound( CopyItem( x ) ) );
-	   CHECK( t.rank( CopyItem( x ) ) ==
-		  std::size_t( below ) +
-		    ( CopyItem( -1 ) < CopyItem( x ) ? 1 : 0 ) );
-	   }
-	  } );
+  sweep(
+    b , make , [ & ]( BT & t ) { t.insert( CopyItem( x ) , CopyItem( x ) ); } ,
+    [ & ]( BT & t , bool thrown ) {
+     auto r = ref;
+     if( ! thrown || ( kAllContracts && t.size() == ref.size() + 1 ) )
+      r.emplace( CopyItem( x ) , CopyItem( x ) );
+     const auto p = pairs( t );
+     CHECK( p.size() == r.size() );
+     CHECK( std::equal( p.begin() , p.end() , r.begin() ,
+			[]( const auto & a , const auto & c ) {
+			 return( a.first == c.first && a.second == c.second );
+			 } ) );
+     t.insert( CopyItem( -1 ) , CopyItem( 0 ) );  // checks the invariant
+     if constexpr( R ) {
+      const auto below =
+	std::distance( r.begin() , r.lower_bound( CopyItem( x ) ) );
+      CHECK( t.rank( CopyItem( x ) ) ==
+	     std::size_t( below ) +
+	       ( CopyItem( -1 ) < CopyItem( x ) ? 1 : 0 ) );
+      }
+     } );
   CHECK( Faults::live == live );
   }
  }
@@ -394,12 +407,13 @@ template< class C >
 void copyLeaks( const C & c )
 {
  const long live = Faults::live;
- sweep( Faults::copy , [ & ]( void ) { return( 0 ); } ,
-	[ & ]( int & ) {
-	 C d( c );
-	 CHECK( d.size() == c.size() );
-	 } ,
-	[ & ]( int & , bool ) { CHECK( Faults::live == live ); } );
+ sweep(
+   Faults::copy , [ & ]( void ) { return( 0 ); } ,
+   [ & ]( int & ) {
+    C d( c );
+    CHECK( d.size() == c.size() );
+    } ,
+   [ & ]( int & , bool ) { CHECK( Faults::live == live ); } );
  }
 
 }  // end( namespace )
@@ -533,18 +547,19 @@ void rehashes( long & b , long n , Make && make )
    t.insert( i , CopyItem( i ) );
   return( t );
   };
- sweep( b , build ,
-	[ & ]( T & t ) {
-	 done = n;
-	 for( long i = n ; i < 3 * n ; ++i , ++done )
-	  t.insert( i , CopyItem( i ) );
-	 } ,
-	[ & ]( T & t , bool thrown ) {
-	 for( long i = 0 ; i < done ; ++i )
-	  CHECK( t.lookup( i ) && *t.lookup( i ) == CopyItem( i ) );
-	 const bool last = thrown && t.contains( done );
-	 CHECK( long( t.size() ) == done + ( last ? 1 : 0 ) );
-	 } );
+ sweep(
+   b , build ,
+   [ & ]( T & t ) {
+    done = n;
+    for( long i = n ; i < 3 * n ; ++i , ++done )
+     t.insert( i , CopyItem( i ) );
+    } ,
+   [ & ]( T & t , bool thrown ) {
+    for( long i = 0 ; i < done ; ++i )
+     CHECK( t.lookup( i ) && *t.lookup( i ) == CopyItem( i ) );
+    const bool last = thrown && t.contains( done );
+    CHECK( long( t.size() ) == done + ( last ? 1 : 0 ) );
+    } );
  CHECK( Faults::live == live );
  }
 
@@ -559,9 +574,9 @@ ADS_TEST( "textbook-tables-rehash-faults" )
   rehashes< CT >( *b , 20 , []( void ) { return( CT( 4 , true ) ); } );
  using KT = CuckooHashTable< long , CopyItem , Hash< long > >;
  rehashes< KT >( Faults::copy , 20 , []( void ) { return( KT( 8 ) ); } );
- using BT = BucketCuckooTable<
-   long , CopyItem , Hash< long > , Equal< long > ,
-   Allocator< std::pair< const long , CopyItem > > >;
+ using BT =
+   BucketCuckooTable< long , CopyItem , Hash< long > , Equal< long > ,
+		      Allocator< std::pair< const long , CopyItem > > >;
  for( long * b : { &Faults::copy , &Faults::hash , &Faults::alloc } )
   rehashes< BT >( *b , 20 , []( void ) { return( BT() ); } );
  }
@@ -678,122 +693,130 @@ ADS_TEST( "stacks-queues-faults" )
  for( long * b : { &Faults::copy , &Faults::compare } ) {
   // MinStack: the push of a new minimum and of a larger item
   for( const long x : { -1L , 99L } )
-   sweep( *b ,
-	  [ & ] {
-	   MinStack< CopyItem , L > m;
-	   for( long i = 0 ; i < 20 ; ++i )
-	    m.push( I[ 39 - i ] );
-	   return( m );
-	   } ,
-	  [ & ]( auto & m ) { m.push( CopyItem( x ) ); } ,
-	  [ & ]( auto & m , bool thrown ) {
-	   const bool done = m.size() == 21u;
-	   CHECK( done || thrown );
-	   CHECK( m.size() == ( done ? 21u : 20u ) );
-	   CHECK( m.minima() == ( done && x < 0 ? 21u : 20u ) );
-	   CHECK( m.min() == ( ! done || x > 0 ? I[ 20 ] : CopyItem( x ) ) );
-	   for( std::size_t i = 0 ; i < 20 ; ++i )
-	    CHECK( m.items()[ i ] == I[ 39 - i ] );
-	   } );
+   sweep(
+     *b ,
+     [ & ] {
+      MinStack< CopyItem , L > m;
+      for( long i = 0 ; i < 20 ; ++i )
+       m.push( I[ 39 - i ] );
+      return( m );
+      } ,
+     [ & ]( auto & m ) { m.push( CopyItem( x ) ); } ,
+     [ & ]( auto & m , bool thrown ) {
+      const bool done = m.size() == 21u;
+      CHECK( done || thrown );
+      CHECK( m.size() == ( done ? 21u : 20u ) );
+      CHECK( m.minima() == ( done && x < 0 ? 21u : 20u ) );
+      CHECK( m.min() == ( ! done || x > 0 ? I[ 20 ] : CopyItem( x ) ) );
+      for( std::size_t i = 0 ; i < 20 ; ++i )
+       CHECK( m.items()[ i ] == I[ 39 - i ] );
+      } );
   // MinQueue: a dequeue that moves the items to the outgoing stack
-  sweep( *b ,
-	 [ & ] {
-	  MinQueue< CopyItem , L > q;
-	  for( long i = 0 ; i < 30 ; ++i )
-	   q.enqueue( I[ ( 7 * i ) % 40 ] );
-	  return( q );
-	  } ,
-	 [ & ]( auto & q ) { ( void )q.dequeue(); } ,
-	 [ & ]( auto & q , bool thrown ) {
-	  const bool done = q.size() == 29u;
-	  CHECK( done || thrown );
-	  CHECK( q.size() == ( done ? 29u : 30u ) );
-	  for( long i = done ? 1 : 0 ; i < 30 ; ++i )
-	   CHECK( q.dequeue() == I[ ( 7 * i ) % 40 ] );
-	  } );
+  sweep(
+    *b ,
+    [ & ] {
+     MinQueue< CopyItem , L > q;
+     for( long i = 0 ; i < 30 ; ++i )
+      q.enqueue( I[ ( 7 * i ) % 40 ] );
+     return( q );
+     } ,
+    [ & ]( auto & q ) { ( void )q.dequeue(); } ,
+    [ & ]( auto & q , bool thrown ) {
+     const bool done = q.size() == 29u;
+     CHECK( done || thrown );
+     CHECK( q.size() == ( done ? 29u : 30u ) );
+     for( long i = done ? 1 : 0 ; i < 30 ; ++i )
+      CHECK( q.dequeue() == I[ ( 7 * i ) % 40 ] );
+     } );
   // MinDeque: a pop from an empty side deals the items of the other one
-  sweep( *b ,
-	 [ & ] {
-	  MinDeque< CopyItem , L > d;
-	  for( long i = 0 ; i < 30 ; ++i )
-	   d.push_back( I[ ( 7 * i ) % 40 ] );
-	  return( d );
-	  } ,
-	 [ & ]( auto & d ) { ( void )d.pop_front(); } ,
-	 [ & ]( auto & d , bool thrown ) {
-	  const bool done = d.size() == 29u;
-	  CHECK( done || thrown );
-	  CHECK( d.size() == ( done ? 29u : 30u ) );
-	  for( long i = done ? 1 : 0 ; i < 30 ; ++i )
-	   CHECK( d.pop_front() == I[ ( 7 * i ) % 40 ] );
-	  } );
+  sweep(
+    *b ,
+    [ & ] {
+     MinDeque< CopyItem , L > d;
+     for( long i = 0 ; i < 30 ; ++i )
+      d.push_back( I[ ( 7 * i ) % 40 ] );
+     return( d );
+     } ,
+    [ & ]( auto & d ) { ( void )d.pop_front(); } ,
+    [ & ]( auto & d , bool thrown ) {
+     const bool done = d.size() == 29u;
+     CHECK( done || thrown );
+     CHECK( d.size() == ( done ? 29u : 30u ) );
+     for( long i = done ? 1 : 0 ; i < 30 ; ++i )
+      CHECK( d.pop_front() == I[ ( 7 * i ) % 40 ] );
+     } );
   }
  // ArrayStack, MultiStack and ArrayQueue: the copy or the assignment of
  // the item throws
- sweep( Faults::copy ,
-	[ & ] {
-	 auto a = std::make_unique< ArrayStack< CopyItem > >( 8 );
-	 a->push( I[ 0 ] );
-	 return( a );
-	 } ,
-	[ & ]( auto & a ) { a->push( I[ 1 ] ); } ,
-	[ & ]( auto & a , bool thrown ) {
-	 CHECK( a->size() == ( thrown ? 1u : 2u ) && a->top() ==
-		I[ thrown ? 0 : 1 ] );
-	 } );
- sweep( Faults::copy ,
-	[ & ] {
-	 MultiStack< CopyItem > m( 2 );
-	 m.push( 0 , I[ 0 ] );
-	 m.push( 1 , I[ 1 ] );
-	 ( void )m.pop( 1 );  // a free cell
-	 return( m );
-	 } ,
-	[ & ]( auto & m ) { m.push( 1 , I[ 2 ] ); } ,
-	[ & ]( auto & m , bool thrown ) {
-	 CHECK( m.size( 1 ) == ( thrown ? 0 : 1 ) && m.size( 0 ) == 1 );
-	 CHECK( m.top( 0 ) == I[ 0 ] );
-	 } );
- sweep( Faults::copy ,
-	[ & ] {
-	 auto q = std::make_unique< ArrayQueue< CopyItem > >( 4 );
-	 q->enqueue( I[ 0 ] );
-	 return( q );
-	 } ,
-	[ & ]( auto & q ) {
-	 q->enqueue( I[ 1 ] );
-	 ArrayQueue< CopyItem > c( *q );  // a copy that throws midway
-	 } ,
-	[ & ]( auto & q , bool thrown ) {
-	 CHECK( q->size() >= 1 && q->top() == I[ 0 ] );
-	 CHECK( thrown || q->size() == 2 );
-	 } );
+ sweep(
+   Faults::copy ,
+   [ & ] {
+    auto a = std::make_unique< ArrayStack< CopyItem > >( 8 );
+    a->push( I[ 0 ] );
+    return( a );
+    } ,
+   [ & ]( auto & a ) { a->push( I[ 1 ] ); } ,
+   [ & ]( auto & a , bool thrown ) {
+    CHECK( a->size() == ( thrown ? 1u : 2u ) &&
+	   a->top() == I[ thrown ? 0 : 1 ] );
+    } );
+ sweep(
+   Faults::copy ,
+   [ & ] {
+    MultiStack< CopyItem > m( 2 );
+    m.push( 0 , I[ 0 ] );
+    m.push( 1 , I[ 1 ] );
+    ( void )m.pop( 1 );  // a free cell
+    return( m );
+    } ,
+   [ & ]( auto & m ) { m.push( 1 , I[ 2 ] ); } ,
+   [ & ]( auto & m , bool thrown ) {
+    CHECK( m.size( 1 ) == ( thrown ? 0 : 1 ) && m.size( 0 ) == 1 );
+    CHECK( m.top( 0 ) == I[ 0 ] );
+    } );
+ sweep(
+   Faults::copy ,
+   [ & ] {
+    auto q = std::make_unique< ArrayQueue< CopyItem > >( 4 );
+    q->enqueue( I[ 0 ] );
+    return( q );
+    } ,
+   [ & ]( auto & q ) {
+    q->enqueue( I[ 1 ] );
+    ArrayQueue< CopyItem > c( *q );  // a copy that throws midway
+    } ,
+   [ & ]( auto & q , bool thrown ) {
+    CHECK( q->size() >= 1 && q->top() == I[ 0 ] );
+    CHECK( thrown || q->size() == 2 );
+    } );
  // CubishArrayStack: an insertion or a removal whose cascade needs a leaf
  for( long n = 1 ; n < 80 ; ++n ) {
-  newSweep( [ & ] {
-	     auto c = std::make_unique< CubishArrayStack< long > >();
-	     for( long i = 0 ; i < n ; ++i )
-	      c->push_back( i );
-	     return( c );
-	     } ,
-	    []( auto & c ) { c.insert( 0 , -1 ); } ,
-	    [ & ]( auto & c , bool thrown ) {
-	     CHECK( c.size() == std::size_t( thrown ? n : n + 1 ) );
-	     for( long i = 0 ; i < n ; ++i )
-	      CHECK( c[ std::size_t( thrown ? i : i + 1 ) ] == i );
-	     } );
-  newSweep( [ & ] {
-	     auto c = std::make_unique< CubishArrayStack< long > >();
-	     for( long i = 0 ; i < n ; ++i )
-	      c->push_back( i );
-	     return( c );
-	     } ,
-	    []( auto & c ) { c.erase( 0 ); } ,
-	    [ & ]( auto & c , bool thrown ) {
-	     CHECK( c.size() == std::size_t( thrown ? n : n - 1 ) );
-	     for( long i = thrown ? 0 : 1 ; i < n ; ++i )
-	      CHECK( c[ std::size_t( thrown ? i : i - 1 ) ] == i );
-	     } );
+  newSweep(
+    [ & ] {
+     auto c = std::make_unique< CubishArrayStack< long > >();
+     for( long i = 0 ; i < n ; ++i )
+      c->push_back( i );
+     return( c );
+     } ,
+    []( auto & c ) { c.insert( 0 , -1 ); } ,
+    [ & ]( auto & c , bool thrown ) {
+     CHECK( c.size() == std::size_t( thrown ? n : n + 1 ) );
+     for( long i = 0 ; i < n ; ++i )
+      CHECK( c[ std::size_t( thrown ? i : i + 1 ) ] == i );
+     } );
+  newSweep(
+    [ & ] {
+     auto c = std::make_unique< CubishArrayStack< long > >();
+     for( long i = 0 ; i < n ; ++i )
+      c->push_back( i );
+     return( c );
+     } ,
+    []( auto & c ) { c.erase( 0 ); } ,
+    [ & ]( auto & c , bool thrown ) {
+     CHECK( c.size() == std::size_t( thrown ? n : n - 1 ) );
+     for( long i = thrown ? 0 : 1 ; i < n ; ++i )
+      CHECK( c[ std::size_t( thrown ? i : i - 1 ) ] == i );
+     } );
   }
  CHECK( Faults::live == live );
  }
@@ -807,27 +830,28 @@ ADS_TEST( "indexed-heap-pair-update-faults" )
  const long live = Faults::live;
  const int n = 20;
  for( const int id : { 0 , 7 , 19 } )
-  sweep( Faults::copy ,
-	 [ & ] {
-	  auto h = std::make_unique< IndexedHeapPair< CopyItem > >( n );
-	  for( int i = 0 ; i < n ; ++i )
-	   h->push( i , I[ 10 + i ] , I[ 39 - i ] );
-	  return( h );
-	  } ,
-	 [ & ]( auto & h ) { h->update( id , I[ 0 ] , I[ 1 ] ); } ,
-	 [ & ]( auto & h , bool thrown ) {
-	  const bool done = h->key( id ) == I[ 0 ];
-	  CHECK( done || thrown );
-	  CHECK( h->bound( id ) == ( done ? I[ 1 ] : I[ 39 - id ] ) );
-	  CHECK( h->size() == std::size_t( n ) );
-	  CHECK( h->minBound() == ( done ? I[ 1 ] : I[ 20 ] ) );
-	  if( done )
-	   CHECK( h->pop() == id );
-	  for( int i = 0 ; i < n ; ++i )
-	   if( ! done || ( i != id ) )
-	    CHECK( h->pop() == i );
-	  CHECK( h->empty() );
-	  } );
+  sweep(
+    Faults::copy ,
+    [ & ] {
+     auto h = std::make_unique< IndexedHeapPair< CopyItem > >( n );
+     for( int i = 0 ; i < n ; ++i )
+      h->push( i , I[ 10 + i ] , I[ 39 - i ] );
+     return( h );
+     } ,
+    [ & ]( auto & h ) { h->update( id , I[ 0 ] , I[ 1 ] ); } ,
+    [ & ]( auto & h , bool thrown ) {
+     const bool done = h->key( id ) == I[ 0 ];
+     CHECK( done || thrown );
+     CHECK( h->bound( id ) == ( done ? I[ 1 ] : I[ 39 - id ] ) );
+     CHECK( h->size() == std::size_t( n ) );
+     CHECK( h->minBound() == ( done ? I[ 1 ] : I[ 20 ] ) );
+     if( done )
+      CHECK( h->pop() == id );
+     for( int i = 0 ; i < n ; ++i )
+      if( ! done || ( i != id ) )
+       CHECK( h->pop() == i );
+     CHECK( h->empty() );
+     } );
  CHECK( Faults::live == live );
  }
 
@@ -896,41 +920,46 @@ ADS_TEST( "tries-allocate-then-link" )
    CHECK( in || thrown );
    CHECK( t.size() == std::size_t( in ? n + 1 : n ) );
    };
-  newSweep( [ & ] {
-	     auto t = std::make_unique< Trie< long > >();
-	     for( long i = 0 ; i < n ; ++i )
-	      t->insert( word( i ) , i );
-	     return( t );
-	     } ,
-	    [ & ]( auto & t ) { t.insert( x , -1 ); } , keep );
-  newSweep( [ & ] {
-	     auto t = std::make_unique< RadixTree< long > >();
-	     for( long i = 0 ; i < n ; ++i )
-	      t->insert( word( i ) , i );
-	     return( t );
-	     } ,
-	    [ & ]( auto & t ) { t.insert( x , -1 ); } , keep );
-  newSweep( [ & ] {
-	     auto t = std::make_unique< AdaptiveRadixTree< long > >();
-	     for( long i = 0 ; i < n ; ++i )
-	      t->insert( word( i ) , i );
-	     return( t );
-	     } ,
-	    [ & ]( auto & t ) { t.insert( x , -1 ); } , keep );
-  newSweep( [ & ] {
-	     auto t = std::make_unique< BitmapTrie< long > >();
-	     for( long i = 0 ; i < n ; ++i )
-	      t->insert( word( i ) , i );
-	     return( t );
-	     } ,
-	    [ & ]( auto & t ) { t.insert( x , -1 ); } , keep );
-  newSweep( [ & ] {
-	     auto s = std::make_unique< LinkedHashSet< std::string > >();
-	     for( long i = 0 ; i < n ; ++i )
-	      s->insert( word( i ) );
-	     return( s );
-	     } ,
-	    [ & ]( auto & s ) { s.insert( x ); } , keep );
+  newSweep(
+    [ & ] {
+     auto t = std::make_unique< Trie< long > >();
+     for( long i = 0 ; i < n ; ++i )
+      t->insert( word( i ) , i );
+     return( t );
+     } ,
+    [ & ]( auto & t ) { t.insert( x , -1 ); } , keep );
+  newSweep(
+    [ & ] {
+     auto t = std::make_unique< RadixTree< long > >();
+     for( long i = 0 ; i < n ; ++i )
+      t->insert( word( i ) , i );
+     return( t );
+     } ,
+    [ & ]( auto & t ) { t.insert( x , -1 ); } , keep );
+  newSweep(
+    [ & ] {
+     auto t = std::make_unique< AdaptiveRadixTree< long > >();
+     for( long i = 0 ; i < n ; ++i )
+      t->insert( word( i ) , i );
+     return( t );
+     } ,
+    [ & ]( auto & t ) { t.insert( x , -1 ); } , keep );
+  newSweep(
+    [ & ] {
+     auto t = std::make_unique< BitmapTrie< long > >();
+     for( long i = 0 ; i < n ; ++i )
+      t->insert( word( i ) , i );
+     return( t );
+     } ,
+    [ & ]( auto & t ) { t.insert( x , -1 ); } , keep );
+  newSweep(
+    [ & ] {
+     auto s = std::make_unique< LinkedHashSet< std::string > >();
+     for( long i = 0 ; i < n ; ++i )
+      s->insert( word( i ) );
+     return( s );
+     } ,
+    [ & ]( auto & s ) { s.insert( x ); } , keep );
   }
  // the tries of integers, with keys spread over the bits
  for( long n = 0 ; n < 70 ; ++n ) {
@@ -945,43 +974,47 @@ ADS_TEST( "tries-allocate-then-link" )
    CHECK( t.size() == std::size_t( in ? n + 1 : n ) );
    };
   auto add = [ & ]( auto & t ) { t.insert( key( 1000 ) ); };
-  newSweep( [ & ] {
-	     auto t = std::make_unique< BinaryTrie< std::uint64_t > >();
-	     for( long i = 0 ; i < n ; ++i )
-	      t->insert( key( i ) );
-	     return( t );
-	     } ,
-	    add , keep );
-  newSweep( [ & ] {
-	     auto t = std::make_unique< XFastTrie< std::uint64_t > >();
-	     for( long i = 0 ; i < n ; ++i )
-	      t->insert( key( i ) );
-	     return( t );
-	     } ,
-	    add , keep );
-  newSweep( [ & ] {
-	     auto t = std::make_unique< YFastTrie< std::uint64_t > >();
-	     for( long i = 0 ; i < n ; ++i )
-	      t->insert( key( i ) );
-	     return( t );
-	     } ,
-	    add , keep );
+  newSweep(
+    [ & ] {
+     auto t = std::make_unique< BinaryTrie< std::uint64_t > >();
+     for( long i = 0 ; i < n ; ++i )
+      t->insert( key( i ) );
+     return( t );
+     } ,
+    add , keep );
+  newSweep(
+    [ & ] {
+     auto t = std::make_unique< XFastTrie< std::uint64_t > >();
+     for( long i = 0 ; i < n ; ++i )
+      t->insert( key( i ) );
+     return( t );
+     } ,
+    add , keep );
+  newSweep(
+    [ & ] {
+     auto t = std::make_unique< YFastTrie< std::uint64_t > >();
+     for( long i = 0 ; i < n ; ++i )
+      t->insert( key( i ) );
+     return( t );
+     } ,
+    add , keep );
   }
  // detail::RoaringContainers: a new container among the others
  for( long n = 0 ; n < 20 ; ++n )
-  newSweep( [ & ] {
-	     auto r = std::make_unique< detail::RoaringContainers >();
-	     for( long i = 0 ; i < n ; ++i )
-	      r->insert( std::uint32_t( i ) << 16 );
-	     return( r );
-	     } ,
-	    []( auto & r ) { r.insert( 0xFFFF0001u ); } ,
-	    [ & ]( auto & r , bool thrown ) {
-	     for( long i = 0 ; i < n ; ++i )
-	      CHECK( r.contains( std::uint32_t( i ) << 16 ) );
-	     CHECK( r.contains( 0xFFFF0001u ) == ! thrown );
-	     CHECK( r.size() == std::size_t( thrown ? n : n + 1 ) );
-	     } );
+  newSweep(
+    [ & ] {
+     auto r = std::make_unique< detail::RoaringContainers >();
+     for( long i = 0 ; i < n ; ++i )
+      r->insert( std::uint32_t( i ) << 16 );
+     return( r );
+     } ,
+    []( auto & r ) { r.insert( 0xFFFF0001u ); } ,
+    [ & ]( auto & r , bool thrown ) {
+     for( long i = 0 ; i < n ; ++i )
+      CHECK( r.contains( std::uint32_t( i ) << 16 ) );
+     CHECK( r.contains( 0xFFFF0001u ) == ! thrown );
+     CHECK( r.size() == std::size_t( thrown ? n : n + 1 ) );
+     } );
  }
 
 // the priority queues, DynamicPGMIndex, OrderMaintenanceList and
@@ -989,122 +1022,129 @@ ADS_TEST( "tries-allocate-then-link" )
 ADS_TEST( "dictionaries-allocate-then-link" )
 {
  for( int n = 0 ; n < 40 ; ++n ) {
-  newSweep( [ & ] {
-	     auto q = std::make_unique< LinkedHeapPriorityQueue< long > >();
-	     for( int i = 0 ; i < n ; ++i )
-	      q->insert( i , i + 1 );
-	     return( q );
-	     } ,
-	    []( auto & q ) { q.insert( -1 , 0 ); } ,
-	    [ & ]( auto & q , bool thrown ) {
-	     CHECK( q.size() == ( thrown ? n : n + 1 ) );
-	     if( ! thrown )
-	      CHECK( q.min() == -1 );
-	     for( int i = thrown ? 0 : -1 ; i < n ; ++i )
-	      CHECK( q.deleteMin() == i );
-	     } );
-  newSweep( [ & ] {
-	     auto q = std::make_unique< ListPriorityQueue< long > >();
-	     for( int i = 0 ; i < n ; ++i )
-	      ( void )q->insert( i , i + 1 );
-	     return( q );
-	     } ,
-	    []( auto & q ) { ( void )q.insert( -1 , 0 ); } ,
-	    [ & ]( auto & q , bool thrown ) {
-	     CHECK( q.size() == ( thrown ? n : n + 1 ) );
-	     for( int i = thrown ? 0 : -1 ; i < n ; ++i )
-	      CHECK( q.deleteMin() == i );
-	     } );
-  newSweep( [ & ] {
-	     auto h = std::make_unique< IndexedHeapPair< double > >( 64 );
-	     for( int i = 0 ; i < n ; ++i )
-	      h->push( i , double( i ) , double( n - i ) );
-	     return( h );
-	     } ,
-	    [ & ]( auto & h ) { h.push( n , -1.0 , -1.0 ); } ,
-	    [ & ]( auto & h , bool thrown ) {
-	     CHECK( h.size() == std::size_t( thrown ? n : n + 1 ) );
-	     CHECK( h.contains( n ) == ! thrown );
-	     for( int i = 0 ; i < n ; ++i )
-	      CHECK( h.contains( i ) );
-	     } );
+  newSweep(
+    [ & ] {
+     auto q = std::make_unique< LinkedHeapPriorityQueue< long > >();
+     for( int i = 0 ; i < n ; ++i )
+      q->insert( i , i + 1 );
+     return( q );
+     } ,
+    []( auto & q ) { q.insert( -1 , 0 ); } ,
+    [ & ]( auto & q , bool thrown ) {
+     CHECK( q.size() == ( thrown ? n : n + 1 ) );
+     if( ! thrown )
+      CHECK( q.min() == -1 );
+     for( int i = thrown ? 0 : -1 ; i < n ; ++i )
+      CHECK( q.deleteMin() == i );
+     } );
+  newSweep(
+    [ & ] {
+     auto q = std::make_unique< ListPriorityQueue< long > >();
+     for( int i = 0 ; i < n ; ++i )
+      ( void )q->insert( i , i + 1 );
+     return( q );
+     } ,
+    []( auto & q ) { ( void )q.insert( -1 , 0 ); } ,
+    [ & ]( auto & q , bool thrown ) {
+     CHECK( q.size() == ( thrown ? n : n + 1 ) );
+     for( int i = thrown ? 0 : -1 ; i < n ; ++i )
+      CHECK( q.deleteMin() == i );
+     } );
+  newSweep(
+    [ & ] {
+     auto h = std::make_unique< IndexedHeapPair< double > >( 64 );
+     for( int i = 0 ; i < n ; ++i )
+      h->push( i , double( i ) , double( n - i ) );
+     return( h );
+     } ,
+    [ & ]( auto & h ) { h.push( n , -1.0 , -1.0 ); } ,
+    [ & ]( auto & h , bool thrown ) {
+     CHECK( h.size() == std::size_t( thrown ? n : n + 1 ) );
+     CHECK( h.contains( n ) == ! thrown );
+     for( int i = 0 ; i < n ; ++i )
+      CHECK( h.contains( i ) );
+     } );
   }
  // DynamicPGMIndex: the insertions around the merges of the buffer
  for( std::uint64_t n = 120 ; n < 300 ; n += 7 )
-  newSweep( [ & ] {
-	     auto d = std::make_unique<
-	       DynamicPGMIndex< std::uint64_t , std::uint64_t > >();
-	     for( std::uint64_t i = 0 ; i < n ; ++i )
-	      d->insert( 2 * i , i );
-	     return( d );
-	     } ,
-	    [ & ]( auto & d ) { d.insert( 2 * n + 1 , n ); } ,
-	    [ & ]( auto & d , bool thrown ) {
-	     for( std::uint64_t i = 0 ; i < n ; ++i ) {
-	      const auto * v = d.find( 2 * i );
-	      CHECK( v && *v == i );
-	      }
-	     CHECK( d.contains( 2 * n + 1 ) == ! thrown );
-	     } );
+  newSweep(
+    [ & ] {
+     auto d =
+       std::make_unique< DynamicPGMIndex< std::uint64_t , std::uint64_t > >();
+     for( std::uint64_t i = 0 ; i < n ; ++i )
+      d->insert( 2 * i , i );
+     return( d );
+     } ,
+    [ & ]( auto & d ) { d.insert( 2 * n + 1 , n ); } ,
+    [ & ]( auto & d , bool thrown ) {
+     for( std::uint64_t i = 0 ; i < n ; ++i ) {
+      const auto * v = d.find( 2 * i );
+      CHECK( v && *v == i );
+      }
+     CHECK( d.contains( 2 * n + 1 ) == ! thrown );
+     } );
  // OrderMaintenanceList: the first insertion and the splits
  for( long n = 0 ; n < 200 ; n += 13 )
-  newSweep( [ & ] {
-	     auto o = std::make_unique< OrderMaintenanceList< long > >();
-	     auto e = o->addAfter( nullptr , 0 );
-	     for( long i = 1 ; i < n ; ++i )
-	      e = o->addAfter( e , i );
-	     return( o );
-	     } ,
-	    []( auto & o ) { ( void )o.addAfter( o.first() , -1 ); } ,
-	    [ & ]( auto & o , bool thrown ) {
-	     const std::size_t m = std::max< long >( n , 1 );
-	     CHECK( o.size() == ( thrown ? m : m + 1 ) );
-	     } );
+  newSweep(
+    [ & ] {
+     auto o = std::make_unique< OrderMaintenanceList< long > >();
+     auto e = o->addAfter( nullptr , 0 );
+     for( long i = 1 ; i < n ; ++i )
+      e = o->addAfter( e , i );
+     return( o );
+     } ,
+    []( auto & o ) { ( void )o.addAfter( o.first() , -1 ); } ,
+    [ & ]( auto & o , bool thrown ) {
+     const std::size_t m = std::max< long >( n , 1 );
+     CHECK( o.size() == ( thrown ? m : m + 1 ) );
+     } );
  // PositionIndex::renumber(): the room of the keys to drop taken first
  std::vector< long > V( 300 );
- newSweep( [ & ] {
-	    auto x = std::make_unique< PositionIndex< long > >();
-	    for( std::size_t i = 0 ; i < V.size() ; ++i )
-	     x->insert( &V[ i ] , std::uint32_t( i ) );
-	    return( x );
-	    } ,
-	   []( auto & x ) {
-	    std::vector< std::uint32_t > E;
-	    for( std::uint32_t e = 0 ; e < 300 ; e += 3 )
-	     E.push_back( e );
-	    x.renumber( E );
-	    } ,
-	   [ & ]( auto & x , bool thrown ) {
-	    for( std::size_t i = 0 ; i < V.size() ; ++i )
-	     if( thrown )
-	      CHECK( x.find( &V[ i ] ) == std::uint32_t( i ) );
-	     else if( i % 3 == 0 )
-	      CHECK( ! x.contains( &V[ i ] ) );
-	     else
-	      CHECK( x.find( &V[ i ] ) == std::uint32_t( i - i / 3 - 1 ) );
-	    } );
+ newSweep(
+   [ & ] {
+    auto x = std::make_unique< PositionIndex< long > >();
+    for( std::size_t i = 0 ; i < V.size() ; ++i )
+     x->insert( &V[ i ] , std::uint32_t( i ) );
+    return( x );
+    } ,
+   []( auto & x ) {
+    std::vector< std::uint32_t > E;
+    for( std::uint32_t e = 0 ; e < 300 ; e += 3 )
+     E.push_back( e );
+    x.renumber( E );
+    } ,
+   [ & ]( auto & x , bool thrown ) {
+    for( std::size_t i = 0 ; i < V.size() ; ++i )
+     if( thrown )
+      CHECK( x.find( &V[ i ] ) == std::uint32_t( i ) );
+     else if( i % 3 == 0 )
+      CHECK( ! x.contains( &V[ i ] ) );
+     else
+      CHECK( x.find( &V[ i ] ) == std::uint32_t( i - i / 3 - 1 ) );
+    } );
  }
 
 // an insertion into AdaptiveRadixTree whose copy of the value throws after
 // the split of a prefix: the keys before it are all still found
 ADS_TEST( "art-throwing-value-copy" )
 {
- sweep( Faults::copy ,
-	[] {
-	 auto t = std::make_unique< AdaptiveRadixTree< CopyItem > >();
-	 t->insert( "abcdefgh1" , CopyItem( 1 ) );
-	 t->insert( "abcdefgh2" , CopyItem( 2 ) );
-	 return( t );
-	 } ,
-	[]( auto & t ) { t->insert( "abX" , CopyItem( 3 ) ); } ,
-	[]( auto & t , bool thrown ) {
-	 const auto * v = t->find( "abcdefgh1" );
-	 CHECK( v && *v == CopyItem( 1 ) );
-	 v = t->find( "abcdefgh2" );
-	 CHECK( v && *v == CopyItem( 2 ) );
-	 CHECK( t->contains( "abX" ) == ! thrown );
-	 CHECK( t->size() == ( thrown ? 2u : 3u ) );
-	 } );
+ sweep(
+   Faults::copy ,
+   [] {
+    auto t = std::make_unique< AdaptiveRadixTree< CopyItem > >();
+    t->insert( "abcdefgh1" , CopyItem( 1 ) );
+    t->insert( "abcdefgh2" , CopyItem( 2 ) );
+    return( t );
+    } ,
+   []( auto & t ) { t->insert( "abX" , CopyItem( 3 ) ); } ,
+   []( auto & t , bool thrown ) {
+    const auto * v = t->find( "abcdefgh1" );
+    CHECK( v && *v == CopyItem( 1 ) );
+    v = t->find( "abcdefgh2" );
+    CHECK( v && *v == CopyItem( 2 ) );
+    CHECK( t->contains( "abX" ) == ! thrown );
+    CHECK( t->size() == ( thrown ? 2u : 3u ) );
+    } );
  }
 
 // ExactCover::solve() with a visit that throws at the first solution:
@@ -1118,8 +1158,8 @@ ADS_TEST( "exact-cover-visit-throws" )
   for( int c = 0 ; c < 4 ; ++c )
    x.addOption( { r , 4 + c , 8 + r + c , 15 + r - c + 3 } );
  CHECK_THROWS( x.solve( []( const std::vector< int > & ) -> bool {
-		throw( Injected( "visit" ) );
-		} ) ,
+  throw( Injected( "visit" ) );
+  } ) ,
 	       Injected );
  CHECK( x.solve( []( const std::vector< int > & ) { return( false ); } ) ==
 	2 );
@@ -1221,8 +1261,8 @@ ADS_TEST( "deep-keys-iterative" )
   T.insert( std::string( std::size_t( 1 ) << 17 , 'a' ) , 2 );
   const bool found = T.keysWithPrefix( "" ).size() == 2;
   T.remove( std::string( std::size_t( 1 ) << 17 , 'a' ) );
-  ok = S == R && M == R && Q == Q2 && std::is_sorted( Q.begin() , Q.end() )
-       && found && T.size() == 1;
+  ok = S == R && M == R && Q == Q2 && std::is_sorted( Q.begin() , Q.end() ) &&
+       found && T.size() == 1;
   } );
  t.join();
  CHECK( ok );

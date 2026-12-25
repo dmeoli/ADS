@@ -161,7 +161,7 @@ RootedForest rootForest( E & ex , int n ,
    4096 );
  {
   RawVector< int > act = rawVector< int >( nr ) ,
-		   out = rawVector< int >( nr ) ,
+  out = rawVector< int >( nr ) ,
 		   sum = rawVector< int >( nr ) ,
 		   jump = rawVector< int >( nr );
   // the items id( i ), i < m, whose up is not -1, into to; their number
@@ -179,8 +179,8 @@ RootedForest rootForest( E & ex , int n ,
       c[ b ] = t;
       } ,
      1 );
-   const int total = parallelExclusiveScan( ex , c.begin() , cut.first ,
-					    o.begin() , 0 );
+   const int total =
+     parallelExclusiveScan( ex , c.begin() , cut.first , o.begin() , 0 );
    parallelFor(
      ex , 0 , cut.first ,
      [ & ]( std::size_t b ) {
@@ -193,8 +193,8 @@ RootedForest rootForest( E & ex , int n ,
      1 );
    return( std::size_t( total ) );
    };
-  std::size_t na = keep( nr , []( std::size_t i ) { return( int( i ) ); } ,
-			 act );
+  std::size_t na =
+    keep( nr , []( std::size_t i ) { return( int( i ) ); } , act );
   while( na > 0 ) {
    parallelFor(
      ex , 0 , na ,
@@ -216,7 +216,7 @@ RootedForest rootForest( E & ex , int n ,
    na = keep( na , [ & ]( std::size_t i ) { return( act[ i ] ); } , out );
    act.swap( out );
    }
- }
+  }
  // the nodes of each tree, from the arcs of its list at its last ruler
  parallelFor(
    ex , 0 , nr ,

@@ -470,8 +470,8 @@ inline bool WaveletMatrix::persistAudit( void ) const
 {
  return( std::all_of( f_lev.begin() , f_lev.end() ,
 		      []( const RankSelect & r ) {
-		       return( ADS::persistAudit( r ) );
-		       } ) );
+  return( ADS::persistAudit( r ) );
+  } ) );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -181,7 +181,7 @@ auto MultiQueue< K , T , Less , H >::take( Queue & q ) const -> Entry
  std::size_t m = c;
  detail::CommitGuard back( [ & ] {
   std::move( q.D + m , q.D + c , q.D );  // the popped, greatest first,
-  q.D[ c - m ] = std::move( e );         // then e, the least
+  q.D[ c - m ] = std::move( e );       // then e, the least
   q.nd = std::uint8_t( c - m + 1 );
   } );
  while( m ) {
@@ -362,7 +362,7 @@ void MultiQueue< K , T , Less , H >::Handle::pushAll( It first , It last )
 template< class K , class T , class Less , template< class , class > class H >
 template< class It >
 void MultiQueue< K , T , Less , H >::Handle::pushAll( It first , It last ,
-						     std::size_t & placed )
+						   std::size_t & placed )
 {
  placed = 0;
  if( first == last )

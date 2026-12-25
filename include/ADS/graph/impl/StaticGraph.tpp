@@ -390,15 +390,14 @@ std::vector< int > bfsOrder( const StaticGraph< W , L , P > & g , int r )
 
 template< class W , ArcLayout L , class Policy >
 template< class A >
-void StaticGraph< W , L , Policy >::persistRows( A & a ,
-						std::size_t na ) const
+void StaticGraph< W , L , Policy >::persistRows( A & a , std::size_t na ) const
 {
  a.require( ( ! f_off.empty() ) &&
 	      ( f_off.size() <= std::size_t( INT_MAX ) ) &&
 	      ( na <= std::size_t( INT_MAX ) - 1 ) && ( f_m >= 0 ) ,
 	    "the sizes of a StaticGraph" );
- a.requireSize( na , persistCount( std::uint64_t( f_m ) ,
-				   f_directed ? 1 : 2 ) ,
+ a.requireSize( na ,
+		persistCount( std::uint64_t( f_m ) , f_directed ? 1 : 2 ) ,
 		"the arcs of a StaticGraph" );
  a.require( ( ! f_off.empty() ) && ( f_off.front() == 0 ) &&
 	      ( std::cmp_equal( f_off.back() , na ) ) ,

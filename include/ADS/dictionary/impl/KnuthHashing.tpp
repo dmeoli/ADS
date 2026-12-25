@@ -24,7 +24,8 @@ namespace ADS
 
 template< class K , class V , class H , class P >
 CoalescedHashTable< K , V , H , P >::CoalescedHashTable( std::size_t m ,
-							 std::size_t cellar , H h )
+						      std::size_t cellar ,
+						      H h )
     : f_T( m + cellar ) , f_m( m ) , f_free( long( m + cellar ) ) , f_h( h )
 {
  ADS_PRE( m >= 1 );
@@ -143,7 +144,7 @@ std::size_t BrentHashTable< K , V , H , P >::at( Probe pk ,
 
 template< class K , class V , class H , class P >
 std::size_t BrentHashTable< K , V , H , P >::next( Probe pk ,
-						   std::size_t r ) const
+						std::size_t r ) const
 {
  r += pk.s;  // r , s < m < 2^63
  return( r >= f_T.size() ? r - f_T.size() : r );
@@ -195,8 +196,8 @@ void BrentHashTable< K , V , H , P >::insert( const K & k , const V & v )
     continue;
     }
    const Probe Q = probe( f_T[ p ]->first );  // the key in the j-th
-   std::size_t i0 = 0;                         // place of K: its own
-   for( std::size_t r0 = Q.h0 ; r0 != p ;      // index there
+   std::size_t i0 = 0;                        // place of K: its own
+   for( std::size_t r0 = Q.h0 ; r0 != p ;       // index there
 	r0 = next( Q , r0 ) )
     ++i0;
    const std::size_t q = at( Q , i0 + ( s - j ) );

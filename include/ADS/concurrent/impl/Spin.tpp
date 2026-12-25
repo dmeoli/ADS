@@ -88,7 +88,7 @@ class CommitGuard
  void dismiss( void ) noexcept { f_on = false; }
 
  private:
- F f_f;              ///< the commit
+ F f_f;             ///< the commit
  bool f_on = true;  ///< whether it is armed
  };
 

@@ -997,7 +997,7 @@ ADS_TEST( "reopt-max-flow" )
  CHECK( ( mf.value() == 8 ) && ( mf.outcome() == Reopt::WARM ) );
  ( void )S;
  og.insertEdge( 0 , 1 ,
-		-1 );                             // a negative capacity, seen
+		-1 );  // a negative capacity, seen
  CHECK_THROWS( mf.solve() , std::invalid_argument );  // at the query
  // a graph with no path from s to t
  {
@@ -1817,8 +1817,9 @@ ADS_TEST( "reopt-assignment-policy" )
  a.setRecomputeRatio( 0.1 );
  b.setRecomputeRatio( 10 );
  CHECK( a.policy().rho == 0.1 );
- Observable< LG , AssignmentObserver< LG > , AssignmentObserver< LG > > og(
-   g , a , b );
+ Observable< LG , AssignmentObserver< LG > , AssignmentObserver< LG > > og( g ,
+									    a ,
+									  b );
  CHECK( a.total() == b.total() );
  {
   auto t = og.batch();
@@ -1826,8 +1827,8 @@ ADS_TEST( "reopt-assignment-policy" )
   og.setWeight( 1 , 4 , 7 );
   og.setWeight( 2 , 5 , 8 );
   }
- const long long best = bruteAssignment< long long >(
-   3 , { 4 , 9 , 3 , 2 , 7 , 5 , 3 , 2 , 8 } );
+ const long long best =
+   bruteAssignment< long long >( 3 , { 4 , 9 , 3 , 2 , 7 , 5 , 3 , 2 , 8 } );
  CHECK( ( a.total() == best ) && ( b.total() == best ) );
  CHECK( ( a.cause() == Reopt::SCRATCH_BY_SIZE ) &&
 	( b.cause() != Reopt::SCRATCH_BY_SIZE ) );

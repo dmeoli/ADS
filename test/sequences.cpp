@@ -529,7 +529,9 @@ struct Allocs
   std::allocator< T >().deallocate( p , n );
   }
  template< class U >
- bool operator==( const Allocs< U > & ) const noexcept { return( true ); }
+ bool operator==( const Allocs< U > & ) const noexcept {
+  return( true );
+  }
  };
 
 // the ends of the tiered vector at three sizes, each a whole number of
@@ -560,7 +562,7 @@ ADS_TEST( "tiered-vector-ends" )
   for( int i = 0 ; i < n ; i += 97 )
    CHECK( v[ std::size_t( i ) ] == i );
   for( int r = 0 ; r < 3 * int( v.block() ) ; ++r )  // the spare blocks
-   v.pop_front();                                     // freed in turn
+   v.pop_front();                                  // freed in turn
   CHECK( v.front() == 3 * int( v.block() ) );
   }
  }

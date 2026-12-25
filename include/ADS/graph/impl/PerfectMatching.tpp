@@ -33,9 +33,9 @@ template< class W >
 {
  if constexpr( std::is_integral_v< W > )
   return( std::cmp_less( std::numeric_limits< W >::max() ,
-			 std::numeric_limits< long long >::max() )
-	  ? ( long long )std::numeric_limits< W >::max()
-	  : std::numeric_limits< long long >::max() );
+			  std::numeric_limits< long long >::max() )
+	     ? ( long long )std::numeric_limits< W >::max()
+	     : std::numeric_limits< long long >::max() );
  else
   return( std::numeric_limits< long long >::max() );
  }
@@ -1219,8 +1219,7 @@ perfectMatching( int n , const std::vector< int > & U ,
  // LLONG_MAX / 8 in the duals, and the duals, up to 3 max |c|, and the
  // cost, up to n max |c| / 2, kept in W
  auto c = [ & ]( std::size_t e ) { return( C[ e ] ); };
- ADS_PRE( weightsFit< W >( C.size() , c ,
-			   8 * ( long long )std::max( n , 1 ) ,
+ ADS_PRE( weightsFit< W >( C.size() , c , 8 * ( long long )std::max( n , 1 ) ,
 			   std::numeric_limits< long long >::max() ) &&
 	  weightsFit< W >( C.size() , c , std::max( 4LL , ( long long )n ) ,
 			   maxOf< W >() ) );

@@ -144,8 +144,7 @@ toEigen( const BasicCsrMatrix< T , I , P > & A )
 {
  constexpr auto top = std::uint64_t( std::numeric_limits< S >::max() );
  checkLimit( A.rows() , top , "toEigen: more rows than the largest index" );
- checkLimit( A.cols() , top ,
-	     "toEigen: more columns than the largest index" );
+ checkLimit( A.cols() , top , "toEigen: more columns than the largest index" );
  checkLimit( A.nonzeros() , top ,
 	     "toEigen: more nonzeros than the largest index" );
  RowSparse< T , S > E( Eigen::Index( A.rows() ) , Eigen::Index( A.cols() ) );

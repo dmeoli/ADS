@@ -337,8 +337,8 @@ class MPSCQueue
  /// call of \f$ f \f$ that throws dequeues its item, as those before it,
  /// and leaves the others (see \ref theory_concurrent_exceptions)
  template< class F >
- std::size_t consume( F && f ,
-		      std::size_t n = std::numeric_limits< std::size_t >::max() );
+ std::size_t
+ consume( F && f , std::size_t n = std::numeric_limits< std::size_t >::max() );
 
  /// true if no item was found in a turn of the lanes; only the consumer
  /// calls it

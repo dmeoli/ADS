@@ -88,8 +88,8 @@ namespace
 std::string word( int i )
 {
  std::string s = std::to_string( i );
- return( std::string( 4 - std::min< std::size_t >( s.size() , 4 ) , '0' ) +
-	 s + " is an item longer than a short string" );
+ return( std::string( 4 - std::min< std::size_t >( s.size() , 4 ) , '0' ) + s +
+	  " is an item longer than a short string" );
  }
 
 /// the n items 0 , ... , n - 1 in a random order of the seed
@@ -346,8 +346,8 @@ ADS_TEST( "merge-aliased-ranges" )
  std::vector< Item > A;
  for( std::int64_t i = 0 ; i < 1000 ; ++i )
   A.push_back( Item{ i , i , -i } );
- for( std::size_t k : { std::size_t( 3 ) , std::size_t( 4 ) ,
-			std::size_t( 5 ) } ) {
+ for( std::size_t k :
+      { std::size_t( 3 ) , std::size_t( 4 ) , std::size_t( 5 ) } ) {
   using It = std::vector< Item >::const_iterator;
   std::vector< std::pair< It , It > > R( k , { A.cbegin() , A.cend() } );
   std::vector< Item > out( k * A.size() );

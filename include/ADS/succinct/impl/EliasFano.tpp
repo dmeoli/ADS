@@ -437,8 +437,9 @@ inline void BasicEliasFano< Lazy , U >::persist( A & a )
 	    "the sizes of an EliasFano" );
  a.requireSize( f_low.size() , persistCount( f_n , std::uint64_t( f_l ) ) ,
 		"the sizes of an EliasFano" );
- const auto hb = f_n == 0 ? persistCount( 0 )
-			  : persistCount( bucket( f_u - 1 ) , 1 , 1 , 1 );
+ const auto hb =
+   f_n == 0 ? persistCount( 0 ) : persistCount( bucket( f_u - 1 ) , 1 , 1 ,
+						1 );
  a.requireSize( f_high.size() , hb ? persistCount( f_n , 1 , 1 , *hb ) : hb ,
 		"the sizes of an EliasFano" );
  a.require( ( f_high.ones() == f_n ) && f_high.selects( false ) &&

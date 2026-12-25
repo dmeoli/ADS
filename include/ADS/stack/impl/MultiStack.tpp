@@ -59,7 +59,7 @@ void MultiStack< T >::push( int i , const T & v )
  int c = f_free;
  if( c < 0 ) {                             // v copied before f_C moves,
   f_C.push_back( Cell( v , f_top[ i ] ) );  // as it may be one of its
-  c = int( f_C.size() ) - 1;                // items
+  c = int( f_C.size() ) - 1;               // items
   }
  else {  // v built in the free cell, which is linked after
   const int next = link( f_C[ c ].below );

@@ -2242,11 +2242,10 @@ ADS_TEST( "mod-tree-run-commute" )
  // the run engine of a batch follows the commutation of the list: an
  // insertion that does not commute with an erasure between it and an
  // erasure of its handle does not join that erasure
- static_assert(
-   std::is_same_v< mod::detail::run_commutation< RoleListD > ,
-		   mod::commute_items > &&
-   std::is_same_v< mod::detail::run_commutation< RoleEvents > ,
-		   mod::commute_all > );
+ static_assert( std::is_same_v< mod::detail::run_commutation< RoleListD > ,
+				mod::commute_items > &&
+		std::is_same_v< mod::detail::run_commutation< RoleEvents > ,
+				mod::commute_all > );
  Dynamic<>::bind< RoleListD > sub;
  InOrder o;
  sub.attach( o );
@@ -2266,9 +2265,8 @@ namespace
 class Ledger
 {
  public:
- using modifications =
-   mod::concat_t< mod::list< mod::Rebuilt > ,
-		  mod::inner_t< Cells , ArrayEvents > >;
+ using modifications = mod::concat_t< mod::list< mod::Rebuilt > ,
+				      mod::inner_t< Cells , ArrayEvents > >;
  using Subject = Dynamic<>::bind< modifications , Ledger >;
  using Array = ObservableArray< int , Relay< Subject , Cells > >;
 

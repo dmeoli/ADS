@@ -381,8 +381,8 @@ inline bool PartitionedEliasFano::persistAudit( void ) const
    const std::size_t hp = at + std::size_t( m ) * std::size_t( c.ell ) ,
 		     he = at + std::size_t( c.bits );
    if( ( ones( hp , he ) != m ) ||
-       ( ( m > kSample ) && ( r.sample != select< true >( hp , kSample ) -
-					   hp ) ) )
+       ( ( m > kSample ) &&
+	 ( r.sample != select< true >( hp , kSample ) - hp ) ) )
     return( false );
    }
   at += std::size_t( c.bits );

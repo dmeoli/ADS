@@ -55,16 +55,16 @@ ADS_TEST( "ordered-bits-zeros" )
  CHECK( orderedBits( -1e-300 ) < orderedBits( kNeg ) );
  CHECK( orderedBits( kNeg ) < orderedBits( 1e-300 ) );
  const double inf = std::numeric_limits< double >::infinity() ,
-   tiny = std::numeric_limits< double >::denorm_min() ,
-   big = std::numeric_limits< double >::max();
+	      tiny = std::numeric_limits< double >::denorm_min() ,
+	      big = std::numeric_limits< double >::max();
  CHECK( orderedBits( -inf ) < orderedBits( -big ) );
  CHECK( orderedBits( -tiny ) < orderedBits( kNeg ) );
  CHECK( orderedBits( kNeg ) < orderedBits( tiny ) );
  CHECK( orderedBits( big ) < orderedBits( inf ) );
  CHECK( radixKey( kNeg ) + 1 == radixKey( 0.0 ) );  // the order refined
  using P = std::pair< float , int >;
- CHECK( detail::orderKey( P( kNegF , 5 ) ) >
-	detail::orderKey( P( 0.f , 1 ) ) );
+ CHECK( detail::orderKey( P( kNegF , 5 ) ) > detail::orderKey( P( 0.f ,
+								  1 ) ) );
  }
 
 // the PGM index on keys with many +0: -0 finds the first of them
@@ -76,8 +76,8 @@ ADS_TEST( "pgm-zeros" )
  A.insert( A.begin() + 500 , 40 , 0.0 );
  std::sort( A.begin() , A.end() );
  const PGMIndex< double > P( A );
- const std::size_t z = std::size_t(
-   std::lower_bound( A.begin() , A.end() , 0.0 ) - A.begin() );
+ const std::size_t z =
+   std::size_t( std::lower_bound( A.begin() , A.end() , 0.0 ) - A.begin() );
  CHECK( P.lowerBound( kNeg ) == z );
  CHECK( P.lowerBound( 0.0 ) == z );
  }

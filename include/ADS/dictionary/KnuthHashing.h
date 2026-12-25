@@ -90,8 +90,8 @@ template< class K , class V , class H = std::hash< K > ,
 	  class P = std::size_t >
 class CoalescedHashTable
 {
- static_assert( std::same_as< P , std::size_t > ||
-		std::same_as< P , NoCount > ,
+ static_assert( std::same_as< P , std::size_t > || std::same_as< P ,
+								 NoCount > ,
 		"CoalescedHashTable: the count is std::size_t or NoCount" );
 
 /*--------------------------------------------------------------------------*/
@@ -206,13 +206,13 @@ class CoalescedHashTable
  /// each key is on the list of its place, \f$ O( n^2 ) \f$
  [[nodiscard]] bool listed( void ) const;
 
- std::vector< Slot > f_T;           ///< the m places and the cellar
- std::size_t f_m;                   ///< the places addressed by the hash
- long f_free;                       ///< the empty places are below it
- std::size_t f_size = 0;            ///< the number of keys
+ std::vector< Slot > f_T;  ///< the m places and the cellar
+ std::size_t f_m;          ///< the places addressed by the hash
+ long f_free;              ///< the empty places are below it
+ std::size_t f_size = 0;   ///< the number of keys
  /// see `probes()`, no storage with `NoCount`
  ADS_NO_UNIQUE_ADDRESS mutable P f_probes{};
- H f_h;                             ///< the hash function
+ H f_h;  ///< the hash function
 
  };  // end( class CoalescedHashTable )
 
@@ -226,8 +226,8 @@ template< class K , class V , class H = std::hash< K > ,
 	  class P = std::size_t >
 class BrentHashTable
 {
- static_assert( std::same_as< P , std::size_t > ||
-		std::same_as< P , NoCount > ,
+ static_assert( std::same_as< P , std::size_t > || std::same_as< P ,
+								 NoCount > ,
 		"BrentHashTable: the count is std::size_t or NoCount" );
 
 /*--------------------------------------------------------------------------*/
@@ -353,10 +353,10 @@ class BrentHashTable
 
  /// the places
  std::vector< std::optional< std::pair< K , V > > > f_T;
- std::size_t f_size = 0;            ///< the number of keys
+ std::size_t f_size = 0;  ///< the number of keys
  /// see `probes()`, no storage with `NoCount`
  ADS_NO_UNIQUE_ADDRESS mutable P f_probes{};
- H f_h;                             ///< the hash function
+ H f_h;  ///< the hash function
 
  };  // end( class BrentHashTable )
 

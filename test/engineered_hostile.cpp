@@ -189,7 +189,7 @@ std::vector< std::vector< std::uint8_t > > texts( void )
  T.emplace_back( 1 , std::uint8_t( 'a' ) );
  T.emplace_back( 700 , std::uint8_t( 'z' ) );
  std::mt19937_64 g( 0x5eed );
- const std::string words[] = { "the " , "of " , "decoder " , "stream " ,
+ const std::string words[] = { "the " ,     "of " ,    "decoder " , "stream " ,
 			       "hostile " , "input " , "bytes " };
  std::vector< std::uint8_t > w;
  while( w.size() < 3000 )
@@ -233,9 +233,8 @@ void hostile( const std::vector< std::uint8_t > & c , F && attempt ,
  std::mt19937_64 g( 0xbad + c.size() );
  for( const std::size_t k : cuts( c.size() , g ) )
   CHECK( survives( [ & ] {
-   return( attempt( std::vector< std::uint8_t >( c.begin() ,
-						 c.begin() +
-						   std::ptrdiff_t( k ) ) ) );
+   return( attempt( std::vector< std::uint8_t >(
+     c.begin() , c.begin() + std::ptrdiff_t( k ) ) ) );
    } ) );
  if( c.empty() )
   return;
@@ -261,9 +260,8 @@ void hostile( const std::vector< std::uint8_t > & c , F && attempt ,
   std::vector< std::uint8_t > d( g() % ( 2 * c.size() + 64 ) );
   for( auto & x : d )
    x = std::uint8_t( g() );
-  for( std::size_t i = 0 ; ( i < std::min( keep , c.size() ) ) &&
-			    ( i < d.size() ) ;
-       ++i )
+  for( std::size_t i = 0 ;
+       ( i < std::min( keep , c.size() ) ) && ( i < d.size() ) ; ++i )
    d[ i ] = c[ i ];
   CHECK( survives( [ & ] { return( attempt( d ) ); } ) );
   }
@@ -311,7 +309,7 @@ std::string persistMessage( F && f )
 // level, and its message
 ADS_TEST( "malformed-input" )
 {
- CHECK( ( std::is_base_of_v< contract_violation , malformed_input > ) );
+ CHECK( ( std::is_base_of_v< contract_violation , malformed_input > ));
  std::string w;
  try {
   ADS_REQUIRE_INPUT( 1 + 1 == 3 , "a test" );
@@ -329,9 +327,12 @@ ADS_TEST( "hostile-rans" )
 {
  for( const auto & s : texts() ) {
   const auto c = ransCompress( s );
-  hostile( c , []( const std::vector< std::uint8_t > & d ) {
-   return( ransDecompress( d ) );
-   } , 8 , 3 , 8 );
+  hostile(
+    c ,
+    []( const std::vector< std::uint8_t > & d ) {
+     return( ransDecompress( d ) );
+     } ,
+    8 , 3 , 8 );
   }
  std::vector< std::uint8_t > t( 8 + 512 + 16 + 8 , 0 );
  t[ 0 ] = 1;
@@ -346,9 +347,12 @@ ADS_TEST( "hostile-tans" )
 {
  for( const auto & s : texts() ) {
   const auto c = tansCompress( s );
-  hostile( c , []( const std::vector< std::uint8_t > & d ) {
-   return( tansDecompress( d ) );
-   } , 8 , 3 , 8 );
+  hostile(
+    c ,
+    []( const std::vector< std::uint8_t > & d ) {
+     return( tansDecompress( d ) );
+     } ,
+    8 , 3 , 8 );
   if( s.size() > 100 ) {
    auto d = c;
    for( std::size_t k = 0 ; k < 8 ; ++k )
@@ -364,9 +368,12 @@ ADS_TEST( "hostile-huffman" )
 {
  for( const auto & s : texts() ) {
   const auto c = huffmanCompress( s );
-  hostile( c , []( const std::vector< std::uint8_t > & d ) {
-   return( huffmanDecompress( d ) );
-   } , 8 , 3 , 8 );
+  hostile(
+    c ,
+    []( const std::vector< std::uint8_t > & d ) {
+     return( huffmanDecompress( d ) );
+     } ,
+    8 , 3 , 8 );
   if( c.size() > 200 ) {
    auto d = c;
    d[ 9 ] = 0xFF;
@@ -381,8 +388,8 @@ ADS_TEST( "hostile-huffman" )
 ADS_TEST( "hostile-binary-packing" )
 {
  std::mt19937_64 g( 3 );
- for( const std::size_t n : { std::size_t( 0 ) , std::size_t( 100 ) ,
-			      std::size_t( 1000 ) } ) {
+ for( const std::size_t n :
+      { std::size_t( 0 ) , std::size_t( 100 ) , std::size_t( 1000 ) } ) {
   std::vector< std::uint32_t > x( n );
   for( auto & v : x )
    v = std::uint32_t( g() % 1000 == 0 ? g() : g() % 300 );
@@ -429,8 +436,9 @@ ADS_TEST( "hostile-fastlanes" )
  std::vector< std::uint32_t > x( 2100 );
  for( std::size_t i = 0 ; i < x.size() ; ++i )
   x[ i ] = std::uint32_t( i / 37 * 11 + g() % 5 );
- for( const auto s : { FastLanesScheme::FOR , FastLanesScheme::DELTA ,
-		       FastLanesScheme::RLE } )
+ for( const auto s :
+      { FastLanesScheme::FOR , FastLanesScheme::DELTA ,
+	FastLanesScheme::RLE } )
   hostile( fastLanesEncode( x , s ) ,
 	   [ & ]( const std::vector< std::uint8_t > & d ) {
 	    return( fastLanesDecode< std::uint32_t >( d , x.size() , s ) );
@@ -443,8 +451,8 @@ ADS_TEST( "hostile-fastlanes" )
 ADS_TEST( "hostile-stream-vbyte" )
 {
  std::mt19937_64 g( 11 );
- for( const std::size_t n : { std::size_t( 0 ) , std::size_t( 7 ) ,
-			      std::size_t( 300 ) } ) {
+ for( const std::size_t n :
+      { std::size_t( 0 ) , std::size_t( 7 ) , std::size_t( 300 ) } ) {
   std::vector< std::uint32_t > x( n );
   for( auto & v : x )
    v = std::uint32_t( g() >> ( 32 + g() % 32 ) );
@@ -475,8 +483,8 @@ ADS_TEST( "hostile-integer-codes" )
   const BitVector b = w.bits();
   for( std::size_t t = 0 ; t < 300 ; ++t ) {
    const std::size_t i = t < 100 ? b.size() : std::size_t( g() % b.size() );
-   const std::size_t k = t % 3 == 0 ? std::size_t( g() % ( b.size() + 1 ) )
-				    : b.size();
+   const std::size_t k =
+     t % 3 == 0 ? std::size_t( g() % ( b.size() + 1 ) ) : b.size();
    const BitVector m = mutated( b , i , k );
    CHECK( survives( [ & ] {
     BitReader r( m );
@@ -487,19 +495,19 @@ ADS_TEST( "hostile-integer-codes" )
     } ) );
    }
   };
- all( []( BitWriter & w , std::uint64_t v ) {
-  encodeUnary( w , v % 999 + 1 );
-  } ,
+ all( []( BitWriter & w ,
+	  std::uint64_t v ) { encodeUnary( w , v % 999 + 1 ); } ,
       []( BitReader & r ) { return( decodeUnary( r ) ); } );
  all( []( BitWriter & w , std::uint64_t v ) { encodeGamma( w , v ); } ,
       []( BitReader & r ) { return( decodeGamma( r ) ); } );
  all( []( BitWriter & w , std::uint64_t v ) { encodeDelta( w , v ); } ,
       []( BitReader & r ) { return( decodeDelta( r ) ); } );
- all( []( BitWriter & w , std::uint64_t v ) { encodeRice( w , v % 5000 + 1 ,
-							  5 ); } ,
-      []( BitReader & r ) { return( decodeRice( r , 5 ) ); } );
- all( []( BitWriter & w , std::uint64_t v ) { encodeGolomb( w , v % 5000 + 1 ,
-							    37 ); } ,
+ all(
+   []( BitWriter & w ,
+       std::uint64_t v ) { encodeRice( w , v % 5000 + 1 , 5 ); } ,
+   []( BitReader & r ) { return( decodeRice( r , 5 ) ); } );
+ all( []( BitWriter & w ,
+	  std::uint64_t v ) { encodeGolomb( w , v % 5000 + 1 , 37 ); } ,
       []( BitReader & r ) { return( decodeGolomb( r , 37 ) ); } );
  BitVector z;
  z.append( 0 , 3 );
@@ -570,14 +578,18 @@ ADS_TEST( "hostile-lz-bicriteria" )
 {
  for( const auto & t : texts() ) {
   const std::string s( t.begin() , t.end() );
-  const auto P = lzBicriteriaParse( s , LZBicriteriaGoal::space ,
-				    std::numeric_limits< std::uint64_t >::max() );
+  const auto P = lzBicriteriaParse(
+    s , LZBicriteriaGoal::space ,
+    std::numeric_limits< std::uint64_t >::max() );
   const auto C = lzBicriteriaEncode( s , P.phrases );
   std::size_t h = 0;  // the bytes of the length of the text
   ( void )decodeVByte( C , h );
-  hostile( C , []( const std::vector< std::uint8_t > & d ) {
-   return( lzBicriteriaDecode( d ) );
-   } , h , 0 , h );
+  hostile(
+    C ,
+    []( const std::vector< std::uint8_t > & d ) {
+     return( lzBicriteriaDecode( d ) );
+     } ,
+    h , 0 , h );
   }
  std::vector< std::uint8_t > a = { 0x01 , 0x81 , 0x46 };
  a.resize( a.size() + 100 , 'x' );
@@ -617,8 +629,8 @@ ADS_TEST( "hostile-fsst" )
  CHECK( rejects( [ & ] { return( FSSTTable::deserialize( bad ) ); } ) );
  const std::vector< std::uint8_t > esc = { 0xFF };
  CHECK( rejects( [ & ] { return( T.decode( esc ) ); } ) );
- for( const unsigned n : { 1u , 2u , 100u , 127u , 128u , 129u , 200u ,
-			   254u , 255u } ) {
+ for( const unsigned n :
+      { 1u , 2u , 100u , 127u , 128u , 129u , 200u , 254u , 255u } ) {
   std::vector< std::uint8_t > t( 1 + n , 1 );
   t[ 0 ] = std::uint8_t( n );
   for( unsigned c = 0 ; c < n ; ++c )
@@ -651,11 +663,12 @@ ADS_TEST( "hostile-ppm" )
    continue;  // PPM is slow under the sanitizers
   const std::string s( t.begin() , t.end() );
   for( const int K : { 0 , 2 } )
-   hostile( ppmEncode( s , K ) ,
-	    [ & ]( const std::vector< std::uint8_t > & d ) {
-	     return( ppmDecode( d , s.size() , K ) );
-	     } ,
-	    0 , 0 , 0 , 200 );
+   hostile(
+     ppmEncode( s , K ) ,
+     [ & ]( const std::vector< std::uint8_t > & d ) {
+      return( ppmDecode( d , s.size() , K ) );
+      } ,
+     0 , 0 , 0 , 200 );
   }
  std::string all;
  for( int c = 0 ; c < 256 ; ++c )
@@ -678,7 +691,7 @@ ADS_TEST( "hostile-arithmetic" )
  hostile( arithmeticEncode( text , counts , 32 ) ,
 	  [ & ]( const std::vector< std::uint8_t > & d ) {
 	   return( arithmeticDecode( std::span< const std::uint8_t >( d ) ,
-				     t.size() , counts , 32 ) );
+				      t.size() , counts , 32 ) );
 	   } );
  const std::string s( t.begin() , t.end() );
  hostile( adaptiveArithmeticEncode( s ) ,
@@ -687,7 +700,7 @@ ADS_TEST( "hostile-arithmetic" )
 	     std::span< const std::uint8_t >( d ) , s.size() ) );
 	   } );
  const std::map< char , Rational > prob = { { 'a' , Rational( 1 , 2 ) } ,
-					    { 'b' , Rational( 1 , 2 ) } };
+					   { 'b' , Rational( 1 , 2 ) } };
  CHECK( rejects( [ & ] {
   return( arithmeticDecodeExact( std::string( "0120" ) , 3 , prob ) );
   } ) );
@@ -709,11 +722,12 @@ ADS_TEST( "hostile-bzip" )
   const std::string s( t.begin() , t.end() );
   // the length of the text in the first 8 bytes, the most significant
   // first
-  hostile( bzipCompress( s , 900 ) ,
-	   []( const std::vector< std::uint8_t > & d ) {
-	    return( bzipDecompress( d ) );
-	    } ,
-	   8 , 0 , 5 , 300 );
+  hostile(
+    bzipCompress( s , 900 ) ,
+    []( const std::vector< std::uint8_t > & d ) {
+     return( bzipDecompress( d ) );
+     } ,
+    8 , 0 , 5 , 300 );
   }
  CHECK( rejects( [ & ] { return( inverseBwt( BWT{ "abc" , 0 } ) ); } ) );
  CHECK( rejects( [ & ] { return( inverseBwt( BWT{ "abc" , 4 } ) ); } ) );
@@ -728,9 +742,7 @@ ADS_TEST( "hostile-bzip" )
  CHECK( rejects( [ & ] {
   return( zeroRunDecode( std::vector< std::uint32_t >( 70 , 1 ) ) );
   } ) );
- CHECK( rejects( [ & ] {
-  return( runLengthDecode( { { 0 , 'a' } } ) );
-  } ) );
+ CHECK( rejects( [ & ] { return( runLengthDecode( { { 0 , 'a' } } ) ); } ) );
  }
 
 // the four decoders of the Lempel-Ziv phrases, which a program reads from
@@ -738,24 +750,23 @@ ADS_TEST( "hostile-bzip" )
 ADS_TEST( "hostile-lempel-ziv" )
 {
  CHECK( rejects( [ & ] {
-  return( lz77Decode( { LZ77Phrase{ 0 , 0 , 'a' } ,
-			LZ77Phrase{ 5 , 2 , 'b' } } ) );
+  return(
+    lz77Decode( { LZ77Phrase{ 0 , 0 , 'a' } , LZ77Phrase{ 5 , 2 , 'b' } } ) );
   } ) );
  CHECK( rejects( [ & ] {
-  return( lz77Decode( { LZ77Phrase{ 0 , 0 , 'a' } ,
-			LZ77Phrase{ 1 , 0 , 'b' } } ) );
+  return(
+    lz77Decode( { LZ77Phrase{ 0 , 0 , 'a' } , LZ77Phrase{ 1 , 0 , 'b' } } ) );
   } ) );
  CHECK( rejects( [ & ] {
-  return( lzssDecode( { LZSSPhrase{ 0 , 1 , 'a' } ,
-			LZSSPhrase{ 3 , 2 , 'x' } } ) );
+  return(
+    lzssDecode( { LZSSPhrase{ 0 , 1 , 'a' } , LZSSPhrase{ 3 , 2 , 'x' } } ) );
   } ) );
  CHECK( rejects( [ & ] {
   return( lz78Decode( { LZ78Phrase{ 0 , 'a' } , LZ78Phrase{ 7 , 'b' } } ,
 		      100 ) );
   } ) );
- CHECK( rejects( [ & ] {
-  return( lzwDecode( std::vector< std::uint32_t >{ 300 } ) );
-  } ) );
+ CHECK( rejects(
+   [ & ] { return( lzwDecode( std::vector< std::uint32_t >{ 300 } ) ); } ) );
  CHECK( rejects( [ & ] {
   return( lzwDecode( std::vector< std::uint32_t >{ 97 , 400 } ) );
   } ) );
@@ -791,8 +802,9 @@ ADS_TEST( "hostile-elias-fano" )
  CHECK( rejects( [ & ] {
   return( EliasFano( std::vector< std::uint64_t >{ 1 , 5 , 9 } , 9 ).size() );
   } ) );
- CHECK( EliasFano( std::vector< std::uint64_t >{ 1 , 5 , 9 } , 10 )
-	  .access( 2 ) == 9 );
+ CHECK( EliasFano( std::vector< std::uint64_t >{ 1 , 5 , 9 } ,
+		   10 ).access( 2 ) ==
+	9 );
  }
 
 // the archives of LAVector and TritArray, patched with the checksum made
@@ -852,10 +864,11 @@ ADS_TEST( "hostile-archives" )
  const TritArray t( 1000 , 2 );
  const auto h = store( t );
  std::size_t b = 0;
- while( ( b + 200 <= h.size() ) &&
-	! std::all_of( h.begin() + std::ptrdiff_t( b ) ,
-		       h.begin() + std::ptrdiff_t( b + 200 ) ,
-		       []( std::byte y ) { return( y == std::byte( 242 ) ); } ) )
+ while(
+   ( b + 200 <= h.size() ) &&
+   ! std::all_of( h.begin() + std::ptrdiff_t( b ) ,
+		  h.begin() + std::ptrdiff_t( b + 200 ) ,
+		  []( std::byte y ) { return( y == std::byte( 242 ) ); } ) )
   ++b;
  CHECK( b + 200 <= h.size() );
  if( b + 200 <= h.size() ) {
@@ -864,7 +877,8 @@ ADS_TEST( "hostile-archives" )
   rechecksum( last );
   CHECK( persistMessage( [ & ] {
 	  ( void )restore< TritArray >( std::span< const std::byte >( last ) );
-	  } ).find( "the bytes of a TritArray" ) != std::string::npos );
+	  } )
+	   .find( "the bytes of a TritArray" ) != std::string::npos );
   auto mid = h;
   mid[ b + 7 ] = std::byte( 255 );
   rechecksum( mid );
@@ -1104,15 +1118,15 @@ void hostileFile( const std::string & name , const T & x , Q q )
   auto h = f;
   h[ i ] ^= std::byte( 1u << ( i % 8 ) );
   rechecksum( h );
-  ( void )readsHostile< T >( h , q ,
-			     name + ", a bit of the byte " +
-			       std::to_string( i ) + " flipped" );
+  ( void )readsHostile< T >(
+    h , q , name + ", a bit of the byte " + std::to_string( i ) + " flipped" );
   }
  }
 
 /// no query, for a structure that trusts its items when its audit does not
 /// check them [see `persistAudit()`]
-const auto kNoQuery = []( const auto & ) { };
+const auto kNoQuery = []( const auto & )
+{ };
 
 }  // end( namespace )
 
@@ -1213,10 +1227,11 @@ ADS_TEST( "hostile-files-hashes" )
  hostileFile( "FingerprintPerfectHash" ,
 	      FingerprintPerfectHash< std::uint64_t >( keys ) , place );
  hostileFile( "PtrHash" , PtrHash< std::uint64_t >( keys ) , place );
- hostileFile( "PtrHash of Elias-Fano" ,
-	      PtrHash< std::uint64_t , PtrHashBucket::Cubic ,
-		       PtrHashRemap::EliasFano >( keys , 3.5 ) ,
-	      place );
+ hostileFile(
+   "PtrHash of Elias-Fano" ,
+   PtrHash< std::uint64_t , PtrHashBucket::Cubic , PtrHashRemap::EliasFano >(
+     keys , 3.5 ) ,
+   place );
  hostileFile( "ConsensusRecSplit" ,
 	      ConsensusRecSplit< std::uint64_t , 16 >( keys , 0.1 ) , place );
  hostileFile( "OrderedMinimalPerfectHash" ,
@@ -1255,7 +1270,8 @@ ADS_TEST( "hostile-files-filters" )
    ( void )f.mayContain( keys[ i ] , keys[ i ] + 100 );
   };
  hostileFile( "BloomFilter" ,
-	      fill( BloomFilter< std::uint64_t >( 1000 , 5 ) ) , maybe );
+	      fill( BloomFilter< std::uint64_t >( 1000 , 5 ) ) ,
+	      maybe );
  hostileFile( "BlockedBloomFilter" ,
 	      fill( BlockedBloomFilter< std::uint64_t >( keys.size() ) ) ,
 	      maybe );
@@ -1278,8 +1294,7 @@ ADS_TEST( "hostile-files-filters" )
  hostileFile( "VectorQuotientFilter" ,
 	      fill( VectorQuotientFilter< std::uint64_t >( keys.size() ) ) ,
 	      maybe );
- hostileFile( "RibbonFilter" , RibbonFilter< std::uint64_t >( keys ) ,
-	      maybe );
+ hostileFile( "RibbonFilter" , RibbonFilter< std::uint64_t >( keys ) , maybe );
  hostileFile( "BinaryFuseFilter" , BinaryFuseFilter< std::uint64_t >( keys ) ,
 	      maybe );
  hostileFile( "GrafiteFilter" , GrafiteFilter<>( keys ) , ranges );
@@ -1338,11 +1353,10 @@ ADS_TEST( "hostile-files-succinct" )
 	       for( std::size_t i = 0 ; i < y.size() ; i += 7 )
 		( void )y.get( i );
 	       } );
- hostileFile( "TritArray" , TritArray( 301 , 1 ) ,
-	      []( const TritArray & y ) {
-	       for( std::size_t i = 0 ; i < y.size() ; i += 7 )
-		( void )y.get( i );
-	       } );
+ hostileFile( "TritArray" , TritArray( 301 , 1 ) , []( const TritArray & y ) {
+  for( std::size_t i = 0 ; i < y.size() ; i += 7 )
+   ( void )y.get( i );
+  } );
  }
 
 // the files of the wavelet structures, of the trees and of the succinct
@@ -1465,12 +1479,12 @@ ADS_TEST( "hostile-files-indexes" )
   T.emplace_back( g() % 30 , g() % 20 , double( i ) );
  hostileFile( "CsrMatrix" , CsrMatrix( 30 , 20 , T ) ,
 	      []( const CsrMatrix & A ) {
-	       const std::size_t m = std::min< std::size_t >( A.rows() , 30 ) ,
-				 n = std::min< std::size_t >( A.cols() , 20 );
-	       for( std::size_t i = 0 ; i < m ; ++i )
-		for( std::size_t j = 0 ; j < n ; ++j )
-		 ( void )A.get( i , j );
-	       } );
+  const std::size_t m = std::min< std::size_t >( A.rows() , 30 ) ,
+		    n = std::min< std::size_t >( A.cols() , 20 );
+  for( std::size_t i = 0 ; i < m ; ++i )
+   for( std::size_t j = 0 ; j < n ; ++j )
+    ( void )A.get( i , j );
+  } );
  }
 
 // the deep verify of a mapped file: a graph whose head is past its nodes
@@ -1479,8 +1493,10 @@ ADS_TEST( "hostile-files-indexes" )
 ADS_TEST( "hostile-files-deep" )
 {
  // the heads 3 3 3 and the columns 2 2 2, which no other array holds
- const StaticGraph<> G( 4 , std::vector< std::pair< int , int > >{
-			       { 0 , 3 } , { 1 , 3 } , { 2 , 3 } } );
+ const StaticGraph<> G(
+   4 ,
+   std::vector< std::pair< int , int > >{ { 0 , 3 } , { 1 , 3 } ,
+					  { 2 , 3 } } );
  const CsrMatrix A(
    3 , 3 ,
    std::vector< std::tuple< std::size_t , std::size_t , double > >{
@@ -1509,16 +1525,14 @@ ADS_TEST( "hostile-files-deep" )
  CHECK( patched( G , 3 ) );
  CHECK( restoreMapped< G0 >( p ).n() == 4 );  // its sizes are right
  CHECK( ! persistAudit( restoreMapped< G0 >( p , Verify::checksum ) ) );
- CHECK( persistMessage( [ & ] {
-	 ( void )restoreMapped< G0 >( p , Verify::deep );
-	 } )
-	  .find( "the items break an invariant" ) != std::string::npos );
+ CHECK(
+   persistMessage( [ & ] { ( void )restoreMapped< G0 >( p , Verify::deep ); } )
+     .find( "the items break an invariant" ) != std::string::npos );
  store( G , p );
  CHECK( restoreMapped< G0 >( p , Verify::deep ).arcs() == 3 );
  CHECK( patched( A , 2 ) );
- CHECK( persistMessage( [ & ] {
-	 ( void )restoreMapped< CsrMatrix >( p , Verify::deep );
-	 } )
+ CHECK( persistMessage(
+	  [ & ] { ( void )restoreMapped< CsrMatrix >( p , Verify::deep ); } )
 	  .find( "the items break an invariant" ) != std::string::npos );
  }
 

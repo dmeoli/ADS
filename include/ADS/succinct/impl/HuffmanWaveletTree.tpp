@@ -405,12 +405,11 @@ bool HuffmanWaveletTree< RS >::persistAudit( void ) const
     if( c[ b ] != 0 )
      return( false );
     }
-   else
-    if( ch > 0 ) {
-     if( ( std::size_t( ch ) <= v ) || ( cnt[ std::size_t( ch ) ] != none ) )
-      return( false );
-     cnt[ std::size_t( ch ) ] = c[ b ];
-     }
+   else if( ch > 0 ) {
+    if( ( std::size_t( ch ) <= v ) || ( cnt[ std::size_t( ch ) ] != none ) )
+     return( false );
+    cnt[ std::size_t( ch ) ] = c[ b ];
+    }
    }
   }
  for( std::size_t c = 0 ; c < f_len.size() ; ++c ) {  // the code, a path

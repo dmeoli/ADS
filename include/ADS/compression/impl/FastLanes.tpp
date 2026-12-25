@@ -239,10 +239,10 @@ void decodeDelta( std::span< const std::uint8_t > in , std::size_t & at ,
  constexpr std::size_t L = kL< T >;
  ADS_REQUIRE_INPUT( at < in.size() , "a vector of FastLanes DELTA" );
  const unsigned b = in[ at ];
- ADS_REQUIRE_INPUT( ( b <= kW< T > ) &&
-		      ( at + 1 + L * sizeof( T ) + 128 * std::size_t( b ) <=
-			in.size() ) ,
-		    "a vector of FastLanes DELTA" );
+ ADS_REQUIRE_INPUT(
+   ( b <= kW< T > ) &&
+     ( at + 1 + L * sizeof( T ) + 128 * std::size_t( b ) <= in.size() ) ,
+   "a vector of FastLanes DELTA" );
  alignas( 64 ) T base[ L ] , t[ kVector ];
  const std::uint8_t * p = in.data() + at + 1;
  for( std::size_t l = 0 ; l < L ; ++l , p += sizeof( T ) )
@@ -271,10 +271,10 @@ void decodeVectors( std::span< const std::uint8_t > code , std::size_t n ,
   if( s == FastLanesScheme::FOR ) {
    ADS_REQUIRE_INPUT( at < code.size() , "a vector of FastLanes FOR" );
    const unsigned b = code[ at ];
-   ADS_REQUIRE_INPUT( ( b <= kW< T > ) &&
-			( at + 1 + sizeof( T ) + 128 * std::size_t( b ) <=
-			  code.size() ) ,
-		      "a vector of FastLanes FOR" );
+   ADS_REQUIRE_INPUT(
+     ( b <= kW< T > ) &&
+       ( at + 1 + sizeof( T ) + 128 * std::size_t( b ) <= code.size() ) ,
+     "a vector of FastLanes FOR" );
    const T base = detail::loadLE< T >( code.data() + at + 1 );
    kUnpack< T >[ b ]( code.data() + at + 1 + sizeof( T ) , v , base );
    at += 1 + sizeof( T ) + 128 * std::size_t( b );

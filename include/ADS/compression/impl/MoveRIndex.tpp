@@ -178,13 +178,12 @@ inline void MoveRIndex::persist( A & a )
  // those of the construction
  const std::optional< std::uint64_t > rows = persistCount( f_n , 1 , 1 , 1 );
  const std::size_t m = f_lf.intervals();
- a.require( rows.has_value() && ( f_lf.size() == *rows ) &&
-	      ( f_phi.size() == *rows ) && ( m >= 1 ) &&
-	      ( f_phi.intervals() >= 1 ) &&
-	      ( f_w == std::max( 1 , int( std::bit_width( *rows ) ) ) ) &&
-	      ( f_wi == std::max( 1 , int( std::bit_width(
-					f_phi.intervals() ) ) ) ) ,
-	    "the sizes of a MoveRIndex" );
+ a.require(
+   rows.has_value() && ( f_lf.size() == *rows ) && ( f_phi.size() == *rows ) &&
+     ( m >= 1 ) && ( f_phi.intervals() >= 1 ) &&
+     ( f_w == std::max( 1 , int( std::bit_width( *rows ) ) ) ) &&
+     ( f_wi == std::max( 1 , int( std::bit_width( f_phi.intervals() ) ) ) ) ,
+   "the sizes of a MoveRIndex" );
  a.requireSize( f_tag.size() , persistCount( m ) ,
 		"the tags of a MoveRIndex" );
  a.requireSize( f_end.size() , persistCount( m , std::uint64_t( f_w ) ) ,

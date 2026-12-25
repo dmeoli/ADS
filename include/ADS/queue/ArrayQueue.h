@@ -182,9 +182,9 @@ class ArrayQueue
   };
 
  std::unique_ptr< T[] , Free > f_A;  ///< the circular vector, raw
- std::size_t f_size;          ///< the number of items
- std::size_t f_head;          ///< the place of the front
- std::size_t f_capacity;      ///< the maximum number of items
+ std::size_t f_size;                ///< the number of items
+ std::size_t f_head;                ///< the place of the front
+ std::size_t f_capacity;            ///< the maximum number of items
 
  };  // end( class ArrayQueue )
 

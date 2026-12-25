@@ -238,15 +238,14 @@ inline void CompressedPGMIndex< K , E >::persist( A & a )
  // and an intercept f_dmin plus a field that does not overflow
  constexpr std::int64_t D = std::int64_t( 1 ) << 61;
  const std::size_t n = f_A.size();
- a.require( ( n < ( std::uint64_t( 1 ) << 32 ) ) && ( f_m <= n ) &&
-	      ( ( n == 0 ) == ( f_m == 0 ) ) &&
-	      ( ( f_m == 0 ) || ! f_slope.empty() ) &&
-	      ( f_ws == ( f_slope.size() <= 1
-			  ? 0 : lambda( f_slope.size() - 1 ) + 1 ) ) &&
-	      ( f_wd >= 0 ) && ( f_wd <= 61 ) && ( f_ws + f_wd <= 64 ) &&
-	      ( f_dmin >= -D ) &&
-	      ( f_dmin <= D ) ,
-	    "the segments of a CompressedPGMIndex" );
+ a.require(
+   ( n < ( std::uint64_t( 1 ) << 32 ) ) && ( f_m <= n ) &&
+     ( ( n == 0 ) == ( f_m == 0 ) ) && ( ( f_m == 0 ) || ! f_slope.empty() ) &&
+     ( f_ws ==
+       ( f_slope.size() <= 1 ? 0 : lambda( f_slope.size() - 1 ) + 1 ) ) &&
+     ( f_wd >= 0 ) && ( f_wd <= 61 ) && ( f_ws + f_wd <= 64 ) &&
+     ( f_dmin >= -D ) && ( f_dmin <= D ) ,
+   "the segments of a CompressedPGMIndex" );
  a.requireSize( f_code.size() ,
 		persistCount( f_m , std::uint64_t( f_ws + f_wd ) ) ,
 		"the codes of a CompressedPGMIndex" );

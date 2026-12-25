@@ -144,8 +144,8 @@ class SpinBarrier
  alignas( kCacheLine ) std::atomic< std::size_t > f_c{ 0 };
  /// the generation, \f$ g \f$
  alignas( kCacheLine ) std::atomic< std::uint64_t > f_g{ 0 };
- std::size_t f_n;                ///< the threads, \f$ n \f$
- ADS_NO_UNIQUE_ADDRESS F f_f;    ///< the completion
+ std::size_t f_n;              ///< the threads, \f$ n \f$
+ ADS_NO_UNIQUE_ADDRESS F f_f;  ///< the completion
 
  };  // end( class SpinBarrier )
 

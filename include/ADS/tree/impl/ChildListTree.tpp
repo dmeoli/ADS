@@ -26,8 +26,8 @@ ChildListTree< T >::ChildListTree( const T & v )
 
 template< class T >
 ChildListTree< T >::ChildListTree( const ChildListTree & o )
-    : f_N( o.f_N ) , f_V( o.f_V ) , f_root( o.f_root ) ,
-      f_free( o.f_free ) , f_size( o.f_size )
+    : f_N( o.f_N ) , f_V( o.f_V ) , f_root( o.f_root ) , f_free( o.f_free ) ,
+      f_size( o.f_size )
 {
  for( Node & u : f_N )  // the cells of the new lists
   for( auto q = u.children.head() ; ! u.children.finished( q ) ;

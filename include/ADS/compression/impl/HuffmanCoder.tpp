@@ -351,10 +351,10 @@ huffmanDecompress( std::span< const std::uint8_t > in )
  for( int s = 0 ; s < 256 ; ++s )
   len[ s ] = std::uint8_t( ( in[ 9 + s / 2 ] >> ( 4 * ( s % 2 ) ) ) & 15 );
  // the longest length first, so that the Kraft sum shifts by no negative
- ADS_REQUIRE_INPUT( ( *std::max_element( len.begin() , len.end() ) == L ) &&
-		      ( huffmanKraft( len ) <=
-			( std::uint64_t( 1 ) << kHuffMax ) ) ,
-		    "the lengths of Huffman" );
+ ADS_REQUIRE_INPUT(
+   ( *std::max_element( len.begin() , len.end() ) == L ) &&
+     ( huffmanKraft( len ) <= ( std::uint64_t( 1 ) << kHuffMax ) ) ,
+   "the lengths of Huffman" );
  // a window of 12 bits on a long input, where the table of 16 KB pays
  // for itself (more symbols a lookup), of 11 bits on a short one
  std::vector< std::uint8_t > out( n + 8 );  // room for the triples

@@ -247,11 +247,10 @@ inline void RRRBitVector::persist( A & a )
 		"the superblocks of an RRRBitVector" );
  a.requireSize( f_ptr.size() , persistCount( ns , std::uint64_t( f_wp ) ) ,
 		"the superblocks of an RRRBitVector" );
- a.require( ( f_rank.get( ( ns - 1 ) * std::size_t( f_wr ) , f_wr ) ==
-	      f_ones ) &&
-	      ( f_ptr.get( ( ns - 1 ) * std::size_t( f_wp ) , f_wp ) ==
-		f_off.size() ) ,
-	    "the superblocks of an RRRBitVector" );
+ a.require(
+   ( f_rank.get( ( ns - 1 ) * std::size_t( f_wr ) , f_wr ) == f_ones ) &&
+     ( f_ptr.get( ( ns - 1 ) * std::size_t( f_wp ) , f_wp ) == f_off.size() ) ,
+   "the superblocks of an RRRBitVector" );
  }
 
 inline bool RRRBitVector::persistAudit( void ) const

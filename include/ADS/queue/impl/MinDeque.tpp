@@ -19,7 +19,7 @@ namespace ADS
 
 template< class T , class C >
 void MinDeque< T , C >::deal( MinStack< T , C > & s ,
-			      MinStack< T , C > & t ) const
+			     MinStack< T , C > & t ) const
 {
  // t, empty, and the new s filled with copies, then s exchanged: a copy,
  // an order or an allocation that throws leaves the deque as it was

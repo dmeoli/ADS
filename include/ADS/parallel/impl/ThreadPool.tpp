@@ -32,7 +32,7 @@ class ThreadPool::Enter
    return;
    }
   if( tl_self.pool == nullptr ) {  // in no call of any pool
-   p.f_master.lock();  // the p-th, one at a time
+   p.f_master.lock();              // the p-th, one at a time
    f_how = kFirst;
    tl_self.pool = &p;  // the empty stack has slot 0 and nothing below
    return;
@@ -45,12 +45,11 @@ class ThreadPool::Enter
    tl_self.pool = nullptr;
    f_pool.f_master.unlock();
    }
-  else
-   if( ( f_how == kBelow ) || ( f_how == kAbove ) ) {
-    tl_self = f_saved;
-    if( f_how == kAbove )
-     f_pool.f_master.unlock();
-    }
+  else if( ( f_how == kBelow ) || ( f_how == kAbove ) ) {
+   tl_self = f_saved;
+   if( f_how == kAbove )
+    f_pool.f_master.unlock();
+   }
   }
 
  Enter( const Enter & ) = delete;
@@ -481,9 +480,8 @@ void ThreadPool::run( std::size_t p , F && f )
  // of a run may wait for each other, so that they cannot be made on it
  if( tl_self.pool == nullptr )
   f_runOne.lock();
- else
-  if( ! f_runOne.try_lock() )
-   busy( __FILE__ , __LINE__ );
+ else if( ! f_runOne.try_lock() )
+  busy( __FILE__ , __LINE__ );
  std::lock_guard< std::mutex > one( f_runOne , std::adopt_lock );
  Enter e( *this );
  if( e.none() )

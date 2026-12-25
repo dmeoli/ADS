@@ -435,7 +435,7 @@ BinaryTree< T > * minimumHeightSearchTree( const std::vector< T > & A ,
   }
  BinaryTree< T > * const root = N[ ( n - 1 ) / 2 ].get();
  for( auto & u : N )  // now owned by the root
-  ( void ) u.release();
+  ( void )u.release();
  ADS_AUDIT( treeHeight( root ) == long( std::bit_width( n ) ) - 1 );
  return( root );
  }

@@ -441,8 +441,8 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
   // target would shift by the width of the type
   constexpr unsigned w = std::numeric_limits< std::size_t >::digits;
   return( ( i >= 6 ) || ( ( 1u << unsigned( i ) ) >= w )
-	   ? std::numeric_limits< std::size_t >::max()
-	   : std::size_t( 1 ) << ( 1u << unsigned( i ) ) );
+	     ? std::numeric_limits< std::size_t >::max()
+	     : std::size_t( 1 ) << ( 1u << unsigned( i ) ) );
   }
 
  /// the rank of v, -1 if v is missing

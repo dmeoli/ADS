@@ -332,8 +332,8 @@ zeroRunDecode( const std::vector< std::uint32_t > & y , std::size_t m )
 inline std::vector< std::uint8_t >
 zeroRunDecode( const std::vector< std::uint32_t > & y )
 {
- return( detail::zeroRunDecode( y ,
-				std::vector< std::uint8_t >().max_size() ) );
+ return(
+   detail::zeroRunDecode( y , std::vector< std::uint8_t >().max_size() ) );
  }
 
 inline std::vector< std::uint8_t > bzipCompress( std::string_view s ,

@@ -422,7 +422,7 @@ inline void OrderedMinimalPerfectHash< K >::persist( A & a )
 	      std::all_of( f_h.begin() , f_h.end() ,
 			   [ & ]( const CarterWegmanHash & h ) {
 			    return( ( h.p() == kMersenne61 ) &&
-				    ( h.m() == f_block ) );
+				     ( h.m() == f_block ) );
 			    } ) ,
 	    "the functions of an OrderedMinimalPerfectHash" );
  a.requireSize( f_g.size() , persistCount( f_m ) ,

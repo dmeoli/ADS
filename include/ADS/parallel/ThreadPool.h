@@ -371,9 +371,9 @@ class ThreadPool
  /// a pool on the stack of the running thread, and its slot there
  struct Self
  {
-  ThreadPool * pool;  ///< the pool, `nullptr` for the empty stack
-  std::size_t slot;   ///< the slot in the pool
-  const Self * below; ///< the entry below, `nullptr` for none
+  ThreadPool * pool;   ///< the pool, `nullptr` for the empty stack
+  std::size_t slot;    ///< the slot in the pool
+  const Self * below;  ///< the entry below, `nullptr` for none
   };
 
  /// the place of the calling thread in the pool for the time of a call:
@@ -417,11 +417,11 @@ class ThreadPool
 
  /// the refusal of a run whose caller, inside a call of another pool,
  /// finds a run of this pool open or the slot of the p-th taken
- ADS_COLD_PATH [[noreturn]] static void busy( const char * file ,
-					     int line ) {
+ ADS_COLD_PATH [[noreturn]] static void busy( const char * file , int line ) {
   detail::violated( "precondition" ,
 		    "no run open and the slot free, for a caller inside a "
-		    "call of another pool" , "run" , file , line );
+		    "call of another pool" ,
+		    "run" , file , line );
   }
 
  /// claims a call of the open run and makes it; false if none was left

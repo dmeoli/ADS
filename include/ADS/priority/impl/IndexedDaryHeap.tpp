@@ -135,8 +135,8 @@ inline void IndexedDaryHeap< K , D , P , A , Sh >::push( int id ,
     pushTold( id , k );
    return;
    }
- f_A.push_back( Entry{ k , id } );  // k read before the growth
- up( f_A.size() - 1 , f_A.back() );   // k may be a key the growth frees
+ f_A.push_back( Entry{ k , id } );   // k read before the growth
+ up( f_A.size() - 1 , f_A.back() );  // k may be a key the growth frees
  ADS_INVARIANT( ordered() );
  }
 
@@ -363,8 +363,7 @@ IndexedDaryHeap< K , D , P , A , Sh >::down( std::size_t i , Entry x ,
 /*--------------------------------------------------------------------------*/
 
 template< class K , unsigned D , class P , class A , class Sh >
-void IndexedDaryHeap< K , D , P , A , Sh >::pushTold( int id ,
-						      const K & k0 )
+void IndexedDaryHeap< K , D , P , A , Sh >::pushTold( int id , const K & k0 )
 {
  const K k = k0;  // k0 may be a key of the heap, which the growth frees
  const std::size_t s = f_A.size();  // the place of the new item

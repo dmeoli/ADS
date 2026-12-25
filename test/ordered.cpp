@@ -938,8 +938,8 @@ ADS_TEST( "bool-set-words" )
 ADS_TEST( "bool-set-fixed" )
 {
  std::mt19937 g( 41 );
- auto run = [ & ]< std::size_t W >( std::integral_constant< std::size_t ,
-							   W > ) {
+ auto run = [ & ]< std::size_t W >(
+	      std::integral_constant< std::size_t , W > ) {
   using F = FixedBoolSet< W >;
   static_assert( std::is_trivially_copyable_v< F > &&
 		 ( sizeof( F ) == 8 * W ) && ( F::dim() == long( 64 * W ) ) );
@@ -1677,8 +1677,7 @@ ADS_TEST( "roaring-bitmap-events" )
 ADS_TEST( "order-oracle-strings" )
 {
  std::mt19937_64 g( 324 );
- const char sigma[] = { '\0' , 'a' , 'b' , '\x7F' , '\x80' , '\xC3' ,
-			'\xFF' };
+ const char sigma[] = { '\0' , 'a' , 'b' , '\x7F' , '\x80' , '\xC3' , '\xFF' };
  auto word = [ & ]( void ) {
   std::string w( std::size_t( g() % 5 ) , 'a' );
   for( char & c : w )
@@ -1721,10 +1720,10 @@ ADS_TEST( "order-oracle-strings" )
   const TwoLevelDictionary W( FrontCodedDictionary::bucketed( S , 1 ) );
   for( int q = 0 ; q < 50 ; ++q ) {
    const std::string x = word();
-   const auto rD = std::size_t(
-     std::lower_bound( D.begin() , D.end() , x ) - D.begin() );
-   const auto rS = std::size_t(
-     std::lower_bound( S.begin() , S.end() , x ) - S.begin() );
+   const auto rD =
+     std::size_t( std::lower_bound( D.begin() , D.end() , x ) - D.begin() );
+   const auto rS =
+     std::size_t( std::lower_bound( S.begin() , S.end() , x ) - S.begin() );
    const auto pS = std::size_t(
      std::partition_point( S.begin() , S.end() ,
 			   [ & ]( const std::string & w ) {
@@ -1759,7 +1758,8 @@ ADS_TEST( "order-oracle-numbers" )
  constexpr double inf = std::numeric_limits< double >::infinity();
  const double reals[] = { -inf , -1.5 , -0.0 , 0.0 , 1e-310 , 2.5 , inf };
  const std::int64_t ints[] = { std::numeric_limits< std::int64_t >::min() ,
-			       -1 , 0 , 1 ,
+			       -1 ,
+			       0 , 1 ,
 			       std::numeric_limits< std::int64_t >::max() };
  const std::uint64_t words[] = { 0 , 1 , std::uint64_t( 1 ) << 63 ,
 				 ~std::uint64_t( 0 ) };
@@ -1768,13 +1768,13 @@ ADS_TEST( "order-oracle-numbers" )
   const PGMIndex< K , 1 , 1 > P( A );
   const CompressedPGMIndex< K > C( A );
   for( const K q : alphabet ) {
-   const auto r = std::size_t(
-     std::lower_bound( A.begin() , A.end() , q ) - A.begin() );
+   const auto r =
+     std::size_t( std::lower_bound( A.begin() , A.end() , q ) - A.begin() );
    CHECK( P.lowerBound( q ) == r && C.lowerBound( q ) == r );
    }
   };
- for( std::size_t n : { std::size_t( 4 ) , std::size_t( 100 ) ,
-			std::size_t( 5000 ) } ) {
+ for( std::size_t n :
+      { std::size_t( 4 ) , std::size_t( 100 ) , std::size_t( 5000 ) } ) {
   std::vector< double > R( n );
   std::vector< std::int64_t > I( n );
   std::vector< std::uint64_t > U( n );
@@ -1820,8 +1820,8 @@ ADS_TEST( "order-key-zeros" )
 {
  using P = std::pair< float , int >;
  CHECK( detail::orderKey( P( -0.f , 5 ) ) > detail::orderKey( P( 0.f , 1 ) ) );
- CHECK( detail::orderKey( P( -0.f , 1 ) ) ==
-	detail::orderKey( P( 0.f , 1 ) ) );
+ CHECK( detail::orderKey( P( -0.f , 1 ) ) == detail::orderKey( P( 0.f ,
+								  1 ) ) );
  CHECK( detail::orderKey( -0.0 ) + 1 == detail::orderKey( 0.0 ) );  // a tie
  std::mt19937 g( 190 );
  std::vector< P > V;
@@ -1839,7 +1839,7 @@ ADS_TEST( "order-key-zeros" )
   }
  for( const P & e : E ) {
   const P s = S.pop() , m = M.popMin();
-  CHECK( !( s < e ) && !( e < s ) && !( m < e ) && !( e < m ) );
+  CHECK( ! ( s < e ) && ! ( e < s ) && ! ( m < e ) && ! ( e < m ) );
   }
  SequenceHeap< P > T;
  T.push( P( -0.f , 5 ) );
@@ -1852,9 +1852,7 @@ ADS_TEST( "order-key-zeros" )
 ADS_TEST( "insertion-sentinel-stable" )
 {
  using P = std::pair< int , int >;
- auto first = []( const P & a , const P & b ) {
-  return( a.first < b.first );
-  };
+ auto first = []( const P & a , const P & b ) { return( a.first < b.first ); };
  std::vector< P > A = { { 2 , 0 } , { 2 , 1 } , { 1 , 2 } };
  insertionSortSentinel( A , first );
  CHECK( A == std::vector< P >( { { 1 , 2 } , { 2 , 0 } , { 2 , 1 } } ) );

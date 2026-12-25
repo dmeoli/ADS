@@ -166,8 +166,8 @@ ArrayGraph< W , Policy >::edges( const G & g )
 {
  std::vector< std::tuple< int , int , W > > E;
  for( int u : g.V() )
-  if constexpr( requires {
-		  g.forEachEdge( u , []( int , const auto & ) { } ); } )
+  if constexpr( requires { g.forEachEdge( u ,
+					  []( int , const auto & ) { } ); } )
    g.forEachEdge( u , [ & ]( int v , const auto & w ) {
     if( g.directed() || ( u < v ) )
      E.emplace_back( u , v , W( w ) );

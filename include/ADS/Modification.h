@@ -1396,11 +1396,10 @@ inline constexpr bool is_span< std::span< T , N > > = true;
 /// whether the view `O` hears `E` by its `on( Rebuilt )` [see `view`]: an
 /// event, not the span of a batch, which it hears one by one
 template< class O , class E >
-concept rebuilt_for = view< O > && ( ! is_span< E > ) &&
-		      ( ! observes< O , E > ) &&
-		      ( ! std::is_same_v< E , Rebuilt > ) &&
-		      ( effects_of< E > != 0 ) && ( ! ignores< O , E >() ) &&
-		      observes< O , Rebuilt >;
+concept rebuilt_for =
+  view< O > && ( ! is_span< E > ) && ( ! observes< O , E > ) &&
+  ( ! std::is_same_v< E , Rebuilt > ) && ( effects_of< E > != 0 ) &&
+  ( ! ignores< O , E >() ) && observes< O , Rebuilt >;
 
 }  // end( namespace detail )
 /// \endcond
@@ -1417,7 +1416,7 @@ concept rebuilt_for = view< O > && ( ! is_span< E > ) &&
 /// every event is told after its change
 enum class Timing {
  After ,  ///< the item gone
- Before   ///< the item still there
+ Before  ///< the item still there
  };
 
 /// \cond
@@ -1439,8 +1438,7 @@ constexpr Timing erasure_timing_of( void )
 template< class S , class O >
 constexpr void checkTiming( void )
 {
- if constexpr( ! std::is_void_v< S > &&
-	       requires { O::reads_erasures; } )
+ if constexpr( ! std::is_void_v< S > && requires { O::reads_erasures; } )
   static_assert( Timing( O::reads_erasures ) == erasure_timing_of< S >() ,
 		 "ADS: the observer reads the structure at an erasure at "
 		 "another time than the structure tells it [see Timing]" );
@@ -1459,8 +1457,8 @@ constexpr void checkTiming( void )
 /// closed under supersets, e.g., a connected graph); a structure declares
 /// it by `static constexpr mod::Linearization linearization`
 enum class Linearization {
- First ,          ///< the order of the first event of each net event
- ErasuresFirst ,  ///< erasures, changes, insertions
+ First ,           ///< the order of the first event of each net event
+ ErasuresFirst ,   ///< erasures, changes, insertions
  InsertionsFirst  ///< insertions, changes, erasures
  };
 
@@ -1540,8 +1538,8 @@ struct Direct
  /// \f$ o \f$ has no `on()` for [see `view`]
  template< class O , class E >
   requires detail::rebuilt_for< O , E >
- static decltype( auto ) one( O & o , const E & ) noexcept(
-   noexcept( o.on( Rebuilt{} ) ) ) {
+ static decltype( auto )
+ one( O & o , const E & ) noexcept( noexcept( o.on( Rebuilt{} ) ) ) {
   return( o.on( Rebuilt{} ) );
   }
  /// `o.on( s )`
@@ -2635,8 +2633,8 @@ struct kinds_of< A , O , list< E... > >
    ( ( ! must_not_throw< E > || calls_nothrow< A , O , E > ) && ... );
  /// whether `O` hears every kind with effects that it does not ignore
  static constexpr bool complete =
-   ( ( calls< A , O , E > || ( effects_of< E > == 0 ) ||
-       ignores< O , E >() ) &&
+   ( ( calls< A , O , E > || ( effects_of< E > == 0 ) || ignores< O ,
+								  E >() ) &&
      ... );
  };
 
@@ -3331,8 +3329,7 @@ class StaticSet
      if( ( m >> k ) & 1u )
       visitKind< L >( k , [ & ]< class E >() {
        if constexpr( calls< Ai< I > , Oi< I > , E > )
-	giveRun< Ai< I > , Oi< I > , E >( o , C.subspan( i , j - i ) ,
-					  leave );
+	giveRun< Ai< I > , Oi< I > , E >( o , C.subspan( i , j - i ) , leave );
        } );
      i = j;
      }
@@ -3476,8 +3473,8 @@ class Slots
   /// its `prepare( e )` of each kind
   std::array< bool ( * )( const void * , const void * ) , K > prep{};
   /// a run of events of each kind
-  std::array< void ( * )( void * , std::span< const Var > , bool & ) , K >
-    run{};
+  std::array< void ( * )( void * , std::span< const Var > , bool & ) ,
+	      K > run{};
   /// its `on( s )` of the variant
   void ( *all )( void * , std::span< const Var > ) = nullptr;
   /// its group hooks
@@ -3872,8 +3869,7 @@ class BlockSlots
    if constexpr( inner_v< Inv > )
     it->second.template undo< typename E::event >( x.e , t );
    else
-    it->second.template undo< typename E::event >( detail::NoInverse() ,
-						   t );
+    it->second.template undo< typename E::event >( detail::NoInverse() , t );
    }
   }
 
@@ -3919,9 +3915,8 @@ class BlockSlots
    const std::uint64_t m = x.second.wanted();
    f_mask |= outer< T >( m );
    // the Rebuilt of the structure itself, which reaches the block
-   if constexpr( contains_v< Rebuilt , L > &&
-		 contains_v< Rebuilt , BL< T > > )
-    if( ( m >> index_v< Rebuilt , BL< T > > ) & 1u )
+   if constexpr( contains_v< Rebuilt , L > && contains_v< Rebuilt , BL< T > > )
+    if( ( m >> index_v< Rebuilt , BL< T > > )&1u )
      f_mask |= std::uint64_t( 1 ) << index_v< Rebuilt , L >;
    }
   }
@@ -4049,17 +4044,18 @@ struct HandleHash;
 /// the net event of its handle across one that it does not commute with,
 /// else every event of items commutes with every other
 template< class L >
-using run_commutation = std::conditional_t< declares_commutation< L > ,
-					    commute_items , commute_all >;
+using run_commutation =
+  std::conditional_t< declares_commutation< L > , commute_items ,
+		      commute_all >;
 
 /// the engine of the runs of events of items of the rule (1.15): a
 /// `Pending` keyed by the handle, with the composition of `pushNet()`, in
 /// which every event joins the chain of its handle, by the commutation of
 /// the list [see `run_commutation`]
 template< class L >
-using RunEngine =
-  Pending< L , HandleKey< L > , PushNet< L > , HandleHash< L > ,
-	   run_commutation< L > >;
+using RunEngine = Pending< L , HandleKey< L > , PushNet< L > ,
+			   HandleHash< L > ,
+			   run_commutation< L > >;
 
 /// the copies of the handles of the bulk events of a batch, when they are
 /// trivially copyable, in chunks of bytes that the subject keeps from one
@@ -4167,9 +4163,8 @@ class Subject
 
  /// whether the events have blocks, and the observers of the blocks
  static constexpr bool blocks = nested< L >::value;
- using Bl =
-   std::conditional_t< Dy::slots && blocks , BlockSlots< L , Obs > ,
-		      NoBlockSlots >;
+ using Bl = std::conditional_t< Dy::slots && blocks , BlockSlots< L , Obs > ,
+				NoBlockSlots >;
 
  /// whether an observer may be kept from hearing [see `ADS::as()`]
  static constexpr bool inhibits = St::may_inhibit || Dy::slots;
@@ -5991,11 +5986,11 @@ class Batch
   sub.discard( sub.since( f_mark ) );
   }
 
- S * f_s;             ///< the structure, if open
- int f_ex;            ///< the exceptions in flight at the open
+ S * f_s;   ///< the structure, if open
+ int f_ex;  ///< the exceptions in flight at the open
  /// the events collected before the open, and the spoils of the buffer
  mod::detail::BatchMark f_mark;
- T f_t{};             ///< the checkpoint, if undoable
+ T f_t{};  ///< the checkpoint, if undoable
 
  };  // end( class Batch )
 

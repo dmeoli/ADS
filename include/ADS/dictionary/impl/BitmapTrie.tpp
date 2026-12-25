@@ -175,8 +175,8 @@ bool BitmapTrie< V >::insert( std::string_view s , const V & v )
  // the depth f on taken back if an allocation throws, and only then the
  // cell linked: a throw changes nothing
  Cell * succ = successor( s );
- std::unique_ptr< Cell > cell( new Cell{ std::string( s ) , v , nullptr ,
-					 nullptr } );
+ std::unique_ptr< Cell > cell(
+   new Cell{ std::string( s ) , v , nullptr , nullptr } );
  std::vector< Node * > P( s.size() + 1 );  // the path of s
  P[ 0 ] = f_root;
  std::size_t f = s.size() + 1;  // the depth of the first new node

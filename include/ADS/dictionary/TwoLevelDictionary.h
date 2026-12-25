@@ -192,7 +192,7 @@ class TwoLevelDictionary
  /// the bucket of the first of each distinct anchor, and the number of the
  /// buckets, if two anchors are equal; empty otherwise
  std::vector< std::size_t > f_first;
- PatriciaTrie f_T;          ///< the upper level, on the distinct anchors
+ PatriciaTrie f_T;  ///< the upper level, on the distinct anchors
 
  };  // end( class TwoLevelDictionary )
 

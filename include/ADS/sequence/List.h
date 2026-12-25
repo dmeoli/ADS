@@ -134,7 +134,8 @@ class List
  {
   Cell * pred;  ///< the predecessor
   Cell * succ;  ///< the successor
-  union {
+  union
+  {
    T value;  ///< the item, none in the sentinel
    };
 
@@ -150,7 +151,9 @@ class List
   ~Cell() { std::destroy_at( &value ); }
 
   /// nothing to destroy, for an item with a trivial destructor
-  ~Cell() requires std::is_trivially_destructible_v< T > = default;
+  ~Cell()
+   requires std::is_trivially_destructible_v< T >
+  = default;
   };
 
  using Pos = Cell *;  ///< a position is the address of a cell
@@ -620,7 +623,8 @@ class List
  /// the place of the sentinel, which is never destroyed as a `Cell`
  struct End
  {
-  union {
+  union
+  {
    Cell c;  ///< the sentinel
    };
   /// the sentinel built, its own predecessor and successor
@@ -629,8 +633,8 @@ class List
   ~End() { }
   };
 
- mutable End f_end;        ///< the sentinel, i.e., the list
- std::size_t f_size = 0;   ///< the number of items
+ mutable End f_end;       ///< the sentinel, i.e., the list
+ std::size_t f_size = 0;  ///< the number of items
  /// the cells
  ADS_NO_UNIQUE_ADDRESS
  std::conditional_t< Pooled , ObjectPool< Cell > , Plain > f_pool;

@@ -381,8 +381,8 @@ class FixedBoolSet
   }
 
  /// the number of the items in common with \f$ B \f$
- [[nodiscard]] constexpr std::size_t intersectionSize(
-   const FixedBoolSet & B ) const {
+ [[nodiscard]] constexpr std::size_t
+ intersectionSize( const FixedBoolSet & B ) const {
   std::size_t c = 0;
   for( std::size_t k = 0 ; k < W ; ++k )
    c += std::size_t( std::popcount( f_W[ k ] & B.f_W[ k ] ) );
@@ -419,25 +419,25 @@ class FixedBoolSet
 
  /// the union
  friend constexpr FixedBoolSet operator|( FixedBoolSet A ,
-					   const FixedBoolSet & B ) {
+					  const FixedBoolSet & B ) {
   return( A |= B );
   }
 
  /// the intersection
  friend constexpr FixedBoolSet operator&( FixedBoolSet A ,
-					   const FixedBoolSet & B ) {
+					  const FixedBoolSet & B ) {
   return( A &= B );
   }
 
  /// the difference
  friend constexpr FixedBoolSet operator-( FixedBoolSet A ,
-					   const FixedBoolSet & B ) {
+					  const FixedBoolSet & B ) {
   return( A -= B );
   }
 
  /// the symmetric difference
  friend constexpr FixedBoolSet operator^( FixedBoolSet A ,
-					   const FixedBoolSet & B ) {
+					  const FixedBoolSet & B ) {
   return( A ^= B );
   }
 

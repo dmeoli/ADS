@@ -240,8 +240,7 @@ bool BasicFMIndex< Count >::persistAudit( void ) const
   if( i % f_b == 0 )
    for( std::size_t c = 0 ; c < 256 ; ++c )
     if( ( f_id[ c ] >= 0 ) &&
-	( f_occ[ i / f_b * f_sigma + std::size_t( f_id[ c ] ) ] !=
-	  run[ c ] ) )
+	( f_occ[ i / f_b * f_sigma + std::size_t( f_id[ c ] ) ] != run[ c ] ) )
      return( false );
   if( ( i < rows ) && ( i != f_dollar ) )
    ++run[ static_cast< unsigned char >( f_L[ i ] ) ];

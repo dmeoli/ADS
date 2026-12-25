@@ -301,13 +301,15 @@ void BucketCuckooTable< K , V , H , Eq , A >::grow( void )
     ADS::detail::prefetchLine( &f_T[ b ] );
     ADS::detail::prefetchLine( &f_S[ 4 * b ] );
     }
-   if( full( i ) && ! place( Y[ i ] , std::move( S[ i ].key ) ,
-			     std::move( S[ i ].value ) ) )
+   if( full( i ) &&
+       ! place( Y[ i ] , std::move( S[ i ].key ) ,
+		std::move( S[ i ].value ) ) )
     stash( std::move( S[ i ].key ) , std::move( S[ i ].value ) );
    }
   for( std::size_t j = 0 ; j < X.size() ; ++j )
-   if( XT[ j ] && ! place( YX[ j ] , std::move( X[ j ].key ) ,
-			   std::move( X[ j ].value ) ) )
+   if( XT[ j ] &&
+       ! place( YX[ j ] , std::move( X[ j ].key ) ,
+		std::move( X[ j ].value ) ) )
     stash( std::move( X[ j ].key ) , std::move( X[ j ].value ) );
   }
  catch( ... ) {  // the pairs left counted

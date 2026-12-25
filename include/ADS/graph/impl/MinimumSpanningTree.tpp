@@ -100,9 +100,7 @@ std::vector< WeightedEdge< W > > kruskal( int n ,
    for( long i = 0 ; i < k ; ++i ) {
     const auto lo = A.begin() + std::ptrdiff_t( i ? cnt[ i - 1 ] : 0 );
     const auto hi = A.begin() + std::ptrdiff_t( cnt[ i ] );
-    auto less = []( const auto & a , const auto & b ) {
-     return( a.w < b.w );
-     };
+    auto less = []( const auto & a , const auto & b ) { return( a.w < b.w ); };
     if( ! std::is_sorted( lo , hi , less ) )
      std::stable_sort( lo , hi , less );
     }

@@ -229,10 +229,10 @@ ADS_TEST( "branch-and-bound" )
 ADS_TEST( "bbtsp-negative" )
 {
  const std::vector< std::vector< long > > D = { { 0 , 0 , 0 } ,
-						 { -1 , 0 , 0 } ,
-						 { -1 , -1 , 0 } };
- CHECK( bbTsp( D , {} , TspBound::BOOK ) == std::pair( -2L , Nodes{ 0 , 2 ,
-								       1 } ) );
+						{ -1 , 0 , 0 } ,
+						{ -1 , -1 , 0 } };
+ CHECK( bbTsp( D , {} , TspBound::BOOK ) == std::pair( -2L ,
+						       Nodes{ 0 , 2 , 1 } ) );
  std::mt19937 g( 154 );
  for( int t = 0 ; t < 100 ; ++t ) {
   const int n = 2 + int( g() % 6 );

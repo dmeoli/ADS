@@ -570,15 +570,15 @@ void ADS_BTM::split( Leaf * x , std::uint32_t p , const K & k , const V & v ,
  // the copies of the pair and of the bound that goes up into the parent,
  // and the new nodes, a leaf and one for each full parent on the way, up
  // to a new root; then only moves
- constexpr std::uint32_t m = ( L + 1 ) / 2;  // L + 1 pairs, m of them in x
+ constexpr std::uint32_t m = ( L + 1 ) / 2;   // L + 1 pairs, m of them in x
  const bool last = ( p == L ) && ! x->next;   // past the largest key
  const bool first = ( p == 0 ) && ! x->prev;  // before the smallest key
  K j = k;
  V w = v;
- K s = last ? x->k[ L - 1 ]
-      : first ? k
-      : p < m ? ( p + 1 == m ? k : x->k[ m - 2 ] )
-	      : x->k[ m - 1 ];
+ K s = last    ? x->k[ L - 1 ]
+       : first ? k
+       : p < m ? ( p + 1 == m ? k : x->k[ m - 2 ] )
+	       : x->k[ m - 1 ];
  int e = d;  // the full parents on the way, which split
  while( ( e >= 0 ) && ( path[ e ].u->n == I ) )
   --e;

@@ -315,9 +315,11 @@ ADS_TEST( "worker-run-nested" )
   CHECK( ( refused.load() == 10 ) && ( allowed.load() == 10 ) );
   pool.invoke( nested , nested );
   CHECK( ( refused.load() == 12 ) && ( allowed.load() == 12 ) );
-  pool.invoke( [ & ] {
-   other.run( 2 , [ & ]( std::size_t ) { other_ran.fetch_add( 1 ); } );
-   } , [] { } );
+  pool.invoke(
+    [ & ] {
+     other.run( 2 , [ & ]( std::size_t ) { other_ran.fetch_add( 1 ); } );
+     } ,
+    [] { } );
   CHECK( other_ran.load() == 2 );
   std::atomic< int > other_refused{ 0 };
   pool.bulk( 4 , [ & ]( std::size_t ) {
@@ -379,32 +381,40 @@ ADS_TEST( "pool-lock-order" )
     }
    };
   std::thread x = other();
-  a.invoke( [ & ] {
-   go();
-   refuse();
-   } , none );
+  a.invoke(
+    [ & ] {
+     go();
+     refuse();
+     } ,
+    none );
   x.join();
   CHECK( refused.load() == 1 );
   in.store( false );
   waits.store( false );
   x = other();
-  a.invoke( [ & ] {
-   b.invoke( [ & ] {
-    a.bulk( 8 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
-    go();
-    refuse();
-    } , none );
-   } , none );
+  a.invoke(
+    [ & ] {
+     b.invoke(
+       [ & ] {
+	a.bulk( 8 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+	go();
+	refuse();
+        } ,
+       none );
+     } ,
+    none );
   x.join();
   CHECK( ( refused.load() == 2 ) && ( calls.load() == 8 ) );
   std::latch both( 2 );
   auto cross = [ & ]( ThreadPool & first , ThreadPool & second ) {
-   first.invoke( [ & ] {
-    both.arrive_and_wait();  // both slots of the callers held
-    second.bulk( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
-    second.invoke( [ & ] { calls.fetch_add( 1 ); } ,
-		   [ & ] { calls.fetch_add( 1 ); } );
-    } , none );
+   first.invoke(
+     [ & ] {
+      both.arrive_and_wait();  // both slots of the callers held
+      second.bulk( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+      second.invoke( [ & ] { calls.fetch_add( 1 ); } ,
+		     [ & ] { calls.fetch_add( 1 ); } );
+      } ,
+     none );
    };
   std::thread z( [ & ] { cross( b , a ); } );
   cross( a , b );
@@ -458,11 +468,13 @@ ADS_TEST( "stolen-task-frame" )
   bool before = false , after = false;
   auto none = [] { };
   std::thread h( [ & ] {  // holds the slot of the caller of b
-   b.invoke( [ & ] {
-    held.store( true );
-    while( ! release.load() )
-     std::this_thread::yield();
-    } , none );
+   b.invoke(
+     [ & ] {
+      held.store( true );
+      while( ! release.load() )
+       std::this_thread::yield();
+      } ,
+     none );
    } );
   while( ! held.load() )
    std::this_thread::yield();
@@ -502,10 +514,12 @@ ADS_TEST( "stolen-task-frame" )
     return;
    Inside mark;
    before = isRunCaller();
-   a.invoke( [ & ] {
-    while( ! started.load() )  // the call below taken by a worker
-     std::this_thread::yield();
-    } , spawn );
+   a.invoke(
+     [ & ] {
+      while( ! started.load() )  // the call below taken by a worker
+       std::this_thread::yield();
+      } ,
+     spawn );
    after = isRunCaller();
    } );
   release.store( true );
@@ -3490,38 +3504,38 @@ ADS_TEST( "work-pool-owning" )
  MQ q( 4 , 1 , 7 );
  auto out = q.handle();  // the caller first
  auto w = q.handle();
- const std::vector< K > ref = draws(
-   [ & ]( K k ) { out.push( k , Node{ k , 0 } ); } ,
-   [ & ]( void ) { return( w.tryPop()->key ); } );
+ const std::vector< K > ref =
+   draws( [ & ]( K k ) { out.push( k , Node{ k , 0 } ); } ,
+	  [ & ]( void ) { return( w.tryPop()->key ); } );
  SharedWorkPool< MQ > a( std::in_place , 1 , HandleOrder::SEED_FIRST , 4 , 1 ,
 			 7 );
  CHECK( a.owns() && ( a.queue().queues() == 4 ) );
- const std::vector< K > got = draws(
-   [ & ]( K k ) { a.seed( k , Node{ k , 0 } ); } ,
-   [ & ]( void ) { return( a.pop( 0 )->key ); } );
+ const std::vector< K > got =
+   draws( [ & ]( K k ) { a.seed( k , Node{ k , 0 } ); } ,
+	  [ & ]( void ) { return( a.pop( 0 )->key ); } );
  CHECK( got == ref );
  CHECK( a.empty( 0 ) && ( a.size( 0 ) == 0 ) );
  // the workers first: the worker gets the first handle
  MQ q2( 4 , 1 , 7 );
  auto w2 = q2.handle();
  auto out2 = q2.handle();
- const std::vector< K > ref2 = draws(
-   [ & ]( K k ) { out2.push( k , Node{ k , 0 } ); } ,
-   [ & ]( void ) { return( w2.tryPop()->key ); } );
+ const std::vector< K > ref2 =
+   draws( [ & ]( K k ) { out2.push( k , Node{ k , 0 } ); } ,
+	  [ & ]( void ) { return( w2.tryPop()->key ); } );
  MQ q3( 4 , 1 , 7 );
  SharedWorkPool< MQ > b( q3 , 1 );
  CHECK( ! b.owns() );
- const std::vector< K > got2 = draws(
-   [ & ]( K k ) { b.seed( k , Node{ k , 0 } ); } ,
-   [ & ]( void ) { return( b.pop( 0 )->key ); } );
+ const std::vector< K > got2 =
+   draws( [ & ]( K k ) { b.seed( k , Node{ k , 0 } ); } ,
+	  [ & ]( void ) { return( b.pop( 0 )->key ); } );
  CHECK( got2 == ref2 );
  SharedWorkPool< MQ > c( std::in_place , 3 , HandleOrder::WORKERS_FIRST , 6 );
  for( K k = 0 ; k < 100 ; ++k )
   c.push( k % 3 , k , Node{ k , 0 } );
  CHECK( c.leftovers( []( auto && ) { } ) == 100 );
- CHECK_THROWS( SharedWorkPool< MQ >( std::in_place , 0 ,
-				     HandleOrder::SEED_FIRST , 2 ) ,
-	       contract_violation );
+ CHECK_THROWS(
+   SharedWorkPool< MQ >( std::in_place , 0 , HandleOrder::SEED_FIRST , 2 ) ,
+   contract_violation );
  }
 
 // atomicMin and atomicMax on std::atomic and std::atomic_ref, with the

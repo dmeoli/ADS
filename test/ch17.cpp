@@ -207,8 +207,8 @@ ADS_TEST( "sec17.1.selection-equal" )
 {
  std::mt19937 g( 3 );
  for( int n : { 2000 , 4000 , 8000 } ) {
-  for( std::size_t k : { std::size_t( 1 ) , std::size_t( n / 2 ) ,
-			 std::size_t( n ) } ) {
+  for( std::size_t k :
+       { std::size_t( 1 ) , std::size_t( n / 2 ) , std::size_t( n ) } ) {
    std::vector< Counted > A( std::size_t( n ) , Counted{ 7 } );
    std::vector< Counted > B = A;
    Counted::comparisons = 0;
@@ -225,8 +225,8 @@ ADS_TEST( "sec17.1.selection-equal" )
   for( int i = 0 ; i < n ; ++i )
    S[ std::size_t( i ) ] = F[ std::size_t( i ) ].v;
   std::sort( S.begin() , S.end() );
-  for( std::size_t k : { std::size_t( 1 ) , std::size_t( n / 3 ) ,
-			 std::size_t( n ) } ) {
+  for( std::size_t k :
+       { std::size_t( 1 ) , std::size_t( n / 3 ) , std::size_t( n ) } ) {
    std::vector< Counted > A = F;
    Counted::comparisons = 0;
    CHECK( selection( A , k , &g ).v == S[ k - 1 ] );

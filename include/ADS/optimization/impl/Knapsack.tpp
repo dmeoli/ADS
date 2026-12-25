@@ -75,8 +75,10 @@ inline long knapsackMemo( const std::vector< long > & p ,
  const long NEG = std::numeric_limits< long >::min() / 2;
  // a table per object, of key c: the single key i ( C + 1 ) + c of one
  // table would overflow for large capacities
- std::deque< ChainedHashTable< long , long , Chain::FRONT ,
-			       std::hash< long > , NoCount > > DP;
+ std::deque<
+   ChainedHashTable< long , long , Chain::FRONT , std::hash< long > ,
+		     NoCount > >
+   DP;
  for( std::size_t i = 0 ; i <= p.size() ; ++i )
   DP.emplace_back( 8 , true );
  auto rec = [ & ]( auto & self , long i , long c ) -> long {

@@ -74,9 +74,7 @@ struct Faults
  static inline long freed = 0;      ///< the deallocations of `Allocator`
 
  /// no budget
- static void reset( void ) {
-  copy = move = hash = compare = alloc = -1;
-  }
+ static void reset( void ) { copy = move = hash = compare = alloc = -1; }
 
  /// throws `Injected( what )` if the budget \f$ b \f$ is spent
  static void spend( long & b , const char * what ) {
@@ -98,8 +96,8 @@ struct Item
      : s( "an item long enough to own its memory: " + std::to_string( i ) ) {
   ++Faults::live;
   }
- Item( const Item & o )
-     : s( ( Faults::spend( Faults::copy , "copy" ) , o.s ) ) {
+ Item( const Item & o ) : s( ( Faults::spend( Faults::copy , "copy" ) ,
+			       o.s ) ) {
   ++Faults::live;
   }
  Item( Item && o ) noexcept( ! ThrowingMoves )
@@ -206,7 +204,9 @@ struct Allocator
   }
 
  template< class U >
- bool operator==( const Allocator< U > & ) const { return( true ); }
+ bool operator==( const Allocator< U > & ) const {
+  return( true );
+  }
  };
 
 /// `op( c )` on `c = make()` with the budget `b` set to \f$ k = 0 , 1 ,

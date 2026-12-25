@@ -129,8 +129,7 @@ class RunWitness
    if( c >= f_p )
     return( true );
    if( clock::now() >= end ) {  // c below p: the failure, unless it moved
-    if( f_in.compare_exchange_weak( c , c | kFail ,
-				    std::memory_order_acq_rel ,
+    if( f_in.compare_exchange_weak( c , c | kFail , std::memory_order_acq_rel ,
 				    std::memory_order_acquire ) )
      return( false );
     continue;

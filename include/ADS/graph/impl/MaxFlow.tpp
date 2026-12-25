@@ -204,7 +204,7 @@ inline void FlowNetwork::adopt( int s , int t )
  else
   std::fill( f_imb.begin() , f_imb.end() , 0 );
  for( std::size_t e = 0 ; e < f_to.size() ; e += 2 )
-  if( const long long f = f_cap[ e ] - f_res[ e ] ; f != 0 ) {
+  if( const long long f = f_cap[ e ] - f_res[ e ]; f != 0 ) {
    f_imb[ f_to[ e ] ] += f;      // into the head
    f_imb[ f_to[ e ^ 1 ] ] -= f;  // out of the tail
    }
@@ -547,11 +547,11 @@ inline void FlowNetwork::rebalance( int s , int t , bool excesses )
        const auto [ e , v ] = f_adj[ u ][ cur[ u ] ];
        const int a = dir == 0 ? e : e ^ 1;
        if( ( seen[ v ] == visit ) && ( lvl[ v ] == lvl[ u ] + 1 ) &&
-	   ( residual( a ) > 0 ) && ( ( lvl[ v ] < top ) || ( takes( v ) >
-							       0 ) ) ) {
+	   ( residual( a ) > 0 ) &&
+	   ( ( lvl[ v ] < top ) || ( takes( v ) > 0 ) ) ) {
 	path.push_back( a );
 	u = v;
-	}
+        }
        else
 	++cur[ u ];
        continue;
@@ -632,7 +632,7 @@ inline bool feasibleCirculation( int n , const std::vector< BoundedEdge > & E ,
   return( ( e.u >= 0 ) && ( e.u < n ) && ( e.v >= 0 ) && ( e.v < n ) );
   } ) );
  constexpr long long MAX = std::numeric_limits< long long >::max() ,
-   MIN = std::numeric_limits< long long >::min();
+		     MIN = std::numeric_limits< long long >::min();
  // a + b within a long long
  auto sumFits = []( long long a , long long b ) {
   return( b >= 0 ? a <= MAX - b : a >= MIN - b );

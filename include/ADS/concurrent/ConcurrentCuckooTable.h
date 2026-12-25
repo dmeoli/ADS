@@ -815,9 +815,9 @@ class ConcurrentCuckooTable
  mutable std::exception_ptr f_error;  ///< the first exception of a part
  /// whether the buckets of each part of the new table were made
  mutable std::unique_ptr< std::atomic< bool >[] > f_built;
- mutable std::mutex f_xm;                          ///< the lock of the stash
- std::vector< Slot > f_X;                          ///< the stash
- std::atomic< std::size_t > f_xn{ 0 };             ///< the pairs in f_X
+ mutable std::mutex f_xm;               ///< the lock of the stash
+ std::vector< Slot > f_X;               ///< the stash
+ std::atomic< std::size_t > f_xn{ 0 };  ///< the pairs in f_X
  H f_h;
  Eq f_eq;
 

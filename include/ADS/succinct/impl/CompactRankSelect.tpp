@@ -341,7 +341,7 @@ inline bool CompactRankSelect::consistent( void ) const
   for( std::size_t k = 0 ; k < 8 ; ++k ) {
    std::uint64_t in = 0;
    for( std::size_t j = 0 ; j < 8 ; ++j )
-    if( const std::size_t i = kW * s + 8 * k + j ; i < nw )
+    if( const std::size_t i = kW * s + 8 * k + j; i < nw )
      in += std::uint64_t( std::popcount( W[ i ] ) );
    v[ k + 1 ] = v[ k ] + in;
    }

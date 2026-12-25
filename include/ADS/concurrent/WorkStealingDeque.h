@@ -214,7 +214,6 @@ class WorkStealingDeque
 
 /*--------------------------------------------------------------------------*/
  private:
-
  /// the vector \f$ a \f$ replaced by one of `places` places holding its
  /// items of \f$ [ t , b ) \f$, published; the new one
  Ring * grow( Ring * a , std::int64_t t , std::int64_t b ,

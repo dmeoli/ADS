@@ -762,8 +762,7 @@ inline bool BasicRankSelect< Lazy >::consistent( bool b ) const
  if( total == 0 )
   return( true );  // no group [see fits()]
  const auto & W = f_b.words();
- const std::size_t groups = I.pos.size() - 1 ,
-		   G = std::size_t( 1 ) << I.g ,
+ const std::size_t groups = I.pos.size() - 1 , G = std::size_t( 1 ) << I.g ,
 		   M = ( std::size_t( 1 ) << I.s ) - 1;
  const Word mark = Word( 1 ) << 63;
  // the place of each sample by a scan of the bits b, all before the size
@@ -771,8 +770,8 @@ inline bool BasicRankSelect< Lazy >::consistent( bool b ) const
  // bits offset from it, cut as the pass of the directory cuts it
  std::size_t r = 0 , base = 0;
  for( std::size_t w = 0 ; r < total ; ++w )
-  for( Word y = b ? W[ w ] : ~W[ w ] ; y && ( r < total ) ;
-       y &= y - 1 , ++r ) {
+  for( Word y = b ? W[ w ] : ~W[ w ] ; y && ( r < total ) ; y &= y - 1 ,
+       ++r ) {
    if( r & ( G - 1 ) )
     continue;
    const std::size_t p = 64 * w + std::size_t( std::countr_zero( y ) );
@@ -866,8 +865,8 @@ inline bool BasicRankSelect< Lazy >::persistAudit( void ) const
   const std::uint64_t top = f_big ? f_top[ t / kTopBlocks ] : 0;
   const bool in = 4 * t + 3 < nw;
   if( entry( in ? W[ 4 * t ] : 0 , in ? W[ 4 * t + 1 ] : 0 ,
-	     in ? W[ 4 * t + 2 ] : 0 , in ? W[ 4 * t + 3 ] : 0 , c , top ) !=
-      f_dir[ t ] )
+	     in ? W[ 4 * t + 2 ] : 0 , in ? W[ 4 * t + 3 ] : 0 , c ,
+	     top ) != f_dir[ t ] )
    return( false );
   }
  if( c != f_ones )

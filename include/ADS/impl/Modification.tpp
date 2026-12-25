@@ -562,7 +562,7 @@ void summarize( std::span< const Var > C , Group & g )
 
 template< class L , class Obs >
 void BlockSlots< L , Obs >::deliverGroup( std::span< const variant_t< L > > C ,
-				    const Group & g , Trail & t )
+					 const Group & g , Trail & t )
 {
  // the runs of the events of one block, each to the slots of that block
  std::size_t i = 0;
@@ -2004,8 +2004,8 @@ bool Pending< L , KeyOf , Compose , Hash , Commute , Summary >::joins(
   return( f_bar.wall <= c );  // no slot with no key after c
  else {
   // a kind that k does not commute with, in a slot after c
-  for( std::uint64_t m = detail::noncommuting_by< L , Commute >[ k ] ;
-       m != 0 ; m &= m - 1 ) {
+  for( std::uint64_t m = detail::noncommuting_by< L , Commute >[ k ] ; m != 0 ;
+       m &= m - 1 ) {
    const auto j = std::size_t( std::countr_zero( m ) );
    if( ( f_bar.keyed[ j ] > c + 1 ) || ( f_bar.loose[ j ] > c + 1 ) )
     return( false );

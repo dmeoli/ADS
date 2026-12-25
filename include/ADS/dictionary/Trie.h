@@ -229,13 +229,13 @@ class Trie
 
  /// the keys of `o`, which is left empty
  Trie( Trie && o ) noexcept(
-  std::is_nothrow_swappable_v< std::optional< V > > ) {
+   std::is_nothrow_swappable_v< std::optional< V > > ) {
   swap( o );
   }
 
  /// the keys of `o`, which is left empty, these freed
  Trie & operator=( Trie && o ) noexcept(
-  std::is_nothrow_swappable_v< std::optional< V > > ) {
+   std::is_nothrow_swappable_v< std::optional< V > > ) {
   Trie t( std::move( o ) );
   swap( t );
   return( *this );
@@ -250,7 +250,7 @@ class Trie
 
  /// exchanges the keys with `o`
  void swap( Trie & o ) noexcept(
-  std::is_nothrow_swappable_v< std::optional< V > > ) {
+   std::is_nothrow_swappable_v< std::optional< V > > ) {
   f_root.next.swap( o.f_root.next );
   f_root.value.swap( o.f_root.value );
   std::swap( f_size , o.f_size );
@@ -380,13 +380,13 @@ class RadixTree
 
  /// the keys of `o`, which is left empty
  RadixTree( RadixTree && o ) noexcept(
-  std::is_nothrow_swappable_v< std::optional< V > > ) {
+   std::is_nothrow_swappable_v< std::optional< V > > ) {
   swap( o );
   }
 
  /// the keys of `o`, which is left empty, these freed
  RadixTree & operator=( RadixTree && o ) noexcept(
-  std::is_nothrow_swappable_v< std::optional< V > > ) {
+   std::is_nothrow_swappable_v< std::optional< V > > ) {
   RadixTree t( std::move( o ) );
   swap( t );
   return( *this );
@@ -401,7 +401,7 @@ class RadixTree
 
  /// exchanges the keys with `o`
  void swap( RadixTree & o ) noexcept(
-  std::is_nothrow_swappable_v< std::optional< V > > ) {
+   std::is_nothrow_swappable_v< std::optional< V > > ) {
   f_root.next.swap( o.f_root.next );
   f_root.label.swap( o.f_root.label );
   f_root.value.swap( o.f_root.value );

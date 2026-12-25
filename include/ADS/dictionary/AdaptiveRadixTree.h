@@ -291,7 +291,8 @@ class AdaptiveRadixTree
   std::uint16_t count = 0;       ///< the children
   std::uint32_t plen = 0;        ///< the length of the prefix
   unsigned char prefix[ MAXP ];  ///< its first `MAXP` bytes
-  union {
+  union
+  {
    Leaf * term = nullptr;  ///< the key that ends here
    Node * dead;            ///< the next node to free, in `destroy()`
    };

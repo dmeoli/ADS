@@ -401,9 +401,8 @@ void ShortestPathsObserver< G , P >::answer( void )
    // a node extracted more than n times with no negative cycle (the
    // example of Johnson, on a heap with negative weights) is a repair
    // given up, not an event that the scratch confirms
-   this->done( ( r == CYCLE ) && f_R.negativeCycle
-		 ? Reopt::SCRATCH_BY_EVENT
-		 : Reopt::SCRATCH_BY_ABORT ,
+   this->done( ( r == CYCLE ) && f_R.negativeCycle ? Reopt::SCRATCH_BY_EVENT
+						   : Reopt::SCRATCH_BY_ABORT ,
 	       st.lastScratch );
    }
   }
@@ -638,10 +637,10 @@ bool SpanningForestObserver< G , P >::fold( int u , int v ,
   };
  const Weight before = least();
  if( w0 ) {  // one edge of the weight w0 deleted or changed
-  const auto it =
-    std::find_if( W.begin() , W.end() , [ & ]( const Weight & x ) {
-     return( ! ( x < *w0 ) && ! ( *w0 < x ) );
-     } );
+  const auto it = std::find_if( W.begin() , W.end() ,
+				[ & ]( const Weight & x ) {
+   return( ! ( x < *w0 ) && ! ( *w0 < x ) );
+   } );
   ADS_PRE( it != W.end() );
   if( w1 )
    *it = *w1;
@@ -857,7 +856,7 @@ void SpanningForestObserver< G , P >::answer( void )
  std::vector< std::uint64_t > lowered;  // those of a batch, off F
 
  // each event in turn: the copy, and the forest unless there are many
- bool changed = false;  // another edge entered F
+ bool changed = false;          // another edge entered F
  for( const Change & c : X ) {  // a node: grow() did it
   const int u = c.u , v = c.v;
   const auto & w0 = c.w0;
@@ -1143,7 +1142,7 @@ void MaxFlowObserver< G , P , E >::answer( void )
   if( ! detail::edgeChange( e , u , v , w0 , w1 ) )
    continue;
   const long long c0 = w0 ? capacity( *w0 ) : 0 ,
-		  c1 = w1 ? capacity( *w1 ) : 0;
+    c1 = w1 ? capacity( *w1 ) : 0;
   test( u , v , c0 , c1 );
   if( ! f_g.directed() )
    test( v , u , c0 , c1 );

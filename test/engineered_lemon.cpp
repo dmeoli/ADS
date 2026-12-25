@@ -1454,12 +1454,15 @@ ADS_TEST( "lemon-warm-infinite-upper" )
   };
  check.template operator()< lemon::CostScaling< G , long long ,
 						long long > >();
- check.template operator()< lemon::CycleCanceling< G , long long ,
-						   long long > >();
- check.template operator()< lemon::NetworkSimplex< G , long long ,
-						   long long > >();
- check.template operator()< lemon::CapacityScaling< G , long long ,
-						    long long > >();
+ check
+   .template operator()< lemon::CycleCanceling< G , long long ,
+						long long > >();
+ check
+   .template operator()< lemon::NetworkSimplex< G , long long ,
+						long long > >();
+ check
+   .template operator()< lemon::CapacityScaling< G , long long ,
+						 long long > >();
 #endif
  }
 
@@ -1604,8 +1607,9 @@ bool certified( const A & w , Outcome r , const G & g , const CM & c ,
    return( true );
   for( typename G::ArcIt a( g ) ; a != lemon::INVALID ; ++a ) {
    const double f = double( w.flow( a ) ) ,
-		rc = double( c[ a ] ) + double( w.potential( g.source( a ) ) )
-		     - double( w.potential( g.target( a ) ) );
+		rc = double( c[ a ] ) +
+		     double( w.potential( g.source( a ) ) ) -
+		     double( w.potential( g.target( a ) ) );
    if( ( ( u[ a ] >= inf ) || ( f < double( u[ a ] ) - eps ) ) &&
        ( rc < -eps ) )
     return( false );
@@ -1684,8 +1688,8 @@ ADS_TEST( "lemon-warm-differential" )
    typename G::template NodeMap< V > s( g , 0 );
    std::vector< G::Arc > arcs;
    for( int i = 0 ; i < n ; ++i )  // a ring, mostly feasible
-    arcs.push_back( g.addArc( g.nodeFromId( i ) ,
-			      g.nodeFromId( ( i + 1 ) % n ) ) );
+    arcs.push_back(
+      g.addArc( g.nodeFromId( i ) , g.nodeFromId( ( i + 1 ) % n ) ) );
    const int m = n + int( rng() % unsigned( 3 * n ) );
    auto bound = [ & ]( void ) {
     return( rng() % 4 == 0 ? inf : V( double( rng() % 30 ) * h ) );
@@ -1701,8 +1705,7 @@ ADS_TEST( "lemon-warm-differential" )
     }
    for( const G::Arc & a : arcs ) {
     c.set( a , C( ( -3 + double( rng() % 40 ) ) * h ) );
-    u.set( a , g.id( a ) < n ? V( double( 20 + rng() % 20 ) * h )
-			     : bound() );
+    u.set( a , g.id( a ) < n ? V( double( 20 + rng() % 20 ) * h ) : bound() );
     }
    if( rep % 4 == 3 ) {  // a cycle of negative cost and infinite bounds
     const G::Node x = g.nodeFromId( 0 ) , y = g.nodeFromId( 1 );
@@ -1719,7 +1722,7 @@ ADS_TEST( "lemon-warm-differential" )
     s.set( x , s[ x ] + d );
     s.set( y , s[ y ] - d );
     }
-   V off = 0;  // the sum of the supplies
+   V off = 0;            // the sum of the supplies
    if( rep % 3 == 1 ) {  // a first run that fails in init()
     const G::Node x = g.nodeFromId( 0 );
     s.set( x , s[ x ] + V( h ) );
@@ -1777,19 +1780,20 @@ ADS_TEST( "lemon-warm-differential" )
   CHECK( ( changes > 200 ) && ( warmed > 50 ) && ( seen[ 0 ] > 0 ) &&
 	 ( 3 * seen[ 1 ] > changes ) && ( seen[ 2 ] > 0 ) );
   };
- mcf.template operator()< lemon::NetworkSimplex< G , long long ,
-						 long long > >( 31 );
- mcf.template operator()< lemon::CostScaling< G , long long ,
-					       long long > >( 32 );
- mcf.template operator()< lemon::CycleCanceling< G , long long ,
-						 long long > >( 33 );
+ mcf.template operator()< lemon::NetworkSimplex< G , long long , long long > >(
+   31 );
+ mcf.template operator()< lemon::CostScaling< G , long long , long long > >(
+   32 );
+ mcf.template operator()< lemon::CycleCanceling< G , long long , long long > >(
+   33 );
  mcf.template operator()< lemon::CapacityScaling< G , long long ,
-						  long long > >( 34 );
+						  long long > >(
+   34 );
  mcf.template operator()< lemon::NetworkSimplex< G , double , double > >( 35 );
  mcf.template operator()< lemon::CostScaling< G , double , double > >( 36 );
  mcf.template operator()< lemon::CycleCanceling< G , double , double > >( 37 );
- mcf.template operator()< lemon::CapacityScaling< G , double , double > >(
-   38 );
+ mcf.template operator()< lemon::CapacityScaling< G , double ,
+						  double > >( 38 );
 
  // Preflow: runWarm() against a run from scratch on random changes of the
  // capacities, raises and cuts below the flow
@@ -1868,8 +1872,8 @@ ADS_TEST( "lemon-warm-differential" )
    N x( g );
    x.costMap( c ).upperMap( u ).supplyMap( s );
    const auto r = x.run();
-   return( std::pair( outcome< N >( r ) ,
-		      r == N::OPTIMAL ? x.totalCost() : 0LL ) );
+   return(
+     std::pair( outcome< N >( r ) , r == N::OPTIMAL ? x.totalCost() : 0LL ) );
    };
   for( int step = 0 ; step < 60 ; ++step ) {
    if( fail && ( step == 3 ) )  // the supplies balanced again
@@ -1888,8 +1892,8 @@ ADS_TEST( "lemon-warm-differential" )
    if( kind == 0 )
     oc.set( a , 1 + rng() % 30 );
    else if( kind == 1 )
-    ou.set( a , rng() % 8 == 0 ? inf
-			       : static_cast< long long >( rng() % 10 ) );
+    ou.set( a ,
+	    rng() % 8 == 0 ? inf : static_cast< long long >( rng() % 10 ) );
    else if( kind == 2 ) {
     const LG::Node x = V[ rng() % V.size() ] , y = V[ rng() % V.size() ];
     os.set( x , s[ x ] + 1 );
@@ -1909,7 +1913,7 @@ ADS_TEST( "lemon-warm-differential" )
  operator()< lemon::CostScaling< LG , long long , long long > >( 41 , false );
  observer.template
  operator()< lemon::NetworkSimplex< LG , long long , long long > >( 42 ,
-								     true );
+								    true );
 #endif
  }
 

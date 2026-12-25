@@ -25,7 +25,7 @@ namespace ADS
 template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 ChainedHashTable< K , V , C , H , P >::ChainedHashTable( std::size_t m ,
-							 bool restructure , H h )
+						     bool restructure , H h )
     : f_T( m ) , f_m0( m ) , f_restructure( restructure ) , f_h( h )
 {
  ADS_PRE( m > 0 );
@@ -36,7 +36,8 @@ ChainedHashTable< K , V , C , H , P >::ChainedHashTable( std::size_t m ,
 template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 ChainedHashTable< K , V , C , H , P >::ChainedHashTable( std::size_t m ,
-							 double g , double s , H h )
+							 double g ,
+						     double s , H h )
     : f_T( m ) , f_m0( m ) , f_restructure( true ) , f_grow( g ) ,
       f_shrink( s ) ,
       f_h( h )
@@ -205,7 +206,7 @@ template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 typename ChainedHashTable< K , V , C , H , P >::Pos
 ChainedHashTable< K , V , C , H , P >::find( const Bucket & L ,
-					     const K & k ) const
+					 const K & k ) const
 {
  f_probes = 1;  // no operation with NoCount
  auto p = L.head();
@@ -234,7 +235,7 @@ template< class K , class V , Chain C , class H , class P >
  requires( C != Chain::SORTED || std::totally_ordered< K > )
 bool ChainedHashTable< K , V , C , H , P >::listOk( std::size_t i ,
 						    const K & k ,
-						    std::size_t & n ) const
+						std::size_t & n ) const
 {
  const auto & L = f_T[ i ];
  int copies = 0;

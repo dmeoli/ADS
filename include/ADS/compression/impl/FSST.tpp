@@ -473,11 +473,11 @@ inline std::size_t FSSTTable::decode( std::span< const std::uint8_t > code ,
 				      char * out ) const
 {
  return( f_n > 128 ? detail::fsst::decode< true >(
-			 code , reinterpret_cast< std::uint8_t * >( out ) ,
-			 f_sym.data() , f_len.data() , f_n )
-		   : detail::fsst::decode< false >(
-			 code , reinterpret_cast< std::uint8_t * >( out ) ,
-			 f_sym.data() , f_len.data() , f_n ) );
+			code , reinterpret_cast< std::uint8_t * >( out ) ,
+			f_sym.data() , f_len.data() , f_n )
+		    : detail::fsst::decode< false >(
+			code , reinterpret_cast< std::uint8_t * >( out ) ,
+			f_sym.data() , f_len.data() , f_n ) );
  }
 
 inline std::string
