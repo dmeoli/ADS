@@ -93,7 +93,7 @@ class ConcurrentUnionFind
 /*--------------------------------------------------------------------------*/
  public:
  /// the \f$ n \f$ singletons \f$ \{ 0 \} , \ldots , \{ n - 1 \} \f$
- /// \pre \f$ n < 2^{31} \f$
+ /// \throw std::length_error if \f$ n \ge 2^{31} \f$
  explicit ConcurrentUnionFind( std::size_t n )
      : f_n( checked( n ) ) , f_p( allocate( n ) ) {
   singletons( 0 , n );
@@ -103,7 +103,8 @@ class ConcurrentUnionFind
  /// `body( lo , hi )` on the blocks of \f$ [ 0 , n ) \f$ that
  /// `over( n , body )` makes, e.g., the blocks of a parallel loop, so that
  /// the threads that write the parents first also place their pages
- /// \pre \f$ n < 2^{31} \f$, and `over` calls `body` once on each index
+ /// \throw std::length_error if \f$ n \ge 2^{31} \f$
+ /// \pre `over` calls `body` once on each index
  template< class Over >
  ConcurrentUnionFind( std::size_t n , Over && over )
      : f_n( checked( n ) ) , f_p( allocate( n ) ) {
@@ -245,9 +246,10 @@ class ConcurrentUnionFind
 /*--------------------------------------------------------------------------*/
  private:
  /// \f$ n \f$, checked before the parents are allocated
- /// \pre \f$ n < 2^{31} \f$
+ /// \throw std::length_error if \f$ n \ge 2^{31} \f$
  static std::size_t checked( std::size_t n ) {
-  ADS_PRE( n < ( std::size_t( 1 ) << 31 ) );
+  checkLimit( n , ( std::uint64_t( 1 ) << 31 ) - 1 ,
+	      "ConcurrentUnionFind: 2^31 items or more" );
   return( n );
   }
 

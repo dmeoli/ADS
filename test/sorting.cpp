@@ -2074,7 +2074,9 @@ T learnedItem( std::uint64_t k , int p )
   return( T( double( k ) ) );
  }
 
-/// learnedSort() of A against the total order of radixKey() bit for bit,
+/// learnedSort() of A against the order of orderedBits(), the order of <
+/// with the NaN at the ends: the keys of the result are those of the sorted
+/// copy, and its bits a permutation of those of A (-0 and +0 in any order);
 /// and against sort() when A holds no NaN
 template< class T >
 void learnedCheck( std::vector< T > A )
@@ -2082,11 +2084,21 @@ void learnedCheck( std::vector< T > A )
  auto R = A , S = A;
  learnedSort( A );
  std::sort( R.begin() , R.end() ,
-	    []( T x , T y ) { return( radixKey( x ) < radixKey( y ) ); } );
+	    []( T x , T y ) {
+	     return( orderedBits( x ) < orderedBits( y ) );
+	     } );
  bool same = A.size() == R.size();
  for( std::size_t i = 0 ; same && ( i < A.size() ) ; ++i )
-  same = bitsOf( A[ i ] ) == bitsOf( R[ i ] );
+  same = orderedBits( A[ i ] ) == orderedBits( R[ i ] );
  CHECK( same );
+ auto bits = []( const std::vector< T > & V ) {
+  std::vector< decltype( bitsOf( T() ) ) > B;
+  for( const T & x : V )
+   B.push_back( bitsOf( x ) );
+  std::sort( B.begin() , B.end() );
+  return( B );
+  };
+ CHECK( bits( A ) == bits( R ) );
  if( std::none_of( S.begin() , S.end() , []( T x ) { return( x != x ); } ) ) {
   sort( S );
   CHECK( S == A );

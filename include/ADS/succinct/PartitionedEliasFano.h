@@ -158,8 +158,9 @@ class PartitionedEliasFano
  /// The range \f$ u_j \f$ of a block is computed as \f$ u_j - 1 \f$, so
  /// that it may be \f$ 2^{64} \f$ (since 0.2.0).
  /// \pre \f$ x \f$ is strictly increasing (an audit),
- ///      \f$ x_{n-1} < u \f$ (\f$ u = 0 \f$ stands for \f$ 2^{64} \f$),
- ///      \f$ n < 2^{43} \f$ (fewer than \f$ 2^{32} \f$ superblocks)
+ ///      \f$ x_{n-1} < u \f$ (\f$ u = 0 \f$ stands for \f$ 2^{64} \f$)
+ /// \throw std::length_error if \f$ n \ge 2^{43} \f$ (\f$ 2^{32} \f$
+ ///        superblocks or more)
  PartitionedEliasFano( std::span< const std::uint64_t > x , std::uint64_t u );
 
  /// the number of items, \f$ n \f$

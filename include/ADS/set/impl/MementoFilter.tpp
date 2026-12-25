@@ -23,18 +23,25 @@ namespace ADS
 template< RadixKey T , class S >
 MementoFilter< T , S >::MementoFilter( std::size_t n , int r , int f ,
 				      std::uint64_t seed )
-    : f_seed( seed ) , f_r( r ) ,
-      f_f( f == 0 ? int( 8 * sizeof( S ) ) - r : f )
+    : f_seed( seed ) , f_r( r ) , f_f( f )
 {
  constexpr int w =
    int( 8 * sizeof( decltype( radixKey( std::declval< T >() ) ) ) );
- ADS_PRE( ( r >= 2 ) && ( r < w ) && ( f_f >= 2 ) &&
-	  ( f_f + r <= int( 8 * sizeof( S ) ) ) );
  const std::size_t m = std::max< std::size_t >(
    64 , std::bit_ceil( std::size_t( std::ceil( double( n ) / 0.95 ) ) ) );
- ADS_PRE( std::uint64_t( m ) < ( std::uint64_t( 1 ) << 40 ) );
+ checkLimit( m , ( std::uint64_t( 1 ) << 40 ) - 1 ,
+	     "MementoFilter: 2^40 slots or more" );
+ const int l = std::countr_zero( m );
+ // the place of a key takes l + f bits of a hash of 64
+ if( f_f == 0 )
+  f_f = std::min( int( 8 * sizeof( S ) ) - r , 64 - l );
+ ADS_PRE( ( r >= 2 ) && ( r < w ) && ( f_f >= 2 ) &&
+	  ( f_f + r <= int( 8 * sizeof( S ) ) ) );
+ ADS_REQUIRE_LIMIT( l + f_f <= 64 ,
+		    "MementoFilter: a quotient and a fingerprint of more "
+		    "than 64 bits" );
  f_w = f_f + r;
- f_Q = detail::QuotientTable< S >( std::countr_zero( m ) );
+ f_Q = detail::QuotientTable< S >( l );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -312,7 +319,8 @@ bool MementoFilter< T , S >::resize( std::size_t m )
  ADS_PRE( ( m >= capacity() ) && std::has_single_bit( m ) );
  const int l = std::countr_zero( m ) , k = l - f_Q.quotientBits() ,
    f = f_f - k;
- ADS_PRE( f >= 2 );
+ ADS_REQUIRE_LIMIT( f >= 2 ,
+		    "MementoFilter::resize: fingerprints below 2 bits" );
  MementoFilter t( 1 , f_r , f , f_seed );
  t.f_w = f_w;
  t.f_Q = detail::QuotientTable< S >( l );

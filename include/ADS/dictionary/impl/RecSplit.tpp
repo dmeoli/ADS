@@ -184,8 +184,9 @@ RecSplit< T , L , H >::RecSplit( const std::vector< T > & keys ,
 			       std::uint64_t seed , H h )
     : f_seed( seed ) , f_n( keys.size() ) , f_t( &tables() ) , f_h( h )
 {
- ADS_PRE( ( std::uint64_t( keys.size() ) < ( std::uint64_t( 1 ) << 32 ) ) &&
-	  ( b >= 1 ) && ( b <= 2000 ) );
+ checkLimit( keys.size() , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "RecSplit: 2^32 keys or more" );
+ ADS_PRE( ( b >= 1 ) && ( b <= 2000 ) );
  ADS_AUDIT( [ & ]( void ) {
   std::vector< T > S( keys );
   std::sort( S.begin() , S.end() );

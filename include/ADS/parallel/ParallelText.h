@@ -397,7 +397,8 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
 {
  const std::size_t n = T.size();
  if constexpr( sizeof( I ) < 8 )
-  ADS_PRE( n < std::size_t( std::numeric_limits< I >::max() ) );
+  checkLimit( n , std::uint64_t( std::numeric_limits< I >::max() ) - 1 ,
+	      "suffixArray: a text too long for the entries" );
  std::vector< I > SA( n );
  if( n < 2 ) {
   if( n == 1 )

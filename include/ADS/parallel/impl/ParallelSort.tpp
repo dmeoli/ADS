@@ -67,10 +67,7 @@ auto fromRadixKey( K k )
 template< class T >
 auto sortKey( T x )
 {
- if constexpr( std::is_floating_point_v< T > )
-  if( x == T( 0 ) )
-   x = T( 0 );
- return( radixKey( x ) );
+ return( orderedBits( x ) );
  }
 
 /// whether the distribution writes the items a line of the cache at a

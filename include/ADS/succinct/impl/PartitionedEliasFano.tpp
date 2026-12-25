@@ -54,7 +54,8 @@ inline PartitionedEliasFano::PartitionedEliasFano(
   return;
  f_last = x.back();
  const std::size_t nb = ( f_n + kB - 1 ) / kB , ns = ( nb + kS - 1 ) / kS;
- ADS_PRE( ns <= std::size_t( UINT32_MAX ) );
+ checkLimit( ns , std::uint64_t( UINT32_MAX ) ,
+	     "PartitionedEliasFano: more than 2^32 - 1 superblocks" );
  // the places of the codes, then the codes, with 128 0s after them for
  // the selects that read 4 words from any place in a code (the words of
  // a BitVector go a word past its last bit)

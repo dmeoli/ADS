@@ -54,7 +54,9 @@ inline DotProductHash::DotProductHash( std::uint64_t m , int r ,
 				       std::uint64_t seed )
     : f_m( m )
 {
- ADS_PRE( ( m >= 2 ) && ( m <= ( std::uint64_t( 1 ) << 32 ) ) && ( r >= 1 ) );
+ ADS_PRE( ( m >= 2 ) && ( r >= 1 ) );
+ checkLimit( m , std::uint64_t( 1 ) << 32 ,
+	     "DotProductHash: a range of more than 2^32 values" );
  SplitMix64 g( seed );
  f_a.resize( std::size_t( r ) );
  for( auto & d : f_a )
@@ -65,8 +67,9 @@ inline DotProductHash::DotProductHash( std::uint64_t m ,
 				       std::vector< std::uint64_t > a )
     : f_m( m ) , f_a( std::move( a ) )
 {
- ADS_PRE( ( m >= 2 ) && ( m <= ( std::uint64_t( 1 ) << 32 ) ) &&
-	  ! f_a.empty() &&
+ checkLimit( m , std::uint64_t( 1 ) << 32 ,
+	     "DotProductHash: a range of more than 2^32 values" );
+ ADS_PRE( ( m >= 2 ) && ! f_a.empty() &&
 	  std::all_of( f_a.begin() , f_a.end() ,
 		       [ m ]( std::uint64_t d ) { return( d < m ); } ) );
  }

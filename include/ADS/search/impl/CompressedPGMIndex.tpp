@@ -33,7 +33,8 @@ ADS_CPGM_T
 ADS_CPGM::CompressedPGMIndex( std::vector< K > A )
     : f_A( A.begin() , A.end() )
 {
- ADS_PRE( std::uint64_t( f_A.size() ) < ( std::uint64_t( 1 ) << 32 ) );
+ checkLimit( f_A.size() , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "CompressedPGMIndex: 2^32 keys or more" );
  ADS_AUDIT( std::is_sorted( f_A.begin() , f_A.end() ) );
  const std::size_t n = f_A.size();
  if( n == 0 )

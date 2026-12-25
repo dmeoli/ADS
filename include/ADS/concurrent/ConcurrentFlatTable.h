@@ -23,7 +23,8 @@
  *   (`packed` is then true): a lookup reads one line of cache, compares
  *   the keys in the words and returns a copy of the value. The pairs whose
  *   key is made of zero bytes, whose word could be 0, are kept apart in
- *   one atomic word.
+ *   one atomic word, and with them a floating point key \f$ -0 \f$, which
+ *   is the key \f$ +0 \f$ by `==` (since 0.2.0).
  * - When they do not, but each fits in 8 bytes (e.g., keys and values of
  *   64 bits), and the compare-and-swap of 16 bytes of Boost.Atomic is free
  *   of locks (`cmpxchg16b` on x86-64, the pairs of AArch64; `inlined` is

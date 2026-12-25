@@ -329,7 +329,8 @@ class OrderedMinimalPerfectHash
  /// 6 & \quad \textbf{until}\ g \ne \textbf{nil}
  /// \end{array}}
  /// \f]
- /// \pre the keys are distinct (an audit) and fewer than \f$ 2^{32} \f$,
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more
+ /// \pre the keys are distinct (an audit),
  ///      \f$ r = 2 \f$ with \f$ c > 2 \f$ or \f$ r = 3 \f$ with
  ///      \f$ c > 1.23 \f$ (or \f$ c = 0 \f$)
  /// \post `( *this )( keys[ i ] ) == i` for each \f$ i \f$ (an audit)

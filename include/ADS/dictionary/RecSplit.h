@@ -292,8 +292,8 @@ class RecSplit
  ///     \text{as Elias-Fano}
  /// \end{array}}
  /// \f]
- /// \pre the keys are distinct (an audit) and fewer than \f$ 2^{32} \f$, and
- ///      \f$ 1 \le b \le 2000 \f$
+ /// \pre the keys are distinct (an audit), \f$ 1 \le b \le 2000 \f$
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more
  /// \post the keys are mapped onto \f$ \{ 0 , \ldots , n - 1 \} \f$ (an
  ///       audit)
  explicit RecSplit( const std::vector< T > & keys , std::size_t b = 100 ,

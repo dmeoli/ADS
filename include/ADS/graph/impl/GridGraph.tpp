@@ -75,7 +75,8 @@ void GridGraph< W , C , P >::init( std::optional< W > diagonal )
  ADS_PRE( ( f_rows >= 0 ) && ( f_cols >= 0 ) );
  // the product in 64 bits: rows * cols may not fit an int
  const long long cells = 1LL * f_rows * f_cols;
- ADS_PRE( cells <= INT_MAX );
+ checkLimit( cells , std::uint64_t( INT_MAX ) ,
+	     "GridGraph: more than INT_MAX cells" );
  ADS_PRE( f_cost.empty() || ( f_cost.size() == std::size_t( cells ) ) );
  ADS_PRE( f_straight > W( 0 ) );
  if( diagonal )

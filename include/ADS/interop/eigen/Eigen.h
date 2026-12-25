@@ -142,9 +142,12 @@ template< class S = int , class T , class I , class P >
 [[nodiscard]] RowSparse< T , S >
 toEigen( const BasicCsrMatrix< T , I , P > & A )
 {
- ADS_PRE( ( A.rows() <= std::size_t( std::numeric_limits< S >::max() ) ) &&
-	  ( A.cols() <= std::size_t( std::numeric_limits< S >::max() ) ) &&
-	  ( A.nonzeros() <= std::size_t( std::numeric_limits< S >::max() ) ) );
+ constexpr auto top = std::uint64_t( std::numeric_limits< S >::max() );
+ checkLimit( A.rows() , top , "toEigen: more rows than the largest index" );
+ checkLimit( A.cols() , top ,
+	     "toEigen: more columns than the largest index" );
+ checkLimit( A.nonzeros() , top ,
+	     "toEigen: more nonzeros than the largest index" );
  RowSparse< T , S > E( Eigen::Index( A.rows() ) , Eigen::Index( A.cols() ) );
  E.resizeNonZeros( Eigen::Index( A.nonzeros() ) );
  std::transform( A.rowStart() , A.rowStart() + A.rows() + 1 ,

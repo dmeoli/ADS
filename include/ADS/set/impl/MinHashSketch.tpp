@@ -23,7 +23,9 @@ MinHashSketch< T , H >::MinHashSketch( std::size_t K , std::uint64_t seed ,
 				       H h )
     : f_seed( seed ) , f_h( h )
 {
- ADS_PRE( K >= 1 && std::uint64_t( K ) <= ( std::uint64_t( 1 ) << 32 ) );
+ ADS_PRE( K >= 1 );
+ checkLimit( K , std::uint64_t( 1 ) << 32 ,
+	     "MinHashSketch: more than 2^32 buckets" );
  f_B.assign( K , kEmpty );
  }
 

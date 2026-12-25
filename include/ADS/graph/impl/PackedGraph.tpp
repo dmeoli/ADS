@@ -20,7 +20,8 @@ namespace ADS
 template< class T >
 PackedGraph< T >::PackedGraph( int n , bool directed ) : B( n , directed )
 {
- ADS_PRE( std::int64_t( n ) < ( std::int64_t( 1 ) << 31 ) );
+ checkLimit( n , ( std::uint64_t( 1 ) << 31 ) - 1 ,
+	     "PackedGraph: 2^31 nodes or more" );
  }
 
 template< class T >

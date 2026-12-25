@@ -413,7 +413,8 @@ inline LZBicriteriaParse lzBicriteriaParse( std::string_view s ,
 					    std::uint64_t slack )
 {
  using namespace detail;
- ADS_PRE( std::uint64_t( s.size() ) < ( std::uint64_t( 1 ) << 32 ) - 1 );
+ checkLimit( s.size() , ( std::uint64_t( 1 ) << 32 ) - 2 ,
+	     "LZBicriteria: a text of 2^32 - 1 bytes or more" );
  const std::size_t n = s.size();
  const std::uint64_t header = std::uint64_t( vbyteLength( n ) );
  const bool onTime = goal == LZBicriteriaGoal::time;

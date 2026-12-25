@@ -6,12 +6,14 @@
  *
  * - `Trie`, the tree of Fredkin whose node at depth \f$ d \f$ stands for a
  *   prefix of \f$ d \f$ characters, the children of a node being indexed by
- *   the next character (here by a sorted map); a string is there if the
- *   node of its last character is marked. A search, an insertion and a
- *   removal take \f$ O( m \log \sigma ) \f$ time for a string of \f$ m \f$
- *   characters on an alphabet of \f$ \sigma \f$, independently of the number
- *   of strings, and the strings with a given prefix are those below the
- *   node of the prefix, visited in their order;
+ *   the next character (here by a map sorted as the characters of
+ *   `std::string`, the bytes of 0x80 or more after ASCII whatever the sign of
+ *   `char`, since 0.2.0); a string is there if the node of its last character
+ *   is marked. A search, an insertion and a removal take
+ *   \f$ O( m \log \sigma ) \f$ time for a string of \f$ m \f$ characters on an
+ *   alphabet of \f$ \sigma \f$, independently of the number of strings, and
+ *   the strings with a given prefix are those below the node of the prefix,
+ *   visited in their order;
  * - `RadixTree`, the compact trie (the Patricia of Morrison, on characters
  *   rather than on bits), where every chain of nodes with a single child
  *   and no mark is merged into one edge labeled by a string, so that it
@@ -75,6 +77,16 @@ namespace ADS
 
 namespace detail
 {
+
+/// the order of the characters of `std::string`, that of `unsigned char`
+/// (`std::char_traits< char >::lt()`), whatever the sign of `char`: the
+/// bytes of 0x80 or more after ASCII, on every compiler and processor
+struct CharOrder
+{
+ bool operator()( char a , char b ) const noexcept {
+  return( std::char_traits< char >::lt( a , b ) );
+  }
+ };
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS TrieIterator ----------------------------*/
@@ -231,8 +243,8 @@ class Trie
  private:
  struct Node
  {
-  /// the children, by character
-  std::map< char , std::unique_ptr< Node > > next;
+  /// the children, by character in the order of `std::string`
+  std::map< char , std::unique_ptr< Node > , detail::CharOrder > next;
   std::optional< V > value;  ///< set if a key ends here
   };
 
@@ -360,8 +372,9 @@ class RadixTree
  struct Node
  {
   std::string label;  ///< the label of the edge into it
-  /// the children, by the first character of their labels
-  std::map< char , std::unique_ptr< Node > > next;
+  /// the children, by the first character of their labels, in the order
+  /// of `std::string`
+  std::map< char , std::unique_ptr< Node > , detail::CharOrder > next;
   std::optional< V > value;  ///< set if a key ends here
   };
 

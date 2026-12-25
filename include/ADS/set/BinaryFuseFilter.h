@@ -156,7 +156,7 @@ class BinaryFuseFilter
  ///     F[ h_i ] = 0
  /// \end{array}}
  /// \f]
- /// \pre fewer than \f$ 2^{31} \f$ keys
+ /// \throw std::length_error if there are \f$ 2^{31} \f$ keys or more
  /// \post every key is maybe there (an audit)
  explicit BinaryFuseFilter( const std::vector< T > & keys ,
 			    std::uint64_t seed = 1 , H h = H() );

@@ -627,10 +627,10 @@ void checkDynamicCsrTypes( std::size_t cap , std::uint64_t seed )
   return;
  CHECK_THROWS(
    D.append( std::vector< I >{ I( 1 ) } , std::vector< V >{ V( 1 ) } ) ,
-   contract_violation );
+   std::length_error );
  const I beg[ 2 ] = { I( 0 ) , I( 1 ) };
  CHECK_THROWS( D.append( 1 , beg , x.data() , y.data() ) ,
-	       contract_violation );
+	       std::length_error );
  D.remove( 0 , 1 );
  CHECK( D.empty() && D.nonzeros() == 0 );
  }
