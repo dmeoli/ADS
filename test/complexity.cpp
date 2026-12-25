@@ -35,6 +35,7 @@
 
 #include "ADS/compression/HuffmanFMIndex.h"
 #include "ADS/compression/LZBicriteria.h"
+#include "ADS/compression/PPM.h"
 #include "ADS/compression/RIndex.h"
 #include "ADS/dictionary/ChainedHashTable.h"
 #include "ADS/dictionary/CuckooHashing.h"
@@ -46,6 +47,7 @@
 #include "ADS/external/BlockBTree.h"
 #include "ADS/mfset/MFSet.h"
 #include "ADS/optimization/SequenceProblems.h"
+#include "ADS/parallel/ParallelPrimitives.h"
 #include "ADS/parallel/ParallelSort.h"
 #include "ADS/parallel/ThreadPool.h"
 #include "ADS/priority/LoserTree.h"
@@ -65,6 +67,7 @@
 #include "ADS/sort/InsertionSort.h"
 #include "ADS/sort/PdqSort.h"
 #include "ADS/sort/SampleSort.h"
+#include "ADS/string/EditDistance.h"
 #include "ADS/string/Palindromes.h"
 #include "ADS/succinct/EliasFano.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
@@ -95,14 +98,14 @@
 /*------------------------- THE BYTES ALLOCATED ----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-// the bytes held by the allocations of the program and their peak, by the
-// global operator new and delete, aligned or not, each block preceded by
-// its size and the place where it starts (the memory mapped by a structure
-// is not counted)
+// the bytes held by the allocations of the program, their peak and their
+// total, by the global operator new and delete, aligned or not, each block
+// preceded by its size and the place where it starts (the memory mapped by a
+// structure is not counted)
 namespace
 {
 
-std::atomic< std::size_t > gHeld{ 0 } , gPeak{ 0 };
+std::atomic< std::size_t > gHeld{ 0 } , gPeak{ 0 } , gTotal{ 0 };
 
 void * counted( std::size_t n , std::size_t a = 16 )
 {
@@ -114,6 +117,7 @@ void * counted( std::size_t n , std::size_t a = 16 )
  char * p = b + ( ( u + a - 1 ) / a * a - u ) + 16;
  reinterpret_cast< std::size_t * >( p )[ -1 ] = n;
  reinterpret_cast< char ** >( p )[ -2 ] = b;
+ gTotal += n;
  const std::size_t h = gHeld += n;
  std::size_t q = gPeak.load();
  while( ( h > q ) && ! gPeak.compare_exchange_weak( q , h ) ) {
@@ -215,6 +219,15 @@ struct Less
  bool operator()( const T & a , const T & b ) const {
   gCmp.fetch_add( 1 , std::memory_order_relaxed );
   return( a < b );
+  }
+ };
+
+/// the hash of a `Key`, its value, as `std::hash` of an integer gives it:
+/// no mixing
+struct KeyHash
+{
+ std::size_t operator()( const Key & k ) const {
+  return( std::size_t( k.v ) );
   }
  };
 
@@ -775,7 +788,10 @@ ADS_TEST( "ch13" )
  }
 
 // chapter 15 (and the glossary): the algorithm of Manacher in O( n )
-// comparisons of characters
+// comparisons of characters; levenshtein() in O( ceil( m / 64 ) ) words
+// when n is much larger than m > 128, its diagonal transitions skipped
+// since n - m bounds the distance from below (they took about n / 12
+// words, and some ( n / 48 )^2 steps)
 namespace
 {
 
@@ -803,15 +819,32 @@ ADS_TEST( "ch15" )
     return( comparisons( [ & ] { ( void )longestPalindrome( S ); } ) );
     } ,
    []( std::size_t n ) { return( double( n ) ); } , 0.05 );
+ grows(
+   "levenshtein peak bytes, m = 129" , { 1 << 14 , 1 << 18 } ,
+   []( std::size_t n ) {
+    std::mt19937 g( 5 );
+    std::string a( 129 , 'a' ) , b( n , 'a' );
+    for( auto & c : a )
+     c = char( 'a' + g() % 4 );
+    for( auto & c : b )
+     c = char( 'e' + g() % 4 );  // no common symbol: the distance is n
+    const std::size_t before = gHeld.load();
+    gPeak.store( before );
+    CHECK( levenshtein( a , b ) == n );
+    return( gPeak.load() - before );
+    } ,
+   []( std::size_t ) { return( 1.0 ); } , 0.25 );
  }
 
 // chapter 21: the Huffman-shaped wavelet tree of the FM-index in
 // n ( H_0 + 1 ) ( 1 + o( 1 ) ) bits (the samples of the index, n / mu
 // places, are out of the bound); the r-index in O( r ) words on texts of
 // as many runs at 16 times the length, words of log2 n bits; the
-// bicriteria parse in about four arrays of n words (the peak of the bytes
-// it allocates, the parse returned included), linear in n but about 8
-// words per character, twice the constant of the manual
+// bicriteria parse in about 8 words per character at its peak (the bytes
+// it allocates, the parse returned included); the coding of PPM in time
+// independent of the alphabet but for the symbols never seen, by the bytes
+// it allocates per symbol on a text of 4 symbols (a table of the sigma
+// symbols, cleared at every symbol, took sigma / 8 bytes)
 ADS_TEST( "ch21" )
 {
  auto text = []( std::size_t n , unsigned s ) {
@@ -868,6 +901,20 @@ ADS_TEST( "ch21" )
     return( gPeak.load() - before );
     } ,
    []( std::size_t n ) { return( 8.0 * double( n ) ); } , 0.25 );
+ grows(
+   "PPM bytes allocated per symbol, by sigma" , { 1 << 8 , 1 << 16 } ,
+   [ & ]( std::size_t sigma ) {
+    const std::string T = text( 1 << 20 , 4 );
+    PPMModel M( 2 , std::uint32_t( sigma ) );
+    RangeEncoder E;
+    const std::size_t before = gTotal.load();
+    for( const char c : T ) {
+     M.encode( std::uint32_t( static_cast< unsigned char >( c ) ) , E );
+     M.update( std::uint32_t( static_cast< unsigned char >( c ) ) );
+     }
+    return( double( gTotal.load() - before ) / double( T.size() ) );
+    } ,
+   []( std::size_t ) { return( 1.0 ); } , 0.25 );
  }
 
 // chapters 22 and 23: the directory of the rank of RankSelect, a constant
@@ -914,13 +961,30 @@ ADS_TEST( "ch22" )
    0.5 );
  }
 
-// chapter 25: the parallel sort in O( n log n ) comparisons, and in
+// chapter 25: the semisort in O( n ) comparisons of keys expected with a
+// hash that does not mix, as std::hash of an integer (the identity, whose
+// top bits put all the keys in one run, which a scan per key regrouped
+// before the hash was mixed: Theta( n^2 )); the parallel sort in
+// O( n log n ) comparisons, and in
 // O( n log k ) on k distinct keys, from 2^20 items, where its splitters are
 // 256 (below, their number grows with n, and so do the comparisons per
 // item, 5 at 2^16 and 9 at 2^20 for 4 distinct keys)
 ADS_TEST( "ch25" )
 {
  ThreadPool pool( 4 );
+ grows(
+   "semisort comparisons, a hash that does not mix" , { 1 << 11 , 1 << 14 } ,
+   [ & ]( std::size_t n ) {
+    std::vector< Key > A( n );
+    for( std::size_t i = 0 ; i < n ; ++i )
+     A[ i ].v = i % ( n / 2 );  // two items per key
+    std::mt19937 g( 9 );
+    std::shuffle( A.begin() , A.end() , g );
+    return( comparisons( [ & ] {
+     semisort( pool , A , []( const Key & k ) { return( k ); } , KeyHash() );
+     } ) );
+    } ,
+   []( std::size_t n ) { return( double( n ) ); } , 0.25 );
  grows(
    "parallel sort comparisons" , { 1 << 16 , 1 << 20 } ,
    [ & ]( std::size_t n ) {

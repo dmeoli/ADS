@@ -1302,10 +1302,15 @@ Finally, the tokens and the fields are the packs of the places where a token
 semisort by a sort of their hashes. `semisort()` sorts the pairs $( h( k ) , i
 )$ of the hash of the key of each item and of its place by `integerSort()`, on
 the top $t = \min\{ 64 , \lceil \log_2 ( n + 1 ) \rceil + 8 \}$ bits of the
-hashes. A pack then finds the places where a key differs from the one before it
-in the same run of equal top bits, each run that holds such a place is
-regrouped on one thread, and the items are moved once, into the order of the
-pairs ([Algorithm 25.14](25-parallel.md#alg-25-14)). In [Gu, Shun, Sun and
+hashes. The hash is mixed by `hashWord()` unless it declares `is_avalanching`,
+as in the hash tables of chapter 8 (since 0.2.0): `std::hash` of an integer is
+the identity in libstdc++ and libc++, and its top bits would put all the keys
+below $2^{64 - t}$ into one run. A pack then finds the places where a key
+differs from the one before it in the same run of equal top bits, each run that
+holds such a place is regrouped on one thread, by a sort on the whole hashes
+and on the places and then by the keys among the items of equal hashes, and
+the items are moved once, into the order of the pairs ([Algorithm
+25.14](25-parallel.md#alg-25-14)). In [Gu, Shun, Sun and
 Blelloch 2015](Z-bibliography.md#ref-gu2015) the *heavy* keys, i.e., those of
 many items, are found by sampling and each gets a bucket of its own, whose
 items are never compared. Here a heavy key makes one run of equal hashes, which
@@ -1339,10 +1344,16 @@ that holds $g \ge 2$ distinct keys holds at least $g - 1$ such pairs.
 $\square$
 
 It is fair to remark that the bound of [Lemma 25.10](25-parallel.md#lem-25-10)
-is on the pairs of distinct keys. A run that holds a heavy key and one more key
-is regrouped whole, at the cost of a scan of the run per key in it; this
-happens with the small probability above (or always, with a hash chosen against
-the keys).
+is on the pairs of distinct keys. A run of $r$ items is regrouped in $O( r \log
+r )$ time by the sort on the whole hashes, plus a scan per key among the items
+of equal hashes, which distinct keys share with probability about $2^{-64}$
+per pair; hence a run that holds a heavy key and one more key costs $O( r \log
+r )$, with the small probability above, and the semisort takes $O( n )$
+expected work with `std::hash` too. A hash of few distinct values (chosen
+against the keys, or constant) still makes the scans quadratic: equal hashes
+leave only the equality of the keys to separate them. Before 0.2.0 the hash was
+not mixed and a run was regrouped by a scan per key in it, $\Theta( n^2 )$ on
+$n$ distinct integers with `std::hash`.
 
 **The random permutation.** `randomShuffle()` sends each item $i$ to the
 bucket $\lfloor m \rho( i , s ) / 2^{64} \rfloor$ of $m = \max\{ 1 , \lfloor n
@@ -1531,15 +1542,18 @@ al. 1991](Z-bibliography.md#ref-varman1991) up to a factor $\log k$, which
 the simpler choice of the pivot costs.
 
 **The parallel sorts.** `sort( ex , A , less )` and
-`stableSort( ex , A , less )` of `ParallelSort.h` give the result of the
-sequential sorts of the library, which they call on the parts they cut $A$
-into. With fewer than `kParallelSortThreads` $= 3$ threads, or fewer than
-`kParallelSort` $= 2^{15}$ items, they are those sequential sorts; on 2
-threads, in fact, the passes of the distribution cost more than the second
-thread saves. Their procedure is the samplesort of [Sanders and Winkel
-2004](Z-bibliography.md#ref-sanders2004) as engineered in IPS4o ([Axtmann et
-al. 2022](Z-bibliography.md#ref-axtmann2022)), preceded by two surveys of the
-input ([Algorithm 25.17](25-parallel.md#alg-25-17)).
+`stableSort( ex , A , less )` of `ParallelSort.h` sort as the sequential sorts
+of the library, which they call on the parts they cut $A$ into; the stable one
+gives the same result, while the other may arrange the equivalent items
+otherwise, in an order that depends on the number of threads (and is the same
+for a given number, the samples having fixed seeds). With fewer than
+`kParallelSortThreads` $= 3$ threads, or fewer than `kParallelSort` $= 2^{15}$
+items, they are those sequential sorts; on 2 threads, in fact, the passes of
+the distribution cost more than the second thread saves. Their procedure is the
+samplesort of [Sanders and Winkel 2004](Z-bibliography.md#ref-sanders2004) as
+engineered in IPS4o ([Axtmann et al. 2022](Z-bibliography.md#ref-axtmann2022)),
+preceded by two surveys of the input ([Algorithm
+25.17](25-parallel.md#alg-25-17)).
 
 The four sorts of `ParallelSort.h` are declared as
 
@@ -1665,17 +1679,21 @@ quicksort in the vector registers sorts it, unless a scan finds it already in
 order or made of few runs; a bucket of equal items is moved back as it is. A
 bucket larger than $n / p$, which one thread would take too long on, is sorted
 first by the same parallel sort on all the threads, down to a depth of 3
-recursions. With $n$ items and $p$ threads the sort moves each item about 4
-times and makes $O( n \log k )$ comparisons to classify. We bound the time by
-$O( n / p + k p )$ for the classification (the counts are $k B$ words) and $O(
-( n / p ) \log( n / k ) )$ for the buckets, when they are balanced and no
+recursions; a bucket of equal items larger than $n / p$ is moved back on all
+the threads, and the larger buckets after it are still sorted on all of them
+(since 0.2.0; before, the first such bucket sent all the smaller ones to the
+schedule LPT, which sorted on one thread those larger than $n / p$). With $n$
+items and $p$ threads the sort moves each item about 4 times and makes
+$O( n \log k )$ comparisons to classify. We bound the time by
+$O( n / p + k p )$ for the classification (the counts are $k B$ words) and
+$O( ( n / p ) \log( n / k ) )$ for the buckets, when they are balanced and no
 bucket exceeds $n / p$. This needs $p$ somewhat below $k$: with $k \le 256$,
 buckets within a small factor of $n / k$ exceed $n / p$ from some 64 to 128
 threads on, and all of them beyond 256. The buckets larger than $n / p$ are
 sorted one after the other, each moved into a vector that the calling thread
 initializes ($O( n )$ sequential time over all of them) and sorted by the
-parallel sort on all the threads, down to the depth 3, below which a bucket
-is sorted by the sequential sort on the calling thread alone.
+parallel sort on all the threads, down to the depth 3, below which a bucket is
+sorted by the sequential sort on the calling thread alone.
 
 The learned sorts `learnedSort( ex , A )` and `learnedStableSort( ex , A )`
 change the classifier only ([Algorithm 25.19](25-parallel.md#alg-25-19)). On
@@ -2092,8 +2110,13 @@ out of it, the tour of each tree is a list, which a sparse ruling set ranks
 ([Helman and JaJa 2001](Z-bibliography.md#ref-helman2001)). As rulers we take
 the first arc of each list and about one arc in 64, picked by a hash. Each
 ruler walks the list up to the next one and ranks the arcs that it meets. The
-walks of each list are then added up in their order ([Algorithm
-25.24](25-parallel.md#alg-25-24)).
+walks of each list are then added up in their order, by pointer jumping on the
+rulers ([Wyllie 1979](Z-bibliography.md#ref-wyllie1979)): each round adds to a
+ruler the count of the one its pointer reaches and doubles the jump, on the
+rulers not yet at the head of their list, in $O( \log n )$ rounds ([Algorithm
+25.24](25-parallel.md#alg-25-24); since 0.2.0, before which the rulers of a
+tree were added up on one thread, some $2 n / 64$ steps in a tree of $n$
+nodes).
 
 <span id="lem-25-18"></span>**Lemma 25.18.** *In the list of a tree of $s$
 nodes rooted at $r$, the $2 ( s - 1 )$ arcs of the tree come once each,
@@ -2181,26 +2204,29 @@ Afforest, rooted by the tour of Euler, and the 2-edge-connected components.
 --8<-- "generated/ParallelBiconnectivity-twoEdgeConnectedComponents.pseudo.md"
 
 The work is $O( n + m )$ expected, with the sparse table of the $n / 64$ blocks
-built on one thread in $O( ( n / 64 ) \log n )$. The arrays that do not leave
-the function (those of the forest, of the tour and of the tags, about twenty of
-$n$ or $2 n$ words) are allocated with no initialization and filled by parallel
-loops, and so are the parents of the union-finds. Hence the threads, not the
-caller only, write their pages first (and the kernel clears them as they fault
-in). An array cleared by the caller, at about one page fault for each 4 KB,
-would add $\Theta( n )$ time on one thread to each run, whatever the threads.
-The depth is that of the hooks of Afforest and of the walks of the ruling set
-(whose longest walk has $O( \log n )$ arcs with high probability), but for the
-loops over the arcs of a node of large degree, which run on one thread. Each
-arc of $G$ is read up to four times (by the two runs of Afforest, by the tags
-and by the test of the heads), and each arc of $F$ about six times, against the
-two reads of the visit in depth. On one thread we therefore expect FAST-BCC to
-be slower than the sequential visit by a small factor. On a few threads it
-should be faster, the more so on the graphs of large diameter, where the visits
-in breadth of the other parallel algorithms take many rounds. Neither ParlayLib
-nor the GAP benchmark suite has a biconnectivity; the competitors of the
-benchmark are therefore the code of FAST-BCC of its authors, on the same graphs
-and threads when its sources are given ([§B.1](B-benchmarks.md#sec-B-1)), and
-the algorithm of Tarjan and Vishkin of GBBS ([Dhulipala, Blelloch and Shun
+built on one thread in $O( ( n / 64 ) \log n )$ and the pointer jumping on the
+rulers in $O( ( n / 32 ) \log n )$, at most $n$ for $n < 2^{31}$. The arrays
+that do not leave the function (those of the forest, of the tour and of the
+tags, about twenty of $n$ or $2 n$ words) are allocated with no initialization
+and filled by parallel loops, and so are the parents of the union-finds. Hence
+the threads, not the caller only, write their pages first (and the kernel
+clears them as they fault in). An array cleared by the caller, at about one
+page fault for each 4 KB, would add $\Theta( n )$ time on one thread to each
+run, whatever the threads. The depth is that of the hooks of Afforest, of the
+walks of the ruling set (whose longest walk has $O( \log n )$ arcs with high
+probability) and of the $O( \log n )$ rounds on the rulers, each a parallel
+loop, but for the loops over the arcs of a node of large degree, which run on
+one thread. Each arc of $G$ is read up to four times (by the two runs of
+Afforest, by the tags and by the test of the heads), and each arc of $F$ about
+six times, against the two reads of the visit in depth. On one thread we
+therefore expect FAST-BCC to be slower than the sequential visit by a small
+factor. On a few threads it should be faster, the more so on the graphs of
+large diameter, where the visits in breadth of the other parallel algorithms
+take many rounds. Neither ParlayLib nor the GAP benchmark suite has a
+biconnectivity; the competitors of the benchmark are therefore the code of
+FAST-BCC of its authors, on the same graphs and threads when its sources are
+given ([§B.1](B-benchmarks.md#sec-B-1)), and the algorithm of Tarjan and
+Vishkin of GBBS ([Dhulipala, Blelloch and Shun
 2021](Z-bibliography.md#ref-dhulipala2021)), run as a separate program on the
 graphs that the benchmark writes. The two functions are declared as
 
@@ -3834,10 +3860,11 @@ Each exercise names the test of the library that solves it (run it with
 8. Find the split of $k$ sorted ranges at the rank $r$ of their stable
    merge in $O( k ( \log N + \log k ) \log N )$ comparisons, and merge the
    ranges in parallel. Test: `engineered_parallel.parallel-merge`.
-9. Sort a vector in parallel by a stable distribution into buckets, with
-   the same result as the sequential sorts, on inputs already sorted, in
-   few runs, with few distinct keys and with many; then distribute the
-   numbers by a model of their distribution function. Tests:
+9. Sort a vector in parallel by a stable distribution into buckets (the
+   stable sort with the same result as the sequential one, the other with
+   an order of the equivalent items that depends on the threads), on inputs
+   already sorted, in few runs, with few distinct keys and with many; then
+   distribute the numbers by a model of their distribution function. Tests:
    `engineered_parallel.parallel-sort`,
    `engineered_parallel.learned-parallel-sort`.
 10. Multiply a sparse matrix by a vector and two dense matrices in parallel,

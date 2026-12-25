@@ -199,6 +199,8 @@ inline BVGraph::List BVGraph::decode( std::size_t x ) const
      s.push_back( T[ p ] );
    }
   }
+ // three increasing pieces: the items copied, the intervals, the residuals
+ const std::size_t copied = s.size();
  const std::size_t ni = std::size_t( decodeGamma( rd ) - 1 );
  std::size_t right = 0;
  for( std::size_t i = 0 ; i < ni ; ++i ) {  // the intervals
@@ -211,14 +213,35 @@ inline BVGraph::List BVGraph::decode( std::size_t x ) const
    s.push_back( left + k );
   right = left + len - 1;
   }
+ const std::size_t spans = s.size();
  for( std::size_t i = 0 , k = d - s.size() , v = 0 ; i < k ; ++i ) {
   const std::uint64_t g = decodeDelta( rd ) - 1;  // the residuals
   v = i ? v + std::size_t( g ) + 1
 	: std::size_t( std::int64_t( x ) + naturalToSigned( g ) );
   s.push_back( v );
   }
- std::sort( s.begin() , s.end() );
- return( s );
+ // the three merged in one pass, O( d ), unless one holds them all
+ if( ( copied == d ) || ( spans - copied == d ) || ( d - spans == d ) )
+  return( s );
+ List out( d );
+ constexpr std::size_t none = std::numeric_limits< std::size_t >::max();
+ for( std::size_t o = 0 , a = 0 , b = copied , c = spans ; o < d ; ++o ) {
+  const std::size_t u = a < copied ? s[ a ] : none ,
+		    v = b < spans ? s[ b ] : none , w = c < d ? s[ c ] : none;
+  if( ( u < v ) && ( u < w ) ) {
+   out[ o ] = u;
+   ++a;
+   }
+  else if( v < w ) {
+   out[ o ] = v;
+   ++b;
+   }
+  else {
+   out[ o ] = w;
+   ++c;
+   }
+  }
+ return( out );
  }
 
 inline BVGraph::List BVGraph::successors( std::size_t x ) const

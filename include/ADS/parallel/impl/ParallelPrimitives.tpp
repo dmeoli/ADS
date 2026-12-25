@@ -551,8 +551,16 @@ void semisort( E & ex , std::vector< T > & A , K && key , H hash )
   };
  const int t = std::min( 64 , int( std::bit_width( n ) ) + 8 );
  auto top = [ t ]( const Pair & q ) { return( q.h >> ( 64 - t ) ); };
+ // the hash mixed unless it declares that it avalanches, as in the hash
+ // tables: std::hash of an integer, the identity, would put all the keys
+ // below 2^( 64 - t ) in one run
  auto P = tabulate( ex , n , [ & ]( std::size_t i ) {
-  return( Pair{ detail::hash64( hash , key( A[ i ] ) ) , i } );
+  using KT = std::decay_t< decltype( key( A[ i ] ) ) >;
+  const std::uint64_t h = detail::hash64( hash , key( A[ i ] ) );
+  if constexpr( detail::kAvalanching64< H , KT > )
+   return( Pair{ h , i } );
+  else
+   return( Pair{ hashWord( h ) , i } );
   } );
  integerSort( ex , P , top , t );
  // the places where a key differs from the one before in its run of equal
@@ -562,35 +570,56 @@ void semisort( E & ex , std::vector< T > & A , K && key , H hash )
 	   ! ( key( A[ P[ j ].i ] ) == key( A[ P[ j - 1 ].i ] ) ) );
   } );
  if( ! D.empty() ) {
-  // the runs [ s , e ), found here, so that the thread of a run reads no
-  // place of the next one, which another thread may be rewriting
+  // the runs [ s , e ) that hold a place of D, each scanned once and found
+  // here, so that the thread of a run reads no place of the next one, which
+  // another thread may be rewriting
   std::vector< std::pair< std::size_t , std::size_t > > S;
   for( std::size_t d : D ) {
-   std::size_t s = d;
+   if( ! S.empty() && ( d < S.back().second ) )
+    continue;  // in the run before
+   std::size_t s = d , e = d + 1;
    while( ( s > 0 ) && ( top( P[ s - 1 ] ) == top( P[ d ] ) ) )
     --s;
-   if( S.empty() || ( S.back().first != s ) ) {
-    std::size_t e = d;
-    while( ( e < n ) && ( top( P[ e ] ) == top( P[ s ] ) ) )
-     ++e;
-    S.emplace_back( s , e );
-    }
+   while( ( e < n ) && ( top( P[ e ] ) == top( P[ d ] ) ) )
+    ++e;
+   S.emplace_back( s , e );
    }
+  // each run by its whole hashes, O( r log r ) for r items, then the
+  // items of equal hashes and distinct keys (rare) regrouped by the keys;
+  // the places break the ties, so that the order does not depend on the
+  // executor
   parallelFor(
     ex , 0 , S.size() ,
     [ & ]( std::size_t r ) {
      const auto [ s , e ] = S[ r ];
+     const auto b = P.begin() + std::ptrdiff_t( s ) ,
+		f = P.begin() + std::ptrdiff_t( e );
+     std::sort( b , f , []( const Pair & x , const Pair & y ) {
+      return( ( x.h < y.h ) || ( ( x.h == y.h ) && ( x.i < y.i ) ) );
+      } );
      std::vector< Pair > G;
-     std::vector< char > done( e - s , 0 );
-     for( std::size_t a = s ; a < e ; ++a )
-      if( ! done[ a - s ] )
-       for( std::size_t c = a ; c < e ; ++c )
-	if( ! done[ c - s ] &&
-	    ( key( A[ P[ c ].i ] ) == key( A[ P[ a ].i ] ) ) ) {
-	 done[ c - s ] = 1;
-	 G.push_back( P[ c ] );
-	 }
-     std::copy( G.begin() , G.end() , P.begin() + std::ptrdiff_t( s ) );
+     std::vector< char > done;
+     for( auto u = b ; u != f ; ) {
+      auto v = u + 1;
+      bool one = true;  // the run of equal hashes holds one key
+      for( ; ( v != f ) && ( v->h == u->h ) ; ++v )
+       one = one && ( key( A[ v->i ] ) == key( A[ u->i ] ) );
+      if( ! one ) {
+       const std::size_t g = std::size_t( v - u );
+       G.clear();
+       done.assign( g , 0 );
+       for( std::size_t a = 0 ; a < g ; ++a )
+	if( ! done[ a ] )
+	 for( std::size_t c = a ; c < g ; ++c )
+	  if( ! done[ c ] &&
+	      ( key( A[ u[ c ].i ] ) == key( A[ u[ a ].i ] ) ) ) {
+	   done[ c ] = 1;
+	   G.push_back( u[ c ] );
+	   }
+       std::copy( G.begin() , G.end() , u );
+       }
+      u = v;
+      }
      } ,
     1 );
   }
@@ -692,7 +721,8 @@ void randomShuffle( E & ex , std::vector< T > & A , std::uint64_t seed )
 		 A.data() + start[ c ] );
       detail::SplitMix g(
 	hashWord( std::uint64_t( c ) , seed ^ 0x5851f42d4c957f2dULL ) );
-      for( std::size_t i = start[ c + 1 ] - 1 ; i > start[ c ] ; --i ) {
+      for( std::size_t i = start[ c + 1 ] ; i > start[ c ] + 1 ; ) {
+       --i;  // no wrap on an empty bucket at 0
        const std::size_t j =
 	 start[ c ] + detail::scaleTo( g() , i - start[ c ] + 1 );
        std::swap( A[ i ] , A[ j ] );
@@ -710,7 +740,8 @@ void randomShuffle( E & ex , std::vector< T > & A , std::uint64_t seed )
    [ & ]( std::size_t c ) {
     detail::SplitMix g(
       hashWord( std::uint64_t( c ) , seed ^ 0x5851f42d4c957f2dULL ) );
-    for( std::size_t i = start[ c + 1 ] - 1 ; i > start[ c ] ; --i ) {
+    for( std::size_t i = start[ c + 1 ] ; i > start[ c ] + 1 ; ) {
+     --i;  // no wrap on an empty bucket at 0
      const std::size_t j =
        start[ c ] + detail::scaleTo( g() , i - start[ c ] + 1 );
      std::swap( A[ i ] , A[ j ] );

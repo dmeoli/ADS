@@ -67,7 +67,10 @@
  * `access()` needs \f$ i < n \f$; the audit of the construction is that
  * `access()` gives back each item, and the postcondition of `nextGEQ()` is
  * that the items before the place are \f$ < x \f$ and the one at it is not.
- * The functions are defined in `LAVector.tpp`.
+ * The items are recomputed from the slopes in `double`, as the construction
+ * computed them, so that a sequence written to a file is read back right
+ * under the same evaluation of the floating point (`FLT_EVAL_METHOD` 0, no
+ * `-ffast-math`). The functions are defined in `LAVector.tpp`.
  *
  * \see A. Boffa, P. Ferragina, G. Vinciguerra, A "learned" approach to
  *      quicken and compress rank/select dictionaries, Proceedings of the

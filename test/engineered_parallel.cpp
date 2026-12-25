@@ -526,7 +526,9 @@ ADS_TEST( "parallel-scan-doubles" )
 // with ties (which the stable sort may not reverse), organ pipe, skewed
 // (a power law: one bucket of the radix holds most items), the extremes
 // of the type, a few runs with ties (merged, stably), runs up and down,
-// few keys with a rare one that the sample misses
+// few keys with a rare one that the sample misses, and a heavy key, a
+// bucket of equality larger than the others, with a large bucket at the
+// end of the range after it
 ADS_TEST( "parallel-sort" )
 {
  std::mt19937_64 g( 11 );
@@ -577,6 +579,13 @@ ADS_TEST( "parallel-sort" )
     case( 11 ):  // few keys, and a rare one
      k[ i ] = ( i % 50000 == 49999 ) ? 1000 : g() % 16;
      break;     // far off
+    case( 13 ):  // a heavy key, a large bucket at the end of the range of
+		 // the sample, and a rare key below it
+     k[ i ] = i % 50000 == 777 ? 0
+	      : i % 10 < 5     ? 100
+	      : i % 10 < 8     ? 50
+			       : 50 + g() % 200;
+     break;
     default: {  // 6 runs, up and down in turn
      const std::size_t r = i / ( n / 6 + 1 ) , o = i % ( n / 6 + 1 );
      k[ i ] = std::uint64_t( ( r % 2 ? n - o : o ) + r * 3 ) << 40;
@@ -586,7 +595,7 @@ ADS_TEST( "parallel-sort" )
   };
  onEach( [ & ]( auto & ex ) {
   for( std::size_t n : sizes )
-   for( int pattern = 0 ; pattern < 13 ; ++pattern ) {
+   for( int pattern = 0 ; pattern < 14 ; ++pattern ) {
     const auto k = keys( pattern , n );
     // 64-bit integers, signed and not
     {

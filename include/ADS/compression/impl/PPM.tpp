@@ -34,7 +34,11 @@ PPMModel::counts( const std::vector< std::uint32_t > & ctx ) const
 template< class Choose >
 std::uint32_t PPMModel::walk( Choose choose ) const
 {
- std::vector< bool > excluded( f_sigma , false );
+ // the symbols excluded, in increasing order: those of the longer
+ // contexts, all of which the shorter ones have seen, so that a context
+ // and its exclusions are walked together, in O( sigma_K ), with no table
+ // of the sigma symbols to clear
+ std::vector< std::uint32_t > excluded , merged;
  std::vector< std::uint32_t > sym;
  std::vector< std::uint64_t > cum;
  for( std::size_t o = f_hist.size() + 1 ; o-- > 0 ; ) {
@@ -45,24 +49,34 @@ std::uint32_t PPMModel::walk( Choose choose ) const
    continue;  // a context never seen
   sym.clear();
   cum.assign( 1 , 0 );
-  for( const auto & [ s , k ] : it->second )
-   if( ! excluded[ s ] ) {
+  auto x = excluded.begin();
+  for( const auto & [ s , k ] : it->second ) {
+   while( ( x != excluded.end() ) && ( *x < s ) )
+    ++x;
+   if( ( x == excluded.end() ) || ( *x != s ) ) {
     sym.push_back( s );
     cum.push_back( cum.back() + k );
     }
+   }
   if( sym.empty() )
    continue;  // all excluded: no code
   const std::uint64_t total = cum.back() + it->second.size();
   const std::size_t j = choose( sym , cum , total );
   if( j < sym.size() )
    return( sym[ j ] );
-  for( std::uint32_t s : sym )
-   excluded[ s ] = true;  // an escape
+  merged.resize( excluded.size() + sym.size() );  // an escape
+  std::merge( excluded.begin() , excluded.end() , sym.begin() , sym.end() ,
+	      merged.begin() );
+  excluded.swap( merged );
   }
- sym.clear();  // the context of order -1
+ // the context of order -1, reached only by a symbol never seen (at most
+ // sigma times in a text), in O( sigma )
+ sym.clear();
  cum.assign( 1 , 0 );
- for( std::uint32_t s = 0 ; s < f_sigma ; ++s )
-  if( ! excluded[ s ] ) {
+ for( std::uint32_t s = 0 , x = 0 ; s < f_sigma ; ++s )
+  if( ( x < excluded.size() ) && ( excluded[ x ] == s ) )
+   ++x;
+  else {
    sym.push_back( s );
    cum.push_back( cum.back() + 1 );
    }

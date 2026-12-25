@@ -2435,6 +2435,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (its list `PAYING`), which the order of the changes and the rollback of
   the graph need. Section 1.13 of the manual states the rule, the test
   `engineered_modification.mod-reentrant` checks it
+- `semisort()`, and `groupByKey()`, `histogramByKey()` and
+  `removeDuplicates()` that run on it, mix by `hashWord()` a hash that does
+  not declare `is_avalanching`, as the hash tables do, and regroup a run of
+  equal top bits by a sort on the whole hashes and on the places, then by
+  the keys only among equal hashes: $O( n )$ expected with `std::hash` of
+  an integer (the identity), which put all the keys in one run regrouped by
+  a scan per key, $\Theta( n^2 )$ before; the order of the groups changes
+  for such a hash. Section 25.6 of the manual says so, the test
+  `complexity.ch25` counts the comparisons of the keys at two sizes
 ### Deprecated
 
 - the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of
@@ -3365,6 +3374,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   list of the observers under it, which skipped the observer after it or
   told it twice. Before, the observer after one that changed the structure
   heard the change before the event that caused it
+- the bounds of the text and succinct structures that the code did not
+  meet: `levenshtein()` skips the diagonal transitions when $n - m$, a
+  lower bound of the distance, exceeds their limit $n / 48 + 128$, so that
+  a string of 129 bytes against one of $10^7$ takes the
+  $O( n \lceil m / 64 \rceil )$ blocks of Table 15.4 instead of some
+  $2 \cdot 10^{10}$ diagonal steps and $n / 12$ words;
+  `BVGraph::successors()` merges the three increasing parts of a list
+  instead of sorting them, $O( R d )$ as stated; the coding of `PPMModel`
+  keeps the symbols excluded in a sorted list instead of clearing a table
+  of the $\sigma$ symbols at every symbol; section 15.5.2 of the manual
+  counts the work arrays of a level of SA-IS; and `LAVector.h` and section
+  22.6 state the evaluation of the floating point under which a file is
+  read back. The tests `complexity.ch15` and `complexity.ch21` count the
+  peak bytes of the first and the bytes allocated per symbol of the coding
+  of PPM, `engineered_succinct.la-vector` checks the widths 62 and 63 on
+  random items of the whole range of 64 bits
+- the claims of the parallel kernels: `sort()` and `stableSort()` of
+  `ParallelSort.h` move a bucket of equality larger than $n / p$ back on
+  all the threads and go on sorting the larger buckets after it on all of
+  them, where the first such bucket sent the rest to the schedule LPT, one
+  thread per bucket; the header and section 25.7 no longer promise the
+  sequential result for the unstable sort, whose order of equivalent items
+  depends on the threads; `randomShuffle()` no longer reads before its
+  buffer when its first bucket is empty; and `biconnectedComponents( ex , g
+  )` adds up the walks of its ruling set by pointer jumping on the rulers,
+  in $O( \log n )$ rounds, where a tree was added up on one thread in some
+  $2 n / 64$ steps. The test `engineered_parallel.parallel-sort` has the
+  heavy key
 ## [0.1.0] - 2026-11-18
 
 ### Added

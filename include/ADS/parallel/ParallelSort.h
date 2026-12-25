@@ -4,9 +4,12 @@
 /** @file
  * The parallel sorts, beyond the book: `sort( ex , A , less )` and
  * `stableSort( ex , A , less )` sort the vector \f$ A \f$ on the threads of
- * the executor `ex` [see `Executor.h`], with the same result as
- * `sort( A , less )` and `stableSort( A , less )` [see `Sort.h`], which they
- * call on the parts they cut \f$ A \f$ into; with fewer than
+ * the executor `ex` [see `Executor.h`]: `stableSort()` with the same
+ * result as `stableSort( A , less )` [see `Sort.h`], `sort()` sorted as
+ * `sort( A , less )` sorts, the order of equivalent items depending on the
+ * threads (and the same for a given number of them, the samples having
+ * fixed seeds); they call the sequential sorts on the parts they cut
+ * \f$ A \f$ into, and with fewer than
  * `kParallelSortThreads` threads, or fewer than `kParallelSort` items, they
  * are those sequential sorts.
  *

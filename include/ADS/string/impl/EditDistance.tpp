@@ -560,10 +560,11 @@ inline std::size_t levenshteinUpTo( std::string_view a , std::string_view b ,
  // the diagonal transitions, \f$ O( h^2 ) \f$, beat the blocks, O( n h /
  // 64 ), below a distance near n / 48 + 128: they go up to it, unless
  // their guess of the distance exceeds twice as much (and up to k, if
- // less); not on two blocks or fewer, which cost little
+ // less); not on two blocks or fewer, which cost little, nor when n - m,
+ // a lower bound of the distance, already exceeds where they would stop
  const std::size_t cheap = n / 48 + 128 , e0 = std::min( k , cheap );
  guess = 0;
- if( m > 128 ) {
+ if( ( m > 128 ) && ( n - m <= e0 ) ) {
   const std::size_t r0 =
     levenshteinDiagonal( a , b , e0 , e0 == k ? n + 1 : 2 * cheap , &guess );
   if( ( r0 <= e0 ) || ( e0 == k ) )

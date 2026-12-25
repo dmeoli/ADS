@@ -482,12 +482,21 @@ void distribute( E & ex , Store && A , C & less , const K & cls , int depth )
 	    [ & ]( std::size_t a , std::size_t b ) {
   return( start[ a + 1 ] - start[ a ] > start[ b + 1 ] - start[ b ] );
   } );
+ // (a bucket of equality among them is moved back on all the threads, and
+ // the larger buckets after it are still sorted on all of them)
  std::size_t first = 0;
  for( ; first < k ; ++first ) {
   const std::size_t b = order[ first ] , s = start[ b ] ,
   m = start[ b + 1 ] - s;
-  if( ( m <= n / p ) || cls.equal( b ) )
+  if( m <= n / p )
    break;
+  if( cls.equal( b ) ) {
+   parallelFor( ex , 0 , m , [ & ]( std::size_t i ) {
+    A[ s + i ] = std::move( B[ s + i ] );
+    std::destroy_at( B + s + i );
+    } );
+   continue;
+   }
   std::vector< T > v( m );
   parallelFor( ex , 0 , m , [ & ]( std::size_t i ) {
    v[ i ] = std::move( B[ s + i ] );
