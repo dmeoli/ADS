@@ -67,9 +67,11 @@
 #include <cereal/types/string.hpp>
 #include <cereal/types/utility.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -115,6 +117,14 @@ class CerealArchive
 			 "corrupted: " + what ) );
   }
 
+ /// on a reading, the archive rejected as corrupted in `what`, unless the
+ /// size \f$ s \f$ of a member equals the count \f$ c \f$ [see
+ /// `persistCount()`]
+ void requireSize( std::uint64_t s , std::optional< std::uint64_t > c ,
+		   const char * what ) const {
+  require( c.has_value() && ( *c == s ) , what );
+  }
+
  private:
  /// whether the archive takes the bytes of an array at once
  static constexpr bool kBinary =
@@ -154,44 +164,65 @@ class CerealArchive
  public:
  /// the array \f$ v \f$ in the node of \f$ a \f$: its size, then its
  /// items, its bytes at once if they are numbers (or blocks of them) and
- /// the archive is binary
+ /// the archive is binary; on a reading, the array grows as its items are
+ /// read, by blocks of 4 KB at most, so that a size that the archive does
+ /// not back with its items allocates no more than it holds
  template< class E , class A >
  static void array( Ar & a , std::vector< E , A > & v ) {
   cereal::size_type n = v.size();
   a( cereal::make_size_tag( n ) );
   if constexpr( L ) {
-   if constexpr( std::is_same_v< E , bool > )
-    v.assign( std::size_t( n ) , false );
-   else
-    v.resize( std::size_t( n ) );
+   if( n > v.max_size() )
+    throw( PersistError( std::string( "ADS: an archive of cereal: " ) +
+			 "corrupted: the size of an array" ) );
+   constexpr std::size_t B = PersistBlock< E >
+			       ? std::max< std::size_t >( 4096 / sizeof( E ) ,
+							   1 )
+			       : 1;
+   v.clear();
+   for( std::size_t i = 0 ; i < n ; ) {
+    const std::size_t k = std::min< std::size_t >( B , std::size_t( n ) - i );
+    v.resize( i + k );
+    items( a , v , i , i + k );
+    i += k;
+    }
    }
+  else
+   items( a , v , 0 , v.size() );
+  }
+
+ /// the items \f$ [ i , j ) \f$ of the array \f$ v \f$, written to, or
+ /// read from, the node of \f$ a \f$
+ template< class E , class A >
+ static void items( Ar & a , std::vector< E , A > & v , std::size_t i ,
+		    std::size_t j ) {
   if constexpr( PersistBlock< E > && kBinary ) {
    using N = typename PersistUnitOf< E >::type;  // the bytes of a number
-   a( cereal::binary_data( reinterpret_cast< N * >( v.data() ) ,
-			   std::size_t( n ) * sizeof( E ) ) );  // together
+   a( cereal::binary_data( reinterpret_cast< N * >( v.data() + i ) ,
+			   ( j - i ) * sizeof( E ) ) );  // together
    }
   else if constexpr( PersistBlock< E > && ! PersistNumber< E > ) {
    using N = typename PersistUnitOf< E >::type;  // a block, by its numbers
-   for( auto & e : v ) {
+   for( ; i < j ; ++i ) {
     N u[ sizeof( E ) / sizeof( N ) ];
     if constexpr( ! L )
-     std::memcpy( u , &e , sizeof( E ) );
+     std::memcpy( u , &v[ i ] , sizeof( E ) );
     for( auto & k : u )
      a( k );
     if constexpr( L )
-     std::memcpy( &e , u , sizeof( E ) );
+     std::memcpy( &v[ i ] , u , sizeof( E ) );
     }
    }
   else if constexpr( std::is_same_v< E , bool > )
-   for( std::size_t i = 0 ; i < v.size() ; ++i ) {
+   for( ; i < j ; ++i ) {
     bool b = v[ i ];
     a( b );
     v[ i ] = b;
     }
   else {
    CerealArchive in( a );
-   for( auto & e : v )
-    in.item( e );
+   for( ; i < j ; ++i )
+    in.item( v[ i ] );
    }
   }
  };
@@ -284,8 +315,19 @@ void load( Ar & a , BitVector & b )
   a( cereal::make_size_tag( n ) );
   if( w != 1 )
    fail( "a vector of integers of more than 1 bit, not of bits" );
-  std::vector< Word > W( std::size_t( ( n + 63 ) / 64 ) );
-  a( cereal::binary_data( W.data() , W.size() * sizeof( Word ) ) );
+  // the words by blocks of 4 KB, as the arrays above, their count with
+  // no wrap
+  const std::uint64_t nw = n / 64 + ( ( n % 64 ) != 0 );
+  if( nw > std::vector< Word >().max_size() )
+   fail( "the size of a vector of bits" );
+  std::vector< Word > W;
+  for( std::size_t i = 0 ; i < nw ; ) {
+   const std::size_t k = std::min< std::size_t >( 512 ,
+						   std::size_t( nw ) - i );
+   W.resize( i + k );
+   a( cereal::binary_data( W.data() + i , k * sizeof( Word ) ) );
+   i += k;
+   }
   if( ( n % 64 ) && ( W.back() >> ( n % 64 ) ) )
    fail( "the bits past the size of a vector of bits" );
   b = BitVector( W , std::size_t( n ) );
@@ -296,8 +338,7 @@ void load( Ar & a , BitVector & b )
   a( cereal::make_nvp( "m_size" , n ) );
   if( w != 1 )
    fail( "a vector of integers of more than 1 bit, not of bits" );
-  b.clear();
-  b.reserve( std::size_t( n ) );
+  b.clear();  // a bit at a time, with no reserve that n alone would make
   for( std::uint64_t i = 0 ; i < n ; ++i ) {
    std::uint64_t v;
    a( v );

@@ -1150,7 +1150,26 @@ a `LAVector` require a width of at most 56 bits, its mask and the word past
 the last integer, which a load of 8 bytes from its first byte reaches, and a
 `TritArray` its last byte, the table of its digits covering every byte. These
 checks look at sizes and at single numbers, and their time grows with the
-number of the arrays (not with their length). The format itself has a
+number of the arrays (not with their length). A size is related to the
+counts of the structure by `a.requireSize( s , persistCount( n , per ,
+unit , plus ) , what )` (since 0.2.0), which compares it with $\lceil n
+\cdot \mathit{per} / \mathit{unit} \rceil + \mathit{plus}$ computed in
+exact arithmetic, a count of $2^{64}$ or more being equal to no size. A
+relation written with the arithmetic of the machine, e.g., `w.size() == ( n
++ 63 ) / 64`, is in fact passed by $n = 2^{64} - 1$ and no word, so that
+a file of a few bytes would reach a query that reads out of the array (or,
+as in `PackedArray` and `CsrMatrix`, a check that takes the last item of an
+empty array). Every persisted structure of chapters
+[21](21-compression.md#ch-21) and [22](22-succinct.md#ch-22), the filters,
+the perfect hash functions, the learned indexes, the graph and the matrix
+relate in this way every array that a query indexes to their counts, and
+check in range every number that a query takes as a width, a shift or a
+divisor (e.g., the slots of a `RibbonFilter`, a positive multiple of 64,
+and the reduction of a `GrafiteFilter`, at least 2 bits). Also, a size read
+from a file never allocates more than the file holds: the reader compares
+it with the bytes left of a buffer, of a mapping or of a stream that can
+seek, and reads a stream that cannot seek by blocks of 4 KB, so that a size
+that the stream does not back ends it before it allocates. The format itself has a
 version, 2 since 0.2.0, which `a.format()` of the reader gives to
 `persist()`: a `FastHash` writes its seed and, in version 2, whether it is
 keyed (cf. [§7.3.6](07-dictionary.md#sec-7-3-6)), and from a file of
@@ -1216,7 +1235,21 @@ and the sizes of the header, of the payload and of the trailer (which
 rejects a truncated file). It computes the checksum only if `verify` is
 true, since this reads all of the file. Hence a mapping that is not
 verified trusts the items of its arrays, and one may want to open a file
-that could have been damaged with `verify` at least once. Each failure
+that could have been damaged with `verify` at least once. Even a right
+checksum does not make the items trusted, since xxHash64 detects a damage
+and not an adversary, who can compute the checksum of the bytes that it
+writes: a file may hold offsets that decrease, heads of arcs past the
+nodes or ids past their count, with every size right, and a query would
+follow them out of an array. Therefore `restoreMapped( p , Verify::deep )`
+(since 0.2.0) also runs on the structure read its audit, `persistAudit()`,
+which checks in $O( n )$ time and $O( 1 )$ space the invariants of the
+items that its queries need (the audits that the structures already have
+for `ADS_INVARIANT`, where they exist); `Verify::sizes` and
+`Verify::checksum` are the two depths of `verify`, and the free
+`persistAudit( x )` checks a structure read by `restore()`. Thus the
+deep verify takes the place of the separate verifier of the formats
+without invariants (e.g., the verifier of FlatBuffers), since the
+invariants of a structure are known to its code. Each failure
 throws `PersistError`, with a message that names the cause. This may be a
 file that is not of ADS, another structure, another version or other
 parameters (e.g., a `PGMIndex< std::uint64_t , 32 >` read as one with
@@ -1269,6 +1302,14 @@ template< Persistent T >
 template< Persistent T >
 [[nodiscard]] T restoreMapped( const std::filesystem::path & p ,
 			       bool verify = false );
+enum class Verify : std::uint8_t { sizes , checksum , deep };
+template< Persistent T >
+[[nodiscard]] T restoreMapped( const std::filesystem::path & p , Verify v );
+template< class T >
+[[nodiscard]] bool persistAudit( const T & x );
+[[nodiscard]] constexpr std::optional< std::uint64_t > persistCount(
+  std::uint64_t n , std::uint64_t per = 1 , std::uint64_t unit = 1 ,
+  std::uint64_t plus = 0 ) noexcept;
 ```
 
 ```cpp

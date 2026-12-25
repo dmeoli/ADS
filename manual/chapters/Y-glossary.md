@@ -634,6 +634,12 @@ to its empty side, when a removal finds it empty
 whose leaves are the answers, the model of a search or a sort by
 comparisons ([§6.1](06-search.md#sec-6-1)).
 
+**Deep verify.** The check of a file mapped by `restoreMapped( p ,
+Verify::deep )` that, beyond its sizes and its checksum, runs on the
+structure read its audit `persistAudit()`, which refuses items that a query
+would follow out of an array, in $O( n )$ time (since 0.2.0,
+[§23.7](23-external.md#sec-23-7)).
+
 **Degree property.** The property of a 2-4 tree that each internal node has
 2, 3 or 4 children ([§8.10.1](08-tree.md#sec-8-10-1)).
 
