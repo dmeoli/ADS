@@ -168,7 +168,7 @@
  *      doi:10.1109/SPIRE.1999.796581
  * \see J. Fischer, F. Kurpicz, Dismantling DivSufSort, Proceedings of the
  *      Prague Stringology Conference (PSC), 62-76, 2017,
- *      https://arxiv.org/abs/1710.01896
+ *      http://www.stringology.org/event/2017/p07.html, arXiv:1710.01896
  * \see D. E. Knuth, The Art of Computer Programming, vol. 3, 2nd ed.,
  *      Addison-Wesley, 1998, section 5.2.5 (radix sorting)
  * \see U. Manber, G. Myers, Suffix arrays: a new method for on-line string

@@ -86,7 +86,7 @@
  *
  * \see F. Kurpicz, N. Rigi-Luperti, P. Sanders, Theory meets practice for
  *      bit vectors supporting rank and select, arXiv:2509.17819, 2025,
- *      doi:10.48550/arXiv.2509.17819
+ *      doi:10.48550/arXiv.2509.17819 (the preprint of the next one)
  * \see F. Kurpicz, N. Rigi-Luperti, P. Sanders, Practical bit vectors
  *      supporting constant time rank and select in optimal space, Proc.
  *      34th ESA, LIPIcs 388, 8, 2026, doi:10.4230/LIPIcs.ESA.2026.8
