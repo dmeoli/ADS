@@ -2070,6 +2070,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the bounds of the manual and of the Doxygen that the code does not meet
+  are stated as the code meets them, with the condition or the qualifier
+  that was missing (amortized, expected, in the largest size held, for
+  the default arguments, from a size on), in every chapter but 14 and in
+  appendices B, C and Y: among them the removal of `CuckooHashTable`,
+  $O( 1 )$ amortized and not in the worst case, the space of the
+  structures whose vectors never shrink, the directory of `RankSelect`,
+  25 % of the bits for the rank alone and about 53 % with both
+  inventories of the select, the select-based $O( 1 )$ bounds, which are
+  $O( \log( m / 256 ) )$ on a sparse group, the peak of
+  `lzBicriteriaParse()`, about 8 words per character, the parallel sort
+  on $k$ distinct keys, $O( n \log k )$ comparisons from $n = 2^{20}$ on,
+  the vectors that the parallel kernels return, initialized on the
+  caller, the opening of `restoreMapped()`, $O( 1 )$ only when every
+  large array is a view of the file, and the comparisons of the natural
+  merge sort of a list and of `lowerBound()`; the test `complexity`
+  counts those of `listSort()`, `lowerBound()`, `insertionSort()` and the
+  places of a cuckoo table after removals
 - The filters and the perfect hash functions of strings read the files
   written under another standard library: their `persistTag()` counted
   the size of `std::string`, 32 bytes in libstdc++ and in the library of
