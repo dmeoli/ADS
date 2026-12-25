@@ -88,15 +88,17 @@ const P & LinkedHeapPriorityQueue< T , P , L >::minPriority( void ) const
 template< class T , std::totally_ordered P , bool L >
 void LinkedHeapPriorityQueue< T , P , L >::insert( const T & x , const P & p )
 {
- ++f_n;
+ Node * w = f_pool.make( p , x , nullptr );  // first: a throw changes
+ ++f_n;                                      // nothing
  if( f_n == 1 ) {
-  f_root = f_pool.make( p , x , nullptr );
+  f_root = w;
   f_last = f_root;
   }
  else {
   Node * u = L ? nextParent() : at( f_n / 2 );
   Node *& slot = u->left ? u->right : u->left;
-  slot = f_pool.make( p , x , u );
+  w->parent = u;
+  slot = w;
   f_last = slot;
   for( Node * v = slot ; v->parent && ( v->priority < v->parent->priority ) ;
        v = v->parent )

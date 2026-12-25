@@ -2330,7 +2330,11 @@ $\nu_2$ is the length of the shortest nonzero vector $( u , v )$ with
 $u + a v \equiv 0 \pmod{m}$, i.e., of the lattice of basis $( m , 0 )$,
 $( - a , 1 )$, which the reduction of Gauss and Lagrange finds
 ([Algorithm 17.31](17-numeric.md#alg-17-31)). A good generator has
-$\nu_2$ near $\sqrt{m}$ (the lines then cover the square evenly).
+$\nu_2$ near $\sqrt{m}$ (the lines then cover the square evenly). The
+reduction runs on integers of 128 bits (`Word128` of `ADS/Wide.h`), so that
+$\nu_2^2$ is exact for every modulus of 64 bits, $m = 0$ standing for
+$2^{64}$ (since 0.2.0); in floating point it rounded past $2^{53}$, e.g., on
+$a = 2^{53}$ and $m = 2^{53} + 1$, whose $\nu_2$ is $\sqrt{2}$.
 
 <span id="alg-17-31"></span>**Algorithm 17.31.** Tests of [Knuth
 1998, §3.3](Z-bibliography.md#ref-knuth1998v2), and the spectral test in

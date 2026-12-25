@@ -469,7 +469,10 @@ calls on the lines that hold its counts. In all, the entries take $128 / 4096 =
 --8<-- "generated/CompactRankSelect-select.pseudo.md"
 
 Its select keeps the superblock of each 4096-th bit $b$, in 32 bits each, i.e.,
-at most $32 / 4096 < 0.8\%$ of $m$ bits for each value. It finds the $k$-th bit
+at most $32 / 4096 < 0.8\%$ of $m$ bits for each value; hence at most $2^{32}$
+superblocks, $m < 2^{44}$ bits, a limit that the constructors check at every
+level by `std::length_error` (since 0.2.0), as `InterleavedRankSelect` checks
+its $2^{32}$ lines (about $2^{41}$ bits). It finds the $k$-th bit
 $b$ by a binary search on the entries between two samples. Then it finds the
 block by the 7 counts of the superblock, and the word by the sums of the 8
 words of its line, both by comparisons with no branch; the bit is found by

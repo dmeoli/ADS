@@ -22,6 +22,12 @@
  * more and the removals one less. The operations are defined in
  * `MinDeque.tpp`.
  *
+ * The guarantees when a copy, a comparison or an allocation throws (since
+ * 0.2.0): the insertions and the removals give the strong guarantee, the
+ * deque as it was; the deal of the items between the two stacks copies
+ * them into the empty one and into a new one, put in place by a move, and
+ * empties the first again if a copy throws.
+ *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, exercise 3.16
  *
@@ -149,7 +155,7 @@ class MinDeque
  /// 4 & \quad s \gets s_h , \ldots , s_{k-1}
  /// \end{array}}
  /// \f]
- static void deal( MinStack< T , C > & s , MinStack< T , C > & t );
+ void deal( MinStack< T , C > & s , MinStack< T , C > & t ) const;
 
  MinStack< T , C > f_F;            ///< the front, the first item on top
  MinStack< T , C > f_B;            ///< the back, the last item on top

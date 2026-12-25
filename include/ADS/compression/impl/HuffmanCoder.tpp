@@ -217,9 +217,11 @@ huffmanCompress( std::span< const std::uint8_t > in )
   W.flush();
   W.acc = 0;
   W.bits = 0;
-  if( k < 3 )
-   storeLE< std::uint32_t >( out.data() + 137 + 4 * k ,
-			     std::uint32_t( W.p - start ) );
+  if( k < 3 )  // the bytes of a stream in 32 bits of the header
+   storeLE< std::uint32_t >(
+     out.data() + 137 + 4 * k ,
+     narrow< std::uint32_t >( W.p - start ,
+			      "the bytes of a stream of huffmanCompress()" ) );
   }
  out.resize( std::size_t( W.p - out.data() ) );
  out.resize( out.size() + 8 , 0 );  // room for the loads

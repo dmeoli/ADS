@@ -34,6 +34,20 @@ OrderMaintenanceList< T >::~OrderMaintenanceList()
  }
 
 template< class T >
+void OrderMaintenanceList< T >::swap( OrderMaintenanceList & o ) noexcept
+{
+ std::swap( f_head , o.f_head );  // the first buckets point back to it
+ if( f_head.next )
+  f_head.next->prev = &f_head;
+ if( o.f_head.next )
+  o.f_head.next->prev = &o.f_head;
+ std::swap( f_first , o.f_first );
+ std::swap( f_n , o.f_n );
+ std::swap( f_relabels , o.f_relabels );
+ std::swap( f_work , o.f_work );
+ }
+
+template< class T >
 const std::array< double , 64 > & OrderMaintenanceList< T >::caps( void )
 {
  static const std::array< double , 64 > c = [] {
@@ -49,7 +63,13 @@ template< class T >
 auto OrderMaintenanceList< T >::addAfter( Element e , const T & v ) -> Element
 {
  ADS_PRE( ! e || e->bucket );
- Node * u = new Node{ v };
+ // the node, and the bucket of an empty list or of a split, made before
+ // any link, so that an allocation or a copy that throws changes nothing
+ std::unique_ptr< Node > nu( new Node{ v } );
+ const Bucket * b0 = e ? e->bucket : ( f_first ? f_first->bucket : nullptr );
+ std::unique_ptr< Bucket > nb( ( ! b0 || ( b0->size >= B ) ) ? new Bucket
+							      : nullptr );
+ Node * u = nu.release();
  Bucket * b;
  if( e ) {  // after e, in its bucket
   Node * p = const_cast< Node * >( e );
@@ -68,7 +88,7 @@ auto OrderMaintenanceList< T >::addAfter( Element e , const T & v ) -> Element
   if( u->next )
    b = u->next->bucket;
   else {
-   b = new Bucket;
+   b = nb.release();
    addBucketAfter( &f_head , b );
    }
   b->head = u;
@@ -85,7 +105,7 @@ auto OrderMaintenanceList< T >::addAfter( Element e , const T & v ) -> Element
  else
   relabelBucket( b );
  if( b->size > B )
-  split( b );
+  split( b , nb.release() );
  ADS_INVARIANT( valid( u->bucket ) );
  return( u );
  }
@@ -128,9 +148,8 @@ void OrderMaintenanceList< T >::relabelBucket( Bucket * b )
  }
 
 template< class T >
-void OrderMaintenanceList< T >::split( Bucket * b )
+void OrderMaintenanceList< T >::split( Bucket * b , Bucket * c )
 {
- Bucket * c = new Bucket;
  const std::size_t keep = b->size / 2;
  Node * x = b->head;
  for( std::size_t k = 0 ; k < keep ; ++k )

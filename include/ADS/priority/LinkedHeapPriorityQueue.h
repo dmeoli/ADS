@@ -38,6 +38,10 @@
  * long sequence of operations at the level 3 stays linear. The operations
  * are defined in `LinkedHeapPriorityQueue.tpp`.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): an
+ * insertion gives the strong guarantee, the node made before it is counted
+ * and linked.
+ *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 10.1,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap10.pdf
  *

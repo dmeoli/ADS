@@ -79,6 +79,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/numeric/NumberTheory.h"
+#include "ADS/Wide.h"
 
 #include <algorithm>
 #include <cmath>
@@ -277,7 +278,16 @@ inline double serialTest( const std::vector< double > & U , int d );
 ///     \ \| b_2 \|
 /// \end{array}}
 /// \f]
-/// \pre \f$ m \ge 2 \f$ and \f$ 0 < a < m \f$
+///
+/// The reduction is exact for every modulus, in integers of 64 bits for
+/// \f$ m \le 2^{31} \f$ and of 128 bits otherwise [see `Wide.h`]: the
+/// components of the basis stay below \f$ 2^{64} \f$
+/// and their squared norms below \f$ 2^{128} \f$ after the first step,
+/// since the area of the basis is \f$ m \f$; only the square root is
+/// rounded. \f$ m = 0 \f$ stands for \f$ 2^{64} \f$, the modulus of the
+/// generators that wrap on a word, as in the generator `LinearCongruential`.
+/// \pre \f$ 0 < a \f$, and \f$ m = 0 \f$ or \f$ 2 \le m \f$ with
+///      \f$ a < m \f$
 inline double spectralTest2( std::uint64_t a , std::uint64_t m );
 
 /// the vector \f$ A \f$ shuffled by \f$ g \f$, every permutation equally

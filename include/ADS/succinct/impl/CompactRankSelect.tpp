@@ -41,6 +41,8 @@ inline CompactRankSelect::CompactRankSelect( std::span< const Word > w ,
 inline void CompactRankSelect::directory( const Word * w )
 {
  const std::size_t n = f_b.size() , ns = n / kSuper + 1;  // and one more
+ checkLimit( ns , std::numeric_limits< std::uint32_t >::max() ,
+	     "the superblocks of CompactRankSelect, 2^32 (2^44 bits)" );
  Word * const P = f_b.f_w.data();
  const std::size_t nw = f_b.f_w.size();  // a multiple of 8
  f_e.resize( ns + 1 );
@@ -150,6 +152,8 @@ template< Executor E >
 void CompactRankSelect::directory( E & ex , const Word * w )
 {
  const std::size_t n = f_b.size() , ns = n / kSuper + 1;  // and one more
+ checkLimit( ns , std::numeric_limits< std::uint32_t >::max() ,
+	     "the superblocks of CompactRankSelect, 2^32 (2^44 bits)" );
  // at most the largest std::size_t, where it has fewer than kTop bits
  constexpr std::size_t kTopSupers = std::size_t(
    std::min< std::uint64_t >( ( std::uint64_t( 1 ) << kTop ) / kSuper ,

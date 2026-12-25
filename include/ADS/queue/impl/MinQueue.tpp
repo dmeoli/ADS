@@ -28,8 +28,18 @@ void MinQueue< T , C >::enqueue( const T & x )
 template< class T , class C >
 void MinQueue< T , C >::transfer( void )
 {
- while( ! f_I.empty() )
-  f_O.push( f_I.pop() );
+ // the front, empty, filled with copies in its own room, and emptied
+ // again if a copy, an order or an allocation throws
+ const std::vector< T > & a = f_I.items();
+ try {
+  for( std::size_t i = a.size() ; i > 0 ; --i )
+   f_O.push( a[ i - 1 ] );
+  }
+ catch( ... ) {
+  f_O.clear();
+  throw;
+  }
+ f_I.clear();
  }
 
 template< class T , class C >

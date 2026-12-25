@@ -139,8 +139,18 @@ void DualArrayDeque< T , S >::deal( S & big , S & small , std::size_t t )
  auto from = [ & ]( std::size_t j ) -> T & {
   return( j >= t ? small[ j - t ] : big[ t - 1 - j ] );
   };
- for( std::size_t j = b ; j < b + t ; ++j )
-  small.push_back( std::move( from( j ) ) );
+ // an item of small pushed into small: with the room reserved first if S
+ // can, so that no push moves the items; else through a local item
+ if constexpr( requires { small.reserve( b + t ); } ) {
+  small.reserve( b + t );
+  for( std::size_t j = b ; j < b + t ; ++j )
+   small.push_back( std::move( from( j ) ) );
+  }
+ else
+  for( std::size_t j = b ; j < b + t ; ++j ) {
+   T x( std::move( from( j ) ) );
+   small.push_back( std::move( x ) );
+   }
  for( std::size_t j = b ; j > 0 ; --j )
   small[ j - 1 ] = std::move( from( j - 1 ) );
  // big loses its t bottom items, the others t places down

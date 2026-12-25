@@ -33,6 +33,8 @@ inline void InterleavedRankSelect::build( const Word * w , std::size_t n )
 {
  f_n = n;
  const std::size_t lines = n / kData + 1;  // the one of n too
+ checkLimit( lines , std::numeric_limits< std::uint32_t >::max() ,
+	     "the lines of InterleavedRankSelect, 2^32 (about 2^41 bits)" );
  f_L.clear();
  f_L.resize( 8 * lines );  // each word written below
  // the bits [ t , t + len ) of w, len <= 64 and t + len <= n

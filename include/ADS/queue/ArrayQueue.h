@@ -15,7 +15,14 @@
  * and the invariant is \f$ 0 \leq n \leq m \f$ with the front inside the
  * vector. A queue is copied item by item and moved in \f$ O( 1 ) \f$ time,
  * the queue moved from left empty with no capacity, as an `ArrayStack`
- * [see `ArrayStack.h`]. The operations are defined in `ArrayQueue.tpp`.
+ * [see `ArrayStack.h`]. Beyond the book, the vector is raw memory: an item
+ * is built in its place by `enqueue()` and destroyed by `dequeue()`, so
+ * that `T` needs no default constructor and no item outlives its removal.
+ * The operations are defined in `ArrayQueue.tpp`.
+ *
+ * The guarantees when a copy throws (since 0.2.0): `enqueue()` gives the
+ * strong guarantee, the item counted only after it is built in its place,
+ * and a copy of the queue that throws destroys the items it built.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 4.3.3,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap04.pdf
@@ -77,6 +84,9 @@ class ArrayQueue
 
  /// the items of `other`, by copy and swap
  ArrayQueue & operator=( ArrayQueue other ) noexcept;
+
+ /// the items destroyed, the vector freed
+ ~ArrayQueue();
 
  /// exchanges the items and the capacities with `other`
  void swap( ArrayQueue & other ) noexcept;
@@ -161,7 +171,17 @@ class ArrayQueue
  /// the items fit in the vector and the front is in it
  [[nodiscard]] bool fits( void ) const;
 
- std::unique_ptr< T[] > f_A;  ///< the circular vector
+ /// the memory of \f$ m \f$ items given back to the allocator
+ struct Free
+ {
+  std::size_t m = 0;  ///< the places
+  /// the memory freed, with no item destroyed
+  void operator()( T * p ) const noexcept {
+   std::allocator< T >().deallocate( p , m );
+   }
+  };
+
+ std::unique_ptr< T[] , Free > f_A;  ///< the circular vector, raw
  std::size_t f_size;          ///< the number of items
  std::size_t f_head;          ///< the place of the front
  std::size_t f_capacity;      ///< the maximum number of items

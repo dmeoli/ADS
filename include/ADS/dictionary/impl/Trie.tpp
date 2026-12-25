@@ -17,6 +17,27 @@
 namespace ADS
 {
 
+template< class Node >
+void detail::freeBelow( Node & x ) noexcept
+{
+ try {
+  std::vector< std::unique_ptr< Node > > S;
+  auto take = [ & ]( Node & y ) {  // the children with children kept
+   for( auto & e : y.next )
+    if( ! e.second->next.empty() )
+     S.push_back( std::move( e.second ) );
+   y.next.clear();
+   };
+  take( x );
+  while( ! S.empty() ) {
+   std::unique_ptr< Node > n = std::move( S.back() );
+   S.pop_back();
+   take( *n );
+   }  // n freed with no child
+  }
+ catch( ... ) { }  // the rest freed by the destructors
+ }
+
 /*--------------------------------------------------------------------------*/
 /*--------------------------------- TRIE -----------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -44,40 +65,68 @@ std::optional< V > Trie< V >::lookup( std::string_view k ) const
 template< class V >
 void Trie< V >::insert( std::string_view k , const V & v )
 {
- Node * x = &f_root;
- for( char c : k ) {
-  auto & n = x->next[ c ];
-  if( ! n )
-   n = std::make_unique< Node >();
-  x = n.get();
+ f_deep = std::max( f_deep , k.size() );
+ Node * x = &f_root;  // down the nodes of k that exist
+ std::size_t d = 0;
+ auto at = x->next.end();  // the place of k[ d ] among the children of x
+ for( ; d < k.size() ; ++d ) {
+  at = x->next.lower_bound( k[ d ] );
+  if( ( at == x->next.end() ) || ( at->first != k[ d ] ) )
+   break;
+  x = at->second.get();
   }
- if( ! x->value )
-  ++f_size;
- x->value = v;
+ if( d == k.size() ) {  // the node of k exists
+  const bool added = ! x->value;
+  x->value = v;
+  f_size += added ? 1 : 0;
+  ADS_POST( contains( k ) );
+  return;
+  }
+ // the rest of the path, with v; if an allocation or the copy of v
+ // throws, its first node is taken out of x again and the nodes below it
+ // freed with no recursion, so that nothing changes
+ Node * y = x;
+ try {
+  for( std::size_t i = d ; i < k.size() ; ++i )  // past x, y has no child
+   y = y->next.emplace_hint( i == d ? at : y->next.end() , k[ i ] ,
+			     std::make_unique< Node >() )->second.get();
+  y->value = v;
+  }
+ catch( ... ) {
+  if( auto h = x->next.extract( k[ d ] ) ; ! h.empty() )
+   detail::freeBelow( *h.mapped() );
+  throw;
+  }
+ ++f_size;
  ADS_POST( contains( k ) );
- }
-
-template< class V >
-bool Trie< V >::remove( Node * x , std::string_view k , std::size_t d )
-{
- if( d == k.size() ) {
-  if( x->value ) {
-   x->value.reset();
-   --f_size;
-   }
-  }
- else {
-  const auto it = x->next.find( k[ d ] );
-  if( ( it != x->next.end() ) && remove( it->second.get() , k , d + 1 ) )
-   x->next.erase( it );  // the child became useless
-  }
- return( ! x->value && x->next.empty() );
  }
 
 template< class V >
 void Trie< V >::remove( std::string_view k )
 {
- remove( &f_root , k , 0 );
+ // down the path of k, then up from its node, each node with no value and
+ // no child erased from its parent
+ std::vector< Node * > P;  // the nodes of the path
+ P.reserve( k.size() + 1 );
+ Node * x = &f_root;
+ P.push_back( x );
+ for( char c : k ) {
+  const auto it = x->next.find( c );
+  if( it == x->next.end() )
+   return;
+  x = it->second.get();
+  P.push_back( x );
+  }
+ if( ! x->value )
+  return;
+ x->value.reset();
+ --f_size;
+ for( std::size_t d = k.size() ; d > 0 ; --d ) {
+  const Node * y = P[ d ];
+  if( y->value || ! y->next.empty() )
+   break;  // useful, and so are those above
+  P[ d - 1 ]->next.erase( k[ d - 1 ] );
+  }
  ADS_POST( ! contains( k ) );
  }
 
@@ -97,12 +146,26 @@ template< class V >
 void Trie< V >::collect( const Node * x , std::string & s ,
 			 std::vector< std::string > & out )
 {
+ // in preorder by an explicit stack of the nodes and of their next child
+ using It = decltype( x->next.begin() );
+ std::vector< std::pair< const Node * , It > > S;
  if( x->value )
   out.push_back( s );
- for( const auto & [ c , n ] : x->next ) {
+ S.emplace_back( x , x->next.begin() );
+ while( ! S.empty() ) {
+  auto & [ n , it ] = S.back();
+  if( it == n->next.end() ) {
+   S.pop_back();
+   if( ! S.empty() )
+    s.pop_back();  // the character of n
+   continue;
+   }
+  const char c = it->first;
+  const Node * m = ( it++ )->second.get();
   s.push_back( c );
-  collect( n.get() , s , out );
-  s.pop_back();
+  if( m->value )
+   out.push_back( s );
+  S.emplace_back( m , m->next.begin() );
   }
  }
 
@@ -121,9 +184,15 @@ Trie< V >::keysWithPrefix( std::string_view p ) const
 template< class V >
 std::size_t Trie< V >::count( const Node * x )
 {
- std::size_t n = 1;
- for( const auto & e : x->next )
-  n += count( e.second.get() );
+ std::size_t n = 0;
+ std::vector< const Node * > S( 1 , x );
+ while( ! S.empty() ) {
+  const Node * y = S.back();
+  S.pop_back();
+  ++n;
+  for( const auto & e : y->next )
+   S.push_back( e.second.get() );
+  }
  return( n );
  }
 
@@ -157,7 +226,8 @@ std::optional< V > RadixTree< V >::lookup( std::string_view k ) const
 template< class V >
 void RadixTree< V >::insert( std::string_view k , const V & v )
 {
- const std::string key( k );
+ [[maybe_unused]] const std::string_view key = k;
+ f_deep = std::max( f_deep , k.size() );
  Node * x = &f_root;
  while( ! k.empty() ) {
   auto it = x->next.find( k[ 0 ] );
@@ -176,20 +246,34 @@ void RadixTree< V >::insert( std::string_view k , const V & v )
 	 ( y->label[ j ] == k[ j ] ) )
    ++j;
   if( j < y->label.size() ) {  // split the edge at j
+   // the node of the split, with v or with the leaf of the rest of k, its
+   // place for y and the rest of the label made first, then only moves:
+   // an allocation or a copy that throws changes nothing
    auto mid = std::make_unique< Node >();
    mid->label = y->label.substr( 0 , j );
-   std::unique_ptr< Node > old = std::move( it->second );
-   old->label.erase( 0 , j );
-   mid->next.emplace( old->label[ 0 ] , std::move( old ) );
+   if( j == k.size() )
+    mid->value = v;
+   else {
+    auto n = std::make_unique< Node >();
+    n->label = std::string( k.substr( j ) );
+    n->value = v;
+    mid->next.emplace( k[ j ] , std::move( n ) );
+    }
+   const auto slot = mid->next.try_emplace( y->label[ j ] ).first;
+   y->label.erase( 0 , j );  // with no allocation
+   slot->second = std::move( it->second );
    it->second = std::move( mid );
-   y = it->second.get();
+   ++f_size;
+   ADS_POST( contains( key ) );
+   ADS_INVARIANT( compact( &f_root , true ) );
+   return;
    }
   k.remove_prefix( j );
   x = y;
   }
- if( ! x->value )
-  ++f_size;
+ const bool added = ! x->value;
  x->value = v;
+ f_size += added ? 1 : 0;
  ADS_POST( contains( key ) );
  ADS_INVARIANT( compact( &f_root , true ) );
  }
@@ -199,42 +283,47 @@ void RadixTree< V >::compress( Node * x )
 {
  if( x->value || ( x->next.size() != 1 ) )
   return;
- std::unique_ptr< Node > c = std::move( x->next.begin()->second );
- x->next.clear();
- x->label += c->label;
+ std::unique_ptr< Node > & c = x->next.begin()->second;
+ std::string l = x->label + c->label;  // may throw: nothing changed yet
  x->value = std::move( c->value );
- x->next = std::move( c->next );
- }
-
-template< class V >
-bool RadixTree< V >::remove( Node * x , std::string_view k )
-{
- if( k.empty() ) {
-  if( x->value ) {
-   x->value.reset();
-   --f_size;
-   }
-  }
- else {
-  const auto it = x->next.find( k[ 0 ] );
-  if( it != x->next.end() ) {
-   Node * y = it->second.get();
-   if( k.substr( 0 , y->label.size() ) == y->label ) {
-    if( remove( y , k.substr( y->label.size() ) ) )
-     x->next.erase( it );  // useless: away
-    else
-     compress( y );  // one child left: merged
-    }
-   }
-  }
- return( ! x->value && x->next.empty() );
+ std::unique_ptr< Node > n = std::move( c );
+ x->next = std::move( n->next );  // the empty place of c freed
+ x->label = std::move( l );
  }
 
 template< class V >
 void RadixTree< V >::remove( std::string_view k )
 {
- remove( &f_root , k );
- ADS_POST( ! contains( k ) );
+ [[maybe_unused]] const std::string_view key = k;
+ // down the path of k, then up from its node: a node with no value and no
+ // child erased from its parent, one left with a single child merged
+ using It = decltype( f_root.next.begin() );
+ std::vector< std::pair< Node * , It > > P;  // each parent, and its edge
+ Node * x = &f_root;
+ while( ! k.empty() ) {
+  const auto it = x->next.find( k[ 0 ] );
+  if( it == x->next.end() )
+   return;
+  Node * y = it->second.get();
+  if( k.substr( 0 , y->label.size() ) != y->label )
+   return;
+  P.emplace_back( x , it );
+  k.remove_prefix( y->label.size() );
+  x = y;
+  }
+ if( x->value ) {
+  x->value.reset();
+  --f_size;
+  }
+ for( std::size_t d = P.size() ; d > 0 ; --d ) {
+  const auto [ p , it ] = P[ d - 1 ];
+  Node * y = it->second.get();
+  if( ! y->value && y->next.empty() )
+   p->next.erase( it );  // useless: away
+  else
+   compress( y );  // one child left: merged
+  }
+ ADS_POST( ! contains( key ) );
  ADS_INVARIANT( compact( &f_root , true ) );
  }
 
@@ -254,12 +343,26 @@ template< class V >
 void RadixTree< V >::collect( const Node * x , std::string & s ,
 			      std::vector< std::string > & out )
 {
+ // in preorder by an explicit stack of the nodes and of their next child
+ using It = decltype( x->next.begin() );
+ std::vector< std::pair< const Node * , It > > S;
  if( x->value )
   out.push_back( s );
- for( const auto & [ c , n ] : x->next ) {
-  s += n->label;
-  collect( n.get() , s , out );
-  s.resize( s.size() - n->label.size() );
+ S.emplace_back( x , x->next.begin() );
+ while( ! S.empty() ) {
+  auto & [ n , it ] = S.back();
+  if( it == n->next.end() ) {
+   const std::size_t l = n->label.size();
+   S.pop_back();
+   if( ! S.empty() )
+    s.resize( s.size() - l );  // the label of n
+   continue;
+   }
+  const Node * m = ( it++ )->second.get();
+  s += m->label;
+  if( m->value )
+   out.push_back( s );
+  S.emplace_back( m , m->next.begin() );
   }
  }
 
@@ -289,9 +392,15 @@ RadixTree< V >::keysWithPrefix( std::string_view p ) const
 template< class V >
 std::size_t RadixTree< V >::count( const Node * x )
 {
- std::size_t n = 1;
- for( const auto & e : x->next )
-  n += count( e.second.get() );
+ std::size_t n = 0;
+ std::vector< const Node * > S( 1 , x );
+ while( ! S.empty() ) {
+  const Node * y = S.back();
+  S.pop_back();
+  ++n;
+  for( const auto & e : y->next )
+   S.push_back( e.second.get() );
+  }
  return( n );
  }
 
@@ -304,12 +413,19 @@ std::size_t RadixTree< V >::nodes( void ) const
 template< class V >
 bool RadixTree< V >::compact( const Node * x , bool root )
 {
- if( ! root &&
-     ( x->label.empty() || ( ! x->value && ( x->next.size() < 2 ) ) ) )
-  return( false );
- for( const auto & [ c , n ] : x->next )
-  if( ( n->label[ 0 ] != c ) || ! compact( n.get() , false ) )
+ std::vector< std::pair< const Node * , bool > > S( 1 , { x , root } );
+ while( ! S.empty() ) {
+  const auto [ y , r ] = S.back();
+  S.pop_back();
+  if( ! r &&
+      ( y->label.empty() || ( ! y->value && ( y->next.size() < 2 ) ) ) )
    return( false );
+  for( const auto & [ c , n ] : y->next ) {
+   if( n->label[ 0 ] != c )
+    return( false );
+   S.emplace_back( n.get() , false );
+   }
+  }
  return( true );
  }
 

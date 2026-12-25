@@ -19,7 +19,9 @@
  *   \f$ s \f$, and then the least \f$ j \f$, that find an empty place; this
  *   lowers the expected number of probes of a successful search below 2.5
  *   even in a full table, against \f$ - \ln( 1 - \alpha ) / \alpha \f$ of
- *   the plain double hashing, at no cost for the searches.
+ *   the plain double hashing, at no cost for the searches; its places are
+ *   computed with exact products modulo \f$ m \f$ [see `mulMod()`], also
+ *   past \f$ 2^{32} \f$ places.
  *
  * The contracts [see `Contract.h`]: the table is not full on `insert()`;
  * `insert()` ensures that the key is there; the invariant of
@@ -62,6 +64,7 @@
 #include "ADS/Count.h"
 #include "ADS/Iterators.h"
 #include "ADS/Portable.h"
+#include "ADS/numeric/NumberTheory.h"
 
 #include <concepts>
 #include <cstddef>
@@ -329,8 +332,24 @@ class BrentHashTable
 
 /*--------------------------------------------------------------------------*/
  private:
- /// the place \f$ i \f$ of the inspection of \f$ k \f$, by double hashing
- [[nodiscard]] std::size_t at( const K & k , std::size_t i ) const;
+ /// the inspection of a key by double hashing: its first place
+ /// \f$ h \bmod m \f$ and its step \f$ 1 + h \bmod ( m - 1 ) \f$
+ struct Probe
+ {
+  std::size_t h0;  ///< the first place
+  std::size_t s;   ///< the step
+  };
+
+ /// the inspection of \f$ k \f$
+ [[nodiscard]] Probe probe( const K & k ) const;
+
+ /// the place \f$ i \f$ of the inspection \f$ pk \f$
+ /// \pre \f$ i < 2 m \f$
+ [[nodiscard]] std::size_t at( Probe pk , std::size_t i ) const;
+
+ /// the place after \f$ r \f$ in the inspection \f$ pk \f$,
+ /// \f$ ( r + s ) \bmod m \f$ by one addition
+ [[nodiscard]] std::size_t next( Probe pk , std::size_t r ) const;
 
  /// the places
  std::vector< std::optional< std::pair< K , V > > > f_T;

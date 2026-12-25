@@ -42,8 +42,10 @@
  *
  * The contracts [see `Contract.h`]: at most \f$ 2 n \f$ states (an
  * invariant), and the results equal those of the definitions on the
- * substrings (the audits of the tests). The functions are defined in
- * `SuffixAutomaton.tpp`.
+ * substrings (the audits of the tests); the states are numbered in 32 bits,
+ * so that `extend()` throws `std::length_error` past \f$ 2^{32} - 2 \f$
+ * states (a text of about \f$ 2^{31} \f$ characters), at every level.
+ * The functions are defined in `SuffixAutomaton.tpp`.
  *
  * \see A. Blumer, J. Blumer, D. Haussler, A. Ehrenfeucht, M. T. Chen,
  *      J. Seiferas, The smallest automaton recognizing the subwords of a
@@ -74,6 +76,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string_view>
 #include <utility>
 #include <vector>

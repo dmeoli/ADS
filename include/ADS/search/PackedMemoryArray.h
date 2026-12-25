@@ -207,6 +207,22 @@ class PackedMemoryArray
  /// an empty set
  PackedMemoryArray( void ) = default;
 
+ /// a copy of `o`
+ PackedMemoryArray( const PackedMemoryArray & o ) = default;
+
+ /// the keys of `o`, which is left empty
+ PackedMemoryArray( PackedMemoryArray && o ) noexcept { take( o ); }
+
+ /// a copy of `o`
+ PackedMemoryArray & operator=( const PackedMemoryArray & o ) = default;
+
+ /// the keys of `o`, which is left empty
+ PackedMemoryArray & operator=( PackedMemoryArray && o ) noexcept {
+  if( this != &o )
+   take( o );
+  return( *this );
+  }
+
  /// the set of the keys of \f$ S \f$, in any order, a key more than once
  /// counted once
  explicit PackedMemoryArray( std::vector< K > S );
@@ -530,6 +546,17 @@ class PackedMemoryArray
  /// `eraseBatch()`
  template< Executor E >
  std::size_t batch( E & ex , std::vector< K > & B , bool in );
+
+ /// the keys and the counters of `o`, which is left empty
+ void take( PackedMemoryArray & o ) noexcept {
+  f_n = std::exchange( o.f_n , 0 );
+  f_L = std::exchange( o.f_L , 0 );
+  f_H = std::exchange( o.f_H , 0 );
+  f_C = std::exchange( o.f_C , 0 );
+  f_head = std::exchange( o.f_head , {} );
+  f_units = std::exchange( o.f_units , {} );
+  f_tail = std::exchange( o.f_tail , {} );
+  }
 
  std::size_t f_n = 0;  ///< the number of keys
  std::size_t f_L = 0;  ///< the number of leaves, a power of 2

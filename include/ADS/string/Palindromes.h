@@ -73,7 +73,10 @@
  * subsequence is one of \f$ s \f$ as long as the LCS of \f$ s \f$ and its
  * reverse, and the pieces of the partition give \f$ s \f$ back (both
  * audits), and the factorization by the eertree has as many as the
- * partition (an audit). The functions are defined in `Palindromes.tpp`.
+ * partition (an audit); the nodes of the eertree are numbered in 32 bits,
+ * so that `add()` throws `std::length_error` past \f$ 2^{32} \f$ nodes (a
+ * text of about \f$ 2^{32} \f$ characters), at every level. The functions
+ * are defined in `Palindromes.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, chapter 13,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap13.pdf
@@ -111,6 +114,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <type_traits>

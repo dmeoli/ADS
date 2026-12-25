@@ -29,8 +29,11 @@
  * \f$ m \f$ bits.
  *
  * The select keeps the superblock of every 4096-th bit \f$ b \f$, 32 bits
- * each, at most \f$ 32 / 4096 < 0.8 \% \f$ of \f$ m \f$ bits for each
- * value, and finds the \f$ k \f$-th bit \f$ b \f$ by a binary search on the
+ * each (hence at most \f$ 2^{32} \f$ superblocks, \f$ m < 2^{44} \f$ bits, a
+ * limit that the constructors check in every build and that throws
+ * `std::length_error` [see `checkLimit()`]), at most
+ * \f$ 32 / 4096 < 0.8 \% \f$ of \f$ m \f$ bits for each value, and finds
+ * the \f$ k \f$-th bit \f$ b \f$ by a binary search on the
  * entries between two samples, then the block by the 7 counts of the
  * superblock and the word by the sums of the 8 words of its line, both by
  * comparisons with no branch, and the bit by `selectInWord()`;

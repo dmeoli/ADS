@@ -49,7 +49,9 @@
  *
  * The contracts [see `Contract.h`]: no key is nil, the positions are below
  * \f$ 2^{32} - 1 \f$, and the positions given to `renumber()` are strictly
- * increasing. The operations are defined in `PositionIndex.tpp`.
+ * increasing. `renumber()` gives the strong guarantee: what may throw (the
+ * bits and the room of the keys to drop) comes before any position changes.
+ * The operations are defined in `PositionIndex.tpp`.
  *
  * \see G. Jacobson, Space-efficient static trees and graphs, 30th Annual
  *      Symposium on Foundations of Computer Science (FOCS 1989), 549-554,

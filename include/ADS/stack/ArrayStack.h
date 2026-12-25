@@ -19,6 +19,10 @@
  * same items in the same order, whatever their capacities. The operations
  * are defined in `ArrayStack.tpp`.
  *
+ * The guarantees when a copy or an assignment throws (since 0.2.0):
+ * `push()` gives the strong guarantee, the item counted only after it is
+ * stored.
+ *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 4.3.2,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap04.pdf
  *

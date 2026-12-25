@@ -141,7 +141,7 @@ long ExactCover::solve( F && visit )
 {
  f_updates = 0;
  const auto U0 = f_U , D0 = f_D , L0 = f_L , R0 = f_R;  // for the audit
- std::vector< int > chosen , nodes;
+ std::vector< int > chosen;
  long count = 0;
  bool stop = false;
  auto rec = [ & ]( auto & self ) -> void {
@@ -157,17 +157,10 @@ long ExactCover::solve( F && visit )
     i = j;
   if( f_len[ i ] == 0 )
    return;
-  cover( i );  // X4
-  for( int x = f_D[ i ] ; ( x != i ) && ! stop ; x = f_D[ x ] ) {
-   chosen.push_back( f_option[ x ] );  // X5: try the option of x
+  // X6: the covers of the option of x undone in reverse order
+  auto undo = [ & ]( int x ) noexcept {
    const int o = f_option[ x ];
-   for( int p = x + 1 ; ( p < int( f_U.size() ) ) && ( f_option[ p ] == o ) ;
-	++p )
-    cover( f_top[ p ] );
-   for( int p = x - 1 ; ( p > f_items ) && ( f_option[ p ] == o ) ; --p )
-    cover( f_top[ p ] );
-   self( self );
-   int first = x , last = x;  // X6: undo in reverse order
+   int first = x , last = x;
    while( ( first - 1 > f_items ) && ( f_option[ first - 1 ] == o ) )
     --first;
    while( ( last + 1 < int( f_U.size() ) ) && ( f_option[ last + 1 ] == o ) )
@@ -177,6 +170,32 @@ long ExactCover::solve( F && visit )
    for( int p = last ; p > x ; --p )
     uncover( f_top[ p ] );
    chosen.pop_back();
+   };
+  // a visit (or an allocation) that throws unwinds through the same undo
+  // steps as a return, so that the links are those of before the call
+  cover( i );  // X4
+  try {
+   for( int x = f_D[ i ] ; ( x != i ) && ! stop ; x = f_D[ x ] ) {
+    chosen.push_back( f_option[ x ] );  // X5: try the option of x
+    const int o = f_option[ x ];
+    for( int p = x + 1 ; ( p < int( f_U.size() ) ) && ( f_option[ p ] == o ) ;
+	 ++p )
+     cover( f_top[ p ] );
+    for( int p = x - 1 ; ( p > f_items ) && ( f_option[ p ] == o ) ; --p )
+     cover( f_top[ p ] );
+    try {
+     self( self );
+     }
+    catch( ... ) {
+     undo( x );
+     throw;
+     }
+    undo( x );
+    }
+   }
+  catch( ... ) {
+   uncover( i );  // X8
+   throw;
    }
   uncover( i );  // X8
   };

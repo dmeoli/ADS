@@ -133,7 +133,9 @@ class ExactCover
  ///      \mathit{top}( q ) ) + 1
  /// \end{array}}
  /// \f]
- /// The search stops as soon as `visit` returns true.
+ /// The search stops as soon as `visit` returns true; if `visit` throws,
+ /// the links are restored before the exception leaves, so that the cover
+ /// can be solved again.
  /// \post each solution is an exact cover (audit)
  template< class F >
  long solve( F && visit );

@@ -265,12 +265,13 @@ template< class T >
 BinaryTree< T > * join( const T & v , const BinaryTree< T > * l ,
 			const BinaryTree< T > * r )
 {
- auto b = new BinaryTree< T >( v );
+ // the root owns the copy of l while that of r is made, which may throw
+ std::unique_ptr< BinaryTree< T > > b( new BinaryTree< T >( v ) );
  if( auto x = copy( l ) )
   b->insertLeft( x );
  if( auto y = copy( r ) )
   b->insertRight( y );
- return( b );
+ return( b.release() );
  }
 
 template< class T >

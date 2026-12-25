@@ -81,6 +81,12 @@
  * the level 3 on the trees of up to 2048 keys. The operations are defined in
  * `AdaptiveRadixTree.tpp`.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): an
+ * insertion gives the strong guarantee, the leaf and the inner node that a
+ * split needs being made before the tree changes; the visit and the
+ * destructor follow explicit stacks, so that a deep tree does not overflow
+ * the stack of a thread.
+ *
  * \see V. Leis, A. Kemper, T. Neumann, The adaptive radix tree: ARTful
  *      indexing for main-memory databases, Proceedings of ICDE 2013,
  *      38-49, 2013, doi:10.1109/ICDE.2013.6544812
@@ -116,10 +122,12 @@
 #include "ADS/memory/ObjectPool.h"
 #include "ADS/memory/Prefetch.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -279,7 +287,10 @@ class AdaptiveRadixTree
   std::uint16_t count = 0;       ///< the children
   std::uint32_t plen = 0;        ///< the length of the prefix
   unsigned char prefix[ MAXP ];  ///< its first `MAXP` bytes
-  Leaf * term = nullptr;         ///< the key that ends here
+  union {
+   Leaf * term = nullptr;  ///< the key that ends here
+   Node * dead;            ///< the next node to free, in `destroy()`
+   };
   /// a node of the layout \f$ t \f$
   explicit Node( Type t ) : type( t ) { }
   };
@@ -400,6 +411,12 @@ class AdaptiveRadixTree
  /// the leaf at `*ref`, on the way of \f$ k \f$ down to depth \f$ d \f$, and
  /// a new leaf of \f$ k \f$ under a new node where their keys part
  void split( void ** ref , std::size_t d , std::string_view k , const V & v );
+
+ /// the new leaf of \f$ ( k , v ) \f$ as the child of the byte \f$ b \f$
+ /// of \f$ n \f$ in `*ref`, freed if \f$ n \f$ cannot grow, so that a throw
+ /// changes nothing
+ void addLeaf( void ** ref , Node * n , unsigned char b , std::string_view k ,
+	       const V & v );
 
  void removeChild( void ** ref , Node * n , unsigned char c , void ** slot );
 

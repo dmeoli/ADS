@@ -333,19 +333,17 @@ class RealTimeRotation
  using Item = typename Link::Item;                         ///< the items
  using Array = CellArray< Item , typename Link::Summary >;  ///< a stack
 
- /// the empty queue, its cells pushed by `l`
- explicit RealTimeRotation( Link l = Link() )
-     : f_R( 1 ) , f_link( std::move( l ) ) { }
+ /// the empty queue, its cells pushed by `l`; it allocates nothing, the
+ /// first `push()` does
+ explicit RealTimeRotation( Link l = Link() ) : f_link( std::move( l ) ) { }
 
  /// a copy, item by item
- RealTimeRotation( const RealTimeRotation & o )
-     : f_R( 1 ) , f_link( o.f_link ) {
+ RealTimeRotation( const RealTimeRotation & o ) : f_link( o.f_link ) {
   o.forEach( [ & ]( const Item & x ) { push( x ); } );
   }
 
- /// the items of `o`, which is left empty
- RealTimeRotation( RealTimeRotation && o ) noexcept
-     : f_R( 1 ) , f_link( o.f_link ) {
+ /// the items of `o`, which is left empty; it allocates nothing
+ RealTimeRotation( RealTimeRotation && o ) noexcept : f_link( o.f_link ) {
   swap( o );
   }
 

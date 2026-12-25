@@ -7,10 +7,12 @@
  * - `binaryInsertionSort()` (section 5.2.1 of Knuth) finds the place of each
  *   item by a binary search in the sorted prefix,
  *   \f$ \sum_k \lceil \log_2 k \rceil \f$ comparisons, near the least
- *   possible, but still \f$ \Theta( n^2 ) \f$ moves; stable;
+ *   possible, but still \f$ O( n^2 ) \f$ moves in the worst case (none on
+ *   a sorted input); stable;
  * - `listInsertionSort()` (Algorithm 5.2.1L) inserts each item in a list of
  *   links, so that no item moves until the end, when the list is followed to
- *   rearrange the vector: \f$ \Theta( n^2 ) \f$ comparisons and only
+ *   rearrange the vector: \f$ O( n^2 ) \f$ comparisons in the worst case
+ *   and only
  *   \f$ O( n ) \f$ moves of items; stable;
  * - `addressCalculationSort()` (section 5.2.1, of Isaac and Singleton) inserts
  *   each number in one of \f$ M \f$ lists by its value, the list \f$ i \f$

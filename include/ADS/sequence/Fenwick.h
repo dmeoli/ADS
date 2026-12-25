@@ -199,6 +199,7 @@ class Fenwick
 
  /// the values of \f$ [ \mathit{first} , \mathit{last} ) \f$ in place of
  /// all the others, the nodes built in \f$ O( n ) \f$ time
+ /// \pre the iterators are not into the values, as for `std::vector`
  template< std::input_iterator I >
  void assign( I first , I last );
 

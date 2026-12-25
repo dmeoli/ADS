@@ -18,18 +18,25 @@ namespace ADS
 {
 
 template< class T , class C >
-void MinDeque< T , C >::deal( MinStack< T , C > & s , MinStack< T , C > & t )
+void MinDeque< T , C >::deal( MinStack< T , C > & s ,
+			      MinStack< T , C > & t ) const
 {
- std::vector< T > a;  // s from the bottom
- a.reserve( s.size() );
- while( ! s.empty() )
-  a.push_back( s.pop() );
- // a holds s from the top: s_{k-1} , ... , s_0
+ // t, empty, and the new s filled with copies, then s exchanged: a copy,
+ // an order or an allocation that throws leaves the deque as it was
+ const std::vector< T > & a = s.items();  // s from the bottom, s_0 first
  const std::size_t k = a.size() , h = ( k + 1 ) / 2;
- for( std::size_t i = 0 ; i < h ; ++i )  // s_{h-1} .. s_0, s_0 on top
-  t.push( std::move( a[ k - h + i ] ) );
- for( std::size_t i = k - h ; i > 0 ; --i )  // s_h .. s_{k-1} on s
-  s.push( std::move( a[ i - 1 ] ) );
+ try {
+  for( std::size_t i = h ; i > 0 ; --i )  // s_{h-1} .. s_0, s_0 on top
+   t.push( a[ i - 1 ] );
+  MinStack< T , C > ns( f_less );
+  for( std::size_t i = h ; i < k ; ++i )  // s_h .. s_{k-1} on s
+   ns.push( a[ i ] );
+  s = std::move( ns );
+  }
+ catch( ... ) {
+  t.clear();
+  throw;
+  }
  }
 
 template< class T , class C >

@@ -135,24 +135,135 @@ inline double serialTest( const std::vector< double > & U , int d )
    Y , std::vector< double >( Y.size() , 1.0 / double( Y.size() ) ) ) );
  }
 
+/// \cond
+namespace detail
+{
+
+/// the magnitude of \f$ x \f$, below \f$ 2^{64} \f$, its sign in `neg`
+inline std::uint64_t magnitude( Int128 x , bool & neg )
+{
+ neg = std::int64_t( x.hi ) < 0;
+ if( neg )
+  x = Int128( 0 ) - x;
+ ADS_INVARIANT( x.hi == 0 );
+ return( x.lo );
+ }
+
+/// \f$ u^2 + v^2 \f$, exact, for \f$ | u | , | v | < 2^{64} \f$ and a sum
+/// below \f$ 2^{128} \f$
+inline Word128 squaredNorm( Int128 u , Int128 v )
+{
+ bool s;
+ const std::uint64_t x = magnitude( u , s ) , y = magnitude( v , s );
+ std::uint64_t h1 , h2;
+ const std::uint64_t l1 = wideProduct( x , x , h1 ) ,
+		     l2 = wideProduct( y , y , h2 );
+ return( Word128( h1 , l1 ) + Word128( h2 , l2 ) );
+ }
+
+/// \f$ u_1 u_2 + v_1 v_2 \f$, exact, as a magnitude below \f$ 2^{128} \f$
+/// and its sign in `neg`, for components below \f$ 2^{64} \f$
+inline Word128 dotProduct( Int128 u1 , Int128 v1 , Int128 u2 , Int128 v2 ,
+			   bool & neg )
+{
+ bool s1 , s2 , s3 , s4;
+ std::uint64_t h1 , h2;
+ const std::uint64_t a = magnitude( u1 , s1 ) , b = magnitude( u2 , s2 ) ,
+		     c = magnitude( v1 , s3 ) , d = magnitude( v2 , s4 );
+ const Word128 p( h1 , wideProduct( a , b , h1 ) );
+ const Word128 q( h2 , wideProduct( c , d , h2 ) );
+ const bool np = s1 != s2 , nq = s3 != s4;
+ if( np == nq ) {
+  neg = np;
+  return( p + q );
+  }
+ neg = ( p < q ) ? nq : np;  // the sign of the larger
+ return( p < q ? q - p : p - q );
+ }
+
+/// \f$ \lfloor n / d \rceil \f$, rounded half away from 0, by shifts and
+/// subtractions
+/// \pre \f$ d > 0 \f$ and \f$ n / d < 2^{64} - 1 / 2 \f$
+inline std::uint64_t roundedQuotient( Word128 n , Word128 d )
+{
+ ADS_PRE( d != Word128( 0 ) );
+ std::uint64_t q = 0;
+ for( int i = std::min( bitWidth( n ) - bitWidth( d ) , 63 ) ; i >= 0 ;
+      --i )
+  if( const Word128 t = d << i ; t <= n ) {
+   n = n - t;
+   q |= std::uint64_t( 1 ) << i;
+   }
+ return( q + ( n >= d - n ? 1 : 0 ) );  // the remainder at least d / 2
+ }
+
+/// the signed integer of 128 bits of the magnitude \f$ x \f$ and of the
+/// sign `neg`
+inline Int128 signedOf( std::uint64_t x , bool neg )
+{
+ return( neg ? Int128( 0 ) - Int128( x ) : Int128( x ) );
+ }
+
+}  // end( namespace detail )
+/// \endcond
+
 inline double spectralTest2( std::uint64_t a , std::uint64_t m )
 {
- ADS_PRE( ( m >= 2 ) && ( a > 0 ) && ( a < m ) );
- long double u1 = double( m ) , v1 = 0 ,  // the basis ( m , 0 ) ,
-   u2 = -double( a ) , v2 = 1;           // ( -a , 1 ), reduced as Gauss
- auto norm = []( long double u , long double v ) { return( u * u + v * v ); };
- for( ; ; ) {
-  if( norm( u1 , v1 ) < norm( u2 , v2 ) ) {
-   std::swap( u1 , u2 );
-   std::swap( v1 , v2 );
+ ADS_PRE( ( a > 0 ) && ( ( m == 0 ) || ( ( m >= 2 ) && ( a < m ) ) ) );
+ if( ( m != 0 ) && ( m <= ( std::uint64_t( 1 ) << 31 ) ) ) {
+  // the reduction of Gauss on integers of 64 bits: a step never makes a
+  // vector longer, so the squared norms and the dot products stay within
+  // m^2 <= 2^62
+  std::int64_t u1 = std::int64_t( m ) , v1 = 0 , u2 = -std::int64_t( a ) ,
+	       v2 = 1;
+  auto norm = []( std::int64_t u , std::int64_t v ) {
+   return( u * u + v * v );
+   };
+  for( ; ; ) {
+   if( norm( u1 , v1 ) < norm( u2 , v2 ) ) {
+    std::swap( u1 , u2 );
+    std::swap( v1 , v2 );
+    }
+   const std::int64_t d = u1 * u2 + v1 * v2 , n = norm( u2 , v2 );
+   std::int64_t q = d / n;  // rounded half away from 0
+   if( const std::int64_t r = d % n ; r < 0 ? -r >= n + r : r >= n - r )
+    q += r < 0 ? -1 : 1;
+   u1 -= q * u2;
+   v1 -= q * v2;
+   if( norm( u1 , v1 ) >= norm( u2 , v2 ) )
+    break;  // ( u2 , v2 ) is the shortest
    }
-  const long double q = std::round( ( u1 * u2 + v1 * v2 ) / norm( u2 , v2 ) );
-  u1 -= q * u2;
-  v1 -= q * v2;
-  if( norm( u1 , v1 ) >= norm( u2 , v2 ) )
-   break;  // ( u2 , v2 ) is the shortest
+  return( double( std::sqrt( ( long double )( norm( u2 , v2 ) ) ) ) );
   }
- return( double( std::sqrt( norm( u2 , v2 ) ) ) );
+ using detail::Int128;
+ // the first step of the reduction of Gauss, on b1 = ( m , 0 ), which may
+ // be ( 2^64 , 0 ), and b2 = ( -a , 1 ), shorter: b1 + q b2 with q = [ a m
+ // / ( a^2 + 1 ) ]; from then on the components are below 2^64 and the
+ // squared norms below 2^128, since the area of the basis is m, so that
+ // integers of 128 bits make every step exact
+ std::uint64_t h;
+ const Word128 am = m ? Word128( h , detail::wideProduct( a , m , h ) )
+		      : Word128( a , 0 );
+ const Word128 a2( h , detail::wideProduct( a , a , h ) );
+ const std::uint64_t q0 = detail::roundedQuotient( am , a2 + Word128( 1 ) );
+ Int128 M;  // m as an integer of 128 bits
+ M.lo = m;
+ M.hi = m ? 0 : 1;
+ Int128 u1 = M - Int128( q0 ) * Int128( a ) , v1 = Int128( q0 ) ,
+	u2 = Int128( 0 ) - Int128( a ) , v2 = Int128( 1 );
+ while( detail::squaredNorm( u1 , v1 ) < detail::squaredNorm( u2 , v2 ) ) {
+  std::swap( u1 , u2 );
+  std::swap( v1 , v2 );
+  bool neg;
+  const Word128 d = detail::dotProduct( u1 , v1 , u2 , v2 , neg );
+  const Int128 q = detail::signedOf(
+    detail::roundedQuotient( d , detail::squaredNorm( u2 , v2 ) ) , neg );
+  u1 = u1 - q * u2;
+  v1 = v1 - q * v2;
+  }
+ const Word128 n = detail::squaredNorm( u2 , v2 );  // the shortest
+ return( double( std::sqrt( ( long double )( n.hi ) * 18446744073709551616.0L +
+			    ( long double )( n.lo ) ) ) );
  }
 
 namespace detail

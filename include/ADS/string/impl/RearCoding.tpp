@@ -168,7 +168,8 @@ inline RearCodedDictionary::RearCodedDictionary(
  std::array< std::uint64_t , 256 > fc{} , fr{} , fs{};
  for( std::size_t i = 0 ; i < f_n ; ++i ) {
   const std::string & s = D[ i ];
-  ADS_PRE( s.size() < ( std::size_t( 1 ) << 30 ) );
+  checkLimit( s.size() , ( std::uint64_t( 1 ) << 30 ) - 1 ,
+	      "the bytes of a string of RearCodedDictionary, 2^30" );
   const std::size_t l = from( i );
   if( i % b )
    ++fr[ std::min< std::size_t >( D[ i - 1 ].size() - l , 255 ) ];

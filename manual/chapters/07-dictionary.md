@@ -2456,6 +2456,20 @@ A pair that cannot be copied and whose move may throw is moved anyway, and
 then no table promises more than nothing is leaked. A value assigned to a key
 that is already there has the guarantee of its assignment.
 
+The tries and the other sequential dictionaries give the strong guarantee on an
+insertion (since 0.2.0): `Trie`, `RadixTree`, `AdaptiveRadixTree`,
+`BitmapTrie`, `JumpTrie` and `YFastTrie` make the nodes, the leaves and the
+entries of the tables that an insertion needs before they link the first of
+them (and take them away if a later one cannot be made), and so do
+`LinkedHashSet` (but for the rebuild of its index, a `ChainedHashTable`, after
+which the new item stays), `RoaringBitmap`, `DynamicPGMIndex::put()` and
+`PositionIndex::renumber()`. None of them recurses on the length of a key: the
+visits, the removals and the destructors of `Trie`, `RadixTree` and
+`AdaptiveRadixTree` follow explicit stacks (those of `Trie` and `RadixTree`
+once a key longer than 256 characters has been inserted, the height of the
+trie being bounded by the longest key), so that a key of millions of
+characters does not overflow the stack of a thread.
+
 ## 7.7 Cuckoo hashing {#sec-7-7}
 
 The cuckoo hashing of [Pagh and Rodler

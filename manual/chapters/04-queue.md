@@ -129,6 +129,16 @@ capacity.
 | `RealTimeMinQueue` | arrays with their minima, rotated by parts | $\Theta( n )$ | $O( 1 )$ W, `min()` $O( 1 )$ W | none |
 | `RealTimeMinDeque` | arrays with their minima, rebuilt by parts | $\Theta( n )$ | $O( 1 )$ W at both ends, `min()` $O( 1 )$ W | none |
 
+The insertions and the removals of `ArrayQueue`, `MinQueue` and `MinDeque`
+give the strong guarantee when a copy, a comparison or an allocation throws
+(since 0.2.0): when the items of `MinQueue` and `MinDeque` pass from one
+stack to the other, they are copied into the empty stack, which is emptied
+again if a copy throws; in `MinDeque` the stack left with the other half is
+rebuilt apart and put in place by a move that throws nothing.
+`RealTimeMinQueue` and `RealTimeMinDeque` allocate their arrays at the first
+insertion, not when they are built, so that building and moving them throws
+nothing.
+
 ## 4.2 A queue on a circular vector {#sec-4-2}
 
 A queue whose items stayed in the places from 0 on of a vector would move
@@ -153,8 +163,11 @@ through the vector as a band that wraps around its end ([Figure
 4.1](04-queue.md#fig-4-1), which replays the operations of the figure of [Morin
 2013, §2.3](Z-bibliography.md#ref-morin-cpp) on $m = 6$ places). When $n = m$
 the queue is full, and its precondition refuses `enqueue()`. Indeed, we fix the
-capacity when the queue is built, which allocates the $m$ places once (and
-builds $m$ items by their default constructor). We remark that the count $n$ is
+capacity when the queue is built, which allocates the $m$ places once, as raw
+memory: an item is built in its place by `enqueue()` and destroyed by
+`dequeue()`, so that the items need no default constructor (since 0.2.0), and
+`enqueue()` counts the item only once it is built, the strong guarantee if its
+copy throws. We remark that the count $n$ is
 not redundant: a vector that kept only the places of the front and of the back
 could not tell the full queue from the empty one, since both have the two
 places equal. A common alternative (e.g., in many textbooks) leaves one place
@@ -431,7 +444,7 @@ insertion at the back and a removal from the front change one counter each ($t$
 and $h$), and so do an insertion at the front (which decrements $h$) and a
 removal from the back (which decrements $t$). Thus the deque is empty when $h =
 t$, and full when $t - h = m$. Its places are raw memory, in which an item is
-built when it is inserted and destroyed when it is removed. Unlike
+built when it is inserted and destroyed when it is removed. As in
 `ArrayQueue`, the type of the items thus needs no default constructor, and a
 free place holds no item (which may matter for large items). With no places the
 mask is $m - 1 = 2^{64} - 1$, i.e., `capacity()` is 0.

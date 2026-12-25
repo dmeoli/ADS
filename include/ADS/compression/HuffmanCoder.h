@@ -138,6 +138,9 @@ namespace ADS
 ///
 /// Frozen: for production use, huff0 of FiniteStateEntropy is the
 /// reference implementation [see the file].
+/// \throw std::length_error if one of the first three streams takes
+///        \f$ 2^{32} \f$ bytes or more (an input of about 16 GiB), whose
+///        size the header keeps in 32 bits [see `narrow()`]
 /// \post the output decompresses to the input (audit)
 [[nodiscard]] inline std::vector< std::uint8_t >
 huffmanCompress( std::span< const std::uint8_t > in );

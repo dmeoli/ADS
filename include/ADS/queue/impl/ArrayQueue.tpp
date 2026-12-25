@@ -19,16 +19,29 @@ namespace ADS
 
 template< class T >
 ArrayQueue< T >::ArrayQueue( std::size_t dim )
-    : f_A( new T[ dim ] ) , f_size( 0 ) , f_head( 0 ) , f_capacity( dim )
+    : f_A( dim ? std::allocator< T >().allocate( dim ) : nullptr ,
+	   Free{ dim } ) ,
+      f_size( 0 ) , f_head( 0 ) , f_capacity( dim )
 { }
 
 template< class T >
 ArrayQueue< T >::ArrayQueue( const ArrayQueue & other )
-    : f_A( new T[ other.f_capacity ] ) , f_size( other.f_size ) , f_head( 0 ) ,
-      f_capacity( other.f_capacity )
+    : ArrayQueue( other.f_capacity )
 {
- for( std::size_t i = 0 , p = other.f_head ; i < f_size ; ++i ) {
-  f_A[ i ] = other.f_A[ p ];
+ // the queue is built once the delegated constructor returns: a copy that
+ // throws leaves its destructor the f_size items made so far
+ for( std::size_t p = other.f_head ; f_size < other.f_size ; ++f_size ) {
+  std::construct_at( f_A.get() + f_size , other.f_A[ p ] );
+  if( ++p == f_capacity )
+   p = 0;
+  }
+ }
+
+template< class T >
+ArrayQueue< T >::~ArrayQueue()
+{
+ for( std::size_t i = 0 , p = f_head ; i < f_size ; ++i ) {
+  std::destroy_at( f_A.get() + p );
   if( ++p == f_capacity )
    p = 0;
   }
@@ -77,6 +90,7 @@ T ArrayQueue< T >::dequeue( void )
  ADS_PRE( f_size > 0 );
  [[maybe_unused]] const std::size_t n = f_size;
  T t = std::move( f_A[ f_head ] );
+ std::destroy_at( f_A.get() + f_head );
  if( ++f_head == f_capacity )  // the place after, with no
   f_head = 0;                  // division
  --f_size;
@@ -93,7 +107,7 @@ void ArrayQueue< T >::enqueue( const T & v )
  std::size_t t = f_head + f_size;  // the place of the back
  if( t >= f_capacity )
   t -= f_capacity;
- f_A[ t ] = v;
+ std::construct_at( f_A.get() + t , v );
  ++f_size;
  ADS_POST( f_size == n + 1 );
  ADS_INVARIANT( fits() );

@@ -20,8 +20,7 @@ namespace ADS
 
 template< std::copy_constructible T , class C >
 RealTimeMinDeque< T , C >::RealTimeMinDeque( const RealTimeMinDeque & o )
-    : f_A
-{ Array( 16 ) , Array( 16 ) } , f_cells( o.f_cells )
+    : f_cells( o.f_cells )
 {
  o.forEach( [ & ]( const T & x ) { push_back( x ); } );
  }
@@ -58,6 +57,11 @@ template< std::copy_constructible T , class C >
 void RealTimeMinDeque< T , C >::push( int s , const T & x )
 {
  [[maybe_unused]] const std::size_t n = f_n;
+ if( f_A[ s ].capacity() == 0 ) {  // the first push of an empty deque
+  Array a( 16 ) , b( 16 );        // both, before any change
+  f_A[ 0 ] = std::move( a );
+  f_A[ 1 ] = std::move( b );
+  }
  f_cells.push( f_A[ s ] , x );
  ++f_n;
  afterOp();

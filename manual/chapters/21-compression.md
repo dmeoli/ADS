@@ -316,12 +316,15 @@ Hirschberg 1990](Z-bibliography.md#ref-larmore1990) ([Algorithm
 the cache of the first level. This limit usually costs a fraction of a percent
 on a text of bytes, since the optimum under it is found exactly. Second, the
 code is canonical, and its preamble is the lengths of the 256 bytes in 4 bits
-each. Third, the codewords are written from the least significant bit of a word
-of 64 bits, each turned around to keep the code prefix-free in the order of
-reading, and four of them are joined by shifts and stored at once. Fourth, the
-input is cut in four quarters, each coded into a separate stream. Since the
-four streams are decoded together, the four chains of dependences of the
-decoder (a lookup gives the length of a codeword, which gives the place of the
+each, followed by the sizes of the first three of the four streams in 32
+bits, so that `huffmanCompress()` throws `std::length_error` when one of them
+takes $2^{32}$ bytes or more (since 0.2.0). Third, the codewords are
+written from the least significant bit of a word of 64 bits, each turned
+around to keep the code prefix-free in the order of reading, and four of
+them are joined by shifts and stored at once. Fourth, the input is cut in
+four quarters, each coded into a separate stream. Since the four streams
+are decoded together, the four chains of dependences of the decoder (a
+lookup gives the length of a codeword, which gives the place of the
 next lookup) overlap in the pipeline of the processor; this is the interleaving
 of Zstandard ([Collet and Kucherawy 2021](Z-bibliography.md#ref-collet2021)).
 
@@ -1740,7 +1743,8 @@ first. `bwt()`, `FMIndex`, `HuffmanFMIndex`, `RIndex` and `MoveRIndex` take
 it from the engineered SA-IS of `ADS/string/SuffixSorting.h`, with entries of
 32 bits for the texts of fewer than $2^{31} - 1$ symbols and of 64 bits beyond
 (for `bwt()`, beyond its argument `wideFrom` (since 0.2.0), $2^{31} - 1$ by
-default), and with the row of the $\$$ given by the arithmetic of the places
+default, a larger one read as $2^{31} - 1$, past which the entries of 32 bits
+would wrap), and with the row of the $\$$ given by the arithmetic of the places
 instead of a shift of the array (`FMIndex` since 0.2.0: it took before the
 SA-IS of `ADS/string/SuffixArray.h`, and its construction ran about 2.4 times
 the instructions, with 55 bytes of heap per symbol at the peak against 11, the

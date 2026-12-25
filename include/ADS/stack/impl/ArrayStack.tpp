@@ -81,7 +81,8 @@ void ArrayStack< T >::push( const T & v )
 {
  ADS_PRE( f_size < f_capacity );
  [[maybe_unused]] const std::size_t n = f_size;
- f_A[ f_size++ ] = v;
+ f_A[ f_size ] = v;  // counted after the assignment, which may throw
+ ++f_size;
  ADS_POST( ( f_size == n + 1 ) && ( f_size <= f_capacity ) &&
 	   detail::equal( top() , v ) );
  }

@@ -239,6 +239,7 @@ class ObservableArray : public mod::Observed< ObservableArray< T , Policy > >
 
  /// the values of \f$ [ \mathit{first} , \mathit{last} ) \f$ in place of
  /// all those of the array, and `Rebuilt`
+ /// \pre the iterators are not into the array, as for `std::vector`
  template< std::input_iterator I >
  void assign( I first , I last );
 
