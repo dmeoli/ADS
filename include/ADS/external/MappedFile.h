@@ -9,10 +9,10 @@
  * from the disk at its first access and a page that a structure writes is
  * copied for the process and never reaches the file; without Boost, the
  * file is read whole into a block aligned to a page, on which the views
- * are made in the same way. The copies of a `MappedFile` share the mapping, which
- * is released with the last of them, as a `std::shared_ptr` does, but in a
- * single pointer, since the allocators of the words of the succinct
- * structures hold one [see `BitVector.h`].
+ * are made in the same way. The copies of a `MappedFile` share the
+ * mapping, which is released with the last of them, as a `std::shared_ptr`
+ * does, but in a single pointer, since the allocators of the words of the
+ * succinct structures hold one [see `BitVector.h`].
  *
  * An allocator that holds a mapping takes the bytes that the reader of a
  * file offers it, `offer()`, at its next allocation of that size, `take()`,

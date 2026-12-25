@@ -39,7 +39,9 @@
  *   characters for \f$ c > 2 \f$, \f$ \mathit{FC}( D ) \f$ being those of
  *   the front coding (each string stored whole is paid for by the
  *   \f$ c | s_i | \f$ characters coded since the anchor before it, as
- *   Bender, Farach-Colton and Kuszmaul prove): the time controls the space.
+ *   Bender, Farach-Colton and Kuszmaul prove): the characters read control
+ *   the space (`access()` also steps over each string since the anchor,
+ *   which repeated strings, of empty rests, can make many more).
  *
  * Both search by prefix as the two-level scheme of chapter 9, Searching
  * Strings by Prefix, of Ferragina's book: a binary search on the anchors,

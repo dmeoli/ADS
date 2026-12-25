@@ -19,8 +19,10 @@
  * occurrences of \f$ w \f$ in \f$ s \f$, in their order; one has
  * \f$ H_k \le H_0 \f$, and \f$ H_k \f$ is the measure reached by the models
  * of context [see `PPM.h`] and by the compressors built on the
- * Burrows-Wheeler transform [see `BurrowsWheeler.h`]. Each function takes
- * \f$ O( |s| \log |s| ) \f$ time, the counts being kept in ordered maps.
+ * Burrows-Wheeler transform [see `BurrowsWheeler.h`]. The entropy of order
+ * 0 takes \f$ O( |s| \log |s| ) \f$ time, and that of order \f$ k \f$
+ * \f$ O( k |s| \log |s| ) \f$, the counts being kept in ordered maps whose
+ * keys are the contexts, compared in up to \f$ k \f$ steps.
  *
  * The contracts [see `Contract.h`]: the frequencies are not negative and
  * not all 0, and \f$ H_k( s ) \le H_0( s ) \f$ is checked on the result. The

@@ -153,10 +153,10 @@ gives his class, or his exercise in the C++ edition.
 | Realization | Morin | `operator[]` | `insert()`, `erase()` | space beyond $n$ items |
 |---|---|---|---|---|
 | `ArraySequence` | `ArrayStack`, `FastArrayStack` (§2.1, §2.2) | $O( 1 )$ | $O( 1 + n - i )$ | $\le 3 n$ places |
-| `RingDeque` | `ArrayQueue`, `ArrayDeque` (§2.3, §2.4) | $O( 1 )$ | $O( 1 + \mu )$ | $< 2 \hat{n} + 8$ places in all, $\hat{n}$ the largest $n$ |
+| `RingDeque` | `ArrayQueue`, `ArrayDeque` (§2.3, §2.4) | $O( 1 )$ | $O( 1 + \mu )$ | $< 2 \hat{n} + 8$ places in all, $\hat{n}$ the largest $n$ or argument of `reserve()` |
 | `DualArrayDeque` | `DualArrayDeque` (§2.5) | $O( 1 )$ | $O( 1 + \mu )$ | those of its two stacks |
 | `Treque` | exercise 2.3 | $O( 1 )$ | $O( 1 + \min\{ \mu , \lvert n / 2 - i \rvert \} )$ | those of two `RingDeque` |
-| `ContiguousDeque` | exercise 2.8 | $O( 1 )$ | $O( 1 + \mu )$ | $\le 8 n + 24$ places |
+| `ContiguousDeque` | exercise 2.8 | $O( 1 )$ | $O( 1 + \mu )$ | $\le 8 n + 24$ places, but after a `clear()` until the next removal |
 | `RootishArrayStack` | `RootishArrayStack` (§2.6) | $O( 1 )$ | $O( 1 + n - i )$ | $O( \sqrt{n} )$ |
 | `DualArrayDeque` on `RootishArrayStack` | exercise 2.9 | $O( 1 )$ | $O( 1 + \mu )$ | $O( \sqrt{n} )$ |
 | `TieredVector` | exercises 2.10, 2.11 | $O( 1 )$ | $O( 1 + \min\{ \mu , \sqrt{n} \} )$ | $O( \sqrt{n} )$ |
@@ -520,7 +520,8 @@ $D[ k ]$ is the item of rank $k$.
 $O( 1 )$ amortized time, and an insertion or a removal at the rank $i$
 takes $O( 1 + \min\{ i , n - i \} )$ amortized time. Also, $n$ insertions
 move fewer than $2 n$ items in the doublings, and the places are fewer
-than $2 n + 8$ for $n$ items at the largest.*
+than $2 n + 8$ for $n$ items at the largest (and no call of `reserve()` with
+a larger argument, which doubles the places up to it).*
 
 *Proof.* The shift of [Algorithm 2.4](02-sequence.md#alg-2-4) moves $i - 1$
 items on the front side, which it takes when $i < n / 2$, and $n - i - 1$
@@ -643,7 +644,9 @@ from one end to the other, the shorter way round ([Morin 2013, exercise
 --8<-- "generated/DualArrayDeque-rotate.pseudo.md"
 
 <span id="lem-2-10"></span>**Lemma 2.10.** *The balance in place of a
-`DualArrayDeque` of $n$ items makes $n$ moves, and the two stacks hold at
+`DualArrayDeque` of $n$ items makes $n$ moves (plus the $O( n )$ moves of the
+reallocations of the smaller stack when it is a vector that grows, none on a
+`RootishArrayStack`), and the two stacks hold at
 most $n + t \le \lceil 3 n / 2 \rceil$ items at once, where $t \le \lceil n
 / 2 \rceil$, and $t < n / 2$ unless $S$ was empty. Also, `rotate( r )`, with
 $r$ reduced modulo $n$, takes $O( 1 + \min\{ r , n - r \} )$ amortized
@@ -652,7 +655,9 @@ time.*
 *Proof.* $S$ receives $t$ items by `push_back()` and moves each of its
 $|S|$ items once, and $G$ moves once each of the $|G| - t$ items it keeps
 before it gives back its $t$ top places, which then hold only the husks of
-moves. The moves are thus $|S| + t + |G| - t = n$, and before the pops the
+moves. The moves are thus $|S| + t + |G| - t = n$ (besides those of the
+reallocations of $S$, fewer than twice its final size by its doubling when it
+is a vector), and before the pops the
 stacks hold $|S| + t + |G| = n + t$ items. If $G = F$, then $t = |F| -
 \lfloor n / 2 \rfloor \le \lceil n / 2 \rceil$, with equality only for $|F|
 = n$; if $G = B$, then $t = \lfloor n / 2 \rfloor - |F| \le n / 2$, with
@@ -1395,8 +1400,10 @@ unlinks the cell $p$ in two assignments.
 
 In ADS we make the sentinel a member of the list rather than a cell of the
 heap. Moving a list thus relinks its first and last cells to the new sentinel
-in $O( 1 )$ time and allocates nothing, and it leaves the list moved from empty
-and still usable. As in `SinglyList`, the cells come from an `ObjectPool`.
+in $O( 1 )$ time and allocates nothing (besides the item `T()` of the new
+sentinel, which allocates when the default constructor of `T` does), and it
+leaves the list moved from empty and still usable. As in `SinglyList`, the
+cells come from an `ObjectPool`.
 However, a pool is usually no gain for a list of a few cells, which still takes
 a block and a header per block, and a structure of many short lists (e.g., the
 chains of `ChainedHashTable`, chapter [7](07-dictionary.md#ch-7)) takes `List<
@@ -1476,8 +1483,11 @@ $O( n_1 + n_2 )$ for lists of $n_1$ and $n_2$ items, and no item is moved. With
 pooled cells, `truncate( i )` takes $O( 1 + n - i )$ amortized time, `deal()`
 $O( n )$ and `takeFirst()` $O( 1 )$ amortized, and `absorb()` and `merge()`
 take, besides $O( 1 )$ and $O( n_1 + n_2 )$, the time of `ObjectPool::adopt()`,
-which is linear in the number of the blocks of the pool that adopts. Both
-merges are stable.*
+which is linear in the number of the blocks of the pool that adopts (of the
+other pool when the first one keeps the blocks of a `clear()`), blocks that a
+pool keeps however its size falls, so that they depend on the largest size of
+the pool and on the pools it adopted, not on $n_1$ and $n_2$. Both merges are
+stable.*
 
 *Proof.* `isPalindrome()` compares the cells of rank $j$ and $n - 1 - j$ for
 $j < \lfloor n / 2 \rfloor$, walking inward from both ends. Then `rotate( r )`
@@ -1595,14 +1605,14 @@ Algorithm L, on the runs of [McIlroy 1993](Z-bibliography.md#ref-mcilroy1993)).
 --8<-- "generated/ListSort-listSort.pseudo.md"
 
 <span id="lem-2-21"></span>**Lemma 2.21.** *`listSort()` sorts a list of
-$n$ items and $r$ runs with $O( n \log r )$ comparisons, of which $n - 1 +
-r'$ in the cut into runs, $r' \le r$ the runs of two items or more (hence
-$n$ comparisons in all on a sorted or a reversed list of $n \ge 2$ items),
-and with $O( 1 )$ space beyond the array of 64 runs.*
+$n$ items and $r$ runs with $O( n \log r )$ comparisons, of which $n - 1$
+in the cut into runs (hence $n - 1$ comparisons in all on a sorted or a
+reversed list of $n \ge 1$ items), and with $O( 1 )$ space beyond the array
+of 64 runs.*
 
-*Proof.* The cut into runs compares each item with the next one, and the
-first two items of each run of two items or more twice, once to choose the
-direction of the run and once in the loop that extends it; a sorted or a
+*Proof.* The cut into runs compares each item with the next one once: the
+comparison of the first two items of a run chooses its direction, and the
+loop that extends the run starts from the second one; a sorted or a
 reversed list is a single run, which no merge touches. A run takes part in a
 merge each time the carry passes over its place, i.e., in at most $\lceil
 \log_2 r \rceil + 1$ merges, each of which costs a comparison per item at
@@ -1995,13 +2005,14 @@ the level $l$ has the width $\mathrm{index}( x.\mathit{next}[ l ] ) -
 \mathrm{index}( x )$, then the widths of each level sum to $n + 1$, and the
 search of the index $i$ that sums the widths and goes right while the sum
 stays at most $i$ ends at the node of index $i$, in $O( \log n )$ expected
-time.*
+time (for $n \le 2^{32}$, the levels being at most 32).*
 
 *Proof.* On each level the widths telescope from the index $-1$ of the head to
 the index $n$ of nil. Along the search the sum of the widths followed is the
 index of the node reached. Hence the search is that of a skip list whose
 keys are the indices, and [Lemma 7.34](07-dictionary.md#lem-7-34) bounds its
-expected length by $2 \log_2 n + O( 1 )$. $\square$
+expected length by $2 \log_2 n + O( 1 )$ when the levels are not capped below
+$\log_2 n$, i.e., for $n \le 2^{32}$. $\square$
 
 An insertion at the index $i$ draws the levels $\ell$ of the new node, and it
 follows the search path of the predecessor, the index $i - 1$. On a level
@@ -2061,12 +2072,15 @@ list absorbed, of $m$ items and $L_s$ levels.
 
 <span id="thm-2-7"></span>**Theorem 2.7.** *`SkipListSequence` realizes the
 LIST with `get()`, `set()`, `add()`, `remove()`, `truncate()` and `absorb()`
-in $O( \log n )$ expected time.*
+in $O( \log n )$ expected time for $n \le 2^{32}$, and in
+$O( \log n + n / 2^{31} )$ expected time beyond.*
 
 *Proof.* Each operation follows one search path, of $O( \log n )$ expected
 length by [Lemma 2.27](02-sequence.md#lem-2-27), and changes $O( 1 )$
 links and widths per level, on $O( \log n )$ expected levels
-([Lemma 7.37](07-dictionary.md#lem-7-37)). An insertion and a removal keep
+([Lemma 7.37](07-dictionary.md#lem-7-37)). The levels are at most 32, so
+that the top one holds $n / 2^{31}$ nodes in expectation, which a search
+may walk; this is $O( 1 )$ for $n \le 2^{32}$. An insertion and a removal keep
 the sums of [Lemma 2.27](02-sequence.md#lem-2-27), since the width added or
 removed on a level is the one item added or removed below it. $\square$
 
@@ -2346,10 +2360,14 @@ class OrderMaintenanceList
 
 The functions of `ADS/sequence/SequenceAlgorithms.h` use only the operations
 of the SEQUENCE, and therefore they run on any realization (a `List` and an
-`ArraySequence` alike), with the cost of the scan (2.1), i.e., $\Theta( n )$
-calls of `next()` and `read()`. First, `search()` compares the item with the
-items in order and returns its place counted from 0, or $-( n + 1 )$ when it
-misses. On a sorted sequence `searchOrdered()` stops at the first larger
+`ArraySequence` alike); the searches, `sublist()`, `order()` and
+`mergeSorted()` have at most the cost of the scan (2.1), i.e., $O( n )$ calls
+of `next()` and `read()`, while `removeDuplicates()`, `bubbleSort()` and
+`naturalMergeSort()` have the costs of [Lemma 2.31](02-sequence.md#lem-2-31)
+and [Lemma 2.32](02-sequence.md#lem-2-32). First, `search()` compares the
+item with the items in order and returns its place counted from 0, or
+$-( n + 1 )$ when it misses. On a sorted sequence `searchOrdered()` stops at
+the first larger
 item and returns $-c$ when it misses, $c$ the items compared ($-1$ on the
 empty sequence); however, the comparisons stay $\Theta( n )$ in the worst
 case, since the positions give no access to the middle (the binary search of
@@ -2396,16 +2414,18 @@ the duplicates and the two sorts of a sequence ([Montresor 2025,
 --8<-- "generated/SequenceAlgorithms-naturalMergeSort.pseudo.md"
 
 <span id="lem-2-31"></span>**Lemma 2.31.** *On sequences of $n$, $n_1$ and
-$n_2$ items, `search()` and `lowerBound()` make at most $n$ comparisons,
-`searchOrdered()` at most $2 n$ and `order()` at most $2 ( n - 1 )$. The
+$n_2$ items, `search()` makes at most $n$ comparisons, `lowerBound()` at
+most $n + 1$, `searchOrdered()` at most $2 n$ and `order()` at most
+$2 ( n - 1 )$. The
 merge `mergeSorted()` is stable, and it makes at most $n_1 + n_2 - 1$
 comparisons (none if a sequence is empty). Also, `removeDuplicates()` makes at
 most $n ( n - 1 ) / 2$ comparisons and $n - 1$ calls of `remove()`, and
 `bubbleSort()` makes at most $n$ passes of $n - 1$ comparisons each, and as
 many swaps as the inversions of the sequence, at most $n ( n - 1 ) / 2$.*
 
-*Proof.* `search()` and `lowerBound()` compare each item once, and
-`searchOrdered()` and `order()` twice at most (an equality and an order, or
+*Proof.* `search()` compares each item once, `lowerBound()` each item once
+and the item where it stops once more, for equality, and `searchOrdered()`
+and `order()` twice at most (an equality and an order, or
 two orders). Each step of the merge compares two items and appends one, and
 the last item is appended with no comparison, after one sequence is
 exhausted; an item of the second sequence goes first only if it is smaller,

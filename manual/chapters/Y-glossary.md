@@ -236,7 +236,8 @@ $1.125 n$ cells ([§10.10](10-set.md#sec-10-10)).
 subtractions instead of divisions ([§17.8](17-numeric.md#sec-17-8)).
 
 **Binary heap.** A complete binary tree, laid out in a vector, whose nodes
-are heap-ordered; it inserts and removes the minimum in $O( \log n )$ time
+are heap-ordered; it inserts in $O( \log n )$ amortized time (the vector
+doubles when it is full) and removes the minimum in $O( \log n )$ time
 ([§9.3](09-priority.md#sec-9-3)).
 
 **Binary packing.** The code of a block of integers with the same number of
@@ -265,7 +266,8 @@ the succinct structures, with rank and select added by a directory
 ([§22.2](22-succinct.md#sec-22-2)).
 
 **Bit vectors of Myers.** The computation of a column of the table of the
-edit distance in $O( 1 )$ operations on words, by the vertical and
+edit distance in $O( 1 )$ operations on words for a pattern of $m \le 64$
+characters ($O( \lceil m / 64 \rceil )$ in general), by the vertical and
 horizontal differences of adjacent entries packed as bits
 ([§15.4.5](15-string.md#sec-15-4-5)).
 
@@ -597,7 +599,8 @@ an orientation of the edges in which each vertex receives at most one edge
 
 **Cuckoo hashing.** The hashing that gives each key two places and keeps it
 in one of them, evicting the key that occupies it to its other place; a
-lookup reads at most two places ([§7.7](07-dictionary.md#sec-7-7)).
+lookup reads at most two places, and the few places of the stash where
+there is one ([§7.7](07-dictionary.md#sec-7-7)).
 
 **Current arc.** In the push-relabel, the edge of a node from which its
 next discharge starts: it stays at the edge that emptied the excess and goes
@@ -1249,9 +1252,11 @@ category its moves allow in constant time
 **Iterators (operations).** The operations of an abstract data type that
 visit its items ([§1.2](01-introduction.md#sec-1-2)).
 
-**Jacobson directory.** The two-level directory of counts, by superblocks
-and blocks, that gives the rank of a vector of bits in $O( 1 )$ time with
-$o( m )$ extra bits ([§22.3](22-succinct.md#sec-22-3)).
+**Jacobson directory.** The two-level directory of counts, by superblocks and
+blocks, that gives the rank of a vector of bits in $O( 1 )$ time with $o( m )$
+extra bits (the `RankSelect` of ADS takes blocks of constant size instead, and
+25% of $m$ bits more for the rank alone, about 53% to 54% with the two selects
+that it builds by default) ([§22.3](22-succinct.md#sec-22-3)).
 
 **Join.** The operation that, from two balanced trees whose keys are
 smaller and larger than a key $k$, returns a balanced tree of all their
@@ -1275,8 +1280,10 @@ values those of largest value within a capacity, solved by dynamic
 programming in pseudopolynomial time ([§13.7](13-algorithm.md#sec-13-7)).
 
 **Knuth, Morris and Pratt search.** The search of a pattern that, after a
-mismatch, shifts it by its longest border, never reading a character of the
-text twice, in $O( n + m )$ time ([§15.2.1](15-string.md#sec-15-2-1)).
+mismatch, shifts it by its longest border, never moving back on the text (a
+character of the text is compared again only after a mismatch, so that the
+comparisons are at most $2 n$), in $O( n + m )$ time
+([§15.2.1](15-string.md#sec-15-2-1)).
 
 **Kraft inequality.** The bound $\sum_c 2^{-\ell( c )} \le 1$ on the
 lengths of a prefix-free code ([§21.2](21-compression.md#sec-21-2)).
@@ -1857,9 +1864,11 @@ arrival (FIFO) ([Chapter 4](04-queue.md#ch-4)).
 is removed next: FIFO for a queue, LIFO for a stack, the least priority for
 a priority queue ([§1.3.1](01-introduction.md#sec-1-3-1)).
 
-**Quicksort.** The sort by divide and conquer that partitions the items
-around a pivot and sorts the two parts recursively, in $O( n \log n )$
-expected time with a random pivot ([§12.6](12-sort.md#sec-12-6)).
+**Quicksort.** The sort by divide and conquer that partitions the items around
+a pivot and sorts the two parts recursively, in $O( n \log n )$ expected time
+with a random pivot (the quicksorts of ADS pivot on the first item or on a
+median of three, and are $O( n \log n )$ on average over the permutations of
+the input, $\Theta( n^2 )$ in the worst case) ([§12.6](12-sort.md#sec-12-6)).
 
 **Radix heap.** The monotone priority queue of integer keys that keeps its
 items in buckets of exponentially growing ranges above the last minimum
@@ -2320,7 +2329,9 @@ a text that lists them in lexicographic order
 
 **Suffix automaton.** The smallest deterministic automaton that accepts the
 suffixes of a string (the directed acyclic word graph), built online in
-linear time ([§15.5.4](15-string.md#sec-15-5-4)).
+$O( n )$ amortized time for a constant alphabet ($O( n \sigma )$ in ADS,
+whose states search their transitions linearly among $\sigma$ distinct
+bytes) ([§15.5.4](15-string.md#sec-15-5-4)).
 
 **Suffix link.** The pointer from the node of a suffix tree (or the state
 of a suffix automaton) spelling $c \alpha$ to the one spelling $\alpha$
@@ -2375,8 +2386,9 @@ that the visit needs no stack ([§8.3.4](08-tree.md#sec-8-3-4)).
 
 **Tiered vector.** The LIST of Goodrich and Kloss that keeps its items in
 circular blocks of $b$ places, $b$ a power of 2, so that an insertion in
-the middle shifts $O( \sqrt{n} )$ items and the access by index stays $O( 1
-)$ ([§2.7](02-sequence.md#sec-2-7)).
+the middle shifts $O( \sqrt{n} )$ items amortized (the items are copied
+into new blocks when $n$ leaves $[ b^2 / 4 , 4 b^2 ]$) and the access by
+index stays $O( 1 )$ ([§2.7](02-sequence.md#sec-2-7)).
 
 **Time.** The cost of an operation in the model of computation, bounded in
 the worst case, amortized or in expectation
@@ -2540,7 +2552,9 @@ counts of the messages sent and received to detect the termination
 
 **Wavelet matrix.** The succinct representation of a sequence of integers
 of $w$ bits as $w$ vectors of bits with rank and select, which answers
-access, rank and select on the symbols in $O( w )$ time
+access and rank on the symbols in $O( w )$ time, and select in $O( w )$
+time where the 1s of each level are spread evenly ($O( w \log( n / 256 ) )$
+in the worst case, on the sparse groups of the select of its vectors)
 ([§22.9](22-succinct.md#sec-22-9)).
 
 **Width.** The number of the items of the bottom list that a link of a skip
@@ -2595,7 +2609,7 @@ to a key of a splay tree that was accessed $k$ accesses before costs $O(
 
 **X-fast trie.** The binary trie that keeps a hash table of the prefixes of
 each level, so that the deepest node of the path of a key is found by a
-binary search on the depth in $O( \log w )$ time
+binary search on the depth in $O( \log w )$ expected time
 ([§7.11.2](07-dictionary.md#sec-7-11-2)).
 
 **XOR list.** A doubly linked list whose cells keep one word of links, the
@@ -2608,8 +2622,9 @@ a state of a few words changed by shifts, rotations and exclusive ors
 
 **Y-fast trie.** The structure of Willard that keeps a random sample of the
 keys, the representatives, in an x-fast trie and the groups between them in
-balanced trees, with $O( \log w )$ expected time per operation in $O( n )$
-space ([§7.11.3](07-dictionary.md#sec-7-11-3)).
+trees balanced in expectation (treaps), with $O( \log w )$ expected time
+per operation (amortized for the insertions and the removals) in $O( n )$
+expected space ([§7.11.3](07-dictionary.md#sec-7-11-3)).
 
 **Z-function.** The array whose entry $i$ is the length of the longest
 common prefix of a string and of its suffix $i$, computed in linear time

@@ -10,8 +10,9 @@
  * `ArrayArchive`, with no sorting when the rows are sorted) or from its
  * edges, and its offsets, heads and weights are views of NumPy over the
  * arrays of the graph, also in the interleaved layout (by the strides of
- * the pairs) and in a graph opened by `restore_mapped()` (over the mapped
- * file).
+ * the pairs); in a graph opened by `restore_mapped()` they are views over
+ * the mapped file when its arrays are separate, and over the copy of the
+ * pairs in the interleaved layout.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n

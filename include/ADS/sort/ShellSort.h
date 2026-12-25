@@ -5,8 +5,9 @@
  * Shell Sort (section 15.1), a local search that lowers the number of
  * inversions: an insertion sort of the items \f$ h \f$ apart, for decreasing
  * gaps \f$ h \f$ down to 1, so that the far items move first and the last
- * pass, the insertion sort, finds the vector almost sorted. In place,
- * iterative, not stable; its time depends on the gaps:
+ * pass, the insertion sort, finds the vector almost sorted. In place
+ * (besides the vector of the gaps), iterative, not stable; its time depends
+ * on the gaps:
  *
  * - `knuthGaps()`, the \f$ h = ( 3^i - 1 ) / 2 \f$, i.e.,
  *   \f$ 1 , 4 , 13 , 40 , 121 , \ldots \f$ of the book, \f$ O( n^{1.5} ) \f$

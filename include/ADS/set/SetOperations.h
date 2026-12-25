@@ -10,9 +10,11 @@
  * \f$ A \setminus B \f$ the items of \f$ B \f$ not in \f$ A \f$. On the hash
  * tables, with \f$ n_X \f$ keys in a table of size \f$ m_X \f$, they take
  * \f$ O( \max( m_A , n_A ) + \max( m_B , n_B ) ) \f$ expected time
- * (exercise 8.6), on the Red-Black trees \f$ O( n + m \log( n + m ) ) \f$
- * (exercise 8.7). The realizations that do better have their own [see
- * `BoolSet.h`, `ListSet.h` and `SortedListSet.h`].
+ * (exercise 8.6), on the Red-Black trees
+ * \f$ O( ( n + m ) \log( n + m ) ) \f$, \f$ n \f$ and \f$ m \f$ the sizes of
+ * \f$ A \f$ and \f$ B \f$ (cf. exercise 8.7). The realizations that do
+ * better have their own [see `BoolSet.h`, `ListSet.h` and
+ * `SortedListSet.h`].
  *
  * The contracts [see `Contract.h`]: the result of each operation holds,
  * item by item, what its name says, an audit [see

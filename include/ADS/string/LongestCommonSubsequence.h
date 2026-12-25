@@ -14,7 +14,9 @@
  *   \end{array} \right.
  * \f]
  * \f$ \Theta( m n ) \f$ time. `lcsMemo()` is the memoized version of the
- * book, which solves only the subproblems that it reaches. `diff()` reads
+ * book, which solves only the subproblems that it reaches (still in
+ * \f$ \Theta( m n ) \f$ time and space, for the table that it allocates and
+ * marks). `diff()` reads
  * the differences from the table in \f$ O( m + n ) \f$, as the Unix command
  * does on the lines of two files (exercise 13.10): the items of \f$ P \f$
  * only marked `'-'`, the items of \f$ T \f$ only `'+'`, the common ones

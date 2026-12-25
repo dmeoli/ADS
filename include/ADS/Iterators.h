@@ -60,9 +60,10 @@
  * - `PathIterator` visits a binary tree in symmetric order keeping the path
  *   from the root to the current node, so that it needs no link to the
  *   parent and goes both ways; a policy `P` gives the root, the children and
- *   the reading of a node, as for `SlotIterator`. A step costs
+ *   the reading of a node, as for `SlotIterator`. A prefix step costs
  *   \f$ O( 1 ) \f$ amortized over a whole visit and \f$ O( h ) \f$ at
- *   most, the path \f$ O( h ) \f$ space.
+ *   most, the path \f$ O( h ) \f$ space; a postfix step, as any copy of
+ *   the iterator, also copies the path, in \f$ O( h ) \f$ time.
  *
  * - `WalkIterator` follows the nodes of a tree (pointers or indices) by a
  *   policy `P` whose `next( o , n , root )`, `o` a pointer to the owner (nil
@@ -947,14 +948,16 @@ class PathIterator
   return( *this );
   }
 
- /// to the next node, returning the iterator before the step
+ /// to the next node, returning the iterator before the step, a copy of
+ /// the path in \f$ O( h ) \f$ time besides the step
  PathIterator operator++( int ) {
   auto t = *this;
   ++*this;
   return( t );
   }
 
- /// to the previous node, returning the iterator before the step
+ /// to the previous node, returning the iterator before the step, a copy
+ /// of the path in \f$ O( h ) \f$ time besides the step
  PathIterator operator--( int ) {
   auto t = *this;
   --*this;

@@ -550,7 +550,8 @@ $O( 1 )$ amortized time per tuple after it, with at most 4 evaluations of
 the condition of line 6 per tuple on the average; the same
 holds for `permutationsLex()` on $n$ distinct items, whose work per
 permutation is at most proportional to $\sum_{k \ge 0} ( k + 1 ) / k! =
-2 e$.*
+2 e$, but for the time before the first visit, $O( n \log n )$ for the sort
+of its copy of the items.*
 
 *Proof.* Let $\ell_1 > \ell_2 > \cdots$ be the places of radix larger than
 1, from the right. A step after a tuple clears exactly the places
@@ -1028,7 +1029,10 @@ $2 n C_n + 1$, each with $O( 1 )$ work. $\square$
 
 In `FastGeneration.h`, the generators visit the same objects as their
 counterparts of `Generation.h`, with the work per object brought down to a
-few instructions; in a typical use, the visit then takes most of the time.
+few instructions (for `forEachPermutationLex()` when the last items are
+distinct, and for `forEachCombination()` when $t$ is not close to $n$: with
+$t = n - 1$ the last place takes one value per pass, and the successor runs
+at each object); in a typical use, the visit then takes most of the time.
 Their common device is to unroll the last places, which change at each step.
 The general step of the algorithm then runs once each few objects, and
 the straight-line code in between does one store or one swap per object.

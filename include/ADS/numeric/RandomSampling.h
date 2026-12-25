@@ -18,8 +18,10 @@
  * - `sampleByDictionary()` keeps the random positions in a hash
  *   table, the repeated ones drawn again; with \f$ n \leq N / 2 \f$ a draw
  *   repeats with probability below \f$ 1 / 2 \f$, hence \f$ O( n ) \f$
- *   expected time and space, and for \f$ n > N / 2 \f$ the
- *   \f$ N - n \f$ positions left out are drawn instead.
+ *   expected draws and space, and \f$ O( n \log n ) \f$ time with the sort
+ *   of the positions, and for \f$ n > N / 2 \f$ the \f$ N - n \f$
+ *   positions left out are drawn instead, the others then given in
+ *   \f$ O( N ) \f$ by a scan.
  * - `sampleBySorting()` sorts the positions drawn by a bucket sort:
  *   \f$ n \f$ random positions sorted by \f$ n \f$ buckets of width
  *   \f$ \lceil N / n \rceil \f$, \f$ O( 1 ) \f$ expected items each, sorted

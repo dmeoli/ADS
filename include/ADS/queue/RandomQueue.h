@@ -4,7 +4,8 @@
 /** @file
  * The random queue of exercise 2.2 of Morin's book, beyond the book: a bag
  * in which `push()` puts an item and `pop()` takes one out chosen uniformly
- * at random among those inside, both in \f$ O( 1 ) \f$ amortized time. The
+ * at random among those inside, `push()` in \f$ O( 1 ) \f$ amortized time
+ * and `pop()` in \f$ O( 1 ) \f$ expected time (by the rejection below). The
  * items are the first \f$ n \f$ places of a `std::vector`, which grows by
  * a constant factor; `pop()` draws a place \f$ j \f$ uniform in
  * \f$ [ 0 , n ) \f$, swaps it with the last one and removes the last one,
@@ -94,7 +95,7 @@ class RandomQueue
  void push( T && x ) { f_A.push_back( std::move( x ) ); }
 
  /// takes out an item chosen uniformly at random and returns it,
- /// \f$ O( 1 ) \f$ (Morin's `remove()`)
+ /// \f$ O( 1 ) \f$ expected (Morin's `remove()`)
  ///
  /// In pseudocode (Morin, exercise 2.2), \f$ A[ 0 .. n - 1 ] \f$ the items:
  /// \f[

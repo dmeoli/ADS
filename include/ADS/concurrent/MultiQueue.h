@@ -13,9 +13,10 @@
  * its own and with the key of its minimum kept apart in an atomic word,
  * which the other threads read without the lock. A push puts the pair in
  * a random queue whose lock it takes at the first try, and draws another
- * one when the lock is held. A pop reads the minima of two distinct random
- * queues, locks the queue with the smaller one, if free (draws two other
- * queues otherwise), and takes its minimum. The pop therefore returns an
+ * one when the lock is held (only the scan below waits for a lock). A pop
+ * reads the minima of two distinct random queues, locks the queue with the
+ * smaller one, if free (draws two other queues otherwise), and takes its
+ * minimum. The pop therefore returns an
  * item that is not always the least of all: its <em>rank error</em> is the
  * number of the pairs present with a smaller key. With \f$ n \f$ queues in
  * the sequential model (the pairs spread at random over the queues, then
@@ -54,7 +55,8 @@
  * by default the 8-ary heap, and for the keys of `packFG()`, the pairs
  * \f$ ( f , g ) \f$ of a best-first search with integer costs, the
  * BucketHeap of `BucketQueue.h`, whose pushes and pops take \f$ O( 1 ) \f$
- * amortized time against the \f$ O( \log n ) \f$ of the heap (cf. the
+ * amortized time against the \f$ O( \log m ) \f$ of the heap, for the
+ * \f$ m \f$ pairs of a queue (cf. the
  * MultiQueue of bucket queues of Zhang, Posluns and Jeffrey, whose buckets
  * are shared by the threads, where here each queue has its own under its
  * lock).
@@ -62,8 +64,10 @@
  * Dementiev show rank errors that grow about linearly in \f$ s \f$, which
  * is why \f$ s \f$ is a parameter, 1 for the bounds above.
  *
- * A pop returns nothing only after a scan of all the queues, each locked in
- * turn, found them empty: when no push runs at the same time, an empty
+ * A pop that finds both of its queues empty scans all the \f$ n \f$
+ * queues, each locked in turn (waiting for a lock held), at a cost of
+ * \f$ O( n ) \f$ locks and reads, and returns nothing only after the scan
+ * found them all empty: when no push runs at the same time, an empty
  * answer means an empty structure, which a search uses for its
  * termination. The locks are test-and-test-and-set on a byte, taken by an
  * exchange after a plain read; a pop holds one lock, a push one, and the

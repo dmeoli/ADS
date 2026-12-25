@@ -9,7 +9,9 @@
  * ancestor \f$ w \f$ whose subtree spans the key,
  * \f$ w.\mathit{min} \le k \le w.\mathit{max} \f$, and goes down from it as
  * usual. The climb and the descent take \f$ O( 1 + \log r ) \f$ expected time,
- * \f$ r \f$ the keys between \f$ k \f$ and the key of \f$ u \f$: the lowest
+ * \f$ r \f$ the keys between \f$ k \f$ and the key of \f$ u \f$, for a
+ * \f$ k \f$ between the smallest and the largest key (a \f$ k \f$ outside
+ * that range climbs to the root, \f$ O( \log n ) \f$ expected): the lowest
  * common ancestor of the two nodes in a treap is the node of largest priority
  * among the \f$ r + 2 \f$ keys from one to the other, and the expected
  * number of the ancestors of either node below it is \f$ O( \log r ) \f$,
@@ -17,8 +19,9 @@
  * which is the argument of Seidel and Aragon for their finger searches.
  * `fingerLookup()` keeps the node of the last search as the finger (part 3
  * of the exercise), so that a sequence of searches of keys
- * near each other costs \f$ O( 1 + \log r ) \f$ each instead of
- * \f$ O( \log n ) \f$; `lookupFrom()` starts from a node given by `finger()`
+ * near each other, and within the range of the keys, costs
+ * \f$ O( 1 + \log r ) \f$ each instead of \f$ O( \log n ) \f$;
+ * `lookupFrom()` starts from a node given by `finger()`
  * (part 2). `select()` and `rank()` read the sizes (exercise 7.10).
  *
  * It is a DICTIONARY [see `ADT.h`] with the `find(x)` of an SSet
@@ -142,12 +145,16 @@ class FingerTreap
 
  /// the value of \f$ k \f$, or nothing, by a search from the node of the
  /// last `fingerLookup()`, which becomes the node where this one ends, in
- /// \f$ O( 1 + \log r ) \f$ expected time (exercise 7.9 of Morin)
+ /// \f$ O( 1 + \log r ) \f$ expected time for a \f$ k \f$ between the
+ /// smallest and the largest key, \f$ O( \log n ) \f$ expected outside
+ /// (exercise 7.9 of Morin)
  [[nodiscard]] std::optional< V > fingerLookup( const K & k );
 
  /// the value of \f$ k \f$, or nothing, by a search from \f$ f \f$, in
  /// \f$ O( 1 + \log r ) \f$ expected time, \f$ r \f$ the keys between
- /// \f$ k \f$ and that of \f$ f \f$ (the `fingerFind(x,u)` of exercise 7.9
+ /// \f$ k \f$ and that of \f$ f \f$, for a \f$ k \f$ between the smallest
+ /// and the largest key (outside, the climb goes to the root, and the cost
+ /// is \f$ O( \log n ) \f$ expected; the `fingerFind(x,u)` of exercise 7.9
  /// of Morin)
  ///
  /// In pseudocode (exercise 7.9 of Morin, and Seidel and Aragon):

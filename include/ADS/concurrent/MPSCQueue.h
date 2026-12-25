@@ -14,7 +14,7 @@
  * and finds the next one linked it gives the block back to its lane, on a
  * stack that the producer empties at once (an exchange) when it needs a
  * block, before it allocates one. A lane in a steady state therefore cycles
- * over the same blocks, which stay in the caches: an item costs
+ * over the same blocks, which stay in the caches: a push costs
  * \f$ O( 1 ) \f$ time, a store of the count and no allocation, the count
  * and the link of a block share a line that only the producer writes, and
  * the consumer touches the lines of the producer once per batch; a lane
@@ -32,7 +32,11 @@
  * used by one thread at a time; the items of a producer come out in the
  * order in which it pushed them, and the consumer takes the lanes in turn,
  * draining the one it is on before the next. The lanes live as long as the
- * queue, also when their producer is gone, its items still to be taken.
+ * queue, also when their producer is gone, its items still to be taken;
+ * hence a pop also reads the count of each empty lane it passes, up to the
+ * \f$ L \f$ lanes ever made, and costs \f$ O( L ) \f$ time besides the
+ * \f$ O( 1 ) \f$ amortized of its items (\f$ \Theta( L ) \f$ for a
+ * `tryPop()` on an empty queue, and for each look of `waitPop()`).
  *
  * The contracts [see `Contract.h`]: \f$ B \ge 2 \f$ is a power of 2; only
  * one thread at a time calls the operations of the consumer, and only one

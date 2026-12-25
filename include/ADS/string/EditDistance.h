@@ -55,7 +55,9 @@
  *   matches of the diagonal (compared 8 bytes at a time), and the distance
  *   is the least \f$ d \f$ with \f$ F_d( n - m ) = m \f$,
  *   \f$ O( n + d^2 ) \f$ expected time on random strings and
- *   \f$ O( d ) \f$ space. They are used for \f$ d \f$ up to
+ *   \f$ O( d ) \f$ space (the code allocates the rounds for the largest
+ *   distance it tries, \f$ O( \min( k , n / 48 + 128 ) ) \f$ words). They
+ *   are used for \f$ d \f$ up to
  *   \f$ n / 48 + 128 \f$ (if \f$ m > 128 \f$), where they cost about as
  *   much as the blocks, and give up once the rows \f$ r \f$ reached by
  *   \f$ h = 32 , 64 , 128 , \ldots \f$ edits suggest a distance

@@ -4,7 +4,9 @@
 /** @file
  * The SET on any DICTIONARY with a foreach (sections 8.4 and 8.5):
  * `ChainedHashSet` and `OpenHashSet` on the hash tables, `contains()`,
- * `insert()` and `remove()` in \f$ O( 1 ) \f$ expected time and `forEach()`
+ * `insert()` and `remove()` in \f$ O( 1 ) \f$ expected amortized time, when
+ * the table is built with the restructuring on (the second argument of its
+ * constructor, false by default), and `forEach()`
  * in \f$ O( m + n ) \f$ and \f$ O( m ) \f$, \f$ m \f$ the size of the table;
  * `TreeSet` on a Red-Black tree, the three in \f$ O( \log n ) \f$ and
  * `forEach()` in \f$ O( n ) \f$, in order. Their operations of two sets are

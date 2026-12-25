@@ -21,7 +21,8 @@
  * from the right into one tree. The amortized bounds known for the two
  * passes are \f$ O( \log n ) \f$ for `deleteMin()` and
  * \f$ O( 2^{2 \sqrt{\log \log n}} ) \f$ for `insert()` and `decrease()`
- * (Pettie; \f$ O( 1 ) \f$ for `insert()`, Iacono), while Fredman proved that
+ * (Pettie; \f$ O( 1 ) \f$ for `insert()` with no `decrease()`, Iacono),
+ * while Fredman proved that
  * \f$ \Omega( \log \log n ) \f$ is needed by `decrease()` in this family of
  * heaps, against the \f$ O( 1 ) \f$ of the Fibonacci heap [see
  * `FibonacciHeapPriorityQueue.h`], whose constants are larger.
@@ -32,11 +33,13 @@
  * comparison, and `deleteMin()` first joins the list by the multipass
  * pairing (the trees linked in pairs from the front of a queue, the
  * result to its back, until one is left) and links it with the root;
- * it pays when the inserts outnumber the calls of `deleteMin()`.
+ * it pays when the inserts outnumber the calls of `deleteMin()`, and the
+ * bounds above, those of the two passes, are not claimed for it.
  *
  * The nodes come from an `ObjectPool` [see `ObjectPool.h`], which takes back
  * the node of `deleteMin()` for the next `insert()`, so that a node costs no
- * call to the allocator. The two passes run in place on the sibling
+ * call to the allocator once the pool has grown to the largest size of the
+ * heap. The two passes run in place on the sibling
  * pointers, with no stack and no vector.
  *
  * Beyond the PRIORITYQUEUE, `erase()` removes the item of any handle,

@@ -7,15 +7,16 @@
  * suffixes of \f$ T \$ \f$, where \f$ \$ \f$ is a terminator smaller than
  * every symbol, so that no suffix is a prefix of another and each one ends
  * in a leaf of its own. Every internal node but the root has at least two
- * children; hence there are at most \f$ n \f$ internal nodes. The label of
- * an edge is a substring of \f$ T \f$, kept as the place of one occurrence
- * and the string depths of its two ends, \f$ O( 1 ) \f$ space, and the tree
- * takes \f$ O( n ) \f$ space, though some
- * 10 to 20 \f$ n \f$ bytes in practice against the \f$ n \f$ integers of a
- * suffix array [see `SuffixArray.h`]. The children of a node are kept by
- * their first symbol in a balanced search tree (`std::map`), so that
- * branching costs \f$ O( \log \sigma ) \f$ for an alphabet of
- * \f$ \sigma \f$ symbols, and they are visited in the lexicographic order.
+ * children; hence there are at most \f$ n \f$ internal nodes. The label of an
+ * edge is a substring of \f$ T \f$, kept as the place of one occurrence and
+ * the string depths of its two ends, \f$ O( 1 ) \f$ space, and the tree takes
+ * \f$ O( n ) \f$ space, though about \f$ 270 n \f$ bytes for the nodes (5
+ * words and a `std::map` each, 48 bytes per child) and some \f$ 70 n \f$ more
+ * for the text, the leaves and the Euler tour, against the \f$ n \f$ integers
+ * of a suffix array [see `SuffixArray.h`]. The children of a node are kept by
+ * their first symbol in a balanced search tree (`std::map`), so that branching
+ * costs \f$ O( \log \sigma ) \f$ for an alphabet of \f$ \sigma \f$ symbols,
+ * and they are visited in the lexicographic order.
  * The node \f$ u \f$ spells \f$ s[ u ] \f$, the string on the path from the
  * root, and it is an internal node exactly when \f$ s[ u ] \f$ occurs at
  * least twice followed by distinct symbols; the lowest
@@ -42,7 +43,9 @@
  *   previous leaf, along the rightmost path, to the deepest node of string
  *   depth at most \f$ \mathit{LCP}[ r - 1 ] \f$, and splitting the edge below
  *   it when its depth is larger; each edge climbed is left to the left for
- *   good, hence \f$ O( n ) \f$ steps.
+ *   good, hence \f$ O( n ) \f$ steps, each of which writes a child in a
+ *   `std::map` in \f$ O( \log \sigma ) \f$, and
+ *   \f$ O( n \log \sigma ) \f$ time besides the two arrays.
  *
  * Weiner gave the first linear construction (1973), inserting the suffixes
  * from the shortest one; Ukkonen's algorithm is the online form of

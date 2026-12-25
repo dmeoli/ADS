@@ -33,7 +33,10 @@
  * \f$ O( ( 1 / B ) \log_{M / B} ( n / M ) ) \f$ amortized misses per item in a
  * cache of \f$ M \f$ items in blocks of \f$ B \f$, against the
  * \f$ O( \log ( n / M ) ) \f$ of a heap (Sanders, theorem 1, with \f$ m \f$
- * and \f$ k \f$ chosen as \f$ \Theta( M ) \f$ and \f$ \Theta( M / B ) \f$).
+ * and \f$ k \f$ chosen as \f$ \Theta( M ) \f$ and \f$ \Theta( M / B ) \f$;
+ * the theorem does not cover the compaction of a full group that is half
+ * empty, for which no bound is given, and the bulk below has expected
+ * bounds).
  * Here \f$ m = 4096 \f$, so that the insertion heap of the pairs of two words
  * fills the first level of the cache and its sequences the second, and
  * \f$ k = 16 \f$. The merges are done by trees of losers [see `LoserTree.h`]
@@ -192,7 +195,8 @@ class SequenceHeap
  /// \f]
  void push( const T & x );
 
- /// the best item
+ /// the best item, in \f$ O( 1 ) \f$ amortized time (it may scan the bulk
+ /// or refill the buffers)
  /// \pre the heap is not empty
  [[nodiscard]] const T & top( void );
 

@@ -14,7 +14,8 @@
  * its subtree and one word for its scheme: the height plus 1 for AVL, the
  * black height and the color for Red-Black, the priority for the treap
  * (the weight is the size); `JoinAVLTree`, `JoinRedBlackTree`,
- * `WeightBalancedTree` and `JoinTreap` name the four.
+ * `WeightBalancedTree` and `JoinTreap` name the four. The bounds in
+ * \f$ \log n \f$ below are in expectation for `JoinTreap`.
  *
  * The augmentation `G` is a monoid on a type `G::Value`, of identity
  * `G::identity()` and associative operation `G::combine()`, and a map
@@ -26,10 +27,11 @@
  * \f]
  * the combination of the values of its pairs by increasing keys, which
  * need not be commutative; `connect()` recomputes it, so that every join,
- * and every operation built on join, keeps it at the cost of one
- * combination per node touched. `augValue()` is that of the root, in
- * \f$ O( 1 ) \f$; `augRange( lo , hi )` combines the values of the
- * \f$ O( \log n ) \f$ pieces that cover the keys of
+ * and every operation built on join, keeps it at the cost of two
+ * combinations and one `G::from()` per node touched. `augValue()` is that
+ * of the root, in \f$ O( 1 ) \f$ plus the copy of a `G::Value`;
+ * `augRange( lo , hi )` combines the values of the \f$ O( \log n ) \f$
+ * pieces that cover the keys of
  * \f$ [ \mathit{lo} , \mathit{hi} ] \f$: from the node where the paths to
  * \f$ \mathit{lo} \f$ and to \f$ \mathit{hi} \f$ part, the pairs met on the
  * path to \f$ \mathit{lo} \f$ with the right subtrees it leaves behind, the
@@ -41,8 +43,9 @@
  * monotone predicate (the \f$ i \f$-th key on the counts, the first prefix
  * whose sum reaches a threshold), and `augFilter( q , f )` gives the pairs
  * whose value satisfies a predicate that distributes over the combination,
- * entering only the subtrees whose augmented value satisfies it, in time
- * proportional to the pairs given (see \ref theory_tree_observed).
+ * entering only the subtrees whose augmented value satisfies it, in
+ * \f$ O( 1 + m \log n ) \f$ time for \f$ m \f$ pairs given (each of them
+ * may cost the descent from the root; see \ref theory_tree_observed).
  * `SumAugmentation` and `MaxAugmentation` are the sums and the maxima of
  * the values, and `AugmentedMap` the map augmented by `G` and balanced by
  * weight, as in PAM; the interval tree [see `IntervalTree.h`] and the range
@@ -482,7 +485,8 @@ class JoinTree
 /*------------------------- AUGMENTED QUERIES ------------------------------*/
 /*--------------------------------------------------------------------------*/
 
- /// the augmented value of the whole map, in \f$ O( 1 ) \f$ time
+ /// the augmented value of the whole map, in \f$ O( 1 ) \f$ time plus the
+ /// copy of a `G::Value`
  [[nodiscard]] AugValue augValue( void ) const;
 
  /// the augmented value of the pairs with keys in

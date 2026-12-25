@@ -35,13 +35,15 @@
  * A leaf holds the whole key, in one allocation with its value; the key
  * that ends at a node, a prefix of all the keys below it, hangs from the
  * node apart from the children, so that any string, null bytes included,
- * can be a key. A search, an insertion and a removal take \f$ O( k ) \f$
- * time for a key of \f$ k \f$ bytes, whatever the number of the keys, with
- * a branch of \f$ O( 1 ) \f$ per node; since every node but the root has at
- * least two things below it among its children and its own key, the nodes
- * are at most \f$ n - 1 \f$ for \f$ n \f$ keys, and the leaves \f$ n \f$,
- * \f$ \lceil ( 16 + k ) / 16 \rceil \f$ slots of 16 bytes for a key of
- * \f$ k \f$ bytes and a value of 8.
+ * can be a key. A search and a removal take \f$ O( k ) \f$ time for a key
+ * of \f$ k \f$ bytes, whatever the number of the keys, with a branch of
+ * \f$ O( 1 ) \f$ per node, and an insertion \f$ O( k + h ) \f$, since a
+ * key that differs from the prefix of a node walks down to the leftmost
+ * leaf below it, \f$ h \f$ the height of that subtree. Since every node
+ * but the root has at least two things below it among its children and
+ * its own key, the nodes are at most \f$ n - 1 \f$ for \f$ n \f$ keys,
+ * and the leaves \f$ n \f$, \f$ \lceil ( 16 + k ) / 16 \rceil \f$ slots
+ * of 16 bytes for a key of \f$ k \f$ bytes and a value of 8.
  *
  * A search descends with the byte of the key that follows each node, and
  * prefetches the lines of the next node that it reads for that byte
@@ -49,9 +51,11 @@
  * the place of the byte in the index of a `Node48` or among the children of
  * a `Node256`) while the first line is on its way. An insertion first
  * descends as a search; if no prefix on the way was longer than its 8
- * bytes, the way is the one of the key, and the key goes where the search
- * stopped, in one pass; otherwise the search ends at a leaf \f$ l \f$ below
- * the last node that the key reaches, and a second pass goes down again to
+ * bytes and the key agrees with each of them, the way is the one of the
+ * key, and the key goes where the search stopped, in one pass; otherwise
+ * the search ends at a leaf \f$ l \f$ below the last node that the key
+ * reaches (the leftmost one, by a walk down its subtree, when the key
+ * differs from the prefix of that node), and a second pass goes down again to
  * the node or the leaf whose prefix parts from the key at the first byte
  * \f$ c \f$ where the key and \f$ l \f$ differ, the whole prefixes of the
  * nodes on the way being those of \f$ l \f$, with no search of a leaf below
@@ -70,8 +74,8 @@
  * internal nodes come from pools [see `ObjectPool.h`] on huge pages, the
  * leaves from slabs of 16 to 512 bytes in steps of 16, each size with the
  * list of its free slots, cut from blocks that double up to 2 MB (the
- * larger leaves come from the allocator), so that a leaf costs no call to
- * the allocator.
+ * larger leaves come from the allocator), so that a leaf of up to 512
+ * bytes costs no call to the allocator but, amortized, that of its block.
  *
  * The contracts [see `Contract.h`]: after `insert()` the key is there and
  * after `remove()` it is not; the invariant is that the keys of the leaves
@@ -204,9 +208,9 @@ class AdaptiveRadixTree
  /// 2 & \quad \text{descend as } \mathrm{search}( k ) \text{, to where it }
  ///     \text{stops} \cr
  /// 3 & \quad \textbf{if}\ \text{no prefix on the way was longer than 8 }
- ///     \text{bytes}\ \textbf{then} \cr
+ ///     \text{bytes or differed from } k\ \textbf{then} \cr
  /// 4 & \qquad \text{put } k \text{ there: a child, the key of a node, or a }
- ///     \text{new node splitting a leaf or a prefix} \cr
+ ///     \text{new node splitting a leaf} \cr
  /// 5 & \quad \textbf{else} \cr
  /// 6 & \qquad l \gets \text{a leaf below the last node reached};\ c \gets
  ///     \text{the bytes that } k \text{ shares with } l \cr

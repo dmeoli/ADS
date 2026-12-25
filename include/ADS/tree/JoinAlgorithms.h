@@ -45,12 +45,19 @@
  * right sides, in parallel, and joins them with the key; the intersection
  * and the difference differ only in whether the key survives, and use
  * `join2` when it does not. For sizes \f$ m \le n \f$ the work is
- * \f$ \Theta( m \log( n / m + 1 ) ) \f$, the lower bound of the comparisons
- * for merging two sorted sequences, and the span \f$ O( \log m \log n ) \f$.
+ * \f$ O( m \log( n / m + 1 ) + m \log \log( n + 2 ) ) \f$ (the lower
+ * bound of the comparisons for merging two sorted sequences is
+ * \f$ \Omega( m \log( n / m + 1 ) ) \f$; the code exposes the smaller tree
+ * at each call, and the \f$ \Theta( m \log( n / m + 1 ) ) \f$ work of
+ * Blelloch, Ferizovic and Sun is not claimed for it), plus the freeing of
+ * the nodes that the intersection and the difference drop, and the span
+ * \f$ O( \log^2 n ) \f$ (in expectation for the treaps).
  * A batch of \f$ m \f$ sorted pairs, `multiInsert()`, is the union with the
  * tree built from the batch, and `multiRemove()` the difference, both done
  * without building it: the batch is split by a binary search on the key of
- * the root, in the same work; `filter()` and `mapReduce()` visit every
+ * the root, in \f$ O( m \log( n / m + 1 ) + b ) \f$ work for a batch of
+ * \f$ b \f$ pairs (\f$ O( m \log^2( n / m + 1 ) ) \f$ for `multiRemove()`
+ * on the deterministic schemes); `filter()` and `mapReduce()` visit every
  * node, \f$ O( n ) \f$ work and \f$ O( \log^2 n ) \f$ span. The arguments
  * are on the theory page of the area.
  *
@@ -212,8 +219,10 @@ inline constexpr std::size_t kJoinGrain = 2048;
 /// \f$ r \f$); `dispose( t )`, which frees the subtree \f$ t \f$ (nothing
 /// for nil); `rank( t )`, the rank of a tree, and `childRank( t , r , c )`,
 /// that of the child \f$ c \f$ of \f$ t \f$ of rank \f$ r \f$, in
-/// \f$ O( 1 ) \f$; `join( l , rl , m , r , rr )`, the join of the balancing
-/// scheme, which returns the root and its rank
+/// \f$ O( 1 ) \f$ (the `rank()` of the adaptor of `RedBlackTree` counts the
+/// black nodes of the left path, in \f$ \Theta( \log n ) \f$);
+/// `join( l , rl , m , r , rr )`, the join of the balancing scheme, which
+/// returns the root and its rank
 template< class A >
 concept JoinAdaptor =
   requires( typename A::Node * t , typename A::Node *& l ,
@@ -576,8 +585,9 @@ struct JoinAlgorithms
 
  /// the union of \f$ a \f$ and \f$ b \f$, on a key of both the value
  /// \f$ f( \text{of } a , \text{of } b ) \f$, with
- /// \f$ O( m \log( n / m + 1 ) ) \f$ work and \f$ O( \log m \log n ) \f$ span
- /// for sizes \f$ m \le n \f$
+ /// \f$ O( m \log( n / m + 1 ) + m \log \log( n + 2 ) ) \f$ work and
+ /// \f$ O( \log^2 n ) \f$ span for sizes \f$ m \le n \f$ (in expectation
+ /// for the treaps)
  ///
  /// In pseudocode (Blelloch, Ferizovic and Sun, beyond the book):
  /// \f[
@@ -602,7 +612,8 @@ struct JoinAlgorithms
 
  /// the intersection of \f$ a \f$ and \f$ b \f$, the value
  /// \f$ f( \text{of } a , \text{of } b ) \f$, with the work and the span of
- /// `unite()`; the nodes that leave are freed
+ /// `unite()`, plus \f$ O( 1 ) \f$ for each node that leaves, which is
+ /// freed
  ///
  /// In pseudocode (Blelloch, Ferizovic and Sun, beyond the book):
  /// \f[
@@ -626,8 +637,8 @@ struct JoinAlgorithms
  [[nodiscard]] static Tree intersect( E & ex , Tree a , Tree b , const F & f );
 
  /// the keys of \f$ a \f$ not in \f$ b \f$, with the work and the span of
- /// `unite()`; the nodes of \f$ b \f$ and those of \f$ a \f$ that leave are
- /// freed
+ /// `unite()`, plus \f$ O( 1 ) \f$ for each node of \f$ b \f$ and of
+ /// \f$ a \f$ that leaves, which is freed
  ///
  /// In pseudocode (Blelloch, Ferizovic and Sun, beyond the book), the split
  /// always of the larger tree:
@@ -679,8 +690,10 @@ struct JoinAlgorithms
  /// \f$ f( \text{old} , \text{new} ) \f$, and the node of \f$ N \f$ freed. It
  /// is the union of \f$ x \f$ and of the tree of \f$ N \f$, with the split of
  /// the batch by a binary search in place of `split()`, so that the tree of
- /// \f$ N \f$ is never built: \f$ O( m \log( n / m + 1 ) ) \f$ work for
- /// \f$ m = \min( n , |x| ) \f$
+ /// \f$ N \f$ is never built: \f$ O( m \log( n' / m + 1 ) + n ) \f$ work
+ /// for \f$ m = \min( n , |x| ) \f$ and \f$ n' = \max( n , |x| ) \f$, the
+ /// \f$ n \f$ for the part of the batch that `build()` hangs on an empty
+ /// subtree
  ///
  /// In pseudocode (Blelloch, Ferizovic and Sun, beyond the book):
  /// \f[
@@ -709,7 +722,9 @@ struct JoinAlgorithms
  /// the \f$ n \f$ keys of \f$ K \f$, increasing, taken out of \f$ x \f$ and
  /// freed, `gone` how many were there: the difference of \f$ x \f$ and
  /// \f$ K \f$ with the split of \f$ K \f$ by a binary search,
- /// \f$ O( m \log( n / m + 1 ) ) \f$ work
+ /// \f$ O( m \log^2( n' / m + 1 ) ) \f$ work,
+ /// \f$ O( m \log( n' / m + 1 ) ) \f$ on the treaps, for
+ /// \f$ m = \min( n , |x| ) \f$ and \f$ n' = \max( n , |x| ) \f$
  ///
  /// In pseudocode (Blelloch, Ferizovic and Sun, beyond the book):
  /// \f[
@@ -759,7 +774,9 @@ struct JoinAlgorithms
  /// the reduction of the values \f$ \mathrm{map}( k , v ) \f$ of the pairs of
  /// the tree of root \f$ t \f$, in the order of the keys, so that
  /// \f$ \mathrm{reduce} \f$ needs to be associative only, of identity
- /// \f$ \mathit{id} \f$; \f$ O( n ) \f$ work and \f$ O( \log n ) \f$ span
+ /// \f$ \mathit{id} \f$; \f$ O( n ) \f$ work and \f$ O( h + 1 ) \f$ span,
+ /// \f$ h \f$ the height (\f$ O( \log n ) \f$, in expectation for the
+ /// treaps)
  ///
  /// In pseudocode (Blelloch, Ferizovic and Sun, beyond the book):
  /// \f[
@@ -875,7 +892,9 @@ class Joinable
 
  /// the tree of the keys of \f$ l \f$, the pair \f$ ( k , v ) \f$ and the
  /// keys of \f$ r \f$, by the join of the scheme; \f$ l \f$ and \f$ r \f$ are
- /// consumed, in \f$ O( | \log n_l - \log n_r | + 1 ) \f$ time
+ /// consumed, in \f$ O( | \log n_l - \log n_r | + 1 ) \f$ time, plus
+ /// \f$ O( \log n_l + \log n_r ) \f$ for a `RedBlackTree`, whose ranks are
+ /// found along the left paths
  /// \pre the keys of \f$ l \f$ are smaller than \f$ k \f$, those of \f$ r \f$
  ///      larger
  [[nodiscard]] static T join( T && l , const Key & k , const Value & v ,
@@ -897,7 +916,7 @@ class Joinable
 
  /// the union with `o`, which is consumed, by `JoinAlgorithms::unite()`;
  /// on a key of both, the value `f( mine , its )`, by default its;
- /// \f$ O( m \log( n / m + 1 ) ) \f$ work for sizes \f$ m \le n \f$
+ /// the work of `JoinAlgorithms::unite()` for sizes \f$ m \le n \f$
  template< class F = TakeSecond >
  void unionWith( T && o , F f = F() ) {
   Sequential seq;
@@ -936,7 +955,9 @@ class Joinable
 
  /// the pairs of \f$ B \f$ inserted, by `JoinAlgorithms::multiInsert()`; on
  /// a key already there, the value `f( mine , new )`, by default new;
- /// \f$ O( m \log( n / m + 1 ) ) \f$ work for \f$ m \f$ pairs
+ /// \f$ O( m \log( n / m + 1 ) + b ) \f$ work for \f$ b \f$ pairs,
+ /// \f$ m \f$ and \f$ n \f$ the smaller and the larger of \f$ b \f$ and of
+ /// the size
  /// \pre the keys of \f$ B \f$ increasing (an audit)
  template< class F = TakeSecond >
  void multiInsert( std::span< const std::pair< Key , Value > > B ,
@@ -950,8 +971,8 @@ class Joinable
  void multiInsert( E & ex , std::span< const std::pair< Key , Value > > B ,
 		   F f = F() );
 
- /// the keys of \f$ B \f$ removed, by `JoinAlgorithms::multiRemove()`,
- /// \f$ O( m \log( n / m + 1 ) ) \f$ work
+ /// the keys of \f$ B \f$ removed, by `JoinAlgorithms::multiRemove()`, with
+ /// its work
  /// \pre the keys of \f$ B \f$ increasing (an audit)
  void multiRemove( std::span< const Key > B ) {
   Sequential seq;

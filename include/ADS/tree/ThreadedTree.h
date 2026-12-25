@@ -8,7 +8,8 @@
  * bit of each node telling a child from a thread; the symmetric visit then
  * needs neither a stack nor the recursion, the successor of a node being its
  * right thread or the leftmost node of its right subtree (Algorithm S of
- * Knuth, section 2.3.1), in \f$ O( 1 ) \f$ amortized time each. A head node,
+ * Knuth, section 2.3.1), in \f$ O( h ) \f$ time each and \f$ O( 1 ) \f$
+ * amortized over a whole visit from the head. A head node,
  * whose left child is the root and which is the predecessor of the first
  * node and the successor of the last one, closes the threads, as in the
  * representation of Knuth.

@@ -27,9 +27,13 @@
  *   18.7), `threeDimensionalMatching()`, `bribes()` (exercises 18.1 and
  *   18.4).
  *
- * The enumerations take, in the worst case, \f$ O( 2^n ) \f$ or
- * \f$ O( n! ) \f$ times the polynomial cost of a node of the tree of the
- * choices; their pruning changes the time in practice, not the bound.
+ * The enumerations take, in the worst case, \f$ O( 2^N ) \f$, \f$ O( N! )
+ * \f$ or \f$ O( m^N ) \f$ times the polynomial cost of a node of the tree
+ * of the choices, with \f$ N \f$ the number of the objects chosen (the
+ * nodes, the variables or the numbers, but the edges in
+ * `boundedSpanningTree()`, the 3-sets in `exactCover3()` and the squares in
+ * `squareTiling()`) and \f$ m \f$ the colors, processors or tiles (Table
+ * 20.1); their pruning changes the time in practice, not the bound.
  *
  * The contracts [see `Contract.h`]: the graphs are square adjacency
  * matrices, unoriented (symmetric) where the problem is, the literals name
@@ -92,7 +96,8 @@ using Nodes = std::vector< int >;                      ///< a set, a path
 /// whether \f$ S \f$, of distinct nodes, has \f$ k \f$ of them or more, all
 /// adjacent (the certificatoCricca() of the book)
 ///
-/// In pseudocode (chapter 18), \f$ O( |S|^2 ) \f$ time:
+/// In pseudocode (chapter 18), \f$ O( |S|^2 ) \f$ time, plus the
+/// \f$ O( n ) \f$ of the precondition that \f$ G \f$ be square:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{cliqueCertificate}( G , S , k )\quad

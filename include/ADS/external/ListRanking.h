@@ -48,7 +48,7 @@
  *   on the disk with the random coins, each step a join of records by sorts
  *   and scans,
  *   \f$ T( n ) = \tilde O( n / B ) + T( 7 n / 8 ) = \tilde O( n / B ) \f$
- *   I/Os (the coins are tossed again until
+ *   expected I/Os (the coins are tossed again until
  *   \f$ | I | \ge n / 8 \f$, which happens after \f$ O( 1 ) \f$ attempts on
  *   average), the list in memory once it fits.
  *

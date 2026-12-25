@@ -12,7 +12,8 @@
  *   whole, an item entering by \f$ s \gets s \oplus x \f$ and leaving by
  *   \f$ s \gets x^{-1} \oplus s \f$ (subtract-on-evict, \f$ O( 1 ) \f$),
  *   and rebuilt from the items every `period()` removals when the values
- *   are not exact (floating point), \f$ O( 1 ) \f$ amortized;
+ *   are not exact (floating point), \f$ O( 1 + n / p ) \f$ amortized with
+ *   \f$ p \f$ the period, i.e., \f$ O( 1 ) \f$ when \f$ p \ge n \f$;
  * - with `Amortized` and a selective `G` whose values compare by `==`
  *   (the least, the largest), a deque of the candidates keeps those items
  *   that no later item absorbs, so that the front candidate is the

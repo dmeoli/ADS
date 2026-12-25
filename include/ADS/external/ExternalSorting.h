@@ -51,9 +51,11 @@
  *   only when \f$ B \f$ is below the logarithm of the sort.
  * - `distributionSort()` is the multiway quicksort of the same chapter:
  *   \f$ k - 1 \f$ pivots taken from a sample of \f$ ( a + 1 ) k - 1 \f$
- *   random items, \f$ a + 1 = \lceil 12 \ln k \rceil \f$ (with
- *   probability at least \f$ 1 / 2 \f$ every bucket gets fewer than
- *   \f$ 4 n / k \f$ items, else the sample is drawn again, at most twice),
+ *   random items, \f$ a + 1 = \lceil 12 \ln k \rceil \f$, capped at
+ *   \f$ ( M - 2 B ) / 2 \f$ and \f$ n \f$ items (if it is not capped,
+ *   with probability at least \f$ 1 / 2 \f$ every bucket gets fewer than
+ *   \f$ 4 n / k \f$ items; else the sample is drawn again, at most twice,
+ *   and then the buckets are taken as they are),
  *   the items distributed by one scan into the buckets between the pivots
  *   and into one bucket per pivot for the items equal to it (the three-way
  *   partition of quicksort, so that equal keys stop the recursion), and the
@@ -62,7 +64,8 @@
  *   \f$ 2 k - 1 \f$ blocks of the buckets, the block of the output and the
  *   pivots, hence \f$ k = \lfloor ( M - B ) / ( 2 B + 1 ) \rfloor \f$, half
  *   the fan-in of the merge, and the same
- *   \f$ O( ( n / B ) \log_{M / B} ( n / M ) ) \f$ I/Os on average.
+ *   \f$ O( ( n / B ) \log_{M / B} ( n / M ) ) \f$ I/Os when every sample
+ *   is not capped and succeeds.
  *
  * Compared with the literature: the merge with a tree of losers is the
  * standard of the external sorters (section 5.4.1 of Knuth, the STXXL

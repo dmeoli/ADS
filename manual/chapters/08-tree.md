@@ -190,13 +190,17 @@ the ordered and of the binary trees, and the cost of their operations
 | Realization | Representation | Parent | First child, next sibling | Insert a child | Space |
 |----|----|---|---|---|---|
 | `Tree` | pointers to the parent, the first child and the next sibling | $O( 1 )$ | $O( 1 )$ | $O( 1 )$ | $\Theta( n )$ |
-| `CursorTree` | the same links as indices in a vector, with a free list | $O( 1 )$ | $O( 1 )$ | $O( 1 )$ amortized | $\Theta( n )$ |
-| `ChildListTree` | a list of the children per node, each node with its cell | $O( 1 )$ | $O( 1 )$ | $O( 1 )$ amortized | $\Theta( n )$ |
+| `CursorTree` | the same links as indices in a vector, with a free list | $O( 1 )$ | $O( 1 )$ | $O( 1 )$ amortized | $\Theta( N )$† |
+| `ChildListTree` | a list of the children per node, each node with its cell | $O( 1 )$ | $O( 1 )$ | $O( 1 )$ amortized | $\Theta( N )$† |
 | `ParentTree` | a vector of parents | $O( 1 )$ | none | $O( 1 )$, no order among the children | $\Theta( n )$, one integer per node |
-| `PreorderArrayTree` | the nodes in a vector in preorder, with their parents | $O( 1 )$ | $O( 1 )$ and $O( n )$ | $O( n )$ | $\Theta( n )$ |
+| `PreorderArrayTree` | the nodes in a vector in preorder, with their parents | $O( 1 )$ | $O( 1 )$ and $O( n )$ | $O( n + k )$, $k$ the nodes inserted | $\Theta( n )$ |
 | `BinaryTree` | pointers to the parent and to the two children | $O( 1 )$ | $O( 1 )$ (the two children) | $O( 1 )$ | $\Theta( n )$ |
-| `CursorBinaryTree` | the same links as indices in a vector | $O( 1 )$ | $O( 1 )$ | $O( 1 )$ amortized | $\Theta( n )$ |
-| `ArrayBinaryTree` | a positional vector, the children of $i$ in $2 i + 1$ and $2 i + 2$ | $O( 1 )$ | $O( 1 )$ | $O( k + g )$, $k$ the places copied and $g$ the growth of the vector | $O( 2^h )$ |
+| `CursorBinaryTree` | the same links as indices in a vector | $O( 1 )$ | $O( 1 )$ | $O( 1 )$ amortized | $\Theta( N )$† |
+| `ArrayBinaryTree` | a positional vector, the children of $i$ in $2 i + 1$ and $2 i + 2$ | $O( 1 )$ | $O( 1 )$ | $O( k + g )$, $k$ the places copied and $g$ the growth of the vector | $O( 2^{h'} )$† |
+
+† The vector never shrinks (a removal puts the places on the free list, or
+empties them): $N$ is the largest number of nodes held so far, and $h'$ the
+largest height reached so far.
 
 <span id="lem-8-3"></span>**Lemma 8.3.** *The costs of [Table
 8.2](08-tree.md#tab-8-2) hold for the code compiled with the contracts of level
@@ -2250,7 +2254,7 @@ and the finger.
 |----|---|---|---|---|
 | `Treap` | pair, priority, size, 2 links | $O( \log n )$ | $O( \log n )$ | `fromSorted()` in $O( n )$, the operations by join |
 | `HashedTreap` | pair, 2 links | $O( \log n )$ | none | priorities hashed from the addresses |
-| `FingerTreap` | pair, priority, size, extremes, 3 links | $O( \log n )$ | $O( \log n )$ | search from a finger in $O( 1 + \log r )$ |
+| `FingerTreap` | pair, priority, size, extremes, 3 links | $O( \log n )$ | $O( \log n )$ | search from a finger in $O( 1 + \log r )$ (a key within the range of the keys) |
 | `RandomizedSearchTree` | pair, size, 2 links | $O( \log n )$ | $O( \log n )$ | no priority, random choices by the sizes |
 
 ### 8.6.1 Random binary search trees {#sec-8-6-1}
@@ -2987,15 +2991,17 @@ sizes and the extremes of its two nodes in $O( 1 )$ ([Lemma
 root, along a path of ancestors whose expected length is $O( \log n )$ by
 [Lemma 8.35](08-tree.md#lem-8-35). $\square$
 
-The same argument bounds the search of an absent key, on the treap of the keys
-and of the key searched. `lookupFrom( k , f )` searches from a finger $f$, an
+The same argument bounds the search of an absent key between the smallest and
+the largest key, on the treap of the keys and of the key searched; a key
+outside that range lies in the interval of no node but the root, and its
+climb goes to the root, at $O( \log n )$ expected cost. `lookupFrom( k , f )` searches from a finger $f$, an
 object of the nested class `Finger` that `finger( k )` returns (the node of
 $k$, or the last node of its search from the root); a default `Finger` holds no
 node, and the search from it starts at the root. `fingerLookup( k )` starts
 from the node where the previous `fingerLookup()` ended and keeps the new one
 (the third part of the exercise). A sequence of searches of keys near each
-other then costs $O( 1 + \log r )$ each, $r$ the keys between consecutive ones,
-instead of $O( \log n )$. A removal sets the finger back to the root, since it
+other (and within the range of the keys) then costs $O( 1 + \log r )$ each, $r$
+the keys between consecutive ones, instead of $O( \log n )$. A removal sets the finger back to the root, since it
 may remove the node of the finger. A finger stays valid until its node is
 removed.
 
@@ -3642,7 +3648,8 @@ at the root of each part (`fromArray()`). We fill the vector by
 Morris), which threads the rightmost node of each left subtree to its
 successor and removes the thread on its way back. This vector is a member of
 the tree, kept from one rebuild to the next instead of an array allocated
-at each rebuild. Our second way, which [Morin 2013, exercise
+at each rebuild (it grows only when a rebuild or a count is larger than every
+earlier one, hence $O( \log n )$ times on a growing tree). Our second way, which [Morin 2013, exercise
 8.7](Z-bibliography.md#ref-morin-cpp) requires, needs no vector at all.
 `toList()` threads the subtree into a list linked by the right links, in
 symmetric order, by a loop down the left spine and a recursion into the
@@ -4102,7 +4109,8 @@ the class differs where it is meant to be faster, for the benchmarks to
 check. Here the climb follows the path of the descent kept in a vector, and a
 node has two links instead of three (Morin's nodes keep their parent); the
 test of the depth compares with the table of the powers of $b$; the sizes
-are reused; and the vector of the rebuilds is allocated once. Otherwise,
+are reused; and the vector of the rebuilds is kept, and reallocated only when it
+must grow beyond its largest size so far. Otherwise,
 the interface is that of the other dictionaries of the chapter:
 `lookup()` returns the value of a key or nothing, `contains()`, `size()`,
 `forEach()` and the constant iterators `begin()`, `end()`, `cbegin()` and
@@ -5833,7 +5841,9 @@ apart, as `expose( t , l , r )`, which takes off the children of $t$, or
 put it together, as `connect( m , l , r )`, the $\mathrm{node}( l , m , r
 )$ above, which also writes the parents of $l$ and $r$ when the nodes have
 them. Last, `dispose()` frees a subtree, `rank()` and `childRank()` give
-in $O( 1 )$ the rank of a tree and that of a child of a tree of known rank,
+in $O( 1 )$ the rank of a tree and that of a child of a tree of known rank
+(but for the adaptor of `RedBlackTree`, whose `rank()` counts the black
+nodes of the left path, in $\Theta( \log n )$),
 and `join( l , rl , m , r , rr )` is the join of the scheme, which returns
 the root and its rank. Over an adaptor `A`, the structs `AVLJoin< A >`,
 `RedBlackJoin< A >`, `WeightBalancedJoin< A >` and `TreapJoin< A >` write
@@ -6089,7 +6099,9 @@ computed in the order of the arguments.
 intersection and the difference of `JoinAlgorithms` be called on two trees
 of sizes $m \le n$, balanced by any of the four schemes, and let $D$ be the
 depth of their recursion. Then $D = O( \log n )$ (in expectation for the
-treaps), and the work is*
+treaps), and the work, besides the freeing of the nodes that the
+intersection and the difference drop (in $O( 1 )$ each, up to $m + n$ of
+them), is*
 
 $$
 W( m , n ) = O\Bigl( m \log\Bigl( \frac{ n }{ m } + 1 \Bigr) + m \log
@@ -6370,17 +6382,17 @@ in parallel. $\square$
 <span id="tab-8-8"></span>**Table 8.8.** The operations of
 `JoinAlgorithms` and their methods in `Joinable`, for trees of $n$ keys
 (sizes $m \le n$ for two trees, $m$ and $n$ the smaller and the larger of
-the size $b$ of the batch and of the tree for a batch); the work in
-expectation for the treaps.
+the size $b$ of the batch and of the tree for a batch); the work and the
+span in expectation for the treaps.
 
 | Operation | Method of `Joinable` | Work | Span |
 |---|---|---|---|
-| `join()` | `join( l , k , v , r )` | $O( \lvert r( L ) - r( R ) \rvert + 1 )$ (the order of $k$ checked at the contract level 3, since 0.2.0) | the same |
+| `join()` | `join( l , k , v , r )` | $O( \lvert r( L ) - r( R ) \rvert + 1 )$, plus $O( \log n )$ for the ranks of a `RedBlackTree` (the order of $k$ checked at the contract level 3, since 0.2.0) | the same |
 | `split()` | `split( k )` | $O( \log n )$ | the same |
 | `join2()` | `join2( l , r )` | $O( \log n )$ | the same |
 | `extract()` | `extractRange( lo , hi )` | $O( \log n )$ | the same |
 | `insert()`, `remove()` | through `insert()` and `remove()` of the class | $O( \log n )$ | the same |
-| `unite()`, `intersect()`, `subtract()` | `unionWith()`, `intersectWith()`, `differenceWith()` | (8.11) | $O( \log^2 n )$ |
+| `unite()`, `intersect()`, `subtract()` | `unionWith()`, `intersectWith()`, `differenceWith()` | (8.11), plus $O( 1 )$ per node freed by the intersection and the difference | $O( \log^2 n )$ |
 | `multiInsert()` | `multiInsert( B )` | $O( m \log( n / m + 1 ) + b )$ | $O( \log m \log n )$ |
 | `multiRemove()` | `multiRemove( B )` | $O( m \log^2( n / m + 1 ) )$ | $O( \log^2 n )$ |
 | `build()` | (through `multiInsert()` on an empty tree) | $O( n )$ | $O( \log^2 n )$ |
@@ -6469,8 +6481,9 @@ of a new pair black with black height 1, which a join may then paint red. For a
 treap, the priorities come from a `SplitMix64` generator seeded by the
 constructor (with 1 by default), one draw per insertion and one salt per batch,
 and a run is thus reproducible. As in a binary search tree, `lookup()`,
-`contains()` and `lowerBound()` take $O( \log n )$ time, by a descent from the
-root. Of these, `lowerBound()` gives the smallest key not smaller than the one
+`contains()` and `lowerBound()` take $O( \log n )$ time (in expectation for
+`JoinTreap`, as all the bounds of this section in $\log n$), by a descent
+from the root. Of these, `lowerBound()` gives the smallest key not smaller than the one
 given, with its value (the `find( x )` of a sorted set of Morin), by
 `searchTreeLowerBound()` of [§8.4.7](08-tree.md#sec-8-4-7). Likewise,
 `findKey()` and `lowerBoundKey()` give the addresses of the key and of that
@@ -6513,8 +6526,10 @@ With `SumAugmentation< V >` the value is the sum of the values, of identity
 `V()`. With `MaxAugmentation< V >` it is the largest value, of identity
 $-\infty$ when the type has it and its least value otherwise.
 
-At the root, `augValue()` reads the value of the whole map in $O( 1 )$, as an
-`AugValue`, the type `G::Value`. For a range of keys,
+At the root, `augValue()` reads the value of the whole map in $O( 1 )$ plus
+a copy of it, as an `AugValue`, the type `G::Value` (the copy is $O( 1 )$
+for the augmentations of the library, but not, e.g., for the sorted
+ordinates of a range tree). For a range of keys,
 `augVisit( lo , hi , f )` calls `f` on the values of $O( \log n )$ pieces, by
 increasing keys, whose union is the set of the keys in
 $[ \mathit{lo} , \mathit{hi} ]$. These pieces hang from the node $t$ where the
@@ -6836,7 +6851,8 @@ an erasure removes one, and an assignment does both, which the inverse of a
 group undoes as in the proof of Lemma [8.91](08-tree.md#lem-8-91), and
 which the multiset of (i) follows in $O( \log m )$. `Cleared` leaves the
 empty multiset, whose combination is the identity; a stale aggregate is
-recomputed from the structure, in $O( m )$, and the events are ignored by
+recomputed from the structure, in $O( m )$ (in $O( m \log m )$ for a
+selective monoid, whose multiset is rebuilt), and the events are ignored by
 the stale aggregate of a group or a monoid, since the recomputation will
 read the state after it. $\square$
 
@@ -7058,7 +7074,7 @@ Its contracts check that the nodes are in $[ 0 , n )$, that `link()` joins two
 nodes of two distinct trees, that `cut()` removes an edge that is there, and
 that `aggregate()` and `lca()` get two nodes of the same tree. At the level of
 the audits each operation checks the parents, the children and the aggregates
-of the splay trees it touched (`wellFormed()`).
+of all the nodes (`wellFormed()`), in $\Theta( n )$ time per operation.
 
 A short example of use, with the sums of the values on the paths (the
 default monoid):
@@ -7267,15 +7283,15 @@ degree of a B-tree, $r$ the distance in rank from a finger.
 | `MeasuredSearchTree` | [8.5](08-tree.md#sec-8-5) | none; size, depth, height kept | $n - 1$ at worst | $O( h )$ | the three measures of each node |
 | `Treap` | [8.6](08-tree.md#sec-8-6) | heap of random priorities | $O( \log n )$ expected | $O( \log n )$ expected | `select()`, `rank()`, `fromSorted()`, the operations by join of [§8.12](08-tree.md#sec-8-12) |
 | `HashedTreap` | [8.6](08-tree.md#sec-8-6) | heap of hashed priorities | $O( \log n )$ expected | $O( \log n )$ expected | no priority stored |
-| `FingerTreap` | [8.6](08-tree.md#sec-8-6) | heap of random priorities | $O( \log n )$ expected | $O( \log n )$ expected, a search from a finger $O( 1 + \log r )$ | `select()`, `rank()`, the searches from a finger |
+| `FingerTreap` | [8.6](08-tree.md#sec-8-6) | heap of random priorities | $O( \log n )$ expected | $O( \log n )$ expected, a search from a finger $O( 1 + \log r )$ (a key within the range of the keys) | `select()`, `rank()`, the searches from a finger |
 | `RandomizedSearchTree` | [8.6](08-tree.md#sec-8-6) | sizes, random choices | $O( \log n )$ expected | $O( \log n )$ expected | `select()`, `rank()` |
 | `AVLTree` | [8.7](08-tree.md#sec-8-7) | heights of siblings differ by $\le 1$ | $< 1.4405 \log_2( n + 2 )$ | $O( \log n )$ | the operations by join of [§8.12](08-tree.md#sec-8-12) |
 | `SplayTree` | [8.8](08-tree.md#sec-8-8) | none | $n - 1$ at worst | $O( \log n )$ amortized | static optimality |
 | `ScapegoatTree` | [8.9](08-tree.md#sec-8-9) | depth $\le \log_b q$ | $\le \log_b q$ | $O( \log n )$, updates amortized | the base $b$, sizes stored or not |
 | `WeightRebuildTree`, `CountdownTree`, `DynamiteTree` | [8.9](08-tree.md#sec-8-9) | sizes (timers) | $O( \log n )$ (expected for the last after insertions, by [Lemma 8.62](08-tree.md#lem-8-62)) | $O( \log n )$ amortized or expected | none |
 | `LeftLeaningRedBlackTree` | [8.10](08-tree.md#sec-8-10) | a 2-4 tree, left-leaning | $\le 2 \log_2( n + 1 )$ | $O( \log n )$, $O( 1 )$ amortized restructuring | `absorb()` |
-| `BTree`, `BPlusTree`, `BTreeMap` | [8.11](08-tree.md#sec-8-11) | node fill, leaves at one depth | $\le \log_t \frac{ n + 1 }{ 2 }$ for `BTree`, [Lemma 8.78](08-tree.md#lem-8-78) and [§8.11.3](08-tree.md#sec-8-11-3) for the others | $O( t \log_t n )$ | intervals; `rank()`, `select()` in `BTreeMap` |
-| `JoinAVLTree`, `JoinRedBlackTree`, `WeightBalancedTree`, `JoinTreap` | [8.12](08-tree.md#sec-8-12) | that of the scheme | $O( \log n )$ | $O( \log n )$ | split, join, set operations in parallel, augmentation |
+| `BTree`, `BPlusTree`, `BTreeMap` | [8.11](08-tree.md#sec-8-11) | node fill, leaves at one depth | $\le \log_t \frac{ n + 1 }{ 2 }$ for `BTree`, [Lemma 8.78](08-tree.md#lem-8-78) and [§8.11.3](08-tree.md#sec-8-11-3) for the others | $O( t \log_t n )$ for `BTree`, $O( m \log_m n )$ for `BPlusTree` ([Lemma 8.78](08-tree.md#lem-8-78)), $O( ( L + I ) \lambda )$ for `BTreeMap` ([Lemma 8.81](08-tree.md#lem-8-81)) | intervals; `rank()`, `select()` in `BTreeMap` |
+| `JoinAVLTree`, `JoinRedBlackTree`, `WeightBalancedTree`, `JoinTreap` | [8.12](08-tree.md#sec-8-12) | that of the scheme | $O( \log n )$ (expected for `JoinTreap`) | $O( \log n )$ (expected for `JoinTreap`) | split, join, set operations in parallel, augmentation |
 
 <span id="tab-8-11"></span>**Table 8.11.** The sorted sets of ADS
 against those of [Morin 2013](Z-bibliography.md#ref-morin-cpp)

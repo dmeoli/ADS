@@ -543,7 +543,10 @@ stop at the same wave. $\square$
 This is the method of the four counters of [Mattern
 1987](Z-bibliography.md#ref-mattern1987). A wave costs a reduction of a
 few integers, $O( \alpha \log P )$ time, and the termination is therefore
-known $O( \alpha \log P )$ after it happens, with no message per message
+known after at most three waves, i.e., $O( \alpha \log P )$ after it happens
+(the wave in flight and the two of the lemma), provided that every process
+keeps calling into MPI, within whose calls alone the reductions progress
+([§26.3](26-distributed.md#sec-26-3)); the method needs no message per message
 sent (the acknowledgments of [Dijkstra and Scholten
 1980](Z-bibliography.md#ref-dijkstra1980)) and no process that coordinates
 the waves. We remark that a single wave would not do: a message sent by a

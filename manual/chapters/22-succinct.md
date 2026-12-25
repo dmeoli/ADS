@@ -126,7 +126,10 @@ second a few broadword operations (cf. [§22.2](22-succinct.md#sec-22-2)).
 22.1](22-succinct.md#alg-22-1)). Its words fill lines of the cache of 64 bytes,
 with at least one word past the last bit. They start on a line (on a huge page
 from 2 MB on, which may spare the misses of the TLB of a random access), and
-the space is therefore $m + O( 512 )$ bits for $m$ bits. We keep the bits past
+the space is therefore $m + O( 512 )$ bits for $m$ bits (in use; after a
+sequence of appends the capacity of the words, as that of `std::vector`, may
+reach about $2 m$ bits, unless the vector is built of its size or reserved).
+We keep the bits past
 the size at 0, which is the invariant of the class. For this reason a field is
 read with no test of the end, and the rank of a word needs no mask at the end
 of the vector. Unlike `std::vector< bool >`, whose layout is left to the
@@ -222,7 +225,8 @@ fields of the streams of bits.
 
 <span id="lem-22-3"></span>**Lemma 22.3.** *(i) A `BitVector` of $m$
 bits keeps at most $\lfloor m / 64 \rfloor + 10$ words, i.e., $m + O( 512
-)$ bits, with at least one word past the last bit and the bits past the
+)$ bits (the size of its vector of words, whose capacity may be larger after
+appends), with at least one word past the last bit and the bits past the
 size at 0. (ii) `get( i , len )`, $len \le 64$, reads at most two words,
 and `push_back()` and `append()` take $O( 1 )$ amortized time. (iii)
 `readUnary()` reads $q$ zeros and the 1 in at most $\lfloor q / 64
@@ -282,7 +286,9 @@ instruction of the processor, which lets $z$ be a word and $Z$ a constant.
 words 1, 2 and 3, relative to the block, in 8 bits each ([Figure
 22.2](22-succinct.md#fig-22-2)). Hence one can compute (22.3) by one read of
 the directory and one of the bits, with no branch, at the price of $64 / 256 =
-25\%$ of space more instead of $o( m )$ ([Algorithm
+25\%$ of space more instead of $o( m )$ for the rank alone (the inventories of
+select, which the constructor builds by default, add more, cf. (22.5))
+([Algorithm
 22.4](22-succinct.md#alg-22-4)). This fraction is constant, but it is "small"
 at the practical sizes, since $m / \log_2 m$ is still 2.5% of $m$ for $m =
 2^{40}$, a "large" vector. Above $2^{40}$ bits, a third level counts the 1s
@@ -477,7 +483,7 @@ superblocks for a density between 1/2 and 1/8). Its trade with `RankSelect` is,
 roughly, the "classical" one of the literature: a sum of up to 8 words and a
 search of the entries instead of one word and an inventory, in 8 times fewer
 bits for the rank (3.125% against 25%), and about 10 times fewer with the
-selects of both values (at most 4.7% against about 50%).
+selects of both values (at most 4.7% against about 53% on random bits).
 
 `InterleavedRankSelect` takes the layout of SPIDER of [Laws et al.
 2024](Z-bibliography.md#ref-laws2024), with the counts inside the lines of the
@@ -716,7 +722,7 @@ and select, for $m$ bits.
 
 | Realization | Space beyond $m$ | `rank1( i )` | `select1( k )` |
 |---|---|---|---|
-| `RankSelect`, `LazyRankSelect` | 25% for the rank, 9.4% to 18.8% for the select of each value | $O( 1 )$, one entry and one word | $O( 1 )$ when the bits are spread evenly, $O( \log( m / 256 ) )$ in a sparse group |
+| `RankSelect`, `LazyRankSelect` | 25% for the rank, 9.4% to 18.8% for the select of each value (both by default, about 53% in all on random bits) | $O( 1 )$, one entry and one word | $O( 1 )$ when the bits are spread evenly, $O( \log( m / 256 ) )$ in a sparse group |
 | `CompactRankSelect` | 3.125%, and less than 0.8% for the select of each value | $O( 1 )$, one entry and the 8 words of a line | $O( 1 )$ when the bits are spread evenly, $O( \log( m / 4096 ) )$ in the worst case |
 | `InterleavedRankSelect` | 3.125% inside the lines, and less than 1.2% for the select of each value | $O( 1 )$, one line | $O( 1 )$ when the bits are spread evenly, the lines between two samples in the worst case |
 | `TinyRankSelect` (deprecated) | 0.78125% for the rank, and a few hundredths of a percent for the select of each value when the bits are spread evenly (at most (22.10) in the worst case) | $O( 1 )$, one entry and up to the 4 lines of a block | $O( 1 )$ in the worst case, at most 5 fields of the tree and 4 steps of a binary search on the entries |
@@ -827,7 +833,9 @@ Against the $n \log_2( u / n ) + n \log_2 e$ bits of the lower bound, this
 is less than 2 bits per item more when $n$ is much smaller than $u$
 ([Figure 22.5](22-succinct.md#fig-22-5)). With the directory of
 `RankSelect` on $H$, `access( i )` takes $O( 1 )$ time, a select and a
-field ([Algorithm 22.10](22-succinct.md#alg-22-10)).
+field ([Algorithm 22.10](22-succinct.md#alg-22-10)), as long as the group of
+the select is not sparse (otherwise the select takes $O( \log( m / 256 ) )$
+by [Lemma 22.5](22-succinct.md#lem-22-5), $m$ the bits of $H$).
 
 ![Figure 22.5. The sequence 3, 4, 7, 13, 14, 15, 21, 43 in $\lbrack 0 , 44 )$ by Elias-Fano, with $\ell = \lceil \log_2( 44 / 8 ) \rceil = 3$: the low parts $L$, the buckets, and $H$, a 1 for each item and a 0 at the end of each bucket. The access to $x_6$ (violet) finds the seventh 1 of $H$ at the place 8.](../figures/succinct-eliasfano.svg){#fig-22-5}
 
@@ -1177,8 +1185,9 @@ and the choice of the width of the corrections.
 
 Accessing $x_i$ is (22.14) once the segment of $i$ is known, which a
 table of the segment of each $2^t$-th place gives after a scan of the
-segments that start among the $2^t$ places before $i$, one on average for
-$2^t \approx n / m$. In turn, the rank of $x$ first finds the last segment
+segments that start among the $2^t$ places before $i$, one on average over
+the places for $2^t \approx n / m$ (and up to $\min\{ m , 2^t \}$ for a
+place in the worst case). In turn, the rank of $x$ first finds the last segment
 whose first item is below $x$, through a table of the first segment of each
 bucket of the high bits of the items, as the buckets of Elias-Fano. Then,
 since by (22.14) $\beta_j + \lfloor \alpha ( i - p_j ) \rfloor \le x_i <
@@ -1303,7 +1312,9 @@ place $2 \, \mathrm{Rank}_1( p )$ and the parent at $\mathrm{Select}_1( \lfloor
 p / 2 \rfloor )$. Hence `JacobsonTree` ([Jacobson
 1989](Z-bibliography.md#ref-jacobson1989)) takes $2 n + 1 + o( n )$ bits,
 within $O( \log n )$ of the lower bound, with `left()`, `right()` and
-`parent()` in $O( 1 )$ time ([Figure 22.11](22-succinct.md#fig-22-11)). In the
+`parent()` in $O( 1 )$ time (`parent()` being a select of `RankSelect`, in
+$O( \log( n / 128 ) )$ if its group is sparse) ([Figure
+22.11](22-succinct.md#fig-22-11)). In the
 library the nodes are numbered $0 , \ldots , n - 1$ by levels and the places
 from 0, i.e., the node $v$ is the $( v + 1 )$-th node and the place $q$ is the
 place $q + 1$ of Lemma 22.14. Then the node $v$ is at the place
@@ -1523,7 +1534,10 @@ by a visit in depth, and the parent and the next sibling in `BPTree`.
 [§22.10](22-succinct.md#sec-22-10).
 
 <span id="tab-22-3"></span>**Table 22.3.** The trees and the graphs and
-their costs, for $n$ nodes and $m$ edges.
+their costs, for $n$ nodes and $m$ edges; an $O( 1 )$ that rests on a select
+of `RankSelect` holds when the group of the select is not sparse, and becomes
+the $O( \log( N / 256 ) )$ of a binary search otherwise, $N$ the bits of the
+vector ([Lemma 22.5](22-succinct.md#lem-22-5)).
 
 | Realization | Space in bits | Operations |
 |---|---|---|
@@ -1565,7 +1579,8 @@ range of $c$ at the last level depends on the bits of $c$ alone. $\square$
 
 Hence `access()`, `rank()` and `select()` follow a place, or the two ends of
 a range, down the $w$ levels by (22.19), or up by the select, in $O( w )$
-time ([Figure 22.13](22-succinct.md#fig-22-13)); `rank( c , i )` follows
+time (the select in $O( w \log( n / 256 ) )$ if its groups are sparse) ([Figure
+22.13](22-succinct.md#fig-22-13)); `rank( c , i )` follows
 the places 0 and $i$ down along the bits of $c$, and the difference at the
 last level is the answer.
 
@@ -1661,8 +1676,9 @@ length of the code of Huffman of the frequencies, which is below $H_0 + 1$ by
 (21.4). $\square$
 
 Beside the bits of $B$, the tree takes the directory of rank and select, 25% of
-them with `RankSelect` without the inventories of select and about 50% with
-them, and 3.125% with `CompactRankSelect` besides less than 0.8% for the
+them with `RankSelect` without the inventories of select and 44% to 63% with
+them (about 53% on random bits), and 3.125% with `CompactRankSelect` besides
+less than 0.8% for the
 samples of each select (the template parameter `RS`, time against bits), and
 $O( \sigma )$ words of the nodes and of the codes. With `withSelect` false, the
 directory of `RankSelect` builds no inventory. This suits a tree that only
@@ -1739,7 +1755,11 @@ follows.
 
 [Table 22.4](22-succinct.md#tab-22-4) summarizes the sequences of the area.
 
-<span id="tab-22-4"></span>**Table 22.4.** The sequences and their costs.
+<span id="tab-22-4"></span>**Table 22.4.** The sequences and their costs;
+each select of `RankSelect` that a bound rests on (the access of `EliasFano`,
+the select of the wavelet trees) takes $O( 1 )$ when its group is not sparse,
+and the $O( \log( N / 256 ) )$ of a binary search otherwise, $N$ the bits of
+the vector ([Lemma 22.5](22-succinct.md#lem-22-5)).
 
 | Realization | Space in bits | Access | Search |
 |---|---|---|---|
@@ -1763,7 +1783,8 @@ outdegrees gives where each list starts ([Figure
 lists of large graphs in Unicorn ([Curtiss et al.
 2013](Z-bibliography.md#ref-curtiss2013)) and in the quasi-succinct indices of
 [Vigna 2013](Z-bibliography.md#ref-vigna2013). Hence the outdegree and the
-$i$-th successor are accesses, in $O( 1 )$ time, and an edge $( u , v )$ is the
+$i$-th successor are accesses, in $O( 1 )$ time (each a select, cf. [Table
+22.4](22-succinct.md#tab-22-4)), and an edge $( u , v )$ is the
 test of `nextGEQ( u n + v )` ([Algorithm 22.21](22-succinct.md#alg-22-21)).
 
 ![Figure 22.16. (a) The lists of a graph of 4 nodes as the sequence of the integers $u n + v$ and the sequence of the starts of the lists; the list of 2 is the items 3 and 4 (violet). (b) The list of the node 16 of [Boldi and Vigna 2004](Z-bibliography.md#ref-boldi2004) coded by reference to that of the node 15: the copy bits of the reference (the items copied in violet), the extra nodes (orange), and the fields of its code with $L_{\min} = 2$.](../figures/succinct-graphs.svg){#fig-22-16}
@@ -1883,7 +1904,10 @@ in the Web graphs ordered by URL. A larger $k$ gives fewer levels and faster
 queries, a smaller one fewer bits; the authors use a larger $k$ at the top
 levels and a smaller one below ([Brisaboa, Ladra and Navarro
 2009](Z-bibliography.md#ref-brisaboa2009)). We build the tree from the edges,
-by levels, in $O( m h )$ time, with no visit of the matrix, which the recursive
+by levels, in $O( m \log m + m h k^2 )$ time (a sort of the edges, then
+$O( k^2 )$ per node of each level, at most $m$ of them), which is $O( m h )$
+for a constant $k$ (since $\log m \le 2 h \log k$), with no visit of the
+matrix, which the recursive
 construction of chapter 15 of Ferragina performs.
 
 ## 22.11 Parallel construction {#sec-22-11}
@@ -2757,12 +2781,18 @@ All the structures of this chapter are persistent in the sense of
 file, a stream or a buffer, `restore()` reads it back, and `restoreMapped()`
 opens a file in place, with the words of the vectors of bits, the
 directories of rank and select and the levels of the wavelet matrices as
-views over the mapping (in $O( 1 )$ time, by
-[Lemma 23.16](23-external.md#lem-23-16)). Since the words of a `BitVector`
+views over the mapping (in time that does not grow with their length, by
+[Lemma 23.16](23-external.md#lem-23-16), with `ADS_WITH_BOOST` and on a
+file of the byte order of the machine). Since the words of a `BitVector`
 start on a line of the cache in the file as in memory, a mapped directory
-is read by the same kernels as one built in memory; some small arrays (the
-top counts and the places of the groups of select) are copied instead,
-which usually costs a fraction of a percent of the bits. In the archives of
+is read by the same kernels as one built in memory. The arrays on
+`std::allocator` are copied instead, in time linear in their length: some
+small arrays of the directories (the top counts and the places of the
+groups of select), usually a fraction of a percent of the bits, but also
+the range min-max tree of `BalancedParentheses` and `BPTree` (6.25% of the
+parentheses for its leaves, and its groups), the segments of `LAVector`,
+and the codes and the nodes of `HuffmanWaveletTree`, whose invariants are
+also checked item by item, in $O( \sigma )$. In the archives of
 cereal a `BitVector` is written as the `bit_vector` of sdsl-lite
 ([Gog et al. 2014](Z-bibliography.md#ref-gog2014b)), and each of the two
 libraries may read the vectors of bits of the other.

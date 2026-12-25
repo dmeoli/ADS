@@ -48,12 +48,13 @@
  * each cell with \f$ O( 1 ) \f$ points of the grid; the grid is built
  * again with the \f$ i \f$ points when \f$ \delta \f$ falls, which happens
  * with probability at most \f$ 2 / i \f$ over the random order, whence
- * \f$ \sum_i ( 1 + i \cdot 2 / i ) = O( n ) \f$ expected time on any
- * input. The time is thus that of the sort plus \f$ O( n ) \f$ when a sweep
- * succeeds, and \f$ O( n ) \f$ expected always beyond the sorts: with the
- * radix sort, below the \f$ \Omega( n \log n ) \f$ of the algebraic
- * decision trees, which the radix sort and the grid escape by reading bytes
- * and by the floor function.
+ * \f$ \sum_i ( 1 + i \cdot 2 / i ) = O( n ) \f$ expected time on any input, as
+ * far as the order of the fixed seed behaves as a uniform random one and the
+ * hash of the cells as a random function. The time is thus that of the sort
+ * plus \f$ O( n ) \f$ when a sweep succeeds, and \f$ O( n ) \f$ expected
+ * always beyond the sorts: with the radix sort, below the
+ * \f$ \Omega( n \log n ) \f$ of the algebraic decision trees, which the radix
+ * sort and the grid escape by reading bytes and by the floor function.
  *
  * The contracts [see `Contract.h`]: at least two points, coordinates of
  * absolute value at most \f$ 10^9 \f$, so that the square of a distance

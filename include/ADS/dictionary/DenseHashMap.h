@@ -51,8 +51,11 @@
  * inspected by a search bounded by a constant for a load at most
  * \f$ 7 / 8 \f$ and a hash that behaves as random.
  *
- * Space: \f$ 16 n \f$ bytes for pairs of 16 bytes, plus 64 bytes per 12
- * places of the index, about \f$ 5.3 \f$ bytes per place, at a load
+ * Space: 16 bytes per pair of 16 bytes in the capacity of the vector of
+ * the pairs, which does not shrink (\f$ 16 n \f$ to about \f$ 32 n \f$
+ * bytes with no removals, up to about \f$ 32 n^* \f$ after removals,
+ * \f$ n^* \f$ the most pairs held), plus 64 bytes per 12 places of the
+ * index, about \f$ 5.3 \f$ bytes per place, at a load
  * between \f$ 7 / 16 \f$ and \f$ 7 / 8 \f$ after the first growth.
  *
  * The iterators are those of the vector of the pairs, constant, in the

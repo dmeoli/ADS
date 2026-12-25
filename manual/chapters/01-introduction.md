@@ -537,8 +537,9 @@ move, and it becomes one `memmove()` when the items are trivially copyable.
 $\lceil \log_2 ( n + 1 ) \rceil$ comparisons for `lowerBound()` and
 `find()` (one more for the test of equality), and $O( \log n + n - i )$
 time for an `insert()` or a `remove()` at the place $i$. Each of the two
-takes $\Theta( n )$ space, and $O( 1 )$ amortized time for the growth of its
-vector.*
+takes $\Theta( \hat{n} )$ space, where $\hat{n}$ is the largest size the set
+has had (its vector never shrinks), and $O( 1 )$ amortized time for the
+growth of its vector.*
 
 *Proof.* In `ArrayUSet`, `find()` compares $x$ with at most the $n$ items
 of $A$, `insert()` makes one `find()` and one append, and `remove()` makes
@@ -585,8 +586,12 @@ $G$ the table of the groups ([Morin 2013, exercise
 $G$ take $O( 1 )$ expected amortized time, then `insert()` and `remove()`
 of `Bag` take $O( 1 )$ expected amortized time, `find()` and `count()`
 $O( 1 )$ expected time, and `findAll( x )` $O( 1 + c )$ expected time,
-where $c$ is the number of items equal to $x$; the space is $O( n )$. After
-each operation no group is empty, and the groups hold $n$ items in all.*
+where $c$ is the number of items equal to $x$; the space is $O( \hat{n} +
+\sum_x \hat{c}_x )$, where $\hat{n}$ is the largest size the bag has had and
+$\hat{c}_x$ the largest size of the group of $x$ since it was made, the sum
+running over the groups present (hence at most the number of insertions).
+After each operation no group is empty, and the groups hold $n$ items in
+all.*
 
 *Proof.* The invariant holds on the empty bag; an `insert()` adds one item
 to a group, or a new group of one item, and increments $n$, while a
@@ -596,8 +601,11 @@ one search in $G$. Besides, `insert()` and
 `remove()` make at most one insertion or removal in $G$, and an append or a
 removal at the end of one vector, whose amortized cost is $O( 1 )$ ([Lemma
 3.3](03-stack.md#lem-3-3)); `findAll()` copies $c$ items. Finally, the groups
-hold $n$ items, and there are at most $n$ of them, each with its key in $G$.
-$\square$
+hold $n$ items, and there are at most $n$ of them, each with its key in $G$;
+neither $G$ nor the vector of a group shrinks on a removal, so that $G$
+keeps $O( \hat{n} )$ places and the vector of the group of $x$ the
+$O( \hat{c}_x )$ places of its largest size, while the vector of a group
+removed is freed. $\square$
 
 The hypothesis of [Lemma 1.4](01-introduction.md#lem-1-4) is that of the
 hash tables of chapter [7](07-dictionary.md#ch-7), where it is stated with
@@ -1263,7 +1271,7 @@ height of a tree.
 | `IndirectIterator` | a vector of pointers, read through them | random access | $O( 1 )$ |
 | `SlotIterator` | the occupied places of a table | bidirectional | $O( m / n )$ amortized over a whole visit |
 | `KeyIterator` | the keys of the pairs that another iterator reads | that of the other, up to bidirectional | that of the other |
-| `PathIterator` | a binary tree in symmetric order, by the path from the root | bidirectional | $O( 1 )$ amortized over a whole visit, $O( h )$ at most |
+| `PathIterator` | a binary tree in symmetric order, by the path from the root | bidirectional | $O( 1 )$ amortized over a whole visit, $O( h )$ at most (prefix steps; a copy costs $O( h )$) |
 | `WalkIterator` | the nodes of a tree, by a policy | forward | that of the policy |
 
 `LinkedIterator` walks cells linked by a pointer, its template parameters
@@ -1356,7 +1364,9 @@ since `prev()` is `next()` with the two children exchanged.
 is the leftmost node of the right subtree of the current node $x$ if $x$
 has a right child, and otherwise the lowest ancestor of $x$ whose left
 subtree contains $x$. A whole visit of a tree of $n$ nodes by `PathIterator`
-costs $\Theta( n )$, i.e., $O( 1 )$ amortized per step. A single step makes
+costs $\Theta( n )$, i.e., $O( 1 )$ amortized per step, when the steps are
+the prefix ones `++it` and `--it` (a postfix step, as any copy of the
+iterator, also copies the path, in $O( h )$ time). A single step makes
 at most $h + 1$ pushes or pops, and the path takes $O( h )$ space.*
 
 *Proof.* In symmetric order the nodes of each subtree are consecutive, those
@@ -1508,7 +1518,7 @@ members to another sequence that inserts by rank, such as
 `ContiguousDeque`, whose iterators are pointers (with them, a member
 `insert( 0 , x )` would be ambiguous between a rank and a null pointer). On
 `TieredVector`, `TieredFlatMap` keeps the binary search of a flat map and
-inserts in $O( \sqrt{n} )$ time instead of the $O( n )$ of a
+inserts in $O( \sqrt{n} )$ amortized time instead of the $O( n )$ of a
 `std::vector`. Furthermore, `PmrResource` of `interop/std/Pmr.h` makes a
 `PoolResource` ([chapter 5](05-memory.md#ch-5)) a
 `std::pmr::memory_resource`, at the price of one virtual call per
@@ -2831,9 +2841,10 @@ list of the handles of that hash, the lists of one hash chained through an
 index stored in each of them, so that two handles whose hashes collide, of the
 same type or of two types, keep two lists; an event then costs one probe of a
 group of control bytes, and a run allocates the table and its lists once, with
-no node per handle. Since the proof bounds the list of a handle that names one
-item by a constant, a list keeps up to two events inside itself (a
-`SmallVector`), which covers the common cases of one net event per handle and
+no node per handle while the list of each handle holds at most two events.
+Since the proof bounds the list of a handle that names one item by a
+constant, a list keeps up to two events inside itself (a `SmallVector`), which
+covers the common cases of one net event per handle and
 of a change of the key with one of the value; the order of the lists, that of
 their first events, and the rules of (1.15) are those above. The table and the
 lists are not a code of their own: they are the slots of the engine of the
@@ -3335,8 +3346,11 @@ history that leads from the state of the tree before $B$ to the state after it,
 $\lvert C \rvert \le \lvert B \rvert$, and its blocks follow the order of their
 first events in $B$ (the inner ones first, when the root orders them by
 height). Also, $C$ is built in $O( \lvert B \rvert )$ expected time plus the
-time of the traits, with a number of allocations that does not depend on the
-number of blocks (but for those of the traits).*
+time of the traits (among which that of a block whose list has blocks and the
+default traits, coalesced again by this rule, so that a tree of depth $d$
+costs $O( d \lvert B \rvert )$), with a number of allocations that does not
+depend on the number of blocks, but for those of the traits and one for each
+block of more than two events.*
 
 *Proof.* The events of the root after its last `Cleared` or `Rebuilt` start
 from any state of the root, as in Lemma 1.15, and by the hypothesis the state
@@ -3350,7 +3364,11 @@ tag and the index, at one expected probe of its `FlatHashTable` per event
 ([Lemma 1.21](01-introduction.md#lem-1-21) (c)), and the vectors of the tags
 are reused, so that the allocations are those of the engine (its table, its
 slots and the chains of the blocks of more than two events), of the grouped
-events and of one vector per tag. $\square$
+events and of one vector per tag. Finally, a block whose list has blocks and
+the default traits is coalesced by this rule on its own events, and the
+blocks of one level have at most $\lvert B \rvert$ events in all, so that each
+level of the tree adds
+$O( \lvert B \rvert )$ expected time. $\square$
 
 We remark that the order of the blocks is irrelevant only under the hypothesis
 of Lemma 1.19. An observer whose state couples two blocks (e.g., a value of the
@@ -4340,13 +4358,17 @@ $x_l \oplus \cdots \oplus x_n$ for each $l$, and the front of $C$ is
 $\alpha$. (iii) In any monoid, if the first $m$ items carry the aggregates
 $S_k = x_k \oplus \cdots \oplus x_m$ and $b$ is the aggregate of the others,
 and a removal with $m = 0$ first makes all the items the first part, then
-$\alpha = S_1 \oplus b$. Each operation of (i) costs $O( 1 )$, and those of
-(ii) and (iii) cost $O( 1 )$ amortized.*
+$\alpha = S_1 \oplus b$. Each operation of (i) costs $O( 1 )$ when the
+values are exact (and $O( 1 + n / p )$ amortized otherwise, $p$ the
+`period()` of the recomputation of $\alpha$), and those of (ii) and (iii) cost
+$O( 1 )$ amortized.*
 
 *Proof.* (i) By induction on the operations from $s = e$: an insertion of
 $x$ makes $s = x_1 \oplus \cdots \oplus x_n \oplus x$, and a removal makes
 $x_1^{-1} \oplus x_1 \oplus ( x_2 \oplus \cdots \oplus x_n )$, i.e., [Lemma
-1.25](01-introduction.md#lem-1-25) (iii). (ii) Let $\Gamma_l$ be the
+1.25](01-introduction.md#lem-1-25) (iii); when the values are not exact,
+$\alpha$ is recomputed from the $n$ items once every $p$ removals. (ii) Let
+$\Gamma_l$ be the
 combination of the candidates from the $l$-th item on. At an insertion of
 $x$ each candidate $c$ removed is the last one, so that
 $\Gamma_l = \Gamma' \oplus c$ with $\Gamma'$ the candidates before it, and
@@ -4554,7 +4576,8 @@ move to it, and an `Erased` takes it out; `Cleared` empties the queue, and
 `Rebuilt` reads the keys of its ids again (the ids that the table no longer
 has leave). It differs from the tournament tree of the paper, whose update
 only marks the leaf of the id for the next extraction, since each update
-moves the id at once, in $O( D \log_D s )$ time.
+moves the id at once, in $O( D \log_D s )$ time (plus $O( 1 )$ amortized per
+id by which the update extends the range of the ids).
 
 <span id="lem-1-33"></span>**Lemma 1.33.** *Let a `TableHeap` $q$ be attached
 to an `ObservableArray` $t$, with no event of $t$ in a batch. Then, after each

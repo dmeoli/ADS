@@ -499,13 +499,17 @@ expression.
 <span id="lem-3-5"></span>**Lemma 3.5.** *The scan of a postfix
 expression $E$ that starts with a stack $S$ ends with $S$ and the value of
 $E$ on top of it; hence `evalPostfix()` computes the value of an expression
-of $n$ tokens in $O( n )$ time and $O( n )$ space.*
+of $n$ tokens, written in $L \ge n$ characters, in $O( L )$ time and
+$O( L )$ space (i.e., $O( n )$ when the operands have a bounded number of
+digits and the tokens are separated by a bounded number of spaces).*
 
 *Proof.* By induction on the structure of $E$: an operand is pushed; for
 $E = E_1 \, E_2 \, \mathrm{op}$, the scan of $E_1$ leaves its value $s$ on
 $S$, that of $E_2$ leaves its value $t$ on $S$ and $s$, and the operator
 replaces the two with $s \mathbin{\mathrm{op}} t$. Each token costs one or
-three operations of the stack. $\square$
+three operations of the stack, while the split into tokens reads each
+character once and copies each operand, whose conversion by `std::stol`
+reads each of its digits. $\square$
 
 A sequence of tokens that is not a postfix expression shows up as an
 operator that finds fewer than two items, or as a number of items other
@@ -596,7 +600,8 @@ parenthesized expressions are those of the grammar $F \to a \mid ( F
 expression $e$, `toPostfixParenthesized( e )` returns $P( e )$; on an
 expression $e$ of the grammar (3.3), `toPostfix( e )` returns $P( e )$
 with the operators of equal precedence associated to the left. Both take
-$O( n )$ time and space on $n$ tokens
+$O( L )$ time and space on $n$ tokens written in $L \ge n$ characters,
+hence $O( n )$ under the condition of [Lemma 3.5](03-stack.md#lem-3-5)
 ([Samelson and Bauer 1960](Z-bibliography.md#ref-samelson1960); [Dijkstra
 1961](Z-bibliography.md#ref-dijkstra1961)). Moreover, in `toPostfix()` the
 operators on the stack above its topmost open parenthesis (or above its
@@ -645,7 +650,9 @@ empty stack, and line 13 appends $R$ from the top down, which gives $P( e )$;
 the associativity to the left is that of the derivation of $E_1 + T$ in (3.3).
 As for the cost, each token is pushed at most once and popped at most once,
 each iteration of the loops of lines 7, 10 and 13 pops an item, and the stack
-and the output hold at most $n$ tokens. The last claim holds on the empty
+and the output hold at most $n$ tokens, whose split from $e$ and whose
+join into the output read and write $O( L )$ characters. The last claim
+holds on the empty
 stack. Line 5 pushes an open parenthesis, above which no operator lies, and
 line 12 pushes an operator $x$ when the loop of line 10 has stopped, i.e., on
 the empty stack, on an open parenthesis or on an operator of precedence lower
@@ -956,7 +963,8 @@ Each exercise names the test of the library that solves it (run it with
    Tests: `contract_stack.stack-axioms`, `contract_stack.array-stack`,
    `contract_stack.sequence-stack`, `contract_stack.multistack`.
 4. Realize $k$ stacks in one vector with no capacity fixed in advance, in
-   space $O( n + k )$ and with each operation in $O( 1 )$ amortized time.
+   space $O( N + k )$, $N$ the most items held at once, and with each
+   operation in $O( 1 )$ amortized time.
    Test: `beyond.multistack`.
 5. Design a stack that supports `push()`, `pop()`, `top()`, `size()` and
    `min()`, the least item, each in $O( 1 )$ amortized time ([Morin 2013,
@@ -966,7 +974,8 @@ Each exercise names the test of the library that solves it (run it with
 6. Evaluate an expression in postfix notation, rejecting the sequences of
    tokens that are not postfix expressions and the results that overflow,
    and translate an infix expression with the usual precedences into
-   postfix notation in $O( n )$ time. Tests: `beyond.postfix`,
+   postfix notation in $O( n )$ time on $n$ tokens of bounded length.
+   Tests: `beyond.postfix`,
    `contract_stack.expressions`.
 7. Give the output of the sequence `LA*STI*N*FIR*ST**OU*T*******` on a
    stack, a letter meaning `push()` and an asterisk `pop()`, and the least

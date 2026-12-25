@@ -158,7 +158,7 @@ class DaryHeap
  explicit DaryHeap( Better better = Better() , const A & alloc = A() );
 
  /// pushes \f$ x \f$, moving it up while better than its parent, in
- /// \f$ O( \log_D n ) \f$ time
+ /// \f$ O( \log_D n ) \f$ time, amortized over the growth of the vector
  ///
  /// In pseudocode (the heap of section 10.1.3 with \f$ D \f$ children,
  /// beyond the book), the hole moved up instead of the item swapped:
@@ -247,7 +247,7 @@ class DaryHeap
  [[nodiscard]] Second secondTop( void ) const;
 
  /// the \f$ k \f$ best items in order, or all of them if fewer, in
- /// \f$ O( k D \log k ) \f$ time (exercise 10.10 of Morin's book)
+ /// \f$ O( k D \log( k D ) ) \f$ time (exercise 10.10 of Morin's book)
  ///
  /// In pseudocode (exercise 10.10 of Morin's book), \f$ Q \f$ a heap of
  /// places by their items, each place entering it after its parent:

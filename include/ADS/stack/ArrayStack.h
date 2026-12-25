@@ -4,8 +4,10 @@
 /** @file
  * The STACK of the book [see `ADT.h`] realized with a vector of a given
  * capacity \f$ c \f$: the \f$ n \f$ items are in the first \f$ n \f$
- * places, the top in the place \f$ n - 1 \f$, so that every operation takes
- * \f$ O( 1 ) \f$ time.
+ * places, the top in the place \f$ n - 1 \f$, so that `push()`, `pop()`,
+ * `top()`, `size()` and `empty()` take \f$ O( 1 ) \f$ time, while the
+ * construction default-constructs the \f$ c \f$ places, in
+ * \f$ O( c ) \f$.
  *
  * The contracts [see `Contract.h`] are the preconditions of the book:
  * `top()` and `pop()` need a stack that is not empty (\f$ n > 0 \f$),

@@ -26,7 +26,8 @@
  *
  * The nodes come from an `ObjectPool` [see `ObjectPool.h`] of the queue,
  * which takes back the node of `deleteMin()` for the next `insert()`, so
- * that a node costs no call to the allocator.
+ * that a node costs no call to the allocator once the pool has grown to the
+ * largest size of the queue.
  *
  * The contracts [see `Contract.h`]: `min()`, `minPriority()` and
  * `deleteMin()` need a queue that is not empty; after `deleteMin()` no item

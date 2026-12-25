@@ -46,9 +46,11 @@
  * has \f$ \mu_k \ge \mu( a ) \f$ or that of \f$ \pi( b ) \f$ has
  * \f$ \mu_1 \le \mu( b ) \f$; a longer range also asks whether each
  * partition between them has a box, up to \f$ m \f$ of them (beyond, the
- * answer is true if the filter is not empty). A query reads one run, or
- * two, of the table, in \f$ O( 1 ) \f$ expected time for the keys of a
- * random hash and a constant load.
+ * answer is true if the filter is not empty). A query of a range within
+ * two partitions reads one run, or two, of the table, in \f$ O( 1 ) \f$
+ * expected time for the keys of a random hash and a constant load; a longer
+ * range adds one search of a box per partition in between, up to
+ * \f$ m \f$ of them.
  *
  * Analysis. Let \f$ P \f$ be the partitions that hold a key of \f$ S \f$
  * and \f$ \rho = ( 2^f + 2 ) / 4^f \f$ the probability that two

@@ -5,7 +5,9 @@
  * The space-efficient sorted set of Morin (his `SESSet`, exercise 4.13),
  * beyond the book: a SET [see `ADT.h`] of ordered items and an SSet of Morin,
  * with `find()` and `lowerBound()`, that stores \f$ n \f$ items in the space
- * of \f$ n \f$ items plus \f$ O( n / b + b ) \f$ words, \f$ b \f$ a parameter.
+ * of \f$ n \f$ items plus \f$ O( n / b + b ) \f$ items and words (the empty
+ * places of the blocks, and their headers and the nodes of the skip list),
+ * \f$ b \f$ a parameter.
  *
  * The items are kept in order in a list of blocks, as in the `SEList` of Morin
  * (section 3.3): each block is a circular buffer of \f$ b + 1 \f$ places, and

@@ -33,9 +33,9 @@
  *   by \f$ x \f$ and then \f$ y \f$, are sorted by `sort()` [see `Sort.h`],
  *   \f$ O( k \log k ) \f$, \f$ O( k ) \f$ when it takes the radix sort (at
  *   most 8 passes of bytes), and the lower and the upper chain of the
- *   monotone chain of Andrew pop the points that make a turn not to the
- *   left, each point pushed and popped at most once, \f$ O( k ) \f$: in all
- *   \f$ O( n + k \log k ) \f$, \f$ k \le n \f$; for points uniform in a
+ *   monotone chain of Andrew pop the points that make a turn not to the left,
+ *   each point pushed and popped at most once per chain, \f$ O( k ) \f$: in
+ *   all \f$ O( n + k \log k ) \f$, \f$ k \le n \f$; for points uniform in a
  *   square the octagon leaves a vanishing fraction of them, and the expected
  *   time is \f$ O( n ) \f$ (Devroye and Toussaint), whereas in a disk about
  *   \f$ 1 - 2 \sqrt{2} / \pi \approx 10\% \f$ of them survive. The vertices

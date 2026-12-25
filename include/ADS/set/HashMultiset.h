@@ -5,7 +5,7 @@
  * The multiset on a hash table (exercise 8.10): a counter of occurrences
  * per item, which the insertion of a new item sets to 1 and of an item
  * already there increases by 1, and the removal decreases, removing the
- * item at 0; each operation costs \f$ O( 1 ) \f$ expected time.
+ * item at 0; each operation costs \f$ O( 1 ) \f$ expected amortized time.
  *
  * The contracts [see `Contract.h`]: `insert()` adds one occurrence and
  * `remove()` takes one away, if any; the invariant is that the size is the

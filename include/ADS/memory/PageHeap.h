@@ -23,9 +23,10 @@
  * freed, and the free of its last one empties its list and puts its
  * pointer back at its first slot, so that a page emptied is cut again in
  * the order of its addresses, by the bump. Both operations cost
- * \f$ O( 1 ) \f$ time, amortized over the slots of a page for the change of
- * page, and a page of the class \f$ c \f$ wastes less than
- * \f$ ( c + 1 ) g \f$ bytes at its end besides its header.
+ * \f$ O( 1 ) \f$ time in the worst case (a change of page takes at most
+ * two rounds), but for the allocation of a segment, and a page of the class
+ * \f$ c \f$ wastes less than \f$ ( c + 1 ) g \f$ bytes at its end besides
+ * its header.
  *
  * So the objects made one after another come from one page, even after
  * frees in a scrambled order: a single free list, as that of `ObjectPool`

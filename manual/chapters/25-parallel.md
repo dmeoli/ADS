@@ -591,8 +591,9 @@ the library (the recursion of `parallelInvoke()`, the trees by join, the
 lower levels of the sorts) loses its nested parallelism, while the loops, the
 reductions, the prefix sums and the top level of the sorts keep theirs.
 Taskflow nests. Its cost is a graph with its nodes on the heap at each call
-of `bulk()`, which the patterns of the library make once per loop of at most
-`kBlocks` indices. None of the four has `run()`, since their runtimes
+of `bulk()`, which the patterns of the library make once per loop, a loop
+giving at most `kBlocks` calls (up to four times `kBlocks` in the loops of the
+biconnected components). None of the four has `run()`, since their runtimes
 do not promise that the calls of a loop run at the same time; the
 long-lived workers of [§25.5](25-parallel.md#sec-25-5) need one of the
 other executors.
@@ -1382,15 +1383,28 @@ scheme adds no bias to that of its random numbers.
 
 As for the costs, the work and the depth of the primitives are those of the
 patterns they are made of. In fact, $W = O( n )$ and $D = O( n / B + B )$ for
-the packs, the flattening, the tokens and the fields, $W = O( n + m )$ for the
+the packs, the flattening (with $n + |L|$ in place of $n$ for $n$ items in
+$|L|$ vectors), the tokens and the fields, $W = O( n + m )$ for the
 histogram and $W = O( n + m B )$ for the counting sort. `integerSort()` has $W
 = O( n \lceil b / 8 \rceil )$, and its depth is that of $\lceil b / 8 \rceil$
-counting sorts plus $O( \max\{ 2^{14} , n / p \} )$ for the buckets sorted on
-one thread; the semisort and the shuffle have $W = O( n )$ expected. These
+levels of counting sorts, where the buckets of a level larger than $\max\{
+2^{14} , n / p \}$ (at most $p$) are sorted one after the other, each adding a
+loop of $O( 2^8 )$ over its own buckets, plus $O( \max\{ 2^{14} , n / p \}
+\lceil b / 8 \rceil )$ for a bucket sorted on one thread, by up to $\lceil b /
+8 \rceil - 1$ passes; the semisort and the shuffle have $W = O( n )$ expected.
+To these
+depths one adds the $O( n )$ initialization, on the calling thread, of the
+`std::vector` that `tabulate()`, the packs, `flatten()`, the tokens and the
+fields return (of $n$ items, or of the items kept), and of the buffer of $n$
+items of `countingSort()`, of the semisort and of the shuffle of items not
+trivially copyable, which the `std::vector` value-initializes; only the
+buffers of `integerSort()` and of the shuffle of items trivially copyable,
+and the flags of the packs, are left uninitialized. These
 depths are larger than the $O( \log n )$ of the bounds of ParlayLib, which
-assume $B = n / \log n$ blocks. Note that, with at most $B = 64$ blocks
-(`kBlocks`), the depth $n / B$ is about what one thread does when the threads
-are few, as they usually are on one machine.
+assume $B = n / \log n$ blocks. Note that, with at most $B = 4096$ blocks
+(`kBlocks`), the depth $n / B$ is below the $n / p$ that each thread does in
+any case when the threads are fewer than the blocks, as they usually are on
+one machine.
 
 ## 25.7 Merging and sorting {#sec-25-7}
 
@@ -1562,10 +1576,14 @@ sample of $16 k$ items, an oversampling that keeps the buckets within a small
 factor of $n / k$ with high probability. These splitters lie in an implicit
 binary tree, which a search descends with no branch. If the sample repeats a
 splitter, the items equal to each splitter go to a bucket that needs no sort
-(the buckets of equality of IPS4o), and therefore $k$ distinct keys cost $O( n
-\log k )$. In both cases $k$ is 256 for $n \ge 2^{20}$, and otherwise the
-larger of $4 p$ rounded up to a power of 2 and $n / 4096$ rounded down to one
-(at most 256 for the comparisons).
+(the buckets of equality of IPS4o). In both cases $k$ is 256 for $n \ge
+2^{20}$, and otherwise the larger of $4 p$ rounded up to a power of 2 and $n /
+4096$ rounded down to one (at most 256 for the comparisons). A search of the
+tree costs $\log_2 k + 1$ comparisons whatever the distinct keys, and
+therefore $k'$ distinct keys cost $O( n \log k' )$ comparisons only from $n
+\ge 2^{20}$, where the tree has its constant depth 8; below, the comparisons
+per item grow with $n$ (on 4 threads, e.g., 5 at $n = 2^{16}$ and 9 at $n =
+2^{20}$ for 4 distinct keys).
 
 In all cases, the distribution is a parallel loop on $B$ blocks of $A$, each
 counting its items per bucket; when the classifier compares, the bucket of each
@@ -1621,7 +1639,14 @@ first by the same parallel sort on all the threads, down to a depth of 3
 recursions. With $n$ items and $p$ threads the sort moves each item about 4
 times and makes $O( n \log k )$ comparisons to classify. We bound the time by
 $O( n / p + k p )$ for the classification (the counts are $k B$ words) and $O(
-( n / p ) \log( n / k ) )$ for the buckets, when they are balanced.
+( n / p ) \log( n / k ) )$ for the buckets, when they are balanced and no
+bucket exceeds $n / p$. This needs $p$ somewhat below $k$: with $k \le 256$,
+buckets within a small factor of $n / k$ exceed $n / p$ from some 64 to 128
+threads on, and all of them beyond 256. The buckets larger than $n / p$ are
+sorted one after the other, each moved into a vector that the calling thread
+initializes ($O( n )$ sequential time over all of them) and sorted by the
+parallel sort on all the threads, down to the depth 3, below which a bucket
+is sorted by the sequential sort on the calling thread alone.
 
 The learned sorts `learnedSort( ex , A )` and `learnedStableSort( ex , A )`
 change the classifier only ([Algorithm 25.19](25-parallel.md#alg-25-19)). On
@@ -1922,7 +1947,9 @@ level $L_{\ell + 1}$ of (25.8), whatever the order of the threads; hence
 `bfsDistances()` gives the distances of the sequential visit. With $k$
 steps from the bottom up its work is $O( ( n + m ) ( 1 + k ) )$, and it runs
 $O( D )$ parallel loops on a graph of eccentricity $D$ from $s$, each as deep
-as its largest block. Moreover, if $d$ holds the distances from $s$ in $g$
+as its largest block, after the $O( n )$ initialization of the returned vector
+of the distances on the calling thread. Moreover, if $d$ holds the distances
+from $s$ in $g$
 without the arcs of $A$, `bfsInsertArcs( ex , g , A , d )` leaves in $d$ the
 distances from $s$ in $g$, with work $O( |A| \log n + \sum_v
 \deg( v ) )$ over the nodes $v$ whose distance falls, each counted once per
@@ -2372,7 +2399,10 @@ take the faults of all their pages on one thread. This is of the order of the
 first round on many threads, and it bounds the speedup by the law of Amdahl. In
 `ParallelText.h` these arrays are therefore left uninitialized, and the threads
 that first write them also fault their pages in (on a machine of two sockets,
-the pages are then spread over the memory of both). Also, the buckets of the
+the pages are then spread over the memory of both); only the suffix array
+returned, a `std::vector` of $n$ indices, is still zeroed on the calling
+thread, a sequential pass of $O( n )$ (4 or 8 bytes per symbol). Also, the
+buckets of the
 radix sort are sorted between the vector and the buffer it already has
 ([§25.6](25-parallel.md#sec-25-6)), with no separate buffer, and the segments
 are found by a pack of the starts of the runs of at least two places, with no
@@ -2399,7 +2429,8 @@ of [Labeit, Shun and Blelloch 2017](Z-bibliography.md#ref-labeit2017) share the
 work in the same way, the latter by sorting the sample of the B$^*$-suffixes in
 parallel and inducing the rest. Their speedup is bounded by the induction,
 which remains a scan in a fixed order, while the doubling has no sequential
-scan and keeps its speedup as the threads grow; this is why the two are chosen
+scan (but for the $O( n )$ initialization of the array that it returns) and
+keeps its speedup as the threads grow; this is why the two are chosen
 by the number of threads. [Kärkkäinen, Kempa and Puglisi
 2015](Z-bibliography.md#ref-karkkainen2015) split the text into blocks sorted
 independently and merged, which perhaps suits the external memory more than a
@@ -2546,7 +2577,12 @@ returning a value convertible to `bool`), and, given a pointer to a
 `SpeculativeCounts`, it adds there its rounds and the iterations tried, the
 failed ones counted again. With $W$ the work of the sequential loop and $R$
 that of the iterations tried again, the work is $O( W + R )$, and the depth is
-that of the rounds, each of depth $O( \log r )$ for the pack of the failures.
+that of the rounds. A round of $r$ iterations has depth $O( r / 4096 + 2^{11}
+)$ times that of a reserve or a commit, since its two loops and the pack of the
+failures cut the iterations into at most 4096 blocks of at least 256 and 2048
+iterations, respectively ([§25.6](25-parallel.md#sec-25-6)); the three
+vectors of $r_{\mathrm{max}}$ items of the rounds are also initialized once,
+in $O( r_{\mathrm{max}} )$ time on the calling thread.
 A violated precondition (a round in which the least iteration fails) would
 make the loop run forever; the loop checks it by `ADS_PRE`, which throws
 `ADS::contract_violation` when the contracts are checked (from the level 1),
@@ -2821,7 +2857,13 @@ are a window of 1024 buckets from a base, plus an overflow past it. When the
 least bucket voted is past the window, the threads spread the overflow over the
 next window (the open buckets of Julienne, [Dhulipala, Blelloch and Shun
 2017](Z-bibliography.md#ref-dhulipala2017)), and the memory does not grow with
-$L / \Delta$. With $\Delta$ above the least costs a node may improve many times
+$L / \Delta$. The price is in time: each opening of a window reads again the
+whole overflow of each thread, and this adds $O( w N )$ work to the bound of
+Meyer and Sanders above, for the $w \le \lceil L / ( 1024 \Delta ) \rceil + 1$
+windows opened and the $N$ entries that the overflow holds at most (e.g., about
+$n^2 / 2048$ reads on a star of $n$ leaves with costs uniform in $[ 0 , 1 ]$
+and $\Delta = 1 / n$); that bound thus holds here only when the distances span
+few windows. With $\Delta$ above the least costs a node may improve many times
 within its bucket, and be put back into it each time. From the step where the
 entries put back into the bucket of the step are more than a quarter of those
 relaxed, each node keeps the distance at which it was last relaxed, and an
@@ -2877,8 +2919,11 @@ within the threshold are relaxed by the same block at once, up to 1024 of them,
 as in the fusion of [Zhang et al. 2020](Z-bibliography.md#ref-zhang2020), which
 saves the steps of the chains of light arcs. On a graph whose frontier stays
 below $\rho$ (e.g., a grid or a road network) the algorithm is that of Bellman,
-Ford and Moore by rounds, and a smaller $\rho$ is needed there. Each step costs
-$O( \log n )$ depth for the gathering of its frontier, and therefore the steps
+Ford and Moore by rounds, and a smaller $\rho$ is needed there. Each step
+gathers its $a$ active nodes into those extracted and the others by up to 4096
+blocks of at least 8192 nodes, in depth $O( a / 4096 + 2^{13} )$, and then
+concatenates the lists of the blocks by `flatten()`, which initializes the two
+vectors gathered on the calling thread, in $O( a )$ time; therefore the steps
 should rather be few.
 
 <span id="alg-25-33"></span>**Algorithm 25.33.** The $\rho$-stepping ([Dong,
@@ -2919,7 +2964,7 @@ whether a push may refuse messages, and the memory for $p$ workers.
 
 | Family | Push | Drain | Bounded | Memory |
 |---|---|---|---|---|
-| `LockedChannels` | a lock, $k$ copies, a store of the size | a load of the size; if not 0, a lock and a swap of two vectors, then $k$ calls | no | the messages |
+| `LockedChannels` | a lock, $k$ copies amortized (a growth of the vector copies its backlog), a store of the size | a load of the size; if not 0, a lock and a swap of two vectors, then $k$ calls | no | the messages |
 | `InboxChannels` | a vector of $k$ copies, one place of the lane of the thread, one store of its count | the lanes of the senders in turn, a load of the count each, $k$ calls | no | the messages, a vector per batch, a lane per pair of a sending thread and an inbox that communicated |
 | `LaneChannels` | $k$ stores with release, no read-modify-write | the $p$ lanes in turn, a read of the count per block, $k$ calls | no | $p^2$ lanes of blocks |
 | `MeshChannels` | $k$ copies, one store of a tail | the $p$ queues of the worker, a load of a tail and a store of a head each, $k$ calls | yes, $c$ per pair | a pointer per pair, $c$ places per pair that communicated |
@@ -3036,7 +3081,8 @@ Msg >` (24 bytes in the usual libraries, i.e., 2064 bytes per lane), $2^{11} p$
 the directories of the $p$ inboxes, 512 the four pairs of lines of a lane and
 $16 + 64 s$ its first block; a chunk of $2^{11}$ bytes more is made for each
 256 indices of threads that push into an inbox. The worst case is that of $p$
-workers that all send to all, $\ell = p^2$, e.g., about 8.5 MB for $p = 64$,
+workers that all send to all, $\ell = p^2$, e.g., about 8.7 MB for $p = 64$
+(with one chunk per inbox),
 whereas a sparse pattern (each worker sending to a few others, as in a tree or
 in a ring) pays only for the pairs that it uses.
 Finally, the lanes of `LaneChannels` (an `MPSCQueue` with a lane per sender,

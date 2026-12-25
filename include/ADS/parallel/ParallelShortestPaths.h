@@ -60,11 +60,14 @@
  *
  * Each step costs work proportional to the arcs of its nodes and depth
  * proportional to the arcs of one node, a chunk of the frontier and the
- * fusion of one thread; a node is relaxed once with Dijkstra, more often
- * here, as many times as its distance falls after it was relaxed, which a
- * smaller \f$ \Delta \f$ or \f$ \rho \f$ makes rarer at the price of more
- * steps (the trade of the stepping algorithms; see \ref
- * theory_parallel_sssp).
+ * fusion of one thread, plus, in `rhoStepping()`, the gathering of its
+ * \f$ a \f$ active nodes into the extracted ones and the others, of depth
+ * \f$ O( a / 4096 + 2^{13} ) \f$ by blocks and \f$ O( a ) \f$ for the
+ * two vectors that it initializes on the calling thread; a node is
+ * relaxed once with Dijkstra, more often here, as many times as its
+ * distance falls after it was relaxed, which a smaller \f$ \Delta \f$ or
+ * \f$ \rho \f$ makes rarer at the price of more steps (the trade of the
+ * stepping algorithms; see \ref theory_parallel_sssp).
  *
  * The contracts [see `Contract.h`]: \f$ s \f$ is a node, the costs are not
  * negative, \f$ \Delta > 0 \f$ and \f$ \rho \ge 1 \f$; the distances are

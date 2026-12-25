@@ -25,7 +25,8 @@ chapter 7](Z-bibliography.md#ref-montresor2025) and of [Morin 2013, chapter
 rest come first ([§7.3](07-dictionary.md#sec-7-3)). Beyond the books, they add
 the engineered tables that compare the fingerprints of a full group of places
 at once ([§7.6](07-dictionary.md#sec-7-6)), the cuckoo hashing, whose searches
-look at two places in the worst case ([§7.7](07-dictionary.md#sec-7-7)), and
+look at two places (and at a stash) in the worst case
+([§7.7](07-dictionary.md#sec-7-7)), and
 the perfect hashing of a static set ([§7.8](07-dictionary.md#sec-7-8)). The
 ordered dictionaries follow: the skip lists of [Morin 2013, chapter
 4](Z-bibliography.md#ref-morin-cpp) ([§7.9](07-dictionary.md#sec-7-9)), the
@@ -101,8 +102,9 @@ equality `Eq`, `std::equal_to` by default. Contracts follow
 `ADS/Contract.h`: the postconditions of (7.1) and the invariant of each
 structure are checked at the levels stated in each section. An invariant
 that costs a scan of the structure is checked in full only on small
-structures (up to 1024 places, or 256 keys for the tries of integers), and
-on the key of the operation beyond; hence, a long sequence of operations at
+structures (up to 1024 places, or 256 keys for the tries of integers and
+2048 for the adaptive radix tree), and on the key of the operation beyond;
+hence, a long sequence of operations at
 the contract level 3 stays linear.
 
 Keys are drawn from a *universe* $U$, and a dictionary holds $n$ of
@@ -152,17 +154,17 @@ of the random levels.
 | `DirectTable` | $O( 1 )$ | $O( 1 )$ | $\Theta( \vert U \vert )$ | yes |
 | `SortedArrayDictionary` | $O( \log n )$ | $O( n )$ | $\Theta( n )$ | yes |
 | `ChainedHashTable` | $O( 1 + \alpha )$ expected | as `lookup`, amortized if restructured | $\Theta( n + m )$ | no |
-| `DLeftHashTable` | $O( d \log \log n )$ w.h.p. | as `lookup` | $\Theta( n + m )$ | no |
+| `DLeftHashTable` | $O( d \log \log n )$ w.h.p., $n = O( m )$ | as `lookup` | $\Theta( n + m )$ | no |
 | `OpenHashTable`, `CoalescedHashTable`, `BrentHashTable` | $O( 1 / ( 1 - \alpha ) )$ expected | as `lookup` | $\Theta( m )$ | no |
 | `FlatHashTable`, `DenseHashMap` | $O( 1 )$ expected, $\alpha \le 7 / 8$ | $O( 1 )$ expected amortized | $\Theta( m )$ | no |
-| `CuckooHashTable`, `BucketCuckooTable` | $O( 1 )$ worst case | $O( 1 )$ expected amortized | $\Theta( m )$ | no |
+| `CuckooHashTable`, `BucketCuckooTable` | $O( 1 )$ worst case, stash of $O( 1 )$ keys | $O( 1 )$ expected amortized | $\Theta( m )$ | no |
 | `PerfectHashTable` (static) | $O( 1 )$ worst case | built in $O( n )$ expected | $\Theta( n )$ | no |
 | `SkipList`, `IndexedSkipList` | $O( \log n )$ expected | $O( \log n )$ expected | $\Theta( n )$ expected | yes |
 | `Trie`, `RadixTree` | $O( \vert k \vert \log \sigma )$ | $O( \vert k \vert \log \sigma )$ | $O( N )$, $O( n )$ nodes | yes |
-| `AdaptiveRadixTree` | $O( \vert k \vert )$ | $O( \vert k \vert )$ | $O( n )$ nodes and the keys | yes |
+| `AdaptiveRadixTree` | $O( \vert k \vert )$ | $O( \vert k \vert + h )$, $h$ the height ([Lemma 7.45](07-dictionary.md#lem-7-45)) | $O( n )$ nodes and the keys | yes |
 | `BinaryTrie`, `SimpleBinaryTrie` | $O( w )$ | $O( w )$ | $O( n w )$ | yes |
-| `XFastTrie`, `ListXFastTrie` | $O( \log w )$ expected | $O( w )$ expected | $O( n w )$ | yes |
-| `YFastTrie` | $O( \log w )$ expected | $O( \log w )$ expected amortized | $O( n )$ | yes |
+| `XFastTrie`, `ListXFastTrie` | $O( \log w )$ expected | $O( w )$ expected amortized | $O( n w )$ | yes |
+| `YFastTrie` | $O( \log w )$ expected | $O( \log w )$ expected amortized | $O( n + w )$ | yes |
 
 A table with direct access is usually preferable when $| U |$ is of the order
 of $n$, and the sorted vector when the lookups far outnumber the changes or the
@@ -264,7 +266,9 @@ and `remove()` returns the first place $\mathit{lo}$ whose key is not
 smaller than $k$ ($n$ if there is none) after at most $\lfloor \log_2 n
 \rfloor + 1$ iterations, each of one comparison of keys, and `lookup( k )`
 finds $k$ if and only if it is a key. An insertion of a new key moves the
-$n - \mathit{lo}$ pairs from $\mathit{lo}$ on, a removal of a key the
+$n - \mathit{lo}$ pairs from $\mathit{lo}$ on (all the $n$ pairs when the
+vector is full and grows, which happens after a number of insertions
+proportional to its size), a removal of a key the
 $n - \mathit{lo} - 1$ pairs after it, and both keep the keys strictly
 increasing.*
 
@@ -890,7 +894,8 @@ $a b$ of two words on 128 bits whose two halves are XORed, $( a b \bmod 2^{64}
 has no type of 128 bits. Note that each bit of the folded product depends on
 each bit of the factors that the low half loses, since the high half carries
 them, and a processor of 64 bits computes it by one multiplication. A word thus
-costs one product, and a string one product per 16 bytes ([Thorup
+costs one product, and a string of up to 256 bytes one product per 16 bytes
+([Thorup
 2015](Z-bibliography.md#ref-thorup2015) analyzes the multiply-shift hashing on
 which this rests). `hashWord( x , seed )` is the folded product of $x$ and of
 the seed XOR a constant. `hashBytes( p , n , seed )` hashes $n$ bytes by their
@@ -898,13 +903,16 @@ length, with no loop up to 64 bytes. A string of at most 8 bytes is read as one
 word by two loads of 4 bytes at its ends (overlapping below 8) or by its first,
 middle and last byte below 4 (the overlapping loads of the short tails of
 [wyhash](Z-bibliography.md#ref-wangyi)). From 9 to 16 bytes, the product of the
-two words that end at its ends; from 17 to 32 and from 33 to 64, two and four
-products at once of its first and last blocks, folded by a last one. Past 64
+two words that end at its ends; from 17 to 32, two products at once of its
+first and last blocks, XORed, and from 33 to 64 four of them, folded by a
+fifth one. Past 64
 bytes, out of line, the blocks of 16 bytes are folded into one state up to 96
 bytes and into 6 independent states (a block of 96 bytes at a time) up to 256
 bytes, the last 16 bytes with the length closing the hash. Past 256 bytes the
 string is cut into stripes of 64 bytes, 8 lanes of a word each, as in
-[XXH3](Z-bibliography.md#ref-collet2019); the vectors of AVX2 or AVX-512
+[XXH3](Z-bibliography.md#ref-collet2019) (8 products of 32 bits per stripe,
+i.e., one narrow product per 8 bytes, plus 8 per KB to scramble the lanes); the
+vectors of AVX2 or AVX-512
 process 4 or 8 lanes at a time with the same result as the scalar code.
 
 --8<-- "generated/FastHash-hashBytes.pseudo.md"
@@ -1261,7 +1269,9 @@ an empty table costs $O( 1 )$ amortized time per operation in the
 restructurings.*
 
 *Proof.* A restructuring of a table of $m'$ places costs $O( n + m' )
-= O( m' )$ time, and it leaves the load near $g / 2$ after a doubling and
+= O( m' )$ time (expected, for the lists kept sorted, each of which is
+rebuilt by insertions in order, and $\Theta( n^2 )$ for keys that all
+collide), and it leaves the load near $g / 2$ after a doubling and
 near $2 s$ after a halving, both strictly between $s$ and $g$ since
 $g > 2 s$. Within a constant factor, which the primes of `resized()`
 change only by a constant, the next restructuring needs the load to grow
@@ -1295,8 +1305,10 @@ the restructurings.*
 The bound of [Lemma 7.9](07-dictionary.md#lem-7-9) is on the average list. Yet,
 the longest list of a table with $m = \Theta( n )$ lists has $\Theta( \log n /
 \log \log n )$ keys with high probability for a random function, and $O( \log n
-/ \log \log n )$ in expectation for a universal class ([Ferragina 2023, chapter
-8](Z-bibliography.md#ref-ferragina2023)). In the test
+/ \log \log n )$ in expectation for a class of $\Theta( \log n / \log \log n
+)$-wise independent functions ([Ferragina 2023, chapter
+8](Z-bibliography.md#ref-ferragina2023)); universality alone, by (7.3), only
+bounds it by $O( \sqrt{n} )$ in expectation. In the test
 `pearls_hashing.universal-chaining` we measure both bounds on the multiples of
 $m$, which $h( k ) = k \bmod m$ would put in one list.
 
@@ -1515,8 +1527,14 @@ A table may restructure itself ([Montresor 2025,
 §7.4](Z-bibliography.md#ref-montresor2025)). It doubles $m$ when the full
 and deleted places are more than $m / 2$, so that $\alpha \le 1 / 2$ and
 the deleted places go away, and halves it, down to the initial size, when
-$\alpha < 1 / 8$; the two thresholds are 4 times apart, by [Lemma
-7.11](07-dictionary.md#lem-7-11). A new size that the inspection does not
+$\alpha < 1 / 8$; the two thresholds are 4 times apart. A doubling needs
+more than $m / 4$ keys, and hence it may leave a load just above $1 / 8$,
+which a few removals take back to a halving, not near $1 / 4$ as [Lemma
+7.11](07-dictionary.md#lem-7-11) assumes; yet the halved table has no
+deleted places and at least about $m / 4$ operations come before its next
+restructuring, so that the argument of the lemma, applied to such pairs of
+restructurings, still gives $O( 1 )$ amortized time. A new size that the
+inspection does not
 work with, a prime that divides the step of a linear inspection, is
 replaced by the next prime that it works with. Since only a removal halves
 $m$, a table emptied may stay above its initial size. When the places in
@@ -2029,7 +2047,10 @@ $b( m )$, by the rules of `FlatHashTable`, and Lemmas
 [7.16](07-dictionary.md#lem-7-16) to [7.18](07-dictionary.md#lem-7-18) hold
 with groups of 12 places; a removal
 makes one more inspection, that of the key of the last pair, as a search of a
-key of the table. Its space is $16 n$ bytes for pairs of 16 bytes plus 64 bytes
+key of the table. Its space is 16 bytes per pair held by the capacity of the
+vector of the pairs (from $16 n$ to about $32 n$ bytes for $n$ pairs of 16
+bytes with no removals, and up to about $32 n^*$ after removals, $n^*$ the
+most pairs held, since the vector does not shrink) plus 64 bytes
 per 12 places of the index, about 5.3 bytes per place, at a load between $7 /
 16$ and $7 / 8$ after the first growth if there are no removals (the index
 never shrinks). There are fewer than $2^{32}$ pairs.
@@ -2377,7 +2398,11 @@ The cuckoo hashing of [Pagh and Rodler
 2004](Z-bibliography.md#ref-pagh2004) gives each key $k$ two places, $h_1(
 k )$ and $h_2( k )$, of a table of $m$ places, and keeps it in one of them.
 Hence, a lookup and a removal look at two places, $O( 1 )$ time in the
-worst case. An insertion puts $k$ in the first empty one of its two places,
+worst case (with the stash below, while it holds $O( 1 )$ keys); in
+`CuckooHashTable`, however, a removal that takes the load below
+$\mathit{maxLoad} / 4$ halves the table and places all its keys again, and
+hence a removal takes $O( 1 )$ amortized expected time, the halvings
+included. An insertion puts $k$ in the first empty one of its two places,
 else in $h_1( k )$, evicting the key $y$ there, which moves to its other
 place, possibly evicting another key, and so on. After $\mathit{MaxLoop}$
 evictions the insertion gives up and the table is rebuilt with two new
@@ -2547,7 +2572,10 @@ keys still homeless in new places at the end of the stash, where the next
 homeless keys go too, with no rebuild, until a rebuild finds them a place
 (lines 12 to 14 of [Algorithm
 7.13](07-dictionary.md#alg-7-13)). A search then scans the longer stash,
-while the table keeps the size that its load asks, and the test
+while the table keeps the size that its load asks (at most $\max\{ m_0 ,
+4 ( n + 1 ) / \mathit{maxLoad} \}$ places for $n$ keys, since the removals
+may take the load down to $\mathit{maxLoad} / 4$ before a halving), and the
+test
 `pearls_hashing.cuckoo-equal-hashes` checks 1000 keys of one hash. Its
 invariant, that each key is in one of its places or
 in the stash and is counted once, is checked on the key of the operation
@@ -2561,7 +2589,8 @@ buckets of 4 places and a search in breadth of [Li et al.
 2014](Z-bibliography.md#ref-li2014), the table of MemC3 ([Fan et al.
 2013](Z-bibliography.md#ref-fan2013)) and of libcuckoo. A key with the hash $h$
 may be in any of the 4 places of two buckets, and hence a search looks at 8
-places in the worst case. In practice the table usually reaches a load of 95 %
+places in the worst case, and at the stash below when it is not empty. In
+practice the table usually reaches a load of 95 %
 and more before an insertion fails, against less than 50 % with one key per
 place. (The analysis of the bins of constant size is that of [Dietzfelbinger
 and Weidling 2007](Z-bibliography.md#ref-dietzfelbinger2007).) Each place has a
@@ -2584,10 +2613,11 @@ end, and the new key takes the first place of the path ([Algorithm
 search in breadth usually finds a shorter path than the walk of the cuckoo
 hashing, and moves fewer keys. When no path is found within 5 moves and 1024
 buckets, or past the load of 98 %, the table doubles and each key is placed
-again. This costs $O( 1 )$ amortized per insertion as long as the failures come
-at a load bounded away from 0, as they usually do (the doubling at the load
-$\lambda$ moves $\lambda m$ keys, and the next one at the same load comes
-$\lambda m$ insertions later), but we have no bound on the load of a failure.
+again. This costs $O( 1 )$ amortized per insertion, since a table at most half
+full
+does not double (below): a doubling to $m'$ places thus comes with more than
+$m' / 4$ keys and moves them, and the doublings move $O( n^* )$ keys in all,
+$n^*$ the most keys held.
 For the keys whose hash reads memory, the doubling hashes all the keys first,
 prefetching 8 keys ahead, and then places them, prefetching 8 buckets ahead, so
 that the misses overlap ([Chen et al. 2004](Z-bibliography.md#ref-chen2004)). A
@@ -2763,17 +2793,22 @@ the same way, $n_j$ keys in $n_j^2$ places collide in
 $\binom{n_j}{2} / n_j^2 < 1 / 2$ pairs on average, and by the inequality
 of Markov they have no collision with probability more than $1 / 2$.
 Each table of the second level is found after fewer than 2 draws on
-average, each draw costing $O( n_j )$. $\square$
+average, each draw costing $O( n_j^2 )$ (a failed draw clears its $n_j^2$
+places), i.e., $O( \sum_j n_j^2 ) = O( n )$ in all. $\square$
 
 A threshold of $2 n$ (i.e., the mean) would be met with a probability that the
 inequality of Markov does not bound away from 0, which is why the code waits
 for $4 n$; also, the 1000 draws of the first level after which the build throws
 `std::runtime_error` all fail with probability below $3^{-1000}$ for distinct
-keys. `space()` gives the places of the second level, $\sum_j n_j^2$, and
+keys (the second level draws with no limit, and hence two equal keys, which
+the contract excludes, make the build run forever). `space()` gives the places
+of the second level, $\sum_j n_j^2$, and
 `trials()` the functions drawn by the build. Each of the $n$ buckets of the
 first level takes 6 words (the place of its table, its size and the four words
 of its function $h_j$), and hence the table has fewer than $10 n + 4$ words in
-all; it gives nothing for a key out of $S$ but a negative answer. In the test
+all for $n \ge 1$ (10 for $n = 0$, which still has one bucket), the counters
+and the headers of the vectors apart; it gives nothing for a key out of $S$ but
+a negative answer. In the test
 `pearls_hashing.fks-example` we replay the example of [Ferragina 2023, Figure
 8.6](Z-bibliography.md#ref-ferragina2023). Today's compressed schemes need a
 few bits per key instead of words, and they rest on a lower bound that the next
@@ -2810,12 +2845,12 @@ buckets and the overhead of Consensus-RecSplit.
 
 | Scheme | Header | Bits per key | Build | Evaluation |
 |---|-----|---|---|---|
-| order preserving (Czech, Havas and Majewski) | `PerfectHashing.h` | $c \lceil \log_2 n \rceil$, $c > 2$ or $c > 1.23$ | $O( n )$ expected | 2 or 3 accesses |
+| order preserving (Czech, Havas and Majewski) | `PerfectHashing.h` | $c \lceil \log_2 n \rceil$ ($32 c$ in the library), $c > 2$ or $c > 1.23$ | $O( n )$ expected | 2 or 3 accesses |
 | fingerprints (BBHash, FMPH) | `FingerprintPerfectHash.h` | $\gamma e^{1 / \gamma}$, 3.3 for $\gamma = 2$ | a few passes | $e^{1 / \gamma}$ levels expected |
 | pilots (PTHash) | `MinimalPerfectHash.h` | about 3 | slower | 2 accesses |
 | recursive splitting (RecSplit) | `RecSplit.h` | about 1.8 | slowest, $e^\ell$ per leaf | $O( \log ( b / \ell ) )$ levels |
-| pilots of 8 bits (PtrHash) | `PtrHash.h` | $8 / \lambda$ and the remap, 2.4 to 3 | as PTHash, by parts | 1 access, 2 for $1 - \alpha$ |
-| splitting with Consensus (Consensus-RecSplit) | `ConsensusRecSplit.h` | $\log_2 e + O( \varepsilon )$ | $O( 1 / \varepsilon )$ per key expected | $\log_2 K$ reads, no select |
+| pilots of 8 bits (PtrHash) | `PtrHash.h` | $8 / \lambda$ and the remap, 2.4 to 3 | as PTHash, by parts | 1 access, 2 for $1 - \alpha$ (a select for the remap of Elias-Fano) |
+| splitting with Consensus (Consensus-RecSplit) | `ConsensusRecSplit.h` | $\log_2 e + O( \varepsilon )$ | $O( 1 / \varepsilon + \log K )$ per key expected, $O( 1 / \varepsilon )$ for $K = \Theta( \varepsilon^{-4/3} )$ | $\log_2 K$ reads, no select |
 
 ### 7.8.2 Order preserving functions on random graphs {#sec-7-8-2}
 
@@ -2895,7 +2930,9 @@ never. In the reverse order, $v$ is labeled after them, with the value
 that satisfies $e$, and no edge labeled later contains $v$, since all the
 edges on $v$ but $e$ were removed before $e$. $\square$
 
-It stores no key: $O( m' )$ words, $O( 1 )$ time to evaluate (`vertices()`
+It stores no key: $O( m' )$ words, $O( 1 )$ time to evaluate an integer key
+($O( r \vert k \vert )$ for a string, which `StringHash` reads once per
+function) (`vertices()`
 gives $m'$, `trials()` the graphs drawn, and `vertex()` and
 `fingerprint()` the vertex and the integer of a key for each function).
 Unlike a trie ([§7.10](07-dictionary.md#sec-7-10)) it gives nothing
@@ -3202,7 +3239,9 @@ select of `selectInWord()`, [§22.2](22-succinct.md#sec-22-2)). The numbers of
 keys before each bucket and the places of their codes are two sequences of
 Elias and Fano ([Elias 1974](Z-bibliography.md#ref-elias1974); cf. [Chapter
 22](22-succinct.md#ch-22)), less their linear estimates, so that a query costs
-two selects of one or two words each. They are of the type `RecSplitSequence`,
+two selects, $O( 1 )$ expected time each (a select starts from the inventory
+below and scans up to 63 more 1s, three words or more at a density of the 1s
+near $1 / 2$). They are of the type `RecSplitSequence`,
 with an inventory of the place of every 64th 1 of its high bits and `access()`,
 `pair()`, `select()`, `low()` and `sizeInBits()`.
 
@@ -3215,8 +3254,11 @@ of $A$, a key of $B$ going to $( \rho_x + r ) \bmod m$. Each $x$ thus tries
 $m$ rotations and the leaf evaluates about $m$ times fewer hashes for the
 same expected seed. Leaves of $\ell \le 24$ keys fit in a word, and the
 search grows as $e^\ell$, and therefore $1 \le L \le 24$ (a build at $\ell
-= 16$ is already slow) and the build takes $O( n \, e^\ell / ( \ell
-\sqrt{\ell} ) )$ expected time. An evaluation computes the two hashes and
+= 16$ is already slow) and the build takes $O( n \, ( e^\ell / ( \ell
+\sqrt{\ell} ) + \sqrt{b} + \log b ) )$ expected time (the leaves, the
+splittings of the upper levels, each of which tries $\Theta( \sqrt{m} )$
+seeds on $m$ keys, and the sorting of the buckets). An evaluation computes the
+two hashes and
 the bucket, reads the values of the two sequences, and descends the $O(
 \log ( b / \ell ) )$ levels of the tree. Each level costs a read of the low
 bits, a scan of the unary part and, to skip the earlier siblings, a select
@@ -3338,7 +3380,9 @@ Whatever the hash, a build that returns gives a minimal perfect hash.
 $n \ge 1$ distinct keys returns, then the evaluation maps the keys one to
 one onto $\{ 0 , \ldots , n - 1 \}$, and any key, of the set or not, into
 $\{ 0 , \ldots , n - 1 \}$, after one read of a pilot and, only for a slot
-$t \ge n$, one item of the remap. The pilots and the remap do not depend on
+$t \ge n$, one item of the remap (one read with `PtrHashRemap::Array`, a
+select with `PtrHashRemap::EliasFano`). The pilots and the remap do not depend
+on
 the executor of the build.*
 
 *Proof.* In a part, $o( t ) = c$ holds after line 12 of [Algorithm
@@ -3506,6 +3550,12 @@ $K! > ( K / e )^K$. The slack of a bucket is $( \varepsilon / 3.4 ) \sum_{l
 K$, and its $K - 1$ nodes add less than $K 2^{-20}$ by the rounding of
 $\mu_l$. The $d$ levels of the $C$ chunks add at most 127 bits each.
 $\square$
+
+The build, and hence both lemmas, also need the fragment of each task,
+about $\log_2 ( 1 / p( s ) ) + \varepsilon_s$ bits, to fit in a word of
+64 bits, which the code does not check; at the root of a bucket this
+holds for $\varepsilon \le 0.38$ when $K = 4096$, and only for
+$\varepsilon \le 0.046$ when $K = 2^{16}$.
 
 Besides, the thresholds add $( \log_2 K - 1 ) / K$ bits per key, while the
 fallback and the sequence of the free places add a few bits per key bumped
@@ -4113,8 +4163,9 @@ the root; there are thus at most $\lambda - 1 \le n - 1$ such nodes. $\square$
 `PatriciaTrie` is the compact trie of a sorted dictionary $D$ of $n$
 strings stripped of the labels, each edge keeping only its first character
 (the branching one) and each node the length of the prefix it stands for.
-It thus takes $O( n )$ space whatever the length of the strings, which are
-stored apart, e.g., on disk ([Ferragina and Grossi
+Its nodes thus take $O( n )$ space whatever the length of the strings, which
+are stored apart, e.g., on disk (the class keeps them in memory, a copy of $D$
+of $N$ characters besides the nodes) ([Ferragina and Grossi
 1999](Z-bibliography.md#ref-ferragina1999); [Ferragina 2023, chapter
 9](Z-bibliography.md#ref-ferragina2023)). A string that is a prefix of
 another ends with a character smaller than all the others, and therefore
@@ -4212,7 +4263,10 @@ trie holds the anchors alone ([Figure 7.29](07-dictionary.md#fig-7-29)). A
 search by prefix is the blind search of the pattern among the anchors, which
 reads one anchor, and the scan of the one bucket where the pattern falls,
 decoded on the fly ([Algorithm 7.28](07-dictionary.md#alg-7-28)). With the trie
-in memory and the coding on disk, it costs $O( p / B + | s | / B )$ transfers
+in memory and the coding on disk, a model that the class does not implement
+(it keeps both in memory, and its trie a second copy of the anchors, i.e.,
+$O( n_a )$ words plus their characters), it costs $O( p / B + | s | / B )$
+transfers
 of blocks plus the bucket, $s$ being the string read by the blind search, in
 $O( n_a )$ words of memory for $n_a$ anchors, and $( 1 + \epsilon )
 \mathrm{FC}( D )$ characters on disk with the locality-preserving coding
@@ -4310,10 +4364,12 @@ allocation with its value, and a pointer to a child is a leaf if its lowest bit
 is set (`isLeaf()`, `asLeaf()`, `tag()`). A key that ends at a node, a prefix
 of all the keys below it, hangs from the node apart from the children, so that
 one can use any string, null bytes included, as a key. An insertion first
-descends as a search: if no prefix on the way was longer than its 8 bytes, the
-way is the one of the key, and the key goes where the search stopped, in one
-pass. Otherwise the search ends at a leaf $l$ below the last node that the key
-reaches. A second pass then goes down again to the node or the leaf whose
+descends as a search: if no prefix on the way was longer than its 8 bytes and
+the key agrees with each of them, the way is the one of the key, and the key
+goes where the search stopped, in one pass. Otherwise the search ends at a leaf
+$l$ below the last node that the key reaches (the leftmost one, by a walk down
+its subtree, when the key differs from the prefix of that node). A second pass
+then goes down again to the node or the leaf whose
 prefix parts from the key at the first byte where the key and $l$ differ, the
 full prefixes of the nodes on the way being those of $l$. A removal shrinks the
 node of its key below a quarter of its places and merges a node left with a
@@ -4363,9 +4419,10 @@ class AdaptiveRadixTree
 ```
 
 <span id="lem-7-45"></span>**Lemma 7.45.** *An adaptive radix tree of $n$
-keys has at most $n - 1$ internal nodes and $n$ leaves, and a search, an
-insertion and a removal of a key of $k$ bytes take $O( k )$ time,
-whatever $n$.*
+keys has at most $n - 1$ internal nodes and $n$ leaves, a search and a
+removal of a key of $k$ bytes take $O( k )$ time, whatever $n$, and an
+insertion $O( k + h )$ time, $h$ the height of the subtree from which the
+key departs (at most one more than the length of the longest key in it).*
 
 *Proof.* Each internal node, the root included, has at least two things below
 it among its children and its own key, since a removal merges a node with one
@@ -4378,7 +4435,10 @@ n$, i.e., $I \le n - 1$. A search consumes at least one byte of the key at each
 node, the byte that selects the child, and spends $O( 1 )$ time per node
 whatever its layout, while the comparison of the prefixes and of the leaf reads
 each byte of the key $O( 1 )$ times. An insertion and a removal make at most
-two passes and change $O( 1 )$ nodes. $\square$
+two passes and change $O( 1 )$ nodes; an insertion whose key differs from the
+prefix of a node also walks down to the leftmost leaf below it, through at most
+$h$ nodes, since each node on the way consumes a byte of the key of that leaf.
+$\square$
 
 A leaf of a key of $k$ bytes and a value of 8 takes $\lceil ( 16 + k ) / 16
 \rceil$ slots of 16 bytes. A search prefetches the lines of the next node
@@ -4396,8 +4456,10 @@ invalidates the iterators. Its internal nodes come from pools on huge pages
 (cf. [Chapter 5](05-memory.md#ch-5)), the leaves from slabs of 16 to 512 bytes
 in steps of 16 (`Slab`, after the slab allocator of [Bonwick
 1994](Z-bibliography.md#ref-bonwick1994)), each size with the list of its
-free slots, cut from blocks that double up to 2 MB. Hence, a leaf costs no
-call to the allocator. Its invariant, checked at the contract level 3 on
+free slots, cut from blocks that double up to 2 MB. Hence, a leaf of up to
+512 bytes (a key of up to 496 bytes with a value of 8) costs no call to the
+allocator but, amortized, that of its block, while a larger leaf comes from
+the allocator. Its invariant, checked at the contract level 3 on
 the trees of up to 2048 keys, requires that the keys of the leaves extend
 the paths that lead to them. It also requires that each node but the root
 branches or ends a key, and that the bytes of a node are sorted and its
@@ -4519,8 +4581,9 @@ and each comparison-based SSET of the book is at least as fast. The x-fast
 trie brings `lowerBound()` to $O( \log w )$ expected time by hashing, but its
 updates still take $O( w )$ and its space is $O( n w )$. The y-fast trie
 stores in an x-fast trie only a sample of about one key in $w$, and the others
-in treaps, which brings the updates to $O( \log w )$ and the space to
-$O( n )$. Our headers also have the simplified tries of the exercises of the
+in treaps, which brings the updates to $O( \log w )$ expected amortized time
+and the space to $O( n + w )$. Our headers also have the simplified tries of
+the exercises of the
 book and its extension to strings. In all of them `lowerBound( x )` is the
 `find( x )` of the SSET of the book, `find( x )` the search of $x$ itself (the
 `find( x )` of his USET), and the keys are below $2^w$, a precondition of each
@@ -4724,12 +4787,13 @@ before the place $\ell$. $\square$
 
 The insertion and the removal are those of the binary trie, which add and
 remove the entries of the nodes they create and free; they change $O( w )$
-nodes and entries, in $O( w )$ expected time.
+nodes and entries, in $O( w )$ expected amortized time (a table grows or is
+rebuilt now and then).
 
 <span id="thm-7-9"></span>**Theorem 7.9.** *([Morin 2013, Theorem
 13.2](Z-bibliography.md#ref-morin-cpp).) `XFastTrie` realizes the SSET of
 the integers of $w$ bits, with `insert()` and `remove()` in $O( w )$
-expected time and `lowerBound()` in $O( \log w )$ expected time, in
+expected amortized time and `lowerBound()` in $O( \log w )$ expected time, in
 $O( n w )$ space.*
 
 Its tables are `FlatHashTable`s ([§7.6](07-dictionary.md#sec-7-6)), which
@@ -4871,7 +4935,8 @@ take at least that time. `YFastTrie` ([Morin 2013,
 1983](Z-bibliography.md#ref-willard1983)) stores in an `XFastTrie` only a
 random sample of the keys, the *representatives*, each key being one with
 probability $1 / w$ independently of the others, and the key $2^w - 1$ always.
-Hence, the x-fast trie holds $O( n / w )$ keys in $O( n )$ space. The keys
+Hence, the x-fast trie holds $O( n / w + 1 )$ keys in $O( n + w )$ space. The
+keys
 between two consecutive representatives, the larger one included, form a
 *group*, kept in a `Treap` (the alias `Group`, cf. [Chapter
 8](08-tree.md#ch-8)) that is the value of its representative in the x-fast

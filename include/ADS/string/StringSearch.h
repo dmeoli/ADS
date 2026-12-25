@@ -87,7 +87,9 @@
  *   search comes to it.
  *
  * Preparing \f$ P \f$ takes \f$ O( 256 + m ) \f$ time (the last place of
- * each byte gives the probes) and 4 KB for the shifts; `find()` gives the
+ * each byte gives the probes) and 4 KB for the shifts, besides the copy of
+ * \f$ P \f$ that the searcher keeps (and a transient buffer of
+ * \f$ m + 8 \f$ bytes when \f$ m > 512 \f$); `find()` gives the
  * first occurrence at or after `from` (`npos` if none), `findAll()` all of
  * them, overlapping ones included, in increasing order, `count()` their
  * number, and `operator()` the range of the first occurrence in
