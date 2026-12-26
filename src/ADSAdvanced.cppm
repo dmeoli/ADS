@@ -105,7 +105,11 @@ using ADS::undoable;
 // Contract.h
 using ADS::checkLimit;
 using ADS::contract_violation;
+using ADS::malformed_input;
 using ADS::narrow;
+
+// Count.h
+using ADS::NoCount;
 
 // Iterators.h
 using ADS::CircularIterator;
@@ -434,6 +438,9 @@ using ADS::ByteOrder;
 using ADS::PersistReader;
 using ADS::PersistWriter;
 using ADS::Persistent;
+using ADS::Verify;
+using ADS::persistAudit;
+using ADS::persistCount;
 using ADS::restore;
 using ADS::restoreMapped;
 using ADS::store;
@@ -1086,6 +1093,7 @@ using ADS::mod::Inner;
 using ADS::mod::Inserted;
 using ADS::mod::Key;
 using ADS::mod::KeyChanged;
+using ADS::mod::Linearization;
 using ADS::mod::Link;
 using ADS::mod::Lower;
 using ADS::mod::Lowered;
@@ -1104,6 +1112,7 @@ using ADS::mod::Rule;
 using ADS::mod::Shifted;
 using ADS::mod::SubjectMember;
 using ADS::mod::Supply;
+using ADS::mod::Timing;
 using ADS::mod::Unwrap;
 using ADS::mod::UnwrapAt;
 using ADS::mod::Upper;
@@ -1157,6 +1166,7 @@ using ADS::mod::refuses;
 using ADS::mod::role_of;
 using ADS::mod::rule;
 using ADS::mod::variant_t;
+using ADS::mod::view;
 using ADS::mod::with_policy;
 }
 }

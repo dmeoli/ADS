@@ -90,6 +90,7 @@ using ADS::undoable;
 // Contract.h
 using ADS::checkLimit;
 using ADS::contract_violation;
+using ADS::malformed_input;
 using ADS::narrow;
 
 // Count.h
@@ -138,6 +139,9 @@ using ADS::ByteOrder;
 using ADS::PersistReader;
 using ADS::PersistWriter;
 using ADS::Persistent;
+using ADS::Verify;
+using ADS::persistAudit;
+using ADS::persistCount;
 using ADS::restore;
 using ADS::restoreMapped;
 using ADS::store;
