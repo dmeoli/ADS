@@ -364,7 +364,7 @@ inline void LAVector::persist( A & a )
  a.require( ( f_t >= 0 ) && ( f_t < 64 ) && ( f_l >= 0 ) && ( f_l <= 64 ) ,
 	    "the sizes of a LAVector" );
  a.require( ( f_c >= 0 ) && ( f_c <= 63 ) &&
-	      ( f_n < ( std::size_t( 1 ) << 32 ) ) ,
+	      ( f_n < ( std::uint64_t( 1 ) << 32 ) ) ,
 	    "the sizes of a LAVector" );
  const std::size_t m = f_seg.size();
  if( f_n == 0 )

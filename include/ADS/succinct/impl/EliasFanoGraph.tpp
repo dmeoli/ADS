@@ -92,7 +92,7 @@ inline void EliasFanoGraph::persist( A & a )
 {
  a( f_n , f_edges , f_start );
  // u n + v below 2^64, as the constructor bounds n
- a.require( f_n < ( std::size_t( 1 ) << 32 ) ,
+ a.require( f_n < ( std::uint64_t( 1 ) << 32 ) ,
 	    "the nodes of an EliasFanoGraph" );
  a.requireSize( f_start.size() , persistCount( f_n , 1 , 1 , 1 ) ,
 		"the lists of an EliasFanoGraph" );
