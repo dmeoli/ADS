@@ -92,9 +92,9 @@ Guarantees, as the code gives them:
   nested in a run call blocks on that mutex while the outer run waits for the
   call, i.e., it deadlocks; (ii) the precondition is `p - 1` idle workers (l.
   270): if the workers are inside nested waits, the run waits for them; (iii)
-  there is no "try" form. `TBBExecutor::run` (l. 204) is a `parallel_for` with
-  each call in `this_task_arena::isolate()`, co-scheduled only once the arena
-  has p free threads. `OpenMPExecutor::run` (l. 253) is an `omp parallel`
+  there is no "try" form. `TBBExecutor::run` (l. 204) was, before 0.2.0, a
+  `parallel_for` with each call in `this_task_arena::isolate()`, co-scheduled
+  only once the arena had p free threads. `OpenMPExecutor::run` (l. 253) is an `omp parallel`
   region and throws if the runtime gives fewer threads (e.g., when nested).
   `FastFlowExecutor::run` gives each of p workers its own index, and the caller
   only waits.
