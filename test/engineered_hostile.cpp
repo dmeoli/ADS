@@ -591,8 +591,12 @@ ADS_TEST( "hostile-lz-bicriteria" )
      } ,
     h , 0 , h );
   }
- std::vector< std::uint8_t > a = { 0x01 , 0x81 , 0x46 };
- a.resize( a.size() + 100 , 'x' );
+ // the 3 bytes of the codes, then 100 literals, all made at once (GCC 15
+ // warns, wrongly, of a write out of bounds in the resize() of 3 bytes)
+ std::vector< std::uint8_t > a( 103 , std::uint8_t( 'x' ) );
+ a[ 0 ] = 0x01;
+ a[ 1 ] = 0x81;
+ a[ 2 ] = 0x46;
  CHECK( rejects( [ & ] { return( lzBicriteriaDecode( a ) ); } ) );
  // 2 bytes: the literal x, then a copy of 1 at distance 128
  const std::vector< std::uint8_t > b = { 0x02 , 0x00 , 'x' , 0x01 , 0x80 ,
