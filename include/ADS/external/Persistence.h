@@ -514,9 +514,11 @@ class PersistReader
  [[nodiscard]] std::uint64_t left( void ) const;
 
  /// whether \f$ n \f$ items of \f$ \mathit{per} \f$ bytes each can be
- /// in the bytes left, compared by a division, which does not wrap; for a
- /// stream, the bytes left are learned (if it can seek) the first time
- /// that more than 4 KB are asked, so that a small file pays no seek
+ /// in the bytes left and in memory (at most `SIZE_MAX` bytes, so that a
+ /// size past \f$ 2^{32} \f$ is refused, not wrapped, on 32 bits),
+ /// compared by divisions, which do not wrap; for a stream, the bytes left
+ /// are learned (if it can seek) the first time that more than 4 KB are
+ /// asked, so that a small file pays no seek
  [[nodiscard]] bool fits( std::uint64_t n , std::uint64_t per );
 
  /// whether the bytes left are known: always of a buffer, of a stream once

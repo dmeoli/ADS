@@ -1175,8 +1175,9 @@ struct Strings
 
 // the reader: a string of a size of 2^40, or of the bytes left plus 1, by
 // a buffer, a stream that can seek and one that cannot, rejected with no
-// allocation of its size; a vector of bits of 2^64 - 1 bits and no word
-// rejected, as its words wrap no more
+// allocation of its size (and, where std::size_t has 32 bits, before a
+// count of the bytes read wraps); a vector of bits of 2^64 - 1 bits and no
+// word rejected, as its words wrap no more
 ADS_TEST( "hostile-files-reader" )
 {
  Strings x;

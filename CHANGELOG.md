@@ -2544,8 +2544,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   2^31 - 1 (the suffix array of 32 bits up to `bwtWideFrom`), the inspection
   of `OpenHashTable` and `BrentHashTable` (exact products modulo m, and the
   step of the linear inspection reduced modulo m in `std::size_t`, which a
-  `long` of 32 bits truncated), the stream sizes of `huffmanCompress()` and
-  the limits above
+  `long` of 32 bits truncated), the stream sizes of `huffmanCompress()`,
+  the arrays read by `Persistence.h` from a stream, whose size past 2^32
+  wrapped the count of the items read where `std::size_t` has 32 bits and
+  looped (refused now, as not in memory), and the limits above
 - the claims of `sort/` and `search/`: the pivot of `multikeyQuickSort()`
   (the middle string), the grid of the learned sort (the coarsest that
   fits), the worst-case bounds of the Knuth sorts (O, not Theta), the

@@ -1182,7 +1182,9 @@ and the reduction of a `GrafiteFilter`, at least 2 bits). Also, a size read
 from a file never allocates more than the file holds: the reader compares
 it with the bytes left of a buffer, of a mapping or of a stream that can
 seek, and reads a stream that cannot seek by blocks of 4 KB, so that a size
-that the stream does not back ends it before it allocates. The format itself
+that the stream does not back ends it before it allocates; a size whose
+bytes a `std::size_t` cannot count (past 2^32 on 32 bits) is refused at
+once. The format itself
 has a version, 2 since 0.2.0, which `a.format()` of the reader gives to
 `persist()`: a `FastHash` writes its seed and, in version 2, whether it is
 keyed (cf. [§7.3.6](07-dictionary.md#sec-7-3-6)), and from a file of

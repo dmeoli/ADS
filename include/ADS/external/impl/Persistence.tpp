@@ -478,6 +478,8 @@ inline std::uint64_t PersistReader::left( void ) const
 
 inline bool PersistReader::fits( std::uint64_t n , std::uint64_t per )
 {
+ if( n > std::numeric_limits< std::size_t >::max() / per )
+  return( false );  // not in memory, nor counted by a std::size_t
  if( f_s && ( ! f_sought ) && ( n > 4096 / per ) ) {
   // the bytes left in a file, or in a stream that can seek, learned once
   f_sought = true;
@@ -736,6 +738,8 @@ inline void PersistReader::item( T & x )
    item( w );
    requireSize( w.size() , persistCount( n , 1 , 64 ) ,
 		"the words of the bits" );
+   require( n <= std::numeric_limits< std::size_t >::max() ,
+	    "the size of the bits" );
    x.assign( std::size_t( n ) , false );
    for( std::size_t i = 0 ; i < n ; ++i )
     x[ i ] = ( w[ i / 64 ] >> ( i % 64 ) ) & 1;
