@@ -452,6 +452,21 @@ set_tests_properties(fastflow-order PROPERTIES
         PASS_REGULAR_EXPRESSION "included after a header of FastFlow"
         RESOURCE_LOCK ads_build_tree)
 
+# the headers of Highway as system headers, a test of the compiler [see
+# highway_pedantic.cpp]: a program that includes the headers of ADS that
+# include them, built with -Wpedantic -Werror, must compile
+check_cxx_compiler_flag("-Wpedantic -Werror" ADS_HAS_WPEDANTIC)
+if (ADS_USE_HIGHWAY AND ADS_HAS_WPEDANTIC)
+    add_executable(highway_pedantic EXCLUDE_FROM_ALL highway_pedantic.cpp)
+    target_link_libraries(highway_pedantic PRIVATE ADS::ADS)
+    target_compile_options(highway_pedantic PRIVATE -Wpedantic -Werror)
+    add_test(NAME highway-pedantic
+             COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
+                     --target highway_pedantic --config $<CONFIG>)
+    set_tests_properties(highway-pedantic PROPERTIES
+            RESOURCE_LOCK ads_build_tree)
+endif ()
+
 # ADS::core, the headers with the threads alone [see
 # packaging/test/core.cpp]: a program on its executors and containers that
 # links no library of a backend, and a header that needs Boost, whose build

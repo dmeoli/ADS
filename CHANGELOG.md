@@ -2510,6 +2510,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The headers of Highway reach a client as system headers also when CMake
+  fetches Highway and builds it with ADS (the property
+  `INTERFACE_SYSTEM_INCLUDE_DIRECTORIES` of `ADS::Highway`, as the found
+  Highway, an imported target, already had them), in `ads.pc` (`-isystem`)
+  and in the makefile, so that a client built with `-Wpedantic` gets no
+  warning on the `__int128` of `hwy/base.h`; the test `highway-pedantic`
+  compiles the headers of ADS that include Highway with `-Wpedantic
+  -Werror`, and section 1.10.4 of the manual says so
 - the bounds of the manual and of the Doxygen that the code does not meet
   are stated as the code meets them, with the condition or the qualifier
   that was missing (amortized, expected, in the largest size held, for

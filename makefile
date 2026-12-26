@@ -357,6 +357,14 @@ test-fastflow-order: | $(BUILD)
 	 -DADS_FASTFLOW_DEFINED_FIRST -fsyntax-only test/fastflow_order.cpp)
 	@echo "PASSED fastflow-order"
 
+# the headers of Highway as system headers, a test of the compiler [see
+# test/highway_pedantic.cpp]: with Highway, a program that includes the
+# headers of ADS that include them must compile with -Wpedantic -Werror
+test-highway-pedantic: | $(BUILD)
+	$(if $(filter 1,$(ADSHWYON)),@$(CXX) $(CXXFLAGS) $(INC) -Wpedantic \
+	 -Werror -fsyntax-only test/highway_pedantic.cpp)
+	@echo "PASSED highway-pedantic"
+
 # the wrong attachments of an observer, a test of the compiler [see
 # test/modification_attach.cpp]: each case must fail with the error of the
 # subject
@@ -377,8 +385,8 @@ test-modification-attach: | $(BUILD)
 	@echo "PASSED modification-attach"
 
 test: $(addprefix test-,$(PROGRAMS)) $(MODBIN) test-fastflow-order \
-      test-modification-attach test-abi test-config test-dispatch \
-      test-contracts \
+      test-highway-pedantic test-modification-attach test-abi test-config \
+      test-dispatch test-contracts \
       $(if $(HASPY),test-sets)
 	@failed=$$(cat $(addprefix $(BUILD)/,$(addsuffix .failed,$(PROGRAMS))) \
 	| awk '{s += $$1} END {print s + 0}'); \

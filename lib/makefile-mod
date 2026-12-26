@@ -16,9 +16,9 @@
 #   nothing here does anything. g++ finds the module file by a mapper,        #
 #   clang++ in a directory.                                                   #
 #                                                                             #
-#   The interface is compiled with $(CXXFLAGS), the -I, -D and -U of          #
-#   $(ADSINC) and $(ADSMODFLAGS) and -pthread (the pool of threads), and not  #
-#   with the other options of $(ADSINC) (e.g., -fopenmp, which no header      #
+#   The interface is compiled with $(CXXFLAGS), the -I, -isystem, -D and -U   #
+#   of $(ADSINC) and $(ADSMODFLAGS) and -pthread (the pool of threads), and   #
+#   not with the other options of $(ADSINC) (e.g., -fopenmp, which no header  #
 #   needs), since a module file is only imported with the options it was      #
 #   made with: the importers have to be compiled with the same $(CXXFLAGS)    #
 #   and -pthread, and with $(ADSMODSW). The makefile is included by           #
@@ -91,6 +91,9 @@ ifneq ($(ADSMODkind),)
     ADSMODOBJ_advanced = $(ADSODR)/ads.advanced.o
 endif
 
+# the -I, -isystem, -D and -U of ADS, those of the interface
+ADSMODINC = $(filter -I% -isystem% -D% -U%,$(ADSINC))
+
 # the rules of the modules- - - - - - - - - - - - - - - - - - - - - - - - - -
 # $(call ADSMODrule,<module>): the object and the module file of <module>,
 # after those of the modules it imports
@@ -100,7 +103,7 @@ define ADSMODrule
 $$(ADSODR)/$(1).o: $$(ADSSDR)/src/$$(ADSMODsrc_$(1)).cppm $$(ADSH) \
                    $$(foreach m,$$(ADSMODimp_$(1)),$$(ADSODR)/$$(m).o)
 	@mkdir -p $$(ADSODR)
-	$$(CXX) $$(CXXFLAGS) $$(filter -I% -D% -U%,$$(ADSINC)) $$(ADSMODFLAGS) \
+	$$(CXX) $$(CXXFLAGS) $$(ADSMODINC) $$(ADSMODFLAGS) \
 	$$(ADSMODSW) -x c++-module -c $$< -fmodule-output=$$(ADSODR)/$(1).pcm \
 	-o $$@ -pthread
 endef
@@ -110,7 +113,7 @@ define ADSMODrule
 $$(ADSODR)/$(1).o: $$(ADSSDR)/src/$$(ADSMODsrc_$(1)).cppm $$(ADSH) \
                    $$(foreach m,$$(ADSMODimp_$(1)),$$(ADSODR)/$$(m).o) \
                    | $$(ADSODR)/ads.map
-	$$(CXX) $$(CXXFLAGS) $$(filter -I% -D% -U%,$$(ADSINC)) $$(ADSMODFLAGS) \
+	$$(CXX) $$(CXXFLAGS) $$(ADSMODINC) $$(ADSMODFLAGS) \
 	$$(ADSMODSW) -x c++ -c $$< -o $$@ -pthread
 endef
 

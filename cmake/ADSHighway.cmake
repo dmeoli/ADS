@@ -12,8 +12,11 @@
 #    them. Where Highway has its package of CMake (hwy-config.cmake), the     #
 #    targets hwy::hwy and hwy::hwy_contrib take the place of the libraries,   #
 #    since they carry its macros (HWY_STATIC_DEFINE of a static Highway,      #
-#    without which MSVC looks for its functions in a DLL). CMakeLists.txt     #
-#    and ADSConfig.cmake include it.                                          #
+#    without which MSVC looks for its functions in a DLL). The headers of     #
+#    Highway are system headers for the units that include them, also where   #
+#    the importer sets NO_SYSTEM_FROM_IMPORTED, so that its warnings (e.g.,   #
+#    -Wpedantic on __int128) stay out of them. CMakeLists.txt and             #
+#    ADSConfig.cmake include it.                                              #
 # --------------------------------------------------------------------------- #
 
 find_path(HWY_INCLUDE_DIR hwy/highway.h HINTS ${ADS_HWY_HINTS})
@@ -77,6 +80,7 @@ if (ADS_HWY_FOUND AND NOT TARGET ADS::Highway)
     add_library(ADS::Highway INTERFACE IMPORTED)
     set_target_properties(ADS::Highway PROPERTIES
             INTERFACE_INCLUDE_DIRECTORIES "${HWY_INCLUDE_DIR}"
+            INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${HWY_INCLUDE_DIR}"
             INTERFACE_LINK_LIBRARIES "${ADS_HWY_LIBRARIES}")
 endif ()
 
