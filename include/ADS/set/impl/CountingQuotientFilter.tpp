@@ -499,7 +499,7 @@ bool CountingQuotientFilter< T , F , H >::add( std::uint64_t y ,
  std::size_t i , j = 0;
  std::uint64_t c0 = 0;
  const bool f = find( y , i , j , c0 );
- Code C;
+ Code C{};  // code() writes the first k, which GCC cannot tell
  const std::size_t k = code( y & ( ( std::uint64_t( 1 ) << f_r ) - 1 ) ,
 			     detail::countSum( f ? c0 : 0 , c ) , C );
  if( ! f_Q.replace( std::size_t( y >> f_r ) , i , f ? j - i + 1 : 0 ,
@@ -530,7 +530,7 @@ bool CountingQuotientFilter< T , F , H >::removeHash( std::uint64_t h ,
  std::uint64_t c0 = 0;
  if( ! find( y , i , j , c0 ) || ( c0 < c ) )
   return( false );
- Code C;
+ Code C{};  // as in add()
  const std::size_t k =
    code( y & ( ( std::uint64_t( 1 ) << f_r ) - 1 ) , c0 - c , C );
  f_Q.replace( std::size_t( y >> f_r ) , i , j - i + 1 , C.data() , k );
