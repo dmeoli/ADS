@@ -43,6 +43,7 @@ void * AdaptiveRadixTree< V >::Slab::take( std::size_t bytes )
     f_blocks.empty() ? std::size_t( 4096 )
 		     : std::min< std::size_t >( 2 * f_blocks.back().second ,
 						std::size_t( 1 ) << 21 );
+  f_blocks.reserve( f_blocks.size() + 1 );  // before the block: no leak
   char * p = HugePageAllocator< char >().allocate( b );
   f_blocks.emplace_back( p , b );
   f_cur = p;

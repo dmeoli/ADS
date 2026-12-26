@@ -2566,13 +2566,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that threw left destroyed items counted, destroyed again later); the copy
   constructors of `RingDeque`, `ContiguousDeque`, `RootishArrayStack`,
   `SinglyList`, `XorList`, `AdaptiveRadixTree` and `JoinTree` free what they
-  built when a copy throws; the rebuilds of `ChainedHashTable` and
-  `CuckooHashTable` and the doubling of `BucketCuckooTable` keep the old
-  pairs until the end, so that a throw no longer loses them all and leaves
-  a wrong size; `LinkedHashSet::remove()` of a reference to the item itself
-  no longer reads it after freeing it, nor do the postconditions of
-  `FlatHashTable::remove()`; `Limbs::assign()` keeps the digits when the
-  allocation throws. The tests of `engineered_exceptions` check each of them
+  built when a copy throws; `AdaptiveRadixTree` no longer leaks the block of
+  leaves that it allocates when the list of its blocks fails to grow; the
+  rebuilds of `ChainedHashTable` and `CuckooHashTable` and the doubling of
+  `BucketCuckooTable` keep the old pairs until the end, so that a throw no
+  longer loses them all and leaves a wrong size; `LinkedHashSet::remove()`
+  of a reference to the item itself no longer reads it after freeing it,
+  nor do the postconditions of `FlatHashTable::remove()`; `Limbs::assign()`
+  keeps the digits when the allocation throws. The tests of
+  `engineered_exceptions` check each of them
 
 - the const lookups of `OpenHashTable` with the pseudo-random inspection
   from several threads at once no longer race: the permutation is drawn when
