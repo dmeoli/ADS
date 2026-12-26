@@ -2209,12 +2209,34 @@ another one when both include Highway. Thus, `import ads.base;` compiles only
 the base headers, the core and the few advanced headers that the base ones use
 inside. With CMake 3.28 or later, the Ninja generator and Clang 16 (with
 `clang-scan-deps`) or GCC 15 or later, `-DADS_BUILD_MODULE=ON` (off by default,
-and turned off with a warning where one of these is missing; GCC, which
-rejects the static functions of Highway in a module, also needs
-`-DADS_WITH_HIGHWAY=OFF`, since 0.2.0) builds the target
+and turned off with a warning where one of these is missing) builds the target
 `ADS::ADS_module`, and `ADS::ADS_module_core`, `ADS::ADS_module_base` and
 `ADS::ADS_module_advanced` for the sets, installed with the package, which a
 project links in place of `ADS::ADS`.
+
+GCC rejects a module whose names expose an entity local to a translation unit,
+and the functions of Highway are such entities, being static: those of the
+macro `HWY_API` and some helpers at the scope of a namespace (e.g.,
+`IsStaticCastable()` of `hwy/base.h` and the operators of `float16_t`), which
+the inline code of ADS calls. Hence, with GCC the interfaces of the modules are
+compiled (since 0.2.0) on copies of the headers of Highway with no such static,
+which Highway itself states to be safe for the modules, written by
+`cmake/ADSHighwayModule.cmake` into `hwy-module` in the build tree, again by
+`find_package(ADS)` for the importer of the installed module, and by the same
+rules into `build-make/hwy-module` with the makefile; only the interfaces see
+the copies, and a unit that includes the headers of ADS compiles on Highway as
+it is. GCC rejects as well the entities of Boost local to a unit (e.g., in
+Boost.Unordered and Boost.Interprocess 1.83), and therefore, on Boost, it
+compiles the interfaces of the modules without it, as where Boost is missing
+(CMake and the makefile say so with a message), while the units that include
+the headers keep it: a class whose code or layout follows Boost is declared in
+a namespace named after its backend (e.g., `cfg_pointertable_boost0` and
+`cfg_pointertable_boost1` for `PointerTable`), so that a program may mix the
+units that import the module and those that include the headers, each with its
+own class, while the classes that do not follow Boost (e.g., `FlatHashTable`,
+the subjects of the events, `Pending`) are the same in both. Also, GCC 15.2
+stops with an internal error on an importer that instantiates `FlatHashTable`,
+with or without Highway, while GCC 16.2 compiles it.
 
 Without CMake, `make test ADSMOD=1 CXX=clang++` (or `CXX=g++`) builds the
 module in `build-make` and the test that imports it (the makefile of a program
