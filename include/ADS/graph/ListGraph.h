@@ -75,6 +75,11 @@
 namespace ADS
 {
 
+namespace detail
+{
+struct ListGraphReverse;  // [see transpose() in Visit.h]
+}
+
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS ListGraph -----------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -280,8 +285,10 @@ class ListGraph : public GraphNodes< T > ,
  template< Graph G >
  void reverseOf( const G & g );
 
- template< Graph G >
- friend ListGraph<> transpose( const G & g );
+ /// the access of transpose() to reverseOf(), a class since the module
+ /// declares transpose() again by a using declaration, which a friend
+ /// cannot name
+ friend struct detail::ListGraphReverse;
 
  std::vector< List< std::pair< int , W > > > f_adj;  ///< the lists
 

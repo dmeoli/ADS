@@ -422,11 +422,25 @@ std::vector< int > topsortKahn( const G & g )
  return( out );
  }
 
+namespace detail
+{
+
+/// the access of transpose() to the private ListGraph::reverseOf()
+struct ListGraphReverse
+{
+ template< class L , Graph G >
+ static void of( L & t , const G & g ) {
+  t.reverseOf( g );
+  }
+ };
+
+}  // end( namespace detail )
+
 template< Graph G >
 ListGraph<> transpose( const G & g )
 {
  ListGraph<> t( g.bound() , g.directed() );
- t.reverseOf( g );
+ detail::ListGraphReverse::of( t , g );
  ADS_AUDIT( detail::reversed( g , t ) );
  return( t );
  }
