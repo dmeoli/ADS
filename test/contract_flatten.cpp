@@ -199,8 +199,9 @@ Sums reference( std::size_t n , std::uint64_t s )
  return( r );
  }
 
-/// a pop from an empty heap, inside a flattened caller
-ADS_TEST_FLATTEN long popEmpty( void )
+/// a pop from an empty heap, inside a flattened caller; called only at the
+/// level 3 [see CHECK_THROWS]
+[[maybe_unused]] ADS_TEST_FLATTEN long popEmpty( void )
 {
  DaryHeap< long , std::less< long > , 4 > H;
  H.push( 1 );
