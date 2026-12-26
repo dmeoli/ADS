@@ -409,10 +409,10 @@
      <td>the team has \f$ p \f$ threads, or nothing runs and
      <tt>run()</tt> throws</td><td><tt>OpenMPLock</tt>, i.e.,
      <tt>omp_lock_t</tt></td></tr>
- <tr><td><tt>TBBExecutor</tt></td><td>a <tt>parallel_for</tt> of the arena,
-     a task per call, each call inside <tt>isolate()</tt></td>
-     <td>a thread that waits inside a call takes only the tasks of the jobs
-     nested in it</td><td><tt>tbb::spin_mutex</tt></td></tr>
+ <tr><td><tt>TBBExecutor</tt></td><td>\f$ f( 0 ) \f$ on the caller, each
+     of the others on a thread of the executor, made when too few are idle
+     and kept</td><td>each call holds a thread of its own, whatever the
+     threads of oneTBB (since 0.2.0)</td><td><tt>tbb::spin_mutex</tt></td></tr>
  <tr><td><tt>FastFlowExecutor</tt></td><td>a <tt>parallel_for</tt> of its
      <tt>ParallelFor</tt> on \f$ p \f$ workers, chunks of 1</td>
      <td>each worker is given its own index first</td>
@@ -503,12 +503,9 @@
      <th>Worker \f$ i \f$</th></tr>
  <tr><td><tt>FastFlowExecutor</tt></td><td>the emitter, a thread of
      FastFlow</td><td>the node \f$ i \f$, a thread of FastFlow</td></tr>
- <tr><td><tt>ThreadPool</tt>, <tt>OpenMPExecutor</tt></td><td>the
-     caller</td><td>the call \f$ i + 1 \f$ of the run, a thread of the
-     executor</td></tr>
- <tr><td><tt>TBBExecutor</tt></td><td colspan="2">the calls \f$ 0 \f$ and
-     \f$ i + 1 \f$ of the run, on threads of the arena, the caller among
-     them or not</td></tr>
+ <tr><td><tt>ThreadPool</tt>, <tt>OpenMPExecutor</tt>,
+     <tt>TBBExecutor</tt></td><td>the caller</td><td>the call
+     \f$ i + 1 \f$ of the run, a thread of the executor</td></tr>
  <tr><td>any, \f$ w = 0 \f$</td><td colspan="2">the caller, which is the
      master and the worker 0</td></tr>
  </table>
