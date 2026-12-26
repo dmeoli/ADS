@@ -42,8 +42,8 @@
 #           $(ADSHWYON)    = 1 if ADS is built on Highway, whose prefix is    #
 #                            $(HWY_ROOT) [see makefile-c]                     #
 #           $(ADSBOOSTON)  = 1 if ADS is built on Boost, whose entities local #
-#                            to a unit g++ rejects in the module, which is    #
-#                            then not built                                   #
+#                            to a unit g++ rejects in the module, whose       #
+#                            interfaces g++ then compiles without it          #
 #                                                                             #
 #   Output: $(ADSMODOBJ)   = the objects of the module ads and of those of    #
 #                            the sets, empty if they are not built            #
@@ -70,11 +70,6 @@ ifneq ($(filter-out 0,$(ADSMOD)),)
     ifeq ($(ADSMODkind),)
         $(warning ADSMOD is turned off: $(CXX) $(ADSMODver) does not \
 	build the modules (clang++ 16 or g++ 15 or later is needed))
-    endif
-    ifeq ($(ADSMODkind)$(ADSBOOSTON),gcc1)
-        $(warning ADSMOD is turned off: g++ rejects in the module the \
-	entities of Boost local to a unit (build it with ADS_WITH_BOOST=0))
-        ADSMODkind =
     endif
 endif
 
@@ -105,8 +100,16 @@ ifneq ($(ADSMODkind),)
     ADSMODOBJ_advanced = $(ADSODR)/ads.advanced.o
 endif
 
-# the -I, -isystem, -D and -U of ADS, those of the interface
+# the -I, -isystem, -D and -U of ADS, those of the interface; with g++
+# without Boost, whose entities local to a unit it rejects in a module,
+# while the headers keep it (its classes are in namespaces named after the
+# backend [see Namespace.h])
 ADSMODINC = $(filter -I% -isystem% -D% -U%,$(ADSINC))
+ifeq ($(ADSMODkind)$(ADSBOOSTON),gcc1)
+    $(info ADS: the module, with g++, is compiled without Boost, which the \
+	headers keep)
+    ADSMODINC := $(filter-out -DADS_WITH_BOOST,$(ADSMODINC))
+endif
 
 # with g++ and Highway, the copies of its headers with no static, first on
 # the include path of the interfaces, from the prefix of Highway or from

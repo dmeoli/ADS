@@ -2226,11 +2226,17 @@ which Highway itself states to be safe for the modules, written by
 rules into `build-make/hwy-module` with the makefile; only the interfaces see
 the copies, and a unit that includes the headers of ADS compiles on Highway as
 it is. GCC rejects as well the entities of Boost local to a unit (e.g., in
-Boost.Unordered and Boost.Interprocess 1.83), and therefore with GCC the module
-is built only with `-DADS_WITH_BOOST=OFF` (`ADS_WITH_BOOST=0` for the
-makefile). Also, GCC 15.2 stops with an internal error on an importer that
-instantiates `FlatHashTable`, with or without Highway, while GCC 16.2 compiles
-it.
+Boost.Unordered and Boost.Interprocess 1.83), and therefore, on Boost, it
+compiles the interfaces of the modules without it, as where Boost is missing
+(CMake and the makefile say so with a message), while the units that include
+the headers keep it: a class whose code or layout follows Boost is declared in
+a namespace named after its backend (e.g., `cfg_pointertable_boost0` and
+`cfg_pointertable_boost1` for `PointerTable`), so that a program may mix the
+units that import the module and those that include the headers, each with its
+own class, while the classes that do not follow Boost (e.g., `FlatHashTable`,
+the subjects of the events, `Pending`) are the same in both. Also, GCC 15.2
+stops with an internal error on an importer that instantiates `FlatHashTable`,
+with or without Highway, while GCC 16.2 compiles it.
 
 Without CMake, `make test ADSMOD=1 CXX=clang++` (or `CXX=g++`) builds the
 module in `build-make` and the test that imports it (the makefile of a program

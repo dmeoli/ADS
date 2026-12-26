@@ -593,7 +593,8 @@ message(STATUS "ADS: runtimes of the program found: ${ADS_INTEROP_BUILT}")
 # generator that scans the module dependencies and a compiler that builds
 # modules. Where one is missing, the option is turned off with a warning
 # [see ADSCheckModule.cmake]. GCC compiles them on Highway with no static
-# [see ADSHighwayModule.cmake], the copies of its headers in hwy-module.
+# [see ADSHighwayModule.cmake], the copies of its headers in hwy-module,
+# and without Boost (below).
 option(ADS_BUILD_MODULE "build the C++20 module ads [see src/ADS.cppm]" OFF)
 set(ADS_HWY_MODULE_DIR "")
 if (ADS_BUILD_MODULE AND ADS_USE_HIGHWAY
@@ -619,6 +620,21 @@ if (ADS_BUILD_MODULE)
     # itself, as the importer of the installed one compiles it again with
     # these alone, CMake 3.28 dropping those of the libraries it links
     get_target_property(ADS_DEFINITIONS ADS INTERFACE_COMPILE_DEFINITIONS)
+    # GCC rejects in a module the entities of Boost local to a unit (e.g.,
+    # in Boost.Unordered and Boost.Interprocess): it compiles the
+    # interfaces without Boost, as where Boost is missing (-U after the -D
+    # that ADS gives them), while the units that include the headers keep
+    # it; the classes that follow Boost are in namespaces named after their
+    # backend (e.g., cfg_pointertable_boost0) [see Namespace.h], so that a
+    # program may mix the two. The importer of the installed module with
+    # GCC does the same [see ADSConfig.cmake].
+    set(ADS_MODULE_NO_BOOST OFF)
+    if (ADS_USE_BOOST AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        set(ADS_MODULE_NO_BOOST ON)
+        list(REMOVE_ITEM ADS_DEFINITIONS ADS_WITH_BOOST)
+        message(STATUS "ADS: the module, with GCC, is compiled without "
+                "Boost, which the headers keep")
+    endif ()
     # a module of ADS, the target <target> of src/<file>.cppm, which
     # imports the modules of the targets that follow
     function(ads_add_module target file)
@@ -640,6 +656,9 @@ if (ADS_BUILD_MODULE)
         endif ()
         if (ADS_DEFINITIONS)
             target_compile_definitions(${target} PRIVATE ${ADS_DEFINITIONS})
+        endif ()
+        if (ADS_MODULE_NO_BOOST)
+            target_compile_options(${target} PRIVATE -UADS_WITH_BOOST)
         endif ()
         add_library(ADS::${target} ALIAS ${target})
     endfunction()

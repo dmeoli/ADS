@@ -130,9 +130,19 @@ if (NOT TARGET ADS::ADS)
     include("${ADS_CMAKE_DIR}/ADSTargets.cmake")
 endif ()
 
-# the modules, which the importer compiles again, with GCC on the copies of
-# the headers of Highway with no static, written from the Highway found
-# here and first on their include path [see ADSHighwayModule.cmake]
+# the modules, which the importer compiles again, with GCC without Boost
+# (as CMakeLists.txt says) and on the copies of the headers of Highway with
+# no static, written from the Highway found here and first on their
+# include path [see ADSHighwayModule.cmake]
+if (ADS_WITH_BOOST AND TARGET ADS::ADS_module
+    AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    foreach (_ads_t ADS_module_core ADS_module_base ADS_module_advanced
+                    ADS_module)
+        set_property(TARGET ADS::${_ads_t} APPEND PROPERTY
+                     IMPORTED_CXX_MODULES_COMPILE_OPTIONS -UADS_WITH_BOOST)
+    endforeach ()
+    unset(_ads_t)
+endif ()
 if (ADS_WITH_HIGHWAY AND TARGET ADS::ADS_module
     AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     include("${ADS_CMAKE_DIR}/ADSHighwayModule.cmake")

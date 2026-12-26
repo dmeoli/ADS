@@ -17,7 +17,8 @@
 #    no static (ADS_HWY_MODULE_DIR, see ADSHighwayModule.cmake), and turned   #
 #    off where they cannot be written. GCC rejects as well the entities of    #
 #    Boost local to a unit (e.g., in Boost.Unordered and Boost.Interprocess   #
-#    1.83): with GCC the module is built only with ADS_WITH_BOOST=OFF.        #
+#    1.83): with GCC the interfaces are compiled without Boost, as where it   #
+#    is missing [see CMakeLists.txt].                                         #
 #                                                                             #
 #      include(cmake/ADSCheckModule.cmake)                                    #
 #      ads_check_module()                                                     #
@@ -52,9 +53,6 @@ function(ads_check_module)
                  OR (_id STREQUAL "GNU" AND _ver VERSION_GREATER_EQUAL 15)))
             set(_why "the compiler ${_id} ${_ver} does not build the module \
 (Clang 16 or GCC 15 or later is needed)")
-        elseif (_id STREQUAL "GNU" AND ADS_USE_BOOST)
-            set(_why "GCC rejects in the module the entities of Boost local \
-to a unit (build the module with ADS_WITH_BOOST=OFF)")
         elseif (_id STREQUAL "GNU" AND ADS_USE_HIGHWAY
                 AND NOT ADS_HWY_MODULE_DIR)
             set(_why "GCC rejects in the module the functions of Highway, \
