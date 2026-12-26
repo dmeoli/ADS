@@ -382,31 +382,32 @@ ADS_TEST( "bwt-wide-from" )
  for( int i = 0 ; i < 5000 ; ++i )
   s += char( 'a' + g() % 4 );
  const BWT d = bwt( s );
- CHECK( bwt( s , std::size_t( 1 ) << 40 ) == d );
+ CHECK( bwt( s , std::numeric_limits< std::size_t >::max() ) == d );
  CHECK( bwt( s , std::size_t( INT_MAX ) + 1 ) == d );
  CHECK( bwt( s , 0 ) == d );
  }
 
 // the places of the inspections of OpenHashTable and BrentHashTable on a
-// table of more than 2^32 places: the products modulo m exact, as mulMod(),
-// and the step of the linear inspection, a long, reduced modulo m in
-// std::size_t, also where a long has 32 bits and m does not fit in it, and
-// at the least long, whose opposite does not exist
+// table of more than 2^32 places (2^8 + 15 where std::size_t has 32 bits):
+// the products modulo m exact, as mulMod(), and the step of the linear
+// inspection, a long, reduced modulo m in std::size_t, also where a long
+// has 32 bits and m does not fit in it, and at the least long, whose
+// opposite does not exist
 ADS_TEST( "probe-products-past-2-32" )
 {
- const std::size_t m = ( std::size_t( 1 ) << 40 ) + 15;  // odd
- const std::size_t h = 0x123456789ABCDEFull;
- const std::size_t i = ( std::size_t( 1 ) << 35 ) + 7;
+ constexpr int W = std::numeric_limits< std::size_t >::digits;
+ const std::size_t m = ( std::size_t( 1 ) << ( W - 24 ) ) + 15;  // odd
+ const std::size_t h = std::size_t( 0x123456789ABCDEFull );
+ const std::size_t i = ( std::size_t( 1 ) << ( W - 29 ) ) + 7;
+ const std::size_t s = ( std::size_t( 1 ) << 30 ) % m;
  const Probing L = Probing::linear( long( 1 ) << 30 );
- CHECK( L.at( h , i , m ) ==
-	( h % m + mulMod( std::size_t( 1 ) << 30 , i , m ) ) % m );
+ CHECK( L.at( h , i , m ) == ( h % m + mulMod( s , i , m ) ) % m );
  const Probing N = Probing::linear( -( long( 1 ) << 30 ) );
- CHECK( N.at( h , i , m ) ==
-	( h % m + mulMod( m - ( std::size_t( 1 ) << 30 ) , i , m ) ) % m );
+ CHECK( N.at( h , i , m ) == ( h % m + mulMod( ( m - s ) % m , i , m ) ) % m );
  const Probing M = Probing::linear( std::numeric_limits< long >::min() );
  CHECK( M.at( 0 , 1 , 3 ) == 1 );  // -2^63 and -2^31 are 1 modulo 3
  CHECK( Probing::linear( -1 ).at( 0 , 1 , m ) == m - 1 );
- const std::size_t p = std::size_t( 1 ) << 40;  // a power of 2
+ const std::size_t p = std::size_t( 1 ) << ( W - 24 );  // a power of 2
  const Probing T = Probing::triangular();
  const std::size_t j = i % ( 2 * p );  // odd: ( j + 1 ) / 2 halved
  CHECK( T.at( h , i , p ) == ( h % p + mulMod( j , ( j + 1 ) / 2 , p ) ) % p );

@@ -234,8 +234,11 @@ ADS_TEST( "tiny-rank-select" )
 // samples of the 1s far apart
 ADS_TEST( "tiny-rank-select-large" )
 {
- const std::size_t n = test::scaled( std::size_t( 1 ) << 32 , std::size_t( 1 )
-							       << 22 ) +
+ const std::size_t n = test::scaled(
+			 std::size_t( std::min< std::uint64_t >(
+			   std::uint64_t( 1 ) << 32 ,
+			   std::numeric_limits< std::size_t >::max() / 2 ) ) ,
+			 std::size_t( 1 ) << 22 ) +
 		       70 ,
 		   nw = n / 64 + 1;
  std::mt19937_64 g( 32 );

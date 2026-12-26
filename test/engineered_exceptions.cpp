@@ -275,7 +275,7 @@ ADS_TEST( "flat-hash-allocator" )
 ADS_TEST( "flat-hash-max-size" )
 {
  FlatHashTable< std::uint64_t , std::uint64_t > t;
- CHECK( t.max_size() >= ( std::size_t( 1 ) << 40 ) );
+ CHECK( t.max_size() >= ( std::numeric_limits< std::size_t >::max() >> 24 ) );
  CHECK_THROWS( t.reserve( std::numeric_limits< std::size_t >::max() ) ,
 	       std::length_error );
  CHECK_THROWS( t.reserve( std::size_t( -1 ) ) , std::length_error );
