@@ -3201,7 +3201,9 @@ ADS_TEST( "exceptions-mpsc-inbox" )
    }
   CHECK( Probe::alive().load() == base );
   }
- // a producer that pushes on while the consumer takes, a take in 7 throwing
+ // a producer that pushes on while the consumer takes, the call of every
+ // 7-th message throwing, whatever the messages that a take finds (one at
+ // a time when the producer is the slower, as under the sanitizers)
  MPSCInbox< Probe , 2 > in;
  constexpr int N = test::scaled( 20000 , 2000 );
  std::atomic< bool > done{ false };
@@ -3212,14 +3214,12 @@ ADS_TEST( "exceptions-mpsc-inbox" )
   } );
  std::vector< char > seen( N , 0 );
  std::size_t taken = 0 , lost = 0;
- for( unsigned r = 0 ; ! done.load() || ! in.empty() ; ++r ) {
-  long calls = 0;
+ while( ! done.load() || ! in.empty() ) {
   try {
    in.consume( [ & ]( Probe && x ) {
     CHECK( ! seen[ std::size_t( x.id ) ] );
     seen[ std::size_t( x.id ) ] = 1;
-    ++taken;
-    if( ( r % 7 == 0 ) && ( calls++ == 1 ) )
+    if( ++taken % 7 == 0 )
      throw( std::runtime_error( "handler" ) );
     } );
    }
