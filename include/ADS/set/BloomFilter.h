@@ -81,14 +81,14 @@ class BloomFilter
 
  /// the empty filter of \f$ m \f$ bits and \f$ k \f$ hashes
  /// \pre \f$ m \ge 1 \f$ and \f$ k \ge 1 \f$
- BloomFilter( std::size_t m , int k , H h = H() );
+ ADS_LEVEL_TAG BloomFilter( std::size_t m , int k , H h = H() );
 
  /// the filter of the best \f$ k \f$ for \f$ n \f$ items and the false
  /// positives \f$ p \f$:
  /// \f$ m = \lceil n \ln( 1 / p ) / ( \ln 2 )^2 \rceil \f$ bits and
  /// \f$ k = ( m / n ) \ln 2 \f$ rounded, at least 1
  /// \pre \f$ n \ge 1 \f$ and \f$ 0 < p < 1 \f$
- static BloomFilter forItems( std::size_t n , double p );
+ ADS_LEVEL_TAG static BloomFilter forItems( std::size_t n , double p );
 
  /// \f$ x \f$ into the filter, by setting its \f$ k \f$ bits
  ///
@@ -105,7 +105,7 @@ class BloomFilter
  /// \end{array}}
  /// \f]
  /// \post `maybe( x )`
- void insert( const T & x );
+ ADS_LEVEL_TAG void insert( const T & x );
 
  /// whether \f$ x \f$ may be in the set: false only if \f$ x \f$ was
  /// never inserted

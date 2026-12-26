@@ -314,7 +314,8 @@ namespace detail
 
 /// the tree of the list from L[ i ] on, i moved past it
 template< class T >
-Tree< T > * readTree( const std::vector< std::string > & L , std::size_t & i )
+ADS_LEVEL_TAG Tree< T > * readTree( const std::vector< std::string > & L ,
+				    std::size_t & i )
 {
  // the descent by the grammar with a stack of its own, as the height may
  // be n: each node open with its last child, hung under its parent at its

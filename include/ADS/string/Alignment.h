@@ -135,8 +135,9 @@ int alignmentScore( const S & P , const S & T , Alignment kind );
 /// \post the two strings have the same length, at least
 ///       \f$ \max\{ m , n \} \f$
 template< class S >
-std::pair< S , S > globalAlignment( const S & P , const S & T ,
-				   typename S::value_type gap = ' ' );
+ADS_LEVEL_TAG std::pair< S , S >
+globalAlignment( const S & P , const S & T ,
+		 typename S::value_type gap = ' ' );
 
 /*--------------------------------------------------------------------------*/
 

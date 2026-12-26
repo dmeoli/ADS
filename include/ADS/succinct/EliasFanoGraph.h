@@ -110,7 +110,7 @@ class EliasFanoGraph
  /// \pre each \f$ a[ u ] \f$ is strictly increasing in \f$ [ 0 , n ) \f$
  /// \throw std::length_error if \f$ n \ge 2^{32} \f$ (\f$ n^2 \f$ out of
  ///        64 bits)
- explicit EliasFanoGraph(
+ ADS_LEVEL_TAG explicit EliasFanoGraph(
    const std::vector< std::vector< std::size_t > > & a );
 
  /// the number of nodes, \f$ n \f$
@@ -122,12 +122,13 @@ class EliasFanoGraph
  /// the number of successors of \f$ u \f$,
  /// \f$ \mathit{start}[ u + 1 ] - \mathit{start}[ u ] \f$
  /// \pre \f$ u < \mathrm{order}() \f$
- [[nodiscard]] std::size_t outdegree( std::size_t u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t outdegree( std::size_t u ) const;
 
  /// the \f$ i \f$-th successor of \f$ u \f$, from 0, i.e.,
  /// \f$ E[ \mathit{start}[ u ] + i ] - u n \f$
  /// \pre \f$ u < \mathrm{order}() \f$ and \f$ i < \mathrm{outdegree}( u ) \f$
- [[nodiscard]] std::size_t successor( std::size_t u , std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t successor( std::size_t u ,
+						    std::size_t i ) const;
 
  /// the successors of \f$ u \f$, in increasing order, by `successor()`
  /// \pre \f$ u < \mathrm{order}() \f$
@@ -136,7 +137,8 @@ class EliasFanoGraph
  /// whether \f$ ( u , v ) \f$ is an edge, i.e., whether \f$ u n + v \f$ is
  /// in the sequence of the edges
  /// \pre \f$ u , v < \mathrm{order}() \f$
- [[nodiscard]] bool hasEdge( std::size_t u , std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool hasEdge( std::size_t u ,
+					   std::size_t v ) const;
 
  /// the bits of the two sequences, with their directories
  [[nodiscard]] std::size_t sizeInBits( void ) const;

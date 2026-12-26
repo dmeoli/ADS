@@ -106,12 +106,13 @@ class BlockedBloomFilter
  ///
  /// The hash is by default `fixed()` [see `FastHash`], the same in every
  /// process, since two filters unite only under the same hash.
- explicit BlockedBloomFilter( std::size_t n , double bitsPerItem = 10 ,
-			      H h = detail::fixedHash< H >() );
+ ADS_LEVEL_TAG explicit BlockedBloomFilter( std::size_t n ,
+					    double bitsPerItem = 10 ,
+					    H h = detail::fixedHash< H >() );
 
  /// \f$ x \f$ into the filter, by `insertHash()` of its hash
  /// \post `maybe( x )`
- void insert( const T & x );
+ ADS_LEVEL_TAG void insert( const T & x );
 
  /// whether \f$ x \f$ may be in the set, by `maybeHash()` of its hash:
  /// false only if \f$ x \f$ was never inserted
@@ -153,7 +154,7 @@ class BlockedBloomFilter
  /// the items of `o` added, as if they had been inserted here, by the OR of
  /// the blocks
  /// \pre `o` has the blocks of this filter
- void unite( const BlockedBloomFilter & o );
+ ADS_LEVEL_TAG void unite( const BlockedBloomFilter & o );
 
  /// removes all the items
  void clear( void );

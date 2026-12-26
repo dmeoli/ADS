@@ -156,11 +156,11 @@ class FibonacciHeapPriorityQueue
 
  /// the item of smallest priority, the least of the roots
  /// \pre the heap is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// the smallest priority
  /// \pre the heap is not empty
- [[nodiscard]] const P & minPriority( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const P & minPriority( void ) const;
 
  /// inserts \f$ x \f$ with the priority \f$ p \f$ and gives its handle, a
  /// tree of one node among the roots, in \f$ O( 1 ) \f$ time
@@ -183,7 +183,7 @@ class FibonacciHeapPriorityQueue
  /// \end{array}}
  /// \f]
  /// \post one item more
- Handle insert( const T & x , const P & p );
+ ADS_LEVEL_TAG Handle insert( const T & x , const P & p );
 
  /// removes the item of smallest priority and returns it, in
  /// \f$ O( \log n ) \f$ amortized time; the handle of the item is no
@@ -222,7 +222,7 @@ class FibonacciHeapPriorityQueue
  /// \f]
  /// \pre the heap is not empty
  /// \post one item less, none of smaller priority than the one removed
- T deleteMin( void );
+ ADS_LEVEL_TAG T deleteMin( void );
 
  /// lowers to \f$ p \f$ the priority of the node \f$ x \f$, in
  /// \f$ O( 1 ) \f$ amortized time
@@ -257,7 +257,7 @@ class FibonacciHeapPriorityQueue
  /// \pre \f$ x \f$ is a node of this heap and \f$ p \f$ is not larger than
  ///      its priority
  /// \post \f$ x \f$ has the priority \f$ p \f$
- void decrease( Handle x , const P & p );
+ ADS_LEVEL_TAG void decrease( Handle x , const P & p );
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

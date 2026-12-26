@@ -496,7 +496,7 @@ class AliasTable
  /// \pre \f$ w \f$ not empty, its items finite and \f$ \ge 0 \f$ with a
  ///      positive sum
  /// \throw std::length_error if it has more than \f$ 2^{32} - 1 \f$ items
- explicit AliasTable( const std::vector< double > & w );
+ ADS_LEVEL_TAG explicit AliasTable( const std::vector< double > & w );
 
  /// the number \f$ n \f$ of the items
  [[nodiscard]] std::size_t size( void ) const { return( f_T.size() ); }
@@ -520,7 +520,7 @@ class AliasTable
 
  /// the probability of \f$ i \f$, as the table gives it
  /// \pre \f$ i < \mathrm{size}() \f$
- [[nodiscard]] double probability( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] double probability( std::size_t i ) const;
 
  private:
  /// a cell of the table
@@ -555,7 +555,7 @@ class AliasTable
 /// \pre \f$ s \ge 1 \f$
 /// \post the result is below \f$ s \f$
 template< FullWordGenerator G >
-std::uint64_t uniformBelow( G && g , std::uint64_t s );
+ADS_LEVEL_TAG std::uint64_t uniformBelow( G && g , std::uint64_t s );
 
 /// a double uniform in \f$ [ 0 , 1 ) \f$, the top 53 bits of a word times
 /// \f$ 2^{-53} \f$

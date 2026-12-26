@@ -148,9 +148,11 @@ class CuckooHashTable
  /// the empty table of \f$ m \f$ places and a stash of \f$ s \f$ places,
  /// from `alloc`
  /// \pre \f$ m \ge 2 \f$ and \f$ 0 < \mathit{maxLoad} < 1 / 2 \f$
- explicit CuckooHashTable( std::size_t m = 16 , double maxLoad = 0.4 ,
-			   std::size_t s = 0 , std::uint64_t seed = 1 ,
-			   H h = H() , const A & alloc = A() );
+ ADS_LEVEL_TAG explicit CuckooHashTable( std::size_t m = 16 ,
+					 double maxLoad = 0.4 ,
+					 std::size_t s = 0 ,
+					 std::uint64_t seed = 1 , H h = H() ,
+					 const A & alloc = A() );
 
  /// the value of the key \f$ k \f$, or nothing, from its two places
  /// \f$ h_1( k ) \f$ and \f$ h_2( k ) \f$ and the stash, \f$ O( 1 ) \f$ in the
@@ -196,12 +198,12 @@ class CuckooHashTable
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, emptying its place; the table
  /// is halved below a load of \f$ \mathit{maxLoad} / 4 \f$
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;

@@ -231,11 +231,11 @@ class PairingHeap
 
  /// the item of smallest priority
  /// \pre the heap is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// the smallest priority
  /// \pre the heap is not empty
- [[nodiscard]] const P & minPriority( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const P & minPriority( void ) const;
 
  /// inserts \f$ x \f$ with the priority \f$ p \f$ and gives its handle, a
  /// tree of one node linked with the root, or put in the list if `Aux`
@@ -264,7 +264,7 @@ class PairingHeap
  /// \end{array}}
  /// \f]
  /// \post one item more
- Handle insert( const T & x , const P & p );
+ ADS_LEVEL_TAG Handle insert( const T & x , const P & p );
 
  /// removes the item of smallest priority and returns it, its children
  /// joined by two passes; the handle of the item is no longer valid
@@ -309,7 +309,7 @@ class PairingHeap
  /// \f]
  /// \pre the heap is not empty
  /// \post one item less, none of smaller priority than the one removed
- T deleteMin( void );
+ ADS_LEVEL_TAG T deleteMin( void );
 
  /// lowers to \f$ p \f$ the priority of the node \f$ x \f$, cut with its
  /// subtree and linked with the root, or put in the list if `Aux`
@@ -336,7 +336,7 @@ class PairingHeap
  /// \pre \f$ x \f$ is a node of this heap and \f$ p \f$ is not larger than
  ///      its priority
  /// \post \f$ x \f$ has the priority \f$ p \f$
- void decrease( Handle x , const P & p );
+ ADS_LEVEL_TAG void decrease( Handle x , const P & p );
 
  /// removes the item of the node \f$ x \f$, wherever it is, and returns
  /// it: the subtrees of its children joined by two passes take its place;
@@ -368,7 +368,7 @@ class PairingHeap
  /// \f]
  /// \pre \f$ x \f$ is a node of this heap
  /// \post one item less
- T erase( Handle x );
+ ADS_LEVEL_TAG T erase( Handle x );
 
  /// raises to \f$ p \f$ the priority of the node \f$ x \f$, which keeps
  /// its handle: the node leaves the heap as in `erase()` and comes back as
@@ -388,13 +388,13 @@ class PairingHeap
  /// \pre \f$ x \f$ is a node of this heap and \f$ p \f$ is not smaller than
  ///      its priority
  /// \post \f$ x \f$ has the priority \f$ p \f$
- void increase( Handle x , const P & p );
+ ADS_LEVEL_TAG void increase( Handle x , const P & p );
 
  /// sets the priority of the node \f$ x \f$ to \f$ p \f$, by `decrease()`
  /// or by `increase()`
  /// \pre \f$ x \f$ is a node of this heap
  /// \post \f$ x \f$ has the priority \f$ p \f$
- void update( Handle x , const P & p );
+ ADS_LEVEL_TAG void update( Handle x , const P & p );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -469,16 +469,16 @@ class IntrusivePairingHeap
 
  /// the node of smallest priority
  /// \pre the heap is not empty
- [[nodiscard]] N * min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] N * min( void ) const;
 
  /// inserts the node x, linked with the root
  /// \pre x has no link
- void insert( N * x );
+ ADS_LEVEL_TAG void insert( N * x );
 
  /// removes the node x, wherever it is, the trees of its children joined
  /// by two passes in its place, and leaves it with no link
  /// \pre x is a node of this heap
- void erase( N * x );
+ ADS_LEVEL_TAG void erase( N * x );
 
  /// forgets all the nodes, whose links the caller resets
  void clear( void ) { f_root = nullptr; }

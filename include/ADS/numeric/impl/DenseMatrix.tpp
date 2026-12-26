@@ -118,11 +118,11 @@ void gemmBlocked( std::size_t m , std::size_t n , std::size_t k , T alpha ,
 /// when C is empty or the CBLAS took the product [see gemmOnCblas()],
 /// false when the blocked loops must run
 template< class T >
-inline bool gemmDone( std::size_t m , std::size_t n , std::size_t k ,
-		      [[maybe_unused]] T alpha , [[maybe_unused]] const T * A ,
-		      std::size_t lda , [[maybe_unused]] const T * B ,
-		      std::size_t ldb , [[maybe_unused]] T beta ,
-		      [[maybe_unused]] T * C , std::size_t ldc )
+ADS_LEVEL_TAG inline bool
+gemmDone( std::size_t m , std::size_t n , std::size_t k ,
+	  [[maybe_unused]] T alpha , [[maybe_unused]] const T * A ,
+	  std::size_t lda , [[maybe_unused]] const T * B , std::size_t ldb ,
+	  [[maybe_unused]] T beta , [[maybe_unused]] T * C , std::size_t ldc )
 {
  ADS_PRE( ( lda >= k ) && ( ldb >= n ) && ( ldc >= n ) );
  if( ( m == 0 ) || ( n == 0 ) )

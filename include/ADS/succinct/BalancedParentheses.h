@@ -162,7 +162,7 @@ class BalancedParentheses
  /// \end{array}}
  /// \f]
  /// \pre \f$ b \f$ is balanced (an audit)
- explicit BalancedParentheses( BitVector b );
+ ADS_LEVEL_TAG explicit BalancedParentheses( BitVector b );
 
  /// the number of parentheses
  [[nodiscard]] std::size_t size( void ) const;
@@ -174,7 +174,7 @@ class BalancedParentheses
  /// \f$ E( i ) \f$, the open parentheses minus the closed ones in
  /// \f$ [ 0 , i ] \f$, as \f$ 2 \, \mathrm{rank}_1( i + 1 ) - ( i + 1 ) \f$
  /// \pre \f$ i < \mathrm{size}() \f$
- [[nodiscard]] std::int64_t excess( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::int64_t excess( std::size_t i ) const;
 
  /// the closed parenthesis of the open one at \f$ i \f$
  ///
@@ -217,7 +217,7 @@ class BalancedParentheses
  /// \f]
  /// \pre the place \f$ i \f$ has an open parenthesis
  /// \post the first place after \f$ i \f$ with the excess \f$ E( i ) - 1 \f$
- [[nodiscard]] std::size_t findClose( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t findClose( std::size_t i ) const;
 
  /// the first \f$ j > i \f$ with \f$ E( j ) - E( i ) = d < 0 \f$, `nil` if
  /// none: the end of a run of parentheses that goes \f$ -d \f$ levels
@@ -234,8 +234,8 @@ class BalancedParentheses
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \mathrm{size}() \f$ and \f$ d < 0 \f$
- [[nodiscard]] std::size_t forwardSearch( std::size_t i ,
-					  std::int64_t d ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t forwardSearch( std::size_t i ,
+							std::int64_t d ) const;
 
  /// the open parenthesis of the closed one at \f$ j \f$
  ///
@@ -253,7 +253,7 @@ class BalancedParentheses
  /// \f]
  /// \pre the place \f$ j \f$ has a closed parenthesis
  /// \post `findClose()` of it is \f$ j \f$
- [[nodiscard]] std::size_t findOpen( std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t findOpen( std::size_t j ) const;
 
  /// the open parenthesis of the pair that encloses the open one at
  /// \f$ i \f$, `nil` if none
@@ -270,7 +270,7 @@ class BalancedParentheses
  /// \end{array}}
  /// \f]
  /// \pre the place \f$ i \f$ has an open parenthesis
- [[nodiscard]] std::size_t enclose( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t enclose( std::size_t i ) const;
 
  /// the parentheses with their rank and select
  [[nodiscard]] const CompactRankSelect & bits( void ) const;

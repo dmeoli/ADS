@@ -180,8 +180,9 @@ class HuffmanWaveletTree
  /// \f]
  /// \throw std::length_error if \f$ |x| \ge 2^{40} \f$
  template< Executor E >
- HuffmanWaveletTree( E & ex , std::span< const std::uint32_t > x ,
-		     bool withSelect = true );
+ ADS_LEVEL_TAG HuffmanWaveletTree( E & ex ,
+				   std::span< const std::uint32_t > x ,
+				   bool withSelect = true );
 
  /// the number of items
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -194,7 +195,7 @@ class HuffmanWaveletTree
 
  /// the item \f$ i \f$, by `accessRank()`
  /// \pre \f$ i < \mathrm{size}() \f$
- [[nodiscard]] std::uint32_t access( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint32_t access( std::size_t i ) const;
 
  /// the item \f$ i \f$, by `access()`
  [[nodiscard]] std::uint32_t operator[]( std::size_t i ) const {
@@ -220,7 +221,7 @@ class HuffmanWaveletTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \mathrm{size}() \f$
- [[nodiscard]] std::pair< std::uint32_t , std::size_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::pair< std::uint32_t , std::size_t >
  accessRank( std::size_t i ) const;
 
  /// the occurrences of \f$ c \f$ in \f$ [ 0 , i ) \f$
@@ -243,13 +244,14 @@ class HuffmanWaveletTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le \mathrm{size}() \f$
- [[nodiscard]] std::size_t rank( std::uint32_t c , std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank( std::uint32_t c ,
+					       std::size_t i ) const;
 
  /// the occurrences of \f$ c \f$ in \f$ [ 0 , i ) \f$ and in
  /// \f$ [ 0 , j ) \f$, by one descent that moves both places as `rank()`
  /// above moves one
  /// \pre \f$ i \le j \le \mathrm{size}() \f$
- [[nodiscard]] std::pair< std::size_t , std::size_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::pair< std::size_t , std::size_t >
  rank( std::uint32_t c , std::size_t i , std::size_t j ) const;
 
  /// the place of the \f$ k \f$-th occurrence of \f$ c \f$
@@ -274,7 +276,8 @@ class HuffmanWaveletTree
  /// \pre \f$ 1 \le k \le \mathrm{rank}( c , \mathrm{size}() ) \f$, and
  ///      select was asked for
  /// \post the item at the place is \f$ c \f$
- [[nodiscard]] std::size_t select( std::uint32_t c , std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select( std::uint32_t c ,
+						 std::size_t k ) const;
 
  /// the length of the code of \f$ c \f$, 0 if \f$ c \f$ is not in the
  /// sequence
@@ -360,7 +363,8 @@ class HuffmanWaveletTree
 
  /// the tree of the items \f$ x \f$ built on the calling thread, with
  /// select if asked for
- void sequential( std::span< const std::uint32_t > x , bool withSelect );
+ ADS_LEVEL_TAG void sequential( std::span< const std::uint32_t > x ,
+				bool withSelect );
 
  /// the codes of Huffman of the frequencies \f$ f \f$, the trie of the
  /// codes and the places of its nodes in \f$ B \f$; the bits of \f$ B \f$

@@ -1210,7 +1210,7 @@ struct PerfectBlossoms
 /// the perfect matching of least cost of the graph of n nodes and of the
 /// edges ( U[ e ] , V[ e ] ) of the costs C[ e ]
 template< class W >
-PerfectMatchingResult< W >
+ADS_LEVEL_TAG PerfectMatchingResult< W >
 perfectMatching( int n , const std::vector< int > & U ,
 		 const std::vector< int > & V , const std::vector< W > & C ,
 		 const BlossomVOptions & o )

@@ -171,7 +171,7 @@ class VectorQuotientFilter
  /// \f$ x \f$ into the filter by `insertHash()` of its hash, false (and
  /// nothing changed) if both its blocks are full
  /// \post `maybe( x )` if true
- bool insert( const T & x );
+ ADS_LEVEL_TAG bool insert( const T & x );
 
  /// one insertion of \f$ x \f$ removed by `removeHash()` of its hash, false
  /// if \f$ x \f$ is not there

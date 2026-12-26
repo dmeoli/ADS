@@ -65,7 +65,7 @@ namespace ADS
 /// \pre \f$ q \f$ and `out` are distinct
 /// \post \f$ q \f$ is empty
 template< Queue Q >
-void extractPositive( Q & q , Q & out );
+ADS_LEVEL_TAG void extractPositive( Q & q , Q & out );
 
 /// copies the positive items of \f$ q \f$, in their order, to the back of
 /// `out`, leaving \f$ q \f$ as it was
@@ -89,7 +89,7 @@ void extractPositive( Q & q , Q & out );
 /// \pre \f$ q \f$ and `out` are distinct
 /// \post \f$ q \f$ is as it was (an audit)
 template< Queue Q >
-void copyPositive( Q & q , Q & out );
+ADS_LEVEL_TAG void copyPositive( Q & q , Q & out );
 
 /*--------------------------------------------------------------------------*/
 

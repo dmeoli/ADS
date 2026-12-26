@@ -114,9 +114,9 @@ namespace ADS
 /// indices
 /// \pre `ind` and `val` are not nil if \f$ n > 0 \f$
 template< class I >
-[[nodiscard]] std::uint64_t rowFingerprint( std::size_t n , const I * ind ,
-					    const double * val ,
-					    std::uint64_t seed = 0 );
+ADS_LEVEL_TAG [[nodiscard]] std::uint64_t
+rowFingerprint( std::size_t n , const I * ind , const double * val ,
+		std::uint64_t seed = 0 );
 
 /// true if the dense rows \f$ a \f$ and \f$ b \f$ have the same length and
 /// equal values, \f$ +0 \f$ equal to \f$ -0 \f$ and every NaN equal to
@@ -143,9 +143,9 @@ template< class I >
 /// same indices in the same order and equal values, in the sense above
 /// \pre the pointers are not nil where there are entries
 template< class I >
-[[nodiscard]] bool sameRow( std::size_t na , const I * ia , const double * va ,
-			    std::size_t nb , const I * ib ,
-			    const double * vb );
+ADS_LEVEL_TAG [[nodiscard]] bool sameRow( std::size_t na , const I * ia ,
+					  const double * va , std::size_t nb ,
+					  const I * ib , const double * vb );
 
 /*--------------------------------------------------------------------------*/
 

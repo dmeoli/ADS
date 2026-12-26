@@ -6,14 +6,15 @@
  * book: one program linked from this file and from two units of
  * `contract_unit.cpp`, the unit B at the level 0 linked before the unit A
  * at the level 3, so that the linker may take from B the code that the two
- * share. The arrival of the calls of a run at its witness is made at every
- * level, so that a run of A whose workers come from B still sees them
- * arrive: 100 runs of each unit on a pool of 2 threads must make their 2
- * calls and throw nothing, instead of failing the witness after
- * `ADS_RUN_WITNESS_MS` while the calls of the workers have run. On a
- * witness alone, a call of each unit both make their body; a call of A
- * alone fails it, a call of B that arrives later makes no body, and the
- * check of the caller throws at both levels.
+ * share. The calls of a run arrive at a witness of the level of the run,
+ * so that 100 runs of each unit on a pool of 2 threads must make their 2
+ * calls and throw nothing, whichever unit the code of the workers comes
+ * from. A call alone at a witness of A fails it after `ADS_RUN_WITNESS_MS`,
+ * makes no body and the check throws; at a witness of B it makes its body
+ * and the check passes, on every compiler, since the level is an argument
+ * of the witness. Where the compiler has `gnu::abi_tag`, `front()` of an
+ * empty `SmallVector` must also throw in A and not in B, each unit keeping
+ * the checks of its own level [see ADS_LEVEL_TAG].
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -29,7 +30,6 @@
 
 #include <atomic>
 #include <iostream>
-#include <thread>
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ FUNCTIONS ---------------------------------*/
@@ -37,10 +37,10 @@
 
 bool contractRunA( ADS::ThreadPool & pool , std::atomic< int > & calls );
 bool contractRunB( ADS::ThreadPool & pool , std::atomic< int > & calls );
-bool contractArriveA( ADS::detail::RunWitness & w );
-bool contractArriveB( ADS::detail::RunWitness & w );
-bool contractCheckA( const ADS::detail::RunWitness & w );
-bool contractCheckB( const ADS::detail::RunWitness & w );
+bool contractAloneA( bool & thrown );
+bool contractAloneB( bool & thrown );
+bool contractFrontA( void );
+bool contractFrontB( void );
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- MAIN ------------------------------------*/
@@ -55,45 +55,30 @@ int main( void )
   refused += contractRunA( pool , a ) ? 0 : 1;
   refused += contractRunB( pool , b ) ? 0 : 1;
   }
- // a witness of 2 calls, one of each unit: both arrive, both bodies run,
- // and the checks of both levels pass
- ADS::detail::RunWitness go( 2 );
- bool goA = false;
- std::thread t( [ & ] { goA = contractArriveA( go ); } );
- const bool goB = contractArriveB( go );
- t.join();
- const bool together =
-   goA && goB && contractCheckA( go ) && contractCheckB( go );
- // a call of A alone fails the witness after its wait, and the call of B
- // that arrives later makes no body; then the caller throws at either
- // level, so that no run returns with a body skipped. Where the compiler
- // does not inline the arrival into the function of A (it does not know
- // gnu::flatten), the linker may keep for both units the arrival of B,
- // which never waits nor fails: a call of A alone that makes its body has
- // then run the code of the level 0, and the failure cannot be made
- // (the feature test of contract_flatten.cpp)
-#if __has_cpp_attribute( gnu::flatten )
- constexpr bool flattened = true;
+ // a call alone: the witness of A fails, that of B lets it run
+ bool thrownA , thrownB;
+ const bool bodyA = contractAloneA( thrownA );
+ const bool bodyB = contractAloneB( thrownB );
+ const bool alone = ! bodyA && thrownA && bodyB && ! thrownB;
+ // the precondition of an inline function, at the level of each unit
+ // where the names carry it
+#if __has_cpp_attribute( gnu::abi_tag )
+ constexpr bool tagged = true;
 #else
- constexpr bool flattened = false;
+ constexpr bool tagged = false;
 #endif
- ADS::detail::RunWitness fail( 2 );
- const bool skipA = ! contractArriveA( fail );
- const bool skipB = ! contractArriveB( fail );
- const bool thrown =
-   ( ! contractCheckA( fail ) ) && ( ! contractCheckB( fail ) );
- const bool failure = skipA ? skipB && thrown : ! flattened;
+ const bool frontA = contractFrontA() , frontB = contractFrontB();
+ const bool front = ! tagged || ( frontA && ! frontB );
  const bool ok = ( refused == 0 ) && ( a.load() == 200 ) &&
-		 ( b.load() == 200 ) && together && failure;
+		 ( b.load() == 200 ) && alone && front;
  std::cout << "unit A " << a.load() << " calls, unit B " << b.load()
-	   << " calls, " << refused << " runs refused; witness of A and B "
-	   << ( together ? "passed" : "failed" ) << ", failed by A: ";
- if( skipA )
-  std::cout << ( skipB ? "no body" : "a body run" ) << ", "
-	    << ( thrown ? "thrown" : "not thrown" ) << " at both levels\n";
- else
-  std::cout << "not made, the arrival of A at the level 0 of B\n";
- std::cout << ( ok ? "PASSED" : "FAILED" ) << " contract-units" << std::endl;
+	   << " calls, " << refused << " runs refused; a call alone: A "
+	   << ( bodyA ? "body" : "no body" ) << ( thrownA ? ", thrown" : "" )
+	   << ", B " << ( bodyB ? "body" : "no body" )
+	   << ( thrownB ? ", thrown" : "" ) << "; front() of an empty vector "
+	   << "throws: A " << frontA << ", B " << frontB
+	   << ( tagged ? "" : " (not required, no gnu::abi_tag)" ) << '\n'
+	   << ( ok ? "PASSED" : "FAILED" ) << " contract-units" << std::endl;
  return( ok ? 0 : 1 );
  }
 

@@ -9,19 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `ADS::core`, the headers with the threads, libatomic and Highway alone,
-  none of the optional backends (GMP, the CBLAS, Boost, Hurchalla, hwloc,
-  libsais) that `ADS::ADS` links when they are found: Highway is linked as
-  by `ADS::ADS` whenever it is on, so that `FlatHashTable`,
-  `DenseHashMap`, `ConcurrentFlatTable` and `FastHash` are the same in a
-  unit of each. It is installed and exported with the package, as its
+- `ADS::core`, the headers with the threads, libatomic and Highway alone, none
+  of the optional backends (GMP, the CBLAS, Boost, Hurchalla, hwloc, libsais)
+  that `ADS::ADS` links when they are found: Highway is linked as by `ADS::ADS`
+  whenever it is on. It is installed and exported with the package, as its
   component `core`, which asked alone looks for no other backend, and as
-  `ads-core.pc`, `@ads//:core` of Bazel and `dependency('ads-core')` of
-  Meson; through it the headers of `ADS/interop/boost/` stop with an error
-  that names `ADS::ADS`, by the macro `ADS_CORE_ONLY`. `ADS::ADS` is
-  unchanged. Section 1.10.3 of the manual describes it, the tests
-  `core-target`, `core-target.libraries` and `core-boost`, and `use-core`
-  of `packaging/test`, check it; the modules stay on `ADS::ADS` only
+  `ads-core.pc`, `@ads//:core` of Bazel and `dependency('ads-core')` of Meson;
+  through it the headers of `ADS/interop/boost/` stop with an error that names
+  `ADS::ADS`, by the macro `ADS_CORE_ONLY`. `ADS::ADS` is unchanged. Section
+  1.10.3 of the manual describes it, the tests `core-target`,
+  `core-target.libraries` and `core-boost`, and `use-core` of `packaging/test`,
+  check it; the modules stay on `ADS::ADS` only
+- `ADS_LEVEL_TAG` (`Contract.h`), the level of the contracts in the name of
+  an inline function whose body checks one (the `abi_tag` of GCC and
+  Clang, as the modes of hardening of libc++, nothing with MSVC), on every
+  such function of the headers, so that each unit of a program keeps the
+  checks of its own level; `cmake/ads_level_tag.py` writes it and checks,
+  in the job `checks` of the CI, that every such function carries it.
+  Section 1.7.1 of the manual describes it
+- the tests `config-symbols`, which reads by nm the weak symbols that the
+  two units of `config-units` share and finds no class of a backend
+  outside its inline namespace, and `simd-dispatch-units` (`make
+  test-dispatch`), which links a unit with the kernels chosen when the
+  program runs and one with those of the flags of the compiler, sharing a
+  `FastHash` and a `FlatHashTable< std::string , int >`
 - the label `complexity` of `ctest`: the program `complexity`, one test
   per chapter of the manual, checks by counts the bounds that a count can
   show (the comparisons of the search trees, the skip list, the heaps, the
@@ -1441,16 +1452,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The level of the contracts changes no layout: the counts of the static
   observers of a subject and the text that `RIndex` and `MoveRIndex` keep
   for the audits are there at every level, and filled only at the level 3,
-  so that units at different levels (e.g., a library built with `NDEBUG`
-  and a module built without) share the same classes, each call making
-  the checks of the level of one of them; the test `contract-units` links
-  a unit at the level 0 with one at the level 3 under the sanitizers
+  and `detail::Kept` takes its copy as an argument of its template, so
+  that units at different levels (e.g., a library built with `NDEBUG` and
+  a module built without) share the same classes, each keeping its own
+  checks by `ADS_LEVEL_TAG`; the witness of the runs of the executors,
+  `detail::RunWitness< Level >`, takes the level of the run, so that a run
+  is checked at the level of the unit that made it on every compiler. The
+  test `contract-units` links a unit at the level 0 with one at the level 3
+- the classes keep one layout and one name whatever the flags of the
+  compiler: the inline namespace of `Abi.h`, which spelled the matching of
+  the control bytes, the compare-and-swap of 16 bytes, the table of Boost
+  and the set of vector instructions, is gone. `FlatHashTable`,
+  `DenseHashMap` and `FastHash` have the same layout and the same results
+  on the vectors of Highway and without them, and are the same classes in
+  two units built with different flags (e.g., `-march=x86-64-v3` and the
+  default); `ConcurrentFlatTable`, whose layout the compare-and-swap of 16
+  bytes changes, is declared in the inline namespace `cfg_flat_cas16`, and
+  `FlatHashTable` on Boost is the table of the policy `BoostPlaces`, the
+  default with `ADS_FLATHASH_BOOST`. The test `abi-units` checks that the
+  tables filled by one unit are read by the other, section 1.9 of the
+  manual (Lemma 1.14) says why
 - `SmallVector` runs on `boost::container::small_vector` only with
   `ADS_SMALLVECTOR_BOOST` defined to 1, no longer by default with
-  `ADS_WITH_BOOST`, so that it and the structures that hold one (the chains
-  of the events of `Modification.h`, held by every observed structure) keep
-  one layout with and without Boost, and a unit on `ADS::core` and one on
-  `ADS::ADS` share them
+  `ADS_WITH_BOOST`; the vector of Boost is declared in the inline namespace
+  `cfg_smallvector_boost1` and that of ADS in `cfg_smallvector_boost0`, so
+  that units built with and without the macro get distinct classes, and
+  the structures of ADS hold `detail::InlineVector` and
+  `detail::NativeFlatHashTable`, the vector and the table of ADS whatever
+  the macros, so that they (e.g., the subject of every observed structure,
+  with its chains of events) keep one layout in every unit
 - `PointerTable`, `Xoshiro256` and `Xoshiro256StarStar`, whose layout
   changes with Boost, the functions of `parallel/Affinity.h`, which change
   with hwloc, and the mapping of `MappedFile` (whose class stays one), which
@@ -1459,10 +1489,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   e.g., `cfg_pointertable_boost1`), so that a unit on `ADS::core` and one on
   `ADS::ADS` get distinct classes instead of an ODR violation that the
   linker hides; the names in the source are unchanged, those given to the
-  linker change. The tests `config-units` and `config-link` check that the
-  other classes (e.g., `ThreadPool`) cross between the two units, that
-  these do not, and that the hashes of `FastHash` and the files of
-  `store()` are the same in both
+  linker change. The tests `config-units`, `config-symbols` and
+  `config-link` check that the other classes (e.g., `ThreadPool`) cross
+  between the two units, that these do not, and that the hashes of
+  `FastHash` and the files of `store()` are the same in both
 - `List< T >`, `MultiStack< T >` and `ArrayQueue< T >` no longer build a `T`
   that holds no item (the sentinel of the list, the free cells of the stacks,
   the empty places of the queue), so that they take a `T` with no default
@@ -1728,14 +1758,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   5.9 of the manual say so
 - the kernels of `Simd.h` are compiled by default for the set of vector
   instructions that the flags of the compiler give (`HWY_COMPILE_ONLY_STATIC`),
-  as those of `SimdInline.h`, each translation unit at about half the time
-  and the memory of the compiler of the dispatch; the option
-  `ADS_SIMD_DISPATCH` (`ON` in CMake, which the targets of ADS and the file
-  of pkg-config carry to every unit of a client, `ADS_SIMD_DISPATCH=1` in the
-  makefile) compiles them for every set that Highway knows and chooses one
-  when the program runs, as before. The hashes and the files written are
-  the same either way. Sections 1.9 and 1.10.4 of the manual say so, and
-  the jobs `highway` and `sanitizers` of the CI test the dispatch
+  as those of `SimdInline.h`, each translation unit at about half the time and
+  the memory of the compiler of the dispatch; the option `ADS_SIMD_DISPATCH`
+  (`ON` in CMake, which the targets of ADS and the file of pkg-config carry to
+  every unit of a client, `ADS_SIMD_DISPATCH=1` in the makefile) compiles them
+  for every set that Highway knows and chooses one when the program runs, as
+  before. The hashes and the files written are the same either way, and the
+  units of a program may mix the two. Sections 1.9 and 1.10.4 of the manual say
+  so, and the jobs `highway` and `sanitizers` of the CI test the dispatch
 - the product of two words of 64 bits of `Wide.h` is `hwy::Mul128()` of
   Highway with `ADS_WITH_HIGHWAY`, one instruction of the processor, instead
   of `multiply()` of Boost.Multiprecision with `ADS_WITH_BOOST`, about 5
@@ -2175,8 +2205,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   defined, since on the benchmarks it is on a par with
   `boost::unordered_flat_map` (a median ratio of the times of 0.93 on the
   dictionaries and of 1.03 on the hash maps); `ADS_FLATHASH_BOOST` defined
-  to 1 puts it on Boost as before, and the name of the inline namespace of
-  the layouts [see `Abi.h`] follows it
+  to 1 puts it on Boost as before, as the table of the policy
+  `BoostPlaces`, whose name differs from that of the table of ADS
 
 - a batch cancels an erasure against the last insertion of the same handle
   with the same key and value among the insertions at the end of its net
@@ -3064,7 +3094,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run. Each call now adds one to the counter at every level and makes its
   body unless the run has failed, while the wait and the failure, a bit of
   the same counter set only from a count below p, stay at the level 3, and
-  `check()` throws at every level. Section 25.5 of the manual
+  `check()` throws at every level; the level is an argument of the
+  template of the witness, so that all the calls of a run arrive at the
+  level of the run. Section 25.5 of the manual
   says so, the test `contract-units` (two units at the levels 3 and 0, `make
   test-contracts`) checks it
 - `ThreadPool::run( p , f )` with p > 1 called inside a call of the same

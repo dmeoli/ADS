@@ -87,7 +87,8 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \pre \f$ c \f$ is not empty and its items are positive (audit)
-inline std::pair< long , std::vector< std::vector< std::size_t > > >
+ADS_LEVEL_TAG inline std::pair< long ,
+				std::vector< std::vector< std::size_t > > >
 matrixChain( const std::vector< long > & c );
 
 /// the parenthesization of \f$ A_i \cdots A_j \f$ by the splits \f$ S \f$,
@@ -104,7 +105,7 @@ matrixChain( const std::vector< long > & c );
 /// \end{array}}
 /// \f]
 /// \pre \f$ i \le j < n \f$
-inline std::string
+ADS_LEVEL_TAG inline std::string
 parenthesization( const std::vector< std::vector< std::size_t > > & S ,
 		  std::size_t i , std::size_t j );
 

@@ -49,12 +49,17 @@ void configStoreCore( const std::string & p );
 void configStoreFull( const std::string & p );
 bool configReadCore( const std::string & p );
 bool configReadFull( const std::string & p );
-std::string configTypesCore( std::string & pointer , std::string & random ,
-			     int & pointerBoost , int & randomBoost ,
-			     int & highway );
-std::string configTypesFull( std::string & pointer , std::string & random ,
-			     int & pointerBoost , int & randomBoost ,
-			     int & highway );
+long configVectorCore( int n );
+long configVectorFull( int n );
+struct ConfigTypes
+{
+ std::string table , pointer , random , vector , inner , pool;
+ int pointerBoost , randomBoost , vectorBoost , flatBoost , highway ,
+   contracts;
+ std::size_t observed , subject , engine;
+ };
+void configTypesCore( ConfigTypes & t );
+void configTypesFull( ConfigTypes & t );
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- MAIN ------------------------------------*/
@@ -70,21 +75,31 @@ int main( void )
 		     ( configPoolFull( pool , n ) == sum );
 
  // the types of each unit
- std::string pC , pF , rC , rF;
- int pbC , pbF , rbC , rbF , hC , hF;
- const std::string tC = configTypesCore( pC , rC , pbC , rbC , hC );
- const std::string tF = configTypesFull( pF , rF , pbF , rbF , hF );
+ ConfigTypes C , F;
+ configTypesCore( C );
+ configTypesFull( F );
 
- // the table of the core, filled by the full unit if it is its class
+ // the table of the core, filled by the full unit if it is its class,
+ // which it is exactly when the two agree on the places of Boost
  void * t = configTableMakeCore();
- const bool filled = configTableFillFull( t , tC );
- const bool table = ( filled == ( tC == tF ) ) && ( filled || ( hC != hF ) ) &&
+ const bool filled = configTableFillFull( t , C.table );
+ const bool table = ( filled == ( C.table == F.table ) ) &&
+		    ( filled == ( C.flatBoost == F.flatBoost ) ) &&
 		    ( ! filled || configTableCheckCore( t ) );
  configTableFreeCore( t );
 
- // the classes of a backend, distinct exactly when their code differs
+ // the classes of a backend, distinct exactly when their code differs;
+ // the classes that ADS holds, the same whatever the backends, the vectors
+ // of Highway and the level of the contracts
  const bool distinct =
-   ( ( pC != pF ) == ( pbC != pbF ) ) && ( ( rC != rF ) == ( rbC != rbF ) );
+   ( ( C.pointer != F.pointer ) == ( C.pointerBoost != F.pointerBoost ) ) &&
+   ( ( C.random != F.random ) == ( C.randomBoost != F.randomBoost ) ) &&
+   ( ( C.vector != F.vector ) == ( C.vectorBoost != F.vectorBoost ) );
+ const bool vectors =
+   ( configVectorCore( 100 ) == 4950 ) && ( configVectorFull( 100 ) == 4950 );
+ const bool same = vectors && ( C.inner == F.inner ) && ( C.pool == F.pool ) &&
+		   ( C.observed == F.observed ) &&
+		   ( C.subject == F.subject ) && ( C.engine == F.engine );
 
  // the values that outlive a program
  const bool hash = configHashCore() == configHashFull();
@@ -97,14 +112,23 @@ int main( void )
  std::filesystem::remove( fc );
  std::filesystem::remove( ff );
 
- const bool ok = shared && table && distinct && hash && files;
- std::cout << "Highway: core " << hC << ", full " << hF
-	   << "; PointerTable on Boost: core " << pbC << ", full " << pbF
-	   << "; Xoshiro256 on Boost: core " << rbC << ", full " << rbF
-	   << "; FlatHashTable shared: " << filled << '\n'
+ const bool ok = shared && table && distinct && same && hash && files;
+ std::cout << "vectors of Highway: core " << C.highway << ", full "
+	   << F.highway << "; contracts: core " << C.contracts << ", full "
+	   << F.contracts << "\nPointerTable on Boost: core " << C.pointerBoost
+	   << ", full " << F.pointerBoost << "; Xoshiro256 on Boost: core "
+	   << C.randomBoost << ", full " << F.randomBoost
+	   << "; SmallVector on Boost: core " << C.vectorBoost << ", full "
+	   << F.vectorBoost << "; FlatHashTable on Boost: core " << C.flatBoost
+	   << ", full " << F.flatBoost << "\nFlatHashTable shared: " << filled
+	   << "; sizes of the observed "
+	   << "table, of its subject and of its Pending: core " << C.observed
+	   << " " << C.subject << " " << C.engine << ", full " << F.observed
+	   << " " << F.subject << " " << F.engine << '\n'
 	   << ( ok ? "PASSED" : "FAILED" ) << " config-units (pool " << shared
-	   << ", table " << table << ", distinct " << distinct << ", hash "
-	   << hash << ", files " << files << ")" << std::endl;
+	   << ", table " << table << ", distinct " << distinct << ", same "
+	   << same << ", hash " << hash << ", files " << files << ")"
+	   << std::endl;
  return( ok ? 0 : 1 );
  }
 

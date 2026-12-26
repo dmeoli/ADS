@@ -120,7 +120,7 @@ namespace ADS
 template< SortStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void dualPivotQuickSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void dualPivotQuickSort( Store && A , C less = C() );
 
 /// `dualPivotQuickSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -167,7 +167,7 @@ void dualPivotQuickSort( std::vector< T > & A , C less = C() );
 template< SortStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void threeWayQuickSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void threeWayQuickSort( Store && A , C less = C() );
 
 /// `threeWayQuickSort()` above on a vector
 template< class T , class C = std::less<> >

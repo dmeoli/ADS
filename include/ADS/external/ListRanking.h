@@ -142,7 +142,7 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \pre \f$ \mathit{succ} \f$ is a list (an audit)
-[[nodiscard]] inline std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::size_t >
 listRank( const std::vector< std::size_t > & succ );
 
 /// the distances from the tail, by pointer jumping; the rounds go to
@@ -167,7 +167,7 @@ listRank( const std::vector< std::size_t > & succ );
 /// \end{array}}
 /// \f]
 /// \pre \f$ \mathit{succ} \f$ is a list (an audit)
-[[nodiscard]] inline std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::size_t >
 listRankPointerJumping( const std::vector< std::size_t > & succ ,
 			std::size_t * rounds = nullptr );
 
@@ -187,7 +187,7 @@ listRankPointerJumping( const std::vector< std::size_t > & succ ,
 /// \pre \f$ \mathit{succ} \f$ is a list (an audit)
 /// \post an independent set, without the tail (an audit)
 template< class R >
-std::vector< bool >
+ADS_LEVEL_TAG std::vector< bool >
 randomIndependentSet( const std::vector< std::size_t > & succ , R & g );
 
 /// three colors in \f$ \{ 0 , 1 , 2 \} \f$, by deterministic coin tossing;
@@ -216,7 +216,7 @@ randomIndependentSet( const std::vector< std::size_t > & succ , R & g );
 /// \f]
 /// \pre \f$ \mathit{succ} \f$ is a list (an audit)
 /// \post adjacent items have different colors (an audit)
-[[nodiscard]] inline std::vector< int >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< int >
 deterministicCoinTossing( const std::vector< std::size_t > & succ ,
 			  std::size_t * rounds = nullptr );
 
@@ -239,7 +239,7 @@ deterministicCoinTossing( const std::vector< std::size_t > & succ ,
 /// \f]
 /// \pre adjacent items have different colors
 /// \post an independent set (an audit)
-[[nodiscard]] inline std::vector< bool >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< bool >
 independentSetOfColors( const std::vector< std::size_t > & succ ,
 			const std::vector< int > & color );
 
@@ -277,7 +277,7 @@ independentSetOfColors( const std::vector< std::size_t > & succ ,
 /// \pre \f$ \mathit{succ} \f$ is a list (an audit)
 /// \post the ranks of `listRank()` (an audit)
 template< class R >
-std::vector< std::size_t >
+ADS_LEVEL_TAG std::vector< std::size_t >
 listRankIndependentSet( const std::vector< std::size_t > & succ , R & g ,
 			bool deterministic = false ,
 			std::size_t * levels = nullptr );
@@ -313,10 +313,10 @@ listRankIndependentSet( const std::vector< std::size_t > & succ , R & g ,
 ///      below the size of \f$ A \f$, `out` empty, the files on the same
 ///      memory
 template< class T , class Op >
-void parallelStep(
-  const DiskFile< T > & A ,
-  const DiskFile< std::pair< std::size_t , std::size_t > > & ops , Op op ,
-  DiskFile< T > & out );
+ADS_LEVEL_TAG void
+parallelStep( const DiskFile< T > & A ,
+	      const DiskFile< std::pair< std::size_t , std::size_t > > & ops ,
+	      Op op , DiskFile< T > & out );
 
 /// the ranks of the list `succ` into `rank`, by pointer jumping, each round
 /// a `parallelStep()`; the rounds go to `*rounds`, if given
@@ -344,9 +344,10 @@ void parallelStep(
 /// \pre \f$ \mathit{succ} \f$ is a list (an audit), \f$ M \ge 3 B \f$,
 ///      `rank` empty, the files on the same memory
 /// \post the ranks of `listRank()` (an audit)
-inline void externalPointerJumping( const DiskFile< std::size_t > & succ ,
-				    DiskFile< std::size_t > & rank ,
-				    std::size_t * rounds = nullptr );
+ADS_LEVEL_TAG inline void
+externalPointerJumping( const DiskFile< std::size_t > & succ ,
+			DiskFile< std::size_t > & rank ,
+			std::size_t * rounds = nullptr );
 
 /// the ranks of the list `succ` into `rank`, by removing random independent
 /// sets drawn by `g`; the levels of the recursion go to `*levels`, if given
@@ -379,9 +380,9 @@ inline void externalPointerJumping( const DiskFile< std::size_t > & succ ,
 ///      `rank` empty, the files on the same memory
 /// \post the ranks of `listRank()` (an audit)
 template< class R >
-void externalListRank( const DiskFile< std::size_t > & succ ,
-		       DiskFile< std::size_t > & rank , R & g ,
-		       std::size_t * levels = nullptr );
+ADS_LEVEL_TAG void externalListRank( const DiskFile< std::size_t > & succ ,
+				     DiskFile< std::size_t > & rank , R & g ,
+				     std::size_t * levels = nullptr );
 
 /*--------------------------------------------------------------------------*/
 

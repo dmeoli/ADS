@@ -302,9 +302,10 @@ class ScapegoatTree
 
  /// the empty tree of height at most \f$ \log_b q \f$
  /// \pre \f$ 1 < b < 2 \f$
- explicit ScapegoatTree( double b = 1.5 , Sizes sizes = Sizes::REUSE ,
-			 Rebuilds rebuilds = Rebuilds::ARRAY ,
-			 Scapegoats scapegoats = Scapegoats::HEIGHT );
+ ADS_LEVEL_TAG explicit ScapegoatTree(
+   double b = 1.5 , Sizes sizes = Sizes::REUSE ,
+   Rebuilds rebuilds = Rebuilds::ARRAY ,
+   Scapegoats scapegoats = Scapegoats::HEIGHT );
 
  /// no copy, since the nodes are linked by pointers
  ScapegoatTree( const ScapegoatTree & ) = delete;
@@ -341,7 +342,7 @@ class ScapegoatTree
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes \f$ k \f$, if it is there, in \f$ O( \log n ) \f$ amortized
  /// time: the removal of a binary search tree, then the whole tree rebuilt
@@ -360,7 +361,7 @@ class ScapegoatTree
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;

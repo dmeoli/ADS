@@ -210,7 +210,7 @@ namespace ADS
 /// \pre the graph is unoriented
 /// \post the mates are symmetric and joined by edges (audit)
 template< Graph G >
-std::vector< int > maxCardinalityMatching( const G & g );
+ADS_LEVEL_TAG std::vector< int > maxCardinalityMatching( const G & g );
 
 /// the largest total weight of a matching of the graph of \f$ n \f$ nodes
 /// and of the edges \f$ E = ( u , v , w ) \f$, or, if `maxCardinality`,
@@ -274,7 +274,7 @@ std::vector< int > maxCardinalityMatching( const G & g );
 ///       blossoms of positive dual full and the free nodes of dual 0 (audit)
 template< class W >
  requires std::is_arithmetic_v< W > && std::is_signed_v< W >
-std::pair< W , std::vector< std::size_t > >
+ADS_LEVEL_TAG std::pair< W , std::vector< std::size_t > >
 maxWeightMatching( int n ,
 		   const std::vector< std::tuple< int , int , W > > & E ,
 		   bool maxCardinality = false );
@@ -285,7 +285,7 @@ maxWeightMatching( int n ,
 /// \post as for `maxWeightMatching()`
 template< class W >
  requires std::is_arithmetic_v< W > && std::is_signed_v< W >
-std::pair< W , std::vector< std::size_t > >
+ADS_LEVEL_TAG std::pair< W , std::vector< std::size_t > >
 maxWeightMatchingGalil( int n ,
 			const std::vector< std::tuple< int , int , W > > & E ,
 			bool maxCardinality = false );

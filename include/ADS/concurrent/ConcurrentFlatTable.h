@@ -259,7 +259,7 @@
 namespace ADS
 {
 
-ADS_ABI_BEGIN
+ADS_CONFIG_BEGIN( flat_cas16 , ADS_FLAT_CAS16 )
 
 /*--------------------------------------------------------------------------*/
 /*------------------------ THE POLICIES OF clear() -------------------------*/
@@ -280,11 +280,11 @@ struct EpochClear
  using Stamp = S;  ///< the type of the stamps and of the epoch
  };
 
-ADS_ABI_END
+ADS_CONFIG_END
 
 namespace detail
 {
-ADS_ABI_BEGIN
+ADS_CONFIG_BEGIN( flat_cas16 , ADS_FLAT_CAS16 )
 
 /// the type of the stamps of the policy C of clear(), and whether it has
 /// epochs
@@ -303,10 +303,10 @@ struct ClearStamps< EpochClear< S > >
  static constexpr bool epochs = true;
  };
 
-ADS_ABI_END
+ADS_CONFIG_END
 }  // end( namespace detail )
 
-ADS_ABI_BEGIN
+ADS_CONFIG_BEGIN( flat_cas16 , ADS_FLAT_CAS16 )
 
 /// a policy of `clear()` of `ConcurrentFlatTable`
 template< class C >
@@ -799,24 +799,25 @@ class ConcurrentFlatTable
 
  /// the insertion of findOrInsert() into a table not `inlined`: the word
  /// that holds the key, and true if it was inserted
- std::pair< std::uint64_t , bool > placeWord( const K & k , std::uint64_t h ,
-					     const V & v );
+ ADS_LEVEL_TAG std::pair< std::uint64_t , bool >
+ placeWord( const K & k , std::uint64_t h , const V & v );
 
  /// findOrInsert() of an inlined table
- std::pair< Ref , bool > placeInline( const K & k , std::uint64_t h ,
-				     const V & v );
+ ADS_LEVEL_TAG std::pair< Ref , bool >
+ placeInline( const K & k , std::uint64_t h , const V & v );
 
  /// the probe of the insertion of ( k , v ), of hash h, into T, within
  /// the critical section, for a table not `inlined`: the word that holds
  /// the key in w; the node made, if any, in nd and idx, kept for the probe
  /// again after a growth
- Probe probeWord( Table & T , const K & k , std::uint64_t h , const V & v ,
-		  std::uint64_t & w , Node *& nd , std::uint64_t & idx );
+ ADS_LEVEL_TAG Probe probeWord( Table & T , const K & k , std::uint64_t h ,
+				const V & v , std::uint64_t & w , Node *& nd ,
+				std::uint64_t & idx );
 
  /// the probe of the insertion of ( k , v ), of hash h, into T, within
  /// the critical section, for an inlined table: the value held in x
- Probe probeInline( Table & T , const K & k , std::uint64_t h , const V & v ,
-		    V & x );
+ ADS_LEVEL_TAG Probe probeInline( Table & T , const K & k , std::uint64_t h ,
+				  const V & v , V & x );
 
  /// the pair of the word w of a table not `inlined`, as returned
  [[nodiscard]] Ref refOf( std::uint64_t w ) const
@@ -828,7 +829,7 @@ class ConcurrentFlatTable
 
  /// the place of the key k of hash h in the vector in use, its first word,
  /// or nil
- [[nodiscard]] const std::atomic< std::uint64_t > *
+ ADS_LEVEL_TAG [[nodiscard]] const std::atomic< std::uint64_t > *
  locate( const K & k , std::uint64_t h ) const;
 
  /// the word of the pair ( k , v ) of a packed table
@@ -1050,8 +1051,8 @@ class ConcurrentFlatTable< K , V , H , Eq , C , P >::Inserter
  /// value \f$ v \f$ if absent, as `ConcurrentFlatTable::findOrInsert()`;
  /// true if it was inserted
  /// \pre `hash( k )` is \f$ h \f$ (audit)
- std::pair< Ref , bool > findOrInsert( const K & k , std::uint64_t h ,
-				      const V & v );
+ ADS_LEVEL_TAG std::pair< Ref , bool >
+ findOrInsert( const K & k , std::uint64_t h , const V & v );
 
  /// `findOrInsert()` above, with the hash computed
  std::pair< Ref , bool > findOrInsert( const K & k , const V & v ) {
@@ -1086,7 +1087,7 @@ class ConcurrentFlatTable< K , V , H , Eq , C , P >::Inserter
 
 /*--------------------------------------------------------------------------*/
 
-ADS_ABI_END
+ADS_CONFIG_END
 
 }  // end( namespace ADS )
 

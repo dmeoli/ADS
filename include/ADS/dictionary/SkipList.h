@@ -182,7 +182,7 @@ class SkipList
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, unlinking its node from each
  /// of its levels after `before( k )` and dropping the levels left empty, in
@@ -204,7 +204,7 @@ class SkipList
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;

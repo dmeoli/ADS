@@ -90,7 +90,7 @@ namespace ADS
 /// \f]
 /// \post the result is not negative
 template< class T >
-T maxNonAdjacentSum( const std::vector< T > & A );
+ADS_LEVEL_TAG T maxNonAdjacentSum( const std::vector< T > & A );
 
 /// the sum of `maxNonAdjacentSum()` and the places of its items, increasing;
 /// an item is taken only if it makes the sum larger
@@ -114,7 +114,7 @@ T maxNonAdjacentSum( const std::vector< T > & A );
 /// \f]
 /// \post no two places adjacent, the items of the sum found
 template< class T >
-std::pair< T , std::vector< std::size_t > >
+ADS_LEVEL_TAG std::pair< T , std::vector< std::size_t > >
 nonAdjacentSelection( const std::vector< T > & A );
 
 /// the least cost of a painting of the houses, adjacent houses of different
@@ -147,7 +147,7 @@ nonAdjacentSelection( const std::vector< T > & A );
 ///      rows or more, \f$ k \ge 1 \f$ if one
 /// \post adjacent colors differ and give the cost found
 template< class T >
-std::pair< T , std::vector< std::size_t > >
+ADS_LEVEL_TAG std::pair< T , std::vector< std::size_t > >
 paintHouses( const std::vector< std::vector< T > > & cost );
 
 /*--------------------------------------------------------------------------*/

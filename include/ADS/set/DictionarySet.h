@@ -125,7 +125,7 @@ class DictionarySet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is in the set
- bool insert( const Item & x );
+ ADS_LEVEL_TAG bool insert( const Item & x );
 
  /// \f$ x \f$ out of the set, the key removed from the dictionary
  ///
@@ -143,7 +143,7 @@ class DictionarySet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is not in the set
- bool remove( const Item & x );
+ ADS_LEVEL_TAG bool remove( const Item & x );
 
  /// the address of the item equal to \f$ x \f$, nil if none, by
  /// `findKey()` of the dictionary: the `find( x )` of a USet of Morin

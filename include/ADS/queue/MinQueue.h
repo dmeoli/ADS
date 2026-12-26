@@ -92,7 +92,7 @@ class MinQueue
 
  /// \f$ x \f$ at the back, on the stack \f$ I \f$
  /// \post one item more
- void enqueue( const T & x );
+ ADS_LEVEL_TAG void enqueue( const T & x );
 
  /// removes the item at the front and returns it, from the stack
  /// \f$ O \f$, which takes the items of \f$ I \f$ when it is empty
@@ -109,16 +109,16 @@ class MinQueue
  /// \f]
  /// \pre the queue is not empty
  /// \post one item less
- T dequeue( void );
+ ADS_LEVEL_TAG T dequeue( void );
 
  /// the item at the front, the top of \f$ O \f$ or the bottom of
  /// \f$ I \f$ if \f$ O \f$ is empty
  /// \pre the queue is not empty
- [[nodiscard]] const T & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const;
 
  /// the least item, the lesser of the minima of the two stacks
  /// \pre the queue is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// removes all the items
  void clear( void ) {

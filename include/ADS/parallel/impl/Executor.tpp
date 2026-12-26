@@ -66,22 +66,24 @@ inline void spinPause( unsigned & k ) noexcept
   std::this_thread::yield();
  }
 
-/// the witness that the \f$ p \f$ calls of a `run()` begin together: each
-/// call arrives before its body, at every level of the contracts, by one
-/// increment of a counter, and makes its body unless the run has failed;
-/// at the level 3 it then waits until all \f$ p \f$ have arrived, or until
-/// `ADS_RUN_WITNESS_MS` milliseconds have passed since its arrival, when it
-/// fails the run if the calls arrived are still fewer than \f$ p \f$. The
-/// failure is a bit of the same counter, set by a compare-and-swap from a
-/// count below \f$ p \f$, so that every call sees either all the arrivals
-/// or the failure, whatever the level of the unit that made it: where the
-/// units of a program have different levels, the calls of a run may come
-/// from two of them (the caller from one, the workers from the code of
-/// another, which the linker kept). After a failure no call
-/// makes its body, those that arrive later included, so that a run whose
-/// calls cannot all begin (e.g., \f$ p - 1 \f$ workers of a pool not idle)
-/// returns and its executor throws `contract_violation` by `check()`,
-/// instead of waiting forever for the calls that never begin
+/// the witness that the \f$ p \f$ calls of a `run()` begin together, at the
+/// level `Level` of the contracts, that of the unit that makes the run:
+/// each call arrives before its body by one increment of a counter, and
+/// makes its body unless the run has failed; at the level 3 it then waits
+/// until all \f$ p \f$ have arrived, or until `ADS_RUN_WITNESS_MS`
+/// milliseconds have passed since its arrival, when it fails the run if the
+/// calls arrived are still fewer than \f$ p \f$. The failure is a bit of
+/// the same counter, set by a compare-and-swap from a count below
+/// \f$ p \f$, so that every call sees either all the arrivals or the
+/// failure. The level is an argument of the template, and the calls of a
+/// run arrive through the function that the run builds on the witness, so
+/// that all of them arrive at the level of the run, also where the units of
+/// a program have different levels. After a failure no call makes its
+/// body, those that arrive later included, so that a run whose calls cannot
+/// all begin (e.g., \f$ p - 1 \f$ workers of a pool not idle) returns and
+/// its executor throws `contract_violation` by `check()`, instead of
+/// waiting forever for the calls that never begin
+template< int Level >
 class RunWitness
 {
  public:
@@ -92,7 +94,7 @@ class RunWitness
  [[nodiscard]] bool arrive( void ) noexcept {
   if( f_in.fetch_add( 1 , std::memory_order_acq_rel ) & kFail )
    return( false );
-  if constexpr( ADS_CONTRACTS < 3 )
+  if constexpr( Level < 3 )
    return( true );
   else
    return( wait() );

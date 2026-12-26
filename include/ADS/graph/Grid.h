@@ -176,7 +176,7 @@ inline bool insideGrid( int rows , int cols , GridCell x );
 /// \post 0 on the sources, and each other reached cell one move farther
 ///       than a neighbor from which it can be reached (audit)
 template< class Free , class Moves = FourMoves >
-std::vector< std::vector< int > >
+ADS_LEVEL_TAG std::vector< std::vector< int > >
 gridDistances( int rows , int cols , const std::vector< GridCell > & sources ,
 	       Free && free , const Moves & moves = FOUR_MOVES );
 
@@ -208,9 +208,9 @@ gridDistances( int rows , int cols , const std::vector< GridCell > & sources ,
 /// \pre \f$ \mathit{rows} , \mathit{cols} \ge 0 \f$, \f$ s \f$ and \f$ t \f$
 ///      are cells of the grid, \f$ s \f$ is free
 template< class Free , class Moves = FourMoves >
-int gridDistance( int rows , int cols , GridCell s , GridCell t ,
-		  Free && free ,
-		  const Moves & moves = FOUR_MOVES );
+ADS_LEVEL_TAG int gridDistance( int rows , int cols , GridCell s , GridCell t ,
+				Free && free ,
+				const Moves & moves = FOUR_MOVES );
 
 /// the cell \f$ ( r , c ) \f$ of \f$ M \f$ and all the cells
 /// joined to it by moves through cells of its color get the color
@@ -238,9 +238,10 @@ int gridDistance( int rows , int cols , GridCell s , GridCell t ,
 /// \pre \f$ M \f$ is rectangular, \f$ ( r , c ) \f$ is a cell of it
 /// \post \f$ M[ r ][ c ] = \mathit{color} \f$
 template< class T , class Moves = FourMoves >
-std::size_t floodFill( std::vector< std::vector< T > > & M , int r , int c ,
-		       const std::type_identity_t< T > & color ,
-		       const Moves & moves = FOUR_MOVES );
+ADS_LEVEL_TAG std::size_t floodFill( std::vector< std::vector< T > > & M ,
+				     int r , int c ,
+				     const std::type_identity_t< T > & color ,
+				     const Moves & moves = FOUR_MOVES );
 
 /// the fewest moves of a knight from \f$ s \f$ to
 /// \f$ t \f$ on an \f$ n \times n \f$ board, `INF` if it cannot get there
@@ -254,7 +255,7 @@ std::size_t floodFill( std::vector< std::vector< T > > & M , int r , int c ,
 /// \end{array}}
 /// \f]
 /// \pre \f$ n > 0 \f$, \f$ s \f$ and \f$ t \f$ are squares of the board
-inline int knightDistance( int n , GridCell s , GridCell t );
+ADS_LEVEL_TAG inline int knightDistance( int n , GridCell s , GridCell t );
 
 /*--------------------------------------------------------------------------*/
 

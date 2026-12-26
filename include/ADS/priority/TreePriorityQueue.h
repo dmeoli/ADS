@@ -83,7 +83,7 @@ class TreePriorityQueue
  /// the item of smallest priority, the leftmost node of the tree, in
  /// \f$ O( \log n ) \f$ time
  /// \pre the queue is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// removes the item of smallest priority and returns it, in
  /// \f$ O( \log n ) \f$ time
@@ -101,7 +101,7 @@ class TreePriorityQueue
  /// \f]
  /// \pre the queue is not empty
  /// \post one item less
- T deleteMin( void );
+ ADS_LEVEL_TAG T deleteMin( void );
 
  /// inserts \f$ x \f$ with the priority \f$ p \f$ and gives its handle, in
  /// \f$ O( \log n ) \f$ time, amortized over the growth of the vector of the
@@ -119,7 +119,7 @@ class TreePriorityQueue
  /// \end{array}}
  /// \f]
  /// \post one item more
- Handle insert( const T & x , const P & p );
+ ADS_LEVEL_TAG Handle insert( const T & x , const P & p );
 
  /// lowers to \f$ p \f$ the priority of the item of the handle \f$ y \f$,
  /// in \f$ O( \log n ) \f$ time
@@ -135,7 +135,7 @@ class TreePriorityQueue
  /// \f]
  /// \pre \f$ y \f$ is an item still in the queue and \f$ p \f$ is not
  ///      larger than its priority
- void decrease( Handle y , const P & p );
+ ADS_LEVEL_TAG void decrease( Handle y , const P & p );
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

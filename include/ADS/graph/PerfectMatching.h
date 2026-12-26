@@ -227,7 +227,7 @@ struct PerfectMatchingResult
 ///        looping
 template< class W >
  requires std::is_integral_v< W > && std::is_signed_v< W >
-PerfectMatchingResult< W >
+ADS_LEVEL_TAG PerfectMatchingResult< W >
 minCostPerfectMatching( int n ,
 			const std::vector< std::tuple< int , int , W > > & E ,
 			const BlossomVOptions & o = BlossomVOptions() );
@@ -237,7 +237,7 @@ minCostPerfectMatching( int n ,
 /// \pre the graph is unoriented, as for the edges above
 template< class W , ArcLayout L >
  requires std::is_integral_v< W > && std::is_signed_v< W >
-PerfectMatchingResult< W >
+ADS_LEVEL_TAG PerfectMatchingResult< W >
 minCostPerfectMatching( const StaticGraph< W , L > & g ,
 			const BlossomVOptions & o = BlossomVOptions() );
 
@@ -253,7 +253,7 @@ minCostPerfectMatching( const StaticGraph< W , L > & g ,
 /// it.
 template< class W >
  requires std::is_integral_v< W > && std::is_signed_v< W >
-std::pair< W , std::vector< std::size_t > >
+ADS_LEVEL_TAG std::pair< W , std::vector< std::size_t > >
 maxWeightMatching( int n ,
 		   const std::vector< std::tuple< int , int , W > > & E ,
 		   const BlossomVOptions & o );

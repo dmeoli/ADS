@@ -160,9 +160,8 @@ huffmanLengths( const std::map< C , F > & freq );
 ///      symbols
 /// \post no length is above \f$ L \f$
 template< class C , class F >
-[[nodiscard]] std::map< C ,
-			int > limitedLengths( const std::map< C , F > & freq ,
-						 int L );
+ADS_LEVEL_TAG [[nodiscard]] std::map< C , int >
+limitedLengths( const std::map< C , F > & freq , int L );
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS CanonicalHuffman -------------------------*/
@@ -199,7 +198,8 @@ class CanonicalHuffman
  /// \f]
  /// \pre `lengths` is not empty, each length in \f$ [ 1 , 63 ] \f$,
  ///      \f$ \sum_c 2^{-L[ c ]} \le 1 \f$
- explicit CanonicalHuffman( const std::map< C , int > & lengths );
+ ADS_LEVEL_TAG explicit CanonicalHuffman( const std::map< C ,
+							  int > & lengths );
 
  /// the canonical code of the code of Huffman of the frequencies
  /// \pre as `huffmanLengths()`
@@ -218,16 +218,16 @@ class CanonicalHuffman
  /// \f$ \mathit{fc}[ l ] \f$, the value of the first code of length
  /// \f$ l \f$
  /// \pre \f$ 1 \le l \le \f$ `maxLength()`
- [[nodiscard]] std::uint64_t firstCode( int l ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t firstCode( int l ) const;
 
  /// the code of \f$ c \f$, a string of `'0'` and `'1'`
  /// \pre \f$ c \f$ has a code
- [[nodiscard]] std::string code( const C & c ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string code( const C & c ) const;
 
  /// appends the code of \f$ c \f$ to \f$ w \f$, in \f$ O( 1 ) \f$ for the
  /// bytes and \f$ O( \log |\Sigma| ) \f$ for the other symbols
  /// \pre \f$ c \f$ has a code
- void encode( const C & c , PackedBitWriter & w ) const;
+ ADS_LEVEL_TAG void encode( const C & c , PackedBitWriter & w ) const;
 
  /// the codes of the symbols of `text`, packed in bytes
  ///
@@ -243,7 +243,7 @@ class CanonicalHuffman
  /// \f]
  /// \pre each symbol of `text` has a code
  /// \post `decode( result , text.size() )` is `text` (audit)
- [[nodiscard]] std::vector< std::uint8_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::uint8_t >
  encode( std::span< const C > text ) const;
 
  /// the symbol whose code is next in \f$ r \f$

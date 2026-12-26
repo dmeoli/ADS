@@ -154,8 +154,6 @@
 namespace ADS
 {
 
-ADS_ABI_BEGIN
-
 /*--------------------------------------------------------------------------*/
 /*--------------------------- THE HASH FUNCTIONS ---------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -203,11 +201,8 @@ struct HashKey
  constexpr bool operator==( const HashKey & ) const = default;
  };
 
-ADS_ABI_END
-
 namespace detail
 {
-ADS_ABI_BEGIN
 
 /// `HashKey( s )`, drawn once per thread for the last \f$ s \f$ asked,
 /// the key of the hashes made by default [see `processHashSeed()`]
@@ -219,10 +214,7 @@ ADS_ABI_BEGIN
 mixedProduct( std::uint64_t a , std::uint64_t b , std::uint64_t c ,
 	      std::uint64_t d );
 
-ADS_ABI_END
 }  // end( namespace detail )
-
-ADS_ABI_BEGIN
 
 /// the hash of the \f$ n \f$ bytes from \f$ p \f$ under the seed and the
 /// published key [see `HashKey`]
@@ -531,11 +523,8 @@ struct FastHash< const char * > : FastHash< std::string_view >
   }
  };
 
-ADS_ABI_END
-
 namespace detail
 {
-ADS_ABI_BEGIN
 
 /// `std::hash< K >`, or `FastHash< K >` if it is defined
 template< class K >
@@ -629,10 +618,7 @@ inline void prefetchKey( const K & k )
   ( void )k;
  }
 
-ADS_ABI_END
 }  // end( namespace detail )
-
-ADS_ABI_BEGIN
 
 /// the hash of the engineered tables and filters of ADS: `FastHash< K >`
 /// for the integers, the enumerations, the pointers, the floating point
@@ -641,8 +627,6 @@ template< class K >
 using DefaultHash = typename detail::DefaultHashOf< K >::type;
 
 /*--------------------------------------------------------------------------*/
-
-ADS_ABI_END
 
 }  // end( namespace ADS )
 

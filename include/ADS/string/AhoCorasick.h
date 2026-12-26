@@ -120,7 +120,7 @@ class AhoCorasick
  /// \end{array}}
  /// \f]
  /// \pre \f$ P \f$ is not empty
- std::size_t add( std::string_view P );
+ ADS_LEVEL_TAG std::size_t add( std::string_view P );
 
  /// the failures, the transitions and the output links, in
  /// \f$ O( 256 M ) \f$
@@ -173,6 +173,7 @@ class AhoCorasick
  /// \pre built
  /// \throw std::logic_error if not built, also with the contracts off
  /// \post the occurrences of `naiveMatching()` for each pattern (audit)
+ ADS_LEVEL_TAG
  [[nodiscard]] std::vector< std::pair< std::size_t , std::size_t > >
  findAll( std::string_view T ) const;
 
@@ -204,7 +205,7 @@ class AhoCorasick
  private:
  /// the occurrences in T, each ( end , number ) given to report()
  template< class F >
- void scan( std::string_view T , F && report ) const;
+ ADS_LEVEL_TAG void scan( std::string_view T , F && report ) const;
 
  std::vector< std::string > f_P;                        ///< the patterns
  std::vector< std::array< std::uint32_t , 256 > > f_go;  ///< delta

@@ -110,8 +110,8 @@ class SpaceEfficientSortedSet
 
  /// the empty set, with blocks of \f$ b + 1 \f$ places
  /// \pre \f$ b \ge 3 \f$
- explicit SpaceEfficientSortedSet( std::size_t b = 32 ,
-				   std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG explicit SpaceEfficientSortedSet( std::size_t b = 32 ,
+						 std::uint64_t seed = 1 );
 
  /// no copy, since the blocks are linked by pointers
  SpaceEfficientSortedSet( const SpaceEfficientSortedSet & ) = delete;
@@ -187,7 +187,7 @@ class SpaceEfficientSortedSet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is there
- bool insert( const T & x );
+ ADS_LEVEL_TAG bool insert( const T & x );
 
  /// \f$ x \f$ removed, if it is there, in \f$ O( \log n + b ) \f$ amortized
  /// expected time: a block left with \f$ b - 2 \f$ items takes the first
@@ -222,7 +222,7 @@ class SpaceEfficientSortedSet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is not there, true if it was
- bool remove( const T & x );
+ ADS_LEVEL_TAG bool remove( const T & x );
 
  /// `f( x )` on the items in increasing order
  template< class F >

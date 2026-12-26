@@ -176,17 +176,17 @@ class OrderMaintenanceList
  /// \end{array}}
  /// \f]
  /// \pre \f$ e \f$ is nil or an element of this list
- Element addAfter( Element e , const T & v );
+ ADS_LEVEL_TAG Element addAfter( Element e , const T & v );
 
  /// \f$ e \f$ out of the list, and its bucket if it empties, in
  /// \f$ O( 1 ) \f$ time, no label changed
  /// \pre \f$ e \f$ is an element of this list
- void remove( Element e );
+ ADS_LEVEL_TAG void remove( Element e );
 
  /// whether \f$ a \f$ comes before \f$ b \f$, by the labels of their
  /// buckets and by their local labels, in \f$ O( 1 ) \f$ time
  /// \pre \f$ a \f$ and \f$ b \f$ are elements of this list
- [[nodiscard]] bool testBefore( Element a , Element b ) const {
+ ADS_LEVEL_TAG [[nodiscard]] bool testBefore( Element a , Element b ) const {
   ADS_PRE( a && b && a->bucket && b->bucket );
   return( a->bucket == b->bucket ? a->label < b->label
 				  : a->bucket->label < b->bucket->label );
@@ -200,7 +200,7 @@ class OrderMaintenanceList
 
  /// the element after \f$ e \f$, nil after the last
  /// \pre \f$ e \f$ is an element of this list
- [[nodiscard]] Element next( Element e ) const {
+ ADS_LEVEL_TAG [[nodiscard]] Element next( Element e ) const {
   ADS_PRE( e && e->bucket );
   return( e->next );
   }
@@ -243,7 +243,7 @@ class OrderMaintenanceList
  /// the bucket \f$ b \f$ of \f$ B + 1 \f$ elements split into two, the
  /// second one \f$ c \f$ (new and empty) after it, in \f$ O( B ) \f$
  /// time and the \f$ O( \log m ) \f$ amortized of `addBucketAfter()`
- void split( Bucket * b , Bucket * c );
+ ADS_LEVEL_TAG void split( Bucket * b , Bucket * c );
 
  /// the new bucket \f$ c \f$ linked after \f$ b \f$ and labeled, in
  /// \f$ O( \log m ) \f$ amortized time for \f$ m \f$ buckets
@@ -271,7 +271,7 @@ class OrderMaintenanceList
  /// \end{array}}
  /// \f]
  /// \pre the buckets are fewer than \f$ ( 2 / T )^{63} \f$
- void addBucketAfter( Bucket * b , Bucket * c );
+ ADS_LEVEL_TAG void addBucketAfter( Bucket * b , Bucket * c );
 
  /// the labels increasing in \f$ b \f$ and around it, its size, the
  /// buckets of its elements, \f$ O( B ) \f$

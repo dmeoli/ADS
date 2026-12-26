@@ -131,7 +131,7 @@ namespace ADS
 /// `std::stable_sort()`.
 /// \post \f$ A \f$ is sorted, with the same strings (audit)
 template< StringStore Store >
-void prefixKeySort( Store && A );
+ADS_LEVEL_TAG void prefixKeySort( Store && A );
 
 /// `prefixKeySort()` above on a vector
 inline void prefixKeySort( std::vector< std::string > & A );

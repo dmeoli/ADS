@@ -75,7 +75,7 @@ class Dequeue
  /// \end{array}}
  /// \f]
  /// \post the dequeue is not empty
- void insertHead( const T & v );
+ ADS_LEVEL_TAG void insertHead( const T & v );
 
  /// puts \f$ v \f$ at the tail, before the sentinel of the list
  ///
@@ -87,7 +87,7 @@ class Dequeue
  /// \end{array}}
  /// \f]
  /// \post the dequeue is not empty
- void insertTail( const T & v );
+ ADS_LEVEL_TAG void insertTail( const T & v );
 
  /// removes the item at the head and returns it
  ///
@@ -100,7 +100,7 @@ class Dequeue
  /// \end{array}}
  /// \f]
  /// \pre the dequeue is not empty
- T removeHead( void );
+ ADS_LEVEL_TAG T removeHead( void );
 
  /// removes the item at the tail and returns it
  ///
@@ -113,15 +113,15 @@ class Dequeue
  /// \end{array}}
  /// \f]
  /// \pre the dequeue is not empty
- T removeTail( void );
+ ADS_LEVEL_TAG T removeTail( void );
 
  /// the item at the head
  /// \pre the dequeue is not empty
- [[nodiscard]] const T & head( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & head( void ) const;
 
  /// the item at the tail
  /// \pre the dequeue is not empty
- [[nodiscard]] const T & tail( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & tail( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

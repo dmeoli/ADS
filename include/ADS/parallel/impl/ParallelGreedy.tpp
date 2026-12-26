@@ -59,7 +59,8 @@ class GreedyUnionFind
  public:
  /// the \f$ n \f$ singletons \f$ \{ 0 \} , \ldots , \{ n - 1 \} \f$,
  /// the priorities drawn from `seed`
- explicit GreedyUnionFind( int n , std::uint64_t seed = instanceSeed() )
+ ADS_LEVEL_TAG explicit GreedyUnionFind( int n ,
+					 std::uint64_t seed = instanceSeed() )
      : f_seed( seed ) {
   ADS_PRE( n >= 0 );
   f_p.resize( std::size_t( n ) );

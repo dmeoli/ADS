@@ -183,14 +183,14 @@ class FingerTreap
  /// time: a leaf rotated up while its priority beats its parent's, then the
  /// sizes and the extremes corrected up to the root
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes \f$ k \f$, if it is there, in \f$ O( \log n ) \f$ expected
  /// time: the node rotated down to a leaf, the child of larger priority
  /// going up, and spliced, then the sizes and the extremes corrected up to
  /// the root
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;

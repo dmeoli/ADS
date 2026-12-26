@@ -124,9 +124,9 @@ namespace ADS
 /// \pre \f$ a \f$ and \f$ b \f$ strictly increasing; `out` has room for
 ///      \f$ \min( n , m ) + 8 \f$ items
 template< class T >
-std::size_t intersect( const T * a , std::size_t n , const T * b ,
-		       std::size_t m ,
-		       T * out );
+ADS_LEVEL_TAG std::size_t intersect( const T * a , std::size_t n ,
+				     const T * b ,
+				     std::size_t m , T * out );
 
 /// the items common to \f$ A \f$ and \f$ B \f$, by `intersect()` above on
 /// their data

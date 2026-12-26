@@ -143,7 +143,8 @@ class SuccinctPatriciaTrie
  /// where the rest is written when the node is popped, so that the rests
  /// are in the order of the visit too.
  /// \pre \f$ D \f$ is sorted with no string twice (an audit)
- explicit SuccinctPatriciaTrie( const std::vector< std::string > & D );
+ ADS_LEVEL_TAG explicit SuccinctPatriciaTrie(
+   const std::vector< std::string > & D );
 
  /// the number \f$ n \f$ of strings
  [[nodiscard]] std::size_t size( void ) const;
@@ -199,7 +200,7 @@ class SuccinctPatriciaTrie
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] std::string access( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string access( std::size_t i ) const;
 
  /// the number of strings smaller than \f$ Q \f$, by the walk of
  /// `lookup()` up to the first mismatch and the end of a subtree there

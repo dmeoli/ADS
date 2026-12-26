@@ -76,12 +76,12 @@ class MatrixGraph : public GraphNodes< T >
 
  /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$, with no edge
  /// \pre \f$ n \ge 0 \f$
- explicit MatrixGraph( int n = 0 , bool directed = true );
+ ADS_LEVEL_TAG explicit MatrixGraph( int n = 0 , bool directed = true );
 
  /// a new node, a new row and a new column, \f$ O( n ) \f$ amortized
  /// time; the iterators and the references of `neighbors()` are no longer
  /// valid after it
- int insertNode( const T & t = T() );
+ ADS_LEVEL_TAG int insertNode( const T & t = T() );
 
  /// the edge \f$ ( u , v ) \f$, or \f$ [ u , v ] \f$, of weight \f$ w \f$,
  /// \f$ O( 1 ) \f$ time; only the weight changes if it is there
@@ -99,16 +99,16 @@ class MatrixGraph : public GraphNodes< T >
  /// \f]
  /// \pre \f$ u \f$ and \f$ v \f$ are distinct nodes
  /// \post `hasEdge( u , v )`
- void insertEdge( int u , int v , const W & w = W() );
+ ADS_LEVEL_TAG void insertEdge( int u , int v , const W & w = W() );
 
  /// \pre \f$ u \f$ and \f$ v \f$ are distinct nodes
  /// \post not `hasEdge( u , v )`
- void deleteEdge( int u , int v );
+ ADS_LEVEL_TAG void deleteEdge( int u , int v );
 
  /// removes the node \f$ u \f$ and its edges, \f$ \Theta( n ) \f$ time
  /// \pre \f$ u \f$ is a node
  /// \post not `hasNode( u )`
- void deleteNode( int u );
+ ADS_LEVEL_TAG void deleteNode( int u );
 
  /// \f$ O( 1 ) \f$ time
  [[nodiscard]] bool hasEdge( int u , int v ) const;

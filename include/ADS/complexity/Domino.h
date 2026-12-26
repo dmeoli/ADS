@@ -122,8 +122,8 @@ inline bool legalTiling( const std::vector< Tile > & D , int n ,
 /// \end{array}}
 /// \f]
 /// \post a covering returned passes `legalTiling()`
-inline std::optional< Tiling > squareTiling( const std::vector< Tile > & D ,
-					     int n );
+ADS_LEVEL_TAG inline std::optional< Tiling >
+squareTiling( const std::vector< Tile > & D , int n );
 
 /// whether a strip of \f$ n \f$ tiles from \f$ d = D[ 0 ] \f$ exists,
 /// \f$ O( m^2 ) \f$; false if \f$ n < 1 \f$ or \f$ D \f$ is empty, true for

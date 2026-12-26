@@ -216,8 +216,8 @@ class GrafiteFilter
  /// \f]
  /// \pre \f$ 2 \le B \le 40 \f$ and \f$ n \, 2^{B-2} < 2^{63} \f$
  /// \post every key may be there (an audit)
- explicit GrafiteFilter( const std::vector< T > & keys , int B = 16 ,
-			 std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG explicit GrafiteFilter( const std::vector< T > & keys ,
+				       int B = 16 , std::uint64_t seed = 1 );
 
  /// true if \f$ [ a , b ] \f$ holds a key, and with probability at most
  /// \f$ ( b - a + 1 ) / 2^{B-2} \f$ otherwise
@@ -248,7 +248,8 @@ class GrafiteFilter
  /// \end{array}}
  /// \f]
  /// \pre \f$ a \le b \f$
- [[nodiscard]] bool mayContain( const T & a , const T & b ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool mayContain( const T & a ,
+					      const T & b ) const;
 
  /// `mayContain( x , x )`: true for a key, and with probability at most
  /// \f$ 2^{-(B-2)} \f$ otherwise
@@ -346,7 +347,8 @@ class BucketingFilter
  /// \f]
  /// \pre \f$ 2 \le B \le 40 \f$ and \f$ n \, 2^{B-2} < 2^{63} \f$
  /// \post every key may be there (an audit)
- explicit BucketingFilter( const std::vector< T > & keys , int B = 16 );
+ ADS_LEVEL_TAG explicit BucketingFilter( const std::vector< T > & keys ,
+					 int B = 16 );
 
  /// true if \f$ [ a , b ] \f$ holds a key, and if a bucket of a key meets
  /// it
@@ -361,7 +363,8 @@ class BucketingFilter
  /// \end{array}}
  /// \f]
  /// \pre \f$ a \le b \f$
- [[nodiscard]] bool mayContain( const T & a , const T & b ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool mayContain( const T & a ,
+					      const T & b ) const;
 
  /// `mayContain( x , x )`
  [[nodiscard]] bool maybe( const T & x ) const;

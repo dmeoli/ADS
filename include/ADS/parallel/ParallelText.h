@@ -175,7 +175,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ \mathit{SA} \f$ is a suffix array of \f$ T \f$ (an audit)
 template< Executor E , class S >
-[[nodiscard]] std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
 lcpArray( E & ex , const S & T , const std::vector< std::size_t > & SA );
 
 /// the LCP array of the text \f$ T \f$ of bytes and of its suffix array
@@ -207,8 +207,8 @@ lcpArray( E & ex , const S & T , const std::vector< std::size_t > & SA );
 /// \f]
 /// \pre \f$ \mathit{SA} \f$ is a suffix array of \f$ T \f$
 template< Executor E , class I >
-[[nodiscard]] std::vector< I > lcpArrayPhi( E & ex , std::string_view T ,
-					    const std::vector< I > & SA );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< I >
+lcpArrayPhi( E & ex , std::string_view T , const std::vector< I > & SA );
 
 /// the threads from which `suffixArray( ex , T )` sorts by the prefix
 /// doubling, 16: below them the sequential SA-IS of `SuffixSorting.h` runs
@@ -393,7 +393,7 @@ namespace detail
 /// the prefix doubling of `suffixArray( ex , T )` on any number of threads
 /// and at any size
 template< class I , class E >
-std::vector< I > suffixDoubling( E & ex , std::string_view T )
+ADS_LEVEL_TAG std::vector< I > suffixDoubling( E & ex , std::string_view T )
 {
  const std::size_t n = T.size();
  if constexpr( sizeof( I ) < 8 )

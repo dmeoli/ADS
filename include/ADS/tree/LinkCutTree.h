@@ -174,7 +174,8 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// the forest of \f$ n \f$ nodes with no edge, each of value
  /// \f$ \mathit{id} \f$, the identity of `op`
  /// \pre \f$ n \ge 0 \f$
- explicit LinkCutTree( int n = 0 , const T & id = T() , Op op = Op() );
+ ADS_LEVEL_TAG explicit LinkCutTree( int n = 0 , const T & id = T() ,
+				     Op op = Op() );
 
  /// the forest of \f$ n \f$ nodes with no edge, each of value
  /// \f$ \mathit{id} \f$, the identity of `op`, the static observers
@@ -182,7 +183,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \pre \f$ n \ge 0 \f$
  template< class... O >
   requires( sizeof...( O ) > 0 )
- LinkCutTree( int n , const T & id , Op op , O &... o );
+ ADS_LEVEL_TAG LinkCutTree( int n , const T & id , Op op , O &... o );
 
  /// the number of nodes
  [[nodiscard]] int n( void ) const { return( int( f_t.size() ) ); }
@@ -192,12 +193,12 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
 
  /// the value of \f$ v \f$
  /// \pre \f$ v \f$ is a node
- [[nodiscard]] const T & value( int v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & value( int v ) const;
 
  /// the value of \f$ v \f$ set to \f$ x \f$, in \f$ O( \log n ) \f$
  /// amortized time
  /// \pre \f$ v \f$ is a node
- void setValue( int v , const T & x );
+ ADS_LEVEL_TAG void setValue( int v , const T & x );
 
  /// \f$ v \f$ made the root of its tree, in \f$ O( \log n ) \f$ amortized
  /// time
@@ -213,7 +214,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ v \f$ is a node
- void evert( int v );
+ ADS_LEVEL_TAG void evert( int v );
 
  /// the root of the tree of \f$ v \f$, in \f$ O( \log n ) \f$ amortized
  /// time
@@ -230,7 +231,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ v \f$ is a node
- [[nodiscard]] int findRoot( int v );
+ ADS_LEVEL_TAG [[nodiscard]] int findRoot( int v );
 
  /// the splay trees from now on, whatever the lengths of the paths, in
  /// \f$ O( n ) \f$ time
@@ -255,7 +256,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes
- [[nodiscard]] bool connected( int u , int v );
+ ADS_LEVEL_TAG [[nodiscard]] bool connected( int u , int v );
 
  /// the edge \f$ [ u , v ] \f$, which joins two trees, \f$ u \f$ made a
  /// child of \f$ v \f$, in \f$ O( \log n ) \f$ amortized time
@@ -269,7 +270,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes of two distinct trees
- void link( int u , int v );
+ ADS_LEVEL_TAG void link( int u , int v );
 
  /// the edge \f$ [ u , v ] \f$ removed, in \f$ O( \log n ) \f$ amortized
  /// time
@@ -285,7 +286,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ [ u , v ] \f$ is an edge of the forest
- void cut( int u , int v );
+ ADS_LEVEL_TAG void cut( int u , int v );
 
  /// the edge from \f$ v \f$ to its parent removed, in the trees as rooted
  /// now, \f$ v \f$ the root of its new tree; false if \f$ v \f$ is a root
@@ -303,7 +304,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ v \f$ is a node
- bool cutParent( int v );
+ ADS_LEVEL_TAG bool cutParent( int v );
 
  /// the lowest common ancestor of \f$ u \f$ and \f$ v \f$ in the trees as
  /// rooted now, in \f$ O( \log n ) \f$ amortized time
@@ -317,7 +318,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes of the same tree
- [[nodiscard]] int lca( int u , int v );
+ ADS_LEVEL_TAG [[nodiscard]] int lca( int u , int v );
 
  /// the aggregate by `Op` of the values of the nodes on the path between
  /// \f$ u \f$ and \f$ v \f$, ends included, in \f$ O( \log n ) \f$
@@ -333,7 +334,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes of the same tree
- [[nodiscard]] T aggregate( int u , int v );
+ ADS_LEVEL_TAG [[nodiscard]] T aggregate( int u , int v );
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
@@ -345,10 +346,10 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
 
  /// the operations of the plain forest, for those that tell them
  int addNodePlain( const T & x );
- void setValuePlain( int v , const T & x );  ///< as addNodePlain()
- void linkPlain( int u , int v );            ///< as addNodePlain()
- void cutPlain( int u , int v );             ///< as addNodePlain()
- bool cutParentPlain( int v );              ///< as addNodePlain()
+ void setValuePlain( int v , const T & x );      ///< as addNodePlain()
+ ADS_LEVEL_TAG void linkPlain( int u , int v );  ///< as addNodePlain()
+ ADS_LEVEL_TAG void cutPlain( int u , int v );   ///< as addNodePlain()
+ ADS_LEVEL_TAG bool cutParentPlain( int v );    ///< as addNodePlain()
 
  /// the parent of \f$ v \f$ in the trees as rooted now, `NONE` at a root
  [[nodiscard]] int parentOf( int v );

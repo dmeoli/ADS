@@ -245,7 +245,7 @@ class ConsensusRecSplit
  /// \end{array}}
  /// \f]
  /// \pre `size()` \f$ \ge 1 \f$
- [[nodiscard]] std::size_t operator()( const T & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t operator()( const T & k ) const;
 
  /// the number \f$ n \f$ of keys
  [[nodiscard]] std::size_t size( void ) const;
@@ -331,7 +331,8 @@ class ConsensusRecSplit
 
  /// the build of the constructors
  template< Executor E >
- void make( E & ex , const std::vector< T > & keys , double epsilon );
+ ADS_LEVEL_TAG void make( E & ex , const std::vector< T > & keys ,
+			  double epsilon );
 
  /// the seeds of the level \f$ l \f$ of the keys \f$ X \f$, grouped by task,
  /// then each task split into its two halves, a chunk at a time

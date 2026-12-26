@@ -143,11 +143,11 @@ class GraphNodes
 
  /// the label of the node \f$ u \f$
  /// \pre \f$ u \f$ is a node
- [[nodiscard]] const T & label( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & label( int u ) const;
 
  /// the label of the node \f$ u \f$ becomes \f$ t \f$
  /// \pre \f$ u \f$ is a node
- void setLabel( int u , const T & t );
+ ADS_LEVEL_TAG void setLabel( int u , const T & t );
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -178,16 +178,16 @@ class GraphNodes
 /*--------------------------------------------------------------------------*/
  protected:
  /// \pre \f$ n \ge 0 \f$
- GraphNodes( int n , bool directed );
+ ADS_LEVEL_TAG GraphNodes( int n , bool directed );
 
  /// a new node of label \f$ t \f$, and its name
- int addNode( const T & t );
+ ADS_LEVEL_TAG int addNode( const T & t );
 
  /// \f$ u \f$, which must be a node
- int check( int u ) const;
+ ADS_LEVEL_TAG int check( int u ) const;
 
  /// \f$ u \f$ and \f$ v \f$ must be two distinct nodes
- void edge( int u , int v ) const;
+ ADS_LEVEL_TAG void edge( int u , int v ) const;
 
  /// `n()` counts the names in use, and each has a label
  [[nodiscard]] bool nodesCounted( void ) const;
@@ -239,7 +239,7 @@ struct NoCounts
 /// \end{array}}
 /// \f]
 template< Graph G >
-std::vector< std::vector< int > > incidence( const G & g );
+ADS_LEVEL_TAG std::vector< std::vector< int > > incidence( const G & g );
 
 /// the adjacent nodes of \f$ u \f$ from the matrix of incidence \f$ B \f$ of a
 /// graph, oriented or not, in the order of the columns
@@ -257,7 +257,7 @@ std::vector< std::vector< int > > incidence( const G & g );
 /// \end{array}}
 /// \f]
 /// \pre \f$ u \f$ is a row of \f$ B \f$
-inline std::vector< int >
+ADS_LEVEL_TAG inline std::vector< int >
 adjFromIncidence( const std::vector< std::vector< int > > & B , int u ,
 		  bool directed );
 

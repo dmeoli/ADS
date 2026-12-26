@@ -220,8 +220,9 @@ class ThreadPool
  /// \pre \f$ p \ge 1 \f$ once the hardware threads are counted
  /// \throw the exception of std::thread if a thread cannot start, after
  /// the threads started have been stopped and joined
- explicit ThreadPool( std::size_t p = 0 , std::int64_t spin = 2000000 ,
-		      std::int64_t maxSpin = 200000000 );
+ ADS_LEVEL_TAG explicit ThreadPool( std::size_t p = 0 ,
+				    std::int64_t spin = 2000000 ,
+				    std::int64_t maxSpin = 200000000 );
  /// no copy, since the workers hold the address of the pool
  ThreadPool( const ThreadPool & ) = delete;
  /// no copy, since the workers hold the address of the pool
@@ -351,7 +352,7 @@ class ThreadPool
  /// checked at every level of the contracts (since 0.2.0): two runs of two
  /// pools, each in a call of the other, would wait for each other forever
  template< class F >
- void run( std::size_t p , F && f );
+ ADS_LEVEL_TAG void run( std::size_t p , F && f );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -452,10 +453,12 @@ class ThreadPool
  std::int64_t f_spin;                            ///< least ns of looking
  std::int64_t f_maxSpin;                         ///< most ns of looking
  std::mutex f_runOne;                            ///< one run at a time
- std::mutex f_runLock;                           ///< the claims of the calls
- std::atomic< bool > f_runOpen{ false };         ///< calls left to claim
- std::size_t f_runNext = 0;                      ///< the next call to claim
- std::size_t f_runN = 0;                         ///< the calls of the run
+ /// the claims of the calls: held only to read and write the fields of
+ /// the run below, never across a wait or a call of the user
+ std::mutex f_runLock;
+ std::atomic< bool > f_runOpen{ false };  ///< calls left to claim
+ std::size_t f_runNext = 0;               ///< the next call to claim
+ std::size_t f_runN = 0;                  ///< the calls of the run
  void ( *f_runCall )( void * , std::size_t ) = nullptr;  ///< makes one
  void * f_runCtx = nullptr;                             ///< its function
  std::atomic< std::size_t > f_runDone{ 0 };             ///< the calls returned

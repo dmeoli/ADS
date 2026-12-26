@@ -77,14 +77,14 @@ class ExactCover
  /// the items \f$ 0 , \ldots , \mathit{primary} - 1 \f$ primary, the next
  /// \f$ \mathit{secondary} \f$ ones secondary, and no option
  /// \pre \f$ \mathit{primary} \ge 0 \f$ and \f$ \mathit{secondary} \ge 0 \f$
- ExactCover( int primary , int secondary = 0 );
+ ADS_LEVEL_TAG ExactCover( int primary , int secondary = 0 );
 
  /// a new option, made of `items`, and its index; a node at the bottom of the
  /// list of each of its items
  /// \pre the items are distinct, in
  ///      \f$ [ 0 , \mathit{primary} + \mathit{secondary} ) \f$, one at least
  ///      primary
- int addOption( const std::vector< int > & items );
+ ADS_LEVEL_TAG int addOption( const std::vector< int > & items );
 
  /// calls `visit( options )` on each solution, the indices of its options,
  /// until it returns true; the number of solutions visited
@@ -138,7 +138,7 @@ class ExactCover
  /// can be solved again.
  /// \post each solution is an exact cover (audit)
  template< class F >
- long solve( F && visit );
+ ADS_LEVEL_TAG long solve( F && visit );
 
  /// the nodes updated by the last `solve()`, Knuth's measure of the work
  /// (the nodes hidden; the scans of the active items that choose the item

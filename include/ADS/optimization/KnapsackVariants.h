@@ -129,7 +129,7 @@ namespace ADS
 /// \pre \f$ L = 0 \f$ or `price` not empty
 /// \post the pieces sum to \f$ L \f$ and their prices to the gain (audit)
 template< class T >
-std::pair< T , std::vector< std::size_t > >
+ADS_LEVEL_TAG std::pair< T , std::vector< std::size_t > >
 rodCutting( const std::vector< T > & price , std::size_t L );
 
 /// the largest profit of the objects of profits \f$ p \f$ and volumes
@@ -159,7 +159,7 @@ rodCutting( const std::vector< T > & price , std::size_t L );
 /// \pre \f$ |p| = |v| \f$, \f$ v_i > 0 \f$, \f$ C \ge 0 \f$
 /// \post the copies fit and give the profit (audit)
 template< class T , class V >
-std::pair< T , std::vector< std::size_t > >
+ADS_LEVEL_TAG std::pair< T , std::vector< std::size_t > >
 unboundedKnapsack( const std::vector< T > & p , const std::vector< V > & v ,
 		   V C );
 
@@ -184,8 +184,9 @@ unboundedKnapsack( const std::vector< T > & p , const std::vector< V > & v ,
 /// \f]
 /// \pre \f$ |w| = |v| \f$, \f$ w_i > 0 \f$, \f$ W \ge 0 \f$
 template< class T , class V >
-std::optional< T > minValueExactWeight( const std::vector< V > & w ,
-					const std::vector< T > & v , V W );
+ADS_LEVEL_TAG std::optional< T >
+minValueExactWeight( const std::vector< V > & w , const std::vector< T > & v ,
+		     V W );
 
 /// the number of multisets of the coins of sum \f$ T \f$, each coin in
 /// unlimited supply; equal values in `coins` count as distinct kinds
@@ -208,7 +209,7 @@ std::optional< T > minValueExactWeight( const std::vector< V > & w ,
 /// \f]
 /// \pre \f$ T \ge 0 \f$ and the coins positive
 template< class C = std::uint64_t , class V >
-C coinChangeWays( const std::vector< V > & coins , V T );
+ADS_LEVEL_TAG C coinChangeWays( const std::vector< V > & coins , V T );
 
 /// the number of subsets of the places of \f$ A \f$ whose items sum to
 /// \f$ k \f$
@@ -228,7 +229,7 @@ C coinChangeWays( const std::vector< V > & coins , V T );
 /// \f]
 /// \pre \f$ k \ge 0 \f$ and \f$ A \f$ not negative
 template< class C = std::uint64_t , class V >
-C subsetSumCount( const std::vector< V > & A , V k );
+ADS_LEVEL_TAG C subsetSumCount( const std::vector< V > & A , V k );
 
 /// the fewest squares of positive integers summing to \f$ n \f$
 ///
@@ -251,7 +252,7 @@ C subsetSumCount( const std::vector< V > & A , V k );
 /// \f]
 /// \pre \f$ n \ge 0 \f$
 /// \post at most 4
-inline int minimumSquares( std::int64_t n );
+ADS_LEVEL_TAG inline int minimumSquares( std::int64_t n );
 
 /*--------------------------------------------------------------------------*/
 

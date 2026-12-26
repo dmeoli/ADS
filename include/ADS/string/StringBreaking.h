@@ -134,7 +134,7 @@ stringBreakingCost( const std::vector< std::int64_t > & cuts ,
 /// \post a permutation of `cuts` of the cost of `stringBreakingCost()`
 ///       (audit)
 template< class I >
-[[nodiscard]] std::vector< I >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< I >
 stringBreakingOrder( const std::vector< I > & cuts ,
 		     std::type_identity_t< I > length );
 

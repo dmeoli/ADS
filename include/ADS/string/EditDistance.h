@@ -222,8 +222,8 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \post `editDistance( a , b )` (an audit)
-[[nodiscard]] inline std::size_t levenshtein( std::string_view a ,
-					      std::string_view b );
+ADS_LEVEL_TAG [[nodiscard]] inline std::size_t
+levenshtein( std::string_view a , std::string_view b );
 
 /// the edit distance of \f$ a \f$ and \f$ b \f$ if at most \f$ k \f$,
 /// \f$ k + 1 \f$ otherwise
@@ -250,7 +250,7 @@ namespace ADS
 /// as `SIZE_MAX` \f$ - 64 \f$, so that \f$ k + 1 \f$ does not wrap.
 /// \post \f$ \min\{ \mathrm{editDistance}( a , b ) , k + 1 \} \f$ (an
 ///       audit)
-[[nodiscard]] inline std::size_t
+ADS_LEVEL_TAG [[nodiscard]] inline std::size_t
 levenshtein( std::string_view a , std::string_view b , std::size_t k );
 
 /// the length of a longest common subsequence of \f$ a \f$ and \f$ b \f$
@@ -272,8 +272,8 @@ levenshtein( std::string_view a , std::string_view b , std::size_t k );
 /// \end{array}}
 /// \f]
 /// \post the length of `lcs( a , b )` (an audit)
-[[nodiscard]] inline std::size_t lcsLength( std::string_view a ,
-					    std::string_view b );
+ADS_LEVEL_TAG [[nodiscard]] inline std::size_t lcsLength( std::string_view a ,
+							  std::string_view b );
 
 /// the ends \f$ j \f$, from 1 to \f$ n \f$, of the substrings of \f$ T \f$
 /// at edit distance at most \f$ k \f$ from \f$ P \f$, in increasing order,
@@ -307,6 +307,7 @@ levenshtein( std::string_view a , std::string_view b , std::size_t k );
 /// as in `levenshtein()`.
 /// \post the \f$ j \f$ with
 ///       \f$ \mathrm{matchingTable}( P , T )[ m ][ j ] \le k \f$ (an audit)
+ADS_LEVEL_TAG
 [[nodiscard]] inline std::vector< std::pair< std::size_t , std::size_t > >
 approximateMatches( std::string_view T , std::string_view P , std::size_t k );
 

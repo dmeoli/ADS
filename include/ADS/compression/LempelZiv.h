@@ -188,7 +188,7 @@ struct LZ78Phrase
 /// \f]
 /// \pre \f$ w > 0 \f$
 /// \post `lz77Decode( result ) == s` (an audit)
-[[nodiscard]] inline std::vector< LZ77Phrase >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< LZ77Phrase >
 lz77Parse( std::string_view s ,
 	   std::size_t w = std::numeric_limits< std::size_t >::max() );
 
@@ -237,7 +237,7 @@ lz77Decode( const std::vector< LZ77Phrase > & P );
 /// \f]
 /// \pre \f$ w > 0 \f$, `minLength > 0`
 /// \post `lzssDecode( result ) == s` (an audit)
-[[nodiscard]] inline std::vector< LZSSPhrase >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< LZSSPhrase >
 lzssParse( std::string_view s ,
 	   std::size_t w = std::numeric_limits< std::size_t >::max() ,
 	   std::size_t minLength = 1 );
@@ -282,7 +282,7 @@ lzssParse( std::string_view s ,
 /// \pre \f$ w > 0 \f$, `minLength >= 3`, `maxChain > 0`
 /// \post `lzssDecode( result ) == s` (an audit); with no bound on
 ///       `maxChain`, the result of `lzssParse( s , w , minLength )`
-[[nodiscard]] inline std::vector< LZSSPhrase > lzssParseHashed(
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< LZSSPhrase > lzssParseHashed(
   std::string_view s , std::size_t w , std::size_t minLength = 3 ,
   std::size_t maxChain = std::numeric_limits< std::size_t >::max() );
 
@@ -334,7 +334,7 @@ lzssDecode( const std::vector< LZSSPhrase > & P );
 /// \f]
 /// \pre `maxPhrases > 0`
 /// \post `lz78Decode( result , maxPhrases ) == s` (an audit)
-[[nodiscard]] inline std::vector< LZ78Phrase > lz78Parse(
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< LZ78Phrase > lz78Parse(
   std::string_view s ,
   std::size_t maxPhrases = std::numeric_limits< std::size_t >::max() );
 
@@ -357,7 +357,7 @@ lzssDecode( const std::vector< LZSSPhrase > & P );
 /// \f]
 /// \pre `maxPhrases > 0`
 /// \throws malformed_input if an identifier refers to no phrase (since 0.2.0)
-[[nodiscard]] inline std::string lz78Decode(
+ADS_LEVEL_TAG [[nodiscard]] inline std::string lz78Decode(
   const std::vector< LZ78Phrase > & P ,
   std::size_t maxPhrases = std::numeric_limits< std::size_t >::max() );
 
@@ -382,7 +382,7 @@ lzssDecode( const std::vector< LZSSPhrase > & P );
 /// \end{array}}
 /// \f]
 /// \post `lzwDecode( result ) == s` (an audit)
-[[nodiscard]] inline std::vector< std::uint32_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint32_t >
 lzwEncode( std::string_view s );
 
 /// the text of the code \f$ I \f$ of LZW

@@ -1173,7 +1173,8 @@ namespace detail
 /// the costs of the \f$ k \f$ rows of \f$ g \f$ by rows, `infinity()` where
 /// there is no edge
 template< class G >
-std::vector< typename G::Weight > assignmentCosts( const G & g , int k )
+ADS_LEVEL_TAG std::vector< typename G::Weight > assignmentCosts( const G & g ,
+								 int k )
 {
  using W = typename G::Weight;
  ADS_PRE( ( k >= 0 ) && ( g.bound() == 2 * k ) );

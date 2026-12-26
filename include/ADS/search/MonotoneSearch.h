@@ -106,7 +106,7 @@ namespace ADS
 /// \pre \f$ p( i ) \f$ for some \f$ i \ge \mathit{lo} \f$ of the type `I`
 /// \post \f$ p( r ) \f$, and \f$ r = \mathit{lo} \f$ or not \f$ p( r - 1 ) \f$
 template< std::integral I , class P >
-I exponentialSearch( P && p , I lo = I( 0 ) );
+ADS_LEVEL_TAG I exponentialSearch( P && p , I lo = I( 0 ) );
 
 /// the first place \f$ i \f$ where `get( i )`, which gives an optional item,
 /// empty past the end of the sequence, gives no item or an item \f$ x \f$
@@ -149,7 +149,7 @@ std::size_t unboundedSearch( G && get , P && pred );
 /// \f]
 /// \post \f$ r^2 \le n < ( r + 1 )^2 \f$
 template< std::unsigned_integral U >
-U integerSqrt( U n );
+ADS_LEVEL_TAG U integerSqrt( U n );
 
 /// true if \f$ n = k^2 \f$ for an integer \f$ k \f$, i.e., if the square of
 /// `integerSqrt( n )` is \f$ n \f$

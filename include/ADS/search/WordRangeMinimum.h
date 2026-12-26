@@ -176,14 +176,15 @@ class WordRangeMinimum
  /// \f]
  /// \pre \f$ i \le j < n \f$
  /// \post a leftmost minimum of \f$ A[ i .. j ] \f$ (audit)
- [[nodiscard]] std::size_t query( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t query( std::size_t i ,
+						std::size_t j ) const;
 
  /// the number \f$ n \f$ of the items
  [[nodiscard]] std::size_t size( void ) const { return( f_A.size() ); }
 
  /// the item of place \f$ i \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

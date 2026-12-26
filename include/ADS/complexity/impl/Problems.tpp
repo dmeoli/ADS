@@ -910,8 +910,8 @@ namespace detail
 /// the reduction of PARTITION to SUBSET SUM: the places of a half of A of
 /// sum s / 2, s the sum of A, by subsetSum( A , s / 2 ), none if s is odd
 template< class S >
-inline std::optional< Nodes > partitionBy( const std::vector< long > & A ,
-					   S && subsetSum )
+ADS_LEVEL_TAG inline std::optional< Nodes >
+partitionBy( const std::vector< long > & A , S && subsetSum )
 {
  ADS_PRE( nonnegative( A ) );
  const auto result = [ & ]( void ) -> std::optional< Nodes > {

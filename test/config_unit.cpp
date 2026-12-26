@@ -10,7 +10,8 @@
  * `FlatHashTable< int , int >` of either unit when it is the same class,
  * give the hashes of `FastHash` of an integer and of a long string, write a
  * `BitVector` by `store()` and read one by `restoreMapped()`, and tell the
- * names of the types of the unit, as the compiler gives them.
+ * names of the types of the unit and the sizes of its observed table, of
+ * its subject and of the engine of its runs, as the compiler gives them.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -28,11 +29,14 @@
 #include "ADS/external/Persistence.h"
 #include "ADS/numeric/RandomGenerators.h"
 #include "ADS/parallel/ThreadPool.h"
+#include "ADS/sequence/SmallVector.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <typeinfo>
@@ -46,6 +50,14 @@
 #define ADS_CONFIG_FN( f ) ADS_CONFIG_CAT( f, ADS_CONFIG_UNIT )
 
 using Table = ADS::FlatHashTable< int , int >;
+
+/// a table whose changes go to observers attached at run time, whose
+/// subject holds the engine of the runs, a Pending
+using Observed =
+  ADS::FlatHashTable< int , int , ADS::DefaultHash< int > ,
+		      std::equal_to< int > ,
+		      std::allocator< std::pair< const int , int > > ,
+		      ADS::Dynamic<> >;
 
 /// the sum of \f$ 0 , \ldots , n - 1 \f$ by a parallelFor() on `pool`
 std::uint64_t ADS_CONFIG_FN( configPool )( ADS::ThreadPool & pool ,
@@ -123,24 +135,54 @@ bool ADS_CONFIG_FN( configRead )( const std::string & p )
  return( ok );
  }
 
-/// the names of the types of the unit: its table, its PointerTable and its
-/// Xoshiro256, with the macros that choose the code of the last two, and
-/// whether the unit has Highway
-std::string ADS_CONFIG_FN( configTypes )( std::string & pointer ,
-					  std::string & random ,
-					  int & pointerBoost ,
-					  int & randomBoost , int & highway )
+/// the sum of \f$ 0 , \ldots , n - 1 \f$ through a SmallVector< int , 8 >
+/// and a detail::InlineVector< int , 8 >, by the code of the unit
+long ADS_CONFIG_FN( configVector )( int n )
 {
-#ifdef ADS_WITH_HIGHWAY
- highway = 1;
-#else
- highway = 0;
-#endif
- pointer = typeid( ADS::PointerTable< int > ).name();
- random = typeid( ADS::Xoshiro256 ).name();
- pointerBoost = ADS_POINTERTABLE_BOOST;
- randomBoost = ADS_RANDOM_BOOST;
- return( typeid( Table ).name() );
+ ADS::SmallVector< int , 8 > v;
+ ADS::detail::InlineVector< int , 8 > w;
+ for( int i = 0 ; i < n ; ++i ) {
+  v.push_back( i );
+  w.push_back( i );
+  }
+ long s = 0;
+ for( std::size_t i = 0 ; i < v.size() ; ++i )
+  s += v[ i ] + w[ i ];
+ return( s / 2 );
+ }
+
+/// the names of the types of the unit and the macros that choose their
+/// code: what configTypes() gives
+struct ConfigTypes
+{
+ std::string table , pointer , random , vector , inner , pool;
+ int pointerBoost , randomBoost , vectorBoost , flatBoost , highway ,
+   contracts;
+ std::size_t observed , subject , engine;
+ };
+
+/// the names of the types of the unit: its table, its PointerTable, its
+/// Xoshiro256, its SmallVector< int , 8 >, its detail::InlineVector and its
+/// ThreadPool, with the macros that choose their code, whether the unit has
+/// the vectors of Highway, its level of the contracts, and the sizes of an
+/// observed table, of its subject and of the engine of its runs
+void ADS_CONFIG_FN( configTypes )( ConfigTypes & t )
+{
+ t.highway = ADS_SIMD;
+ t.contracts = ADS_CONTRACTS;
+ t.table = typeid( Table ).name();
+ t.pointer = typeid( ADS::PointerTable< int > ).name();
+ t.random = typeid( ADS::Xoshiro256 ).name();
+ t.vector = typeid( ADS::SmallVector< int , 8 > ).name();
+ t.inner = typeid( ADS::detail::InlineVector< int , 8 > ).name();
+ t.pool = typeid( ADS::ThreadPool ).name();
+ t.pointerBoost = ADS_POINTERTABLE_BOOST;
+ t.randomBoost = ADS_RANDOM_BOOST;
+ t.vectorBoost = ADS_SMALLVECTOR_BOOST;
+ t.flatBoost = ADS_FLATHASH_BOOST;
+ t.observed = sizeof( Observed );
+ t.subject = sizeof( Observed::Subject );
+ t.engine = sizeof( ADS::mod::detail::RunEngine< Observed::modifications > );
  }
 
 /// whether \f$ t \f$ is null: a function of a PointerTable of the unit,

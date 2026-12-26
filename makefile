@@ -209,24 +209,33 @@ test-abi: | $(BUILD)
 	 -DADS_FLAT_CAS16=0 -c -o $(BUILD)/abi_unit_a.o test/abi_unit.cpp
 	$(CXX) $(CXXFLAGS) $(INC) -DADS_ABI_UNIT=B $(ABIMCX16) \
 	 -c -o $(BUILD)/abi_unit_b.o test/abi_unit.cpp
-	$(CXX) $(CXXFLAGS) -o $(BUILD)/abi_units$(ADSEXE) test/abi_units.cpp \
+	$(CXX) $(CXXFLAGS) $(INC) -o $(BUILD)/abi_units$(ADSEXE) test/abi_units.cpp \
 	 $(BUILD)/abi_unit_a.o $(BUILD)/abi_unit_b.o $(LIBS)
 	$(BUILD)/abi_units$(ADSEXE)
 
 # the units of one program on ADS::core and on ADS::ADS, not in tests.txt
 # [see ADS/Namespace.h and test/config_units.cpp]: test/config_unit.cpp
-# compiled with the headers alone and with the backends found, the classes
-# shared, those of a backend distinct, the same hashes and the same files
+# compiled with the headers alone at the level 0 of the contracts and with
+# the backends found at the level 3 (with Boost, also the SmallVector and
+# the FlatHashTable of Boost), out of line, the classes shared, those of a
+# backend distinct, the same hashes and the same files, and no weak symbol
+# of a class of a backend outside its namespace [see
+# test/config_symbols.py]
+CONFIGBOOST = $(if $(filter 1,$(ADSBOOSTON)),-DADS_SMALLVECTOR_BOOST=1 \
+              -DADS_FLATHASH_BOOST=1)
 test-config: | $(BUILD)
-	$(CXX) $(CXXFLAGS) -I$(ADSSDR)/include -DADS_CORE_ONLY \
-	 -DADS_CONFIG_UNIT=Core -c -o $(BUILD)/config_unit_core.o \
+	$(CXX) $(CXXFLAGS) -O0 -I$(ADSSDR)/include -DADS_CORE_ONLY \
+	 -DADS_CONTRACTS=0 -DADS_CONFIG_UNIT=Core \
+	 -c -o $(BUILD)/config_unit_core.o test/config_unit.cpp
+	$(CXX) $(CXXFLAGS) -O0 $(INC) -DADS_CONTRACTS=3 $(CONFIGBOOST) \
+	 -DADS_CONFIG_UNIT=Full -c -o $(BUILD)/config_unit_full.o \
 	 test/config_unit.cpp
-	$(CXX) $(CXXFLAGS) $(INC) -DADS_CONFIG_UNIT=Full \
-	 -c -o $(BUILD)/config_unit_full.o test/config_unit.cpp
 	$(CXX) $(CXXFLAGS) $(INC) -o $(BUILD)/config_units$(ADSEXE) \
 	 test/config_units.cpp $(BUILD)/config_unit_core.o \
 	 $(BUILD)/config_unit_full.o $(LIBS)
 	$(BUILD)/config_units$(ADSEXE)
+	python3 test/config_symbols.py nm $(BUILD)/config_unit_core.o \
+	 $(BUILD)/config_unit_full.o
 
 # the exhaustive tests, not in tests.txt [see test/exhaustive.cpp]: minutes
 # on a runner, so not in make test
@@ -236,6 +245,24 @@ test-exhaustive: | $(BUILD)
 	for t in miller-rabin-32 miller-rabin-64; do \
 	  $(BUILD)/exhaustive$(ADSEXE) $$t || exit 1; \
 	done
+
+# the dispatch of the vector kernels mixed in a program, not in tests.txt
+# [see ADS/Simd.h and test/dispatch_units.cpp]: one program from two units
+# of test/dispatch_unit.cpp, A with the kernels chosen when the program runs
+# and B with those of the flags of the compiler, with Highway alone
+test-dispatch: | $(BUILD)
+ifeq ($(ADSHWYON),1)
+	$(CXX) $(CXXFLAGS) $(INC) -DADS_DISPATCH_UNIT=A -DADS_DISPATCH_VALUE=1 \
+	 -c -o $(BUILD)/dispatch_unit_a.o test/dispatch_unit.cpp
+	$(CXX) $(CXXFLAGS) $(INC) -DADS_DISPATCH_UNIT=B -DADS_DISPATCH_VALUE=0 \
+	 -c -o $(BUILD)/dispatch_unit_b.o test/dispatch_unit.cpp
+	$(CXX) $(CXXFLAGS) $(INC) -o $(BUILD)/dispatch_units$(ADSEXE) \
+	 test/dispatch_units.cpp $(BUILD)/dispatch_unit_a.o \
+	 $(BUILD)/dispatch_unit_b.o $(LIBS)
+	$(BUILD)/dispatch_units$(ADSEXE)
+else
+	@echo "test-dispatch: skipped, no Highway"
+endif
 
 # the levels of the contracts mixed in a program, not in tests.txt [see
 # test/contract_units.cpp]: one program from two units of
@@ -350,7 +377,8 @@ test-modification-attach: | $(BUILD)
 	@echo "PASSED modification-attach"
 
 test: $(addprefix test-,$(PROGRAMS)) $(MODBIN) test-fastflow-order \
-      test-modification-attach test-abi test-config test-contracts \
+      test-modification-attach test-abi test-config test-dispatch \
+      test-contracts \
       $(if $(HASPY),test-sets)
 	@failed=$$(cat $(addprefix $(BUILD)/,$(addsuffix .failed,$(PROGRAMS))) \
 	| awk '{s += $$1} END {print s + 0}'); \
@@ -943,7 +971,7 @@ install:
 clean::
 	rm -rf $(BUILD)
 
-.PHONY: all test test-mpi test-boost-mpi test-abi test-config \
+.PHONY: all test test-mpi test-boost-mpi test-abi test-config test-dispatch \
         test-contracts bench install clean backends sets test-sets \
         test-exhaustive
 

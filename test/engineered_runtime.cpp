@@ -707,7 +707,7 @@ struct TwoThreads
 {
  template< class F >
  void run( std::size_t p , F && f ) {
-  detail::RunWitness witness( p );
+  detail::RunWitness< ADS_CONTRACTS > witness( p );
   std::atomic< std::size_t > next{ 0 };
   auto loop = [ & ] {
    for( std::size_t i ; ( i = next.fetch_add( 1 ) ) < p ; )
@@ -732,7 +732,7 @@ ADS_TEST( "run-witness" )
 {
  if constexpr( test::kAllContracts ) {
   within( 60 , [] {
-   detail::RunWitness w( 3 );
+   detail::RunWitness< ADS_CONTRACTS > w( 3 );
    std::atomic< int > ran{ 0 };
    std::thread t( [ & ] {
     if( w.arrive() )
@@ -744,7 +744,7 @@ ADS_TEST( "run-witness" )
    CHECK( ( ran.load() == 0 ) && w.failed() );
    CHECK( ! w.arrive() );
    CHECK_THROWS( w.check() , contract_violation );
-   detail::RunWitness all( 3 );
+   detail::RunWitness< ADS_CONTRACTS > all( 3 );
    std::vector< std::thread > three;
    for( int k = 0 ; k < 3 ; ++k )
     three.emplace_back( [ & ] {

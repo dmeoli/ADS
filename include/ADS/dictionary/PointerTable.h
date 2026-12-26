@@ -367,8 +367,8 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  /// the same on the store of `places`, with `IndexPlaces`
  template< class... O >
   requires( kIndex )
- PointerTable( std::size_t capacity , Eq eq , const A & alloc , L places ,
-	       O &... o )
+ ADS_LEVEL_TAG PointerTable( std::size_t capacity , Eq eq , const A & alloc ,
+			     L places , O &... o )
      : f_S( sized( capacity ) , SA( alloc ) ) , f_eq( std::move( eq ) ) ,
        f_L( places ) , f_sub( o... ) {
   ADS_PRE( f_L.store != nullptr );
@@ -401,11 +401,11 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  /// of its hash, in the time of their inspections instead of that of all
  /// the places; if they are not as many as the objects, or one of them is
  /// held by no place, it is `clear()`
- void clear( std::span< const std::uint64_t > hashes );
+ ADS_LEVEL_TAG void clear( std::span< const std::uint64_t > hashes );
 
  /// room for \f$ n \f$ objects with no growth, i.e., at least
  /// `slotsFor( n )` places
- void reserve( std::size_t n );
+ ADS_LEVEL_TAG void reserve( std::size_t n );
 
  /// the places that \f$ n \f$ objects need with no growth: the least
  /// power of 2, at least 16, above \f$ 10 n / 7 \f$, or with `ExactSize`
@@ -446,8 +446,8 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  /// \f]
  /// \post the result is not nil
  template< class K , class Make >
- std::pair< T * , bool > find_or_insert( const K & key , std::uint64_t hash ,
-					Make && make );
+ ADS_LEVEL_TAG std::pair< T * , bool >
+ find_or_insert( const K & key , std::uint64_t hash , Make && make );
 
  /// the object of the key, nil if there is none: the inspection of
  /// `find_or_insert()` up to the first empty place
@@ -523,9 +523,8 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  private:
  /// `find_or_insert()` when nobody listens, by the places in use
  template< class K , class Make >
- std::pair< T * , bool > findOrInsertPlain( const K & key ,
-					    std::uint64_t hash ,
-					   Make && make );
+ ADS_LEVEL_TAG std::pair< T * , bool >
+ findOrInsertPlain( const K & key , std::uint64_t hash , Make && make );
 
  /// `find_or_insert()` when someone listens
  template< class K , class Make >
@@ -706,7 +705,7 @@ class PointerTable< T , Eq , A , Policy >
  void clear( std::span< const std::uint64_t > hashes );
 
  /// room for \f$ n \f$ objects with no growth, as Boost computes it
- void reserve( std::size_t n );
+ ADS_LEVEL_TAG void reserve( std::size_t n );
 
  /// the places that \f$ n \f$ objects need with no growth on the places
  /// of ADS, which those of Boost take too [see the file]
@@ -721,8 +720,8 @@ class PointerTable< T , Eq , A , Policy >
  /// none, the object that `make()` returns, now in the table, and true
  /// \post the result is not nil
  template< class K , class Make >
- std::pair< T * , bool > find_or_insert( const K & key , std::uint64_t hash ,
-					Make && make );
+ ADS_LEVEL_TAG std::pair< T * , bool >
+ find_or_insert( const K & key , std::uint64_t hash , Make && make );
 
  /// the object of the key, nil if there is none
  template< class K >
@@ -778,9 +777,8 @@ class PointerTable< T , Eq , A , Policy >
  private:
  /// `find_or_insert()` when nobody listens, by the places in use
  template< class K , class Make >
- std::pair< T * , bool > findOrInsertPlain( const K & key ,
-					    std::uint64_t hash ,
-					   Make && make );
+ ADS_LEVEL_TAG std::pair< T * , bool >
+ findOrInsertPlain( const K & key , std::uint64_t hash , Make && make );
 
  /// `find_or_insert()` when someone listens
  template< class K , class Make >
@@ -824,7 +822,7 @@ class PointerTable< T , Eq , A , Policy >
  {
   /// the place of the hash and of the object that `make()` returns
   template< class K , class Make >
-  explicit Entry( const Probe< K , Make > & q );
+  ADS_LEVEL_TAG explicit Entry( const Probe< K , Make > & q );
   };
 
  /// the hash of a place or of a probe: the one given, which Boost mixes

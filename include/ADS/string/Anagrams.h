@@ -84,7 +84,7 @@ namespace ADS
 /// \f]
 /// \post the groups partition the words, each one of anagrams (audit)
 template< class S , class Hash = std::hash< S > >
-[[nodiscard]] std::vector< std::vector< S > >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< std::vector< S > >
 anagramGroups( const std::vector< S > & words );
 
 /// the classes of `anagramGroups()` above, on `std::string` (or a list of

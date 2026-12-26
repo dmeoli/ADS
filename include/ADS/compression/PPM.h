@@ -128,7 +128,7 @@ class PPMModel
  /// the model of order \f$ K \f$ = `order` on \f$ \sigma \f$ = `sigma`
  /// symbols, with no symbol seen
  /// \pre \f$ K \ge 0 \f$, \f$ 1 \le \sigma \le 2^{16} \f$
- PPMModel( int order , std::uint32_t sigma = 256 );
+ ADS_LEVEL_TAG PPMModel( int order , std::uint32_t sigma = 256 );
 
  /// the order \f$ K \f$
  [[nodiscard]] int order( void ) const { return( f_order ); }
@@ -167,7 +167,8 @@ class PPMModel
  /// \end{array}}
  /// \f]
  /// \pre \f$ c < \f$ `sigma()`
- [[nodiscard]] std::vector< Step > steps( std::uint32_t c ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< Step >
+ steps( std::uint32_t c ) const;
 
  /// codes \f$ c \f$ after the symbols seen, by the steps of `steps()`
  /// \pre \f$ c < \f$ `sigma()`
@@ -196,7 +197,7 @@ class PPMModel
  /// \end{array}}
  /// \f]
  /// \pre \f$ c < \f$ `sigma()`
- void update( std::uint32_t c );
+ ADS_LEVEL_TAG void update( std::uint32_t c );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -207,7 +208,7 @@ class PPMModel
  /// item) and total the total with the escape, choose( sym , cum , total )
  /// gives the index of the symbol, sym.size() for the escape; the symbol
  template< class Choose >
- std::uint32_t walk( Choose choose ) const;
+ ADS_LEVEL_TAG std::uint32_t walk( Choose choose ) const;
 
  static constexpr std::uint64_t kLimit = std::uint64_t( 1 ) << 16;
 
@@ -235,8 +236,8 @@ class PPMModel
 /// \f]
 /// \pre \f$ K \ge 0 \f$
 /// \post `ppmDecode( result , s.size() , K )` is \f$ s \f$ (audit)
-[[nodiscard]] inline std::vector< std::uint8_t > ppmEncode( std::string_view s ,
-							    int K );
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
+ppmEncode( std::string_view s , int K );
 
 /// the \f$ n \f$ bytes of the code by PPM of order \f$ K \f$
 ///

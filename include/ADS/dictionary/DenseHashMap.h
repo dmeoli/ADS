@@ -159,8 +159,6 @@
 namespace ADS
 {
 
-ADS_ABI_BEGIN
-
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS DenseHashMap ---------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -328,7 +326,7 @@ class DenseHashMap
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is not in the map
- bool remove( const K & k );
+ ADS_LEVEL_TAG bool remove( const K & k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;
@@ -479,7 +477,7 @@ class DenseHashMap
 
  /// the place of the position \f$ p \f$, whose key has the mixed hash
  /// \f$ x \f$
- std::uint32_t & holder( std::uint64_t x , std::size_t p );
+ ADS_LEVEL_TAG std::uint32_t & holder( std::uint64_t x , std::size_t p );
 
  /// the insertion of a pair, the key and the value forwarded
  template< class KK , class VV >
@@ -490,10 +488,10 @@ class DenseHashMap
  /// its value assigned from `a` (a single value) when `Assign`; the value
  /// and true if \f$ k \f$ was not there
  template< bool Assign , class KK , class... Args >
- std::pair< V * , bool > place( KK && k , Args &&... a );
+ ADS_LEVEL_TAG std::pair< V * , bool > place( KK && k , Args &&... a );
 
  /// `remove()` when nobody listens
- bool removePlain( const K & k );
+ ADS_LEVEL_TAG bool removePlain( const K & k );
 
  /// the changes of `insert()`, `try_emplace()` and `remove()` when
  /// someone listens
@@ -611,8 +609,6 @@ class DenseHashMap
  };  // end( class DenseHashMap )
 
 /*--------------------------------------------------------------------------*/
-
-ADS_ABI_END
 
 }  // end( namespace ADS )
 

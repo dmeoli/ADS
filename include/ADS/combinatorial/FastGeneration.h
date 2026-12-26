@@ -185,7 +185,7 @@ long forEachPermutationLex( std::vector< T > & a , F && visit );
 /// \f]
 /// \pre \f$ 0 \le t \le n \f$
 template< class F >
-long forEachCombination( int n , int t , F && visit );
+ADS_LEVEL_TAG long forEachCombination( int n , int t , F && visit );
 
 /// the next larger word with as many 1 bits as \f$ x \f$
 ///
@@ -201,7 +201,7 @@ long forEachCombination( int n , int t , F && visit );
 /// \end{array}}
 /// \f]
 /// \pre \f$ x \ne 0 \f$ and the result fits in 64 bits
-[[nodiscard]] constexpr Word nextCombination( Word x );
+ADS_LEVEL_TAG [[nodiscard]] constexpr Word nextCombination( Word x );
 
 /// the words of \f$ t \f$ 1 bits below \f$ 2^n \f$ in increasing order,
 /// `visit( x )` on each
@@ -226,7 +226,7 @@ long forEachCombination( int n , int t , F && visit );
 /// \f]
 /// \pre \f$ 0 \le t \le n \le 64 \f$
 template< class F >
-long forEachCombinationMask( int n , int t , F && visit );
+ADS_LEVEL_TAG long forEachCombinationMask( int n , int t , F && visit );
 
 /*--------------------------------------------------------------------------*/
 

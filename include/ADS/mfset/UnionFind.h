@@ -175,7 +175,7 @@ class DisjointSets : public mod::Observed< DisjointSets< L , C , Policy > >
  /// \throw std::length_error if \f$ n + k > 2^{31} - 1 \f$, the structure
  /// left as it was
  template< std::integral I >
- int grow( I k );
+ ADS_LEVEL_TAG int grow( I k );
 
  /// appends the component \f$ \{ n \} \f$ and returns \f$ n \f$, in
  /// \f$ O( 1 ) \f$ amortized time (since 0.2.0)
@@ -205,7 +205,7 @@ class DisjointSets : public mod::Observed< DisjointSets< L , C , Policy > >
  /// \f]
  /// and with `FULL` the two passes of `MFSet::find()`.
  /// \pre \f$ x \in [ 0 , n ) \f$
- int find( int x );
+ ADS_LEVEL_TAG int find( int x );
 
  /// joins the components of \f$ x \f$ and \f$ y \f$, the smaller (of lower
  /// rank) under the larger, under the root of \f$ y \f$ if they tie; true if
@@ -230,7 +230,7 @@ class DisjointSets : public mod::Observed< DisjointSets< L , C , Policy > >
  /// larger parent, as in `RemUnionFind::merge()`, until the two parents
  /// meet or a root is hung.
  /// \pre \f$ x , y \in [ 0 , n ) \f$
- bool merge( int x , int y );
+ ADS_LEVEL_TAG bool merge( int x , int y );
 
  /// whether \f$ x \f$ and \f$ y \f$ are in the same component
  /// \pre \f$ x , y \in [ 0 , n ) \f$
@@ -252,7 +252,7 @@ class DisjointSets : public mod::Observed< DisjointSets< L , C , Policy > >
  void link( int x , int y );
 
  /// the link of \f$ x \f$ under \f$ y \f$ when someone listens
- void linkTold( int x , int y );
+ ADS_LEVEL_TAG void linkTold( int x , int y );
 
  /// the link when someone listens, out of the hot code
  ADS_COLD_PATH void linkCold( int x , int y ) { linkTold( x , y ); }
@@ -274,7 +274,7 @@ class DisjointSets : public mod::Observed< DisjointSets< L , C , Policy > >
  /// \pre \f$ n \ge 0 \f$
  /// \throw std::length_error if \f$ n > 2^{31} - 1 \f$
  template< std::integral I >
- [[nodiscard]] static int checked( I n , const char * where );
+ ADS_LEVEL_TAG [[nodiscard]] static int checked( I n , const char * where );
 
  /// the \f$ n \f$ singletons in place of the forest
  void fill( int n );

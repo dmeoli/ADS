@@ -135,7 +135,7 @@ class ObservableArray : public mod::Observed< ObservableArray< T , Policy > >
 
  /// the value of the index \f$ i \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const {
   ADS_PRE( i < f_a.size() );
   return( f_a[ i ] );
   }
@@ -171,7 +171,7 @@ class ObservableArray : public mod::Observed< ObservableArray< T , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < n \f$
- void set( std::size_t i , const T & v ) {
+ ADS_LEVEL_TAG void set( std::size_t i , const T & v ) {
   ADS_PRE( i < f_a.size() );
   if constexpr( Subject::template listened< Assigned > )
    if( f_sub.template live< Assigned >() ) [[unlikely]] {
@@ -187,7 +187,7 @@ class ObservableArray : public mod::Observed< ObservableArray< T , Policy > >
  /// the value of the index \f$ i \f$ raised by \f$ d \f$ (`+=`), and
  /// `Assigned`
  /// \pre \f$ i < n \f$
- void add( std::size_t i , const T & d ) {
+ ADS_LEVEL_TAG void add( std::size_t i , const T & d ) {
   ADS_PRE( i < f_a.size() );
   if constexpr( Subject::template listened< Assigned > )
    if( f_sub.template live< Assigned >() ) [[unlikely]] {
@@ -215,7 +215,7 @@ class ObservableArray : public mod::Observed< ObservableArray< T , Policy > >
 
  /// the last value removed, and `Erased` after
  /// \pre the array is not empty
- void pop_back( void ) {
+ ADS_LEVEL_TAG void pop_back( void ) {
   ADS_PRE( ! f_a.empty() );
   if constexpr( Subject::template listened< Erased > )
    if( f_sub.template live< Erased >() ) [[unlikely]] {
@@ -232,7 +232,7 @@ class ObservableArray : public mod::Observed< ObservableArray< T , Policy > >
  /// back in their order, and `BulkErased` of \f$ I \f$ after the removal,
  /// in \f$ O( n - \min I ) \f$ time
  /// \pre \f$ I \f$ is strictly increasing, its indices below \f$ n \f$
- void erase_bulk( std::span< const std::size_t > I );
+ ADS_LEVEL_TAG void erase_bulk( std::span< const std::size_t > I );
 
  /// all the values removed, and `Cleared`
  void clear( void );
@@ -248,13 +248,13 @@ class ObservableArray : public mod::Observed< ObservableArray< T , Policy > >
  void apply( const Assigned & e ) { set( e.h , e.to ); }
  /// the insertion of \f$ e \f$
  /// \pre \f$ e \f$ is at the index \f$ n \f$
- void apply( const Inserted & e ) {
+ ADS_LEVEL_TAG void apply( const Inserted & e ) {
   ADS_PRE( e.h == f_a.size() );
   push_back( e.value );
   }
  /// the erasure of \f$ e \f$
  /// \pre \f$ e \f$ is at the index \f$ n - 1 \f$
- void apply( const Erased & e ) {
+ ADS_LEVEL_TAG void apply( const Erased & e ) {
   ADS_PRE( e.h + 1 == f_a.size() );
   pop_back();
   }

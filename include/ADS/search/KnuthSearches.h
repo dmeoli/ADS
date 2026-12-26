@@ -97,8 +97,8 @@ namespace ADS
 /// \pre \f$ A \f$ is sorted (audit)
 /// \post the result is -1 if and only if \f$ v \f$ is not in \f$ A \f$
 template< class T >
-long fibonacciSearch( const std::vector< T > & A , const T & v ,
-		      long * cmp = nullptr );
+ADS_LEVEL_TAG long fibonacciSearch( const std::vector< T > & A , const T & v ,
+				    long * cmp = nullptr );
 
 /// the uniform binary search of \f$ v \f$ in the sorted \f$ A \f$: its place,
 /// or -1; the probes (three-way comparisons) go to `*cmp`, if given
@@ -126,8 +126,8 @@ long fibonacciSearch( const std::vector< T > & A , const T & v ,
 /// \pre \f$ A \f$ is sorted (audit)
 /// \post the result is -1 if and only if \f$ v \f$ is not in \f$ A \f$
 template< class T >
-long uniformBinarySearch( const std::vector< T > & A , const T & v ,
-			  long * cmp = nullptr );
+ADS_LEVEL_TAG long uniformBinarySearch( const std::vector< T > & A ,
+					const T & v , long * cmp = nullptr );
 
 /*--------------------------------------------------------------------------*/
 

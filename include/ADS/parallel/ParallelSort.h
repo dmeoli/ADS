@@ -260,7 +260,7 @@ inline constexpr std::size_t kParallelSortThreads = 3;
 template< Executor E , SortStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void sort( E & ex , Store && A , C less = C() );
+ADS_LEVEL_TAG void sort( E & ex , Store && A , C less = C() );
 
 /// `sort()` above on a vector
 template< Executor E , class T , class C = std::less<> >
@@ -287,7 +287,7 @@ void sort( E & ex , std::vector< T > & A , C less = C() );
 template< Executor E , SortStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void stableSort( E & ex , Store && A , C less = C() );
+ADS_LEVEL_TAG void stableSort( E & ex , Store && A , C less = C() );
 
 /// `stableSort()` above on a vector
 template< Executor E , class T , class C = std::less<> >
@@ -315,7 +315,7 @@ void stableSort( E & ex , std::vector< T > & A , C less = C() );
 template<
   Executor E , SortStore Store ,
   VectorKey T = std::ranges::range_value_t< std::remove_cvref_t< Store > > >
-void learnedSort( E & ex , Store && A );
+ADS_LEVEL_TAG void learnedSort( E & ex , Store && A );
 
 /// `learnedSort()` above on a vector
 template< Executor E , VectorKey T >
@@ -338,7 +338,7 @@ void learnedSort( E & ex , std::vector< T > & A );
 template<
   Executor E , SortStore Store ,
   VectorKey T = std::ranges::range_value_t< std::remove_cvref_t< Store > > >
-void learnedStableSort( E & ex , Store && A );
+ADS_LEVEL_TAG void learnedStableSort( E & ex , Store && A );
 
 /// `learnedStableSort()` above on a vector
 template< Executor E , VectorKey T >

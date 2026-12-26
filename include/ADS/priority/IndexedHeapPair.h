@@ -161,7 +161,7 @@ class IndexedHeapPair
  /// \end{array}}
  /// \f]
  /// \pre \f$ \mathit{id} \in [ 0 , n ) \f$, not in the queue
- void push( int id , const K & k , const Bd & b );
+ ADS_LEVEL_TAG void push( int id , const K & k , const Bd & b );
 
  /// sets the key of the id to \f$ k \f$ and its bound to \f$ b \f$, each
  /// heap moving the id up or down, in \f$ O( D \log_D s ) \f$ time
@@ -175,7 +175,7 @@ class IndexedHeapPair
  /// \end{array}}
  /// \f]
  /// \pre the id is in the queue
- void update( int id , const K & k , const Bd & b );
+ ADS_LEVEL_TAG void update( int id , const K & k , const Bd & b );
 
  /// removes the id from the queue, in \f$ O( D \log_D s ) \f$ time
  ///
@@ -188,7 +188,7 @@ class IndexedHeapPair
  /// \end{array}}
  /// \f]
  /// \pre the id is in the queue
- void erase( int id );
+ ADS_LEVEL_TAG void erase( int id );
 
  /// the id of least key
  /// \pre the queue is not empty
@@ -223,7 +223,7 @@ class IndexedHeapPair
  /// \end{array}}
  /// \f]
  /// \pre the queue is not empty
- int pop( void );
+ ADS_LEVEL_TAG int pop( void );
 
  /// removes the id of least bound and returns it, as `pop()` by the other
  /// heap
@@ -238,7 +238,7 @@ class IndexedHeapPair
  /// \end{array}}
  /// \f]
  /// \pre the queue is not empty
- int popMinBound( void );
+ ADS_LEVEL_TAG int popMinBound( void );
 
  /// the calls `f( id )` on the ids of the \f$ k \f$ least keys (all of them
  /// if fewer), in nondecreasing order of the keys, read only: their keys

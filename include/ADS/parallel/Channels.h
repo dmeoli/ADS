@@ -171,7 +171,7 @@ class LockedChannels
 
  /// the inboxes of \f$ p \f$ workers
  /// \pre \f$ p \ge 1 \f$
- explicit LockedChannels( std::size_t p ) : f_box( p ) {
+ ADS_LEVEL_TAG explicit LockedChannels( std::size_t p ) : f_box( p ) {
   ADS_PRE( p >= 1 );
   for( auto & b : f_box )
    b = std::make_unique< Box >();
@@ -195,8 +195,8 @@ class LockedChannels
  /// \end{array}}
  /// \f]
  /// \pre `from` and `to` are workers
- std::size_t tryPush( std::size_t from , std::size_t to ,
-		      std::span< const Msg > m ) {
+ ADS_LEVEL_TAG std::size_t tryPush( std::size_t from , std::size_t to ,
+				    std::span< const Msg > m ) {
   ADS_PRE( ( from < size() ) && ( to < size() ) );
   if( m.empty() )
    return( 0 );
@@ -224,7 +224,7 @@ class LockedChannels
  /// \f]
  /// \pre `me` is a worker
  template< class F >
- std::size_t drain( std::size_t me , F && f ) {
+ ADS_LEVEL_TAG std::size_t drain( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
   Box & b = *f_box[ me ];
   std::size_t n = 0;
@@ -294,7 +294,7 @@ class InboxChannels
 
  /// the inboxes of \f$ p \f$ workers
  /// \pre \f$ p \ge 1 \f$
- explicit InboxChannels( std::size_t p ) : f_box( p ) {
+ ADS_LEVEL_TAG explicit InboxChannels( std::size_t p ) : f_box( p ) {
   ADS_PRE( p >= 1 );
   for( auto & b : f_box )
    b = std::make_unique< Box >();
@@ -317,8 +317,8 @@ class InboxChannels
  /// \end{array}}
  /// \f]
  /// \pre `from` and `to` are workers
- std::size_t tryPush( std::size_t from , std::size_t to ,
-		      std::span< const Msg > m ) {
+ ADS_LEVEL_TAG std::size_t tryPush( std::size_t from , std::size_t to ,
+				    std::span< const Msg > m ) {
   ADS_PRE( ( from < size() ) && ( to < size() ) );
   if( m.empty() )
    return( 0 );
@@ -342,7 +342,7 @@ class InboxChannels
  /// \f]
  /// \pre `me` is a worker
  template< class F >
- std::size_t drain( std::size_t me , F && f ) {
+ ADS_LEVEL_TAG std::size_t drain( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
   Box & b = *f_box[ me ];
   std::size_t n = 0;
@@ -379,7 +379,7 @@ class InboxChannels
  /// the lanes of the inbox of `me`, one for each thread that pushed into
  /// it, made at its first push [see `MPSCInbox::lanes()`]
  /// \pre `me` is a worker
- [[nodiscard]] std::size_t lanes( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t lanes( std::size_t me ) const {
   ADS_PRE( me < size() );
   return( f_box[ me ]->inbox.lanes() );
   }
@@ -414,7 +414,8 @@ class LaneChannels
 
  /// the inboxes of \f$ p \f$ workers, with the \f$ p \f$ lanes of each
  /// \pre \f$ p \ge 1 \f$
- explicit LaneChannels( std::size_t p ) : f_box( p ) , f_lane( p * p ) {
+ ADS_LEVEL_TAG explicit LaneChannels( std::size_t p )
+     : f_box( p ) , f_lane( p * p ) {
   ADS_PRE( p >= 1 );
   for( auto & b : f_box )
    b = std::make_unique< Box >();
@@ -441,8 +442,8 @@ class LaneChannels
  /// \end{array}}
  /// \f]
  /// \pre `from` and `to` are workers
- std::size_t tryPush( std::size_t from , std::size_t to ,
-		      std::span< const Msg > m ) {
+ ADS_LEVEL_TAG std::size_t tryPush( std::size_t from , std::size_t to ,
+				    std::span< const Msg > m ) {
   ADS_PRE( ( from < size() ) && ( to < size() ) );
   f_lane[ from * size() + to ].pushMany( m.begin() , m.size() );
   return( m.size() );
@@ -466,7 +467,7 @@ class LaneChannels
  /// \f]
  /// \pre `me` is a worker
  template< class F >
- std::size_t drain( std::size_t me , F && f ) {
+ ADS_LEVEL_TAG std::size_t drain( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
   Box & b = *f_box[ me ];
   std::size_t n = 0;
@@ -513,7 +514,7 @@ class MeshChannels
  /// are made at the first push of each pair (since 0.2.0; all
  /// \f$ p^2 \f$ at once before), so that only the pairs that talk hold one
  /// \pre \f$ p \ge 1 \f$, \f$ c \ge 2 \f$ a power of 2
- explicit MeshChannels( std::size_t p , std::size_t c = 1024 )
+ ADS_LEVEL_TAG explicit MeshChannels( std::size_t p , std::size_t c = 1024 )
      : f_q( new std::atomic< SPSCQueue< Msg > * >[ p * p ] { } ) ,
        f_start( p ) ,
        f_capacity( c ) {
@@ -549,8 +550,8 @@ class MeshChannels
  /// \end{array}}
  /// \f]
  /// \pre `from` and `to` are workers
- std::size_t tryPush( std::size_t from , std::size_t to ,
-		      std::span< const Msg > m ) {
+ ADS_LEVEL_TAG std::size_t tryPush( std::size_t from , std::size_t to ,
+				    std::span< const Msg > m ) {
   ADS_PRE( ( from < size() ) && ( to < size() ) );
   if( m.empty() )
    return( 0 );
@@ -581,7 +582,7 @@ class MeshChannels
  /// \f]
  /// \pre `me` is a worker
  template< class F >
- std::size_t drain( std::size_t me , F && f ) {
+ ADS_LEVEL_TAG std::size_t drain( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
   const std::size_t p = size();
   std::size_t & s = f_start[ me ].s;

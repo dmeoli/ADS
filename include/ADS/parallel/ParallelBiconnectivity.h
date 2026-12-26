@@ -189,8 +189,8 @@ namespace ADS
 /// \pre \f$ g \f$ is unoriented
 /// \post the result of `biconnectedComponents( g )` (audit)
 template< Executor E , Graph G >
-[[nodiscard]] BiconnectedComponents biconnectedComponents( E & ex ,
-							   const G & g );
+ADS_LEVEL_TAG [[nodiscard]] BiconnectedComponents
+biconnectedComponents( E & ex , const G & g );
 
 /// the least node of the 2-edge-connected component of each name,
 /// \f$ -1 \f$ for a name that is not a node, those of
@@ -210,8 +210,8 @@ template< Executor E , Graph G >
 /// \pre \f$ g \f$ is unoriented
 /// \post the result of `twoEdgeConnectedComponents( g )` (audit)
 template< Executor E , Graph G >
-[[nodiscard]] std::vector< int > twoEdgeConnectedComponents( E & ex ,
-							     const G & g );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< int >
+twoEdgeConnectedComponents( E & ex , const G & g );
 
 /*--------------------------------------------------------------------------*/
 

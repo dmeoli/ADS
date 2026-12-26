@@ -119,7 +119,7 @@ namespace ADS
 ///      place per node on the left and `capR` \f$ \mathit{nr} \f$, all of them
 ///      \f$ \ge 0 \f$
 /// \post the pairs are edges, within the capacities of their ends (audit)
-inline std::vector< std::pair< int , int > >
+ADS_LEVEL_TAG inline std::vector< std::pair< int , int > >
 bipartiteBMatching( const std::vector< std::vector< int > > & A , int nr ,
 		    const std::vector< long long > & capL ,
 		    const std::vector< long long > & capR );
@@ -156,7 +156,7 @@ bipartiteBMatching( const std::vector< std::vector< int > > & A , int nr ,
 ///      \f$ [ 0 , n ) \f$
 /// \post no two edges given have an end in common (audit)
 template< class W >
-std::pair< W , std::vector< std::size_t > >
+ADS_LEVEL_TAG std::pair< W , std::vector< std::size_t > >
 branchAndBoundMatching( int n ,
 			const std::vector< std::tuple< int , int , W > > & E );
 

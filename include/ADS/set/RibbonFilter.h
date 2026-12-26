@@ -228,9 +228,8 @@ class RibbonFilter
  /// \f]
  /// \pre fewer than \f$ 2^{32} \f$ keys
  /// \post every key is maybe there (an audit)
- explicit RibbonFilter( const std::vector< T > & keys ,
-			std::uint64_t seed = 1 ,
-			H h = H() );
+ ADS_LEVEL_TAG explicit RibbonFilter( const std::vector< T > & keys ,
+				      std::uint64_t seed = 1 , H h = H() );
 
  /// whether \f$ x \f$ may be in the set: true for every key of the set,
  /// and for any other with probability about \f$ 2^{-r} \f$, \f$ r \f$

@@ -203,7 +203,7 @@ namespace detail
 /// model fits, and then true; false, with \f$ A \f$ unchanged, otherwise
 template< SortStore Store , VectorKey T = std::ranges::range_value_t<
 			     std::remove_cvref_t< Store > > >
-bool learnedSortIf( Store && A );
+ADS_LEVEL_TAG bool learnedSortIf( Store && A );
 
 }  // end( namespace detail )
 

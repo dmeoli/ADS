@@ -225,7 +225,7 @@ class PackedMemoryArray
 
  /// the set of the keys of \f$ S \f$, in any order, a key more than once
  /// counted once
- explicit PackedMemoryArray( std::vector< K > S );
+ ADS_LEVEL_TAG explicit PackedMemoryArray( std::vector< K > S );
 
  /// inserts \f$ x \f$ if absent; whether it was
  ///
@@ -253,16 +253,17 @@ class PackedMemoryArray
  /// 8 & \quad \textbf{return true}
  /// \end{array}}
  /// \f]
- bool insert( const K & x );
+ ADS_LEVEL_TAG bool insert( const K & x );
 
  /// removes \f$ x \f$ if there; whether it was
- bool erase( const K & x );
+ ADS_LEVEL_TAG bool erase( const K & x );
 
  /// whether \f$ x \f$ is there
- [[nodiscard]] bool contains( const K & x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( const K & x ) const;
 
  /// the least key \f$ \ge x \f$, none if there is none
- [[nodiscard]] std::optional< K > lowerBound( const K & x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< K >
+ lowerBound( const K & x ) const;
 
  /// calls \f$ f( k ) \f$ on the keys, by increasing key
  template< class F >
@@ -318,7 +319,7 @@ class PackedMemoryArray
  std::size_t insertBatch( E & ex , std::vector< K > B );
 
  /// `insertBatch()` on the calling thread
- std::size_t insertBatch( std::vector< K > B );
+ ADS_LEVEL_TAG std::size_t insertBatch( std::vector< K > B );
 
  /// removes the keys of the batch \f$ B \f$ (in any order) on the
  /// executor \f$ \mathit{ex} \f$, by the three phases of
@@ -327,7 +328,7 @@ class PackedMemoryArray
  std::size_t eraseBatch( E & ex , std::vector< K > B );
 
  /// `eraseBatch()` on the calling thread
- std::size_t eraseBatch( std::vector< K > B );
+ ADS_LEVEL_TAG std::size_t eraseBatch( std::vector< K > B );
 
  /// the number of keys
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -336,7 +337,7 @@ class PackedMemoryArray
  [[nodiscard]] bool empty( void ) const { return( f_n == 0 ); }
 
  /// removes every key
- void clear( void );
+ ADS_LEVEL_TAG void clear( void );
 
  /// the number of leaves, \f$ L \f$, 0 if empty
  [[nodiscard]] std::size_t leaves( void ) const { return( f_L ); }
@@ -345,11 +346,11 @@ class PackedMemoryArray
  [[nodiscard]] std::size_t leafUnits( void ) const { return( f_C ); }
 
  /// the bytes of the arrays
- [[nodiscard]] std::size_t bytes( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t bytes( void ) const;
 
  /// whether the array is in order: every leaf sorted and with a key, every
  /// key below the head of the next leaf, the counts of the units true
- [[nodiscard]] bool wellFormed( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool wellFormed( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -464,16 +465,18 @@ class PackedMemoryArray
  /// writes the keys \f$ x \f$ (sorted, at least one, at most \f$ C \f$
  /// units) in the leaf \f$ \ell \f$ and its units, and its head if
  /// \f$ h \f$ (else the head is \f$ x_0 \f$ already)
- void encode( std::size_t l , const K * x , std::size_t c , bool h );
+ ADS_LEVEL_TAG void encode( std::size_t l , const K * x , std::size_t c ,
+			    bool h );
 
  /// the upper threshold of a region of height \f$ h \f$, in units
- [[nodiscard]] std::size_t upper( std::size_t h ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t upper( std::size_t h ) const;
 
  /// the lower threshold of a region of height \f$ h \f$, in units
- [[nodiscard]] std::size_t lower( std::size_t h ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t lower( std::size_t h ) const;
 
  /// the units of the leaves \f$ [ a , a + r ) \f$
- [[nodiscard]] std::size_t unitsOf( std::size_t a , std::size_t r ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t unitsOf( std::size_t a ,
+						  std::size_t r ) const;
 
  /// spreads the keys \f$ x \f$ (sorted) evenly over the leaves
  /// \f$ [ a , a + r ) \f$ on \f$ \mathit{ex} \f$; false, with nothing
@@ -507,8 +510,8 @@ class PackedMemoryArray
 
  /// the leaf \f$ \ell \f$ in \f$ \mathit{Out} \f$ (sorted by leaf), if
  /// there and not yet spread, else `nullptr`
- [[nodiscard]] static const Spill * spillOf( const std::vector< Spill > & Out ,
-					     std::size_t l );
+ ADS_LEVEL_TAG [[nodiscard]] static const Spill *
+ spillOf( const std::vector< Spill > & Out , std::size_t l );
 
  /// the keys of the leaves \f$ [ a , a + r ) \f$, those of a leaf of
  /// \f$ \mathit{Out} \f$ not yet spread taken from it, on \f$ \mathit{ex} \f$
@@ -519,13 +522,14 @@ class PackedMemoryArray
  /// builds the array again on the keys \f$ x \f$ (sorted, distinct), with
  /// the fewest leaves that make it at most half full
  template< Executor E >
- void build( E & ex , std::vector< K > && x );
+ ADS_LEVEL_TAG void build( E & ex , std::vector< K > && x );
 
  /// the least region above the leaf \f$ \ell \f$ that respects its
  /// threshold with the key \f$ x \f$ inserted (if \f$ \mathit{in} \f$) or
  /// removed, \f$ \ell \f$ then of \f$ \mathit{lu} \f$ units, spread with
  /// it; false if none does, with nothing written
- bool climb( std::size_t l , const K & x , bool in , std::size_t lu );
+ ADS_LEVEL_TAG bool climb( std::size_t l , const K & x , bool in ,
+			   std::size_t lu );
 
  /// the union (if \f$ \mathit{in} \f$) or the difference of the sorted
  /// \f$ A \f$ and \f$ B \f$, by blocks of \f$ A \f$ in parallel
@@ -537,15 +541,14 @@ class PackedMemoryArray
  /// the merge of the keys \f$ B[ j .. j_1 - 1 ] \f$ of a batch into their
  /// leaves, which no other block touches: a leaf that fits with the same
  /// head written in place, the others in `part.out`
- void mergeLeaves( const std::vector< K > & B , std::size_t j ,
-		   std::size_t j1 ,
-		   bool in , Part & part );
+ ADS_LEVEL_TAG void mergeLeaves( const std::vector< K > & B , std::size_t j ,
+				 std::size_t j1 , bool in , Part & part );
 
  /// the merge of the sorted batch \f$ B \f$ into the leaves, the counting
  /// and the redistribution, the body of `insertBatch()` and of
  /// `eraseBatch()`
  template< Executor E >
- std::size_t batch( E & ex , std::vector< K > & B , bool in );
+ ADS_LEVEL_TAG std::size_t batch( E & ex , std::vector< K > & B , bool in );
 
  /// the keys and the counters of `o`, which is left empty
  void take( PackedMemoryArray & o ) noexcept {

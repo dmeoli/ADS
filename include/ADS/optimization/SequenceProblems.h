@@ -111,7 +111,7 @@ namespace ADS
 /// \f]
 /// \post the result is not negative
 template< class T >
-T trappingRainWater( const std::vector< T > & h );
+ADS_LEVEL_TAG T trappingRainWater( const std::vector< T > & h );
 
 /// a largest subset of \f$ A \f$ in which of any two items one divides the
 /// other, sorted
@@ -138,7 +138,7 @@ T trappingRainWater( const std::vector< T > & h );
 /// \pre \f$ A \f$ positive and distinct
 /// \post each item divides the next
 template< std::integral T >
-std::vector< T > largestDivisibleSubset( std::vector< T > A );
+ADS_LEVEL_TAG std::vector< T > largestDivisibleSubset( std::vector< T > A );
 
 /// the largest sum of a strictly increasing subsequence of \f$ A \f$, 0 for
 /// the empty one
@@ -163,7 +163,7 @@ std::vector< T > largestDivisibleSubset( std::vector< T > A );
 /// \f]
 /// \post the result is not negative
 template< class T >
-T maxSumIncreasingSubsequence( const std::vector< T > & A );
+ADS_LEVEL_TAG T maxSumIncreasingSubsequence( const std::vector< T > & A );
 
 /// the places of a longest subsequence of \f$ S \f$ each item of which
 /// precedes the next by `less`, a strict partial order
@@ -186,8 +186,8 @@ T maxSumIncreasingSubsequence( const std::vector< T > & A );
 /// \f]
 /// \post increasing places, `less` on each two consecutive items (audit)
 template< class T , class Less >
-std::vector< std::size_t > longestChainSubsequence( const std::vector< T > & S ,
-						    Less less );
+ADS_LEVEL_TAG std::vector< std::size_t >
+longestChainSubsequence( const std::vector< T > & S , Less less );
 
 /// the start and the length of the first longest segment of \f$ A \f$ with no
 /// value repeated
@@ -212,7 +212,7 @@ std::vector< std::size_t > longestChainSubsequence( const std::vector< T > & S ,
 /// \f]
 /// \post the values of the segment distinct (audit)
 template< class T , class Hash = std::hash< T > >
-std::pair< std::size_t , std::size_t >
+ADS_LEVEL_TAG std::pair< std::size_t , std::size_t >
 longestDistinctSegment( const std::vector< T > & A );
 
 /*--------------------------------------------------------------------------*/

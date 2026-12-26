@@ -96,7 +96,7 @@ class ArrayQueue
 
  /// the item at the front, \f$ A[ h ] \f$
  /// \pre the queue is not empty
- [[nodiscard]] const T & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const;
 
  /// removes the item at the front and returns it
  ///
@@ -112,7 +112,7 @@ class ArrayQueue
  /// \f]
  /// \pre the queue is not empty
  /// \post one item less
- T dequeue( void );
+ ADS_LEVEL_TAG T dequeue( void );
 
  /// puts \f$ v \f$ at the back
  ///
@@ -127,7 +127,7 @@ class ArrayQueue
  /// \f]
  /// \pre the queue is not full
  /// \post one item more
- void enqueue( const T & v );
+ ADS_LEVEL_TAG void enqueue( const T & v );
 
  /// the number of items, \f$ n \f$
  [[nodiscard]] std::size_t size( void ) const;

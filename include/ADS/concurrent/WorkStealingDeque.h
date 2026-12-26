@@ -118,7 +118,7 @@ class WorkStealingDeque
 
  /// the empty deque on a vector of capacity \f$ c \f$
  /// \pre \f$ c \ge 2 \f$ is a power of 2
- explicit WorkStealingDeque( std::size_t capacity = 1024 );
+ ADS_LEVEL_TAG explicit WorkStealingDeque( std::size_t capacity = 1024 );
  /// no copy, since the thieves share it by its address
  WorkStealingDeque( const WorkStealingDeque & ) = delete;
  /// no copy, since the thieves share it by its address

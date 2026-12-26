@@ -141,8 +141,8 @@ enum class TspBound {
 /// \f]
 /// \pre \f$ D \f$ is square and symmetric, and \f$ V \f$ has distinct cities
 template< class T >
-T spanningTreeWeight( const std::vector< std::vector< T > > & D ,
-		      const Nodes & V );
+ADS_LEVEL_TAG T spanningTreeWeight( const std::vector< std::vector< T > > & D ,
+				    const Nodes & V );
 
 /// the weight of a minimum 1-tree of \f$ r \f$: a minimum spanning tree of
 /// the other nodes and the two least edges of \f$ r \f$; each circuit is a
@@ -159,7 +159,7 @@ T spanningTreeWeight( const std::vector< std::vector< T > > & D ,
 /// \f]
 /// \pre \f$ D \f$ is square and symmetric, and \f$ r \f$ is a city
 template< class T >
-T oneTree( const std::vector< std::vector< T > > & D , int r );
+ADS_LEVEL_TAG T oneTree( const std::vector< std::vector< T > > & D , int r );
 
 /// a lower bound \f$ \mathit{lb}( S ) \f$ of the circuits that start with the
 /// path \f$ S \f$, the cost of the circuit if \f$ S \f$ has all the cities or
@@ -192,8 +192,9 @@ T oneTree( const std::vector< std::vector< T > > & D , int r );
 /// \pre \f$ D \f$ is square, \f$ S \f$ has distinct cities and is not empty,
 ///      \f$ D \f$ symmetric for the 1-tree
 template< class T >
-T tspLowerBound( const std::vector< std::vector< T > > & D , const Nodes & S ,
-		 TspBound how = TspBound::BOOK );
+ADS_LEVEL_TAG T tspLowerBound( const std::vector< std::vector< T > > & D ,
+			       const Nodes & S ,
+			       TspBound how = TspBound::BOOK );
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- BBTSP ------------------------------------*/
@@ -288,8 +289,9 @@ std::pair< T , Nodes > bbTsp( const std::vector< std::vector< T > > & D ,
 /// \pre \f$ D \f$ is square
 /// \post a permutation and its cost, if \f$ n \ge 2 \f$
 template< class T >
-std::pair< T , Nodes > littleTsp( const std::vector< std::vector< T > > & D ,
-				 long * generated = nullptr );
+ADS_LEVEL_TAG std::pair< T , Nodes >
+littleTsp( const std::vector< std::vector< T > > & D ,
+	   long * generated = nullptr );
 
 /*--------------------------------------------------------------------------*/
 /*----------------------- CLIQUE AND KNAPSACK ------------------------------*/
@@ -402,7 +404,7 @@ std::pair< long , Nodes > knapsackBB( const std::vector< long > & p ,
 /// \pre \f$ p \f$ and \f$ v \f$ of the same size, \f$ p \f$ not negative,
 ///      \f$ v \f$ positive, \f$ C \ge 0 \f$
 /// \post objects within \f$ C \f$ and their profit
-inline std::pair< long , Nodes >
+ADS_LEVEL_TAG inline std::pair< long , Nodes >
 knapsackBacktrack( const std::vector< long > & p ,
 		   const std::vector< long > & v , long C ,
 		   long * generated = nullptr );
@@ -425,10 +427,9 @@ knapsackBacktrack( const std::vector< long > & p ,
 /// \pre \f$ p \f$ and \f$ v \f$ of the same size, \f$ p \f$ not negative,
 ///      \f$ v \f$ positive, \f$ C \ge 0 \f$
 /// \post objects within \f$ C \f$ and their profit
-inline std::pair< long ,
-		  Nodes > knapsackGreedy( const std::vector< long > & p ,
-						const std::vector< long > & v ,
-						long C );
+ADS_LEVEL_TAG inline std::pair< long , Nodes >
+knapsackGreedy( const std::vector< long > & p , const std::vector< long > & v ,
+		long C );
 
 /*--------------------------------------------------------------------------*/
 

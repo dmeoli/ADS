@@ -421,10 +421,11 @@ later), the items are those of `boost::container::small_vector` with the
 growth factor 2 of its options, i.e., the same vector with the same
 doubling, so that the interface, the iterators (the pointers to the items)
 and Lemma 2.6 still hold. Since 0.2.0 this happens only when asked, also
-with `ADS_WITH_BOOST`: the code of ADS keeps the layout of the vector, and of
-the structures that hold one, the same with and without Boost
-([§1.10.3](01-introduction.md#sec-1-10-3)), and the macro must be the same
-in all the units of a program.
+with `ADS_WITH_BOOST`, and the vector of Boost has a name of its own (the
+inline namespace `cfg_smallvector_boost1`), so that the units of a program
+may differ in the macro; the structures of ADS hold `detail::InlineVector`,
+the vector of ADS whatever the macro, and keep their layout with and without
+Boost ([§1.10.3](01-introduction.md#sec-1-10-3)).
 
 ![Figure 2.2. A `SmallVector` with $N = 4$: the four places inside the object hold `a b c d`, and `push_back(e)` moves them (in violet) to a block of $2 N = 8$ places of the allocator and writes `e` (in orange), the places inside being no longer used.](../figures/sequence-smallvector.svg){#fig-2-2}
 

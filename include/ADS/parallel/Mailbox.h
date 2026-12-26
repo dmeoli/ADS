@@ -187,8 +187,8 @@ namespace ADS
 /// \f$ h( k ) \bmod p \f$ for the hash function \f$ h \f$
 /// \pre \f$ p \ge 1 \f$
 template< class K , class H = std::hash< K > >
-[[nodiscard]] std::size_t ownerOf( const K & k , std::size_t p ,
-				   const H & h = H() )
+ADS_LEVEL_TAG [[nodiscard]] std::size_t ownerOf( const K & k , std::size_t p ,
+						 const H & h = H() )
 {
  ADS_PRE( p >= 1 );
  return( std::size_t( h( k ) ) % p );
@@ -252,8 +252,10 @@ struct Coalescing< CoalesceBy< K , M > , Msg >
  using KeyOf = K;
  using Key =
    std::remove_cvref_t< std::invoke_result_t< const K & , const Msg & > >;
- using Map = std::conditional_t< std::is_void_v< M > ,
-				 FlatHashTable< Key , std::size_t > , M >;
+ using Map =
+   std::conditional_t< std::is_void_v< M > ,
+		       ADS::detail::NativeFlatHashTable< Key , std::size_t > ,
+		       M >;
  using Slots = std::vector< Map >;
  };
 
@@ -333,7 +335,8 @@ class Mailbox
  /// `batch` messages, on channels built from \f$ p \f$ and `args`
  /// \pre \f$ p \ge 1 \f$, \f$ \mathit{batch} \ge 1 \f$
  template< class... A >
- explicit Mailbox( std::size_t p , std::size_t batch = 64 , A &&... args )
+ ADS_LEVEL_TAG explicit Mailbox( std::size_t p , std::size_t batch = 64 ,
+				 A &&... args )
      : f_ch( p , std::forward< A >( args )... ) , f_worker( p ) ,
        f_batch( batch ) {
   ADS_PRE( ( p >= 1 ) && ( batch >= 1 ) );
@@ -375,7 +378,7 @@ class Mailbox
  /// \end{array}}
  /// \f]
  /// \pre `me` and `to` are workers, `me` is active or the mailbox stopped
- void send( std::size_t me , std::size_t to , Msg x ) {
+ ADS_LEVEL_TAG void send( std::size_t me , std::size_t to , Msg x ) {
   ADS_PRE( ( me < size() ) && ( to < size() ) );
   Worker & w = *f_worker[ me ];
   ADS_PRE( w.active || stopped() );
@@ -427,7 +430,8 @@ class Mailbox
  /// change the key of the message pending
  template< class F >
   requires( coalescing && merges< F > )
- void send( std::size_t me , std::size_t to , Msg x , F && merge ) {
+ ADS_LEVEL_TAG void send( std::size_t me , std::size_t to , Msg x ,
+			  F && merge ) {
   ADS_PRE( ( me < size() ) && ( to < size() ) );
   Worker & w = *f_worker[ me ];
   ADS_PRE( w.active || stopped() );
@@ -479,7 +483,7 @@ class Mailbox
  /// \end{array}}
  /// \f]
  /// \pre `me` is a worker
- bool flush( std::size_t me ) {
+ ADS_LEVEL_TAG bool flush( std::size_t me ) {
   ADS_PRE( me < size() );
   Worker & w = *f_worker[ me ];
   const bool go = ! stopped();
@@ -516,7 +520,7 @@ class Mailbox
  /// \f]
  /// \pre `me` is a worker
  template< class F >
- std::size_t poll( std::size_t me , F && f ) {
+ ADS_LEVEL_TAG std::size_t poll( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
   if( stopped() )
    return( 0 );
@@ -560,7 +564,7 @@ class Mailbox
  /// \end{array}}
  /// \f]
  /// \pre `me` is a worker
- bool quiescent( std::size_t me ) {
+ ADS_LEVEL_TAG bool quiescent( std::size_t me ) {
   ADS_PRE( me < size() );
   if( stopped() )
    return( true );
@@ -617,7 +621,7 @@ class Mailbox
  /// (audit); no worker calls the mailbox meanwhile
  template< class F >
   requires std::predicate< F & , std::size_t >
- void rearm( F && active ) {
+ ADS_LEVEL_TAG void rearm( F && active ) {
   ADS_PRE( rearmable() );
   ADS_AUDIT( drained() );
   std::int64_t n = 0;
@@ -656,7 +660,7 @@ class Mailbox
  /// \pre as `rearm()`, checked at the level of the audits
  template< class P >
   requires( std::predicate< P & , std::size_t > || std::predicate< P & > )
- void audit( [[maybe_unused]] P && pred ) {
+ ADS_LEVEL_TAG void audit( [[maybe_unused]] P && pred ) {
   if constexpr( ADS_CONTRACTS >= 3 ) {
    ADS_AUDIT( rearmable() );
    ADS_AUDIT( drained() );
@@ -690,7 +694,7 @@ class Mailbox
  /// \f]
  /// \pre `me` is a worker; no worker calls the mailbox meanwhile
  template< class F >
- std::size_t leftovers( std::size_t me , F && f ) {
+ ADS_LEVEL_TAG std::size_t leftovers( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
   Worker & w = *f_worker[ me ];
   std::size_t n = 0 , d = 0;
@@ -736,27 +740,27 @@ class Mailbox
   }
 
  /// the messages that `me` has pushed so far
- [[nodiscard]] std::uint64_t sent( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t sent( std::size_t me ) const {
   ADS_PRE( me < size() );
   return( f_worker[ me ]->sent );
   }
 
  /// the batches that `me` has pushed so far, i.e., the pushes that the
  /// channels took at least one message of
- [[nodiscard]] std::uint64_t batches( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t batches( std::size_t me ) const {
   ADS_PRE( me < size() );
   return( f_worker[ me ]->batches );
   }
 
  /// the messages that `me` has merged so far into one pending, by
  /// `send()` with a merge; 0 with `NoCoalescing`
- [[nodiscard]] std::uint64_t merged( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t merged( std::size_t me ) const {
   ADS_PRE( me < size() );
   return( f_worker[ me ]->merged );
   }
 
  /// the messages that `me` has drained so far by `poll()`
- [[nodiscard]] std::uint64_t received( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t received( std::size_t me ) const {
   ADS_PRE( me < size() );
   return( f_worker[ me ]->received );
   }
@@ -766,7 +770,7 @@ class Mailbox
  /// since they were last empty
  /// \pre `me` is a worker; only `me` calls it, or no worker calls the
  ///      mailbox
- [[nodiscard]] std::size_t pending( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t pending( std::size_t me ) const {
   ADS_PRE( me < size() );
   const Worker & w = *f_worker[ me ];
   std::size_t n = 0;
@@ -782,7 +786,7 @@ class Mailbox
  /// not run, more workers than cores), polling and flushing instead
  /// \pre `me` is a worker; only `me` calls it, or no worker calls the
  ///      mailbox
- [[nodiscard]] bool retained( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] bool retained( std::size_t me ) const {
   ADS_PRE( me < size() );
   return( f_worker[ me ]->held > 0 );
   }
@@ -812,7 +816,8 @@ class Mailbox
  /// and line 7 of \f$ \mathrm{push} \f$ sets \f$ N_{\mathit{to}} \gets
  /// |O_{\mathit{to}}| + b_{\mathit{to}} \f$.
  /// \pre `me` and `to` are workers, \f$ n \ge 1 \f$; only `me` calls it
- void flushAt( std::size_t me , std::size_t to , std::size_t n ) {
+ ADS_LEVEL_TAG void flushAt( std::size_t me , std::size_t to ,
+			     std::size_t n ) {
   ADS_PRE( ( me < size() ) && ( to < size() ) && ( n >= 1 ) );
   Worker & w = *f_worker[ me ];
   w.next[ to ] = w.next[ to ] - w.batch[ to ] + n;

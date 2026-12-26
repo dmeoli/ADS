@@ -346,7 +346,7 @@ class SpqHalf
  /// scans and of the pops, for an empty heap that is then given the pairs
  /// of o, or of a part of them, by `assign()`
  /// \pre the heap is empty
- void follow( const SpqHalf & o ) {
+ ADS_LEVEL_TAG void follow( const SpqHalf & o ) {
   ADS_PRE( empty() );
   f_sub = f_sub || o.f_sub;
   f_scanned = std::max( f_scanned , o.f_scanned );
@@ -724,11 +724,11 @@ class StealablePriorityQueue
  ///     \text{ pairs of } G \text{ and of the smaller heap into one heap}
  /// \end{array}}
  /// \f]
- std::optional< Entry > pop( void );
+ ADS_LEVEL_TAG std::optional< Entry > pop( void );
 
  /// the least pair of the queue, the offer taken back if it holds it
  /// \pre the queue is not empty
- const Entry & top( void );
+ ADS_LEVEL_TAG const Entry & top( void );
 
  /// the pair of least `score( e )` among the first \f$ k \f$ pairs that
  /// `pop()` would give (all of them if fewer), the first of them among
@@ -772,7 +772,7 @@ class StealablePriorityQueue
  /// line 9, \f$ H_2 \f$ offered again, and the exception thrown again.
  /// \pre \f$ k \ge 1 \f$, and `score` does not call the queue
  template< class S >
- std::optional< Entry > popBest( std::size_t k , S && score );
+ ADS_LEVEL_TAG std::optional< Entry > popBest( std::size_t k , S && score );
 
  /// answers a thief that asked, offering about half of the pairs if there
  /// are at least two and no offer waits; \f$ O( 1 ) \f$, or \f$ O( m ) \f$
@@ -834,7 +834,7 @@ class StealablePriorityQueue
  /// \end{array}}
  /// \f]
  /// \pre \f$ v \f$ is not this queue, and this queue is empty
- std::size_t steal( StealablePriorityQueue & v );
+ ADS_LEVEL_TAG std::size_t steal( StealablePriorityQueue & v );
 
  /// the number of the pairs of the queue, those of the offer included
  /// while no thief has claimed it; for the owner
@@ -895,7 +895,7 @@ class StealablePriorityQueue
  using Heap = detail::SpqHalf< Entry , ByKey , Bd , BdLess >;
 
  /// pushes the pair e into the smaller heap, the body of `push()`
- void place( Entry && e );
+ ADS_LEVEL_TAG void place( Entry && e );
 
  /// the heap with the least top, 0 on a tie or if \f$ H_1 \f$ is empty
  [[nodiscard]] int best( void ) const;
@@ -1027,9 +1027,11 @@ class StealingFrontier
  /// policy changes no pair returned and no steal, only the use of the
  /// processors by the workers that wait
  /// \pre \f$ p \ge 1 \f$
- explicit StealingFrontier( std::size_t p , std::uint64_t seed = 1 ,
-			    Less less = Less() , BdLess bl = BdLess() ,
-			    IdlePolicy idle = IdlePolicy::PARK );
+ ADS_LEVEL_TAG explicit StealingFrontier( std::size_t p ,
+					  std::uint64_t seed = 1 ,
+					  Less less = Less() ,
+					  BdLess bl = BdLess() ,
+					  IdlePolicy idle = IdlePolicy::PARK );
 
  /// no copy, since the workers share it by its address
  StealingFrontier( const StealingFrontier & ) = delete;
@@ -1044,14 +1046,14 @@ class StealingFrontier
 
  /// the queue of the worker \f$ i \f$
  /// \pre \f$ i < p \f$
- [[nodiscard]] Queue & queue( std::size_t i ) {
+ ADS_LEVEL_TAG [[nodiscard]] Queue & queue( std::size_t i ) {
   ADS_PRE( i < workers() );
   return( f_w[ i ].q );
   }
 
  /// pushes \f$ ( k , x ) \f$ into the queue of the worker \f$ i \f$
  /// \pre \f$ i < p \f$
- void push( std::size_t i , K k , T x )
+ ADS_LEVEL_TAG void push( std::size_t i , K k , T x )
   requires( ! Queue::bounded )
  {
   ADS_PRE( i < workers() );
@@ -1061,7 +1063,7 @@ class StealingFrontier
  /// pushes \f$ ( k , b , x ) \f$, with the bound \f$ b \f$, into the
  /// queue of the worker \f$ i \f$
  /// \pre \f$ i < p \f$
- void push( std::size_t i , K k , Bound b , T x )
+ ADS_LEVEL_TAG void push( std::size_t i , K k , Bound b , T x )
   requires Queue::bounded
  {
   ADS_PRE( i < workers() );
@@ -1075,7 +1077,7 @@ class StealingFrontier
  /// bound published once, at the end
  /// \pre \f$ i < p \f$
  template< std::forward_iterator It >
- void pushAll( std::size_t i , It first , It last ) {
+ ADS_LEVEL_TAG void pushAll( std::size_t i , It first , It last ) {
   ADS_PRE( i < workers() );
   Queue & q = f_w[ i ].q;
   for( ; first != last ; ++first ) {
@@ -1110,7 +1112,8 @@ class StealingFrontier
  /// not yet claimed included, nothing if it holds none [see
  /// `StealablePriorityQueue::minBound()`]
  /// \pre \f$ i < p \f$
- [[nodiscard]] std::optional< Bound > minBound( std::size_t i ) const
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< Bound >
+ minBound( std::size_t i ) const
   requires Queue::bounded
  {
   ADS_PRE( i < workers() );
@@ -1123,7 +1126,7 @@ class StealingFrontier
  /// concept `WorkPool` [see
  /// `StealablePriorityQueue::minKey()`]; for the worker \f$ i \f$
  /// \pre \f$ i < p \f$
- [[nodiscard]] std::optional< K > minBound( std::size_t i ) const
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< K > minBound( std::size_t i ) const
   requires( ! Queue::bounded )
  {
   ADS_PRE( i < workers() );
@@ -1134,7 +1137,7 @@ class StealingFrontier
  /// not yet claimed included [see `StealablePriorityQueue::size()`]; for
  /// the worker \f$ i \f$
  /// \pre \f$ i < p \f$
- [[nodiscard]] std::size_t size( std::size_t i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t size( std::size_t i ) const {
   ADS_PRE( i < workers() );
   return( f_w[ i ].q.size() );
   }
@@ -1149,7 +1152,7 @@ class StealingFrontier
  /// number; the next `pop( i )` then steals or ends
  /// \pre \f$ i < p \f$
  template< class F >
- std::size_t drain( std::size_t i , F && f ) {
+ ADS_LEVEL_TAG std::size_t drain( std::size_t i , F && f ) {
   ADS_PRE( i < workers() );
   const std::size_t n = f_w[ i ].q.drain( std::forward< F >( f ) );
   publish( i );
@@ -1158,7 +1161,7 @@ class StealingFrontier
 
  /// lets the worker \f$ i \f$ answer a thief in a long computation
  /// \pre \f$ i < p \f$
- void serve( std::size_t i ) {
+ ADS_LEVEL_TAG void serve( std::size_t i ) {
   ADS_PRE( i < workers() );
   f_w[ i ].q.serve();
   }
@@ -1207,7 +1210,7 @@ class StealingFrontier
  /// yields and no queue can give it pairs before the next operation of its
  /// owner, and no notification is lost (Lemma 24.26 of the manual)
  /// \pre \f$ i < p \f$
- std::optional< Entry > pop( std::size_t i );
+ ADS_LEVEL_TAG std::optional< Entry > pop( std::size_t i );
 
  /// `pop( i )` with the victims of the steals chosen by `choose( i )`, a
  /// worker other than \f$ i \f$, or \f$ p \f$ (or \f$ i \f$) for one at
@@ -1218,7 +1221,7 @@ class StealingFrontier
  /// 24.1 of the manual)
  /// \pre \f$ i < p \f$; `choose` does not throw
  template< class C >
- std::optional< Entry > pop( std::size_t i , C && choose );
+ ADS_LEVEL_TAG std::optional< Entry > pop( std::size_t i , C && choose );
 
  /// the bound (the key, with no bounds) of the last pair that the worker
  /// \f$ v \f$ took by `pop( v , choose )`, nothing if it took none or if
@@ -1228,7 +1231,8 @@ class StealingFrontier
  /// never torn, whatever the size of `Peek` (as `peekBound()`); any thread
  /// may call it
  /// \pre \f$ v < p \f$
- [[nodiscard]] std::optional< Peek > lastBound( std::size_t v ) const
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< Peek >
+ lastBound( std::size_t v ) const
   requires std::is_trivially_copyable_v< Peek >
  {
   ADS_PRE( v < workers() );
@@ -1252,7 +1256,8 @@ class StealingFrontier
  /// claimed the offer of \f$ v \f$ since (Proposition 24.2 of the
  /// manual); any thread may call it
  /// \pre \f$ v < p \f$
- [[nodiscard]] std::optional< Bound > peekBound( std::size_t v ) const
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< Bound >
+ peekBound( std::size_t v ) const
   requires peekable
  {
   ADS_PRE( v < workers() );

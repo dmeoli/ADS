@@ -112,8 +112,8 @@ class LinearCongruential
  /// \f$ m \f$, from \f$ X_0 = \mathit{seed} \f$
  /// \pre \f$ m = 0 \f$, or \f$ a < m \f$, \f$ c < m \f$ and
  ///      \f$ \mathit{seed} < m \f$
- LinearCongruential( std::uint64_t a , std::uint64_t c , std::uint64_t m ,
-		     std::uint64_t seed );
+ ADS_LEVEL_TAG LinearCongruential( std::uint64_t a , std::uint64_t c ,
+				   std::uint64_t m , std::uint64_t seed );
 
  /// the generator of Park and Miller, \f$ a = 16807 \f$, \f$ c = 0 \f$,
  /// \f$ m = 2^{31} - 1 \f$
@@ -182,7 +182,8 @@ class LinearCongruentialT
 
  /// the generator from \f$ X_0 = \mathit{seed} \f$
  /// \pre \f$ m = 0 \f$ or \f$ \mathit{seed} < m \f$
- explicit constexpr LinearCongruentialT( std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG explicit constexpr LinearCongruentialT(
+   std::uint64_t seed = 1 );
 
  /// the next number, \f$ X_{n+1} = ( a X_n + c ) \bmod m \f$
  constexpr std::uint64_t operator()( void );
@@ -221,8 +222,8 @@ using Mmix =
 /// \end{array}}
 /// \f]
 /// \pre \f$ Y \f$ and \f$ p \f$ of the same size, each \f$ n p_s > 0 \f$
-inline double chiSquare( const std::vector< long > & Y ,
-			 const std::vector< double > & p );
+ADS_LEVEL_TAG inline double chiSquare( const std::vector< long > & Y ,
+				       const std::vector< double > & p );
 
 /// the statistics \f$ ( K^+_n , K^-_n ) \f$ of Kolmogorov and Smirnov of
 /// the numbers \f$ U \f$ in \f$ [ 0 , 1 ) \f$ against the uniform
@@ -240,7 +241,7 @@ inline double chiSquare( const std::vector< long > & Y ,
 /// \end{array}}
 /// \f]
 /// \pre \f$ U \f$ not empty
-inline std::pair< double , double >
+ADS_LEVEL_TAG inline std::pair< double , double >
 kolmogorovSmirnov( std::vector< double > U );
 
 /// the chi-square statistic of the pairs \f$ ( U_{2j} , U_{2j+1} ) \f$ of
@@ -258,7 +259,8 @@ kolmogorovSmirnov( std::vector< double > U );
 /// \end{array}}
 /// \f]
 /// \pre \f$ d \ge 2 \f$ and at least 2 numbers
-inline double serialTest( const std::vector< double > & U , int d );
+ADS_LEVEL_TAG inline double serialTest( const std::vector< double > & U ,
+					int d );
 
 /// the \f$ \nu_2 \f$ of the spectral test of the generator of multiplier
 /// \f$ a \f$ and modulus \f$ m \f$
@@ -288,7 +290,7 @@ inline double serialTest( const std::vector< double > & U , int d );
 /// generators that wrap on a word, as in the generator `LinearCongruential`.
 /// \pre \f$ 0 < a \f$, and \f$ m = 0 \f$ or \f$ 2 \le m \f$ with
 ///      \f$ a < m \f$
-inline double spectralTest2( std::uint64_t a , std::uint64_t m );
+ADS_LEVEL_TAG inline double spectralTest2( std::uint64_t a , std::uint64_t m );
 
 /// the vector \f$ A \f$ shuffled by \f$ g \f$, every permutation equally
 /// likely if \f$ g \f$ is uniform on its range
@@ -328,8 +330,8 @@ void shuffle( std::vector< T > & A , R & g );
 /// \f]
 /// \pre \f$ n \le N \f$
 template< class R >
-std::vector< std::size_t > selectionSampling( std::size_t n , std::size_t N ,
-					      R & g );
+ADS_LEVEL_TAG std::vector< std::size_t >
+selectionSampling( std::size_t n , std::size_t N , R & g );
 
 /// \f$ n \f$ items from the sequence \f$ S \f$, as if it were a stream of
 /// unknown length; all of \f$ S \f$, in its order, when \f$ S \f$ has at

@@ -109,7 +109,8 @@ using Nodes = std::vector< int >;                      ///< a set, a path
 /// \end{array}}
 /// \f]
 /// \pre \f$ G \f$ is square
-inline bool cliqueCertificate( const Adjacency & G , const Nodes & S , int k );
+ADS_LEVEL_TAG inline bool cliqueCertificate( const Adjacency & G ,
+					     const Nodes & S , int k );
 
 namespace detail
 {
@@ -144,7 +145,8 @@ bool chooseK( int n , int k , Ok && ok , Done && done );
 /// \f]
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
 /// \post a set returned is a clique of \f$ k \f$ nodes
-inline std::optional< Nodes > clique( const Adjacency & G , int k );
+ADS_LEVEL_TAG inline std::optional< Nodes > clique( const Adjacency & G ,
+						    int k );
 
 /// \f$ k \f$ nodes no two adjacent, or nothing
 ///
@@ -160,7 +162,8 @@ inline std::optional< Nodes > clique( const Adjacency & G , int k );
 /// \f]
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
 /// \post a set returned has \f$ k \f$ nodes, no two adjacent
-inline std::optional< Nodes > independentSet( const Adjacency & G , int k );
+ADS_LEVEL_TAG inline std::optional< Nodes >
+independentSet( const Adjacency & G , int k );
 
 /// at most \f$ k \f$ nodes that touch every edge, or nothing
 ///
@@ -179,7 +182,8 @@ inline std::optional< Nodes > independentSet( const Adjacency & G , int k );
 /// \f]
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
 /// \post a set returned has at most \f$ k \f$ nodes and covers the edges
-inline std::optional< Nodes > vertexCover( const Adjacency & G , int k );
+ADS_LEVEL_TAG inline std::optional< Nodes > vertexCover( const Adjacency & G ,
+							 int k );
 
 /// a coloring of the nodes with at most \f$ k \f$ colors, adjacent nodes of
 /// different colors, by backtrack, or nothing (exercise 18.6)
@@ -206,8 +210,8 @@ inline std::optional< Nodes > vertexCover( const Adjacency & G , int k );
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric, and
 ///      \f$ k \ge 0 \f$
 /// \post a coloring returned is proper, with colors in \f$ [ 0 , k ) \f$
-inline std::optional< std::vector< int > > coloring( const Adjacency & G ,
-						     int k );
+ADS_LEVEL_TAG inline std::optional< std::vector< int > >
+coloring( const Adjacency & G , int k );
 
 /// a partition of the nodes in two halves cut by at most \f$ k \f$ edges, or
 /// nothing; the half of node 0
@@ -226,7 +230,8 @@ inline std::optional< std::vector< int > > coloring( const Adjacency & G ,
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
 /// \post a half returned has \f$ n / 2 \f$ nodes and cuts at most \f$ k \f$
 ///       edges
-inline std::optional< Nodes > bisection( const Adjacency & G , int k );
+ADS_LEVEL_TAG inline std::optional< Nodes > bisection( const Adjacency & G ,
+						       int k );
 
 /// whether the tour \f$ P \f$, a permutation, is at most \f$ k \f$ long; the
 /// empty tour of no city is 0 long (the certificatoTsp() of the book)
@@ -242,8 +247,8 @@ inline std::optional< Nodes > bisection( const Adjacency & G , int k );
 /// \f]
 /// \pre \f$ D \f$ is square
 template< class T >
-bool tspCertificate( const std::vector< std::vector< T > > & D , T k ,
-		     const Nodes & P );
+ADS_LEVEL_TAG bool tspCertificate( const std::vector< std::vector< T > > & D ,
+				   T k , const Nodes & P );
 
 /// a tour of length at most \f$ k \f$ from city 0, the partial tours longer
 /// than \f$ k \f$ pruned, or nothing (the enTsp() of the book)
@@ -269,7 +274,8 @@ bool tspCertificate( const std::vector< std::vector< T > > & D , T k ,
 ///      answer
 /// \post a tour returned passes `tspCertificate()`
 template< class T >
-std::optional< Nodes > tsp( const std::vector< std::vector< T > > & D , T k );
+ADS_LEVEL_TAG std::optional< Nodes >
+tsp( const std::vector< std::vector< T > > & D , T k );
 
 namespace detail
 {
@@ -304,7 +310,8 @@ inline Nodes all( int n );
 /// \f]
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
 /// \post a circuit returned visits each node once along the edges
-inline std::optional< Nodes > hamiltonianCircuit( const Adjacency & G );
+ADS_LEVEL_TAG inline std::optional< Nodes >
+hamiltonianCircuit( const Adjacency & G );
 
 /// an oriented cycle through every node once (\f$ n \ge 2 \f$), or nothing
 ///
@@ -320,7 +327,8 @@ inline std::optional< Nodes > hamiltonianCircuit( const Adjacency & G );
 /// \f]
 /// \pre \f$ G \f$ is square
 /// \post a cycle returned visits each node once along the edges
-inline std::optional< Nodes > hamiltonianCycle( const Adjacency & G );
+ADS_LEVEL_TAG inline std::optional< Nodes >
+hamiltonianCycle( const Adjacency & G );
 
 /// an oriented path through every node once, from \f$ r \f$ and to \f$ t \f$
 /// if given
@@ -341,9 +349,8 @@ inline std::optional< Nodes > hamiltonianCycle( const Adjacency & G );
 /// \pre \f$ G \f$ is square, \f$ r \f$ and \f$ t \f$ are nodes or \f$ -1 \f$
 /// \post a path returned visits each node once along the edges, from
 ///       \f$ r \f$ and to \f$ t \f$ if given
-inline std::optional< Nodes > hamiltonianPath( const Adjacency & G ,
-					       int r = -1 ,
-					       int t = -1 );
+ADS_LEVEL_TAG inline std::optional< Nodes >
+hamiltonianPath( const Adjacency & G , int r = -1 , int t = -1 );
 
 /// an unoriented chain through every node once
 ///
@@ -357,7 +364,8 @@ inline std::optional< Nodes > hamiltonianPath( const Adjacency & G ,
 /// \f]
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
 /// \post a chain returned visits each node once along the edges
-inline std::optional< Nodes > hamiltonianChain( const Adjacency & G );
+ADS_LEVEL_TAG inline std::optional< Nodes >
+hamiltonianChain( const Adjacency & G );
 
 /// a simple path from \f$ r \f$ to \f$ t \f$ of at least \f$ k \f$ edges, by
 /// backtrack
@@ -377,9 +385,9 @@ inline std::optional< Nodes > hamiltonianChain( const Adjacency & G );
 /// \pre \f$ G \f$ is square, \f$ r \f$ and \f$ t \f$ are nodes
 /// \post a path returned is simple, from \f$ r \f$ to \f$ t \f$, of at least
 ///       \f$ k \f$ edges
-inline std::optional< Nodes > longestPath( const Adjacency & G , int r ,
-					   int t ,
-					   int k );
+ADS_LEVEL_TAG inline std::optional< Nodes > longestPath( const Adjacency & G ,
+							 int r , int t ,
+							 int k );
 
 /// the most edges of a path from \f$ r \f$ to \f$ t \f$ in an acyclic
 /// oriented graph, \f$ -1 \f$ if \f$ t \f$ is not reachable;
@@ -401,7 +409,7 @@ inline std::optional< Nodes > longestPath( const Adjacency & G , int r ,
 /// \end{array}}
 /// \f]
 /// \pre \f$ G \f$ is square and acyclic, \f$ r \f$ and \f$ t \f$ are nodes
-inline int longestPathDag( const Adjacency & G , int r , int t );
+ADS_LEVEL_TAG inline int longestPathDag( const Adjacency & G , int r , int t );
 
 /// a spanning tree of the unoriented graph with at most \f$ k \f$ edges at
 /// each node, as \f$ n - 1 \f$ edges, by enumeration, or nothing
@@ -429,7 +437,7 @@ inline int longestPathDag( const Adjacency & G , int r , int t );
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
 /// \post the edges returned form a spanning tree with at most \f$ k \f$ at
 ///       each node
-inline std::optional< std::vector< std::pair< int , int > > >
+ADS_LEVEL_TAG inline std::optional< std::vector< std::pair< int , int > > >
 boundedSpanningTree( const Adjacency & G , int k );
 
 /*--------------------------------------------------------------------------*/
@@ -447,7 +455,8 @@ boundedSpanningTree( const Adjacency & G , int k );
 /// \end{array}}
 /// \f]
 /// \pre the literals of \f$ F \f$ are variables of \f$ x \f$
-inline bool satCertificate( const Cnf & F , const std::vector< bool > & x );
+ADS_LEVEL_TAG inline bool satCertificate( const Cnf & F ,
+					  const std::vector< bool > & x );
 
 /// an assignment of the \f$ n \f$ variables that satisfies \f$ F \f$, by
 /// backtrack with a clause checked as soon as its variables are set, or
@@ -472,8 +481,8 @@ inline bool satCertificate( const Cnf & F , const std::vector< bool > & x );
 /// \pre \f$ n \ge 0 \f$ and the literals of \f$ F \f$ are variables of
 ///      \f$ [ 0 , n ) \f$
 /// \post an assignment returned passes `satCertificate()`
-inline std::optional< std::vector< bool > > satisfiable( const Cnf & F ,
-							 int n );
+ADS_LEVEL_TAG inline std::optional< std::vector< bool > >
+satisfiable( const Cnf & F , int n );
 
 /// a 0-1 vector \f$ x \f$ with \f$ A x \le b \f$, by enumeration, or nothing
 ///
@@ -490,7 +499,7 @@ inline std::optional< std::vector< bool > > satisfiable( const Cnf & F ,
 /// \pre \f$ n \ge 0 \f$, \f$ A \f$ has \f$ n \f$ columns and as many rows as
 ///      \f$ b \f$
 /// \post a vector returned is 0-1 and satisfies \f$ A x \le b \f$
-inline std::optional< std::vector< int > >
+ADS_LEVEL_TAG inline std::optional< std::vector< int > >
 lp01( const std::vector< std::vector< long > > & A ,
       const std::vector< long > & b , int n );
 
@@ -518,8 +527,8 @@ lp01( const std::vector< std::vector< long > > & A ,
 /// \f]
 /// \pre \f$ A \f$ is not negative
 /// \post the places returned are distinct, of sum \f$ k \f$
-inline std::optional< Nodes > subsetSumExists( const std::vector< long > & A ,
-					       long k );
+ADS_LEVEL_TAG inline std::optional< Nodes >
+subsetSumExists( const std::vector< long > & A , long k );
 
 /// the places of a half of \f$ A \f$ of half the sum, or nothing
 ///
@@ -559,9 +568,10 @@ inline std::optional< Nodes > partition( const std::vector< long > & A );
 /// \pre \f$ p \f$ and \f$ v \f$ have the same size, \f$ v \f$ not negative
 /// \post the objects returned have volume at most \f$ C \f$ and profit at
 ///       least \f$ k \f$
-inline std::optional< Nodes > knapsackDecision( const std::vector< long > & p ,
-						const std::vector< long > & v ,
-						long C , long k );
+ADS_LEVEL_TAG inline std::optional< Nodes >
+knapsackDecision( const std::vector< long > & p ,
+		  const std::vector< long > & v ,
+		  long C , long k );
 
 /// the processor of each program, so that \f$ m \f$ processors run them all
 /// within time \f$ d \f$, or nothing (also if \f$ d < 0 \f$, even with no
@@ -589,7 +599,7 @@ inline std::optional< Nodes > knapsackDecision( const std::vector< long > & p ,
 /// \f]
 /// \pre \f$ m \ge 1 \f$ and \f$ t \f$ is not negative
 /// \post each processor returned is loaded at most \f$ d \f$
-inline std::optional< std::vector< int > >
+ADS_LEVEL_TAG inline std::optional< std::vector< int > >
 multiprocessorScheduling( const std::vector< long > & t , int m , long d );
 
 /// sets of three of \f$ \{ 0 , \ldots , m - 1 \} \f$ that partition it, by
@@ -615,7 +625,7 @@ multiprocessorScheduling( const std::vector< long > & t , int m , long d );
 /// \f]
 /// \pre each set has three distinct elements of \f$ [ 0 , m ) \f$
 /// \post the sets returned partition \f$ [ 0 , m ) \f$
-inline std::optional< Nodes >
+ADS_LEVEL_TAG inline std::optional< Nodes >
 exactCover3( const std::vector< std::array< int , 3 > > & Y , int m );
 
 /// a matching of \f$ q \f$ triples \f$ ( w , x , v ) \f$ of \f$ M \f$ with
@@ -634,7 +644,7 @@ exactCover3( const std::vector< std::array< int , 3 > > & Y , int m );
 /// \f]
 /// \pre the coordinates are in \f$ [ 0 , q ) \f$
 /// \post a matching returned has \f$ q \f$ triples
-inline std::optional< Nodes >
+ADS_LEVEL_TAG inline std::optional< Nodes >
 threeDimensionalMatching( const std::vector< std::array< int , 3 > > & M ,
 			  int q );
 
@@ -658,7 +668,7 @@ threeDimensionalMatching( const std::vector< std::array< int , 3 > > & M ,
 /// \f]
 /// \pre \f$ M \f$ and \f$ \mathit{ps} \f$ have the same size
 /// \post the bribes returned are a permutation of \f$ M \f$
-inline std::optional< std::vector< long > >
+ADS_LEVEL_TAG inline std::optional< std::vector< long > >
 bribes( std::vector< long > M , const std::vector< bool > & ps );
 
 /*--------------------------------------------------------------------------*/

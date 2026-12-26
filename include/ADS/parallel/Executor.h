@@ -439,7 +439,7 @@ class Sequential
  /// \f$ p = 1 \f$ (none if \f$ p = 0 \f$)
  /// \pre \f$ p \le 1 \f$
  template< class F >
- static void run( std::size_t p , F && f ) {
+ ADS_LEVEL_TAG static void run( std::size_t p , F && f ) {
   ADS_PRE( p <= 1 );
   detail::RunCaller caller;
   if( p == 1 )

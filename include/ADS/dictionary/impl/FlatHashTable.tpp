@@ -44,7 +44,6 @@ constexpr std::uint64_t detail::mulxPortable( std::uint64_t a ,
 
 namespace detail
 {
-ADS_ABI_BEGIN
 
 /// the fingerprint of each low byte b of a mixed hash, b or 1 for 0, in
 /// each of 4 bytes, so that SSE2 spreads it by one shuffle of words
@@ -56,20 +55,20 @@ alignas( 64 ) inline constexpr auto flatTags = []( void )
  return( t );
  }();
 
-ADS_ABI_END
 }  // end( namespace detail )
 
-ADS_ABI_BEGIN
+/// the table on the places of ADS, in the definitions below
+#define ADS_FLAT_NATIVE FlatHashTable< K, V, H, Eq, A, NoObservers >
 
-#if ! ADS_FLATHASH_BOOST
+/// the table on the places of Boost, in the definitions below
+#define ADS_FLAT_BOOSTED FlatHashTable< K, V, H, Eq, A, BoostPlaces >
 
 /*--------------------------------------------------------------------------*/
 /*---------------------- CONSTRUCTION AND DESTRUCTION ----------------------*/
 /*--------------------------------------------------------------------------*/
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::FlatHashTable( std::size_t n , H h ,
-						    Eq eq )
+ADS_FLAT_NATIVE::FlatHashTable( std::size_t n , H h , Eq eq )
     : f_h( std::move( h ) ) , f_eq( std::move( eq ) )
 {
  if( n > 0 )
@@ -77,9 +76,7 @@ FlatHashTable< K , V , H , Eq , A >::FlatHashTable( std::size_t n , H h ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::FlatHashTable( std::size_t n , H h ,
-						    Eq eq ,
-						const A & alloc )
+ADS_FLAT_NATIVE::FlatHashTable( std::size_t n , H h , Eq eq , const A & alloc )
     : Holder( alloc ) , f_h( std::move( h ) ) , f_eq( std::move( eq ) )
 {
  if( n > 0 )
@@ -87,7 +84,7 @@ FlatHashTable< K , V , H , Eq , A >::FlatHashTable( std::size_t n , H h ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::FlatHashTable( const FlatHashTable & o )
+ADS_FLAT_NATIVE::FlatHashTable( const FlatHashTable & o )
     : Holder( detail::copyAlloc( o.alloc() ) ) , f_h( o.f_h ) , f_eq( o.f_eq )
 {
  if constexpr( ! STD ) {  // on the allocator
@@ -128,15 +125,14 @@ FlatHashTable< K , V , H , Eq , A >::FlatHashTable( const FlatHashTable & o )
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::FlatHashTable( const FlatHashTable & o ,
-						const A & alloc )
+ADS_FLAT_NATIVE::FlatHashTable( const FlatHashTable & o , const A & alloc )
     : Holder( alloc ) , f_h( o.f_h ) , f_eq( o.f_eq )
 {
  copy( o );
  }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::copy( const FlatHashTable & o )
+void ADS_FLAT_NATIVE::copy( const FlatHashTable & o )
 {
  if( o.f_cap == 0 )
   return;
@@ -172,8 +168,7 @@ void FlatHashTable< K , V , H , Eq , A >::copy( const FlatHashTable & o )
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq ,
-	       A >::FlatHashTable( FlatHashTable && o ) noexcept
+ADS_FLAT_NATIVE::FlatHashTable( FlatHashTable && o ) noexcept
     : Holder( std::move( o.alloc() ) ) , f_ctrl( o.f_ctrl ) ,
       f_slot( o.f_slot ) ,
       f_cap( o.f_cap ) , f_mask( o.f_mask ) , f_shift( o.f_shift ) ,
@@ -187,8 +182,7 @@ FlatHashTable< K , V , H , Eq ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::FlatHashTable( FlatHashTable && o ,
-						const A & alloc )
+ADS_FLAT_NATIVE::FlatHashTable( FlatHashTable && o , const A & alloc )
     : Holder( alloc ) , f_h( o.f_h ) , f_eq( o.f_eq )
 {
  if( this->alloc() == o.alloc() ) {  // the places of o
@@ -204,8 +198,7 @@ FlatHashTable< K , V , H , Eq , A >::FlatHashTable( FlatHashTable && o ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A > &
-FlatHashTable< K , V , H , Eq , A >::operator=( FlatHashTable o ) noexcept
+ADS_FLAT_NATIVE & ADS_FLAT_NATIVE::operator=( FlatHashTable o ) noexcept
  requires detail::alwaysEqualAlloc< A >
 {
  swap( o );
@@ -213,8 +206,7 @@ FlatHashTable< K , V , H , Eq , A >::operator=( FlatHashTable o ) noexcept
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A > &
-FlatHashTable< K , V , H , Eq , A >::operator=( const FlatHashTable & o )
+ADS_FLAT_NATIVE & ADS_FLAT_NATIVE::operator=( const FlatHashTable & o )
  requires( ! detail::alwaysEqualAlloc< A > )
 {
  if( this == &o )
@@ -229,8 +221,7 @@ FlatHashTable< K , V , H , Eq , A >::operator=( const FlatHashTable & o )
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A > &
-FlatHashTable< K , V , H , Eq , A >::operator=( FlatHashTable && o )
+ADS_FLAT_NATIVE & ADS_FLAT_NATIVE::operator=( FlatHashTable && o )
  requires( ! detail::alwaysEqualAlloc< A > )
 {
  if( this == &o )
@@ -248,13 +239,13 @@ FlatHashTable< K , V , H , Eq , A >::operator=( FlatHashTable && o )
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::~FlatHashTable()
+ADS_FLAT_NATIVE::~FlatHashTable()
 {
  release();
  }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::swap( FlatHashTable & o ) noexcept(
+void ADS_FLAT_NATIVE::swap( FlatHashTable & o ) noexcept(
   detail::swapNoexcept< A > )
 {
  detail::swapCheck( this->alloc() , o.alloc() );
@@ -273,8 +264,7 @@ void FlatHashTable< K , V , H , Eq , A >::swap( FlatHashTable & o ) noexcept(
  }
 
 template< class K , class V , class H , class Eq , class A >
-auto FlatHashTable< K , V , H , Eq , A >::get_allocator( void ) const
-  -> allocator_type
+auto ADS_FLAT_NATIVE::get_allocator( void ) const -> allocator_type
 {
  return( this->alloc() );
  }
@@ -285,7 +275,7 @@ auto FlatHashTable< K , V , H , Eq , A >::get_allocator( void ) const
 
 template< class K , class V , class H , class Eq , class A >
 ADS_FLAT_INLINE std::optional< V >
-FlatHashTable< K , V , H , Eq , A >::lookup( const K & k ) const
+ADS_FLAT_NATIVE::lookup( const K & k ) const
 {
  const V * v = find( k );
  if( v )
@@ -294,35 +284,32 @@ FlatHashTable< K , V , H , Eq , A >::lookup( const K & k ) const
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE const V *
-FlatHashTable< K , V , H , Eq , A >::find( const K & k ) const
+ADS_FLAT_INLINE const V * ADS_FLAT_NATIVE::find( const K & k ) const
 {
  const Slot * s = locate( mix( k ) , k );
  return( s ? &s->kv.second : nullptr );
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE V * FlatHashTable< K , V , H , Eq , A >::find( const K & k )
+ADS_FLAT_INLINE V * ADS_FLAT_NATIVE::find( const K & k )
 {
  return( const_cast< V * >( std::as_const( *this ).find( k ) ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE bool FlatHashTable< K , V , H , Eq , A >::insert( const K & k ,
-							      const V & v )
+ADS_FLAT_INLINE bool ADS_FLAT_NATIVE::insert( const K & k , const V & v )
 {
  return( put( k , v ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE bool FlatHashTable< K , V , H , Eq , A >::insert( K && k ,
-							      V && v )
+ADS_FLAT_INLINE bool ADS_FLAT_NATIVE::insert( K && k , V && v )
 {
  return( put( std::move( k ) , std::move( v ) ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-bool FlatHashTable< K , V , H , Eq , A >::remove( const K & k )
+bool ADS_FLAT_NATIVE::remove( const K & k )
 {
  // the first group alone, the common case, as in locate(): the place j
  // found there is emptied by writing the whole group, whose address
@@ -364,38 +351,37 @@ bool FlatHashTable< K , V , H , Eq , A >::remove( const K & k )
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE bool
-FlatHashTable< K , V , H , Eq , A >::contains( const K & k ) const
+ADS_FLAT_INLINE bool ADS_FLAT_NATIVE::contains( const K & k ) const
 {
  return( find( k ) != nullptr );
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::size( void ) const
+std::size_t ADS_FLAT_NATIVE::size( void ) const
 {
  return( f_size );
  }
 
 template< class K , class V , class H , class Eq , class A >
-bool FlatHashTable< K , V , H , Eq , A >::empty( void ) const
+bool ADS_FLAT_NATIVE::empty( void ) const
 {
  return( f_size == 0 );
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::capacity( void ) const
+std::size_t ADS_FLAT_NATIVE::capacity( void ) const
 {
  return( f_cap );
  }
 
 template< class K , class V , class H , class Eq , class A >
-double FlatHashTable< K , V , H , Eq , A >::load( void ) const
+double ADS_FLAT_NATIVE::load( void ) const
 {
  return( f_cap ? double( f_size ) / f_cap : 0.0 );
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::deleted( void ) const
+std::size_t ADS_FLAT_NATIVE::deleted( void ) const
 {
  std::size_t d = 0;  // the empty places counted
  for( std::size_t g = 0 ; f_cap && ( g <= f_mask ) ; ++g )
@@ -405,20 +391,20 @@ std::size_t FlatHashTable< K , V , H , Eq , A >::deleted( void ) const
  }
 
 template< class K , class V , class H , class Eq , class A >
-bool FlatHashTable< K , V , H , Eq , A >::recount( void )
+bool ADS_FLAT_NATIVE::recount( void )
 {
  f_deleted = deleted();
  return( f_size + f_deleted + f_cap / 16 < f_max );
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::max_size( void ) const
+std::size_t ADS_FLAT_NATIVE::max_size( void ) const
 {
  return( bound( mostGroups() * SLOTS ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::reserve( std::size_t n )
+void ADS_FLAT_NATIVE::reserve( std::size_t n )
 {
  const std::size_t G = groups( n );
  if( G * SLOTS > f_cap )
@@ -426,7 +412,7 @@ void FlatHashTable< K , V , H , Eq , A >::reserve( std::size_t n )
  }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::clear( void )
+void ADS_FLAT_NATIVE::clear( void )
 {
  if constexpr( ! std::is_trivially_destructible_v< std::pair< K , V > > )
   each( [ & ]( std::size_t i ) { std::destroy_at( &slot( i )->kv ); } );
@@ -438,7 +424,7 @@ void FlatHashTable< K , V , H , Eq , A >::clear( void )
 
 template< class K , class V , class H , class Eq , class A >
 template< class F >
-void FlatHashTable< K , V , H , Eq , A >::forEach( F && f ) const
+void ADS_FLAT_NATIVE::forEach( F && f ) const
 {
  each( [ & ]( std::size_t i ) {
   const auto & kv = slot( i )->kv;
@@ -448,7 +434,7 @@ void FlatHashTable< K , V , H , Eq , A >::forEach( F && f ) const
 
 template< class K , class V , class H , class Eq , class A >
 template< class F >
-void FlatHashTable< K , V , H , Eq , A >::forEach( F && f )
+void ADS_FLAT_NATIVE::forEach( F && f )
 {
  each( [ & ]( std::size_t i ) {
   auto & kv = slot( i )->kv;
@@ -457,8 +443,7 @@ void FlatHashTable< K , V , H , Eq , A >::forEach( F && f )
  }
 
 template< class K , class V , class H , class Eq , class A >
-typename FlatHashTable< K , V , H , Eq , A >::const_iterator
-FlatHashTable< K , V , H , Eq , A >::begin( void ) const
+typename ADS_FLAT_NATIVE::const_iterator ADS_FLAT_NATIVE::begin( void ) const
 {
  if( f_size == 0 )
   return( end() );
@@ -469,16 +454,15 @@ FlatHashTable< K , V , H , Eq , A >::begin( void ) const
  }
 
 template< class K , class V , class H , class Eq , class A >
-typename FlatHashTable< K , V , H , Eq , A >::const_iterator
-FlatHashTable< K , V , H , Eq , A >::end( void ) const
+typename ADS_FLAT_NATIVE::const_iterator ADS_FLAT_NATIVE::end( void ) const
 {
  return( const_iterator( f_cap ? f_ctrl + f_mask + 1 : s_none + 2 ,
 			  f_slot + f_cap , FIRST ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-typename FlatHashTable< K , V , H , Eq , A >::const_iterator
-FlatHashTable< K , V , H , Eq , A >::erase( const_iterator it )
+typename ADS_FLAT_NATIVE::const_iterator
+ADS_FLAT_NATIVE::erase( const_iterator it )
 {
  const std::size_t i =
    std::size_t( it.f_g - f_ctrl ) * GROUP + lowest( it.f_m );
@@ -493,7 +477,7 @@ FlatHashTable< K , V , H , Eq , A >::erase( const_iterator it )
  }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::const_iterator::forward( void )
+void ADS_FLAT_NATIVE::const_iterator::forward( void )
 {
  do {  // the sentinel ends it
   ++f_g;
@@ -502,8 +486,8 @@ void FlatHashTable< K , V , H , Eq , A >::const_iterator::forward( void )
  }
 
 template< class K , class V , class H , class Eq , class A >
-typename FlatHashTable< K , V , H , Eq , A >::const_iterator &
-FlatHashTable< K , V , H , Eq , A >::const_iterator::operator--( void )
+typename ADS_FLAT_NATIVE::const_iterator &
+ADS_FLAT_NATIVE::const_iterator::operator--( void )
 {
  // the full places before this one in its group, else in a group before
  Mask m = fulls( *f_g ) & ( ( f_m & ( Mask( 0 ) - f_m ) ) - 1 );
@@ -522,8 +506,7 @@ FlatHashTable< K , V , H , Eq , A >::const_iterator::operator--( void )
 /*--------------------------------------------------------------------------*/
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE std::uint64_t
-FlatHashTable< K , V , H , Eq , A >::mix( const K & k ) const
+ADS_FLAT_INLINE std::uint64_t ADS_FLAT_NATIVE::mix( const K & k ) const
 {
  if constexpr( AVALANCHING )
   return( detail::hash64( f_h , k ) );
@@ -532,55 +515,25 @@ FlatHashTable< K , V , H , Eq , A >::mix( const K & k ) const
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE std::uint32_t
-FlatHashTable< K , V , H , Eq , A >::tag( std::uint64_t x )
+ADS_FLAT_INLINE std::uint32_t ADS_FLAT_NATIVE::tag( std::uint64_t x )
 {
  return( detail::flatTags[ x & 0xFF ] );
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE std::uint8_t
-FlatHashTable< K , V , H , Eq , A >::bit( std::uint64_t x )
+ADS_FLAT_INLINE std::uint8_t ADS_FLAT_NATIVE::bit( std::uint64_t x )
 {
  return( std::uint8_t( 1 << ( x & 7 ) ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE std::size_t
-FlatHashTable< K , V , H , Eq , A >::home( std::uint64_t x ) const
+ADS_FLAT_INLINE std::size_t ADS_FLAT_NATIVE::home( std::uint64_t x ) const
 {
  return( std::size_t( x >> f_shift ) );
  }
 
-#if ADS_FLAT_SIMD == 1
-
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE typename FlatHashTable< K , V , H , Eq , A >::Mask
-FlatHashTable< K , V , H , Eq , A >::match( const Group & c , std::uint32_t t )
-{
- return( Mask( detail::simd::here::bytesEqual16( c.c , std::uint8_t( t ) ) ) &
-	  0x7FFF );
- }
-
-template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE typename FlatHashTable< K , V , H , Eq , A >::Mask
-FlatHashTable< K , V , H , Eq , A >::empties( const Group & c )
-{
- return( match( c , EMPTY ) );
- }
-
-template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE typename FlatHashTable< K , V , H , Eq , A >::Mask
-FlatHashTable< K , V , H , Eq , A >::fulls( const Group & c )
-{
- return( empties( c ) ^ 0x7FFF );
- }
-
-#else
-
-template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE std::uint64_t
-FlatHashTable< K , V , H , Eq , A >::word( const std::uint8_t * c )
+ADS_FLAT_INLINE std::uint64_t ADS_FLAT_NATIVE::word( const std::uint8_t * c )
 {
  std::uint64_t w;
  std::memcpy( &w , c , 8 );
@@ -594,8 +547,7 @@ FlatHashTable< K , V , H , Eq , A >::word( const std::uint8_t * c )
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE std::uint64_t
-FlatHashTable< K , V , H , Eq , A >::zeros( std::uint64_t w )
+ADS_FLAT_INLINE std::uint64_t ADS_FLAT_NATIVE::zeros( std::uint64_t w )
 {
  // the low 7 bits of a byte plus 0x7F carry into its bit 7 unless they
  // are 0, and never into the next byte
@@ -604,8 +556,8 @@ FlatHashTable< K , V , H , Eq , A >::zeros( std::uint64_t w )
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE typename FlatHashTable< K , V , H , Eq , A >::Mask
-FlatHashTable< K , V , H , Eq , A >::gather( std::uint64_t z )
+ADS_FLAT_INLINE typename ADS_FLAT_NATIVE::Mask
+ADS_FLAT_NATIVE::gather( std::uint64_t z )
 {
  // the bit 8 j of z >> 7 times 2^( 56 - 7 j ) lands on the bit 56 + j, and
  // no two products share a bit
@@ -613,61 +565,63 @@ FlatHashTable< K , V , H , Eq , A >::gather( std::uint64_t z )
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE typename FlatHashTable< K , V , H , Eq , A >::Mask
-FlatHashTable< K , V , H , Eq , A >::match( const Group & c , std::uint32_t t )
+ADS_FLAT_INLINE typename ADS_FLAT_NATIVE::Mask
+ADS_FLAT_NATIVE::match( const Group & c , std::uint32_t t )
 {
+ // the same mask by the vectors of Highway and by broadword operations
+#if ADS_FLAT_SIMD == 1
+ return( Mask( detail::simd::here::bytesEqual16( c.c , std::uint8_t( t ) ) ) &
+	  0x7FFF );
+#else
  const std::uint64_t b = ( std::uint64_t( t ) << 32 ) | t;
  return( ( gather( zeros( word( c.c ) ^ b ) ) |
 	    ( gather( zeros( word( c.c + 8 ) ^ b ) ) << 8 ) ) &
 	  0x7FFF );
+#endif
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE typename FlatHashTable< K , V , H , Eq , A >::Mask
-FlatHashTable< K , V , H , Eq , A >::empties( const Group & c )
+ADS_FLAT_INLINE typename ADS_FLAT_NATIVE::Mask
+ADS_FLAT_NATIVE::empties( const Group & c )
 {
  return( match( c , EMPTY ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE typename FlatHashTable< K , V , H , Eq , A >::Mask
-FlatHashTable< K , V , H , Eq , A >::fulls( const Group & c )
+ADS_FLAT_INLINE typename ADS_FLAT_NATIVE::Mask
+ADS_FLAT_NATIVE::fulls( const Group & c )
 {
  return( empties( c ) ^ 0x7FFF );
  }
 
-#endif
-
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE std::size_t FlatHashTable< K , V , H , Eq ,
-					   A >::lowest( Mask m )
+ADS_FLAT_INLINE std::size_t ADS_FLAT_NATIVE::lowest( Mask m )
 {
  return( std::size_t( std::countr_zero( m ) ) >> STRIDE );
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE std::uint8_t &
-FlatHashTable< K , V , H , Eq , A >::ctrl( std::size_t i ) const
+ADS_FLAT_INLINE std::uint8_t & ADS_FLAT_NATIVE::ctrl( std::size_t i ) const
 {
  return( f_ctrl[ i / GROUP ].c[ i % GROUP ] );
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE typename FlatHashTable< K , V , H , Eq , A >::Slot *
-FlatHashTable< K , V , H , Eq , A >::slot( std::size_t i ) const
+ADS_FLAT_INLINE typename ADS_FLAT_NATIVE::Slot *
+ADS_FLAT_NATIVE::slot( std::size_t i ) const
 {
  return( f_slot + ( i - i / GROUP ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::offset( std::size_t G )
+std::size_t ADS_FLAT_NATIVE::offset( std::size_t G )
 {
  return( ( G * SLOTS * sizeof( Slot ) + ALIGN - 1 ) / ALIGN * ALIGN );
  }
 
 template< class K , class V , class H , class Eq , class A >
-typename FlatHashTable< K , V , H , Eq , A >::Slot *
-FlatHashTable< K , V , H , Eq , A >::allocate( std::size_t G , Group *& c )
+typename ADS_FLAT_NATIVE::Slot * ADS_FLAT_NATIVE::allocate( std::size_t G ,
+							    Group *& c )
 {
  // no cookie before the array, unlike new Slot[ n ] with a destructor; the
  // groups are implicit-lifetime bytes
@@ -695,8 +649,8 @@ FlatHashTable< K , V , H , Eq , A >::allocate( std::size_t G , Group *& c )
  }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::deallocate( Slot * s , Group * c ,
-						  std::size_t G ) noexcept
+void ADS_FLAT_NATIVE::deallocate( Slot * s , Group * c ,
+				  std::size_t G ) noexcept
 {
  if( G > JOIN )
   ::operator delete( static_cast< void * >( c ) , std::align_val_t( ALIGN ) );
@@ -704,8 +658,8 @@ void FlatHashTable< K , V , H , Eq , A >::deallocate( Slot * s , Group * c ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-typename FlatHashTable< K , V , H , Eq , A >::Slot *
-FlatHashTable< K , V , H , Eq , A >::obtain( std::size_t G , Group *& c )
+typename ADS_FLAT_NATIVE::Slot * ADS_FLAT_NATIVE::obtain( std::size_t G ,
+							  Group *& c )
 {
  using Traits = std::allocator_traits< LineAlloc >;
  LineAlloc la( this->alloc() );
@@ -732,8 +686,7 @@ FlatHashTable< K , V , H , Eq , A >::obtain( std::size_t G , Group *& c )
  }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::yield( Slot * s , Group * c ,
-					     std::size_t G ) noexcept
+void ADS_FLAT_NATIVE::yield( Slot * s , Group * c , std::size_t G ) noexcept
 {
  using Traits = std::allocator_traits< LineAlloc >;
  LineAlloc la( this->alloc() );
@@ -752,9 +705,8 @@ void FlatHashTable< K , V , H , Eq , A >::yield( Slot * s , Group * c ,
 /*--------------------------------------------------------------------------*/
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE typename FlatHashTable< K , V , H , Eq , A >::Slot *
-FlatHashTable< K , V , H , Eq , A >::scan( std::size_t g , Mask m ,
-				       const K & k ) const
+ADS_FLAT_INLINE typename ADS_FLAT_NATIVE::Slot *
+ADS_FLAT_NATIVE::scan( std::size_t g , Mask m , const K & k ) const
 {
  Slot * p = f_slot + g * SLOTS;
  ADS::detail::prefetchLine( p );  // issued while m is predicted
@@ -768,9 +720,8 @@ FlatHashTable< K , V , H , Eq , A >::scan( std::size_t g , Mask m ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE typename FlatHashTable< K , V , H , Eq , A >::Slot *
-FlatHashTable< K , V , H , Eq , A >::locate( std::uint64_t x ,
-					     const K & k ) const
+ADS_FLAT_INLINE typename ADS_FLAT_NATIVE::Slot *
+ADS_FLAT_NATIVE::locate( std::uint64_t x , const K & k ) const
 {
  // the whole inspection in line, with no call: a call would take the
  // registers that the loop of the caller keeps its values in, and the
@@ -792,9 +743,8 @@ FlatHashTable< K , V , H , Eq , A >::locate( std::uint64_t x ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-typename FlatHashTable< K , V , H , Eq , A >::Slot *
-FlatHashTable< K , V , H , Eq , A >::further( std::uint64_t x , std::size_t g ,
-					  KeyArg k ) const
+typename ADS_FLAT_NATIVE::Slot *
+ADS_FLAT_NATIVE::further( std::uint64_t x , std::size_t g , KeyArg k ) const
 {
  const std::uint32_t t = tag( x );
  for( std::size_t i = 1 ; i <= f_mask ; ++i ) {
@@ -810,7 +760,7 @@ FlatHashTable< K , V , H , Eq , A >::further( std::uint64_t x , std::size_t g ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::claim( std::uint64_t x )
+std::size_t ADS_FLAT_NATIVE::claim( std::uint64_t x )
 {
  std::size_t g = home( x );
  for( std::size_t i = 1 ; ; ++i ) {
@@ -823,8 +773,7 @@ std::size_t FlatHashTable< K , V , H , Eq , A >::claim( std::uint64_t x )
 
 template< class K , class V , class H , class Eq , class A >
 template< class KK , class VV >
-ADS_FLAT_INLINE bool FlatHashTable< K , V , H , Eq , A >::put( KK && k ,
-							       VV && v )
+ADS_FLAT_INLINE bool ADS_FLAT_NATIVE::put( KK && k , VV && v )
 {
  return(
    place< true >( std::forward< KK >( k ) , std::forward< VV >( v ) ).second );
@@ -833,7 +782,7 @@ ADS_FLAT_INLINE bool FlatHashTable< K , V , H , Eq , A >::put( KK && k ,
 template< class K , class V , class H , class Eq , class A >
 template< class... Args >
 ADS_FLAT_INLINE std::pair< V * , bool >
-FlatHashTable< K , V , H , Eq , A >::try_emplace( const K & k , Args &&... a )
+ADS_FLAT_NATIVE::try_emplace( const K & k , Args &&... a )
 {
  return( place< false >( k , std::forward< Args >( a )... ) );
  }
@@ -841,15 +790,15 @@ FlatHashTable< K , V , H , Eq , A >::try_emplace( const K & k , Args &&... a )
 template< class K , class V , class H , class Eq , class A >
 template< class... Args >
 ADS_FLAT_INLINE std::pair< V * , bool >
-FlatHashTable< K , V , H , Eq , A >::try_emplace( K && k , Args &&... a )
+ADS_FLAT_NATIVE::try_emplace( K && k , Args &&... a )
 {
  return( place< false >( std::move( k ) , std::forward< Args >( a )... ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
 template< bool Assign , class KK , class... Args >
-ADS_FLAT_INLINE std::pair< V * , bool >
-FlatHashTable< K , V , H , Eq , A >::place( KK && k , Args &&... a )
+ADS_FLAT_INLINE std::pair< V * , bool > ADS_FLAT_NATIVE::place( KK && k ,
+							       Args &&... a )
 {
  // the search of locate(), whose first group also gives the place of a
  // new key when it has an empty one, the common case
@@ -891,9 +840,7 @@ FlatHashTable< K , V , H , Eq , A >::place( KK && k , Args &&... a )
 
 template< class K , class V , class H , class Eq , class A >
 template< class KK , class... Args >
-std::size_t FlatHashTable< K , V , H , Eq , A >::grow( std::uint64_t x ,
-						       KK && k ,
-						   Args &&... a )
+std::size_t ADS_FLAT_NATIVE::grow( std::uint64_t x , KK && k , Args &&... a )
 {
  const std::size_t G = f_cap ? f_mask + 1 : 0;
  const bool twice = f_size + 1 > f_max / 2;
@@ -914,7 +861,7 @@ std::size_t FlatHashTable< K , V , H , Eq , A >::grow( std::uint64_t x ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::drop( std::size_t i )
+void ADS_FLAT_NATIVE::drop( std::size_t i )
 {
  std::destroy_at( &slot( i )->kv );
  ctrl( i ) = EMPTY;
@@ -923,8 +870,7 @@ void FlatHashTable< K , V , H , Eq , A >::drop( std::size_t i )
  }
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE void FlatHashTable< K , V , H , Eq , A >::vacate( Group & c ,
-							      std::size_t j )
+ADS_FLAT_INLINE void ADS_FLAT_NATIVE::vacate( Group & c , std::size_t j )
 {
 #if ADS_FLAT_SIMD == 1
  detail::simd::here::clearByte16( c.c , j );
@@ -935,7 +881,7 @@ ADS_FLAT_INLINE void FlatHashTable< K , V , H , Eq , A >::vacate( Group & c ,
 
 template< class K , class V , class H , class Eq , class A >
 template< class F >
-void FlatHashTable< K , V , H , Eq , A >::rebuild( std::size_t G , F && first )
+void ADS_FLAT_NATIVE::rebuild( std::size_t G , F && first )
 {
  FlatHashTable o( 0 , f_h , f_eq , this->alloc() );  // the new places, in o
  if constexpr( STD )
@@ -1053,7 +999,7 @@ void FlatHashTable< K , V , H , Eq , A >::rebuild( std::size_t G , F && first )
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::groups( std::size_t n )
+std::size_t ADS_FLAT_NATIVE::groups( std::size_t n )
 {
  if( n == 0 )
   return( 0 );
@@ -1067,7 +1013,7 @@ std::size_t FlatHashTable< K , V , H , Eq , A >::groups( std::size_t n )
  }
 
 template< class K , class V , class H , class Eq , class A >
-constexpr std::size_t FlatHashTable< K , V , H , Eq , A >::mostGroups( void )
+constexpr std::size_t ADS_FLAT_NATIVE::mostGroups( void )
 {
  // the slots and the G + 1 groups of allocate( G ), with the padding of
  // the slots to ALIGN and of the groups to a line
@@ -1078,15 +1024,14 @@ constexpr std::size_t FlatHashTable< K , V , H , Eq , A >::mostGroups( void )
  }
 
 template< class K , class V , class H , class Eq , class A >
-constexpr std::size_t FlatHashTable< K , V , H , Eq ,
-				     A >::bound( std::size_t m )
+constexpr std::size_t ADS_FLAT_NATIVE::bound( std::size_t m )
 {
  return( m - m / 8 );
  }
 
 template< class K , class V , class H , class Eq , class A >
 template< class F >
-void FlatHashTable< K , V , H , Eq , A >::each( F && f ) const
+void ADS_FLAT_NATIVE::each( F && f ) const
 {
  if( f_cap == 0 )
   return;
@@ -1096,7 +1041,7 @@ void FlatHashTable< K , V , H , Eq , A >::each( F && f ) const
  }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::release( bool pairs ) noexcept
+void ADS_FLAT_NATIVE::release( bool pairs ) noexcept
 {
  if( f_cap == 0 )
   return;
@@ -1114,7 +1059,7 @@ void FlatHashTable< K , V , H , Eq , A >::release( bool pairs ) noexcept
  }
 
 template< class K , class V , class H , class Eq , class A >
-bool FlatHashTable< K , V , H , Eq , A >::consistent( std::uint64_t x ) const
+bool ADS_FLAT_NATIVE::consistent( std::uint64_t x ) const
 {
  if( ( f_size + f_deleted > f_max ) || ( f_max != bound( f_cap ) ) )
   return( false );
@@ -1155,15 +1100,14 @@ bool FlatHashTable< K , V , H , Eq , A >::consistent( std::uint64_t x ) const
  return( ok && ( full == f_size ) );
  }
 
-#else
+#if ADS_FLATHASH_BOOST
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- THE PAIRS OF BOOST -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::FlatHashTable( std::size_t n , H h ,
-						    Eq eq )
+ADS_FLAT_BOOSTED::FlatHashTable( std::size_t n , H h , Eq eq )
     : f_map( 0 , std::move( h ) , std::move( eq ) )
 {
  if( n > 0 )
@@ -1171,9 +1115,8 @@ FlatHashTable< K , V , H , Eq , A >::FlatHashTable( std::size_t n , H h ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::FlatHashTable( std::size_t n , H h ,
-						    Eq eq ,
-						const A & alloc )
+ADS_FLAT_BOOSTED::FlatHashTable( std::size_t n , H h , Eq eq ,
+				 const A & alloc )
     : f_map( 0 , std::move( h ) , std::move( eq ) ,
 	     typename Map::allocator_type( alloc ) )
 {
@@ -1182,7 +1125,7 @@ FlatHashTable< K , V , H , Eq , A >::FlatHashTable( std::size_t n , H h ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::FlatHashTable( const FlatHashTable & o )
+ADS_FLAT_BOOSTED::FlatHashTable( const FlatHashTable & o )
     : Holder() ,
       f_map( o.f_map.bucket_count() , o.f_map.hash_function() ,
 	     o.f_map.key_eq() ,
@@ -1192,8 +1135,7 @@ FlatHashTable< K , V , H , Eq , A >::FlatHashTable( const FlatHashTable & o )
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::FlatHashTable( const FlatHashTable & o ,
-						const A & alloc )
+ADS_FLAT_BOOSTED::FlatHashTable( const FlatHashTable & o , const A & alloc )
     : f_map( o.f_map.bucket_count() , o.f_map.hash_function() ,
 	     o.f_map.key_eq() ,
 	     typename Map::allocator_type( alloc ) )
@@ -1202,24 +1144,21 @@ FlatHashTable< K , V , H , Eq , A >::FlatHashTable( const FlatHashTable & o ,
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq ,
-	       A >::FlatHashTable( FlatHashTable && o ) noexcept
+ADS_FLAT_BOOSTED::FlatHashTable( FlatHashTable && o ) noexcept
     : f_map( std::move( o.f_map ) )
 {
  o.f_map.clear();
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::FlatHashTable( FlatHashTable && o ,
-						const A & alloc )
+ADS_FLAT_BOOSTED::FlatHashTable( FlatHashTable && o , const A & alloc )
     : f_map( std::move( o.f_map ) , typename Map::allocator_type( alloc ) )
 {
  o.f_map.clear();
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A > &
-FlatHashTable< K , V , H , Eq , A >::operator=( FlatHashTable o ) noexcept
+ADS_FLAT_BOOSTED & ADS_FLAT_BOOSTED::operator=( FlatHashTable o ) noexcept
  requires detail::alwaysEqualAlloc< A >
 {
  swap( o );
@@ -1227,8 +1166,7 @@ FlatHashTable< K , V , H , Eq , A >::operator=( FlatHashTable o ) noexcept
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A > &
-FlatHashTable< K , V , H , Eq , A >::operator=( const FlatHashTable & o )
+ADS_FLAT_BOOSTED & ADS_FLAT_BOOSTED::operator=( const FlatHashTable & o )
  requires( ! detail::alwaysEqualAlloc< A > )
 {
  f_map = o.f_map;
@@ -1236,8 +1174,7 @@ FlatHashTable< K , V , H , Eq , A >::operator=( const FlatHashTable & o )
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A > &
-FlatHashTable< K , V , H , Eq , A >::operator=( FlatHashTable && o )
+ADS_FLAT_BOOSTED & ADS_FLAT_BOOSTED::operator=( FlatHashTable && o )
  requires( ! detail::alwaysEqualAlloc< A > )
 {
  if( this != &o ) {
@@ -1248,26 +1185,24 @@ FlatHashTable< K , V , H , Eq , A >::operator=( FlatHashTable && o )
  }
 
 template< class K , class V , class H , class Eq , class A >
-FlatHashTable< K , V , H , Eq , A >::~FlatHashTable()
+ADS_FLAT_BOOSTED::~FlatHashTable()
 { }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::swap( FlatHashTable & o ) noexcept(
+void ADS_FLAT_BOOSTED::swap( FlatHashTable & o ) noexcept(
   detail::swapNoexcept< A > )
 {
  f_map.swap( o.f_map );
  }
 
 template< class K , class V , class H , class Eq , class A >
-auto FlatHashTable< K , V , H , Eq , A >::get_allocator( void ) const
-  -> allocator_type
+auto ADS_FLAT_BOOSTED::get_allocator( void ) const -> allocator_type
 {
  return( allocator_type( f_map.get_allocator() ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::optional< V >
-FlatHashTable< K , V , H , Eq , A >::lookup( const K & k ) const
+std::optional< V > ADS_FLAT_BOOSTED::lookup( const K & k ) const
 {
  const auto it = f_map.find( k );
  if( it == f_map.end() )
@@ -1276,21 +1211,21 @@ FlatHashTable< K , V , H , Eq , A >::lookup( const K & k ) const
  }
 
 template< class K , class V , class H , class Eq , class A >
-const V * FlatHashTable< K , V , H , Eq , A >::find( const K & k ) const
+const V * ADS_FLAT_BOOSTED::find( const K & k ) const
 {
  const auto it = f_map.find( k );
  return( it == f_map.end() ? nullptr : &it->second );
  }
 
 template< class K , class V , class H , class Eq , class A >
-V * FlatHashTable< K , V , H , Eq , A >::find( const K & k )
+V * ADS_FLAT_BOOSTED::find( const K & k )
 {
  const auto it = f_map.find( k );
  return( it == f_map.end() ? nullptr : &it->second );
  }
 
 template< class K , class V , class H , class Eq , class A >
-bool FlatHashTable< K , V , H , Eq , A >::insert( const K & k , const V & v )
+bool ADS_FLAT_BOOSTED::insert( const K & k , const V & v )
 {
  const bool fresh = f_map.insert_or_assign( k , v ).second;
  ADS_POST( f_map.contains( k ) );
@@ -1299,7 +1234,7 @@ bool FlatHashTable< K , V , H , Eq , A >::insert( const K & k , const V & v )
  }
 
 template< class K , class V , class H , class Eq , class A >
-bool FlatHashTable< K , V , H , Eq , A >::insert( K && k , V && v )
+bool ADS_FLAT_BOOSTED::insert( K && k , V && v )
 {
  const auto [ it , fresh ] =
    f_map.insert_or_assign( std::move( k ) , std::move( v ) );
@@ -1310,8 +1245,7 @@ bool FlatHashTable< K , V , H , Eq , A >::insert( K && k , V && v )
 
 template< class K , class V , class H , class Eq , class A >
 template< class... Args >
-auto FlatHashTable< K , V , H , Eq , A >::try_emplace( const K & k ,
-						       Args &&... a )
+auto ADS_FLAT_BOOSTED::try_emplace( const K & k , Args &&... a )
   -> std::pair< V * , bool >
 {
  const auto [ it , fresh ] =
@@ -1322,7 +1256,7 @@ auto FlatHashTable< K , V , H , Eq , A >::try_emplace( const K & k ,
 
 template< class K , class V , class H , class Eq , class A >
 template< class... Args >
-auto FlatHashTable< K , V , H , Eq , A >::try_emplace( K && k , Args &&... a )
+auto ADS_FLAT_BOOSTED::try_emplace( K && k , Args &&... a )
   -> std::pair< V * , bool >
 {
  const auto [ it , fresh ] =
@@ -1332,7 +1266,7 @@ auto FlatHashTable< K , V , H , Eq , A >::try_emplace( K && k , Args &&... a )
  }
 
 template< class K , class V , class H , class Eq , class A >
-bool FlatHashTable< K , V , H , Eq , A >::remove( const K & k )
+bool ADS_FLAT_BOOSTED::remove( const K & k )
 {
  const detail::Kept k0( k );  // k may be the key removed
  const bool was = f_map.erase( k ) > 0;
@@ -1341,58 +1275,58 @@ bool FlatHashTable< K , V , H , Eq , A >::remove( const K & k )
  }
 
 template< class K , class V , class H , class Eq , class A >
-bool FlatHashTable< K , V , H , Eq , A >::contains( const K & k ) const
+bool ADS_FLAT_BOOSTED::contains( const K & k ) const
 {
  return( f_map.contains( k ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::size( void ) const
+std::size_t ADS_FLAT_BOOSTED::size( void ) const
 {
  return( f_map.size() );
  }
 
 template< class K , class V , class H , class Eq , class A >
-bool FlatHashTable< K , V , H , Eq , A >::empty( void ) const
+bool ADS_FLAT_BOOSTED::empty( void ) const
 {
  return( f_map.empty() );
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::capacity( void ) const
+std::size_t ADS_FLAT_BOOSTED::capacity( void ) const
 {
  return( f_map.bucket_count() );
  }
 
 template< class K , class V , class H , class Eq , class A >
-double FlatHashTable< K , V , H , Eq , A >::load( void ) const
+double ADS_FLAT_BOOSTED::load( void ) const
 {
  const std::size_t c = f_map.bucket_count();
  return( c ? double( f_map.size() ) / c : 0.0 );
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::fullLoad( void ) const
+std::size_t ADS_FLAT_BOOSTED::fullLoad( void ) const
 {
  const std::size_t c = f_map.bucket_count();
  return( c <= 29 ? c : std::size_t( 0.875f * float( c ) ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::deleted( void ) const
+std::size_t ADS_FLAT_BOOSTED::deleted( void ) const
 {
  const std::size_t f = fullLoad() , m = f_map.max_load();
  return( f > m ? f - m : 0 );
  }
 
 template< class K , class V , class H , class Eq , class A >
-std::size_t FlatHashTable< K , V , H , Eq , A >::max_size( void ) const
+std::size_t ADS_FLAT_BOOSTED::max_size( void ) const
 {
  return( f_map.max_size() );
  }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::reserve( std::size_t n )
+void ADS_FLAT_BOOSTED::reserve( std::size_t n )
 {
  if( n > f_map.max_size() )
   throw( std::length_error( "FlatHashTable::reserve: more pairs than "
@@ -1402,14 +1336,14 @@ void FlatHashTable< K , V , H , Eq , A >::reserve( std::size_t n )
  }
 
 template< class K , class V , class H , class Eq , class A >
-void FlatHashTable< K , V , H , Eq , A >::clear( void )
+void ADS_FLAT_BOOSTED::clear( void )
 {
  f_map.clear();
  }
 
 template< class K , class V , class H , class Eq , class A >
 template< class F >
-void FlatHashTable< K , V , H , Eq , A >::forEach( F && f ) const
+void ADS_FLAT_BOOSTED::forEach( F && f ) const
 {
  for( const auto & kv : f_map )
   f( kv.first , kv.second );
@@ -1417,29 +1351,28 @@ void FlatHashTable< K , V , H , Eq , A >::forEach( F && f ) const
 
 template< class K , class V , class H , class Eq , class A >
 template< class F >
-void FlatHashTable< K , V , H , Eq , A >::forEach( F && f )
+void ADS_FLAT_BOOSTED::forEach( F && f )
 {
  for( auto & kv : f_map )
   f( std::as_const( kv.first ) , kv.second );
  }
 
 template< class K , class V , class H , class Eq , class A >
-typename FlatHashTable< K , V , H , Eq , A >::const_iterator
-FlatHashTable< K , V , H , Eq , A >::begin( void ) const
+typename ADS_FLAT_BOOSTED::const_iterator
+ADS_FLAT_BOOSTED::begin( void ) const
 {
  return( const_iterator( f_map.cbegin() ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-typename FlatHashTable< K , V , H , Eq , A >::const_iterator
-FlatHashTable< K , V , H , Eq , A >::end( void ) const
+typename ADS_FLAT_BOOSTED::const_iterator ADS_FLAT_BOOSTED::end( void ) const
 {
  return( const_iterator( f_map.cend() ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
-typename FlatHashTable< K , V , H , Eq , A >::const_iterator
-FlatHashTable< K , V , H , Eq , A >::erase( const_iterator it )
+typename ADS_FLAT_BOOSTED::const_iterator
+ADS_FLAT_BOOSTED::erase( const_iterator it )
 {
  ADS_PRE( it.f_i != f_map.cend() );
  const const_iterator next = std::next( it );  // Boost moves no other pair
@@ -1449,9 +1382,10 @@ FlatHashTable< K , V , H , Eq , A >::erase( const_iterator it )
 
 #endif
 
-/*--------------------------------------------------------------------------*/
+#undef ADS_FLAT_NATIVE
+#undef ADS_FLAT_BOOSTED
 
-ADS_ABI_END
+/*--------------------------------------------------------------------------*/
 
 }  // end( namespace ADS )
 

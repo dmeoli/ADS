@@ -138,7 +138,7 @@ class MappedFile
  /// the bytes at \f$ p \f$, \f$ m \f$ of them, offered to the next
  /// `take()` of \f$ m \f$ bytes
  /// \pre there is a file, which holds \f$ p \f$
- void offer( void * p , std::size_t m ) const;
+ ADS_LEVEL_TAG void offer( void * p , std::size_t m ) const;
 
  /// the bytes offered, if \f$ m \f$ of them, taken; else null
  [[nodiscard]] void * take( std::size_t m ) const;

@@ -452,7 +452,7 @@ class ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle
  /// `mod::SubjectMember`), with a subject that can be moved (that of
  /// `NoObservers` and of `Dynamic<>`)
  /// \pre no pin of o lives
- Handle( Handle && o ) noexcept
+ ADS_LEVEL_TAG Handle( Handle && o ) noexcept
   requires( std::is_move_constructible_v< Member > )
      : f_m( o.f_m ) , f_l( std::move( o.f_l ) ) ,
        f_leaf( std::exchange( o.f_leaf , nullptr ) ) ,
@@ -470,7 +470,7 @@ class ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle
  Handle & operator=( Handle && ) = delete;
 
  /// the record given back to the domain, the spare nodes freed
- ~Handle();
+ ADS_LEVEL_TAG ~Handle();
 
  /// inserts the pair \f$ ( k , x ) \f$ if \f$ k \f$ is not in the map, and
  /// tells whether it did; linearizable at the upgrade of its leaf
@@ -691,12 +691,12 @@ class ConcurrentBTreeMap< K , V , Less , B , R , P >::Handle
  /// the full node n, of version v, split under its lock and that of its
  /// parent p, of version vp, n being the child i of p; false if a lock
  /// failed or n is no longer the root (p nil)
- bool split( Inner * p , std::uint64_t vp , int i , Node * n ,
-	     std::uint64_t v );
+ ADS_LEVEL_TAG bool split( Inner * p , std::uint64_t vp , int i , Node * n ,
+			   std::uint64_t v );
 
  /// the children j and j + 1 of n merged or evened, under the locks of
  /// the three, then let go
- void rebalance( Inner * n , int j , Node * a , Node * b );
+ ADS_LEVEL_TAG void rebalance( Inner * n , int j , Node * a , Node * b );
 
  /// the leaf whose range holds x (keys >= x, or > x if Strict), and its
  /// version; false for a restart

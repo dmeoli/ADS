@@ -122,7 +122,7 @@ struct AllPairs
 ///       \f$ G \f$ and are realized by \f$ p \f$, unless `negativeCycle`
 ///       (audit)
 template< Graph G >
-AllPairs< typename G::Weight > floydWarshall( const G & g );
+ADS_LEVEL_TAG AllPairs< typename G::Weight > floydWarshall( const G & g );
 
 /// the insertion of the edge \f$ ( a , b ) \f$ of cost \f$ w \f$,
 /// \f$ O( n^2 ) \f$
@@ -151,7 +151,7 @@ AllPairs< typename G::Weight > floydWarshall( const G & g );
 /// \post \f$ d[ a ][ b ] \le w \f$, and the distances are closed under the
 ///       triangle inequality (audit)
 template< class D >
-void addEdge( AllPairs< D > & R , int a , int b , const D & w );
+ADS_LEVEL_TAG void addEdge( AllPairs< D > & R , int a , int b , const D & w );
 
 /*--------------------------------------------------------------------------*/
 

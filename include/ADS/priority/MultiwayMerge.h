@@ -144,7 +144,7 @@ class FlatLoserTree
  public:
  /// the tree of \f$ k \f$ sources, all exhausted
  /// \pre \f$ 1 \le k < 2^{31} \f$
- explicit FlatLoserTree( std::size_t k , C less = C() );
+ ADS_LEVEL_TAG explicit FlatLoserTree( std::size_t k , C less = C() );
 
  /// the number of sources, \f$ k \f$
  [[nodiscard]] std::size_t sources( void ) const;
@@ -152,7 +152,7 @@ class FlatLoserTree
  /// before `build()`: the source \f$ s \f$ starts with the key \f$ x \f$,
  /// whose address is kept if `T` is large
  /// \pre \f$ s < k \f$
- void start( std::size_t s , const T & x );
+ ADS_LEVEL_TAG void start( std::size_t s , const T & x );
 
  /// plays the matches of the keys given by `start()`, in \f$ O( K ) \f$
  /// time
@@ -181,18 +181,18 @@ class FlatLoserTree
  ///     \text{ exhausted source last}
  /// \end{array}}
  /// \f]
- void build( void );
+ ADS_LEVEL_TAG void build( void );
 
  /// whether all the sources are exhausted
  [[nodiscard]] bool empty( void ) const;
 
  /// the source with the smallest key
  /// \pre not `empty()`
- [[nodiscard]] std::size_t winner( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t winner( void ) const;
 
  /// the key of the winner
  /// \pre not `empty()`
- [[nodiscard]] const T & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const;
 
  /// the winner takes the key \f$ x \f$, and the matches on its path are
  /// replayed, \f$ \log_2 K \f$ matches
@@ -212,12 +212,12 @@ class FlatLoserTree
  /// \end{array}}
  /// \f]
  /// \pre not `empty()`
- void replaceTop( const T & x );
+ ADS_LEVEL_TAG void replaceTop( const T & x );
 
  /// the winner is exhausted, and the matches on its path are replayed as by
  /// `replaceTop()`, with the largest key and the source marked as exhausted
  /// \pre not `empty()`
- void exhaustTop( void );
+ ADS_LEVEL_TAG void exhaustTop( void );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -255,7 +255,7 @@ class FlatLoserTree
  [[nodiscard]] bool beats( const Node & a , const Node & b ) const;
 
  /// replays the matches of the leaf of cur up to the root
- void replay( Node cur );
+ ADS_LEVEL_TAG void replay( Node cur );
 
  /// the winner is not beaten by any source, \f$ O( K ) \f$
  [[nodiscard]] bool winnerIsBest( void ) const;
@@ -314,8 +314,8 @@ class FlatLoserTree
 /// \pre each range sorted by `less` (an audit)
 /// \post the output sorted, with the items of the ranges (an audit)
 template< class I , class O , class C = std::less<> >
-O multiwayMerge( const std::vector< std::pair< I , I > > & R , O out ,
-		 C less = C() );
+ADS_LEVEL_TAG O multiwayMerge( const std::vector< std::pair< I , I > > & R ,
+			       O out , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 

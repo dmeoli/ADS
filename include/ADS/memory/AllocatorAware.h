@@ -187,7 +187,7 @@ inline constexpr bool swapNoexcept =
 /// \f$ a \f$ and \f$ b \f$ exchanged in a swap, if `A` propagates on it
 /// \pre \f$ a = b \f$ otherwise
 template< class A >
-void swapAlloc( A & a , A & b ) noexcept( swapNoexcept< A > )
+ADS_LEVEL_TAG void swapAlloc( A & a , A & b ) noexcept( swapNoexcept< A > )
 {
  if constexpr( swapPropagates< A > ) {
   using std::swap;
@@ -308,8 +308,9 @@ class AllocArray : private AllocHolder< RebindAlloc< A , T > >
 /// and \f$ b \f$ that do not exchange them
 /// \pre \f$ a = b \f$ if `A` does not propagate on a swap
 template< class A >
-void swapCheck( [[maybe_unused]] const A & a ,
-		[[maybe_unused]] const A & b ) noexcept( swapNoexcept< A > )
+ADS_LEVEL_TAG void
+swapCheck( [[maybe_unused]] const A & a ,
+	   [[maybe_unused]] const A & b ) noexcept( swapNoexcept< A > )
 {
  if constexpr( ! swapPropagates< A > && ! alwaysEqualAlloc< A > )
   ADS_PRE( a == b );

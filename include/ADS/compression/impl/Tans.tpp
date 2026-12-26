@@ -50,7 +50,7 @@ tansSpread( const std::array< std::uint32_t , 256 > & f )
 /// the k that brings X >> k into [ f , 2 f ); with m = R + 1 -
 /// ceil( log2 f ), delta = 2^16 m - 2^m f, so that k is m - 1 below
 /// X = 2^m f and m from there on (and R for f = 1)
-inline std::uint32_t tansDelta( std::uint32_t f )
+ADS_LEVEL_TAG inline std::uint32_t tansDelta( std::uint32_t f )
 {
  ADS_PRE( ( f >= 1 ) && ( f <= kTansStates ) );
  if( f == 1 )

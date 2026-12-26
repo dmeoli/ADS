@@ -241,7 +241,7 @@ class DenseMatrix
 
  /// the matrix of the rows of the `Matrix` of the book
  /// \pre the rows have the same length
- explicit DenseMatrix( const Matrix< T > & A );
+ ADS_LEVEL_TAG explicit DenseMatrix( const Matrix< T > & A );
 
  /// the number \f$ m \f$ of rows
  [[nodiscard]] std::size_t rows( void ) const { return( f_m ); }
@@ -250,13 +250,14 @@ class DenseMatrix
 
  /// the entry \f$ ( i , j ) \f$, at the place \f$ i n + j \f$
  /// \pre \f$ i < \mathrm{rows}() \f$ and \f$ j < \mathrm{cols}() \f$
- [[nodiscard]] T & operator()( std::size_t i , std::size_t j ) {
+ ADS_LEVEL_TAG [[nodiscard]] T & operator()( std::size_t i , std::size_t j ) {
   ADS_PRE( ( i < f_m ) && ( j < f_n ) );
   return( f_A[ i * f_n + j ] );
   }
  /// the entry \f$ ( i , j ) \f$ of a constant matrix
  /// \pre \f$ i < \mathrm{rows}() \f$ and \f$ j < \mathrm{cols}() \f$
- [[nodiscard]] const T & operator()( std::size_t i , std::size_t j ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator()( std::size_t i ,
+						   std::size_t j ) const {
   ADS_PRE( ( i < f_m ) && ( j < f_n ) );
   return( f_A[ i * f_n + j ] );
   }
@@ -325,8 +326,8 @@ void gemm( std::size_t m , std::size_t n , std::size_t k , T alpha ,
 /// \f$ \alpha = 1 \f$ and \f$ \beta = 0 \f$
 /// \pre `A.cols() == B.rows()`
 template< class T >
-DenseMatrix< T > multiply( const DenseMatrix< T > & A ,
-			   const DenseMatrix< T > & B );
+ADS_LEVEL_TAG DenseMatrix< T > multiply( const DenseMatrix< T > & A ,
+					 const DenseMatrix< T > & B );
 
 /// the transpose \f$ A^T \f$, by blocks of \f$ 32 \times 32 \f$
 ///
@@ -371,9 +372,9 @@ DenseMatrix< T > transpose( const DenseMatrix< T > & A );
 /// \f]
 /// \pre `A.cols() == B.rows()` and \f$ \mathit{cutoff} \ge 2 \f$
 template< class T >
-DenseMatrix< T > multiplyStrassen( const DenseMatrix< T > & A ,
-				   const DenseMatrix< T > & B ,
-				   std::size_t cutoff = 3072 );
+ADS_LEVEL_TAG DenseMatrix< T > multiplyStrassen( const DenseMatrix< T > & A ,
+						 const DenseMatrix< T > & B ,
+						 std::size_t cutoff = 3072 );
 
 /*--------------------------------------------------------------------------*/
 

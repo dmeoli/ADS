@@ -343,7 +343,7 @@ inline U64 gcd( U64 s , U64 m );
 /// \f]
 /// \pre \f$ s \ge 0 \f$ and \f$ m \ge 0 \f$
 /// \post \f$ d = p s + q m \f$, checked modulo \f$ 2^{64} \f$
-inline std::tuple< long long , long long , long long >
+ADS_LEVEL_TAG inline std::tuple< long long , long long , long long >
 extendedEuclid( long long s , long long m );
 
 /// the inverse \f$ p \in [ 0 , m ) \f$ of \f$ s \f$, with
@@ -362,7 +362,7 @@ extendedEuclid( long long s , long long m );
 /// \f]
 /// \pre \f$ m \ge 1 \f$, \f$ s \ge 0 \f$ and \f$ \gcd( s , m ) = 1 \f$
 /// \post \f$ s r \equiv 1 \pmod{m} \f$
-inline long long modInverse( long long s , long long m );
+ADS_LEVEL_TAG inline long long modInverse( long long s , long long m );
 
 /// the Mersenne prime \f$ 2^{61} - 1 \f$
 inline constexpr U64 kMersenne61 = ( U64( 1 ) << 61 ) - 1;
@@ -389,7 +389,7 @@ inline constexpr U64 kMersenne61 = ( U64( 1 ) << 61 ) - 1;
 /// \f$ p \f$.
 /// \pre \f$ a < 2^{61} - 1 \f$ and \f$ b < 2^{61} - 1 \f$
 /// \post the result is below \f$ 2^{61} - 1 \f$
-[[nodiscard]] constexpr U64 mulMod61( U64 a , U64 b );
+ADS_LEVEL_TAG [[nodiscard]] constexpr U64 mulMod61( U64 a , U64 b );
 
 /// the product \f$ a b \bmod m \f$, exact for any \f$ a \f$, \f$ b \f$ and
 /// \f$ m \f$: by the product of 64 bits for \f$ m \le 2^{32} \f$, by
@@ -412,7 +412,7 @@ inline constexpr U64 kMersenne61 = ( U64( 1 ) << 61 ) - 1;
 /// \f]
 /// \pre \f$ m \ge 1 \f$
 /// \post the result is below \f$ m \f$
-[[nodiscard]] constexpr U64 mulMod( U64 a , U64 b , U64 m );
+ADS_LEVEL_TAG [[nodiscard]] constexpr U64 mulMod( U64 a , U64 b , U64 m );
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS Montgomery64 ----------------------------*/
@@ -439,7 +439,7 @@ class Montgomery64
  /// \f]
  /// \pre \f$ n \f$ is odd
  /// \post \f$ n \cdot \mathit{inv} \equiv 1 \pmod{2^{64}} \f$
- explicit constexpr Montgomery64( U64 n );
+ ADS_LEVEL_TAG explicit constexpr Montgomery64( U64 n );
 
  /// the modulus \f$ n \f$
  [[nodiscard]] constexpr U64 modulus( void ) const { return( f_n ); }
@@ -469,7 +469,8 @@ class Montgomery64
  /// \end{array}}
  /// \f]
  /// \pre \f$ a < n \f$ and \f$ b < n \f$
- [[nodiscard]] [[gnu::always_inline]] constexpr U64 mul( U64 a , U64 b ) const;
+ ADS_LEVEL_TAG [[nodiscard]] [[gnu::always_inline]] constexpr U64
+ mul( U64 a , U64 b ) const;
 
  /// the form of \f$ x^v \f$, \f$ x \f$ a form
  ///
@@ -489,7 +490,7 @@ class Montgomery64
  /// \end{array}}
  /// \f]
  /// \pre \f$ x < n \f$
- [[nodiscard]] constexpr U64 pow( U64 x , U64 v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] constexpr U64 pow( U64 x , U64 v ) const;
 
  private:
  /// the reduction \f$ \mathrm{REDC}( T ) = T R^{-1} \bmod n \f$ of
@@ -536,7 +537,7 @@ class Montgomery64
 /// \end{array}}
 /// \f]
 /// \pre \f$ m \ge 1 \f$
-inline U64 powMod( U64 x , U64 v , U64 m );
+ADS_LEVEL_TAG inline U64 powMod( U64 x , U64 v , U64 m );
 
 /// the primality of \f$ n \f$ by the divisions by
 /// \f$ 2 , \ldots , \lfloor \sqrt{n} \rfloor \f$ (the primo() of the book)
@@ -575,7 +576,7 @@ inline bool isPrimeTrial( U64 n );
 /// \end{array}}
 /// \f]
 /// \pre \f$ n \ge 3 \f$ odd and \f$ 1 \le b < n \f$
-inline bool witness( U64 n , U64 b );
+ADS_LEVEL_TAG inline bool witness( U64 n , U64 b );
 
 /// the primality of \f$ n \f$ by the test of Miller and Rabin on \f$ K \f$
 /// random bases, wrong with probability at most \f$ ( 1 / 4 )^K \f$, and
@@ -596,7 +597,7 @@ inline bool witness( U64 n , U64 b );
 /// \f]
 /// \pre \f$ K \ge 0 \f$
 template< class R >
-bool millerRabin( U64 n , int K , R & rng );
+ADS_LEVEL_TAG bool millerRabin( U64 n , int K , R & rng );
 
 /// the primality of \f$ n \f$, exact for every \f$ n \f$ of 64 bits
 ///
@@ -639,7 +640,7 @@ inline bool isPrime( U64 n );
 /// \end{array}}
 /// \f]
 /// \post the primes up to \f$ n \f$, as `isPrimeTrial()` finds them (audit)
-inline std::vector< U64 > sieve( U64 n );
+ADS_LEVEL_TAG inline std::vector< U64 > sieve( U64 n );
 
 /// the prime factors of \f$ n \f$, with their multiplicity, increasing, by
 /// the divisions by the primes below 4096, the elliptic curves of Lenstra
@@ -699,7 +700,7 @@ inline std::vector< U64 > sieve( U64 n );
 /// \f]
 /// \pre \f$ n \ge 1 \f$
 /// \post their product is \f$ n \f$ and each one is prime (audit)
-inline std::vector< U64 > factorize( U64 n );
+ADS_LEVEL_TAG inline std::vector< U64 > factorize( U64 n );
 
 /*--------------------------------------------------------------------------*/
 

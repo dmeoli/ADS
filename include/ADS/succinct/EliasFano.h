@@ -211,7 +211,7 @@ class BasicEliasFano
  /// \pre as for a vector
  template< std::forward_iterator I , std::sentinel_for< I > S >
   requires std::convertible_to< std::iter_reference_t< I > , U >
- BasicEliasFano( I first , S last , U u );
+ ADS_LEVEL_TAG BasicEliasFano( I first , S last , U u );
 
  /// the sequence \f$ x \f$ in the universe \f$ [ 0 , u ) \f$, built on the
  /// threads of `ex`: the items cut into chunks of a multiple of 64 items,
@@ -246,7 +246,7 @@ class BasicEliasFano
  /// \f]
  /// \pre as for a vector
  template< Executor E >
- BasicEliasFano( E & ex , std::span< const U > x , U u );
+ ADS_LEVEL_TAG BasicEliasFano( E & ex , std::span< const U > x , U u );
 
  /// the sequence \f$ x \f$ in the universe \f$ [ 0 , x_{n-1} + 1 ) \f$,
  /// built on the threads of `ex`
@@ -277,7 +277,7 @@ class BasicEliasFano
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] U access( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] U access( std::size_t i ) const;
 
  /// the item \f$ i \f$, as `access()`
  /// \pre \f$ i < \f$ `size()`
@@ -306,7 +306,7 @@ class BasicEliasFano
  /// \f]
  /// \post the items before it are \f$ < x \f$, the one at it is
  ///       \f$ \ge x \f$
- [[nodiscard]] std::size_t nextGEQ( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t nextGEQ( U x ) const;
 
  /// whether \f$ x \f$ is an item, by `nextGEQ()`
  [[nodiscard]] bool contains( U x ) const;
@@ -350,7 +350,7 @@ class BasicEliasFano
 
   /// the item
   /// \pre `valid()`
-  [[nodiscard]] U value( void ) const {
+  ADS_LEVEL_TAG [[nodiscard]] U value( void ) const {
    ADS_PRE( valid() );
    return( f_x );
    }
@@ -373,7 +373,7 @@ class BasicEliasFano
   /// \end{array}}
   /// \f]
   /// \pre `valid()`
-  void next( void );
+  ADS_LEVEL_TAG void next( void );
 
   /// the item, as `value()`
   /// \pre `valid()`
@@ -402,7 +402,7 @@ class BasicEliasFano
  /// the cursor on the item \f$ i \f$ (past the last one if \f$ i = n \f$),
  /// placed by one select
  /// \pre \f$ i \le \f$ `size()`
- [[nodiscard]] Cursor cursor( std::size_t i = 0 ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Cursor cursor( std::size_t i = 0 ) const;
 
 /*----------------------------- THE PERSISTENCE ----------------------------*/
 

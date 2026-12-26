@@ -207,8 +207,8 @@ template< Executor E , class F >
 /// \f]
 /// \pre \f$ |\mathit{flags}| = |A| \f$
 template< Executor E , class T , class F >
-[[nodiscard]] std::vector< T > pack( E & ex , const std::vector< T > & A ,
-				     const std::vector< F > & flags );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< T >
+pack( E & ex , const std::vector< T > & A , const std::vector< F > & flags );
 
 /// the indices \f$ i \in [ 0 , n ) \f$ with \f$ \mathit{pred}( i ) \f$, in
 /// increasing order: the pack above of the indices, the predicate evaluated
@@ -273,8 +273,8 @@ flatten( E & ex , const std::vector< std::vector< T > > & L ,
 /// \f]
 /// \pre \f$ \mathit{key}( i ) < m \f$ for every \f$ i < n \f$
 template< Executor E , class K >
-[[nodiscard]] std::vector< std::size_t > histogram( E & ex , std::size_t n ,
-						    K && key , std::size_t m );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
+histogram( E & ex , std::size_t n , K && key , std::size_t m );
 
 /// the counts of the unsigned integers of \f$ A \f$, less than \f$ m \f$:
 /// `histogram()` above with \f$ \mathit{key}( i ) = A[ i ] \f$
@@ -354,7 +354,7 @@ std::vector< std::size_t > countingSort( E & ex , std::vector< T > & A ,
 /// \post \f$ A \f$ is sorted by the keys, equal keys in their former order
 ///       (an audit)
 template< Executor E , class T , class K >
-void integerSort( E & ex , std::span< T > A , K && key , int b );
+ADS_LEVEL_TAG void integerSort( E & ex , std::span< T > A , K && key , int b );
 
 /// `integerSort()` above on a vector
 template< Executor E , class T , class K >
@@ -379,7 +379,8 @@ void radixSortBy( E & ex , std::vector< T > & A , K key );
 ///      that is made by default and moved
 /// \post as `radixSortSoA()`
 template< Executor E , std::unsigned_integral K , class... V >
-void radixSortSoA( E & ex , std::span< K > k , std::span< V >... v );
+ADS_LEVEL_TAG void radixSortSoA( E & ex , std::span< K > k ,
+				 std::span< V >... v );
 
 /// the items of \f$ A \f$ reordered so that those of equal keys are
 /// adjacent, the keys hashed by \f$ h \f$
@@ -412,7 +413,8 @@ void radixSortSoA( E & ex , std::span< K > k , std::span< V >... v );
 template< Executor E , class T , class K ,
 	  class H = DefaultHash<
 	    std::decay_t< std::invoke_result_t< K & , const T & > > > >
-void semisort( E & ex , std::vector< T > & A , K && key , H hash = H() );
+ADS_LEVEL_TAG void semisort( E & ex , std::vector< T > & A , K && key ,
+			     H hash = H() );
 
 /// the pairs \f$ ( k , V_k ) \f$ of the distinct keys \f$ k \f$ of the pairs
 /// of \f$ A \f$ and of the vectors \f$ V_k \f$ of their values, in the order

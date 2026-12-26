@@ -135,7 +135,7 @@ class SuffixAutomaton
  /// \end{array}}
  /// \f]
  /// \post at most \f$ 2 |S c| \f$ states (an invariant)
- void extend( unsigned char c );
+ ADS_LEVEL_TAG void extend( unsigned char c );
 
  /// whether \f$ P \f$ is a substring of \f$ S \f$, by following \f$ P \f$
  /// from the start

@@ -123,7 +123,7 @@ concept IndexedDeque = requires( D d , const typename D::value_type & x )
 /// \f]
 /// \post each item moved by \f$ r \f$ places, circularly (an audit)
 template< class T >
-void rotateArray( std::span< T > a , std::size_t r );
+ADS_LEVEL_TAG void rotateArray( std::span< T > a , std::size_t r );
 
 /// the item of rank \f$ i \f$ of \f$ l \f$ moved to the rank
 /// \f$ ( i + r ) \bmod n \f$: the `rotate()` of the list if it has one,
@@ -146,7 +146,7 @@ void rotateArray( std::span< T > a , std::size_t r );
 /// \f]
 /// \post each item moved by \f$ r \f$ ranks, circularly (an audit)
 template< IndexedList L >
-void rotate( L & l , std::size_t r );
+ADS_LEVEL_TAG void rotate( L & l , std::size_t r );
 
 /*--------------------------------------------------------------------------*/
 

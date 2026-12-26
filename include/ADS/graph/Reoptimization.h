@@ -330,14 +330,14 @@ class EventQueue
 
  /// the solves of each outcome so far
  /// \pre \f$ \mathit{outcome} \in \{ 0 , 1 , 2 \} \f$
- [[nodiscard]] long long count( int outcome ) const {
+ ADS_LEVEL_TAG [[nodiscard]] long long count( int outcome ) const {
   ADS_PRE( ( outcome >= 0 ) && ( outcome < 3 ) );
   return( f_count[ outcome ] );
   }
 
  /// the solves of each cause so far
  /// \pre \f$ c \in [ 1 , \mathrm{Reopt::CAUSES} ) \f$
- [[nodiscard]] long long byCause( int c ) const {
+ ADS_LEVEL_TAG [[nodiscard]] long long byCause( int c ) const {
   ADS_PRE( ( c > 0 ) && ( c < Reopt::CAUSES ) );
   return( f_byCause[ c ] );
   }
@@ -350,7 +350,7 @@ class EventQueue
  /// from scratch when the events coalesced exceed \f$ \mathit{ratio} \f$
  /// times the edges: \f$ \rho \f$ of the policy
  /// \pre \f$ \mathit{ratio} \ge 0 \f$
- void setRecomputeRatio( double ratio )
+ ADS_LEVEL_TAG void setRecomputeRatio( double ratio )
   requires requires( P & p ) { p.rho = 0.0; }
  {
   ADS_PRE( ratio >= 0 );
@@ -458,7 +458,8 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// the shortest paths from \f$ r \f$ in \f$ g \f$, computed by `how` at
  /// the first query
  /// \pre \f$ r \f$ is a node of \f$ g \f$
- ShortestPathsObserver( const G & g , int r , Frontier how = Frontier::HEAP );
+ ADS_LEVEL_TAG ShortestPathsObserver( const G & g , int r ,
+				      Frontier how = Frontier::HEAP );
 
  /// brings the tree up to date
  ///
@@ -518,7 +519,7 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
 
  /// the distance of \f$ v \f$, `infinity()` if not reachable
  /// \pre \f$ 0 \le v < \f$ the bound of the names of the graph
- [[nodiscard]] Weight distance( int v ) {
+ ADS_LEVEL_TAG [[nodiscard]] Weight distance( int v ) {
   solve();
   ADS_PRE( ( v >= 0 ) && ( v < int( f_R.d.size() ) ) );
   return( f_R.d[ v ] );
@@ -531,7 +532,7 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
 /*--------------------------------------------------------------------------*/
  private:
  /// the body of `solve()`, which marks the solution stale if it throws
- void answer( void );
+ ADS_LEVEL_TAG void answer( void );
 
  using B = EventQueue< Weight , P >;
 
@@ -613,7 +614,7 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
  /// the forest of \f$ g \f$, computed by Kruskal at the first query;
  /// \f$ \alpha = 1 \f$ if the policy is a `RatioPolicy`
  /// \pre \f$ g \f$ is unoriented
- explicit SpanningForestObserver( const G & g );
+ ADS_LEVEL_TAG explicit SpanningForestObserver( const G & g );
 
  /// brings the forest up to date
  ///
@@ -676,7 +677,7 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
 /*--------------------------------------------------------------------------*/
  private:
  /// the body of `solve()`, which marks the solution stale if it throws
- void answer( void );
+ ADS_LEVEL_TAG void answer( void );
 
  using B = EventQueue< Weight , P >;
  using Event = GraphEvent< Weight >;  ///< the type of the events
@@ -796,12 +797,12 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
 			///< \f$ F \f$
  int f_n = 0;           ///< the bound of the nodes
  /// the copy of the edges, by their keys
- FlatHashTable< std::uint64_t , Rec > f_E;
+ ADS::detail::NativeFlatHashTable< std::uint64_t , Rec > f_E;
 
  /// the record of the edge of key \f$ k \f$, valid until the next
  /// insertion of an edge
  /// \pre the edge is in the copy
- Rec & rec( std::uint64_t k ) {
+ ADS_LEVEL_TAG Rec & rec( std::uint64_t k ) {
   Rec * const r = f_E.find( k );
   ADS_PRE( r != nullptr );
   return( *r );
@@ -809,7 +810,7 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
 
  /// the record of the edge of key \f$ k \f$, constant
  /// \pre the edge is in the copy
- const Rec & rec( std::uint64_t k ) const {
+ ADS_LEVEL_TAG const Rec & rec( std::uint64_t k ) const {
   const Rec * const r = f_E.find( k );
   ADS_PRE( r != nullptr );
   return( *r );
@@ -833,8 +834,8 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
  /// weights of its pair when the pair has parallel edges, and turned into
  /// the change of the least of them, which the forest sees: whether the
  /// least changes (else nothing is left of it)
- bool fold( int u , int v , std::optional< Weight > & w0 ,
-	    std::optional< Weight > & w1 );
+ ADS_LEVEL_TAG bool fold( int u , int v , std::optional< Weight > & w0 ,
+			  std::optional< Weight > & w1 );
 
  /// the weights of the pairs with parallel edges, all of them, the least
  /// being that of the copy
@@ -956,8 +957,9 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  /// `long long` does not hold), or on parallel arcs whose total is beyond
  /// it, and the next query computes from scratch
  /// \pre \f$ s \f$ and \f$ t \f$ are distinct nodes of \f$ g \f$
- MaxFlowObserver( const G & g , int s , int t , Augment how = Augment::DINIC ,
-		  Augment cold = Augment::PUSH_RELABEL );
+ ADS_LEVEL_TAG MaxFlowObserver( const G & g , int s , int t ,
+				Augment how = Augment::DINIC ,
+				Augment cold = Augment::PUSH_RELABEL );
 
  /// brings the flow up to date
  ///
@@ -1010,7 +1012,7 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
 /*--------------------------------------------------------------------------*/
  private:
  /// the body of `solve()`, which marks the solution stale if it throws
- void answer( void );
+ ADS_LEVEL_TAG void answer( void );
 
  using B = EventQueue< Weight , P >;
 
@@ -1055,7 +1057,7 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  FlowNetwork f_net{ 0 };  ///< the network
  E f_engine;              ///< the engine of the solves
  /// the number of the arc \f$ ( u , v ) \f$ in the network
- FlatHashTable< std::uint64_t , int > f_arc;
+ ADS::detail::NativeFlatHashTable< std::uint64_t , int > f_arc;
  long long f_value = 0;    ///< \f$ | f | \f$
  std::vector< bool > f_S;  ///< the side of \f$ s \f$
 
@@ -1139,7 +1141,7 @@ class AssignmentObserver : public EventQueue< typename G::Weight , P >
 /*--------------------------------------------------------------------------*/
  private:
  /// the body of `solve()`, which marks the solution stale if it throws
- void answer( void );
+ ADS_LEVEL_TAG void answer( void );
 
  using B = EventQueue< Weight , P >;
 

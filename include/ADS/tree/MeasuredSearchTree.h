@@ -134,7 +134,7 @@ class MeasuredSearchTree
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes \f$ k \f$, if it is there, in \f$ O( h ) \f$ time
  ///
@@ -157,7 +157,7 @@ class MeasuredSearchTree
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;

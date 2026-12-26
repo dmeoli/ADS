@@ -19,8 +19,11 @@
  * All the other classes keep one layout whatever the backends, and are the
  * same class in both units, which may share them (e.g., a `ThreadPool`, the
  * executors, the containers): a backend changes only the code of some of
- * their operations, with the same results. Those whose inline code follows
- * the flags of the compiler have the inline namespace of `Abi.h`.
+ * their operations, with the same results. A class of ADS that holds a
+ * vector or a hash table holds the one of ADS whatever the backends
+ * (`detail::InlineVector`, `detail::NativeFlatHashTable`), so that it is
+ * one of them; the flags of the compiler change no layout but that of
+ * `ConcurrentFlatTable` (`cfg_flat_cas16`), as `Abi.h` says.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n

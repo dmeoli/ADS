@@ -113,7 +113,7 @@ class MPMCQueue
 
  /// the empty queue of capacity \f$ c \f$
  /// \pre \f$ c \ge 2 \f$ is a power of 2
- explicit MPMCQueue( std::size_t capacity );
+ ADS_LEVEL_TAG explicit MPMCQueue( std::size_t capacity );
  /// no copy, since the threads share it by its address
  MPMCQueue( const MPMCQueue & ) = delete;
  /// no copy, since the threads share it by its address

@@ -79,14 +79,14 @@ class CellHeap
 
  /// the atom \f$ k \f$
  /// \pre \f$ k \ge 0 \f$
- static Value atom( long k );
+ ADS_LEVEL_TAG static Value atom( long k );
 
  /// whether \f$ v \f$ is the address of a cell
  [[nodiscard]] static bool isCell( Value v );
 
  /// the heap of \f$ n \f$ cells, all free
  /// \pre \f$ n \ge 1 \f$
- explicit CellHeap( std::size_t n );
+ ADS_LEVEL_TAG explicit CellHeap( std::size_t n );
 
  /// a new cell with the fields `car` and `cdr`, after a collection if no
  /// cell is free, which keeps `car` and `cdr` and the cells reachable from
@@ -106,27 +106,27 @@ class CellHeap
  /// \end{array}}
  /// \f]
  /// \pre a cell is free after the collection
- Value cons( Value car , Value cdr );
+ ADS_LEVEL_TAG Value cons( Value car , Value cdr );
 
  /// the field `car` of the cell \f$ c \f$
  /// \pre \f$ c \f$ is a cell of the heap, not free
- [[nodiscard]] Value car( Value c ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Value car( Value c ) const;
 
  /// the field `cdr` of the cell \f$ c \f$
  /// \pre \f$ c \f$ is a cell of the heap, not free
- [[nodiscard]] Value cdr( Value c ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Value cdr( Value c ) const;
 
  /// the field `car` of the cell \f$ c \f$ set to \f$ v \f$
  /// \pre \f$ c \f$ is a cell of the heap, not free
- void setCar( Value c , Value v );
+ ADS_LEVEL_TAG void setCar( Value c , Value v );
 
  /// the field `cdr` of the cell \f$ c \f$ set to \f$ v \f$
  /// \pre \f$ c \f$ is a cell of the heap, not free
- void setCdr( Value c , Value v );
+ ADS_LEVEL_TAG void setCdr( Value c , Value v );
 
  /// the cell \f$ c \f$ made a root, once more
  /// \pre \f$ c \f$ is a cell of the heap, not free
- void addRoot( Value c );
+ ADS_LEVEL_TAG void addRoot( Value c );
 
  /// one of the roots \f$ c \f$ removed, if there is one
  void removeRoot( Value c );
@@ -195,7 +195,7 @@ class CellHeap
 
  /// `collect( reversal )` with \f$ a \f$ and \f$ b \f$ roots too, if they
  /// are cells
- std::size_t sweep( bool reversal , Value a , Value b );
+ ADS_LEVEL_TAG std::size_t sweep( bool reversal , Value a , Value b );
 
  /// the cells reachable from the roots and from \f$ a \f$ and \f$ b \f$,
  /// by a plain visit

@@ -102,7 +102,8 @@ struct GridSquare
 /// \pre \f$ A \f$ is a rectangle
 /// \post all the cells of the square inside \f$ A \f$ and nonzero (audit)
 template< class T >
-GridSquare largestSquare( const std::vector< std::vector< T > > & A );
+ADS_LEVEL_TAG GridSquare
+largestSquare( const std::vector< std::vector< T > > & A );
 
 /// the number of the paths from the upper left to the lower right cell of
 /// \f$ B \f$, each step right or down, through nonzero cells only; 0 for
@@ -127,7 +128,7 @@ GridSquare largestSquare( const std::vector< std::vector< T > > & A );
 /// \f]
 /// \pre \f$ B \f$ is a rectangle
 template< class C = std::uint64_t , class T >
-C countLatticePaths( const std::vector< std::vector< T > > & B );
+ADS_LEVEL_TAG C countLatticePaths( const std::vector< std::vector< T > > & B );
 
 /*--------------------------------------------------------------------------*/
 

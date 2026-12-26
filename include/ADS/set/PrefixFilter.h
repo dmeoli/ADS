@@ -237,12 +237,12 @@ class PrefixFilter
  /// the empty filter for \f$ n \f$ keys, its bins at the load 0.95 when
  /// they are in, at least one bin
  /// \pre \f$ n < 2^{32} \f$
- explicit PrefixFilter( std::size_t n , H h = H() );
+ ADS_LEVEL_TAG explicit PrefixFilter( std::size_t n , H h = H() );
 
  /// \f$ x \f$ into the filter by `insertHash()` of its hash, false (and
  /// nothing changed) if \f$ n \f$ keys are in
  /// \post `maybe( x )` if true
- bool insert( const T & x );
+ ADS_LEVEL_TAG bool insert( const T & x );
 
  /// whether \f$ x \f$ may be in the set, by `maybeHash()` of its hash:
  /// false only if \f$ x \f$ is not in the set
@@ -416,8 +416,8 @@ class PrefixFilter
 
  /// \f$ ( q , r ) \f$ put into \f$ B \f$, which holds \f$ c < 25 \f$
  /// remainders, \f$ w \f$ its header
- static void put( Bin & B , std::uint64_t w , unsigned q , unsigned r ,
-		  unsigned c );
+ ADS_LEVEL_TAG static void put( Bin & B , std::uint64_t w , unsigned q ,
+				unsigned r , unsigned c );
 
  /// the bins for \f$ n \f$ keys, at least one
  [[nodiscard]] static std::size_t binsFor( std::size_t n );

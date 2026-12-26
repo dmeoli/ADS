@@ -197,7 +197,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ s \f$ is a node, the costs are not negative, \f$ \Delta > 0 \f$
 template< Executor E , Graph G >
-[[nodiscard]] std::vector< typename G::Weight >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< typename G::Weight >
 deltaStepping( E & ex , const G & g , int s , typename G::Weight delta );
 
 /// the distances from \f$ s \f$ by the \f$ \rho \f$-stepping of Dong, Gu,
@@ -230,7 +230,7 @@ deltaStepping( E & ex , const G & g , int s , typename G::Weight delta );
 /// \f]
 /// \pre \f$ s \f$ is a node, the costs are not negative, \f$ \rho \ge 1 \f$
 template< Executor E , Graph G >
-[[nodiscard]] std::vector< typename G::Weight >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< typename G::Weight >
 rhoStepping( E & ex , const G & g , int s ,
 	     std::size_t rho = std::size_t( 1 ) << 20 );
 

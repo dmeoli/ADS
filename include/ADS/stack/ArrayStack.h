@@ -92,7 +92,7 @@ class ArrayStack
 
  /// the item on top, \f$ A[ n - 1 ] \f$
  /// \pre the stack is not empty
- [[nodiscard]] const T & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const;
 
  /// removes the item on top and returns it
  ///
@@ -106,7 +106,7 @@ class ArrayStack
  /// \f]
  /// \pre the stack is not empty
  /// \post one item less, the old top returned
- T pop( void );
+ ADS_LEVEL_TAG T pop( void );
 
  /// puts \f$ v \f$ on top
  ///
@@ -119,7 +119,7 @@ class ArrayStack
  /// \f]
  /// \pre the stack is not full
  /// \post one item more, \f$ v \f$ on top
- void push( const T & v );
+ ADS_LEVEL_TAG void push( const T & v );
 
  /// the number of items, \f$ n \f$
  [[nodiscard]] std::size_t size( void ) const;

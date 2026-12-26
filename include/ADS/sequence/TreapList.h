@@ -127,12 +127,12 @@ class TreapList
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & get( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & get( std::size_t i ) const;
 
  /// the item of index \f$ i \f$ replaced by \f$ v \f$, by the descent of
  /// `get()`
  /// \pre \f$ i < n \f$
- void set( std::size_t i , const T & v );
+ ADS_LEVEL_TAG void set( std::size_t i , const T & v );
 
  /// \f$ v \f$ inserted at the index \f$ i \f$, in \f$ O( \log n ) \f$
  /// expected time
@@ -154,7 +154,7 @@ class TreapList
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le n \f$
- void add( std::size_t i , const T & v );
+ ADS_LEVEL_TAG void add( std::size_t i , const T & v );
 
  /// the item of index \f$ i \f$, as `get( i )` (the name of `IndexedList`)
  /// \pre \f$ i < n \f$
@@ -165,7 +165,7 @@ class TreapList
  /// the item of index \f$ i \f$, to be read or written, by the search of
  /// `get()`
  /// \pre \f$ i < n \f$
- [[nodiscard]] T & operator[]( std::size_t i ) {
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( std::size_t i ) {
   ADS_PRE( i < size() );
   return( nodeAt( i )->item );
   }
@@ -187,7 +187,7 @@ class TreapList
  /// \f$ O( \log n ) \f$ expected time, the node rotated down as in
  /// `Treap::remove()`
  /// \pre \f$ i < n \f$
- T remove( std::size_t i );
+ ADS_LEVEL_TAG T remove( std::size_t i );
 
  /// the items of index \f$ i \f$ to \f$ n - 1 \f$ taken out and returned as
  /// a sequence, by the split of the treap at \f$ i \f$, in
@@ -208,7 +208,7 @@ class TreapList
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le n \f$
- [[nodiscard]] TreapList truncate( std::size_t i );
+ ADS_LEVEL_TAG [[nodiscard]] TreapList truncate( std::size_t i );
 
  /// the items of \f$ s \f$ appended, in order, and \f$ s \f$ left empty, by
  /// the join of the two treaps, in \f$ O( \log n ) \f$ expected time
@@ -226,7 +226,7 @@ class TreapList
  ///     \ \textbf{return}\ b
  /// \end{array}}
  /// \f]
- void absorb( TreapList & s );
+ ADS_LEVEL_TAG void absorb( TreapList & s );
 
 /*--------------------------------------------------------------------------*/
  private:

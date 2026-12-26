@@ -134,7 +134,7 @@ class IndexedSkipList
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes \f$ k \f$, if it is there, in \f$ O( \log n ) \f$ expected
  /// time: on each level of its node the link that reaches it is replaced by
@@ -162,7 +162,7 @@ class IndexedSkipList
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;
@@ -315,7 +315,7 @@ class IndexedSkipList
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < n \f$
- [[nodiscard]] const_iterator select( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const_iterator select( std::size_t i ) const;
 
  private:
  /// the tower of \f$ x \f$, that of the head if \f$ x \f$ is nil

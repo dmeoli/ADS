@@ -214,26 +214,28 @@ class Probing
  /// \f$ h = h( k ) \f$
  /// \pre \f$ m > 0 \f$
  /// \post the result is below \f$ m \f$
- [[nodiscard]] std::size_t at( std::size_t h , std::size_t i ,
-			       std::size_t m ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t at( std::size_t h , std::size_t i ,
+					     std::size_t m ) const;
 
  /// the step \f$ H_\delta( k ) \f$ of the double hashing, coprime with
  /// \f$ m \f$ when \f$ m \f$ is prime or a power of two
  /// \pre \f$ m > 0 \f$
- [[nodiscard]] static std::size_t step( std::size_t h , std::size_t m );
+ ADS_LEVEL_TAG [[nodiscard]] static std::size_t step( std::size_t h ,
+						      std::size_t m );
 
  /// the constant difference \f$ H( k , i + 1 ) - H( k , i ) \bmod m \f$ of
  /// the linear inspection and of the double hashing, so that a scan adds it
  /// instead of computing \f$ H( k , i ) \f$; 0 for the other inspections
  /// \pre \f$ m > 0 \f$
- [[nodiscard]] std::size_t stride( std::size_t h , std::size_t m ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t stride( std::size_t h ,
+						 std::size_t m ) const;
 
  /// whether the sequence can work with a table of size \f$ m \f$
  [[nodiscard]] bool works( std::size_t m ) const;
 
  /// checks that the sequence works with \f$ m \f$
  /// \pre `works( m )`
- void check( std::size_t m ) const;
+ ADS_LEVEL_TAG void check( std::size_t m ) const;
 
  /// the permutation of the pseudo-random inspection drawn for the size
  /// \f$ m \f$, nothing for the other inspections: `at()` draws it the
@@ -299,8 +301,8 @@ class OpenHashTable
  /// the empty table of size m with the given inspection, which
  /// restructures itself or not
  /// \pre \f$ m > 0 \f$ and `probe.works( m )`
- OpenHashTable( std::size_t m , Probing probe , bool restructure = false ,
-		H h = H() );
+ ADS_LEVEL_TAG OpenHashTable( std::size_t m , Probing probe ,
+			      bool restructure = false , H h = H() );
 
 /*--------------------------------------------------------------------------*/
 
@@ -354,13 +356,13 @@ class OpenHashTable
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is in the table
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, leaving a deleted place, by
  /// `scan( k , false )` of `lookup()`; the table, if it restructures itself,
  /// halves below the load \f$ 1 / 8 \f$
  /// \post \f$ k \f$ is not in the table
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;
@@ -392,11 +394,11 @@ class OpenHashTable
 
  /// the state of the place \f$ i \f$
  /// \pre \f$ i \f$ is less than `capacity()`
- [[nodiscard]] Slot slot( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Slot slot( std::size_t i ) const;
 
  /// the key in the place \f$ i \f$
  /// \pre \f$ i \f$ is less than `capacity()` and the place is full
- [[nodiscard]] const K & keyAt( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const K & keyAt( std::size_t i ) const;
 
  /// the places examined by the last operation
  [[nodiscard]] std::size_t probes( void ) const;
@@ -477,7 +479,7 @@ class OpenHashTable
  /// where the
  /// inspection stopped (nil, or the last after m inspections); for an
  /// insertion of a key that is not there, the first deleted place met
- std::size_t scan( const K & k , bool insert ) const;
+ ADS_LEVEL_TAG std::size_t scan( const K & k , bool insert ) const;
 
  /// the hash \f$ h( k ) \f$, or `h.place( k , m )` for a `PlaceHash`
  [[nodiscard]] std::size_t hashOf( const K & k ) const;

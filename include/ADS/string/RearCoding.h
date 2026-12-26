@@ -139,7 +139,7 @@ using RearPair = std::pair< std::size_t , std::string >;
 /// \end{array}}
 /// \f]
 /// \post `rearDecode()` of the result is \f$ D \f$ (audit)
-[[nodiscard]] inline std::vector< RearPair >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< RearPair >
 rearCode( const std::vector< std::string > & D );
 
 /// the strings of the rear coding \f$ R \f$
@@ -158,7 +158,7 @@ rearCode( const std::vector< std::string > & D );
 /// \f]
 /// \pre each \f$ r \f$ is at most the length of the string before (0 for
 ///      the first one)
-[[nodiscard]] inline std::vector< std::string >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::string >
 rearDecode( const std::vector< RearPair > & R );
 
 /*--------------------------------------------------------------------------*/
@@ -203,8 +203,8 @@ class RearCodedDictionary
  /// \f]
  /// \pre \f$ D \f$ is sorted (audit), and \f$ b \ge 1 \f$
  /// \throw std::length_error if a string has \f$ 2^{30} \f$ bytes or more
- explicit RearCodedDictionary( const std::vector< std::string > & D ,
-			       std::size_t b = 16 );
+ ADS_LEVEL_TAG explicit RearCodedDictionary(
+   const std::vector< std::string > & D , std::size_t b = 16 );
 
  /// the number \f$ n \f$ of strings
  [[nodiscard]] std::size_t size( void ) const;
@@ -231,7 +231,7 @@ class RearCodedDictionary
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] std::string access( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string access( std::size_t i ) const;
 
  /// the place of \f$ Q \f$, `size()` if it is not a string of the
  /// dictionary, by the search of `lexicographicPosition()`, which tells

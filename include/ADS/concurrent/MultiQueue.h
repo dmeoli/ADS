@@ -200,9 +200,9 @@ class MultiQueue
  /// \f$ s \f$ operations, with the draws from the seed `seed`;
  /// \f$ n = 2 p \f$ for \f$ p \f$ threads, \f$ n = 1 \f$ an exact queue
  /// \pre \f$ n \ge 1 \f$ and \f$ s \ge 1 \f$
- explicit MultiQueue( std::size_t n , unsigned s = 16 ,
-		      std::uint64_t seed = 1 ,
-		      Less less = Less() );
+ ADS_LEVEL_TAG explicit MultiQueue( std::size_t n , unsigned s = 16 ,
+				    std::uint64_t seed = 1 ,
+				    Less less = Less() );
 
  /// no copy, since the threads share it by its address
  MultiQueue( const MultiQueue & ) = delete;
@@ -325,7 +325,7 @@ class MultiQueue
 
  /// a pair taken from the first queue found not empty, from the queue r
  /// on, each locked in turn; nothing if all are empty
- std::optional< Entry > scan( std::size_t r );
+ ADS_LEVEL_TAG std::optional< Entry > scan( std::size_t r );
 
  std::size_t f_n;                      ///< the number of the queues
  unsigned f_s;                         ///< the stickiness
@@ -386,7 +386,7 @@ class MultiQueue< K , T , Less , H >::Handle
  ///     \text{ into } H_j;\ I_j \gets \emptyset
  /// \end{array}}
  /// \f]
- void push( K k , T x );
+ ADS_LEVEL_TAG void push( K k , T x );
 
  /// puts the pairs of \f$ [ \mathit{first} , \mathit{last} ) \f$, which
  /// convert to `Entry`, all into one of the two queues kept, under one lock,
@@ -401,7 +401,7 @@ class MultiQueue< K , T , Less , H >::Handle
  /// also when the conversion of a pair or a put throws (since 0.2.0), so
  /// that a caller that counts the pairs counts those in the queue
  template< class It >
- void pushAll( It first , It last , std::size_t & placed );
+ ADS_LEVEL_TAG void pushAll( It first , It last , std::size_t & placed );
 
  /// the least pair of the better of the two queues kept, or of the first
  /// draw of two queues whose better one is free; nothing if a scan of all
@@ -440,7 +440,7 @@ class MultiQueue< K , T , Less , H >::Handle
  /// 19 & \quad \textbf{return nil}
  /// \end{array}}
  /// \f]
- std::optional< Entry > tryPop( void );
+ ADS_LEVEL_TAG std::optional< Entry > tryPop( void );
 
 /*--------------------------------------------------------------------------*/
  private:

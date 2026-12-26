@@ -395,7 +395,7 @@ class JoinTree
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes \f$ k \f$, if it is there, in \f$ O( \log n ) \f$ time; tells
  /// `Erased` (by one more descent, only when someone listens)
@@ -665,11 +665,11 @@ class JoinTree
 /*------------------------ THE CHANGES, UNOBSERVED -------------------------*/
 
  /// insert() with no event
- void insertPlain( const K & k , const V & v );
+ ADS_LEVEL_TAG void insertPlain( const K & k , const V & v );
  /// remove() with no event
- void removePlain( const K & k );
+ ADS_LEVEL_TAG void removePlain( const K & k );
  /// assign() with no event
- bool assignPlain( const K & k , const V & v );
+ ADS_LEVEL_TAG bool assignPlain( const K & k , const V & v );
 
 /*------------------------- THE CHANGES, OBSERVED --------------------------*/
 

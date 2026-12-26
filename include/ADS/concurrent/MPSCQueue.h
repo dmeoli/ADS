@@ -203,7 +203,7 @@ class MPSCQueue
   /// \f]
   /// \pre the handle comes from `producer()`
   template< class... Args >
-  void emplace( Args &&... args );
+  ADS_LEVEL_TAG void emplace( Args &&... args );
 
   /// enqueues copies of the \f$ n \f$ items from `first`, in their
   /// order, published at once by one store of the count of each block
@@ -211,7 +211,7 @@ class MPSCQueue
   /// 0.2.0); a copy or an allocation that throws enqueues none of them
   /// \pre the handle comes from `producer()`
   template< class It >
-  void pushMany( It first , std::size_t n );
+  ADS_LEVEL_TAG void pushMany( It first , std::size_t n );
 
   /// enqueues a copy of \f$ v \f$, as `emplace()`
   void push( const T & v ) { emplace( v ); }
@@ -222,7 +222,7 @@ class MPSCQueue
   /// wakes the consumer if it sleeps in `waitPop()` or `waitPopInto()`,
   /// after pushes: a fence and the read of a line when it does not
   /// \pre the handle comes from `producer()`
-  void notify( void ) {
+  ADS_LEVEL_TAG void notify( void ) {
    ADS_PRE( f_lane != nullptr );
    f_lane->wait->notify();
    }
@@ -324,7 +324,7 @@ class MPSCQueue
 
  /// the items of `popInto()`, sleeping until at least one comes
  /// \pre \f$ n \ge 1 \f$
- std::size_t waitPopInto( T * out , std::size_t n ) {
+ ADS_LEVEL_TAG std::size_t waitPopInto( T * out , std::size_t n ) {
   ADS_PRE( n >= 1 );
   std::size_t k = 0;
   f_wait.await( [ & ] { return( ( k = popInto( out , n ) ) > 0 ); } );

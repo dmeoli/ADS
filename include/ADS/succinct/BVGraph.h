@@ -162,8 +162,9 @@ class BVGraph
  /// \f]
  /// \pre each \f$ a[ u ] \f$ strictly increasing in \f$ [ 0 , n ) \f$,
  ///      \f$ w , r \ge 1 \f$ and \f$ \mathit{lmin} \ge 2 \f$
- explicit BVGraph( const std::vector< List > & a , std::size_t w = 7 ,
-		   std::size_t r = 3 , std::size_t lmin = 4 );
+ ADS_LEVEL_TAG explicit BVGraph( const std::vector< List > & a ,
+				 std::size_t w = 7 , std::size_t r = 3 ,
+				 std::size_t lmin = 4 );
 
  /// the number of nodes, \f$ n \f$
  [[nodiscard]] std::size_t order( void ) const;
@@ -173,7 +174,7 @@ class BVGraph
 
  /// the number of successors of \f$ x \f$, the first code of its list
  /// \pre \f$ x < \mathrm{order}() \f$
- [[nodiscard]] std::size_t outdegree( std::size_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t outdegree( std::size_t x ) const;
 
  /// the successors of \f$ x \f$, in increasing order
  ///
@@ -203,11 +204,11 @@ class BVGraph
  /// \end{array}}
  /// \f]
  /// \pre \f$ x < \mathrm{order}() \f$
- [[nodiscard]] List successors( std::size_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] List successors( std::size_t x ) const;
 
  /// the reference of \f$ x \f$, 0 for none
  /// \pre \f$ x < \mathrm{order}() \f$
- [[nodiscard]] std::size_t reference( std::size_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t reference( std::size_t x ) const;
 
  /// the bits of the lists
  [[nodiscard]] std::size_t codeBits( void ) const;

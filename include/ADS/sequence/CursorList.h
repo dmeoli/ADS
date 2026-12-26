@@ -90,15 +90,15 @@ class CursorSpace
  /// a space of \f$ \mathit{dim} \f$ free cells, the places
  /// \f$ 1 , \ldots , \mathit{dim} \f$
  /// \pre \f$ \mathit{dim} \ge 1 \f$
- explicit CursorSpace( long dim = 8 );
+ ADS_LEVEL_TAG explicit CursorSpace( long dim = 8 );
 
  /// the cell at the cursor \f$ c \f$
  /// \pre \f$ 1 \le c \le \mathrm{capacity}() \f$
- [[nodiscard]] Cell & operator[]( long c );
+ ADS_LEVEL_TAG [[nodiscard]] Cell & operator[]( long c );
 
  /// the cell at the cursor \f$ c \f$, constant
  /// \pre \f$ 1 \le c \le \mathrm{capacity}() \f$
- [[nodiscard]] const Cell & operator[]( long c ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const Cell & operator[]( long c ) const;
 
  /// takes the first free cell, doubling the vector if there is none
  ///
@@ -120,7 +120,7 @@ class CursorSpace
  /// \end{array}}
  /// \f]
  /// \post the result is a cell in use
- long take( void );
+ ADS_LEVEL_TAG long take( void );
 
  /// gives the cell \f$ c \f$ back to the free list
  ///
@@ -133,7 +133,7 @@ class CursorSpace
  /// \end{array}}
  /// \f]
  /// \pre \f$ c \f$ is a cell in use
- void give( long c );
+ ADS_LEVEL_TAG void give( long c );
 
  /// the number of places, 0 excluded
  [[nodiscard]] long capacity( void ) const;
@@ -171,7 +171,7 @@ class CursorList
  CursorList( void );
 
  /// the empty list in the space \f$ S \f$, shared with other lists
- explicit CursorList( std::shared_ptr< CursorSpace< T > > S );
+ ADS_LEVEL_TAG explicit CursorList( std::shared_ptr< CursorSpace< T > > S );
 
  /// the list of the given items, in a space of its own
  CursorList( std::initializer_list< T > items );
@@ -210,7 +210,7 @@ class CursorList
 
  /// the position that follows \f$ p \f$
  /// \pre \f$ p \f$ is not \f$ \mathit{pos}_n \f$
- [[nodiscard]] Pos next( Pos p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Pos next( Pos p ) const;
 
  /// the position that precedes \f$ p \f$, \f$ O( n ) \f$, by a scan as in
  /// `SinglyList::prev()`
@@ -233,7 +233,7 @@ class CursorList
  /// \f]
  /// \pre \f$ p \f$ is not \f$ \mathit{pos}_{-1} \f$
  /// \post `read( p )` is \f$ v \f$
- Pos insert( Pos p , const T & v );
+ ADS_LEVEL_TAG Pos insert( Pos p , const T & v );
 
  /// removes the item in the position \f$ p \f$, whose successor takes the
  /// position \f$ p \f$
@@ -249,16 +249,16 @@ class CursorList
  /// \end{array}}
  /// \f]
  /// \pre \f$ p \f$ holds an item
- Pos remove( Pos p );
+ ADS_LEVEL_TAG Pos remove( Pos p );
 
  /// the item in the position \f$ p \f$
  /// \pre \f$ p \f$ holds an item
- [[nodiscard]] const T & read( Pos p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & read( Pos p ) const;
 
  /// writes \f$ v \f$ in the position \f$ p \f$
  /// \pre \f$ p \f$ holds an item
  /// \post `read( p )` is \f$ v \f$
- void write( Pos p , const T & v );
+ ADS_LEVEL_TAG void write( Pos p , const T & v );
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- BEYOND THE BOOK -----------------------------*/

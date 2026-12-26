@@ -33,7 +33,7 @@ namespace ADS
 
 namespace detail
 {
-ADS_ABI_BEGIN
+ADS_CONFIG_BEGIN( flat_cas16 , ADS_FLAT_CAS16 )
 
 /// the mask of the bytes equal to 0 in the word w, their bits 7 set,
 /// exactly (no false byte after a borrow)
@@ -50,10 +50,10 @@ inline std::atomic< std::uint64_t > flatTableIds{ 0 };
 /// the identities of the threads, which pick their counters
 inline std::atomic< unsigned > flatThreadIds{ 0 };
 
-ADS_ABI_END
+ADS_CONFIG_END
 }  // end( namespace detail )
 
-ADS_ABI_BEGIN
+ADS_CONFIG_BEGIN( flat_cas16 , ADS_FLAT_CAS16 )
 
 /*------------------------------- THE WORDS --------------------------------*/
 
@@ -1471,7 +1471,7 @@ bool ConcurrentFlatTable< K , V , H , Eq , C , P >::consistent( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_ABI_END
+ADS_CONFIG_END
 
 }  // end( namespace ADS )
 

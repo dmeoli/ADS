@@ -6,9 +6,9 @@
  * program [see contract_units.cpp], compiled twice into the same program:
  * `ADS_CONTRACT_UNIT` is the letter of the unit (`A` at the level 3, `B`
  * at the level 0), which names its functions. Both make a `run()` of 2
- * calls on a pool with the same type of function, so that the code that
- * the two units share (the call of a worker) may come from either, and
- * each arrives at a witness of a run, and checks it, at its own level.
+ * calls on a pool with the same type of function, a call alone at a
+ * witness of a run of their own level, and a precondition of an inline
+ * function of ADS.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -21,6 +21,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/parallel/ThreadPool.h"
+#include "ADS/sequence/SmallVector.h"
 
 #include <atomic>
 #include <cstddef>
@@ -35,13 +36,9 @@
 #define ADS_CONTRACT_FN( f ) ADS_CONTRACT_CAT( f, ADS_CONTRACT_UNIT )
 
 /// the calls of a run of 2 on `pool` made by the unit, counted in `calls`;
-/// false if the run threw `contract_violation`; inlined whole where the
-/// compiler can, so that the run of the unit is its own code while the
-/// call of a worker, whose address the run takes, may be that of the other
-/// unit
-[[gnu::flatten]] bool
-ADS_CONTRACT_FN( contractRun )( ADS::ThreadPool & pool ,
-				std::atomic< int > & calls )
+/// false if the run threw `contract_violation`
+bool ADS_CONTRACT_FN( contractRun )( ADS::ThreadPool & pool ,
+				     std::atomic< int > & calls )
 {
  std::function< void( std::size_t ) > f = [ & ]( std::size_t ) {
   calls.fetch_add( 1 );
@@ -55,27 +52,36 @@ ADS_CONTRACT_FN( contractRun )( ADS::ThreadPool & pool ,
  return( true );
  }
 
-/// the arrival of a call at the witness `w` of a run, at the level of the
-/// unit: whether its body may run
-[[gnu::flatten]] bool
-ADS_CONTRACT_FN( contractArrive )( ADS::detail::RunWitness & w )
+/// one call alone at the witness of a run of 2 calls at the level of the
+/// unit: whether its body may run, and in `thrown` whether the check of the
+/// caller then throws `contract_violation`
+bool ADS_CONTRACT_FN( contractAlone )( bool & thrown )
 {
- return( w.arrive() );
- }
-
-/// the check of the witness `w` that the caller of a run makes once all
-/// its calls have returned, at the level of the unit: false if it threw
-/// `contract_violation`
-[[gnu::flatten]] bool
-ADS_CONTRACT_FN( contractCheck )( const ADS::detail::RunWitness & w )
-{
+ ADS::detail::RunWitness< ADS_CONTRACTS > w( 2 );
+ const bool body = w.arrive();
+ thrown = false;
  try {
   w.check();
   }
  catch( const ADS::contract_violation & ) {
-  return( false );
+  thrown = true;
   }
- return( true );
+ return( body );
+ }
+
+/// whether `front()` of an empty SmallVector throws `contract_violation`, a
+/// precondition of an inline function, made at the level of the unit where
+/// its name carries the level [see ADS_LEVEL_TAG]
+bool ADS_CONTRACT_FN( contractFront )( void )
+{
+ ADS::SmallVector< int , 8 > v;
+ try {
+  [[maybe_unused]] const int * p = &v.front();
+  }
+ catch( const ADS::contract_violation & ) {
+  return( true );
+  }
+ return( false );
  }
 
 /*--------------------------------------------------------------------------*/

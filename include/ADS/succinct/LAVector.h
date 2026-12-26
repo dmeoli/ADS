@@ -160,7 +160,8 @@ class LAVector
  /// \f]
  /// \pre \f$ x \f$ is non-decreasing (an audit) and \f$ 0 \le c \le 63 \f$
  /// \throw std::length_error if \f$ n \ge 2^{32} \f$
- explicit LAVector( const std::vector< std::uint64_t > & x , int c = 7 );
+ ADS_LEVEL_TAG explicit LAVector( const std::vector< std::uint64_t > & x ,
+				  int c = 7 );
 
  /// the sequence \f$ x \f$ with the \f$ c \f$ of the fewest bits, among
  /// the odd ones up to \f$ c_{\mathrm{max}} \f$ of `widest()` and the two
@@ -209,7 +210,7 @@ class LAVector
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] std::uint64_t access( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t access( std::size_t i ) const;
 
  /// the item \f$ i \f$, as `access()`
  /// \pre \f$ i < \f$ `size()`
@@ -218,7 +219,7 @@ class LAVector
  /// the \f$ k \f$-th smallest item, i.e., `access( k - 1 )`, the select of
  /// the vector of bits whose 1s are the items
  /// \pre \f$ 1 \le k \le \f$ `size()`
- [[nodiscard]] std::uint64_t select( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t select( std::size_t k ) const;
 
  /// the place of the first item \f$ \ge x \f$, `size()` if there is none,
  /// i.e., the number of items \f$ < x \f$, the rank of the vector of bits
@@ -247,7 +248,7 @@ class LAVector
  /// \f]
  /// \post the items before it are \f$ < x \f$, the one at it is
  ///       \f$ \ge x \f$
- [[nodiscard]] std::size_t nextGEQ( std::uint64_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t nextGEQ( std::uint64_t x ) const;
 
  /// the number of items \f$ < x \f$, as `nextGEQ()`
  [[nodiscard]] std::size_t rank( std::uint64_t x ) const;
@@ -351,7 +352,7 @@ class LAVector
    }
 
   /// the integers of \f$ v \f$
-  void pack( const std::vector< std::uint64_t > & v ) {
+  ADS_LEVEL_TAG void pack( const std::vector< std::uint64_t > & v ) {
    std::uint64_t top = 0;
    for( const auto x : v )
     top = std::max( top , x );
@@ -418,7 +419,7 @@ class LAVector
 	      std::size_t l , double a );
 
  /// the tables of the searches, once the segments are appended
- void finish( const std::vector< std::uint64_t > & x );
+ ADS_LEVEL_TAG void finish( const std::vector< std::uint64_t > & x );
 
  /// the integer part of \f$ v \f$, 0 below 0 and \f$ 2^{64} - 1 \f$ from
  /// \f$ 2^{64} \f$ on

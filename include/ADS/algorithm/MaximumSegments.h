@@ -153,7 +153,7 @@ struct Segment
 /// \f]
 /// \pre \f$ D \f$ is not empty
 template< class T >
-Segment< T > maxSumSegmentCubic( const std::vector< T > & D );
+ADS_LEVEL_TAG Segment< T > maxSumSegmentCubic( const std::vector< T > & D );
 
 /// a nonempty segment of largest sum, by all the pairs, \f$ O( n^2 ) \f$
 ///
@@ -176,7 +176,8 @@ Segment< T > maxSumSegmentCubic( const std::vector< T > & D );
 /// \f]
 /// \pre \f$ D \f$ is not empty
 template< class T >
-Segment< T > maxSumSegmentQuadratic( const std::vector< T > & D );
+ADS_LEVEL_TAG Segment< T >
+maxSumSegmentQuadratic( const std::vector< T > & D );
 
 /// a nonempty segment of largest sum, by one scan, \f$ O( n ) \f$
 ///
@@ -199,7 +200,7 @@ Segment< T > maxSumSegmentQuadratic( const std::vector< T > & D );
 /// \pre \f$ D \f$ is not empty
 /// \post its sum is `maxSubarraySum( D )` if not negative (audit)
 template< class T >
-Segment< T > maxSumSegment( const std::vector< T > & D );
+ADS_LEVEL_TAG Segment< T > maxSumSegment( const std::vector< T > & D );
 
 /// a nonempty segment of largest sum, by the minimum prefix sum,
 /// \f$ O( n ) \f$
@@ -224,7 +225,7 @@ Segment< T > maxSumSegment( const std::vector< T > & D );
 /// \f]
 /// \pre \f$ D \f$ is not empty
 template< class T >
-Segment< T > maxSumSegmentPrefix( const std::vector< T > & D );
+ADS_LEVEL_TAG Segment< T > maxSumSegmentPrefix( const std::vector< T > & D );
 
 /// a segment of largest sum among those of length in \f$ [ L , U ] \f$,
 /// \f$ O( n ) \f$
@@ -254,8 +255,9 @@ Segment< T > maxSumSegmentPrefix( const std::vector< T > & D );
 /// \f]
 /// \pre \f$ 1 \le L \le U \f$ and \f$ L \le n \f$
 template< class T >
-Segment< T > maxSumSegmentLength( const std::vector< T > & D , std::size_t L ,
-				  std::size_t U );
+ADS_LEVEL_TAG Segment< T > maxSumSegmentLength( const std::vector< T > & D ,
+						std::size_t L ,
+						std::size_t U );
 
 /// the longest segment of sum at least \f$ t \f$, length 0 if none,
 /// \f$ O( n ) \f$
@@ -283,7 +285,8 @@ Segment< T > maxSumSegmentLength( const std::vector< T > & D , std::size_t L ,
 /// \f]
 /// \post its sum is that of its items and at least \f$ t \f$ (audit)
 template< class T >
-Segment< T > longestSegmentAtLeast( const std::vector< T > & D , T t );
+ADS_LEVEL_TAG Segment< T > longestSegmentAtLeast( const std::vector< T > & D ,
+						  T t );
 
 /// the longest segment of average at least \f$ p / q \f$, length 0 if none
 ///
@@ -301,8 +304,8 @@ Segment< T > longestSegmentAtLeast( const std::vector< T > & D , T t );
 /// \f]
 /// \pre \f$ q > 0 \f$
 template< class T >
-Segment< T > longestSegmentAverageAtLeast( const std::vector< T > & D , T p ,
-					   T q );
+ADS_LEVEL_TAG Segment< T >
+longestSegmentAverageAtLeast( const std::vector< T > & D , T p , T q );
 
 /// a segment of largest average among those of length at least \f$ L \f$,
 /// its sum in the result, \f$ O( n \log n ) \f$
@@ -333,7 +336,8 @@ Segment< T > longestSegmentAverageAtLeast( const std::vector< T > & D , T p ,
 /// \f]
 /// \pre \f$ 1 \le L \le n \f$
 template< class T >
-Segment< T > maxDensitySegment( const std::vector< T > & D , std::size_t L );
+ADS_LEVEL_TAG Segment< T > maxDensitySegment( const std::vector< T > & D ,
+					      std::size_t L );
 
 /// 1 for the nucleotides C and G, in either case, and 0 for the others
 [[nodiscard]] inline std::vector< int > gcIndicator( const std::string & dna );

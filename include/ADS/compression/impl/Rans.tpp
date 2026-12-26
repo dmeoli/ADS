@@ -57,7 +57,8 @@ struct RansSymbol
 /// more near the top of the states, y close to 2^20 f, for 383 frequencies
 /// in [ 2964 , 4095 ]. f = 1 takes r = a = 2^32 - 1 and no shift, i.e.,
 /// \f$ \lfloor ( y + 1 ) ( 2^{32} - 1 ) / 2^{32} \rfloor = y \f$
-inline RansSymbol ransSymbol( std::uint32_t f , std::uint32_t c )
+ADS_LEVEL_TAG inline RansSymbol ransSymbol( std::uint32_t f ,
+					    std::uint32_t c )
 {
  ADS_PRE( ( f >= 1 ) && ( f <= ( 1u << kRansScale ) ) );
  RansSymbol y;

@@ -1795,7 +1795,8 @@ std::pair< std::size_t , std::size_t > blockWhere( const variant_t< L > & x )
 template< class L >
 struct BlockKey
 {
- std::optional< std::uint64_t > operator()( const variant_t< L > & x ) const {
+ ADS_LEVEL_TAG std::optional< std::uint64_t >
+ operator()( const variant_t< L > & x ) const {
   const auto [ t , at ] = blockWhere< L >( x );
   ADS_PRE( std::uint64_t( at ) < ( std::uint64_t( 1 ) << 56 ) );
   return( ( std::uint64_t( at ) << 8 ) | std::uint64_t( t ) );

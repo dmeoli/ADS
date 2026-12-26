@@ -30,7 +30,8 @@ struct StringBreakingTables
  std::vector< std::vector< I > > D;
  std::vector< std::vector< std::size_t > > K;
 
- StringBreakingTables( const std::vector< I > & cuts , I length ) {
+ ADS_LEVEL_TAG StringBreakingTables( const std::vector< I > & cuts ,
+				     I length ) {
   const std::size_t n = cuts.size();
   for( std::size_t i = 0 ; i < n ; ++i )
    ADS_PRE( ( cuts[ i ] > ( i ? cuts[ i - 1 ] : I( 0 ) ) ) &&

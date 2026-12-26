@@ -102,8 +102,8 @@ namespace ADS
 /// every machine (the shuffle of Fisher and Yates on a SplitMix64
 /// generator)
 /// \pre \f$ n \ge 0 \f$
-[[nodiscard]] inline std::vector< int > randomOrder( int n ,
-						     unsigned long long seed );
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< int >
+randomOrder( int n , unsigned long long seed );
 
 /// the places in \f$ A \f$ of the edges of the minimum spanning forest
 /// that Kruskal gives on the order \f$ ( w , \mathit{place} ) \f$, in that
@@ -136,7 +136,7 @@ namespace ADS
 /// \pre \f$ n \ge 0 \f$, the ends of the edges in \f$ [ 0 , n ) \f$
 /// \post the forest of the sequential greedy algorithm (audit)
 template< Executor E , class W >
-[[nodiscard]] std::vector< int >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< int >
 parallelKruskal( E & ex , int n , const std::vector< WeightedEdge< W > > & A );
 
 /// the forest of `parallelKruskal()` above, by filter-Kruskal
@@ -162,7 +162,7 @@ parallelKruskal( E & ex , int n , const std::vector< WeightedEdge< W > > & A );
 /// \pre \f$ n \ge 0 \f$, the ends of the edges in \f$ [ 0 , n ) \f$
 /// \post the forest of the sequential greedy algorithm (audit)
 template< Executor E , class W >
-[[nodiscard]] std::vector< int >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< int >
 filterKruskal( E & ex , int n , const std::vector< WeightedEdge< W > > & A );
 
 /// the places in \f$ A \f$ of the edges of the spanning forest of the
@@ -181,7 +181,7 @@ filterKruskal( E & ex , int n , const std::vector< WeightedEdge< W > > & A );
 /// \pre \f$ n \ge 0 \f$, the ends of the edges in \f$ [ 0 , n ) \f$
 /// \post the forest of the sequential greedy algorithm (audit)
 template< Executor E >
-[[nodiscard]] std::vector< int >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< int >
 spanningForest( E & ex , int n ,
 		const std::vector< std::pair< int , int > > & A );
 
@@ -210,7 +210,7 @@ spanningForest( E & ex , int n ,
 /// \pre \f$ g \f$ is unoriented, \f$ \pi \f$ is a permutation of its nodes
 /// \post the set of the sequential greedy algorithm (audit)
 template< Executor E , class W , ArcLayout AL >
-[[nodiscard]] std::vector< int >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< int >
 maximalIndependentSet( E & ex , const StaticGraph< W , AL > & g ,
 		       const std::vector< int > & pi );
 
@@ -243,7 +243,7 @@ maximalIndependentSet( E & ex , const StaticGraph< W , AL > & g ,
 ///      \f$ \pi \f$ is a permutation of \f$ [ 0 , |A| ) \f$
 /// \post the matching of the sequential greedy algorithm (audit)
 template< Executor E >
-[[nodiscard]] std::vector< int >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< int >
 maximalMatching( E & ex , int n ,
 		 const std::vector< std::pair< int , int > > & A ,
 		 const std::vector< int > & pi );

@@ -22,7 +22,6 @@ namespace ADS
 
 namespace detail
 {
-ADS_ABI_BEGIN
 
 /// the constants of the hashes, the first words of the hexadecimal digits
 /// of pi after the point
@@ -75,10 +74,7 @@ inline constexpr auto kStripeK = []( void )
 /// so that the key of a seed is not the stream of SplitMix64 from it
 inline constexpr std::uint64_t kKeyDomain = 0x6A09E667F3BCC908ULL;
 
-ADS_ABI_END
 }  // end( namespace detail )
-
-ADS_ABI_BEGIN
 
 /*--------------------------------------------------------------------------*/
 
@@ -101,11 +97,8 @@ constexpr HashKey HashKey::published( void )
  return( K );
  }
 
-ADS_ABI_END
-
 namespace detail
 {
-ADS_ABI_BEGIN
 
 /// the published key, the constants of the free hashBytes()
 inline constexpr HashKey kPublishedKey = HashKey::published();
@@ -121,10 +114,7 @@ inline const HashKey & processHashKey( std::uint64_t s )
  return( key );
  }
 
-ADS_ABI_END
 }  // end( namespace detail )
-
-ADS_ABI_BEGIN
 
 /*--------------------------------------------------------------------------*/
 
@@ -146,11 +136,8 @@ constexpr std::uint64_t hashWord( std::uint64_t x , std::uint64_t seed )
  return( foldedProduct( x , seed ^ detail::kHashK[ 1 ] ) );
  }
 
-ADS_ABI_END
-
 namespace detail
 {
-ADS_ABI_BEGIN
 
 /// the mixed product: the product \f$ a b \f$ on 128 bits, its low half
 /// XOR \f$ c \f$ and its high half XOR \f$ d \f$ folded by a second
@@ -313,18 +300,12 @@ struct LongHash
 
  };  // end( struct LongHash )
 
-ADS_ABI_END
 }  // end( namespace detail )
-
-ADS_ABI_BEGIN
 
 /*--------------------------------------------------------------------------*/
 
-ADS_ABI_END
-
 namespace detail
 {
-ADS_ABI_BEGIN
 
 /// the hash of the n bytes from s under the seed and the key K, the last
 /// product of the paths whose last product takes words of the string
@@ -389,11 +370,7 @@ hashBytesOf( const unsigned char * s , std::size_t n , std::uint64_t seed ,
  return( LongHash::hash< kMixed >( s , n , seed , K ) );
  }
 
-
-ADS_ABI_END
 }  // end( namespace detail )
-
-ADS_ABI_BEGIN
 
 inline std::uint64_t hashBytes( const void * p , std::size_t n ,
 				std::uint64_t seed , const HashKey & K )
@@ -439,8 +416,6 @@ inline void FastHash< T >::rekey( void )
  }
 
 /*--------------------------------------------------------------------------*/
-
-ADS_ABI_END
 
 }  // end( namespace ADS )
 

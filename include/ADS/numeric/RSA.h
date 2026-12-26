@@ -87,7 +87,7 @@ struct RsaKey
 /// \pre \f$ 2 \le \mathit{bits} \le 63 \f$
 /// \post an odd number of exactly \f$ \mathit{bits} \f$ bits
 template< class R >
-U64 randomPrime( int bits , R & rng );
+ADS_LEVEL_TAG U64 randomPrime( int bits , R & rng );
 
 /// a pair (public, private) of keys, with \f$ N \f$ of about 62 bits
 ///
@@ -108,7 +108,7 @@ U64 randomPrime( int bits , R & rng );
 /// \f]
 /// \post each key undoes the other, checked on the message 2
 template< class R >
-std::pair< RsaKey , RsaKey > rsaKeys( R & rng );
+ADS_LEVEL_TAG std::pair< RsaKey , RsaKey > rsaKeys( R & rng );
 
 /// the message \f$ M < N \f$ under the key, \f$ M^e \bmod N \f$: encrypting
 /// with a public key, or decrypting and signing with a private one
@@ -121,7 +121,7 @@ std::pair< RsaKey , RsaKey > rsaKeys( R & rng );
 /// \end{array}}
 /// \f]
 /// \pre \f$ M < N \f$
-inline U64 rsa( U64 M , const RsaKey & k );
+ADS_LEVEL_TAG inline U64 rsa( U64 M , const RsaKey & k );
 
 /*--------------------------------------------------------------------------*/
 

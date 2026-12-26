@@ -76,12 +76,12 @@ class PackedBitWriter
 
  /// appends the \f$ k \f$ low bits of \f$ v \f$, the most significant first
  /// \pre \f$ 0 \le k \le 64 \f$, \f$ v < 2^k \f$
- void put( std::uint64_t v , int k );
+ ADS_LEVEL_TAG void put( std::uint64_t v , int k );
 
  /// appends the bits of \f$ s \f$, a string of `'0'` and `'1'`
  /// \pre \f$ s \f$ has only `'0'` and `'1'`, checked before any bit is
  ///      written
- void put( const std::string & s );
+ ADS_LEVEL_TAG void put( const std::string & s );
 
  /// the number of bits written
  [[nodiscard]] std::size_t size( void ) const { return( f_size ); }
@@ -118,7 +118,7 @@ class PackedBitReader
 
  /// the value of the next \f$ k \f$ bits, the first the most significant
  /// \pre \f$ 0 \le k \le 64 \f$
- std::uint64_t get( int k );
+ ADS_LEVEL_TAG std::uint64_t get( int k );
 
  /// the number of bits read, past the end too
  [[nodiscard]] std::size_t position( void ) const { return( f_pos ); }

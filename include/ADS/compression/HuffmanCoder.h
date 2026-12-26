@@ -142,7 +142,7 @@ namespace ADS
 ///        \f$ 2^{32} \f$ bytes or more (an input of about 16 GiB), whose
 ///        size the header keeps in 32 bits [see `narrow()`]
 /// \post the output decompresses to the input (audit)
-[[nodiscard]] inline std::vector< std::uint8_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
 huffmanCompress( std::span< const std::uint8_t > in );
 
 /// the bytes that `huffmanCompress()` coded in `in`
@@ -210,7 +210,7 @@ huffmanDecompress( std::span< const std::uint8_t > in );
 /// \f]
 /// \pre \f$ 1 \le L \le 64 \f$, and \f$ 2^L \f$ is at least the number of
 ///      the bytes of positive frequency
-[[nodiscard]] inline std::array< std::uint8_t , 256 >
+ADS_LEVEL_TAG [[nodiscard]] inline std::array< std::uint8_t , 256 >
 limitedHuffmanLengths( const std::array< std::uint64_t , 256 > & f , int L );
 
 /*--------------------------------------------------------------------------*/

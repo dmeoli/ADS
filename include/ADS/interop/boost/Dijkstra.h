@@ -206,8 +206,9 @@ struct RelaxVisitor : boost::default_bfs_visitor
 ///      empty
 template< class G , FrontierQueue Q , class WeightMap , class PredecessorMap ,
 	  class DistanceMap >
-void dijkstraShortestPaths( const G & g , int s , Q & q , WeightMap w ,
-			    PredecessorMap p , DistanceMap d )
+ADS_LEVEL_TAG void dijkstraShortestPaths( const G & g , int s , Q & q ,
+					  WeightMap w , PredecessorMap p ,
+					  DistanceMap d )
 {
  using D = typename boost::property_traits< DistanceMap >::value_type;
  const int n = int( num_vertices( g ) );

@@ -189,8 +189,8 @@ inline constexpr std::size_t bwtWideFrom = ( std::size_t( 1 ) << 31 ) - 1;
 /// [see bwtWideFrom] and of 32 bits below; a smaller `wideFrom` takes the
 /// path of 64 bits on a short text, with the same result, and a larger one
 /// is read as `bwtWideFrom`, past which 32 bits do not hold the indices.
-[[nodiscard]] inline BWT bwt( std::string_view s ,
-			      std::size_t wideFrom = bwtWideFrom );
+ADS_LEVEL_TAG [[nodiscard]] inline BWT
+bwt( std::string_view s , std::size_t wideFrom = bwtWideFrom );
 
 /// the LF-mapping of the \f$ n + 1 \f$ rows of the transform \f$ b \f$
 ///
@@ -252,7 +252,7 @@ inline constexpr std::size_t bwtWideFrom = ( std::size_t( 1 ) << 31 ) - 1;
 /// \f]
 /// \pre `alphabet` has distinct symbols, each symbol of \f$ s \f$ in it
 /// \post `inverseMoveToFront( result , alphabet ) == s` (an audit)
-[[nodiscard]] inline std::vector< std::uint8_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
 moveToFront( std::string_view s , std::string_view alphabet );
 
 /// the move-to-front of `moveToFront()` above, with the 256 bytes in their
@@ -285,7 +285,7 @@ moveToFront( std::string_view s );
 /// \f]
 /// \pre `alphabet` has distinct symbols
 /// \throws malformed_input if a place is not below its size (since 0.2.0)
-[[nodiscard]] inline std::string
+ADS_LEVEL_TAG [[nodiscard]] inline std::string
 inverseMoveToFront( const std::vector< std::uint8_t > & x ,
 		    std::string_view alphabet );
 
@@ -319,6 +319,7 @@ inverseMoveToFront( const std::vector< std::uint8_t > & x );
 /// \end{array}}
 /// \f]
 /// \post `runLengthDecode( result ) == s` (an audit)
+ADS_LEVEL_TAG
 [[nodiscard]] inline std::vector< std::pair< std::size_t , char > >
 runLengthEncode( std::string_view s );
 
@@ -362,7 +363,7 @@ runLengthDecode( const std::vector< std::pair< std::size_t , char > > & R );
 /// \end{array}}
 /// \f]
 /// \post `zeroRunDecode( result ) == x` (an audit)
-[[nodiscard]] inline std::vector< std::uint32_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint32_t >
 zeroRunEncode( const std::vector< std::uint8_t > & x );
 
 /// the integers of an RLE0
@@ -412,7 +413,7 @@ zeroRunDecode( const std::vector< std::uint32_t > & y );
 /// \f]
 /// \pre `block > 0`
 /// \post `bzipDecompress( result ) == s` (an audit)
-[[nodiscard]] inline std::vector< std::uint8_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
 bzipCompress( std::string_view s , std::size_t block = 900000 );
 
 /// the text of a bzip

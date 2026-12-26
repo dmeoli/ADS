@@ -165,12 +165,12 @@ class CuckooFilter
  /// in, in at least one bucket: \f$ 2^\ell \f$ buckets, the least power of
  /// 2 with \f$ 4 \cdot 0.94 \cdot 2^\ell \ge n \f$
  /// \pre \f$ n < 2^{32} \f$
- explicit CuckooFilter( std::size_t n , H h = H() );
+ ADS_LEVEL_TAG explicit CuckooFilter( std::size_t n , H h = H() );
 
  /// \f$ x \f$ into the filter by `insertHash()` of its hash, false (and
  /// nothing changed) if the filter is full
  /// \post `maybe( x )` if true
- bool insert( const T & x );
+ ADS_LEVEL_TAG bool insert( const T & x );
 
  /// one insertion of \f$ x \f$ removed by `removeHash()` of its hash, false
  /// if \f$ x \f$ is not there

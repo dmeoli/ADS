@@ -60,11 +60,11 @@ class ParentTree
  public:
  /// a forest of \f$ n \f$ isolated nodes (the `Tree( n )` of the book)
  /// \pre \f$ n \ge 0 \f$
- explicit ParentTree( int n );
+ ADS_LEVEL_TAG explicit ParentTree( int n );
 
  /// the parent of the node \f$ i \f$; -1 if \f$ i \f$ is a root
  /// \pre \f$ i \f$ is a node
- [[nodiscard]] int parent( int i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int parent( int i ) const;
 
  /// makes the node \f$ i \f$ a child of the node \f$ j \f$, or a root if
  /// \f$ j = -1 \f$, in \f$ O( 1 ) \f$ (section 5.4, \f$ p[ i ] \gets j \f$)
@@ -88,7 +88,7 @@ class ParentTree
  /// \pre \f$ i \f$ and \f$ j \f$ are nodes, or \f$ j = -1 \f$, and
  ///      \f$ i \ne j \f$; \f$ j \f$ is not in the subtree of \f$ i \f$
  ///      (which would make a cycle)
- void setParent( int i , int j );
+ ADS_LEVEL_TAG void setParent( int i , int j );
 
  /// the number of nodes
  [[nodiscard]] int size( void ) const;

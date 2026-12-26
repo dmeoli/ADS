@@ -81,8 +81,8 @@ namespace ADS
 /// \f]
 /// \post each sentence has the letters of \f$ s \f$ (audit)
 template< class W , class P >
-std::set< std::string > anagrams( const std::string & s , W && word ,
-				  P && prefix );
+ADS_LEVEL_TAG std::set< std::string > anagrams( const std::string & s ,
+						W && word , P && prefix );
 
 /*--------------------------------------------------------------------------*/
 

@@ -112,7 +112,8 @@ class TwoLevelDictionary
  /// \f]
  /// \post the strings before the result are smaller than \f$ Q \f$, the
  ///       others are not
- [[nodiscard]] std::size_t lexicographicPosition( std::string_view Q ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t
+ lexicographicPosition( std::string_view Q ) const;
 
  /// the number of strings smaller than \f$ P\# \f$, \f$ \# \f$ larger than
  /// every character, i.e., of the strings smaller than \f$ P \f$ or prefixed
@@ -120,7 +121,7 @@ class TwoLevelDictionary
  /// \f$ Q \f$
  /// \post the strings before the result precede \f$ P\# \f$, the others do
  ///       not
- [[nodiscard]] std::size_t prefixEnd( std::string_view P ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t prefixEnd( std::string_view P ) const;
 
  /// the range \f$ [ l , r ) \f$ of the strings prefixed by \f$ P \f$
  ///

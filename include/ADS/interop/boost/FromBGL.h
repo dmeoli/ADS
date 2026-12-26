@@ -165,7 +165,7 @@ class FromBGL
  /// \f$ f( v ) \f$ for each node \f$ v \f$ adjacent to \f$ u \f$
  /// \pre \f$ u \f$ is a node
  template< class F >
- void forEachAdj( int u , F && f ) const {
+ ADS_LEVEL_TAG void forEachAdj( int u , F && f ) const {
   ADS_PRE( hasNode( u ) );
   for( auto [ b , e ] = out_edges( f_v[ std::size_t( u ) ] , *f_g ) ; b != e ;
        ++b )
@@ -175,7 +175,7 @@ class FromBGL
  /// \f$ f( v , w ) \f$ for each edge \f$ ( u , v ) \f$ of weight \f$ w \f$
  /// \pre \f$ u \f$ is a node
  template< class F >
- void forEachEdge( int u , F && f ) const
+ ADS_LEVEL_TAG void forEachEdge( int u , F && f ) const
   requires( ! std::is_void_v< WeightMap > )
  {
   ADS_PRE( hasNode( u ) );
@@ -221,7 +221,7 @@ class FromBGL
  /// the edge \f$ ( u , v ) \f$, `add_edge()`, of weight \f$ w \f$ by `put()`;
  /// only the weight changes if it is there, as in the graphs of ADS
  /// \pre \f$ u \f$ and \f$ v \f$ are distinct nodes
- void insertEdge( int u , int v , const Weight & w = Weight() )
+ ADS_LEVEL_TAG void insertEdge( int u , int v , const Weight & w = Weight() )
   requires indexed
  {
   ADS_PRE( hasNode( u ) && hasNode( v ) && ( u != v ) );
@@ -239,7 +239,7 @@ class FromBGL
  /// `remove_edge()`, one of its parallel edges if any (that of `weight()`);
  /// nothing if it is not there
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes
- void deleteEdge( int u , int v )
+ ADS_LEVEL_TAG void deleteEdge( int u , int v )
   requires indexed
  {
   ADS_PRE( hasNode( u ) && hasNode( v ) );
@@ -252,7 +252,7 @@ class FromBGL
  /// the node \f$ u \f$ removed: its edges by `clear_vertex()`, its vertex
  /// kept and marked, so that no other name changes
  /// \pre \f$ u \f$ is a node
- void deleteNode( int u )
+ ADS_LEVEL_TAG void deleteNode( int u )
   requires indexed
  {
   ADS_PRE( hasNode( u ) );

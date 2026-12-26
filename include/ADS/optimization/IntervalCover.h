@@ -92,7 +92,7 @@ namespace ADS
 ///      interval \f$ [ a , b ] \f$
 /// \post the intervals cover \f$ [ \mathit{lo} , \mathit{hi} ] \f$ (audit)
 template< class T >
-std::optional< std::vector< std::size_t > >
+ADS_LEVEL_TAG std::optional< std::vector< std::size_t > >
 minimumIntervalCover( const std::vector< std::pair< T , T > > & I , T lo ,
 		      T hi );
 

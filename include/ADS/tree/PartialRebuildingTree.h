@@ -174,14 +174,14 @@ class PartialRebuildingTree
  /// is 0 (`COUNTDOWN`), \f$ u \f$ with probability \f$ 1 / s( u ) \f$
  /// (`DYNAMITE`)
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes \f$ k \f$, if it is there, in \f$ O( \log n ) \f$ amortized time
  /// (for `DynamiteTree`, \f$ O( h ) \f$ expected, \f$ h \f$ the height), by
  /// the removal of a binary search tree and the rule of `insert()` on its
  /// path
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;

@@ -262,7 +262,7 @@ class PriorityFrontier
  public:
  /// \f$ S \f$ on the queue \f$ q \f$, empty, for the nodes \f$ [ 0 , n ) \f$
  /// \pre \f$ q \f$ is empty, \f$ n \ge 0 \f$
- PriorityFrontier( Q & q , int n ) : f_q( q ) {
+ ADS_LEVEL_TAG PriorityFrontier( Q & q , int n ) : f_q( q ) {
   ADS_PRE( n >= 0 );
   if constexpr( native )
    f_h.resize( std::size_t( n ) );
@@ -470,8 +470,8 @@ class DequeFrontier
 /// \post the conditions of Bellman, unless a negative cycle was found
 ///       (audit)
 template< Graph G >
-ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
-						      Frontier how );
+ADS_LEVEL_TAG ShortestPathTree< typename G::Weight >
+shortestPaths( const G & g , int r , Frontier how );
 
 /// the shortest paths of `shortestPaths()` above, with the structure \f$ S \f$
 /// given, its work in `*c` if given
@@ -533,8 +533,8 @@ concept FrontierCounters = std::copyable< K > && requires( K k )
 /// \post as the prototype above
 template< Graph G , class S , FrontierCounters K >
  requires PrototypeFrontier< S , typename G::Weight >
-ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
-						      S & frontier , K & k );
+ADS_LEVEL_TAG ShortestPathTree< typename G::Weight >
+shortestPaths( const G & g , int r , S & frontier , K & k );
 
 /// Dijkstra: a priority queue on the 4-ary heap of the nodes with
 /// decrease-key `IndexedDaryHeap< D , 4 >`, \f$ O( m \log n ) \f$
@@ -548,7 +548,7 @@ ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
 /// \end{array}}
 /// \f]
 template< Graph G >
-auto dijkstra( const G & g , int r );
+ADS_LEVEL_TAG auto dijkstra( const G & g , int r );
 
 /// Dijkstra as in the book: a priority queue on an unsorted list,
 /// \f$ O( n^2 ) \f$
@@ -639,7 +639,8 @@ auto papeDEsopo( const G & g , int r );
 /// \pre \f$ r \f$ is a node, and the graph is acyclic (audit)
 /// \post the conditions of Bellman (audit)
 template< Graph G >
-ShortestPathTree< typename G::Weight > dagShortestPaths( const G & g , int r );
+ADS_LEVEL_TAG ShortestPathTree< typename G::Weight >
+dagShortestPaths( const G & g , int r );
 
 /// whether \f$ R \f$ is a tree of shortest paths from \f$ r \f$: d[ r ] = 0,
 /// the unreachable nodes at `infinity()` with no parent, d[ v ] = d[ T[ v ] ]

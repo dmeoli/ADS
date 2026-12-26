@@ -44,7 +44,7 @@ namespace detail
 /// up: `leaf( c , path )` at each leaf, so that the walk costs the sum of
 /// the depths and no string is copied down the tree
 template< class C , class F , class Leaf >
-void huffmanWalk( const std::map< C , F > & freq , Leaf && leaf )
+ADS_LEVEL_TAG void huffmanWalk( const std::map< C , F > & freq , Leaf && leaf )
 {
  ADS_PRE( ! freq.empty() );
  ADS_PRE( std::all_of( freq.begin() , freq.end() , []( const auto & e ) {

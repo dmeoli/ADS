@@ -121,7 +121,7 @@ namespace ADS
 /// \pre `color( x )` is 0, 1 or 2
 /// \post the colors in order (an audit)
 template< class T , class F >
-std::pair< std::size_t , std::size_t >
+ADS_LEVEL_TAG std::pair< std::size_t , std::size_t >
 dutchNationalFlag( std::vector< T > & A , F && color ,
 		   std::size_t * swaps = nullptr );
 
@@ -144,7 +144,7 @@ dutchNationalFlag( std::vector< T > & A , F && color ,
 /// \f]
 /// \post \f$ A \f$ alternates, and holds its items (an audit)
 template< class T , class C = std::less<> >
-void wiggleSort( std::vector< T > & A , C less = C() );
+ADS_LEVEL_TAG void wiggleSort( std::vector< T > & A , C less = C() );
 
 /// \f$ A \f$ sorted, each item at most \f$ k \f$ places away from its place
 /// in the sorted order, by a heap of \f$ k + 1 \f$ items;
@@ -169,7 +169,8 @@ void wiggleSort( std::vector< T > & A , C less = C() );
 /// \pre \f$ A \f$ is \f$ k \f$-sorted (an audit)
 /// \post \f$ A \f$ sorted, a permutation of its items (an audit)
 template< class T , class C = std::less<> >
-void sortKSorted( std::vector< T > & A , std::size_t k , C less = C() );
+ADS_LEVEL_TAG void sortKSorted( std::vector< T > & A , std::size_t k ,
+				C less = C() );
 
 /// the fewest swaps that sort \f$ A \f$, and the least total cost of the
 /// swaps that sort it, a swap costing the sum of its two items, computed in
@@ -200,7 +201,8 @@ void sortKSorted( std::vector< T > & A , std::size_t k , C less = C() );
 /// \pre the items of \f$ A \f$ are distinct (an audit)
 template< class T , class W = T >
  requires std::is_arithmetic_v< T >
-std::pair< std::size_t , W > minimumSwapSort( const std::vector< T > & A );
+ADS_LEVEL_TAG std::pair< std::size_t , W >
+minimumSwapSort( const std::vector< T > & A );
 
 /*--------------------------------------------------------------------------*/
 

@@ -139,7 +139,7 @@ class ConcurrentUnionFind
  /// \end{array}}
  /// \f]
  /// \pre \f$ 0 \le x < n \f$
- [[nodiscard]] std::int32_t find( std::int32_t x ) {
+ ADS_LEVEL_TAG [[nodiscard]] std::int32_t find( std::int32_t x ) {
   ADS_PRE( ( x >= 0 ) && ( std::size_t( x ) < f_n ) );
   for( ; ; ) {
    std::int32_t p = f_p[ x ].load( std::memory_order_acquire );
@@ -154,7 +154,7 @@ class ConcurrentUnionFind
 
  /// the parent of \f$ x \f$ at a moment of the call (\f$ x \f$ if a root)
  /// \pre \f$ 0 \le x < n \f$
- [[nodiscard]] std::int32_t parent( std::int32_t x ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::int32_t parent( std::int32_t x ) const {
   ADS_PRE( ( x >= 0 ) && ( std::size_t( x ) < f_n ) );
   return( f_p[ x ].load( std::memory_order_acquire ) );
   }
@@ -173,7 +173,7 @@ class ConcurrentUnionFind
  /// \end{array}}
  /// \f]
  /// \pre \f$ 0 \le x < n \f$
- void compress( std::int32_t x ) {
+ ADS_LEVEL_TAG void compress( std::int32_t x ) {
   ADS_PRE( ( x >= 0 ) && ( std::size_t( x ) < f_n ) );
   std::int32_t p = f_p[ x ].load( std::memory_order_acquire );
   if( p == x )

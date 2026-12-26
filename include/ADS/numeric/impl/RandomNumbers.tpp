@@ -140,7 +140,7 @@ namespace detail
 {
 
 /// the magnitude of \f$ x \f$, below \f$ 2^{64} \f$, its sign in `neg`
-inline std::uint64_t magnitude( Int128 x , bool & neg )
+ADS_LEVEL_TAG inline std::uint64_t magnitude( Int128 x , bool & neg )
 {
  neg = std::int64_t( x.hi ) < 0;
  if( neg )
@@ -186,7 +186,7 @@ inline Word128 dotProduct( Int128 u1 , Int128 v1 , Int128 u2 , Int128 v2 ,
 /// \f$ \lfloor n / d \rceil \f$, rounded half away from 0, by shifts and
 /// subtractions
 /// \pre \f$ d > 0 \f$ and \f$ n / d < 2^{64} - 1 / 2 \f$
-inline std::uint64_t roundedQuotient( Word128 n , Word128 d )
+ADS_LEVEL_TAG inline std::uint64_t roundedQuotient( Word128 n , Word128 d )
 {
  ADS_PRE( d != Word128( 0 ) );
  std::uint64_t q = 0;
@@ -284,7 +284,7 @@ namespace detail
 /// \f$ \lceil s / ( r + 1 ) \rceil \f$, rejected from s on
 /// \pre s >= 1
 template< class R >
-std::uint64_t uniformIndex( R & g , std::uint64_t s )
+ADS_LEVEL_TAG std::uint64_t uniformIndex( R & g , std::uint64_t s )
 {
  ADS_PRE( s >= 1 );
  const std::uint64_t lo = std::uint64_t( g.min() ) ,

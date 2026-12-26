@@ -156,15 +156,15 @@ class ArrayGraph : public mod::Observed< ArrayGraph< W , Policy > >
  [[nodiscard]] std::vector< int > V( void ) const;
 
  /// \pre \f$ u \f$ is a node
- [[nodiscard]] std::vector< int > adj( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< int > adj( int u ) const;
 
  /// \pre \f$ u \f$ is a node
  template< class F >
- void forEachAdj( int u , F && f ) const;
+ ADS_LEVEL_TAG void forEachAdj( int u , F && f ) const;
 
  /// \pre \f$ u \f$ is a node
  template< class F >
- void forEachEdge( int u , F && f ) const;
+ ADS_LEVEL_TAG void forEachEdge( int u , F && f ) const;
 
  /// the weight of \f$ ( u , v ) \f$, nothing if there is no such edge,
  /// in \f$ O( |\mathrm{adj}( u )| ) \f$
@@ -201,7 +201,7 @@ class ArrayGraph : public mod::Observed< ArrayGraph< W , Policy > >
 
  /// the nodes adjacent to \f$ u \f$, contiguous in the array of the edges
  /// \pre \f$ u \f$ is a node
- [[nodiscard]] std::span< const int > neighbors( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::span< const int > neighbors( int u ) const;
 
  /// the offsets of the rows, \f$ n + 1 \f$ of them: the adjacent nodes of
  /// \f$ u \f$ are the places from `offsets()[ u ]` to `offsets()[ u + 1 ]`
@@ -237,10 +237,11 @@ class ArrayGraph : public mod::Observed< ArrayGraph< W , Policy > >
 
  /// the offsets and the vectors of the nodes \f$ 0 , \ldots , n - 1 \f$
  /// and of the edges \f$ E \f$
- void build( int n , const std::vector< std::tuple< int , int , W > > & E );
+ ADS_LEVEL_TAG void
+ build( int n , const std::vector< std::tuple< int , int , W > > & E );
 
  /// the weight of \f$ ( u , v ) \f$ set to \f$ w \f$, as in the book
- bool assign( int u , int v , const W & w );
+ ADS_LEVEL_TAG bool assign( int u , int v , const W & w );
 
  /// setWeight() when someone listens, out of the hot code
  ADS_COLD_PATH bool setWeightCold( int u , int v , const W & w );

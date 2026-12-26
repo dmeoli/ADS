@@ -75,7 +75,7 @@ class SequenceStack
  /// \end{array}}
  /// \f]
  /// \pre the stack is not empty
- [[nodiscard]] const Item & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const Item & top( void ) const;
 
  /// removes the item on top and returns it, `remove( head() )`
  ///
@@ -90,7 +90,7 @@ class SequenceStack
  /// \end{array}}
  /// \f]
  /// \pre the stack is not empty
- Item pop( void );
+ ADS_LEVEL_TAG Item pop( void );
 
  /// puts \f$ v \f$ on top, `insert( head() , v )`
  ///
@@ -102,7 +102,7 @@ class SequenceStack
  /// \end{array}}
  /// \f]
  /// \post the stack is not empty, \f$ v \f$ on top
- void push( const Item & v );
+ ADS_LEVEL_TAG void push( const Item & v );
 
  /// the same items in the same order, those of the sequences
  [[nodiscard]] bool operator==( const SequenceStack & o ) const = default;

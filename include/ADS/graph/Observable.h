@@ -581,7 +581,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// `EdgeDeleted` for each edge of \f$ u \f$, `deleteNode()` of the graph,
  /// and `NodeDeleted`
  /// \pre \f$ u \f$ is a node
- void deleteNode( int u )
+ ADS_LEVEL_TAG void deleteNode( int u )
   requires DynamicGraph< G >;
 
  /// the weight of the edge \f$ ( u , v ) \f$ set to \f$ w \f$, and
@@ -610,7 +610,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// not want \f$ k \f$ it is the test of an open batch, whose trail the
  /// rollback needs, and the rest is out of the hot code.
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes
- bool setWeight( int u , int v , const Weight & w ) {
+ ADS_LEVEL_TAG bool setWeight( int u , int v , const Weight & w ) {
   ADS_PRE( f_g.hasNode( u ) && f_g.hasNode( v ) );
   if constexpr( Subject::template listened< WeightChanged< Weight > > ||
 		Subject::collects )
@@ -677,7 +677,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// mute of the batch, which tells nobody); the graph is then the one at
  /// \f$ t \f$, up to the order of the edges in its lists
  /// \pre `revertible( t )`
- void rollback( std::size_t t )
+ ADS_LEVEL_TAG void rollback( std::size_t t )
   requires( Subject::collects );
 
 /*--------------------------- THE OBSERVERS --------------------------------*/

@@ -229,9 +229,9 @@ class LockFreePriorityQueue
  /// than \f$ b \f$ = `offset` nodes, with the heights drawn from the seed
  /// `seed`
  /// \pre \f$ b \ge 1 \f$
- explicit LockFreePriorityQueue( unsigned offset = 32 ,
-				 std::uint64_t seed = 1 ,
-				 Less less = Less() );
+ ADS_LEVEL_TAG explicit LockFreePriorityQueue( unsigned offset = 32 ,
+					       std::uint64_t seed = 1 ,
+					       Less less = Less() );
 
  /// no copy, since the threads share it by its address
  LockFreePriorityQueue( const LockFreePriorityQueue & ) = delete;
@@ -245,7 +245,7 @@ class LockFreePriorityQueue
 
  /// a handle for one thread, on a record of its own and on one of the
  /// reclamation
- [[nodiscard]] Handle handle( void );
+ ADS_LEVEL_TAG [[nodiscard]] Handle handle( void );
 
  /// the length \f$ b \f$ of the prefix past which a DeleteMin cuts it
  [[nodiscard]] unsigned offset( void ) const { return( f_b ); }
@@ -509,7 +509,7 @@ class LockFreePriorityQueue< K , T , Less , R >::Handle
  ///     , h , c )\ \textbf{then}\ i \gets i - 1
  /// \end{array}}
  /// \f]
- std::optional< Entry > tryDeleteMin( void );
+ ADS_LEVEL_TAG std::optional< Entry > tryDeleteMin( void );
 
  /// the least key, linearizable at the read of the first pointer of level
  /// 0 not marked; nothing if the queue was empty there

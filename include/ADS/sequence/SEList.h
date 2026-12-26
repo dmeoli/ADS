@@ -116,7 +116,7 @@ class SEList
 
  /// the empty list with blocks of \f$ b + 1 \f$ items at most
  /// \pre \f$ b \ge 3 \f$
- explicit SEList( std::size_t b = 63 );
+ ADS_LEVEL_TAG explicit SEList( std::size_t b = 63 );
 
  /// the items of `l`, in order, with blocks of \f$ 64 \f$ items at most
  SEList( std::initializer_list< T > l );
@@ -156,19 +156,19 @@ class SEList
 
  /// the item of rank \f$ i \f$, \f$ O( 1 + \min\{ i , n - i \} / b ) \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] T & operator[]( std::size_t i );
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( std::size_t i );
 
  /// the item of rank \f$ i \f$, constant
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const;
 
  /// the first item
  /// \pre the list is not empty
- [[nodiscard]] const T & front( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & front( void ) const;
 
  /// the last item
  /// \pre the list is not empty
- [[nodiscard]] const T & back( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & back( void ) const;
 
  /// puts \f$ x \f$ at the rank \f$ i \f$, in
  /// \f$ O( b + \min\{ i , n - i \} / b ) \f$ amortized time
@@ -195,7 +195,7 @@ class SEList
  /// \f]
  /// \pre \f$ i \le n \f$
  /// \post one item more, \f$ x \f$ at the rank \f$ i \f$
- void insert( std::size_t i , const T & x );
+ ADS_LEVEL_TAG void insert( std::size_t i , const T & x );
 
  /// removes the item of rank \f$ i \f$, in
  /// \f$ O( b + \min\{ i , n - i \} / b ) \f$ amortized time
@@ -224,21 +224,21 @@ class SEList
  /// \f]
  /// \pre \f$ i < n \f$
  /// \post one item less
- void erase( std::size_t i );
+ ADS_LEVEL_TAG void erase( std::size_t i );
 
  /// \f$ x \f$ at the front, \f$ O( 1 ) \f$
- void push_front( const T & x );
+ ADS_LEVEL_TAG void push_front( const T & x );
 
  /// \f$ x \f$ at the back, \f$ O( 1 ) \f$
- void push_back( const T & x );
+ ADS_LEVEL_TAG void push_back( const T & x );
 
  /// removes the first item, \f$ O( 1 ) \f$
  /// \pre the list is not empty
- void pop_front( void );
+ ADS_LEVEL_TAG void pop_front( void );
 
  /// removes the last item, \f$ O( 1 ) \f$
  /// \pre the list is not empty
- void pop_back( void );
+ ADS_LEVEL_TAG void pop_back( void );
 
  /// removes all the items and frees the blocks
  void clear( void );

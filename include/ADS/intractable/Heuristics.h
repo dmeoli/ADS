@@ -126,7 +126,7 @@ namespace ADS
 /// \pre \f$ D \f$ is square and symmetric, and \f$ n \ge 3 \f$
 /// \post \f$ n \f$ edges and a permutation of the cities
 template< class T >
-std::pair< std::vector< std::pair< int , int > > , Nodes >
+ADS_LEVEL_TAG std::pair< std::vector< std::pair< int , int > > , Nodes >
 greedyTsp( const std::vector< std::vector< T > > & D );
 
 /*--------------------------------------------------------------------------*/
@@ -139,7 +139,7 @@ greedyTsp( const std::vector< std::vector< T > > & D );
 /// consecutive: the stretch \f$ \pi[ i + 1 .. j ] \f$ reversed
 /// \pre \f$ 0 \le i < j < n \f$
 /// \post a circuit of the same cities
-inline Nodes twoOptMove( Nodes pi , int i , int j );
+ADS_LEVEL_TAG inline Nodes twoOptMove( Nodes pi , int i , int j );
 
 /// the local search on \f$ I_2 \f$ from \f$ \pi \f$, for the symmetric
 /// distances \f$ D \f$, taking the best circuit of the neighborhood while it
@@ -177,8 +177,8 @@ inline Nodes twoOptMove( Nodes pi , int i , int j );
 /// \pre \f$ D \f$ is square and symmetric, and \f$ \pi \f$ a permutation
 /// \post a permutation of the cities
 template< class T >
-Nodes twoOpt( const std::vector< std::vector< T > > & D , Nodes pi ,
-	      std::vector< T > * trace = nullptr );
+ADS_LEVEL_TAG Nodes twoOpt( const std::vector< std::vector< T > > & D ,
+			    Nodes pi , std::vector< T > * trace = nullptr );
 
 /// the size of \f$ I_k( \pi ) \f$ on \f$ n \ge 3 \f$ nodes: the circuits that
 /// share exactly \f$ n - k \f$ edges with \f$ \pi \f$, by enumeration of all
@@ -201,7 +201,7 @@ Nodes twoOpt( const std::vector< std::vector< T > > & D , Nodes pi ,
 /// \end{array}}
 /// \f]
 /// \pre \f$ n \ge 3 \f$ and \f$ 0 \le k \le n \f$
-inline long kOptNeighbors( int n , int k );
+ADS_LEVEL_TAG inline long kOptNeighbors( int n , int k );
 
 /// the former name of kOptNeighbors(), kept for the code that uses it
 [[deprecated( "use kOptNeighbors" )]] inline long kOptNeighbours( int n ,
@@ -234,8 +234,9 @@ inline long kOptNeighbors( int n , int k );
 /// \f]
 /// \pre `side` gives each element 0 or 1
 /// \post sides 0 or 1, the difference not larger than that of `side`
-inline std::vector< int > partitionLocalSearch( const std::vector< long > & A ,
-						std::vector< int > side );
+ADS_LEVEL_TAG inline std::vector< int >
+partitionLocalSearch( const std::vector< long > & A ,
+		      std::vector< int > side );
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- BISECTION -----------------------------------*/
@@ -255,11 +256,11 @@ class Buckets
  public:
  /// the empty structure for the nodes \f$ [ 0 , n ) \f$
  /// \pre \f$ n \ge 0 \f$
- explicit Buckets( int n );
+ ADS_LEVEL_TAG explicit Buckets( int n );
 
  /// \f$ u \f$ with no edges to either side, in the buckets 0
  /// \pre \f$ u \f$ is a node out of the structure
- void insert( int u );
+ ADS_LEVEL_TAG void insert( int u );
 
  /// takes \f$ u \f$ out of its two buckets, moving the least and the largest
  /// bucket not empty if they empty
@@ -286,44 +287,44 @@ class Buckets
  /// \end{array}}
  /// \f]
  /// \pre \f$ u \f$ is in the structure
- void remove( int u );
+ ADS_LEVEL_TAG void remove( int u );
 
  /// \f$ u \f$ has one more edge to \f$ V_k \f$, and moves to the next bucket
  /// \pre \f$ u \f$ is in the structure, \f$ k \f$ is 0 or 1, and \f$ u \f$
  ///      has fewer than \f$ n \f$ edges to \f$ V_k \f$
- void inc( int k , int u );
+ ADS_LEVEL_TAG void inc( int k , int u );
 
  /// whether \f$ u \f$ is in the structure
  /// \pre \f$ u \f$ is a node
- [[nodiscard]] bool contains( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( int u ) const;
 
  /// the edges of \f$ u \f$ to \f$ V_k \f$
  /// \pre \f$ k \f$ is 0 or 1 and \f$ u \f$ is a node
- [[nodiscard]] int count( int k , int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int count( int k , int u ) const;
 
  /// the nodes with \f$ h \f$ edges to \f$ V_k \f$
  /// \pre \f$ k \f$ is 0 or 1 and \f$ 0 \le h \le n \f$
- [[nodiscard]] const Nodes & bucket( int k , int h ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const Nodes & bucket( int k , int h ) const;
 
  /// the number of the nodes with \f$ h \f$ edges to \f$ V_k \f$
  /// \pre \f$ k \f$ is 0 or 1 and \f$ 0 \le h \le n \f$
- [[nodiscard]] int dim( int k , int h ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int dim( int k , int h ) const;
 
  /// the least \f$ h \f$ with `bucket( k , h )` not empty, \f$ n + 1 \f$ if
  /// none
  /// \pre \f$ k \f$ is 0 or 1
- [[nodiscard]] int min( int k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int min( int k ) const;
 
  /// the largest \f$ h \f$ with `bucket( k , h )` not empty, \f$ -1 \f$ if
  /// none
  /// \pre \f$ k \f$ is 0 or 1
- [[nodiscard]] int max( int k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int max( int k ) const;
 
  /// the node to add to \f$ V_k \f$: in the least bucket of \f$ V_{1-k} \f$,
  /// the one with most edges to \f$ V_k \f$, the first of the bucket on ties
  /// \pre \f$ k \f$ is 0 or 1 and the structure is not empty
  /// \post the result is in the structure
- [[nodiscard]] int choose( int k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int choose( int k ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -366,11 +367,13 @@ class Buckets
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric, \f$ n \f$ even,
 ///      \f$ a \f$ and \f$ b \f$ distinct nodes
 /// \post two halves, \f$ a \f$ in the first and \f$ b \f$ in the second
-inline std::vector< int > minMaxGreedy( const Adjacency & G , int a , int b );
+ADS_LEVEL_TAG inline std::vector< int > minMaxGreedy( const Adjacency & G ,
+						      int a , int b );
 
 /// the number of the edges across the two sides
 /// \pre \f$ G \f$ is square and `side` has a side per node
-inline int cutSize( const Adjacency & G , const std::vector< int > & side );
+ADS_LEVEL_TAG inline int cutSize( const Adjacency & G ,
+				  const std::vector< int > & side );
 
 /*--------------------------------------------------------------------------*/
 /*----------------------------- STRINGS ------------------------------------*/
@@ -420,7 +423,8 @@ inline int overlap( const std::string & a , const std::string & b );
 /// \end{array}}
 /// \f]
 /// \post a string that contains each string of \f$ P \f$
-inline std::string greedySuperstring( const std::vector< std::string > & P );
+ADS_LEVEL_TAG inline std::string
+greedySuperstring( const std::vector< std::string > & P );
 
 /// the star alignment: the center \f$ h \f$, the string with the largest sum
 /// of the global scores against the others, and its global alignment with
@@ -440,7 +444,8 @@ inline std::string greedySuperstring( const std::vector< std::string > & P );
 /// \f]
 /// \pre \f$ P \f$ is not empty
 /// \post a center of \f$ P \f$ and an alignment per string
-inline std::pair< int , std::vector< std::pair< std::string , std::string > > >
+ADS_LEVEL_TAG inline std::pair<
+  int , std::vector< std::pair< std::string , std::string > > >
 starAlignment( const std::vector< std::string > & P );
 
 /*--------------------------------------------------------------------------*/
@@ -472,7 +477,7 @@ starAlignment( const std::vector< std::string > & P );
 /// \f]
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
 /// \post a proper coloring
-inline std::vector< int > dsatur( const Adjacency & G );
+ADS_LEVEL_TAG inline std::vector< int > dsatur( const Adjacency & G );
 
 /*--------------------------------------------------------------------------*/
 

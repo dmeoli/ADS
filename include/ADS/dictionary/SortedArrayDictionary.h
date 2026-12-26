@@ -108,12 +108,12 @@ class SortedArrayDictionary
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, moving the pairs after it
  /// one place back, \f$ O( n ) \f$
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if the key \f$ k \f$ is there, by the binary search of `lookup()`
  [[nodiscard]] bool contains( const K & k ) const;

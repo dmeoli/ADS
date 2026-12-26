@@ -103,12 +103,12 @@ class SortedListSet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is in the set
- void insert( const T & x );
+ ADS_LEVEL_TAG void insert( const T & x );
 
  /// \f$ x \f$, larger than all the items, at the end of the list,
  /// \f$ O( 1 ) \f$ time
  /// \pre the set is empty or its largest item is smaller than \f$ x \f$
- void insertLast( const T & x );
+ ADS_LEVEL_TAG void insertLast( const T & x );
 
  /// \f$ x \f$ out of the set, \f$ O( n ) \f$ time
  ///
@@ -124,7 +124,7 @@ class SortedListSet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is not in the set
- void remove( const T & x );
+ ADS_LEVEL_TAG void remove( const T & x );
 
  /// the smallest item, at the head, none if the set is empty,
  /// \f$ O( 1 ) \f$ time
@@ -227,8 +227,8 @@ SortedListSet< T > merge( const SortedListSet< T > & A ,
 /// \end{array}}
 /// \f]
 template< class T >
-SortedListSet< T > setUnion( const SortedListSet< T > & A ,
-			     const SortedListSet< T > & B );
+ADS_LEVEL_TAG SortedListSet< T > setUnion( const SortedListSet< T > & A ,
+					   const SortedListSet< T > & B );
 
 /// the intersection, \f$ O( n + m ) \f$ time (the procedure of section 8.3)
 ///
@@ -241,8 +241,8 @@ SortedListSet< T > setUnion( const SortedListSet< T > & A ,
 /// \end{array}}
 /// \f]
 template< class T >
-SortedListSet< T > setIntersection( const SortedListSet< T > & A ,
-				    const SortedListSet< T > & B );
+ADS_LEVEL_TAG SortedListSet< T >
+setIntersection( const SortedListSet< T > & A , const SortedListSet< T > & B );
 
 /// the difference, \f$ O( n + m ) \f$ time (exercise 8.4)
 ///
@@ -255,8 +255,8 @@ SortedListSet< T > setIntersection( const SortedListSet< T > & A ,
 /// \end{array}}
 /// \f]
 template< class T >
-SortedListSet< T > setDifference( const SortedListSet< T > & A ,
-				  const SortedListSet< T > & B );
+ADS_LEVEL_TAG SortedListSet< T > setDifference( const SortedListSet< T > & A ,
+						const SortedListSet< T > & B );
 
 /// the symmetric difference, \f$ O( n + m ) \f$ time (exercise 8.5)
 ///
@@ -269,8 +269,9 @@ SortedListSet< T > setDifference( const SortedListSet< T > & A ,
 /// \end{array}}
 /// \f]
 template< class T >
-SortedListSet< T > setSymmetricDifference( const SortedListSet< T > & A ,
-					   const SortedListSet< T > & B );
+ADS_LEVEL_TAG SortedListSet< T >
+setSymmetricDifference( const SortedListSet< T > & A ,
+			const SortedListSet< T > & B );
 
 }  // end( namespace ADS )
 

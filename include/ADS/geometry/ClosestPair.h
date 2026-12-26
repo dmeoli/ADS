@@ -164,7 +164,8 @@ inline std::int64_t squaredDistance( const Point & p , const Point & q );
 /// distance is below \f$ \delta^2 \f$.
 /// \pre \f$ n \ge 2 \f$, \f$ |x| \le 10^9 \f$ and \f$ |y| \le 10^9 \f$
 /// \post the square of the distance of \f$ P[ i ] \f$ and \f$ P[ j ] \f$
-inline std::pair< std::pair< std::size_t , std::size_t > , std::int64_t >
+ADS_LEVEL_TAG inline std::pair< std::pair< std::size_t , std::size_t > ,
+				std::int64_t >
 closestPair( const std::vector< Point > & P );
 
 /// the pair of `closestPair()` by the sweep on the points sorted by
@@ -222,7 +223,8 @@ closestPair( const std::vector< Point > & P );
 /// for each call [see `instanceSeed()`].
 /// \pre \f$ n \ge 2 \f$, \f$ |x| \le 10^9 \f$ and \f$ |y| \le 10^9 \f$
 /// \post the square of the distance of \f$ P[ i ] \f$ and \f$ P[ j ] \f$
-inline std::pair< std::pair< std::size_t , std::size_t > , std::int64_t >
+ADS_LEVEL_TAG inline std::pair< std::pair< std::size_t , std::size_t > ,
+				std::int64_t >
 closestPairSweep( const std::vector< Point > & P ,
 		  std::uint64_t seed = instanceSeed() );
 
@@ -244,7 +246,8 @@ closestPairSweep( const std::vector< Point > & P ,
 /// \end{array}}
 /// \f]
 /// \pre \f$ n \ge 2 \f$, \f$ |x| \le 10^9 \f$ and \f$ |y| \le 10^9 \f$
-inline std::pair< std::pair< std::size_t , std::size_t > , std::int64_t >
+ADS_LEVEL_TAG inline std::pair< std::pair< std::size_t , std::size_t > ,
+				std::int64_t >
 closestPairBrute( const std::vector< Point > & P );
 
 /*--------------------------------------------------------------------------*/

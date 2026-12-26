@@ -247,7 +247,7 @@ class PtrHash
  /// \end{array}}
  /// \f]
  /// \pre `size()` \f$ \ge 1 \f$
- [[nodiscard]] std::size_t operator()( const T & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t operator()( const T & k ) const;
 
  /// the values of the keys \f$ K \f$ in \f$ V \f$, \f$ V[ i ] \f$ that of
  /// \f$ K[ i ] \f$, with the pilot of the key 32 places ahead prefetched
@@ -270,12 +270,13 @@ class PtrHash
  /// \f]
  /// \pre \f$ |V| \ge |K| \f$, and `size()` \f$ \ge 1 \f$ if \f$ K \f$ is not
  ///      empty
- void stream( std::span< const T > K , std::span< std::size_t > V ) const;
+ ADS_LEVEL_TAG void stream( std::span< const T > K ,
+			    std::span< std::size_t > V ) const;
 
  /// a hint that \f$ k \f$ is evaluated next: the line of its pilot is
  /// prefetched [see `Prefetch.h`]
  /// \pre `size()` \f$ \ge 1 \f$
- void prefetch( const T & k ) const;
+ ADS_LEVEL_TAG void prefetch( const T & k ) const;
 
  /// the number \f$ n \f$ of keys
  [[nodiscard]] std::size_t size( void ) const;
@@ -364,8 +365,9 @@ class PtrHash
 
  /// the parts, the trials of the seeds and the audit of the constructors
  template< Executor E >
- void make( E & ex , const std::vector< T > & keys , double lambda ,
-	    double alpha );
+ ADS_LEVEL_TAG void make( E & ex , const std::vector< T > & keys ,
+			  double lambda ,
+			  double alpha );
 
  /// the pilots and the remap of the keys; false if a part is too full or
  /// evicts too many

@@ -74,7 +74,7 @@ inline std::uint32_t lastSymbol( const SA & sa , std::string_view s ,
 /// occurrence of P, extract( p , q ) the symbols [ p , q ) of the text
 /// (audit): the locate of an FM-index on its sampled suffix array
 template< class F , class X >
-inline std::vector< std::size_t > sortedPlaces(
+ADS_LEVEL_TAG inline std::vector< std::size_t > sortedPlaces(
   std::size_t first , std::size_t last , [[maybe_unused]] std::string_view P ,
   [[maybe_unused]] std::size_t n , F && place , [[maybe_unused]] X && extract )
 {

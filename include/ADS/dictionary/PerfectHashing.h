@@ -180,8 +180,8 @@ class PerfectHashTable
  /// \pre the keys are distinct (an audit) and below \f$ 2^{61} - 1 \f$
  /// \post each key of \f$ S \f$ is there (an audit), and
  ///       \f$ \sum_j n_j^2 < 4 n \f$
- explicit PerfectHashTable( const std::vector< std::uint64_t > & S ,
-			    std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG explicit PerfectHashTable(
+   const std::vector< std::uint64_t > & S , std::uint64_t seed = 1 );
 
  /// whether \f$ k \f$ is in \f$ S \f$, any \f$ k \f$, in \f$ O( 1 ) \f$ time
  /// in the worst case: the key in the place \f$ h_j( k ) \f$ of the table
@@ -344,15 +344,15 @@ class OrderedMinimalPerfectHash
  ///      \f$ r = 2 \f$ with \f$ c > 2 \f$ or \f$ r = 3 \f$ with
  ///      \f$ c > 1.23 \f$ (or \f$ c = 0 \f$)
  /// \post `( *this )( keys[ i ] ) == i` for each \f$ i \f$ (an audit)
- explicit OrderedMinimalPerfectHash( const std::vector< K > & keys ,
-				     int r = 2 ,
-				     double c = 0 , std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG explicit OrderedMinimalPerfectHash(
+   const std::vector< K > & keys , int r = 2 , double c = 0 ,
+   std::uint64_t seed = 1 );
 
  /// the value of \f$ k \f$,
  /// \f$ ( g( h_1( k ) ) + \cdots + g( h_r( k ) ) ) \bmod n \f$, in
  /// \f$ [ 0 , n ) \f$; anything in it for a key out of \f$ S \f$
  /// \pre `size()` \f$ \ge 1 \f$
- [[nodiscard]] std::size_t operator()( const K & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t operator()( const K & k ) const;
 
  /// the number \f$ n \f$ of keys
  [[nodiscard]] std::size_t size( void ) const;
@@ -393,6 +393,7 @@ class OrderedMinimalPerfectHash
  /// \pre \f$ n \ge 1 \f$, \f$ E \f$ has \f$ 2 |h| \f$ vertices below
  ///      \f$ m \f$
  /// \post every edge is satisfied, if a labeling is returned
+ ADS_LEVEL_TAG
  [[nodiscard]] static std::optional< std::vector< std::uint32_t > >
  labelAcyclicGraph( std::size_t m , const std::vector< std::size_t > & E ,
 		    const std::vector< std::size_t > & h , std::size_t n );
@@ -431,6 +432,7 @@ class OrderedMinimalPerfectHash
  /// \pre \f$ n \ge 1 \f$, \f$ r \ge 2 \f$, \f$ E \f$ has \f$ r |h| \f$
  ///      vertices below \f$ m \f$, those of an edge distinct
  /// \post every edge is satisfied, if a labeling is returned
+ ADS_LEVEL_TAG
  [[nodiscard]] static std::optional< std::vector< std::uint32_t > >
  labelByPeeling( std::size_t m , const std::vector< std::size_t > & E , int r ,
 		 const std::vector< std::size_t > & h , std::size_t n );

@@ -196,13 +196,14 @@ namespace ADS
 /// \post the items before `nth` are not larger than it, those after it not
 ///       smaller (audit)
 template< std::random_access_iterator It , class C = std::less<> >
-void nthElement( It first , It nth , It last , C less = C() );
+ADS_LEVEL_TAG void nthElement( It first , It nth , It last , C less = C() );
 
 /// the item of rank \f$ k \f$ (from 0) of \f$ A \f$, which is rearranged by
 /// `nthElement()` above
 /// \pre \f$ k < n \f$
 template< class T , class C = std::less<> >
-T nthElement( std::vector< T > & A , std::size_t k , C less = C() );
+ADS_LEVEL_TAG T nthElement( std::vector< T > & A , std::size_t k ,
+			    C less = C() );
 
 /*--------------------------------------------------------------------------*/
 

@@ -75,8 +75,9 @@ namespace ADS
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void insertionSort( Store && A , std::size_t lo , std::size_t hi ,
-		    C less = C() );
+ADS_LEVEL_TAG void insertionSort( Store && A , std::size_t lo ,
+				  std::size_t hi ,
+				  C less = C() );
 
 /// `insertionSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -109,7 +110,7 @@ void insertionSort( std::vector< T > & A , std::size_t lo , std::size_t hi ,
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void insertionSortSentinel( Store && A , C less = C() );
+ADS_LEVEL_TAG void insertionSortSentinel( Store && A , C less = C() );
 
 /// `insertionSortSentinel()` above on a vector
 template< class T , class C = std::less<> >

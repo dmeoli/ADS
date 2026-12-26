@@ -165,7 +165,8 @@ class DynamicPGMIndex
 
  /// the map of the pairs \f$ P \f$, put in the one level that holds them
  /// \pre \f$ P \f$ sorted by key, no key twice (an audit)
- explicit DynamicPGMIndex( const std::vector< std::pair< K , V > > & P );
+ ADS_LEVEL_TAG explicit DynamicPGMIndex(
+   const std::vector< std::pair< K , V > > & P );
 
  /// maps \f$ k \f$ to \f$ v \f$, whether \f$ k \f$ was there or not
  ///
@@ -192,10 +193,10 @@ class DynamicPGMIndex
  ///     \text{, with a PGM-index on its keys if } c_t \ge I
  /// \end{array}}
  /// \f]
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes \f$ k \f$, if there, by the insertion of a tombstone
- void erase( const K & k );
+ ADS_LEVEL_TAG void erase( const K & k );
 
  /// the value of \f$ k \f$, `nullptr` if absent; valid until the next
  /// insertion or removal
@@ -218,10 +219,10 @@ class DynamicPGMIndex
  /// 7 & \quad \textbf{return}\ \textbf{nil}
  /// \end{array}}
  /// \f]
- [[nodiscard]] const V * find( const K & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const V * find( const K & k ) const;
 
  /// whether \f$ k \f$ is there, by `find()`
- [[nodiscard]] bool contains( const K & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( const K & k ) const;
 
  /// the pair of the least key \f$ \ge k \f$, none if there is none
  ///
@@ -243,7 +244,7 @@ class DynamicPGMIndex
  ///     \kappa\ \textbf{do}\ r_i \gets r_i + 1
  /// \end{array}}
  /// \f]
- [[nodiscard]] std::optional< std::pair< K , V > >
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< std::pair< K , V > >
  lowerBound( const K & k ) const;
 
  /// calls \f$ f( k , v ) \f$ on the pairs with \f$ lo \le k < hi \f$, by
@@ -253,10 +254,10 @@ class DynamicPGMIndex
 
  /// the pairs stored, the tombstones and the pairs hidden by newer ones
  /// included
- [[nodiscard]] std::size_t entries( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t entries( void ) const;
 
  /// the levels below the buffer, empty or not
- [[nodiscard]] std::size_t levels( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t levels( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -294,7 +295,7 @@ class DynamicPGMIndex
   /// the place of the first key \f$ \ge k \f$, by the PGM-index or by
   /// the binary search with no branch that prefetches the two places the
   /// next step may probe [see `branchlessLowerBound()`]
-  [[nodiscard]] std::size_t lowerBound( const K & k ) const;
+  ADS_LEVEL_TAG [[nodiscard]] std::size_t lowerBound( const K & k ) const;
   };
 
  /// the sorted run of a merge, or the buffer: a key at a place of each
@@ -311,21 +312,21 @@ class DynamicPGMIndex
 
  /// the place in the buffer of the first key \f$ \ge k \f$, by a binary
  /// search with no branch
- [[nodiscard]] std::size_t bufferBound( const K & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t bufferBound( const K & k ) const;
 
  /// inserts the pair \f$ ( k , v ) \f$, a tombstone if `dead`, the body
  /// of `insert()` and `erase()`
- void put( const K & k , const V & v , bool dead );
+ ADS_LEVEL_TAG void put( const K & k , const V & v , bool dead );
 
  /// the merge of the run \f$ M \f$ with the older level \f$ L \f$ into
  /// \f$ T \f$, the pair of \f$ M \f$ winning a tie; the tombstones of
  /// \f$ T \f$ are those of \f$ M \f$ and those of \f$ L \f$ whose key
  /// \f$ M \f$ does not have, merged apart
- static void merge( const Run & M , const Level & L , Run & T );
+ ADS_LEVEL_TAG static void merge( const Run & M , const Level & L , Run & T );
 
  /// the hash of the key \f$ k \f$ for the filters, the same for the keys
  /// that compare equal (the two zeros of a floating type)
- [[nodiscard]] static std::uint64_t hashOf( const K & k );
+ ADS_LEVEL_TAG [[nodiscard]] static std::uint64_t hashOf( const K & k );
 
  /// calls \f$ f( k , v ) \f$, while it returns true, on the pairs from the
  /// least key \f$ \ge lo \f$ on

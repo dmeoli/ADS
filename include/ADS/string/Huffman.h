@@ -91,13 +91,14 @@ namespace ADS
 /// \pre `freq` is not empty, and no frequency is negative
 /// \post a prefix-free code of each character
 template< class C , class F >
-std::map< C , std::string > huffman( const std::map< C , F > & freq );
+ADS_LEVEL_TAG std::map< C , std::string >
+huffman( const std::map< C , F > & freq );
 
 /// the text encoded by the codes, the code of each character in turn
 /// \pre each character of `text` has a code
 template< class C >
-std::string encode( const std::basic_string< C > & text ,
-		    const std::map< C , std::string > & code );
+ADS_LEVEL_TAG std::string encode( const std::basic_string< C > & text ,
+				  const std::map< C , std::string > & code );
 
 /// the bits decoded by the codes, a prefix code
 ///
@@ -118,8 +119,8 @@ std::string encode( const std::basic_string< C > & text ,
 /// \f]
 /// \pre `bits` is a concatenation of codes of a prefix-free code
 template< class C >
-std::basic_string< C > decode( const std::string & bits ,
-			       const std::map< C , std::string > & code );
+ADS_LEVEL_TAG std::basic_string< C >
+decode( const std::string & bits , const std::map< C , std::string > & code );
 
 /*--------------------------------------------------------------------------*/
 

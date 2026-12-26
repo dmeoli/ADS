@@ -122,7 +122,7 @@ class TBBExecutor
  /// the executor of an arena of its own, of \f$ p \f$ threads (the
  /// hardware threads if \f$ p = 0 \f$)
  /// \pre \f$ p \ge 1 \f$ once the hardware threads are counted
- explicit TBBExecutor( std::size_t p = 0 )
+ ADS_LEVEL_TAG explicit TBBExecutor( std::size_t p = 0 )
      : f_p( p ? p
 	      : std::max< std::size_t >( std::thread::hardware_concurrency() ,
 					 1 ) ) ,
@@ -236,7 +236,7 @@ class TBBExecutor
  /// \f]
  /// \pre \f$ p \le \f$ `concurrency()`
  template< class F >
- void run( std::size_t p , F && f ) {
+ ADS_LEVEL_TAG void run( std::size_t p , F && f ) {
   ADS_PRE( p <= concurrency() );
   detail::RunCaller caller;
   if( p <= 1 ) {
@@ -252,7 +252,7 @@ class TBBExecutor
    arena = &*here;
    }
   detail::FirstError error;
-  detail::RunWitness witness( p );
+  detail::RunWitness< ADS_CONTRACTS > witness( p );
   auto call = [ & ]( std::size_t i ) noexcept {
    tbb::task_arena * const old = tl_arena;
    tl_arena = arena;

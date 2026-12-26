@@ -243,7 +243,7 @@ class BasicTinyRankSelect
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le \f$ `size()`
- [[nodiscard]] std::size_t rank1( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank1( std::size_t i ) const;
 
  /// the number of 0s in the places \f$ [ 0 , i ) \f$, i.e.,
  /// \f$ i - \mathrm{rank}_1( i ) \f$
@@ -286,13 +286,13 @@ class BasicTinyRankSelect
  /// \f]
  /// \pre \f$ 1 \le k \le \f$ `ones()`
  /// \post the bit there is 1 and `rank1()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select1( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select1( std::size_t k ) const;
 
  /// the place of the \f$ k \f$-th 0, by the select of `select1()` above on
  /// the complemented counts and words
  /// \pre \f$ 1 \le k \le \f$ `zeros()`
  /// \post the bit there is 0 and `rank0()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select0( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select0( std::size_t k ) const;
 
  /// the bits of the directory, beyond those of the vector: the entries and
  /// the trees of both values
@@ -399,10 +399,10 @@ class BasicTinyRankSelect
   }
 
  /// the entry of the superblock s and its 1s, from its words
- std::size_t fill( std::size_t s );
+ ADS_LEVEL_TAG std::size_t fill( std::size_t s );
 
  /// the counts of the entries summed, the 1s and the trees
- void finish( void );
+ ADS_LEVEL_TAG void finish( void );
 
  /// the bits b before the superblock s
  [[nodiscard]] std::size_t before( std::size_t s , bool b ) const {

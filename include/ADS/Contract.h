@@ -92,6 +92,23 @@ namespace ADS
  #endif
 #endif
 
+// the level as a string literal, for ADS_LEVEL_TAG
+#define ADS_LEVEL_STR2( l ) #l
+#define ADS_LEVEL_STR( l ) ADS_LEVEL_STR2( l )
+
+/// the level of the contracts in the name of an inline function whose body
+/// checks them, `c0` to `c3`, so that each translation unit of a program
+/// keeps its own checks where the units have different levels (the
+/// `abi_tag` of GCC and Clang, as libc++ does with its modes of hardening);
+/// on the first declaration of every such function, as
+/// `cmake/ads_level_tag.py` checks, and nothing where the compiler has no
+/// such attribute (MSVC), where a call makes the checks of one of the units
+#if __has_cpp_attribute( gnu::abi_tag )
+ #define ADS_LEVEL_TAG [[gnu::abi_tag( "c" ADS_LEVEL_STR( ADS_CONTRACTS ) )]]
+#else
+ #define ADS_LEVEL_TAG
+#endif
+
 /// a contract violated: a bug of the caller (a precondition) or of ADS
 class contract_violation : public std::logic_error
 {
@@ -288,7 +305,7 @@ inline constexpr std::size_t auditFull = 1024;
 /// the operation (e.g., the frame of a write), made only at the level 3
 /// (`std::nullopt` below it)
 template< class X >
-std::optional< X > snapshot( const X & x )
+ADS_LEVEL_TAG std::optional< X > snapshot( const X & x )
 {
  if constexpr( ADS_CONTRACTS >= 3 )
   return( x );
@@ -300,7 +317,8 @@ std::optional< X > snapshot( const X & x )
 /// 3 (e.g., a vector of the items of a view), so that below it nothing is
 /// built
 template< std::invocable F >
-auto snapshotBy( F make ) -> std::optional< std::invoke_result_t< F > >
+ADS_LEVEL_TAG auto snapshotBy( F make )
+  -> std::optional< std::invoke_result_t< F > >
 {
  if constexpr( ADS_CONTRACTS >= 3 )
   return( make() );
@@ -313,8 +331,10 @@ auto snapshotBy( F make ) -> std::optional< std::invoke_result_t< F > >
 /// structure that the change destroys, moves or overwrites (e.g.,
 /// `s.remove( *s.begin() )`, as `std` allows), and the argument itself below
 /// it, where the postcondition is not evaluated, or when `X` has no copy;
-/// built in place, `const Kept k0( k );`, and read by `*k0`
-template< class X >
+/// built in place, `const Kept k0( k );`, and read by `*k0`; the choice is
+/// an argument of the template, so that the two layouts are two classes
+template< class X ,
+	  bool kCopy = ( ADS_CONTRACTS >= 2 ) && std::copy_constructible< X > >
 class Kept
 {
  public:
@@ -324,8 +344,6 @@ class Kept
  [[nodiscard]] const X & operator*( void ) const noexcept { return( f_x ); }
 
  private:
- static constexpr bool kCopy =
-   ( ADS_CONTRACTS >= 2 ) && std::copy_constructible< X >;
  std::conditional_t< kCopy , const X , const X & > f_x;
  };
 

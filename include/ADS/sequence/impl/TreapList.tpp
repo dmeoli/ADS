@@ -72,8 +72,8 @@ void TreapList< T >::add( Ptr & root , std::size_t i , const T & v )
 {
  // down by the sizes to the leaf between the items i - 1 and i, the links
  // of the path kept, then the new node rotated up: no recursion, so that a
- // sequence of any shape is served
- SmallVector< std::pair< Ptr * , bool > , kPath > P;  // the link, left
+ // sequence of any shape is served, each link with its side (left)
+ ADS::detail::InlineVector< std::pair< Ptr * , bool > , kPath > P;
  Ptr * t = &root;
  while( *t ) {
   Node * u = t->get();
@@ -119,7 +119,7 @@ T TreapList< T >::remove( Ptr & root , std::size_t i )
  // down by the sizes to the node of index i, then the node rotated down
  // until it has a child at most; the sizes of the path recomputed from
  // the bottom
- SmallVector< Ptr * , kPath > P;
+ ADS::detail::InlineVector< Ptr * , kPath > P;
  Ptr * t = &root;
  for( std::size_t l ; i != ( l = sz( ( *t )->left ) ) ; ) {
   P.push_back( t );
@@ -173,7 +173,7 @@ auto TreapList< T >::split( Ptr t , std::size_t i ) -> std::pair< Ptr , Ptr >
  // path recomputed from the bottom
  Ptr a , b;
  Ptr *la = &a , *lb = &b;  // the free links of the two parts
- SmallVector< Node * , kPath > P;
+ ADS::detail::InlineVector< Node * , kPath > P;
  while( t ) {
   Node * u = t.get();
   P.push_back( u );
@@ -203,7 +203,7 @@ auto TreapList< T >::join( Ptr a , Ptr b ) -> Ptr
  // priority first; the sizes of the path recomputed from the bottom
  Ptr r;
  Ptr * t = &r;
- SmallVector< Node * , kPath > P;
+ ADS::detail::InlineVector< Node * , kPath > P;
  while( a && b ) {
   if( a->priority > b->priority ) {
    Ptr n = std::move( a->right );

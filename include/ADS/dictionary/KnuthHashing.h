@@ -98,8 +98,9 @@ class CoalescedHashTable
  public:
  /// a table of \f$ m \f$ places addressed by the hash and of `cellar` more
  /// \pre \f$ m \ge 1 \f$
- explicit CoalescedHashTable( std::size_t m , std::size_t cellar = 0 ,
-			      H h = H() );
+ ADS_LEVEL_TAG explicit CoalescedHashTable( std::size_t m ,
+					    std::size_t cellar = 0 ,
+					    H h = H() );
 
  /// the value of the key \f$ k \f$, or nothing, along the list of the
  /// place \f$ h( k ) \bmod m \f$
@@ -130,7 +131,7 @@ class CoalescedHashTable
  /// \f]
  /// \pre \f$ k \f$ is there, or the table is not full
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// the number of keys
  [[nodiscard]] std::size_t size( void ) const;
@@ -234,7 +235,7 @@ class BrentHashTable
  public:
  /// a table of \f$ m \f$ places
  /// \pre \f$ m \ge 2 \f$ is prime
- explicit BrentHashTable( std::size_t m , H h = H() );
+ ADS_LEVEL_TAG explicit BrentHashTable( std::size_t m , H h = H() );
 
  /// the value of the key \f$ k \f$, or nothing, along the places
  /// \f$ \mathrm{at}( k , 0 ) , \mathrm{at}( k , 1 ) , \ldots \f$ of its
@@ -268,7 +269,7 @@ class BrentHashTable
  /// \f]
  /// \pre \f$ k \f$ is there, or the table is not full
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// the number of keys
  [[nodiscard]] std::size_t size( void ) const;
@@ -345,7 +346,7 @@ class BrentHashTable
 
  /// the place \f$ i \f$ of the inspection \f$ pk \f$
  /// \pre \f$ i < 2 m \f$
- [[nodiscard]] std::size_t at( Probe pk , std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t at( Probe pk , std::size_t i ) const;
 
  /// the place after \f$ r \f$ in the inspection \f$ pk \f$,
  /// \f$ ( r + s ) \bmod m \f$ by one addition

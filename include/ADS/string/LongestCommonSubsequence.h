@@ -139,7 +139,7 @@ int lcsMemo( const S & P , const S & T , long * solved = nullptr );
 /// \post a subsequence of \f$ P \f$ and \f$ T \f$ of the length of
 ///       `lcsTable()`
 template< class S >
-S lcs( const S & P , const S & T );
+ADS_LEVEL_TAG S lcs( const S & P , const S & T );
 
 /// the differences from \f$ P \f$ to \f$ T \f$: `( '-' , p )` for an item
 /// of \f$ P \f$ only, `( '+' , t )` for an item of \f$ T \f$ only,
@@ -196,7 +196,7 @@ std::vector< std::pair< char , typename S::value_type > > diff( const S & P ,
 /// \post \f$ P \f$ and \f$ T \f$ share the substring of length
 ///       \f$ \mathit{best} \f$ ending at \f$ e_i \f$ and \f$ e_j \f$
 template< class S >
-std::tuple< std::size_t , std::size_t , std::size_t >
+ADS_LEVEL_TAG std::tuple< std::size_t , std::size_t , std::size_t >
 longestCommonSubstring( const S & P , const S & T );
 
 /*--------------------------------------------------------------------------*/
