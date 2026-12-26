@@ -2151,26 +2151,25 @@ unit at the cost of one with no vectors, and `ON` compiles them for every set
 that Highway knows, of which Highway chooses the best one of the processor when
 the program starts, for one binary shipped to many machines. The targets of ADS
 carry the option to every unit of a client, and the results (the hashes, the
-files written) are the same either way; the units of a program may also mix
-the two, each call running the kernels of one of them (the test
+files written) are the same either way; the units of a program may also mix the
+two, each call running the kernels of one of them (the test
 `simd-dispatch-units` links a unit of each, which share a `FastHash` and a
-`FlatHashTable< std::string , int >`); ADS tests no
-processor, compiler or system. Without Highway, each structure runs its scalar
-code, with the same results, and `ADS::prefetch( p )` does nothing. With CMake,
-Highway is required (since 0.2.0; before, it was used where it was found):
-`ADS_WITH_HIGHWAY` is `ON` by default (`AUTO` means the same), and where no
-Highway is found CMake fetches the release 1.4.0, builds it with ADS and
-installs it beside ADS, while `OFF` leaves it out, for the builds that cannot
-have it. The makefile uses it wherever it is found, and `ADS_WITH_HIGHWAY`
-takes `HWY=<prefix>` there, where Highway is not where the compiler looks.
-The headers of Highway reach a client as system headers (since 0.2.0), by the
-targets of CMake whether Highway is found or fetched, and by `-isystem` in
-`ads.pc` and in the makefile, so that the warnings of the client (e.g.,
-`-Wpedantic` on the `__int128` of `hwy/base.h`) are not raised in them; the
-test `highway-pedantic` compiles the headers of ADS that include Highway with
-`-Wpedantic -Werror`. A translation unit that includes ADS with Highway may neither include
-`hwy/highway.h` before it nor run a separate dispatch of Highway, since Highway
-runs one per unit.
+`FlatHashTable< std::string , int >`); ADS tests no processor, compiler or
+system. Without Highway, each structure runs its scalar code, with the same
+results, and `ADS::prefetch( p )` does nothing. With CMake, Highway is required
+(since 0.2.0; before, it was used where it was found): `ADS_WITH_HIGHWAY` is
+`ON` by default (`AUTO` means the same), and where no Highway is found CMake
+fetches the release 1.4.0, builds it with ADS and installs it beside ADS, while
+`OFF` leaves it out, for the builds that cannot have it. The makefile uses it
+wherever it is found, and `ADS_WITH_HIGHWAY` takes `HWY=<prefix>` there, where
+Highway is not where the compiler looks. The headers of Highway reach a client
+as system headers (since 0.2.0), by the targets of CMake whether Highway is
+found or fetched, and by `-isystem` in `ads.pc` and in the makefile, so that
+the warnings of the client (e.g., `-Wpedantic` on the `__int128` of
+`hwy/base.h`) are not raised in them; the test `highway-pedantic` compiles the
+headers of ADS that include Highway with `-Wpedantic -Werror`. A translation
+unit that includes ADS with Highway may neither include `hwy/highway.h` before
+it nor run a separate dispatch of Highway, since Highway runs one per unit.
 
 However, the kernels that run in the middle of a search (the groups of the hash
 tables, the nodes of `AdaptiveRadixTree`, the bins of the filters, the searches
