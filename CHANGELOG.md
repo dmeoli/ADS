@@ -1682,7 +1682,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   vcpkg and of xmake, the output `contrib` of Nix), and the port of WrapDB,
   which has no Highway, on that of the system. The installed ADS links the
   targets of the package of CMake of Highway where it has one, with their
-  macros (`HWY_STATIC_DEFINE` of a static Highway, which MSVC needs), and
+  macros (`HWY_STATIC_DEFINE` of a static Highway, which MSVC needs), looks
+  for its contrib also in the directory where it was found (the output
+  `contrib` of Nix), and
   GCC builds the module only with `ADS_WITH_HIGHWAY=OFF`, rejecting the
   static functions of Highway in a module. Sections 1.10.3, 1.10.4 and
   5.9 of the manual say so

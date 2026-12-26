@@ -334,8 +334,9 @@ jobs:
       - name: libads-dev by deb.sh, in a local repository of apt
         run: |
           sudo apt-get update
+          # the Build-Depends of packaging/debian/control
           sudo apt-get install -y --no-install-recommends debhelper \
-               dpkg-dev cmake g++
+               dpkg-dev build-essential cmake g++ libhwy-dev
           git archive --format=tar --prefix=ADS-0.1.0/ HEAD |
             gzip -n > "$RUNNER_TEMP/ADS-0.1.0.tar.gz"
           repo="$RUNNER_TEMP/repo"

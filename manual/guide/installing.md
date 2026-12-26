@@ -387,13 +387,16 @@ installed in a prefix of one's choice by
 ```sh
 git clone https://github.com/dmeoli/ADS.git
 cmake -S ADS -B ADS/build -DADS_BUILD_TESTS=OFF
+cmake --build ADS/build
 cmake --install ADS/build --prefix "$HOME/.local"
 ```
 
 which also writes `ADS/ADSConfig.h` with the version of the clone
-([§1.10.3](01-introduction.md#sec-1-10-3)); without `-DADS_BUILD_TESTS=OFF`,
-`cmake --build ADS/build` and `ctest --test-dir ADS/build` build and run the
-tests ([§1.10.2](01-introduction.md#sec-1-10-2)). Here the options of the
+([§1.10.3](01-introduction.md#sec-1-10-3)); the build compiles the Highway
+that the configuration fetches when none is installed, which is installed
+beside ADS ([§1.10.4](01-introduction.md#sec-1-10-4)), and, without
+`-DADS_BUILD_TESTS=OFF`, the tests, which `ctest --test-dir ADS/build` runs
+([§1.10.2](01-introduction.md#sec-1-10-2)). Here the options of the
 optional backends are `AUTO`, and hence the package turns on those that it
 finds on the machine; a package that depends on none takes `-DADS_WITH_<X>=OFF`
 for each of them, as the recipes of `packaging/` do. Without CMake, `make

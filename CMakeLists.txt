@@ -323,8 +323,13 @@ set(ADS_USE_HIGHWAY OFF)
 if (ADS_HWY_MODE STREQUAL "AUTO" OR ADS_WITH_HIGHWAY)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ADSHighway.cmake)
     if (ADS_HWY_FOUND)
+        # the directory of the contrib too, which a distribution may keep
+        # apart from that of hwy (e.g., the output contrib of Nix)
         get_filename_component(ADS_HWY_LIBDIR "${HWY_LIBRARY}" DIRECTORY)
-        set(ADS_HWY_HINTS "${HWY_INCLUDE_DIR};${ADS_HWY_LIBDIR}")
+        get_filename_component(ADS_HWY_CONTRIBDIR "${HWY_CONTRIB_LIBRARY}"
+                DIRECTORY)
+        set(ADS_HWY_HINTS
+            "${HWY_INCLUDE_DIR};${ADS_HWY_LIBDIR};${ADS_HWY_CONTRIBDIR}")
     else ()
         set(ADS_HWY_VERSION 1.4.0)
         message(STATUS "ADS: Highway not found, fetching ${ADS_HWY_VERSION}")
