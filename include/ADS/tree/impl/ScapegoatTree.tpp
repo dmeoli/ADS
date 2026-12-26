@@ -164,6 +164,7 @@ void ScapegoatTree< K , V , StoredSizes >::insert( const K & k , const V & v )
 template< std::totally_ordered K , class V , bool StoredSizes >
 void ScapegoatTree< K , V , StoredSizes >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  f_path.clear();
  if( Node ** link = searchTreeLink( &f_root , k , f_path ); *link ) {
   delete searchTreeSplice( link , f_path );
@@ -177,7 +178,7 @@ void ScapegoatTree< K , V , StoredSizes >::remove( const K & k )
    f_q = f_n;
    }
   }
- ADS_POST( ! contains( k ) );
+ ADS_POST( ! contains( *k0 ) );
  ADS_INVARIANT( valid() );
  }
 

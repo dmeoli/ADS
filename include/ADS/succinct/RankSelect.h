@@ -144,6 +144,7 @@
 #include "ADS/Portable.h"
 #include "ADS/combinatorial/Bitwise.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/succinct/BitVector.h"
 
@@ -370,6 +371,10 @@ class BasicRankSelect : public RankSelectOptions
  /// the inventories of the selects asked for, built or not
  [[nodiscard]] std::size_t directoryBits( void ) const;
 
+ /// whether the select of the bits \f$ b \f$ was asked for, which a
+ /// structure that selects them checks on a directory read from a file
+ [[nodiscard]] bool selects( bool b ) const;
+
 /*----------------------------- THE PERSISTENCE ----------------------------*/
 
  /// the name of the structure in a file [see `Persistence.h`]
@@ -386,6 +391,12 @@ class BasicRankSelect : public RankSelectOptions
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// counts of the directory and the samples of the inventories built
+ /// against a scan of the bits, in \f$ O( n ) \f$ time, the audit of a
+ /// file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -559,6 +570,10 @@ class BasicRankSelect : public RankSelectOptions
 
  /// the directory agrees with a scan of the bits
  [[nodiscard]] bool consistent( void ) const;
+
+ /// the inventory of the bits b agrees with a scan of the bits, in
+ /// \f$ O( n ) \f$ time and \f$ O( 1 ) \f$ memory, once the directory does
+ [[nodiscard]] bool consistent( bool b ) const;
 
  /// the sizes of the directory and of the inventory of the bits b agree
  /// with those of the bits, in \f$ O( 1 ) \f$ time

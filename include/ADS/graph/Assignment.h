@@ -30,17 +30,21 @@
  * the assignment from scratch (abLEMON by its minimum cost flows, SciPy by
  * the algorithm of Crouse), and none keeps the duals for a warm start.
  *
- * With `ADS_WITH_LEMON` and a LEMON that has `MinCostAssignment` (abLEMON)
- * [see \ref theory_graph_lemon], the solve from scratch of a signed `W` is
- * delegated to it, on a copy of the finite costs in a `lemon::SmartBpGraph`,
- * and its matching and its potentials, \f$ u_i = -\pi( r_i ) \f$ and
+ * With `ADS_WITH_LEMON`, a LEMON that has `MinCostAssignment` (abLEMON)
+ * [see \ref theory_graph_lemon] and `ADS_ASSIGNMENT_LEMON` defined to 1, the
+ * solve from scratch of a signed `W` is delegated to it, on a copy of the
+ * finite costs in a `lemon::SmartBpGraph`, and its matching and its
+ * potentials, \f$ u_i = -\pi( r_i ) \f$ and
  * \f$ v_j = \pi( b_j ) \f$, become those of the assignment, from which the
  * warm repair of ADS goes on; when it finds no perfect matching, the code of
- * ADS solves again. `ADS_ASSIGNMENT_LEMON` defined to 0 keeps the code of
- * ADS.
+ * ADS solves again. By default the code of ADS solves, which the
+ * benchmarks measure faster than the `MinCostAssignment` of abLEMON.
  *
- * The contracts [see `Contract.h`]: \f$ n \ge 0 \f$, the rows and the
- * columns in \f$ [ 0 , n ) \f$, the costs finite or `infinity()`; at the
+ * The contracts [see `Contract.h`]: the costs are of a signed type, since
+ * the potentials of the columns go below zero and the reduced costs
+ * compared with zero are differences (an unsigned type is refused when
+ * the class is named); \f$ n \ge 0 \f$, the rows and the columns in
+ * \f$ [ 0 , n ) \f$, the costs finite or `infinity()`; at the
  * level of the audits each `solve()` checks the duals: every reduced cost
  * \f$ c( i , j ) - u_i - v_j \f$ of a finite cost nonnegative, and zero on
  * the pairs of the assignment. The operations are defined in
@@ -97,11 +101,17 @@
 #include <vector>
 
 // the solve from scratch on the MinCostAssignment of abLEMON with
-// ADS_WITH_LEMON, where LEMON has it (abLEMON), unless ADS_ASSIGNMENT_LEMON
-// is 0 (the benchmarks keep the code of ADS)
-#if defined( ADS_WITH_LEMON ) && ! defined( ADS_ASSIGNMENT_LEMON ) &&         \
-  __has_include( <lemon/bipartite_matching.h> )
- #define ADS_ASSIGNMENT_LEMON 1
+// ADS_WITH_LEMON, where LEMON has it (abLEMON), only if ADS_ASSIGNMENT_LEMON
+// is 1: by default the code of ADS
+#if defined( ADS_ASSIGNMENT_LEMON ) && ADS_ASSIGNMENT_LEMON &&                \
+  ! defined( ADS_WITH_LEMON )
+ #undef ADS_ASSIGNMENT_LEMON
+ #define ADS_ASSIGNMENT_LEMON 0
+#endif
+#if defined( ADS_ASSIGNMENT_LEMON ) && ADS_ASSIGNMENT_LEMON &&                \
+  ! __has_include( <lemon/bipartite_matching.h> )
+ #undef ADS_ASSIGNMENT_LEMON
+ #define ADS_ASSIGNMENT_LEMON 0
 #endif
 #if defined( ADS_ASSIGNMENT_LEMON ) && ADS_ASSIGNMENT_LEMON
  #include <lemon/bipartite_matching.h>
@@ -143,9 +153,10 @@ concept AssignmentEngine =
 
 /// an assignment of least cost of \f$ n \f$ rows to \f$ n \f$ columns, kept
 /// optimal after the changes of the costs, by the code of ADS or, if `E` is
-/// not `void`, by the engine `E`
+/// not `void`, by the engine `E`; the costs of a signed type, integral or
+/// floating
 template< class W = long long , ReoptPolicy P = RatioPolicy , class E = void >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 class Assignment
 {
@@ -181,10 +192,11 @@ class Assignment
 
  /// brings the assignment up to date
  ///
- /// In pseudocode (beyond the book; it is correct by Lemma 15 of
- /// \ref theory_graph_assign), with \f$ u \f$ and \f$ v \f$ the
- /// potentials of the rows and of the columns, \f$ D_r \f$ and \f$ D_c \f$
- /// the rows and the columns changed since the last query:
+ /// In pseudocode (beyond the book; it is correct by
+ /// \manual{14-graph,lem-14-52,Lemma 14.52} of the manual), with \f$ u \f$
+ /// and \f$ v \f$ the potentials of the rows and of the columns,
+ /// \f$ D_r \f$ and \f$ D_c \f$ the rows and the columns changed since the
+ /// last query:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{solve}() \cr

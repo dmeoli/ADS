@@ -116,6 +116,7 @@
 #include "ADS/dictionary/RandomHashing.h"
 #include "ADS/dictionary/UniversalHashing.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 
 #include <algorithm>
 #include <cmath>
@@ -221,6 +222,9 @@ class PerfectHashTable
   template< class A >
   void persist( A & a ) {
    a( offset , size , h );
+   a.require( ( h.p() == kMersenne61 ) &&
+		( h.m() == std::max< std::size_t >( size , 1 ) ) ,
+	      "a table of a PerfectHashTable" );
    }
   };
 
@@ -234,6 +238,12 @@ class PerfectHashTable
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether each key of the tables is below \f$ 2^{61} - 1 \f$ and in the
+ /// place of its two functions, and there are \f$ n \f$ of them, in
+ /// \f$ O( n ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -329,7 +339,8 @@ class OrderedMinimalPerfectHash
  /// 6 & \quad \textbf{until}\ g \ne \textbf{nil}
  /// \end{array}}
  /// \f]
- /// \pre the keys are distinct (an audit) and fewer than \f$ 2^{32} \f$,
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more
+ /// \pre the keys are distinct (an audit),
  ///      \f$ r = 2 \f$ with \f$ c > 2 \f$ or \f$ r = 3 \f$ with
  ///      \f$ c > 1.23 \f$ (or \f$ c = 0 \f$)
  /// \post `( *this )( keys[ i ] ) == i` for each \f$ i \f$ (an audit)
@@ -431,7 +442,7 @@ class OrderedMinimalPerfectHash
 
  /// the parameters of the layout, in a file
  [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
-  return( detail::persistMix( { sizeof( K ) } ) );
+  return( detail::persistMix( { detail::persistKeySize< K >() } ) );
   }
 
  /// the members written to, or read from, the archive \f$ a \f$ [see

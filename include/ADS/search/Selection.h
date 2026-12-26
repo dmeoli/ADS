@@ -17,7 +17,14 @@
  *     T( n ) \le n - 1 + \frac{2}{n} \sum_{q = \lfloor n / 2 \rfloor}^{n-1}
  *     T( q ) \le c n ,
  *   \f]
- *   linear for every input;
+ *   linear for every input. The partition sends the items equal to the
+ *   pivot to its right, so that on \f$ n \f$ equal items the part would
+ *   lose one item per round; hence, when the pivot equals the item just
+ *   before the part (the pivot of an earlier round, not larger than any
+ *   item of the part), the items equal to it go to the front in one sweep
+ *   and the search goes on after them, as in `nthElement()`, at the cost of
+ *   one comparison per round on distinct items: \f$ n \f$ equal items take
+ *   \f$ 2 n - 2 \f$ comparisons at most, whatever \f$ k \f$ (since 0.2.0);
  * - `medianOfMedians()`, of Blum, Floyd, Pratt, Rivest and Tarjan, which
  *   section 17.1 names without giving it, linear in the worst case: the
  *   pivot is the median of the medians of the groups of 5, which has at
@@ -88,14 +95,24 @@ namespace ADS
 /// 3 & \quad \textbf{while}\ \mathit{start} < \mathit{end}\ \textbf{do} \cr
 /// 4 & \qquad A[ \mathit{start} ] \leftrightarrow A[ r ] \text{ for an } r
 ///     \text{ drawn in } [ \mathit{start} , \mathit{end} ] \cr
-/// 5 & \qquad j \gets \mathrm{partition}( A , \mathit{start} , \mathit{end}
-///     );\ q \gets j - \mathit{start} + 1\quad \triangleright\ \text{the rank}
-///     \cr
-/// 6 & \qquad \textbf{if}\ k < q\ \textbf{then}\ \mathit{end} \gets j - 1 \cr
-/// 7 & \qquad \textbf{else if}\ k > q\ \textbf{then}\ ( \mathit{start} , k )
-///     \gets ( j + 1 , k - q ) \cr
-/// 8 & \qquad \textbf{else return}\ A[ j ] \cr
-/// 9 & \quad \textbf{return}\ A[ \mathit{start} ]
+/// 5 & \qquad \textbf{if}\ \mathit{start} > 0\ \textbf{and}\ A[
+///     \mathit{start} - 1 ] = A[ \mathit{start} ]\ \textbf{then}\quad
+///     \triangleright\ \text{the pivot of the round before} \cr
+/// 6 & \qquad\quad j \gets \text{the last place of the items} \le A[
+///     \mathit{start} ] \text{, moved to the front};\ q \gets j -
+///     \mathit{start} + 1 \cr
+/// 7 & \qquad\quad \textbf{if}\ k \le q\ \textbf{then return}\ A[ j ]
+///     \ \textbf{else}\ ( \mathit{start} , k ) \gets ( j + 1 , k - q ) \cr
+/// 8 & \qquad \textbf{else} \cr
+/// 9 & \qquad\quad j \gets \mathrm{partition}( A , \mathit{start} ,
+///     \mathit{end} );\ q \gets j - \mathit{start} + 1\quad
+///     \triangleright\ \text{the rank} \cr
+/// 10 & \qquad\quad \textbf{if}\ k < q\ \textbf{then}\ \mathit{end}
+///     \gets j - 1 \cr
+/// 11 & \qquad\quad \textbf{else if}\ k > q\ \textbf{then}\ (
+///     \mathit{start} , k ) \gets ( j + 1 , k - q ) \cr
+/// 12 & \qquad\quad \textbf{else return}\ A[ j ] \cr
+/// 13 & \quad \textbf{return}\ A[ \mathit{start} ]
 /// \end{array}}
 /// \f]
 /// \pre \f$ 1 \le k \le n \f$

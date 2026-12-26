@@ -99,6 +99,7 @@
 #include "ADS/Modification.h"
 #include "ADS/Portable.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/graph/Graph.h"
 #include "ADS/graph/Observable.h"
 
@@ -295,6 +296,8 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
 
  /// whether the arcs have a weight
  static constexpr bool weighted = ! std::is_same_v< W , std::monostate >;
+ /// whether two arcs may join the same nodes [see `Reoptimization.h`]
+ static constexpr bool parallel_arcs = true;
 
  /// the layout of the arcs
  static constexpr ArcLayout layout = L;
@@ -361,16 +364,16 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  ///     \mathit{weight} )
  /// \end{array}}
  /// \f]
- /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes, fewer than
- ///      \f$ 2^{31} \f$ arcs
+ /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes
+ /// \throw std::length_error if there are \f$ 2^{31} - 1 \f$ arcs or more
  StaticGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
 	      bool directed = true );
 
  /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$ and of the given
  /// edges, with the static observers `o...` of `Policy`, which must outlive
  /// it
- /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes, fewer than
- ///      \f$ 2^{31} \f$ arcs
+ /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes
+ /// \throw std::length_error if there are \f$ 2^{31} - 1 \f$ arcs or more
  template< class... O >
   requires( sizeof...( O ) > 0 )
  StaticGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
@@ -378,8 +381,8 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
 
  /// the unweighted graph of the nodes \f$ 0 , \ldots , n - 1 \f$ and of the
  /// edges \f$ E \f$
- /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes, fewer than
- ///      \f$ 2^{31} \f$ arcs
+ /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes
+ /// \throw std::length_error if there are \f$ 2^{31} - 1 \f$ arcs or more
  StaticGraph( int n , const std::vector< std::pair< int , int > > & E ,
 	      bool directed = true )
   requires( ! weighted );
@@ -577,7 +580,19 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  template< class A >
  void persist( A & a );
 
+ /// whether the offsets do not decrease and the heads of each row are
+ /// nodes in increasing order, in \f$ O( n + m ) \f$ time, the audit of
+ /// a file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
  private:
+ /// the rows of a file read by \f$ a \f$ with \f$ \mathit{na} \f$ arcs
+ /// checked in \f$ O( 1 ) \f$: \f$ \mathit{na} \f$ is \f$ m \f$, or
+ /// \f$ 2 m \f$ if unoriented, the offsets are \f$ n + 1 \f$ from
+ /// \f$ 0 \f$ to \f$ \mathit{na} \f$, and all fit `int`
+ template< class A >
+ void persistRows( A & a , std::size_t na ) const;
+
  /// the rows of the arcs \f$ ( u , \mathit{head} , \mathit{weight} ) \f$ of
  /// \f$ E \f$, both ways if unoriented, by counting sort on the head and then
  /// on the tail

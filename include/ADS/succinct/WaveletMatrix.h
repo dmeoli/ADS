@@ -85,6 +85,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/RankSelect.h"
@@ -124,8 +125,8 @@ class WaveletMatrix
  /// the sequence \f$ x \f$, its items of \f$ w \f$ bits (0: the bits of the
  /// largest one), built by the passes of up to 8 levels of the constructor
  /// below on the calling thread, the levels those of a stable partition by
- /// each bit, from the most significant one (see Lemma 7 of
- /// \ref theory_succinct_parallel)
+ /// each bit, from the most significant one (see
+ /// \manual{22-succinct,lem-22-25,Lemma 22.25} of the manual)
  ///
  /// In pseudocode (Claude, Navarro and Ordóñez, beyond the book):
  /// \f[
@@ -343,6 +344,12 @@ class WaveletMatrix
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, those of
+ /// the rank and select of each level, in \f$ O( n \log \sigma ) \f$
+ /// time, the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

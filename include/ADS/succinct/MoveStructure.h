@@ -59,6 +59,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <algorithm>
@@ -174,6 +175,13 @@ class MoveStructure
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// starts increasing from 0 below \f$ n \f$, each image inside
+ /// \f$ [ 0 , n ) \f$ and the interval of each image the one that holds
+ /// its start, in \f$ O( m ) \f$ time, the audit of a file not trusted
+ /// [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

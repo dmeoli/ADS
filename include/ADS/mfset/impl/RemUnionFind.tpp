@@ -21,7 +21,8 @@ namespace ADS
 
 inline RemUnionFind::RemUnionFind( std::size_t n ) : f_p( n ) , f_count( n )
 {
- ADS_PRE( std::uint64_t( n ) < ( std::uint64_t( 1 ) << 32 ) );
+ checkLimit( n , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "RemUnionFind: 2^32 items or more" );
  std::iota( f_p.begin() , f_p.end() , std::uint32_t( 0 ) );
  }
 

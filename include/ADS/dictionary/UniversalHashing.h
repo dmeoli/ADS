@@ -86,9 +86,9 @@
  * each hash below its \f$ m \f$; `insert()` of `DLeftHashTable` ensures that
  * the key is there and `remove()` that it is not, and its invariant is that
  * each key is in one of its \f$ d \f$ lists and is counted once, checked on
- * the key of the operation only past 1024 keys, so that a long sequence of
- * operations at the level 3 stays linear. The functions are defined in
- * `UniversalHashing.tpp`.
+ * the key of the operation only past 1024 keys or 1024 lists, so that a
+ * long sequence of operations at the level 3 stays linear. The functions
+ * are defined in `UniversalHashing.tpp`.
  *
  * \see P. Ferragina, Pearls of Algorithm Engineering, Cambridge University
  *      Press, 2023, chapter 8, The Dictionary Problem,
@@ -222,11 +222,13 @@ class DotProductHash
 {
  public:
  /// a function with \f$ r \f$ random digits \f$ a_i \f$, from the seed
- /// \pre \f$ 2 \le m \le 2^{32} \f$ and \f$ r \ge 1 \f$
+ /// \pre \f$ m \ge 2 \f$ and \f$ r \ge 1 \f$
+ /// \throw std::length_error if \f$ m > 2^{32} \f$
  DotProductHash( std::uint64_t m , int r , std::uint64_t seed = 1 );
 
  /// the function of the digits \f$ a \f$
- /// \pre \f$ 2 \le m \le 2^{32} \f$, \f$ a \f$ not empty, each digit below
+ /// \throw std::length_error if \f$ m > 2^{32} \f$
+ /// \pre \f$ m \ge 2 \f$, \f$ a \f$ not empty, each digit below
  ///      \f$ m \f$
  DotProductHash( std::uint64_t m , std::vector< std::uint64_t > a );
 
@@ -625,8 +627,9 @@ class DLeftHashTable
  [[nodiscard]] std::optional< std::pair< std::size_t , std::size_t > >
  find( const K & k ) const;
 
- /// \f$ k \f$ at most once in its lists and, up to 1024 keys, each key in one
- /// of its lists and counted once, \f$ O( n d ) \f$
+ /// \f$ k \f$ at most once in its lists and, up to 1024 keys and 1024
+ /// lists, each key in one of its lists and counted once, \f$ O( m + n d L )
+ /// \f$, \f$ L \f$ the longest list
  [[nodiscard]] bool placed( const K & k ) const;
 
  /// the table \f$ i \f$ at \f$ [ i w , ( i + 1 ) w ) \f$

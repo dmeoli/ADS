@@ -31,9 +31,15 @@
  * \f$ \Omega( n ) \f$ operations. The places wasted are those of the first
  * and the last leaf of each middle block and the directories of the
  * leaves, \f$ O( b ) \f$ for each of the \f$ O( n / b^2 ) \f$ middle
- * blocks, i.e., \f$ O( n / b ) = O( n^{2/3} ) \f$; a few leaves freed are
- * kept for the next ones, since an insertion frees a leaf at the back of a
- * middle block and takes one at the front of the next.
+ * blocks, i.e., \f$ O( n / b ) = O( n^{2/3} ) \f$, and the leaves kept for
+ * the next ones, at most one for each middle block and 4 more, as many
+ * \f$ O( n^{2/3} ) \f$ places (an insertion frees a leaf at the back of a
+ * middle block and takes one at the front of the next); likewise the last
+ * middle block, when it empties, is kept with its directory of \f$ 2 b \f$
+ * leaves for the next one, so that alternating `push_back()` and
+ * `pop_back()` at the boundary of two middle blocks cost \f$ O( 1 ) \f$
+ * each, not the \f$ \Theta( b ) = \Theta( n^{1/3} ) \f$ of a directory
+ * made and freed (since 0.2.0).
  *
  * The contracts [see `Contract.h`]: a rank is below `size()` (at most
  * `size()` for an insertion), and `pop_back()` needs a list that is not
@@ -41,6 +47,11 @@
  * \f$ b^2 \f$ items and count `size()` items, each with its gap below
  * \f$ b \f$ and the leaves its items need. The operations are defined in
  * `CubishArrayStack.tpp`.
+ *
+ * The guarantees when an allocation throws (since 0.2.0): an insertion and
+ * a removal give the strong guarantee, a leaf for each middle block of
+ * their cascade being kept before any item moves; a move of an item that
+ * throws leaves the basic guarantee, every item still in the stack, once.
  *
  * \see M. T. Goodrich, J. G. Kloss II, Tiered vectors: efficient dynamic
  *      arrays for rank-based sequences, Algorithms and Data Structures
@@ -70,6 +81,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
 
+#include <algorithm>
 #include <bit>
 #include <cstddef>
 #include <initializer_list>
@@ -90,7 +102,8 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 /// a LIST by rank in three levels, \f$ O( 1 ) \f$ access and
-/// \f$ O( n^{1/3} ) \f$ amortized insertions and removals
+/// \f$ O( n^{1/3} ) \f$ amortized insertions and removals; `T` is
+/// default-constructible, since a leaf is an array of constructed items
 template< class T >
 class CubishArrayStack
 {
@@ -308,14 +321,19 @@ class CubishArrayStack
   return( f.a[ ( f.off + v ) & ( f_b - 1 ) ] );
   }
 
- /// a new middle block, with no leaf
- [[nodiscard]] Mid newMid( void ) const;
+ /// a new middle block, with no leaf: the one kept, if any
+ [[nodiscard]] Mid newMid( void );
 
  /// the places of a leaf, kept or new
  std::unique_ptr< T[] > newLeaf( void );
 
- /// the places of a leaf kept for later, or freed
- void freeLeaf( std::unique_ptr< T[] > a );
+ /// the places of a leaf kept for later, or freed; it allocates nothing
+ void freeLeaf( std::unique_ptr< T[] > a ) noexcept;
+
+ /// at least \f$ k \f$ leaves kept, made before an operation changes
+ /// anything, so that the \f$ k \f$ leaves that its cascade may take do
+ /// not throw
+ void spareLeaves( std::size_t k );
 
  /// all the leaves of \f$ M \f$ freed
  void reset( Mid & M );
@@ -349,9 +367,10 @@ class CubishArrayStack
 
  std::vector< Mid > f_mids;                      ///< the middle blocks
  std::vector< std::unique_ptr< T[] > > f_spare;  ///< leaves kept
- std::size_t f_n = 0;                            ///< the number of items
- std::size_t f_b = 16;                           ///< the places of a leaf
- unsigned f_lg = 4;                              ///< \f$ \log_2 b \f$
+ Mid f_spareMid;        ///< a middle block kept, with no leaf, or none
+ std::size_t f_n = 0;   ///< the number of items
+ std::size_t f_b = 16;  ///< the places of a leaf
+ unsigned f_lg = 4;     ///< \f$ \log_2 b \f$
 
  };  // end( class CubishArrayStack )
 

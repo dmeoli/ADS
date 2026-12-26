@@ -22,10 +22,11 @@
  * compressed sparse columns, `DynamicCsc`, when the major index is a column.
  *
  * The contracts [see `Contract.h`]: a row has as many indices as values,
- * the number of the entries fits the index type `I`, the rows removed are
- * strictly increasing and below the number of the rows; the invariant is
- * that \f$ \mathit{beg} \f$ starts at 0, never decreases and ends at the
- * number of the entries. The operations are defined in `DynamicCsr.tpp`.
+ * the number of the entries fits the index type `I` (`std::length_error`
+ * otherwise, in every build), the rows removed are strictly increasing and
+ * below the number of the rows; the invariant is that \f$ \mathit{beg} \f$
+ * starts at 0, never decreases and ends at the number of the entries. The
+ * operations are defined in `DynamicCsr.tpp`.
  *
  * \see F. G. Gustavson, Two fast algorithms for sparse matrices:
  *      multiplication and permuted transposition, ACM Transactions on

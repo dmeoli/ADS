@@ -203,33 +203,39 @@ void ADS_DPGM::put( const K & k , const V & v , bool dead )
   }
  if( t == f_lev.size() )
   f_lev.emplace_back();
- // the buffer is the first run, and an empty run the next buffer
- Run *M = &f_run[ 0 ] , *T = &f_run[ 1 ];
- std::swap( *M , f_buf );
- f_buf.key.clear();
- f_buf.val.clear();
- f_buf.dead.clear();
- for( std::size_t i = 0 ; i < t ; ++i ) {
-  if( f_lev[ i ].size() > 0 ) {
-   merge( *M , f_lev[ i ] , *T );
-   std::swap( M , T );
-   }
-  f_lev[ i ] = Level();
-  }
+ // the runs and the new level made apart, then put in place by moves and
+ // swaps that do not throw: a merge, a copy, an index or a filter that
+ // throws leaves the buffer and the levels as they were. The buffer is the
+ // first run, read in place; each merge writes the scratch run that the
+ // last one did not
+ Run * M = nullptr;  // the merged run, nil while it is the buffer
+ Run *A = &f_run[ 0 ] , *T = &f_run[ 1 ];
+ auto in = [ & ]( void ) -> const Run & { return( M ? *M : f_buf ); };
+ auto step = [ & ]( const Level & from ) {
+  merge( in() , from , *A );
+  M = A;
+  std::swap( A , T );
+  };
+ for( std::size_t i = 0 ; i < t ; ++i )
+  if( f_lev[ i ].size() > 0 )
+   step( f_lev[ i ] );
  // the keys that come into L_t go into its filter, if it has room for
  // them (the keys that they replace stay there, a few false positives
- // more); else the filter is built again below, for twice the keys
+ // more, also if a later step throws); else the filter is built again
+ // below, for twice the keys
  Level & L = f_lev[ t ];
  bool kept = false;
  if( L.filtered && ( L.size() > 0 ) &&
-     ( L.filter.size() + M->key.size() <= L.room ) ) {
-  for( const K & k : M->key )
+     ( L.filter.size() + in().key.size() <= L.room ) ) {
+  for( const K & k : in().key )
    L.filter.insertHash( hashOf( k ) );
   kept = true;
   }
- if( L.size() > 0 ) {
-  merge( *M , L , *T );
-  std::swap( M , T );
+ if( L.size() > 0 )
+  step( L );
+ if( ! M ) {  // no level merged: the buffer copied, to be changed below
+  *A = f_buf;
+  M = A;
   }
  bool last = true;  // no older pair to hide
  for( std::size_t i = t + 1 ; i < f_lev.size() ; ++i )
@@ -250,28 +256,42 @@ void ADS_DPGM::put( const K & k , const V & v , bool dead )
   M->val.resize( w );
   M->dead.clear();
   }
- // the run becomes the level, whose old arrays are kept as a run
+ // the filter, the index and the empty levels of the new state
+ std::optional< BlockedBloomFilter< std::uint64_t > > F;
+ std::size_t room = L.room;
  if( ! kept && ( capacity( t ) >= kFiltered ) ) {
-  L.room = std::min( capacity( t ) , 2 * M->key.size() + kBuffer );
-  BlockedBloomFilter< std::uint64_t > F( L.room );
+  room = std::min( capacity( t ) , 2 * M->key.size() + kBuffer );
+  F.emplace( room );
   for( const K & k : M->key )
-   F.insertHash( hashOf( k ) );
-  L.filter = std::move( F );
+   F->insertHash( hashOf( k ) );
+  }
+ const bool indexed = capacity( t ) >= kIndexed;
+ PGMIndex< K , E , 4 > idx;
+ if( indexed )
+  idx = PGMIndex< K , E , 4 >( M->key );
+ std::vector< Level > empty( t );
+ // from here on nothing throws: the run becomes the level, whose old
+ // arrays are kept as a run
+ f_buf.key.clear();
+ f_buf.val.clear();
+ f_buf.dead.clear();
+ for( std::size_t i = 0 ; i < t ; ++i )
+  f_lev[ i ] = std::move( empty[ i ] );
+ if( F ) {
+  L.room = room;
+  L.filter = std::move( *F );
   L.filtered = true;
   }
  std::swap( L.val , M->val );
  std::swap( L.dead , M->dead );
- if( capacity( t ) >= kIndexed ) {
-  L.idx = PGMIndex< K , E , 4 >( std::move( M->key ) );
-  L.indexed = true;
+ L.idx = std::move( idx );
+ L.indexed = indexed;
+ if( indexed ) {
   L.key.clear();
   M->key.clear();
   }
- else {
-  L.idx = PGMIndex< K , E , 4 >();
-  L.indexed = false;
+ else
   std::swap( L.key , M->key );
-  }
  }
 
 ADS_DPGM_T

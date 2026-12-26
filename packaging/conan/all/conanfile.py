@@ -25,6 +25,10 @@ class AdsConan(ConanFile):
     def package_id(self):
         self.info.clear()
 
+    def requirements(self):
+        self.requires("highway/1.4.0", transitive_headers=True,
+                      transitive_libs=True)
+
     def validate(self):
         check_min_cppstd(self, 20)
 
@@ -49,3 +53,4 @@ class AdsConan(ConanFile):
         # the package has no backend: ADS::core is the same target
         self.cpp_info.set_property("cmake_target_aliases", ["ADS::core"])
         self.cpp_info.set_property("pkg_config_name", "ads")
+        self.cpp_info.defines = ["ADS_WITH_HIGHWAY"]

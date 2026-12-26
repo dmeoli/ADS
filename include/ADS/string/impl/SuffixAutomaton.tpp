@@ -43,6 +43,9 @@ inline std::uint32_t SuffixAutomaton::next( std::uint32_t v ,
 
 inline void SuffixAutomaton::extend( unsigned char c )
 {
+ // at most two states more, whose numbers stay below none
+ checkLimit( f_len.size() + 2 , none ,
+	     "the states of SuffixAutomaton, 2^32 - 1 (texts below 2^31)" );
  f_count.clear();
  const std::uint32_t cur = std::uint32_t( f_len.size() );
  f_len.push_back( f_len[ f_last ] + 1 );

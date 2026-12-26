@@ -7,42 +7,35 @@
 
  \details The headers of `include/ADS/sort` realize the sorts of the book,
  i.e., the elementary ones of section 2.7, Quicksort of section 12.2,
- heapsort of section 10.1.4 and Shell Sort of section 15.1, and
- many beyond it, from the internal sorts of Knuth to the quicksorts, the
- merge sorts and the radix sorts engineered for the memory and for the vector
- registers of today, of which `sort()` and `stableSort()` of `Sort.h` choose
- one for each input (`pdqSort()` and `powerSort()` are their engines for the
- items that no faster route takes, kept also where Boost is found, whose
- `boost::sort::pdqsort` and `spinsort` a program may call directly). This
- page collects what the headers take for granted: the definitions and the
- notation shared by all of them (see \ref theory_sort_notation), the lower
- bound that the sorts by comparisons cannot beat (see
- \ref theory_sort_lower), and, for each family of
- algorithms, the property on which its correctness rests and the argument
- behind its bound (from \ref theory_sort_elementary to
- \ref theory_sort_other), with a table that compares them all (see
- \ref theory_sort_table). The pseudocode of each algorithm is instead on the
- page of its header, in the comment of its function, together with the
- section of the book, or the paper, that it follows.
+ heapsort of section 10.1.4 and Shell Sort of section 15.1, and many beyond
+ it, from the internal sorts of Knuth to the quicksorts, the merge sorts and
+ the radix sorts engineered for the memory and for the vector registers, of
+ which `sort()` and `stableSort()` of `Sort.h` choose one for each input
+ (`pdqSort()` and `powerSort()` are their engines for the items that no
+ faster route takes). This page collects the notation that the headers
+ share (see \ref theory_sort_notation), the lower bound of the sorts by
+ comparisons (see \ref theory_sort_lower), and, for each family of
+ algorithms, the property on which it is correct and its bound (from
+ \ref theory_sort_elementary to \ref theory_sort_other), with a table that
+ compares them all (see \ref theory_sort_table); the proofs, the figures
+ and the discussion are in \manual{12-sort,ch-12,chapter 12} of the
+ manual, and the pseudocode of each algorithm is on the page of its header,
+ in the comment of its function.
 
  \tableofcontents
 
  \section theory_sort_notation Definitions and notation
 
  A sort rearranges a vector \f$ A[ 0 .. n - 1 ] \f$ of items so that
- \f$ A[ i - 1 ] \le A[ i ] \f$ for each \f$ 0 < i < n \f$, where \f$ \le \f$ is
- a total preorder given by the comparator `less` of the call (the relation
- \f$ a < b \f$ being `less( a , b )`); two items are <em>equal</em> when
- neither is smaller than the other, which need not make them the same item. A
- sort is <em>stable</em> (section 12.5 of the book) if the equal items keep the
- order that they had, which matters when the items are records sorted by one of
- their fields, and it is <em>in place</em> if it uses \f$ O( 1 ) \f$ extra
- items, or \f$ O( \log n ) \f$ extra words for a stack. A sort <em>by
- comparisons</em> learns about the items only through `less`, and works
- therefore with any order; the sorts <em>by digits</em> (counting,
- pigeonhole, radix) read the keys as integers or strings instead, and are not
- bound by the lower bound of the sorts by comparisons (see \ref
- theory_sort_lower).
+ \f$ A[ i - 1 ] \le A[ i ] \f$ for each \f$ 0 < i < n \f$, where \f$ \le \f$
+ is a total preorder given by the comparator `less` of the call; two items
+ are <em>equal</em> when neither is smaller than the other. A sort is
+ <em>stable</em> (section 12.5 of the book) if the equal items keep their
+ order, and <em>in place</em> if it uses \f$ O( 1 ) \f$ extra items, or
+ \f$ O( \log n ) \f$ extra words for a stack; a sort <em>by
+ comparisons</em> learns about the items only through `less`, while the
+ sorts <em>by digits</em> read the keys as integers or strings (see
+ \manual{12-sort,sec-12-1,section 12.1} of the manual).
 
  <table>
  <caption>The symbols of the headers of the area</caption>
@@ -85,336 +78,178 @@
 
  \section theory_sort_lower The lower bound of the sorts by comparisons
 
- <em>Theorem 1 (the decision tree, section 2.7.4 of the book).</em> Any
- sort by comparisons makes, on some input of \f$ n \f$ distinct items, at
- least
- \f[
-   \lceil \log_2 n! \rceil \ge n \log_2 n - n \log_2 e
-   \approx n \log_2 n - 1.443 \, n \tag{1}
- \f]
- comparisons, and as many, but for a term \f$ O( n ) \f$, on average over the
- permutations of the input.
-
- Indeed, the comparisons that a sort makes form a binary tree, each node a
- comparison and each leaf an output; the \f$ n! \f$ orders of distinct items
- need \f$ n! \f$ different outputs, and a binary tree with \f$ n! \f$ leaves
- has height at least \f$ \log_2 n! \f$ and average depth of a leaf at least
- \f$ \log_2 n! \f$ too. The inequality of (1) follows from
- \f$ n! \ge ( n / e )^n \f$. Hence merge sort and heapsort, with
- \f$ O( n \log n ) \f$ comparisons in the worst case, and Quicksort on
- average, are optimal up to a constant factor; the merge insertion of Ford
- and Johnson (`mergeInsertionSort()` of `KnuthSorts.h`) exceeds
- \f$ \log_2 n! \f$ by between about \f$ 0.028 \, n \f$ and
- \f$ 0.114 \, n \f$ comparisons in the worst case, and for
- \f$ n \le 11 \f$ and \f$ n = 20 , 21 \f$ it meets (1).
-
- The same argument gives finer bounds when the input is restricted. If the
- input is known to consist of \f$ r \f$ runs of lengths
- \f$ \ell_1 , \ldots , \ell_r \f$, the possible outputs are the ways of
- interleaving them, \f$ n! / ( \ell_1! \cdots \ell_r! ) \f$, and the bound
- becomes
- \f[
-   \log_2 \frac{n!}{\ell_1! \cdots \ell_r!} \ge n H - O( n ) , \tag{2}
- \f]
- which is 0 on a sorted input and (1) on \f$ n \f$ runs of one item; the
- merge sorts of `RunSorts.h` meet (2) up to \f$ O( n ) \f$ (see
- \ref theory_sort_merge). Likewise, with \f$ k \f$ distinct keys, each
- repeated \f$ n / k \f$ times, the bound is \f$ n \log_2 k - O( n ) \f$,
- which the partitions by three ways meet (see \ref theory_sort_quick). The
- sorts by digits escape (1), since a single step of theirs, the address
- \f$ B[ \mathit{key} ] \f$ of an array of counts, has \f$ k \f$ outcomes
- instead of 2; they are linear when the keys are short (see
- \ref theory_sort_digits).
+ Any sort by comparisons makes, on some input of \f$ n \f$ distinct items,
+ at least \f$ \lceil \log_2 n! \rceil \ge n \log_2 n - 1.443 \, n \f$
+ comparisons, since the comparisons that it makes form a binary tree with at
+ least \f$ n! \f$ leaves (section 2.7.4 of the book,
+ \manual{12-sort,thm-12-1,Theorem 12.1} of the manual), and as many, but
+ for a term \f$ O( n ) \f$, on average over the permutations of the input,
+ even with random choices (\manual{12-sort,thm-12-2,Theorem 12.2}); hence
+ merge sort and heapsort in the worst case, and Quicksort on average, are
+ optimal up to a constant factor, and the merge insertion of Ford and
+ Johnson (`mergeInsertionSort()` of `KnuthSorts.h`) comes within a small
+ multiple of \f$ n \f$ of the bound (\manual{12-sort,lem-12-4,Lemma 12.4}).
+ On an input of \f$ r \f$ runs of lengths
+ \f$ \ell_1 , \ldots , \ell_r \f$ the same argument gives
+ \f$ \log_2( n! / ( \ell_1! \cdots \ell_r! ) ) \ge n H - O( n ) \f$, which
+ the merge sorts of `RunSorts.h` meet up to \f$ O( n ) \f$, and with
+ \f$ k \f$ distinct keys it gives \f$ n \log_2 k - O( n ) \f$, which the
+ partitions by three ways meet; the sorts by digits escape the bound, since
+ a step of theirs, the address \f$ B[ \mathit{key} ] \f$ of an array of
+ counts, has \f$ k \f$ outcomes instead of 2
+ (\manual{12-sort,sec-12-2,section 12.2} of the manual).
 
  \section theory_sort_elementary The elementary sorts and the inversions
 
- The elementary sorts of section 2.7 keep a sorted prefix
- \f$ A[ 0 .. i - 1 ] \f$ and extend it by one item at each step. Selection
- Sort (`selectionSort()` of `SelectionSort.h`) appends the minimum of the
- rest, whatever the input, with \f$ n ( n - 1 ) / 2 \f$ comparisons and at
- most \f$ n - 1 \f$ swaps. Insertion Sort (`insertionSort()` of
- `InsertionSort.h`) inserts \f$ A[ i ] \f$ in the prefix, moving right the
- items larger than it, and its cost depends on the input as follows.
-
- <em>Lemma 2 (the inversions).</em> Insertion Sort makes exactly
- \f$ I( A ) \f$ moves and at most \f$ I( A ) + n - 1 \f$ comparisons; any
- sort that only swaps adjacent items makes at least \f$ I( A ) \f$ swaps, and
- hence
- \f[
-   \frac{n ( n - 1 )}{4} \tag{3}
- \f]
- on average over the permutations.
-
- In fact, the item \f$ A[ i ] \f$ moves past exactly the items of the prefix
- larger than it, i.e., the inversions \f$ ( j , i ) \f$ with \f$ j < i \f$,
- and each test of the inner loop but the last one is followed by a move. A
- swap of two adjacent items changes \f$ I( A ) \f$ by exactly one, and a
- permutation and its reverse together have \f$ n ( n - 1 ) / 2 \f$
- inversions, which gives (3). Insertion Sort is thus \f$ \Theta( n ) \f$ on
- an input with \f$ O( n ) \f$ inversions, and with its simple loop it is the
- fastest on a few items, which makes it the base case of all the hybrid
- sorts of the area. The sorts by adjacent exchanges of `ExchangeSorts.h`
- (bubble, cocktail shaker, odd-even transposition, gnome) and the binary and
- list insertion sorts of `KnuthSorts.h` are all bound by (3) in their moves
- or swaps.
-
- Shell Sort (`shellSort()` of `ShellSort.h`, section 15.1) escapes (3) by
- exchanging far items first: a pass with gap \f$ h \f$ is an insertion sort
- of the \f$ h \f$ interleaved subsequences, and a swap at distance \f$ h \f$
- may remove up to \f$ 2 h - 1 \f$ inversions. A vector that is
- \f$ h \f$-sorted stays \f$ h \f$-sorted after a pass with a smaller gap,
- which is why the last pass, with gap 1, finds few inversions. The time
- depends on the gaps, which the header compares: \f$ \Theta( n^2 ) \f$ in the
- worst case with the gaps \f$ n / 2^j \f$ of Shell, whose common factors
- leave the odd and the even places apart until the last pass;
- \f$ O( n^{3/2} ) \f$ with \f$ 2^j - 1 \f$ (Hibbard) and with
- \f$ ( 3^j - 1 ) / 2 \f$ (the book); \f$ O( n \log^2 n ) \f$ with all the
- \f$ 2^i 3^j \f$ (Pratt), since a vector that is 2-sorted and 3-sorted needs
- a single pass of adjacent swaps to be 1-sorted.
+ The elementary sorts of section 2.7 keep a sorted prefix and extend it by
+ one item at each step (\manual{12-sort,sec-12-3,section 12.3} of the
+ manual). Selection Sort (`selectionSort()` of `SelectionSort.h`) appends
+ the minimum of the rest, with \f$ n ( n - 1 ) / 2 \f$ comparisons and
+ \f$ n - 1 \f$ swaps on every input (\manual{12-sort,lem-12-5,Lemma 12.5}).
+ Insertion Sort (`insertionSort()` of `InsertionSort.h`) makes exactly
+ \f$ I( A ) \f$ moves and at most \f$ I( A ) + n - 1 \f$ comparisons, while
+ any sort that only swaps adjacent items makes at least \f$ I( A ) \f$
+ swaps, \f$ n ( n - 1 ) / 4 \f$ on average
+ (\manual{12-sort,lem-12-6,Lemma 12.6}); it is thus \f$ \Theta( n ) \f$ on
+ an input with \f$ O( n ) \f$ inversions, and the base case of all the
+ hybrid sorts of the area. The sorts by adjacent exchanges of
+ `ExchangeSorts.h` and the binary and list insertion sorts of
+ `KnuthSorts.h` are bound by the same count in their moves or swaps
+ (\manual{12-sort,lem-12-7,Lemma 12.7} and
+ \manual{12-sort,lem-12-8,Lemma 12.8}). Shell Sort (`shellSort()` of
+ `ShellSort.h`, section 15.1) escapes it by exchanging far items first: a
+ vector that is \f$ h \f$-sorted stays so after a pass with a smaller gap
+ (\manual{12-sort,lem-12-9,Lemma 12.9}), and the time depends on the gaps,
+ \f$ \Theta( n^2 ) \f$ in the worst case with those of Shell,
+ \f$ O( n^{3/2} ) \f$ with those of Hibbard and of the book, and
+ \f$ O( n \log^2 n ) \f$ with those of Pratt
+ (\manual{12-sort,lem-12-10,Lemma 12.10}).
 
  \section theory_sort_merge Merge sorts and runs
 
- Merge Sort (`mergeSort()` of `MergeSort.h`, section 2.7.3) splits the vector
- into two halves, sorts them recursively and merges them; the merge of two
- sorted vectors of \f$ n_1 \f$ and \f$ n_2 \f$ items takes at most
- \f$ n_1 + n_2 - 1 \f$ comparisons, since each comparison outputs an item,
- and it is stable if the left item goes first on a tie. Hence, in
- the worst case,
- \f[
-   T( n ) = T( \lceil n / 2 \rceil ) + T( \lfloor n / 2 \rfloor ) + n - 1
-   = n \lceil \log_2 n \rceil - 2^{\lceil \log_2 n \rceil} + 1 , \tag{4}
- \f]
- within \f$ n \f$ comparisons of (1), at the price of a buffer of
- \f$ n \f$ items. The bottom-up version (`mergeSortBottomUp()`) merges the
- runs of lengths \f$ 1 , 2 , 4 , \ldots \f$ with no recursion, and a merge
- also counts the inversions, since an item taken from the right half
- overtakes all the items left in the left one (`countInversions()`).
-
- The natural merge sorts merge the runs that the input already has instead
- of the halves, and the order of the merges decides the cost: merging two
- runs costs their total length, so that a sequence of merges is a binary
- tree over the runs whose cost is the sum of
- \f$ \ell_i \cdot \mathrm{depth}( i ) \f$, as in the codes of Huffman, and
- the best tree costs between \f$ n H \f$ and \f$ n H + n \f$. Timsort keeps
- the runs on a stack whose lengths grow from the top at least as the
- Fibonacci numbers, merging when the rule fails; the stack has thus
- \f$ O( \log n ) \f$ runs, and its merges cost \f$ O( n + n H ) \f$
- comparisons (Auger, Jugé, Nicaud and Pivoteau). Powersort (`powerSort()`
- of `RunSorts.h`) merges along a tree that is nearly the one of the
- midpoints: the boundary between two adjacent runs has the power of the
- first bit where their midpoints, as fractions of \f$ n \f$, differ, and a
- run on the stack is merged when its boundary has a larger power than the
- new one; this tree costs at most \f$ n H + 2 n \f$ (Munro and Wild), within
- \f$ O( n ) \f$ of (2). It extends the runs shorter than
- \f$ \mathit{minrun} \f$ (24 items) by binary insertion, and gallops
- (an exponential search, then a binary one) when one run keeps winning, so
- that two runs one after the other merge in \f$ O( \log n ) \f$
- comparisons. The strand sort of `StrandSort.h` builds runs of its own,
- the strands being as many as the items of a longest strictly decreasing
- subsequence.
+ Merge Sort (`mergeSort()` of `MergeSort.h`, section 2.7.3) merges the two
+ halves sorted recursively, with stable merges of at most
+ \f$ n_1 + n_2 - 1 \f$ comparisons, whence
+ \f$ n \lceil \log_2 n \rceil - 2^{\lceil \log_2 n \rceil} + 1 \f$
+ comparisons in the worst case, within \f$ 0.529 \, n + 1 \f$ of the lower
+ bound, and a buffer of \f$ n \f$ items
+ (\manual{12-sort,lem-12-11,Lemma 12.11},
+ \manual{12-sort,thm-12-3,Theorem 12.3} and
+ \manual{12-sort,lem-12-12,Lemma 12.12} of the manual); the same merges
+ count the inversions (`countInversions()`,
+ \manual{12-sort,lem-12-14,Lemma 12.14}). The natural merge sorts merge the
+ runs that the input already has, along a tree whose cost is the sum of
+ \f$ \ell_i \cdot \mathrm{depth}( i ) \f$: Timsort with merges of cost
+ \f$ O( n + n H ) \f$, and Powersort (`powerSort()` of `RunSorts.h`), whose
+ tree, given by the powers of the boundaries between the runs, costs at most
+ \f$ n H + 2 n \f$, within \f$ O( n ) \f$ of the lower bound for the runs
+ (\manual{12-sort,sec-12-5,section 12.5} and
+ \manual{12-sort,thm-12-4,Theorem 12.4}).
 
  \section theory_sort_quick Quicksort and its variants
 
- Quicksort (`quickSort()` of `QuickSort.h`, section 12.2) partitions the part
- around a pivot \f$ x \f$, the smaller items before it and the others after
- it, and sorts the two sides recursively; the partition costs \f$ n - 1 \f$
- comparisons, and the sides may be anything from 0 to \f$ n - 1 \f$ items.
+ Quicksort (`quickSort()` of `QuickSort.h`, section 12.2) partitions the
+ part around a pivot and sorts the two sides recursively; with the pivot of
+ each part equally likely to be any of its items, the items of ranks
+ \f$ i < j \f$ are compared with probability \f$ 2 / ( j - i + 1 ) \f$, and
+ the expected comparisons are
+ \f$ 2 ( n + 1 ) H_n - 4 n \approx 1.386 \, n \log_2 n \f$,
+ \f$ H_n \f$ the harmonic numbers (\manual{12-sort,lem-12-18,Lemma 12.18}
+ and \manual{12-sort,thm-12-5,Theorem 12.5} of the manual), against
+ \f$ n ( n - 1 ) / 2 \f$ on a sorted vector
+ (\manual{12-sort,lem-12-19,Lemma 12.19}). The variants act on the
+ constant, the worst case and the equal keys
+ (\manual{12-sort,sec-12-7,section 12.7}): the median of three and the
+ recursion on the smaller side, with at most
+ \f$ \lfloor \log_2 n \rfloor \f$ parts on the stack (`quickSortTuned()`,
+ \manual{12-sort,lem-12-22,Lemma 12.22}); the introsort of Musser and
+ `pdqSort()`, \f$ O( n \log n ) \f$ in the worst case and, for the latter,
+ \f$ O( n ) \f$ on a sorted vector (\manual{12-sort,lem-12-24,Lemma 12.24}
+ and \manual{12-sort,lem-12-25,Lemma 12.25}); the partition by three ways
+ (`threeWayQuickSort()`, `pdqSort()`), \f$ O( n \log k ) \f$ on \f$ k \f$
+ distinct keys (\manual{12-sort,thm-12-6,Theorem 12.6}); two pivots
+ (`dualPivotQuickSort()`); and the partitions free of branches on the keys
+ of the BlockQuicksort inside `pdqSort()` and of `vectorQuickSort()` of
+ `VectorQuickSort.h`, which compares \f$ W \f$ keys with the pivot in one
+ instruction (\manual{12-sort,lem-12-27,Lemma 12.27}).
 
- <em>Theorem 3 (Quicksort on average).</em> With the pivot of a part equally
- likely to be any of its items, e.g., on a random permutation or with a
- pivot chosen at random, the expected number of comparisons \f$ C( n ) \f$
- satisfies
- \f[
-   C( n ) = n - 1 + \frac{2}{n} \sum_{j=0}^{n-1} C( j )
-   = 2 ( n + 1 ) H_n - 4 n \approx 1.386 \, n \log_2 n , \tag{5}
- \f]
- \f$ H_n = \sum_{i=1}^{n} 1 / i \f$ the harmonic numbers.
-
- Indeed, the pivot is the \f$ j + 1 \f$-th smallest with probability
- \f$ 1 / n \f$, and leaves sides of \f$ j \f$ and \f$ n - 1 - j \f$ items,
- which are again random; this gives the recurrence. Subtracting the one of
- \f$ n - 1 \f$ multiplied by \f$ n - 1 \f$ from the one of \f$ n \f$ multiplied
- by \f$ n \f$ gives \f$ n C( n ) = ( n + 1 ) C( n - 1 ) + 2 ( n - 1 ) \f$, and
- dividing by \f$ n ( n + 1 ) \f$ telescopes to (5). Equivalently, the items of
- ranks \f$ i < j \f$ are compared if and only if one of them is the first pivot
- among the ranks \f$ i , \ldots , j \f$, which happens with probability
- \f$ 2 / ( j - i + 1 ) \f$, and the sum of these probabilities is (5). In the
- worst case, a pivot that is always the smallest item (the first item of a
- sorted vector) gives \f$ n ( n - 1 ) / 2 \f$ comparisons and \f$ n - 1 \f$
- levels of recursion.
-
- The variants of the area act on the three weak points of (5): the constant,
- the worst case and the equal keys. The pivot as the median of three, or of
- three medians of three (the ninther of Tukey), lowers the constant of (5) to
- about \f$ 1.188 \f$ and makes the sorted inputs a good case
- (`quickSortTuned()`, `pdqSort()`). The introsort of Musser bounds the
- depth of the recursion by \f$ 2 \lfloor \log_2 n \rfloor \f$ and sorts a
- part that goes deeper by heapsort (`vectorQuickSort()`); `pdqSort()` allows
- instead \f$ \lfloor \log_2 n \rfloor + 1 \f$ partitions with a side below
- \f$ n / 8 \f$, and the worst case is \f$ O( n \log n ) \f$ in both;
- recurring on the smaller side and looping on the larger keeps the stack within
- \f$ \log_2 n \f$ parts, since each recursive call at least halves the part. A
- partition by three ways keeps the items equal to the pivot apart
- (`threeWayQuickSort()`, Algorithm 5.4 of chapter 5, Sorting Atomic Items,
- of Ferragina's book, with a random pivot), or skips a run of them when
- the pivot equals the item before the part (`pdqSort()` of Peters), so that the
- keys equal to a pivot are never examined again, and \f$ k \f$ distinct keys
- cost \f$ O( n \log k ) \f$, the lower bound for them (see \ref
- theory_sort_lower). Two pivots split the part into three in one pass
- (`dualPivotQuickSort()` of Yaroslavskiy, section 5.3.5 of the same
- chapter), with about \f$ 1.9 \, n \ln n \f$
- comparisons against the \f$ 2 \, n \ln n \f$ of (5) but fewer scans of the
- memory (Wild and Nebel). Finally, the speed of a partition on a modern
- processor depends less on its comparisons than on the branches that it
- mispredicts: the BlockQuicksort of Edelkamp and Weiss (inside `pdqSort()`) and
- `vectorQuickSort()` of `VectorQuickSort.h`, which compares \f$ W \f$ keys with
- the pivot in one instruction and writes them with a compressed store, make the
- partition free of branches on the keys.
-
- Samplesort (`sampleSort()` of `SampleSort.h`) generalizes the pivot to
- \f$ k - 1 \f$ splitters drawn from a sample of \f$ \alpha k - 1 \f$ items,
- and distributes the items into \f$ k \f$ buckets by a search in a tree of
- the splitters with no branch (Sanders and Winkel), in place by blocks
- (Axtmann, Witt, Ferizovic and Sanders). With \f$ k = 256 \f$ there are
- about \f$ \log_{256}( n / 16 ) \f$ levels of distribution, each reading and
- writing every item twice; the expected comparisons are
- \f$ n \log_2 n + O( n ) \f$, since each level compares an item with
- \f$ \log_2 k \f$ splitters, and the sample makes a bucket much larger than
- \f$ n / k \f$ unlikely.
-
- The learned sort (`learnedSort()` of `LearnedSort.h`, after Kristo et al.
- and Ferragina and Odorisio) keeps the splitters of samplesort but replaces
- the search among them by a model of the cumulative distribution function
- \f$ F \f$ of the keys, \f$ F( x ) \f$ the fraction of the keys not larger
- than \f$ x \f$. A distribution into \f$ k \f$ buckets is balanced when the
- bucket of \f$ x \f$ is \f$ \lfloor k F( x ) \rfloor \f$, and the splitters
- at the quantiles \f$ i / k \f$ of a sample approximate it within the error
- of the empirical CDF \f$ F_s \f$ of the sample, which is bounded whatever
- \f$ F \f$ is.
-
- <em>Lemma 4 (Dvoretzky, Kiefer and Wolfowitz, with the constant of
- Massart).</em> For a sample of \f$ s \f$ keys drawn independently from
- \f$ F \f$, and every \f$ \varepsilon > 0 \f$,
- \f[
-   \Pr\Bigl[ \sup_x | F_s( x ) - F( x ) | > \varepsilon \Bigr]
-   \le 2 e^{-2 s \varepsilon^2} . \tag{6}
- \f]
-
- The proof is in the paper of Massart. With \f$ s = 16 k \f$ places of
- the sample independent and uniform (an assumption of the model, since the
- places come from a xorshift seeded by \f$ n \f$) and
- \f$ \varepsilon = c / \sqrt{s} \f$, (6) gives every bucket between two
- consecutive distinct splitters at most \f$ n / k + 2 \varepsilon n \f$
- keys with probability at least \f$ 1 - 2 e^{-2 c^2} \f$, a constant rather
- than a high probability; the keys equal to a splitter have a bucket of
- their own when the sample repeats a splitter, and otherwise join the
- bucket below it, which may then hold up to \f$ 2 n / k + 2 \varepsilon n
- \f$ keys. The model evaluates the number of splitters less
- than \f$ x \f$ by a grid of cells of equal width \f$ w \f$, a power of 2, on
- the range of the sample: the cell of \f$ x \f$ is a shift of
- \f$ x - S_{\min} \f$, each cell keeps the number of splitters before it (a
- histogram of the sample and its prefix sums), and if no cell holds more than
- \f$ c_{\max} \f$ splitters the bucket is that count plus \f$ c_{\max} \f$
- comparisons with no branch, in \f$ O( 1 ) \f$ time instead of the
- \f$ \log_2 k \f$ dependent loads of a search. The grid fails exactly where the
- keys are dense with respect to their mean on the range (the laws with a heavy
- tail, the clusters far apart) or the sample repeats its quantiles (few
- distinct keys); both are seen on the sample before any key moves, and the sort
- then falls back to samplesort. When the model fits, the classification and the
- moves cost \f$ O( n ) \f$ and the sorts of the buckets
- \f$ O( n \log( n / k ) ) \f$ in expectation.
+ Samplesort (`sampleSort()` of `SampleSort.h`) distributes the items into
+ \f$ k \f$ buckets by \f$ k - 1 \f$ splitters drawn from a sample, with
+ \f$ O( n \log n ) \f$ comparisons in the worst case and
+ \f$ n \log_2 n + O( n ) \f$ in expectation
+ (\manual{12-sort,lem-12-28,Lemma 12.28}). The learned sort (`learnedSort()`
+ of `LearnedSort.h`) finds the bucket of a key in \f$ O( 1 ) \f$ time by a
+ model of the distribution of the keys, a grid over the range of the
+ sample; the inequality of Dvoretzky, Kiefer and Wolfowitz bounds the error
+ of the sample whatever the distribution is, whence buckets of about
+ \f$ n / k \f$ keys with a constant probability
+ (\manual{12-sort,lem-12-29,Lemma 12.29} and
+ \manual{12-sort,lem-12-30,Lemma 12.30}), and a grid that does not fit
+ shows on the sample, before any key moves, and sends the sort back to
+ samplesort (\manual{12-sort,sec-12-8,section 12.8}).
 
  \section theory_sort_heap Heaps and selection by trees
 
  A max-heap on a vector has
- \f$ A[ \lfloor ( i - 1 ) / 2 \rfloor ] \ge A[ i ] \f$ for each \f$ i > 0 \f$,
- and its maximum in \f$ A[ 0 ] \f$ (section 10.1.4). `maxHeapRestore()` of
- `Heapsort.h` moves an item down from a node of height \f$ m \f$ in
- \f$ O( m ) \f$, and `heapBuild()` calls it on the internal nodes from the last
- one up; since at most \f$ \lceil n / 2^{m+1} \rceil \f$ nodes have height
- \f$ m \f$, the build costs
- \f[
-   \sum_{m \ge 0} \Bigl\lceil \frac{n}{2^{m+1}} \Bigr\rceil O( m )
-   = O\Bigl( n \sum_{m \ge 0} \frac{m}{2^m} \Bigr) = O( n ) , \tag{7}
- \f]
- the series being 2. Heapsort then swaps the maximum with the last place of
- the heap and restores it \f$ n - 1 \f$ times, \f$ O( n \log n ) \f$ in all
- and in place, with about \f$ 2 n \log_2 n \f$ comparisons; it is the
- fallback of the introsorts because its bound holds on every input. The
- tournament sort of `KnuthSorts.h` plays a knockout on a complete tree of
- the items and replays only the path of the winner,
- \f$ \lceil \log_2 n \rceil \f$ comparisons for each item, and the tree
- sort of `TreeSort.h` inserts the items in a search tree and reads them
- back in symmetric order, \f$ O( n \log n ) \f$ on a balanced tree and
- \f$ \Theta( n^2 ) \f$ on a sorted input with no balance.
+ \f$ A[ \lfloor ( i - 1 ) / 2 \rfloor ] \ge A[ i ] \f$ for each \f$ i > 0 \f$
+ (section 10.1.4). `heapBuild()` of `Heapsort.h` builds it in \f$ O( n ) \f$
+ time, since few nodes are high (\manual{12-sort,lem-12-31,Lemma 12.31}),
+ and heapsort then extracts the maximum \f$ n - 1 \f$ times, in place, in
+ \f$ O( n \log n ) \f$ time with at most \f$ 2 n \log_2 n + O( n ) \f$
+ comparisons (\manual{12-sort,thm-12-7,Theorem 12.7} of the manual); it is
+ the fallback of the introsorts because its bound holds on every input. The
+ tournament sort of `KnuthSorts.h` makes at most
+ \f$ n - 1 + n \lceil \log_2 n \rceil \f$ comparisons, and the tree sort of
+ `TreeSort.h` takes \f$ O( n \log n ) \f$ time on a balanced tree and
+ \f$ \Theta( n^2 ) \f$ on a sorted input with no balance
+ (\manual{12-sort,lem-12-33,Lemma 12.33}).
 
  \section theory_sort_digits Sorts by digits
 
- Counting Sort (`countingSort()` of `CountingSort.h`, section 2.7.5) counts
- the occurrences of each integer key in \f$ [ 0 , k ) \f$ and writes them
- back in order, in \f$ \Theta( n + k ) \f$ time; Pigeonhole Sort
- (`pigeonholeSort()` of `PigeonholeSort.h`, exercise 4.11) appends each item
- to the list of its key and concatenates the lists, which carries the
- values along and is stable. A radix sort applies a stable distribution to
- each digit of the keys, and its correctness rests on the following.
-
- <em>Lemma 5 (the least significant digit first).</em> If the keys have
- \f$ w \f$ digits, and each pass distributes the items stably by one digit,
- from the least significant to the most, then after the pass on the digit
- \f$ j \f$ the items are sorted by the number formed by their digits
- \f$ 0 , \ldots , j \f$.
-
- Indeed, after the pass on \f$ j \f$ two items with different digits
- \f$ j \f$ are in the order of those digits, and two with the same digit
- \f$ j \f$ keep the order that they had, i.e., by induction, the order of
- their digits \f$ 0 , \ldots , j - 1 \f$. Hence `radixSort()` of
- `RadixSort.h`, with bytes as digits, takes \f$ O( w ( n + 256 ) ) \f$,
- linear for keys of a fixed width, and skips the bytes in which no two keys
- differ; its keys make the order of the numbers that of unsigned integers
- (the sign bit flipped, and all the bits of a negative floating point
- number). The sorts from the most significant digit (`americanFlagSort()`,
- `msdRadixSort()`) distribute by the first digit and recur on each bucket,
- reading only the digits that tell the keys apart; on strings they read
- \f$ D \f$ characters, which any sort of strings must read, and spend
- \f$ O( n \log \sigma ) \f$ beyond them on an alphabet of \f$ \sigma \f$
- characters. `americanFlagSort()` permutes the items in place, not along the
- cycles of the permutation, whose every step waits for the load of the one
- before, but by rounds in which each item of a bucket is swapped to the next
- free place of its own, so that the loads of a round are independent, and
- leaves the buckets of fewer than `kFlagSmall` items to a quicksort, whose
- partitions in the vector registers cost less than the passes by a byte that
- they replace. The multikey quicksort of Bentley and Sedgewick
- (`multikeyQuickSort()`, of chapter 7, Sorting Strings, of Ferragina's book)
- partitions by three ways on one character at a time,
- \f$ O( D + n \log n ) \f$ comparisons of characters, and `prefixKeySort()`
- of `StringSort.h` turns 8 characters at a time into integer keys sorted in
- the vector registers.
+ Counting Sort (`countingSort()` of `CountingSort.h`, section 2.7.5) sorts
+ integer keys in \f$ [ 0 , k ) \f$ in \f$ \Theta( n + k ) \f$ time, and
+ Pigeonhole Sort (`pigeonholeSort()` of `PigeonholeSort.h`, exercise 4.11)
+ carries the values along, stably
+ (\manual{12-sort,thm-12-8,Theorem 12.8} of the manual). A radix sort from
+ the least significant digit is correct because each pass is stable, so
+ that after the pass on a digit the items are sorted by the digits read so
+ far (\manual{12-sort,lem-12-34,Lemma 12.34}); `radixSort()` of
+ `RadixSort.h`, with bytes as digits, takes \f$ O( w ( n + 256 ) ) \f$
+ (\manual{12-sort,thm-12-9,Theorem 12.9}), on keys that make the order of
+ the numbers that of unsigned integers
+ (\manual{12-sort,lem-12-35,Lemma 12.35}). The sorts from the most
+ significant digit (`americanFlagSort()`, `msdRadixSort()`) recur on each
+ bucket and read only the digits that tell the keys apart: on strings they
+ read the \f$ D \f$ characters that any sort of strings must read
+ (\manual{12-sort,lem-12-38,Lemma 12.38}), `americanFlagSort()` permutes in
+ place in \f$ O( w n ) \f$ time (\manual{12-sort,lem-12-36,Lemma 12.36}),
+ and `msdRadixSort()` takes \f$ O( ( 1 + \sigma / 16 ) D + n ) \f$
+ (\manual{12-sort,lem-12-39,Lemma 12.39}). The multikey quicksort
+ (`multikeyQuickSort()`) partitions by three ways on one character at a
+ time, \f$ O( D + n \log n ) \f$ comparisons of characters in expectation
+ (\manual{12-sort,lem-12-40,Lemma 12.40}), and `prefixKeySort()` of
+ `StringSort.h` turns 8 characters at a time into integer keys sorted in
+ the vector registers (\manual{12-sort,lem-12-41,Lemma 12.41}; see
+ \manual{12-sort,sec-12-10,section 12.10} and
+ \manual{12-sort,sec-12-11,section 12.11} of the manual).
 
  \section theory_sort_other Networks, other measures and external memory
 
- A sorting network (`SortingNetworks.h`) is a fixed sequence of comparators
- \f$ ( i , j ) \f$, each putting the smaller of \f$ A[ i ] \f$ and
- \f$ A[ j ] \f$ in \f$ A[ i ] \f$, whatever the input; the comparators of a
- round touch disjoint places and run in parallel. Its correctness rests on
- the 0-1 principle of Knuth: a network sorts every input if and only if it
- sorts the \f$ 2^n \f$ inputs of zeros and ones, since a comparator commutes
- with every non-decreasing function of the items, and an input out of order
- at the end gives, through a threshold, an input of zeros and ones out of
- order. The bitonic sorter and the merge exchange of Batcher take
- \f$ O( \log^2 n ) \f$ rounds and \f$ O( n \log^2 n ) \f$ comparators, more
- than (1), which they pay for with their parallelism; the network of
+ A sorting network (`SortingNetworks.h`) is a fixed sequence of
+ comparators, those of a round on disjoint places; it sorts every input if
+ and only if it sorts the \f$ 2^n \f$ inputs of zeros and ones (the 0-1
+ principle, \manual{12-sort,lem-12-42,Lemma 12.42} of the manual), and the
+ bitonic sorter and the merge exchange of Batcher take
+ \f$ O( \log^2 n ) \f$ rounds and \f$ O( n \log^2 n ) \f$ comparators
+ (\manual{12-sort,lem-12-44,Lemma 12.44}); the network of
  `vectorQuickSort()` sorts \f$ 16 W \f$ keys in the registers in this way.
-
  A file larger than the memory is sorted in two phases (`ExternalSort.h`,
- sections 5.4.1 and 5.4.2 of Knuth). The replacement selection keeps \f$ M \f$
- items in a heap and outputs the least that can extend the current run; on
- random input the runs are about \f$ 2 M \f$ long, twice the \f$ M \f$ of
- sorting one memory load at a time (the snowplow argument of Knuth). The
- polyphase merge deals the runs on \f$ T - 1 \f$ tapes in a generalized
- Fibonacci distribution, padded with empty runs, so that each phase merges
- until one tape is empty and that tape becomes the next output; with three
- tapes each item takes part in about \f$ \log_\phi r \f$ merges, \f$ \phi \f$
- the golden ratio, and no tape is ever only copied.
+ sections 5.4.1 and 5.4.2 of Knuth): the replacement selection with
+ \f$ M \f$ items in a heap makes runs of at least \f$ M \f$ items, about
+ \f$ 2 M \f$ on a random input (\manual{12-sort,lem-12-45,Lemma 12.45}),
+ and the polyphase merge deals them on the tapes in a generalized
+ Fibonacci distribution, so that no tape is ever only copied
+ (\manual{12-sort,sec-12-13,section 12.13}).
 
  \section theory_sort_table The sorts compared
 
@@ -474,79 +309,27 @@
  The sorts of chapter 11 of Morin's book are those of this area: its merge
  sort is `mergeSort()`, its quicksort, with the random pivot and the
  partition in three, `threeWayQuickSort()` (`EngineeredQuickSorts.h`), its
- heap sort `heapsort()`, on a heap of the maximum instead of the minimum,
- which spares the final reversal of the book (exercise 11.9 of the Java
- edition: the comparator negated would cost a negation per comparison,
- \f$ \Theta( n \log n ) \f$, against the \f$ n / 2 \f$ swaps of the
- reversal), its counting sort and radix sort `countingSort()` and
- `radixSort()`, the latter on signed integers too, the sign bit flipped in
- the key (exercise 11.13), and the merge sort of a list without an array
- `listSort()` (`ListSort.h`), which relinks the cells (exercise 11.2).
-
- <em>Lemma 6 (the adversary of quicksort).</em> For any quicksort that takes
- its pivot among \f$ O( 1 ) \f$ items of its part, deterministically or at
- random, the comparator of McIlroy (`QuicksortAdversary.h`) makes it do at
- least \f$ \binom{n}{2} \f$ comparisons on \f$ n \f$ items, and the values
- it gives are an input on which a deterministic such sort does the same
- comparisons (exercises 11.3 to 11.6).
-
- Indeed, the adversary freezes the candidate for the pivot, the gas item
- last compared with a frozen one, at the first comparison of a partition
- between two gas items, to the smallest value still free: the pivot is then
- below all the gas of its part, the partition sends all of it to one side,
- and a part of \f$ k \f$ items costs \f$ k - 1 \f$ comparisons or more, the
- next part having \f$ k - 1 \f$ items. Its answers are those of the total
- order of the values given, the gas after the frozen ones, so that the same
- sort, replayed on those values, gets the same answers. The sorted array is
- the killer input of the first item as the pivot, and the input that the
- adversary leaves for the middle item is one for that rule; for any rule
- that does not look at the values the adversary builds one (exercise
- 11.5).
-
- <em>Lemma 7 (the expected comparisons of the quicksort of the book).</em>
- The quicksort of Morin's book, which compares the \f$ k \f$ items of a part
- with its pivot, the pivot itself included, and returns at once on the
- parts of at most one item, makes on \f$ n \ge 2 \f$ distinct keys
- \f[
-   T( n ) = 2 ( n + 1 ) H_n - 4 n + \frac{2 n - 1}{3} \tag{8}
- \f]
- comparisons in expectation, \f$ H_n \f$ the harmonic number.
-
- Indeed, \f$ T( n ) = n + ( 2 / n ) \sum_{k<n} T( k ) \f$ with
- \f$ T( 0 ) = T( 1 ) = 0 \f$, which is the recurrence of the classical
- count, \f$ 2 ( n + 1 ) H_n - 4 n \f$ for \f$ n - 1 \f$ comparisons per part,
- plus one comparison per part of at least two items; the parts are one per
- pivot, \f$ n \f$ in all, of which the parts of one item are
- \f$ ( n + 1 ) / 3 \f$ in expectation for \f$ n \ge 2 \f$, hence the
- \f$ n - ( n + 1 ) / 3 \f$ of (8). The \f$ 2 n H_n - n + H_n \f$ that exercise
- 11.7 states is not the expectation of that count, nor of the count without
- the pivot, \f$ 2 ( n + 1 ) H_n - 4 n \f$: it differs from (8) already at
- \f$ n = 2 \f$, where both counts are exact (2 and 1) and the formula gives
- 5.5; the test `ods.ex11.7.quicksort-expectation` checks (8) on the
- recurrence up to 2000 and on the average of the quicksort of the book.
-
- The heap sort of the book, on an array in increasing order, already a heap
- of the minimum, does at least \f$ 2 n \log_2 n - O( n ) \f$ comparisons:
- the leaf moved to the root at each step, one of the largest items left,
- sinks back to the bottom, with two comparisons per level, the count that
- the test `ods.ex11.8.heapsort-worst` checks against
- \f$ 2 n \log_2 n - 4 n \f$ (exercise 11.8). The comparison tree of figure
- 11.6 has 4 leaves for the 6 permutations of three items, and besides
- \f$ 3 , 1 , 2 \f$ and \f$ 3 , 2 , 1 \f$, which the book shows, the pair
- \f$ 2 , 3 , 1 \f$ and \f$ 3 , 1 , 2 \f$ reaches the same rightmost leaf,
- which orders \f$ 2 , 3 , 1 \f$ wrongly (exercise 11.9). A binary tree of
- \f$ k \f$ leaves has height at least \f$ \log_2 k \f$, since a tree of height
- \f$ h \f$ has at most \f$ 2^h \f$ leaves (exercise 11.11), and a leaf drawn
- at random has expected depth at least \f$ \log_2 k \f$, by induction with
- \f$ ( k_1 / k ) \log_2 k_1 + ( k_2 / k ) \log_2 k_2 \ge \log_2 k - 1 \f$
- for \f$ k_1 + k_2 = k \f$, the convexity of \f$ x \log x \f$ (exercise
- 11.12); hence \f$ \log_2 n! = n \log_2 n - O( n ) \f$ comparisons, by
- the formula of Stirling,
- \f$ \log_2 n! = n \log_2 n - n \log_2 e + O( \log n ) \f$ (exercise
- 11.10), even in expectation over the random choices of a sort. Exercise
- 11.1 is the trace
- of the sorts on \f$ 1 , 7 , 4 , 6 , 2 , 8 , 3 , 5 \f$, in the test
- `ods11.1.sorts`.
+ heap sort `heapsort()`, on a heap of the maximum, which spares the final
+ reversal of the book, its counting sort and radix sort `countingSort()`
+ and `radixSort()`, the latter on signed integers too, and the merge sort
+ of a list without an array `listSort()` (`ListSort.h`), which relinks the
+ cells (exercises 11.2, 11.9 of the Java edition and 11.13). The comparator
+ of McIlroy (`QuicksortAdversary.h`) makes any quicksort that takes its
+ pivot among \f$ O( 1 ) \f$ items of its part do at least
+ \f$ \binom{n}{2} \f$ comparisons, and the values that it gives are an
+ input on which a deterministic such sort does the same comparisons
+ (exercises 11.3 to 11.6, \manual{12-sort,lem-12-23,Lemma 12.23} of the
+ manual). The quicksort of the book, which compares the pivot with itself
+ too, makes \f$ 2 ( n + 1 ) H_n - 4 n + ( 2 n - 1 ) / 3 \f$ comparisons in
+ expectation on \f$ n \ge 2 \f$ distinct keys, which is not the
+ \f$ 2 n H_n - n + H_n \f$ that exercise 11.7 states
+ (\manual{12-sort,lem-12-20,Lemma 12.20}); heapsort makes at least
+ \f$ 2 n \log_2 n - O( n ) \f$ comparisons on some input (exercise 11.8,
+ \manual{12-sort,lem-12-32,Lemma 12.32}); and the bounds on the comparison
+ trees of exercises 11.9 to 11.12 are
+ \manual{12-sort,lem-12-1,Lemma 12.1} to
+ \manual{12-sort,lem-12-3,Lemma 12.3} (see
+ \manual{12-sort,sec-12-16,section 12.16} of the manual).
 
  \section theory_sort_refs References
 

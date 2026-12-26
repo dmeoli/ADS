@@ -54,7 +54,12 @@
  *   \end{array}
  * \f]
  * and `probes()` gives the number of places that the last operation
- * examined, the nil that ends an unsuccessful search included.
+ * examined, the nil that ends an unsuccessful search included. Several
+ * threads may search a table that no one changes at once, as with the
+ * const members of `std`: the count of `probes()` is a relaxed atomic,
+ * which then gives the places of one of them, and the permutation of the
+ * pseudo-random inspection is drawn when the table takes its size, not by
+ * the first search (since 0.2.0).
  *
  * The table may restructure itself (section 7.4): it doubles \f$ m \f$ when
  * the full and deleted places are more than \f$ m / 2 \f$, so that
@@ -85,7 +90,9 @@
  * and the restructuring is the `LinearHashTable` of the book; the other
  * places of the inspection come from \f$ H_0( k ) \f$ alone, so that the
  * double hashing degenerates into the linear inspection with such a
- * hash.
+ * hash. The places of an inspection are computed with exact products
+ * modulo \f$ m \f$ (by `mulMod()` past \f$ 2^{32} \f$), so that they do
+ * not wrap on a table of \f$ 2^{32} \f$ places or more.
  *
  * The contracts [see `Contract.h`]: \f$ m > 0 \f$ and an inspection that
  * works with \f$ m \f$ (a linear step coprime with \f$ m \f$, a prime
@@ -133,6 +140,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
 #include "ADS/dictionary/TableSize.h"
+#include "ADS/numeric/NumberTheory.h"
 #include "ADS/numeric/RandomNumbers.h"
 
 #include <algorithm>
@@ -227,6 +235,13 @@ class Probing
  /// \pre `works( m )`
  void check( std::size_t m ) const;
 
+ /// the permutation of the pseudo-random inspection drawn for the size
+ /// \f$ m \f$, nothing for the other inspections: `at()` draws it the
+ /// first time it meets a size, a write, so that an `OpenHashTable` draws
+ /// it when it takes a size and its const lookups only read it (since
+ /// 0.2.0)
+ void prepare( std::size_t m );
+
 /*--------------------------------------------------------------------------*/
  private:
  /// the inspection of the kind \f$ k \f$ with the constants
@@ -235,6 +250,16 @@ class Probing
 
  /// \f$ c \bmod m \f$, in \f$ [ 0 , m ) \f$ also for \f$ c < 0 \f$
  static std::size_t mod( long c , std::size_t m );
+
+ /// \f$ a b \bmod m \f$, by one product of a word when \f$ a \f$ and
+ /// \f$ b \f$ are below \f$ 2^{32} \f$ and by `mulMod()` otherwise
+ static std::size_t product( std::size_t a , std::size_t b , std::size_t m ) {
+  const std::uint64_t x = a , y = b;
+  if( ( ( x | y ) >> 32 ) != 0 ) [[unlikely]]
+   return( std::size_t( mulMod( x , y , m ) ) );
+  return( std::size_t( x * y % m ) );
+  }
+
 
  /// the permutation \f$ p \f$ of the pseudo-random inspection for the size
  /// \f$ m \f$
@@ -341,9 +366,11 @@ class OpenHashTable
  [[nodiscard]] bool contains( const K & k ) const;
 
  /// the address of the key \f$ k \f$, nil if absent, in \f$ O( 1 ) \f$
- /// expected time: the `find( x )` of a USet of Morin, which makes
- /// `DictionarySet` a `USet` [see `SetInterfaces.h`]; valid until the next
- /// change of the table
+ /// expected time under uniform or tabulation hashing (\f$ \Theta( n ) \f$
+ /// for keys that a weak `H` sends to one run, e.g., the multiples of
+ /// \f$ m \f$ under `std::hash`): the `find( x )` of a USet of Morin,
+ /// which makes `DictionarySet` a `USet` [see `SetInterfaces.h`]; valid
+ /// until the next change of the table
  [[nodiscard]] const K * findKey( const K & k ) const;
 
  /// the number \f$ n \f$ of keys

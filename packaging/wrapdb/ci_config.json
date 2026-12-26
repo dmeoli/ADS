@@ -1,0 +1,20 @@
+{
+  "ads": {
+    "_comment": "Highway is not available on WrapDB",
+    "alpine_packages": [
+      "highway-dev"
+    ],
+    "brew_packages": [
+      "highway"
+    ],
+    "build_on": {
+      "windows": false
+    },
+    "debian_packages": [
+      "libhwy-dev"
+    ],
+    "msys_packages": [
+      "highway"
+    ]
+  }
+}

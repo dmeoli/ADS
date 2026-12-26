@@ -31,30 +31,40 @@
  * `RatioPolicy`, i.e., when its net events exceed \f$ \rho \max( m , 1 )
  * \f$, \f$ \rho \f$ of `setRecomputeRatio()`, \f$ 1 / 4 \f$ by default]
  * the solution is computed from scratch, else each event is tested against
- * the certificate in \f$ O( 1 ) \f$ (in \f$ O( \log n ) \f$ for the
- * forest), and by Lemma 13 of \ref theory_graph_dynamic the events all
- * harmless prove the solution still optimal. The statistics given to the
- * policy at a query hold the effects of the events queued, and
+ * the certificate in \f$ O( 1 ) \f$ expected, the arcs being found in hash
+ * tables (in \f$ O( \log n ) \f$ amortized for the forest, by its
+ * link-cut tree), besides the upkeep of the lists of the observers: the
+ * list of the arcs into \f$ v \f$ of the shortest paths, \f$ O(
+ * \mathrm{indeg}( v ) ) \f$ for a change of an arc into \f$ v \f$ once it is
+ * kept, and the incidences of the forest, \f$ O( \deg u + \deg v ) \f$
+ * for a change or a deletion of the edge \f$ [ u , v ] \f$ and
+ * \f$ O( \deg_F u + \deg_F v ) \f$ for one of the forest; a graph with
+ * no `m()` costs \f$ O( n + m ) \f$ more per query, to count its edges
+ * for the policy. By \manual{14-graph,lem-14-61,Lemma 14.61} of the manual
+ * the events all harmless prove the solution still optimal. The statistics
+ * given to the policy at a query hold the effects of the events queued, and
  * `EffectsPolicy< RatioPolicy >` decides by those of a batch at its close.
  * A repair may be abandoned by the policy for one from scratch, on its work
  * counted in nodes, edges or
  * extractions (never a time), and each observer counts its queries by
  * cause (`byCause()`, the causes of `Reopt`); the default policy decides
- * as the fixed thresholds of the observers did (Lemma 16 of
- * \ref theory_graph_policy), and a computation from scratch in place of a
- * repair is always correct (Lemma 17). An observer that gets `Rebuilt`
+ * as the fixed thresholds of the observers did
+ * (\manual{14-graph,lem-14-67,Lemma 14.67} of the manual), and a
+ * computation from scratch in place of a repair is always correct
+ * (\manual{14-graph,lem-14-68,Lemma 14.68}). An observer that gets `Rebuilt`
  * (which a graph of the library sends after an assignment, and a batch
  * instead of its events when the policy asks it at the close, with
  * `RatioPolicy::early`) forgets its queue, takes no event
  * until its next query, and computes the solution from scratch there. The
  * shortest paths are repaired after the raises and the deletions of the
  * edges of the tree as well as after the decreases, on the subtrees whose
- * distances are lost (Lemma 14 of \ref theory_graph_dynamic). The maximum
- * flow starts again from the flow there is when an edge of the minimum cut
- * grows, and when a capacity falls below the flow of its edge, after its
- * excess and its deficit are routed [see `FlowNetwork::setCapacity()`], by
- * the augmenting paths or by the push-relabel: a warm start that the
- * maximum flow of OR-Tools leaves to do.
+ * distances are lost (\manual{14-graph,lem-14-62,Lemma 14.62} of the
+ * manual). The maximum flow starts again from the flow there is when an
+ * edge of the minimum cut grows, and when a capacity falls below the flow
+ * of its edge, after its excess and its deficit are routed
+ * [see `FlowNetwork::setCapacity()`], by the augmenting paths or by the
+ * push-relabel: a warm start that the maximum flow of OR-Tools leaves to
+ * do.
  *
  * The contracts [see `Contract.h`]: the root, and the source and the sink,
  * stay nodes of the graph; the graph of `SpanningForestObserver` is
@@ -137,9 +147,13 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <algorithm>
+#include <limits>
 #include <optional>
+#include <unordered_map>
 #include <set>
 #include <span>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -175,6 +189,27 @@ concept Reoptimizable =
 namespace detail
 {
 
+/// whether two arcs of the graph `G` may join the same nodes, as those of
+/// `StaticGraph`: the observers then keep, for each pair, the least weight
+/// of its arcs (the forest and the assignment) or their total (the flow)
+template< class G >
+concept multigraph =
+  requires { G::parallel_arcs; } && bool( G::parallel_arcs );
+
+/// the least weight of the arcs \f$ ( u , v ) \f$ of \f$ g \f$, infinite if
+/// none
+template< class G >
+typename G::Weight leastWeight( const G & g , int u , int v )
+{
+ using W = typename G::Weight;
+ W m = infinity< W >();
+ g.forEachEdge( u , [ & ]( int x , const W & w ) {
+  if( ( x == v ) && ( w < m ) )
+   m = w;
+  } );
+ return( m );
+ }
+
 /// the key of an event of a graph in the queue of an observer: its arc,
 /// \f$ 2^{32} u + v \f$, or its node, \f$ 2^{32} u + 2^{32} - 1 \f$, which
 /// no arc has
@@ -204,9 +239,11 @@ struct GraphKey
 /// their effects and their counts by effect for the policy
 /// (`mod::EffectSummary`)
 ///
-/// In pseudocode (beyond the book; Lemma 13 of \ref theory_graph_dynamic
-/// and Lemma 17 of \ref theory_graph_policy prove it correct), the query
-/// of every observer, with \f$ Q \f$ the queue and \f$ p \f$ the policy:
+/// In pseudocode (beyond the book;
+/// \manual{14-graph,lem-14-61,Lemma 14.61} and
+/// \manual{14-graph,lem-14-68,Lemma 14.68} of the manual prove it
+/// correct), the query of every observer, with \f$ Q \f$ the queue and
+/// \f$ p \f$ the policy:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{procedure}\ \mathrm{solve}() \cr
@@ -292,7 +329,9 @@ class EventQueue
  [[nodiscard]] int cause( void ) const { return( f_cause ); }
 
  /// the solves of each outcome so far
+ /// \pre \f$ \mathit{outcome} \in \{ 0 , 1 , 2 \} \f$
  [[nodiscard]] long long count( int outcome ) const {
+  ADS_PRE( ( outcome >= 0 ) && ( outcome < 3 ) );
   return( f_count[ outcome ] );
   }
 
@@ -320,6 +359,21 @@ class EventQueue
 
 /*--------------------------------------------------------------------------*/
  protected:
+ /// the query \f$ f \f$: if an exception leaves it (after `take()`
+ /// emptied the queue, while the solution is half repaired), the solution
+ /// is stale, as after `Rebuilt`, so that the next query computes it from
+ /// scratch instead of giving it as current; no cost when nothing throws
+ template< class F >
+ void guarded( F && f ) {
+  try {
+   f();
+   }
+  catch( ... ) {
+   f_stale = true;
+   throw;
+   }
+  }
+
  /// the net events of the queue, which is emptied; the summary of the
  /// events taken is kept until the next event, for `tooMany()`
  std::vector< Event > take( void ) {
@@ -410,9 +464,9 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  ///
  /// In pseudocode (the algorithms of Ramalingam and Reps for the decreases
  /// and the increases, in the batch form of Bauer and Wagner, beyond the
- /// book; it is correct by Lemma 14 of \ref theory_graph_dynamic), the
- /// events \f$ P \f$ coalesced, \f$ T \f$ the tree and \f$ d \f$ the
- /// distances before them:
+ /// book; it is correct by \manual{14-graph,lem-14-62,Lemma 14.62} of the
+ /// manual), the events \f$ P \f$ coalesced, \f$ T \f$ the tree and
+ /// \f$ d \f$ the distances before them:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{solve}() \cr
@@ -454,16 +508,19 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// \f]
  void solve( void );
 
- /// the tree, up to date; its order is that of the last computation from
- /// scratch
+ /// the tree, up to date; its order is that of extraction of the last
+ /// computation from scratch, and empty after a repair, which extracts
+ /// only the nodes whose distance changes
  [[nodiscard]] const ShortestPathTree< Weight > & tree( void ) {
   solve();
   return( f_R );
   }
 
  /// the distance of \f$ v \f$, `infinity()` if not reachable
+ /// \pre \f$ 0 \le v < \f$ the bound of the names of the graph
  [[nodiscard]] Weight distance( int v ) {
   solve();
+  ADS_PRE( ( v >= 0 ) && ( v < int( f_R.d.size() ) ) );
   return( f_R.d[ v ] );
   }
 
@@ -473,6 +530,9 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
 
 /*--------------------------------------------------------------------------*/
  private:
+ /// the body of `solve()`, which marks the solution stale if it throws
+ void answer( void );
+
  using B = EventQueue< Weight , P >;
 
  /// the tree from scratch, by `how`
@@ -527,7 +587,8 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// the 4-ary heap of the pairs \f$ ( d , u ) \f$ of a repair, with its
  /// stale pairs, kept from one repair to the next with its room
  DaryHeap< std::pair< Weight , int > > f_heap;
- std::vector< char > f_inA;  ///< the nodes whose distance is lost
+ std::vector< char > f_inA;  ///< the nodes whose distance is lost, then
+			     ///< the seeds, cleared after each use
  bool f_inOk = false;        ///< whether `f_in` is up to date
  /// the arcs \f$ ( u , x ) \f$ that enter each node \f$ x \f$ with their
  /// weights, kept for an oriented graph from the first increase on
@@ -558,7 +619,7 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
  ///
  /// In pseudocode (Sleator and Tarjan for the cycles, beyond the book),
  /// the events \f$ P \f$ coalesced applied one at a time to the forest
- /// \f$ F \f$ kept by a link-cut tree [see `LinkCutTree.h`], each by (10)
+ /// \f$ F \f$ kept by a link-cut tree [see `LinkCutTree.h`], each by (4)
  /// of \ref theory_graph_dynamic, as follows:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
@@ -614,6 +675,9 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
 
 /*--------------------------------------------------------------------------*/
  private:
+ /// the body of `solve()`, which marks the solution stale if it throws
+ void answer( void );
+
  using B = EventQueue< Weight , P >;
  using Event = GraphEvent< Weight >;  ///< the type of the events
 
@@ -764,6 +828,27 @@ class SpanningForestObserver : public EventQueue< typename G::Weight , P >
  /// the edge \f$ [ a , b ] \f$ in the list of \f$ a \f$
  Inc & inc( int a , int b );
 
+ /// the change of an edge \f$ [ u , v ] \f$ from the weight \f$ w_0 \f$
+ /// to \f$ w_1 \f$ (none for an insertion and a deletion) made on the
+ /// weights of its pair when the pair has parallel edges, and turned into
+ /// the change of the least of them, which the forest sees: whether the
+ /// least changes (else nothing is left of it)
+ bool fold( int u , int v , std::optional< Weight > & w0 ,
+	    std::optional< Weight > & w1 );
+
+ /// the weights of the pairs with parallel edges, all of them, the least
+ /// being that of the copy
+ std::unordered_map< std::uint64_t , std::vector< Weight > > f_par;
+
+ /// the change of the edge \f$ [ u , v ] \f$ from \f$ w_0 \f$ to
+ /// \f$ w_1 \f$ (none for an insertion and a deletion)
+ struct Change
+ {
+  int u , v;                        ///< the ends
+  std::optional< Weight > w0 , w1;  ///< the weights before and after
+  };
+ std::vector< Change > f_edits;  ///< those of a query
+
  std::vector< std::vector< Inc > > f_inc;   ///< the edges of the copy
 					    ///< at each node
  std::vector< std::vector< int > > f_adjF;  ///< those of the forest
@@ -864,10 +949,15 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  public:
  using Weight = typename G::Weight;  ///< the type of the weights
 
- /// the flow from \f$ s \f$ to \f$ t \f$ in \f$ g \f$, computed by `how`
- /// at the first query
+ /// the flow from \f$ s \f$ to \f$ t \f$ in \f$ g \f$, computed at the
+ /// first query; the repairs from the flow there is by `how`, the solves
+ /// from scratch by `cold`; a query throws `std::invalid_argument` on a
+ /// capacity below 0 or beyond `LLONG_MAX` (an unsigned weight that a
+ /// `long long` does not hold), or on parallel arcs whose total is beyond
+ /// it, and the next query computes from scratch
  /// \pre \f$ s \f$ and \f$ t \f$ are distinct nodes of \f$ g \f$
- MaxFlowObserver( const G & g , int s , int t , Augment how = Augment::DINIC );
+ MaxFlowObserver( const G & g , int s , int t , Augment how = Augment::DINIC ,
+		  Augment cold = Augment::PUSH_RELABEL );
 
  /// brings the flow up to date
  ///
@@ -893,6 +983,12 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  ///     \ S \gets \mathrm{minCut}( s )
  /// \end{array}}
  /// \f]
+ /// With more events than the policy repairs, the network is kept: the
+ /// capacities of \f$ P \f$ moved by the numbers of their arcs, the flow
+ /// set to zero, and a solve from scratch by `cold` on it, in
+ /// \f$ O( k + n + m ) \f$ besides the solve, instead of a network and
+ /// a table of its arcs built again from \f$ g \f$, which happens only at
+ /// the first query and after `Rebuilt`.
  void solve( void );
 
  /// the value of the maximum flow
@@ -913,6 +1009,9 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
 
 /*--------------------------------------------------------------------------*/
  private:
+ /// the body of `solve()`, which marks the solution stale if it throws
+ void answer( void );
+
  using B = EventQueue< Weight , P >;
 
  /// the key of \f$ ( u , v ) \f$
@@ -920,8 +1019,29 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
   return( detail::edgeKey( u , v ) );
   }
 
- /// the flow from scratch
+ /// the network built from \f$ g \f$, and the flow from scratch on it
  void scratch( void );
+
+ /// the capacity \f$ w \f$ as a `long long`
+ /// \throw std::invalid_argument if \f$ w < 0 \f$ or \f$ w \f$ is beyond
+ ///        `LLONG_MAX`
+ static long long capacity( const Weight & w ) {
+  if( std::cmp_less( w , 0 ) )
+   throw( std::invalid_argument( "MaxFlowObserver: a negative capacity" ) );
+  if( std::cmp_greater( w , std::numeric_limits< long long >::max() ) )
+   throw(
+     std::invalid_argument( "MaxFlowObserver: a capacity beyond LLONG_MAX" ) );
+  return( static_cast< long long >( w ) );
+  }
+
+ /// the capacity \f$ a + b \f$ of parallel arcs, \f$ a , b \ge 0 \f$
+ /// \throw std::invalid_argument if it is beyond `LLONG_MAX`
+ static long long total( long long a , long long b ) {
+  if( a > std::numeric_limits< long long >::max() - b )
+   throw( std::invalid_argument(
+     "MaxFlowObserver: parallel capacities beyond LLONG_MAX" ) );
+  return( a + b );
+  }
 
  /// the capacity of the cut `f_S` in the graph
  [[nodiscard]] long long cutCapacity( void ) const;
@@ -929,7 +1049,8 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  const G & f_g;           ///< the graph
  int f_s;                 ///< the source
  int f_t;                 ///< the sink
- Augment f_how;           ///< the augmenting paths
+ Augment f_how;           ///< the way of the repairs
+ Augment f_cold;          ///< the way of the solves from scratch
  bool f_ready = false;    ///< whether there is f
  FlowNetwork f_net{ 0 };  ///< the network
  E f_engine;              ///< the engine of the solves
@@ -1002,11 +1123,14 @@ class AssignmentObserver : public EventQueue< typename G::Weight , P >
   return( f_A.total() );
   }
 
- /// the recompute policy, that of the `Assignment`, which weighs the
- /// events only through the rows and the columns that they touch
- [[nodiscard]] P & policy( void ) { return( f_A.policy() ); }
+ /// the recompute policy, one for the observer and the `Assignment`:
+ /// its `scratch()` (\f$ \rho \f$ of `setRecomputeRatio()` for a
+ /// `RatioPolicy`) weighs the events queued against the \f$ k^2 \f$
+ /// costs, and its `abandon()` the rows and the columns that they touch,
+ /// in the `Assignment`, which gets it at each `solve()`
+ [[nodiscard]] P & policy( void ) { return( this->f_policy ); }
  /// the recompute policy
- [[nodiscard]] const P & policy( void ) const { return( f_A.policy() ); }
+ [[nodiscard]] const P & policy( void ) const { return( this->f_policy ); }
 
  /// the statistics of a query after \f$ k \f$ more events, for the
  /// policy: the events queued and the \f$ k^2 \f$ costs
@@ -1014,6 +1138,9 @@ class AssignmentObserver : public EventQueue< typename G::Weight , P >
 
 /*--------------------------------------------------------------------------*/
  private:
+ /// the body of `solve()`, which marks the solution stale if it throws
+ void answer( void );
+
  using B = EventQueue< Weight , P >;
 
  /// every row of the costs again from the graph, after `Rebuilt`

@@ -203,8 +203,15 @@ class SPlusTree
  /// a copy of the tree \f$ o \f$
  SPlusTree( const SPlusTree & o );
 
- /// the tree \f$ o \f$, moved
- SPlusTree( SPlusTree && o ) noexcept = default;
+ /// the tree \f$ o \f$, moved; \f$ o \f$ is left empty
+ SPlusTree( SPlusTree && o ) noexcept
+     : f_size( std::move( o.f_size ) ) , f_a( std::move( o.f_a ) ) ,
+       f_off( std::move( o.f_off ) ) ,
+       f_items( std::exchange( o.f_items , 0 ) ) ,
+       f_n( std::exchange( o.f_n , 0 ) ) , f_less( o.f_less ) {
+  o.f_size.clear();
+  o.f_off.clear();
+  }
 
  /// the tree \f$ o \f$, assigned by a swap
  SPlusTree & operator=( SPlusTree o ) noexcept;

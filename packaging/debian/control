@@ -4,6 +4,7 @@ Priority: optional
 Maintainer: Donato Meoli <donato.meoli@outlook.com>
 Build-Depends: debhelper-compat (= 13),
                cmake (>= 3.21),
+               libhwy-dev,
 Standards-Version: 4.7.3
 Homepage: https://github.com/dmeoli/ADS
 Vcs-Browser: https://github.com/dmeoli/ADS
@@ -13,6 +14,7 @@ Package: libads-dev
 Architecture: all
 Multi-Arch: foreign
 Depends: ${misc:Depends},
+         libhwy-dev,
 Suggests: pkgconf,
           cmake,
 Description: algorithms and data structures as a header-only C++20 library

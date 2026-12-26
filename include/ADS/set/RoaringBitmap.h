@@ -61,14 +61,14 @@
  * \f$ i \f$ by the same counts and the item in it; `lowerBound( x )` starts
  * an iterator at the first item not smaller than \f$ x \f$.
  *
- * The iterators visit the items in increasing order; an insertion or a
- * removal invalidates them. The contracts [see `Contract.h`]: after
- * `insert()` the item is there and after `remove()` it is not; the
- * constructor from an array needs strictly increasing items, an audit; the
- * invariant is that the containers are sorted by their chunks, not empty,
- * arrays of at most 4096 sorted items and bitmaps of more, with their counts
- * right, an \f$ O( n ) \f$ check at the level 3 on the sets of up to 4096
- * items. The operations are defined in `RoaringBitmap.tpp`.
+ * The iterators visit the items in increasing order; an insertion, a
+ * removal, an assignment and `swap()` invalidate them. The contracts [see
+ * `Contract.h`]: after `insert()` the item is there and after `remove()` it
+ * is not; the constructor from an array needs strictly increasing items, an
+ * audit; the invariant is that the containers are sorted by their chunks,
+ * not empty, arrays of at most 4096 sorted items and bitmaps of more, with
+ * their counts right, an \f$ O( n ) \f$ check at the level 3 on the sets of
+ * up to 4096 items. The operations are defined in `RoaringBitmap.tpp`.
  *
  * The set is written and read in the portable format of Roaring, the one
  * that CRoaring, the Java, Go and Rust implementations, and the systems
@@ -123,6 +123,10 @@
  * was; one that throws from `on()` of an insertion leaves the items in the
  * set. A copy or a move of a set has no observer, and a set of static
  * observers is not copied.
+ *
+ * The guarantees when an allocation throws (since 0.2.0): an insertion
+ * gives the strong guarantee, the room for a new container taken before it
+ * is made.
  *
  * \see S. Chambi, D. Lemire, O. Kaser, R. Godin, Better bitmap performance
  *      with Roaring bitmaps, Software: Practice and Experience 46(5),

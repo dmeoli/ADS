@@ -240,11 +240,27 @@ O mergeTwo( I a , I ae , I b , I be , O out , C less )
   return( std::merge( a , ae , b , be , out , less ) );
  }
 
+/// whether the \f$ k \f$ ranges [ a[ i ] , e[ i ) ) share no item, in the
+/// total order of the pointers of `std::less`
+template< class T >
+bool apart( const T * const * a , const T * const * e , std::size_t k )
+{
+ const std::less< const T * > lt;
+ for( std::size_t i = 0 ; i < k ; ++i )
+  for( std::size_t j = i + 1 ; j < k ; ++j )
+   if( lt( a[ i ] , e[ j ] ) && lt( a[ j ] , e[ i ] ) )
+    return( false );
+ return( true );
+ }
+
 /// the 3 or 4 ranges [ a[ i ] , e[ i ) ) merged into o, the lower range
 /// first on ties: at each step the least head of each pair and the least
 /// of the two, all computed with no jump, over stretches as long as the
 /// shortest range, so that no step checks an end; a range that runs out
-/// is dropped and the others merged on
+/// is dropped and the others merged on. The range that gives the item
+/// advances by its address when the ranges are apart, and by the outcomes
+/// of the comparisons when they share items, whose addresses then match
+/// for two ranges at once
 template< class T , class C >
 T * mergeFew( const T ** a , const T ** e , std::size_t k , T * o , C less )
 {
@@ -254,26 +270,61 @@ T * mergeFew( const T ** a , const T ** e , std::size_t k , T * o , C less )
    m = std::min( m , std::size_t( e[ i ] - a[ i ] ) );
   const T *p0 = a[ 0 ] , *p1 = a[ 1 ] , *p2 = a[ 2 ] ,
 	  *p3 = k > 3 ? a[ 3 ] : nullptr;
-  if( k == 4 )
-   for( std::size_t i = 0 ; i < m ; ++i ) {
-    const T * u = pick( less( *p1 , *p0 ) , p0 , p1 );
-    const T * v = pick( less( *p3 , *p2 ) , p2 , p3 );
-    const T * w = pick( less( *v , *u ) , u , v );
-    *o++ = *w;
-    p0 += w == p0;
-    p1 += w == p1;
-    p2 += w == p2;
-    p3 += w == p3;
-    }
+  auto stretch = [ & ]( auto disjoint ) {  // on locals, kept in registers
+   const T *q0 = p0 , *q1 = p1 , *q2 = p2 , *q3 = p3;
+   T * out = o;
+   const std::size_t n = m;
+   const bool four = ( k == 4 );
+   C lt = less;
+   if( four )
+    for( std::size_t i = 0 ; i < n ; ++i ) {
+     const bool b = lt( *q1 , *q0 ) , d = lt( *q3 , *q2 );
+     const T * u = pick( b , q0 , q1 );
+     const T * v = pick( d , q2 , q3 );
+     const bool r = lt( *v , *u );
+     const T * w = pick( r , u , v );
+     *out++ = *w;
+     if constexpr( decltype( disjoint )::value ) {
+      q0 += w == q0;
+      q1 += w == q1;
+      q2 += w == q2;
+      q3 += w == q3;
+      }
+     else {
+      q0 += ! ( r || b );
+      q1 += b && ! r;
+      q2 += r && ! d;
+      q3 += r && d;
+      }
+     }
+   else
+    for( std::size_t i = 0 ; i < n ; ++i ) {
+     const bool b = lt( *q1 , *q0 );
+     const T * u = pick( b , q0 , q1 );
+     const bool r = lt( *q2 , *u );
+     const T * w = pick( r , u , q2 );
+     *out++ = *w;
+     if constexpr( decltype( disjoint )::value ) {
+      q0 += w == q0;
+      q1 += w == q1;
+      q2 += w == q2;
+      }
+     else {
+      q0 += ! ( r || b );
+      q1 += b && ! r;
+      q2 += r;
+      }
+     }
+   p0 = q0;
+   p1 = q1;
+   p2 = q2;
+   p3 = q3;
+   o = out;
+   };
+  if( apart( a , e , k ) ) [[likely]]
+   stretch( std::true_type() );
   else
-   for( std::size_t i = 0 ; i < m ; ++i ) {
-    const T * u = pick( less( *p1 , *p0 ) , p0 , p1 );
-    const T * w = pick( less( *p2 , *u ) , u , p2 );
-    *o++ = *w;
-    p0 += w == p0;
-    p1 += w == p1;
-    p2 += w == p2;
-    }
+   stretch( std::false_type() );
   a[ 0 ] = p0;
   a[ 1 ] = p1;
   a[ 2 ] = p2;

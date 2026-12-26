@@ -15,7 +15,9 @@
  * filled by increasing length \f$ h = j - i + 1 \f$ in \f$ O( n^3 ) \f$ time,
  * with \f$ S[ i ][ j ] \f$ the best \f$ k \f$, from which `parenthesization()`
  * (the stampaPar() of the book) writes the parenthesization in
- * \f$ O( n ) \f$.
+ * \f$ O( n ) \f$ appends to one string, \f$ O( n \log n ) \f$ characters
+ * with the digits of the indices (each part appended in place, not copied
+ * up the tree of the splits, since 0.2.0).
  *
  * The contracts [see `Contract.h`]: the vector of the sizes
  * \f$ c_0 , \ldots , c_n \f$ has \f$ n + 1 \ge 1 \f$ positive items, and the

@@ -535,13 +535,19 @@ pair that passes the test of line 6 of
 [Algorithm 16.5](16-geometry.md#alg-16-5), counted at line 9. If it runs
 out, the sweep starts again along $y$ (with the roles of the coordinates
 exchanged); if that runs out too, the problem goes to the randomized grid
-of [Golin et al. 1995](Z-bibliography.md#ref-golin1995), whose bound holds
-on any input.
+of [Golin et al. 1995](Z-bibliography.md#ref-golin1995), whose expected bound
+holds on any input (here, under the assumptions of [Lemma
+16.8](16-geometry.md#lem-16-8) on the order and on the hashing).
 
 The grid takes the points in a random order, a shuffle by `shuffleFast()`
 with the generator `Xoshiro256` of [§17.9](17-numeric.md#sec-17-9) seeded
-with $n$; the order is thus the same for all the inputs of $n$ points, and
-it is random only as far as the generator is. Then the grid keeps the points
+by the last argument `seed` of `closestPairSweep()` (since 0.2.0), by
+default one of its own for each call drawn by `instanceSeed()` from the
+seed of the process ([§1.5.4](01-introduction.md#sec-1-5-4)). An input built
+against the order would need that seed, which is random unless the user
+fixes it (by `ADS_SEED` or `setProcessSeed()`, so that a run is
+reproduced); the order is random only as far as the generator is. Then the
+grid keeps the points
 seen so far, $P[ 1 .. i - 1 ]$, in the cells of side
 $s = \lfloor \sqrt{ \delta^2 } \rfloor + 1$, where $\delta$ is their
 least distance and the root is taken in `double`. A cell is the pair of
@@ -570,9 +576,9 @@ randomized grid of [Golin et al. 1995](Z-bibliography.md#ref-golin1995).
 <span id="lem-16-8"></span>**Lemma 16.8.** *`closestGrid()` returns a
 closest pair of $P$, a cell of the grid holds at most 9 of the points of
 the grid, and `closestGrid()` takes $O( n )$
-expected time on any input, the expectation being over the random order
-(which we assume to be uniform) and over the hashing of the cells (which we
-assume to behave as a random function).*
+expected time on any input chosen without knowing the seed, the expectation
+being over the random order (which we assume to be uniform) and over the
+hashing of the cells (which we assume to behave as a random function).*
 
 *Proof.* Let $\delta \ge 1$ be the least distance of the points of the
 grid (the loop stops at $\delta = 0$, and integer points at a positive
@@ -607,13 +613,16 @@ $$
 $\square$
 
 Hence `closestPairSweep()` takes the time of its sorts plus $O( n )$ when
-one of the two sweeps succeeds, and plus $O( n )$ expected time always (at
-most $32 n$ comparisons being lost on the failed sweeps); with the radix
+one of the two sweeps succeeds, and plus $O( n )$ expected time always under
+the assumptions of [Lemma 16.8](16-geometry.md#lem-16-8) (at most $32 n$
+comparisons being lost on the failed sweeps); with the radix
 sort, this is $O( n )$ and $O( n )$ expected, respectively; [Table
 16.2](16-geometry.md#tab-16-2) compares it with the other two algorithms. We
 remark that the sweep is deterministic and reads the points in the order of the
 sort, whereas the grid probes a hash table in a random order (typically, one
-cache miss per point); only the grid, however, has a bound on all the inputs.
+cache miss per point); only the grid, however, has a bound on all the inputs
+(an expected one, as far as its fixed order of each $n$ behaves as a random
+one).
 The budget of $16 n$ is a choice of the implementation, meant to be large
 enough that the sweeps rarely (if ever) give up on points spread in the plane,
 and a somewhat smaller one might do as well.
@@ -625,7 +634,7 @@ pair in `ClosestPair.h`.
 |---|---|---|
 | `closestPairBrute()` | all the pairs | $\Theta( n^2 )$ |
 | `closestPair()` | divide and conquer | $O( n \log n )$ |
-| `closestPairSweep()` | sweep on the sort of the keys, then the randomized grid | the sort ($O( n )$ by radix, $O( n \log n )$ otherwise), plus $O( n )$ when a sweep succeeds and $O( n )$ expected always |
+| `closestPairSweep()` | sweep on the sort of the keys, then the randomized grid | the sort ($O( n )$ by radix, $O( n \log n )$ otherwise), plus $O( n )$ when a sweep succeeds and $O( n )$ expected always (with the order and the hashing of [Lemma 16.8](16-geometry.md#lem-16-8)) |
 
 All three return the two places $i < j$ of the pair and its squared
 distance, and require $n \ge 2$ and the bounds of
@@ -873,11 +882,13 @@ which the maps of ADS, being destructive, do not.
 [Table 16.3](16-geometry.md#tab-16-3) summarizes the two structures.
 
 <span id="tab-16-3"></span>**Table 16.3.** Augmented maps of
-`ADS/geometry`; $k$ is the number of distinct intervals reported.
+`ADS/geometry`; $n$ is the number of distinct intervals or points held
+(the copies of one share its node, while `size()` counts them), and $k$ the
+number of distinct intervals reported.
 
 | Structure | Augmentation | Query | Update | Space |
 |---|---|---|---|---|
-| `IntervalTree` | the largest right end | `stabbed()` $O( \log n )$, `stab()` $O( \min( n , ( k + 1 ) \log n ) )$ | $O( \log n )$ | $\Theta( n )$ |
+| `IntervalTree` | the largest right end | `stabbed()` $O( \log n )$, `stab()` $O( \min( n , ( k + 1 ) \log n ) )$ plus the calls of $f$ | $O( \log n )$ | $\Theta( n )$ |
 | `RangeTree` | the sorted ordinates | `count()` $O( \log^2 n )$ | $O( n )$; $O( n \log n )$ to build | $\Theta( n \log n )$ |
 
 ## 16.5 Discussion and references {#sec-16-5}

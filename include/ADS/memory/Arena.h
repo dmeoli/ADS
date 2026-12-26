@@ -15,7 +15,8 @@
  * `clear()` destroys all the objects at once and keeps the blocks, which
  * the next objects take again in their order, so that a search restarted
  * many times (an incremental search that gives up its repair) drops its
- * nodes in \f$ O( 1 ) \f$ time when they are trivially destructible,
+ * nodes in \f$ O( 1 ) \f$ time when they are trivially destructible
+ * (besides one call per block under the sanitizer of addresses),
  * instead of freeing them one by one or giving the blocks back to `A`. We
  * call an epoch the time from one `clear()` (or from the construction) to
  * the next one: no object survives a new epoch, and a pointer made in an

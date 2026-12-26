@@ -279,6 +279,7 @@ class Limbs
   }
  /// \f$ n \f$ digits \f$ v \f$
  void assign( std::size_t n , T v ) {
+  reserve( n );  // first, so that a throw leaves the digits as they were
   f_n = 0;
   resize( n , v );
   }

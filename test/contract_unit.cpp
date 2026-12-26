@@ -2,12 +2,13 @@
 /*------------------------- File contract_unit.cpp -------------------------*/
 /*--------------------------------------------------------------------------*/
 /** @file
- * A translation unit of the test of the levels of the contracts [see
- * contract_units.cpp], compiled twice into the same program, once at the
- * level 0 and once at the level 3 of `ADS_CONTRACTS`: `ADS_CONTRACT_UNIT`
- * is the name of the unit (`Off` or `On`), which ends the names of its
- * functions. They run a `parallelFor()` on a `ThreadPool` of the other unit
- * and fill or check a `FlatHashTable< int , int >` of the other unit.
+ * A translation unit of the test of the levels of the contracts mixed in a
+ * program [see contract_units.cpp], compiled twice into the same program:
+ * `ADS_CONTRACT_UNIT` is the letter of the unit (`A` at the level 3, `B`
+ * at the level 0), which names its functions. Both make a `run()` of 2
+ * calls on a pool with the same type of function, so that the code that
+ * the two units share (the call of a worker) may come from either, and
+ * each arrives at a witness of a run, and checks it, at its own level.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -19,12 +20,11 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-#include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/parallel/ThreadPool.h"
 
 #include <atomic>
 #include <cstddef>
-#include <cstdint>
+#include <functional>
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ FUNCTIONS ---------------------------------*/
@@ -34,41 +34,50 @@
 #define ADS_CONTRACT_CAT( a, b ) ADS_CONTRACT_CAT2( a, b )
 #define ADS_CONTRACT_FN( f ) ADS_CONTRACT_CAT( f, ADS_CONTRACT_UNIT )
 
-using Table = ADS::FlatHashTable< int , int >;
-
-/// the sum of \f$ 0 , \ldots , n - 1 \f$ by a parallelFor() on `pool`
-std::uint64_t ADS_CONTRACT_FN( contractPool )( ADS::ThreadPool & pool ,
-					       std::size_t n )
+/// the calls of a run of 2 on `pool` made by the unit, counted in `calls`;
+/// false if the run threw `contract_violation`; inlined whole where the
+/// compiler can, so that the run of the unit is its own code while the
+/// call of a worker, whose address the run takes, may be that of the other
+/// unit
+[[gnu::flatten]] bool
+ADS_CONTRACT_FN( contractRun )( ADS::ThreadPool & pool ,
+				std::atomic< int > & calls )
 {
- std::atomic< std::uint64_t > s = 0;
- ADS::parallelFor( pool , 0 , n , [ & ]( std::size_t i ) { s += i; } , 16 );
- return( s );
- }
-
-/// inserts in \f$ T \f$ the keys \f$ k \cdot 7919 \f$ with the values
-/// \f$ k \f$, for \f$ k \f$ from `lo` to `hi` - 1, and removes those of the
-/// odd \f$ k \f$
-void ADS_CONTRACT_FN( contractFill )( Table & T , int lo , int hi )
-{
- for( int k = lo ; k < hi ; ++k )
-  T.insert( k * 7919 , k );
- for( int k = lo ; k < hi ; ++k )
-  if( k % 2 )
-   T.remove( k * 7919 );
- }
-
-/// whether \f$ T \f$ holds the even \f$ k \f$ below `hi` that
-/// contractFill() put in it, and no other key
-bool ADS_CONTRACT_FN( contractCheck )( const Table & T , int hi )
-{
- bool ok = T.size() == std::size_t( ( hi + 1 ) / 2 );
- for( int k = 0 ; ok && ( k < hi ) ; ++k ) {
-  const int * v = T.find( k * 7919 );
-  ok = ( k % 2 ) ? ! v : ( v && ( *v == k ) );
+ std::function< void( std::size_t ) > f = [ & ]( std::size_t ) {
+  calls.fetch_add( 1 );
+  };
+ try {
+  pool.run( 2 , f );
   }
- return( ok );
+ catch( const ADS::contract_violation & ) {
+  return( false );
+  }
+ return( true );
+ }
+
+/// the arrival of a call at the witness `w` of a run, at the level of the
+/// unit: whether its body may run
+[[gnu::flatten]] bool
+ADS_CONTRACT_FN( contractArrive )( ADS::detail::RunWitness & w )
+{
+ return( w.arrive() );
+ }
+
+/// the check of the witness `w` that the caller of a run makes once all
+/// its calls have returned, at the level of the unit: false if it threw
+/// `contract_violation`
+[[gnu::flatten]] bool
+ADS_CONTRACT_FN( contractCheck )( const ADS::detail::RunWitness & w )
+{
+ try {
+  w.check();
+  }
+ catch( const ADS::contract_violation & ) {
+  return( false );
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/
-/*---------------------- End File contract_unit.cpp ------------------------*/
+/*------------------------- End File contract_unit.cpp ---------------------*/
 /*--------------------------------------------------------------------------*/

@@ -1,15 +1,19 @@
 /*--------------------------------------------------------------------------*/
-/*------------------------ File contract_units.cpp -------------------------*/
+/*------------------------- File contract_units.cpp ------------------------*/
 /*--------------------------------------------------------------------------*/
 /** @file
- * The test of the levels of the contracts [see `Abi.h`], beyond the book:
- * one program linked from this file and from two units of
- * `contract_unit.cpp`, one at the level 0 of `ADS_CONTRACTS` and one at the
- * level 3, built under the sanitizers of the addresses and of the
- * undefined behavior where the compiler has them. The level changes no
- * layout, so that a `ThreadPool` made here must run the loops of both
- * units, and a `FlatHashTable< int , int >` filled in turn by the two must
- * hold what both put in it, whichever unit checks it.
+ * The test of the levels of the contracts mixed in a program, beyond the
+ * book: one program linked from this file and from two units of
+ * `contract_unit.cpp`, the unit B at the level 0 linked before the unit A
+ * at the level 3, so that the linker may take from B the code that the two
+ * share. The arrival of the calls of a run at its witness is made at every
+ * level, so that a run of A whose workers come from B still sees them
+ * arrive: 100 runs of each unit on a pool of 2 threads must make their 2
+ * calls and throw nothing, instead of failing the witness after
+ * `ADS_RUN_WITNESS_MS` while the calls of the workers have run. On a
+ * witness alone, a call of each unit both make their body; a call of A
+ * alone fails it, a call of B that arrives later makes no body, and the
+ * check of the caller throws at both levels.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -21,25 +25,22 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-#include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/parallel/ThreadPool.h"
 
-#include <cstddef>
-#include <cstdint>
+#include <atomic>
 #include <iostream>
+#include <thread>
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ FUNCTIONS ---------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-using Table = ADS::FlatHashTable< int , int >;
-
-std::uint64_t contractPoolOff( ADS::ThreadPool & pool , std::size_t n );
-std::uint64_t contractPoolOn( ADS::ThreadPool & pool , std::size_t n );
-void contractFillOff( Table & T , int lo , int hi );
-void contractFillOn( Table & T , int lo , int hi );
-bool contractCheckOff( const Table & T , int hi );
-bool contractCheckOn( const Table & T , int hi );
+bool contractRunA( ADS::ThreadPool & pool , std::atomic< int > & calls );
+bool contractRunB( ADS::ThreadPool & pool , std::atomic< int > & calls );
+bool contractArriveA( ADS::detail::RunWitness & w );
+bool contractArriveB( ADS::detail::RunWitness & w );
+bool contractCheckA( const ADS::detail::RunWitness & w );
+bool contractCheckB( const ADS::detail::RunWitness & w );
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- MAIN ------------------------------------*/
@@ -47,29 +48,55 @@ bool contractCheckOn( const Table & T , int hi );
 
 int main( void )
 {
- // the pool of this unit, running the loops of the two in turn
- const std::size_t n = 10000;
- const std::uint64_t sum = std::uint64_t( n ) * ( n - 1 ) / 2;
- ADS::ThreadPool pool( 4 );
- bool shared = true;
- for( int r = 0 ; r < 8 ; ++r )
-  shared = shared && ( contractPoolOff( pool , n ) == sum ) &&
-	   ( contractPoolOn( pool , n ) == sum );
-
- // one table, filled by both units through its growth, checked by both
- Table T;
- contractFillOff( T , 0 , 5000 );
- contractFillOn( T , 5000 , 10000 );
- contractFillOff( T , 10000 , 20000 );
- const bool table =
-   contractCheckOn( T , 20000 ) && contractCheckOff( T , 20000 );
-
- const bool ok = shared && table;
- std::cout << ( ok ? "PASSED" : "FAILED" ) << " contract-units (pool "
-	   << shared << ", table " << table << ")" << std::endl;
+ ADS::ThreadPool pool( 2 );
+ std::atomic< int > a{ 0 } , b{ 0 };
+ int refused = 0;
+ for( int r = 0 ; r < 100 ; ++r ) {
+  refused += contractRunA( pool , a ) ? 0 : 1;
+  refused += contractRunB( pool , b ) ? 0 : 1;
+  }
+ // a witness of 2 calls, one of each unit: both arrive, both bodies run,
+ // and the checks of both levels pass
+ ADS::detail::RunWitness go( 2 );
+ bool goA = false;
+ std::thread t( [ & ] { goA = contractArriveA( go ); } );
+ const bool goB = contractArriveB( go );
+ t.join();
+ const bool together =
+   goA && goB && contractCheckA( go ) && contractCheckB( go );
+ // a call of A alone fails the witness after its wait, and the call of B
+ // that arrives later makes no body; then the caller throws at either
+ // level, so that no run returns with a body skipped. Where the compiler
+ // does not inline the arrival into the function of A (it does not know
+ // gnu::flatten), the linker may keep for both units the arrival of B,
+ // which never waits nor fails: a call of A alone that makes its body has
+ // then run the code of the level 0, and the failure cannot be made
+ // (the feature test of contract_flatten.cpp)
+#if __has_cpp_attribute( gnu::flatten )
+ constexpr bool flattened = true;
+#else
+ constexpr bool flattened = false;
+#endif
+ ADS::detail::RunWitness fail( 2 );
+ const bool skipA = ! contractArriveA( fail );
+ const bool skipB = ! contractArriveB( fail );
+ const bool thrown =
+   ( ! contractCheckA( fail ) ) && ( ! contractCheckB( fail ) );
+ const bool failure = skipA ? skipB && thrown : ! flattened;
+ const bool ok = ( refused == 0 ) && ( a.load() == 200 ) &&
+		 ( b.load() == 200 ) && together && failure;
+ std::cout << "unit A " << a.load() << " calls, unit B " << b.load()
+	   << " calls, " << refused << " runs refused; witness of A and B "
+	   << ( together ? "passed" : "failed" ) << ", failed by A: ";
+ if( skipA )
+  std::cout << ( skipB ? "no body" : "a body run" ) << ", "
+	    << ( thrown ? "thrown" : "not thrown" ) << " at both levels\n";
+ else
+  std::cout << "not made, the arrival of A at the level 0 of B\n";
+ std::cout << ( ok ? "PASSED" : "FAILED" ) << " contract-units" << std::endl;
  return( ok ? 0 : 1 );
  }
 
 /*--------------------------------------------------------------------------*/
-/*---------------------- End File contract_units.cpp -----------------------*/
+/*------------------------ End File contract_units.cpp ---------------------*/
 /*--------------------------------------------------------------------------*/

@@ -187,9 +187,9 @@ inline void CountMinSketch< T , C , H >::persist( A & a )
  a( f_C , f_w , f_d , f_N , f_u );
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
- a.require( f_w >= 1 && f_d >= 1 && f_C.size() / f_d == f_w &&
-	      f_C.size() % f_d == 0 ,
-	    "the shape of a CountMinSketch" );
+ a.require( f_w >= 1 && f_d >= 1 , "the shape of a CountMinSketch" );
+ a.requireSize( f_C.size() , persistCount( f_w , f_d ) ,
+		"the counters of a CountMinSketch" );
  a.require( f_u == CountMinUpdate::plain ||
 	      f_u == CountMinUpdate::conservative ,
 	    "the update of a CountMinSketch" );
@@ -308,9 +308,9 @@ inline void CountSketch< T , C , H >::persist( A & a )
  a( f_C , f_w , f_d );
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
- a.require( f_w >= 1 && f_d >= 1 && f_C.size() / f_d == f_w &&
-	      f_C.size() % f_d == 0 ,
-	    "the shape of a CountSketch" );
+ a.require( f_w >= 1 && f_d >= 1 , "the shape of a CountSketch" );
+ a.requireSize( f_C.size() , persistCount( f_w , f_d ) ,
+		"the counters of a CountSketch" );
  }
 
 /*--------------------------------------------------------------------------*/

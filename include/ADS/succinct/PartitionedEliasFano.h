@@ -88,6 +88,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <algorithm>
@@ -121,7 +122,8 @@ class PartitionedEliasFano
  /// the empty sequence
  PartitionedEliasFano( void ) = default;
 
- /// the sequence \f$ x \f$, with the universe \f$ x_{n-1} + 1 \f$
+ /// the sequence \f$ x \f$, with the universe \f$ x_{n-1} + 1 \f$ (0,
+ /// which stands for \f$ 2^{64} \f$, if \f$ x_{n-1} = 2^{64} - 1 \f$)
  /// \pre \f$ x \f$ is strictly increasing (an audit)
  explicit PartitionedEliasFano( std::span< const std::uint64_t > x );
 
@@ -137,7 +139,8 @@ class PartitionedEliasFano
  ///     \text{ items}\ \textbf{do} \cr
  /// 3 & \qquad b_j \gets x_{128 j - 1} + 1\ \text{(0 for } j = 0
  ///     \text{)};\ u_j \gets x_{\mathrm{last}} - b_j + 1 \cr
- /// 4 & \qquad \ell \gets \lfloor \log_2( u_j / m ) \rfloor;\ e \gets m \ell
+ /// 4 & \qquad \ell \gets \min( \lfloor \log_2( u_j / m ) \rfloor , 63 );
+ ///     \ e \gets m \ell
  ///     + m + \lfloor ( u_j - 1 ) / 2^\ell \rfloor + 1 \cr
  /// 5 & \qquad \textbf{if}\ u_j = m\ \textbf{then}\ \text{no code (full)} \cr
  /// 6 & \qquad \textbf{else if}\ u_j \le e\ \textbf{then}\ \text{the }
@@ -152,9 +155,13 @@ class PartitionedEliasFano
  ///     \text{ is below } t 2^s
  /// \end{array}}
  /// \f]
+ ///
+ /// The range \f$ u_j \f$ of a block is computed as \f$ u_j - 1 \f$, so
+ /// that it may be \f$ 2^{64} \f$ (since 0.2.0).
  /// \pre \f$ x \f$ is strictly increasing (an audit),
- ///      \f$ x_{n-1} < u \f$, \f$ n < 2^{43} \f$ (fewer than \f$ 2^{32} \f$
- ///      superblocks)
+ ///      \f$ x_{n-1} < u \f$ (\f$ u = 0 \f$ stands for \f$ 2^{64} \f$)
+ /// \throw std::length_error if \f$ n \ge 2^{43} \f$ (\f$ 2^{32} \f$
+ ///        superblocks or more)
  PartitionedEliasFano( std::span< const std::uint64_t > x , std::uint64_t u );
 
  /// the number of items, \f$ n \f$
@@ -163,7 +170,7 @@ class PartitionedEliasFano
  /// whether there is no item
  [[nodiscard]] bool empty( void ) const { return( f_n == 0 ); }
 
- /// the bound \f$ u \f$ of the items
+ /// the bound \f$ u \f$ of the items (0 for \f$ 2^{64} \f$)
  [[nodiscard]] std::uint64_t universe( void ) const { return( f_u ); }
 
  /// the item \f$ i \f$
@@ -259,6 +266,14 @@ class PartitionedEliasFano
  template< class A >
  void persist( A & a );
 
+ /// whether the items meet the invariants that the queries need, each
+ /// record naming the code that the constructor chooses for its block, in
+ /// its place, with its \f$ m \f$ 1s and its sample, the items strictly
+ /// increasing to the last one and the buckets those of the superblocks,
+ /// in \f$ O( n + \mathrm{bits} ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
  /// the type of an item
@@ -303,15 +318,15 @@ class PartitionedEliasFano
   ELIAS = 2    ///< the code of Elias and Fano
   };
 
- /// the code of a block of m values in [ 0 , u ): its kind, its bits and
- /// the low bits of Elias-Fano
+ /// the code of a block of m values in [ 0 , top ], top + 1 up to 2^64:
+ /// its kind, its bits and the low bits of Elias-Fano
  struct Code
  {
   Kind kind;           ///< the encoding chosen
   std::uint64_t bits;  ///< the bits of the code
   int ell;             ///< \f$ \ell \f$, the low bits of Elias-Fano
   };
- [[nodiscard]] static Code code( std::uint64_t m , std::uint64_t u );
+ [[nodiscard]] static Code code( std::uint64_t m , std::uint64_t top );
 
  /// the fields of the record of a block, read by one load (two adjacent
  /// ones if the record takes two words)

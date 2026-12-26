@@ -18,10 +18,10 @@
  * the loads of the processors, \f$ O( n ( d + 1 )^m ) \f$; if a program may
  * be split in intervals, the rule of McNaughton fills the processors one
  * after the other up to
- * \f$ d = \max\{ \max_i t_i , \sum_i t_i / m \} \f$ in \f$ O( n ) \f$ time,
- * and the periodic tasks of REAL-TIME SCHEDULING, with
- * \f$ t_i = C_i / T_i \f$ and \f$ d = 1 \f$, are scheduled the same way when
- * no priority rule is required.
+ * \f$ d = \max\{ \max_i t_i , \sum_i t_i / m \} \f$ in
+ * \f$ O( n + m ) \f$ time, and the periodic tasks of REAL-TIME
+ * SCHEDULING, with \f$ t_i = C_i / T_i \f$ and \f$ d = 1 \f$, are
+ * scheduled the same way when no priority rule is required.
  *
  * The contracts [see `Contract.h`]: the numbers are not negative and the
  * processors at least one; each solution returned is checked as a

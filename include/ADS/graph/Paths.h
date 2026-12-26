@@ -45,8 +45,10 @@
  *   of Johnson: a visit in depth that blocks the nodes on its stack and keeps
  *   them blocked, with the lists B of the nodes waiting on them, while no path
  *   from them to s avoids the stack, so that no branch is explored without a
- *   cycle at its end. It takes \f$ O( ( n + m ) ( c + 1 ) ) \f$ time for c
- *   cycles, against the backtracking of section 16, which tries every simple
+ *   cycle at its end. It takes \f$ O( ( n + m ) ( c + 1 ) \log n ) \f$
+ *   time for c cycles, the \f$ \log n \f$ of the lists B kept as ordered
+ *   sets (\f$ O( ( n + m ) ( c + 1 ) ) \f$ in Johnson's analysis, on
+ *   lists), against the backtracking of section 16, which tries every simple
  *   path from s and may take exponential time between two cycles; the bound of
  *   Tarjan's algorithm of 1973 is \f$ O( n m ( c + 1 ) ) \f$. The complete
  *   digraph of n nodes has \f$ \lfloor e ( n - 1 )! \rfloor - 1 \f$ cycles

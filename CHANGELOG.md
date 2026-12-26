@@ -22,6 +22,220 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unchanged. Section 1.10.3 of the manual describes it, the tests
   `core-target`, `core-target.libraries` and `core-boost`, and `use-core`
   of `packaging/test`, check it; the modules stay on `ADS::ADS` only
+- the label `complexity` of `ctest`: the program `complexity`, one test
+  per chapter of the manual, checks by counts the bounds that a count can
+  show (the comparisons of the search trees, the skip list, the heaps, the
+  sorts, the joins and the loser tree, the probes of the hash tables and of
+  Brent's method, the steps of the union-find, the relabelings of the
+  order-maintenance list, the blocks of `RootishArrayStack` and
+  `BlockBTree`, the bits of the perfect hashes and of the succinct
+  structures, the bytes of the bicriteria parse) at two or three sizes,
+  against the bound and a stated tolerance; section 1.10.2 of the manual
+  describes it
+- the label `exhaustive` of `ctest`, with the CMake option
+  `ADS_TEST_EXHAUSTIVE` and `make test-exhaustive`: `isPrime()` on every odd
+  number below 2^32 against a sieve, which checks its table of 1024 hashed
+  bases, and on windows of 2^22 odd numbers around the bounds of its sets of
+  64 bits, run by the weekly workflow `exhaustive.yml`; sections 1.10.2 and
+  17.8 of the manual describe it
+- the limits of the widths, checked at every level of the contracts and not
+  only below `NDEBUG`: `ADS_REQUIRE_LIMIT( c , what )`,
+  `checkLimit( n , m , what )` and `narrow< U >( n , what )` of `Contract.h`
+  throw `std::length_error` when a size exceeds the bits in which a structure
+  stores it, and `detail::limitCap` lowers every such limit for the tests;
+  `orderedBits( x )` of `RadixSort.h`, a key whose order is that of `<`
+  (the key of `radixKey()`, one more for a negative number, so that -0 has
+  the key of +0), made on the bits, so that `-ffast-math` keeps it. Section
+  1.7.1 of the manual describes them, the programs `widths` and `fastmath`
+  of the tests check them
+- `Probing::prepare( m )`, which draws the permutation of the pseudo-random
+  inspection for the size $m$ ahead of the searches, called by
+  `OpenHashTable` when it takes a size; the rule of ADS for the arguments
+  that alias the structure (a mutator reads an argument only before the
+  first step that can move or free an item, or reads a copy), with the
+  helper `detail::Kept` of `Contract.h` for the postconditions that read the
+  argument after the change, and the program `aliasing`, which calls the
+  mutators of the dictionaries, the sets, the containers with iterators and
+  the heaps with an item of the structure under the sanitizer of addresses.
+  Sections 1.7.1 and 7.5 of the manual describe them
+- `SharedWorkPool` owning its queue: the constructor `SharedWorkPool(
+  std::in_place , p , o , args... )` builds the queue from `args` and
+  destroys it with the pool, `owns()` tells which form a pool is, and
+  `HandleOrder` (`WORKERS_FIRST`, the order of the constructor on a queue,
+  or `SEED_FIRST`) is the order in which the pool takes the handles, which
+  fixes the random draws of each handle of a `MultiQueue`, so that a run
+  with one worker repeats the one of a program that took the first handle
+  for itself. Section 24.16 of the manual says so, the test
+  `engineered_runtime.work-pool-owning` checks it
+- `atomicMin()` and `atomicMax()` of `concurrent/AtomicMinMax.h`, the store
+  of a value into a `std::atomic` or a `std::atomic_ref` if it is below
+  (above) its value, under `std::less<>` or an order given, which returns
+  whether it stored, with no write when the value does not improve;
+  `Incumbent` of kind `atomic` with no payload and the shortest paths by
+  steps use them. `SpinBarrier` of `concurrent/SpinBarrier.h`, the barrier
+  of n threads by the sense reversal, whose waiters back off by `Backoff`,
+  with a completion run once per phase by the last arrival. `Stopwatch` of
+  `Stopwatch.h`, the time since a start on the steady clock. `kCacheLine`
+  of `memory/Prefetch.h`, the 64 bytes of a line of the cache, the one
+  constant by which `MinBoard`, `Incumbent`, `StealablePriorityQueue`,
+  `StealingFrontier`, `SharedWorkPool` and `WorkStealingDeque` keep the
+  data of different threads apart. Sections 5.9, 24.10 and 24.16 of the
+  manual say so, the tests `engineered_runtime.atomic-min-max`,
+  `spin-barrier` and `stopwatch` check them
+- `BoolSet::intersects()` and `BoolSet::intersectionSize()`, whether two
+  sets meet and how many items they share, with no set made, and
+  `FixedBoolSet< W >`, the boolean vector of W words held in the object, a
+  trivially copyable value with no size kept, combined in place by `&=`,
+  `|=`, `-=` and `^=`. Section 10.2 of the manual says so, the tests
+  `ordered.bool-set-words` and `bool-set-fixed` check them
+- the witness of the calls of `run()` on every executor, at the level 3 of
+  the contracts: each call waits before its body until all have begun, and
+  after `ADS_RUN_WITNESS_MS` milliseconds (10000 by default) the run makes
+  no more bodies and throws `contract_violation` instead of waiting forever
+  for calls that cannot begin (e.g., on a pool whose workers are not idle);
+  below the level 3 it costs nothing. Section 25.5 of the manual says so,
+  the test `engineered_runtime.run-witness` checks it
+- `FlatHashTable::max_size()`, the most pairs of a table, past which
+  `reserve()`, the constructor and an insertion throw `std::length_error`;
+  the guarantees under exceptions of the hash tables and of the trees,
+  stated in their headers and in Tables 7.3 and 8.12 of the manual; and the
+  harness of the faults of the tests, `test/Faults.h` (items whose copies or
+  moves throw at the k-th call, a hash, an equality and an order that do,
+  an item with no default constructor, an allocator that fails at the k-th
+  allocation and counts them, and `sweep()`, which runs an operation for
+  every k), with the program `engineered_exceptions` that runs it on the
+  containers below
+
+- the seeds of the randomized structures, in `RandomHashing.h`:
+  `processSeed()`, the seed of the process, read from the variable `ADS_SEED`
+  of the environment or drawn at random at its first use,
+  `setProcessSeed( s )`, which fixes it, `instanceSeed()`, a distinct seed
+  for each call drawn from it, which is the default seed of the treaps and
+  the skip lists, and `processHashSeed()`, the default seed of `FastHash`
+  (see Changed); the benchmarks set the
+  seed of the process to their option `-s` and write it to the standard
+  error. Section 1.5.4 of the manual describes them, the test
+  `hashing.fast-hash-keyed` checks them
+- `HashKey`, the 39 words of the products of `hashBytes()`, drawn from a seed
+  by SplitMix64 or `HashKey::published()`, the constants of before; the
+  overload `hashBytes( p , n , seed , key )`; `FastHash( s )`,
+  `FastHash::published( s )`, `FastHash::fixed()`, `seed()`, `isPublished()`
+  and `operator==`; `PersistReader::format()`, the version of the format of
+  the file that is read. Sections 7.3.6 and 23.7 of the manual describe them
+- one exception contract for the concurrent structures, the channels, the
+  mailbox and the pool: when a function of the user, a constructor, a copy, a
+  move or an allocation throws, no thread waits for ever, no object is
+  destroyed twice or used after its destruction, and an item handed to a
+  function that throws counts as handed, as those before it, while the others
+  stay in their order; a batch is pushed whole or not at all. Section 24.2 of
+  the manual states it with the table of what each structure does, each
+  header and the section `theory_concurrent_exceptions` of the theory too;
+  the tests `exceptions-*` (the label `exceptions` of ctest) make each case
+  throw on an item that aborts at a second destructor. With it come
+  `MPSCQueue::consume( f , n )` and `MPSCInbox::consume( f )`, which call f
+  on the items in place, `MPSCQueue::Producer::pushMany( first , n )`, all
+  the items or none by one store, `WorkStealingDeque::reserve( m )`, the room
+  of m pushes at once, and `MultiQueue::Handle::pushAll( first , last ,
+  placed )`, which tells how many pairs it put also when a copy throws
+  (sections 24.3, 24.4, 24.5 and 24.9)
+- `ADS::malformed_input` and `ADS_REQUIRE_INPUT( c , what )` in
+  `Contract.h`: a third class of checks, on the bytes or the text that a
+  decoder or a reader takes from outside the program, evaluated at every
+  level of the contracts, `NDEBUG` included; `malformed_input` derives from
+  `contract_violation`, so that the code that caught the preconditions these
+  checks were still catches them. Section 1.7.1 of the manual (Table 1.2)
+  gives the rule that sorts a check into a class and its cost, Table 21.9
+  lists the checks of each decoder; the program `engineered_hostile`, at the
+  level 0 of the contracts, gives every decoder its codes cut at every
+  length, with bits flipped and replaced by random bytes, which must decode
+  or throw `malformed_input` (run under the sanitizers of addresses and of
+  undefined behaviour)
+- the test `engineered_lemon.lemon-warm-differential`, which checks every
+  warm path of the shim of abLEMON against a run from scratch on random
+  streams of changes, after each change the problem type, the total cost
+  and the certificate of the warm run (a feasible flow and optimal
+  potentials, a cut that proves infeasibility, a cycle of negative cost on
+  arcs of infinite bound): the four minimum cost flows on integers and on
+  doubles, with parallel arcs, arcs of infinite upper bound, bounds set to
+  and from infinity, supplies whose sum is not zero, runs that fail in
+  `init()` and `runWarm()` repeated with no change, `Preflow` on changes of
+  the capacities, and `MinCostFlowObserver` on `CostScaling` and on
+  `NetworkSimplex`; the tests of `engineered_lemon` have the ctest label
+  `lemon`, that one also `differential`, and the job `interop` of the CI
+  runs `ctest -L lemon` on abLEMON with its warm starts
+- `FlowNetwork::rebalanceVisits()`, the visits in breadth made by the
+  routings of what `setCapacity()` leaves; `DisjointSets::add()` and
+  `grow( k )`, which append singletons to the union-find (an online Kruskal
+  over a growing graph, the closed set of a search), and `Union::REM`, the
+  splicing of Rem as a policy of `DisjointSets` on its `int` elements, with
+  `add()` and `grow()`; the hashed `UniqueQueue< T , D , Hash >`, which
+  keeps the position of each item in a `FlatHashTable`, so that
+  `enqueue()`, `contains()` and `dequeue()` take O(1) expected time instead
+  of a scan; the move assignment of `SkipList`. Sections 4.6, 7.9.1, 11.4
+  and 14.10.3 of the manual describe them, the tests
+  `engineered_graph.union-find-grows`, `beyond.unique-queue-hashed`,
+  `ods_trees.ods4.2.skiplist-sset` and `contract_graph.max-flow-rebalance`
+  check them
+- the correctness arguments of the second pass of the insertion of
+  `AdaptiveRadixTree` and of the window update of `multisequenceSplit()`,
+  in sections 7.10.3 and 25.7 of the manual (Lemma 25.13 (i))
+
+- the completeness and the order of the events of the event layer: (i) an
+  observer that declares `static constexpr bool view = true` (the concept
+  `mod::view`) hears each kind of event of its structure that it has no
+  `on()` for as `Rebuilt` (but the kinds of no effect and those it lists in
+  `ignores_modifications`), and one that has no `on( Rebuilt )` does not
+  compile, so that it can no longer miss a change; `FenwickObserver`,
+  `LemonMirror` and `NetworKitMirror` are views; (ii) `mod::Linearization`,
+  by which a structure (`static constexpr mod::Linearization
+  linearization`) has the net events of each of its batches sent to every
+  observer the erasures first or the insertions first, a valid history when
+  the states that it allows are closed under subsets or supersets;
+  `LinkCutTree` declares `ErasuresFirst`; (iii) `mod::Timing`, by which an
+  emitter that tells an erasure before the item leaves declares
+  `erasure_timing = mod::Timing::Before` (`LemonTap`), and an observer that
+  reads the structure at an erasure declares the time it assumes by
+  `reads_erasures`, checked when it is attached. Section 1.13 of the manual
+  describes them, with a table of what each observer of the library does on
+  each event, and the tests `engineered_modification.mod-view`,
+  `mod-erasure-timing` and `engineered_emitters_forest.emit-linkcut-order`
+  check them
+- `parallel_arcs` of `StaticGraph` and of `FromBGL` (on a multigraph of
+  Boost.Graph), by which the observers of `Reoptimization.h` know that two
+  arcs may join the same nodes. Section 14.13 of the manual says so
+- the model-based tests of the subject of the event layer,
+  `engineered_model.model-array` and `model-blocks` (label `model` of
+  ctest, run longer under the sanitizers in CI): random sequences of
+  changes, batches, mutes, attachments, `Keep::Detach`, guards of `as()`,
+  observers that throw and rollbacks of `UndoLog`, checked after each step
+  against the structure itself; `Batch::reverts()`, whether
+  `rollback()` may be called; and `mod::commute_items`, the commutation
+  of a `Pending` of events of items alone, which the runs of the batches
+  follow, so that a kind that commutes with every event of items costs no
+  test there
+- `persistCount( n , per , unit , plus )` in `Persistence.h`, the count
+  $\lceil n \cdot per / unit \rceil + plus$ in exact arithmetic, none if it
+  does not fit in 64 bits, and `requireSize( s , c , what )` on every
+  archive of `persist()` (the reader, the writer, those of cereal and that of
+  the arrays of the Python bindings), which
+  rejects a file unless the size $s$ of a member equals the count $c$; the
+  depth `Verify` of the checks of a mapped file, `restoreMapped( p , v )`
+  with `Verify::sizes`, `Verify::checksum` or `Verify::deep`, the last of
+  which also checks the items by `persistAudit( x )`, the audit of the
+  structure in $O( n )$ time; the members `persistAudit()` of `RankSelect`,
+  `CompactRankSelect`, `InterleavedRankSelect`, `TinyRankSelect`,
+  `RRRBitVector`, `EliasFano`, `PartitionedEliasFano`, `LAVector`,
+  `TritArray`, `WaveletMatrix`, `HuffmanWaveletTree`, `LoudsTree`, `BPTree`,
+  `BalancedParentheses`, `JacobsonTree`, `K2Tree`, `BVGraph`,
+  `EliasFanoGraph`, `MoveStructure`, `FMIndex`, `HuffmanFMIndex`, `RIndex`,
+  `MoveRIndex`, `PGMIndex`, `CompressedPGMIndex`, `StaticGraph`,
+  `CsrMatrix`, the quotient filters, `GrafiteFilter`, `BucketingFilter`,
+  `MementoFilter`, `MinHashSketch` and the perfect hash functions; and
+  `RankSelect::selects( b )`, whether the select of $b$ is built. Sections
+  21, 22 and 23.7 of the manual describe them, the tests
+  `engineered_hostile.hostile-files-*` check every persisted structure on
+  its files cut, with words set to the counts that wrap and with bits
+  flipped, under the sanitizers of addresses and of undefined behaviour
 - `CITATION.cff`, the metadata by which a work cites ADS (its title, its
   author, its version and its license), from which GitHub gives the entry in
   APA and BibTeX, and the section Citing of the README with the BibTeX
@@ -334,9 +548,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `mod::Derived< E , S >`, `mod::derive()` and `mod::provenance_t`, an
   event of a translator with its source; `now( e )` of `Subject`,
   `SubjectMember` and the empty subject, the immediate path of the events
-  of the progress of an algorithm, outside batches and mutes, a direct
-  call of a static monitor with no mask, whose code `bench/zerocost.py`
-  compares with that of the call by hand; the tests
+  of the progress of an algorithm, outside batches and mutes, a call of a
+  static monitor with no mask counted as a delivery, whose code
+  `bench/zerocost.py` shows next to that of the call by hand; the tests
   `engineered_blocks.mod-tree-provenance`, `mod-tree-pending`,
   `mod-tree-effects` and `mod-tree-roles`, section 1.13.4, Algorithm 1.10
   and Lemmas 1.21 and 1.22 of the manual (the later lemmas and algorithms
@@ -644,6 +858,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reoptimization stops paying next to the outcomes of its policy, and the
   pairs of `reopt` in its summary; the programs in appendix B of the
   manual, and their use in sections 1.13 and 14.13.4
+- the counts of `distance()`, `shortestPaths()` and `prim()` as a policy:
+  an overload of each takes the counts by reference, of a type with the
+  fields of `VisitCounts` or of `FrontierCounts` (the concepts
+  `VisitCounters` and `FrontierCounters`), and adds the work of the run to
+  them, kept in a local during the run; `NoCounts` of `Graph.h`, whose
+  fields are the empty `NoCount`, counts nothing at no cost, and is what
+  the three use when given no counts, so that a run without counts
+  carries none by construction; `forEachAdj()` and `forEachEdge()` of the
+  eight graphs are always inlined, so that the visitor of a visit is not
+  a call per arc. Sections 14.5.2 and 14.8.1 of the manual describe it,
+  the test `engineered_graph.counts-policy` checks it
+- `FlowNetwork::clearFlow()`, the zero flow on every edge with no vector
+  to give, and the counters of the network: the net flow into the sink
+  and the residual capacity out of the source of the last `maxFlow()`,
+  updated in O(1) by each path pushed, each change of a capacity, each
+  edge added and each run of the push-relabel, so that `maxFlow()` and the
+  check of the excesses of the push-relabel read neither the star of the
+  sink nor that of the source; the push-relabel keeps its work arrays in
+  the network from a call to the next, and its warm visit of the side of
+  the source marks the nodes by the number of the visit, so that a warm
+  call that finds the flow maximum costs that side instead of the nodes;
+  the levels and the cursors of `DINIC` are reset only on the nodes of the
+  last visit of the levels, so that a warm call costs the side of the
+  source too.
+  Section 14.10.3 of the manual describes it, the test
+  `engineered_dynamic.max-flow-counters` checks it
 - `ADS::LEMON` and `$(ADSLEMONINC)` also build against LEMON 1.3, whose
   maps call members of `std::allocator` that C++20 removed: where the
   check of the configuration does not compile, CMake, the makefile and an
@@ -847,6 +1087,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_parallel.parallel-suffix-array`, and the suffix array in
   section 25.9 of the manual (Algorithm 25.26, Lemma 25.21) and in section
   15.5.2
+- `withSuffixArray( T , f )` and `suffixArrayWideFrom` in
+  `SuffixSorting.h`, the one provider of the suffix arrays of bytes: `f`
+  receives the suffix array of `T` on entries of 32 bits below the bound
+  and of 64 bits from it, and the test
+  `engineered_strings.suffix-sorting`
+- `BasicFMIndex< Count >`, the FM-index on counts of 32 or 64 bits, with
+  the aliases `FMIndex` (32 bits, as before) and `WideFMIndex` (64 bits,
+  for texts of any length), and the test `pearls_compression.wide-fm-index`
 - `ParallelPrimitives.h`, the primitives on sequences of ParlayLib that the
   patterns of `Executor.h` and the parallel sorts did not give, each with
   the same result on every executor: `tabulate()`, the packs `pack()`,
@@ -1147,6 +1395,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   thread and an inbox that communicated, $p^2$ of them when all the
   workers send to all, in section 25.13 of the manual, in section 24.4 for
   one inbox, in the theory page and in the comment of `Channels.h`
+- `exact_associative< Op , T >` and `exact_associative_v` of `Executor.h`,
+  whether an operation is exactly associative on its values: the flag
+  `Op::exact_associative` when declared, otherwise true for the integral,
+  enumeration and pointer types; `scanOf()` declares exact the monoids whose
+  values are exact or that are selective. `MeshChannels::queues()`, the
+  queues made so far, and `kReduceFan`, the groups of the tree of the
+  reductions. Sections 25.6 and 25.13 of the manual describe them
 - the benchmark `mpsc producers` of `bench-concurrent`, with
   `ADS_BENCH_PRODUCERS=k`: k threads send into one `MPSCInbox`,
   `MPSCQueue`, `boost::lockfree::queue` and `moodycamel::ConcurrentQueue`
@@ -1161,6 +1416,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `push( x )` of an rvalue for `DaryHeap`, which moves $x$ into the heap and
   does not throw when the vector has room for it and the moves and the order
   of the items do not throw
+
+- `missed( id )` and `missedStatic( i )` of the subjects, whether an
+  observer threw while the others were told and was not told `Rebuilt`
+  since (the structure has no `Rebuilt`, or the observer does not hear it),
+  with `clearMissed()`, and `slotCapacity()`, the slots of the dynamic
+  observers; section 1.13 of the manual describes them, the tests
+  `engineered_modification.mod-faults` and `mod-slot-reuse` check them
+
+- the guarantees under exceptions of the stacks, the queues and the lists
+  of chapters 3 and 4, of the tries and of the sequential dictionaries,
+  stated in their headers and in the manual; the move of
+  `OrderMaintenanceList`; the limits of `CompactRankSelect` (2^32
+  superblocks), `InterleavedRankSelect` (2^32 lines), `RearCodedDictionary`
+  (strings below 2^30 bytes), `AdaptiveRadixTree` (keys below 2^32 bytes),
+  `SuffixAutomaton` (2^32 - 2 states) and `Eertree` (2^32 nodes), and of
+  the streams of `huffmanCompress()` (2^32 bytes), checked at every level
+  by `std::length_error`; and the tests of these guarantees and limits,
+  with the strings a^i b, i up to 4096, sorted by the string sorts on a
+  stack of 256 KiB
 
 ### Changed
 
@@ -1189,6 +1463,285 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   other classes (e.g., `ThreadPool`) cross between the two units, that
   these do not, and that the hashes of `FastHash` and the files of
   `store()` are the same in both
+- `List< T >`, `MultiStack< T >` and `ArrayQueue< T >` no longer build a `T`
+  that holds no item (the sentinel of the list, the free cells of the stacks,
+  the empty places of the queue), so that they take a `T` with no default
+  constructor and the move constructor of `List< T >` is `noexcept` for every
+  `T`; `ADS::sort()` sorts a `T` with no default constructor by `pdqSort()`
+  at any size and `mergeSort()` builds its buffer of such a `T` by moves, so
+  that both ask of the items only what `std::sort()` asks; `spectralTest2()`
+  is exact for every modulus of 64 bits (its reduction in 64 bits up to m =
+  2^31 and in 128 bits above, m = 0 read as 2^64), where it rounded past
+  2^53; a `RealTimeRotation` and a `RealTimeMinDeque` allocate at their first
+  push, not when built; a shared prefix of 2^30 characters or more makes a
+  string of `FrontCodedDictionary` an anchor
+- the limits of the representations (the texts of at most 2^32 - 2 bytes of
+  the FM-indexes, of the LZ parsers and of the suffix sorts, the keys of at
+  most 2^32 of the perfect hash functions and of the filters, the vertices
+  and the arcs of the graphs in an `int`, the bits of a quotient and of a
+  fingerprint in 64, among others) throw `std::length_error` at every level
+  instead of being preconditions; `MementoFilter` on storage of 32 or 64
+  bits takes by default a fingerprint of at most 64 - l bits, l those of
+  the quotient; `orderKey()` gives the first item of a pair the key of
+  `orderedBits()`, so that -0 and +0 are equal there as by `<`
+- the move constructor of `List< T >` is `noexcept` only if the default
+  constructor of `T` is, since it builds a sentinel; a `T` whose default
+  constructor throws no longer ends the program in a move
+
+- `ChainedHashTable`, `CoalescedHashTable` and `BrentHashTable` take the
+  count of `probes()` as a policy, a last parameter: `std::size_t` by
+  default, as before, whose searches write the count and are thus writes for
+  the threads, as `lookup()` with `Chain::MOVE_TO_FRONT`; and `NoCount`,
+  with no count and no `probes()`, which concurrent const lookups need.
+  `NoCount` moves from `graph/Graph.h` to the new header `Count.h` of the
+  set core, and gains a no-op assignment; `HashMultiset`, `ChainedHashSet`
+  and the dynamic programming of `Knapsack.h` use their tables with
+  `NoCount`. Sections 7.4 and 7.5 of the manual say so, the test
+  `engineered.textbook-hash-readers` checks the lookups with `NoCount` under
+  ThreadSanitizer
+- `TieredVector` keeps a block that empties at either end and frees it only
+  when a second one empties beside it (the gap may now reach $2 b - 1$, and
+  the last two blocks may be partly full), and `CubishArrayStack` keeps its
+  last middle block when it empties, with its directory of $2 b$ leaves, so
+  that {`push_front()`; `pop_front()`} (and the same at the back, also
+  through `TieredFlatMap`) cost $O( 1 )$ amortized instead of
+  $\Theta( \sqrt{n} )$, and {`push_back()`; `pop_back()`} of
+  `CubishArrayStack` $O( 1 )$ instead of $\Theta( n^{1/3} )$ at the
+  boundary of two middle blocks; `capacity()` counts the blocks kept. The
+  tests `sequences.tiered-vector-ends` and
+  `ods_lists.ods-ex2.12.cubish-boundary` count the allocations at three
+  sizes
+- `selection()` moves the items equal to its pivot to the front in one
+  sweep when the pivot equals the item before the part (the pivot of an
+  earlier round), as `nthElement()` does: $n$ equal items take at most
+  $2 n - 2$ comparisons whatever $k$, instead of $n ( n - 1 ) / 2$ for
+  $k = n$, at one comparison more per round on distinct items; the order
+  of the equal items that it leaves in the vector changes. The test
+  `ch17.sec17.1.selection-equal` counts the comparisons
+- the order of the keys given to `join()` and `join2()` of `Joinable`, and
+  the precondition of `LinkCutTree::link()` that its nodes lie in distinct
+  trees, are checked at the level 3 with the audits: they walk the spines
+  or the paths to the roots, more than the operation (Table 8.8 and Lemma
+  8.97 now hold at the default level 1, where $n$ calls `link( i , i - 1 )`
+  took $\Theta( n^2 )$)
+
+- `FastHash` is keyed: constructed from a seed $s$ it hashes by the words of
+  `HashKey( s )` instead of the public constants, an integer as $m( x \oplus
+  k_0 , k_1 , k_5 , k_6 )$, $m$ the mixed product of wyhash (the product of
+  128 bits of the first two words, its halves XORed with the other two and
+  folded by a second product), so that the families of keys that collide
+  whatever the seed under the public constants (e.g., the strings of 9 to
+  16 bytes that end with $c_1 \oplus n$, the analogous ones of every
+  length) collide no more;
+  constructed by default it takes the seed `processHashSeed()`, the same
+  for all the hashes of a process (so that two hashes made by default are
+  the same function) and different in every process unless `ADS_SEED`
+  fixes it. Hence its hash values change,
+  and differ from a run to the next; `FastHash::published( s )` gives those
+  of before, as the free `hashWord()` and `hashBytes()` still do. The
+  sketches that merge or unite (`BlockedBloomFilter`, `CountMinSketch`,
+  `CountSketch`, `UltraLogLog`, `CountingQuotientFilter`, `MinHashSketch`)
+  take `FastHash::fixed()` by default, the same in every process. A hash
+  costs one product more than before for the integers and for the strings
+  up to 32 bytes and from 65 to 256, whose last product is mixed in the same
+  way (4 instructions per word, 6 to 9 per string up to 32 bytes, about 15 %
+  per operation of a `FlatHashTable` of integers, 4 % to 8 % per operation
+  of the filters); under `HashKey::published()` the overload
+  `hashBytes( p , n , seed , key )` is therefore not the published hash.
+  Section 7.3.6 of the manual says so, the tests
+  `hashing.fast-hash-multicollisions` and `hashing.fast-hash-quality` check
+  it
+- the default seed of `Treap` (and `fromSorted()`), `FingerTreap`,
+  `HashedTreap`, `JoinTree`, `RandomizedSearchTree`, `SkipList` and
+  `IndexedSkipList` is `instanceSeed()` instead of 1, so that no order of
+  insertion known in advance makes them a path; a seed given explicitly
+  gives the shapes of before. Sections 1.5.4, 7 and 8 of the manual say so
+- the format of the files of `Persistence.h` is at version 2: a `FastHash`
+  writes whether it is keyed besides its seed. The files of version 1 are
+  still read, a `FastHash` of them being the published hash of its seed, so
+  that the filters and the perfect hash functions stored before answer as
+  they did; section 23.7 of the manual says so, the test
+  `engineered_persistence.persistence-hashes-version1` checks it
+- the decoders check their inputs in a release build too: `ransDecompress()`,
+  `tansDecompress()`, `huffmanDecompress()`, `binaryUnpack()`,
+  `patchedUnpack()`, `alpDecompress()`, `fastLanesDecode()`,
+  `streamVByteDecode()`, the reads of `BitReader` and the codes of
+  `IntegerCodes.h` over it, `decodeVByte()` on a vector, `decodeDense()`,
+  `decodePForDelta()`, `lzBicriteriaDecode()`, the four decoders of
+  `LempelZiv.h`, `FSSTTable::deserialize()` and `decode()`, `ppmDecode()`,
+  `arithmeticDecodeExact()`, `CanonicalHuffman::decode()`,
+  `bzipDecompress()` and the inverse transforms of `BurrowsWheeler.h`,
+  `readGridMap()`, and the constructors of `EliasFano` on items not below
+  their universe, throw `malformed_input` on a malformed input instead of
+  reading or writing past their buffers, shifting by a negative count,
+  dividing by 0 or looping for ever, where the checks were preconditions
+  compiled out by `NDEBUG`. The checks cost the header, plus at most a
+  comparison per symbol where a symbol indexes a table or a buffer, or per
+  round of the states of rANS or run of rounds of tANS, and per 4 codes of
+  FSST, which on valid codes add at most about 2% of the instructions per
+  symbol decoded, but for the two comparisons per phrase of the bicriteria
+  LZ; `binaryUnpack()`, `patchedUnpack()` and `fastLanesDecode()` that
+  return a vector no longer zero it before they write it. The formats are
+  unchanged. Section 1.7.1 and Table 21.9 of the manual say so
+
+- `FrontCodedDictionary::bytes()` gives the bytes that the dictionary
+  holds, the characters and the shared prefixes, the places of the rests and
+  those of the anchors in a `std::size_t` each, instead of the bytes of the
+  coding as a stream, which understated the memory of a dictionary of short
+  strings by 16 bytes a string; the new `codeBytes()` gives the old value,
+  and `bench/stringdicts.cpp` reports `bytes()`. Section 15.6 of the manual
+  says so, the test `pearls_hashing.front-coding-iterator` checks it
+- `sampleBySkips()` and the other samplings that draw reals in (0, 1) take
+  them as the midpoint of one of at most 2^52 equal cells, from the top 52
+  bits of a generator of 64 bits (unchanged on the generators of at most 52
+  bits), so that the samples of a seeded generator of 64 bits differ from
+  before; `twoOpt()` on floating-point weights takes a move only if it lowers
+  the cost by more than 4 epsilon times the sum of its four weights, and its
+  trace holds the cost of each circuit visited, computed again. The
+  introduction of chapter 17 and section 20.9 of the manual say so
+- the function of `drain()` of the channels and of `poll()` and
+  `leftovers()` of `Mailbox` may throw, and `LaneChannels` no longer
+  requires messages with a default constructor, since it pushes a batch by
+  `pushMany()` and drains by `consume()`; a doubling of
+  `ConcurrentCuckooTable` copies the pairs that are not trivially copyable
+  (e.g., strings) instead of moving them, so that a hash or a copy that throws
+  in it leaves the old table whole. Sections 24.2, 24.7, 25.13 and 25.15 of
+  the manual say so
+- `FlowNetwork` routes the excesses and the deficits that `setCapacity()`
+  leaves by shortest paths, one visit each, up to 4 k for the k ends of the
+  arcs changed, and then by phases of Dinic, one visit in breadth from all
+  of them per phase, stopped at the level of the first end, and a blocking
+  flow, at most 4 k + n visits and O(k m + n^2 m) time per routing, instead
+  of a visit per path with no bound. Section 14.10.3 of the manual says so
+- `MaxFlowObserver` refuses by `std::invalid_argument`, at every level of
+  the contracts, a capacity below 0 or beyond `LLONG_MAX` (an unsigned
+  weight), or parallel arcs whose total is beyond it, which were cast or
+  summed in silence, and the next query computes from scratch;
+  `contract_graph.max-flow-observer-capacities` checks it
+- `unilaterallyConnected()` counts the arcs of the condensation with
+  their multiplicity, in O(n + m) instead of a `std::set`, and
+  `transpose()` takes O(bound + m) where a star took quadratic time;
+  `isShortestPathTree()` checks a tree in one pass, also O(n + m) on a
+  star. `contract_graph.graph-stars` checks them
+- `maxWeightMatching()` goes to Blossom V only when 16 n times the largest
+  weight fits a `long long` and max(4, 2 n) times it fits the type of the
+  weights, the ranges of the duals of Blossom V on the graph doubled,
+  where it checked 8 n times against `long long` alone
+- `DisjointSets` takes its size from any integer type and throws
+  `std::length_error` beyond 2^31 - 1 elements, where a `std::size_t`
+  narrowed in silence; `SkipList` has one level per bit of a size (64 on a
+  64-bit target, it was 32); the move assignment of `PointerTable` is
+  `noexcept` only for an allocator that propagates on it or is always
+  equal, as for the containers of the standard; the push of `DialQueue`
+  needs a key not smaller than the last read, by `top()` and `topKey()`
+  too, as its code required; `CursorTree::invisit()` and
+  `ChildListTree::invisit()` need an index not below 0, as `Tree` does
+
+- `Assignment< W >` requires a signed type of the costs, integral or
+  floating (`std::is_signed_v< W >`): on an unsigned W the potentials of the
+  columns wrapped below zero and the warm repair, which frees a row only for
+  a reduced cost below zero, missed a cost lowered off the matching
+  (`Assignment< unsigned >( 2 , { 3 , 5 , 5 , 3 } )` with the costs 5 set to
+  0 gave 6 instead of 0), which the audit, in the same arithmetic, could not
+  see. Section 14.11.3 of the manual says so
+- the prototype of the shortest paths finds a negative cycle reachable from
+  r on every frontier, not only on a queue: it counts the edges of the walk
+  that gave each distance and stops with `negativeCycle` set at n of them,
+  so that a negative cycle is no longer a precondition of the other
+  frontiers (checked at the level of the audits by Bellman-Ford), and a
+  solve from scratch of `ShortestPathsObserver` on a negative cycle, by its
+  default heap after too many events or an abandon, ends instead of running
+  on while the distances overflowed (a path 0 -> 1 -> 2 of unit costs and
+  the arc 2 -> 1 of cost -5). Section 14.8.1 of the manual and its table of
+  the frontiers say so
+- the run engine of the batches follows the commutation that a list
+  declares by `commute_traits` (`commute_listed`), as `Pending` and
+  `coalesceByKey()` do, instead of joining every event of a handle across
+  the events it does not commute with; the lists with no declaration are
+  coalesced as before. `engineered_blocks.mod-tree-run-commute` checks it
+- `LinkCutTree` sends the net events of a batch the erasures first, then
+  the changes, then the insertions, so that each step leaves a forest (in
+  the order of their first events a link could close a cycle)
+- `IndexedDaryHeap` tells every event of an operation after the whole of
+  it: `KeyChanged` and `Erased` after the sift, so that `top()` and `key()`
+  read in `on()` are those after the change, and the `Relocated` of a sift
+  after its item, in their order, so that an observer that throws leaves the
+  heap ordered. `engineered_emitters.emit-heap-after` checks it
+- `AssignmentObserver` has one recompute policy, which `policy()` gives and
+  its `Assignment` follows at each `solve()`: the ratio of
+  `setRecomputeRatio()` now weighs the events against the k^2 costs, from
+  scratch when they are too many (`Reopt::SCRATCH_BY_SIZE`), where before
+  the observer read the policy of the `Assignment` and ignored its own.
+  `engineered_dynamic.reopt-assignment-policy` checks it
+- `tell( e , undo )` calls the undo of the structure before it sends the
+  inverse of e to the observers already told, so that the inverse comes
+  after its change, as every event; `Unheard::end()` may throw
+  `std::bad_alloc`, the observer then still kept, instead of being
+  `noexcept` and ending the program
+- `MaxFlowObserver` keeps one arc of the network for each pair, of the
+  total capacity of its parallel arcs, and moves it by the change of the arc
+  that an event names; `FromBGL::deleteEdge()` removes the edge that
+  `edge()` finds, one of the parallel ones, whose weight `ObservedGraph`
+  tells, instead of all of them
+
+- the halves of `StealablePriorityQueue` with bounds move from the scans of
+  their pairs to the least bounds of their subtrees once the scans exceed
+  twice the pops and the pairs held, where they waited for 16 times plus
+  2^16 pairs, and the heaps built again from the pairs of others (the deal
+  of the two halves, the merge of an offer taken back, a steal) keep the
+  least bounds of the subtrees if one of them kept them, where they started
+  again from the scans; `subtrees()` tells whether the two halves keep them.
+  A pop recomputes them once on the two paths it changes, walked up
+  together. The pairs returned and the steals are the same. Section 24.11
+  of the manual says so, the test `engineered_queues.stealable-pq-subtrees`
+  checks it
+- `dijkstra()` runs the prototype of the shortest paths on the 4-ary heap
+  `IndexedDaryHeap< D , 4 >`, in O(m log n) time, instead of the unsorted
+  list of the book, in O(n^2); the new `dijkstraList()` keeps the list.
+  Section 14.8 and Table 14.3 of the manual say so
+- the solves from scratch of the matchings and of the assignment run the
+  code of ADS also with `ADS_WITH_LEMON`, which the benchmarks measure faster
+  than abLEMON on the assignment and on the matching of largest size: they
+  are delegated to abLEMON only with `ADS_MATCHING_LEMON` and
+  `ADS_ASSIGNMENT_LEMON` defined to 1, which the tests built with abLEMON
+  define. `maxWeightMatching( n , E )` on integer weights runs the Blossom V
+  of `PerfectMatching.h` on the graph doubled, when 8 n times the largest
+  weight fits in a `long long`, instead of the blossoms of Galil in O(n^3),
+  which it keeps with `maxCardinality` and on floating weights, and which the
+  new `maxWeightMatchingGalil()` runs always; `bench/graphs.cpp` times it
+  as "ADS Galil". Sections 14.11.2, 14.11.4 and 14.14.3 of the manual say so
+- Google Highway is required by CMake: `ADS_WITH_HIGHWAY` is `ON` by default
+  (`AUTO` means the same), and where no Highway is found CMake fetches the
+  release 1.4.0, builds it with ADS and installs it beside ADS, so that the
+  prefetch of the structures, the vector kernels and the product of two
+  words run on it; `OFF` still leaves it out. The target of Bazel depends on
+  the module `highway`, the recipes of the package managers on the package
+  of Highway of their channel, with its contrib (the feature `contrib` of
+  vcpkg and of xmake, the output `contrib` of Nix), and the port of WrapDB,
+  which has no Highway, on that of the system. The installed ADS links the
+  targets of the package of CMake of Highway where it has one, with their
+  macros (`HWY_STATIC_DEFINE` of a static Highway, which MSVC needs), looks
+  for its contrib also in the directory where it was found (the output
+  `contrib` of Nix), and
+  GCC builds the module only with `ADS_WITH_HIGHWAY=OFF`, rejecting the
+  static functions of Highway in a module. Sections 1.10.3, 1.10.4 and
+  5.9 of the manual say so
+- the kernels of `Simd.h` are compiled by default for the set of vector
+  instructions that the flags of the compiler give (`HWY_COMPILE_ONLY_STATIC`),
+  as those of `SimdInline.h`, each translation unit at about half the time
+  and the memory of the compiler of the dispatch; the option
+  `ADS_SIMD_DISPATCH` (`ON` in CMake, which the targets of ADS and the file
+  of pkg-config carry to every unit of a client, `ADS_SIMD_DISPATCH=1` in the
+  makefile) compiles them for every set that Highway knows and chooses one
+  when the program runs, as before. The hashes and the files written are
+  the same either way. Sections 1.9 and 1.10.4 of the manual say so, and
+  the jobs `highway` and `sanitizers` of the CI test the dispatch
+- the product of two words of 64 bits of `Wide.h` is `hwy::Mul128()` of
+  Highway with `ADS_WITH_HIGHWAY`, one instruction of the processor, instead
+  of `multiply()` of Boost.Multiprecision with `ADS_WITH_BOOST`, about 5
+  instructions more; sections 1.6 and 17.3 of the manual and the theory page
+  say so
+
 - the workflow CI also builds and tests the library with the MSVC of Visual
   Studio 2022 (the runner `windows-2022`), besides that of 2026
 - the README is short: what ADS is, a selection of the benchmarks against
@@ -1583,6 +2136,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   few observers allocates nothing at its close; the default map of
   `CoalesceBy` of `Mailbox` is a `FlatHashTable`; sections 14.14.2 and 25.15
   of the manual say so
+- `MaxFlowObserver` solves from scratch by `PUSH_RELABEL` by default, the
+  way given by the new last argument of its constructor (`cold`), the
+  repairs staying by `how`; with more events than its policy repairs it
+  keeps its network, sets the capacities of the events by the numbers of
+  their arcs, sets the flow to zero and solves on it, instead of building
+  a network and the table of its arcs again from the graph, which it does
+  only at the first query and after `Rebuilt`. Section 14.13.2 of the
+  manual says so, the test `engineered_dynamic.reopt-max-flow-cold`
+  checks it
 - `bench/ordered.cpp` and `bench/joins.cpp` draw their keys uniformly among
   the integers of 40 bits, the keys of the experiments of the CPMA of
   Wheatman, Burns, Buluç and Xu, so that the packed memory arrays of ADS
@@ -1737,11 +2299,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `radixSort()` and `radixSortBy()` take the buffer of trivial items from
   the block that `ScratchRoom` keeps between the calls, so that a sort
   does not pay the faults of fresh pages
-- `bwt()`, `HuffmanFMIndex`, `RIndex` and `MoveRIndex` build the suffix
-  array of the text by the `suffixArray()` of `SuffixSorting.h`, on
-  entries of 32 bits below 2^31 - 1 bytes, with the row of the
-  sentinel by the arithmetic of the indices instead of an insertion at the
-  front; `FMIndex` keeps the suffix array of `SuffixArray.h`
+- `bwt()`, `HuffmanFMIndex`, `RIndex`, `MoveRIndex` and `FMIndex` build
+  the suffix array of the text by the `suffixArray()` of
+  `SuffixSorting.h`, on entries of 32 bits below 2^31 - 1 bytes, with the
+  row of the sentinel by the arithmetic of the indices instead of an
+  insertion at the front; the construction of `FMIndex` runs 2.4 times
+  fewer instructions, with 11 bytes of heap per symbol at the peak instead
+  of 55
+- `lz77ParseLinear()`, `lzBicriteriaParse()`, `SuffixArray` and the
+  `SuffixTree` of `Build::suffixArray` take the suffix array of
+  `withSuffixArray()` or of the engineered `suffixArray()`, and the LCP
+  array of the bytes from `lcpArrayPhi()`, instead of `suffixArraySais()`,
+  which stays as the algorithm of the book: 2.4 times fewer instructions
+  for the parse of LZ77, 1.5 times for `SuffixArray`, 1.2 times for the
+  suffix tree and 1.1 times for the bicriteria parse, and 3.4 and 1.4
+  times fewer bytes at the peak of the two parses; the arrays are the same
+- `RIndex` and `MoveRIndex` take texts of any length, whose places they
+  already kept in widths fitted to the text: the precondition of fewer
+  than 2^32 bytes is gone
+- `RRRBitVector::operator[]` decodes the offset of the block once, down to
+  the place of the bit, instead of computing two ranks: 1.7 times fewer
+  instructions and 1.3 times fewer mispredicted branches per access
+- `RIndex::locate()` takes the rank of the step of the toehold from the run
+  that the search of the step already found, instead of a second
+  predecessor search: 1.15 times fewer instructions per occurrence
 - `intersect()` searches the items of the shorter list in the longer one
   when the longer has more than 4 times the items of the shorter, instead
   of 32, where the search beats the merge with Highway and without
@@ -1764,17 +2345,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   after a sequential step of more than 2 ms waited for their wake-up and
   ran on cores that the governor of the frequency had slowed down
 - the loops and the reductions of `Executor.h` cut their indices into at
-  most 64 blocks (`kBlocks`, 256 before), or into at most the blocks of the
-  new last parameter of `blocksOf()`, `parallelForBlocks()`,
+  most 4096 blocks (`kBlocks`, 256 before), or into at most the blocks of
+  the new last parameter of `blocksOf()`, `parallelForBlocks()`,
   `parallelFor()` and `parallelReduce()`, and the partial results of
-  `parallelReduce()` take a line of the cache each: a sum of 10^6 integers
-  of 64 bits claims 64 blocks of 125 KB instead of 256 of 31 KB, and its
-  threads no longer write to the same lines
+  `parallelReduce()` take a line of the cache each, so that its threads no
+  longer write to the same lines; a loop of at least 4096 grains gives work
+  to up to 4096 threads, instead of 256, and the claims stay few, since the
+  pool claims runs of blocks
+- the jobs of `ThreadPool::bulk()` claim runs of max(1, floor(r / (2 p)))
+  consecutive calls when r are left, by one compare-and-swap each (the
+  guided self-scheduling of Polychronopoulos and Kuck), instead of one call
+  per fetch-and-add: a job of n calls makes O(p log(n / p)) claims, and the
+  bound of Lemma 25.4 still holds. The test
+  `engineered_parallel.parallel-blocks-runs` checks the bound on the claims
+- `parallelReduce()` combines its partial results by a tree of two levels
+  that depends only on their number B: the groups of 64 consecutive blocks
+  (`kReduceFan`) folded from their first, in parallel, and then the groups
+  folded from `id`, so that its depth is O(n / B + 64 + B / 64) instead of
+  O(n / B + B); for B <= 64 it is the fold of before. The result is the same
+  on every executor, as before, but on floating point numbers it may differ
+  in the last bits from that of 0.1.0, whose blocks and grouping were
+  others. Section 25.6 of the manual describes the tree, and the test
+  `engineered_parallel.parallel-blocks-runs` checks the grouping on every
+  executor
+- `MeshChannels`, the default channels of every executor, makes the queue of
+  a pair of workers at the first push of its sender, instead of the p^2
+  queues at construction: the channels of p workers take a pointer per pair
+  and a queue per pair that communicated, 1.2 MB at p = 384 where the p^2
+  queues of 1024 messages of 16 bytes took about 2.4 GB, and a drain skips
+  the pairs with no queue. Section 25.13 of the manual says so, the test
+  `engineered_runtime.channels-mesh-lazy` checks it
 - `MPSCInbox` takes its cells from blocks of 64 of each producing thread,
   which the consumers give back once they took all their messages, instead
   of allocating a cell per message for the consumer to free, and a push
   wakes the consumer only when it finds the inbox empty; `takeInto()`
   appends the messages taken to a vector that keeps its room
+- `MPSCInbox` raises the flag of a lane, by which a producer knows that the
+  consumer may sleep, only in the last take of `waitTake()` before the
+  sleep, after the consumer announced itself, instead of at each take that
+  found the lane empty, and the flag lies on a line of its own, apart from
+  the blocks given back: a consumer that keeps up with `take()` no longer
+  makes the next push of each producer pay a second sequentially consistent
+  store and the fence of `notify()`. Section 24.4 of the manual says so,
+  with the proof of the wake-ups, and the test
+  `engineered_queues.mpsc-inbox-arm` checks that no wake-up is lost
 - `ConcurrentCuckooTable` keeps 4 bits of overflow per bucket, one of which
   is set when a key goes into its other bucket, and a lookup reads the
   other bucket only when the bit of its key is set; a lookup of an absent
@@ -1814,6 +2428,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parameters, defaults and behaviours added or changed after the release
   0.1.0, where it introduces them
 
+- the destructors of `Batch`, `Quiet` and `Channel` throw nothing: an
+  exception of an observer at the close goes on from `close()` (`end()` of
+  a mute), and the destructor drops it after the observers have been told,
+  so that a batch and a mute that unwind together no longer call
+  `std::terminate`; the number of a detached dynamic observer is given to
+  the next one attached. Section 1.13 of the manual says so
+- a change that an observer makes from its `on()`, inside a delivery, is
+  collected as in a batch and sent, coalesced, right after the delivery,
+  instead of at once: every observer hears it after the event that caused
+  it, the order of a queued design, while an event told outside any
+  delivery takes the synchronous path as before; the events of `now()` are
+  still told at once. `bench/zerocost.py --strict` leaves out the count of
+  the delivery of `now()` and the test of the open batch of `ObservedGraph`
+  (its list `PAYING`), which the order of the changes and the rollback of
+  the graph need. Section 1.13 of the manual states the rule, the test
+  `engineered_modification.mod-reentrant` checks it
+- `semisort()`, and `groupByKey()`, `histogramByKey()` and
+  `removeDuplicates()` that run on it, mix by `hashWord()` a hash that does
+  not declare `is_avalanching`, as the hash tables do, and regroup a run of
+  equal top bits by a sort on the whole hashes and on the places, then by
+  the keys only among equal hashes: $O( n )$ expected with `std::hash` of
+  an integer (the identity), which put all the keys in one run regrouped by
+  a scan per key, $\Theta( n^2 )$ before; the order of the groups changes
+  for such a hash. Section 25.6 of the manual says so, the test
+  `complexity.ch25` counts the comparisons of the keys at two sizes
 ### Deprecated
 
 - the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of
@@ -1841,6 +2480,659 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the bounds of the manual and of the Doxygen that the code does not meet
+  are stated as the code meets them, with the condition or the qualifier
+  that was missing (amortized, expected, in the largest size held, for
+  the default arguments, from a size on), in every chapter but 14 and in
+  appendices B, C and Y: among them the removal of `CuckooHashTable`,
+  $O( 1 )$ amortized and not in the worst case, the space of the
+  structures whose vectors never shrink, the directory of `RankSelect`,
+  25 % of the bits for the rank alone and about 53 % with both
+  inventories of the select, the select-based $O( 1 )$ bounds, which are
+  $O( \log( m / 256 ) )$ on a sparse group, the peak of
+  `lzBicriteriaParse()`, about 8 words per character, the parallel sort
+  on $k$ distinct keys, $O( n \log k )$ comparisons from $n = 2^{20}$ on,
+  the vectors that the parallel kernels return, initialized on the
+  caller, the opening of `restoreMapped()`, $O( 1 )$ only when every
+  large array is a view of the file, and the comparisons of the natural
+  merge sort of a list and of `lowerBound()`; the test `complexity`
+  counts those of `listSort()`, `lowerBound()`, `insertionSort()` and the
+  places of a cuckoo table after removals
+- The filters and the perfect hash functions of strings read the files
+  written under another standard library: their `persistTag()` counted
+  the size of `std::string`, 32 bytes in libstdc++ and in the library of
+  MSVC and 24 in libc++ and on 32 bits, and now counts 32 for every
+  `std::basic_string` (`detail::persistKeySize()`), so that a file of
+  libstdc++ is read under libc++, and a file of 0.1.0 written under libc++
+  is no longer read
+- `semisort()` finds the runs of equal top bits before regrouping them in
+  parallel, so that the thread of a run reads no place of the next run,
+  which another thread may be rewriting (a data race under TSan, seen once
+  the keys are hashed with a random key)
+- the hash of the integers by `FastHash`, one folded product of the key and
+  of a word, spread the keys that differ in some of their bits only (the
+  words $k 2^c$, the multiples $3 k$, the codes of Gray, even consecutive
+  words, and the strings up to 32 bytes, or from 65 to 256 in their last 16
+  bytes, that differ in 4 bytes) on a lattice of the bits of the hash, so
+  that for about one seed in three the bins and the fingerprints of the
+  tables and filters were far from uniform (the false positives of a
+  `PrefixFilter` of the keys $k 2^{32}$ above 1.15 times the analysis under
+  49 seeds of 400, up to 169 times it), and a bit of the key flipped some
+  bits of the hash always or never; the keyed hashes end with the mixed
+  product of wyhash [see Changed], under which the sets measured fill the
+  cells as random keys under every seed and the avalanche is full. The test
+  `hashing.prefix-filter` runs again under the seed of the process, and
+  states the probability with which a random hash misses its bands of the
+  false positives, which `PrefixFilter::falsePositiveRate()` now documents
+  (a Chernoff bound, below 0.4 % each, about $2 \cdot 10^{-5}$ by the
+  normal approximation)
+- the stripes of the strings of more than 256 bytes are hashed by the kernel
+  of Highway only on a little-endian machine, and by the scalar code on a
+  big-endian one, whose kernel loaded the words in the byte order of the
+  machine, so that the hash of a long string is the same on every machine
+  and in every build
+- keys and orders that disagreed with `<`: the PGM indexes on floating keys
+  and the parallel sort put -0 after +0; `Trie` and `RadixTree` ordered the
+  bytes above 127 first, as signed `char`s; `TwoLevelDictionary` lost the
+  strings after a repeated anchor; `insertionSortSentinel()` was not stable;
+  `ConcurrentFlatTable` and `SingleWriterFlatTable` stored -0 apart from
+  the zero key; `learnedSort()` claimed the result of `sort()` bit for bit,
+  which holds up to the order of -0 and +0
+- shifts and widths: `MementoFilter` on storage of 64 bits shifted by a
+  negative count; the counts of `CountingQuotientFilter` wrapped at 2^64;
+  `freivalds()` and `halfSatisfiable()` took the lowest bit of the
+  generator, constant for some of them, and the majority of the latter
+  could overflow; the stamps of the observer of the spanning forest
+  wrapped; `ConsensusRecSplit` with an overhead too large for its K stored
+  fragments of more than 63 bits; `scaleFrequencies()` took any number of
+  bits, and the files of `MinimalPerfectHash` and `GrafiteFilter` widths
+  that their shifts cannot take
+- the exceptions of the sequential structures: `MinStack::push()`,
+  `MinQueue`, `MinDeque::deal()`, `ArrayStack::push()` (counted after the
+  assignment) and `CubishArrayStack` (a leaf kept for each middle block of
+  its cascade before an item moves) leave the structure as it was when a
+  copy, a comparison or an allocation throws; the tries (`Trie`, `RadixTree`,
+  `AdaptiveRadixTree`, `BitmapTrie`, `JumpTrie`, `YFastTrie`),
+  `RoaringBitmap`, `LinkedHashSet` (but for the growth of its index), the
+  linked heaps, `IndexedHeapPair` (for a copy that throws, `IndexedDaryHeap`
+  moving the items it sifts) and `DynamicPGMIndex::put()` (which keeps the
+  levels it merges until the new one is in place, 17% more memory at the peak
+  of a merge) make what they allocate before they link it, or take it away
+  again, so that a throw no longer loses keys or leaves a node half linked;
+  `ExactCover::solve()` restores its links when `visit` throws;
+  `PositionIndex::renumber()` reserves the keys to drop before any position
+  changes; `join()`, `minimumHeightSearchTree()`, `cartesianBinaryTree()` and
+  `expressionTree()` free their nodes when an allocation throws;
+  `RootishArrayStack::insert()` grows before the last item moves;
+  `DualArrayDeque` pushes no reference to its own item into a storage that
+  may reallocate; `OrderMaintenanceList` takes its bucket before the node, so
+  that a throwing first insertion leaves no node with a null bucket; a
+  self-move of `DiskFile` keeps the file; the check of the invariant of
+  `Treap`, at the level 3 of the contracts, allocates nothing up to a depth
+  of 64, so that it does not throw where the operation would not
+- the moved-from objects: `SPlusTree`, `PackedMemoryArray`, `Trie` and
+  `RadixTree` are empty after a move (stale counters read past their
+  arrays)
+- the recursion on the input: `Trie` and `RadixTree` (insertion, removal,
+  visits and destruction), the destruction and the visit of
+  `AdaptiveRadixTree`, `msdRadixSort()` (an explicit stack of buckets) and
+  `multikeyQuickSort()` (the largest part iterated, at most log2 n calls
+  nested) no longer overflow the stack on long keys
+- the silent wraps past 2^31 and 2^32: `bwt()` with `wideFrom` above
+  2^31 - 1 (the suffix array of 32 bits up to `bwtWideFrom`), the inspection
+  of `OpenHashTable` and `BrentHashTable` (exact products modulo m, and the
+  step of the linear inspection reduced modulo m in `std::size_t`, which a
+  `long` of 32 bits truncated), the stream sizes of `huffmanCompress()`,
+  the arrays read by `Persistence.h` from a stream, whose size past 2^32
+  wrapped the count of the items read where `std::size_t` has 32 bits and
+  looped (refused now, as not in memory), and the limits above
+- the claims of `sort/` and `search/`: the pivot of `multikeyQuickSort()`
+  (the middle string), the grid of the learned sort (the coarsest that
+  fits), the worst-case bounds of the Knuth sorts (O, not Theta), the
+  comparisons of `minMaxDivide()` (3n/2 - 2 only for n a power of 2), the
+  requirements of `nthElement()` (copyable items)
+- the exceptions of the containers: the rebuild of `FlatHashTable` takes
+  the hashes of all the keys first when its hash is not `noexcept` and the
+  pairs move, and copies the pairs whose move may throw, so that a hash that
+  throws no longer loses the keys already moved; its counts of more than
+  256 groups come from its allocator instead of `operator new`;
+  `reserve( SIZE_MAX )` throws `std::length_error` instead of looping
+  forever; `BTreeMap::insert()` copies the key and the value, and takes the
+  nodes of a split, before any change, so that a copy, a comparison or an
+  allocation that throws leaves the tree as it was (the counts of the ranks
+  included), reads a key or a value that lives in its leaf before the shift
+  (an insertion of a key taken from a value broke the order), and
+  `build()` frees its nodes when it throws; `CellHeap::cons( a , d )` keeps
+  `a` and `d` through the collection it triggers, which freed them under the
+  caller; the growths of `RingDeque` and of `ContiguousDeque` copy all the
+  items before they destroy the old ones when the moves may throw (a copy
+  that threw left destroyed items counted, destroyed again later); the copy
+  constructors of `RingDeque`, `ContiguousDeque`, `RootishArrayStack`,
+  `SinglyList`, `XorList`, `AdaptiveRadixTree` and `JoinTree` free what they
+  built when a copy throws; `AdaptiveRadixTree` no longer leaks the block of
+  leaves that it allocates when the list of its blocks fails to grow; the
+  rebuilds of `ChainedHashTable` and `CuckooHashTable` and the doubling of
+  `BucketCuckooTable` keep the old pairs until the end, so that a throw no
+  longer loses them all and leaves a wrong size; `LinkedHashSet::remove()`
+  of a reference to the item itself no longer reads it after freeing it,
+  nor do the postconditions of `FlatHashTable::remove()`; `Limbs::assign()`
+  keeps the digits when the allocation throws. The tests of
+  `engineered_exceptions` check each of them
+
+- the const lookups of `OpenHashTable` with the pseudo-random inspection
+  from several threads at once no longer race: the permutation is drawn when
+  the table takes a size, not inside a const search. Section 7.5 of the
+  manual says so, the test `engineered.open-hash-random-readers` checks it
+  under ThreadSanitizer
+- arguments that alias the structure: `IndexedDaryHeap::push( id , k )` (and
+  `pushOrDecrease()` and the path of the events) with k a key of the heap
+  read it after the vector grew; `MinMaxHeap::push( h.min() )` on a sorted
+  run inserted the next item, and `IntervalHeap::push()` read the item
+  after the vector grew or was swapped; `BTree::insert()` and `remove()`
+  with a key of the tree read it after a split, a borrow or a merge moved
+  it, which could remove another key; `mergeFew()` of `multiwayMerge()`
+  advanced aliased inputs together and dropped items; and the
+  postconditions and invariants of `remove( x )` of the sets, hash tables,
+  skip lists and search trees read x after the removal destroyed or
+  overwrote it, which failed them (`s.remove( *s.find( 1 ) )` on an
+  `ArrayUSet`). Sections 1.7.1, 9.5,
+  9.10, 9.11 and 10.4 of the manual say so, the tests of the program
+  `aliasing` check it
+- `Pending::take()` empties its table of hashes key by key when the run
+  touched fewer keys than its places over 8, instead of zeroing all its
+  control bytes at every run: a batch of one event after one of $K$ events
+  cost $\Theta( K )$ against Lemmas 1.15 and 1.21. The test
+  `engineered_modification.mod-pending-reuse` runs it
+- the invariants of `DirectTable`, `SortedArrayDictionary`, `SkipList`,
+  `IndexedSkipList` and `RadixTree`, which scan the whole structure, are
+  checked at the level 3 on 1024 places or keys at most
+  (`detail::auditFull` of `Contract.h`), and `placed()` of
+  `DLeftHashTable` on 1024 keys and 1024 lists at most, so that a long
+  sequence of operations at the level 3 stays linear as chapter 7 says
+  (`DirectTable( 0 , 2^24 - 1 )` with $2^{20}$ insertions made about
+  $1.8 \cdot 10^{13}$ steps); the test `contract_dictionary.audit-caps`
+  counts the comparisons at three sizes
+- `rotateArray()` builds the copy of its audit only at the level 3
+  (`detail::snapshotBy()` of `Contract.h`), and `DancingLinks::solve()`
+  copies its four arrays of links only then, so that Lemma 2.33 ($O( 1 )$
+  space) holds below it
+- the parallel primitives keep no sequential pass of $n$ on the caller
+  besides the result: the flags of `packIndex()` and `filter()`, the
+  offsets of `flatten()` and of the frontier of $\rho$-stepping are in
+  scratch room written by the parallel loops, `flatten()` and the suffix
+  array find their long vectors and segments by a pack, `fewRuns()` of the
+  parallel sort reverses the decreasing runs in parallel, and
+  `randomShuffle()` of items trivially copyable distributes them into
+  scratch room copied back by the loop that shuffles each chunk, instead
+  of a vector of $n$ items zeroed on the caller. The test
+  `engineered_parallel.parallel-shuffle-scratch` counts the items
+  constructed
+- `huffman()` walks the tree with the path in one buffer and copies each
+  code once, at its leaf, `huffmanLengths()` reads the depths of the
+  leaves with no codeword built ($O( \sigma \log \sigma )$, where it was
+  $\Theta( \sigma^2 )$ on the frequencies 1, 1, 2, 4, ...),
+  `CanonicalHuffman::encode()` finds the code of a byte in a table of 256
+  places in $O( 1 )$, and `parenthesization()` of `MatrixChain.h` appends
+  each part to one string instead of concatenating the parts up the tree
+  of the splits ($\Theta( n^2 \log n )$ characters on a right-deep tree);
+  the test `pearls_compression.huffman-lengths-path` counts the bytes
+  allocated
+- the union-find of `spanningForest()`, `parallelKruskal()` and
+  `filterKruskal()` links two roots by a random order of the nodes (Goel,
+  Khanna, Larkin and Tarjan 2014), which keeps $O( m \alpha( m , n ) )$
+  expected with the halving of the paths, where linking with no rank cost
+  $\Theta( m \log_{1 + m / n} n )$ in the worst case
+- the merge from the front of `powerSort()`, `stableSort()` and the sort of
+  strings gallops on the right run from its place, not from its far end, so
+  that a gallop that skips $k$ items makes $O( 1 + \log k )$ comparisons
+  as Table 12.1 says (on a run of the multiples of 10 and one of the other
+  numbers below $10^6$, about $3.7 \cdot 10^6$ comparisons against
+  $n H + 2 n \approx 2.47 \cdot 10^6$); the test
+  `sorting.run-sorts-gallop` counts them at three sizes
+- `Treap` and `TreapList` insert, remove, split, join, check and free their
+  nodes with no recursion on the depth, by a path on a small vector and by
+  rotations, so that a path of $10^6$ nodes (which a seed known to an
+  adversary can force) no longer overflows the stack; the tests
+  `ods_trees.treap-path-attack` and `ods_trees.treap-list-path` check it
+- the randomized grid of `closestPairSweep()` takes its points in an order
+  drawn from a seed, by default one of its own for each call from the seed
+  of the process (`instanceSeed()`, reproduced under a fixed `ADS_SEED`),
+  or the new last argument `seed`: the order was drawn from n alone, so
+  that an input built against it forced its O(n) expected time to O(n^2);
+  the test `engineered_numeric.closest-grid-seed` checks it
+- `ChildListTree` keeps a value whose move may throw in a vector of its
+  own, beside the nodes, which hold the cells of the lists of their
+  children and are thus moved with no copy when the vector grows: for a
+  value with a copy constructor and no move one, the vector copied the
+  nodes, the copy of a list made new cells, and the positions of the nodes
+  in the lists of their parents pointed into freed ones, which
+  `rightSibling()`, `insertSibling()` and `remove()` read; the other values
+  stay in the nodes, and the test `lib_trees.child-list-tree-growth` checks
+  it
+- `HandleHash` of `Modification.h` builds its hash once instead of at each
+  call
+- the decoders on malformed inputs, in a release build (before 0.2.0 the
+  checks were preconditions, compiled out by `NDEBUG`): `ransDecompress()`
+  wrote past its two stack arrays of 4096 slots on frequencies summing above
+  2^12; `tansDecompress()` took a length of a stream of 2^64 - 1 as 0 bytes,
+  its bytes rounded up wrapping, and read before its stream on a length too
+  short; `huffmanDecompress()` shifted by a negative count on a length above
+  11, and read past the input on bits that no stream holds;
+  `patchedUnpack()` wrote up to 127 words past a block on an exception at a
+  place above 127; the loop of 32 integers at a time of the Highway kernel of
+  `streamVByteDecode()` read up to 3 n bytes past the code on control bytes
+  that the bytes do not follow, and now runs while 144 bytes are left;
+  `BitReader::readUnary()`, hence `decodeUnary()`, `decodeGamma()`,
+  `decodeDelta()`, `decodeRice()` and `decodeGolomb()`, looped for ever at
+  the end of the bits, and `decodeGamma()` shifted by 64 on 64 zeros;
+  `lzBicriteriaDecode()` wrote past its output and read before it on a
+  phrase longer than the text or a distance beyond the bytes written, and a
+  distance of 2^64 - 1 wrapped to 0; `FSSTTable::deserialize()` shifted by
+  64 on a length of 9 and dropped a symbol twice, and `decode()` read past
+  the code after a final escape; `ppmDecode()` divided by 0 after an escape
+  past every symbol; `EliasFano` of a sequence ending at the largest value
+  of its type took the universe 0 and wrote its bits out of the array;
+  `readGridMap()` read a short row past its end and allocated 2^64 bytes on
+  a missing width. The tests of `engineered_hostile` check each case
+- the loaders of `LAVector` and `TritArray` check what their reads need: the
+  integers of a `LAVector` a width of at most 56 bits, its mask and the word
+  after the last integer, which one load of 8 bytes reaches, where a file
+  with fewer words was read past its end; `TritArray` the last byte as the
+  constructor from bytes does, and its table of digits holds 256 rows, so
+  that a byte of 243 or more in a file is read within it, as its value
+  modulo 243. Section 23.7 of the manual says so, the test
+  `engineered_hostile.hostile-archives` patches both archives with the
+  checksum made right
+
+- the readings of `Persistence.h` and of its bridge to cereal on files that
+  are not trusted: a size of a string, of an array or of a vector of bits
+  allocates no more than the file holds (a stream that can seek bounds it
+  by its bytes left, one that cannot is read by blocks of 4 KB, and the
+  bridge to cereal grows its arrays as it reads them), where a corrupted
+  size gave `std::bad_alloc` or `std::length_error` instead of
+  `PersistError`; and every relation between the sizes of the members and
+  their counts is checked in exact arithmetic, where the loaders wrapped
+  (e.g., $( n + 63 ) / 64$ of a `BloomFilter`, of a vector of bits and of
+  the `BitVector` of cereal, $n + 1$ of `FMIndex`, `HuffmanFMIndex`,
+  `CsrMatrix`, `BVGraph` and `EliasFanoGraph`, the products of `PtrHash`,
+  `PartitionedBloomFilter`, `CountingQuotientFilter`, `ConsensusRecSplit`,
+  `MinimalPerfectHash` and `CompressedPGMIndex`), so that a huge count and
+  a small array passed and the first query, or the check itself (in
+  `PackedArray` and `CsrMatrix`), read out of the array. The loaders also
+  check the sizes that they did not tie to their counts: `PGMIndex` and
+  `RecSplit` checked none, `RibbonFilter` took a number of slots from 1 to
+  62, `GrafiteFilter` a reduction of 1 bit, `K2Tree` a side below its
+  arity, `MinimalPerfectHash` a width of 64, `CompactRankSelect`,
+  `BalancedParentheses`, `RRRBitVector`, `LAVector`, `MoveStructure`,
+  `RIndex`, `MoveRIndex` and `StaticGraph` (its offsets, its arcs) sizes
+  below or above those of their construction. Each check costs
+  $O( 1 )$ per member; a file with a right checksum may still hold wrong
+  items, which `Verify::deep` refuses. A `ConsensusRecSplit` of more than
+  one chunk read from a file answers as the one written, where it took 0
+  bits for its chunks. Section 23.7 of the manual says so
+- `ransCompress()` computes the quotient of a state by a frequency exactly:
+  the reciprocal of 32 bits gave one more for 383 frequencies in [2964,
+  4095] near the top of the states divided, and the encoder then wrote a
+  state in the slot of the previous symbol, which the decoder returned in
+  silence (1946 wrong bytes of 10^6 on a source of two bytes, the first at
+  0.999); those frequencies take the reciprocal rounded down with the
+  numerator plus 1 (Robison 2005), exact on every state, at one addition a
+  symbol. Encodings written by 0.1.0 with those frequencies (a
+  byte of probability above 0.72) may be wrong and decode to other bytes;
+  the others are the same bytes, the format being unchanged, and decode as
+  before. Section 21.5 of the manual gives the bound and its proof, the tests
+  `engineered_succinct.coder-reciprocals` (every frequency of rANS and of
+  tANS against the division) and `engineered_succinct.entropy-coders-sweep`
+  (rANS, tANS, Huffman and the arithmetic code on sources of 2 to 5 symbols
+  at p from 0.5 to 0.9999) check it
+- `RadixHeap::top()`, `topKey()` and `pop()` after `extractBelow()` return
+  the least key: the bucket of the last top was kept across the extraction,
+  which may move the base of the buckets and refill that bucket, so that
+  `top()` could return a key that is not the least and `topKey()` one
+  already extracted (and `DialQueue`, whose overflow is a `RadixHeap`, an
+  item out of order near the largest key); the bound of the bucket is tested
+  before it is read. Section 9.9 of the manual says so, the test
+  `heaps.radix-heap-extract-top` checks it
+- a `FrontCodedDictionary::const_iterator` built at a rank decodes its
+  string from the anchor at or before it, as `access()` does, instead of its
+  rest alone (`"\0\0c"` for `"abc"` in a bucket of 16), and two iterators
+  are equal only on the same dictionary. Section 15.6 of the manual says so,
+  the test `pearls_hashing.front-coding-iterator` checks it
+- wrong results and hangs on valid input: the suffix array of SA-IS on
+  places of 64 bits beyond 2^32 symbols, whose radix sort of the tied groups
+  kept the places in 32 bits (it now keeps there the index in the group when
+  they do not fit; `detail::saisPackedPlacesUpTo` lowers the bound for the
+  test `engineered_strings.suffix-sorting-wide-places`);
+  `PartitionedEliasFano` of a sequence ending at 2^64 - 1, which wrote past
+  its codes (the range of a block computed as its last value, the universe
+  2^64 given and returned as 0); `InterleavedRankSelect( w , n )`, which
+  counted the 1s of w past n in the line of n; `twoOpt()` on floating-point
+  weights, which could move forever among circuits of equal cost;
+  `uniformOpen()`, which gave 1.0 on a generator of 64 bits, and
+  `sampleBySkips()` the place N with it; `levenshtein( a , b , k )` and
+  `approximateMatches()` with k near `SIZE_MAX`, where k + 1 and k + 64
+  wrapped. Chapters 15, 17, 20 and 22 of the manual say so, and the tests
+  `engineered_succinct.partitioned-elias-fano`,
+  `engineered_succinct.interleaved-rank-select`,
+  `ch19.sec19.4.local-search-doubles`, `pearls_io.ch3.samplers-uniform` and
+  `engineered_strings.edit-distance` check them
+- a handler of `Mailbox::poll()` that throws no longer leaves in the counter
+  of the termination the messages taken, at which the other workers waited
+  for ever; the drains of the four families of channels, of `MPSCInbox` and
+  of `MPSCQueue` commit per item, so that a throw neither loses nor repeats
+  the messages after it; a constructor of `MPMCQueue` that throws after the
+  claim publishes a hole that the consumers skip, instead of an index held
+  for ever; `bulk()` makes the room of its tokens before it pushes them, so
+  that a failed doubling leaves no token of a frame unwound; the critical
+  sections of `ConcurrentFlatTable` are left by a guard, also when a node,
+  a copy or the function of `update()` throws; a doubling of
+  `ConcurrentCuckooTable` that meets a throwing hash keeps the old table and
+  releases its locks; the locks of `MultiQueue` are released by a guard, and
+  `SharedWorkPool` uncounts a push that throws. The tests
+  `engineered_queues.exceptions-*`, `engineered_runtime.exceptions-*` and
+  `engineered_parallel.exceptions-*` check them
+- the warm starts that the shim writes into abLEMON and the bridge to it:
+  `warmUpper()` of `CostScaling` and `CycleCanceling` cleared the record of
+  the arcs whose infinite upper bound `init()` had made finite, so that the
+  other arcs kept the finite bound of the old data and a feasible problem
+  whose supplies had grown beyond it was declared infeasible (by `runWarm()`
+  and by every later `run()`, also through `MinCostFlowObserver`); it now
+  puts those bounds back, as `init()` does, and so does `runWarm()`, which
+  went back to `run()` whenever the record was not empty, i.e., after every
+  change but one of an upper bound, since the arcs out of the root of the
+  residual network are always in it, and now takes the warm path after
+  changes of the costs and of the supplies as well
+  (`engineered_lemon.lemon-warm-infinite-upper`); `NetworkSimplex` kept a
+  basis for `runWarm()` after a run that failed in `init()` (supplies whose
+  sum has the wrong sign for the supply type), whose root it then read
+  unset, and now keeps one only from a run whose `init()` built it, a run
+  dropping as well the mark of a repair left by an older basis
+  (`lemon-warm-failed-init`); `Preflow::initWarm()` on floating point values
+  left a deficit made of flows each within the tolerance, which
+  `init( flow )` refused, so that the two phases ran on an elevator not
+  built: the deficit is now pushed along any positive flow, and the zero
+  flow is the start if the round-off still leaves one
+  (`lemon-warm-preflow-round-off`); `PreflowEngine::warm()` compared only
+  the nodes, the source and the sink of the network it was given with the
+  copy, and read another network of as many nodes as if it were the copied
+  one, past its end if it had fewer edges: it now goes from scratch when
+  the network has fewer edges, and its precondition that the edges copied
+  have the same ends is checked (`lemon-warm-preflow-network`); the vector
+  form of `add()` of `LemonTap`,
+  by which abLEMON notifies the two arcs of a new edge of an undirected
+  graph, opened a batch, whose close swallowed the exception of an
+  observer, so that abLEMON kept the edge and the guarantee was not the
+  strong one that the header states; it now emits the arcs one by one, an
+  exception at the second sending the erasure of the first to all the
+  observers and going on to abLEMON, which removes the edge
+  (`lemon-tap-edge`)
+
+- the overflows and the NaN that gave a wrong answer instead of a violated
+  contract: `feasibleCirculation()` on bounds whose difference or whose
+  sum at a node leaves `long long`; `minCostPerfectMatching()` and
+  `maxWeightMatchingGalil()` on weights beyond the range of their duals;
+  `FlowNetwork::addEdge()` past 2^30 - 1 edges; `kruskal()`, `prim()` and
+  the prototype of the shortest paths on a NaN weight, by an audit;
+  `ShortestPathsObserver::count()` and `distance()` out of range;
+  `ArrayGraph` throws `std::length_error` on more arcs than an `int`
+  numbers. `contract_graph.graph-overflows` checks them
+- the recursions as deep as a path made iterative: the simple cycles of
+  Johnson (`simpleCycles()`), the depth-first visit of `PointerGraph` and
+  `treeDiameter()` of a binary tree, which overflowed the stack on a chain
+  of 10^6 nodes (`contract_graph.graph-deep-chains`)
+- `MatrixGraph::insertNode()` leaves the graph as it was if it throws;
+  `ArrayGraph` copies a graph with no weights, as `PackedGraph` and
+  `IncidenceGraph`, which did not compile (`contract_graph.array-graph`); the
+  observer of the shortest paths repairs each seed once and tells
+  `SCRATCH_BY_ABORT`, not `SCRATCH_BY_EVENT`, when a repair stops at a
+  cycle that the solve from scratch finds not negative
+- `UniqueQueue::enqueue()` with `FORGET_OLD` leaves the queue as it was if
+  the copy of the item throws, and its move leaves the source empty, size
+  included; `ExpressionTree::evaluate()` reads a number whole by
+  `std::from_chars`, so that "2x" and "." violate the contract instead of
+  being 2 and throwing `std::invalid_argument`; `AhoCorasick` throws
+  `std::logic_error` on a search after `add()` without `build()` also with
+  the contracts off, where it read out of its table; the prefetch of the
+  intersection of sorted sets by vectors is no longer formed past the end
+  of the array; `WorkingSetHeap` no longer shifts by the width of
+  `std::size_t` on a 32-bit target
+- the claims of the headers and of the manual: the transparent lookups of
+  `FastHash` (those of Boost and of the standard containers only), the
+  bounds of `BTreeMap` in Table 8.6, the merge of `MeldableHeap` (the only
+  one of ADS, not the only one of logarithmic cost), the bounds of the
+  smooth, slim and multipass pairing heaps (Hartmann, Kozma, Sinnamon and
+  Tarjan 2021; Sinnamon and Tarjan 2023) in `PairingHeap.h` and section
+  9.15, the removals of `SpectralBloomFilter` (an inserted key only), the
+  places of the double hashing of `BloomFilter` on an m not a power of 2,
+  the blocks of `BlockedBloomFilter` (at most 2^32), the space of
+  `BinaryFuseFilter` below 10^6 keys, the blocks examined and indexed again
+  by `SpaceEfficientSortedSet`, the iterators of `RoaringBitmap` after a
+  swap, the unsigned keys of `ShiftKeys`, the rotation of a `List`, the
+  space of `SmallVector`, the default-constructible items of
+  `CubishArrayStack`, `TieredVector` and `ThreadedTree`, the cost of
+  `RangeTree::count()`, the recursion of `ArrayBinaryTree`, the equal
+  hashes of `PtrHash`, the probes of `StringSearch`, the empty row of
+  `RowFingerprint`, the bound of Dinic with unit capacities, the moves of
+  the matchings (`PerfectMatching.h`, `BlossomMatching.h`), the costs of
+  the graph observers and of `ListGraph`, and the lemma of the labels of
+  push-relabel (plain Goldberg-Tarjan)
+
+- `floydWarshall()` starts from the lightest of parallel edges, which a
+  `StaticGraph` allows, instead of the last one read ({(0,1,1), (0,1,5)}
+  gave a distance 5), and stops at the end of the first round that closes a
+  negative cycle, before the entries, which can fall exponentially in n,
+  overflow an integer type (about -2^33 on the complete digraph of 34 nodes
+  and costs -1, in `int`); its audit checks each row on the edges of the
+  graph, every copy included, by the conditions of Bellman and the
+  predecessors back to the source, instead of a matrix built as the
+  algorithm builds its own, which agreed with the wrong answer.
+  `kruskal( n , A , k )` with k > 0 on weights that are not integers sorts
+  each bucket of the counting sort within it, which kept the order of the
+  input (0.9 and 0.5 gave the heavier edge). `FlowNetwork` keeps the ends
+  of its flow: a `maxFlow( s , t )` for other ends, or after `assignFlow()`,
+  takes first the net flow into every other node as an excess or a deficit
+  and routes it as those of `setCapacity()`, in O(n + m), instead of
+  augmenting a flow conserved at the old ends (`maxFlow( 0 , 1 )` then
+  `maxFlow( 0 , 2 )` on 0 -> 1 -> 2 of capacity 1 gave 0). Sections 14.8.2,
+  14.9 and 14.10.3 of the manual say so, with Hougardy (2010) in the
+  bibliography
+- the bound `TspBound::BOOK` of `bbTsp()` takes the ceiling of a negative
+  half sum, which `( sum + 1 ) / 2` raised by 1 on an even sum, so that the
+  subtree of the optimum was pruned (cost -1 instead of -2 on
+  `{{0,0,0},{-1,0,0},{-1,-1,0}}`); `cliqueCertificate()` refuses a node of
+  S out of the graph, which it read out of bounds. Chapter 20 of the manual
+  says so
+- the event layer: a batch rolled back after a mute inside it spoiled the
+  events collected (`quiet()`) kept the events that followed the spoil,
+  and now keeps only its `Rebuilt` (`mod-spoil-rollback`); the observers of
+  a block (`attachAt()`) hear the `Rebuilt` of the structure, outside a
+  batch, in one and at the end of a mute, and are asked by `prepare()` and
+  `audit()` as those of the root (`mod-tree-block-rebuilt`), and attaching
+  one whose list has no `Rebuilt` to a structure that has it does not
+  compile; a static observer that leaves at an event is not told its
+  inverse when a later one throws (`mod-leave-rollback`); `inverse()` of
+  the shift by the least signed integer is itself modulo 2^w, with no
+  overflow (`mod-shift-inverse`); `Shadow` forwards to a view the kinds it
+  hears as `Rebuilt`
+- the event layer, round 10: an observer already told at `tell( e ,
+  undo )` that cannot hear the inverse (none, not in the list, or no
+  `on()` for it) gets `Rebuilt` instead of keeping the undone change
+  (`mod-undo-no-inverse`); the `Rebuilt` of a mute that ends inside a batch
+  opened after it began is collected by the batch, where it was lost
+  (`mod-mute-in-batch`); `UndoLog::rollback()` whose `apply()` throws keeps
+  the log exact, the batch back to its open on an undoable structure
+  (`mod-undolog-throw`); an observer whose `on()` throws in a group gets
+  its `group_end()` outside a channel too, the number of a dynamic
+  observer detached under a guard of `as()` is not given to another until
+  the guard ends, which no longer fails its precondition
+  (`mod-subject-gaps`); `now()` reaches the observers of the blocks, and
+  the `Group` of a block has the effects of its own events
+  (`engineered_blocks.mod-tree-block-gaps`); the observers of
+  `Reoptimization.h` compute from scratch at the query after one that
+  threw, which gave a half repaired solution as current
+  (`engineered_reopt.reopt-stale-on-throw`); found by the model-based
+  tests, an observer that asks to leave and throws later in the same batch
+  is gone, where it stayed attached and missed, and `ObservableArray`
+  declares the commutation of its events, so that the net events of a
+  batch no longer erase an index before a later one
+  (`mod-model-finds`)
+- the observers that missed events: `FenwickObserver` ignored `BulkErased`
+  and kept the values erased (`engineered_emitters.fenwick-bulk`), and
+  `PositionIndex`, `LemonMirror` and `NetworKitMirror` had no
+  `on( Rebuilt )`; they forget their state at `Rebuilt` and build it again
+  from the structure at the next read
+- the emitters that inserted an item of their own read it after the
+  insertion, which may free it: `ObservableArray::push_back( a[ 0 ] )`,
+  and `push( q.top() , ... )` of `DialQueue`, `RadixHeap` and
+  `BucketQueue`, make the event before the change
+  (`engineered_emitters.emit-self-insert`)
+- the observers of `Reoptimization.h` on parallel arcs (`StaticGraph`, a
+  multigraph through `FromBGL`): `SpanningForestObserver` takes the least
+  weight of each pair, from scratch (it took the last) and through the
+  changes of any copy, `AssignmentObserver` the least cost (the last), and
+  `MaxFlowObserver` the total capacity, moved by the copy that changes (it
+  set the capacity of the last copy to that of the first);
+  `engineered_dynamic.reopt-forest-parallel` and
+  `engineered_interop.bgl-parallel` check them. The documentation of
+  `LemonMirror` no longer says that the graphs of ADS have no parallel
+  arcs, and the mirror maps a pair to its first arc, the one that
+  `StaticGraph::setWeight()` changes; that of `Reoptimization.h` says that
+  the test of an event of the forest is O(log n) amortized
+
+- the visits of `bench/graphs.cpp` start at the least node of the largest
+  component, instead of the tail of the first edge, which on the geometric
+  graph of 10^6 nodes lay in a component of 4 nodes; `bench/run.sh` fetches
+  the road networks of the 9th DIMACS Challenge into `ADS_DIMACS` (by default
+  `~/.cache/ads-dimacs`) when they are missing and records in the header of
+  the results whether they were there, and without them the cells of the
+  case are named `geometric` instead of `road`, so that a geometric graph is
+  never reported as a road network. Appendix B of the manual says so, and
+  `results/README.md` marks the cells of that run to be measured again
+- `parallelInclusiveScan()` and `parallelExclusiveScan()` with an operation
+  that is not exactly associative (`exact_associative`, e.g., the sum of
+  doubles) are chained: a tile waits for the prefix of the tile before it
+  alone, and on one thread the scan goes by the same tiles, so that the
+  prefixes are the same on every executor and in every run; before, the
+  grouping of the look-back depended on the timing of the threads, and two
+  scans of the same doubles could differ in the last bits. The scans of the
+  integers keep the look-back. Section 25.6 of the manual says so, the test
+  `engineered_parallel.parallel-scan-doubles` checks 100 scans against
+  `Sequential` bit for bit
+- the locks of `ThreadPool`, which could wait for each other forever: a
+  thread in a call of a pool A that opened a run of A while another thread
+  waited in a run of A for the slot of the caller, and calls of A nested
+  below a call of another pool B (A, then B, then A), which waited for the
+  slot of A held by the same thread and let a nested run of A pass its
+  precondition. Each thread keeps a stack of the pools whose calls it is in,
+  so that a call of A finds its slot anywhere below and a run nested there
+  is refused; `bulk()` and `invoke()` wait for the slot of the caller only
+  on a thread in no call of any pool, and on a thread in a call of another
+  pool take it if free and otherwise make their calls on the caller, so
+  that two threads crossing two pools no longer wait for each other, and
+  `run()` on such a thread takes the mutex of the runs and the slot if free
+  and otherwise throws `contract_violation`, at every level of the
+  contracts, so that two runs of two pools, each in a call of the other,
+  no longer wait for each other (a run on another pool, allowed before
+  while it waited, is thus refused when that pool has a run open). Section
+  25.3 of the manual states the two
+  rules of the locks, the test `engineered_runtime.pool-lock-order` checks
+  the four cases under a watchdog. The mark of the caller of a run belongs
+  to the frame of the call: a task that a thread of `ThreadPool` steals
+  while it waits inside a call, the caller of a run included, runs with
+  `isRunCaller()` false, and the mark is back when it returns, while the
+  stack of the pools and the mark of a runtime that does not nest
+  (`detail::InsideCall`) are kept, since the thread still holds what they
+  describe; before, such a task saw `isRunCaller()` true. The same on
+  `OpenMPExecutor`, whose tasks of `bulk()` inside a region (a call of a
+  run) ran at a point of scheduling of the caller, e.g., the barrier that
+  ends the run, with `isRunCaller()` true, and on `TBBExecutor`, whose
+  threads take any task of the arena while they wait for a job (a caller
+  of a run in a `bulk()` took the calls of a job of another thread with
+  `isRunCaller()` true): each task of
+  `bulk()` and `invoke()` takes the mark of the frame that made it on its
+  thread, and false on any other (`detail::TaskMark`). Sections 25.3 and
+  25.5 of the manual say so, the test
+  `engineered_runtime.stolen-task-frame` checks it, with a `bulk()` of the
+  pool, a `bulk()` of a pool whose slot is taken and a refused `run()`
+  nested in a stolen task, and `stolen-task-frame-executors` on every
+  executor
+- the witness of the calls of `run()`, whose arrival was made only at the
+  level 3 of the contracts: in a program whose units have different levels,
+  a caller compiled at the level 3 whose workers ran the code that the
+  linker kept from a unit at the level 0 saw no arrival, failed the run
+  after `ADS_RUN_WITNESS_MS` and dropped its own call while the others had
+  run. Each call now adds one to the counter at every level and makes its
+  body unless the run has failed, while the wait and the failure, a bit of
+  the same counter set only from a count below p, stay at the level 3, and
+  `check()` throws at every level. Section 25.5 of the manual
+  says so, the test `contract-units` (two units at the levels 3 and 0, `make
+  test-contracts`) checks it
+- `ThreadPool::run( p , f )` with p > 1 called inside a call of the same
+  pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
+  returned), which could wait forever for the workers held by the enclosing
+  call, violates the precondition `! runNestedInACallOfThisPool()` and
+  throws `contract_violation` before it takes the mutex of the runs, at
+  every level of the contracts, `NDEBUG` included, and so does a run of
+  `FastFlowExecutor` nested in a call of one of its runs; a run of one call
+  and a run on another pool stay allowed. Section 25.5 of the manual says
+  so, the test `engineered_runtime.worker-run-nested` checks it under a
+  watchdog at every level
+- `TBBExecutor::run( p , f )` makes `f( 0 )` on the caller and each other
+  call on a thread of the executor, made the first time that too few are
+  idle and kept, instead of a `parallel_for` of oneTBB, which does not run
+  its tasks at the same time: `p` calls that met at a barrier, or
+  `feedbackFarm()`, whose master spins until its workers return results,
+  waited forever when oneTBB had fewer threads free than calls (more calls
+  than the hardware threads less one, another arena or a `global_control`
+  holding them, two runs at once). Two runs at once, or one nested in a call
+  of another, take distinct threads; the jobs of the calls still run in the
+  arena of the executor. Section 25.5 of the manual says so, the test
+  `engineered_runtime.tbb-run-together` checks 2 h calls at a barrier (h the
+  hardware threads), two runs of h at once, and a run and a farm with oneTBB
+  limited to one thread, each under a watchdog
+- `StealingFrontier::run()` calls the new `reset()` first, which sets the
+  counter of the termination back to the workers, clears the stop and
+  publishes again the bounds of the pairs held: a second run of a frontier,
+  e.g., an incremental search seeded again from `leftovers()`, began with
+  the counter at 0 and waited forever, and after a `stop()` it returned at
+  once. The precondition that a worker returns only after a `pop()` that
+  returned nothing is stated. Section 24.11 of the manual says so, the test
+  `engineered_runtime.stealing-frontier-rerun` checks two searches to the
+  end and a stopped one resumed from its leftovers, on every executor
+- CMake builds the benchmarks `succinct` and `compression`, with their
+  competitors under the prefix `ADS_BENCH_OPT` and the bit vectors of pasta
+  from `ADS_PASTA`, as the makefile does with `OPT` and `PASTA`
+- the benchmarks compare at equal parameters: the summary pairs each fixed
+  width of `DirectAccessCodes` with the `dac_vector` of sdsl of the same
+  width, no longer the default widths against both; `bench/ordered.cpp`
+  times `BTreeMap` also on `std::allocator`, the allocator of the other
+  maps; `bench/flows.cpp` has the case `rmf`, the networks of GENRMF, whose
+  cuts lie inside the network, beside `random`, whose flow the terminals
+  bound; `bench/memory.cpp` and `bench/allocators.cpp` print the version of
+  mimalloc, run with its default options as in mimalloc-bench, into the
+  header of the results; appendix B no longer lists the r-index of Prezza,
+  which no run had. `results/README.md` says which cells of its run these
+  corrections change
+- the documentation says what the code does: the counts of AVX-512 of the
+  nodes of `BTreeMap` hold when the program is compiled for AVX-512 (the
+  inline kernels follow the flags of the compilation); the join of
+  `ThreadPool::invoke()` steals from any deque, not by the leapfrogging of
+  Wagner and Calder; the README and section 1.13 name the families whose
+  structures tell their changes, which the succinct, compressed, string,
+  external and distributed ones do not; `ZeroPageAllocator` writes no 0 only
+  over a fresh mapping, since a C library may serve a large block from its
+  heap and clear it. Sections 5.9, 8.11 and 25.3 of the manual and the
+  theory pages say so
+
+- `detail::violated()`, the throw of a violated contract, is `ADS_COLD_PATH`
+  (cold and never inlined) instead of a plain inline function, so that a
+  caller marked `[[gnu::flatten]]` no longer inlines the building of the
+  message and the throw at each contract it reaches: with GCC, under the
+  sanitizers of addresses and of undefined behavior, such a caller took
+  gigabytes of memory and hours to compile. The hot path is the same, the
+  test of the condition staying inline. Section 1.7.1 of the manual says
+  so, the test `contract_flatten.flattened-caller` compiles a flattened
+  caller of a hash table, a heap, a deque and the searches of a graph
 - the figures of the site of the manual read on its dark theme, where their
   ink in dark grey on a transparent ground vanished: the build writes a
   variant of each of them for that theme, with its text and its lines
@@ -2009,6 +3301,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them all at once and its excesses overflowed a `long long` on networks
   whose maximum flow fits one (e.g., two edges of `LLONG_MAX` out of the
   source into a node)
+- the push-relabel of `FlowNetwork::maxFlow()` discharges each node from
+  its current arc, which stays at the arc that empties the excess and goes
+  back to the first at a relabeling (the arcs before it then give the new
+  label) and at each global labeling, so that the bound
+  O(n^2 sqrt(m)) of Cheriyan and Maheshwari stated in `PushRelabel.h`
+  holds: before, a node activated again at the same label scanned its
+  saturated arcs again from the first. Section 14.10.2 of the manual and
+  its glossary (current arc) say so
 - `maxDensitySegment()` multiplies the sums of the segments by their
   lengths, in the turns of its hull and in the comparison of the averages,
   on the integers of 64 bits for an integer `T` of at most 32 and on those
@@ -2076,6 +3376,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   relinked the nodes of the other heap, and the destructors freed one of
   them twice
 
+- an observer that throws at an event with no undo, or at the close of a
+  batch, no longer keeps the observers after it from hearing: they are told
+  all the same, the one that threw gets `Rebuilt` (or is marked as missed),
+  and the first exception goes on; an observer whose inverse throws, after
+  a failed `tell( e , undo )`, gets `Rebuilt` once the structure is undone,
+  instead of staying half updated with nobody told. The test of the case
+  attaches the thrower first
+- an event of a structure with dynamic observers costs the observers
+  attached, instead of every observer ever attached: the detached ones left
+  empty slots that each event visited, and the array of the slots grew
+  without bound; after 1000 observers attached and detached, an event of
+  `ObservableArray` with one observer costs 106 instructions instead of
+  15102 (102 with none detached before)
+- a delivery inside a delivery (a change made by an observer, or `now()`)
+  no longer clears the mark of the subject that a delivery is running, so
+  that `attach()` stays refused until the outermost delivery ends: with
+  the mark cleared, an `attach()` from an observer moved the slots under the
+  outer delivery, which wrote into the freed memory (with the contracts off
+  it did so with no nested change); the slots are now read again after each
+  call of an observer, and an observer that leaves inside a nested delivery
+  keeps its slot until the outermost one ends, instead of compacting the
+  list of the observers under it, which skipped the observer after it or
+  told it twice. Before, the observer after one that changed the structure
+  heard the change before the event that caused it
+- the bounds of the text and succinct structures that the code did not
+  meet: `levenshtein()` skips the diagonal transitions when $n - m$, a
+  lower bound of the distance, exceeds their limit $n / 48 + 128$, so that
+  a string of 129 bytes against one of $10^7$ takes the
+  $O( n \lceil m / 64 \rceil )$ blocks of Table 15.4 instead of some
+  $2 \cdot 10^{10}$ diagonal steps and $n / 12$ words;
+  `BVGraph::successors()` merges the three increasing parts of a list
+  instead of sorting them, $O( R d )$ as stated; the coding of `PPMModel`
+  keeps the symbols excluded in a sorted list instead of clearing a table
+  of the $\sigma$ symbols at every symbol; section 15.5.2 of the manual
+  counts the work arrays of a level of SA-IS; and `LAVector.h` and section
+  22.6 state the evaluation of the floating point under which a file is
+  read back. The tests `complexity.ch15` and `complexity.ch21` count the
+  peak bytes of the first and the bytes allocated per symbol of the coding
+  of PPM, `engineered_succinct.la-vector` checks the widths 62 and 63 on
+  random items of the whole range of 64 bits
+- the claims of the parallel kernels: `sort()` and `stableSort()` of
+  `ParallelSort.h` move a bucket of equality larger than $n / p$ back on
+  all the threads and go on sorting the larger buckets after it on all of
+  them, where the first such bucket sent the rest to the schedule LPT, one
+  thread per bucket; the header and section 25.7 no longer promise the
+  sequential result for the unstable sort, whose order of equivalent items
+  depends on the threads; `randomShuffle()` no longer reads before its
+  buffer when its first bucket is empty; and `biconnectedComponents( ex , g
+  )` adds up the walks of its ruling set by pointer jumping on the rulers,
+  in $O( \log n )$ rounds, where a tree was added up on one thread in some
+  $2 n / 64$ steps. The test `engineered_parallel.parallel-sort` has the
+  heavy key
 ## [0.1.0] - 2026-11-18
 
 ### Added

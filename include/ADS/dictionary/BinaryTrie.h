@@ -47,6 +47,11 @@
  * \f$ n \le 256 \f$, and at the leaf of the operation beyond. The
  * operations are defined in `BinaryTrie.tpp`.
  *
+ * The guarantees when a copy, a hash or an allocation throws (since 0.2.0):
+ * an insertion into `JumpTrie` gives the strong guarantee, the rest of the
+ * path made apart, with its entries of the tables taken away if one of them
+ * cannot be added.
+ *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, section 13.1 and exercise
  *      13.1

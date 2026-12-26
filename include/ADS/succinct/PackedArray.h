@@ -67,6 +67,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/parallel/Executor.h"
 
 #include <algorithm>
@@ -338,13 +339,20 @@ class TritArray
  template< class A >
  void persist( A & a );
 
+ /// whether the items meet the invariants that the queries need, each
+ /// byte below 243, in \f$ O( n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
- /// the five digits of each byte below 243, 1215 bytes
- static constexpr std::array< std::array< std::uint8_t , 5 > , 243 > DIGITS =
+ /// the five digits of each byte below 243, and of its value modulo 243
+ /// for the bytes above, which no array holds but a file may: 1280 bytes,
+ /// so that a byte read from a file indexes it in bounds
+ static constexpr std::array< std::array< std::uint8_t , 5 > , 256 > DIGITS =
    [] {
-    std::array< std::array< std::uint8_t , 5 > , 243 > d{};
-    for( int b = 0 ; b < 243 ; ++b )
+    std::array< std::array< std::uint8_t , 5 > , 256 > d{};
+    for( int b = 0 ; b < 256 ; ++b )
      for( int j = 0 , x = b ; j < 5 ; ++j , x /= 3 )
       d[ std::size_t( b ) ][ std::size_t( j ) ] = std::uint8_t( x % 3 );
     return( d );

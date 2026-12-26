@@ -21,9 +21,10 @@ namespace ADS
 template< class C , class F >
 std::map< C , int > huffmanLengths( const std::map< C , F > & freq )
 {
- std::map< C , int > len;
- for( const auto & [ c , s ] : huffman( freq ) )
-  len[ c ] = int( s.size() );
+ std::map< C , int > len;  // the depths of the leaves, no codeword built
+ detail::huffmanWalk( freq , [ & ]( const C & c , std::string_view s ) {
+  len.emplace( c , std::max( int( s.size() ) , 1 ) );
+  } );
  return( len );
  }
 
@@ -72,6 +73,11 @@ CanonicalHuffman< C >::CanonicalHuffman( const std::map< C , int > & lengths )
  for( int l = 1 ; l <= f_max ; ++l )
   for( std::size_t i = 0 ; i < f_symb[ l ].size() ; ++i )
    f_code[ f_symb[ l ][ i ] ] = f_fc[ l ] + i;
+ if constexpr( kByte ) {
+  f_tab.assign( 256 , { 0 , 0 } );
+  for( const auto & [ c , v ] : f_code )
+   f_tab[ static_cast< unsigned char >( c ) ] = { v , f_len.at( c ) };
+  }
  }
 
 template< class C >
@@ -105,6 +111,12 @@ std::string CanonicalHuffman< C >::code( const C & c ) const
 template< class C >
 void CanonicalHuffman< C >::encode( const C & c , PackedBitWriter & w ) const
 {
+ if constexpr( kByte ) {  // a byte: its place in the table, O( 1 )
+  const auto & [ v , l ] = f_tab[ static_cast< unsigned char >( c ) ];
+  ADS_PRE( l > 0 );
+  w.put( v , l );
+  return;
+  }
  const auto it = f_code.find( c );
  ADS_PRE( it != f_code.end() );
  w.put( it->second , f_len.at( c ) );
@@ -127,11 +139,12 @@ C CanonicalHuffman< C >::decode( PackedBitReader & r ) const
  std::uint64_t v = std::uint64_t( r.get() );
  int l = 1;
  while( v < f_fc[ l ] ) {  // a prefix of a longer code
-  ADS_PRE( l < f_max );
+  ADS_REQUIRE_INPUT( l < f_max , "a code of no symbol of Huffman" );
   v = 2 * v + std::uint64_t( r.get() );
   ++l;
   }
- ADS_PRE( v - f_fc[ l ] < f_symb[ l ].size() );
+ ADS_REQUIRE_INPUT( v - f_fc[ l ] < f_symb[ l ].size() ,
+		    "a code of no symbol of Huffman" );
  return( f_symb[ l ][ v - f_fc[ l ] ] );
  }
 
@@ -145,7 +158,7 @@ CanonicalHuffman< C >::decode( const std::vector< std::uint8_t > & bits ,
  text.reserve( n );
  for( std::size_t i = 0 ; i < n ; ++i )
   text.push_back( decode( r ) );
- ADS_PRE( r.position() <= r.size() );  // no bit past the end
+ ADS_REQUIRE_INPUT( r.position() <= r.size() , "a bit past the end" );
  return( text );
  }
 

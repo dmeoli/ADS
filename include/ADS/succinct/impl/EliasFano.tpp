@@ -148,6 +148,11 @@ inline BasicEliasFano< Lazy , U >::BasicEliasFano( std::span< const U > x )
 template< bool Lazy , class U >
 inline BitVector BasicEliasFano< Lazy , U >::shape( std::size_t n , U u )
 {
+ // a universe of 0 holds no item: that of a sequence ending at the largest
+ // value of U, x_{n-1} + 1 wrapped, rejected before the bits of H are
+ // counted from it
+ ADS_REQUIRE_INPUT( ( n == 0 ) || ( u > U( 0 ) ) ,
+		    "an item at the largest value of the universe type" );
  f_n = n;
  f_u = u;
  f_l = n > 0 ? Item::ell( n , u ) : 0;  // ell = ceil( log2( u / n ) )
@@ -177,7 +182,7 @@ inline BasicEliasFano< Lazy , U >::BasicEliasFano( I first , S last , U u )
  std::size_t i = 0;
  for( I it = first ; it != last ; ++it , ++i ) {
   const U y = *it;
-  ADS_PRE( y < u );
+  ADS_REQUIRE_INPUT( y < u , "an item not below the universe" );
   Item::append( L , Item::low( y , l ) , l );
   H.set( std::size_t( Item::high( y , l ) ) + i );
   }
@@ -220,11 +225,13 @@ BasicEliasFano< Lazy , U >::BasicEliasFano( E & ex , std::span< const U > x ,
    ex , 0 , chunks ,
    [ & ]( std::size_t c ) {
     const std::size_t a = c * C , b = std::min( n , a + C );
+    ADS_REQUIRE_INPUT( ( x[ a ] < u ) && ( x[ b - 1 ] < u ) ,
+		       "an item not below the universe" );
     Edge & g = edge[ c ];
     g.fw = ( std::size_t( Item::high( x[ a ] , l ) ) + a ) / 64;
     g.lw = ( std::size_t( Item::high( x[ b - 1 ] , l ) ) + b - 1 ) / 64;
     for( std::size_t i = a ; i < b ; ++i ) {
-     ADS_PRE( x[ i ] < u );
+     ADS_REQUIRE_INPUT( x[ i ] < u , "an item not below the universe" );
      Item::put( LW.data() , i * std::size_t( l ) , Item::low( x[ i ] , l ) ,
 		l );
      const std::size_t q = std::size_t( Item::high( x[ i ] , l ) ) + i;
@@ -422,13 +429,37 @@ template< class A >
 inline void BasicEliasFano< Lazy , U >::persist( A & a )
 {
  a( f_n , f_u , f_l , f_low , f_high );
- a.require(
-   ( f_l >= 0 ) && ( f_l <= 64 ) &&
-     ( f_low.size() == f_n * std::size_t( f_l ) ) &&
-     ( f_high.ones() == f_n ) &&
-     ( f_high.size() ==
-       ( f_n == 0 ? 0 : f_n + std::size_t( bucket( f_u - 1 ) ) + 1 ) ) ,
-   "the sizes of an EliasFano" );
+ // the width of the constructor, l low bits for each item, and a 1 of H
+ // for each item and a 0 for each bucket of the universe, with the selects
+ // of both, which access() and nextGEQ() read
+ a.require( ( f_n == 0 ) ? ( f_l == 0 )
+			 : ( f_u > 0 ) && ( f_l == Item::ell( f_n , f_u ) ) ,
+	    "the sizes of an EliasFano" );
+ a.requireSize( f_low.size() , persistCount( f_n , std::uint64_t( f_l ) ) ,
+		"the sizes of an EliasFano" );
+ const auto hb =
+   f_n == 0 ? persistCount( 0 ) : persistCount( bucket( f_u - 1 ) , 1 , 1 ,
+						1 );
+ a.requireSize( f_high.size() , hb ? persistCount( f_n , 1 , 1 , *hb ) : hb ,
+		"the sizes of an EliasFano" );
+ a.require( ( f_high.ones() == f_n ) && f_high.selects( false ) &&
+	      f_high.selects( true ) ,
+	    "the sizes of an EliasFano" );
+ }
+
+template< bool Lazy , class U >
+inline bool BasicEliasFano< Lazy , U >::persistAudit( void ) const
+{
+ if( ! ( ADS::persistAudit( f_low ) && ADS::persistAudit( f_high ) ) )
+  return( false );
+ // the items by the cursor, not decreasing and below the universe
+ U p{};
+ for( Cursor c = cursor() ; c.valid() ; c.next() ) {
+  if( ( c.value() < p ) || ! ( c.value() < f_u ) )
+   return( false );
+  p = c.value();
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

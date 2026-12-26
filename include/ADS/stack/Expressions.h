@@ -11,7 +11,9 @@
  *   notation, e.g., `5 9 8 + 4 6 * * 7 + *`: an operand is pushed, an
  *   operator pops its right operand \f$ t \f$ and then its left operand
  *   \f$ s \f$ and pushes \f$ s \mathbin{\mathrm{op}} t \f$, and the value is
- *   the one item left, in \f$ O( n ) \f$;
+ *   the one item left, in \f$ O( L ) \f$ on an expression of
+ *   \f$ L \f$ characters (\f$ O( n ) \f$ on \f$ n \f$ tokens of bounded
+ *   length), as the two translations below;
  * - `toPostfixParenthesized()` turns a fully parenthesized infix
  *   expression, e.g., `( 5 * ( ( ( 9 + 8 ) * ( 4 * 6 ) ) + 7 ) )`, into
  *   postfix: an operand goes to the output, an open parenthesis is skipped,

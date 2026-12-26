@@ -426,7 +426,8 @@ ADS_TEST( "sec11.1.bellman" )
 // negative, and against dagShortestPaths() on acyclic graphs with costs of
 // any sign; then on one node, an unreachable node, cycles of cost 0, a
 // deleted node, an unoriented graph and costs in double, r not a node, and
-// the audits on a negative cycle and on a cycle given to dagShortestPaths()
+// a negative cycle, which every frontier finds, and a cycle given to
+// dagShortestPaths()
 ADS_TEST( "sec11.2.prototype" )
 {
  for( unsigned s = 0 ; s < 30 ; ++s ) {
@@ -491,15 +492,11 @@ ADS_TEST( "sec11.2.prototype" )
  CHECK_THROWS( dagShortestPaths( holed , 2 ) , std::logic_error );
  CHECK_THROWS( dagShortestPaths( two , 2 ) , std::logic_error );
 
- // the audits: a negative cycle reachable from r for a frontier other than
- // QUEUE, which reports it instead, and a cycle for dagShortestPaths(),
- // even of cost 0
+ // a negative cycle reachable from r, which every frontier reports, and
+ // the audit of a cycle for dagShortestPaths(), even of cost 0
  const auto neg = make( 4 , G1 );
  for( Frontier f : all )
-  if( f == Frontier::QUEUE )
-   CHECK( shortestPaths( neg , 0 , f ).negativeCycle );
-  else
-   CHECK_THROWS( shortestPaths( neg , 0 , f ) , std::logic_error );
+  CHECK( shortestPaths( neg , 0 , f ).negativeCycle );
  CHECK_THROWS( dagShortestPaths( zero , 0 ) , std::logic_error );
  }
 

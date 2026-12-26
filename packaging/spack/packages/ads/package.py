@@ -24,6 +24,7 @@ class Ads(CMakePackage):
 
     depends_on("cxx", type="build")
     depends_on("cmake@3.21:", type="build")
+    depends_on("highway")
 
     def cmake_args(self):
         return [
@@ -32,7 +33,7 @@ class Ads(CMakePackage):
             self.define("ADS_WITH_GMP", False),
             self.define("ADS_WITH_BLAS", False),
             self.define("ADS_WITH_BOOST", False),
-            self.define("ADS_WITH_HIGHWAY", False),
+            self.define("ADS_WITH_HIGHWAY", True),
             self.define("ADS_WITH_LEMON", False),
             self.define("ADS_WITH_MPI", False),
             self.define("ADS_WITH_STDPAR", False),

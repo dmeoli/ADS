@@ -99,16 +99,15 @@ class RealTimeMinDeque
  public:
  using Item = T;  ///< the type of the items
 
- /// the empty deque, ordered by `less`
- explicit RealTimeMinDeque( C less = C() )
-     : f_A{ Array( 16 ) , Array( 16 ) } , f_cells( std::move( less ) ) { }
+ /// the empty deque, ordered by `less`; it allocates nothing, the first
+ /// push does
+ explicit RealTimeMinDeque( C less = C() ) : f_cells( std::move( less ) ) { }
 
  /// a copy, item by item, in \f$ O( n ) \f$ time
  RealTimeMinDeque( const RealTimeMinDeque & o );
 
- /// the items of `o`, which is left empty
- RealTimeMinDeque( RealTimeMinDeque && o ) noexcept
-     : f_A{ Array( 16 ) , Array( 16 ) } , f_cells( o.f_cells ) {
+ /// the items of `o`, which is left empty; it allocates nothing
+ RealTimeMinDeque( RealTimeMinDeque && o ) noexcept : f_cells( o.f_cells ) {
   swap( o );
   }
 

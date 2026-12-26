@@ -64,12 +64,14 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/RankSelect.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -212,6 +214,11 @@ class K2Tree
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// leaves holding the \f$ m \f$ edges, in \f$ O( n ) \f$ time, the
+ /// audit of a file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

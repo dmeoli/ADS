@@ -18,14 +18,15 @@
  *   SpanningForestObserver, against kruskal() and
  *   kruskal_minimum_spanning_tree() of Boost ("Boost kruskal");
  * - resolve flow, the maximum flow from 0 to n - 1, capacities in
- *   [ 1 , 1000 ]: MaxFlowObserver on the augmentations of Dinic, and with
- *   the warm Preflow of abLEMON as its engine ("ADS reopt Preflow", with
+ *   [ 1 , 1000 ]: MaxFlowObserver, its repairs by the augmentations of
+ *   Dinic and its solves from scratch by push-relabel, and with the warm
+ *   Preflow of abLEMON as its engine ("ADS reopt Preflow", with
  *   the rewritten headers of ADS::LEMON), against a FlowNetwork built
  *   once, its capacities set and its flow set back to zero by assignFlow()
  *   before each solve by Dinic ("ADS scratch", as the networks of the
  *   other libraries are kept), a FlowNetwork built again from the graph at
- *   each solve, as the observer does when it computes from scratch ("ADS
- *   scratch rebuilt"), the Preflow of abLEMON ("LEMON Preflow") and
+ *   each solve, as the observer does at its first query and after Rebuilt
+ *   ("ADS scratch rebuilt"), the Preflow of abLEMON ("LEMON Preflow") and
  *   push_relabel_max_flow() of Boost ("Boost push-relabel");
  * - resolve assign, the assignment of the q = sqrt( n ) rows to the q
  *   columns of random costs in [ 1 , 10^6 ]: Assignment by setCost(),

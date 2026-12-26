@@ -94,6 +94,7 @@
 #include "ADS/Portable.h"
 #include "ADS/Wide.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/memory/HugePageAllocator.h"
 #include "ADS/memory/Prefetch.h"
 
@@ -167,7 +168,8 @@ class PGMIndex
  /// \f]
  /// where closing a segment keeps the line through the crossing of the two
  /// extreme lines with the average of their slopes, not negative.
- /// \pre \f$ A \f$ is sorted (audit), \f$ n < 2^{32} \f$
+ /// \pre \f$ A \f$ is sorted (audit)
+ /// \throw std::length_error if \f$ n \ge 2^{32} \f$
  explicit PGMIndex( const std::vector< K > & A );
 
  /// the first place of an item not smaller than \f$ v \f$, `size()` if
@@ -240,6 +242,13 @@ class PGMIndex
  template< class A >
  void persist( A & a );
 
+ /// whether the items are sorted and the levels a chain of segments, the
+ /// first places of each level increasing, the first keys those of the
+ /// level below at those places (of the items, for the last level), and
+ /// the lines finite, in \f$ O( n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  /// the line of a segment: the predicted place of its first key and the
@@ -264,9 +273,11 @@ class PGMIndex
   template< class A >
   void persist( A & a ) {
    a( key , line , start );
-   a.require( ( line.size() == key.size() ) &&
-		( start.size() == key.size() + 1 ) ,
-	      "a level of a PGMIndex" );
+   a.require( ! key.empty() , "a level of a PGMIndex" );
+   a.requireSize( line.size() , persistCount( key.size() ) ,
+		  "the lines of a level of a PGMIndex" );
+   a.requireSize( start.size() , persistCount( key.size() , 1 , 1 , 1 ) ,
+		  "the places of a level of a PGMIndex" );
    }
   };
 

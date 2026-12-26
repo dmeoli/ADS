@@ -113,7 +113,8 @@ class MFSet
 
  /// the \f$ n \f$ components \f$ \{ 0 \} , \ldots , \{ n - 1 \} \f$ (the
  /// `Mfset( n )` of the book), with the given union and with the compression
- /// of the paths or not
+ /// of the paths or not; the elements and the sizes are `int`, so that
+ /// there are at most \f$ 2^{31} - 1 \f$ elements, the bound of the graphs
  /// \pre \f$ n \ge 0 \f$
  explicit MFSet( int n , Union u = Union::RANK , bool compress = true );
 

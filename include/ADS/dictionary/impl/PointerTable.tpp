@@ -40,8 +40,8 @@ PointerTable< T , Eq , A , P >::PointerTable( PointerTable && o ) noexcept
 
 
 template< class T , class Eq , class A , class P >
-PointerTable< T , Eq , A , P > &
-PointerTable< T , Eq , A , P >::operator=( PointerTable && o ) noexcept
+PointerTable< T , Eq , A , P > & PointerTable< T , Eq , A , P >::operator=(
+  PointerTable && o ) noexcept( detail::moveAssignNoexcept< A > )
 {
  if( this != &o ) {
   f_S = std::move( o.f_S );
@@ -388,8 +388,8 @@ PointerTable< T , Eq , A , P >::PointerTable( PointerTable && o ) noexcept
 
 template< class T , class Eq , class A , class P >
  requires detail::BoostPointerPlaces< A , P >
-PointerTable< T , Eq , A , P > &
-PointerTable< T , Eq , A , P >::operator=( PointerTable && o ) noexcept
+PointerTable< T , Eq , A , P > & PointerTable< T , Eq , A , P >::operator=(
+  PointerTable && o ) noexcept( detail::moveAssignNoexcept< A > )
 {
  if( this != &o ) {
   f_set = std::move( o.f_set );

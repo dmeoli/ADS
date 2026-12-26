@@ -43,6 +43,8 @@ Algebra.h                             advanced
 Capabilities.h                        core     the vocabulary of the
                                                capabilities
 Contract.h                            core     the contracts of every header
+Count.h                               core     the counter that counts
+                                               nothing
 Iterators.h                           core     the iterators of the containers
 Modification.h                        advanced
 Namespace.h                           core     the inline namespaces of the
@@ -52,6 +54,7 @@ Simd.h                                core     the vector kernels of the
                                                structures, on Highway
 SimdInline.h                          core     the vector kernels inlined in
                                                the searches, on Highway
+Stopwatch.h                           core     the time of the computations
 Wide.h                                core     the arithmetic of two words
 
 algorithm/AkraBazzi.h                 base
@@ -108,6 +111,7 @@ compression/Rans.h                    advanced
 compression/StreamVByte.h             advanced
 compression/Tans.h                    advanced
 
+concurrent/AtomicMinMax.h             advanced
 concurrent/Backoff.h                  advanced
 concurrent/ConcurrentBTreeMap.h       advanced
 concurrent/ConcurrentCuckooTable.h    advanced
@@ -128,6 +132,7 @@ concurrent/MultiQueue.h               advanced
 concurrent/Reclaim.h                  advanced
 concurrent/SPSCQueue.h                advanced
 concurrent/SingleWriterFlatTable.h    advanced
+concurrent/SpinBarrier.h              advanced
 concurrent/StealablePriorityQueue.h   advanced
 concurrent/WorkPool.h                 advanced
 concurrent/WorkStealingDeque.h        advanced
@@ -607,6 +612,8 @@ graph/Matching.h                      uses graph/BlossomMatching.h
                                            the matchings of Edmonds
 graph/MaxFlow.h                       uses graph/PushRelabel.h
                                            the way PUSH_RELABEL
+graph/ShortestPaths.h                 uses priority/IndexedDaryHeap.h
+                                           the 4-ary heap of dijkstra()
 graph/Visit.h                         uses graph/StrongComponents.h
                                            the components by one visit
 intractable/BranchAndBound.h          uses Modification.h
@@ -617,6 +624,10 @@ priority/PriorityQueue.h              uses priority/QueueCustomization.h
                                            the access to the queues
 queue/RealTimeMinQueue.h              uses queue/SlidingAggregate.h
                                            the real-time queue it shares
+queue/UniqueQueue.h                   uses dictionary/FlatHashTable.h
+                                           the index of the hashed queue
+sequence/TreapList.h                  uses sequence/SmallVector.h
+                                           the path of an insertion
 sequence/Treque.h                     uses queue/RingDeque.h
                                            the two halves
 set/Bag.h                             uses dictionary/FlatHashTable.h
@@ -633,6 +644,8 @@ string/SuffixArray.h                  uses search/RangeMinimum.h
                                            the minima of the LCP array
 string/SuffixArray.h                  uses sort/RadixSort.h
                                            the radix sort of the ranks
+string/SuffixArray.h                  uses string/SuffixSorting.h
+                                           the engineered suffix array
 string/SuffixTree.h                   uses search/RangeMinimum.h
                                            the minima of the Euler tour
 succinct/BalancedParentheses.h        uses succinct/CompactRankSelect.h
@@ -651,6 +664,8 @@ tree/RandomizedSearchTree.h           uses numeric/RandomGenerators.h
                                            the uniform draws
 tree/SearchTree.h                     uses tree/JoinAlgorithms.h
                                            the operations based on join
+tree/Treap.h                          uses sequence/SmallVector.h
+                                           the path of an insertion
 tree/Treap.h                          uses tree/JoinAlgorithms.h
                                            the operations based on join
 

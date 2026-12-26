@@ -27,9 +27,22 @@ template< Graph G , class S >
 ShortestPathTree< typename G::Weight >
 shortestPaths( const G & g , int r , S & frontier , FrontierCounts * c )
 {
+ if( c ) {
+  *c = FrontierCounts();
+  return( shortestPaths( g , r , frontier , *c ) );
+  }
+ NoCounts none;
+ return( shortestPaths( g , r , frontier , none ) );
+ }
+
+template< Graph G , class S , FrontierCounters K >
+ requires PrototypeFrontier< S , typename G::Weight >
+ShortestPathTree< typename G::Weight >
+shortestPaths( const G & g , int r , S & frontier , K & counts )
+{
  constexpr bool fifo = requires { requires S::fifo; };
  ADS_PRE( g.hasNode( r ) && frontier.empty() );
- ADS_AUDIT( fifo || ! reachesNegativeCycle( g , r ) );
+ ADS_AUDIT( detail::orderedWeights( g ) );  // no NaN
  using D = typename G::Weight;
  const D INF = infinity< D >();
  const int n = g.bound();
@@ -38,7 +51,12 @@ shortestPaths( const G & g , int r , S & frontier , FrontierCounts * c )
  R.T.assign( n , NIL );
  std::vector< bool > b( n , false );
  std::vector< int > count( fifo ? n : 0 , 0 );
- FrontierCounts k;
+ // with the other frontiers the edges of the walk that gave each distance:
+ // n of them repeat a node x, whose distance fell along the walk from x
+ // to x, a cycle of negative cost; without one every walk is a path
+ std::vector< int > len( fifo ? 0 : n , 0 );
+ bool cycle = false;
+ K k = counts;  // in a local, not behind the closure
 
  R.d[ r ] = D( 0 );
  b[ r ] = true;
@@ -52,10 +70,10 @@ shortestPaths( const G & g , int r , S & frontier , FrontierCounts * c )
   if constexpr( fifo )
    if( ++count[ u ] > n ) {
     // a node is extracted at most n times by a queue, unless there is a
-    // negative cycle; the other frontiers have no such bound
+    // negative cycle; the other frontiers have no such bound, and count
+    // the edges of the walks instead
     R.negativeCycle = true;
-    if( c )
-     *c = k;
+    counts = k;
     return( R );
     }
   g.forEachEdge( u , [ & ]( int v , const D & w ) {
@@ -65,6 +83,9 @@ shortestPaths( const G & g , int r , S & frontier , FrontierCounts * c )
     const bool first = ( R.d[ v ] == INF );
     R.d[ v ] = nd;
     R.T[ v ] = u;
+    if constexpr( ! fifo )
+     if( ( len[ v ] = len[ u ] + 1 ) >= n )
+      cycle = true;
     if( ! b[ v ] ) {
      frontier.add( v , nd , first );  // (3)
      ++k.adds;
@@ -76,9 +97,14 @@ shortestPaths( const G & g , int r , S & frontier , FrontierCounts * c )
      }
     }
    } );
+  if constexpr( ! fifo )
+   if( cycle ) {
+    R.negativeCycle = true;
+    counts = k;
+    return( R );
+    }
   }
- if( c )
-  *c = k;
+ counts = k;
  ADS_AUDIT( isShortestPathTree( g , r , R ) );
  return( R );
  }
@@ -126,6 +152,16 @@ ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
 
 template< Graph G >
 auto dijkstra( const G & g , int r )
+{
+ ADS_PRE( g.hasNode( r ) );
+ const int n = g.bound();
+ IndexedDaryHeap< typename G::Weight , 4 > Q( std::max( n , 1 ) );
+ PriorityFrontier S( Q , n );
+ return( shortestPaths( g , r , S ) );
+ }
+
+template< Graph G >
+auto dijkstraList( const G & g , int r )
 {
  return( shortestPaths( g , r , Frontier::LIST ) );
  }
@@ -194,29 +230,28 @@ bool isShortestPathTree( const G & g , int r ,
      ( int( R.T.size() ) != g.bound() ) || ( R.d[ r ] != D( 0 ) ) ||
      ( R.T[ r ] != NIL ) )
   return( false );
+ // one pass over the arcs: no arc violates the condition, and each node
+ // v reached but r has an arc ( T[ v ] , v ) that is tight, which marks it
+ std::vector< char > tight( std::size_t( g.bound() ) , 0 );
  bool ok = true;
- for( int v : g.V() ) {
-  if( v == r )
-   continue;
-  if( R.d[ v ] == INF ) {
-   ok = ok && ( R.T[ v ] == NIL );
-   continue;
-   }
-  const int u = R.T[ v ];
-  if( ! g.hasNode( u ) || ( R.d[ u ] == INF ) )
-   return( false );
-  bool found = false;  // d[ v ] = d[ u ] + w( u , v )
-  g.forEachEdge( u , [ & ]( int x , const D & w ) {
-   if( ( x == v ) && ( R.d[ u ] + w == R.d[ v ] ) )
-    found = true;
-   } );
-  ok = ok && found;
-  }
- for( int u : g.V() )  // no edge violates the condition
+ for( int u : g.V() )
   if( R.d[ u ] != INF )
    g.forEachEdge( u , [ & ]( int v , const D & w ) {
     ok = ok && ! ( R.d[ u ] + w < R.d[ v ] );
+    if( ( R.T[ v ] == u ) && ( R.d[ u ] + w == R.d[ v ] ) )
+     tight[ v ] = 1;
     } );
+ for( int v : g.V() ) {
+  if( v == r )
+   continue;
+  if( R.d[ v ] == INF )
+   ok = ok && ( R.T[ v ] == NIL );
+  else {
+   const int u = R.T[ v ];
+   ok = ok && ( u >= 0 ) && ( u < g.bound() ) && g.hasNode( u ) &&
+	( R.d[ u ] != INF ) && tight[ v ];
+   }
+  }
  return( ok );
  }
 

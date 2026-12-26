@@ -44,6 +44,10 @@
 #                                  prefetch on Google Highway [see Simd.h     #
 #                                  and Prefetch.h], HWY=<prefix> the same as  #
 #                                  HWY_ROOT=<prefix>                          #
+#           $(ADS_SIMD_DISPATCH) = 1 for the kernels of Highway compiled for  #
+#                                  every set of instructions and chosen when  #
+#                                  the program runs, 0 (the default) for the  #
+#                                  set of the flags of the compiler           #
 #           $(ADS_WITH_LEMON)    = the same for the interoperation with LEMON #
 #                                  [see include/ADS/interop/lemon], whose     #
 #                                  flags go in $(ADSLEMONINC) alone, so that  #
@@ -280,6 +284,10 @@ endif
 ifeq ($(ADSHWYON),1)
     ADSINC += -DADS_WITH_HIGHWAY $(libHighwayINC)
     ADSLIB += $(libHighwayLIB)
+endif
+ADS_SIMD_DISPATCH ?= 0
+ifeq ($(ADSHWYON)$(ADS_SIMD_DISPATCH),11)
+    ADSINC += -DADS_SIMD_DISPATCH=1
 endif
 
 # LEMON, for the interoperation with it: the same, its flags apart

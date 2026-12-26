@@ -56,15 +56,18 @@
  * \f$ d( s ) = 0 \f$, where each sum is the one of the computer (for the
  * floating points too, since a sum with a cost that is not negative does
  * not decrease, the property on which the algorithm of Dijkstra rests; see
- * Lemma 5 of \ref theory_parallel_sssp).
+ * \manual{25-parallel,lem-25-24,Lemma 25.24} of the manual).
  *
  * Each step costs work proportional to the arcs of its nodes and depth
  * proportional to the arcs of one node, a chunk of the frontier and the
- * fusion of one thread; a node is relaxed once with Dijkstra, more often
- * here, as many times as its distance falls after it was relaxed, which a
- * smaller \f$ \Delta \f$ or \f$ \rho \f$ makes rarer at the price of more
- * steps (the trade of the stepping algorithms; see \ref
- * theory_parallel_sssp).
+ * fusion of one thread, plus, in `rhoStepping()`, the gathering of its
+ * \f$ a \f$ active nodes into the extracted ones and the others, of depth
+ * \f$ O( a / 4096 + 2^{13} ) \f$ by blocks and \f$ O( a ) \f$ for the
+ * two vectors that it initializes on the calling thread; a node is
+ * relaxed once with Dijkstra, more often here, as many times as its
+ * distance falls after it was relaxed, which a smaller \f$ \Delta \f$ or
+ * \f$ \rho \f$ makes rarer at the price of more steps (the trade of the
+ * stepping algorithms; see \ref theory_parallel_sssp).
  *
  * The contracts [see `Contract.h`]: \f$ s \f$ is a node, the costs are not
  * negative, \f$ \Delta > 0 \f$ and \f$ \rho \ge 1 \f$; the distances are
@@ -106,6 +109,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/concurrent/AtomicMinMax.h"
 #include "ADS/graph/Graph.h"
 #include "ADS/graph/ShortestPaths.h"
 #include "ADS/graph/StaticGraph.h"

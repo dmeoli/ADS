@@ -48,7 +48,7 @@
  *   \f$ O( \log n ) \f$ stack. The same tree comes from the sorted list in
  *   \f$ O( n ) \f$ by building the subtrees in symmetric order, and any tree
  *   is rebalanced in place, in \f$ O( n ) \f$ time and \f$ O( 1 ) \f$ space,
- *   by the algorithm of Day, Stout and Warren.
+ *   by the algorithm of Day, Stout and Warren (not implemented here).
  * - `fromPreorderInorder( pre , in )` rebuilds the binary tree of distinct
  *   values whose previsit is `pre` and whose invisit is `in`. The first value
  *   of `pre` is the root and splits `in` into the two subtrees; rather than

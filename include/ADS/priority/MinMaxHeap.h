@@ -4,7 +4,7 @@
 /** @file
  * Two double-ended priority queues of plain items, beyond the book: the
  * best and the worst item by `better( a , b )` (\f$ a \f$ before \f$ b \f$)
- * both at hand, both removable in \f$ O( \log n ) \f$ time.
+ * both at hand, both removable in \f$ O( \log n ) \f$ amortized time.
  *
  * - `MinMaxHeap` is the min-max heap of Atkinson, Sack, Santoro and
  *   Strothotte: a binary heap in a vector whose levels alternate, the even
@@ -37,7 +37,7 @@
  * heap straight from the sorted items, the node \f$ j \f$ holding the
  * \f$ j \f$-th best and the \f$ j \f$-th worst; a min-max heap by the
  * construction from the bottom up of Atkinson et al.). Both costs are paid
- * by the run, \f$ O( \log n ) \f$ amortized per removal.
+ * by the run, \f$ O( \log n ) \f$ amortized per removal and per push.
  *
  * The contracts [see `Contract.h`]: `min()`, `max()`, `popMin()` and
  * `popMax()` need a queue that is not empty; the invariant, checked on
@@ -102,7 +102,8 @@ class MinMaxHeap
  explicit MinMaxHeap( Better better = Better() )
      : f_better( std::move( better ) ) { }
 
- /// pushes \f$ x \f$, in \f$ O( \log n ) \f$ time
+ /// pushes \f$ x \f$, in \f$ O( \log n ) \f$ amortized time (the first push
+ /// after a sorted run of removals rebuilds the heap in \f$ O( n ) \f$)
  ///
  /// In pseudocode (Atkinson, Sack, Santoro and Strothotte, beyond the
  /// book), \f$ \mathrm{up}_{\min} \f$ and \f$ \mathrm{up}_{\max} \f$
@@ -273,7 +274,8 @@ class IntervalHeap
  explicit IntervalHeap( Better better = Better() )
      : f_better( std::move( better ) ) { }
 
- /// pushes \f$ x \f$, in \f$ O( \log n ) \f$ time
+ /// pushes \f$ x \f$, in \f$ O( \log n ) \f$ amortized time (the first push
+ /// after a sorted run of removals rebuilds the heap in \f$ O( n ) \f$)
  ///
  /// In pseudocode (van Leeuwen and Wood, beyond the book), the node
  /// \f$ j \f$ in the places \f$ 2 j \f$ (its \f$ \mathit{lo} \f$) and

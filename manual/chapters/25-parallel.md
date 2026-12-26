@@ -64,7 +64,7 @@ one thread they lose only a constant factor. [Table
 | $p$ | the threads of an executor, its `concurrency()`, the calling thread included where it works |
 | $W$, $D$ | the work and the depth of a computation |
 | $T_p$ | the time on $p$ threads, so that $T_1 = W$ and $T_\infty = D$ |
-| $g$, $B$, $\bar{B}$ | the grain, i.e., the least number of indices of a block of a loop (`kGrain` $= 1024$ by default), the number of blocks, and the most blocks of a loop (`kBlocks` $= 64$ by default) |
+| $g$, $B$, $\bar{B}$ | the grain, i.e., the least number of indices of a block of a loop (`kGrain` $= 1024$ by default), the number of blocks, and the most blocks of a loop (`kBlocks` $= 4096$ by default) |
 | $\oplus$ | an associative operation of a reduction or of a prefix sum |
 | $n$, $m$ | the items of the input; the nodes and the arcs of a graph |
 
@@ -124,13 +124,18 @@ $\max_b w_b$ after its claim, which comes at $t^*$ at the latest. $\square$
 
 The cut into at most $\bar{B}$ blocks of at least `kGrain` indices trades
 the loss $p / B$ of [Lemma 25.2](25-parallel.md#lem-25-2) against the cost
-of a claim, a fetch-and-add on a shared line of the cache. The default of
-64 blocks (since 0.2.0, as is the last parameter `blocks` that sets
-$\bar{B}$; before, 256 blocks and no such parameter) leaves 8 of them to
-each of 8 threads, a loss of at most 1/8, and keeps the blocks of a sum of
-$10^6$ integers of 64 bits at 125 KB; a loop whose calls cost very
-different times (e.g., one on the nodes of a
-frontier of a graph) passes a larger $\bar{B}$ and a smaller grain.
+of the claims, compare-and-swaps on a shared line of the cache; with $B <
+p$ blocks at most $B$ threads work, an efficiency of $( B / p ) / \lceil B /
+p \rceil$. The default of 4096 blocks (since 0.2.0, as is the last
+parameter `blocks` that sets $\bar{B}$; before, 256 blocks and no such
+parameter) gives a block to each of the threads of a machine of hundreds of
+them as soon as a loop has $4096 g$ indices, and its claims stay few, since
+the pool claims runs of consecutive blocks
+([§25.3](25-parallel.md#sec-25-3)), whose bound is that of [Lemma
+25.4](25-parallel.md#lem-25-4); a sum of $10^6$ integers of 64 bits has
+blocks of $g = 1024$ indices, 8 KB. A loop whose calls cost very different
+times (e.g., one on the nodes of a frontier of a graph) passes a smaller
+grain.
 
 ## 25.2 Executors {#sec-25-2}
 
@@ -245,7 +250,42 @@ threads starts $p - 1$ of them, the *workers*. In addition, the thread that
 calls one of its operations is the $p$-th, which works as the others do until
 its call returns. Threads outside the pool take the place of the $p$-th one at
 a time (the others wait on a mutex), while a thread of the pool keeps its
-place, which it finds in a variable of the thread. Each of the $p$ places, a
+place, which it finds in a variable of the thread: a stack of the pools whose
+calls the thread is in, each with its place there, on which a worker has its
+pool at the bottom and a call of a pool not on the stack pushes it until it
+returns (since 0.2.0). A thread inside a call of a pool $A$ that calls a pool
+$B$, whose call calls $A$ again, thus finds $A$ below $B$ and keeps its place
+in $A$, instead of waiting for the place of the $p$-th that it holds itself.
+The locks of the pool obey two rules (since 0.2.0), by which a thread that
+holds a place of a pool never waits for a mutex of a pool, and hence no two
+threads wait for each other on them: (i) `bulk()` and `invoke()` wait for the
+place of the $p$-th only on a thread whose stack is empty, i.e., that holds no
+place of any pool, while on a thread inside a call of another pool they take it
+if it is free and otherwise make their calls on the caller, one after the other
+(two threads, each in a call of one of two pools that calls the other, would
+otherwise wait for each other forever); (ii) `run()` takes the mutex of the
+runs before the place of the $p$-th, never while it holds the place of its own
+pool, since a run nested in a call of the pool is refused
+([§25.5](25-parallel.md#sec-25-5)), and waits for the two only on a thread
+whose stack is empty; on a thread inside a call of another pool it takes them
+if they are free, and otherwise violates its precondition and throws
+`contract_violation`, at every level of the contracts, rather than make its
+calls one after the other on the caller, since the calls of a run may wait for
+each other (two runs of two pools, each in a call of the other, would otherwise
+wait for each other forever). The entry of a call is thus one ordered protocol:
+`run()` takes the mutex of the runs and then the place of the $p$-th, `bulk()`
+and `invoke()` the place alone, and each releases them on return. The mutex of
+the runs is held only by the caller of a run, from its entry to its return, and
+the place of the $p$-th by a caller from outside the pool for the time of its
+call. A thread that waits for the place holds at most the mutex of the runs of
+the same pool, since its stack is empty, and a thread that holds the place
+waits for no mutex at all, since its stack is not; a chain of waits has
+therefore at most two links (a caller of `run()` waiting for the mutex of the
+runs, held by another caller that waits for the place, held by a call that
+waits for nothing) and no cycle, and each holder releases what it holds as soon
+as its calls return. The mutex promises no fairness: a caller of `run()` that
+holds the mutex of the runs may wait while later calls of `bulk()` take the
+place before it. Each of the $p$ places, a
 *slot*, is a deque of work stealing of [Chase and Lev
 2005](Z-bibliography.md#ref-chase2005) (`WorkStealingDeque`, cf.
 [§24.5](24-concurrent.md#sec-24-5)) together with the state of a generator of
@@ -285,15 +325,23 @@ of the caller: a counter $\mathit{next}$ of the calls not yet claimed, and a
 count $\mathit{out}$ of the *tokens* of the job given out. It pushes $h =
 \min\{ p - 1 , n - 1 \}$ tokens, each a pointer to the job, on the deque of the
 caller ([Figure 25.1](25-parallel.md#fig-25-1)). A thread that runs a token (a
-thief, or the caller) claims calls from the counter by a fetch-and-add until
-none is left. Then it gives the token back by decrementing $\mathit{out}$, its
-last access to the job. Meanwhile, the caller claims calls as well, takes back
-from the bottom of its deque the tokens that nobody stole, and waits for
-$\mathit{out}$ to reach 0 ([Algorithm 25.2](25-parallel.md#alg-25-2)). While it
-waits, it runs the tasks it steals, and therefore helps a call nested in a call
-$f( i )$ of another thread. Note that no task is allocated: the tasks of the
-pool are the tokens of the jobs and the pending calls of `invoke()`, both on
-the stacks of the threads that wait for them.
+thief, or the caller) claims calls from the counter until none is left, a run
+of $k = \max\{ 1 , \lfloor r / ( 2 p ) \rfloor \}$ consecutive calls at a time
+when $r$ are left, by a compare-and-swap from $\mathit{next}$ to
+$\mathit{next} + k$ (the guided self-scheduling of [Polychronopoulos and Kuck
+1987](Z-bibliography.md#ref-polychronopoulos1987), since 0.2.0; before, one
+call per fetch-and-add). Each claim leaves at most $( 1 - 1 / ( 4 p ) ) r$
+calls while $r \ge 4 p$, and hence a job of $n$ calls makes at most $4 p ( \ln(
+n / ( 4 p ) ) + 1 )$ claims, while the last ones, of one call each, keep the
+balance of a claim per call. Then the thread gives the token back by
+decrementing $\mathit{out}$, its last access to the job. Meanwhile, the caller
+claims calls as well, takes back from the bottom of its deque the tokens that
+nobody stole, and waits for $\mathit{out}$ to reach 0 ([Algorithm
+25.2](25-parallel.md#alg-25-2)). While it waits, it runs the tasks it steals,
+and therefore helps a call nested in a call $f( i )$ of another thread. Note
+that no task is allocated: the tasks of the pool are the tokens of the jobs and
+the pending calls of `invoke()`, both on the stacks of the threads that wait
+for them.
 
 ![Figure 25.1. The deques of a `ThreadPool` of
 $p = 4$ threads after the caller (slot 0) has pushed the $h = 3$ tokens of a
@@ -339,16 +387,24 @@ a job of tokens on the deques of Chase and Lev.
 
 In Algorithm 25.2, the procedure $\mathrm{work}$ is the body of a token. When a
 call throws, its exception is kept and the counter is set to $n$, at which the
-other threads stop claiming (line 13); a thief that runs a token gives it back
-by a decrement of $\mathit{out}$ with release, its last access to the job. The
-take-back of the lines 6 and 7 stops at the first task that is not a token of
-the job, and pushes it again.
+other threads stop claiming and stop their runs (line 14); a thief that runs a
+token gives it back by a decrement of $\mathit{out}$ with release, its last
+access to the job. The take-back of the lines 6 and 7 stops at the first task
+that is not a token of the job, and pushes it again.
 
 <span id="lem-25-3"></span>**Lemma 25.3.** *Each deque holds only the tokens
 of jobs whose `bulk()` has not returned and the pending calls of `invoke()`
 that has not returned, in the order in which their calls were entered; hence
 the take-back of [Algorithm 25.2](25-parallel.md#alg-25-2) takes only tokens
 of the job it serves, and a job never outlives the frame that holds it.*
+
+The lemma holds also when an allocation throws: `bulk()` makes the room of
+all its tokens in the deque (`WorkStealingDeque::reserve()`,
+[§24.5](24-concurrent.md#sec-24-5)) before it pushes the first, and the
+pushes after it cannot throw, so that a doubling that fails throws before
+any token of the job is on the deque (since 0.2.0; before, it could throw
+after some of them, which a thief could then run on a frame already
+unwound).
 
 *Proof.* By induction on the calls of one thread, which nest. A call of
 `bulk()` pushes its tokens above what the enclosing calls left on the deque.
@@ -368,13 +424,18 @@ job ends by $n c / p + c + \frac{1}{p} \sum_k s_k$; if the steals of the tokens
 follow one another at intervals of $\sigma$, this is at most $n c / p + c + (
 p - 1 ) \sigma / 2$.*
 
-*Proof.* Let $t^*$ be the instant of the last claim. As in the proof of [Lemma
-25.2](25-parallel.md#lem-25-2), a thread that started before $t^*$ is busy from
-$s_k$ to $t^*$. Hence, $\sum_k ( t^* - s_k ) \le n c$, i.e., $t^* \le n c / p +
-\frac{1}{p} \sum_k s_k$, and the last call ends by $t^* + c$. Now, the tokens
-lie on one deque and are stolen from its top one at a time, by a
-compare-and-swap each; thus, $s_k \le k \sigma$, whose mean over $k = 0 ,
-\ldots , p - 1$ is $( p - 1 ) \sigma / 2$. $\square$
+*Proof.* Let the run that ends last be claimed at the instant $t$, with $r$
+calls left, and have $m$ calls. As in the proof of [Lemma
+25.2](25-parallel.md#lem-25-2), calls were left at every instant before $t$,
+and hence a thread that started before $t$ is busy from $s_k$ to $t$, on calls
+claimed before $t$, which are $n - r$. Hence, $\sum_k ( t - s_k ) \le ( n - r
+) c$, i.e., $t \le ( n - r ) c / p + \frac{1}{p} \sum_k s_k$, and the job ends
+at $t + m c$. If $m = 1$, this is at most $n c / p + c + \frac{1}{p} \sum_k
+s_k$, since $r \ge 1$. Otherwise $m \le r / ( 2 p )$, and $t + m c \le n c /
+p - r c / ( 2 p ) + \frac{1}{p} \sum_k s_k$, which is less. Now, the tokens lie
+on one deque and are stolen from its top one at a time, by a compare-and-swap
+each; thus, $s_k \le k \sigma$, whose mean over $k = 0 , \ldots , p - 1$ is $(
+p - 1 ) \sigma / 2$. $\square$
 
 The serialized steals of [Lemma 25.4](25-parallel.md#lem-25-4) are the price
 of a job that allocates nothing. One can instead let the thieves spread the
@@ -387,12 +448,22 @@ grain of indices per block.
 **The fork and join.** `invoke( f , g )` pushes $g$ as a task on the deque
 of the caller and runs $f$; then it takes $g$ back and runs it, unless a
 thief stole it, in which case it waits for $g$ while stealing other tasks
-([Algorithm 25.3](25-parallel.md#alg-25-3)). This is the leapfrogging of
-[Wagner and Calder 1993](Z-bibliography.md#ref-wagner1993): a thread that
-waits still works, on tasks that some thread would otherwise run later. If
+([Algorithm 25.3](25-parallel.md#alg-25-3)). This is a join by stealing any
+task: a thread that waits still works, on tasks that some thread would
+otherwise run later, taken from a random victim first and then from every
+deque in turn. It is not the leapfrogging of [Wagner and Calder
+1993](Z-bibliography.md#ref-wagner1993), in which the thread that waits steals
+only from the thief of $g$. If
 the take finds a task other than $g$, the task belongs to an enclosing call
 (cf. [Lemma 25.3](25-parallel.md#lem-25-3)), and it is pushed back for that
-call.
+call. A stolen task runs in a frame of its own (since 0.2.0): the mark of
+the caller of a run, which `isRunCaller()` reads
+([§25.5](25-parallel.md#sec-25-5)), is cleared for it and put back when it
+returns, since the task is not a call of that run; the stack of the pools of
+the thread is kept, since the thread still holds their slots, so that a
+`bulk()` nested in the task follows the rules of the locks above, and so is the
+mark of a runtime that does not nest ([§25.4](25-parallel.md#sec-25-4)), since
+the thread is still held by it.
 
 <span id="alg-25-3"></span>**Algorithm 25.3.** The `invoke()` of
 `ThreadPool` ([Wagner and Calder 1993](Z-bibliography.md#ref-wagner1993)).
@@ -432,7 +503,8 @@ only the $g$ that it forked, and the owner and the thieves use the two ends of
 the deque as the theorem wants. However, the pool departs from the hypotheses
 in two points: (i) a thread chooses its first victim by a generator xorshift,
 and on a failure tries the other threads in turn rather than at random; (ii) a
-thread that waits at a join steals and runs any task (the leapfrogging),
+thread that waits at a join steals and runs any task (the join by stealing
+any task),
 whereas in the computation of the theorem it would stall or steal under the
 same rule. We therefore expect, and have not proved, that Theorem 25.1 holds
 for the pool. A steal moves the oldest task, which in a fork and join is the
@@ -569,8 +641,9 @@ the library (the recursion of `parallelInvoke()`, the trees by join, the
 lower levels of the sorts) loses its nested parallelism, while the loops, the
 reductions, the prefix sums and the top level of the sorts keep theirs.
 Taskflow nests. Its cost is a graph with its nodes on the heap at each call
-of `bulk()`, which the patterns of the library make once per loop of at most
-`kBlocks` indices. None of the four has `run()`, since their runtimes
+of `bulk()`, which the patterns of the library make once per loop, a loop
+giving at most `kBlocks` calls (up to four times `kBlocks` in the loops of the
+biconnected components). None of the four has `run()`, since their runtimes
 do not promise that the calls of a loop run at the same time; the
 long-lived workers of [§25.5](25-parallel.md#sec-25-5) need one of the
 other executors.
@@ -638,7 +711,7 @@ calls of `run( p , f )`, why they run together, and its lock.
 | `Sequential` | $f( 0 )$ on the caller, $p \le 1$ | one worker | `std::mutex` |
 | `ThreadPool` | $f( 0 )$ on the caller, the others claimed one each under a mutex by the workers idle in their loop | a thread that waits inside a call never claims one ([Lemma 25.5](25-parallel.md#lem-25-5)) | `std::mutex` |
 | `OpenMPExecutor` | a region `omp parallel` of $p$ threads, $f( i )$ on its thread $i$ | the team has $p$ threads, or nothing runs and `run()` throws | `OpenMPLock` (`omp_lock_t`) |
-| `TBBExecutor` | a `parallel_for` of the arena, a task per call, each inside `isolate()` | a thread that waits inside a call takes only the tasks of the jobs nested in it | `tbb::spin_mutex` |
+| `TBBExecutor` | $f( 0 )$ on the caller, each of the others on a thread of the executor, made when too few are idle and kept | each call holds a thread of its own, whatever the threads of oneTBB (since 0.2.0) | `tbb::spin_mutex` |
 | `FastFlowExecutor` | a `parallel_for` of a second `ParallelFor` on $p$ workers, chunks of 1 | each worker is given its own index first | `FastFlowLock` (`ff::lock_t`) |
 
 <span id="alg-25-5"></span>**Algorithm 25.5.** The `run()` of `ThreadPool`;
@@ -695,18 +768,68 @@ When the two callers are themselves calls of a job of the pool (e.g., two
 calls of a `bulk()` that each start a parallel search with `StealingFrontier`,
 or a farm), the hypothesis of [Lemma 25.5](25-parallel.md#lem-25-5) may fail,
 since the waiting caller holds a worker that the open run needs, and the two
-may wait for each other forever. Such jobs need an executor each: a
-`TBBExecutor` on an arena of its own, whose workers oneTBB moves among the
-arenas by their demand, or a `ThreadPool` each, with a fixed share of the
-threads.
+may wait for each other forever. Since 0.2.0 the pool checks this case
+instead of letting it hang: `run( p , f )` with $p > 1$ called inside a call
+of the same pool, i.e., on one of its workers, or on a thread in a call of
+its `bulk()`, `invoke()` or `run()` that has not returned, violates the
+precondition `! runNestedInACallOfThisPool()` (the pool on the stack of the
+thread, also below a call of another pool) and throws
+`contract_violation` [see `Contract.h`] before it takes the mutex of the
+runs, at every level of the contracts, `NDEBUG` included (a test of a
+variable of the thread, against a wait that never ends), while a run of one
+call, which is made inline, and a run on another pool stay allowed (the
+latter refused, by the rule (ii) of [§25.3](25-parallel.md#sec-25-3), when
+that pool has a run open or its place of the $p$-th taken);
+`FastFlowExecutor` refuses in the same way a run nested in a call of one of
+its runs. Such jobs need an executor each: a `ThreadPool` each, with a fixed
+share of the threads, or one `TBBExecutor`, whose runs take threads of their
+own and may be nested or run at once.
+
+The other precondition of [Lemma 25.5](25-parallel.md#lem-25-5), $p - 1$
+workers idle, cannot be tested at the call without a count of the idle
+workers on the path of every task. At the level 3 of the contracts, that of
+the tests, every executor checks it after the fact instead, by a witness of
+the arrivals (since 0.2.0): each call adds one to a counter before its body
+and waits until all the $p$ calls have arrived; the first call that has
+waited for `ADS_RUN_WITNESS_MS` milliseconds (10000 by default) fails the
+run, no call makes its body from then on, the calls not yet claimed are
+dropped, and `run()` throws `contract_violation` once the calls begun have
+returned. A run whose calls would meet at a barrier on fewer threads than
+calls thus ends with a diagnosis instead of a wait without end. Below the
+level 3 a call still adds one to the counter, and makes its body unless the
+run has failed, but does not wait: the arrival is the same at every level,
+and only the wait and the failure belong to the level 3, so that the calls of
+one run compiled at different levels (the caller in a unit at the level 3,
+the workers in the code that the linker kept from a unit at the level 0) see
+the same count; the failure is a bit of the counter, set only from a count
+below $p$. Which copy of the arrival a call runs is up to the compiler and the
+linker: where the arrival is not inlined, a unit at the level 3 may run that
+of a unit at the level 0, which does not wait, and its runs are then checked
+as at the level 0. The cost is one atomic increment per call. The witness of a
+`ThreadPool` never fails while its workers are idle: when a run opens the pool
+holds no task, since every job of the pool is nested in a call of `bulk()`,
+`invoke()` or `run()` from outside it, which holds the place of the $p$-th or
+the mutex of the runs, both held by the run; and no call makes its body, hence
+no nested job, before all the $p$ calls have arrived, so that an idle worker
+finds no task but the calls of the run until all are claimed.
 
 On the other executors the same property rests on the runtime. Thus, the team
 of a region of OpenMP has its $p$ threads from the start; a runtime that gives
 the region fewer threads (a run nested in a region, or a limit on the threads)
 makes `run()` throw before any call, since the workers could not all run
-together. A thread of oneTBB inside `isolate()` takes only the tasks spawned
-within it, and the arena has $p$ threads when the threads of oneTBB are not
-fewer, i.e., for $p$ not larger than the hardware threads. The `ParallelFor` of
+together. oneTBB, instead, promises no concurrency to the tasks of a job: a
+`parallel_for` on the $p$ calls runs them on the threads that the arena has
+free, at most the hardware threads less one (fewer if other arenas, or a
+`global_control`, hold them), so that $p$ calls at a barrier, or the master
+of a farm that spins until its workers return results, wait forever for
+calls that never begin. Hence `TBBExecutor` does not give the calls of a run
+to oneTBB (since 0.2.0): it makes $f( 0 )$ on the caller and each other call
+on a thread of its own, taken from those of the executor that are idle and
+made when too few are, which stay for the next runs. Two runs at once, or a
+run nested in a call of another, take distinct threads, so that neither
+waits for the other, and the jobs that a call makes on the executor run in
+its arena, which the thread of the call joins as any thread does. The
+`ParallelFor` of
 FastFlow cuts $[ 0 , p )$ into $p$ chunks of 1, one per worker. A worker looks
 at the chunks of the others only after the chunk of its index, and thus takes
 the call of another only when the call of its index has returned. Moreover, the
@@ -783,13 +906,26 @@ thread as it was.
 A worker that pins its thread must not pin the thread of the caller, which
 goes on after the run with the placement that the program gave it, and
 `isRunCaller()`, called in a call, returns whether it runs on that thread.
-On `Sequential`, `ThreadPool` and `OpenMPExecutor` the caller makes $f( 0 )$
-(the thread 0 of a region of OpenMP is the thread that opens it). It makes
-none of the calls on `FastFlowExecutor` with $p > 1$, where it only waits,
-and any one of them or none on `TBBExecutor`, where it joins the arena as
-one more thread. Since the calls run on distinct threads, the caller holds
+On `Sequential`, `ThreadPool`, `OpenMPExecutor` and `TBBExecutor` (on the
+last since 0.2.0) the caller makes $f( 0 )$ (the thread 0 of a region of
+OpenMP is the thread that opens it). It makes none of the calls on
+`FastFlowExecutor` with $p > 1$, where it only waits. Since the calls run on
+distinct threads, the caller holds
 at most one of them; the mark is a variable of the thread, set for the time
-of the run, which a call reads by one load.
+of the run, which a call reads by one load. It describes the frame, not the
+thread (since 0.2.0): a task that the caller runs while it waits, in the
+run or in a call nested in $f( 0 )$, is not a call of the run, so that a
+worker that pins its thread in a task of a job of another call must not see
+itself as the caller. `ThreadPool` clears the mark for a task that it steals
+and puts it back after it ([§25.3](25-parallel.md#sec-25-3)); on
+`OpenMPExecutor`, whose threads run the tasks of the team at a point of
+scheduling (e.g., the barrier that ends the region of a run), and on
+`TBBExecutor`, whose threads take any task of the arena while they wait for
+a job, each task of `bulk()` and `invoke()` takes the mark of the frame that
+made it if it runs on its thread, and false on any other (`detail::TaskMark`
+and `detail::TaskFrame`). `FastFlowExecutor`
+makes no call on the caller, and the executors of
+[§25.4](25-parallel.md#sec-25-4) have no `run()`.
 
 ## 25.6 Loops, reductions and prefix sums {#sec-25-6}
 
@@ -801,14 +937,30 @@ block and $\lceil n / s \rceil$ blocks ([Algorithm
 call `f( lo , hi )`, so that the compiler sees a loop that it can vectorize,
 and `parallelFor()` makes of it the call `f( i )` per index; the blocks are the
 calls of one `bulk()`, which the executor schedules as in [Lemma
-25.2](25-parallel.md#lem-25-2) or as its runtime does.
+25.2](25-parallel.md#lem-25-2) or as its runtime does. By default $\bar{B} =
+4096$ (`kBlocks`), so that a loop of $n \ge 4096 g$ indices gives work to up to
+4096 threads, where a cap of 64 blocks would keep at most 64 of them busy, an
+efficiency of 0.67 at $p = 48$ and of $64 / p$ beyond 64. The partition stays a
+function of $n$, $g$ and $\bar{B}$ alone; what changes with the threads is the
+unit of claim, since the pool claims runs of consecutive blocks
+([§25.3](25-parallel.md#sec-25-3)), so that a fine partition does not cost a
+claim per block.
 
 These patterns, and the scans below, are declared as
 
 ```cpp
 // declarations of <ADS/parallel/Executor.h>
-inline constexpr std::size_t kBlocks = 64;
+inline constexpr std::size_t kBlocks = 4096;
+inline constexpr std::size_t kReduceFan = 64;
 inline constexpr std::size_t kGrain = 1024;
+template< class Op , class T >
+struct exact_associative
+{
+ };
+template< class Op , class T >
+inline constexpr bool exact_associative_v =
+  exact_associative< std::remove_cvref_t< Op > ,
+                     std::remove_cvref_t< T > >::value;
 
 std::pair< std::size_t , std::size_t >
 blocksOf( std::size_t first , std::size_t last , std::size_t grain = kGrain ,
@@ -871,13 +1023,27 @@ loop on the blocks and the loop on the indices.
 
 `parallelReduce()` reduces each block by `f( lo , hi )` into a partial
 result, in parallel, and combines the partial results by $\oplus$ in the
-order of the blocks on the calling thread ([Algorithm
-25.9](25-parallel.md#alg-25-9)), so that its result is
+order of the blocks along a tree of two levels that depends only on $B$
+([Algorithm 25.9](25-parallel.md#alg-25-9)): the partial results of each
+group of $F = 64$ consecutive blocks (`kReduceFan`) are folded from the first
+of the group, the groups in parallel, and the $\lceil B / F \rceil$ results
+of the groups are folded from `id` on the calling thread. Its result is
+therefore
 
 $$
-\mathit{id} \oplus r_0 \oplus r_1 \oplus \cdots \oplus r_{B - 1} ,
-\qquad r_b = f( \mathit{lo}_b , \mathit{hi}_b ) . \tag{25.3}
+\mathit{id} \oplus G_0 \oplus G_1 \oplus \cdots \oplus G_{\lceil B / F
+\rceil - 1} , \qquad G_k = r_{k F} \oplus \cdots \oplus
+r_{\min\{ B , k F + F \} - 1} , \qquad r_b = f( \mathit{lo}_b ,
+\mathit{hi}_b ) , \tag{25.3}
 $$
+
+all the folds from the left, which for $B \le F$ is the fold $\mathit{id}
+\oplus r_0 \oplus \cdots \oplus r_{B - 1}$ of the release 0.1.0. With
+$\bar{B} = 4096$ the fold of the release 0.1.0 would cost the calling
+thread 4096 operations after the parallel part; the tree costs it at most
+64, and the groups 64 each in parallel. The grouping of the partial
+results, and with it the rounding of a sum of floating point numbers,
+changed once in 0.2.0 with the finer blocks.
 
 <span id="alg-25-9"></span>**Algorithm 25.9.** The reduction by blocks.
 
@@ -888,13 +1054,15 @@ is (25.3) on all the executors and for any number of threads, `Sequential`
 included, also when $\oplus$ is associative only up to rounding (e.g., the
 sum of floating point numbers); when $\oplus$ is associative, it is the
 reduction from left to right. Its work is $O( n )$ and its depth $O( n / B +
-B )$.*
+F + B / F )$.*
 
 *Proof.* By construction, the blocks are those of [Algorithm
-25.8](25-parallel.md#alg-25-8), which depend on $n$ and $g$ only. Each $r_b$ is
-computed by one call, in the order of $f$, and the partial results are combined
-in one fixed order; the second statement is the associativity. A block has $O(
-n / B )$ indices, and the combination costs $B$ operations. $\square$
+25.8](25-parallel.md#alg-25-8), which depend on $n$, $g$ and $\bar{B}$ only.
+Each $r_b$ is computed by one call, in the order of $f$, and the partial
+results are combined along a tree that depends on $B$ only, each fold in one
+fixed order; the second statement is the associativity. A block has $O( n /
+B )$ indices, a group costs $F$ operations and the fold of the groups $B /
+F$. $\square$
 
 It is fair to remark that the result of [Lemma
 25.7](25-parallel.md#lem-25-7) is the sum by blocks, which on floating point
@@ -958,6 +1126,29 @@ again from the cache ([Algorithm 25.10](25-parallel.md#alg-25-10), [Figure
 once and the output written once, $2 n$ moves. On one thread, or when the
 input fits one tile, the scan is a single sequential pass.
 
+The grouping of (25.4) depends on which tiles had published their prefix when
+the look-back passed, i.e., on the timing of the threads. This changes nothing
+when $\oplus$ is exactly associative, as the sums of integers and the least and
+the largest value are; for a sum of doubles, instead, two runs on the same
+executor may differ in the last bits, and differ from `Sequential`, whereas the
+reductions are the same on all of them by [Lemma
+25.7](25-parallel.md#lem-25-7). The trait `exact_associative< Op , T >` (since
+0.2.0) tells the two cases apart: it takes the flag `Op::exact_associative`
+when the operation declares one, and is otherwise true for the integral,
+enumeration and pointer types and false for the others (the floating point
+types, and the classes, which a specialization may declare exact; `scanOf()` of
+`ParallelPrimitives.h` declares exact the monoids whose values are exact or
+that are selective). When it is false the scan is chained, as the StreamScan of
+[Yan, Long and Zhang 2013](Z-bibliography.md#ref-yan2013): the tile $c$ still
+reduces its aggregate $a_c$ in parallel, but then waits for the prefix of the
+tile $c - 1$ alone, so that always $P_c = P_{c - 1} \oplus a_c$, and on one
+thread the scan goes by the same tiles. The prefixes are then the same on every
+executor and in every run, those of the sequential scan by tiles: $y_i = P_{c -
+1} \oplus x_{\mathit{lo}_c} \oplus \cdots \oplus x_i$ for $i$ in the tile $c$,
+the folds from the left. The chain costs the transfer of one line per tile,
+about $1.2 \cdot 10^5$ of them for $10^9$ doubles (tiles of 8192 items), while
+the reductions of the tiles, which read the input, still overlap.
+
 ![Figure 25.2. The scan by decoupled look-back
 on six tiles, each with its flag (0 nothing, 1 the aggregate $a_c$, 2 the
 inclusive prefix $P_c$): the thread of the tile 4 (violet) adds on the left
@@ -981,7 +1172,10 @@ in the line 11 of [Algorithm 25.10](25-parallel.md#alg-25-10).
 
 <span id="lem-25-8"></span>**Lemma 25.8.** *The scan by decoupled look-back
 ends on any executor, also on one that runs its calls one after the other,
-and its prefixes are those of the scan from left to right.*
+and its prefixes are those of the scan from left to right; when $\oplus$ is
+not exactly associative, the chained scan ends on any executor as well, and
+its prefixes are those of the sequential scan by tiles on every executor and
+in every run.*
 
 *Proof.* A thread waits only for a tile before the one it holds, and the tiles
 are claimed in increasing order. Hence, a tile before $c$ is held by a thread
@@ -992,7 +1186,10 @@ fewer than the tiles or when one thread runs all of them in order. Also, the
 flags are stored with release after the values they announce and loaded with
 acquire before these are read, and therefore a value is read whole. Finally,
 the prefixes are right by (25.4) and the associativity of $\oplus$, since the
-tiles added on the left are those after the last prefix met. $\square$
+tiles added on the left are those after the last prefix met. The chained scan
+waits only for the tile $c - 1$, a case of the same argument, and its
+grouping, $P_c = P_{c - 1} \oplus a_c$, depends on $n$ and on the size of
+the items alone. $\square$
 
 The look-back reads $O( 1 )$ tiles on average when the threads go at the
 same pace, since the tile before is then about to publish its prefix, and at
@@ -1178,10 +1375,15 @@ Finally, the tokens and the fields are the packs of the places where a token
 semisort by a sort of their hashes. `semisort()` sorts the pairs $( h( k ) , i
 )$ of the hash of the key of each item and of its place by `integerSort()`, on
 the top $t = \min\{ 64 , \lceil \log_2 ( n + 1 ) \rceil + 8 \}$ bits of the
-hashes. A pack then finds the places where a key differs from the one before it
-in the same run of equal top bits, each run that holds such a place is
-regrouped on one thread, and the items are moved once, into the order of the
-pairs ([Algorithm 25.14](25-parallel.md#alg-25-14)). In [Gu, Shun, Sun and
+hashes. The hash is mixed by `hashWord()` unless it declares `is_avalanching`,
+as in the hash tables of chapter 8 (since 0.2.0): `std::hash` of an integer is
+the identity in libstdc++ and libc++, and its top bits would put all the keys
+below $2^{64 - t}$ into one run. A pack then finds the places where a key
+differs from the one before it in the same run of equal top bits, each run that
+holds such a place is regrouped on one thread, by a sort on the whole hashes
+and on the places and then by the keys among the items of equal hashes, and
+the items are moved once, into the order of the pairs ([Algorithm
+25.14](25-parallel.md#alg-25-14)). In [Gu, Shun, Sun and
 Blelloch 2015](Z-bibliography.md#ref-gu2015) the *heavy* keys, i.e., those of
 many items, are found by sampling and each gets a bucket of its own, whose
 items are never compared. Here a heavy key makes one run of equal hashes, which
@@ -1215,10 +1417,16 @@ that holds $g \ge 2$ distinct keys holds at least $g - 1$ such pairs.
 $\square$
 
 It is fair to remark that the bound of [Lemma 25.10](25-parallel.md#lem-25-10)
-is on the pairs of distinct keys. A run that holds a heavy key and one more key
-is regrouped whole, at the cost of a scan of the run per key in it; this
-happens with the small probability above (or always, with a hash chosen against
-the keys).
+is on the pairs of distinct keys. A run of $r$ items is regrouped in $O( r \log
+r )$ time by the sort on the whole hashes, plus a scan per key among the items
+of equal hashes, which distinct keys share with probability about $2^{-64}$
+per pair; hence a run that holds a heavy key and one more key costs $O( r \log
+r )$, with the small probability above, and the semisort takes $O( n )$
+expected work with `std::hash` too. A hash of few distinct values (chosen
+against the keys, or constant) still makes the scans quadratic: equal hashes
+leave only the equality of the keys to separate them. Before 0.2.0 the hash was
+not mixed and a run was regrouped by a scan per key in it, $\Theta( n^2 )$ on
+$n$ distinct integers with `std::hash`.
 
 **The random permutation.** `randomShuffle()` sends each item $i$ to the
 bucket $\lfloor m \rho( i , s ) / 2^{64} \rfloor$ of $m = \max\{ 1 , \lfloor n
@@ -1267,15 +1475,28 @@ scheme adds no bias to that of its random numbers.
 
 As for the costs, the work and the depth of the primitives are those of the
 patterns they are made of. In fact, $W = O( n )$ and $D = O( n / B + B )$ for
-the packs, the flattening, the tokens and the fields, $W = O( n + m )$ for the
+the packs, the flattening (with $n + |L|$ in place of $n$ for $n$ items in
+$|L|$ vectors), the tokens and the fields, $W = O( n + m )$ for the
 histogram and $W = O( n + m B )$ for the counting sort. `integerSort()` has $W
 = O( n \lceil b / 8 \rceil )$, and its depth is that of $\lceil b / 8 \rceil$
-counting sorts plus $O( \max\{ 2^{14} , n / p \} )$ for the buckets sorted on
-one thread; the semisort and the shuffle have $W = O( n )$ expected. These
+levels of counting sorts, where the buckets of a level larger than $\max\{
+2^{14} , n / p \}$ (at most $p$) are sorted one after the other, each adding a
+loop of $O( 2^8 )$ over its own buckets, plus $O( \max\{ 2^{14} , n / p \}
+\lceil b / 8 \rceil )$ for a bucket sorted on one thread, by up to $\lceil b /
+8 \rceil - 1$ passes; the semisort and the shuffle have $W = O( n )$ expected.
+To these
+depths one adds the $O( n )$ initialization, on the calling thread, of the
+`std::vector` that `tabulate()`, the packs, `flatten()`, the tokens and the
+fields return (of $n$ items, or of the items kept), and of the buffer of $n$
+items of `countingSort()`, of the semisort and of the shuffle of items not
+trivially copyable, which the `std::vector` value-initializes; only the
+buffers of `integerSort()` and of the shuffle of items trivially copyable,
+and the flags of the packs, are left uninitialized. These
 depths are larger than the $O( \log n )$ of the bounds of ParlayLib, which
-assume $B = n / \log n$ blocks. Note that, with at most $B = 64$ blocks
-(`kBlocks`), the depth $n / B$ is about what one thread does when the threads
-are few, as they usually are on one machine.
+assume $B = n / \log n$ blocks. Note that, with at most $B = 4096$ blocks
+(`kBlocks`), the depth $n / B$ is below the $n / p$ that each thread does in
+any case when the threads are fewer than the blocks, as they usually are on
+one machine.
 
 ## 25.7 Merging and sorting {#sec-25-7}
 
@@ -1347,12 +1568,33 @@ and the parallel merge ([Varman et al.
 
 --8<-- "generated/ParallelMerge-multiwayMerge.pseudo.md"
 
-<span id="lem-25-13"></span>**Lemma 25.13.** *Each step of
-`multisequenceSplit()` removes at least a quarter of the total width of the
-windows; hence a split takes $O( \log N )$ steps, i.e., $O( k ( \log N +
-\log k ) \log N )$ comparisons.*
+<span id="lem-25-13"></span>**Lemma 25.13.** *(i) Each step of
+`multisequenceSplit()` keeps its invariant, and the windows end empty at
+$s( r )$. (ii) Each step removes at least a quarter of the total width of
+the windows; hence a split takes $O( \log N )$ steps, i.e., $O( k ( \log N
++ \log k ) \log N )$ comparisons.*
 
-*Proof.* Let $w$ be the total width, and order the windows by their middles $(
+*Proof.* (i) Let $S$ be the set of the $r$ least triples ( item , range ,
+position ), a prefix of their order, $t = ( x , j , m )$ the pivot, and
+$c_i^*$ the number of the triples of the range $i$ before $t$, a prefix
+of the range. The binary search on the window returns $c_i = \max\{
+\mathit{lo}_i , \min\{ c_i^* , \mathit{hi}_i \} \}$ (and $c_j = m$), and we
+show that $\sum_i c_i < r$ if and only if $t \in S$. If $t \in S$, every
+triple before $t$ is in $S$, so that the $c_i$ positions below $c_i$ of
+each range are in $S$, either below $\mathit{lo}_i$ or before $t$; they
+exclude $t$, and $\sum_i c_i \le r - 1$. If $t \notin S$, no triple from
+$t$ on is in $S$, and no position from $\mathit{hi}_i$ on is; hence $S$
+lies in the positions below $\min\{ c_i^* , \mathit{hi}_i \} \le c_i$, and
+$r \le \sum_i c_i$. Thus the step sends $t$ to the left exactly when
+$t \in S$, and then the positions below $c_i$, and $m$ itself, are in
+$S$, which is the new $\mathit{lo}$; otherwise each position from $c_i$ on
+lies from $c_i^*$ or from $\mathit{hi}_i$ on, out of $S$, which is the new
+$\mathit{hi}$. Since $c_i \in [ \mathit{lo}_i , \mathit{hi}_i ]$, the
+windows only shrink; when they are empty, $\mathit{lo}_i$ counts the
+positions of the range $i$ in $S$, i.e., $\mathit{lo} = s( r )$. The
+range index breaks the ties of equal items, as the stable merge does.
+
+(ii) Let $w$ be the total width, and order the windows by their middles $(
 R_i[ m_i ] , i )$. By definition, the median $j$ is the first window at which
 the widths summed in this order reach $w / 2$; hence, the windows up to $j$
 weigh at least $w / 2$, and so do those from $j$ on. Let $x$ go to the left. A
@@ -1373,15 +1615,18 @@ al. 1991](Z-bibliography.md#ref-varman1991) up to a factor $\log k$, which
 the simpler choice of the pivot costs.
 
 **The parallel sorts.** `sort( ex , A , less )` and
-`stableSort( ex , A , less )` of `ParallelSort.h` give the result of the
-sequential sorts of the library, which they call on the parts they cut $A$
-into. With fewer than `kParallelSortThreads` $= 3$ threads, or fewer than
-`kParallelSort` $= 2^{15}$ items, they are those sequential sorts; on 2
-threads, in fact, the passes of the distribution cost more than the second
-thread saves. Their procedure is the samplesort of [Sanders and Winkel
-2004](Z-bibliography.md#ref-sanders2004) as engineered in IPS4o ([Axtmann et
-al. 2022](Z-bibliography.md#ref-axtmann2022)), preceded by two surveys of the
-input ([Algorithm 25.17](25-parallel.md#alg-25-17)).
+`stableSort( ex , A , less )` of `ParallelSort.h` sort as the sequential sorts
+of the library, which they call on the parts they cut $A$ into; the stable one
+gives the same result, while the other may arrange the equivalent items
+otherwise, in an order that depends on the number of threads (and is the same
+for a given number, the samples having fixed seeds). With fewer than
+`kParallelSortThreads` $= 3$ threads, or fewer than `kParallelSort` $= 2^{15}$
+items, they are those sequential sorts; on 2 threads, in fact, the passes of
+the distribution cost more than the second thread saves. Their procedure is the
+samplesort of [Sanders and Winkel 2004](Z-bibliography.md#ref-sanders2004) as
+engineered in IPS4o ([Axtmann et al. 2022](Z-bibliography.md#ref-axtmann2022)),
+preceded by two surveys of the input ([Algorithm
+25.17](25-parallel.md#alg-25-17)).
 
 The four sorts of `ParallelSort.h` are declared as
 
@@ -1447,10 +1692,14 @@ sample of $16 k$ items, an oversampling that keeps the buckets within a small
 factor of $n / k$ with high probability. These splitters lie in an implicit
 binary tree, which a search descends with no branch. If the sample repeats a
 splitter, the items equal to each splitter go to a bucket that needs no sort
-(the buckets of equality of IPS4o), and therefore $k$ distinct keys cost $O( n
-\log k )$. In both cases $k$ is 256 for $n \ge 2^{20}$, and otherwise the
-larger of $4 p$ rounded up to a power of 2 and $n / 4096$ rounded down to one
-(at most 256 for the comparisons).
+(the buckets of equality of IPS4o). In both cases $k$ is 256 for $n \ge
+2^{20}$, and otherwise the larger of $4 p$ rounded up to a power of 2 and $n /
+4096$ rounded down to one (at most 256 for the comparisons). A search of the
+tree costs $\log_2 k + 1$ comparisons whatever the distinct keys, and
+therefore $k'$ distinct keys cost $O( n \log k' )$ comparisons only from $n
+\ge 2^{20}$, where the tree has its constant depth 8; below, the comparisons
+per item grow with $n$ (on 4 threads, e.g., 5 at $n = 2^{16}$ and 9 at $n =
+2^{20}$ for 4 distinct keys).
 
 In all cases, the distribution is a parallel loop on $B$ blocks of $A$, each
 counting its items per bucket; when the classifier compares, the bucket of each
@@ -1503,10 +1752,21 @@ quicksort in the vector registers sorts it, unless a scan finds it already in
 order or made of few runs; a bucket of equal items is moved back as it is. A
 bucket larger than $n / p$, which one thread would take too long on, is sorted
 first by the same parallel sort on all the threads, down to a depth of 3
-recursions. With $n$ items and $p$ threads the sort moves each item about 4
-times and makes $O( n \log k )$ comparisons to classify. We bound the time by
-$O( n / p + k p )$ for the classification (the counts are $k B$ words) and $O(
-( n / p ) \log( n / k ) )$ for the buckets, when they are balanced.
+recursions; a bucket of equal items larger than $n / p$ is moved back on all
+the threads, and the larger buckets after it are still sorted on all of them
+(since 0.2.0; before, the first such bucket sent all the smaller ones to the
+schedule LPT, which sorted on one thread those larger than $n / p$). With $n$
+items and $p$ threads the sort moves each item about 4 times and makes
+$O( n \log k )$ comparisons to classify. We bound the time by
+$O( n / p + k p )$ for the classification (the counts are $k B$ words) and
+$O( ( n / p ) \log( n / k ) )$ for the buckets, when they are balanced and no
+bucket exceeds $n / p$. This needs $p$ somewhat below $k$: with $k \le 256$,
+buckets within a small factor of $n / k$ exceed $n / p$ from some 64 to 128
+threads on, and all of them beyond 256. The buckets larger than $n / p$ are
+sorted one after the other, each moved into a vector that the calling thread
+initializes ($O( n )$ sequential time over all of them) and sorted by the
+parallel sort on all the threads, down to the depth 3, below which a bucket is
+sorted by the sequential sort on the calling thread alone.
 
 The learned sorts `learnedSort( ex , A )` and `learnedStableSort( ex , A )`
 change the classifier only ([Algorithm 25.19](25-parallel.md#alg-25-19)). On
@@ -1807,7 +2067,9 @@ level $L_{\ell + 1}$ of (25.8), whatever the order of the threads; hence
 `bfsDistances()` gives the distances of the sequential visit. With $k$
 steps from the bottom up its work is $O( ( n + m ) ( 1 + k ) )$, and it runs
 $O( D )$ parallel loops on a graph of eccentricity $D$ from $s$, each as deep
-as its largest block. Moreover, if $d$ holds the distances from $s$ in $g$
+as its largest block, after the $O( n )$ initialization of the returned vector
+of the distances on the calling thread. Moreover, if $d$ holds the distances
+from $s$ in $g$
 without the arcs of $A$, `bfsInsertArcs( ex , g , A , d )` leaves in $d$ the
 distances from $s$ in $g$, with work $O( |A| \log n + \sum_v
 \deg( v ) )$ over the nodes $v$ whose distance falls, each counted once per
@@ -1921,8 +2183,13 @@ out of it, the tour of each tree is a list, which a sparse ruling set ranks
 ([Helman and JaJa 2001](Z-bibliography.md#ref-helman2001)). As rulers we take
 the first arc of each list and about one arc in 64, picked by a hash. Each
 ruler walks the list up to the next one and ranks the arcs that it meets. The
-walks of each list are then added up in their order ([Algorithm
-25.24](25-parallel.md#alg-25-24)).
+walks of each list are then added up in their order, by pointer jumping on the
+rulers ([Wyllie 1979](Z-bibliography.md#ref-wyllie1979)): each round adds to a
+ruler the count of the one its pointer reaches and doubles the jump, on the
+rulers not yet at the head of their list, in $O( \log n )$ rounds ([Algorithm
+25.24](25-parallel.md#alg-25-24); since 0.2.0, before which the rulers of a
+tree were added up on one thread, some $2 n / 64$ steps in a tree of $n$
+nodes).
 
 <span id="lem-25-18"></span>**Lemma 25.18.** *In the list of a tree of $s$
 nodes rooted at $r$, the $2 ( s - 1 )$ arcs of the tree come once each,
@@ -2010,26 +2277,29 @@ Afforest, rooted by the tour of Euler, and the 2-edge-connected components.
 --8<-- "generated/ParallelBiconnectivity-twoEdgeConnectedComponents.pseudo.md"
 
 The work is $O( n + m )$ expected, with the sparse table of the $n / 64$ blocks
-built on one thread in $O( ( n / 64 ) \log n )$. The arrays that do not leave
-the function (those of the forest, of the tour and of the tags, about twenty of
-$n$ or $2 n$ words) are allocated with no initialization and filled by parallel
-loops, and so are the parents of the union-finds. Hence the threads, not the
-caller only, write their pages first (and the kernel clears them as they fault
-in). An array cleared by the caller, at about one page fault for each 4 KB,
-would add $\Theta( n )$ time on one thread to each run, whatever the threads.
-The depth is that of the hooks of Afforest and of the walks of the ruling set
-(whose longest walk has $O( \log n )$ arcs with high probability), but for the
-loops over the arcs of a node of large degree, which run on one thread. Each
-arc of $G$ is read up to four times (by the two runs of Afforest, by the tags
-and by the test of the heads), and each arc of $F$ about six times, against the
-two reads of the visit in depth. On one thread we therefore expect FAST-BCC to
-be slower than the sequential visit by a small factor. On a few threads it
-should be faster, the more so on the graphs of large diameter, where the visits
-in breadth of the other parallel algorithms take many rounds. Neither ParlayLib
-nor the GAP benchmark suite has a biconnectivity; the competitors of the
-benchmark are therefore the code of FAST-BCC of its authors, on the same graphs
-and threads when its sources are given ([§B.1](B-benchmarks.md#sec-B-1)), and
-the algorithm of Tarjan and Vishkin of GBBS ([Dhulipala, Blelloch and Shun
+built on one thread in $O( ( n / 64 ) \log n )$ and the pointer jumping on the
+rulers in $O( ( n / 32 ) \log n )$, at most $n$ for $n < 2^{31}$. The arrays
+that do not leave the function (those of the forest, of the tour and of the
+tags, about twenty of $n$ or $2 n$ words) are allocated with no initialization
+and filled by parallel loops, and so are the parents of the union-finds. Hence
+the threads, not the caller only, write their pages first (and the kernel
+clears them as they fault in). An array cleared by the caller, at about one
+page fault for each 4 KB, would add $\Theta( n )$ time on one thread to each
+run, whatever the threads. The depth is that of the hooks of Afforest, of the
+walks of the ruling set (whose longest walk has $O( \log n )$ arcs with high
+probability) and of the $O( \log n )$ rounds on the rulers, each a parallel
+loop, but for the loops over the arcs of a node of large degree, which run on
+one thread. Each arc of $G$ is read up to four times (by the two runs of
+Afforest, by the tags and by the test of the heads), and each arc of $F$ about
+six times, against the two reads of the visit in depth. On one thread we
+therefore expect FAST-BCC to be slower than the sequential visit by a small
+factor. On a few threads it should be faster, the more so on the graphs of
+large diameter, where the visits in breadth of the other parallel algorithms
+take many rounds. Neither ParlayLib nor the GAP benchmark suite has a
+biconnectivity; the competitors of the benchmark are therefore the code of
+FAST-BCC of its authors, on the same graphs and threads when its sources are
+given ([§B.1](B-benchmarks.md#sec-B-1)), and the algorithm of Tarjan and
+Vishkin of GBBS ([Dhulipala, Blelloch and Shun
 2021](Z-bibliography.md#ref-dhulipala2021)), run as a separate program on the
 graphs that the benchmark writes. The two functions are declared as
 
@@ -2257,7 +2527,10 @@ take the faults of all their pages on one thread. This is of the order of the
 first round on many threads, and it bounds the speedup by the law of Amdahl. In
 `ParallelText.h` these arrays are therefore left uninitialized, and the threads
 that first write them also fault their pages in (on a machine of two sockets,
-the pages are then spread over the memory of both). Also, the buckets of the
+the pages are then spread over the memory of both); only the suffix array
+returned, a `std::vector` of $n$ indices, is still zeroed on the calling
+thread, a sequential pass of $O( n )$ (4 or 8 bytes per symbol). Also, the
+buckets of the
 radix sort are sorted between the vector and the buffer it already has
 ([§25.6](25-parallel.md#sec-25-6)), with no separate buffer, and the segments
 are found by a pack of the starts of the runs of at least two places, with no
@@ -2284,7 +2557,8 @@ of [Labeit, Shun and Blelloch 2017](Z-bibliography.md#ref-labeit2017) share the
 work in the same way, the latter by sorting the sample of the B$^*$-suffixes in
 parallel and inducing the rest. Their speedup is bounded by the induction,
 which remains a scan in a fixed order, while the doubling has no sequential
-scan and keeps its speedup as the threads grow; this is why the two are chosen
+scan (but for the $O( n )$ initialization of the array that it returns) and
+keeps its speedup as the threads grow; this is why the two are chosen
 by the number of threads. [Kärkkäinen, Kempa and Puglisi
 2015](Z-bibliography.md#ref-karkkainen2015) split the text into blocks sorted
 independently and merged, which perhaps suits the external memory more than a
@@ -2431,7 +2705,12 @@ returning a value convertible to `bool`), and, given a pointer to a
 `SpeculativeCounts`, it adds there its rounds and the iterations tried, the
 failed ones counted again. With $W$ the work of the sequential loop and $R$
 that of the iterations tried again, the work is $O( W + R )$, and the depth is
-that of the rounds, each of depth $O( \log r )$ for the pack of the failures.
+that of the rounds. A round of $r$ iterations has depth $O( r / 4096 + 2^{11}
+)$ times that of a reserve or a commit, since its two loops and the pack of the
+failures cut the iterations into at most 4096 blocks of at least 256 and 2048
+iterations, respectively ([§25.6](25-parallel.md#sec-25-6)); the three
+vectors of $r_{\mathrm{max}}$ items of the rounds are also initialized once,
+in $O( r_{\mathrm{max}} )$ time on the calling thread.
 A violated precondition (a round in which the least iteration fails) would
 make the loop run forever; the loop checks it by `ADS_PRE`, which throws
 `ADS::contract_violation` when the contracts are checked (from the level 1),
@@ -2555,8 +2834,16 @@ nor that of an iteration after $i$, which the sequential algorithm decides
 after $i$ as well. An iteration that finds $r_u = r_v$ is refused by the
 sequential algorithm too, since the trees only merge. $\square$
 
-The union-find of the forests links the roots with no rank, and its `find()`
-halves the paths by writing a node to its grandparent. Its finds run only in
+The union-find of the forests links two roots by a random order of the nodes,
+the one of lower priority under the other, the priorities a hash of the node
+and of a seed ([Goel et al. 2014](Z-bibliography.md#ref-goel2014), since
+0.2.0); a commit that reserved one of its roots only links that root under
+the other, as the proof above requires. Its `find()` halves the paths by
+writing a node to its grandparent, which with the randomized linking keeps
+the $O( m \, \alpha( m , n ) )$ expected of
+[Table 25.7](25-parallel.md#tab-25-7) on one thread, where linking with no
+rank costs $\Theta( m \log_{1 + m / n} n )$ in the worst case ([Tarjan and
+van Leeuwen 1984](Z-bibliography.md#ref-tarjan1984)). Its finds run only in
 the reserves, while no link happens; a concurrent `find()` thus reads either
 value of a halved parent, and reaches the same root. `spanningForest()` runs
 the same steps on the edges in their given order, with no sort.
@@ -2698,7 +2985,13 @@ are a window of 1024 buckets from a base, plus an overflow past it. When the
 least bucket voted is past the window, the threads spread the overflow over the
 next window (the open buckets of Julienne, [Dhulipala, Blelloch and Shun
 2017](Z-bibliography.md#ref-dhulipala2017)), and the memory does not grow with
-$L / \Delta$. With $\Delta$ above the least costs a node may improve many times
+$L / \Delta$. The price is in time: each opening of a window reads again the
+whole overflow of each thread, and this adds $O( w N )$ work to the bound of
+Meyer and Sanders above, for the $w \le \lceil L / ( 1024 \Delta ) \rceil + 1$
+windows opened and the $N$ entries that the overflow holds at most (e.g., about
+$n^2 / 2048$ reads on a star of $n$ leaves with costs uniform in $[ 0 , 1 ]$
+and $\Delta = 1 / n$); that bound thus holds here only when the distances span
+few windows. With $\Delta$ above the least costs a node may improve many times
 within its bucket, and be put back into it each time. From the step where the
 entries put back into the bucket of the step are more than a quarter of those
 relaxed, each node keeps the distance at which it was last relaxed, and an
@@ -2754,8 +3047,11 @@ within the threshold are relaxed by the same block at once, up to 1024 of them,
 as in the fusion of [Zhang et al. 2020](Z-bibliography.md#ref-zhang2020), which
 saves the steps of the chains of light arcs. On a graph whose frontier stays
 below $\rho$ (e.g., a grid or a road network) the algorithm is that of Bellman,
-Ford and Moore by rounds, and a smaller $\rho$ is needed there. Each step costs
-$O( \log n )$ depth for the gathering of its frontier, and therefore the steps
+Ford and Moore by rounds, and a smaller $\rho$ is needed there. Each step
+gathers its $a$ active nodes into those extracted and the others by up to 4096
+blocks of at least 8192 nodes, in depth $O( a / 4096 + 2^{13} )$, and then
+concatenates the lists of the blocks by `flatten()`, which initializes the two
+vectors gathered on the calling thread, in $O( a )$ time; therefore the steps
 should rather be few.
 
 <span id="alg-25-33"></span>**Algorithm 25.33.** The $\rho$-stepping ([Dong,
@@ -2796,10 +3092,10 @@ whether a push may refuse messages, and the memory for $p$ workers.
 
 | Family | Push | Drain | Bounded | Memory |
 |---|---|---|---|---|
-| `LockedChannels` | a lock, $k$ copies, a store of the size | a load of the size; if not 0, a lock and a swap of two vectors, then $k$ calls | no | the messages |
+| `LockedChannels` | a lock, $k$ copies amortized (a growth of the vector copies its backlog), a store of the size | a load of the size; if not 0, a lock and a swap of two vectors, then $k$ calls | no | the messages |
 | `InboxChannels` | a vector of $k$ copies, one place of the lane of the thread, one store of its count | the lanes of the senders in turn, a load of the count each, $k$ calls | no | the messages, a vector per batch, a lane per pair of a sending thread and an inbox that communicated |
 | `LaneChannels` | $k$ stores with release, no read-modify-write | the $p$ lanes in turn, a read of the count per block, $k$ calls | no | $p^2$ lanes of blocks |
-| `MeshChannels` | $k$ copies, one store of a tail | the $p$ queues of the worker, a load of a tail and a store of a head each, $k$ calls | yes, $c$ per pair | $p^2 c$ places |
+| `MeshChannels` | $k$ copies, one store of a tail | the $p$ queues of the worker, a load of a tail and a store of a head each, $k$ calls | yes, $c$ per pair | a pointer per pair, $c$ places per pair that communicated |
 
 The concept and the members that the four families share, here those of
 `MeshChannels`, are
@@ -2829,6 +3125,7 @@ class MeshChannels
  template< class F >
  std::size_t drain( std::size_t me , F && f );
  ChannelPort< MeshChannels > port( std::size_t i );
+ std::size_t queues( void ) const;
  };
 ```
 
@@ -2862,7 +3159,7 @@ per sender, and on the mesh.
 
 <span id="lem-25-26"></span>**Lemma 25.26.** *Let a family of channels be
 used under the contracts of `Channels.h`, i.e., only the worker `from` pushes
-as `from`, only the worker `me` drains the inbox of `me`, and $f$ does not
+as `from` and only the worker `me` drains the inbox of `me`, and let $f$ not
 throw. Then (i) `tryPush( from , to , m )` pushes a prefix of $m$, the whole
 of it unless the family is bounded, and returns its length; (ii) each message
 pushed is passed to $f$ by exactly one call of `drain( to , f )`, moved, and
@@ -2891,6 +3188,13 @@ tail. $\square$
 
 The lemma does not say when a message pushed is seen by a drain that runs at
 the same time: a drain may return before it, and the next drain gets it.
+Since 0.2.0 the four families keep (ii) and (iii) also when $f$ throws
+([§24.2](24-concurrent.md#sec-24-2-exceptions)): the message handed to the
+call that throws counts as drained, as do those before it, and the others
+are handed by the next drain, in their order; a push whose copy of a message
+throws pushes none of the batch. `LaneChannels` no longer requires a default
+constructor of the messages, since it pushes the batch by
+`MPSCQueue::Producer::pushMany()` and drains by `MPSCQueue::consume()`.
 
 Of the four, the inboxes under a lock are the baseline that any executor can
 build with its `lock_type`, and the only family whose memory does not depend on
@@ -2905,14 +3209,15 @@ batch, and its drain reads the count of each lane that ever sent to it. A lane
 and its first block are made only at the first push of a thread into an inbox,
 and `lanes( me )` (since 0.2.0) counts those of the inbox of `me`. Hence, if
 $\ell$ pairs of a sending thread and an inbox have communicated, the channels
-take $2^{11} p + \ell ( 384 + 16 + 64 s )$ bytes on a machine of 64 bits,
+take $2^{11} p + \ell ( 512 + 16 + 64 s )$ bytes on a machine of 64 bits,
 besides a few lines per inbox, the batches and the blocks of a backlog
 ([§24.4](24-concurrent.md#sec-24-4)). Here $s$ is the size of a `std::vector<
-Msg >` (24 bytes in the usual libraries, i.e., 1936 bytes per lane), $2^{11} p$
-the directories of the $p$ inboxes, 384 the three pairs of lines of a lane and
+Msg >` (24 bytes in the usual libraries, i.e., 2064 bytes per lane), $2^{11} p$
+the directories of the $p$ inboxes, 512 the four pairs of lines of a lane and
 $16 + 64 s$ its first block; a chunk of $2^{11}$ bytes more is made for each
 256 indices of threads that push into an inbox. The worst case is that of $p$
-workers that all send to all, $\ell = p^2$, e.g., about 8 MB for $p = 64$,
+workers that all send to all, $\ell = p^2$, e.g., about 8.7 MB for $p = 64$
+(with one chunk per inbox),
 whereas a sparse pattern (each worker sending to a few others, as in a tree or
 in a ring) pays only for the pairs that it uses.
 Finally, the lanes of `LaneChannels` (an `MPSCQueue` with a lane per sender,
@@ -2923,7 +3228,14 @@ senders then never touch the same line, and a push needs no read-modify-write.
 A drain, however, scans the $p$ queues of its worker, i.e., $O( p )$ loads even
 when they are empty, starting from a sender that turns at each drain. Also, the
 memory grows as $p^2$, which on the threads of one machine (tens of workers) is
-cheap ([Figure 25.7](25-parallel.md#fig-25-7)). Unlike the others, the mesh is
+cheap ([Figure 25.7](25-parallel.md#fig-25-7)). The mesh makes the queue of a
+pair at the first push of its sender (since 0.2.0; before, all the $p^2$ at
+construction), which publishes it with release, and a drain skips the pairs
+that have none; `queues()` counts those made. Hence $\ell$ pairs that
+communicate take $\ell$ queues, of $c$ places each and a few lines, and the
+others a pointer each, $8 p^2$ bytes in all: at $p = 384$ and messages of 16
+bytes, 1.2 MB and the queues of the pairs used, where the $147456$ queues
+made at once took about 2.4 GB. Unlike the others, the mesh is
 bounded: a push that finds its queue (an `SPSCQueue` of capacity $c$, 1024 by
 default) full pushes what fits and returns the number, and the mailbox of
 [§25.15](25-parallel.md#sec-25-15) keeps the rest.
@@ -3003,8 +3315,7 @@ farm.
 | Executor | Master, index $w$ | Worker $i$ |
 |---|---|---|
 | `FastFlowExecutor` | the emitter, a thread of FastFlow | the node $i$, a thread of FastFlow |
-| `ThreadPool`, `OpenMPExecutor` | the caller | the call $i + 1$ of the run, a thread of the executor |
-| `TBBExecutor` | the call 0 of the run, on a thread of the arena (the caller or not) | the call $i + 1$, on a thread of the arena |
+| `ThreadPool`, `OpenMPExecutor`, `TBBExecutor` | the caller | the call $i + 1$ of the run, a thread of the executor |
 | any, $w = 0$ | the caller, which is the master and the worker 0 | the caller |
 
 <span id="lem-25-27"></span>**Lemma 25.27.** *If `work()` returns on each
@@ -3305,6 +3616,17 @@ drains the channels on the thread that called `run()`, which the end of the
 run orders after the operations of the workers, and hands each message of
 the first two places once. $\square$
 
+The termination survives an exception too (since 0.2.0). A handler of
+`poll()` that throws leaves the messages handed so far counted as received,
+and taken out of $C$, as when `poll()` returns, while the others stay in the
+channel for the next `poll()`; a push of `flush()` or of `send()` whose copy
+of a message throws leaves the batch in the outbox and $C$ as it was before
+the push, and `leftovers()` that meets a function that throws removes the
+messages handed so far. Hence a worker that catches the exception of its
+handler and polls again ends the computation as if the handler had
+returned; before 0.2.0 the throw left in $C$ the messages that the drain had
+taken, and the other workers waited for ever.
+
 A mailbox also serves a sequence of computations separated by barriers, e.g.,
 the phases of an episode of an incremental search, each of which ends by
 quiescence before the next one starts. `rearm( active )`, called by one thread
@@ -3485,8 +3807,10 @@ The model of work and depth and the greedy bound go back to [Graham
 bound are those of [Blumofe and Leiserson
 1999](Z-bibliography.md#ref-blumofe1999), engineered in Cilk ([Frigo, Leiserson
 and Randall 1998](Z-bibliography.md#ref-frigo1998)) and on the deque of [Chase
-and Lev 2005](Z-bibliography.md#ref-chase2005), and the waiting by leapfrogging
-is that of [Wagner and Calder 1993](Z-bibliography.md#ref-wagner1993). In our
+and Lev 2005](Z-bibliography.md#ref-chase2005), and the waiting that works
+descends from the leapfrogging of [Wagner and Calder
+1993](Z-bibliography.md#ref-wagner1993), though our join steals from any
+deque rather than from the thief alone. In our
 pool, the jobs of `bulk()` push one token per thread instead of splitting a
 range recursively, which trades the logarithmic spread of the tasks of a
 recursive split for a job that allocates nothing. [Lemma
@@ -3609,10 +3933,11 @@ Each exercise names the test of the library that solves it (run it with
 8. Find the split of $k$ sorted ranges at the rank $r$ of their stable
    merge in $O( k ( \log N + \log k ) \log N )$ comparisons, and merge the
    ranges in parallel. Test: `engineered_parallel.parallel-merge`.
-9. Sort a vector in parallel by a stable distribution into buckets, with
-   the same result as the sequential sorts, on inputs already sorted, in
-   few runs, with few distinct keys and with many; then distribute the
-   numbers by a model of their distribution function. Tests:
+9. Sort a vector in parallel by a stable distribution into buckets (the
+   stable sort with the same result as the sequential one, the other with
+   an order of the equivalent items that depends on the threads), on inputs
+   already sorted, in few runs, with few distinct keys and with many; then
+   distribute the numbers by a model of their distribution function. Tests:
    `engineered_parallel.parallel-sort`,
    `engineered_parallel.learned-parallel-sort`.
 10. Multiply a sparse matrix by a vector and two dense matrices in parallel,

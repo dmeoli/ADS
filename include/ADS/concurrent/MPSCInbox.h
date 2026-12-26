@@ -28,17 +28,23 @@
  * and a take of a long stack a walk of linked cells, newest first, through
  * memory that grows with the backlog.
  *
- * A push wakes the consumer only when the consumer found the lane empty at
- * its last look: the consumer, when it finds a lane empty, raises a flag of
- * the lane and looks again, and the producer, after it publishes a message,
- * reads the flag and, only when raised, lowers it and calls `notify()` of
- * the event count, so that a burst of messages costs one fence of the event
- * count instead of one per message; the number published and the flag are
- * sequentially consistent, so that either the consumer sees the message
- * or the producer sees the flag. A take that follows a take that found
- * messages and finds fewer than \f$ \min( B , 64 ) \f$ waits once 64
- * pauses of the processor for a batch (the backtracking of B-Queue), since
- * a consumer that looks again at once, right behind its producer, takes
+ * A push wakes the consumer only when the consumer is about to sleep: the
+ * consumer in `waitTake()`, once it has found no message, announces itself to
+ * the event count and looks again, and in that last look it raises the flag of
+ * each lane that it finds empty with its flag down and then reads the lane
+ * once more, and the producer, after it publishes a message, reads the flag of
+ * its lane and, only when raised, lowers it and calls `notify()` of the event
+ * count, so that a burst of messages costs one fence of the event count
+ * instead of one per message; the number published and the flag are
+ * sequentially consistent, so that either the consumer sees the message or the
+ * producer sees the flag. A lane is born with its flag raised. A consumer that
+ * only calls `take()` never raises the flags (since 0.2.0; before, each take
+ * raised the flag of every lane it found empty), so that its producers pay no
+ * `notify()`, and the flag lies on a line of its own, apart from the blocks
+ * given back, which the producer reads at each new block. A take that follows
+ * a take that found messages and finds fewer than \f$ \min( B , 64 ) \f$ waits
+ * once 64 pauses of the processor for a batch (the backtracking of B-Queue),
+ * since a consumer that looks again at once, right behind its producer, takes
  * from it the lines it is writing at each message.
  *
  * Hence a push costs \f$ O( 1 ) \f$ time, a sequentially consistent store
@@ -51,15 +57,26 @@
  * inbox; the indices are at most \f$ 2^{16} \f$ threads alive at once.
  * A lane and its first block are made at the first push of an index into
  * the inbox, never before, and `lanes()` counts them; the inbox itself
- * holds only the directory of 256 chunks, each of 256 places made at the
- * first push of an index in its range.
+ * holds only the directory of 256 chunks (\f$ 2^{11} \f$ bytes), each of
+ * 256 places (\f$ 2^{11} \f$ bytes more) made at the first push of an
+ * index in its range.
  * The queues on a shared fetch-and-add of Morrison and Afek and of Yang and
  * Mellor-Crummey are the alternative for many producers and many
  * consumers, where a lane per producer does not serve the consumers; with
  * one consumer the lanes need no read-modify-write on a shared line.
  *
+ * The exception contract (since 0.2.0; see
+ * \ref theory_concurrent_exceptions): a push whose copy or allocation
+ * throws sends nothing; a take whose move of a message throws, or a call
+ * of the function of `consume()` that throws, consumes that message and
+ * those before it, and leaves the others in the inbox for the next take,
+ * so that no message is destroyed twice nor read after it was destroyed;
+ * thus `take()` and `takeInto()` lose the message whose append to the
+ * vector throws, which `consume()` does not append.
+ *
  * The contracts [see `Contract.h`]: \f$ B \ge 2 \f$ is a power of 2; only
- * one thread calls `take()`, `takeInto()`, `waitTake()` and `empty()`; a
+ * one thread calls `take()`, `takeInto()`, `consume()`, `waitTake()` and
+ * `empty()`; a
  * thread does not push from the destructor of an object of its own storage
  * of threads after that of the index (it would then take an index that is
  * never given back). The operations are defined in `MPSCInbox.tpp`.
@@ -112,9 +129,11 @@
 
 #include "ADS/Contract.h"
 #include "ADS/concurrent/EventCount.h"
+#include "ADS/concurrent/impl/Spin.tpp"
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -198,12 +217,7 @@ class MPSCInbox
  /// 5 & \qquad \text{append to } L \text{ the messages } \ell.g ,
  ///     \ldots , s - 1 \text{ of } \ell \text{, giving back each block}
  ///     \text{ passed};\ \ell.g \gets s \cr
- /// 6 & \qquad \textbf{if}\ \textbf{not}\ \ell.\mathit{idle}
- ///     \ \textbf{then} \cr
- /// 7 & \qquad\quad \ell.\mathit{idle} \gets \textbf{true};\ s \gets
- ///     \ell.s;\ \text{append the messages } \ell.g , \ldots , s - 1
- ///     ;\ \ell.g \gets s \cr
- /// 8 & \quad \textbf{return}\ L
+ /// 6 & \quad \textbf{return}\ L
  /// \end{array}}
  /// \f]
  [[nodiscard]] std::vector< T > take( void );
@@ -212,16 +226,38 @@ class MPSCInbox
  /// call to call, and their number; only the consumer calls it
  std::size_t takeInto( std::vector< T > & out );
 
+ /// the calls `f( x )` on the messages of `take()`, each moved, in the
+ /// same order and with no vector in between, and their number (since
+ /// 0.2.0); only the consumer calls it. A call of \f$ f \f$ that throws
+ /// consumes its message, as those before it, and leaves those after it
+ /// in the inbox, for the next take (see \ref theory_concurrent_exceptions)
+ template< class F >
+ std::size_t consume( F && f );
+
  /// the messages of `take()`, sleeping until at least one comes [see
  /// `EventCount.h`]; only the consumer calls it
- [[nodiscard]] std::vector< T > waitTake( void ) {
-  std::vector< T > v;
-  f_wait.await( [ & ] {
-   v = take();
-   return( ! v.empty() );
-   } );
-  return( v );
-  }
+ ///
+ /// In pseudocode (beyond the book), \f$ E \f$ the event count:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{waitTake}() \cr
+ /// 2 & \quad \textbf{repeat}\ L \gets \mathrm{take}();\ \textbf{if}
+ ///     \ L \ne \emptyset\ \textbf{then return}\ L;\ \text{a pause}
+ ///     \ \textbf{until}\ 20\ \mu\text{s have passed} \cr
+ /// 3 & \quad \textbf{loop} \cr
+ /// 4 & \qquad k \gets \mathrm{prepareWait}( E );\ L \gets \mathrm{take}()
+ ///     \text{, which also, for each lane } \ell \text{ found empty:} \cr
+ /// 5 & \qquad\quad \textbf{if}\ \textbf{not}\ \ell.\mathit{idle}
+ ///     \ \textbf{then}\ \ell.\mathit{idle} \gets \textbf{true};
+ ///     \ \text{append the messages up to } \ell.s \text{ read again}
+ ///     \quad \triangleright\ \text{sequentially consistent} \cr
+ /// 6 & \qquad \textbf{if}\ L \ne \emptyset\ \textbf{then}
+ ///     \ \mathrm{cancelWait}( E , k );\ \textbf{return}\ L \cr
+ /// 7 & \qquad \mathrm{commitWait}( E , k );\ L \gets \mathrm{take}();
+ ///     \ \textbf{if}\ L \ne \emptyset\ \textbf{then return}\ L
+ /// \end{array}}
+ /// \f]
+ [[nodiscard]] std::vector< T > waitTake( void );
 
  /// true if no message was waiting at some moment of the call; only the
  /// consumer calls it
@@ -245,6 +281,9 @@ class MPSCInbox
  /// pauses of the processor of the wait
  static constexpr std::size_t want = B < 64 ? B : 64;
  static constexpr int pauses = 64;
+ /// the ns for which `waitTake()` looks before it sleeps, as
+ /// `EventCount::await()`
+ static constexpr std::int64_t kWaitSpin = 20000;
  /// the lanes of a chunk of the directory, and the chunks
  static constexpr std::size_t kChunk = 256;
 
@@ -281,10 +320,10 @@ class MPSCInbox
   std::size_t got = 0;              ///< the messages taken
   bool streaming = false;           ///< the last take found some
   Lane * nextLane = nullptr;        ///< in the list of the lanes
-  /// raised by the consumer that found the lane empty
+  /// raised by the consumer about to sleep, and at the birth of the lane
   alignas( 2 * line ) std::atomic< bool > idle{ true };
   /// the blocks that the consumer gave back
-  std::atomic< Block * > given{ nullptr };
+  alignas( 2 * line ) std::atomic< Block * > given{ nullptr };
   /// the lane of one empty block
   Lane( void ) : in( new Block ) , out( in ) { }
   };
@@ -303,8 +342,9 @@ class MPSCInbox
  template< class F >
  static void drain( Lane & l , std::size_t s , F && f );
 
- /// the messages of all the lanes to f, as `take()`
- template< class F >
+ /// the messages of all the lanes to f, as `take()`, raising the flag of
+ /// each lane found empty if Arm (a consumer about to sleep)
+ template< bool Arm , class F >
  void takeAll( F && f );
 
  /// the directory of the lanes by the index of their thread

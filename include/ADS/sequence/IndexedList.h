@@ -21,9 +21,11 @@
  * (exercise 2.4 of Morin), \f$ n \f$ swaps at most and no memory, and
  * `rotate()`, the same on an `IndexedList`, which calls the `rotate()` of
  * the list when it has one (\f$ O( 1 + \min\{ r , n - r \} ) \f$ on
- * `RingDeque`, `DualArrayDeque` and `List`, exercises 2.5 and 3.8) and
- * otherwise follows the \f$ \gcd( n , r ) \f$ cycles of the permutation by
- * `operator[]`, \f$ n + \gcd( n , r ) \f$ moves.
+ * `RingDeque` and `DualArrayDeque`, exercise 2.5; the `rotate()` of `List`,
+ * exercise 3.8, is a member of a list that is not an `IndexedList`, with no
+ * `operator[]`, and is called directly) and otherwise follows the
+ * \f$ \gcd( n , r ) \f$ cycles of the permutation by `operator[]`,
+ * \f$ n + \gcd( n , r ) \f$ moves.
  *
  * The contracts [see `Contract.h`]: none but those of the lists; the
  * rotations ensure that the items are where they should be (an audit). The

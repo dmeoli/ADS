@@ -12,8 +12,9 @@
  *   the two parts left have lengths \f$ F_{k-1} - 1 \f$ on the left and
  *   \f$ F_k - 1 \f$ on the right (the mirror image of Algorithm F, which
  *   compares the \f$ F_k \f$-th item);
- *   at most about \f$ 1.44 \log_2 n \f$ comparisons, a little more than
- *   the binary search, for an average cost per step that was lower on the
+ *   at most about \f$ 1.44 \log_2 n \f$ three-way probes (each one or
+ *   two evaluations of `<`, the probes counted in `*cmp`), a little more
+ *   than the binary search, for an average cost per step that was lower on the
  *   machines of the time (and may still be, where division is dear);
  * - `uniformBinarySearch()` (Algorithm 6.2.1U, with the table of Algorithm
  *   C) keeps the place \f$ i \f$ of the last item compared and the width
@@ -69,8 +70,8 @@ namespace ADS
 {
 
 /// the Fibonacci search of \f$ v \f$ in the sorted \f$ A \f$: its place, or
-/// -1; the comparisons go to `*cmp`, if given, the test of the line 9
-/// among them
+/// -1; the probes (three-way comparisons) go to `*cmp`, if given, the test
+/// of the line 9 among them
 ///
 /// In pseudocode (Algorithm 6.2.1F of Knuth, beyond the book), the part still
 /// to examine being \f$ A[ o + 1 .. o + F_k - 1 ] \f$, with
@@ -100,7 +101,7 @@ long fibonacciSearch( const std::vector< T > & A , const T & v ,
 		      long * cmp = nullptr );
 
 /// the uniform binary search of \f$ v \f$ in the sorted \f$ A \f$: its place,
-/// or -1; the comparisons go to `*cmp`, if given
+/// or -1; the probes (three-way comparisons) go to `*cmp`, if given
 ///
 /// In pseudocode (Algorithms 6.2.1U and 6.2.1C of Knuth, beyond the book),
 /// \f$ A[ 1 .. n ] \f$ with \f$ A[ 0 ] = -\infty \f$ and

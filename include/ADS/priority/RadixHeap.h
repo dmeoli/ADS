@@ -180,7 +180,8 @@ class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
   return( allocator_type( f_B[ 0 ].get_allocator() ) );
   }
 
- /// pushes \f$ x \f$ with the key \f$ k \f$, in \f$ O( 1 ) \f$ time
+ /// pushes \f$ x \f$ with the key \f$ k \f$, in \f$ O( 1 ) \f$ time, amortized
+ /// over the growth of the bucket
  ///
  /// In pseudocode (Ahuja, Mehlhorn, Orlin and Tarjan, beyond the book),
  /// \f$ \mathit{lo}[ b ] \f$ the least key of the bucket \f$ b \f$:
@@ -400,7 +401,9 @@ class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
     return( w * 64 + unsigned( std::countr_zero( f_mask[ w ] ) ) );
   }
 
- /// f_cur on a bucket of the row 0 holding the least key, f_last that key
+ /// f_cur on a bucket of the row 0 holding the least key, f_last that key;
+ /// a change of f_last or of the row 0 other than by pull() and pop() sets
+ /// f_cur to R
  void pull( void );
 
  /// every item in its bucket, the mask and the least keys right
@@ -422,7 +425,7 @@ class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
  std::array< std::uint64_t , NW > f_mask = {};  ///< the buckets in use
  U f_last = 0;            ///< the base of the buckets, see bucket()
  U f_floor = 0;           ///< the largest key extracted or read
- unsigned f_cur = 0;      ///< the bucket of the top, if pulled
+ unsigned f_cur = R;      ///< the bucket of the top, R if not pulled
  std::size_t f_size = 0;  ///< the number of items
  friend class mod::Observed< RadixHeap< T , K , B , A , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , RadixHeap >

@@ -39,7 +39,14 @@
  *   characters for \f$ c > 2 \f$, \f$ \mathit{FC}( D ) \f$ being those of
  *   the front coding (each string stored whole is paid for by the
  *   \f$ c | s_i | \f$ characters coded since the anchor before it, as
- *   Bender, Farach-Colton and Kuszmaul prove): the time controls the space.
+ *   Bender, Farach-Colton and Kuszmaul prove): the characters read control
+ *   the space (`access()` also steps over each string since the anchor,
+ *   which repeated strings, of empty rests, can make many more).
+ *
+ * In both, a string that shares \f$ 2^{30} \f$ characters or more with the
+ * one before it, a length beyond the code, is an anchor too, so that no
+ * length is cut (the bound of space above then holds on the strings of
+ * fewer characters).
  *
  * Both search by prefix as the two-level scheme of chapter 9, Searching
  * Strings by Prefix, of Ferragina's book: a binary search on the anchors,
@@ -354,7 +361,13 @@ class FrontCodedDictionary
  /// the characters of the coding, those of the rests and of the anchors
  [[nodiscard]] std::size_t characters( void ) const;
 
- /// the bytes of the coding, the characters and the codes of the lengths
+ /// the bytes of the coding as a stream, the characters and the codes of
+ /// the lengths (since 0.2.0)
+ [[nodiscard]] std::size_t codeBytes( void ) const;
+
+ /// the bytes that the dictionary holds: the characters, and a shared
+ /// prefix and a place per string and a place per anchor, each a
+ /// `std::size_t`
  [[nodiscard]] std::size_t bytes( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
@@ -376,10 +389,11 @@ class FrontCodedDictionary
   /// an iterator on no dictionary
   const_iterator( void ) = default;
   /// the iterator on the string \f$ i \f$ of `*d`, decoded from the
-  /// string 0
+  /// anchor at or before it, as `access()` does
   const_iterator( const FrontCodedDictionary * d , std::size_t i )
       : f_d( d ) , f_i( i ) {
-   load();
+   if( f_d && ( f_i < f_d->size() ) )
+    f_s = f_d->access( f_i );
    }
 
   /// the string decoded
@@ -396,9 +410,10 @@ class FrontCodedDictionary
    ++*this;
    return( t );
    }
-  /// whether the two iterators are at the same place
+  /// whether the two iterators are at the same place of the same
+  /// dictionary
   bool operator==( const const_iterator & o ) const {
-   return( f_i == o.f_i );
+   return( ( f_d == o.f_d ) && ( f_i == o.f_i ) );
    }
 
   private:

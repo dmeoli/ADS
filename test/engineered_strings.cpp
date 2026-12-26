@@ -43,8 +43,10 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
-#include <set>
+#include <limits>
 #include <random>
+#include <set>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -234,8 +236,10 @@ ADS_TEST( "string-search" )
  CHECK( E.pattern().empty() && S.pattern() == "lazy" );
  }
 
-// the engineered SA-IS on 32 and 64 bits against suffixArraySais() of the
-// textbook (and the audit of the suffix array in both): the empty text, one
+// the suffix arrays of withSuffixArray(), on 32 and 64 bits, against
+// suffixArraySais() on a few texts; the engineered SA-IS on 32 and 64 bits
+// against suffixArraySais() of the textbook (and the audit of the suffix
+// array in both): the empty text, one
 // and two bytes, one repeated byte, the bytes 0 and 255, random texts over 1,
 // 2, 4, 26 and 256 bytes, of 60000 bytes over 64, 128 and 256 bytes (whose few
 // repeated names are sorted by doubling), the Fibonacci word, a periodic text
@@ -250,6 +254,22 @@ ADS_TEST( "string-search" )
 // values beyond a byte
 ADS_TEST( "suffix-sorting" )
 {
+ // the one provider of the suffix arrays of bytes: 32 bits below the bound,
+ // 64 from it, the same array
+ for( const std::string & T :
+      { std::string() , std::string( "banana" ) , std::string( 300 , 'a' ) ,
+	std::string( "mississippi$abracadabra" ) } ) {
+  const auto R = suffixArraySais( T );
+  for( const std::size_t from : { suffixArrayWideFrom , std::size_t( 0 ) } )
+   CHECK( withSuffixArray(
+     T ,
+     [ & ]( const auto & sa ) {
+      return( ( sizeof( sa[ 0 ] ) == ( from == 0 ? 8u : 4u ) ) &&
+	       std::equal( R.begin() , R.end() , sa.begin() , sa.end() ) );
+      } ,
+     from ) );
+  }
+
  auto check = [ & ]( const std::string & T ) {
   const auto R = suffixArraySais( T );
   const auto A = suffixArray( T );
@@ -403,6 +423,18 @@ ADS_TEST( "edit-distance" )
    CHECK( levenshtein( a , b , k ) == std::min( d , k + 1 ) );
   CHECK( lcsLength( a , b ) == lcs( a , b ).size() );
   };
+ // a bound at the top of size_t, where k + 1 and k + 64 would wrap
+ const std::size_t top = std::numeric_limits< std::size_t >::max();
+ for( const std::size_t k : { top , top - 1 , top - 63 , top - 64 } ) {
+  CHECK( levenshtein( "a" , "b" , k ) == 1 );
+  CHECK( levenshtein( std::string( 200 , 'a' ) , std::string( 300 , 'b' ) ,
+		      k ) ==
+	 300 );
+  CHECK(
+    approximateMatches( std::string( 300 , 'b' ) , std::string( 100 , 'a' ) ,
+			k )
+      .size() == 300 );
+  }
  check( "" , "" );
  check( "" , "abc" );
  check( "kitten" , "sitting" );
@@ -450,6 +482,59 @@ ADS_TEST( "edit-distance" )
  const auto E = approximateMatches( "abc" , "" , 0 );
  CHECK( E.size() == 3 && E[ 0 ].first == 1 && E[ 2 ].second == 0 );
  CHECK( approximateMatches( "" , "abc" , 5 ).empty() );
+ }
+
+// levenshtein() against editDistance() across the limit of its diagonal
+// transitions, n - m against n / 48 + 128 after the common prefix and
+// suffix are stripped (from 3 below to 3 above): m of 0, 1, 63, 64, 65,
+// 129, 300 and 600 bytes (the last of 10 blocks, the bands on the vectors
+// with Highway), over 2, 4, 26 and 256 bytes, unrelated strings and b
+// from a by n - m insertions and a few more edits; the bound k around the
+// distance and around the limit
+ADS_TEST( "edit-distance-threshold" )
+{
+ std::mt19937_64 g( 17 );
+ auto check = [ & ]( const std::string & a , const std::string & b ) {
+  const std::size_t d = std::size_t( editDistance( a , b ) ) ,
+		    n = std::max( a.size() , b.size() );
+  CHECK( levenshtein( a , b ) == d );
+  CHECK( levenshtein( b , a ) == d );
+  for( std::size_t k : { std::size_t( 0 ) , d / 2 , d - ( d > 0 ) , d , d + 1 ,
+			 2 * d , n / 48 + 127 , n / 48 + 128 , n / 48 + 129 } )
+   CHECK( levenshtein( a , b , k ) == std::min( d , k + 1 ) );
+  };
+ CHECK( levenshtein( "" , "" ) == 0 );
+ for( const std::size_t m : { 0 , 1 , 63 , 64 , 65 , 129 , 300 , 600 } )
+  for( const unsigned sigma : { 2u , 4u , 26u , 256u } ) {
+   const unsigned base = sigma == 256 ? 0 : 'a';
+   // the lengths n of b, with its first and last bytes apart from those
+   // of a, so that nothing is stripped, near the limit
+   for( std::size_t n = m ; n < m + 400 ; ++n ) {
+    const long gap = long( n - m ) - long( n / 48 + 128 );
+    if( ( gap < -3 ) || ( gap > 3 ) || ( n < 2 ) )
+     continue;
+    for( int r = 0 ; r < 2 ; ++r ) {
+     std::string a = randomString( g , m , sigma , base ) , b;
+     if( r == 0 )
+      b = randomString( g , n , sigma , base );
+     else {  // n - m insertions, then a few substitutions
+      b = a;
+      while( b.size() < n )
+       b.insert( b.begin() + std::ptrdiff_t( g() % ( b.size() + 1 ) ) ,
+		 char( base + g() % sigma ) );
+      for( int e = 0 ; e < 3 && ! b.empty() ; ++e )
+       b[ g() % b.size() ] = char( base + g() % sigma );
+      }
+     if( m >= 2 ) {
+      a.front() = 'X';
+      a.back() = 'Y';
+      }
+     b.front() = 'Z';
+     b.back() = 'W';
+     check( a , b );
+     }
+    }
+   }
  }
 
 // the matchers of the textbooks against naiveMatching() (and their
@@ -504,8 +589,8 @@ ADS_TEST( "classic-matching" )
 // (and its audit): no pattern, one pattern, equal patterns, patterns that
 // are prefixes, suffixes and substrings of one another, of 1 to 30 bytes
 // over 2 and 4 letters, random texts; the order of the occurrences (by end,
-// the longer first); a pattern added after a search, which builds again;
-// the empty pattern refused
+// the longer first); a pattern added after a search, which builds again,
+// with no search in between; the empty pattern refused
 ADS_TEST( "aho-corasick" )
 {
  AhoCorasick E;
@@ -517,6 +602,9 @@ ADS_TEST( "aho-corasick" )
   };
  CHECK( R == X && A.count( "ushers" ) == 4 );
  CHECK( A.add( "us" ) == 5 );
+ // a search before the build again is refused, also with the contracts off
+ CHECK_THROWS( ( void )A.count( "ushers" ) , std::logic_error );
+ CHECK_THROWS( ( void )A.findAll( "ushers" ) , std::logic_error );
  A.build();
  CHECK( A.count( "ushers" ) == 5 );
  CHECK_THROWS( A.add( "" ) , contract_violation );
@@ -691,6 +779,39 @@ ADS_TEST( "suffix-automaton" )
    if( len > 0 )
     CHECK( sub.count( T.substr( end - len , len ) ) );
    }
+ }
+
+// the radix sort of the tied groups of SA-IS on 64-bit places beyond
+// 2^32 symbols, where a place does not fit in the 32 bits beside its key
+// and the index in the group goes there instead: met on short texts by
+// the hook that lowers the length from which the places are not packed
+// (0, so every text takes that branch), on texts of 2^17 bytes whose
+// LMS-substrings repeat in groups (a random prefix of 6 bytes out of 16,
+// then 4 random bytes over 16, at most 32 bits that differ in the 8 bytes
+// after the group), the same suffix array as on 32 bits (an audit too)
+ADS_TEST( "suffix-sorting-wide-places" )
+{
+ std::mt19937_64 g( 5 );
+ for( const int P : { 4 , 16 , 256 } ) {
+  std::vector< std::string > prefix( static_cast< std::size_t >( P ) );
+  for( auto & p : prefix ) {
+   p = "\x7f";
+   for( int i = 0 ; i < ( P == 256 ? 12 : 6 ) ; ++i )
+    p += char( 0x70 + g() % 15 );
+   }
+  std::string T;
+  while( T.size() < ( std::size_t( 1 ) << 17 ) ) {
+   T += prefix[ g() % std::size_t( P ) ];
+   for( int i = 0 ; i < 4 ; ++i )
+    T += char( 0x60 + g() % 16 );
+   }
+  const auto A = suffixArray< std::uint32_t >( T );
+  const std::uint64_t keep = detail::saisPackedPlacesUpTo;
+  detail::saisPackedPlacesUpTo = 0;
+  const auto B = suffixArray< std::uint64_t >( T );
+  detail::saisPackedPlacesUpTo = keep;
+  CHECK( std::equal( A.begin() , A.end() , B.begin() , B.end() ) );
+  }
  }
 
 // the eertree and the palindromic factorization in O( n log n ) against

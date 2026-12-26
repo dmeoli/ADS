@@ -181,7 +181,9 @@ class RangeTree
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
 
  /// the points of \f$ [ x_1 , x_2 ] \times [ y_1 , y_2 ] \f$, with their
- /// copies, \f$ O( \log^2 n ) \f$
+ /// copies, \f$ O( \log^2 n + c ) \f$ time, \f$ c \f$ the copies of the
+ /// points of the pieces visited, which the augmented visit reads one by
+ /// one (Lemma 16.12)
  ///
  /// In pseudocode (the range tree of Bentley on an augmented map, beyond
  /// the book), \f$ Y \f$ the sorted ordinates of a piece:

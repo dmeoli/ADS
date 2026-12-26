@@ -20,14 +20,25 @@
  * pointer call, so that a header may issue a prefetch before
  * Capabilities.h is complete.
  *
- * With `ADS_WITH_HIGHWAY` the prefetch is `hwy::Prefetch()` of Google
- * Highway, which keeps the line in every level of the cache; without it,
+ * With `ADS_WITH_HIGHWAY`, which CMake defines unless Highway is turned
+ * off, since it requires Highway and fetches it when it is missing, the
+ * prefetch is `hwy::Prefetch()` of Google Highway, which keeps the line in
+ * every level of the cache; without it,
  * `prefetch()` does nothing, which changes the time of a search and never
  * its result. The locality of the second form tells how soon and how often
  * the line will be read again, as the levels of the prefetch of the
  * processors do; Highway gives a single level, so that every locality
  * issues the same prefetch for now, and a structure that knows it reads a
  * line only once still says so, for the backends that tell them apart.
+ *
+ * `ADS::kCacheLine` is the size of the line that the prefetch brings, 64
+ * bytes, the one constant by which ADS keeps apart, each on lines of its
+ * own, the data that different threads write (a slot of a board, the
+ * counts of a worker); a structure that also fears the prefetch of the
+ * adjacent line by the processors of x86 aligns to `2 * kCacheLine`. It is
+ * a fixed constant, not `std::hardware_destructive_interference_size`,
+ * whose value may change with the flags of the compiler, and with it the
+ * layout of a type seen by two translation units.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -47,6 +58,8 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <cstddef>
+
 #ifdef ADS_WITH_HIGHWAY
  #include <hwy/cache_control.h>
 #endif
@@ -57,6 +70,10 @@
 
 namespace ADS
 {
+
+/// the bytes of a line of the cache, the alignment of the data of a thread
+/// that others must not share [see the file]
+inline constexpr std::size_t kCacheLine = 64;
 
 /// how soon and how often a prefetched line is read again: `None` once
 /// (keep it out of the caches it would pollute), `Low` once more soon,

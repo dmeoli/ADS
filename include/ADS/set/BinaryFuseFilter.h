@@ -83,6 +83,7 @@
 #include "ADS/Contract.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 
 #include <algorithm>
 #include <array>
@@ -156,7 +157,7 @@ class BinaryFuseFilter
  ///     F[ h_i ] = 0
  /// \end{array}}
  /// \f]
- /// \pre fewer than \f$ 2^{31} \f$ keys
+ /// \throw std::length_error if there are \f$ 2^{31} \f$ keys or more
  /// \post every key is maybe there (an audit)
  explicit BinaryFuseFilter( const std::vector< T > & keys ,
 			    std::uint64_t seed = 1 , H h = H() );
@@ -204,7 +205,8 @@ class BinaryFuseFilter
 
  /// the parameters of the layout, in a file
  [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
-  return( detail::persistMix( { sizeof( T ) , sizeof( F ) } ) );
+  return(
+    detail::persistMix( { detail::persistKeySize< T >() , sizeof( F ) } ) );
   }
 
  /// the members written to, or read from, the archive \f$ a \f$ [see

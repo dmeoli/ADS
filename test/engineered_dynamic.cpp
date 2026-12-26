@@ -47,6 +47,7 @@
 #include <limits>
 #include <random>
 #include <span>
+#include <stdexcept>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -996,8 +997,8 @@ ADS_TEST( "reopt-max-flow" )
  CHECK( ( mf.value() == 8 ) && ( mf.outcome() == Reopt::WARM ) );
  ( void )S;
  og.insertEdge( 0 , 1 ,
-		-1 );                             // a negative capacity, seen
- CHECK_THROWS( mf.solve() , contract_violation );  // at the query
+		-1 );  // a negative capacity, seen
+ CHECK_THROWS( mf.solve() , std::invalid_argument );  // at the query
  // a graph with no path from s to t
  {
   LG h( 2 );
@@ -1126,6 +1127,128 @@ ADS_TEST( "max-flow-warm" )
     CHECK( N.flow( std::get< 2 >( id[ i ] ) ) <= cap[ i ] );
    }
   }
+ }
+
+// the value of a flow and the room out of its source kept by counters of
+// the network: the terminals changed between the calls (the flow set to
+// zero, by assignFlow() or by clearFlow()), the ways mixed,
+// loops and edges added out of the source, the flows assigned and
+// cleared, the capacities cut below their flows; the change that
+// maxFlow() gives against the net flow into t summed on the edges, and
+// the value against Dinic from zero
+ADS_TEST( "max-flow-counters" )
+{
+ struct Arc
+ {
+  int u , v , e;
+  long long c;
+  };
+ std::mt19937 rng( 31 );
+ for( int round = 0 ; round < ADS::test::scaled( 200 , 40 ) ; ++round ) {
+  const int n = 3 + int( rng() % 20 );
+  FlowNetwork N( n );
+  std::vector< Arc > A;
+  auto add = [ & ]( int u , int v , long long c ) {
+   A.push_back( { u , v , N.addEdge( u , v , c ) , c } );
+   };
+  for( int i = 0 ; i < 3 * n ; ++i )
+   add( int( rng() % n ) , int( rng() % n ) ,
+	static_cast< long long >( rng() % 20 ) );
+  auto into = [ & ]( int t ) {
+   long long x = 0;
+   for( const Arc & a : A )
+    x += ( a.v == t ? N.flow( a.e ) : 0 ) - ( a.u == t ? N.flow( a.e ) : 0 );
+   return( x );
+   };
+  auto fresh = [ & ]( int s , int t ) {
+   FlowNetwork F( n );
+   for( const Arc & a : A )
+    F.addEdge( a.u , a.v , a.c );
+   return( F.maxFlow( s , t ) );
+   };
+  int s = 0 , t = n - 1;
+  for( int step = 0 ; step < 16 ; ++step ) {
+   int what = int( rng() % 6 );
+   if( rng() % 3 == 0 ) {  // other terminals, from the zero flow, since
+    s = int( rng() % n );  // a flow of the others is not one of these
+    t = int( ( s + 1 + rng() % ( n - 1 ) ) % n );
+    what = int( rng() % 2 );
+    }
+   if( what == 0 )
+    N.assignFlow( std::vector< long long >( A.size() , 0 ) );
+   else if( what == 1 )
+    N.clearFlow();
+   const long long before = into( t );
+   if( what == 2 )  // an edge out of s, or a loop at s
+    add( s , rng() % 2 ? s : int( rng() % n ) ,
+	 static_cast< long long >( rng() % 20 ) );
+   for( int j = int( rng() % 3 ) ; j > 0 ; --j ) {
+    Arc & a = A[ rng() % A.size() ];
+    a.c = static_cast< long long >( rng() % 20 );
+    N.setCapacity( a.e , a.c );
+    }
+   const Augment how = Augment( rng() % 4 );
+   const long long d = N.maxFlow( s , t , how );
+   CHECK( into( t ) - before == d );
+   CHECK( into( t ) == fresh( s , t ) );
+   CHECK( N.maxFlow( s , t , how ) == 0 );  // warm, nothing to do
+   }
+  }
+ // the room out of s beyond a long long: the counter not kept, and the
+ // push-relabel left to Dinic, both before and after a change
+ const long long half = std::numeric_limits< long long >::max() / 2;
+ FlowNetwork B( 3 );
+ for( int i = 0 ; i < 3 ; ++i )
+  B.addEdge( 0 , 1 , half );
+ const int e = B.addEdge( 1 , 2 , 7 );
+ CHECK( B.maxFlow( 0 , 2 , Augment::PUSH_RELABEL ) == 7 );
+ B.setCapacity( e , 9 );
+ CHECK( B.maxFlow( 0 , 2 , Augment::PUSH_RELABEL ) == 2 );
+ B.setCapacity( e , 1 );
+ CHECK( B.maxFlow( 0 , 2 , Augment::PUSH_RELABEL ) == -8 );
+ }
+
+// the solves from scratch of the observer on its network kept: a policy
+// that never repairs, batches of weights changed, arcs inserted and
+// erased, oriented and not, each solve from scratch by size and against a
+// network built again; the ways of the repairs and of the solves from
+// scratch given apart
+ADS_TEST( "reopt-max-flow-cold" )
+{
+ for( Augment cold : { Augment::PUSH_RELABEL , Augment::DINIC } )
+  for( bool directed : { true , false } ) {
+   std::mt19937 rng( directed ? 41 : 42 );
+   const int n = 16;
+   LG h( n , directed );
+   for( int i = 0 ; i < 3 * n ; ++i ) {
+    const int u = int( rng() % n ) , v = int( rng() % n );
+    if( u != v )
+     h.insertEdge( u , v , static_cast< long long >( rng() % 10 ) );
+    }
+   MaxFlowObserver< LG > q( h , 0 , n - 1 , Augment::DINIC , cold );
+   q.setRecomputeRatio( 0 );
+   Observable< LG , MaxFlowObserver< LG > > oh( h , q );
+   CHECK( q.value() == freshFlow( h , 0 , n - 1 ) );
+   long long bySize = 0;
+   for( int step = 0 ; step < ADS::test::scaled( 300 , 60 ) ; ++step ) {
+    {
+     auto b = oh.batch();
+     for( int j = 1 + int( rng() % 4 ) ; j > 0 ; --j ) {
+      const int u = int( rng() % n ) , v = int( rng() % n );
+      if( u == v )
+       continue;
+      if( rng() % 4 )
+       oh.insertEdge( u , v , static_cast< long long >( rng() % 10 ) );
+      else
+       oh.deleteEdge( u , v );
+      }
+     }
+    q.solve();
+    bySize += q.cause() == Reopt::SCRATCH_BY_SIZE;
+    CHECK( q.value() == freshFlow( h , 0 , n - 1 ) );
+    }
+   CHECK( bySize > 0 );
+   }
  }
 
 ADS_TEST( "reopt-lazy" )
@@ -1633,6 +1756,82 @@ ADS_TEST( "offline-connectivity" )
    }
   CHECK( q == A.size() );
   }
+ }
+
+ADS_TEST( "reopt-forest-parallel" )
+{
+ // parallel edges: the forest takes the least weight of each pair, from
+ // scratch and through the changes of any copy
+ using SG = StaticGraph< long long >;
+ SG s( 3 , { { 0 , 1 , 5 } , { 0 , 1 , 1 } , { 1 , 2 , 4 } , { 0 , 2 , 6 } } ,
+       false );
+ SpanningForestObserver< SG > f( s );
+ f.setRecomputeRatio( 10 );
+ Observable< SG , SpanningForestObserver< SG > > os( s , f );
+ CHECK( ( f.weight() == 5 ) && f.inForest( 0 , 1 ) );
+ os.setWeight( 0 , 1 , 7 );  // the copy of weight 5: the least stays 1
+ CHECK( f.weight() == 5 );
+ os.setWeight( 0 , 1 , 0 );  // now the least
+ CHECK( f.weight() == 4 );
+ os.setWeight( 0 , 1 , 9 );  // the least back to 1
+ CHECK( ( f.weight() == 5 ) && f.inForest( 1 , 2 ) );
+ CHECK( f.weight() == total( kruskal( s ) ) );
+ // the lighter copy first: the least, not the last
+ const SG s2( 2 , { { 0 , 1 , 3 } , { 0 , 1 , 5 } } , false );
+ SpanningForestObserver< SG > f2( s2 );
+ CHECK( f2.weight() == 3 );
+ // the maximum flow on the total of the parallel arcs, the first of
+ // them changed by setWeight()
+ SG c( 2 , { { 0 , 1 , 2 } , { 0 , 1 , 3 } } , true );
+ MaxFlowObserver< SG > mf( c , 0 , 1 );
+ mf.setRecomputeRatio( 10 );
+ Observable< SG , MaxFlowObserver< SG > > oc( c , mf );
+ CHECK( mf.value() == 5 );
+ oc.setWeight( 0 , 1 , 10 );
+ CHECK( mf.value() == 13 );
+ oc.setWeight( 0 , 1 , 0 );
+ CHECK( mf.value() == 3 );
+ // the assignment on the least of the parallel arcs
+ SG a( 2 , { { 0 , 1 , 9 } , { 0 , 1 , 1 } } , false );
+ AssignmentObserver< SG > as( a , 1 );
+ as.setRecomputeRatio( 10 );
+ Observable< SG , AssignmentObserver< SG > > oa( a , as );
+ CHECK( as.total() == 1 );
+ oa.setWeight( 0 , 1 , 0 );  // the first copy, 9, now the least
+ CHECK( as.total() == 0 );
+ oa.setWeight( 0 , 1 , 20 );
+ CHECK( as.total() == 1 );
+ }
+
+ADS_TEST( "reopt-assignment-policy" )
+{
+ // one recompute policy for the observer and its Assignment: the events
+ // weighed against the k^2 costs by the ratio of the observer
+ LG g( 6 , false );
+ const long long W[ 3 ][ 3 ] = { { 4 , 1 , 3 } , { 2 , 0 , 5 } ,
+				 { 3 , 2 , 2 } };
+ for( int i = 0 ; i < 3 ; ++i )
+  for( int j = 0 ; j < 3 ; ++j )
+   g.insertEdge( i , 3 + j , W[ i ][ j ] );
+ AssignmentObserver< LG > a( g , 3 ) , b( g , 3 );
+ a.setRecomputeRatio( 0.1 );
+ b.setRecomputeRatio( 10 );
+ CHECK( a.policy().rho == 0.1 );
+ Observable< LG , AssignmentObserver< LG > , AssignmentObserver< LG > > og( g ,
+									    a ,
+									  b );
+ CHECK( a.total() == b.total() );
+ {
+  auto t = og.batch();
+  og.setWeight( 0 , 4 , 9 );
+  og.setWeight( 1 , 4 , 7 );
+  og.setWeight( 2 , 5 , 8 );
+  }
+ const long long best =
+   bruteAssignment< long long >( 3 , { 4 , 9 , 3 , 2 , 7 , 5 , 3 , 2 , 8 } );
+ CHECK( ( a.total() == best ) && ( b.total() == best ) );
+ CHECK( ( a.cause() == Reopt::SCRATCH_BY_SIZE ) &&
+	( b.cause() != Reopt::SCRATCH_BY_SIZE ) );
  }
 
 /*--------------------------------------------------------------------------*/

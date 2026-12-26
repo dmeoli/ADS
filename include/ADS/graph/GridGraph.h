@@ -196,9 +196,10 @@ class GridGraph : public mod::Observed< GridGraph< W , C , Policy > >
  /// the grid of \f$ \mathit{rows} \times \mathit{cols} \f$ free cells of
  /// cost 1, with no vector; the diagonal cost \f$ \sqrt{2} \f$ times the
  /// straight one if not given
- /// \pre \f$ \mathit{rows} , \mathit{cols} \ge 0 \f$, at most
- ///      \f$ 2^{31} - 1 \f$ cells, positive costs of the moves, the diagonal
- ///      one given if \f$ W \f$ is integral and the moves are eight
+ /// \throw std::length_error if there are more than \f$ 2^{31} - 1 \f$ cells
+ /// \pre \f$ \mathit{rows} , \mathit{cols} \ge 0 \f$, positive costs of the
+ ///      moves, the diagonal one given if \f$ W \f$ is integral and the
+ ///      moves are eight
  GridGraph( int rows , int cols , GridMoves moves = GridMoves::FOUR ,
 	    Corners corners = Corners::NO_CUT , W straight = W( 1 ) ,
 	    std::optional< W > diagonal = std::nullopt ,
@@ -545,7 +546,10 @@ W gridHeuristic( const GridGraph< W , C , P > & g , int u , int t );
 /// 5 & \quad \textbf{return}\ \mathrm{GridGraph}( h , w , \mathit{cost} )
 /// \end{array}}
 /// \f]
-/// \pre the stream holds a map of that format
+/// \throws malformed_input if the stream does not hold a map of that
+///         format: a key missing, repeated or out of order, a size below 0
+///         or of more than `INT_MAX` cells, a row of another width, or
+///         fewer rows (since 0.2.0)
 template< class W = double , class C = unsigned char >
 GridGraph< W , C > readGridMap( std::istream & in ,
 			       GridMoves moves = GridMoves::EIGHT ,

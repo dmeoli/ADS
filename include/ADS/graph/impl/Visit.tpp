@@ -136,9 +136,26 @@ template< Graph G , class Q >
 std::pair< std::vector< int > , std::vector< int > >
 distance( const G & g , int r , Q & S , VisitCounts * c )
 {
+ if( c ) {
+  *c = VisitCounts();
+  return( distance( g , r , S , *c ) );
+  }
+ NoCounts none;
+ return( distance( g , r , S , none ) );
+ }
+
+template< Graph G , class Q , VisitCounters K >
+ requires requires( Q q , int v )
+{
+  q.enqueue( v );
+  { q.dequeue() } -> std::convertible_to< int >;
+  }
+std::pair< std::vector< int > , std::vector< int > >
+distance( const G & g , int r , Q & S , K & counts )
+{
  ADS_PRE( g.hasNode( r ) && S.empty() );
  std::vector< int > d( g.bound() , INF ) , p( g.bound() , NIL );
- VisitCounts k;
+ K k = counts;  // in a local, not behind the closure
  S.enqueue( r );
  d[ r ] = 0;
  while( ! S.empty() ) {
@@ -153,8 +170,7 @@ distance( const G & g , int r , Q & S , VisitCounts * c )
     }
    } );
   }
- if( c )
-  *c = k;
+ counts = k;
  ADS_AUDIT( detail::bfsTree( g , r , d , p ) );
  return( std::pair( std::move( d ) , std::move( p ) ) );
  }
@@ -406,15 +422,25 @@ std::vector< int > topsortKahn( const G & g )
  return( out );
  }
 
+namespace detail
+{
+
+/// the access of transpose() to the private ListGraph::reverseOf()
+struct ListGraphReverse
+{
+ template< class L , Graph G >
+ static void of( L & t , const G & g ) {
+  t.reverseOf( g );
+  }
+ };
+
+}  // end( namespace detail )
+
 template< Graph G >
 ListGraph<> transpose( const G & g )
 {
  ListGraph<> t( g.bound() , g.directed() );
- for( int u = 0 ; u < g.bound() ; ++u )
-  if( ! g.hasNode( u ) )
-   t.deleteNode( u );
- for( int u : g.V() )
-  g.forEachAdj( u , [ & ]( int v ) { t.insertEdge( v , u ); } );
+ detail::ListGraphReverse::of( t , g );
  ADS_AUDIT( detail::reversed( g , t ) );
  return( t );
  }
@@ -485,12 +511,17 @@ bool unilaterallyConnected( const G & g )
  int k = 0;
  for( int u : g.V() )
   k = std::max( k , C[ u ] );
- std::vector< std::set< int > > E( k + 1 );  // the graph of components
+ // the graph of the components, an arc for each arc between two of them
+ // (the copies counted as many times in the degrees, which leaves the
+ // order of Kahn as it is), in O( n + m )
+ std::vector< std::vector< int > > E( k + 1 );
  std::vector< int > in( k + 1 , 0 );
  for( int u : g.V() )
   g.forEachAdj( u , [ & ]( int v ) {
-   if( ( C[ u ] != C[ v ] ) && E[ C[ u ] ].insert( C[ v ] ).second )
+   if( C[ u ] != C[ v ] ) {
+    E[ C[ u ] ].push_back( C[ v ] );
     ++in[ C[ v ] ];
+    }
    } );
  std::vector< int > S;  // the sources
  for( int c = 1 ; c <= k ; ++c )

@@ -591,8 +591,7 @@ void vectorNumbers( Store && A , C & less , bool stable )
  else if( ! zeros() )
   vectorQuickSort( A );
  else if constexpr( std::is_floating_point_v< T > )  // -0 and +0 equal
-  radixSortBy(
-    A , []( T x ) { return( radixKey( x == T( 0 ) ? T( 0 ) : x ) ); } );
+  radixSortBy( A , []( T x ) { return( orderedBits( x ) ); } );
  }
 
 }  // end( namespace detail )
@@ -644,6 +643,8 @@ void sort( Store && A , C less )
   else
    sampleSort( A , less );  // its buckets of equal keys
   }
+ else if constexpr( ! std::default_initializable< T > )
+  pdqSort( A , less );  // the buckets of sampleSort() need T()
  else if( A.size() < kRadix )
   pdqSort( A , less );
  else

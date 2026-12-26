@@ -150,7 +150,7 @@ class WordRangeMinimum
  /// 8 & \quad S \gets \text{the sparse table of the minima of the blocks}
  /// \end{array}}
  /// \f]
- /// \pre \f$ n < 2^{32} \f$
+ /// \throw std::length_error if \f$ n \ge 2^{32} \f$
  explicit WordRangeMinimum( std::vector< T > A , Compare less = {} );
 
  /// the place of the leftmost minimum of \f$ A[ i .. j ] \f$,

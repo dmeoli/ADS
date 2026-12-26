@@ -4,7 +4,7 @@
 /** @file
  * The y-fast trie of Willard, beyond the book, in the form of section 13.3
  * of Morin's book: a SORTED SET of the integers of \f$ w \f$ bits, each
- * with a value, in \f$ O( n ) \f$ space, whose `lowerBound( x )` (the
+ * with a value, in \f$ O( n + w ) \f$ space, whose `lowerBound( x )` (the
  * smallest key \f$ \ge x \f$, the `find( x )` of the SSet of the book),
  * `insert()` and `remove()` take \f$ O( \log w ) \f$ expected time, the
  * last two amortized.
@@ -17,10 +17,10 @@
  * representative \f$ \ge \f$ it. A new key goes into its group and, with
  * probability \f$ 1 / w \f$, becomes a representative, the group being
  * split at it; a removed representative merges its group with the next
- * one. The representatives are thus about \f$ n / w \f$, and the x-fast
- * trie takes \f$ O( n ) \f$ space; a group has \f$ O( w ) \f$ keys in
- * expectation (Lemma 13.3 of Morin's book), so that the operations on the
- * treaps take \f$ O( \log w ) \f$ expected time, as the search in the
+ * one. The representatives are thus about \f$ n / w + 1 \f$, and the
+ * x-fast trie takes \f$ O( n + w ) \f$ space; a group has \f$ O( w ) \f$
+ * keys in expectation (Lemma 13.3 of Morin's book), so that the operations
+ * on the treaps take \f$ O( \log w ) \f$ expected time, as the search in the
  * x-fast trie does, while its updates, \f$ O( w ) \f$, happen once every
  * \f$ w \f$ operations on average.
  *
@@ -37,6 +37,11 @@
  * representatives, each representative in its group but the last, and
  * the count of the keys) is checked in \f$ O( n ) \f$ time at the level 3
  * while \f$ n \le 256 \f$. The operations are defined in `YFastTrie.tpp`.
+ *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): an
+ * insertion gives the strong guarantee, the split group joined again and
+ * the key taken out of it if its new representative cannot be added to the
+ * top trie.
  *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, section 13.3

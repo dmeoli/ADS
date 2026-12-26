@@ -13,9 +13,10 @@
  * its own and with the key of its minimum kept apart in an atomic word,
  * which the other threads read without the lock. A push puts the pair in
  * a random queue whose lock it takes at the first try, and draws another
- * one when the lock is held. A pop reads the minima of two distinct random
- * queues, locks the queue with the smaller one, if free (draws two other
- * queues otherwise), and takes its minimum. The pop therefore returns an
+ * one when the lock is held (only the scan below waits for a lock). A pop
+ * reads the minima of two distinct random queues, locks the queue with the
+ * smaller one, if free (draws two other queues otherwise), and takes its
+ * minimum. The pop therefore returns an
  * item that is not always the least of all: its <em>rank error</em> is the
  * number of the pairs present with a smaller key. With \f$ n \f$ queues in
  * the sequential model (the pairs spread at random over the queues, then
@@ -54,7 +55,8 @@
  * by default the 8-ary heap, and for the keys of `packFG()`, the pairs
  * \f$ ( f , g ) \f$ of a best-first search with integer costs, the
  * BucketHeap of `BucketQueue.h`, whose pushes and pops take \f$ O( 1 ) \f$
- * amortized time against the \f$ O( \log n ) \f$ of the heap (cf. the
+ * amortized time against the \f$ O( \log m ) \f$ of the heap, for the
+ * \f$ m \f$ pairs of a queue (cf. the
  * MultiQueue of bucket queues of Zhang, Posluns and Jeffrey, whose buckets
  * are shared by the threads, where here each queue has its own under its
  * lock).
@@ -62,8 +64,10 @@
  * Dementiev show rank errors that grow about linearly in \f$ s \f$, which
  * is why \f$ s \f$ is a parameter, 1 for the bounds above.
  *
- * A pop returns nothing only after a scan of all the queues, each locked in
- * turn, found them empty: when no push runs at the same time, an empty
+ * A pop that finds both of its queues empty scans all the \f$ n \f$
+ * queues, each locked in turn (waiting for a lock held), at a cost of
+ * \f$ O( n ) \f$ locks and reads, and returns nothing only after the scan
+ * found them all empty: when no push runs at the same time, an empty
  * answer means an empty structure, which a search uses for its
  * termination. The locks are test-and-test-and-set on a byte, taken by an
  * exchange after a plain read; a pop holds one lock, a push one, and the
@@ -78,6 +82,14 @@
  * only by the scan. The items must be copyable and default constructible.
  * The threads use the structure through a `Handle` each, which holds the
  * generator of their draws and their stickiness.
+ *
+ * The exception contract (since 0.2.0; see
+ * \ref theory_concurrent_exceptions): every lock is taken and released by
+ * a guard, so that an exception (an allocation of the heap, the copy of a
+ * pair) never leaves a queue locked; with moves of the keys and of the
+ * items that do not throw, a push whose put throws leaves the queue with
+ * the pairs it had (in `pushAll()`, with those put before), and a pop
+ * whose refill of \f$ D \f$ throws keeps its pair in the queue.
  *
  * The contracts [see `Contract.h`]: \f$ n \ge 1 \f$ and \f$ s \ge 1 \f$; the
  * invariant of a queue, checked under its lock after each operation, is
@@ -278,6 +290,24 @@ class MultiQueue
  /// the lock of q released
  static void unlock( Queue & q );
 
+ /// the lock of a queue, taken, released at the end of the scope, also
+ /// when the scope is left by an exception
+ class Hold
+ {
+  public:
+  /// the lock of \f$ q \f$, already taken
+  explicit Hold( Queue & q ) noexcept : f_q( q ) { }
+  /// no copy, since it releases its lock once
+  Hold( const Hold & ) = delete;
+  /// no copy, since it releases its lock once
+  Hold & operator=( const Hold & ) = delete;
+  /// releases the lock
+  ~Hold() { unlock( f_q ); }
+
+  private:
+  Queue & f_q;
+  };
+
  /// the pair e put into the locked queue q
  void put( Queue & q , Entry && e ) const;
 
@@ -366,6 +396,12 @@ class MultiQueue< K , T , Less , H >::Handle
  /// stickiness of the number of the pairs
  template< class It >
  void pushAll( It first , It last );
+
+ /// `pushAll( first , last )`, with `placed` the number of the pairs put,
+ /// also when the conversion of a pair or a put throws (since 0.2.0), so
+ /// that a caller that counts the pairs counts those in the queue
+ template< class It >
+ void pushAll( It first , It last , std::size_t & placed );
 
  /// the least pair of the better of the two queues kept, or of the first
  /// draw of two queues whose better one is free; nothing if a scan of all

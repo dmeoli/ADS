@@ -12,13 +12,15 @@
  * \f$ O( 1 ) \f$ amortized time, and reads a field of
  * \f$ \mathit{len} \f$ bits, `get()`, in \f$ O( 1 ) \f$ time; the space is
  * \f$ n + O( 512 ) \f$ bits for \f$ n \f$ bits, the vector of words
- * growing as `std::vector` does. The words are whole lines of the cache of
- * 64 bytes, with one word at least past the last bit, and they start on a
- * line (on a huge page from 2 MB on, which spares the misses of the TLB of
- * a random access); the bits past the size are 0 (the invariant). Hence
- * `count()` and the rank of a word [see `RankSelect.h`] need no mask at the
- * end, a field is read with no test of the end, and a directory may read
- * the words of a line of its own. Unlike `std::vector< bool >`, whose
+ * growing as `std::vector` does (its capacity, after appends, may reach
+ * about \f$ 2 n \f$ bits, unless it is built of its size or reserved). The
+ * words are whole lines of the cache of 64 bytes, with one word at least
+ * past the last bit, and they start on a line (on a huge page from 2 MB on,
+ * which spares the misses of the TLB of a random access); the bits past
+ * the size are 0 (the invariant). Hence `count()` and the rank of a word
+ * [see `RankSelect.h`] need no mask at the end, a field is read with no
+ * test of the end, and a directory may read the words of a line of its
+ * own. Unlike `std::vector< bool >`, whose
  * layout is left to the implementation, `BitVector` exposes its words,
  * which is what a rank directory or a code reading a word at a time needs.
  *
@@ -32,7 +34,11 @@
  * targets whose compress of 64 bytes is one instruction (AVX-512 VBMI2),
  * the places of the 1s are the indices of the lanes compressed by the mask
  * of the word, and the \f$ k \f$-th is read by a permutation of the
- * bytes. It is the last step of every select in ADS, in place of the
+ * bytes. The deposit of \f$ 2^k \f$ on the 1s of the word (PDEP of BMI2,
+ * Pandey, Bender and Johnson) is not used, since Highway has no portable
+ * operation for it, at the cost of about 96 instructions per `select1()` of
+ * `RankSelect` instead of 56, measured on a Zen 4 with the target AVX2.
+ * It is the last step of every select in ADS, in place of the
  * tables of the small blocks of the classical analysis (Jacobson, Clark).
  * The kernels that the directories of rank and select share are here too,
  * in `detail`: the 1s of a prefix of a line of 512 bits, one kernel with a
@@ -62,6 +68,8 @@
  * \see S. Gog, M. Petri, Optimized succinct data structures for massive
  *      data, Software: Practice and Experience 44(11), 1287-1314, 2014,
  *      doi:10.1002/spe.2198
+ * \see P. Pandey, M. A. Bender, R. Johnson, A fast x86 implementation of
+ *      select, arXiv:1706.00990, 2017
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n

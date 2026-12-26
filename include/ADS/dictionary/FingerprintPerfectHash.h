@@ -98,6 +98,7 @@
 #include "ADS/Contract.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 
 #include <algorithm>
 #include <array>
@@ -159,8 +160,8 @@ class FingerprintPerfectHash
  /// 10 & \quad \text{the count of the 1s before each block of 512 bits}
  /// \end{array}}
  /// \f]
- /// \pre the keys are distinct (an audit) and fewer than \f$ 2^{32} \f$,
- ///      \f$ \gamma \ge 1 \f$
+ /// \pre the keys are distinct (an audit), \f$ \gamma \ge 1 \f$
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more
  /// \post the keys are mapped onto \f$ \{ 0 , \ldots , n - 1 \} \f$ (an
  ///       audit)
  explicit FingerprintPerfectHash( const std::vector< T > & keys ,
@@ -207,13 +208,18 @@ class FingerprintPerfectHash
 
  /// the parameters of the layout, in a file
  [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
-  return( detail::persistMix( { sizeof( T ) , kBlock } ) );
+  return( detail::persistMix( { detail::persistKeySize< T >() , kBlock } ) );
   }
 
  /// the members written to, or read from, the archive \f$ a \f$ [see
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the count before each block is that of the 1s of the levels
+ /// and there are \f$ n \f$ 1s, in \f$ O( n ) \f$ time, the audit of a
+ /// file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

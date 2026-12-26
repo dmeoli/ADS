@@ -6,6 +6,12 @@
   "license": "BSL-1.0",
   "dependencies": [
     {
+      "name": "highway",
+      "features": [
+        "contrib"
+      ]
+    },
+    {
       "name": "vcpkg-cmake",
       "host": true
     },

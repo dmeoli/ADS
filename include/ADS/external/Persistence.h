@@ -24,7 +24,7 @@
  * archives of cereal [see `interop/cereal/Cereal.h`, included by a program
  * that uses them].
  *
- * The format, version 1, is
+ * The format, version 2 (since 0.2.0), is
  * - a header of 128 bytes, little-endian: the magic number
  *   `\x89 ADS \r \n \x1a \n` (which a transfer as text or a truncation to 7
  *   bits breaks), the version of the format (16 bits), the byte order of
@@ -42,6 +42,12 @@
  * - a trailer of 32 bytes, little-endian: the bytes of the payload, the
  *   checksum of the header and of the payload, 8 bytes of 0s, and the magic
  *   number `ADS-END\n`.
+ * The version 1 differs only in the hashes of `FastHash` [see
+ * `FastHash.h`], which it holds as their seed alone, of the published
+ * key, while the version 2 holds the seed and whether the hash is keyed:
+ * a reader takes both, and `format()` tells a structure which of them it
+ * reads.
+ *
  * The payload is in the byte order of the machine that wrote it (or in the
  * one asked of `store()`), and a reader of the other order swaps the bytes
  * of each number; a file mapped on a machine of its order is read in
@@ -62,6 +68,25 @@
  * or another version of it, is truncated, has a wrong checksum or breaks
  * an invariant throws `PersistError` with a message that says which, and
  * no member is ever read past the end of the payload.
+ *
+ * A size read from a file is trusted by nothing: an array, a string or a
+ * vector of bits takes no more bytes of memory than the payload has left
+ * (a small multiple of them, for the arrays of structures), which a
+ * buffer, a mapping or a stream that can seek knows, and a stream that
+ * cannot seek is read by blocks of 4 KB, so that a size that it does not
+ * back with its bytes ends it before it allocates; and every relation
+ * between the sizes of the members and the counts that they hold, that the
+ * structures require on a reading, is checked in exact arithmetic by
+ * `persistCount()`, so that no huge count wraps to the size of a small
+ * array. These checks take \f$ O( 1 ) \f$ time per member, beyond the
+ * reading itself. They do not cover the items (the offsets of an array of
+ * places, a sequence that must increase, the ids that must be below a
+ * count), which a file with a right checksum may still hold wrong, since
+ * xxHash64 is a checksum against corruption and not a code against an
+ * adversary: a structure trusts them, unless `restoreMapped( p ,
+ * Verify::deep )` (or `persistAudit()` after any reading) checks them by
+ * the audit of the structure, its `persistAudit()`, in \f$ O( n ) \f$
+ * time.
  *
  * The contracts [see `Contract.h`]: none beyond those of the structures;
  * the errors of the files are exceptions, not contracts, since a file is
@@ -101,6 +126,8 @@
 #include <filesystem>
 #include <initializer_list>
 #include <iosfwd>
+#include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -134,6 +161,8 @@ struct PersistProbe
  template< class... X >
  void operator()( X &... );
  void require( bool , const char * ) const;
+ void requireSize( std::uint64_t , std::optional< std::uint64_t > ,
+		   const char * ) const;
  };
 
 /// a class that lists its members in `persist()`
@@ -229,7 +258,8 @@ struct PersistFormat
 							       'S' ,
 							      '-' , 'E' , 'N' ,
 							      'D' , '\n' };
- static constexpr std::uint16_t version = 1;
+ static constexpr std::uint16_t version = 2;  ///< the one written
+ static constexpr std::uint16_t oldest = 1;   ///< the oldest one read
  static constexpr std::size_t header = 128 , trailer = 32 , name = 100 ,
 			      align = 64;
  };
@@ -268,6 +298,68 @@ concept Persistent = detail::PersistMakeable< T > &&
 		     detail::PersistNamed< T > && detail::HasPersist< T >;
 
 /*--------------------------------------------------------------------------*/
+/*---------------------- THE COUNTS AND THE AUDITS -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the count \f$ \lceil n \cdot \mathit{per} / \mathit{unit} \rceil +
+/// \mathit{plus} \f$ in exact arithmetic (\f$ \mathit{unit} \geq 1 \f$),
+/// or none if it is \f$ 2^{64} \f$ or more (or if \f$ \mathit{unit} >
+/// 1 \f$ and \f$ \mathit{per} \f$ or \f$ \mathit{unit} \f$ exceeds
+/// \f$ 2^{32} \f$): the units of an array that holds \f$ n \f$ items of
+/// \f$ \mathit{per} \f$ bits in words of \f$ \mathit{unit} \f$ bits,
+/// say, plus \f$ \mathit{plus} \f$ more, against which a reading checks
+/// the size of the array, so that no count of a file wraps to the size of
+/// a small array [see `requireSize()` of the archives]
+[[nodiscard]] constexpr std::optional< std::uint64_t >
+persistCount( std::uint64_t n , std::uint64_t per = 1 ,
+	      std::uint64_t unit = 1 ,
+	      std::uint64_t plus = 0 ) noexcept
+{
+ constexpr std::uint64_t M = std::numeric_limits< std::uint64_t >::max() ,
+			 H = std::uint64_t( 1 ) << 32;
+ if( unit == 0 )
+  return( std::nullopt );
+ const std::uint64_t q = n / unit , r = n % unit;
+ if( ( per != 0 ) && ( q > M / per ) )
+  return( std::nullopt );
+ std::uint64_t c = q * per;
+ if( r != 0 ) {  // r per + unit - 1 < 2^64, both factors at most 2^32
+  if( ( per > H ) || ( unit > H ) )
+   return( std::nullopt );
+  const std::uint64_t t = ( r * per + unit - 1 ) / unit;
+  if( c > M - t )
+   return( std::nullopt );
+  c += t;
+  }
+ if( c > M - plus )
+  return( std::nullopt );
+ return( c + plus );
+ }
+
+/// the depth of the checks of a mapped file [see `restoreMapped()`]
+enum class Verify : std::uint8_t {
+ sizes ,     ///< the header, the trailer and the sizes, in O( 1 ) per member
+ checksum ,  ///< also the checksum, reading the whole file
+ deep       ///< also the items, by the audit of the structure
+ };
+
+/// whether the items of \f$ x \f$ meet the invariants of its structure:
+/// its `persistAudit()`, in \f$ O( n ) \f$ time, if it has one (true if
+/// not, its sizes being all that a reading needs), which `restoreMapped(
+/// p , Verify::deep )` calls on the structure read, and a program on one
+/// read by `restore()` from a source that it does not trust
+template< class T >
+[[nodiscard]] bool persistAudit( const T & x )
+{
+ if constexpr( requires {
+		{ x.persistAudit() } -> std::convertible_to< bool >;
+	        } )
+  return( x.persistAudit() );
+ else
+  return( true );
+ }
+
+/*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS PersistWriter ---------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -296,6 +388,10 @@ class PersistWriter
 
  /// nothing, since the members written are those of a structure
  void require( bool , const char * ) const noexcept { }
+
+ /// nothing, as `require()`
+ void requireSize( std::uint64_t , std::optional< std::uint64_t > ,
+		   const char * ) const noexcept { }
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -346,7 +442,8 @@ class PersistReader
  /// a reader, never a writer
  static constexpr bool loading = true;
 
- /// the reader of the stream \f$ s \f$, named \f$ w \f$ in the errors
+ /// the reader of the stream \f$ s \f$, named \f$ w \f$ in the errors,
+ /// whose bytes left, if it can seek, bound the sizes that it reads
  PersistReader( std::istream & s , std::string w );
 
  /// the reader of the bytes \f$ b \f$, named \f$ w \f$ in the errors, which
@@ -366,9 +463,21 @@ class PersistReader
    fail( std::string( "corrupted: " ) + what );
   }
 
+ /// the file rejected, as corrupted in `what`, unless the size \f$ s \f$
+ /// of a member equals the count \f$ c \f$ [see `persistCount()`], which
+ /// is none if it does not fit in 64 bits
+ void requireSize( std::uint64_t s , std::optional< std::uint64_t > c ,
+		   const char * what ) const {
+  require( c.has_value() && ( *c == s ) , what );
+  }
+
  /// the version in the file of the structure being read, between its
  /// `persistOldestVersion` and its `persistVersion`
  [[nodiscard]] std::uint32_t version( void ) const { return( f_version ); }
+
+ /// the version of the format of the file, between
+ /// `detail::PersistFormat::oldest` and `detail::PersistFormat::version`
+ [[nodiscard]] std::uint16_t format( void ) const { return( f_format ); }
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -400,8 +509,23 @@ class PersistReader
  /// a word, in the order of the payload
  [[nodiscard]] std::uint64_t word( void );
 
- /// the bytes left in the payload, of a buffer (the most, of a stream)
+ /// the bytes left in the payload, of a buffer (the most, of a stream:
+ /// those left in it once they are learned [see fits()])
  [[nodiscard]] std::uint64_t left( void ) const;
+
+ /// whether \f$ n \f$ items of \f$ \mathit{per} \f$ bytes each can be
+ /// in the bytes left and in memory (at most `SIZE_MAX` bytes, so that a
+ /// size past \f$ 2^{32} \f$ is refused, not wrapped, on 32 bits),
+ /// compared by divisions, which do not wrap; for a stream, the bytes left
+ /// are learned (if it can seek) the first time that more than 4 KB are
+ /// asked, so that a small file pays no seek
+ [[nodiscard]] bool fits( std::uint64_t n , std::uint64_t per );
+
+ /// whether the bytes left are known: always of a buffer, of a stream once
+ /// they are learned by seeking it
+ [[nodiscard]] bool bounded( void ) const {
+  return( ( ! f_s ) || ( f_end != ~std::uint64_t( 0 ) ) );
+  }
 
  /// a member
  template< class T >
@@ -418,9 +542,15 @@ class PersistReader
  bool f_swap = false;               ///< whether the order is foreign
  bool f_sumOn = true;               ///< whether the checksum is computed
  detail::PersistChecksum f_sum;
- std::uint64_t f_off = 0;                    ///< the bytes read of the file
- std::uint64_t f_end = ~std::uint64_t( 0 );  ///< the end of the payload
+ std::uint64_t f_off = 0;  ///< the bytes read of the file
+ /// the end of the payload (of a stream, the end of the stream once it is
+ /// learned, if it can seek, else none)
+ std::uint64_t f_end = ~std::uint64_t( 0 );
+ bool f_sought = false;  ///< whether the end of a stream was looked for
+ /// the file of the stream, whose length is taken without seeking
+ const std::filesystem::path * f_file = nullptr;
  std::uint32_t f_version = 0;  ///< the version of the structure being read
+ std::uint16_t f_format = detail::PersistFormat::version;  ///< of the file
 
  };  // end( class PersistReader )
 
@@ -470,6 +600,13 @@ template< Persistent T >
 template< Persistent T >
 [[nodiscard]] T restoreMapped( const std::filesystem::path & p ,
 			       bool verify = false );
+
+/// the structure of the file \f$ p \f$ mapped in memory, as above, checked
+/// to the depth \f$ v \f$: its sizes, also its checksum, or also its items
+/// by `persistAudit()` (since 0.2.0)
+/// \throws PersistError if the file does not hold a valid \f$ T \f$
+template< Persistent T >
+[[nodiscard]] T restoreMapped( const std::filesystem::path & p , Verify v );
 
 /*--------------------------------------------------------------------------*/
 

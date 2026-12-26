@@ -76,6 +76,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <array>
@@ -138,7 +139,10 @@ class RRRBitVector
  [[nodiscard]] std::size_t zeros( void ) const { return( f_m - f_ones ); }
 
  /// the bit \f$ i \f$, i.e., whether the rank changes past it within its
- /// block
+ /// block: the steps of line 6 of `rank1()` below from the place 62 down
+ /// to \f$ q + 1 \f$, \f$ q = i \bmod 63 \f$, then the test of the place
+ /// \f$ q \f$, \f$ \binom{q}{t} \le o \f$ with \f$ t > 0 \f$, one decode of
+ /// the offset
  /// \pre \f$ i < \f$ `size()`
  [[nodiscard]] bool operator[]( std::size_t i ) const;
 
@@ -226,6 +230,14 @@ class RRRBitVector
  template< class A >
  void persist( A & a );
 
+ /// whether the items meet the invariants that the queries need, the
+ /// class of each block at most its bits, its offset below
+ /// \f$ \binom{\mathit{len}}{c} \f$, and the counts and the places of
+ /// the superblocks the sums of the classes and of the offsets before
+ /// them, in \f$ O( n / 63 ) \f$ time, the audit of a file not trusted
+ /// [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  static constexpr int kB = 63;              ///< the bits of a block
@@ -245,8 +257,10 @@ class RRRBitVector
  static std::uint64_t offset( std::uint64_t x , int c );
 
  /// the 1s below the place q of the block of offset o and class c: the
- /// places from the highest down to q, with no branch
- static int below( std::uint64_t o , int c , int q );
+ /// places from the highest down to q, with no branch, o left as the
+ /// offset of the places below q among the blocks of q places with that
+ /// number of 1s
+ static int below( std::uint64_t & o , int c , int q );
 
  /// the offset and the class of the block j, and the 1s before it
  [[nodiscard]] std::uint64_t locate( std::size_t j , int & c ,

@@ -14,7 +14,8 @@
  * larger than \f$ k[ f - 2 ] \f$. The values are only in the leaves, which
  * hold up to \f$ m \f$ keys each, are all on the same level and are linked in
  * a list in the order of the keys, so that the \f$ k \f$ keys in an interval
- * are read in \f$ O( \log n + k ) \f$ time [see `range()`]. The height is
+ * are read in \f$ O( \log n + m + k ) \f$ time [see `range()`], the
+ * \f$ m \f$ for the scan of the first leaf from its start. The height is
  * \f$ O( \log_{\lceil m / 2 \rceil} n ) \f$: with pages of 4 KB and
  * \f$ m = 256 \f$ a few levels index billions of keys.
  *
@@ -40,7 +41,8 @@
  * gives the smallest key \f$ \ge x \f$ (the `find( x )` of the exercise)
  * and `findRange( x , y )` the keys in
  * \f$ ( x , y ] \f$, the operations of the exercise, the latter along the
- * list of the leaves in \f$ O( \log_m n + k ) \f$ for \f$ k \f$ keys.
+ * list of the leaves, reading \f$ O( \log_m n + k / m ) \f$ nodes and
+ * taking \f$ O( \log n + m + k ) \f$ time for \f$ k \f$ keys.
  * The separators repeat a key per leaf but the last, at most
  * \f$ n / \lceil m / 2 \rceil \f$ keys of \f$ n \f$, a share that
  * vanishes as \f$ m \f$ grows (the last point of the exercise).
@@ -248,7 +250,8 @@ class BPlusTree
  [[nodiscard]] int order( void ) const;
 
  /// the pairs with keys in \f$ [ A , B ] \f$, read along the list of the
- /// leaves, \f$ O( \log n + k ) \f$ for \f$ k \f$ pairs
+ /// leaves, \f$ O( \log n + m + k ) \f$ for \f$ k \f$ pairs (the first leaf
+ /// is scanned from its start)
  ///
  /// In pseudocode (section 6.3), the leaf of \f$ A \f$ and then the
  /// following ones:

@@ -1,7 +1,10 @@
 -- source-links.lua
 -- The name of a file or folder of the repository written as code, e.g.,
 -- `include/ADS/tree/BTree.h`, `tree/BTree.h` or `BTree.h`, becomes a link
--- to it on GitHub, as hooks.py does on the web site. The names and their
+-- to it on GitHub, and the name of a class of ADS, e.g., `ArrayStack`, a
+-- link to its page on the Doxygen site, as hooks.py does on the web site
+-- (the classes only when the XML of Doxygen is in build-docs, written by
+-- `bash docs/build.sh --xml`). The names and their
 -- links, chapter by chapter, are those that `python3 hooks.py --tsv` prints,
 -- so that the two builds resolve a name in the same way; the chapter of a
 -- code span is that of the last heading of level 1 before it. Run before
@@ -18,7 +21,8 @@ for line in tsv:gmatch('[^\n]+') do
   if a == 'H' then
     chapter_of[b] = c
   elseif a then
-    if c:sub(1, #REPO) ~= REPO or not c:find('/' .. BRANCH .. '/', 1, true)
+    if c:find('^https://github%.com/') and
+       (c:sub(1, #REPO) ~= REPO or not c:find('/' .. BRANCH .. '/', 1, true))
     then
       error('source-links.lua: REPO or BRANCH differs from hooks.py')
     end

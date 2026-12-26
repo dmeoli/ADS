@@ -113,21 +113,35 @@ follows the place $m - 1$.
 
 <span id="tab-4-1"></span>**Table 4.1.** The realizations of the QUEUE
 and of the DEQUE in `ADS/queue` and the cost of their operations
-(A: amortized; W: in the worst case); $n$ is the number of items, $m$ the
-capacity.
+(A: amortized; E: expected; W: in the worst case); $n$ is the number of
+items, $N$ the most items held at once, and $m$ the capacity. The space of
+the classes on a list or on vectors is that of the largest size reached,
+since the pool of the list and the vectors keep the places freed (cf.
+[Lemma 4.2](04-queue.md#lem-4-2)), while the arrays of the real-time classes
+are sized at each rotation or rebuild on the items held then.
 
 | Realization | Representation | Space | Operations at the ends | Capacity |
 |---|---|---|---|---|
 | `ArrayQueue` | a circular vector | $\Theta( m )$ | $O( 1 )$ W | $m$, fixed |
-| `LinkedQueue` | a singly linked list, with its first and last cells | $\Theta( n )$ | $O( 1 )$ W | none |
-| `Dequeue` | a bidirectional list with a sentinel | $\Theta( n )$ | $O( 1 )$ W, at both ends | none |
-| `RingDeque` | a circular vector of $2^j$ places that doubles | fewer than $2 N + 8$ places, $N$ the most items held | $O( 1 )$ A at both ends, reads by rank $O( 1 )$ W | none |
-| `UniqueQueue` | a bidirectional list with no duplicates | $\Theta( n )$ | $O( n )$ to enqueue, $O( 1 )$ to dequeue | none |
-| `RandomQueue` | a vector, the item out drawn uniformly | $\Theta( n )$ | $O( 1 )$ A | none |
-| `MinQueue` | two stacks with their minima | $\Theta( n )$ | $O( 1 )$ A, `min()` $O( 1 )$ W | none |
-| `MinDeque` | two stacks with their minima, back to back | $\Theta( n )$ | $O( 1 )$ A at both ends, `min()` $O( 1 )$ W | none |
-| `RealTimeMinQueue` | arrays with their minima, rotated by parts | $\Theta( n )$ | $O( 1 )$ W, `min()` $O( 1 )$ W | none |
-| `RealTimeMinDeque` | arrays with their minima, rebuilt by parts | $\Theta( n )$ | $O( 1 )$ W at both ends, `min()` $O( 1 )$ W | none |
+| `LinkedQueue` | a singly linked list, with its first and last cells | $\Theta( N )$ | $O( 1 )$ W | none |
+| `Dequeue` | a bidirectional list with a sentinel | $\Theta( N )$ | $O( 1 )$ W, at both ends | none |
+| `RingDeque` | a circular vector of $2^j$ places that doubles | fewer than $2 N + 8$ places, with no `reserve()` | $O( 1 )$ A at both ends, reads by rank $O( 1 )$ W | none |
+| `UniqueQueue` | a bidirectional list with no duplicates, and a hash table of the cells with `Hash` | $\Theta( N )$ | $O( n )$ to enqueue, $O( 1 )$ to dequeue; $O( 1 )$ expected for both with `Hash` | none |
+| `RandomQueue` | a vector, the item out drawn uniformly | $\Theta( N )$ | $O( 1 )$ A to insert, $O( 1 )$ E to remove | none |
+| `MinQueue` | two stacks with their minima | $\Theta( N )$ | $O( 1 )$ A, `min()` $O( 1 )$ W | none |
+| `MinDeque` | two stacks with their minima, back to back | $\Theta( N )$ | $O( 1 )$ A at both ends, `min()` $O( 1 )$ W | none |
+| `RealTimeMinQueue` | arrays with their minima, rotated by parts | $O( N )$ | $O( 1 )$ W, `min()` $O( 1 )$ W | none |
+| `RealTimeMinDeque` | arrays with their minima, rebuilt by parts | $O( N )$ | $O( 1 )$ W at both ends, `min()` $O( 1 )$ W | none |
+
+The insertions and the removals of `ArrayQueue`, `MinQueue` and `MinDeque`
+give the strong guarantee when a copy, a comparison or an allocation throws
+(since 0.2.0): when the items of `MinQueue` and `MinDeque` pass from one
+stack to the other, they are copied into the empty stack, which is emptied
+again if a copy throws; in `MinDeque` the stack left with the other half is
+rebuilt apart and put in place by a move that throws nothing.
+`RealTimeMinQueue` and `RealTimeMinDeque` allocate their arrays at the first
+insertion, not when they are built, so that building and moving them throws
+nothing.
 
 ## 4.2 A queue on a circular vector {#sec-4-2}
 
@@ -153,8 +167,11 @@ through the vector as a band that wraps around its end ([Figure
 4.1](04-queue.md#fig-4-1), which replays the operations of the figure of [Morin
 2013, §2.3](Z-bibliography.md#ref-morin-cpp) on $m = 6$ places). When $n = m$
 the queue is full, and its precondition refuses `enqueue()`. Indeed, we fix the
-capacity when the queue is built, which allocates the $m$ places once (and
-builds $m$ items by their default constructor). We remark that the count $n$ is
+capacity when the queue is built, which allocates the $m$ places once, as raw
+memory: an item is built in its place by `enqueue()` and destroyed by
+`dequeue()`, so that the items need no default constructor (since 0.2.0), and
+`enqueue()` counts the item only once it is built, the strong guarantee if its
+copy throws. We remark that the count $n$ is
 not redundant: a vector that kept only the places of the front and of the back
 could not tell the full queue from the empty one, since both have the two
 places equal. A common alternative (e.g., in many textbooks) leaves one place
@@ -343,7 +360,8 @@ operations are those of the list at its head and before its sentinel
 and remove at the two ends of the sequence of its items, i.e.,
 `insertHead( v )` makes $v$ its first item and `insertTail( v )` its last one,
 while `removeHead()` and `removeTail()` remove and return the first and the
-last item; each takes $O( 1 )$ time, and the space is $\Theta( n )$ cells.*
+last item; each takes $O( 1 )$ time, and the space is $\Theta( n )$ cells
+besides those kept free by the pool of the list.*
 
 *Proof.* With $p = \mathrm{head}()$, i.e., $\mathit{pos}_0$, the insertion
 of (1.4) puts $v$ at the index 0, and with $p = \mathrm{next}(
@@ -431,7 +449,7 @@ insertion at the back and a removal from the front change one counter each ($t$
 and $h$), and so do an insertion at the front (which decrements $h$) and a
 removal from the back (which decrements $t$). Thus the deque is empty when $h =
 t$, and full when $t - h = m$. Its places are raw memory, in which an item is
-built when it is inserted and destroyed when it is removed. Unlike
+built when it is inserted and destroyed when it is removed. As in
 `ArrayQueue`, the type of the items thus needs no default constructor, and a
 free place holds no item (which may matter for large items). With no places the
 mask is $m - 1 = 2^{64} - 1$, i.e., `capacity()` is 0.
@@ -443,8 +461,13 @@ ranks from the place 0, and frees the old one
 at most two contiguous pieces, $A[ h \mathbin{\&} ( m - 1 ) .. m - 1 ]$ and
 the part that wrapped around to $A[ 0 .. ]$. We move each piece by one
 `memcpy()` when the items can be copied bit by bit; otherwise each item is
-built in the new vector by its move constructor (by its copy constructor
-if moving could throw) and destroyed in the old one. After the move $h = 0$
+built in the new vector by its move constructor and destroyed in the old one,
+or, if moving could throw, built by its copy constructor, the items of the old
+vector being destroyed only once all are copied, so that a copy that throws
+destroys the copies, frees the new vector and leaves the deque as it was (the
+strong guarantee of [§7.6](07-dictionary.md#sec-7-6), as `shrink_to_fit()`
+and the copies of the deque, which free what they built, since 0.2.0). After
+the move $h = 0$
 and $t = n$, and an insertion at the back writes the place $n$. An
 insertion at the front of a full deque puts the new item at the last place
 of the new vector, which (4.3) makes the place before 0. With $M = \max\{ 2 m
@@ -732,21 +755,28 @@ invariant that no item occurs twice (an $O( n^2 )$ check of the contracts)
 requires the equality of the items to be an equivalence. An item unequal to
 itself, such as a NaN, would be enqueued again at each `enqueue()`; the
 postcondition, which checks that $v$ is in the queue, refuses it. With
-`FORGET_OLD`, the item $v$ is copied before the old copy is removed, since $v$
-may refer to that copy (as in `q.enqueue( q.top() )`). Also, the view of the
+`FORGET_OLD`, the item $v$ is appended before the old copy is removed, since
+$v$ may refer to that copy (as in `q.enqueue( q.top() )`), and a copy that
+throws then leaves the queue as it was. Also, the view of the
 items from the front to the back is read-only, since a change through it could
-create a duplicate. A dictionary from the items to their cells would bring
-`enqueue()` to $O( 1 )$ expected time (cf. [chapter 7](07-dictionary.md#ch-7)),
-at the price of a hash of the items and of a second structure. We kept the
-specification of [Montresor 2025, §4.3](Z-bibliography.md#ref-montresor2025),
-in which the items need only an equality.
+create a duplicate. By default we keep the specification of [Montresor
+2025, §4.3](Z-bibliography.md#ref-montresor2025), in which the items need
+only an equality. A hash function `Hash` in place of the default `void`
+(since 0.2.0) adds a dictionary from the items to their cells, a
+`FlatHashTable` ([chapter 7](07-dictionary.md#ch-7)), which brings
+`enqueue()`, `contains()` and `dequeue()` to $O( 1 )$ expected time, at the
+price of a slot of the table per item, as the index of a cache of the least
+recently used items; the scan of line 2 becomes a lookup, and the rest of
+[Algorithm 4.7](04-queue.md#alg-4-7) and of [Lemma 4.8](04-queue.md#lem-4-8)
+is unchanged. A copy of a hashed queue builds its own index.
 
 In `ADS/queue/UniqueQueue.h`, the declarations of `UniqueQueue` that a user
 calls are
 
 ```cpp
 // declarations of <ADS/queue/UniqueQueue.h>
-template< std::equality_comparable T , Duplicate D = Duplicate::IGNORE_NEW >
+template< std::equality_comparable T , Duplicate D = Duplicate::IGNORE_NEW ,
+          class Hash = void >
 class UniqueQueue
 {
  public:
@@ -764,9 +794,10 @@ class UniqueQueue
 
 The `RandomQueue` of [Morin 2013, exercise
 2.2](Z-bibliography.md#ref-morin-cpp) is a bag: `push( x )` puts an item in,
-and `pop()` takes out one chosen uniformly at random among those inside, both
-in $O( 1 )$ amortized time. We keep its items in the first $n$ places of a
-`std::vector`, which grows by a constant factor (cf. [Lemma
+and `pop()` takes out one chosen uniformly at random among those inside, the
+first in $O( 1 )$ amortized time and the second in $O( 1 )$ expected time
+(cf. [Lemma 4.10](04-queue.md#lem-4-10)). We keep its items in the first $n$
+places of a `std::vector`, which grows by a constant factor (cf. [Lemma
 3.3](03-stack.md#lem-3-3)), in no order. To remove one, `pop()` draws a place
 $j$ uniformly in $\{ 0 , \ldots , n - 1 \}$, exchanges its item with the last
 one and removes the last place ([Algorithm 4.8](04-queue.md#alg-4-8) and
@@ -1421,7 +1452,8 @@ pieces. Unlike `boost::circular_buffer`, its vector grows when full; unlike
 `boost::container::devector`, the places freed at one end serve the
 insertions at the other, and a queue used as a FIFO never moves its items.
 Its price is the space of the largest size, at most $2 N + 8$ places for $N$
-items ([Lemma 4.5](04-queue.md#lem-4-5)), until `shrink_to_fit()`. We leave
+items ([Lemma 4.5](04-queue.md#lem-4-5)), when `reserve()` asks for no
+more, until `shrink_to_fit()`. We leave
 the running times against these libraries to the campaign of [Appendix
 B](B-benchmarks.md#app-B), and we give no number here.
 

@@ -32,12 +32,16 @@
  * The allocators are all equal, and stateless.
  *
  * `ZeroPageAllocator` gives blocks of 0s by `std::calloc()`, a large block
- * aligned to a huge page within one huge page more: the C libraries take a
- * large block from the system as new pages, which the system gives as 0s
- * at their first access and does not write before, so that a structure
- * whose empty state is all 0 bits (the places of `PointerTable`, which
- * then builds nothing over them [see `PointerTable.h`]) writes no 0 over
- * its blocks and faults in only the pages it touches. Its blocks are not
+ * aligned to a huge page within one huge page more. When the C library
+ * takes a large block from the system as new pages, which the system gives
+ * as 0s at their first access and does not write before, a structure whose
+ * empty state is all 0 bits (the places of `PointerTable`, which then
+ * builds nothing over them [see `PointerTable.h`]) writes no 0 over its
+ * blocks and faults in only the pages it touches. This holds for a fresh
+ * mapping only: a C library may serve a large block from its heap (glibc
+ * does so below its threshold of mapping, which it raises after a free up
+ * to 32 MiB on 64 bits), and then clears it with `memset()`, so that the
+ * saving is lost but the blocks are 0s all the same. Its blocks are not
  * kept, and a request smaller than a huge page is a plain `std::calloc()`
  * (for the types whose alignment that of `std::max_align_t` covers).
  *

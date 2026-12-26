@@ -60,6 +60,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/EliasFano.h"
 
 #include <algorithm>
@@ -106,8 +107,9 @@ class EliasFanoGraph
  ///     n^2 ) , \text{Elias-Fano of } S \text{ in } [ 0 , |E| ] )
  /// \end{array}}
  /// \f]
- /// \pre each \f$ a[ u ] \f$ is strictly increasing in \f$ [ 0 , n ) \f$,
- ///      \f$ n^2 < 2^{64} \f$
+ /// \pre each \f$ a[ u ] \f$ is strictly increasing in \f$ [ 0 , n ) \f$
+ /// \throw std::length_error if \f$ n \ge 2^{32} \f$ (\f$ n^2 \f$ out of
+ ///        64 bits)
  explicit EliasFanoGraph(
    const std::vector< std::vector< std::size_t > > & a );
 
@@ -148,6 +150,13 @@ class EliasFanoGraph
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// starts from 0 to the edges, not decreasing, and each edge \f$ u n + v
+ /// \f$ in the list of \f$ u \f$ with \f$ v < n \f$, in \f$ O( n + m )
+ /// \f$ time, the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

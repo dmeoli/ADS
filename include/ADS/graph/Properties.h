@@ -228,7 +228,8 @@ std::vector< int > treeVertexCover( const G & g );
 /*------------------------------- STRUCTURE --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// the triangles of the unoriented graph
+/// the triangles of the unoriented graph, those of a graph with parallel
+/// edges by multiplicity (once for each choice of their three edges)
 ///
 /// In pseudocode (the ordering of Chiba and Nishizeki): each edge is oriented
 /// from the end of smaller degree, ties by name, and a triangle is counted at

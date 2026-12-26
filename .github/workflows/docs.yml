@@ -7,14 +7,20 @@
 # CHANGELOG and whose API reference docs/apiref.py writes from the XML of     #
 # Doxygen, and in its folder doxygen the Doxygen site, with the theme of      #
 # doxygen-awesome-css and the same tree of the reference under its Topics,    #
-# and in its folder manual the site of the manual (MkDocs, manual/build).     #
+# and in its folder manual the site of the manual (MkDocs, manual/build),     #
+# one version per folder, kept by mike in the branch gh-pages: manual/X.Y.Z   #
+# for each tag vX.Y.Z, manual/latest for the last of them, manual/dev for     #
+# main, and manual/ itself sending to latest.                                 #
 # On a pull request it only builds them, and leaves the site as an artifact   #
 # of the run. The steps of the build are in docs/build.sh, which fails on any #
 # warning; the checks of the manual run in the job checks of ci.yml. The job  #
 # pdf builds the figures of the manual from their TikZ sources (on lamalunga) #
 # and the PDF of the manual by Pandoc and pdflatex, as manual/build/Makefile  #
 # does, and leaves both as an artifact of the run; the site of the manual     #
-# takes from it the figures whose SVG is not committed.                       #
+# takes from it the figures whose SVG is not committed. The pages of the      #
+# manual published before its versions keep their addresses, which send to    #
+# latest [see docs/redirects.py], and docs/build.sh --links checks them with  #
+# the links of the manual to the Doxygen site.                                #
 ###############################################################################
 
 name: Docs
@@ -22,17 +28,24 @@ name: Docs
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
 
+# contents: write for the branch gh-pages, where mike keeps the versions of
+# the site of the manual, and actions: write for the run on main that a tag
+# starts, since the environment github-pages deploys only from main
 permissions:
-  contents: read
+  actions: write
+  contents: write
   pages: write
   id-token: write
 
+# the runs that publish share one group, since each commits to gh-pages and
+# deploys the whole site; a pull request cancels its previous run
 concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOXYGEN_VERSION: '1.17.0'
@@ -75,18 +88,62 @@ jobs:
       # the code and the pseudocode of the headers that the chapters include,
       # then the site of the manual, as manual/build/Makefile makes it, from
       # its folder, to which the snippets of mkdocs.yml are relative (the
-      # checks of the manual are in the job checks of ci.yml)
+      # checks of the manual are in the job checks of ci.yml). On a pull
+      # request, or on a branch other than main, it is built alone; on main and
+      # on a tag mike adds it to the versions kept in the branch gh-pages,
+      # under manual/: a tag vX.Y.Z publishes X.Y.Z and moves the alias latest
+      # to it, a push to main publishes dev (which is also latest until a
+      # release has been published by mike), and the site takes the folder
+      # manual of that branch, with all the versions and the redirection of
+      # manual/ to latest
       - name: the manual
         run: |
-          pip install mkdocs-material pymdown-extensions mkdocs-glightbox
+          pip install mkdocs-material pymdown-extensions mkdocs-glightbox \
+                      mike
           python3 manual/build/snarf.py include manual/generated
           for f in manual/figures/*.svg; do
             python3 manual/build/svg-dark.py "$f" "${f%.svg}-dark.svg"
           done
+          out="$GITHUB_WORKSPACE/build-docs/html"
           cd manual/build
-          mkdocs build -f mkdocs.yml \
-                 -d "$GITHUB_WORKSPACE/build-docs/html/manual"
-      - if: github.event_name != 'pull_request'
+          if [ "${{ github.ref }}" != refs/heads/main ] &&
+             [ "${{ github.ref_type }}" != tag ]; then
+            mkdocs build -f mkdocs.yml -d "$out/manual"
+            exit 0
+          fi
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git fetch --depth=1 origin gh-pages:gh-pages || true
+          m="-F mkdocs.yml --deploy-prefix manual --push"
+          if [ "${{ github.ref_type }}" = tag ]; then
+            set -- "${GITHUB_REF_NAME#v}" latest
+          elif { mike list -F mkdocs.yml --deploy-prefix manual --json ||
+                 true; } | python3 -c 'import json, sys
+          v = json.loads(sys.stdin.read() or "[]")
+          sys.exit(any(x["version"][0].isdigit() for x in v))'
+          then
+            set -- dev latest
+          else
+            set -- dev
+          fi
+          # shellcheck disable=SC2086
+          mike deploy $m --update-aliases --alias-type=copy "$@"
+          # shellcheck disable=SC2086
+          mike set-default $m latest
+          mkdir -p "$out"
+          git -C "$GITHUB_WORKSPACE" archive gh-pages manual |
+            tar -x -C "$out"
+          # the old addresses of the pages, from before the versions, sent
+          # to latest, then the links of the site checked
+          cd "$GITHUB_WORKSPACE"
+          python3 docs/redirects.py "$out/manual" latest
+          bash docs/build.sh --links
+      # the site with the version of the tag is deployed by a run on main
+      - if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --ref main
+      - if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: build-docs/html
@@ -119,8 +176,19 @@ jobs:
           sudo dpkg -i pandoc.deb
           git clone --quiet --depth 1 https://github.com/dmeoli/lamalunga.git \
               "$RUNNER_TEMP/lamalunga"
+      # the XML of Doxygen, from which the PDF links the classes that the
+      # chapters name to the Doxygen site [see manual/build/hooks.py]
+      - name: Doxygen
+        run: |
+          v=$DOXYGEN_VERSION
+          url=https://github.com/doxygen/doxygen/releases/download
+          curl -sSfL -o doxygen.tar.gz \
+               "$url/Release_${v//./_}/doxygen-$v.linux.bin.tar.gz"
+          tar xzf doxygen.tar.gz
+          echo "$PWD/doxygen-$v/bin" >> "$GITHUB_PATH"
       - name: the figures and the PDF
         run: |
+          bash docs/build.sh --xml
           make -C manual/build figures pdf LAMALUNGA="$RUNNER_TEMP/lamalunga"
       - uses: actions/upload-artifact@v4
         if: always()

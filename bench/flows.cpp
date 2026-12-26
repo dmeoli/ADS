@@ -8,9 +8,17 @@
  * global relabelings and the gaps) and of the Boost Graph Library
  * (push_relabel_max_flow), when their headers are found:
  *
- * - flow, the maximum flow from scratch, in nanoseconds per arc, on two
+ * - flow, the maximum flow from scratch, in nanoseconds per arc, on three
  *   cases: "random", G( n , 4 n ) oriented, capacities in [ 1 , 1000 ],
- *   from the node 0 to the node n - 1; "grid", the square grid of n
+ *   from the node 0 to the node n - 1, whose flow the few arcs of the two
+ *   terminals bound, so that it is nearly trivial; "rmf", the networks of
+ *   GENRMF of Goldfarb and Grigoriadis (DIMACS), b frames of a x a nodes
+ *   with a = ( n / 2 )^( 1 / 3 ) and b = n / a^2, each frame a grid whose
+ *   arcs to the 4 neighbors have capacity 1000 a^2, and the node i of a
+ *   frame joined to the node pi( i ) of the next by an arc of capacity in
+ *   [ 1 , 1000 ], pi a random permutation for each frame, from the first
+ *   node of the first frame to the last node of the last one, whose cuts
+ *   lie between the frames; "grid", the square grid of n
  *   nodes, each joined to its 4 neighbors by arcs of capacity in
  *   [ 1 , 100 ], and from the source and to the sink by arcs of capacity
  *   in [ 0 , 50 ] (the networks of the cuts of the images); FlowNetwork
@@ -18,7 +26,7 @@
  *   SmartDigraph and Preflow ("LEMON Preflow"), adjacency_list and
  *   push_relabel_max_flow ("Boost push-relabel"), the building of the
  *   graphs not timed;
- * - warm, on the same two networks, 256 changes of the capacity of a
+ * - warm, on the same three networks, 256 changes of the capacity of a
  *   random arc to a random value (below its flow too), each followed by a
  *   maximum flow, in nanoseconds per change: FlowNetwork by setCapacity()
  *   and maxFlow() from the flow there is, by PUSH_RELABEL ("ADS warm
@@ -51,9 +59,11 @@
 
 #include "ADS/graph/MaxFlow.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <numeric>
 #include <random>
 #include <string>
 #include <tuple>
@@ -99,6 +109,45 @@ Net randomNet( int n , unsigned seed )
 	    v = int( g() % std::uint64_t( n ) );
   if( u != v )
    N.A.emplace_back( u , v , 1 + static_cast< long long >( g() % 1000 ) );
+  }
+ return( N );
+ }
+
+/// the network of GENRMF of about n nodes: b frames of a x a nodes, the
+/// grid of each frame of capacity 1000 a^2 both ways, the frames joined by a
+/// random permutation of arcs of capacity in [ 1 , 1000 ]
+Net rmfNet( int n , unsigned seed )
+{
+ std::mt19937_64 g( seed );
+ const int a = std::max( 2 , int( std::cbrt( double( n ) / 2 ) ) );
+ const int f = a * a , b = std::max( 2 , n / f );
+ const long long big = 1000LL * f;
+ Net N;
+ N.n = b * f;
+ N.s = 0;
+ N.t = N.n - 1;
+ std::vector< int > pi( static_cast< std::size_t >( f ) );
+ for( int k = 0 ; k < b ; ++k ) {
+  const int o = k * f;
+  for( int i = 0 ; i < a ; ++i )
+   for( int j = 0 ; j < a ; ++j ) {
+    const int p = o + i * a + j;
+    if( j + 1 < a ) {
+     N.A.emplace_back( p , p + 1 , big );
+     N.A.emplace_back( p + 1 , p , big );
+     }
+    if( i + 1 < a ) {
+     N.A.emplace_back( p , p + a , big );
+     N.A.emplace_back( p + a , p , big );
+     }
+    }
+  if( k + 1 < b ) {
+   std::iota( pi.begin() , pi.end() , 0 );
+   std::shuffle( pi.begin() , pi.end() , g );
+   for( int i = 0 ; i < f ; ++i )
+    N.A.emplace_back( o + i , o + f + pi[ i ] ,
+		      1 + static_cast< long long >( g() % 1000 ) );
+   }
   }
  return( N );
  }
@@ -346,6 +395,7 @@ int main( int argc , char ** argv )
  for( std::size_t n0 : o.sizes ) {
   const int n = int( n0 );
   flows( "random" , randomNet( n , o.seed ) , n , o.runs , o.seed );
+  flows( "rmf" , rmfNet( n , o.seed ) , n , o.runs , o.seed );
   flows( "grid" , gridNet( n , o.seed ) , n , o.runs , o.seed );
   }
  return( 0 );

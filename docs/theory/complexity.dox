@@ -10,18 +10,18 @@
  class NP with their certificates and their enumerations, the simulation of
  a nondeterministic algorithm, the polynomial reductions among the problems,
  and the polynomial algorithms of a few problems close to them. This page
- collects what the headers take for granted: the definitions of the classes
- P and NP and the notation (see \ref theory_complexity_notation), the
- nondeterministic algorithms and the cost of their simulation (see
- \ref theory_complexity_nd), the size of the trees that the enumerations
- visit (see \ref theory_complexity_enum), the reductions and the chain of
- NP-complete problems that the library builds (see
- \ref theory_complexity_red), and the arguments behind the polynomial cases
- (see \ref theory_complexity_tiling). The pseudocode of each algorithm is
- instead on the page of its header, in the comment of its function, together
- with the section of the book, or the paper, that it follows; the strategies
- for the problems that are hard are the subject of the theory of intractable
- problems (`include/ADS/intractable`).
+ collects the definitions of the classes P and NP and the notation (see
+ \ref theory_complexity_notation), the cost of the simulation of a
+ nondeterministic algorithm (see \ref theory_complexity_nd), the size of the
+ trees that the enumerations visit (see \ref theory_complexity_enum), the
+ reductions and the chain of NP-complete problems that the library builds
+ (see \ref theory_complexity_red), and the polynomial cases (see
+ \ref theory_complexity_tiling); the proofs, the figures and the discussion
+ are in \manual{20-complexity,ch-20,chapter 20} of the manual, the
+ pseudocode of each algorithm is on the page of its header, in the comment
+ of its function, and the strategies for the problems that are hard are the
+ subject of the theory of intractable problems (see
+ \ref theory_intractable).
 
  \tableofcontents
 
@@ -29,12 +29,9 @@
 
  A <em>decision problem</em> \f$ \Pi \f$ is a set of instances, each with the
  answer YES or NO, and \f$ Y_\Pi \f$ is the set of the instances whose answer
- is YES; the problems of optimization (the largest clique, the shortest tour)
- become decision problems by a bound \f$ k \f$ on the value (whether a
- clique of \f$ k \f$ nodes exists), which is as hard up to a polynomial factor,
- since a search on \f$ k \f$ finds the optimum with a logarithmic number of
- questions. The size \f$ |x| \f$ of an instance is the length of a
- reasonable encoding of it, with the numbers written in binary, so that a
+ is YES; a problem of optimization becomes a decision problem by a bound
+ \f$ k \f$ on the value. The size \f$ |x| \f$ of an instance is the length of
+ a reasonable encoding of it, with the numbers written in binary, so that a
  number \f$ k \f$ counts \f$ \Theta( \log k ) \f$ and not \f$ k \f$ (the
  distinction on which the pseudopolynomial algorithms rest). The class
  <em>P</em> holds the problems decided by an algorithm in time
@@ -47,11 +44,10 @@
  \f]
  The functions `cliqueCertificate()`, `tspCertificate()`, `satCertificate()`
  and `legalTiling()`, and the postconditions of the other enumerations of
- `Problems.h`, are such algorithms \f$ V \f$, each with a certificate of
- polynomial size (a set of nodes, a tour, an assignment, a covering); hence
- every problem of the area is in NP, and \f$ \mathrm{P} \subseteq
- \mathrm{NP} \f$, since a polynomial algorithm is a checker that ignores
- \f$ y \f$. Whether the inclusion is strict is open.
+ `Problems.h`, are such algorithms \f$ V \f$; hence every problem of the
+ area is in NP, and \f$ \mathrm{P} \subseteq \mathrm{NP} \f$, whether
+ strictly being open (\manual{20-complexity,sec-20-1,section 20.1} of the
+ manual).
 
  <table>
  <caption>The symbols of the headers of the area</caption>
@@ -81,44 +77,25 @@
  \section theory_complexity_nd Nondeterminism
 
  A <em>nondeterministic</em> algorithm may call `choice( k )`, which returns
- one of \f$ k \f$ alternatives, and ends with success or failure; it answers
- YES on \f$ x \f$ if some sequence of choices leads to success, and its time
- is that of the longest sequence of choices (section 18.2). An algorithm of
- this kind that runs in polynomial time is a certificate in disguise: the
- sequence of the choices that leads to success is a \f$ y \f$ of (1), and
- conversely the algorithm that chooses the bits of \f$ y \f$ one by one and
- then runs \f$ V( x , y ) \f$ succeeds if and only if (1) holds. Hence NP is
- also the class of the problems decided in polynomial time by a
- nondeterministic algorithm, whence its name.
-
- <em>Lemma 1 (the simulation).</em> A nondeterministic algorithm that makes at
- most \f$ h \f$ choices of at most \f$ k \f$ alternatives each, in time
- \f$ t \f$, is simulated by a deterministic one in time
- \f[
-   O( k^h \, t ) . \tag{2}
- \f]
-
- Indeed, the sequences of choices are the paths from the root of a tree of
- height at most \f$ h \f$ whose nodes have at most \f$ k \f$ children, and the
- tree has at most \f$ k^h \f$ leaves. `Chooser::run()` of `Nondeterminism.h`
- replays the algorithm once per leaf, in lexicographic order, each run
- costing \f$ O( t ) \f$: after a failure it drops the last choices that have
- no alternative left and advances the one before them, which is the visit in
- depth of the tree with a backtrack on the last choice still open (section
- 18.3). With \f$ h \f$ and \f$ t \f$ polynomial in \f$ |x| \f$, (2) is
- \f$ 2^{O( |x|^c )} \f$; hence \f$ \mathrm{NP} \subseteq \mathrm{EXP} \f$, and
- no simulation essentially faster than the visit of the tree is known for an
- NP-complete problem.
+ one of \f$ k \f$ alternatives, and answers YES on \f$ x \f$ if some
+ sequence of choices leads to success (section 18.2); in polynomial time it
+ is a certificate in disguise, the sequence of the choices being a
+ \f$ y \f$ of (1), whence the name of NP. One that makes at most \f$ h \f$
+ choices of at most \f$ k \f$ alternatives each, in time \f$ t \f$, is
+ simulated by `Chooser::run()` of `Nondeterminism.h`, which replays it once
+ per leaf of the tree of the choices with a backtrack on the last choice
+ still open (section 18.3), in time \f$ O( k^h \, t ) \f$
+ (\manual{20-complexity,lem-20-1,Lemma 20.1} of the manual); hence
+ \f$ \mathrm{NP} \subseteq \mathrm{EXP} \f$.
 
  \section theory_complexity_enum Certificates and enumerations
 
- The enumerations of `Problems.h` and `squareTiling()` of `Domino.h` are (2)
- specialized to each problem: a backtrack builds the certificate one piece
- at a time and checks each partial certificate, so that a subtree whose root
- already fails the check is skipped. The tree of the choices is that of the
- subsets, of the permutations or of the functions of the problem, and the
- table gives its size, i.e., the time in the worst case up to the
- polynomial cost of a node.
+ The enumerations of `Problems.h` and `squareTiling()` of `Domino.h` are
+ that simulation specialized to each problem: a backtrack builds the
+ certificate one piece at a time and skips a subtree whose root already
+ fails the check, and the table gives the size of the tree, i.e., the time
+ in the worst case up to the polynomial cost of a node
+ (\manual{20-complexity,sec-20-3,section 20.3} of the manual).
 
  <table>
  <caption>The enumerations and the trees of their choices</caption>
@@ -152,50 +129,29 @@
      <td>a tile per square</td><td>\f$ m^{n^2 - 1} \f$</td></tr>
  </table>
 
- The pruning of the code changes the time in practice, never the bound: a
- partial tour longer than \f$ k \f$, a partial volume above the capacity or a
- sum above the target is not extended, and the symmetries are broken by
- fixing the city 0 at the start of the tours, the node 0 in the first half
- of a bisection, the colors in the order of their first use, and by trying a
- program on one empty processor only. A clause of `satisfiable()` is checked
- as soon as its largest variable is set, which cuts the tree at the first
- clause made false. Note that the same problems may have polynomial cases:
- the longest path of an acyclic graph (`longestPathDag()`) is computed by
- one scan of the nodes in topological order, since a path never comes back
- to a node already scanned, in \f$ O( n^2 ) \f$ on the matrix, while on a
- graph with cycles the longest simple path is NP-hard (see
- \ref theory_complexity_red).
+ The pruning of the code (partial tours longer than \f$ k \f$, the
+ symmetries broken by fixing the city 0 or the order of the colors, a
+ clause checked as soon as its largest variable is set) changes the time in
+ practice, never the bound. The longest path of an acyclic graph
+ (`longestPathDag()`) is computed by one scan of the nodes in topological
+ order, in \f$ O( n^2 ) \f$ on the matrix, while on a graph with cycles the
+ longest simple path is NP-hard (see \ref theory_complexity_red).
 
  \section theory_complexity_red Reductions and NP-completeness
 
- A <em>polynomial reduction</em> of \f$ A \f$ to \f$ B \f$ is a function
- \f$ f \f$, computable in polynomial time, such that
- \f[
-   x \in Y_A \iff f( x ) \in Y_B , \tag{3}
- \f]
- written \f$ A \propto B \f$. Since \f$ |f( x )| \f$ is at most polynomial in
- \f$ |x| \f$ (an algorithm of polynomial time writes no more), a polynomial
- algorithm for \f$ B \f$ composed with \f$ f \f$ is a polynomial algorithm for
- \f$ A \f$, and two reductions compose into one; hence \f$ \propto \f$ is
+ A <em>polynomial reduction</em> of \f$ A \f$ to \f$ B \f$, written
+ \f$ A \propto B \f$, is a function \f$ f \f$, computable in polynomial
+ time, with \f$ x \in Y_A \iff f( x ) \in Y_B \f$; the relation is
  transitive, and \f$ A \propto B \f$ with \f$ B \in \mathrm{P} \f$ gives
- \f$ A \in \mathrm{P} \f$. A problem is <em>NP-hard</em> if every problem of
- NP reduces to it, and <em>NP-complete</em> if it is also in NP; one
- NP-complete problem in P would give \f$ \mathrm{P} = \mathrm{NP} \f$, and by
- transitivity a problem of NP to which a known NP-complete problem reduces is
- NP-complete in its turn.
-
- <em>Theorem 2 (Cook and Levin).</em> SATISFIABILITY is NP-complete.
-
- The proof writes, for a nondeterministic algorithm of polynomial time and an
- input \f$ x \f$, a formula of polynomial size whose variables describe the
- contents of the memory at each step and whose clauses force each step to
- follow from the one before it; the formula is satisfiable if and only if a
- sequence of choices leads to success. The book starts the chain instead from
- BOUNDED TILING, whose rows of tiles can encode the successive
- configurations of a computation in the same way (the tiles of Wang), and
- reduces it to the other problems. The reductions of `Reductions.h` and of
- the functions that delegate to one another realize the chain below, each in
- the time needed to write its output.
+ \f$ A \in \mathrm{P} \f$ (\manual{20-complexity,lem-20-2,Lemma 20.2} of the
+ manual). A problem is <em>NP-hard</em> if every problem of NP reduces to
+ it, and <em>NP-complete</em> if it is also in NP. SATISFIABILITY is
+ NP-complete by the theorem of Cook and Levin
+ (\manual{20-complexity,thm-20-1,Theorem 20.1}); the book starts the chain
+ instead from BOUNDED TILING, whose rows of tiles encode the successive
+ configurations of a computation (the tiles of Wang), and the reductions of
+ `Reductions.h` and of the functions that delegate to one another realize
+ the chain below, each in the time needed to write its output.
 
  <table>
  <caption>The reductions realized (sections 18.5 and 18.7 of the
@@ -230,59 +186,31 @@
  </table>
 
  Each reduction rests on a correspondence between the certificates of the
- two problems. In `dominoToClique()` the nodes of one square are never
- joined, so that a clique of \f$ n^2 \f$ nodes takes exactly one tile per
- square, and two of its tiles in adjacent squares are joined only if they
- fit; hence the cliques of \f$ n^2 \f$ nodes are the legal coverings, and
- the graph has \f$ m n^2 \f$ nodes. In `complement()` a set is independent in
- \f$ G \f$ if and only if it is a clique of the complement, and \f$ S \f$ is
- independent if and only if \f$ V \setminus S \f$ covers the edges, since an
- edge left uncovered by \f$ V \setminus S \f$ has both ends in \f$ S \f$. In
- `hamiltonToTsp()` a tour has \f$ n \f$ edges of length at least 1, and its
- length is \f$ n \f$ if and only if all its edges are edges of \f$ G \f$. In
- `halfSum()` a set of numbers of sum \f$ s / 2 \f$ leaves the other half to
- the second processor, or to the objects left out of the knapsack, whose
- profits and volumes are the numbers themselves. The cost of each reduction
- is that of writing its output, e.g., \f$ \Theta( m^2 n^4 ) \f$ for the
- adjacency matrix of `dominoToClique()`.
-
- The same tool proves lower bounds within P. Sorting reduces to the convex
- hull (`sortToHull()`): the points \f$ ( a_i , a_i^2 ) \f$ lie on a parabola,
- all of them are vertices of the hull, and the hull lists them in the order
- of the \f$ a_i \f$; hence a hull in \f$ o( n \log n ) \f$ comparisons would
- sort in \f$ o( n \log n ) \f$, against the lower bound of the sorting by
- comparisons, and the convex hull costs \f$ \Omega( n \log n ) \f$ (section
- 18.5).
+ two problems: in `dominoToClique()`, a graph of \f$ m n^2 \f$ nodes, the
+ cliques of \f$ n^2 \f$ nodes are the legal coverings
+ (\manual{20-complexity,lem-20-3,Lemma 20.3}), and `complement()`,
+ `hamiltonToTsp()`, `halfSum()` and the other functions of the table
+ satisfy the equivalence for their pairs of problems
+ (\manual{20-complexity,lem-20-4,Lemma 20.4}). The same tool proves lower
+ bounds within P: sorting reduces to the convex hull (`sortToHull()`), since
+ the points \f$ ( a_i , a_i^2 ) \f$ are all vertices of their hull, which
+ lists them in the order of the \f$ a_i \f$
+ (\manual{20-complexity,lem-20-5,Lemma 20.5}); hence the convex hull costs
+ \f$ \Omega( n \log n ) \f$ comparisons (section 18.5 of the book).
 
  \section theory_complexity_tiling Polynomial cases
 
  The square tiling is NP-complete, while the tiling of a strip
- \f$ 1 \times n \f$ is in P (section 18.5): a strip is a walk of \f$ n - 1 \f$
- edges from \f$ d \f$ in the graph \f$ H \f$ whose nodes are the \f$ m \f$
- tiles and whose edges \f$ ( d_u , d_v ) \f$ join a tile to those that fit at
- its right.
-
- <em>Lemma 3 (the linear tiling).</em> A strip of \f$ n \f$ tiles from
- \f$ d \f$ exists if and only if
- \f[
-   \text{a cycle of } H \text{ is reachable from } d
-   \quad \text{or} \quad L( d ) \ge n - 1 , \tag{4}
- \f]
- \f$ L( d ) \f$ the edges of the longest path from \f$ d \f$.
-
- Indeed, a walk may go round a reachable cycle as many times as it needs,
- and so has any length; without a reachable cycle every walk from \f$ d \f$
- is a path, and its length is at most \f$ L( d ) \f$. `linearTiling()`
- decides (4) by one visit in depth of \f$ H \f$ from \f$ d \f$, which finds a
- reachable cycle as a back edge (see the theory of graphs) and computes
- \f$ L \f$ in the postvisit, in \f$ O( m^2 ) \f$ on the implicit matrix of
- \f$ H \f$, whatever \f$ n \f$ is; \f$ n \f$ enters the input with
- \f$ \log n \f$ bits, and an enumeration of the strips would take time
- exponential in it.
-
- The conclusion of the book pairs several NP-complete problems with a
- polynomial one that differs from it in a detail, and `EasyCases.h` realizes
- the polynomial halves that the other areas do not.
+ \f$ 1 \times n \f$ is in P (section 18.5 of the book): a strip of \f$ n \f$
+ tiles from \f$ d \f$ exists if and only if a cycle of the graph \f$ H \f$
+ of the tiles that fit side by side is reachable from \f$ d \f$ or the
+ longest path from \f$ d \f$ has at least \f$ n - 1 \f$ edges
+ (\manual{20-complexity,lem-20-6,Lemma 20.6} of the manual), which
+ `linearTiling()` decides by one visit in depth of \f$ H \f$, in
+ \f$ O( m^2 ) \f$ whatever \f$ n \f$ is. The conclusion of the book pairs
+ several NP-complete problems with a polynomial one that differs from it in
+ a detail, and `EasyCases.h` realizes the polynomial halves that the other
+ areas do not.
 
  <table>
  <caption>The polynomial halves of the pairs (table 19.1 of the
@@ -308,27 +236,19 @@
      <td><tt>shortestPaths()</tt></td></tr>
  </table>
 
- <em>Theorem 4 (Aspvall, Plass and Tarjan).</em> A formula of clauses of at
- most two literals is satisfiable if and only if no variable \f$ v \f$ lies
- in the strongly connected component of \f$ \neg v \f$ in the graph of the
- implications, which has the edges \f$ ( \neg a , b ) \f$ and
- \f$ ( \neg b , a ) \f$ for each clause \f$ a \vee b \f$.
-
- In fact, a path of implications from \f$ v \f$ to \f$ \neg v \f$ and one
- back would force \f$ v \f$ both true and false. Conversely, the assignment
- that makes \f$ v \f$ true when the component of \f$ v \f$ comes after that
- of \f$ \neg v \f$ in a topological order of the components, as
- `twoSat()` does, never sets a literal true with a false one among its
- consequences, since the graph is symmetric under negation; hence it
- satisfies each clause, in \f$ O( n + m ) \f$ by the algorithm of Kosaraju.
- Similarly, a graph is 2-colorable if and only if it has no odd cycle, which
- the visit in breadth of `twoColoring()` finds as an edge between two nodes of
- the same color; a bipartite matching is a maximum flow with unit capacities
- (see the theory of graphs); and on intervals of the line a set that meets
- pairwise has a common point (the property of Helly in one dimension, the
- latest left end lying before the earliest right end), so that the largest
- clique is the largest number of intervals through one point, which a sweep
- of the sorted ends counts in \f$ O( n \log n ) \f$.
+ A formula of clauses of at most two literals is satisfiable if and only if
+ no variable \f$ v \f$ lies in the strongly connected component of
+ \f$ \neg v \f$ in the graph of the implications (Aspvall, Plass and Tarjan;
+ \manual{20-complexity,thm-20-2,Theorem 20.2} of the manual), which
+ `twoSat()` decides in \f$ O( n + m ) \f$ by the algorithm of Kosaraju,
+ assigning each variable by the topological order of the components; a
+ graph is 2-colorable if and only if it has no odd cycle, which the visit in
+ breadth of `twoColoring()` finds, and on intervals of the line the largest
+ clique is the largest number of intervals through one point, which
+ `intervalClique()` counts by a sweep of the sorted ends in
+ \f$ O( n \log n ) \f$ (\manual{20-complexity,lem-20-7,Lemma 20.7}); a
+ bipartite matching is a maximum flow with unit capacities (see
+ \ref theory_graph).
 
  \section theory_complexity_refs References
 

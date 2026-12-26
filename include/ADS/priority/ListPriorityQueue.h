@@ -18,6 +18,10 @@
  * `size()` counts its cells. The operations are defined in
  * `ListPriorityQueue.tpp`.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): an
+ * insertion and a decrease give the strong guarantee, the new cell made
+ * before the old one is removed.
+ *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 10.1.1,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap10.pdf
  *

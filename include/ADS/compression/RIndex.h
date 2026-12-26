@@ -56,10 +56,13 @@
  * literature is built in \f$ O( r ) \f$ words from the run-length transform,
  * which this one does not attempt.
  *
- * The contracts [see `Contract.h`]: \f$ n < 2^{32} \f$, a pattern is not
- * empty; each place found by `locate()` is an occurrence, an audit against
- * the text kept for it only at the level of the audits. The functions are
- * defined in `RIndex.tpp`.
+ * The places and the rows are kept in \f$ \lceil \log_2 ( n + 1 ) \rceil \f$
+ * bits, so that the text may have any length, \f$ 2^{32} \f$ bytes or more
+ * included (since 0.2.0).
+ *
+ * The contracts [see `Contract.h`]: a pattern is not empty; each place found
+ * by `locate()` is an occurrence, an audit against the text kept for it only
+ * at the level of the audits. The functions are defined in `RIndex.tpp`.
  *
  * \see T. Gagie, G. Navarro, N. Prezza, Fully functional suffix trees and
  *      optimal text searching in BWT-runs bounded space, Journal of the ACM
@@ -94,6 +97,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/compression/BurrowsWheeler.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/EliasFano.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
@@ -103,6 +107,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -159,7 +164,6 @@ class RIndex
  ///     \mathit{key}[ k ] \text{, for each } k
  /// \end{array}}
  /// \f]
- /// \pre \f$ |s| < 2^{32} \f$
  explicit RIndex( std::string_view s );
 
  /// the length \f$ n \f$ of the text
@@ -258,10 +262,26 @@ class RIndex
  template< class A >
  void persist( A & a );
 
+ /// whether the index is that of a text: the runs have the lengths of
+ /// their stretches of \f$ F \f$, and the text read backwards by
+ /// \f$ \mathrm{LF} \f$ meets \f$ \$ \f$ after \f$ n \f$ steps with the
+ /// samples, the keys and \f$ \phi \f$ of its suffix array, in
+ /// \f$ O( n \log \sigma ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  /// the occurrences of \f$ c \f$ in \f$ L[ 0 , i ) \f$
  [[nodiscard]] std::size_t rank( std::uint32_t c , std::size_t i ) const;
+
+ /// the occurrences of \f$ c \f$ in \f$ L[ 0 , i ) \f$, \f$ i > 0 \f$, from
+ /// the run \f$ j \f$ of \f$ i - 1 \f$ and the runs \f$ k_0 \f$ and
+ /// \f$ k_1 \f$ of \f$ c \f$ before \f$ j \f$ and up to it, which
+ /// `locate()` has found for its toehold
+ [[nodiscard]] std::size_t rank( std::uint32_t c , std::size_t i ,
+				 std::size_t j ,
+				 std::size_t k0 , std::size_t k1 ) const;
 
  /// \f$ \phi( x ) \f$, the place of the suffix of the row before that of
  /// \f$ x \f$

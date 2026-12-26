@@ -25,8 +25,10 @@
  * item, against \f$ 0.82 \% \f$ of the standard filter with 7 hashes, and
  * \f$ 0.31 \% \f$ at 13.5 bits against \f$ 0.15 \% \f$ (Putze, Sanders and
  * Singler). The split of the 8 bits into 8 words is that of the filters of
- * Impala and of the format Parquet; the number of blocks is any, not a power
- * of 2, so that the bits per item are those asked.
+ * Impala and of the format Parquet; the number of blocks is any up to
+ * \f$ 2^{32} \f$ (128 GB of blocks of 32 bytes), not a power of 2, so that
+ * the bits per item are those asked: the block of a hash is taken from its
+ * high 32 bits, which reach no block beyond the first \f$ 2^{32} \f$.
  *
  * The hash of an item is `h( x )`, taken as it is if `H` declares
  * `is_avalanching` [see `FastHash.h`], and mixed by `hashWord()` otherwise
@@ -101,8 +103,11 @@ class BlockedBloomFilter
  /// items, in at least one block, \f$ \lceil n \cdot
  /// \mathit{bitsPerItem} / 256 \rceil \f$ blocks
  /// \pre \f$ \mathit{bitsPerItem} > 0 \f$
+ ///
+ /// The hash is by default `fixed()` [see `FastHash`], the same in every
+ /// process, since two filters unite only under the same hash.
  explicit BlockedBloomFilter( std::size_t n , double bitsPerItem = 10 ,
-			      H h = H() );
+			      H h = detail::fixedHash< H >() );
 
  /// \f$ x \f$ into the filter, by `insertHash()` of its hash
  /// \post `maybe( x )`
@@ -194,7 +199,7 @@ class BlockedBloomFilter
 
  /// the parameters of the layout, in a file
  [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
-  return( detail::persistMix( { sizeof( T ) } ) );
+  return( detail::persistMix( { detail::persistKeySize< T >() } ) );
   }
 
  /// the members written to, or read from, the archive \f$ a \f$ [see

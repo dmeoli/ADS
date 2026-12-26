@@ -15,11 +15,12 @@
  a graph whose edges come and go. This page collects the definitions and the
  notation that the headers share (see \ref theory_mfset_notation), the
  realizations with the costs of their operations (see
- \ref theory_mfset_repr), and the arguments behind the bounds of the
- heuristics (see \ref theory_mfset_union and \ref theory_mfset_paths) and
- of the undo (see \ref theory_mfset_rollback). The pseudocode of each
- operation is on the page of its header, in the comment of its function,
- together with the section of the book, or the paper, that it follows.
+ \ref theory_mfset_repr), and the bounds of the heuristics (see
+ \ref theory_mfset_union and \ref theory_mfset_paths) and of the undo (see
+ \ref theory_mfset_rollback); the proofs, the figures and the discussion
+ are in \manual{11-mfset,ch-11,chapter 11} of the manual, and the pseudocode
+ of each operation is on the page of its header, in the comment of its
+ function.
 
  \tableofcontents
 
@@ -90,155 +91,85 @@
      \f$ O( 1 ) \f$</td><td>\f$ O( m \log n ) \f$</td></tr>
  </table>
 
- On lists, `find()` reads the head that each element keeps, and `merge()`
- appends one list to the other and relabels the elements of the appended
- one; on a forest, `find()` climbs from \f$ x \f$ to the root of its tree,
- and `merge()` makes one root a child of the other, after the two finds.
- The two realizations trade one cost for the other, and the heuristics
- below bring the forest to a cost per operation that is constant in
- practice.
+ On lists, `find()` reads the head that each element keeps and `merge()`
+ relabels the elements of the appended list; on a forest, `find()` climbs
+ to the root and `merge()` hangs one root under the other. The two
+ realizations trade one cost for the other, and the heuristics below bring
+ the forest to a cost per operation that is constant in practice
+ (\manual{11-mfset,sec-11-6,section 11.6} of the manual compares them).
 
  \section theory_mfset_union Unions by size and by rank
 
- <em>Lemma 1 (the relabeling of the shorter list, Hopcroft and Ullman).</em>
  If `merge()` relabels the elements of the shorter list, an element is
- relabeled at most \f$ \lfloor \log_2 n \rfloor \f$ times, and any sequence of
- \f$ m \f$ operations costs \f$ O( m + n \log n ) \f$.
-
- Indeed, an element is relabeled only when its list is the shorter of the
- two, and then the list it lands in is at least twice as long as its old
- one; a list has at most \f$ n \f$ elements, so that this happens at most
- \f$ \log_2 n \f$ times per element. The finds cost \f$ O( 1 ) \f$ each.
-
- On a forest with no heuristic, \f$ n - 1 \f$ merges may build a path of
- \f$ n \f$ nodes, whose deepest node costs \f$ n - 1 \f$ steps to every
- find. The union by rank keeps for each root \f$ r \f$ a rank, 0 for a
- singleton, and puts the root of lower rank under the other one, the rank
- growing by 1 only when the two ranks are equal; the union by size puts the
- tree with fewer nodes under the other one.
-
- <em>Lemma 2 (Theorem 10.1 of the book).</em> With the union by rank, a tree
- whose root has rank \f$ r \f$ has at least \f$ 2^r \f$ nodes and height at
- most \f$ r \f$; hence \f$ r \le \log_2 n \f$, and `find()` and `merge()`
- take \f$ O( \log n ) \f$.
-
- Indeed, by induction on the merges: a singleton has rank 0 and one node;
- a merge of two roots of different ranks keeps the rank of the higher
- root and adds nodes to its tree, whose height stays at most that rank,
- since the lower tree goes one level down; a merge of two roots of equal rank
- \f$ r \f$ gives rank \f$ r + 1 \f$ and height at most \f$ r + 1 \f$ to a
- tree of at least \f$ 2^r + 2^r = 2^{r+1} \f$ nodes. With the union by size
- the same bound holds by the argument of Lemma 1: a node goes one level
- down only when its tree joins one at least as large, i.e., when the tree
- that holds it at least doubles, so that its depth is at most
- \f$ \log_2 \mathit{size}[ r ] \f$.
+ relabeled at most \f$ \lfloor \log_2 n \rfloor \f$ times, since the list in
+ which it lands at least doubles; hence \f$ m \f$ operations cost
+ \f$ O( m + n \log n ) \f$ (\manual{11-mfset,lem-11-1,Lemma 11.1} of the
+ manual). On a forest with no heuristic, \f$ n - 1 \f$ merges may build a
+ path of \f$ n \f$ nodes. The union by rank puts the root of lower rank
+ under the other one, the rank growing by 1 only when the two ranks are
+ equal, and the union by size puts the tree with fewer nodes under the
+ other one: with either, a tree whose root has rank \f$ r \f$ has at least
+ \f$ 2^r \f$ nodes and height at most \f$ r \le \log_2 n \f$, so that
+ `find()` and `merge()` take \f$ O( \log n ) \f$ (Theorem 10.1 of the book,
+ \manual{11-mfset,lem-11-2,Lemma 11.2} of the manual).
 
  \section theory_mfset_paths Compression, halving and splicing of the paths
 
- A find that has climbed from \f$ x \f$ to its root \f$ r \f$ may make each
- node of the path a child of \f$ r \f$ (the <em>compression</em> of section
- 10.2.4), in a second pass, so that the next finds from those nodes cost one
- step. The <em>halving</em> makes every other node of the path a child of
- its grandparent instead, in the same pass that climbs, and the
- <em>splicing</em> of Rem replaces a parent with a larger parent of the
- other element while two climbs go on together; both shorten every path
- they walk by about half.
-
- <em>Theorem 3 (Tarjan, Tarjan and van Leeuwen).</em> With the union by rank
- or by size, and the compression or the halving of the paths, a sequence of
- \f$ m \ge n \f$ operations on \f$ n \f$ elements costs
+ The <em>compression</em> of section 10.2.4 makes each node of the path of
+ a find a child of the root, in a second pass; the <em>halving</em> makes
+ every other node of the path a child of its grandparent, in the pass that
+ climbs, and the <em>splicing</em> of Rem replaces a parent with a larger
+ parent of the other element while two climbs go on together. With the
+ union by rank or by size, and the compression or the halving, a sequence
+ of \f$ m \ge n \f$ operations on \f$ n \f$ elements costs
  \f[
    O( m \, \alpha( m , n ) ) , \tag{1}
  \f]
- and the bound is tight for each of these combinations (Tarjan; Tarjan
- and van Leeuwen).
+ a bound that is tight for each of these combinations (Tarjan; Tarjan and
+ van Leeuwen; \manual{11-mfset,thm-11-1,Theorem 11.1} of the manual, which
+ proves the weaker \f$ O( ( m + n ) \log^* n ) \f$ as
+ \manual{11-mfset,lem-11-3,Lemma 11.3}); (1) is \f$ O( m ) \f$ in practice,
+ while a single find may still cost \f$ \Theta( \log n ) \f$.
 
- The argument, which the book sketches and Tarjan and van Leeuwen give in
- full, charges each step of a find either to the operation, at most a
- constant number of steps per operation, or to the node, whose parent then
- changes to one of much larger rank; since the ranks along a path increase,
- and a node of rank \f$ r \f$ is one of at most \f$ n / 2^r \f$, the charges
- to the nodes sum to \f$ O( m \, \alpha( m , n ) ) \f$ over the levels of
- the inverse of the function of Ackermann. The bound (1) is
- \f$ O( m ) \f$ in practice, since \f$ \alpha \f$ is at most 4 for every
- input that fits in a computer; a single find may still cost
- \f$ \Theta( \log n ) \f$.
-
- Of the two engineered forests of the area, `UnionFind` keeps (1) and saves
- memory and a pass, while `RemUnionFind` saves the sizes and gives up (1) in
- the worst case. `UnionFind` keeps the parents and, at each root, minus the
- size of its tree in one vector of integers, so that a find touches one array,
- and halves the paths in the single pass of the climb. `RemUnionFind` replaces
- the union by rank with the <em>link by index</em>: every parent is at least
- its child, \f$ p[ x ] \ge x \f$, so that a path increases strictly to its
- root, and `merge()` climbs from \f$ x \f$ and \f$ y \f$ together, always from
- the node of smaller parent, which, if it is a root, is linked under the
- parent of the other node; otherwise its parent is replaced by the larger
- parent of the other one, which keeps \f$ p[ x ] \ge x \f$. The climb stops as
- soon as the two components are joined, or the two nodes reach the same
- parent, often well below the roots; its postcondition, that the two have one
- root, climbs with no halving, so that the contracts leave the forest that the
- algorithm makes. The link by index alone gives the worst-case bound \f$ O( m
- \log_{1 + m / n} n ) \f$ (Tarjan and van Leeuwen), and the bound (1) in
- expectation when the elements are numbered in a random order (Goel, Khanna,
- Larkin and Tarjan); the experiments of Patwary, Blair and Manne found it
- among the fastest in practice.
+ `UnionFind` keeps (1) with the parents and, at each root, minus the size of
+ its tree in one vector of integers, and halves the paths in the single
+ pass of the climb. `RemUnionFind` replaces the union with the <em>link by
+ index</em>, \f$ p[ x ] \ge x \f$ for each \f$ x \f$, and merges by one
+ interleaved climb from \f$ x \f$ and \f$ y \f$ that stops as soon as the
+ two components are joined (\manual{11-mfset,lem-11-4,Lemma 11.4} of the
+ manual); it gives \f$ O( m \log_{1 + m / n} n ) \f$ in the worst case
+ (Tarjan and van Leeuwen) and (1) in expectation on a random numbering of
+ the elements (Goel, Khanna, Larkin and Tarjan), and is among the fastest
+ in the experiments of Patwary, Blair and Manne
+ (\manual{11-mfset,sec-11-4,section 11.4}).
 
  \section theory_mfset_rollback Undo of the merges and offline connectivity
 
- Beyond the book, `RollbackUnionFind` undoes its merges in the reverse of
- their order: each `merge()` changes at most three words, the parent of
- the root that it hangs and the size and the rank of the other root, and
- pushes them on a stack, from which `undo()` puts them back in \f$ O( 1 ) \f$;
- `rollback( t )` undoes the merges back to the checkpoint \f$ t \f$, the
- number of merges done when `checkpoint()` gave it. The forest keeps the
- union by rank and gives up any change of the paths: a compression would
- change \f$ \Theta( \log n ) \f$ parents per find, all to be recorded, and
- its amortized bound (1) does not survive the undo, since a sequence that
- rolls back the merges and does them again can make the same long find pay
- each time. With no compression, Lemma 2 bounds every find by
- \f$ O( \log n ) \f$ in the worst case, not only amortized, and an undo
- restores exactly the forest before the merge, heights and ranks included;
- Westbrook and Tarjan show that some forms of compression, adapted to the
- undo, give \f$ O( \log n / \log \log n ) \f$ amortized time per
- operation, optimal for the separable algorithms on pointers; the simpler
- forest keeps its \f$ O( \log n ) \f$ for each operation.
+ `RollbackUnionFind` keeps the union by rank with no change of the paths
+ and pushes on a stack the at most three words that each `merge()` writes;
+ `undo()` puts them back in \f$ O( 1 ) \f$, restoring exactly the forest,
+ the ranks and the sizes before the merge, and each `find()` costs
+ \f$ O( \log n ) \f$ in the worst case, not only amortized
+ (\manual{11-mfset,lem-11-5,Lemma 11.5} of the manual); `rollback( t )`
+ undoes the merges back to the checkpoint \f$ t \f$. The compression is
+ given up since its amortized bound (1) does not survive the undo; some of
+ its forms adapted to the undo give \f$ O( \log n / \log \log n ) \f$
+ amortized (Westbrook and Tarjan).
 
- The undo makes it possible to answer offline the questions of connectivity
- on a graph whose edges come and go (`offlineConnectivity()`), when the
- whole sequence of \f$ k \f$ insertions, deletions and questions is known in
- advance. Each edge lives on an interval of times \f$ [ s , e ) \f$, from its
- insertion to its deletion (or to the end), and the \f$ q \f$ questions are
- the leaves of a segment tree, whose node of range \f$ [ a , b ) \f$ holds
- the list \f$ L \f$ of the edges that live on all of \f$ [ a , b ) \f$ and
- not on all of the range of its parent. A visit in depth of the segment tree
- merges the edges of \f$ L \f$ when it enters a node and rolls them back when
- it leaves it.
-
- <em>Lemma 4 (the segment tree over the times).</em> An interval of times
- is held by at most \f$ \max( 1 , 2 \lceil \log_2 q \rceil ) \f$ nodes of
- the segment tree, and when the visit reaches the leaf of a question the
- forest holds exactly the edges alive at its time; hence the answers are
- those of a union-find built again at each question, and the time is, in
- expectation over the hash table that pairs each deletion with its
- insertion,
+ `offlineConnectivity()` answers the questions of connectivity on a graph
+ whose \f$ k \f$ insertions, deletions and questions are known in advance:
+ each edge lives on an interval of times, the \f$ q \f$ questions are the
+ leaves of a segment tree whose nodes hold the edges that live on their
+ whole range, and a visit in depth merges the edges of a node when it
+ enters it and rolls them back when it leaves it. An interval is held by at
+ most \f$ \max( 1 , 2 \lceil \log_2 q \rceil ) \f$ nodes, and at the leaf of
+ a question the forest holds exactly the edges alive at its time; hence the
+ answers are correct, in the expected time
  \f[
-   O( k \log q \log n ) = O( k \log k \log n ) . \tag{2}
+   O( k \log q \log n ) = O( k \log k \log n ) \tag{2}
  \f]
-
- Indeed, at each level of the segment tree at most two nodes hold part of
- the interval without holding all of it, as in the decomposition of a range
- by a segment tree, so that the interval is split into at most two nodes
- per level. The edges merged at the leaf are those of its ancestors, i.e.,
- those whose interval holds a range around the leaf, which are the edges
- alive at its time, and the rollback when leaving a node restores the
- forest of its parent. Each edge is merged and undone \f$ O( \log q ) \f$
- times, at \f$ O( \log n ) \f$ each by Lemma 2, which gives (2), with
- \f$ O( k \log k ) \f$ space for the lists. The divide and conquer on the
- times is the one of Eppstein for the dynamic minimum spanning tree; with
- the contraction of the graph at each level (Eppstein, and Peng, Sandlund
- and Sleator) the bound falls to \f$ O( k \log n ) \f$, at the price of a
- far longer code, which the rollback avoids.
+ (\manual{11-mfset,lem-11-6,Lemma 11.6} of the manual, which follows the
+ divide and conquer of Eppstein).
 
  \section theory_mfset_refs References
 

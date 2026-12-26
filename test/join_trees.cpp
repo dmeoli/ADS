@@ -89,7 +89,15 @@ Pairs pairs( const std::map< int , int > & m )
 template< class T >
 T make( const std::map< int , int > & m )
 {
- T t;
+ // the treaps of a seed given, so that two of the same pairs have the
+ // same shape
+ T t = []() {
+  if constexpr( std::is_same_v< T , Treap< int , int > > ||
+		std::is_same_v< T , JoinTreap< int , int > > )
+   return( T( 1 ) );
+  else
+   return( T() );
+  }();
  if( m.size() > 1000 ) {
   const Pairs P( m.begin() , m.end() );
   t.multiInsert( P );

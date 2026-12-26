@@ -5,7 +5,7 @@
  * The multiset on a hash table (exercise 8.10): a counter of occurrences
  * per item, which the insertion of a new item sets to 1 and of an item
  * already there increases by 1, and the removal decreases, removing the
- * item at 0; each operation costs \f$ O( 1 ) \f$ expected time.
+ * item at 0; each operation costs \f$ O( 1 ) \f$ expected amortized time.
  *
  * The contracts [see `Contract.h`]: `insert()` adds one occurrence and
  * `remove()` takes one away, if any; the invariant is that the size is the
@@ -128,8 +128,8 @@ class HashMultiset
  using value_type = std::pair< T , std::size_t >;
  /// the iterator of the table of the counters, constant
  using const_iterator =
-   typename ChainedHashTable< T , std::size_t , Chain::FRONT ,
-			      H >::const_iterator;
+   typename ChainedHashTable< T , std::size_t , Chain::FRONT , H ,
+			      NoCount >::const_iterator;
  using iterator = const_iterator;  ///< the same, constant
 
  /// the iterator on the first pair
@@ -149,7 +149,7 @@ class HashMultiset
  [[nodiscard]] bool counted( void ) const;
 
  /// the counters of the items
- ChainedHashTable< T , std::size_t , Chain::FRONT , H > f_count;
+ ChainedHashTable< T , std::size_t , Chain::FRONT , H , NoCount > f_count;
  std::size_t f_size = 0;  ///< the sum of the counters
 
  };  // end( class HashMultiset )

@@ -41,7 +41,9 @@
  * The contracts [see `Contract.h`]: `insert()` ensures that the key is there
  * and `remove()` that it is not; the invariant is that each level is sorted
  * and a sublist of the level below, an \f$ O( n \log n ) \f$ check at the
- * level 3. The operations are defined in `SkipList.tpp`.
+ * level 3 made on at most 1024 keys only, so that a long sequence of
+ * operations stays linear (since 0.2.0). The operations are defined in
+ * `SkipList.tpp`.
  *
  * \see W. Pugh, Skip lists: a probabilistic alternative to balanced trees,
  *      Communications of the ACM 33(6), 668-676, 1990,
@@ -83,6 +85,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <new>
 #include <optional>
@@ -109,8 +112,9 @@ class SkipList
  using Key = K;    ///< the type of the keys
  using Value = V;  ///< the type of the values
 
- /// the empty list, its levels drawn by a generator from the seed
- explicit SkipList( std::uint64_t seed = 1 );
+ /// the empty list, its levels drawn by a generator from the seed, by
+ /// default one of its own [see `instanceSeed()`]
+ explicit SkipList( std::uint64_t seed = instanceSeed() );
 
  /// no copy, since the nodes are linked by pointers
  SkipList( const SkipList & ) = delete;
@@ -120,6 +124,10 @@ class SkipList
 
  /// the nodes of `other`, which is left empty
  SkipList( SkipList && other ) noexcept;
+
+ /// the nodes of this list freed, those of `other` taken, which is left
+ /// empty (since 0.2.0)
+ SkipList & operator=( SkipList && other ) noexcept;
 
  /// frees the memory of the structure
  ~SkipList();
@@ -216,7 +224,9 @@ class SkipList
 
 /*--------------------------------------------------------------------------*/
  private:
- static constexpr int kMax = 32;  ///< the largest number of levels
+ /// the largest number of levels, one per bit of a size, so that the top
+ /// list stays short whatever the number of keys
+ static constexpr int kMax = std::numeric_limits< std::size_t >::digits;
 
  /// a node, followed in its block by the tower of its \f$ \ell \f$
  /// successors [see `tower()`]
@@ -381,6 +391,9 @@ class SkipList
 
  /// frees the node \f$ x \f$
  static void dispose( Node * x ) noexcept;
+
+ /// frees all the nodes, the fields left to the caller
+ void release( void ) noexcept;
 
  /// each level sorted and a sublist of the one below, \f$ O( n \log n ) \f$
  [[nodiscard]] bool sorted( void ) const;

@@ -94,14 +94,15 @@
  * \lambda^* r_{\max} \f$; `lzBicriteriaParse()` takes the slack over the
  * bound as a parameter, 0 by default, and reports the bound it proves.
  *
- * The costs: the suffix array and the LCP array in \f$ O( n ) \f$ time and
- * four arrays of \f$ n \f$ words, the walk in \f$ O( n K ) \f$ for \f$ K \f$
- * candidates, the graph in at most five arcs of copies per place, and each
- * of the shortest paths in \f$ O( n ) \f$, at most
- * `LZBicriteriaModel::iterations` of them besides the two of the
- * extremes. The decoder, `lzBicriteriaDecode()`, copies 16 bytes at a time
- * when the distance is at least 16 and the buffer has room, one byte at a
- * time otherwise, which is right on an overlapping copy too.
+ * The costs: the suffix array and the LCP array in \f$ O( n ) \f$ time (the
+ * engineered SA-IS and the LCP of Kärkkäinen, Manzini and Puglisi [see
+ * `SuffixSorting.h`]) and four arrays of \f$ n \f$ words, the walk in
+ * \f$ O( n K ) \f$ for \f$ K \f$ candidates, the graph in at most five arcs of
+ * copies per place, and each of the shortest paths in \f$ O( n ) \f$, at most
+ * `LZBicriteriaModel::iterations` of them besides the two of the extremes. The
+ * decoder, `lzBicriteriaDecode()`, copies 16 bytes at a time when the distance
+ * is at least 16 and the buffer has room, one byte at a time otherwise, which
+ * is right on an overlapping copy too.
  *
  * The contracts [see `Contract.h`]: \f$ n < 2^{32} - 1 \f$; the decoder
  * gets a code of the encoder (each field within the code, each copy within
@@ -151,6 +152,7 @@
 #include "ADS/Contract.h"
 #include "ADS/compression/IntegerCodes.h"
 #include "ADS/string/SuffixArray.h"
+#include "ADS/string/SuffixSorting.h"
 
 #include <algorithm>
 #include <array>
@@ -284,7 +286,7 @@ struct LZBicriteriaParse
 ///     \text{runs of 1 to 64 literals}
 /// \end{array}}
 /// \f]
-/// \pre \f$ |s| < 2^{32} - 1 \f$
+/// \throw std::length_error if \f$ |s| \ge 2^{32} - 1 \f$
 /// \post `lzBicriteriaDecode( lzBicriteriaEncode( s , result.phrases ) )
 ///       == s` (an audit), `result.space` the size of that code and
 ///       `result.time == lzBicriteriaTime( result.phrases , m )`; if
@@ -327,7 +329,8 @@ lzBicriteriaEncode( std::string_view s ,
 		    const std::vector< LZBicriteriaPhrase > & P );
 
 /// the length of the text of the code \f$ C \f$, read from its header
-/// \pre \f$ C \f$ starts with a code of the variable-byte code
+/// \throws malformed_input if \f$ C \f$ does not start with a code of the
+///         variable-byte code (since 0.2.0)
 [[nodiscard]] inline std::size_t
 lzBicriteriaSize( const std::vector< std::uint8_t > & C );
 
@@ -359,13 +362,17 @@ lzBicriteriaSize( const std::vector< std::uint8_t > & C );
 /// 11 & \quad \textbf{return}\ n
 /// \end{array}}
 /// \f]
-/// \pre \f$ C \f$ is a code of `lzBicriteriaEncode()` and `out` has at least
-///      `lzBicriteriaSize( C )` bytes
+/// \pre `out` has at least `lzBicriteriaSize( C )` bytes
+/// \throws malformed_input if \f$ C \f$ is not a code of
+///         `lzBicriteriaEncode()`: a phrase longer than the text left or
+///         than the code, a distance beyond the bytes written, or bytes
+///         past the last phrase (since 0.2.0)
 inline std::size_t lzBicriteriaDecode( const std::vector< std::uint8_t > & C ,
 				       std::span< char > out );
 
 /// the text of the code \f$ C \f$, by the decoder above
-/// \pre \f$ C \f$ is a code of `lzBicriteriaEncode()`
+/// \throws malformed_input if \f$ C \f$ is not a code of
+///         `lzBicriteriaEncode()` (since 0.2.0)
 [[nodiscard]] inline std::string
 lzBicriteriaDecode( const std::vector< std::uint8_t > & C );
 

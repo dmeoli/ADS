@@ -32,6 +32,9 @@ inline int FlowNetwork::addEdge( int u , int v , long long c )
 {
  ADS_PRE( ( u >= 0 ) && ( u < n() ) && ( v >= 0 ) && ( v < n() ) &&
 	  ( c >= 0 ) );
+ // the edge and its twin numbered by int
+ ADS_PRE( f_to.size() + 2 <=
+	  std::size_t( std::numeric_limits< int >::max() ) );
  const int e = int( f_to.size() );
  f_to.push_back( v );
  f_cap.push_back( c );
@@ -41,6 +44,8 @@ inline int FlowNetwork::addEdge( int u , int v , long long c )
  f_cap.push_back( 0 );
  f_res.push_back( 0 );
  f_adj[ v ].push_back( { e + 1 , u } );
+ if( u != v )
+  roomChanged( u , c );
  ADS_INVARIANT( skewSymmetric() );
  return( e );
  }
@@ -57,9 +62,11 @@ inline void FlowNetwork::setCapacity( int e , long long c )
 {
  ADS_PRE( ( e >= 0 ) && ( e < int( f_to.size() ) ) && ( e % 2 == 0 ) &&
 	  ( c >= 0 ) );
+ const int a = f_to[ e ^ 1 ] , b = f_to[ e ];
  if( c < flow( e ) ) {                // the flow cut to c: the
   const long long d = flow( e ) - c;  // tail keeps the excess,
   push( e , -d );                      // the head the deficit
+  account( b , a , d );
   if( f_imb.empty() )
    f_imb.assign( n() , 0 );
   f_imb[ f_to[ e ^ 1 ] ] += d;
@@ -68,17 +75,85 @@ inline void FlowNetwork::setCapacity( int e , long long c )
   f_imbNodes.push_back( f_to[ e ] );
   f_unbalanced = true;
   }
- f_res[ e ] = c - flow( e );
+ const long long r = c - flow( e );
+ if( a != b )
+  roomChanged( a , r - f_res[ e ] );
+ f_res[ e ] = r;
  f_cap[ e ] = c;
  ADS_INVARIANT( skewSymmetric() );
  }
 
-inline long long FlowNetwork::inflow( int t ) const
+inline void FlowNetwork::account( int a , int b , long long d )
 {
+ if( a == b )  // a loop, nothing changes
+  return;
+ if( f_vt == b )
+  f_vin += d;
+ else if( f_vt == a )
+  f_vin -= d;
+ if( f_rs == a )
+  f_room -= d;
+ else if( f_rs == b )
+  roomChanged( b , d );
+ }
+
+inline void FlowNetwork::roomChanged( int u , long long d )
+{
+ if( f_rs != u )
+  return;
+ if( ( d > 0 ) && ( f_room > INF - d ) )
+  f_rs = -1;  // beyond a long long: the sum again at the next need
+ else
+  f_room += d;
+ }
+
+inline long long FlowNetwork::inflow( int t )
+{
+ if( f_vt == t )
+  return( f_vin );
  long long f = 0;
  for( const Incidence & a : f_adj[ t ] )
   f -= f_cap[ a.e ] - f_res[ a.e ];  // the twins of those in
+ f_vt = t;
+ f_vin = f;
  return( f );
+ }
+
+inline long long FlowNetwork::room( int s )
+{
+ if( f_rs == s )
+  return( f_room );
+ long long r = 0;
+ for( const auto & [ e , v ] : f_adj[ std::size_t( s ) ] )
+  if( v != s ) {
+   const long long x = f_res[ std::size_t( e ) ];
+   if( x > INF - r )
+    return( -1 );  // not kept: it does not fit
+   r += x;
+   }
+ f_rs = s;
+ f_room = r;
+ return( r );
+ }
+
+inline bool FlowNetwork::countersHold( void ) const
+{
+ if( f_vt >= 0 ) {
+  long long f = 0;
+  for( const Incidence & a : f_adj[ f_vt ] )
+   f -= f_cap[ a.e ] - f_res[ a.e ];
+  if( f != f_vin )
+   return( false );
+  }
+ if( f_rs >= 0 ) {
+  long long r = 0;
+  for( const auto & [ e , v ] : f_adj[ std::size_t( f_rs ) ] )
+   if( v != f_rs )
+    r += f_res[ std::size_t( e ) ];
+  if( r != f_room )
+   return( false );
+  }
+ return( true );
  }
 
 inline long long FlowNetwork::flow( int e ) const
@@ -104,22 +179,55 @@ inline void FlowNetwork::assignFlow( const std::vector< long long > & F )
  std::fill( f_imb.begin() , f_imb.end() , 0 );
  f_imbNodes.clear();
  f_unbalanced = false;
+ f_vt = f_rs = -1;  // the sums again at the next need
+ f_ends = false;    // conserved who knows where
  ADS_INVARIANT( skewSymmetric() );
  }
 
-inline bool FlowNetwork::preflowFits( int s ) const
+inline void FlowNetwork::clearFlow( void )
 {
- long long room = INF;
+ std::copy( f_cap.begin() , f_cap.end() , f_res.begin() );
+ std::fill( f_imb.begin() , f_imb.end() , 0 );
+ f_imbNodes.clear();
+ f_unbalanced = false;
+ f_vin = 0;         // no flow into any node
+ f_rs = -1;         // the capacities out of s, summed at the next need
+ f_es = f_et = -1;  // a flow between any two nodes
+ f_ends = true;
+ ADS_INVARIANT( skewSymmetric() );
+ }
+
+inline void FlowNetwork::adopt( int s , int t )
+{
+ if( f_imb.size() != std::size_t( n() ) )
+  f_imb.assign( n() , 0 );
+ else
+  std::fill( f_imb.begin() , f_imb.end() , 0 );
+ for( std::size_t e = 0 ; e < f_to.size() ; e += 2 )
+  if( const long long f = f_cap[ e ] - f_res[ e ]; f != 0 ) {
+   f_imb[ f_to[ e ] ] += f;      // into the head
+   f_imb[ f_to[ e ^ 1 ] ] -= f;  // out of the tail
+   }
+ f_imb[ s ] = f_imb[ t ] = 0;
+ f_imbNodes.clear();
+ for( int x = 0 ; x < n() ; ++x )
+  if( f_imb[ x ] != 0 )
+   f_imbNodes.push_back( x );
+ f_unbalanced = ! f_imbNodes.empty();
+ }
+
+inline bool FlowNetwork::preflowFits( int s )
+{
+ const long long r0 = room( s );
+ if( r0 < 0 )
+  return( false );
+ long long left = INF - r0;
  auto take = [ & ]( long long r ) {
-  if( r > room )
+  if( r > left )
    return( false );
-  room -= r;
+  left -= r;
   return( true );
   };
- for( const auto & [ e , v ] : f_adj[ std::size_t( s ) ] )
-  if( ( v != s ) && ( f_res[ std::size_t( e ) ] > 0 ) &&
-      ! take( f_res[ std::size_t( e ) ] ) )
-   return( false );
  if( f_unbalanced )
   for( const int x : f_imbNodes )
    if( ( x != s ) && ( f_imb[ std::size_t( x ) ] > 0 ) &&
@@ -133,6 +241,13 @@ inline long long FlowNetwork::maxFlow( int s , int t , Augment how ,
 {
  ADS_PRE( ( s >= 0 ) && ( s < n() ) && ( t >= 0 ) && ( t < n() ) &&
 	  ( s != t ) );
+ // a flow for other ends, or of assignFlow(), conserved at every node but
+ // s and t only once the net flows into the others are routed
+ if( ! f_ends || ( ( f_es >= 0 ) && ( ( f_es != s ) || ( f_et != t ) ) ) )
+  adopt( s , t );
+ f_es = s;
+ f_et = t;
+ f_ends = true;
  // the value before the cuts of setCapacity(), whose excess or deficit
  // at t is the flow that they took from it or gave it
  const long long before = inflow( t ) - ( f_unbalanced ? f_imb[ t ] : 0 );
@@ -150,20 +265,29 @@ inline long long FlowNetwork::maxFlow( int s , int t , Augment how ,
    if( how == Augment::DINIC ) {
     if( ! levels( s , t ) )
      break;
-    f_next.assign( n() , 0 );
-    while( ( d = blocking( s , t , INF ) ) > 0 )
+    // the cursors of the nodes leveled, the only ones that blocking()
+    // reads
+    if( f_next.size() != std::size_t( n() ) )
+     f_next.assign( n() , 0 );
+    for( const int v : f_lq )
+     f_next[ v ] = 0;
+    while( ( d = blocking( s , t , INF ) ) > 0 ) {
+     account( s , t , d );
      if( paths )
       ++*paths;
+     }
     continue;
     }
    d = how == Augment::EDMONDS_KARP ? bfsAugment( s , t ) : dfsAugment( s ,
 									t );
    if( d == 0 )
     break;
+   account( s , t , d );
    if( paths )
     ++*paths;
    }
  ADS_AUDIT( ! minCut( s )[ t ] );
+ ADS_AUDIT( countersHold() );
  ADS_INVARIANT( skewSymmetric() );
  return( inflow( t ) - before );
  }
@@ -249,8 +373,15 @@ inline long long FlowNetwork::dfsAugment( int s , int t )
 
 inline bool FlowNetwork::levels( int s , int t )
 {
- f_level.assign( n() , -1 );
- std::vector< int > Q = { s };
+ // only the nodes of the last visit lose their levels, so that a visit
+ // costs the side of s that it explores and not the nodes
+ std::vector< int > & Q = f_lq;
+ if( f_level.size() != std::size_t( n() ) )
+  f_level.assign( n() , -1 );
+ else
+  for( const int v : Q )
+   f_level[ v ] = -1;
+ Q.assign( 1 , s );
  f_level[ s ] = 0;
  for( std::size_t i = 0 ; i < Q.size() ; ++i )
   for( const auto & [ e , v ] : f_adj[ Q[ i ] ] )
@@ -292,21 +423,40 @@ inline long long FlowNetwork::blocking( int u , int t , long long d )
 
 inline void FlowNetwork::rebalance( int s , int t , bool excesses )
 {
- // each excess to s, to t or to a deficit, then each deficit from s, t or
- // an excess, along paths of the residual network found by visits in
- // breadth; only the nodes that setCapacity() touched are looked at, and
- // the visits mark the nodes with their number instead of clearing
+ // the excesses to s, to t or to a deficit, then the deficits from s, t
+ // or an excess, each as a maximum flow from a source joined to the nodes
+ // to route to a sink joined from the ends that take them (s and t
+ // without bound): first a shortest path from a node to route per visit
+ // in breadth, stopped at the first end, up to 4 visits per node listed,
+ // which on a few changes is all that is needed, then the phases of
+ // Dinic, a visit in breadth from all the nodes to route at once, stopped
+ // at the level of the first end that it meets, and a blocking flow on
+ // its levels; only the nodes that setCapacity() touched are looked at,
+ // and the visits mark the nodes with their number instead of clearing
  const int N = n();
- std::vector< int > via( N );
- std::vector< int > Q;
- std::vector< int > seen( N , -1 );
+ std::vector< int > seen( N , -1 ) , via( N ) , lvl , Q , path;
+ std::vector< std::size_t > cur;  // lvl and cur only for the phases
  int visit = 0;
- for( int dir = excesses ? 0 : 1 ; dir < 2 ; ++dir )
+ for( int dir = excesses ? 0 : 1 ; dir < 2 ; ++dir ) {
+  // dir 0: forward from the excesses; dir 1: backward from the deficits
+  auto left = [ & ]( int x ) {  // what x has still to route
+   if( ( x == s ) || ( x == t ) )
+    return( 0LL );
+   return( std::max( dir == 0 ? f_imb[ x ] : -f_imb[ x ] , 0LL ) );
+   };
+  auto takes = [ & ]( int v ) {  // what v can still take
+   if( ( v == s ) || ( v == t ) )
+    return( INF );
+   return( std::max( dir == 0 ? -f_imb[ v ] : f_imb[ v ] , 0LL ) );
+   };
+  // the shortest paths, one per visit, while the visits are fewer than
+  // 4 per node listed
+  std::size_t budget = 4 * f_imbNodes.size();
   for( const int x : f_imbNodes )
-   while( ( x != s ) && ( x != t ) &&
-	  ( dir == 0 ? f_imb[ x ] > 0 : f_imb[ x ] < 0 ) ) {
-    // dir 0: forward from x to an end; dir 1: backward from x
+   while( ( budget > 0 ) && ( left( x ) > 0 ) ) {
+    --budget;
     ++visit;
+    ++f_visits;
     Q.assign( 1 , x );
     seen[ x ] = visit;
     int y = -1;
@@ -318,8 +468,7 @@ inline void FlowNetwork::rebalance( int s , int t , bool excesses )
       seen[ v ] = visit;
       via[ v ] = a;
       Q.push_back( v );
-      if( ( v == s ) || ( v == t ) ||
-	  ( dir == 0 ? f_imb[ v ] < 0 : f_imb[ v ] > 0 ) ) {
+      if( takes( v ) > 0 ) {
        y = v;
        break;
        }
@@ -327,9 +476,7 @@ inline void FlowNetwork::rebalance( int s , int t , bool excesses )
     ADS_INVARIANT( y >= 0 );  // one is always there
     if( y < 0 )
      return;
-    long long d = dir == 0 ? f_imb[ x ] : -f_imb[ x ];
-    if( ( y != s ) && ( y != t ) )
-     d = std::min( d , dir == 0 ? -f_imb[ y ] : f_imb[ y ] );
+    long long d = std::min( left( x ) , takes( y ) );
     for( int v = y ; v != x ; ) {
      const int a = via[ v ];
      d = std::min( d , residual( a ) );
@@ -340,10 +487,100 @@ inline void FlowNetwork::rebalance( int s , int t , bool excesses )
      push( a , d );
      v = dir == 0 ? f_to[ a ^ 1 ] : f_to[ a ];
      }
+    if( dir == 0 )  // d units from x to y, or from y to x
+     account( x , y , d );
+    else
+     account( y , x , d );
     f_imb[ x ] += dir == 0 ? -d : d;
     if( ( y != s ) && ( y != t ) )
      f_imb[ y ] += dir == 0 ? d : -d;
     }
+  for( ; ; ) {  // a phase of Dinic
+   ++visit;
+   Q.clear();
+   for( const int x : f_imbNodes )
+    if( ( seen[ x ] != visit ) && ( left( x ) > 0 ) ) {
+     seen[ x ] = visit;
+     Q.push_back( x );
+     }
+   if( Q.empty() )
+    break;
+   if( lvl.empty() ) {
+    lvl.resize( N );
+    cur.resize( N );
+    }
+   for( const int x : Q ) {
+    lvl[ x ] = 0;
+    cur[ x ] = 0;
+    }
+   ++f_visits;
+   const std::size_t sources = Q.size();
+   int top = -1;  // the level of the ends, that of the first one met
+   for( std::size_t i = 0 ; i < Q.size() ; ++i ) {
+    const int u = Q[ i ];
+    if( ( top >= 0 ) && ( lvl[ u ] >= top ) )
+     break;
+    for( const auto & [ e , v ] : f_adj[ u ] ) {
+     const int a = dir == 0 ? e : e ^ 1;  // the arc that is pushed
+     if( ( seen[ v ] == visit ) || ( residual( a ) <= 0 ) )
+      continue;
+     seen[ v ] = visit;
+     lvl[ v ] = lvl[ u ] + 1;
+     cur[ v ] = 0;
+     Q.push_back( v );
+     if( ( top < 0 ) && ( takes( v ) > 0 ) )
+      top = lvl[ v ];
+     }
+    }
+   ADS_INVARIANT( top > 0 );  // one is always there
+   if( top < 0 )
+    return;
+   // the blocking flow: paths from each source along the levels to an
+   // end of level top, the arcs of a dead end passed by cur[]
+   for( std::size_t i = 0 ; i < sources ; ++i ) {
+    const int x = Q[ i ];
+    while( left( x ) > 0 ) {
+     int u = x;
+     path.clear();
+     while( ( lvl[ u ] < top ) || ( takes( u ) <= 0 ) ) {
+      if( cur[ u ] < f_adj[ u ].size() ) {
+       const auto [ e , v ] = f_adj[ u ][ cur[ u ] ];
+       const int a = dir == 0 ? e : e ^ 1;
+       if( ( seen[ v ] == visit ) && ( lvl[ v ] == lvl[ u ] + 1 ) &&
+	   ( residual( a ) > 0 ) &&
+	   ( ( lvl[ v ] < top ) || ( takes( v ) > 0 ) ) ) {
+	path.push_back( a );
+	u = v;
+        }
+       else
+	++cur[ u ];
+       continue;
+       }
+      if( path.empty() )  // x blocked
+       break;
+      u = dir == 0 ? f_to[ path.back() ^ 1 ] : f_to[ path.back() ];
+      path.pop_back();
+      ++cur[ u ];
+      }
+     if( path.empty() )
+      break;
+     const int y = u;
+     long long d = std::min( left( x ) , takes( y ) );
+     for( const int a : path )
+      d = std::min( d , residual( a ) );
+     for( const int a : path )
+      push( a , d );
+     if( dir == 0 )  // d units from x to y, or from y to x
+      account( x , y , d );
+     else
+      account( y , x , d );
+     f_imb[ x ] += dir == 0 ? -d : d;
+     if( ( y != s ) && ( y != t ) )
+      f_imb[ y ] += dir == 0 ? d : -d;
+     }
+    }
+   }
+  }
  f_imb[ s ] = f_imb[ t ] = 0;
  if( excesses ) {  // nothing left anywhere
   f_imbNodes.clear();
@@ -394,12 +631,21 @@ inline bool feasibleCirculation( int n , const std::vector< BoundedEdge > & E ,
  ADS_PRE( std::all_of( E.begin() , E.end() , [ & ]( const auto & e ) {
   return( ( e.u >= 0 ) && ( e.u < n ) && ( e.v >= 0 ) && ( e.v < n ) );
   } ) );
+ constexpr long long MAX = std::numeric_limits< long long >::max() ,
+		     MIN = std::numeric_limits< long long >::min();
+ // a + b within a long long
+ auto sumFits = []( long long a , long long b ) {
+  return( b >= 0 ? a <= MAX - b : a >= MIN - b );
+  };
  FlowNetwork N( n + 2 );  // n the source, n + 1 the sink
  std::vector< long long > excess( n , 0 );
  std::vector< int > id;
  for( const auto & e : E ) {
   if( e.low > e.high )
    return( false );
+  ADS_PRE( ( e.low >= 0 ) || ( e.high <= MAX + e.low ) );  // high - low
+  ADS_PRE( sumFits( excess[ e.v ] , e.low ) );
+  ADS_PRE( ( e.low > MIN ) && sumFits( excess[ e.u ] , -e.low ) );
   id.push_back( N.addEdge( e.u , e.v , e.high - e.low ) );
   excess[ e.v ] += e.low;
   excess[ e.u ] -= e.low;
@@ -408,10 +654,13 @@ inline bool feasibleCirculation( int n , const std::vector< BoundedEdge > & E ,
  for( int v = 0 ; v < n ; ++v )
   if( excess[ v ] > 0 ) {
    N.addEdge( n , v , excess[ v ] );
+   ADS_PRE( need <= MAX - excess[ v ] );  // the total of the excesses
    need += excess[ v ];
    }
-  else if( excess[ v ] < 0 )
+  else if( excess[ v ] < 0 ) {
+   ADS_PRE( excess[ v ] > MIN );
    N.addEdge( v , n + 1 , -excess[ v ] );
+   }
  if( N.maxFlow( n , n + 1 ) != need )
   return( false );
  if( flows ) {

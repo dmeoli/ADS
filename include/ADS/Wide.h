@@ -5,22 +5,20 @@
  * The arithmetic of two words that C++20 does not spell, in one form for
  * every compiler: the product of two words of 64 bits in two, the quotient
  * and the remainder of a number of two words by one, and the signed
- * integers of 128 bits. With `ADS_WITH_BOOST` the product is that of
- * Boost.Multiprecision (`boost::multiprecision::multiply()` into a
- * `uint128_t`), which Boost computes by the instruction of the processor
- * where there is one (one `mul` on x86-64, the same code as the integers of
- * 128 bits of GCC and Clang); without it, and in a constant expression, it
- * is the arithmetic on the halves of 32 bits (`wideProductHalves()` of
- * `Portable.h`, which is also the product of `BigInteger.h` when
- * `ADS_BIGINT_PORTABLE` is defined). The division is that of two digits
- * of 32 bits by one, twice, after the divisor is shifted to its top bit
- * (Hacker's Delight, figure 9-3); the signed integer of 128 bits is a
- * pair of words in two's complement. They are details of the
+ * integers of 128 bits. With `ADS_WITH_HIGHWAY` the product is
+ * `hwy::Mul128()` of Google Highway, which is the instruction of the
+ * processor where there is one (one `mul` on x86-64, by the integers of 128
+ * bits of GCC and Clang or by the intrinsic of MSVC); without it, and in a
+ * constant expression, it is the arithmetic on the halves of 32 bits
+ * (`wideProductHalves()` of `Portable.h`, which is also the product of
+ * `BigInteger.h` when `ADS_BIGINT_PORTABLE` is defined). The division is
+ * that of two digits of 32 bits by one, twice, after the divisor is shifted
+ * to its top bit (Hacker's Delight, figure 9-3); the signed integer of 128
+ * bits is a pair of words in two's complement. They are details of the
  * implementation, out of the API reference, and their arithmetic is on the
- * theory page of the area. `Word128`, the unsigned integer of 128 bits
- * with its order, shifts, masks, sums and differences, is public: it is
- * the item of the sequences whose universe exceeds \f$ 2^{64} \f$ [see
- * `EliasFano.h`].
+ * theory page of the area. `Word128`, the unsigned integer of 128 bits with
+ * its order, shifts, masks, sums and differences, is public: it is the item of
+ * the sequences whose universe exceeds \f$ 2^{64} \f$ [see `EliasFano.h`].
  *
  * \see H. S. Warren, Hacker's Delight, 2nd ed., Addison-Wesley, 2012,
  *      section 9-4 (the division of two digits by one)
@@ -54,8 +52,8 @@
 #include <cstdint>
 #include <type_traits>
 
-#if defined( ADS_WITH_BOOST )
- #include <boost/multiprecision/cpp_int.hpp>
+#if defined( ADS_WITH_HIGHWAY )
+ #include <hwy/base.h>
 #endif
 
 /*--------------------------------------------------------------------------*/
@@ -71,19 +69,19 @@ namespace detail
 
 /*--------------------------------------------------------------------------*/
 
-/// the product of 128 bits of `a` and `b`, its high half in `hi`: that of
-/// Boost.Multiprecision with `ADS_WITH_BOOST`, `wideProductHalves()`
+/// the product of 128 bits of `a` and `b`, its high half in `hi`:
+/// `hwy::Mul128()` with `ADS_WITH_HIGHWAY`, `wideProductHalves()`
 /// otherwise; always inlined, since in a large function the compiler may
 /// otherwise call it, at about 20 instructions more than the one product
 [[gnu::always_inline]] constexpr std::uint64_t
 wideProduct( std::uint64_t a , std::uint64_t b , std::uint64_t & hi )
 {
-#if defined( ADS_WITH_BOOST )
+#if defined( ADS_WITH_HIGHWAY )
  if( ! std::is_constant_evaluated() ) {
-  boost::multiprecision::uint128_t p;
-  boost::multiprecision::multiply( p , a , b );
-  hi = static_cast< std::uint64_t >( p >> 64 );
-  return( static_cast< std::uint64_t >( p ) );
+  std::uint64_t h = 0;
+  const std::uint64_t lo = hwy::Mul128( a , b , &h );
+  hi = h;
+  return( lo );
   }
 #endif
  const WordPair p = wideProductHalves( a , b );

@@ -46,9 +46,11 @@
  * has \f$ \mu_k \ge \mu( a ) \f$ or that of \f$ \pi( b ) \f$ has
  * \f$ \mu_1 \le \mu( b ) \f$; a longer range also asks whether each
  * partition between them has a box, up to \f$ m \f$ of them (beyond, the
- * answer is true if the filter is not empty). A query reads one run, or
- * two, of the table, in \f$ O( 1 ) \f$ expected time for the keys of a
- * random hash and a constant load.
+ * answer is true if the filter is not empty). A query of a range within
+ * two partitions reads one run, or two, of the table, in \f$ O( 1 ) \f$
+ * expected time for the keys of a random hash and a constant load; a longer
+ * range adds one search of a box per partition in between, up to
+ * \f$ m \f$ of them.
  *
  * Analysis. Let \f$ P \f$ be the partitions that hold a key of \f$ S \f$
  * and \f$ \rho = ( 2^f + 2 ) / 4^f \f$ the probability that two
@@ -162,9 +164,13 @@ class MementoFilter
  /// the empty filter for \f$ n \f$ keys, at the load 0.95 when each takes
  /// a slot: \f$ m = 2^\ell \f$ quotients, the least power of 2 with
  /// \f$ 0.95 \, m \ge n \f$, at least 64; mementos of \f$ r \f$ bits and
- /// fingerprints of \f$ f \f$ (the bits of `S` left by \f$ r \f$, if 0)
+ /// fingerprints of \f$ f \f$ (if 0, the bits of `S` left by \f$ r \f$,
+ /// at most \f$ 64 - \ell \f$, so that a place takes \f$ \ell + f \le 64 \f$
+ /// bits of the hash)
  /// \pre \f$ r \ge 2 \f$, \f$ 2 \le f \f$, \f$ f + r \le \f$ the bits of
- /// `S`, \f$ r < w \f$ and \f$ m < 2^{40} \f$
+ /// `S` and \f$ r < w \f$
+ /// \throw std::length_error if \f$ m \ge 2^{40} \f$ or
+ ///        \f$ \ell + f > 64 \f$
  explicit MementoFilter( std::size_t n , int r = 8 , int f = 0 ,
 			 std::uint64_t seed = 1 );
 
@@ -233,7 +239,8 @@ class MementoFilter
  /// the table taken to \f$ m' \ge m \f$ quotients, a power of 2, the high
  /// bits of the fingerprints into the quotients, by the insertion of every
  /// box in order; false (and nothing changed) if they do not fit
- /// \pre \f$ m' \ge m \f$ a power of 2 with \f$ f - \log_2( m' / m ) \ge 2 \f$
+ /// \pre \f$ m' \ge m \f$ a power of 2
+ /// \throw std::length_error if \f$ f - \log_2( m' / m ) < 2 \f$
  bool resize( std::size_t m );
 
  /// the bound \f$ 2 n \rho / m \f$ of the false positive probability of an
@@ -274,13 +281,20 @@ class MementoFilter
 
  /// the parameters of the layout, in a file
  [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
-  return( detail::persistMix( { sizeof( T ) , sizeof( S ) } ) );
+  return(
+    detail::persistMix( { detail::persistKeySize< T >() , sizeof( S ) } ) );
   }
 
  /// the members written to, or read from, the archive \f$ a \f$ [see
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the table meets the invariants that the queries need [see
+ /// `QuotientTable::consistent()`] and each box lies in its run, in
+ /// \f$ O( m ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

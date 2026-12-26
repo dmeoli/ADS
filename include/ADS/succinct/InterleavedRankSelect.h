@@ -23,7 +23,9 @@
  * line.
  *
  * The select keeps the line of every 8192-th bit \f$ b \f$ with the bits
- * \f$ b \f$ before that line (96 bits each, at most
+ * \f$ b \f$ before that line (96 bits each, the line in 32 bits, so that
+ * \f$ m < 2^{32} \cdot 496 \f$, about \f$ 2^{41} \f$, a limit checked
+ * in every build [see `checkLimit()`]; at most
  * \f$ 96 / 8192 < 1.2 \% \f$ of \f$ m \f$ bits for each value) and guesses
  * the line of the \f$ k \f$-th bit \f$ b \f$ between two samples by
  * interpolation, as SPIDER does,
@@ -73,12 +75,14 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <algorithm>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -108,7 +112,7 @@ class InterleavedRankSelect
  explicit InterleavedRankSelect( const BitVector & b );
 
  /// the directory of the \f$ n \f$ bits of the words \f$ w \f$, laid out
- /// with them
+ /// with them (the bits of w past n are ignored)
  /// \pre `w.size()` \f$ \ge \lceil n / 64 \rceil \f$
  InterleavedRankSelect( std::span< const Word > w , std::size_t n );
 
@@ -204,6 +208,12 @@ class InterleavedRankSelect
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// counts agreeing with a scan of the bits and each sample naming the
+ /// line of its bit, in \f$ O( n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

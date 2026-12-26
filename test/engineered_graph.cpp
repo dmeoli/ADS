@@ -64,6 +64,7 @@
 #include <climits>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <iterator>
 #include <limits>
@@ -669,6 +670,54 @@ ADS_TEST( "union-find" )
  CHECK( F.size( 0 ) == 5 );
  }
 
+// the union-find that grows, against MFSet of the book on the final n:
+// add() and grow() append singletons in the middle of random merges, under
+// the union by size and by the splicing of Rem with both compressions; the
+// sizes of std::size_t taken, those beyond 2^31 - 1 refused by length_error
+// with the forest as it was, grow( 0 ), a negative size
+ADS_TEST( "union-find-grows" )
+{
+ const int n = 600;
+ auto run = [ & ]( auto U ) {
+  std::mt19937 g( 8 );
+  MFSet M( n , MFSet::Union::SIZE );
+  CHECK( U.n() == 100 && U.count() == 100 );
+  for( int t = 0 ; t < 4000 ; ++t ) {
+   if( ( t % 10 == 0 ) && ( U.n() < n ) ) {
+    const int m = U.n() , k = t % 20 == 0 ? 1 : 1 + int( g() % 7 );
+    const int k1 = std::min( k , n - m );
+    CHECK( ( k1 == 1 ? U.add() : U.grow( std::size_t( k1 ) ) ) == m );
+    CHECK( U.n() == m + k1 );
+    }
+   const int m = U.n();
+   const int x = int( g() % unsigned( m ) ) , y = int( g() % unsigned( m ) );
+   if( g() % 2 )
+    CHECK( U.merge( x , y ) == M.merge( x , y ) );
+   else
+    CHECK( U.same( x , y ) == M.same( x , y ) );
+   CHECK( U.count() == M.count() - ( n - m ) );
+   }
+  const int m = U.n();
+  CHECK( U.grow( 0 ) == m && U.n() == m );
+  CHECK_THROWS( U.grow( std::numeric_limits< int >::max() ) ,
+		std::length_error );
+  CHECK( U.n() == m );
+  CHECK_THROWS( U.grow( -1 ) , contract_violation );
+  };
+ run( UnionFind( std::size_t( 100 ) ) );
+ run( DisjointSets< Union::RANK , Compression::FULL >( 100L ) );
+ run( DisjointSets< Union::REM >( 100u ) );
+ run( DisjointSets< Union::REM , Compression::FULL >( short( 100 ) ) );
+ CHECK_THROWS( UnionFind( std::size_t( 1 ) << 31 ) , std::length_error );
+ CHECK_THROWS( UnionFind( -1L ) , contract_violation );
+ UnionFind R( 2 );
+ CHECK_THROWS( R.reset( std::uint64_t( 1 ) << 40 ) , std::length_error );
+ CHECK( R.n() == 2 && R.count() == 2 );
+ DisjointSets< Union::REM > E;
+ CHECK( E.n() == 0 && E.add() == 0 && E.add() == 1 && E.merge( 0 , 1 ) );
+ CHECK( E.find( 0 ) == 1 && E.count() == 1 );  // the larger parent
+ }
+
 // the algorithms of the book on structures given as types: shortestPaths()
 // on every priority queue of the library with the priorities ( distance ,
 // node ), and on a priority queue made of a std::set, gives the same
@@ -1109,7 +1158,7 @@ ADS_TEST( "grid-graph-paths" )
 // the grids of 2^31 - 1 cells and nearly so, with no vector of the costs:
 // the names of the last cells and their moves, none of which overflows an
 // int (the sanitizers would tell), the four corners of the largest square,
-// and the contracts on a grid of 2^31 cells
+// and the limit on a grid of 2^31 cells
 ADS_TEST( "grid-graph-huge" )
 {
  using V = std::vector< int >;
@@ -1144,9 +1193,9 @@ ADS_TEST( "grid-graph-huge" )
    manhattan< long long >( GridCell( INT_MIN , 0 ) ,
 			   GridCell( INT_MAX , 0 ) ) ==
    1LL * INT_MAX - INT_MIN );
- CHECK_THROWS( GridGraph<>( 65536 , 32768 ) , contract_violation );
- CHECK_THROWS( GridGraph<>( k + 1 , k + 1 ) , contract_violation );
- CHECK_THROWS( GridGraph<>( INT_MAX , 2 ) , contract_violation );
+ CHECK_THROWS( GridGraph<>( 65536 , 32768 ) , std::length_error );
+ CHECK_THROWS( GridGraph<>( k + 1 , k + 1 ) , std::length_error );
+ CHECK_THROWS( GridGraph<>( INT_MAX , 2 ) , std::length_error );
  }
 
 // the two models of the cost of a move: the cell entered and the cell
@@ -1874,8 +1923,9 @@ checkedMatching( int n , const std::vector< std::tuple< int , int , W > > & E ,
  }
 
 // the matching of largest weight, and of largest weight among those of
-// largest size, of a general graph by the primal-dual blossoms of Edmonds,
-// whose duals the audits check, against the dynamic programming on the
+// largest size, of a general graph by the primal-dual blossoms of Edmonds
+// (those of Blossom V by default, and those of Galil), whose duals the
+// audits check, against the dynamic programming on the
 // subsets on every graph of up to 5 nodes with random weights (negative
 // ones too) and on random graphs of up to 14 nodes with weights from
 // narrow (many ties) to wide ranges, against the branch and bound, against
@@ -1890,6 +1940,8 @@ ADS_TEST( "weighted-blossom" )
   const auto M = maxWeightMatching( n , E );
   CHECK( checkedMatching( n , E , M ).second ==
 	 bestMatching( n , E , false ).second );
+  CHECK( checkedMatching( n , E , maxWeightMatchingGalil( n , E ) ).second ==
+	 M.first );
   const auto C = maxWeightMatching( n , E , true );
   CHECK( checkedMatching( n , E , C ) == bestMatching( n , E , true ) );
   };
@@ -1951,6 +2003,8 @@ ADS_TEST( "weighted-blossom" )
      }
   CHECK( maxWeightMatching( n , D ).first ==
 	 bestMatching( n , D , false ).second );
+  CHECK( maxWeightMatching( n , I ).first ==
+	 maxWeightMatchingGalil( n , I ).first );
   CHECK( maxWeightMatching( n , I , true ).first ==
 	 bestMatching( n , I , true ).second );
   }
@@ -2012,6 +2066,8 @@ ADS_TEST( "weighted-blossom" )
  CHECK_THROWS( maxWeightMatching( 2 , WE{ { 0 , 2 , 1 } } ) ,
 	       contract_violation );
  CHECK_THROWS( maxWeightMatching( 2 , WE{ { 1 , 1 , 1 } } ) ,
+	       contract_violation );
+ CHECK_THROWS( maxWeightMatchingGalil( 2 , WE{ { 1 , 1 , 1 } } ) ,
 	       contract_violation );
  }
 
@@ -2355,7 +2411,7 @@ ADS_TEST( "perfect-matching" )
   }
 
  // the matching of largest weight on the graph doubled, against the
- // blossoms of maxWeightMatching()
+ // blossoms of Galil
  for( int it = 0 ; it < 300 ; ++it ) {
   const int n = 1 + it % 40;
   WE E;
@@ -2366,7 +2422,7 @@ ADS_TEST( "perfect-matching" )
    }
   const auto M = maxWeightMatching( n , E , BlossomVOptions() );
   CHECK( checkedMatching( n , E , M ).second ==
-	 maxWeightMatching( n , E ).first );
+	 maxWeightMatchingGalil( n , E ).first );
   }
  CHECK( maxWeightMatching( 0 , WE{} , BlossomVOptions() ).second.empty() );
 
@@ -2563,6 +2619,65 @@ ADS_TEST( "grid-graph-affected" )
  GridGraph< int , int > F( 2 , 2 );
  CHECK_THROWS( F.forEachAffected( 4 , 1 , 0 , []( int ) { } ) ,
 	       contract_violation );
+ }
+
+// the counts as a policy: distance(), shortestPaths() and prim() with no
+// counts, with the counts by a pointer and with a type of counts give the
+// same results, the counts by a pointer equal to those of the type, and
+// NoCounts empty, so that a run without counts carries none
+ADS_TEST( "counts-policy" )
+{
+ static_assert( std::is_empty_v< NoCount > );
+ static_assert( VisitCounters< VisitCounts > && VisitCounters< NoCounts > );
+ static_assert( FrontierCounters< FrontierCounts > &&
+		FrontierCounters< NoCounts > );
+ static_assert( ! VisitCounters< VisitCounts * > );
+ std::mt19937 g( 77 );
+ for( int round = 0 ; round < ADS::test::scaled( 20 , 5 ) ; ++round ) {
+  const int n = 5 + int( g() % 60u );
+  const Edges E = randomEdges( n , 4 * n , 1 , 9 , g );
+  const StaticGraph< int > S( n , E , true );
+  ArrayQueue< int > q1( n + 1 ) , q2( n + 1 ) , q3( n + 1 );
+  VisitCounts vp , vt;
+  const auto D0 = distance( S , 0 , q1 );
+  const auto D1 = distance( S , 0 , q2 , &vp );
+  const auto D2 = distance( S , 0 , q3 , vt );
+  CHECK( ( D0 == D1 ) && ( D0 == D2 ) );
+  CHECK( ( vp.nodes == vt.nodes ) && ( vp.edges == vt.edges ) &&
+	 ( vp.nodes > 0 ) );
+  NoCounts none;
+  ArrayQueue< int > q4( n + 1 );
+  CHECK( distance( S , 0 , q4 , none ) == D0 );
+  // the counts of a type are added to, those by a pointer set
+  ArrayQueue< int > q5( n + 1 ) , q6( n + 1 );
+  distance( S , 0 , q5 , vt );
+  distance( S , 0 , q6 , &vp );
+  CHECK( ( vt.edges == 2 * vp.edges ) && ( vt.nodes == 2 * vp.nodes ) );
+  using P = std::pair< int , int >;
+  HeapPriorityQueue< int , P , 4 > h1( n ) , h2( n ) , h3( n );
+  PriorityFrontier F1( h1 , n ) , F2( h2 , n ) , F3( h3 , n );
+  FrontierCounts fp , ft;
+  const auto T0 = shortestPaths( S , 0 , F1 );
+  const auto T1 = shortestPaths( S , 0 , F2 , &fp );
+  const auto T2 = shortestPaths( S , 0 , F3 , ft );
+  CHECK( ( T0.d == T1.d ) && ( T0.d == T2.d ) && ( T0.T == T2.T ) );
+  CHECK( ( fp.adds == ft.adds ) && ( fp.extracts == ft.extracts ) &&
+	 ( fp.decreases == ft.decreases ) && ( fp.edges == ft.edges ) );
+  Edges SE;
+  std::set< std::pair< int , int > > seen;
+  for( const auto & [ u , v , w ] : E )
+   if( seen.emplace( std::min( u , v ) , std::max( u , v ) ).second )
+    SE.emplace_back( u , v , w );
+  const StaticGraph< int > U( n , SE , false );
+  HeapPriorityQueue< int , P , 4 > p1( n ) , p2( n ) , p3( n );
+  FrontierCounts pp , pt;
+  const auto R0 = prim( U , 0 , p1 );
+  const auto R1 = prim( U , 0 , p2 , &pp );
+  const auto R2 = prim( U , 0 , p3 , pt );
+  CHECK( ( R0 == R1 ) && ( R0 == R2 ) );
+  CHECK( ( pp.extracts == pt.extracts ) && ( pp.edges == pt.edges ) &&
+	 ( pp.decreases == pt.decreases ) );
+  }
  }
 
 }  // end( namespace )

@@ -86,7 +86,7 @@
  *
  * \see F. Kurpicz, N. Rigi-Luperti, P. Sanders, Theory meets practice for
  *      bit vectors supporting rank and select, arXiv:2509.17819, 2025,
- *      doi:10.48550/arXiv.2509.17819
+ *      doi:10.48550/arXiv.2509.17819 (the preprint of the next one)
  * \see F. Kurpicz, N. Rigi-Luperti, P. Sanders, Practical bit vectors
  *      supporting constant time rank and select in optimal space, Proc.
  *      34th ESA, LIPIcs 388, 8, 2026, doi:10.4230/LIPIcs.ESA.2026.8
@@ -124,6 +124,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/succinct/BitVector.h"
 
@@ -342,6 +343,12 @@ class BasicTinyRankSelect
  template< class A >
  void persist( A & a );
 
+ /// whether the items meet the invariants that the queries need, the
+ /// trees of samples those of the constructor and the entries those of a
+ /// scan of the words, in \f$ O( n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  static constexpr std::size_t kSuper = 32 * std::size_t( L0 );  ///< bits
@@ -415,6 +422,10 @@ class BasicTinyRankSelect
  /// the entries agree with a scan of the words, and the trees with a scan
  /// of the entries at every rank below 2^20 and at the multiples of b'
  [[nodiscard]] bool consistent( void ) const;
+
+ /// the tree of the bits b is the one that `tree()` makes from the
+ /// entries, in \f$ O( n ) \f$ time and \f$ O( 1 ) \f$ memory
+ [[nodiscard]] bool shaped( bool b ) const;
 
  BitVector f_b;
  /// 8 words for each superblock and one more

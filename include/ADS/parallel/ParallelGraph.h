@@ -71,8 +71,9 @@
  *
  * Both take \f$ O( n + m ) \f$ work; the visit runs \f$ O( D ) \f$
  * parallel loops for diameter \f$ D \f$, each as deep as its largest
- * block, the components \f$ O( \log n ) \f$ expected rounds of hooks on
- * random graphs.
+ * block, after the \f$ O( n ) \f$ initialization of the vector of the
+ * distances on the calling thread, the components \f$ O( \log n ) \f$
+ * expected rounds of hooks on random graphs.
  *
  * The contracts [see `Contract.h`]: \f$ s \f$ is a node; `gt`, if given, is
  * the transpose of \f$ g \f$; the arcs added join nodes of \f$ g \f$, they

@@ -10,7 +10,8 @@
 # records whether it has left a basis or a flow to start from, and a change
 # of the lower bounds, of the supply type, of the digraph or of all the
 # parameters drops it; in NetworkSimplex a change of an upper bound or of a
-# supply marks the basis to be repaired.
+# supply marks the basis to be repaired, and a run keeps the basis only if
+# init() has built it (a run that fails in init() leaves none).
 network_simplex.h| /// \brief The cycle that proves the problem unbounded.|<ns_runwarm.inc
 network_simplex.h| NetworkSimplex & lowerMap( const LowerMap & map ) {|+ _warm = false;
 network_simplex.h|   _upper[ _arc_id[ a ] ] = map[ a ];|=   warmUpper( _arc_id[ a ] , map[ a ] );
@@ -19,7 +20,8 @@ network_simplex.h| NetworkSimplex & stSupply( const Node & s , const Node & t , 
 network_simplex.h| NetworkSimplex & supplyType( SupplyType supply_type ) {|+ _warm = false;
 network_simplex.h| NetworkSimplex & resetParams() {|+ _warm = false;
 network_simplex.h| NetworkSimplex & reset() {|+ _warm = false;
-network_simplex.h|  const ProblemType pt = solve( pivot_rule );|=  const ProblemType pt = finish( solve( pivot_rule ) );
+network_simplex.h| ProblemType solve( PivotRule pivot_rule ) {|+ _warm = _repair = false;
+network_simplex.h|  return( feasibleUnbounded( start( pivot_rule ) , pivot_rule ) );|=  return( finish( feasibleUnbounded( start( pivot_rule ) , pivot_rule ) ) );
 cost_scaling.h| /// \brief The cycle that proves the problem unbounded.|<cs_runwarm.inc
 cost_scaling.h|  _result = pt;|+ _warm = pt == OPTIMAL;
 cost_scaling.h| CostScaling & lowerMap( const LowerMap & map ) {|+ _warm = false;

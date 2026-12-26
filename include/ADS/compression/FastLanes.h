@@ -235,7 +235,8 @@ fastLanesEncode( const R & x , FastLanesScheme s = FastLanesScheme::FOR );
 /// 7 & \quad \textbf{return}\ \text{the first } n \text{ values}
 /// \end{array}}
 /// \f]
-/// \pre `code` is the code of \f$ n \f$ values of type `T` by \f$ s \f$
+/// \throws malformed_input if `code` is cut, or has a width, a number
+///         of runs or a run out of range (since 0.2.0)
 template< FastLanesWord T >
 [[nodiscard]] std::vector< T >
 fastLanesDecode( std::span< const std::uint8_t > code , std::size_t n ,
@@ -250,8 +251,7 @@ void fastLanesEncode( const R & x , std::vector< std::uint8_t > & out ,
 
 /// the values of `fastLanesDecode< T >( code , out.size() , s )` written in
 /// `out`
-/// \pre `code` is the code of `out.size()` values of type `T` by
-///      \f$ s \f$
+/// \throws malformed_input as `fastLanesDecode()` above (since 0.2.0)
 template< FastLanesWord T >
 void fastLanesDecode( std::span< const std::uint8_t > code ,
 		      std::span< T > out ,

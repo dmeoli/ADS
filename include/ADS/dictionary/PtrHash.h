@@ -76,8 +76,8 @@
  * The keys are hashed by `h( k )`, taken as it is if `H` declares
  * `is_avalanching` [see `FastHash.h`] and mixed by `hashWord()` otherwise;
  * the hash of the build is `splitmix64()` of that hash XOR the seed, a
- * bijection, so that two keys have the same \f$ h \f$ for no seed if they
- * have the same hash and for every seed otherwise: the build throws
+ * bijection, so that two keys have the same \f$ h \f$ for every seed if
+ * they have the same hash and for no seed otherwise: the build throws
  * `std::runtime_error` at once if two keys have the same hash.
  *
  * The contracts [see `Contract.h`]: the keys distinct (an audit), fewer
@@ -127,6 +127,7 @@
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/dictionary/RandomHashing.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/memory/Prefetch.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/sort/RadixSort.h"
@@ -216,8 +217,9 @@ class PtrHash
  /// \f]
  /// Then the \f$ i \f$-th slot \f$ \ge n \f$ taken is remapped to the
  /// \f$ i \f$-th slot \f$ < n \f$ left free.
- /// \pre the keys are distinct (an audit) and fewer than \f$ 2^{32} \f$,
- ///      \f$ \lambda \ge 1 \f$ and \f$ 0.5 \le \alpha \le 1 \f$
+ /// \pre the keys are distinct (an audit), \f$ \lambda \ge 1 \f$ and
+ ///      \f$ 0.5 \le \alpha \le 1 \f$
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more
  /// \post the keys are mapped onto \f$ \{ 0 , \ldots , n - 1 \} \f$ (an
  ///       audit)
  explicit PtrHash( const std::vector< T > & keys , double lambda = 3 ,
@@ -314,6 +316,11 @@ class PtrHash
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the slots remapped go below \f$ n \f$, in \f$ O( n ) \f$
+ /// time, the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

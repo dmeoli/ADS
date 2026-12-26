@@ -122,6 +122,7 @@ void PartialRebuildingTree< K , V , P >::insert( const K & k , const V & v )
 template< std::totally_ordered K , class V , RebuildPolicy P >
 void PartialRebuildingTree< K , V , P >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  f_path.clear();
  if( Node ** link = searchTreeLink( &f_root , k , f_path ); *link ) {
   delete searchTreeSplice( link , f_path );
@@ -129,7 +130,7 @@ void PartialRebuildingTree< K , V , P >::remove( const K & k )
    --w->s;
   rebalance();
   }
- ADS_POST( ! contains( k ) );
+ ADS_POST( ! contains( *k0 ) );
  ADS_INVARIANT( valid() );
  }
 

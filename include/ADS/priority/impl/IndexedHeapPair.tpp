@@ -23,7 +23,13 @@ inline void IndexedHeapPair< K , Bd , D , Sh >::push( int id , const K & k ,
 						   const Bd & b )
 {
  f_key.push( id , k );
- f_bound.push( id , b );
+ try {
+  f_bound.push( id , b );
+  }
+ catch( ... ) {  // the id out of the first heap again: no change
+  f_key.erase( id );
+  throw;
+  }
  ADS_POST( contains( id ) && ( size() == f_bound.size() ) );
  }
 
@@ -32,8 +38,15 @@ inline void IndexedHeapPair< K , Bd , D , Sh >::update( int id , const K & k ,
 						     const Bd & b )
 {
  ADS_PRE( contains( id ) );
+ const K old( f_key.key( id ) );  // to put back if the second one throws
  f_key.update( id , k );
- f_bound.update( id , b );
+ try {
+  f_bound.update( id , b );
+  }
+ catch( ... ) {
+  f_key.update( id , old );
+  throw;
+  }
  }
 
 template< class K , class Bd , unsigned D , class Sh >

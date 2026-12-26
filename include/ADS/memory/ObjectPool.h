@@ -26,7 +26,8 @@
  * `allocate()` and `deallocate()` give and take back the raw slots, the
  * objects built and destroyed by the caller, as with `std::allocator`.
  *
- * `clear()` drops all the objects at once in \f$ O( 1 ) \f$ time, with no
+ * `clear()` drops all the objects at once in \f$ O( 1 ) \f$ time (besides
+ * one call per block under the sanitizer of addresses), with no
  * destructor called (as at the death of the pool), and keeps the blocks,
  * which the next objects take again from the last one down, before a new
  * block is taken: a worker of a parallel search, which owns a pool, drops

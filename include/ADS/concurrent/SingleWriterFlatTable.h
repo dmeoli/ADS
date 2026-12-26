@@ -20,7 +20,9 @@
  * point), as the pointers and the integers. A place is one word, the key,
  * when the value is empty (a set), and two words otherwise, the key and
  * the value, on the same line; a word is 0 when its place is free, so that
- * the key made of zero bytes is kept apart, in two words of its own. A key
+ * the key made of zero bytes is kept apart, in two words of its own, and
+ * with it a floating point key \f$ -0 \f$, which is the key \f$ +0 \f$ by
+ * `==` (since 0.2.0). A key
  * word, once written, never changes until `clear()`; a value word changes
  * by `update()`, of the writer, by a store with release.
  *

@@ -99,6 +99,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Wide.h"
 #include "ADS/combinatorial/Bitwise.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/RankSelect.h"
 
@@ -153,13 +154,15 @@ class BasicEliasFano
  BasicEliasFano( void ) = default;
 
  /// the sequence \f$ x \f$ in the universe \f$ [ 0 , x_{n-1} + 1 ) \f$
- /// \pre \f$ x \f$ is non-decreasing (an audit) and its last item is not
- ///      the largest of `U`, so that the universe fits in `U`
+ /// \pre \f$ x \f$ is non-decreasing (an audit)
+ /// \throws malformed_input if its last item is the largest of `U`, whose
+ ///         universe does not fit in `U` (since 0.2.0)
  explicit BasicEliasFano( const std::vector< U > & x );
 
  /// the sequence \f$ x \f$ in the universe \f$ [ 0 , u ) \f$
- /// \pre \f$ x \f$ is non-decreasing (an audit) and its items are below
- ///      \f$ u \f$
+ /// \pre \f$ x \f$ is non-decreasing (an audit)
+ /// \throws malformed_input if an item is not below \f$ u \f$ (since
+ ///         0.2.0)
  BasicEliasFano( const std::vector< U > & x , U u );
 
  /// the sequence of the braced list \f$ x \f$ in the universe
@@ -197,8 +200,9 @@ class BasicEliasFano
  /// 7 & \quad \text{build the directory of rank and select of } H
  /// \end{array}}
  /// \f]
- /// \pre \f$ x \f$ is non-decreasing (an audit) and its items are below
- ///      \f$ u \f$
+ /// \pre \f$ x \f$ is non-decreasing (an audit)
+ /// \throws malformed_input if an item is not below \f$ u \f$ (since
+ ///         0.2.0)
  BasicEliasFano( std::span< const U > x , U u );
 
  /// the sequence of the items of \f$ [ \mathit{first} , \mathit{last} )
@@ -411,6 +415,12 @@ class BasicEliasFano
  template< class A >
   requires std::same_as< U , std::uint64_t >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// items sorted and below the universe, with the audit of \f$ H \f$, in
+ /// \f$ O( n ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

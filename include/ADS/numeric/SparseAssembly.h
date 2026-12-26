@@ -46,8 +46,9 @@
  * The contracts [see `Contract.h`]: the indices of the triplets are below
  * the dimensions, \f$ \mathit{beg} \f$ has room for the major indices plus
  * 1, \f$ \mathit{ind} \f$ and \f$ \mathit{val} \f$ for the triplets, and the
- * number of the triplets fits the index type `I`. The functions are defined
- * in `SparseAssembly.tpp`.
+ * number of the triplets fits the index type `I` (`std::length_error`
+ * otherwise, in every build). The functions are defined in
+ * `SparseAssembly.tpp`.
  *
  * \see D. E. Knuth, The Art of Computer Programming, vol. 3, Sorting and
  *      Searching, 2nd ed., Addison-Wesley, 1998, section 5.2 (the
@@ -156,7 +157,9 @@ struct AssemblyWorkspace
 /// \f]
 /// \pre the indices are below \f$ \mathit{nmajor} \f$ and
 ///      \f$ \mathit{nminor} \f$, `beg` has \f$ \mathit{nmajor} + 1 \f$
-///      places, `ind` and `val` at least \f$ z \f$, and \f$ z \f$ fits `I`
+///      places, `ind` and `val` at least \f$ z \f$
+/// \throw std::length_error if \f$ z \f$ or \f$ \mathit{nminor} \f$ does not
+///        fit `I`
 template< class I , class V , class J >
 std::size_t compressTriplets( std::size_t nmajor , std::size_t nminor ,
 			      std::size_t z , const J * major ,

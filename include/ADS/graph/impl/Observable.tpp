@@ -67,13 +67,19 @@ void ObservedGraph< G , Policy >::insertEdgeTold( int u , int v ,
  f_g.insertEdge( u , v , w );
  const auto [ a , b ] = key( u , v );
  if( ! old ) {
+  const EdgeInserted< Weight > e{ { a , b } , w };
   if constexpr( Subject::template listened< EdgeInserted< Weight > > )
    if( f_sub.template live< EdgeInserted< Weight > >() )
-    tell( EdgeInserted< Weight >{ { a , b } , w } );
+    tell( e );
+  record( e );
   }
- else if constexpr( Subject::template listened< WeightChanged< Weight > > )
-  if( f_sub.template live< WeightChanged< Weight > >() )
-   tell( WeightChanged< Weight >{ { a , b } , *old , w } );
+ else {
+  const WeightChanged< Weight > e{ { a , b } , *old , w };
+  if constexpr( Subject::template listened< WeightChanged< Weight > > )
+   if( f_sub.template live< WeightChanged< Weight > >() )
+    tell( e );
+  record( e );
+  }
  }
 
 template< Graph G , class Policy >
@@ -83,7 +89,11 @@ void ObservedGraph< G , Policy >::deleteEdgeTold( int u , int v )
  f_g.deleteEdge( u , v );
  if( old ) {
   const auto [ a , b ] = key( u , v );
-  tell( EdgeDeleted< Weight >{ { a , b } , *old } );
+  const EdgeDeleted< Weight > e{ { a , b } , *old };
+  if constexpr( Subject::template listened< EdgeDeleted< Weight > > )
+   if( f_sub.template live< EdgeDeleted< Weight > >() )
+    tell( e );
+  record( e );
   }
  }
 
@@ -120,6 +130,7 @@ void ObservedGraph< G , Policy >::deleteNode( int u )
  if constexpr( Subject::template listened< NodeDeleted > )
   if( f_sub.template live< NodeDeleted >() )
    tell( NodeDeleted{ u , {} } );
+ record( NodeDeleted{ u , {} } );  // the batch can no longer be undone
  }
 
 template< Graph G , class Policy >
@@ -137,7 +148,11 @@ bool ObservedGraph< G , Policy >::setWeightTold( int u , int v ,
   f_g.insertEdge( u , v , w );  // only the weight changes
   }
  const auto [ a , b ] = key( u , v );
- tell( WeightChanged< Weight >{ { a , b } , *old , w } );
+ const WeightChanged< Weight > e{ { a , b } , *old , w };
+ if constexpr( Subject::template listened< WeightChanged< Weight > > )
+  if( f_sub.template live< WeightChanged< Weight > >() )
+   tell( e );
+ record( e );
  return( true );
  }
 
@@ -145,11 +160,10 @@ template< Graph G , class Policy >
 bool ObservedGraph< G , Policy >::revertible( std::size_t t ) const
  requires( Subject::collects )
 {
- const auto B = f_sub.collected();
- if( ( t > B.size() ) || ( f_sub.mask() != GraphEvents::ALL ) )
+ if( t > f_undo.size() )
   return( false );
- for( std::size_t i = t ; i < B.size() ; ++i )
-  if( ( kindOf( B[ i ] ) & GraphEvents::EDGES ) == 0 )
+ for( std::size_t i = t ; i < f_undo.size() ; ++i )
+  if( ( kindOf( f_undo[ i ] ) & GraphEvents::EDGES ) == 0 )
    return( false );  // a node: no inverse
  return( true );
  }
@@ -159,8 +173,8 @@ void ObservedGraph< G , Policy >::rollback( std::size_t t )
  requires( Subject::collects )
 {
  ADS_PRE( revertible( t ) );
- const auto B = f_sub.collected();
- const std::vector< Event > R( B.begin() + std::ptrdiff_t( t ) , B.end() );
+ const std::vector< Event > R( f_undo.begin() + std::ptrdiff_t( t ) ,
+			       f_undo.end() );
  for( auto it = R.rbegin() ; it != R.rend() ; ++it )
   std::visit(
     [ & ]( const auto & x ) {
@@ -168,6 +182,7 @@ void ObservedGraph< G , Policy >::rollback( std::size_t t )
       apply( inverse( x ) );
      } ,
     *it );
+ f_undo.resize( t );  // the changes of the undo too
  }
 
 }  // end( namespace ADS )

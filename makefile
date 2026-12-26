@@ -30,6 +30,9 @@
 #     make sets        writes the entry points of the sets of the headers     #
 #                      [see cmake/ads_sets.txt], as each make does            #
 #     make test-sets   compiles each alone, which make test also does         #
+#     make test-exhaustive                                                    #
+#                      the exhaustive tests, minutes long, not in make test   #
+#                      [see test/exhaustive.cpp]                              #
 #     make backends    tells whether GMP, a CBLAS, Boost, Highway, abLEMON,   #
 #                      MPI and the runtimes of a program were found           #
 #     make bench       builds the benchmarks in $(BUILD)                      #
@@ -50,7 +53,7 @@
 #                                   the contracts are not run [see ADSTest.h] #
 #           optional: the macros of the backends, ADS_WITH_GMP,               #
 #                     ADS_WITH_BLAS, ADS_WITH_BOOST, ADS_WITH_HIGHWAY,        #
-#                     ADS_WITH_LEMON,                                         #
+#                     ADS_SIMD_DISPATCH, ADS_WITH_LEMON,                      #
 #                     ADS_WITH_STDPAR, ADS_WITH_STDEXEC, ADS_WITH_TASKFLOW,   #
 #                     ADS_WITH_CEREAL, ADS_WITH_CROARING, ADS_WITH_SDSL,      #
 #                     ADS_WITH_NANOARROW, ADS_WITH_EIGEN, ADS_WITH_METIS,     #
@@ -93,10 +96,15 @@ STACK    = $(eval STACK := $$(shell echo 'int main(){}' | $$(CXX) -x c++ - \
            >$$(ADSNULL) 2>&1 && \
            echo -Wl$$(ADScomma)--stack$$(ADScomma)8388608))$(STACK)
 ADS_TEST_CONTRACTS ?= 3
+# with abLEMON the tests run also on the solves that ADS delegates to it
+# when asked (the matchings and the assignment)
 INC      = $(ADSINC) $(ADSLEMONINC) -Itest \
+           $(if $(filter 1,$(ADSLEMONON)),-DADS_MATCHING_LEMON=1 \
+           -DADS_ASSIGNMENT_LEMON=1) \
            -DADS_CONTRACTS=$(ADS_TEST_CONTRACTS)
 LIBS     = $(ADSLIB) $(STACK)
-HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h test/RoaringChecks.h
+HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h test/RoaringChecks.h \
+           test/CountedNew.h test/ThrowingTypes.h
 PROGRAMS = $(shell awk '/^[a-z]/{print $$1}' test/tests.txt | sort -u)
 BINS     = $(addprefix $(BUILD)/,$(addsuffix $(ADSEXE),$(PROGRAMS)))
 
@@ -162,6 +170,9 @@ CXX23 = $(shell $(CXX) -std=c++23 -x c++ -fsyntax-only /dev/null \
         2>/dev/null && echo -std=c++23)
 $(BUILD)/interop_examples$(ADSEXE): CXXFLAGS += $(CXX23)
 
+# fastmath with no sign of the zeros, which the keys must not need
+$(BUILD)/fastmath$(ADSEXE): CXXFLAGS += -fno-signed-zeros
+
 # the archives of cereal under the persistence, where they are found
 $(BUILD)/engineered_persistence$(ADSEXE): INC += $(ADSCEREALINC) \
 	$(if $(ADSCEREALINC),$(ADSSDSLINC))
@@ -217,25 +228,28 @@ test-config: | $(BUILD)
 	 $(BUILD)/config_unit_full.o $(LIBS)
 	$(BUILD)/config_units$(ADSEXE)
 
-# the units of one program at the levels 0 and 3 of the contracts, not in
-# tests.txt [see ADS/Abi.h and test/contract_units.cpp], under the
-# sanitizers of the addresses and of the undefined behavior where the
-# compiler links them
-CONTRACTSAN = $(shell echo 'int main(){}' | $(CXX) -x c++ - \
-              -fsanitize=address,undefined -o $(ADSTRY) >$(ADSNULL) 2>&1 \
-              && echo -fsanitize=address,undefined \
-              -fno-sanitize-recover=undefined)
-test-contract: | $(BUILD)
-	$(CXX) $(CXXFLAGS) $(ADSINC) $(CONTRACTSAN) -DADS_CONTRACTS=0 \
-	 -DADS_CONTRACT_UNIT=Off -c -o $(BUILD)/contract_unit_off.o \
+# the exhaustive tests, not in tests.txt [see test/exhaustive.cpp]: minutes
+# on a runner, so not in make test
+test-exhaustive: | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(INC) -o $(BUILD)/exhaustive$(ADSEXE) \
+	 test/exhaustive.cpp $(LIBS)
+	for t in miller-rabin-32 miller-rabin-64; do \
+	  $(BUILD)/exhaustive$(ADSEXE) $$t || exit 1; \
+	done
+
+# the levels of the contracts mixed in a program, not in tests.txt [see
+# test/contract_units.cpp]: one program from two units of
+# test/contract_unit.cpp, B at the level 0 linked before A at the level 3,
+# whose witness of the runs waits 2 s
+test-contracts: | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(ADSINC) -DADS_CONTRACT_UNIT=A -DADS_CONTRACTS=3 \
+	 -DADS_RUN_WITNESS_MS=2000 -c -o $(BUILD)/contract_unit_a.o \
 	 test/contract_unit.cpp
-	$(CXX) $(CXXFLAGS) $(ADSINC) $(CONTRACTSAN) -DADS_CONTRACTS=3 \
-	 -DADS_CONTRACT_UNIT=On -c -o $(BUILD)/contract_unit_on.o \
-	 test/contract_unit.cpp
-	$(CXX) $(CXXFLAGS) $(ADSINC) $(CONTRACTSAN) \
-	 -o $(BUILD)/contract_units$(ADSEXE) test/contract_units.cpp \
-	 $(BUILD)/contract_unit_off.o $(BUILD)/contract_unit_on.o \
-	 $(ADSLIB) $(CONTRACTSAN)
+	$(CXX) $(CXXFLAGS) $(ADSINC) -DADS_CONTRACT_UNIT=B -DADS_CONTRACTS=0 \
+	 -c -o $(BUILD)/contract_unit_b.o test/contract_unit.cpp
+	$(CXX) $(CXXFLAGS) $(ADSINC) -o $(BUILD)/contract_units$(ADSEXE) \
+	 test/contract_units.cpp $(BUILD)/contract_unit_b.o \
+	 $(BUILD)/contract_unit_a.o $(LIBS)
 	$(BUILD)/contract_units$(ADSEXE)
 
 # the sort and the runtime over the processes of MPI, and the examples of
@@ -336,7 +350,7 @@ test-modification-attach: | $(BUILD)
 	@echo "PASSED modification-attach"
 
 test: $(addprefix test-,$(PROGRAMS)) $(MODBIN) test-fastflow-order \
-      test-modification-attach test-abi test-config test-contract \
+      test-modification-attach test-abi test-config test-contracts \
       $(if $(HASPY),test-sets)
 	@failed=$$(cat $(addprefix $(BUILD)/,$(addsuffix .failed,$(PROGRAMS))) \
 	| awk '{s += $$1} END {print s + 0}'); \
@@ -448,7 +462,8 @@ JCCFLAGS := $(shell echo 'int main(){}' | $(CXX) -x c++ -c -o /dev/null \
 # where a structure would delegate to Boost or to abLEMON, since the
 # benchmarks compare it with them (the same as the targets of CMake)
 BOOSTON   = $(if $(filter 1,$(ADSBOOSTON)),-DADS_WITH_BOOST $(libBoostINC))
-HWYON     = $(if $(filter 1,$(ADSHWYON)),-DADS_WITH_HIGHWAY $(libHighwayINC))
+HWYON     = $(if $(filter 1,$(ADSHWYON)),-DADS_WITH_HIGHWAY $(libHighwayINC) \
+            $(if $(filter 1,$(ADS_SIMD_DISPATCH)),-DADS_SIMD_DISPATCH=1))
 BENCHFLAGS = -std=c++20 -O3 -march=native -DNDEBUG -DADS_CONTRACTS=0 \
              -I$(ADSSDR)/include $(JCCFLAGS) $(BOOSTON) $(HWYON) \
              $(if $(filter 1,$(ADSHWLOCON)),-DADS_WITH_HWLOC $(libHwlocINC)) \
@@ -929,6 +944,7 @@ clean::
 	rm -rf $(BUILD)
 
 .PHONY: all test test-mpi test-boost-mpi test-abi test-config \
-        test-contract bench install clean backends sets test-sets
+        test-contracts bench install clean backends sets test-sets \
+        test-exhaustive
 
 ############################### End of makefile ###############################

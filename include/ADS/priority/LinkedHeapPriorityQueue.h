@@ -26,7 +26,8 @@
  *
  * The nodes come from an `ObjectPool` [see `ObjectPool.h`] of the queue,
  * which takes back the node of `deleteMin()` for the next `insert()`, so
- * that a node costs no call to the allocator.
+ * that a node costs no call to the allocator once the pool has grown to the
+ * largest size of the queue.
  *
  * The contracts [see `Contract.h`]: `min()`, `minPriority()` and
  * `deleteMin()` need a queue that is not empty; after `deleteMin()` no item
@@ -37,6 +38,10 @@
  * than 1024 nodes only the root and the last leaf are checked, so that a
  * long sequence of operations at the level 3 stays linear. The operations
  * are defined in `LinkedHeapPriorityQueue.tpp`.
+ *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): an
+ * insertion gives the strong guarantee, the node made before it is counted
+ * and linked.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 10.1,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap10.pdf

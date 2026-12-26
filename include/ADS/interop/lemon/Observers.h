@@ -23,10 +23,14 @@
  *   insertion is told with the strong guarantee of ADS [see `Modification.h`]:
  *   if an observer of ADS throws, those already told receive its erasure, and
  *   the exception reaches abLEMON, which removes the item again (LEMON 1.3
- *   leaves it in the graph). The vector forms of `add()` and `erase()` open a
- *   batch of ADS [see `ADS::batch()`], whose events are coalesced into their
- *   net effect per id. abLEMON calls its observers in an order that its header
- *   does not state, and that we read in the code of the notifier: the oldest
+ *   leaves it in the graph). The vector form of `add()`, which abLEMON calls
+ *   with the two arcs of a new edge of an undirected graph, tells its items
+ *   one by one with the strong guarantee of the whole (an exception at an
+ *   item sends the erasures of the items before it to all the observers),
+ *   and the vector form of `erase()` opens a batch of ADS [see
+ *   `ADS::batch()`], whose events are coalesced into their net effect per
+ *   id. abLEMON calls its observers in an order that its header does not
+ *   state, and that we read in the code of the notifier: the oldest
  *   first on `add()` and `build()`, the newest first on `erase()` and
  *   `clear()`; a tap that reads a map must therefore be constructed after that
  *   map, so that at `add()` the map has grown and at `erase()` the value is
@@ -48,9 +52,16 @@
  *   and that records the kinds of the events since the last `clearKinds()`
  *   (nodes, arcs, weights, and whether a weight fell or an arc left), so
  *   that the caller knows whether an algorithm of abLEMON that keeps a state
- *   must be built again. The events of ADS name an edge by its ends, and the
- *   graphs of ADS have no parallel edges, so that the mirror has none
- *   either.
+ *   must be built again. The events of ADS name an edge by its ends; on a
+ *   graph with parallel arcs (`StaticGraph`, a multigraph of Boost.Graph
+ *   through `FromBGL`, which declare `parallel_arcs`) the mirror has an
+ *   arc for each of them, and an event of a pair reaches the first one,
+ *   which is the arc that `StaticGraph::setWeight()` changes (after a
+ *   deletion through `FromBGL` the other arcs of the pair are reached
+ *   again only after the next `Rebuilt`). `Rebuilt` (which a graph of ADS
+ *   sends after an assignment) marks every kind changed, and the mirror is
+ *   built again from the graph at its next read, the events before that
+ *   read being in the graph already.
  *
  * The contracts [see `Contract.h`]: the graph observed outlives the tap and
  * the mirror; the mirror sees the graph as it is at its construction and
@@ -180,6 +191,9 @@ class LemonTap
    mod::list< Inserted , Erased , mod::Cleared , mod::Rebuilt >;
  /// the subject
  using Subject = typename Policy::template bind< modifications , LemonTap >;
+ /// an erasure told before the item leaves, as abLEMON tells it [see
+ /// `mod::Timing`]
+ static constexpr mod::Timing erasure_timing = mod::Timing::Before;
 
  /// the tap of the items of \f$ g \f$, the static observers `o...`;
  /// \f$ g \f$ must outlive it
@@ -235,13 +249,30 @@ class LemonTap
     f_sub.emit( inserted( x ) , []( void ) noexcept { } );
   }
 
- /// the insertions of \f$ X \f$, in a batch
+ /// `Inserted` after the insertion of each item of \f$ X \f$, in its
+ /// order, with the strong guarantee of the whole: if an observer throws at
+ /// the item \f$ X_i \f$, those already told of it receive its erasure, all
+ /// receive that of \f$ X_{i-1} , \ldots , X_0 \f$, and the exception goes
+ /// on to abLEMON, which removes the items again (an exception of an
+ /// erasure marks the tap `spoiled()`)
  void add( const std::vector< Item > & X ) override {
   if constexpr( Subject::template listened< Inserted > )
    if( f_sub.template live< Inserted >() ) {
-    auto b = ADS::batch( *this );
-    for( const Item & x : X )
-     add( x );
+    std::size_t i = 0;
+    try {
+     for( ; i < X.size() ; ++i )
+      add( X[ i ] );
+     }
+    catch( ... ) {
+     while( i-- > 0 )
+      try {
+       f_sub.emit( erased( X[ i ] ) );
+       }
+      catch( ... ) {
+       f_spoiled = true;
+       }
+     throw;
+     }
     }
   }
 
@@ -352,6 +383,9 @@ class LemonMirror
   [[nodiscard]] bool any( void ) const { return( nodes || arcs || weights ); }
   };
 
+ /// a view of the graph [see `mod::view`]
+ static constexpr bool view = true;
+
  /// the mirror of \f$ g \f$ as it is now, in \f$ O( n + m ) \f$ expected
  /// time
  explicit LemonMirror( const G & g );
@@ -371,15 +405,28 @@ class LemonMirror
  void on( const EdgeDeleted< Weight > & e ) noexcept;
  /// the weight of an edge changed
  void on( const WeightChanged< Weight > & e );
+ /// anything changed: the mirror built again from the graph at its next
+ /// read
+ void on( const mod::Rebuilt & ) noexcept {
+  f_dirty = true;
+  f_kinds = Kinds{ true , true , true , true };
+  }
 
  /// the digraph of abLEMON
- [[nodiscard]] const LG & digraph( void ) const { return( f_lg ); }
+ [[nodiscard]] const LG & digraph( void ) const {
+  sync();
+  return( f_lg );
+  }
 
  /// the weights of its arcs
- [[nodiscard]] const WeightMap & weights( void ) const { return( f_w ); }
+ [[nodiscard]] const WeightMap & weights( void ) const {
+  sync();
+  return( f_w );
+  }
 
  /// the node of abLEMON of the name \f$ u \f$ of ADS, `INVALID` if none
  [[nodiscard]] LG::Node node( int u ) const {
+  sync();
   return( ( u >= 0 ) && ( std::size_t( u ) < f_node.size() )
 	     ? f_node[ std::size_t( u ) ]
 	     : LG::Node( ::lemon::INVALID ) );
@@ -388,6 +435,7 @@ class LemonMirror
  /// the arc of abLEMON of the arc \f$ ( u , v ) \f$ of ADS, `INVALID` if
  /// none
  [[nodiscard]] LG::Arc arc( int u , int v ) const {
+  sync();
   const LG::Arc * const a = f_arc.find( key( u , v ) );
   return( a ? *a : LG::Arc( ::lemon::INVALID ) );
   }
@@ -417,25 +465,47 @@ class LemonMirror
   }
 
  /// the arc \f$ ( u , v ) \f$ of weight \f$ w \f$ put in the digraph
- void put( int u , int v , const Weight & w );
+ void put( int u , int v , const Weight & w ) const;
 
  /// the arc \f$ ( u , v ) \f$ taken out of the digraph, if there
  void drop( int u , int v ) noexcept;
 
- bool f_directed;                 ///< as the graph
- LG f_lg;                         ///< the digraph
- WeightMap f_w;                   ///< its weights
- std::vector< LG::Node > f_node;  ///< name to node
+ /// the mirror of the graph as it is now, the digraph emptied first
+ void build( void ) const;
+
+ /// the mirror built again if `Rebuilt` came
+ void sync( void ) const {
+  if( f_dirty ) [[unlikely]] {
+   build();
+   f_dirty = false;
+   }
+  }
+
+ const G * f_g;                           ///< the graph
+ bool f_directed;                         ///< as the graph
+ mutable bool f_dirty = false;            ///< whether `Rebuilt` came
+ mutable LG f_lg;                         ///< the digraph
+ mutable WeightMap f_w;                   ///< its weights
+ mutable std::vector< LG::Node > f_node;  ///< name to node
  /// pair to arc, with no node allocated per arc
- FlatHashTable< std::uint64_t , LG::Arc > f_arc;
+ mutable FlatHashTable< std::uint64_t , LG::Arc > f_arc;
  Kinds f_kinds;  ///< the changes
 
  };  // end( class LemonMirror )
 
 template< Graph G >
 LemonMirror< G >::LemonMirror( const G & g )
-    : f_directed( g.directed() ) , f_w( f_lg )
+    : f_g( &g ) , f_directed( g.directed() ) , f_w( f_lg )
 {
+ build();
+ }
+
+template< Graph G >
+void LemonMirror< G >::build( void ) const
+{
+ const G & g = *f_g;
+ f_lg.clear();
+ f_arc.clear();
  const int n = g.bound();
  f_node.assign( std::size_t( n ) , LG::Node( ::lemon::INVALID ) );
  for( int u = 0 ; u < n ; ++u )
@@ -451,6 +521,8 @@ LemonMirror< G >::LemonMirror( const G & g )
 template< Graph G >
 void LemonMirror< G >::on( const NodeInserted & e )
 {
+ if( f_dirty )
+  return;  // in the graph, read at the rebuild
  if( f_node.size() <= std::size_t( e.h ) )
   f_node.resize( std::size_t( e.h ) + 1 , LG::Node( ::lemon::INVALID ) );
  f_node[ std::size_t( e.h ) ] = f_lg.addNode();
@@ -460,6 +532,8 @@ void LemonMirror< G >::on( const NodeInserted & e )
 template< Graph G >
 void LemonMirror< G >::on( const NodeDeleted & e ) noexcept
 {
+ if( f_dirty )
+  return;
  f_lg.erase( f_node[ std::size_t( e.h ) ] );
  f_node[ std::size_t( e.h ) ] = ::lemon::INVALID;
  f_kinds.nodes = true;
@@ -468,6 +542,8 @@ void LemonMirror< G >::on( const NodeDeleted & e ) noexcept
 template< Graph G >
 void LemonMirror< G >::on( const EdgeInserted< Weight > & e )
 {
+ if( f_dirty )
+  return;
  put( e.h.u , e.h.v , e.key );
  f_kinds.arcs = true;
  }
@@ -475,6 +551,8 @@ void LemonMirror< G >::on( const EdgeInserted< Weight > & e )
 template< Graph G >
 void LemonMirror< G >::on( const EdgeDeleted< Weight > & e ) noexcept
 {
+ if( f_dirty )
+  return;
  drop( e.h.u , e.h.v );
  if( ! f_directed )
   drop( e.h.v , e.h.u );
@@ -485,6 +563,8 @@ void LemonMirror< G >::on( const EdgeDeleted< Weight > & e ) noexcept
 template< Graph G >
 void LemonMirror< G >::on( const WeightChanged< Weight > & e )
 {
+ if( f_dirty )
+  return;
  f_w.set( at( e.h.u , e.h.v ) , e.to );
  if( ! f_directed )
   f_w.set( at( e.h.v , e.h.u ) , e.to );
@@ -494,17 +574,20 @@ void LemonMirror< G >::on( const WeightChanged< Weight > & e )
  }
 
 template< Graph G >
-void LemonMirror< G >::put( int u , int v , const Weight & w )
+void LemonMirror< G >::put( int u , int v , const Weight & w ) const
 {
  const LG::Arc a =
    f_lg.addArc( f_node[ std::size_t( u ) ] , f_node[ std::size_t( v ) ] );
  f_w.set( a , w );
- f_arc.insert( key( u , v ) , a );
+ // the first of parallel arcs, the one that an event of the pair names
+ if( f_arc.find( key( u , v ) ) == nullptr )
+  f_arc.insert( key( u , v ) , a );
  if( ! f_directed ) {
   const LG::Arc b =
     f_lg.addArc( f_node[ std::size_t( v ) ] , f_node[ std::size_t( u ) ] );
   f_w.set( b , w );
-  f_arc.insert( key( v , u ) , b );
+  if( f_arc.find( key( v , u ) ) == nullptr )
+   f_arc.insert( key( v , u ) , b );
   }
  }
 

@@ -6,15 +6,20 @@
  * `FlowNetwork::maxFlow()` [see `MaxFlow.h`], beyond the book: it keeps a
  * preflow (more flow may enter a node than leave it) and labels that bound
  * the distances from \f$ t \f$, with the node of the highest label
- * discharged first, \f$ O( n^2 \sqrt{m} ) \f$ (Cheriyan and Maheshwari),
- * and the global relabelings and the gaps of Cherkassky and Goldberg, on
- * which its speed depends in practice (see \ref theory_graph_flow). From
- * the flow there is it first looks for a residual path from \f$ s \f$ to
- * \f$ t \f$ in the side of \f$ s \f$, and stops if there is none, and it
- * takes the excesses that `setCapacity()` left where they are, so that a
- * change of the capacities costs less than a computation from scratch; the
- * visits of `DINIC`, which explore only the nodes reached from \f$ s \f$,
- * remain the cheaper repair when the network is large and the change small.
+ * discharged first from its current arc, \f$ O( n^2 \sqrt{m} ) \f$
+ * (Cheriyan and Maheshwari), and the global relabelings and the gaps of
+ * Cherkassky and Goldberg, on which its speed depends in practice (see
+ * \ref theory_graph_flow). From the flow there is it first looks for a
+ * residual path from \f$ s \f$ to \f$ t \f$ in the side of \f$ s \f$, and
+ * stops if there is none, and it takes the excesses that `setCapacity()`
+ * left where they are, so that a change of the capacities costs less than
+ * a computation from scratch; the visits of `DINIC`, which explore only the
+ * nodes reached from \f$ s \f$, remain the cheaper repair when the network
+ * is large and the change small.
+ * The value of the flow and the room out of \f$ s \f$ are counters of the
+ * network [see `MaxFlow.h`], so that a warm call reads neither the star of
+ * \f$ t \f$ nor that of \f$ s \f$, and the work arrays stay in the
+ * network from a call to the next.
  *
  * The network, the other ways and the circulations are those of
  * `MaxFlow.h`, which includes this header, so that either of the two gives
@@ -50,6 +55,7 @@
 
 #include "ADS/graph/MaxFlow.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <vector>
 
@@ -75,7 +81,8 @@ namespace ADS
 /// and finds its new label at once of the Preflow of abLEMON), with
 /// \f$ e( x ) \f$
 /// the excess of \f$ x \f$ and \f$ d( x ) \f$ its label, a lower bound of
-/// its distance from the target in the residual network, \f$ D \f$ the
+/// its distance from the target in the residual network, \f$ c( x ) \f$
+/// its current arc, which a labeling sets to the first, \f$ D \f$ the
 /// label of the nodes out of the game:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
@@ -99,12 +106,17 @@ namespace ADS
 ///     \text{ has } e( u ) > 0 \text{ and } d( u ) < D\ \textbf{do} \cr
 /// 11 & \qquad u \gets \text{such a node of the highest label};
 ///     \ \lambda \gets D \cr
-/// 12 & \qquad \textbf{foreach}\ ( u , v )\ \textbf{with}\ c_f( u , v )
-///     > 0\ \textbf{while}\ e( u ) > 0\ \textbf{do} \cr
+/// 12 & \qquad \textbf{foreach}\ ( u , v ) \text{ from } c( u )
+///     \ \textbf{with}\ c_f( u , v ) > 0\ \textbf{while}\ e( u ) > 0
+///     \ \textbf{do} \cr
 /// 13 & \qquad\quad \textbf{if}\ d( v ) < d( u )\ \textbf{then}
 ///     \ \text{push } \min( e( u ) , c_f( u , v ) ) \text{ on } ( u , v )
 ///     \ \textbf{else}\ \lambda \gets \min( \lambda , d( v ) ) \cr
-/// 14 & \qquad \textbf{if}\ e( u ) > 0\ \textbf{then} \cr
+/// & \qquad\quad c( u ) \gets ( u , v ) \quad \triangleright\ \text{the}
+///     \text{ arc that empties } e( u ) \text{ stays current} \cr
+/// 14 & \qquad \textbf{if}\ e( u ) > 0\ \textbf{then}\ \lambda \gets
+///     \min( \lambda , d( v ) ) \text{ on the arcs before } c( u )
+///     \text{ with } c_f > 0;\ c( u ) \gets \text{the first} \cr
 /// 15 & \qquad\quad \textbf{if}\ u \text{ is the only node of label }
 ///     d( u )\ \textbf{then}\ d( x ) \gets D \text{ for } u \text{ and}
 ///     \text{ each } x \text{ with } d( x ) > d( u ) \cr
@@ -125,10 +137,14 @@ namespace ADS
 /// \f]
 inline void FlowNetwork::pushRelabel( int s , int t )
 {
- // on the edges in place, each with its twin e ^ 1, no copy of them
+ // on the edges in place, each with its twin e ^ 1, no copy of them; the
+ // work arrays are those of the last call, the excesses at 0
  const int N = n();
  long long * const R = f_res.data();
- std::vector< long long > ex( N , 0 );
+ PreflowWork & W = f_pr;
+ W.ex.resize( std::size_t( N ) , 0 );
+ long long * const ex = W.ex.data();
+ const long long in0 = inflow( t );  // the counter of t from now on
  // the excesses left by setCapacity(), where they are; with none and a
  // flow already, the flow is maximum unless a residual path leads from s
  // to t, which a visit of the side of s finds without touching the rest
@@ -144,17 +160,27 @@ inline void FlowNetwork::pushRelabel( int s , int t )
   f_imbNodes.clear();
   f_unbalanced = false;
   }
- if( ! any && ( inflow( t ) != 0 ) ) {  // a flow already: warm
-  std::vector< char > seen( N , 0 );
-  std::vector< int > S = { s };
-  seen[ s ] = 1;
+ if( ! any && ( in0 != 0 ) ) {  // a flow already: warm
+  // the marks are the numbers of the visits, so that a visit costs the
+  // side of s and not the nodes
+  if( W.seen.size() < std::size_t( N ) )
+   W.seen.resize( std::size_t( N ) , 0 );
+  if( ++W.visit == 0 ) {
+   std::fill( W.seen.begin() , W.seen.end() , 0 );
+   W.visit = 1;
+   }
+  unsigned * const seen = W.seen.data();
+  const unsigned mark = W.visit;
+  std::vector< int > & S = W.S;
+  S.assign( 1 , s );
+  seen[ s ] = mark;
   bool reach = false;
   while( ! S.empty() && ! reach ) {
    const int u = S.back();
    S.pop_back();
    for( const auto & [ e , v ] : f_adj[ u ] )
-    if( ! seen[ v ] && ( R[ e ] > 0 ) ) {
-     seen[ v ] = 1;
+    if( ( seen[ v ] != mark ) && ( R[ e ] > 0 ) ) {
+     seen[ v ] = mark;
      reach = reach || ( v == t );
      S.push_back( v );
      }
@@ -162,12 +188,25 @@ inline void FlowNetwork::pushRelabel( int s , int t )
   if( ! reach )
    return;
   }
- std::vector< int > d( N , N );
+ W.d.resize( std::size_t( N ) );
+ W.cur.resize( std::size_t( N ) );
+ W.aFirst.assign( std::size_t( 2 * N + 1 ) , -1 );
+ W.aNext.resize( std::size_t( N ) );
+ W.queued.resize( std::size_t( N ) );
+ W.bFirst.assign( std::size_t( 2 * N + 1 ) , -1 );
+ W.bNext.resize( std::size_t( N ) );
+ W.bPrev.resize( std::size_t( N ) );
+ W.inGame.assign( std::size_t( N ) , 1 );
+ int * const d = W.d.data();
+ int * const cur = W.cur.data();
  // the active nodes by label, as stacks, and all the nodes by label, as
  // doubly linked lists for the gaps
- std::vector< int > aFirst( 2 * N + 1 , -1 ) , aNext( N );
- std::vector< char > queued( N , 0 );
- std::vector< int > bFirst( 2 * N + 1 , -1 ) , bNext( N ) , bPrev( N );
+ int * const aFirst = W.aFirst.data();
+ int * const aNext = W.aNext.data();
+ char * const queued = W.queued.data();
+ int * const bFirst = W.bFirst.data();
+ int * const bNext = W.bNext.data();
+ int * const bPrev = W.bPrev.data();
  int aMax = -1 , bMax = -1;
  auto aPush = [ & ]( int v ) {
   if( queued[ v ] )
@@ -198,18 +237,20 @@ inline void FlowNetwork::pushRelabel( int s , int t )
 
  // the labels: the distances to the target in the residual network, by a
  // visit in breadth backwards over the nodes still in the game (those
- // below the top); the others stay at the top
+ // below the top); the others stay at the top. A labeling may lower a
+ // label, so the current arcs of the nodes labeled start again from the
+ // first
  int target = t , top = N;
- std::vector< int > Q;
- std::vector< char > inGame( N , 1 );
+ std::vector< int > & Q = W.Q;
  auto relabelAll = [ & ]( bool first ) {
-  int * const D = d.data();
-  const char * const G = inGame.data();
+  int * const D = d;
+  const char * const G = W.inGame.data();
   int want = 0;  // the active ones to label
   for( int v = 0 ; v < N ; ++v )
    if( G[ v ] ) {
     D[ v ] = top;
     queued[ v ] = 0;
+    cur[ v ] = 0;
     want += ( ex[ v ] > 0 ) && ( v != s ) && ( v != t );
     }
   for( int k = 0 ; k <= aMax ; ++k )
@@ -283,10 +324,16 @@ inline void FlowNetwork::pushRelabel( int s , int t )
 
  const long long nm = 6LL * N + static_cast< long long >( f_to.size() ) / 2;
  long long work = 0;
- // the discharges of the highest active nodes: each scans its edges once,
- // pushing to the lower neighbors and taking the least label of the
- // others, which is its new label if an excess is left; the gaps and the
- // global relabelings as in Cherkassky and Goldberg
+ // the discharges of the highest active nodes: each scans its edges from
+ // its current arc, pushing to the lower neighbors and taking the least
+ // label of the others, and stops at the arc that empties its excess,
+ // which stays its current arc; with an excess left at the end of its
+ // edges it takes the least label of the arcs before the current one too,
+ // which is its new label, and its current arc goes back to the first
+ // (the edges before it stay inadmissible until its label changes, so
+ // that each scan is charged to a push or to a relabeling, as in the
+ // bound of Cheriyan and Maheshwari); the gaps and the global relabelings
+ // as in Cherkassky and Goldberg
  auto run = [ & ]( bool global ) {
   while( aMax >= 0 ) {
    const int u = aFirst[ aMax ];
@@ -301,8 +348,12 @@ inline void FlowNetwork::pushRelabel( int s , int t )
     continue;  // a stale entry
    long long x = ex[ u ];
    int nd = top;
-   const auto & A = f_adj[ u ];
-   for( const auto & [ e , v ] : A ) {
+   const Incidence * const A = f_adj[ u ].data();
+   const Incidence * const z = A + f_adj[ u ].size();
+   const Incidence * const c0 = A + cur[ u ];
+   const Incidence * a = c0;
+   for( ; a != z ; ++a ) {
+    const int e = a->e , v = a->to;
     const int dv = d[ v ];
     if( ( dv >= du ) && ( dv >= nd ) )
      continue;  // no use, read no edge
@@ -324,10 +375,18 @@ inline void FlowNetwork::pushRelabel( int s , int t )
      nd = dv;
     }
    ex[ u ] = x;
-   if( x == 0 )
+   if( x == 0 ) {
+    cur[ u ] = int( a - A );
     continue;
+    }
    // an excess left: the relabeling of u, or a gap
-   work += 12 + static_cast< long long >( A.size() );
+   for( const Incidence * b = A ; b != c0 ; ++b ) {
+    const int dv = d[ b->to ];
+    if( ( dv < nd ) && ( R[ b->e ] > 0 ) )
+     nd = dv;
+    }
+   cur[ u ] = 0;
+   work += 12 + static_cast< long long >( z - A );
    bDel( u );
    if( bFirst[ du ] < 0 ) {  // a gap at du: all above it
     for( int k = du + 1 ; k <= bMax ; ++k ) {
@@ -351,6 +410,20 @@ inline void FlowNetwork::pushRelabel( int s , int t )
    }
   };
 
+ // the counters at the end: the flow into t grew by what reached t, the
+ // only node that takes and never gives, and the room out of s is what
+ // came back to s after its edges were saturated; their excesses back to
+ // 0 for the next call, the only ones left
+ auto finish = [ & ]( void ) {
+  f_vt = t;
+  f_vin = in0 + ex[ t ];
+  f_rs = s;
+  f_room = ex[ s ];
+  ex[ s ] = ex[ t ] = 0;
+  ADS_AUDIT( std::all_of( W.ex.begin() , W.ex.end() ,
+			  []( long long y ) { return( y == 0 ); } ) );
+  };
+
  // the first phase: the edges out of s saturated, the labels up to the
  // last node with an excess, and a maximum preflow; the excesses that
  // cannot reach t end at the top
@@ -371,15 +444,18 @@ inline void FlowNetwork::pushRelabel( int s , int t )
  bool left = false;
  for( int v = 0 ; ( v < N ) && ! left ; ++v )
   left = ( ex[ v ] > 0 ) && ( v != s ) && ( v != t ) && ( d[ v ] == top );
- if( ! left )
+ if( ! left ) {
+  finish();
   return;
+  }
  for( int v = 0 ; v < N ; ++v )
-  inGame[ v ] = ( d[ v ] == top ) || ( v == s );
- inGame[ t ] = 0;
+  W.inGame[ v ] = ( d[ v ] == top ) || ( v == s );
+ W.inGame[ t ] = 0;
  target = s;
  top = 2 * N;
  relabelAll( false );
  run( false );
+ finish();
  }
 
 /*--------------------------------------------------------------------------*/

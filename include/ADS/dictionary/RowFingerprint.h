@@ -31,8 +31,9 @@
  * library does by vectors and which settles the common case of two copies
  * of the same row, then, if some byte differs, the comparison of the
  * values as numbers. The fingerprint of a dense row differs from that of
- * the same row as a sparse one, and the order of the indices of a sparse
- * row counts.
+ * the same row as a sparse one, except for the empty row, whose two
+ * fingerprints are both `hashBytes()` of no byte, and the order of the
+ * indices of a sparse row counts.
  *
  * The contracts [see `Contract.h`]: a sparse row has pointers that are not
  * nil when it has entries. The functions are defined in

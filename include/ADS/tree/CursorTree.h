@@ -112,6 +112,7 @@ class CursorTree
  [[nodiscard]] int size( void ) const;
 
  /// a new first child of \f$ n \f$ of value \f$ v \f$, in \f$ O( 1 ) \f$
+ /// amortized (the vector grows when the free list is empty)
  ///
  /// In pseudocode (section 5.2, with cursors), \f$ N \f$ the vector of the
  /// nodes:
@@ -129,8 +130,8 @@ class CursorTree
  int insertChild( int n , const T & v );
 
  /// a new next sibling of \f$ n \f$, not the root, of value \f$ v \f$, in
- /// \f$ O( 1 ) \f$, as `insertChild()` with the sibling of \f$ n \f$ in place
- /// of its child
+ /// \f$ O( 1 ) \f$ amortized, as `insertChild()` with the sibling of
+ /// \f$ n \f$ in place of its child
  /// \pre \f$ n \f$ is a node other than the root
  int insertSibling( int n , const T & v );
 
@@ -207,6 +208,7 @@ class CursorTree
  /// 6 & \quad \textbf{if}\ k \le i\ \textbf{then}\ \text{append } n
  /// \end{array}}
  /// \f]
+ /// \pre \f$ i \ge 0 \f$, as for `Tree`
  [[nodiscard]] std::vector< int > invisit( int i ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/

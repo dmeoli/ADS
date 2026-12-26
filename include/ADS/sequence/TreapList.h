@@ -59,11 +59,13 @@
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
 #include "ADS/dictionary/RandomHashing.h"
+#include "ADS/sequence/SmallVector.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <utility>
+#include <vector>
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/
@@ -90,6 +92,18 @@ class TreapList
  /// one of its own [see `detail::instanceSeed()`]
  explicit TreapList( std::uint64_t seed = detail::instanceSeed() )
      : f_g( seed ) { }
+
+ /// the sequence of the nodes of `o`, which is left empty
+ TreapList( TreapList && o ) noexcept
+     : f_root( std::move( o.f_root ) ) , f_g( o.f_g ) { }
+
+ /// the nodes of `o` in place of those of the sequence, which are freed;
+ /// `o` is left empty
+ TreapList & operator=( TreapList && o ) noexcept;
+
+ /// the nodes freed by rotations, with no recursion, in \f$ O( n ) \f$
+ /// time whatever the shape
+ ~TreapList();
 
  /// the number \f$ n \f$ of items
  [[nodiscard]] std::size_t size( void ) const { return( sz( f_root ) ); }
@@ -277,6 +291,10 @@ class TreapList
  static std::pair< Ptr , Ptr > split( Ptr t , std::size_t i );
  static Ptr join( Ptr a , Ptr b );
  static bool valid( const Ptr & t );
+ static void release( Ptr & t );
+
+ /// the links of a path kept inside the stack of an operation
+ static constexpr std::size_t kPath = 64;
 
  Ptr f_root;      ///< the root
  SplitMix64 f_g;  ///< the generator of the priorities

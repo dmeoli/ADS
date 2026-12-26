@@ -80,6 +80,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/memory/HugePageAllocator.h"
 #include "ADS/search/PGMIndex.h"
 #include "ADS/succinct/BitVector.h"
@@ -153,7 +154,8 @@ class CompressedPGMIndex
  ///     \text{first keys with a PGM-index}
  /// \end{array}}
  /// \f]
- /// \pre \f$ A \f$ is sorted (audit), \f$ n < 2^{32} \f$
+ /// \pre \f$ A \f$ is sorted (audit)
+ /// \throw std::length_error if \f$ n \ge 2^{32} \f$
  explicit CompressedPGMIndex( std::vector< K > A );
 
  /// the first place of an item not smaller than \f$ v \f$, `size()` if
@@ -216,6 +218,13 @@ class CompressedPGMIndex
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items are sorted, the first places of the segments run
+ /// from 0 to \f$ n \f$ with the first keys of the items there, the
+ /// slopes are finite and each segment has one of them, in
+ /// \f$ O( n ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

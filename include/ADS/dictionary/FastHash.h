@@ -48,16 +48,51 @@
  *   and filters.
  *
  * Every bit of a hash depends on every bit of the key, the high half of a
- * product carrying the bits that its low half loses, which is what a hash
- * table needs; a single product does not give the full avalanche that the
- * statistical batteries ask (one bit of a key flips each bit of the hash
- * with probability near \f$ 1 / 2 \f$, not exactly \f$ 1 / 2 \f$), as for
- * the hashes of the short strings of Abseil. The functions are not
- * cryptographic: a string chosen to make a factor of a product 0 loses the
- * bits of the other one, and anyone who knows the seed can make collisions;
- * a table that faces adversarial keys must use a seed drawn at random. A
- * word is read in the byte order of the machine, so the hashes differ
- * between little and big endian machines.
+ * product carrying the bits that its low half loses; but one folded
+ * product of a key XOR a word and of a fixed factor is close to linear in
+ * the key: on keys that differ only in some bits, e.g., the words
+ * \f$ k 2^{32} \f$ or strings that differ in 4 bytes, its hashes lie on a
+ * lattice, so that the bins and the fingerprints that a table or a filter
+ * takes from their high and low bits are not uniform for a positive
+ * fraction of the seeds (the false positives of a prefix filter up to 169
+ * times the analysis), and one bit of a key flips some bits of the hash
+ * always or never. The keyed hashes (since 0.2.0) therefore end with the
+ * mixed product of wyhash and rapidhash [see `FastHash< T >`]: the product
+ * on 128 bits of the key XOR a word and of another word, its halves XORed
+ * with two more words and folded by a second product; then each bit of a
+ * key flips each bit of the hash with probability \f$ 1 / 2 \f$ within the
+ * noise of the measure, and the sets
+ * \f$ k 2^c \f$, \f$ k s \f$, the codes of Gray and the counters in any 4
+ * bytes of a string fill the bins as random keys do, under every seed
+ * measured. The same holds for the strings: the paths whose last product
+ * takes words of the string (up to 32 bytes, and the last 16 bytes from 65
+ * to 256) mix it, those from 33 to 64 bytes and past 256 already end in a
+ * product of products. The published functions keep the single product,
+ * and the values of 0.1.0.
+ *
+ * The words XORed with those of a string, in the factors of the products
+ * that the seed does not enter, are those of a `HashKey` (since 0.2.0):
+ * the free function `hashBytes()` of three arguments takes the published
+ * one, the hexadecimal digits of \f$ \pi \f$, under which anyone can make
+ * collisions whatever the seed (a word equal to a constant makes a factor
+ * 0: the \f$ 2^{64} \f$ strings of 16 bytes whose last word is the second
+ * constant XOR 16 hash to 0, and longer strings lose the state by such a
+ * word), so that it is the hash of the keys that nobody chooses against
+ * the program; `FastHash` takes the key that `HashKey( s )` derives from
+ * its seed \f$ s \f$ by SplitMix64, so that each factor of each product
+ * holds a word that only the seed gives, and its default seed is
+ * `processHashSeed()` [see `RandomHashing.h`], drawn from the seed of the
+ * process and the same for all the hashes made by default in it. Whoever does
+ * not know the seed can neither make
+ * a factor 0 nor two products equal, so that the strings that collide
+ * under the published key spread as random strings do; whoever knows it
+ * can still make collisions, since the functions are not cryptographic.
+ * `FastHash::published( s )` is the hash of the versions before 0.2.0,
+ * that of the published key, which the files of the version 1 of the
+ * format of `Persistence.h` hold and are read with. A word is read
+ * little-endian on every machine (the vectors of the stripes only on a
+ * little-endian one, the scalar code on the others), so the hashes are the
+ * same on little and big endian machines.
  *
  * The contracts [see `Contract.h`]: a string of \f$ n \f$ bytes from a
  * pointer that is not nil when \f$ n > 0 \f$. The functions are defined in
@@ -97,6 +132,7 @@
 #include "ADS/Portable.h"
 #include "ADS/Wide.h"
 #include "ADS/Simd.h"
+#include "ADS/dictionary/RandomHashing.h"
 #include "ADS/memory/Prefetch.h"
 
 #include <array>
@@ -146,7 +182,50 @@ foldedProduct( std::uint64_t a , std::uint64_t b );
 [[nodiscard]] ADS_ALWAYS_INLINE constexpr std::uint64_t
 hashWord( std::uint64_t x , std::uint64_t seed = 0 );
 
-/// the hash of the \f$ n \f$ bytes from \f$ p \f$ under the seed
+/// the words of the hashes of the strings in place of the published
+/// constants: 7 words for the strings up to 256 bytes and 32 for the
+/// stripes of the longer ones [see `hashBytes()`] (since 0.2.0)
+struct HashKey
+{
+ std::uint64_t k[ 7 ];   ///< the words of the products up to 256 bytes
+ std::uint64_t t[ 32 ];  ///< the words of the stripes past 256 bytes
+
+ /// the key of the seed \f$ s \f$: the 39 words that SplitMix64 draws from
+ /// \f$ s \f$, which no adversary foresees if \f$ s \f$ is random
+ explicit constexpr HashKey( std::uint64_t s );
+
+ /// the published key, the hexadecimal digits of \f$ \pi \f$ and the words
+ /// that SplitMix64 draws from the first of them: the constants of the
+ /// hashes of the versions before 0.2.0
+ [[nodiscard]] static constexpr HashKey published( void );
+
+ /// true if the two keys have the same words
+ constexpr bool operator==( const HashKey & ) const = default;
+ };
+
+ADS_ABI_END
+
+namespace detail
+{
+ADS_ABI_BEGIN
+
+/// `HashKey( s )`, drawn once per thread for the last \f$ s \f$ asked,
+/// the key of the hashes made by default [see `processHashSeed()`]
+[[nodiscard]] const HashKey & processHashKey( std::uint64_t s );
+
+/// the mixed product of \f$ a \f$ and \f$ b \f$ under \f$ c \f$ and
+/// \f$ d \f$, the last step of the keyed hashes [see `FastHash.tpp`]
+[[nodiscard]] ADS_ALWAYS_INLINE constexpr std::uint64_t
+mixedProduct( std::uint64_t a , std::uint64_t b , std::uint64_t c ,
+	      std::uint64_t d );
+
+ADS_ABI_END
+}  // end( namespace detail )
+
+ADS_ABI_BEGIN
+
+/// the hash of the \f$ n \f$ bytes from \f$ p \f$ under the seed and the
+/// published key [see `HashKey`]
 ///
 /// In pseudocode (the folded products of wyhash and the stripes of XXH3,
 /// beyond the book), \f$ g \f$ the folded product, \f$ c_i \f$ constants and
@@ -179,6 +258,18 @@ hashWord( std::uint64_t x , std::uint64_t seed = 0 );
 [[nodiscard]] ADS_ALWAYS_INLINE std::uint64_t
 hashBytes( const void * p , std::size_t n , std::uint64_t seed = 0 );
 
+/// the hash of the \f$ n \f$ bytes from \f$ p \f$ under the seed and the
+/// key \f$ K \f$, the same functions with the words of \f$ K \f$ in place
+/// of the published constants, whose last product, where it takes words of
+/// the string (up to 32 bytes and from 65 to 256), is mixed by the words 5
+/// and 6 of \f$ K \f$ [see `FastHash.h`] (since 0.2.0): under
+/// `HashKey::published()` it is not the hash of the published key
+/// \pre \f$ p \f$ is not nil if \f$ n > 0 \f$
+[[nodiscard]] ADS_ALWAYS_INLINE std::uint64_t hashBytes( const void * p ,
+							 std::size_t n ,
+							 std::uint64_t seed ,
+							 const HashKey & K );
+
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS FastHash ------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -201,33 +292,80 @@ struct FastHash< T >
 {
  using is_avalanching = void;  ///< the hash needs no further mixing
 
- std::uint64_t seed = 0;
+ /// the hash of the seed of the hashes of the process, `processHashSeed()`
+ /// [see `RandomHashing.h`]
+ FastHash( void ) : FastHash( processHashSeed() ) { }
 
- /// the seed written to, or read from, the archive \f$ a \f$ [see
- /// `Persistence.h`]
+ /// the hash of the seed \f$ s \f$, the same in every run:
+ /// \f$ h( x ) = m( x \oplus a , b , c , d ) \f$, \f$ m \f$ the mixed
+ /// product of wyhash, \f$ ( p \bmod 2^{64} ) \oplus c \f$ and
+ /// \f$ \lfloor p / 2^{64} \rfloor \oplus d \f$ folded, \f$ p \f$ the
+ /// product of its first two arguments on 128 bits, and \f$ a \f$,
+ /// \f$ b \f$, \f$ c \f$, \f$ d \f$ the words 0, 1, 5 and 6 of
+ /// `HashKey( s )`
+ explicit FastHash( std::uint64_t s ) : f_seed( s ) , f_keyed( 1 ) { rekey(); }
+
+ /// the hash of the versions before 0.2.0 under the seed \f$ s \f$,
+ /// `hashWord( x , s )`
+ [[nodiscard]] static FastHash published( std::uint64_t s = 0 ) {
+  FastHash h( s );
+  h.f_keyed = 0;
+  h.rekey();
+  return( h );
+  }
+
+ /// the hash of the seed 0, the same in every run and in every process,
+ /// the default of the structures that merge with others
+ [[nodiscard]] static FastHash fixed( void ) { return( FastHash( 0 ) ); }
+
+ /// the seed
+ [[nodiscard]] std::uint64_t seed( void ) const { return( f_seed ); }
+
+ /// true if the hash is `published()`, that of the versions before 0.2.0
+ [[nodiscard]] bool isPublished( void ) const { return( f_keyed == 0 ); }
+
+ /// true if the two hashes are the same function
+ bool operator==( const FastHash & o ) const {
+  return( ( f_seed == o.f_seed ) && ( f_keyed == o.f_keyed ) );
+  }
+
+ /// the seed, and whether the hash is keyed, written to, or read from, the
+ /// archive \f$ a \f$ [see `Persistence.h`]; a file of the version 1 of
+ /// the format has the seed only, of a `published()` hash
  template< class A >
  void persist( A & a ) {
-  a( seed );
+  if constexpr( A::loading ) {
+   if constexpr( requires { a.format(); } )
+    if( a.format() < 2 ) {
+     a( f_seed );
+     f_keyed = 0;
+     rekey();
+     return;
+     }
+   a( f_seed , f_keyed );
+   a.require( f_keyed <= 1 , "the kind of a FastHash" );
+   rekey();
+   }
+  else
+   a( f_seed , f_keyed );
   }
 
  /// the 64 bits of the hash of \f$ x \f$, whatever the bits of a
  /// `std::size_t`
  [[nodiscard]] std::uint64_t hash64( T x ) const noexcept {
   if constexpr( std::is_pointer_v< T > )
-   return( hashWord( std::uint64_t( reinterpret_cast< std::uintptr_t >( x ) ) ,
-		      seed ) );
+   return( word( std::uint64_t( reinterpret_cast< std::uintptr_t >( x ) ) ) );
   else if constexpr( std::is_enum_v< T > )
-   return(
-     hashWord( std::uint64_t( std::underlying_type_t< T >( x ) ) , seed ) );
+   return( word( std::uint64_t( std::underlying_type_t< T >( x ) ) ) );
   else if constexpr( std::is_floating_point_v< T > ) {
    if( x == T( 0 ) )
     x = T( 0 );  // -0 == +0
    std::uint64_t w = 0;
    std::memcpy( &w , &x , sizeof( T ) );
-   return( hashWord( w , seed ) );
+   return( word( w ) );
    }
   else
-   return( hashWord( std::uint64_t( x ) , seed ) );
+   return( word( std::uint64_t( x ) ) );
   }
 
  /// the hash of \f$ x \f$, the low bits of `hash64()` that a
@@ -235,6 +373,24 @@ struct FastHash< T >
  [[nodiscard]] std::size_t operator()( T x ) const noexcept {
   return( std::size_t( hash64( x ) ) );
   }
+
+ private:
+ /// the words of the hash from the seed and its kind
+ void rekey( void );
+
+ /// the hash of the word \f$ w \f$
+ [[nodiscard]] std::uint64_t word( std::uint64_t w ) const noexcept {
+  if( f_keyed ) [[likely]]
+   return( detail::mixedProduct( w ^ f_a , f_b , f_c , f_d ) );
+  return( foldedProduct( w ^ f_a , f_b ) );
+  }
+
+ std::uint64_t f_a = 0;      ///< the word XORed with the key
+ std::uint64_t f_b = 0;      ///< the other factor
+ std::uint64_t f_c = 0;      ///< the word XORed with the low half
+ std::uint64_t f_d = 0;      ///< the word XORed with the high half
+ std::uint64_t f_seed = 0;   ///< the seed
+ std::uint64_t f_keyed = 1;  ///< 1 if keyed, 0 if published
  };
 
 /// \endcond
@@ -245,36 +401,135 @@ template<>
 struct FastHash< std::string_view >
 {
  using is_avalanching = void;  ///< the hash needs no further mixing
- using is_transparent = void;  ///< for the lookups by any string
- std::uint64_t seed = 0;       ///< the seed of `hashBytes()`
+ /// for the lookups by any string, in the tables that have them (Boost,
+ /// the unordered containers of C++20); the tables of ADS look up by the
+ /// key type alone
+ using is_transparent = void;
 
- /// the seed written to, or read from, the archive \f$ a \f$ [see
- /// `Persistence.h`]
- template< class A >
- void persist( A & a ) {
-  a( seed );
+ /// the hash of the seed of the hashes of the process, `processHashSeed()`
+ /// [see `RandomHashing.h`], whose key is drawn once per thread
+ FastHash( void ) : FastHash( processHashSeed() , 0 ) { }
+
+ /// the hash of the seed \f$ s \f$ and of the key `HashKey( s )`, the same
+ /// in every run
+ explicit FastHash( std::uint64_t s ) : f_key( s ) , f_seed( s ) { }
+
+ /// the hash of the versions before 0.2.0 under the seed \f$ s \f$,
+ /// `hashBytes()` of the published key
+ [[nodiscard]] static FastHash published( std::uint64_t s = 0 ) {
+  FastHash h( s );
+  h.f_key = HashKey::published();
+  h.f_keyed = 0;
+  return( h );
   }
 
- /// `hashBytes()` of the characters of \f$ s \f$, on 64 bits
+ /// the hash of the seed 0, the same in every run and in every process,
+ /// the default of the structures that merge with others
+ [[nodiscard]] static FastHash fixed( void ) { return( FastHash( 0 ) ); }
+
+ /// the seed
+ [[nodiscard]] std::uint64_t seed( void ) const { return( f_seed ); }
+
+ /// true if the hash is `published()`, that of the versions before 0.2.0
+ [[nodiscard]] bool isPublished( void ) const { return( f_keyed == 0 ); }
+
+ /// true if the two hashes are the same function
+ bool operator==( const FastHash & o ) const {
+  return( ( f_seed == o.f_seed ) && ( f_keyed == o.f_keyed ) );
+  }
+
+ /// the seed, and whether the hash is keyed, written to, or read from, the
+ /// archive \f$ a \f$ [see `Persistence.h`]; a file of the version 1 of
+ /// the format has the seed only, of a `published()` hash
+ template< class A >
+ void persist( A & a ) {
+  if constexpr( A::loading ) {
+   if constexpr( requires { a.format(); } )
+    if( a.format() < 2 ) {
+     a( f_seed );
+     *this = published( f_seed );
+     return;
+     }
+   a( f_seed , f_keyed );
+   a.require( f_keyed <= 1 , "the kind of a FastHash" );
+   *this = f_keyed ? FastHash( f_seed ) : published( f_seed );
+   }
+  else
+   a( f_seed , f_keyed );
+  }
+
+ /// `hashBytes()` of the characters of \f$ s \f$ under the seed and the
+ /// key, on 64 bits
  [[nodiscard]] std::uint64_t hash64( std::string_view s ) const noexcept {
-  return( hashBytes( s.data() , s.size() , seed ) );
+  if( f_keyed ) [[likely]]
+   return( hashBytes( s.data() , s.size() , f_seed , f_key ) );
+  return( hashBytes( s.data() , s.size() , f_seed ) );
   }
 
  /// the low bits of `hash64()` that a `std::size_t` holds
  [[nodiscard]] std::size_t operator()( std::string_view s ) const noexcept {
   return( std::size_t( hash64( s ) ) );
   }
+
+ private:
+ /// the hash of the seed \f$ s \f$ by the key of the thread for it
+ FastHash( std::uint64_t s , int )
+     : f_key( detail::processHashKey( s ) ) , f_seed( s ) { }
+
+ HashKey f_key;              ///< the key
+ std::uint64_t f_seed;       ///< the seed
+ std::uint64_t f_keyed = 1;  ///< 1 if keyed, 0 if published
  };
 
 /// the hash of a `std::string`, that of its characters
 template<>
 struct FastHash< std::string > : FastHash< std::string_view >
-{ };
+{
+ using Base = FastHash< std::string_view >;  ///< the hash of the characters
+ using Base::Base;
+
+ /// the hash of the seed of the hashes of the process [see
+ /// `FastHash< std::string_view >`]
+ FastHash( void ) = default;
+
+ /// the hash of the characters \f$ h \f$
+ explicit FastHash( const Base & h ) : Base( h ) { }
+
+ /// `FastHash< std::string_view >::published( s )`
+ [[nodiscard]] static FastHash published( std::uint64_t s = 0 ) {
+  return( FastHash( Base::published( s ) ) );
+  }
+
+ /// `FastHash< std::string_view >::fixed()`
+ [[nodiscard]] static FastHash fixed( void ) {
+  return( FastHash( Base::fixed() ) );
+  }
+ };
 
 /// the hash of a C string, that of its characters
 template<>
 struct FastHash< const char * > : FastHash< std::string_view >
-{ };
+{
+ using Base = FastHash< std::string_view >;  ///< the hash of the characters
+ using Base::Base;
+
+ /// the hash of the seed of the hashes of the process [see
+ /// `FastHash< std::string_view >`]
+ FastHash( void ) = default;
+
+ /// the hash of the characters \f$ h \f$
+ explicit FastHash( const Base & h ) : Base( h ) { }
+
+ /// `FastHash< std::string_view >::published( s )`
+ [[nodiscard]] static FastHash published( std::uint64_t s = 0 ) {
+  return( FastHash( Base::published( s ) ) );
+  }
+
+ /// `FastHash< std::string_view >::fixed()`
+ [[nodiscard]] static FastHash fixed( void ) {
+  return( FastHash( Base::fixed() ) );
+  }
+ };
 
 ADS_ABI_END
 
@@ -295,6 +550,33 @@ struct DefaultHashOf< K >
 {
  using type = FastHash< K >;
  };
+
+/// the hash `H` of the structures that merge with others or keep no hash
+/// in their files: `H::fixed()` if `H` has one [see `FastHash`], `H()`
+/// otherwise
+template< class H >
+[[nodiscard]] H fixedHash( void )
+{
+ if constexpr( requires {
+		{ H::fixed() } -> std::same_as< H >;
+	        } )
+  return( H::fixed() );
+ else
+  return( H() );
+ }
+
+/// the hash `H` of the files written before 0.2.0 by the structures that
+/// kept none in them: `H::published()` if `H` has one, `H()` otherwise
+template< class H >
+[[nodiscard]] H publishedHash( void )
+{
+ if constexpr( requires {
+		{ H::published() } -> std::same_as< H >;
+	        } )
+  return( H::published() );
+ else
+  return( H() );
+ }
 
 /// true if the hash `H` gives the 64 bits of its hash of a `K` by a member
 /// `hash64()`, as `FastHash` does, which a `std::size_t` of 32 bits would

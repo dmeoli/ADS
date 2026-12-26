@@ -61,7 +61,11 @@ and $a \bmod m \in [ 0 , m )$ the remainder. A matrix is $m \times n$,
 and a sparse one has $\mathit{nnz}$ nonzero entries, the others being 0,
 which are not stored. In the sections on the random numbers, $g$ is a generator
 of words of 64 bits, uniform and independent by assumption, and $U$ a
-real uniform in $[ 0 , 1 )$ or in $( 0 , 1 )$.
+real uniform in $[ 0 , 1 )$ or in $( 0 , 1 )$; the samplings take the latter
+as the midpoint $( k + 1/2 ) / r$ of one of $r \le 2^{52}$ equal cells, which
+is exact and at most $1 - 2^{-53}$ (on 64 bits, $k$ the top 52 bits of a
+word), so that $\lfloor V U \rfloor < V$ for every count $V$ below
+$2^{53}$ (since 0.2.0).
 [Table 17.1](17-numeric.md#tab-17-1) lists the representations of the
 area with the cost of their main operations.
 
@@ -73,11 +77,11 @@ operands).
 
 | Representation | Space | Main operations |
 |---|---|---|
-| `Bits` of `BinaryInteger.h` | $\Theta( n )$ | sum $\Theta( n )$, product $\Theta( n^2 )$ or $\Theta( n^{\log_2 3} )$ |
+| `Bits` of `BinaryInteger.h` | $\Theta( n )$ | sum $\Theta( n )$, product $\Theta( n^2 )$ or $\Theta( n^{\log_2 3} )$, $n$ the longer length |
 | `BigInteger` | $\Theta( n )$ words | sum $\Theta( n )$, product from $\Theta( n^2 )$ to $O( n \log n )$, quotient, conversion and gcd $O( n^2 )$ |
 | `Rational` | two `BigInteger` in lowest terms | a few products and gcds of the terms |
 | `Matrix`, `DenseMatrix` | $\Theta( m n )$ | product $\Theta( n^3 )$, or $O( n^{\log_2 7} )$ by Strassen |
-| `SparseMatrix` | $\Theta( m + n + \mathit{nnz} )$ | entry $O( \text{its row} )$, insertion and deletion $O( \text{its row and column} )$ |
+| `SparseMatrix` | $\Theta( m + n + \mathit{nnz} )$, $\mathit{nnz}$ the most it has held | entry $O( \text{its row} )$, insertion and deletion $O( \text{its row and column} )$ |
 | `CsrMatrix`, `SellMatrix` | $\Theta( m + \mathit{nnz} )$, plus the padding of SELL | product by a vector $\Theta( m + \mathit{nnz} )$, transpose $\Theta( m + n + \mathit{nnz} )$ |
 | `DynamicCsr` | $\Theta( m + \mathit{nnz} )$ | append of a row linear in its entries, removal of rows in one pass |
 
@@ -153,7 +157,11 @@ recursion tree has $3^k$ calls of size $n / 2^k$, whose total work $( 3 / 2 )^k
 n$ grows geometrically with $k$; thus the $3^{\log_2 n} = n^{\log_2 3}$ leaves
 dominate the sum. $\square$
 
-We obtain by the same argument the cost of any split of this kind: a product
+`multiplyFour()` and `multiplyKaratsuba()` pad the shorter operand with zeros
+to the length $n$ of the longer one, and thus cost $\Theta( n^2 )$ and
+$\Theta( n^{\log_2 3} )$ also when the other operand is short, where
+`multiplyNaive()` takes the product of the two lengths. We obtain by the same
+argument the cost of any split of this kind: a product
 cut in $k$ pieces and rebuilt from $r$ products of the pieces costs $\Theta(
 n^{\log_k r} )$ when $r > k$. Hence Toom-3, which rebuilds the product from
 five products of a third (the values of the polynomials at $0 , \pm 1 , 2 ,
@@ -274,8 +282,11 @@ i.e., (17.1). Its invariant is the normal form: no leading zero digit, and 0
 not negative. Each integer then has one representation, and two magnitudes
 compare by their lengths first and by their digits from the most significant
 one next. We keep the digits in `detail::Limbs`, a vector of words whose first
-two places are in the object. A number of one or two digits, and the result of
-an operation that fits there, are made with no allocation, while a longer one
+two places are in the object. A number of one or two digits is made with no
+allocation, and so is the result of an operation whose working buffer fits
+there (the buffer is sized for the worst case before the result is trimmed,
+$a + 1$ digits for a sum on $a$ digits and $a + b$ for a product, and thus a
+sum or a product of two digits may take one allocation), while a longer one
 takes a block of the heap whose capacity at least doubles when it grows
 ([Figure 17.2](17-numeric.md#fig-17-2)). In many uses the small numbers are
 perhaps the majority (e.g., the counters, the terms of a small fraction, the
@@ -574,8 +585,9 @@ $r \gets r + a b$. Next to the conversions, `toStringSchool()` and
 with no backend, with which the audits of `toString()` and of the constructor
 compare. Finally, the product of two words of 64 bits into 128, on which the
 school, the short division and the steps of Lehmer rest, is `wideProduct()` of
-`Wide.h` (cf. [§1.6](01-introduction.md#sec-1-6)): that of Boost.Multiprecision
-with `ADS_WITH_BOOST`, and four products of halves of 32 bits
+`Wide.h` (cf. [§1.6](01-introduction.md#sec-1-6)): `hwy::Mul128()` of Highway
+with `ADS_WITH_HIGHWAY` (since 0.2.0; before, Boost.Multiprecision with
+`ADS_WITH_BOOST`), and four products of halves of 32 bits
 (`wideProductHalves()`) without it, or with `ADS_BIGINT_PORTABLE` defined;
 the division of two digits by one is `wideDivide()` of the same header. The
 class is
@@ -891,7 +903,9 @@ with optimal orders. The minimum over $k$ is (17.8). $\square$
 $O( n^3 )$ time and $\Theta( n^2 )$ space, and thus both sides are known
 when a chain is solved. In $S[ i ][ j ]$ we keep the best $k$, from
 which `parenthesization()` (the stampaPar() of the book) writes the order
-in $O( n )$ ([Algorithm 17.13](17-numeric.md#alg-17-13) and
+in $O( n )$ appends to one string, $O( n \log n )$ characters with the digits
+of the indices, each part written in place and not copied up the tree of
+the splits (since 0.2.0) ([Algorithm 17.13](17-numeric.md#alg-17-13) and
 [Table 17.3](17-numeric.md#tab-17-3)).
 
 <span id="alg-17-13"></span>**Algorithm 17.13.** Chain of matrices
@@ -1229,18 +1243,19 @@ of its column, sorted by row, and each list has a head node
 vector (the heads of the $m$ rows first, then those of the $n$ columns,
 then the entries), linked by indices, `right` along the row and `down`
 along the column; the nodes of the entries removed go to a free list, from
-which the new entries are taken. In space $\Theta( m + n + \mathit{nnz}
-)$, an entry is found by walking its row, in time linear
-in the nonzeros before it. In [Algorithm 17.17](17-numeric.md#alg-17-17),
-`set()` writes a value in place, or unlinks from its row and its column
-the node of an entry that becomes 0, or links a new node into both (after
-the node $p$ that precedes it on the row and the node $u$ that precedes
-it on the column). An audit checks the invariant, i.e., that the lists are
-sorted and that each node is on the lists of its row and of its column.
-Besides `get()`, `set()` and `pivot()`, the class has `rows()`, `cols()`
-and `nonzeros()`, and it gives the nonzeros of a row or of a column either
-as a vector of pairs (column or row, value), by `row()` and `col()`, or as
-a range that walks the list with no copy, by `rowEntries()` and
+which the new entries are taken (the vector never shrinks, and $\mathit{nnz}$
+is thus the largest number of nonzeros that the matrix has held). In space
+$\Theta( m + n + \mathit{nnz} )$, an entry is found by walking its row, in time
+linear in the nonzeros before it. In [Algorithm
+17.17](17-numeric.md#alg-17-17), `set()` writes a value in place, or unlinks
+from its row and its column the node of an entry that becomes 0, or links a new
+node into both (after the node $p$ that precedes it on the row and the node $u$
+that precedes it on the column). An audit checks the invariant, i.e., that the
+lists are sorted and that each node is on the lists of its row and of its
+column. Besides `get()`, `set()` and `pivot()`, the class has `rows()`,
+`cols()` and `nonzeros()`, and it gives the nonzeros of a row or of a column
+either as a vector of pairs (column or row, value), by `row()` and `col()`, or
+as a range that walks the list with no copy, by `rowEntries()` and
 `colEntries()`, whose `const_iterator` is a forward iterator.
 
 ![Figure 17.4. Orthogonal lists of a $3 \times 3$ matrix after the pivot step on the entry $( 0 , 0 )$, which has read the pivot $a$, its row and its column (violet) and has created the entry $( 2 , 2 )$ (the fill-in, orange) on the lists of the row 2 and of the column 2; the last node of each list points back to its head, which the figure does not draw.](../figures/numeric-orthogonal.svg){#fig-17-4}
@@ -1332,8 +1347,11 @@ $\mathit{col}$, the rows one after the other. A vector $\mathit{row}$ of
 $m + 1$ offsets holds the place where each row begins, the last one being
 $\mathit{nnz}$ ([Saad 2003, §3.4](Z-bibliography.md#ref-saad2003); [Figure
 17.5](17-numeric.md#fig-17-5)). With doubles, columns of 32 bits and offsets
-of 64, the matrix takes $12 \, \mathit{nnz} + 8 ( m + 1 )$ bytes, read in
-order by a product with a vector; by contrast, the nodes of the orthogonal
+of 64, the matrix takes $12 \, \mathit{nnz} + 8 ( m + 1 )$ bytes (the
+sizes of its vectors: built from $z$ triplets they keep the capacity of $z
+\ge \mathit{nnz}$ entries when some are summed, and built from a
+`SparseMatrix` up to twice $\mathit{nnz}$), read in order by a product with
+a vector; by contrast, the nodes of the orthogonal
 lists are scattered, and more than three times as large (40 bytes each). We
 build the matrix either from a `SparseMatrix` or from triplets $( i , j , v )$
 in any order (each a `Triplet`, the tuple of two `std::size_t` and a
@@ -1501,9 +1519,12 @@ on the chunks from $\mathit{first}$ to $\mathit{last} - 1$.
 
 --8<-- "generated/SellMatrix-multiply.pseudo.md"
 
-Building the format costs $O( \mathit{nnz} + m \log \sigma )$ time: the
-stable sort of each window (the rows of equal length keep their order),
-the widths of the chunks, and the placement of the nonzeros. In memory,
+Building the format costs $O( \mathit{nnz} + \mathit{pad} + m \log \sigma
+)$ time, i.e., $O( \mathit{nnz} + m \log \sigma )$ for a constant $C$, since
+$\mathit{pad} \le ( C - 1 ) \, \mathit{nnz}$: the stable sort of each window
+(the rows of equal length keep their order, and the sort takes $O( \sigma
+\log^2 \sigma )$ when it gets no buffer), the widths of the chunks, and the
+placement of the nonzeros and of the padding. In memory,
 the matrix takes $12 ( \mathit{nnz} + \mathit{pad} ) + 8 m / C + 4 m$
 bytes, for the values and the columns, the offset of each chunk, and the
 permutation of the rows. Its product makes $2 ( \mathit{nnz} +
@@ -1976,7 +1997,12 @@ from 3 to 7 bases, according to the thresholds of the sets of bases found
 by computation and collected by [Sinclair and
 others](Z-bibliography.md#ref-sinclair), in the line of the bounds of
 [Jaeschke 1993](Z-bibliography.md#ref-jaeschke1993) for the first prime
-bases.
+bases. The test `exhaustive.miller-rabin-32` checks the table on every odd
+$n < 2^{32}$ against a sieve, and `exhaustive.miller-rabin-64` the sets of 64
+bits on windows of $2^{22}$ odd numbers around each threshold and on the least
+strong pseudoprimes $\psi_k$ of Jaeschke (since 0.2.0,
+[§1.10.2](01-introduction.md#sec-1-10-2)); the sets themselves were checked by
+their authors against the strong pseudoprimes to the base 2 below $2^{64}$.
 
 <span id="alg-17-27"></span>**Algorithm 17.27.** Exact test of
 primality on 64 bits, and the trial divisions that the audits compare
@@ -2320,7 +2346,11 @@ $\nu_2$ is the length of the shortest nonzero vector $( u , v )$ with
 $u + a v \equiv 0 \pmod{m}$, i.e., of the lattice of basis $( m , 0 )$,
 $( - a , 1 )$, which the reduction of Gauss and Lagrange finds
 ([Algorithm 17.31](17-numeric.md#alg-17-31)). A good generator has
-$\nu_2$ near $\sqrt{m}$ (the lines then cover the square evenly).
+$\nu_2$ near $\sqrt{m}$ (the lines then cover the square evenly). The
+reduction runs on integers of 128 bits (`Word128` of `ADS/Wide.h`), so that
+$\nu_2^2$ is exact for every modulus of 64 bits, $m = 0$ standing for
+$2^{64}$ (since 0.2.0); in floating point it rounded past $2^{53}$, e.g., on
+$a = 2^{53}$ and $m = 2^{53} + 1$, whose $\nu_2$ is $\sqrt{2}$.
 
 <span id="alg-17-31"></span>**Algorithm 17.31.** Tests of [Knuth
 1998, §3.3](Z-bibliography.md#ref-knuth1998v2), and the spectral test in
@@ -2703,11 +2733,15 @@ most $\min\{ n , \lceil N / B \rceil \}$ transfers of blocks of $B$ items.
 
 **$N$ known.** By swaps, `sampleBySwaps()` makes the first $n$ steps of
 the shuffle of [Lemma 17.23](17-numeric.md#lem-17-23) on an array of the
-$N$ positions: $n$ random numbers, but $\Theta( N )$ space. Alternatively,
+$N$ positions: $n$ random numbers, but $\Theta( N )$ space (and $O( N + n \log
+n )$ time with the sort of the $n$ positions returned). Alternatively,
 `sampleByDictionary()` keeps the positions drawn in a hash table, and
 draws again those already there. With $n \le N / 2$, a draw repeats with
-probability below $1 / 2$, hence $O( n )$ expected time and space; for $n
-> N / 2$, the $N - n$ positions left out are drawn instead. Finally,
+probability below $1 / 2$, hence $O( n )$ expected draws and space, and $O( n
+\log n )$ time with the final sort of the positions, which come out of the
+table in no order; for $n > N / 2$, the $N - n$ positions left out are drawn
+instead, and a scan of the $N$ positions, $O( N ) = O( n )$, gives the others
+in order. Finally,
 `sampleBySorting()` draws at each round as many positions $k$ as are
 still missing (the $N - n$ left out when $n > N / 2$, as above) and
 sorts them by a

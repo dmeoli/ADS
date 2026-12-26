@@ -152,6 +152,7 @@
 #include "ADS/SimdInline.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/memory/Prefetch.h"
 
 #include <algorithm>
@@ -281,7 +282,8 @@ class RibbonFilter
 
  /// the parameters of the layout, in a file
  [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
-  return( detail::persistMix( { sizeof( T ) , sizeof( F ) } ) );
+  return(
+    detail::persistMix( { detail::persistKeySize< T >() , sizeof( F ) } ) );
   }
 
  /// the members written to, or read from, the archive \f$ a \f$ [see

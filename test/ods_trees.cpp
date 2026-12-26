@@ -64,6 +64,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -301,6 +302,20 @@ ADS_TEST( "ods4.2.skiplist-sset" )
   }
  SkipList< int , int > M( std::move( T ) );
  CHECK( ( M.size() == ref.size() ) && T.empty() && ( T.begin() == T.end() ) );
+ // a list reassigned by a move, the nodes of the target freed, the source
+ // left empty and usable, a self-move harmless
+ static_assert( std::is_nothrow_move_assignable_v< SkipList< int , int > > );
+ static_assert( ! std::is_copy_assignable_v< SkipList< int , int > > );
+ S = std::move( M );
+ CHECK( ( S.size() == ref.size() ) && M.empty() && ( M.begin() == M.end() ) );
+ CHECK( S.lowerBound( *ref.begin() ) == S.begin() );
+ M.insert( 1 , 2 );
+ CHECK( ( M.size() == 1 ) && ( ( *M.begin() ).second == 2 ) );
+ auto & R = S;
+ S = std::move( R );
+ CHECK( S.size() == ref.size() );
+ T = SkipList< int , int >( 1 );
+ CHECK( T.empty() );
  }
 
 ADS_TEST( "ods-ex4.8.no-redundant-comparisons" )
@@ -1458,6 +1473,89 @@ ADS_TEST( "ods-ex9.13.avl" )
  for( int i = 0 ; i < n ; ++i )
   S.insert( i , i );
  CHECK( double( S.height() ) <= 1.4405 * std::log2( double( n + 2 ) ) );
+ }
+
+// the path attack on a treap of a known seed (since 0.2.0): keys inserted
+// in the order of the priorities that the seed draws make a path of 10^3
+// nodes, which the same keys under a seed of its own do not; a path of
+// 10^4 nodes, made by joins of single nodes whose seeds give increasing
+// priorities, is inserted into at its deep end, searched, emptied there
+// and at the root and freed, with no recursion on its depth (the paths of
+// 10^6 nodes, which overflow the stack of a recursion, are those of the
+// measures, at the level 0 of the contracts: here every operation checks
+// the invariant of the whole tree)
+ADS_TEST( "treap-path-attack" )
+{
+ {
+  constexpr std::size_t n = 1000;
+  SplitMix64 g( 17 );  // the priorities of the insertions, in order
+  std::vector< std::uint64_t > p( n );
+  for( auto & x : p )
+   x = g();
+  std::vector< std::uint64_t > q( p );
+  std::sort( q.begin() , q.end() );
+  Treap< int , int > A( 17 ) , B;
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   const int k =
+     int( std::lower_bound( q.begin() , q.end() , p[ i ] ) - q.begin() );
+   A.insert( k , k );  // the rank of its priority
+   B.insert( k , k );
+   }
+  CHECK( A.size() == n && A.height() == int( n ) - 1 );
+  CHECK( B.size() == n && B.height() <= 60 );
+  }
+ constexpr int n = 10000;
+ std::vector< std::pair< std::uint64_t , std::uint64_t > > S( n );
+ for( int i = 0 ; i < n ; ++i )  // the first priority of the seed i
+  S[ std::size_t( i ) ] = { splitmix64( std::uint64_t( i ) ) ,
+			    std::uint64_t( i ) };
+ std::sort( S.begin() , S.end() );
+ Treap< int , int > T;
+ for( int k = 0 ; k < n ; ++k ) {  // the keys by increasing priority
+  Treap< int , int > u( S[ std::size_t( k ) ].second );
+  u.insert( k , k );
+  T = Treap< int , int >::join2( std::move( T ) , std::move( u ) );
+  }
+ CHECK( T.size() == std::size_t( n ) && T.height() == n - 1 );
+ T.insert( -1 , -1 );  // below the whole path
+ CHECK( T.contains( -1 ) && T.contains( 0 ) && ! T.contains( n ) );
+ CHECK( T.height() == n );
+ T.remove( -1 );
+ T.remove( 0 );
+ std::size_t c = 0;
+ T.forEach( [ & ]( const int & , const int & ) { ++c; } );
+ CHECK( c == std::size_t( n - 1 ) && T.size() == c );
+ for( int k = n - 1 ; k > n - 100 ; --k )
+  T.remove( k );  // from the root
+ CHECK( T.size() == std::size_t( n - 100 ) && T.height() == n - 101 );
+ }
+
+// the same on TreapList: a path of 10^4 items, made by absorbing sequences
+// of one item whose seeds give increasing priorities, takes an insertion at
+// its deep end, removals there and at the root, a split and the absorption
+// back, and is freed, with no recursion on its depth
+ADS_TEST( "treap-list-path" )
+{
+ constexpr std::size_t n = 10000;
+ std::vector< std::pair< std::uint64_t , std::uint64_t > > S( n );
+ for( std::size_t i = 0 ; i < n ; ++i )
+  S[ i ] = { splitmix64( i ) , i };
+ std::sort( S.begin() , S.end() );
+ TreapList< int > L;
+ for( std::size_t i = 0 ; i < n ; ++i ) {  // by increasing priority
+  TreapList< int > u( S[ i ].second );
+  u.add( 0 , int( i ) );
+  L.absorb( u );
+  }
+ CHECK( L.size() == n && L.get( 0 ) == 0 && L.get( n - 1 ) == int( n - 1 ) );
+ L.add( 0 , -1 );  // before the deep end
+ CHECK( L.get( 0 ) == -1 && L.remove( 0 ) == -1 );
+ CHECK( L.remove( n - 1 ) == int( n - 1 ) && L.remove( 0 ) == 0 );
+ TreapList< int > R = L.truncate( n / 2 );
+ CHECK( L.size() == n / 2 && R.size() == n - 2 - n / 2 );
+ L.absorb( R );
+ CHECK( L.size() == n - 2 && L.get( 0 ) == 1 &&
+	L.get( n - 3 ) == int( n - 2 ) );
  }
 
 }  // end( namespace )

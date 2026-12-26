@@ -36,7 +36,8 @@ void GraphBuilder< W >::addEdge( int u , int v , const W & w )
 {
  ADS_PRE( ( u >= 0 ) && ( u < f_n ) && ( v >= 0 ) && ( v < f_n ) &&
 	  ( u != v ) );
- ADS_PRE( f_E.size() < std::size_t( INT_MAX ) );
+ checkLimit( f_E.size() , std::uint64_t( INT_MAX ) - 1 ,
+	     "GraphBuilder: INT_MAX arcs or more" );
  f_E.emplace_back( u , v , w );
  }
 

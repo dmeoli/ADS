@@ -6,10 +6,9 @@
 # from the README, which stays the one source of the text: each section of    #
 # the README becomes a page, the links to the files of the repository point   #
 # to GitHub, the tables in HTML get the classes of the tables of the theme,   #
-# and the CHANGELOG becomes the release notes. It also writes the main page   #
-# of the Doxygen site into build-docs/mainpage.md, from the head of the       #
-# README; then apiref.py writes the API reference into docs/api and the       #
-# Topics of the Doxygen site. docs/build.sh runs it after the first run of    #
+# and the CHANGELOG becomes the release notes; then apiref.py writes the API  #
+# reference into docs/api and the Topics of the Doxygen site, whose main page #
+# is docs/doxygen/mainpage.dox. docs/build.sh runs it after the first run of  #
 # Doxygen, on the headers and the theory pages, and before the second one.    #
 ###############################################################################
 
@@ -21,7 +20,6 @@ import apiref
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'docs', 'generated')
-MAINPAGE = os.path.join(ROOT, 'build-docs', 'mainpage.md')
 BLOB = 'https://github.com/dmeoli/ADS/blob/main/'
 TREE = 'https://github.com/dmeoli/ADS/tree/main/'
 
@@ -92,21 +90,6 @@ def write(path, text):
         f.write(tables(links(text, path)))
 
 
-def mainpage(head):
-    """the main page of the Doxygen site: the head of the README and the
-    link to the Sphinx site, which lies one folder up"""
-    # the name of the library, which Doxygen would link to its namespace
-    text = re.sub(r'^ADS ', '%ADS ', links(head).rstrip('\n'), flags=re.M)
-    text += ('\n\nThe guide to the library, from the layout of the headers'
-             ' to the contracts and the benchmarks, is on the '
-             '<a href="../index.html">Sphinx site</a>, which also has the '
-             'same reference; here, the Topics hold the headers by area '
-             'and, in each one, its classes.\n')
-    os.makedirs(os.path.dirname(MAINPAGE), exist_ok=True)
-    with open(MAINPAGE, 'w') as f:
-        f.write(text)
-
-
 def main():
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
@@ -134,7 +117,6 @@ def main():
     log = open(os.path.join(ROOT, 'CHANGELOG.md')).read()
     write('project/release_notes.md', log.replace('# Changelog',
                                                   '# Release notes', 1))
-    mainpage(parts[0])
     apiref.main()
 
 

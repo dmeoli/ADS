@@ -214,9 +214,17 @@ struct PerfectMatchingResult
 /// \end{array}}
 /// \f]
 /// \pre \f$ n \ge 0 \f$, each edge joins two nodes in \f$ [ 0 , n ) \f$,
-///      \f$ 4 n \f$ times the largest magnitude of a cost in a `long long`
+///      \f$ 8 n \f$ times the largest magnitude of a cost in a
+///      `long long` (the doubled costs against the bound of the dual
+///      steps) and \f$ \max( 4 , n ) \f$ times it in `W` (the duals, up to
+///      three times it, and the cost)
 /// \post with `perfect`, each node is in one edge of `edges`, and the duals
 ///       are feasible, of the value of twice the cost (audit)
+/// \throw std::logic_error if a round of the trees neither grows,
+///        shrinks, expands nor augments any of them and the step of the
+///        duals is 0, a state that the algorithm never reaches on input
+///        within the contracts, so that a defect stops the run instead of
+///        looping
 template< class W >
  requires std::is_integral_v< W > && std::is_signed_v< W >
 PerfectMatchingResult< W >
@@ -239,6 +247,10 @@ minCostPerfectMatching( const StaticGraph< W , L > & g ,
 /// graph doubled
 /// \pre as for `minCostPerfectMatching()` on \f$ 2 n \f$ nodes
 /// \post the weight is half the least cost on the graph doubled, negated
+///
+/// The options have no default here, since `maxWeightMatching( n , E )` is
+/// the one of `BlossomMatching.h`, which comes here when its weights allow
+/// it.
 template< class W >
  requires std::is_integral_v< W > && std::is_signed_v< W >
 std::pair< W , std::vector< std::size_t > >

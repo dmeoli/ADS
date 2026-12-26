@@ -82,13 +82,14 @@
  * `is_avalanching` [see `FastHash.h`], and mixed by `hashWord()` otherwise.
  *
  * The contracts [see `Contract.h`]: fewer than \f$ 2^{40} \f$ slots;
- * \f$ p \le 64 \f$; an insertion of \f$ c \ge 1 \f$ copies, true, leaves
- * the key maybe there, and its count at least \f$ c \f$, a postcondition;
- * `QuotientTable::consistent()` checks the offsets and the bits of the
- * table against its runs, in time linear in the slots, for the tests. A
- * removal of \f$ c \f$ copies of a key whose count is below \f$ c \f$ is
- * rejected (false, nothing changed). The operations are defined in
- * `CountingQuotientFilter.tpp`.
+ * \f$ p \le 64 \f$; an insertion of \f$ c \ge 1 \f$ copies, true, leaves the
+ * key maybe there, and its count at least \f$ c \f$, a postcondition;
+ * `QuotientTable::consistent()` checks the offsets and the bits of the table
+ * against its runs, in time linear in the slots, for the tests. A removal of
+ * \f$ c \f$ copies of a key whose count is below \f$ c \f$ is rejected (false,
+ * nothing changed). A count, and the sum of the counts, saturate at
+ * \f$ 2^{64} - 1 \f$ instead of wrapping (since 0.2.0). The operations are
+ * defined in `CountingQuotientFilter.tpp`.
  *
  * \see P. Pandey, M. A. Bender, R. Johnson, R. Patro, A general-purpose
  *      counting filter: making every bit count, Proceedings of the 2017 ACM
@@ -128,6 +129,7 @@
 #include "ADS/Portable.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <algorithm>
@@ -290,13 +292,17 @@ class QuotientTable
  [[nodiscard]] std::size_t bits( void ) const { return( 8 * f_T.size() ); }
 
  /// true if the offsets and the bits agree with the runs, in time linear in
- /// the slots
+ /// the slots, with no slot read past the table whatever its bytes
  [[nodiscard]] bool consistent( void ) const;
 
  /// the members written to, or read from, the archive \f$ a \f$ [see
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// `consistent()`, the audit of a file not trusted [see `persistAudit()`
+ /// of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -396,8 +402,12 @@ class CountingQuotientFilter
  /// the empty filter for \f$ n \f$ distinct keys, at the load 0.95 when
  /// they are in: \f$ m = 2^\ell \f$ slots, the least power of 2 with
  /// \f$ 0.95 \, m \ge n \f$, at least 64, and remainders of the bits of `F`
- /// \pre \f$ m < 2^{40} \f$
- explicit CountingQuotientFilter( std::size_t n , H h = H() );
+ /// \throw std::length_error if \f$ m \ge 2^{40} \f$
+ ///
+ /// The hash is by default `fixed()` [see `FastHash`], the same in every
+ /// process, since two filters merge only under the same hash.
+ explicit CountingQuotientFilter( std::size_t n ,
+				  H h = detail::fixedHash< H >() );
 
  /// \f$ c \f$ copies of \f$ x \f$ into the filter by `insertHash()` of its
  /// hash, false (and nothing changed) if the filter is full
@@ -558,13 +568,19 @@ class CountingQuotientFilter
 
  /// the parameters of the layout, in a file
  [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
-  return( detail::persistMix( { sizeof( T ) , sizeof( F ) } ) );
+  return(
+    detail::persistMix( { detail::persistKeySize< T >() , sizeof( F ) } ) );
   }
 
  /// the members written to, or read from, the archive \f$ a \f$ [see
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the table meets the invariants that the queries need [see
+ /// `QuotientTable::consistent()`], in \f$ O( m ) \f$ time, the audit of a
+ /// file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

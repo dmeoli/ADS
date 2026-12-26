@@ -92,8 +92,11 @@ struct LZBGraph
   }
  };
 
-/// the graph of the parses of s [see LZBicriteria.h]
-inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
+/// the graph of the parses of s [see LZBicriteria.h], on its suffix array
+/// sa [see withSuffixArray()]
+template< class SA >
+inline LZBGraph lzbGraphOn( std::string_view s , const LZBicriteriaModel & m ,
+			    const SA & sa )
 {
  constexpr std::uint32_t none = ~std::uint32_t( 0 );
  constexpr unsigned C = 5;  // the classes of the distances
@@ -103,8 +106,7 @@ inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
  G.first.assign( n + 1 , 0 );
  if( n == 0 )
   return( G );
- const auto sa = suffixArraySais( s );
- const auto lcp = lcpArray( s , sa );  // lcp[ r ] of the ranks r , r + 1
+ const auto lcp = lcpArrayPhi( s , sa );  // lcp[ r ] of the ranks r , r + 1
  // the longest previous factor of each place and its source (Crochemore
  // and Ilie): a scan of SA with a stack of ranks of increasing places, each
  // with its lcp with the one below it; a place popped by a smaller one has
@@ -140,7 +142,9 @@ inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
     st.push_back( Item{ r , st.empty() ? 0 : h } );
    }
   }
- const auto rank = inversePermutation( sa );
+ SA rank( n );  // the inverse of sa
+ for( std::size_t r = 0 ; r < n ; ++r )
+  rank[ sa[ r ] ] = typename SA::value_type( r );
  std::array< std::uint32_t , C > L{} , D{};  // of the place before
  G.sources.reserve( n + n / 2 );
  for( std::size_t i = 0 ; i < n ; ++i ) {
@@ -171,11 +175,11 @@ inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
    std::size_t j;
    if( hl >= hr ) {
     j = sa[ --a ];
-    hl = a > 0 ? std::min( hl , lcp[ a - 1 ] ) : 0;
+    hl = a > 0 ? std::min< std::size_t >( hl , lcp[ a - 1 ] ) : 0;
     }
    else {
     j = sa[ ++b ];
-    hr = b + 1 < n ? std::min( hr , lcp[ b ] ) : 0;
+    hr = b + 1 < n ? std::min< std::size_t >( hr , lcp[ b ] ) : 0;
     }
    if( j < i )
     raise( h , i - j );
@@ -194,6 +198,13 @@ inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
   G.first[ i + 1 ] = G.sources.size();
   }
  return( G );
+ }
+
+/// the graph of the parses of s [see LZBicriteria.h]
+inline LZBGraph lzbGraph( std::string_view s , const LZBicriteriaModel & m )
+{
+ return( withSuffixArray(
+   s , [ & ]( const auto & sa ) { return( lzbGraphOn( s , m , sa ) ); } ) );
  }
 
 /// a weight ordered lexicographically, ( a , b )
@@ -402,7 +413,8 @@ inline LZBicriteriaParse lzBicriteriaParse( std::string_view s ,
 					    std::uint64_t slack )
 {
  using namespace detail;
- ADS_PRE( std::uint64_t( s.size() ) < ( std::uint64_t( 1 ) << 32 ) - 1 );
+ checkLimit( s.size() , ( std::uint64_t( 1 ) << 32 ) - 2 ,
+	     "LZBicriteria: a text of 2^32 - 1 bytes or more" );
  const std::size_t n = s.size();
  const std::uint64_t header = std::uint64_t( vbyteLength( n ) );
  const bool onTime = goal == LZBicriteriaGoal::time;
@@ -550,10 +562,12 @@ inline std::size_t lzBicriteriaDecode( const std::vector< std::uint8_t > & C ,
  const std::size_t cn = C.size();
  while( o < oe ) {
   const std::uint64_t x = decodeVByte( C , p );
+  ADS_REQUIRE_INPUT( ( x >> 1 ) < std::uint64_t( oe - o ) ,
+		     "the length of a phrase of the bicriteria LZ" );
   const std::size_t l = std::size_t( x >> 1 ) + 1;
-  ADS_PRE( l <= std::size_t( oe - o ) );
   if( ( x & 1 ) == 0 ) {  // a run of l literals
-   ADS_PRE( l <= cn - p );
+   ADS_REQUIRE_INPUT( l <= cn - p ,
+		      "the literals of a phrase of the bicriteria LZ" );
    if( ( cn - p >= l + 16 ) && ( std::size_t( room - o ) >= l + 16 ) )
     for( std::size_t k = 0 ; k < l ; k += 16 )
      std::memcpy( o + k , c0 + p + k , 16 );
@@ -562,8 +576,11 @@ inline std::size_t lzBicriteriaDecode( const std::vector< std::uint8_t > & C ,
    p += l;
    }
   else {
-   const std::size_t d = std::size_t( decodeVByte( C , p ) ) + 1;
-   ADS_PRE( d <= std::size_t( o - o0 ) );
+   // the distance less 1 below the bytes written, so that d cannot wrap
+   const std::uint64_t d1 = decodeVByte( C , p );
+   ADS_REQUIRE_INPUT( d1 < std::uint64_t( o - o0 ) ,
+		      "the distance of a phrase of the bicriteria LZ" );
+   const std::size_t d = std::size_t( d1 ) + 1;
    const char * const from = o - d;
    if( d >= 16 ) {
     // a block of 16 bytes ends at least d >= 16 bytes before it is
@@ -586,7 +603,7 @@ inline std::size_t lzBicriteriaDecode( const std::vector< std::uint8_t > & C ,
    }
   o += l;
   }
- ADS_PRE( p == cn );
+ ADS_REQUIRE_INPUT( p == cn , "the end of the bicriteria LZ" );
  return( n );
  }
 
@@ -594,10 +611,12 @@ inline std::string
 lzBicriteriaDecode( const std::vector< std::uint8_t > & C )
 {
  // 32 bytes of room past the text, so that the last phrases are copied by
- // blocks too
- std::string s( lzBicriteriaSize( C ) + 32 , '\0' );
- const std::size_t n = lzBicriteriaDecode( C , std::span< char >( s ) );
- s.resize( n );
+ // blocks too, of a size that does not wrap
+ const std::size_t n = lzBicriteriaSize( C );
+ ADS_REQUIRE_INPUT( n <= std::string().max_size() - 32 ,
+		    "the length of the bicriteria LZ" );
+ std::string s( n + 32 , '\0' );
+ s.resize( lzBicriteriaDecode( C , std::span< char >( s ) ) );
  return( s );
  }
 

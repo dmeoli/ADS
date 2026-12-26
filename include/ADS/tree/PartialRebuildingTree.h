@@ -200,13 +200,15 @@ class PartialRebuildingTree
  lowerBound( const K & k ) const;
 
  /// the address of the key \f$ k \f$, nil if absent, in \f$ O( \log n ) \f$
- /// time: the `find( x )` of a USet of Morin [see `DictionarySet`]; valid
- /// until the key is removed
+ /// time (for `DynamiteTree`, expected after insertions only, and
+ /// \f$ O( h ) \f$ after removals): the `find( x )` of a USet of Morin
+ /// [see `DictionarySet`]; valid until the key is removed
  [[nodiscard]] const K * findKey( const K & k ) const;
 
  /// the address of the smallest key not smaller than \f$ k \f$, nil if none,
- /// in \f$ O( \log n ) \f$ time: the `find( x )` of an SSet of Morin [see
- /// `DictionarySet`]; valid until the key is removed
+ /// in \f$ O( \log n ) \f$ time (for `DynamiteTree`, as `findKey()`): the
+ /// `find( x )` of an SSet of Morin [see `DictionarySet`]; valid until the
+ /// key is removed
  [[nodiscard]] const K * lowerBoundKey( const K & k ) const;
 
  /// `f( k , v )` on the pairs by increasing keys

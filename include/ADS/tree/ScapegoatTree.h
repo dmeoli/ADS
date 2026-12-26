@@ -36,7 +36,10 @@
  * against the rounding of \f$ b \cdot s( u ) \f$. A
  * removal rebuilds the whole tree when \f$ q > 2 n \f$. A search takes
  * \f$ O( \log n ) \f$ in the worst case, and an insertion or a removal
- * \f$ O( \log n ) \f$ amortized (Lemma 8.3 and Theorem 8.1 of Morin, whose
+ * \f$ O( \log n ) \f$ amortized with the sizes reused or stored, or counted
+ * under `WEIGHT` (`RECOMPUTE` with `HEIGHT` makes the climb of an insertion
+ * cost \f$ O( s( w ) \log s( w ) ) \f$, and the bound of the insertions is
+ * not claimed for it; Lemma 8.3 and Theorem 8.1 of Morin, whose
  * argument with \f$ b \f$ in place of \f$ 3 / 2 \f$ charges
  * \f$ 1 / ( 2 / b - 1 ) \f$ credits per node of a path, so that the
  * constant grows as \f$ b \f$ nears 2 and the height grows as it nears 1:
@@ -68,7 +71,8 @@
  * at each insertion, here a comparison with a table of the powers of
  * \f$ b \f$; his climb recomputes \f$ s( w ) \f$ and \f$ s( w.\mathit{parent}
  * ) \f$ from scratch at each step, `REUSE` counts each node at most once; and
- * the buffer of the rebuild is allocated once.
+ * the buffer of the rebuild is kept, reallocated only when it must grow
+ * beyond its largest size so far.
  *
  * The contracts [see `Contract.h`]: \f$ 1 < b < 2 \f$; `insert()` ensures that
  * the key is there and `remove()` that it is not; the invariant, an
@@ -318,6 +322,7 @@ class ScapegoatTree
  [[nodiscard]] std::optional< V > lookup( const K & k ) const;
 
  /// associates \f$ v \f$ to \f$ k \f$, in \f$ O( \log n ) \f$ amortized time
+ /// (not claimed for `RECOMPUTE` with `HEIGHT`, see above)
  ///
  /// In pseudocode (section 8.1 of Morin), \f$ s \f$ the sizes and
  /// \f$ P \f$ the path of the descent:

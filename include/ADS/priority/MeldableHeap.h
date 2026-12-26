@@ -15,7 +15,9 @@
  * one item, `pop()` merges the two subtrees of the root, `erase( h )`
  * (exercise 10.8 of Morin's book) merges the two subtrees of the node of
  * the handle \f$ h \f$ and hangs the result where the node was, and
- * `meld()` merges a whole heap, all in \f$ O( \log n ) \f$ expected time.
+ * `meld()` merges a whole heap, all in \f$ O( \log n ) \f$ expected time
+ * for a sequence of operations that does not depend on the coins (with the
+ * fixed default seed, an input built against it may force long walks).
  *
  * Beyond `top()`, the second smallest item is the smaller of the two
  * children of the root, \f$ O( 1 ) \f$ (exercise 10.9), and the \f$ k \f$

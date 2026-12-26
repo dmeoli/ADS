@@ -104,7 +104,8 @@ class TreePriorityQueue
  T deleteMin( void );
 
  /// inserts \f$ x \f$ with the priority \f$ p \f$ and gives its handle, in
- /// \f$ O( \log n ) \f$ time
+ /// \f$ O( \log n ) \f$ time, amortized over the growth of the vector of the
+ /// priorities, which never shrinks (one place per insertion)
  ///
  /// In pseudocode (section 10.1.2), \f$ \mathit{pr} \f$ the vector of the
  /// priorities by number of insertion:

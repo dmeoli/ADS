@@ -155,29 +155,35 @@ template< class F >
 void MPSCInbox< T , B >::drain( Lane & l , std::size_t s , F && f )
 {
  Block * b = l.out;
- std::size_t h = l.at , g = l.got;
- while( g < s ) {
+ // the count of the messages taken is gb + h, gb that of those before b
+ std::size_t h = l.at , gb = l.got - h;
+ // the state of the consumer committed also when f throws: the message
+ // handed to f consumed, as those before it, the others left
+ detail::CommitGuard commit( [ & ] {
+  l.out = b;
+  l.at = h;
+  l.got = gb + h;
+  } );
+ while( gb + h < s ) {
   if( h == B ) {  // all taken: the next block, linked before its messages
-   Block * n = b->next.load( std::memory_order_acquire );
-   giveBack( l , b );
-   b = n;
+   Block * o = b;
+   b = b->next.load( std::memory_order_acquire );
+   gb += B;
    h = 0;
+   giveBack( l , o );  // after the consumer has left it
    }
-  const std::size_t e = std::min( B , h + ( s - g ) );
-  g += e - h;
-  for( ; h < e ; ++h ) {
+  const std::size_t e = std::min( B , s - gb );
+  while( h < e ) {
    T * v = b->at( h );
+   ++h;
+   detail::CommitGuard kill( [ v ] { v->~T(); } );
    f( *v );
-   v->~T();
    }
   }
- l.out = b;
- l.at = h;
- l.got = g;
  }
 
 template< class T , std::size_t B >
-template< class F >
+template< bool Arm , class F >
 void MPSCInbox< T , B >::takeAll( F && f )
 {
  bool waited = false;  // at most one wait for a batch per take
@@ -195,13 +201,51 @@ void MPSCInbox< T , B >::takeAll( F && f )
    }
   const std::size_t before = l->got;
   drain( *l , s , f );
-  if( ! l->idle.load( std::memory_order_seq_cst ) ) {
-   // found empty: the flag first, then a last look, so that a message
-   // sent meanwhile is either seen here or makes its producer notify
-   l->idle.store( true , std::memory_order_seq_cst );
-   drain( *l , l->sent.load( std::memory_order_seq_cst ) , f );
-   }
+  if constexpr( Arm )
+   if( ! l->idle.load( std::memory_order_seq_cst ) ) {
+    // found empty by a consumer about to sleep: the flag first, then a
+    // last look, so that a message sent meanwhile is either seen here or
+    // makes its producer notify
+    l->idle.store( true , std::memory_order_seq_cst );
+    drain( *l , l->sent.load( std::memory_order_seq_cst ) , f );
+    }
   l->streaming = l->got > before;
+  }
+ }
+
+template< class T , std::size_t B >
+std::vector< T > MPSCInbox< T , B >::waitTake( void )
+{
+ std::vector< T > v;
+ auto look = [ & ] {
+  takeInto( v );
+  return( ! v.empty() );
+  };
+ // the looks of EventCount::await(), the flags raised only by the last
+ // look before the sleep, after the announcement [see EventCount.h]
+ if( look() )
+  return( v );
+ const auto end =
+   std::chrono::steady_clock::now() + std::chrono::nanoseconds( kWaitSpin );
+ for( unsigned i = 1 ; ; ++i ) {  // the clock every 64 looks
+  detail::spinPause();
+  if( look() )
+   return( v );
+  if( ( ( i & 63 ) == 0 ) && ( std::chrono::steady_clock::now() >= end ) )
+   break;
+  }
+ for( ; ; ) {
+  const EventCount::Key k = f_wait.prepareWait();
+  {
+   detail::CommitGuard cancel( [ & ] { f_wait.cancelWait( k ); } );
+   takeAll< true >( [ & ]( T & x ) { v.push_back( std::move( x ) ); } );
+   if( ! v.empty() )
+    return( v );
+   cancel.dismiss();
+   }
+  f_wait.commitWait( k );
+  if( look() )
+   return( v );
   }
  }
 
@@ -241,7 +285,7 @@ void MPSCInbox< T , B >::push( T v )
   Block * n = fresh( l );     // linked after it
   b->next.store( n , std::memory_order_release );
   l.in = b = n;
-  p = 0;
+  l.pos = p = 0;  // the place of the new block, also if the copy throws
   }
  ::new( b->slot( p ) ) T( std::move( v ) );
  l.pos = p + 1;
@@ -259,8 +303,20 @@ template< class T , std::size_t B >
 std::size_t MPSCInbox< T , B >::takeInto( std::vector< T > & out )
 {
  const std::size_t before = out.size();
- takeAll( [ & ]( T & v ) { out.push_back( std::move( v ) ); } );
+ takeAll< false >( [ & ]( T & v ) { out.push_back( std::move( v ) ); } );
  return( out.size() - before );
+ }
+
+template< class T , std::size_t B >
+template< class F >
+std::size_t MPSCInbox< T , B >::consume( F && f )
+{
+ std::size_t n = 0;
+ takeAll< false >( [ & ]( T & v ) {
+  ++n;
+  f( std::move( v ) );
+  } );
+ return( n );
  }
 
 template< class T , std::size_t B >

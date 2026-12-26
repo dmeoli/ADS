@@ -20,7 +20,8 @@ namespace ADS
 inline std::vector< LZ77Phrase > lz77ParseLinear( std::string_view s )
 {
  const std::size_t n = s.size();
- ADS_PRE( std::uint64_t( n ) < ( std::uint64_t( 1 ) << 32 ) - 1 );
+ checkLimit( n , ( std::uint64_t( 1 ) << 32 ) - 2 ,
+	     "lz77ParseLinear: a text of 2^32 - 1 bytes or more" );
  std::vector< LZ77Phrase > P;
  if( n == 0 )
   return( P );
@@ -29,8 +30,7 @@ inline std::vector< LZ77Phrase > lz77ParseLinear( std::string_view s )
  // increasing from the bottom: a place pops the larger ones, of which it is
  // the next smaller value, and the top is its previous smaller value
  std::vector< std::uint32_t > psv( n , none ) , nsv( n , none ) , stack;
- {
-  const auto sa = suffixArraySais( s );
+ withSuffixArray( s , [ & ]( const auto & sa ) {
   stack.reserve( 1024 );
   for( const std::size_t x : sa ) {
    while( ! stack.empty() && ( stack.back() > x ) ) {
@@ -41,7 +41,7 @@ inline std::vector< LZ77Phrase > lz77ParseLinear( std::string_view s )
     psv[ x ] = stack.back();
    stack.push_back( std::uint32_t( x ) );
    }
-  }
+  } );
  // the common prefix of the suffixes i and j < i, overlap included
  auto lcp = [ & ]( std::size_t i , std::uint32_t j ) -> std::size_t {
   if( j == none )

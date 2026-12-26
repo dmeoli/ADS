@@ -8,18 +8,18 @@
  \details The headers of `include/ADS/external` realize, beyond the book,
  the two-level memory of Aggarwal and Vitter and the algorithms that run in
  it, after chapters 1, Introduction, 4, List Ranking, and 5, Sorting Atomic
- Items, of Ferragina's book, i.e., the sorts by merging
- and by distribution with their lower bounds, the permutations and the
- ranking of a list. This page collects what the headers take for granted:
- the model and its notation (see \ref theory_external_notation), the cost of
- the elementary patterns of access (see \ref theory_external_costs), and,
- for each family of algorithms, the property on which its correctness rests
- and the argument behind its bound (from \ref theory_external_sort to
- \ref theory_external_lists), and the files of records on the disk of the
- machine, on which the model meets the real one (see
- \ref theory_external_files). The pseudocode of each algorithm is instead on
- the page of its header, in the comment of its function, together with the
- chapter of Ferragina's book, or the paper, that it follows.
+ Items, of Ferragina's book, i.e., the sorts by merging and by distribution
+ with their lower bounds, the permutations and the ranking of a list, and
+ the B-tree on the blocks of chapter 14 of Morin's book. This page collects
+ the model and its notation (see \ref theory_external_notation), the cost
+ of the elementary patterns of access (see \ref theory_external_costs),
+ and, for each family of algorithms, the property on which its correctness
+ rests and its bound (from \ref theory_external_sort to
+ \ref theory_external_btree); the proofs, the figures and the discussion
+ are in \manual{23-external,ch-23,chapter 23} of the manual, and the
+ pseudocode of each algorithm is on the page of its header, in the comment
+ of its function, together with the chapter of Ferragina's book, or the
+ paper, that it follows.
 
  \tableofcontents
 
@@ -36,7 +36,7 @@
  and an output) or more. `TwoLevelMemory.h` simulates it: every buffer is
  leased from a memory of \f$ M \f$ items, which a test reads back with its
  two counters of the I/Os, so that a bound of this page is checked on the
- run itself.
+ run itself (\manual{23-external,sec-23-1,section 23.1} of the manual).
 
  <table>
  <caption>The symbols of the headers of the area</caption>
@@ -101,96 +101,43 @@
  since `DiskReader` loads a block only when it is not the one in its buffer;
  hence the coordinated scans of the algorithms (a sorted file of requests
  read together with the file that answers them) cost the scans of the two
- files, and no more.
+ files, and no more (\manual{23-external,lem-23-1,Lemma 23.1} of the
+ manual).
 
  \section theory_external_sort Sorting
 
- <em>Theorem 1 (the lower bound of sorting).</em> A sort by comparisons of
- \f$ n \f$ atomic items in the two-level memory needs, for some
- \f$ t \f$ reads,
- \f[
-   \binom{M}{B}^t ( B! )^{\lceil n / B \rceil} \ge n! , \quad
-   \text{whence} \quad t = \Omega\Bigl( \frac{n}{B} \log_{M / B}
-   \frac{n}{M} \Bigr) , \tag{1}
- \f]
- plus the \f$ \lceil n / B \rceil \f$ writes of the output (Aggarwal and
- Vitter).
-
- Indeed, consider the tree of the executions, each node a read and its
- children the outcomes of the read. A read brings \f$ B \f$ items into a
- memory that holds \f$ M - B \f$ others, and what it can tell is the
- positions of the new items among the old ones, at most
- \f$ \binom{M}{B} \f$ outcomes, times the \f$ B! \f$ orders of the new items
- among themselves when the block is read for the first time, which happens
- \f$ \lceil n / B \rceil \f$ times. The leaves must tell apart the
- \f$ n! \f$ orders of the input, which gives (1); taking the logarithms,
- \f$ t \log \binom{M}{B} \ge n \log ( n / B ) - O( n ) \f$ and
- \f$ \log \binom{M}{B} = O( B \log ( M / B ) ) \f$, i.e., the bound of (1).
- `sortingLowerBound()` computes the least \f$ t \f$ with the logarithms of
- the factorials, so that a test can compare it with the I/Os counted.
-
- A permutation is no easier, once the writes are counted too: a write
- can put its block in any of \f$ n + 1 \f$ places of the output, and the
- condition
- \f[
-   ( ( n + 1 ) \binom{M}{B} )^t ( B! )^{\lceil n / B \rceil} \ge n! \tag{2}
- \f]
- gives \f$ t = \Omega( \min\{ n , \mathrm{sort}( n ) \} ) \f$
- (`permutingLowerBound()`): the minimum
- is \f$ n \f$, one read per item, only when \f$ B \f$ is smaller than the
- logarithm of the sort. Hence on the disk
- the cost of a sort is that of moving the items, not that of finding their
- order.
-
- The mergesort reaches (1). Its first pass forms the runs, reading
- \f$ R \f$ items at a time and sorting them in memory, which saves the
- \f$ \log_2 M \f$ lowest levels of the recursion; each further pass merges
- groups of \f$ k \f$ runs with a block of each in memory and one for the
- output, and reads and writes every block once. With
- \f$ \lceil n / R \rceil \f$ runs, the I/Os are
- \f[
-   2 \lceil n / B \rceil \bigl( 1 + \lceil \log_k \lceil n / R \rceil
-   \rceil \bigr) , \tag{3}
- \f]
- the value of `mergeSortIOs()`. With \f$ k = 2 \f$ (`binaryMergeSort()`)
- this is \f$ O( ( n / B ) \log_2 ( n / M ) ) \f$, and with
- \f$ k = M / B - 1 \f$ (`multiwayMergeSort()`) it is
- \f$ O( ( n / B ) \log_{M / B} ( n / M ) ) \f$, i.e., optimal by (1).
- The choice of the least head among
- \f$ k \f$ runs costs no I/O, and a tree of losers makes it with
- \f$ \lceil \log_2 k \rceil \f$ comparisons, one per level on the path of the
- winner. Replacement selection (the snow plow of Knuth) forms longer runs
- with a heap of \f$ M - 2 B \f$ items: an item larger than the last one
- written joins the current run, a smaller one the next run; on a random
- input the runs have \f$ 2 ( M - 2 B ) \f$ items on average, which saves a
- pass when the number \f$ \lceil n / R \rceil \f$ of the runs of the other
- way lies roughly between a power \f$ k^p \f$ and \f$ 2 k^p \f$, and a
- sorted input is one run.
-
- <em>Lemma 2 (the sample of the distribution).</em> Let the \f$ k - 1 \f$
- pivots be the items of ranks \f$ ( a + 1 ) , 2 ( a + 1 ) , \ldots \f$ of a
- sorted random sample of \f$ ( a + 1 ) k - 1 \f$ items, with
- \f$ a + 1 = \lceil 12 \ln k \rceil \f$. Then with probability at least
- \f$ 1 / 2 \f$ every bucket between two consecutive pivots has fewer than
- \f$ 4 n / k \f$ items.
-
- Indeed, cut the sorted input into \f$ k / 2 \f$ segments of \f$ 2 n / k \f$
- items each: a bucket with \f$ 4 n / k \f$ items or more contains a whole
- segment, and then no more than \f$ a \f$ items of the sample fall in that
- segment, while \f$ 2 ( a + 1 ) \f$ are expected there; by a bound of
- Chernoff this has probability at most \f$ e^{- ( a + 1 ) / 6} \le k^{-2} \f$,
- and the union over the \f$ k / 2 \f$ segments gives at most \f$ 1 / 2 \f$.
-
- Hence `distributionSort()` draws the sample again when a bucket is too
- large (at most twice), and with buckets of fewer than \f$ 4 n / k \f$ items
- the recursion has \f$ O( \log_{k / 4} ( n / M ) ) \f$ levels, each of
- which reads and writes every item once. The memory holds a block of the
- input, a block for each of the \f$ k \f$ buckets between the pivots and of
- the \f$ k - 1 \f$ buckets of the items equal to a pivot (which stop the
- recursion on repeated keys, as the three-way partition of quicksort does),
- a block of the output and the pivots; hence
- \f$ k = \lfloor ( M - B ) / ( 2 B + 1 ) \rfloor \f$, half the fan-in of the
- merge, and the same \f$ O( \mathrm{sort}( n ) ) \f$ I/Os on average.
+ A sort by comparisons of \f$ n \f$ atomic items in the two-level memory
+ needs \f$ \Omega( ( n / B ) \log_{M / B} ( n / M ) ) \f$ reads, plus the
+ \f$ \lceil n / B \rceil \f$ writes of the output (Aggarwal and Vitter),
+ since each read can tell at most \f$ \binom{M}{B} \f$ outcomes, times the
+ \f$ B! \f$ orders of a block read for the first time, against the
+ \f$ n! \f$ orders of the input
+ (\manual{23-external,thm-23-3,Theorem 23.3} of the manual;
+ `sortingLowerBound()` computes the least number of reads); a permutation
+ needs \f$ \Omega( \min\{ n , \mathrm{sort}( n ) \} ) \f$ I/Os, whose
+ minimum is \f$ n \f$ only when \f$ B \f$ is smaller than the logarithm of
+ the sort (\manual{23-external,thm-23-4,Theorem 23.4};
+ `permutingLowerBound()`), so that on the disk the cost of a sort is that
+ of moving the items, not that of finding their order. The mergesort forms
+ runs of \f$ R \f$ items in memory and then merges \f$ k \f$ runs per pass,
+ reading and writing every block once per pass, in
+ \f$ 2 \lceil n / B \rceil ( 1 + \lceil \log_k \lceil n / R \rceil
+ \rceil ) \f$ I/Os (`mergeSortIOs()`), optimal for
+ \f$ k = M / B - 1 \f$ (`multiwayMergeSort()`), with a tree of losers that
+ chooses the least head in \f$ \lceil \log_2 k \rceil \f$ comparisons
+ (\manual{23-external,lem-23-8,Lemma 23.8}); replacement selection, the
+ snow plow of Knuth, forms runs of \f$ 2 ( M - 2 B ) \f$ items on average
+ on a random input, and one run on a sorted one
+ (\manual{23-external,sec-23-4-2,section 23.4.2}). `distributionSort()`
+ takes \f$ k - 1 \f$ pivots from a random sample of
+ \f$ ( a + 1 ) k - 1 \f$ items, \f$ a + 1 = \lceil 12 \ln k \rceil \f$,
+ which with probability at least \f$ 1 / 2 \f$ leave every bucket below
+ \f$ 4 n / k \f$ items (\manual{23-external,lem-23-9,Lemma 23.9}); it draws
+ the sample again when a bucket is too large, keeps a bucket for the items
+ equal to each pivot, which stops the recursion on repeated keys, and has
+ \f$ k \f$ about half the fan-in of the merge, with the same
+ \f$ O( \mathrm{sort}( n ) ) \f$ I/Os on average
+ (\manual{23-external,sec-23-4-3,section 23.4.3}).
 
  <table>
  <caption>The sorts of the area</caption>
@@ -206,70 +153,47 @@
      <td>randomized, fan-in about half that of the merge</td></tr>
  </table>
 
- On \f$ D \f$ disks read in parallel, the striping (the \f$ D \f$ disks as
- one with blocks of \f$ D B \f$ items) turns either sort into one of
- \f$ O( ( n / D B ) \log_{M / D B} ( n / M ) ) \f$ I/Os, which loses a
- factor \f$ 1 - \log_{M / B} D \f$ in the base of the logarithm; Greed Sort of
- Nodine and Vitter recovers the optimum. The functions of the area simulate
- one disk.
+ On \f$ D \f$ disks read in parallel, the striping turns either sort into
+ one of \f$ O( ( n / D B ) \log_{M / D B} ( n / M ) ) \f$ I/Os, which the
+ Greed Sort of Nodine and Vitter improves to the optimum; the functions of
+ the area simulate one disk.
 
  \section theory_external_permute Permuting
 
  `permuteDirect()` reads \f$ \mathit{in}[ \pi( i ) ] \f$ for
- \f$ i = 0 , 1 , \ldots \f$ and writes the output by a scan: at most
- \f$ n \f$ reads, fewer when consecutive positions fall in one block.
- `permuteBySorting()` instead sorts the pairs \f$ \langle i , \pi( i )
- \rangle \f$ by \f$ \pi( i ) \f$, fills in \f$ \mathit{in}[ \pi( i ) ] \f$
- by one scan of the input, which is now read in order, and sorts the triples
- back by \f$ i \f$: two sorts and three scans, \f$ O( \mathrm{sort}( n ) ) \f$;
- by (2) the better of the two is optimal, the direct one only when
- \f$ B \f$ is below the logarithm of the sort.
+ \f$ i = 0 , 1 , \ldots \f$ and writes the output by a scan, in at most
+ \f$ n \f$ reads, while `permuteBySorting()` sorts the pairs
+ \f$ \langle i , \pi( i ) \rangle \f$ by \f$ \pi( i ) \f$, fills in the
+ items by one scan of the input and sorts the triples back by \f$ i \f$,
+ in \f$ O( \mathrm{sort}( n ) ) \f$; by the lower bound of the
+ permutations the better of the two is optimal
+ (\manual{23-external,sec-23-4-4,section 23.4.4} of the manual).
 
  \section theory_external_lists Ranking a list
 
  In memory a list is ranked in \f$ O( n ) \f$ time by a walk back from the
- tail (`listRank()`), which on the disk costs up to one I/O per item. The
- algorithms of the area avoid the walk in two ways, both from the parallel
- algorithms.
-
- <em>Lemma 3 (pointer jumping).</em> Start from \f$ s[ i ] =
- \mathit{succ}[ i ] \f$, and \f$ r[ i ] = 1 \f$ but at the tail, where it is
- 0; if each round sets, for all the items at once,
- \f[
-   r[ i ] \gets r[ i ] + r[ s[ i ] ] , \qquad s[ i ] \gets s[ s[ i ] ] ,
-   \tag{4}
- \f]
- then after \f$ j \f$ rounds \f$ r[ i ] \f$ is the number of links from
- \f$ i \f$ to \f$ s[ i ] \f$, which is \f$ \min\{ 2^j , r( i ) \} \f$ away
- (Wyllie).
-
- Indeed, (4) adds the length of the jump of \f$ s[ i ] \f$ to that of
- \f$ i \f$, and by induction on \f$ j \f$ both are \f$ 2^{j-1} \f$ unless the
- tail is reached. Hence \f$ \lceil \log_2 n \rceil \f$ rounds rank the list,
- with \f$ O( n \log n ) \f$ operations (`listRankPointerJumping()`). A round
- of (4) is a parallel step
- \f$ A[ a_i ] \gets \mathrm{op}( A[ a_i ] , A[ b_i ] ) \f$, and
- `parallelStep()` makes it on the disk by sorting the requests by
- \f$ b_i \f$, answering them by one scan of \f$ A \f$, sorting them back by
- \f$ a_i \f$ and applying them by a second scan; thus any parallel
- algorithm of \f$ T \f$ steps on \f$ n \f$ processors costs
- \f$ \tilde O( ( n / B ) T ) \f$ I/Os, and `externalPointerJumping()`
- \f$ \tilde O( ( n / B ) \log n ) \f$.
-
- The logarithm goes away by recursion. If \f$ I \f$ is an
- <em>independent set</em>, i.e., no item of \f$ I \f$ is the successor of
- another item of \f$ I \f$ nor the tail, the items whose successor is in
- \f$ I \f$ can jump over it, adding its rank to their own; the remaining
- list is ranked recursively, and each item of \f$ I \f$ then gets the rank
- of its successor plus its own. With \f$ | I | \ge n / 8 \f$ and each level
- made of a constant number of sorts and scans (the joins of each record
- with the record of its successor),
- \f[
-   T( n ) = \tilde O( n / B ) + T( 7 n / 8 ) = \tilde O( n / B ) , \tag{5}
- \f]
- since the sizes of the levels decrease geometrically
- (`externalListRank()`). The independent
- sets come in two kinds.
+ tail (`listRank()`), which on the disk costs up to one I/O per item; the
+ algorithms of the area replace the walk by two techniques of the parallel
+ algorithms. Pointer jumping (Wyllie) sets, in each round and for all the
+ items at once, \f$ r[ i ] \gets r[ i ] + r[ s[ i ] ] \f$ and
+ \f$ s[ i ] \gets s[ s[ i ] ] \f$, which doubles the jumps, so that
+ \f$ \lceil \log_2 n \rceil \f$ rounds rank the list with
+ \f$ O( n \log n ) \f$ operations (`listRankPointerJumping()`,
+ \manual{23-external,lem-23-10,Lemma 23.10} of the manual). A round is a
+ parallel step \f$ A[ a_i ] \gets \mathrm{op}( A[ a_i ] , A[ b_i ] ) \f$,
+ which `parallelStep()` makes on the disk in two sorts and three scans, so
+ that \f$ T \f$ steps on \f$ n \f$ processors cost
+ \f$ \tilde O( ( n / B ) T ) \f$ I/Os
+ (\manual{23-external,lem-23-11,Lemma 23.11}), and
+ `externalPointerJumping()` \f$ \tilde O( ( n / B ) \log n ) \f$.
+ `externalListRank()` removes instead an <em>independent set</em> \f$ I \f$
+ (no item of \f$ I \f$ the successor of another nor the tail), whose items
+ the predecessors jump over, ranks the rest recursively and puts the items
+ of \f$ I \f$ back; with \f$ | I | \ge n / 8 \f$ and a constant number of
+ sorts and scans per level the sizes decrease geometrically, and the
+ ranking takes \f$ \tilde O( n / B ) \f$ I/Os
+ (\manual{23-external,lem-23-12,Lemma 23.12}), i.e.,
+ \f$ \Theta( \mathrm{sort}( n ) ) \f$, which is optimal (Chiang et al.).
 
  <table>
  <caption>The independent sets of the area</caption>
@@ -286,179 +210,83 @@
      <td>\f$ O( \log^* n ) \f$</td></tr>
  </table>
 
- An item enters the random set with probability \f$ 1 / 4 \f$ (its own coin
- heads, that of its successor tails), and two items of the set cannot be
- consecutive, since the successor of one shows tails. The deterministic
- coin tossing of Cole and Vishkin starts from the colors
- \f$ c[ i ] = i \f$, which differ on adjacent items, and replaces at each
- round \f$ c[ i ] \f$ by \f$ 2 \pi + z \f$, with \f$ \pi \f$ the lowest bit
- in which \f$ c[ i ] \f$ and \f$ c[ \mathit{succ}[ i ] ] \f$ differ and
- \f$ z \f$ the value of that bit in \f$ c[ i ] \f$.
-
- <em>Lemma 4 (deterministic coin tossing).</em> If adjacent colors differ
- before a round, they differ after it, and colors of \f$ b \f$ bits become
- colors of \f$ \lceil \log_2 b \rceil + 1 \f$ bits.
-
- Indeed, if \f$ i \f$ and its successor \f$ j \f$ get the same new color,
- they have the same \f$ \pi \f$ and the same bit \f$ \pi \f$; but
- \f$ \pi \f$ is a bit in which the old colors of \f$ i \f$ and \f$ j \f$
- differ, a contradiction. The new color is at most \f$ 2 ( b - 1 ) + 1 \f$,
- which has \f$ \lceil \log_2 b \rceil + 1 \f$ bits. Hence after
- \f$ O( \log^* n ) \f$ rounds the colors are in \f$ \{ 0 , \ldots , 5 \} \f$,
- and the items of colors 5, 4 and 3 in turn take the least color of
- \f$ \{ 0 , 1 , 2 \} \f$ that neither neighbor has, which keeps the colors
- proper since the items of one color are not adjacent. The local minima of
- three colors are independent, and between two consecutive local minima
- there are at most 3 other items. `listRankIndependentSet()` runs the
- recursion in memory with either set; on the disk the deterministic sets
- would repeat the joins of their \f$ O( \log^* n ) \f$ rounds at every
- level, and the area uses them only in memory. The optimal parallel
- rankings of Cole and Vishkin and of Anderson and Miller use the same sets
- to reach \f$ O( n ) \f$ operations in \f$ O( \log n ) \f$ time, and on the
- disk \f$ \Theta( \mathrm{sort}( n ) ) \f$, the bound of (5), is optimal
- (Chiang et al.).
+ The deterministic coin tossing of Cole and Vishkin replaces at each round
+ the color of an item by twice the lowest bit \f$ \pi \f$ in which it
+ differs from the color of its successor, plus the value of that bit,
+ which keeps adjacent colors different and takes colors of \f$ b \f$ bits
+ to \f$ \lceil \log_2 b \rceil + 1 \f$ bits
+ (\manual{23-external,lem-23-13,Lemma 23.13}), hence six colors after
+ \f$ O( \log^* n ) \f$ rounds and three after three more steps, whose
+ local minima are independent with at most 3 items between two of them
+ (\manual{23-external,lem-23-14,Lemma 23.14}, which also bounds the random
+ set). `listRankIndependentSet()` runs the recursion in memory with either
+ set; on the disk the deterministic sets would repeat the joins of their
+ rounds at every level, and the area uses them only in memory.
 
  \section theory_external_files Files on the disk of the machine
 
- The structures of the model keep their blocks in memory and count the
- I/Os, which is what the bounds of the area are stated in; an algorithm
- whose data do not fit in the memory of the machine needs instead files on
- its disk, and `RecordFile.h` gives the least of them that the scans and the
- sorts of this page need: a `RecordFile` of records of a trivially copyable
- type, written as their bytes, appended at its end and read in order, a
- `RecordWriter` that appends through a buffer of records, and a
- `TempDirectory` that holds the files of a run and is removed with them.
- With buffers of \f$ b \f$ records a scan of \f$ n \f$ records makes
- \f$ \lceil n / b \rceil \f$ reads of the system, so that \f$ b \f$ plays
- the part of \f$ B \f$ in the model; since a disk (and, to a lesser
- extent, an SSD) moves a large contiguous piece of a file much faster than
- as many small ones, the default buffer is of 1 MB, i.e., some hundreds of
- the blocks of the file system. A writer opens its file only to write a
- full buffer, and closes it after, so that a program may keep one writer
- for each of thousands of files (e.g., the buckets of a search with
- delayed duplicate detection, in which the successors of a bucket are
- distributed among the files of the buckets they belong to, as in the
- hash-based search of Korf), at the price of an opening of the file per
- buffer, which is small against the transfer of 1 MB. Unlike STXXL (Dementiev,
- Kettner and Sanders) the files have neither their own blocks nor
- asynchronous I/O, which leaves the caching to the operating system: the
- algorithms that use them read and write each file by long sequential
- scans, the pattern on which the cache and the read-ahead of the system are
- at their best.
+ `RecordFile.h` gives the least of the files on the disk of the machine
+ that the scans and the sorts of this page need, when the data do not fit
+ in its memory: a `RecordFile` of records of a trivially copyable type,
+ appended at its end and read in order, a `RecordWriter` that appends
+ through a buffer of records, and a `TempDirectory` that holds the files of
+ a run and is removed with them. With buffers of \f$ b \f$ records a scan
+ of \f$ n \f$ records makes \f$ \lceil n / b \rceil \f$ reads of the
+ system, so that \f$ b \f$ plays the part of \f$ B \f$, and the default
+ buffer is of 1 MB, since a disk moves a large contiguous piece of a file
+ much faster than many small ones; a writer opens its file only to write a
+ full buffer, so that a program may keep one writer for each of thousands
+ of files (e.g., the buckets of the hash-based search of Korf), and,
+ unlike STXXL, the files leave the caching to the operating system
+ (\manual{23-external,lem-23-15,Lemma 23.15} and
+ \manual{23-external,sec-23-6,section 23.6} of the manual).
 
  \section theory_external_persistence Persistence and mapped files
 
- A static structure (a succinct index, a filter, a minimal perfect hash
- function) is built once and queried many times, and `Persistence.h`
- writes it to a file by `store()` and reads it back by `restore()`, or
- maps the file by `restoreMapped()` [see `MappedFile.h`]. In the format,
- each array of numbers starts on a multiple of 64 bytes of the file, and
- its allocator (`MappableAllocator`, or the one of the words of a
- `BitVector`) returns the bytes of the mapping instead of new memory and
- constructs nothing over them. Hence a structure of \f$ k \f$ numbers and
- \f$ m \f$ arrays opens in \f$ O( k + m ) \f$ time, whatever the lengths of
- its arrays, and its pages are read at their first access, as the blocks
- of the model are read at their first I/O; the checks that need no scan of
- the arrays (the magic numbers, the sizes of the header, of the payload
- and of the trailer, and the invariants of the sizes) are made at once,
- while the checksum of the whole file is computed only by `restore()` or
- when asked.
+ `Persistence.h` writes a static structure (a succinct index, a filter, a
+ minimal perfect hash function) to a file by `store()` and reads it back
+ by `restore()`, or maps the file by `restoreMapped()` [see
+ `MappedFile.h`]: each array of numbers starts on a multiple of 64 bytes of
+ the file, and its allocator returns the bytes of the mapping, so that a
+ structure of \f$ k \f$ numbers and \f$ m \f$ arrays opens in
+ \f$ O( k + m ) \f$ time, whatever the lengths of its arrays, its pages
+ being read at their first access, and only the checks that need no scan
+ of the arrays are made at once, the checksum of the whole file being
+ computed by `restore()` or when asked
+ (\manual{23-external,lem-23-16,Lemma 23.16} of the manual).
 
  \section theory_external_btree The B-tree on the blocks of Morin's book
 
- The `BlockStore` of chapter 14 of Morin's book (`BlockStore.h`) is the disk
- of the external memory model as an array of blocks, whose read and write
- are the I/Os, and the B-tree on it (`BlockBTree.h`) keeps in each node from
- \f$ B - 1 \f$ to \f$ 2 B - 1 \f$ keys, the root from 0 or 1, the leaves at
- one depth, so that a search reads \f$ O( \log_B n ) \f$ blocks.
-
- <em>Lemma 5 (the splits, merges and borrows of the B-tree).</em> From the
- empty tree, \f$ m \f$ insertions and removals make at most \f$ 3 m / 2 \f$
- splits, merges and borrows (Lemma 14.1 of Morin's book), and a sequence of
- two insertions and two removals at a leaf of \f$ 2 B - 2 \f$ keys makes a
- split, a borrow and a merge, so that \f$ \Theta( m ) \f$ is reached for
- any \f$ B \f$.
-
- Indeed, keep one credit on each node but the root with \f$ B - 1 \f$
- keys and three on each node with \f$ 2 B - 1 \f$ keys: each operation
- creates at most three, and two pay each restructuring. A split takes the
- three credits of its node, one for its new node of \f$ B - 1 \f$ keys
- and two for itself; a merge takes the credits of its two nodes of
- \f$ B - 2 \f$ and \f$ B - 1 \f$ keys; the borrow that ends a removal
- takes the credit of the node in underflow and one new credit, and two
- more new ones if both nodes are left with \f$ B - 1 \f$ keys (exercise
- 14.5 draws them on the figures). The cycle of the
- second claim is the test `ods.ex14.6.restructures`: the two insertions
- make a leaf of \f$ 2 B \f$ keys, split into \f$ B \f$ and \f$ B - 1 \f$, the
- first removal leaves \f$ B - 2 \f$ keys beside a sibling of \f$ B \f$,
- which lends one, and the second leaves \f$ B - 2 \f$ beside \f$ B - 1 \f$,
- which merges them back into a leaf of \f$ 2 B - 2 \f$ keys.
-
- <em>Lemma 6 (the restructurings far from the bounds).</em> If every node
- that a restructuring writes has at least \f$ \alpha B \f$ keys more than
- its lower bound and fewer than its upper bound, for a constant
- \f$ \alpha > 0 \f$, then \f$ m \f$ operations make \f$ O( m / B ) \f$
- restructurings.
-
- Indeed, let the potential be \f$ \sum_u \max\{ 0 , \alpha B - d( u ) \} \f$,
- \f$ d( u ) \f$ the distance of the number of keys of \f$ u \f$ from its
- nearer bound: an operation changes the keys of one leaf by one, and each
- restructuring adds a key to the parent, both raising the potential by at
- most one per node touched; a restructuring of a node at its bound lowers
- the potential of that node by \f$ \alpha B \f$ and writes \f$ O( 1 ) \f$
- nodes at potential 0, so that the restructurings are \f$ O( 1 / B ) \f$ of
- the units the operations bring. The policy `WIDE` (exercise 14.6) keeps
- \f$ B - 1 \f$ to \f$ 3 B - 1 \f$ keys, splits \f$ 3 B \f$ keys into two
- nodes of about \f$ 1.5 B \f$, merges a node in underflow with its sibling
- whenever the two have at most \f$ 2.5 B \f$ keys, before it is needed,
- the merged node having from \f$ 2 B - 2 \f$ to \f$ 2.5 B \f$ keys, and
- otherwise shares their keys at more than \f$ 1.25 B \f$ each; the policy
- `THREE` (exercise 14.7) keeps the bounds of the book and shares the keys
- of a node in overflow with a sibling into two nodes, if they can stay
- \f$ B / 4 \f$ below the top, or into three of about \f$ 4 B / 3 \f$, and
- those of a node in underflow with two siblings into two nodes or three in
- the same way, so that every node written has between about \f$ 7 B / 6 \f$
- and \f$ 7 B / 4 \f$ keys. Both meet the condition, with
- \f$ \alpha = 1 / 4 \f$ and \f$ \alpha = 1 / 8 \f$ for \f$ B \ge 8 \f$,
- and the cycle of Lemma 5 costs them nothing after its first round. On a
- tree of two leaves, where its moves lack the siblings, `THREE` lets the
- leaves hold down to \f$ \lambda = \max( 1 , \lfloor B / 2 \rfloor ) \f$
- keys; a leaf below \f$ \lambda \f$ is merged with the other one into a
- root leaf if that leaf has at most \f$ 2 B - 1 - \lfloor B / 4 \rfloor \f$
- keys, and otherwise the two share their keys, more than about
- \f$ 7 B / 8 \f$ and at most about \f$ 5 B / 4 \f$ each. The split of a
- root leaf of \f$ 2 B \f$ keys gives two leaves of \f$ B \f$ and
- \f$ B - 1 \f$, about \f$ B / 2 \f$ above \f$ \lambda \f$, and the root
- leaf of a merge is \f$ B / 4 \f$ below the top; hence these nodes too are
- \f$ B / 8 \f$ from their bounds, the bound of a leaf changes only when a
- restructuring rewrites it (from two leaves to three, or back), and the
- cycle of Lemma 5 at a root leaf costs a single split. The internal children
- of a root of two children follow the rules of the book, but their keys
- change only by the restructurings below them, \f$ O( m / B ) \f$, and so do
- their restructurings.
-
- <em>Lemma 7 (the internal nodes).</em> A B-tree of \f$ n \f$ keys whose root
- is not a leaf has at most \f$ ( ( n + 1 ) / B + B - 3 ) / ( B - 1 ) \f$
- internal nodes, \f$ O( n / B^2 ) \f$ (exercise 14.3).
-
- Indeed, with \f$ L \f$ leaves and \f$ I \f$ internal nodes, the internal
- nodes hold \f$ L - 1 \f$ keys (one fewer than their children, which are
- the \f$ I + L - 1 \f$ nodes but the root) and the leaves at least
- \f$ ( B - 1 ) L \f$, so that \f$ n \ge B L - 1 \f$; and the children are at
- least \f$ 2 + B ( I - 1 ) \f$, so that
- \f$ I \le ( L + B - 3 ) / ( B - 1 ) \f$.
-
- The recursion of the code of the book holds a node per level while it
- goes back up, \f$ \Theta( B \log_B n ) \f$ words of internal memory,
- against the \f$ O( B + \log_B n ) \f$ that the introduction of the chapter
- claims (exercise 14.4): `BlockBTree` keeps the path as the indices of the
- blocks and of the children, \f$ O( \log_B n ) \f$ words, and at most five
- nodes at once, reading a parent again on the way up only when a
- restructuring or the successor of a removed key reaches it, which the
- amortized bound of Lemma 5 keeps at \f$ O( 1 ) \f$ reads per operation more
- than the descent. Exercises 14.1 and 14.2 are the test
- `ods.ex14.1.figure`, on the tree of figure 14.2, and exercise 14.8 is the
- removal of `BPlusTree` (see \ref theory_tree_btree).
+ The `BlockStore` of chapter 14 of Morin's book (`BlockStore.h`) is the
+ disk of the model as an array of blocks, whose read and write are the
+ I/Os, and the B-tree on it (`BlockBTree.h`) keeps in each node from
+ \f$ B - 1 \f$ to \f$ 2 B - 1 \f$ keys, the leaves at one depth, so that a
+ search reads \f$ O( \log_B n ) \f$ blocks
+ (\manual{23-external,thm-23-1,Theorem 23.1} of the manual) and an
+ insertion or a removal reads and writes \f$ O( \log_B n ) \f$
+ (\manual{23-external,thm-23-2,Theorem 23.2}). From the empty tree,
+ \f$ m \f$ operations make at most \f$ 3 m / 2 \f$ splits, merges and
+ borrows (Lemma 14.1 of Morin's book), and a cycle of two insertions and
+ two removals at a leaf of \f$ 2 B - 2 \f$ keys makes a split, a borrow and
+ a merge, so that \f$ \Theta( m ) \f$ is reached for any \f$ B \f$ (the
+ test `ods.ex14.6.restructures`,
+ \manual{23-external,lem-23-4,Lemma 23.4}). If every node that a
+ restructuring writes is at least \f$ \alpha B \f$ keys from its bounds,
+ \f$ m \f$ operations make \f$ O( m / B ) \f$ restructurings
+ (\manual{23-external,lem-23-5,Lemma 23.5}), and the policies `WIDE`
+ (exercise 14.6, from \f$ B - 1 \f$ to \f$ 3 B - 1 \f$ keys) and `THREE`
+ (exercise 14.7, the keys shared with one or two siblings into two or
+ three nodes) meet this condition, the latter with a looser lower bound
+ \f$ \lambda = \max( 1 , \lfloor B / 2 \rfloor ) \f$ on a tree of two
+ leaves (\manual{23-external,lem-23-6,Lemma 23.6}). A B-tree of \f$ n \f$
+ keys whose root is not a leaf has \f$ O( n / B^2 ) \f$ internal nodes
+ (exercise 14.3, \manual{23-external,lem-23-7,Lemma 23.7}); `BlockBTree`
+ keeps the path as the indices of the blocks and of the children,
+ \f$ O( \log_B n ) \f$ words instead of the node per level of the
+ recursion of the book (exercise 14.4), and at most five nodes at once
+ (\manual{23-external,sec-23-3-7,section 23.3.7}). Exercises 14.1 and
+ 14.2 are the test `ods.ex14.1.figure`, and exercise 14.8 is the removal
+ of `BPlusTree` (see \ref theory_tree_btree).
 
  \section theory_external_refs References
 

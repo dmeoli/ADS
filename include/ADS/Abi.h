@@ -16,10 +16,11 @@
  * inlined in the searches [see SimdInline.h], the namespace that Highway
  * gives it (`none` without Highway), e.g., `abi_s1c1b0_N_AVX2` for the
  * vectors of Highway, the CAS of 16 bytes, no Boost and AVX2. The kernels
- * on arrays [see Simd.h] are chosen by Highway when the program runs, and
- * change nothing here. The defaults of the first two are those of the
- * target, that of `ADS_FLATHASH_BOOST` is 0, and all are defined here, so
- * that every header sees the same.
+ * on arrays [see Simd.h], compiled for the same set or chosen by Highway
+ * when the program runs (`ADS_SIMD_DISPATCH`), change nothing here. The
+ * defaults of the first two are those of the target, that of
+ * `ADS_FLATHASH_BOOST` is 0, and all are defined here, so that every
+ * header sees the same.
  *
  * The names stay those of `ADS`, since the members of an inline namespace
  * are found as members of the namespace around it, while the names that

@@ -210,7 +210,8 @@ lz77Parse( std::string_view s ,
 /// 7 & \quad \textbf{return}\ s
 /// \end{array}}
 /// \f]
-/// \pre each copy refers to symbols already decoded
+/// \throws malformed_input if a copy refers to symbols not yet decoded
+///         (since 0.2.0)
 [[nodiscard]] inline std::string
 lz77Decode( const std::vector< LZ77Phrase > & P );
 
@@ -301,7 +302,8 @@ lzssParse( std::string_view s ,
 /// 6 & \quad \textbf{return}\ s
 /// \end{array}}
 /// \f]
-/// \pre each copy refers to symbols already decoded
+/// \throws malformed_input if a copy refers to symbols not yet decoded
+///         (since 0.2.0)
 [[nodiscard]] inline std::string
 lzssDecode( const std::vector< LZSSPhrase > & P );
 
@@ -353,7 +355,8 @@ lzssDecode( const std::vector< LZSSPhrase > & P );
 /// 6 & \quad \textbf{return}\ s
 /// \end{array}}
 /// \f]
-/// \pre `maxPhrases > 0`, each identifier refers to a phrase
+/// \pre `maxPhrases > 0`
+/// \throws malformed_input if an identifier refers to no phrase (since 0.2.0)
 [[nodiscard]] inline std::string lz78Decode(
   const std::vector< LZ78Phrase > & P ,
   std::size_t maxPhrases = std::numeric_limits< std::size_t >::max() );
@@ -402,7 +405,8 @@ lzwEncode( std::string_view s );
 /// 7 & \quad \textbf{return}\ s
 /// \end{array}}
 /// \f]
-/// \pre each identifier is a phrase, or the one being built
+/// \throws malformed_input if an identifier is neither a phrase nor the
+///         one being built (since 0.2.0)
 [[nodiscard]] inline std::string
 lzwDecode( const std::vector< std::uint32_t > & I );
 

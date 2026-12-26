@@ -182,7 +182,8 @@ arithmeticDecodeExact( const std::string & bits , std::size_t n ,
 		       const std::map< C , Rational > & prob )
 {
  for( char b : bits )
-  ADS_PRE( ( b == '0' ) || ( b == '1' ) );
+  ADS_REQUIRE_INPUT( ( b == '0' ) || ( b == '1' ) ,
+		     "a bit of an arithmetic code" );
  const auto f = detail::cumulative( prob );
  const Rational x = detail::dyadic( bits );
  Rational l( 0 ) , s( 1 );

@@ -50,10 +50,49 @@
  * task is allocated. `invoke( f , g )` pushes \f$ g \f$ as a task on the
  * deque of the caller and runs \f$ f \f$; then it takes \f$ g \f$ back and
  * runs it, unless a thief stole it, in which case it waits for \f$ g \f$
- * while stealing other tasks (the leapfrogging of Wagner and Calder). Calls
+ * while stealing other tasks from any deque (a random victim first, then
+ * all of them in turn), a join by stealing any task, which is not the
+ * leapfrogging of Wagner and Calder, where the joiner steals only from the
+ * thief of \f$ g \f$. Calls
  * of `bulk()` and `invoke()` nest to any depth, on any thread of the pool;
  * a thread outside the pool takes the place of the \f$ p \f$-th, one at a
  * time (the others wait for it on a mutex).
+ *
+ * Each thread keeps a stack of the pools whose calls it is in, each with
+ * its slot there: a worker has its pool at the bottom, and a call of a pool
+ * not on the stack pushes it, with the slot of the \f$ p \f$-th, until it
+ * returns. A thread is inside a call of a pool, and keeps its slot there,
+ * whenever the pool is anywhere on its stack, also below a call of another
+ * pool (a pool \f$ A \f$, then \f$ B \f$, then \f$ A \f$ again), so that
+ * it never waits for a place that it holds. The locks obey two rules (since
+ * 0.2.0): (i) `bulk()` and `invoke()` wait on the mutex of the slot of the
+ * \f$ p \f$-th only on a thread whose stack is empty, i.e., that holds no
+ * place of any pool, while on a thread inside a call of another pool they
+ * take it if it is free and otherwise make their calls on the caller, one
+ * after the other; (ii) `run()` takes the mutex of the runs before that of
+ * the slot, never while it holds the slot of its own pool, since a run
+ * inside a call of the pool is refused, and waits for the two only on a
+ * thread whose stack is empty: on a thread inside a call of another pool it
+ * takes them if they are free and is refused otherwise, since its calls,
+ * which may wait for each other, cannot be made one after the other on the
+ * caller. Hence a thread that holds a place of a pool never waits for a
+ * mutex of a pool, and no two threads wait for each other on them.
+ *
+ * The entry of a call is thus one ordered protocol: `run()` takes the mutex
+ * of the runs and then the slot of the \f$ p \f$-th, `bulk()` and
+ * `invoke()` the slot alone, and each releases them on return. The mutex of
+ * the runs is held only by the caller of a run, from its entry to its
+ * return; the slot, by the caller of a call from outside the pool, for the
+ * time of the call. A thread that waits for the slot holds at most the
+ * mutex of the runs of the same pool (its stack is empty), and a thread that
+ * holds the slot waits for no mutex at all (its stack is not empty), so that
+ * a chain of waits has at most two links (a caller of `run()` waiting for
+ * the mutex of the runs, held by another caller waiting for the slot, held
+ * by a call that waits for nothing) and no cycle; every holder therefore
+ * returns as soon as its calls do, and releases what it holds. The callers
+ * waiting on one mutex are served in the order of the mutex, with no
+ * fairness promised: a caller of `run()` that holds the mutex of the runs
+ * may wait while further calls of `bulk()` take the slot before it.
  *
  * `run( p , f )` runs the \f$ p \f$ calls of long-lived workers (see
  * \ref theory_parallel_workers): the caller runs \f$ f( 0 ) \f$ (the call in
@@ -67,7 +106,13 @@
  * threads; a call that returns earlier may leave its worker to claim another
  * call after it. A run is the only one of the pool for its time; while it
  * lasts the workers that are not among its \f$ p - 1 \f$ keep running the
- * tasks, the nested jobs of the calls among them.
+ * tasks, the nested jobs of the calls among them. The mark of the caller
+ * belongs to the frame of the call (since 0.2.0): a task that a thread
+ * steals while it waits inside a call, the caller of a run included, runs
+ * with `isRunCaller()` false, and the mark is back when it returns, while
+ * the stack of the pools and the marks of the runtimes that do not nest
+ * [see `detail::InsideCall` in `Executor.h`] are kept, since the thread
+ * still holds what they describe.
  *
  * With work \f$ W \f$ and depth \f$ D \f$, the work stealing runs in
  * expected time \f$ W / p + O( D ) \f$ (Blumofe and Leiserson), and a job of
@@ -75,21 +120,35 @@
  * \f$ n c / p + c + ( p - 1 ) \sigma / 2 \f$ after the wake-up,
  * \f$ \sigma \f$ the time of a steal, since its \f$ h \f$ tokens are
  * stolen one at a time from the top of one deque and each thief claims
- * calls as soon as it holds one; a steal costs one compare-and-swap, a
- * claim one fetch-and-add on the line of the job.
+ * calls as soon as it holds one; a steal costs one compare-and-swap, and
+ * so does a claim, on the line of the job. A claim takes a run of
+ * \f$ \max\{ 1 , \lfloor r / ( 2 p ) \rfloor \} \f$ consecutive calls
+ * when \f$ r \f$ are left (the guided schedule of Polychronopoulos and
+ * Kuck, since 0.2.0; one call per claim before), so that a job makes
+ * \f$ O( p \log( n / p ) ) \f$ claims instead of \f$ n \f$, and the bound
+ * above still holds, since a run of \f$ k > 1 \f$ calls claimed with
+ * \f$ r \ge 2 p k \f$ left ends before the others run out of calls.
  *
  * The contracts [see `Contract.h`]: \f$ p \ge 1 \f$; the pool outlives the
  * calls; an exception thrown by \f$ f \f$ in `bulk()` stops the claims and
  * is thrown again by `bulk()` once the calls already started have returned,
  * the same for \f$ f \f$ and \f$ g \f$ in `invoke()`; `run( p , f )` needs
  * \f$ p - 1 \f$ workers idle besides the caller (all of them if it is called
- * from outside the pool with \f$ p \f$ its threads), and throws again the
- * first exception of its calls once all have returned. The operations are
- * defined in `ThreadPool.tpp`.
+ * from outside the pool with \f$ p \f$ its threads), checked at the level 3
+ * [see `ADS_RUN_WITNESS_MS` in `Executor.h`], and, for \f$ p > 1 \f$, a
+ * caller that is not inside a call of the pool (checked at every level,
+ * `NDEBUG` included: a run nested in a call of `bulk()` or of another run
+ * could wait forever for the workers held by the enclosing call), and
+ * throws again the first exception of its calls once all have returned.
+ * The operations are defined in `ThreadPool.tpp`.
  *
  * \see D. Chase, Y. Lev, Dynamic circular work-stealing deque, ACM
  *      Symposium on Parallelism in Algorithms and Architectures (SPAA),
  *      21-28, 2005, doi:10.1145/1073970.1073974
+ * \see C. D. Polychronopoulos, D. J. Kuck, Guided self-scheduling: a
+ *      practical scheduling scheme for parallel supercomputers, IEEE
+ *      Transactions on Computers C-36(12), 1425-1439, 1987,
+ *      doi:10.1109/TC.1987.5009495
  * \see R. D. Blumofe, C. E. Leiserson, Scheduling multithreaded
  *      computations by work stealing, Journal of the ACM 46(5), 720-748,
  *      1999, doi:10.1145/324133.324234
@@ -121,6 +180,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Portable.h"
 #include "ADS/concurrent/EventCount.h"
 #include "ADS/concurrent/WorkStealingDeque.h"
 #include "ADS/parallel/Executor.h"
@@ -176,7 +236,12 @@ class ThreadPool
   }
 
  /// the calls \f$ f( 0 ) , \ldots , f( n - 1 ) \f$ on the threads of the
- /// pool, returning when all have returned
+ /// pool, returning when all have returned; on the caller, one after the
+ /// other, if it is inside a call of another pool and the slot of the
+ /// \f$ p \f$-th is taken (since 0.2.0); the room of the \f$ h \f$ tokens
+ /// is made in the deque before the first is pushed, so that an allocation
+ /// that throws leaves no token of the job, which lives in the frame of the
+ /// call, behind it (since 0.2.0; see \ref theory_concurrent_exceptions)
  ///
  /// In pseudocode (a job of tokens on the deques of Chase and Lev, beyond
  /// the book), \f$ D_s \f$ the deque of the slot \f$ s \f$ of the caller:
@@ -188,8 +253,9 @@ class ThreadPool
  ///     \ \textbf{return} \cr
  /// 3 & \quad J \gets \text{a job on the stack};\ J.\mathit{next} \gets 0;
  ///     \ h \gets \min\{ p - 1 , n - 1 \};\ J.\mathit{out} \gets h \cr
- /// 4 & \quad \text{push } h \text{ tokens of } J \text{ on } D_s;
- ///     \ \text{wake the threads that sleep} \cr
+ /// 4 & \quad \text{room for } h \text{ items in } D_s;\ \text{push } h
+ ///     \text{ tokens of } J \text{ on } D_s;\ \text{wake the threads}
+ ///     \text{ that sleep} \cr
  /// 5 & \quad \mathrm{work}( J ) \cr
  /// 6 & \quad \textbf{while}\ \text{the bottom of } D_s \text{ is a token }
  ///     \text{of } J\ \textbf{do} \cr
@@ -202,18 +268,24 @@ class ThreadPool
  ///     \ \text{also run by a thief of a token, which then decrements }
  ///     J.\mathit{out} \cr
  /// 11 & \quad \textbf{loop} \cr
- /// 12 & \qquad i \gets \mathrm{fetchAndAdd}( J.\mathit{next} , 1 );
- ///     \ \textbf{if}\ i \ge n\ \textbf{then return} \cr
- /// 13 & \qquad f( i )\quad \triangleright\ \text{if it throws, keep the }
- ///     \text{exception and set } J.\mathit{next} \gets n
+ /// 12 & \qquad i \gets J.\mathit{next};\ \textbf{if}\ i \ge n
+ ///     \ \textbf{then return} \cr
+ /// 13 & \qquad k \gets \max\{ 1 , \lfloor ( n - i ) / ( 2 p ) \rfloor
+ ///     \};\ \textbf{if}\ \textbf{not}\ \mathrm{CAS}( J.\mathit{next} ,
+ ///     i , i + k )\ \textbf{then continue} \cr
+ /// 14 & \qquad \textbf{for}\ j \gets i\ \textbf{to}\ i + k - 1
+ ///     \ \textbf{do}\ f( j )\quad \triangleright\ \text{if it throws,}
+ ///     \text{ keep the exception and set } J.\mathit{next} \gets n
  /// \end{array}}
  /// \f]
  template< class F >
  void bulk( std::size_t n , F && f );
 
- /// the calls `f()` and `g()` in parallel, returning when both have returned
+ /// the calls `f()` and `g()` in parallel, returning when both have
+ /// returned; on the caller, `f()` then `g()`, if it is inside a call of
+ /// another pool and the slot of the \f$ p \f$-th is taken (since 0.2.0)
  ///
- /// In pseudocode (the leapfrogging of Wagner and Calder, beyond the book):
+ /// In pseudocode (a join by stealing any task, beyond the book):
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{invoke}( f , g ) \cr
@@ -267,7 +339,17 @@ class ThreadPool
  /// 9 & \quad f( i );\ \mathrm{fetchAndAdd}( d , 1 )
  /// \end{array}}
  /// \f]
- /// \pre \f$ p \le \f$ `concurrency()`, with \f$ p - 1 \f$ workers idle
+ /// \pre \f$ p \le \f$ `concurrency()`, with \f$ p - 1 \f$ workers idle,
+ /// checked at the level 3 of the contracts by the calls, which wait for
+ /// each other before their bodies [see `ADS_RUN_WITNESS_MS`] (since 0.2.0)
+ /// \pre for \f$ p > 1 \f$, the caller is not inside a call of the pool
+ /// (a worker, or a call of `bulk()`, `invoke()` or `run()` not returned),
+ /// checked at every level of the contracts, `NDEBUG` included (since
+ /// 0.2.0): a run nested there may wait forever
+ /// \pre for \f$ p > 1 \f$, a caller inside a call of another pool finds
+ /// no run of this pool open and the slot of the \f$ p \f$-th free,
+ /// checked at every level of the contracts (since 0.2.0): two runs of two
+ /// pools, each in a call of the other, would wait for each other forever
  template< class F >
  void run( std::size_t p , F && f );
 
@@ -286,16 +368,27 @@ class ThreadPool
   std::uint64_t seed = 0;  ///< the state of its choice of the victims
   };
 
- /// the pool and the slot of the running thread
+ /// a pool on the stack of the running thread, and its slot there
  struct Self
  {
-  ThreadPool * pool;  ///< the pool, `nullptr` outside any
-  std::size_t slot;   ///< the slot in the pool
+  ThreadPool * pool;   ///< the pool, `nullptr` for the empty stack
+  std::size_t slot;    ///< the slot in the pool
+  const Self * below;  ///< the entry below, `nullptr` for none
   };
 
  /// the place of the calling thread in the pool for the time of a call:
- /// its own if it is a worker, the p-th otherwise
+ /// its own if the pool is on its stack, the p-th otherwise, or none if
+ /// the p-th is taken and the thread is inside a call of another pool
  class Enter;
+
+ /// the entry of this pool on the stack of the running thread, `nullptr`
+ /// if it is not on it
+ [[nodiscard]] const Self * onStack( void ) const noexcept {
+  const Self * s = &tl_self;
+  while( ( s != nullptr ) && ( s->pool != this ) )
+   s = s->below;
+  return( s );
+  }
 
  template< class F >
  struct BulkJob;
@@ -318,17 +411,38 @@ class ThreadPool
  /// a task for the thread s: from its deque, or stolen from another
  Task * find( std::size_t s );
 
- /// steals a task for the thread s and runs it; false if none was found
+ /// steals a task for the thread s and runs it with the mark of the caller
+ /// of a run cleared [see `isRunCaller()`]; false if none was found
  bool help( std::size_t s );
+
+ /// the refusal of a run whose caller, inside a call of another pool,
+ /// finds a run of this pool open or the slot of the p-th taken
+ ADS_COLD_PATH [[noreturn]] static void busy( const char * file , int line ) {
+  detail::violated( "precondition" ,
+		    "no run open and the slot free, for a caller inside a "
+		    "call of another pool" ,
+		    "run" , file , line );
+  }
 
  /// claims a call of the open run and makes it; false if none was left
  bool claim( void );
 
+ /// true if the running thread is inside a call of the pool: one of its
+ /// workers, or a thread in a call of `bulk()`, `invoke()` or `run()` that
+ /// has not returned, also below a call of another pool, where a run of
+ /// \f$ p > 1 \f$ calls could wait forever for the workers that it holds,
+ /// or for the run that holds them
+ [[nodiscard]] bool runNestedInACallOfThisPool( void ) const noexcept {
+  return( onStack() != nullptr );
+  }
+
  /// the longest look, in ns, so that the windows fit their clock
  static constexpr std::int64_t kLongestSpin = std::int64_t( 1 ) << 58;
 
- /// the pool and the slot of the running thread
- static inline thread_local Self tl_self{ nullptr , 0 };
+ /// the top of the stack of the pools of the running thread, `{ nullptr ,
+ /// 0 , nullptr }` outside any; the entries below live in the frames of the
+ /// calls, which put them back on return
+ static inline thread_local Self tl_self{ nullptr , 0 , nullptr };
 
  std::vector< std::unique_ptr< Slot > > f_slot;  ///< one per thread
  std::vector< std::thread > f_thread;            ///< the workers

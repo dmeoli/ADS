@@ -27,21 +27,45 @@ WorkStealingDeque< T >::WorkStealingDeque( std::size_t capacity )
  }
 
 template< class T >
+auto WorkStealingDeque< T >::grow( Ring * a , std::int64_t t , std::int64_t b ,
+				   std::int64_t places ) -> Ring *
+{
+ // the items of [ t , b ) at their indices in the new vector, which is
+ // kept for the thieves before it is published, so that an allocation
+ // that throws leaves the deque as it was
+ auto n = std::make_unique< Ring >( places );
+ for( std::int64_t i = t ; i < b ; ++i )
+  n->put( i , a->get( i ) );
+ a = n.get();
+ f_rings.push_back( std::move( n ) );
+ f_ring.store( a , std::memory_order_release );
+ return( a );
+ }
+
+template< class T >
 void WorkStealingDeque< T >::push( T x )
 {
  const std::int64_t b = f_bottom.load( std::memory_order_relaxed ) ,
 		    t = f_top.load( std::memory_order_acquire );
  Ring * a = f_ring.load( std::memory_order_relaxed );
- if( b - t > a->mask ) [[unlikely]] {  // full: twice the places, the
-  auto n = std::make_unique< Ring >( 2 * ( a->mask + 1 ) );  // items of
-  for( std::int64_t i = t ; i < b ; ++i )  // [ t , b ) at their indices
-   n->put( i , a->get( i ) );
-  a = n.get();
-  f_rings.push_back( std::move( n ) );
-  f_ring.store( a , std::memory_order_release );
-  }
+ if( b - t > a->mask ) [[unlikely]]  // full: twice the places
+  a = grow( a , t , b , 2 * ( a->mask + 1 ) );
  a->put( b , x );
  f_bottom.store( b + 1 , std::memory_order_release );
+ }
+
+template< class T >
+void WorkStealingDeque< T >::reserve( std::size_t m )
+{
+ const std::int64_t b = f_bottom.load( std::memory_order_relaxed ) ,
+		    t = f_top.load( std::memory_order_acquire );
+ Ring * a = f_ring.load( std::memory_order_relaxed );
+ // the top only grows, so b - t bounds the items of the next pushes
+ std::int64_t c = a->mask + 1;
+ while( c < ( b - t ) + std::int64_t( m ) )
+  c *= 2;
+ if( c > a->mask + 1 )
+  grow( a , t , b , c );
  }
 
 template< class T >

@@ -47,6 +47,10 @@
  * elements point to their bucket. The operations are defined in
  * `OrderMaintenanceList.tpp`.
  *
+ * The guarantees when an allocation throws (since 0.2.0): an insertion
+ * gives the strong guarantee, the node and the bucket of a split made
+ * before the list changes; the moves and `swap()` throw nothing.
+ *
  * \see M. A. Bender, R. Cole, E. D. Demaine, M. Farach-Colton, J. Zito, Two
  *      simplified algorithms for maintaining order in a list, Algorithms -
  *      ESA 2002, Lecture Notes in Computer Science 2461, 152-164, 2002,
@@ -81,6 +85,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <utility>
 
 /*--------------------------------------------------------------------------*/
@@ -121,6 +126,20 @@ class OrderMaintenanceList
 
  /// no copy, since the elements are pointers
  OrderMaintenanceList & operator=( const OrderMaintenanceList & ) = delete;
+
+ /// the elements of `o`, which is left empty, in \f$ O( 1 ) \f$ time;
+ /// they stay valid, now elements of this list
+ OrderMaintenanceList( OrderMaintenanceList && o ) noexcept { swap( o ); }
+
+ /// the elements of `o`, which is left empty, these freed
+ OrderMaintenanceList & operator=( OrderMaintenanceList && o ) noexcept {
+  OrderMaintenanceList t( std::move( o ) );
+  swap( t );
+  return( *this );
+  }
+
+ /// exchanges the elements with `o`, in \f$ O( 1 ) \f$ time
+ void swap( OrderMaintenanceList & o ) noexcept;
 
  /// frees the elements
  ~OrderMaintenanceList();
@@ -222,9 +241,9 @@ class OrderMaintenanceList
  void relabelBucket( Bucket * b );
 
  /// the bucket \f$ b \f$ of \f$ B + 1 \f$ elements split into two, the
- /// second one after it, in \f$ O( B ) \f$ time and the
- /// \f$ O( \log m ) \f$ amortized of `addBucketAfter()`
- void split( Bucket * b );
+ /// second one \f$ c \f$ (new and empty) after it, in \f$ O( B ) \f$
+ /// time and the \f$ O( \log m ) \f$ amortized of `addBucketAfter()`
+ void split( Bucket * b , Bucket * c );
 
  /// the new bucket \f$ c \f$ linked after \f$ b \f$ and labeled, in
  /// \f$ O( \log m ) \f$ amortized time for \f$ m \f$ buckets

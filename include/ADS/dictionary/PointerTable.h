@@ -162,6 +162,7 @@
 #include "ADS/Namespace.h"
 #include "ADS/Portable.h"
 #include "ADS/dictionary/RandomHashing.h"
+#include "ADS/memory/AllocatorAware.h"
 #include "ADS/memory/Prefetch.h"
 
 #include <algorithm>
@@ -386,7 +387,11 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  PointerTable( PointerTable && o ) noexcept;
 
  /// the table of `o`, which is left empty, as the constructor above
- PointerTable & operator=( PointerTable && o ) noexcept;
+ /// \throw what an allocation throws, only for an allocator that neither
+ /// propagates on a move assignment nor is always equal, whose unequal
+ /// instances make the places move one by one
+ PointerTable &
+ operator=( PointerTable && o ) noexcept( detail::moveAssignNoexcept< A > );
 
  /// no object, the places kept; the objects are not touched
  void clear( void );
@@ -688,7 +693,11 @@ class PointerTable< T , Eq , A , Policy >
  PointerTable( PointerTable && o ) noexcept;
 
  /// the table of `o`, which is left empty
- PointerTable & operator=( PointerTable && o ) noexcept;
+ /// \throw what an allocation throws, only for an allocator that neither
+ /// propagates on a move assignment nor is always equal, whose unequal
+ /// instances make the places move one by one
+ PointerTable &
+ operator=( PointerTable && o ) noexcept( detail::moveAssignNoexcept< A > );
 
  /// no object, the places kept; the objects are not touched
  void clear( void );

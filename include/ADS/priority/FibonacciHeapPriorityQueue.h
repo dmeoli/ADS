@@ -23,8 +23,9 @@
  *
  * Beyond the book, the nodes come from an `ObjectPool` [see `ObjectPool.h`]
  * of the heap, which takes back the node of `deleteMin()` for the next
- * `insert()`, so that a node costs no call to the allocator and the nodes in
- * use stay close in memory; the children of the minimum join the roots in
+ * `insert()`, so that a node costs no call to the allocator once the pool
+ * has grown to the largest size of the heap, and the nodes in use stay
+ * close in memory; the children of the minimum join the roots in
  * \f$ O( 1 ) \f$, and the consolidation walks the roots where they are, with
  * the trees by degree in an array on the stack (a degree is at most
  * \f$ \log_\phi n < 64 \f$).

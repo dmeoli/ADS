@@ -168,6 +168,14 @@ void moveAssignAlloc( A & a , A & b ) noexcept
   a = std::move( b );
  }
 
+/// whether a move assignment of two containers on `A` cannot throw: the
+/// allocator taken with the memory, or all the allocators equal; otherwise
+/// a target whose allocator differs moves the items one by one, which may
+/// allocate (since 0.2.0)
+template< class A >
+inline constexpr bool moveAssignNoexcept =
+  movePropagates< A > || alwaysEqualAlloc< A >;
+
 /// whether a swap of two containers on `A` cannot violate its contract,
 /// the allocators exchanged or all equal: the `noexcept` of their `swap()`,
 /// as of those of the standard, so that a swap of unequal allocators that

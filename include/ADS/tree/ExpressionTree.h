@@ -49,10 +49,12 @@
 #include "ADS/stack/ArrayStack.h"
 #include "ADS/tree/BinaryTree.h"
 
+#include <charconv>
 #include <cmath>
 #include <map>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -102,8 +104,9 @@ BinaryTree< std::string > * expressionTree( std::string_view e );
 ///     \mathrm{evaluate}( t.\mathrm{right}() )
 /// \end{array}}
 /// \f]
-/// \pre \f$ t \f$ is not nil, `env` values each variable, no division by
-///      0
+/// \pre \f$ t \f$ is not nil, `env` values each variable, a leaf that
+///      starts with a digit or a point (after a sign) is a number whole
+///      (not "2x" nor "."), no division by 0
 double evaluate( const BinaryTree< std::string > * t ,
 		 const std::map< std::string , double > & env = {} );
 

@@ -43,7 +43,7 @@
  *   the occurrences of \f$ P \f$ and of \f$ Q \f$, sorted together, have an
  *   occurrence of each at distance at most \f$ k \f$ exactly when two
  *   adjacent ones of different patterns do,
- *   \f$ O( |P| + |Q| + \mathit{occ} \log \mathit{occ} ) \f$;
+ *   \f$ O( |P| + |Q| + \log n + \mathit{occ} \log \mathit{occ} ) \f$;
  * - `kMismatches( T , P , k )`: the places
  *   where \f$ P \f$ occurs with at most \f$ k \f$ substitutions, each
  *   checked by at most \f$ k + 1 \f$ longest common extensions of a suffix

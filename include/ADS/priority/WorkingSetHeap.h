@@ -10,9 +10,11 @@
  * \f$ O( 1 ) \f$ amortized time and a `pop()` that returns \f$ x \f$ takes
  * \f$ O( 1 + \log W( x ) ) \f$, instead of the \f$ O( \log s ) \f$ of a heap
  * of \f$ s \f$ items. On this heap the algorithm of Dijkstra runs in
- * \f$ O( m + \log D ) \f$ time, \f$ D \f$ the number of the orders of the
- * nodes by their distances that some costs of the arcs give, which no
- * algorithm beats on any graph for the worst costs on it: it is
+ * \f$ O( m + \log D ) \f$ time, plus \f$ O( n ) \f$ for the
+ * initialization on the \f$ n \f$ nodes of the graph, \f$ D \f$ the number
+ * of the orders of the nodes by their distances that some costs of the
+ * arcs give, which no algorithm beats on any graph for the worst costs on
+ * it: it is
  * *universally optimal* (Theorem 7.4 of the paper; `universalDijkstra()`,
  * below). The interface is that of `IndexedDaryHeap` [see
  * `IndexedDaryHeap.h`], whose ids are the items and their own handles, so
@@ -435,8 +437,12 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
 
  /// the bound \f$ 2^{2^i} \f$ of the size of H_i, saturated
  [[nodiscard]] static constexpr std::size_t cap( int i ) {
-  return( i >= 6 ? std::numeric_limits< std::size_t >::max()
-		  : std::size_t( 1 ) << ( 1u << unsigned( i ) ) );
+  // saturated once 2^i reaches the bits of a size: 2^32 on a 32-bit
+  // target would shift by the width of the type
+  constexpr unsigned w = std::numeric_limits< std::size_t >::digits;
+  return( ( i >= 6 ) || ( ( 1u << unsigned( i ) ) >= w )
+	     ? std::numeric_limits< std::size_t >::max()
+	     : std::size_t( 1 ) << ( 1u << unsigned( i ) ) );
   }
 
  /// the rank of v, -1 if v is missing
@@ -537,7 +543,9 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
 
 /// Dijkstra on a heap with the working-set bound: the prototype of section
 /// 11.2 with `WorkingSetHeap` as its priority queue, in
-/// \f$ O( m + \log D ) \f$ time, \f$ D \f$ the number of the orders of the
+/// \f$ O( n + m + \log D ) \f$ time (the heap and the frontier are built on
+/// all the \f$ n \f$ nodes of \f$ g \f$) and \f$ O( m + \log D ) \f$
+/// comparisons, \f$ D \f$ the number of the orders of the
 /// nodes by their distances from \f$ r \f$ over all the costs of the arcs,
 /// which is universally optimal (Theorem 7.4 of Haeupler et al.)
 ///

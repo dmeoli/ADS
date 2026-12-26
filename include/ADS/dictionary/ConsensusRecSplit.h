@@ -81,9 +81,17 @@
  * `std::runtime_error` at once if two keys have the same hash, and
  * otherwise succeeds.
  *
- * The contracts [see `Contract.h`]: the keys distinct (an audit), fewer
- * than \f$ 2^{32} \f$, \f$ 0 < \varepsilon \le 1 \f$; \f$ K \f$ a power of 2
- * with \f$ 4 \le K \le 2^{16} \f$; after the build the keys are mapped onto
+ * The fragment of a task, the bits of a split of the largest nodes, must
+ * fit in a word of 63 bits, which bounds \f$ \varepsilon \f$ by
+ * \f$ \varepsilon_{\max}( K ) = 3.4 ( 63 - \log_2( 2^K / \binom{K}{K/2} ) )
+ * / K^{3/4} \f$: 1 up to \f$ K = 1024 \f$, then about 0.64, 0.38, 0.22,
+ * 0.13, 0.077 and 0.045 for \f$ K = 2^{11} , \ldots , 2^{16} \f$ (since
+ * 0.2.0); a larger \f$ \varepsilon \f$, like \f$ 2^{32} \f$ keys or more,
+ * throws `std::length_error` in every build.
+ *
+ * The contracts [see `Contract.h`]: the keys distinct (an audit),
+ * \f$ 0 < \varepsilon \le 1 \f$; \f$ K \f$ a power of 2 with
+ * \f$ 4 \le K \le 2^{16} \f$; after the build the keys are mapped onto
  * \f$ \{ 0 , \ldots , n - 1 \} \f$, an audit. The operations are defined in
  * `ConsensusRecSplit.tpp`.
  *
@@ -124,6 +132,7 @@
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/dictionary/FingerprintPerfectHash.h"
 #include "ADS/dictionary/RandomHashing.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/sort/RadixSort.h"
 #include "ADS/succinct/BitVector.h"
@@ -196,8 +205,9 @@ class ConsensusRecSplit
  /// \f]
  /// The levels are searched from the root down, the keys of each task
  /// grouped into its two halves before the next level.
- /// \pre the keys are distinct (an audit) and fewer than \f$ 2^{32} \f$,
- ///      \f$ 0 < \varepsilon \le 1 \f$
+ /// \pre the keys are distinct (an audit), \f$ 0 < \varepsilon \le 1 \f$
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more, or if
+ ///        \f$ \varepsilon \f$ is above \f$ \varepsilon_{\max}( K ) \f$
  /// \post the keys are mapped onto \f$ \{ 0 , \ldots , n - 1 \} \f$ (an
  ///       audit)
  explicit ConsensusRecSplit( const std::vector< T > & keys ,
@@ -260,13 +270,19 @@ class ConsensusRecSplit
 
  /// the parameters of the layout, in a file
  [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
-  return( detail::persistMix( { sizeof( T ) , K } ) );
+  return( detail::persistMix( { detail::persistKeySize< T >() , K } ) );
   }
 
  /// the members written to, or read from, the archive \f$ a \f$ [see
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the fallback and the free places meet their invariants and
+ /// the free places are buckets or last values below \f$ n - ( K - 1 )
+ /// \lfloor n / K \rfloor \f$, in \f$ O( n ) \f$ time, the audit of a
+ /// file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -304,6 +320,10 @@ class ConsensusRecSplit
  /// the threshold \f$ t \f$ of a key on the scale of the layer \f$ y \f$,
  /// in \f$ [ 1 , 2^{\log_2 K - 1} ) \f$
  [[nodiscard]] std::uint64_t scale( std::uint64_t t , std::size_t y ) const;
+
+ /// the bits `f_chunk` of a chunk of each level, from the buckets and
+ /// `f_micro`; the number of chunks
+ std::size_t chunkBits( void );
 
  /// the bucket of the hash \f$ h \f$, or \f$ \lfloor n / K \rfloor + j \f$
  /// for the \f$ j \f$-th of the last values

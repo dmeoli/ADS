@@ -61,10 +61,12 @@
  * \f$ O( | Q | + \sum_i | \hat s_i | ) \f$ for the bucket.
  *
  * The contracts [see `Contract.h`]: the dictionary sorted, an audit, the
- * strings and the coding shorter than \f$ 2^{30} \f$ and \f$ 2^{63} \f$
- * bytes, \f$ b \ge 1 \f$, and a pair of `rearDecode()` taking at most the
- * characters of the string before; the decoding of the coding gives the
- * strings back, an audit. The functions are defined in `RearCoding.tpp`.
+ * coding shorter than \f$ 2^{63} \f$ bytes, \f$ b \ge 1 \f$, and a pair of
+ * `rearDecode()` taking at most the characters of the string before; the
+ * decoding of the coding gives the strings back, an audit. The strings are
+ * shorter than \f$ 2^{30} \f$ bytes, the width of the escape of a length:
+ * a limit checked in every build, which throws `std::length_error` [see
+ * `checkLimit()`]. The functions are defined in `RearCoding.tpp`.
  *
  * \see P. Ferragina, R. Grossi, A. Gupta, R. Shah, J. S. Vitter, On
  *      searching compressed string collections cache-obliviously,
@@ -199,8 +201,8 @@ class RearCodedDictionary
  ///     \text{the common prefix of each first string}
  /// \end{array}}
  /// \f]
- /// \pre \f$ D \f$ is sorted (audit), its strings shorter than
- ///      \f$ 2^{30} \f$ bytes, and \f$ b \ge 1 \f$
+ /// \pre \f$ D \f$ is sorted (audit), and \f$ b \ge 1 \f$
+ /// \throw std::length_error if a string has \f$ 2^{30} \f$ bytes or more
  explicit RearCodedDictionary( const std::vector< std::string > & D ,
 			       std::size_t b = 16 );
 

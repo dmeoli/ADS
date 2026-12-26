@@ -7,8 +7,9 @@
  * [see `RadixTree` in `Trie.h`, whose edges keep their whole labels]
  * stripped of the labels, each edge keeping only its first character (the
  * branching one) and each node the length of the prefix it stands for, so
- * that it takes \f$ O( n ) \f$ space whatever the length of the strings,
- * which are stored apart (e.g., on disk). The blind search of a pattern
+ * that its nodes take \f$ O( n ) \f$ space whatever the length of the
+ * strings, which are stored apart (e.g., on disk; this class keeps a copy
+ * of them, \f$ N \f$ characters in all). The blind search of a pattern
  * \f$ P \f$ of \f$ p \f$ characters finds its lexicographic position (the
  * number of strings smaller than \f$ P \f$) reading a single string, in
  * three stages:

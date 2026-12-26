@@ -41,10 +41,13 @@ template< class T , std::integral K , unsigned B , class A , class P >
 inline void RadixHeap< T , K , B , A , P >::pull( void )
 {
  ADS_PRE( f_size > 0 );
- if( ! f_B[ f_cur ].empty() && ( f_cur < R ) )
+ if( ( f_cur < R ) && ! f_B[ f_cur ].empty() )
   return;  // still the top
  unsigned i = first();
- if( i >= R ) {           // its least key is the new
+ bool up = false;  // a bucket above the row 0, which one row has not
+ if constexpr( NB > R )
+  up = ( i >= R );
+ if( up ) {               // its least key is the new
   Bucket & b = f_B[ i ];  // last, and its items go
   f_last = f_min[ i ];    // down to the rows below
   f_min[ i ] = std::numeric_limits< U >::max();
@@ -154,7 +157,10 @@ void RadixHeap< T , K , B , A , P >::extractPlain( K limit , F && f )
    f_mask[ i >> 6 ] &= ~( std::uint64_t( 1 ) << ( i & 63 ) );
    continue;
    }
-  if( i >= R ) {         // a bucket across the limit,
+  bool up = false;  // a bucket above the row 0, which one row has not
+  if constexpr( NB > R )
+   up = ( i >= R );
+  if( up ) {             // a bucket across the limit,
    f_last = f_min[ i ];  // above the row 0: down to the
    f_min[ i ] = std::numeric_limits< U >::max();  // rows below, for its
    f_mask[ i >> 6 ] &= ~( std::uint64_t( 1 ) << ( i & 63 ) );  // least
@@ -186,6 +192,7 @@ void RadixHeap< T , K , B , A , P >::extractPlain( K limit , F && f )
    }
   break;
   }
+ f_cur = R;  // f_last and the row 0 may have changed: no top pulled
  ADS_INVARIANT( bucketed() );
  }
 
@@ -198,7 +205,7 @@ void RadixHeap< T , K , B , A , P >::clear( void )
  f_mask = {};
  f_last = 0;
  f_floor = 0;
- f_cur = 0;
+ f_cur = R;
  f_size = 0;
  if constexpr( heard< mod::Cleared > )
   if( f_sub.template live< mod::Cleared >() ) {
@@ -224,7 +231,7 @@ void RadixHeap< T , K , B , A , P >::rebase( K k )
  f_mask = {};
  f_last = u;
  f_floor = u;
- f_cur = 0;
+ f_cur = R;
  for( Entry & e : E )
   place( bucket( e.key ) , std::move( e ) );
  ADS_INVARIANT( bucketed() );
@@ -248,9 +255,10 @@ void RadixHeap< T , K , B , A , P >::pushTold( const T & x , K k )
 {
  const U u = encode( k );
  ADS_PRE( ( u >= f_floor ) && ( u >= f_last ) );
+ const Ins e{ x , k };  // before: x may be an item of the heap
  place( bucket( u ) , Entry{ u , x } );
  ++f_size;
- f_sub.emit( Ins{ x , k } );
+ f_sub.emit( e );
  f_sub.audit( *this );
  ADS_INVARIANT( bucketed() );
  }

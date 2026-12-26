@@ -249,6 +249,8 @@ inline std::uint32_t Eertree::extensible( std::uint32_t v ,
 
 inline bool Eertree::add( unsigned char c )
 {
+ checkLimit( f_len.size() + 1 , std::numeric_limits< std::uint32_t >::max() ,
+	     "the nodes of Eertree, 2^32 (texts below 2^32 - 2)" );
  f_s.push_back( char( c ) );
  const std::uint32_t v = extensible( f_last , c );
  for( const auto & [ b , w ] : f_next[ v ] )

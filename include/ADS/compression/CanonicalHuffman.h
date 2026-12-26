@@ -48,8 +48,12 @@
  * package-merge of Larmore and Hirschberg finds the optimal code of lengths at
  * most \f$ L \f$ in \f$ O( |\Sigma| L ) \f$ time, at the price of a less
  * simple algorithm [see `limitedHuffmanLengths()` of `HuffmanCoder.h`]. The
- * construction takes \f$ O( |\Sigma| \log |\Sigma| ) \f$ time, the encoding of
- * a symbol \f$ O( 1 ) \f$ and its decoding \f$ O( L( \sigma ) ) \f$.
+ * construction takes \f$ O( |\Sigma| \log |\Sigma| ) \f$ time (the lengths
+ * are the depths of the leaves of the tree of Huffman, read with no
+ * codeword built, since 0.2.0), the encoding of a symbol \f$ O( 1 ) \f$
+ * for the bytes, by a table of 256 places, and \f$ O( \log |\Sigma| ) \f$
+ * for the other symbols, by the maps of the codes, and its decoding
+ * \f$ O( L( \sigma ) ) \f$.
  *
  * The contracts [see `Contract.h`]: the lengths are positive, at most 63,
  * and satisfy the inequality of Kraft,
@@ -106,6 +110,7 @@
 #include <span>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -219,7 +224,8 @@ class CanonicalHuffman
  /// \pre \f$ c \f$ has a code
  [[nodiscard]] std::string code( const C & c ) const;
 
- /// appends the code of \f$ c \f$ to \f$ w \f$
+ /// appends the code of \f$ c \f$ to \f$ w \f$, in \f$ O( 1 ) \f$ for the
+ /// bytes and \f$ O( \log |\Sigma| ) \f$ for the other symbols
  /// \pre \f$ c \f$ has a code
  void encode( const C & c , PackedBitWriter & w ) const;
 
@@ -254,11 +260,13 @@ class CanonicalHuffman
  /// 4 & \quad \textbf{return}\ \mathit{symb}[ l ][ v - \mathit{fc}[ l ] ]
  /// \end{array}}
  /// \f]
- /// \pre the next bits of \f$ r \f$ are a code
+ /// \throws malformed_input on bits that are no code, when the lengths
+ ///         are those of an incomplete code (since 0.2.0)
  [[nodiscard]] C decode( PackedBitReader & r ) const;
 
  /// the first \f$ n \f$ symbols encoded in `bits`, each by `decode()` above
- /// \pre `bits` begins with \f$ n \f$ codes
+ /// \throws malformed_input if `bits` does not begin with \f$ n \f$
+ ///         codes (since 0.2.0)
  [[nodiscard]] std::vector< C >
  decode( const std::vector< std::uint8_t > & bits , std::size_t n ) const;
 
@@ -269,6 +277,13 @@ class CanonicalHuffman
  std::vector< std::uint64_t > f_fc;       ///< \f$ \mathit{fc}[ 1 .. \max ] \f$
  std::vector< std::vector< C > > f_symb;  ///< the symbols by length
  int f_max = 0;                           ///< the longest length
+
+ /// whether the symbols are bytes, encoded by a table of 256 places
+ static constexpr bool kByte = std::is_integral_v< C > && ( sizeof( C ) == 1 );
+
+ /// for bytes, the value and the length of the code of each byte, length 0
+ /// if it has none
+ std::vector< std::pair< std::uint64_t , int > > f_tab;
 
  };  // end( class CanonicalHuffman )
 

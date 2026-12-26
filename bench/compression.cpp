@@ -23,8 +23,9 @@
  * - rindex: count() and locate() of patterns of 8 bytes of a repetitive
  *   text (copies of n / 100 bytes of the text, 1 byte in 1000 changed) by
  *   the r-index and by the r-index on move structures, against the
- *   FM-index of Huffman, the r-index of Prezza and the csa_wt of
- *   sdsl-lite;
+ *   FM-index of Huffman, the csa_wt of sdsl-lite and, when its header
+ *   r_index.hpp is found with those of sdsl-lite, the r-index of Prezza
+ *   (which the run of results/ did not have);
  * - fmindex: count() and locate() of patterns of 8 bytes of the text, by
  *   the FM-index of the notes and by the one on the wavelet tree of
  *   Huffman (on RankSelect and on CompactRankSelect), and

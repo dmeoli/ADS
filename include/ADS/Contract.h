@@ -27,10 +27,23 @@
  * that they stay correct C++, but they are not evaluated above the level
  * chosen; hence they must have no side effects.
  *
+ * A third class of checks is not a contract: `ADS_REQUIRE_INPUT( c , what )`
+ * tests the bytes or the text that a decoder or a reader takes from outside
+ * the program (a file, a stream, a buffer of another process), which the
+ * caller cannot check without decoding them. It is evaluated at every level,
+ * `NDEBUG` included, and throws `ADS::malformed_input`, a
+ * `contract_violation` (so that the code that caught the preconditions these
+ * checks once were still catches them), on the header fields of a code, its
+ * lengths, its distances and its end; its cost is that of reading the header,
+ * plus at most a comparison per symbol where a symbol of the code indexes a
+ * table or a buffer.
+ *
  * \see J. Berne, T. Doumler, A. Krzemienski et al., Contracts for C++,
  *      P2900R14, ISO/IEC JTC1/SC22/WG21, 2025
  * \see B. Meyer, Applying "design by contract", Computer 25(10), 40-51,
  *      1992, doi:10.1109/2.161279
+ * \see Y. Collet, M. Kucherawy, Zstandard compression and the
+ *      'application/zstd' media type, RFC 8878, 2021
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -51,9 +64,16 @@
 /*--------------------------------------------------------------------------*/
 
 #include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <optional>
+#include <source_location>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
+
+#include "ADS/Portable.h"
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/
@@ -79,16 +99,35 @@ class contract_violation : public std::logic_error
  using std::logic_error::logic_error;
  };
 
+/// a malformed input: bytes or text from outside the program that a decoder
+/// or a reader rejects at every level of the contracts, `NDEBUG` included
+class malformed_input : public contract_violation
+{
+ public:
+ using contract_violation::contract_violation;
+ };
+
 namespace detail
 {
 
-[[noreturn]] inline void violated( const char * kind , const char * cond ,
-				   const char * func , const char * file ,
-				   int line )
+/// the throw of a violated contract: a rare path, never inlined (also into
+/// a caller that the compiler flattens), so that a contract adds to its
+/// site only the test and a call
+[[noreturn]] ADS_COLD_PATH inline void
+violated( const char * kind , const char * cond , const char * func ,
+	  const char * file , int line )
 {
  throw( contract_violation( std::string( "ADS: " ) + kind + " ( " + cond +
 			    " ) violated in " + func + ", " + file + ":" +
 			    std::to_string( line ) ) );
+ }
+
+[[noreturn]] inline void malformed( const char * what , const char * func ,
+				    const char * file , int line )
+{
+ throw( malformed_input( std::string( "ADS: malformed input: " ) + what +
+			 " in " + func + ", " + file + ":" +
+			 std::to_string( line ) ) );
  }
 
 }  // end( namespace detail )
@@ -117,6 +156,17 @@ namespace detail
  } while( false )
 //! [check]
 
+/// a condition `cond` on an input from outside the program, `what` the
+/// part of it that is tested: `malformed_input` if it is false, at every
+/// level
+//! [input]
+#define ADS_REQUIRE_INPUT( cond, what )                                       \
+ do {                                                                         \
+  if( ! ( cond ) ) [[unlikely]]                                               \
+   ::ADS::detail::malformed( what, __func__, __FILE__, __LINE__ );            \
+ } while( false )
+//! [input]
+
 /// a precondition, checked from level 1
 #define ADS_PRE( cond ) ADS_CONTRACT_CHECK( 1, "precondition", cond )
 
@@ -129,6 +179,83 @@ namespace detail
 /// a precondition or a postcondition dearer than the operation, checked
 /// from level 3
 #define ADS_AUDIT( cond ) ADS_CONTRACT_CHECK( 3, "audit", cond )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- THE LIMITS OF THE WIDTHS -----------------------*/
+/*--------------------------------------------------------------------------*/
+
+// A condition that the caller of an operation must meet is a precondition,
+// checked by `ADS_PRE` and not in a release build: an index in its range, a
+// key in its universe, a vector sorted before a search. A limit of the width
+// that ADS chooses for a representation is not: a size that must fit in 32
+// bits (or in 31, or below 2^32 - 1, a value kept as a mark), the bits of a
+// quotient and of a fingerprint that must share a word of 64, an overhead
+// whose fragments must fit in a word. The caller does not see the width, a
+// release build would truncate the size or shift by a count out of the word,
+// with a wrong result and no message, and the check costs O( 1 ) per build;
+// hence a limit of a width is checked at every level, `NDEBUG` included, by
+// `ADS_REQUIRE_LIMIT( c , what )`, `checkLimit( n , m , what )` and
+// `narrow< U >( n , what )`, which throw `std::length_error`, as
+// `std::vector::reserve()` does beyond `max_size()`.
+
+namespace detail
+{
+
+/// a hook of the tests: every size checked by `checkLimit()` and `narrow()`
+/// is also compared with this cap, which a test lowers to meet the limit of
+/// a structure on a few items; the largest value otherwise
+inline std::uint64_t limitCap = std::numeric_limits< std::uint64_t >::max();
+
+[[noreturn]] inline void exceeded( const char * what ,
+				   const std::source_location & w )
+{
+ throw( std::length_error( std::string( "ADS: limit exceeded: " ) + what +
+			   " in " + w.function_name() + ", " + w.file_name() +
+			   ":" + std::to_string( w.line() ) ) );
+ }
+
+}  // end( namespace detail )
+
+/// a condition `cond` on a limit of a width, `what` the limit:
+/// `std::length_error` if it is false, at every level
+//! [limit]
+#define ADS_REQUIRE_LIMIT( cond, what )                                       \
+ do {                                                                         \
+  if( ! ( cond ) ) [[unlikely]]                                               \
+   ::ADS::detail::exceeded( what, std::source_location::current() );          \
+ } while( false )
+//! [limit]
+
+/// the size \f$ n \f$ against its largest value \f$ m \f$, `what` the limit:
+/// `std::length_error` if \f$ n > m \f$ (or \f$ n \f$ is above the cap of
+/// the tests), at every level; a negative \f$ n \f$ is left to the
+/// preconditions
+template< std::integral N >
+inline void checkLimit(
+  N n , std::uint64_t m , const char * what ,
+  const std::source_location & w = std::source_location::current() ) {
+ if constexpr( std::is_signed_v< N > )
+  if( n < 0 )
+   return;
+ if( ( std::uint64_t( n ) > m ) || ( std::uint64_t( n ) > detail::limitCap ) )
+   [[unlikely]]
+  detail::exceeded( what , w );
+ }
+
+/// the size \f$ n \f$ as a `U`, `what` the limit: `std::length_error` if
+/// it is negative or above the largest `U` (or above the cap of the tests),
+/// at every level
+template< std::integral U , std::integral N >
+[[nodiscard]] inline U
+narrow( N n , const char * what ,
+	const std::source_location & w = std::source_location::current() )
+{
+ if constexpr( std::is_signed_v< N > )
+  if( n < 0 ) [[unlikely]]
+   detail::exceeded( what , w );
+ checkLimit( n , std::uint64_t( std::numeric_limits< U >::max() ) , what , w );
+ return( static_cast< U >( n ) );
+ }
 
 /*--------------------------------------------------------------------------*/
 /*----------------------- HELPERS OF THE CONDITIONS ------------------------*/
@@ -150,6 +277,13 @@ bool equal( const T & a , const T & b )
   return( true );
  }
 
+/// the places (the keys, for the structures that have no places) up to
+/// which an invariant that scans the whole structure is checked in full;
+/// beyond, only on what the operation touches, so that a sequence of
+/// operations at the level 3 costs \f$ O( 1024 ) \f$ more per operation
+/// and stays linear
+inline constexpr std::size_t auditFull = 1024;
+
 /// a copy of `x` for the audits that compare a structure with itself before
 /// the operation (e.g., the frame of a write), made only at the level 3
 /// (`std::nullopt` below it)
@@ -161,6 +295,39 @@ std::optional< X > snapshot( const X & x )
  else
   return( std::nullopt );
  }
+
+/// the same, the copy made by `make()`, which is called only at the level
+/// 3 (e.g., a vector of the items of a view), so that below it nothing is
+/// built
+template< std::invocable F >
+auto snapshotBy( F make ) -> std::optional< std::invoke_result_t< F > >
+{
+ if constexpr( ADS_CONTRACTS >= 3 )
+  return( make() );
+ else
+  return( std::nullopt );
+ }
+
+/// the argument `x` of a mutator, as its postcondition reads it after the
+/// change: a copy from the level 2, since `x` may be an item of the
+/// structure that the change destroys, moves or overwrites (e.g.,
+/// `s.remove( *s.begin() )`, as `std` allows), and the argument itself below
+/// it, where the postcondition is not evaluated, or when `X` has no copy;
+/// built in place, `const Kept k0( k );`, and read by `*k0`
+template< class X >
+class Kept
+{
+ public:
+ explicit Kept( const X & x ) : f_x( x ) { }
+ Kept( const Kept & ) = delete;
+ Kept & operator=( const Kept & ) = delete;
+ [[nodiscard]] const X & operator*( void ) const noexcept { return( f_x ); }
+
+ private:
+ static constexpr bool kCopy =
+   ( ADS_CONTRACTS >= 2 ) && std::copy_constructible< X >;
+ std::conditional_t< kCopy , const X , const X & > f_x;
+ };
 
 }  // end( namespace detail )
 

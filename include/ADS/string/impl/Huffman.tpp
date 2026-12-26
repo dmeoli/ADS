@@ -36,8 +36,15 @@ bool prefixFree( const std::map< C , std::string > & code )
 
 }  // end( namespace detail )
 
-template< class C , class F >
-std::map< C , std::string > huffman( const std::map< C , F > & freq )
+namespace detail
+{
+
+/// the tree of Huffman on the frequencies, walked from its root with the
+/// path in one buffer, a character appended going down and removed going
+/// up: `leaf( c , path )` at each leaf, so that the walk costs the sum of
+/// the depths and no string is copied down the tree
+template< class C , class F , class Leaf >
+void huffmanWalk( const std::map< C , F > & freq , Leaf && leaf )
 {
  ADS_PRE( ! freq.empty() );
  ADS_PRE( std::all_of( freq.begin() , freq.end() , []( const auto & e ) {
@@ -49,6 +56,7 @@ std::map< C , std::string > huffman( const std::map< C , F > & freq )
   C c;
   };
  std::vector< Node > T;  // the nodes of the tree
+ T.reserve( 2 * freq.size() );
  HeapPriorityQueue< int , F > Q( int( 2 * freq.size() ) );
  for( const auto & [ c , f ] : freq ) {
   T.push_back( { -1 , -1 , c } );
@@ -62,16 +70,30 @@ std::map< C , std::string > huffman( const std::map< C , F > & freq )
   T.push_back( { c1 , c2 , C() } );  // a virtual character
   Q.insert( int( T.size() ) - 1 , f1 + f2 );
   }
- std::map< C , std::string > code;
- auto walk = [ & ]( auto & self , int x , const std::string & s ) -> void {
+ std::string path;
+ auto walk = [ & ]( auto & self , int x ) -> void {
   if( T[ x ].left < 0 ) {
-   code[ T[ x ].c ] = s.empty() ? "0" : s;
+   leaf( T[ x ].c , std::string_view( path ) );
    return;
    }
-  self( self , T[ x ].left , s + '0' );
-  self( self , T[ x ].right , s + '1' );
+  path.push_back( '0' );
+  self( self , T[ x ].left );
+  path.back() = '1';
+  self( self , T[ x ].right );
+  path.pop_back();
   };
- walk( walk , Q.deleteMin() , "" );
+ walk( walk , Q.deleteMin() );
+ }
+
+}  // end( namespace detail )
+
+template< class C , class F >
+std::map< C , std::string > huffman( const std::map< C , F > & freq )
+{
+ std::map< C , std::string > code;
+ detail::huffmanWalk( freq , [ & ]( const C & c , std::string_view s ) {
+  code.emplace( c , s.empty() ? std::string( "0" ) : std::string( s ) );
+  } );
  ADS_POST( code.size() == freq.size() );
  ADS_AUDIT( detail::prefixFree( code ) );
  return( code );

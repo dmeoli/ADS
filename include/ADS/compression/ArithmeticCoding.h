@@ -186,8 +186,9 @@ arithmeticCodeExact( std::span< const C > text ,
 /// 6 & \quad \textbf{return}\ S
 /// \end{array}}
 /// \f]
-/// \pre the probabilities are positive with sum 1, `bits` is a string of
-///      `'0'` and `'1'`
+/// \pre the probabilities are positive with sum 1
+/// \throws malformed_input if `bits` is not a string of `'0'` and `'1'`
+///         (since 0.2.0)
 template< class C >
 [[nodiscard]] std::vector< C >
 arithmeticDecodeExact( const std::string & bits , std::size_t n ,

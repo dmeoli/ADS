@@ -108,6 +108,30 @@ void ListGraph< W , T , Policy >::drop( int u )
  }
 
 template< class W , class T , class Policy >
+template< Graph G >
+void ListGraph< W , T , Policy >::reverseOf( const G & g )
+{
+ ADS_PRE( ( B::bound() == g.bound() ) && ( B::m() == 0 ) &&
+	  ( B::f_directed == g.directed() ) );
+ for( int u = 0 ; u < g.bound() ; ++u )
+  if( ! g.hasNode( u ) && B::f_alive[ u ] ) {
+   B::f_alive[ u ] = false;
+   --B::f_n;
+   }
+ for( int u = 0 ; u < g.bound() ; ++u )
+  if( g.hasNode( u ) )
+   g.forEachAdj( u , [ & ]( int v ) {
+    auto & L = f_adj[ v ];
+    if( ( v == u ) || ( ! L.empty() && ( L.read( L.tail() ).first == u ) ) )
+     return;  // a loop, or a parallel arc
+    L.insert( L.next( L.tail() ) , { u , W() } );
+    if( B::f_directed || ( u < v ) )
+     ++B::f_m;
+    } );
+ ADS_INVARIANT( consistent() );
+ }
+
+template< class W , class T , class Policy >
 void ListGraph< W , T , Policy >::deleteNodeCold( int u )
 {
  B::check( u );
@@ -201,7 +225,8 @@ std::vector< int > ListGraph< W , T , Policy >::inAdj( int u ) const
 
 template< class W , class T , class Policy >
 template< class F >
-void ListGraph< W , T , Policy >::forEachAdj( int u , F && f ) const
+ADS_ALWAYS_INLINE void ListGraph< W , T , Policy >::forEachAdj( int u ,
+							      F && f ) const
 {
  const auto & L = f_adj[ B::check( u ) ];
  for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) )
@@ -210,7 +235,8 @@ void ListGraph< W , T , Policy >::forEachAdj( int u , F && f ) const
 
 template< class W , class T , class Policy >
 template< class F >
-void ListGraph< W , T , Policy >::forEachEdge( int u , F && f ) const
+ADS_ALWAYS_INLINE void ListGraph< W , T , Policy >::forEachEdge( int u ,
+							       F && f ) const
 {
  const auto & L = f_adj[ B::check( u ) ];
  for( auto p = L.head() ; ! L.finished( p ) ; p = L.next( p ) )

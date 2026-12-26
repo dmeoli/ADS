@@ -84,6 +84,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/numeric/DenseMatrix.h"
 #include "ADS/numeric/SparseMatrix.h"
 
@@ -250,6 +251,11 @@ class BasicCsrMatrix
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the offsets do not decrease and the columns of each row
+ /// increase below \f$ n \f$, in \f$ O( m + \mathit{nnz} ) \f$ time, the
+ /// audit of a file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
  private:
  /// the offsets not decreasing, the columns of each row increasing

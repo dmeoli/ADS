@@ -24,8 +24,9 @@
  * The contracts [see `Contract.h`]: `select()` needs a rank below `size()`;
  * `insert()` ensures that the key is there and `remove()` that it is not; the
  * invariant, an \f$ O( n \log n ) \f$ check at the level 3, is the order of
- * the keys and that the widths of each level sum to \f$ n + 1 \f$. The
- * operations are defined in `IndexedSkipList.tpp`.
+ * the keys and that the widths of each level sum to \f$ n + 1 \f$, made on
+ * at most 1024 keys only, so that a long sequence of operations stays
+ * linear (since 0.2.0). The operations are defined in `IndexedSkipList.tpp`.
  *
  * \see W. Pugh, A skip list cookbook, Technical report CS-TR-2286.1,
  *      University of Maryland, 1990 (the widths of the links)
@@ -88,8 +89,9 @@ class IndexedSkipList
  using Key = K;    ///< the type of the keys
  using Value = V;  ///< the type of the values
 
- /// the empty list, its levels drawn by a generator from the seed
- explicit IndexedSkipList( std::uint64_t seed = 1 );
+ /// the empty list, its levels drawn by a generator from the seed, by
+ /// default one of its own [see `instanceSeed()`]
+ explicit IndexedSkipList( std::uint64_t seed = instanceSeed() );
 
  /// no copy, since the nodes are linked by pointers
  IndexedSkipList( const IndexedSkipList & ) = delete;

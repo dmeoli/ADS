@@ -57,7 +57,8 @@
  * from a pool [see `BinaryTrie.h`].
  *
  * The tables are `FlatHashTable`s [see `FlatHashTable.h`], whose expected
- * time per operation is \f$ O( 1 ) \f$. The contracts [see `Contract.h`]:
+ * time per operation is \f$ O( 1 ) \f$, amortized for the updates, which
+ * may grow or rebuild a table. The contracts [see `Contract.h`]:
  * the keys are below \f$ 2^w \f$, `insert()` ensures that the key is there
  * and `remove()` that it is not; the invariant (the order of the list and
  * the tables of the prefixes) is checked in \f$ O( n w ) \f$ time at the
@@ -240,7 +241,7 @@ class ListXFastTrie
  [[nodiscard]] bool contains( U x ) const;
 
  /// associates \f$ v \f$ to \f$ x \f$; true if \f$ x \f$ was not there, in
- /// \f$ O( w ) \f$ expected time
+ /// \f$ O( w ) \f$ expected amortized time
  ///
  /// In pseudocode (exercise 13.2 of Morin's book):
  /// \f[
@@ -263,7 +264,7 @@ class ListXFastTrie
  bool insert( U x , const V & v = V() );
 
  /// removes \f$ x \f$; true if it was there, in \f$ O( w ) \f$ expected
- /// time
+ /// amortized time
  ///
  /// In pseudocode (exercise 13.2 of Morin's book), \f$ \ell \f$ the key
  /// \f$ x \f$ in the list:

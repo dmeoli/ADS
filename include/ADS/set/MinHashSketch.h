@@ -103,9 +103,13 @@ class MinHashSketch
 
  /// the sketch of the empty set, \f$ K \f$ bins, its densification from
  /// the seed
- /// \pre \f$ 1 \le K \le 2^{32} \f$
+ /// \pre \f$ K \ge 1 \f$
+ /// \throw std::length_error if \f$ K > 2^{32} \f$
+ ///
+ /// The hash is by default `fixed()` [see `FastHash`], the same in every
+ /// process, since two sketches merge only under the same hash.
  explicit MinHashSketch( std::size_t K = 256 , std::uint64_t seed = 0 ,
-			 H h = H() );
+			 H h = detail::fixedHash< H >() );
 
  /// \f$ x \f$ into the set, by `insertHash()` of its hash
  void insert( const T & x );
@@ -186,6 +190,11 @@ class MinHashSketch
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether every bin holds 63 bits or is empty, in \f$ O( K ) \f$ time,
+ /// the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

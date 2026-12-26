@@ -16,11 +16,17 @@
  * order (`randomOrder()`) the iterations that wait for each other form
  * short chains, and the rounds are few.
  *
- * The union-find of the forests links the roots with no rank, and its
- * `find()` halves the paths (a write of a node to its grandparent, which a
- * concurrent `find()` reads either way, since no link happens while the
- * finds run). On one thread, or on fewer than 4096 items, the sequential
- * greedy algorithm runs instead.
+ * The union-find of the forests links two roots by a random order of the
+ * nodes, the one of lower priority under the other (the randomized linking
+ * of Goel, Khanna, Larkin and Tarjan, since 0.2.0), and its `find()` halves
+ * the paths (a write of a node to its grandparent, which a concurrent
+ * `find()` reads either way, since no link happens while the finds run):
+ * \f$ O( m \alpha( m , n ) ) \f$ expected for \f$ m \f$ finds on one
+ * thread, where before it was \f$ \Theta( m \log_{1 + m / n} n ) \f$ in
+ * the worst case. In the parallel rounds a commit that reserved one root
+ * only links that root under the other, as the reservations require. On
+ * one thread, or on fewer than 4096 items, the sequential greedy algorithm
+ * runs instead.
  *
  * The contracts [see `Contract.h`]: \f$ n \ge 0 \f$, the ends of the edges
  * in \f$ [ 0 , n ) \f$ (a loop \f$ [ u , u ] \f$ joins nothing and matches
@@ -46,6 +52,9 @@
  *      Sequential random permutation, list contraction and tree contraction
  *      are highly parallel, Proceedings of SODA, 431-448, 2015,
  *      doi:10.1137/1.9781611973730.30
+ * \see A. Goel, S. Khanna, D. H. Larkin, R. E. Tarjan, Disjoint set union
+ *      with randomized linking, Proceedings of SODA, 1005-1017, 2014,
+ *      doi:10.1137/1.9781611973402.75
  * \see L. Dhulipala, G. E. Blelloch, J. Shun, Theoretically efficient
  *      parallel graph algorithms can be fast and scalable, ACM
  *      Transactions on Parallel Computing 8(1), 1-70, 2021,
@@ -70,6 +79,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/dictionary/RandomHashing.h"
 #include "ADS/graph/MinimumSpanningTree.h"
 #include "ADS/graph/StaticGraph.h"
 #include "ADS/parallel/Executor.h"
@@ -77,6 +87,7 @@
 #include "ADS/parallel/SpeculativeFor.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <vector>
 

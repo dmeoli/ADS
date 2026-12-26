@@ -78,6 +78,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Portable.h"
 #include "ADS/graph/Graph.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/search/PackedMemoryArray.h"
@@ -112,7 +113,7 @@ class PackedGraph : public GraphNodes< T >
  using Label = T;  ///< the type of the labels
 
  /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$, with no edge
- /// \pre \f$ 0 \le n < 2^{31} \f$
+ /// \pre \f$ n \ge 0 \f$
  explicit PackedGraph( int n = 0 , bool directed = true );
 
  /// a new node, with no edge, and its name

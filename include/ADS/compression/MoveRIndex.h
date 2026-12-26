@@ -37,10 +37,13 @@
  * the transform comes from the suffix array of SA-IS [see
  * `BurrowsWheeler.h`].
  *
- * The contracts [see `Contract.h`]: \f$ n < 2^{32} \f$, a pattern is not
- * empty; each place found by `locate()` is an occurrence, an audit against
- * the text kept for it only at the level of the audits. The functions are
- * defined in `MoveRIndex.tpp`.
+ * The places, the rows and the intervals are kept in as many bits as they
+ * need, so that the text may have any length, \f$ 2^{32} \f$ bytes or more
+ * included (since 0.2.0).
+ *
+ * The contracts [see `Contract.h`]: a pattern is not empty; each place found
+ * by `locate()` is an occurrence, an audit against the text kept for it only
+ * at the level of the audits. The functions are defined in `MoveRIndex.tpp`.
  *
  * \see N. Bertram, J. Fischer, L. Nalbach, Move-r: optimizing the r-index,
  *      Proc. 22nd SEA, LIPIcs 301, 1, 2024, doi:10.4230/LIPIcs.SEA.2024.1
@@ -71,6 +74,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/compression/BurrowsWheeler.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/RankSelect.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
@@ -81,6 +85,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -134,7 +139,6 @@ class MoveRIndex
  ///     \text{ of } x - 1
  /// \end{array}}
  /// \f]
- /// \pre \f$ |s| < 2^{32} \f$
  explicit MoveRIndex( std::string_view s );
 
  /// the length \f$ n \f$ of the text
@@ -220,6 +224,14 @@ class MoveRIndex
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the index is that of a text: the images of the intervals are
+ /// those of \f$ \mathrm{LF} \f$ for the counts of their tags, the tags
+ /// ranked and counted, and the text read backwards by \f$ \mathrm{LF}
+ /// \f$ meets \f$ \$ \f$ after \f$ n \f$ steps with the samples of its
+ /// suffix array, in \f$ O( n \log n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

@@ -69,7 +69,7 @@ program), and the chapter where its comparison belongs.
 | `bestfirst` | the closed set, the addressable frontier, the ordered frontier and the packed arrays of a best-first search | `std::unordered_set`, `std::set`, `std::vector< bool >`, Boost.Heap, `boost::unordered_flat_set`, `boost::dynamic_bitset` | [7](07-dictionary.md#ch-7), [8](08-tree.md#ch-8), [§9.14](09-priority.md#sec-9-14), [22](22-succinct.md#ch-22) |
 | `bignum` | products, quotients, conversion, gcd and square roots of long integers, sums of rationals | `boost::multiprecision::cpp_int`, `boost::rational`, (GMP, FLINT) | [§17.11](17-numeric.md#sec-17-11) |
 | `combinatorial` | population counts, Morton codes, permutations and combinations | `std::popcount`, `std::next_permutation`, `boost::dynamic_bitset`, (libpopcnt, libmorton, Hinnant's combinations) | [§18.10](18-combinatorial.md#sec-18-10) |
-| `compression` | entropy coders, codes of integers, BWT, FM-index and r-index, LZ parses, light-weight codes of columns, space | (huff0, FSE, Stream VByte, FastPFor, sdsl-lite, libsais, LZ4, ryg_rans, r-index of Prezza, fsst, ALP, Chimp128, FastLanes, Zstandard) | [§21.14](21-compression.md#sec-21-14) |
+| `compression` | entropy coders, codes of integers, BWT, FM-index and r-index, LZ parses, light-weight codes of columns, space | (huff0, FSE, Stream VByte, FastPFor, sdsl-lite, libsais, LZ4, ryg_rans, fsst, ALP, Chimp128, FastLanes, Zstandard) | [§21.14](21-compression.md#sec-21-14) |
 | `concurrent` | queues between two threads (the inbox at $10^6$ and $10^7$ messages, where a backlog no longer fits the caches), the inbox of $k$ producers, work-stealing deques, the wait of a consumer, the reclamation of the nodes of a lock-free queue | Boost.Lockfree, `std::deque` under a mutex, (rigtorp, moodycamel, folly, xenium) | [§24.14](24-concurrent.md#sec-24-14), [§24.17](24-concurrent.md#sec-24-17) |
 | `dictionaries` | insertions, lookups and visits of hash tables and search trees | `std::unordered_map`, `std::map`, `boost::unordered_flat_map`, `boost::container::flat_map` | [§7.6](07-dictionary.md#sec-7-6), [8](08-tree.md#ch-8) |
 | `dynamic` | the observers that keep shortest paths, spanning forests and flows after a change; link-cut trees; union-find with rollback; offline connectivity | the algorithms of the book from scratch, a vector of parents, `UnionFind` | [§14.14](14-graph.md#sec-14-14), [8](08-tree.md#ch-8), [§11.6](11-mfset.md#sec-11-6) |
@@ -400,15 +400,23 @@ Two inputs come from outside the repository when they are given: the
 text of the compressors is the file of `ADS_BENCH_TEXT`, repeated up to
 each size (otherwise, words drawn from a Zipf law), and the road networks of
 `graphs` are those of the 9th DIMACS Implementation Challenge when the folder
-`ADS_DIMACS` holds them (otherwise, points of the unit square joined to their
-nearest neighbors). Then `bench/tables.py` turns a file into one Markdown
-table per benchmark, with a row per structure and a column per case and size,
-each cell the time followed, in parentheses, by its ratio to the first
-structure (the one run again as A/A), both to 3 and 2 significant digits.
-It leaves out the lines of the benchmarks named `<name>:count`, with which
-`graphs` records the counts that identify a run, and it notes the tables
-that have no A/A row. Finally, `bench/summary.py` turns the two
-files into the summary of [Table B.3](B-benchmarks.md#tab-B-3).
+`ADS_DIMACS` holds them, and `bench/run.sh` fetches them into it (by default
+`~/.cache/ads-dimacs`) when they are missing; otherwise the case is points of
+the unit square joined to their nearest neighbors, a graph of many small
+components, whose cells are named `geometric` instead of `road` (since 0.2.0;
+before, they were named `road`, so that no cell of `road` of the run of
+appendix B is a road network). The header of the file records which. The
+visits of `graphs` start at the least node of the largest component, found
+before the clock starts (since 0.2.0; before, at the tail of the first edge,
+which on the geometric graph of $10^6$ nodes lay in a component of 4 nodes, so
+that the cells of `road` at that size measured 4 nodes). Then
+`bench/tables.py` turns a file into one Markdown table per benchmark, with a
+row per structure and a column per case and size, each cell the time followed,
+in parentheses, by its ratio to the first structure (the one run again as A/A),
+both to 3 and 2 significant digits. It leaves out the lines of the benchmarks
+named `<name>:count`, with which `graphs` records the counts that identify a
+run, and it notes the tables that have no A/A row. Finally, `bench/summary.py`
+turns the two files into the summary of [Table B.3](B-benchmarks.md#tab-B-3).
 
 Two programs are not in `run.sh`, and we run them by hand in the same
 conditions: `hashattack` ([§B.6.5](B-benchmarks.md#sec-B-6-5)), and `mpi`,
@@ -672,7 +680,7 @@ the measured ratios go in the tables of the chapters named in
 
 The measured ratios go in the chapters of the structures, one table per part.
 These are [Table 2.4](02-sequence.md#tab-2-4) for the lists (with the deques of
-chapter 4), [Table 7.4](07-dictionary.md#tab-7-4) for the hash tables, [Table
+chapter 4), [Table 7.5](07-dictionary.md#tab-7-5) for the hash tables, [Table
 8.11](08-tree.md#tab-8-11) for the sorted sets (with the tries of chapter 7 and
 the B-tree of chapter 23), [Table 9.2](09-priority.md#tab-9-2) for the heaps,
 [Table 12.6](12-sort.md#tab-12-6) for the sorts and [Table
@@ -703,18 +711,20 @@ comparison thus enters the summary of the campaign as well
 The program `hashattack` is the experiment of exercise 5.11 of Morin's book:
 $n$ integer keys chosen so that a hash table puts most of them in one place,
 against $n$ random keys. It searches them in `std::unordered_map`, whose hash
-of an integer is the integer itself taken modulo a prime number $P$ of buckets;
-hence the multiples of $P$ collide after `reserve( n )`. Then it searches them
-in `ChainedHashTable` and `OpenHashTable` with `std::hash` on $2^d$ places,
-where the multiples of $2^{20}$ collide while $2^d \le 2^{20}$. Finally, it
-searches them in the same two tables with the multiplicative and the tabulation
-hashing of [Morin 2013, §5.1.1 and §5.2.3](Z-bibliography.md#ref-morin-cpp).
-This attack makes each search in the first two kinds of tables cost $\Theta( n
-)$, and therefore the cells of the case `find-attack` should grow linearly with
-$n$ (at the sizes 1000, 4000 and 16000 by default). In the randomized tables,
-instead, a search should stay at $O( 1 )$ expected, as in the case
-`find-random`. We expect the campaign to confirm the shape of this growth,
-which the chapter of the dictionaries reports.
+of an integer is the integer itself (in libstdc++ and libc++, not in the
+library of MSVC, which hashes it by FNV-1a) taken modulo a prime number $P$ of
+buckets; hence the multiples of $P$ collide after `reserve( n )`. Then it
+searches them in `ChainedHashTable` and `OpenHashTable` with `std::hash` on
+$2^d$ places, where the multiples of $2^{20}$ collide while $2^d \le 2^{20}$
+(as at the default sizes). Finally, it searches them in the same two tables
+with the multiplicative and the tabulation hashing of [Morin 2013, §5.1.1 and
+§5.2.3](Z-bibliography.md#ref-morin-cpp). With these two libraries, this attack
+makes each search in the first two kinds of tables cost $\Theta( n )$, and
+therefore the cells of the case `find-attack` should grow linearly with $n$ (at
+the sizes 1000, 4000 and 16000 by default). In the randomized tables, instead,
+a search should stay at $O( 1 )$ expected, as in the case `find-random`. We
+expect the campaign to confirm the shape of this growth, which the chapter of
+the dictionaries reports.
 
 ## B.7 Where the numbers go {#sec-B-7}
 
@@ -809,8 +819,8 @@ figures and the competitors in its complementary ochre and in grays, as
 ratio of the time of the fastest competitor to that of ADS at the largest
 number of threads of each panel, which fills the tables of the sections that
 the entries name ([Table 10.4](10-set.md#tab-10-4), [Table
-24.2](24-concurrent.md#tab-24-2), [Table 24.3](24-concurrent.md#tab-24-3),
-[Table 24.6](24-concurrent.md#tab-24-6), [Table
+24.3](24-concurrent.md#tab-24-3), [Table 24.4](24-concurrent.md#tab-24-4),
+[Table 24.7](24-concurrent.md#tab-24-7), [Table
 25.4](25-parallel.md#tab-25-4) and [Table 25.5](25-parallel.md#tab-25-5));
 these tables are empty until the campaign, and the figures enter the sections
 with its numbers.

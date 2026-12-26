@@ -149,8 +149,9 @@ class Fenwick
   requires Group< G >;
 
  /// \f$ a_i \gets v \f$: by the difference in \f$ O( \log n ) \f$ time in
- /// an abelian group, by the parts of the nodes in \f$ O( \log^2 n ) \f$
- /// time otherwise
+ /// an abelian group (amortized \f$ O( \log n + n / p ) \f$ when the values
+ /// are not exact, \f$ p \f$ the `period()` of the rebuilding), by the
+ /// parts of the nodes in \f$ O( \log^2 n ) \f$ time otherwise
  ///
  /// In pseudocode (beyond the book), \f$ \delta = a_i^{-1} \oplus v \f$
  /// in an abelian group:
@@ -172,7 +173,9 @@ class Fenwick
  /// \pre \f$ i < n \f$
  void set( std::size_t i , const Value & v );
 
- /// \f$ a_i \gets a_i \oplus d \f$, in \f$ O( \log n ) \f$ time
+ /// \f$ a_i \gets a_i \oplus d \f$, in \f$ O( \log n ) \f$ time (amortized
+ /// \f$ O( \log n + n / p ) \f$ in a group whose values are not exact,
+ /// \f$ p \f$ the `period()` of the rebuilding)
  /// \pre \f$ i < n \f$
  void add( std::size_t i , const Value & d )
   requires CommutativeMonoid< G >;
@@ -199,6 +202,7 @@ class Fenwick
 
  /// the values of \f$ [ \mathit{first} , \mathit{last} ) \f$ in place of
  /// all the others, the nodes built in \f$ O( n ) \f$ time
+ /// \pre the iterators are not into the values, as for `std::vector`
  template< std::input_iterator I >
  void assign( I first , I last );
 
@@ -261,6 +265,10 @@ class FenwickObserver
  using Insert [[deprecated( "use Inserted" )]] = Inserted;
  /// \deprecated use `Erased`, the name of the emitters
  using Erase [[deprecated( "use Erased" )]] = Erased;
+ /// a view of its array: a kind that it has no `on()` for, as
+ /// `BulkErased`, reaches it as `Rebuilt`, and the tree is built again at
+ /// the next query [see `mod::view`]
+ static constexpr bool view = true;
 
  /// an observer of no array, given one later by `rebuild()`
  FenwickObserver( void ) = default;

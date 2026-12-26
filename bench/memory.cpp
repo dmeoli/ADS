@@ -9,7 +9,9 @@
  * mimalloc and jemalloc when ADS_HAS_MIMALLOC and ADS_HAS_JEMALLOC are
  * defined (MIMALLOC and JEMALLOC in the makefile, jemalloc built with the
  * prefix je_ and mimalloc without the override of malloc, so that the
- * rest of the program keeps glibc's), on objects of 32 bytes:
+ * rest of the program keeps glibc's, and run with its default options, as
+ * in mimalloc-bench, its version printed as a line "# mimalloc" of the
+ * header of the results), on objects of 32 bytes:
  *
  * - arena: n objects made one after another and written, then all freed
  *   at once (by the arena, the monotonic resource and the object pool of
@@ -212,6 +214,14 @@ void mixed( const std::string & who , std::size_t n , int r , M && start ,
 int main( int argc , char ** argv )
 {
  const Options o( argc , argv , { 100000 , 1000000 } );
+#ifdef ADS_HAS_MIMALLOC
+ // the version of mimalloc, with its default options (those of
+ // mimalloc-bench), as a line of the header of the results
+ if( ! std::getenv( "ADS_BENCH_LIST" ) )
+  std::printf( "# mimalloc\t%d.%d.%d, default options\n" ,
+	       MI_MALLOC_VERSION / 100 , MI_MALLOC_VERSION / 10 % 10 ,
+	       MI_MALLOC_VERSION % 10 );
+#endif
  for( std::size_t n : o.sizes ) {
   std::mt19937_64 g( o.seed );
   victims.resize( n );

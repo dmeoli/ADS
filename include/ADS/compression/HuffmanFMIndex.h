@@ -78,6 +78,7 @@
 #include "ADS/Contract.h"
 #include "ADS/compression/BurrowsWheeler.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
 
@@ -133,7 +134,8 @@ class HuffmanFMIndex
  ///     \mathit{SA}[ i ];\ \mathit{row}[ \mathit{SA}[ i ] / \mu ] \gets i
  /// \end{array}}
  /// \f]
- /// \pre `mu > 0`, \f$ |s| < 2^{32} \f$
+ /// \pre `mu > 0`
+ /// \throw std::length_error if \f$ |s| \ge 2^{32} \f$
  explicit HuffmanFMIndex( std::string_view s , std::size_t mu = 32 );
 
  /// the length \f$ n \f$ of the text
@@ -240,6 +242,13 @@ class HuffmanFMIndex
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the index is that of a text: \f$ L \f$ has the counts of
+ /// \f$ C \f$, and the text read backwards by \f$ \mathrm{LF} \f$ meets
+ /// \f$ \$ \f$ after \f$ n \f$ steps with the samples of its suffix
+ /// array, in \f$ O( n \log \sigma ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

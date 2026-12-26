@@ -682,14 +682,16 @@ jobs:
   # found again by an installed package; the senders and Taskflow also under
   # ThreadSanitizer (OpenMP and oneTBB are not instrumented); the examples of
   # appendix C of the manual on all of them, with Boost, GMP, OpenBLAS and
-  # abLEMON besides; and the adapters of all the other libraries of
+  # abLEMON besides; the tests of the label lemon on abLEMON with its warm
+  # starts, the differential one of the warm engines among them; and the
+  # adapters of all the other libraries of
   # include/ADS/interop, required, by CMake and by the makefile: cereal,
   # Eigen and METIS of apt, sdsl-lite 3, CRoaring, nanoarrow, GraphBLAS 10,
   # KaHIP and NetworKit built from their sources by .github/interop-libs.sh
   # (and kept in the cache)
   interop:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       STDEXEC_COMMIT: 2513475
       TASKFLOW_COMMIT: 9d9cea0
@@ -740,7 +742,13 @@ jobs:
         run: |
           set -o pipefail
           prefixes="$RUNNER_TEMP/kokkos-inst;$RUNNER_TEMP/interop"
+          # GCC collects its garbage when its heap grows by 20 % and not
+          # by 100 %: engineered_parallel, its tests on every executor,
+          # took 19 GB to compile (18 on main), past the 16 of the runner,
+          # which then stopped (exit 143); 12 GB so, in no more time
+          gc="--param=ggc-min-expand=20 --param=ggc-min-heapsize=131072"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_CXX_FLAGS="$gc" \
                 -DADS_WITH_TBB=ON -DADS_WITH_OPENMP=ON \
                 -DADS_WITH_STDPAR=ON -DADS_WITH_STDEXEC=ON \
                 -DADS_WITH_TASKFLOW=ON -DADS_WITH_KOKKOS=ON \
@@ -756,15 +764,20 @@ jobs:
                 -DCMAKE_INSTALL_PREFIX="$PWD/inst" | tee cmake.log
           grep -q 'found: StdPar;stdexec;Taskflow;Kokkos' cmake.log
           grep -q 'ADS: nanoarrow ON' cmake.log
-          cmake --build build --target engineered_parallel \
+          # engineered_parallel alone, then the others two at a time
+          cmake --build build --target engineered_parallel
+          cmake --build build --parallel 2 --target \
                 engineered_speculative interop_parallel interop_examples \
                 interop_graphs interop_columnar engineered_persistence \
-                abi_units config_units
+                abi_units engineered_lemon config_units
           tests='^(engineered_parallel|engineered_speculative'
           tests="$tests|interop_parallel|interop_examples|interop_graphs"
           tests="$tests|interop_columnar|engineered_persistence)[.]"
           tests="$tests|^abi-units$|^config-units$"
           ctest --test-dir build --output-on-failure -R "$tests"
+          grep -q 'its warm start ON' cmake.log
+          ctest --test-dir build --output-on-failure -L '^lemon$' \
+                --no-tests=error
           cmake --install build
           grep -q 'Taskflow;Kokkos' inst/share/cmake/ADS/ADSConfig.cmake
           grep -q 'GraphBLAS;NetworKit;CRoaring;sdsl' \
@@ -1496,10 +1509,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { cxx: g++ , flags: default }
-          - { cxx: clang++ , flags: default }
-          - { cxx: g++ , flags: native }
-          - { cxx: clang++ , flags: scalar }
+          # the dispatch on every set of instructions where no flag of the
+          # machine is given, and the default, the kernels at the flags of
+          # the compiler, with those of the machine of the runner
+          - { cxx: g++ , flags: default , dispatch: ON }
+          - { cxx: clang++ , flags: default , dispatch: ON }
+          - { cxx: g++ , flags: native , dispatch: OFF }
+          - { cxx: clang++ , flags: scalar , dispatch: OFF }
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -1526,7 +1542,8 @@ jobs:
         run: |
           set -o pipefail
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-                -DADS_WITH_HIGHWAY=ON -DCMAKE_CXX_FLAGS="$FLAGS" |
+                -DADS_WITH_HIGHWAY=ON -DCMAKE_CXX_FLAGS="$FLAGS" \
+                -DADS_SIMD_DISPATCH=${{ matrix.dispatch }} |
             tee cmake.log
           grep -q 'ADS: Highway ON' cmake.log
           cmake --build build --parallel 4
@@ -1654,7 +1671,9 @@ jobs:
 
   sanitizers:
     # the programs built and run four at a time, the cases there for their
-    # scale alone made smaller by ADS_TEST_SMALL [see ADSTest.h]
+    # scale alone made smaller by ADS_TEST_SMALL [see ADSTest.h], with the
+    # kernels of Highway on every set of instructions [see Simd.h]; then the
+    # model-based tests of the subject, by their label, on longer sequences
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -1662,8 +1681,19 @@ jobs:
         env:
           SAN: -fsanitize=address,undefined -fno-omit-frame-pointer
         run: |
-          make -j4 test \
+          make -j4 test ADS_SIMD_DISPATCH=1 \
                CXXFLAGS="-std=c++20 -O1 -g $SAN -Wall -Wextra -DADS_TEST_SMALL"
+      - name: the model-based tests of the subject, longer, by their label
+        env:
+          SAN: -fsanitize=address,undefined -fno-omit-frame-pointer
+          ADS_MODEL_SEQUENCES: 400
+          ADS_MODEL_STEPS: 600
+        run: |
+          cmake -S . -B build-model -DCMAKE_BUILD_TYPE=Debug \
+                -DCMAKE_CXX_FLAGS="-O1 $SAN"
+          cmake --build build-model --target engineered_model --parallel 4
+          ctest --test-dir build-model -L model --no-tests=error \
+                --output-on-failure
 
   # the module by CMake: a build where it was turned off fails, as does one
   # where ctest finds no test module; GCC 15, which the runners lack, from
@@ -1674,7 +1704,9 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest , cxx: clang++ }
-          - { os: ubuntu-latest , cxx: g++ , image: "gcc:15" }
+          # GCC rejects the static functions of Highway in the module
+          - { os: ubuntu-latest , cxx: g++ , image: "gcc:15" ,
+              flags: "-DADS_WITH_HIGHWAY=OFF" }
           - { os: macos-latest , cxx: llvm }
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
@@ -1706,7 +1738,7 @@ jobs:
         run: |
           set -o pipefail
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-                -DADS_BUILD_MODULE=ON \
+                -DADS_BUILD_MODULE=ON ${{ matrix.flags }} \
                 -DCMAKE_INSTALL_PREFIX="$PWD/inst" 2>&1 | tee cmake.log
           ! grep -q 'ADS_BUILD_MODULE is turned OFF' cmake.log
           cmake --build build --target module module_core module_base \

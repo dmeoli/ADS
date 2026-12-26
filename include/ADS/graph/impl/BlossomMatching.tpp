@@ -874,6 +874,76 @@ std::vector< int > maxCardinalityMatching( const G & g )
  return( mate );
  }
 
+namespace detail
+{
+
+/// whether no two edges of the places M in E have an end in common
+template< class W >
+bool disjointEnds( int n ,
+		   const std::vector< std::tuple< int , int , W > > & E ,
+		   const std::vector< std::size_t > & M )
+{
+ std::vector< bool > end( std::size_t( n ) , false );
+ for( std::size_t e : M ) {
+  const int u = std::get< 0 >( E[ e ] );
+  const int v = std::get< 1 >( E[ e ] );
+  if( end[ u ] || end[ v ] )
+   return( false );
+  end[ u ] = end[ v ] = true;
+  }
+ return( true );
+ }
+
+/// whether the edges E on n nodes are within the contracts of the Blossom V
+/// of `PerfectMatching.h` on the graph doubled, i.e., \f$ 16 n \f$ times
+/// the largest weight in a `long long` and \f$ \max( 4 , 2 n ) \f$ times
+/// it in `W`, each edge checked against those of `maxWeightMatching()`
+template< class W >
+bool fitsBlossomV( int n ,
+		   const std::vector< std::tuple< int , int , W > > & E )
+{
+ for( const auto & [ u , v , w ] : E )
+  ADS_PRE( ( u >= 0 ) && ( u < n ) && ( v >= 0 ) && ( v < n ) && ( u != v ) );
+ auto w = [ & ]( std::size_t e ) { return( std::get< 2 >( E[ e ] ) ); };
+ const long long n2 = 2 * ( long long )std::max( n , 1 );
+ return( weightsFit< W >( E.size() , w , 8 * n2 ,
+			   std::numeric_limits< long long >::max() ) &&
+	  weightsFit< W >( E.size() , w , std::max( 4LL , n2 ) ,
+			   maxOf< W >() ) );
+ }
+
+}  // end( namespace detail )
+
+template< class W >
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W >
+std::pair< W , std::vector< std::size_t > >
+maxWeightMatchingGalil( int n ,
+			const std::vector< std::tuple< int , int , W > > & E ,
+			bool maxCardinality )
+{
+ ADS_PRE( n >= 0 );
+ // the duals, up to max |w|, the slacks, up to 4 max |w|, and the total,
+ // up to n max |w| / 2, in W
+ ADS_PRE( detail::weightsFit< W >(
+   E.size() , [ & ]( std::size_t e ) { return( std::get< 2 >( E[ e ] ) ); } ,
+   std::max( 4LL , ( long long )n ) , detail::maxOf< W >() ) );
+ std::vector< std::size_t > M;
+ W total( 0 );
+ detail::WeightedBlossom< W > B( n , E , maxCardinality );
+ B.solve();
+ if constexpr( std::is_integral_v< W > )
+  ADS_AUDIT( B.optimal() );
+ for( int v = 0 ; v < n ; ++v )
+  if( ( B.mate[ v ] != -1 ) && ( ( B.mate[ v ] & 1 ) == 1 ) ) {
+   const int k = B.mate[ v ] / 2;  // v is the first end of edge k
+   M.push_back( B.id[ k ] );
+   total += std::get< 2 >( B.E[ k ] );
+   }
+ std::sort( M.begin() , M.end() );
+ ADS_AUDIT( detail::disjointEnds( n , E , M ) );
+ return( std::pair( total , M ) );
+ }
+
 template< class W >
  requires std::is_arithmetic_v< W > && std::is_signed_v< W >
 std::pair< W , std::vector< std::size_t > >
@@ -882,38 +952,17 @@ maxWeightMatching( int n ,
 		   bool maxCardinality )
 {
  ADS_PRE( n >= 0 );
- std::vector< std::size_t > M;
- W total( 0 );
 #if defined( ADS_MATCHING_LEMON ) && ADS_MATCHING_LEMON
- if( ! maxCardinality )
-  std::tie( total , M ) = detail::lemonWeightMatching( n , E );
- else
-#endif
- {
-  detail::WeightedBlossom< W > B( n , E , maxCardinality );
-  B.solve();
-  if constexpr( std::is_integral_v< W > )
-   ADS_AUDIT( B.optimal() );
-  for( int v = 0 ; v < n ; ++v )
-   if( ( B.mate[ v ] != -1 ) && ( ( B.mate[ v ] & 1 ) == 1 ) ) {
-    const int k = B.mate[ v ] / 2;  // v is the first end of edge k
-    M.push_back( B.id[ k ] );
-    total += std::get< 2 >( B.E[ k ] );
-    }
-  std::sort( M.begin() , M.end() );
+ if( ! maxCardinality ) {
+  auto R = detail::lemonWeightMatching( n , E );
+  ADS_AUDIT( detail::disjointEnds( n , E , R.second ) );
+  return( R );
   }
- ADS_AUDIT( [ & ]( void ) {
-  std::vector< bool > end( n , false );
-  for( std::size_t e : M ) {
-   const int u = std::get< 0 >( E[ e ] );
-   const int v = std::get< 1 >( E[ e ] );
-   if( end[ u ] || end[ v ] )
-    return( false );
-   end[ u ] = end[ v ] = true;
-   }
-  return( true );
-  }() );
- return( std::pair( total , M ) );
+#endif
+ if constexpr( std::is_integral_v< W > )
+  if( ( ! maxCardinality ) && detail::fitsBlossomV( n , E ) )
+   return( maxWeightMatching( n , E , BlossomVOptions() ) );
+ return( maxWeightMatchingGalil( n , E , maxCardinality ) );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -89,7 +89,9 @@ class CellHeap
  explicit CellHeap( std::size_t n );
 
  /// a new cell with the fields `car` and `cdr`, after a collection if no
- /// cell is free
+ /// cell is free, which keeps `car` and `cdr` and the cells reachable from
+ /// them as if they were roots (as the `GCPRO` of Emacs), so that the
+ /// caller need not root what it is about to link (since 0.2.0)
  ///
  /// In pseudocode (section 2.3.5 of TAOCP, beyond the book), \f$ F \f$ the
  /// free list, linked through the field \f$ \mathit{car} \f$:
@@ -191,8 +193,13 @@ class CellHeap
  void markReversal( Value root );
  void markStack( Value root );
 
- /// the cells reachable from the roots, by a plain visit
- [[nodiscard]] std::vector< bool > reachable( void ) const;
+ /// `collect( reversal )` with \f$ a \f$ and \f$ b \f$ roots too, if they
+ /// are cells
+ std::size_t sweep( bool reversal , Value a , Value b );
+
+ /// the cells reachable from the roots and from \f$ a \f$ and \f$ b \f$,
+ /// by a plain visit
+ [[nodiscard]] std::vector< bool > reachable( Value a , Value b ) const;
 
  std::vector< Cell > f_C;
  Value f_free = nil;  ///< the free list, through car

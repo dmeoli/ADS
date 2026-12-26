@@ -29,12 +29,13 @@
  * \f$ x \f$), otherwise to the right. The pivot is the middle item of a
  * window, the weighted median of the middles of all the windows by their
  * widths: the windows whose middles are on the side of \f$ x \f$ that goes
- * lose half of their width, at least a quarter of the total, so that a split
- * takes \f$ O( \log( k N ) ) \f$ steps of \f$ k \f$ binary searches and a
- * sort of \f$ k \f$ middles, \f$ O( k \log N \log( k N ) ) \f$ comparisons
- * (the bound of the selection of Varman et al., up to a factor
- * \f$ \log k \f$); the splits are found in parallel, one per part, and cost
- * far less than the merge, \f$ O( N \log k ) \f$.
+ * lose half of their width, at least a quarter of the total \f$ N \f$ at
+ * the start, so that a split takes \f$ O( \log N ) \f$ steps of \f$ k \f$
+ * binary searches and a sort of \f$ k \f$ middles,
+ * \f$ O( k ( \log N + \log k ) \log N ) \f$ comparisons (the bound of the
+ * selection of Varman et al., up to a factor \f$ \log k \f$); the splits
+ * are found in parallel, one per part, and cost far less than the merge,
+ * \f$ O( N \log k ) \f$.
  *
  * The contracts [see `Contract.h`]: the iterators are random access, each
  * range sorted by `less` (an audit, as in the sequential merge), `out` does

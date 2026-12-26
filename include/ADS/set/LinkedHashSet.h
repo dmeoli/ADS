@@ -5,12 +5,18 @@
  * The SET on a hash table whose foreach follows the order of insertion
  * (exercise 8.9): a LIST keeps the items in that order and the table maps
  * each item to its position, so `insert()`, `remove()` and `contains()` take
- * \f$ O( 1 ) \f$ expected time and `forEach()` \f$ O( n ) \f$.
+ * \f$ O( 1 ) \f$ expected amortized time and `forEach()` \f$ O( n ) \f$.
  *
  * The contracts [see `Contract.h`]: after `insert()` the item is there and
  * after `remove()` it is not; the invariant is that each item of the list
  * is indexed at its own position and the table has no other item. The
  * operations are defined in `LinkedHashSet.tpp`.
+ *
+ * The guarantees when a copy, a hash or an allocation throws (since 0.2.0):
+ * an insertion gives the strong guarantee, the cell of the list taken away
+ * if the index cannot take it, but for the rebuild of the index that may
+ * follow, after which the item stays, in the list and in the index [see
+ * `ChainedHashTable.h`].
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, exercise 8.9,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap08.pdf
@@ -61,7 +67,7 @@ namespace ADS
 /// a set on a hash table whose foreach follows the order of insertion: a
 /// LIST keeps the items in that order and the table maps each item to its
 /// position, so `insert()`, `remove()` and `contains()` take \f$ O( 1 ) \f$
-/// expected time and `forEach()` \f$ O( n ) \f$ (exercise 8.9)
+/// expected amortized time and `forEach()` \f$ O( n ) \f$ (exercise 8.9)
 template< class T , class H = std::hash< T > >
 class LinkedHashSet
 {

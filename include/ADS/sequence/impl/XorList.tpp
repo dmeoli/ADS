@@ -18,14 +18,14 @@ namespace ADS
 {
 
 template< class T >
-XorList< T >::XorList( std::initializer_list< T > l )
+XorList< T >::XorList( std::initializer_list< T > l ) : XorList()
 {
  for( const T & x : l )
   push_back( x );
  }
 
 template< class T >
-XorList< T >::XorList( const XorList & o )
+XorList< T >::XorList( const XorList & o ) : XorList()
 {
  for( const T & x : o )
   push_back( x );

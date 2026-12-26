@@ -18,8 +18,11 @@
  * - `EDMONDS_KARP`, a shortest path, by a breadth first visit:
  *   \f$ O( n m^2 ) \f$;
  * - `DINIC`, the blocking flows of the levels of a breadth first visit:
- *   \f$ O( n^2 m ) \f$, and \f$ O( m \sqrt{n} ) \f$ with unit capacities,
- *   e.g., the bipartite matching (the bound that the book gives for the
+ *   \f$ O( n^2 m ) \f$, \f$ O( m \sqrt{n} ) \f$ on the unit networks
+ *   (unit capacities, and each node but \f$ s \f$ and \f$ t \f$ with a
+ *   single edge in or a single edge out), e.g., the bipartite matching,
+ *   and \f$ O( m \min( \sqrt{m} , n^{2/3} ) ) \f$ with unit capacities
+ *   alone (Even and Tarjan, 1975) (the bound that the book gives for the
  *   algorithm of the three Indians, Karzanov, Malhotra, Kumar and
  *   Maheshwari, of which this is the forerunner);
  * - `PUSH_RELABEL`, beyond the book, the push-relabel of Goldberg and
@@ -35,7 +38,12 @@
  * of its edge, which leaves an excess and a deficit for the next
  * `maxFlow()` to route first (the reparametrization of the dynamic cuts of
  * Kohli and Torr), so that a flow is reoptimized after any change of the
- * capacities [see `MaxFlowObserver` of `Reoptimization.h`].
+ * capacities [see `MaxFlowObserver` of `Reoptimization.h`]. The network
+ * keeps the ends of the flow there is: a `maxFlow()` for other ends, or
+ * after `assignFlow()`, first takes the net flow into every node but the
+ * new ends as an excess or a deficit of the same kind, in
+ * \f$ O( n + m ) \f$, so that it starts from a flow from s to t and not
+ * from one that is conserved elsewhere.
  * `feasibleCirculation()` decides whether a circulation with lower and
  * upper bounds on the edges exists, by a maximum flow from a new source
  * that gives each node the lower bounds entering it.
@@ -66,6 +74,9 @@
  *      algorithm for finding maximum flows in networks, Information
  *      Processing Letters 7(6), 277-278, 1978,
  *      doi:10.1016/0020-0190(78)90016-9
+ * \see S. Even, R. E. Tarjan, Network flow and testing graph
+ *      connectivity, SIAM Journal on Computing 4(4), 507-518, 1975,
+ *      doi:10.1137/0204043
  * \see N. Karmarkar, A new polynomial-time algorithm for linear
  *      programming, Combinatorica 4(4), 373-395, 1984,
  *      doi:10.1007/BF02579150
@@ -135,7 +146,9 @@ class FlowNetwork
  [[nodiscard]] int n( void ) const { return( int( f_adj.size() ) ); }
 
  /// the edge \f$ ( u , v ) \f$ of capacity \f$ c \f$, and its number
- /// \pre \f$ u \f$ and \f$ v \f$ are nodes, \f$ c \ge 0 \f$
+ /// \pre \f$ u \f$ and \f$ v \f$ are nodes, \f$ c \ge 0 \f$, at most
+ ///      \f$ 2^{30} - 1 \f$ edges in all, since the edges and their twins
+ ///      are numbered by `int`
  int addEdge( int u , int v , long long c );
 
  /// a new node, with no edge, and its number
@@ -176,15 +189,27 @@ class FlowNetwork
 
  /// the flow of each edge \f$ e \f$ set to \f$ F[ e / 2 ] \f$, e.g., one
  /// that another solver computed, and the excesses and the deficits left by
- /// `setCapacity()` forgotten, in \f$ O( n + m ) \f$ time
+ /// `setCapacity()` forgotten, in \f$ O( n + m ) \f$ time; the next
+ /// `maxFlow()` routes first what \f$ F \f$ does not conserve at the nodes
+ /// other than its ends
  /// \pre \f$ |F| \f$ is the number of edges, \f$ 0 \le F[ e / 2 ] \le
  ///      c( e ) \f$
  void assignFlow( const std::vector< long long > & F );
 
+ /// the flow of every edge set to zero, and the excesses and the deficits
+ /// left by `setCapacity()` forgotten, in \f$ O( n + m ) \f$ time, as
+ /// `assignFlow()` of the zero flow with no vector to give
+ void clearFlow( void );
+
  /// the maximum flow from \f$ s \f$ to \f$ t \f$, starting from the flow
  /// there is, after the excesses and the deficits left by `setCapacity()`
  /// are routed: the change of its value \f$ | f | \f$, the net flow into
- /// \f$ t \f$; the augmenting paths found go to `*paths`, if given (none
+ /// \f$ t \f$; if the flow there is was computed for other ends, or given
+ /// by `assignFlow()`, the net flow into each node other than \f$ s \f$
+ /// and \f$ t \f$ is first taken as its excess, in \f$ O( n + m ) \f$,
+ /// and routed as those of `setCapacity()`, and the change is from the net
+ /// flow into \f$ t \f$ there was; the augmenting paths found go to
+ /// `*paths`, if given (none
  /// for `PUSH_RELABEL`). `PUSH_RELABEL` leaves the call to `DINIC` when the
  /// residual capacities out of \f$ s \f$ and the excesses left by
  /// `setCapacity()` sum to more than `LLONG_MAX`, since the excesses of its
@@ -198,7 +223,10 @@ class FlowNetwork
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{maxFlow}( s , t , \mathit{how} )\quad
  ///     \triangleright\ c_f \text{ the residual capacity} \cr
- /// 2 & \quad \mathrm{rebalance}( s , t ) \cr
+ /// 2 & \quad \textbf{if}\ f \text{ is not for } ( s , t )\ \textbf{then}
+ ///     \ e( x ) \gets \text{the net flow into } x \text{ for each } x
+ ///     \notin \{ s , t \} \cr
+ ///   & \quad \mathrm{rebalance}( s , t ) \cr
  /// 3 & \quad \textbf{if}\ \mathit{how} = \mathrm{PUSH\_RELABEL}
  ///     \textbf{ and } c_f \text{ out of } s \text{ and the excesses sum}
  ///     \text{ to at most } 2^{63} - 1 \cr
@@ -232,6 +260,13 @@ class FlowNetwork
  long long maxFlow( int s , int t , Augment how = Augment::DINIC ,
 		    long long * paths = nullptr );
 
+ /// the visits in breadth made so far by the routings of the excesses and
+ /// of the deficits that `setCapacity()` leaves, one per shortest path and
+ /// one per phase of Dinic of `rebalance()` (since 0.2.0)
+ [[nodiscard]] std::size_t rebalanceVisits( void ) const {
+  return( f_visits );
+  }
+
  /// the side \f$ S \f$ of a minimum cut, the nodes reached from \f$ s \f$ in
  /// the residual network, after `maxFlow()`
  ///
@@ -259,11 +294,39 @@ class FlowNetwork
  long long residual( int e ) const;
 
  /// \f$ d \f$ units more on the edge number \f$ e \f$, and \f$ d \f$ less
- /// on its twin
+ /// on its twin; the counters are told by `account()`, once a path
  void push( int e , long long d );
 
- /// the net flow into \f$ t \f$
- [[nodiscard]] long long inflow( int t ) const;
+ /// the counters told that \f$ d \f$ units went from \f$ a \f$ to
+ /// \f$ b \f$ along a path of the residual network: \f$ d \f$ more into
+ /// \f$ b \f$ and less into \f$ a \f$, \f$ d \f$ less room out of
+ /// \f$ a \f$ and more out of \f$ b \f$, nothing at the nodes within the
+ /// path, where the flow is conserved and an edge in is a twin out
+ void account( int a , int b , long long d );
+
+ /// the residual capacity out of \f$ u \f$ changed by \f$ d \f$ on an edge
+ /// that is not a loop, for the counter of the room out of the source
+ void roomChanged( int u , long long d );
+
+ /// the net flow into \f$ t \f$: the counter, in \f$ O( 1 ) \f$, if it
+ /// is that of \f$ t \f$, and otherwise the sum on the edges of \f$ t \f$,
+ /// which becomes the counter
+ [[nodiscard]] long long inflow( int t );
+
+ /// the residual capacities out of \f$ s \f$ summed, the loops apart: the
+ /// counter, in \f$ O( 1 ) \f$, if it is that of \f$ s \f$, and
+ /// otherwise the sum on the edges of \f$ s \f$, which becomes the counter
+ /// if it fits a `long long`; \f$ -1 \f$ if it does not
+ [[nodiscard]] long long room( int s );
+
+ /// whether the counters are the sums that they keep
+ [[nodiscard]] bool countersHold( void ) const;
+
+ /// the net flow into each node other than \f$ s \f$ and \f$ t \f$ as
+ /// its excess, positive, or its deficit, negative, for `rebalance()`,
+ /// in \f$ O( n + m ) \f$: the flow there is made one from \f$ s \f$ to
+ /// \f$ t \f$ by the next routing
+ void adopt( int s , int t );
 
  /// the excesses (if `excesses`) and the deficits of `setCapacity()`
  /// routed, a flow again if `excesses`, and a preflow otherwise, whose
@@ -274,28 +337,41 @@ class FlowNetwork
  /// \f$ e( x ) \f$ the excess of \f$ x \f$, negative for a deficit;
  /// \f$ s \f$ and \f$ t \f$ give and take any amount, and a path always
  /// exists, by the decomposition of the flow before the cut into paths and
- /// cycles:
+ /// cycles. Each of the two routings is a maximum flow from a source
+ /// \f$ \sigma \f$ joined to the nodes to route by arcs of capacity
+ /// \f$ | e( x ) | \f$ to a sink \f$ \tau \f$ joined from the ends that
+ /// take them: first by shortest paths, one visit in breadth each, up to
+ /// \f$ 4 k \f$ of them for the \f$ k \f$ nodes listed by the changes (the
+ /// two ends of each arc changed), which on a few changes is all that is
+ /// needed, then by the phases of Dinic, so that it makes at most
+ /// \f$ 4 k + n \f$ visits in breadth and costs \f$ O( k m + n^2 m ) \f$
+ /// time whatever the change:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{rebalance}( s , t ,
  ///     \mathit{excesses} ) \quad
- ///     \triangleright\ \text{lines 2 to 5 only if } \mathit{excesses}
+ ///     \triangleright\ \text{the excesses only if } \mathit{excesses}
  ///     \cr
- /// 2 & \quad \textbf{foreach}\ x \notin \{ s , t \}\ \textbf{with}
- ///     \ e( x ) > 0\ \textbf{do} \cr
- /// 3 & \qquad \textbf{while}\ e( x ) > 0\ \textbf{do} \cr
- /// 4 & \qquad\quad P \gets \text{a path of } c_f > 0 \text{ from } x
- ///     \text{ to } s \text{, to } t \text{ or to a } y \text{ with }
- ///     e( y ) < 0 \text{, by a visit in breadth} \cr
- /// 5 & \qquad\quad \text{push along } P \text{ the least of } e( x ) ,
- ///     \ \min_P c_f \text{ and } - e( y ) \cr
- /// 6 & \quad \textbf{foreach}\ x \notin \{ s , t \}\ \textbf{with}
- ///     \ e( x ) < 0\ \textbf{do} \cr
- /// 7 & \qquad \textbf{while}\ e( x ) < 0\ \textbf{do}\ \text{push the}
- ///     \text{ least of } - e( x ) \text{ and } \min_P c_f \text{ along a}
- ///     \text{ path } P \cr
- /// & \qquad\quad \text{of } c_f > 0 \text{ from } s \text{, } t
- ///     \text{ or a } y \text{ with } e( y ) > 0 \text{ to } x
+ /// 2 & \quad \textbf{foreach}\ \mathit{sign} \in \{ + , - \}
+ ///     \ \textbf{do}\quad \triangleright\ X \text{ the nodes }
+ ///     x \notin \{ s , t \} \text{ with } e( x ) \text{ of that sign}
+ ///     \cr
+ /// 3 & \qquad \textbf{for}\ 4 k \text{ times, while } X \ne \emptyset
+ ///     \ \textbf{do}\ \text{push along a shortest path } P \text{
+ ///     from an } x \in X \text{ to an end } y \cr
+ /// 4 & \qquad \textbf{while}\ X \ne \emptyset\ \textbf{do} \cr
+ /// 5 & \qquad\quad \ell \gets \text{the levels of a visit in breadth
+ ///     from all of } X \text{ along } c_f > 0 \text{ (backwards for }
+ ///     - \text{),} \cr
+ ///   & \qquad\qquad \text{stopped at the level } h \text{ of the first
+ ///     end met: } s \text{, } t \text{ or a node of the other sign} \cr
+ /// 6 & \qquad\quad \textbf{foreach}\ x \in X\ \textbf{do}
+ ///     \ \textbf{while}\ e( x ) \ne 0 \text{ and a path } P
+ ///     \text{ of the levels from } x \text{ to an end } y \text{ of
+ ///     level } h \text{ is left} \cr
+ /// 7 & \qquad\qquad \text{push along } P \text{ the least of }
+ ///     | e( x ) | ,\ \min_P c_f \text{ and } | e( y ) |
+ ///     \text{ (} \infty \text{ for } s \text{ and } t \text{)}
  /// \end{array}}
  /// \f]
  void rebalance( int s , int t , bool excesses = true );
@@ -309,7 +385,7 @@ class FlowNetwork
  /// is at most that of the residual capacities out of \f$ s \f$, which it
  /// pushes at once, and of the excesses left by `setCapacity()`, and true
  /// if that sum is at most `LLONG_MAX`
- [[nodiscard]] bool preflowFits( int s ) const;
+ [[nodiscard]] bool preflowFits( int s );
 
  /// one augmenting path by a breadth first visit
  long long bfsAugment( int s , int t );
@@ -371,12 +447,51 @@ class FlowNetwork
  std::vector< long long > f_res;                 ///< the residual capacities,
 						 ///< apart, so that a visit
 						 ///< reads 8 bytes per edge
- std::vector< int > f_level;                     ///< the levels of Dinic
+ std::vector< int > f_level;                     ///< the levels of Dinic,
+						 ///< -1 off the last visit
+ std::vector< int > f_lq;                        ///< the nodes of the last
+						 ///< visit of the levels
  std::vector< std::size_t > f_next;              ///< the next edge of Dinic
  std::vector< long long > f_imb;                 ///< the excesses left by
 						 ///< `setCapacity()`
  bool f_unbalanced = false;                      ///< whether there are some
  std::vector< int > f_imbNodes;                  ///< the nodes that have them
+
+ /// the counters of the value of the flow and of the room out of the
+ /// source, which `maxFlow()` reads instead of the stars of \f$ t \f$ and
+ /// \f$ s \f$, updated by each path pushed, each change of a capacity and
+ /// each run of the push-relabel in \f$ O( 1 ) \f$; a node \f$ -1 \f$ if a
+ /// counter is not kept, as after `assignFlow()`
+ int f_es = -1;             ///< the ends of the flow there is, -1 if
+ int f_et = -1;             ///< it is zero
+ bool f_ends = true;        ///< whether the flow is conserved at every
+			    ///< node but f_es and f_et, false after
+			    ///< `assignFlow()`
+ int f_vt = -1;             ///< the node whose net inflow is counted
+ long long f_vin = 0;       ///< its net inflow
+ std::size_t f_visits = 0;  ///< the visits of `rebalance()`
+ int f_rs = -1;             ///< the node whose room out is counted
+ long long f_room = 0;      ///< its residual capacity out, the loops apart
+
+ /// the work arrays of `pushRelabel()`, kept from a call to the next so
+ /// that a call allocates nothing once the network has stopped growing
+ struct PreflowWork
+ {
+  std::vector< long long > ex;   ///< the excesses, 0 between the calls
+  std::vector< int > d;          ///< the labels
+  std::vector< int > cur;        ///< the current arc of each node
+  std::vector< int > aFirst ,     ///< the active nodes by label, as
+    aNext;                       ///< stacks
+  std::vector< int > bFirst ,     ///< all the nodes by label, as
+    bNext , bPrev;                ///< doubly linked lists
+  std::vector< int > Q;          ///< the queue of the labelings
+  std::vector< char > queued ,    ///< whether a node is on its stack
+    inGame;                      ///< whether it is in the phase
+  std::vector< int > S;          ///< the stack of the warm visit
+  std::vector< unsigned > seen;  ///< its marks, the number of the visit
+  unsigned visit = 0;            ///< the number of the last visit
+  };
+ PreflowWork f_pr;  ///< the work arrays of the push-relabel
 
  };  // end( class FlowNetwork )
 
@@ -418,7 +533,10 @@ struct BoundedEdge
 ///     \mathit{low} + f
 /// \end{array}}
 /// \f]
-/// \pre \f$ n \ge 0 \f$, the ends of the edges in \f$ [ 0 , n ) \f$
+/// \pre \f$ n \ge 0 \f$, the ends of the edges in \f$ [ 0 , n ) \f$, and
+///      no overflow of a `long long` in \f$ \mathit{high} - \mathit{low}
+///      \f$, in the sums of the lower bounds into and out of each node, and
+///      in the total of the excesses
 /// \post the flows given are within the bounds and conserved (audit)
 inline bool feasibleCirculation( int n , const std::vector< BoundedEdge > & E ,
 				 std::vector< long long > * flows = nullptr );

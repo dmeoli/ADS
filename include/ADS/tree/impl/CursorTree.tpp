@@ -171,6 +171,7 @@ std::vector< int > CursorTree< T >::postvisit( void ) const
 template< class T >
 std::vector< int > CursorTree< T >::invisit( int i ) const
 {
+ ADS_PRE( i >= 0 );
  std::vector< int > P;
  visit( f_root , i , P , 2 );
  return( P );

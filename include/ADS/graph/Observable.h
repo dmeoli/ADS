@@ -22,8 +22,11 @@
  *   whose direction is that of the weights (`ArcRaised` and `ArcLowered`
  *   are the changes with one direction, for a list that tells them apart).
  *
- * `deleteNode( u )` first sends the deletion of each edge of \f$ u \f$, so
- * that an observer never sees an edge whose end is gone, and in an
+ * `deleteNode( u )` sends the deletion of each edge of \f$ u \f$ before
+ * that of \f$ u \f$, so that an observer is never told of an edge whose end
+ * it was told gone; all of them go out after the node and its edges are
+ * removed from the graph, so that a graph read in `on()` no longer has
+ * them (the timing of the erasures of section 1.13), and in an
  * unoriented graph the ends of an edge in an event are in increasing order,
  * \f$ u < v \f$. The graph classes of ADS (`ArrayGraph`, `StaticGraph`,
  * `ListGraph`) tell the same events themselves, through a subject policy of
@@ -56,16 +59,17 @@
  * (iii) `batch()` opens a channel of RAII, and the events of the channels,
  * which nest, are collected and sent as one span, coalesced by the rule of
  * the batches of every structure, keyed by the node or by the arc, into
- * their net effect per edge, (8) of \ref theory_graph_dynamic, when the
+ * their net effect per edge, (3) of \ref theory_graph_dynamic, when the
  * outermost one closes; (iv) an observer may defer its work to the next
  * query, as those of `Reoptimization.h` do, and an observer with a recompute
  * policy may get `Rebuilt` instead of a batch [see `mod::with_policy`]. The
  * changes of the edges have their inverses, so that `UndoLog` undoes them
  * through `apply()`, and the wrapper with observers is undoable within its
- * batches (`checkpoint()`, `rollback()`): a batch that exits by an
- * exception undoes its changes of the edges, and the graph and the
- * observers are as before it, when every kind is listened to and no node
- * was inserted or deleted (otherwise its events are sent, as on a
+ * batches (`checkpoint()`, `rollback()`), by a trail of the changes that
+ * it keeps while a batch is open, whatever the masks of the observers: a
+ * batch that exits by an exception undoes its changes of the edges, and
+ * the graph and the observers are as before it, whoever listens, when no
+ * node was inserted or deleted (otherwise its events are sent, as on a
  * structure that cannot be undone). A change sent at once costs
  * \f$ O( 1 ) \f$ per observer that wants it, and a batch of \f$ k \f$
  * events costs \f$ O( k ) \f$ expected time to coalesce, plus
@@ -278,16 +282,16 @@ template< class W >
 
 /// the net effect of the events \f$ E \f$ by the rule of the batches of
 /// every structure [see `mod::coalesce_traits`], keyed by the node or by
-/// the arc of each event: the events of an arc compose into the event (8)
+/// the arc of each event: the events of an arc compose into the event (3)
 /// of \ref theory_graph_dynamic, from its state before the first to its
 /// state after the last, the insertion and the deletion of a node cancel,
 /// and the net events follow the order of their first events, in
 /// \f$ O( |E| ) \f$ expected time
 ///
-/// In pseudocode (beyond the book; it is correct by Lemma 12 of
-/// \ref theory_graph_dynamic), \f$ N \f$ the chains of the net events of
-/// the handles in the order of their first events and \f$ P \f$ a hash
-/// table from a handle to its chain:
+/// In pseudocode (beyond the book; it is correct by
+/// \manual{14-graph,lem-14-60,Lemma 14.60} of the manual), \f$ N \f$ the
+/// chains of the net events of the handles in the order of their first
+/// events and \f$ P \f$ a hash table from a handle to its chain:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{coalesce}( E ) \cr
@@ -505,12 +509,12 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
   }
  /// `f( v )` for each node \f$ v \f$ adjacent to \f$ u \f$
  template< class F >
- void forEachAdj( int u , F && f ) const {
+ ADS_ALWAYS_INLINE void forEachAdj( int u , F && f ) const {
   f_g.forEachAdj( u , std::forward< F >( f ) );
   }
  /// `f( v , w )` for each edge \f$ ( u , v ) \f$ of weight \f$ w \f$
  template< class F >
- void forEachEdge( int u , F && f ) const {
+ ADS_ALWAYS_INLINE void forEachEdge( int u , F && f ) const {
   f_g.forEachEdge( u , std::forward< F >( f ) );
   }
  /// the weight of \f$ ( u , v ) \f$, nothing if there is no such edge
@@ -528,6 +532,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
   if constexpr( Subject::template listened< NodeInserted > )
    if( f_sub.template live< NodeInserted >() ) [[unlikely]]
     tell( NodeInserted{ u , {} } );
+  record( NodeInserted{ u , {} } );
   return( u );
   }
 
@@ -538,10 +543,14 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
   requires DynamicGraph< G >
  {
   if constexpr( Subject::template listened< EdgeInserted< Weight > > ||
-		Subject::template listened< WeightChanged< Weight > > )
+		Subject::template listened< WeightChanged< Weight > > ||
+		Subject::collects )
    if( f_sub.template live< EdgeInserted< Weight > >() ||
-       f_sub.template live< WeightChanged< Weight > >() ) [[unlikely]] {
-    if constexpr( Subject::dynamic )
+       f_sub.template live< WeightChanged< Weight > >() || recording() )
+     [[unlikely]] {
+    if constexpr( Subject::dynamic ||
+		  ! ( Subject::template listened< EdgeInserted< Weight > > ||
+		      Subject::template listened< WeightChanged< Weight > > ))
      insertEdgeCold( u , v , w );
     else
      insertEdgeTold( u , v , w );
@@ -555,9 +564,12 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  void deleteEdge( int u , int v )
   requires DynamicGraph< G >
  {
-  if constexpr( Subject::template listened< EdgeDeleted< Weight > > )
-   if( f_sub.template live< EdgeDeleted< Weight > >() ) [[unlikely]] {
-    if constexpr( Subject::dynamic )
+  if constexpr( Subject::template listened< EdgeDeleted< Weight > > ||
+		Subject::collects )
+   if( f_sub.template live< EdgeDeleted< Weight > >() || recording() )
+     [[unlikely]] {
+    if constexpr( Subject::dynamic ||
+		  ! Subject::template listened< EdgeDeleted< Weight > > )
      deleteEdgeCold( u , v );
     else
      deleteEdgeTold( u , v );
@@ -593,14 +605,19 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// \end{array}}
  /// \f]
  /// The test of line 2 is false at compile time when nobody may listen
- /// (`NoObservers`, or static observers that do not want \f$ k \f$), and
- /// the change is then the code of the graph.
+ /// and no batch may open (`NoObservers`, or an inner block), and the
+ /// change is then the code of the graph; with static observers that do
+ /// not want \f$ k \f$ it is the test of an open batch, whose trail the
+ /// rollback needs, and the rest is out of the hot code.
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes
  bool setWeight( int u , int v , const Weight & w ) {
   ADS_PRE( f_g.hasNode( u ) && f_g.hasNode( v ) );
-  if constexpr( Subject::template listened< WeightChanged< Weight > > )
-   if( f_sub.template live< WeightChanged< Weight > >() ) [[unlikely]] {
-    if constexpr( Subject::dynamic )
+  if constexpr( Subject::template listened< WeightChanged< Weight > > ||
+		Subject::collects )
+   if( f_sub.template live< WeightChanged< Weight > >() || recording() )
+     [[unlikely]] {
+    if constexpr( Subject::dynamic ||
+		  ! Subject::template listened< WeightChanged< Weight > > )
      return( setWeightCold( u , v , w ) );
     else
      return( setWeightTold( u , v , w ) );
@@ -634,24 +651,29 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
   setWeight( e.h.u , e.h.v , e.to );
   }
 
- /// a checkpoint of the batches open, the number of their events so far:
- /// with `rollback()` it makes the wrapper undoable, so that a batch that
- /// exits by an exception leaves the graph and the observers as they were
- /// [see `Batch`]; only when the subject collects the events of its
- /// batches itself, i.e., not for an inner block [see `Relay`]
+ /// a checkpoint of the batches open, the number of their changes so far
+ /// in the trail that the wrapper keeps while a batch is open, every
+ /// change whatever the masks of the observers (the trail of the last
+ /// batches dropped when no batch is open): with `rollback()` it makes the
+ /// wrapper undoable, so that a batch that exits by an exception leaves the
+ /// graph and the observers as they were, whoever listens [see `Batch`];
+ /// only when the subject collects the events of its batches itself, i.e.,
+ /// not for an inner block [see `Relay`]
  [[nodiscard]] std::size_t checkpoint( void ) const
   requires( Subject::collects )
  {
-  return( f_sub.buffered() );
+  if( f_sub.depth() == 0 )
+   f_undo.clear();
+  return( f_undo.size() );
   }
 
  /// whether the changes since the checkpoint \f$ t \f$ can be undone: all
- /// on edges, and every kind listened to, so that each is collected
+ /// on edges (a node has no inverse)
  [[nodiscard]] bool revertible( std::size_t t ) const
   requires( Subject::collects );
 
- /// back to the checkpoint \f$ t \f$ of the batches open: the changes
- /// collected since undone by their inverses, the last first (under the
+ /// back to the checkpoint \f$ t \f$ of the batches open: the changes of
+ /// the trail since undone by their inverses, the last first (under the
  /// mute of the batch, which tells nobody); the graph is then the one at
  /// \f$ t \f$, up to the order of the edges in its lists
  /// \pre `revertible( t )`
@@ -692,6 +714,26 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
   f_sub.audit( f_g );
   }
 
+ /// whether a batch is open, whose changes the trail keeps
+ [[nodiscard]] bool recording( void ) const {
+  if constexpr( Subject::collects )
+   return( f_sub.depth() > 0 );
+  else
+   return( false );
+  }
+
+ /// the change \f$ e \f$ in the trail, if a batch is open
+ template< class E >
+ void record( const E & e ) {
+  if constexpr( Subject::collects )
+   if( f_sub.depth() > 0 ) [[unlikely]]
+    f_undo.push_back( Event( e ) );
+  }
+
+ /// the trail of the changes of the batches open (none without one)
+ struct NoTrail
+ { };
+
  /// insertEdge() when someone listens
  void insertEdgeTold( int u , int v , const Weight & w );
  /// insertEdge() when someone listens, out of the hot code
@@ -713,6 +755,10 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
   }
 
  G & f_g;  ///< the graph
+ /// the changes of the batches open, whatever the masks [see checkpoint()]
+ mutable std::conditional_t< Subject::collects , std::vector< Event > ,
+			     NoTrail >
+   f_undo;
  friend class mod::Observed< ObservedGraph< G , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications , G >
    f_sub;  ///< the observers

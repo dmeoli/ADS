@@ -97,7 +97,7 @@ class RemUnionFind
 /*--------------------------------------------------------------------------*/
  public:
  /// the \f$ n \f$ sets \f$ \{ 0 \} , \ldots , \{ n - 1 \} \f$
- /// \pre \f$ 0 \le n < 2^{32} \f$
+ /// \throw std::length_error if \f$ n \ge 2^{32} \f$
  explicit RemUnionFind( std::size_t n = 0 );
 
  /// the number of the elements

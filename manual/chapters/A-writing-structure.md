@@ -13,7 +13,7 @@ STACK with its least item of [Morin 2013, exercise
 3.14](Z-bibliography.md#ref-morin-cpp). It is small enough to be read in
 full (a header of 167 lines and a `.tpp` of 66), and yet it goes through
 almost all the steps: a concept that it models, contracts of three kinds,
-two operations with pseudocode, a lemma on its theory page, a test in the
+two operations with pseudocode, a paragraph of its theory page, a test in the
 registry, a line of the module and one of the changelog. It has no
 benchmark, and hence [§A.7](A-writing-structure.md#sec-A-7) takes as its
 example the stacks that have one. A structure written for speed (the
@@ -274,29 +274,32 @@ whose numbering of the exercises may differ.
 
 ## A.5 The theory page {#sec-A-5}
 
-An area collects its definitions, its notation, its invariants and the
-arguments behind its costs in a theory page, `docs/theory/<folder>.dox`.
+An area collects its notation, the costs of its realizations and the
+properties of its algorithms in a theory page, `docs/theory/<folder>.dox`,
+which the API reference shows next to the headers, while the arguments
+behind them are written once, in the chapter of the area of this manual.
 Section 1 of `docs/STYLE.md` fixes its form: one Doxygen group
 `theory_<folder>`, titled "Theory of" followed by the title of the area
 and placed in the group `area_<folder>`, with sections
 `theory_<folder>_<name>` for the definitions, the realizations and their
 costs, each family of algorithms, and the references. A new structure
 adds two things to it: (i) its row in the table of the realizations and
-their costs, with the reason of each cost that is not obvious; (ii) the
-statement on which its correctness rests, as a numbered paragraph in
-italics followed by its argument.
+their costs; (ii) a paragraph that states what its operations compute, the
+property on which their correctness rests and their bounds, with the link
+to the section or the lemma of the chapter that proves them, written by
+the alias `\manual{<chapter>,<anchor>,<text>}` of `docs/Doxyfile`.
 
 For `MinStack`, `docs/theory/stack.dox` has the row of the table in its
-section `theory_stack_repr` (two vectors, the items and the record lows).
-Its statement is in the section `theory_stack_ods`, "The stacks of
-Morin's book", as Lemma 3 (the minimum of a stack, exercise 3.14), with
-the argument of [Lemma A.1](A-writing-structure.md#lem-A-1); also, the
-theory page of the queues refers to it for the queue with the minimum,
-which is made of two such stacks. A header refers to its theory page by
-`\ref`, and the build of the two sites finds and links a new page with no
-change of `docs/apiref.py`. This manual supersedes the
-page without replacing it, since the page remains the documentation that
-the API reference shows next to the headers.
+section `theory_stack_repr` (two vectors, the items and the record lows),
+and in its section `theory_stack_ods`, "The stacks of Morin's book", the
+paragraph that states the invariant of the second stack and links
+[Lemma 3.4](03-stack.md#lem-3-4), whose argument is that of
+[Lemma A.1](A-writing-structure.md#lem-A-1); also, the theory page of the
+queues refers to it for the queue with the minimum, which is made of two
+such stacks. A header refers to its theory page by `\ref`, and the build of
+the two sites finds and links a new page with no change of
+`docs/apiref.py`, and fails if an anchor of a `\manual` is not in its
+chapter.
 
 ## A.6 The tests {#sec-A-6}
 
@@ -491,7 +494,10 @@ check` of the manual ([§A.11](A-writing-structure.md#sec-A-11)) and `python3
 bench/zerocost.py --asm --strict`, which fails when the code of a change with
 no observer, or with a static observer that excludes its event, differs from
 that of the plain structure, by g++ or by clang++ at `-O2`
-([§1.13](01-introduction.md#sec-1-13)). Then the documentation must build with
+([§1.13](01-introduction.md#sec-1-13)), but for the changes that pay a test
+that their semantics needs (the list `PAYING` of the script: the open batch
+of `ObservedGraph`, [§14.13](14-graph.md#sec-14-13), and the count of the
+delivery of `now()`). Then the documentation must build with
 no warning by `bash docs/build.sh` (with Doxygen 1.17, after `pip install -r
 docs/requirements.txt`), which writes to `build-docs/html` the site of Sphinx,
 whose pages come from the README and the CHANGELOG and whose API reference

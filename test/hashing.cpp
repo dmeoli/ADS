@@ -48,6 +48,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <random>
 #include <set>
@@ -224,19 +225,330 @@ ADS_TEST( "fast-hash" )
   CHECK( flips / ( 1000 * 64 * 64 ) > 0.45 &&
 	 flips / ( 1000 * 64 * 64 ) < 0.55 );
   }
- CHECK( FastHash< double >()( 0.0 ) == FastHash< double >()( -0.0 ) );
- CHECK( FastHash< float >()( 1.5f ) != FastHash< float >()( -1.5f ) );
- CHECK( FastHash< int >().hash64( -1 ) == hashWord( std::uint64_t( -1 ) ) );
- CHECK( FastHash< int >()( -1 ) ==
-	std::size_t( hashWord( std::uint64_t( -1 ) ) ) );
+ const FastHash< double > fd;
+ CHECK( fd( 0.0 ) == fd( -0.0 ) );
+ const FastHash< float > ff;
+ CHECK( ff( 1.5f ) != ff( -1.5f ) );
+ CHECK( FastHash< int >::published().hash64( -1 ) ==
+	hashWord( std::uint64_t( -1 ) ) );
+ CHECK( FastHash< int >::published( 9 )( -1 ) ==
+	std::size_t( hashWord( std::uint64_t( -1 ) , 9 ) ) );
  const char * c = "hashing";
- CHECK( FastHash< std::string >()( std::string( c ) ) ==
-	FastHash< std::string_view >()( c ) );
- CHECK( FastHash< const char * >().hash64( c ) == hashBytes( c , 7 ) );
+ const FastHash< std::string > fs( 3 );
+ CHECK( fs( std::string( c ) ) == FastHash< std::string_view >( 3 )( c ) );
+ CHECK( FastHash< const char * >::published().hash64( c ) ==
+	hashBytes( c , 7 ) );
  CHECK( FastHash< std::string >{ 5 }( "x" ) !=
-	FastHash< std::string >()( "x" ) );
+	FastHash< std::string >{ 6 }( "x" ) );
  CHECK( hashBytes( nullptr , 0 ) == hashBytes( c , 0 ) );
  CHECK_THROWS( ( void )hashBytes( nullptr , 1 ) , contract_violation );
+ }
+
+// the keyed hashes (since 0.2.0): the published ones are those of the
+// free functions, those of a seed are the same in every run and depend on
+// it, the default ones on the seed of the process and on the instance, and
+// the seed of the process set again gives the same instances
+ADS_TEST( "fast-hash-keyed" )
+{
+ std::vector< unsigned char > buf( 1200 );
+ std::mt19937_64 g( 11 );
+ for( auto & b : buf )
+  b = static_cast< unsigned char >( g() );
+ const auto view = [ & ]( std::size_t n ) {
+  return(
+    std::string_view( reinterpret_cast< const char * >( buf.data() ) , n ) );
+  };
+ const auto P = FastHash< std::string_view >::published( 7 );
+ const FastHash< std::string_view > A( 7 ) , B( 7 ) , C( 8 );
+ CHECK( P.isPublished() && ! A.isPublished() && A == B && ! ( A == C ) &&
+	! ( A == P ) && A.seed() == 7 );
+ CHECK( HashKey( 7 ) == HashKey( 7 ) && ! ( HashKey( 7 ) == HashKey( 8 ) ) &&
+	! ( HashKey( 0 ) == HashKey::published() ) );
+ for( std::size_t n : { 0 , 1 , 3 , 5 , 8 , 9 , 16 , 17 , 32 , 33 , 64 , 65 ,
+			96 , 97 , 200 ,
+			256 , 257 , 1024 , 1200 } ) {
+  CHECK( P.hash64( view( n ) ) == hashBytes( buf.data() , n , 7 ) );
+  CHECK( A.hash64( view( n ) ) == B.hash64( view( n ) ) );
+  CHECK( A.hash64( view( n ) ) ==
+	 hashBytes( buf.data() , n , 7 , HashKey( 7 ) ) );
+  CHECK( A.hash64( view( n ) ) != P.hash64( view( n ) ) );
+  CHECK( A.hash64( view( n ) ) != C.hash64( view( n ) ) );
+  }
+ for( std::uint64_t x : { 0ULL , 1ULL , 12345ULL , ~0ULL } ) {
+  CHECK( FastHash< std::uint64_t >::published( 7 ).hash64( x ) ==
+	 hashWord( x , 7 ) );
+  CHECK( FastHash< std::uint64_t >( 7 ).hash64( x ) ==
+	 FastHash< std::uint64_t >( 7 ).hash64( x ) );
+  CHECK( FastHash< std::uint64_t >( 7 ).hash64( x ) !=
+	 FastHash< std::uint64_t >( 8 ).hash64( x ) );
+  }
+ // the keyed hash of an integer is not a product by a constant: under
+ // the seeds 1 to 40, the multiples of 2^32 and the consecutive integers
+ // give a PrefixFilter the false positives of random keys (the product
+ // alone gave up to 16 times as many)
+ for( std::uint64_t s = 1 ; s <= 40 ; ++s )
+  for( const int shift : { 0 , 32 } ) {
+   const std::size_t n = 20000;
+   detail::PrefixFilter< std::uint64_t > F( n ,
+					    FastHash< std::uint64_t >( s ) );
+   for( std::uint64_t k = 0 ; k < n ; ++k )
+    F.insert( k << shift );
+   std::size_t f = 0;
+   for( std::uint64_t k = n ; k < 2 * n ; ++k )
+    f += F.maybe( k << shift );
+   const double e = F.falsePositiveRate() * double( n );
+   CHECK( ( double( f ) > 0.6 * e ) && ( double( f ) < 1.4 * e ) );
+   }
+ // the default seeds: of a hash, one for the process, the same function
+ // for all the hashes made by default; of the other structures, one of
+ // its own for each, from the seed of the process, which set again gives
+ // the same ones in the same order
+ const FastHash< std::string_view > D , E;
+ CHECK( D == E && D.seed() == processHashSeed() && ! D.isPublished() &&
+	D.hash64( view( 100 ) ) == E.hash64( view( 100 ) ) &&
+	D.hash64( view( 100 ) ) ==
+	  FastHash< std::string_view >( D.seed() ).hash64( view( 100 ) ) );
+ const std::uint64_t s = processSeed();
+ setProcessSeed( 42 );
+ CHECK( processSeed() == 42 );
+ const std::uint64_t a = instanceSeed() , b = instanceSeed();
+ const FastHash< std::uint64_t > F;
+ const FastHash< std::string_view > G;
+ setProcessSeed( 42 );
+ CHECK( instanceSeed() == a && instanceSeed() == b && a != b &&
+	FastHash< std::uint64_t >() == F &&
+	FastHash< std::string_view >().hash64( view( 50 ) ) ==
+	  G.hash64( view( 50 ) ) );
+ setProcessSeed( 43 );
+ CHECK( instanceSeed() != a && ! ( FastHash< std::uint64_t >() == F ) &&
+	FastHash< std::string_view >().hash64( view( 50 ) ) !=
+	  G.hash64( view( 50 ) ) );
+ setProcessSeed( s );
+ // the fixed hashes, of the structures that merge, are those of the seed
+ // 0, in every process
+ CHECK( FastHash< std::string >::fixed() == FastHash< std::string >( 0 ) &&
+	detail::fixedHash< FastHash< int > >() == FastHash< int >( 0 ) &&
+	detail::publishedHash< FastHash< int > >().isPublished() );
+ }
+
+/// the counting equality of the probes of a table: the keys compared
+struct CountingEq
+{
+ std::size_t * calls;
+ bool operator()( const std::string & a , const std::string & b ) const {
+  ++*calls;
+  return( a == b );
+  }
+ };
+
+/// \f$ m \f$ distinct strings of \f$ n \f$ bytes that every seed hashes to
+/// one value under the published key (the families of the seed-free
+/// multicollisions, in the words w( i ) of 8 bytes from the byte i): from 9
+/// to 16 bytes w( 8 ) = K1 XOR 16; from 17 to 32, w( 0 ) = K2 and
+/// w( 16 ) = K3; from 33 to 64, also w( 32 ) = K4 and w( 48 ) = K5; from 65
+/// to 256, w( n - 16 ) = K1; past 256, the first words of the stripes 0 and
+/// 1 with the low halves of their constants and high halves of a fixed sum
+std::vector< std::string > collidingStrings( std::size_t n , std::size_t m ,
+					     unsigned seed )
+{
+ static constexpr std::uint64_t K[ 7 ] = {
+  0x243F6A8885A308D3ULL , 0x13198A2E03707344ULL , 0xA4093822299F31D0ULL ,
+  0x082EFA98EC4E6C89ULL , 0x452821E638D01377ULL , 0xBE5466CF34E90C6CULL ,
+  0xC0AC29B7C97C50DDULL
+  };
+ const HashKey P = HashKey::published();
+ std::mt19937_64 g( seed );
+ std::vector< std::string > S;
+ std::unordered_set< std::string > seen;
+ const auto put = []( std::string & s , std::size_t i , std::uint64_t w ) {
+  std::memcpy( s.data() + i , &w , 8 );  // little-endian machines
+  };
+ for( std::uint64_t j = 0 ; S.size() < m ; ++j ) {
+  std::string s( n , '\0' );
+  for( auto & c : s )
+   c = static_cast< char >( g() );
+  if( n <= 16 )
+   put( s , n - 8 , K[ 1 ] ^ n );
+  else if( n <= 32 ) {
+   put( s , 0 , K[ 2 ] );
+   put( s , n - 16 , K[ 3 ] );
+   }
+  else if( n <= 64 ) {
+   put( s , 0 , K[ 2 ] );
+   put( s , 16 , K[ 3 ] );
+   put( s , n - 32 , K[ 4 ] );
+   put( s , n - 16 , K[ 5 ] );
+   }
+  else if( n <= 256 )
+   put( s , n - 16 , K[ 1 ] );
+  else {
+   s.assign( n , 'x' );
+   put( s , 0 , ( P.t[ 0 ] & 0xFFFFFFFFULL ) | ( j << 32 ) );
+   put( s , 64 ,
+	( P.t[ 1 ] & 0xFFFFFFFFULL ) | ( ( std::uint64_t( m ) - j ) << 32 ) );
+   }
+  if( seen.insert( s ).second )
+   S.push_back( std::move( s ) );
+  }
+ return( S );
+ }
+
+// the seed-free multicollisions of the published key: the strings of each
+// family hash to one value whatever the seed, and every insertion into a
+// table compares the key with the ones before it; under the key of a seed,
+// for 100 random seeds, they all hash apart and an insertion compares
+// about as few keys as one of random strings
+ADS_TEST( "fast-hash-multicollisions" )
+{
+ constexpr std::size_t m = 3000;
+ std::mt19937_64 g( 5 );
+ for( std::size_t n : { 16 , 32 , 64 , 128 , 300 } ) {
+  const auto S = collidingStrings( n , m , unsigned( n ) );
+  for( std::uint64_t s : { 0ULL , 1ULL , 0x9E3779B97F4A7C15ULL } ) {
+   std::unordered_set< std::uint64_t > H;
+   for( const auto & x : S )
+    H.insert( hashBytes( x.data() , x.size() , s ) );
+   CHECK( H.size() == 1 );
+   }
+  std::size_t calls = 0;
+  {
+   FlatHashTable< std::string , int , FastHash< std::string > , CountingEq > T(
+     0 , FastHash< std::string >::published() , CountingEq{ &calls } );
+   for( std::size_t i = 0 ; i < 300 ; ++i )
+    T.insert( S[ i ] , 0 );
+   }
+  CHECK( calls >= 300 * 299 / 2 );  // each key against those before it
+  std::size_t worst = 0;
+  for( int t = 0 ; t < 100 ; ++t ) {
+   const FastHash< std::string > h( g() );
+   std::unordered_set< std::uint64_t > H;
+   for( const auto & x : S )
+    H.insert( h.hash64( x ) );
+   CHECK( H.size() == S.size() );
+   calls = 0;
+   FlatHashTable< std::string , int , FastHash< std::string > , CountingEq > T(
+     0 , h , CountingEq{ &calls } );
+   for( const auto & x : S )
+    T.insert( x , 0 );
+   CHECK( T.size() == S.size() );
+   worst = std::max( worst , calls );
+   }
+  // as few comparisons as for random strings of the same length (a
+  // fraction of one per insertion, besides those of the contracts)
+  std::vector< std::string > R( m , std::string( n , '\0' ) );
+  for( auto & x : R )
+   for( auto & c : x )
+    c = static_cast< char >( g() );
+  calls = 0;
+  {
+   FlatHashTable< std::string , int , FastHash< std::string > , CountingEq > T(
+     0 , FastHash< std::string >( 1 ) , CountingEq{ &calls } );
+   for( const auto & x : R )
+    T.insert( x , 0 );
+   }
+  CHECK( worst <= calls + m / 4 );
+  }
+ }
+
+/// the z of chi^2 of the counts of the cells, \f$ ( \chi^2 - d ) /
+/// \sqrt{ 2 d } \f$ with \f$ d \f$ the cells minus one, about a standard
+/// normal for a random hash
+double chiZ( const std::vector< unsigned > & C , double n )
+{
+ const double e = n / double( C.size() ) , d = double( C.size() - 1 );
+ double c = 0;
+ for( const unsigned v : C )
+  c += ( v - e ) * ( v - e ) / e;
+ return( ( c - d ) / std::sqrt( 2 * d ) );
+ }
+
+/// the largest z of chi^2 of the hashes of the 2^16 keys f( 0 ), f( 1 ),
+/// ... in 4096 cells by their low 12 bits, by their high 12 bits and by
+/// their high 6 and low 6 bits together (the bins and the fingerprints of
+/// a filter)
+template< class F >
+double cellsZ( F && f )
+{
+ constexpr std::uint64_t n = 1 << 16;
+ std::vector< unsigned > L( 4096 ) , H( 4096 ) , J( 4096 );
+ for( std::uint64_t i = 0 ; i < n ; ++i ) {
+  const std::uint64_t h = f( i );
+  ++L[ h & 4095 ];
+  ++H[ h >> 52 ];
+  ++J[ ( ( h >> 58 ) << 6 ) | ( h & 63 ) ];
+  }
+ return( std::max( { chiZ( L , n ) , chiZ( H , n ) , chiZ( J , n ) } ) );
+ }
+
+// the quality of the keyed hashes, under 8 seeds drawn from the seed of the
+// process: the words k 2^c for c = 0, 8, ..., 48, 3 k, ( 2^20 + 1 ) k, the
+// codes of Gray k XOR k / 2 and their multiples by 2^32 and the counters
+// with their bytes reversed, and the strings of 4 to 300 bytes with a
+// counter in 4 of their bytes, at the start, in the middle or at the end,
+// fill the cells of their hashes as random keys do (z of chi^2 below 6;
+// a random hash exceeds it with probability below 10^{-7} per check, 10^{-4}
+// over the test); a flip of any bit of a random word flips each bit of its
+// hash with frequency within 0.1 of 1 / 2 (12 standard deviations of
+// 4096 words). One folded product, the hash of the integers before 0.2.0,
+// fails both for about one seed in three
+ADS_TEST( "fast-hash-quality" )
+{
+ std::mt19937_64 g( processSeed() );
+ for( int t = 0 ; t < 8 ; ++t ) {
+  const std::uint64_t seed = g();
+  const FastHash< std::uint64_t > h( seed );
+  const auto words = [ & ]( auto key ) {
+   return(
+     cellsZ( [ & ]( std::uint64_t k ) { return( h.hash64( key( k ) ) ); } ) );
+   };
+  for( int c = 0 ; c <= 48 ; c += 8 )
+   CHECK( words( [ c ]( std::uint64_t k ) { return( k << c ); } ) < 6 );
+  CHECK( words( []( std::uint64_t k ) { return( 3 * k ); } ) < 6 );
+  CHECK( words( []( std::uint64_t k ) {
+	  return( k * ( ( std::uint64_t( 1 ) << 20 ) + 1 ) );
+	  } ) < 6 );
+  CHECK( words( []( std::uint64_t k ) { return( k ^ ( k >> 1 ) ); } ) < 6 );
+  CHECK( words( []( std::uint64_t k ) {
+	  return( ( k ^ ( k >> 1 ) ) << 32 );
+	  } ) < 6 );
+  CHECK( words( []( std::uint64_t k ) { return( detail::byteSwap( k ) ); } ) <
+	 6 );
+  const FastHash< std::string_view > H( seed );
+  for( const auto [ n , i ] : { std::pair{ 4 , 0 } ,
+			       { 8 , 0 } ,
+			       { 8 , 4 } ,
+			       { 12 , 8 } ,
+			       { 16 , 4 } ,
+			       { 16 , 12 } ,
+			       { 24 , 4 } ,
+			       { 32 , 28 } ,
+			       { 48 , 44 } ,
+			       { 64 , 4 } ,
+			       { 100 , 4 } ,
+			       { 100 , 92 } ,
+			       { 200 , 196 } ,
+			       { 300 , 296 } } ) {
+   std::string s( std::size_t( n ) , 'x' );
+   CHECK( cellsZ( [ & ]( std::uint64_t k ) {
+	   const auto w = std::uint32_t( k );
+	   std::memcpy( s.data() + i , &w , 4 );
+	   return( H.hash64( s ) );
+	   } ) < 6 );
+   }
+  // the avalanche
+  std::vector< unsigned > M( 64 * 64 );
+  constexpr unsigned N = 4096;
+  for( unsigned j = 0 ; j < N ; ++j ) {
+   const std::uint64_t x = g() , y = h.hash64( x );
+   for( int b = 0 ; b < 64 ; ++b ) {
+    const std::uint64_t d = y ^ h.hash64( x ^ ( std::uint64_t( 1 ) << b ) );
+    for( int o = 0 ; o < 64 ; ++o )
+     M[ std::size_t( 64 * b + o ) ] += unsigned( ( d >> o ) & 1 );
+    }
+   }
+  for( const unsigned m : M )
+   CHECK( std::fabs( double( m ) / N - 0.5 ) < 0.1 );
+  }
  }
 
 // the blocked filter: no false negative on 10^5 random words, on 10^5
@@ -403,8 +715,8 @@ ADS_TEST( "binary-fuse-32" )
 // empty; at 10^6 keys the false positives on 10^6 absent keys near
 // 8 alpha / 255 and 8 alpha / 65535 at the load alpha; filled until an
 // insertion fails, at a load above 0.9, with every key in still there,
-// the failed insertion changing nothing and a removal making room; a key
-// inserted 8 times and removed 8 times; consecutive keys by std::hash,
+// the failed insertion changing nothing and the removals making room; a
+// key inserted 8 times and removed 8 times; consecutive keys by std::hash,
 // keys equal in their low 32 bits, strings; the removal of a key absent
 // from an empty filter, and a filter for no key (one bucket)
 ADS_TEST( "cuckoo-filter" )
@@ -455,8 +767,17 @@ ADS_TEST( "cuckoo-filter" )
    for( std::size_t j = 0 ; j < i ; ++j )
     CHECK( F.maybe( K[ j ] ) );
    CHECK( ! F.insert( K[ i + 1 ] ) && F.size() == i );
-   CHECK( F.remove( K[ 0 ] ) && F.insert( K[ i ] ) && F.maybe( K[ i ] ) );
-   for( std::size_t j = 1 ; j <= i ; ++j )
+   // the removals make room: each moves the victim back, by a random walk
+   // that may end in a victim again, so that an insertion may need more
+   // than one (the hash, seeded per process, differs from run to run)
+   std::size_t r = 0;
+   bool in = false;
+   while( ! in && r < i ) {
+    CHECK( F.remove( K[ r++ ] ) );
+    in = F.insert( K[ i ] );
+    }
+   CHECK( in && F.maybe( K[ i ] ) && F.size() == i - r + 1 );
+   for( std::size_t j = r ; j <= i ; ++j )
     CHECK( F.maybe( K[ j ] ) );
    F.clear();
    CHECK( F.empty() && ! F.maybe( K[ 1 ] ) && F.insert( K[ 1 ] ) );
@@ -527,7 +848,14 @@ struct OneBin
 // their low 32 bits and strings, against the analysis too; a key
 // inserted 100 times, the copies past 25 in the spare; all the keys in one
 // bin by a hash, the keys past 25 in the spare and every one found; a
-// filter for no key
+// filter for no key. The default hashes are those of the seed of the
+// process: under a random hash the false positives are binomial, and the
+// bands below (0.9 to 1.1 times the analysis at 10^6 keys, below 1.15
+// times at 2 * 10^5) fail with probability below e^{-delta^2 mu / 3} <
+// 0.4 % each (about 2 * 10^{-5} by the normal approximation) [see
+// falsePositiveRate()]; the keys k 2^32 too, which the keyed hash of the
+// integers spreads as random keys (their false positives 0.99 to 1.08
+// times the analysis under the seeds 1 to 400)
 ADS_TEST( "prefix-filter" )
 {
  // the class itself, not the alias ADS::PrefixFilter, deprecated
@@ -551,7 +879,9 @@ ADS_TEST( "prefix-filter" )
  {
   const std::size_t n = 1000000;
   const auto K = randomKeys( 2 * n , 61 );
-  PrefixFilter< std::uint64_t > F( n );
+  // the answers below are those of the published hash
+  PrefixFilter< std::uint64_t > F( n ,
+				   FastHash< std::uint64_t >::published() );
   for( std::size_t i = 0 ; i < n ; ++i )
    CHECK( F.insert( K[ i ] ) );
   CHECK( ! F.insert( K[ n ] ) );
@@ -803,12 +1133,15 @@ ADS_TEST( "counting-quotient-filter" )
  }
 
 // the vector quotient filter of 8 and 16 bits: 0, 1, 2, 47, 48, 49, 100,
-// 1000 and 10^5 random keys, every one maybe there, all removed and the
-// filter empty; at 9 * 10^5 keys the false positives on 10^6 absent keys
+// 1000 and 10^5 random keys under the published hash, every one maybe
+// there, all removed and the filter empty (under a key drawn in each
+// process, the 2 blocks of 16 bits for 47 keys overflow about 6 times in
+// 1000); at 9 * 10^5 keys the false positives on 10^6 absent keys
 // within 3 sigma of the bound 2 n / ( R 2^f ), and their answers equal to
 // known ones, which the paths of Highway and of any machine must give
-// alike; filled until an insertion fails, at a load above 0.93 (0.88 for
-// 16 bits), every key still there, the failed insertion changing nothing
+// alike; filled until an insertion fails, at a load above 0.93 (0.86 for
+// 16 bits, the least load under 300 keys of the hash being 0.881), every
+// key still there, the failed insertion changing nothing
 // and a removal making room; a key inserted 40 times and removed 40
 // times; consecutive keys by std::hash, strings; the removal of a key
 // absent from an empty filter
@@ -819,7 +1152,7 @@ ADS_TEST( "vector-quotient-filter" )
   using V = VectorQuotientFilter< std::uint64_t , decltype( tag ) >;
   for( std::size_t n : { 0 , 1 , 2 , 47 , 48 , 49 , 100 , 1000 , 100000 } ) {
    const auto K = randomKeys( n , unsigned( n + 71 ) );
-   V Q( n );
+   V Q( n , FastHash< std::uint64_t >::published() );
    CHECK( Q.empty() && Q.capacity() % s == 0 && Q.capacity() >= n );
    CHECK( Q.bits() == 512 * ( Q.capacity() / s ) );
    for( std::uint64_t k : K )
@@ -835,7 +1168,7 @@ ADS_TEST( "vector-quotient-filter" )
    }
   {
    const auto K = randomKeys( 1900000 , 72 );
-   V Q( 1000000 );
+   V Q( 1000000 , FastHash< std::uint64_t >::published() );  // the answers
    for( std::size_t i = 0 ; i < 900000 ; ++i )
     CHECK( Q.insert( K[ i ] ) );
    std::size_t f = 0;
@@ -868,8 +1201,10 @@ ADS_TEST( "vector-quotient-filter" )
    Q.clear();
    CHECK( Q.empty() && ! Q.maybe( K[ 1 ] ) && Q.insert( K[ 1 ] ) );
    }
-  {  // repeated
-   V Q( 1000 );
+  {  // repeated, under the published hash, which puts the two blocks of
+     // 77 apart: under a key drawn in each process they are the same block
+     // about once in 20, which holds fewer than 40 copies
+   V Q( 1000 , FastHash< std::uint64_t >::published() );
    for( int i = 0 ; i < 40 ; ++i )
     CHECK( Q.insert( 77 ) );
    CHECK( Q.size() == 40 && Q.maybe( 77 ) );
@@ -879,7 +1214,7 @@ ADS_TEST( "vector-quotient-filter" )
    }
   };
  all( std::uint8_t( 0 ) , 48 , 0.93 , kVectorAnswers8 );
- all( std::uint16_t( 0 ) , 28 , 0.88 , kVectorAnswers16 );
+ all( std::uint16_t( 0 ) , 28 , 0.86 , kVectorAnswers16 );
  VectorQuotientFilter< std::uint64_t , std::uint8_t ,
 		       std::hash< std::uint64_t > >
    C( 100000 );

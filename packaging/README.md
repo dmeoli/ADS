@@ -7,10 +7,11 @@ them at each release and a small project that uses the installed library
 All the recipes take the same source, the tarball `ADS-X.Y.Z.tar.gz` that the
 workflow `release.yml` attaches to the GitHub release of the tag `vX.Y.Z`
 together with its sha256 (cf. the section on the release below). Since the
-library is header-only, the packages do not depend on the architecture; each
-of them installs the headers under `include/ADS`, the CMake package `ADS`
-(target `ADS::ADS`) under `share/cmake/ADS` and the pkg-config file `ads.pc`
-under `share/pkgconfig`.
+library is header-only, the packages do not depend on the architecture, but
+each depends on Google Highway (the package of its channel), which a build of
+ADS by CMake requires; each of them installs the headers under `include/ADS`,
+the CMake package `ADS` (target `ADS::ADS`) under `share/cmake/ADS` and the
+pkg-config file `ads.pc` under `share/pkgconfig`.
 
 | Channel        | Files                         | Name                |
 |----------------|-------------------------------|---------------------|
@@ -56,14 +57,18 @@ which is filled once the tarball exists, as follows.
    the SRI hash of Nix); the recipes that keep all the versions (Conan,
    Spack, xmake) get a new entry, the others move to the new version with
    their release number back to 1, `debian/changelog` gets a new entry, and
-   the snippets of FetchContent and CPM.cmake in the README of the
-   repository take the new version; the Bazel Central Registry gets the
+   the commands of the guide to the installation (FetchContent, CPM.cmake,
+   Conan and Bazel) take the new version; the Bazel Central Registry gets the
    directory `bcr/modules/ads/X.Y.Z` with the `MODULE.bazel` of the
    tarball, and the wrap of WrapDB a new release `X.Y.Z-1`. The result is committed on `main`.
 3. Each channel below is then updated from the committed recipes; only the
    first release needs a submission to each channel, since several of them
    (conda-forge, Homebrew, Spack, Nix, vcpkg) have bots or reviewers that
    follow the later releases, possibly with a pull request to approve.
+
+The workflow `docs.yml` publishes at the same tag the site of the manual
+of the version, at `manual/X.Y.Z/`, and moves the alias `manual/latest/` to
+it, while each push to `main` publishes `manual/dev/` [see the workflow].
 
 Note that the tarball must not change after the release, since all the
 checksums depend on it; hence, a release that has to be redone takes a new
@@ -285,16 +290,21 @@ holds the files of the port with the layout of that repository: the wrap
 `subprojects/ads.wrap` (the tarball, its sha256, the overlay and the
 dependency `ads` it provides), the overlay
 `subprojects/packagefiles/ads/meson.build` (the dependency `ads` with the
-headers and the threads, the installation of the headers and of `ads.pc`,
-and `packaging/test/main.cpp` as its test) and the entry of `releases.json`,
-whose versions are `X.Y.Z-N`, N the revision of the port. In a clone of a
-fork of WrapDB,
+headers, the threads and Highway, the installation of the headers and of
+`ads.pc`, and `packaging/test/main.cpp` as its test), the entry of
+`releases.json`, whose versions are `X.Y.Z-N`, N the revision of the port,
+and that of `ci_config.json`. WrapDB has no Highway, hence the port takes
+`libhwy` and `libhwy-contrib` of the system by pkg-config, and the entry of
+`ci_config.json` names the packages of Highway that its CI installs (none
+on Windows with MSVC, where it does not build). In a clone of a fork of
+WrapDB,
 
     cp <ADS>/packaging/wrapdb/subprojects/ads.wrap subprojects/
     cp -R <ADS>/packaging/wrapdb/subprojects/packagefiles/ads \
           subprojects/packagefiles/
     # the entry "ads" of <ADS>/packaging/wrapdb/releases.json goes into
-    # releases.json, in the order of the names
+    # releases.json, in the order of the names, and the entry "ads" of
+    # <ADS>/packaging/wrapdb/ci_config.json into ci_config.json
     ./tools/format.py
     git add -A && git commit -m "ads: add X.Y.Z"
     ./tools/sanity_checks.py
@@ -307,8 +317,12 @@ wrap install ads` and `dependency('ads')`, in C++20. A later version is a
 pull request with the new wrap and the new entry of `releases.json`, which
 `bump.sh` writes, and a fix of the port alone takes a new revision, `X.Y.Z-2`.
 
-## CMake without a package manager
+## The guide to the installation
 
-A CMake project can also take ADS from its sources at configure time, with
-FetchContent or CPM.cmake, as shown in the section Getting started of the
-README of the repository.
+The commands that a user types for each channel are not here but in the
+guide to the installation, `manual/guide/installing.md`, which is appendix D
+of the manual and is published with the site of each version
+(<https://dmeoli.github.io/ADS/manual/latest/chapters/D-installing.html>).
+Its blocks marked `<!-- ci: <channel> -->` are run by the job of their
+channel in `packaging.yml` [see `docs/guideblocks.py`], and hence a recipe
+whose name or command changes is changed there too.

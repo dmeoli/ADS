@@ -71,17 +71,20 @@
  * and the places counted go away), which costs \f$ O( 1 ) \f$ amortized per
  * insertion; the new pair is built in the new places before the old pairs
  * move, so that a key or a value that lives in the table is still there to
- * copy. When the hash of a key reads memory that the key points to, as for
- * the strings, the rebuild prefetches the memory of each key when its walk
- * of the places reaches it and moves the key 8 places later, from a ring
- * on the stack, so that the misses of the keys overlap instead of coming
- * one at a time. The rebuild only fills the new places, each group in the
- * order of its places, so that it keeps the count of the full places of
- * each group in a byte apart (on the stack up to 256 groups) and never
- * reads the control bytes it has just written (a load of a group right
- * after the store of one of its bytes waits for the store); a small table,
- * rebuilt often as it grows, then calls the allocator only for its new
- * places. So some place is always empty, and each
+ * copy, and a pair whose move may throw is copied instead, the new pair
+ * built after the copies; if the hash may throw (it is not `noexcept`), the
+ * hashes of all the keys are taken first, before any pair moves. When the
+ * hash of a key reads memory that the key points to, as for the strings,
+ * the rebuild prefetches the memory of each key when its walk of the places
+ * reaches it and moves the key 8 places later, from a ring on the stack, so
+ * that the misses of the keys overlap instead of coming one at a time. The
+ * rebuild only fills the new places, each group in the order of its
+ * places, so that it keeps the count of the full places of each group in a
+ * byte apart (on the stack up to 256 groups) and never reads the control
+ * bytes it has just written (a load of a group right after the store of one
+ * of its bytes waits for the store); a small table, rebuilt often as it
+ * grows, then calls the allocator only for its new places. So some place
+ * is always empty, and each
  * inspection ends, since it visits each group at most once. `find()` runs
  * the whole inspection in line, as Boost does: a call out of line would
  * take the registers of the loop of the caller, and the compiler would no
@@ -128,7 +131,17 @@
  * bytes, with the rules of the standard [see `AllocatorAware.h`]; with the
  * default one, `std::allocator`, they come from `operator new` aligned to
  * `ALIGN`, and with Boost the allocator is that of
- * `boost::unordered_flat_map`.
+ * `boost::unordered_flat_map`. The counts of the groups of a rebuild, for
+ * more than 256 groups, come from `A` too.
+ *
+ * The guarantees when a copy, a move, a hash, an equality or the allocator
+ * throws (since 0.2.0): an insertion (one that rebuilds included), a
+ * removal, `reserve()` and a copy give the strong guarantee, the table as it
+ * was; the searches change nothing; the moves, `swap()`, `clear()` and the
+ * destructor throw nothing. A pair that cannot be copied and whose move may
+ * throw is moved in a rebuild anyway, and then nothing is guaranteed but
+ * that nothing leaks. `reserve( n )` and an insertion past `max_size()`
+ * throw `std::length_error`.
  *
  * The contracts [see `Contract.h`]: after `insert()` the key is in the table
  * and after `remove()` it is not; the invariant is that each full place is
@@ -197,9 +210,11 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <new>
 #include <optional>
+#include <stdexcept>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -420,7 +435,13 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
  [[nodiscard]] std::size_t deleted( void ) const;
 
  /// room for \f$ n \f$ pairs before the table grows
+ /// \throw std::length_error if \f$ n > \f$ `max_size()`
  void reserve( std::size_t n );
+
+ /// the most pairs that a table can hold, those of the largest number of
+ /// groups whose places have a size in bytes that a `std::ptrdiff_t` holds
+ /// (since 0.2.0)
+ [[nodiscard]] std::size_t max_size( void ) const;
 
  /// removes all the pairs, keeping the places
  void clear( void );
@@ -687,7 +708,12 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
  void rebuild( std::size_t G , F && first );
 
  /// the groups for \f$ n \f$ pairs, 0 or a power of 2 at least 2
+ /// \throw std::length_error if \f$ n > \f$ `max_size()`
  [[nodiscard]] static std::size_t groups( std::size_t n );
+
+ /// the most groups, a power of 2, whose places and control bytes have a
+ /// size in bytes that a `std::ptrdiff_t` holds
+ [[nodiscard]] static constexpr std::size_t mostGroups( void );
 
  /// at most \f$ 7 / 8 \f$ of \f$ m \f$ places, the most that can be full or
  /// counted

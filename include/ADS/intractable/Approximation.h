@@ -22,7 +22,7 @@
  * - `apSubsetSum()`, the \f$ \epsilon \f$-approximation of the optimization
  *   SUBSET SUM with \f$ \epsilon = 1 / ( h + 1 ) \f$: each set of at most
  *   \f$ h \f$ elements, completed greedily on the elements in decreasing
- *   order, \f$ O( h n^{h+1} ) \f$;
+ *   order, \f$ O( h n^{h+1} + n \log n ) \f$;
  * - `vertexCoverApprox()`, the two ends of each edge not yet covered, a
  *   matching whose ends are at most twice a minimum cover (exercise 19.6);
  * - `knapsackApprox()`, an \f$ \epsilon \f$-approximation of KNAPSACK in time

@@ -73,10 +73,14 @@ foreach (line IN LISTS lines)
         list(APPEND programs ${program})
         add_executable(${program} ${program}.cpp)
         target_link_libraries(${program} PRIVATE ADS::ADS Threads::Threads)
-        # with abLEMON, the tests run on the solves that ADS delegates to it,
-        # and engineered_lemon on the interoperation
+        # with abLEMON, the tests run on the solves that ADS delegates to it
+        # when asked (the matchings and the assignment), and
+        # engineered_lemon on the interoperation
         if (ADS_USE_LEMON)
             target_link_libraries(${program} PRIVATE ADS::LEMON)
+            target_compile_definitions(${program} PRIVATE
+                                       ADS_MATCHING_LEMON=1
+                                       ADS_ASSIGNMENT_LEMON=1)
         endif ()
         # the tests check all the contracts, invariants included, unless
         # ADS_TEST_CONTRACTS is lower
@@ -93,7 +97,71 @@ foreach (line IN LISTS lines)
                          -P ${CMAKE_CURRENT_SOURCE_DIR}/registry.cmake)
     endif ()
     add_test(NAME ${program}.${name} COMMAND ${program} ${name})
+    # the tests of the exception contract of the concurrent structures,
+    # run alone by ctest -L exceptions
+    if (name MATCHES "^exceptions-")
+        set_tests_properties(${program}.${name} PROPERTIES LABELS exceptions)
+    endif ()
+    # the model-based tests of the subject [see engineered_model.cpp], with
+    # a label of their own, run longer in CI by ctest -L model
+    if (program STREQUAL "engineered_model")
+        set_tests_properties(${program}.${name} PROPERTIES LABELS model)
+    endif ()
+    # the label lemon on the interoperation with abLEMON, and differential
+    # on the tests that check a warm solve against one from scratch on random
+    # changes, so that a job of CI with abLEMON runs them by ctest -L
+    if (program STREQUAL "engineered_lemon")
+        set(labels lemon)
+        if (name MATCHES "-differential$")
+            list(APPEND labels differential)
+        endif ()
+        set_tests_properties(${program}.${name} PROPERTIES LABELS "${labels}")
+    endif ()
 endforeach ()
+
+# fastmath under the options that let the compiler ignore the sign of a
+# zero, on which the keys of the floating point numbers must not depend
+set(ADS_NO_SIGNED_ZEROS
+    $<IF:$<CXX_COMPILER_ID:MSVC>,/fp:fast,-fno-signed-zeros>)
+target_compile_options(fastmath PRIVATE ${ADS_NO_SIGNED_ZEROS})
+
+# the tests of the runs that would hang, each under a watchdog that ends
+# the program instead: the label hangs, for ctest -L hangs
+set_tests_properties(engineered_runtime.worker-run-nested
+                     engineered_runtime.pool-lock-order
+                     engineered_runtime.stolen-task-frame
+                     engineered_runtime.stolen-task-frame-executors
+                     engineered_runtime.tbb-run-together
+                     engineered_runtime.run-witness
+                     engineered_runtime.stealing-frontier-rerun
+                     PROPERTIES LABELS hangs)
+
+# the bounds of the manual checked by counts [see complexity.cpp]: the
+# label complexity, for ctest -L complexity
+get_property(_ads_tests DIRECTORY PROPERTY TESTS)
+foreach (t IN LISTS _ads_tests)
+    if (t MATCHES "^complexity\\.")
+        set_tests_properties(${t} PROPERTIES LABELS complexity)
+    endif ()
+endforeach ()
+
+# the exhaustive tests [see exhaustive.cpp], not in tests.txt: minutes on a
+# runner and hours under the sanitizers, so built only with
+# ADS_TEST_EXHAUSTIVE, under the label exhaustive, which the scheduled job
+# of .github/workflows/exhaustive.yml runs
+option(ADS_TEST_EXHAUSTIVE "the exhaustive tests, label exhaustive" OFF)
+if (ADS_TEST_EXHAUSTIVE)
+    add_executable(exhaustive exhaustive.cpp)
+    target_link_libraries(exhaustive PRIVATE ADS::ADS Threads::Threads)
+    target_compile_definitions(exhaustive PRIVATE
+                               ADS_CONTRACTS=${ADS_TEST_CONTRACTS})
+    target_compile_options(exhaustive PRIVATE ${ADS_TEST_OPTIONS})
+    foreach (t miller-rabin-32 miller-rabin-64)
+        add_test(NAME exhaustive.${t} COMMAND exhaustive ${t})
+        set_tests_properties(exhaustive.${t} PROPERTIES LABELS exhaustive
+                             TIMEOUT 7200)
+    endforeach ()
+endif ()
 
 # the sort and the runtime over the processes of MPI, not in tests.txt:
 # on 1 to 4 processes
@@ -292,41 +360,6 @@ foreach (t config_unit_core config_unit_full config_units)
 endforeach ()
 add_test(NAME config-units COMMAND config_units)
 
-# the units of one program at the levels 0 and 3 of the contracts [see
-# Abi.h and contract_units.cpp], under the sanitizers of the addresses and
-# of the undefined behavior where the compiler links them
-include(CheckCXXSourceCompiles)
-include(CMakePushCheckState)
-cmake_push_check_state(RESET)
-set(CMAKE_REQUIRED_FLAGS "-fsanitize=address,undefined")
-set(CMAKE_REQUIRED_LINK_OPTIONS "-fsanitize=address,undefined")
-check_cxx_source_compiles("int main() { return 0; }" ADS_HAS_ASAN_UBSAN)
-cmake_pop_check_state()
-set(ADS_CONTRACT_SAN "")
-if (ADS_HAS_ASAN_UBSAN AND NOT ADS_SANITIZE_THREAD)
-    set(ADS_CONTRACT_SAN -fsanitize=address,undefined
-                         -fno-sanitize-recover=undefined
-                         -fno-omit-frame-pointer)
-endif ()
-add_library(contract_unit_off OBJECT contract_unit.cpp)
-target_compile_definitions(contract_unit_off PRIVATE ADS_CONTRACT_UNIT=Off
-                           ADS_CONTRACTS=0)
-add_library(contract_unit_on OBJECT contract_unit.cpp)
-target_compile_definitions(contract_unit_on PRIVATE ADS_CONTRACT_UNIT=On
-                           ADS_CONTRACTS=3)
-add_executable(contract_units contract_units.cpp
-               $<TARGET_OBJECTS:contract_unit_off>
-               $<TARGET_OBJECTS:contract_unit_on>)
-target_compile_definitions(contract_units PRIVATE ADS_CONTRACTS=1)
-foreach (t contract_unit_off contract_unit_on contract_units)
-    target_link_libraries(${t} PRIVATE ADS::ADS)
-    target_compile_options(${t} PRIVATE ${ADS_TEST_WARNINGS}
-                           ${ADS_CONTRACT_SAN})
-endforeach ()
-target_link_options(contract_units PRIVATE ${ADS_CONTRACT_SAN})
-add_test(NAME contract-units COMMAND contract_units)
-set_tests_properties(contract-units PROPERTIES ENVIRONMENT
-        "ASAN_OPTIONS=detect_leaks=1;UBSAN_OPTIONS=print_stacktrace=1")
 if (ADS_USE_BOOST)
     add_library(config_link_core OBJECT EXCLUDE_FROM_ALL config_link.cpp)
     target_link_libraries(config_link_core PRIVATE ADS::core)
@@ -341,6 +374,25 @@ if (ADS_USE_BOOST)
             PASS_REGULAR_EXPRESSION "configPointerNullFull"
             RESOURCE_LOCK ads_build_tree)
 endif ()
+
+# the levels of the contracts mixed in a program [see contract_units.cpp]:
+# one program from two units of contract_unit.cpp, B at the level 0 linked
+# before A at the level 3, whose witness of the runs waits 2 s
+add_library(contract_unit_a OBJECT contract_unit.cpp)
+target_compile_definitions(contract_unit_a PRIVATE ADS_CONTRACT_UNIT=A
+                           ADS_CONTRACTS=3 ADS_RUN_WITNESS_MS=2000)
+add_library(contract_unit_b OBJECT contract_unit.cpp)
+target_compile_definitions(contract_unit_b PRIVATE ADS_CONTRACT_UNIT=B
+                           ADS_CONTRACTS=0)
+add_executable(contract_units contract_units.cpp
+               $<TARGET_OBJECTS:contract_unit_b>
+               $<TARGET_OBJECTS:contract_unit_a>)
+foreach (t contract_unit_a contract_unit_b contract_units)
+    target_link_libraries(${t} PRIVATE ADS::ADS Threads::Threads)
+    target_compile_options(${t} PRIVATE ${ADS_TEST_WARNINGS})
+endforeach ()
+add_test(NAME contract-units COMMAND contract_units)
+set_tests_properties(contract-units PROPERTIES LABELS hangs TIMEOUT 600)
 
 # the order of the includes of FastFlowExecutor.h, a test of the compiler
 # [see fastflow_order.cpp]: the build of a program that includes a header of

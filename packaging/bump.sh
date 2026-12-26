@@ -3,10 +3,11 @@
 #                           packaging/bump.sh                                 #
 #                                                                             #
 # Writes the version of a tag and the checksums of its source tarball into    #
-# every recipe of packaging/ and into the snippets of the README; flake.nix   #
-# needs nothing, since it builds the checkout itself. The entry of the Bazel  #
-# Central Registry takes the MODULE.bazel of the tarball, which must already  #
-# have the version of the tag.                                                #
+# every recipe of packaging/ and into the commands of the guide to the        #
+# installation (manual/guide/installing.md); flake.nix needs nothing, since   #
+# it builds the checkout itself. The entry of the Bazel Central Registry      #
+# takes the MODULE.bazel of the tarball, which must already have the version  #
+# of the tag.                                                                 #
 #                                                                             #
 #   packaging/bump.sh v0.1.0                 downloads ADS-0.1.0.tar.gz from  #
 #                                            the GitHub release of the tag    #
@@ -154,8 +155,9 @@ if n == 0:
 p.write_text(s)
 print("  xmake/packages/a/ads/xmake.lua")
 
-# the snippets of FetchContent, CPM.cmake and Bazel in the README
-p = root.parent / "README.md"
+# the commands of FetchContent, CPM.cmake, Conan and Bazel in the guide to
+# the installation (appendix D of the manual)
+p = root.parent / "manual/guide/installing.md"
 s = p.read_text()
 s = re.sub(r"download/v[0-9.]+/ADS-[0-9.]+\.tar\.gz",
            f"download/v{v}/ADS-{v}.tar.gz", s)
@@ -164,8 +166,9 @@ s = re.sub(r"FIND_PACKAGE_ARGS [0-9.]+\)",
 s = re.sub(r'"gh:dmeoli/ADS@[0-9.]+"', f'"gh:dmeoli/ADS@{v}"', s)
 s = re.sub(r'bazel_dep\(name = "ads", version = "[0-9.]+"\)',
            f'bazel_dep(name = "ads", version = "{v}")', s)
+s = re.sub(r"^ads/[0-9.]+$", f"ads/{v}", s, flags=re.M)
 p.write_text(s)
-print("  ../README.md")
+print("  ../manual/guide/installing.md")
 
 # Bazel Central Registry: a directory per version, with the MODULE.bazel of
 # the tarball, the source and the presubmit of the latest version before it

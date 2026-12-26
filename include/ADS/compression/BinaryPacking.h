@@ -181,7 +181,8 @@ binaryPack( std::span< const std::uint32_t > x , bool sorted = false );
 /// 7 & \quad \textbf{return}\ \text{the first } n \text{ integers}
 /// \end{array}}
 /// \f]
-/// \pre `in` is the code of \f$ n \f$ integers
+/// \throws malformed_input if `in` is cut, or has a width above 32
+///         (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint32_t >
 binaryUnpack( std::span< const std::uint8_t > in , std::size_t n ,
 	      bool sorted = false );
@@ -194,7 +195,8 @@ inline void binaryPack( std::span< const std::uint32_t > x ,
 
 /// the integers of `binaryUnpack( in , out.size() , sorted )` written in
 /// `out`
-/// \pre `in` is the code of `out.size()` integers
+/// \throws malformed_input if `in` is cut, or has a width above 32
+///         (since 0.2.0)
 inline void binaryUnpack( std::span< const std::uint8_t > in ,
 			  std::span< std::uint32_t > out ,
 			  bool sorted = false );
@@ -244,7 +246,8 @@ patchedPack( std::span< const std::uint32_t > x , bool sorted = false );
 /// 6 & \quad \textbf{return}\ \text{the first } n \text{ integers}
 /// \end{array}}
 /// \f]
-/// \pre `in` is the patched code of \f$ n \f$ integers
+/// \throws malformed_input if `in` is cut, has widths out of order or
+///         above 32, or an exception outside its block (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint32_t >
 patchedUnpack( std::span< const std::uint8_t > in , std::size_t n ,
 	       bool sorted = false );
