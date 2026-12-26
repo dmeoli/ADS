@@ -802,13 +802,16 @@ and only the wait and the failure belong to the level 3, so that the calls of
 one run compiled at different levels (the caller in a unit at the level 3,
 the workers in the code that the linker kept from a unit at the level 0) see
 the same count; the failure is a bit of the counter, set only from a count
-below $p$. The cost is one atomic increment per call. The witness
-of a `ThreadPool` never fails while its workers are idle: when a run opens the
-pool holds no task, since every job of the pool is nested in a call of
-`bulk()`, `invoke()` or `run()` from outside it, which holds the place of the
-$p$-th or the mutex of the runs, both held by the run; and no call makes its
-body, hence no nested job, before all the $p$ calls have arrived, so that an
-idle worker finds no task but the calls of the run until all are claimed.
+below $p$. Which copy of the arrival a call runs is up to the compiler and the
+linker: where the arrival is not inlined, a unit at the level 3 may run that
+of a unit at the level 0, which does not wait, and its runs are then checked
+as at the level 0. The cost is one atomic increment per call. The witness of a
+`ThreadPool` never fails while its workers are idle: when a run opens the pool
+holds no task, since every job of the pool is nested in a call of `bulk()`,
+`invoke()` or `run()` from outside it, which holds the place of the $p$-th or
+the mutex of the runs, both held by the run; and no call makes its body, hence
+no nested job, before all the $p$ calls have arrived, so that an idle worker
+finds no task but the calls of the run until all are claimed.
 
 On the other executors the same property rests on the runtime. Thus, the team
 of a region of OpenMP has its $p$ threads from the start; a runtime that gives

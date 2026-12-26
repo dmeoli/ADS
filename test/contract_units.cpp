@@ -66,20 +66,34 @@ int main( void )
    goA && goB && contractCheckA( go ) && contractCheckB( go );
  // a call of A alone fails the witness after its wait, and the call of B
  // that arrives later makes no body; then the caller throws at either
- // level, so that no run returns with a body skipped
+ // level, so that no run returns with a body skipped. Where the compiler
+ // does not inline the arrival into the function of A (it does not know
+ // gnu::flatten), the linker may keep for both units the arrival of B,
+ // which never waits nor fails: a call of A alone that makes its body has
+ // then run the code of the level 0, and the failure cannot be made
+ // (the feature test of contract_flatten.cpp)
+#if __has_cpp_attribute( gnu::flatten )
+ constexpr bool flattened = true;
+#else
+ constexpr bool flattened = false;
+#endif
  ADS::detail::RunWitness fail( 2 );
  const bool skipA = ! contractArriveA( fail );
  const bool skipB = ! contractArriveB( fail );
  const bool thrown =
    ( ! contractCheckA( fail ) ) && ( ! contractCheckB( fail ) );
+ const bool failure = skipA ? skipB && thrown : ! flattened;
  const bool ok = ( refused == 0 ) && ( a.load() == 200 ) &&
-		 ( b.load() == 200 ) && together && skipA && skipB && thrown;
+		 ( b.load() == 200 ) && together && failure;
  std::cout << "unit A " << a.load() << " calls, unit B " << b.load()
 	   << " calls, " << refused << " runs refused; witness of A and B "
-	   << ( together ? "passed" : "failed" ) << ", failed by A: "
-	   << ( skipA && skipB ? "no body" : "a body run" ) << ", "
-	   << ( thrown ? "thrown" : "not thrown" ) << " at both levels\n"
-	   << ( ok ? "PASSED" : "FAILED" ) << " contract-units" << std::endl;
+	   << ( together ? "passed" : "failed" ) << ", failed by A: ";
+ if( skipA )
+  std::cout << ( skipB ? "no body" : "a body run" ) << ", "
+	    << ( thrown ? "thrown" : "not thrown" ) << " at both levels\n";
+ else
+  std::cout << "not made, the arrival of A at the level 0 of B\n";
+ std::cout << ( ok ? "PASSED" : "FAILED" ) << " contract-units" << std::endl;
  return( ok ? 0 : 1 );
  }
 
