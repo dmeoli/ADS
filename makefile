@@ -157,6 +157,20 @@ $(BUILD)/%$(ADSEXE): test/%.cpp $(HEADERS) | $(BUILD)
 $(BUILD):
 	mkdir -p $@
 
+# engineered_parallel from one unit for each family of executors, each
+# compiled alone, whose tests on every executor they share [see
+# test/engineered_parallel.h], so that no unit compiles them on all the
+# executors at once
+EPUNITS  = engineered_parallel $(addprefix engineered_parallel_,openmp \
+           fastflow tbb stdpar stdexec stdexec2 stdexec3 taskflow kokkos)
+EPOBJS   = $(addprefix $(BUILD)/,$(addsuffix .o,$(EPUNITS)))
+$(BUILD)/engineered_parallel$(ADSEXE): $(EPOBJS)
+	$(CXX) $(CXXFLAGS) -o $@ $(EPOBJS) $(LIBS)
+$(EPOBJS): $(BUILD)/%.o: test/%.cpp test/engineered_parallel.h \
+                         test/InteropExecutors.h $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(INC) -c -o $@ $<
+$(EPOBJS): INC += $(ADSINTEROPINC)
+
 # the executors on the runtimes of a program found, under the parallel
 # algorithms, in their own tests [see test/InteropExecutors.h] and in the
 # examples of appendix C of the manual [see test/interop_examples.cpp], the
