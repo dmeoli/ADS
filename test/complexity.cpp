@@ -87,11 +87,13 @@
 #include <cstdint>
 #include <cstdlib>
 #include <map>
+#include <mutex>
 #include <new>
 #include <numeric>
 #include <random>
 #include <span>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -99,66 +101,158 @@
 /*--------------------------------------------------------------------------*/
 
 // the bytes held by the allocations of the program, their peak and their
-// total, by the global operator new and delete, aligned or not, each block
-// preceded by its size and the place where it starts (the memory mapped by a
-// structure is not counted)
+// total, by the global operator new and delete, aligned or not, within a
+// window opened by a Bytes (the memory mapped by a structure is not
+// counted). A block is that of std::malloc() as it is, its size kept in a
+// table apart while a window is open: where the standard library is apart
+// from the program (a DLL), its new and delete are not bound to those
+// below, and a block of one freed by the other is still a block of
+// std::malloc(); only an aligned block has a header, the place where it
+// starts, and comes back to the aligned delete only
 namespace
 {
 
 std::atomic< std::size_t > gHeld{ 0 } , gPeak{ 0 } , gTotal{ 0 };
+std::atomic< bool > gOpen{ false } , gTable{ false };
+std::mutex gMutex;
 
-void * counted( std::size_t n , std::size_t a = 16 )
+/// the allocator of the table, on std::malloc(): not on the new below
+template< class T >
+struct Raw
 {
- a = std::max< std::size_t >( a , 16 );
- char * b = static_cast< char * >( std::malloc( n + 2 * a ) );
- if( ! b )
+ using value_type = T;
+
+ Raw( void ) = default;
+
+ template< class U >
+ Raw( const Raw< U > & ) noexcept { }
+
+ T * allocate( std::size_t n ) {
+  if( void * p = std::malloc( n * sizeof( T ) ) )
+   return( static_cast< T * >( p ) );
   throw( std::bad_alloc() );
- const std::uintptr_t u = reinterpret_cast< std::uintptr_t >( b ) + 16;
- char * p = b + ( ( u + a - 1 ) / a * a - u ) + 16;
- reinterpret_cast< std::size_t * >( p )[ -1 ] = n;
- reinterpret_cast< char ** >( p )[ -2 ] = b;
+  }
+
+ void deallocate( T * p , std::size_t ) noexcept { std::free( p ); }
+
+ friend bool operator==( const Raw & , const Raw & ) { return( true ); }
+ };
+
+/// the size of each block allocated in the window
+std::unordered_map< void * , std::size_t , std::hash< void * > ,
+		    std::equal_to< void * > ,
+		    Raw< std::pair< void * const , std::size_t > > >
+  gSize;
+
+/// the bytes of the allocations made while it lives: held at their peak
+/// and allocated in all
+class Bytes
+{
+ public:
+ Bytes( void ) {
+  const std::lock_guard< std::mutex > l( gMutex );
+  gSize.clear();
+  gHeld = gPeak = gTotal = 0;
+  gTable = gOpen = true;
+  }
+
+ Bytes( const Bytes & ) = delete;
+
+ Bytes & operator=( const Bytes & ) = delete;
+
+ ~Bytes() {
+  gOpen = false;
+  const std::lock_guard< std::mutex > l( gMutex );
+  gSize.clear();
+  gTable = false;
+  }
+
+ [[nodiscard]] std::size_t peak( void ) const { return( gPeak.load() ); }
+
+ [[nodiscard]] std::size_t total( void ) const { return( gTotal.load() ); }
+ };
+
+void * counted( void * p , std::size_t n )
+{
+ if( ! gOpen.load() )
+  return( p );
+ const std::lock_guard< std::mutex > l( gMutex );
+ gSize[ p ] = n;
  gTotal += n;
  const std::size_t h = gHeld += n;
- std::size_t q = gPeak.load();
- while( ( h > q ) && ! gPeak.compare_exchange_weak( q , h ) ) {
-  }
+ if( h > gPeak )
+  gPeak = h;
  return( p );
  }
 
 void uncounted( void * p ) noexcept
 {
+ if( ! p || ! gTable.load() )
+  return;
+ const std::lock_guard< std::mutex > l( gMutex );
+ if( const auto i = gSize.find( p ); i != gSize.end() ) {
+  gHeld -= i->second;
+  gSize.erase( i );
+  }
+ }
+
+void * allocate( std::size_t n )
+{
+ void * p = std::malloc( n ? n : 1 );
+ if( ! p )
+  throw( std::bad_alloc() );
+ return( counted( p , n ) );
+ }
+
+void * allocate( std::size_t n , std::align_val_t al )
+{
+ const std::size_t a = std::max( std::size_t( al ) , sizeof( void * ) );
+ char * b = static_cast< char * >( std::malloc( n + a + sizeof( void * ) ) );
+ if( ! b )
+  throw( std::bad_alloc() );
+ const std::uintptr_t u =
+   reinterpret_cast< std::uintptr_t >( b ) + sizeof( void * );
+ char * p = b + sizeof( void * ) + ( ( u + a - 1 ) / a * a - u );
+ reinterpret_cast< char ** >( p )[ -1 ] = b;
+ return( counted( p , n ) );
+ }
+
+void release( void * p ) noexcept
+{
+ uncounted( p );
+ std::free( p );
+ }
+
+void release( void * p , std::align_val_t ) noexcept
+{
  if( ! p )
   return;
- gHeld -= static_cast< std::size_t * >( p )[ -1 ];
- std::free( static_cast< char ** >( p )[ -2 ] );
+ uncounted( p );
+ std::free( static_cast< char ** >( p )[ -1 ] );
  }
 
 }  // end( namespace )
 
 void * operator new( std::size_t n )
 {
- return( counted( n ) );
+ return( allocate( n ) );
  }
 void * operator new[]( std::size_t n )
 {
- return( counted( n ) );
+ return( allocate( n ) );
  }
 void * operator new( std::size_t n , std::align_val_t a )
 {
- return( counted( n , std::size_t( a ) ) );
+ return( allocate( n , a ) );
  }
 void * operator new[]( std::size_t n , std::align_val_t a )
 {
- return( counted( n , std::size_t( a ) ) );
+ return( allocate( n , a ) );
  }
-// the nothrow forms too, on the same blocks: the nothrow new of the
-// standard library (the temporary buffer of std::stable_sort) is not bound
-// to the new above where the library is apart from the program, e.g., a
-// DLL, and its block, not preceded by its size, would come back here
 void * operator new( std::size_t n , const std::nothrow_t & ) noexcept
 {
  try {
-  return( counted( n ) );
+  return( allocate( n ) );
   }
  catch( ... ) {
   return( nullptr );
@@ -172,7 +266,7 @@ void * operator new( std::size_t n , std::align_val_t a ,
 		     const std::nothrow_t & ) noexcept
 {
  try {
-  return( counted( n , std::size_t( a ) ) );
+  return( allocate( n , a ) );
   }
  catch( ... ) {
   return( nullptr );
@@ -185,53 +279,53 @@ void * operator new[]( std::size_t n , std::align_val_t a ,
  }
 void operator delete( void * p ) noexcept
 {
- uncounted( p );
+ release( p );
  }
 void operator delete[]( void * p ) noexcept
 {
- uncounted( p );
+ release( p );
  }
 void operator delete( void * p , std::size_t ) noexcept
 {
- uncounted( p );
+ release( p );
  }
 void operator delete[]( void * p , std::size_t ) noexcept
 {
- uncounted( p );
+ release( p );
  }
-void operator delete( void * p , std::align_val_t ) noexcept
+void operator delete( void * p , std::align_val_t a ) noexcept
 {
- uncounted( p );
+ release( p , a );
  }
-void operator delete[]( void * p , std::align_val_t ) noexcept
+void operator delete[]( void * p , std::align_val_t a ) noexcept
 {
- uncounted( p );
+ release( p , a );
  }
-void operator delete( void * p , std::size_t , std::align_val_t ) noexcept
+void operator delete( void * p , std::size_t , std::align_val_t a ) noexcept
 {
- uncounted( p );
+ release( p , a );
  }
-void operator delete[]( void * p , std::size_t , std::align_val_t ) noexcept
+void operator delete[]( void * p , std::size_t , std::align_val_t a ) noexcept
 {
- uncounted( p );
+ release( p , a );
  }
 void operator delete( void * p , const std::nothrow_t & ) noexcept
 {
- uncounted( p );
+ release( p );
  }
 void operator delete[]( void * p , const std::nothrow_t & ) noexcept
 {
- uncounted( p );
+ release( p );
  }
-void operator delete( void * p , std::align_val_t ,
+void operator delete( void * p , std::align_val_t a ,
 		      const std::nothrow_t & ) noexcept
 {
- uncounted( p );
+ release( p , a );
  }
-void operator delete[]( void * p , std::align_val_t ,
+void operator delete[]( void * p , std::align_val_t a ,
 			const std::nothrow_t & ) noexcept
 {
- uncounted( p );
+ release( p , a );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -878,10 +972,9 @@ ADS_TEST( "ch15" )
      c = char( 'a' + g() % 4 );
     for( auto & c : b )
      c = char( 'e' + g() % 4 );  // no common symbol: the distance is n
-    const std::size_t before = gHeld.load();
-    gPeak.store( before );
+    const Bytes B;
     CHECK( levenshtein( a , b ) == n );
-    return( gPeak.load() - before );
+    return( B.peak() );
     } ,
    []( std::size_t ) { return( 1.0 ); } , 0.25 );
  }
@@ -941,14 +1034,13 @@ ADS_TEST( "ch21" )
    "lzBicriteriaParse peak bytes" , { 1 << 14 , 1 << 18 } ,
    [ & ]( std::size_t n ) {
     const std::string T = text( n , 3 );
-    const std::size_t before = gHeld.load();
-    gPeak.store( before );
+    const Bytes B;
     const auto P =
       lzBicriteriaParse( T , LZBicriteriaGoal::space ,
 			 std::uint64_t( 8 * n ) );
     CHECK( ! P.phrases.empty() );
-    CHECK( gPeak.load() - before <= 72 * n );
-    return( gPeak.load() - before );
+    CHECK( B.peak() <= 72 * n );
+    return( B.peak() );
     } ,
    []( std::size_t n ) { return( 8.0 * double( n ) ); } , 0.25 );
  grows(
@@ -957,12 +1049,12 @@ ADS_TEST( "ch21" )
     const std::string T = text( 1 << 20 , 4 );
     PPMModel M( 2 , std::uint32_t( sigma ) );
     RangeEncoder E;
-    const std::size_t before = gTotal.load();
+    const Bytes B;
     for( const char c : T ) {
      M.encode( std::uint32_t( static_cast< unsigned char >( c ) ) , E );
      M.update( std::uint32_t( static_cast< unsigned char >( c ) ) );
      }
-    return( double( gTotal.load() - before ) / double( T.size() ) );
+    return( double( B.total() ) / double( T.size() ) );
     } ,
    []( std::size_t ) { return( 1.0 ); } , 0.25 );
  }
