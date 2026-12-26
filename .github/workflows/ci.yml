@@ -742,7 +742,13 @@ jobs:
         run: |
           set -o pipefail
           prefixes="$RUNNER_TEMP/kokkos-inst;$RUNNER_TEMP/interop"
+          # GCC collects its garbage when its heap grows by 20 % and not
+          # by 100 %: engineered_parallel, its tests on every executor,
+          # took 19 GB to compile (18 on main), past the 16 of the runner,
+          # which then stopped (exit 143); 12 GB so, in no more time
+          gc="--param=ggc-min-expand=20 --param=ggc-min-heapsize=131072"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_CXX_FLAGS="$gc" \
                 -DADS_WITH_TBB=ON -DADS_WITH_OPENMP=ON \
                 -DADS_WITH_STDPAR=ON -DADS_WITH_STDEXEC=ON \
                 -DADS_WITH_TASKFLOW=ON -DADS_WITH_KOKKOS=ON \
@@ -758,9 +764,9 @@ jobs:
                 -DCMAKE_INSTALL_PREFIX="$PWD/inst" | tee cmake.log
           grep -q 'found: StdPar;stdexec;Taskflow;Kokkos' cmake.log
           grep -q 'ADS: nanoarrow ON' cmake.log
-          # two at a time: a test with every executor and Highway takes
-          # over 4 GB to compile, and the runner has 16
-          cmake --build build --parallel 2 --target engineered_parallel \
+          # engineered_parallel alone, then the others two at a time
+          cmake --build build --target engineered_parallel
+          cmake --build build --parallel 2 --target \
                 engineered_speculative interop_parallel interop_examples \
                 interop_graphs interop_columnar engineered_persistence \
                 abi_units engineered_lemon
