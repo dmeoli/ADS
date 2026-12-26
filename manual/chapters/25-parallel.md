@@ -803,13 +803,13 @@ builds on it, so that all the calls of one run arrive at the level of the unit
 that made the run, also where the units of a program have different levels and
 the code of the workers comes from another unit
 ([§1.7.1](01-introduction.md#sec-1-7-1)); the failure is a bit of the counter,
-set only from a count below $p$. The cost is one atomic increment per call. The witness of a
-`ThreadPool` never fails while its workers are idle: when a run opens the pool
-holds no task, since every job of the pool is nested in a call of `bulk()`,
-`invoke()` or `run()` from outside it, which holds the place of the $p$-th or
-the mutex of the runs, both held by the run; and no call makes its body, hence
-no nested job, before all the $p$ calls have arrived, so that an idle worker
-finds no task but the calls of the run until all are claimed.
+set only from a count below $p$. The cost is one atomic increment per call. The
+witness of a `ThreadPool` never fails while its workers are idle: when a run
+opens the pool holds no task, since every job of the pool is nested in a call
+of `bulk()`, `invoke()` or `run()` from outside it, which holds the place of
+the $p$-th or the mutex of the runs, both held by the run; and no call makes
+its body, hence no nested job, before all the $p$ calls have arrived, so that
+an idle worker finds no task but the calls of the run until all are claimed.
 
 On the other executors the same property rests on the runtime. Thus, the team
 of a region of OpenMP has its $p$ threads from the start; a runtime that gives

@@ -2077,10 +2077,10 @@ points. First, `capacity()` is the number of places of Boost, which fills all
 of them up to 29 places. Also, `deleted()` counts the places that Boost no
 longer offers to the insertions (the difference between its maximum load after
 a rebuild and its maximum load now, in $O( 1 )$ time). Finally, the iterators
-are those of Boost, which are forward, and hence a visit cannot go backwards. The
-table on Boost is `FlatHashTable< K , V , H , Eq , A , BoostPlaces >`, which
-the option makes the default (since 0.2.0), so that its name differs from that
-of the table of ADS and the units of a program built with and without the
+are those of Boost, which are forward, and hence a visit cannot go backwards.
+The table on Boost is `FlatHashTable< K , V , H , Eq , A , BoostPlaces >`,
+which the option makes the default (since 0.2.0), so that its name differs from
+that of the table of ADS and the units of a program built with and without the
 option may be linked together; the structures of ADS hold
 `detail::NativeFlatHashTable`, the table of ADS whatever the option, so that
 their own layout does not change with it
