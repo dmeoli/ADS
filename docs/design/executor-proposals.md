@@ -95,7 +95,8 @@ Guarantees, as the code gives them:
   there is no "try" form. `TBBExecutor::run` (l. 204) was, before 0.2.0, a
   `parallel_for` with each call in `this_task_arena::isolate()`, co-scheduled
   only once the arena had p free threads. `OpenMPExecutor::run` (l. 253) is
-  an `omp parallel` region and throws if the runtime gives fewer threads (e.g., when nested).
+  an `omp parallel` region and throws if the runtime gives fewer threads
+  (e.g., when nested).
   `FastFlowExecutor::run` gives each of p workers its own index, and the caller
   only waits.
 - Quotas. None. `concurrency()` is fixed at construction. `TBBExecutor(
