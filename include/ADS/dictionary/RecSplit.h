@@ -158,6 +158,7 @@
 #include "ADS/Contract.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <algorithm>
@@ -227,6 +228,33 @@ class RecSplitSequence
   a.require( ( f_l >= 0 ) && ( f_l < 64 ) , "a sequence of a RecSplit" );
   }
 
+ /// the sizes of a sequence of \f$ n \f$ items required of the archive
+ /// \f$ a \f$, in \f$ O( 1 ) \f$ time: the inventory of
+ /// \f$ \lceil n / 64 \rceil \f$ places, the \f$ n l \f$ low bits in
+ /// \f$ \lfloor n l / 64 \rfloor + 2 \f$ words, and at least
+ /// \f$ \lfloor n / 64 \rfloor + 2 \f$ words of high bits (none of the
+ /// three if \f$ n = 0 \f$)
+ template< class A >
+ void requireItems( A & a , std::uint64_t n ) const {
+  if( n == 0 ) {
+   a.require( f_low.empty() && f_high.empty() && f_inv.empty() ,
+	      "a sequence of a RecSplit" );
+   return;
+   }
+  a.requireSize( f_inv.size() , persistCount( n , 1 , 64 ) ,
+		 "a sequence of a RecSplit" );
+  const auto b = persistCount( n , std::uint64_t( f_l ) );
+  a.requireSize( f_low.size() , b ? persistCount( *b / 64 , 1 , 1 , 2 ) : b ,
+		 "a sequence of a RecSplit" );
+  a.require( f_high.size() >= n / 64 + 2 , "a sequence of a RecSplit" );
+  }
+
+ /// whether the high bits hold \f$ n \f$ 1s in the \f$ \lfloor ( p + 2 )
+ /// / 64 \rfloor + 2 \f$ words of the build, \f$ p \f$ the place of the
+ /// last, and the inventory has the place of every 64th of them, in
+ /// \f$ O( n ) \f$ time after `requireItems()`
+ [[nodiscard]] bool valid( std::size_t n ) const;
+
  private:
  /// the place of the 1 of the item \f$ i \f$ in the high bits
  [[nodiscard]] std::size_t select( std::size_t i ) const;
@@ -292,12 +320,14 @@ class RecSplit
  ///     \text{as Elias-Fano}
  /// \end{array}}
  /// \f]
- /// \pre the keys are distinct (an audit) and fewer than \f$ 2^{32} \f$, and
- ///      \f$ 1 \le b \le 2000 \f$
+ /// \pre the keys are distinct (an audit), \f$ 1 \le b \le 2000 \f$
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more
  /// \post the keys are mapped onto \f$ \{ 0 , \ldots , n - 1 \} \f$ (an
  ///       audit)
- explicit RecSplit( const std::vector< T > & keys , std::size_t b = 100 ,
-		    std::uint64_t seed = 1 , H h = H() );
+ ADS_LEVEL_TAG explicit RecSplit( const std::vector< T > & keys ,
+				  std::size_t b = 100 ,
+				  std::uint64_t seed = 1 ,
+				  H h = H() );
 
  /// the value of \f$ k \f$, in \f$ [ 0 , n ) \f$; some value in it for a key
  /// out of \f$ S \f$
@@ -323,7 +353,7 @@ class RecSplit
  /// \end{array}}
  /// \f]
  /// \pre `size()` \f$ \ge 1 \f$
- [[nodiscard]] std::size_t operator()( const T & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t operator()( const T & k ) const;
 
  /// the number \f$ n \f$ of keys
  [[nodiscard]] std::size_t size( void ) const;
@@ -356,6 +386,13 @@ class RecSplit
  template< class A >
  void persist( A & a );
 
+ /// whether the two sequences are well formed, the keys before the
+ /// buckets go from 0 to \f$ n \f$ with fewer than 4096 keys in a bucket,
+ /// and the codes of each bucket lie within its place and hold as many 1s
+ /// as its splitting tree has nodes, in \f$ O( n ) \f$ time, the audit of
+ /// a file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  static constexpr std::size_t kMaxTrials = 100;
@@ -385,6 +422,9 @@ class RecSplit
 
  /// the 64 bits of the codes from the bit `at`
  [[nodiscard]] std::uint64_t window( std::uint64_t at ) const;
+
+ /// the 1s of the codes in the bits \f$ [ a , b ) \f$
+ [[nodiscard]] std::size_t ones( std::uint64_t a , std::uint64_t b ) const;
 
  /// the place after the \f$ c \f$-th 1 of the codes from the bit `at`
  [[nodiscard]] std::uint64_t skipOnes( std::uint64_t at ,

@@ -12,8 +12,9 @@
  * - `multiplyBinaryFour()` and `multiplyBinaryKaratsuba()`, with
  *   \f$ X = a 2^{n/2} + b \f$ and \f$ Y = c 2^{n/2} + d \f$, by four products
  *   of half size or by the three of Karatsuba, \f$ \Theta( n^2 ) \f$ and
- *   \f$ \Theta( n^{\log_2 3} ) \f$: the products of the polynomials of the
- *   bits [see `Polynomial.h`] followed by the carries;
+ *   \f$ \Theta( n^{\log_2 3} ) \f$, \f$ n \f$ the longer length: the products
+ *   of the polynomials of the bits [see `Polynomial.h`] followed by the
+ *   carries;
  * - `ahmes()`, the multiplication of the papyrus of Ahmes (1650 BC), which
  *   adds \f$ b \f$ to \f$ p \f$ when \f$ a \f$ is odd, halves \f$ a \f$ and
  *   doubles \f$ b \f$, until \f$ a = 0 \f$: from
@@ -81,7 +82,7 @@ using Bits = std::vector< int >;  ///< the bits, the least significant first
 /// \end{array}}
 /// \f]
 /// \post at least \f$ n \f$ bits, of value \f$ x \f$
-inline Bits toBits( std::uint64_t x , std::size_t n = 0 );
+ADS_LEVEL_TAG inline Bits toBits( std::uint64_t x , std::size_t n = 0 );
 
 /// the value \f$ \sum_i b_i 2^i \f$ of the bits, which must be at most 64
 ///
@@ -96,7 +97,7 @@ inline Bits toBits( std::uint64_t x , std::size_t n = 0 );
 /// \end{array}}
 /// \f]
 /// \pre at most 64 bits, each 0 or 1
-inline std::uint64_t fromBits( const Bits & b );
+ADS_LEVEL_TAG inline std::uint64_t fromBits( const Bits & b );
 
 /// the coefficients \f$ c_i \f$, possibly larger than 1 or negative, made
 /// bits of the same value \f$ \sum_i c_i 2^i \f$ by the carries
@@ -133,7 +134,7 @@ inline Bits carry( const std::vector< long > & c );
 /// \end{array}}
 /// \f]
 /// \pre the items of \f$ X \f$ and \f$ Y \f$ are bits (audit)
-inline Bits binaryAdd( const Bits & X , const Bits & Y );
+ADS_LEVEL_TAG inline Bits binaryAdd( const Bits & X , const Bits & Y );
 
 /// the bits of \f$ X \f$ as the coefficients of a polynomial in
 /// \f$ x = 2 \f$
@@ -153,8 +154,9 @@ inline std::vector< long > widen( const Bits & X );
 /// \end{array}}
 /// \f]
 /// \pre the items of \f$ X \f$ and \f$ Y \f$ are bits (audit)
-inline Bits multiplyBinarySchool( const Bits & X , const Bits & Y ,
-				  long * mults = nullptr );
+ADS_LEVEL_TAG inline Bits multiplyBinarySchool( const Bits & X ,
+						const Bits & Y ,
+						long * mults = nullptr );
 
 /// the product \f$ X Y \f$ by four products of half size,
 /// \f$ \Theta( n^2 ) \f$; the products of two bits added to `*mults`, if
@@ -169,8 +171,8 @@ inline Bits multiplyBinarySchool( const Bits & X , const Bits & Y ,
 /// \end{array}}
 /// \f]
 /// \pre the items of \f$ X \f$ and \f$ Y \f$ are bits (audit)
-inline Bits multiplyBinaryFour( const Bits & X , const Bits & Y ,
-				long * mults = nullptr );
+ADS_LEVEL_TAG inline Bits multiplyBinaryFour( const Bits & X , const Bits & Y ,
+					      long * mults = nullptr );
 
 /// the product \f$ X Y \f$ by the three products of Karatsuba,
 /// \f$ O( n^{1.59} ) \f$; the products of two bits added to `*mults`, if
@@ -185,8 +187,9 @@ inline Bits multiplyBinaryFour( const Bits & X , const Bits & Y ,
 /// \end{array}}
 /// \f]
 /// \pre the items of \f$ X \f$ and \f$ Y \f$ are bits (audit)
-inline Bits multiplyBinaryKaratsuba( const Bits & X , const Bits & Y ,
-				     long * mults = nullptr );
+ADS_LEVEL_TAG inline Bits multiplyBinaryKaratsuba( const Bits & X ,
+						   const Bits & Y ,
+						   long * mults = nullptr );
 
 /// the product \f$ a b \f$ by the multiplication of Ahmes; the halvings
 /// added to `*steps`, if given
@@ -204,8 +207,8 @@ inline Bits multiplyBinaryKaratsuba( const Bits & X , const Bits & Y ,
 /// \end{array}}
 /// \f]
 /// \post the result is \f$ a b \bmod 2^{64} \f$
-inline std::uint64_t ahmes( std::uint64_t a , std::uint64_t b ,
-			    long * steps = nullptr );
+ADS_LEVEL_TAG inline std::uint64_t ahmes( std::uint64_t a , std::uint64_t b ,
+					  long * steps = nullptr );
 
 /*--------------------------------------------------------------------------*/
 

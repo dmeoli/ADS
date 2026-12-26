@@ -243,7 +243,8 @@ void dial( unsigned seed , std::size_t c , std::uint64_t C , int steps )
 // overflow), up to 10 and 1000 times beyond it (through the overflow), on
 // windows of 64 and 1024 buckets, signed and unsigned keys; the edge
 // cases: an empty queue violates the contracts, a key below the last
-// extracted as well, equal keys come out last pushed first, a key just
+// read (extracted, or read by top() and topKey(), not by peekKey()) as
+// well, equal keys come out last pushed first, a key just
 // at the edge of the window, any key after clear(), a window of one word
 // of bits and the wrap around the circle
 ADS_TEST( "dial-queue" )
@@ -266,6 +267,18 @@ ADS_TEST( "dial-queue" )
  E.push( 6 , 7u );  // any key after clear()
  E.push( 7 , 7u + 64u * 5u );
  CHECK( E.pop() == 6 && E.topKey() == 7u + 320u && E.pop() == 7 );
+ // a key read by topKey() or top() counts as one extracted, one read by
+ // peekKey() does not
+ E.clear();
+ E.push( 1 , 5u );
+ CHECK( E.peekKey() == 5u );
+ E.push( 2 , 3u );
+ CHECK( E.topKey() == 3u );
+ CHECK_THROWS( E.push( 3 , 2u ) , contract_violation );
+ CHECK( E.pop() == 2 && E.top() == 1 );
+ CHECK_THROWS( E.push( 4 , 4u ) , contract_violation );
+ E.push( 5 , 5u );
+ CHECK( E.size() == 2 );
  dial< std::uint32_t >( 1 , 63 , 63 , 5000 );   // in the window
  dial< std::uint32_t >( 2 , 63 , 640 , 5000 );  // overflow
  dial< std::uint32_t >( 3 , 1023 , 1000 , 5000 );

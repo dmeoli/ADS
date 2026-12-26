@@ -103,7 +103,13 @@ using ADS::thread_safe_reads_t;
 using ADS::undoable;
 
 // Contract.h
+using ADS::checkLimit;
 using ADS::contract_violation;
+using ADS::malformed_input;
+using ADS::narrow;
+
+// Count.h
+using ADS::NoCount;
 
 // Iterators.h
 using ADS::CircularIterator;
@@ -145,6 +151,9 @@ using ADS::no_rebuild;
 using ADS::no_rebuild_t;
 using ADS::quiet;
 using ADS::translator;
+
+// Stopwatch.h
+using ADS::Stopwatch;
 
 // Wide.h
 using ADS::Word128;
@@ -242,6 +251,10 @@ using ADS::streamVByteEncode;
 using ADS::tansCompress;
 using ADS::tansDecompress;
 
+// concurrent/AtomicMinMax.h
+using ADS::atomicMax;
+using ADS::atomicMin;
+
 // concurrent/Backoff.h
 using ADS::Backoff;
 
@@ -314,6 +327,10 @@ using ADS::SPSCQueue;
 // concurrent/SingleWriterFlatTable.h
 using ADS::SingleWriterFlatTable;
 
+// concurrent/SpinBarrier.h
+using ADS::NoCompletion;
+using ADS::SpinBarrier;
+
 // concurrent/StealablePriorityQueue.h
 using ADS::IdlePolicy;
 using ADS::StealablePriorityQueue;
@@ -322,6 +339,7 @@ using ADS::StealingFrontier;
 // concurrent/WorkPool.h
 using ADS::BatchWorkPool;
 using ADS::ChoosingWorkPool;
+using ADS::HandleOrder;
 using ADS::SharedWorkPool;
 using ADS::WorkPool;
 using ADS::work_pool_bound_t;
@@ -420,6 +438,9 @@ using ADS::ByteOrder;
 using ADS::PersistReader;
 using ADS::PersistWriter;
 using ADS::Persistent;
+using ADS::Verify;
+using ADS::persistAudit;
+using ADS::persistCount;
 using ADS::restore;
 using ADS::restoreMapped;
 using ADS::store;
@@ -540,6 +561,7 @@ using ADS::PoolResource;
 
 // memory/Prefetch.h
 using ADS::Locality;
+using ADS::kCacheLine;
 
 // memory/SizeClassAllocator.h
 using ADS::SizeClassAllocator;
@@ -906,6 +928,7 @@ using ADS::RadixKey;
 using ADS::americanFlagSort;
 using ADS::kFlagSmall;
 using ADS::msdRadixSort;
+using ADS::orderedBits;
 using ADS::radixKey;
 using ADS::radixSort;
 
@@ -1070,6 +1093,7 @@ using ADS::mod::Inner;
 using ADS::mod::Inserted;
 using ADS::mod::Key;
 using ADS::mod::KeyChanged;
+using ADS::mod::Linearization;
 using ADS::mod::Link;
 using ADS::mod::Lower;
 using ADS::mod::Lowered;
@@ -1088,6 +1112,7 @@ using ADS::mod::Rule;
 using ADS::mod::Shifted;
 using ADS::mod::SubjectMember;
 using ADS::mod::Supply;
+using ADS::mod::Timing;
 using ADS::mod::Unwrap;
 using ADS::mod::UnwrapAt;
 using ADS::mod::Upper;
@@ -1098,6 +1123,7 @@ using ADS::mod::chain_composition;
 using ADS::mod::coalesceByKey;
 using ADS::mod::coalesce_traits;
 using ADS::mod::commute_all;
+using ADS::mod::commute_items;
 using ADS::mod::commute_listed;
 using ADS::mod::commute_policy;
 using ADS::mod::commute_traits;
@@ -1140,6 +1166,7 @@ using ADS::mod::refuses;
 using ADS::mod::role_of;
 using ADS::mod::rule;
 using ADS::mod::variant_t;
+using ADS::mod::view;
 using ADS::mod::with_policy;
 }
 }

@@ -77,8 +77,9 @@
 /// instructions that Highway knows and to choose among them when the
 /// program runs, 0 (the default, since 0.2.0) to compile them only for the
 /// set that the flags of the compiler give, as the kernels of SimdInline.h
-/// (`HWY_COMPILE_ONLY_STATIC`); it must be the same in all the units of a
-/// program
+/// (`HWY_COMPILE_ONLY_STATIC`); the units of a program may differ in it,
+/// each call running the kernels of one of them, with the same results
+/// [see `Abi.h`]
 #ifndef ADS_SIMD_DISPATCH
  #define ADS_SIMD_DISPATCH 0
 #endif

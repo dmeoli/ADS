@@ -98,9 +98,14 @@ that they read as one.
 
 ## 3. Source of truth
 
-The headers of the library, their theory pages in `docs/theory`, and the
-tests. Every claim of a chapter on a cost, a bound or a behavior is
-checked against the code before it is written; every number of a
+The headers of the library and the tests. The theory pages in `docs/theory`
+keep only the notation, the tables of the costs and one paragraph per
+algorithm, each linked to the section or the lemma of the manual that proves
+it by the alias `\manual` [see `docs/STYLE.md`]: a proof is written once, in
+the chapter, and a section or a lemma renumbered here is a link to fix
+there, which `docs/build.sh` reports [see `docs/linkcheck.py`]. Every
+claim of a chapter on a cost, a bound or a behavior is checked against the
+code before it is written; every number of a
 benchmark table comes from a file of results of a campaign on an idle
 machine, cited in the caption.
 
@@ -115,6 +120,9 @@ manual/
   index.md            # front matter (title, abstract, conventions, ToC)
   ADS-manual.pdf      # built PDF (commit it)
   chapters/           # NN-<area>.md, A-.. appendices, Z-bibliography.md
+  guide/              # guides included whole by an appendix (installing.md,
+                      # building.md and troubleshooting.md, appendices D,
+                      # E and F)
   figures/            # <name>.tex (TikZ, standalone) + .pdf + .svg
     tikz-ads.tex      # the styles shared by the figures of the memory
   generated/          # written by snarf.py, not committed
@@ -197,9 +205,26 @@ variant reverses. The variant, `figures/<name>-dark.svg`, is written by
 
 `.github/workflows/docs.yml` builds the site of the manual into the folder
 `manual` of the pages of the repository, next to the Sphinx and Doxygen
-sites; `.github/workflows/release.yml` attaches `manual/ADS-manual.pdf`
-to each release. The job `checks` of `.github/workflows/ci.yml` runs `make
-check` at every push and pull request, with the libraries of the examples
+sites, one version per folder, kept by mike in the branch `gh-pages`:
+`manual/X.Y.Z/` at each tag `vX.Y.Z`, the alias `manual/latest/` moved to
+it, and `manual/dev/` at each push to `main`. A link from outside the
+manual (the README, the wiki, the headers) goes to `manual/latest/`, and a
+link of the manual to itself is relative, so that it stays in its version.
+The pages of the manual published before the versions keep their addresses
+(`manual/chapters/<chapter>.html`), each a page that sends to the same page
+of `manual/latest/` [see `docs/redirects.py`], and `bash docs/build.sh
+--links` checks them after each deployment, together with the links of the
+chapters to the classes on the Doxygen site: the name of a class written as
+code is such a link [see `build/hooks.py`], and a name of the code that is
+no class of ADS and not in the list `EXTERNAL` there fails the build of the
+two sites, so that a class renamed in the headers is renamed here too.
+The guide to the installation (`guide/installing.md`) is a page of each
+version, and its blocks marked `<!-- ci: <channel> -->` are commands that
+`.github/workflows/packaging.yml` runs [see `docs/guideblocks.py`]: a
+command changed there is a command that the CI runs;
+`.github/workflows/release.yml` attaches `manual/ADS-manual.pdf` to each
+release. The job `checks` of `.github/workflows/ci.yml` runs `make check`
+at every push and pull request, with the libraries of the examples
 installed and required (all but C++23, Kokkos, KaHIP, GraphBLAS and
 NetworKit, whose examples it skips); a red job names the block, the number
 or the link to fix. The prose is not checked there: one checks it on the
@@ -212,7 +237,8 @@ build files are not tracked).
 ## 8. Updating for a new ADS version
 
 1. Bump the version in `index.md`, in the subtitle of `build/pandoc.yaml`
-   and in the `site_description` of `build/mkdocs.yml`.
+   and in the `site_description` of `build/mkdocs.yml`; the versions in the
+   commands of `guide/installing.md` are written by `packaging/bump.sh`.
 2. Rebuild both outputs; check that every `--8<--` still resolves
    (`check_paths` stops MkDocs, `snippets.lua` stops Pandoc) and that the
    ctest names of the exercises still exist.

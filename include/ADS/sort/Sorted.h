@@ -87,7 +87,7 @@ bool contract( F && f );
 /// a copy of \f$ A[ \mathit{lo} .. \mathit{hi} - 1 ] \f$, \f$ A \f$ any
 /// random-access range, if the audits are on, an empty vector otherwise
 template< std::ranges::random_access_range S >
-std::vector< std::ranges::range_value_t< S > >
+ADS_LEVEL_TAG std::vector< std::ranges::range_value_t< S > >
 auditCopy( const S & A , std::size_t lo = 0 ,
 	   std::size_t hi = std::size_t( -1 ) );
 

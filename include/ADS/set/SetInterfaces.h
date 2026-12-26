@@ -151,7 +151,7 @@ class ArrayUSet
  /// \f$ x \f$ added if no item equal to it is there, \f$ O( n ) \f$; true
  /// if added
  /// \post an item equal to \f$ x \f$ is there
- bool insert( const T & x );
+ ADS_LEVEL_TAG bool insert( const T & x );
 
  /// the item equal to \f$ x \f$ removed, the last one moved into its
  /// place, \f$ O( n ) \f$; true if there was one
@@ -169,7 +169,7 @@ class ArrayUSet
  /// \end{array}}
  /// \f]
  /// \post no item equal to \f$ x \f$ is there
- bool remove( const T & x );
+ ADS_LEVEL_TAG bool remove( const T & x );
 
  /// the items, in no order
  [[nodiscard]] const std::vector< T > & items( void ) const { return( f_A ); }
@@ -225,12 +225,12 @@ class ArraySSet
  /// \end{array}}
  /// \f]
  /// \post an item equal to \f$ x \f$ is there
- bool insert( const T & x );
+ ADS_LEVEL_TAG bool insert( const T & x );
 
  /// the item equal to \f$ x \f$ removed, \f$ O( n ) \f$; true if there was
  /// one
  /// \post no item equal to \f$ x \f$ is there
- bool remove( const T & x );
+ ADS_LEVEL_TAG bool remove( const T & x );
 
  /// the items, increasing
  [[nodiscard]] const std::vector< T > & items( void ) const { return( f_A ); }

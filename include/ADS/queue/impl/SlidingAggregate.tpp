@@ -133,6 +133,8 @@ auto AggLink< G >::aggregate( const Q & q ) -> Item
 template< class Link >
 void RealTimeRotation< Link >::push( const Item & x )
 {
+ if( f_R.capacity() == 0 )  // the first cell of an empty queue
+  f_R = Array( 1 );
  f_link.pushBack( f_R , x );
  ++f_n;
  if( f_rot )

@@ -7,8 +7,9 @@
  * [see `RadixTree` in `Trie.h`, whose edges keep their whole labels]
  * stripped of the labels, each edge keeping only its first character (the
  * branching one) and each node the length of the prefix it stands for, so
- * that it takes \f$ O( n ) \f$ space whatever the length of the strings,
- * which are stored apart (e.g., on disk). The blind search of a pattern
+ * that its nodes take \f$ O( n ) \f$ space whatever the length of the
+ * strings, which are stored apart (e.g., on disk; this class keeps a copy
+ * of them, \f$ N \f$ characters in all). The blind search of a pattern
  * \f$ P \f$ of \f$ p \f$ characters finds its lexicographic position (the
  * number of strings smaller than \f$ P \f$) reading a single string, in
  * three stages:
@@ -131,7 +132,7 @@ class PatriciaTrie
  /// \end{array}}
  /// \f]
  /// \pre \f$ D \f$ is sorted and its strings distinct (an audit)
- explicit PatriciaTrie( std::vector< std::string > D );
+ ADS_LEVEL_TAG explicit PatriciaTrie( std::vector< std::string > D );
 
  /// the number of strings smaller than \f$ P \f$, by the blind search
  ///
@@ -159,12 +160,13 @@ class PatriciaTrie
  /// \end{array}}
  /// \f]
  /// \post \f$ D[ r - 1 ] < P \le D[ r ] \f$
- [[nodiscard]] std::size_t lexicographicPosition( std::string_view P ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t
+ lexicographicPosition( std::string_view P ) const;
 
  /// the number of strings smaller than \f$ P\# \f$, i.e., smaller than
  /// \f$ P \f$ or prefixed by \f$ P \f$, by the blind search of `blind()`
  /// with \f$ P \f$ followed by a character larger than all the others
- [[nodiscard]] std::size_t prefixEnd( std::string_view P ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t prefixEnd( std::string_view P ) const;
 
  /// the range \f$ [ l , r ) \f$ of the strings prefixed by \f$ P \f$, i.e.,
  /// `lexicographicPosition( P )` and `prefixEnd( P )`
@@ -174,7 +176,7 @@ class PatriciaTrie
  /// the leaf \f$ l \f$ of the first stage of the blind search of \f$ P \f$,
  /// the only string that the search reads
  /// \pre `size()` \f$ \ge 1 \f$
- [[nodiscard]] std::size_t blindLeaf( std::string_view P ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t blindLeaf( std::string_view P ) const;
 
  /// true if \f$ P \f$ is one of the strings
  [[nodiscard]] bool contains( std::string_view P ) const;
@@ -187,7 +189,7 @@ class PatriciaTrie
 
  /// the string \f$ i \f$
  /// \pre \f$ i \f$ is less than `size()`
- [[nodiscard]] const std::string & string( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const std::string & string( std::size_t i ) const;
 
  /// the length of the prefix of each node and its branching character, in
  /// preorder (-1 for the end of a string, and for the root)

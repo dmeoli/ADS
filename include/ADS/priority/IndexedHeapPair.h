@@ -34,6 +34,12 @@
  * heaps, with the same ids in both. The operations are defined in
  * `IndexedHeapPair.tpp`.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0):
+ * `push()` and `update()` give the strong guarantee, the key put back if
+ * the bound cannot take it, since the two heaps copy an item before they
+ * change and move it after; a comparison that throws may leave a heap out
+ * of order.
+ *
  * \see J. Pearl, J. H. Kim, Studies in semi-admissible heuristics, IEEE
  *      Transactions on Pattern Analysis and Machine Intelligence 4(4),
  *      392-399, 1982, doi:10.1109/TPAMI.1982.4767270
@@ -143,7 +149,7 @@ class IndexedHeapPair
   }
 
  /// inserts the id with the key \f$ k \f$ and the bound \f$ b \f$, in
- /// \f$ O( \log_D s ) \f$ time
+ /// \f$ O( \log_D s ) \f$ time, amortized over the growth of the vectors
  ///
  /// In pseudocode (beyond the book), \f$ H_K \f$ and \f$ H_B \f$ the heaps
  /// by the keys and by the bounds:
@@ -155,7 +161,7 @@ class IndexedHeapPair
  /// \end{array}}
  /// \f]
  /// \pre \f$ \mathit{id} \in [ 0 , n ) \f$, not in the queue
- void push( int id , const K & k , const Bd & b );
+ ADS_LEVEL_TAG void push( int id , const K & k , const Bd & b );
 
  /// sets the key of the id to \f$ k \f$ and its bound to \f$ b \f$, each
  /// heap moving the id up or down, in \f$ O( D \log_D s ) \f$ time
@@ -169,7 +175,7 @@ class IndexedHeapPair
  /// \end{array}}
  /// \f]
  /// \pre the id is in the queue
- void update( int id , const K & k , const Bd & b );
+ ADS_LEVEL_TAG void update( int id , const K & k , const Bd & b );
 
  /// removes the id from the queue, in \f$ O( D \log_D s ) \f$ time
  ///
@@ -182,7 +188,7 @@ class IndexedHeapPair
  /// \end{array}}
  /// \f]
  /// \pre the id is in the queue
- void erase( int id );
+ ADS_LEVEL_TAG void erase( int id );
 
  /// the id of least key
  /// \pre the queue is not empty
@@ -217,7 +223,7 @@ class IndexedHeapPair
  /// \end{array}}
  /// \f]
  /// \pre the queue is not empty
- int pop( void );
+ ADS_LEVEL_TAG int pop( void );
 
  /// removes the id of least bound and returns it, as `pop()` by the other
  /// heap
@@ -232,7 +238,7 @@ class IndexedHeapPair
  /// \end{array}}
  /// \f]
  /// \pre the queue is not empty
- int popMinBound( void );
+ ADS_LEVEL_TAG int popMinBound( void );
 
  /// the calls `f( id )` on the ids of the \f$ k \f$ least keys (all of them
  /// if fewer), in nondecreasing order of the keys, read only: their keys

@@ -356,8 +356,8 @@ inline void arrowIntegers( const ArrowArray & a , char f , F && use )
 ///      array is released
 template< class X >
  requires ArrowExportable< std::remove_const_t< X > >
-void exportArrow( std::shared_ptr< X > x , ArrowArray * a , ArrowSchema * s ,
-		  std::string_view name = "" )
+ADS_LEVEL_TAG void exportArrow( std::shared_ptr< X > x , ArrowArray * a ,
+				ArrowSchema * s , std::string_view name = "" )
 {
  using Y = std::remove_const_t< X >;
  ADS_PRE( ( x != nullptr ) && ( a != nullptr ) && ( s != nullptr ) );
@@ -432,7 +432,9 @@ void exportArrow( std::shared_ptr< X > x , ArrowArray * a , ArrowSchema * s ,
 
 /// the structure \f$ x \f$ as a column of Arrow of no nulls, named
 /// \f$ \mathit{name} \f$, in \f$ *a \f$ and \f$ *s \f$: \f$ x \f$ is moved
-/// into the array, which keeps it alive until its consumer releases it
+/// into the array, which keeps it alive until its consumer releases it (an
+/// lvalue is copied into the parameter first, in \f$ O( n ) \f$ time: pass
+/// it by `std::move()` or by a `std::shared_ptr` to copy nothing)
 template< class X >
  requires ArrowExportable< X >
 void exportArrow( X x , ArrowArray * a , ArrowSchema * s ,
@@ -502,7 +504,7 @@ class ArrowColumn
 
  /// the value \f$ i \f$
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] T operator[]( std::size_t i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] T operator[]( std::size_t i ) const {
   ADS_PRE( i < size() );
   return( values()[ i ] );
   }

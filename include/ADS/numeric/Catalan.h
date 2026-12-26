@@ -82,7 +82,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ n \ge 0 \f$ and \f$ C_n \f$ representable in `T`
 template< class T = std::uint64_t >
-T catalan( int n );
+ADS_LEVEL_TAG T catalan( int n );
 
 /*--------------------------------------------------------------------------*/
 

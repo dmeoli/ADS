@@ -96,8 +96,9 @@ namespace ADS
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void maxHeapRestore( Store && A , std::size_t i , std::size_t dim ,
-		     C less = C() );
+ADS_LEVEL_TAG void maxHeapRestore( Store && A , std::size_t i ,
+				   std::size_t dim ,
+				   C less = C() );
 
 /// `maxHeapRestore()` above on a vector
 template< class T , class C = std::less<> >
@@ -119,7 +120,7 @@ void maxHeapRestore( std::vector< T > & A , std::size_t i , std::size_t dim ,
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void heapBuild( Store && A , C less = C() );
+ADS_LEVEL_TAG void heapBuild( Store && A , C less = C() );
 
 /// `heapBuild()` above on a vector
 template< class T , class C = std::less<> >
@@ -143,7 +144,7 @@ void heapBuild( std::vector< T > & A , C less = C() );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void heapsort( Store && A , C less = C() );
+ADS_LEVEL_TAG void heapsort( Store && A , C less = C() );
 
 /// `heapsort()` above on a vector
 template< class T , class C = std::less<> >
@@ -155,7 +156,7 @@ void heapsort( std::vector< T > & A , C less = C() );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-bool isMaxHeap( Store && A , std::size_t dim , C less = C() );
+ADS_LEVEL_TAG bool isMaxHeap( Store && A , std::size_t dim , C less = C() );
 
 /// `isMaxHeap()` above on a vector
 template< class T , class C = std::less<> >

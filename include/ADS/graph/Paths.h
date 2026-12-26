@@ -45,8 +45,10 @@
  *   of Johnson: a visit in depth that blocks the nodes on its stack and keeps
  *   them blocked, with the lists B of the nodes waiting on them, while no path
  *   from them to s avoids the stack, so that no branch is explored without a
- *   cycle at its end. It takes \f$ O( ( n + m ) ( c + 1 ) ) \f$ time for c
- *   cycles, against the backtracking of section 16, which tries every simple
+ *   cycle at its end. It takes \f$ O( ( n + m ) ( c + 1 ) \log n ) \f$
+ *   time for c cycles, the \f$ \log n \f$ of the lists B kept as ordered
+ *   sets (\f$ O( ( n + m ) ( c + 1 ) ) \f$ in Johnson's analysis, on
+ *   lists), against the backtracking of section 16, which tries every simple
  *   path from s and may take exponential time between two cycles; the bound of
  *   Tarjan's algorithm of 1973 is \f$ O( n m ( c + 1 ) ) \f$. The complete
  *   digraph of n nodes has \f$ \lfloor e ( n - 1 )! \rfloor - 1 \f$ cycles
@@ -189,7 +191,8 @@ using PathLength = typename detail::EdgeLength< G >::type;
 /// \post the counts satisfy their recurrence on the levels of `distance()`
 ///       (audit)
 template< Graph G >
-std::vector< std::uint64_t > countShortestPaths( const G & g , int s );
+ADS_LEVEL_TAG std::vector< std::uint64_t > countShortestPaths( const G & g ,
+							       int s );
 
 /// the distance from the nearest node of \f$ S \f$,
 /// `INF` if none reaches it, and the parents in the forest of the shortest
@@ -218,7 +221,7 @@ std::vector< std::uint64_t > countShortestPaths( const G & g , int s );
 ///       farther than its parent, with no edge from a reached node farther
 ///       (audit)
 template< Graph G >
-std::pair< std::vector< int > , std::vector< int > >
+ADS_LEVEL_TAG std::pair< std::vector< int > , std::vector< int > >
 multiSourceDistance( const G & g , const std::vector< int > & S );
 
 /// the fewest edges of a path from a node of \f$ A \f$ to one
@@ -243,8 +246,8 @@ multiSourceDistance( const G & g , const std::vector< int > & S );
 /// \f]
 /// \pre \f$ A \f$ and \f$ B \f$ have a place per name
 template< Graph G >
-int setDistance( const G & g , const std::vector< bool > & A ,
-		 const std::vector< bool > & B );
+ADS_LEVEL_TAG int setDistance( const G & g , const std::vector< bool > & A ,
+			       const std::vector< bool > & B );
 
 /*--------------------------------------------------------------------------*/
 /*----------------------------- LONGEST PATHS ------------------------------*/
@@ -280,7 +283,7 @@ int setDistance( const G & g , const std::vector< bool > & A ,
 ///       \f$ \mathit{layer}[ v ] > \mathit{layer}[ u ] \f$, and each node of a
 ///       positive layer a predecessor in the layer before (audit)
 template< Graph G >
-std::vector< int > longestPathLayering( const G & g );
+ADS_LEVEL_TAG std::vector< int > longestPathLayering( const G & g );
 
 /// the largest total length of a path leaving each node
 /// along the edges \f$ ( u , v ) \f$ with \f$ \mathrm{keep}( u , v ) \f$, the
@@ -304,7 +307,8 @@ std::vector< int > longestPathLayering( const G & g );
 /// \post \f$ L[ u ] \ge w( u , v ) + L[ v ] \f$ on each edge kept, and each
 ///       \f$ L[ u ] \f$ is 0 or reached by one of them (audit)
 template< Graph G , class Keep >
-std::vector< PathLength< G > > dagLongestPaths( const G & g , Keep && keep );
+ADS_LEVEL_TAG std::vector< PathLength< G > > dagLongestPaths( const G & g ,
+							      Keep && keep );
 
 /// the longest paths of `dagLongestPaths()` above, along all the edges
 ///
@@ -356,7 +360,7 @@ std::vector< PathLength< G > > dagLongestPaths( const G & g );
 /// \f]
 /// \pre the graph is oriented, \f$ s \f$ is a node
 template< Graph G , class F >
-void simpleCycles( const G & g , int s , F && f );
+ADS_LEVEL_TAG void simpleCycles( const G & g , int s , F && f );
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------------- A LINE ---------------------------------*/
@@ -387,7 +391,7 @@ void simpleCycles( const G & g , int s , F && f );
 ///      \f$ R \ge 0 \f$
 /// \post the stops increase, and no leg is longer than \f$ R \f$ (audit)
 template< class T >
-std::optional< std::vector< std::size_t > >
+ADS_LEVEL_TAG std::optional< std::vector< std::size_t > >
 refuelingStops( const std::vector< T > & D , T L , T R );
 
 /*--------------------------------------------------------------------------*/

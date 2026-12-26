@@ -113,7 +113,7 @@ class PackedGraph : public GraphNodes< T >
  using Label = T;  ///< the type of the labels
 
  /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$, with no edge
- /// \pre \f$ 0 \le n < 2^{31} \f$
+ /// \pre \f$ n \ge 0 \f$
  explicit PackedGraph( int n = 0 , bool directed = true );
 
  /// a new node, with no edge, and its name
@@ -122,17 +122,17 @@ class PackedGraph : public GraphNodes< T >
  /// the edge \f$ ( u , v ) \f$, or \f$ [ u , v ] \f$, if it is not there
  /// \pre \f$ u \f$ and \f$ v \f$ are distinct nodes
  /// \post `hasEdge( u , v )`
- void insertEdge( int u , int v );
+ ADS_LEVEL_TAG void insertEdge( int u , int v );
 
  /// removes the edge \f$ ( u , v ) \f$, or \f$ [ u , v ] \f$, if it is there
  /// \pre \f$ u \f$ and \f$ v \f$ are distinct nodes
  /// \post not `hasEdge( u , v )`
- void deleteEdge( int u , int v );
+ ADS_LEVEL_TAG void deleteEdge( int u , int v );
 
  /// removes the node \f$ u \f$ and its edges
  /// \pre \f$ u \f$ is a node
  /// \post not `hasNode( u )`
- void deleteNode( int u );
+ ADS_LEVEL_TAG void deleteNode( int u );
 
  /// whether \f$ ( u , v ) \f$ is an edge
  [[nodiscard]] bool hasEdge( int u , int v ) const;
@@ -177,8 +177,8 @@ class PackedGraph : public GraphNodes< T >
  /// \f]
  /// \pre each pair is of two distinct nodes
  template< Executor E >
- std::size_t insertEdges( E & ex ,
-			  const std::vector< std::pair< int , int > > & A );
+ ADS_LEVEL_TAG std::size_t
+ insertEdges( E & ex , const std::vector< std::pair< int , int > > & A );
 
  /// `insertEdges()` on the calling thread
  std::size_t insertEdges( const std::vector< std::pair< int , int > > & A );
@@ -187,8 +187,8 @@ class PackedGraph : public GraphNodes< T >
  /// memory array on the executor \f$ \mathit{ex} \f$; how many
  /// \pre each pair is of two distinct nodes
  template< Executor E >
- std::size_t deleteEdges( E & ex ,
-			  const std::vector< std::pair< int , int > > & A );
+ ADS_LEVEL_TAG std::size_t
+ deleteEdges( E & ex , const std::vector< std::pair< int , int > > & A );
 
  /// `deleteEdges()` on the calling thread
  std::size_t deleteEdges( const std::vector< std::pair< int , int > > & A );

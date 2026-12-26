@@ -70,19 +70,28 @@ function.
 
 <span id="tab-10-1"></span>**Table 10.1.** The realizations of the SET
 and the cost of their operations; $c$ is the number of the containers of a
-Roaring bitmap.
+Roaring bitmap, and ‡ marks the bounds that need the table built with the
+restructuring on.
 
 | Realization | Space | `contains`, `insert`, `remove` | `forEach` | Two sets |
 |-----|---|---|---|----|
 | `BoolSet` | $\Theta( N )$ bits | $O( 1 )$ | $O( N )$ | $\Theta( N )$ |
 | `ListSet` | $\Theta( n )$ | $O( n )$ | $O( n )$ | $O( n m )$ |
 | `SortedListSet` | $\Theta( n )$ | $O( n )$ | $O( n )$ | $O( n + m )$ |
-| `ChainedHashSet` | $\Theta( n_X + m_X )$ | $O( 1 )$ expected | $O( n_X + m_X )$ | $O( \max( m_A , n_A ) + \max( m_B , n_B ) )$ |
-| `OpenHashSet` | $\Theta( m_X )$ | $O( 1 )$ expected | $O( m_X )$ | as above |
-| `LinkedHashSet` | $\Theta( n_X + m_X )$ | $O( 1 )$ expected | $O( n )$ | as above |
-| `TreeSet` | $\Theta( n )$ | $O( \log n )$ | $O( n )$, in order | $O( n + m \log( n + m ) )$ |
-| `SpaceEfficientSortedSet` | $n + O( n / b + b )$ items | $O( \log n )$ expected, $O( \log n + b )$ amortized for the changes | $O( n )$, in order | as `TreeSet` |
-| `RoaringBitmap` | $\lesssim \min( 2 n , \vert U \vert / 8 )$ bytes | $O( \log c )$ plus a container | $O( n + c )$ | merge of the containers |
+| `ChainedHashSet` | $\Theta( n_X + m_X )$ | $O( 1 )$ expected amortized‡ | $O( n_X + m_X )$ | $O( \max( m_A , n_A ) + \max( m_B , n_B ) )$ |
+| `OpenHashSet` | $\Theta( m_X )$ | $O( 1 )$ expected amortized‡ | $O( m_X )$ | as above |
+| `LinkedHashSet` | $\Theta( n_X + m_X )$ | $O( 1 )$ expected amortized | $O( n )$ | as above |
+| `TreeSet` | $\Theta( n )$ | $O( \log n )$ | $O( n )$, in order | $O( ( n + m ) \log( n + m ) )$ |
+| `SpaceEfficientSortedSet` | $n + O( n / b + b )$ items | $O( \log n )$ expected, $O( \log n + b )$ amortized expected for the changes | $O( n )$, in order | as `TreeSet` |
+| `RoaringBitmap` | $\lesssim \min( 2 n , \vert U \vert / 8 )$ bytes | $O( \log c )$ plus a container, $O( c )$ for an insertion that opens a container or a removal that empties one | $O( n + c )$ | merge of the containers |
+
+The costs of the table are those of the code compiled with the contracts of
+level 1, the default. At the level 2 an operation of two `BoolSet` also
+checks its result bit by bit, in $\Theta( N )$ tests instead of the
+$\Theta( N / 64 )$ words of the operation, and at the level 3 each change
+of `ListSet`, `SortedListSet`, `SpaceEfficientSortedSet` and `LinkedHashSet`
+checks the invariant of its class, in time linear in $n$ (quadratic for
+the distinct items of `ListSet`).
 
 A *filter* of a set $S$ of $n$ keys answers a query $\mathrm{maybe}( x )$
 with no *false negative*, i.e., $\mathrm{maybe}( x )$ is true for each
@@ -127,6 +136,8 @@ class BoolSet
  std::optional< long > max( void ) const;
  template< class F >
  void forEach( F && f ) const;
+ bool intersects( const BoolSet & B ) const;
+ std::size_t intersectionSize( const BoolSet & B ) const;
  };
 BoolSet setUnion( const BoolSet & A , const BoolSet & B );
 // and setIntersection(), setDifference(), setSymmetricDifference() alike
@@ -195,6 +206,49 @@ the result are cleared in its last word, which keeps the invariant. In
 practice, the boolean vector is usually preferable when $N$ is not much larger
 than the sets (say, a few times their size); otherwise its cost, which depends
 on the universe rather than on the items, makes the realizations below better.
+
+Two queries of two sets make no set (since 0.2.0): `intersects( B )` tells
+whether the two sets share an item, a pair of words at a time until the first
+conjunction that is not zero (e.g., whether a vertex is adjacent to some vertex
+of a clique), and `intersectionSize( B )` counts the items in common, the bits
+of the conjunction of each pair of words, which is the size of
+`setIntersection()` without its words; both read the
+$\lceil \min( N , N_B ) / 64 \rceil$ words that the two vectors share, since
+a word missing in the shorter one counts as 0. The fixed form
+`FixedBoolSet< W >` (since 0.2.0) is the same vector of $W$ words held in the
+object, for the universe $[ 0 , 64 W )$: a value of $8 W$ bytes, trivially
+copyable, with no memory of the heap and no counter, so that the sets of a
+search (the candidates of the nodes of a branch-and-bound on a graph of at most
+$64 W$ vertices) are copied as their words and combined in place. Since it
+keeps no counter, `size()` and `empty()` read the $W$ words, while the
+operations of two sets are the operators `&=`, `|=`, `-=` and `^=` in place and
+`&`, `|`, `-` and `^` by value, each one operation per word.
+
+```cpp
+// declarations of <ADS/set/BoolSet.h>
+template< std::size_t W >
+class FixedBoolSet
+{
+ public:
+ using Item = long;
+ static constexpr long N = long( 64 * W );
+ static constexpr long dim( void );
+ constexpr std::size_t size( void ) const;
+ constexpr bool empty( void ) const;
+ constexpr bool contains( long x ) const;
+ constexpr void insert( long x );
+ constexpr void remove( long x );
+ constexpr void clear( void );
+ constexpr std::optional< long > min( void ) const;
+ constexpr std::optional< long > max( void ) const;
+ template< class F >
+ constexpr void forEach( F && f ) const;
+ constexpr bool intersects( const FixedBoolSet & B ) const;
+ constexpr std::size_t intersectionSize( const FixedBoolSet & B ) const;
+ constexpr FixedBoolSet & operator&=( const FixedBoolSet & B );
+ constexpr const std::array< std::uint64_t , W > & words( void ) const;
+ };
+```
 
 ## 10.3 Sets on lists {#sec-10-3}
 
@@ -286,10 +340,12 @@ and of both.
 --8<-- "generated/SortedListSet-merge.pseudo.md"
 
 <span id="lem-10-3"></span>**Lemma 10.3.** *The merge makes at most
-$n + m$ comparisons, writes the result in increasing order in $O( n + m )$
-time, and is optimal on lists, which allow no access but a scan.*
+$n + m$ steps of one or two comparisons each (at most $2 ( n + m )$
+comparisons, $n + m$ if a three-way comparison counts as one), writes the
+result in increasing order in $O( n + m )$ time, and is optimal on lists, which
+allow no access but a scan.*
 
-*Proof.* Each comparison passes at least one item, and the result is
+*Proof.* Each step passes at least one item, and the result is
 written in increasing order since each item written is the smallest of
 those not yet passed. A list must be scanned up to its last item to know
 it, which takes $\Omega( n + m )$ steps. $\square$
@@ -344,7 +400,10 @@ realizes the SET: the items are its keys, and the values are ignored
 and three aliases name its usual forms: `ChainedHashSet` on a hash table with
 lists of overflow, `OpenHashSet` on one with open addressing, and `TreeSet` on
 a Red-Black tree. The three operations on single items cost $O( 1 )$ expected
-time on the hash tables and $O( \log n )$ on the tree (cf. [Chapter
+amortized time on the hash tables, when these are built with the
+restructuring on (the second argument of their constructors, false by
+default, without which a table of size $m$ costs $O( 1 + n / m )$ with lists
+and fills up with open addressing), and $O( \log n )$ on the tree (cf. [Chapter
 7](07-dictionary.md#ch-7) and [Chapter 8](08-tree.md#ch-8)); `forEach()` costs
 $O( n + m )$ on the table with lists, since it reads the $m$ heads and the $n$
 cells, $O( m )$ on the table with open addressing, and $O( n )$, in order, on
@@ -373,7 +432,12 @@ its value as a map does (a pair or an iterator), and the adaptor reads the
 address instead, which is the item of the interfaces of Morin. The dictionary
 is a `mutable` member of the adaptor; hence a splay tree, whose searches move
 its nodes, still splays in the constant `find()` of a `USet` and keeps the
-amortized bound of the tree.
+amortized bound of the tree. The item of `remove( x )` may be one of the set,
+`s.remove( *s.find( x ) )`, on every realization: the postcondition that $x$
+is gone reads a copy of $x$ taken before the removal destroyed, moved or
+overwrote it (since 0.2.0, [§1.7.1](01-introduction.md#sec-1-7-1)), and the
+test `aliasing.usets` runs it on the sets of Morin, on `Bag` and on the sets
+on dictionaries.
 
 Both concepts `USet` and `SSet` require `insert()` and `remove()` to return
 whether they changed the set. Hence the adaptor takes the answer of the
@@ -420,7 +484,7 @@ class DictionarySet
  };
 template< class T , class H = std::hash< T > >
 using ChainedHashSet =
-  DictionarySet< ChainedHashTable< T , bool , Chain::FRONT , H > >;
+  DictionarySet< ChainedHashTable< T , bool , Chain::FRONT , H , NoCount > >;
 template< class T , class H = std::hash< T > >
 using OpenHashSet = DictionarySet< OpenHashTable< T , bool , H > >;
 template< std::totally_ordered T >
@@ -491,7 +555,9 @@ Each is a copy, a scan and $n$ or $m$ queries. Hence, on the hash tables
 it costs $O( \max( m_A , n_A ) + \max( m_B , n_B ) )$ expected time
 (exercise 8.6 of [Montresor 2025](Z-bibliography.md#ref-montresor2025)),
 the scans paying the sizes of the tables, and on the trees
-$O( n + m \log( n + m ) )$ (exercise 8.7). Realizations that do better
+$O( ( n + m ) \log( n + m ) )$, $n$ and $m$ the sizes of $A$ and $B$, since
+the queries or the insertions may be those of the larger set (cf. exercise
+8.7). Realizations that do better
 have specific operations, which overload the generic ones (`BoolSet`,
 `ListSet`, `SortedListSet` and `RoaringBitmap`). At the contract level 3 a
 result is checked item by item against the definition of its operation.
@@ -561,7 +627,8 @@ Finally, `HashMultiset` realizes a multiset on a hash table with lists of
 overflow that maps each item to its multiplicity (exercise 8.10): the insertion
 of a new item sets its counter to 1 and that of an item already there
 increments it, while a removal decrements the counter and removes the item when
-it reaches 0. Each operation costs $O( 1 )$ expected time, `count( x )` gives
+it reaches 0. Each operation costs $O( 1 )$ expected amortized time,
+`count( x )` gives
 the multiplicity of $x$, and the invariant is that the size equals the sum of
 the counters, none of which is 0. We remark that `ListSet`, `SortedListSet`,
 `LinkedHashSet`, `HashMultiset` (whose items are the pairs of an item and its
@@ -734,7 +801,9 @@ Note that the two forms take the same space at 4096 items ($4096 \cdot 16 =
 `RoaringBitmap` takes more than 8 KB, and a set of $n$ items in $c$
 containers takes at most $\min( 2 n , 2^{29} ) + O( c )$ bytes, i.e., about
 the smaller of the space of a sorted array of 16 bits per item and that of
-a boolean vector on the universe.*
+a boolean vector on the universe, counting the items held (an array grows
+geometrically and does not shrink, and its capacity may thus be up to 8 KB
+whatever it holds).*
 
 *Proof.* An array container of $k \le 4096$ items takes $2 k \le 8192$ bytes,
 while a bitmap container takes 8192 bytes and holds $k > 4096$ items, i.e.,
@@ -772,8 +841,10 @@ Furthermore, the search then tests a bit, or searches the array in the same
 way, in $O( \log c )$ time plus $O( \log 4096 )$ in an array ([Algorithm
 10.4](10-set.md#alg-10-4)). An insertion sets a bit, or shifts the array to
 make room (at most 4096 items, a few lines of cache), and an array that passes
-4096 items becomes a bitmap; a removal clears a bit or shifts the array,
-removes a container left empty, and turns into an array a bitmap that falls to
+4096 items becomes a bitmap (an insertion that opens a container shifts the
+$c$ containers and chunks after it, in $O( c )$); a removal clears a bit or
+shifts the array, removes a container left empty (again in $O( c )$), and
+turns into an array a bitmap that falls to
 4096 items.
 
 <span id="alg-10-4"></span>**Algorithm 10.4.** The search of a chunk,
@@ -965,7 +1036,8 @@ their number, and the inequality follows from $\binom{n}{m} \ge
 ( n / m )^m$. $\square$
 
 In `intersectMerge()`, the merge (the procedure of [Algorithm
-10.1](10-set.md#alg-10-1) on arrays) makes at most $n + m$ comparisons, and is
+10.1](10-set.md#alg-10-1) on arrays) makes at most $n + m$ steps of one or
+two comparisons each, i.e., fewer than $2 ( n + m )$ comparisons, and is
 optimal when $m$ and $n$ are close, since then (10.2) is of the order of $n +
 m$; it is far from (10.2) when $m \ll n$. A binary search in $A$ of each item
 of $B$ (`intersectBinarySearch()`) costs $O( m \log n )$, which is better than
@@ -1040,7 +1112,10 @@ $\ell = \lceil \log_2( n / L ) \rceil$ bits of its images into buckets of
 about $L$ items, sorted and addressed by a table of offsets. An image of
 the shorter list is looked for in the bucket of the longer one named by
 its top bits; hence a bucket of $A$ is read only if $B$ has an item in
-it, at most once, and the time is $O( m + \min\{ n , m L \} )$ expected.
+it, at most once, and the time is $O( m + \min\{ n , m L \} + k \log k )$,
+$k$ the size of the result, in expectation over images of the keys that are
+uniform and independent (the map $\pi$ is fixed by the $a$ and $c$ of the
+caller, and keys chosen in one bucket make it $O( m + n + k \log k )$).
 Note that the lists need not be sorted beforehand, only their images are.
 
 --8<-- "generated/SortedIntersection-PermutedBuckets-build.pseudo.md"
@@ -1084,7 +1159,7 @@ list of $n$ items and one of $m \le n$ items ([Ferragina 2023, chapter
 | mutual partition | `intersectMutualPartition()` | $O( m ( 1 + \log( n / m ) ) )$ | optimal by (10.2), recursive |
 | doubling | `intersectDoubling()` | $O( m ( 1 + \log( n / m ) ) )$ | optimal, no recursion |
 | two levels | `intersectTwoLevel()` | $O( n / L + m L )$ | on the disk, few reads |
-| permuted buckets | `PermutedBuckets` | $O( m + \min\{ n , m L \} )$ expected | similar lengths, unsorted lists |
+| permuted buckets | `PermutedBuckets` | $O( m + \min\{ n , m L \} + k \log k )$ expected over uniform images | similar lengths, unsorted lists |
 
 We declare the functions of `SortedIntersection.h` as follows; the constructor
 of `PermutedBuckets` takes the list, the width $w$ of the universe, the length
@@ -1210,9 +1285,11 @@ Comparing blocks all against all is the method of [Schlegel et al.
 2016](Z-bibliography.md#ref-lemire2016), whose library switches to
 galloping when the longer list is 50 times the shorter, where `intersect()`
 switches at 4 times. The bounds stay those of
-[Table 10.2](10-set.md#tab-10-2), and one can only expect the time to fall
-by a constant factor (the comparison belongs to the campaign of
-[Appendix B](B-benchmarks.md#app-B)).
+[Table 10.2](10-set.md#tab-10-2) (but the window of Highway, used on the
+integers of 32 bits when $n > 4 m$, takes $O( m + n / 1024 )$ steps
+in all, against the $O( m \log( n / m ) )$ of the galloping), and one can
+only expect the time to fall by a constant factor (the comparison belongs to
+the campaign of [Appendix B](B-benchmarks.md#app-B)).
 
 ## 10.7 Filters and the filter of Bloom {#sec-10-7}
 
@@ -1515,8 +1592,9 @@ bits: 1.26 per cent against 0.82 (with 7 hashes) at 10 bits per key, and
 0.31 against 0.15 per cent at 13.5 bits, the price of one miss of the cache
 per query. Splitting the 8 bits into 8 words is that of the filters of
 Impala and of the format Parquet ([Apache Parquet
-2019](Z-bibliography.md#ref-parquet2019)); the number of blocks is any,
-not a power of 2, so that the bits per key are those asked. The filter
+2019](Z-bibliography.md#ref-parquet2019)); the number of blocks is any up
+to $2^{32}$ (the block of a hash comes from its high 32 bits), not a power
+of 2, so that the bits per key are those asked. The filter
 also takes the union with a filter of the same number of blocks, by an or
 of the blocks (`unite()`), and serves as the spare of the prefix filter of
 [§10.9](10-set.md#sec-10-9).
@@ -1921,6 +1999,9 @@ order of their quotients. In particular, the run of $q$ starts at the slot $q$,
 or just after the runs before it if these reach that slot, as in the hashing of
 Robin Hood of [Celis et al. 1985](Z-bibliography.md#ref-celis1985) (cf. the
 linear probing of [§7.5](07-dictionary.md#sec-7-5)).
+A count, and the number of keys of the filter, saturate at $2^{64} - 1$
+instead of wrapping (since 0.2.0), so that a key inserted $2^{63}$ times twice
+is still there.
 We remark at once that, on the benchmark of the filters of `bench/hashing.cpp`,
 which times it against cqf, the implementation of its authors, at the same
 slots and remainders, this filter has not been faster than cqf in the
@@ -2443,7 +2524,7 @@ at about 8 bits of fingerprint.
 | `SpectralBloomFilter` | insertions, removals, multiplicities | a counter per bit | $r$ |
 | `CuckooFilter` | insertions, removals | $f / \alpha$, $\varepsilon$ by (10.8) | 2 |
 | `PrefixFilter` (deprecated) | insertions, up to $n$ keys | about 11.55, $\varepsilon \approx 0.39$ % | 1, rarely 2 |
-| `BinaryFuseFilter` | static | $1.125 b$, $\varepsilon = 2^{-b}$ | 3 |
+| `BinaryFuseFilter` | static | $1.125 b$ for $n \ge 10^6$, $\max( 1.125 , 0.875 + 0.25 \ln 10^6 / \ln n ) \, b$ in general, $\varepsilon = 2^{-b}$ | 3 |
 | `RibbonFilter` | static | $r ( 1 + \delta )$, $\varepsilon = 2^{-r}$ | 2 for a key out of $S$ |
 
 ## 10.11 Range filters {#sec-10-11}
@@ -2476,7 +2557,9 @@ keys into $[ 0 , r )$, and keeps the codes $h( S )$ by Elias-Fano
 is a rotation; hence a range of $\ell \le r$ keys, which meets at most two
 blocks, has for image at most two cyclic ranges of $[ 0 , r )$ of $\ell$
 codes in all ([Figure 10.12](10-set.md#fig-10-12)), and a successor query
-of Elias-Fano answers each in $O( 1 )$.
+of Elias-Fano answers each in $O( 1 + B )$ time (a select and a binary
+search in a bucket of up to $2^{B - 2}$ codes), i.e., in $O( 1 )$ for a
+constant $B$.
 
 ![Figure 10.12. A range $[ a , b ]$ that meets two blocks of $r$ keys, each rotated into $\lbrack 0 , r )$ by the hash $q$ of its block, and its image, two cyclic ranges of the same total length.](../figures/set-grafite.svg){#fig-10-12}
 
@@ -2594,7 +2677,10 @@ filter of [§10.9](10-set.md#sec-10-9), whose slots hold $f + r$ bits, a
 fingerprint and a memento. The high $\ell + f$ bits $y$ of the hash of $\pi( x
 )$ give the quotient $\lfloor y / 2^f \rfloor$ and the fingerprint $\phi = y
 \bmod 2^f$. The latter is replaced by 1 if it is 0, and hence no fingerprint
-is 0.
+is 0. Since $y$ comes from a hash of 64 bits, $\ell + f \le 64$; the default
+$f$ is the room of a slot, $8 s - r$ bits for slots of $s$ bytes, but at most
+$64 - \ell$ (since 0.2.0), and a larger $f$ asked for throws
+`std::length_error` ([§1.7.1](01-introduction.md#sec-1-7-1)).
 
 A run holds its *keepsake boxes*, one per fingerprint, in increasing order of
 the fingerprints. The box of $\phi$ holds the mementos $\mu_1 \le \cdots \le

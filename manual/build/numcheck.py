@@ -14,6 +14,9 @@
 # one document; every link to FILE.md#id or to #id resolved; and the text of  #
 # a link that names an item ("Lemma 8.37", "Figure 8.36", "§8.12.7") equal    #
 # to the item that the link points to. The fenced code blocks are skipped.    #
+# A page that a chapter includes whole by --8<-- (e.g., the guide             #
+# guide/installing.md of appendix D) is read in the place of its line, while  #
+# the snippets of generated/ are not.                                         #
 # It prints each fault as FILE:LINE: and exits with 1 if there is any.        #
 #                                                                             #
 # Usage: python3 numcheck.py <folder of the manual>                           #
@@ -32,6 +35,7 @@ WORD.update({"Lemmas": "lem", "Theorems": "thm", "Figures": "fig",
              "Tables": "tab", "Algorithms": "alg"})
 
 FENCE = re.compile(r"^(```|~~~)")
+PAGE = re.compile(r'^--8<--\s+"((?!generated/)[^"]+\.md)"\s*$')
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*(?:\{#([\w-]+)[^}]*\})?\s*$")
 CHAPTER = re.compile(r"^(?:Appendix\s+)?([0-9]+|[A-Z])\.\s")
 SECTION = re.compile(r"^((?:[0-9]+|[A-Z])(?:\.[0-9]+)+)\s")
@@ -51,14 +55,24 @@ NAMED = re.compile(r"^(Lemmas?|Theorems?|Corollary|Remark|Algorithms?|"
 
 
 def lines_of(path):
-    """( number , line ) of the lines outside the fenced code blocks"""
+    """( number , line ) of the lines outside the fenced code blocks, with
+    the lines of a page that the file includes whole (a guide written once,
+    e.g., guide/installing.md) in place of its line --8<--, each numbered as
+    that line; the snippets of generated/ are left out"""
     out, fenced = [], False
     for n, line in enumerate(path.read_text(encoding="utf-8").split("\n"),
                              1):
         if FENCE.match(line.lstrip()):
             fenced = not fenced
             continue
-        if not fenced:
+        if fenced:
+            continue
+        m = PAGE.match(line)
+        if m:
+            root = path.parent.parent if path.parent.name == "chapters" \
+                else path.parent
+            out += [(n, x) for _, x in lines_of(root / m.group(1))]
+        else:
             out.append((n, line))
     return out
 

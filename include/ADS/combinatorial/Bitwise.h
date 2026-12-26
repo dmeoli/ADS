@@ -103,7 +103,7 @@ using Word = std::uint64_t;  ///< a word of 64 bits
 /// \end{array}}
 /// \f]
 /// \pre \f$ x \ne 0 \f$
-[[nodiscard]] constexpr int ruler( Word x );
+ADS_LEVEL_TAG [[nodiscard]] constexpr int ruler( Word x );
 
 /// the place of the leading 1 of \f$ x \f$,
 /// \f$ \lambda( x ) = \lfloor \log_2 x \rfloor \f$
@@ -122,7 +122,7 @@ using Word = std::uint64_t;  ///< a word of 64 bits
 /// \end{array}}
 /// \f]
 /// \pre \f$ x \ne 0 \f$
-[[nodiscard]] constexpr int lambda( Word x );
+ADS_LEVEL_TAG [[nodiscard]] constexpr int lambda( Word x );
 
 /// the rightmost 1 of \f$ x \f$ alone, 0 if \f$ x = 0 \f$
 ///
@@ -207,7 +207,7 @@ using Word = std::uint64_t;  ///< a word of 64 bits
 /// \end{array}}
 /// \f]
 /// \pre \f$ x \ne 0 \f$ and the result fits in 64 bits
-[[nodiscard]] constexpr Word nextSameWeight( Word x );
+ADS_LEVEL_TAG [[nodiscard]] constexpr Word nextSameWeight( Word x );
 
 /// the Morton code of \f$ ( x , y ) \f$, the bits of \f$ x \f$ in the even
 /// places and those of \f$ y \f$ in the odd ones

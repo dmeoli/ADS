@@ -33,6 +33,8 @@ inline void InterleavedRankSelect::build( const Word * w , std::size_t n )
 {
  f_n = n;
  const std::size_t lines = n / kData + 1;  // the one of n too
+ checkLimit( lines , std::numeric_limits< std::uint32_t >::max() ,
+	     "the lines of InterleavedRankSelect, 2^32 (about 2^41 bits)" );
  f_L.clear();
  f_L.resize( 8 * lines );  // each word written below
  // the bits [ t , t + len ) of w, len <= 64 and t + len <= n
@@ -202,11 +204,45 @@ inline void InterleavedRankSelect::persist( A & a )
 {
  a( f_n , f_ones , f_L , f_S , f_sl , f_sc );
  const std::size_t lines = f_n / kData + 1;
- a.require( ( f_L.size() == 8 * lines ) && ( f_ones <= f_n ) &&
-	      ( f_S.size() == ( lines - 1 ) / kLines + 1 ) &&
-	      ( f_sl[ 0 ].size() == f_sc[ 0 ].size() ) &&
-	      ( f_sl[ 1 ].size() == f_sc[ 1 ].size() ) ,
-	    "the lines of an InterleavedRankSelect" );
+ a.require( f_ones <= f_n , "the lines of an InterleavedRankSelect" );
+ a.requireSize( f_L.size() , persistCount( lines , 8 ) ,
+		"the lines of an InterleavedRankSelect" );
+ a.requireSize( f_S.size() , persistCount( lines , 1 , kLines ) ,
+		"the lines of an InterleavedRankSelect" );
+ // a sample every kSample bits b, from the first, and one at the end
+ a.requireSize( f_sl[ 0 ].size() ,
+		persistCount( f_n - f_ones , 1 , kSample , 1 ) ,
+		"the samples of an InterleavedRankSelect" );
+ a.requireSize( f_sl[ 1 ].size() , persistCount( f_ones , 1 , kSample , 1 ) ,
+		"the samples of an InterleavedRankSelect" );
+ a.require( ( f_sc[ 0 ].size() == f_sl[ 0 ].size() ) &&
+	      ( f_sc[ 1 ].size() == f_sl[ 1 ].size() ) ,
+	    "the samples of an InterleavedRankSelect" );
+ }
+
+inline bool InterleavedRankSelect::persistAudit( void ) const
+{
+ if( f_sl[ 0 ].empty() || f_sl[ 1 ].empty() || ! consistent() )
+  return( false );
+ const std::size_t lines = f_n / kData + 1;
+ for( const bool b : { false , true } ) {
+  auto beforeB = [ & ]( std::size_t l ) {  // l <= lines
+   const std::size_t o = l < lines ? before( l ) : f_ones;
+   return( b ? o : std::min( l * kData , f_n ) - o );
+   };
+  const std::size_t m = f_sl[ b ].size() - 1;
+  for( std::size_t j = 0 ; j <= m ; ++j ) {
+   // the line of the bit b j kSample + 1 (the last line, at the end)
+   const std::size_t l = f_sl[ b ][ j ];
+   if( ( l >= lines ) || ( f_sc[ b ][ j ] != beforeB( l ) ) )
+    return( false );
+   if( j == m ? l != lines - 1
+	      : ( beforeB( l ) > j * kSample ) ||
+		  ( beforeB( l + 1 ) <= j * kSample ) )
+    return( false );
+   }
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

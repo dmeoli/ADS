@@ -98,7 +98,7 @@ class Bag
  /// \end{array}}
  /// \f]
  /// \post one item equal to \f$ x \f$ more
- bool insert( const T & x );
+ ADS_LEVEL_TAG bool insert( const T & x );
 
  /// removes the last item added equal to \f$ x \f$, \f$ O( 1 ) \f$
  /// expected amortized; true if there was one
@@ -116,7 +116,7 @@ class Bag
  /// \end{array}}
  /// \f]
  /// \post one item equal to \f$ x \f$ less, if there was one
- bool remove( const T & x );
+ ADS_LEVEL_TAG bool remove( const T & x );
 
  /// an item equal to \f$ x \f$, the first one added, nil if none,
  /// \f$ O( 1 ) \f$ expected
@@ -133,8 +133,9 @@ class Bag
  /// no group is empty and the groups count \f$ n \f$ items
  [[nodiscard]] bool counted( void ) const;
 
- FlatHashTable< T , std::vector< T > , H , Eq > f_T;  ///< the groups
- std::size_t f_n = 0;                              ///< the items
+ /// the groups
+ ADS::detail::NativeFlatHashTable< T , std::vector< T > , H , Eq > f_T;
+ std::size_t f_n = 0;  ///< the items
 
  };  // end( class Bag )
 

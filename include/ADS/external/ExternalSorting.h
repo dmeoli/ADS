@@ -51,9 +51,11 @@
  *   only when \f$ B \f$ is below the logarithm of the sort.
  * - `distributionSort()` is the multiway quicksort of the same chapter:
  *   \f$ k - 1 \f$ pivots taken from a sample of \f$ ( a + 1 ) k - 1 \f$
- *   random items, \f$ a + 1 = \lceil 12 \ln k \rceil \f$ (with
- *   probability at least \f$ 1 / 2 \f$ every bucket gets fewer than
- *   \f$ 4 n / k \f$ items, else the sample is drawn again, at most twice),
+ *   random items, \f$ a + 1 = \lceil 12 \ln k \rceil \f$, capped at
+ *   \f$ ( M - 2 B ) / 2 \f$ and \f$ n \f$ items (if it is not capped,
+ *   with probability at least \f$ 1 / 2 \f$ every bucket gets fewer than
+ *   \f$ 4 n / k \f$ items; else the sample is drawn again, at most twice,
+ *   and then the buckets are taken as they are),
  *   the items distributed by one scan into the buckets between the pivots
  *   and into one bucket per pivot for the items equal to it (the three-way
  *   partition of quicksort, so that equal keys stop the recursion), and the
@@ -62,7 +64,8 @@
  *   \f$ 2 k - 1 \f$ blocks of the buckets, the block of the output and the
  *   pivots, hence \f$ k = \lfloor ( M - B ) / ( 2 B + 1 ) \rfloor \f$, half
  *   the fan-in of the merge, and the same
- *   \f$ O( ( n / B ) \log_{M / B} ( n / M ) ) \f$ I/Os on average.
+ *   \f$ O( ( n / B ) \log_{M / B} ( n / M ) ) \f$ I/Os when every sample
+ *   is not capped and succeeds.
  *
  * Compared with the literature: the merge with a tree of losers is the
  * standard of the external sorters (section 5.4.1 of Knuth, the STXXL
@@ -154,7 +157,7 @@ namespace ADS
 /// \f$ with \f$ R = \lfloor M / B \rfloor B \f$: a pass that forms the runs
 /// and one per level of the merges, each reading and writing every block
 /// \pre \f$ B \ge 1 \f$, \f$ M \ge B \f$ and \f$ k \ge 2 \f$
-[[nodiscard]] inline std::uint64_t
+ADS_LEVEL_TAG [[nodiscard]] inline std::uint64_t
 mergeSortIOs( std::size_t n , std::size_t M , std::size_t B , std::size_t k );
 
 /// the least I/Os of a sort of \f$ n \f$ items by comparisons,
@@ -166,7 +169,7 @@ mergeSortIOs( std::size_t n , std::size_t M , std::size_t B , std::size_t k );
 /// \log_2 B! \f$, the logarithms of the factorials computed by the
 /// function \f$ \Gamma \f$.
 /// \pre \f$ B \ge 1 \f$ and \f$ M \ge 2 B \f$
-[[nodiscard]] inline std::uint64_t
+ADS_LEVEL_TAG [[nodiscard]] inline std::uint64_t
 sortingLowerBound( std::size_t n , std::size_t M , std::size_t B );
 
 /// the least I/Os of a permutation of \f$ n \f$ items, the larger of
@@ -174,7 +177,7 @@ sortingLowerBound( std::size_t n , std::size_t M , std::size_t B );
 /// \f$ t ( \log_2 ( n + 1 ) + \log_2 \binom{M}{B} ) \ge \log_2 n! -
 /// \lceil n / B \rceil \log_2 B! \f$
 /// \pre \f$ B \ge 1 \f$ and \f$ M \ge 2 B \f$
-[[nodiscard]] inline std::uint64_t
+ADS_LEVEL_TAG [[nodiscard]] inline std::uint64_t
 permutingLowerBound( std::size_t n , std::size_t M , std::size_t B );
 
 /// the items of `in`, sorted, into `out`, by the binary mergesort
@@ -200,8 +203,8 @@ permutingLowerBound( std::size_t n , std::size_t M , std::size_t B );
 /// \pre \f$ M \ge 3 B \f$, `out` empty, the two files on the same memory
 /// \post `out` sorted, with the items of `in` (an audit)
 template< class T , class C = std::less<> >
-void binaryMergeSort( const DiskFile< T > & in , DiskFile< T > & out ,
-		      C less = C() );
+ADS_LEVEL_TAG void binaryMergeSort( const DiskFile< T > & in ,
+				    DiskFile< T > & out , C less = C() );
 
 /// the items of `in`, sorted, into `out`, by the mergesort of fan-in
 /// \f$ M / B - 1 \f$; the runs by replacement selection if `snowPlow`; the
@@ -237,8 +240,9 @@ void binaryMergeSort( const DiskFile< T > & in , DiskFile< T > & out ,
 /// \pre \f$ M \ge 3 B \f$, `out` empty, the two files on the same memory
 /// \post `out` sorted, with the items of `in` (an audit)
 template< class T , class C = std::less<> , class Sel = LoserTree< T , C > >
-void multiwayMergeSort( const DiskFile< T > & in , DiskFile< T > & out ,
-			C less = C() , bool snowPlow = false );
+ADS_LEVEL_TAG void multiwayMergeSort( const DiskFile< T > & in ,
+				      DiskFile< T > & out , C less = C() ,
+				      bool snowPlow = false );
 
 /// the items of `in`, sorted, into `out`, by the distribution with pivots
 /// from a random sample drawn by `g`
@@ -271,8 +275,9 @@ void multiwayMergeSort( const DiskFile< T > & in , DiskFile< T > & out ,
 /// \pre \f$ M \ge 5 B + 2 \f$, `out` empty, the two files on the same memory
 /// \post `out` sorted, with the items of `in` (an audit)
 template< class T , class R , class C = std::less<> >
-void distributionSort( const DiskFile< T > & in , DiskFile< T > & out , R & g ,
-		       C less = C() );
+ADS_LEVEL_TAG void distributionSort( const DiskFile< T > & in ,
+				     DiskFile< T > & out , R & g ,
+				     C less = C() );
 
 /// \f$ \mathit{out}[ i ] = \mathit{in}[ \pi[ i ] ] \f$, by two sorts and
 /// three scans
@@ -297,9 +302,9 @@ void distributionSort( const DiskFile< T > & in , DiskFile< T > & out , R & g ,
 /// \pre \f$ \pi \f$ a permutation of \f$ 0 , \ldots , n - 1 \f$ (an audit),
 ///      \f$ M \ge 3 B \f$, `out` empty, the three files on the same memory
 template< class T >
-void permuteBySorting( const DiskFile< T > & in ,
-		       const DiskFile< std::size_t > & pi ,
-		       DiskFile< T > & out );
+ADS_LEVEL_TAG void permuteBySorting( const DiskFile< T > & in ,
+				     const DiskFile< std::size_t > & pi ,
+				     DiskFile< T > & out );
 
 /// \f$ \mathit{out}[ i ] = \mathit{in}[ \pi[ i ] ] \f$, one read per item at
 /// most
@@ -319,8 +324,9 @@ void permuteBySorting( const DiskFile< T > & in ,
 /// \pre \f$ \pi \f$ a permutation of \f$ 0 , \ldots , n - 1 \f$ (an audit),
 ///      `out` empty, the three files on the same memory
 template< class T >
-void permuteDirect( const DiskFile< T > & in ,
-		    const DiskFile< std::size_t > & pi , DiskFile< T > & out );
+ADS_LEVEL_TAG void permuteDirect( const DiskFile< T > & in ,
+				  const DiskFile< std::size_t > & pi ,
+				  DiskFile< T > & out );
 
 /*--------------------------------------------------------------------------*/
 

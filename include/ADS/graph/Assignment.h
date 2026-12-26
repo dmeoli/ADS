@@ -40,8 +40,11 @@
  * ADS solves again. By default the code of ADS solves, which the
  * benchmarks measure faster than the `MinCostAssignment` of abLEMON.
  *
- * The contracts [see `Contract.h`]: \f$ n \ge 0 \f$, the rows and the
- * columns in \f$ [ 0 , n ) \f$, the costs finite or `infinity()`; at the
+ * The contracts [see `Contract.h`]: the costs are of a signed type, since
+ * the potentials of the columns go below zero and the reduced costs
+ * compared with zero are differences (an unsigned type is refused when
+ * the class is named); \f$ n \ge 0 \f$, the rows and the columns in
+ * \f$ [ 0 , n ) \f$, the costs finite or `infinity()`; at the
  * level of the audits each `solve()` checks the duals: every reduced cost
  * \f$ c( i , j ) - u_i - v_j \f$ of a finite cost nonnegative, and zero on
  * the pairs of the assignment. The operations are defined in
@@ -150,9 +153,10 @@ concept AssignmentEngine =
 
 /// an assignment of least cost of \f$ n \f$ rows to \f$ n \f$ columns, kept
 /// optimal after the changes of the costs, by the code of ADS or, if `E` is
-/// not `void`, by the engine `E`
+/// not `void`, by the engine `E`; the costs of a signed type, integral or
+/// floating
 template< class W = long long , ReoptPolicy P = RatioPolicy , class E = void >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
 	  ( std::is_void_v< E > || AssignmentEngine< E , W > )
 class Assignment
 {
@@ -164,34 +168,35 @@ class Assignment
  /// the assignment of the costs \f$ C \f$, the row \f$ i \f$ in
  /// \f$ C[ i n .. i n + n - 1 ] \f$, computed at the first query
  /// \pre \f$ n \ge 0 \f$, \f$ |C| = n^2 \f$
- Assignment( int n , std::vector< W > C );
+ ADS_LEVEL_TAG Assignment( int n , std::vector< W > C );
 
  /// the number of rows, and of columns
  [[nodiscard]] int n( void ) const { return( f_n ); }
 
  /// the cost of the row \f$ i \f$ and the column \f$ j \f$
  /// \pre \f$ i , j \in [ 0 , n ) \f$
- [[nodiscard]] W cost( int i , int j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] W cost( int i , int j ) const;
 
  /// the cost of \f$ ( i , j ) \f$ set to \f$ c \f$, worked at the next
  /// query
  /// \pre \f$ i , j \in [ 0 , n ) \f$
- void setCost( int i , int j , W c );
+ ADS_LEVEL_TAG void setCost( int i , int j , W c );
 
  /// the costs of the row \f$ i \f$ set to \f$ R \f$
  /// \pre \f$ i \in [ 0 , n ) \f$, \f$ |R| = n \f$
- void setRow( int i , const std::vector< W > & R );
+ ADS_LEVEL_TAG void setRow( int i , const std::vector< W > & R );
 
  /// the costs of the column \f$ j \f$ set to \f$ K \f$
  /// \pre \f$ j \in [ 0 , n ) \f$, \f$ |K| = n \f$
- void setColumn( int j , const std::vector< W > & K );
+ ADS_LEVEL_TAG void setColumn( int j , const std::vector< W > & K );
 
  /// brings the assignment up to date
  ///
- /// In pseudocode (beyond the book; it is correct by Lemma 15 of
- /// \ref theory_graph_assign), with \f$ u \f$ and \f$ v \f$ the
- /// potentials of the rows and of the columns, \f$ D_r \f$ and \f$ D_c \f$
- /// the rows and the columns changed since the last query:
+ /// In pseudocode (beyond the book; it is correct by
+ /// \manual{14-graph,lem-14-52,Lemma 14.52} of the manual), with \f$ u \f$
+ /// and \f$ v \f$ the potentials of the rows and of the columns,
+ /// \f$ D_r \f$ and \f$ D_c \f$ the rows and the columns changed since the
+ /// last query:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{solve}() \cr
@@ -209,16 +214,16 @@ class Assignment
  ///     \ \mathrm{augment}( i )
  /// \end{array}}
  /// \f]
- void solve( void );
+ ADS_LEVEL_TAG void solve( void );
 
  /// the column of the row \f$ i \f$, \f$ -1 \f$ if none (no perfect
  /// matching of finite costs)
  /// \pre \f$ i \in [ 0 , n ) \f$
- [[nodiscard]] int column( int i );
+ ADS_LEVEL_TAG [[nodiscard]] int column( int i );
 
  /// the row of the column \f$ j \f$, \f$ -1 \f$ if none
  /// \pre \f$ j \in [ 0 , n ) \f$
- [[nodiscard]] int row( int j );
+ ADS_LEVEL_TAG [[nodiscard]] int row( int j );
 
  /// whether every row has a column, i.e., a perfect matching of finite
  /// costs exists
@@ -230,11 +235,11 @@ class Assignment
  /// the potential \f$ u_i \f$ of the row \f$ i \f$, a solution of the dual
  /// with those of the columns
  /// \pre \f$ i \in [ 0 , n ) \f$
- [[nodiscard]] W rowPotential( int i );
+ ADS_LEVEL_TAG [[nodiscard]] W rowPotential( int i );
 
  /// the potential \f$ v_j \f$ of the column \f$ j \f$
  /// \pre \f$ j \in [ 0 , n ) \f$
- [[nodiscard]] W columnPotential( int j );
+ ADS_LEVEL_TAG [[nodiscard]] W columnPotential( int j );
 
  /// how the last `solve()` with changes, or with no assignment yet, did
  /// it [see `Reopt` of `Modification.h`]: 0 from scratch, 1 by the
@@ -251,7 +256,7 @@ class Assignment
 
  /// the solves of each cause so far
  /// \pre \f$ c \in [ 1 , \mathrm{Reopt::CAUSES} ) \f$
- [[nodiscard]] long long byCause( int c ) const {
+ ADS_LEVEL_TAG [[nodiscard]] long long byCause( int c ) const {
   ADS_PRE( ( c > 0 ) && ( c < Reopt::CAUSES ) );
   return( f_byCause[ c ] );
   }
@@ -284,7 +289,7 @@ class Assignment
 
  /// the solve by the engine `E`; false, with nothing changed, if it found
  /// no perfect assignment
- bool engineSolve( void );
+ ADS_LEVEL_TAG bool engineSolve( void );
 
 #if defined( ADS_ASSIGNMENT_LEMON ) && ADS_ASSIGNMENT_LEMON
  /// the assignment and its potentials from scratch by the MinCostAssignment

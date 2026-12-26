@@ -2,3 +2,8 @@ ads is header-only and provides the CMake target ADS::ADS:
 
   find_package(ADS CONFIG REQUIRED)
   target_link_libraries(main PRIVATE ADS::ADS)
+
+ADS::core (since 0.2.0) has the same headers with the threads alone:
+
+  find_package(ADS CONFIG REQUIRED COMPONENTS core)
+  target_link_libraries(main PRIVATE ADS::core)

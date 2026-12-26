@@ -36,7 +36,7 @@ struct EulerEdges
  int last = -1;  ///< the last node with an edge
 
  template< Graph G >
- explicit EulerEdges( const G & g ) {
+ ADS_LEVEL_TAG explicit EulerEdges( const G & g ) {
   const int n = g.bound();
   const Rows< G > A( g );
   off.assign( std::size_t( n ) + 1 , 0 );

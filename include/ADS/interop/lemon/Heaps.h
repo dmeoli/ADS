@@ -244,7 +244,7 @@ class DaryHeap
 
  /// the item of the slot \f$ s \f$, the handle of the events
  /// \pre \f$ s \f$ is a slot in use
- [[nodiscard]] const Item & item( int s ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const Item & item( int s ) const {
   ADS_PRE( ( s >= 0 ) && ( std::size_t( s ) < f_item.size() ) );
   return( f_item[ s ] );
   }
@@ -334,7 +334,7 @@ class MonotoneHeap
  /// inserts \f$ i \f$ with the priority \f$ p \f$, in a new slot
  /// \pre \f$ i \f$ is not in the heap, \f$ p \ge 0 \f$ not less than the
  ///      last priority popped
- void push( const Item & i , const Prio & p ) {
+ ADS_LEVEL_TAG void push( const Item & i , const Prio & p ) {
   ADS_PRE( p >= Prio( 0 ) );
   const int s = int( f_item.size() );
   f_item.push_back( i );
@@ -383,7 +383,7 @@ class MonotoneHeap
  /// stale
  /// \pre \f$ i \f$ is in the heap, \f$ p \f$ not less than the last
  ///      priority popped
- void decrease( const Item & i , const Prio & p ) {
+ ADS_LEVEL_TAG void decrease( const Item & i , const Prio & p ) {
   const int s = f_iim[ i ];
   ADS_PRE( s >= 0 );
   f_prio[ s ] = p;

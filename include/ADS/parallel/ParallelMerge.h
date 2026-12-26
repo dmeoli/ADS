@@ -29,12 +29,13 @@
  * \f$ x \f$), otherwise to the right. The pivot is the middle item of a
  * window, the weighted median of the middles of all the windows by their
  * widths: the windows whose middles are on the side of \f$ x \f$ that goes
- * lose half of their width, at least a quarter of the total, so that a split
- * takes \f$ O( \log( k N ) ) \f$ steps of \f$ k \f$ binary searches and a
- * sort of \f$ k \f$ middles, \f$ O( k \log N \log( k N ) ) \f$ comparisons
- * (the bound of the selection of Varman et al., up to a factor
- * \f$ \log k \f$); the splits are found in parallel, one per part, and cost
- * far less than the merge, \f$ O( N \log k ) \f$.
+ * lose half of their width, at least a quarter of the total \f$ N \f$ at
+ * the start, so that a split takes \f$ O( \log N ) \f$ steps of \f$ k \f$
+ * binary searches and a sort of \f$ k \f$ middles,
+ * \f$ O( k ( \log N + \log k ) \log N ) \f$ comparisons (the bound of the
+ * selection of Varman et al., up to a factor \f$ \log k \f$); the splits
+ * are found in parallel, one per part, and cost far less than the merge,
+ * \f$ O( N \log k ) \f$.
  *
  * The contracts [see `Contract.h`]: the iterators are random access, each
  * range sorted by `less` (an audit, as in the sequential merge), `out` does
@@ -121,7 +122,7 @@ namespace ADS
 /// \f]
 /// \pre each range sorted by `less`, \f$ r \le \sum_i |R_i| \f$
 template< std::random_access_iterator I , class C = std::less<> >
-[[nodiscard]] std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
 multisequenceSplit( const std::vector< std::pair< I , I > > & R ,
 		    std::size_t r ,
 		    C less = C() );
@@ -157,8 +158,9 @@ multisequenceSplit( const std::vector< std::pair< I , I > > & R ,
 /// \post the output sorted, with the items of the ranges (an audit)
 template< Executor E , std::random_access_iterator I ,
 	  std::random_access_iterator O , class C = std::less<> >
-O multiwayMerge( E & ex , const std::vector< std::pair< I , I > > & R , O out ,
-		 C less = C() );
+ADS_LEVEL_TAG O multiwayMerge( E & ex ,
+			       const std::vector< std::pair< I , I > > & R ,
+			       O out , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 

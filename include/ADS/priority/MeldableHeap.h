@@ -15,7 +15,9 @@
  * one item, `pop()` merges the two subtrees of the root, `erase( h )`
  * (exercise 10.8 of Morin's book) merges the two subtrees of the node of
  * the handle \f$ h \f$ and hangs the result where the node was, and
- * `meld()` merges a whole heap, all in \f$ O( \log n ) \f$ expected time.
+ * `meld()` merges a whole heap, all in \f$ O( \log n ) \f$ expected time
+ * for a sequence of operations that does not depend on the coins (with the
+ * fixed default seed, an input built against it may force long walks).
  *
  * Beyond `top()`, the second smallest item is the smaller of the two
  * children of the root, \f$ O( 1 ) \f$ (exercise 10.9), and the \f$ k \f$
@@ -121,11 +123,11 @@ class MeldableHeap
 
  /// adds \f$ x \f$, merging the heap with a heap of one node, in
  /// \f$ O( \log n ) \f$ expected time; the handle of its node
- Handle push( T x );
+ ADS_LEVEL_TAG Handle push( T x );
 
  /// the smallest item
  /// \pre the heap is not empty
- [[nodiscard]] const T & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const;
 
  /// the second smallest item, the smaller child of the root, or nil if
  /// there are fewer than two items (exercise 10.9 of Morin's book)
@@ -134,7 +136,7 @@ class MeldableHeap
  /// removes the smallest item and returns it, merging the two subtrees of
  /// the root, in \f$ O( \log n ) \f$ expected time
  /// \pre the heap is not empty
- T pop( void );
+ ADS_LEVEL_TAG T pop( void );
 
  /// removes the item of the handle \f$ h \f$ and returns it, merging the
  /// two subtrees of its node in its place, in \f$ O( \log n ) \f$ expected
@@ -159,7 +161,7 @@ class MeldableHeap
  /// below \f$ u \f$; the walk of the merge starts at \f$ u \f$, with fewer
  /// than \f$ n \f$ nodes below it.
  /// \pre \f$ h \f$ is the handle of an item of this heap
- T erase( Handle h );
+ ADS_LEVEL_TAG T erase( Handle h );
 
  /// the item of the handle \f$ h \f$
  [[nodiscard]] static const T & get( Handle h );
@@ -168,7 +170,7 @@ class MeldableHeap
  /// expected time; `o` is left empty, and its handles become handles of
  /// this heap
  /// \pre the allocators of the two heaps are equal
- void meld( MeldableHeap & o );
+ ADS_LEVEL_TAG void meld( MeldableHeap & o );
 
  /// the \f$ k \f$ smallest items in increasing order, or all of them if
  /// fewer, in \f$ O( k \log k ) \f$ time (exercise 10.10 of Morin's book)

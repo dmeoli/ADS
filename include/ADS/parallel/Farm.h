@@ -132,8 +132,8 @@ namespace ADS
 /// \f]
 /// \pre \f$ w + 1 \le \f$ `concurrency()`, or \f$ w = 0 \f$
 template< class T , class R , WorkerExecutor E , class S , class O , class W >
-void feedbackFarm( E & ex , std::size_t w , S && start , O && onResult ,
-		   W && work );
+ADS_LEVEL_TAG void feedbackFarm( E & ex , std::size_t w , S && start ,
+				 O && onResult , W && work );
 
 #if defined( ADS_WITH_FASTFLOW )
 
@@ -156,8 +156,8 @@ void feedbackFarm( E & ex , std::size_t w , S && start , O && onResult ,
 /// \f]
 /// \pre \f$ w \le \f$ `concurrency()`
 template< class T , class R , class S , class O , class W >
-void feedbackFarm( FastFlowExecutor & ex , std::size_t w , S && start ,
-		   O && onResult , W && work );
+ADS_LEVEL_TAG void feedbackFarm( FastFlowExecutor & ex , std::size_t w ,
+				 S && start , O && onResult , W && work );
 
 #endif
 

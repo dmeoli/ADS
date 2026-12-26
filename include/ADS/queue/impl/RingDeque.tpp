@@ -18,7 +18,7 @@ namespace ADS
 {
 
 template< class T >
-RingDeque< T >::RingDeque( std::initializer_list< T > l )
+RingDeque< T >::RingDeque( std::initializer_list< T > l ) : RingDeque()
 {
  reserve( l.size() );
  for( const T & v : l )
@@ -26,7 +26,7 @@ RingDeque< T >::RingDeque( std::initializer_list< T > l )
  }
 
 template< class T >
-RingDeque< T >::RingDeque( const RingDeque & o )
+RingDeque< T >::RingDeque( const RingDeque & o ) : RingDeque()
 {
  reserve( o.size() );
  for( const T & v : o )
@@ -87,15 +87,38 @@ T * RingDeque< T >::relocate( T * A , std::size_t m , std::size_t h ,
 		( n - first ) * sizeof( T ) );
    }
   else
-   for( std::size_t i = 0 ; i < n ; ++i ) {
-    T & x = A[ ( h + i ) & ( m - 1 ) ];
-    ::new( static_cast< void * >( B + i ) ) T( std::move_if_noexcept( x ) );
-    x.~T();
-    }
+   transfer( A , m - 1 , h , n , B , M );
   }
  if( A )
   std::allocator< T >().deallocate( A , m );
  return( B );
+ }
+
+template< class T >
+void RingDeque< T >::transfer( T * A , std::size_t mask , std::size_t h ,
+			       std::size_t n , T * B , std::size_t M )
+{
+ if constexpr( std::is_nothrow_move_constructible_v< T > ||
+	       ! std::is_copy_constructible_v< T > )
+  for( std::size_t i = 0 ; i < n ; ++i ) {  // moved and destroyed at once
+   T & x = A[ ( h + i ) & mask ];
+   ::new( static_cast< void * >( B + i ) ) T( std::move( x ) );
+   x.~T();
+   }
+ else {  // copied, the items of A destroyed only when all are copied
+  std::size_t i = 0;
+  try {
+   for( ; i < n ; ++i )
+    ::new( static_cast< void * >( B + i ) ) T( A[ ( h + i ) & mask ] );
+   }
+  catch( ... ) {
+   std::destroy( B , B + i );
+   std::allocator< T >().deallocate( B , M );
+   throw;
+   }
+  for( i = 0 ; i < n ; ++i )
+   A[ ( h + i ) & mask ].~T();
+  }
  }
 
 template< class T >
@@ -340,11 +363,7 @@ void RingDeque< T >::shrink_to_fit( void )
  if( M >= capacity() )
   return;
  T * B = std::allocator< T >().allocate( M );
- for( std::size_t i = 0 ; i < n ; ++i ) {
-  T & x = f_A[ ( f_head + i ) & f_mask ];
-  ::new( static_cast< void * >( B + i ) ) T( std::move_if_noexcept( x ) );
-  x.~T();
-  }
+ transfer( f_A , f_mask , f_head , n , B , M );
  std::allocator< T >().deallocate( f_A , capacity() );
  f_A = B;
  f_mask = M - 1;

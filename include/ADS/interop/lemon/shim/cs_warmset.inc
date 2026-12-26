@@ -11,10 +11,12 @@
  /// \brief Set the upper bound of one arc for runWarm().
  ///
  /// The same as upperMap() with a map that differs from the last one in
- /// the arc \c a alone, in constant time.
+ /// the arc \c a alone, in constant time but at the first call after a
+ /// run, which puts back the infinite upper bounds that init() replaced by
+ /// finite ones, as the next init() would, in time linear in their number.
  CostScaling & warmUpper( const Arc & a , const Value & u ) {
+  restoreInfiniteUpper();
   _upper[ _arc_idf[ a ] ] = u;
-  _inf_upper.clear();
   return( *this );
   }
 

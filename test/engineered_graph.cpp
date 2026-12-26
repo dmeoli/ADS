@@ -64,6 +64,7 @@
 #include <climits>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <iterator>
 #include <limits>
@@ -669,6 +670,54 @@ ADS_TEST( "union-find" )
  CHECK( F.size( 0 ) == 5 );
  }
 
+// the union-find that grows, against MFSet of the book on the final n:
+// add() and grow() append singletons in the middle of random merges, under
+// the union by size and by the splicing of Rem with both compressions; the
+// sizes of std::size_t taken, those beyond 2^31 - 1 refused by length_error
+// with the forest as it was, grow( 0 ), a negative size
+ADS_TEST( "union-find-grows" )
+{
+ const int n = 600;
+ auto run = [ & ]( auto U ) {
+  std::mt19937 g( 8 );
+  MFSet M( n , MFSet::Union::SIZE );
+  CHECK( U.n() == 100 && U.count() == 100 );
+  for( int t = 0 ; t < 4000 ; ++t ) {
+   if( ( t % 10 == 0 ) && ( U.n() < n ) ) {
+    const int m = U.n() , k = t % 20 == 0 ? 1 : 1 + int( g() % 7 );
+    const int k1 = std::min( k , n - m );
+    CHECK( ( k1 == 1 ? U.add() : U.grow( std::size_t( k1 ) ) ) == m );
+    CHECK( U.n() == m + k1 );
+    }
+   const int m = U.n();
+   const int x = int( g() % unsigned( m ) ) , y = int( g() % unsigned( m ) );
+   if( g() % 2 )
+    CHECK( U.merge( x , y ) == M.merge( x , y ) );
+   else
+    CHECK( U.same( x , y ) == M.same( x , y ) );
+   CHECK( U.count() == M.count() - ( n - m ) );
+   }
+  const int m = U.n();
+  CHECK( U.grow( 0 ) == m && U.n() == m );
+  CHECK_THROWS( U.grow( std::numeric_limits< int >::max() ) ,
+		std::length_error );
+  CHECK( U.n() == m );
+  CHECK_THROWS( U.grow( -1 ) , contract_violation );
+  };
+ run( UnionFind( std::size_t( 100 ) ) );
+ run( DisjointSets< Union::RANK , Compression::FULL >( 100L ) );
+ run( DisjointSets< Union::REM >( 100u ) );
+ run( DisjointSets< Union::REM , Compression::FULL >( short( 100 ) ) );
+ CHECK_THROWS( UnionFind( std::size_t( 1 ) << 31 ) , std::length_error );
+ CHECK_THROWS( UnionFind( -1L ) , contract_violation );
+ UnionFind R( 2 );
+ CHECK_THROWS( R.reset( std::uint64_t( 1 ) << 40 ) , std::length_error );
+ CHECK( R.n() == 2 && R.count() == 2 );
+ DisjointSets< Union::REM > E;
+ CHECK( E.n() == 0 && E.add() == 0 && E.add() == 1 && E.merge( 0 , 1 ) );
+ CHECK( E.find( 0 ) == 1 && E.count() == 1 );  // the larger parent
+ }
+
 // the algorithms of the book on structures given as types: shortestPaths()
 // on every priority queue of the library with the priorities ( distance ,
 // node ), and on a priority queue made of a std::set, gives the same
@@ -1109,7 +1158,7 @@ ADS_TEST( "grid-graph-paths" )
 // the grids of 2^31 - 1 cells and nearly so, with no vector of the costs:
 // the names of the last cells and their moves, none of which overflows an
 // int (the sanitizers would tell), the four corners of the largest square,
-// and the contracts on a grid of 2^31 cells
+// and the limit on a grid of 2^31 cells
 ADS_TEST( "grid-graph-huge" )
 {
  using V = std::vector< int >;
@@ -1144,9 +1193,9 @@ ADS_TEST( "grid-graph-huge" )
    manhattan< long long >( GridCell( INT_MIN , 0 ) ,
 			   GridCell( INT_MAX , 0 ) ) ==
    1LL * INT_MAX - INT_MIN );
- CHECK_THROWS( GridGraph<>( 65536 , 32768 ) , contract_violation );
- CHECK_THROWS( GridGraph<>( k + 1 , k + 1 ) , contract_violation );
- CHECK_THROWS( GridGraph<>( INT_MAX , 2 ) , contract_violation );
+ CHECK_THROWS( GridGraph<>( 65536 , 32768 ) , std::length_error );
+ CHECK_THROWS( GridGraph<>( k + 1 , k + 1 ) , std::length_error );
+ CHECK_THROWS( GridGraph<>( INT_MAX , 2 ) , std::length_error );
  }
 
 // the two models of the cost of a move: the cell entered and the cell

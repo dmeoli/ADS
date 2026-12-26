@@ -89,7 +89,7 @@ namespace ADS
 /// \pre no word is empty
 template< class S >
  requires std::is_class_v< S >
-[[nodiscard]] std::uint64_t
+ADS_LEVEL_TAG [[nodiscard]] std::uint64_t
 countSegmentations( const S & X , const std::vector< S > & words );
 
 /// the count of `countSegmentations()` above, on `std::string` (or
@@ -121,7 +121,7 @@ countSegmentations( const std::string & X ,
 /// \end{array}}
 /// \f]
 /// \pre every digit is in \f$ 0 .. 9 \f$
-[[nodiscard]] inline std::uint64_t
+ADS_LEVEL_TAG [[nodiscard]] inline std::uint64_t
 countDecodings( const std::vector< int > & digits );
 
 /*--------------------------------------------------------------------------*/

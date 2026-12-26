@@ -126,7 +126,7 @@ inline bool isPalindrome( const std::string & s );
 /// \post \f$ s \f$ is sorted, the least on top, with the same number of
 ///       items (an audit)
 template< Stack S >
-void sortStack( S & s );
+ADS_LEVEL_TAG void sortStack( S & s );
 
 /// removes the items larger than \f$ k \f$, the others in their order
 ///
@@ -147,7 +147,7 @@ void sortStack( S & s );
 /// \f]
 /// \post no item is larger than \f$ k \f$ (an audit)
 template< Stack S >
-void removeGreater( S & s , const typename S::Item & k );
+ADS_LEVEL_TAG void removeGreater( S & s , const typename S::Item & k );
 
 /// `f( x )` on each item \f$ x \f$, from the bottom to the top
 ///
@@ -165,7 +165,7 @@ void removeGreater( S & s , const typename S::Item & k );
 /// \f]
 /// \post \f$ s \f$ is as it was (an audit)
 template< Stack S , class F >
-void forEachBottomUp( S & s , F && f );
+ADS_LEVEL_TAG void forEachBottomUp( S & s , F && f );
 
 /// whether the sequence \f$ w \f$ of \f$ +1 \f$ and \f$ -1 \f$ is a Dyck word,
 /// i.e., has no negative prefix sum
@@ -185,7 +185,7 @@ void forEachBottomUp( S & s , F && f );
 /// \end{array}}
 /// \f]
 /// \pre each item of \f$ w \f$ is \f$ +1 \f$ or \f$ -1 \f$
-inline bool isDyckWord( std::span< const int > w );
+ADS_LEVEL_TAG inline bool isDyckWord( std::span< const int > w );
 
 /// whether \f$ s \f$, a string of the brackets `()`, `[]` and `{}`, is
 /// matched, in \f$ O( n ) \f$
@@ -206,7 +206,7 @@ inline bool isDyckWord( std::span< const int > w );
 /// \end{array}}
 /// \f]
 /// \pre \f$ s \f$ holds only brackets
-inline bool isMatched( std::string_view s );
+ADS_LEVEL_TAG inline bool isMatched( std::string_view s );
 
 /// the order of the items of \f$ s \f$ reversed by a QUEUE, the only
 /// operations of \f$ s \f$ being `push()` and `pop()`
@@ -224,7 +224,7 @@ inline bool isMatched( std::string_view s );
 /// \f]
 /// \post the items of \f$ s \f$ in the reverse order (an audit)
 template< Stack S , Queue Q = LinkedQueue< typename S::Item > >
-void reverseWithQueue( S & s );
+ADS_LEVEL_TAG void reverseWithQueue( S & s );
 
 /*--------------------------------------------------------------------------*/
 

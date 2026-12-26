@@ -22,9 +22,10 @@
  * (the sign of \f$ \delta \f$ toward the median) is selected recursively
  * for the rank \f$ k \f$, so that the item that lands in the place \f$ k \f$
  * falls just on the side of \f$ k \f$ that leaves the smaller part to recur
- * on; the expected number of comparisons is
- * \f$ n + \min( k , n - k ) + O( n^{2/3} ( \ln n )^{1/3} ) \f$ (Kiwiel),
- * against the
+ * on; the expected number of comparisons, over a random order of the
+ * range (the sample is taken from fixed places, with no random numbers),
+ * is \f$ n + \min( k , n - k ) + O( n^{2/3} ( \ln n )^{1/3} ) \f$
+ * (Kiwiel), against the
  * \f$ 2 n + 2 k \ln( n / k ) + 2 ( n - k ) \ln( n / ( n - k ) ) + o( n ) \f$
  * of a pivot at random (up to \f$ 2 ( 1 + \ln 2 ) n \approx 3.39 n \f$ for
  * the median). Below 600 items the pivot is the median of three.
@@ -68,8 +69,12 @@
  *
  * The contracts [see `Contract.h`]: `nth` in
  * \f$ [ \mathit{first} , \mathit{last} ) \f$; the items before `nth` are not
- * larger than it and those after it not smaller, an audit. The function is
- * defined in `NthElement.tpp`.
+ * larger than it and those after it not smaller, an audit. Unlike
+ * `std::nth_element`, the items must be copyable, since each round keeps a
+ * copy of its pivot, and their move assignment must accept an item moved
+ * from itself, as that of the types of `std` does, since the partition of
+ * Lomuto moves with no branch on the place. The function is defined in
+ * `NthElement.tpp`.
  *
  * \see R. W. Floyd, R. L. Rivest, Expected time bounds for selection,
  *      Communications of the ACM 18(3), 165-172, 1975,
@@ -191,13 +196,14 @@ namespace ADS
 /// \post the items before `nth` are not larger than it, those after it not
 ///       smaller (audit)
 template< std::random_access_iterator It , class C = std::less<> >
-void nthElement( It first , It nth , It last , C less = C() );
+ADS_LEVEL_TAG void nthElement( It first , It nth , It last , C less = C() );
 
 /// the item of rank \f$ k \f$ (from 0) of \f$ A \f$, which is rearranged by
 /// `nthElement()` above
 /// \pre \f$ k < n \f$
 template< class T , class C = std::less<> >
-T nthElement( std::vector< T > & A , std::size_t k , C less = C() );
+ADS_LEVEL_TAG T nthElement( std::vector< T > & A , std::size_t k ,
+			    C less = C() );
 
 /*--------------------------------------------------------------------------*/
 

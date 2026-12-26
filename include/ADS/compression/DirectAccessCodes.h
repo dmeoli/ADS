@@ -33,12 +33,14 @@
  *   C( s ) = \min_{s < s' \le w} \big( n_s ( s' - s ) +
  *   [ s' < w ] \, n_s ( 1 + 0.25 ) + C( s' ) \big) , \quad C( w ) = 0 ,
  * \f]
- * \f$ w \f$ the bits of the largest integer, in \f$ O( w^2 ) \f$ steps on
- * the counts \f$ n_s \f$. Each level past the first costs an access a
- * rank and a branch on its continuation bit, which is hard to predict, and
- * the optimum often takes many levels of 1 or 2 bits; so the program is
- * by default bounded to \f$ h = 3 \f$ levels, \f$ C_h( s ) \f$ the least
- * cost from \f$ s \f$ in at most \f$ h \f$ levels,
+ * \f$ w \f$ the bits of the largest integer, which takes \f$ O( w^2 ) \f$
+ * steps on the counts \f$ n_s \f$ (the code runs instead the bounded
+ * program below with \f$ h = w \f$, in \f$ O( w^3 ) \f$). Each level past
+ * the first costs an access a rank and a branch on its continuation bit,
+ * which is hard to predict, and the optimum often takes many levels of 1
+ * or 2 bits; so the program is by default bounded to \f$ h = 3 \f$ levels,
+ * \f$ C_h( s ) \f$ the least cost from \f$ s \f$ in at most \f$ h \f$
+ * levels,
  * \f[
  *   C_1( s ) = n_s ( w - s ) , \quad
  *   C_h( s ) = \min\big( C_1( s ) , \min_{s < s' < w} \big( n_s ( s' - s
@@ -46,14 +48,15 @@
  * \f]
  * in \f$ O( h w^2 ) \f$ steps, a few bits more for a bounded worst case
  * of the access, as the authors propose; `Levels::UNCAPPED` asks for the
- * unbounded program. A fixed width \f$ b \f$ for every level trades bits
- * for fewer levels, i.e., fewer ranks per access. A chunk of 8 or 16 bits
- * is read as its byte or its pair of bytes, one load that stays in its
- * line of the cache. The construction packs the chunks and the continuation
- * bits of a level in order, a field of 64 bits at a time. The chunks of one
- * width are a code with a fixed alphabet, the variable-byte code of chapter
- * 11, Integer Coding, of Ferragina's book when every \f$ b_\ell = 7 \f$, the
- * continuation bits moved to their own vector with rank.
+ * unbounded program, i.e., \f$ h = w \f$. A fixed width \f$ b \f$ for
+ * every level trades bits for fewer levels, i.e., fewer ranks per access.
+ * A chunk of 8 or 16 bits is read as its byte or its pair of bytes, one
+ * load that stays in its line of the cache. The construction packs the
+ * chunks and the continuation bits of a level in order, a field of 64 bits
+ * at a time. The chunks of one width are a code with a fixed alphabet, the
+ * variable-byte code of chapter 11, Integer Coding, of Ferragina's book
+ * when every \f$ b_\ell = 7 \f$, the continuation bits moved to their own
+ * vector with rank.
  *
  * The contracts [see `Contract.h`]: the places asked for are in the
  * sequence; the audit of the construction is that `access()` gives back
@@ -155,8 +158,8 @@ class DirectAccessCodes
  /// \f]
  /// \pre \f$ L \f$ is `UNCAPPED` or \f$ h \ge 1 \f$
  /// \post `access()` gives each item of \f$ x \f$ back (audit)
- explicit DirectAccessCodes( std::span< const std::uint64_t > x ,
-			     Levels L = Levels::DEFAULT );
+ ADS_LEVEL_TAG explicit DirectAccessCodes( std::span< const std::uint64_t > x ,
+					   Levels L = Levels::DEFAULT );
 
  /// the sequence \f$ x \f$, with levels of \f$ b \f$ bits each (the last
  /// one up to the bits of the largest item), which trades bits for fewer
@@ -164,7 +167,7 @@ class DirectAccessCodes
  /// \f$ \mathit{cut}[ s ] = \min( w , s + b ) \f$
  /// \pre \f$ 1 \le b \le 64 \f$
  /// \post `access()` gives each item of \f$ x \f$ back (audit)
- DirectAccessCodes( std::span< const std::uint64_t > x , int b );
+ ADS_LEVEL_TAG DirectAccessCodes( std::span< const std::uint64_t > x , int b );
 
  /// the number \f$ n \f$ of the items
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -188,7 +191,7 @@ class DirectAccessCodes
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] std::uint64_t access( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t access( std::size_t i ) const;
 
  /// the item \f$ x_i \f$, by `access()`
  [[nodiscard]] std::uint64_t operator[]( std::size_t i ) const {
@@ -242,8 +245,8 @@ class DirectAccessCodes
   };
 
  /// the levels of the cuts at the places cut[ s ] from s = 0 to w
- void build( std::span< const std::uint64_t > x ,
-	     const std::array< int , 65 > & cut , int w );
+ ADS_LEVEL_TAG void build( std::span< const std::uint64_t > x ,
+			   const std::array< int , 65 > & cut , int w );
 
  std::size_t f_n = 0;
  std::vector< Level > f_lev;

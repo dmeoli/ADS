@@ -21,8 +21,9 @@
  *   \f$ k \f$ probes (the packed filters of Faro and Kulekci and of Mula):
  *   the places \f$ o_1 , \ldots , o_k \f$ of the rarest bytes
  *   \f$ b_i = P[ o_i ] \f$ of \f$ P \f$, \f$ k = 2 \f$, or \f$ k = 4 \f$ if
- *   \f$ P \f$ hints at a small alphabet (fewer than 8 distinct bytes in 8
- *   or more, or a repeated byte in fewer, as on DNA), and the start
+ *   \f$ P \f$ has 4 bytes or more and a repeated byte, the hint of a small
+ *   alphabet, as on DNA (a choice for the speed only, since any
+ *   \f$ k \f$ finds the same matches), and the start
  *   \f$ s \f$ is compared with \f$ P \f$ by `memcmp()` only if
  *   \f$ T[ s + o_i ] = b_i \f$ for every \f$ i \f$. The test is made for
  *   \f$ W \f$ consecutive starts at once by \f$ k \f$ vector comparisons of
@@ -87,7 +88,9 @@
  *   search comes to it.
  *
  * Preparing \f$ P \f$ takes \f$ O( 256 + m ) \f$ time (the last place of
- * each byte gives the probes) and 4 KB for the shifts; `find()` gives the
+ * each byte gives the probes) and 4 KB for the shifts, besides the copy of
+ * \f$ P \f$ that the searcher keeps (and a transient buffer of
+ * \f$ m + 8 \f$ bytes when \f$ m > 512 \f$); `find()` gives the
  * first occurrence at or after `from` (`npos` if none), `findAll()` all of
  * them, overlapping ones included, in increasing order, `count()` their
  * number, and `operator()` the range of the first occurrence in
@@ -260,13 +263,14 @@ class StringSearcher
  /// \end{array}}
  /// \f]
  /// \post `npos`, or an occurrence at or after `from`
- [[nodiscard]] std::size_t find( std::string_view T ,
-				 std::size_t from = 0 ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t find( std::string_view T ,
+					       std::size_t from = 0 ) const;
 
  /// all the occurrences of \f$ P \f$ in \f$ T \f$, in increasing order: the
  /// search of `find()`, which goes on after each occurrence
  /// \post the occurrences of `naiveMatching( T , P )` (audit)
- [[nodiscard]] std::vector< std::size_t > findAll( std::string_view T ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
+ findAll( std::string_view T ) const;
 
  /// the number of occurrences of \f$ P \f$ in \f$ T \f$, by the search of
  /// `findAll()`

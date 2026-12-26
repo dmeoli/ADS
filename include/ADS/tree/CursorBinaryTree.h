@@ -110,7 +110,7 @@ class CursorBinaryTree
 
  /// the root of value \f$ v \f$ of the empty tree
  /// \pre the tree is empty
- int setRoot( const T & v );
+ ADS_LEVEL_TAG int setRoot( const T & v );
 
  /// a new left child of \f$ n \f$ of value \f$ v \f$, which must be
  /// missing
@@ -126,12 +126,12 @@ class CursorBinaryTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ n \f$ is a node with no left child
- int insertLeft( int n , const T & v );
+ ADS_LEVEL_TAG int insertLeft( int n , const T & v );
 
  /// a new right child of \f$ n \f$ of value \f$ v \f$, which must be
  /// missing, as `insertLeft()` on the right
  /// \pre \f$ n \f$ is a node with no right child
- int insertRight( int n , const T & v );
+ ADS_LEVEL_TAG int insertRight( int n , const T & v );
 
  /// a copy of the subtree of \f$ t \f$ in \f$ s \f$ as the left subtree of
  /// \f$ n \f$; \f$ t \f$ may be this tree, copied as it was before the call
@@ -152,18 +152,18 @@ class CursorBinaryTree
  /// \f]
  /// \pre \f$ n \f$ is a node with no left child, \f$ s \f$ a node of
  ///      \f$ t \f$
- int insertLeft( int n , const CursorBinaryTree & t , int s );
+ ADS_LEVEL_TAG int insertLeft( int n , const CursorBinaryTree & t , int s );
 
  /// a copy of the subtree of \f$ t \f$ in \f$ s \f$ as the right subtree of
  /// \f$ n \f$, as the `insertLeft()` above on the right
  /// \pre \f$ n \f$ is a node with no right child, \f$ s \f$ a node of
  ///      \f$ t \f$
- int insertRight( int n , const CursorBinaryTree & t , int s );
+ ADS_LEVEL_TAG int insertRight( int n , const CursorBinaryTree & t , int s );
 
  /// removes the subtree of \f$ n \f$, detached from its parent, its places
  /// back to the free list, in time linear in its size
  /// \pre \f$ n \f$ is a node
- void remove( int n );
+ ADS_LEVEL_TAG void remove( int n );
 
  /// the nodes in preorder
  [[nodiscard]] std::vector< int > preorder( void ) const;
@@ -201,7 +201,7 @@ class CursorBinaryTree
   bool used;   ///< false for a free place
   };
 
- const Node & node( int n ) const;
+ ADS_LEVEL_TAG const Node & node( int n ) const;
 
  Node & node( int n );
 

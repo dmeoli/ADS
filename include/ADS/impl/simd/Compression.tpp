@@ -138,9 +138,9 @@ inline std::size_t vbyteEncode( const std::uint32_t * HWY_RESTRICT x ,
 /// the integers x[ 0 .. i ) of Stream VByte decoded from their control
 /// bytes keys and their bytes from *d, which moves past them, by the
 /// shuffles shuffle and the lengths len of the 256 control bytes: 32 at a
-/// time while 12 more follow, whose bytes leave room for the loads of 16
-/// bytes, with no test on the data, then 4 at a time while 16 bytes are
-/// left before end; i
+/// time while 4 32 + 16 bytes are left before end, room for their bytes
+/// whatever the control bytes say and for the load of 16 bytes of the
+/// last, then 4 at a time while 16 bytes are left; i
 inline std::size_t vbyteDecode( const std::uint8_t * HWY_RESTRICT keys ,
 				const std::uint8_t ** d ,
 				const std::uint8_t * end , std::size_t n ,
@@ -159,7 +159,7 @@ inline std::size_t vbyteDecode( const std::uint8_t * HWY_RESTRICT keys ,
   p += len[ c ];
   };
  std::size_t i = 0;
- for( ; i + 32 + 12 <= n ; i += 32 )
+ for( ; ( i + 32 <= n ) && ( end - p >= 4 * 32 + 16 ) ; i += 32 )
   for( unsigned g = 0 ; g < 8 ; ++g )
    step( i + 4 * g , keys[ i / 4 + g ] );
  for( ; ( i + 4 <= n ) && ( end - p >= 16 ) ; i += 4 )

@@ -20,7 +20,9 @@
  * point), as the pointers and the integers. A place is one word, the key,
  * when the value is empty (a set), and two words otherwise, the key and
  * the value, on the same line; a word is 0 when its place is free, so that
- * the key made of zero bytes is kept apart, in two words of its own. A key
+ * the key made of zero bytes is kept apart, in two words of its own, and
+ * with it a floating point key \f$ -0 \f$, which is the key \f$ +0 \f$ by
+ * `==` (since 0.2.0). A key
  * word, once written, never changes until `clear()`; a value word changes
  * by `update()`, of the writer, by a store with release.
  *
@@ -191,8 +193,9 @@ class SingleWriterFlatTable
  /// \end{array}}
  /// \f]
  /// \pre the caller is the writer; `hash( k )` is \f$ h \f$ (audit)
- std::pair< V , bool > findOrInsert( const K & k , std::uint64_t h ,
-				    const V & v );
+ ADS_LEVEL_TAG std::pair< V , bool > findOrInsert( const K & k ,
+						   std::uint64_t h ,
+						  const V & v );
 
  /// `findOrInsert()` above, with the hash computed
  std::pair< V , bool > findOrInsert( const K & k , const V & v );
@@ -354,7 +357,7 @@ class SingleWriterFlatTable
  [[nodiscard]] std::uint64_t wordAt( const Table & T , std::size_t i ) const;
 
  // the place of the key k in the vector in use, or nullptr; by any thread
- [[nodiscard]] const std::atomic< std::uint64_t > *
+ ADS_LEVEL_TAG [[nodiscard]] const std::atomic< std::uint64_t > *
  locate( const K & k , std::uint64_t h ) const;
 
  // the place of the key k in the vector in use for the writer, its key

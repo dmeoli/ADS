@@ -74,7 +74,7 @@ class Chooser
  /// \f]
  /// \pre \f$ k \ge 1 \f$
  /// \post the result is in \f$ [ 0 , k ) \f$
- int choice( int k );
+ ADS_LEVEL_TAG int choice( int k );
 
  /// whether some sequence of choices makes `alg( *this )` return true; the
  /// runs made go to `*runs`, if given

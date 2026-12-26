@@ -24,7 +24,8 @@ namespace detail
 /// the cumulative probabilities of prob, after checking that they are
 /// positive with sum 1
 template< class C >
-std::map< C , Rational > cumulative( const std::map< C , Rational > & prob )
+ADS_LEVEL_TAG std::map< C , Rational >
+cumulative( const std::map< C , Rational > & prob )
 {
  std::map< C , Rational > f;
  Rational sum( 0 );
@@ -48,7 +49,7 @@ inline Rational dyadic( const std::string & bits )
  }
 
 /// M = 2^w, after checking w
-inline std::uint64_t rangeSize( int w )
+ADS_LEVEL_TAG inline std::uint64_t rangeSize( int w )
 {
  ADS_PRE( ( w >= 2 ) && ( w <= 32 ) );
  return( std::uint64_t( 1 ) << w );
@@ -182,7 +183,8 @@ arithmeticDecodeExact( const std::string & bits , std::size_t n ,
 		       const std::map< C , Rational > & prob )
 {
  for( char b : bits )
-  ADS_PRE( ( b == '0' ) || ( b == '1' ) );
+  ADS_REQUIRE_INPUT( ( b == '0' ) || ( b == '1' ) ,
+		     "a bit of an arithmetic code" );
  const auto f = detail::cumulative( prob );
  const Rational x = detail::dyadic( bits );
  Rational l( 0 ) , s( 1 );

@@ -77,7 +77,7 @@ namespace ADS
 template< RankStore Store ,
 	  std::totally_ordered T = std::ranges::range_value_t<
 			     std::remove_cvref_t< Store > > >
-void treeSort( Store && A , bool balanced = true );
+ADS_LEVEL_TAG void treeSort( Store && A , bool balanced = true );
 
 /// `treeSort()` above on a vector
 template< std::totally_ordered T >

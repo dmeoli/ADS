@@ -8,7 +8,8 @@
  * bit of each node telling a child from a thread; the symmetric visit then
  * needs neither a stack nor the recursion, the successor of a node being its
  * right thread or the leftmost node of its right subtree (Algorithm S of
- * Knuth, section 2.3.1), in \f$ O( 1 ) \f$ amortized time each. A head node,
+ * Knuth, section 2.3.1), in \f$ O( h ) \f$ time each and \f$ O( 1 ) \f$
+ * amortized over a whole visit from the head. A head node,
  * whose left child is the root and which is the predecessor of the first
  * node and the successor of the last one, closes the threads, as in the
  * representation of Knuth.
@@ -61,7 +62,8 @@ namespace ADS
 /*-------------------------- CLASS ThreadedTree ----------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// a binary search tree with threads in symmetric order
+/// a binary search tree with threads in symmetric order; `K` is
+/// default-constructible, for the key of the head node, which holds none
 template< std::totally_ordered K >
 class ThreadedTree
 {
@@ -106,7 +108,7 @@ class ThreadedTree
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is there
- void insert( const K & k );
+ ADS_LEVEL_TAG void insert( const K & k );
 
  /// whether \f$ k \f$ is there, by the search of a binary search tree that
  /// stops at a thread

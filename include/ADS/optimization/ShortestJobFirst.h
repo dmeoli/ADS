@@ -80,14 +80,15 @@ namespace ADS
 /// \pre no time negative
 /// \post the places by increasing time
 template< class T >
-std::vector< std::size_t > shortestJobFirst( const std::vector< T > & t );
+ADS_LEVEL_TAG std::vector< std::size_t >
+shortestJobFirst( const std::vector< T > & t );
 
 /// the sum of the times of completion of the programs in the order \f$ A \f$,
 /// \f$ \sum_k ( t_{A[ 0 ]} + \cdots + t_{A[ k ]} ) \f$
 /// \pre the places of \f$ A \f$ are places of \f$ t \f$
 template< class T >
-T totalCompletion( const std::vector< T > & t ,
-		   const std::vector< std::size_t > & A );
+ADS_LEVEL_TAG T totalCompletion( const std::vector< T > & t ,
+				 const std::vector< std::size_t > & A );
 
 /// the order of the programs of times \f$ t \f$ and weights \f$ w \f$ of least
 /// weighted sum of the times of completion, by increasing \f$ t / w \f$
@@ -105,16 +106,16 @@ T totalCompletion( const std::vector< T > & t ,
 ///      \f$ t_i + w_i > 0 \f$
 /// \post the places by increasing \f$ t / w \f$
 template< class T , class W >
-std::vector< std::size_t > smithOrder( const std::vector< T > & t ,
-				       const std::vector< W > & w );
+ADS_LEVEL_TAG std::vector< std::size_t >
+smithOrder( const std::vector< T > & t , const std::vector< W > & w );
 
 /// the sum of \f$ w_i C_i \f$ in the order \f$ A \f$, \f$ C_i \f$ the time of
 /// completion of \f$ i \f$
 /// \pre \f$ |t| = |w| \f$ and the places of \f$ A \f$ are places of \f$ t \f$
 template< class T , class W >
-auto weightedCompletion( const std::vector< T > & t ,
-			 const std::vector< W > & w ,
-			 const std::vector< std::size_t > & A );
+ADS_LEVEL_TAG auto weightedCompletion( const std::vector< T > & t ,
+				       const std::vector< W > & w ,
+				       const std::vector< std::size_t > & A );
 
 /*--------------------------------------------------------------------------*/
 

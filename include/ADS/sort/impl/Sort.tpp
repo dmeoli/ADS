@@ -207,8 +207,9 @@ std::size_t runs( Store && A , C & less , std::size_t cap , std::size_t * E )
 template< SortStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C >
-void powerSortRuns( Store && A , C & less , const std::size_t * E ,
-		    std::size_t r )
+ADS_LEVEL_TAG void powerSortRuns( Store && A , C & less ,
+				  const std::size_t * E ,
+				  std::size_t r )
 {
  const auto before = auditCopy( A );
  RunMerger< T , C , std::remove_reference_t< Store > > M( A , less );
@@ -329,7 +330,7 @@ bool fewStrings( Store && A )
 template< SortStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C >
-bool fewKeysSort( Store && A , C & less )
+ADS_LEVEL_TAG bool fewKeysSort( Store && A , C & less )
 {
  std::array< T , 64 > S;
  const std::size_t n = A.size() , step = n / S.size();
@@ -455,7 +456,7 @@ void mergeSortTo( T * s , T * d , std::size_t n , C & less , bool into )
 template< SortStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C >
-void pingPongSort( Store && A , C & less )
+ADS_LEVEL_TAG void pingPongSort( Store && A , C & less )
 {
  const auto before = auditCopy( A );
  const std::size_t n = A.size() , r = n / 2 , l = n - r;
@@ -507,8 +508,8 @@ inline constexpr bool kVectorRunsOf = []()
 template< SortStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C >
-void mergeVectorRuns( Store && A , C & less , const std::size_t * E ,
-		      std::size_t r )
+ADS_LEVEL_TAG void mergeVectorRuns( Store && A , C & less ,
+				    const std::size_t * E , std::size_t r )
 {
  using V = vqs::Best< vqs::KeyOf< T > >;
  using K = typename V::K;
@@ -591,8 +592,7 @@ void vectorNumbers( Store && A , C & less , bool stable )
  else if( ! zeros() )
   vectorQuickSort( A );
  else if constexpr( std::is_floating_point_v< T > )  // -0 and +0 equal
-  radixSortBy(
-    A , []( T x ) { return( radixKey( x == T( 0 ) ? T( 0 ) : x ) ); } );
+  radixSortBy( A , []( T x ) { return( orderedBits( x ) ); } );
  }
 
 }  // end( namespace detail )
@@ -644,6 +644,8 @@ void sort( Store && A , C less )
   else
    sampleSort( A , less );  // its buckets of equal keys
   }
+ else if constexpr( ! std::default_initializable< T > )
+  pdqSort( A , less );  // the buckets of sampleSort() need T()
  else if( A.size() < kRadix )
   pdqSort( A , less );
  else

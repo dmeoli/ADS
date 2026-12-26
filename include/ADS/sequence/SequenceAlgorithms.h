@@ -115,7 +115,7 @@ long search( const S & s , const typename S::Item & v );
 /// \f]
 /// \pre \f$ s \f$ is sorted (an audit)
 template< Sequence S >
-long searchOrdered( const S & s , const typename S::Item & v );
+ADS_LEVEL_TAG long searchOrdered( const S & s , const typename S::Item & v );
 
 /// the position of the first item not smaller than \f$ v \f$ in the sorted
 /// \f$ s \f$, or \f$ \mathit{pos}_n \f$, and whether it is \f$ v \f$:
@@ -134,8 +134,8 @@ long searchOrdered( const S & s , const typename S::Item & v );
 /// \f]
 /// \pre \f$ s \f$ is sorted (an audit)
 template< Sequence S >
-std::pair< typename S::Pos , bool > lowerBound( const S & s ,
-					       const typename S::Item & v );
+ADS_LEVEL_TAG std::pair< typename S::Pos , bool >
+lowerBound( const S & s , const typename S::Item & v );
 
 /// the sequence of the items of \f$ s \f$ from the position \f$ p \f$ to the
 /// position \f$ q \f$, both included, empty if \f$ p \f$ is
@@ -158,7 +158,7 @@ std::pair< typename S::Pos , bool > lowerBound( const S & s ,
 /// \pre \f$ q \f$ is \f$ p \f$ or follows it, and holds an item unless
 ///      \f$ p \f$ is \f$ \mathit{pos}_n \f$
 template< Sequence S >
-S sublist( const S & s , typename S::Pos p , typename S::Pos q );
+ADS_LEVEL_TAG S sublist( const S & s , typename S::Pos p , typename S::Pos q );
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- ORDER ------------------------------------*/
@@ -225,7 +225,7 @@ Order order( const S & s );
 /// \f]
 /// \post \f$ s \f$ is sorted, with the same length (an audit)
 template< Sequence S >
-void bubbleSort( S & s );
+ADS_LEVEL_TAG void bubbleSort( S & s );
 
 /// the merge of the sorted \f$ a \f$ and \f$ b \f$, the repeated items
 /// kept, those of \f$ a \f$ first among equals
@@ -253,7 +253,7 @@ void bubbleSort( S & s );
 /// \pre \f$ a \f$ and \f$ b \f$ are sorted (an audit)
 /// \post the result is sorted, of length \f$ |a| + |b| \f$ (an audit)
 template< Sequence S >
-S mergeSorted( const S & a , const S & b );
+ADS_LEVEL_TAG S mergeSorted( const S & a , const S & b );
 
 /// the natural merge sort; the number of passes goes to `*passes`, if
 /// given
@@ -279,7 +279,7 @@ S mergeSorted( const S & a , const S & b );
 /// \f]
 /// \post \f$ s \f$ is sorted, with the same length (an audit)
 template< Sequence S >
-void naturalMergeSort( S & s , long * passes = nullptr );
+ADS_LEVEL_TAG void naturalMergeSort( S & s , long * passes = nullptr );
 
 /// keeps the first copy of each item, in \f$ O( n^2 ) \f$ comparisons
 ///
@@ -296,7 +296,7 @@ void naturalMergeSort( S & s , long * passes = nullptr );
 /// \f]
 /// \post no item appears twice (an audit)
 template< Sequence S >
-void removeDuplicates( S & s );
+ADS_LEVEL_TAG void removeDuplicates( S & s );
 
 /*--------------------------------------------------------------------------*/
 

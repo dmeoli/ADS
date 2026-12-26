@@ -41,7 +41,7 @@ inline constexpr std::size_t kCellSplitters = 4;
 /// no branch (the splitters of the cells after it are larger than the key,
 /// and the splitters end with \f$ c_{\max} \f$ copies of the largest key);
 /// if the sample repeats a splitter, each splitter has the bucket of the
-/// keys equal to it. The grid is the finest of \f$ 4 \f$ to \f$ 64 \f$
+/// keys equal to it. The grid is the coarsest of \f$ 4 \f$ to \f$ 64 \f$
 /// cells per bucket that holds at most \f$ c_{\max} \f$ splitters per
 /// cell; with none, the model does not fit
 template< class U >

@@ -141,7 +141,7 @@ namespace ADS
 template< SortStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void sampleSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void sampleSort( Store && A , C less = C() );
 
 /// `sampleSort()` above on a vector
 template< class T , class C = std::less<> >

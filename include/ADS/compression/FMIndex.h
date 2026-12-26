@@ -98,6 +98,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/compression/BurrowsWheeler.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/RankSelect.h"
 
 #include <algorithm>
@@ -160,9 +161,10 @@ class BasicFMIndex
  ///     \mathit{SA}[ i ];\ \mathit{row}[ \mathit{SA}[ i ] / \mu ] \gets i
  /// \end{array}}
  /// \f]
- /// \pre `b > 0`, `mu > 0`, \f$ |s| \f$ at most the largest `Count`
- explicit BasicFMIndex( std::string_view s , std::size_t b = 64 ,
-			std::size_t mu = 32 );
+ /// \pre `b > 0`, `mu > 0`
+ /// \throw std::length_error if \f$ |s| \f$ is above the largest `Count`
+ ADS_LEVEL_TAG explicit BasicFMIndex( std::string_view s , std::size_t b = 64 ,
+				      std::size_t mu = 32 );
 
  /// the length \f$ n \f$ of the text
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -189,7 +191,7 @@ class BasicFMIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ k \le n + 1 \f$
- [[nodiscard]] std::size_t rank( char c , std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank( char c , std::size_t k ) const;
 
  /// the range \f$ [ \mathit{first} , \mathit{last} ) \f$ of the rows of
  /// \f$ M' \f$ prefixed by \f$ P \f$, empty if none, by backward search
@@ -212,7 +214,7 @@ class BasicFMIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ P \f$ is not empty
- [[nodiscard]] std::pair< std::size_t , std::size_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::pair< std::size_t , std::size_t >
  range( std::string_view P ) const;
 
  /// the number of the occurrences of \f$ P \f$
@@ -270,7 +272,8 @@ class BasicFMIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le j \le n \f$
- [[nodiscard]] std::string extract( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string extract( std::size_t i ,
+						  std::size_t j ) const;
 
  /// the bits of the index: \f$ L \f$, the counts, the marks with their
  /// directory, the samples and the arrays of the alphabet
@@ -287,12 +290,20 @@ class BasicFMIndex
  template< class A >
  void persist( A & a );
 
+ /// whether the index is that of a text: the counts every \f$ b \f$ rows
+ /// and \f$ C \f$ are those of \f$ L \f$, and the text read backwards
+ /// by \f$ \mathrm{LF} \f$ meets the row of the suffix 0 after \f$ n
+ /// \f$ steps with the samples of its suffix array, in \f$ O( n +
+ /// \sigma n / b ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  /// the row of the suffix one place to the left of that of the row
  /// \f$ r \f$
  /// \pre \f$ r \f$ is not the row of the suffix 0
- [[nodiscard]] std::size_t lf( std::size_t r ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t lf( std::size_t r ) const;
 
  /// the place in \f$ s \f$ of the suffix of the row \f$ r \f$
  [[nodiscard]] std::size_t place( std::size_t r ) const;

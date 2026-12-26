@@ -153,8 +153,8 @@ namespace ADS
 /// \pre \f$ A \f$ is sorted (audit)
 /// \post \f$ A[ r - 1 ] < v \le A[ r ] \f$
 template< class T , class C = std::less<> >
-std::size_t branchlessLowerBound( const std::vector< T > & A , const T & v ,
-				  C less = C() );
+ADS_LEVEL_TAG std::size_t branchlessLowerBound( const std::vector< T > & A ,
+						const T & v , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS SPlusTree ------------------------------*/
@@ -198,16 +198,24 @@ class SPlusTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ A \f$ is sorted (audit)
- explicit SPlusTree( const std::vector< T > & A , Less less = Less() );
+ ADS_LEVEL_TAG explicit SPlusTree( const std::vector< T > & A ,
+				   Less less = Less() );
 
  /// a copy of the tree \f$ o \f$
- SPlusTree( const SPlusTree & o );
+ ADS_LEVEL_TAG SPlusTree( const SPlusTree & o );
 
- /// the tree \f$ o \f$, moved
- SPlusTree( SPlusTree && o ) noexcept = default;
+ /// the tree \f$ o \f$, moved; \f$ o \f$ is left empty
+ SPlusTree( SPlusTree && o ) noexcept
+     : f_size( std::move( o.f_size ) ) , f_a( std::move( o.f_a ) ) ,
+       f_off( std::move( o.f_off ) ) ,
+       f_items( std::exchange( o.f_items , 0 ) ) ,
+       f_n( std::exchange( o.f_n , 0 ) ) , f_less( o.f_less ) {
+  o.f_size.clear();
+  o.f_off.clear();
+  }
 
  /// the tree \f$ o \f$, assigned by a swap
- SPlusTree & operator=( SPlusTree o ) noexcept;
+ ADS_LEVEL_TAG SPlusTree & operator=( SPlusTree o ) noexcept;
 
  /// the first place of an item not smaller than \f$ v \f$, `size()` if none
  ///
@@ -226,30 +234,30 @@ class SPlusTree
  /// \end{array}}
  /// \f]
  /// \post \f$ A[ r - 1 ] < v \le A[ r ] \f$
- [[nodiscard]] std::size_t lowerBound( const T & v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t lowerBound( const T & v ) const;
 
  /// the first place of an item larger than \f$ v \f$, `size()` if none
  ///
  /// It is `lowerBound()` above with the keys not larger than \f$ v \f$
  /// counted, \f$ n \f$ at once if \f$ v \f$ is not smaller than the padding.
  /// \post \f$ A[ r - 1 ] \le v < A[ r ] \f$
- [[nodiscard]] std::size_t upperBound( const T & v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t upperBound( const T & v ) const;
 
  /// true if \f$ v \f$ is an item, by `lowerBound( v )`
- [[nodiscard]] bool contains( const T & v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( const T & v ) const;
 
  /// the item of place \f$ i \f$, in the sorted order
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const;
 
  /// the number \f$ n \f$ of the items
- [[nodiscard]] std::size_t size( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t size( void ) const;
 
  /// true if there are no items
- [[nodiscard]] bool empty( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool empty( void ) const;
 
  /// the levels, the leaves included
- [[nodiscard]] int height( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int height( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -266,7 +274,7 @@ class SPlusTree
 
  /// the memory of \f$ n \f$ items, aligned to a line, on huge pages if at
  /// least one [see `HugePageAllocator.h`]
- [[nodiscard]] static T * allocate( std::size_t n );
+ ADS_LEVEL_TAG [[nodiscard]] static T * allocate( std::size_t n );
 
  struct Free
  {
@@ -290,7 +298,7 @@ class SPlusTree
  template< bool Up >
  [[nodiscard]] std::size_t search( const T & v ) const;
 
- void layout( const std::vector< T > & A );
+ ADS_LEVEL_TAG void layout( const std::vector< T > & A );
 
  std::vector< std::size_t > f_size;  ///< the nodes of each level
 

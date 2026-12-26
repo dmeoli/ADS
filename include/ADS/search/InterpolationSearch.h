@@ -83,8 +83,8 @@ namespace ADS
 /// \pre \f$ A \f$ is sorted
 /// \post the result is -1 if and only if \f$ v \f$ is not in \f$ A \f$
 template< class T , class F >
-long interpolationSearch( const std::vector< T > & A , const T & v ,
-			  F && trace );
+ADS_LEVEL_TAG long interpolationSearch( const std::vector< T > & A ,
+					const T & v , F && trace );
 
 /// the search of `interpolationSearch()` above, with no trace
 template< class T >

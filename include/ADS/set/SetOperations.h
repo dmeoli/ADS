@@ -10,9 +10,11 @@
  * \f$ A \setminus B \f$ the items of \f$ B \f$ not in \f$ A \f$. On the hash
  * tables, with \f$ n_X \f$ keys in a table of size \f$ m_X \f$, they take
  * \f$ O( \max( m_A , n_A ) + \max( m_B , n_B ) ) \f$ expected time
- * (exercise 8.6), on the Red-Black trees \f$ O( n + m \log( n + m ) ) \f$
- * (exercise 8.7). The realizations that do better have their own [see
- * `BoolSet.h`, `ListSet.h` and `SortedListSet.h`].
+ * (exercise 8.6), on the Red-Black trees
+ * \f$ O( ( n + m ) \log( n + m ) ) \f$, \f$ n \f$ and \f$ m \f$ the sizes of
+ * \f$ A \f$ and \f$ B \f$ (cf. exercise 8.7). The realizations that do
+ * better have their own [see `BoolSet.h`, `ListSet.h` and
+ * `SortedListSet.h`].
  *
  * The contracts [see `Contract.h`]: the result of each operation holds,
  * item by item, what its name says, an audit [see
@@ -83,7 +85,7 @@ concept IterableSet =
 /// \end{array}}
 /// \f]
 template< IterableSet S >
-S setUnion( const S & A , const S & B );
+ADS_LEVEL_TAG S setUnion( const S & A , const S & B );
 
 /// the intersection: a copy of the smaller set \f$ X \f$, less its items
 /// not in the other one, \f$ Y \f$
@@ -101,7 +103,7 @@ S setUnion( const S & A , const S & B );
 /// \end{array}}
 /// \f]
 template< IterableSet S >
-S setIntersection( const S & A , const S & B );
+ADS_LEVEL_TAG S setIntersection( const S & A , const S & B );
 
 /// the difference: a copy of \f$ A \f$, less its items in \f$ B \f$
 ///
@@ -116,7 +118,7 @@ S setIntersection( const S & A , const S & B );
 /// \end{array}}
 /// \f]
 template< IterableSet S >
-S setDifference( const S & A , const S & B );
+ADS_LEVEL_TAG S setDifference( const S & A , const S & B );
 
 /// the symmetric difference: \f$ A \setminus B \f$, plus the items of
 /// \f$ B \f$ not in \f$ A \f$
@@ -133,7 +135,7 @@ S setDifference( const S & A , const S & B );
 /// \end{array}}
 /// \f]
 template< IterableSet S >
-S setSymmetricDifference( const S & A , const S & B );
+ADS_LEVEL_TAG S setSymmetricDifference( const S & A , const S & B );
 
 namespace detail
 {

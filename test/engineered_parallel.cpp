@@ -28,10 +28,12 @@
 
 #include "ADSTest.h"
 #include "InteropExecutors.h"
+#include "ThrowingTypes.h"
 
 #include "ADS/parallel/Executor.h"
 #include "ADS/parallel/FastFlowExecutor.h"
 #include "ADS/concurrent/ConcurrentUnionFind.h"
+#include "ADS/concurrent/WorkStealingDeque.h"
 #include "ADS/graph/ArrayGraph.h"
 #include "ADS/graph/ListGraph.h"
 #include "ADS/graph/ShortestPaths.h"
@@ -65,12 +67,14 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <span>
 #include <tuple>
 #include <limits>
 #include <map>
+#include <new>
 #include <numeric>
 #include <queue>
 #include <random>
@@ -86,6 +90,159 @@
 /*--------------------------------------------------------------------------*/
 
 using namespace ADS;
+
+/*--------------------------------------------------------------------------*/
+/*---------------------- THE ALLOCATIONS THAT FAIL -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the allocations of this thread left before the one that fails with
+/// `std::bad_alloc`, none if negative: the failures injected by the tests
+/// of the exception contract, in the replaceable `operator new` below
+static thread_local int tl_failNew = -1;
+
+// the operators are not replaced under ThreadSanitizer, whose runtime may
+// be linked whole into the program with its own (that of clang++, which
+// then defines them twice), and the tests of the failures are then skipped
+#if defined( ADS_SANITIZE_THREAD )
+static constexpr bool kFailNew = false;
+#else
+static constexpr bool kFailNew = true;
+
+/// the allocation of \f$ n \f$ bytes by malloc(), or the failure that
+/// `tl_failNew` asks for
+static void * allocate( std::size_t n )
+{
+ if( ( tl_failNew >= 0 ) && ( tl_failNew-- == 0 ) )
+  throw( std::bad_alloc() );
+ if( void * p = std::malloc( n ? n : 1 ) )
+  return( p );
+ throw( std::bad_alloc() );
+ }
+
+ADS_NOINLINE void * operator new( std::size_t n )
+{
+ return( allocate( n ) );
+ }
+ADS_NOINLINE void * operator new[]( std::size_t n )
+{
+ return( allocate( n ) );
+ }
+ADS_NOINLINE void operator delete( void * p ) noexcept
+{
+ std::free( p );
+ }
+ADS_NOINLINE void operator delete[]( void * p ) noexcept
+{
+ std::free( p );
+ }
+ADS_NOINLINE void operator delete( void * p , std::size_t ) noexcept
+{
+ std::free( p );
+ }
+ADS_NOINLINE void operator delete[]( void * p , std::size_t ) noexcept
+{
+ std::free( p );
+ }
+
+// the other forms of the replaceable operator new and delete, so that no
+// block of the program comes from one family and goes back to the other
+// (the nothrow new of the standard library, the temporary buffer of
+// std::stable_sort, is not bound to the replaced new where the library is
+// apart from the program, and AddressSanitizer pairs it with its own): the
+// nothrow ones on malloc(), the aligned ones on a block of malloc() that
+// keeps its start before the place returned, none of them with the
+// failures of `tl_failNew`
+
+/// \f$ n \f$ bytes aligned to \f$ a \f$, nullptr if malloc() fails
+static void * allocateAligned( std::size_t n , std::align_val_t a ) noexcept
+{
+ const std::size_t al = std::max( std::size_t( a ) , sizeof( void * ) );
+ char * b = static_cast< char * >( std::malloc( n + al + sizeof( void * ) ) );
+ if( ! b )
+  return( nullptr );
+ const std::uintptr_t u =
+   reinterpret_cast< std::uintptr_t >( b ) + sizeof( void * );
+ void ** p = reinterpret_cast< void ** >( ( u + al - 1 ) / al * al );
+ p[ -1 ] = b;
+ return( p );
+ }
+
+/// the block of allocateAligned() at \f$ p \f$ given back
+static void freeAligned( void * p ) noexcept
+{
+ if( p )
+  std::free( static_cast< void ** >( p )[ -1 ] );
+ }
+
+ADS_NOINLINE void * operator new( std::size_t n ,
+				  const std::nothrow_t & ) noexcept
+{
+ return( std::malloc( n ? n : 1 ) );
+ }
+ADS_NOINLINE void * operator new[]( std::size_t n ,
+				    const std::nothrow_t & ) noexcept
+{
+ return( std::malloc( n ? n : 1 ) );
+ }
+ADS_NOINLINE void * operator new( std::size_t n , std::align_val_t a )
+{
+ if( void * p = allocateAligned( n , a ) )
+  return( p );
+ throw( std::bad_alloc() );
+ }
+ADS_NOINLINE void * operator new[]( std::size_t n , std::align_val_t a )
+{
+ return( operator new( n , a ) );
+ }
+ADS_NOINLINE void * operator new( std::size_t n , std::align_val_t a ,
+				  const std::nothrow_t & ) noexcept
+{
+ return( allocateAligned( n , a ) );
+ }
+ADS_NOINLINE void * operator new[]( std::size_t n , std::align_val_t a ,
+				    const std::nothrow_t & ) noexcept
+{
+ return( allocateAligned( n , a ) );
+ }
+ADS_NOINLINE void operator delete( void * p ,
+				   const std::nothrow_t & ) noexcept
+{
+ std::free( p );
+ }
+ADS_NOINLINE void operator delete[]( void * p ,
+				     const std::nothrow_t & ) noexcept
+{
+ std::free( p );
+ }
+ADS_NOINLINE void operator delete( void * p , std::align_val_t ) noexcept
+{
+ freeAligned( p );
+ }
+ADS_NOINLINE void operator delete[]( void * p , std::align_val_t ) noexcept
+{
+ freeAligned( p );
+ }
+ADS_NOINLINE void operator delete( void * p , std::size_t ,
+				   std::align_val_t ) noexcept
+{
+ freeAligned( p );
+ }
+ADS_NOINLINE void operator delete[]( void * p , std::size_t ,
+				     std::align_val_t ) noexcept
+{
+ freeAligned( p );
+ }
+ADS_NOINLINE void operator delete( void * p , std::align_val_t ,
+				   const std::nothrow_t & ) noexcept
+{
+ freeAligned( p );
+ }
+ADS_NOINLINE void operator delete[]( void * p , std::align_val_t ,
+				     const std::nothrow_t & ) noexcept
+{
+ freeAligned( p );
+ }
+#endif
 
 namespace
 {
@@ -495,7 +652,9 @@ ADS_TEST( "parallel-scan-doubles" )
 // with ties (which the stable sort may not reverse), organ pipe, skewed
 // (a power law: one bucket of the radix holds most items), the extremes
 // of the type, a few runs with ties (merged, stably), runs up and down,
-// few keys with a rare one that the sample misses
+// few keys with a rare one that the sample misses, and a heavy key, a
+// bucket of equality larger than the others, with a large bucket at the
+// end of the range after it
 ADS_TEST( "parallel-sort" )
 {
  std::mt19937_64 g( 11 );
@@ -545,7 +704,14 @@ ADS_TEST( "parallel-sort" )
      break;
     case( 11 ):  // few keys, and a rare one
      k[ i ] = ( i % 50000 == 49999 ) ? 1000 : g() % 16;
-     break;     // far off
+     break;      // far off
+    case( 13 ):  // a heavy key, a large bucket at the end of the range of
+		 // the sample, and a rare key below it
+     k[ i ] = i % 50000 == 777 ? 0
+	      : i % 10 < 5     ? 100
+	      : i % 10 < 8     ? 50
+			       : 50 + g() % 200;
+     break;
     default: {  // 6 runs, up and down in turn
      const std::size_t r = i / ( n / 6 + 1 ) , o = i % ( n / 6 + 1 );
      k[ i ] = std::uint64_t( ( r % 2 ? n - o : o ) + r * 3 ) << 40;
@@ -555,7 +721,7 @@ ADS_TEST( "parallel-sort" )
   };
  onEach( [ & ]( auto & ex ) {
   for( std::size_t n : sizes )
-   for( int pattern = 0 ; pattern < 13 ; ++pattern ) {
+   for( int pattern = 0 ; pattern < 14 ; ++pattern ) {
     const auto k = keys( pattern , n );
     // 64-bit integers, signed and not
     {
@@ -1456,6 +1622,77 @@ ADS_TEST( "thread-pool-scratch" )
   }
  }
 
+// the room of the deque of work stealing made before its pushes: reserve()
+// doubles it once for the pushes to come, which then leave it as it is,
+// and an allocation that fails in it leaves the deque with its items
+ADS_TEST( "exceptions-deque-reserve" )
+{
+ WorkStealingDeque< int > d( 4 );
+ for( int i = 0 ; i < 3 ; ++i )
+  d.push( i );
+ d.reserve( 10 );
+ const std::size_t c = d.capacity();
+ CHECK( c == 16 );
+ for( int i = 3 ; i < 13 ; ++i )
+  d.push( i );
+ CHECK( ( d.capacity() == c ) && ( d.size() == 13 ) );
+ if constexpr( ! kFailNew )
+  return;
+ tl_failNew = 0;  // the next allocation of this thread fails
+ CHECK_THROWS( d.reserve( 100 ) , std::bad_alloc );
+ tl_failNew = -1;
+ CHECK( ( d.capacity() == c ) && ( d.size() == 13 ) );
+ for( int i = 12 ; i >= 0 ; --i )
+  CHECK( d.take() == i );
+ }
+
+// the tokens of bulk() after an allocation that fails: bulk() nested 100
+// deep in the call 0 of a run of 4, whose other calls hold the workers so
+// that no token is stolen, the deque of 256 places filled by 3 tokens per
+// level, and the first allocation of the thread failing, that of the
+// doubling of the deque at the level 85; the bad_alloc goes up through the
+// levels, no token of a call that returned is left behind (a thief would
+// run its dead frame, and the level below would wait for it for ever),
+// and the pool then runs another bulk(), all under a watchdog
+ADS_TEST( "exceptions-bulk-tokens" )
+{
+ if constexpr( ! kFailNew )
+  return;
+ test::withinSeconds( 60 , [] {
+  ThreadPool pool( 4 );
+  std::atomic< bool > done{ false };
+  std::atomic< int > deepest{ 0 };
+  bool caught = false;
+  std::function< void( int ) > level = [ & ]( int d ) {
+   deepest = std::max( deepest.load() , d );
+   tl_failNew = 0;  // the first allocation of a bulk below fails
+   pool.bulk( 4 , [ & ]( std::size_t i ) {
+    if( ( i == 0 ) && ( d < 100 ) )
+     level( d + 1 );
+    } );
+   };
+  pool.run( 4 , [ & ]( std::size_t i ) {
+   if( i > 0 ) {  // held, so that no worker steals
+    while( ! done.load() )
+     std::this_thread::yield();
+    return;
+    }
+   try {
+    level( 0 );
+    }
+   catch( const std::bad_alloc & ) {
+    caught = true;
+    }
+   tl_failNew = -1;
+   done = true;
+   } );
+  CHECK( caught && ( deepest.load() < 100 ) );
+  std::atomic< std::size_t > calls{ 0 };
+  pool.bulk( 10000 , [ & ]( std::size_t ) { ++calls; } );
+  CHECK( calls.load() == 10000 );
+  } );
+ }
+
 // the concurrent union-find: 8 threads unite random pairs of 100000
 // elements, then the roots are the least elements of the sets that a
 // sequential union-find of the same pairs gives, sameSet() agrees, and
@@ -1550,8 +1787,8 @@ ADS_TEST( "concurrent-union-find-edges" )
    }
   }
  CHECK_THROWS( ConcurrentUnionFind( std::size_t( 1 ) << 31 ) ,
-	       contract_violation );
- CHECK_THROWS( ConcurrentUnionFind( std::size_t( -1 ) ) , contract_violation );
+	       std::length_error );
+ CHECK_THROWS( ConcurrentUnionFind( std::size_t( -1 ) ) , std::length_error );
  // the parents written by the blocks of a parallel loop
  {
   ThreadPool pool( 4 );
@@ -2416,6 +2653,44 @@ ADS_TEST( "parallel-semisort-shuffle" )
 int main( int argc , char ** argv )
 {
  return( ADS::test::main( argc , argv ) );
+ }
+
+/// a word whose default constructions are counted, still trivially
+/// copyable
+struct Made
+{
+ static inline std::atomic< long > count{ 0 };
+ std::uint64_t v;
+ Made( void ) : v( 0 ) { count.fetch_add( 1 , std::memory_order_relaxed ); }
+ explicit Made( std::uint64_t x ) : v( x ) { }
+ };
+
+// randomShuffle() on items trivially copyable at three sizes: no item
+// default-constructed (the buffer of the chunks is not a vector of n
+// items zeroed on the caller), and a permutation of the items
+ADS_TEST( "parallel-shuffle-scratch" )
+{
+ static_assert( std::is_trivially_copyable_v< Made > );
+ onPools( [ & ]( auto & ex ) {
+  for( std::size_t n : { std::size_t( 1 ) << 14 , std::size_t( 1 ) << 16 ,
+			 std::size_t( 1 ) << 18 } ) {
+   std::vector< Made > A;
+   A.reserve( n );
+   for( std::size_t i = 0 ; i < n ; ++i )
+    A.emplace_back( std::uint64_t( i ) );
+   Made::count = 0;
+   randomShuffle( ex , A , 7 );
+   CHECK( Made::count.load() == 0 );
+   std::vector< char > seen( n , 0 );
+   bool perm = true;
+   for( const Made & x : A ) {
+    perm = perm && ( x.v < n ) && ! seen[ x.v ];
+    if( x.v < n )
+     seen[ x.v ] = 1;
+    }
+   CHECK( perm );
+   }
+  } );
  }
 
 // the parallel construction of Elias-Fano on every executor, against the

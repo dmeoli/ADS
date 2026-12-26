@@ -104,7 +104,8 @@ streamVByteDecode( std::span< const std::uint8_t > code , std::size_t n )
 {
  using namespace detail;
  const std::size_t nc = ( n + 3 ) / 4;
- ADS_PRE( code.size() >= nc + n );
+ ADS_REQUIRE_INPUT( ( nc <= code.size() ) && ( n <= code.size() - nc ) ,
+		    "the length of a Stream VByte" );
  std::vector< std::uint32_t > x( n );
  const std::uint8_t * d = code.data() + nc;
  const std::uint8_t * const end = code.data() + code.size();
@@ -118,14 +119,15 @@ streamVByteDecode( std::span< const std::uint8_t > code , std::size_t n )
 #endif
  for( ; i < n ; ++i ) {  // an integer at a time
   const std::uint32_t l = ( ( code[ i / 4 ] >> ( 2 * ( i % 4 ) ) ) & 3 ) + 1;
-  ADS_PRE( d + l <= end );
+  ADS_REQUIRE_INPUT( l <= std::size_t( end - d ) ,
+		     "the bytes of a Stream VByte" );
   std::uint32_t v = 0;
   for( std::uint32_t k = 0 ; k < l ; ++k )
    v |= std::uint32_t( d[ k ] ) << ( 8 * k );
   x[ i ] = v;
   d += l;
   }
- ADS_PRE( d == end );
+ ADS_REQUIRE_INPUT( d == end , "the end of a Stream VByte" );
  return( x );
  }
 

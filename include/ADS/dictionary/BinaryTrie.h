@@ -47,6 +47,11 @@
  * \f$ n \le 256 \f$, and at the leaf of the operation beyond. The
  * operations are defined in `BinaryTrie.tpp`.
  *
+ * The guarantees when a copy, a hash or an allocation throws (since 0.2.0):
+ * an insertion into `JumpTrie` gives the strong guarantee, the rest of the
+ * path made apart, with its entries of the tables taken away if one of them
+ * cannot be added.
+ *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, section 13.1 and exercise
  *      13.1
@@ -143,7 +148,8 @@ struct TrieTables
 template< class U , class N , int W >
 struct TrieTables< U , N , W , true >
 {
- std::array< FlatHashTable< U , N * > , W + 1 > t;  ///< \f$ t[ 0 ] \f$ unused
+ /// the tables, \f$ t[ 0 ] \f$ unused
+ std::array< ADS::detail::NativeFlatHashTable< U , N * > , W + 1 > t;
  };
 
 /*--------------------------------------------------------------------------*/
@@ -203,21 +209,21 @@ class JumpTrie
  /// \end{array}}
  /// \f]
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] const U * lowerBound( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const U * lowerBound( U x ) const;
 
  /// the key \f$ x \f$, nil if it is not there (the `find( x )` of the USet
  /// of Morin's book), in \f$ O( w ) \f$ time, or \f$ O( 1 ) \f$ expected
  /// for the x-fast trie
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] const U * find( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const U * find( U x ) const;
 
  /// the value of \f$ x \f$, or nothing
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] std::optional< V > lookup( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< V > lookup( U x ) const;
 
  /// true if \f$ x \f$ is there
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] bool contains( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( U x ) const;
 
  /// associates \f$ v \f$ to \f$ x \f$; true if \f$ x \f$ was not there, in
  /// \f$ O( w ) \f$ time (expected for the x-fast trie)
@@ -244,7 +250,7 @@ class JumpTrie
  /// \f]
  /// \pre \f$ x < 2^w \f$
  /// \post \f$ x \f$ is there
- bool insert( U x , const V & v = V() );
+ ADS_LEVEL_TAG bool insert( U x , const V & v = V() );
 
  /// removes \f$ x \f$; true if it was there, in \f$ O( w ) \f$ time
  /// (expected for the x-fast trie)
@@ -271,7 +277,7 @@ class JumpTrie
  /// \f]
  /// \pre \f$ x < 2^w \f$
  /// \post \f$ x \f$ is not there
- bool remove( U x );
+ ADS_LEVEL_TAG bool remove( U x );
 
  /// the number \f$ n \f$ of keys
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -402,7 +408,7 @@ class JumpTrie
 
  /// the iterator on the smallest key \f$ \ge x \f$, `end()` if none
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] const_iterator seek( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const_iterator seek( U x ) const;
 
 /*--------------------------------------------------------------------------*/
  protected:
@@ -525,31 +531,31 @@ class SimpleBinaryTrie
  /// \end{array}}
  /// \f]
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] const U * lowerBound( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const U * lowerBound( U x ) const;
 
  /// the key \f$ x \f$, nil if it is not there, in \f$ O( w ) \f$ time
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] const U * find( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const U * find( U x ) const;
 
  /// the value of \f$ x \f$, or nothing
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] std::optional< V > lookup( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< V > lookup( U x ) const;
 
  /// true if \f$ x \f$ is there
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] bool contains( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( U x ) const;
 
  /// associates \f$ v \f$ to \f$ x \f$; true if \f$ x \f$ was not there, by
  /// adding the missing nodes of its path, \f$ O( w ) \f$ time
  /// \pre \f$ x < 2^w \f$
  /// \post \f$ x \f$ is there
- bool insert( U x , const V & v = V() );
+ ADS_LEVEL_TAG bool insert( U x , const V & v = V() );
 
  /// removes \f$ x \f$; true if it was there, by removing the nodes of its
  /// path left with no child, \f$ O( w ) \f$ time
  /// \pre \f$ x < 2^w \f$
  /// \post \f$ x \f$ is not there
- bool remove( U x );
+ ADS_LEVEL_TAG bool remove( U x );
 
  /// the number \f$ n \f$ of keys
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }

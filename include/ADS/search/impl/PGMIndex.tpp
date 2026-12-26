@@ -257,13 +257,18 @@ inline std::size_t pgmLastMile( const T * a , std::size_t n , std::size_t p ,
  }
 
 /// the key k in an order of integers of 64 bits: the signed by flipping
-/// the top bit, the floating by their bits
+/// the top bit, the floating by their bits in the order of `<`, -0 as +0,
+/// so that the keys equal by `<` have one abscissa (the key of
+/// `orderedBits()` of RadixSort.h, which this set of headers does not see)
 template< class K >
 inline std::uint64_t pgmOrd( const K & k )
 {
  if constexpr( std::is_floating_point_v< K > ) {
-  const std::uint64_t b = std::bit_cast< std::uint64_t >( double( k ) );
-  return( b >> 63 ? ~b : b | ( std::uint64_t( 1 ) << 63 ) );
+  constexpr std::uint64_t sign = std::uint64_t( 1 ) << 63;
+  const std::uint64_t b = std::bit_cast< std::uint64_t >( double( k ) ) ,
+		      m = std::uint64_t( std::int64_t( b ) >>
+					 63 );  // all 1 if negative
+  return( ( b ^ ( m | sign ) ) - m );          // -b if negative: -0 as +0
   }
  else if constexpr( std::is_signed_v< K > )
   return( std::uint64_t( std::int64_t( k ) ) ^ ( std::uint64_t( 1 ) << 63 ) );
@@ -306,7 +311,8 @@ auto ADS_PGM::approximate( const std::vector< std::uint64_t > & x ,
 ADS_PGM_T
 ADS_PGM::PGMIndex( const std::vector< K > & A ) : f_A( A.begin() , A.end() )
 {
- ADS_PRE( std::uint64_t( f_A.size() ) < ( std::uint64_t( 1 ) << 32 ) );
+ checkLimit( f_A.size() , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "PGMIndex: 2^32 keys or more" );
  ADS_AUDIT( std::is_sorted( f_A.begin() , f_A.end() ) );
  if( f_A.empty() )
   return;
@@ -457,6 +463,48 @@ template< class A >
 inline void PGMIndex< K , E , R >::persist( A & a )
 {
  a( f_A , f_L );
+ a.require( ( f_A.size() < ( std::uint64_t( 1 ) << 32 ) ) &&
+	      ( f_A.empty() == f_L.empty() ) &&
+	      ( f_L.empty() || ( f_L.back().key.size() == 1 ) ) ,
+	    "the levels of a PGMIndex" );
+ // the places of each level from 0 to the size of the level below
+ for( std::size_t l = 0 ; l < f_L.size() ; ++l )
+  a.require( ( ! f_L[ l ].start.empty() ) && ( f_L[ l ].start.front() == 0 ) &&
+	       ( f_L[ l ].start.back() ==
+		 ( l == 0 ? f_A.size() : f_L[ l - 1 ].key.size() ) ) ,
+	     "the places of a level of a PGMIndex" );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class K , std::size_t E , std::size_t R >
+ requires std::is_arithmetic_v< K >
+bool PGMIndex< K , E , R >::persistAudit( void ) const
+{
+ if( ( f_A.empty() != f_L.empty() ) ||
+     ( ( ! f_L.empty() ) && ( f_L.back().key.size() != 1 ) ) ||
+     ! std::is_sorted( f_A.begin() , f_A.end() ) )
+  return( false );
+ for( std::size_t l = 0 ; l < f_L.size() ; ++l ) {
+  const Level & L = f_L[ l ];
+  const std::size_t below = l == 0 ? f_A.size() : f_L[ l - 1 ].key.size();
+  if( L.key.empty() || ( L.line.size() != L.key.size() ) ||
+      ( L.start.size() != L.key.size() + 1 ) || ( L.start[ 0 ] != 0 ) ||
+      ( L.start.back() != below ) )
+   return( false );
+  for( std::size_t i = 0 ; i < L.key.size() ; ++i ) {
+   if( ( L.start[ i ] >= L.start[ i + 1 ] ) ||
+       ( ( i > 0 ) && ( L.key[ i - 1 ] >= L.key[ i ] ) ) ||
+       ! std::isfinite( L.line[ i ].icpt ) ||
+       ! std::isfinite( L.line[ i ].slope ) )
+    return( false );
+   const std::uint64_t k =
+     l == 0 ? ord( f_A[ L.start[ i ] ] ) : f_L[ l - 1 ].key[ L.start[ i ] ];
+   if( k != L.key[ i ] )
+    return( false );
+   }
+  }
+ return( true );
  }
 
 /*--------------------------------------------------------------------------*/

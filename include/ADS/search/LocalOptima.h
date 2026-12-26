@@ -105,7 +105,8 @@ namespace ADS
 /// \post \f$ A[ r ] \f$ not smaller than \f$ A[ r - 1 ] \f$ and
 ///       \f$ A[ r + 1 ] \f$, where they are
 template< class T , class C = std::less<> >
-std::size_t findPeak( const std::vector< T > & A , C less = C() );
+ADS_LEVEL_TAG std::size_t findPeak( const std::vector< T > & A ,
+				    C less = C() );
 
 /// the place \f$ r \f$ of an item of \f$ A \f$ not larger than its
 /// neighbors, by a binary search; \f$ \lceil \log_2 n \rceil \f$
@@ -151,7 +152,8 @@ std::size_t localMinimum( const std::vector< T > & A , C less = C() );
 /// \post no child of \f$ r \f$ smaller than \f$ r \f$, and \f$ r \f$ smaller
 ///       than its parent if \f$ r \f$ is not \f$ t \f$
 template< class T , class C = std::less<> >
-BinaryTree< T > * localMinimum( BinaryTree< T > * t , C less = C() );
+ADS_LEVEL_TAG BinaryTree< T > * localMinimum( BinaryTree< T > * t ,
+					      C less = C() );
 
 /*--------------------------------------------------------------------------*/
 

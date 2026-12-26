@@ -55,7 +55,7 @@ bool Treap< K , V >::insert( Ptr & root , const K & k , const V & v )
  // down to the place of k, the links of the path kept, then the new node
  // rotated up while its priority beats its parent's: no recursion, so that
  // a treap of any shape is served
- SmallVector< Ptr * , kPath > P;
+ ADS::detail::InlineVector< Ptr * , kPath > P;
  Ptr * t = &root;
  while( *t ) {
   Node * u = t->get();
@@ -108,7 +108,7 @@ bool Treap< K , V >::remove( Ptr & root , const K & k )
  // down to the node of k, then the node rotated down, the child of higher
  // priority up, until it has a child at most; the sizes of the path
  // recomputed from the bottom
- SmallVector< Ptr * , kPath > P;
+ ADS::detail::InlineVector< Ptr * , kPath > P;
  Ptr * t = &root;
  while( *t && ( k < ( *t )->key || ( *t )->key < k ) ) {
   P.push_back( t );
@@ -144,9 +144,10 @@ bool Treap< K , V >::remove( Ptr & root , const K & k )
 template< std::totally_ordered K , class V >
 void Treap< K , V >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  if( remove( f_root , k ) )
   --f_size;
- ADS_POST( ! contains( k ) );
+ ADS_POST( ! contains( *k0 ) );
  ADS_INVARIANT( valid( f_root , nullptr , nullptr ) );
  }
 
@@ -254,7 +255,9 @@ bool Treap< K , V >::valid( const Ptr & t , const K * lo , const K * hi )
   const Node * u;
   const K *lo , *hi;
   };
- std::vector< Item > S;  // no recursion
+ // no recursion, and no allocation below a depth of kPath: the check of
+ // an operation does not throw where the operation itself would not
+ ADS::detail::InlineVector< Item , kPath > S;
  if( t )
   S.push_back( Item{ t.get() , lo , hi } );
  while( ! S.empty() ) {

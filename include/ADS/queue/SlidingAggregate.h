@@ -12,7 +12,8 @@
  *   whole, an item entering by \f$ s \gets s \oplus x \f$ and leaving by
  *   \f$ s \gets x^{-1} \oplus s \f$ (subtract-on-evict, \f$ O( 1 ) \f$),
  *   and rebuilt from the items every `period()` removals when the values
- *   are not exact (floating point), \f$ O( 1 ) \f$ amortized;
+ *   are not exact (floating point), \f$ O( 1 + n / p ) \f$ amortized with
+ *   \f$ p \f$ the period, i.e., \f$ O( 1 ) \f$ when \f$ p \ge n \f$;
  * - with `Amortized` and a selective `G` whose values compare by `==`
  *   (the least, the largest), a deque of the candidates keeps those items
  *   that no later item absorbs, so that the front candidate is the
@@ -287,7 +288,7 @@ class CellArray
 
  /// \f$ x \f$ in a new cell on top, with the summary \f$ s \f$
  template< class U , class S >
- void push( U && x , S && s ) {
+ ADS_LEVEL_TAG void push( U && x , S && s ) {
   ADS_PRE( f_hi < f_cap );
   std::construct_at( f_a + f_hi , Cell{ Item( std::forward< U >( x ) ) ,
 				       Summary( std::forward< S >( s ) ) } );
@@ -295,13 +296,13 @@ class CellArray
   }
 
  /// the top cell destroyed
- void pop( void ) {
+ ADS_LEVEL_TAG void pop( void ) {
   ADS_PRE( f_hi > f_lo );
   std::destroy_at( f_a + --f_hi );
   }
 
  /// the bottom cell destroyed
- void popBottom( void ) {
+ ADS_LEVEL_TAG void popBottom( void ) {
   ADS_PRE( f_hi > f_lo );
   std::destroy_at( f_a + f_lo++ );
   }
@@ -333,19 +334,17 @@ class RealTimeRotation
  using Item = typename Link::Item;                         ///< the items
  using Array = CellArray< Item , typename Link::Summary >;  ///< a stack
 
- /// the empty queue, its cells pushed by `l`
- explicit RealTimeRotation( Link l = Link() )
-     : f_R( 1 ) , f_link( std::move( l ) ) { }
+ /// the empty queue, its cells pushed by `l`; it allocates nothing, the
+ /// first `push()` does
+ explicit RealTimeRotation( Link l = Link() ) : f_link( std::move( l ) ) { }
 
  /// a copy, item by item
- RealTimeRotation( const RealTimeRotation & o )
-     : f_R( 1 ) , f_link( o.f_link ) {
+ RealTimeRotation( const RealTimeRotation & o ) : f_link( o.f_link ) {
   o.forEach( [ & ]( const Item & x ) { push( x ); } );
   }
 
- /// the items of `o`, which is left empty
- RealTimeRotation( RealTimeRotation && o ) noexcept
-     : f_R( 1 ) , f_link( o.f_link ) {
+ /// the items of `o`, which is left empty; it allocates nothing
+ RealTimeRotation( RealTimeRotation && o ) noexcept : f_link( o.f_link ) {
   swap( o );
   }
 
@@ -382,7 +381,7 @@ class RealTimeRotation
  void push( const Item & x );
 
  /// the first item removed from the front, and three moves of a rotation
- Item pop( void );
+ ADS_LEVEL_TAG Item pop( void );
 
  /// no item
  void clear( void ) {
@@ -517,7 +516,7 @@ class SlidingAggregate
  /// \end{array}}
  /// \f]
  /// \post one item more
- void enqueue( const Value & x ) {
+ ADS_LEVEL_TAG void enqueue( const Value & x ) {
   [[maybe_unused]] const std::size_t n = size();
   f_w.push( x );
   ADS_POST( size() == n + 1 );
@@ -544,7 +543,7 @@ class SlidingAggregate
  /// and the aggregate is \f$ \mathrm{top}( S ) \oplus b \f$.
  /// \pre the window is not empty
  /// \post one item less
- Value dequeue( void ) {
+ ADS_LEVEL_TAG Value dequeue( void ) {
   ADS_PRE( ! empty() );
   [[maybe_unused]] const std::size_t n = size();
   Value x = f_w.pop();
@@ -554,7 +553,7 @@ class SlidingAggregate
 
  /// the item at the front
  /// \pre the window is not empty
- [[nodiscard]] const Value & top( void ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const Value & top( void ) const {
   ADS_PRE( ! empty() );
   return( f_w.front() );
   }
@@ -582,7 +581,7 @@ class SlidingAggregate
 
  /// sets the period of the rebuilding to \f$ p \f$
  /// \pre \f$ p \ge 1 \f$
- void period( std::size_t p )
+ ADS_LEVEL_TAG void period( std::size_t p )
   requires( kind == window_kind::subtract_on_evict )
  {
   ADS_PRE( p >= 1 );

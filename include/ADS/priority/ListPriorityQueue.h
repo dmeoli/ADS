@@ -18,6 +18,10 @@
  * `size()` counts its cells. The operations are defined in
  * `ListPriorityQueue.tpp`.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): an
+ * insertion and a decrease give the strong guarantee, the new cell made
+ * before the old one is removed.
+ *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 10.1.1,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap10.pdf
  *
@@ -92,7 +96,7 @@ class ListPriorityQueue
  /// \end{array}}
  /// \f]
  /// \pre the queue is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// removes the item of smallest priority and returns it, in \f$ O( 1 ) \f$
  /// time if sorted and \f$ O( n ) \f$ otherwise
@@ -109,7 +113,7 @@ class ListPriorityQueue
  /// \f]
  /// \pre the queue is not empty
  /// \post one item less, none of smaller priority than the one removed
- T deleteMin( void );
+ ADS_LEVEL_TAG T deleteMin( void );
 
  /// inserts \f$ x \f$ with the priority \f$ p \f$ and gives its handle, in
  /// \f$ O( n ) \f$ time if sorted and \f$ O( 1 ) \f$ otherwise
@@ -127,7 +131,7 @@ class ListPriorityQueue
  /// \end{array}}
  /// \f]
  /// \post one item more
- Handle insert( const T & x , const P & p );
+ ADS_LEVEL_TAG Handle insert( const T & x , const P & p );
 
  /// lowers to \f$ p \f$ the priority of the item of the handle \f$ y \f$,
  /// which stays valid, in \f$ O( n ) \f$ time if sorted and \f$ O( 1 ) \f$
@@ -148,7 +152,7 @@ class ListPriorityQueue
  /// \pre \f$ y \f$ is an item of this queue and \f$ p \f$ is not larger
  ///      than its priority
  /// \post \f$ y \f$ has the priority \f$ p \f$
- void decrease( Handle & y , const P & p );
+ ADS_LEVEL_TAG void decrease( Handle & y , const P & p );
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

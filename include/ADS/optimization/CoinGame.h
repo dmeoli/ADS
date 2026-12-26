@@ -87,7 +87,7 @@ namespace ADS
 /// \end{array}}
 /// \f]
 template< class T >
-T coinsInALine( const std::vector< T > & V );
+ADS_LEVEL_TAG T coinsInALine( const std::vector< T > & V );
 
 /*--------------------------------------------------------------------------*/
 

@@ -150,14 +150,14 @@ class BinaryTree
  /// \pre \f$ t \f$ is a root, not this node nor the root of its tree (which
  ///      would make a cycle), and the left child is missing
  /// \post \f$ t \f$ is the left child
- void insertLeft( BinaryTree * t );
+ ADS_LEVEL_TAG void insertLeft( BinaryTree * t );
 
  /// inserts the tree \f$ t \f$ as the right child, which must be missing,
  /// as `insertLeft()` does on the left
  /// \pre \f$ t \f$ is a root, not this node nor the root of its tree (which
  ///      would make a cycle), and the right child is missing
  /// \post \f$ t \f$ is the right child
- void insertRight( BinaryTree * t );
+ ADS_LEVEL_TAG void insertRight( BinaryTree * t );
 
  /// destroys the left subtree
  void deleteLeft( void );
@@ -179,21 +179,21 @@ class BinaryTree
  /// \end{array}}
  /// \f]
  /// \post the left child is missing and the result is nil or a root
- [[nodiscard]] BinaryTree * detachLeft( void );
+ ADS_LEVEL_TAG [[nodiscard]] BinaryTree * detachLeft( void );
 
  /// detaches the right subtree without destroying it: it becomes a root,
  /// owned by the caller; nil if there is none, as `detachLeft()` does on
  /// the left
  /// \post the right child is missing and the result is nil or a root
- [[nodiscard]] BinaryTree * detachRight( void );
+ ADS_LEVEL_TAG [[nodiscard]] BinaryTree * detachRight( void );
 
 /*--------------------------------------------------------------------------*/
  private:
  /// \f$ t \f$ as the child `child`, missing
- void insert( BinaryTree *& child , BinaryTree * t );
+ ADS_LEVEL_TAG void insert( BinaryTree *& child , BinaryTree * t );
 
  /// the subtree of the child `child`, detached
- BinaryTree * detach( BinaryTree *& child );
+ ADS_LEVEL_TAG BinaryTree * detach( BinaryTree *& child );
 
  /// each child of this node has it as its parent (the links that a
  /// change of the tree touches), \f$ O( 1 ) \f$ per child
@@ -324,7 +324,7 @@ std::string to_list( const BinaryTree< T > * t );
 /// \pre \f$ s \f$ is the list of a binary tree, and `>>` reads each atom
 ///      whole (e.g., `8x` is not an `int`)
 template< class T >
-BinaryTree< T > * from_list( std::string_view s );
+ADS_LEVEL_TAG BinaryTree< T > * from_list( std::string_view s );
 
 /// the binary tree that represents the ordered tree \f$ t \f$ (figure 5.9):
 /// the left child of a node is its first child in \f$ t \f$, the right one
@@ -345,19 +345,19 @@ BinaryTree< T > * from_list( std::string_view s );
 /// \f]
 /// \pre \f$ t \f$ is a node
 template< class T >
-BinaryTree< T > * to_binary( const Tree< T > * t );
+ADS_LEVEL_TAG BinaryTree< T > * to_binary( const Tree< T > * t );
 
 /// the place \f$ d i + j \f$ of the \f$ j \f$-th child,
 /// \f$ 1 \le j \le d \f$, of the node in the place \f$ i \f$ of a complete
 /// \f$ d \f$-ary tree stored in a vector
 /// \pre \f$ i \ge 0 \f$, \f$ d \ge 1 \f$, \f$ 1 \le j \le d \f$, and
 ///      \f$ d i + j \f$ fits in a `long`
-inline long dary_child( long i , long d , long j );
+ADS_LEVEL_TAG inline long dary_child( long i , long d , long j );
 
 /// the place \f$ \lfloor ( i - 1 ) / d \rfloor \f$ of the parent of the
 /// node in the place \f$ i > 0 \f$
 /// \pre \f$ i > 0 \f$, \f$ d \ge 1 \f$
-inline long dary_parent( long i , long d );
+ADS_LEVEL_TAG inline long dary_parent( long i , long d );
 
 /*--------------------------------------------------------------------------*/
 

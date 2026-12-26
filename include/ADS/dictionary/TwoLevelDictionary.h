@@ -24,6 +24,12 @@
  * it into Patricia tries of a block each, linked as a B-tree, for
  * \f$ O( ( p + N_{occ} ) / B + \log_B n ) \f$ transfers.
  *
+ * The sorted strings may repeat, and two anchors then be equal, while the
+ * trie takes distinct strings: it holds each anchor once, and the number
+ * of the distinct anchors below a pattern is mapped to that of all the
+ * anchors below it, so that the bucket scanned is the last of a repeated
+ * anchor, the earlier ones holding only copies of it (since 0.2.0).
+ *
  * The contracts [see `Contract.h`]: those of `FrontCodedDictionary` and of
  * `PatriciaTrie`; each position \f$ r \f$ is such that the strings before
  * \f$ r \f$ are smaller than the pattern (or than \f$ P\# \f$) and those from
@@ -106,7 +112,8 @@ class TwoLevelDictionary
  /// \f]
  /// \post the strings before the result are smaller than \f$ Q \f$, the
  ///       others are not
- [[nodiscard]] std::size_t lexicographicPosition( std::string_view Q ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t
+ lexicographicPosition( std::string_view Q ) const;
 
  /// the number of strings smaller than \f$ P\# \f$, \f$ \# \f$ larger than
  /// every character, i.e., of the strings smaller than \f$ P \f$ or prefixed
@@ -114,7 +121,7 @@ class TwoLevelDictionary
  /// \f$ Q \f$
  /// \post the strings before the result precede \f$ P\# \f$, the others do
  ///       not
- [[nodiscard]] std::size_t prefixEnd( std::string_view P ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t prefixEnd( std::string_view P ) const;
 
  /// the range \f$ [ l , r ) \f$ of the strings prefixed by \f$ P \f$
  ///
@@ -172,12 +179,21 @@ class TwoLevelDictionary
 
 /*--------------------------------------------------------------------------*/
  private:
- /// the anchors of \f$ F \f$, whole
+ /// the distinct anchors of \f$ F \f$, whole, and in `first` the bucket
+ /// of the first of each, then their number, if two are equal (left empty
+ /// otherwise)
  [[nodiscard]] static std::vector< std::string >
- anchorsOf( const FrontCodedDictionary & F );
+ anchorsOf( const FrontCodedDictionary & F ,
+	    std::vector< std::size_t > & first );
+
+ /// the buckets of \f$ F \f$ before the distinct anchor \f$ j \f$
+ [[nodiscard]] std::size_t bucket( std::size_t j ) const;
 
  FrontCodedDictionary f_F;  ///< the lower level
- PatriciaTrie f_T;          ///< the upper level, on the anchors
+ /// the bucket of the first of each distinct anchor, and the number of the
+ /// buckets, if two anchors are equal; empty otherwise
+ std::vector< std::size_t > f_first;
+ PatriciaTrie f_T;  ///< the upper level, on the distinct anchors
 
  };  // end( class TwoLevelDictionary )
 

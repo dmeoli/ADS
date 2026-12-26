@@ -680,7 +680,7 @@ the measured ratios go in the tables of the chapters named in
 
 The measured ratios go in the chapters of the structures, one table per part.
 These are [Table 2.4](02-sequence.md#tab-2-4) for the lists (with the deques of
-chapter 4), [Table 7.4](07-dictionary.md#tab-7-4) for the hash tables, [Table
+chapter 4), [Table 7.5](07-dictionary.md#tab-7-5) for the hash tables, [Table
 8.11](08-tree.md#tab-8-11) for the sorted sets (with the tries of chapter 7 and
 the B-tree of chapter 23), [Table 9.2](09-priority.md#tab-9-2) for the heaps,
 [Table 12.6](12-sort.md#tab-12-6) for the sorts and [Table
@@ -711,18 +711,20 @@ comparison thus enters the summary of the campaign as well
 The program `hashattack` is the experiment of exercise 5.11 of Morin's book:
 $n$ integer keys chosen so that a hash table puts most of them in one place,
 against $n$ random keys. It searches them in `std::unordered_map`, whose hash
-of an integer is the integer itself taken modulo a prime number $P$ of buckets;
-hence the multiples of $P$ collide after `reserve( n )`. Then it searches them
-in `ChainedHashTable` and `OpenHashTable` with `std::hash` on $2^d$ places,
-where the multiples of $2^{20}$ collide while $2^d \le 2^{20}$. Finally, it
-searches them in the same two tables with the multiplicative and the tabulation
-hashing of [Morin 2013, §5.1.1 and §5.2.3](Z-bibliography.md#ref-morin-cpp).
-This attack makes each search in the first two kinds of tables cost $\Theta( n
-)$, and therefore the cells of the case `find-attack` should grow linearly with
-$n$ (at the sizes 1000, 4000 and 16000 by default). In the randomized tables,
-instead, a search should stay at $O( 1 )$ expected, as in the case
-`find-random`. We expect the campaign to confirm the shape of this growth,
-which the chapter of the dictionaries reports.
+of an integer is the integer itself (in libstdc++ and libc++, not in the
+library of MSVC, which hashes it by FNV-1a) taken modulo a prime number $P$ of
+buckets; hence the multiples of $P$ collide after `reserve( n )`. Then it
+searches them in `ChainedHashTable` and `OpenHashTable` with `std::hash` on
+$2^d$ places, where the multiples of $2^{20}$ collide while $2^d \le 2^{20}$
+(as at the default sizes). Finally, it searches them in the same two tables
+with the multiplicative and the tabulation hashing of [Morin 2013, §5.1.1 and
+§5.2.3](Z-bibliography.md#ref-morin-cpp). With these two libraries, this attack
+makes each search in the first two kinds of tables cost $\Theta( n )$, and
+therefore the cells of the case `find-attack` should grow linearly with $n$ (at
+the sizes 1000, 4000 and 16000 by default). In the randomized tables, instead,
+a search should stay at $O( 1 )$ expected, as in the case `find-random`. We
+expect the campaign to confirm the shape of this growth, which the chapter of
+the dictionaries reports.
 
 ## B.7 Where the numbers go {#sec-B-7}
 
@@ -817,8 +819,8 @@ figures and the competitors in its complementary ochre and in grays, as
 ratio of the time of the fastest competitor to that of ADS at the largest
 number of threads of each panel, which fills the tables of the sections that
 the entries name ([Table 10.4](10-set.md#tab-10-4), [Table
-24.2](24-concurrent.md#tab-24-2), [Table 24.3](24-concurrent.md#tab-24-3),
-[Table 24.6](24-concurrent.md#tab-24-6), [Table
+24.3](24-concurrent.md#tab-24-3), [Table 24.4](24-concurrent.md#tab-24-4),
+[Table 24.7](24-concurrent.md#tab-24-7), [Table
 25.4](25-parallel.md#tab-25-4) and [Table 25.5](25-parallel.md#tab-25-5));
 these tables are empty until the campaign, and the figures enter the sections
 with its numbers.

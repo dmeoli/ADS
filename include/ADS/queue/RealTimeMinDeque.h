@@ -99,16 +99,15 @@ class RealTimeMinDeque
  public:
  using Item = T;  ///< the type of the items
 
- /// the empty deque, ordered by `less`
- explicit RealTimeMinDeque( C less = C() )
-     : f_A{ Array( 16 ) , Array( 16 ) } , f_cells( std::move( less ) ) { }
+ /// the empty deque, ordered by `less`; it allocates nothing, the first
+ /// push does
+ explicit RealTimeMinDeque( C less = C() ) : f_cells( std::move( less ) ) { }
 
  /// a copy, item by item, in \f$ O( n ) \f$ time
  RealTimeMinDeque( const RealTimeMinDeque & o );
 
- /// the items of `o`, which is left empty
- RealTimeMinDeque( RealTimeMinDeque && o ) noexcept
-     : f_A{ Array( 16 ) , Array( 16 ) } , f_cells( o.f_cells ) {
+ /// the items of `o`, which is left empty; it allocates nothing
+ RealTimeMinDeque( RealTimeMinDeque && o ) noexcept : f_cells( o.f_cells ) {
   swap( o );
   }
 
@@ -158,7 +157,7 @@ class RealTimeMinDeque
 
  /// the least item, the lesser of the minima of the two stacks
  /// \pre the deque is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// `f( x )` on the items from the front to the back, \f$ O( n ) \f$
  template< class F >
@@ -178,7 +177,7 @@ class RealTimeMinDeque
  static constexpr std::size_t kSmall = 32;
 
  /// \f$ x \f$ on the side \f$ s \f$ (0 the front, 1 the back)
- void push( int s , const T & x );
+ ADS_LEVEL_TAG void push( int s , const T & x );
 
  /// the item removed from the side \f$ s \f$, or from the other one if
  /// \f$ s \f$ is empty, which then has one item
@@ -205,10 +204,10 @@ class RealTimeMinDeque
  /// \end{array}}
  /// \f]
  /// (`push()` runs the lines 5 and 6 after its push on \f$ A_s \f$).
- T pop( int s );
+ ADS_LEVEL_TAG T pop( int s );
 
  /// the item at the end \f$ s \f$
- const T & end( int s ) const;
+ ADS_LEVEL_TAG const T & end( int s ) const;
 
  /// whether a rebuild is due: a side larger than \f$ 3 m + 1 \f$, or
  /// half full
@@ -256,7 +255,7 @@ class RealTimeMinDeque
  void start( void );
 
  /// at most \f$ k \f$ copies of the rebuild going on
- void steps( int k );
+ ADS_LEVEL_TAG void steps( int k );
 
  std::array< Array , 2 > f_A;           ///< the front and the back
  std::array< Array , 2 > f_new;         ///< the new arrays of a rebuild

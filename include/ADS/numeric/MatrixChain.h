@@ -15,7 +15,9 @@
  * filled by increasing length \f$ h = j - i + 1 \f$ in \f$ O( n^3 ) \f$ time,
  * with \f$ S[ i ][ j ] \f$ the best \f$ k \f$, from which `parenthesization()`
  * (the stampaPar() of the book) writes the parenthesization in
- * \f$ O( n ) \f$.
+ * \f$ O( n ) \f$ appends to one string, \f$ O( n \log n ) \f$ characters
+ * with the digits of the indices (each part appended in place, not copied
+ * up the tree of the splits, since 0.2.0).
  *
  * The contracts [see `Contract.h`]: the vector of the sizes
  * \f$ c_0 , \ldots , c_n \f$ has \f$ n + 1 \ge 1 \f$ positive items, and the
@@ -85,7 +87,8 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \pre \f$ c \f$ is not empty and its items are positive (audit)
-inline std::pair< long , std::vector< std::vector< std::size_t > > >
+ADS_LEVEL_TAG inline std::pair< long ,
+				std::vector< std::vector< std::size_t > > >
 matrixChain( const std::vector< long > & c );
 
 /// the parenthesization of \f$ A_i \cdots A_j \f$ by the splits \f$ S \f$,
@@ -102,7 +105,7 @@ matrixChain( const std::vector< long > & c );
 /// \end{array}}
 /// \f]
 /// \pre \f$ i \le j < n \f$
-inline std::string
+ADS_LEVEL_TAG inline std::string
 parenthesization( const std::vector< std::vector< std::size_t > > & S ,
 		  std::size_t i , std::size_t j );
 

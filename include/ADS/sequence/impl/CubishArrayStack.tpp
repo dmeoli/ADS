@@ -36,11 +36,13 @@ CubishArrayStack< T >::CubishArrayStack( const CubishArrayStack & o )
 template< class T >
 CubishArrayStack< T >::CubishArrayStack( CubishArrayStack && o ) noexcept
     : f_mids( std::move( o.f_mids ) ) , f_spare( std::move( o.f_spare ) ) ,
+      f_spareMid( std::move( o.f_spareMid ) ) ,
       f_n( std::exchange( o.f_n , 0 ) ) , f_b( std::exchange( o.f_b , 16 ) ) ,
       f_lg( std::exchange( o.f_lg , 4 ) )
 {
  o.f_mids.clear();
  o.f_spare.clear();
+ o.f_spareMid = Mid();
  }
 
 template< class T >
@@ -56,6 +58,7 @@ void CubishArrayStack< T >::swap( CubishArrayStack & o ) noexcept
 {
  f_mids.swap( o.f_mids );
  f_spare.swap( o.f_spare );
+ std::swap( f_spareMid , o.f_spareMid );
  std::swap( f_n , o.f_n );
  std::swap( f_b , o.f_b );
  std::swap( f_lg , o.f_lg );
@@ -71,9 +74,10 @@ std::size_t CubishArrayStack< T >::capacity( void ) const
  }
 
 template< class T >
-typename CubishArrayStack< T >::Mid
-CubishArrayStack< T >::newMid( void ) const
+typename CubishArrayStack< T >::Mid CubishArrayStack< T >::newMid( void )
 {
+ if( f_spareMid.L )  // the one kept, with no leaf
+  return( std::exchange( f_spareMid , Mid() ) );
  Mid M;
  M.L = std::make_unique< Leaf[] >( 2 * f_b );
  return( M );
@@ -90,10 +94,21 @@ std::unique_ptr< T[] > CubishArrayStack< T >::newLeaf( void )
  }
 
 template< class T >
-void CubishArrayStack< T >::freeLeaf( std::unique_ptr< T[] > a )
+void CubishArrayStack< T >::freeLeaf( std::unique_ptr< T[] > a ) noexcept
 {
- if( f_spare.size() < 4 )  // enough for the cascades of one operation
+ // kept in the room made by spareLeaves(), so that nothing is allocated
+ if( f_spare.size() < f_spare.capacity() )
   f_spare.push_back( std::move( a ) );
+ }
+
+template< class T >
+void CubishArrayStack< T >::spareLeaves( std::size_t k )
+{
+ if( f_spare.size() >= k )
+  return;
+ f_spare.reserve( k + 4 );
+ while( f_spare.size() < k )
+  f_spare.push_back( std::make_unique< T[] >( f_b ) );
  }
 
 template< class T >
@@ -228,7 +243,7 @@ void CubishArrayStack< T >::rebuild( std::size_t n )
  for( std::size_t i = 0 ; i < f_n ; ++i ) {
   if( o.f_mids.empty() || ( o.f_mids.back().n == C ) )
    o.f_mids.push_back( o.newMid() );
-  o.pushBack( o.f_mids.back() , std::move( ( *this )[ i ] ) );
+  o.pushBack( o.f_mids.back() , T( std::move_if_noexcept( ( *this )[ i ] ) ) );
   }
  o.f_n = f_n;
  swap( o );
@@ -243,9 +258,13 @@ void CubishArrayStack< T >::insert( std::size_t i , const T & x )
  if( f_n + 1 > 8 * f_b * f_b * f_b )
   rebuild( f_n + 1 );
  const std::size_t C = f_b * f_b;
- if( f_mids.empty() || ( f_mids.back().n == C ) )
-  f_mids.push_back( newMid() );
+ const bool grow = f_mids.empty() || ( f_mids.back().n == C );
  const std::size_t k = i >> ( 2 * f_lg );
+ // a leaf for each step of the cascade and one for the last insertion,
+ // then the new middle block, before any item moves
+ spareLeaves( f_mids.size() + ( grow ? 1 : 0 ) - k );
+ if( grow )
+  f_mids.push_back( newMid() );
  for( std::size_t j = f_mids.size() - 1 ; j > k ; --j )
   pushFront( f_mids[ j ] , popBack( f_mids[ j - 1 ] ) );
  insert( f_mids[ k ] , i & ( C - 1 ) , std::move( y ) );
@@ -261,11 +280,15 @@ void CubishArrayStack< T >::erase( std::size_t i )
  [[maybe_unused]] const std::size_t n = f_n;
  const std::size_t C = f_b * f_b;
  const std::size_t k = i >> ( 2 * f_lg );
+ spareLeaves( f_mids.size() - k );  // a leaf for each step
  erase( f_mids[ k ] , i & ( C - 1 ) );
  for( std::size_t j = k + 1 ; j < f_mids.size() ; ++j )
   pushBack( f_mids[ j - 1 ] , popFront( f_mids[ j ] ) );
- if( f_mids.back().n == 0 )
+ if( f_mids.back().n == 0 ) {  // kept for the next push, if none is
+  if( ! f_spareMid.L )
+   f_spareMid = std::move( f_mids.back() );
   f_mids.pop_back();
+  }
  --f_n;
  if( ( f_b > 16 ) && ( 8 * f_n < f_b * f_b * f_b ) )
   rebuild( f_n );
@@ -278,6 +301,7 @@ void CubishArrayStack< T >::clear( void )
 {
  f_mids.clear();
  f_spare.clear();
+ f_spareMid = Mid();
  f_n = 0;
  f_b = 16;
  f_lg = 4;

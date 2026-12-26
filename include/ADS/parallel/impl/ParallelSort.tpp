@@ -67,10 +67,7 @@ auto fromRadixKey( K k )
 template< class T >
 auto sortKey( T x )
 {
- if constexpr( std::is_floating_point_v< T > )
-  if( x == T( 0 ) )
-   x = T( 0 );
- return( radixKey( x ) );
+ return( orderedBits( x ) );
  }
 
 /// whether the distribution writes the items a line of the cache at a
@@ -485,12 +482,21 @@ void distribute( E & ex , Store && A , C & less , const K & cls , int depth )
 	    [ & ]( std::size_t a , std::size_t b ) {
   return( start[ a + 1 ] - start[ a ] > start[ b + 1 ] - start[ b ] );
   } );
+ // (a bucket of equality among them is moved back on all the threads, and
+ // the larger buckets after it are still sorted on all of them)
  std::size_t first = 0;
  for( ; first < k ; ++first ) {
   const std::size_t b = order[ first ] , s = start[ b ] ,
   m = start[ b + 1 ] - s;
-  if( ( m <= n / p ) || cls.equal( b ) )
+  if( m <= n / p )
    break;
+  if( cls.equal( b ) ) {
+   parallelFor( ex , 0 , m , [ & ]( std::size_t i ) {
+    A[ s + i ] = std::move( B[ s + i ] );
+    std::destroy_at( B + s + i );
+    } );
+   continue;
+   }
   std::vector< T > v( m );
   parallelFor( ex , 0 , m , [ & ]( std::size_t i ) {
    v[ i ] = std::move( B[ s + i ] );
@@ -585,17 +591,24 @@ bool fewRuns( E & ex , Store && A , C & less )
    1 );
  if( many.load() )
   return( false );
+ // the end of the run q of the block b
+ const auto endOf = [ & ]( std::size_t b , std::size_t q ) {
+  return( q + 1 < R[ b ].size() ? R[ b ][ q + 1 ].first : n * ( b + 1 ) / B );
+  };
+ parallelFor(  // the decreasing runs reversed, each block by its thread
+   ex , 0 , B ,
+   [ & ]( std::size_t b ) {
+    for( std::size_t q = 0 ; q < R[ b ].size() ; ++q )
+     if( R[ b ][ q ].second )
+      std::reverse( A.begin() + std::ptrdiff_t( R[ b ][ q ].first ) ,
+		    A.begin() + std::ptrdiff_t( endOf( b , q ) ) );
+    } ,
+   1 );
  std::vector< std::pair< T * , T * > > runs;
  for( std::size_t b = 0 ; b < B ; ++b )
-  for( std::size_t q = 0 ; q < R[ b ].size() ; ++q ) {
-   const std::size_t s = R[ b ][ q ].first , e = q + 1 < R[ b ].size()
-						  ? R[ b ][ q + 1 ].first
-						  : n * ( b + 1 ) / B;
-   if( R[ b ][ q ].second )
-    std::reverse( A.begin() + std::ptrdiff_t( s ) ,
-		  A.begin() + std::ptrdiff_t( e ) );
-   runs.emplace_back( A.data() + s , A.data() + e );
-   }
+  for( std::size_t q = 0 ; q < R[ b ].size() ; ++q )
+   runs.emplace_back( A.data() + R[ b ][ q ].first ,
+		      A.data() + endOf( b , q ) );
  if constexpr( std::is_trivially_copyable_v< T > ) {
   ScratchBuffer< T > buf( n );
   multiwayMerge( ex , runs , buf.data() , less );

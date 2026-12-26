@@ -18,8 +18,10 @@
  * - `sampleByDictionary()` keeps the random positions in a hash
  *   table, the repeated ones drawn again; with \f$ n \leq N / 2 \f$ a draw
  *   repeats with probability below \f$ 1 / 2 \f$, hence \f$ O( n ) \f$
- *   expected time and space, and for \f$ n > N / 2 \f$ the
- *   \f$ N - n \f$ positions left out are drawn instead.
+ *   expected draws and space, and \f$ O( n \log n ) \f$ time with the sort
+ *   of the positions, and for \f$ n > N / 2 \f$ the \f$ N - n \f$
+ *   positions left out are drawn instead, the others then given in
+ *   \f$ O( N ) \f$ by a scan.
  * - `sampleBySorting()` sorts the positions drawn by a bucket sort:
  *   \f$ n \f$ random positions sorted by \f$ n \f$ buckets of width
  *   \f$ \lceil N / n \rceil \f$, \f$ O( 1 ) \f$ expected items each, sorted
@@ -152,8 +154,9 @@ namespace ADS
 /// \pre \f$ n \le N \f$
 /// \post \f$ n \f$ distinct positions below \f$ N \f$, sorted (audit)
 template< class R >
-std::vector< std::size_t > sampleBySwaps( std::size_t n , std::size_t N ,
-					  R & g );
+ADS_LEVEL_TAG std::vector< std::size_t > sampleBySwaps( std::size_t n ,
+							std::size_t N ,
+							R & g );
 
 /// \f$ n \f$ of the positions \f$ 0 , \ldots , N - 1 \f$, sorted, by a hash
 /// table of those drawn
@@ -176,8 +179,8 @@ std::vector< std::size_t > sampleBySwaps( std::size_t n , std::size_t N ,
 /// \pre \f$ n \le N \f$
 /// \post \f$ n \f$ distinct positions below \f$ N \f$, sorted (audit)
 template< class R >
-std::vector< std::size_t > sampleByDictionary( std::size_t n , std::size_t N ,
-					       R & g );
+ADS_LEVEL_TAG std::vector< std::size_t >
+sampleByDictionary( std::size_t n , std::size_t N , R & g );
 
 /// \f$ n \f$ of the positions \f$ 0 , \ldots , N - 1 \f$, sorted, by a
 /// bucket sort of random positions; the rounds of draws go to `*rounds`, if
@@ -204,9 +207,9 @@ std::vector< std::size_t > sampleByDictionary( std::size_t n , std::size_t N ,
 /// \pre \f$ n \le N \f$
 /// \post \f$ n \f$ distinct positions below \f$ N \f$, sorted (audit)
 template< class R >
-std::vector< std::size_t > sampleBySorting( std::size_t n , std::size_t N ,
-					    R & g ,
-					    std::size_t * rounds = nullptr );
+ADS_LEVEL_TAG std::vector< std::size_t >
+sampleBySorting( std::size_t n , std::size_t N , R & g ,
+		 std::size_t * rounds = nullptr );
 
 /// \f$ n \f$ of the positions \f$ 0 , \ldots , N - 1 \f$, sorted, by the
 /// gaps of Vitter's Algorithm D (A when \f$ 13 n \ge N \f$); the random
@@ -236,9 +239,9 @@ std::vector< std::size_t > sampleBySorting( std::size_t n , std::size_t N ,
 /// \pre \f$ n \le N \f$
 /// \post \f$ n \f$ distinct positions below \f$ N \f$, sorted (audit)
 template< class R >
-std::vector< std::size_t > sampleBySkips( std::size_t n , std::size_t N ,
-					  R & g ,
-					  std::size_t * randoms = nullptr );
+ADS_LEVEL_TAG std::vector< std::size_t >
+sampleBySkips( std::size_t n , std::size_t N , R & g ,
+	       std::size_t * randoms = nullptr );
 
 /// \f$ n \f$ items of the stream \f$ S \f$, in the order of \f$ S \f$, by
 /// the \f$ n \f$ largest of random keys, as if the length of \f$ S \f$ were
@@ -263,8 +266,8 @@ std::vector< std::size_t > sampleBySkips( std::size_t n , std::size_t N ,
 /// \f]
 /// \pre \f$ n \le |S| \f$
 template< class T , class R >
-std::vector< T > heapSampling( const std::vector< T > & S , std::size_t n ,
-			       R & g );
+ADS_LEVEL_TAG std::vector< T > heapSampling( const std::vector< T > & S ,
+					     std::size_t n , R & g );
 
 /// \f$ n \f$ items of \f$ [ \mathit{first} , \mathit{last} ) \f$, a stream
 /// of unknown length, by the skips of Algorithm L, in no particular order;

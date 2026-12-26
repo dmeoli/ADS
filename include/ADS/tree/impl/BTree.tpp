@@ -79,39 +79,52 @@ void BTree< K , V , P >::insert( const K & key , const V & val )
    return;
    }
  const std::size_t full = std::size_t( 2 * f_t - 1 );
+ // key and val may be items of the tree, which a split moves or frees:
+ // copied before the first split, which is rare, and read from the copy
+ std::optional< std::pair< K , V > > own;
+ const K * k = &key;
+ const V * v = &val;
  if( ! f_root )
   f_root = std::make_unique< Node >();
  if( f_root->k.size() == full ) {  // the root splits: one level up
   auto s = std::make_unique< Node >();
   s->c.push_back( std::move( f_root ) );
   f_root = std::move( s );
+  own.emplace( key , val );  // the first split
+  k = &own->first;
+  v = &own->second;
   split( f_root.get() , 0 );
   }
  Node * x = f_root.get();
  for( ; ; ) {
-  std::size_t i = place( x , key );
-  if( ( i < x->k.size() ) && ! ( key < x->k[ i ] ) ) {
-   x->v[ i ] = val;  // the new value replaces it
+  std::size_t i = place( x , *k );
+  if( ( i < x->k.size() ) && ! ( *k < x->k[ i ] ) ) {
+   x->v[ i ] = *v;  // the new value replaces it
    break;
    }
   if( x->leaf() ) {
-   x->k.insert( x->k.begin() + i , key );
-   x->v.insert( x->v.begin() + i , val );
+   x->k.insert( x->k.begin() + i , *k );
+   x->v.insert( x->v.begin() + i , *v );
    ++f_size;
    break;
    }
   if( x->c[ i ]->k.size() == full ) {
+   if( ! own ) {
+    own.emplace( key , val );
+    k = &own->first;
+    v = &own->second;
+    }
    split( x , i );
-   if( x->k[ i ] < key )
+   if( x->k[ i ] < *k )
     ++i;
-   else if( ! ( key < x->k[ i ] ) ) {
-    x->v[ i ] = val;
+   else if( ! ( *k < x->k[ i ] ) ) {
+    x->v[ i ] = *v;
     break;
     }
    }
   x = x->c[ i ].get();
   }
- ADS_POST( contains( key ) );
+ ADS_POST( contains( *k ) );
  ADS_INVARIANT( [ & ]( void ) {
   int d = -1;
   return( valid( f_root.get() , nullptr , nullptr , 0 , d , true ) );
@@ -121,39 +134,52 @@ template< std::totally_ordered K , class V , class P >
 void BTree< K , V , P >::insertPlain( const K & key , const V & val )
 {
  const std::size_t full = std::size_t( 2 * f_t - 1 );
+ // key and val may be items of the tree, which a split moves or frees:
+ // copied before the first split, which is rare, and read from the copy
+ std::optional< std::pair< K , V > > own;
+ const K * k = &key;
+ const V * v = &val;
  if( ! f_root )
   f_root = std::make_unique< Node >();
  if( f_root->k.size() == full ) {  // the root splits: one level up
   auto s = std::make_unique< Node >();
   s->c.push_back( std::move( f_root ) );
   f_root = std::move( s );
+  own.emplace( key , val );  // the first split
+  k = &own->first;
+  v = &own->second;
   split( f_root.get() , 0 );
   }
  Node * x = f_root.get();
  for( ; ; ) {
-  std::size_t i = place( x , key );
-  if( ( i < x->k.size() ) && ! ( key < x->k[ i ] ) ) {
-   x->v[ i ] = val;  // the new value replaces it
+  std::size_t i = place( x , *k );
+  if( ( i < x->k.size() ) && ! ( *k < x->k[ i ] ) ) {
+   x->v[ i ] = *v;  // the new value replaces it
    break;
    }
   if( x->leaf() ) {
-   x->k.insert( x->k.begin() + i , key );
-   x->v.insert( x->v.begin() + i , val );
+   x->k.insert( x->k.begin() + i , *k );
+   x->v.insert( x->v.begin() + i , *v );
    ++f_size;
    break;
    }
   if( x->c[ i ]->k.size() == full ) {
+   if( ! own ) {
+    own.emplace( key , val );
+    k = &own->first;
+    v = &own->second;
+    }
    split( x , i );
-   if( x->k[ i ] < key )
+   if( x->k[ i ] < *k )
     ++i;
-   else if( ! ( key < x->k[ i ] ) ) {
-    x->v[ i ] = val;
+   else if( ! ( *k < x->k[ i ] ) ) {
+    x->v[ i ] = *v;
     break;
     }
    }
   x = x->c[ i ].get();
   }
- ADS_POST( contains( key ) );
+ ADS_POST( contains( *k ) );
  ADS_INVARIANT( [ & ]( void ) {
   int d = -1;
   return( valid( f_root.get() , nullptr , nullptr , 0 , d , true ) );
@@ -219,9 +245,13 @@ template< std::totally_ordered K , class V , class P >
 bool BTree< K , V , P >::remove( Node * x , const K & key )
 {
  const std::size_t t = std::size_t( f_t );
+ // key may be a key of the tree, which a borrow or a merge moves: copied
+ // before the first one, which is rare, and read from the copy
+ std::optional< K > own;
+ const K * k = &key;
  for( ; ; ) {
-  const std::size_t i = place( x , key );
-  const bool here = ( i < x->k.size() ) && ! ( key < x->k[ i ] );
+  const std::size_t i = place( x , *k );
+  const bool here = ( i < x->k.size() ) && ! ( *k < x->k[ i ] );
   if( x->leaf() ) {
    if( ! here )
     return( false );
@@ -250,9 +280,17 @@ bool BTree< K , V , P >::remove( Node * x , const K & key )
     x = x->c[ i + 1 ].get();
     return( remove( x , sk ) );
     }
+   if( ! own ) {
+    own.emplace( key );
+    k = &*own;
+    }
    merge( x , i );        // both children have t - 1
    x = x->c[ i ].get();  // keys: merged around it
    continue;
+   }
+  if( ( x->c[ i ]->k.size() < t ) && ! own ) {
+   own.emplace( key );
+   k = &*own;
    }
   x = x->c[ fill( x , i ) ].get();  // down to a child of >= t keys
   }
@@ -282,6 +320,7 @@ void BTree< K , V , P >::remove( const K & key )
 template< std::totally_ordered K , class V , class P >
 void BTree< K , V , P >::removePlain( const K & key )
 {
+ const detail::Kept key0( key );  // key may be the key removed
  if( f_root && remove( f_root.get() , key ) )
   --f_size;
  if( f_root && f_root->k.empty() ) {  // the root empties: a level less
@@ -290,7 +329,7 @@ void BTree< K , V , P >::removePlain( const K & key )
   else
    f_root = std::move( f_root->c[ 0 ] );
   }
- ADS_POST( ! contains( key ) );
+ ADS_POST( ! contains( *key0 ) );
  ADS_INVARIANT( [ & ]( void ) {
   int d = -1;
   return( valid( f_root.get() , nullptr , nullptr , 0 , d , true ) );

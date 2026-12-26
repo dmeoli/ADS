@@ -51,8 +51,11 @@
  * inspected by a search bounded by a constant for a load at most
  * \f$ 7 / 8 \f$ and a hash that behaves as random.
  *
- * Space: \f$ 16 n \f$ bytes for pairs of 16 bytes, plus 64 bytes per 12
- * places of the index, about \f$ 5.3 \f$ bytes per place, at a load
+ * Space: 16 bytes per pair of 16 bytes in the capacity of the vector of
+ * the pairs, which does not shrink (\f$ 16 n \f$ to about \f$ 32 n \f$
+ * bytes with no removals, up to about \f$ 32 n^* \f$ after removals,
+ * \f$ n^* \f$ the most pairs held), plus 64 bytes per 12 places of the
+ * index, about \f$ 5.3 \f$ bytes per place, at a load
  * between \f$ 7 / 16 \f$ and \f$ 7 / 8 \f$ after the first growth.
  *
  * The iterators are those of the vector of the pairs, constant, in the
@@ -155,8 +158,6 @@
 
 namespace ADS
 {
-
-ADS_ABI_BEGIN
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS DenseHashMap ---------------------------*/
@@ -325,7 +326,7 @@ class DenseHashMap
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is not in the map
- bool remove( const K & k );
+ ADS_LEVEL_TAG bool remove( const K & k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;
@@ -476,7 +477,7 @@ class DenseHashMap
 
  /// the place of the position \f$ p \f$, whose key has the mixed hash
  /// \f$ x \f$
- std::uint32_t & holder( std::uint64_t x , std::size_t p );
+ ADS_LEVEL_TAG std::uint32_t & holder( std::uint64_t x , std::size_t p );
 
  /// the insertion of a pair, the key and the value forwarded
  template< class KK , class VV >
@@ -487,10 +488,10 @@ class DenseHashMap
  /// its value assigned from `a` (a single value) when `Assign`; the value
  /// and true if \f$ k \f$ was not there
  template< bool Assign , class KK , class... Args >
- std::pair< V * , bool > place( KK && k , Args &&... a );
+ ADS_LEVEL_TAG std::pair< V * , bool > place( KK && k , Args &&... a );
 
  /// `remove()` when nobody listens
- bool removePlain( const K & k );
+ ADS_LEVEL_TAG bool removePlain( const K & k );
 
  /// the changes of `insert()`, `try_emplace()` and `remove()` when
  /// someone listens
@@ -608,8 +609,6 @@ class DenseHashMap
  };  // end( class DenseHashMap )
 
 /*--------------------------------------------------------------------------*/
-
-ADS_ABI_END
 
 }  // end( namespace ADS )
 

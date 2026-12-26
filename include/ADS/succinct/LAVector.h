@@ -67,7 +67,10 @@
  * `access()` needs \f$ i < n \f$; the audit of the construction is that
  * `access()` gives back each item, and the postcondition of `nextGEQ()` is
  * that the items before the place are \f$ < x \f$ and the one at it is not.
- * The functions are defined in `LAVector.tpp`.
+ * The items are recomputed from the slopes in `double`, as the construction
+ * computed them, so that a sequence written to a file is read back right
+ * under the same evaluation of the floating point (`FLT_EVAL_METHOD` 0, no
+ * `-ffast-math`). The functions are defined in `LAVector.tpp`.
  *
  * \see A. Boffa, P. Ferragina, G. Vinciguerra, A "learned" approach to
  *      quicken and compress rank/select dictionaries, Proceedings of the
@@ -100,6 +103,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/combinatorial/Bitwise.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/search/PGMIndex.h"
 #include "ADS/succinct/BitVector.h"
 
@@ -154,9 +158,10 @@ class LAVector
  ///     \text{-th place and the table on the high bits of the first items}
  /// \end{array}}
  /// \f]
- /// \pre \f$ x \f$ is non-decreasing (an audit), \f$ n < 2^{32} \f$ and
- ///      \f$ 0 \le c \le 63 \f$
- explicit LAVector( const std::vector< std::uint64_t > & x , int c = 7 );
+ /// \pre \f$ x \f$ is non-decreasing (an audit) and \f$ 0 \le c \le 63 \f$
+ /// \throw std::length_error if \f$ n \ge 2^{32} \f$
+ ADS_LEVEL_TAG explicit LAVector( const std::vector< std::uint64_t > & x ,
+				  int c = 7 );
 
  /// the sequence \f$ x \f$ with the \f$ c \f$ of the fewest bits, among
  /// the odd ones up to \f$ c_{\mathrm{max}} \f$ of `widest()` and the two
@@ -205,7 +210,7 @@ class LAVector
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] std::uint64_t access( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t access( std::size_t i ) const;
 
  /// the item \f$ i \f$, as `access()`
  /// \pre \f$ i < \f$ `size()`
@@ -214,7 +219,7 @@ class LAVector
  /// the \f$ k \f$-th smallest item, i.e., `access( k - 1 )`, the select of
  /// the vector of bits whose 1s are the items
  /// \pre \f$ 1 \le k \le \f$ `size()`
- [[nodiscard]] std::uint64_t select( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t select( std::size_t k ) const;
 
  /// the place of the first item \f$ \ge x \f$, `size()` if there is none,
  /// i.e., the number of items \f$ < x \f$, the rank of the vector of bits
@@ -243,7 +248,7 @@ class LAVector
  /// \f]
  /// \post the items before it are \f$ < x \f$, the one at it is
  ///       \f$ \ge x \f$
- [[nodiscard]] std::size_t nextGEQ( std::uint64_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t nextGEQ( std::uint64_t x ) const;
 
  /// the number of items \f$ < x \f$, as `nextGEQ()`
  [[nodiscard]] std::size_t rank( std::uint64_t x ) const;
@@ -269,6 +274,15 @@ class LAVector
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// first places of the segments increasing from 0 to \f$ n \f$, their
+ /// corrections one after the other in \f$ C \f$ and of at most 64 bits,
+ /// the items not decreasing from \f$ x_0 \f$ to the last one, and the
+ /// tables of the searches those of the constructor, in \f$ O( n ) \f$
+ /// time, the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -326,13 +340,19 @@ class LAVector
   template< class A >
   void persist( A & a ) {
    a( words , width , mask , bits );
-   a.require( ( width >= 0 ) && ( width <= 64 ) &&
-		( words.size() * 64 >= bits ) ,
+   // what the reads assume: a width of at most 56 bits, which one load
+   // of 8 bytes from the first byte of an integer holds, its mask, and
+   // the word after the last integer that the load reaches (none for
+   // the empty integers of an empty LAVector, never read)
+   a.require( ( width >= 0 ) && ( width <= 56 ) &&
+		( mask == ( std::uint64_t( 1 ) << width ) - 1 ) &&
+		( ( words.empty() && ( bits == 0 ) ) ||
+		  ( bits / 64 + 2 <= words.size() ) ) ,
 	      "the integers of a LAVector" );
    }
 
   /// the integers of \f$ v \f$
-  void pack( const std::vector< std::uint64_t > & v ) {
+  ADS_LEVEL_TAG void pack( const std::vector< std::uint64_t > & v ) {
    std::uint64_t top = 0;
    for( const auto x : v )
     top = std::max( top , x );
@@ -399,7 +419,7 @@ class LAVector
 	      std::size_t l , double a );
 
  /// the tables of the searches, once the segments are appended
- void finish( const std::vector< std::uint64_t > & x );
+ ADS_LEVEL_TAG void finish( const std::vector< std::uint64_t > & x );
 
  /// the integer part of \f$ v \f$, 0 below 0 and \f$ 2^{64} - 1 \f$ from
  /// \f$ 2^{64} \f$ on

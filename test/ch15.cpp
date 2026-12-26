@@ -331,7 +331,8 @@ ADS_TEST( "sec15.2.max-flow" )
  // the edges, by every way: no edge, and t unreachable, give 0 and the cut
  // { s }; parallel edges add up, an edge of capacity 0 and a self-loop
  // carry nothing, the antiparallel ones are kept apart; a second maxFlow()
- // starts from the flow there is and finds nothing more; capacities near
+ // starts from the flow there is and finds nothing more, and one for other
+ // ends from that flow made one between them, here none; capacities near
  // the largest long; a chain of 2 10^4 nodes, the deepest augmenting
  // path, whose levels overflowed the stack of the recursive blocking flow
  // of Dinic (each addEdge() checks the network at ADS_CONTRACTS=3, so a
@@ -352,9 +353,12 @@ ADS_TEST( "sec15.2.max-flow" )
   CHECK( N.flow( a ) == 3 && N.flow( b ) == 4 && N.flow( c ) == 7 );
   CHECK( N.flow( c - 6 ) == 0 && N.flow( c - 4 ) == 0 );  // loop, back
   CHECK( N.capacity( c ) == 100 && N.flow( c + 1 ) == -7 );
-  CHECK( N.maxFlow( 3 , 2 , how ) == 0 );  // unreachable
   CHECK( N.minCut( 0 ) ==
 	 std::vector< bool >( { true , false , false , false } ) );
+  CHECK( N.maxFlow( 3 , 2 , how ) == 0 );  // unreachable, from 0 flow
+  CHECK( N.flow( a ) == 0 && N.flow( b ) == 0 && N.flow( c ) == 0 &&
+	 N.minCut( 3 ) ==
+	   std::vector< bool >( { false , false , false , true } ) );
   FlowNetwork B( 3 );
   B.addEdge( 0 , 1 , big );
   B.addEdge( 0 , 1 , big );

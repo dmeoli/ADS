@@ -140,7 +140,7 @@ namespace ADS
 /// \pre the probabilities are positive with sum 1, and each symbol of
 ///      `text` is in `prob`
 template< class C >
-[[nodiscard]] std::pair< Rational , Rational >
+ADS_LEVEL_TAG [[nodiscard]] std::pair< Rational , Rational >
 arithmeticInterval( std::span< const C > text ,
 		    const std::map< C , Rational > & prob );
 
@@ -167,7 +167,7 @@ arithmeticInterval( std::span< const C > text ,
 /// \pre as `arithmeticInterval()`
 /// \post the code, as a fraction, is in \f$ [ l , l + s ) \f$
 template< class C >
-[[nodiscard]] std::string
+ADS_LEVEL_TAG [[nodiscard]] std::string
 arithmeticCodeExact( std::span< const C > text ,
 		     const std::map< C , Rational > & prob );
 
@@ -186,10 +186,11 @@ arithmeticCodeExact( std::span< const C > text ,
 /// 6 & \quad \textbf{return}\ S
 /// \end{array}}
 /// \f]
-/// \pre the probabilities are positive with sum 1, `bits` is a string of
-///      `'0'` and `'1'`
+/// \pre the probabilities are positive with sum 1
+/// \throws malformed_input if `bits` is not a string of `'0'` and `'1'`
+///         (since 0.2.0)
 template< class C >
-[[nodiscard]] std::vector< C >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< C >
 arithmeticDecodeExact( const std::string & bits , std::size_t n ,
 		       const std::map< C , Rational > & prob );
 
@@ -237,7 +238,8 @@ class RangeEncoder
  /// \pre \f$ \mathit{low} < \mathit{high} \le \mathit{total} \le \f$
  ///      `maxTotal()`
  /// \invariant \f$ H - L > M / 4 \f$ after the expansions
- void encode( std::uint64_t low , std::uint64_t high , std::uint64_t total );
+ ADS_LEVEL_TAG void encode( std::uint64_t low , std::uint64_t high ,
+			    std::uint64_t total );
 
  /// the bits that end the code, and the code
  ///
@@ -292,7 +294,7 @@ class RangeDecoder
  /// \f]
  /// \pre \f$ 0 < \mathit{total} \le \f$ `maxTotal()`
  /// \post the result is below `total`
- [[nodiscard]] std::uint64_t target( std::uint64_t total ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t target( std::uint64_t total ) const;
 
  /// narrows the interval to the symbol of cumulative counts
  /// \f$ [ \mathit{low} , \mathit{high} ) \f$ out of `total`, as the encoder
@@ -319,7 +321,8 @@ class RangeDecoder
  /// \pre \f$ \mathit{low} < \mathit{high} \le \mathit{total} \le \f$
  ///      `maxTotal()`
  /// \invariant \f$ L \le v < H \f$
- void consume( std::uint64_t low , std::uint64_t high , std::uint64_t total );
+ ADS_LEVEL_TAG void consume( std::uint64_t low , std::uint64_t high ,
+			     std::uint64_t total );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -357,7 +360,7 @@ class RangeDecoder
 /// \post `arithmeticDecode( result , text.size() , counts , w )` is `text`
 ///       (audit)
 template< class C >
-[[nodiscard]] std::vector< std::uint8_t >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< std::uint8_t >
 arithmeticEncode( std::span< const C > text ,
 		  const std::map< C , std::uint64_t > & counts , int w = 32 );
 
@@ -379,7 +382,7 @@ arithmeticEncode( std::span< const C > text ,
 /// \f]
 /// \pre as `arithmeticEncode()`
 template< class C >
-[[nodiscard]] std::vector< C >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< C >
 arithmeticDecode( std::span< const std::uint8_t > code , std::size_t n ,
 		  const std::map< C , std::uint64_t > & counts , int w = 32 );
 
@@ -408,7 +411,7 @@ arithmeticDecode( std::span< const std::uint8_t > code , std::size_t n ,
 ///      \f$ \sigma \f$
 /// \post `adaptiveArithmeticDecode( result , x.size() , sigma )` is \f$ x \f$
 ///       (audit)
-[[nodiscard]] inline std::vector< std::uint8_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
 adaptiveArithmeticEncode( std::span< const std::uint32_t > x ,
 			  std::uint32_t sigma );
 
@@ -434,7 +437,7 @@ adaptiveArithmeticEncode( std::span< const std::uint32_t > x ,
 /// \end{array}}
 /// \f]
 /// \pre \f$ 1 \le \sigma \le 2^{20} \f$
-[[nodiscard]] inline std::vector< std::uint32_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint32_t >
 adaptiveArithmeticDecode( std::span< const std::uint8_t > code ,
 			  std::size_t n ,
 			  std::uint32_t sigma );

@@ -7,7 +7,9 @@
  * \f$ \Theta( n + m ) \f$ space, adj( u ) in
  * \f$ \Theta( |\mathrm{adj}( u )| ) \f$, hasEdge( u , v ) in
  * \f$ O( |\mathrm{adj}( u )| ) \f$, all the edges in \f$ \Theta( n + m ) \f$,
- * `deleteNode()` in \f$ O( n + m ) \f$.
+ * `deleteNode()` in \f$ O( \mathit{bound} + m ) \f$. `insertNode()` may move
+ * the lists, so that the iterators and the references of `neighbors()`
+ * and those that `forEachAdj()` passes are no longer valid after it.
  *
  * The contracts [see `Contract.h`]: `insertEdge()` and `deleteEdge()` need two
  * distinct nodes, `deleteNode()`, `adj()`, `forEachAdj()` and `forEachEdge()`
@@ -73,6 +75,11 @@
 namespace ADS
 {
 
+namespace detail
+{
+struct ListGraphReverse;  // [see transpose() in Visit.h]
+}
+
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS ListGraph -----------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -98,17 +105,17 @@ class ListGraph : public GraphNodes< T > ,
 
  /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$, with no edge
  /// \pre \f$ n \ge 0 \f$
- explicit ListGraph( int n = 0 , bool directed = true );
+ ADS_LEVEL_TAG explicit ListGraph( int n = 0 , bool directed = true );
 
  /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$, with no edge, and
  /// the static observers `o...` of `Policy`, which must outlive it
  /// \pre \f$ n \ge 0 \f$
  template< class... O >
   requires( sizeof...( O ) > 0 )
- ListGraph( int n , bool directed , O &... o );
+ ADS_LEVEL_TAG ListGraph( int n , bool directed , O &... o );
 
  /// a new node, with no edge, and its name
- int insertNode( const T & t = T() );
+ ADS_LEVEL_TAG int insertNode( const T & t = T() );
 
  /// the edge \f$ ( u , v ) \f$, or \f$ [ u , v ] \f$, of weight \f$ w \f$;
  /// only the weight changes if it is there, \f$ O( \deg( u ) ) \f$ time
@@ -154,7 +161,8 @@ class ListGraph : public GraphNodes< T > ,
   cut( u , v );
   }
 
- /// removes the node \f$ u \f$ and its edges, \f$ O( n + m ) \f$ time
+ /// removes the node \f$ u \f$ and its edges, \f$ O( \mathit{bound} + m )
+ /// \f$ time
  ///
  /// In pseudocode:
  /// \f[
@@ -251,10 +259,10 @@ class ListGraph : public GraphNodes< T > ,
 
  /// the edge \f$ ( u , v ) \f$ of weight \f$ w \f$ inserted, or its
  /// weight changed, as in the book
- void put( int u , int v , const W & w );
+ ADS_LEVEL_TAG void put( int u , int v , const W & w );
 
  /// the edge \f$ ( u , v ) \f$ removed, as in the book
- void cut( int u , int v );
+ ADS_LEVEL_TAG void cut( int u , int v );
 
  /// insertEdge() when someone listens, out of the hot code
  ADS_COLD_PATH void insertEdgeCold( int u , int v , const W & w );
@@ -263,10 +271,24 @@ class ListGraph : public GraphNodes< T > ,
  ADS_COLD_PATH void deleteEdgeCold( int u , int v );
 
  /// the node \f$ u \f$ and its edges removed, as in the book
- void drop( int u );
+ ADS_LEVEL_TAG void drop( int u );
 
  /// deleteNode() when someone listens, out of the hot code
  ADS_COLD_PATH void deleteNodeCold( int u );
+
+ /// this graph, with no edge, the nodes and the edges of \f$ g \f$ with
+ /// the arcs reversed, of weight `W()`, in \f$ O( \mathit{bound} + m ) \f$
+ /// time: the names that are not nodes of \f$ g \f$ dropped at once, and
+ /// each arc \f$ ( u , v ) \f$, taken by increasing \f$ u \f$, appended to the
+ /// list of \f$ v \f$ unless its tail already holds \f$ u \f$ (a parallel
+ /// arc), so that no list is scanned
+ template< Graph G >
+ ADS_LEVEL_TAG void reverseOf( const G & g );
+
+ /// the access of transpose() to reverseOf(), a class since the module
+ /// declares transpose() again by a using declaration, which a friend
+ /// cannot name
+ friend struct detail::ListGraphReverse;
 
  std::vector< List< std::pair< int , W > > > f_adj;  ///< the lists
 

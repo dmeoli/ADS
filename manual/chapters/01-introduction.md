@@ -537,8 +537,9 @@ move, and it becomes one `memmove()` when the items are trivially copyable.
 $\lceil \log_2 ( n + 1 ) \rceil$ comparisons for `lowerBound()` and
 `find()` (one more for the test of equality), and $O( \log n + n - i )$
 time for an `insert()` or a `remove()` at the place $i$. Each of the two
-takes $\Theta( n )$ space, and $O( 1 )$ amortized time for the growth of its
-vector.*
+takes $\Theta( \hat{n} )$ space, where $\hat{n}$ is the largest size the set
+has had (its vector never shrinks), and $O( 1 )$ amortized time for the
+growth of its vector.*
 
 *Proof.* In `ArrayUSet`, `find()` compares $x$ with at most the $n$ items
 of $A$, `insert()` makes one `find()` and one append, and `remove()` makes
@@ -585,8 +586,12 @@ $G$ the table of the groups ([Morin 2013, exercise
 $G$ take $O( 1 )$ expected amortized time, then `insert()` and `remove()`
 of `Bag` take $O( 1 )$ expected amortized time, `find()` and `count()`
 $O( 1 )$ expected time, and `findAll( x )` $O( 1 + c )$ expected time,
-where $c$ is the number of items equal to $x$; the space is $O( n )$. After
-each operation no group is empty, and the groups hold $n$ items in all.*
+where $c$ is the number of items equal to $x$; the space is $O( \hat{n} +
+\sum_x \hat{c}_x )$, where $\hat{n}$ is the largest size the bag has had and
+$\hat{c}_x$ the largest size of the group of $x$ since it was made, the sum
+running over the groups present (hence at most the number of insertions).
+After each operation no group is empty, and the groups hold $n$ items in
+all.*
 
 *Proof.* The invariant holds on the empty bag; an `insert()` adds one item
 to a group, or a new group of one item, and increments $n$, while a
@@ -596,8 +601,11 @@ one search in $G$. Besides, `insert()` and
 `remove()` make at most one insertion or removal in $G$, and an append or a
 removal at the end of one vector, whose amortized cost is $O( 1 )$ ([Lemma
 3.3](03-stack.md#lem-3-3)); `findAll()` copies $c$ items. Finally, the groups
-hold $n$ items, and there are at most $n$ of them, each with its key in $G$.
-$\square$
+hold $n$ items, and there are at most $n$ of them, each with its key in $G$;
+neither $G$ nor the vector of a group shrinks on a removal, so that $G$
+keeps $O( \hat{n} )$ places and the vector of the group of $x$ the
+$O( \hat{c}_x )$ places of its largest size, while the vector of a group
+removed is freed. $\square$
 
 The hypothesis of [Lemma 1.4](01-introduction.md#lem-1-4) is that of the
 hash tables of chapter [7](07-dictionary.md#ch-7), where it is stated with
@@ -884,7 +892,8 @@ since 0.2.0, a structure constructed without a seed takes one of its own,
 lists and the other structures that draw their shape (`Treap`,
 `FingerTreap`, `HashedTreap`, `JoinTree` on its treaps,
 `RandomizedSearchTree`, `TreapList`, `SkipList`, `IndexedSkipList`,
-`SkipListSequence`). These seeds come from the *seed of the process*,
+`SkipListSequence`), and the randomized grid of `closestPairSweep()`, at
+each call. These seeds come from the *seed of the process*,
 `processSeed()`, drawn at random at its first use (from
 `std::random_device`, the clock and an address), and from the number of
 the seeds given before, so that two instances have different seeds and no
@@ -1103,7 +1112,9 @@ to the operation, and the macro `ADS_CONTRACTS` chooses which are evaluated
 
 <span id="tab-1-2"></span>**Table 1.2.** The contracts of `Contract.h` and
 the level of `ADS_CONTRACTS` from which each is evaluated; the default level
-is 1, and 0 when `NDEBUG` is defined (as for `assert`).
+is 1, and 0 when `NDEBUG` is defined (as for `assert`). The last row is the
+check of an input from outside the program, which is not a contract and is
+evaluated at every level.
 
 | Macro | Contract | Its cost | Level |
 |---|---|---|---|
@@ -1111,6 +1122,7 @@ is 1, and 0 when `NDEBUG` is defined (as for `assert`).
 | `ADS_POST` | a postcondition | at most that of the operation | 2 |
 | `ADS_INVARIANT` | the invariant of a structure | usually $\Theta( n )$ | 3 |
 | `ADS_AUDIT` | a precondition or a postcondition | more than the operation | 3 |
+| `ADS_REQUIRE_INPUT` | a condition on an input (since 0.2.0) | the header, and at most a comparison per symbol | 0 |
 
 <span id="lem-1-10"></span>**Lemma 1.10.** *A check of cost $g( n )$ added to
 an operation of cost $t( n )$ makes it cost $O( t( n ) + g( n ) )$, which is
@@ -1128,6 +1140,25 @@ $t(
 n ) = O( 1 )$ and $g( n ) = \Theta( n )$, summed over the $k$ operations.
 $\square$
 
+A limit of a width is not a contract either (since 0.2.0). Several
+structures store their sizes in fewer bits than those of `std::size_t` (the
+positions of a text in 32 bits, the vertices of a graph in an `int`, the
+quotient and the fingerprint of a filter in the 64 bits of a hash), so that
+an input beyond that width would wrap without notice, and no caller can be
+asked to know each of these widths; the constructors thus check them at
+every level, as `std::vector::reserve` checks `max_size()`, and throw
+`std::length_error`, whose message names the structure and the limit. The
+helpers of `Contract.h` are `ADS_REQUIRE_LIMIT( c , what )`,
+`checkLimit( n , m , what )`, for a size $n$ at most $m$, and
+`narrow< U >( n , what )`, the conversion of $n$ to the narrower integer
+type `U` that throws instead of wrapping; each is a comparison done once
+per build, so that the bounds of
+[Lemma 1.10](01-introduction.md#lem-1-10) hold at the level 0 too. The
+tests meet the limits on a few items by lowering `detail::limitCap`, a cap
+of the sizes that `checkLimit()` and `narrow()` also apply. A condition on
+an argument of a single operation (an index, a probability, a number of
+bits asked for) stays a precondition.
+
 The level 3 is thus meant for the tests, which are all compiled at it (both
 the CMake files and the makefile define `ADS_CONTRACTS=3` for them, unless
 `ADS_TEST_CONTRACTS` (since 0.2.0) gives a lower level, at which the tests
@@ -1135,7 +1166,11 @@ still pass but leave out the checks of the contracts themselves), since a
 linear algorithm may become quadratic there. Each macro expands to one check,
 `ADS_CONTRACT_CHECK( level , kind , cond )`, which calls `detail::violated()`
 when the condition is false
-([Algorithm 1.5](01-introduction.md#alg-1-5)).
+([Algorithm 1.5](01-introduction.md#alg-1-5)). The function is a rare path
+that is never inlined (`ADS_COLD_PATH`, since 0.2.0), not even into a caller
+that the compiler flattens (`[[gnu::flatten]]`), so that a contract adds to
+its site only the test and a call, not the building of the message and the
+throw; the test `contract_flatten.flattened-caller` compiles such a caller.
 
 <span id="alg-1-5"></span>**Algorithm 1.5.** The check of a contract, the
 body of the macro `ADS_CONTRACT_CHECK`.
@@ -1156,6 +1191,70 @@ counting as equal, so that a postcondition on a stored NaN holds. The second,
 `snapshot( x )`, is a copy of `x`, wrapped in a `std::optional`, made only at
 the level 3 (below it, `std::nullopt`), for the audits that compare a
 structure with its state before the operation.
+
+A third class of checks is not a contract (since 0.2.0). A decoder, or a
+reader of a format of text, takes bytes or lines that come from outside the
+program (a file, a socket, the buffer of another process), which the caller
+cannot tell from a right input without decoding them; a malformed input is
+then not a defect of the caller but a value that the operation must reject,
+as the safe decoder of LZ4 and the readers of the headers of Zstandard
+([Collet and Kucherawy 2021](Z-bibliography.md#ref-collet2021)) do in their
+release builds. The macro `ADS_REQUIRE_INPUT( c , what )` of `Contract.h`
+tests such a condition at every level, `NDEBUG` included, and throws
+`ADS::malformed_input`, whose message names the part of the input tested;
+it derives from `contract_violation`, so that a program that caught the
+preconditions that these checks were before 0.2.0 still catches them. The
+class of a check follows from the source of the value it tests: a condition
+on a value that the caller computes or chooses (an index, a parameter of a
+constructor, the length of the output it asks for, the room of a buffer it
+passes, the model of an arithmetic code) stays a precondition, while one on
+the bytes of a code, the lines of a text or the items of a sequence whose
+universe derives from them is a check of the input. The files of the
+structures, read by `restore()` and `restoreMapped()`, reject a malformed
+payload by `PersistError` ([section 23.7](23-external.md#sec-23-7)) for the
+same reason. Lemma 1.10 does not bound these checks, since they are
+evaluated at every level; their cost is that of reading the header of the
+code, plus at most one comparison per symbol where a symbol of the code
+indexes a table or a buffer (an exception of a patched block, a code of
+FSST, the length and the distance of a phrase), which the decoder reads
+anyway, so that the bounds of the decoders hold as stated at the level 0
+too. The decoders of chapters 21 and 22 say which of their conditions are
+checks of the input.
+An argument of a mutator may be an item of the structure itself, as `std`
+allows for its containers (`v.push_back( v[ 0 ] )`, `s.erase( *s.begin() )`),
+and the rule of ADS for such *aliasing arguments* (since 0.2.0) is that a
+mutator reads an argument taken by reference only before the first step that
+can reallocate, destroy, move or overwrite an item, or else reads a copy of
+it taken before that step. The copy is made where the step is: before the
+growth of a vector (the entry of `IndexedDaryHeap::push()`), before the rare
+split, borrow or merge of a node (`BTree`), or before a sorted run of a heap is
+undone (`MinMaxHeap::push()`), so that the common path copies nothing. The
+postconditions and the invariants that read the argument after the change
+read it through a helper of the same namespace, `detail::Kept`, built at the
+start of the operation, `const detail::Kept k0( k )`, and read as `*k0`. It
+holds a copy of the argument from the level 2, where those checks are
+evaluated, and the argument itself below it, where it costs nothing. The
+program `aliasing` calls the mutators of the dictionaries (by `findKey()`),
+of the sets (by `find()`), of the containers with iterators (by their first
+item) and of the heaps (by `min()`, `max()` and `key()`) with an item of the
+structure, under the sanitizer of addresses.
+
+The level changes no layout, no base and no virtual function of a class, only
+the checks that its inline code makes (a member kept for the audits, e.g., the
+counts of the static observers or the text of `RIndex`, is there at every
+level, and filled only at the level 3). The units of a program may therefore
+have different levels, e.g., a library built with `NDEBUG` and a module of it
+built without, sharing a `ThreadPool` and its containers. As with the modes of
+hardening of libc++, each inline function whose body checks a contract carries
+the level in the name that the linker sees (`ADS_LEVEL_TAG`, the `abi_tag` of
+GCC and Clang, since 0.2.0), so that each unit keeps its own checks; a script
+of the CI, `cmake/ads_level_tag.py`, checks that every such function carries
+it. With MSVC, which has no such attribute, a call makes the checks of the
+level of one of the units, the one whose copy the linker kept. The witness of
+the runs of the executors takes the level as an argument of its template
+([§25.5](25-parallel.md#sec-25-5)), so that a run is checked at the level of
+the unit that made it on every compiler. The test `contract-units` (since
+0.2.0) links a unit at the level 0 with one at the level 3 and checks both.
 
 ### 1.7.2 Running times {#sec-1-7-2}
 
@@ -1263,7 +1362,7 @@ height of a tree.
 | `IndirectIterator` | a vector of pointers, read through them | random access | $O( 1 )$ |
 | `SlotIterator` | the occupied places of a table | bidirectional | $O( m / n )$ amortized over a whole visit |
 | `KeyIterator` | the keys of the pairs that another iterator reads | that of the other, up to bidirectional | that of the other |
-| `PathIterator` | a binary tree in symmetric order, by the path from the root | bidirectional | $O( 1 )$ amortized over a whole visit, $O( h )$ at most |
+| `PathIterator` | a binary tree in symmetric order, by the path from the root | bidirectional | $O( 1 )$ amortized over a whole visit, $O( h )$ at most (prefix steps; a copy costs $O( h )$) |
 | `WalkIterator` | the nodes of a tree, by a policy | forward | that of the policy |
 
 `LinkedIterator` walks cells linked by a pointer, its template parameters
@@ -1356,7 +1455,9 @@ since `prev()` is `next()` with the two children exchanged.
 is the leftmost node of the right subtree of the current node $x$ if $x$
 has a right child, and otherwise the lowest ancestor of $x$ whose left
 subtree contains $x$. A whole visit of a tree of $n$ nodes by `PathIterator`
-costs $\Theta( n )$, i.e., $O( 1 )$ amortized per step. A single step makes
+costs $\Theta( n )$, i.e., $O( 1 )$ amortized per step, when the steps are
+the prefix ones `++it` and `--it` (a postfix step, as any copy of the
+iterator, also copies the path, in $O( h )$ time). A single step makes
 at most $h + 1$ pushes or pops, and the path takes $O( h )$ space.*
 
 *Proof.* In symmetric order the nodes of each subtree are consecutive, those
@@ -1480,7 +1581,11 @@ components of ADS on it. On
 a `boost::adjacency_list` on `vecS` the view is also a dynamic graph, and
 an `ObservedGraph` on it changes the graph of Boost while it sends its
 events; a deleted node keeps its vertex, isolated, since `remove_vertex()`
-on `vecS` would rename the vertices after it. In `Dijkstra.h`,
+on `vecS` would rename the vertices after it. On a multigraph the view
+declares `parallel_arcs`, and `deleteEdge()` removes the edge that `edge()`
+finds, whose weight the wrapper tells (since 0.2.0; before, all the
+parallel edges, of which one was told; test
+`engineered_interop.bgl-parallel`). In `Dijkstra.h`,
 `UpdatableQueue` makes any queue of the frontier of the shortest paths
 ([§14.8](14-graph.md#sec-14-8)) the buffer of
 `boost::breadth_first_visit()`. Since `boost::dijkstra_shortest_paths()`
@@ -1508,7 +1613,7 @@ members to another sequence that inserts by rank, such as
 `ContiguousDeque`, whose iterators are pointers (with them, a member
 `insert( 0 , x )` would be ambiguous between a rank and a null pointer). On
 `TieredVector`, `TieredFlatMap` keeps the binary search of a flat map and
-inserts in $O( \sqrt{n} )$ time instead of the $O( n )$ of a
+inserts in $O( \sqrt{n} )$ amortized time instead of the $O( n )$ of a
 `std::vector`. Furthermore, `PmrResource` of `interop/std/Pmr.h` makes a
 `PoolResource` ([chapter 5](05-memory.md#ch-5)) a
 `std::pmr::memory_resource`, at the price of one virtual call per
@@ -1586,56 +1691,75 @@ library is also available as a module of C++20, `ads`, which exports all
 the names that the headers declare in the namespace `ADS`, and as one
 module for each of the sets that we describe next.
 
-The flags of the compiler change some of the inline code of the library,
-and in a few classes the layout, through four options: the matching of the
-control bytes of the hash tables (`ADS_FLAT_SIMD`), the compare-and-swap of
-16 bytes of `ConcurrentFlatTable` (`ADS_FLAT_CAS16`, that of Boost.Atomic,
-free of locks on x86-64 under `-mcx16` and `-march=x86-64-v2`), the
-delegation of `FlatHashTable` to Boost, and the set of vector instructions
-at which Google Highway compiles the kernels inlined in the searches. A
-program often compiles a hot file with `-march=x86-64-v3` and the rest with
-the default, and its two translation units then hold two definitions of one
-class, which the linker merges silently; an object of one unit may then run
-the code of the other. For this reason `ADS/Abi.h` spells the four options
-in the name of an inline namespace, e.g., `abi_s1c1b0_N_AVX2`, the last
-part being the namespace that Highway gives to the set (`none` without
-Highway), in which `FlatHashTable`, `DenseHashMap`, `ConcurrentFlatTable`
-and `FastHash` are declared; their names in `ADS` stay the same, while the
-names that the linker sees change with the options, as the following lemma
-states.
+The flags of the compiler change some of the inline code of the library, and
+in two classes the layout, through four options: the matching of the control
+bytes of the hash tables (`ADS_FLAT_SIMD`), the set of vector instructions at
+which Google Highway compiles the kernels inlined in the searches, the
+compare-and-swap of 16 bytes of `ConcurrentFlatTable` (`ADS_FLAT_CAS16`, that
+of Boost.Atomic, free of locks on x86-64 under `-mcx16` and
+`-march=x86-64-v2`), and the pairs of `boost::unordered_flat_map` in
+`FlatHashTable` (`ADS_FLATHASH_BOOST`). A program often compiles a hot file
+with `-march=x86-64-v3` and the rest with the default, and the linker merges
+the inline code of the two translation units without a word; if a class had
+two layouts in them, an object of one unit could run the code of the other on
+the wrong layout. For this reason (since 0.2.0) a class keeps one layout and
+one name whatever the first two options, and takes the other two into its name
+where they change its layout: `ConcurrentFlatTable` is declared in the inline
+namespace `cfg_flat_cas16`$c$ of `ADS` ($c$ the value of `ADS_FLAT_CAS16`),
+and `ADS_FLATHASH_BOOST` makes the default policy of `FlatHashTable` the
+places of Boost (`BoostPlaces`), a distinct argument of the template, as the
+following lemma states.
 
 <span id="lem-1-14"></span>**Lemma 1.14.** *Let two translation units of a
-program include the headers of ADS with values of `ADS_FLAT_SIMD`,
-`ADS_FLAT_CAS16`, `ADS_FLATHASH_BOOST` and of the set of vector
-instructions of `ADS/SimdInline.h` that differ in at least one. Then
-`FlatHashTable`, `DenseHashMap`, `ConcurrentFlatTable` and `FastHash`
-(with their members and the functions declared with them) are, in the two
-units, classes of two distinct namespaces, and therefore distinct types
-with distinct names for the linker, while in each unit they are found by
-their names in `ADS`. Hence the two definitions do not violate the
-one-definition rule, and a function defined in one unit on one of these
-classes, called from the other unit on the class of its own configuration,
-fails to link.*
+program include the headers of ADS with values of `ADS_FLAT_SIMD`, of the set
+of vector instructions of `ADS/SimdInline.h`, of `ADS_FLAT_CAS16` and of
+`ADS_FLATHASH_BOOST` that may differ. Then (i) `FlatHashTable` on the places
+of ADS, `DenseHashMap` and `FastHash` are the same class in the two units,
+with the same layout, and each of their operations gives the same result
+whichever unit's copy the linker keeps; (ii) `ConcurrentFlatTable` is the same
+class exactly when the two values of `ADS_FLAT_CAS16` are equal, and
+`FlatHashTable< K , V >` exactly when the two values of `ADS_FLATHASH_BOOST`
+are; otherwise they are distinct types with distinct names for the linker,
+while in each unit they are found by their names in `ADS`. Hence a function
+defined in one unit on a class of (ii), called from the other unit on the
+class of its own configuration, fails to link instead of running on the wrong
+layout.*
 
-*Proof.* These classes are declared between `ADS_ABI_BEGIN` and
-`ADS_ABI_END`, i.e., in the inline namespace `ADS_ABI_NAME` of `ADS/Abi.h`,
-whose name `abi_s`$S$`c`$C$`b`$B$`_`$V$ pastes the three options, each a
-digit, and the namespace $V$ that Highway gives to the set
-of instructions (`none` without the vector branches); the letters and the
-first underscore after $B$ separate the four parts, and the name thus
-determines them. Two units that differ in one option therefore declare the
-classes in namespaces of different names, and the names of the linker,
-which include the namespaces, differ too. The members of an inline
-namespace are found by the lookup of the namespace around it (C++20,
-[namespace.def]), and the classes keep their names in `ADS`. $\square$
+*Proof.* (i) The members of the three classes do not depend on the two
+options: a group of `FlatHashTable` is 16 control bytes, the places of a group
+are the bits of a mask of 32 bits, the bit $j$ for the place $j$, and the
+broadword matching declared in every unit; the two matchings give the same
+mask, the bit $j$ set exactly when the control byte $j$ is equal to the
+fingerprint, by the comparison of 16 bytes of Highway on one side and by the
+carry of `zeros()` (which sets the bit 7 of a byte exactly when the byte is
+0) on the other, and the stripes of `FastHash` give the same hash on the
+vectors and without them. The inline functions of the two units therefore
+compute the same function of the same bytes, and the copy of either may run
+on the objects of the other. (ii) `ConcurrentFlatTable` is declared between
+`ADS_CONFIG_BEGIN( flat_cas16 , ADS_FLAT_CAS16 )` and `ADS_CONFIG_END`, i.e.,
+in the inline namespace `cfg_flat_cas16`$c$, whose name differs with $c$, and
+`FlatHashTable< K , V >` is `FlatHashTable< K , V , H , Eq , A , P >` with $P$
+the default policy, `NoObservers` or `BoostPlaces` by `ADS_FLATHASH_BOOST`;
+the names of the linker include the namespaces and the arguments of the
+templates, and differ too. The members of an inline namespace are found by the
+lookup of the namespace around it (C++20, [namespace.def]), and a default
+argument is supplied by the declaration, so that the names in `ADS` stay the
+same. $\square$
 
-The lemma covers only the four options of `Abi.h`; it is fair to remark,
-however, that the other macros of the configuration (e.g., the level of
-the contracts) must still be the same in all the units of a program. We
-check the lemma by the test `abi-units`, which links two units that differ
-in `ADS_FLAT_SIMD` and `ADS_FLAT_CAS16` into one program and checks that
-the tables of each hold what it put in them (without the namespace, the
-same program fails).
+The structures of ADS that hold a hash table hold
+`detail::NativeFlatHashTable`, the table on the places of ADS whatever
+`ADS_FLATHASH_BOOST`, so that by (i) their own layout does not change with any
+of the four options. We remark that the copy of an inline function compiled
+for a set of instructions wider than the processor's may then run in a unit
+compiled for a narrower one, as in any C++ program whose units are compiled
+with different values of `-march`; a program that mixes them must run where
+the widest set is available. The level of the contracts, the other macro that
+changes inline code, is treated in [§1.7.1](01-introduction.md#sec-1-7-1). We
+check the lemma by the test `abi-units`, which links two units that differ in
+`ADS_FLAT_SIMD` and `ADS_FLAT_CAS16` into one program and checks that the
+tables of each hold what it put in them, that the tables filled by one unit
+are read by the other, and that the names of `ConcurrentFlatTable` differ
+exactly when the compare-and-swap does.
 
 The vector kernels of ADS are written once on the portable operations of
 Highway, with `ADS_WITH_HIGHWAY`, and the code of ADS has no branch on the
@@ -1827,6 +1951,21 @@ The continuous integration tests both with g++ and clang++ on Linux, macOS (the
 clang++ of Xcode and the g++ of Homebrew) and Windows (those of MinGW-w64 in
 MSYS2), and CMake also with MSVC ([§A.10](A-writing-structure.md#sec-A-10)).
 
+Two groups of tests carry a label of `ctest` (since 0.2.0). The program
+`complexity` checks by counts the bounds of the manual that a count can show,
+one test per chapter (e.g., `complexity.ch08`): the comparisons, counted by a
+key or a comparator that counts them, the probes, steps and relabelings that
+the structures count, and the bytes that the program allocates are taken at two
+or three sizes, and their ratio to the bound must not grow by more than a
+stated tolerance, which `ctest -L complexity` runs on every build, since a
+count does not depend on the load of the machine. The program `exhaustive` runs
+`isPrime()` on every odd number below $2^{32}$ against a sieve, and on windows
+around the bounds of its sets of bases of 64 bits
+([§17.8](17-numeric.md#sec-17-8)); it takes about 4 minutes of a processor, so
+it is built only with the CMake option `ADS_TEST_EXHAUSTIVE` (`make
+test-exhaustive` with the makefile) and runs under `ctest -L exhaustive` in a
+weekly job of the continuous integration.
+
 The optional libraries follow one convention. Each is turned on by an option
 `ADS_WITH_<X>`, of the same name for CMake and for the makefile, which is
 `AUTO` (`auto` for the makefile) to turn the library on where it is found, `ON`
@@ -1834,7 +1973,7 @@ The optional libraries follow one convention. Each is turned on by an option
 `OFF` (`0`) to leave it out. All of these options are `AUTO` by default, except
 those of OpenMP, oneTBB, FastFlow and MPI, which are off
 ([§25.2](25-parallel.md#sec-25-2)), and the packages are built with all of them
-off ([§1.10.3](01-introduction.md#sec-1-10-3)).
+off ([appendix D](D-installing.md#app-D)).
 
 The makefile takes ADS from `lib/makefile-c`, which defines `ADSH` (the
 headers), `ADSINC` (the `-I`, the `-D` and the options of the backends turned
@@ -1866,29 +2005,74 @@ looks elsewhere, the CBLAS of Accelerate on macOS, and FastFlow in
 
 ### 1.10.3 Installing and using the library {#sec-1-10-3}
 
-An installation, by `cmake --install build --prefix <dir>` (or `make install
-PREFIX=<dir>`), also writes `ADS/ADSConfig.h`, whose `ADS_VERSION` (and
-`ADS_VERSION_MAJOR`, `ADS_VERSION_MINOR`, `ADS_VERSION_PATCH`) is the version
-of git, i.e., the last tag `vX.Y.Z` (that of `MODULE.bazel` in a clone without
-the tags). Another CMake project then uses it by
+The channels that distribute ADS (the package managers, the registries of
+Bazel and Meson, FetchContent and CPM.cmake), the command that installs it
+from each of them, the line of the build of a program that takes it, and
+the compilers and the backends of each system are given in [appendix
+D](D-installing.md#app-D), which is also the guide to the installation on
+the site of the manual. An installation, by any of them or by `cmake
+--install build --prefix <dir>` (or `make install PREFIX=<dir>`), also
+writes `ADS/ADSConfig.h`, whose `ADS_VERSION` (and `ADS_VERSION_MAJOR`,
+`ADS_VERSION_MINOR`, `ADS_VERSION_PATCH`) is the version of git, i.e., the
+last tag `vX.Y.Z` (that of `MODULE.bazel` in a clone without the tags).
+Without CMake, the makefile of a program takes ADS from its sources, with
+the backends requested on its command line
+([§E.5](E-building.md#sec-E-5)); the options of the build are collected in
+[appendix E](E-building.md#app-E), and the errors of the build, with their
+cures, in [appendix F](F-troubleshooting.md#app-F).
+
+The package also defines `ADS::core` (since 0.2.0), with the same headers, the
+threads, libatomic (where the compiler needs it for the wide atomics) and
+Highway, linked as by `ADS::ADS` whenever it is on, but none of the optional
+backends of [§1.10.4](01-introduction.md#sec-1-10-4) that `ADS::ADS` links
+whenever they are found (GMP, the CBLAS, Boost, Hurchalla, hwloc and libsais),
+so that a program that needs only the executors
+and the containers does not take their libraries, e.g., the threads of the
+server of OpenBLAS. Such a program writes
 
 ```cmake
-find_package(ADS REQUIRED)
-target_link_libraries(<target> PRIVATE ADS::ADS)
+find_package(ADS REQUIRED COMPONENTS core)
+target_link_libraries(<target> PRIVATE ADS::core)
 ```
 
-or, with pkg-config, by `pkg-config --cflags ads`. Without CMake, the makefile
-of a program takes ADS from its sources, with the backends requested on its
-command line:
-
-```make
-ADSSDR = <the directory of ADS>
-ADSODR = <the directory of the objects>
-include $(ADSSDR)/lib/makefile-c
-
-prog: prog.cpp $(ADSH) $(ADSOBJ)
-	$(CXX) $(CXXFLAGS) $(ADSINC) -o $@ prog.cpp $(ADSOBJ) $(ADSLIB)
-```
+where the component `core`, asked alone, looks for none of the backends but
+Highway, and the package is thus found also where they are missing;
+`ads-core.pc` gives the same flags to pkg-config, `@ads//:core` to Bazel and
+`dependency('ads-core')` to Meson. The name is that of the link, not of the
+set core of [§1.9](01-introduction.md#sec-1-9), since `ADS::core` has all the
+headers.
+Through it, each header that `ADS::ADS` would delegate to a backend runs the
+code of ADS, with the same results (e.g., `BigInteger` without GMP, and
+`pinThread()` of `parallel/Affinity.h`, which without hwloc pins nothing),
+whereas the headers of `ADS/interop/boost/`, which have no code without Boost,
+stop with an error that names `ADS::ADS` (both checked by the tests
+`core-target` and `core-boost`). A program may hold units of both, e.g., a
+library on `ADS::core` that hands a `ThreadPool` and its containers to modules
+on `ADS::ADS`: a class keeps one layout whatever the backends, and is the same
+class in both, but for those whose layout a backend changes, which are declared
+in an inline namespace named after it (cf. `Namespace.h`), i.e., `PointerTable`
+on the places of Boost (`cfg_pointertable_boost1`), `Xoshiro256` and
+`Xoshiro256StarStar` on Boost.Random (`cfg_random_boost1`), `SmallVector` on
+Boost (`cfg_smallvector_boost1`, with `ADS_SMALLVECTOR_BOOST`), and the
+functions of `parallel/Affinity.h` on hwloc (`cfg_affinity_hwloc1`), while
+`FlatHashTable` on Boost is the table of the policy `BoostPlaces`
+([Lemma 1.14](01-introduction.md#lem-1-14)); a class whose code alone changes
+keeps its layout and the same results, and where that code holds a function of
+its own, as the mapping of `MappedFile` on Boost, only that code is in such a
+namespace (`cfg_mappedfile_boost1`). These are then distinct classes in the two
+units, and a function of one unit that takes one from the other fails to link
+instead of running on the wrong layout. The structures of ADS hold
+`detail::InlineVector` and `detail::NativeFlatHashTable`, the vector and the
+table of ADS whatever the backends, so that a structure (e.g., the subject of
+an observed structure, with its chains of events) has the same layout and the
+same name in every unit. The hashes of `FastHash` and the files of `store()`
+are the same on both, the vectors of Highway and the level of the contracts
+may also differ between the units ([§1.7.1](01-introduction.md#sec-1-7-1)),
+and the tests `config-units`, `config-symbols` and `config-link` check all of
+this on a unit of each linked into one program, the first without the vectors
+at the level 0 of the contracts, the second at the level 3 with the vector and
+the table of Boost. The modules of
+[§1.10.5](01-introduction.md#sec-1-10-5) are compiled on `ADS::ADS` only.
 
 The packages of vcpkg (`ads`), conda-forge (`cpp-ads`), Homebrew, Debian and
 Ubuntu (`libads-dev`), Conan, Spack, Nix, the AUR, MSYS2 and xmake install the
@@ -1899,10 +2083,7 @@ subproject, ADS builds neither its tests nor its benchmarks. With Bazel,
 `bazel_dep(name = "ads", version = ...)` in `MODULE.bazel` and `deps =
 ["@ads"]` take it from the Bazel Central Registry, and with Meson `meson wrap
 install ads` and `dependency('ads')` from WrapDB; in both, the targets compile
-in C++20. Every package depends on Highway with its contrib (cf. section
-1.10.4), the package of Highway of its channel, and Bazel on the module
-`highway` of the registry; WrapDB has no Highway, hence there `libhwy` and
-`libhwy-contrib` are those of the system, found by pkg-config.
+in C++20.
 
 ### 1.10.4 The optional backends {#sec-1-10-4}
 
@@ -1938,16 +2119,20 @@ Mozilla Public License 2.0), with the same results as the code of ADS, which
 remains the default ([chapter 17](17-numeric.md#ch-17)).
 
 With the headers of Boost 1.83 or later, `PointerTable` runs on
-`boost::unordered_flat_set` and `SmallVector` on
-`boost::container::small_vector`, and from Boost 1.86 `Xoshiro256` and
+`boost::unordered_flat_set`, and from Boost 1.86 `Xoshiro256` and
 `Xoshiro256StarStar` run on Boost.Random; `FlatHashTable` runs on
 `boost::unordered_flat_map` only with `ADS_FLATHASH_BOOST` defined to 1, since
-its own code is on a par with it. They keep the same names and members (the
-differences, e.g., the forward iterators of the tables, are in the comments of
-the headers), and without Boost each runs the code of ADS. `ADS_WITH_BOOST`
+its own code is on a par with it, and `SmallVector` on
+`boost::container::small_vector` only with `ADS_SMALLVECTOR_BOOST` defined to
+1 (since 0.2.0); the structures of ADS hold the vector and the table of ADS
+whatever the two macros, and keep their layout with and without Boost
+([§1.10.3](01-introduction.md#sec-1-10-3)). They keep
+the same names and members (the differences, e.g., the forward iterators of the
+tables, are in the comments of the headers), and without Boost each runs the
+code of ADS. `ADS_WITH_BOOST`
 (with `BOOST=<prefix>` for the makefile) links no library, and
-`ADS_POINTERTABLE_BOOST`, `ADS_SMALLVECTOR_BOOST` or `ADS_RANDOM_BOOST` defined
-to 0 keeps the code of ADS for one structure (the benchmarks do so for all of
+`ADS_POINTERTABLE_BOOST` or `ADS_RANDOM_BOOST` defined to 0 keeps the code of
+ADS for one structure (the benchmarks do so for all of
 them, since they compare it with Boost). The headers of `include/ADS/interop/`
 that join ADS to Boost, to abLEMON and to the other libraries are found as
 components of the package, e.g., `find_package(ADS REQUIRED COMPONENTS Boost)`
@@ -1965,8 +2150,11 @@ the set of instructions that the flags of the compiler give, each translation
 unit at the cost of one with no vectors, and `ON` compiles them for every set
 that Highway knows, of which Highway chooses the best one of the processor when
 the program starts, for one binary shipped to many machines. The targets of ADS
-carry the option to every unit of a client, which must not mix the two, and the
-results (the hashes, the files written) are the same either way; ADS tests no
+carry the option to every unit of a client, and the results (the hashes, the
+files written) are the same either way; the units of a program may also mix
+the two, each call running the kernels of one of them (the test
+`simd-dispatch-units` links a unit of each, which share a `FastHash` and a
+`FlatHashTable< std::string , int >`); ADS tests no
 processor, compiler or system. Without Highway, each structure runs its scalar
 code, with the same results, and `ADS::prefetch( p )` does nothing. With CMake,
 Highway is required (since 0.2.0; before, it was used where it was found):
@@ -1989,14 +2177,14 @@ tables, the nodes of `AdaptiveRadixTree`, the bins of the filters, the searches
 in the nodes of the B-trees) are inlined. These vector paths follow the flags
 of the compilation of the program, with no dispatch at run time: a program
 built for the baseline of x86-64 gets SSE2, and `-march=x86-64-v3` turns the
-paths of AVX2 on. The classes whose layout or inline code changes with these
-flags (`FlatHashTable`, `DenseHashMap`, `ConcurrentFlatTable`, `FastHash`) are
-declared in an inline namespace named after them (cf. `Abi.h`), e.g.,
-`ADS::abi_s1c1b0v3`. Hence, two translation units built with different flags
-(e.g., a "hot" file with `-march=x86-64-v3` and the rest with the default) get
-two classes with the same name in `ADS`, in place of two definitions of one
-class that the linker would merge; the test `abi-units` links two such units
-into one program.
+paths of AVX2 on. These flags change the inline code of the hash tables and of
+`FastHash`, but neither their layout nor their results, and the classes are the
+same in the two units of a program built with different flags (e.g., a "hot"
+file with `-march=x86-64-v3` and the rest with the default); only the
+compare-and-swap of 16 bytes changes the layout of `ConcurrentFlatTable`,
+which is then declared in an inline namespace named after it
+([Lemma 1.14](01-introduction.md#lem-1-14)). The test `abi-units` links two
+such units into one program.
 
 With hwloc (2.0 or later), `affinityCpus()`, `pinThread()` and `currentCpu()`
 of `parallel/Affinity.h` and the count of the physical cores of the executor on
@@ -2096,11 +2284,15 @@ structures (chapter [22](22-succinct.md#ch-22)), the external memory
 (chapter [23](23-external.md#ch-23)), the concurrency (chapter
 [24](24-concurrent.md#ch-24)), the parallelism (chapter
 [25](25-parallel.md#ch-25)) and the distributed computations (chapter
-[26](26-distributed.md#ch-26)). Then three appendices describe how to write
+[26](26-distributed.md#ch-26)). Then six appendices describe how to write
 a new structure ([appendix A](A-writing-structure.md#app-A)), the
-benchmarks ([appendix B](B-benchmarks.md#app-B)) and, by examples, the use
-of ADS with other libraries ([appendix C](C-libraries.md#app-C)), and the
-bibliography closes the manual.
+benchmarks ([appendix B](B-benchmarks.md#app-B)), the use of ADS with
+other libraries, by examples ([appendix C](C-libraries.md#app-C)), its
+installation from each channel that distributes it ([appendix
+D](D-installing.md#app-D)), the options of its build ([appendix
+E](E-building.md#app-E)) and the errors of the build and of the run, with
+their cures ([appendix F](F-troubleshooting.md#app-F)); the bibliography
+closes the manual.
 
 Part I is needed by all the others, and Part II by most of Part III. In turn,
 the chapters of Part IV need the structures that they compress, store or
@@ -2178,9 +2370,11 @@ header (relative to `include/ADS`), and the chapter that describes it.
 |-----------------|------|-------------------------------|-----|
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
-| `Contract.h` | core | `contract_violation` | [1](01-introduction.md#ch-1) |
+| `Contract.h` | core | `contract_violation`, `malformed_input` | [1](01-introduction.md#ch-1) |
+| `Count.h` | core | `NoCount` | [7](07-dictionary.md#ch-7), [14](14-graph.md#ch-14) |
 | `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `key_attribute`, `Arc`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `Chain`, `NoSummary`, `EffectSummary`, `ClassSummary`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
+| `Stopwatch.h` | core | `Stopwatch` | [24](24-concurrent.md#ch-24) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
 | `interop/boost/Dijkstra.h` | interop | `UpdatableQueue` | [1](01-introduction.md#ch-1) |
 | `interop/boost/FromBGL.h` | interop | `FromBGL` | [1](01-introduction.md#ch-1) |
@@ -2322,7 +2516,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `set/BlockedBloomFilter.h` | advanced | `BlockedBloomFilter` | [10](10-set.md#ch-10) |
 | `set/BloomFilter.h` | base | `BloomFilter` | [10](10-set.md#ch-10) |
 | `set/BloomVariants.h` | base | `SpectralBloomFilter`, `PartitionedBloomFilter` | [10](10-set.md#ch-10) |
-| `set/BoolSet.h` | base | `BoolSet` | [10](10-set.md#ch-10) |
+| `set/BoolSet.h` | base | `BoolSet`, `FixedBoolSet` | [10](10-set.md#ch-10) |
 | `set/CountingQuotientFilter.h` | advanced | `CountingQuotientFilter` | [10](10-set.md#ch-10) |
 | `set/CuckooFilter.h` | advanced | `CuckooFilter` | [10](10-set.md#ch-10) |
 | `set/DictionarySet.h` | base | `DictionarySet`, `ChainedHashSet`, `OpenHashSet`, `TreeSet` | [10](10-set.md#ch-10) |
@@ -2354,7 +2548,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `graph/ArrayGraph.h` | base | `ArrayGraph` | [14](14-graph.md#ch-14) |
 | `graph/Assignment.h` | advanced | `Assignment` | [14](14-graph.md#ch-14) |
 | `graph/Biconnectivity.h` | advanced | `BiconnectedComponents`, `BlockCutTree` | [14](14-graph.md#ch-14) |
-| `graph/Graph.h` | base | `GraphNodes`, `NoCount`, `NoCounts` | [14](14-graph.md#ch-14) |
+| `graph/Graph.h` | base | `GraphNodes`, `NoCounts` | [14](14-graph.md#ch-14) |
 | `graph/GraphBuilder.h` | advanced | `GraphBuilder` | [14](14-graph.md#ch-14) |
 | `graph/GridGraph.h` | advanced | `GridGraph` | [14](14-graph.md#ch-14) |
 | `graph/IncidenceGraph.h` | base | `IncidenceGraph` | [14](14-graph.md#ch-14) |
@@ -2477,6 +2671,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `concurrent/Reclaim.h` | advanced | `Retirable` | [24](24-concurrent.md#ch-24) |
 | `concurrent/SPSCQueue.h` | advanced | `SPSCQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/SingleWriterFlatTable.h` | advanced | `SingleWriterFlatTable` | [24](24-concurrent.md#ch-24) |
+| `concurrent/SpinBarrier.h` | advanced | `NoCompletion`, `SpinBarrier` | [24](24-concurrent.md#ch-24) |
 | `concurrent/StealablePriorityQueue.h` | advanced | `StealablePriorityQueue`, `StealingFrontier` | [24](24-concurrent.md#ch-24) |
 | `concurrent/WorkPool.h` | advanced | `SharedWorkPool` | [24](24-concurrent.md#ch-24) |
 | `concurrent/WorkStealingDeque.h` | advanced | `WorkStealingDeque` | [24](24-concurrent.md#ch-24) |
@@ -2523,6 +2718,7 @@ only, by chapter.
 | [21](21-compression.md#ch-21) | `compression/ALP.h`, `compression/BinaryPacking.h`, `compression/Entropy.h`, `compression/FastLanes.h`, `compression/HuffmanCoder.h`, `compression/LZ77Linear.h`, `compression/Rans.h`, `compression/StreamVByte.h`, `compression/Tans.h` |
 | [22](22-succinct.md#ch-22) | `interop/sdsl/Sdsl.h` |
 | [23](23-external.md#ch-23) | `external/ExternalSorting.h`, `external/ListRanking.h`, `interop/cereal/Cereal.h` |
+| [24](24-concurrent.md#ch-24) | `concurrent/AtomicMinMax.h` |
 | [25](25-parallel.md#ch-25) | `parallel/Affinity.h`, `parallel/Farm.h`, `parallel/ParallelBiconnectivity.h`, `parallel/ParallelGraph.h`, `parallel/ParallelGreedy.h`, `parallel/ParallelMerge.h`, `parallel/ParallelNumeric.h`, `parallel/ParallelPrimitives.h`, `parallel/ParallelShortestPaths.h`, `parallel/ParallelSort.h`, `parallel/ParallelText.h`, `parallel/Scratch.h` |
 | [26](26-distributed.md#ch-26) | `distributed/DistributedSort.h` |
 
@@ -2849,18 +3045,23 @@ list of the handles of that hash, the lists of one hash chained through an
 index stored in each of them, so that two handles whose hashes collide, of the
 same type or of two types, keep two lists; an event then costs one probe of a
 group of control bytes, and a run allocates the table and its lists once, with
-no node per handle. Since the proof bounds the list of a handle that names one
-item by a constant, a list keeps up to two events inside itself (a
-`SmallVector`), which covers the common cases of one net event per handle and
+no node per handle while the list of each handle holds at most two events.
+Since the proof bounds the list of a handle that names one item by a
+constant, a list keeps up to two events inside itself (a `SmallVector`), which
+covers the common cases of one net event per handle and
 of a change of the key with one of the value; the order of the lists, that of
 their first events, and the rules of (1.15) are those above. The table and the
 lists are not a code of their own: they are the slots of the engine of the
 consolidation, a `Pending` keyed by the handle whose composition pushes each
 event on the list of its handle ([Lemma 1.21](01-introduction.md#lem-1-21)),
 which the subject keeps from one batch to
-the next ([§1.13.4](01-introduction.md#sec-1-13-4)). The cells of
-[§B.1](B-benchmarks.md#sec-B-1) in batches of 16 and of 256, on random handles
-and on 64 hot ones, measure this path.
+the next ([§1.13.4](01-introduction.md#sec-1-13-4)). Since the table is kept
+and only grows, the end of a run empties it key by key when the run touched
+fewer handles than its places over 8, and by a `clear()` that zeroes its
+control bytes otherwise, so that a batch of one event after a large one costs
+$O( 1 )$ expected and not the places of the large one (since 0.2.0). The cells
+of [§B.1](B-benchmarks.md#sec-B-1) in batches of 16 and of 256, on random
+handles and on 64 hot ones, measure this path.
 
 The global events stay in place, instead of going last, since an item
 inserted with an absolute key after a shift would otherwise be shifted
@@ -2902,7 +3103,12 @@ events instead of the edge before the goal. We find the keys by a
 `FlatHashTable` from their hash of 64 bits, as above, and compare them by
 `==`; the test of the barriers is one comparison with no declaration, and
 one per kind that does not commute with the event with a declaration
-(at most 64). The coalescing of the graphs
+(at most 64), while the place of an event is kept only if some kind does
+not commute with its own. A third commutation, `commute_items` (since
+0.2.0), is that of the list among its events of items alone, for a
+`Pending` that holds nothing else, as the runs of the batches do; there a
+write of an array, which commutes with every event of items of another
+index, costs no test and keeps no place. The coalescing of the graphs
 ([§14.13.1](14-graph.md#sec-14-13-1)) is written on it with `commute_all`,
 the events of an edge being composed by the weight before the first and the
 weight after the last, while those of the nodes have no key and are put in
@@ -2962,13 +3168,27 @@ keys to one chain.
 The events have three further uses, i.e., (i) the safety under exceptions,
 (ii) the suppression of the events, and (iii) the versions and the audits. As
 for (i), outside a batch an insertion and a change are sent after they are
-made, and an erasure before it. If an `on()` throws, `tell( e , undo )` sends
-`inverse( e )` to the observers already informed, in the reverse order, then
-calls the undo of the structure and lets the exception go on. This is the
-strong guarantee of [Abrahams 2000](Z-bibliography.md#ref-abrahams2000),
-provided that the undo does not throw; an observer whose `on()` of the
-inverse throws is marked as missed, and it gets `Rebuilt` once the structure
-is undone. `prepare()` gives the same guarantee
+made, and an erasure after the item is gone by the structures of ADS, before
+it leaves by an emitter that declares `static constexpr mod::Timing
+erasure_timing = mod::Timing::Before` (since 0.2.0), e.g., `LemonTap`, whose
+notifiers of abLEMON tell an erasure before it; an observer that reads the
+structure in its `on()` of an erasure declares the time it assumes by
+`reads_erasures`, and attaching it to a structure that tells at the other
+time does not compile (cf. `engineered_modification.mod-erasure-timing`).
+Inside a batch every event is sent after its change. If an `on()` throws,
+`tell( e , undo )` calls
+the undo of the structure, then sends `inverse( e )` to the observers already
+informed, in the reverse order (since 0.2.0 after the undo, as every event
+after its change; before, the inverse came first), and lets the exception go
+on. This is the strong guarantee of [Abrahams
+2000](Z-bibliography.md#ref-abrahams2000), provided that the undo does not
+throw; an observer whose `on()` of the inverse throws is marked as missed,
+and it gets `Rebuilt` once the structure is undone, and so does (since 0.2.0)
+an observer already informed that cannot hear the inverse, i.e., when the
+event has none (`BulkInserted`, `Permuted`, an event of the user with no
+`inverse()`), when the inverse is not an event of the list, or when the
+observer has no `on()` for it (before, such an observer kept a change that
+the undo had reverted, and nobody knew). `prepare()` gives the same guarantee
 with no undo, since it refuses (by `Refused`) before anything changes, as the
 indices of Boost.MultiIndex do. A batch sends its events only at its close;
 hence, a batch left by an exception is discarded. The structure then goes back
@@ -2990,7 +3210,10 @@ throw nothing (since 0.2.0), so that a batch and a mute that unwind together
 do not end the program by `std::terminate`; an exception of an observer at
 the close goes on from `close()` (or `end()` of a mute), which a client calls
 when it wants to see it, and it is dropped by the destructor, after the
-observers have been told as above. A change made by an observer from its
+observers have been told as above; an observer whose `on()` throws inside a
+group gets its `group_end()` all the same (since 0.2.0; before, only inside a
+channel), so that a group begun is always ended. A change made by an observer
+from its
 `on()`, i.e., inside a delivery, is not told at once (since 0.2.0; before, it
 reached the observers not yet told before the event that caused it, and an
 `attach()` after it could move the slots under the delivery): while a
@@ -3013,11 +3236,19 @@ outer one is skipped or told twice, and `attach()`, `detach()` and
 structure with `apply()` back to one of its checkpoints by the inverses in the
 reverse order, in one batch (a hole in the log at an event with no inverse,
 such as the deletion of a node of a graph); the graph wrapper is undoable in
-this way within its batches ([§14.13.4](14-graph.md#sec-14-13-4)). As for
+this way within its batches ([§14.13.4](14-graph.md#sec-14-13-4)). If an
+`apply()` throws during a rollback, the exception goes on and the log stays
+exact (since 0.2.0; before, the event being undone had already left the log,
+and a later rollback kept its change): on an undoable structure the batch of
+the rollback goes back to its open and the log keeps every event, otherwise
+only the events whose inverses were applied leave it. As for
 (ii), `quiet( s )` suspends the events while it lives and sends `Rebuilt` at
 its end, while `quiet( s , no_rebuild )` is the promise that nobody needs to
 know, checked by the audits of the observers at its end. Inside a batch, the
-events collected before a mute are replaced by `Rebuilt`. As for (iii), the
+events collected before a mute are replaced by `Rebuilt`, also when the mute
+ends inside a batch opened after it began (since 0.2.0; before, that
+`Rebuilt` was lost, and nobody heard of the changes made under the mute). As
+for (iii), the
 subject keeps a revision per kind of event (the events of that kind sent to
 someone) and `version()`, their sum, as a counter of its own that each revision
 increases with it (one addition per event, or per kind at the close of a
@@ -3029,6 +3260,20 @@ it depends on changed. At the level 3 of the contracts (cf.
 [§1.7.1](01-introduction.md#sec-1-7-1)), the subject calls `audit()` of each
 observer after each event outside a batch and after each batch, and it counts
 the events, the batches and the rebuildings that each observer receives.
+The protocol as a whole is checked by the model-based tests of
+`engineered_model.cpp` (since 0.2.0, label `model` of ctest), which run random
+sequences of changes, nested batches closed or left by an exception, mutes,
+attachments, `Keep::Detach`, guards of `as()`, observers that throw and
+rollbacks of `UndoLog` on an `ObservableArray` and on a grid of inner blocks,
+and compare after each step the copy that every observer keeps by the events
+alone with the structure itself. They found two defects, which
+`engineered_modification.mod-model-finds` keeps: an observer that asked to
+leave by `Keep::Detach` and threw at a later event of the same batch stayed
+attached and marked as missed, and is now gone; and the net events of a batch
+of `ObservableArray` could erase an index before a later one, which is no
+history of the array, since its insertions and erasures, all at its end, did
+not declare that they do not commute (`commute_traits` of its list, since
+0.2.0).
 Finally, `Shadow< Inc , Scratch >` sends every event to an incremental observer
 and to one that computes from scratch, and compares their answers at each
 query, i.e., the audit by recomputation of [Frangioni and Manca
@@ -3110,7 +3355,12 @@ and must declare `static constexpr bool inhibitable = true` (the concept
 is named by the number that `attach()` gave it, and every dynamic observer may
 be kept so, since the guard sets its mask aside and restores it at its end (the
 guards of one observer nest, and an inner guard of a static observer does
-nothing). An observer kept from hearing is not audited, since it is behind its
+nothing). A dynamic observer detached while a guard keeps it leaves at once,
+but its number is given to no other observer until its last guard ends
+(since 0.2.0; before, the end of the guard reached the observer that had
+taken the number); `end()` of a guard may throw `std::bad_alloc`, the
+observer still kept then, so that it may be called again. An observer kept from
+hearing is not audited, since it is behind its
 subject on purpose, while a `Rebuilt` sent by a mute in a batch goes to every
 observer, since the events before the mute are gone.
 
@@ -3341,6 +3591,12 @@ structure. The events of each block are contiguous in $C$, and
 `BlockSlots::deliverGroup()` gives each run to the slots of its block.
 $\square$
 
+The `Group` that an observer of a block receives at `group_begin()` has the
+versions of the batch, while its size and its effects are those of the events
+of its block alone (since 0.2.0; before, the effects were those of the whole
+batch, which could make a policy ask `Rebuilt` for nothing). The events of
+`now()` reach the observers of a block as well (since 0.2.0).
+
 <span id="lem-1-19"></span>**Lemma 1.19.** *Let the state of a structure be
 that of its items together with those of its blocks, let each event change only
 the state of its block, and let $B$ be a history of the tree collected by the
@@ -3349,8 +3605,11 @@ history that leads from the state of the tree before $B$ to the state after it,
 $\lvert C \rvert \le \lvert B \rvert$, and its blocks follow the order of their
 first events in $B$ (the inner ones first, when the root orders them by
 height). Also, $C$ is built in $O( \lvert B \rvert )$ expected time plus the
-time of the traits, with a number of allocations that does not depend on the
-number of blocks (but for those of the traits).*
+time of the traits (among which that of a block whose list has blocks and the
+default traits, coalesced again by this rule, so that a tree of depth $d$
+costs $O( d \lvert B \rvert )$), with a number of allocations that does not
+depend on the number of blocks, but for those of the traits and one for each
+block of more than two events.*
 
 *Proof.* The events of the root after its last `Cleared` or `Rebuilt` start
 from any state of the root, as in Lemma 1.15, and by the hypothesis the state
@@ -3364,7 +3623,11 @@ tag and the index, at one expected probe of its `FlatHashTable` per event
 ([Lemma 1.21](01-introduction.md#lem-1-21) (c)), and the vectors of the tags
 are reused, so that the allocations are those of the engine (its table, its
 slots and the chains of the blocks of more than two events), of the grouped
-events and of one vector per tag. $\square$
+events and of one vector per tag. Finally, a block whose list has blocks and
+the default traits is coalesced by this rule on its own events, and the
+blocks of one level have at most $\lvert B \rvert$ events in all, so that each
+level of the tree adds
+$O( \lvert B \rvert )$ expected time. $\square$
 
 We remark that the order of the blocks is irrelevant only under the hypothesis
 of Lemma 1.19. An observer whose state couples two blocks (e.g., a value of the
@@ -3699,6 +3962,65 @@ above), the erasures first, then the changes and then the insertions,
 which is the order in which the batch-dynamic algorithms take their updates
 (e.g., the deletions of a dynamic connectivity before its insertions, as in
 [Acar et al. 2019](Z-bibliography.md#ref-acar2019)).
+A structure may impose the same order on every observer (since 0.2.0): one
+that declares `static constexpr mod::Linearization linearization =
+mod::Linearization::ErasuresFirst` (or `InsertionsFirst`, the insertions,
+then the changes, then the erasures) has the net events of each of its
+batches sent in that order, since the order of their first events need not
+be a valid history of the structure. On the forest $\{ [ 1 , 2 ] \}$ of
+`LinkCutTree` the batch `link( 0 , 2 )`, `cut( 0 , 2 )`, `link( 0 , 1 )`,
+`cut( 1 , 2 )`, `link( 0 , 2 )` has the net events $+[ 0 , 2 ]$,
+$+[ 0 , 1 ]$, $-[ 1 , 2 ]$ in that order, whose second closes a cycle on a
+copy of the forest; `LinkCutTree` declares `ErasuresFirst`, and
+`engineered_emitters_forest.emit-linkcut-order` replays random batches on a
+second link-cut tree with no cycle. The run engine of the batches follows
+the commutation that the list declares by `commute_traits` (since 0.2.0;
+before, it joined every event of a handle across the events it does not
+commute with, as `commute_all` does), as `Pending` does.
+
+An observer that wants only some kinds misses the others by design; one
+that keeps a copy of its structure must hear them all. An observer that
+declares `static constexpr bool view = true` (the concept `mod::view`, since
+0.2.0) hears each kind of event of its structure that it has no `on()` for
+as `Rebuilt`, but the kinds of no effect and those it lists in
+`ignores_modifications`, and a view with no `on( Rebuilt )` does not
+compile; hence, a new kind of event added to a structure reaches a view as
+a rebuilding instead of being dropped. The observers of a block attached by
+`attachAt()` hear the `Rebuilt` of the structure itself, outside a batch,
+in one and at the end of a mute, since every block may have changed, and
+are asked by `prepare()` and `audit()` as those of the root (since 0.2.0;
+before, they heard none of the three); attaching one whose list has no
+`Rebuilt` to a structure that has it does not compile. [Table
+1.8](01-introduction.md#tab-1-8) gives what each observer of the library does
+on each event of its structure.
+
+<span id="tab-1-8"></span>**Table 1.8.** The observers of the library and
+the events of their structures: ins., era., chg. an insertion, an erasure,
+a change of an item, bulk the erasure of a set of places, view one that
+hears as `Rebuilt` the kinds it has no `on()` for; a reoptimizing observer
+queues every event of the graph and works at its next query.
+
+| observer | structure | ins. | era. | chg. | bulk | `Cleared` | `Rebuilt` |
+|----------|-----------|------|------|------|------|-----------|-----------|
+| `FenwickObserver` (view) | `ObservableArray` | appended | the last removed | the value set | as `Rebuilt` | emptied | stale, built again from the array at the next query |
+| `PositionIndex` | `ObservableArray` of pointers | indexed | removed | moved | places renumbered | emptied | emptied and stale until `assign()` |
+| `TableHeap` | `ObservableArray` or a table | `update()` | removed from the heap | `update()` | not heard | emptied | the keys read again |
+| `MaterializedAggregate` | `JoinTree`, `BTree`, `BTreeMap`, `DenseHashMap` | combined | inverted, or stale (monoid) | both, or stale (monoid) | | identity | stale, recomputed at `value()` |
+| `LemonMirror` (view) | `ObservedGraph` | node or arc added | node or arc erased | weight set | | | dirty, built again at the next read |
+| `NetworKitMirror` (view) | `ObservedGraph` | applied, and told to the dynamic algorithms | applied, told | applied, told | | | dirty, built again at `graph()` |
+| `MinCostFlowObserver` | `ObservedMaps`, `LemonTap` | reset at the next solve | reset | warm cost, capacity or supply | | reset | reset |
+| `ShortestPathsObserver` | a graph | queued: a lighter arc a seed | queued: the subtree of a tree arc repaired | queued: raised tree arc repaired, lowered a seed | | | from scratch at the query |
+| `SpanningForestObserver` | a graph | queued: a link or a swap on its cycle | queued: a replacement edge | queued: the cycle or cut rule | | | from scratch at the query |
+| `MaxFlowObserver` | a graph | queued: capacity of the pair moved | queued, as ins. | queued: warm flow if the cut grows or the flow is cut | | | from scratch at the query |
+| `AssignmentObserver` | a bipartite graph | queued: the cost set | queued: infinite cost | queued: the cost set | | | all the rows again |
+| `UndoLog` | any with `apply()` | recorded | recorded | recorded | a hole | a hole | a hole |
+| `Shadow` | any | forwarded to both | forwarded | forwarded | forwarded | forwarded | forwarded |
+
+An empty cell is an event that the structure does not emit. On a graph with
+parallel arcs (`StaticGraph`, a multigraph of Boost.Graph through `FromBGL`)
+the reoptimizing observers keep for each pair the least weight of its arcs
+(the forest and the assignment) or their total (the flow), as
+[§14.13.2](14-graph.md#sec-14-13-2) says.
 
 <span id="lem-1-22"></span>**Lemma 1.22.** *(i) The `effects` of the `Group` of
 a batch contains the effects of every event that an observer of the batch
@@ -3706,7 +4028,11 @@ receives, and `byEffect` counts the events of the batch with each effect.
 Hence, a decision of `EffectsPolicy` that the batch needs no computation from
 scratch holds for the events of any observer. (ii) The events that an observer
 with `erasures_first` receives form a history from the state before the batch
-to the state after it, under the hypothesis of Lemma 1.15.*
+to the state after it, under the hypothesis of Lemma 1.15. (iii) If the
+states that a structure allows are closed under subsets (e.g., the forests,
+the matchings), every prefix of its net events in the order of
+`ErasuresFirst` leaves an allowed state; dually for `InsertionsFirst` and
+the states closed under supersets.*
 
 *Proof.* (i) `summarize()` computes the union and the counts on the net events
 $C$ of the batch, of which each observer receives a part (the kinds that it
@@ -3720,7 +4046,14 @@ chain in the engine ([Lemma 1.21](01-introduction.md#lem-1-21) (b)), are, by
 (1.15), at most an erasure followed by an
 insertion, a change per attribute, or an insertion, whose order the partition
 (erasures, changes, insertions) keeps, since it is stable within each part.
-$\square$
+(iii) Let $S_0$ and $S_1$ be the allowed states before and after the batch,
+$E$ the items erased and $I$ those inserted by its net events, so that
+$S_1 = ( S_0 \setminus E ) \cup I$. After a prefix of the erasures the state
+lies between $S_0 \setminus E$ and $S_0$, a subset of $S_0$; after the
+erasures and a prefix of the insertions it is a subset of $S_1$; both are
+allowed, since the allowed states are closed under subsets (the changes of
+an item leave the set of items as it is). The dual statement follows by
+exchanging the two roles. $\square$
 
 We remark that the summary is an over-approximation for an observer that wants
 only some kinds: its decisions are then conservative, i.e., it may compute from
@@ -3865,12 +4198,12 @@ copies before it are skipped and not counted; the additions and the
 decreases are the calls of the prototype, which are the same in both.
 $\square$
 
-[Table 1.8](01-introduction.md#tab-1-8) lists all the names of
+[Table 1.9](01-introduction.md#tab-1-9) lists all the names of
 `Capabilities.h`, with what each one requires or answers; the
 customization points `reserve`, `prefetch` and `insert_bulk`, and the
 object `query`, are in the namespace `ADS`, as the concepts are.
 
-<span id="tab-1-8"></span>**Table 1.8.** The names of `Capabilities.h`:
+<span id="tab-1-9"></span>**Table 1.9.** The names of `Capabilities.h`:
 S marks a syntactic capability (a concept on members), O an opt-in, Q a
 query or its tools, T a type or a customization point; $S$ is a
 structure, $Q$ a queue, $T$ a table of nodes and $G$ a graph.
@@ -4356,13 +4689,17 @@ $x_l \oplus \cdots \oplus x_n$ for each $l$, and the front of $C$ is
 $\alpha$. (iii) In any monoid, if the first $m$ items carry the aggregates
 $S_k = x_k \oplus \cdots \oplus x_m$ and $b$ is the aggregate of the others,
 and a removal with $m = 0$ first makes all the items the first part, then
-$\alpha = S_1 \oplus b$. Each operation of (i) costs $O( 1 )$, and those of
-(ii) and (iii) cost $O( 1 )$ amortized.*
+$\alpha = S_1 \oplus b$. Each operation of (i) costs $O( 1 )$ when the
+values are exact (and $O( 1 + n / p )$ amortized otherwise, $p$ the
+`period()` of the recomputation of $\alpha$), and those of (ii) and (iii) cost
+$O( 1 )$ amortized.*
 
 *Proof.* (i) By induction on the operations from $s = e$: an insertion of
 $x$ makes $s = x_1 \oplus \cdots \oplus x_n \oplus x$, and a removal makes
 $x_1^{-1} \oplus x_1 \oplus ( x_2 \oplus \cdots \oplus x_n )$, i.e., [Lemma
-1.25](01-introduction.md#lem-1-25) (iii). (ii) Let $\Gamma_l$ be the
+1.25](01-introduction.md#lem-1-25) (iii); when the values are not exact,
+$\alpha$ is recomputed from the $n$ items once every $p$ removals. (ii) Let
+$\Gamma_l$ be the
 combination of the candidates from the $l$-th item on. At an insertion of
 $x$ each candidate $c$ removed is the last one, so that
 $\Gamma_l = \Gamma' \oplus c$ with $\Gamma'$ the candidates before it, and
@@ -4437,7 +4774,7 @@ static_assert( ADS::SlidingAggregate< ADS::SumOf< int > >::kind ==
 ### 1.15.5 The other structures that tell their changes {#sec-1-15-5}
 
 We now list the structures that emit (since 0.2.0) beyond the heap and the
-array ([Table 1.9](01-introduction.md#tab-1-9)). Each follows the pattern of
+array ([Table 1.10](01-introduction.md#tab-1-10)). Each follows the pattern of
 [§1.13](01-introduction.md#sec-1-13), i.e., it takes a subject policy as the
 last parameter of its type, `NoObservers` by default (hence, a spelling of the
 type written before keeps its meaning), and it builds an event only after the
@@ -4454,7 +4791,7 @@ the arcs `mod::Arc` (whose key is the cost) in the graphs; the queues of
 Dial, the radix heap and the bucket queue have no handles, and the item serves
 as one.
 
-<span id="tab-1-9"></span>**Table 1.9.** The structures that emit, besides
+<span id="tab-1-10"></span>**Table 1.10.** The structures that emit, besides
 `IndexedDaryHeap`, `ObservableArray`, `JoinTree`, `GridGraph` and the graph
 wrapper: the events and the operations that send them ($k$ a key, $v$ a
 value, $x$ an item, $h$ a hash, $f$ and $g$ the two keys of the bucket
@@ -4570,7 +4907,8 @@ move to it, and an `Erased` takes it out; `Cleared` empties the queue, and
 `Rebuilt` reads the keys of its ids again (the ids that the table no longer
 has leave). It differs from the tournament tree of the paper, whose update
 only marks the leaf of the id for the next extraction, since each update
-moves the id at once, in $O( D \log_D s )$ time.
+moves the id at once, in $O( D \log_D s )$ time (plus $O( 1 )$ amortized per
+id by which the update extends the range of the ids).
 
 <span id="lem-1-33"></span>**Lemma 1.33.** *Let a `TableHeap` $q$ be attached
 to an `ObservableArray` $t$, with no event of $t$ in a batch. Then, after each

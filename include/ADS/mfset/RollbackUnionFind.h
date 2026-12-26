@@ -9,10 +9,11 @@
  *
  * `RollbackUnionFind` is the forest of the parents with the union by rank
  * and without any compression of the paths, so that `find()` costs
- * \f$ O( \log n ) \f$ in the worst case (Lemma 2 of \ref theory_mfset_union);
+ * \f$ O( \log n ) \f$ in the worst case
+ * (\manual{11-mfset,lem-11-2,Lemma 11.2} of the manual);
  * each `merge()` changes at most three words (a parent, a size and a
  * rank), which a record on a stack keeps, `undo()` puts them back in
- * \f$ O( 1 ) \f$, and `rollback( t )` undoes the
+ * \f$ O( 1 ) \f$ per merge undone, and `rollback( t )` undoes the
  * merges back to the checkpoint \f$ t \f$, the number of merges done when
  * `checkpoint()` gave it (a merge of two elements already together leaves a
  * record too, so that the checkpoints count the calls). The space is
@@ -21,8 +22,9 @@
  * `offlineConnectivity()` answers, for a sequence of \f$ k \f$ operations on
  * \f$ n \f$ nodes, each the insertion of an edge, its deletion or a question
  * (whether two nodes are connected, or how many components there are), the
- * questions in their order, by the segment tree over the times of Lemma 4 of
- * \ref theory_mfset_rollback, in \f$ O( k \log k \log n ) \f$ expected time
+ * questions in their order, by the segment tree over the times of
+ * \manual{11-mfset,lem-11-6,Lemma 11.6} of the manual (see
+ * \ref theory_mfset_rollback), in \f$ O( k \log k \log n ) \f$ expected time
  * (the hash table that pairs each deletion with its insertion) and
  * \f$ O( k \log k ) \f$ space.
  *
@@ -101,7 +103,7 @@ class RollbackUnionFind
 
  /// back to the \f$ n \f$ components, no merge done
  /// \pre \f$ n \ge 0 \f$
- void reset( int n );
+ ADS_LEVEL_TAG void reset( int n );
 
  /// the number of elements
  [[nodiscard]] int n( void ) const { return( int( f_p.size() ) ); }
@@ -121,7 +123,7 @@ class RollbackUnionFind
  /// \end{array}}
  /// \f]
  /// \pre \f$ x \in [ 0 , n ) \f$
- [[nodiscard]] int find( int x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int find( int x ) const;
 
  /// joins the components of \f$ x \f$ and \f$ y \f$, the root of lower
  /// rank under the other, and records it; true if they were distinct
@@ -147,7 +149,7 @@ class RollbackUnionFind
  /// \end{array}}
  /// \f]
  /// \pre \f$ x , y \in [ 0 , n ) \f$
- bool merge( int x , int y );
+ ADS_LEVEL_TAG bool merge( int x , int y );
 
  /// whether \f$ x \f$ and \f$ y \f$ are in the same component
  /// \pre \f$ x , y \in [ 0 , n ) \f$
@@ -181,12 +183,12 @@ class RollbackUnionFind
  /// \end{array}}
  /// \f]
  /// \pre \f$ 0 \le k \le \f$ `checkpoint()`
- void undo( int k = 1 );
+ ADS_LEVEL_TAG void undo( int k = 1 );
 
  /// undoes the merges back to the checkpoint \f$ t \f$, i.e.,
  /// `undo( checkpoint() - t )`
  /// \pre \f$ 0 \le t \le \f$ `checkpoint()`
- void rollback( int t );
+ ADS_LEVEL_TAG void rollback( int t );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -235,9 +237,10 @@ struct ConnectivityOp
 /// `COMPONENTS`
 ///
 /// In pseudocode (the divide and conquer of Eppstein on the times, beyond
-/// the book; it is correct by Lemma 4 of \ref theory_mfset_rollback), with
-/// \f$ q( t ) \f$ the number of the questions before the time \f$ t \f$ and
-/// \f$ L( x ) \f$ the edges of the node \f$ x \f$ of the segment tree:
+/// the book; it is correct by \manual{11-mfset,lem-11-6,Lemma 11.6} of the
+/// manual), with \f$ q( t ) \f$ the number of the questions before the time
+/// \f$ t \f$ and \f$ L( x ) \f$ the edges of the node \f$ x \f$ of the segment
+/// tree:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{offlineConnectivity}( n , \mathit{ops} )
@@ -270,7 +273,7 @@ struct ConnectivityOp
 /// \f]
 /// \pre \f$ n \ge 0 \f$, the nodes of every operation but `COMPONENTS` in
 ///      \f$ [ 0 , n ) \f$, each `DELETE` of an edge alive
-[[nodiscard]] inline std::vector< int >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< int >
 offlineConnectivity( int n , const std::vector< ConnectivityOp > & ops );
 
 /*--------------------------------------------------------------------------*/

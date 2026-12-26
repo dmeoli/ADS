@@ -86,7 +86,7 @@ namespace ADS
 /// \post a strictly increasing subsequence of \f$ A \f$ of the largest length
 ///       (audit)
 template< class T >
-std::vector< T > lis( const std::vector< T > & A );
+ADS_LEVEL_TAG std::vector< T > lis( const std::vector< T > & A );
 
 /// the length of a longest increasing subsequence, \f$ O( n \log n ) \f$
 ///
@@ -126,7 +126,7 @@ std::size_t lisLength( const std::vector< T > & A );
 /// \f]
 /// \post the result is not negative
 template< class T >
-T maxSubarraySum( const std::vector< T > & A );
+ADS_LEVEL_TAG T maxSubarraySum( const std::vector< T > & A );
 
 /*--------------------------------------------------------------------------*/
 

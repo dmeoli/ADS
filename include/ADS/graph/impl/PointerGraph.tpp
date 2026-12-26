@@ -125,14 +125,26 @@ void PointerGraph< T , W >::dfs( Node * r , F && f )
  ADS_PRE( r != nullptr );
  ADS_AUDIT( owns( r ) );
  clear();
- auto rec = [ & ]( auto & self , Node * u ) -> void {
-  u->seen = true;
-  f( u );
-  for( auto & e : u->out )
-   if( ! e.to->seen )
-    self( self , e.to );
-  };
- rec( rec , r );
+ // the recursion on a stack of the nodes and of their next edges, in the
+ // order of the recursive visit, a path being as long as n
+ using It = typename std::list< Edge >::iterator;
+ std::vector< std::pair< Node * , It > > S;
+ r->seen = true;
+ f( r );
+ S.emplace_back( r , r->out.begin() );
+ while( ! S.empty() ) {
+  auto & [ u , it ] = S.back();
+  if( it == u->out.end() ) {
+   S.pop_back();
+   continue;
+   }
+  Node * const v = ( it++ )->to;
+  if( ! v->seen ) {
+   v->seen = true;
+   f( v );
+   S.emplace_back( v , v->out.begin() );
+   }
+  }
  }
 
 template< class T , class W >

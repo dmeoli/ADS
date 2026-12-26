@@ -161,6 +161,7 @@ void FingerTreap< K , V >::insert( const K & k , const V & v )
 template< std::totally_ordered K , class V >
 void FingerTreap< K , V >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  Node * u = search( k , nullptr );
  if( u && ! ( u->key < k ) && ! ( k < u->key ) ) {
   while( u->left && u->right )  // down, the child of larger
@@ -182,7 +183,7 @@ void FingerTreap< K , V >::remove( const K & k )
   --f_size;
   f_finger = nullptr;
   }
- ADS_POST( ! contains( k ) );
+ ADS_POST( ! contains( *k0 ) );
  ADS_INVARIANT( valid() );
  }
 

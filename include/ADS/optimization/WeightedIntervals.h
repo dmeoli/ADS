@@ -98,7 +98,7 @@ struct WeightedInterval
 /// \pre \f$ a < b \f$ and \f$ w \ge 0 \f$ for each interval
 /// \post disjoint intervals of the weight found (audit)
 template< class W >
-std::pair< std::vector< std::size_t > , W >
+ADS_LEVEL_TAG std::pair< std::vector< std::size_t > , W >
 maxinterval( const std::vector< WeightedInterval< W > > & I );
 
 /*--------------------------------------------------------------------------*/

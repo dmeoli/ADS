@@ -304,6 +304,7 @@ ch16  ex16.8             Esercizio 16.8, anagrammi
 ch17  sec17.monte-carlo  testa o croce, espressione polinomiale nulla
 ch17  sec17.monte-carlo-degree  espressione nulla, grado al limite del long
 ch17  sec17.1.selection  sezione 17.1, selezione
+ch17  sec17.1.selection-equal  selezione su chiavi uguali, confronti lineari
 ch17  sec17.2.primality  sezione 17.2, primalità, Miller-Rabin
 ch17  sec17.3.rsa        sezione 17.3, RSA
 ch17  ex17.1             Esercizio 17.1, potenze
@@ -431,6 +432,7 @@ beyond  lifo-fifo-traces    tracce di una pila e di una coda
 beyond  stack-bottom-up     visita di una pila dal fondo
 beyond  queue-algorithms    positivi di una coda, coda senza doppi
 beyond  unique-queue-one-scan coda senza doppi, una sola scansione
+beyond  unique-queue-hashed  coda senza doppi con indice hash
 beyond  sieve               crivello di Eratostene su un insieme
 beyond  sorted-array-dictionary dizionario su vettore ordinato
 
@@ -443,6 +445,7 @@ sorting  engineered-quicksorts pdqsort, dual-pivot, 3-way
 sorting  sorts-adversary     le sort contro McIlroy
 sorting  sorts-nan           i NaN: le sort finiscono con una permutazione
 sorting  run-sorts           Powersort
+sorting  run-sorts-gallop    Powersort, il galoppo dal fronte della corsa
 sorting  pdq-edges           pdqsort, soglie e casi limite
 sorting  merge-paths         Powersort, i due merge
 sorting  radix-sorts         radix LSD, MSD, American flag, bucket
@@ -507,6 +510,8 @@ engineered  pointer-table-options posti di 8 byte e pagine di zeri
 engineered  pointer-table-exact   posti quanti ne servono, crescita di metà
 engineered  pointer-table-clear-hashes clear() dei soli posti degli oggetti
 engineered  open-hash-readers    letture concorrenti di OpenHashTable
+engineered  textbook-hash-readers letture concorrenti delle tabelle senza conteggio
+engineered  open-hash-random-readers ispezione pseudo-casuale letta da più thread
 engineered  arena                arena a blocchi
 engineered  arena-iterators      iteratori dell'arena dopo nuovi blocchi
 engineered  pool                 pool con lista dei liberi
@@ -544,6 +549,7 @@ engineered_combinatorial  book-structures  il libro su strutture std, Boost, ADS
 hashing  fast-hash             funzioni hash per prodotti ripiegati
 hashing  fast-hash-keyed       funzioni hash con chiave, semi per istanza
 hashing  fast-hash-multicollisions multicollisioni senza seme e chiave
+hashing  fast-hash-quality     avalanche e celle uniformi su chiavi strutturate
 hashing  blocked-bloom         filtro di Bloom a blocchi
 hashing  binary-fuse           filtro binary fuse
 hashing  binary-fuse-32        filtro binary fuse su 32 bit
@@ -580,6 +586,7 @@ engineered_strings  suffix-sorting  SA-IS ingegnerizzato e LCP con Phi
 engineered_strings  suffix-sorting-wide-places  SA-IS, posti a 64 bit nei gruppi legati
 engineered_strings  lce             estensioni comuni: confronto diretto e RMQ a blocchi
 engineered_strings  edit-distance   distanza, LCS e ricerca bit-parallele
+engineered_strings  edit-distance-threshold  levenshtein() al limite delle diagonali
 engineered_strings  classic-matching  Boyer-Moore, Horspool, Shift-Or, Z
 engineered_strings  aho-corasick    automa di Aho e Corasick
 engineered_strings  multi-search    filtro SIMD a bucket per molti pattern
@@ -611,6 +618,7 @@ engineered_numeric  csr-matrix-transpose-top trasposta, indici al massimo
 engineered_numeric  sell-matrix       matrici sparse SELL-C-sigma
 engineered_numeric  convex-hull       inviluppo con ottagono e catena monotona
 engineered_numeric  closest-pair-sweep coppia più vicina con la scansione
+engineered_numeric  closest-grid-seed  ordine della griglia da un seme
 
 # the engineered queues and stacks, beyond the book
 engineered_queues  ring-deque              coda doppia su vettore circolare
@@ -631,6 +639,7 @@ engineered_queues  multi-queue-threads     MultiQueue su più thread
 engineered_queues  stealable-pq            coda di priorità da cui si ruba metà
 engineered_queues  stealable-pq-threads    furti, ordine esatto e ultima coppia
 engineered_queues  stealable-pq-bound      bound minimo esatto, offerte e potature
+engineered_queues  stealable-pq-subtrees   minimi dei sottoalberi tenuti dopo i furti
 engineered_queues  stealable-pq-bound-threads bound minimo con i ladri
 engineered_queues  lockfree-pq             coda di priorità esatta senza lock
 engineered_queues  lockfree-pq-threads     più thread, ogni coppia una volta, in ordine
@@ -649,6 +658,13 @@ engineered_queues  min-board              lavagna dei minimi, un thread
 engineered_queues  min-board-threads      lavagna dei minimi, più scrittori e lettori
 engineered_queues  stealable-pq-pop-best  popBest fra le prime k coppie
 engineered_queues  stealable-pq-pop-best-throws popBest che lancia, nessuna coppia persa
+engineered_queues  exceptions-mpsc-inbox   casella dopo un'eccezione, ogni messaggio una volta
+engineered_queues  exceptions-mpsc-queue   coda a corsie dopo un'eccezione, pushMany tutto o niente
+engineered_queues  exceptions-spsc-queue   coda di un produttore, pushMany tutto o niente
+engineered_queues  exceptions-mpmc-queue   costruttore che lancia, buchi saltati, nessun indice fermo
+engineered_queues  exceptions-multi-queue  MultiQueue, lock rilasciato dopo una copia che lancia
+engineered_queues  exceptions-flat-table   update che lancia, sezione lasciata, crescite libere
+engineered_queues  exceptions-cuckoo-table hash che lancia nel raddoppio, nessuna coppia persa
 
 # the engineered memory beyond the arena and the pool
 memory  huge-page-cache       blocchi grandi tenuti per la stessa misura
@@ -664,6 +680,7 @@ sequences  merge-sort-appender    merge sort naturale accodando in fondo
 sequences  list-sort              lista ordinata ricollegando le celle
 sequences  list-sort-comparisons  confronti del taglio in corse, n - 1
 sequences  tiered-vector          vettore a blocchi circolari
+sequences  tiered-vector-ends     vettore a blocchi, push e pop agli estremi in O(1)
 sequences  small-vector           vettore con posto per N elementi dentro
 
 # the engineered priority queues beyond the d-ary heap
@@ -705,9 +722,32 @@ ordered  vector-intersection  intersezione a blocchi di 8 e a galoppo
 ordered  rem-union-find       algoritmo di Rem con lo splicing
 ordered  rem-union-find-contracts  contratti di merge() senza compressione
 ordered  bool-set-words       vettore booleano a parole di 64 bit
+ordered  bool-set-fixed       vettore booleano di W parole nell'oggetto
 ordered  roaring-bitmap       bitmap compresse Roaring
 ordered  roaring-bitmap-events eventi della bitmap Roaring agli osservatori
 ordered  adaptive-radix-tree  albero radice adattivo su stringhe
+ordered  order-oracle-strings  ordine dei dizionari di stringhe, byte alti
+ordered  order-oracle-numbers  ordine degli indici PGM e del learned sort, ±0
+ordered  order-key-zeros      chiavi d'ordine delle code su coppie con ±0
+ordered  insertion-sentinel-stable  sentinella per rotazione, stabile
+ordered  flat-tables-zeros    tabelle piatte dei thread, -0 e +0 una chiave
+
+# the keys of the floating point numbers with -fno-signed-zeros
+fastmath ordered-bits-zeros   -0 e +0 una chiave, calcolata sui bit
+fastmath pgm-zeros            indice PGM su molti zeri, cercando -0
+fastmath sort-zeros           sort() su zeri dei due segni
+
+# the widths of the representations, beyond the book
+widths   narrow               narrow() e checkLimit() ai bordi dei tipi
+widths   limits-every-build   limiti delle larghezze in ogni build, al tetto
+widths   memento-wide-storage filtro Memento su 32 e 64 bit, posti in 64 bit
+widths   cqf-count-saturates  conteggi saturati del filtro a quozienti
+widths   consensus-epsilon-limit  frammenti di ConsensusRecSplit in 63 bit
+widths   monte-carlo-bits     bit equi dei Monte Carlo, overflow evitato
+widths   limits-sequential    limiti di rank/select, rear coding, ART, automi, Huffman
+widths   spectral-test-exact  test spettrale esatto, moduli oltre 2^53 e m = 0
+widths   bwt-wide-from        bwt() con wideFrom oltre 2^31 - 1
+widths   probe-products-past-2-32  prodotti delle ispezioni oltre 2^32 posti
 
 # the standard interface of the containers, beyond the book
 interop  sequences            iteratori delle sequenze, std e Boost
@@ -794,10 +834,12 @@ lib_trees  heap-by-insertion           heap costruito per inserimenti
 lib_trees  deep-binary-trees           alberi binari alti un milione di nodi
 lib_trees  deep-ordered-trees          alberi ordinati alti un milione di nodi
 lib_trees  deep-expression-tree        espressioni alte un milione di operatori
+lib_trees  child-list-tree-growth      liste di figli oltre la crescita del vettore
 # Ferragina, Pearls of Algorithm Engineering, beyond the book
 pearls_compression  entropy                  entropie empiriche H0 e Hk
 pearls_compression  canonical-huffman-notes  Huffman canonico, figure 12.5-12.9
 pearls_compression  canonical-huffman        Huffman canonico, H0 <= L < H0 + 1
+pearls_compression  huffman-lengths-path     lunghezze di Huffman su un cammino, senza parole
 pearls_compression  limited-lengths          lunghezze limitate per scalatura
 pearls_compression  arithmetic-exact         codice aritmetico esatto, abac
 pearls_compression  range-coder-notes        coder intero con M = 16, 12.2.6
@@ -1670,35 +1712,51 @@ contract_backtrack    exact-cover          copertura esatta, dancing links
 contract_backtrack    sat                  DPLL e CDCL, contratti
 
 contract_complexity   domino-nondeterminism domino, scelta, capitolo 18
+contract_complexity   clique-range         cricca fuori dal grafo
 contract_complexity   easy-cases           casi facili, Conclusione
 contract_complexity   problems             certificati, capitolo 18
 contract_complexity   reductions           riduzioni, capitolo 18
 
 contract_dictionary   chained-hash-table   liste di trabocco, sezione 7.3
 contract_dictionary   direct-table         accesso diretto, capitolo 7
+contract_dictionary   audit-caps           invarianti controllati fino a 1024 chiavi
 contract_dictionary   hash-functions       funzioni hash, capitolo 7
 contract_dictionary   open-hash-table      indirizzamento aperto, capitolo 7
 contract_dictionary   table-size           ristrutturazione, sezione 7.4
 contract_dictionary   dictionary-axioms    assiomi di DICTIONARY, sezione 3.2.3
 contract_dictionary   other-dictionaries   cuckoo, Patricia, hash perfetti
 
+contract_flatten      flattened-caller     contratti in un chiamante appiattito
+contract_flatten      flattened-violation  violazione in un chiamante appiattito
+
 contract_geometry     hull                 inviluppo convesso, capitolo 12
 contract_geometry     closest-pair         coppia più vicina, contratti
 
 contract_graph        all-pairs            tutte le coppie, capitolo 11
+contract_graph        all-pairs-parallel   archi paralleli, ciclo negativo
 contract_graph        array-graph          grafo su vettore, capitolo 9
+contract_graph        assignment-signed    assegnamento su costi con segno
 contract_graph        eulerian             circuito euleriano, capitolo 9
+contract_graph        graph-deep-chains    visite iterative su catene lunghe
+contract_graph        graph-overflows      traboccamenti e NaN rifiutati
+contract_graph        graph-stars          visite lineari sulle stelle
 contract_graph        graphs               GRAPH, capitolo 9
+contract_graph        kruskal-buckets      Kruskal per conteggio, pesi reali
 contract_graph        max-flow             flusso massimo, capitolo 15
 contract_graph        max-flow-extremes    flusso massimo vicino a LLONG_MAX
+contract_graph        max-flow-observer-capacities capacità fuori da long long
+contract_graph        max-flow-rebalance   instradamento con visite limitate
+contract_graph        max-flow-terminals   flusso per altri estremi
 contract_graph        pointer-graph        grafo a puntatori, capitolo 9
 contract_graph        shortest-paths       cammini minimi, capitolo 11
 contract_graph        shortest-paths-extremes cammini vicini a INT_MAX
+contract_graph        shortest-paths-negative-cycle ciclo negativo
 contract_graph        spanning-tree        copertura minima, capitolo 14
 contract_graph        visits               visite, capitolo 9
 contract_graph        other-graphs         griglie, flussi, abbinamenti
 
 contract_intractable  approximation        algoritmi approssimati, capitolo 19
+contract_intractable  bbtsp-negative       limite su distanze negative
 contract_intractable  branch-and-bound     branch-and-bound, capitolo 19
 contract_intractable  buckets              code a bucket, capitolo 19
 contract_intractable  fifteen-puzzle       gioco del quindici, capitolo 19
@@ -1788,6 +1846,14 @@ contract_tree         tree                 albero ordinato, capitolo 5
 contract_tree         tree-realizations    realizzazioni degli alberi
 contract_tree         other-trees          B-albero, espressioni, cursori
 
+# the arguments that alias the container, under the sanitizer of addresses
+aliasing  keyed-dictionaries      chiavi dei dizionari per indirizzo
+aliasing  usets                   insiemi di Morin, Bag, insiemi su dizionari
+aliasing  front-removals          rimozione del primo elemento per riferimento
+aliasing  indexed-heap-push-key   push con la chiave di un altro id
+aliasing  minmax-heap-push-extreme push di min() e max() nei mucchi min-max
+aliasing  merge-aliased-ranges    fusione di intervalli che coincidono
+
 # the paths of rank and select that practical sizes do not take
 succinct_top  rank-select-top   rank e select col livello alto e gruppi radi
 succinct_top  parallel-rank-select-top  costruzione parallela col livello alto
@@ -1830,6 +1896,35 @@ engineered_succinct  alp              ALP e ALP-RD, double e float bit per bit
 engineered_succinct  fsst             FSST, tabella di 255 simboli e accesso alle stringhe
 engineered_succinct  elias-fano-cursor  cursore in avanti, span e iteratori
 engineered_succinct  elias-fano-wide  Elias-Fano su 128 bit
+
+# the decoders and the readers on hostile inputs, at the level 0 of the
+# contracts, beyond the book
+engineered_hostile  malformed-input  il tipo degli input malformati
+engineered_hostile  hostile-rans     rANS su codici tagliati, alterati e casuali
+engineered_hostile  hostile-tans     tANS su codici tagliati, alterati e casuali
+engineered_hostile  hostile-huffman  Huffman su codici tagliati, alterati e casuali
+engineered_hostile  hostile-binary-packing  binary packing e patched packing ostili
+engineered_hostile  hostile-alp      ALP su codici ostili
+engineered_hostile  hostile-fastlanes  FastLanes su codici ostili
+engineered_hostile  hostile-stream-vbyte  Stream VByte su codici ostili
+engineered_hostile  hostile-integer-codes  codici interi su bit ostili, fine del codice unario
+engineered_hostile  hostile-lz-bicriteria  LZ bicriterio su codici ostili
+engineered_hostile  hostile-fsst     tabella e codici di FSST ostili
+engineered_hostile  hostile-ppm      PPM su codici ostili, escape oltre ogni simbolo
+engineered_hostile  hostile-arithmetic  codici aritmetici ostili
+engineered_hostile  hostile-bzip     Huffman canonico, bzip e trasformate inverse ostili
+engineered_hostile  hostile-lempel-ziv  frasi di Lempel-Ziv ostili
+engineered_hostile  hostile-elias-fano  Elias-Fano con universo che non sta nel tipo
+engineered_hostile  hostile-archives  archivi di LAVector e TritArray alterati
+engineered_hostile  hostile-grid-map  mappe a griglia malformate
+engineered_hostile  hostile-files-counts  conteggi delle taglie in aritmetica esatta
+engineered_hostile  hostile-files-reader  stringhe e bit ostili, flussi che non cercano
+engineered_hostile  hostile-files-succinct  file di bit, rank e select, Elias-Fano alterati
+engineered_hostile  hostile-files-trees  file di wavelet, alberi e grafi succinti alterati
+engineered_hostile  hostile-files-indexes  file di FM-index, r-index, PGM, grafi, CSR alterati
+engineered_hostile  hostile-files-filters  file di filtri e sketch alterati
+engineered_hostile  hostile-files-hashes  file di funzioni hash perfette alterati
+engineered_hostile  hostile-files-deep  verifica profonda dei file mappati
 # the engineered structures of the notes of Ferragina, beyond the book
 engineered_pearls  flat-loser-tree      albero dei perdenti con le chiavi
 engineered_pearls  multiway-merge       fusione a k vie, stabile
@@ -1846,6 +1941,7 @@ engineered_graph  packed-graph        grafo in un CPMA (F-Graph) contro ListGrap
 engineered_graph  indexed-dary-heap   heap d-ario indicizzato con decrease
 engineered_graph  working-set-dijkstra Dijkstra universale, distanze e Prim uguali
 engineered_graph  union-find          union-find per dimensione o rango
+engineered_graph  union-find-grows    union-find che cresce, splicing di Rem
 engineered_graph  book-on-structures  algoritmi del libro su ogni struttura
 engineered_graph  grid-graph          griglia implicita, casi limite e mosse
 engineered_graph  grid-graph-paths    visite e cammini su griglia contro CSR
@@ -1950,8 +2046,11 @@ engineered_parallel  parallel-suffix-array  array dei suffissi per raddoppio dei
 engineered_parallel  parallel-pack-flatten  pack, filter, flatten, tokens e split
 engineered_parallel  parallel-integer-sort  istogrammi, counting sort e radix sort parallelo
 engineered_parallel  parallel-semisort-shuffle  semisort, group by, permutazioni, monoidi
+engineered_parallel  parallel-shuffle-scratch  permutazione casuale senza azzerare n elementi
 engineered_parallel  parallel-elias-fano        costruzione parallela di Elias-Fano
 engineered_parallel  parallel-radix-soa-min     radixSortBy, radixSortSoA e parallelForMin
+engineered_parallel  exceptions-deque-reserve   spazio del deque prima dei push, allocazione che fallisce
+engineered_parallel  exceptions-bulk-tokens     bulk annidato, nessun gettone di un job morto
 
 # the executors on the runtimes of a program, beyond the book
 interop_parallel  tbb-arena               arena di oneTBB del programma e corrente
@@ -2013,6 +2112,9 @@ interop_columnar  sdsl-cereal             archivi di cereal fra ADS e sdsl
 # the runtime of the long-lived workers, beyond the book
 engineered_runtime  worker-run           lavoratori insieme, annidati, eccezioni
 engineered_runtime  worker-run-nested    run annidata nel pool, rifiutata
+engineered_runtime  pool-lock-order      i lock del pool, annidamenti A-B-A, incroci
+engineered_runtime  stolen-task-frame    task rubato in attesa, isRunCaller nel suo frame
+engineered_runtime  stolen-task-frame-executors  lo stesso su ogni esecutore
 engineered_runtime  tbb-run-together     run di oneTBB insieme, oltre i suoi thread
 engineered_runtime  run-witness          testimone delle chiamate di run che non partono
 engineered_runtime  worker-locks         il lock di ogni esecutore, try_lock
@@ -2043,8 +2145,14 @@ engineered_runtime  stealing-frontier-choose  pop con la scelta della vittima e 
 engineered_runtime  stealing-frontier-peek  peekBound senza lock
 engineered_runtime  stealing-frontier-wide-bound  bound di 16 byte
 engineered_runtime  mailbox-flush-at-held  flushAt e i messaggi trattenuti
+engineered_runtime  exceptions-channels  canali dopo un'eccezione, ogni messaggio una volta
+engineered_runtime  exceptions-mailbox-poll  terminazione dopo un gestore o un push che lancia
 engineered_runtime  incumbent            incumbente di ogni tipo, offerte da più lavoratori
 engineered_runtime  work-pool            un concetto per i pool, la stessa ricerca su ognuno
+engineered_runtime  work-pool-owning     pool che possiede la sua MultiQueue, ordine delle maniglie
+engineered_runtime  atomic-min-max       minimo e massimo atomici su atomic e atomic_ref
+engineered_runtime  spin-barrier         barriera che gira, completamento una volta per fase
+engineered_runtime  stopwatch            cronometro sull'orologio stabile
 
 # the balanced trees based on join and the augmented maps, beyond the book
 join_trees  split-join-edges      split e join ai bordi, lati vuoti, altezze
@@ -2083,12 +2191,15 @@ engineered_dynamic  link-cut-tree          link-cut tree contro un vettore di pa
 engineered_dynamic  link-cut-tree-contracts  link-cut tree, contratti non contati
 engineered_dynamic  rollback-union-find    union-find con rollback
 engineered_dynamic  offline-connectivity   connettività dinamica offline
+engineered_dynamic  reopt-forest-parallel  foresta minima con archi paralleli
+engineered_dynamic  reopt-assignment-policy una sola politica per osservatore e Assignment
 engineered_reopt  reopt-causes          cause degli esiti dei quattro osservatori
 engineered_reopt  reopt-early           Rebuilt alla chiusura del lotto
 engineered_reopt  reopt-custom-policy   politiche proprie, ripiego da zero
 engineered_reopt  reopt-drift           deriva del totale in virgola mobile
 engineered_reopt  reopt-undo-batch      garanzia forte del lotto interrotto
 engineered_reopt  reopt-undo-log        modifiche speculative e UndoLog
+engineered_reopt  reopt-stale-on-throw  interrogazione fallita: da zero alla successiva
 
 # the typed modifications, their subjects and batches, beyond the book
 engineered_modification  mod-events          eventi, effetti, direzioni, inversi
@@ -2105,12 +2216,27 @@ engineered_modification  mod-observed-graph  grafo osservato, osservatori nuovi
 engineered_modification  mod-channel         lotto su più strutture, gruppi unici
 engineered_modification  mod-subject-member  il soggetto come membro di una struttura copiata
 engineered_modification  mod-coalesce-by-key coalescenza per chiave, ricomposta o annullata
+engineered_modification  mod-pending-reuse   Pending riusato, una corsa piccola dopo una grande
 engineered_modification  mod-directions      variazioni per direzione, effetti, riassunto
 engineered_modification  mod-engine          un motore di consolidamento, punti di ingresso equivalenti
 engineered_modification  mod-no-allocation   nessuna allocazione per lotto a regime, shrink
 engineered_modification  mod-faults          osservatori che lanciano: gli altri serviti, Rebuilt o persi
 engineered_modification  mod-slot-reuse      numeri degli osservatori riusati, ordine di attacco
 engineered_modification  mod-reentrant       modifiche dentro una consegna: dopo di essa, nell'ordine
+engineered_modification  mod-view            viste: ogni evento senza on() come Rebuilt
+engineered_modification  mod-leave-rollback  chi lascia all'evento non riceve il suo inverso
+engineered_modification  mod-spoil-rollback  annullamento di un lotto dopo un silenzio interno
+engineered_modification  mod-shift-inverse   inverso dello spostamento minimo, senza overflow
+engineered_modification  mod-erasure-timing  tempo delle cancellazioni, controllato all'attacco
+engineered_modification  mod-undo-no-inverse un osservatore che non sente l'inverso riceve Rebuilt
+engineered_modification  mod-mute-in-batch   silenzio finito dentro un lotto aperto dopo
+engineered_modification  mod-undolog-throw   UndoLog il cui apply() lancia: il registro resta intero
+engineered_modification  mod-subject-gaps    group_end() dopo un lancio, maschera, guardia di as()
+engineered_modification  mod-model-finds     uscita poi lancio nello stesso lotto, ordine delle cancellazioni
+
+# the model-based tests of the subject, beyond the book (ctest -L model)
+engineered_model  model-array        sequenze a caso su un array contro il modello
+engineered_model  model-blocks       sequenze a caso su una griglia di blocchi interni
 
 # the tree of blocks of the typed modifications, beyond the book
 engineered_blocks  mod-tree-events     eventi dei blocchi, cammini, inversi
@@ -2134,6 +2260,9 @@ engineered_blocks  mod-tree-effects    unione degli effetti del lotto, politica
 engineered_blocks  mod-tree-roles      cancellazioni prima, inserimenti dopo
 engineered_blocks  mod-tree-commute    commutazione per lista, barriere, tabelle
 engineered_blocks  mod-tree-engine     raggruppamento per blocco sul motore
+engineered_blocks  mod-tree-run-commute commutazione della lista nel motore dei lotti
+engineered_blocks  mod-tree-block-rebuilt Rebuilt, rifiuti e audit agli osservatori di un blocco
+engineered_blocks  mod-tree-block-gaps now(), effetti del gruppo per blocco, maschera dopo Keep::Detach
 
 # the structures that tell their changes and the aggregates they feed,
 # beyond the book
@@ -2149,11 +2278,15 @@ engineered_emitters  fenwick              Fenwick su gruppi e monoidi
 engineered_emitters  fenwick-observer     somme prefisse, Shadow e ricalcolo
 engineered_emitters  sliding-aggregate    finestre scorrevoli, ogni algoritmo
 engineered_emitters  sliding-minqueue     finestre contro MinQueue
+engineered_emitters  emit-self-insert     inserimento di un proprio elemento senza memoria liberata
+engineered_emitters  emit-heap-after      eventi dello heap dopo l'intera operazione
+engineered_emitters  fenwick-bulk         somme prefisse dopo una cancellazione in blocco
 engineered_emitters_forest  emit-unionfind       unioni delle radici, partizione ricostruita
 engineered_emitters_forest  emit-unionfind-batch lotti, silenzi e annullamento dell'union-find
 engineered_emitters_forest  emit-linkcut         archi e valori della foresta link-cut
 engineered_emitters_forest  emit-linkcut-batch   lotti e annullamento della foresta link-cut
 engineered_emitters_forest  emit-bnb             incumbent del branch-and-bound
+engineered_emitters_forest  emit-linkcut-order   ordine dei lotti della foresta link-cut, rigiocati
 engineered_emitters_dict  emit-btree            eventi del B-albero, lotti, silenzi
 engineered_emitters_dict  emit-btree-guarantee  rifiuti e garanzia forte del B-albero
 engineered_emitters_dict  emit-densemap         eventi della mappa densa, swap, mosse
@@ -2212,6 +2345,7 @@ engineered_interop  bgl-row-graphs            Boost.Graph su StaticGraph, ArrayG
 engineered_interop  bgl-max-flows             flussi di Boost.Graph sui grafi di ADS
 engineered_interop  bgl-list-graphs           ListGraph osservato da Boost.Graph
 engineered_interop  bgl-from-bgl              grafi di Boost.Graph come grafi di ADS
+engineered_interop  bgl-parallel              multigrafo di Boost.Graph: una sola copia cancellata
 engineered_interop  bgl-ads-queues            code di ADS nella visita di Boost.Graph
 engineered_interop  boost-heap-frontier       heap di Boost.Heap nei cammini di ADS
 engineered_interop  boost-iterator-traversal  attraversamento degli iteratori
@@ -2239,6 +2373,12 @@ engineered_lemon  lemon-flow-engine      motore dei flussi di MaxFlowObserver
 engineered_lemon  lemon-warm-mcf         flussi di costo minimo a caldo
 engineered_lemon  lemon-warm-preflow     Preflow da un flusso con deficit
 engineered_lemon  lemon-warm-observers   osservatori sui riavvii a caldo
+engineered_lemon  lemon-tap-edge         i due archi di un lato, rifiutati
+engineered_lemon  lemon-warm-infinite-upper limiti infiniti tenuti da warmUpper
+engineered_lemon  lemon-warm-failed-init init fallito: nessuna base a caldo
+engineered_lemon  lemon-warm-preflow-network PreflowEngine su un'altra rete
+engineered_lemon  lemon-warm-preflow-round-off deficit di arrotondamento
+engineered_lemon  lemon-warm-differential motori a caldo contro quelli da zero
 
 # the headers of both sets split into the part of the book and the
 # engineered one: the header of the book alone gives both, and the new
@@ -2278,6 +2418,7 @@ ods_lists  ods-ex2.9.rootish-deque      DualArrayDeque su RootishArrayStack
 ods_lists  ods-ex2.10.tiered-deque      tiered vector, spostamenti in coda
 ods_lists  ods-ex2.11.tiered-deque      tiered vector, spostamenti in testa
 ods_lists  ods-ex2.12.cubish            CubishArrayStack a tre livelli
+ods_lists  ods-ex2.12.cubish-boundary   CubishArrayStack, push e pop al bordo in O(1)
 ods_lists  ods-3.1.sllist               SLList come pila e coda
 ods_lists  ods-ex3.2-3.5.sllist         esercizi su SLList
 ods_lists  ods-3.2.dllist               DLList per rango
@@ -2396,6 +2537,22 @@ ods_trees  treap-path-attack                   path of a known seed, 10^4 deep
 ods_trees  treap-list-path                     TreapList on a path of 10^4
 ods_trees  ods-ex14.1.btree-one-pass           ex. 14.1 and 14.2 on BTree
 
+# the bounds of the manual checked by counts, beyond the book, one test per
+# chapter of the manual [see test/complexity.cpp]
+complexity  ch01  alberi, skip list, tabelle hash, vettore che raddoppia
+complexity  ch02  vettore piccolo, rootish array stack, ordine mantenuto
+complexity  ch06  ricerca binaria e per interpolazione, RMQ, albero cartesiano
+complexity  ch07  metodo di Brent, bit delle funzioni hash perfette
+complexity  ch08  costruzioni dello heap, unione e rimozioni per join
+complexity  ch09  loser tree, sequence heap, working-set heap
+complexity  ch11  union-find per rango con compressione
+complexity  ch12  sample sort, pdqsort, heapsort, insertion sort
+complexity  ch13  sottosequenza di catene, Omega(n^2)
+complexity  ch15  Manacher
+complexity  ch21  FM-index di Huffman, r-index, parse bicriterio
+complexity  ch22  directory di rank/select, Elias-Fano, B-tree a blocchi
+complexity  ch25  ordinamento parallelo
+
 # the persistence of the static structures, beyond the book [see
 # include/ADS/external/Persistence.h]
 engineered_persistence  persistence-format  il formato, i rifiuti e i messaggi
@@ -2414,3 +2571,28 @@ engineered_persistence  persistence-sketches  gli sketch dei flussi
 engineered_persistence  persistence-perfect-hash  PTHash, PtrHash, RecSplit, Consensus, BBHash, FKS, CHM
 engineered_persistence  persistence-graphs  StaticGraph e CsrMatrix, viste allineate
 engineered_persistence  persistence-cereal  gli archivi di cereal e il bit_vector di sdsl
+
+# the guarantees of the containers under exceptions, beyond the book [see
+# test/Faults.h]
+engineered_exceptions  flat-hash-throwing-hash  hash che lancia nella ricostruzione
+engineered_exceptions  flat-hash-throwing-copies  copie e spostamenti che lanciano
+engineered_exceptions  flat-hash-allocator  allocatore che fallisce, conteggi dal suo
+engineered_exceptions  flat-hash-max-size  max_size() e std::length_error
+engineered_exceptions  flat-hash-no-default  chiavi e valori senza costruttore di default
+engineered_exceptions  btree-map-insert-faults  copie, confronti e allocazioni negli split
+engineered_exceptions  btree-map-insert-alias  chiave e valore che stanno nella foglia
+engineered_exceptions  copy-constructors-faults  costruttori di copia interrotti, niente perso
+engineered_exceptions  deque-relocation-faults  crescite e restringimenti con copie che lanciano
+engineered_exceptions  textbook-tables-rehash-faults  rehash delle tabelle del libro
+engineered_exceptions  cell-heap-temporary-roots  cons() tiene i suoi argomenti
+engineered_exceptions  linked-hash-set-remove-alias  rimozione per riferimento all'elemento
+engineered_exceptions  minor-guarantees  spostamento di List, cifre di Limbs
+engineered_exceptions  stacks-queues-faults  pile e code dei capitoli 3 e 4, garanzia forte
+engineered_exceptions  indexed-heap-pair-update-faults  update() di IndexedHeapPair, chiave e limite insieme
+engineered_exceptions  no-default-items  elementi senza costruttore di default, sort() e mergeSort()
+engineered_exceptions  tries-allocate-then-link  trie e insiemi: alloca, poi collega
+engineered_exceptions  dictionaries-allocate-then-link  code con priorità, PGM dinamico, liste d'ordine
+engineered_exceptions  art-throwing-value-copy  copia del valore che lancia dopo lo split
+engineered_exceptions  exact-cover-visit-throws  link ripristinati se visit lancia
+engineered_exceptions  moved-from-objects  oggetti spostati: membri const, copia, distruzione
+engineered_exceptions  deep-keys-iterative  ordinamenti e trie su chiavi lunghe, senza ricorsione

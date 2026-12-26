@@ -73,8 +73,8 @@ namespace ADS
 /// \f]
 /// \post \f$ L \f$ is sorted (audit)
 template< class T , class C = std::less<> >
-void strandSort( List< T > & L , C less = C() ,
-		 std::size_t * strands = nullptr );
+ADS_LEVEL_TAG void strandSort( List< T > & L , C less = C() ,
+			       std::size_t * strands = nullptr );
 
 /*--------------------------------------------------------------------------*/
 

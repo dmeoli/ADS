@@ -120,7 +120,8 @@ namespace ADS
 ///      vector
 /// \post no item of \f$ A \f$ smaller than \f$ A[ r ] \f$ (audit)
 template< class T , class C = std::less<> >
-std::size_t rotatedMinimum( const std::vector< T > & A , C less = C() );
+ADS_LEVEL_TAG std::size_t rotatedMinimum( const std::vector< T > & A ,
+					  C less = C() );
 
 /// the first place of an item of the sorted \f$ A \f$ at the least distance
 /// from \f$ x \f$, the smaller item on ties; \f$ O( \log n ) \f$
@@ -145,7 +146,8 @@ std::size_t rotatedMinimum( const std::vector< T > & A , C less = C() );
 ///       (audit)
 template< class T >
  requires( std::is_arithmetic_v< T > && ! std::is_same_v< T , bool > )
-std::size_t closestValue( const std::vector< T > & A , const T & x );
+ADS_LEVEL_TAG std::size_t closestValue( const std::vector< T > & A ,
+					const T & x );
 
 /// two places \f$ i < j \f$ of the sorted \f$ A \f$ with
 /// \f$ A[ i ] + A[ j ] = x \f$, the sum computed in the type `S`, or
@@ -169,7 +171,7 @@ std::size_t closestValue( const std::vector< T > & A , const T & x );
 /// \pre \f$ A \f$ is sorted
 /// \post \f$ A[ i ] + A[ j ] = x \f$ if there is a pair
 template< class T , class S >
-std::optional< std::pair< std::size_t , std::size_t > >
+ADS_LEVEL_TAG std::optional< std::pair< std::size_t , std::size_t > >
 pairWithSum( const std::vector< T > & A , const S & x );
 
 /// the item of rank \f$ k \f$, from 0, of the sorted \f$ X \f$ and \f$ Y \f$
@@ -198,8 +200,9 @@ pairWithSum( const std::vector< T > & A , const S & x );
 /// \post the item of rank \f$ k \f$ of the merge of \f$ X \f$ and \f$ Y \f$
 ///       (audit)
 template< class T , class C = std::less<> >
-T kthOfTwoSorted( const std::vector< T > & X , const std::vector< T > & Y ,
-		  std::size_t k , C less = C() );
+ADS_LEVEL_TAG T kthOfTwoSorted( const std::vector< T > & X ,
+				const std::vector< T > & Y , std::size_t k ,
+				C less = C() );
 
 /*--------------------------------------------------------------------------*/
 

@@ -161,7 +161,7 @@ class Treap : public Joinable< Treap< K , V > , TreapNodes< K , V > , K , V >
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes \f$ k \f$, if it is there, in \f$ O( \log n ) \f$ expected
  /// time
@@ -187,7 +187,7 @@ class Treap : public Joinable< Treap< K , V > , TreapNodes< K , V > , K , V >
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;
@@ -269,7 +269,7 @@ class Treap : public Joinable< Treap< K , V > , TreapNodes< K , V > , K , V >
  /// \end{array}}
  /// \f]
  /// \pre the keys of \f$ A \f$ strictly increasing
- [[nodiscard]] static Treap
+ ADS_LEVEL_TAG [[nodiscard]] static Treap
  fromSorted( const std::vector< std::pair< K , V > > & A ,
 	     std::uint64_t seed = instanceSeed() );
 

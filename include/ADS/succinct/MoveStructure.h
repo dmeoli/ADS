@@ -59,6 +59,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <algorithm>
@@ -119,9 +120,10 @@ class MoveStructure
  /// \f]
  /// \pre \f$ p \f$, \f$ q \f$ and the tags of the same size, the images a
  ///      partition of \f$ [ 0 , n ) \f$
- MoveStructure( std::span< const std::uint64_t > p ,
-		std::span< const std::uint64_t > q ,
-		std::span< const std::uint32_t > tag , std::uint64_t n );
+ ADS_LEVEL_TAG MoveStructure( std::span< const std::uint64_t > p ,
+			      std::span< const std::uint64_t > q ,
+			      std::span< const std::uint32_t > tag ,
+			      std::uint64_t n );
 
  /// the number of the intervals, after the balance
  [[nodiscard]] std::size_t intervals( void ) const { return( f_m ); }
@@ -153,13 +155,13 @@ class MoveStructure
  /// \end{array}}
  /// \f]
  /// \pre `start( i )` \f$ \le x < \f$ `start( i + 1 )`
- [[nodiscard]] std::pair< std::uint64_t , std::size_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::pair< std::uint64_t , std::size_t >
  move( std::uint64_t x , std::size_t i ) const;
 
  /// the interval of \f$ x \f$, by a binary search on the starts (for the
  /// first place of a walk)
  /// \pre \f$ x < n \f$
- [[nodiscard]] std::size_t interval( std::uint64_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t interval( std::uint64_t x ) const;
 
  /// the bits of the starts, of the images, of their intervals and of the
  /// tags
@@ -174,6 +176,13 @@ class MoveStructure
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// starts increasing from 0 below \f$ n \f$, each image inside
+ /// \f$ [ 0 , n ) \f$ and the interval of each image the one that holds
+ /// its start, in \f$ O( m ) \f$ time, the audit of a file not trusted
+ /// [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

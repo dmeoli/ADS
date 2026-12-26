@@ -100,7 +100,8 @@ namespace ADS
 /// \pre \f$ A \f$ is sorted
 /// \post the result is -1 if and only if \f$ v \f$ is not in \f$ A \f$
 template< class T , class F >
-long binarySearch( const std::vector< T > & A , const T & v , F && trace );
+ADS_LEVEL_TAG long binarySearch( const std::vector< T > & A , const T & v ,
+				 F && trace );
 
 /// the search of `binarySearch()` above, with no trace
 template< class T >
@@ -128,7 +129,7 @@ long binarySearch( const std::vector< T > & A , const T & v );
 /// \pre \f$ A \f$ is sorted
 /// \post its invisit is \f$ A \f$ (audit)
 template< class T >
-BinaryTree< T > * decisionTree( const std::vector< T > & A );
+ADS_LEVEL_TAG BinaryTree< T > * decisionTree( const std::vector< T > & A );
 
 /// the first place in \f$ [ \mathit{lo} , \mathit{hi} ) \f$ of an item not
 /// smaller than \f$ v \f$, \f$ \mathit{hi} \f$ if none
@@ -154,8 +155,10 @@ BinaryTree< T > * decisionTree( const std::vector< T > & A );
 /// \post \f$ A[ r - 1 ] < v \le A[ r ] \f$, within
 ///       \f$ [ \mathit{lo} , \mathit{hi} ] \f$
 template< class T , class C = std::less<> >
-std::size_t lowerBound( const std::vector< T > & A , const T & v ,
-			std::size_t lo , std::size_t hi , C less = C() );
+ADS_LEVEL_TAG std::size_t lowerBound( const std::vector< T > & A ,
+				      const T & v ,
+				      std::size_t lo , std::size_t hi ,
+				      C less = C() );
 
 /// the place of `lowerBound()` above in the whole of \f$ A \f$, i.e.,
 /// `lowerBound( A , v , 0 , n )`
@@ -183,8 +186,9 @@ std::size_t lowerBound( const std::vector< T > & A , const T & v ,
 /// \pre \f$ A \f$ is sorted
 /// \post \f$ A[ r - 1 ] \le v < A[ r ] \f$
 template< class T , class C = std::less<> >
-std::size_t upperBound( const std::vector< T > & A , const T & v ,
-			C less = C() );
+ADS_LEVEL_TAG std::size_t upperBound( const std::vector< T > & A ,
+				      const T & v ,
+				      C less = C() );
 
 /// the first place \f$ h \f$ of an item not smaller than \f$ v \f$, found by
 /// looking at the places \f$ 0 , 1 , 3 , 7 , \ldots \f$ and then by a binary
@@ -210,8 +214,8 @@ std::size_t upperBound( const std::vector< T > & A , const T & v ,
 /// \pre \f$ A \f$ is sorted
 /// \post \f$ A[ r - 1 ] < v \le A[ r ] \f$
 template< class T , class C = std::less<> >
-std::size_t gallopSearch( const std::vector< T > & A , const T & v ,
-			  C less = C() );
+ADS_LEVEL_TAG std::size_t gallopSearch( const std::vector< T > & A ,
+					const T & v , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 

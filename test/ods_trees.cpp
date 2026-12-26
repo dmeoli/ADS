@@ -64,6 +64,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -301,6 +302,20 @@ ADS_TEST( "ods4.2.skiplist-sset" )
   }
  SkipList< int , int > M( std::move( T ) );
  CHECK( ( M.size() == ref.size() ) && T.empty() && ( T.begin() == T.end() ) );
+ // a list reassigned by a move, the nodes of the target freed, the source
+ // left empty and usable, a self-move harmless
+ static_assert( std::is_nothrow_move_assignable_v< SkipList< int , int > > );
+ static_assert( ! std::is_copy_assignable_v< SkipList< int , int > > );
+ S = std::move( M );
+ CHECK( ( S.size() == ref.size() ) && M.empty() && ( M.begin() == M.end() ) );
+ CHECK( S.lowerBound( *ref.begin() ) == S.begin() );
+ M.insert( 1 , 2 );
+ CHECK( ( M.size() == 1 ) && ( ( *M.begin() ).second == 2 ) );
+ auto & R = S;
+ S = std::move( R );
+ CHECK( S.size() == ref.size() );
+ T = SkipList< int , int >( 1 );
+ CHECK( T.empty() );
  }
 
 ADS_TEST( "ods-ex4.8.no-redundant-comparisons" )

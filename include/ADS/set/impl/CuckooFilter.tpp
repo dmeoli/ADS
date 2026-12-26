@@ -225,8 +225,9 @@ inline void CuckooFilter< T , F , H >::persist( A & a )
  a( f_T , f_mask , f_n , f_vb , f_vt , f_rng );
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
- a.require( ( f_T.size() == f_mask + 1 ) &&
-	      std::has_single_bit( f_T.size() ) && ( f_vb < f_T.size() ) ,
+ a.requireSize( f_T.size() , persistCount( f_mask , 1 , 1 , 1 ) ,
+		"the buckets of a CuckooFilter" );
+ a.require( std::has_single_bit( f_T.size() ) && ( f_vb < f_T.size() ) ,
 	    "the buckets of a CuckooFilter" );
  }
 

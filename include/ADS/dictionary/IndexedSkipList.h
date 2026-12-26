@@ -24,8 +24,9 @@
  * The contracts [see `Contract.h`]: `select()` needs a rank below `size()`;
  * `insert()` ensures that the key is there and `remove()` that it is not; the
  * invariant, an \f$ O( n \log n ) \f$ check at the level 3, is the order of
- * the keys and that the widths of each level sum to \f$ n + 1 \f$. The
- * operations are defined in `IndexedSkipList.tpp`.
+ * the keys and that the widths of each level sum to \f$ n + 1 \f$, made on
+ * at most 1024 keys only, so that a long sequence of operations stays
+ * linear (since 0.2.0). The operations are defined in `IndexedSkipList.tpp`.
  *
  * \see W. Pugh, A skip list cookbook, Technical report CS-TR-2286.1,
  *      University of Maryland, 1990 (the widths of the links)
@@ -133,7 +134,7 @@ class IndexedSkipList
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes \f$ k \f$, if it is there, in \f$ O( \log n ) \f$ expected
  /// time: on each level of its node the link that reaches it is replaced by
@@ -161,7 +162,7 @@ class IndexedSkipList
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;
@@ -314,7 +315,7 @@ class IndexedSkipList
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < n \f$
- [[nodiscard]] const_iterator select( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const_iterator select( std::size_t i ) const;
 
  private:
  /// the tower of \f$ x \f$, that of the head if \f$ x \f$ is nil

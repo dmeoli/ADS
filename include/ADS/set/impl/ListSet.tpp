@@ -62,12 +62,13 @@ void ListSet< T >::insertNew( const T & x )
 template< std::equality_comparable T >
 void ListSet< T >::remove( const T & x )
 {
+ const detail::Kept x0( x );  // x may be the item removed
  const auto p = find( x );
  if( ! f_L.finished( p ) ) {
   f_L.remove( p );
   --f_size;
   }
- ADS_POST( ! contains( x ) );
+ ADS_POST( ! contains( *x0 ) );
  ADS_INVARIANT( distinct() );
  }
 

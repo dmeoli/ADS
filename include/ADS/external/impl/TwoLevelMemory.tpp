@@ -134,8 +134,10 @@ template< class T >
 DiskFile< T > & DiskFile< T >::operator=( DiskFile && other )
 {
  ADS_PRE( f_mem == other.f_mem );
- f_items = std::move( other.f_items );
- other.f_items.clear();
+ if( this != &other ) {  // a self-move keeps the file
+  f_items = std::move( other.f_items );
+  other.f_items.clear();
+  }
  return( *this );
  }
 

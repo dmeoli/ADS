@@ -139,7 +139,7 @@ class SizeClassAllocator
  /// \end{array}}
  /// \f]
  /// \pre \f$ n \ge 1 \f$
- [[nodiscard]] void * allocate( std::size_t n );
+ ADS_LEVEL_TAG [[nodiscard]] void * allocate( std::size_t n );
 
  /// gives back the block \f$ p \f$ of a request of \f$ n \f$ bytes, pushed
  /// on \f$ F_c \f$ for its class \f$ c \f$

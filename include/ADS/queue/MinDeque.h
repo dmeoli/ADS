@@ -22,6 +22,12 @@
  * more and the removals one less. The operations are defined in
  * `MinDeque.tpp`.
  *
+ * The guarantees when a copy, a comparison or an allocation throws (since
+ * 0.2.0): the insertions and the removals give the strong guarantee, the
+ * deque as it was; the deal of the items between the two stacks copies
+ * them into the empty one and into a new one, put in place by a move, and
+ * empties the first again if a copy throws.
+ *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, exercise 3.16
  *
@@ -107,25 +113,25 @@ class MinDeque
  /// \f]
  /// \pre the deque is not empty
  /// \post one item less
- T pop_front( void );
+ ADS_LEVEL_TAG T pop_front( void );
 
  /// removes the item at the back and returns it, the mirror of
  /// `pop_front()`
  /// \pre the deque is not empty
  /// \post one item less
- T pop_back( void );
+ ADS_LEVEL_TAG T pop_back( void );
 
  /// the item at the front
  /// \pre the deque is not empty
- [[nodiscard]] const T & front( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & front( void ) const;
 
  /// the item at the back
  /// \pre the deque is not empty
- [[nodiscard]] const T & back( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & back( void ) const;
 
  /// the least item, the lesser of the minima of the two stacks
  /// \pre the deque is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// removes all the items
  void clear( void ) {
@@ -149,7 +155,7 @@ class MinDeque
  /// 4 & \quad s \gets s_h , \ldots , s_{k-1}
  /// \end{array}}
  /// \f]
- static void deal( MinStack< T , C > & s , MinStack< T , C > & t );
+ void deal( MinStack< T , C > & s , MinStack< T , C > & t ) const;
 
  MinStack< T , C > f_F;            ///< the front, the first item on top
  MinStack< T , C > f_B;            ///< the back, the last item on top

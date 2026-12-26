@@ -138,8 +138,11 @@ namespace ADS
 ///
 /// Frozen: for production use, huff0 of FiniteStateEntropy is the
 /// reference implementation [see the file].
+/// \throw std::length_error if one of the first three streams takes
+///        \f$ 2^{32} \f$ bytes or more (an input of about 16 GiB), whose
+///        size the header keeps in 32 bits [see `narrow()`]
 /// \post the output decompresses to the input (audit)
-[[nodiscard]] inline std::vector< std::uint8_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
 huffmanCompress( std::span< const std::uint8_t > in );
 
 /// the bytes that `huffmanCompress()` coded in `in`
@@ -169,7 +172,10 @@ huffmanCompress( std::span< const std::uint8_t > in );
 ///     \ \text{ the output}
 /// \end{array}}
 /// \f]
-/// \pre `in` is an output of `huffmanCompress()`
+/// \throws malformed_input if `in` is not an output of
+///         `huffmanCompress()`: a header cut, lengths above 11 or
+///         breaking the inequality of Kraft, or streams past the input
+///         (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint8_t >
 huffmanDecompress( std::span< const std::uint8_t > in );
 
@@ -204,7 +210,7 @@ huffmanDecompress( std::span< const std::uint8_t > in );
 /// \f]
 /// \pre \f$ 1 \le L \le 64 \f$, and \f$ 2^L \f$ is at least the number of
 ///      the bytes of positive frequency
-[[nodiscard]] inline std::array< std::uint8_t , 256 >
+ADS_LEVEL_TAG [[nodiscard]] inline std::array< std::uint8_t , 256 >
 limitedHuffmanLengths( const std::array< std::uint64_t , 256 > & f , int L );
 
 /*--------------------------------------------------------------------------*/

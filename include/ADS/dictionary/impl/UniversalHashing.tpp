@@ -54,7 +54,9 @@ inline DotProductHash::DotProductHash( std::uint64_t m , int r ,
 				       std::uint64_t seed )
     : f_m( m )
 {
- ADS_PRE( ( m >= 2 ) && ( m <= ( std::uint64_t( 1 ) << 32 ) ) && ( r >= 1 ) );
+ ADS_PRE( ( m >= 2 ) && ( r >= 1 ) );
+ checkLimit( m , std::uint64_t( 1 ) << 32 ,
+	     "DotProductHash: a range of more than 2^32 values" );
  SplitMix64 g( seed );
  f_a.resize( std::size_t( r ) );
  for( auto & d : f_a )
@@ -65,8 +67,9 @@ inline DotProductHash::DotProductHash( std::uint64_t m ,
 				       std::vector< std::uint64_t > a )
     : f_m( m ) , f_a( std::move( a ) )
 {
- ADS_PRE( ( m >= 2 ) && ( m <= ( std::uint64_t( 1 ) << 32 ) ) &&
-	  ! f_a.empty() &&
+ checkLimit( m , std::uint64_t( 1 ) << 32 ,
+	     "DotProductHash: a range of more than 2^32 values" );
+ ADS_PRE( ( m >= 2 ) && ! f_a.empty() &&
 	  std::all_of( f_a.begin() , f_a.end() ,
 		       [ m ]( std::uint64_t d ) { return( d < m ); } ) );
  }
@@ -313,14 +316,15 @@ void DLeftHashTable< K , V , H >::insert( const K & k , const V & v )
 template< class K , class V , class H >
 void DLeftHashTable< K , V , H >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  if( const auto f = find( k ) ) {
   auto & B = f_T[ f->first ];
   B[ f->second ] = std::move( B.back() );
   B.pop_back();
   --f_n;
   }
- ADS_POST( ! contains( k ) );
- ADS_INVARIANT( placed( k ) );
+ ADS_POST( ! contains( *k0 ) );
+ ADS_INVARIANT( placed( *k0 ) );
  }
 
 template< class K , class V , class H >
@@ -359,7 +363,8 @@ bool DLeftHashTable< K , V , H >::placed( const K & k ) const
    c += e.first == k;
  if( c > 1 )
   return( false );
- if( f_n > 1024 )  // a long sequence stays linear
+ if( ( f_n > detail::auditFull ) ||  // a long sequence stays linear
+     ( f_T.size() > detail::auditFull ) )
   return( true );
  std::size_t n = 0;
  for( std::size_t b = 0 ; b < f_T.size() ; ++b )

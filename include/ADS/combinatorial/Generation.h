@@ -113,7 +113,7 @@ using Tuple = std::vector< int >;  ///< a tuple, a permutation, a string
 /// \f$ k \f$ the places of radix larger than 1 from \f$ j \f$ on.
 /// \pre each \f$ m_j \ge 1 \f$
 template< class F >
-long mixedRadix( const std::vector< int > & m , F && visit );
+ADS_LEVEL_TAG long mixedRadix( const std::vector< int > & m , F && visit );
 
 /// the tuples with \f$ 0 \le a_j < m_j \f$ in the reflected Gray order,
 /// loopless
@@ -139,7 +139,7 @@ long mixedRadix( const std::vector< int > & m , F && visit );
 /// \f]
 /// \pre each \f$ m_j \ge 2 \f$
 template< class F >
-long grayTuples( const std::vector< int > & m , F && visit );
+ADS_LEVEL_TAG long grayTuples( const std::vector< int > & m , F && visit );
 
 /// the permutations of the multiset \f$ a \f$, in lexicographic order from
 /// \f$ a \f$ sorted
@@ -197,7 +197,7 @@ long permutationsLex( Tuple a , F && visit );
 /// \f]
 /// \pre \f$ n \ge 0 \f$
 template< class F >
-long plainChanges( int n , F && visit );
+ADS_LEVEL_TAG long plainChanges( int n , F && visit );
 
 /// the permutations of \f$ 0 , \ldots , n - 1 \f$ by Heap's method, one swap
 /// each
@@ -222,7 +222,7 @@ long plainChanges( int n , F && visit );
 /// \f]
 /// \pre \f$ n \ge 0 \f$
 template< class F >
-long heapPermutations( int n , F && visit );
+ADS_LEVEL_TAG long heapPermutations( int n , F && visit );
 
 /// the \f$ t \f$-combinations of \f$ 0 , \ldots , n - 1 \f$ as increasing
 /// tuples, in lexicographic order
@@ -244,7 +244,7 @@ long heapPermutations( int n , F && visit );
 /// \f]
 /// \pre \f$ 0 \le t \le n \f$
 template< class F >
-long combinationsLex( int n , int t , F && visit );
+ADS_LEVEL_TAG long combinationsLex( int n , int t , F && visit );
 
 /// the \f$ t \f$-combinations of \f$ 0 , \ldots , n - 1 \f$ in the
 /// revolving-door order
@@ -274,7 +274,7 @@ long combinationsLex( int n , int t , F && visit );
 /// The generation stops as soon as a visit returns true.
 /// \pre \f$ 0 \le t \le n \f$
 template< class F >
-long revolvingDoor( int n , int t , F && visit );
+ADS_LEVEL_TAG long revolvingDoor( int n , int t , F && visit );
 
 /// the partitions of \f$ n \f$, their parts nonincreasing, in reverse
 /// lexicographic order, \f$ O( 1 ) \f$ amortized per partition
@@ -308,11 +308,11 @@ long revolvingDoor( int n , int t , F && visit );
 /// \end{array}}
 /// \f]
 /// The work between two visits is the number of parts written, fewer than
-/// 3 per partition over the whole run (Lemma 3 of
-/// \ref theory_combinatorial_generation).
+/// 3 per partition over the whole run
+/// (\manual{18-combinatorial,lem-18-15,Lemma 18.15} of the manual).
 /// \pre \f$ n \ge 0 \f$
 template< class F >
-long integerPartitions( int n , F && visit );
+ADS_LEVEL_TAG long integerPartitions( int n , F && visit );
 
 /// the restricted growth strings of the partitions of a set of \f$ n \f$
 /// items, in lexicographic order, \f$ O( 1 ) \f$ amortized per partition
@@ -343,7 +343,7 @@ long integerPartitions( int n , F && visit );
 /// \f$ \varpi_k \ge 2 \varpi_{k-1} \f$ for \f$ k \ge 2 \f$.
 /// \pre \f$ n \ge 0 \f$
 template< class F >
-long setPartitions( int n , F && visit );
+ADS_LEVEL_TAG long setPartitions( int n , F && visit );
 
 /// the strings of \f$ n \f$ pairs of balanced parentheses, in lexicographic
 /// order
@@ -366,7 +366,7 @@ long setPartitions( int n , F && visit );
 /// The generation stops as soon as a visit returns true.
 /// \pre \f$ n \ge 0 \f$
 template< class F >
-long nestedParentheses( int n , F && visit );
+ADS_LEVEL_TAG long nestedParentheses( int n , F && visit );
 
 /*--------------------------------------------------------------------------*/
 

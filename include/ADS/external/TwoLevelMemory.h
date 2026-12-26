@@ -97,7 +97,7 @@ class TwoLevelMemory
  public:
  /// a memory of \f$ M \f$ items and blocks of \f$ B \f$ items
  /// \pre \f$ B \ge 1 \f$ and \f$ M \ge 2 B \f$
- TwoLevelMemory( std::size_t B , std::size_t M );
+ ADS_LEVEL_TAG TwoLevelMemory( std::size_t B , std::size_t M );
 
  /// no copy, since the counters belong to one simulation
  TwoLevelMemory( const TwoLevelMemory & ) = delete;
@@ -127,11 +127,11 @@ class TwoLevelMemory
 
  /// takes \f$ k \f$ items of the internal memory
  /// \pre `used()` plus \f$ k \f$ is at most \f$ M \f$
- void allocate( std::size_t k );
+ ADS_LEVEL_TAG void allocate( std::size_t k );
 
  /// gives back \f$ k \f$ items of the internal memory
  /// \pre \f$ k \f$ is at most `used()`
- void release( std::size_t k );
+ ADS_LEVEL_TAG void release( std::size_t k );
 
  /// the items of the internal memory in use
  [[nodiscard]] std::size_t used( void ) const;
@@ -214,7 +214,7 @@ class DiskFile
 
  /// a rename on the disk, no I/O
  /// \pre the two files share the memory
- DiskFile & operator=( DiskFile && other );
+ ADS_LEVEL_TAG DiskFile & operator=( DiskFile && other );
 
  /// no copy, which would duplicate the file without paying its I/Os
  DiskFile( const DiskFile & ) = delete;
@@ -236,11 +236,11 @@ class DiskFile
  /// one read: the block \f$ b \f$ copied to `dest`, which has room for
  /// \f$ B \f$ items; the number of its items
  /// \pre \f$ b \f$ is below `blocks()`
- std::size_t readBlock( std::size_t b , T * dest ) const;
+ ADS_LEVEL_TAG std::size_t readBlock( std::size_t b , T * dest ) const;
 
  /// one write: the \f$ n \f$ items of `src` appended as a new block
  /// \pre \f$ 1 \le n \le B \f$, and `size()` a multiple of \f$ B \f$
- void appendBlock( const T * src , std::size_t n );
+ ADS_LEVEL_TAG void appendBlock( const T * src , std::size_t n );
 
  /// empties the file, no I/O
  void clear( void );
@@ -281,7 +281,7 @@ class DiskReader
 
  /// the next item of the scan, its block read if not in the buffer
  /// \pre `hasNext()`
- const T & peek( void );
+ ADS_LEVEL_TAG const T & peek( void );
 
  /// the next item of the scan, and the scan moves past it
  /// \pre `hasNext()`
@@ -307,7 +307,7 @@ class DiskReader
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \f$ is below the size of the file
- const T & at( std::size_t i );
+ ADS_LEVEL_TAG const T & at( std::size_t i );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -338,7 +338,7 @@ class DiskWriter
  /// the writer at the end of `f`, its buffer taken from the memory of `f`
  /// \pre \f$ B \f$ items of memory are free, and the size of `f` a multiple
  ///      of \f$ B \f$
- explicit DiskWriter( DiskFile< T > & f );
+ ADS_LEVEL_TAG explicit DiskWriter( DiskFile< T > & f );
 
  /// no copy, since the buffer is leased from the memory
  DiskWriter( const DiskWriter & ) = delete;
@@ -350,7 +350,7 @@ class DiskWriter
 
  /// appends \f$ x \f$, writing the buffer when it is full
  /// \pre the writer is not closed
- void push( const T & x );
+ ADS_LEVEL_TAG void push( const T & x );
 
  /// writes the partial block, if any; no `push()` after it
  void close( void );

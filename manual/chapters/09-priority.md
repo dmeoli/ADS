@@ -262,7 +262,10 @@ each view is given with its queue.
 <span id="tab-9-1"></span>**Table 9.1.** The realizations of the priority
 queues in `ADS/priority` and the costs of their operations ($^*$ amortized,
 $^\dagger$ expected, $^\ddagger$ amortized when each layer is filled and then
-emptied and the first keys are monotone, by Lemmas
+emptied and the first keys are monotone, plus $\Theta( F )$ in all for the
+outer vector, $F$ the largest first key, and $\Theta( G_f )$ for each
+filling of a layer $f$ that more than $R = 64$ distinct second keys
+$g \ge D = 256$ turn dense, $G_f$ its largest second key, by Lemmas
 [9.17](09-priority.md#lem-9-17) and [9.18](09-priority.md#lem-9-18)); $n$ is
 the number of items, $d$ the arity of a heap, $W$ the bits of an integer key,
 $B$ those of a digit, $N$ the buckets of the window of `DialQueue` and
@@ -273,20 +276,20 @@ $\mathit{ws}$ the working set of the item deleted
 |------------------------|----------|---------|--------------|--------------|
 | `ListPriorityQueue`, sorted | $O( 1 )$ | $O( n )$ | $O( 1 )$ | $O( n )$ |
 | `ListPriorityQueue`, unsorted | $O( n )$ | $O( 1 )$ | $O( n )$ | $O( 1 )$ |
-| `TreePriorityQueue` | $O( \log n )$ | $O( \log n )$ | $O( \log n )$ | $O( \log n )$ |
-| `HeapPriorityQueue`, `IndexedDaryHeap` | $O( 1 )$ | $O( \log_d n )$ | $O( d \log_d n )$ | $O( \log_d n )$ |
+| `TreePriorityQueue` | $O( \log n )$ | $O( \log n )^*$ | $O( \log n )$ | $O( \log n )$ |
+| `HeapPriorityQueue`, `IndexedDaryHeap` | $O( 1 )$ | $O( \log_d n )$ ($^*$ for `IndexedDaryHeap`) | $O( d \log_d n )$ | $O( \log_d n )$ |
 | `LinkedHeapPriorityQueue` | $O( 1 )$ | $O( \log n )$ | $O( \log n )$ | none |
-| `IndexedHeapPair` (key and bound) | $O( 1 )$, both | $O( \log_d n )$ | $O( d \log_d n )$ | $O( d \log_d n )$ |
-| `DaryHeap` | $O( 1 )$ | $O( \log_d n )$ | $O( d \log_d n )$ | none |
+| `IndexedHeapPair` (key and bound) | $O( 1 )$, both | $O( \log_d n )^*$ | $O( d \log_d n )$ | $O( d \log_d n )$ |
+| `DaryHeap` | $O( 1 )$ | $O( \log_d n )^*$ | $O( d \log_d n )$ | none |
 | `MeldableHeap` | $O( 1 )$ | $O( \log n )^\dagger$ | $O( \log n )^\dagger$ | none (`erase()` $O( \log n )^\dagger$) |
 | `FibonacciHeapPriorityQueue` | $O( 1 )$ | $O( 1 )$ | $O( \log n )^*$ | $O( 1 )^*$ |
-| `PairingHeap` | $O( 1 )$ | $O( 1 )^*$ | $O( \log n )^*$ | $O( 2^{2 \sqrt{\log \log n}} )^*$ |
+| `PairingHeap` (`Aux` false) | $O( 1 )$ | $O( 1 )^*$ with no `decrease()`, $O( 2^{2 \sqrt{\log \log n}} )^*$ otherwise | $O( \log n )^*$ | $O( 2^{2 \sqrt{\log \log n}} )^*$ |
 | `WorkingSetHeap` | $O( 1 )$ | $O( 1 )^*$ | $O( 1 + \log \mathit{ws} )^*$ | $O( 1 )^*$ |
-| `RadixHeap` (monotone) | as `pop()` | $O( 1 )$ | $O( W / B + 2^B W / ( 64 B ) )^*$ | none |
-| `DialQueue` (monotone, band $C < N$) | as `pop()` | $O( 1 )$ | $O( 1 + N / 64 )$ | none |
-| `BucketQueue` (two small keys) | $O( 1 )^\ddagger$ | $O( 1 )$ | $O( 1 )^\ddagger$ | none |
-| `MinMaxHeap`, `IntervalHeap` | $O( 1 )$, and the max | $O( \log n )$ | $O( \log n )^*$, and the max | none |
-| `SequenceHeap` | $O( 1 )$ | $O( \log n )^*$ | $O( \log n )^*$ | none |
+| `RadixHeap` (monotone, every item popped) | as `pop()` | $O( 1 )^*$ | $O( W / B + 2^B W / ( 64 B ) )^*$ | none |
+| `DialQueue` (monotone, band $C < N$) | as `pop()` | $O( 1 )^*$ | $O( 1 + N / 64 )$ | none |
+| `BucketQueue` (two small keys) | $O( 1 )^\ddagger$ | $O( 1 )^\ddagger$ | $O( 1 )^\ddagger$ | none |
+| `MinMaxHeap`, `IntervalHeap` | $O( 1 )$, and the max | $O( \log n )^*$ | $O( \log n )^*$, and the max | none |
+| `SequenceHeap` (with no compaction, in expectation for the bulk) | $O( 1 )^*$ | $O( \log n )^*$ | $O( \log n )^*$ | none |
 
 Each list pays a scan at one of the two operations, and we may therefore prefer
 it only for a few items, or when one operation is much rarer than the other
@@ -358,7 +361,8 @@ priorities by number gives the key under which `decrease()` finds the node,
 removes it and inserts it again with the new priority. Since the least item is
 the leftmost node and the height of the tree is $O( \log n )$, each operation
 takes $O( \log n )$ time (`min()` included, since the tree does not cache its
-leftmost node).
+leftmost node), amortized for `insert()`, which appends to the vector of the
+priorities; that vector never shrinks, and holds one priority per insertion.
 
 The public members of `TreePriorityQueue` are the following:
 
@@ -503,12 +507,13 @@ it moves, and thus `decrease()` finds its item in $O( 1 )$ and moves it up as
 10.6](Z-bibliography.md#ref-montresor2025) for $d > 2$). Beyond the book, the
 items come from an `ObjectPool` of the queue (cf. [chapter
 5](05-memory.md#ch-5)), which takes back the item of `deleteMin()` for the next
-`insert()`, so that an item costs no call to the allocator and the items in use
-stay close in memory. As in the book, the capacity $c$ is fixed when the queue
-is built, and an `insert()` into a full queue violates its precondition. Its
-template takes the item, the priority and $d$, 2 by default; `priorities()`
-gives the priorities in the order of the vector, against which the tests
-compare the figures of the book.
+`insert()`, so that an item costs no call to the allocator once the pool has
+grown to the largest size of the queue (it takes its blocks, of doubling
+sizes, as it grows), and the items in use stay close in memory. As in the book,
+the capacity $c$ is fixed when the queue is built, and an `insert()` into a
+full queue violates its precondition. Its template takes the item, the priority
+and $d$, 2 by default; `priorities()` gives the priorities in the order of the
+vector, against which the tests compare the figures of the book.
 
 We can now summarize the binary heap in the form of [Morin 2013, Theorem
 10.1](Z-bibliography.md#ref-morin-cpp).
@@ -804,7 +809,11 @@ $O( \log_D s )$ time, while `pop()` and `top()` work as in `DaryHeap`.
 $O( D \log_D s )$, and `update( id , k )` takes either way as the new key
 requires. Finally, `erase( id )` puts the last item in the place of the id and
 moves it up or down by [Lemma 9.8](09-priority.md#lem-9-8) ([Figure
-9.9](09-priority.md#fig-9-9)).
+9.9](09-priority.md#fig-9-9)). The key of `push( id , k )` may be the key of
+another id, as in a shortest path along an arc of weight 0,
+`q.pushOrDecrease( v , q.key( u ) )`: the entry is built before the vector
+grows, and the sift moves the entry stored, so that $k$ is not read after the
+growth has freed it (since 0.2.0, [§1.7.1](01-introduction.md#sec-1-7-1)).
 
 The public members of `IndexedDaryHeap` are the following:
 
@@ -907,7 +916,13 @@ The events carry the keys as they are read, `shift_all( delta )` tells
 ids, the heap tells `Erased` for each of them, after the whole change; since
 the construction of Floyd moves the places of the items in no way that a
 sequence of exchanges would describe at a lower cost, an observer of
-`Relocated` gets `Rebuilt` after them, as it does after `rekey()`.
+`Relocated` gets `Rebuilt` after them, as it does after `rekey()`. Every
+event of an operation is told after the whole of it (since 0.2.0; before,
+`KeyChanged` and `Erased` came before the sift and the `Relocated` during
+it): `top()` and `key()` read in an `on()` are those after the change, the
+`Relocated` of a sift follow the event of its item in their order, and an
+observer that throws leaves the heap ordered (test
+`engineered_emitters.emit-heap-after`).
 
 --8<-- "generated/IndexedDaryHeap-drop_if.pseudo.md"
 
@@ -1217,7 +1232,8 @@ at most $\log_2( n_1 + 1 ) + \log_2( n_2 + 1 )$ by
 
 <span id="thm-9-2"></span>**Theorem 9.2.** *`MeldableHeap` realizes the
 priority queue with `push()`, `pop()`, `meld()` and `erase()` in
-$O( \log n )$ expected time and `top()` in $O( 1 )$ ([Morin 2013, Theorem
+$O( \log n )$ expected time and `top()` in $O( 1 )$, for a sequence of
+operations that does not depend on the coins ([Morin 2013, Theorem
 10.2](Z-bibliography.md#ref-morin-cpp)).*
 
 *Proof.* Each of the four operations makes one merge of two trees of at
@@ -1450,8 +1466,9 @@ class PairingHeap
 
 The bounds known for the two passes are $O( \log n )$ amortized for
 `deleteMin()` ([Fredman et al. 1986](Z-bibliography.md#ref-fredman1986)), $O( 1
-)$ amortized for `insert()` ([Iacono 2000](Z-bibliography.md#ref-iacono2000))
-and $O( 2^{2 \sqrt{\log \log n}} )$ amortized for `decrease()` ([Pettie
+)$ amortized for `insert()` on the sequences with no `decrease()` ([Iacono
+2000](Z-bibliography.md#ref-iacono2000)), and $O( 2^{2 \sqrt{\log \log n}}
+)$ amortized for `decrease()` and, with it, for `insert()` ([Pettie
 2005](Z-bibliography.md#ref-pettie2005)). However, [Fredman
 1999](Z-bibliography.md#ref-fredman1999) proved that `decrease()` needs
 $\Omega( \log \log n )$ amortized in this family of heaps, against the $O( 1 )$
@@ -1467,7 +1484,9 @@ and of `decrease()` go to a list beside the root, with a pointer to the least
 of the roots, and each costs one comparison. Then `deleteMin()` first joins
 that list by the multipass pairing (the trees linked in pairs from the front of
 a queue, each result put at its back, until one tree is left) and links it with
-the root. It typically pays when the insertions outnumber the extractions. Both
+the root. It typically pays when the insertions outnumber the extractions;
+the bounds above are those of the two passes alone, and we give none for
+this variant. Both
 passes run in place on the sibling pointers, with no stack and no vector, and
 the nodes come from an `ObjectPool` (test `heaps.pairing-heap`).
 
@@ -2005,6 +2024,12 @@ class IntervalHeap
 
 --8<-- "generated/MinMaxHeap-IntervalHeap-push.pseudo.md"
 
+The item of `push( x )` of both heaps may be one of the heap, e.g.,
+`h.push( h.min() )`: on a sorted run, whose undoing shifts or frees the
+items, the heap copies $x$ first, and `IntervalHeap` compares the item
+stored instead of $x$ after the vector grows (since 0.2.0,
+[§1.7.1](01-introduction.md#sec-1-7-1)).
+
 --8<-- "generated/MinMaxHeap-IntervalHeap-popMin.pseudo.md"
 
 --8<-- "generated/MinMaxHeap-IntervalHeap-popMax.pseudo.md"
@@ -2014,7 +2039,8 @@ class IntervalHeap
 <span id="lem-9-19"></span>**Lemma 9.19.** *In a min-max heap the best item
 is the root and the worst is the worse of the children of the root; in an
 interval heap both are in the root. A push makes $O( \log n )$
-comparisons in either heap, and so does a removal of either end.*
+comparisons in either heap, and so does a removal of either end, as long as
+the items are kept as a heap.*
 
 *Proof.* In a min-max heap each item is in the subtree of the root, whose
 level is even, and in the subtree of one of the children of the root, whose
@@ -2035,8 +2061,9 @@ holding the $j$-th best and the $j$-th worst, and a min-max heap by the
 construction from the bottom up of the paper.
 
 <span id="lem-9-20"></span>**Lemma 9.20.** *With the sort of the runs of
-removals, each removal of a min-max heap or of an interval heap costs
-$O( \log n )$ amortized.*
+removals, each removal and each push of a min-max heap or of an interval
+heap costs $O( \log n )$ amortized (the first push after a sort costs
+$\Theta( n )$ by itself).*
 
 *Proof.* A sort costs $O( n \log n )$, and the construction of a heap that
 follows it $O( n )$. We charge both to the removals of the run that caused
@@ -2061,10 +2088,13 @@ header tell, at compile time, whether an order is one of the two and has
 keys). A comparison of two keys is then a comparison of two words, which the
 compiler usually makes with no jump (a comparison of two pairs takes two),
 and the keys give the radix sort its digits. Two items equal in the order have
-the
-same key, but for the floating point zeros, $-0$ coming before $+0$, which
-only breaks a tie; a NaN, which has no place in the order, has one among the
-keys.
+the same key, but for the floating point zeros, $-0$ before $+0$, which only
+breaks a tie and refines the order. The first item of a pair is the exception:
+it takes the key of `orderedBits()` of `RadixSort.h`, where $-0$ has the key
+of $+0$ (since 0.2.0), since a key that put $-0$ first would let the first item
+of a pair override the second, and a `SequenceHeap`, which compares some items
+by their keys and others by the comparator, would then follow two orders; a
+NaN, which has no place in the order, has one among the keys.
 
 ## 9.11 Merging sorted sequences {#sec-9-11}
 
@@ -2206,7 +2236,12 @@ all with the constant of a merge of two sequences, and the buffers take
 $4 ( k - 1 )$ KiB, which fit in the cache for the fan-ins of the external
 sorts. Items of more than 16 bytes in 3 or 4 ranges are merged by
 computing at each step the least head of each pair and the least of the
-two, with no jump, and an item is copied once. Two ranges are merged by
+two, with no jump, and an item is copied once. The input that gives the item
+advances by its address; on ranges that share items, whose addresses then
+match for two inputs at once, it advances by the outcomes of the
+comparisons instead, so that each range gives each of its items once (since
+0.2.0).
+Two ranges are merged by
 the step with no jump, one range is copied, and the other iterators and
 types go through `FlatLoserTree`, in $O( n \log k + k )$ time. Such a tree of
 losers with the keys in the nodes is that of [Knuth 1998,
@@ -2508,8 +2543,10 @@ cost $O( 1 )$ amortized, a `pop()` that returns $x$ costs
 $O( 1 + \log \mathit{ws}( x ) )$ amortized, and `erase()` and `increase()` cost
 $O( 1 + \log s )$ amortized on a heap of $s$ items; the same bounds hold for
 the comparisons of keys. Hence the algorithm of Dijkstra on this heap,
-`universalDijkstra( g , r )`, runs in $O( m + \log D )$ time and makes
-$O( m + \log D )$ comparisons, $D$ being the number of the orders of the nodes
+`universalDijkstra( g , r )`, runs in $O( n + m + \log D )$ time ($n$ for
+the heap and the frontier on all the nodes of $g$, and $O( m + \log D )$
+when every node is reachable from $r$) and makes $O( m + \log D )$
+comparisons, $D$ being the number of the orders of the nodes
 reachable from $r$ by their distance that some nonnegative costs of the arcs
 give; since every algorithm that computes such an order needs
 $\Omega( m + \log D )$ time on some costs, the algorithm is universally optimal
@@ -2614,7 +2651,10 @@ bound of [Theorem 9.3](09-priority.md#thm-9-3). When most of the items
 extracted were inserted shortly before, `WorkingSetHeap` bounds each extraction
 by the logarithm of its working set ([Theorem 9.5](09-priority.md#thm-9-5)), at
 the price of larger constants. A merge of two queues calls for `MeldableHeap`,
-the only realization whose merge is logarithmic, and the extraction of both
+the only realization of ADS with a merge, in $O( \log n )$ expected time (the
+pairing and the Fibonacci heaps have a merge in $O( 1 )$ in the literature,
+which `PairingHeap` and `FibonacciHeapPriorityQueue` do not provide), and the
+extraction of both
 ends for `IntervalHeap`, usually faster than `MinMaxHeap` in practice, since
 its tree is half as deep and the two items of a node share a line of the cache.
 When the keys are small integers and the queue is monotone, `DialQueue` and
@@ -2689,7 +2729,15 @@ the variants and the experiments of [Stasko and Vitter
 1999](Z-bibliography.md#ref-fredman1999) and the upper bounds of [Iacono
 2000](Z-bibliography.md#ref-iacono2000), [Pettie
 2005](Z-bibliography.md#ref-pettie2005) and [Elmasry
-2009](Z-bibliography.md#ref-elmasry2009). The working-set bound of a heap
+2009](Z-bibliography.md#ref-elmasry2009). The smooth and the slim heaps of
+[Hartmann, Kozma, Sinnamon and Tarjan
+2021](Z-bibliography.md#ref-hartmann2021), in the same family, reach
+$O( \log \log n )$ amortized for a decrease, which matches the lower bound
+of Fredman, with $O( 1 )$ for an insertion and a merge and $O( \log n )$
+for an extraction, and the multipass pairing of [Sinnamon and Tarjan
+2023](Z-bibliography.md#ref-sinnamon2023) has $O( \log n )$ for an
+extraction and $O( \log \log n \cdot \log \log \log n )$ for a
+decrease. The working-set bound of a heap
 with decrease-key, and the universal optimality of the algorithm of Dijkstra
 that it gives, are due to [Haeupler, Hladík, Rozhoň, Tarjan and Tětek
 2024](Z-bibliography.md#ref-haeupler2024), whose inner heaps may be the

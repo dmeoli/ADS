@@ -59,7 +59,7 @@ in `ADS/mfset` and the cost of their operations, for $m \ge n$ operations.
 | `MFSet`, union by rank or size | as above | $O( \log n )$ | that of two finds | $O( m \log n )$ |
 | `MFSet` by rank or size with compression, `UnionFind` | as above, or one vector with the sizes at the roots | $O( \log n )$ | that of two finds | $O( m \, \alpha( m , n ) )$ |
 | `RemUnionFind` | a forest with $p[ x ] \ge x$ | $O( n )$ | one interleaved climb | $O( m \log_{1 + m / n} n )$ |
-| `RollbackUnionFind` | a forest by rank, no compression, a stack of the merges | $O( \log n )$ | that of two finds; `undo()` in $O( 1 )$ | $O( m \log n )$ |
+| `RollbackUnionFind` | a forest by rank, no compression, a stack of the merges | $O( \log n )$ | that of two finds; `undo()` in $O( 1 )$ per merge undone | $O( m \log n )$ |
 
 ## 11.2 Lists {#sec-11-2}
 
@@ -357,8 +357,14 @@ since a tree of height $h$ has at least $2^h$ nodes ([Algorithm
 alternative `C` equal to `Compression::FULL` (the two enumerations `Union` and
 `Compression` of the namespace are distinct from the `MFSet::Union` of
 [§11.3](11-mfset.md#sec-11-3)). Besides `find()`, `merge()` and `same()`, the
-class has `reset( n )`, which returns to the $n$ singletons in $O( n )$ time.
-It also has `n()`, `count()` and, with the union by size only (a constraint
+class has `reset( n )`, which returns to the $n$ singletons in $O( n )$ time,
+and `add()` and `grow( k )` (since 0.2.0), which append one singleton or $k$
+of them and return the first new element, in $O( 1 )$ amortized time per
+element, as an online Kruskal over a growing graph or the closed set of a
+search needs. The constructor, `reset()` and `grow()` take a size of any
+integer type and throw `std::length_error` beyond $2^{31} - 1$ elements,
+the elements being of type `int`, with the forest left as it was. It also
+has `n()`, `count()` and, with the union by size only (a constraint
 `requires` of the member), `size( x )`, the number of the elements of the
 component of $x$. At the highest level, its contracts check that the parents
 make a forest of `count()` trees whose roots hold their sizes, or ranks that
@@ -368,15 +374,21 @@ Its declarations are the following.
 
 ```cpp
 // declarations of <ADS/mfset/UnionFind.h>
-enum class Union { SIZE , RANK };
+enum class Union { SIZE , RANK , REM };
 enum class Compression { HALVING , FULL };
 template< Union L = Union::SIZE , Compression C = Compression::HALVING ,
           class Policy = NoObservers >
 class DisjointSets
 {
  public:
- explicit DisjointSets( int n = 0 );
- void reset( int n );
+ DisjointSets( void );
+ template< std::integral I >
+ explicit DisjointSets( I n );
+ template< std::integral I >
+ void reset( I n );
+ template< std::integral I >
+ int grow( I k );
+ int add( void );
  int n( void ) const;
  int count( void ) const;
  int find( int x );
@@ -422,7 +434,13 @@ climbs reach the same parent, $x$ and $y$ were already in the same set
 ([Algorithm 11.5](11-mfset.md#alg-11-5) and [Table
 11.2](11-mfset.md#tab-11-2)). Its `find()` halves the path, and the class also
 has `same()`, `n()`, `count()` and `parent( x )`; the elements are of type
-`std::uint32_t`, and the constructor requires $n < 2^{32}$.
+`std::uint32_t`, and the constructor requires $n < 2^{32}$. The same
+splicing is the policy `Union::REM` of `DisjointSets` (since 0.2.0), on the
+`int` elements of the other forests and with `add()` and `grow()`: a root
+then holds itself, as in `RemUnionFind`, the shortening `C` applies to
+`find()`, and the policy takes no observers, since a merge moves many
+parents of both trees before the last link; `RemUnionFind` stays for the
+sets of more than $2^{31} - 1$ elements.
 
 Its declarations are the following.
 
@@ -496,9 +514,11 @@ link of the union by rank thus become a single interleaved walk (cf. lines
 3 to 6 of [Algorithm 11.5](11-mfset.md#alg-11-5)).
 
 Yet, the link by index does not give the bound (11.2) in the worst case:
-with the splicing or the halving it gives $O( m \log_{1 + m / n} n )$
-time for $m$ operations ([Tarjan and van Leeuwen
-1984](Z-bibliography.md#ref-tarjan1984)). When the elements are numbered
+with the halving it gives $O( m \log_{1 + m / n} n )$ time for $m$
+operations ([Tarjan and van Leeuwen 1984](Z-bibliography.md#ref-tarjan1984)),
+whose analysis links roots to roots, while the splicing of Rem hangs a root
+under a node that may not be one (and we know of no worst-case bound proved
+for it). When the elements are numbered
 in a random order, however, the expected time is $O( m \, \alpha( m , n ) )$,
 the bound of the union by rank ([Goel et al.
 2014](Z-bibliography.md#ref-goel2014)). After a merge, the contracts check
@@ -514,9 +534,10 @@ and Ukkonen 1986](Z-bibliography.md#ref-mannila1986)). Each `merge()` changes
 at most three words, i.e., the parent of the root that it hangs and the size
 and the rank of the other root. It pushes on a stack $R$ a record with the
 root hung, the other root and whether the rank grew. `undo()` pops a record
-and puts the words back, in $O( 1 )$ time, and `rollback( t )` undoes the
-merges back to the checkpoint $t$, the number of merges done when
-`checkpoint()` gave it ([Algorithm 11.6](11-mfset.md#alg-11-6) and [Figure
+and puts the words back, in $O( 1 )$ time (and `undo( k )` pops $k$ of
+them in $O( k )$), and `rollback( t )` undoes the merges back to the
+checkpoint $t$, in $O( \mathrm{checkpoint}() - t )$, the number of merges done
+when `checkpoint()` gave it ([Algorithm 11.6](11-mfset.md#alg-11-6) and [Figure
 11.4](11-mfset.md#fig-11-4)). A merge of two elements already together pushes
 an empty record, and the checkpoints thus count the calls. Its space is $12 n$
 bytes (the parents, the ranks and the sizes), plus 12 bytes per record. The

@@ -116,12 +116,21 @@
  * while active, i.e., before its first `quiescent()` or after a `poll()` that
  * found messages, and becomes active only by receiving (its own work comes
  * from the messages, or it was there from the start), or after `stop()`;
- * `leftovers()` is called when no worker calls the mailbox any more; `f`
- * does not throw; a mailbox serves one computation between two calls of
+ * `leftovers()` is called when no worker calls the mailbox any more; a
+ * mailbox serves one computation between two calls of
  * `rearm()`, which needs the last one ended or stopped, the outboxes
  * empty and, after a stop, the inboxes drained by `leftovers()` (an audit,
  * which drains them), and so does `audit()`; a merge does not throw, and
  * changes neither the key of the message pending nor the mailbox.
+ *
+ * The exception contract (since 0.2.0; see \ref theory_concurrent_exceptions):
+ * a call of `f` that throws in `poll()` or `leftovers()` lets the exception
+ * through after the message handed to it, and those before it, have been
+ * counted as received (the counter of the termination lowered by them), so
+ * that `quiescent()` still detects the end, and the messages after it stay
+ * for the next call, each handed once; a push that throws in `send()` or
+ * `flush()` (the copy of a message, an allocation) pushes nothing and
+ * leaves its messages, uncounted, in the outbox.
  *
  * \see E. W. Dijkstra, C. S. Scholten, Termination detection for diffusing
  *      computations, Information Processing Letters 11(1), 1-4, 1980,
@@ -152,6 +161,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Portable.h"
+#include "ADS/concurrent/impl/Spin.tpp"
 #include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/parallel/Channels.h"
 
@@ -177,8 +187,8 @@ namespace ADS
 /// \f$ h( k ) \bmod p \f$ for the hash function \f$ h \f$
 /// \pre \f$ p \ge 1 \f$
 template< class K , class H = std::hash< K > >
-[[nodiscard]] std::size_t ownerOf( const K & k , std::size_t p ,
-				   const H & h = H() )
+ADS_LEVEL_TAG [[nodiscard]] std::size_t ownerOf( const K & k , std::size_t p ,
+						 const H & h = H() )
 {
  ADS_PRE( p >= 1 );
  return( std::size_t( h( k ) ) % p );
@@ -242,8 +252,10 @@ struct Coalescing< CoalesceBy< K , M > , Msg >
  using KeyOf = K;
  using Key =
    std::remove_cvref_t< std::invoke_result_t< const K & , const Msg & > >;
- using Map = std::conditional_t< std::is_void_v< M > ,
-				 FlatHashTable< Key , std::size_t > , M >;
+ using Map =
+   std::conditional_t< std::is_void_v< M > ,
+		       ADS::detail::NativeFlatHashTable< Key , std::size_t > ,
+		       M >;
  using Slots = std::vector< Map >;
  };
 
@@ -323,7 +335,8 @@ class Mailbox
  /// `batch` messages, on channels built from \f$ p \f$ and `args`
  /// \pre \f$ p \ge 1 \f$, \f$ \mathit{batch} \ge 1 \f$
  template< class... A >
- explicit Mailbox( std::size_t p , std::size_t batch = 64 , A &&... args )
+ ADS_LEVEL_TAG explicit Mailbox( std::size_t p , std::size_t batch = 64 ,
+				 A &&... args )
      : f_ch( p , std::forward< A >( args )... ) , f_worker( p ) ,
        f_batch( batch ) {
   ADS_PRE( ( p >= 1 ) && ( batch >= 1 ) );
@@ -365,14 +378,14 @@ class Mailbox
  /// \end{array}}
  /// \f]
  /// \pre `me` and `to` are workers, `me` is active or the mailbox stopped
- void send( std::size_t me , std::size_t to , Msg x ) {
+ ADS_LEVEL_TAG void send( std::size_t me , std::size_t to , Msg x ) {
   ADS_PRE( ( me < size() ) && ( to < size() ) );
   Worker & w = *f_worker[ me ];
   ADS_PRE( w.active || stopped() );
   auto & o = w.out[ to ];
-  if( ! w.listed[ to ] ) {
-   w.listed[ to ] = 1;
+  if( ! w.listed[ to ] ) {  // listed once in dirty, also after a throw
    w.dirty.push_back( to );
+   w.listed[ to ] = 1;
    }
   o.push_back( std::move( x ) );
   if constexpr( coalescing )  // no merge into a place before x
@@ -417,14 +430,15 @@ class Mailbox
  /// change the key of the message pending
  template< class F >
   requires( coalescing && merges< F > )
- void send( std::size_t me , std::size_t to , Msg x , F && merge ) {
+ ADS_LEVEL_TAG void send( std::size_t me , std::size_t to , Msg x ,
+			  F && merge ) {
   ADS_PRE( ( me < size() ) && ( to < size() ) );
   Worker & w = *f_worker[ me ];
   ADS_PRE( w.active || stopped() );
   auto & o = w.out[ to ];
-  if( ! w.listed[ to ] ) {
-   w.listed[ to ] = 1;
+  if( ! w.listed[ to ] ) {  // listed once in dirty, also after a throw
    w.dirty.push_back( to );
+   w.listed[ to ] = 1;
    }
   o.push_back( std::move( x ) );
   const std::size_t i = o.size() - 1;
@@ -469,7 +483,7 @@ class Mailbox
  /// \end{array}}
  /// \f]
  /// \pre `me` is a worker
- bool flush( std::size_t me ) {
+ ADS_LEVEL_TAG bool flush( std::size_t me ) {
   ADS_PRE( me < size() );
   Worker & w = *f_worker[ me ];
   const bool go = ! stopped();
@@ -506,22 +520,28 @@ class Mailbox
  /// \f]
  /// \pre `me` is a worker
  template< class F >
- std::size_t poll( std::size_t me , F && f ) {
+ ADS_LEVEL_TAG std::size_t poll( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
   if( stopped() )
    return( 0 );
   Worker & w = *f_worker[ me ];
-  const std::size_t k = f_ch.drain( me , [ & ]( Msg && x ) {
+  // the messages handed to f uncounted also when a call of f throws, so
+  // that the counter cannot stay above 0 for messages no longer anywhere
+  std::size_t k = 0;
+  detail::CommitGuard uncount( [ & ] {
+   if( k > 0 ) {
+    w.received += k;
+    f_count.value.fetch_sub( std::int64_t( k ) , std::memory_order_acq_rel );
+    }
+   } );
+  f_ch.drain( me , [ & ]( Msg && x ) {
    if( ! w.active ) {  // back to work, counted
     f_count.value.fetch_add( 1 , std::memory_order_acq_rel );
     w.active = true;
     }
+   ++k;
    f( std::move( x ) );
    } );
-  if( k > 0 ) {
-   w.received += k;
-   f_count.value.fetch_sub( std::int64_t( k ) , std::memory_order_acq_rel );
-   }
   return( k );
   }
 
@@ -544,7 +564,7 @@ class Mailbox
  /// \end{array}}
  /// \f]
  /// \pre `me` is a worker
- bool quiescent( std::size_t me ) {
+ ADS_LEVEL_TAG bool quiescent( std::size_t me ) {
   ADS_PRE( me < size() );
   if( stopped() )
    return( true );
@@ -601,7 +621,7 @@ class Mailbox
  /// (audit); no worker calls the mailbox meanwhile
  template< class F >
   requires std::predicate< F & , std::size_t >
- void rearm( F && active ) {
+ ADS_LEVEL_TAG void rearm( F && active ) {
   ADS_PRE( rearmable() );
   ADS_AUDIT( drained() );
   std::int64_t n = 0;
@@ -640,7 +660,7 @@ class Mailbox
  /// \pre as `rearm()`, checked at the level of the audits
  template< class P >
   requires( std::predicate< P & , std::size_t > || std::predicate< P & > )
- void audit( [[maybe_unused]] P && pred ) {
+ ADS_LEVEL_TAG void audit( [[maybe_unused]] P && pred ) {
   if constexpr( ADS_CONTRACTS >= 3 ) {
    ADS_AUDIT( rearmable() );
    ADS_AUDIT( drained() );
@@ -674,24 +694,37 @@ class Mailbox
  /// \f]
  /// \pre `me` is a worker; no worker calls the mailbox meanwhile
  template< class F >
- std::size_t leftovers( std::size_t me , F && f ) {
+ ADS_LEVEL_TAG std::size_t leftovers( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
   Worker & w = *f_worker[ me ];
-  std::size_t n = 0;
-  for( const std::size_t to : w.dirty ) {
+  std::size_t n = 0 , d = 0;
+  // the messages handed to f out of their outboxes, and the outboxes
+  // emptied out of dirty, also when a call of f throws, so that no
+  // message is handed twice
+  detail::CommitGuard emptied( [ & ] {
+   w.dirty.erase( w.dirty.begin() , w.dirty.begin() + std::ptrdiff_t( d ) );
+   } );
+  for( ; d < w.dirty.size() ; ++d ) {
+   const std::size_t to = w.dirty[ d ];
    auto & o = w.out[ to ];
-   n += o.size();
-   for( auto & x : o )
-    f( std::move( x ) );
-   o.clear();
-   if constexpr( coalescing )
-    w.slots[ to ].clear();
+   std::size_t i = 0;
+   detail::CommitGuard handed( [ & ] {
+    o.erase( o.begin() , o.begin() + std::ptrdiff_t( i ) );
+    if constexpr( coalescing )  // the places have shifted
+     w.slots[ to ].clear();
+    } );
+   while( i < o.size() ) {
+    ++i;
+    ++n;
+    f( std::move( o[ i - 1 ] ) );
+    }
    w.listed[ to ] = 0;
-   w.refused[ to ] = 0;
+   if( w.refused[ to ] ) {
+    w.refused[ to ] = 0;
+    --w.held;
+    }
    w.next[ to ] = w.batch[ to ];
    }
-  w.dirty.clear();
-  w.held = 0;
   return( n + f_ch.drain( me , [ & ]( Msg && x ) { f( std::move( x ) ); } ) );
   }
 
@@ -707,27 +740,27 @@ class Mailbox
   }
 
  /// the messages that `me` has pushed so far
- [[nodiscard]] std::uint64_t sent( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t sent( std::size_t me ) const {
   ADS_PRE( me < size() );
   return( f_worker[ me ]->sent );
   }
 
  /// the batches that `me` has pushed so far, i.e., the pushes that the
  /// channels took at least one message of
- [[nodiscard]] std::uint64_t batches( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t batches( std::size_t me ) const {
   ADS_PRE( me < size() );
   return( f_worker[ me ]->batches );
   }
 
  /// the messages that `me` has merged so far into one pending, by
  /// `send()` with a merge; 0 with `NoCoalescing`
- [[nodiscard]] std::uint64_t merged( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t merged( std::size_t me ) const {
   ADS_PRE( me < size() );
   return( f_worker[ me ]->merged );
   }
 
  /// the messages that `me` has drained so far by `poll()`
- [[nodiscard]] std::uint64_t received( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t received( std::size_t me ) const {
   ADS_PRE( me < size() );
   return( f_worker[ me ]->received );
   }
@@ -737,7 +770,7 @@ class Mailbox
  /// since they were last empty
  /// \pre `me` is a worker; only `me` calls it, or no worker calls the
  ///      mailbox
- [[nodiscard]] std::size_t pending( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t pending( std::size_t me ) const {
   ADS_PRE( me < size() );
   const Worker & w = *f_worker[ me ];
   std::size_t n = 0;
@@ -753,7 +786,7 @@ class Mailbox
  /// not run, more workers than cores), polling and flushing instead
  /// \pre `me` is a worker; only `me` calls it, or no worker calls the
  ///      mailbox
- [[nodiscard]] bool retained( std::size_t me ) const {
+ ADS_LEVEL_TAG [[nodiscard]] bool retained( std::size_t me ) const {
   ADS_PRE( me < size() );
   return( f_worker[ me ]->held > 0 );
   }
@@ -783,7 +816,8 @@ class Mailbox
  /// and line 7 of \f$ \mathrm{push} \f$ sets \f$ N_{\mathit{to}} \gets
  /// |O_{\mathit{to}}| + b_{\mathit{to}} \f$.
  /// \pre `me` and `to` are workers, \f$ n \ge 1 \f$; only `me` calls it
- void flushAt( std::size_t me , std::size_t to , std::size_t n ) {
+ ADS_LEVEL_TAG void flushAt( std::size_t me , std::size_t to ,
+			     std::size_t n ) {
   ADS_PRE( ( me < size() ) && ( to < size() ) && ( n >= 1 ) );
   Worker & w = *f_worker[ me ];
   w.next[ to ] = w.next[ to ] - w.batch[ to ] + n;
@@ -875,7 +909,13 @@ class Mailbox
   if( k == 0 )
    return;
   f_count.value.fetch_add( std::int64_t( k ) , std::memory_order_acq_rel );
+  // a push that throws pushes nothing (the exception contract of the
+  // channels), and its messages, uncounted, stay in the outbox
+  detail::CommitGuard undo( [ & ] {
+   f_count.value.fetch_sub( std::int64_t( k ) , std::memory_order_acq_rel );
+   } );
   const std::size_t j = f_ch.tryPush( me , to , std::span< const Msg >( o ) );
+  undo.dismiss();
   if( j < k )
    f_count.value.fetch_sub( std::int64_t( k - j ) ,
 			    std::memory_order_acq_rel );

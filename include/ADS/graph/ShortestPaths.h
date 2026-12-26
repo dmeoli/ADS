@@ -28,7 +28,9 @@
  * - `QUEUE`: Bellman-Ford-Moore, a node extracted at most n times even with
  *   negative costs, \f$ O( n m ) \f$, and a negative cycle reachable from r
  *   is detected when a node is extracted more than n times (exercise
- *   11.2); with the other frontiers there must be no negative cycle;
+ *   11.2); the other frontiers have no such bound, and detect it when the
+ *   walk that gave a distance reaches n edges, since its repeated node
+ *   lowered its own distance along it;
  * - `STACK`: superpolynomial in the worst case (section 11.7);
  * - `DEQUE`: Pape-D'Esopo (section 11.8), a node at the tail of S the first
  *   time and at its head afterwards, superpolynomial in the worst case and
@@ -56,12 +58,13 @@
  * stay strictly between -infinity< D >() and infinity< D >(), and a node
  * at distance infinity< D >() counts as unreachable.
  *
- * The contracts [see `Contract.h`]: r is a node; with a frontier other than
- * `QUEUE` no negative cycle is reachable from r, and `dagShortestPaths()`
- * needs an acyclic graph, both checked at the level of the audits (the first
- * by Bellman-Ford, \f$ O( n m ) \f$); the tree found satisfies the conditions
- * of Bellman unless a negative cycle was found, which `isShortestPathTree()`
- * checks. The functions are defined in `ShortestPaths.tpp`.
+ * The contracts [see `Contract.h`]: r is a node; `dagShortestPaths()` needs
+ * an acyclic graph, checked at the level of the audits; the tree found
+ * satisfies the conditions of Bellman unless a negative cycle was found,
+ * which `isShortestPathTree()` checks. The prototype finds a negative cycle
+ * reachable from r on every frontier, so that none is a precondition, and
+ * stops there, its distances those of walks of \f$ O( n ) \f$ edges.
+ * The functions are defined in `ShortestPaths.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, chapter 11,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap11.pdf
@@ -216,7 +219,11 @@ concept FrontierQueue =
 /// a node is then the one of its distance, which comes out first, and the
 /// others, which come out after it, are skipped. The queue is reached only
 /// by the customization points of `PriorityQueue.h`, so that a queue of
-/// another library needs no wrapper
+/// another library needs no wrapper. A frontier over a lazy queue that is
+/// reused after a search ended early may find the stale copies of that
+/// search in it, which `empty()` skips: the results stay right, while the
+/// counts of the extractions, and the bound of Lemma 14.31 on them, then
+/// include those copies; a queue emptied before the reuse avoids it
 template< FrontierQueue Q >
 class PriorityFrontier
 {
@@ -255,7 +262,7 @@ class PriorityFrontier
  public:
  /// \f$ S \f$ on the queue \f$ q \f$, empty, for the nodes \f$ [ 0 , n ) \f$
  /// \pre \f$ q \f$ is empty, \f$ n \ge 0 \f$
- PriorityFrontier( Q & q , int n ) : f_q( q ) {
+ ADS_LEVEL_TAG PriorityFrontier( Q & q , int n ) : f_q( q ) {
   ADS_PRE( n >= 0 );
   if constexpr( native )
    f_h.resize( std::size_t( n ) );
@@ -459,13 +466,12 @@ class DequeFrontier
 ///     \text{structure of kind } \mathit{how} )
 /// \end{array}}
 /// \f]
-/// \pre \f$ r \f$ is a node; no negative cycle reachable from \f$ r \f$ unless
-///      `how` is `QUEUE` (audit)
+/// \pre \f$ r \f$ is a node, no weight is a NaN (audit)
 /// \post the conditions of Bellman, unless a negative cycle was found
 ///       (audit)
 template< Graph G >
-ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
-						      Frontier how );
+ADS_LEVEL_TAG ShortestPathTree< typename G::Weight >
+shortestPaths( const G & g , int r , Frontier how );
 
 /// the shortest paths of `shortestPaths()` above, with the structure \f$ S \f$
 /// given, its work in `*c` if given
@@ -486,6 +492,8 @@ ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
 /// 6 & \qquad \textbf{if}\ S \text{ is a queue and } u
 ///     \text{ has now left it } n + 1 \text{ times}\ \textbf{then return}
 ///     \ \text{a negative cycle} \cr
+///   & \qquad\quad \triangleright\ \text{otherwise one when the walk of a}
+///     \text{ distance set in line 9 has } n \text{ edges} \cr
 /// 7 & \qquad \textbf{foreach}\ v \in G.\mathrm{adj}( u )\ \textbf{do} \cr
 /// 8 & \qquad\quad \textbf{if}\ d[ v ] \le d[ u ] + w( u , v )
 ///     \ \textbf{then continue}\quad \triangleright
@@ -497,8 +505,7 @@ ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
 /// 11 & \quad \textbf{return}\ ( d , T )
 /// \end{array}}
 /// \f]
-/// \pre \f$ r \f$ is a node, \f$ S \f$ is empty; no negative cycle reachable
-///      from \f$ r \f$ unless \f$ S \f$ is first in, first out (audit)
+/// \pre \f$ r \f$ is a node, \f$ S \f$ is empty, no weight is a NaN (audit)
 /// \post the conditions of Bellman, unless a negative cycle was found
 ///       (audit)
 template< Graph G , class S >
@@ -526,8 +533,8 @@ concept FrontierCounters = std::copyable< K > && requires( K k )
 /// \post as the prototype above
 template< Graph G , class S , FrontierCounters K >
  requires PrototypeFrontier< S , typename G::Weight >
-ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
-						      S & frontier , K & k );
+ADS_LEVEL_TAG ShortestPathTree< typename G::Weight >
+shortestPaths( const G & g , int r , S & frontier , K & k );
 
 /// Dijkstra: a priority queue on the 4-ary heap of the nodes with
 /// decrease-key `IndexedDaryHeap< D , 4 >`, \f$ O( m \log n ) \f$
@@ -541,7 +548,7 @@ ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
 /// \end{array}}
 /// \f]
 template< Graph G >
-auto dijkstra( const G & g , int r );
+ADS_LEVEL_TAG auto dijkstra( const G & g , int r );
 
 /// Dijkstra as in the book: a priority queue on an unsorted list,
 /// \f$ O( n^2 ) \f$
@@ -632,12 +639,15 @@ auto papeDEsopo( const G & g , int r );
 /// \pre \f$ r \f$ is a node, and the graph is acyclic (audit)
 /// \post the conditions of Bellman (audit)
 template< Graph G >
-ShortestPathTree< typename G::Weight > dagShortestPaths( const G & g , int r );
+ADS_LEVEL_TAG ShortestPathTree< typename G::Weight >
+dagShortestPaths( const G & g , int r );
 
 /// whether \f$ R \f$ is a tree of shortest paths from \f$ r \f$: d[ r ] = 0,
 /// the unreachable nodes at `infinity()` with no parent, d[ v ] = d[ T[ v ] ]
 /// + w( T[ v ] , v ) on the others, and d[ u ] + w( u , v ) >= d[ v ] on each
-/// edge from a reached node (Theorem 11.1), \f$ O( n + m ) \f$ on lists
+/// edge from a reached node (Theorem 11.1), \f$ O( n + m ) \f$ on lists,
+/// by one pass over the arcs that also marks each node whose arc from its
+/// parent is tight
 ///
 /// In pseudocode (the conditions of Bellman, Theorem 11.1):
 /// \f[

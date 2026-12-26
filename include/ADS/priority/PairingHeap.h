@@ -21,10 +21,16 @@
  * from the right into one tree. The amortized bounds known for the two
  * passes are \f$ O( \log n ) \f$ for `deleteMin()` and
  * \f$ O( 2^{2 \sqrt{\log \log n}} ) \f$ for `insert()` and `decrease()`
- * (Pettie; \f$ O( 1 ) \f$ for `insert()`, Iacono), while Fredman proved that
+ * (Pettie; \f$ O( 1 ) \f$ for `insert()` with no `decrease()`, Iacono),
+ * while Fredman proved that
  * \f$ \Omega( \log \log n ) \f$ is needed by `decrease()` in this family of
  * heaps, against the \f$ O( 1 ) \f$ of the Fibonacci heap [see
- * `FibonacciHeapPriorityQueue.h`], whose constants are larger.
+ * `FibonacciHeapPriorityQueue.h`], whose constants are larger. In the same
+ * family, the smooth and the slim heaps of Hartmann, Kozma, Sinnamon and
+ * Tarjan reach \f$ O( \log \log n ) \f$ for `decrease()`, which matches
+ * Fredman's bound, and Sinnamon and Tarjan bound the multipass pairing by
+ * \f$ O( \log n ) \f$ for `deleteMin()` and
+ * \f$ O( \log \log n \cdot \log \log \log n ) \f$ for `decrease()`.
  *
  * With `Aux` true the heap is the auxiliary two-pass variant of Stasko and
  * Vitter: the trees of `insert()` and `decrease()` go to a list beside the
@@ -32,11 +38,13 @@
  * comparison, and `deleteMin()` first joins the list by the multipass
  * pairing (the trees linked in pairs from the front of a queue, the
  * result to its back, until one is left) and links it with the root;
- * it pays when the inserts outnumber the calls of `deleteMin()`.
+ * it pays when the inserts outnumber the calls of `deleteMin()`, and the
+ * bounds above, those of the two passes, are not claimed for it.
  *
  * The nodes come from an `ObjectPool` [see `ObjectPool.h`], which takes back
  * the node of `deleteMin()` for the next `insert()`, so that a node costs no
- * call to the allocator. The two passes run in place on the sibling
+ * call to the allocator once the pool has grown to the largest size of the
+ * heap. The two passes run in place on the sibling
  * pointers, with no stack and no vector.
  *
  * Beyond the PRIORITYQUEUE, `erase()` removes the item of any handle,
@@ -82,6 +90,12 @@
  * \see S. Pettie, Towards a final analysis of pairing heaps, 46th Annual
  *      IEEE Symposium on Foundations of Computer Science (FOCS), 174-183,
  *      2005, doi:10.1109/SFCS.2005.75
+ * \see M. Hartmann, L. Kozma, C. Sinnamon, R. E. Tarjan, Analysis of smooth
+ *      heaps and slim heaps, 48th International Colloquium on Automata,
+ *      Languages, and Programming (ICALP), LIPIcs 198, 79:1-79:20, 2021,
+ *      doi:10.4230/LIPIcs.ICALP.2021.79
+ * \see C. Sinnamon, R. E. Tarjan, Efficiency of self-adjusting heaps,
+ *      arXiv:2307.02772, 2023, https://arxiv.org/abs/2307.02772
  * \see D. H. Larkin, S. Sen, R. E. Tarjan, A back-to-basics empirical
  *      study of priority queues, Proceedings of the 16th Workshop on
  *      Algorithm Engineering and Experiments (ALENEX), 61-72, 2014,
@@ -217,11 +231,11 @@ class PairingHeap
 
  /// the item of smallest priority
  /// \pre the heap is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// the smallest priority
  /// \pre the heap is not empty
- [[nodiscard]] const P & minPriority( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const P & minPriority( void ) const;
 
  /// inserts \f$ x \f$ with the priority \f$ p \f$ and gives its handle, a
  /// tree of one node linked with the root, or put in the list if `Aux`
@@ -250,7 +264,7 @@ class PairingHeap
  /// \end{array}}
  /// \f]
  /// \post one item more
- Handle insert( const T & x , const P & p );
+ ADS_LEVEL_TAG Handle insert( const T & x , const P & p );
 
  /// removes the item of smallest priority and returns it, its children
  /// joined by two passes; the handle of the item is no longer valid
@@ -295,7 +309,7 @@ class PairingHeap
  /// \f]
  /// \pre the heap is not empty
  /// \post one item less, none of smaller priority than the one removed
- T deleteMin( void );
+ ADS_LEVEL_TAG T deleteMin( void );
 
  /// lowers to \f$ p \f$ the priority of the node \f$ x \f$, cut with its
  /// subtree and linked with the root, or put in the list if `Aux`
@@ -322,7 +336,7 @@ class PairingHeap
  /// \pre \f$ x \f$ is a node of this heap and \f$ p \f$ is not larger than
  ///      its priority
  /// \post \f$ x \f$ has the priority \f$ p \f$
- void decrease( Handle x , const P & p );
+ ADS_LEVEL_TAG void decrease( Handle x , const P & p );
 
  /// removes the item of the node \f$ x \f$, wherever it is, and returns
  /// it: the subtrees of its children joined by two passes take its place;
@@ -354,7 +368,7 @@ class PairingHeap
  /// \f]
  /// \pre \f$ x \f$ is a node of this heap
  /// \post one item less
- T erase( Handle x );
+ ADS_LEVEL_TAG T erase( Handle x );
 
  /// raises to \f$ p \f$ the priority of the node \f$ x \f$, which keeps
  /// its handle: the node leaves the heap as in `erase()` and comes back as
@@ -374,13 +388,13 @@ class PairingHeap
  /// \pre \f$ x \f$ is a node of this heap and \f$ p \f$ is not smaller than
  ///      its priority
  /// \post \f$ x \f$ has the priority \f$ p \f$
- void increase( Handle x , const P & p );
+ ADS_LEVEL_TAG void increase( Handle x , const P & p );
 
  /// sets the priority of the node \f$ x \f$ to \f$ p \f$, by `decrease()`
  /// or by `increase()`
  /// \pre \f$ x \f$ is a node of this heap
  /// \post \f$ x \f$ has the priority \f$ p \f$
- void update( Handle x , const P & p );
+ ADS_LEVEL_TAG void update( Handle x , const P & p );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -455,16 +469,16 @@ class IntrusivePairingHeap
 
  /// the node of smallest priority
  /// \pre the heap is not empty
- [[nodiscard]] N * min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] N * min( void ) const;
 
  /// inserts the node x, linked with the root
  /// \pre x has no link
- void insert( N * x );
+ ADS_LEVEL_TAG void insert( N * x );
 
  /// removes the node x, wherever it is, the trees of its children joined
  /// by two passes in its place, and leaves it with no link
  /// \pre x is a node of this heap
- void erase( N * x );
+ ADS_LEVEL_TAG void erase( N * x );
 
  /// forgets all the nodes, whose links the caller resets
  void clear( void ) { f_root = nullptr; }

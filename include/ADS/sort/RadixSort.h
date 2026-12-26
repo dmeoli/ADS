@@ -137,6 +137,20 @@ concept RadixKey =
 template< RadixKey T >
 [[nodiscard]] auto radixKey( T x );
 
+/// a key in the order of `<`: that of `radixKey()`, but one more for a
+/// negative floating point number (its bits negated, not complemented), so
+/// that \f$ -0 \f$ has the key of \f$ +0 \f$ and two numbers have the same
+/// key exactly when neither is less than the other (a NaN, which has no
+/// place in the order of `<`, keeps its own key at an end); the key of every
+/// structure that maps its numbers to words and must agree with `std::less`
+/// (the indexes of the floating point numbers, the stable sorts, the first
+/// item of a pair in the keys of the queues), at the cost of one subtraction
+/// more than `radixKey()` for a floating point number, made on the bits so
+/// that no option of the arithmetic (e.g., `-ffast-math`) removes it, and
+/// none for an integer (since 0.2.0)
+template< RadixKey T >
+[[nodiscard]] auto orderedBits( T x );
+
 /// the LSD radix sort of numbers
 ///
 /// In pseudocode (the LSD radix sort of Cormen, Leiserson, Rivest and Stein,
@@ -168,7 +182,7 @@ template< RadixKey T >
 /// \post \f$ A \f$ is sorted, with the same items (audit)
 template< SortStore Store , RadixKey T = std::ranges::range_value_t<
 			     std::remove_cvref_t< Store > > >
-void radixSort( Store && A );
+ADS_LEVEL_TAG void radixSort( Store && A );
 
 /// `radixSort()` above on a vector
 template< RadixKey T >
@@ -183,7 +197,7 @@ void radixSort( std::vector< T > & A );
 template< SortStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class K >
-void radixSortBy( Store && A , K key );
+ADS_LEVEL_TAG void radixSortBy( Store && A , K key );
 
 /// `radixSortBy()` above on a vector
 template< class T , class K >
@@ -225,7 +239,7 @@ void radixSortBy( std::vector< T > & A , K key );
 ///       item \f$ i \f$ of each array is the one that went with the key
 ///       \f$ i \f$
 template< std::unsigned_integral K , class... V >
-void radixSortSoA( std::span< K > k , std::span< V >... v );
+ADS_LEVEL_TAG void radixSortSoA( std::span< K > k , std::span< V >... v );
 
 /// the groups that americanFlagSort() leaves to a sort by comparisons are
 /// those of fewer items than this: many with the vector registers, whose
@@ -280,7 +294,7 @@ inline constexpr std::size_t kFlagSmall = kVectorSort ? 8192 : 256;
 /// \post \f$ A \f$ is sorted, with the same items (audit)
 template< SortStore Store , RadixKey T = std::ranges::range_value_t<
 			     std::remove_cvref_t< Store > > >
-void americanFlagSort( Store && A );
+ADS_LEVEL_TAG void americanFlagSort( Store && A );
 
 /// `americanFlagSort()` above on a vector
 template< RadixKey T >
@@ -315,7 +329,7 @@ void americanFlagSort( std::vector< T > & A );
 /// and a buffer.
 /// \post \f$ A \f$ is sorted, with the same items (audit)
 template< StringStore Store >
-void msdRadixSort( Store && A );
+ADS_LEVEL_TAG void msdRadixSort( Store && A );
 
 /// `msdRadixSort()` above on a vector
 inline void msdRadixSort( std::vector< std::string > & A );

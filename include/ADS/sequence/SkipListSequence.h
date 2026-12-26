@@ -3,8 +3,10 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * The `SkiplistList` of Morin, beyond the book: a sequence with access,
- * insertion and removal at any index in \f$ O( \log n ) \f$ expected time,
- * on a skip list [see `SkipList.h`] whose links carry their <em>width</em>,
+ * insertion and removal at any index in \f$ O( \log n ) \f$ expected time
+ * for \f$ n \le 2^{32} \f$ (the levels are at most 32, so that beyond a
+ * search adds \f$ O( n / 2^{31} ) \f$), on a skip list [see `SkipList.h`]
+ * whose links carry their <em>width</em>,
  * the number of items they jump over. The items are in the order of the
  * sequence on the bottom level, each node is in the levels 0 to
  * \f$ \ell - 1 \f$ with probability \f$ 2^{-\ell} \f$, and a link from the
@@ -141,12 +143,12 @@ class SkipListSequence
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & get( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & get( std::size_t i ) const;
 
  /// the item of index \f$ i \f$ replaced by \f$ v \f$, by the search of
  /// `get()`
  /// \pre \f$ i < n \f$
- void set( std::size_t i , const T & v );
+ ADS_LEVEL_TAG void set( std::size_t i , const T & v );
 
  /// \f$ v \f$ inserted at the index \f$ i \f$, the items from \f$ i \f$ on
  /// moving one place up, in \f$ O( \log n ) \f$ expected time
@@ -169,7 +171,7 @@ class SkipListSequence
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le n \f$
- void add( std::size_t i , const T & v );
+ ADS_LEVEL_TAG void add( std::size_t i , const T & v );
 
  /// the item of index \f$ i \f$, as `get( i )` (the name of `IndexedList`)
  /// \pre \f$ i < n \f$
@@ -180,7 +182,7 @@ class SkipListSequence
  /// the item of index \f$ i \f$, to be read or written, by the search of
  /// `get()`
  /// \pre \f$ i < n \f$
- [[nodiscard]] T & operator[]( std::size_t i ) {
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( std::size_t i ) {
   ADS_PRE( i < size() );
   return( nodeAt( i )->item );
   }
@@ -223,7 +225,7 @@ class SkipListSequence
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < n \f$
- T remove( std::size_t i );
+ ADS_LEVEL_TAG T remove( std::size_t i );
 
  /// the items of index \f$ i \f$ to \f$ n - 1 \f$ taken out and returned as
  /// a sequence, in \f$ O( \log n ) \f$ expected time (exercise 4.11 of
@@ -247,7 +249,7 @@ class SkipListSequence
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le n \f$
- [[nodiscard]] SkipListSequence truncate( std::size_t i );
+ ADS_LEVEL_TAG [[nodiscard]] SkipListSequence truncate( std::size_t i );
 
  /// the items of \f$ s \f$ appended, in order, and \f$ s \f$ left empty, in
  /// \f$ O( \log n ) \f$ expected time (exercise 4.12 of Morin)
@@ -267,7 +269,7 @@ class SkipListSequence
  /// 6 & \quad n \gets n + m;\ s \gets \text{the empty sequence}
  /// \end{array}}
  /// \f]
- void absorb( SkipListSequence & s );
+ ADS_LEVEL_TAG void absorb( SkipListSequence & s );
 
 /*--------------------------------------------------------------------------*/
  private:

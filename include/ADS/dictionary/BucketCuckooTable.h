@@ -73,6 +73,13 @@
  * checked on the buckets of the key of the operation only past 1024 places.
  * The operations are defined in `BucketCuckooTable.tpp`.
  *
+ * The guarantees when a copy, a hash or an allocation throws (since 0.2.0):
+ * a doubling takes its memory and the hashes of all the keys before any
+ * pair moves, so that a throw there leaves the table as it was; if the new
+ * stash must grow past the old one and its allocation throws, the pairs not
+ * yet placed are lost and the count is that of the pairs left. An insertion
+ * gives the strong guarantee but for that case, and a removal the strong one.
+ *
  * \see X. Li, D. G. Andersen, M. Kaminsky, M. J. Freedman, Algorithmic
  *      improvements for fast concurrent cuckoo hashing, Proceedings of
  *      EuroSys 2014, 27, 2014, doi:10.1145/2592798.2592820
@@ -195,12 +202,12 @@ class BucketCuckooTable
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is in the table
- bool insert( const K & k , const V & v );
+ ADS_LEVEL_TAG bool insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, clearing the tag of its
  /// place; true if it was
  /// \post \f$ k \f$ is not in the table
- bool remove( const K & k );
+ ADS_LEVEL_TAG bool remove( const K & k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;

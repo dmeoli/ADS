@@ -172,7 +172,8 @@ class MPIExecutor
  public:
  /// the executor of the processes of `comm`
  /// \pre MPI is initialized
- explicit MPIExecutor( MPI_Comm comm = MPI_COMM_WORLD ) : f_comm( comm ) {
+ ADS_LEVEL_TAG explicit MPIExecutor( MPI_Comm comm = MPI_COMM_WORLD )
+     : f_comm( comm ) {
   int done = 0;
   MPI_Initialized( &done );
   ADS_PRE( done );
@@ -274,7 +275,7 @@ class DistributedMin
 
  /// the minimum of the reduction in flight, waiting for it
  /// \pre a reduction is in flight
- T wait( void ) {
+ ADS_LEVEL_TAG T wait( void ) {
   ADS_PRE( f_flight );
   detail::mpiCheck( MPI_Wait( &f_req , MPI_STATUS_IGNORE ) , "MPI_Wait" );
   f_flight = false;

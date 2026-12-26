@@ -23,7 +23,9 @@
  * line.
  *
  * The select keeps the line of every 8192-th bit \f$ b \f$ with the bits
- * \f$ b \f$ before that line (96 bits each, at most
+ * \f$ b \f$ before that line (96 bits each, the line in 32 bits, so that
+ * \f$ m < 2^{32} \cdot 496 \f$, about \f$ 2^{41} \f$, a limit checked
+ * in every build [see `checkLimit()`]; at most
  * \f$ 96 / 8192 < 1.2 \% \f$ of \f$ m \f$ bits for each value) and guesses
  * the line of the \f$ k \f$-th bit \f$ b \f$ between two samples by
  * interpolation, as SPIDER does,
@@ -73,12 +75,14 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <algorithm>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -110,7 +114,8 @@ class InterleavedRankSelect
  /// the directory of the \f$ n \f$ bits of the words \f$ w \f$, laid out
  /// with them (the bits of w past n are ignored)
  /// \pre `w.size()` \f$ \ge \lceil n / 64 \rceil \f$
- InterleavedRankSelect( std::span< const Word > w , std::size_t n );
+ ADS_LEVEL_TAG InterleavedRankSelect( std::span< const Word > w ,
+				      std::size_t n );
 
  /// the number of bits, \f$ m \f$
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -123,7 +128,7 @@ class InterleavedRankSelect
 
  /// the bit \f$ i \f$
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] bool operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool operator[]( std::size_t i ) const;
 
  /// the number of 1s in the places \f$ [ 0 , i ) \f$
  ///
@@ -140,7 +145,7 @@ class InterleavedRankSelect
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le \f$ `size()`
- [[nodiscard]] std::size_t rank1( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank1( std::size_t i ) const;
 
  /// the number of 0s in the places \f$ [ 0 , i ) \f$, i.e.,
  /// \f$ i - \mathrm{rank}_1( i ) \f$
@@ -178,13 +183,13 @@ class InterleavedRankSelect
  /// \f]
  /// \pre \f$ 1 \le k \le \f$ `ones()`
  /// \post the bit there is 1 and `rank1()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select1( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select1( std::size_t k ) const;
 
  /// the place of the \f$ k \f$-th 0, by the select of `select1()` above on
  /// the complemented words
  /// \pre \f$ 1 \le k \le \f$ `zeros()`
  /// \post the bit there is 0 and `rank0()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select0( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select0( std::size_t k ) const;
 
  /// the bits of the counts in the lines, of the superblocks and of the
  /// samples, beyond the \f$ m \f$ bits
@@ -205,6 +210,12 @@ class InterleavedRankSelect
  template< class A >
  void persist( A & a );
 
+ /// whether the items meet the invariants that the queries need, the
+ /// counts agreeing with a scan of the bits and each sample naming the
+ /// line of its bit, in \f$ O( n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  static constexpr std::size_t kData = 496;     ///< the bits of B in a line
@@ -212,7 +223,7 @@ class InterleavedRankSelect
  static constexpr std::size_t kSample = 8192;  ///< bits b between samples
 
  /// the lines from the words w of n bits (nullptr for none)
- void build( const Word * w , std::size_t n );
+ ADS_LEVEL_TAG void build( const Word * w , std::size_t n );
 
  /// the 1s before the line l
  [[nodiscard]] std::size_t before( std::size_t l ) const {

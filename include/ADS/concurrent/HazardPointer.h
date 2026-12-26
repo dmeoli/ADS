@@ -139,7 +139,7 @@ class HazardDomain
 
  /// the frees of the nodes still retired, of the bins and of the slots
  /// \pre no slot and no bin is held
- ~HazardDomain();
+ ADS_LEVEL_TAG ~HazardDomain();
 
  /// the domain of `make_hazard_pointer()` and of `retire()`, for the
  /// whole program
@@ -209,10 +209,10 @@ class HazardDomain
  void releaseBin( Bin * b ) noexcept;
 
  /// the node p put into the bin b, and the bin scanned if full
- void retire( Bin & b , Retirable * p ) noexcept;
+ ADS_LEVEL_TAG void retire( Bin & b , Retirable * p ) noexcept;
 
  /// the nodes of b that no slot holds freed
- void scan( Bin & b ) noexcept;
+ ADS_LEVEL_TAG void scan( Bin & b ) noexcept;
 
  /// the bin of the running thread on `global()`
  static Bin & home( void );
@@ -293,7 +293,8 @@ class hazard_pointer
  /// pointer read again
  /// \pre not `empty()`
  template< class T >
- bool try_protect( T *& ptr , const std::atomic< T * > & src ) noexcept {
+ ADS_LEVEL_TAG bool try_protect( T *& ptr ,
+				 const std::atomic< T * > & src ) noexcept {
   ADS_PRE( f_s );
   f_s->ptr.store( ptr , std::memory_order_seq_cst );
   T * q = src.load( std::memory_order_seq_cst );
@@ -308,14 +309,14 @@ class hazard_pointer
  /// yet retired (e.g., protected by another slot)
  /// \pre not `empty()`
  template< class T >
- void reset_protection( const T * ptr ) noexcept {
+ ADS_LEVEL_TAG void reset_protection( const T * ptr ) noexcept {
   ADS_PRE( f_s );
   f_s->ptr.store( ptr , std::memory_order_seq_cst );
   }
 
  /// no node protected
  /// \pre not `empty()`
- void reset_protection( std::nullptr_t = nullptr ) noexcept {
+ ADS_LEVEL_TAG void reset_protection( std::nullptr_t = nullptr ) noexcept {
   ADS_PRE( f_s );
   f_s->ptr.store( nullptr , std::memory_order_release );
   }
@@ -504,7 +505,8 @@ class HazardDomain::Local< K >::Guard
  /// `hazard_pointer::protect()`]
  /// \pre \f$ 0 \le i < K \f$
  template< class T >
- [[nodiscard]] T * protect( int i , const std::atomic< T * > & src ) noexcept {
+ ADS_LEVEL_TAG [[nodiscard]] T *
+ protect( int i , const std::atomic< T * > & src ) noexcept {
   ADS_PRE( ( i >= 0 ) && ( i < K ) );
   std::atomic< const void * > & h = f_l.f_s[ std::size_t( i ) ]->ptr;
   T * p = src.load( std::memory_order_relaxed );
@@ -519,7 +521,7 @@ class HazardDomain::Local< K >::Guard
 
  /// the slot i cleared
  /// \pre \f$ 0 \le i < K \f$
- void reset( int i ) noexcept {
+ ADS_LEVEL_TAG void reset( int i ) noexcept {
   ADS_PRE( ( i >= 0 ) && ( i < K ) );
   f_l.f_s[ std::size_t( i ) ]->ptr.store( nullptr ,
 					  std::memory_order_release );

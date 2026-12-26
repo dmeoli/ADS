@@ -67,13 +67,37 @@ void mergeSortRec( Store && A , std::vector< T > & B , std::size_t start ,
   }
  }
 
+namespace detail
+{
+
+/// the buffer of the merges of \f$ A \f$, \f$ n \f$ items: built by the
+/// default constructor of `T` if there is one, else by moves out of
+/// \f$ A \f$ and back, so that `T` need only be movable
+template< class T , class Store >
+std::vector< T > mergeBuffer( Store && A , std::size_t n )
+{
+ if constexpr( std::default_initializable< T > )
+  return( std::vector< T >( n ) );
+ else {
+  std::vector< T > B;
+  B.reserve( n );
+  for( std::size_t i = 0 ; i < n ; ++i )
+   B.push_back( std::move( A[ i ] ) );
+  for( std::size_t i = 0 ; i < n ; ++i )
+   A[ i ] = std::move( B[ i ] );
+  return( B );
+  }
+ }
+
+}  // end( namespace detail )
+
 template< RankStore Store , class T , class C >
 void mergeSort( Store && A , std::size_t cutoff , C less )
 {
  if( A.size() < 2 )
   return;
  const auto before = detail::auditCopy( A );
- std::vector< T > B( A.size() );
+ std::vector< T > B = detail::mergeBuffer< T >( A , A.size() );
  mergeSortRec( A , B , 0 , A.size() - 1 ,
 	       std::max< std::size_t >( cutoff , 1 ) ,
 	       less );
@@ -85,7 +109,7 @@ void mergeSortBottomUp( Store && A , C less )
 {
  const auto before = detail::auditCopy( A );
  const std::size_t n = A.size();
- std::vector< T > B( n );
+ std::vector< T > B = detail::mergeBuffer< T >( A , n );
  for( std::size_t w = 1 ; w < n ; w *= 2 )
   for( std::size_t start = 0 ; start + w < n ; start += 2 * w )
    mergeParts( A , B , start , start + w - 1 ,
@@ -100,7 +124,7 @@ long long countInversions( Store && A , C less )
  const auto before = detail::auditCopy( A );
  long long inv = 0;
  if( A.size() > 1 ) {
-  std::vector< T > B( A.size() );
+  std::vector< T > B = detail::mergeBuffer< T >( A , A.size() );
   mergeSortRec( A , B , 0 , A.size() - 1 , 1 , less , &inv );
   }
  ADS_AUDIT( detail::sortedPermutation( A , before , less ) );

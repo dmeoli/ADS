@@ -22,6 +22,11 @@
  * their top is the least item, an \f$ O( n ) \f$ check. The operations are
  * defined in `MinStack.tpp`.
  *
+ * The guarantees when a copy, a comparison or an allocation throws (since
+ * 0.2.0): `push()` gives the strong guarantee, the stack as it was, since
+ * the minimum is found before any item is stored and the item is taken back
+ * if the minimum cannot be.
+ *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, exercise 3.14
  *
@@ -83,14 +88,14 @@ class MinStack
 
  /// the item on top
  /// \pre the stack is not empty
- [[nodiscard]] const T & top( void ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const {
   ADS_PRE( ! f_A.empty() );
   return( f_A.back() );
   }
 
  /// the least item
  /// \pre the stack is not empty
- [[nodiscard]] const T & min( void ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const {
   ADS_PRE( ! f_A.empty() );
   return( f_M.back() );
   }
@@ -109,7 +114,7 @@ class MinStack
  /// \end{array}}
  /// \f]
  /// \post one item more, \f$ x \f$ on top
- void push( const T & x );
+ ADS_LEVEL_TAG void push( const T & x );
 
  /// removes the item on top and returns it, from the minima too if it is
  /// their top
@@ -126,7 +131,7 @@ class MinStack
  /// \f]
  /// \pre the stack is not empty
  /// \post one item less
- T pop( void );
+ ADS_LEVEL_TAG T pop( void );
 
  /// removes all the items
  void clear( void ) {

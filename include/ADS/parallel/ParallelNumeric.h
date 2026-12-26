@@ -181,7 +181,7 @@ void multiply( E & ex , const BasicCsrMatrix< T , I , P > & A , const T * x ,
 /// \f]
 /// \pre \f$ x \f$ has `A.cols()` entries
 template< Executor E , class T , std::integral I , std::integral P >
-[[nodiscard]] std::vector< T >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< T >
 multiply( E & ex , const BasicCsrMatrix< T , I , P > & A ,
 	  const std::vector< T > & x , SpmvSplit how = SpmvSplit::rows );
 
@@ -236,7 +236,7 @@ void multiply( E & ex , const SellMatrix< C > & A , const double * x ,
 /// \f]
 /// \pre \f$ x \f$ has `A.cols()` entries
 template< Executor E , std::size_t C >
-[[nodiscard]] std::vector< double >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< double >
 multiply( E & ex , const SellMatrix< C > & A ,
 	  const std::vector< double > & x ,
 	  SpmvSplit how = SpmvSplit::rows );
@@ -280,8 +280,8 @@ void gemm( E & ex , std::size_t m , std::size_t n , std::size_t k , T alpha ,
 /// \f]
 /// \pre `A.cols() == B.rows()`
 template< Executor E , class T >
-[[nodiscard]] DenseMatrix< T > multiply( E & ex , const DenseMatrix< T > & A ,
-					 const DenseMatrix< T > & B );
+ADS_LEVEL_TAG [[nodiscard]] DenseMatrix< T >
+multiply( E & ex , const DenseMatrix< T > & A , const DenseMatrix< T > & B );
 
 /*--------------------------------------------------------------------------*/
 

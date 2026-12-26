@@ -128,10 +128,12 @@ class BiconnectedComponents
  /// bridge, and whether each name is a cut node
  /// \pre the vectors per name and those per block have the same sizes, the
  ///      blocks are numbered by increasing \f$ \ell \f$
- BiconnectedComponents( std::vector< int > B , std::vector< int > r ,
-			std::vector< int > h , std::vector< int > least ,
-			std::vector< std::uint8_t > bridge ,
-			std::vector< std::uint8_t > cut );
+ ADS_LEVEL_TAG BiconnectedComponents( std::vector< int > B ,
+				      std::vector< int > r ,
+				      std::vector< int > h ,
+				      std::vector< int > least ,
+				      std::vector< std::uint8_t > bridge ,
+				      std::vector< std::uint8_t > cut );
 
  /// the number of the blocks
  [[nodiscard]] int blocks( void ) const { return( int( f_head.size() ) ); }
@@ -141,29 +143,29 @@ class BiconnectedComponents
 
  /// the block of the edge \f$ [ u , v ] \f$, \f$ -1 \f$ for a loop
  /// \pre \f$ [ u , v ] \f$ is an edge of the graph
- [[nodiscard]] int block( int u , int v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int block( int u , int v ) const;
 
  /// the block in which \f$ u \f$ is a node and not the head, \f$ -1 \f$ if
  /// none (the least node of a connected component, an isolated node)
  /// \pre \f$ 0 \le u < \f$ `bound()`
- [[nodiscard]] int blockOf( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int blockOf( int u ) const;
 
  /// the head of the block \f$ k \f$, its node nearest to the least node of
  /// its connected component
  /// \pre \f$ 0 \le k < \f$ `blocks()`
- [[nodiscard]] int head( int k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int head( int k ) const;
 
  /// the least node of the block \f$ k \f$ other than its head
  /// \pre \f$ 0 \le k < \f$ `blocks()`
- [[nodiscard]] int least( int k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int least( int k ) const;
 
  /// whether the block \f$ k \f$ is one edge, a bridge
  /// \pre \f$ 0 \le k < \f$ `blocks()`
- [[nodiscard]] bool isBridge( int k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool isBridge( int k ) const;
 
  /// whether \f$ u \f$ is a cut node, in two blocks or more
  /// \pre \f$ 0 \le u < \f$ `bound()`
- [[nodiscard]] bool isCut( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool isCut( int u ) const;
 
  /// the cut nodes, increasing
  [[nodiscard]] std::vector< int > cutNodes( void ) const;
@@ -176,11 +178,11 @@ class BiconnectedComponents
  /// (the order of `forEachAdj()`), \f$ -1 \f$ for a loop
  /// \pre \f$ g \f$ is the graph of the decomposition
  template< Graph G >
- [[nodiscard]] std::vector< int > arcBlocks( const G & g ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< int > arcBlocks( const G & g ) const;
 
  /// the rank \f$ r[ u ] \f$ of the end that names the block of an edge
  /// \pre \f$ 0 \le u < \f$ `bound()`
- [[nodiscard]] int rank( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int rank( int u ) const;
 
  /// whether two decompositions are the same, the ranks aside
  [[nodiscard]] bool sameBlocks( const BiconnectedComponents & o ) const {
@@ -259,7 +261,8 @@ struct BlockCutTree
 /// \pre \f$ g \f$ is unoriented
 /// \post the parts of the result agree (audit)
 template< Graph G >
-[[nodiscard]] BiconnectedComponents biconnectedComponents( const G & g );
+ADS_LEVEL_TAG [[nodiscard]] BiconnectedComponents
+biconnectedComponents( const G & g );
 
 /// the least node of the 2-edge-connected component of each name,
 /// \f$ -1 \f$ for a name that is not a node
@@ -283,7 +286,8 @@ template< Graph G >
 /// \f]
 /// \pre \f$ g \f$ is unoriented
 template< Graph G >
-[[nodiscard]] std::vector< int > twoEdgeConnectedComponents( const G & g );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< int >
+twoEdgeConnectedComponents( const G & g );
 
 /// the block-cut tree of a decomposition
 ///
@@ -304,7 +308,7 @@ template< Graph G >
 /// \f]
 /// \post the tree has as many edges as nodes less its connected components
 ///       (audit)
-[[nodiscard]] inline BlockCutTree
+ADS_LEVEL_TAG [[nodiscard]] inline BlockCutTree
 blockCutTree( const BiconnectedComponents & b );
 
 /*--------------------------------------------------------------------------*/

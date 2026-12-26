@@ -279,6 +279,7 @@ class Limbs
   }
  /// \f$ n \f$ digits \f$ v \f$
  void assign( std::size_t n , T v ) {
+  reserve( n );  // first, so that a throw leaves the digits as they were
   f_n = 0;
   resize( n , v );
   }
@@ -339,6 +340,13 @@ class Limbs
 
 }  // end( namespace detail )
 
+class BigInteger;
+
+/// the quotient of two integers, a friend of `BigInteger` [see below],
+/// declared first here, where it can carry the level of its contracts
+ADS_LEVEL_TAG inline BigInteger operator/( const BigInteger & a ,
+					   const BigInteger & b );
+
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS BigInteger -----------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -380,7 +388,7 @@ class BigInteger
  /// \pre \f$ 2 \le \mathit{base} \le 36 \f$ and \f$ s \f$ a number in the
  ///      base
  /// \post `*this == fromStringSchool( s , base )` (audit)
- explicit BigInteger( const std::string & s , int base = 10 );
+ ADS_LEVEL_TAG explicit BigInteger( const std::string & s , int base = 10 );
 
  /// the figures of the number in the base, with a sign if negative
  ///
@@ -402,18 +410,19 @@ class BigInteger
  /// \f]
  /// \pre \f$ 2 \le \mathit{base} \le 36 \f$
  /// \post the result equals `toStringSchool( base )` (audit)
- [[nodiscard]] std::string toString( int base = 10 ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string toString( int base = 10 ) const;
 
  /// the figures of `toString()` by the code of the book, with no backend,
  /// \f$ O( n^2 ) \f$
  /// \pre \f$ 2 \le \mathit{base} \le 36 \f$
- [[nodiscard]] std::string toStringSchool( int base = 10 ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string toStringSchool( int base = 10 ) const;
  /// the number of the constructor from a string by the code of the book,
  /// with no backend, \f$ O( n^2 ) \f$: each chunk of \f$ c \f$ figures is
  /// \f$ x \gets x P + \mathit{chunk} \f$ (section 4.4)
  /// \pre \f$ 2 \le \mathit{base} \le 36 \f$ and \f$ s \f$ a number in the
  ///      base
- static BigInteger fromStringSchool( const std::string & s , int base = 10 );
+ ADS_LEVEL_TAG static BigInteger fromStringSchool( const std::string & s ,
+						   int base = 10 );
 
  /// the sign, \f$ -1 \f$, 0 or 1
  [[nodiscard]] int sign( void ) const;
@@ -504,8 +513,8 @@ class BigInteger
  /// \post \f$ a = q b + r \f$, \f$ |r| < |b| \f$, \f$ r = 0 \f$ or of the
  ///       sign of \f$ a \f$, and the pair equals `divModSchool( a , b )`
  ///       (audits)
- static std::pair< BigInteger , BigInteger > divMod( const BigInteger & a ,
-						    const BigInteger & b );
+ ADS_LEVEL_TAG static std::pair< BigInteger , BigInteger >
+ divMod( const BigInteger & a , const BigInteger & b );
 
  /// the quotient and the remainder by Algorithm D, \f$ O( m n ) \f$
  ///
@@ -530,7 +539,7 @@ class BigInteger
  /// \end{array}}
  /// \f]
  /// \pre \f$ b \ne 0 \f$
- static std::pair< BigInteger , BigInteger >
+ ADS_LEVEL_TAG static std::pair< BigInteger , BigInteger >
  divModSchool( const BigInteger & a , const BigInteger & b );
 
  /// the product by Algorithm M, \f$ O( n_a n_b ) \f$
@@ -572,8 +581,8 @@ class BigInteger
  /// \end{array}}
  /// \f]
  /// \post the result equals `multiplySchool( a , b )` (audit)
- static BigInteger multiplyKaratsuba( const BigInteger & a ,
-				      const BigInteger & b );
+ ADS_LEVEL_TAG static BigInteger multiplyKaratsuba( const BigInteger & a ,
+						    const BigInteger & b );
  /// the product by the number theoretic transform at every length
  ///
  /// In pseudocode (sections 4.3.3 and 4.6.4), \f$ p_1 , p_2 , p_3 \f$
@@ -614,13 +623,15 @@ class BigInteger
  /// \end{array}}
  /// \f]
  /// \post the result equals `multiplySchool( a , b )` (audit)
- static BigInteger multiplyFFT( const BigInteger & a , const BigInteger & b );
+ ADS_LEVEL_TAG static BigInteger multiplyFFT( const BigInteger & a ,
+					      const BigInteger & b );
 
  /// the quotient \f$ a / b \f$ for \f$ b \f$ a divisor of \f$ a \f$, by
  /// `mpz_divexact()` with the backend, else as \f$ a / b \f$
  /// \pre \f$ b \ne 0 \f$ and \f$ b \f$ divides \f$ a \f$
  /// \post the result times \f$ b \f$ is \f$ a \f$ (audit)
- static BigInteger divExact( BigInteger a , const BigInteger & b );
+ ADS_LEVEL_TAG static BigInteger divExact( BigInteger a ,
+					   const BigInteger & b );
 
  /// \f$ r \gets r + a b \f$
  static void addMul( BigInteger & r , const BigInteger & a ,
@@ -650,12 +661,13 @@ class BigInteger
  /// \pre \f$ a \ge 0 \f$
  /// \post \f$ s^2 + r = a \f$, \f$ 0 \le r \le 2 s \f$, \f$ s \f$ equal to
  ///       `sqrtNewton( a )` (audits)
- static std::pair< BigInteger , BigInteger > sqrtRem( const BigInteger & a );
+ ADS_LEVEL_TAG static std::pair< BigInteger , BigInteger >
+ sqrtRem( const BigInteger & a );
  /// the root \f$ \lfloor \sqrt{a} \rfloor \f$ of `sqrtRem()`, with no
  /// remainder
  /// \pre \f$ a \ge 0 \f$
  /// \post the result equals `sqrtNewton( a )` (audit)
- static BigInteger sqrt( const BigInteger & a );
+ ADS_LEVEL_TAG static BigInteger sqrt( const BigInteger & a );
 
  /// the integer square root by Newton's method from above
  ///
@@ -674,7 +686,7 @@ class BigInteger
  /// \end{array}}
  /// \f]
  /// \pre \f$ a \ge 0 \f$
- static BigInteger sqrtNewton( const BigInteger & a );
+ ADS_LEVEL_TAG static BigInteger sqrtNewton( const BigInteger & a );
 
  /// the greatest common divisor of \f$ |a| \f$ and \f$ |b| \f$, by
  /// `mpz_gcd()` with the backend, else by Lehmer
@@ -701,7 +713,8 @@ class BigInteger
  /// \end{array}}
  /// \f]
  /// \post it equals `gcdEuclid( a , b )` (audit)
- static BigInteger gcd( const BigInteger & a , const BigInteger & b );
+ ADS_LEVEL_TAG static BigInteger gcd( const BigInteger & a ,
+				      const BigInteger & b );
 
  /// the greatest common divisor of \f$ |a| \f$ and \f$ |b| \f$, by Euclid
  ///
@@ -735,7 +748,7 @@ class BigInteger
   };
 
  /// the number of the sign and of the digits, the leading zeros removed
- BigInteger( bool neg , Mag d );
+ ADS_LEVEL_TAG BigInteger( bool neg , Mag d );
 
  /// the leading zeros of \f$ d \f$ removed
  static void trim( Mag & d );

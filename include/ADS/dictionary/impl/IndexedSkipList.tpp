@@ -191,12 +191,13 @@ void IndexedSkipList< K , V >::insert( const K & k , const V & v )
   ++f_size;
   }
  ADS_POST( contains( k ) );
- ADS_INVARIANT( valid() );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) || valid() );
  }
 
 template< std::totally_ordered K , class V >
 void IndexedSkipList< K , V >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  Node * update[ kMax ];
  std::size_t rank[ kMax ];
  if( Node * y = before( k , update , rank ) ) {
@@ -214,8 +215,8 @@ void IndexedSkipList< K , V >::remove( const K & k )
   while( ( f_levels > 0 ) && ! f_head[ f_levels - 1 ].next )
    --f_levels;
   }
- ADS_POST( ! contains( k ) );
- ADS_INVARIANT( valid() );
+ ADS_POST( ! contains( *k0 ) );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) || valid() );
  }
 
 template< std::totally_ordered K , class V >

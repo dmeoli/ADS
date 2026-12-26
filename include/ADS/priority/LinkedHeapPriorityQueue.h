@@ -26,7 +26,8 @@
  *
  * The nodes come from an `ObjectPool` [see `ObjectPool.h`] of the queue,
  * which takes back the node of `deleteMin()` for the next `insert()`, so
- * that a node costs no call to the allocator.
+ * that a node costs no call to the allocator once the pool has grown to the
+ * largest size of the queue.
  *
  * The contracts [see `Contract.h`]: `min()`, `minPriority()` and
  * `deleteMin()` need a queue that is not empty; after `deleteMin()` no item
@@ -37,6 +38,10 @@
  * than 1024 nodes only the root and the last leaf are checked, so that a
  * long sequence of operations at the level 3 stays linear. The operations
  * are defined in `LinkedHeapPriorityQueue.tpp`.
+ *
+ * The guarantees when a copy or an allocation throws (since 0.2.0): an
+ * insertion gives the strong guarantee, the node made before it is counted
+ * and linked.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 10.1,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap10.pdf
@@ -119,11 +124,11 @@ class LinkedHeapPriorityQueue
 
  /// the item of smallest priority, at the root
  /// \pre the queue is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// the smallest priority
  /// \pre the queue is not empty
- [[nodiscard]] const P & minPriority( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const P & minPriority( void ) const;
 
  /// inserts \f$ x \f$ with the priority \f$ p \f$, a new last leaf moved up
  /// while smaller than its parent, in \f$ O( \log n ) \f$ time
@@ -170,7 +175,7 @@ class LinkedHeapPriorityQueue
  /// \end{array}}
  /// \f]
  /// \post one item more
- void insert( const T & x , const P & p );
+ ADS_LEVEL_TAG void insert( const T & x , const P & p );
 
  /// removes the item of smallest priority and returns it, the last leaf
  /// moved into the root and down while larger than a child, in
@@ -200,7 +205,7 @@ class LinkedHeapPriorityQueue
  /// \f]
  /// \pre the queue is not empty
  /// \post one item less, none of smaller priority than the one removed
- T deleteMin( void );
+ ADS_LEVEL_TAG T deleteMin( void );
 
 /*--------------------------------------------------------------------------*/
  private:

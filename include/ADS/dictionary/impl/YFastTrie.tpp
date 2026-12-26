@@ -107,16 +107,36 @@ bool YFastTrie< U , V , W >::insert( U x , const V & v )
  ADS_PRE( ( detail::trieKey< U , W >( x ) ) );
  const auto [ r , T ] = *f_x.seek( x );
  const bool fresh = ! T->contains( x );
- T->insert( x , v );
+ try {
+  T->insert( x , v );
+  }
+ catch( ... ) {  // a check of the group that throws once x is in it
+  if( fresh && T->contains( x ) )
+   T->remove( x );
+  throw;
+  }
  if( fresh ) {
   ++f_n;
   if( ( x != r ) && ( f_g() % std::uint64_t( W ) == 0 ) ) {
    // x becomes the representative of the keys of T up to it
    auto [ L , y , R ] = std::move( *T ).split( x );
-   Group * G =
-     new Group( Group::join( std::move( L ) , x , *y , Group( f_g() ) ) );
+   Group * G = nullptr;
+   try {
+    G = new Group( Group::join( std::move( L ) , x , *y , Group( f_g() ) ) );
+    f_x.insert( x , G );
+    }
+   catch( ... ) {  // the keys back in T, by joins that allocate nothing,
+    if( G ) {      // and x taken out again
+     *T = Group::join2( std::move( *G ) , std::move( R ) );
+     delete G;
+     T->remove( x );
+     }
+    else
+     *T = Group::join2( std::move( L ) , std::move( R ) );
+    --f_n;
+    throw;
+    }
    *T = std::move( R );
-   f_x.insert( x , G );
    }
   }
  ADS_POST( contains( x ) );

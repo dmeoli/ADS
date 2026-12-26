@@ -57,7 +57,8 @@
  * from a pool [see `BinaryTrie.h`].
  *
  * The tables are `FlatHashTable`s [see `FlatHashTable.h`], whose expected
- * time per operation is \f$ O( 1 ) \f$. The contracts [see `Contract.h`]:
+ * time per operation is \f$ O( 1 ) \f$, amortized for the updates, which
+ * may grow or rebuild a table. The contracts [see `Contract.h`]:
  * the keys are below \f$ 2^w \f$, `insert()` ensures that the key is there
  * and `remove()` that it is not; the invariant (the order of the list and
  * the tables of the prefixes) is checked in \f$ O( n w ) \f$ time at the
@@ -153,7 +154,7 @@ class XFastTrie : public detail::JumpTrie< U , V , W , true >
  /// \end{array}}
  /// \f]
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] const U * findNear( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const U * findNear( U x ) const;
 
  };  // end( class XFastTrie )
 
@@ -215,12 +216,12 @@ class ListXFastTrie
  /// \end{array}}
  /// \f]
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] const U * lowerBound( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const U * lowerBound( U x ) const;
 
  /// the key \f$ x \f$, nil if it is not there, in \f$ O( 1 ) \f$ expected
  /// time
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] const U * find( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const U * find( U x ) const;
 
  /// the smallest key \f$ \ge x \f$, nil if none, in
  /// \f$ O( 1 + \log \log d( x ) ) \f$ expected time
@@ -229,18 +230,18 @@ class ListXFastTrie
  /// the prefix \f$ p + 1 \f$ read from its entry (exercise 13.4 of Morin's
  /// book).
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] const U * findNear( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const U * findNear( U x ) const;
 
  /// the value of \f$ x \f$, or nothing, in \f$ O( 1 ) \f$ expected time
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] std::optional< V > lookup( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< V > lookup( U x ) const;
 
  /// true if \f$ x \f$ is there, in \f$ O( 1 ) \f$ expected time
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] bool contains( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( U x ) const;
 
  /// associates \f$ v \f$ to \f$ x \f$; true if \f$ x \f$ was not there, in
- /// \f$ O( w ) \f$ expected time
+ /// \f$ O( w ) \f$ expected amortized time
  ///
  /// In pseudocode (exercise 13.2 of Morin's book):
  /// \f[
@@ -260,10 +261,10 @@ class ListXFastTrie
  /// \f]
  /// \pre \f$ x < 2^w \f$
  /// \post \f$ x \f$ is there
- bool insert( U x , const V & v = V() );
+ ADS_LEVEL_TAG bool insert( U x , const V & v = V() );
 
  /// removes \f$ x \f$; true if it was there, in \f$ O( w ) \f$ expected
- /// time
+ /// amortized time
  ///
  /// In pseudocode (exercise 13.2 of Morin's book), \f$ \ell \f$ the key
  /// \f$ x \f$ in the list:
@@ -285,7 +286,7 @@ class ListXFastTrie
  /// \f]
  /// \pre \f$ x < 2^w \f$
  /// \post \f$ x \f$ is not there
- bool remove( U x );
+ ADS_LEVEL_TAG bool remove( U x );
 
  /// the number \f$ n \f$ of keys
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -411,7 +412,7 @@ class ListXFastTrie
 
  /// the iterator on the smallest key \f$ \ge x \f$, `end()` if none
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] const_iterator seek( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const_iterator seek( U x ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -434,11 +435,11 @@ class ListXFastTrie
  /// \f$ n \le 256 \f$, around \f$ x \f$ beyond
  [[nodiscard]] bool consistent( U x ) const;
 
- ObjectPool< Leaf > f_pool{ 1 << 16 };                ///< the keys
- Leaf * f_dummy = nullptr;                            ///< the head of the list
- std::size_t f_n = 0;                                 ///< the number of keys
- std::array< FlatHashTable< U , Entry > , W + 1 > f_t;  ///< \f$ t[ 0 ] \f$
-						      ///< unused
+ ObjectPool< Leaf > f_pool{ 1 << 16 };  ///< the keys
+ Leaf * f_dummy = nullptr;              ///< the head of the list
+ std::size_t f_n = 0;                   ///< the number of keys
+ /// the tables, \f$ t[ 0 ] \f$ unused
+ std::array< ADS::detail::NativeFlatHashTable< U , Entry > , W + 1 > f_t;
 
  };  // end( class ListXFastTrie )
 

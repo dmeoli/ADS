@@ -175,7 +175,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ \mathit{SA} \f$ is a suffix array of \f$ T \f$ (an audit)
 template< Executor E , class S >
-[[nodiscard]] std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
 lcpArray( E & ex , const S & T , const std::vector< std::size_t > & SA );
 
 /// the LCP array of the text \f$ T \f$ of bytes and of its suffix array
@@ -207,8 +207,8 @@ lcpArray( E & ex , const S & T , const std::vector< std::size_t > & SA );
 /// \f]
 /// \pre \f$ \mathit{SA} \f$ is a suffix array of \f$ T \f$
 template< Executor E , class I >
-[[nodiscard]] std::vector< I > lcpArrayPhi( E & ex , std::string_view T ,
-					    const std::vector< I > & SA );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< I >
+lcpArrayPhi( E & ex , std::string_view T , const std::vector< I > & SA );
 
 /// the threads from which `suffixArray( ex , T )` sorts by the prefix
 /// doubling, 16: below them the sequential SA-IS of `SuffixSorting.h` runs
@@ -393,11 +393,12 @@ namespace detail
 /// the prefix doubling of `suffixArray( ex , T )` on any number of threads
 /// and at any size
 template< class I , class E >
-std::vector< I > suffixDoubling( E & ex , std::string_view T )
+ADS_LEVEL_TAG std::vector< I > suffixDoubling( E & ex , std::string_view T )
 {
  const std::size_t n = T.size();
  if constexpr( sizeof( I ) < 8 )
-  ADS_PRE( n < std::size_t( std::numeric_limits< I >::max() ) );
+  checkLimit( n , std::uint64_t( std::numeric_limits< I >::max() ) - 1 ,
+	      "suffixArray: a text too long for the entries" );
  std::vector< I > SA( n );
  if( n < 2 ) {
   if( n == 1 )
@@ -553,14 +554,17 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
       }
      } ,
     1 , cut.first );
-  for( const Seg & g : segs )
-   if( std::size_t( g.r - g.l ) >= big ) {
-    const std::size_t l = g.l , r = g.r;
-    parallelFor( ex , l , r ,
-		 [ & ]( std::size_t j ) { K[ j ] = keyOf( j ); } );
-    integerSort( ex , std::span< Key >( K.get() + l , r - l ) , key , kbits );
-    parallelFor( ex , l , r , [ & ]( std::size_t j ) { SA[ j ] = K[ j ].i; } );
-    }
+  // the long segments found by a pack, not by a pass on the caller
+  const std::vector< std::size_t > longs =
+    packIndex( ex , S , [ & ]( std::size_t q ) {
+     return( std::size_t( segs[ q ].r - segs[ q ].l ) >= big );
+     } );
+  for( const std::size_t q : longs ) {
+   const std::size_t l = segs[ q ].l , r = segs[ q ].r;
+   parallelFor( ex , l , r , [ & ]( std::size_t j ) { K[ j ] = keyOf( j ); } );
+   integerSort( ex , std::span< Key >( K.get() + l , r - l ) , key , kbits );
+   parallelFor( ex , l , r , [ & ]( std::size_t j ) { SA[ j ] = K[ j ].i; } );
+   }
   // the ranks and the segments still tied, once all the sorts have read R
   std::vector< std::vector< Seg > > L( cut.first );
   parallelForBlocks(
@@ -572,9 +576,8 @@ std::vector< I > suffixDoubling( E & ex , std::string_view T )
        refineSeq( segs[ q ].l , segs[ q ].r , kappa , out );
      } ,
     1 , cut.first );
-  for( const Seg & g : segs )
-   if( std::size_t( g.r - g.l ) >= big )
-    L.push_back( refinePar( g.l , g.r , kappa ) );
+  for( const std::size_t q : longs )
+   L.push_back( refinePar( segs[ q ].l , segs[ q ].r , kappa ) );
   segs = flatten( ex , L );
   }
  ADS_AUDIT( detail::isSuffixArrayOf( t , n , SA.data() ) );

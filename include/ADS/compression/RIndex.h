@@ -97,6 +97,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/compression/BurrowsWheeler.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/EliasFano.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
@@ -106,6 +107,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -162,7 +164,7 @@ class RIndex
  ///     \mathit{key}[ k ] \text{, for each } k
  /// \end{array}}
  /// \f]
- explicit RIndex( std::string_view s );
+ ADS_LEVEL_TAG explicit RIndex( std::string_view s );
 
  /// the length \f$ n \f$ of the text
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -196,7 +198,7 @@ class RIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ P \f$ is not empty
- [[nodiscard]] std::pair< std::size_t , std::size_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::pair< std::size_t , std::size_t >
  range( std::string_view P ) const;
 
  /// the number of the occurrences of \f$ P \f$
@@ -244,7 +246,8 @@ class RIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ P \f$ is not empty
- [[nodiscard]] std::vector< std::size_t > locate( std::string_view P ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
+ locate( std::string_view P ) const;
 
  /// the bits of the index: the runs, their heads, the sums of their
  /// lengths, the samples and the function \f$ \phi \f$
@@ -259,6 +262,14 @@ class RIndex
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the index is that of a text: the runs have the lengths of
+ /// their stretches of \f$ F \f$, and the text read backwards by
+ /// \f$ \mathrm{LF} \f$ meets \f$ \$ \f$ after \f$ n \f$ steps with the
+ /// samples, the keys and \f$ \phi \f$ of its suffix array, in
+ /// \f$ O( n \log \sigma ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -294,9 +305,7 @@ class RIndex
  EliasFano f_key;                       ///< \f$ \mathit{SA} \f$ at the starts
  BitVector f_phi;                       ///< the run of each of them
  int f_wr = 1;                          ///< the bits of a run
-#if ADS_CONTRACTS >= 3
- std::string f_text;  ///< the text, for the audits
-#endif
+ std::string f_text;                    ///< the text, for the audits
 
  };  // end( class RIndex )
 

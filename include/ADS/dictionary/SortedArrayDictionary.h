@@ -13,7 +13,9 @@
  *
  * The contracts [see `Contract.h`]: `insert()` ensures that \f$ k \f$ has
  * the value \f$ v \f$, `remove()` that \f$ k \f$ is not there; the invariant
- * is that the keys are strictly increasing. The operations are defined in
+ * is that the keys are strictly increasing, checked on at most 1024 keys
+ * only, so that a long sequence of operations at the level 3 stays linear
+ * (since 0.2.0). The operations are defined in
  * `SortedArrayDictionary.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, sections 1.2 and 3.2.3,
@@ -106,12 +108,12 @@ class SortedArrayDictionary
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, moving the pairs after it
  /// one place back, \f$ O( n ) \f$
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if the key \f$ k \f$ is there, by the binary search of `lookup()`
  [[nodiscard]] bool contains( const K & k ) const;

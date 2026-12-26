@@ -71,8 +71,9 @@
  *
  * Both take \f$ O( n + m ) \f$ work; the visit runs \f$ O( D ) \f$
  * parallel loops for diameter \f$ D \f$, each as deep as its largest
- * block, the components \f$ O( \log n ) \f$ expected rounds of hooks on
- * random graphs.
+ * block, after the \f$ O( n ) \f$ initialization of the vector of the
+ * distances on the calling thread, the components \f$ O( \log n ) \f$
+ * expected rounds of hooks on random graphs.
  *
  * The contracts [see `Contract.h`]: \f$ s \f$ is a node; `gt`, if given, is
  * the transpose of \f$ g \f$; the arcs added join nodes of \f$ g \f$, they
@@ -184,7 +185,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ s \f$ is a node of \f$ g \f$, `gt` has as many nodes if given
 template< Executor E , class W , ArcLayout AL >
-[[nodiscard]] std::vector< int >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< int >
 bfsDistances( E & ex , const StaticGraph< W , AL > & g , int s ,
 	      const StaticGraph< W , AL > * gt = nullptr );
 
@@ -224,9 +225,10 @@ bfsDistances( E & ex , const StaticGraph< W , AL > & g , int s ,
 /// \pre the arcs of `added` are arcs of \f$ g \f$ between its nodes, and
 /// \f$ d \f$ holds the distances from one node in \f$ g \f$ without them
 template< Executor E , class W , ArcLayout AL >
-std::size_t bfsInsertArcs( E & ex , const StaticGraph< W , AL > & g ,
-			   std::span< const std::pair< int , int > > added ,
-			   std::vector< int > & d );
+ADS_LEVEL_TAG std::size_t
+bfsInsertArcs( E & ex , const StaticGraph< W , AL > & g ,
+	       std::span< const std::pair< int , int > > added ,
+	       std::vector< int > & d );
 
 /// the least node of the component of each node, an oriented graph taken
 /// as unoriented

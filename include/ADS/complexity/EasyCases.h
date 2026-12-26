@@ -82,7 +82,7 @@ namespace ADS
 /// implications, \f$ 2 v \f$ for \f$ v \f$ and \f$ 2 v + 1 \f$ for its
 /// negation
 /// \pre \f$ l \ne 0 \f$
-inline int literalNode( int l );
+ADS_LEVEL_TAG inline int literalNode( int l );
 
 /// an assignment of the \f$ n \f$ variables that satisfies \f$ F \f$, each
 /// clause of one or two literals, or nothing
@@ -108,7 +108,8 @@ inline int literalNode( int l );
 /// \pre \f$ n \ge 0 \f$, each clause has one or two literals of
 ///      \f$ [ 0 , n ) \f$
 /// \post an assignment returned passes `satCertificate()`
-inline std::optional< std::vector< bool > > twoSat( const Cnf & F , int n );
+ADS_LEVEL_TAG inline std::optional< std::vector< bool > >
+twoSat( const Cnf & F , int n );
 
 /// the side, 0 or 1, of each node of \f$ G \f$, the ends of each edge apart,
 /// or nothing if \f$ G \f$ has an odd cycle; the diagonal of \f$ G \f$ is
@@ -137,7 +138,8 @@ inline std::optional< std::vector< bool > > twoSat( const Cnf & F , int n );
 /// \f]
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
 /// \post a coloring returned is proper with two colors
-inline std::optional< std::vector< int > > twoColoring( const Adjacency & G );
+ADS_LEVEL_TAG inline std::optional< std::vector< int > >
+twoColoring( const Adjacency & G );
 
 /// the pairs \f$ ( i , j ) \f$ of a largest matching of the bipartite graph
 /// with \f$ p \f$ left and \f$ q \f$ right nodes and the edges
@@ -162,7 +164,7 @@ inline std::optional< std::vector< int > > twoColoring( const Adjacency & G );
 /// \pre \f$ p , q \ge 0 \f$ and the edges join \f$ [ 0 , p ) \f$ to
 ///      \f$ [ 0 , q ) \f$
 /// \post no two pairs returned share an end
-inline std::vector< std::pair< int , int > >
+ADS_LEVEL_TAG inline std::vector< std::pair< int , int > >
 bipartiteMatching( int p , int q ,
 		   const std::vector< std::pair< int , int > > & E );
 
@@ -181,7 +183,7 @@ bipartiteMatching( int p , int q ,
 /// \f]
 /// \pre each interval \f$ [ a , b ) \f$ has \f$ a \le b \f$
 /// \post an unoriented graph, one node per interval
-inline Adjacency
+ADS_LEVEL_TAG inline Adjacency
 intervalGraph( const std::vector< std::pair< long , long > > & I );
 
 /// the largest clique of the graph of the intervals \f$ [ a , b ) \f$: the
@@ -205,7 +207,8 @@ intervalGraph( const std::vector< std::pair< long , long > > & I );
 /// \f]
 /// \pre each interval \f$ [ a , b ) \f$ has \f$ a \le b \f$
 /// \post a number in \f$ [ 0 , n ] \f$
-inline int intervalClique( const std::vector< std::pair< long , long > > & I );
+ADS_LEVEL_TAG inline int
+intervalClique( const std::vector< std::pair< long , long > > & I );
 
 /*--------------------------------------------------------------------------*/
 

@@ -7,10 +7,12 @@
  * - `binaryInsertionSort()` (section 5.2.1 of Knuth) finds the place of each
  *   item by a binary search in the sorted prefix,
  *   \f$ \sum_k \lceil \log_2 k \rceil \f$ comparisons, near the least
- *   possible, but still \f$ \Theta( n^2 ) \f$ moves; stable;
+ *   possible, but still \f$ O( n^2 ) \f$ moves in the worst case (none on
+ *   a sorted input); stable;
  * - `listInsertionSort()` (Algorithm 5.2.1L) inserts each item in a list of
  *   links, so that no item moves until the end, when the list is followed to
- *   rearrange the vector: \f$ \Theta( n^2 ) \f$ comparisons and only
+ *   rearrange the vector: \f$ O( n^2 ) \f$ comparisons in the worst case
+ *   and only
  *   \f$ O( n ) \f$ moves of items; stable;
  * - `addressCalculationSort()` (section 5.2.1, of Isaac and Singleton) inserts
  *   each number in one of \f$ M \f$ lists by its value, the list \f$ i \f$
@@ -112,7 +114,7 @@ namespace ADS
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void binaryInsertionSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void binaryInsertionSort( Store && A , C less = C() );
 
 /// `binaryInsertionSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -139,8 +141,8 @@ void binaryInsertionSort( std::vector< T > & A , C less = C() );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void listInsertionSort( Store && A , C less = C() ,
-			std::size_t * moves = nullptr );
+ADS_LEVEL_TAG void listInsertionSort( Store && A , C less = C() ,
+				      std::size_t * moves = nullptr );
 
 /// `listInsertionSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -169,7 +171,7 @@ void listInsertionSort( std::vector< T > & A , C less = C() ,
 /// \post \f$ A \f$ is sorted, with the same items (audit)
 template< RankStore Store , class T = std::ranges::range_value_t<
 			     std::remove_cvref_t< Store > > >
-void addressCalculationSort( Store && A , std::size_t M = 0 );
+ADS_LEVEL_TAG void addressCalculationSort( Store && A , std::size_t M = 0 );
 
 /// `addressCalculationSort()` above on a vector
 template< class T >
@@ -203,7 +205,7 @@ void addressCalculationSort( std::vector< T > & A , std::size_t M = 0 );
 /// \post \f$ A \f$ is sorted, with the same items (audit)
 template< RankStore Store , RadixKey T = std::ranges::range_value_t<
 			     std::remove_cvref_t< Store > > >
-void radixExchangeSort( Store && A );
+ADS_LEVEL_TAG void radixExchangeSort( Store && A );
 
 /// `radixExchangeSort()` above on a vector
 template< RadixKey T >
@@ -235,7 +237,7 @@ void radixExchangeSort( std::vector< T > & A );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void tournamentSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void tournamentSort( Store && A , C less = C() );
 
 /// `tournamentSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -272,7 +274,7 @@ void tournamentSort( std::vector< T > & A , C less = C() );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void mergeInsertionSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void mergeInsertionSort( Store && A , C less = C() );
 
 /// `mergeInsertionSort()` above on a vector
 template< class T , class C = std::less<> >

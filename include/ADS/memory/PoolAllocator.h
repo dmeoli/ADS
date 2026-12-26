@@ -167,7 +167,7 @@ class PoolResource
  /// list of its page
  /// \pre \f$ p \f$ was given by `allocate< b , a >()`
  template< std::size_t b , std::size_t a = alignof( std::max_align_t ) >
- void deallocate( void * p );
+ ADS_LEVEL_TAG void deallocate( void * p );
 
  /// \f$ b \f$ bytes aligned to \f$ a \f$, as `allocate< b , a >()` above
  [[nodiscard]] void * allocate( std::size_t b ,
@@ -176,8 +176,8 @@ class PoolResource
  /// the memory \f$ p \f$ of `allocate( b , a )` given back, to the free
  /// list of its page
  /// \pre \f$ p \f$ was given by `allocate( b , a )`
- void deallocate( void * p , std::size_t b ,
-		  std::size_t a = alignof( std::max_align_t ) );
+ ADS_LEVEL_TAG void deallocate( void * p , std::size_t b ,
+				std::size_t a = alignof( std::max_align_t ) );
 
  /// the number of objects alive in the classes
  [[nodiscard]] std::size_t size( void ) const;

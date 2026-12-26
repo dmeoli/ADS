@@ -28,9 +28,11 @@
  *   One unit less on the cycle keeps the value (`CYCLE`); one unit less on
  *   the two paths lowers it by 1, and since a capacity lowered by 1 lowers
  *   the maximum by at most 1, one search of an augmenting path makes the
- *   flow maximum again (`PATH`). At most three visits, \f$ O( n^2 ) \f$ on
- *   the matrices, against \f$ O( n^2 m ) \f$ or more for a new maximum
- *   flow; an increase of a capacity by 1 needs one augmenting path.
+ *   flow maximum again (`PATH`). At most four visits (three that send one
+ *   unit less, and one augmenting path), \f$ O( n^2 ) \f$ on the
+ *   matrices, against \f$ O( n^2 m ) \f$ or more for a new maximum flow;
+ *   an increase of a capacity by 1 needs one augmenting path. The flow is
+ *   integral, since a unit moves along each path.
  *
  * The contracts [see `Contract.h`]: s and t are distinct nodes, k >= 0; the
  * matrices of `decreaseCapacity()` are square of the same size and c( u , v
@@ -72,6 +74,7 @@
 #include "ADS/graph/MaxFlow.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <map>
@@ -126,7 +129,7 @@ enum class CapacityDecrease {
 /// \post at most \f$ k \f$ simple paths from \f$ s \f$ to \f$ t \f$ along the
 ///       edges of the graph, no edge used twice (audit)
 template< Graph G >
-std::vector< std::vector< int > >
+ADS_LEVEL_TAG std::vector< std::vector< int > >
 edgeDisjointPaths( const G & g , int s , int t ,
 		   long long k = std::numeric_limits< long long >::max() );
 
@@ -158,13 +161,12 @@ edgeDisjointPaths( const G & g , int s , int t ,
 /// \pre \f$ c \f$ and \f$ f \f$ are square of the same size, \f$ s \f$ and
 ///      \f$ t \f$ distinct nodes, \f$ u \f$ and \f$ v \f$ distinct nodes,
 ///      \f$ c( u , v ) > 0 \f$, \f$ f \f$ a maximum flow within \f$ c \f$
-///      (audit)
+///      and integral, since a unit is moved along each path (audit)
 /// \post \f$ f \f$ a maximum flow within the new \f$ c \f$ (audit)
 template< class T >
-CapacityDecrease decreaseCapacity( std::vector< std::vector< T > > & c ,
-				   std::vector< std::vector< T > > & f ,
-				   int s ,
-				   int t , int u , int v );
+ADS_LEVEL_TAG CapacityDecrease decreaseCapacity(
+  std::vector< std::vector< T > > & c , std::vector< std::vector< T > > & f ,
+  int s , int t , int u , int v );
 
 /*--------------------------------------------------------------------------*/
 

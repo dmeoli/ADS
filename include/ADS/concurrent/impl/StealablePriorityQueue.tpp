@@ -148,6 +148,9 @@ void StealablePriorityQueue< K , T , Less , Bd , BdLess >::deal( void )
   for( const Entry & e : h )
    A[ ( t++ ) & 1 ].push_back( e );
  Heap H[ 2 ] = { Heap( f_less , f_bl ) , Heap( f_less , f_bl ) };
+ for( Heap & h : H )  // the least bounds of the subtrees kept, if they were
+  for( const Heap & o : f_h )
+   h.follow( o );
  H[ 0 ].assign( A[ 0 ].begin() , A[ 0 ].end() );
  H[ 1 ].assign( A[ 1 ].begin() , A[ 1 ].end() );
  f_h[ 0 ] = std::move( H[ 0 ] );  // no copy from here on
@@ -164,6 +167,8 @@ void StealablePriorityQueue< K , T , Less , Bd , BdLess >::merge( Heap & g )
  A.insert( A.end() , g.begin() , g.end() );
  A.insert( A.end() , f_h[ j ].begin() , f_h[ j ].end() );
  Heap H( f_less , f_bl );
+ H.follow( g );  // the least bounds of the subtrees kept, if they were
+ H.follow( f_h[ j ] );
  H.assign( A.begin() , A.end() );
  f_h[ j ] = std::move( H );
  recount();
@@ -373,18 +378,18 @@ std::size_t StealablePriorityQueue< K , T , Less , Bd , BdLess >::steal(
  }
 
 template< class K , class T , class Less , class Bd , class BdLess >
-auto StealablePriorityQueue< K , T , Less , Bd ,
-			     BdLess >::minBound( void ) const
+ADS_SPQ_INLINE auto
+StealablePriorityQueue< K , T , Less , Bd , BdLess >::minBound( void ) const
   -> std::optional< Bound >
  requires bounded
 {
  std::optional< Bound > b;
- for( int j = 0 ; j < 2 ; ++j )
-  if( f_n[ j ] > 0 ) {
-   const Bound c = f_h[ j ].minBound();
-   if( ! b || f_bl( c , *b ) )
-    b.emplace( c );
-   }
+ if( ( f_n[ 0 ] > 0 ) && ( f_n[ 1 ] > 0 ) ) {  // both heaps, the common case
+  const Bound c0 = f_h[ 0 ].minBound() , c1 = f_h[ 1 ].minBound();
+  b.emplace( f_bl( c1 , c0 ) ? c1 : c0 );
+  }
+ else if( f_n[ 0 ] + f_n[ 1 ] > 0 )
+  b.emplace( f_h[ f_n[ 0 ] > 0 ? 0 : 1 ].minBound() );
  if( f_offered && ( f_offer.load( std::memory_order_acquire ) != nullptr ) &&
      ( ! b || f_bl( *f_offerBound , *b ) ) )
   b = f_offerBound;

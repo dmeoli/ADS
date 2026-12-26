@@ -61,14 +61,14 @@ class ListMFSet
  public:
  /// the \f$ n \f$ singletons \f$ \{ 0 \} , \ldots , \{ n - 1 \} \f$
  /// \pre \f$ n \ge 0 \f$
- explicit ListMFSet( int n );
+ ADS_LEVEL_TAG explicit ListMFSet( int n );
 
  /// the number \f$ n \f$ of elements
  [[nodiscard]] int n( void ) const;
 
  /// the head of the list of \f$ x \f$, in \f$ O( 1 ) \f$ time
  /// \pre \f$ x \in [ 0 , n ) \f$
- [[nodiscard]] int find( int x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int find( int x ) const;
 
  /// joins the lists of \f$ x \f$ and \f$ y \f$, the shorter after the
  /// longer, its elements relabeled; true if they were distinct
@@ -90,7 +90,7 @@ class ListMFSet
  /// \f]
  /// \pre \f$ x , y \in [ 0 , n ) \f$
  /// \post \f$ x \f$ and \f$ y \f$ have the same head
- bool merge( int x , int y );
+ ADS_LEVEL_TAG bool merge( int x , int y );
 
  /// the elements relabeled so far
  [[nodiscard]] long relabels( void ) const;

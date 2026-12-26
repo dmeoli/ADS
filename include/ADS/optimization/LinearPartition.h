@@ -108,7 +108,7 @@ namespace ADS
 /// \post \f$ k - 1 \f$ increasing starts in \f$ [ 1 , n ) \f$ of the cost
 ///       found (audit)
 template< class T >
-std::pair< T , std::vector< std::size_t > >
+ADS_LEVEL_TAG std::pair< T , std::vector< std::size_t > >
 linearPartition( const std::vector< T > & A , std::size_t k );
 
 /// the least largest sum of a part over the splits of \f$ A \f$ in at most
@@ -137,7 +137,7 @@ linearPartition( const std::vector< T > & A , std::size_t k );
 /// \f]
 /// \pre \f$ k \ge 1 \f$ and \f$ A \f$ not negative
 template< std::integral T >
-T painterPartition( const std::vector< T > & A , std::size_t k );
+ADS_LEVEL_TAG T painterPartition( const std::vector< T > & A , std::size_t k );
 
 /*--------------------------------------------------------------------------*/
 

@@ -181,20 +181,22 @@ binaryPack( std::span< const std::uint32_t > x , bool sorted = false );
 /// 7 & \quad \textbf{return}\ \text{the first } n \text{ integers}
 /// \end{array}}
 /// \f]
-/// \pre `in` is the code of \f$ n \f$ integers
+/// \throws malformed_input if `in` is cut, or has a width above 32
+///         (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint32_t >
 binaryUnpack( std::span< const std::uint8_t > in , std::size_t n ,
 	      bool sorted = false );
 
 /// the code of `binaryPack( x , sorted )` written in `out` in place of what
 /// it held, in the room that `out` already has when it suffices
-inline void binaryPack( std::span< const std::uint32_t > x ,
-			std::vector< std::uint8_t > & out ,
-			bool sorted = false );
+ADS_LEVEL_TAG inline void binaryPack( std::span< const std::uint32_t > x ,
+				      std::vector< std::uint8_t > & out ,
+				      bool sorted = false );
 
 /// the integers of `binaryUnpack( in , out.size() , sorted )` written in
 /// `out`
-/// \pre `in` is the code of `out.size()` integers
+/// \throws malformed_input if `in` is cut, or has a width above 32
+///         (since 0.2.0)
 inline void binaryUnpack( std::span< const std::uint8_t > in ,
 			  std::span< std::uint32_t > out ,
 			  bool sorted = false );
@@ -222,7 +224,7 @@ inline void binaryUnpack( std::span< const std::uint8_t > in ,
 /// \f]
 /// \pre if `sorted`, \f$ x \f$ is non-decreasing (audit)
 /// \post `patchedUnpack( result , x.size() , sorted )` is \f$ x \f$ (audit)
-[[nodiscard]] inline std::vector< std::uint8_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
 patchedPack( std::span< const std::uint32_t > x , bool sorted = false );
 
 /// the \f$ n \f$ integers of the patched code `in`, packed with the same
@@ -244,7 +246,8 @@ patchedPack( std::span< const std::uint32_t > x , bool sorted = false );
 /// 6 & \quad \textbf{return}\ \text{the first } n \text{ integers}
 /// \end{array}}
 /// \f]
-/// \pre `in` is the patched code of \f$ n \f$ integers
+/// \throws malformed_input if `in` is cut, has widths out of order or
+///         above 32, or an exception outside its block (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint32_t >
 patchedUnpack( std::span< const std::uint8_t > in , std::size_t n ,
 	       bool sorted = false );

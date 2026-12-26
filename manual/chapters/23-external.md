@@ -144,7 +144,7 @@ permutations by [Theorem 23.4](23-external.md#thm-23-4), the ranking by
 | $m$ reads at sorted positions | $\min\{ m , \lceil n / B \rceil \}$ | `DiskReader::at()` with nondecreasing positions |
 | sort of $n$ items | $\Theta( \mathrm{sort}( n ) )$ | `multiwayMergeSort()`, `distributionSort()` (when its samples succeed) |
 | permutation of $n$ items | $\Theta( \min\{ n , \mathrm{sort}( n ) \} )$ | `permuteDirect()` or `permuteBySorting()` |
-| ranking of a list of $n$ items | $\Theta( \mathrm{sort}( n ) )$ | `externalListRank()` |
+| ranking of a list of $n$ items | $\Theta( \mathrm{sort}( n ) )$ | `externalListRank()` (expected, by its coins) |
 
 The data structures of [Morin 2013, chapter
 14](Z-bibliography.md#ref-morin-cpp) need less memory than the algorithms: a
@@ -726,7 +726,8 @@ larger than the last one written into the current run, and a smaller one
 into the next run. On a random input the runs have $2 ( M - 2 B )$ items
 on average, which saves a pass when the number $\lceil n / R \rceil$ of
 the runs of the other way lies roughly between a power $k^p$ and $2 k^p$;
-a sorted input is one run.
+a sorted input is one run, while a decreasing one gives runs of exactly $M - 2
+B$ items, more runs than the $R$ items of each run of the other way.
 
 ### 23.4.3 Distribution {#sec-23-4-3}
 
@@ -763,13 +764,18 @@ item once. In memory there are a block of the input, a block for each of the
 $k$ buckets between the pivots and of the $k - 1$ buckets of the items equal to
 a pivot, a block of the output and the pivots. Hence $k = \lfloor ( M - B ) / (
 2 B + 1 ) \rfloor$, half the fan-in of the merge, and the sort needs $M \ge 5
-B + 2$. By [Lemma 23.9](23-external.md#lem-23-9) each of the up to three samples
-of a distribution succeeds with probability at least $1 / 2$, independently.
+B + 2$. Its sample has $s = \min\{ \lceil 12 \ln k \rceil k - 1 , ( M - 2 B ) /
+2 , n \}$ items, and the pivots are the items of ranks $s / k , 2 s / k ,
+\ldots$ of the sample. When the first term is the least (i.e., $M$ is large
+enough with respect to $k \ln k$, and so is $n$), by [Lemma
+23.9](23-external.md#lem-23-9) each of the up to three samples of a
+distribution succeeds with probability at least $1 / 2$, independently.
 Hence a distribution ends with buckets of fewer than $4 n / k$ items with
 probability at least $7 / 8$; when all the distributions do so, the I/Os are
 $O( ( n / B ) \log_{k / 4} ( n / M ) ) = O( \mathrm{sort}( n ) )$, since each
-level reads and writes each item once. Its sample has $s = \min\{ \lceil 12 \ln
-k \rceil k - 1 , ( M - 2 B ) / 2 , n \}$ items.
+level reads and writes each item once. With a smaller sample the pivots are
+closer than $a + 1$ in it, and the lemma gives no bound; after three failed
+samples the distribution goes on with the buckets as they are.
 
 <span id="alg-23-8"></span>**Algorithm 23.8.** The distribution sort
 (chapter 5, Sorting Atomic Items, of
@@ -782,8 +788,8 @@ k \rceil k - 1 , ( M - 2 B ) / 2 , n \}$ items.
 | Sort | Memory | I/Os | Remarks |
 |---|---|---|---|
 | `binaryMergeSort()` | $M \ge 3 B$ | $O( ( n / B ) \log_2 ( n / M ) )$ | deterministic, the logarithm in base 2 |
-| `multiwayMergeSort()` | $M \ge 3 B$ | $O( \mathrm{sort}( n ) )$ | deterministic, optimal; fewer runs with the snow plow |
-| `distributionSort()` | $M \ge 5 B + 2$ | $O( \mathrm{sort}( n ) )$ when the samples succeed | randomized, fan-in about half that of the merge |
+| `multiwayMergeSort()` | $M \ge 3 B$ | $O( \mathrm{sort}( n ) )$ | deterministic, optimal; fewer runs with the snow plow on random inputs (more on a decreasing one) |
+| `distributionSort()` | $M \ge 5 B + 2$ | $O( \mathrm{sort}( n ) )$ when the samples are not capped and succeed | randomized, fan-in about half that of the merge |
 
 On $D$ disks read in parallel, the striping (the $D$ disks as one, with
 blocks of $D B$ items) turns either sort into one of
@@ -995,7 +1001,9 @@ coins: each item is a record $\langle \mathit{id} , s , r \rangle$, the
 records are sorted by $\mathit{id}$, and a join pairs each record with the
 record of its successor by two sorts and two scans. Its coins are tossed again
 until $\lvert I \rvert \ge n / 8$, and the list is ranked in memory once it
-fits, and by (23.5) it costs $\tilde O( n / B )$ I/Os. On the disk the
+fits, and by (23.5) it costs $\tilde O( n / B )$ expected I/Os (the number
+of the tosses of a level is not bounded, but its expectation is a constant,
+by [Lemma 23.14](23-external.md#lem-23-14)). On the disk the
 deterministic sets would repeat the joins of their $O( \log^* n )$ rounds at
 each level, and the area uses them only in memory. Also, the optimal parallel
 rankings of [Cole and Vishkin 1986](Z-bibliography.md#ref-cole1986) and of
@@ -1118,9 +1126,12 @@ cost far more than all of its queries. We therefore write it, by
 `Persistence.h`, to a file, a stream or a buffer by `store()`, and read it
 back by `restore()`. Also, `restoreMapped()` maps the file into the memory
 of the process (`MappedFile.h`) and makes the large arrays of the structure
-views over the bytes of the mapping. Hence a structure of any size is
-opened in $O( 1 )$ time (cf. [Lemma 23.16](23-external.md#lem-23-16)), and
-its pages are read from the disk at their first access.
+views over the bytes of the mapping. Hence, with `ADS_WITH_BOOST` and on a
+file of the byte order of the machine, a structure whose arrays are all on
+allocators that make views is opened in time that does not grow with its
+size (cf. [Lemma 23.16](23-external.md#lem-23-16)), and its pages are read
+from the disk at their first access; the other arrays are copied, in time
+linear in their length.
 
 A structure takes part when it gives its name in `persistName`, with a
 `persistVersion` that is raised when its layout changes and a
@@ -1143,10 +1154,38 @@ version 1 written by that release. It lists its members once, in a
 member template `persist( a )`, which writes them when `a` is the writer
 and reads them when `a` is the reader. On a reading, `a.require( c , what
 )` rejects a file whose members break an invariant of the structure (e.g.,
-the number of the words of a `BitVector` against its number of bits). These
-checks look at sizes and at single numbers, and their time grows with the
-number of the arrays (not with their length). The format itself has a
-version, 2 since 0.2.0, which `a.format()` of the reader gives to
+the number of the words of a `BitVector` against its number of bits). The
+invariants are those that the reads of the structure need, so that a file
+that passes them is not read out of its arrays: since 0.2.0, the integers of
+a `LAVector` require a width of at most 56 bits, its mask and the word past
+the last integer, which a load of 8 bytes from its first byte reaches, and a
+`TritArray` its last byte, the table of its digits covering every byte. These
+checks typically look at sizes and at single numbers, and their time grows
+with the number of the arrays (not with their length); a few check each
+item of a small array, e.g., the $O( \sigma )$ codes and nodes of
+`HuffmanWaveletTree`. A size is related to the
+counts of the structure by `a.requireSize( s , persistCount( n , per ,
+unit , plus ) , what )` (since 0.2.0), which compares it with $\lceil n
+\cdot \mathit{per} / \mathit{unit} \rceil + \mathit{plus}$ computed in
+exact arithmetic, a count of $2^{64}$ or more being equal to no size. A
+relation written with the arithmetic of the machine, e.g., `w.size() == ( n
++ 63 ) / 64`, is in fact passed by $n = 2^{64} - 1$ and no word, so that
+a file of a few bytes would reach a query that reads out of the array (or,
+as in `PackedArray` and `CsrMatrix`, a check that takes the last item of an
+empty array). Every persisted structure of chapters
+[21](21-compression.md#ch-21) and [22](22-succinct.md#ch-22), the filters,
+the perfect hash functions, the learned indexes, the graph and the matrix
+relate in this way every array that a query indexes to their counts, and
+check in range every number that a query takes as a width, a shift or a
+divisor (e.g., the slots of a `RibbonFilter`, a positive multiple of 64,
+and the reduction of a `GrafiteFilter`, at least 2 bits). Also, a size read
+from a file never allocates more than the file holds: the reader compares
+it with the bytes left of a buffer, of a mapping or of a stream that can
+seek, and reads a stream that cannot seek by blocks of 4 KB, so that a size
+that the stream does not back ends it before it allocates; a size whose
+bytes a `std::size_t` cannot count (past 2^32 on 32 bits) is refused at
+once. The format itself
+has a version, 2 since 0.2.0, which `a.format()` of the reader gives to
 `persist()`: a `FastHash` writes its seed and, in version 2, whether it is
 keyed (cf. [§7.3.6](07-dictionary.md#sec-7-3-6)), and from a file of
 version 1 it reads the seed only and becomes the published hash of that
@@ -1176,31 +1215,37 @@ private (the mode `copy_on_write` of Boost.Interprocess, with
 `ADS_WITH_BOOST`), and therefore a page that the program writes is copied
 for the process and does not reach the file. Without Boost, the file is
 read into a block aligned to a page, and the views are made over that
-block. Also, a copy of a structure is made on new memory, a move keeps the
-views, and the mapping is released with the last array that views it.
+block, which costs the read of the whole file. Also, a copy of a structure
+is made on new memory, a move keeps the views, and the mapping is released
+with the last array that views it.
 
 In the file, the payload is in the byte order of the machine that wrote
 it (or in the one given to `store()`). A machine of the other order swaps
 the bytes of each number while it reads, and thus it copies a mapped file
 of the other order. It also copies an array whose allocator makes no
-views; this is the case of some small arrays of the directories (e.g., the
-counts of the top level), which `std::allocator` keeps. They usually hold
-a fraction of a percent of the bits, and their copy is therefore somewhat
-cheap.
+views, in time linear in its length; this is the case of some small arrays
+of the directories (e.g., the counts of the top level), which `std::allocator`
+keeps, and which usually hold a fraction of a percent of the bits, so that
+their copy is somewhat cheap. However, some structures keep larger arrays
+on `std::allocator`, e.g., the range min-max tree of `BalancedParentheses`
+(6.25% of the parentheses for its leaves) and the segments of `LAVector`,
+and their copy grows with the structure.
 
 <span id="lem-23-16"></span>**Lemma 23.16.** *Let a file hold a structure
 whose members are $k$ numbers and $m$ arrays of numbers, let the file be of
-the byte order of the machine, and let each array be on an allocator that
-makes views. Then `restoreMapped()`, without the checksum, opens the file
-in $O( k + m )$ time and reads $O( k + m )$ of its bytes, whatever the
-lengths of the arrays.*
+the byte order of the machine, let each array be on an allocator that
+makes views, let `ADS_WITH_BOOST` be defined, and let the invariants that
+`persist()` requires read sizes and single numbers. Then `restoreMapped()`,
+without the checksum, opens the file in $O( k + m )$ time and reads $O( k +
+m )$ of its bytes, whatever the lengths of the arrays.*
 
 *Proof.* Header and trailer have a fixed size and are read once, and the
 size of the file is compared with the one of the payload in the trailer. A
 number is read in $O( 1 )$ time. An array costs the reading of its size and
 of its width and one allocation, which returns a pointer into the mapping
-with no item constructed and no byte of the items read. Finally, the
-invariants that `persist()` requires read sizes and numbers, in $O( 1 )$
+with no item constructed and no byte of the items read (the file being
+mapped by Boost.Interprocess, not read). Finally, the invariants that
+`persist()` requires read sizes and numbers by hypothesis, in $O( 1 )$
 time each. $\square$
 
 The price of [Lemma 23.16](23-external.md#lem-23-16) is paid in the
@@ -1211,7 +1256,21 @@ and the sizes of the header, of the payload and of the trailer (which
 rejects a truncated file). It computes the checksum only if `verify` is
 true, since this reads all of the file. Hence a mapping that is not
 verified trusts the items of its arrays, and one may want to open a file
-that could have been damaged with `verify` at least once. Each failure
+that could have been damaged with `verify` at least once. Even a right
+checksum does not make the items trusted, since xxHash64 detects a damage
+and not an adversary, who can compute the checksum of the bytes that it
+writes: a file may hold offsets that decrease, heads of arcs past the
+nodes or ids past their count, with every size right, and a query would
+follow them out of an array. Therefore `restoreMapped( p , Verify::deep )`
+(since 0.2.0) also runs on the structure read its audit, `persistAudit()`,
+which checks in $O( n )$ time and $O( 1 )$ space the invariants of the
+items that its queries need (the audits that the structures already have
+for `ADS_INVARIANT`, where they exist); `Verify::sizes` and
+`Verify::checksum` are the two depths of `verify`, and the free
+`persistAudit( x )` checks a structure read by `restore()`. Thus the
+deep verify takes the place of the separate verifier of the formats
+without invariants (e.g., the verifier of FlatBuffers), since the
+invariants of a structure are known to its code. Each failure
 throws `PersistError`, with a message that names the cause. This may be a
 file that is not of ADS, another structure, another version or other
 parameters (e.g., a `PGMIndex< std::uint64_t , 32 >` read as one with
@@ -1267,6 +1326,14 @@ template< Persistent T >
 template< Persistent T >
 [[nodiscard]] T restoreMapped( const std::filesystem::path & p ,
 			       bool verify = false );
+enum class Verify : std::uint8_t { sizes , checksum , deep };
+template< Persistent T >
+[[nodiscard]] T restoreMapped( const std::filesystem::path & p , Verify v );
+template< class T >
+[[nodiscard]] bool persistAudit( const T & x );
+[[nodiscard]] constexpr std::optional< std::uint64_t > persistCount(
+  std::uint64_t n , std::uint64_t per = 1 , std::uint64_t unit = 1 ,
+  std::uint64_t plus = 0 ) noexcept;
 ```
 
 ```cpp

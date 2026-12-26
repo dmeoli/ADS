@@ -204,7 +204,7 @@ using Symbols = std::vector< std::size_t >;
 /// \end{array}}
 /// \f]
 /// \post a suffix array of \f$ T \f$ (an audit)
-[[nodiscard]] inline std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::size_t >
 suffixArraySorting( const Symbols & T );
 
 /// the array of `suffixArraySorting()` above, on the bytes of \f$ T \f$
@@ -244,9 +244,9 @@ suffixArraySorting( std::string_view T );
 /// 10 & \quad \textbf{return}\ \mathit{SA}
 /// \end{array}}
 /// \f]
-/// \pre \f$ |T| < 2^{32} \f$
+/// \throw std::length_error if \f$ |T| \ge 2^{32} \f$
 /// \post a suffix array of \f$ T \f$ (an audit)
-[[nodiscard]] inline std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::size_t >
 suffixArrayDoubling( const Symbols & T );
 
 /// the array of `suffixArrayDoubling()` above, on the bytes of \f$ T \f$
@@ -257,7 +257,7 @@ suffixArrayDoubling( const Symbols & T );
 ///     \mathrm{toSymbols}( T ) )
 /// \end{array}}
 /// \f]
-/// \pre \f$ |T| < 2^{32} \f$
+/// \throw std::length_error if \f$ |T| \ge 2^{32} \f$
 [[nodiscard]] inline std::vector< std::size_t >
 suffixArrayDoubling( std::string_view T );
 
@@ -288,7 +288,7 @@ suffixArrayDoubling( std::string_view T );
 /// \end{array}}
 /// \f]
 /// \post a suffix array of \f$ T \f$ (an audit)
-[[nodiscard]] inline std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::size_t >
 suffixArrayLarssonSadakane( const Symbols & T );
 
 /// the array of `suffixArrayLarssonSadakane()` above, on the bytes of
@@ -331,7 +331,7 @@ suffixArrayLarssonSadakane( std::string_view T );
 /// \f]
 /// \pre every symbol of \f$ T \f$ is less than \f$ K \f$
 /// \post a suffix array of \f$ T \f$ (an audit)
-[[nodiscard]] inline std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::size_t >
 suffixArraySkew( const Symbols & T , std::size_t K );
 
 /// the array of `suffixArraySkew()` above, on the bytes of \f$ T \f$
@@ -388,7 +388,7 @@ suffixArraySkew( std::string_view T );
 /// \f]
 /// \pre every symbol of \f$ T \f$ is less than \f$ K \f$
 /// \post a suffix array of \f$ T \f$ (an audit)
-[[nodiscard]] inline std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::size_t >
 suffixArraySais( const Symbols & T , std::size_t K );
 
 /// the array of `suffixArraySais()` above, on the bytes of \f$ T \f$
@@ -429,7 +429,7 @@ suffixArraySais( std::string_view T );
 /// \f]
 /// \pre \f$ m > 0 \f$
 /// \post a suffix array of \f$ T \f$ (an audit)
-[[nodiscard]] inline std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::size_t >
 suffixArrayScan( const Symbols & T , std::size_t m );
 
 /// the array of `suffixArrayScan()` above, on the bytes of \f$ T \f$
@@ -473,7 +473,7 @@ inversePermutation( const std::vector< std::size_t > & SA );
 /// \post \f$ \mathit{LCP}[ r ] \f$ is the lcp of the suffixes
 ///       \f$ \mathit{SA}[ r ] \f$ and \f$ \mathit{SA}[ r + 1 ] \f$ (an
 ///       audit)
-[[nodiscard]] inline std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::size_t >
 lcpArray( const Symbols & T , const std::vector< std::size_t > & SA );
 
 /// the array of `lcpArray()` above, on the bytes of \f$ T \f$
@@ -530,7 +530,7 @@ class SuffixArray
  /// suffix array by `suffixArray()` of `SuffixSorting.h` on integers and the
  /// LCP array by `lcpArray()`
  /// \pre every symbol of \f$ T \f$ is less than \f$ K \f$
- SuffixArray( Symbols T , std::size_t K );
+ ADS_LEVEL_TAG SuffixArray( Symbols T , std::size_t K );
 
  /// the range \f$ [ \mathit{first} , \mathit{last} ) \f$ of
  /// \f$ \mathit{SA} \f$ of the suffixes prefixed by \f$ P \f$, by two
@@ -599,7 +599,7 @@ class SuffixArray
  /// \end{array}}
  /// \f]
  /// \post the range of `range( P )` (an audit)
- [[nodiscard]] std::pair< std::size_t , std::size_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::pair< std::size_t , std::size_t >
  rangeLcp( const Symbols & P , long * comparisons = nullptr ) const;
 
  /// the range of `rangeLcp()` above, of the bytes of \f$ P \f$
@@ -642,15 +642,16 @@ class SuffixArray
  /// \f]
  /// \pre \f$ i \le n \f$ and \f$ j \le n \f$, \f$ n \f$ the value of
  ///      `size()`
- [[nodiscard]] std::size_t lce( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t lce( std::size_t i ,
+					      std::size_t j ) const;
 
  /// the rank of the suffix \f$ i \f$ in \f$ \mathit{SA} \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] std::size_t rank( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank( std::size_t i ) const;
 
  /// the place \f$ \mathit{SA}[ r ] \f$ of the suffix of rank \f$ r \f$
  /// \pre \f$ r < n \f$
- [[nodiscard]] std::size_t operator[]( std::size_t r ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t operator[]( std::size_t r ) const;
 
  /// the length \f$ n \f$ of the text
  [[nodiscard]] std::size_t size( void ) const { return( f_SA.size() ); }

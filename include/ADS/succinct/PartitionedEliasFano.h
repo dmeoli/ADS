@@ -88,6 +88,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 
 #include <algorithm>
@@ -158,9 +159,11 @@ class PartitionedEliasFano
  /// The range \f$ u_j \f$ of a block is computed as \f$ u_j - 1 \f$, so
  /// that it may be \f$ 2^{64} \f$ (since 0.2.0).
  /// \pre \f$ x \f$ is strictly increasing (an audit),
- ///      \f$ x_{n-1} < u \f$ (\f$ u = 0 \f$ stands for \f$ 2^{64} \f$),
- ///      \f$ n < 2^{43} \f$ (fewer than \f$ 2^{32} \f$ superblocks)
- PartitionedEliasFano( std::span< const std::uint64_t > x , std::uint64_t u );
+ ///      \f$ x_{n-1} < u \f$ (\f$ u = 0 \f$ stands for \f$ 2^{64} \f$)
+ /// \throw std::length_error if \f$ n \ge 2^{43} \f$ (\f$ 2^{32} \f$
+ ///        superblocks or more)
+ ADS_LEVEL_TAG PartitionedEliasFano( std::span< const std::uint64_t > x ,
+				     std::uint64_t u );
 
  /// the number of items, \f$ n \f$
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -194,7 +197,7 @@ class PartitionedEliasFano
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] std::uint64_t access( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t access( std::size_t i ) const;
 
  /// the item \f$ i \f$, as `access()`
  /// \pre \f$ i < \f$ `size()`
@@ -232,14 +235,14 @@ class PartitionedEliasFano
  /// \f]
  /// \post the items before it are \f$ < x \f$, the one at it is
  ///       \f$ \ge x \f$
- [[nodiscard]] std::size_t nextGEQ( std::uint64_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t nextGEQ( std::uint64_t x ) const;
 
  /// whether \f$ x \f$ is in the sequence, by `nextGEQ()`
  [[nodiscard]] bool contains( std::uint64_t x ) const;
 
  /// the numbers of the full blocks, of those coded as vectors and of
  /// those coded by Elias-Fano
- [[nodiscard]] std::array< std::size_t , 3 > kinds( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::array< std::size_t , 3 > kinds( void ) const;
 
  /// the bits of the codes, of the records, of the superblocks and of the
  /// buckets
@@ -263,6 +266,14 @@ class PartitionedEliasFano
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, each
+ /// record naming the code that the constructor chooses for its block, in
+ /// its place, with its \f$ m \f$ 1s and its sample, the items strictly
+ /// increasing to the last one and the buckets those of the superblocks,
+ /// in \f$ O( n + \mathrm{bits} ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

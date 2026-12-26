@@ -18,6 +18,11 @@
  * queue that is not empty; `enqueue()` ensures one item more, `dequeue()`
  * one less. The operations are defined in `MinQueue.tpp`.
  *
+ * The guarantees when a copy, a comparison or an allocation throws (since
+ * 0.2.0): `enqueue()` and `dequeue()` give the strong guarantee, the queue
+ * as it was; the transfer of the items copies them into the outgoing
+ * stack, empty, and empties it again if a copy throws.
+ *
  * \see P. Morin, Open Data Structures (in C++), Edition 0.1G, 2013,
  *      https://opendatastructures.org/ods-cpp.pdf, exercise 3.15
  * \see R. Hood, R. Melville, Real-time queue operations in pure LISP,
@@ -49,6 +54,7 @@
 #include <cstddef>
 #include <functional>
 #include <utility>
+#include <vector>
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/
@@ -86,7 +92,7 @@ class MinQueue
 
  /// \f$ x \f$ at the back, on the stack \f$ I \f$
  /// \post one item more
- void enqueue( const T & x );
+ ADS_LEVEL_TAG void enqueue( const T & x );
 
  /// removes the item at the front and returns it, from the stack
  /// \f$ O \f$, which takes the items of \f$ I \f$ when it is empty
@@ -103,16 +109,16 @@ class MinQueue
  /// \f]
  /// \pre the queue is not empty
  /// \post one item less
- T dequeue( void );
+ ADS_LEVEL_TAG T dequeue( void );
 
  /// the item at the front, the top of \f$ O \f$ or the bottom of
  /// \f$ I \f$ if \f$ O \f$ is empty
  /// \pre the queue is not empty
- [[nodiscard]] const T & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const;
 
  /// the least item, the lesser of the minima of the two stacks
  /// \pre the queue is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// removes all the items
  void clear( void ) {

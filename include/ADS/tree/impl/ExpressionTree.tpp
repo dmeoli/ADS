@@ -50,7 +50,14 @@ inline BinaryTree< std::string > * expressionTree( std::string_view e )
    delete S.pop();
   };
  for( const auto & t : T ) {
-  auto * u = new B( t );
+  B * u = nullptr;
+  try {  // the trees on S freed if an allocation throws
+   u = new B( t );
+   }
+  catch( ... ) {
+   clear();
+   throw;
+   }
   if( detail::isBinaryOperator( t ) ) {
    if( S.size() < 2 ) {  // not well formed
     delete u;
@@ -91,8 +98,15 @@ inline double evaluate( const BinaryTree< std::string > * t ,
      ( ( v[ 0 ] == '-' ) || ( v[ 0 ] == '+' ) ) && ( v.size() > 1 )
        ? 1
        : 0;  // a sign, then a number
-   if( ( ( v[ s ] >= '0' ) && ( v[ s ] <= '9' ) ) || ( v[ s ] == '.' ) )
-    V.push_back( std::stod( v ) );
+   if( ( ( v[ s ] >= '0' ) && ( v[ s ] <= '9' ) ) || ( v[ s ] == '.' ) ) {
+    // the number read whole, never by a throw: from_chars takes no '+'
+    const char *b = v.data() + ( v[ 0 ] == '+' ? 1 : 0 ) ,
+	       *e = v.data() + v.size();
+    double x = 0;
+    const auto [ p , ec ] = std::from_chars( b , e , x );
+    ADS_PRE( ( ec == std::errc() ) && ( p == e ) );
+    V.push_back( x );
+    }
    else {
     const auto it = env.find( v );
     ADS_PRE( it != env.end() );  // a value for the variable

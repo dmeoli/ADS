@@ -84,26 +84,27 @@ using Board = std::vector< int >;
 /// \f$ 1 , \ldots , n^2 - 1 \f$ by rows and the hole last
 /// \pre \f$ n \ge 1 \f$
 /// \post a configuration
-inline Board puzzleGoal( int n );
+ADS_LEVEL_TAG inline Board puzzleGoal( int n );
 
 /// the lower bound of the text: the sum over the tiles of the rows and
 /// columns between the tile and its place,
 /// \f$ \sum_{B[ p ] \ne 0} | \lfloor p / n \rfloor - \lfloor q / n \rfloor |
 /// + | p \bmod n - q \bmod n | \f$ with \f$ q = B[ p ] - 1 \f$
 /// \pre \f$ B \f$ is a configuration of \f$ n \times n \f$ squares
-inline int manhattan( const Board & B , int n );
+ADS_LEVEL_TAG inline int manhattan( const Board & B , int n );
 
 /// the configurations one move away, the hole swapped with the tile above,
 /// below, on the left and on the right of it, in this order
 /// \pre \f$ B \f$ is a configuration of \f$ n \times n \f$ squares
 /// \post two to four configurations if \f$ n \ge 2 \f$
-inline std::vector< Board > puzzleMoves( const Board & B , int n );
+ADS_LEVEL_TAG inline std::vector< Board > puzzleMoves( const Board & B ,
+						       int n );
 
 /// the spiral goal on \f$ n \times n \f$ squares: the tiles clockwise from
 /// the top left corner, the hole where the spiral ends
 /// \pre \f$ n \ge 1 \f$
 /// \post a configuration
-inline Board puzzleSpiralGoal( int n );
+ADS_LEVEL_TAG inline Board puzzleSpiralGoal( int n );
 
 /// the configurations from \f$ B \f$ to `goal` of a shortest solution by the
 /// visit in breadth, or nothing if `goal` cannot be reached; the
@@ -129,7 +130,7 @@ inline Board puzzleSpiralGoal( int n );
 ///      squares
 /// \post a solution returned goes from \f$ B \f$ to `goal` one move at a
 ///       time
-inline std::optional< std::vector< Board > >
+ADS_LEVEL_TAG inline std::optional< std::vector< Board > >
 puzzleBFS( const Board & B , const Board & goal , int n ,
 	   long * visited = nullptr );
 
@@ -158,7 +159,7 @@ puzzleBFS( const Board & B , const Board & goal , int n ,
 ///      squares, \f$ \mathit{nmax} \ge 0 \f$
 /// \post a solution returned goes from \f$ B \f$ to `goal` one move at a
 ///       time
-inline std::optional< std::vector< Board > >
+ADS_LEVEL_TAG inline std::optional< std::vector< Board > >
 puzzleDFS( const Board & B , const Board & goal , int n , int nmax );
 
 /// whether the goal can be reached from \f$ B \f$
@@ -178,7 +179,7 @@ puzzleDFS( const Board & B , const Board & goal , int n , int nmax );
 /// \end{array}}
 /// \f]
 /// \pre \f$ B \f$ is a configuration of \f$ n \times n \f$ squares
-inline bool solvable( const Board & B , int n );
+ADS_LEVEL_TAG inline bool solvable( const Board & B , int n );
 
 /// the configurations from \f$ B \f$ to the goal of a shortest solution, or
 /// nothing; the number of nodes extracted goes to `*visited`, if given; the
@@ -216,8 +217,8 @@ inline bool solvable( const Board & B , int n );
 /// \post a solution returned goes from \f$ B \f$ to the goal one move at a
 ///       time
 template< class Map = std::map< Board , int > >
-std::optional< std::vector< Board > > solvePuzzle( const Board & B , int n ,
-						   long * visited = nullptr );
+ADS_LEVEL_TAG std::optional< std::vector< Board > >
+solvePuzzle( const Board & B , int n , long * visited = nullptr );
 
 /*--------------------------------------------------------------------------*/
 

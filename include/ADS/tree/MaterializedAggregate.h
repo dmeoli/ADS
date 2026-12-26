@@ -285,7 +285,7 @@ class MaterializedAggregate
  void changed( void ) noexcept;
 
  /// the aggregate recomputed from the structure bound
- void recompute( void ) const;
+ ADS_LEVEL_TAG void recompute( void ) const;
 
  /// the aggregate of \f$ s \f$, from scratch
  template< class S >

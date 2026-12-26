@@ -158,8 +158,9 @@ fastLanesTransposed( std::size_t p ) noexcept;
 /// \f]
 /// \pre \f$ b \le W \f$ and every value less `base` is below \f$ 2^b \f$
 template< FastLanesWord T >
-void fastLanesPack( const T * in , std::uint8_t * out , unsigned b ,
-		    T base = 0 );
+ADS_LEVEL_TAG void fastLanesPack( const T * in , std::uint8_t * out ,
+				  unsigned b ,
+				  T base = 0 );
 
 /// the 1024 values of \f$ b \f$ bits packed at `in` by `fastLanesPack()`,
 /// plus `base` modulo \f$ 2^W \f$, into `out`
@@ -182,8 +183,8 @@ void fastLanesPack( const T * in , std::uint8_t * out , unsigned b ,
 /// \f]
 /// \pre \f$ b \le W \f$
 template< FastLanesWord T >
-void fastLanesUnpack( const std::uint8_t * in , T * out , unsigned b ,
-		      T base = 0 );
+ADS_LEVEL_TAG void fastLanesUnpack( const std::uint8_t * in , T * out ,
+				    unsigned b , T base = 0 );
 
 /// the FastLanes code of the unsigned integers \f$ x \f$ by the scheme
 /// \f$ s \f$, a vector of 1024 at a time
@@ -235,7 +236,8 @@ fastLanesEncode( const R & x , FastLanesScheme s = FastLanesScheme::FOR );
 /// 7 & \quad \textbf{return}\ \text{the first } n \text{ values}
 /// \end{array}}
 /// \f]
-/// \pre `code` is the code of \f$ n \f$ values of type `T` by \f$ s \f$
+/// \throws malformed_input if `code` is cut, or has a width, a number
+///         of runs or a run out of range (since 0.2.0)
 template< FastLanesWord T >
 [[nodiscard]] std::vector< T >
 fastLanesDecode( std::span< const std::uint8_t > code , std::size_t n ,
@@ -245,13 +247,13 @@ fastLanesDecode( std::span< const std::uint8_t > code , std::size_t n ,
 /// it held, in the room that `out` already has when it suffices
 template< std::ranges::contiguous_range R >
  requires FastLanesWord< std::ranges::range_value_t< R > >
-void fastLanesEncode( const R & x , std::vector< std::uint8_t > & out ,
-		      FastLanesScheme s = FastLanesScheme::FOR );
+ADS_LEVEL_TAG void fastLanesEncode( const R & x ,
+				    std::vector< std::uint8_t > & out ,
+				    FastLanesScheme s = FastLanesScheme::FOR );
 
 /// the values of `fastLanesDecode< T >( code , out.size() , s )` written in
 /// `out`
-/// \pre `code` is the code of `out.size()` values of type `T` by
-///      \f$ s \f$
+/// \throws malformed_input as `fastLanesDecode()` above (since 0.2.0)
 template< FastLanesWord T >
 void fastLanesDecode( std::span< const std::uint8_t > code ,
 		      std::span< T > out ,

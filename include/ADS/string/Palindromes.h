@@ -73,7 +73,10 @@
  * subsequence is one of \f$ s \f$ as long as the LCS of \f$ s \f$ and its
  * reverse, and the pieces of the partition give \f$ s \f$ back (both
  * audits), and the factorization by the eertree has as many as the
- * partition (an audit). The functions are defined in `Palindromes.tpp`.
+ * partition (an audit); the nodes of the eertree are numbered in 32 bits,
+ * so that `add()` throws `std::length_error` past \f$ 2^{32} \f$ nodes (a
+ * text of about \f$ 2^{32} \f$ characters), at every level. The functions
+ * are defined in `Palindromes.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, chapter 13,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap13.pdf
@@ -111,6 +114,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -164,7 +168,7 @@ namespace ADS
 ///       is a palindrome
 template< class S >
  requires std::is_class_v< S >
-[[nodiscard]] std::pair< std::size_t , std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] std::pair< std::size_t , std::size_t >
 longestPalindrome( const S & s );
 
 /// the leftmost of the longest palindromic substrings of \f$ s \f$
@@ -221,7 +225,7 @@ longestPalindromicSubstring( const std::string & s );
 ///       \f$ s \f$ and its reverse (audit)
 template< class S >
  requires std::is_class_v< S >
-[[nodiscard]] S longestPalindromicSubsequence( const S & s );
+ADS_LEVEL_TAG [[nodiscard]] S longestPalindromicSubsequence( const S & s );
 
 /// the subsequence of `longestPalindromicSubsequence()` above, on a
 /// `std::string` (or a literal)
@@ -261,12 +265,19 @@ longestPalindromicSubsequence( const std::string & s );
 ///       (audit)
 template< class S >
  requires std::is_class_v< S >
-[[nodiscard]] std::vector< S > palindromicPartition( const S & s );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< S >
+palindromicPartition( const S & s );
 
 /// the pieces of `palindromicPartition()` above, on a `std::string` (or a
 /// literal)
 [[nodiscard]] inline std::vector< std::string >
 palindromicPartition( const std::string & s );
+
+/// the fewest palindromes into which \f$ s \f$ can be cut, a friend of
+/// `Eertree` [see below], declared first here, where it can carry the
+/// level of its contracts
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::string >
+palindromicFactorization( std::string_view s );
 
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS Eertree ------------------------------*/

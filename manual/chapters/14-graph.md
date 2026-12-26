@@ -1215,8 +1215,8 @@ counts are a policy (since 0.2.0): the overload that takes them by reference
 accepts any type with the fields `nodes` and `edges` (the concept
 `VisitCounters`) and adds the work of the run to them, kept in a local while
 the visit runs, and `NoCounts` of `Graph.h`, whose fields are of the empty
-type `NoCount`, counts nothing; `distance()` without counts runs on
-`NoCounts`, so that a visit that asks for no counts carries none by
+type `NoCount` of `Count.h`, counts nothing; `distance()` without counts
+runs on `NoCounts`, so that a visit that asks for no counts carries none by
 construction and not by the inliner. `forEachAdj()` and `forEachEdge()` of
 the graphs of this chapter are always inlined, so that the visitor of a
 visit costs no call per arc.
@@ -1538,7 +1538,12 @@ Kosaraju ([Sharir 1981](Z-bibliography.md#ref-sharir1981); [Montresor 2025,
 by decreasing finish time; then the visits of `cc()` on the transposed graph
 start from them in that order ([Algorithm 14.10](14-graph.md#alg-14-10)),
 where `transpose( g )` builds that graph as a `ListGraph` with each edge
-reversed.
+reversed, in $O( \mathit{bound} + m )$ (since 0.2.0): the names that are
+not nodes are dropped at once, and each arc $( u , v )$, taken by
+increasing $u$, is appended to the list of $v$, whose last entry tells a
+parallel arc apart, instead of an insertion that scans the list and a
+deletion of each name that scans them all, which cost $\Theta( \sum_v
+\mathrm{indeg}( v )^2 )$ on a star into a node.
 
 <span id="alg-14-10"></span>**Algorithm 14.10.** The transposed graph and
 the strongly connected components (Kosaraju's algorithm).
@@ -1587,7 +1592,7 @@ having two sources at once.
 <span id="lem-14-13"></span>**Lemma 14.13.** *An oriented graph $G$ is
 unilaterally connected if and only if the graph $H$ of its strongly connected
 components has a unique topological order; hence `unilaterallyConnected( g )`
-is correct, and it takes $O( n + m \log n )$ time.*
+is correct, and it takes $O( n + m )$ time.*
 
 *Proof.* Two nodes of one component reach each other, and a node of $C$
 reaches a node of $C'$ if and only if $C$ reaches $C'$ in $H$. If $H$ has a
@@ -1603,10 +1608,12 @@ edge $( x , b )$ of the path would come from a component taken before
 path each component would be taken, $a$ included, which is false; by
 symmetry neither reaches the other, and $G$ is not unilaterally connected.
 The components cost $\Theta( n + m )$ ([Lemma 14.12](14-graph.md#lem-14-12)).
-The function keeps the edges of $H$ out of each component in an ordered
-set, to drop the repeated ones, i.e., $O( \log n )$ per edge of $G$, and
-the algorithm of Kahn then costs $O( n + m )$ on the at most $m$ edges of
-$H$. $\square$
+The function keeps an edge of $H$ for each edge of $G$ between two
+components, the repeated ones included (since 0.2.0; before, an ordered set
+dropped them in $O( \log n )$ per edge): each copy counts once more in the
+degree that it lowers once more, which leaves the sources of each step as
+they are, and the algorithm of Kahn costs $O( n + m )$ on these at most $m$
+edges. $\square$
 
 One visit in depth suffices, if the components are recognized as the visit
 finishes them ([Tarjan 1972](Z-bibliography.md#ref-tarjan1972); beyond the
@@ -2108,7 +2115,12 @@ in breadth from the set $S$ on such a grid, with its distances in a vector
 indexed by the names. Finally, `readGridMap( in )` reads a map in the format of
 the benchmarks (the lines `type octile`, `height`, `width` and `map`, then one
 character per cell, of which the dot, `G` and `S` are free cells of cost 1 and
-the others blocked). The costs of the cells may change afterwards by `setCost(
+the others blocked); a file of another form (a key missing, repeated or out of
+order, a row of another width, fewer rows) throws `malformed_input` at every
+level of the contracts (since 0.2.0,
+[section 1.7.1](01-introduction.md#sec-1-7-1)), and the costs are read a row
+at a time, so that the header of a large map on a short file takes no more
+memory than the file. The costs of the cells may change afterwards by `setCost(
 u , c )`, whose events go to the observers of the subject policy `Policy`, the
 third parameter of the class (`NoObservers` by default); we describe it in
 [§14.13.3](14-graph.md#sec-14-13-3), together with `forEachAffected()`.
@@ -2858,8 +2870,8 @@ prototype and its cost ([Montresor 2025, §11.3 to
 | Fibonacci heap | `FIBONACCI` | [Fredman and Tarjan 1987](Z-bibliography.md#ref-fredman1987) | $O( m + n \log n )$ | as above |
 | heap with the working-set bound | `universalDijkstra()` | [Haeupler et al. 2024](Z-bibliography.md#ref-haeupler2024) | $O( m + \log D )$, universally optimal | as above |
 | queue | `QUEUE` | Bellman, [Ford 1956](Z-bibliography.md#ref-ford1956b) and [Moore 1959](Z-bibliography.md#ref-moore1959) | $O( n m )$ | a negative cycle detected |
-| stack | `STACK` | | exponential in the worst case | no negative cycle allowed |
-| deque | `DEQUE` | Pape and D'Esopo ([Pape 1974](Z-bibliography.md#ref-pape1974)) | exponential in the worst case | no negative cycle allowed |
+| stack | `STACK` | | exponential in the worst case | a negative cycle detected by the edges of the walks (since 0.2.0) |
+| deque | `DEQUE` | Pape and D'Esopo ([Pape 1974](Z-bibliography.md#ref-pape1974)) | exponential in the worst case | as the stack |
 
 <span id="lem-14-31"></span>**Lemma 14.31.** *With nonnegative costs and
 $S$ a priority queue on $d$, each node extracted has
@@ -2909,9 +2921,20 @@ $\square$
 
 `bellmanFordMoore()` therefore returns with the flag `negativeCycle` set when
 it finds one, and `reachesNegativeCycle( g , r )` uses it to decide whether a
-negative cycle is reachable. With the other frontiers there must be no
-negative cycle (a precondition checked at the level of the audits, by the same
-algorithm). Of these, the priority queues are still correct with negative
+negative cycle is reachable. The other frontiers extract a node more than
+$n$ times even with no negative cycle, but they find one all the same (since
+0.2.0; before, a negative cycle was a precondition of the audits): the
+prototype keeps, for each node, the number of the edges of the walk whose
+cost is its $d$, one more than that of the node that relaxed it, and stops
+with `negativeCycle` set when a walk reaches $n$ edges. Such a walk repeats
+a node $x$, whose $d$ fell from its first visit to its second, since a node
+takes a new $d$ only below the one it had; the closed walk between them
+costs the difference, which is negative, while with no negative cycle every
+walk that gives a $d$ is a path, of fewer than $n$ edges. The prototype
+then stops before its distances leave those of walks of about $n$ edges,
+which also ends the solves from scratch of the observer of
+[§14.13](14-graph.md#sec-14-13) on a negative cycle, by whichever frontier.
+Of the other frontiers, the priority queues are still correct with negative
 costs and no negative cycle, but may extract a node more than once. Instead,
 the stack and the deque are superpolynomial in the worst case ([Montresor
 2025, §11.7 and §11.8](Z-bibliography.md#ref-montresor2025)); the deque is,
@@ -3027,10 +3050,23 @@ $\square$
 `floydWarshall( g )` ([Floyd 1962](Z-bibliography.md#ref-floyd1962), on the
 closure of [Warshall 1962](Z-bibliography.md#ref-warshall1962)) fills (14.7)
 in place, overwriting $d$ and the predecessors $p$ for $k = 1 , \ldots , n$,
-in $\Theta( n^3 )$ time and $\Theta( n^2 )$ space, with costs of any sign. The
+in $\Theta( n^3 )$ time and $\Theta( n^2 )$ space, with costs of any sign. Of
+parallel edges, which a `StaticGraph` allows, $d^0$ takes the lightest, as
+the lemma has it (since 0.2.0; before, the last one read won). The
 result is an `AllPairs`, whose row $u$ of $p$ is the tree of the shortest
 paths from $u$ as a vector of parents, and whose flag `negativeCycle` is set
-when some $d[ u ][ u ] < 0$. Its matrices have $\mathrm{bound}()$ rows, and
+when some $d[ u ][ u ] < 0$; the rounds stop at the end of the first that
+sets it (since 0.2.0). Before it each $d^k$ is the cost of a path, and in
+it of two, since the row and the column of $v_{k-1}$ do not change in the
+round $k$ while $d[ v_{k-1} ][ v_{k-1} ] = 0$; after it the entries may fall
+exponentially in $n$ ([Hougardy 2010](Z-bibliography.md#ref-hougardy2010)),
+about $-2^{k-1}$ after the round $k$ on a complete graph of costs $-1$,
+which overflows an `int` from 34 nodes. At the level of the audits each row
+is checked on the graph itself, every parallel copy included: $d[ u ][ u ] =
+0$, the conditions (14.6) on every edge, and a tight edge from the
+predecessor of each node reached, the predecessors leading back to $u$;
+these hold for the distances and for nothing else, whatever the matrix that
+the algorithm reads. Its matrices have $\mathrm{bound}()$ rows, and
 those of a deleted name stay at $\infty$ and `NIL`. After the insertion of an
 edge $( a , b )$ of cost $w$ a path that improves uses it once. Hence
 `addEdge( R , a , b , w )` updates the matrices by
@@ -3112,7 +3148,11 @@ of them; we stop after $n - 1$ edges ([Kruskal
 1956](Z-bibliography.md#ref-kruskal1956)). The sort costs $O( m \log n )$ (or
 $O( m + n + k )$ by a counting sort, with integer weights in $[ 0 , k )$ and
 $k > 0$, [Montresor 2025, exercise
-14.2](Z-bibliography.md#ref-montresor2025)). With an MFSET of [chapter
+14.2](Z-bibliography.md#ref-montresor2025)). On weights in $[ 0 , k )$ that
+are not integers the counting sort is on $\lfloor w \rfloor$, and each bucket
+that is not already in order is then sorted within it, stably (since 0.2.0;
+before, the edges of a bucket kept the order of the input, so that weights
+0.9 and 0.5 gave the heavier edge). With an MFSET of [chapter
 11](11-mfset.md#ch-11), with the union by rank and the compression of the
 paths, the rest costs $O( m \, \alpha( m , n ) )$, with $\alpha$ the inverse
 of the function of Ackermann, at most 4 for any input that one may store. The
@@ -3348,8 +3388,9 @@ either pushes it on an edge with $c_f( u , v ) > 0$ and $d( v ) = d( u ) -
 residual edges, which keeps the labels valid ([Algorithm
 14.16](14-graph.md#alg-14-16)).
 
-<span id="lem-14-40"></span>**Lemma 14.40.** *A label never decreases and
-stays below $2 n$; hence there are $O( n^2 )$ relabelings and $O( n m )$
+<span id="lem-14-40"></span>**Lemma 14.40.** *In the algorithm of
+Goldberg and Tarjan, without the heuristics below, a label never decreases
+and stays below $2 n$; hence there are $O( n^2 )$ relabelings and $O( n m )$
 pushes that saturate their edge, and taking the node of the highest label
 bounds the other pushes by $O( n^2 \sqrt{m} )$. When no node with an excess
 has a label below $n$, the preflow is maximum.*
@@ -3386,7 +3427,12 @@ an excess, we run the algorithm in two phases (the first finds the minimum cut,
 the second returns the excesses left to $s$), and a node that pushes finds its
 new label in the same scan of its edges, reading the edges before its current
 arc only when it is relabeled. Each global relabeling, which may lower a
-label, sets the current arcs back to the first edge.
+label (one stopped early puts an inactive node it did not reach at the
+last label plus 2), sets the current arcs back to the first edge. The
+labels stay valid, so that the preflow found is maximum as in [Lemma
+14.40](14-graph.md#lem-14-40), but its bounds, which rest on labels that
+never decrease, are not claimed for the heuristics; as Cherkassky and
+Goldberg observe, they are what makes the algorithm fast in practice.
 
 <span id="alg-14-16"></span>**Algorithm 14.16.** The push-relabel, the
 highest label first, with the global relabelings and the gaps (beyond the
@@ -3407,10 +3453,22 @@ All the ways of `maxFlow()` start from the flow there is. When a capacity
 falls below the flow of its edge $( u , v )$, `setCapacity( e , c )` cuts the
 flow to the new capacity, and leaves an excess at $u$ and a deficit at $v$ of
 the difference (the reparametrization of the dynamic cuts of [Kohli and Torr
-2007](Z-bibliography.md#ref-kohli2007)). The next `maxFlow()` first sends each
-excess along a residual path to $s$, to $t$ or to a deficit. Then it fills
-each deficit from $s$ or $t$, both of which give and take any amount
-(`rebalance()`, [Algorithm 14.17](14-graph.md#alg-14-17)).
+2007](Z-bibliography.md#ref-kohli2007)). The next `maxFlow()` first sends the
+excesses along residual paths to $s$, to $t$ or to the deficits. Then it fills
+the deficits from $s$ or $t$, both of which give and take any amount
+(`rebalance()`, [Algorithm 14.17](14-graph.md#alg-14-17)). Each of the two
+routings is a maximum flow from a source joined to the nodes to route, by
+arcs of capacity their excesses (or deficits), to a sink joined from the
+ends that take them (since 0.2.0). We find it first by shortest paths, a
+visit in breadth for each, stopped at the first end, up to $4 k$ of them for
+the $k$ nodes listed by the changes (the two ends of each arc changed), which
+on a few changes is all that is needed; then by the phases of Dinic, one visit
+in breadth from all the nodes still to route, stopped at the level of the
+first end that it meets, and a blocking flow on its levels. The level of
+the ends grows at each phase, so that there are fewer than $n$ phases, and
+a routing makes at most $4 k + n$ visits and costs $O( k m + n^2 m )$ time
+whatever the change, where a visit for each path, as before, had no bound
+on their number; `rebalanceVisits()` counts the visits.
 
 <span id="alg-14-17"></span>**Algorithm 14.17.** The routing of the
 excesses and of the deficits left by `setCapacity()` (beyond the book).
@@ -3425,35 +3483,52 @@ end the network carries a flow again.*
 cycles, and the units removed from $( u , v )$ lay on some of them. Each
 of these gives, backwards from $u$ to $s$ (or along the rest of a cycle to
 $v$) and forwards from $v$ to $t$, the residual paths that carry the
-excess of $u$ and fill the deficit of $v$. When all the excesses and
-deficits of the inner nodes are zero the conservation holds. $\square$
+excess of $u$ and fill the deficit of $v$. The same holds of any flow
+within the capacities, as the one that `maxFlow()` takes after a change of
+the ends or `assignFlow()`: it decomposes into cycles and paths each from
+a node where more leaves than enters, $s$, $t$ or a deficit, to one where
+more enters, $s$, $t$ or an excess, so that an excess reaches backwards
+the start of a path into it and a deficit forwards the end of one out of
+it. When all the excesses and deficits of the inner nodes are zero the
+conservation holds. $\square$
 
 Here the two ways of increasing the flow differ. The augmenting paths of
 `DINIC` start from the flow and stop at the first visit from $s$ that misses
 $t$, which explores the side of $s$ alone. Similarly, the push-relabel makes
 the same visit first when there is a flow, and stops too if $t$ is not
 reached. Otherwise, however, it labels the network by a visit from $t$ before
-it pushes the excesses, which it takes where `setCapacity()` left them. Both
-repair a change for less than a computation from scratch, and on a large
-network with few paths to find `DINIC` is usually, though perhaps not always,
-the cheaper; the observer of [§14.13](14-graph.md#sec-14-13) takes it unless
-instructed otherwise. The network counts the net flow into the sink and the
-residual capacity out of the source of the last `maxFlow()` (since 0.2.0):
-each path pushed, each change of a capacity, each edge added and each run of
-the push-relabel updates them in $O( 1 )$, so that `maxFlow()`, which gives
-the change of the value, and the push-relabel, which checks that its
-excesses fit a `long long`, read neither the star of $t$ nor that of $s$;
-with other terminals, or after `assignFlow()`, the sums are made once on the
-stars and kept from then on. The push-relabel keeps its work arrays in the
-network from a call to the next, and its visit of the side of $s$ marks the
-nodes by the number of the visit, so that a warm call that finds the flow
-maximum costs that side and not the $n$ nodes; likewise `DINIC` resets its
-levels and its cursors only on the nodes of its last visit of the levels.
-`clearFlow()` sets the flow
-of every edge to zero, as `assignFlow()` of the zero flow does with no
-vector to give. Finally, the other functions of the class are the
-obvious ones: `addNode()`, `n()`, `flow( e )` and `capacity( e )`. In all, we
-list the declarations of `MaxFlow.h`:
+it pushes the excesses, which it takes where `setCapacity()` left them. We
+remark that neither repair has a better bound than a computation from
+scratch: the routing above has the bound of Dinic, and the augmentations
+that follow that of their way. In practice a repair costs less when the
+changes leave few units to route and few paths to find, as on a large
+network with a few changes of capacity, and there `DINIC` is usually,
+though perhaps not always, the cheaper; the observer of
+[§14.13](14-graph.md#sec-14-13) takes it unless instructed otherwise. The
+network counts the net flow into the sink and the residual capacity out of the
+source of the last `maxFlow()` (since 0.2.0): each path pushed, each change of
+a capacity, each edge added and each run of the push-relabel updates them in
+$O( 1 )$, so that `maxFlow()`, which gives the change of the value, and the
+push-relabel, which checks that its excesses fit a `long long`, read neither
+the star of $t$ nor that of $s$; with other terminals, or after `assignFlow()`,
+the sums are made once on the stars and kept from then on. The push-relabel
+keeps its work arrays in the network from a call to the next, and its visit of
+the side of $s$ marks the nodes by the number of the visit, so that a warm call
+that finds the flow maximum costs that side and not the $n$ nodes; likewise
+`DINIC` resets its levels and its cursors only on the nodes of its last visit
+of the levels. `clearFlow()` sets the flow of every edge to zero, as
+`assignFlow()` of the zero flow does with no vector to give. The network also
+keeps the ends of the flow there is (since 0.2.0): a `maxFlow( s' , t' )` after
+a flow for other ends, or after `assignFlow()`, first takes the net flow into
+each node other than $s'$ and $t'$ as its excess (or, if negative, its
+deficit), in $O( n + m )$, and routes them by [Algorithm
+14.17](14-graph.md#alg-14-17) before it augments, so that it starts from a flow
+from $s'$ to $t'$, and it returns the change of the net flow into $t'$ (before,
+it augmented a flow conserved at the old ends, and on $0 \to 1 \to 2$ of
+capacity 1 `maxFlow( 0 , 2 )` after `maxFlow( 0 , 1 )` returned 0). Finally,
+the other functions of the class are the obvious ones: `addNode()`, `n()`,
+`flow( e )` and `capacity( e )`. In all, we list the declarations of
+`MaxFlow.h`:
 
 ```cpp
 // declarations of <ADS/graph/MaxFlow.h>
@@ -3516,7 +3591,10 @@ node with $\mathit{low} \le f( e ) \le \mathit{high}$.
 bounds first, which leaves each node an excess, positive or negative. Then a
 maximum flow from a new source to a new sink must balance all of them within
 the capacities $\mathit{high} - \mathit{low}$; the flows go to `*flows` when
-given.
+given. Its preconditions ask that $\mathit{high} - \mathit{low}$, the sums
+of the lower bounds at each node and the total of the excesses fit a
+`long long` (since 0.2.0), which a violated contract reports instead of an
+overflow.
 
 <span id="lem-14-42"></span>**Lemma 14.42.** *Let
 $b( v ) = \sum_{( u , v )} \mathit{low} - \sum_{( v , x )} \mathit{low}$,
@@ -3784,8 +3862,10 @@ which costs at most twice the cycle it shrinks and is paid by the merges
 of its nodes. At most $n / 2$ searches succeed, and each node is the root
 of at most one search that fails, which gives the bound. $\square$
 
-The bound is $O( n m )$ for any practical $n$, and within the $O( n^3 )$
-of the implementation of Gabow. [Gabow and Tarjan
+The bound is $O( n m )$ for any practical $n$, which is within the
+$O( n^3 )$ of the implementation of Gabow on sparse graphs, $m = O( n^2 /
+\alpha( m , n ) )$, and exceeds it by the factor $\alpha$ on the dense
+ones. [Gabow and Tarjan
 1985](Z-bibliography.md#ref-gabow1985) remove the factor $\alpha$ with a
 union-find for the trees of the search, and [Micali and Vazirani
 1980](Z-bibliography.md#ref-micali1980) reach $O( m \sqrt{n} )$ by
@@ -3983,7 +4063,13 @@ tight; finally, it flips the pairs along the path ([Algorithm
 14.20](14-graph.md#alg-14-20)). On the dense matrix a search costs $O( n^2 )$,
 with an array in place of the heap, and $n$ of them give $O( n^3 )$. Its
 potentials start from $u_i = \min_j c( i , j )$ and $v = 0$, which satisfy
-(14.9) whatever the signs of the costs.
+(14.9) whatever the signs of the costs. The type $W$ of the costs is
+signed, integral or floating (since 0.2.0): the potentials of the columns
+go below zero and the reduced costs compared with zero are differences,
+which wrap on an unsigned type (before, one was accepted, and its warm
+repair missed a cost lowered off the matching: on $( 3 , 5 ; 5 , 3 )$ with
+the two costs 5 set to 0, a total of 6 instead of 0, which the audit, in
+the same arithmetic, could not see).
 
 <span id="lem-14-51"></span>**Lemma 14.51.** *Let $( u , v , M )$
 satisfy (14.9) with the pairs of $M$ tight, let $\delta_j$ be the
@@ -4050,18 +4136,19 @@ at the next query (`solve()`, or any read: `column( i )`, `row( j )`,
 `perfect()`, `total()`, `rowPotential( i )`, `columnPotential( j )`), as the
 observers of [§14.13](14-graph.md#sec-14-13) do. A change of a single cost
 $c( i , j )$ off $M$ that leaves $\bar{c}( i , j ) \ge 0$ (a raise, or a fall
-that the potentials allow) requires no work beyond $O( 1 )$, and any other
-frees the row $i$. With $k$ rows and columns changed the repair costs
-$O( k n^2 )$ against the $O( n^3 )$ of a solution from scratch, which
-`solve()` chooses when $2 k > n$. `outcome()` records how the last query did
-it (0 from scratch, 1 by the augmentations of the rows freed, 2 with no work),
-and `count( o )` gives the queries of each outcome. Also, `augmentations()`
-gives the augmentations so far, while `cost( i , j )` and `n()` read the
-problem. In [Figure 14.14](14-graph.md#fig-14-14) we show the reduced costs
-before and after the change of a row. Other libraries of graphs solve the
-assignment from scratch (abLEMON by its minimum cost flows, SciPy by the
-algorithm of Crouse), and, as far as we know, none keeps the potentials for a
-warm start. The class is
+that the potentials allow) requires $O( 1 )$ work at the change and no
+augmentation, the next query only scanning the $n$ rows for a free one in
+$O( n )$, and any other frees the row $i$. With $k$ rows and columns changed
+the repair costs $O( k n^2 )$ against the $O( n^3 )$ of a solution from
+scratch, which `solve()` chooses when $2 k > n$. `outcome()` records how the
+last query did it (0 from scratch, 1 by the augmentations of the rows freed, 2
+with no work), and `count( o )` gives the queries of each outcome. Also,
+`augmentations()` gives the augmentations so far, while `cost( i , j )` and
+`n()` read the problem. In [Figure 14.14](14-graph.md#fig-14-14) we show the
+reduced costs before and after the change of a row. Other libraries of graphs
+solve the assignment from scratch (abLEMON by its minimum cost flows, SciPy by
+the algorithm of Crouse), and, as far as we know, none keeps the potentials for
+a warm start. The class is
 
 ```cpp
 // declarations of <ADS/graph/Assignment.h>
@@ -4077,7 +4164,7 @@ concept AssignmentEngine =
    };
 
 template< class W = long long , ReoptPolicy P = RatioPolicy , class E = void >
- requires std::is_arithmetic_v< W > &&
+ requires std::is_arithmetic_v< W > && std::is_signed_v< W > &&
           ( std::is_void_v< E > || AssignmentEngine< E , W > )
 class Assignment
 {
@@ -4850,7 +4937,16 @@ counts by effect (`effects()`, a `mod::EffectSummary`, since 0.2.0), which the
 statistics given to the policy carry. An observer is attached as it is to a
 graph of the library or to an `ObservedGraph`, through its `on()` of each event
 (since 0.2.0) and of `Rebuilt`, and to an `Observable` through `notify()` and
-`mask()` (the adapter `GraphNotify`). If the policy says so
+`mask()` (the adapter `GraphNotify`). On a graph with parallel arcs
+(`StaticGraph`, and `FromBGL` on a multigraph of Boost.Graph, which declare
+`parallel_arcs`, since 0.2.0) an event names a pair, and an observer keeps
+for each pair what the problem reads of its arcs: the least weight for the
+forest and the assignment, the total capacity for the flow, moved by the
+change of the arc that the event names (since 0.2.0; before, the forest and
+the assignment took the last arc read from the graph, and the flow set the
+capacity of the last arc to that of the first, which `setWeight()`
+changes); `engineered_dynamic.reopt-forest-parallel` checks the three
+against the algorithms on the graph. If the policy says so
 (by default, if $\lvert P \rvert > \rho \max( m , 1 )$, $\rho$ the ratio of
 `setRecomputeRatio()`, $1 / 4$ by default), the solution is computed from
 scratch, since a repair that touches a large part of the graph costs about as
@@ -5084,7 +5180,10 @@ the flow is set to zero by `clearFlow()` and the maximum is computed from
 scratch on it, by `PUSH_RELABEL` unless the last argument of the
 constructor (`cold`) names another way, while the repairs stay by `how`.
 The network and the table of its arcs are built from the graph only at the
-first query and after `Rebuilt`.
+first query and after `Rebuilt`. A capacity below 0 or beyond `LLONG_MAX`
+(of an unsigned weight), or parallel arcs whose total is beyond it, make
+the query throw `std::invalid_argument` at every level of the contracts
+(since 0.2.0), and the next query computes from scratch.
 
 <span id="lem-14-64"></span>**Lemma 14.64.** *Let $f$ be a maximum flow
 and $S$ the side of a minimum cut with $\lvert f \rvert = c( S , V
@@ -5249,9 +5348,9 @@ change of the edge $( u , v )$, and the work of each outcome.
 
 | Observer | Harmless | Repairable | Fatal |
 |---|---|---|---|
-| `ShortestPathsObserver` | off $T$ with $d[ u ] + w' \ge d[ v ]$, $O( 1 )$ | an improving edge, the prototype from its tail; an edge of $T$ raised or deleted, (14.13) on its subtree and the prototype | a subtree of more than $n / 2$ nodes |
-| `SpanningForestObserver` | (14.14) still true, $O( \log n )$ | a swap on a cycle, $O( \log n )$; an edge of $F$ raised or deleted, the lightest edge out of the smaller part | more than $\rho m$ events |
-| `MaxFlowObserver` | $c' \ge f( u , v )$ off the cut, $O( 1 )$ | an edge of the cut raised, the maximum from $f$; $c' < f( u , v )$, the excess and the deficit routed first | more than $\rho m$ events |
+| `ShortestPathsObserver` | off $T$ with $d[ u ] + w' \ge d[ v ]$, $O( 1 )$, and $O( \mathrm{indeg}( v ) )$ for its list of the arcs into $v$ once kept | an improving edge, the prototype from its tail; an edge of $T$ raised or deleted, (14.13) on its subtree and the prototype | a subtree of more than $n / 2$ nodes |
+| `SpanningForestObserver` | (14.14) still true, $O( \log n )$ amortized, and $O( \deg u + \deg v )$ for the incidences | a swap on a cycle, $O( \log n )$; an edge of $F$ raised or deleted, the lightest edge out of the smaller part | more than $\rho m$ events |
+| `MaxFlowObserver` | $c' \ge f( u , v )$ off the cut, $O( 1 )$ expected | an edge of the cut raised, the maximum from $f$; $c' < f( u , v )$, the excess and the deficit routed first | more than $\rho m$ events |
 | `AssignmentObserver` | a cost off the assignment with reduced cost still $\ge 0$, $O( 1 )$ | a row or a column changed, one augmentation | more than $n / 2$ rows and columns changed |
 
 ### 14.13.3 A grid map that tells its changes {#sec-14-13-3}
@@ -5435,7 +5534,13 @@ by cause (`byCause( c )`): `CERTIFIED` and `WARM` as the outcomes,
 of `abandon()`, and `SCRATCH_BY_EVENT` with no solution yet, after a `Rebuilt`
 or on a negative cycle. A last cause, `PARTIAL`, is for a repair stopped by a
 budget, which none of these observers has (at least for now). Summed by
-`Reopt::outcomeOf()`, the causes give the counts of `count()`.
+`Reopt::outcomeOf()`, the causes give the counts of `count()`. A query that
+throws (e.g., `std::bad_alloc` while the repair grows its arrays) leaves the
+observer as after a `Rebuilt` (since 0.2.0): its events were already taken
+from the queue and its solution may be half repaired, so the next query
+computes it from scratch (before, it gave the broken solution as current);
+`engineered_reopt.reopt-stale-on-throw` fails each allocation of a query in
+turn and checks the next one against the algorithms of the book.
 
 <span id="lem-14-67"></span>**Lemma 14.67.** *With `RatioPolicy` and its
 default values, each observer computes from scratch at the same queries as
@@ -5710,12 +5815,27 @@ of `Heaps.h` puts the `IndexedDaryHeap` of [chapter 9](09-priority.md#ch-9)
 under the concept of the heaps of abLEMON, in which the cross-reference map
 belongs to the caller and the algorithm writes it directly. Here the map
 holds a slot of the heap of ADS for an item in the heap, and the state
-`PRE_HEAP` or `POST_HEAP` otherwise, as in the `FibHeap` of abLEMON. Since the
-freed slots are taken again, the heap of ADS has as many ids as the largest
-frontier (Lemma 20 of the theory page of the graphs). Each operation costs
-one read of the map more than in the heap of ADS, i.e., one dependent load
-more than `BinHeap` makes, which may or may not be visible (we have not
-measured it). In exchange, it brings to abLEMON the subject of ADS, and with
+`PRE_HEAP` or `POST_HEAP` otherwise, as in the `FibHeap` of abLEMON, and the
+freed slots are kept in a list and taken again before a new one.
+
+<span id="lem-14-70"></span>**Lemma 14.70.** *The `state()` of `DaryHeap` is
+right after any sequence of the operations of the concept and of writes of
+`PRE_HEAP` by the caller, and the heap of ADS has at most $f$ ids, $f$ the
+largest number of items in the heap at once.*
+
+*Proof.* `push()` writes the slot into the map before the heap of ADS takes
+it, and `pop()`, `erase()` and `state( i , st )` write `POST_HEAP` (or
+$st$) when the slot is freed, so that a nonnegative value is always the slot
+of an item in the heap; a write of the caller sets a negative value, which
+`state()` reads as it is. A new slot is taken only when the list is empty,
+i.e., when every slot is in use, whence the bound. $\square$
+
+Each operation costs one read of the map more than in the heap of ADS, i.e.,
+one dependent load more than `BinHeap` makes, whose map holds the place
+itself, which may or may not be visible (we have not measured it); removing
+it would need the heap of ADS to keep the place of an item in the map of
+abLEMON, a parameter that `IndexedDaryHeap` does not have. In exchange, it
+brings to abLEMON the subject of ADS, and with
 `Policy = Dynamic<>` an observer of `subject()` receives every insertion,
 erasure and change of key that the algorithm of abLEMON makes on its frontier.
 
@@ -5723,7 +5843,25 @@ erasure and change of key that the algorithm of abLEMON makes on its frontier.
 same concept, although they have no decrease-key. A decrease pushes a second
 copy of the item, and the stale copies are skipped when they reach the top;
 this is valid while no key pushed is below the last one popped, which holds
-for Dijkstra's algorithm with nonnegative integer lengths (Lemma 21). In
+for Dijkstra's algorithm with nonnegative integer lengths.
+
+<span id="lem-14-71"></span>**Lemma 14.71.** *Let a monotone queue without
+decrease-key hold copies ( slot , key ), a decrease or an increase push a new
+copy, a slot be never reused before `clear()`, and a copy be dropped at the
+top when its slot left or its key is not the priority of the slot. If every
+key pushed is not less than the last key popped, `top()` and `prio()` give
+an item of least priority, and a sequence of $q$ pushes of copies costs at
+most $q$ extractions.*
+
+*Proof.* The live copy of a slot is the last one pushed, whose key is the
+priority of the slot; any other copy of the slot either has another key or
+is a duplicate of the live one, dropped once its slot left. The live copies
+are therefore the items with their priorities, the queue extracts the least
+key first, and the dropped copies precede it with keys not greater, which
+the monotone use allows; each copy is extracted once. $\square$
+
+Dijkstra's algorithm with nonnegative integer lengths satisfies the
+hypothesis, and pushes each node once, so that the slots are at most $n$. In
 this use the window of the queue of [Dial
 1969](Z-bibliography.md#ref-dial1969) then takes $O( C )$ buckets for the
 lengths at most $C$, against the bucket per distance of the `BucketHeap` of
@@ -5790,7 +5928,12 @@ after inserting the arc, and the insertion thus carries the default cost; the
 write that follows reaches the observers only through an `ObservedMap`.
 An insertion is emitted with the strong guarantee of `emit()`, i.e., if an
 observer of ADS throws, those that received the insertion receive the
-erasure, and abLEMON removes the arc again. abLEMON forbids an exception
+erasure, and abLEMON removes the arc again. The two arcs of a new edge of an
+undirected graph, which abLEMON notifies together by the vector form of
+`add()`, are emitted one after the other with the same guarantee for the
+pair (since 0.2.0): if an observer refuses the second arc, all the observers
+receive the erasure of the first, and abLEMON removes the edge. abLEMON
+forbids an exception
 within an erasure, and the tap catches it and becomes `spoiled()`. We remark
 that the tap does not see what the notifier does not notify, i.e.,
 `changeTarget()`, `changeSource()`, `reverseArc()`, the moves of
@@ -5822,7 +5965,24 @@ book's part. Similarly, with `ADS_ASSIGNMENT_LEMON` defined to 1, the solve
 from scratch of the `Assignment` of [§14.11.3](14-graph.md#sec-14-11-3) runs
 the `MinCostAssignment` of abLEMON,
 whose potentials, with the sign of the rows changed, are a dual solution of
-the assignment (Lemma 22 of the theory page); from them the repairs after
+the assignment.
+
+<span id="lem-14-72"></span>**Lemma 14.72.** *Let the potentials $\pi$ of
+`MinCostAssignment` satisfy $c( i , j ) \ge \pi( b_j ) - \pi( r_i )$ on
+every edge, with equality on the pairs of its assignment. Then, with
+$u_i = - \pi( r_i )$ and $v_j = \pi( b_j )$, the reduced costs
+$c( i , j ) - u_i - v_j$ of the finite costs are nonnegative and zero on the
+pairs of the assignment, i.e., $( u , v )$ is a dual solution in which the
+pairs of the assignment of abLEMON are tight, the hypothesis of
+[Lemma 14.52](14-graph.md#lem-14-52).*
+
+*Proof.* $c( i , j ) - u_i - v_j = c( i , j ) + \pi( r_i ) - \pi( b_j )$,
+which is the slack of the inequality of abLEMON. $\square$
+
+The same conversion holds for the potentials of `NetworkSimplex` on the
+network of the assignment, whose reduced cost of an arc is $c + \pi(
+\mathit{tail} ) - \pi( \mathit{head} )$, and `NetworkSimplexAssignment`
+gives them to `Assignment` in the same way. From them the repairs after
 `setCost()`, `setRow()` and `setColumn()` go on as before. These warm
 repairs stay with ADS always. By default, i.e., unless the two macros are
 defined to 1, the solves from scratch run the code of ADS as well (since 0.2.0;
@@ -5856,16 +6016,55 @@ of the last run, put within the new bounds and made feasible again, and
 `CapacityScaling` from the last flow and potentials. The rules also give the
 setters of one arc or of one node, `warmCost()`, `warmUpper()` and
 `warmSupply()`, in $O( 1 )$ time instead of the $\Theta( m )$ of the setters
-of a map. Finally, `Preflow` gets `initWarm( flow )`, which repairs a flow
+of a map. The `init()` of `CostScaling` and `CycleCanceling` replaces
+each infinite upper bound, those of the arcs out of the root of the
+residual network included, by a finite one and records the arc, so as to
+put the infinite bound back at the next run; `runWarm()` and the first
+`warmUpper()` after a run put them back, in time linear in their number,
+and `runWarm()` then does what `run()` does if an arc of the digraph has
+one, since the warm path excludes infinite bounds (since 0.2.0; before,
+`warmUpper()` cleared the record and left the finite bounds of the old
+data, so that a feasible problem whose supplies had grown beyond them was
+declared infeasible, and `runWarm()` went back to `run()` whenever the
+record was not empty, i.e., after every change but one of an upper bound,
+the arcs out of the root being always in it). A basis of
+`NetworkSimplex` is kept only from a run whose `init()` built it (since
+0.2.0): a run that finds supplies whose sum has the wrong sign for the
+supply type returns `INFEASIBLE` with no basis, and `warmReady()` is false
+after it. Finally, `Preflow` gets `initWarm( flow )`, which repairs a flow
 with deficits by moving each deficit forward along the arcs that carry flow
-out of its node, and `runWarm()`, which does so from the last flow.
+out of its node, however small that flow, and `runWarm()`, which does so
+from the last flow; with floating point values, a deficit that the
+round-off of the repair leaves beyond the tolerance of `init( flow )` makes
+it start from the zero flow (since 0.2.0).
+
+<span id="lem-14-73"></span>**Lemma 14.73.** *Let $f$ satisfy the
+capacities, and let the nodes $v \ne s$ with more flow out than in be
+repeatedly taken, the flow of an arc out of $v$ that carries $f( a ) > 0$
+lowered by $\min\{ f( a ) , -e( v ) \}$, $e( v )$ the excess of $v$. With
+integer values the repair ends after at most $\sum_a f( a )$ steps, and it
+leaves a preflow, i.e., no node but $s$ with a negative excess, of value at
+least that of $f$ less the deficits removed.*
+
+*Proof.* A node with $e( v ) < 0$ has an arc out with positive flow, since
+its outflow exceeds its inflow, which is not negative; each step lowers the
+total flow by at least 1, and moves the deficit removed at $v$ to the head
+of the arc, so that the excesses of the other nodes do not fall below 0 but
+by the step that marks them again. $\square$
+
+A preflow is what the two phases of [Goldberg and Tarjan
+1988](Z-bibliography.md#ref-goldberg1988) start from, and
+`Preflow::initWarm()` hands it to `init()`.
 
 `Warm.h` builds three solvers on them. `MaxFlowObserver` of
 [§14.13.2](14-graph.md#sec-14-13-2) takes its solves from an engine, the
 concept `FlowEngine`, whose default `AugmentEngine` runs the augmentations
 of ADS from scratch and from the flow that the network keeps.
 `PreflowEngine` is the engine on the `Preflow` of abLEMON, on a copy of the
-network of ADS whose flow is given back by `FlowNetwork::assignFlow()`, and
+network of ADS whose flow is given back by `FlowNetwork::assignFlow()`; its
+warm solve goes from scratch when the network it is given has fewer edges
+than the copy, and otherwise requires the network copied with edges
+appended, a precondition checked in $O( m )$ time (since 0.2.0), and
 the default stays that of ADS until the measures decide (we have not taken
 them). `NetworkSimplexAssignment< W >` is an engine of `Assignment`, the
 third template argument, which after changes of finite costs gives one
@@ -5874,7 +6073,15 @@ third template argument, which after changes of finite costs gives one
 a digraph of abLEMON by any of the four algorithms. It observes the
 `ObservedMap`s of the costs, of the upper bounds and of the supplies and a
 `LemonTap`, and it runs `runWarm()` or, after a change of the digraph,
-`run()`.
+`run()`. The test `engineered_lemon.lemon-warm-differential` (of the ctest
+labels `lemon` and `differential`, run by the CI on abLEMON) checks every
+warm path against a run from scratch on random streams of changes, after
+each change the problem type, the total cost and the certificate of the
+warm run: the four minimum cost flows on integers and on doubles, with
+parallel arcs, arcs of infinite upper bound, bounds set to and from
+infinity, supplies whose sum is not zero and runs that fail in `init()`,
+`Preflow` on changes of the capacities, and `MinCostFlowObserver` on
+`CostScaling` and on `NetworkSimplex` (since 0.2.0).
 
 The one constraint is on the build of a program. A program must see one
 rewritten copy of each of these headers, i.e., it may not compile some

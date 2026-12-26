@@ -10,21 +10,22 @@
  * any one of them is decoded alone, with no block around it to decode.
  *
  * The decoder is a loop over the codes that copies 8 bytes of the symbol of
- * each code and moves by its length, from two tables of 255 entries, with
- * no branch but the test of the escape (made on 4 codes at a time). The
- * encoder takes at each place the longest symbol it finds, by two lookups:
- * the symbols of 3 bytes or more are in a hash table of 1024 slots by
- * their first 3 bytes, one symbol per slot [see `hashWord()` of
- * `FastHash.h`], and a table of \f$ 2^{16} \f$ entries gives for the next 2
- * bytes the code of the symbol of 2 bytes, or else of the symbol of 1 byte,
- * or else the escape. The greedy choice is therefore not always the longest
- * match (two symbols of 3 bytes or more with the same first 3 bytes, or in
- * the same slot, do not both enter the table), which the construction takes
- * into account. As in the encoder of the authors, the byte least frequent
- * in the sample, the terminator, enters no symbol of 2 bytes or more, so
- * that the last 7 bytes of a string are read as one word followed by the
- * terminator, with no symbol able to run past its end, and coded by the
- * same step as the others, with no test of the bytes left.
+ * each code and moves by its length, from two tables of 255 entries, with no
+ * branch but one test of 4 codes at a time, that their bytes are below the
+ * number of symbols, which stops both at the escape and at a code of no
+ * symbol. The encoder takes at each place the longest symbol it finds, by two
+ * lookups: the symbols of 3 bytes or more are in a hash table of 1024 slots by
+ * their first 3 bytes, one symbol per slot [see `hashWord()` of `FastHash.h`],
+ * and a table of \f$ 2^{16} \f$ entries gives for the next 2 bytes the code of
+ * the symbol of 2 bytes, or else of the symbol of 1 byte, or else the escape.
+ * The greedy choice is therefore not always the longest match (two symbols of
+ * 3 bytes or more with the same first 3 bytes, or in the same slot, do not
+ * both enter the table), which the construction takes into account. As in the
+ * encoder of the authors, the byte least frequent in the sample, the
+ * terminator, enters no symbol of 2 bytes or more, so that the last 7 bytes of
+ * a string are read as one word followed by the terminator, with no symbol
+ * able to run past its end, and coded by the same step as the others, with no
+ * test of the bytes left.
  *
  * The table is built by 5 generations on a sample of about 16 KB of the
  * strings (pieces of 512 bytes of strings drawn at random, or all the
@@ -47,10 +48,11 @@
  * one begins.
  *
  * The contracts [see `Contract.h`]: the strings of a range stay alive while
- * a table or a column is built from them, a code to decode ends with no escape
- * left open and gives a code of the table, a table to deserialize has at
- * most 255 symbols of 1 to 8 bytes, and the decoders get room for
- * \f$ 8 \f$ bytes per code. The functions are defined in `FSST.tpp`.
+ * a table or a column is built from them, and the decoders get room for
+ * \f$ 8 \f$ bytes per code. A code to decode that holds a code of no symbol
+ * or ends with an escape left open, and a table to deserialize that has
+ * more than 255 symbols, or one not of 1 to 8 bytes, are malformed inputs,
+ * rejected at every level. The functions are defined in `FSST.tpp`.
  *
  * \see P. Boncz, T. Neumann, V. Leis, FSST: fast random access string
  *      compression, Proceedings of the VLDB Endowment 13(11), 2649-2661,
@@ -147,7 +149,7 @@ class FSSTTable
 
  /// the symbol of the code \f$ c \f$
  /// \pre \f$ c < \f$ `symbols()`
- [[nodiscard]] std::string symbol( std::size_t c ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string symbol( std::size_t c ) const;
 
  /// the codes of \f$ s \f$ appended to `out`
  ///
@@ -170,7 +172,8 @@ class FSSTTable
  /// \end{array}}
  /// \f]
  /// \post `decode()` of the codes appended is \f$ s \f$ (audit)
- void encode( std::string_view s , std::vector< std::uint8_t > & out ) const;
+ ADS_LEVEL_TAG void encode( std::string_view s ,
+			    std::vector< std::uint8_t > & out ) const;
 
  /// the codes of \f$ s \f$, by `encode()` above
  [[nodiscard]] std::vector< std::uint8_t > encode( std::string_view s ) const;
@@ -194,11 +197,13 @@ class FSSTTable
  /// 6 & \quad \textbf{return}\ j
  /// \end{array}}
  /// \f]
- /// \pre `code` is a code of the table, with no escape at its end
+ /// \pre `out` has room for 8 bytes per code
+ /// \throws malformed_input if `code` holds a code of no symbol of the
+ ///         table, or ends with an escape (since 0.2.0)
  std::size_t decode( std::span< const std::uint8_t > code , char * out ) const;
 
  /// the string of the codes `code`, by `decode()` above
- /// \pre `code` is a code of the table, with no escape at its end
+ /// \throws malformed_input as `decode()` above (since 0.2.0)
  [[nodiscard]] std::string
  decode( std::span< const std::uint8_t > code ) const;
 
@@ -207,7 +212,9 @@ class FSSTTable
  [[nodiscard]] std::vector< std::uint8_t > serialize( void ) const;
 
  /// the table of the bytes of `serialize()`
- /// \pre `bytes` is the serialization of a table
+ /// \throws malformed_input if `bytes` is not the serialization of a
+ ///         table: a count past the bytes, a length out of 1 to 8, or a
+ ///         symbol twice (since 0.2.0)
  [[nodiscard]] static FSSTTable
  deserialize( std::span< const std::uint8_t > bytes );
 
@@ -287,7 +294,7 @@ class FSSTColumn
  template< std::ranges::forward_range R >
   requires std::convertible_to< std::ranges::range_reference_t< R > ,
 				std::string_view >
- explicit FSSTColumn( const R & S );
+ ADS_LEVEL_TAG explicit FSSTColumn( const R & S );
 
  /// the column of the strings of \f$ S \f$ in place of the strings it
  /// held, in the room that it already has when it suffices (that of the
@@ -297,7 +304,7 @@ class FSSTColumn
  template< std::ranges::forward_range R >
   requires std::convertible_to< std::ranges::range_reference_t< R > ,
 				std::string_view >
- void assign( const R & S );
+ ADS_LEVEL_TAG void assign( const R & S );
 
  /// the number of the strings
  [[nodiscard]] std::size_t size( void ) const {
@@ -309,7 +316,8 @@ class FSSTColumn
 
  /// the codes of the string \f$ i \f$
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] std::span< const std::uint8_t > code( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::span< const std::uint8_t >
+ code( std::size_t i ) const;
 
  /// the string \f$ i \f$ written at `out`, which has room for
  /// `bound( i )` bytes; its length

@@ -212,7 +212,7 @@ ADS_TEST( "universal-classes" )
 	DotProductHash( 2 , 63 ).universe() == ( 1ULL << 63 ) );
  CHECK_THROWS( DotProductHash( 1 , 1 ) , contract_violation );
  CHECK_THROWS( DotProductHash( 5 , 0 ) , contract_violation );
- CHECK_THROWS( DotProductHash( ( 1ULL << 32 ) + 1 , 1 ) , contract_violation );
+ CHECK_THROWS( DotProductHash( ( 1ULL << 32 ) + 1 , 1 ) , std::length_error );
  CHECK_THROWS( DotProductHash( 5 , std::vector< std::uint64_t >() ) ,
 	       contract_violation );
  CHECK_THROWS( DotProductHash( 5 , std::vector< std::uint64_t >( { 5 } ) ) ,

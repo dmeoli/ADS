@@ -660,7 +660,7 @@ def main():
     index = title('API reference')
     index += ('The headers of ADS by area, i.e., by the folder of '
               '``include/ADS`` that holds them, as section 1.10.1 of the '
-              '`manual <https://dmeoli.github.io/ADS/manual/chapters/'
+              '`manual <https://dmeoli.github.io/ADS/manual/latest/chapters/'
               '01-introduction.html#sec-1-10-1>`__ describes them: each '
               'area has its headers, and each header its concepts, its '
               'classes and its functions. The '

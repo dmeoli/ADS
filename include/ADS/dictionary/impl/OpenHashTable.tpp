@@ -71,25 +71,29 @@ inline std::size_t Probing::at( std::size_t h , std::size_t i ,
  ADS_PRE( m > 0 );
  const std::size_t h0 = h % m;
  std::size_t r;
+ // the products modulo m exact also past 2^32 places [see product()]
  switch( f_kind ) {
   case( Kind::LINEAR ):
-   r = ( h0 + mod( f_c1 , m ) * ( i % m ) ) % m;
+   r = ( h0 + product( mod( f_c1 , m ) , i % m , m ) ) % m;
    break;
   case( Kind::QUADRATIC ): {
    const std::size_t j = i % m;
-   r = ( h0 + mod( f_c1 , m ) * j + mod( f_c2 , m ) * ( j * j % m ) ) % m;
+   r = ( h0 + product( mod( f_c1 , m ) , j , m ) ) % m;
+   r = ( r + product( mod( f_c2 , m ) , product( j , j , m ) , m ) ) % m;
    break;
    }
-  case( Kind::TRIANGULAR ): {
+  case( Kind::TRIANGULAR ): {  // j ( j + 1 ) / 2, the even factor halved
    const std::size_t j = i % ( 2 * m );
-   r = ( h0 + j * ( j + 1 ) / 2 % m ) % m;
+   r = ( h0 + ( j % 2 ? product( j , ( j + 1 ) / 2 , m )
+		      : product( j / 2 , j + 1 , m ) ) ) %
+       m;
    break;
    }
   case( Kind::RANDOM ):
    r = ( h0 + permutation( m )[ i % m ] ) % m;
    break;
   default:
-   r = ( h0 + step( f_g ? f_g( h ) : h , m ) * ( i % m ) ) % m;
+   r = ( h0 + product( step( f_g ? f_g( h ) : h , m ) % m , i % m , m ) ) % m;
   }
  ADS_POST( r < m );
  return( r );
@@ -141,6 +145,12 @@ inline void Probing::check( std::size_t m ) const
  ADS_PRE( works( m ) );
  }
 
+inline void Probing::prepare( std::size_t m )
+{
+ if( f_kind == Kind::RANDOM )
+  static_cast< void >( permutation( m ) );
+ }
+
 inline const std::vector< std::size_t > &
 Probing::permutation( std::size_t m ) const
 {
@@ -158,8 +168,12 @@ Probing::permutation( std::size_t m ) const
 
 inline std::size_t Probing::mod( long c , std::size_t m )
 {
- const long r = c % long( m );
- return( r < 0 ? r + m : r );
+ // in std::size_t, which a long need not hold (32 bits where size_t has
+ // 64), and by | c | - 1 for a negative c, which does not overflow
+ if( c >= 0 )
+  return( std::size_t( c ) % m );
+ const std::size_t r = std::size_t( -( c + 1 ) ) % m;
+ return( m - 1 - r );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -177,6 +191,7 @@ OpenHashTable< K , V , H >::OpenHashTable( std::size_t m , Probing probe ,
   ADS_PRE( is_pow2( m ) );
  if( f_probe.kind() == Probing::Kind::LINEAR )
   f_linear = f_probe.stride( 0 , m );
+ f_probe.prepare( m );  // the const lookups only read it
  }
 
 template< class K , class V , class H >
@@ -213,6 +228,7 @@ void OpenHashTable< K , V , H >::insert( const K & k , const V & v )
 template< class K , class V , class H >
 void OpenHashTable< K , V , H >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  const auto i = scan( k , false );
  if( ! is( i , k ) )
   return;
@@ -221,8 +237,8 @@ void OpenHashTable< K , V , H >::remove( const K & k )
  ++f_deleted;
  if( f_restructure && ( f_T.size() > f_m0 ) && ( 8 * f_size < f_T.size() ) )
   rebuild( resized( f_T.size() , false , f_m0 ) );
- ADS_POST( where( k ) == f_T.size() );
- ADS_INVARIANT( consistent( k ) );
+ ADS_POST( where( *k0 ) == f_T.size() );
+ ADS_INVARIANT( consistent( *k0 ) );
  }
 
 template< class K , class V , class H >
@@ -396,6 +412,7 @@ void OpenHashTable< K , V , H >::rebuild( std::size_t m )
  f_probe.check( m );
  if( f_probe.kind() == Probing::Kind::LINEAR )
   f_linear = f_probe.stride( 0 , m );
+ f_probe.prepare( m );  // the const lookups only read it
  std::vector< Cell > T( m );
  std::swap( f_T , T );
  f_size = f_deleted = 0;

@@ -58,7 +58,7 @@ namespace ADS
 bool is_prime( std::size_t n );
 
 /// the smallest prime not smaller than \f$ n \f$, by trial divisions
-std::size_t next_prime( std::size_t n );
+ADS_LEVEL_TAG std::size_t next_prime( std::size_t n );
 
 /// true if \f$ n \f$ is a power of two, i.e., \f$ n \ne 0 \f$ and
 /// `n & ( n - 1 )` is 0
@@ -82,7 +82,8 @@ bool is_pow2( std::size_t n );
 /// \pre \f$ 0 < m_0 \le m \f$
 /// \post not below \f$ m_0 \f$, and a power of two (or \f$ m_0 \f$) if
 ///       \f$ m \f$ is one
-std::size_t resized( std::size_t m , bool grow , std::size_t m0 );
+ADS_LEVEL_TAG std::size_t resized( std::size_t m , bool grow ,
+				   std::size_t m0 );
 
 /// a hash \f$ H \f$ that maps a key straight to a place of a table of
 /// \f$ m = 2^d \f$ places by `h.place( k , m )`, as the multiplicative

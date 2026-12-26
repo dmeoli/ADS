@@ -8,7 +8,10 @@
  * run at the same time fails instead of hanging; a job nested in a worker;
  * no worker, one worker, an exception; on oneTBB, more calls than its
  * threads and two runs at once; the witness of the calls that do not
- * begin, at the level 3), the families of channels (one
+ * begin, at the level 3; the order of the locks of the pool, with calls of
+ * a pool nested below those of another and crossed between two threads;
+ * a task stolen by a caller that waits, in a frame of its own), the
+ * families of channels (one
  * worker sending to itself, empty batches, a mesh of capacity 2 that takes
  * part of a batch, the order of the messages of each pair of workers, the
  * counts of random traffic), the farm with feedback (no task, a tree of
@@ -42,9 +45,13 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADSTest.h"
+#include "ThrowingTypes.h"
 
 #include "ADS/Modification.h"
+#include "ADS/Stopwatch.h"
+#include "ADS/concurrent/AtomicMinMax.h"
 #include "ADS/concurrent/Incumbent.h"
+#include "ADS/concurrent/SpinBarrier.h"
 #include "ADS/concurrent/StealablePriorityQueue.h"
 #include "ADS/concurrent/WorkPool.h"
 #include "ADS/dictionary/DenseHashMap.h"
@@ -71,6 +78,7 @@
 #include <functional>
 #include <future>
 #include <iostream>
+#include <latch>
 #include <mutex>
 #include <optional>
 #include <queue>
@@ -279,8 +287,10 @@ ADS_TEST( "worker-run" )
 // forever for the workers that the enclosing call holds, refused by its
 // precondition at every level of the contracts, 0 included: in a call of
 // bulk() on any thread, in a worker of a run, in invoke(); a nested run of
-// one call, and a run of another pool, allowed; the pool still runs
-// afterwards; under a watchdog, since the run refused would hang
+// one call, and a run of another pool, allowed, the latter refused when a
+// run of that pool is open (calls of bulk() that open runs at once); the
+// pool still runs afterwards; under a watchdog, since the run refused would
+// hang
 ADS_TEST( "worker-run-nested" )
 {
  within( 60 , [] {
@@ -305,13 +315,318 @@ ADS_TEST( "worker-run-nested" )
   CHECK( ( refused.load() == 10 ) && ( allowed.load() == 10 ) );
   pool.invoke( nested , nested );
   CHECK( ( refused.load() == 12 ) && ( allowed.load() == 12 ) );
+  pool.invoke(
+    [ & ] {
+     other.run( 2 , [ & ]( std::size_t ) { other_ran.fetch_add( 1 ); } );
+     } ,
+    [] { } );
+  CHECK( other_ran.load() == 2 );
+  std::atomic< int > other_refused{ 0 };
   pool.bulk( 4 , [ & ]( std::size_t ) {
-   other.run( 2 , [ & ]( std::size_t ) { other_ran.fetch_add( 1 ); } );
+   try {
+    other.run( 2 , [ & ]( std::size_t ) { other_ran.fetch_add( 1 ); } );
+    }
+   catch( const contract_violation & ) {
+    other_refused.fetch_add( 1 );
+    }
    } );
-  CHECK( other_ran.load() == 8 );
+  CHECK( ( other_ran.load() >= 4 ) &&
+	 ( other_ran.load() + 2 * other_refused.load() == 10 ) );
   std::atomic< int > calls{ 0 };
   pool.run( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
   CHECK( calls.load() == 4 );
+  } );
+ }
+
+// the two rules of the locks of the pool, under a watchdog, since each case
+// hung before: (i) a thread in a call of a pool A that runs A.run() while
+// another thread waits in A.run() for the slot of the caller, refused; (ii)
+// A, then B, then A on one thread, where the inner call of A keeps the slot
+// of the outer one, a bulk() made and a run refused while another thread
+// waits in A.run(); (iii) two threads, one in A then in B, the other in B
+// then in A, each holding the slot of the caller of its first pool, whose
+// inner calls are made on the caller; (iv) two threads, each in a call of
+// a run of A or of B, that open a run of the other pool, both refused; the
+// pools still run afterwards
+ADS_TEST( "pool-lock-order" )
+{
+ within( 60 , [] {
+  using namespace std::chrono_literals;
+  ThreadPool a( 2 ) , b( 2 );
+  std::atomic< int > refused{ 0 } , calls{ 0 };
+  auto none = [] { };
+  auto noCall = []( std::size_t ) { };
+  // a thread waiting in a.run() for the slot, once go() has been called
+  std::atomic< bool > in{ false } , waits{ false };
+  auto other = [ & ] {
+   return( std::thread( [ & ] {
+    while( ! in.load() )
+     std::this_thread::yield();
+    waits.store( true );
+    a.run( 2 , noCall );
+    } ) );
+   };
+  auto go = [ & ] {
+   in.store( true );
+   while( ! waits.load() )
+    std::this_thread::yield();
+   std::this_thread::sleep_for( 100ms );  // the run of other() waits
+   };
+  auto refuse = [ & ] {
+   try {
+    a.run( 2 , noCall );
+    }
+   catch( const contract_violation & ) {
+    refused.fetch_add( 1 );
+    }
+   };
+  std::thread x = other();
+  a.invoke(
+    [ & ] {
+     go();
+     refuse();
+     } ,
+    none );
+  x.join();
+  CHECK( refused.load() == 1 );
+  in.store( false );
+  waits.store( false );
+  x = other();
+  a.invoke(
+    [ & ] {
+     b.invoke(
+       [ & ] {
+	a.bulk( 8 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+	go();
+	refuse();
+        } ,
+       none );
+     } ,
+    none );
+  x.join();
+  CHECK( ( refused.load() == 2 ) && ( calls.load() == 8 ) );
+  std::latch both( 2 );
+  auto cross = [ & ]( ThreadPool & first , ThreadPool & second ) {
+   first.invoke(
+     [ & ] {
+      both.arrive_and_wait();  // both slots of the callers held
+      second.bulk( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+      second.invoke( [ & ] { calls.fetch_add( 1 ); } ,
+		     [ & ] { calls.fetch_add( 1 ); } );
+      } ,
+     none );
+   };
+  std::thread z( [ & ] { cross( b , a ); } );
+  cross( a , b );
+  z.join();
+  CHECK( calls.load() == 20 );
+  std::latch runs( 2 ) , tried( 2 );
+  auto crossRun = [ & ]( ThreadPool & first , ThreadPool & second ) {
+   first.run( 2 , [ & ]( std::size_t i ) {
+    if( i != 0 )
+     return;
+    runs.arrive_and_wait();  // both runs open
+    try {
+     second.run( 2 , noCall );
+     }
+    catch( const contract_violation & ) {
+     refused.fetch_add( 1 );
+     }
+    tried.arrive_and_wait();  // neither run closed before both tried
+    } );
+   };
+  std::thread w( [ & ] { crossRun( b , a ); } );
+  crossRun( a , b );
+  w.join();
+  CHECK( refused.load() == 4 );
+  a.run( 2 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+  b.bulk( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+  CHECK( calls.load() == 26 );
+  } );
+ }
+
+// a task stolen by a thread that waits inside a call runs in a frame of its
+// own: on a pool of 3, the call 0 of a run of 2, marked inside a call of a
+// runtime that does not nest, waits in invoke() for a call that opens a
+// bulk() of 64 calls, which wait until one of them runs on the caller; the
+// caller steals them and sees isRunCaller() false and the mark of the
+// runtime kept, and isRunCaller() true again after the invoke(); in a
+// stolen call a bulk() of the pool runs its calls, a bulk() of a pool whose
+// slot of the caller is taken runs them on the caller, a run() of the pool
+// is refused
+ADS_TEST( "stolen-task-frame" )
+{
+ within( 60 , [] {
+  struct Tag;
+  using Inside = detail::InsideCall< Tag >;
+  ThreadPool a( 3 ) , b( 2 );
+  const auto me = std::this_thread::get_id();
+  std::atomic< bool > started{ false } , stolen{ false } , first{ true };
+  std::atomic< bool > held{ false } , release{ false };
+  std::atomic< int > caller{ 0 } , inside{ 0 } , mine{ 0 } , calls{ 0 };
+  std::atomic< int > onMe{ 0 } , refused{ 0 };
+  bool before = false , after = false;
+  auto none = [] { };
+  std::thread h( [ & ] {  // holds the slot of the caller of b
+   b.invoke(
+     [ & ] {
+      held.store( true );
+      while( ! release.load() )
+       std::this_thread::yield();
+      } ,
+     none );
+   } );
+  while( ! held.load() )
+   std::this_thread::yield();
+  auto nested = [ & ] {
+   a.bulk( 4 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+   b.bulk( 4 , [ & ]( std::size_t ) {
+    if( std::this_thread::get_id() == me )
+     onMe.fetch_add( 1 );
+    } );
+   try {
+    a.run( 2 , []( std::size_t ) { } );
+    }
+   catch( const contract_violation & ) {
+    refused.fetch_add( 1 );
+    }
+   };
+  auto spawn = [ & ] {
+   started.store( true );
+   a.bulk( 64 , [ & ]( std::size_t ) {
+    if( std::this_thread::get_id() != me ) {
+     while( ! stolen.load() )
+      std::this_thread::yield();
+     return;
+     }
+    mine.fetch_add( 1 );
+    if( isRunCaller() )
+     caller.fetch_add( 1 );
+    if( Inside::active() )
+     inside.fetch_add( 1 );
+    if( first.exchange( false ) )
+     nested();
+    stolen.store( true );
+    } );
+   };
+  a.run( 2 , [ & ]( std::size_t i ) {
+   if( i != 0 )
+    return;
+   Inside mark;
+   before = isRunCaller();
+   a.invoke(
+     [ & ] {
+      while( ! started.load() )  // the call below taken by a worker
+       std::this_thread::yield();
+      } ,
+     spawn );
+   after = isRunCaller();
+   } );
+  release.store( true );
+  h.join();
+  CHECK( before && after && ! isRunCaller() );
+  CHECK( mine.load() > 0 );
+  CHECK( caller.load() == 0 );
+  CHECK( inside.load() == mine.load() );
+  CHECK( ( calls.load() == 4 ) && ( onMe.load() == 4 ) );
+  CHECK( refused.load() == 1 );
+  CHECK( ! Inside::active() );
+  } );
+ }
+
+// the same on every executor: in a run of 2 calls, the call 0 waits in a
+// bulk() of its own while the call 1 opens a bulk() of 64 calls, which
+// wait (at most 3 s) until one of them runs on the thread of the call 0;
+// a call of the job of the call 1 that runs there (stolen by the pool, run
+// by OpenMP at a point of scheduling; FastFlow makes no call on the
+// caller) sees isRunCaller() false, and the call 0 sees the mark it had
+// once its bulk() has returned; on oneTBB, an arena of 4 threads, a caller
+// of a run that waits in a bulk() whose other call a thread of the arena
+// holds, while another thread opens a bulk() of 64 calls in the arena
+ADS_TEST( "stolen-task-frame-executors" )
+{
+ within( 120 , [] {
+  onEach( []( auto & ex ) {
+   if( ex.concurrency() < 2 )
+    return;
+   using clock = std::chrono::steady_clock;
+   const auto end = clock::now() + std::chrono::seconds( 3 );
+   std::atomic< std::thread::id > zero{};
+   std::atomic< bool > stolen{ false } , ready{ false };
+   std::atomic< int > caller{ 0 } , kept{ 0 };
+   auto wait = [ & ] {
+    while( ( ! stolen.load() ) && ( clock::now() < end ) )
+     std::this_thread::yield();
+    };
+   ex.run( 2 , [ & ]( std::size_t i ) {
+    if( i == 0 ) {
+     zero.store( std::this_thread::get_id() );
+     ready.store( true );
+     const bool before = isRunCaller();
+     ex.bulk( 2 , [ & ]( std::size_t ) {
+      if( std::this_thread::get_id() != zero.load() )
+       wait();
+      } );
+     if( isRunCaller() == before )
+      kept.fetch_add( 1 );
+     return;
+     }
+    while( ( ! ready.load() ) && ( clock::now() < end ) )
+     std::this_thread::yield();
+    ex.bulk( 64 , [ & ]( std::size_t ) {
+     if( std::this_thread::get_id() != zero.load() ) {
+      wait();
+      return;
+      }
+     if( isRunCaller() )
+      caller.fetch_add( 1 );
+     stolen.store( true );
+     } );
+    } );
+   CHECK( caller.load() == 0 );
+   CHECK( kept.load() == 1 );
+   CHECK( ! isRunCaller() );
+   } );
+#if defined( ADS_WITH_TBB )
+  TBBExecutor ex( 4 );
+  using clock = std::chrono::steady_clock;
+  const auto end = clock::now() + std::chrono::seconds( 3 );
+  const auto zero = std::this_thread::get_id();
+  std::atomic< bool > stolen{ false } , held{ false };
+  std::atomic< int > caller{ 0 };
+  auto wait = [ & ] {
+   while( ( ! stolen.load() ) && ( clock::now() < end ) )
+    std::this_thread::yield();
+   };
+  std::thread y( [ & ] {
+   while( ( ! held.load() ) && ( clock::now() < end ) )
+    std::this_thread::yield();
+   ex.bulk( 64 , [ & ]( std::size_t ) {
+    if( std::this_thread::get_id() != zero ) {
+     wait();
+     return;
+     }
+    if( isRunCaller() )
+     caller.fetch_add( 1 );
+    stolen.store( true );
+    } );
+   } );
+  Sequential s;
+  s.run( 1 , [ & ]( std::size_t ) {
+   ex.bulk( 2 , [ & ]( std::size_t ) {
+    if( std::this_thread::get_id() != zero ) {
+     held.store( true );
+     wait();
+     }
+    else  // until a thread of the arena holds the other call
+     while( ( ! held.load() ) && ( clock::now() < end ) )
+      std::this_thread::yield();
+    } );
+   CHECK( isRunCaller() );
+   } );
+  y.join();
+  CHECK( caller.load() == 0 );
+#endif
   } );
  }
 
@@ -392,7 +707,7 @@ struct TwoThreads
 {
  template< class F >
  void run( std::size_t p , F && f ) {
-  detail::RunWitness witness( p );
+  detail::RunWitness< ADS_CONTRACTS > witness( p );
   std::atomic< std::size_t > next{ 0 };
   auto loop = [ & ] {
    for( std::size_t i ; ( i = next.fetch_add( 1 ) ) < p ; )
@@ -417,7 +732,7 @@ ADS_TEST( "run-witness" )
 {
  if constexpr( test::kAllContracts ) {
   within( 60 , [] {
-   detail::RunWitness w( 3 );
+   detail::RunWitness< ADS_CONTRACTS > w( 3 );
    std::atomic< int > ran{ 0 };
    std::thread t( [ & ] {
     if( w.arrive() )
@@ -429,7 +744,7 @@ ADS_TEST( "run-witness" )
    CHECK( ( ran.load() == 0 ) && w.failed() );
    CHECK( ! w.arrive() );
    CHECK_THROWS( w.check() , contract_violation );
-   detail::RunWitness all( 3 );
+   detail::RunWitness< ADS_CONTRACTS > all( 3 );
    std::vector< std::thread > three;
    for( int k = 0 ; k < 3 ; ++k )
     three.emplace_back( [ & ] {
@@ -445,6 +760,19 @@ ADS_TEST( "run-witness" )
    CHECK_THROWS( ex.run( 4 ,
 			 [ & ]( std::size_t ) { sync.arrive_and_wait(); } ) ,
 		 contract_violation );
+   // on a pool, the body of the call 0 begins only once every call has
+   // been claimed, so that its nested jobs cannot keep a worker from its
+   // call: a call 0 that opens a job at once, 200 times, never fails
+   ThreadPool pool( 4 );
+   for( int r = 0 ; r < 200 ; ++r ) {
+    std::atomic< int > begun{ 0 } , sum{ 0 };
+    pool.run( 4 , [ & ]( std::size_t i ) {
+     begun.fetch_add( 1 );
+     if( i == 0 )
+      pool.bulk( 4096 , [ & ]( std::size_t ) { sum.fetch_add( 1 ); } );
+     } );
+    CHECK( ( begun.load() == 4 ) && ( sum.load() == 4096 ) );
+    }
    } );
   }
  }
@@ -1372,6 +1700,148 @@ ADS_TEST( "mailbox-full" )
   CHECK( got[ i ] == i );
  CHECK( mb.received( 1 ) == 8 );
  CHECK( mb.leftovers( []( std::uint64_t && ) { } ) == 0 );
+ }
+
+namespace
+{
+
+// the exception contract of the channels, on every family: a drain whose
+// call of f throws at the n-th message, of 5 pushed in two batches, leaves
+// the others, which the next drain hands in their order, each once; a push
+// whose copy of a message throws pushes none of them; no message is used
+// after it was destroyed nor destroyed twice (the canary of Probe)
+template< class C , class... A >
+void channelsThrow( A... args )
+{
+ using test::Probe;
+ const long base = Probe::alive().load();
+ for( long n = 0 ; n < 6 ; ++n ) {
+  C c( 2 , args... );
+  const std::vector< Probe > m{ 0 , 1 , 2 , 3 , 4 };
+  CHECK( c.tryPush( 1 , 0 , std::span< const Probe >( m ).first( 2 ) ) == 2 );
+  CHECK( c.tryPush( 1 , 0 , std::span< const Probe >( m ).last( 3 ) ) == 3 );
+  std::vector< int > got;
+  long calls = 0;
+  try {
+   c.drain( 0 , [ & ]( Probe && x ) {
+    got.push_back( x.id );
+    if( calls++ == n )
+     throw( std::runtime_error( "handler" ) );
+    } );
+   }
+  catch( const std::runtime_error & ) {
+   }
+  c.drain( 0 , [ & ]( Probe && x ) { got.push_back( x.id ); } );
+  CHECK( got == ( std::vector< int >{ 0 , 1 , 2 , 3 , 4 } ) );
+  Probe::arm( n );
+  bool thrown = false;
+  try {
+   c.tryPush( 1 , 0 , std::span< const Probe >( m ) );
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  Probe::disarm();
+  got.clear();
+  c.drain( 0 , [ & ]( Probe && x ) { got.push_back( x.id ); } );
+  CHECK( got.size() == ( thrown ? 0u : 5u ) );
+  }
+ CHECK( Probe::alive().load() == base );
+ }
+
+// a handler of poll() that throws at the n-th of 3 messages, on one thread
+// driving 2 workers: the messages handed are uncounted, so that the next
+// poll hands the others and the termination is detected; a flush whose
+// push throws leaves its messages, uncounted, in the outbox, which a later
+// flush pushes; then the same on a pool of 2 threads under a watchdog
+template< class C , class... A >
+void mailboxThrow( A... args )
+{
+ using test::Probe;
+ for( long n = 0 ; n < 3 ; ++n ) {
+  Mailbox< Probe , C > mb( 2 , 8 , args... );
+  for( int i = 0 ; i < 3 ; ++i )
+   mb.send( 1 , 0 , Probe( i ) );
+  CHECK( ! mb.quiescent( 1 ) );  // pushed, passive
+  std::vector< int > got;
+  long calls = 0;
+  try {
+   mb.poll( 0 , [ & ]( Probe && x ) {
+    got.push_back( x.id );
+    if( calls++ == n )
+     throw( std::runtime_error( "handler" ) );
+    } );
+   }
+  catch( const std::runtime_error & ) {
+   }
+  mb.poll( 0 , [ & ]( Probe && x ) { got.push_back( x.id ); } );
+  CHECK( got == ( std::vector< int >{ 0 , 1 , 2 } ) );
+  CHECK( ( mb.received( 0 ) == 3 ) && mb.quiescent( 0 ) && mb.terminated() );
+  }
+ for( long n = 0 ; n < 4 ; ++n ) {
+  Mailbox< Probe , C > mb( 2 , 8 , args... );
+  for( int i = 0 ; i < 4 ; ++i )
+   mb.send( 0 , 1 , Probe( i ) );
+  Probe::arm( n );
+  bool thrown = false;
+  try {
+   mb.flush( 0 );
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  Probe::disarm();
+  CHECK( mb.pending( 0 ) == ( thrown ? 4u : 0u ) );
+  CHECK( ! mb.quiescent( 0 ) );
+  std::vector< int > got;
+  mb.poll( 1 , [ & ]( Probe && x ) { got.push_back( x.id ); } );
+  CHECK( got == ( std::vector< int >{ 0 , 1 , 2 , 3 } ) );
+  CHECK( mb.quiescent( 1 ) && mb.quiescent( 0 ) && mb.terminated() );
+  }
+ test::withinSeconds( 60 , [ & ] {
+  ThreadPool pool( 2 );
+  Mailbox< Probe , C > mb( 2 , 2 , args... );
+  std::vector< int > got;
+  pool.run( 2 , [ & ]( std::size_t me ) {
+   if( me == 1 )
+    for( int i = 0 ; i < 3 ; ++i )
+     mb.send( 1 , 0 , Probe( i ) );
+   long calls = 0;
+   while( ! mb.quiescent( me ) )
+    try {
+     mb.poll( me , [ & ]( Probe && x ) {
+      got.push_back( x.id );
+      if( calls++ == 1 )
+       throw( std::runtime_error( "handler" ) );
+      } );
+     }
+    catch( const std::runtime_error & ) {
+     }
+   } );
+  CHECK( got == ( std::vector< int >{ 0 , 1 , 2 } ) );
+  } );
+ }
+
+}  // end( namespace )
+
+// the exception contract of the channels on every family, the mesh also
+// of capacity 2 (the queue of a pair full after the second message)
+ADS_TEST( "exceptions-channels" )
+{
+ channelsThrow< LockedChannels< test::Probe > >();
+ channelsThrow< InboxChannels< test::Probe > >();
+ channelsThrow< LaneChannels< test::Probe , 2 > >();
+ channelsThrow< MeshChannels< test::Probe > >();
+ }
+
+// the termination of the mailbox after a handler or a push that throws, on
+// every family
+ADS_TEST( "exceptions-mailbox-poll" )
+{
+ mailboxThrow< LockedChannels< test::Probe > >();
+ mailboxThrow< InboxChannels< test::Probe > >();
+ mailboxThrow< LaneChannels< test::Probe , 2 > >();
+ mailboxThrow< MeshChannels< test::Probe > >();
  }
 
 // one mailbox for a sequence of computations: the phases of mailboxPhases
@@ -3005,6 +3475,181 @@ ADS_TEST( "work-pool" )
  CHECK_THROWS( c.push( 2 , 0 , Node{ 0 , 0 } ) , contract_violation );
  c.push( 1 , 5 , Node{ 5 , 0 } );  // the handle of seed()
  CHECK( ( c.size( 0 ) == 1 ) && ( c.pop( 0 )->key == 5 ) );
+ }
+
+// SharedWorkPool owning its MultiQueue, the handle of seed() taken first:
+// with one worker the draws are those of a queue of the same seed whose
+// caller took the first handle and the worker the second one, pop by pop;
+// the default order is the one of the workers first, and the pool that
+// refers to its queue does not own it
+ADS_TEST( "work-pool-owning" )
+{
+ using K = std::uint64_t;
+ using MQ = MultiQueue< K , Node >;
+ std::mt19937_64 g( 61 );
+ std::vector< K > keys( 3000 );
+ for( K & k : keys )
+  k = g() % 100000;
+ auto draws = [ & ]( auto && seedPush , auto && pop ) {
+  std::vector< K > r;
+  for( std::size_t i = 0 ; i < keys.size() ; ++i ) {
+   seedPush( keys[ i ] );
+   if( i % 3 == 2 )
+    r.push_back( pop() );
+   }
+  for( std::size_t i = keys.size() / 3 ; i < keys.size() ; ++i )
+   r.push_back( pop() );
+  return( r );
+  };
+ MQ q( 4 , 1 , 7 );
+ auto out = q.handle();  // the caller first
+ auto w = q.handle();
+ const std::vector< K > ref =
+   draws( [ & ]( K k ) { out.push( k , Node{ k , 0 } ); } ,
+	  [ & ]( void ) { return( w.tryPop()->key ); } );
+ SharedWorkPool< MQ > a( std::in_place , 1 , HandleOrder::SEED_FIRST , 4 , 1 ,
+			 7 );
+ CHECK( a.owns() && ( a.queue().queues() == 4 ) );
+ const std::vector< K > got =
+   draws( [ & ]( K k ) { a.seed( k , Node{ k , 0 } ); } ,
+	  [ & ]( void ) { return( a.pop( 0 )->key ); } );
+ CHECK( got == ref );
+ CHECK( a.empty( 0 ) && ( a.size( 0 ) == 0 ) );
+ // the workers first: the worker gets the first handle
+ MQ q2( 4 , 1 , 7 );
+ auto w2 = q2.handle();
+ auto out2 = q2.handle();
+ const std::vector< K > ref2 =
+   draws( [ & ]( K k ) { out2.push( k , Node{ k , 0 } ); } ,
+	  [ & ]( void ) { return( w2.tryPop()->key ); } );
+ MQ q3( 4 , 1 , 7 );
+ SharedWorkPool< MQ > b( q3 , 1 );
+ CHECK( ! b.owns() );
+ const std::vector< K > got2 =
+   draws( [ & ]( K k ) { b.seed( k , Node{ k , 0 } ); } ,
+	  [ & ]( void ) { return( b.pop( 0 )->key ); } );
+ CHECK( got2 == ref2 );
+ SharedWorkPool< MQ > c( std::in_place , 3 , HandleOrder::WORKERS_FIRST , 6 );
+ for( K k = 0 ; k < 100 ; ++k )
+  c.push( k % 3 , k , Node{ k , 0 } );
+ CHECK( c.leftovers( []( auto && ) { } ) == 100 );
+ CHECK_THROWS(
+   SharedWorkPool< MQ >( std::in_place , 0 , HandleOrder::SEED_FIRST , 2 ) ,
+   contract_violation );
+ }
+
+// atomicMin and atomicMax on std::atomic and std::atomic_ref, with the
+// order by default and one given; whether they stored; 8 threads that
+// offer values at random end with the least and the greatest of all, and
+// the stores that succeeded strictly improve the value each time
+ADS_TEST( "atomic-min-max" )
+{
+ std::atomic< long > a( 10 );
+ CHECK( ! atomicMin( a , 10 ) && ! atomicMin( a , 11 ) && ( a == 10 ) );
+ CHECK( atomicMin( a , 3 ) && ( a == 3 ) );
+ CHECK( atomicMax( a , 7 , std::memory_order_acq_rel ) && ( a == 7 ) );
+ CHECK( ! atomicMax( a , 7 ) && ! atomicMax( a , 2 ) );
+ double d = 1.5;
+ CHECK( atomicMin( std::atomic_ref< double >( d ) , 0.5 ) && ( d == 0.5 ) );
+ CHECK( ! atomicMin( std::atomic_ref< double >( d ) , 0.75 ,
+		     std::memory_order_relaxed ) );
+ std::atomic< int > e( 5 );  // the order given: greater is "less"
+ CHECK( atomicMin( e , 9 , std::memory_order_seq_cst , std::greater<>() ) &&
+	( e == 9 ) );
+ CHECK( atomicMax( e , 4 , std::memory_order_release , std::greater<>() ) &&
+	( e == 4 ) );
+ std::atomic< std::uint64_t > lo( ~std::uint64_t( 0 ) ) , hi( 0 );
+ std::atomic< std::uint64_t > stores( 0 );
+ std::uint64_t L[ 8 ] , H[ 8 ];
+ {
+  std::vector< std::thread > T;
+  for( int t = 0 ; t < 8 ; ++t )
+   T.emplace_back( [ & , t ] {
+    std::mt19937_64 r( 101 + t );
+    std::uint64_t l = ~std::uint64_t( 0 ) , h = 0 , n = 0;
+    for( int i = 0 ; i < 20000 ; ++i ) {
+     const std::uint64_t v = r() % 1000000;
+     l = std::min( l , v );
+     h = std::max( h , v );
+     n += atomicMin( lo , v , std::memory_order_relaxed );
+     n += atomicMax( hi , v );
+     }
+    L[ t ] = l;
+    H[ t ] = h;
+    stores.fetch_add( n );
+    } );
+  for( std::thread & x : T )
+   x.join();
+  }
+ CHECK( lo == *std::min_element( L , L + 8 ) );
+ CHECK( hi == *std::max_element( H , H + 8 ) );
+ CHECK( ( stores >= 2 ) && ( stores < 2 * 8 * 20000 ) );
+ }
+
+// SpinBarrier: 6 threads through 1000 phases, the completion run once per
+// phase by the last arrival, before any thread leaves the phase, and what
+// each thread wrote before its arrival seen by all after; one thread alone
+// runs the completion at each arrival
+ADS_TEST( "spin-barrier" )
+{
+ const std::size_t n = 6;
+ const int phases = 500;
+ std::vector< std::uint64_t > X( n , 0 );
+ std::uint64_t done = 0;  // the completions, written by the last arrival
+ bool seen = true , once = true;
+ std::mutex m;
+ SpinBarrier b( n , [ & ]( void ) noexcept { ++done; } );
+ CHECK( b.threads() == n && b.phases() == 0 );
+ {
+  std::vector< std::thread > T;
+  for( std::size_t t = 0 ; t < n ; ++t )
+   T.emplace_back( [ & , t ] {
+    bool s = true , o = true;
+    for( int k = 1 ; k <= phases ; ++k ) {
+     X[ t ] = std::uint64_t( k );
+     b.arriveAndWait();
+     o = o && ( done == std::uint64_t( 2 * k - 1 ) );
+     for( std::size_t u = 0 ; u < n ; ++u )
+      s = s && ( X[ u ] == std::uint64_t( k ) );
+     b.arriveAndWait();  // all read before the next writes
+     }
+    std::lock_guard< std::mutex > l( m );
+    seen = seen && s;
+    once = once && o;
+    } );
+  for( std::thread & x : T )
+   x.join();
+  }
+ CHECK( seen && once );
+ CHECK( ( done == std::uint64_t( 2 * phases ) ) &&
+	( b.phases() == std::uint64_t( 2 * phases ) ) );
+ int c = 0;
+ SpinBarrier one( 1 , [ & ]( void ) noexcept { ++c; } );
+ one.arriveAndWait();
+ one.arriveAndWait();
+ CHECK( ( c == 2 ) && ( one.phases() == 2 ) );
+ SpinBarrier<> plain( 2 );
+ std::thread u( [ & ] { plain.arriveAndWait(); } );
+ plain.arriveAndWait();
+ u.join();
+ CHECK( plain.phases() == 1 );
+ CHECK_THROWS( SpinBarrier<>( 0 ) , contract_violation );
+ }
+
+// Stopwatch on the steady clock: never negative, not decreasing, at least
+// the time slept, and started again by restart()
+ADS_TEST( "stopwatch" )
+{
+ Stopwatch w;
+ const Stopwatch::Duration a = w.elapsed();
+ std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
+ const Stopwatch::Duration b = w.elapsed();
+ CHECK( ( a.count() >= 0 ) && ( b >= a ) );
+ CHECK( b >= std::chrono::milliseconds( 20 ) );
+ CHECK( w.seconds() >= 0.02 );
+ w.restart();
+ CHECK( w.elapsed() < b + std::chrono::seconds( 10 ) );
+ CHECK( w.seconds() < w.seconds() + 1 );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -54,8 +54,9 @@ inline void DialQueue< T , K , P >::push( const T & x , K k )
    if constexpr( Subject::dynamic )
     pushCold( x , k );
    else {
+    const Ins e{ x , k };  // before: x may be an item of the queue
     pushPlain( x , k );
-    f_sub.emit( Ins{ x , k } );
+    f_sub.emit( e );
     f_sub.audit( *this );
     }
    return;
@@ -242,8 +243,9 @@ void DialQueue< T , K , P >::extract( K theta , std::vector< T > & out )
 template< class T , std::integral K , class P >
 void DialQueue< T , K , P >::pushCold( const T & x , K k )
 {
+ const Ins e{ x , k };  // before: x may be an item of the queue
  pushPlain( x , k );
- f_sub.emit( Ins{ x , k } );
+ f_sub.emit( e );
  f_sub.audit( *this );
  }
 

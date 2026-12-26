@@ -28,7 +28,8 @@
  * A list is decoded from its place in the stream, kept for every node in an
  * Elias-Fano sequence [see `EliasFano.h`], after the list of its reference;
  * the chains of references are at most \f$ R \f$ long, so that a list is
- * decoded in \f$ O( R d ) \f$ time for outdegrees up to \f$ d \f$. With the
+ * decoded in \f$ O( R d ) \f$ time for outdegrees up to \f$ d \f$ (its
+ * three parts, each increasing, are merged, not sorted). With the
  * window \f$ W = 7 \f$, the chains \f$ R = 3 \f$ and \f$ L_{\min} = 4 \f$
  * (the defaults of the WebGraph framework) the Web graphs take about 3 bits
  * per edge, against the \f$ \log_2 n \f$ bits of a plain list and the
@@ -79,6 +80,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/compression/IntegerCodes.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitStream.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/EliasFano.h"
@@ -87,6 +89,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -159,8 +162,9 @@ class BVGraph
  /// \f]
  /// \pre each \f$ a[ u ] \f$ strictly increasing in \f$ [ 0 , n ) \f$,
  ///      \f$ w , r \ge 1 \f$ and \f$ \mathit{lmin} \ge 2 \f$
- explicit BVGraph( const std::vector< List > & a , std::size_t w = 7 ,
-		   std::size_t r = 3 , std::size_t lmin = 4 );
+ ADS_LEVEL_TAG explicit BVGraph( const std::vector< List > & a ,
+				 std::size_t w = 7 , std::size_t r = 3 ,
+				 std::size_t lmin = 4 );
 
  /// the number of nodes, \f$ n \f$
  [[nodiscard]] std::size_t order( void ) const;
@@ -170,7 +174,7 @@ class BVGraph
 
  /// the number of successors of \f$ x \f$, the first code of its list
  /// \pre \f$ x < \mathrm{order}() \f$
- [[nodiscard]] std::size_t outdegree( std::size_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t outdegree( std::size_t x ) const;
 
  /// the successors of \f$ x \f$, in increasing order
  ///
@@ -195,15 +199,16 @@ class BVGraph
  ///     \ \text{append its integers to } S \cr
  /// 10 & \quad \textbf{while}\ |S| < d\ \textbf{do}\ \text{append the next }
  ///     \text{residual, from its gap, to } S \cr
- /// 11 & \quad \textbf{return}\ S \text{ sorted}
+ /// 11 & \quad \textbf{return}\ \text{the merge of the three increasing }
+ ///     \text{parts of } S \text{ (copied, intervals, residuals)}
  /// \end{array}}
  /// \f]
  /// \pre \f$ x < \mathrm{order}() \f$
- [[nodiscard]] List successors( std::size_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] List successors( std::size_t x ) const;
 
  /// the reference of \f$ x \f$, 0 for none
  /// \pre \f$ x < \mathrm{order}() \f$
- [[nodiscard]] std::size_t reference( std::size_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t reference( std::size_t x ) const;
 
  /// the bits of the lists
  [[nodiscard]] std::size_t codeBits( void ) const;
@@ -273,6 +278,16 @@ class BVGraph
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, read
+ /// from the code of each list as `successors()` reads it: each list
+ /// inside the bits, each reference \f$ r \le x \f$, the copy blocks
+ /// within the list referred to, the intervals and the residuals
+ /// increasing and below \f$ n \f$, \f$ d \f$ successors in all and
+ /// \f$ m \f$ in the graph, in \f$ O( n ) \f$ time beyond the bits read,
+ /// the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

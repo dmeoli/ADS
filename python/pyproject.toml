@@ -18,6 +18,7 @@ build-backend = "scikit_build_core.build"
 name = "ads-python"
 dynamic = ["version"]
 description = "ADS from Python, and a NetworkX backend"
+readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "BSL-1.0" }
 authors = [{ name = "Donato Meoli" }]

@@ -67,7 +67,9 @@
  * \f$ f = 8 \f$ and 0.9 for \f$ f = 16 \f$, whose blocks are smaller,
  * before an insertion fails (in the tests of ADS); the constructor for
  * \f$ n \f$ keys takes the blocks that hold them at the load 0.9 for
- * \f$ f = 8 \f$ and 0.85 for \f$ f = 16 \f$. A key inserted \f$ j \f$
+ * \f$ f = 8 \f$ and 0.85 for \f$ f = 16 \f$, which a few blocks need
+ * not reach (the 2 blocks of 16 bits for 47 keys overflow before the last
+ * one under about 6 keys of the hash in 1000). A key inserted \f$ j \f$
  * times takes \f$ j \f$ slots, and is removed once by each removal.
  *
  * The hash of a key is `h( k )`, taken as it is if `H` declares
@@ -115,6 +117,7 @@
 #include "ADS/SimdInline.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/memory/Prefetch.h"
 #include "ADS/succinct/BitVector.h"
 
@@ -162,13 +165,13 @@ class VectorQuotientFilter
 
  /// the empty filter for \f$ n \f$ keys, at the load 0.9 (0.85 for
  /// \f$ f = 16 \f$) when they are in, at least one block
- /// \pre \f$ n < 2^{31} \f$
+ /// \throw std::length_error if \f$ n \ge 2^{31} \f$
  explicit VectorQuotientFilter( std::size_t n , H h = H() );
 
  /// \f$ x \f$ into the filter by `insertHash()` of its hash, false (and
  /// nothing changed) if both its blocks are full
  /// \post `maybe( x )` if true
- bool insert( const T & x );
+ ADS_LEVEL_TAG bool insert( const T & x );
 
  /// one insertion of \f$ x \f$ removed by `removeHash()` of its hash, false
  /// if \f$ x \f$ is not there
@@ -278,6 +281,12 @@ class VectorQuotientFilter
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the metadata of each block holds its \f$ c \f$ ends of
+ /// buckets with the slots in use below the last, in \f$ O( R / c ) \f$
+ /// time, the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
